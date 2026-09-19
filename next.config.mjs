@@ -14,16 +14,13 @@ const nextConfig = {
   poweredByHeader: false,
   async headers() {
     return [
-      // Prevent CDN from caching admin pages — they reference JS chunks that change per build
-      {
-        source: '/admin/:path*',
-        headers: [
-          { key: 'Cache-Control', value: 'no-store, no-cache, must-revalidate, proxy-revalidate' },
-          { key: 'Pragma', value: 'no-cache' },
-          { key: 'Expires', value: '0' },
-          { key: 'Surrogate-Control', value: 'no-store' },
-        ],
-      },
+      // SINGLE SOURCE OF TRUTH (owner decision, 2026-09-19): ALL cache-family
+      // headers (Cache-Control/Pragma/Expires/Surrogate-Control) are owned by
+      // src/middleware.ts, which branches per-request (admin/API/cookie/
+      // anonymous/images). This config previously ALSO set a no-store family
+      // on /admin/:path* — layered duplication that could never win (middleware
+      // runs closer to the response) and only muddied header forensics.
+      // This headers() block now carries SECURITY headers ONLY.
       {
         source: '/(.*)',
         headers: [
