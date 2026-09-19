@@ -5,16 +5,37 @@ import { getAuthUser } from '@/lib/auth';
 import { v4 as uuid } from 'uuid';
 import slugify from 'slugify';
 
+/**
+ * Public allow-list for comparison rows (owner-mandated, 2026-09-19).
+ *
+ * The list previously did `SELECT *` and spread every column, exposing
+ * id, status, product_ids, created_at and updated_at to anonymous callers.
+ * The projection is now explicit: anything not listed below never leaves
+ * the server unauthenticated (full rows are served by the session-gated
+ * /api/admin/comparisons). Same allow-list pattern as src/lib/public-product.ts.
+ */
+const PUBLIC_COMPARISON_COLUMNS = [
+  'title',
+  'slug',
+  'description',
+  'comparison_fields',
+  'seo_title',
+  'seo_description',
+];
+
 export async function GET() {
   ensureDbReady();
   const db = getDb();
-  const comparisons = db.prepare("SELECT * FROM comparisons WHERE status = 'published' ORDER BY created_at DESC").all();
+  const rows = db
+    .prepare(
+      `SELECT ${PUBLIC_COMPARISON_COLUMNS.join(', ')} FROM comparisons WHERE status = 'published' ORDER BY created_at DESC`,
+    )
+    .all() as any[];
   return NextResponse.json({
-    comparisons: comparisons.map((c: any) => ({
+    comparisons: rows.map((c) => ({
       ...c,
-      product_ids: JSON.parse(c.product_ids || '[]'),
       comparison_fields: JSON.parse(c.comparison_fields || '[]'),
-    }))
+    })),
   });
 }
 

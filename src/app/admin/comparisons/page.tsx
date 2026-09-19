@@ -8,7 +8,7 @@ export default function AdminComparisons() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    adminFetch('/api/comparisons').then(r => r.json()).then(d => { setComparisons(d.comparisons || []); setLoading(false); });
+    adminFetch('/api/admin/comparisons').then(r => r.json()).then(d => { setComparisons(d.comparisons || []); setLoading(false); });
   }, []);
 
   return (
