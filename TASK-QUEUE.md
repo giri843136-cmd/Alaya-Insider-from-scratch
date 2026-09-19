@@ -145,6 +145,17 @@ NOT STARTED (work in this order):
         the /api/comparisons allow-list fix ships first — same leak class,
         id/status/product_ids were still exposed there; TASK 26 owns the
         ?flat=true category surface next)
+[ ] POLICY PAGES — owner decision (enumerated 2026-09-19, chrome-links
+        guard test): /terms-of-service, /returns-policy,
+        /shipping-information are linked from NOWHERE (Header nav and
+        Footer columns verified in code AND in live HTML; the legal chrome
+        links /terms, /privacy-policy, /cookie-policy,
+        /affiliate-disclosure — all 200 live). The three slugs 404 by
+        absence. Owner to supply copy (then add pages + links) or formally
+        retire the paths; no copy was invented by the agent. /compare index
+        WAS built this day from published comparison rows, and the
+        chrome-links guard now fails the suite if any chrome link points at
+        a missing route.
 [ ] TASK 27 — affiliate disclosure CONTRAST fix (implemented on
         wip/task-27-disclosure, awaiting merge). Accurate statement: the
         pre-merge VIOLATION was contrast — the footer rendered the sentence
