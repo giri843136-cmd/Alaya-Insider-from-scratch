@@ -4,6 +4,12 @@ import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  // GATE FIRST (WAVE 0.5b convention): this handler serves COMPLETE rows —
+  // including drafts — so an unauthenticated caller must get 401 before any
+  // row-lookup signal. The public /compare/[slug] PAGE renders published
+  // comparisons directly from the DB; it never calls this API.
+  const user = await getAuthUser();
+  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   ensureDbReady();
   const { id } = await params;
   const db = getDb();
