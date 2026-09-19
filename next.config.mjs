@@ -1,4 +1,10 @@
 /** @type {import('next').NextConfig} */
+// Deploy fingerprint, writer side: the marker is written by
+// scripts/write-build-marker.mjs, chained after `next build` in
+// package.json ("build": "next build && node scripts/write-build-marker.mjs").
+// It deliberately does NOT use a webpack plugin — Next 16 builds with
+// Turbopack by default and a webpack done-hook crashed the worker pool.
+// READER: src/lib/build-marker.ts · served by GET /api/admin/build.
 const nextConfig = {
   serverExternalPackages: ['better-sqlite3'],
   images: {
