@@ -128,7 +128,23 @@ NOT STARTED (work in this order):
         prod still served old headers afterwards, consistent with no build
         having run since the stall began — a fresh push is the trigger for
         the repointed pipeline. This commit IS that trigger (docs-only).
-[ ] TASK 26 — drop `id` from public /api/categories
+        RE-LAND (2026-09-19, owner-mandated): pushes DO deploy — proven by
+        handler-level evidence (POST /api/cron/snapshot 401 is emitted by
+        the route's own code, dating ba0d25c live; the 3e24ddf revert
+        header behaviour is observable in production). The stall theory was
+        a misread of edge-rewritten cache headers and is WITHDRAWN. THE
+        MISSING FACT the first attempt lacked: a ROLLOUT-WINDOW CHECK, now
+        built in (src/lib/rollout-window.ts + scripts/verify-rollout.mjs,
+        6 tests): after pushing, poll the build marker (GET /api/admin/build,
+        added this day in b67b1eb/75c58a9) until marker.sha matches the
+        pushed sha OR 10 minutes elapse; ONLY a marker-confirmed deploy
+        proceeds to cache verification. If headers still show no-store
+        after a marker-confirmed deploy, then and only then is the edge
+        implicated.
+[ ] TASK 26 — drop `id` from public /api/categories (NOTE 2026-09-19:
+        the /api/comparisons allow-list fix ships first — same leak class,
+        id/status/product_ids were still exposed there; TASK 26 owns the
+        ?flat=true category surface next)
 [ ] TASK 27 — affiliate disclosure CONTRAST fix (implemented on
         wip/task-27-disclosure, awaiting merge). Accurate statement: the
         pre-merge VIOLATION was contrast — the footer rendered the sentence
