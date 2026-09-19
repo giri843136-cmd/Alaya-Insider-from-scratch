@@ -141,6 +141,24 @@ NOT STARTED (work in this order):
         proceeds to cache verification. If headers still show no-store
         after a marker-confirmed deploy, then and only then is the edge
         implicated.
+        HEADER-SOURCE RULING (2026-09-19, owner-directed single-source
+        migration, commit after c65ac16): next.config.mjs headers() carried
+        a no-store family on /admin/:path* — a SECOND cache-header source
+        layered under the middleware, and the config's Pragma/Expires were
+        TITLE-CASE while middleware-set values arrive lowercase — which
+        explains the mixed casing seen in production. The /admin/:path*
+        cache block is REMOVED; headers() now carries security headers only;
+        middleware is the SINGLE source of truth for cache headers.
+        Origin-boot evidence (same day, port 3111, exact prod tree): origin
+        emits the NEW policy verbatim on anonymous /, so the app-side code
+        is correct; the live host still returns the no-store combo with the
+        old lowercase/title-case mix, and hcdn has never shown a HIT on
+        dynamic or static paths (P5a/P5b MISS twice). Whether the residual
+        host behaviour is edge rewrite or a still-stale runtime is now
+        SEPARABLE: after this commit deploys, the /admin 302 loses Expires/
+        Surrogate-Control at origin — if the LIVE /admin 302 STILL carries
+        them, the host is not running this build (stale runtime); if they
+        disappear but anonymous / stays no-store, the edge is the rewriter.
 [ ] TASK 26 — drop `id` from public /api/categories (NOTE 2026-09-19:
         the /api/comparisons allow-list fix ships first — same leak class,
         id/status/product_ids were still exposed there; TASK 26 owns the
