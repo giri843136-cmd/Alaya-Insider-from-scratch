@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import jwt from 'jsonwebtoken';
 import { getAuthSecret, assertUsableSessionSecret } from '@/lib/auth-secret';
+import getDb from '@/lib/db';
 
 /**
  * Server-side gate for the admin panel.
@@ -38,7 +39,25 @@ function hasValidSession(req: NextRequest): boolean {
   const token = req.cookies.get('auth_token')?.value;
   if (!token) return false;
   try {
-    jwt.verify(token, AUTH_SECRET);
+    // SECURITY 2026-09-20 — claims enforcement. Signature-only verification
+    // meant any leaked AUTH_SECRET was a permanent, claim-free admin key:
+    // a forged token with arbitrary claims (or none) passed every gate, and
+    // a token with NO exp claim never expired. Enforce the claims the app
+    // actually issues (generateToken: { id, email, role } + exp):
+    const decoded = jwt.verify(token, AUTH_SECRET) as
+      | { id?: unknown; exp?: unknown }
+      | string
+      | null;
+    if (!decoded || typeof decoded !== 'object') return false;
+    if (typeof decoded.id !== 'string' || decoded.id.trim() === '') return false;
+    if (typeof decoded.exp !== 'number') return false; // exp REQUIRED — no forever-tokens
+    // The id must belong to a real, active user. Defence in depth: every
+    // handler re-checks via getAuthUser(); this closes the admin-page shell
+    // that previously served to any correctly-signed token.
+    const row = getDb()
+      .prepare('SELECT 1 FROM users WHERE id = ? AND is_active = 1')
+      .get(decoded.id);
+    if (!row) return false;
     return true;
   } catch {
     return false;
@@ -149,7 +168,7 @@ function gateway(request: NextRequest) {
  * need to observe; the cache-policy test pins the expected value so a
  * forgotten bump fails the suite.
  */
-const APP_REV = '5';
+const APP_REV = '6';
 
 export function middleware(request: NextRequest) {
   const res = gateway(request);

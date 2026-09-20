@@ -579,3 +579,13 @@ QUEUE ORDER AFTER 31/32: resume TASK 27 (disclosure placement + contrast —
   secret-named members, and only .env.example among dotfiles — no .env in any
   version. It carries MORE media than the tarball (106 vs 68) but nothing
   secret-bearing the tarball did not already expose. No .db anywhere.
+- CLAIMS ENFORCEMENT (owner-directed, separate commit): the actual defect was
+  middleware.ts hasValidSession verifying SIGNATURE ONLY — any leaked secret
+  was a permanent, unrevocable admin key (arbitrary claims accepted, no exp
+  requirement, admin-page shell served to forged tokens; getAuthUser matched
+  decoded.id against the users table but the id itself was attacker-chosen).
+  Now: tokens must carry a non-empty id, a numeric exp (no forever-tokens),
+  and an id matching a REAL ACTIVE USER (DB check inside hasValidSession;
+  getAuthUser remains the per-request defence in depth). Guard:
+  middleware-claims.guard.test.ts — a correctly-signed token with missing
+  claims, no exp, wrong user, or inactive user is refused.
