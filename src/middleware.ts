@@ -45,7 +45,7 @@ function hasValidSession(req: NextRequest): boolean {
   }
 }
 
-export function middleware(request: NextRequest) {
+function gateway(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // ── Admin gate ──────────────────────────────────────────────────────────
@@ -138,6 +138,23 @@ export function middleware(request: NextRequest) {
     );
   }
   return response;
+}
+
+/**
+ * Deploy canary (owner pre-flight, 2026-09-20): every response carries
+ * x-app-rev so the live runtime can be dated from public behaviour alone.
+ * The host edge rewrites cache headers, so cache-control cannot date a
+ * build; a custom response header passes through (x-frame-options etc.
+ * are observable live). Bump APP_REV in the commit whose deployment you
+ * need to observe; the cache-policy test pins the expected value so a
+ * forgotten bump fails the suite.
+ */
+const APP_REV = '2';
+
+export function middleware(request: NextRequest) {
+  const res = gateway(request);
+  res.headers.set('x-app-rev', APP_REV);
+  return res;
 }
 
 export const config = {
