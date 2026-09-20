@@ -518,3 +518,48 @@ QUEUE ORDER AFTER 31/32: resume TASK 27 (disclosure placement + contrast —
 - DECISIONS 3+4 (pending in this session): `/admin` discriminator poll for the
   `7980ce9` runtime (15-min stop rule) and the Add-Product client-side
   diagnosis — appended below when resolved.
+
+## SECURITY INCIDENT 2026-09-20 — deploy tarball published .env publicly
+
+- FINDING (verified live this session): `alaya-deploy.tar.gz` AND
+  `.next-deploy.tar.gz` tracked on main; the former carries a real `.env` and
+  raw.githubusercontent.com served it anonymously (HTTP 200, 7,895,105 bytes).
+  Exposure window: since 815e048 (2026-08-24) — four weeks. Burned (names and
+  lengths only, values never printed): AUTH_SECRET (49 chars — middleware's
+  hasValidSession verifies signature only, so it mints full admin sessions)
+  and ADMIN_SEED_PASSWORD (8 chars — also brute-forcible). NOT burned:
+  AMAZON_ACCESS_KEY / AMAZON_SECRET_KEY (empty in both snapshots), and no .db
+  member exists in either archive (the database never leaked).
+- REPO FIX (this commit): both tarballs removed from the tree (evidence copies
+  preserved outside the repo); secrets-hygiene guard added — no tracked
+  .env/key material (.env.example allowed), no tracked tar archives outside
+  public/uploads, and no archive may contain an .env member (the exact
+  evasion that leaked). NOTE: tree removal does NOT unpublish history —
+  every prior commit's raw URL remains fetchable until a filter-repo scrub +
+  force-push, which requires the owner's written sign-off. Rotation, not
+  scrubbing, is the real remediation.
+- OWNER ACTIONS (blocking, repo-side cannot do these):
+  1. Rotate AUTH_SECRET in hPanel env (openssl rand -base64 36) + restart the
+     app — invalidates every existing session. MANDATORY; old value is burned.
+  2. Change the admin password immediately (ADMIN_SEED_PASSWORD is 8 chars
+     AND burned; do this even if 2FA is enabled).
+  3. Optionally rotate Amazon PA-API keys if they were ever set in any prod
+     env (empty in both leaked snapshots — likely nothing to do).
+  4. After rotation, sign off on (or defer) the filter-repo scrub + force-push.
+  5. Rotate any OTHER real secret ever present in a prod .env if its value
+     equals a leaked snapshot's (lengths above identify which).
+- ZIP AUDIT (same day, owner-reported): the 11,060,155-byte
+  `Alaya-Insider-from-scratch-34192e75…​.zip` (added de02c8d, 2026-08-22) is a
+  GitHub "Download ZIP" source snapshot — 329 files, only `.env.example`
+  inside, NO real `.env`, no db members. NOT a secret burn. Removed as repo
+  hygiene; the guard now covers the .zip class (an archive of any kind can
+  carry .env — that is the evasion that leaked).
+- ROTATION × CREATORS-API: creator PA-API secrets are stored AES-256-GCM keyed
+  by sha256("alaya-creators:" + AUTH_SECRET) (creators-api.ts:172-174), so
+  rotating AUTH_SECRET invalidates any stored `enc:v1:` ciphertext. Failure
+  mode is GRACEFUL by design: getCredentials catches the GCM failure, logs it,
+  and falls back to CREATORS_* env vars or null (creators-api.ts:224-229) —
+  no crash, no data loss; the ciphertext survives until re-entered.
+  Post-rotation step: re-enter creator secrets in the creator console (re-
+  encrypts under the new key). Local db check: zero enc:v1 rows in
+  site_settings — owner should confirm the same on prod via /admin/creators.
