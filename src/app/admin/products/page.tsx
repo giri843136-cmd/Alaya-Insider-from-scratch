@@ -99,7 +99,7 @@ export default function AdminProducts() {
             className="px-4 py-2 bg-accent text-white text-sm rounded-md hover:bg-accent-light transition-colors">
             Add Product
           </Link>
-          <Link href="/admin/products/import"
+          <Link href="/admin/import"
             className="px-4 py-2 border border-gray-200 text-gray-600 text-sm rounded-md hover:border-accent transition-colors">
             Import
           </Link>

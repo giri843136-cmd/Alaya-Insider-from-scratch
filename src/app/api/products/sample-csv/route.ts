@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
 </div>
 <textarea id="csv" readonly onclick="this.select()">${SAMPLE_CSV.replace(/</g, '&lt;')}</textarea>
 <p><strong>Tip:</strong> After pasting into Google Sheets, use Data → Split text to columns (delimiter: comma).</p>
-<p style="margin-top:24px"><a href="/admin/products/import" style="color:#1a1a2e">← Back to Import</a></p>
+<p style="margin-top:24px"><a href="/admin/import" style="color:#1a1a2e">← Back to Import</a></p>
 <script>
 function copyCSV() {
   var ta = document.getElementById('csv');
