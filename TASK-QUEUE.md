@@ -579,6 +579,20 @@ QUEUE ORDER AFTER 31/32: resume TASK 27 (disclosure placement + contrast —
   secret-named members, and only .env.example among dotfiles — no .env in any
   version. It carries MORE media than the tarball (106 vs 68) but nothing
   secret-bearing the tarball did not already expose. No .db anywhere.
+- LEAK TIMELINE REFINED (owner observation: the .env mtime post-dates the
+  commit that first shipped a tarball). TWO generations exist — gen1 added
+  815e048 (2026-08-24; ./.env written 2026-08-21 15:23 UTC, 235 B) and gen2
+  the tip rebuild (c111015, 2026-08-31; .env written 2026-08-27 15:07 UTC,
+  458 B). Per-key value digests prove the secret values NEVER CHANGED between
+  generations: AUTH_SECRET (49 chars) and ADMIN_SEED_PASSWORD (8 chars) are
+  byte-identical in both snapshots; AMAZON_MARKETPLACE merely gained a
+  non-secret value; Amazon keys stayed EMPTY. Consequences: (a) the burned
+  AUTH_SECRET has been public since 2026-08-24 and, never having been
+  observed to rotate, is very likely STILL LIVE in production — rotation is
+  mandatory, not precautionary; (b) both eras burned the SAME two values, so
+  one rotation closes both; (c) if prod's current AUTH_SECRET or seed
+  password were set AFTER 2026-08-27 15:07 UTC the leaked values are stale —
+  only the owner can know, and rotation removes the question entirely.
 - CLAIMS ENFORCEMENT (owner-directed, separate commit): the actual defect was
   middleware.ts hasValidSession verifying SIGNATURE ONLY — any leaked secret
   was a permanent, unrevocable admin key (arbitrary claims accepted, no exp
