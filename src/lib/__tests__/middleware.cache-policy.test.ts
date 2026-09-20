@@ -102,10 +102,10 @@ describe('TASK 11 middleware cache policy', () => {
     }
   });
 
-  it('deploy canary: every response carries x-app-rev=3 (bump APP_REV in src/middleware.ts per task)', () => {
+  it('deploy canary: every response carries x-app-rev=4 (bump APP_REV in src/middleware.ts per task)', () => {
     for (const p of ['/', '/api/products?limit=1', '/admin/products', '/admin/login', '/images/hero.webp']) {
       const res = middleware(makeReq(p));
-      expect(res.headers.get('x-app-rev')).toBe('3');
+      expect(res.headers.get('x-app-rev')).toBe('4');
     }
   });
 });

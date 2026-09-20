@@ -469,3 +469,52 @@ QUEUE ORDER AFTER 31/32: resume TASK 27 (disclosure placement + contrast —
   serialized into the RSC flight payload (real leak, found by live verify).
   `scripts/NULL-commercial-fields.ts` (staging-only, --apply/--restore) is
   ready for the user to run on a staging copy.
+
+## OWNER DECISIONS 2026-09-20 — admin import pages + endpoint namespace
+
+- DECISION 1 (done): `src/app/admin/products/import/` DELETED. Correction on
+  the record: the page was NOT unreachable — the Products list header had an
+  "Import" button linking to it (`admin/products/page.tsx:102`) and the
+  sample-CSV route linked back (`api/products/sample-csv/route.ts:37`). Both
+  links repointed to `/admin/import` (the working page). No redirect left
+  behind per owner instruction — old URL now 404s.
+  Guard: `src/lib/__tests__/admin-import.guard.test.ts` — asserts exactly one
+  admin import route exists, that it posts `{ csv }` to
+  `/api/admin/products/import` matching the handler contract (`csv is
+  required`), and that no admin page posts the dead `{ products: ... }` shape.
+  Negative controls run: resurrecting the orphan page trips it; repointing the
+  import call to the public route trips both guards. Restored green.
+- DECISION 2 (done): namespace rule enforced — admin write surfaces call
+  `/api/admin/*` only. `/admin/import` migrated to POST
+  `/api/admin/products/import` and `/api/admin/products/apply-amazon-fixes`
+  (both new routes re-export the public handlers verbatim — one
+  implementation, two gated entry points; `/api/admin/*` is additionally
+  middleware-401'd for anonymous callers). Public `/api/products/import` and
+  `/api/products/apply-amazon-fixes` stay auth-gated (getAuthUser) and
+  unchanged.
+  Guard: `src/lib/__tests__/admin-write-namespace.guard.test.ts` — scans
+  `src/app/admin` + `src/components/admin` for non-GET `fetch`/`adminFetch`
+  calls; every write must target `/api/admin/*`, the auth class, or the
+  explicit allowlist; allowlist entries with no matching call fail (stale
+  pruning). Known limitation: method is detected within 500 chars of the call
+  opening — a write with its `method:` further away would be missed; the
+  `method:`-side grep in review covers the residue.
+- REMAINING EXCEPTIONS (listed per owner instruction, NOT silently fixed):
+  - Auth class (deliberately out of scope — session lifecycle, not admin-data
+    writes): `/api/auth/login`, `/api/auth/logout`, `/api/auth/me`,
+    `/api/auth/change-password`, `/api/auth/2fa/setup|verify|disable` called
+    from AdminShell.tsx and admin/settings/page.tsx.
+  - Allowlisted legacy writes (migration candidates, each needs a new
+    `/api/admin/*` route + page repoint): `/api/upload` (UploadsPanel media
+    picker), `/api/media` (MediaPicker), `/api/creators/*` (creator console:
+    settings/test/onelink/logs/cache), `/api/hero-slides`, `/api/articles`,
+    `/api/settings`, `/api/homepage`, `/api/categories`, `/api/brands`,
+    `/api/users` (all editor pages), `/api/cron/amazon-prices` (admin
+    price-refresh trigger; route is CRON_SECRET-gated).
+  - Read-only, no write calls found (not allowlisted):
+    `/api/analytics`, `/api/activity`, `/api/system-health`,
+    `/api/newsletter` (+`/export`), `/api/collections`,
+    `/api/affiliate-links`.
+- DECISIONS 3+4 (pending in this session): `/admin` discriminator poll for the
+  `7980ce9` runtime (15-min stop rule) and the Add-Product client-side
+  diagnosis — appended below when resolved.

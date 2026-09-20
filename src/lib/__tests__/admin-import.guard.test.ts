@@ -8,8 +8,7 @@
  * handlers is not decidable in general, so this guard enforces the class that
  * actually failed:
  *   1. exactly ONE import route exists under src/app/admin;
- *   2. that page posts { csv } to the current gated import handler (the
- *      /api/admin namespace migration lands in the next commit, decision #2);
+ *   2. that page posts to /api/admin/products/import (namespace rule, decision #2);
  *   3. its payload key is `csv`, which the handler contract requires (400 otherwise);
  *   4. no admin page posts the dead `{ products: ... }` import shape anywhere.
  */
@@ -41,10 +40,8 @@ describe('admin-import guard', () => {
     const page = fs
       .readFileSync(path.join(PROJECT, 'src/app/admin/import/page.tsx'), 'utf8')
       .replace(/\\/g, '/');
-    // Pre-migration contract: the page posts { csv } to the public (auth-gated)
-    // import route. The namespace migration (decision #2) repoints this to
-    // /api/admin/products/import and this assertion moves with it.
-    expect(page).toMatch(/adminFetch\(\s*'\/api\/products\/import'/);
+    // Namespace rule (owner decision #2): admin write surfaces call /api/admin/* only.
+    expect(page).toMatch(/adminFetch\(\s*'\/api\/admin\/products\/import'/);
     expect(page).toMatch(/JSON\.stringify\(\{\s*csv\s*\}\)/);
 
     // Handler contract: the route 400s unless body.csv is a non-empty string.

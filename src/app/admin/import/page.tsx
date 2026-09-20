@@ -27,7 +27,8 @@ export default function AdminImport() {
     if (!csv.trim()) { showToast('Paste a CSV first'); return; }
     setBusy(true);
     try {
-      const res = await adminFetch('/api/products/import', { method: 'POST', body: JSON.stringify({ csv }) });
+      // Admin write surfaces call /api/admin/* only (owner decision #2, 2026-09-20).
+      const res = await adminFetch('/api/admin/products/import', { method: 'POST', body: JSON.stringify({ csv }) });
       const data = await res.json();
       if (!res.ok) { showToast(data?.error || 'Import failed'); return; }
       setResult(data);
@@ -102,7 +103,7 @@ export default function AdminImport() {
             onClick={async () => {
               setBusy(true);
               try {
-                const res = await adminFetch('/api/products/apply-amazon-fixes', { method: 'POST', body: JSON.stringify({ dryRun: true }) });
+                const res = await adminFetch('/api/admin/products/apply-amazon-fixes', { method: 'POST', body: JSON.stringify({ dryRun: true }) });
                 const data = await res.json();
                 setResult(null);
                 setFixResult(data);
@@ -119,7 +120,7 @@ export default function AdminImport() {
               if (!window.confirm('Apply verified link fixes to the existing catalog? A database backup is taken first.')) return;
               setBusy(true);
               try {
-                const res = await adminFetch('/api/products/apply-amazon-fixes', { method: 'POST', body: JSON.stringify({}) });
+                const res = await adminFetch('/api/admin/products/apply-amazon-fixes', { method: 'POST', body: JSON.stringify({}) });
                 const data = await res.json();
                 setFixResult(data);
                 showToast(data?.error || `Applied ${data.changed} fixes${data.backup ? ` · backup ${data.backup}` : ''}`);
