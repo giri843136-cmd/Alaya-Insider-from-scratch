@@ -177,6 +177,9 @@ export default function AdminAmazon() {
 
   // Ticking clock for TTL countdowns (keeps rendering pure — no Date.now in JSX).
   const [now, setNow] = useState(() => Date.now());
+  // SECURITY 2026-09-20: rotation visibility — is each stored creator secret
+  // still decryptable under the CURRENT AUTH_SECRET?
+  const [secretHealth, setSecretHealth] = useState<{ in: { stored: boolean; readable: boolean | null }; us: { stored: boolean; readable: boolean | null } } | null>(null);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(t); }, []);
 
   const showToast = (msg: string) => { setToast(msg); setTimeout(() => setToast(''), 3500); };
@@ -209,6 +212,7 @@ export default function AdminAmazon() {
         setOnelinkError(data.onelink.error || '');
       }
       if (Array.isArray(data.cache)) setCache(data.cache);
+      if (data.secretHealth) setSecretHealth(data.secretHealth);
     } catch {
       setError('Could not load status. Is the server running?');
     } finally {
@@ -356,6 +360,13 @@ export default function AdminAmazon() {
     <div className="max-w-5xl">
       {toast && <div className="fixed top-4 right-4 z-50 bg-accent text-white px-4 py-2.5 rounded-md text-sm shadow-lg toast-enter">{toast}</div>}
       {error && <div className="mb-4 bg-red-50 border border-red-200 text-red-700 text-sm rounded-md px-4 py-3">{error}</div>}
+      {secretHealth && (['in', 'us'] as const).some(s => secretHealth[s].stored && secretHealth[s].readable === false) && (
+        <div className="mb-4 bg-amber-50 border border-amber-300 text-amber-800 text-sm rounded-md px-4 py-3">
+          <strong>Stored creator credentials cannot be decrypted.</strong> AUTH_SECRET was rotated —
+          affected stores: {(['in', 'us'] as const).filter(s => secretHealth[s].stored && secretHealth[s].readable === false).map(s => s === 'in' ? 'India' : 'US').join(', ')}.
+          Re-enter the client secret in the form below; it will be re-encrypted under the new secret.
+        </div>
+      )}
 
       <div className="flex items-center justify-between mb-5">
         <div>

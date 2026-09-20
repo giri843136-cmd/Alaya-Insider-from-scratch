@@ -563,3 +563,19 @@ QUEUE ORDER AFTER 31/32: resume TASK 27 (disclosure placement + contrast —
   Post-rotation step: re-enter creator secrets in the creator console (re-
   encrypts under the new key). Local db check: zero enc:v1 rows in
   site_settings — owner should confirm the same on prod via /admin/creators.
+- PERMANENT ORDERING RULE (owner directive, 2026-09-20): rotate AUTH_SECRET
+  BEFORE any Creators credential is ever stored (binding on TASK 22 and TASK
+  32). The AES key is derived from AUTH_SECRET, so anything stored pre-rotation
+  is permanently undecryptable — there is no re-encryption path for ciphertext
+  whose key material is gone. Rotation is now VISIBLE in code:
+  /api/creators/settings returns secretHealth per store (creators-api.ts
+  storedSecretHealth) and the admin console shows a warning banner when a
+  stored credential can no longer be decrypted. Guard:
+  secret-rotation.guard.test.ts — rotation invalidates ciphertext (throws,
+  not silent) and flips storedSecretHealth to readable:false.
+- ZIP AUDIT RESULT (owner-directed extension): the zip has exactly ONE
+  historical version (added de02c8d 2026-08-22; removed e1adf1d). Member
+  classes: 106 media files, 5 uploads/ entries, ZERO .db/.sql/.pem/.key/
+  secret-named members, and only .env.example among dotfiles — no .env in any
+  version. It carries MORE media than the tarball (106 vs 68) but nothing
+  secret-bearing the tarball did not already expose. No .db anywhere.

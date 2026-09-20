@@ -197,6 +197,28 @@ export function decryptSecret(stored: string): string {
   return Buffer.concat([decipher.update(ct), decipher.final()]).toString('utf8');
 }
 
+/**
+ * Stored-secret health (SECURITY incident, 2026-09-20): makes an AUTH_SECRET
+ * rotation VISIBLE instead of silent. Credentials at rest are AES-256-GCM
+ * keyed by sha256("alaya-creators:" + AUTH_SECRET), so a rotation permanently
+ * invalidates every stored ciphertext. Without this check the failure mode is
+ * silent: getCredentials() catches the decrypt error and quietly falls back.
+ * The admin settings endpoint surfaces this so the console can warn:
+ *   stored: false            → nothing saved for this store
+ *   readable: true           → ciphertext decrypts under the CURRENT secret
+ *   readable: false          → stored but undecryptable — re-enter credentials
+ */
+export function storedSecretHealth(store: Store): { stored: boolean; readable: boolean | null } {
+  const enc = getSetting(keyFor(store, 'secretEnc'));
+  if (!enc) return { stored: false, readable: null };
+  try {
+    decryptSecret(enc);
+    return { stored: true, readable: true };
+  } catch {
+    return { stored: true, readable: false };
+  }
+}
+
 // ─── Environment helpers ────────────────────────────────────────────────────
 
 function env(key: string): string {

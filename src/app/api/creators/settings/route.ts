@@ -5,6 +5,7 @@ import { getAuthUser } from '@/lib/auth';
 import {
   encryptSecret, clearStoredCredentials, clearTokenCache,
   getAllDiagnostics, getDiagnostics, validatePartnerTag,
+  storedSecretHealth,
   STORES, type Store,
 } from '@/lib/creators-api';
 import { validateOneLinkSnippet, ONELINK_SETTING_KEY } from '@/lib/onelink';
@@ -64,6 +65,12 @@ export async function GET() {
   const onelink = validateOneLinkSnippet(snippet);
   return NextResponse.json({
     stores: getAllDiagnostics(),
+    // SECURITY 2026-09-20: surfaces whether stored creator credentials can
+    // still be decrypted under the CURRENT AUTH_SECRET (rotation visibility).
+    secretHealth: {
+      in: storedSecretHealth('in'),
+      us: storedSecretHealth('us'),
+    },
     onelink: {
       installed: onelink.ok && onelink.srcs.length > 0,
       srcs: onelink.ok ? onelink.srcs : [],

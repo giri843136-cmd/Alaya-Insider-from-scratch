@@ -149,7 +149,7 @@ function gateway(request: NextRequest) {
  * need to observe; the cache-policy test pins the expected value so a
  * forgotten bump fails the suite.
  */
-const APP_REV = '4';
+const APP_REV = '5';
 
 export function middleware(request: NextRequest) {
   const res = gateway(request);
