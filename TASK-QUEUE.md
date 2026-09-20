@@ -593,6 +593,20 @@ QUEUE ORDER AFTER 31/32: resume TASK 27 (disclosure placement + contrast —
   one rotation closes both; (c) if prod's current AUTH_SECRET or seed
   password were set AFTER 2026-08-27 15:07 UTC the leaked values are stale —
   only the owner can know, and rotation removes the question entirely.
+- FOURTH LEAKED ARTIFACT (owner-directed, 2026-09-20): `public/auth-test.html`
+  — a public login tester with credential defaults, added 34192e7 (2026-08-21,
+  "debug: add auth diagnostic page"), deleted from the tip by eb09a2e
+  (2026-09-18, "security: remove public login tester and credential defaults")
+  but STILL FETCHABLE at raw @ eb09a2e^ (913eb43) — verified live: HTTP 200,
+  20 credential-shaped matches inside (per the standing rule, the file was
+  never read; names and counts only). Deletion from the tip on 09-18 did not
+  unpublish history — same class as the tarballs. SCRUB SCOPE grows to FIVE
+  paths: the three archives + public/auth-test.html + public/visual-test.html
+  (sibling, zero credential matches, removed as the same class). The filter-
+  repo scrub inverts all five; force-push follows the owner's rotation
+  confirmation. Note: the auth-test credential may overlap the burned
+  ADMIN_SEED_PASSWORD (both admin-login defaults); the password change covers
+  both regardless, and contents remain unread by policy.
 - CLAIMS ENFORCEMENT (owner-directed, separate commit): the actual defect was
   middleware.ts hasValidSession verifying SIGNATURE ONLY — any leaked secret
   was a permanent, unrevocable admin key (arbitrary claims accepted, no exp
