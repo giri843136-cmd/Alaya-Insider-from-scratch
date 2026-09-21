@@ -36,7 +36,7 @@ export default function ProductEditor({ productId }: Props) {
   const router = useRouter();
 
   useEffect(() => {
-    adminFetch('/api/categories?flat=true').then(r => r.json()).then(d => setCategories(d.categories || []));
+    adminFetch('/api/categories?flat=true&admin=true').then(r => r.json()).then(d => setCategories(d.categories || []));
     adminFetch('/api/brands').then(r => r.json()).then(d => setBrands(d.brands || []));
 
     if (productId) {

@@ -6,12 +6,44 @@ import { publicProduct } from '@/lib/public-product';
 import { v4 as uuid } from 'uuid';
 import slugify from 'slugify';
 
-// Public allow-list for category rows. parent_id and sort_order are the
-// structural minimum the tree builder and nav ordering need.
+// TASK 26: public allow-list — NO internal id, NO parent_id, NO sort_order.
+// Consumers key and filter by slug; the /api/products?category= filter is
+// slug-based, so nothing public needs the internal ids.
 const CATEGORY_PUBLIC_FIELDS = [
+  'name', 'slug', 'description', 'image', 'is_featured', 'seo_title',
+  'seo_description', 'product_count', 'parent_name',
+];
+
+// Admin variant (session-gated ?admin=true): full rows for the admin tree
+// and the ProductEditor selects (they POST/PUT parent_id and sort_order).
+const CATEGORY_ADMIN_FIELDS = [
   'id', 'name', 'slug', 'description', 'image', 'parent_id', 'sort_order',
   'is_featured', 'seo_title', 'seo_description', 'product_count', 'parent_name',
 ];
+
+/**
+ * Build the category tree from RAW rows (structure needs parent_id), then
+ * project each node through the allow-list — so the tree shape is correct
+ * in both modes while the public mode strips the internal fields.
+ */
+function buildProjectedTree(rows: any[], fields: readonly string[]): any[] {
+  const map = new Map<string, { row: any; children: any[] }>();
+  rows.forEach((c) => map.set(c.id, { row: c, children: [] }));
+  const roots: { row: any; children: any[] }[] = [];
+  rows.forEach((c) => {
+    const node = map.get(c.id)!;
+    if (c.parent_id && map.has(c.parent_id)) {
+      map.get(c.parent_id)!.children.push(node);
+    } else if (!c.parent_id) {
+      roots.push(node);
+    }
+  });
+  const projectNode = (n: { row: any; children: { row: any; children: any[] }[] }): any => ({
+    ...publicProduct(n.row, fields),
+    children: n.children.map(projectNode),
+  });
+  return roots.map(projectNode);
+}
 
 export async function GET(req: NextRequest) {
   ensureDbReady();
@@ -19,6 +51,21 @@ export async function GET(req: NextRequest) {
   const url = new URL(req.url);
   const flat = url.searchParams.get('flat') === 'true';
   const featured = url.searchParams.get('featured');
+
+  // TASK 26: ?admin=true serves FULL rows (id/parent_id/sort_order/...) but
+  // only to a valid session — anonymous callers get the projected public
+  // shape and can never enumerate internal ids.
+  const wantsAdmin = url.searchParams.get('admin') === 'true' || url.searchParams.get('admin') === '1';
+  if (wantsAdmin) {
+    const user = await getAuthUser();
+    if (!user) {
+      return NextResponse.json(
+        { error: 'Unauthorized' },
+        { status: 401, headers: { 'Cache-Control': 'no-store' } },
+      );
+    }
+  }
+  const fields = wantsAdmin ? CATEGORY_ADMIN_FIELDS : CATEGORY_PUBLIC_FIELDS;
 
   let where = '';
   const params: any[] = [];
@@ -37,26 +84,17 @@ export async function GET(req: NextRequest) {
     ORDER BY c.sort_order ASC, c.name ASC
   `).all(...params);
 
-  const projected = categories.map((c: any) => publicProduct(c, CATEGORY_PUBLIC_FIELDS));
-
   if (flat) {
-    return NextResponse.json({ categories: projected });
+    return NextResponse.json(
+      { categories: categories.map((c: any) => publicProduct(c, fields)) },
+      { headers: { 'Cache-Control': wantsAdmin ? 'no-store' : 'public, max-age=0, must-revalidate' } },
+    );
   }
 
-  // Build tree
-  const tree: any[] = [];
-  const map = new Map();
-  projected.forEach((c: any) => map.set(c.id, { ...c, children: [] }));
-  projected.forEach((c: any) => {
-    const node = map.get(c.id);
-    if (c.parent_id && map.has(c.parent_id)) {
-      map.get(c.parent_id).children.push(node);
-    } else if (!c.parent_id) {
-      tree.push(node);
-    }
-  });
-
-  return NextResponse.json({ categories: tree });
+  return NextResponse.json(
+    { categories: buildProjectedTree(categories, fields) },
+    { headers: { 'Cache-Control': wantsAdmin ? 'no-store' : 'public, max-age=0, must-revalidate' } },
+  );
 }
 
 export async function POST(req: NextRequest) {

@@ -26,7 +26,7 @@ export default function AdminCategories() {
   const [viewMode, setViewMode] = useState<'tree' | 'flat'>('tree');
 
   const fetchCategories = useCallback(async () => {
-    const res = await adminFetch('/api/categories?flat=true');
+    const res = await adminFetch('/api/categories?flat=true&admin=true');
     const data = await res.json();
     setCategories(data.categories || []);
     setLoading(false);

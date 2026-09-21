@@ -117,8 +117,8 @@ export default function ProductsPage() {
             <select value={category} onChange={e => setCategory(e.target.value)}
               className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm bg-white">
               <option value="">All Categories</option>
-              {categories.filter((c: any) => !c.parent_id).map((c: any) => (
-                <option key={c.id} value={c.slug}>{c.name}</option>
+              {categories.filter((c: any) => !c.parent_name).map((c: any) => (
+                <option key={c.slug} value={c.slug}>{c.name}</option>
               ))}
             </select>
           </div>
