@@ -10,14 +10,14 @@ export default function AdminUsers() {
   const [toast, setToast] = useState('');
 
   useEffect(() => {
-    adminFetch('/api/users').then(r => r.json()).then(d => { setUsers(d.users || []); setLoading(false); });
+    adminFetch('/api/admin/users').then(r => r.json()).then(d => { setUsers(d.users || []); setLoading(false); });
   }, []);
 
   const showToast = (msg: string) => { setToast(msg); setTimeout(() => setToast(''), 3000); };
 
   const handleDelete = async (userId: string) => {
     if (!confirm('Are you sure you want to delete this user?')) return;
-    const res = await adminFetch(`/api/users/${userId}`, { method: 'DELETE' });
+    const res = await adminFetch(`/api/admin/users/${userId}`, { method: 'DELETE' });
     if (res.ok) {
       showToast('User deleted');
       setUsers(users.filter(u => u.id !== userId));
@@ -28,13 +28,13 @@ export default function AdminUsers() {
   };
 
   const handleAdd = async () => {
-    const res = await adminFetch('/api/users', {
+    const res = await adminFetch('/api/admin/users', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(newUser),
     });
     if (res.ok) {
       showToast('User created');
       setAdding(false);
-      const d = await adminFetch('/api/users').then(r => r.json());
+      const d = await adminFetch('/api/admin/users').then(r => r.json());
       setUsers(d.users || []);
     } else {
       const data = await res.json();

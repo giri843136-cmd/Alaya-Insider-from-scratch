@@ -515,6 +515,17 @@ QUEUE ORDER AFTER 31/32: resume TASK 27 (disclosure placement + contrast —
     `/api/analytics`, `/api/activity`, `/api/system-health`,
     `/api/newsletter` (+`/export`), `/api/collections`,
     `/api/affiliate-links`.
+- DECISION 3 (RECORDED 2026-09-21, owner-authorized choice executed): the
+  four `/api/users` callsites on /admin/users migrate to `/api/admin/users`
+  twins (list/create + [id] DELETE, verbatim re-exports). Rationale: the ONLY
+  consumers of /api/users anywhere in the tree are the admin users page — a
+  user-management surface belongs behind the admin namespace, and the public
+  route must never become a dependency of admin reads. Public /api/users keeps
+  its getAuthUser gating and safe column list (id/email/username/names/
+  is_active — never password_hash). The namespace guard's write AND read
+  allowlists are now EMPTY — zero unexplained residue.
+  (The other half of the old DECISIONS 3+4 pair — the /admin discriminator
+  poll — remains pending and unrelated to the namespace rule.)
 - DECISIONS 3+4 (pending in this session): `/admin` discriminator poll for the
   `7980ce9` runtime (15-min stop rule) and the Add-Product client-side
   diagnosis — appended below when resolved.
@@ -812,3 +823,42 @@ QUEUE ORDER AFTER 31/32: resume TASK 27 (disclosure placement + contrast —
     zero commerce-verb/guarantee/stock/testing claims sitewide across all
     20 product pages + 16 others; the only price sentence is an explicit
     disclaimer). PASSES C-F follow.
+  - BRAND BUG EXECUTION (owner five-step order, 2026-09-21):
+    - STEP 1 RED (no fix written first): admin-lookup-wiring.test.ts drives
+      the real editor path on the real schema — pasted failures: option
+      source rows carry NO id (Expected "string"/Received "undefined") and
+      the label-derived submission 400s with the owner's exact message
+      ("Selected brand does not exist — choose a brand from the list").
+      Root cause line-precise: ProductEditor.tsx:357 renders
+      <option key={b.id} value={b.id}> over id-less rows → value={undefined}
+      → the browser submits the option TEXT. /admin/brands had the same
+      latent trap (list without ids feeding PUT /api/brands/<id>).
+    - STEP 2 LANDED 6944c40, canary-confirmed 10:34:03Z: 26 /api/admin/*
+      twins (22 verbatim re-exports + id-bearing /api/admin/brands GET +
+      brands/[id] + categories + categories/[id]), every admin read AND
+      write repointed off public routes (18 pages; residue after repoint:
+      /api/users + /api/auth only). Guard widened to scan GETs — the
+      one-sentence why recorded in its header: it scanned non-GET calls
+      only, so reads were invisible by construction. Stale write-allowlist
+      pruned to reality.
+    - STEP 5 GATE (this commit, owner-corrected design): NOT label-only.
+      The defect was value={undefined} WITH the label present, so the gate
+      is two-layered: LAYER 1 (markup-equivalent, fails on the pre-fix
+      tree) — validateSelectOptionContract() asserts every row that RENDERS
+      an option carries a non-empty id + non-empty label, applied to every
+      row-mapped admin select source (product editor brands/categories/
+      subcategories, categories editor parent select); its first test
+      validates the literal pre-fix shape and flags it. LAYER 2 (disk) —
+      a submission derived from the live option list must persist the
+      matching id on the saved row (read back from the real schema).
+      Static-value selects (every option's value is a source literal:
+      amazon page 3.1/3.2/3.3 + store filters, article/hero/product status
+      selects, hero true/false + interval + fade/slide + colors + layouts,
+      users role select, products page status filter) are enumerated here
+      per the owner's every-admin-form requirement; their values cannot be
+      undefined by construction, and the guard's read rule now covers their
+      data sources. admin-select-contract.test.ts: 8/8 green.
+    - DECISION 3 recorded (see OWNER DECISIONS above): /api/users →
+      /api/admin/users twins; namespace allowlists now empty.
+    - STEPS 3-4 (admin error-path sweep + message rewrites/persistent
+      toasts): NEXT, per the owner's ordering.

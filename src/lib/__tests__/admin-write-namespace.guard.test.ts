@@ -37,21 +37,19 @@ const AUTH_PREFIX = '/api/auth/';
 /**
  * Legacy WRITE calls awaiting namespace migration. Each is a *candidate*, not
  * a blessing — adding to this list requires a ledger note (TASK-QUEUE.md).
- * 2026-09-21: every entry except /api/users was migrated to /api/admin/* twins
- * (owner brand-bug step 2) and pruned from this list.
+ * 2026-09-21: the list is EMPTY — every admin write, users included, was
+ * migrated to /api/admin/* twins (owner brand-bug step 2 + DECISION 3).
+ * A new public-endpoint write from an admin surface fails this guard until a
+ * reason is added here.
  */
-const WRITE_ALLOWLIST: Record<string, string> = {
-  '/api/users': 'users management — DECISION 3 (admin-twin poll) never recorded; awaiting owner ruling',
-};
+const WRITE_ALLOWLIST: Record<string, string> = {};
 
 /**
- * READ calls that may still target a public endpoint. Empty except the same
- * DECISION 3 holdout — everything else was migrated 2026-09-21. A new public
- * read from an admin surface fails this guard until a reason is added here.
+ * READ calls that may still target a public endpoint. Empty since DECISION 3
+ * (2026-09-21) migrated the last holdout. A new public read from an admin
+ * surface fails this guard until a reason is added here.
  */
-const READ_ALLOWLIST: Record<string, string> = {
-  '/api/users': 'users management — DECISION 3 (admin-twin poll) never recorded; awaiting owner ruling',
-};
+const READ_ALLOWLIST: Record<string, string> = {};
 
 describe('admin write-namespace guard', () => {
   const calls: { file: string; line: number; endpoint: string; method: string }[] = [];
