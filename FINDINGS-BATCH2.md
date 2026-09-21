@@ -248,3 +248,82 @@ import 10/10 with valid ASINs; login/lockout/2FA-off path clean.
 
 ---
 *(passes D–F append below, one per commit, same rules)*
+
+## PASS D — a security reviewer with zero credentials
+
+Method: local scratch boot only (prod touched ZERO times — no anonymous probes were sent
+at the live site beyond the session's already-recorded header checks). All 56 route files
+× {GET, POST} = 112 anonymous probes, plus targeted follow-ups. Recorded per the owner's
+format: status code + JSON field NAMES for every route — values never captured. Full raw
+sweep preserved in session temp (112 lines); the decision-relevant results follow.
+
+### D1 — Observed-good (the headline): the anonymous wall is solid
+
+```
+/api/admin/* (10 probes incl. build/comparisons/products/import/snapshots) -> 401 all
+users, media, settings, analytics, activity, system-health,
+n newsletter + newsletter/export, affiliate-links, creators/* (5),
+collections/[id], comparisons/[id], articles/[id], categories/[id],
+upload (POST), uploads/[filename] (POST)                                   -> 401 all
+cron trio (amazon-prices, geolite2, snapshot)                              -> 401 all
+  (CRON_SECRET-gated; anonymous GET of cron/* is 401, not 405 — correct)
+method mismatches across the tree                                          -> 405 (38 probes)
+missing rows (products/brands/collections/pages/[slug], uploads/[file])    -> 404, generic messages
+```
+
+Zero authenticated-shaped data leaked anonymously anywhere in the sweep. Public 200s
+return exactly the projected shapes (products: name/slug/names/seo/short_description —
+no ids; comparisons: title/slug/descriptions/fields; search: three public collections).
+
+### D2 — MEDIUM: three public routes answer malformed input with hard 500s
+
+```
+POST /api/auth/login    {} (no body)      -> 500 {"error":"Login failed"}
+POST /api/contact       {} (no body)      -> 500, empty body
+POST /api/newsletter    {} (no body)      -> 500, empty body
+```
+
+Invalid-INPUT reported as server-FAILURE. The same tree demonstrates the correct
+contract (admin products: 400 with per-field messages; settings: 500 only on truly
+unexpected shapes). 500s on bad input pollute error monitoring and mask real outages.
+
+### D3 — LOW: `?admin=true` has three different meanings across public GETs
+
+```
+/api/categories?admin=true  -> honored: 6 public rows anon; 48 full rows WITH ids (session)
+/api/products?admin=true    -> ignored (shape identical without flag)
+/api/brands?admin=true      -> ignored
+/api/collections?admin=true -> ignored
+/api/articles?admin=true    -> 401 (flag treated as privileged request)
+```
+
+No leak found (the flag never widens anonymously), but one query parameter meaning
+three things is drift the task-26/35b projection rules should eventually collapse.
+
+### D4 — LOW: server-side fields on public 200s (recorded, no boundary crossed)
+
+```
+/api/collections  -> created_at, is_active, product_count
+/api/hero-slides  -> ids + full slide config
+/api/homepage     -> is_visible, is_dismissible, section internals
+```
+
+Display/config data, not credentials — listed because pass D records field names for
+every public 200.
+
+### D5 — Observed-good: uploads path traversal contained
+
+```
+/api/uploads/..%2F..%2F.env -> 400;  ..%2Fpackage.json -> 400
+/api/uploads/....//package.json -> 308 -> /api/uploads/..../package.json -> 404
+/api/uploads/%2e%2e%2fpackage.json -> 400        (all followed, none escaped)
+```
+
+### D6 — method-405 residue (dead endpoints, namespace-audit input)
+
+`POST /api/brands` (no flat-URL PUT/POST-pair), `GET /api/creators/*` (only POSTs exist
+on test/settings/onelink/cache), `GET /api/upload`, `POST /api/homepage` — 405s confirm
+the surface matches its docs; noted for the batch-2 allowlist work.
+
+---
+*(passes E–F append below, one per commit, same rules)*
