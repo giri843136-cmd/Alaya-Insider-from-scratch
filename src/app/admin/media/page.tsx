@@ -9,7 +9,7 @@ export default function AdminMedia() {
   const [toast, setToast] = useState('');
 
   const fetchMedia = async () => {
-    const res = await adminFetch('/api/media');
+    const res = await adminFetch('/api/admin/media');
     const data = await res.json();
     setMedia(data.media || []);
     setLoading(false);
@@ -28,7 +28,7 @@ export default function AdminMedia() {
     setUploading(true);
     const fd = new FormData();
     fd.append('file', file);
-    const res = await adminFetch('/api/upload', { method: 'POST', body: fd });
+    const res = await adminFetch('/api/admin/upload', { method: 'POST', body: fd });
     if (res.ok) { showToast('File uploaded'); fetchMedia(); }
     else { showToast('Upload failed'); }
     setUploading(false);
@@ -36,7 +36,7 @@ export default function AdminMedia() {
 
   const handleDelete = async (id: string) => {
     if (!confirm('Delete this file?')) return;
-    await adminFetch('/api/media', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
+    await adminFetch('/api/admin/media', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
     showToast('File deleted');
     fetchMedia();
   };

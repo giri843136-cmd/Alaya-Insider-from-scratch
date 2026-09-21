@@ -11,7 +11,7 @@ export default function AdminBrands() {
   const [toast, setToast] = useState('');
 
   const fetchBrands = async () => {
-    const res = await adminFetch('/api/brands');
+    const res = await adminFetch('/api/admin/brands');
     const data = await res.json();
     setBrands(data.brands || []);
     setLoading(false);
@@ -27,7 +27,7 @@ export default function AdminBrands() {
     if (!editing?.name) { showToast('Brand name is required'); return; }
     const slug = editing.slug || slugify(editing.name, { lower: true, strict: true });
     const method = editing.id ? 'PUT' : 'POST';
-    const url = editing.id ? `/api/brands/${editing.id}` : '/api/brands';
+    const url = editing.id ? `/api/admin/brands/${editing.id}` : '/api/admin/brands';
     try {
       const res = await adminFetch(url, {
         method,
@@ -55,7 +55,7 @@ export default function AdminBrands() {
   const handleDelete = async (id: string) => {
     if (!confirm('Delete this brand?')) return;
     try {
-      const res = await adminFetch(`/api/brands/${id}`, { method: 'DELETE' });
+      const res = await adminFetch(`/api/admin/brands/${id}`, { method: 'DELETE' });
       if (res.ok) {
         showToast('Brand deleted');
         fetchBrands();

@@ -29,7 +29,7 @@ export default function NewArticle() {
     if (!form.title) return;
     setSaving(true);
     const slug = form.slug || slugify(form.title, { lower: true, strict: true });
-    const res = await adminFetch('/api/articles', {
+    const res = await adminFetch('/api/admin/articles', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ...form, slug }),

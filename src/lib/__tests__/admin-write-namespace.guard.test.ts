@@ -1,5 +1,6 @@
 /**
- * Admin write-namespace guard (owner decision #2, 2026-09-20).
+ * Admin namespace guard (owner decision #2, 2026-09-20; WIDENED 2026-09-21
+ * per owner brand-bug step 2).
  *
  * Rule: every admin write surface calls /api/admin/* endpoints only. This closes
  * the class where /admin/import (an authenticated admin page) posted to a public
@@ -7,8 +8,15 @@
  * route remains auth-gated, but it is not admin-namespaced and not middleware-
  * matched, so the two surfaces diverge in behavior.
  *
- * Existing exceptions are listed below with a one-line reason each, and the tests
- * assert BOTH directions: the write-call inventory contains nothing outside
+ * WHY THE ORIGINAL GUARD MISSED THE BRAND BUG (owner question, answered): it
+ * scanned NON-GET calls only — reads were invisible by construction, so the
+ * editor fetching id-less options from the public /api/brands never tripped it.
+ * The 2026-09-21 widening scans EVERY call: reads must also target /api/admin/*
+ * (or an explicit, reasoned exception). This is the guard that would have caught
+ * the "Selected brand does not exist" defect the day the lookup was written.
+ *
+ * Exceptions are listed below with a one-line reason each, and the tests
+ * assert BOTH directions: the call inventory contains nothing outside
  * /api/admin/* ∪ allowlists (new exceptions must be added here explicitly, never
  * silently), and every allowlist entry still matches a real call (stale entries
  * are pruned, so the list tracks reality).
@@ -21,31 +29,33 @@ const ROOTS = ['src/app/admin', 'src/components/admin'];
 
 /**
  * Session bootstrap/lifecycle called from admin chrome (login form, logout,
- * password + 2FA management). These are auth endpoints, not admin-data writes;
+ * password + 2FA management). These are auth endpoints, not admin-data calls;
  * the rule deliberately does not require /api/auth to move.
  */
 const AUTH_PREFIX = '/api/auth/';
 
 /**
- * Legacy editor writes awaiting namespace migration. Each is a *candidate*, not
+ * Legacy WRITE calls awaiting namespace migration. Each is a *candidate*, not
  * a blessing — adding to this list requires a ledger note (TASK-QUEUE.md).
+ * 2026-09-21: every entry except /api/users was migrated to /api/admin/* twins
+ * (owner brand-bug step 2) and pruned from this list.
  */
-const ALLOWLIST: Record<string, string> = {
-  '/api/upload': 'UploadsPanel media picker; no admin-namespaced route exists yet',
-  '/api/media': 'MediaPicker components; no admin-namespaced route exists yet',
-  '/api/creators/': 'creator-management console (settings/test/onelink/logs/cache)',
-  '/api/hero-slides': 'hero slides editor',
-  '/api/articles': 'articles editor',
-  '/api/settings': 'settings editor',
-  '/api/homepage': 'homepage editor',
-  '/api/categories': 'categories editor',
-  '/api/brands': 'brands editor',
-  '/api/users': 'users management',
-  '/api/cron/amazon-prices': 'admin price-refresh trigger (CRON_SECRET-gated route)',
+const WRITE_ALLOWLIST: Record<string, string> = {
+  '/api/users': 'users management — DECISION 3 (admin-twin poll) never recorded; awaiting owner ruling',
+};
+
+/**
+ * READ calls that may still target a public endpoint. Empty except the same
+ * DECISION 3 holdout — everything else was migrated 2026-09-21. A new public
+ * read from an admin surface fails this guard until a reason is added here.
+ */
+const READ_ALLOWLIST: Record<string, string> = {
+  '/api/users': 'users management — DECISION 3 (admin-twin poll) never recorded; awaiting owner ruling',
 };
 
 describe('admin write-namespace guard', () => {
   const calls: { file: string; line: number; endpoint: string; method: string }[] = [];
+  const allCalls: { file: string; line: number; endpoint: string; method: string }[] = [];
 
   const walk = (dir: string): string[] => {
     const out: string[] = [];
@@ -77,6 +87,13 @@ describe('admin write-namespace guard', () => {
           endpoint: m[2],
           method,
         });
+      } else {
+        allCalls.push({
+          file: file.replace(/\\/g, '/'),
+          line: src.slice(0, m.index).split('\n').length,
+          endpoint: m[2],
+          method,
+        });
       }
     }
   };
@@ -90,7 +107,12 @@ describe('admin write-namespace guard', () => {
   });
 
   const allowlisted = (endpoint: string) =>
-    Object.keys(ALLOWLIST).some(k =>
+    Object.keys(WRITE_ALLOWLIST).some(k =>
+      k.endsWith('/') ? endpoint.startsWith(k) : endpoint === k || endpoint.startsWith(k + '?') || endpoint.startsWith(k + '/'),
+    );
+
+  const readAllowlisted = (endpoint: string) =>
+    Object.keys(READ_ALLOWLIST).some(k =>
       k.endsWith('/') ? endpoint.startsWith(k) : endpoint === k || endpoint.startsWith(k + '?') || endpoint.startsWith(k + '/'),
     );
 
@@ -101,10 +123,19 @@ describe('admin write-namespace guard', () => {
     expect(offenders.map(o => `${o.method} ${o.endpoint} @ ${o.file}:${o.line}`)).toEqual([]);
   });
 
-  test('every allowlist entry still has a matching write call (no stale entries)', () => {
-    const eps = calls.map(c => c.endpoint);
-    const stale = Object.keys(ALLOWLIST).filter(k => !eps.some(e => allowlistMatches(k, e)));
-    expect(stale).toEqual([]);
+  test('every READ call from admin surfaces targets /api/admin/*, /api/auth/*, or an explicit read-allowlist entry (2026-09-21 widening)', () => {
+    const offenders = allCalls.filter(
+      c => !c.endpoint.startsWith('/api/admin') && !c.endpoint.startsWith(AUTH_PREFIX) && !readAllowlisted(c.endpoint),
+    );
+    expect(offenders.map(o => `${o.method} ${o.endpoint} @ ${o.file}:${o.line}`)).toEqual([]);
+  });
+
+  test('every allowlist entry still has a matching call, write and read alike (no stale entries)', () => {
+    const writeEps = calls.map(c => c.endpoint);
+    const readEps = allCalls.map(c => c.endpoint);
+    const staleWrites = Object.keys(WRITE_ALLOWLIST).filter(k => !writeEps.some(e => allowlistMatches(k, e)));
+    const staleReads = Object.keys(READ_ALLOWLIST).filter(k => !readEps.some(e => allowlistMatches(k, e)));
+    expect({ staleWrites, staleReads }).toEqual({ staleWrites: [], staleReads: [] });
   });
 
   function allowlistMatches(k: string, e: string): boolean {

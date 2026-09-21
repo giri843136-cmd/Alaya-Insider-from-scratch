@@ -7,7 +7,7 @@ export default function AdminActivity() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    adminFetch('/api/activity').then(r => r.json()).then(d => { setLogs(d.logs || []); setLoading(false); });
+    adminFetch('/api/admin/activity').then(r => r.json()).then(d => { setLogs(d.logs || []); setLoading(false); });
   }, []);
 
   return (

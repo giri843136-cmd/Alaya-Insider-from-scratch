@@ -7,7 +7,7 @@ export default function AdminAffiliateLinks() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    adminFetch('/api/affiliate-links').then(r => r.json()).then(d => { setLinks(d.links || []); setLoading(false); });
+    adminFetch('/api/admin/affiliate-links').then(r => r.json()).then(d => { setLinks(d.links || []); setLoading(false); });
   }, []);
 
   return (

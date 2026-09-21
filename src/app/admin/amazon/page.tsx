@@ -188,7 +188,7 @@ export default function AdminAmazon() {
 
   const loadStatus = useCallback(async () => {
     try {
-      const res = await adminFetch('/api/creators/settings');
+      const res = await adminFetch('/api/admin/creators/settings');
       const data = await res.json();
       if (data.stores) {
         const next = { in: emptyTab('in'), us: emptyTab('us') };
@@ -228,7 +228,7 @@ export default function AdminAmazon() {
   const handleSave = async () => {
     setTabState({ saving: true, tagWarning: '' }); setError('');
     try {
-      const res = await adminFetch('/api/creators/settings', {
+      const res = await adminFetch('/api/admin/creators/settings', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -258,7 +258,7 @@ export default function AdminAmazon() {
     if (!confirm(`Remove stored ${STORE_META[tab].label} Creators API credentials? The site will fall back to text-link mode for this store until new keys are saved.`)) return;
     setError('');
     try {
-      const res = await adminFetch('/api/creators/settings', {
+      const res = await adminFetch('/api/admin/creators/settings', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ clear: true, store: tab }),
@@ -277,7 +277,7 @@ export default function AdminAmazon() {
     if (asins.length === 0) { setError(`Enter at least one 10-character ${STORE_META[tab].marketplace} ASIN to test.`); return; }
     setTabState({ testing: true }); setError('');
     try {
-      const res = await adminFetch('/api/creators/test', {
+      const res = await adminFetch('/api/admin/creators/test', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ asins, force: forceToken, store: tab }),
@@ -293,7 +293,7 @@ export default function AdminAmazon() {
   const handleRefreshAll = async () => {
     setCacheLoading(true); setError('');
     try {
-      const res = await adminFetch('/api/cron/amazon-prices', { method: 'POST' });
+      const res = await adminFetch('/api/admin/cron/amazon-prices', { method: 'POST' });
       const data = await res.json();
       if (res.ok) { showToast(data.message || 'Refresh complete'); await loadStatus(); }
       else setError(data.error || 'Refresh failed');
@@ -304,7 +304,7 @@ export default function AdminAmazon() {
   const handleRefreshRow = async (store: string, asin: string) => {
     setRefreshingAsin(`${store}:${asin}`); setError('');
     try {
-      const res = await adminFetch('/api/creators/cache', {
+      const res = await adminFetch('/api/admin/creators/cache', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ store, asin }),
@@ -319,7 +319,7 @@ export default function AdminAmazon() {
   const handleSaveOneLink = async () => {
     setOnelinkError(''); setError('');
     try {
-      const res = await adminFetch('/api/creators/onelink', {
+      const res = await adminFetch('/api/admin/creators/onelink', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ snippet: onelinkSnippet }),
@@ -338,7 +338,7 @@ export default function AdminAmazon() {
   const handleLoadLogs = async () => {
     setLogLoading(true);
     try {
-      const res = await adminFetch(`/api/creators/logs?store=${logStore}&lines=50`);
+      const res = await adminFetch(`/api/admin/creators/logs?store=${logStore}&lines=50`);
       const data = await res.json();
       if (res.ok) setLogLines(data.lines || []);
       else setLogLines([`Error: ${data.error || 'failed to load'}`]);
@@ -543,8 +543,8 @@ export default function AdminAmazon() {
           Point an external cron service (cron-job.org, UptimeRobot) at this URL hourly. <code className="bg-gray-50 px-1 rounded">CRON_SECRET</code> lives in the server&apos;s <code className="bg-gray-50 px-1 rounded">.env</code> (Hostinger: hPanel → Node.js app → environment variables).
         </p>
         <div className="flex items-center gap-2 flex-wrap">
-          <code className="text-xs bg-gray-50 border border-gray-100 rounded px-3 py-2 font-mono">POST https://alayainsider.com/api/cron/amazon-prices</code>
-          <button onClick={() => { navigator.clipboard?.writeText('POST https://alayainsider.com/api/cron/amazon-prices\nHeader: x-cron-secret: <CRON_SECRET>\nBody: {}'); showToast('Copied'); }}
+          <code className="text-xs bg-gray-50 border border-gray-100 rounded px-3 py-2 font-mono">POST https://alayainsider.com/api/admin/cron/amazon-prices</code>
+          <button onClick={() => { navigator.clipboard?.writeText('POST https://alayainsider.com/api/admin/cron/amazon-prices\nHeader: x-cron-secret: <CRON_SECRET>\nBody: {}'); showToast('Copied'); }}
             className="px-3 py-2 text-xs border border-gray-200 rounded-md hover:bg-gray-50">Copy</button>
         </div>
         <p className="text-[11px] text-gray-400 mt-3">Refreshes both stores (India + US when configured). Next scheduled run: ~{fmtTime(current.diag.lastCronRun ? new Date(new Date(current.diag.lastCronRun).getTime() + 3600 * 1000).toISOString() : null)} (hourly cadence from your cron service).</p>

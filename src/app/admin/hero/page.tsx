@@ -10,7 +10,7 @@ export default function AdminHero() {
   const [toast, setToast] = useState('');
 
   const fetchData = async () => {
-    const res = await adminFetch('/api/hero-slides?admin=true');
+    const res = await adminFetch('/api/admin/hero-slides?admin=true');
     const data = await res.json();
     setSlides(data.slides || []);
     setSettings(data.settings || {});
@@ -26,19 +26,19 @@ export default function AdminHero() {
   const handleSaveSlide = async () => {
     if (!editing) return;
     const method = editing.id && slides.find(s => s.id === editing.id) ? 'PUT' : 'POST';
-    const res = await adminFetch('/api/hero-slides', { method, body: JSON.stringify(editing) });
+    const res = await adminFetch('/api/admin/hero-slides', { method, body: JSON.stringify(editing) });
     if (res.ok) { showToast('Slide saved'); setEditing(null); fetchData(); }
   };
 
   const handleDelete = async (id: string) => {
     if (!confirm('Delete this slide?')) return;
-    await adminFetch('/api/hero-slides', { method: 'DELETE', body: JSON.stringify({ id }) });
+    await adminFetch('/api/admin/hero-slides', { method: 'DELETE', body: JSON.stringify({ id }) });
     showToast('Slide deleted');
     fetchData();
   };
 
   const handleSaveSettings = async () => {
-    await adminFetch('/api/hero-slides', { method: 'PUT', body: JSON.stringify({ settings }) });
+    await adminFetch('/api/admin/hero-slides', { method: 'PUT', body: JSON.stringify({ settings }) });
     showToast('Settings saved');
   };
 

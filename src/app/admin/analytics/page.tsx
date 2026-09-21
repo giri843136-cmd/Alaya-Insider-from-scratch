@@ -7,7 +7,7 @@ export default function AdminAnalytics() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    adminFetch('/api/analytics').then(r => r.json()).then(d => { setData(d); setLoading(false); });
+    adminFetch('/api/admin/analytics').then(r => r.json()).then(d => { setData(d); setLoading(false); });
   }, []);
 
   if (loading) return <div className="text-gray-400 text-sm">Loading analytics...</div>;

@@ -26,7 +26,7 @@ export default function AdminCategories() {
   const [viewMode, setViewMode] = useState<'tree' | 'flat'>('tree');
 
   const fetchCategories = useCallback(async () => {
-    const res = await adminFetch('/api/categories?flat=true&admin=true');
+    const res = await adminFetch('/api/admin/categories?flat=true&admin=true');
     const data = await res.json();
     setCategories(data.categories || []);
     setLoading(false);
@@ -43,7 +43,7 @@ export default function AdminCategories() {
     if (!editing?.name?.trim()) { showToast('Name is required'); return; }
     const slug = editing.slug || slugify(editing.name, { lower: true, strict: true });
     const method = editing.id ? 'PUT' : 'POST';
-    const url = editing.id ? `/api/categories/${editing.id}` : '/api/categories';
+    const url = editing.id ? `/api/admin/categories/${editing.id}` : '/api/admin/categories';
     const res = await adminFetch(url, {
       method,
       body: JSON.stringify({ ...editing, slug, sort_order: editing.sort_order ?? 0 }),
@@ -64,7 +64,7 @@ export default function AdminCategories() {
 
   const handleDeleteConfirmed = async () => {
     if (!deleteConfirm) return;
-    await adminFetch(`/api/categories/${deleteConfirm.id}`, { method: 'DELETE' });
+    await adminFetch(`/api/admin/categories/${deleteConfirm.id}`, { method: 'DELETE' });
     showToast('Category deleted');
     setDeleteConfirm(null);
     fetchCategories();
@@ -75,7 +75,7 @@ export default function AdminCategories() {
     if (!file) return;
     const fd = new FormData();
     fd.append('file', file);
-    const res = await adminFetch('/api/upload', { method: 'POST', body: fd });
+    const res = await adminFetch('/api/admin/upload', { method: 'POST', body: fd });
     if (res.ok) {
       const d = await res.json();
       setEditing((ed: any) => ({ ...ed, image: d.url }));
@@ -94,11 +94,11 @@ export default function AdminCategories() {
     const swapCat = siblings[swapIdx];
     // Swap sort_order values
     await Promise.all([
-      adminFetch(`/api/categories/${cat.id}`, {
+      adminFetch(`/api/admin/categories/${cat.id}`, {
         method: 'PUT',
         body: JSON.stringify({ ...cat, sort_order: swapCat.sort_order }),
       }),
-      adminFetch(`/api/categories/${swapCat.id}`, {
+      adminFetch(`/api/admin/categories/${swapCat.id}`, {
         method: 'PUT',
         body: JSON.stringify({ ...swapCat, sort_order: cat.sort_order }),
       }),

@@ -19,14 +19,14 @@ export default function AdminSettings() {
   const [pwMsg, setPwMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
 
   useEffect(() => {
-    adminFetch('/api/settings').then(r => r.json()).then(d => { setSettings(d.settings || {}); setLoading(false); });
+    adminFetch('/api/admin/settings').then(r => r.json()).then(d => { setSettings(d.settings || {}); setLoading(false); });
   }, []);
 
   const showToast = (msg: string) => { setToast(msg); setTimeout(() => setToast(''), 3000); };
 
   const handleSave = async () => {
     setSaving(true);
-    const res = await adminFetch('/api/settings', { method: 'PUT', body: JSON.stringify({ settings }) });
+    const res = await adminFetch('/api/admin/settings', { method: 'PUT', body: JSON.stringify({ settings }) });
     if (res.ok) showToast('Settings saved');
     else showToast('Save failed');
     setSaving(false);

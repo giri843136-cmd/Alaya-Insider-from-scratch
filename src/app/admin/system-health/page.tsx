@@ -20,7 +20,7 @@ export default function AdminSystemHealth() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    adminFetch('/api/system-health').then(r => r.json()).then(d => { setH(d); setLoading(false); }).catch(() => setLoading(false));
+    adminFetch('/api/admin/system-health').then(r => r.json()).then(d => { setH(d); setLoading(false); }).catch(() => setLoading(false));
   }, []);
 
   if (loading) return <p className="text-gray-400 text-sm">Checking system health...</p>;

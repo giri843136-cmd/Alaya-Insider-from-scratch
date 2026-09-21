@@ -9,12 +9,12 @@ export default function AdminArticles() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    adminFetch('/api/articles?admin=true').then(r => r.json()).then(d => { setArticles(d.articles || []); setLoading(false); });
+    adminFetch('/api/admin/articles?admin=true').then(r => r.json()).then(d => { setArticles(d.articles || []); setLoading(false); });
   }, []);
 
   const handleDelete = async (id: string) => {
     if (!confirm('Archive this article?')) return;
-    await adminFetch(`/api/articles/${id}`, { method: 'DELETE' });
+    await adminFetch(`/api/admin/articles/${id}`, { method: 'DELETE' });
     setArticles(a => a.filter(x => x.id !== id));
   };
 

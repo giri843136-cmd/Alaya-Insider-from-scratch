@@ -8,7 +8,7 @@ export default function AdminCollections() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    adminFetch('/api/collections').then(r => r.json()).then(d => { setCollections(d.collections || []); setLoading(false); });
+    adminFetch('/api/admin/collections').then(r => r.json()).then(d => { setCollections(d.collections || []); setLoading(false); });
   }, []);
 
   return (

@@ -12,7 +12,7 @@ export default function EditArticle() {
   const [toast, setToast] = useState('');
 
   useEffect(() => {
-    adminFetch(`/api/articles/${id}`).then(r => r.json()).then(d => {
+    adminFetch(`/api/admin/articles/${id}`).then(r => r.json()).then(d => {
       if (d.article) setForm(d.article);
     });
   }, [id]);
@@ -20,7 +20,7 @@ export default function EditArticle() {
   const handleSave = async () => {
     if (!form) return;
     setSaving(true);
-    const res = await adminFetch(`/api/articles/${id}`, {
+    const res = await adminFetch(`/api/admin/articles/${id}`, {
       method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form),
     });
     if (res.ok) { setToast('Saved'); setTimeout(() => setToast(''), 3000); }

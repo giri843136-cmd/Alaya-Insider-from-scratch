@@ -7,11 +7,11 @@ export default function AdminNewsletter() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    adminFetch('/api/newsletter').then(r => r.json()).then(d => { setSubs(d.subscribers || []); setLoading(false); });
+    adminFetch('/api/admin/newsletter').then(r => r.json()).then(d => { setSubs(d.subscribers || []); setLoading(false); });
   }, []);
 
   const handleExport = async () => {
-    const res = await adminFetch('/api/newsletter/export');
+    const res = await adminFetch('/api/admin/newsletter/export');
     const blob = await res.blob();
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');

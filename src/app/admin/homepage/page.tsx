@@ -9,7 +9,7 @@ export default function AdminHomepage() {
   const [toast, setToast] = useState('');
 
   useEffect(() => {
-    adminFetch('/api/homepage').then(r => r.json()).then(d => { setSections(d.sections || []); setLoading(false); });
+    adminFetch('/api/admin/homepage').then(r => r.json()).then(d => { setSections(d.sections || []); setLoading(false); });
   }, []);
 
   const showToast = (msg: string) => { setToast(msg); setTimeout(() => setToast(''), 3000); };
@@ -20,7 +20,7 @@ export default function AdminHomepage() {
 
   const handleSave = async () => {
     setSaving(true);
-    const res = await adminFetch('/api/homepage', {
+    const res = await adminFetch('/api/admin/homepage', {
       method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sections }),
     });
     if (res.ok) showToast('Homepage saved');

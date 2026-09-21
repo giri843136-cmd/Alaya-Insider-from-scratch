@@ -36,8 +36,8 @@ export default function ProductEditor({ productId }: Props) {
   const router = useRouter();
 
   useEffect(() => {
-    adminFetch('/api/categories?flat=true&admin=true').then(r => r.json()).then(d => setCategories(d.categories || []));
-    adminFetch('/api/brands').then(r => r.json()).then(d => setBrands(d.brands || []));
+    adminFetch('/api/admin/categories?flat=true&admin=true').then(r => r.json()).then(d => setCategories(d.categories || []));
+    adminFetch('/api/admin/brands').then(r => r.json()).then(d => setBrands(d.brands || []));
 
     if (productId) {
       adminFetch(`/api/admin/products/${productId}`)
@@ -152,7 +152,7 @@ export default function ProductEditor({ productId }: Props) {
     const fd = new FormData();
     fd.append('file', file);
     try {
-      const res = await adminFetch('/api/upload', { method: 'POST', body: fd });
+      const res = await adminFetch('/api/admin/upload', { method: 'POST', body: fd });
       const data = await res.json();
       if (res.ok) {
         setForm(f => ({ ...f, primary_image: data.url }));
