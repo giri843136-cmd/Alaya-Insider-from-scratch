@@ -660,3 +660,23 @@ QUEUE ORDER AFTER 31/32: resume TASK 27 (disclosure placement + contrast —
     built); (3) a new commit moves the value with NO source edit; (4) loud
     nonzero failure with no marker on unreachable HEAD. A stale marker vs
     HEAD fails the suite until `npm run build` re-stamps it.
+  - HISTORY SCRUB (owner-authorized in writing, 2026-09-21) — AUDIT RECORD:
+    PRE-SCRUB MAIN TIP = cec5a11bf8326774f676f8936c559445f163b9e2.
+    Scope per ruling: main lineage ONLY, in a throwaway full-history clone
+    (never the deploy folder — filter-repo rewrites the repo it runs on and
+    strips its remote). Paths inverted: alaya-deploy.tar.gz,
+    .next-deploy.tar.gz, Alaya-Insider-from-scratch-*.zip (glob),
+    public/auth-test.html. public/visual-test.html NOT in scope this pass
+    (zero credential matches, recorded in 0925693; next-pass candidate).
+    Pre-flight findings: 6 tags exist but NONE anchors any burned-era commit
+    (ancestry-proven) — tags untouched, nothing stranded; stale branches
+    (master, backup/2026-09-18, 5x wip/task-*, arena) still carry artifacts
+    in their TREES but are ruled out of scope by the owner (raw @ branch-sha
+    remains fetchable until they are deleted — recorded, not forgotten);
+    3 GitHub-managed refs/pull/* refs (one carries the zip-era tree) cannot
+    be rewritten by any push — support-request/purge territory. Post-scrub
+    old→new tip map to be appended in the next entry; expect commit-count
+    drift where a commit ONLY deleted burned artifacts (filter-repo prunes
+    commits that become empty — the removal records live here, in the queue).
+    NOTE: every sha below this line that predates the scrub is a PRE-SCRUB
+    sha — the same work lives under different shas after the rewrite.
