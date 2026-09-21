@@ -327,3 +327,62 @@ the surface matches its docs; noted for the batch-2 allowlist work.
 
 ---
 *(passes E–F append below, one per commit, same rules)*
+
+## PASS E — a search engine
+
+Method: Googlebot UA, full sitemap (53 URLs) crawled — canonical, robots meta, h1 count,
+JSON-LD parse-checked — then the reverse direction: every internal link found across all
+53 pages re-fetched, hunting linked-404s and crawlable-but-unsubmitted pages. Deploy
+evidence: canary `x-app-rev: 1b5a2c2` at crawl time.
+
+Sitemap inventory: 53 URLs = 20 products + 14 category pages + 4 collections +
+3 journal articles + 11 hub/policy pages. robots.txt: allows all, disallows
+/admin/ /api/ /go/, sitemap pointer present.
+
+### E1 — HIGH: ZERO canonical tags sitewide
+
+```
+all 53 sitemap pages: <link rel="canonical"> -> none (canon:- on every row)
+crawlable duplicate-surface URLs, all 200, none canonicalized:
+  /products?sort=popular   /products?editors_pick=true
+  /journal?category=buying-guides|comparisons|how-to|ideas|inspiration|product-reviews|trends
+```
+
+Nothing tells a crawler which URL is authoritative; filter permutations are free to
+compete with (and dilute) the canonical listing pages.
+
+### E2 — MEDIUM: 49 live, linked, crawlable pages are NOT in the sitemap
+
+Crawlable graph is ~100+ unique internal links; the sitemap submits 53. The missing
+class: ALL child-category pages (/category/fashion/dresses|tops|co-ords|workwear|shoes,
+/category/lifestyle/fitness|self-care|…, /category/travel/packing|travel-tech|…),
+ALL 5 brand detail pages (/brand/aesop|away|bang-olufsen|le-creuset|muji),
+/cookie-policy, /compare (linked from home nav). Every one returned 200. Net effect:
+the site's own navigation promotes pages it never submits for indexing.
+
+### E3 — MEDIUM: home page carries no h1 and no structured data
+
+```
+/ -> h1:0, ld:0   (every product page: h1:1, ld:1 [Product+Brand — valid]
+                   every category: h1:1, ld:1 [BreadcrumbList — valid]
+                   every article: h1:1, ld:1 [Article+Person — valid])
+```
+
+JSON-LD parse failures across the crawl: ZERO — the existing markup is valid. But the
+site's front door has no WebSite/Organization schema and no h1 for the crawler's
+top-level summary.
+
+### E4 — Observed-good (negative findings)
+
+```
+LINKED-BUT-404 across the entire internal link graph: NONE
+noindex on any sitemap page: none (53/53 indexable)
+sitemap URLs returning non-200: none (53/53 = 200)
+robots.txt: correct disallows, sitemap declared
+```
+
+Cross-ref: pass A2's empty /category/fashion — its 5 child pages ARE linked (and live)
+while the parent serves zero products.
+
+---
+*(pass F appends below, one per commit, same rules)*
