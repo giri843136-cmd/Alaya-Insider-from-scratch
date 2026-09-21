@@ -726,7 +726,14 @@ QUEUE ORDER AFTER 31/32: resume TASK 27 (disclosure placement + contrast —
     + cache contract, packed-refs shape, no-repo null, detached HEAD,
     marker-beats-HEAD and malformed-marker-defers precedence. Same-pass
     fix: fallback branch returned the full sha — header is short in every
-    branch.
+    branch. HONEST LIMIT (owner-directed, 2026-09-21, one line): runtime
+    git HEAD proves WHICH TREE is on the host and survives every pipeline
+    change, but unlike a build-time marker it reports the uploaded tree
+    rather than the compiled output — a deploy that copies .git without
+    rebuilding would self-date AHEAD of the running code; build-marker
+    precedence is retained as the authoritative path. Mechanism serving
+    this session's values: RUNTIME GIT-HEAD fallback (host build remains
+    marker-less) — read x-app-rev: ead4dfa at 07:50:32Z.
   - REPO MADE PRIVATE + ALL STALE BRANCHES DELETED (owner rulings,
     2026-09-21). Evidence chain: raw @ master served the .env-bearing
     tarball BY BRANCH NAME (7,895,105 bytes) and the anonymous repo root
@@ -746,9 +753,13 @@ QUEUE ORDER AFTER 31/32: resume TASK 27 (disclosure placement + contrast —
     pre-scrub dee5046); arena's lineage preserved via the tag. Branch-name
     raw serving is dead with the refs. REMAINING: support request for raw
     cache purge at OLD SHAS + refs/pull/* deletion + gc (refs/pull/1/head
-    still carries the zip-era tree; objects still server-resolvable while
-    the repo was public — private already blinds anonymous fetches, the
-    request is belt-and-braces). DEPLOY-PATH WATCH: production pulls from
-    this now-private repo — this very commit is the live test; if the
-    canary fails to advance past d037ade, the hPanel integration lacks
-    private-repo access and the owner must reconnect it.
+    still carries the zip-era tree; objects still server-resolvable while the repo was public — private already blinds anonymous fetches, the
+      request is belt-and-braces). OWNER RULING 2026-09-21 — SUPPORT
+      REQUEST CLOSED-UNNECESSARY: do not file, do not wait on it. Reason:
+      once the repo is private, anonymous raw fetches stop for EVERY ref
+      and every history object at once — strictly better than a cache
+      purge, which only covers the old-sha URLs. Post-deletion checks
+      (same day): raw @ master, raw @ backup/2026-09-18, raw @ 815e048 ->
+      ALL 404; anonymous repo root -> 404. DEPLOY-PATH WATCH RESOLVED
+      (same day): canary advanced d037ade -> ead4dfa at 07:40:52Z — the
+      hPanel integration pulls the now-private repo with no reconnection.
