@@ -715,3 +715,15 @@ QUEUE ORDER AFTER 31/32: resume TASK 27 (disclosure placement + contrast —
   - ROTATION STATUS RULE (owner ruling, 2026-09-21): rotation status =
     UNKNOWN until the owner states the hPanel value was replaced; no probe
     result may be presented as rotation evidence.
+  - CANARY FALLBACK LIVE (owner ruling, 2026-09-21): runtime git-HEAD
+    resolution added UNDER the build marker (precedence: marker first —
+    the cannot-lie source; deployed-tree HEAD second; neither → NO
+    header). Deployed with ZERO host-side changes; live header observed
+    x-app-rev: b4c70c5 == the pushed tip — the canary is now self-dating
+    per deploy on any pipeline that ships the tree with its .git (loose
+    ref, packed-refs and detached HEAD all handled; cache is once per
+    process). Guard additions in app-rev.guard.test.ts: repo-HEAD resolve
+    + cache contract, packed-refs shape, no-repo null, detached HEAD,
+    marker-beats-HEAD and malformed-marker-defers precedence. Same-pass
+    fix: fallback branch returned the full sha — header is short in every
+    branch.
