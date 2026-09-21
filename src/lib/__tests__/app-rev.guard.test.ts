@@ -165,3 +165,101 @@ describe('x-app-rev is build-derived (no hand counter)', () => {
     expect(withMarker.headers.get('x-app-rev')).toMatch(/^[0-9a-f]{7,40}$/);
   });
 });
+
+describe('x-app-rev runtime git-HEAD fallback (owner ruling, 2026-09-21)', () => {
+  const { readAppRev, runtimeHeadRev } = require('@/lib/build-marker') as {
+    readAppRev: (root?: string) => string | null;
+    runtimeHeadRev: (root?: string) => string | null;
+  };
+
+  const SHA_A = 'a'.repeat(40);
+
+  function makeRepo(): { dir: string; git: (args: string) => string } {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'alaya-headrev-'));
+    const git = (args: string) =>
+      execSync('git ' + args, { cwd: dir, stdio: ['ignore', 'pipe', 'ignore'] }).toString();
+    git('init -q');
+    git('config user.email t@example.com');
+    git('config user.name t');
+    fs.writeFileSync(path.join(dir, 'f.txt'), 'x\n');
+    git('add -A');
+    git('commit -qm init');
+    return { dir, git };
+  }
+
+  it("resolves the deployed tree's own git HEAD, cached once per process", () => {
+    const { dir, git } = makeRepo();
+    try {
+      const first = runtimeHeadRev(dir);
+      expect(first).toMatch(/^[0-9a-f]{40}$/);
+      expect(first).toBe(git('rev-parse HEAD').trim());
+      // Cache contract: advancing HEAD must NOT change the answer — one
+      // resolve per process, exactly like the marker reader.
+      fs.writeFileSync(path.join(dir, 'f.txt'), 'y\n');
+      execSync('git add -A', { cwd: dir, stdio: 'ignore' });
+      execSync('git commit -qm second', { cwd: dir, stdio: 'ignore' });
+      expect(runtimeHeadRev(dir)).toBe(first);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('reads packed-refs when no loose branch ref exists (host deploy shape)', () => {
+    const { dir, git } = makeRepo();
+    try {
+      const headSha = git('rev-parse HEAD').trim();
+      git('pack-refs --all');
+      const loose = path.join(dir, '.git', 'refs', 'heads', 'main');
+      if (fs.existsSync(loose)) fs.rmSync(loose);
+      expect(runtimeHeadRev(dir)).toBe(headSha);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('emits nothing when there is no repository — the degrade-safe path', () => {
+    const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'alaya-norepo-'));
+    try {
+      expect(runtimeHeadRev(empty)).toBeNull();
+      expect(readAppRev(empty)).toBeNull();
+    } finally {
+      fs.rmSync(empty, { recursive: true, force: true });
+    }
+  });
+
+  it('resolves a detached HEAD from the direct sha in the HEAD file', () => {
+    const { dir, git } = makeRepo();
+    try {
+      const headSha = git('rev-parse HEAD').trim();
+      fs.writeFileSync(path.join(dir, '.git', 'HEAD'), headSha + '\n');
+      expect(runtimeHeadRev(dir)).toBe(headSha);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('precedence: well-formed marker beats git HEAD; malformed marker defers to it', () => {
+    const { dir } = makeRepo();
+    try {
+      const realHead = execSync('git rev-parse HEAD', { cwd: dir }).toString().trim();
+      fs.mkdirSync(path.join(dir, '.next'), { recursive: true });
+      fs.writeFileSync(
+        path.join(dir, '.next', 'build-marker.json'),
+        JSON.stringify({ markerVersion: 1, sha: SHA_A, builtAt: 't', node: 'v' }),
+      );
+      expect(readAppRev(dir)).toBe(SHA_A.slice(0, 7));
+      // A marker-less or malformed build must not shadow the tree's truth.
+      // readBuildMarker caches per process by design — re-require for a
+      // fresh reader instance, exactly as a newly started runtime would see it.
+      fs.writeFileSync(
+        path.join(dir, '.next', 'build-marker.json'),
+        JSON.stringify({ markerVersion: 1, sha: '6', builtAt: 't', node: 'v' }),
+      );
+      jest.resetModules();
+      const fresh = require('@/lib/build-marker') as { readAppRev: (root?: string) => string | null };
+      expect(fresh.readAppRev(dir)).toBe(realHead.slice(0, 7));
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

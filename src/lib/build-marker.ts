@@ -83,14 +83,70 @@ export function readBuildMarker(dir: string = path.join(process.cwd(), '.next'))
 }
 
 /**
- * x-app-rev source (owner redesign, 2026-09-21): the SHORT sha of the
- * commit this build was produced from, derived from the build marker —
- * never hand-edited. Returns null when no well-formed marker exists;
- * callers then emit NO header rather than a falsified value (the absence
- * is the "cannot date this runtime" signal).
+ * x-app-rev, PRIMARY source (owner redesign, 2026-09-21): the SHORT sha of
+ * the commit this build was produced from, derived from the build marker —
+ * never hand-edited.
+ *
+ * FALLBACK (owner ruling, 2026-09-21): when the host's build pipeline
+ * cannot chain the marker writer (bare `next build`), resolve the revision
+ * at RUNTIME from the deployed tree's own git HEAD, cached once per
+ * process, emitting NO header when there is no repository — the correct
+ * marker-less behaviour, so the design degrades safely and survives any
+ * future pipeline change. Precedence: build marker (the cannot-lie source
+ * — it is baked into the exact build output the runtime started from)
+ * over git-HEAD (the live tree — could differ from the build if the tree
+ * advanced between build and start, which is precisely why it ranks
+ * second).
+ *
+ * Returns null when neither source yields a well-formed sha; callers then
+ * emit NO header rather than a falsified value (the absence is the
+ * "cannot date this runtime" signal).
  */
-export function readAppRev(): string | null {
-  const marker = readBuildMarker();
-  if (!marker) return null;
-  return /^[0-9a-f]{40}$/.test(marker.sha) ? marker.sha.slice(0, 7) : null;
+const headRevCache = new Map<string, string | null>();
+
+function resolveHeadSha(dir: string): string | null {
+  try {
+    const head = fs.readFileSync(path.join(dir, '.git', 'HEAD'), 'utf8').trim();
+    const refMatch = /^ref:\s+(refs\/(heads|remotes)\/.+)$/.exec(head);
+    if (!refMatch) {
+      // Detached HEAD: the file holds a sha directly.
+      return /^[0-9a-f]{40}$/.test(head) ? head : null;
+    }
+    const refName = refMatch[1];
+    // Loose ref first...
+    try {
+      const sha = fs.readFileSync(path.join(dir, '.git', refName), 'utf8').trim();
+      if (/^[0-9a-f]{40}$/.test(sha)) return sha;
+    } catch {
+      // ...then packed-refs (hPanel deploy trees typically carry packed refs).
+    }
+    const packed = fs.readFileSync(path.join(dir, '.git', 'packed-refs'), 'utf8');
+    for (const line of packed.split('\n')) {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith('#') || trimmed.startsWith('^')) continue;
+      const sp = trimmed.indexOf(' ');
+      if (sp === -1) continue;
+      if (trimmed.slice(sp + 1) === refName) {
+        const sha = trimmed.slice(0, sp);
+        return /^[0-9a-f]{40}$/.test(sha) ? sha : null;
+      }
+    }
+    return null;
+  } catch {
+    return null; // no repository in the deployed tree — emit no header
+  }
+}
+
+export function runtimeHeadRev(dir: string = process.cwd()): string | null {
+  if (!headRevCache.has(dir)) {
+    headRevCache.set(dir, resolveHeadSha(dir));
+  }
+  return headRevCache.get(dir) ?? null;
+}
+
+export function readAppRev(repoRoot: string = process.cwd()): string | null {
+  const marker = readBuildMarker(path.join(repoRoot, '.next'));
+  if (marker && /^[0-9a-f]{40}$/.test(marker.sha)) return marker.sha.slice(0, 7);
+  const head = runtimeHeadRev(repoRoot);
+  return head ? head.slice(0, 7) : null;
 }
