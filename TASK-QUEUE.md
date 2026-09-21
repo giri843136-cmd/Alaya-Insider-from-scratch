@@ -680,3 +680,38 @@ QUEUE ORDER AFTER 31/32: resume TASK 27 (disclosure placement + contrast —
     commits that become empty — the removal records live here, in the queue).
     NOTE: every sha below this line that predates the scrub is a PRE-SCRUB
     sha — the same work lives under different shas after the rewrite.
+  - SCRUB EXECUTED (same day, throwaway clone /tmp/alaya-scrub, deleted
+    after; deploy folder synced via fetch + reset --hard, untracked files
+    untouched): 123 -> 121 commits — exactly two pruned (the commits whose
+    ONLY change was deleting burned artifacts; their removal records live
+    in these entries). Leak-check over the ENTIRE rewritten main lineage:
+    git log <main> -- <4 paths> = EMPTY. OLD -> NEW tip map:
+      2ad7319 -> 8f3cf403c73f8e4f4670768b4ca31f6c5df5542f
+      17180fb -> 867c6e8a308ed42913e35698bec72bea330f6710
+      d860f87 -> 45a848d933b492f38640be0df18104aedefdf8fe
+      cec5a11 -> ec06b80cf75c68c039a82c1a8391ad111a4c5d76
+      dee5046 -> 3252a0533b5e9b7ae5f994595d130d072417660e (rewritten tip)
+    Push proof: '+ dee5046...3252a05 main -> main (forced update)';
+    ls-remote = 3252a0533b5e9b7ae5f994595d130d072417660e.
+    RAW-URL EVIDENCE at old shas, re-checked AFTER the raw CDN TTL window
+    (~5 min) had fully elapsed:
+      815e048/alaya-deploy.tar.gz   -> 200   (PAST TTL — contingency met)
+      c111015/alaya-deploy.tar.gz   -> 200   (PAST TTL — contingency met)
+      e1adf1d/alaya-deploy.tar.gz   -> 404
+      cec5a11/alaya-deploy.tar.gz   -> 404
+      34192e7/public/auth-test.html -> 200   (PAST TTL)
+    DIAGNOSIS (owner-reported contingency tripped, but cause is NOT cache):
+      api.github.com commits/815e048 -> 200 — the old commit OBJECTS are
+      still resolvable server-side. Mechanism: the stale branches left in
+      scope (master @ c111015 — a former main tip —, backup/2026-09-18,
+      5x wip/task-*, arena) SHARE main's pre-rewrite ancestry, so every
+      burned-era commit stays reachable and raw serves it until deletion;
+      3 GitHub-managed refs/pull/* (one carries the zip-era tree) are
+      untouchable by any push. SUPPORT REQUEST (owner opens): purge raw
+      caches + delete refs/pull/* + repo gc — a cache purge alone would
+      only hide the URLs until the next raw resolution. DEFERRED DECISION
+      (needs fresh ruling): delete the 9 stale remote branches — that is
+      the durable kill for every burned-era object except refs/pull/*.
+  - ROTATION STATUS RULE (owner ruling, 2026-09-21): rotation status =
+    UNKNOWN until the owner states the hPanel value was replaced; no probe
+    result may be presented as rotation evidence.
