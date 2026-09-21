@@ -386,3 +386,74 @@ while the parent serves zero products.
 
 ---
 *(pass F appends below, one per commit, same rules)*
+
+## PASS F — an infrastructure operator on the shared hPanel host
+
+Method: real row counts read from a scratch copy of the prod schema (data/alaya.db,
+Sep 19 snapshot); every performance number below is MEASURED on a local production boot
+of the real tree (120 timed requests per configuration, `curl %{time_total}`), not
+inferred. The 100× configuration was verified live before timing: the running process
+was asked how many users it serves (`/api/users` → 100) — an earlier unverified run was
+VOIDED and discarded when this check exposed an EADDRINUSE boot serving the 1-user
+database. Local hardware ≠ host hardware; the deltas, not the absolute values, are the
+finding.
+
+### F1 — Real row counts (prod schema copy)
+
+```
+products 29 | categories 49 | brands 7 | articles 4 | collections 3 | comparisons 3
+hero_slides 6 | affiliate_links 40 | affiliate_clicks 19 | activity_logs 31
+users 1 | site_settings 30 | pages 4 | contact_submissions 1 | newsletter_subscribers 3
+page_views 0 | search_logs 0 | amazon_clicks 0 | amazon_price_cache 0 | menus 0
+```
+
+### F2 — Snapshots: NEVER RAN
+
+No `snapshots` table exists in the prod schema copy. The snapshot feature (TASK 19/31
+territory, `/api/admin/snapshots`, cron wiring documented) has never executed against
+this database. Zero point-in-time recovery exists today.
+
+### F3 — Heap ceiling: NOT DOCUMENTED anywhere in the repo
+
+Grep across TASK-QUEUE/RUNBOOK/DEPLOYMENT for heap/memory/RAM/mb: zero hits. The
+operator cannot know the documented ceiling because it was never written down. The
+shared-host reality (hPanel Node app, SQLite, single process) implies a modest limit
+but the repo records no number — this is a documentation finding, flagged for TASK 31
+whose DB-durability proposal already notes the constraint.
+
+### F4 — MEASURED: per-request cost of the middleware active-user DB check
+
+Same tree, same boot procedure, 120 timed requests each; session = logged-in request
+(exercises hasValidSession's users-table lookup on EVERY request); anon = no cookie.
+
+```
+1 active user   (verified live: serves 1)
+  session avg 12.59ms  max 103.06ms
+  anon    avg 10.80ms  max  33.06ms
+  => session-check overhead ≈ 1.79ms/request
+
+100 active users (verified live: serves 100)
+  session avg 13.38ms  max 114.25ms
+  anon    avg 10.90ms  max  32.68ms
+  => session-check overhead ≈ 2.48ms/request
+```
+
+Extrapolation from MEASURED deltas (not inference): the indexed-by-id lookup scales so
+weakly that 100× the user table costs ≈ +0.7ms/request total (+0.007ms per user).
+At current size (1 user) the check is ~1.8ms/request; at 100 users, ~2.5ms. Even at
+100 logged-in users hammering every page, the check consumes <2.5ms — on a shared host
+whose page budgets are dominated by SSR render time (10-12ms locally) and edge latency,
+this is noise. The claims-enforcement DB check is NOT a capacity risk at 100× scale.
+
+### F5 — Operator observations (facts, no fixes)
+
+- Prod serves through the edge at ~10-13ms/request locally rendered; hcdn currently
+  forces no-store everywhere (TASK 11 verdict), so the origin absorbs 100% of traffic.
+- The DB is a single SQLite file with no snapshot history and no documented memory
+  ceiling — the two operational unknowns an operator would ask about first.
+- Validation/gate costs measured in pass C are per-write (not per-request) and do not
+  appear in any hot path.
+
+---
+*End of Batch 2 — six passes complete. Findings-only ledger; fixes are queued, not
+implemented, per the owner's no-fixes-in-batch-2 rule.*
