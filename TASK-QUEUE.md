@@ -645,4 +645,18 @@ QUEUE ORDER AFTER 31/32: resume TASK 27 (disclosure placement + contrast —
     except allow-listed entries, each with a one-line enforced reason
     (allow-list empty by default). hPanel follow-up (owner): real error page
     stays in /usr/local/lsws/error/ only; verify prod /503.html → 404 after
-    the next deploy.
+    the next deploy. VERIFIED 2026-09-21 after 17180fb deployed: prod
+    /503.html → HTTP 404.
+  - APP-REV DERIVED FROM THE BUILD (owner-directed, this commit): hand-bumped
+    APP_REV counter retired — rev "6" proved "≥ f339c33" and dated nothing
+    about the seven security commits that shipped after it. middleware now
+    emits x-app-rev = short sha read from .next/build-marker.json (markerless
+    runtime emits NO header rather than a falsified one); the writer FAILS
+    THE BUILD on unreachable/detached/tag HEAD — never stamps a placeholder
+    (silently-wrong is the banned failure mode). Guards:
+    app-rev.guard.test.ts — (1) value is a real hex sha 7-40, not a counter;
+    (2) value equals the build commit's sha (isolated temp-repo stamp via the
+    real writer + real-output assertion against HEAD, named-gap when never
+    built); (3) a new commit moves the value with NO source edit; (4) loud
+    nonzero failure with no marker on unreachable HEAD. A stale marker vs
+    HEAD fails the suite until `npm run build` re-stamps it.

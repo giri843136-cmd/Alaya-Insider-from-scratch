@@ -61,7 +61,7 @@ describe('deploy fingerprint (build marker)', () => {
     }
     const marker = JSON.parse(fs.readFileSync(markerPath, 'utf8'));
     expect(typeof marker.sha).toBe('string');
-    expect(marker.sha).toMatch(/^[0-9a-f]{40}$|^unknown$/);
+    expect(marker.sha).toMatch(/^[0-9a-f]{40}$/);
     expect(typeof marker.builtAt).toBe('string');
     expect(marker.markerVersion).toBe(1);
   });

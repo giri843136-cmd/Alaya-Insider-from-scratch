@@ -3,6 +3,7 @@ import type { NextRequest } from 'next/server';
 import jwt from 'jsonwebtoken';
 import { getAuthSecret, assertUsableSessionSecret } from '@/lib/auth-secret';
 import getDb from '@/lib/db';
+import { readAppRev } from '@/lib/build-marker';
 
 /**
  * Server-side gate for the admin panel.
@@ -160,19 +161,25 @@ function gateway(request: NextRequest) {
 }
 
 /**
- * Deploy canary (owner pre-flight, 2026-09-20): every response carries
- * x-app-rev so the live runtime can be dated from public behaviour alone.
- * The host edge rewrites cache headers, so cache-control cannot date a
- * build; a custom response header passes through (x-frame-options etc.
- * are observable live). Bump APP_REV in the commit whose deployment you
- * need to observe; the cache-policy test pins the expected value so a
- * forgotten bump fails the suite.
+ * Deploy canary (owner pre-flight, 2026-09-20; owner-directed redesign
+ * 2026-09-21): every response carries x-app-rev = the short sha of the
+ * commit this build was produced from, read once per process from
+ * .next/build-marker.json (written by scripts/write-build-marker.mjs
+ * after `next build`).
+ *
+ * Why not the old hand-bumped APP_REV counter: a manually edited constant
+ * is one forgotten edit away from blind again — rev "6" proved nothing
+ * about the seven security commits that shipped after f339c33. The value
+ * is now derived from the build itself; no human edits it per commit.
+ *
+ * A runtime started from a marker-less build (or `next dev` without a
+ * readable source) emits NO header rather than a falsified one — the
+ * absence is itself the "cannot date this runtime" signal.
  */
-const APP_REV = '6';
-
 export function middleware(request: NextRequest) {
   const res = gateway(request);
-  res.headers.set('x-app-rev', APP_REV);
+  const rev = readAppRev();
+  if (rev !== null) res.headers.set('x-app-rev', rev);
   return res;
 }
 

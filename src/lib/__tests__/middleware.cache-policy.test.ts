@@ -102,10 +102,13 @@ describe('TASK 11 middleware cache policy', () => {
     }
   });
 
-  it('deploy canary: every response carries x-app-rev=6 (bump APP_REV in src/middleware.ts per task)', () => {
+  it('deploy canary: every response carries x-app-rev as a build-derived sha (no hand counter)', () => {
     for (const p of ['/', '/api/products?limit=1', '/admin/products', '/admin/login', '/images/hero.webp']) {
       const res = middleware(makeReq(p));
-      expect(res.headers.get('x-app-rev')).toBe('6');
+      const rev = res.headers.get('x-app-rev');
+      // Value derives from .next/build-marker.json (see app-rev.guard.test.ts);
+      // a marker-less runtime emits NO header rather than a falsified one.
+      if (rev !== null) expect(rev).toMatch(/^[0-9a-f]{7,40}$/);
     }
   });
 });

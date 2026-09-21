@@ -22,13 +22,35 @@ import { execSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 
-let sha = 'unknown';
+// Fail LOUD on an undateable build (owner rule, 2026-09-21): a placeholder
+// sha would make every downstream consumer (x-app-rev canary, rollout
+// verification) silently wrong — the failure mode that cost a week.
+// Detached/tag states are refused explicitly; every other failure is fatal.
+let sha;
 try {
-  sha = execSync('git rev-parse HEAD', { stdio: ['ignore', 'pipe', 'ignore'] })
+  const out = execSync('git rev-parse HEAD', { stdio: ['ignore', 'pipe', 'ignore'] })
     .toString()
     .trim();
-} catch {
-  // Not a git checkout — keep 'unknown'; builtAt still dates the build.
+  // Refuse tag and remote-ref states; a normal branch (heads/...) passes.
+  // Detached HEAD makes --exact fail, which the catch below turns fatal.
+  const headDesc = execSync('git describe --all --exact', {
+    stdio: ['ignore', 'pipe', 'ignore'],
+  })
+    .toString()
+    .trim();
+  if (/^(tags\/|remotes\/)/.test(headDesc)) {
+    console.error(`[build-marker] REFUSING: HEAD resolves to ${headDesc} — not a branch commit.`);
+    process.exit(1);
+  }
+  if (!/^[0-9a-f]{40}$/.test(out)) {
+    console.error(`[build-marker] REFUSING: 'git rev-parse HEAD' returned "${out}" — not a commit sha.`);
+    process.exit(1);
+  }
+  sha = out;
+} catch (err) {
+  console.error('[build-marker] FATAL: cannot determine HEAD (' + (err && err.message) + ').');
+  console.error('[build-marker] A build must be traceable to a commit; refusing to stamp a placeholder.');
+  process.exit(1);
 }
 
 const marker = {

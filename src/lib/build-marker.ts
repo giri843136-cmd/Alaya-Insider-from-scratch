@@ -26,6 +26,7 @@ import path from 'path';
 
 export interface BuildMarker {
   markerVersion: number;
+  /** Full 40-hex commit sha — the writer refuses to stamp anything else. */
   sha: string;
   builtAt: string;
   node: string;
@@ -62,8 +63,7 @@ export function readBuildMarker(dir: string = path.join(process.cwd(), '.next'))
  * endpoint reports the running source revision instead of a null marker.
  * In production a null marker means "cannot date this runtime" and callers
  * must treat that as the failure signal it is.
- */
-export function devFallbackMarker(): BuildMarker | null {
+ */export function devFallbackMarker(): BuildMarker | null {
   if (process.env.NODE_ENV === 'production') return null;
   try {
     const sha = fs
@@ -80,4 +80,17 @@ export function devFallbackMarker(): BuildMarker | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * x-app-rev source (owner redesign, 2026-09-21): the SHORT sha of the
+ * commit this build was produced from, derived from the build marker —
+ * never hand-edited. Returns null when no well-formed marker exists;
+ * callers then emit NO header rather than a falsified value (the absence
+ * is the "cannot date this runtime" signal).
+ */
+export function readAppRev(): string | null {
+  const marker = readBuildMarker();
+  if (!marker) return null;
+  return /^[0-9a-f]{40}$/.test(marker.sha) ? marker.sha.slice(0, 7) : null;
 }
