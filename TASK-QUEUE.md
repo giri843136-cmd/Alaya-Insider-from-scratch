@@ -763,3 +763,52 @@ QUEUE ORDER AFTER 31/32: resume TASK 27 (disclosure placement + contrast —
       ALL 404; anonymous repo root -> 404. DEPLOY-PATH WATCH RESOLVED
       (same day): canary advanced d037ade -> ead4dfa at 07:40:52Z — the
       hPanel integration pulls the now-private repo with no reconnection.
+  - SESSION CONT. 2026-09-21 — REF CLEANUP PROOF + TASK 11 VERDICT
+    (RECORD CORRECTION: this entry was written for commit 8e9ca59 but an
+    anchor collision in the edit batch silently dropped it; the verdict
+    evidence was pasted live in-session at 07:50:32Z and is recorded here,
+    late, intact):
+    - REF CLEANUP (owner ruling: ordinary branch cleanup, sign-off rule
+      never engaged; never touch main's history again): fresh proof —
+      ls-remote --heads: refs/heads/main ONLY (all nine stale branches
+      gone; no task-2x/task-3x refs remain); raw @ master -> 404,
+      raw @ backup/2026-09-18 -> 404, raw @ 815e048 -> 404 (branch-name
+      tarball URL dead), anonymous repo root -> 404. Only non-main refs
+      left: 4 tags (ancestry-proven clean + arena-root) and GitHub-owned
+      refs/pull/*.
+    - TASK 11 CACHE-CONTROL — APP-SIDE CORRECT, EDGE-BOUND VERDICT:
+      the missing rollout-window check now exists via the canary.
+      Discriminating experiment, run live against x-app-rev: ead4dfa
+      (deploy IS current — the running build CONTAINS the TASK-11
+      middleware, same file as the canary): anonymous / still serves
+      'cache-control: no-store…' + 'surrogate-control: no-store'
+      (lowercase = rewritten) with TITLE-CASE 'Pragma: no-cache' +
+      'Expires: 0' injected by a second source; /favicon.ico gets
+      title-case no-store; /admin 302 carries 'Expires: 0' +
+      'Surrogate-Control: no-store' which NO current origin source emits
+      (next.config block removed by the header-source ruling; the
+      middleware admin branch sets neither). Per this task's own
+      separability test: the EDGE (hcdn/LiteSpeed) is the rewriter — it
+      forces no-store and injects Pragma/Expires/Surrogate-Control
+      regardless of origin. VERDICT: implementation verified as far as
+      repo-side can prove (origin-boot evidence + live current-deploy
+      evidence); remaining blocker is HOST-SIDE and named: enable the
+      hPanel/LiteSpeed cache toggle (or edge config honouring origin
+      Cache-Control) — an OWNER ACTION. Until then edge no-store is
+      correctness-safe (never stale, never leaks), just unoptimized.
+      Task state: APP-SIDE DONE, PROD CACHE PENDING OWNER EDGE TOGGLE.
+      Re-verify after owner flips it: double-curl anonymous / expecting
+      s-maxage=300 family + a HIT.
+  - BATCH 2 RE-VERIFICATION PASSES (owner-defined 2026-09-21): six
+    findings-only passes, one commit each; live observation pasted beside
+    every claim; x-app-rev + build marker as the only deploy evidence; NO
+    fixes mixed in. Full ledger: FINDINGS-BATCH2.md (repo root).
+    PASS A done 6900dda, canary confirmed 08:08:09Z (blockers: /products
+    client-only render — 0 products server-side vs 20 post-hydration;
+    /category/fashion empty even post-hydration; 0-byte home.jpg served
+    by host while repo file is 211 KB; no home h1; generic 404 title).
+    PASS B done this commit (TASK 15 target "Honest Review" still live:
+    1 product title + journal article title/h1 + 4 card references;
+    zero commerce-verb/guarantee/stock/testing claims sitewide across all
+    20 product pages + 16 others; the only price sentence is an explicit
+    disclaimer). PASSES C-F follow.

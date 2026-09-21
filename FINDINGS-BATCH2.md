@@ -91,3 +91,63 @@ Impact: a mistyped URL gives a dead end with no wayfinding text of its own.
 
 ---
 *(passes B–F append below, one per commit, same rules)*
+
+## PASS B — a buyer deciding whether to click out
+
+Method: every public page fetched (`x-app-rev: 6900dda` at fetch time), scripts/styles
+stripped, one sentence per line; claim-shaped greps (commerce verbs, order/shipment words,
+refund/return/warranty, payment, stock, guarantees, price-accuracy promises, testing
+overclaims) run over ALL 20 sitemap product pages + 16 other public pages. Line numbers
+below refer to the tag-stripped text dumps of this pass (sentence text quoted verbatim,
+which is the durable locator).
+
+### B1 — HIGH (TASK 15's named target, still live): "Honest Review" overclaim
+
+TASK 15 ("remove 'Honest Review'/testing overclaims") is open in the queue; pass B
+confirms the phrase is still served:
+
+```
+muji-aroma-diffuser  <title>:  "Muji Aroma Diffuser — Honest Review | Alaya Insider"
+journal/aesop-skincare-review <title> + h1 (dump lines 1, 19, 21):
+  "Honest Review: Aesop Skincare Range"
+home.txt:160 + journal.txt:32: card labels "Honest Review: Aesop Skincare Range"
+```
+
+Why it matters: "Honest Review" asserts hands-on verdict authority for affiliate content
+that discloses "We may earn a commission…" on the same page. Not a commerce-verb blocker
+(implies nothing about orders/payment/delivery), but it is the credibility overclaim
+TASK 15 exists to remove, and it is cited in 6 live surface references.
+
+### B2 — LOW/MEDIUM: "Buy-It-For-Life" positioning in product title
+
+```
+le-creuset-dutch-oven <title>: "Le Creuset Dutch Oven 5.5 Qt — Buy-It-For-Life | Alaya Insider"
+body: "Home cooks who want buy-it-for-life cookware"
+```
+
+Editorial durability positioning, not a site-service promise — outside the owner's blocker
+class, flagged for TASK 15's judgment alongside B1.
+
+### B3 — Observed-good: the only price sentence on any product page is a DISCLAIMER
+
+```
+every sampled product page (e.g. p-lc.txt:41,47,50):
+  "We don't publish prices here — Amazon's price changes constantly. Tap to see
+   today's price and availability."
+```
+
+The site explicitly disclaims price accuracy and routes the buyer off-site for the live
+number. CTA labels are "Buy on Amazon" / "Check price on Amazon.in/.com" — no native
+checkout is implied anywhere.
+
+### B4 — Observed-good: zero commerce-verb, guarantee, or stock claims sitewide
+
+Full sweep output: all 20 product pages returned "clean" on the combined
+commerce/guarantee/testing grep except the B1 title hits; 16 other public pages likewise.
+No "we ship/deliver/process/sell", no "your order", no refund/return/warranty text, no
+"in stock", no "best/lowest price", no "updated daily", no "we tested"/"hands-on" body
+claims. Affiliate disclosure present on product pages (p-lc.txt:88: "We may earn a
+commission from qualifying purchases… This does not affect the price you pay.").
+
+---
+*(passes C–F append below, one per commit, same rules)*
