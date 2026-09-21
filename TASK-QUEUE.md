@@ -727,3 +727,28 @@ QUEUE ORDER AFTER 31/32: resume TASK 27 (disclosure placement + contrast —
     marker-beats-HEAD and malformed-marker-defers precedence. Same-pass
     fix: fallback branch returned the full sha — header is short in every
     branch.
+  - REPO MADE PRIVATE + ALL STALE BRANCHES DELETED (owner rulings,
+    2026-09-21). Evidence chain: raw @ master served the .env-bearing
+    tarball BY BRANCH NAME (7,895,105 bytes) and the anonymous repo root
+    was 200 — an access-control decision, not a caching quirk. Order of
+    operations: (1) repo flipped private via API (token scope: repo —
+    value never printed); anonymous root -> 404, anonymous raw @ master ->
+    404 BEFORE any branch was touched. (2) arena-root ANNOTATED TAG pushed
+    at arena tip 34192e7… — the orphaned original early lineage (14 commits
+    not ancestors of pre-scrub main: initial commit, UI polish, category
+    imagery, publishing workflow) stays reachable for provenance; tags are
+    not served by raw, so no public path to its 2 leaked tree paths
+    remains. (3) NINE BRANCHES DELETED: master, backup/2026-09-18,
+    wip/task-11-cache, wip/task-11-reland, wip/task-33-build-marker,
+    wip/task-33b-comparisons-allowlist, wip/task-33c-compare-index,
+    wip/task-34-header-single-source, arena/01a01e9d-… — deletion
+    proven content-safe for eight (all unique commits are ancestors of
+    pre-scrub dee5046); arena's lineage preserved via the tag. Branch-name
+    raw serving is dead with the refs. REMAINING: support request for raw
+    cache purge at OLD SHAS + refs/pull/* deletion + gc (refs/pull/1/head
+    still carries the zip-era tree; objects still server-resolvable while
+    the repo was public — private already blinds anonymous fetches, the
+    request is belt-and-braces). DEPLOY-PATH WATCH: production pulls from
+    this now-private repo — this very commit is the live test; if the
+    canary fails to advance past d037ade, the hPanel integration lacks
+    private-repo access and the owner must reconnect it.
