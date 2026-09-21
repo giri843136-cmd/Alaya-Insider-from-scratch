@@ -617,3 +617,32 @@ QUEUE ORDER AFTER 31/32: resume TASK 27 (disclosure placement + contrast —
   getAuthUser remains the per-request defence in depth). Guard:
   middleware-claims.guard.test.ts — a correctly-signed token with missing
   claims, no exp, wrong user, or inactive user is refused.
+- SESSION 2026-09-21 (new machine; working dir re-established from GitHub —
+  yesterday's session ran elsewhere and its working directory does not exist):
+  - ROTATION GATE (owner-mandated: paste live proof or NOT DONE): **NOT DONE**
+    at session start. Live probes (values never printed; ONE login attempt, no
+    lockout triggered): POST /api/auth/login with leaked ADMIN_SEED_PASSWORD →
+    401, no set-cookie (weak signal — 401 also equals lockout/deactivation);
+    forged claim-free HS256 token signed with leaked AUTH_SECRET → 302 to
+    /admin/login and 401 on /api/admin/* (claims enforcement confirmed live —
+    prod Last-Modified 08:09:48Z, 40s after 0925693). Structural finding: with
+    hasValidSession requiring {id, exp} + live DB row, AUTH_SECRET rotation is
+    UNPROVABLE from outside — the hole c74a8e6 closed is the one that made it
+    testable. Owner decision: rotate in hPanel NOW + land an admin-gated probe
+    route so future rotations are verifiable on demand.
+  - BUNDLE IGNORE REPAIRED (commit 2ad7319): .gitignore line 57 was ONE
+    literal entry containing text "\n" — it matched nothing since 6b7cf6d;
+    check-ignore proved neither tarball ignored (re-commit risk via git add -A).
+    Now: real entries + *.tar.gz + Alaya-Insider-from-scratch-*.zip.
+  - MAINTENANCE-PAGE GUARD (this commit): owner-directed 503 ownership check —
+    NOTHING in src/ or next.config.mjs emits a 503 or depends on
+    public/503.html (grep evidence session log; only references are the legacy
+    DEPLOYMENT.md LiteSpeed copy instructions, whose target lives outside the
+    docroot). REMOVAL branch taken per owner amendment: public/503.html
+    deleted (prod served it 200 with NO x-app-rev — static files bypass
+    middleware and the canary entirely), guard added:
+    maintenance-page.guard.test.ts — no loose root-level .html in public/
+    except allow-listed entries, each with a one-line enforced reason
+    (allow-list empty by default). hPanel follow-up (owner): real error page
+    stays in /usr/local/lsws/error/ only; verify prod /503.html → 404 after
+    the next deploy.
