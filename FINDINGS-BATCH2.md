@@ -151,3 +151,100 @@ commission from qualifying purchases… This does not affect the price you pay."
 
 ---
 *(passes C–F append below, one per commit, same rules)*
+
+## PASS C — a content editor doing a full day's work
+
+Method: local production boot (`next start`, port 3112) against a THROWAWAY COPY of the
+real schema (`data/alaya.db` → temp scratch), admin session via seed credentials
+(never printed), every step executed as the real routes receive them; prod admin was
+touched ZERO times. Findings only — no code changed in this commit.
+
+Environment finding (not counted against the editor-day): the repo's local `.env`
+`AUTH_SECRET` is byte-identical (hash-verified) to `DEV_FALLBACK_SECRET`, the sentinel
+literal published in `src/lib/auth-secret.ts` — the same 49-char length as the leaked
+prod value. If prod's value equals the sentinel, session signing is broken by a public
+constant; if it merely matches the leaked tarball value, that is the known burn. Either
+way the rotation ruling's bar is now explicit: the new value must differ from BOTH the
+leaked value and the source-tree sentinel.
+
+### C1 — BLOCKER (the owner's brand bug, reproduced exactly)
+
+The product editor sources brand options from `GET /api/brands`, whose rows carry NO id
+(`name,slug,description,is_featured,logo,product_count,seo_title,seo_description,
+website_url` — ids omitted; public `/api/categories?admin=true` DOES carry ids, 48 rows).
+Any submission wired to that list fails FK validation:
+
+```
+POST /api/admin/products {"brand_id":"pass-c-brand"} (slug) -> 400
+  field_errors.brand_id: "Selected brand does not exist — choose a brand from the list"
+POST /api/admin/products {"brand_id":"Pass C Brand"} (name) -> 400 (same message)
+POST /api/brands (admin, real POST) -> 201 {"id":"c5c3fa6e-…"}   (ids exist server-side)
+product create with a REAL brand id -> 201                          (FK contract is fine)
+```
+
+The message instructs the editor to choose from the very list whose every option fails.
+Root cause is the wiring (no id-bearing brand option source), not user error. No
+`/api/admin/brands` twin exists in the tree; the write-namespace guard did not catch the
+READ because it scans NON-GET calls only (its own documented pattern) — the admin page
+fetches `GET /api/brands` through `adminFetch`, which the allowlist rule never examined.
+
+### C2 — HIGH: two admin save paths present as NOTHING on failure
+
+```
+PUT /api/articles/<id> {"subtitle":"…"}            -> 500, EMPTY body
+  server log: SqliteError: NOT NULL constraint failed: articles.title
+PUT /api/settings {"settings":{"k":"v"}} w/ malformed shape -> 500, EMPTY body
+  server log: TypeError: Cannot convert undefined or null to object
+  (correct shape works: {"settings":{…}} -> 200)
+```
+
+An editor who hits either sees only a failed save. The articles PUT is a whole-row
+UPDATE: any partial payload NULLs every omitted NOT NULL column. (Hero-slides PUT has
+the same whole-row pattern but defaults omitted fields — a silent-reset hazard of its
+own: `status||'draft'`, `eyebrow||''`.)
+
+### C3 — HIGH: brand editing is a 405 — no PUT handler at `/api/brands`
+
+```
+PUT /api/brands {"id":…,"name":…} -> 405 (route has no PUT export)
+```
+
+Meanwhile `/admin/brands/page.tsx` PUTs to `/api/brands/<id>` — which DOES work
+(200, name validated). The flat-URL 405 is a dead endpoint the namespace audit should
+note; page-level editing works.
+
+### C4 — MEDIUM: publish gate is good design; discovery is the gap
+
+Publish with an incomplete product -> 422 with named, recoverable blockers ("Primary
+image is required", "Category is required", …, "At least one affiliate destination is
+required") — a complete payload publishes 200. CSV import of 10 rows without ASINs
+fails informatively per-row (`needs india_asin and/or us_asin`); with them, 10/10 land.
+No silent failure found in either path.
+
+### C5 — MEDIUM: misleading credential errors on the password surface
+
+```
+POST /api/auth/change-password {"currentPassword":…,"newPassword":…} -> 400
+  (camelCase field names; server reads current_password/new_password)
+```
+
+A field-NAME mismatch on this route presents as "wrong current password" — a wrong
+message AND a wrong mental model, and it burns a lockout counter for a mistake that is
+not credential-guessing. The REAL rotation loop then verified clean with correct field
+names: change 200 → old password 401 → new password 200 (sessions before the change
+are invalidated; the earlier session lost admin writes as designed). Note: the restored
+"original" seed password was REJECTED by policy — the seed value itself is weaker than
+what changeOwnPassword enforces (a one-line owner item: the seed should meet the app's
+own bar or rotation should be mandatory even absent the leak).
+
+### C6 — Verified-working list (negative findings)
+
+create draft 201; edit 200 (partial-PUT safe on products — status-only PUTs left
+name/description intact); unpublish/archive/restore 200; image upload 201 (returns
+`/api/uploads/<uuid>.png`); brand create/edit 200-201; category create 201; comparison
+create 201 (fresh session; POST lives on public `/api/comparisons`, auth-gated);
+hero reorder 200 with verified round-trip; settings round-trip 200 (nested body);
+import 10/10 with valid ASINs; login/lockout/2FA-off path clean.
+
+---
+*(passes D–F append below, one per commit, same rules)*
