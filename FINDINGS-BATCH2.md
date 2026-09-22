@@ -542,3 +542,187 @@ mutation, unverified image paths.
 These three are the data-destruction/500 class the owner asked to be reported
 separately from message wording: the control SUCCEEDS or 500s while the data
 reality is wrong or unexplained.
+
+---
+
+# Re-verification sweep (2026-09-22, tip 6315a68) — C/D re-run live + Batch 2 A–F re-run
+
+Method identical to the sessions above: scratch stack = real schema copy
+(`data/alaya.db` + WAL → `data/c-sweep.db`, throwaway), local production boot of the
+current build (`x-app-rev: 6315a68`, verified on the scratch server itself), admin
+session via a password reset INSIDE THE SCRATCH COPY ONLY (prod admin touched zero
+times). Deploy evidence for every prod fetch below: `x-app-rev: 6315a68`.
+Environment corrections recorded honestly: the dead session's scratch server was found
+still listening on 3112 (killed, PID-identified as this repo's `next start -p 3112`
+before termination); the scratch stack initially 500'd every admin write because the
+auth layer refuses to verify sessions without `AUTH_SECRET` (a var the earlier env
+template lacked) — fixed in scratch env, then all probes re-run.
+
+## Part C — error-path sweep RE-RUN at 6315a68 (17 probes, every result disk-verified)
+
+Step 4's persistent-toast layer is verified present in source and guarded by
+test (`admin-persistent-failure.guard.test.ts` 4/4 green at this tip). Re-probing the
+server contracts at the current tip produced: the validation class still truthful,
+hero's silent destruction REPRODUCED, plus four NEW rows for the ledger:
+
+| # | Trigger (verbatim probe) | User sees | Data reality (disk-checked) | Non-dev can tell apart? |
+|---|---|---|---|---|
+| R1 | Hero slide PUT, partial body `{id, headline}` | `200 {"success":true}` | **eyebrow/description/cta wiped to '', status published→draft** (reproduced; step-4 toasts did not change this route) | NO — success message over destruction |
+| R2 | Settings PUT, flat body (wrong shape) | `500 {"error":"Failed to update settings"}` | Nothing written (site_settings rows unchanged) | No — cause invisible |
+| R3 | Article PUT, partial body (no title) | 500 empty body | Nothing written (single-statement UPDATE never ran) | No — generic |
+| R4 | Product create: unknown brand / duplicate slug / missing name | 400 with `field_errors.<field>` named | Nothing written (products stayed 27) | Yes |
+| R5 | Brand create: empty body / typo field `namo` | 400 `"Brand name is required"` | Nothing written (brands stayed 6) | Yes (typo case names the wrong problem) |
+| R6 | Category PUT, rename WITHOUT slug (API-shaped body) | `500 {"error":"Failed to update category"}` — log: `NOT NULL constraint failed: categories.slug` | Nothing written | No — the UI always derives slug so the editor-day path works; the API trap is latent |
+| R7 | Category PUT, UI-shaped body | 200, name+slug updated on disk | Written correctly | Yes |
+| R8 | Editor-archive then restore (PUT status published→archived→published) | archive 200; restore attempt → `422 {"blockers":["Category is required","Brand is required"]}` | Row was archived with `deleted_at` still NULL; the 422 is TRUTHFUL (that row genuinely has NULL brand/category) but the editor must fill two fields to undo one click | Partially — blockers are named and recoverable |
+| R9 | Products-LIST archive (DELETE twin) on an already-deleted row | 404 `"Product not found"` | Nothing written | Yes |
+| R10 | Password change, wrong current password | 400 `"Current password is required."` (snake_case fields; camelCase payload was ignored) | Nothing changed (hash verified) | Misleading class — same as old C5, still present |
+| R11 | Password rotate loop (correct fields) | 200 `{"success":true,"signedOut":true}`; old session then 401 on next write | Hash rotated; rotation-back required fresh login (sign-out-everywhere WORKS as designed) | Yes |
+| R12 | Media upload, text file disguised as upload | 400 `{"error":"File type not supported"}` | Nothing written | Yes |
+| R13 | Media upload, valid PNG | 201 `{"id","url","filename"}` → `/api/uploads/<uuid>.png` | File stored | Yes (success quiet-ish, correct) |
+| R14 | Hero reorder `{order:[...one bogus id]}` | `200 {"success":true}` | All REAL ids reordered correctly; bogus id silently ignored — no per-id report | Partially: the real reordering worked, but a typo'd id is silently dropped |
+| R15 | Hero PUT with neither settings/id/order | 400 `{"error":"Invalid request"}` | Nothing written | Yes |
+| R16 | Articles-list archive of nonexistent id (DELETE) | `200 {"success":true}` | **Nothing written — silent no-op** (no existence check in the articles DELETE handler) | NO — success message over nothing |
+| R17 | `/api/admin/hero-slides/<id>` (id IN THE URL, the shape the hero page's own editor uses) | **500 plain-text "Internal Server Error"** (no JSON, no field names) | Nothing written; the PUT contract expects id in the BODY | No — unexplained server failure |
+
+NEW findings this pass, ranked:
+1. **R1 hero partial-PUT destruction — UNCHANGED since the dead session flagged it.**
+2. **R17/R2-class: three admin routes answer wrong-shape or wrong-URL requests with a
+   bare 500 (two of them plain-text, not JSON)** — hero-slides/<id> URL-PUT,
+   settings flat body, article partial body. The UI never sends these shapes today,
+   but nothing marks the contract.
+3. **Products-list `handleBulkDelete` (src/app/admin/products/page.tsx:64-73) never
+   checks `res.ok`** — it loops the DELETEs then shows "N products archived"
+   unconditionally. Source-verified (not yet live-probed): a failed bulk archive
+   presents as success. Single-row archive DOES check (lines 51-60).
+4. **The products-list filter "Archived" can never list its own archives**: the list
+   DELETE sets `deleted_at` (soft delete) while the list query hard-filters
+   `deleted_at IS NULL` — the confirm dialog's "This can be undone" is only true for
+   the editor's status-archive path. 16 rows currently sit in that invisible state.
+5. **Articles DELETE is a silent no-op on a bad id** (R16) — minor, same class.
+
+## Part D — CSV import, the owner's ten fault rows, re-run at 6315a68
+
+Two runs (run 1 = ten rows; run 2 = corrected ASIN lengths so the slug classes could
+actually fire — honesty note: run 1's row-4/5/6/9/10 faults were MASKED by my own
+malformed ASIN column shifting fields; the API truthfully reported the ASIN problem
+each time).
+
+Per-row outcome reporting (the owner's question): **CONFIRMED WORKING** — every
+refused row came back with line number, name, and reason:
+
+```
+run1: imported 4, failed 6
+  line 5  name ""        -> "missing name; missing category; invalid india_asin …"
+  line 8  Bad Asin Row   -> "invalid india_asin \"NOTANASIN\""
+  line 9  Bad Status Row -> "invalid india_asin …; invalid status \"explode\""
+  …every failure names its line and cause; successful rows return their slug.
+```
+
+Disk truth after both runs (scratch db):
+
+```
+products 27 -> 31; brands 6 -> 8
+"Ghost Brand That Never Existed XYZ" row EXISTS (consent-free brand creation,
+  imported silently — row itself reported ok with NO warning)
+"Sweep Valid Control" and "Sweep Valid Control" with slugs
+  sweep-valid-control + sweep-valid-control-2 (duplicate silently suffixed, no
+  warning in the row outcome)
+"Sweep Broken Image Row" primary_image = /images/does-not-exist-9x7y.jpg stored
+  verbatim (no existence check)
+"Sweep Text Price Row" current_price = NULL with only a warning
+  ("current_price not numeric") — imported anyway
+long-name row imported with a 270-character slug (no length cap anywhere)
+```
+
+Verdict unchanged from the dead session's finding, now re-proven at 6315a68: per-row
+reporting is real for parser-level refusals; the four silent classes (brand creation,
+slug suffixing, image-path acceptance, missing-value acceptance) still sail through as
+`ok: true` with an empty warnings array. Backlog item for owner ruling stands.
+
+## Batch 2 passes A–F re-run at 6315a68 (findings deltas only; full method above)
+
+### Pass A re-run (prod, iPhone UA, no cache; canary `x-app-rev: 6315a68`)
+
+```
+/products server HTML: 200, 35,852 bytes, href="/product/…" -> 0; post-hydration DOM -> 20   [A1 UNCHANGED]
+/category/fashion server HTML -> 0 product hrefs; post-hydration DOM -> 0                     [A2 UNCHANGED]
+/images/categories/home.jpg -> 200 211212B image/jpeg                                          [A3 FIXED since 8e9ca59 (was 0B)]
+home <h1> count -> 0                                                                           [A4 UNCHANGED]
+/this-page-does-not-exist-xyz -> 404, generic home <title>, no h1, canary present              [A5 UNCHANGED]
+```
+
+### Pass B re-run (buyer claims; canary `x-app-rev: 6315a68`)
+
+```
+8 pages fetched (/, /products, 2 products, /journal + 2 articles incl. the real slug
+  /journal/aesop-skincare-review, /compare): commerce/guarantee/stock/shipping/price-claim
+  grep -> ZERO hits on every page
+"Honest Review: Aesop Skincare Range" -> still live: <title> + h1 + JSON-LD headline (3 surfaces)
+affiliate disclosure present on the article ("We may earn a commission from qualifying
+  purchases… does not affect the price you pay")
+all 3 journal links from /journal -> 200 (no dead article links)
+```
+
+B1 stays open (TASK 15); B4's clean sweep re-confirmed at the new tip.
+
+### Pass C re-run — covered by Part C above (scratch editor-day at the current tip).
+
+### Pass D re-run (zero credentials, scratch boot; 16 probes + field-name pass)
+
+```
+/api/admin/products|brands|users|settings|snapshots (GET)  -> 401 {"error"}   [names only: error]
+POST /api/admin/upload, PUT/DELETE on admin twins           -> 401 {"error"}
+GET /api/products                                           -> 200 (public projection)
+POST /api/auth/login  (bad creds)                           -> 401 {"error"}
+POST /api/newsletter (bad email) / POST /api/contact ({})   -> 400 {"error"}
+```
+
+Every anonymous response body carried exactly one JSON field: `error`. No shape, no
+stack, no field names beyond it. The malformed-input 500 class (old D2) was re-confirmed
+only on the admin settings/articles routes (Part C R2/R3); the public trio behaved as 400s
+in this run.
+
+### Pass E re-run (search engine; prod; canary `x-app-rev: 6315a68`)
+
+```
+robots.txt: unchanged (Allow /, Disallow /admin/ /api/ /go/, sitemap pointer)
+sitemap.xml: 51 <url> entries = 20 products + 15 categories + 3 journal + 3 collections + 10 hub/policy
+  (dead session recorded 53 — current prod truth is 51; delta is 2 fewer hub/policy URLs, not a crawl error)
+canonical <link rel=canonical>: NONE on /, /products, product page, article  [E1 UNCHANGED]
+JSON-LD: home 0 blocks, /products 0 blocks, product 1 (Product+Brand, parses),
+  article 1 (Article+Person, parses) — zero invalid blocks found                       [E3 UNCHANGED for home]
+all 72 unique internal home links -> 200 (zero linked-404s)                             [E4 holds]
+sitemap minus home-linked: 14 product URLs unlinked from home (reachable via /products
+  client-side only — ties to A1)
+```
+
+### Pass F re-run (operator; real prod schema read-only, measured on scratch boot)
+
+```
+real row counts (data/alaya.db, read-only): products 27 | brands 6 | categories 48 |
+  articles 3 | users 1 | hero_slides 6 | affiliate_clicks 19 | newsletter_subscribers 3 |
+  activity_logs 24 | contact_submissions 1 | page_views 0 | search_logs 0 |
+  amazon_clicks 0 | amazon_price_cache 0 | media 0 | redirects 0
+snapshots: backups dir holds three Sep 4-5 .db files ONLY — nothing since Sep 5;
+  the snapshot feature has never produced a snapshot (F2 unchanged)
+documented heap ceiling: still NOWHERE in RUNBOOK/DEPLOYMENT/TASK-QUEUE (grep: 0 hits)  [F3 unchanged]
+middleware session check, MEASURED on this boot (20 timed authed requests per config,
+  curl %{time_total} mean; smaller n than the dead session's 120 — same method):
+  users=1   -> 5.17 ms/request    anon -> 1.89 ms    (delta ≈ 3.3 ms incl. full /admin SSR)
+  users=100 -> 5.97 ms/request    (delta vs 1-user ≈ +0.8 ms for 100× the table)
+  => PK point-lookup scaling stays sub-millisecond per 100× users; not a capacity
+  risk at 100× (consistent with the dead session's 1.79→2.48 ms measurement)
+```
+
+## Ledger ranking for the owner (this session's deltas)
+
+1. Hero partial-PUT silent destruction (R1) — reproduced again; still the worst row.
+2. Bulk-archive toast that never checks `res.ok` (finding 3) — new, source-verified.
+3. Archive-and-vanish class (finding 4) — new; 16 rows already in that state.
+4. Wrong-shape 500s incl. plain-text (R17/R2/R3/R6) — new rows for the old class.
+5. Articles DELETE no-op (R16), hero reorder silent-bogus-id (R14) — minor same-class.
+6. Import silent-accept classes — unchanged, awaiting owner ruling (backlog).
+7. A1/A2/A4/A5, B1, E1/E3 — all re-confirmed live at 6315a68; A3 fixed in prod.
+
+No fixes in this commit, per the standing rule.

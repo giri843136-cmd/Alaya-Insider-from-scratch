@@ -889,3 +889,29 @@ QUEUE ORDER AFTER 31/32: resume TASK 27 (disclosure placement + contrast —
       41 suites / 324 passed at that sha; tsc clean; canary
       x-app-rev: 2411663 read 04:33:23Z.
     - Batch 2 angle C (editor pass) UNBLOCKED: steps 3-4 verified live.
+
+  - RE-VERIFICATION SWEEP COMPLETE (2026-09-22, tip 6315a68):
+    - state recovery: origin/main == HEAD == 6315a68, tree clean, no stash;
+      dead session's leftover scratch server on :3112 found + killed;
+      suite 41/41 green (324 passed) at this tip after a build-marker
+      refresh; A3 (0-byte home.jpg) FIXED in prod since 8e9ca59.
+    - Part C re-run at the current tip: hero partial-PUT silent destruction
+      REPRODUCED (R1, worst row, still open); NEW: bulk-archive toast never
+      checks res.ok (products page handleBulkDelete), archive-and-vanish
+      class (list DELETE soft-deletes; list query filters deleted_at —
+      "can be undone" dialog true only for the editor path; 16 rows
+      invisible), wrong-shape 500s incl. plain-text on
+      /api/admin/hero-slides/<id>, articles DELETE no-op on bad id, hero
+      reorder silently drops a bogus id. Persistent toasts verified live.
+    - Part D re-run: per-row import reporting CONFIRMED (line+name+reason
+      for every refused row, two runs); four silent-accept classes
+      re-proven on disk (ghost brand created, duplicate slug suffixed -2,
+      nonexistent image path stored, non-numeric price imported as NULL).
+      Backlog ruling still owed from owner.
+    - Batch 2 A-F re-run at 6315a68: A1/A2/A4/A5, B1, E1/E3 re-confirmed
+      live; D wall solid (single-key error bodies only); F measured again
+      (middleware session check 5.17ms→5.97ms at 1→100 users; snapshots
+      still never ran; heap ceiling still undocumented). Full ledger with
+      pasted observations: FINDINGS-BATCH2.md, re-verification section.
+    - deploy proofs: this commit; push proven + canary to follow in
+      PUSHED.txt per the standing rule. No fixes in this commit.
