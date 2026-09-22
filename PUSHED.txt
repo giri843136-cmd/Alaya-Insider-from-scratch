@@ -1,8 +1,7 @@
---- P0–P5 ruling fix units (2026-09-22) ---
-P0 3f32e22 | P1 92250f1 | P2 e72034d | P3 50e3b84 | P4 261e7e9 | P5 d071c94  -> all main
-push proven each unit: git ls-remote origin main == local HEAD before canary poll
-canaries: x-app-rev 3f32e22, 92250f1, e72034d, 50e3b84, 261e7e9, d071c94 — each LIVE before next unit started
-suite at d071c94: 48 suites / 365 passed (1 skipped, 1 todo); tsc clean at every unit
-red-first: every guard has a pasted failing pre-fix run in FINDINGS-BATCH2.md
-P5 live proof: server HTML "5 curated products" + 5 /product links (was "0 curated products", 0 links)
-pending owner observation: prod /admin/products -> Archived count (P0 ground truth); until then prod deleted rows UNVERIFIED-FROM-REPO
+--- archive generalisation ruling (2026-09-22) ---
+a65b85d  guard commit:     push proven (git ls-remote origin main = a65b85d… = local HEAD)
+suite:    49/49 suites, 383 passed at a65b85d; tsc clean
+canary:   poll 1 -> a65b85d  <- pushed tip LIVE
+route-by-route before(c77a20f) == after(a65b85d): no archive page needed the P5 treatment
+orphans:  zero (union of product links across 51 sitemap URLs = 20/20 published)
+previous: c77a20f (P5 server-render, ledger)

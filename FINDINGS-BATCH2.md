@@ -1045,3 +1045,87 @@ Test Suites: 48 passed, 48 total
 Tests:       1 skipped, 1 todo, 365 passed, 367 total
 tsc: clean (exit 0) at every unit; build marker re-stamped per unit
 ```
+
+## Owner ruling 2026-09-22 (archive generalisation + permanent guard + orphans)
+
+### Reproduction of the owner's five measurements (own fetches; identical at c77a20f and a65b85d)
+```
+/products                 -> total=20 unique=20   (owner: 20 ✓)
+/products?search=Aesop    -> total=4  unique=4    (owner: 4 ✓)
+/products?search=zzzznomatch -> 0 + "No products found" empty state ✓
+/ (home)                  -> total=8  unique=6    (DIFFERENCE: owner counted 8 hrefs —
+                              true — but only 6 DISTINCT products; two are linked twice,
+                              trending + editors-pick sections overlap by editorial choice)
+/category/fashion         -> 0 ✓  and TRUE: fashion has 0 published products on prod;
+                              the page renders the honest "Something good is coming"
+                              empty state with a link out to /products
+```
+
+### Route-by-route, measured against PRODUCTION (before c77a20f / after a65b85d)
+```
+route                          before  after   note
+/categories                    48 archive links | 48  server component, links all cats+subs
+/journal                        3 journal links |  3  server component, links all 3 articles
+/collections                    8 archive links |  8  server component
+/brands                        10 archive links | 10  server component
+/category/home                  9 product links |  9
+/category/home/kitchen          5 | 5      /category/home/bedroom 1|1   decor 2|2
+/category/home/lighting         1 | 1      /category/beauty       4|4
+/category/beauty/skincare       4 | 4      /category/electronics  3|3
+/category/electronics/audio     3 | 3      /category/travel       4|4
+/category/travel/luggage        1 | 1      /category/travel/travel-accessories 3|3
+/category/fashion               0 | 0      genuinely empty (0 published products)
+/category/lifestyle             0 | 0      genuinely empty (0 published products)
+/collections/{quiet-luxury,small-space-living,weekend-ready}  6|6 product links each
+/compare (unsitemapped)         2 comparison links (measured directly)
+/brand/aesop (unsitemapped)     4 product links (measured directly)
+/journal/{3 articles}           0 internal product links — editorial bodies contain none
+```
+**before == after because NO page needed the P5 treatment — the honest answer to the
+ruling's premise.** All 12 archive-style page sources were read: every one is already a
+server component rendering its own rows. /products (fixed in P5) was the outlier, not
+the pattern. The only client-only public pages are /contact (form) and /search (query
+box) — neither is a sitemap-emitted archive.
+
+### Permanent guard (step 2): src/lib/__tests__/archive-server-render.guard.test.ts — 18/18
+- STRUCTURAL: no page.tsx under (public) may be a client component except the named
+  allow-list (contact, search).
+- BEHAVIOURAL: renders every archive page with react-dom/server against a
+  production-copy-shaped scratch DB and fails if any row the page's own query returns
+  lacks its detail link in the server HTML. Draft/soft-deleted rows must never appear.
+  Empty categories pass vacuously (query returns 0 rows = honest empty state).
+- MUTATION PROOFS: the guard is demonstrated failing against the A1 defect pattern
+  (client shell → zero links; silent row-drop → zero links).
+- SITEMAP test: every catalogue row emitted must exist; dead/draft rows never emitted.
+- Infra: jest moduleNameMapper gained a CSS stub (testing/css-stub.js) so page
+  components can render under jest. Suite at a65b85d: 49 suites, 383 passed, tsc clean.
+
+### Sitemap gaps found (reported, NOT fixed without a ruling)
+1. /compare index and both /compare/[slug] pages are NOT in the sitemap.
+2. No /brand/[slug] pages are in the sitemap (only the /brands index).
+3. Empty MAIN categories (fashion, lifestyle) ARE in the sitemap with 0 products —
+   the thin-page class from the P4 ruling; subcategory emission already filters
+   0-product subs, main-category emission does not.
+4. All 3 journal articles carry zero internal product links in their bodies
+   (editorial content — owner's call whether buying guides should link products).
+
+### Orphan census (step 3) — crawled all 51 sitemap URLs against production
+```
+union of /product/ hrefs across all 51 indexable URLs = 20/20 published products
+ORPHANS: NONE. Every published product has an inbound server-side link.
+inbound-page counts per product: min 3 (le-creuset-salt-pepper-mills,
+  muji-stainless-steel-tumbler, muji-ultrasonic-humidifier, bang-olufsen-beoplay-ex,
+  bang-olufsen-beosound-a1, away-toiletry-bag) … max 13 (muji-aroma-diffuser,
+  muji-cotton-bed-sheets, le-creuset-dutch-oven, le-creuset-stoneware-mug)
+```
+Census harness note: the first orphan diff printed during the session listed all 20 as
+orphans — that was a harness bug (slug-vs-path comparison) and was RETRACTED and
+corrected in-session before any conclusion was drawn; the corrected union is 20/20.
+
+### Deploy proofs
+```
+a65b85d  guard commit: pushed; ls-remote origin main = a65b85d = local HEAD
+suite:   49/49, 383 passed + tsc clean (staleness guard forced one rebuild — working as designed)
+canary:  poll 1 -> a65b85d   <- pushed tip LIVE
+after-measure at a65b85d == before-measure at c77a20f (no page code changed)
+```

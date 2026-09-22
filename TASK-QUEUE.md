@@ -976,3 +976,10 @@ QUEUE ORDER AFTER 31/32: resume TASK 27 (disclosure placement + contrast —
 - Suite at tip: 48/48 suites, 365 passed, tsc clean. Each unit: red-first run pasted,
   commit → push → ls-remote proof → canary = x-app-rev, before the next started.
 - Open: owner prod observation (Archived count); hPanel heap ceiling (owner reads).
+
+## Owner ruling 2026-09-22 (archive generalisation) — DONE
+- [x] Reproduce owner's 5 measurements against prod (4 exact matches; home = 8 hrefs but 6 unique — reported as a difference, not repeated)
+- [x] Route-by-route before/after measured against production: identical — no archive page needed the P5 treatment; /products was the outlier
+- [x] Permanent guard: archive-server-render.guard.test.ts (structural + behavioural renders + mutation proofs + sitemap coverage); 18/18; suite 49/49, 383 passed
+- [x] Orphan census: zero orphans (20/20 published products linked; min inbound 3 pages, max 13); first diff's bug retracted in-session
+- [ ] AWAITING RULING: sitemap omissions (/compare/*, /brand/*) and thin-page emission of empty main categories (fashion, lifestyle); journal bodies carry zero product links
