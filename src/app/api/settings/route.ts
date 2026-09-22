@@ -24,15 +24,32 @@ export async function PUT(req: NextRequest) {
   const user = await getAuthUser();
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
+  // P3 (owner ruling 2026-09-22): wrong-shape input is a CLIENT error —
+  // a flat body (or empty object) must be 400 naming the expected shape,
+  // never a caught 500. (Pre-fix: flat body -> 500 "Failed to update
+  // settings", reproduced in the step-3 sweep.)
+  let payload: any;
   try {
-    const { settings } = await req.json();
+    payload = await req.json();
+  } catch {
+    return NextResponse.json({ error: 'Request body must be valid JSON: { "settings": { key: value } }' }, { status: 400 });
+  }
+  const settings = payload?.settings;
+  if (!settings || typeof settings !== 'object' || Array.isArray(settings) || Object.keys(settings).length === 0) {
+    return NextResponse.json(
+      { error: 'Body must be { "settings": { key: value, ... } } with at least one setting — none was supplied' },
+      { status: 400 },
+    );
+  }
+
+  try {
     const db = getDb();
 
     const stmt = db.prepare(`INSERT INTO site_settings (key, value, group_name, updated_at) VALUES (?, ?, ?, datetime('now'))
       ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`);
 
     for (const [key, value] of Object.entries(settings)) {
-      stmt.run(key, value as string, 'general');
+      stmt.run(key, String(value), 'general');
     }
 
     return NextResponse.json({ success: true });

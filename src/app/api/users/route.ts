@@ -26,7 +26,28 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const data = await req.json();
+  // P3 (owner ruling 2026-09-22): wrong-shape input is a CLIENT error.
+  // Pre-fix, a body missing email/username bound `undefined` into the
+  // duplicate lookup and could 500 through prepared-statement binds.
+  let data: any;
+  try {
+    data = await req.json();
+  } catch {
+    return NextResponse.json({ error: 'Request body must be valid JSON' }, { status: 400 });
+  }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    return NextResponse.json({ error: 'Request body must be a JSON object of user fields' }, { status: 400 });
+  }
+  const missing: string[] = [];
+  if (!data.email || !String(data.email).trim()) missing.push('email');
+  if (!data.username || !String(data.username).trim()) missing.push('username');
+  if (missing.length > 0) {
+    return NextResponse.json(
+      { error: `User ${missing.join(' and ')} ${missing.length === 1 ? 'is' : 'are'} required`, field_errors: Object.fromEntries(missing.map(m => [m, `${m} is required`])) },
+      { status: 400 },
+    );
+  }
+
   const db = getDb();
 
   const existing = db.prepare('SELECT id FROM users WHERE email = ? OR username = ?').get(data.email, data.username);

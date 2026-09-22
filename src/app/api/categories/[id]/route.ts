@@ -35,14 +35,37 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   const user = await getAuthUser();
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  try {
-    const { id } = await params;
-    const data = await req.json();
-    if (!data.name || !data.name.trim()) {
-      return NextResponse.json({ error: 'Category name is required' }, { status: 400 });
-    }
-    const db = getDb();
+  const { id } = await params;
+  const db = getDb();
 
+  // P3 (owner ruling 2026-09-22): unknown id is a named 404 BEFORE any write.
+  const existing = db.prepare('SELECT id, slug FROM categories WHERE id = ?').get(id) as any;
+  if (!existing) return NextResponse.json({ error: 'Category not found' }, { status: 404 });
+
+  // P3: wrong-shape input is a CLIENT error. slug is written into a NOT NULL
+  // column — a body without it must be 400 naming slug, never a caught 500
+  // (pre-fix: rename without slug -> 500 from the NOT NULL bind, reproduced
+  // in the step-3 sweep).
+  let data: any;
+  try {
+    data = await req.json();
+  } catch {
+    return NextResponse.json({ error: 'Request body must be valid JSON' }, { status: 400 });
+  }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    return NextResponse.json({ error: 'Request body must be a JSON object of category fields' }, { status: 400 });
+  }
+  if (!data.name || !data.name.trim()) {
+    return NextResponse.json({ error: 'Category name is required', field_errors: { name: 'name is required' } }, { status: 400 });
+  }
+  if (!data.slug || !String(data.slug).trim()) {
+    return NextResponse.json(
+      { error: 'Category slug is required — resend the full row including its slug (the UI derives it from the name)', field_errors: { slug: 'slug is required' } },
+      { status: 400 },
+    );
+  }
+
+  try {
     // Prevent setting self as parent
     if (data.parent_id === id) {
       return NextResponse.json({ error: 'Category cannot be its own parent' }, { status: 400 });
@@ -50,8 +73,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 
     // Check for duplicate slug (exclude self)
     if (data.slug) {
-      const existing = db.prepare('SELECT id FROM categories WHERE slug = ? AND id != ?').get(data.slug, id) as any;
-      if (existing) {
+      const dup = db.prepare('SELECT id FROM categories WHERE slug = ? AND id != ?').get(data.slug, id) as any;
+      if (dup) {
         return NextResponse.json({ error: 'Category slug already exists' }, { status: 400 });
       }
     }

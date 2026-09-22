@@ -42,8 +42,34 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   const user = await getAuthUser();
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const { id } = await params;
-  const data = await req.json();
+
+  // P3 (owner ruling 2026-09-22): unknown id is a named 404 BEFORE any write
+  // (pre-fix: an id-missed UPDATE reported success as a silent no-op).
   const db = getDb();
+  const existing = db.prepare('SELECT id, slug FROM articles WHERE id = ? AND deleted_at IS NULL').get(id) as any;
+  if (!existing) return NextResponse.json({ error: 'Article not found' }, { status: 404 });
+
+  // P3: wrong-shape input is a CLIENT error — a partial body missing the
+  // whole-row UPDATE's NOT NULL columns must be 400 naming them, never a
+  // caught 500 (pre-fix: partial body -> 500 from a NOT NULL bind).
+  let data: any;
+  try {
+    data = await req.json();
+  } catch {
+    return NextResponse.json({ error: 'Request body must be valid JSON' }, { status: 400 });
+  }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    return NextResponse.json({ error: 'Request body must be a JSON object of article fields' }, { status: 400 });
+  }
+  const missing: string[] = [];
+  if (!data.title || !String(data.title).trim()) missing.push('title');
+  if (!data.slug || !String(data.slug).trim()) missing.push('slug');
+  if (missing.length > 0) {
+    return NextResponse.json(
+      { error: `Article ${missing.join(' and ')} ${missing.length === 1 ? 'is' : 'are'} required — this endpoint saves the full article row`, field_errors: Object.fromEntries(missing.map(m => [m, `${m} is required`])) },
+      { status: 400 },
+    );
+  }
 
   db.prepare(`
     UPDATE articles SET title=?, slug=?, subtitle=?, featured_image=?, category_id=?,
