@@ -726,3 +726,223 @@ middleware session check, MEASURED on this boot (20 timed authed requests per co
 7. A1/A2/A4/A5, B1, E1/E3 — all re-confirmed live at 6315a68; A3 fixed in prod.
 
 No fixes in this commit, per the standing rule.
+
+---
+
+# Owner rulings 2026-09-22 (P0–P5) — census, audits, proposals (REPORT ONLY, no code)
+
+Owner's ordering accepted: P0 archive-and-vanish, P1 hero partial-PUT, P2 2xx-must-mean-it-happened
+(as a guard), P3 the 500 class, P4 import quartet decided, P5 the /products server-render strategic
+finding. Code on P1–P4 is PROPOSED below and NOT written; P5 is report-only; P0 is census-first by
+explicit instruction. One correction from the owner adopted after measurement (see C-1).
+
+## P0 — READ-ONLY CENSUS of soft-deleted rows (the owner's requested report)
+
+Reachability stated plainly: production is Hostinger hPanel with no SSH/on-box shell
+(DEPLOYMENT.md platform-truth header), the SQLite file is not in git (.gitignore data/*.db), and
+no admin endpoint exports raw rows. What IS reachable and was used: the local working copy of the
+production database (data/alaya.db, the same file every deploy has been built from; last written
+2026-09-21 16:01:43), read **readonly:true** (SQLite refuses writes on the handle — verified by
+connection flag, not by discipline).
+
+```
+tables carrying a deleted_at column (full schema scan): products, articles
+products: total=27  soft_deleted=16  alive=11
+articles: total=3   soft_deleted=0   alive=3
+
+the 16, by name, with soft-delete timestamps (ORDER BY deleted_at):
+  2026-08-21 10:16:51  archived  QA-FB-PRODUCT            (qa-fb-product)
+  2026-08-21 10:16:51  archived  QA-BROWSER-PRODUCT       (qa-browser-product)
+  2026-08-21 10:38:42  archived  QA-FINAL-REG-PRODUCT     (qa-final-reg-product)
+  2026-08-21 10:38:42  archived  QA-FINAL-REG-POSTLOGIN-PROD
+  2026-08-21 10:40:01  archived  hack                     (hack)
+  2026-08-21 10:43:08  archived  Muji Aroma Diffuser
+  2026-08-21 10:43:08  archived  Aesop Resurrection Hand Wash
+  2026-08-21 10:43:08  archived  Le Creuset Dutch Oven 5.5 Qt
+  2026-08-21 10:43:08  archived  Bang & Olufsen Beoplay H95
+  2026-08-21 10:43:08  archived  Away Carry-On
+  2026-08-21 10:43:08  archived  Muji Cotton Bed Sheets
+  2026-08-21 10:43:08  archived  Aesop Parsley Seed Cleanser
+  2026-08-21 10:43:08  archived  Le Creuset Stoneware Mug
+  2026-08-21 10:43:08  archived  Bang & Olufsen Beosound A1
+  2026-08-21 10:43:08  archived  FINAL-TEST               (final-test)
+  2026-08-22 04:49:47  archived  QA-FINAL-REG-PRODUCT-UPDATED (qa-reg-test-1787374186)
+```
+
+**The census finding that changes the fix order: the destruction NEVER REACHED PRODUCTION.**
+The 9 real catalogue rows destroyed at 10:43:08 (one timestamp — a bulk action) are alive on the
+live site right now, verified row by row:
+
+```
+for s in muji-aroma-diffuser aesop-resurrection-hand-wash le-creuset-dutch-oven
+         bang-olufsen-beoplay-h95 away-carry-on muji-cotton-bed-sheets
+         aesop-parsley-seed-cleanser le-creuset-stoneware-mug bang-olufsen-beosound-a1:
+    https://alayainsider.com/product/<s> -> 200  (all nine)
+prod sitemap (fetched 2026-09-22, canary 6315a68): lists all nine /product/<s> URLs
+```
+
+That this proves aliveness, not a filter leak, was checked both ways: the sitemap generator
+(src/app/sitemap.ts:27) and the public product page (product/[slug]/page.tsx:23) both hard-filter
+`status='published' AND deleted_at IS NULL`. A 200 + sitemap listing is therefore only possible if
+prod's own database row is alive. The 16-row destruction exists ONLY in the local working copy —
+one bulk click on 2026-08-21 against the machine the site was being built from, never pushed.
+Prod is untouched: 0 of 27 catalogue rows lost. (Prod truth = 27 alive, matching local's alive
+set of 11 + the 16 supposedly-deleted rows.)
+
+Composition of the 16: 7 QA/test junk rows (QA-*, FINAL-TEST, hack), 9 real catalogue products,
+and nothing else. 3 additional alive rows carry status='archived' with deleted_at NULL (Muji LED
+Desk Lamp, Travel Organizer Set, Ultrasonic Humidifier) — the editor-archive class, which IS
+visible under the existing status filter. So the invisible class is exactly the soft-deleted one.
+
+### P0 fix proposal (per the owner's stated shape — awaiting go)
+
+1. The admin products list gains an **Archived** view that reads `deleted_at IS NOT NULL`
+   (list route currently hard-filters `p.deleted_at IS NULL` at src/app/api/admin/products/route.ts:172;
+   add an explicit `?deleted=1` mode instead of weakening the default).
+2. **Restore is reachable from the list**: a row action on archived-deleted rows that clears
+   `deleted_at` and returns the row to its prior status, via the admin twin (e.g. dedicated
+   POST /api/admin/products/[id]/restore so the main PUT's publish validation never blocks an
+   un-delete; blockers belong to publishing, not to restoring). Restore is logged to activity_logs
+   like every other state change.
+3. **A soft-delete can never be the last thing a user sees about their own row**: after any
+   archive succeeds, the success surface names where the row went — "Archived — visible under
+   Archived / restorable from there" — and the list's post-archive refresh lands the user on a
+   view where the row is still present. Failure keeps the persistent-toast contract.
+4. Guard (with the fix, not after): the admin list route must expose a deleted row under the
+   deleted-mode filter in the same test that archives it — a test that archives a row and then
+   cannot find it anywhere is the pre-fix tree, and it fails by construction.
+
+### P0 fix order (census-dependent, per the owner's conditional)
+
+The conditional was "if 16 of 36 are already gone the fix order changes." They are not gone: prod
+holds all 27. Fix order therefore stays as ruled — list filter + restore + never-disappears
+contract + guard, as one unit, before any other admin work. The local copy's 7 QA junk rows need
+no restoration (garbage by name and timestamp); the local copy itself is stale relative to prod
+and should be treated as disposable, not reconciled.
+
+## P1 — hero partial-PUT: contract proposal + the two required tests (no code written)
+
+Contract, per the ruling: a partial update touches only supplied fields; a route that cannot do
+that without a full row must require the full row and say so. For /api/hero-slides PUT (and its
+admin twin, which re-exports it verbatim) the proposal is merge-over-existing: load the row,
+apply only the keys present in the body (distinguish "absent" from "explicit empty string"),
+never `||`-default anything from an absent key. Status gets the stricter clause: a write that
+omits ANY editable slide field is partial, and **a partial write that supplies status is refused
+with 400 "status changes require the full slide payload"** — so no partial write can change
+status, exactly as the test demands; full-row writes may change it.
+
+Test 1 (byte-identity): snapshot the full row (all columns), PUT `{id, headline}` with headline
+unchanged-except-one-field, assert every other column is byte-identical to the snapshot and the
+supplied field is the only diff.
+Test 2 (status): PUT `{id, status:'draft'}` (partial) → 400, row unchanged on disk; PUT full row
+with status changed → 200 and the status flips. Both tests fail on the current tree (the current
+PUT wipes text columns and flips status published→draft — reproduced twice this session).
+
+## P2 — whole-admin audit for "reads the body, never inspects res.ok" (every site, as ruled)
+
+Method: every file under src/app/admin/** and src/components/admin/**; every `fetch(`/`adminFetch(`
+call site classified as assigned-then-checked / assigned-never-checked / fire-and-forget; each
+candidate then read in context (my first scanner pass produced one FALSE POSITIVE that I retracted
+after reading: amazon/page.tsx:232 DOES check res.ok at line 245 — stated here because the owner
+asked for sites, and a wrong site in the list is worse than a missing one).
+
+```
+FINDING 1 (the known one, confirmed):  src/app/admin/products/page.tsx:64-73  handleBulkDelete
+  loops `await adminFetch(.../api/admin/products/${id}, { method:'DELETE' })` per id, never reads
+  any result, then shows "${selected.size} products archived" unconditionally. A failed or partial
+  bulk archive presents as total success. (Its sibling single-row handler at :51-60 checks res.ok
+  and shows a persistent named failure — the contrast is the proof this is a bug, not a style.)
+FINDING 2 (boundary case, reported for completeness):  src/components/admin/AdminShell.tsx:76
+  logout() fire-and-forgets POST /api/auth/logout with empty catch. Local state is cleared either
+  way, so a failed logout is invisible; no success message is shown, so nothing LIES — but a
+  failed sign-out would leave the server session alive while the UI believes otherwise. One line
+  of handling fixes it; counted as same-class, lower severity.
+Everything else clean: 21 further files / 47 call sites checked-res.ok or read-and-dispatched
+  correctly (articles, brands, categories, hero, homepage, import, media, newsletter, settings,
+  users, ProductEditor, amazon (after retraction), articles/[id], articles/new).
+```
+
+### P2 guard proposal (the ruling: make it a guard, not a fix)
+
+Window-scanning source for res.ok is brittle (my own scanner's 13-line window missed amazon's
+line 245). The robust shape: introduce ONE write choke point — `writeAdmin(url, init)` in the
+admin api helper — which performs the fetch, parses the body, and THROWS a typed {status, error}
+unless res.ok; every admin write handler must use it, and the guard test then enforces structure,
+not prose: (a) no `adminFetch(`/`fetch(` call with method POST/PUT/DELETE may appear in admin
+surface sources (only GETs remain inline), (b) writeAdmin's own unit test asserts it throws on
+!ok and returns data on ok, (c) the products-page bulk loop must either use writeAdmin per row
+(collecting per-row outcomes — which also fixes FINDING 1's "partial bulk" reporting) or fail the
+build. The guard fails on the pre-fix tree by construction: today FINDING 1's call site is a
+DELETE via adminFetch in a page source.
+
+## P3 — the 500 class: invariant proposal
+
+Ruling adopted: wrong-shape input is a client error. Proposal: (1) every admin API handler
+validates body shape up front and answers 400 with `{error, field_errors?}` JSON (settings flat
+body, article partial body, category slug-less rename all become named 400s); (2) the
+`/api/admin/hero-slides/<id>` URL-shape (and every other documented-in-URL id route) either gains
+the param handler or 404s with JSON — never the framework's plain-text 500; (3) guard invariants
+added to the guard suite: **no admin API source may emit a text/plain or text/html response
+(forbid `new Response(` string bodies and `NextResponse.text` in admin routes)**, and a runtime
+probe list (executed against the scratch boot in the pre-commit checklist, as this session's
+sweep already does) asserts for every admin route × 4 malformed-body shapes: content-type
+application/json, status 400–422, body has `error`. Static part fails the build; runtime part is
+the harness step documented next to the guard.
+
+## P4 — import quartet, decided (implementation plan, no code written)
+
+Per the ruling, in /api/products/import (+ its admin twin): (1) unknown brand → ROW ERROR
+`unknown brand "<name>" — create it in Admin → Brands first`; ensureBrand() is removed from the
+product path (the importer never invents a brand — thin brand pages are an Amazon-policy and SEO
+liability). Category auto-create is NOT covered by the ruling and stays as-is, flagged here for
+a separate decision. (2) non-numeric current_price → ROW ERROR (moved from warnings;
+`current_price not numeric` currently imports as NULL — re-proven on disk this session:
+"Sweep Text Price Row" current_price=NULL). (3) slug collision → the row proceeds but carries a
+WARNING naming the mutation: `slug auto-suffixed to "<new>" — "<original>" was already taken`
+(re-proven on disk: sweep-valid-control-2 created with warnings:[]). (4) primary_image that is a
+local path (/images/…, /uploads/…) and does not exist under public/ → WARNING
+`image path does not exist: <path>` on the row (re-proven: stored verbatim). Guard: a fixture CSV
+containing all four classes must produce exactly these per-row outcomes, and the ghost-brand
+test asserts NO new brands row exists after import (fails on the pre-fix tree).
+
+## P5 — /products server-render: what the page renders and why (evidence attached; no fix)
+
+```
+curl -sS -A "$UA" https://alayainsider.com/products -o p5-products.html
+  -> http=200 bytes=35852
+  <h1 class="text-2xl sm:text-3xl font-semibold text-accent">Products</h1>   (PRESENT)
+  server-rendered href="/product/…" links: 0
+  (post-hydration DOM, this session's pass A: 20 product links)
+```
+
+Why: the entire page is a client component — `src/app/(public)/products/page.tsx` line 1 is
+`'use client'`. The server render therefore emits only the static shell: h1, filter chrome, sort
+dropdown, and the loading skeleton grid (`loading ? <skeletons>` with products=[] on first
+render); the catalogue arrives exclusively via `fetch('/api/products?…')` inside useEffect. The
+same file renders the count sentence `{pagination.total} curated products`, which server-HTMLs
+as literally "0 curated products". Crawlers that do not execute JS (and first paint on slow
+phones) see an empty catalogue page. Home and category pages DO server-render their product
+links (pass A: 6 and 9), so the fix is this page's architecture: server-render the first page of
+products (the /api/products projection the page already consumes) and hydrate filtering on top.
+Per the ruling this is ranked above the cosmetic set and will be fixed in its own commit, with
+its own before/after evidence.
+
+## Corrections adopted
+
+- **h1 split (owner correction, measured):** /products HAS an h1 — `<h1 …>Products</h1>`
+  (fetched today, output above); HOME has none (this session's pass A: `grep -c '<h1'` on / -> 0).
+  Two different findings with two different causes: /products' issue is the client-only catalogue
+  (P5), home's is a missing top-level heading on a server-rendered page. Old A4 is rescinded as
+  written (it claimed /products had no h1) and replaced by these two.
+- **Heap ceiling, re-stated per the ruling.** Observable from the repo: `ecosystem.config.cjs`
+  records the launch shape of the pre-hPanel era — `NODE_OPTIONS: '--max-old-space-size=200'`,
+  `max_memory_restart: '256M'` — explicitly labelled legacy ("hPanel's runtime makes [it]
+  unnecessary"); nothing in the repo sets or documents the CURRENT process's memory flags.
+  Externally observable from here: response headers show `platform: hostinger`, `Server: hcdn`,
+  `x-hcdn-upstream-rt: 0.022` — no Node version, no process flags. **The live launch command and
+  its heap ceiling are NOT VERIFIABLE FROM REPO**; they live in hPanel, which the owner will read.
+  The F3 grep-miss framing is withdrawn; the number to look for in hPanel is the Node.js app's
+  startup command / memory limit fields.
+- **Branches, per the ruling:** the five wip/* branches are deleted this commit (tips recorded
+  below before deletion); backup/2026-09-18 (b1f69af) and master (c111015) untouched as
+  pre-scrub lineage.

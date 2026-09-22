@@ -915,3 +915,42 @@ QUEUE ORDER AFTER 31/32: resume TASK 27 (disclosure placement + contrast —
       pasted observations: FINDINGS-BATCH2.md, re-verification section.
     - deploy proofs: this commit; push proven + canary to follow in
       PUSHED.txt per the standing rule. No fixes in this commit.
+
+  - OWNER RULINGS P0-P5 (2026-09-22) — census + proposals landed, CODE PENDING GO:
+    - P0 CENSUS (read-only, data/alaya.db readonly handle): products 27 total,
+      16 soft-deleted (7 QA junk + 9 real catalogue rows killed in ONE bulk
+      timestamp 2026-08-21 10:43:08), 11 alive; articles 0 soft-deleted.
+      HEADLINE: destruction NEVER REACHED PROD — all 9 catalogue rows 200 on
+      alayainsider.com + in prod's sitemap today, and sitemap/page both filter
+      deleted_at IS NULL, so prod's rows are alive. Fix order unchanged:
+      list Archived filter (deleted_at IS NOT NULL) + restore-from-list +
+      never-disappears success contract + guard. Awaiting go.
+    - P1 PROPOSED: hero PUT merge-over-existing; partial write supplying
+      status -> 400; byte-identity test + status-refusal test specified
+      (both fail on current tree, reproduced twice).
+    - P2 AUDIT: every admin surface, all call sites. Only real res.ok gap:
+      products handleBulkDelete (fires per-row DELETE, no result read,
+      unconditional "N archived"). Boundary case reported: AdminShell
+      logout fire-and-forget. One false positive retracted (amazon DOES
+      check res.ok). Guard proposal: writeAdmin() choke point + structural
+      guard (no raw write fetches in page sources).
+    - P3 PROPOSED: admin handlers 400-on-wrong-shape with named fields;
+      guard invariants: no text/plain or text/html responses from admin
+      routes; runtime malformed-body probe (JSON + 400-422 + error field).
+    - P4 DECIDED, implementation specified: import refuses unknown brands
+      (ensureBrand removed from product path), refuses non-numeric price,
+      warns on slug auto-suffix, warns on nonexistent local image path;
+      fixture-CSV guard specified. Category auto-create NOT covered by the
+      ruling — flagged for separate decision.
+    - P5 REPORT ONLY: /products is 'use client' line 1; server HTML = shell
+      + skeletons + "0 curated products", 0 /product/ links; catalogue only
+      via client fetch. Owner's h1 correction measured and adopted:
+      /products HAS h1 ("Products"), HOME has none — split findings.
+    - Heap ceiling: ecosystem.config.cjs records the LEGACY launch flags
+      (--max-old-space-size=200 / max_memory_restart 256M, explicitly
+      legacy); live launch command + heap limit = NOT VERIFIABLE FROM
+      REPO — owner reads hPanel.
+    - Branches per ruling: five wip/* deleted this commit (tips recorded
+      pre-deletion); backup/2026-09-18 + master untouched.
+    - deploy proofs: push proven + canary in PUSHED.txt per the standing
+      rule. No code fixes in this commit.
