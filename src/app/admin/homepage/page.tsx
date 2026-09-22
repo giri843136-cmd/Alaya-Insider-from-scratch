@@ -1,18 +1,19 @@
 'use client';
 import { adminFetch } from '@/lib/admin-auth-context';
+import { useToast } from '@/components/admin/ToastProvider';
 import { useState, useEffect } from 'react';
 
 export default function AdminHomepage() {
   const [sections, setSections] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [toast, setToast] = useState('');
+  // Step 4: quiet auto-dismissing success; persistent-until-dismissed failure.
+  const { success: showToast, error: showToastError } = useToast();
 
   useEffect(() => {
     adminFetch('/api/admin/homepage').then(r => r.json()).then(d => { setSections(d.sections || []); setLoading(false); });
   }, []);
 
-  const showToast = (msg: string) => { setToast(msg); setTimeout(() => setToast(''), 3000); };
 
   const updateSection = (index: number, updates: any) => {
     setSections(s => s.map((sec, i) => i === index ? { ...sec, ...updates } : sec));
@@ -24,7 +25,7 @@ export default function AdminHomepage() {
       method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sections }),
     });
     if (res.ok) showToast('Homepage saved');
-    else showToast('Save failed');
+    else showToastError('Homepage not saved — nothing was written');
     setSaving(false);
   };
 
@@ -32,7 +33,6 @@ export default function AdminHomepage() {
 
   return (
     <div>
-      {toast && <div className="fixed top-4 right-4 z-50 bg-accent text-white px-4 py-2.5 rounded-md text-sm shadow-lg toast-enter">{toast}</div>}
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-xl font-semibold text-gray-800">Homepage Sections</h1>
         <button onClick={handleSave} disabled={saving}

@@ -1,5 +1,6 @@
 'use client';
 import { adminFetch } from '@/lib/admin-auth-context';
+import { useToast } from '@/components/admin/ToastProvider';
 
 import { useState, useEffect } from 'react';
 import slugify from 'slugify';
@@ -8,7 +9,8 @@ export default function AdminBrands() {
   const [brands, setBrands] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<any>(null);
-  const [toast, setToast] = useState('');
+  // Step 4: quiet auto-dismissing success; persistent-until-dismissed failure.
+  const { success: showSuccess, error: showToastError } = useToast();
 
   const fetchBrands = async () => {
     const res = await adminFetch('/api/admin/brands');
@@ -21,10 +23,9 @@ export default function AdminBrands() {
     const run = async () => { await fetchBrands(); };
     void run();
   }, []);
-  const showToast = (msg: string) => { setToast(msg); setTimeout(() => setToast(''), 3000); };
 
   const handleSave = async () => {
-    if (!editing?.name) { showToast('Brand name is required'); return; }
+    if (!editing?.name) { showToastError('Brand name is required'); return; }
     const slug = editing.slug || slugify(editing.name, { lower: true, strict: true });
     const method = editing.id ? 'PUT' : 'POST';
     const url = editing.id ? `/api/admin/brands/${editing.id}` : '/api/admin/brands';
@@ -34,21 +35,21 @@ export default function AdminBrands() {
         body: JSON.stringify({ ...editing, slug }),
       });
       if (res.ok) {
-        showToast(editing.id ? 'Brand updated' : 'Brand created');
+        showSuccess(editing.id ? 'Brand updated' : 'Brand created');
         setEditing(null);
         fetchBrands();
       } else if (res.status === 401) {
-        showToast('Session expired — please sign in again');
+        showToastError('Session expired — please sign in again');
       } else if (res.status === 429) {
-        showToast('Too many requests — please wait a moment');
+        showToastError('Too many requests — please wait a moment');
       } else if (res.status >= 500) {
-        showToast('Server error — please try again');
+        showToastError('Server error — please try again');
       } else {
         const data = await res.json().catch(() => ({}));
-        showToast(data.error || 'Save failed — please try again');
+        showToastError(data.error || 'Save failed — please try again');
       }
     } catch {
-      showToast('Unable to save — check your connection');
+      showToastError('Unable to save — check your connection');
     }
   };
 
@@ -57,22 +58,21 @@ export default function AdminBrands() {
     try {
       const res = await adminFetch(`/api/admin/brands/${id}`, { method: 'DELETE' });
       if (res.ok) {
-        showToast('Brand deleted');
+        showSuccess('Brand deleted');
         fetchBrands();
       } else if (res.status === 401) {
-        showToast('Session expired — please sign in again');
+        showToastError('Session expired — please sign in again');
       } else {
         const data = await res.json().catch(() => ({}));
-        showToast(data.error || 'Delete failed — please try again');
+        showToastError(data.error || 'Delete failed — please try again');
       }
     } catch {
-      showToast('Unable to delete — check your connection');
+      showToastError('Unable to delete — check your connection');
     }
   };
 
   return (
     <div>
-      {toast && <div className="fixed top-4 right-4 z-50 bg-accent text-white px-4 py-2.5 rounded-md text-sm shadow-lg toast-enter">{toast}</div>}
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-xl font-semibold text-gray-800">Brands</h1>
         <button onClick={() => setEditing({ name: '', description: '', website_url: '', is_featured: false })}

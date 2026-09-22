@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { adminFetch } from '@/lib/admin-auth-context';
+import { useToast } from '@/components/admin/ToastProvider';
 
 const EXAMPLE = `name,category,brand,short_description,why_we_recommend,pros,cons,tags,primary_image,india_asin,us_asin,current_price,currency,status
 Anouk Cotton Kurti Set,Women,Anouk,Everyday cotton kurti set with palazzo.,Soft breathable cotton and a flattering A-line cut.,Breathable|Easy care,Runs slightly long,kurti set|women|ethnic wear,https://example.com/kurti.jpg,B0AAAA1111,B0BBBB2222,1499,INR,draft`;
@@ -17,20 +18,19 @@ interface RowResult {
 export default function AdminImport() {
   const [csv, setCsv] = useState('');
   const [busy, setBusy] = useState(false);
-  const [toast, setToast] = useState('');
   const [result, setResult] = useState<{ imported: number; failed: number; unknownColumns: string[]; rows: RowResult[] } | null>(null);
   const [fixResult, setFixResult] = useState<any>(null);
-
-  const showToast = (msg: string) => { setToast(msg); setTimeout(() => setToast(''), 4000); };
+  // Step 4: quiet auto-dismissing success; persistent-until-dismissed failure.
+  const { success: showToast, error: showToastError } = useToast();
 
   const handleImport = async () => {
-    if (!csv.trim()) { showToast('Paste a CSV first'); return; }
+    if (!csv.trim()) { showToastError('Paste a CSV first'); return; }
     setBusy(true);
     try {
       // Admin write surfaces call /api/admin/* only (owner decision #2, 2026-09-20).
       const res = await adminFetch('/api/admin/products/import', { method: 'POST', body: JSON.stringify({ csv }) });
       const data = await res.json();
-      if (!res.ok) { showToast(data?.error || 'Import failed'); return; }
+      if (!res.ok) { showToastError(data?.error || 'Import failed'); return; }
       setResult(data);
       showToast(`Imported ${data.imported} product${data.imported === 1 ? '' : 's'}${data.failed ? `, ${data.failed} failed` : ''}`);
     } finally {
@@ -86,7 +86,6 @@ export default function AdminImport() {
         >
           {busy ? 'Importing…' : 'Import products'}
         </button>
-        {toast && <span className="text-sm text-gray-600">{toast}</span>}
       </div>
 
       <div className="border border-gray-100 rounded-lg p-5 space-y-3">
@@ -107,7 +106,8 @@ export default function AdminImport() {
                 const data = await res.json();
                 setResult(null);
                 setFixResult(data);
-                showToast(data?.error || `Preview: ${data.changed} change${data.changed === 1 ? '' : 's'} ready to apply`);
+                if (data?.error) showToastError(data.error);
+                else showToast(`Preview: ${data.changed} change${data.changed === 1 ? '' : 's'} ready to apply`);
               } finally { setBusy(false); }
             }}
             disabled={busy}
@@ -123,7 +123,8 @@ export default function AdminImport() {
                 const res = await adminFetch('/api/admin/products/apply-amazon-fixes', { method: 'POST', body: JSON.stringify({}) });
                 const data = await res.json();
                 setFixResult(data);
-                showToast(data?.error || `Applied ${data.changed} fixes${data.backup ? ` · backup ${data.backup}` : ''}`);
+                if (data?.error) showToastError(data.error);
+                else showToast(`Applied ${data.changed} fixes${data.backup ? ` · backup ${data.backup}` : ''}`);
               } finally { setBusy(false); }
             }}
             disabled={busy}

@@ -1,5 +1,6 @@
 'use client';
 import { adminFetch } from '@/lib/admin-auth-context';
+import { useToast } from '@/components/admin/ToastProvider';
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
@@ -29,7 +30,9 @@ export default function ProductEditor({ productId }: Props) {
   const [brands, setBrands] = useState<any[]>([]);
   const [loading, setLoading] = useState(!!productId);
   const [saving, setSaving] = useState(false);
-  const [toast, setToast] = useState('');
+  // Step 4 (2026-09-21): success toasts auto-dismiss quietly; FAILURE toasts
+  // persist until dismissed, survive navigation, and name the field/cause.
+  const { success: showSuccess, error: showError } = useToast();
   const [activeTab, setActiveTab] = useState('basic');
   const [showPublishModal, setShowPublishModal] = useState(false);
   const [publishErrors, setPublishErrors] = useState<string[]>([]);
@@ -75,13 +78,11 @@ export default function ProductEditor({ productId }: Props) {
     }
   }, [productId]);
 
-  const showToast = (msg: string) => {
-    setToast(msg);
-    setTimeout(() => setToast(''), 3000);
-  };
+  // Failure surfaces — persistent until dismissed (step 4 ruling):
+  const showToastError = (msg: string) => showError(msg);
 
   const handleSave = async (overrideStatus?: string) => {
-    if (!form.name) { showToast('Product name is required'); return; }
+    if (!form.name) { showToastError('Product name is required'); return; }
     setSaving(true);
 
     const slug = form.slug || slugify(form.name, { lower: true, strict: true });
@@ -97,9 +98,9 @@ export default function ProductEditor({ productId }: Props) {
       if (res.ok) {
         setForm(f => ({ ...f, status }));
         if (status === 'published' && form.status !== 'published') {
-          showToast('Product published ✓');
+          showSuccess('Product published ✓');
         } else {
-          showToast(productId ? 'Product saved' : 'Product created');
+          showSuccess(productId ? 'Product saved' : 'Product created');
         }
         setShowPublishModal(false);
         if (!productId && data.id) {
@@ -109,20 +110,20 @@ export default function ProductEditor({ productId }: Props) {
         // Publish validation failed
         setPublishErrors(data.blockers);
         setShowPublishModal(true);
-        showToast('Cannot publish — missing required fields');
+        showToastError('Cannot publish — missing required fields');
       } else if (res.status === 401) {
-        showToast('Session expired — please sign in again');
+        showToastError('Session expired — please sign in again');
       } else if (data.field_errors && Object.keys(data.field_errors).length > 0) {
         // WAVE 0.5: server-validated, per-field messages — show the first one
         // directly; every message is human-readable and names its field.
         const firstMessage = Object.values(data.field_errors)[0] as string;
-        showToast(firstMessage);
+        showToastError(firstMessage);
         console.warn('Field validation errors:', data.field_errors);
       } else {
-        showToast(data.error || 'Save failed — please try again');
+        showToastError(data.error || 'Save failed — please try again');
       }
     } catch {
-      showToast('Unable to save — check your connection');
+      showToastError('Unable to save — check your connection');
     }
     setSaving(false);
   };
@@ -156,12 +157,12 @@ export default function ProductEditor({ productId }: Props) {
       const data = await res.json();
       if (res.ok) {
         setForm(f => ({ ...f, primary_image: data.url }));
-        showToast('Image uploaded');
+        showSuccess('Image uploaded');
       } else {
-        showToast(data.error || 'Upload failed');
+        showToastError(data.error || 'Upload failed');
       }
     } catch {
-      showToast('Upload failed');
+      showToastError('Upload failed');
     }
   };
 
@@ -195,11 +196,6 @@ export default function ProductEditor({ productId }: Props) {
 
   return (
     <div>
-      {toast && (
-        <div className="fixed top-4 right-4 z-50 bg-accent text-white px-4 py-2.5 rounded-md text-sm shadow-lg toast-enter">
-          {toast}
-        </div>
-      )}
 
       {/* Publishing header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-6 gap-4">

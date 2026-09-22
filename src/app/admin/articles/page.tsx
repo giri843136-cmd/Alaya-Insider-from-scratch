@@ -1,5 +1,6 @@
 'use client';
 import { adminFetch } from '@/lib/admin-auth-context';
+import { useToast } from '@/components/admin/ToastProvider';
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
@@ -7,6 +8,8 @@ import Link from 'next/link';
 export default function AdminArticles() {
   const [articles, setArticles] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  // Step 4: quiet auto-dismissing success; persistent-until-dismissed failure.
+  const { error: showError } = useToast();
 
   useEffect(() => {
     adminFetch('/api/admin/articles?admin=true').then(r => r.json()).then(d => { setArticles(d.articles || []); setLoading(false); });
@@ -14,8 +17,15 @@ export default function AdminArticles() {
 
   const handleDelete = async (id: string) => {
     if (!confirm('Archive this article?')) return;
-    await adminFetch(`/api/admin/articles/${id}`, { method: 'DELETE' });
-    setArticles(a => a.filter(x => x.id !== id));
+    const res = await adminFetch(`/api/admin/articles/${id}`, { method: 'DELETE' });
+    if (res.ok) {
+      setArticles(a => a.filter(x => x.id !== id));
+    } else {
+      // Never remove the row unless the server actually did (step 4 ruling:
+      // a failed destructive action must not present as success).
+      const d = await res.json().catch(() => ({}));
+      showError(d.error || 'Archive failed — the article is still in the list below');
+    }
   };
 
   return (

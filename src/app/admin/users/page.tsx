@@ -1,5 +1,6 @@
 'use client';
 import { adminFetch } from '@/lib/admin-auth-context';
+import { useToast } from '@/components/admin/ToastProvider';
 import { useState, useEffect } from 'react';
 
 export default function AdminUsers() {
@@ -7,23 +8,23 @@ export default function AdminUsers() {
   const [loading, setLoading] = useState(true);
   const [adding, setAdding] = useState(false);
   const [newUser, setNewUser] = useState({ email: '', username: '', password: '', first_name: '', last_name: '', role: 'editor' });
-  const [toast, setToast] = useState('');
 
   useEffect(() => {
     adminFetch('/api/admin/users').then(r => r.json()).then(d => { setUsers(d.users || []); setLoading(false); });
   }, []);
 
-  const showToast = (msg: string) => { setToast(msg); setTimeout(() => setToast(''), 3000); };
+  // Step 4: quiet auto-dismissing success; persistent-until-dismissed failure.
+  const { success: showSuccess, error: showToastError } = useToast();
 
   const handleDelete = async (userId: string) => {
     if (!confirm('Are you sure you want to delete this user?')) return;
     const res = await adminFetch(`/api/admin/users/${userId}`, { method: 'DELETE' });
     if (res.ok) {
-      showToast('User deleted');
+      showSuccess('User deleted');
       setUsers(users.filter(u => u.id !== userId));
     } else {
       const data = await res.json();
-      showToast(data.error || 'Failed to delete');
+      showToastError(data.error || 'Failed to delete');
     }
   };
 
@@ -32,19 +33,18 @@ export default function AdminUsers() {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(newUser),
     });
     if (res.ok) {
-      showToast('User created');
+      showSuccess('User created');
       setAdding(false);
       const d = await adminFetch('/api/admin/users').then(r => r.json());
       setUsers(d.users || []);
     } else {
       const data = await res.json();
-      showToast(data.error || 'Failed');
+      showToastError(data.error || 'Failed');
     }
   };
 
   return (
     <div>
-      {toast && <div className="fixed top-4 right-4 z-50 bg-accent text-white px-4 py-2.5 rounded-md text-sm shadow-lg toast-enter">{toast}</div>}
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-xl font-semibold text-gray-800">Users</h1>
         <button onClick={() => setAdding(true)} className="px-4 py-2 bg-accent text-white text-sm rounded-md">Add User</button>

@@ -1,5 +1,6 @@
 'use client';
 import { adminFetch } from '@/lib/admin-auth-context';
+import { useToast } from '@/components/admin/ToastProvider';
 import { useState, useEffect, useCallback } from 'react';
 import slugify from 'slugify';
 
@@ -21,7 +22,6 @@ export default function AdminCategories() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<any>(null);
-  const [toast, setToast] = useState('');
   const [deleteConfirm, setDeleteConfirm] = useState<Category | null>(null);
   const [viewMode, setViewMode] = useState<'tree' | 'flat'>('tree');
 
@@ -37,10 +37,11 @@ export default function AdminCategories() {
     void run();
   }, [fetchCategories]);
 
-  const showToast = (msg: string) => { setToast(msg); setTimeout(() => setToast(''), 3000); };
+  // Step 4: quiet auto-dismissing success; persistent-until-dismissed failure.
+  const { success: showSuccess, error: showToastError } = useToast();
 
   const handleSave = async () => {
-    if (!editing?.name?.trim()) { showToast('Name is required'); return; }
+    if (!editing?.name?.trim()) { showToastError('Name is required'); return; }
     const slug = editing.slug || slugify(editing.name, { lower: true, strict: true });
     const method = editing.id ? 'PUT' : 'POST';
     const url = editing.id ? `/api/admin/categories/${editing.id}` : '/api/admin/categories';
@@ -49,12 +50,12 @@ export default function AdminCategories() {
       body: JSON.stringify({ ...editing, slug, sort_order: editing.sort_order ?? 0 }),
     });
     if (res.ok) {
-      showToast(editing.id ? 'Category updated' : 'Category created');
+      showSuccess(editing.id ? 'Category updated' : 'Category created');
       setEditing(null);
       fetchCategories();
     } else {
       const d = await res.json();
-      showToast(d.error || 'Save failed');
+      showToastError(d.error || 'Save failed');
     }
   };
 
@@ -64,8 +65,13 @@ export default function AdminCategories() {
 
   const handleDeleteConfirmed = async () => {
     if (!deleteConfirm) return;
-    await adminFetch(`/api/admin/categories/${deleteConfirm.id}`, { method: 'DELETE' });
-    showToast('Category deleted');
+    const res = await adminFetch(`/api/admin/categories/${deleteConfirm.id}`, { method: 'DELETE' });
+    if (res.ok) {
+      showSuccess('Category deleted');
+    } else {
+      const d = await res.json().catch(() => ({}));
+      showToastError(d.error || 'Delete failed — the category was not removed');
+    }
     setDeleteConfirm(null);
     fetchCategories();
   };
@@ -79,9 +85,10 @@ export default function AdminCategories() {
     if (res.ok) {
       const d = await res.json();
       setEditing((ed: any) => ({ ...ed, image: d.url }));
-      showToast('Image uploaded');
+      showSuccess('Image uploaded');
     } else {
-      showToast('Upload failed');
+      const d = await res.json().catch(() => ({}));
+      showToastError(d.error || 'Upload failed');
     }
   };
 
@@ -118,11 +125,6 @@ export default function AdminCategories() {
 
   return (
     <div>
-      {toast && (
-        <div className="fixed top-4 right-4 z-50 bg-accent text-white px-4 py-2.5 rounded-md text-sm shadow-lg toast-enter">
-          {toast}
-        </div>
-      )}
 
       <div className="flex items-center justify-between mb-6">
         <div>

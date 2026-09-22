@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { adminFetch } from '@/lib/admin-auth-context';
+import { useToast } from '@/components/admin/ToastProvider';
 
 interface Diagnostics {
   store: 'in' | 'us';
@@ -158,7 +159,8 @@ export default function AdminAmazon() {
   const [tab, setTab] = useState<'in' | 'us'>('in');
   const [tabs, setTabs] = useState<Record<'in' | 'us', StoreTabState>>(() => ({ in: emptyTab('in'), us: emptyTab('us') }));
   const [loading, setLoading] = useState(true);
-  const [toast, setToast] = useState('');
+  // Step 4: quiet auto-dismissing success; persistent-until-dismissed failure.
+  const { success: showToast } = useToast();
   const [error, setError] = useState('');
   const [cache, setCache] = useState<CacheRow[]>([]);
   const [cacheLoading, setCacheLoading] = useState(false);
@@ -182,7 +184,6 @@ export default function AdminAmazon() {
   const [secretHealth, setSecretHealth] = useState<{ in: { stored: boolean; readable: boolean | null }; us: { stored: boolean; readable: boolean | null } } | null>(null);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(t); }, []);
 
-  const showToast = (msg: string) => { setToast(msg); setTimeout(() => setToast(''), 3500); };
   const setTabState = (patch: Partial<StoreTabState>) => setTabs(t => ({ ...t, [tab]: { ...t[tab], ...patch } }));
   const current = tabs[tab];
 
@@ -358,7 +359,6 @@ export default function AdminAmazon() {
 
   return (
     <div className="max-w-5xl">
-      {toast && <div className="fixed top-4 right-4 z-50 bg-accent text-white px-4 py-2.5 rounded-md text-sm shadow-lg toast-enter">{toast}</div>}
       {error && <div className="mb-4 bg-red-50 border border-red-200 text-red-700 text-sm rounded-md px-4 py-3">{error}</div>}
       {secretHealth && (['in', 'us'] as const).some(s => secretHealth[s].stored && secretHealth[s].readable === false) && (
         <div className="mb-4 bg-amber-50 border border-amber-300 text-amber-800 text-sm rounded-md px-4 py-3">

@@ -1,5 +1,6 @@
 'use client';
 import { adminFetch } from '@/lib/admin-auth-context';
+import { useToast } from '@/components/admin/ToastProvider';
 
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
@@ -12,7 +13,8 @@ export default function AdminProducts() {
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [toast, setToast] = useState('');
+  // Step 4: quiet auto-dismissing success; persistent-until-dismissed failure.
+  const { success: showToast, error: showToastError } = useToast();
 
   const fetchProducts = useCallback(async () => {
     setLoading(true);
@@ -45,17 +47,17 @@ export default function AdminProducts() {
     void run();
   }, [fetchProducts]);
 
-  const showToast = (msg: string) => {
-    setToast(msg);
-    setTimeout(() => setToast(''), 3000);
-  };
-
   const handleDelete = async (id: string, name: string) => {
-    if (!confirm(`Archive "${name}"? This can be undone.`)) return;
-    // WAVE 0.5: writes live on the double-gated admin route now — the public
+    if (!confirm(`Archive "${name}"? This can be undone.`) || !id) return;
+    // WAVE 0.5: writes live on the double-gated archive route — the public
     // /api/products DELETE answers 401 to everyone.
-    await adminFetch(`/api/admin/products/${id}`, { method: 'DELETE' });
-    showToast(`"${name}" archived`);
+    const res = await adminFetch(`/api/admin/products/${id}`, { method: 'DELETE' });
+    if (res.ok) {
+      showToast(`"${name}" archived`);
+    } else {
+      const d = await res.json().catch(() => ({}));
+      showToastError(`"${name}" was not archived — ${d.error || 'the server refused the request'}`);
+    }
     fetchProducts();
   };
 
@@ -82,12 +84,6 @@ export default function AdminProducts() {
 
   return (
     <div>
-      {/* Toast */}
-      {toast && (
-        <div className="fixed top-4 right-4 z-50 bg-accent text-white px-4 py-2.5 rounded-md text-sm shadow-lg toast-enter">
-          {toast}
-        </div>
-      )}
 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-6 gap-4">
         <div>

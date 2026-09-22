@@ -1,5 +1,6 @@
 'use client';
 import { adminFetch } from '@/lib/admin-auth-context';
+import { useToast } from '@/components/admin/ToastProvider';
 
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
@@ -9,7 +10,8 @@ export default function EditArticle() {
   const router = useRouter();
   const [form, setForm] = useState<any>(null);
   const [saving, setSaving] = useState(false);
-  const [toast, setToast] = useState('');
+  // Step 4: quiet auto-dismissing success; persistent-until-dismissed failure.
+  const { success: showSuccess, error: showError } = useToast();
 
   useEffect(() => {
     adminFetch(`/api/admin/articles/${id}`).then(r => r.json()).then(d => {
@@ -23,7 +25,8 @@ export default function EditArticle() {
     const res = await adminFetch(`/api/admin/articles/${id}`, {
       method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form),
     });
-    if (res.ok) { setToast('Saved'); setTimeout(() => setToast(''), 3000); }
+    if (res.ok) { showSuccess('Saved'); }
+    else { const d = await res.json().catch(() => ({})); showError(d.error || 'Save failed — the article was not saved'); }
     setSaving(false);
   };
 
@@ -31,7 +34,6 @@ export default function EditArticle() {
 
   return (
     <div>
-      {toast && <div className="fixed top-4 right-4 z-50 bg-accent text-white px-4 py-2.5 rounded-md text-sm shadow-lg toast-enter">{toast}</div>}
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-xl font-semibold text-gray-800">Edit Article</h1>
         <div className="flex gap-2">

@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import Link from 'next/link';
 
 import { AuthContext, storeAuthToken, getAuthToken, clearAuthToken } from '@/lib/admin-auth-context';
+import ToastProvider from '@/components/admin/ToastProvider';
 
 interface AuthUser {
   id: string; email: string; username: string; first_name: string; last_name: string; role_name: string;
@@ -100,6 +101,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   }
 
   return (
+    <ToastProvider>
     <AuthContext.Provider value={{ user, logout }}>
       <div className="min-h-screen bg-gray-50 flex">
         {sidebarOpen && (
@@ -160,6 +162,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
         </div>
       </div>
     </AuthContext.Provider>
+    </ToastProvider>
   );
 }
 

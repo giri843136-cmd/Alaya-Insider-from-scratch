@@ -1,5 +1,6 @@
 'use client';
 import { adminFetch } from '@/lib/admin-auth-context';
+import { useToast } from '@/components/admin/ToastProvider';
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -22,7 +23,8 @@ export default function NewArticle() {
   });
   const [categories] = useState<any[]>(ARTICLE_CATEGORIES);
   const [saving, setSaving] = useState(false);
-  const [toast, setToast] = useState('');
+  // Step 4: quiet auto-dismissing success; persistent-until-dismissed failure.
+  const { error: showError } = useToast();
   const router = useRouter();
 
   const handleSave = async () => {
@@ -38,15 +40,13 @@ export default function NewArticle() {
     if (res.ok) {
       router.push('/admin/articles');
     } else {
-      setToast(data.error || 'Save failed');
-      setTimeout(() => setToast(''), 3000);
+      showError(data.error || 'Save failed — the article was not created');
     }
     setSaving(false);
   };
 
   return (
     <div>
-      {toast && <div className="fixed top-4 right-4 z-50 bg-red-500 text-white px-4 py-2.5 rounded-md text-sm shadow-lg">{toast}</div>}
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-xl font-semibold text-gray-800">New Article</h1>
         <div className="flex gap-2">

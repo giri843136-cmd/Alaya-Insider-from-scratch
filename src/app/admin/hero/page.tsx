@@ -1,5 +1,6 @@
 'use client';
 import { adminFetch } from '@/lib/admin-auth-context';
+import { useToast } from '@/components/admin/ToastProvider';
 import { useState, useEffect } from 'react';
 
 export default function AdminHero() {
@@ -7,7 +8,6 @@ export default function AdminHero() {
   const [settings, setSettings] = useState<Record<string, string>>({});
   const [editing, setEditing] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [toast, setToast] = useState('');
 
   const fetchData = async () => {
     const res = await adminFetch('/api/admin/hero-slides?admin=true');
@@ -21,25 +21,30 @@ export default function AdminHero() {
     const run = async () => { await fetchData(); };
     void run();
   }, []);
-  const showToast = (msg: string) => { setToast(msg); setTimeout(() => setToast(''), 3000); };
+
+  // Step 4: quiet auto-dismissing success; persistent-until-dismissed failure.
+  const { success: showSuccess, error: showToastError } = useToast();
 
   const handleSaveSlide = async () => {
     if (!editing) return;
     const method = editing.id && slides.find(s => s.id === editing.id) ? 'PUT' : 'POST';
     const res = await adminFetch('/api/admin/hero-slides', { method, body: JSON.stringify(editing) });
-    if (res.ok) { showToast('Slide saved'); setEditing(null); fetchData(); }
+    if (res.ok) { showSuccess('Slide saved'); setEditing(null); fetchData(); }
+    else { const d = await res.json().catch(() => ({})); showToastError(d.error || 'Slide not saved — nothing was written'); }
   };
 
   const handleDelete = async (id: string) => {
     if (!confirm('Delete this slide?')) return;
-    await adminFetch('/api/admin/hero-slides', { method: 'DELETE', body: JSON.stringify({ id }) });
-    showToast('Slide deleted');
+    const res = await adminFetch('/api/admin/hero-slides', { method: 'DELETE', body: JSON.stringify({ id }) });
+    if (res.ok) { showSuccess('Slide deleted'); }
+    else { const d = await res.json().catch(() => ({})); showToastError(d.error || 'Delete failed — the slide was not removed'); }
     fetchData();
   };
 
   const handleSaveSettings = async () => {
-    await adminFetch('/api/admin/hero-slides', { method: 'PUT', body: JSON.stringify({ settings }) });
-    showToast('Settings saved');
+    const res = await adminFetch('/api/admin/hero-slides', { method: 'PUT', body: JSON.stringify({ settings }) });
+    if (res.ok) { showSuccess('Settings saved'); }
+    else { const d = await res.json().catch(() => ({})); showToastError(d.error || 'Settings not saved — nothing was written'); }
   };
 
   const handleDuplicate = (slide: any) => {
@@ -50,10 +55,7 @@ export default function AdminHero() {
   if (loading) return <p className="text-gray-400 text-sm">Loading...</p>;
 
   return (
-    <div>
-      {toast && <div className="fixed top-4 right-4 z-50 bg-accent text-white px-4 py-2.5 rounded-md text-sm shadow-lg toast-enter">{toast}</div>}
-
-      <div className="flex items-center justify-between mb-6">
+    <div>      <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-xl font-semibold text-gray-800">Hero Carousel</h1>
           <p className="text-sm text-gray-400">{slides.length} slides</p>

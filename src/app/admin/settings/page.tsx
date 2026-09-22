@@ -1,12 +1,14 @@
 'use client';
 import { adminFetch } from '@/lib/admin-auth-context';
+import { useToast } from '@/components/admin/ToastProvider';
 import { useState, useEffect } from 'react';
 
 export default function AdminSettings() {
   const [settings, setSettings] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [toast, setToast] = useState('');
+  // Step 4: quiet auto-dismissing success; persistent-until-dismissed failure.
+  const { success: showToast, error: showToastError } = useToast();
   const [twoFaEnabled, setTwoFaEnabled] = useState(false);
   const [twoFaSetup, setTwoFaSetup] = useState<{ secret: string; uri: string; qr: string } | null>(null);
   const [twoFaCode, setTwoFaCode] = useState('');
@@ -22,13 +24,12 @@ export default function AdminSettings() {
     adminFetch('/api/admin/settings').then(r => r.json()).then(d => { setSettings(d.settings || {}); setLoading(false); });
   }, []);
 
-  const showToast = (msg: string) => { setToast(msg); setTimeout(() => setToast(''), 3000); };
 
   const handleSave = async () => {
     setSaving(true);
     const res = await adminFetch('/api/admin/settings', { method: 'PUT', body: JSON.stringify({ settings }) });
     if (res.ok) showToast('Settings saved');
-    else showToast('Save failed');
+    else showToastError('Settings not saved — nothing was written');
     setSaving(false);
   };
 
@@ -102,10 +103,10 @@ export default function AdminSettings() {
       if (data.uri) {
         setTwoFaSetup(data);
       } else {
-        showToast(data.error || 'Failed to start 2FA setup');
+        showToastError(data.error || 'Failed to start 2FA setup');
       }
     } catch (err) {
-      showToast('Error connecting to server');
+      showToastError('Error connecting to server');
     }
     setTwoFaLoading(false);
   };
@@ -123,7 +124,7 @@ export default function AdminSettings() {
       setTwoFaSetup(null);
       showToast('2FA enabled!');
     } else {
-      showToast(data.error || 'Invalid code');
+      showToastError(data.error || 'Invalid code');
     }
     setTwoFaLoading(false);
   };
@@ -136,13 +137,14 @@ export default function AdminSettings() {
     if (data.success) {
       setTwoFaEnabled(false);
       showToast('2FA disabled');
+    } else {
+      showToastError(data.error || 'Failed to disable 2FA — it is still active');
     }
     setTwoFaLoading(false);
   };
 
   return (
     <div>
-      {toast && <div className="fixed top-4 right-4 z-50 bg-accent text-white px-4 py-2.5 rounded-md text-sm shadow-lg toast-enter">{toast}</div>}
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-xl font-semibold text-gray-800">Settings</h1>
         <button onClick={handleSave} disabled={saving}
