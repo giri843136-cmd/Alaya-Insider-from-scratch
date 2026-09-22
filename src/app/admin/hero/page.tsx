@@ -1,5 +1,5 @@
 'use client';
-import { adminFetch } from '@/lib/admin-auth-context';
+import { adminFetch, writeAdmin, AdminWriteError } from '@/lib/admin-auth-context';
 import { useToast } from '@/components/admin/ToastProvider';
 import { useState, useEffect } from 'react';
 
@@ -28,23 +28,37 @@ export default function AdminHero() {
   const handleSaveSlide = async () => {
     if (!editing) return;
     const method = editing.id && slides.find(s => s.id === editing.id) ? 'PUT' : 'POST';
-    const res = await adminFetch('/api/admin/hero-slides', { method, body: JSON.stringify(editing) });
-    if (res.ok) { showSuccess('Slide saved'); setEditing(null); fetchData(); }
-    else { const d = await res.json().catch(() => ({})); showToastError(d.error || 'Slide not saved — nothing was written'); }
+    try {
+      await writeAdmin('/api/admin/hero-slides', { method, body: JSON.stringify(editing) });
+      showSuccess('Slide saved');
+      setEditing(null);
+      fetchData();
+    } catch (e: any) {
+      const msg = e instanceof AdminWriteError ? e.error : (e?.message || 'Save failed');
+      showToastError(`${msg} — the slide was not saved`);
+    }
   };
 
   const handleDelete = async (id: string) => {
     if (!confirm('Delete this slide?')) return;
-    const res = await adminFetch('/api/admin/hero-slides', { method: 'DELETE', body: JSON.stringify({ id }) });
-    if (res.ok) { showSuccess('Slide deleted'); }
-    else { const d = await res.json().catch(() => ({})); showToastError(d.error || 'Delete failed — the slide was not removed'); }
+    try {
+      await writeAdmin('/api/admin/hero-slides', { method: 'DELETE', body: JSON.stringify({ id }) });
+      showSuccess('Slide deleted');
+    } catch (e: any) {
+      const msg = e instanceof AdminWriteError ? e.error : (e?.message || 'Delete failed');
+      showToastError(`${msg} — the slide was not removed`);
+    }
     fetchData();
   };
 
   const handleSaveSettings = async () => {
-    const res = await adminFetch('/api/admin/hero-slides', { method: 'PUT', body: JSON.stringify({ settings }) });
-    if (res.ok) { showSuccess('Settings saved'); }
-    else { const d = await res.json().catch(() => ({})); showToastError(d.error || 'Settings not saved — nothing was written'); }
+    try {
+      await writeAdmin('/api/admin/hero-slides', { method: 'PUT', body: JSON.stringify({ settings }) });
+      showSuccess('Settings saved');
+    } catch (e: any) {
+      const msg = e instanceof AdminWriteError ? e.error : (e?.message || 'Save failed');
+      showToastError(`${msg} — settings not saved, nothing was written`);
+    }
   };
 
   const handleDuplicate = (slide: any) => {

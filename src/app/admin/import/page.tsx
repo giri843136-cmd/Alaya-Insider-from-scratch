@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { adminFetch } from '@/lib/admin-auth-context';
+import { adminFetch, writeAdmin, AdminWriteError } from '@/lib/admin-auth-context';
 import { useToast } from '@/components/admin/ToastProvider';
 
 const EXAMPLE = `name,category,brand,short_description,why_we_recommend,pros,cons,tags,primary_image,india_asin,us_asin,current_price,currency,status
@@ -28,11 +28,12 @@ export default function AdminImport() {
     setBusy(true);
     try {
       // Admin write surfaces call /api/admin/* only (owner decision #2, 2026-09-20).
-      const res = await adminFetch('/api/admin/products/import', { method: 'POST', body: JSON.stringify({ csv }) });
-      const data = await res.json();
-      if (!res.ok) { showToastError(data?.error || 'Import failed'); return; }
+      const data = await writeAdmin('/api/admin/products/import', { method: 'POST', body: JSON.stringify({ csv }) });
       setResult(data);
       showToast(`Imported ${data.imported} product${data.imported === 1 ? '' : 's'}${data.failed ? `, ${data.failed} failed` : ''}`);
+    } catch (e: any) {
+      const msg = e instanceof AdminWriteError ? e.error : (e?.message || 'Import failed');
+      showToastError(msg);
     } finally {
       setBusy(false);
     }
@@ -102,12 +103,13 @@ export default function AdminImport() {
             onClick={async () => {
               setBusy(true);
               try {
-                const res = await adminFetch('/api/admin/products/apply-amazon-fixes', { method: 'POST', body: JSON.stringify({ dryRun: true }) });
-                const data = await res.json();
+                const data = await writeAdmin('/api/admin/products/apply-amazon-fixes', { method: 'POST', body: JSON.stringify({ dryRun: true }) });
                 setResult(null);
                 setFixResult(data);
                 if (data?.error) showToastError(data.error);
                 else showToast(`Preview: ${data.changed} change${data.changed === 1 ? '' : 's'} ready to apply`);
+              } catch (e: any) {
+                showToastError(e instanceof AdminWriteError ? e.error : (e?.message || 'Preview failed'));
               } finally { setBusy(false); }
             }}
             disabled={busy}
@@ -120,11 +122,12 @@ export default function AdminImport() {
               if (!window.confirm('Apply verified link fixes to the existing catalog? A database backup is taken first.')) return;
               setBusy(true);
               try {
-                const res = await adminFetch('/api/admin/products/apply-amazon-fixes', { method: 'POST', body: JSON.stringify({}) });
-                const data = await res.json();
+                const data = await writeAdmin('/api/admin/products/apply-amazon-fixes', { method: 'POST', body: JSON.stringify({}) });
                 setFixResult(data);
                 if (data?.error) showToastError(data.error);
                 else showToast(`Applied ${data.changed} fixes${data.backup ? ` · backup ${data.backup}` : ''}`);
+              } catch (e: any) {
+                showToastError(e instanceof AdminWriteError ? e.error : (e?.message || 'Apply failed — nothing was changed'));
               } finally { setBusy(false); }
             }}
             disabled={busy}

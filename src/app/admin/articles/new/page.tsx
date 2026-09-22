@@ -1,5 +1,5 @@
 'use client';
-import { adminFetch } from '@/lib/admin-auth-context';
+import { adminFetch, writeAdmin, AdminWriteError } from '@/lib/admin-auth-context';
 import { useToast } from '@/components/admin/ToastProvider';
 
 import { useState } from 'react';
@@ -31,16 +31,15 @@ export default function NewArticle() {
     if (!form.title) return;
     setSaving(true);
     const slug = form.slug || slugify(form.title, { lower: true, strict: true });
-    const res = await adminFetch('/api/admin/articles', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...form, slug }),
-    });
-    const data = await res.json();
-    if (res.ok) {
+    try {
+      await writeAdmin('/api/admin/articles', {
+        method: 'POST',
+        body: JSON.stringify({ ...form, slug }),
+      });
       router.push('/admin/articles');
-    } else {
-      showError(data.error || 'Save failed — the article was not created');
+    } catch (e: any) {
+      const msg = e instanceof AdminWriteError ? e.error : (e?.message || 'Save failed');
+      showError(`${msg} — the article was not created`);
     }
     setSaving(false);
   };

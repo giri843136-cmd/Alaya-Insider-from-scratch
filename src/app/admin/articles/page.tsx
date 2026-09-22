@@ -1,5 +1,5 @@
 'use client';
-import { adminFetch } from '@/lib/admin-auth-context';
+import { adminFetch, writeAdmin, AdminWriteError } from '@/lib/admin-auth-context';
 import { useToast } from '@/components/admin/ToastProvider';
 
 import { useState, useEffect } from 'react';
@@ -17,14 +17,14 @@ export default function AdminArticles() {
 
   const handleDelete = async (id: string) => {
     if (!confirm('Archive this article?')) return;
-    const res = await adminFetch(`/api/admin/articles/${id}`, { method: 'DELETE' });
-    if (res.ok) {
+    // writeAdmin throws unless the server actually did it — the row is only
+    // removed from the UI after a real success (step 4 + P2 rulings).
+    try {
+      await writeAdmin(`/api/admin/articles/${id}`, { method: 'DELETE' });
       setArticles(a => a.filter(x => x.id !== id));
-    } else {
-      // Never remove the row unless the server actually did (step 4 ruling:
-      // a failed destructive action must not present as success).
-      const d = await res.json().catch(() => ({}));
-      showError(d.error || 'Archive failed — the article is still in the list below');
+    } catch (e: any) {
+      const msg = e instanceof AdminWriteError ? e.error : (e?.message || 'Archive failed');
+      showError(`${msg} — the article is still in the list below`);
     }
   };
 

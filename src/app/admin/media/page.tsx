@@ -1,5 +1,5 @@
 'use client';
-import { adminFetch } from '@/lib/admin-auth-context';
+import { adminFetch, writeAdmin, AdminWriteError } from '@/lib/admin-auth-context';
 import { useToast } from '@/components/admin/ToastProvider';
 import { useState, useEffect } from 'react';
 
@@ -29,17 +29,26 @@ export default function AdminMedia() {
     setUploading(true);
     const fd = new FormData();
     fd.append('file', file);
-    const res = await adminFetch('/api/admin/upload', { method: 'POST', body: fd });
-    if (res.ok) { showSuccess('File uploaded'); fetchMedia(); }
-    else { const d = await res.json().catch(() => ({})); showToastError(d.error || 'Upload failed'); }
+    try {
+      await writeAdmin('/api/admin/upload', { method: 'POST', body: fd });
+      showSuccess('File uploaded');
+      fetchMedia();
+    } catch (e: any) {
+      const msg = e instanceof AdminWriteError ? e.error : (e?.message || 'Upload failed');
+      showToastError(msg);
+    }
     setUploading(false);
   };
 
   const handleDelete = async (id: string) => {
     if (!confirm('Delete this file?')) return;
-    const res = await adminFetch('/api/admin/media', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
-    if (res.ok) { showSuccess('File deleted'); }
-    else { const d = await res.json().catch(() => ({})); showToastError(d.error || 'Delete failed — the file was not removed'); }
+    try {
+      await writeAdmin('/api/admin/media', { method: 'DELETE', body: JSON.stringify({ id }) });
+      showSuccess('File deleted');
+    } catch (e: any) {
+      const msg = e instanceof AdminWriteError ? e.error : (e?.message || 'Delete failed');
+      showToastError(`${msg} — the file was not removed`);
+    }
     fetchMedia();
   };
 

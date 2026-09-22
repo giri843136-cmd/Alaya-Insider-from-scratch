@@ -1,5 +1,5 @@
 'use client';
-import { adminFetch } from '@/lib/admin-auth-context';
+import { adminFetch, writeAdmin, AdminWriteError } from '@/lib/admin-auth-context';
 import { useToast } from '@/components/admin/ToastProvider';
 
 import { useState, useEffect, useCallback } from 'react';
@@ -57,18 +57,19 @@ export default function AdminProducts() {
   const handleDelete = async (id: string, name: string) => {
     if (!confirm(`Archive "${name}"? It will move to the Archived filter and can be restored from there.`) || !id) return;
     // WAVE 0.5: writes live on the double-gated archive route — the public
-    // /api/products DELETE answers 401 to everyone.
-    const res = await adminFetch(`/api/admin/products/${id}`, { method: 'DELETE' });
-    if (res.ok) {
+    // /api/products DELETE answers 401 to everyone. writeAdmin throws on any
+    // non-2xx, so success text below is only reachable after a real success.
+    try {
+      await writeAdmin(`/api/admin/products/${id}`, { method: 'DELETE' });
       // P0 never-disappears contract: name where the row went AND land the
       // user on the view where it still exists (Archived, with Restore).
       showToast(`"${name}" archived — visible under Archived, restorable from there`);
       setSelected(prev => { const n = new Set(prev); n.delete(id); return n; });
       setStatus('archived');
       setPage(1);
-    } else {
-      const d = await res.json().catch(() => ({}));
-      showToastError(`"${name}" was not archived — ${d.error || 'the server refused the request'}`);
+    } catch (e: any) {
+      const msg = e instanceof AdminWriteError ? e.error : (e?.message || 'the server refused the request');
+      showToastError(`"${name}" was not archived — ${msg}`);
     }
     fetchProducts();
   };
@@ -82,14 +83,10 @@ export default function AdminProducts() {
     const failed: string[] = [];
     for (const id of Array.from(selected)) {
       try {
-        const res = await adminFetch(`/api/admin/products/${id}`, { method: 'DELETE' });
-        if (res.ok) archived.push(names.get(id) || id);
-        else {
-          const d = await res.json().catch(() => ({}));
-          failed.push(`${names.get(id) || id} — ${d.error || 'the server refused the request'}`);
-        }
+        await writeAdmin(`/api/admin/products/${id}`, { method: 'DELETE' });
+        archived.push(names.get(id) || id);
       } catch (e: any) {
-        failed.push(`${names.get(id) || id} — ${e?.message || 'request failed'}`);
+        failed.push(`${names.get(id) || id} — ${e?.error || e?.message || 'request failed'}`);
       }
     }
     setSelected(new Set());
@@ -112,17 +109,13 @@ export default function AdminProducts() {
     // P0: restore is reachable from the list. On success, land the user back
     // on the live view where the restored row now sits.
     try {
-      const res = await adminFetch(`/api/admin/products/${id}/restore`, { method: 'POST' });
-      const d = await res.json().catch(() => ({} as any));
-      if (res.ok) {
-        showToast(`"${name}" restored${d.status ? ` as ${d.status}` : ''}`);
-        setStatus('');
-        setPage(1);
-      } else {
-        showToastError(`"${name}" was not restored — ${d.error || 'the server refused the request'}`);
-      }
+      const d = await writeAdmin(`/api/admin/products/${id}/restore`, { method: 'POST' });
+      showToast(`"${name}" restored${d?.status ? ` as ${d.status}` : ''}`);
+      setStatus('');
+      setPage(1);
     } catch (e: any) {
-      showToastError(`"${name}" was not restored — ${e?.message || 'request failed'}`);
+      const msg = e instanceof AdminWriteError ? e.error : (e?.message || 'the server refused the request');
+      showToastError(`"${name}" was not restored — ${msg}`);
     }
     fetchProducts();
   };

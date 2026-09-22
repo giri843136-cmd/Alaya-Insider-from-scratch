@@ -1,5 +1,5 @@
 'use client';
-import { adminFetch } from '@/lib/admin-auth-context';
+import { adminFetch, writeAdmin, AdminWriteError } from '@/lib/admin-auth-context';
 import { useToast } from '@/components/admin/ToastProvider';
 
 import { useState, useEffect } from 'react';
@@ -92,38 +92,39 @@ export default function ProductEditor({ productId }: Props) {
     try {
       const url = productId ? `/api/admin/products/${productId}` : '/api/admin/products';
       const method = productId ? 'PUT' : 'POST';
-      const res = await adminFetch(url, { method, body: JSON.stringify(body) });
-      const data = await res.json();
+      const data = await writeAdmin(url, { method, body: JSON.stringify(body) });
 
-      if (res.ok) {
-        setForm(f => ({ ...f, status }));
-        if (status === 'published' && form.status !== 'published') {
-          showSuccess('Product published ✓');
-        } else {
-          showSuccess(productId ? 'Product saved' : 'Product created');
-        }
-        setShowPublishModal(false);
-        if (!productId && data.id) {
-          router.push(`/admin/products/${data.id}`);
-        }
-      } else if (res.status === 422 && data.blockers) {
-        // Publish validation failed
-        setPublishErrors(data.blockers);
-        setShowPublishModal(true);
-        showToastError('Cannot publish — missing required fields');
-      } else if (res.status === 401) {
-        showToastError('Session expired — please sign in again');
-      } else if (data.field_errors && Object.keys(data.field_errors).length > 0) {
-        // WAVE 0.5: server-validated, per-field messages — show the first one
-        // directly; every message is human-readable and names its field.
-        const firstMessage = Object.values(data.field_errors)[0] as string;
-        showToastError(firstMessage);
-        console.warn('Field validation errors:', data.field_errors);
+      setForm(f => ({ ...f, status }));
+      if (status === 'published' && form.status !== 'published') {
+        showSuccess('Product published ✓');
       } else {
-        showToastError(data.error || 'Save failed — please try again');
+        showSuccess(productId ? 'Product saved' : 'Product created');
       }
-    } catch {
-      showToastError('Unable to save — check your connection');
+      setShowPublishModal(false);
+      if (!productId && data?.id) {
+        router.push(`/admin/products/${data.id}`);
+      }
+    } catch (e: any) {
+      if (e instanceof AdminWriteError) {
+        if (e.status === 422 && e.data?.blockers) {
+          // Publish validation failed
+          setPublishErrors(e.data.blockers);
+          setShowPublishModal(true);
+          showToastError('Cannot publish — missing required fields');
+        } else if (e.status === 401) {
+          showToastError('Session expired — please sign in again');
+        } else if (e.data?.field_errors && Object.keys(e.data.field_errors).length > 0) {
+          // WAVE 0.5: server-validated, per-field messages — show the first one
+          // directly; every message is human-readable and names its field.
+          const firstMessage = Object.values(e.data.field_errors)[0] as string;
+          showToastError(firstMessage);
+          console.warn('Field validation errors:', e.data.field_errors);
+        } else {
+          showToastError(e.error || 'Save failed — please try again');
+        }
+      } else {
+        showToastError('Unable to save — check your connection');
+      }
     }
     setSaving(false);
   };
@@ -153,16 +154,11 @@ export default function ProductEditor({ productId }: Props) {
     const fd = new FormData();
     fd.append('file', file);
     try {
-      const res = await adminFetch('/api/admin/upload', { method: 'POST', body: fd });
-      const data = await res.json();
-      if (res.ok) {
-        setForm(f => ({ ...f, primary_image: data.url }));
-        showSuccess('Image uploaded');
-      } else {
-        showToastError(data.error || 'Upload failed');
-      }
-    } catch {
-      showToastError('Upload failed');
+      const data = await writeAdmin('/api/admin/upload', { method: 'POST', body: fd });
+      setForm(f => ({ ...f, primary_image: data.url }));
+      showSuccess('Image uploaded');
+    } catch (e: any) {
+      showToastError(e instanceof AdminWriteError ? e.error : 'Upload failed');
     }
   };
 

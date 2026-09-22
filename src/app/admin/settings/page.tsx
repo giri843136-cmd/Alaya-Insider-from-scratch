@@ -1,5 +1,5 @@
 'use client';
-import { adminFetch } from '@/lib/admin-auth-context';
+import { adminFetch, writeAdmin, AdminWriteError } from '@/lib/admin-auth-context';
 import { useToast } from '@/components/admin/ToastProvider';
 import { useState, useEffect } from 'react';
 
@@ -27,9 +27,13 @@ export default function AdminSettings() {
 
   const handleSave = async () => {
     setSaving(true);
-    const res = await adminFetch('/api/admin/settings', { method: 'PUT', body: JSON.stringify({ settings }) });
-    if (res.ok) showToast('Settings saved');
-    else showToastError('Settings not saved — nothing was written');
+    try {
+      await writeAdmin('/api/admin/settings', { method: 'PUT', body: JSON.stringify({ settings }) });
+      showToast('Settings saved');
+    } catch (e: any) {
+      const msg = e instanceof AdminWriteError ? e.error : (e?.message || 'Save failed');
+      showToastError(`${msg} — settings not saved, nothing was written`);
+    }
     setSaving(false);
   };
 
@@ -77,20 +81,15 @@ export default function AdminSettings() {
     if (pwNew.length < 12) { setPwMsg({ kind: 'err', text: 'New password must be at least 12 characters' }); return; }
     setPwBusy(true);
     try {
-      const res = await adminFetch('/api/auth/change-password', {
+      await writeAdmin('/api/auth/change-password', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ current_password: pwCurrent, new_password: pwNew }),
       });
-      const data = await res.json().catch(() => ({}));
-      if (res.ok && data.success) {
-        setPwMsg({ kind: 'ok', text: 'Password changed. Use the new password at your next login.' });
-        setPwCurrent(''); setPwNew(''); setPwConfirm('');
-      } else {
-        setPwMsg({ kind: 'err', text: data.error || 'Password change failed' });
-      }
-    } catch {
-      setPwMsg({ kind: 'err', text: 'Error connecting to server' });
+      setPwMsg({ kind: 'ok', text: 'Password changed. Use the new password at your next login.' });
+      setPwCurrent(''); setPwNew(''); setPwConfirm('');
+    } catch (e: any) {
+      const msg = e instanceof AdminWriteError ? e.error : (e?.message || 'Password change failed');
+      setPwMsg({ kind: 'err', text: msg });
     }
     setPwBusy(false);
   };
@@ -98,33 +97,31 @@ export default function AdminSettings() {
   const handle2FASetup = async () => {
     setTwoFaLoading(true);
     try {
-      const res = await adminFetch('/api/auth/2fa/setup', { method: 'POST' });
-      const data = await res.json();
+      const data = await writeAdmin('/api/auth/2fa/setup', { method: 'POST' });
       if (data.uri) {
         setTwoFaSetup(data);
       } else {
-        showToastError(data.error || 'Failed to start 2FA setup');
+        showToastError(data?.error || 'Failed to start 2FA setup');
       }
-    } catch (err) {
-      showToastError('Error connecting to server');
+    } catch (e: any) {
+      showToastError(e instanceof AdminWriteError ? e.error : 'Error connecting to server');
     }
     setTwoFaLoading(false);
   };
 
   const handle2FAVerify = async () => {
     setTwoFaLoading(true);
-    const res = await adminFetch('/api/auth/2fa/verify', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code: twoFaCode }),
-    });
-    const data = await res.json();
-    if (data.success) {
+    try {
+      await writeAdmin('/api/auth/2fa/verify', {
+        method: 'POST',
+        body: JSON.stringify({ code: twoFaCode }),
+      });
       setTwoFaEnabled(true);
       setTwoFaSetup(null);
       showToast('2FA enabled!');
-    } else {
-      showToastError(data.error || 'Invalid code');
+    } catch (e: any) {
+      const msg = e instanceof AdminWriteError ? e.error : (e?.message || 'Invalid code');
+      showToastError(msg);
     }
     setTwoFaLoading(false);
   };
@@ -132,13 +129,13 @@ export default function AdminSettings() {
   const handle2FADisable = async () => {
     if (!confirm('Disable 2FA? This makes your account less secure.')) return;
     setTwoFaLoading(true);
-    const res = await adminFetch('/api/auth/2fa/disable', { method: 'POST' });
-    const data = await res.json();
-    if (data.success) {
+    try {
+      await writeAdmin('/api/auth/2fa/disable', { method: 'POST' });
       setTwoFaEnabled(false);
       showToast('2FA disabled');
-    } else {
-      showToastError(data.error || 'Failed to disable 2FA — it is still active');
+    } catch (e: any) {
+      const msg = e instanceof AdminWriteError ? e.error : (e?.message || 'Failed to disable 2FA — it is still active');
+      showToastError(msg);
     }
     setTwoFaLoading(false);
   };

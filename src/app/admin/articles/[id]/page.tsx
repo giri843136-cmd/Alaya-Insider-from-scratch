@@ -1,5 +1,5 @@
 'use client';
-import { adminFetch } from '@/lib/admin-auth-context';
+import { adminFetch, writeAdmin, AdminWriteError } from '@/lib/admin-auth-context';
 import { useToast } from '@/components/admin/ToastProvider';
 
 import { useState, useEffect } from 'react';
@@ -22,11 +22,15 @@ export default function EditArticle() {
   const handleSave = async () => {
     if (!form) return;
     setSaving(true);
-    const res = await adminFetch(`/api/admin/articles/${id}`, {
-      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form),
-    });
-    if (res.ok) { showSuccess('Saved'); }
-    else { const d = await res.json().catch(() => ({})); showError(d.error || 'Save failed — the article was not saved'); }
+    try {
+      await writeAdmin(`/api/admin/articles/${id}`, {
+        method: 'PUT', body: JSON.stringify(form),
+      });
+      showSuccess('Saved');
+    } catch (e: any) {
+      const msg = e instanceof AdminWriteError ? e.error : (e?.message || 'Save failed');
+      showError(`${msg} — the article was not saved`);
+    }
     setSaving(false);
   };
 

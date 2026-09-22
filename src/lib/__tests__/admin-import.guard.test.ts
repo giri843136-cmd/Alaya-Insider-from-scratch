@@ -41,7 +41,10 @@ describe('admin-import guard', () => {
       .readFileSync(path.join(PROJECT, 'src/app/admin/import/page.tsx'), 'utf8')
       .replace(/\\/g, '/');
     // Namespace rule (owner decision #2): admin write surfaces call /api/admin/* only.
-    expect(page).toMatch(/adminFetch\(\s*'\/api\/admin\/products\/import'/);
+    // P2: the write goes through the writeAdmin choke point (throws on !ok),
+    // so the page contains no raw adminFetch-with-method call.
+    expect(page).toMatch(/writeAdmin\(\s*'\/api\/admin\/products\/import'/);
+    expect(page).not.toMatch(/adminFetch\([^)]*method/);
     expect(page).toMatch(/JSON\.stringify\(\{\s*csv\s*\}\)/);
 
     // Handler contract: the route 400s unless body.csv is a non-empty string.

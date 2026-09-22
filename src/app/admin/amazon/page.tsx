@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { adminFetch } from '@/lib/admin-auth-context';
+import { adminFetch, writeAdmin, AdminWriteError } from '@/lib/admin-auth-context';
 import { useToast } from '@/components/admin/ToastProvider';
 
 interface Diagnostics {
@@ -229,9 +229,8 @@ export default function AdminAmazon() {
   const handleSave = async () => {
     setTabState({ saving: true, tagWarning: '' }); setError('');
     try {
-      const res = await adminFetch('/api/admin/creators/settings', {
+      const data = await writeAdmin('/api/admin/creators/settings', {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           store: tab,
           clientId: current.clientId,
@@ -242,16 +241,15 @@ export default function AdminAmazon() {
           tokenEndpoint: current.tokenEndpoint,
         }),
       });
-      const data = await res.json();
-      if (res.ok && data.success) {
+      if (data.success) {
         setTabState({ clientSecret: '', tagWarning: data.warning || '' }); // never echo the secret back
         showToast(`${STORE_META[tab].label} credentials saved`);
         await loadStatus();
       } else {
-        setError(data.error || 'Save failed');
+        setError(data?.error || 'Save failed');
       }
     } catch (e: any) {
-      setError('Could not save: ' + (e?.message || e));
+      setError(e instanceof AdminWriteError ? e.error : ('Could not save: ' + (e?.message || e)));
     } finally { setTabState({ saving: false }); }
   };
 
@@ -259,18 +257,16 @@ export default function AdminAmazon() {
     if (!confirm(`Remove stored ${STORE_META[tab].label} Creators API credentials? The site will fall back to text-link mode for this store until new keys are saved.`)) return;
     setError('');
     try {
-      const res = await adminFetch('/api/admin/creators/settings', {
+      const data = await writeAdmin('/api/admin/creators/settings', {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ clear: true, store: tab }),
       });
-      const data = await res.json();
-      if (res.ok && data.success) {
+      if (data.success) {
         setTabState({ clientId: '', clientSecret: '', version: STORE_META[tab].version, partnerTag: STORE_META[tab].tag, tokenEndpoint: '', testResult: null });
         showToast(`${STORE_META[tab].label} credentials cleared — fallback text-link mode active`);
         await loadStatus();
-      } else setError(data.error || 'Clear failed');
-    } catch (e: any) { setError('Could not clear: ' + (e?.message || e)); }
+      } else setError(data?.error || 'Clear failed');
+    } catch (e: any) { setError(e instanceof AdminWriteError ? e.error : ('Could not clear: ' + (e?.message || e))); }
   };
 
   const handleTest = async (forceToken = true) => {
@@ -278,62 +274,59 @@ export default function AdminAmazon() {
     if (asins.length === 0) { setError(`Enter at least one 10-character ${STORE_META[tab].marketplace} ASIN to test.`); return; }
     setTabState({ testing: true }); setError('');
     try {
-      const res = await adminFetch('/api/admin/creators/test', {
+      const data = await writeAdmin('/api/admin/creators/test', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ asins, force: forceToken, store: tab }),
       });
-      const data = await res.json();
-      if (!res.ok) { setError(data.error || 'Test failed'); setTabState({ testResult: null }); }
-      else { setTabState({ testResult: data }); }
+      setTabState({ testResult: data });
     } catch (e: any) {
-      setError('Test request failed: ' + (e?.message || e));
+      setError(e instanceof AdminWriteError ? e.error : ('Test request failed: ' + (e?.message || e)));
+      setTabState({ testResult: null });
     } finally { setTabState({ testing: false }); }
   };
 
   const handleRefreshAll = async () => {
     setCacheLoading(true); setError('');
     try {
-      const res = await adminFetch('/api/admin/cron/amazon-prices', { method: 'POST' });
-      const data = await res.json();
-      if (res.ok) { showToast(data.message || 'Refresh complete'); await loadStatus(); }
-      else setError(data.error || 'Refresh failed');
-    } catch (e: any) { setError('Refresh request failed: ' + (e?.message || e)); }
+      const data = await writeAdmin('/api/admin/cron/amazon-prices', { method: 'POST' });
+      showToast(data?.message || 'Refresh complete');
+      await loadStatus();
+    } catch (e: any) {
+      setError(e instanceof AdminWriteError ? e.error : ('Refresh request failed: ' + (e?.message || e)));
+    }
     finally { setCacheLoading(false); }
   };
 
   const handleRefreshRow = async (store: string, asin: string) => {
     setRefreshingAsin(`${store}:${asin}`); setError('');
     try {
-      const res = await adminFetch('/api/admin/creators/cache', {
+      await writeAdmin('/api/admin/creators/cache', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ store, asin }),
       });
-      const data = await res.json();
-      if (res.ok) { showToast(`${asin} refreshed`); await loadStatus(); }
-      else setError(data.error || 'Refresh failed');
-    } catch (e: any) { setError('Refresh request failed: ' + (e?.message || e)); }
+      showToast(`${asin} refreshed`);
+      await loadStatus();
+    } catch (e: any) {
+      setError(e instanceof AdminWriteError ? e.error : ('Refresh request failed: ' + (e?.message || e)));
+    }
     finally { setRefreshingAsin(null); }
   };
 
   const handleSaveOneLink = async () => {
     setOnelinkError(''); setError('');
     try {
-      const res = await adminFetch('/api/admin/creators/onelink', {
+      const data = await writeAdmin('/api/admin/creators/onelink', {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ snippet: onelinkSnippet }),
       });
-      const data = await res.json();
-      if (res.ok && data.success) {
+      if (data.success) {
         setOnelinkInstalled(true);
         setOnelinkSrcs(data.srcs || []);
         showToast('OneLink snippet saved & validated — script will load site-wide');
       } else {
-        setOnelinkError(data.error || 'Snippet rejected');
+        setOnelinkError(data?.error || 'Snippet rejected');
       }
-    } catch (e: any) { setOnelinkError('Could not save: ' + (e?.message || e)); }
+    } catch (e: any) { setOnelinkError(e instanceof AdminWriteError ? e.error : ('Could not save: ' + (e?.message || e))); }
   };
 
   const handleLoadLogs = async () => {

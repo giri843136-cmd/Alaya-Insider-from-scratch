@@ -1,5 +1,5 @@
 'use client';
-import { adminFetch } from '@/lib/admin-auth-context';
+import { adminFetch, writeAdmin, AdminWriteError } from '@/lib/admin-auth-context';
 import { useToast } from '@/components/admin/ToastProvider';
 import { useState, useEffect } from 'react';
 
@@ -21,11 +21,15 @@ export default function AdminHomepage() {
 
   const handleSave = async () => {
     setSaving(true);
-    const res = await adminFetch('/api/admin/homepage', {
-      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sections }),
-    });
-    if (res.ok) showToast('Homepage saved');
-    else showToastError('Homepage not saved — nothing was written');
+    try {
+      await writeAdmin('/api/admin/homepage', {
+        method: 'PUT', body: JSON.stringify({ sections }),
+      });
+      showToast('Homepage saved');
+    } catch (e: any) {
+      const msg = e instanceof AdminWriteError ? e.error : (e?.message || 'Save failed');
+      showToastError(`${msg} — homepage not saved, nothing was written`);
+    }
     setSaving(false);
   };
 

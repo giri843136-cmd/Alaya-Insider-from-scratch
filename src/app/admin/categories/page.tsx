@@ -1,5 +1,5 @@
 'use client';
-import { adminFetch } from '@/lib/admin-auth-context';
+import { adminFetch, writeAdmin, AdminWriteError } from '@/lib/admin-auth-context';
 import { useToast } from '@/components/admin/ToastProvider';
 import { useState, useEffect, useCallback } from 'react';
 import slugify from 'slugify';
@@ -45,17 +45,17 @@ export default function AdminCategories() {
     const slug = editing.slug || slugify(editing.name, { lower: true, strict: true });
     const method = editing.id ? 'PUT' : 'POST';
     const url = editing.id ? `/api/admin/categories/${editing.id}` : '/api/admin/categories';
-    const res = await adminFetch(url, {
-      method,
-      body: JSON.stringify({ ...editing, slug, sort_order: editing.sort_order ?? 0 }),
-    });
-    if (res.ok) {
+    try {
+      await writeAdmin(url, {
+        method,
+        body: JSON.stringify({ ...editing, slug, sort_order: editing.sort_order ?? 0 }),
+      });
       showSuccess(editing.id ? 'Category updated' : 'Category created');
       setEditing(null);
       fetchCategories();
-    } else {
-      const d = await res.json();
-      showToastError(d.error || 'Save failed');
+    } catch (e: any) {
+      const msg = e instanceof AdminWriteError ? e.error : (e?.message || 'Save failed');
+      showToastError(`${msg} — nothing was written`);
     }
   };
 
@@ -65,12 +65,12 @@ export default function AdminCategories() {
 
   const handleDeleteConfirmed = async () => {
     if (!deleteConfirm) return;
-    const res = await adminFetch(`/api/admin/categories/${deleteConfirm.id}`, { method: 'DELETE' });
-    if (res.ok) {
+    try {
+      await writeAdmin(`/api/admin/categories/${deleteConfirm.id}`, { method: 'DELETE' });
       showSuccess('Category deleted');
-    } else {
-      const d = await res.json().catch(() => ({}));
-      showToastError(d.error || 'Delete failed — the category was not removed');
+    } catch (e: any) {
+      const msg = e instanceof AdminWriteError ? e.error : (e?.message || 'Delete failed');
+      showToastError(`${msg} — the category was not removed`);
     }
     setDeleteConfirm(null);
     fetchCategories();
@@ -81,14 +81,13 @@ export default function AdminCategories() {
     if (!file) return;
     const fd = new FormData();
     fd.append('file', file);
-    const res = await adminFetch('/api/admin/upload', { method: 'POST', body: fd });
-    if (res.ok) {
-      const d = await res.json();
+    try {
+      const d = await writeAdmin('/api/admin/upload', { method: 'POST', body: fd });
       setEditing((ed: any) => ({ ...ed, image: d.url }));
       showSuccess('Image uploaded');
-    } else {
-      const d = await res.json().catch(() => ({}));
-      showToastError(d.error || 'Upload failed');
+    } catch (e: any) {
+      const msg = e instanceof AdminWriteError ? e.error : (e?.message || 'Upload failed');
+      showToastError(msg);
     }
   };
 
@@ -99,17 +98,23 @@ export default function AdminCategories() {
     if (swapIdx < 0 || swapIdx >= siblings.length) return;
 
     const swapCat = siblings[swapIdx];
-    // Swap sort_order values
-    await Promise.all([
-      adminFetch(`/api/admin/categories/${cat.id}`, {
-        method: 'PUT',
-        body: JSON.stringify({ ...cat, sort_order: swapCat.sort_order }),
-      }),
-      adminFetch(`/api/admin/categories/${swapCat.id}`, {
-        method: 'PUT',
-        body: JSON.stringify({ ...swapCat, sort_order: cat.sort_order }),
-      }),
-    ]);
+    // Swap sort_order values — writeAdmin throws if either side fails, so a
+    // half-swapped pair cannot present as success.
+    try {
+      await Promise.all([
+        writeAdmin(`/api/admin/categories/${cat.id}`, {
+          method: 'PUT',
+          body: JSON.stringify({ ...cat, sort_order: swapCat.sort_order }),
+        }),
+        writeAdmin(`/api/admin/categories/${swapCat.id}`, {
+          method: 'PUT',
+          body: JSON.stringify({ ...swapCat, sort_order: cat.sort_order }),
+        }),
+      ]);
+    } catch (e: any) {
+      const msg = e instanceof AdminWriteError ? e.error : (e?.message || 'Reorder failed');
+      showToastError(`${msg} — reload to see the actual order`);
+    }
     fetchCategories();
   };
 

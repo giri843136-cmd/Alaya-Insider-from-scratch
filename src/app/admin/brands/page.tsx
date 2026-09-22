@@ -1,5 +1,5 @@
 'use client';
-import { adminFetch } from '@/lib/admin-auth-context';
+import { adminFetch, writeAdmin, AdminWriteError } from '@/lib/admin-auth-context';
 import { useToast } from '@/components/admin/ToastProvider';
 
 import { useState, useEffect } from 'react';
@@ -30,44 +30,33 @@ export default function AdminBrands() {
     const method = editing.id ? 'PUT' : 'POST';
     const url = editing.id ? `/api/admin/brands/${editing.id}` : '/api/admin/brands';
     try {
-      const res = await adminFetch(url, {
+      await writeAdmin(url, {
         method,
         body: JSON.stringify({ ...editing, slug }),
       });
-      if (res.ok) {
-        showSuccess(editing.id ? 'Brand updated' : 'Brand created');
-        setEditing(null);
-        fetchBrands();
-      } else if (res.status === 401) {
-        showToastError('Session expired — please sign in again');
-      } else if (res.status === 429) {
-        showToastError('Too many requests — please wait a moment');
-      } else if (res.status >= 500) {
-        showToastError('Server error — please try again');
+      showSuccess(editing.id ? 'Brand updated' : 'Brand created');
+      setEditing(null);
+      fetchBrands();
+    } catch (e: any) {
+      if (e instanceof AdminWriteError) {
+        if (e.status === 401) showToastError('Session expired — please sign in again');
+        else if (e.status === 429) showToastError('Too many requests — please wait a moment');
+        else showToastError(e.error);
       } else {
-        const data = await res.json().catch(() => ({}));
-        showToastError(data.error || 'Save failed — please try again');
+        showToastError('Unable to save — check your connection');
       }
-    } catch {
-      showToastError('Unable to save — check your connection');
     }
   };
 
   const handleDelete = async (id: string) => {
     if (!confirm('Delete this brand?')) return;
     try {
-      const res = await adminFetch(`/api/admin/brands/${id}`, { method: 'DELETE' });
-      if (res.ok) {
-        showSuccess('Brand deleted');
-        fetchBrands();
-      } else if (res.status === 401) {
-        showToastError('Session expired — please sign in again');
-      } else {
-        const data = await res.json().catch(() => ({}));
-        showToastError(data.error || 'Delete failed — please try again');
-      }
-    } catch {
-      showToastError('Unable to delete — check your connection');
+      await writeAdmin(`/api/admin/brands/${id}`, { method: 'DELETE' });
+      showSuccess('Brand deleted');
+      fetchBrands();
+    } catch (e: any) {
+      if (e instanceof AdminWriteError && e.status === 401) showToastError('Session expired — please sign in again');
+      else showToastError(e?.error || e?.message || 'Delete failed — please try again');
     }
   };
 

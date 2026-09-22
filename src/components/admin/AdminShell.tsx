@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
 
-import { AuthContext, storeAuthToken, getAuthToken, clearAuthToken } from '@/lib/admin-auth-context';
+import { AuthContext, storeAuthToken, getAuthToken, writeAdmin, logoutAndInvalidateSession } from '@/lib/admin-auth-context';
 import ToastProvider from '@/components/admin/ToastProvider';
 
 interface AuthUser {
@@ -38,6 +38,8 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   const [view, setView] = useState<'checking' | 'login' | 'ready'>('checking');
   const [user, setUser] = useState<AuthUser | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  // P2 security: whether the last logout VERIFIED the session dead.
+  const [logoutVerified, setLogoutVerified] = useState(true);
   const pathname = usePathname();
 
   useEffect(() => {
@@ -71,16 +73,15 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   };
 
   const logout = async () => {
-    const token = getAuthToken();
-    try {
-      await fetch('/api/auth/logout', {
-        method: 'POST',
-        headers: token ? { 'Authorization': `Bearer ${token}` } : {},
-      });
-    } catch {}
-    clearAuthToken();
+    // P2 SECURITY (owner amendment): sign-out is VERIFIED, not assumed. The
+    // helper kills the session server-side (users.updated_at watermark bump),
+    // then re-requests a gated route with the OLD token — 401/403 confirms the
+    // session is dead. A session that survives (2xx on the probe) is reported
+    // to the user instead of silently presenting a logged-out UI.
+    const { verified } = await logoutAndInvalidateSession();
     setUser(null);
     setView('login');
+    setLogoutVerified(verified);
     window.history.pushState({}, '', '/admin/login');
   };
 
@@ -95,6 +96,11 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   if (view === 'login') {
     return (
       <AuthContext.Provider value={{ user, logout }}>
+        {!logoutVerified && (
+          <div role="alert" className="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-red-50 border border-red-200 text-red-700 text-sm px-4 py-3 rounded-md shadow">
+            Sign-out could not be verified — the session may still be alive. Close this browser or sign in again and retry.
+          </div>
+        )}
         <LoginForm onSuccess={onLoginSuccess} />
       </AuthContext.Provider>
     );
@@ -184,12 +190,12 @@ function LoginForm({ onSuccess }: { onSuccess: (user: AuthUser) => void }) {
       const body: any = { email, password };
       if (requires2FA) body.twoFactorCode = twoFaCode;
 
-      const res = await fetch('/api/auth/login', {
+      // P2: login goes through the same choke point — a failed login can only
+      // reach the catch branch, never a success path.
+      const data = await writeAdmin('/api/auth/login', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       });
-      const data = await res.json();
 
       if (data.requires2FA) {
         setRequires2FA(true);
@@ -197,11 +203,11 @@ function LoginForm({ onSuccess }: { onSuccess: (user: AuthUser) => void }) {
         return;
       }
 
-      if (res.ok && data.token && data.user) {
+      if (data.token && data.user) {
         storeAuthToken(data.token);
         onSuccess(data.user);
       } else {
-        setError(data.error || 'Login failed');
+        setError(data?.error || 'Login failed');
         setLoading(false);
       }
     } catch {

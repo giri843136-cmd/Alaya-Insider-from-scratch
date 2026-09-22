@@ -1,5 +1,5 @@
 'use client';
-import { adminFetch } from '@/lib/admin-auth-context';
+import { adminFetch, writeAdmin, AdminWriteError } from '@/lib/admin-auth-context';
 import { useToast } from '@/components/admin/ToastProvider';
 import { useState, useEffect } from 'react';
 
@@ -18,28 +18,28 @@ export default function AdminUsers() {
 
   const handleDelete = async (userId: string) => {
     if (!confirm('Are you sure you want to delete this user?')) return;
-    const res = await adminFetch(`/api/admin/users/${userId}`, { method: 'DELETE' });
-    if (res.ok) {
+    try {
+      await writeAdmin(`/api/admin/users/${userId}`, { method: 'DELETE' });
       showSuccess('User deleted');
       setUsers(users.filter(u => u.id !== userId));
-    } else {
-      const data = await res.json();
-      showToastError(data.error || 'Failed to delete');
+    } catch (e: any) {
+      const msg = e instanceof AdminWriteError ? e.error : (e?.message || 'Failed to delete');
+      showToastError(`${msg} — the user was not removed`);
     }
   };
 
   const handleAdd = async () => {
-    const res = await adminFetch('/api/admin/users', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(newUser),
-    });
-    if (res.ok) {
+    try {
+      await writeAdmin('/api/admin/users', {
+        method: 'POST', body: JSON.stringify(newUser),
+      });
       showSuccess('User created');
       setAdding(false);
       const d = await adminFetch('/api/admin/users').then(r => r.json());
       setUsers(d.users || []);
-    } else {
-      const data = await res.json();
-      showToastError(data.error || 'Failed');
+    } catch (e: any) {
+      const msg = e instanceof AdminWriteError ? e.error : (e?.message || 'Failed to create user');
+      showToastError(`${msg} — the user was not created`);
     }
   };
 
