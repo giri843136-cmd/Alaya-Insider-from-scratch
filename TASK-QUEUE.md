@@ -862,3 +862,30 @@ QUEUE ORDER AFTER 31/32: resume TASK 27 (disclosure placement + contrast —
       /api/admin/users twins; namespace allowlists now empty.
     - STEPS 3-4 (admin error-path sweep + message rewrites/persistent
       toasts): NEXT, per the owner's ordering.
+
+  - STEPS 3-4 LANDED + CANARY-VERIFIED (2026-09-22):
+    - step 3: commit d579280 — FINDINGS-BATCH2.md sweep table, every row
+      trigger / what-the-user-sees / what-happened-to-the-data / can-a-
+      non-developer-tell-apart. Headline invisible-failure classes: hero
+      save shows NOTHING on failure; products archive toast lies on 500;
+      articles-list deleted rows from the UI unconditionally (phantom
+      delete); wrong-shape request body yields unexplained 500 instead of
+      a 400; CSV import's three silent success classes.
+    - step 4: commit 2411663 (17 files) — shared ToastProvider hosted in
+      AdminShell (survives client-side navigation); failures persist
+      until dismissed and name the row/field; successes stay quiet. The
+      3-second self-dismissing toast is GONE from every admin surface —
+      the last un-disproven Add-Product candidate is removed by
+      construction, and guard admin-persistent-failure.guard.test.ts
+      (4/4) fails on the pre-fix tree (any setTimeout auto-dismiss or
+      unlabeled failure path in admin sources re-trips it).
+    - CSV import 10-row mixed verdict: per-row reporting WORKS (line +
+      name + reason for each refused row) — but three invalid classes
+      sail through silently: unknown brand CREATED, duplicate slug
+      auto-suffixed, nonexistent image path stored verbatim. Logged as
+      import-strictness backlog for owner ruling; NOT silently changed.
+    - deploy proofs: pushed 9b148b4..2411663; git ls-remote origin main
+      = 2411663d8c576d97f2bd36dbd2b267fedd7e381b = local HEAD; suite
+      41 suites / 324 passed at that sha; tsc clean; canary
+      x-app-rev: 2411663 read 04:33:23Z.
+    - Batch 2 angle C (editor pass) UNBLOCKED: steps 3-4 verified live.
