@@ -946,3 +946,102 @@ its own before/after evidence.
 - **Branches, per the ruling:** the five wip/* branches are deleted this commit (tips recorded
   below before deletion); backup/2026-09-18 (b1f69af) and master (c111015) untouched as
   pre-scrub lineage.
+
+---
+
+## Owner rulings executed — P0…P5 fix units (2026-09-22)
+
+All six shipped as separate commits, each push-proven and canary-proven before the next started.
+Every guard was written red-first; the pasted failing runs below are the pre-fix tree.
+
+### Red-first runs (pasted verbatim from the failing jest output)
+
+**P0** — `admin-archive-visibility.guard.test.ts`, pre-fix tree:
+```
+Cannot find module '@/app/api/admin/products/[id]/restore/route' from 'admin-archive-visibility.guard.test.ts'
+Tests: 7 failed, 7 total        (restore endpoint unfindable = the defect class itself)
+```
+
+**P1** — `hero-merge.guard.test.ts`, pre-fix tree: 4/6 failed (byte-identity, status-refusal,
+explicit-empty, 404-on-unknown-id). Post-fix 6/6. (One intermediate failure was my test's own
+diagnostic line throwing; values were equal — fixed in the test, noted for honesty.)
+
+**P2** — `admin-write-chokepoint.guard.test.ts`, pre-fix tree: 5/5 failed (offender list enumerated
+35 write sites across 15 files). `logout-kills-session.test.ts`, pre-fix route:
+```
+● …after logout, the SAME old token is DEAD on the gated route (401/403, not 200)
+  expect(status).toBe(401); received 200
+● …the watermark mechanism is the killer: users.updated_at moved past token iat
+  Expected: <= 1767225600000  Received: 1790069920000      (watermark never moved)
+Tests: 2 failed, 2 passed        → post-fix: 4/4
+```
+
+**P3** — `admin-api-shape.guard.test.ts`, pre-fix tree: 6 failed / 2 passed (missing
+hero-slides/[id] module = the plain-text-500 source; flat settings body, partial article PUT,
+slug-less category PUT, missing-email user POST all 500-or-wrong). Post-fix 8/8.
+
+**P4** — `product-import-rulings.test.ts`, pre-fix tree:
+```
+Tests: 7 failed, 7 total
+mixed file: expect(body.imported).toBe(1); received 2   ← ghost-category row imported
+```
+Post-fix 7/7, including the owner-amended fixture: unknown-category import leaves **zero** new
+category rows and **zero** product rows.
+
+**P5** — `products-server-render.guard.test.ts`, pre-fix tree: 4/4 failed (page was client-only,
+`pagination.total` placeholder interpolation, no shared module). Post-fix 4/4.
+
+### What shipped, per unit
+
+- **P0 (3f32e22):** admin list gains `?deleted=1` mode (default filter unchanged); dedicated
+  restore endpoint `POST /api/admin/products/[id]/restore` (restore is un-deleting, not
+  publishing — publish blockers still gate publish); Archived filter + Restore action in the UI;
+  post-archive the list lands in the view where the row still exists (never-disappears).
+- **P1 (92250f1):** hero PUT is merge-over-existing: absent key ≠ empty; a partial write can NEVER
+  change status (400); full-row writes may; unknown id 404. Editor verified full-row by
+  construction (sends the SELECT * object).
+- **P2 (e72034d):** `writeAdmin()` choke point — 35 sites / 15 files migrated; structural guard
+  fails on any raw write fetch in admin surfaces. SECURITY: logout bumps `users.updated_at`
+  (kills every token with iat ≤ watermark) and the client VERIFIES session death by re-requesting
+  the gated `/api/admin/build` with the old token — 401/403 = verified; any 2xx = told loudly.
+  AdminShell shows an explicit "sign-out could not be verified" state when unverified.
+- **P3 (50e3b84):** wrong-shape writes are 400s naming the field (settings wrapper, articles
+  title/slug, categories name+slug, users email/username); unknown ids 404 before any write
+  (also closes the silent-no-op DELETE/PUT class on those routes); `/api/hero-slides/[id]` now
+  exists (PUT/GET/DELETE, merge contract, admin twin) so the documented REST shape can never
+  answer a framework plain-text 500 again; guard asserts JSON-only bodies via a structural
+  no-`new Response(` rule over all API routes + middleware 401 stays JSON.
+- **P4 (261e7e9):** importer refuses unknown brands AND unknown categories (same message shape:
+  `Unknown X "…" — create it in the admin first (importers never auto-create …)`), refuses
+  non-numeric prices (`current_price "free" is not a number — fix it or leave the cell empty`),
+  warns with the stored value on slug re-suffixing (`slug already existed — stored as "…-2"`),
+  warns on local image paths missing from `public/` and on unverifiable external URLs. Owner
+  fixture: ghost-category import → 0 category rows, 0 product rows.
+- **P5 (d071c94):** `/products` is a server component over a shared query
+  (`src/lib/products-page-data.ts`) also used by `/api/products` GET — no drift possible. Server
+  HTML carries the real count and real ProductCard links. Live proof on the local prod-copy
+  stack, anonymous crawler UA:
+  ```
+  products=200 bytes=57663
+  5<!-- --> curated products            (was "0 curated products" pre-fix)
+  href="/product/…" links in server HTML: 5
+  /products?search=Aesop → "1 curated products", 1 link (filtered views server-render too)
+  ```
+  Owner amendment satisfied: the count is real with JS on, off, or crawler-only.
+  Observation (unchanged behavior, now documented): ProductCard's `global_active`/
+  `is_trending` flags render falsy under the public allow-list — same on the API path before
+  P5; noted as a separate cosmetic candidate, NOT changed here.
+
+### Owner observation still owed (P0 ground truth)
+
+The first production ground truth about deleted rows is the owner reading the count off
+`/admin/products` → Archived on the deployed P0. **Until then, every statement about prod's
+deleted rows stays UNVERIFIED-FROM-REPO** (last recorded local copy: 16 soft-deleted products).
+
+### Suite state at d071c94 (tip)
+
+```
+Test Suites: 48 passed, 48 total
+Tests:       1 skipped, 1 todo, 365 passed, 367 total
+tsc: clean (exit 0) at every unit; build marker re-stamped per unit
+```

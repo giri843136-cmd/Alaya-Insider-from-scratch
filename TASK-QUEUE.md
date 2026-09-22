@@ -954,3 +954,25 @@ QUEUE ORDER AFTER 31/32: resume TASK 27 (disclosure placement + contrast —
       pre-deletion); backup/2026-09-18 + master untouched.
     - deploy proofs: push proven + canary in PUSHED.txt per the standing
       rule. No code fixes in this commit.
+
+## Owner rulings P0–P5 — EXECUTED (2026-09-22)
+
+- P0 3f32e22: archive-and-vanish fixed — ?deleted=1 list mode, restore endpoint,
+  Archived filter + Restore in UI, never-disappears. OWNER OBSERVATION OWED:
+  read the Archived count off prod /admin/products → ledger ground truth;
+  until then prod deleted-rows = UNVERIFIED-FROM-REPO.
+- P1 92250f1: hero partial-PUT = merge-over-existing; status only via full row; 404 unknown id.
+- P2 e72034d: writeAdmin choke point (35 sites/15 files) + structural guard;
+  SECURITY: logout kills session server-side (updated_at watermark), verified by
+  gated re-request with the old token, unverified sign-out shown loudly.
+- P3 50e3b84: wrong-shape → 400 naming the field (settings/articles/categories/users);
+  unknown id → 404 pre-write; /api/hero-slides/[id] exists (no more framework text 500);
+  JSON-only guard (no new Response( in api routes) + middleware 401 stays JSON.
+- P4 261e7e9: importer refuses unknown brands AND categories (same message shape),
+  refuses non-numeric price, warns slug re-suffix + image path; fixture proves
+  ghost-category import writes nothing.
+- P5 d071c94: /products server-rendered with REAL count + links; shared query with
+  /api/products (no drift); live crawler-view proof pasted in FINDINGS-BATCH2.md.
+- Suite at tip: 48/48 suites, 365 passed, tsc clean. Each unit: red-first run pasted,
+  commit → push → ls-remote proof → canary = x-app-rev, before the next started.
+- Open: owner prod observation (Archived count); hPanel heap ceiling (owner reads).
