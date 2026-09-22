@@ -1,0 +1,4 @@
+--- re-verification sweep (2026-09-22) ---
+pushed: 6315a68..8df0ed9 main -> main
+push proven: git ls-remote origin main = 8df0ed974bc0fb219528984046093068ca8e53f5 = local HEAD
+suite: 41 suites / 324 passed at 8df0ed9; tsc clean
