@@ -983,3 +983,9 @@ QUEUE ORDER AFTER 31/32: resume TASK 27 (disclosure placement + contrast —
 - [x] Permanent guard: archive-server-render.guard.test.ts (structural + behavioural renders + mutation proofs + sitemap coverage); 18/18; suite 49/49, 383 passed
 - [x] Orphan census: zero orphans (20/20 published products linked; min inbound 3 pages, max 13); first diff's bug retracted in-session
 - [ ] AWAITING RULING: sitemap omissions (/compare/*, /brand/*) and thin-page emission of empty main categories (fashion, lifestyle); journal bodies carry zero product links
+
+## Owner measurements 2026-09-22 (brand pages) — DONE
+- [x] All owner numbers reproduced exactly (5 brands 200 w/ 6·4·4·3·3 links; nippies 404; sitemap 51, brand+compare entries 0)
+- [x] Brand→product union: 20/20; nippies matches no row in any readable catalogue; puma is local-only (0 products, 404 on prod)
+- [x] FINDING recorded: data/alaya.db is a Sep-21 working snapshot, NOT a prod copy — 15/20 prod-published rows diverge locally; P0 census numbers are local-only facts; owner's /admin → Archived count remains the outstanding prod ground truth
+- [ ] CANARY DEBT: 59836ea (docs-only) undeployed ~45 min; a65b85d (last code commit) is live; hPanel deploy log check recommended

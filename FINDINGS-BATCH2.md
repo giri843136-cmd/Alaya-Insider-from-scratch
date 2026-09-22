@@ -1129,3 +1129,62 @@ suite:   49/49, 383 passed + tsc clean (staleness guard forced one rebuild — w
 canary:  poll 1 -> a65b85d   <- pushed tip LIVE
 after-measure at a65b85d == before-measure at c77a20f (no page code changed)
 ```
+
+## Owner measurements 2026-09-22 (brand pages) — reproduced + the discovery they forced
+
+### Reproduction (own fetches, at live tip a65b85d)
+```
+/brand/muji         200   6 product links   (owner: 6 ✓)
+/brand/aesop        200   4                 (owner: 4 ✓)
+/brand/le-creuset   200   4                 (owner: 4 ✓)
+/brand/away         200   3                 (owner: 3 ✓)
+/brand/bang-olufsen 200   3                 (owner: 3 ✓)
+/brand/nippies      404                     (owner: 404 ✓)
+sitemap: 51 entries; /brand/ entries = 0; /compare entries = 0  (owner: "all sitemap:0" ✓)
+prod /brands serves exactly 5 brand links: aesop away bang-olufsen le-creuset muji
+```
+
+### Completion of the census the owner started
+- Brand→product union across the 5 brand pages = **20/20 published products** — no
+  published product lacks its brand page (complements the 51-URL crawl: union there
+  was also 20/20).
+- **nippies**: no `nippies` row exists in ANY readable catalogue (local brands table:
+  aesop, away, bang-olufsen, le-creuset, muji, puma). The 404 is the correct response
+  to a name that matches nothing — not a hidden row, not a broken route.
+- **puma**: a local-only brand row with 0 products; /brand/puma 404s on prod and puma
+  is absent from prod's /brands. First direct evidence that the local DB and prod
+  DISAGREE about brand rows too.
+
+### FINDING (correction to the P0 record): data/alaya.db is NOT a production copy
+```
+local file mtime: 2026-09-21 16:01:43  (a Sep-21 working snapshot)
+per-slug local-vs-prod diff over the 20 prod-published products:
+  5  match (published locally too)
+  9  locally soft-deleted at the 2026-08-21 10:43:08 batch
+  3  locally status='archived', deleted_at NULL (muji-led-desk-lamp,
+     muji-travel-organizer-set, muji-ultrasonic-humidifier)
+  3  locally 'draft' (aesop-reverence-hand-balm, away-toiletry-bag,
+     muji-stainless-steel-tumbler)
+15 of 20 diverge. Plus: puma exists locally, not on prod.
+```
+Consequences, recorded for the ledger:
+1. Every earlier line calling data/alaya.db "the production copy" is corrected: it is
+   the last local working snapshot, and it is now KNOWN to differ from prod for 15 of
+   20 published rows (plus one brand row).
+2. The P0 census numbers (16 soft-deleted / 27) describe the LOCAL snapshot only —
+   the UNVERIFIED-FROM-REPO downgrade was right, and is now stronger: divergence is
+   proven, not suspected.
+3. Public-surface evidence now proves prod keeps all 20 published products alive and
+   correctly filtered (200s + sitemap + brand pages), but whether prod holds its own
+   soft-deleted graveyard is still readable ONLY by the owner via /admin → Archived —
+   that observation remains the outstanding ground truth.
+4. What prod changed since 2026-09-21 16:01:43 is unreadable from the repo — the
+   backup-db.sh path remains the only bridge, and it has not run since Sep 5.
+
+### Canary status (flagged, not claimed)
+```
+59836ea (docs-only ledger) pushed and proven; canary still a65b85d after ~45 min
+of polling incl. cache-busters on four paths. The last CODE-bearing commit a65b85d
+IS live (all measurements above taken at it). Deploy pipeline appears stalled for
+docs-only commits; hPanel deploy log check recommended. Nothing in 59836ea touches
+runtime behaviour.
