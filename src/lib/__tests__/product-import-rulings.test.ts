@@ -1,0 +1,185 @@
+/**
+ * P4 — importer honesty rulings (owner ruling + amendment, 2026-09-22).
+ *
+ * THE DEFECTS (reproduced in the Part-D experiment, FINDINGS-BATCH2.md):
+ *   - a CSV row naming an unknown BRAND was silently auto-created — a page
+ *     anchored on a name nobody chose is a thin page under Amazon policy;
+ *   - the identical argument applies to unknown CATEGORIES (owner
+ *     amendment): a category with zero products ALSO rewrites the nav tree,
+ *     so the importer must never invent one either — same message shape;
+ *   - a non-numeric price was imported as NULL with only a warning — refused
+ *     now ("refuse non-numeric prices rather than importing NULL");
+ *   - a duplicate slug was silently re-suffixed (-2) with no word to the
+ *     user — now a per-row WARNING;
+ *   - a primary_image path that does not exist on disk was stored verbatim —
+ *     now a per-row WARNING ("the row they wrote is not the row stored").
+ *
+ * THE FIXTURE (owner amendment): an import whose rows name a category that
+ * does not exist must leave ZERO new category rows and ZERO product rows
+ * for those lines — proven here against a real scratch DB.
+ *
+ * Harness: real schema + real auth, in-process — the same pattern as
+ * admin-product-flow.test.ts.
+ */
+import Database from 'better-sqlite3';
+import jwt from 'jsonwebtoken';
+
+const SECRET = 'test-secret-value-0123456789abcdef';
+const tmpDbPath = require('os').tmpdir() + `/alaya-p4-import-${Date.now()}.db`;
+process.env.AUTH_SECRET = SECRET;
+process.env.NODE_ENV = 'test';
+process.env.DATABASE_PATH = tmpDbPath;
+process.env.ADMIN_SEED_PASSWORD = 'test-admin-seed-password-123';
+
+const holder: { auth: string | null } = { auth: null };
+jest.mock('next/headers', () => ({
+  headers: jest.fn(async () => ({
+    get: (k: string) => (k.toLowerCase() === 'authorization' ? holder.auth : null),
+  })),
+  cookies: jest.fn(async () => ({ get: () => undefined })),
+}));
+
+jest.mock('@/lib/init', () => ({ ensureDbReady: () => {} }));
+
+jest.mock('uuid', () => ({
+  v4: () => `u-${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`,
+}));
+
+const HEADER = 'name,category,brand,primary_image,india_asin,current_price,status';
+
+function csvRow(over: Record<string, string>): string {
+  const r = {
+    name: '', category: 'Seed Category', brand: 'Seed Brand',
+    primary_image: '', india_asin: 'B0CPP3TEST', current_price: '999', status: 'draft',
+    ...over,
+  };
+  return [r.name, r.category, r.brand, r.primary_image, r.india_asin, r.current_price, r.status].join(',');
+}
+
+async function runImport(csv: string): Promise<{ status: number; body: any }> {
+  const mod = await import('@/app/api/admin/products/import/route');
+  const req = new Request('http://localhost/api/admin/products/import', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...(holder.auth ? { authorization: holder.auth } : {}) },
+    body: JSON.stringify({ csv }),
+  } as RequestInit);
+  const res = await (mod as any).POST(req);
+  return { status: res.status, body: await res.json() };
+}
+
+describe('P4: the importer never invents pages and never lies about a row', () => {
+  beforeAll(async () => {
+    const { initializeDatabase, seedRoles, seedAdmin } = await import('@/lib/schema');
+    initializeDatabase();
+    seedRoles();
+    seedAdmin();
+
+    const db = new Database(tmpDbPath);
+    db.prepare("UPDATE users SET updated_at = '2026-01-01 00:00:00' WHERE username = 'admin'").run();
+    db.prepare("INSERT INTO brands (id, name, slug) VALUES ('b-seed', 'Seed Brand', 'seed-brand')").run();
+    db.prepare("INSERT INTO categories (id, name, slug) VALUES ('c-seed', 'Seed Category', 'seed-category')").run();
+    db.close();
+
+    const adminUser = new Database(tmpDbPath)
+      .prepare("SELECT id, email FROM users WHERE username = 'admin'").get() as any;
+    const adminToken = jwt.sign(
+      { id: adminUser.id, email: adminUser.email, role: 'super_admin' },
+      SECRET,
+      { expiresIn: '1h' },
+    );
+    holder.auth = `Bearer ${adminToken}`;
+  });
+
+  function counts() {
+    const db = new Database(tmpDbPath);
+    const c = {
+      products: (db.prepare('SELECT COUNT(*) n FROM products').get() as any).n,
+      categories: (db.prepare('SELECT COUNT(*) n FROM categories').get() as any).n,
+      brands: (db.prepare('SELECT COUNT(*) n FROM brands').get() as any).n,
+    };
+    db.close();
+    return c;
+  }
+
+  it('THE FIXTURE: an unknown category is REFUSED — no category row, no product row, message names it', async () => {
+    const before = counts();
+    const { status, body } = await runImport(
+      `${HEADER}\n${csvRow({ name: 'P4 Ghost Category Widget', category: 'Ghost Category' })}`,
+    );
+    expect(status).toBe(200);
+    expect(body.imported).toBe(0);
+    expect(body.failed).toBe(1);
+    expect(body.rows[0].ok).toBe(false);
+    expect(body.rows[0].error).toMatch(/^Unknown category "Ghost Category" — create it in the admin first/);
+
+    const after = counts();
+    expect(after.categories).toBe(before.categories); // no category invented
+    expect(after.products).toBe(before.products);     // no half-row stored
+  });
+
+  it('an unknown brand is REFUSED with the SAME message shape — no brand row', async () => {
+    const before = counts();
+    const { body } = await runImport(
+      `${HEADER}\n${csvRow({ name: 'P4 Ghost Brand Widget', brand: 'Ghost Brand' })}`,
+    );
+    expect(body.imported).toBe(0);
+    expect(body.rows[0].ok).toBe(false);
+    expect(body.rows[0].error).toMatch(/^Unknown brand "Ghost Brand" — create it in the admin first/);
+    expect(counts().brands).toBe(before.brands);
+  });
+
+  it('a non-numeric price is REFUSED, not imported as NULL', async () => {
+    const before = counts();
+    const { body } = await runImport(
+      `${HEADER}\n${csvRow({ name: 'P4 Free Widget', current_price: 'free' })}`,
+    );
+    expect(body.imported).toBe(0);
+    expect(body.rows[0].ok).toBe(false);
+    expect(body.rows[0].error).toMatch(/current_price "free" is not a number/);
+    expect(counts().products).toBe(before.products);
+  });
+
+  it('a duplicate slug is re-suffixed WITH a warning saying so', async () => {
+    const base = 'P4 Dup Slug Widget';
+    const first = await runImport(`${HEADER}\n${csvRow({ name: base })}`);
+    expect(first.body.imported).toBe(1);
+    const second = await runImport(`${HEADER}\n${csvRow({ name: base })}`);
+    expect(second.body.imported).toBe(1);
+    const row = second.body.rows[0];
+    expect(row.ok).toBe(true);
+    expect(row.slug).toBe('p4-dup-slug-widget-2');
+    expect(row.warnings.join(' ')).toMatch(/slug already existed — stored as "p4-dup-slug-widget-2"/);
+  });
+
+  it('a nonexistent LOCAL image path warns; the row still imports (warn, not refuse)', async () => {
+    const { body } = await runImport(
+      `${HEADER}\n${csvRow({ name: 'P4 Missing Image Widget', primary_image: '/images/products/no-such-image.jpg' })}`,
+    );
+    const row = body.rows.find((r: any) => r.name === 'P4 Missing Image Widget');
+    expect(row.ok).toBe(true);
+    expect(row.warnings.join(' ')).toMatch(/primary_image "\/images\/products\/no-such-image\.jpg" does not exist/);
+  });
+
+  it('an external http image URL warns that it cannot be verified', async () => {
+    const { body } = await runImport(
+      `${HEADER}\n${csvRow({ name: 'P4 Http Image Widget', primary_image: 'https://cdn.example.com/widget.jpg' })}`,
+    );
+    const row = body.rows.find((r: any) => r.name === 'P4 Http Image Widget');
+    expect(row.ok).toBe(true);
+    expect(row.warnings.join(' ')).toMatch(/primary_image .* could not be verified/);
+  });
+
+  it('mixed file: the valid row imports, the ghost-category row does not, and no category rows appear', async () => {
+    const before = counts();
+    const { body } = await runImport(
+      `${HEADER}\n` +
+      `${csvRow({ name: 'P4 Mixed Good Row' })}\n` +
+      `${csvRow({ name: 'P4 Mixed Ghost Row', category: 'Nav Ghost Category' })}`,
+    );
+    expect(body.imported).toBe(1);
+    expect(body.failed).toBe(1);
+    const after = counts();
+    expect(after.categories).toBe(before.categories);
+    expect(after.products).toBe(before.products + 1); // exactly the good row
+  });
+});

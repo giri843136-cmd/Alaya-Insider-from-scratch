@@ -5,14 +5,23 @@
  * warning, missing required columns are row errors):
  *
  *   name*            product name (required)
- *   category*        existing-or-new category name (required)
- *   brand            brand name (created if missing)
+ *   category*        EXISTING category name (required) — P4 (owner amendment
+ *                    2026-09-22): unknown categories are REFUSED, never
+ *                    auto-created (a zero-product category rewrites the nav
+ *                    tree and is a thin page)
+ *   brand            EXISTING brand name — P4: unknown brands are REFUSED,
+ *                    never auto-created (a page anchored on a name nobody
+ *                    chose is a thin page under Amazon policy)
  *   short_description, why_we_recommend, best_for, buying_advice
  *   pros, cons, tags — pipe (|) separated lists
- *   primary_image    https URL of the main image
+ *   primary_image    image path/URL — P4: a local path that does not exist
+ *                    in public/, or an unverifiable external URL, produces
+ *                    a per-row WARNING on the outcome
  *   india_asin       amazon.in ASIN (10 chars) — builds the amazon.in link
  *   us_asin          amazon.com ASIN (10 chars) — builds the amazon.com link
- *   current_price, currency, rating, review_count, status (draft|published)
+ *   current_price    P4: a non-numeric price is a ROW ERROR — refused rather
+ *                    than imported as NULL
+ *   currency, rating, review_count, status (draft|published)
  *   seo_title, seo_description
  *
  * Products are imported as drafts unless status=published. Every imported row
@@ -143,7 +152,12 @@ export function parseImportCsv(text: string): ImportResult {
     const rating = col(cells, 'rating');
     const reviews = col(cells, 'review_count');
     const warnings: string[] = [];
-    if (price && num(price) === null) warnings.push('current_price not numeric');
+    // P4 (owner ruling): refuse non-numeric prices rather than importing
+    // NULL — the row the user wrote must not silently become a different
+    // row on disk.
+    if (price && num(price) === null) {
+      errors.push(`current_price "${price}" is not a number — fix it or leave the cell empty`);
+    }
     if (rating && num(rating) === null) warnings.push('rating not numeric');
     if (reviews && num(reviews) === null) warnings.push('review_count not numeric');
 

@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { existsSync } from 'fs';
+import { join } from 'path';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
@@ -15,35 +17,40 @@ interface RowOutcome {
   warnings?: string[];
 }
 
-function ensureCategory(name: string): string | null {
-  const db = getDb();
+/**
+ * P4 (owner ruling + amendment, 2026-09-22): the importer NEVER invents a
+ * page. The old ensureCategory/ensureBrand auto-created rows for unknown
+ * names — a brand page anchored on a name nobody chose is a thin page under
+ * Amazon policy, and an auto-created category is WORSE: it also rewrites
+ * the navigation tree. Both are refused now with the same message shape.
+ */
+function findCategoryId(name: string): string | null {
   const slug = slugify(name, { lower: true, strict: true });
-  const existing = db.prepare('SELECT id FROM categories WHERE name = ? OR slug = ?').get(name, slug) as any;
-  if (existing) return existing.id;
-  const id = uuid();
-  try {
-    db.prepare('INSERT INTO categories (id, name, slug) VALUES (?, ?, ?)').run(id, name, slug);
-    return id;
-  } catch (e: any) {
-    // Slug race — fall back to the existing row.
-    const row = db.prepare('SELECT id FROM categories WHERE slug = ?').get(slug) as any;
-    return row?.id ?? null;
-  }
+  const row = getDb().prepare('SELECT id FROM categories WHERE name = ? OR slug = ?').get(name, slug) as any;
+  return row?.id ?? null;
 }
 
-function ensureBrand(name: string): string | null {
-  const db = getDb();
+function findBrandId(name: string): string | null {
   const slug = slugify(name, { lower: true, strict: true });
-  const existing = db.prepare('SELECT id FROM brands WHERE name = ? OR slug = ?').get(name, slug) as any;
-  if (existing) return existing.id;
-  const id = uuid();
-  try {
-    db.prepare('INSERT INTO brands (id, name, slug) VALUES (?, ?, ?)').run(id, name, slug);
-    return id;
-  } catch (e: any) {
-    const row = db.prepare('SELECT id FROM brands WHERE slug = ?').get(slug) as any;
-    return row?.id ?? null;
+  const row = getDb().prepare('SELECT id FROM brands WHERE name = ? OR slug = ?').get(name, slug) as any;
+  return row?.id ?? null;
+}
+
+/**
+ * P4: local image paths are checked against the real image library so the
+ * user learns "the row they wrote is not the row stored". External URLs
+ * cannot be verified from here and say so.
+ */
+function imageWarning(primaryImage: string): string | null {
+  if (!primaryImage) return null;
+  if (/^https?:\/\//i.test(primaryImage)) {
+    return `primary_image "${primaryImage}" is an external URL — it could not be verified against this site's image library`;
   }
+  const rel = primaryImage.startsWith('/') ? primaryImage.slice(1) : primaryImage;
+  if (!existsSync(join(process.cwd(), 'public', rel))) {
+    return `primary_image "${primaryImage}" does not exist in the site's image library (public/) — the page will show no image until it is uploaded`;
+  }
+  return null;
 }
 
 function uniqueSlug(base: string): string {
@@ -59,14 +66,32 @@ function uniqueSlug(base: string): string {
 
 function insertProduct(row: ImportRow, userId: string): RowOutcome {
   const db = getDb();
-  const base: RowOutcome = { line: row.line, name: row.name, ok: false, warnings: row.warnings };
+  const warnings = [...row.warnings];
+  const base: RowOutcome = { line: row.line, name: row.name, ok: false, warnings: [] };
 
-  const slug = uniqueSlug(slugify(row.name, { lower: true, strict: true }));
+  const baseSlug = slugify(row.name, { lower: true, strict: true });
+  const slug = uniqueSlug(baseSlug);
   if (!slug) return { ...base, error: 'could not slugify name' };
+  // P4: silent re-suffixing was a lie by omission — the user must learn the
+  // row they wrote is not the row stored.
+  if (slug !== baseSlug) {
+    warnings.push(`slug already existed — stored as "${slug}" instead of "${baseSlug}"`);
+  }
 
-  const categoryId = ensureCategory(row.category);
-  if (!categoryId) return { ...base, error: `could not resolve/create category "${row.category}"` };
-  const brandId = row.brand ? ensureBrand(row.brand) : null;
+  const categoryId = findCategoryId(row.category);
+  if (!categoryId) {
+    return { ...base, error: `Unknown category "${row.category}" — create it in the admin first (importers never auto-create categories)` };
+  }
+  let brandId: string | null = null;
+  if (row.brand) {
+    brandId = findBrandId(row.brand);
+    if (!brandId) {
+      return { ...base, error: `Unknown brand "${row.brand}" — create it in the admin first (importers never auto-create brands)` };
+    }
+  }
+
+  const imgWarn = imageWarning(row.primary_image);
+  if (imgWarn) warnings.push(imgWarn);
 
   const inUrl = row.india_asin ? amazonUrl('in', row.india_asin) : '';
   const usUrl = row.us_asin ? amazonUrl('com', row.us_asin) : '';
@@ -106,7 +131,7 @@ function insertProduct(row: ImportRow, userId: string): RowOutcome {
   db.prepare('INSERT INTO activity_logs (id, user_id, action, entity_type, entity_id, details) VALUES (?, ?, ?, ?, ?, ?)')
     .run(uuid(), userId, 'imported', 'product', id, `Product "${row.name}" imported from CSV (${status})`);
 
-  return { ...base, ok: true, slug };
+  return { line: row.line, name: row.name, ok: true, slug, warnings };
 }
 
 export async function POST(req: NextRequest) {
