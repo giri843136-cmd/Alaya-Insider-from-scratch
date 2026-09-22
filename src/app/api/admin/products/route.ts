@@ -168,12 +168,20 @@ export async function GET(req: NextRequest) {
   const featured = url.searchParams.get('featured');
   const trending = url.searchParams.get('trending');
   const editors_pick = url.searchParams.get('editors_pick');
+  // P0 (owner ruling 2026-09-22): the list's own archive action soft-deletes
+  // (deleted_at + status='archived'), so the pre-fix hard filter made those
+  // rows unfindable from ANY list view — a soft-delete was the last thing the
+  // user saw of their own row. ?deleted=1 is the explicit Archived view: it
+  // reads ONLY soft-deleted rows. Default view semantics unchanged.
+  const deletedMode = url.searchParams.get('deleted') === '1';
 
-  let where = ['p.deleted_at IS NULL'];
+  const where = [deletedMode ? 'p.deleted_at IS NOT NULL' : 'p.deleted_at IS NULL'];
   const params: any[] = [];
 
   // Admin sees every status; ?status= filters when provided (kept for the
   // admin status dropdown — it never existed publicly).
+  // In deleted-mode, status is derived from the archived row's stored status
+  // column; the status filter still applies on top of it.
   if (status) {
     where.push('p.status = ?');
     params.push(status);

@@ -15,12 +15,19 @@ export default function AdminProducts() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   // Step 4: quiet auto-dismissing success; persistent-until-dismissed failure.
   const { success: showToast, error: showToastError } = useToast();
+  // P0 (owner ruling 2026-09-22): the list's own Archive action SOFT-DELETES
+  // (deleted_at set), so "Archived" in this list means deleted_at IS NOT NULL
+  // — the ?deleted=1 mode. A soft-delete must never be the last thing the
+  // user sees of their row: after archiving, the list LANDS on the Archived
+  // view where the row is still present, with Restore one click away.
+  const deletedMode = status === 'archived';
 
   const fetchProducts = useCallback(async () => {
     setLoading(true);
     const params = new URLSearchParams({ page: String(page), limit: '20' });
     if (search) params.set('search', search);
-    if (status) params.set('status', status);
+    if (deletedMode) params.set('deleted', '1');
+    else if (status) params.set('status', status);
 
     try {
       const res = await adminFetch(`/api/admin/products?${params}`);
@@ -40,7 +47,7 @@ export default function AdminProducts() {
       setPagination({ page: 1, totalPages: 1, total: 0 });
     }
     setLoading(false);
-  }, [page, search, status]);
+  }, [page, search, status, deletedMode]);
 
   useEffect(() => {
     const run = async () => { await fetchProducts(); };
@@ -48,12 +55,17 @@ export default function AdminProducts() {
   }, [fetchProducts]);
 
   const handleDelete = async (id: string, name: string) => {
-    if (!confirm(`Archive "${name}"? This can be undone.`) || !id) return;
+    if (!confirm(`Archive "${name}"? It will move to the Archived filter and can be restored from there.`) || !id) return;
     // WAVE 0.5: writes live on the double-gated archive route — the public
     // /api/products DELETE answers 401 to everyone.
     const res = await adminFetch(`/api/admin/products/${id}`, { method: 'DELETE' });
     if (res.ok) {
-      showToast(`"${name}" archived`);
+      // P0 never-disappears contract: name where the row went AND land the
+      // user on the view where it still exists (Archived, with Restore).
+      showToast(`"${name}" archived — visible under Archived, restorable from there`);
+      setSelected(prev => { const n = new Set(prev); n.delete(id); return n; });
+      setStatus('archived');
+      setPage(1);
     } else {
       const d = await res.json().catch(() => ({}));
       showToastError(`"${name}" was not archived — ${d.error || 'the server refused the request'}`);
@@ -62,12 +74,56 @@ export default function AdminProducts() {
   };
 
   const handleBulkDelete = async () => {
-    if (!confirm(`Archive ${selected.size} products?`)) return;
+    if (!confirm(`Archive ${selected.size} products? They will move to the Archived filter and can be restored from there.`)) return;
+    // P2 finding fix: every row's result IS read — no unconditional success.
+    // Partial failure is reported per row; success lands on the Archived view.
+    const names = new Map(products.map(p => [p.id, p.name] as const));
+    const archived: string[] = [];
+    const failed: string[] = [];
     for (const id of Array.from(selected)) {
-      await adminFetch(`/api/admin/products/${id}`, { method: 'DELETE' });
+      try {
+        const res = await adminFetch(`/api/admin/products/${id}`, { method: 'DELETE' });
+        if (res.ok) archived.push(names.get(id) || id);
+        else {
+          const d = await res.json().catch(() => ({}));
+          failed.push(`${names.get(id) || id} — ${d.error || 'the server refused the request'}`);
+        }
+      } catch (e: any) {
+        failed.push(`${names.get(id) || id} — ${e?.message || 'request failed'}`);
+      }
     }
     setSelected(new Set());
-    showToast(`${selected.size} products archived`);
+    if (archived.length > 0) {
+      setStatus('archived');
+      setPage(1);
+    }
+    if (failed.length > 0) {
+      showToastError(
+        `${archived.length} archived, ${failed.length} NOT archived — failed rows:\n` +
+        failed.map(f => `• ${f}`).join('\n'),
+      );
+    } else {
+      showToast(`${archived.length} archived — visible under Archived, restorable from there`);
+    }
+    fetchProducts();
+  };
+
+  const handleRestore = async (id: string, name: string) => {
+    // P0: restore is reachable from the list. On success, land the user back
+    // on the live view where the restored row now sits.
+    try {
+      const res = await adminFetch(`/api/admin/products/${id}/restore`, { method: 'POST' });
+      const d = await res.json().catch(() => ({} as any));
+      if (res.ok) {
+        showToast(`"${name}" restored${d.status ? ` as ${d.status}` : ''}`);
+        setStatus('');
+        setPage(1);
+      } else {
+        showToastError(`"${name}" was not restored — ${d.error || 'the server refused the request'}`);
+      }
+    } catch (e: any) {
+      showToastError(`"${name}" was not restored — ${e?.message || 'request failed'}`);
+    }
     fetchProducts();
   };
 
@@ -114,7 +170,7 @@ export default function AdminProducts() {
           <option value="in_review">In Review</option>
           <option value="ready">Ready</option>
           <option value="published">Published</option>
-          <option value="archived">Archived</option>
+          <option value="archived">Archived (deleted)</option>
         </select>
         {selected.size > 0 && (
           <button onClick={handleBulkDelete}
@@ -178,9 +234,15 @@ export default function AdminProducts() {
                     <td className="p-3 text-gray-500 hidden lg:table-cell">{p.click_count}</td>
                     <td className="p-3 text-right">
                       <div className="flex items-center justify-end gap-2">
-                        <Link href={`/product/${p.slug}`} target="_blank" className="text-xs text-gray-400 hover:text-accent">View</Link>
-                        <Link href={`/admin/products/${p.id}`} className="text-xs text-gray-400 hover:text-accent">Edit</Link>
-                        <button onClick={() => handleDelete(p.id, p.name)} className="text-xs text-gray-400 hover:text-red-500">Archive</button>
+                        {deletedMode ? (
+                          <button onClick={() => handleRestore(p.id, p.name)} className="text-xs text-gray-400 hover:text-green-600">Restore</button>
+                        ) : (
+                          <>
+                            <Link href={`/product/${p.slug}`} target="_blank" className="text-xs text-gray-400 hover:text-accent">View</Link>
+                            <Link href={`/admin/products/${p.id}`} className="text-xs text-gray-400 hover:text-accent">Edit</Link>
+                            <button onClick={() => handleDelete(p.id, p.name)} className="text-xs text-gray-400 hover:text-red-500">Archive</button>
+                          </>
+                        )}
                       </div>
                     </td>
                   </tr>
