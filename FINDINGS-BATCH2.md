@@ -457,3 +457,88 @@ this is noise. The claims-enforcement DB check is NOT a capacity risk at 100× s
 ---
 *End of Batch 2 — six passes complete. Findings-only ledger; fixes are queued, not
 implemented, per the owner's no-fixes-in-batch-2 rule.*
+
+---
+
+# Brand-bug Step 3 — admin error-path sweep (2026-09-21)
+
+Method: every persisting action's failure path probed live against a scratch
+stack (real schema copy, local port 3112, session auth as the seed admin);
+messages quoted verbatim from the API; data reality verified in SQLite after
+each probe. Toast behavior taken from source (13 definitions inventoried).
+
+## The finding class, not the wording: failure and success are indistinguishable
+
+Every admin surface defines its own toast with a **3-second auto-dismiss** —
+13 independent definitions, zero shared component (ProductEditor.tsx:78-82,
+brands/categories/hero/homepage/users/settings/media/import at 3000ms,
+amazon 3500ms, import page 4000ms, products list & articles inline variants).
+The failure branches call the *same* `showToast(msg)` as success branches:
+
+- `brands/page.tsx:32-49` — any 5xx → "Server error — please try again" (a
+  status-class stub that names no field and no cause), shown 3s, then gone.
+- `ProductEditor.tsx:95-166` — save/publish/unpublish/upload all end in the
+  same 3-second toast; a 422 publish-blocker list and a 500 are equally brief.
+
+Consequence (observed in code, and the never-disproven Add-Product failure
+history now has its candidate proven): **a failed save and a saved product
+look identical after three seconds**. The form stays filled; there is no
+persisting error surface anywhere in admin. A non-developer cannot tell
+"saved" from "silently dropped" except by remembering a message that vanished.
+
+## Per-control results (trigger → seen → data reality → distinguishable?)
+
+| # | Control / trigger | User sees | What happened to data | Non-dev can tell? |
+|---|---|---|---|---|
+| 1 | Product create, unknown brand | 400 `field_errors.brand_id: "Selected brand does not exist — choose a brand from the list"` (names the field) | **Nothing written** | Yes — but toast 3s, then indistinguishable |
+| 2 | Product create, duplicate slug | 400 `field_errors.slug: "Another product already uses this URL slug — pick a different one"` | **Nothing written** (verified: 0 rows) | Yes — same 3s limit |
+| 3 | Product create, missing name | 400 field error, named | Nothing written | Yes — same 3s limit |
+| 4 | Brand create, empty name | 400 `"Brand name is required"` | Nothing written | Yes — same 3s limit |
+| 5 | Brand create, typo field (`namo`) | 400 `"Brand name is required"` — the typo'd field is silently ignored, error names the wrong problem | Nothing written | Misleading but recoverable |
+| 6 | Product PUT, nonexistent id | 404 `"Product not found"` | Nothing written | Yes |
+| 7 | Category create, empty name | 400 `"Category name is required"` | Nothing written | Yes |
+| 8 | CSV import, 10 mixed rows | **Per-row outcomes: line, product name, exact reason for each of 4 failed rows**; persistent results panel (line/name/status table), plus `imported: 5, failed: 4` | 5 rows inserted; **3 "invalid" rows imported anyway** (see below) | Yes for rejected rows — NO for silently-mutated ones |
+| 9 | Settings PUT, flat body (wrong shape) | 500 `"Failed to update settings"` — no hint the body shape is wrong | Nothing written | No — cause invisible (malformed input should be 400) |
+| 10 | Hero slide PUT, partial body | 200 success toast | **Every omitted field reset to its `\|\|` default: status→'draft', all text→''** — silent data destruction with a success message | NO — worst finding in the sweep |
+| 11 | Article PUT, partial body | Hard 500 (`NOT NULL constraint failed: articles.title`), admin shows 3s "save failed" class toast | UPDATE never ran (single statement) | No — cause is server-side SQL, message is generic |
+| 12 | Password change, wrong current password | 400 `"Current password is incorrect"` | Nothing changed | Yes |
+| 13 | Publish with incomplete data | 422 with named, per-field blockers | Nothing written | Yes — good design; still 3s toast |
+
+Verdict: the **validation layer is genuinely good** (field-named, truthful,
+nothing written on refusal). The failure is upstream of wording: every one of
+these messages shares a 3-second coffin. Fix class = surface + persistence,
+not copywriting.
+
+## CSV import — the owner's five deliberately-invalid rows, disk-verified
+
+| Owner's invalid class | Outcome | User learns |
+|---|---|---|
+| Unknown brand (by name) | **IMPORTED** — `ensureBrand()` silently CREATED "Ghost Brand That Never Existed" (verified in `brands` table) | Nothing — a new brand row appeared with no consent |
+| Duplicate slug | **IMPORTED** as `sweep-import-valid-2` — `uniqueSlug()` auto-suffixed with no warning in the row outcome | Nothing — silent mutation |
+| Missing required field (category) | Rejected with line + name + `"missing category"` | Everything needed |
+| Invalid ASIN | Rejected: `invalid india_asin "NOTANASIN"` (quoted value) | Everything needed |
+| Image path that does not exist | **IMPORTED** — `/images/does-not-exist-9x7y.jpg` stored verbatim (no existence check anywhere in the import path) | Nothing — broken image surfaces later, unattributed |
+
+Answer to the owner's question: the tool **does** report per-row outcomes for
+rows its parser rejects (line, product, reason — the persistent table renders
+only failing rows). The defect class here is different and worse: **the three
+invalid classes the parser doesn't know about are silently mutated or
+accepted**, so the per-row report can be entirely truthful and the user still
+won't learn what the import actually did to their catalog. A validation
+costume over a different defect: consent-free brand creation, silent slug
+mutation, unverified image paths.
+
+## Silent-destruction audit (source-verified, live-probed where safe)
+
+1. **hero-slides PUT** (`/api/hero-slides/route.ts`): id-bearing PUT defaults
+   ALL omitted fields — `status\|\|'draft'`, every text field `\|\|''` — so a
+   partial update wipes the rest of the slide and returns success. Fix shape:
+   merge over existing row (or require full payloads explicitly).
+2. **articles PUT** (`/api/articles/[id]/route.ts`): same whole-row UPDATE
+   from sparse body → 500 on missing title. Same fix shape.
+3. **settings PUT**: `Object.entries(undefined)` on malformed body → 500
+   "Failed to update settings"; should be a 400 naming the expected shape.
+
+These three are the data-destruction/500 class the owner asked to be reported
+separately from message wording: the control SUCCEEDS or 500s while the data
+reality is wrong or unexplained.
