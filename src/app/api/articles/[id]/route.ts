@@ -37,6 +37,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   });
 }
 
+import { validateArticleReferences } from '@/lib/article-product-references';
+
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   ensureDbReady();
   const user = await getAuthUser();
@@ -69,6 +71,18 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       { error: `Article ${missing.join(' and ')} ${missing.length === 1 ? 'is' : 'are'} required — this endpoint saves the full article row`, field_errors: Object.fromEntries(missing.map(m => [m, `${m} is required`])) },
       { status: 400 },
     );
+  }
+
+  // P9 (owner ruling 2026-09-23): PUBLISH-TIME enforcement is the PRIMARY
+  // control (the render-time guard is the second net). A publish that cannot
+  // resolve every [product:slug] marker / related product / existing
+  // /product/ link to a LIVE row is refused here, naming the slug(s), so the
+  // author fixes the mistake where it was made. Drafts pass freely.
+  if ((data.status || 'draft') === 'published') {
+    const check = validateArticleReferences(data.content || '', data.related_products || []);
+    if (!check.ok) {
+      return NextResponse.json({ error: check.error }, { status: 422 });
+    }
   }
 
   db.prepare(`

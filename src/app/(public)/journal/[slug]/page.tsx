@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
+import { renderArticleMarkers, parseRelatedProducts } from '@/lib/article-product-references';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
 import NewsletterBox from '@/components/public/NewsletterBox';
 import type { Metadata } from 'next';
@@ -80,7 +81,35 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
         </div>
       )}
 
-      <div className="article-content" dangerouslySetInnerHTML={{ __html: article.content }} />
+      {/* P9: [product:slug] markers (inserted via the editor's product picker)
+          transform server-side into inline product links. Unresolvable markers
+          render verbatim — never silently dropped — while the publish gate
+          (the primary control) keeps them out of published articles. */}
+      <div className="article-content" dangerouslySetInnerHTML={{ __html: renderArticleMarkers(article.content).html }} />
+
+      {(() => {
+        // P9: the explicit "Products referenced in this article" block —
+        // related_products chosen in the editor, resolved to live rows.
+        const slugs = parseRelatedProducts(article.related_products);
+        if (slugs.length === 0) return null;
+        const bySlug = getDb().prepare(
+          "SELECT name, slug FROM products WHERE slug = ? AND status = 'published' AND deleted_at IS NULL"
+        );
+        const rows = slugs.map((s: string) => bySlug.get(s.toLowerCase()) as any).filter(Boolean);
+        if (rows.length === 0) return null;
+        return (
+          <div className="mt-10 border border-gray-100 rounded-lg p-5 bg-gray-50">
+            <h2 className="text-sm font-semibold text-accent mb-3">Products referenced in this article</h2>
+            <ul className="space-y-2">
+              {rows.map((p: any) => (
+                <li key={p.slug}>
+                  <Link href={`/product/${p.slug}`} className="text-sm text-accent underline underline-offset-2">{p.name}</Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })()}
 
       <div className="border-t border-gray-100 mt-12 pt-12">
         <NewsletterBox source="article" />

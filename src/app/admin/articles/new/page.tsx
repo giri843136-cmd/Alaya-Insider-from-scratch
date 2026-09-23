@@ -1,8 +1,9 @@
 'use client';
 import { adminFetch, writeAdmin, AdminWriteError } from '@/lib/admin-auth-context';
 import { useToast } from '@/components/admin/ToastProvider';
+import ProductPicker from '@/components/admin/ProductPicker';
 
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import slugify from 'slugify';
 
@@ -19,13 +20,29 @@ export default function NewArticle() {
   const [form, setForm] = useState({
     title: '', slug: '', subtitle: '', content: '', excerpt: '', featured_image: '',
     category_id: '', status: 'draft', is_featured: false, reading_time: 0,
-    seo_title: '', seo_description: '',
+    seo_title: '', seo_description: '', related_products: [] as string[],
   });
   const [categories] = useState<any[]>(ARTICLE_CATEGORIES);
   const [saving, setSaving] = useState(false);
   // Step 4: quiet auto-dismissing success; persistent-until-dismissed failure.
   const { error: showError } = useToast();
   const router = useRouter();
+  const contentRef = useRef<HTMLTextAreaElement | null>(null);
+
+  // P9: explicit marker insertion at the author's cursor — never inferred.
+  const insertMarker = (slug: string) => {
+    setForm((f) => {
+      const marker = `[product:${slug}]`;
+      const ta = contentRef.current;
+      const at = ta?.selectionStart ?? f.content.length;
+      return { ...f, content: f.content.slice(0, at) + marker + f.content.slice(ta?.selectionEnd ?? at) };
+    });
+    requestAnimationFrame(() => contentRef.current?.focus());
+  };
+  const addRelated = (slug: string) =>
+    setForm((f) => ({ ...f, related_products: [...new Set([...f.related_products, slug])] }));
+  const removeRelated = (slug: string) =>
+    setForm((f) => ({ ...f, related_products: f.related_products.filter((s) => s !== slug) }));
 
   const handleSave = async () => {
     if (!form.title) return;
@@ -61,6 +78,12 @@ export default function NewArticle() {
         </div>
       </div>
       <div className="bg-white border border-gray-100 rounded-lg p-6 space-y-5 max-w-2xl">
+        <ProductPicker
+          onInsertMarker={insertMarker}
+          relatedSlugs={form.related_products}
+          onAddRelated={addRelated}
+          onRemoveRelated={removeRelated}
+        />
         <div>
           <label className="text-sm font-medium text-gray-700 mb-1 block">Title</label>
           <input type="text" value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))}
@@ -78,7 +101,7 @@ export default function NewArticle() {
         </div>
         <div>
           <label className="text-sm font-medium text-gray-700 mb-1 block">Content (HTML)</label>
-          <textarea rows={12} value={form.content} onChange={e => setForm(f => ({ ...f, content: e.target.value }))}
+          <textarea ref={contentRef} rows={12} value={form.content} onChange={e => setForm(f => ({ ...f, content: e.target.value }))}
             className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm font-mono" />
         </div>
         <div className="grid grid-cols-2 gap-4">

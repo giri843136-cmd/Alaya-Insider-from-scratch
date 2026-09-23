@@ -173,6 +173,14 @@ describe('BEHAVIOURAL: archive pages render their own rows as server HTML links'
       VALUES ('a-1','Guard Guide One','guard-guide-one','published','ac-1','<p>content</p>','excerpt',4, datetime('now'))`).run();
     db.prepare(`INSERT INTO articles (id, title, slug, status, category_id, content, excerpt, reading_time, published_at)
       VALUES ('a-2','Guard Guide Two','guard-guide-two','published','ac-1','<p>content</p>','excerpt',3, datetime('now'))`).run();
+    // P9 second net: an article carrying explicit markers + related_products.
+    // guard-trend-one resolves; ghost-marker must render VERBATIM (never
+    // silently dropped — the publish gate is the primary control, this net
+    // must not hide a defect).
+    db.prepare(`INSERT INTO articles (id, title, slug, status, category_id, content, excerpt, reading_time, published_at, related_products)
+      VALUES ('a-3','Guard Guide Three','guard-guide-three','published','ac-1',
+        '<p>Pick: [product:guard-trend-one] and also [product:ghost-marker].</p>',
+        'excerpt',5, datetime('now'), '["guard-trend-two"]')`).run();
 
     // ── Published comparison over two real products ──
     db.prepare(`INSERT INTO comparisons (id, title, slug, description, product_ids, status)
@@ -228,6 +236,7 @@ describe('BEHAVIOURAL: archive pages render their own rows as server HTML links'
       '/brand/aesop': await render(BrandPage, { params: Promise.resolve({ slug: 'aesop' }) } as any),
       '/collections/quiet-luxury': await render(CollectionPage, { params: Promise.resolve({ slug: 'quiet-luxury' }) } as any),
       '/journal/guard-guide-one': await render(JournalArticlePage, { params: Promise.resolve({ slug: 'guard-guide-one' }) } as any),
+      '/journal/guard-guide-three': await render(JournalArticlePage, { params: Promise.resolve({ slug: 'guard-guide-three' }) } as any),
       '/compare/guard-versus-one': await render(CompareDetailPage, { params: Promise.resolve({ slug: 'guard-versus-one' }) } as any),
       '/compare/guard-versus-thin': await render(CompareDetailPage, { params: Promise.resolve({ slug: 'guard-versus-thin' }) } as any),
     };
@@ -328,6 +337,24 @@ describe('BEHAVIOURAL: archive pages render their own rows as server HTML links'
     expect(html).toContain('Guard Guide One');
     const missing = missingLinks(html, ['/journal/guard-guide-two']);
     expect(FAIL('/journal/guard-guide-one related', missing)).toBe('');
+  });
+
+  it('P9 second net: [product:slug] markers render inline, unresolvable markers stay verbatim, related block renders', () => {
+    const html = rendered['/journal/guard-guide-three'];
+    // The resolvable marker became an inline product link in server HTML:
+    const missing = missingLinks(html, ['/product/guard-trend-one', '/product/guard-trend-two']);
+    expect(FAIL('/journal/guard-guide-three P9', missing)).toBe('');
+    expect(html).toContain('Guard Trend One'); // link text = product name
+    // An unresolvable marker must NEVER silently vanish:
+    expect(html).toContain('[product:ghost-marker]');
+    // The explicit related_products block:
+    expect(html).toContain('Products referenced in this article');
+  });
+
+  it('P9 second net: an article with zero product references renders no product block', () => {
+    const html = rendered['/journal/guard-guide-one'];
+    expect(html).not.toContain('Products referenced in this article');
+    expect(html).not.toContain('/product/guard-');
   });
 
   it('/compare/[slug] renders the comparison server-side (FIX I regression tripwire: no 500, no shell)', () => {

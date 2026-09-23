@@ -4,6 +4,7 @@ import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
 import { v4 as uuid } from 'uuid';
 import slugify from 'slugify';
+import { validateArticleReferences } from '@/lib/article-product-references';
 
 export async function GET(req: NextRequest) {
   ensureDbReady();
@@ -78,6 +79,18 @@ export async function POST(req: NextRequest) {
   const db = getDb();
   const id = uuid();
   const slug = data.slug || slugify(data.title || '', { lower: true, strict: true });
+
+  // P9 (owner ruling 2026-09-23): PUBLISH-TIME enforcement is the PRIMARY
+  // control. An article published with product references that do not resolve
+  // to live rows — or with no product references at all — is refused here,
+  // naming the slug(s), so the author fixes it where the mistake was made.
+  // Drafts pass freely; the gate only bites on publish.
+  if ((data.status || 'draft') === 'published') {
+    const check = validateArticleReferences(data.content || '', data.related_products || []);
+    if (!check.ok) {
+      return NextResponse.json({ error: check.error }, { status: 422 });
+    }
+  }
 
   db.prepare(`
     INSERT INTO articles (id, title, slug, subtitle, featured_image, category_id, author_id,
