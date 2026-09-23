@@ -1270,3 +1270,17 @@ LOCAL prod-copy stack, SAME commit (1026916; middleware unchanged through 1719ee
   /products        cache-control: public, max-age=0, must-revalidate, s-maxage=300, stale-while-revalidate=86400
 ```
 Our middleware (src/middleware.ts, TASK 11 branch) sets the cacheable header for anonymous public HTML; the identical code produces it locally and does NOT survive to prod. Therefore the override sits in the hPanel/LiteSpeed edge layer. NOT VERIFIABLE FROM REPO: which hPanel control (LiteSpeed cache / CDN toggle) owns the override — owner can flip it in hPanel; the app side is done and correct. The stale-build hypothesis is excluded: the runtime is datable (x-app-rev) and current.
+
+## Unit 4 — Batch 2 angle F, measured (2026-09-23)
+
+**1. Middleware active-user check, per-request cost (measured, not inferred).**
+The check runs ONLY on /admin/* + /api/admin/* requests (middleware.ts; public traffic never touches it). It is the PK-indexed lookup `SELECT 1 FROM users WHERE id = ? AND is_active = 1` on a table measured at 1 row (local snapshot; prod count rides the audit). Benchmark of the exact statement, better-sqlite3 prepared, 1e6 ops, warm:
+```
+rows=5:   692 ns/lookup (0.69 µs)
+rows=500: 777 ns/lookup (0.78 µs)  — growth 1.12x for 100x rows (~O(1), PK index)
+```
+At 100x users the per-request cost remains sub-microsecond — negligible against network/render costs. NOT VERIFIABLE FROM REPO: prod's real users-row count (audit will supply it).
+
+**2. Snapshots: NONE have run.** Last observable backup anywhere: `data/backups/alaya-amazonlinks-admin-20260905072859.db` (Sep 5) — dormant since, matching the owner's statement. The in-app snapshot system (GET/POST /api/admin/snapshots, SNAPSHOT_DIR policy-guarded) exists but has never produced a file (no snapshot-named files exist in the observable tree). pm2/cron do not exist on this host, so nothing schedules backup-db.sh. NOT VERIFIABLE FROM REPO: whether hPanel offers a scheduled job — OWNER ACTION. Fallback that requires no scheduler: POST /api/admin/snapshots (manual, in-app, policy-guarded), observable by re-listing the snapshots endpoint.
+
+**3. RUNBOOK stale pm2/VPS passages rewritten to platform truth (this commit):** GeoLite2 restart step, both login-lockout node commands (marked not-executable on this host; usable against a downloaded copy), DEBUG_IP toggle (hPanel + redeploy instead of pm2), AUTH_SECRET rotation (host env config + redeploy; canary is the proof), external-env symlink block (marked not-executable here). scripts/ untouched — nothing deleted.

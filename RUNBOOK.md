@@ -219,8 +219,13 @@ for their local marketplace.
    node scripts/install-geolite2.js --license-key=XXXXXXXX
    ```
    (the installer also accepts `MAXMIND_LICENSE_KEY` in `.env`)
-4. Restart the app (`pm2 restart <app>`). No code changes — `src/lib/geo.ts`
-   picks the file up on the first request.
+4. Make the GeoLite2 file available to the app. PLATFORM TRUTH (2026-09-23):
+   this host has no SSH/pm2/on-box shell — you cannot "restart" anything and
+   cannot run the installer on the server. The file must be uploaded via
+   hPanel File Manager to the path `src/lib/geo.ts` resolves, and the app
+   picks it up on the next request or deploy. If the path is only creatable
+   on-box, this step is NOT EXECUTABLE ON THIS HOST and the feature stays
+   off — record it as such rather than improvising.
 
 Verify with a real IP: `curl -s -H 'x-forwarded-for: 1.2.3.4' …` is dev-only;
 simplest is the smoke-test header `x-test-geo: DE|US|IN` on a dev build, or a
@@ -322,7 +327,12 @@ reset for normal operation.
 **Unlock a locked admin NOW (production, deliberate action only):**
 
 ```bash
-# On the VPS. The better-sqlite3 CLI may not exist; use node with the app's own driver.
+# PLATFORM TRUTH (2026-09-23): there is no VPS and no on-box shell on this
+# host (see PLATFORM TRUTH at the top of this file). This command CANNOT run
+# against the live production DB. It is kept verbatim because it is exactly
+# what to run against a DOWNLOADED copy (read-only audit) — see
+# scripts/prod-db-audit.js for the audit form. Mutating the LIVE DB requires
+# hPanel tooling during a maintenance window: last resort only.
 cd /path/to/alaya-insider   # project root (DATABASE_PATH points at data/alaya.db)
 node -e "
 const db = require('better-sqlite3')(process.env.DATABASE_PATH || './data/alaya.db');
@@ -347,7 +357,7 @@ if it ever matters, this is the safe manual cleanup — it removes ONLY rows
 whose lock already expired, never an active lock:
 
 ```bash
-# On the VPS, same node -e pattern as above:
+# Same platform truth as above: no VPS — run only against a downloaded copy.
 node -e "
 const db = require('better-sqlite3')(process.env.DATABASE_PATH || './data/alaya.db');
 const out = db.prepare(\"DELETE FROM login_lockouts WHERE locked_until IS NOT NULL AND locked_until <= ?\").run(new Date().toISOString());
@@ -373,9 +383,9 @@ any script in this repo.
    reintroduce `$proxy_add_x_forwarded_for` in front of this app, and never
    use any `X-Forwarded-*` value for an authorization decision.
 2. **Single verification command (run after any edge change).**
-   Enable the debug echo once on the VPS (`echo 'DEBUG_IP=1' >> .env && pm2
-   restart alayainsider --update-env`), run BOTH curls, then remove
-   `DEBUG_IP` and restart again:
+   Enable the debug echo once via the hPanel environment configuration
+   (`DEBUG_IP=1`), REDEPLOY (git push, verify x-app-rev), run BOTH curls,
+   then remove `DEBUG_IP` and redeploy again:
 
    ```bash
    curl -s -H 'X-Forwarded-For: 8.8.8.8' https://alayainsider.com/api/debug/peer-ip; echo
@@ -404,12 +414,14 @@ the project `.env`:
 # Generate a long random secret (value is shown on YOUR terminal — never
 # paste it into tickets, chats, or git):
 openssl rand -base64 48
-# then: echo 'AUTH_SECRET=<paste the generated value>' >> .env && pm2 restart alayainsider
+# then set AUTH_SECRET in the host's environment configuration (hPanel —
+# NOT VERIFIABLE FROM REPO which control exposes it) and redeploy; the app
+# REFUSES to boot in production without it, so a successful canary IS the proof.
 
 # Prove it is set WITHOUT revealing it (prints length only, e.g. AUTH_SECRET length=64):
 node -e "console.log('AUTH_SECRET length=' + (process.env.AUTH_SECRET||'').trim().length)"
-# run via pm2 so it reads the app's real environment:
-pm2 env 0 2>/dev/null | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{const m=d.match(/^AUTH_SECRET: (.*)$/m);console.log('AUTH_SECRET length='+(m?m[1].trim().length:0))})"
+# On this host there is no pm2: run the length probe through any app-reachable
+# endpoint that echoes env NAMES, or read it from the hPanel environment panel.
 ```
 
 **Keep the env file OUTSIDE the repository (recommended).** `.env` is
@@ -419,7 +431,11 @@ every secret in a commit, forever. The robust setup keeps the real env file
 outside the repo and leaves only a symlink behind:
 
 ```bash
-# One-time, on the VPS:
+# PLATFORM TRUTH (2026-09-23): no VPS/no sudo — the /etc/alayainsider
+# pattern below is NOT EXECUTABLE ON THIS HOST. Keep secrets in the host's
+# environment configuration (hPanel) and never in the repo tree at all; the
+# env file lives with the deploy, not inside it.
+# One-time, on the VPS (kept for reference on hosts where it IS possible):
 sudo install -d -m 700 /etc/alayainsider
 sudo install -m 600 /dev/null /etc/alayainsider/alaya.env
 sudo mv /path/to/alaya-insider/.env /etc/alayainsider/alaya.env   # move existing file out
@@ -428,10 +444,10 @@ sudo ln -sf /etc/alayainsider/alaya.env /path/to/alaya-insider/.env
 
 Next still reads the project `.env` (the symlink resolves outside the repo),
 while git can only ever track the symlink — a forced add would commit a path,
-never the values. Alternative without a symlink: export the vars from the
-external file before pm2 starts the app
-(`set -a; . /etc/alayainsider/alaya.env; set +a; pm2 restart alayainsider --update-env`).
-The same hygiene applies to `ADMIN_SEED_PASSWORD` and `CRON_SECRET`; the
+never the values. Alternative without a symlink on a shell host: export the
+vars from the external file before starting the app. On THIS host, set them
+in hPanel's environment controls and redeploy (a successful boot with the
+x-app-rev canary is the proof the value was accepted).The same hygiene applies to `ADMIN_SEED_PASSWORD` and `CRON_SECRET`; the
 Creators API credential secrets are stored encrypted in the DB (keyed by
 `AUTH_SECRET`) and must never enter the repo either.
 
