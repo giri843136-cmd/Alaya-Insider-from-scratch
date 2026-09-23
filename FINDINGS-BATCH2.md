@@ -1446,3 +1446,41 @@ Transient during toggle application (honest record): first fetches returned 307 
   variant the owner can still find) and the acceptance test is re-run, or the plan does not
   expose it — plan limit; options: plan upgrade or a fronting cache tier. No code change can
   move this; nothing in the repo is left to fix.
+
+## PLAN LIMIT — SETTLED (owner ruling 2026-09-23)
+
+The hcdn Cache-Control rewrite is recorded as SETTLED: a plan-level behaviour — not a repo defect,
+not a config gap the owner can close from the toggles already exposed. Repo-side state: ZERO
+remaining changes; the app's cache policy is correct as shipped (proven same-binary twice:
+406e116 and 9589dfc). Sole remaining actor: the host vendor. If the vendor makes static assets
+storable, re-run the two-fetch acceptance test (section 0 of OWNER-VERIFY.md); if they cannot,
+the plan limit stands and the recorded options are plan upgrade or a fronting cache tier.
+
+### SUPPORT TICKET TEXT — paste verbatim into live chat (owner-ordered content, in order)
+
+Subject: hcdn rewrites Cache-Control to no-store on cacheable static assets — shared plan
+
+Observation: the content-hashed asset
+https://alayainsider.com/_next/static/chunks/2iz9-r8nk3ysc.css (under /_next/static/) is served
+by hcdn with
+
+    Cache-Control: no-store, no-cache, must-revalidate
+    x-hcdn-cache-status: MISS
+
+on every fetch, and no Age header ever appears. The origin behind hcdn emits the opposite for
+the same path:
+
+    Cache-Control: public, max-age=31536000, immutable
+
+The origin marks this immutable, content-hashed asset cacheable for one year; hcdn rewrites
+that to no-store, and a no-store response cannot be stored — so every request is a MISS back
+to origin instead of a HIT.
+
+Confirm: can shared-plan hcdn honour origin Cache-Control at all, or is the rewrite to
+no-store unconditional on this plan?
+
+If it can: is an account-level exclusion rule (cache exclusion, optimization rule, or security
+rule) forcing this rewrite on our domain?
+
+Ask: apply the smallest change you can that makes static assets storable — success test: a
+second fetch of the URL above returns x-hcdn-cache-status: HIT with an Age header.
