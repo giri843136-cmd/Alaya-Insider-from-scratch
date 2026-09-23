@@ -1188,3 +1188,45 @@ of polling incl. cache-busters on four paths. The last CODE-bearing commit a65b8
 IS live (all measurements above taken at it). Deploy pipeline appears stalled for
 docs-only commits; hPanel deploy log check recommended. Nothing in 59836ea touches
 runtime behaviour.
+
+## Owner ruling P8 — sitemap coverage = page existence decoupled (executed 2026-09-23)
+
+**Red-first** (guard extended, run against pre-fix sitemap via `git show HEAD:src/app/sitemap.ts`):
+```
+× P8 both directions: every non-empty brand/compare page is IN the sitemap, no empty page is
+Received: "P8 SITEMAP GAP: live, non-empty archive pages missing from the sitemap:
+/brand/aesop /brand/muji /compare/guard-versus-one — a page that renders rows must be
+emitted (owner ruling P8-1)."
+```
+
+**Shipped (`24bc36e`, canary proven poll 2):**
+- P8-1 ADDED: brand section (gate = brand page's own query: `brand_id` + `published` + `deleted_at IS NULL`, ≥1) and compare section (gate = ≥2 LIVE members, mirroring the page). Both directions asserted permanently in `archive-server-render.guard.test.ts` — non-empty must appear, empty must not (fixtures: zero-product brand, 1-live+1-dead comparison, empty comparison, empty collection, empty main category).
+- P8-2 EXCLUDED: main categories now obey the same rule subcategories already did — the gate `EXISTS(products … published AND deleted_at IS NULL …)` mirrors the category page's query. Prod: `/category/fashion`, `/category/lifestyle` REMOVED from sitemap; pages stay live with the honest empty state.
+- Prod verified: 51 → 56 entries (+5 brands, +2 compare, −2 categories). The five brands in the ruling are all emitted.
+
+**Collateral findings the guard forced (fixed same commit, tests red-first):**
+1. `compare/[slug]` had NO live filter on its product query — a comparison could render draft/soft-deleted products (P0 class on a public page). Fixed: `AND status='published' AND deleted_at IS NULL`.
+2. The archive-render guard then caught a NEW A1-class defect: `/compare/[slug]` rendered member product NAMES but ZERO links to `/product/…` — a crawler on a comparison page had no in-site path to the catalogue. Fixed: names are now server-rendered detail links (mobile cards + desktop table).
+
+## P8-4 — nippies report (report-only per ruling; no rows touched)
+
+- Prod brand table: **5 rows** (`/api/brands` applies no zero-product filter — full inventory: aesop 4, away 3, bang-olufsen 3, le-creuset 4, muji 6). **nippies is not a row on prod. puma is not a row on prod.**
+- Local snapshot brands: 6 rows (aesop, away, bang-olufsen, le-creuset, muji, puma) — no nippies there either.
+- Repo-wide grep for `nippies` (ts/tsx/js/mjs/json/md/csv/sql across src+scripts+seeds): **zero references**.
+- Conclusion: there is no half-finished entity to delete or populate — no row exists anywhere readable and nothing references the slug. The 404 on `/brand/nippies` is the correct treatment of a URL with no entity behind it. If you hold external evidence it once existed (old sitemap capture, printed link), the only remedy worth considering is a 410/redirect for that one slug; nothing in the repo or prod API supports its existence.
+- Mirror case, same ruling logic: local-only `puma` brand row (0 products, never reached prod). Under P8 rules it would be sitemap-excluded with the page live. Delete or populate is yours; P8 neither needs nor awaits it.
+
+## P9 PROPOSAL — journal monetisation mechanism (NOT built; awaiting mechanism sign-off)
+
+Measured state of all 3 published articles (local snapshot, prod likely identical — verify before backfill):
+```
+best-kitchen-essentials-2024 | related_products: [] | tags: [] | /product/ links in content: 0
+aesop-skincare-review        | related_products: [] | tags: [] | /product/ links in content: 0
+smart-home-products-2024     | related_products: [] | tags: [] | /product/ links in content: 0
+```
+- `articles.related_products` exists in the schema (`TEXT DEFAULT '[]'`) but is **dead weight**: no admin editor UI writes it, and `journal/[slug]` never reads it.
+- **Proposed mechanism: EXPLICIT field + explicit body markers.** Tag-match and body-scanning auto-linkers are rejected for exactly the reason you named: they link by coincidence of words, which produces links to the wrong product — a trust failure. Explicit selection is the only mechanism where the person who wrote the sentence chooses the product it links to.
+  1. **Body markers:** the article editor gains a product picker (name search against the catalogue) that inserts `[product:slug]` at the cursor. The journal page transforms markers server-side into inline product links (published, alive rows only).
+  2. **related_products** rendered as a server-side "Products in this article" block for picks that aren't tied to one sentence.
+  3. **Enforcement (the guard you specified):** renders every published article; FAILS any article whose server HTML contains zero product links **when it holds a product reference** (marker, related_products entry, or existing link) — including FAIL on an unresolvable marker, so a typo'd reference cannot silently vanish. Published articles with zero product references are reported separately as non-monetisable for editorial attention, not failed (nothing references nothing).
+  4. **The 3 existing articles are not hand-edited by me.** After sign-off, backfilling them with the correct per-article product picks is an editorial act — yours, or a documented import step you approve.

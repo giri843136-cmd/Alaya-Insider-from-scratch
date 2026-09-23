@@ -989,3 +989,11 @@ QUEUE ORDER AFTER 31/32: resume TASK 27 (disclosure placement + contrast —
 - [x] Brand→product union: 20/20; nippies matches no row in any readable catalogue; puma is local-only (0 products, 404 on prod)
 - [x] FINDING recorded: data/alaya.db is a Sep-21 working snapshot, NOT a prod copy — 15/20 prod-published rows diverge locally; P0 census numbers are local-only facts; owner's /admin → Archived count remains the outstanding prod ground truth
 - [ ] CANARY DEBT: 59836ea (docs-only) undeployed ~45 min; a65b85d (last code commit) is live; hPanel deploy log check recommended
+
+## P8 ruling executed (2026-09-23, commit 24bc36e)
+- [x] P8-1 sitemap: brands ≥1 live product; compare ≥2 live products; both gates mirror page queries
+- [x] P8-2 sitemap: empty entities excluded (main categories now gated like subs; prod: fashion/lifestyle out)
+- [x] P8-3 guard extended: both directions asserted permanently (fixture-proven)
+- [x] Collateral: compare/[slug] live filter + product detail links (guard-caught, A1 class)
+- [x] P8-4 nippies: reported — no row exists anywhere, zero references; 404 is correct; no action taken
+- [ ] P9 journal monetisation: mechanism proposed (explicit markers + related_products + guard); awaiting owner sign-off before build

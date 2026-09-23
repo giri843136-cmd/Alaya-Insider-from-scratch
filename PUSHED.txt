@@ -1,7 +1,8 @@
---- archive generalisation ruling (2026-09-22) ---
-a65b85d  guard commit:     push proven (git ls-remote origin main = a65b85d… = local HEAD)
-suite:    49/49 suites, 383 passed at a65b85d; tsc clean
-canary:   poll 1 -> a65b85d  <- pushed tip LIVE
-route-by-route before(c77a20f) == after(a65b85d): no archive page needed the P5 treatment
-orphans:  zero (union of product links across 51 sitemap URLs = 20/20 published)
-previous: c77a20f (P5 server-render, ledger)
+--- P8 ruling executed (2026-09-23) ---
+P8 code commit: 24bc36e — sitemap brands(>=1 live)/compare(>=2 live) added, empty entities excluded; gates mirror page queries; guard asserts both directions; collateral: compare/[slug] live filter + member detail links (guard-caught, A1 class)
+push proven: 24bc36e = origin/main; canary: x-app-rev 24bc36e live (poll 2)
+prod verified: sitemap 51 -> 56 (+5 brands: muji/aesop/le-creuset/away/bang-olufsen; +2 compare; -2 empty categories: fashion/lifestyle — pages live, honest empty states)
+ledger commit: 59836ea..1c0e075 docs backlog — flushed and live at 24bc36e deploy
+P8-4 nippies: NO row exists (prod 5 brands, local 6 incl. local-only puma); zero repo references; 404 correct; no action taken
+P9: mechanism PROPOSED (explicit [product:slug] markers + related_products block + render guard) — awaiting owner sign-off; nothing built
+suite: 49/49, 386 passed at 24bc36e; tsc clean
