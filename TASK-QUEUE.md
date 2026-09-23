@@ -1083,3 +1083,6 @@ assume AUTH_SECRET rotation or the admin password change happened — both stay 
 
 ## TASK 7 row (2026-09-23)
 - [x] TASK 7 canonical + meta — DONE-VERIFIED: eb4e07a, canary-proven (poll 3), prod-proven on 9 routes incl. query-variant collapse; guard canonical-meta.guard.test.ts 5/5 red-first. Ledger "TASK 7 | OPEN" row above is superseded by this line.
+
+## TASK 8 row (2026-09-23)
+- [x] TASK 8 og + og:image — DONE-VERIFIED: c278862, canary-proven (poll 2), prod-proven (product og=5/og:image=1 with real image; home og=4/og:image=0 correctly gated). Ledger "TASK 8 | PARTIAL" row above is superseded. Owner action to unlock index og:image: drop one file at public/images/og-default.jpg. MISSING per class (prod): brand logo, collection cover_image, article featured_image — populate via editor to light those share images.

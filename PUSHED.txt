@@ -1,6 +1,7 @@
---- TASK 7 landed (2026-09-23) ---
-pushed: 97c7591..eb4e07a main -> main (TASK 7 canonical + meta)
-canary: x-app-rev eb4e07a (poll 3) == pushed tip
-prod proof: 9 routes serve self-canonicals incl. query-variant collapse (?search -> path-only)
-suite: 53/53 suites, 423 passed at eb4e07a; tsc clean; build marker re-stamped at HEAD
-next queue items: TASK 8 (og + og:image, per-page), TASK 18 (sendBeacon), TASK 26 (flat=true id leak)
+--- TASK 8 landed (2026-09-23) ---
+pushed: db9d4b2..c278862 main -> main (TASK 8 og + og:image per page)
+canary: x-app-rev c278862 (poll 2) == pushed tip
+prod proof: product og 3->5 (og:title = product, og:url = canonical, og:image = real product image,
+200-served); home og 3->4 (og.url added; og:image correctly absent until og-default.jpg exists)
+suite: 54/54 suites, 429 passed at c278862; tsc clean
+next queue items: TASK 18 (sendBeacon), TASK 26 (flat=true id leak), TASK 9 (image provenance CSV)

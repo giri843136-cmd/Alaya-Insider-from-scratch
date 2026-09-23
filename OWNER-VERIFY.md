@@ -58,6 +58,7 @@ Network tab → click the request → Response Headers.
 
 ## Ledger anchors
 
+- **og / share-card check (TASK 8, proves `c278862`)**: open `/product/muji-aroma-diffuser` → view-source → `og:title` must be the PRODUCT's title (not "Alaya Insider"), `og:image` must be the product image URL, `og:url` must equal the page URL. On `/` → `og:url` present; `og:image` deliberately absent until you drop `public/images/og-default.jpg`. Any social platform's share-preview debugger will now show the product, not the site name.
 - **Canonical check (TASK 7, proves `eb4e07a`)**: view-source on `/products` → `<link rel="canonical" href="https://alayainsider.com/products"/>` present. Then open `/products?search=Aesop` → the canonical must STILL read `.../products` (query variants collapse — that is the rule working). Spot-check `/brand/muji` and one journal article the same way.
 - `TASK-QUEUE.md` → "## CLOSING LEDGER (Unit 6 …)" — every open item with status + owner action.
 - `FINDINGS-BATCH2.md` → Unit sections 1–5 + "GRANDFATHERED EXCEPTION" + "THE GROUND-TRUTH COMMAND".

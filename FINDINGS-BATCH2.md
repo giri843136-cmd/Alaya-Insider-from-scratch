@@ -1514,3 +1514,33 @@ PROD PROOF (x-app-rev eb4e07a):
   /products?search=Aesop&sort=price_asc -> .../products   (variant collapse LIVE)
   /contact, /search              -> self (via layout carriers)
 Suite at tip: 53/53 suites, 423 passed; tsc clean.
+
+## TASK 8 — og + og:image per page (executed 2026-09-23, commit c278862, canary-proven poll 2)
+
+OWNER'S MEASUREMENT (reproduced exactly pre-fix): og properties on / and a product page = 3 each
+(the ROOT layout's triple stamped verbatim — product og:title was literally "Alaya Insider");
+og:image on both = 0. Sharpened finding: og was not missing, it was UNDIFFERENTIATED — every share
+card said the site name, no og:url anywhere. Next 16 auto-derives twitter:* from openGraph, so the
+fix carries twitter too (prod served twitter:card with zero twitter config in src/ — mystery closed).
+
+CONTRACT (ogMeta in src/lib/seo.ts): og mirrors the PAGE (title/description/url/type);
+og.url == the TASK 7 canonical; og:image follows the DATA, never invention —
+product -> primary_image, category -> image, brand -> logo, collection -> cover_image,
+article -> featured_image, comparison -> first LIVE member's primary_image; rows without images
+get NO og:image (prod today: brands' logo, collections' cover_image, articles' featured_image all
+EMPTY — MISSING per class, nothing invented); index pages emit the site default image IFF the owner
+drops the file at public/images/og-default.jpg (rule gated on the real file — a 404 share image must
+never ship). Guard og-meta.guard.test.ts 6/6 red-first (5/6 red on pre-fix tree).
+
+PROD PROOF at c278862 (owner's probe re-run):
+  home:    og=4 (was 3) og:image=0 — correct: no default file exists yet
+  product: og=5 (was 3) og:image=1
+    og:title  = "Muji Aroma Diffuser — Honest Review | Alaya Insider" (the row's seo_title, NOT "Alaya Insider")
+    og:url    = https://alayainsider.com/product/muji-aroma-diffuser  (== canonical)
+    og:image  = https://alayainsider.com/images/products/muji-aroma-diffuser.jpg  (URL serves 200)
+    twitter:title auto-derived = the product title
+Two flagged consequences: (1) og:type stays 'website' on products by choice — the 'product' type
+wants price data, and TASK 3's fabrication quarantine forbids inventing it; (2) the product's
+og:title now surfaces the TASK 15 residue in share cards: the prod row's own seo_title still says
+"Honest Review" — one more reason for the owner's TASK 15 article edit.
+Suite at tip: 54/54 suites, 429 passed; tsc clean.
