@@ -1230,3 +1230,22 @@ smart-home-products-2024     | related_products: [] | tags: [] | /product/ links
   2. **related_products** rendered as a server-side "Products in this article" block for picks that aren't tied to one sentence.
   3. **Enforcement (the guard you specified):** renders every published article; FAILS any article whose server HTML contains zero product links **when it holds a product reference** (marker, related_products entry, or existing link) — including FAIL on an unresolvable marker, so a typo'd reference cannot silently vanish. Published articles with zero product references are reported separately as non-monetisable for editorial attention, not failed (nothing references nothing).
   4. **The 3 existing articles are not hand-edited by me.** After sign-off, backfilling them with the correct per-article product picks is an editorial act — yours, or a documented import step you approve.
+
+## Owner ruling P9 — executed (commit 403af03, published articles untouched)
+
+**Mechanism built (owner-approved): explicit selection, never inferred.**
+- Editor picker (`ProductPicker.tsx`): catalogue search via the admin products twin; inserts an explicit `[product:slug]` marker at the author's cursor or manages the `related_products` list. Nothing infers links from article text — the approved guard against links to the wrong product.
+- Publish-time gate (the PRIMARY control, per owner amendment): articles POST/PUT refuse a publish with **422 naming the unresolvable slug(s)** when any marker/related product/`/product/` link fails to resolve to a live published row, and refuse **any publish with zero product references**. Drafts pass freely. Admin twins re-export the canonical handlers, so one implementation enforces on both entry points. Red proof pasted: `Expected 422, Received 200` on the pre-fix tree (9/9 red → 9/9 green).
+- Render transform (the SECOND net): `journal/[slug]` converts markers to inline product links server-side; unresolvable markers render VERBATIM (never silently dropped); `related_products` renders as "Products referenced in this article". Asserted in the archive guard (second net, 32/32).
+
+**GRANDFATHERED EXCEPTION — named, so "no finding" is never mistaken for "already compliant":**
+The three articles published before P9 — `best-kitchen-essentials-2024`, `aesop-skincare-review`, `smart-home-products-2024` — carry ZERO product references and are NOT retrofitted (owner: "leave the three live articles untouched"). They were recorded by the publish gate's grandfather clause: the rule applies to new publishes and re-saves; these three keep their status until deliberately edited. The audit script reports `zero markers: 3` for exactly this reason.
+
+## THE GROUND-TRUTH COMMAND (owner-coupled item, delivered)
+
+`scripts/prod-db-audit.js` — read-only audit for a production `alaya.db` **downloaded by the owner** from hPanel File Manager (nothing uploaded, nothing synced, connection opened `readonly` + `fileMustExist`, only SELECT/PRAGMA statements, no network calls). Prints: products total / published / draft / archived / soft-deleted, soft-deleted rows BY NAME with dates, per-brand alive counts, brands with zero published products, articles with zero markers and zero references of any kind, and every product whose brand/category/subcategory no longer resolves. Sidecar-aware: if a `-wal` is present without `-shm` it refuses with download instructions — the local copy taught us a 4.1 MB WAL can hold the most recent transactions, so **download alaya.db, alaya.db-wal, alaya.db-shm together into one folder**.
+
+```
+node scripts/prod-db-audit.js <path-to-downloaded-alaya.db>
+```
+Its output, pasted back, replaces every UNVERIFIED-FROM-REPO prod claim.
