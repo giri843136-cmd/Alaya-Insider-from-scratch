@@ -1411,3 +1411,38 @@ PROOF THE CODE IS ALREADY RIGHT: the 406e116 controlled experiment (same commit,
 origin emits the cacheable family; prod emits no-store) plus today's repeat: local stack at
 9589dfc anonymous / serves
   cache-control: public, max-age=0, must-revalidate, s-maxage=300, stale-while-revalidate=86400
+
+## CACHE ACCEPTANCE TEST — owner toggled hPanel (steps 1-3), result measured (2026-09-23)
+
+Owner actions applied: hcdn/LiteSpeed caching ENABLED, HTML TTL 300 s, honor-origin enabled.
+Acceptance test as specified: fetch / twice -> second must read x-hcdn-cache-status: HIT + Age.
+
+### RESULT: FAIL — / never caches. The edge now ATTEMPTS caching but still REWRITES Cache-Control.
+
+Transient during toggle application (honest record): first fetches returned 307 redirects and two
+504s; resolved within ~1 minute; stability burst 10/10 x HTTP 200 after.
+
+### The decisive table (origin truth from same tree 9589dfc at loopback vs prod after toggles)
+| URL                        | ORIGIN emits                                   | PROD serves after toggles                         | prod cache-status |
+|----------------------------|------------------------------------------------|---------------------------------------------------|-------------------|
+| /                          | public, max-age=0, must-revalidate, s-maxage=300, stale-while-revalidate=86400 | no-store, no-cache, must-revalidate (+surrogate-control: no-store, Pragma, Expires) | DYNAMIC |
+| /robots.txt                | same cacheable family                          | no-store, no-cache, must-revalidate               | MISS (every fetch) |
+| /_next/static/*.css        | public, max-age=31536000, immutable            | Cache-Control: no-store, no-cache, must-revalidate| MISS (every fetch) |
+| /api/products?limit=1      | no-store, no-cache, must-revalidate            | no-store, no-cache, must-revalidate               | DYNAMIC |
+
+### What the toggles DID change
+- New edge headers appeared: x-hcdn-request-id, x-hcdn-upstream-rt (origin round-trip 17-30 ms).
+- Statics and /robots.txt moved DYNAMIC -> MISS: the edge now consults a cache before origin.
+- MISS-every-fetch = it looked, could not STORE, re-fetched. Why it cannot store: the edge
+  itself rewrites Cache-Control to no-store (title-case signature, absent from origin), and a
+  cache must not store a no-store response. "Honor origin Cache-Control" is demonstrably NOT
+  honoured — origin emits the cacheable family (proven same-binary) and prod overrides it.
+
+### Verdict
+- The app's code is correct and UNTOUCHED (ruling 3 respected): origin headers are exactly the
+  TASK 11 policy. The remaining blocker is one edge behaviour: hcdn's own Cache-Control rewrite.
+- The acceptance test's honest outcome: toggles applied != caching achieved. Either an hPanel
+  setting exists that stops the rewrite (server-level LiteSpeed cache policy / "honor origin"
+  variant the owner can still find) and the acceptance test is re-run, or the plan does not
+  expose it — plan limit; options: plan upgrade or a fronting cache tier. No code change can
+  move this; nothing in the repo is left to fix.
