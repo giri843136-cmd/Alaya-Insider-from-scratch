@@ -34,8 +34,21 @@ export default function sitemap(): MetadataRoute.Sitemap {
     });
   });
 
-  // Categories — hierarchical URLs (only include subcategories with products)
-  const mainCats = db.prepare('SELECT id, slug, updated_at FROM categories WHERE parent_id IS NULL ORDER BY sort_order').all() as any[];
+  // Categories — hierarchical URLs. P8 (owner ruling): a page is sitemapped
+  // only when it returns rows — main categories now obey the same rule the
+  // subcategories already did. The gate mirrors the category page's own
+  // product query (direct rows, subcategory rows, or children's rows).
+  const mainCats = db.prepare(`
+    SELECT c.id, c.slug, c.updated_at FROM categories c
+    WHERE c.parent_id IS NULL
+      AND EXISTS (
+        SELECT 1 FROM products p
+        WHERE (p.category_id = c.id OR p.subcategory_id = c.id
+               OR p.category_id IN (SELECT id FROM categories WHERE parent_id = c.id))
+          AND p.status = 'published' AND p.deleted_at IS NULL
+      )
+    ORDER BY c.sort_order
+  `).all() as any[];
   mainCats.forEach((c: any) => {
     entries.push({
       url: `${baseUrl}/category/${c.slug}`,
@@ -71,14 +84,66 @@ export default function sitemap(): MetadataRoute.Sitemap {
     });
   });
 
-  // Collections
-  const collections = db.prepare('SELECT slug, updated_at FROM collections WHERE is_active = 1').all() as any[];
+  // Collections — P8: only collections that actually return rows. An active
+  // collection with zero members renders an honest empty state but is a thin
+  // page in the index.
+  const collections = db.prepare(`
+    SELECT co.slug, co.updated_at FROM collections co
+    WHERE co.is_active = 1
+      AND EXISTS (
+        SELECT 1 FROM collection_products cp
+        JOIN products p ON p.id = cp.product_id
+        WHERE cp.collection_id = co.id
+          AND p.status = 'published' AND p.deleted_at IS NULL
+      )
+  `).all() as any[];
   collections.forEach(c => {
     entries.push({
       url: `${baseUrl}/collections/${c.slug}`,
       changeFrequency: 'weekly',
       priority: 0.6,
     });
+  });
+
+  // Brands — P8-1: every brand page with at least one published product.
+  // The gate is the brand page's own query (brand_id + published + alive),
+  // so a sitemapped brand page always renders rows and a zero-product brand
+  // (thin page under Amazon policy) is never emitted.
+  const brands = db.prepare(`
+    SELECT b.slug, b.updated_at FROM brands b
+    WHERE EXISTS (
+      SELECT 1 FROM products p
+      WHERE p.brand_id = b.id AND p.status = 'published' AND p.deleted_at IS NULL
+    )
+    ORDER BY b.name
+  `).all() as any[];
+  brands.forEach(b => {
+    entries.push({
+      url: `${baseUrl}/brand/${b.slug}`,
+      lastModified: b.updated_at,
+      changeFrequency: 'weekly',
+      priority: 0.7,
+    });
+  });
+
+  // Comparisons — P8-1: pages rendering two or more LIVE products. The live
+  // count mirrors what the comparison page renders after its own filter
+  // (published + not soft-deleted) — a comparison whose members died is
+  // excluded here rather than left as an empty shell in the index.
+  const comparisons = db.prepare("SELECT slug, product_ids, updated_at FROM comparisons WHERE status = 'published'").all() as any[];
+  const liveCount = db.prepare("SELECT COUNT(*) AS cnt FROM products WHERE id = ? AND status = 'published' AND deleted_at IS NULL");
+  comparisons.forEach(cmp => {
+    let ids: string[] = [];
+    try { ids = JSON.parse(cmp.product_ids || '[]'); } catch { ids = []; }
+    const live = ids.reduce((n, id) => n + ((liveCount.get(id) as any)?.cnt ?? 0), 0);
+    if (live >= 2) {
+      entries.push({
+        url: `${baseUrl}/compare/${cmp.slug}`,
+        lastModified: cmp.updated_at,
+        changeFrequency: 'weekly',
+        priority: 0.6,
+      });
+    }
   });
 
   return entries;

@@ -178,6 +178,20 @@ describe('BEHAVIOURAL: archive pages render their own rows as server HTML links'
     db.prepare(`INSERT INTO comparisons (id, title, slug, description, product_ids, status)
       VALUES ('cmp-1','Guard Versus One','guard-versus-one','guard comparison','["p-home-1","p-home-2"]','published')`).run();
 
+    // ── P8 seeds: the empty/thin entities the sitemap must EXCLUDE ──
+    // A brand with zero published products (thin-page class — P8-1/P8-2):
+    db.prepare("INSERT INTO brands (id, name, slug, description) VALUES ('b-empty','Guard Empty Brand','guard-empty-brand','zero products')").run();
+    // A comparison referencing one live + one SOFT-DELETED product: the page
+    // must not render the dead row (P0 class), and the sitemap must exclude
+    // the page (only 1 live product < 2):
+    db.prepare(`INSERT INTO comparisons (id, title, slug, description, product_ids, status)
+      VALUES ('cmp-thin','Guard Versus Thin','guard-versus-thin','one live + one dead','["p-home-1","p-dead"]','published')`).run();
+    // A comparison with no products at all:
+    db.prepare(`INSERT INTO comparisons (id, title, slug, description, product_ids, status)
+      VALUES ('cmp-empty','Guard Versus Empty','guard-versus-empty','no products','[]','published')`).run();
+    // An active collection with no member products:
+    db.prepare("INSERT INTO collections (id, name, slug, description, is_active) VALUES ('col-empty','Guard Empty Collection','guard-empty-collection','no members',1)").run();
+
     db.close();
 
     // ── Render every archive page ONCE, reused by the assertions below ──
@@ -215,6 +229,7 @@ describe('BEHAVIOURAL: archive pages render their own rows as server HTML links'
       '/collections/quiet-luxury': await render(CollectionPage, { params: Promise.resolve({ slug: 'quiet-luxury' }) } as any),
       '/journal/guard-guide-one': await render(JournalArticlePage, { params: Promise.resolve({ slug: 'guard-guide-one' }) } as any),
       '/compare/guard-versus-one': await render(CompareDetailPage, { params: Promise.resolve({ slug: 'guard-versus-one' }) } as any),
+      '/compare/guard-versus-thin': await render(CompareDetailPage, { params: Promise.resolve({ slug: 'guard-versus-thin' }) } as any),
     };
   });
 
@@ -319,6 +334,26 @@ describe('BEHAVIOURAL: archive pages render their own rows as server HTML links'
     const html = rendered['/compare/guard-versus-one'];
     expect(html).toContain('Guard Versus One');
   });
+
+  it('/compare/[slug] never renders a dead row — the live filter the sitemap mirrors (P8)', () => {
+    // Below the page's own 2-live-member threshold it renders title-only
+    // (sparse but honest — and P8 excludes it from the sitemap); the
+    // invariant that must hold at ANY threshold: a dead row never renders.
+    const html = rendered['/compare/guard-versus-thin'];
+    expect(
+      html.includes('/product/guard-dead')
+        ? '/compare/guard-versus-thin renders the SOFT-DELETED product guard-dead — a 200 page rendering dead catalogue rows is the P0 defect class on a public page.'
+        : '',
+    ).toBe('');
+  });
+
+  it('/compare/[slug] at threshold renders every LIVE member of the comparison', () => {
+    const html = rendered['/compare/guard-versus-one'];
+    const missing = missingLinks(html, ['/product/guard-trend-one', '/product/guard-trend-two']);
+    expect(FAIL('/compare/guard-versus-one', missing)).toBe('');
+    expect(html).not.toContain('/product/guard-dead');
+    expect(html).not.toContain('/product/guard-draft');
+  });
 });
 
 /**
@@ -344,6 +379,45 @@ describe('SITEMAP: emitted archive routes correspond to rendered pages', () => {
     ).toBe('');
     expect(paths).not.toContain('/product/guard-dead');
     expect(paths).not.toContain('/product/guard-draft');
+  });
+
+  it('P8 both directions: every non-empty brand/compare page is IN the sitemap, no empty page is', async () => {
+    const sitemap = (await import('@/app/sitemap')).default;
+    const paths = (sitemap() as any[]).map((e) => new URL(e.url).pathname);
+
+    // DIRECTION 1 — non-empty pages MUST be emitted:
+    //   brands: aesop + muji each have published products (the prod gap:
+    //   muji 6 / aesop 4 / le-creuset 4 / away 3 / bang-olufsen 3, all live
+    //   at 200, all absent from the sitemap before P8).
+    //   compares: guard-versus-one has two live products.
+    const mustHave = ['/brand/aesop', '/brand/muji', '/compare/guard-versus-one'];
+    const missing = mustHave.filter((p) => !paths.includes(p));
+    expect(
+      missing.length === 0 ? '' :
+      `P8 SITEMAP GAP: live, non-empty archive pages missing from the sitemap: ${missing.join(' ')} — ` +
+      `a page that renders rows must be emitted (owner ruling P8-1).`,
+    ).toBe('');
+
+    // DIRECTION 2 — empty/thin pages MUST NOT be emitted (P8-2: sitemap
+    // coverage and page existence are separate decisions; only coverage of
+    // an empty page is the thin-page signal):
+    //   b-empty: brand with zero products. cmp-thin: 1 live + 1 dead member
+    //   → renders 1 product < 2. cmp-empty: no members. The empty main
+    //   category (fashion analog). The active collection with no members.
+    const mustNotHave = [
+      '/brand/guard-empty-brand',
+      '/compare/guard-versus-thin',
+      '/compare/guard-versus-empty',
+      '/category/fashion',
+      '/collections/guard-empty-collection',
+    ];
+    const unwanted = mustNotHave.filter((p) => paths.includes(p));
+    expect(
+      unwanted.length === 0 ? '' :
+      `P8 THIN-PAGE EMISSION: pages that return no rows are in the sitemap: ${unwanted.join(' ')} — ` +
+      `zero-product entities are the thin-page class (owner rulings P8-2, P4). The page stays live ` +
+      `with its honest empty state; it must not be offered to the index.`,
+    ).toBe('');
   });
 });
 

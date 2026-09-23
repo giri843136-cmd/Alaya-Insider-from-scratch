@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import Link from 'next/link';
 import { headers } from 'next/headers';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
@@ -24,11 +25,16 @@ export default async function ComparisonPage({ params }: { params: Promise<{ slu
   if (!comparison) notFound();
 
   const productIds = JSON.parse(comparison.product_ids || '[]');
+  // P8 (owner ruling: sitemap mirrors the pages): only LIVE members render —
+  // published and not soft-deleted. Without this filter a comparison kept
+  // 200-ing while rendering dead catalogue rows (the P0 class on a public
+  // page), and the sitemap's live-count gate could not mirror the page.
   const rawProducts = productIds.length
     ? db.prepare(`
         SELECT p.*, b.name as brand_name, b.slug as brand_slug
         FROM products p LEFT JOIN brands b ON p.brand_id = b.id
         WHERE p.id IN (${productIds.map(() => '?').join(',')})
+          AND p.status = 'published' AND p.deleted_at IS NULL
       `).all(...productIds).map((p: any) => ({
         ...p,
         pros: JSON.parse(p.pros || '[]'),
@@ -55,7 +61,12 @@ export default async function ComparisonPage({ params }: { params: Promise<{ slu
             {products.map((p: any) => (
               <div key={p.id} className="border border-gray-100 rounded-lg p-5">
                 <p className="text-xs text-gray-400 uppercase mb-1">{p.brand_name}</p>
-                <h3 className="font-semibold text-accent mb-2">{p.name}</h3>
+                <h3 className="font-semibold text-accent mb-2">
+                  {/* P8 (archive-render guard finding): the comparison's own query returns
+                      these products — their names must server-render as detail links, or a
+                      crawler on the comparison page has no in-site path to the catalogue. */}
+                  <Link href={`/product/${p.slug}`} className="hover:underline">{p.name}</Link>
+                </h3>
                 {p.best_for && <p className="text-sm text-gray-600 mt-3"><strong>Best for:</strong> {p.best_for}</p>}
                 {p.pros[0] && <p className="text-sm text-green-700 mt-2">+ {p.pros[0]}</p>}
                 {p.cons[0] && <p className="text-sm text-red-700 mt-1">− {p.cons[0]}</p>}
@@ -78,7 +89,9 @@ export default async function ComparisonPage({ params }: { params: Promise<{ slu
                 <tr className="bg-gray-50">
                   <th className="text-left p-4 font-medium text-gray-500 w-40">Feature</th>
                   {products.map((p: any) => (
-                    <th key={p.id} className="text-left p-4 font-semibold text-accent">{p.name}</th>
+                    <th key={p.id} className="text-left p-4 font-semibold text-accent">
+                      <Link href={`/product/${p.slug}`} className="hover:underline">{p.name}</Link>
+                    </th>
                   ))}
                 </tr>
               </thead>
