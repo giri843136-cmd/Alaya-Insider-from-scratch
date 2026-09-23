@@ -160,13 +160,14 @@ describe('P4: the importer never invents pages and never lies about a row', () =
     expect(row.warnings.join(' ')).toMatch(/primary_image "\/images\/products\/no-such-image\.jpg" does not exist/);
   });
 
-  it('an external http image URL warns that it cannot be verified', async () => {
+  it('an external http image URL is REFUSED (superseded by Unit 2, 2026-09-23: P4 warned, Unit 2 refuses off-site absolute URLs)', async () => {
     const { body } = await runImport(
       `${HEADER}\n${csvRow({ name: 'P4 Http Image Widget', primary_image: 'https://cdn.example.com/widget.jpg' })}`,
     );
     const row = body.rows.find((r: any) => r.name === 'P4 Http Image Widget');
-    expect(row.ok).toBe(true);
-    expect(row.warnings.join(' ')).toMatch(/primary_image .* could not be verified/);
+    expect(row.ok).toBe(false);
+    expect(row.error).toMatch(/primary_image/);
+    expect(row.error).toMatch(/cdn\.example\.com/);
   });
 
   it('mixed file: the valid row imports, the ghost-category row does not, and no category rows appear', async () => {

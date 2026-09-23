@@ -128,6 +128,102 @@ function splitList(v: string): string[] {
   return v.split('|').map(s => s.trim()).filter(Boolean);
 }
 
+/* ────────────────────────────────────────────────────────────────────────
+ * UNIT 2 (owner ruling, 2026-09-23): the import is a SECURITY BOUNDARY.
+ * Per field, one stated policy — REFUSE, STRIP (named), or ESCAPE-and-publish
+ * — never silent normalisation.
+ *
+ * TEXT FIELDS → ESCAPE-AND-PUBLISH: React escapes every text child, so raw
+ *   HTML in these fields cannot render as markup (proven by rendering the
+ *   real page against a hostile row). The ONE exception was the data-driven
+ *   JSON-LD: JSON.stringify does not escape "<"/">", so "</script>" inside a
+ *   schema field broke out — buildProductSchema now neutralises control
+ *   sequences and "</script"-prefixed sequences inside JSON strings (named
+ *   row warning below).
+ * LINKS/ASINs → REFUSE the row (named): the importer builds affiliate links
+ *   ONLY via amazonUrl(host+path+own tag) from validated ASINs; no URL cell
+ *   exists, so no foreign host, arbitrary href, javascript: or data: can
+ *   enter a rendered link. india_asin enforces the SAME 10-char alphanumeric
+ *   rule as us_asin (comment on the column contract in IMPORT docs: neither
+ *   may ever be widened to "accept anything" — a blank ASIN row is refused,
+ *   never silently imported without a buy link).
+ * IMAGE CELLS → REFUSE off-site absolute URLs and traversal (named);
+ *   local-missing stays a P4 WARNING.
+ * FORMULA CELLS → NEUTERED before storage (prefix ') on every field: values
+ *   beginning = + - @ TAB CR can never re-enter Excel alive via any export.
+ * LENGTH CAPS → REFUSE (named) per field; per-row total capped.
+ * PROMPT INJECTION → N/A today: no field reaches any model (the inventory
+ *   test is the tripwire — it fails the day one appears, demanding the fence).
+ * ──────────────────────────────────────────────────────────────────────── */
+
+/** Per-field length caps — oversized input is a named row error. */
+export const FIELD_LENGTH_CAPS: Record<string, number> = {
+  name: 200,
+  category: 120,
+  brand: 120,
+  short_description: 500,
+  why_we_recommend: 1000,
+  best_for: 500,
+  buying_advice: 2000,
+  seo_title: 200,
+  seo_description: 320,
+  primary_image: 300,
+  india_asin: 10,
+  us_asin: 10,
+  status: 20,
+  currency: 8,
+  current_price: 12,
+  rating: 8,
+  review_count: 9,
+};
+const ROW_TOTAL_CAP = 20000; // bytes across all cells of one row
+
+/**
+ * Formula-injection neutralisation: a cell beginning = + - @ TAB or CR is
+ * neutered (prefix ') so it can never re-enter Excel alive from any export
+ * path. Named on the row — never silent.
+ */
+export function neutralizeFormulaCell(v: string): { value: string; neutered: boolean } {
+  if (v && /^[=+@\t\r]/.test(v)) return { value: `'${v}`, neutered: true };
+  // A leading '-' is only treated as a formula prefix when it looks like one
+  // (=cmd style); a leading '-' or '+' on a NUMBER is a sign, not a formula.
+  if (v && /^[-+]/.test(v) && !/^-?\d+([.,]\d+)?$/.test(v.trim())) return { value: `'${v}`, neutered: true };
+  return { value: v, neutered: false };
+}
+
+/** Fields whose content is free text (formula + JSON-LD safe-list applies). */
+const TEXT_FIELDS = [
+  'short_description', 'why_we_recommend', 'best_for', 'buying_advice',
+  'seo_title', 'seo_description',
+] as const;
+
+/**
+ * JSON-LD safety: JSON.stringify does not escape "<"/">", so a "</script>"
+ * sequence inside any schema field can break out of the ld+json block.
+ * buildProductSchema neutralises this at the schema boundary (see
+ * product-schema.ts); the parser NAMES the row so the author knows why the
+ * stored text differs from the CSV cell.
+ */
+function sanitizeForJsonLd(v: string): { value: string; changed: boolean } {
+  const stripped = v.replace(/[\u0000-\u001f]/g, ' ').replace(/<\s*\/?\s*script/gi, 'banned-script');
+  return { value: stripped, changed: stripped !== v };
+}
+
+function imageCellPolicy(v: string): string[] {
+  const errors: string[] = [];
+  if (!v) return errors;
+  if (/^https?:\/\//i.test(v)) {
+    // Off-site absolute URLs are REFUSED (not warned): an imported product
+    // page must never embed an un-vetted third-party host.
+    errors.push(`primary_image "${v}" is an off-site absolute URL — refused; upload the image or use a site-local /… path`);
+  }
+  if (/(^|\/)%2e%2e(\/|$)/i.test(v) || /(^|\/)\.\.(\/|$)/.test(v) || /[\u0000]/.test(v)) {
+    errors.push(`primary_image "${v}" contains a path traversal sequence — refused`);
+  }
+  return errors;
+}
+
+
 export function parseImportCsv(text: string): ImportResult {
   // UNIT 1: tolerate a UTF-8 BOM (Excel on Windows) — strip it before any
   // other processing so the first header cell never carries it.
@@ -165,14 +261,52 @@ export function parseImportCsv(text: string): ImportResult {
     const cells = splitCsvLine(raw);
     if (cells.length === 1 && cells[0] === '') continue;
 
+    const warnings: string[] = [];
+
+    // UNIT 2: per-row byte ceiling (names the limit when exceeded).
+    const rowBytes = cells.reduce((n, c) => n + Buffer.byteLength(c, 'utf8'), 0);
+
     const name = col(cells, 'name');
     const category = col(cells, 'category');
     const errors: string[] = [];
     if (!name) errors.push('missing name');
     if (!category) errors.push('missing category');
+    if (rowBytes > ROW_TOTAL_CAP) {
+      errors.push(`row exceeds the ${ROW_TOTAL_CAP}-byte limit (${rowBytes} bytes) — shorten the row`);
+    }
 
-    const indiaAsin = col(cells, 'india_asin').toUpperCase() || null;
-    const usAsin = col(cells, 'us_asin').toUpperCase() || null;
+    // UNIT 2: length caps per field, naming the field and the limit.
+    for (const [field, cap] of Object.entries(FIELD_LENGTH_CAPS)) {
+      const raw = col(cells, field);
+      if (raw && raw.length > cap) {
+        errors.push(`${field} exceeds its ${cap}-character limit (${raw.length} characters)`);
+      }
+    }
+
+    // UNIT 2: image cells — refuse off-site absolute URLs and traversal.
+    const primaryImageRaw = col(cells, 'primary_image');
+    for (const e of imageCellPolicy(primaryImageRaw)) errors.push(e);
+
+    // UNIT 2: formula cells are NEUTERED before storage (named, not silent).
+    const formulaFlags: string[] = [];
+    const safeCells = new Map<string, string>();
+    for (const h of header) {
+      if (!known.has(h)) continue;
+      const raw = col(cells, h);
+      const { value, neutered } = neutralizeFormulaCell(raw);
+      if (neutered) {
+        safeCells.set(h, value);
+        formulaFlags.push(h);
+      }
+    }
+    if (formulaFlags.length > 0) {
+      warnings.push(`formula-style cell(s) neutralised before storage: ${formulaFlags.join(', ')} — they could execute if re-imported into Excel`);
+    }
+    const safeCol = (row: string[], field: string): string =>
+      safeCells.has(field) ? safeCells.get(field)! : col(row, field);
+
+    const indiaAsin = safeCol(cells, 'india_asin').toUpperCase() || null;
+    const usAsin = safeCol(cells, 'us_asin').toUpperCase() || null;
     if (indiaAsin && !ASIN_RE.test(indiaAsin)) errors.push(`invalid india_asin "${indiaAsin}"`);
     if (usAsin && !ASIN_RE.test(usAsin)) errors.push(`invalid us_asin "${usAsin}"`);
     if (!indiaAsin && !usAsin) errors.push('needs india_asin and/or us_asin');
@@ -188,7 +322,6 @@ export function parseImportCsv(text: string): ImportResult {
     const price = col(cells, 'current_price');
     const rating = col(cells, 'rating');
     const reviews = col(cells, 'review_count');
-    const warnings: string[] = [];
     // P4 (owner ruling): refuse non-numeric prices rather than importing
     // NULL — the row the user wrote must not silently become a different
     // row on disk.
@@ -221,19 +354,30 @@ export function parseImportCsv(text: string): ImportResult {
       seenSlugs.push(dupKey);
     }
 
+    // UNIT 2: text fields carry the formula-safe values; JSON-LD-sensitive
+    // free text additionally loses control sequences and "</script" prefixes
+    // (the only place imported text could mint markup — named, never silent).
+    const jsonLdSafe = (field: string): string => {
+      const { value, changed } = sanitizeForJsonLd(safeCol(cells, field));
+      if (changed) {
+        warnings.push(`${field}: control sequences / script-breaking sequences removed for structured-data safety`);
+      }
+      return value;
+    };
+
     rows.push({
       line: i + 1,
-      name,
-      category,
-      brand: col(cells, 'brand'),
-      short_description: col(cells, 'short_description'),
-      why_we_recommend: col(cells, 'why_we_recommend'),
-      best_for: col(cells, 'best_for'),
-      pros: splitList(col(cells, 'pros')),
-      cons: splitList(col(cells, 'cons')),
-      tags: splitList(col(cells, 'tags')),
-      buying_advice: col(cells, 'buying_advice'),
-      primary_image: col(cells, 'primary_image'),
+      name: safeCol(cells, 'name') || name,
+      category: safeCol(cells, 'category') || category,
+      brand: safeCol(cells, 'brand'),
+      short_description: jsonLdSafe('short_description'),
+      why_we_recommend: safeCol(cells, 'why_we_recommend'),
+      best_for: safeCol(cells, 'best_for'),
+      pros: splitList(safeCol(cells, 'pros')),
+      cons: splitList(safeCol(cells, 'cons')),
+      tags: splitList(safeCol(cells, 'tags')),
+      buying_advice: safeCol(cells, 'buying_advice'),
+      primary_image: primaryImageRaw,
       india_asin: indiaAsin,
       us_asin: usAsin,
       // UNIT 1: absent column means absent field — never an invented
@@ -244,8 +388,8 @@ export function parseImportCsv(text: string): ImportResult {
       rating: rating && num(rating) !== null ? num(rating) : null,
       review_count: reviews && num(reviews) !== null ? num(reviews) : null,
       status: status === 'published' ? 'published' : 'draft',
-      seo_title: col(cells, 'seo_title'),
-      seo_description: col(cells, 'seo_description'),
+      seo_title: jsonLdSafe('seo_title'),
+      seo_description: jsonLdSafe('seo_description'),
       errors,
       warnings,
     });

@@ -29,14 +29,30 @@ export interface SchemaProductInput {
   review_count?: unknown;
 }
 
+/**
+ * UNIT 2 (owner ruling, 2026-09-23): JSON-LD is the ONE data-driven place
+ * imported text could mint markup — JSON.stringify does not escape "<" or
+ * ">", so a "</script>" sequence inside any schema field would break out of
+ * the ld+json block and become a stored XSS. Every string value in the
+ * emitted schema passes through jsonLdSafeText (control sequences and
+ * script-breaking prefixes neutralised). The page's script-tag count is
+ * invariant against imported content: the archive render guard plus the
+ * import-security test pin it (owner baseline: 14 scripts, 0 inline
+ * handlers).
+ */
+function jsonLdSafeText(v: unknown): unknown {
+  if (typeof v !== 'string') return v;
+  return v.replace(/[\u0000-\u001f]/g, ' ').replace(/<\s*\/?\s*script/gi, 'banned-script');
+}
+
 export function buildProductSchema(p: SchemaProductInput): Record<string, any> {
   const schema: Record<string, any> = {
     '@context': 'https://schema.org',
     '@type': 'Product',
-    name: p.name,
+    name: jsonLdSafeText(p.name),
   };
-  if (p.short_description) schema.description = p.short_description;
-  if (p.brand_name) schema.brand = { '@type': 'Brand', name: p.brand_name };
+  if (p.short_description) schema.description = jsonLdSafeText(p.short_description);
+  if (p.brand_name) schema.brand = { '@type': 'Brand', name: jsonLdSafeText(p.brand_name) };
 
   // Image: local assets only. Relative /uploads paths are resolved against
   // NEXT_PUBLIC_SITE_URL when available; any off-site (Amazon/brand CDN)
