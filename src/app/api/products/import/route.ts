@@ -140,16 +140,48 @@ export async function POST(req: NextRequest) {
 
   try {
     await ensureDbReady();
-    const body = await req.json();
-    const csv = typeof body?.csv === 'string' ? body.csv : '';
+
+    // UNIT 1: the picker submits multipart/form-data (file field "file");
+    // JSON {csv} remains accepted for API callers. The body is always read
+    // as text — UTF-8, BOM stripped inside the parser.
+    const contentType = req.headers.get('content-type') || '';
+    let csv = '';
+    if (contentType.includes('multipart/form-data')) {
+      const form = await req.formData();
+      const f = form.get('file');
+      if (!(f instanceof File)) {
+        return NextResponse.json({ error: 'Attach a .csv file in the "file" field' }, { status: 400 });
+      }
+      csv = await f.text();
+    } else {
+      const body = await req.json();
+      csv = typeof body?.csv === 'string' ? body.csv : '';
+    }
     if (!csv.trim()) {
       return NextResponse.json({ error: 'csv is required' }, { status: 400 });
     }
 
+    // UNIT 1 ceilings, enforced server-side (the client picker enforces the
+    // same): oversized input is a named error, never a truncated import.
+    const BYTE_CEILING = 2 * 1024 * 1024;
+    const ROW_CEILING = 5000;
+    if (Buffer.byteLength(csv, 'utf8') > BYTE_CEILING) {
+      return NextResponse.json(
+        { error: `CSV exceeds the 2 MB per-submission limit — split the file (chunked import: ${Math.ceil(Buffer.byteLength(csv, 'utf8') / BYTE_CEILING)} parts of ≤2 MB each)` },
+        { status: 413 },
+      );
+    }
     const parsed = parseImportCsv(csv);
     if (!parsed.rows.length) {
       return NextResponse.json({ error: 'No data rows found — check the header row' }, { status: 400 });
     }
+    if (parsed.rows.length > ROW_CEILING) {
+      return NextResponse.json(
+        { error: `CSV carries ${parsed.rows.length} rows — the per-submission limit is ${ROW_CEILING}. Split the file into chunks of ≤${ROW_CEILING} rows and import them in order.` },
+        { status: 413 },
+      );
+    }
+    const OVERFLOW_WARN = 1000;
 
     const db = getDb();
     const results: RowOutcome[] = [];
@@ -175,6 +207,9 @@ export async function POST(req: NextRequest) {
       failed: results.length - imported,
       unknownColumns: parsed.unknownColumns,
       rows: results,
+      ...(parsed.rows.length > OVERFLOW_WARN
+        ? { notice: `Large import (${parsed.rows.length} rows). Import ran in one transaction — a failed insert marks only its own row failed; verify the count before re-running anything.` }
+        : {}),
     }, { status: 200 });
   } catch (e: any) {
     console.error('Product import error:', e);

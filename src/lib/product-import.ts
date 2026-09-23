@@ -39,6 +39,40 @@ const REQUIRED = ['name', 'category'] as const;
 
 export const ASIN_RE = /^[A-Z0-9]{10}$/;
 
+/**
+ * The sample CSV generated for the admin picker — ONE source of truth with
+ * the parser (this file), so the sample cannot drift from the import
+ * contract. UNIT 1: the header is IMPORT_COLUMNS verbatim; the single
+ * example row is VISIBLY FAKE and the importer REFUSES sample rows rather
+ * than trusting a name.
+ */
+const SAMPLE_VALUES: Record<(typeof IMPORT_COLUMNS)[number], string> = {
+  name: 'Sample Product — Delete Me',
+  category: 'Sample Category',
+  brand: 'Sample Brand',
+  short_description: 'Sample short description — replace every cell before importing',
+  why_we_recommend: 'Sample reason — replace every cell before importing',
+  best_for: 'Sample best-for — replace every cell',
+  pros: 'Sample pro|Sample pro two',
+  cons: 'Sample con|Sample con two',
+  tags: 'sample|never-import',
+  buying_advice: 'Sample buying advice — replace every cell',
+  primary_image: 'https://example.com/sample.jpg',
+  india_asin: 'B0SAMPLE01',
+  us_asin: 'B0SAMPLE02',
+  current_price: '999',
+  currency: 'INR',
+  rating: '4.2',
+  review_count: '17',
+  status: 'draft',
+  seo_title: 'Sample SEO title — never import this',
+  seo_description: 'Sample SEO description — never import this',
+};
+export const SAMPLE_CSV: string =
+  IMPORT_COLUMNS.join(',') + '\n' +
+  IMPORT_COLUMNS.map((c) => SAMPLE_VALUES[c]).join(',') + '\n';
+
+
 export interface ImportRow {
   line: number;
   name: string;
@@ -55,7 +89,7 @@ export interface ImportRow {
   india_asin: string | null;
   us_asin: string | null;
   current_price: number | null;
-  currency: string;
+  currency: string | null; // UNIT 1: null when the column is absent — never an invented default
   rating: number | null;
   review_count: number | null;
   status: 'draft' | 'published';
@@ -95,9 +129,12 @@ function splitList(v: string): string[] {
 }
 
 export function parseImportCsv(text: string): ImportResult {
-  const lines = text.replace(/\r\n?/g, '\n').split('\n');
+  // UNIT 1: tolerate a UTF-8 BOM (Excel on Windows) — strip it before any
+  // other processing so the first header cell never carries it.
+  const lines = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n');
   const unknownColumns: string[] = [];
   const rows: ImportRow[] = [];
+  const seenSlugs: string[] = [];
 
   // Find the header (first non-empty line).
   let headerIdx = -1;
@@ -161,6 +198,29 @@ export function parseImportCsv(text: string): ImportResult {
     if (rating && num(rating) === null) warnings.push('rating not numeric');
     if (reviews && num(reviews) === null) warnings.push('review_count not numeric');
 
+    // UNIT 1: unknown columns are a NAMED warning on every row that has
+    // them — never an error, never a silent drop.
+    for (const h of header) {
+      if (!known.has(h)) warnings.push(`unknown column "${h}" — its value was not imported`);
+    }
+
+    // UNIT 1: the sample row the picker offers for download must NEVER
+    // import — the importer refuses it rather than trusting a name.
+    if (/^sample product/i.test(name) || /sample category/i.test(category)) {
+      errors.push('SAMPLE ROW REFUSED — this is the downloadable example. Replace every cell with real product data.');
+    }
+
+    // UNIT 1: duplicate slugs within the file (slug is derived from name)
+    // are reported on the row — the importer still imports them under the
+    // catalogue-rename rule, but says so. Cross-catalogue collisions are
+    // reported at insert time (uniqueSlug) where the real counter lives.
+    const dupKey = name.toLowerCase();
+    if (dupKey && seenSlugs.includes(dupKey)) {
+      warnings.push(`duplicate within file: a previous row with the same name (slug "${dupKey}") appears earlier in this CSV`);
+    } else if (dupKey) {
+      seenSlugs.push(dupKey);
+    }
+
     rows.push({
       line: i + 1,
       name,
@@ -176,10 +236,13 @@ export function parseImportCsv(text: string): ImportResult {
       primary_image: col(cells, 'primary_image'),
       india_asin: indiaAsin,
       us_asin: usAsin,
-      current_price: price ? num(price) : null,
-      currency: col(cells, 'currency') || (indiaAsin ? 'INR' : 'USD'),
-      rating: rating ? num(rating) : null,
-      review_count: reviews ? num(reviews) : null,
+      // UNIT 1: absent column means absent field — never an invented
+      // default (the pre-fix importer silently chose a currency from the
+      // ASIN; that was a value the user never wrote).
+      current_price: price && num(price) !== null ? num(price) : null,
+      currency: col(cells, 'currency') || null,
+      rating: rating && num(rating) !== null ? num(rating) : null,
+      review_count: reviews && num(reviews) !== null ? num(reviews) : null,
       status: status === 'published' ? 'published' : 'draft',
       seo_title: col(cells, 'seo_title'),
       seo_description: col(cells, 'seo_description'),

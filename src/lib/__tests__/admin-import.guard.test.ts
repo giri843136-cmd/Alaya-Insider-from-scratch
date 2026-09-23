@@ -36,7 +36,7 @@ describe('admin-import guard', () => {
     ]);
   });
 
-  test('the admin import page posts { csv } to /api/admin/products/import, matching the handler contract', () => {
+  test('the admin import page uploads a FILE to /api/admin/products/import, matching the handler contract', () => {
     const page = fs
       .readFileSync(path.join(PROJECT, 'src/app/admin/import/page.tsx'), 'utf8')
       .replace(/\\/g, '/');
@@ -45,13 +45,19 @@ describe('admin-import guard', () => {
     // so the page contains no raw adminFetch-with-method call.
     expect(page).toMatch(/writeAdmin\(\s*'\/api\/admin\/products\/import'/);
     expect(page).not.toMatch(/adminFetch\([^)]*method/);
-    expect(page).toMatch(/JSON\.stringify\(\{\s*csv\s*\}\)/);
 
-    // Handler contract: the route 400s unless body.csv is a non-empty string.
+    // UNIT 1 (owner ruling 2026-09-23): the page uploads multipart/form-data
+    // with the chosen file in the "file" field (was: JSON.stringify({ csv })).
+    expect(page).toMatch(/new FormData\(\)/);
+    expect(page).toMatch(/form\.append\(\s*['"]file['"]/);
+
+    // Handler contract: the route accepts multipart/form-data (field "file")
+    // AND still accepts JSON {csv} for API callers; both 400 on empty input.
     const handler = fs
       .readFileSync(path.join(PROJECT, 'src/app/api/products/import/route.ts'), 'utf8')
       .replace(/\\/g, '/');
-    expect(handler).toMatch(/body\?\.csv/);
+    expect(handler).toMatch(/multipart\/form-data/);
+    expect(handler).toMatch(/form\.get\(\s*['"]file['"]\s*\)/);
     expect(handler).toMatch(/csv is required/);
   });
 
