@@ -4,6 +4,14 @@ One line per check: URL → what you should see in a browser → the commit it p
 No terminal required. For response headers (checks marked **[devtools]**): browser DevTools →
 Network tab → click the request → Response Headers.
 
+## 0. CACHE STATE — the one number that decides whether the plan is feasible
+
+- `/` **[devtools]** → two response headers together: `cache-control` and `x-hcdn-cache-status`.
+  - **DYNAMIC** = nothing is cached anywhere (edge fetches origin for every visitor — the ceiling the scale ruling describes). Commit measured at: **9589dfc** (scale ruling, 2026-09-23).
+  - **HIT** (with an `Age:` header climbing on repeat loads) = the host cache is ON and anonymous pages are CDN-served — the origin ceiling stops being the user-facing ceiling. If you see HIT, the scale verdict flips for anonymous traffic.
+  - Acceptance test for any hPanel cache toggle you flip: load `/` twice → the second response must read `x-hcdn-cache-status: HIT`. If it still says DYNAMIC after every cache toggle is enabled, the plan does not expose caching — a plan limit, not a config gap.
+  - Check the same two headers on `/products` and one product page — the verdict must agree across routes.
+
 ## Deploy canary
 
 - any page, **[devtools]** → response header `x-app-rev` = `547850c` (or the newer tip in PUSHED.txt) → proves the deploy reached the pushed tip; anything else = UNDEPLOYED.

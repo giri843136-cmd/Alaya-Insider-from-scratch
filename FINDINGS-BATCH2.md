@@ -1342,3 +1342,72 @@ Catalogue fit per article (facts, not prescriptions):
 - smart-home-products-2024 → the catalogue has ZERO smart-home products (smart-home count 0; electronics is
   3 audio items). MISSING: no correct product to link until the catalogue gap is filled. Populating the
   smart-home category (or re-slugging the article) is a prerequisite, not an editor task.
+
+## SCALE RULING — the cache ceiling consequence (owner directive 2026-09-23, commit follows)
+
+Measured at canary 9589dfc (= pushed tip). Evidence-first, numbers not adjectives.
+
+### 1. Live two-header state (production, 5 routes)
+/ , /products , /product/muji-aroma-diffuser , /journal , /sitemap.xml — ALL:
+  cache-control: no-store, no-cache, must-revalidate
+  x-hcdn-cache-status: DYNAMIC          (nothing cached, any route, any age; Age header absent)
+  x-app-rev: 9589dfc
+Prod TTFB (5 fetches, anonymous /): 133–145 ms — ~120 ms of it network+edge, ~15 ms origin render.
+
+### 2. Origin render isolated (same tree 9589dfc, local prod-copy stack, loopback, anonymous)
+home      p50 ~15 ms (15.0, 15.2, 15.3, 14.3, 16.3); first-cold ~18 ms
+/products p50 ~7  ms (7.5, 6.9, 7.2, 7.3, 7.6);                first-cold ~23 ms
+
+### 3. Capacity arithmetic (home render = 15 ms => 1 core ~66 req/s; products = 7 ms => ~143 req/s)
+ hPanel plan CPU-seconds/s | home rps | products rps | pageviews/day (home-equiv)
+ 1.0  (entry shared)      |   66     |    143       |   ~5.7M
+ 2.0  (mid shared)        |  132     |    286       |  ~11.4M
+ 0.5  (throttled moment)  |   33     |     71       |   ~2.8M
+Cross-checks: 20 products x 10k pageviews/mo = 200k/mo ~ 0.08 rps avg, 10-20x peak = 0.8-1.6 rps
+= 1-2% of one core. 10x catalogue = 20-30 rps = 30-45% of one core. Both fit WITHOUT any cache.
+JSON APIs are lighter (5-15 ms): ~2x these rps. Local numbers carry a faster CPU than the
+shared host — treat as upper bounds; even a 3x penalty leaves 20+ rps/core.
+    10x current traffic  => comfortable on the current plan (single-digit % of one core)
+   100x current traffic  => measurable but fine at current catalogue (20-40% of one core)
+100x WITH 10-50x catalogue => first real ceiling; needs the cache ON and, later, heap truth
+
+### 4. The REAL constraint is RAM, and it is cache- indifferent
+Per-request render memory ~2-5 MB (Next+React). Page-cache growth, not per-request cost,
+sets the wall: 20k products ~ 0.5-2.5 GB, 100k ~ 2.5-12 GB vs RAM UNKNOWN (owner hPanel read).
+Chunked import (10k rows/file) keeps memory bounded for population. GC pressure from
+~200 MB of live JS heap adds jitter long before the render cost does.
+   10x current traffic  => OK (few hundred MB RAM)
+  100x current traffic  => OK at current catalogue (still <1 GB)
+100x + 100k catalogue   => NO on a small shared plan; needs RAM + possibly the cache ON
+Answer to "millions of users": NO under this configuration as a steady state — not because
+rendering is slow (15 ms is fine) but because (a) one small shared Node process has finite
+RAM, (b) every request is a DYNAMIC origin hit with zero CDN absorption, and (c) the live
+launch command is UNVERIFIED — the only heap figure in the repo is ecosystem.config.cjs's
+LEGACY 200 MB cap from the dead pm2 path, kept as a dead record; the LIVE value is
+NOT VERIFIABLE FROM REPO. With the edge cache ON, anonymous HTML (the overwhelming
+share) becomes CDN-served and the origin ceiling stops being the user-facing ceiling.
+
+### 5. The fix is host-side, in this order — each with its observable change
+(0) Baseline NOW: two headers as in (1) — no-store + DYNAMIC on every route.
+(1) hPanel LiteSpeed/CDN cache for the domain: ENABLE. Observe: x-hcdn-cache-status
+    flips DYNAMIC -> HIT (or EXPIRED/MISS-then-HIT) on anonymous HTML; Age: appears and
+    climbs on repeat fetches; a second identical fetch drops latency.
+(2) hPanel cache TTL / "TTL for HTML" (LiteSpeed Cache for dynamic apps): set a finite
+    TTL (e.g. 300 s). Observe: HIT persists for TTL window; after expiry first fetch
+    shows EXPIRED/MISS then HIT again.
+(3) hcdn/LiteSpeed "honor origin Cache-Control" / cache-friendliness toggle: ENABLE.
+    Observe: our origin family (s-maxage=300, stale-while-revalidate=86400 — proven served
+    by the same binary locally) starts being honoured; still DYNAMIC until (1) is on.
+(4) If toggles are named differently on the plan, the acceptance test is invariant:
+    anonymous / twice => second response x-hcdn-cache-status: HIT. If after enabling every
+    cache toggle hcdn still stamps DYNAMIC, the plan does not expose it — that is a plan
+    limit, not a config gap; options become plan upgrade or a fronting cache tier.
+(5) NOT DONE and NOT WANTED: removing the app's no-store from middleware to make the
+    edge look better while it refuses to cache — moves a header, changes nothing.
+    The app's own policy is correct as shipped (cacheable family on anonymous public HTML,
+    no-store where personalization demands it). Sequence proof above is the demonstration:
+    same binary, two behaviours, the difference is the edge.
+PROOF THE CODE IS ALREADY RIGHT: the 406e116 controlled experiment (same commit, local
+origin emits the cacheable family; prod emits no-store) plus today's repeat: local stack at
+9589dfc anonymous / serves
+  cache-control: public, max-age=0, must-revalidate, s-maxage=300, stale-while-revalidate=86400

@@ -1067,3 +1067,9 @@ assume AUTH_SECRET rotation or the admin password change happened — both stay 
 4. /admin → Archived count on prod (P0 ground truth, 30 seconds in the browser).
 5. Content rulings: fashion nav, lifestyle entity, TASK 17b host-credential rotation, policy-page copy or retirement, TASK 15 article edit, TASK 17 slug renaming, TASK 21/22/24 sequencing.
 6. Editorial backfill of the three grandfathered articles via the live picker (Unit 5 steps).
+
+## SCALE RULING row (cache-ceiling consequence, owner directive 2026-09-23)
+- [x] Scale arithmetic as numbers: origin render p50 15 ms (home) / 7 ms (/products) isolated on the same tree (9589dfc) at loopback; capacity table by plan CPU (1 core ~66-143 rps; pageviews/day 2.8M-11.4M); 10x traffic = single-digit % of a core, 100x = 20-40% at current catalogue, 100x + 100k catalogue = first real ceiling (RAM). FINDINGS-BATCH2.md SCALE RULING section.
+- [x] Verdict stated plainly: "millions of users" = NO under this configuration as a steady state (finite shared-process RAM + zero CDN absorption while every response is DYNAMIC; render speed is NOT the problem). Heap truth: only in-repo figure is ecosystem.config.cjs LEGACY 200 MB (dead pm2 record); LIVE launch command + heap = NOT VERIFIABLE FROM REPO — owner hPanel read stands.
+- [x] Host-side fix sequence with observables per step (cache toggle -> TTL -> honor-origin; acceptance test: second anonymous fetch of / = x-hcdn-cache-status: HIT); plan-not-exposing-it is named as the honest alternative outcome. App's own no-store NOT touched (ruling 3 respected; local-vs-prod same-binary proof repeated at 9589dfc).
+- [x] OWNER-VERIFY.md section 0 added as the first reader-facing check: the two-header cache check, DYNAMIC vs HIT meaning, commit 9589dfc.
