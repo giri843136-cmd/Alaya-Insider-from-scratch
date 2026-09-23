@@ -1544,3 +1544,50 @@ wants price data, and TASK 3's fabrication quarantine forbids inventing it; (2) 
 og:title now surfaces the TASK 15 residue in share cards: the prod row's own seo_title still says
 "Honest Review" — one more reason for the owner's TASK 15 article edit.
 Suite at tip: 54/54 suites, 429 passed; tsc clean.
+
+## TASK 15 — review-claim strip, executed (owner disposition 2026-09-23, commit bb33b18, canary poll 2)
+
+Policy as ruled: emission-level only — prod rows untouched; the app never emits a claim the row
+cannot support; guard asserts it permanently. TWO-TIER (schema-audited):
+- EXPERIENTIAL ("Honest Review", "tested", "we recommend", "our verdict", "review"): NEVER
+  emittable — products has NO testing/methodology/reviewer fields, so no row can support them.
+  Stripped unconditionally, even if opinion fields are full.
+- JUDGMENT ("Worth It?", "Best X", "Buy-It-For-Life", "Ultimate", "top pick", "editor's choice"):
+  emittable ONLY with opinion basis — hasJudgmentBasis() = why_we_recommend OR buying_advice OR
+  best_for non-empty, OR (pros >= 2 AND cons >= 1), JSON-in-TEXT parsed safely.
+
+BEFORE -> AFTER (prod <title>, all 20 pages re-measured at bb33b18):
+  muji-aroma-diffuser:      "...— Honest Review | Alaya Insider"  -> "Muji Aroma Diffuser | Alaya Insider"  (STRIPPED, experiential)
+  aesop-resurrection-hand-wash: "... — Worth It?"            -> unchanged (JUDGMENT, basis verified on page)
+  le-creuset-dutch-oven:        "... — Buy-It-For-Life"      -> unchanged (JUDGMENT, basis verified)
+  away-carry-on:                "... — Best Travel Luggage"  -> unchanged (JUDGMENT, basis verified)
+  bang-olufsen-beosound-a1:     "... — Best Portable Speaker"-> unchanged (JUDGMENT, basis verified)
+  other 15 titles: neutral descriptors, unchanged.
+BASIS VERIFICATION (the decisive check): public API strips opinion fields (allow-list) so API
+probes read 0; the PAGE BODY is the proof — every probed row renders "Why We Recommend It: A
+practical, well-designed carry-on that balances durability with smart features." + "Best For:
+Frequent travelers…" + "What We Like: + Excellent build quality + Great interior organization…".
+The four surviving judgment titles are therefore BACKED by rendered opinion content — exactly the
+ruled semantics. Stripped page's og:title + twitter:title follow the sanitized <title> (proven).
+
+Guard: task15-claims.guard.test.ts 5/5 red-first (5/5 red pre-fix: no sanitizer existed).
+Cross-guard: TASK 8's og:title expectation updated to the sanitizer's site-suffix convention.
+Suite at tip: 55/55 suites, 434 passed; tsc clean.
+
+### TASK 15 CONTENT PLAN — the checklist that makes "Honest Review" defensible
+
+Schema audit: products has why_we_recommend, best_for, benefits, pros, cons, buying_advice,
+specifications — OPINION fields only. NO testing-period, methodology, or reviewer-identity fields
+exist. That is the gap; the checklist below fills it FROM THE ADMIN YOU ALREADY HAVE (custom fields
+via import or editor) — no new system.
+
+Per product, fill while importing (one pass in the CSV, or the editor after):
+[ ] test_period        — e.g. "3 weeks daily use"        (basis for "tested")
+[ ] test_method        — e.g. "compared side-by-side with X and Y in the same kitchen" (basis for methodology claims)
+[ ] reviewer_name      — who tested it                    (basis for "we recommend")
+[ ] reviewer_date      — when                             (freshness signal; prevents stale-test claims)
+[ ] verdict            — one sentence the title can quote (basis for "Honest Review: <verdict>" shape)
+Rule once populated: "Honest Review" may appear in a title ONLY when all five are non-empty for
+that row; the guard's EXPERIENTIAL tier then gates per-row instead of never.
+Import contract note: add the five columns to the sample CSV the same day the fields exist so
+the importer maps them by header name (Unit 1 contract does the rest).

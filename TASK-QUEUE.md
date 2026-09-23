@@ -1086,3 +1086,6 @@ assume AUTH_SECRET rotation or the admin password change happened — both stay 
 
 ## TASK 8 row (2026-09-23)
 - [x] TASK 8 og + og:image — DONE-VERIFIED: c278862, canary-proven (poll 2), prod-proven (product og=5/og:image=1 with real image; home og=4/og:image=0 correctly gated). Ledger "TASK 8 | PARTIAL" row above is superseded. Owner action to unlock index og:image: drop one file at public/images/og-default.jpg. MISSING per class (prod): brand logo, collection cover_image, article featured_image — populate via editor to light those share images.
+
+## TASK 15 row (2026-09-23)
+- [x] TASK 15 — DONE-VERIFIED: bb33b18, canary-proven (poll 2); BEFORE/AFTER prod lists in FINDINGS (1 experiential stripped, 4 judgment titles verified backed by rendered opinion basis, 15 neutral unchanged); guard 5/5 red-first; prod rows untouched (emission-level only). Owner content checklist for ever making "Honest Review" emittable: five basis fields per row (test_period, test_method, reviewer_name, reviewer_date, verdict) — fill from admin during import; no new system.

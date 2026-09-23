@@ -1,7 +1,9 @@
---- TASK 8 landed (2026-09-23) ---
-pushed: db9d4b2..c278862 main -> main (TASK 8 og + og:image per page)
-canary: x-app-rev c278862 (poll 2) == pushed tip
-prod proof: product og 3->5 (og:title = product, og:url = canonical, og:image = real product image,
-200-served); home og 3->4 (og.url added; og:image correctly absent until og-default.jpg exists)
-suite: 54/54 suites, 429 passed at c278862; tsc clean
-next queue items: TASK 18 (sendBeacon), TASK 26 (flat=true id leak), TASK 9 (image provenance CSV)
+--- TASK 15 landed (2026-09-23) ---
+pushed: 7300367..bb33b18 main -> main (review-claim strip, two-tier policy)
+canary: x-app-rev bb33b18 (poll 2) == pushed tip
+prod proof: 20/20 titles re-measured — "Honest Review" stripped (experiential, no basis fields
+exist); 4 judgment titles retained (opinion basis verified on-page); 15 neutral unchanged
+suite: 55/55 suites, 434 passed at bb33b18; tsc clean
+content plan: five per-row basis fields (test_period/method/reviewer/date/verdict) unlock
+"Honest Review" emittability — fill from admin during import
+next queue items: TASK 18 (sendBeacon), TASK 26 (flat=true id leak), TASK 9 (image provenance)
