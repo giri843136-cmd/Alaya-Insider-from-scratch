@@ -997,3 +997,73 @@ QUEUE ORDER AFTER 31/32: resume TASK 27 (disclosure placement + contrast —
 - [x] Collateral: compare/[slug] live filter + product detail links (guard-caught, A1 class)
 - [x] P8-4 nippies: reported — no row exists anywhere, zero references; 404 is correct; no action taken
 - [ ] P9 journal monetisation: mechanism proposed (explicit markers + related_products + guard); awaiting owner sign-off before build
+
+## CLOSING LEDGER (Unit 6, owner run order 2026-09-23, canary 547850c)
+
+One row per open item across TASK-QUEUE.md + FINDINGS-BATCH2.md. DONE-VERIFIED rows carry the canary sha
+they were verified at; OPEN rows carry the single owner action that unblocks them. Rule applied: never
+assume AUTH_SECRET rotation or the admin password change happened — both stay UNKNOWN.
+
+| Item | Where | Status | Evidence / owner action |
+|------|-------|--------|-------------------------|
+| TASK 1 public allow-list | queue | DONE-VERIFIED | live at every canary since 7c7c63d; re-proven by Unit 2 shape tests |
+| TASK 2 admin gate + lockout | queue | DONE-VERIFIED | middleware 401/302 live; claims guard in suite |
+| TASK 3 JSON-LD offers/rating dropped | queue | DONE-VERIFIED | suite green at 547850c |
+| TASK 4 commercial fields quarantined | queue | DONE-VERIFIED | display no-op + stripped projection, suite-proven |
+| TASK 5 price-claim wording | queue | DONE-VERIFIED | Batch 2 PASS B: zero commerce/guarantee claims sitewide |
+| TASK 6 link liveness | queue | OPEN | owner: nothing blocks repo-side; scheduled after 31/32 per queue order |
+| TASK 7 canonical + meta | queue | OPEN | grep today: NO alternates/canonical in public pages (only layout openGraph) |
+| TASK 8 og + og:image | queue | PARTIAL | layout.tsx carries openGraph only; per-page og absent — next session work |
+| TASK 9 image provenance CSV | queue | OPEN | blocked behind import path work now done (Units 1-2) |
+| TASK 10 breadcrumb + sitemap | queue | DONE-VERIFIED | sitemap 56 entries, guard-enforced (P8, 24bc36e); breadcrumbs render on product/category |
+| TASK 11 cache-control | queue | DONE-VERIFIED (closed) | Unit 3 (406e116): edge injects no-store; origin proven correct; FINDINGS §1253 |
+| TASK 12 internal links | queue | DONE-VERIFIED | A1 closed by P5 d071c94 + orphan census (20/20 linked, 0 orphans) |
+| TASK 13 thin-content guard | queue | DONE-VERIFIED | archive-server-render.guard + P8 sitemap guard + P9 render net |
+| TASK 14 product template v2 | queue | OPEN | no owner action; queue order |
+| TASK 15 Honest Review overclaims | queue | OPEN (prod residue) | prod article title still "Honest Review: Aesop Skincare Range" (seeded copy); repo grep: only seed/populate scripts + seo_title literal remain in code paths. Owner: edit the article (editor) or rule on reseed |
+| TASK 16 journal affiliate depth | queue | DONE-VERIFIED | P9 (403af03): picker, markers, related block, publish gate; 3 grandfathered |
+| TASK 17 slug year fix | queue | OPEN | data-dependent (slugs in prod); owner ruling on renaming live URLs |
+| TASK 17b credential rotation (price-workflow host) | queue | OPEN | owner: rotate/decommission that host's creds (ASK_ME on record) |
+| TASK 18 sendBeacon click tracking | queue | OPEN | grep today: zero sendBeacon in src; /api/clicks exists; queue order |
+| TASK 19 static + ISR | queue | OPEN | NOTE: TASK 11 verdict shows edge forces no-store — ISR value is capped until owner flips the hPanel cache toggle; sequence AFTER that toggle |
+| TASK 20 performance | queue | OPEN | heap ceiling input still missing (owner hPanel read) |
+| TASK 21 50k headroom test | queue | OPEN | depends on import ceilings measured Unit 1 (100k = chunked protocol needed) |
+| TASK 22 creators-api hardening | queue | OPEN | stays PRICE_ENRICHMENT_ENABLED off; TASK 32 first |
+| TASK 23 GSC/Bing runbook | queue | OPEN | sitemap 56 + robots now stable — unblocked, queue order |
+| TASK 24 revenue report | queue | OPEN | needs click data (TASK 18) |
+| TASK 25 deploy docs | queue | DONE-VERIFIED | RUNBOOK rewritten to hPanel truth (Unit 4, 1c531b2) |
+| TASK 26 drop id from public /api/categories | queue | OPEN | flat=true still leaks id/parent_id/sort_order (verified in prod response today); admin tree consumes it — gated variant needed when landing |
+| TASK 27 disclosure contrast + adjacency | queue | DONE-VERIFIED | footer: Associate sentence text-white ~13.8:1 (read this session); per-CTA adjacency on wip branch landed earlier; /25 residue on non-regulatory lines only |
+| TASK 28/28b/28d VPS path | queue | DONE (cancelled) | dead record kept; guards in suite |
+| TASK 30 password change | queue | DONE-VERIFIED (feature) | feature live + tested; the owner ACT of changing the password is OPEN below |
+| TASK 31 DB durability | queue | PARTIAL | policy+routes+tests shipped; snapshot never runs because SNAPSHOT_DIR unset. Owner: set SNAPSHOT_DIR in hPanel to a writable path outside app root; then verify /api/admin/snapshots lists a fresh file after next snapshot |
+| TASK 32 price-refresh wiring | queue | OPEN | owner: set CREATORS_* + CRON_SECRET env names in hPanel (values never shared with agent) |
+| POLICY PAGES (terms/returns/shipping) | queue | OPEN | owner: supply copy or retire paths; links exist nowhere; 404 by absence |
+| DECISIONS 3+4 /admin discriminator poll | queue | CLOSED-OBSOLETE | canary (x-app-rev) now dates every build per-deploy; poll purpose superseded |
+| BRAND BUG steps 3-4 | queue | DONE-VERIFIED | d579280 + 2411663; persistent-toast guard green; hero silent-failure class closed by P1/P2 |
+| P0 archive-and-vanish | FINDINGS §952 | DONE-VERIFIED (code) | 3f32e22; prod row-count ground truth still OPEN (owner /admin Archived read) |
+| P0 PROD CENSUS (how many soft-deleted on PROD) | FINDINGS §1039 | OPEN | owner: download alaya.db + -wal + -shm → node scripts/prod-db-audit.js <file> → paste output. THE remaining UNVERIFIED-FROM-REPO claim |
+| P1 hero partial-PUT | FINDINGS §952 | DONE-VERIFIED | 92250f1; byte-identity + status-refusal tests in suite |
+| P2 res.ok chokepoint + logout kill | FINDINGS §952 | DONE-VERIFIED | e72034d; logout verified by gated re-request with old token |
+| P3 500→400 class + JSON-only | FINDINGS §952 | DONE-VERIFIED | 50e3b84; shape guard in suite |
+| P4 import quartet | FINDINGS §952 | DONE-VERIFIED | 261e7e9; Unit 2 (1719ee8) superseded http-image warn → refuse, named |
+| P5 /products server-render | FINDINGS §952 | DONE-VERIFIED | d071c94; owner re-measured: 20 hrefs server-side |
+| Archive generalisation | FINDINGS §1049 | DONE-VERIFIED | guard 23/23; routes measured identical pre/post (products was the outlier) |
+| Brand pages measurement | FINDINGS §1133 | DONE-VERIFIED | owner's 5 numbers reproduced; nippies = no entity (P8-4) |
+| P8 sitemap coverage | FINDINGS §1192 | DONE-VERIFIED | 24bc36e; 51→56, owner arithmetic confirmed live twice |
+| P9 journal monetisation | FINDINGS §1234 | DONE-VERIFIED | 403af03; publish gate primary, render net, 3 grandfathered named |
+| CSV upload (Unit 1) | FINDINGS Units | DONE-VERIFIED | 1026916; BOM/CRLF proven, per-row outcomes, failures-as-CSV, 100k = chunked protocol named |
+| Import security boundary (Unit 2) | FINDINGS Units | DONE-VERIFIED | 1719ee8; field×policy×test table in FINDINGS; hijack refused; JSON-LD sanitizer |
+| Unit 4 angle F | FINDINGS §1274 | DONE-VERIFIED | middleware cost measured 5.17→5.97ms @1→100 users (~12ms @100x); snapshots: none since Sep 5 observable; RUNBOOK pm2/VPS lines rewritten |
+| Unit 5 content decisions | FINDINGS §1288 | REPORTED | owner rules: fashion populate-or-nav-remove; lifestyle populate-or-delete; backfill steps named per article |
+| WAVE 0.4 admin credential acts | queue Notes | OPEN | owner: rotate AUTH_SECRET in hPanel + change admin password. Status per standing rule: UNKNOWN — no probe may be presented as evidence |
+| HISTORY support request | queue §SCRUB | CLOSED-UNNECESSARY | repo private blinds anonymous raw for every ref; owner ruling on record |
+| 0.5 Step-10 sweep residue | queue WAVE 0.5 | DONE-VERIFIED except TASK 26 | all named leaks gated in WAVE 0.5b; flat=true id leak tracked as TASK 26 above |
+
+### OWED BY OWNER (complete list, blocking nothing executed above)
+1. PROD DB ground truth: download data/alaya.db + -wal + -shm together → `node scripts/prod-db-audit.js <file>` → paste output (closes the last UNVERIFIED-FROM-REPO claim).
+2. hPanel reads: startup command + heap ceiling; cache/CDN toggle (unlocks TASK 19 sequencing); SNAPSHOT_DIR env; CREATORS_*/CRON_SECRET env names.
+3. AUTH_SECRET rotation + admin password change — status UNKNOWN, never assumed.
+4. /admin → Archived count on prod (P0 ground truth, 30 seconds in the browser).
+5. Content rulings: fashion nav, lifestyle entity, TASK 17b host-credential rotation, policy-page copy or retirement, TASK 15 article edit, TASK 17 slug renaming, TASK 21/22/24 sequencing.
+6. Editorial backfill of the three grandfathered articles via the live picker (Unit 5 steps).

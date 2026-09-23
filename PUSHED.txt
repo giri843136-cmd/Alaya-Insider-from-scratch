@@ -1,4 +1,10 @@
---- P9 executed (2026-09-23) ---
-P9 code commit: 403af03 — publish-time gate (422 names unresolvable slugs; zero-reference refusal), [product:slug] picker + server-side transform, related_products block; render guard = second net. Red: Expected 422, Received 200 (9/9 red -> 9/9 green). Three pre-P9 articles untouched = GRANDFATHERED EXCEPTION (named in FINDINGS-BATCH2.md).
-scripts/prod-db-audit.js shipped: read-only owner-side ground-truth audit (WAL-sidecar aware); validated against the local snapshot.
-suite at 403af03: 50/50 suites, 397 passed; tsc clean; build marker rewritten.
+--- owner run order complete (2026-09-23): Units 1-6 ---
+pushed: 1c531b2..PUSHED main -> main (this commit = Unit 6 closing ledger)
+unit shas: Unit 1 CSV upload 1026916 | Unit 2 import security 1719ee8
+           Unit 3 TASK 11 closed 406e116 | Unit 4 angle F + RUNBOOK 1c531b2
+           Unit 5 content decisions 547850c | Unit 6 ledger + OWNER-VERIFY = this commit
+suite: 52 suites / 418 passed at 1719ee8 (last code change); docs-only since; re-proven at this tip below
+canary: each unit x-app-rev == pushed tip before the next started (poll <=4)
+ledger: TASK-QUEUE.md "CLOSING LEDGER" (one row per open item) + OWNER-VERIFY.md (browser-only checks)
+owner actions outstanding: prod DB audit run, hPanel reads (heap/cache/SNAPSHOT_DIR/env names),
+AUTH_SECRET rotation + password change (status UNKNOWN), /admin Archived count, content rulings
