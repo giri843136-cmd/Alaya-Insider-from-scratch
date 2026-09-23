@@ -4,9 +4,9 @@ import getDb from '@/lib/db';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
 
 export const revalidate = 300; // Cache categories listing 5 minutes
-import { canonicalMeta } from '@/lib/seo';
+import { canonicalMeta, ogMeta } from '@/lib/seo';
 
-export const metadata = { title: 'Categories — Alaya Insider', ...canonicalMeta('/categories') };
+export const metadata = { title: 'Categories — Alaya Insider', ...canonicalMeta('/categories'), ...ogMeta({ path: '/categories', title: 'Categories — Alaya Insider', description: 'Browse the Alaya Insider category tree.' }) };
 
 export default function CategoriesPage() {
   ensureDbReady();

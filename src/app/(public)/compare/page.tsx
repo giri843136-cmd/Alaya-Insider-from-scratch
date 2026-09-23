@@ -2,7 +2,7 @@ import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
 import Link from 'next/link';
-import { canonicalMeta } from '@/lib/seo';
+import { canonicalMeta, ogMeta } from '@/lib/seo';
 import type { Metadata } from 'next';
 
 // Always-current listing: the [slug] page is force-dynamic for geo reasons;
@@ -14,6 +14,7 @@ export const metadata: Metadata = {
   title: 'Comparisons — Alaya Insider',
   description: 'Every side-by-side product comparison published on Alaya Insider.',
   ...canonicalMeta('/compare'),
+  ...ogMeta({ path: '/compare', title: 'Comparisons — Alaya Insider', description: 'Every side-by-side product comparison published on Alaya Insider.' }),
 };
 
 export default function CompareIndexPage() {

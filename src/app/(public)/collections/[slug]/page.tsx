@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import { headers } from 'next/headers';
-import { canonicalMeta } from '@/lib/seo';
+import { canonicalMeta, ogMeta } from '@/lib/seo';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
@@ -23,6 +23,12 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     title: `${collection.name} — Alaya Insider`,
     description: collection.description || `Curated ${collection.name} picks on Alaya Insider.`,
     ...canonicalMeta(`/collections/${slug}`),
+    ...ogMeta({
+      path: `/collections/${slug}`,
+      title: `${collection.name} — Alaya Insider`,
+      description: collection.description || `Curated ${collection.name} picks on Alaya Insider.`,
+      rowImage: collection.cover_image,
+    }),
   };
 }
 

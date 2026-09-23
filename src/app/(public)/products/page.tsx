@@ -3,11 +3,11 @@ import ProductCard from '@/components/public/ProductCard';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
 import { FiltersSidebar, SortSelect } from './ProductsControls';
 import { getProductsPageData, getFilterFacets } from '@/lib/products-page-data';
-import { canonicalMeta } from '@/lib/seo';
+import { canonicalMeta, ogMeta } from '@/lib/seo';
 
-// TASK 7: the catalogue self-canonicalizes to the path-only URL — query variants
-// (?search=, ?sort=, ?category=) are crawl variants, never canonical.
-export const metadata = { ...canonicalMeta('/products') };
+// TASK 7+8: the catalogue self-canonicalizes to the path-only URL — query variants
+// (?search=, ?sort=, ?category=) are crawl variants, never canonical. og mirrors it.
+export const metadata = { ...canonicalMeta('/products'), ...ogMeta({ path: '/products', title: 'Products — Alaya Insider', description: 'Every curated product on Alaya Insider, filterable by category and brand.' }) };
 
 // P5 (owner ruling 2026-09-22): this page is a SERVER COMPONENT.
 //

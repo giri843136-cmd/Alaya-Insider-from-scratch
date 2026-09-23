@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
-import { canonicalMeta } from '@/lib/seo';
+import { canonicalMeta, ogMeta } from '@/lib/seo';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { renderArticleMarkers, parseRelatedProducts } from '@/lib/article-product-references';
@@ -19,6 +19,13 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     title: article.seo_title || `${article.title} — Alaya Insider`,
     description: article.seo_description || article.excerpt,
     ...canonicalMeta(`/journal/${slug}`),
+    ...ogMeta({
+      path: `/journal/${slug}`,
+      title: article.seo_title || `${article.title} — Alaya Insider`,
+      description: article.seo_description || article.excerpt,
+      type: 'article',
+      rowImage: article.featured_image,
+    }),
   };
 }
 

@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
-import { canonicalMeta } from '@/lib/seo';
+import { canonicalMeta, ogMeta } from '@/lib/seo';
 import { headers } from 'next/headers';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
@@ -20,10 +20,28 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const comparison = getDb().prepare('SELECT * FROM comparisons WHERE slug = ?').get(slug) as any;
   if (!comparison) return { title: 'Comparison Not Found' };
+  // og:image = first LIVE member's primary_image (parsed from product_ids JSON;
+  // dead/draft members never supply the share image).
+  let cmpImage: string | null = null;
+  try {
+    const ids: string[] = JSON.parse(comparison.product_ids || '[]');
+    for (const id of ids) {
+      const row = getDb()
+        .prepare("SELECT primary_image FROM products WHERE id = ? AND status = 'published' AND deleted_at IS NULL")
+        .get(id) as any;
+      if (row && row.primary_image) { cmpImage = row.primary_image; break; }
+    }
+  } catch { /* malformed product_ids -> no image, never invented */ }
   return {
     title: `${comparison.title} — Alaya Insider`,
     description: comparison.description || `Side-by-side: ${comparison.title}.`,
     ...canonicalMeta(`/compare/${slug}`),
+    ...ogMeta({
+      path: `/compare/${slug}`,
+      title: `${comparison.title} — Alaya Insider`,
+      description: comparison.description || `Side-by-side: ${comparison.title}.`,
+      rowImage: cmpImage,
+    }),
   };
 }
 

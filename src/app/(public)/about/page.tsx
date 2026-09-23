@@ -1,9 +1,9 @@
 import Link from 'next/link';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
 
-import { canonicalMeta } from '@/lib/seo';
+import { canonicalMeta, ogMeta } from '@/lib/seo';
 
-export const metadata = { title: 'About — Alaya Insider', ...canonicalMeta('/about') };
+export const metadata = { title: 'About — Alaya Insider', ...canonicalMeta('/about'), ...ogMeta({ path: '/about', title: 'About — Alaya Insider', description: 'What Alaya Insider is and how it earns.' }) };
 
 export default function AboutPage() {
   return (

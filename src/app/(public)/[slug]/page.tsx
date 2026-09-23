@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation';
-import { canonicalMeta } from '@/lib/seo';
+import { canonicalMeta, ogMeta } from '@/lib/seo';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
@@ -19,6 +19,11 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     title: page.seo_title || `${page.title} — Alaya Insider`,
     description: page.seo_description || undefined,
     ...canonicalMeta(`/${slug}`),
+    ...ogMeta({
+      path: `/${slug}`,
+      title: page.seo_title || `${page.title} — Alaya Insider`,
+      description: page.seo_description,
+    }),
   };
 }
 

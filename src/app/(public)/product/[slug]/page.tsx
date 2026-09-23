@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import { headers } from 'next/headers';
-import { canonicalMeta } from '@/lib/seo';
+import { canonicalMeta, ogMeta } from '@/lib/seo';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
@@ -81,6 +81,12 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     title: p.seo_title || `${p.name} — Alaya Insider`,
     description: p.seo_description || p.short_description,
     ...canonicalMeta(`/product/${slug}`),
+    ...ogMeta({
+      path: `/product/${slug}`,
+      title: p.seo_title || `${p.name} — Alaya Insider`,
+      description: p.seo_description || p.short_description,
+      rowImage: p.primary_image,
+    }),
   };
 }
 

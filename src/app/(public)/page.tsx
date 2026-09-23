@@ -6,10 +6,12 @@ import ProductCard from '@/components/public/ProductCard';
 import NewsletterBox from '@/components/public/NewsletterBox';
 import HeroCarousel from '@/components/public/HeroCarousel';
 import CategoryShowcase from '@/components/public/CategoryShowcase';
-import { canonicalMeta } from '@/lib/seo';
+import { canonicalMeta, ogMeta } from '@/lib/seo';
 
-// TASK 7: home self-canonicalizes; title/description inherit from the root layout.
-export const metadata = { ...canonicalMeta('/') };
+// TASK 7+8: home self-canonicalizes; og.url mirrors it and og.title is the full
+// site identity (not the bare name). og:image = site default IFF the owner
+// supplies public/images/og-default.jpg (ogMeta handles both states).
+export const metadata = { ...canonicalMeta('/'), ...ogMeta({ path: '/', title: 'Alaya Insider — Better Products. Better Choices.' }) };
 import { enrichProductsWithLivePrice } from '@/lib/amazon-price';
 import { resolveVisitorStore } from '@/lib/geo';
 
