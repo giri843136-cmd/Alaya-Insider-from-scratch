@@ -1284,3 +1284,61 @@ At 100x users the per-request cost remains sub-microsecond — negligible agains
 **2. Snapshots: NONE have run.** Last observable backup anywhere: `data/backups/alaya-amazonlinks-admin-20260905072859.db` (Sep 5) — dormant since, matching the owner's statement. The in-app snapshot system (GET/POST /api/admin/snapshots, SNAPSHOT_DIR policy-guarded) exists but has never produced a file (no snapshot-named files exist in the observable tree). pm2/cron do not exist on this host, so nothing schedules backup-db.sh. NOT VERIFIABLE FROM REPO: whether hPanel offers a scheduled job — OWNER ACTION. Fallback that requires no scheduler: POST /api/admin/snapshots (manual, in-app, policy-guarded), observable by re-listing the snapshots endpoint.
 
 **3. RUNBOOK stale pm2/VPS passages rewritten to platform truth (this commit):** GeoLite2 restart step, both login-lockout node commands (marked not-executable on this host; usable against a downloaded copy), DEBUG_IP toggle (hPanel + redeploy instead of pm2), AUTH_SECRET rotation (host env config + redeploy; canary is the proof), external-env symlink block (marked not-executable here). scripts/ untouched — nothing deleted.
+
+## Unit 5 — content decisions (REPORTED, not fixed — owner owns these)
+
+Measured against PRODUCTION 2026-09-23, canary 1c531b2 (categories API + nav/footer source + status probes).
+Count arithmetic: top-level product_counts (0+9+4+3+4+0)=20 = published products exactly. (Parents include
+children; summing all 48 rows = 40 = double-count. Per-subcategory: kitchen 5, living-room 0, bedroom 1,
+decor 2, lighting 1, organization 0, furniture 0; skincare 4, makeup 0, haircare 0, body-care 0, fragrance 0,
+beauty-tools 0, beauty-wellness 0; headphones 0, smart-home 0, computers 0, phone-accessories 0, wearables 0,
+home-tech 0, audio 3; luggage 1, carry-on 0, travel-bags 0, travel-accessories 3, packing 0, travel-tech 0,
+weekend-essentials 0; all 8 fashion children 0; all 8 lifestyle children 0.)
+
+### Top-level categories with zero published products
+
+| slug | published | in header nav | in footer | sitemap | page status | seo copy | featured |
+|------|-----------|---------------|-----------|---------|-------------|----------|----------|
+| fashion | 0 | YES (navLinks[1]) | YES (Discover) | excluded (P8) | 200, honest empty state | written | 1 |
+| lifestyle | 0 | NO | NO | excluded (P8) | 200, honest empty state | written | 0 |
+
+RECOMMENDATIONS (owner decides; nothing edited):
+- **fashion — populate, or remove from navigation.** It is the only empty category a visitor can reach in
+  one click (header + footer), and the click ends in an empty page — the exact trust defect class this
+  project has been eliminating. The written SEO copy + featured=1 say populate was the intent; if fashion
+  content is genuinely near-term, populate via the import path (Unit 1 contract). If not near-term, remove
+  the two nav links and leave the row + page live.
+- **lifestyle — populate or remove the entity.** No nav presence anywhere, featured=0: an invisible
+  pillar with 8 designed children. Least-work coherent option is leave-as-is (no nav, no sitemap, 200 by
+  URL); but a designed 8-child taxonomy with zero rows is a half-finished entity — same class as the old
+  nippies finding. Either import into it or delete the tree.
+
+### Brands with zero published products
+
+NONE on production. All 5 prod brands carry published products (muji 6, aesop 4, le-creuset 4, away 3,
+bang-olufsen 3). The zero-product brand case exists only in the local snapshot (puma, local-only, never
+reached prod) and in the guard's fixture seeds. Nothing to decide on prod.
+
+### Article backfill path (owner does this; the picker is live at canary 1c531b2)
+
+The three grandfathered articles (FINDINGS-BATCH2.md GRANDFATHERED EXCEPTION):
+1. best-kitchen-essentials-2024 → /admin/articles/<id>
+2. aesop-skincare-review       → /admin/articles/<id>
+3. smart-home-products-2024    → /admin/articles/<id>
+
+Exact in-editor steps, per article:
+1. Admin → Articles → open the article.
+2. In the body textarea, place the cursor where the link belongs.
+3. In the product picker: search by product name (catalogue search, live results) →
+   **Insert link** drops `[product:slug]` at the cursor; **Add to related** adds it to
+   related_products, which renders the "Products referenced in this article" block.
+4. Save. On publish the P9 gate resolves every marker/related entry/existing /product/ link against live
+   published rows — a bad or dead reference is refused with 422 naming the slug, at the editor, not days later.
+5. The render transform turns markers into inline product links server-side on the public page.
+
+Catalogue fit per article (facts, not prescriptions):
+- best-kitchen-essentials-2024 → 5 kitchen products exist. Fits.
+- aesop-skincare-review → 4 aesop products exist. Fits.
+- smart-home-products-2024 → the catalogue has ZERO smart-home products (smart-home count 0; electronics is
+  3 audio items). MISSING: no correct product to link until the catalogue gap is filled. Populating the
+  smart-home category (or re-slugging the article) is a prerequisite, not an editor task.
