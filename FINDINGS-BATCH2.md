@@ -1472,6 +1472,15 @@ the same path:
 
     Cache-Control: public, max-age=31536000, immutable
 
+The origin header above is verifiable on request. This is a report of an edge-side rewrite,
+not a missing origin header: the origin emits the cacheable policy, and the response actually
+delivered to visitors differs from it. The success test throughout this ticket is a second
+fetch of the same URL returning x-hcdn-cache-status: HIT with an Age header.
+
+The same rewrite is visible on /robots.txt and /favicon.ico — both are served the identical
+no-store Cache-Control with x-hcdn-cache-status: MISS on every fetch, no Age header — so this
+cannot be dismissed as a single-asset oddity.
+
 The origin marks this immutable, content-hashed asset cacheable for one year; hcdn rewrites
 that to no-store, and a no-store response cannot be stored — so every request is a MISS back
 to origin instead of a HIT.
