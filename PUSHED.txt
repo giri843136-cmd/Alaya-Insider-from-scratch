@@ -1,10 +1,6 @@
---- owner run order complete (2026-09-23): Units 1-6 ---
-pushed: 1c531b2..PUSHED main -> main (this commit = Unit 6 closing ledger)
-unit shas: Unit 1 CSV upload 1026916 | Unit 2 import security 1719ee8
-           Unit 3 TASK 11 closed 406e116 | Unit 4 angle F + RUNBOOK 1c531b2
-           Unit 5 content decisions 547850c | Unit 6 ledger + OWNER-VERIFY = this commit
-suite: 52 suites / 418 passed at 1719ee8 (last code change); docs-only since; re-proven at this tip below
-canary: each unit x-app-rev == pushed tip before the next started (poll <=4)
-ledger: TASK-QUEUE.md "CLOSING LEDGER" (one row per open item) + OWNER-VERIFY.md (browser-only checks)
-owner actions outstanding: prod DB audit run, hPanel reads (heap/cache/SNAPSHOT_DIR/env names),
-AUTH_SECRET rotation + password change (status UNKNOWN), /admin Archived count, content rulings
+--- TASK 7 landed (2026-09-23) ---
+pushed: 97c7591..eb4e07a main -> main (TASK 7 canonical + meta)
+canary: x-app-rev eb4e07a (poll 3) == pushed tip
+prod proof: 9 routes serve self-canonicals incl. query-variant collapse (?search -> path-only)
+suite: 53/53 suites, 423 passed at eb4e07a; tsc clean; build marker re-stamped at HEAD
+next queue items: TASK 8 (og + og:image, per-page), TASK 18 (sendBeacon), TASK 26 (flat=true id leak)

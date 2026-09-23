@@ -58,5 +58,6 @@ Network tab → click the request → Response Headers.
 
 ## Ledger anchors
 
+- **Canonical check (TASK 7, proves `eb4e07a`)**: view-source on `/products` → `<link rel="canonical" href="https://alayainsider.com/products"/>` present. Then open `/products?search=Aesop` → the canonical must STILL read `.../products` (query variants collapse — that is the rule working). Spot-check `/brand/muji` and one journal article the same way.
 - `TASK-QUEUE.md` → "## CLOSING LEDGER (Unit 6 …)" — every open item with status + owner action.
 - `FINDINGS-BATCH2.md` → Unit sections 1–5 + "GRANDFATHERED EXCEPTION" + "THE GROUND-TRUTH COMMAND".

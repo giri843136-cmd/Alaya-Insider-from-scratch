@@ -1080,3 +1080,6 @@ assume AUTH_SECRET rotation or the admin password change happened — both stay 
 - [x] Verdict: remaining blocker is ONE edge behaviour (hcdn Cache-Control rewrite). "Honor origin" is demonstrably not honoured. Owner next: find the server-level setting that stops the rewrite and re-run the acceptance test, or accept plan limit (upgrade / fronting cache tier). No repo-side change remains; middleware untouched per ruling 3.
 
 - [x] PLAN LIMIT SETTLED (owner ruling 2026-09-23): the hcdn Cache-Control rewrite is closed as a plan-level behaviour — no repo work remains, app policy proven correct same-binary twice. Handoff: paste-ready support ticket recorded verbatim in FINDINGS-BATCH2.md (PLAN LIMIT section). Re-open ONLY on vendor response: re-run the two-fetch acceptance test from OWNER-VERIFY.md section 0.
+
+## TASK 7 row (2026-09-23)
+- [x] TASK 7 canonical + meta — DONE-VERIFIED: eb4e07a, canary-proven (poll 3), prod-proven on 9 routes incl. query-variant collapse; guard canonical-meta.guard.test.ts 5/5 red-first. Ledger "TASK 7 | OPEN" row above is superseded by this line.

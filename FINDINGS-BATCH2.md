@@ -1493,3 +1493,24 @@ rule) forcing this rewrite on our domain?
 
 Ask: apply the smallest change you can that makes static assets storable — success test: a
 second fetch of the URL above returns x-hcdn-cache-status: HIT with an Age header.
+
+## TASK 7 — canonical + meta (executed 2026-09-23, commit eb4e07a, canary-proven poll 3)
+
+RED (pre-fix tree): guard 3/5 failed — "Could not locate module @/app/(public)/" for every
+metadata-less page (proving nothing exported metadata), "MISSING CARRIER", and the canonical-gap
+message naming every static page. Contract: shared src/lib/seo.ts (base URL = sitemap's rule:
+NEXT_PUBLIC_SITE_URL || prod domain); every indexable public page emits
+alternates.canonical = its own path-only URL; query strings never canonical; client-component
+routes (contact, search) take metadata from server layout carriers; root layout gains
+metadataBase. Guard: canonical-meta.guard.test.ts 5/5 (incl. variant-collapse unit tests).
+
+PROD PROOF (x-app-rev eb4e07a):
+  /                              -> <link rel="canonical" href="https://alayainsider.com"/>
+  /products                      -> .../products
+  /product/muji-aroma-diffuser   -> .../product/muji-aroma-diffuser
+  /brand/muji                    -> .../brand/muji
+  /category/beauty/skincare      -> .../category/beauty/skincare
+  /journal/aesop-skincare-review -> .../journal/aesop-skincare-review
+  /products?search=Aesop&sort=price_asc -> .../products   (variant collapse LIVE)
+  /contact, /search              -> self (via layout carriers)
+Suite at tip: 53/53 suites, 423 passed; tsc clean.
