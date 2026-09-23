@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import { canonicalMeta } from '@/lib/seo';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
@@ -14,7 +15,11 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   ensureDbReady();
   const page = getDb().prepare('SELECT * FROM pages WHERE slug = ?').get(slug) as any;
   if (!page) return { title: 'Page Not Found' };
-  return { title: page.seo_title || `${page.title} — Alaya Insider` };
+  return {
+    title: page.seo_title || `${page.title} — Alaya Insider`,
+    description: page.seo_description || undefined,
+    ...canonicalMeta(`/${slug}`),
+  };
 }
 
 export default async function LegalPage({ params }: { params: Promise<{ slug: string }> }) {

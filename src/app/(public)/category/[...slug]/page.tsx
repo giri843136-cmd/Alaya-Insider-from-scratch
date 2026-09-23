@@ -1,5 +1,6 @@
 import { notFound, redirect } from 'next/navigation';
 import Link from 'next/link';
+import { canonicalMeta } from '@/lib/seo';
 import { headers } from 'next/headers';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
@@ -74,6 +75,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return {
     title: cat.seo_title || `${cat.name} — Alaya Insider`,
     description: cat.seo_description || cat.description || `Discover curated ${cat.name.toLowerCase()} picks on Alaya Insider.`,
+    ...canonicalMeta(`/category/${slug.join('/')}`),
     ...(isThin ? { robots: { index: false, follow: true } } : {}),
   };
 }

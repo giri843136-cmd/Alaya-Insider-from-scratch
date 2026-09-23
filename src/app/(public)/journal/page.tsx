@@ -5,7 +5,9 @@ import Breadcrumbs from '@/components/public/Breadcrumbs';
 import NewsletterBox from '@/components/public/NewsletterBox';
 
 export const revalidate = 120; // Cache journal listing 2 minutes
-export const metadata = { title: 'Journal — Alaya Insider', description: 'Buying guides, reviews, and product recommendations.' };
+import { canonicalMeta } from '@/lib/seo';
+
+export const metadata = { title: 'Journal — Alaya Insider', description: 'Buying guides, reviews, and product recommendations.', ...canonicalMeta('/journal') };
 
 export default function JournalPage() {
   ensureDbReady();

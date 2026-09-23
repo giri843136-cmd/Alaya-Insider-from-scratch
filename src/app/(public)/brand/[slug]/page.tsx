@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import { headers } from 'next/headers';
+import { canonicalMeta } from '@/lib/seo';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
@@ -9,6 +10,21 @@ import { resolveVisitorStore } from '@/lib/geo';
 
 // Geo-aware rendering (visitor store) requires per-request evaluation.
 export const dynamic = 'force-dynamic';
+
+// TASK 7: brand/[slug] had NO metadata pre-fix. Title/description mirror the
+// page's own row; canonical is the page's own URL. Returns only for real rows —
+// unknown slugs fall through to notFound() in the page body (a 404 needs no head).
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
+  ensureDbReady();
+  const { slug } = await params;
+  const brand = getDb().prepare('SELECT * FROM brands WHERE slug = ?').get(slug) as any;
+  if (!brand) return { title: 'Brand Not Found' };
+  return {
+    title: `${brand.name} — Alaya Insider`,
+    description: brand.description || `Curated ${brand.name} picks on Alaya Insider.`,
+    ...canonicalMeta(`/brand/${slug}`),
+  };
+}
 
 export default async function BrandPage({ params }: { params: Promise<{ slug: string }> }) {
   ensureDbReady();

@@ -7,6 +7,9 @@ import { getOneLinkSrcs } from '@/lib/onelink-server';
 const GA_ID = process.env.NEXT_PUBLIC_ANALYTICS_ID;
 
 export const metadata: Metadata = {
+  // TASK 7: metadataBase lets Next resolve every relative og/canonical URL on
+  // every page — without it, alternates.canonical paths cannot be absolutized.
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://alayainsider.com'),
   title: "Alaya Insider — Better Products. Better Choices.",
   description: "Curated products, honest comparisons, and practical recommendations to help you buy with confidence.",
   openGraph: {

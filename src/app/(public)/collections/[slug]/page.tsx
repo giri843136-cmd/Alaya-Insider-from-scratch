@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import { headers } from 'next/headers';
+import { canonicalMeta } from '@/lib/seo';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
@@ -9,6 +10,21 @@ import { resolveVisitorStore } from '@/lib/geo';
 
 // Geo-aware rendering (visitor store) requires per-request evaluation.
 export const dynamic = 'force-dynamic';
+
+// TASK 7: collections/[slug] had NO metadata pre-fix.
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
+  ensureDbReady();
+  const { slug } = await params;
+  const collection = getDb()
+    .prepare('SELECT * FROM collections WHERE slug = ? AND is_active = 1')
+    .get(slug) as any;
+  if (!collection) return { title: 'Collection Not Found' };
+  return {
+    title: `${collection.name} — Alaya Insider`,
+    description: collection.description || `Curated ${collection.name} picks on Alaya Insider.`,
+    ...canonicalMeta(`/collections/${slug}`),
+  };
+}
 
 export default async function CollectionPage({ params }: { params: Promise<{ slug: string }> }) {
   ensureDbReady();

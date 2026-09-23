@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
+import { canonicalMeta } from '@/lib/seo';
 import { headers } from 'next/headers';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
@@ -11,6 +12,20 @@ import { resolveVisitorStore } from '@/lib/geo';
 
 // Geo-aware rendering (visitor store) requires per-request evaluation.
 export const dynamic = 'force-dynamic';
+
+// TASK 7: compare/[slug] had NO metadata pre-fix. Mirrors the page's own query
+// (slug lookup; live-filtered member count needs >= 2 to render a comparison).
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
+  ensureDbReady();
+  const { slug } = await params;
+  const comparison = getDb().prepare('SELECT * FROM comparisons WHERE slug = ?').get(slug) as any;
+  if (!comparison) return { title: 'Comparison Not Found' };
+  return {
+    title: `${comparison.title} — Alaya Insider`,
+    description: comparison.description || `Side-by-side: ${comparison.title}.`,
+    ...canonicalMeta(`/compare/${slug}`),
+  };
+}
 
 // Direct Amazon anchor (never routed through /go/ —
 // affiliate URLs stay direct, tagged and uncloaked).

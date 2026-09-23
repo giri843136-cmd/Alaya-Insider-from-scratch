@@ -4,7 +4,9 @@ import getDb from '@/lib/db';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
 
 export const revalidate = 300; // Cache collections listing 5 minutes
-export const metadata = { title: 'Collections — Alaya Insider' };
+import { canonicalMeta } from '@/lib/seo';
+
+export const metadata = { title: 'Collections — Alaya Insider', ...canonicalMeta('/collections') };
 
 export default function CollectionsPage() {
   ensureDbReady();

@@ -6,6 +6,10 @@ import ProductCard from '@/components/public/ProductCard';
 import NewsletterBox from '@/components/public/NewsletterBox';
 import HeroCarousel from '@/components/public/HeroCarousel';
 import CategoryShowcase from '@/components/public/CategoryShowcase';
+import { canonicalMeta } from '@/lib/seo';
+
+// TASK 7: home self-canonicalizes; title/description inherit from the root layout.
+export const metadata = { ...canonicalMeta('/') };
 import { enrichProductsWithLivePrice } from '@/lib/amazon-price';
 import { resolveVisitorStore } from '@/lib/geo';
 
