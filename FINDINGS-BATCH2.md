@@ -1249,3 +1249,24 @@ The three articles published before P9 — `best-kitchen-essentials-2024`, `aeso
 node scripts/prod-db-audit.js <path-to-downloaded-alaya.db>
 ```
 Its output, pasted back, replaces every UNVERIFIED-FROM-REPO prod claim.
+
+## TASK 11 — CLOSED (Unit 3, owner ruling 2026-09-23): anonymous no-store is injected by the host edge, not by our code
+
+**Verdict: "the edge injects it and no code change can remove it."** End of a four-week investigation.
+
+Evidence (headers read this run, raw):
+```
+PRODUCTION (x-app-rev: 1719ee8), anonymous, no cookies:
+  /                cache-control: no-store, no-cache, must-revalidate
+  /products        cache-control: no-store, no-cache, must-revalidate
+  /product/…       cache-control: no-store, no-cache, must-revalidate
+  /journal         cache-control: no-store, no-cache, must-revalidate
+  /categories      cache-control: no-store, no-cache, must-revalidate
+  /brands          cache-control: no-store, no-cache, must-revalidate
+
+LOCAL prod-copy stack, SAME commit (1026916; middleware unchanged through 1719ee8), anonymous:
+  /                cache-control: public, max-age=0, must-revalidate, s-maxage=300, stale-while-revalidate=86400
+  /journal         cache-control: public, max-age=0, must-revalidate, s-maxage=300, stale-while-revalidate=86400
+  /products        cache-control: public, max-age=0, must-revalidate, s-maxage=300, stale-while-revalidate=86400
+```
+Our middleware (src/middleware.ts, TASK 11 branch) sets the cacheable header for anonymous public HTML; the identical code produces it locally and does NOT survive to prod. Therefore the override sits in the hPanel/LiteSpeed edge layer. NOT VERIFIABLE FROM REPO: which hPanel control (LiteSpeed cache / CDN toggle) owns the override — owner can flip it in hPanel; the app side is done and correct. The stale-build hypothesis is excluded: the runtime is datable (x-app-rev) and current.
