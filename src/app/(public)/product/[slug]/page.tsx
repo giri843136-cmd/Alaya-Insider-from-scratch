@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import { headers } from 'next/headers';
-import { canonicalMeta, ogMeta } from '@/lib/seo';
+import { canonicalMeta, ogMeta, stripTitleClaims, hasJudgmentBasis } from '@/lib/seo';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
@@ -77,13 +77,21 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const data = await getProduct(slug);
   if (!data) return { title: 'Product Not Found' };
   const p = data.product;
+  // TASK 15 (owner disposition 2026-09-23): generated titles carry no review
+  // claim the row cannot support. Judgment claims survive only when the row has
+  // opinion basis (why_we_recommend/buying_advice/pros+cons/best_for);
+  // experiential claims ("Honest Review", "tested", "we recommend") are never
+  // emittable today — the schema has no basis fields for them.
+  const judgmentBasis = hasJudgmentBasis(p);
+  const rawTitle = p.seo_title || `${p.name} — Alaya Insider`;
+  const { title } = stripTitleClaims(rawTitle, { judgmentBasis });
   return {
-    title: p.seo_title || `${p.name} — Alaya Insider`,
+    title,
     description: p.seo_description || p.short_description,
     ...canonicalMeta(`/product/${slug}`),
     ...ogMeta({
       path: `/product/${slug}`,
-      title: p.seo_title || `${p.name} — Alaya Insider`,
+      title,
       description: p.seo_description || p.short_description,
       rowImage: p.primary_image,
     }),

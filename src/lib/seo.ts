@@ -89,3 +89,126 @@ export function ogMeta(opts: {
     },
   };
 }
+
+// ── TASK 15: title-claim policy ─────────────────────────────────────
+
+/**
+ * Judgment-claim basis: does the ROW carry the opinion fields that make a
+ * superlative/preference claim ("Worth It?", "Best X", "Buy-It-For-Life")
+ * defensible? Schema-audited: products have why_we_recommend / buying_advice /
+ * pros / cons / best_for — JSON-in-TEXT columns must be parsed before judging.
+ */
+export function hasJudgmentBasis(row: {
+  why_we_recommend?: string | null;
+  buying_advice?: string | null;
+  pros?: string | null;
+  cons?: string | null;
+  best_for?: string | null;
+}): boolean {
+  const text = (v?: string | null) => (typeof v === 'string' ? v.trim().length > 0 : false);
+  if (text(row.why_we_recommend) || text(row.buying_advice) || text(row.best_for)) return true;
+  const arr = (v?: string | null): any[] => {
+    if (typeof v !== 'string' || !v.trim()) return [];
+    try { const p = JSON.parse(v); return Array.isArray(p) ? p : []; } catch { return []; }
+  };
+  return arr(row.pros).length >= 2 && arr(row.cons).length >= 1;
+}
+
+/**
+ * Experiential claims: stripped from GENERATED titles unconditionally — the
+ * schema has NO testing/methodology/reviewer fields, so no row can support them
+ * today (TASK 15 content plan is the path; until schema+data exist, the app
+ * never emits them).
+ */
+const EXPERIENTIAL_RE = new RegExp(
+  [
+    'honest\\s+review',
+    'honest\\s+verdict',
+    'our\\s+verdict',
+    'we\\s+recommend',
+    'our\\s+recommendation',
+    'we\\s+tested',
+    'after\\s+\\d+\\s*(days?|weeks?|months?|years?)\\s+(of\\s+)?testing',
+    '\\btested\\b',
+    '\\breview\\b',
+  ].join('|'),
+  'i',
+);
+
+/** Judgment claims: stripped ONLY when the row lacks opinion basis. */
+const JUDGMENT_RE = /(worth\s+it\??|buy-it-for-life|\bbest\b|\bultimate\b|top\s+pick|editor'?s\s+choice)/i;
+
+/** Split an emitted title into segments on the em-dash/pipe separators. */
+function segments(title: string): string[] {
+  return title.split(/\s*[|—–]\s*/).filter((s) => s.trim().length > 0);
+}
+
+/** Reassemble segments with the separators that survive. */
+function joinSegments(parts: string[]): string {
+  const cleaned = parts.map((p) => p.trim()).filter(Boolean);
+  if (cleaned.length === 0) return '';
+  let out = cleaned[0];
+  for (let i = 1; i < cleaned.length; i++) {
+    // The SITE segment is joined with a pipe (site suffix); content segments with an em-dash.
+    const curIsSite = /alaya\s+insider$/i.test(cleaned[i]);
+    out += curIsSite ? ` | ${cleaned[i]}` : ` — ${cleaned[i]}`;
+  }
+  return out;
+}
+
+/**
+ * TASK 15: strip review-claims a row cannot support from a GENERATED title.
+ * Never reorders or invents copy — only removes unsupported segments/phrases
+ * and cleans the leftover separators. Returns what was stripped so callers
+ * (and the guard) can assert the strip actually happened.
+ */
+export function stripTitleClaims(
+  title: string,
+  opts: { judgmentBasis: boolean },
+): { title: string; stripped: string[] } {
+  const stripped: string[] = [];
+  let parts = segments(title);
+  const isSiteSegment = (s: string) => /alaya\s+insider/i.test(s);
+
+  parts = parts.filter((seg) => {
+    if (EXPERIENTIAL_RE.test(seg) && !isSiteSegment(seg)) {
+      // Experiential claims are never emittable: drop the whole segment if it
+      // is ONLY the claim, else excise the phrase inside the segment.
+      const onlyClaim = seg.replace(EXPERIENTIAL_RE, '').replace(/[^\w&'.!? ]/g, '').trim().length === 0;
+      stripped.push(seg);
+      if (onlyClaim) return false;
+      const inner = seg.replace(EXPERIENTIAL_RE, '').replace(/\s{2,}/g, ' ').trim();
+      return inner.replace(/[^\w&'.!? ]/g, '').trim().length > 0;
+      // NOTE: when the segment survives with the phrase excised, the caller
+      // re-splits below to normalise separators.
+    }
+    return true;
+  }).map((seg) => {
+    if (EXPERIENTIAL_RE.test(seg) && !isSiteSegment(seg)) {
+      const inner = seg.replace(EXPERIENTIAL_RE, '').replace(/\s{2,}/g, ' ').trim();
+      return inner || seg;
+    }
+    return seg;
+  });
+
+  if (!opts.judgmentBasis) {
+    parts = parts.map((seg) => {
+      if (isSiteSegment(seg)) return seg;
+      if (JUDGMENT_RE.test(seg)) {
+        const inner = seg
+          .replace(JUDGMENT_RE, '')
+          .replace(/\s*[-–—:]\s*/g, ' ')
+          .replace(/\s{2,}/g, ' ')
+          .trim();
+        stripped.push(seg);
+        // Only-claim segments ("Worth It?") vanish; "Best X" degrades to "X".
+        return inner.replace(/[^\w&' ]/g, '').trim().length > 0 ? inner : '';
+      }
+      return seg;
+    }).filter((seg) => seg.length > 0);
+    // Re-split and re-join: excision can leave stray inner separators.
+    parts = joinSegments(parts).split(/\s*[|—–]\s*/).filter(Boolean);
+  }
+
+  return { title: joinSegments(parts), stripped };
+}

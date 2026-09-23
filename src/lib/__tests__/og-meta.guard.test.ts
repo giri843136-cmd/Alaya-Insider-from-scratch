@@ -105,7 +105,9 @@ describe('TASK 8: per-page openGraph mirrors the page, never the site default', 
     const fails: string[] = [];
     if (!og) fails.push('no openGraph at all');
     else {
-      if (og.title !== 'Og Product One — Alaya Insider') fails.push(`og.title "${og.title}" is not the product's`);
+      // TASK 15 note: the emitted title now passes through stripTitleClaims,
+      // which normalizes the site suffix to the site convention " | Alaya Insider".
+      if (og.title !== 'Og Product One | Alaya Insider') fails.push(`og.title "${og.title}" is not the product's`);
       if (og.url !== canonicalFor('/product/og-product-one')) fails.push(`og.url ${og.url} != canonical`);
       const imgs = (og.images || []).map((i: any) => (typeof i === 'string' ? i : i.url));
       if (!imgs.includes(`${SITE_URL}/images/products/og-product-one.jpg`)) fails.push(`og.images missing primary_image (got ${JSON.stringify(imgs)})`);
