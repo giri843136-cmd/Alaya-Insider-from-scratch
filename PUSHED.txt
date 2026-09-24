@@ -1,15 +1,25 @@
---- TASK 18 landed (2026-09-24) ---
-pushed: da69dee..3dc19d1 main -> main (3 commits: bf2fc2c, b0e6782, 3dc19d1)
-unit 1: bf2fc2c — durable click transport: sendBeacon primary + image-ping fallback
-  (src/lib/click-beacon.ts), GET /api/clicks writer (204, allow-listed, silent);
-  both click sites rewired; anchors stay DIRECT, rel/target preserved; ip_hash stays empty
-unit 2: b0e6782 — the read path: /admin/analytics "What's earning" panel (product/page/
-  hour UTC/store/device, 30d) + allow-listed `earning` block in the analytics API
-ledger: 3dc19d1 — TASK-QUEUE rows updated; privacy posture reported; referrer read
-  explicitly NOT implemented (waits on owner privacy-policy ruling)
-canaries: bf2fc2c (poll 5), b0e6782 (poll 5; poll 4 empty response, transient), 3dc19d1 (poll 5)
-suite: 57/57 suites, 448 passed (1 skipped, 1 todo) at b0e6782; tsc clean
-guards: task18-click-durability 9/9 (red 7/9 pre-fix), task18-earnings-readpath 5/5 (red 4/5 pre-fix)
-owner actions owed: paste privacy-policy wording (TASK-QUEUE TASK 18 privacy posture row);
-  TASK 15 article edit still open; hPanel env reads still open
-next queue items: TASK 26 (flat=true id leak), TASK 9 (image provenance), TASK 19 (after hPanel cache toggle)
+--- TASK 18 units 4-5 + TASK 26 correction (2026-09-24) ---
+pushed: 3dc19d1..75854df main -> main (4 commits: f0e5863, bd4aff7, 8cfdcce, 75854df)
+unit 3: f0e5863 — click-data integrity: shape validation (known published product/link + servable
+  source page), silent-but-counted rejections, 5/60s per-client rate limit on a salted hash,
+  180-day retention. MEASURED: 1 legit event lands + shows on panel; 500-event flood from one
+  client → 5 landed, 495 counted, panel shows 7 == raw rows, NOT 500. CEILING: no bot filtering —
+  directional signal, not a bill (ledger line).
+unit 4: bd4aff7 — self-triggering maintenance: once-per-day opportunistic retention purge from the
+  analytics read (post-auth) + insert path, marker-guarded (click_maintenance); snapshot twin
+  (snapshot-opp.ts): SNAPSHOT_DIR unset = logged no-op until owner sets it, never a failure; when
+  set, first trigger of the day snapshots, second is a no-op. MEASURED: expired record vanishes on
+  next run, panel correct across it, same-day repeat does nothing, new day runs again.
+deploy stall: bd4aff7 held UNDEPLOYED ~50 min (prod stuck at 8cfdcce) — pipeline caught up by
+  75854df; owner note: auto-deploy can lag; verify with OWNER-VERIFY section 0.
+task 26: ledger corrected to DONE-VERIFIED — owner prod proof + agent re-check: flat=true carries
+  zero id/parent_id/sort_order; fix commit ec06b80 on origin/main. Was a stale OPEN row.
+unit 5: storage inventory REPORTED in TASK-QUEUE (one cookie: auth_token, login route line 110;
+  two localStorage keys: auth_token admin-only, cookie-consent). Banner governs NOTHING.
+  AWAITING OWNER: (1) banner remove-vs-rewire ruling, (2) the AMENDED click-tracking sentence text
+  (referenced but not included in the message) — no policy copy published without it.
+canary: x-app-rev 75854df == pushed tip (deploy stall noted above for bd4aff7)
+suite: 59/59 suites, 477 passed (1 skipped, 1 todo) at bd4aff7; tsc clean
+guards: task18-event-integrity 13/13 (red 13/17), task18-opportunistic-maintenance 12/12 (red 11/11)
+next queue items: TASK 19 (static + ISR, after hPanel cache toggle), TASK 9 (image provenance),
+  TASK 14 (product template v2) — per ledger order
