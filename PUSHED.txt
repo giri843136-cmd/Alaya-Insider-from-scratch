@@ -15,3 +15,16 @@ deploy note: bd4aff7 stalled UNDEPLOYED ~50 min on 2026-09-24 before the pipelin
 open owner actions (unchanged): hPanel env reads (heap, SNAPSHOT_DIR, CREATORS_*, CRON_SECRET),
   AUTH_SECRET rotation + admin password change, prod DB audit download, content rulings
 next queue items per ledger: TASK 19 (after hPanel cache toggle), TASK 9 (image provenance), TASK 14
+--- INCIDENT 2026-09-24 (production catalogue empty) — two units shipped, canary-proven ---
+unit 1: d0409f8 — cause (code-proven, ledger), catalogue-health counts on every admin list response,
+  persistent zero-published alarm in /admin/products, count-naming bulk-archive confirm,
+  POST /api/admin/products/bulk-restore (SHIPPED UNRUN — operator restores by hand),
+  price cell: stored 0 -> "no price", null -> "—", never a fabricated $0.00 Amazon price
+  guard catalogue-visibility-incident.guard.test.ts 14/14 (red 10/14); suite 62/62, 499 passed
+canary: x-app-rev d0409f8 at poll 4 (77491fc -> d0409f8, 2026-09-24 11:34 UTC)
+unit 2: ae72575 — import key: asin column = stable external key (alive match updates in place,
+  deleted match refused, in-file clash refused), title fallback only with named
+  ambiguity/duplicate refusals, slug column must match the name; supersedes P4 warned re-suffix
+  guard incident-import-key.guard.test.ts 11/11 (red 11/11); suite 63/63, 511 passed; tsc clean
+canary: x-app-rev ae72575 at poll 5 (d0409f8 -> ae72575, 2026-09-24 12:02 UTC)
+NOT RUN, BY RULE: bulk-restore has never been executed against prod; no prod data touched by the agent.
