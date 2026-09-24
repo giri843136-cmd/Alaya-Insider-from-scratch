@@ -25,11 +25,15 @@ const OWNER_CLICK = 'Click data. When you click a shopping link we record that t
 const OWNER_COOKIES = 'Cookies. If you sign in to the admin area we set one session cookie, which is required for that sign-in and is removed when you sign out. We set no cookies for visitors who are not signed in to the admin area, and we set no advertising or cross-site tracking cookies for anyone.';
 const OWNER_AFFILIATE = 'Affiliate links. Some links on this site are affiliate links, including links to Amazon. If you click one and buy something, we may earn a commission at no additional cost to you. We do not see your order, your payment details or your personal information.';
 const SESSION_COOKIE_LINE = 'When you sign in as an administrator, the site sets a single login cookie that lasts 7 days; it is deleted when you sign out.';
+// Owner directive (decision 1, 2026-09-24): the one first-party localStorage
+// use (admin token copy, admin-auth-context.tsx) gets one honest sentence.
+const LOCALSTORAGE_SENTENCE = 'If you use the admin area, the site also keeps a copy of your login token in your browser\'s local storage until you sign out; visitors get no local storage entries.';
 
 // Normalize whitespace + unescape HTML entities so verbatim comparison works
 // against HTML-rendered CMS content.
 function norm(html: string): string {
   return html
+    .replace(/\\'/g, "'") // TS source escapes — the DB/rendered value has a real apostrophe
     .replace(/&quot;/g, '"')
     .replace(/&#39;|&apos;/g, "'")
     .replace(/&amp;/g, '&')
@@ -106,6 +110,8 @@ describe('TASK 18 unit 5: the policy pages carry the owner copy VERBATIM', () =>
     for (const heading of ['<h2>Click data</h2>', '<h2>Cookies</h2>', '<h2>Affiliate links</h2>']) {
       expect(schema).toContain(heading);
     }
+    // The one honest localStorage sentence (owner directive, decision 1):
+    expect(norm(schema).includes(norm(LOCALSTORAGE_SENTENCE))).toBe(true);
     // The old template disclaimer must be gone from the privacy page copy.
     // Window: the privacy seed only (up to the next page seed — the terms
     // page legitimately still carries the template disclaimer).
@@ -152,6 +158,16 @@ describe('TASK 18 unit 5: the policy pages carry the owner copy VERBATIM', () =>
 
     const cookie = d.prepare(`SELECT content FROM pages WHERE slug = 'cookie-policy'`).get() as any;
     expect(cookie.content).toBe('<h2>Cookie Policy</h2><p>My own hand-edited cookie text.</p>'); // untouched
+
+    // DECISION 1 ADDENDUM: a row already carrying the c791187 copy (no
+    // localStorage sentence) is upgraded by the second-stage refresh.
+    d.prepare(`INSERT OR IGNORE INTO pages (id, slug, title, content) VALUES ('pg-priv-c791187', 'privacy-policy-c79', 'Privacy Policy', ?)`)
+      .run(`<h2>Privacy Policy</h2><p>This privacy policy describes how Alaya Insider collects, uses, and protects your information.</p><h2>Click data</h2><p>When you click a shopping link we record that the click happened: the product, the page you clicked from, and your country. We do not store your IP address and we do not use click tracking to follow you across sites. To prevent automated abuse we keep a one-way, non-reversible summary of the request for up to 60 seconds, and abuse counters built from it are deleted within 180 days. All click records are deleted after 180 days.</p><h2>Cookies</h2><p>If you sign in to the admin area we set one session cookie, which is required for that sign-in and is removed when you sign out. We set no cookies for visitors who are not signed in to the admin area, and we set no advertising or cross-site tracking cookies for anyone.</p><p>When you sign in as an administrator, the site sets a single login cookie that lasts 7 days; it is deleted when you sign out.</p><h2>Affiliate links</h2><p>Some links on this site are affiliate links, including links to Amazon. If you click one and buy something, we may earn a commission at no additional cost to you. We do not see your order, your payment details or your personal information.</p>`);
+    seedPages();
+    const upgraded = d.prepare(`SELECT content FROM pages WHERE slug = 'privacy-policy-c79'`).get() as any;
+    expect(upgraded.content).toContain("browser's local storage");
+    expect(upgraded.content).toContain('visitors get no local storage entries');
+    expect(upgraded.content).toContain('one-way, non-reversible summary'); // rest of the copy intact
 
     // Idempotence: a second run changes nothing further (and throws nothing).
     seedPages();
