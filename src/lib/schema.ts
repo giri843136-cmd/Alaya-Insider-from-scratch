@@ -202,6 +202,25 @@ export function initializeDatabase() {
       id TEXT PRIMARY KEY, location TEXT NOT NULL, items TEXT NOT NULL DEFAULT '[]',
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
+
+    -- TASK 18 unit 3 (owner ruling 2026-09-24): click-data integrity.
+    -- click_rejections: refused events, counted silently. NO event payload
+    -- and NO identifier beyond the salted client_hash (see click-integrity.ts).
+    CREATE TABLE IF NOT EXISTS click_rejections (
+      id TEXT PRIMARY KEY,
+      reason TEXT NOT NULL,
+      client_hash TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_click_rejections_reason ON click_rejections(reason);
+    CREATE INDEX IF NOT EXISTS idx_click_rejections_created ON click_rejections(created_at);
+    -- click_rate_limits: fixed-window counters on the same salted client_hash.
+    -- Not visitor identity: a non-reversible keyed hash, 60-second lifetime.
+    CREATE TABLE IF NOT EXISTS click_rate_limits (
+      client_hash TEXT PRIMARY KEY,
+      window_start TEXT NOT NULL,
+      hits INTEGER NOT NULL DEFAULT 0
+    );
     CREATE TABLE IF NOT EXISTS activity_logs (
       id TEXT PRIMARY KEY, user_id TEXT, action TEXT NOT NULL,
       entity_type TEXT DEFAULT '', entity_id TEXT DEFAULT '', details TEXT DEFAULT '',

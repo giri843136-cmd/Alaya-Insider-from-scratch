@@ -133,38 +133,46 @@ describe('TASK 18: click durability (sendBeacon + image-ping fallback)', () => {
     expect(ac).toBeTruthy();
   });
 
-  test('BEHAVIOUR: beacon queued-accept=false (queue full) also falls back and lands the record', async () => {
+  test('BEHAVIOUR: beacon queued-accept=false (queue full) also falls back and lands the record (unit-3: seeded comparison page)', async () => {
+    // Unit 3 shape rules: source pages must EXIST. Seed the comparison the
+    // way the site actually produces this event.
+    db().prepare(`INSERT OR IGNORE INTO comparisons (id, title, slug, status) VALUES ('cmp-t18', 'T18 Comparison', 't18-comparison', 'published')`).run();
     const mod = require('@/lib/click-beacon');
     let pingUrl = '';
     const result = mod.sendClickBeacon(
-      { product_id: 'p-task18', destination_type: 'global', store: 'us', source_page: '/compare/x' },
+      { product_id: 'p-task18', destination_type: 'global', store: 'us', source_page: '/compare/t18-comparison' },
       { beacon: () => false, imagePing: (url: string) => { pingUrl = url; } },
     );
     expect(result).toBe('ping');
     const res = await route.GET(pingUrlToGetRequest(pingUrl));
     expect(res.status).toBe(204);
     const landed = db()
-      .prepare(`SELECT id FROM affiliate_clicks WHERE source_page = '/compare/x' AND destination_type = 'global'`)
+      .prepare(`SELECT id FROM affiliate_clicks WHERE source_page = '/compare/t18-comparison' AND destination_type = 'global'`)
       .get();
     expect(landed).toBeTruthy();
   });
 
-  test('GET handler caps and validates: garbage params cannot corrupt a row', async () => {
+  test('GET handler caps and validates: garbage params cannot corrupt a row (unit-3 rules: dropped AND counted, 204 regardless)', async () => {
     const res = await route.GET(pingUrlToGetRequest(
       `/api/clicks?product_id=${encodeURIComponent('x'.repeat(300))}&destination_type=javascript:alert(1)&store=de&source_page=${encodeURIComponent('y'.repeat(500))}`,
     ));
     expect(res.status).toBe(204);
     const bad = db().prepare(`SELECT * FROM affiliate_clicks WHERE destination_type NOT IN ('global','india')`).get();
     expect(bad).toBeUndefined();
-    const overlong = db().prepare(`SELECT * FROM affiliate_clicks WHERE length(source_page) > 200`).get();
-    expect(overlong).toBeUndefined();
+    const overlong = db().prepare(`SELECT COUNT(*) as c FROM affiliate_clicks WHERE length(source_page) > 200`).get() as any;
+    expect(overlong.c).toBe(0);
+    // Unit 3: the garbage is now also a COUNTED rejection, not a silent void.
+    expect(db().prepare(`SELECT COUNT(*) c FROM click_rejections`).get().c).toBeGreaterThan(0);
   });
 
-  test('GET handler is a silent telemetry sink: a payload with an unknown product must still answer 204 (a beacon must never surface an error page)', async () => {
+  test('GET handler is a silent telemetry sink: a payload with an unknown product must still answer 204 (a beacon must never surface an error page). Unit 3: it is ALSO counted, not landed', async () => {
+    const before = db().prepare(`SELECT COUNT(*) c FROM affiliate_clicks`).get().c;
     const res = await route.GET(pingUrlToGetRequest(
       `/api/clicks?product_id=no-such-product&destination_type=global&store=us&source_page=/nowhere`,
     ));
     expect(res.status).toBe(204);
+    expect(db().prepare(`SELECT COUNT(*) c FROM affiliate_clicks`).get().c).toBe(before); // dropped
+    expect(db().prepare(`SELECT COUNT(*) c FROM click_rejections WHERE reason = 'unknown-product'`).get().c).toBeGreaterThan(0); // counted
   });
 });
 

@@ -67,13 +67,19 @@ function stubReq(json: any, ua = 'jest-agent/1.0') {
 
 async function seedClicks() {
   // 7 clicks for ep-1 (5 global / 2 india), 2 for ep-2 — via the REAL POST
-  // writer (writer→reader integration), plus an anonymous one (product_id
-  // empty) that must never break the aggregates.
-  for (let i = 0; i < 5; i++) await route.POST(stubReq({ product_id: 'ep-1', destination_type: 'global', store: 'us', source_page: '/product/earns-a-lot' }));
-  for (let i = 0; i < 2; i++) await route.POST(stubReq({ product_id: 'ep-1', destination_type: 'india', store: 'in', source_page: '/compare/earns-a-lot-vs-x' }));
-  await route.POST(stubReq({ product_id: 'ep-2', destination_type: 'global', store: 'us', source_page: '/product/earns-a-little' }, 'mobile-agent/2.0'));
-  await route.POST(stubReq({ product_id: 'ep-2', destination_type: 'india', store: 'in', source_page: '/journal/some-guide' }));
-  await route.POST(stubReq({ product_id: '', destination_type: 'global', store: 'us', source_page: '/products' }));
+  // writer (writer→reader integration). Unit-3 shape rules: every source
+  // page must EXIST, so the test seeds the servable pages first, and the
+  // old anonymous no-target event is gone (now a counted rejection).
+  const d = db();
+  d.prepare(`INSERT OR IGNORE INTO comparisons (id, title, slug, status) VALUES ('cmp-earn', 'Earns Comparison', 'earns-a-lot-vs-x', 'published')`).run();
+  d.prepare(`INSERT OR IGNORE INTO articles (id, title, slug, status) VALUES ('art-earn', 'Earns Article', 'some-guide', 'published')`).run();
+  // Distinct client identities so the per-client rate limit never throttles seeding.
+  let n = 0;
+  const post = (body: any, ua: string) => route.POST(stubReq(body, ua));
+  for (let i = 0; i < 5; i++) await post({ product_id: 'ep-1', destination_type: 'global', store: 'us', source_page: '/product/earns-a-lot' }, `seed-a-${n++}/1.0`);
+  for (let i = 0; i < 2; i++) await post({ product_id: 'ep-1', destination_type: 'india', store: 'in', source_page: '/compare/earns-a-lot-vs-x' }, `seed-b-${n++}/1.0`);
+  await post({ product_id: 'ep-2', destination_type: 'global', store: 'us', source_page: '/product/earns-a-little' }, 'mobile-agent/2.0');
+  await post({ product_id: 'ep-2', destination_type: 'india', store: 'in', source_page: '/journal/some-guide' }, 'seed-c/1.0');
 }
 
 describe('TASK 18 read path: the analytics API answers "what is earning"', () => {
@@ -119,12 +125,12 @@ describe('TASK 18 read path: the analytics API answers "what is earning"', () =>
     // 2. which PAGE earns
     const pages = Object.fromEntries(e.bySourcePage.map((r: any) => [r.source_page, r.clicks]));
     expect(pages['/product/earns-a-lot']).toBe(5);
-    expect(pages['/products']).toBe(1);
+    expect(pages['/product/earns-a-little']).toBe(1);
 
     // 3. which TIME OF DAY earns (UTC buckets, 0-23 present as rows)
     expect(Array.isArray(e.byHourUtc)).toBe(true);
     const totalInHours = e.byHourUtc.reduce((s: number, r: any) => s + r.clicks, 0);
-    expect(totalInHours).toBe(10); // every landed click lands in exactly one hour bucket
+    expect(totalInHours).toBe(9); // every landed click lands in exactly one hour bucket
     for (const r of e.byHourUtc) {
       expect(Number.isInteger(r.hour)).toBe(true);
       expect(r.hour).toBeGreaterThanOrEqual(0);
@@ -133,10 +139,10 @@ describe('TASK 18 read path: the analytics API answers "what is earning"', () =>
 
     // 4. which STORE / DEVICE earns
     const stores = Object.fromEntries(e.byStore.map((r: any) => [r.store, r.clicks]));
-    expect(stores['us']).toBe(7); // 5 + ep-2 global + anonymous
-    expect(stores['in']).toBe(3); // 2 + ep-2 india
+    expect(stores['us']).toBe(6); // 5 + ep-2 global
+    expect(stores['in']).toBe(3); // 2 + ep-2 india (9 events total)
     const devices = Object.fromEntries(e.byDevice.map((r: any) => [r.device, r.clicks]));
-    expect(devices.desktop).toBe(9); // all but the ep-2 global click (mobile UA)
+    expect(devices.desktop).toBe(8); // all but the ep-2 global click (mobile UA)
     expect(devices.mobile).toBe(1);
 
     // ALLOW-LIST: no Amazon-derived or visitor-identifying field may appear
