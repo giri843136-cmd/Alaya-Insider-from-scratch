@@ -1,6 +1,7 @@
 'use client';
 import { adminFetch, writeAdmin, AdminWriteError } from '@/lib/admin-auth-context';
 import { useToast } from '@/components/admin/ToastProvider';
+import { formatPriceCell, confirmBulkArchiveMessage, bulkConfirmState } from '@/lib/admin-products-display';
 
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
@@ -13,6 +14,10 @@ export default function AdminProducts() {
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  // INCIDENT guard: catalogue-health counts from the list API (server-side,
+  // filter-independent). published === 0 renders a persistent alarm — an
+  // empty public catalogue must never again be quiet in the admin.
+  const [counts, setCounts] = useState<import('@/lib/admin-products-display').CatalogueCounts | null>(null);
   // Step 4: quiet auto-dismissing success; persistent-until-dismissed failure.
   const { success: showToast, error: showToastError } = useToast();
   // P0 (owner ruling 2026-09-22): the list's own Archive action SOFT-DELETES
@@ -41,10 +46,12 @@ export default function AdminProducts() {
       }
       setProducts(data.products || []);
       setPagination(data.pagination || { page: 1, totalPages: 1, total: 0 });
+      setCounts(data.counts || null);
     } catch (err) {
       console.error('Failed to fetch products:', err);
       setProducts([]);
       setPagination({ page: 1, totalPages: 1, total: 0 });
+      setCounts(null);
     }
     setLoading(false);
   }, [page, search, status, deletedMode]);
@@ -75,7 +82,16 @@ export default function AdminProducts() {
   };
 
   const handleBulkDelete = async () => {
-    if (!confirm(`Archive ${selected.size} products? They will move to the Archived filter and can be restored from there.`)) return;
+    // INCIDENT guard: the dialog must NAME the row count. The failed panel in
+    // the incident read "0 archived, 20 NOT archived" — the count-naming
+    // confirm is the second net so a bulk action's width is always stated
+    // before it runs.
+    const gate = bulkConfirmState(Array.from(selected), products.length);
+    if (!gate.allowed) {
+      showToastError(gate.reason || 'nothing selected');
+      return;
+    }
+    if (!confirm(gate.message || confirmBulkArchiveMessage(selected.size))) return;
     // P2 finding fix: every row's result IS read — no unconditional success.
     // Partial failure is reported per row; success lands on the Archived view.
     const names = new Map(products.map(p => [p.id, p.name] as const));
@@ -151,6 +167,15 @@ export default function AdminProducts() {
         </div>
       </div>
 
+      {/* INCIDENT guard: zero-published alarm — persistent, not dismissible. */}
+      {counts && counts.published === 0 && (
+        <div role="alert" data-testid="catalogue-empty-warning" className="mb-4 border border-red-300 bg-red-50 text-red-800 rounded-md px-4 py-3 text-sm">
+          <strong>Catalogue is empty:</strong> {counts.published} products are published. The public site is showing no products right now
+          {' '}(alive rows: {counts.total}; archived-deleted rows: {counts.archivedDeleted}).
+          {counts.archivedDeleted > 0 && ' Archived rows can be restored from the Archived filter below.'}
+        </div>
+      )}
+
       {/* Filters */}
       <div className="flex flex-col sm:flex-row gap-3 mb-4">
         <input type="text" value={search} onChange={e => { setSearch(e.target.value); setPage(1); }}
@@ -214,7 +239,7 @@ export default function AdminProducts() {
                     </td>
                     <td className="p-3 text-gray-500 hidden sm:table-cell">{p.brand_name || '—'}</td>
                     <td className="p-3 text-gray-500 hidden md:table-cell">{p.category_name || '—'}</td>
-                    <td className="p-3 text-gray-700">{p.current_price != null ? `$${p.current_price.toFixed(2)}` : '—'}</td>
+                    <td className="p-3 text-gray-700">{formatPriceCell(p.current_price)}</td>
                     <td className="p-3 hidden lg:table-cell">
                       <span className={`text-xs px-2 py-0.5 rounded-full ${
                         p.status === 'published' ? 'bg-green-50 text-green-700' :

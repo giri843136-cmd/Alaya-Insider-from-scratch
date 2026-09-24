@@ -259,6 +259,38 @@ export async function GET(req: NextRequest) {
     additional_retailers: JSON.parse(p.additional_retailers || '[]'),
   }));
 
+  // INCIDENT 2026-09-24: catalogue-health counts ride along on EVERY list
+  // response, computed independently of this request's filters, so a
+  // zero-published catalogue is REPORTED on every admin page load instead of
+  // being discovered only when a visitor finds an empty site. The list page
+  // renders a persistent warning when counts.published === 0.
+  const countRows = db.prepare(`
+    SELECT
+      SUM(CASE WHEN status = 'published'    THEN 1 ELSE 0 END) AS published,
+      SUM(CASE WHEN status = 'draft'        THEN 1 ELSE 0 END) AS draft,
+      SUM(CASE WHEN status = 'in_review'    THEN 1 ELSE 0 END) AS in_review,
+      SUM(CASE WHEN status = 'ready'        THEN 1 ELSE 0 END) AS ready,
+      SUM(CASE WHEN status = 'archived'     THEN 1 ELSE 0 END) AS archived,
+      SUM(CASE WHEN status = 'out_of_stock' THEN 1 ELSE 0 END) AS out_of_stock,
+      SUM(CASE WHEN status = 'expired'      THEN 1 ELSE 0 END) AS expired,
+      COUNT(*) AS total
+    FROM products WHERE deleted_at IS NULL
+  `).get() as Record<string, number | null>;
+  const archivedDeleted = db.prepare(
+    'SELECT COUNT(*) as n FROM products WHERE deleted_at IS NOT NULL',
+  ).get() as { n: number };
+  const counts = {
+    published: countRows.published || 0,
+    draft: countRows.draft || 0,
+    in_review: countRows.in_review || 0,
+    ready: countRows.ready || 0,
+    archived: countRows.archived || 0,
+    out_of_stock: countRows.out_of_stock || 0,
+    expired: countRows.expired || 0,
+    total: countRows.total || 0,
+    archivedDeleted: archivedDeleted.n,
+  };
+
   // no-store: authenticated data must never be cached by a reverse proxy.
   const res = NextResponse.json({
     products: parsed,
@@ -268,6 +300,7 @@ export async function GET(req: NextRequest) {
       total: countResult.total,
       totalPages: Math.ceil(countResult.total / limit),
     },
+    counts,
   });
   res.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate');
   res.headers.set('Pragma', 'no-cache');
