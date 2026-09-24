@@ -1,9 +1,15 @@
---- TASK 15 landed (2026-09-23) ---
-pushed: 7300367..bb33b18 main -> main (review-claim strip, two-tier policy)
-canary: x-app-rev bb33b18 (poll 2) == pushed tip
-prod proof: 20/20 titles re-measured — "Honest Review" stripped (experiential, no basis fields
-exist); 4 judgment titles retained (opinion basis verified on-page); 15 neutral unchanged
-suite: 55/55 suites, 434 passed at bb33b18; tsc clean
-content plan: five per-row basis fields (test_period/method/reviewer/date/verdict) unlock
-"Honest Review" emittability — fill from admin during import
-next queue items: TASK 18 (sendBeacon), TASK 26 (flat=true id leak), TASK 9 (image provenance)
+--- TASK 18 landed (2026-09-24) ---
+pushed: da69dee..3dc19d1 main -> main (3 commits: bf2fc2c, b0e6782, 3dc19d1)
+unit 1: bf2fc2c — durable click transport: sendBeacon primary + image-ping fallback
+  (src/lib/click-beacon.ts), GET /api/clicks writer (204, allow-listed, silent);
+  both click sites rewired; anchors stay DIRECT, rel/target preserved; ip_hash stays empty
+unit 2: b0e6782 — the read path: /admin/analytics "What's earning" panel (product/page/
+  hour UTC/store/device, 30d) + allow-listed `earning` block in the analytics API
+ledger: 3dc19d1 — TASK-QUEUE rows updated; privacy posture reported; referrer read
+  explicitly NOT implemented (waits on owner privacy-policy ruling)
+canaries: bf2fc2c (poll 5), b0e6782 (poll 5; poll 4 empty response, transient), 3dc19d1 (poll 5)
+suite: 57/57 suites, 448 passed (1 skipped, 1 todo) at b0e6782; tsc clean
+guards: task18-click-durability 9/9 (red 7/9 pre-fix), task18-earnings-readpath 5/5 (red 4/5 pre-fix)
+owner actions owed: paste privacy-policy wording (TASK-QUEUE TASK 18 privacy posture row);
+  TASK 15 article edit still open; hPanel env reads still open
+next queue items: TASK 26 (flat=true id leak), TASK 9 (image provenance), TASK 19 (after hPanel cache toggle)
