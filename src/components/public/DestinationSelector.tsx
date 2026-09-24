@@ -1,6 +1,7 @@
 'use client';
 
 import PaidLinkTag from './PaidLinkTag';
+import { sendClickBeacon } from '@/lib/click-beacon';
 
 interface Props { product: any; compact?: boolean; }
 
@@ -32,18 +33,19 @@ export default function DestinationSelector({ product, compact = false }: Props)
     );
   }
 
-  const handleClick = async (destination: string, store: string) => {
+  const handleClick = (destination: string, store: string) => {
+    // TASK 18: durable transport (sendBeacon, image-ping fallback) — replaces
+    // bare fetch(), which the browser cancels when the tab unloads mid-request.
     try {
-      await fetch('/api/clicks', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          product_id: p.id,
-          destination_type: destination,
-          store,
-          source_page: typeof window !== 'undefined' ? window.location.pathname : '',
-        }),
+      sendClickBeacon({
+        product_id: p.id,
+        destination_type: destination === 'india' ? 'india' : 'global',
+        store,
+        source_page: typeof window !== 'undefined' ? window.location.pathname : '',
       });
-    } catch {}
+    } catch {
+      /* best effort — never block navigation */
+    }
   };
 
   const storeLabel = primaryStore === 'us' ? 'Amazon.com' : 'Amazon.in';

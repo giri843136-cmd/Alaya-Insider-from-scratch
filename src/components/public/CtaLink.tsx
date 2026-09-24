@@ -1,6 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import { sendClickBeacon } from '@/lib/click-beacon';
 
 /**
  * FIX I — the comparison-page CTA as a tiny client component.
@@ -34,14 +35,17 @@ export default function CtaLink({
       target="_blank"
       rel="noopener noreferrer nofollow sponsored"
       onClick={() => {
+        // TASK 18: durable transport (sendBeacon, image-ping fallback) —
+        // a click that navigates away must still be recorded.
         try {
-          fetch('/api/clicks', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ product_id: productId, destination_type: destinationType, store }),
+          sendClickBeacon({
+            product_id: productId,
+            destination_type: destinationType,
+            store,
+            source_page: typeof window !== 'undefined' ? window.location.pathname : '',
           });
         } catch {
-          /* best effort */
+          /* best effort — never block navigation */
         }
       }}
       className={className}
