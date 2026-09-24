@@ -40,8 +40,36 @@ export async function GET() {
   const topSearches = db.prepare(`SELECT query, COUNT(*) as count FROM search_logs
     WHERE created_at >= datetime('now', '-30 days') GROUP BY query ORDER BY count DESC LIMIT 10`).all();
 
+  // TASK 18 — the "what is earning" block (owner ruling 2026-09-23: the read
+  // path must be a person-usable screen, not a log file). Aggregate-only,
+  // 30-day window, allow-listed fields: which product / page / hour (UTC) /
+  // store / device earns. NO price/rating/review data, NO visitor fields —
+  // guarded by task18-earnings-readpath.test.ts.
+  const topProducts30d = db.prepare(`SELECT p.name, p.slug,
+      COUNT(ac.id) as clicks,
+      SUM(CASE WHEN ac.destination_type = 'global' THEN 1 ELSE 0 END) as global_clicks,
+      SUM(CASE WHEN ac.destination_type = 'india' THEN 1 ELSE 0 END) as india_clicks
+    FROM affiliate_clicks ac
+    JOIN products p ON p.id = ac.product_id AND p.deleted_at IS NULL
+    WHERE ac.clicked_at >= datetime('now', '-30 days')
+    GROUP BY ac.product_id, p.name, p.slug
+    ORDER BY clicks DESC LIMIT 10`).all();
+  const bySourcePage = db.prepare(`SELECT source_page, COUNT(*) as clicks FROM affiliate_clicks
+    WHERE clicked_at >= datetime('now', '-30 days')
+    GROUP BY source_page ORDER BY clicks DESC LIMIT 10`).all();
+  const byHourUtc = db.prepare(`SELECT CAST(strftime('%H', clicked_at) AS INTEGER) as hour, COUNT(*) as clicks
+    FROM affiliate_clicks WHERE clicked_at >= datetime('now', '-30 days')
+    GROUP BY hour ORDER BY hour`).all();
+  const byStore = db.prepare(`SELECT store, COUNT(*) as clicks FROM amazon_clicks
+    WHERE created_at >= datetime('now', '-30 days')
+    GROUP BY store ORDER BY clicks DESC`).all();
+  const byDevice = db.prepare(`SELECT device, COUNT(*) as clicks FROM affiliate_clicks
+    WHERE clicked_at >= datetime('now', '-30 days')
+    GROUP BY device ORDER BY clicks DESC`).all();
+
   return NextResponse.json({
     stats: { totalProducts, activeProducts, totalArticles, publishedArticles, totalClicks, clicksToday, clicksWeek, clicksMonth, subscribers, globalClicks, indiaClicks },
     topProducts, topCategories, recentActivity, clicksByDay, topSearches,
+    earning: { topProducts30d, bySourcePage, byHourUtc, byStore, byDevice },
   });
 }
