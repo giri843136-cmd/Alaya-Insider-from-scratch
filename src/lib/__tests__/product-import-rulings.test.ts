@@ -139,16 +139,30 @@ describe('P4: the importer never invents pages and never lies about a row', () =
     expect(counts().products).toBe(before.products);
   });
 
-  it('a duplicate slug is re-suffixed WITH a warning saying so', async () => {
+  // SUPERSEDED by the INCIDENT 2026-09-24 import-key unit (owner ruling:
+  // never silently): the old P4 contract re-suffixed a duplicate title to
+  // slug-2 WITH a warning, which still minted a near-duplicate page. The
+  // re-suffix is now a named REFUSAL (see incident-import-key.guard.test.ts:
+  // "a title match is a NAMED DUPLICATE REFUSAL").
+  it('a duplicate title is REFUSED with the existing slug named (was: silent re-suffix, then warned re-suffix)', async () => {
     const base = 'P4 Dup Slug Widget';
     const first = await runImport(`${HEADER}\n${csvRow({ name: base })}`);
     expect(first.body.imported).toBe(1);
-    const second = await runImport(`${HEADER}\n${csvRow({ name: base })}`);
-    expect(second.body.imported).toBe(1);
+    // Second submission WITHOUT the asin: the title now matches the row the
+    // first import created — refused, naming the existing slug.
+    const second = await runImport(
+      `name,category,brand,primary_image,current_price,status\n${[base, 'Seed Category', 'Seed Brand', '', '999', 'draft'].join(',')}`,
+    );
+    expect(second.body.imported).toBe(0);
     const row = second.body.rows[0];
-    expect(row.ok).toBe(true);
-    expect(row.slug).toBe('p4-dup-slug-widget-2');
-    expect(row.warnings.join(' ')).toMatch(/slug already existed — stored as "p4-dup-slug-widget-2"/);
+    expect(row.ok).toBe(false);
+    expect(row.error).toMatch(/already exists/i);
+    expect(row.error).toMatch(/p4-dup-slug-widget/);
+    // ...and WITH the asin (this fixture's stable key) it UPDATES in place.
+    const third = await runImport(`${HEADER}\n${csvRow({ name: base, short_description: undefined })}`);
+    expect(third.body.imported).toBe(1);
+    expect(third.body.rows[0].slug).toBe('p4-dup-slug-widget');
+    expect(third.body.updated || 0).toBe(1);
   });
 
   it('a nonexistent LOCAL image path warns; the row still imports (warn, not refuse)', async () => {
@@ -172,10 +186,12 @@ describe('P4: the importer never invents pages and never lies about a row', () =
 
   it('mixed file: the valid row imports, the ghost-category row does not, and no category rows appear', async () => {
     const before = counts();
+    // Distinct per-row asins: shared fixture asins would now (correctly)
+    // resolve to the SAME row and update it rather than create new ones.
     const { body } = await runImport(
       `${HEADER}\n` +
-      `${csvRow({ name: 'P4 Mixed Good Row' })}\n` +
-      `${csvRow({ name: 'P4 Mixed Ghost Row', category: 'Nav Ghost Category' })}`,
+      `${csvRow({ name: 'P4 Mixed Good Row', india_asin: 'B0MIXEDG03' })}\n` +
+      `${csvRow({ name: 'P4 Mixed Ghost Row', category: 'Nav Ghost Category', india_asin: 'B0MIXEDG04' })}`,
     );
     expect(body.imported).toBe(1);
     expect(body.failed).toBe(1);

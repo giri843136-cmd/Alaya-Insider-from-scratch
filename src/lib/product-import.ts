@@ -1,3 +1,5 @@
+import slugify from 'slugify';
+
 /**
  * Bulk product import from CSV — parsing + validation (pure, no DB).
  *
@@ -31,13 +33,36 @@
 export const IMPORT_COLUMNS = [
   'name', 'category', 'brand', 'short_description', 'why_we_recommend',
   'best_for', 'pros', 'cons', 'tags', 'buying_advice', 'primary_image',
-  'india_asin', 'us_asin', 'current_price', 'currency', 'rating',
+  'india_asin', 'us_asin', 'asin', 'slug', 'current_price', 'currency', 'rating',
   'review_count', 'status', 'seo_title', 'seo_description',
 ] as const;
 
 const REQUIRED = ['name', 'category'] as const;
 
 export const ASIN_RE = /^[A-Z0-9]{10}$/;
+
+/**
+ * INCIDENT UNIT 2: the normalized TITLE KEY — case-, whitespace- and
+ * punctuation-insensitive — is the fallback identity when a CSV row carries
+ * no ASIN. It must never be the primary key (ASIN is), and a key collision
+ * is always REPORTED to the operator, never silently re-suffixed.
+ */
+export function normalizeTitleKey(name: string): string {
+  return (name || '')
+    .toLowerCase()
+    .replace(/[\p{P}\p{S}]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * The ONE slugify used for identity decisions (the `slug` column check in
+ * the parser and the import's slug derivation) — the importer may never
+ * diverge from the site's own slug rules.
+ */
+export function slugifyName(name: string): string {
+  return slugify(name || '', { lower: true, strict: true });
+}
 
 /**
  * The sample CSV generated for the admin picker — ONE source of truth with
@@ -58,8 +83,10 @@ const SAMPLE_VALUES: Record<(typeof IMPORT_COLUMNS)[number], string> = {
   tags: 'sample|never-import',
   buying_advice: 'Sample buying advice — replace every cell',
   primary_image: 'https://example.com/sample.jpg',
-  india_asin: 'B0SAMPLE01',
-  us_asin: 'B0SAMPLE02',
+  india_asin: '',
+  us_asin: '',
+  asin: 'B0SAMPLE01',
+  slug: 'sample-product-delete-me',
   current_price: '999',
   currency: 'INR',
   rating: '4.2',
@@ -78,6 +105,8 @@ export interface ImportRow {
   name: string;
   category: string;
   brand: string;
+  /** Operator-supplied slug — REFUSED unless it matches the name's slugify. */
+  slug: string;
   short_description: string;
   why_we_recommend: string;
   best_for: string;
@@ -97,6 +126,10 @@ export interface ImportRow {
   seo_description: string;
   errors: string[];
   warnings: string[];
+  /** True only when the CSV actually carried a status cell (updates must not unpublish rows whose status the file omitted). */
+  statusSupplied: boolean;
+  /** Which optional content cells the row ACTUALLY supplied (absent ⇒ updates keep the stored value). */
+  supplied?: Record<string, boolean>;
 }
 
 export interface ImportResult {
@@ -231,6 +264,7 @@ export function parseImportCsv(text: string): ImportResult {
   const unknownColumns: string[] = [];
   const rows: ImportRow[] = [];
   const seenSlugs: string[] = [];
+  const known = new Set(IMPORT_COLUMNS.map(c => c.toLowerCase()));
 
   // Find the header (first non-empty line).
   let headerIdx = -1;
@@ -246,7 +280,6 @@ export function parseImportCsv(text: string): ImportResult {
     return { rows, unknownColumns };
   }
 
-  const known = new Set(IMPORT_COLUMNS.map(c => c.toLowerCase()));
   for (const h of header) {
     if (!known.has(h)) unknownColumns.push(h);
   }
@@ -305,13 +338,32 @@ export function parseImportCsv(text: string): ImportResult {
     const safeCol = (row: string[], field: string): string =>
       safeCells.has(field) ? safeCells.get(field)! : col(row, field);
 
-    const indiaAsin = safeCol(cells, 'india_asin').toUpperCase() || null;
+    const indiaAsinRaw = safeCol(cells, 'india_asin');
+    const asinRaw = safeCol(cells, 'asin');
+    if (indiaAsinRaw && asinRaw) {
+      errors.push('both "asin" and "india_asin" are present — use asin alone (it is the stable external key); india_asin is the legacy alias');
+    }
+    const effectiveIndiaRaw = indiaAsinRaw || asinRaw;
+    const indiaAsin = effectiveIndiaRaw.toUpperCase() || null;
     const usAsin = safeCol(cells, 'us_asin').toUpperCase() || null;
     if (indiaAsin && !ASIN_RE.test(indiaAsin)) errors.push(`invalid india_asin "${indiaAsin}"`);
     if (usAsin && !ASIN_RE.test(usAsin)) errors.push(`invalid us_asin "${usAsin}"`);
     if (!indiaAsin && !usAsin) errors.push('needs india_asin and/or us_asin');
 
-    const status = col(cells, 'status').toLowerCase();
+    // INCIDENT UNIT 2: two rows claiming the same ASIN = named error on BOTH
+    // rows — an import can never decide identity by file order. Detected in
+    // a post-pass below, once every row has been parsed.
+
+    // INCIDENT UNIT 2: an operator-supplied slug must MATCH the name's
+    // slugify — a mismatched slug mints two URLs for one product.
+    const slugCell = safeCol(cells, 'slug');
+    const slugifiedName = slugify(name, { lower: true, strict: true });
+    if (slugCell && slugCell !== slugifiedName) {
+      errors.push(`slug "${slugCell}" does not match the name's slug "${slugifiedName}" — leave the cell empty (the slug follows the name)`);
+    }
+
+    const statusCell = col(cells, 'status');
+    const status = statusCell.toLowerCase();
     if (status && status !== 'draft' && status !== 'published') {
       errors.push(`invalid status "${status}"`);
     }
@@ -370,6 +422,23 @@ export function parseImportCsv(text: string): ImportResult {
       name: safeCol(cells, 'name') || name,
       category: safeCol(cells, 'category') || category,
       brand: safeCol(cells, 'brand'),
+      slug: slugCell,
+      supplied: {
+        current_price: header.includes('current_price'),
+        currency: header.includes('currency'),
+        rating: header.includes('rating'),
+        review_count: header.includes('review_count'),
+        primary_image: header.includes('primary_image'),
+        short_description: header.includes('short_description'),
+        why_we_recommend: header.includes('why_we_recommend'),
+        best_for: header.includes('best_for'),
+        pros: header.includes('pros'),
+        cons: header.includes('cons'),
+        tags: header.includes('tags'),
+        buying_advice: header.includes('buying_advice'),
+        seo_title: header.includes('seo_title'),
+        seo_description: header.includes('seo_description'),
+      },
       short_description: jsonLdSafe('short_description'),
       why_we_recommend: safeCol(cells, 'why_we_recommend'),
       best_for: safeCol(cells, 'best_for'),
@@ -388,11 +457,32 @@ export function parseImportCsv(text: string): ImportResult {
       rating: rating && num(rating) !== null ? num(rating) : null,
       review_count: reviews && num(reviews) !== null ? num(reviews) : null,
       status: status === 'published' ? 'published' : 'draft',
+      statusSupplied: statusCell.trim() !== '',
       seo_title: jsonLdSafe('seo_title'),
       seo_description: jsonLdSafe('seo_description'),
       errors,
       warnings,
     });
+  }
+
+  // INCIDENT UNIT 2 post-pass: any ASIN claimed by more than one row in this
+  // file is an identity clash — EVERY row carrying it gets the named error,
+  // so the operator fixes the file rather than the importer picking a winner.
+  const byAsin = new Map<string, ImportRow[]>();
+  for (const r of rows) {
+    for (const a of [r.india_asin, r.us_asin]) {
+      if (!a) continue;
+      const list = byAsin.get(a) || [];
+      list.push(r);
+      byAsin.set(a, list);
+    }
+  }
+  for (const [asin, list] of byAsin) {
+    if (list.length > 1) {
+      for (const r of list) {
+        r.errors.push(`same asin ${asin} is claimed by ${list.length} rows in this file — ASINs identify exactly one product`);
+      }
+    }
   }
 
   return { rows, unknownColumns };

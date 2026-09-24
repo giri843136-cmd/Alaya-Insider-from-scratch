@@ -152,17 +152,27 @@ describe('UNIT 1: unknown columns are a NAMED warning — never an error, never 
   });
 });
 
-describe('UNIT 1: duplicate slugs — in the file AND across the catalogue — are both reported', () => {
-  it('catalogue collision warns the stored-as rename; second in-file row reports the file duplicate too', async () => {
+describe('UNIT 1: duplicate slugs — SUPERSEDED by the INCIDENT 2026-09-24 import-key ruling', () => {
+  it('same-title rows are now REFUSED (named, with the existing slug) — the old warned re-suffix still minted a near-duplicate page; distinct ASINs cannot rescue a same-title row', async () => {
     const csv = HEAD + '\nGuard Dup,Guard Beauty,Guard Brand,B0DDDD4444,99,INR,draft\nGuard Dup,Guard Beauty,Guard Brand,B0EEEE5555,98,INR,draft\n';
     const r = await callImport(csv);
     expect(r.status).toBe(200);
+    expect(r.body.imported).toBe(0);          // the pre-seeded 'Guard Dup' row owns this title AND asin
+    expect(r.body.failed).toBe(2);
+    const errs = r.body.rows.map((x: any) => x.error || (x.errors || []).join('; ')).join(' | ');
+    expect(errs).toMatch(/ambiguity: asin B0DDDD4444/);  // row 1: title match, asin unknown — named
+    expect(errs).toMatch(/ambiguity: asin B0EEEE5555/);  // row 2: same — distinct asins, so no in-file clash
+    const db = new Database(tmpDbPath, { readonly: true });
+    const n = (db.prepare("SELECT COUNT(*) as n FROM products WHERE slug LIKE 'guard-dup%'").get() as any).n;
+    db.close();
+    expect(n).toBe(1);                        // exactly the pre-seeded row — no -2 near-duplicate
+  });
+
+  it('distinct titles with distinct ASINs still both import (the create path is intact)', async () => {
+    const csv = HEAD + '\nGuard Dup One,Guard Beauty,Guard Brand,B0DDDD4444,99,INR,draft\nGuard Dup Two,Guard Beauty,Guard Brand,B0EEEE5555,98,INR,draft\n';
+    const r = await callImport(csv);
+    expect(r.status).toBe(200);
     expect(r.body.imported).toBe(2);
-    const [first, second] = r.body.rows;
-    expect(first.warnings.join(' ')).toMatch(/already existed/);                 // catalogue collision
-    expect(first.warnings.join(' ')).toMatch(/guard-dup-2/);
-    expect(second.warnings.join(' ')).toMatch(/already existed/);                // catalogue + in-file
-    expect(second.warnings.join(' ')).toMatch(/duplicate/i);                     // the in-file duplicate is NAMED
   });
 });
 

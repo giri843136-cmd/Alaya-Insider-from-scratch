@@ -1,0 +1,240 @@
+/**
+ * INCIDENT UNIT 2 — the import key defect (owner question 2, 2026-09-24).
+ *
+ * THE DEFECT (code-proven, FINDINGS-BATCH2): the importer does not match
+ * existing rows AT ALL — it slugifies the name and INSERTs. A user holding a
+ * scraped file of ASINs + titles can only mint NEW rows; they can never
+ * update, un-archive or re-price an existing row with that file. The "20 of
+ * 20 failed / Product not found" panel in the incident came from the admin
+ * DELETE (id-addressed), not the importer — but the import plan still has no
+ * stable external key, which is its largest blocker.
+ *
+ * THE CONTRACT THIS UNIT SHIPS (never silent, matching the P4 rulings):
+ *   1. `asin` column — India/global. `us_asin`/`india_asin` remain accepted
+ *      aliases (back-compat: every existing CSV and test uses them).
+ *   2. ASIN IS THE STABLE EXTERNAL KEY: on an ASIN match against an ALIVE
+ *      row the importer UPDATES that row in place and names it
+ *      ("matched existing product …"). An ASIN match against a SOFT-DELETED
+ *      row is REFUSED (red line: never silently resurrect a live page).
+ *   3. Two rows in one file claiming the same ASIN = named error, both rows.
+ *   4. Title fallback (NO asin in the row): if a normalized-title match
+ *      exists, the row is a named DUPLICATE REFUSAL — never a silent
+ *      re-suffix into a near-duplicate page. No match → INSERT as before.
+ *   5. `slug` column: an operator-supplied slug must never diverge from the
+ *      name's slugify — that mismatch mints two URLs for one product.
+ */
+import Database from 'better-sqlite3';
+import { parseImportCsv, IMPORT_COLUMNS, SAMPLE_CSV } from '@/lib/product-import';
+
+const SECRET = 'test-secret-value-0123456789abcdef';
+const tmpDbPath = require('os').tmpdir() + `/alaya-incident-u2-${Date.now()}.db`;
+process.env.AUTH_SECRET = SECRET;
+process.env.NODE_ENV = 'test';
+process.env.DATABASE_PATH = tmpDbPath;
+process.env.ADMIN_SEED_PASSWORD = 'test-admin-seed-password-123';
+
+const holder: { auth: string | null } = { auth: null };
+jest.mock('next/headers', () => ({
+  headers: jest.fn(async () => ({
+    get: (k: string) => (k.toLowerCase() === 'authorization' ? holder.auth : null),
+  })),
+  cookies: jest.fn(async () => ({ get: () => undefined })),
+}));
+jest.mock('@/lib/init', () => ({ ensureDbReady: () => {} }));
+jest.mock('uuid', () => ({
+  v4: () => `u-${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`,
+}));
+
+let importRoute: any;
+const callImport = async (csv: string) => {
+  const req = new Request('http://localhost/api/admin/products/import', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ csv }),
+  });
+  const res = await importRoute.POST(req as any);
+  return { status: res.status, body: await res.json() };
+};
+
+const dbh = () => new Database(tmpDbPath, { readonly: true });
+
+beforeAll(async () => {
+  const { initializeDatabase, seedRoles, seedAdmin } = await import('@/lib/schema');
+  initializeDatabase();
+  seedRoles();
+  seedAdmin();
+  const db = new Database(tmpDbPath);
+  db.prepare("UPDATE users SET updated_at = '2026-01-01 00:00:00' WHERE username = 'admin'").run();
+  const adminUser = db.prepare("SELECT id, email FROM users WHERE username = 'admin'").get() as any;
+  db.prepare("INSERT INTO brands (id, name, slug) VALUES ('b-inc','Incident Brand','incident-brand')").run();
+  db.prepare("INSERT INTO categories (id, name, slug, parent_id) VALUES ('c-inc','Incident Beauty','incident-beauty',NULL)").run();
+  // The row the operator wants to repair with their scraped file: alive,
+  // published, unpriced — the incident's $0.00/no-price shape.
+  db.prepare(
+    `INSERT INTO products (id, name, slug, status, brand_id, category_id, india_affiliate_url, created_at, updated_at)
+     VALUES ('p-live', 'Muji Aroma Diffuser', 'muji-aroma-diffuser', 'published', 'b-inc', 'c-inc',
+             'https://www.amazon.in/dp/B0OLDDIFF1?tag=alayainsider-21', datetime('now'), datetime('now'))`,
+  ).run();
+  // The archived twin: same ASIN on a soft-deleted row (archived rows keep
+  // their affiliate URLs, so their ASINs remain discoverable — that is how
+  // the operator's scraped file would find them).
+  db.prepare(
+    `INSERT INTO products (id, name, slug, status, brand_id, category_id, india_affiliate_url, deleted_at, created_at, updated_at)
+     VALUES ('p-dead', 'Muji Cotton Bed Sheets', 'muji-cotton-bed-sheets', 'archived', 'b-inc', 'c-inc',
+             'https://www.amazon.in/dp/B0BEDSHEE1?tag=alayainsider-21',
+             datetime('now'), datetime('now'), datetime('now'))`,
+  ).run();
+  db.close();
+  holder.auth = `Bearer ${require('jsonwebtoken').sign(
+    { id: adminUser.id, email: adminUser.email, role: 'super_admin' }, SECRET, { expiresIn: '1h' },
+  )}`;
+  importRoute = await import('@/app/api/admin/products/import/route');
+});
+
+describe('parser contract: asin column + back-compat aliases', () => {
+  it('`asin` is a known column and lands in india_asin; explicit india_asin wins when both are present', () => {
+    const { rows } = parseImportCsv(
+      'name,category,asin\nKey Prod,Incident Beauty,B0ASIN0001\n',
+    );
+    expect(rows[0].errors).toEqual([]);
+    expect(rows[0].india_asin).toBe('B0ASIN0001');
+
+    const { rows: rows2 } = parseImportCsv(
+      'name,category,asin,india_asin\nKey Prod,Incident Beauty,B0ASIN0001,B0OTHER9999\n',
+    );
+    expect(rows2[0].errors.join(' ')).toMatch(/both/i);
+  });
+
+  it('every pre-existing CSV shape still parses (aliases intact, sample header unchanged)', () => {
+    expect(IMPORT_COLUMNS).toContain('name');
+    expect(IMPORT_COLUMNS).toContain('category');
+    expect(IMPORT_COLUMNS).toContain('us_asin');
+    expect(IMPORT_COLUMNS).toContain('india_asin');
+    expect(IMPORT_COLUMNS).toContain('asin');
+    const sampleHeader = SAMPLE_CSV.split('\n')[0].split(',').map((s) => s.trim().toLowerCase());
+    expect(sampleHeader).toEqual([...IMPORT_COLUMNS]);
+
+    const legacy = parseImportCsv('name,category,india_asin\nLegacy Prod,Incident Beauty,B0AAAA1111\n');
+    expect(legacy.rows[0].errors).toEqual([]);
+    expect(legacy.rows[0].india_asin).toBe('B0AAAA1111');
+  });
+});
+
+describe('ASIN as the stable external key (route level)', () => {
+  it('an ASIN match on an ALIVE row UPDATES it in place — no second row minted, no silent anything: the outcome names the match', async () => {
+    const csv = [
+      'name,category,brand,asin,short_description,status',
+      'Muji Aroma Diffuser,Incident Beauty,Incident Brand,B0OLDDIFF1,Updated by operator,published',
+    ].join('\n');
+    const r = await callImport(csv);
+    expect(r.status).toBe(200);
+    expect(r.body.imported).toBe(1);
+    const row = r.body.rows[0];
+    // RED pre-fix: this created a SECOND row (muji-aroma-diffuser-2).
+    expect(row.slug).toBe('muji-aroma-diffuser');
+    expect((row.warnings || []).join(' ')).toMatch(/matched existing product/i);
+
+    const db = dbh();
+    const sameId = db.prepare('SELECT id, short_description FROM products WHERE slug = ?').get('muji-aroma-diffuser') as any;
+    db.close();
+    expect(sameId.id).toBe('p-live');
+    expect(sameId.short_description).toBe('Updated by operator');
+  });
+
+  it('an ASIN match on a SOFT-DELETED row is REFUSED with a named error — never silently resurrected', async () => {
+    // The archived row carries no ASIN yet; the operator's file targets it.
+    // RED pre-fix: this minted a new row instead of refusing.
+    const csv = [
+      'name,category,brand,asin,status',
+      'Muji Cotton Bed Sheets,Incident Beauty,Incident Brand,B0BEDSHEE1,draft',
+    ].join('\n');
+    const r = await callImport(csv);
+    expect(r.status).toBe(200);
+    expect(r.body.imported).toBe(0);
+    expect(r.body.rows[0].error || r.body.rows[0].errors?.join('; ')).toMatch(/archived|deleted/i);
+    const db = dbh();
+    const count = (db.prepare('SELECT COUNT(*) as n FROM products WHERE slug LIKE ?').get('muji-cotton-bed-sheets%') as any).n;
+    db.close();
+    expect(count).toBe(1);
+  });
+
+  it('two rows in one file claiming the same ASIN = named error on BOTH rows', async () => {
+    const csv = [
+      'name,category,brand,asin',
+      'Clash One,Incident Beauty,Incident Brand,B0CLASH001',
+      'Clash Two,Incident Beauty,Incident Brand,B0CLASH001',
+    ].join('\n');
+    const r = await callImport(csv);
+    expect(r.status).toBe(200);
+    expect(r.body.imported).toBe(0);
+    const errs = r.body.rows.map((x: any) => x.error || (x.errors || []).join('; ')).join(' | ');
+    expect(errs).toMatch(/B0CLASH001/);
+    expect((errs.match(/same asin/gi) || []).length).toBe(2);
+  });
+
+  it('a NEW asin with a NEW title still inserts as before (create path unchanged)', async () => {
+    const csv = [
+      'name,category,brand,asin,status',
+      'Brand New Probe,Incident Beauty,Incident Brand,B0NEWPROB1,draft',
+    ].join('\n');
+    const r = await callImport(csv);
+    expect(r.status).toBe(200);
+    expect(r.body.imported).toBe(1);
+    expect(r.body.rows[0].slug).toBe('brand-new-probe');
+  });
+});
+
+describe('title fallback: explicit, never silent (no asin in the row)', () => {
+  it('a title match is a NAMED DUPLICATE REFUSAL — not a -2 re-suffix, not a silent overwrite', async () => {
+    const csv = [
+      'name,category,brand,status',
+      'Muji Aroma Diffuser,Incident Beauty,Incident Brand,published',
+    ].join('\n');
+    const r = await callImport(csv);
+    expect(r.status).toBe(200);
+    expect(r.body.imported).toBe(0);
+    const msg = r.body.rows[0].error || (r.body.rows[0].errors || []).join('; ');
+    expect(msg).toMatch(/already exists/i);
+    expect(msg).toMatch(/slug "?muji-aroma-diffuser"?/i);
+    const db = dbh();
+    const count = (db.prepare('SELECT COUNT(*) as n FROM products WHERE slug LIKE ?').get('muji-aroma-diffuser%') as any).n;
+    db.close();
+    expect(count).toBe(1);
+  });
+
+  it('an unmatched title still inserts as before — the fallback must not block new work', async () => {
+    // Carries an asin: a create without any ASIN is refused by the standing
+    // UNIT 2 security ruling (needs india_asin and/or us_asin).
+    const csv = 'name,category,brand,asin,status\nUntitled New Probe,Incident Beauty,Incident Brand,B0UNMATCH1,draft\n';
+    const r = await callImport(csv);
+    expect(r.status).toBe(200);
+    expect(r.body.imported).toBe(1);
+  });
+
+  it('title matching is case/punctuation-normalized — "MUJI  Aroma Diffuser!" hits the same row', async () => {
+    const csv = 'name,category,brand,status\nMUJI  Aroma Diffuser!,Incident Beauty,Incident Brand,draft\n';
+    const r = await callImport(csv);
+    expect(r.body.imported).toBe(0);
+    expect((r.body.rows[0].error || r.body.rows[0].errors?.join('; '))).toMatch(/already exists/i);
+  });
+});
+
+describe('operator-supplied slug column', () => {
+  it('a slug that diverges from the name is a named error — two URLs for one product is how catalogues rot', async () => {
+    const csv = 'name,category,brand,slug,asin\nSome Prod,Incident Beauty,Incident Brand,totally-different,B0SLUGDIVE\n';
+    const r = await callImport(csv);
+    expect(r.status).toBe(200);
+    expect(r.body.imported).toBe(0);
+    const msg = r.body.rows[0].error || (r.body.rows[0].errors || []).join('; ');
+    expect(msg).toMatch(/slug/i);
+    expect(msg).toMatch(/some-prod|name/i);
+  });
+
+  it('a slug matching the name slugifies cleanly and imports', async () => {
+    const csv = 'name,category,brand,slug,asin\nClean Slug Prod,Incident Beauty,Incident Brand,clean-slug-prod,B0CLEANSL1\n';
+    const r = await callImport(csv);
+    expect(r.status).toBe(200);
+    expect(r.body.imported).toBe(1);
+    expect(r.body.rows[0].slug).toBe('clean-slug-prod');
+  });
+});
