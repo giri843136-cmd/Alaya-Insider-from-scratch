@@ -1,25 +1,17 @@
---- TASK 18 units 4-5 + TASK 26 correction (2026-09-24) ---
-pushed: 3dc19d1..75854df main -> main (4 commits: f0e5863, bd4aff7, 8cfdcce, 75854df)
-unit 3: f0e5863 — click-data integrity: shape validation (known published product/link + servable
-  source page), silent-but-counted rejections, 5/60s per-client rate limit on a salted hash,
-  180-day retention. MEASURED: 1 legit event lands + shows on panel; 500-event flood from one
-  client → 5 landed, 495 counted, panel shows 7 == raw rows, NOT 500. CEILING: no bot filtering —
-  directional signal, not a bill (ledger line).
-unit 4: bd4aff7 — self-triggering maintenance: once-per-day opportunistic retention purge from the
-  analytics read (post-auth) + insert path, marker-guarded (click_maintenance); snapshot twin
-  (snapshot-opp.ts): SNAPSHOT_DIR unset = logged no-op until owner sets it, never a failure; when
-  set, first trigger of the day snapshots, second is a no-op. MEASURED: expired record vanishes on
-  next run, panel correct across it, same-day repeat does nothing, new day runs again.
-deploy stall: bd4aff7 held UNDEPLOYED ~50 min (prod stuck at 8cfdcce) — pipeline caught up by
-  75854df; owner note: auto-deploy can lag; verify with OWNER-VERIFY section 0.
-task 26: ledger corrected to DONE-VERIFIED — owner prod proof + agent re-check: flat=true carries
-  zero id/parent_id/sort_order; fix commit ec06b80 on origin/main. Was a stale OPEN row.
-unit 5: storage inventory REPORTED in TASK-QUEUE (one cookie: auth_token, login route line 110;
-  two localStorage keys: auth_token admin-only, cookie-consent). Banner governs NOTHING.
-  AWAITING OWNER: (1) banner remove-vs-rewire ruling, (2) the AMENDED click-tracking sentence text
-  (referenced but not included in the message) — no policy copy published without it.
-canary: x-app-rev 75854df == pushed tip (deploy stall noted above for bd4aff7)
-suite: 59/59 suites, 477 passed (1 skipped, 1 todo) at bd4aff7; tsc clean
-guards: task18-event-integrity 13/13 (red 13/17), task18-opportunistic-maintenance 12/12 (red 11/11)
-next queue items: TASK 19 (static + ISR, after hPanel cache toggle), TASK 9 (image provenance),
-  TASK 14 (product template v2) — per ledger order
+--- TASK 18 CLOSED (2026-09-24) — all five units + ledger current ---
+pushed: c791187..2e66fa9 main -> main (ledger commit); canary: x-app-rev 2e66fa9 (poll 4) == pushed tip
+unit 5: c791187 — banner REMOVED (owner ruling; inventory: exactly one cookie, auth_token via admin
+  login route; banner governed nothing) + owner-pasted privacy/cookie copy published VERBATIM via a
+  template-only refresh (owner-edited rows never touched, guard-tested, runs every boot, idempotent)
+prod proof at c791187: homepage banner string = 0; Set-Cookie on anonymous load = 0;
+  /privacy-policy carries Click data / Cookies / Affiliate links sections incl. the 60-second
+  one-way summary + 180-day deletion sentences; /cookie-policy carries the same disclosure
+suite: 60/60 suites, 483 passed (1 skipped, 1 todo) at c791187; tsc clean
+guards this session: task18-click-durability 9/9, task18-earnings-readpath 5/5,
+  task18-event-integrity 13/13, task18-opportunistic-maintenance 12/12, privacy-copy-banner 6/6
+TASK 26: ledger corrected to DONE-VERIFIED (owner prod proof + agent re-check; ec06b80 on origin/main)
+deploy note: bd4aff7 stalled UNDEPLOYED ~50 min on 2026-09-24 before the pipeline caught up —
+  auto-deploy can lag; verify with OWNER-VERIFY section 0 before reading any prod claim
+open owner actions (unchanged): hPanel env reads (heap, SNAPSHOT_DIR, CREATORS_*, CRON_SECRET),
+  AUTH_SECRET rotation + admin password change, prod DB audit download, content rulings
+next queue items per ledger: TASK 19 (after hPanel cache toggle), TASK 9 (image provenance), TASK 14
