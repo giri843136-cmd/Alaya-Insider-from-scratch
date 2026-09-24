@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Script from "next/script";
 import "./globals.css";
-import CookieConsent from '@/components/public/CookieConsent';
 import { getOneLinkSrcs } from '@/lib/onelink-server';
 
 const GA_ID = process.env.NEXT_PUBLIC_ANALYTICS_ID;
@@ -53,7 +52,6 @@ export default function RootLayout({
         {ONELINK_SRCS.map(src => (
           <Script key={src} src={src} strategy="afterInteractive" />
         ))}
-        <CookieConsent />
       </body>
     </html>
   );
