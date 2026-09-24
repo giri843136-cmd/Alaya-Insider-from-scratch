@@ -2,12 +2,25 @@ import { NextResponse } from 'next/server';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
+import { maybePurgeExpiredClickData } from '@/lib/click-integrity';
+import { maybeRunSnapshot } from '@/lib/snapshot-opp';
 
 export async function GET() {
   ensureDbReady();
   const user = await getAuthUser();
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const db = getDb();
+
+  // TASK 18 unit 4 — opportunistic maintenance (owner ruling: hPanel cron
+  // not established → self-triggering, at most once per day, marker-guarded).
+  // Runs AFTER auth so anonymous probes can never trigger work; must never
+  // break the read (both opportunists swallow their own errors).
+  maybePurgeExpiredClickData(db);
+  await maybeRunSnapshot({
+    env: { SNAPSHOT_DIR: process.env.SNAPSHOT_DIR, SNAPSHOT_KEEP: process.env.SNAPSHOT_KEEP, DATABASE_PATH: process.env.DATABASE_PATH },
+    appRoot: process.cwd(),
+    db,
+  });
 
   const totalProducts = (db.prepare("SELECT COUNT(*) as cnt FROM products WHERE deleted_at IS NULL").get() as any).cnt;
   const activeProducts = (db.prepare("SELECT COUNT(*) as cnt FROM products WHERE status = 'published' AND deleted_at IS NULL").get() as any).cnt;

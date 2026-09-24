@@ -116,3 +116,54 @@ export function rateLimited(db: {
   db.prepare(`UPDATE click_rate_limits SET hits = hits + 1 WHERE client_hash = ?`).run(key);
   return false;
 }
+
+/**
+ * TASK 18 unit 4 — the SELF-TRIGGERING maintenance opportunist (owner
+ * ruling 2026-09-24: hPanel cron is not established, so expiry runs
+ * opportunistically at most once per day, from the admin analytics read and
+ * from the insert path, guarded by a marker so it cannot thrash).
+ *
+ * Mechanism: a tiny click_maintenance table records last_run_at per task;
+ * maybePurgeExpiredClickData() runs the purge only when the recorded date
+ * is not today. Cost when already run today: one indexed SELECT — no write,
+ * no thrash. The purge itself (purgeExpiredClickData) is best-effort: any
+ * failure is swallowed and the marker stays untouched so the next day
+ * retries. The marker write and the purge are not transactional by design —
+ * a crash between them only means a repeat purge tomorrow, which is
+ * idempotent (DELETE by date).
+ */
+export function ensureMaintenanceSchema(db: { prepare: (sql: string) => { run: (...p: any[]) => any } }): void {
+  db.prepare(
+    `CREATE TABLE IF NOT EXISTS click_maintenance (
+      key TEXT PRIMARY KEY,
+      last_run_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )`,
+  ).run();
+}
+
+export interface OpportunistOutcome {
+  ran: boolean;
+  reason?: 'already-ran-today' | 'disabled';
+  result?: { clicks: number; rejections: number };
+}
+
+export function maybePurgeExpiredClickData(db: {
+  prepare: (sql: string, ...args: any[]) => { run: (...p: any[]) => any; get: (...p: any[]) => any };
+}): OpportunistOutcome {
+  try {
+    ensureMaintenanceSchema(db);
+    const marker = db.prepare(`SELECT last_run_at FROM click_maintenance WHERE key = 'retention_purge'`).get() as any;
+    if (marker && marker.last_run_at && marker.last_run_at.slice(0, 10) === new Date().toISOString().slice(0, 10)) {
+      return { ran: false, reason: 'already-ran-today' };
+    }
+    const result = purgeExpiredClickData(db as any);
+    db.prepare(
+      `INSERT INTO click_maintenance (key, last_run_at) VALUES ('retention_purge', datetime('now'))
+       ON CONFLICT(key) DO UPDATE SET last_run_at = datetime('now')`,
+    ).run();
+    return { ran: true, result };
+  } catch {
+    // The opportunist must never break the read or the beacon that triggered it.
+    return { ran: false, reason: 'disabled' };
+  }
+}

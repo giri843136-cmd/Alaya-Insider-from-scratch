@@ -4,7 +4,8 @@ import getDb from '@/lib/db';
 import { v4 as uuid } from 'uuid';
 import { resolveVisitorStore } from '@/lib/geo';
 import type { ClickBeaconPayload } from '@/lib/click-beacon';
-import { isAllowedSourcePage, rateLimited, clientKey } from '@/lib/click-integrity';
+import { isAllowedSourcePage, rateLimited, clientKey, maybePurgeExpiredClickData } from '@/lib/click-integrity';
+import { maybeRunSnapshot } from '@/lib/snapshot-opp';
 
 /**
  * Fire-and-forget click beacon. The product anchor itself stays a DIRECT
@@ -120,6 +121,16 @@ function recordClick(e: NormalizedEvent, ua: string, country: string): void {
 }
 
 function handleEvent(e: NormalizedEvent, ua: string, country: string, client_hash: string): void {
+  const db = getDb();
+  // TASK 18 unit 4 — opportunistic maintenance (marker-guarded, at most
+  // once per day each; one indexed SELECT when already run). Never breaks
+  // the beacon: both opportunists swallow their own errors.
+  maybePurgeExpiredClickData(db);
+  void maybeRunSnapshot({
+    env: { SNAPSHOT_DIR: process.env.SNAPSHOT_DIR, SNAPSHOT_KEEP: process.env.SNAPSHOT_KEEP, DATABASE_PATH: process.env.DATABASE_PATH },
+    appRoot: process.cwd(),
+    db,
+  });
   const normalized: NormalizedEvent = {
     ...e,
     source_page: (e.source_page || '').toString().slice(0, 200),
