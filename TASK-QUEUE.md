@@ -53,7 +53,7 @@ NOT STARTED (work in this order):
         decommission those credentials.
         (was: purge scripts/price-workflow.md from history; rotate
         credentials for that host)
-[ ] TASK 18 — click tracking via sendBeacon on the existing /api/clicks
+[x] TASK 18 — click tracking via sendBeacon on the existing /api/clicks (DONE-VERIFIED 2026-09-24: units bf2fc2c + b0e6782, canary-proven; see TASK 18 row below)
 [ ] TASK 19 — static + ISR
 [ ] TASK 20 — performance
 [ ] TASK 21 — 50k headroom test
@@ -1024,7 +1024,7 @@ assume AUTH_SECRET rotation or the admin password change happened — both stay 
 | TASK 16 journal affiliate depth | queue | DONE-VERIFIED | P9 (403af03): picker, markers, related block, publish gate; 3 grandfathered |
 | TASK 17 slug year fix | queue | OPEN | data-dependent (slugs in prod); owner ruling on renaming live URLs |
 | TASK 17b credential rotation (price-workflow host) | queue | OPEN | owner: rotate/decommission that host's creds (ASK_ME on record) |
-| TASK 18 sendBeacon click tracking | queue | OPEN | grep today: zero sendBeacon in src; /api/clicks exists; queue order |
+| TASK 18 sendBeacon click tracking | queue | DONE-VERIFIED | bf2fc2c (durable transport + GET writer) + b0e6782 (read path); canaries bf2fc2c (poll 5) and b0e6782 (poll 5); guards task18-click-durability 9/9 + task18-earnings-readpath 5/5, both red-first |
 | TASK 19 static + ISR | queue | OPEN | NOTE: TASK 11 verdict shows edge forces no-store — ISR value is capped until owner flips the hPanel cache toggle; sequence AFTER that toggle |
 | TASK 20 performance | queue | OPEN | heap ceiling input still missing (owner hPanel read) |
 | TASK 21 50k headroom test | queue | OPEN | depends on import ceilings measured Unit 1 (100k = chunked protocol needed) |
@@ -1089,3 +1089,8 @@ assume AUTH_SECRET rotation or the admin password change happened — both stay 
 
 ## TASK 15 row (2026-09-23)
 - [x] TASK 15 — DONE-VERIFIED: bb33b18, canary-proven (poll 2); BEFORE/AFTER prod lists in FINDINGS (1 experiential stripped, 4 judgment titles verified backed by rendered opinion basis, 15 neutral unchanged); guard 5/5 red-first; prod rows untouched (emission-level only). Owner content checklist for ever making "Honest Review" emittable: five basis fields per row (test_period, test_method, reviewer_name, reviewer_date, verdict) — fill from admin during import; no new system.
+
+## TASK 18 rows (2026-09-24)
+- [x] TASK 18 unit 1 — durable click transport — DONE-VERIFIED: bf2fc2c, canary-proven (poll 5). New src/lib/click-beacon.ts: sendBeacon primary (Blob application/json), image-ping fallback on missing/throw/false, injectable primitives so the unload race is testable in node. GET /api/clicks added as the ping sink (204 no-body, silent telemetry, shares the recordClick core with POST; POST behaviour unchanged). Both click sites (DestinationSelector, CtaLink) rewired to the transport; the guard enforces the transport is the ONLY /api/clicks caller. Anchors stay DIRECT amazon URLs, rel="noopener noreferrer nofollow sponsored" preserved; NO price/rating/review fields can enter the analytics tables; the ip_hash column stays EMPTY (guard-pinned). Guard task18-click-durability.guard.test.ts 9/9 (red 7/9 pre-fix), incl. a row-on-disk proof through the fallback path against a hermetic DB.
+- [x] TASK 18 unit 2 — the read path — DONE-VERIFIED: b0e6782, canary-proven (poll 5). /admin/analytics now carries the "What's earning (last 30 days, UTC)" panel: top earning products with US/IN split, pages that send clicks, clicks by hour (UTC), by store and by device. API adds the allow-listed `earning` block (aggregate-only; guard asserts no price/rating/review/visitor fields and the 401 gate). Answers: which PRODUCT earns, which PAGE, which TIME OF DAY, which STORE/DEVICE. NOT IMPLEMENTED: which REFERRER earns — the referrer column is never populated; proposed payload change waits on the owner's privacy-policy ruling (no silent tracking-field additions).
+- [x] TASK 18 privacy posture — REPORTED: NO visitor-level identifier is stored, client or server (no cookie, no fingerprint, no IP, no ip_hash write). Data kept: product id, destination type, store, source page, device class, truncated UA, geo country (header/MaxMind chain, stored as country code). The prod /privacy-policy page (read live, canary b0e6782) is still the bare template and does NOT mention click analytics — owner must paste the proposed wording below; not added silently per ruling.
