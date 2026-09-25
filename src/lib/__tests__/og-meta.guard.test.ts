@@ -174,6 +174,10 @@ describe('TASK 8: per-page openGraph mirrors the page, never the site default', 
       ['compare/page', '/compare'],
     ];
     const fails: string[] = [];
+    // Detected ONCE, before any assertion (defect fix 2026-09-25): the site
+    // default is now a COMMITTED asset, so this test must be honest in both
+    // states and must never delete the real file (it used to — see below).
+    const defaultFileExists = existsSync(join(process.cwd(), 'public', SITE_OG_IMAGE_PATH));
     for (const [rel, path] of cases) {
       const m = await meta(rel, undefined);
       const og = m && m.openGraph;
@@ -182,22 +186,41 @@ describe('TASK 8: per-page openGraph mirrors the page, never the site default', 
         if (!og || og.title === 'Alaya Insider') fails.push('home og.title is the bare site name');
       }
       const imgs = og && (og.images || []);
-      if (imgs.length > 0) fails.push(`${rel}: og.images emitted while the default file does not exist (would 404)`);
+      if (!defaultFileExists) {
+        if (imgs.length > 0) fails.push(`${rel}: og.images emitted while the default file does not exist (would 404)`);
+      } else {
+        // Asset committed: emitting it is correct — but ONLY this exact URL.
+        // Anything else would 404, which is the original defect class.
+        for (const img of imgs) {
+          const u = typeof img === 'string' ? img : img && img.url;
+          if (u !== `${SITE_URL}/${SITE_OG_IMAGE_PATH}`) fails.push(`${rel}: og.image is not the site default URL: ${JSON.stringify(u)}`);
+        }
+      }
     }
-    // Rule proof: the moment the owner supplies the default asset, ogMeta emits it
-    // (asserted through the helper the pages call — page-level metadata objects are
-    // computed at module load, so the file-write proof must run on a fresh call).
+    // Rule proof, NON-DESTRUCTIVE (defect fix 2026-09-25): this test used to
+    // write a placeholder over the asset path and rmSync it in finally — once
+    // the owner's file was committed, every jest run DELETED it from the tree
+    // and the file-less assertion failed. Now: the real file proves the rule
+    // when present; the placeholder write happens ONLY in the file-less state
+    // and restores exactly the state it found.
     const abs = join(process.cwd(), 'public', SITE_OG_IMAGE_PATH);
-    mkdirSync(join(process.cwd(), 'public', 'images'), { recursive: true });
-    writeFileSync(abs, 'og-default-placeholder');
-    try {
-      const { siteDefaultOgImage, ogMeta } = await import('@/lib/seo');
+    const { siteDefaultOgImage, ogMeta } = await import('@/lib/seo');
+    if (!defaultFileExists) {
+      mkdirSync(join(process.cwd(), 'public', 'images'), { recursive: true });
+      writeFileSync(abs, 'og-default-placeholder');
+      try {
+        expect(siteDefaultOgImage()).toBe(`${SITE_URL}/${SITE_OG_IMAGE_PATH}`);
+        const fresh = ogMeta({ path: '/products', title: 'Products — Alaya Insider', allowSiteDefault: true });
+        const imgs = (fresh.openGraph.images || []).map((i: any) => (typeof i === 'string' ? i : i.url));
+        if (!imgs.includes(`${SITE_URL}/${SITE_OG_IMAGE_PATH}`)) fails.push('ogMeta did not pick up the default image when the file exists');
+      } finally {
+        rmSync(abs, { force: true });
+      }
+    } else {
       expect(siteDefaultOgImage()).toBe(`${SITE_URL}/${SITE_OG_IMAGE_PATH}`);
-      const fresh = ogMeta({ path: '/products', title: 'Products — Alaya Insider' });
+      const fresh = ogMeta({ path: '/products', title: 'Products — Alaya Insider', allowSiteDefault: true });
       const imgs = (fresh.openGraph.images || []).map((i: any) => (typeof i === 'string' ? i : i.url));
-      if (!imgs.includes(`${SITE_URL}/${SITE_OG_IMAGE_PATH}`)) fails.push('ogMeta did not pick up the default image when the file exists');
-    } finally {
-      rmSync(abs, { force: true });
+      if (!imgs.includes(`${SITE_URL}/${SITE_OG_IMAGE_PATH}`)) fails.push('ogMeta did not emit the committed default image');
     }
     expect(fails.length === 0 ? '' :
       `TASK 8 INDEX OG GAPS: ${fails.join('; ')}.`).toBe('');

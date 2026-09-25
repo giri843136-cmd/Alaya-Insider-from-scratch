@@ -6,7 +6,7 @@ import Breadcrumbs from '@/components/public/Breadcrumbs';
 export const revalidate = 300; // Cache collections listing 5 minutes
 import { canonicalMeta, ogMeta } from '@/lib/seo';
 
-export const metadata = { title: 'Collections — Alaya Insider', ...canonicalMeta('/collections'), ...ogMeta({ path: '/collections', title: 'Collections — Alaya Insider', description: 'Curated collections assembled by the Alaya Insider editors.' }) };
+export const metadata = { title: 'Collections — Alaya Insider', ...canonicalMeta('/collections'), ...ogMeta({ path: '/collections', title: 'Collections — Alaya Insider', description: 'Curated collections assembled by the Alaya Insider editors.', allowSiteDefault: true }) };
 
 export default function CollectionsPage() {
   ensureDbReady();

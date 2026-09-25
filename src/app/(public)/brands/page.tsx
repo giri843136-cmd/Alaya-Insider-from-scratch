@@ -6,7 +6,7 @@ import Breadcrumbs from '@/components/public/Breadcrumbs';
 export const revalidate = 300; // Cache brands listing 5 minutes
 import { canonicalMeta, ogMeta } from '@/lib/seo';
 
-export const metadata = { title: 'Brands — Alaya Insider', ...canonicalMeta('/brands'), ...ogMeta({ path: '/brands', title: 'Brands — Alaya Insider', description: 'Every brand curated on Alaya Insider.' }) };
+export const metadata = { title: 'Brands — Alaya Insider', ...canonicalMeta('/brands'), ...ogMeta({ path: '/brands', title: 'Brands — Alaya Insider', description: 'Every brand curated on Alaya Insider.', allowSiteDefault: true }) };
 
 export default function BrandsPage() {
   ensureDbReady();

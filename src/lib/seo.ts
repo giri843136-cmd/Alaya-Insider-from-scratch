@@ -71,11 +71,19 @@ export function ogMeta(opts: {
   description?: string | null;
   type?: 'website' | 'article';
   rowImage?: string | null;
+  /**
+   * INDEX pages ONLY (opt-in, owner ruling "og:image follows the data,
+   * never invention"): allows the site-default share image as the fallback
+   * when the page carries no row image. Detail pages must NOT set this —
+   * an imageless row (brand without logo, article without featured_image)
+   * shares imageless; the default is never invented for a row.
+   */
+  allowSiteDefault?: boolean;
 }) {
   const images: { url: string }[] = [];
   const row = absOgImage(opts.rowImage);
   if (row) images.push(row);
-  else {
+  else if (opts.allowSiteDefault) {
     const site = siteDefaultOgImage();
     if (site) images.push({ url: site });
   }

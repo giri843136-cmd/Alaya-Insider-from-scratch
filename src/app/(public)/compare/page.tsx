@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   title: 'Comparisons — Alaya Insider',
   description: 'Every side-by-side product comparison published on Alaya Insider.',
   ...canonicalMeta('/compare'),
-  ...ogMeta({ path: '/compare', title: 'Comparisons — Alaya Insider', description: 'Every side-by-side product comparison published on Alaya Insider.' }),
+  ...ogMeta({ path: '/compare', title: 'Comparisons — Alaya Insider', description: 'Every side-by-side product comparison published on Alaya Insider.', allowSiteDefault: true }),
 };
 
 export default function CompareIndexPage() {

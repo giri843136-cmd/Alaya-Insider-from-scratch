@@ -3,7 +3,7 @@ import Breadcrumbs from '@/components/public/Breadcrumbs';
 
 import { canonicalMeta, ogMeta } from '@/lib/seo';
 
-export const metadata = { title: 'About — Alaya Insider', ...canonicalMeta('/about'), ...ogMeta({ path: '/about', title: 'About — Alaya Insider', description: 'What Alaya Insider is and how it earns.' }) };
+export const metadata = { title: 'About — Alaya Insider', ...canonicalMeta('/about'), ...ogMeta({ path: '/about', title: 'About — Alaya Insider', description: 'What Alaya Insider is and how it earns.', allowSiteDefault: true }) };
 
 export default function AboutPage() {
   return (

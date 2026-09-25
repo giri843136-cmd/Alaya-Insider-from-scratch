@@ -7,7 +7,7 @@ import NewsletterBox from '@/components/public/NewsletterBox';
 export const revalidate = 120; // Cache journal listing 2 minutes
 import { canonicalMeta, ogMeta } from '@/lib/seo';
 
-export const metadata = { title: 'Journal — Alaya Insider', description: 'Buying guides, reviews, and product recommendations.', ...canonicalMeta('/journal'), ...ogMeta({ path: '/journal', title: 'Journal — Alaya Insider', description: 'Buying guides, reviews, and product recommendations.' }) };
+export const metadata = { title: 'Journal — Alaya Insider', description: 'Buying guides, reviews, and product recommendations.', ...canonicalMeta('/journal'), ...ogMeta({ path: '/journal', title: 'Journal — Alaya Insider', description: 'Buying guides, reviews, and product recommendations.', allowSiteDefault: true }) };
 
 export default function JournalPage() {
   ensureDbReady();
