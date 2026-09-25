@@ -3,7 +3,7 @@ import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
 import { parseImportCsv } from '@/lib/product-import';
-import { buildIdentityMaps, applyRowLoop, summarizePreview, type RowOutcome } from '@/lib/import-apply';
+import { buildIdentityMaps, applyRowLoop, summarizePreview, memoryBudgetMiB, estimateImportMiB, type RowOutcome } from '@/lib/import-apply';
 
 /**
  * Canonical product import entry point. The admin-namespaced route
@@ -80,7 +80,26 @@ export async function POST(req: NextRequest) {
     }
     const OVERFLOW_WARN = 1000;
 
+    // ── PRE-FLIGHT MEMORY BUDGET (UNIT D3): refuse BEFORE the transaction —
+    // failing before any write is acceptable; failing halfway, or squeezing
+    // the visitor-serving heap on shared hosting, is not. The estimate is
+    // from the MEASURED breakdown: ~3.8 KiB/row + ~0.75 KiB/catalogue-product.
     const db = getDb();
+    const catalogueSize = (db.prepare('SELECT COUNT(*) AS n FROM products').get() as any).n as number;
+    const projectedMiB = estimateImportMiB(parsed.rows.length, catalogueSize);
+    const budgetMiB = memoryBudgetMiB();
+    if (projectedMiB > budgetMiB) {
+      return NextResponse.json(
+        {
+          error:
+            `Import refused by the pre-flight memory budget: ${parsed.rows.length} rows against a ${catalogueSize}-product catalogue ` +
+            `projects ~${projectedMiB} MiB, over the ${budgetMiB} MiB budget (IMPORT_MEM_BUDGET_MIB). ` +
+            `Split the file into smaller chunks — nothing was written.`,
+        },
+        { status: 413 },
+      );
+    }
+
     const identity = buildIdentityMaps(db);
 
     // ── PREVIEW MODE (UNIT B): identical core, ZERO durable writes. ──

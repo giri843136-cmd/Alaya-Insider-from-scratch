@@ -108,6 +108,35 @@ export interface IdentityMaps {
   deletedByTitle: Map<string, { id: string; slug: string; name: string; status: string }>;
 }
 
+/**
+ * D3 (owner, 2026-09-25): the PRE-FLIGHT memory budget. Refusal happens
+ * BEFORE the transaction opens — failing before any write is acceptable;
+ * failing halfway, or squeezing the visitor-serving heap, is not.
+ *
+ * The estimate uses the measured per-unit costs (breakdown, 2026-09-25):
+ *   ~3.8 KiB per CSV row   (ImportRow objects + parsed lists + outcomes)
+ *   ~0.75 KiB per catalogue product (identity maps; grows with the catalogue,
+ *        immune to chunking — set on the OPERATOR's decision, not the file's)
+ * Values are deliberately over-estimates of steady-state heap and exclude
+ * the Node baseline (~140 MiB RSS on this hosting class).
+ */
+export const MEM_BUDGET_BYTES_PER_ROW = 3.8 * 1024;
+export const MEM_BUDGET_BYTES_PER_PRODUCT = 0.75 * 1024;
+
+/** The configured budget in MiB (IMPORT_MEM_BUDGET_MIB, default 256; fractional values allowed). */
+export function memoryBudgetMiB(env: Record<string, string | undefined> = process.env): number {
+  const raw = parseFloat(String(env.IMPORT_MEM_BUDGET_MIB ?? '256'));
+  return Number.isFinite(raw) && raw > 0 ? raw : 256;
+}
+
+/**
+ * The pre-flight estimate: peak MiB the import is projected to need ON TOP
+ * of the Node baseline, from row count and catalogue size.
+ */
+export function estimateImportMiB(rowCount: number, catalogueSize: number): number {
+  return +(((rowCount * MEM_BUDGET_BYTES_PER_ROW + catalogueSize * MEM_BUDGET_BYTES_PER_PRODUCT) / (1024 * 1024))).toFixed(1);
+}
+
 export function buildIdentityMaps(db: Database.Database): IdentityMaps {
   const rows = db.prepare(
     'SELECT id, name, slug, status, deleted_at, india_affiliate_url, us_affiliate_url, affiliate_url, global_affiliate_url FROM products',
