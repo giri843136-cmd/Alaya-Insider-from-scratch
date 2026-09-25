@@ -27,16 +27,41 @@ export interface RowOutcome {
   decision?: 'would-insert' | 'would-update' | 'refused-archived' | 'refused-duplicate-asin' | 'title-ambiguity' | 'unknown-category' | 'unknown-brand' | 'malformed-row';
 }
 
+/**
+ * Prepared-statement cache, PER database handle (owner finding, 2026-09-25:
+ * the 5,000-row rehearsal's +189 MiB RSS peak). better-sqlite3 caches nothing
+ * by default — every db.prepare() inside the per-row path compiles a fresh
+ * SQLite statement that stays alive until finalized; at 5,000 rows that was
+ * ~20,000 statements. The hot statements are now compiled once per handle.
+ * WeakMap: a closed/abandoned handle (tests spin several) carries its cache
+ * away with it — no leak.
+ */
+const stmtCache = new WeakMap<Database.Database, Map<string, any>>();
+
+function prepareCached(db: Database.Database, sql: string): any {
+  let byDb = stmtCache.get(db);
+  if (!byDb) {
+    byDb = new Map();
+    stmtCache.set(db, byDb);
+  }
+  let stmt = byDb.get(sql);
+  if (!stmt) {
+    stmt = db.prepare(sql);
+    byDb.set(sql, stmt);
+  }
+  return stmt;
+}
+
 /** P4 ruling — one place, used by apply and preview alike. */
 export function findCategoryId(db: Database.Database, name: string): string | null {
   const slug = slugify(name, { lower: true, strict: true });
-  const row = db.prepare('SELECT id FROM categories WHERE name = ? OR slug = ?').get(name, slug) as any;
+  const row = prepareCached(db, 'SELECT id FROM categories WHERE name = ? OR slug = ?').get(name, slug) as any;
   return row?.id ?? null;
 }
 
 export function findBrandId(db: Database.Database, name: string): string | null {
   const slug = slugify(name, { lower: true, strict: true });
-  const row = db.prepare('SELECT id FROM brands WHERE name = ? OR slug = ?').get(name, slug) as any;
+  const row = prepareCached(db, 'SELECT id FROM brands WHERE name = ? OR slug = ?').get(name, slug) as any;
   return row?.id ?? null;
 }
 
@@ -56,7 +81,7 @@ export function imageWarning(primaryImage: string): string | null {
 export function uniqueSlug(db: Database.Database, base: string): string {
   let slug = base;
   let n = 2;
-  while (db.prepare('SELECT id FROM products WHERE slug = ?').get(slug)) {
+  while (prepareCached(db, 'SELECT id FROM products WHERE slug = ?').get(slug)) {
     slug = `${base}-${n}`;
     n++;
   }
@@ -139,7 +164,7 @@ export function insertProduct(db: Database.Database, row: ImportRow, userId: str
     (row.us_asin && identity.aliveByUsAsin.get(row.us_asin)) ||
     null;
   if (asinMatch) {
-    const existing = db.prepare('SELECT * FROM products WHERE id = ?').get(asinMatch.id) as any;
+    const existing = prepareCached(db, 'SELECT * FROM products WHERE id = ?').get(asinMatch.id) as any;
     const imgWarn = imageWarning(row.primary_image);
     if (imgWarn) warnings.push(imgWarn);
     const matchAsin = row.india_asin || row.us_asin;
@@ -178,11 +203,14 @@ export function insertProduct(db: Database.Database, row: ImportRow, userId: str
       ['updated_by', userId],
     ];
     // The slug is NEVER changed by an import update — the URL stays stable.
-    db.prepare(
+    // The SQL string is identical across rows (only the VALUES differ), so
+    // the cache compiles it once for the whole import.
+    prepareCached(
+      db,
       `UPDATE products SET ${cols.map(c => `${c[0]} = ?`).join(', ')}, updated_at = datetime('now') WHERE id = ?`,
     ).run(...cols.map(c => c[1]), asinMatch.id);
 
-    db.prepare('INSERT INTO activity_logs (id, user_id, action, entity_type, entity_id, details) VALUES (?, ?, ?, ?, ?, ?)')
+    prepareCached(db, 'INSERT INTO activity_logs (id, user_id, action, entity_type, entity_id, details) VALUES (?, ?, ?, ?, ?, ?)')
       .run(uuid(), userId, 'imported', 'product', asinMatch.id,
         `Product "${asinMatch.slug}" updated in place from CSV (asin ${matchAsin} match)`);
 
@@ -272,11 +300,13 @@ export function insertProduct(db: Database.Database, row: ImportRow, userId: str
     ['canonical_url', ''], ['focus_keyword', ''], ['created_by', userId],
     ['published_at', status === 'published' ? new Date().toISOString() : null],
   ];
-  db.prepare(
+  // Identical SQL for every create row (values differ) — compiled once.
+  prepareCached(
+    db,
     `INSERT INTO products (${cols.map(c => c[0]).join(',')}) VALUES (${cols.map(() => '?').join(',')})`
   ).run(...cols.map(c => c[1]));
 
-  db.prepare('INSERT INTO activity_logs (id, user_id, action, entity_type, entity_id, details) VALUES (?, ?, ?, ?, ?, ?)')
+  prepareCached(db, 'INSERT INTO activity_logs (id, user_id, action, entity_type, entity_id, details) VALUES (?, ?, ?, ?, ?, ?)')
     .run(uuid(), userId, 'imported', 'product', id, `Product "${row.name}" imported from CSV (${status})`);
 
   // Register the new row in the identity maps so later rows in the SAME file
