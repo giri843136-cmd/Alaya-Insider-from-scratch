@@ -7,6 +7,12 @@
 // READER: src/lib/build-marker.ts · served by GET /api/admin/build.
 const nextConfig = {
   serverExternalPackages: ['better-sqlite3'],
+  // OWNER RULING 2026-09-25 (410 path): the built-in trailing-slash 308
+  // fired BEFORE middleware, so /product/<purged-slug>/ answered a redirect
+  // instead of Gone. With skipTrailingSlashRedirect, middleware sees the
+  // slash variant and answers 410 directly; NON-product paths keep identical
+  // behavior because the middleware itself issues the same 308 for them.
+  skipTrailingSlashRedirect: true,
   images: {
     unoptimized: true,
   },

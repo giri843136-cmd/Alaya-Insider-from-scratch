@@ -93,7 +93,28 @@ function hasValidSession(req: NextRequest): boolean {
 }
 
 function gateway(request: NextRequest) {
-  const { pathname } = request.nextUrl;
+  let { pathname } = request.nextUrl;
+
+  // ── skipTrailingSlashRedirect companion ─────────────────────────────
+  // With Next's automatic trailing-slash 308 disabled (see next.config.mjs),
+  // the middleware re-issues the IDENTICAL 308 for slashed URLs — with one
+  // exception carved out by the owner ruling: a PURGED slug's slashed URL
+  // must answer 410 directly, never a redirect. Live products, never-existed
+  // slugs and every non-product path keep today's redirect behavior exactly
+  // (same status, same target) — the exemption is as narrow as the ruling.
+  const hasTrailingSlash = pathname.length > 1 && pathname.endsWith('/');
+  if (hasTrailingSlash) {
+    pathname = pathname.replace(/\/+$/, '');
+    const tombstoned = isProductPath(pathname) && isPurgedSlugLookup(pathname);
+    if (!tombstoned) {
+      // Base on nextUrl.origin (NOT request.url): nextUrl is what Next itself
+      // hands every middleware invocation, and the guard suites drive the
+      // middleware with minimal request doubles that carry nextUrl only.
+      const res = NextResponse.redirect(new URL(pathname + request.nextUrl.search, request.nextUrl.origin), 308);
+      res.headers.set('Cache-Control', 'public, max-age=0, must-revalidate, s-maxage=300, stale-while-revalidate=86400');
+      return res;
+    }
+  }
 
   // ── OWNER RULING 2026-09-24: the 410 tombstone intercept ───────────────
   // A purged product's URL must answer 410 Gone AT THE ORIGINAL URL — never
@@ -109,8 +130,9 @@ function gateway(request: NextRequest) {
       // Rewrite (never redirect) so the address bar keeps the ORIGINAL url.
       // The rewrite target is the CANONICAL slug path (no query string — the
       // gone route needs only the slug; nothing of the original request's
-      // tracking params may colour the tombstone response).
-      const canonical = pathname.replace(/\/$/, '').toLowerCase();
+      // tracking params may colour the tombstone response). Slash already
+      // normalized above; case folded here.
+      const canonical = pathname.toLowerCase();
       const res = NextResponse.rewrite(new URL(`${canonical}/gone`, request.nextUrl));
       res.headers.set('X-Robots-Tag', 'noindex, nofollow');
       res.headers.set('Cache-Control', 'no-store');
