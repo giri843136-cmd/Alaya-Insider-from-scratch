@@ -43,7 +43,7 @@ const call = async (csv: string, preview: boolean) => {
 };
 
 const dbh = () => new Database(tmpDbPath);
-import { estimateImportMiB } from '@/lib/import-apply';
+import { estimateImportMiB, safeChunkSize } from '@/lib/import-apply';
 
 const counts = (db: Database.Database) => ({
   products: (db.prepare('SELECT COUNT(*) AS n FROM products').get() as any).n,
@@ -157,5 +157,28 @@ describe('UNIT D3: pre-flight memory budget refuses before the transaction', () 
     expect(safeChunkSize(20000, 512, BASELINE)).toBeGreaterThanOrEqual(5000);
     expect(safeChunkSize(50000, 512, BASELINE)).toBeGreaterThanOrEqual(5000);
     expect(safeChunkSize(100000, 512, BASELINE)).toBeGreaterThanOrEqual(2000);
+  });
+
+  it('the owner-verified budget/chunk table (2026-09-25) stays put, cell for cell', () => {
+    // Owner-verified through the real functions, then pinned: chunk + the
+    // gate total it projects. Any change to the fit, the floor, or the
+    // margin must update this table DELIBERATELY, never silently.
+    const table: { budget: number; cat: number; chunk: number; total: number | null }[] = [
+      { budget: 256, cat: 20000, chunk: 6600, total: 255.0 },
+      { budget: 256, cat: 50000, chunk: 2300, total: 255.2 },
+      { budget: 256, cat: 100000, chunk: 0, total: null },
+      { budget: 512, cat: 20000, chunk: 32900, total: 511.9 },
+      { budget: 512, cat: 50000, chunk: 28500, total: 511.0 },
+      { budget: 512, cat: 100000, chunk: 21400, total: 511.9 },
+    ];
+    for (const { budget, cat, chunk, total } of table) {
+      const got = safeChunkSize(cat, budget, 150);
+      expect(`budget=${budget} cat=${cat}: chunk=${got}`).toBe(`budget=${budget} cat=${cat}: chunk=${chunk}`);
+      if (chunk > 0) {
+        const projected = +(150 + estimateImportMiB(chunk, cat)).toFixed(1);
+        expect(projected).toBe(total);
+        expect(projected).toBeLessThanOrEqual(budget); // passes its own gate
+      }
+    }
   });
 });
