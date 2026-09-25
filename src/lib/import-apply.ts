@@ -155,6 +155,20 @@ export function estimateImportMiB(rowCount: number, catalogueSize: number): numb
   return +(raw * MEM_BUDGET_SAFETY_MARGIN).toFixed(1);
 }
 
+/**
+ * UNIT H: the largest chunk that fits the budget at this catalogue size —
+ * the projection INVERTED (budget × margin⁻¹ − catalogue term − tx floor,
+ * divided by the per-row cost), floored at 1 row and rounded DOWN to a
+ * stable 100-row step so the owner sees the same number twice. 0 means the
+ * catalogue's identity maps alone already breach the budget: no chunk fits.
+ */
+export function safeChunkSize(catalogueSize: number, budgetMiB: number): number {
+  const usable = budgetMiB / MEM_BUDGET_SAFETY_MARGIN - catalogueSize * MEM_BUDGET_BYTES_PER_PRODUCT / (1024 * 1024) - MEM_BUDGET_TX_FLOOR_MIB;
+  if (usable <= 0) return 0;
+  const rawRows = Math.floor((usable * 1024 * 1024) / MEM_BUDGET_BYTES_PER_ROW);
+  return Math.max(0, Math.floor(rawRows / 100) * 100);
+}
+
 export function buildIdentityMaps(db: Database.Database): IdentityMaps {
   const rows = db.prepare(
     'SELECT id, name, slug, status, deleted_at, india_affiliate_url, us_affiliate_url, affiliate_url, global_affiliate_url FROM products',

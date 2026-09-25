@@ -3,7 +3,7 @@ import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
 import { parseImportCsv, columnReport, applyColumnMapping } from '@/lib/product-import';
-import { buildIdentityMaps, applyRowLoop, summarizePreview, memoryBudgetMiB, estimateImportMiB, findCategoryId, type RowOutcome } from '@/lib/import-apply';
+import { buildIdentityMaps, applyRowLoop, summarizePreview, memoryBudgetMiB, estimateImportMiB, safeChunkSize, findCategoryId, type RowOutcome } from '@/lib/import-apply';
 
 /**
  * Canonical product import entry point. The admin-namespaced route
@@ -174,6 +174,7 @@ export async function POST(req: NextRequest) {
         { status: 413 },
       );
     }
+    const safeChunk = safeChunkSize(catalogueSize, budgetMiB);
     const baselineMiB = +(process.memoryUsage().rss / (1024 * 1024)).toFixed(1);
     const projectedTotalMiB = +(baselineMiB + projectedMiB).toFixed(1);
     if (projectedTotalMiB > budgetMiB) {
@@ -182,7 +183,8 @@ export async function POST(req: NextRequest) {
           error:
             `Import refused by the pre-flight memory budget: ${parsed.rows.length} rows against a ${catalogueSize}-product catalogue ` +
             `projects ~${projectedMiB} MiB on top of the ${baselineMiB} MiB serving baseline = ~${projectedTotalMiB} MiB total, over the ${budgetMiB} MiB host limit (IMPORT_MEM_BUDGET_MIB). ` +
-            `Split the file into smaller chunks — nothing was written.`,
+            `The safe chunk size for this catalogue is ~${safeChunk} rows per submission — split the file (nothing was written).`,
+          safeChunk,
         },
         { status: 413 },
       );
@@ -233,6 +235,7 @@ export async function POST(req: NextRequest) {
           counts: report.counts,
           rowNumbers: report.rowNumbers,
           rows: report.rows,
+          safeChunk,
           ...(nameMapping ? { columnMapping: nameMapping } : {}),
           ...(defaultCategory ? { defaultCategory } : {}),
           unknownColumns: parsed.unknownColumns,
@@ -245,6 +248,82 @@ export async function POST(req: NextRequest) {
     }
 
     // ── APPLY MODE: the same loop, committed. ──
+    // UNIT H: ?batch=1 sequences a file LARGER than the safe chunk: apply
+    // one slice per transaction (GC between slices), the per-slice budget
+    // gate evaluated each time, per-slice results reported for progress.
+    // ?resumeFrom=N starts at slice N — slices before it are skipped, so
+    // what already landed is never re-imported.
+    // Batch also engages when the test hook slice is smaller than the file
+    // (deterministic slicing in tests); production uses safeChunk.
+    const batchSliceRows = parseInt(String(process.env.IMPORT_BATCH_SLICE_ROWS ?? '0'), 10);
+    const batchThreshold = batchSliceRows > 0 ? batchSliceRows : safeChunk;
+    if (url.searchParams.get('batch') === '1' && parsed.rows.length > batchThreshold) {
+      if (safeChunk <= 0) {
+        return NextResponse.json(
+          { error: `Batch refused: the catalogue's identity maps alone fit the budget worse than expected — raise IMPORT_MEM_BUDGET_MIB. Nothing was written.`, safeChunk },
+          { status: 413 },
+        );
+      }
+      // Test hook: deterministic slice size. Never set in production.
+      const sliceRows = batchSliceRows > 0 ? batchSliceRows : safeChunk;
+      const resumeFrom = Math.max(0, parseInt(String(url.searchParams.get('resumeFrom') ?? '0'), 10) || 0);
+      const slices: typeof parsed.rows[] = [];
+      for (let i = 0; i < parsed.rows.length; i += sliceRows) {
+        slices.push(parsed.rows.slice(i, i + sliceRows));
+      }
+      const chunks: { index: number; rows: number; imported: number; updated: number; failed: number; rows_out: RowOutcome[] }[] = [];
+      let chunkIndex = -1;
+      for (const slice of slices) {
+        chunkIndex++;
+        if (chunkIndex < resumeFrom) continue; // resume: skip landed slices
+        // Per-slice budget gate (same projection, slice-scoped rows).
+        const sliceProjected = estimateImportMiB(slice.length, catalogueSize);
+        const sliceTotal = +(baselineMiB + sliceProjected).toFixed(1);
+        if (sliceTotal > budgetMiB) {
+          return NextResponse.json(
+            {
+              error: `Batch stopped at slice ${chunkIndex}: the slice projects ~${sliceTotal} MiB total, over the ${budgetMiB} MiB host limit. Slices 0-${chunkIndex - 1} are committed; resume with resumeFrom=${chunkIndex}.`,
+              safeChunk,
+              chunks,
+              nextChunk: chunkIndex,
+            },
+            { status: 413 },
+          );
+        }
+        const sliceResults: RowOutcome[] = [];
+        let sliceUpdated = 0;
+        const sliceTx = db.transaction(() => {
+          sliceUpdated = applyRowLoop(db, slice, user.id, identity, sliceResults);
+        });
+        sliceTx();
+        const sliceImported = sliceResults.filter(r => r.ok).length;
+        chunks.push({
+          index: chunkIndex,
+          rows: slice.length,
+          imported: sliceImported,
+          updated: sliceUpdated,
+          failed: sliceResults.length - sliceImported,
+          rows_out: sliceResults,
+        });
+        // Drop references BEFORE the next slice: never two chunks in memory.
+        sliceResults.length = 0;
+        if (global.gc) { try { (global as any).gc(); } catch { /* not exposed */ } }
+      }
+      const totalImported = chunks.reduce((n, c) => n + c.imported, 0);
+      return NextResponse.json({
+        ok: true,
+        batch: true,
+        safeChunk,
+        resumedFrom: resumeFrom,
+        chunks,
+        imported: totalImported,
+        updated: chunks.reduce((n, c) => n + c.updated, 0),
+        created: totalImported - chunks.reduce((n, c) => n + c.updated, 0),
+        failed: chunks.reduce((n, c) => n + c.failed, 0),
+        unknownColumns: parsed.unknownColumns,
+      }, { status: 200 });
+    }
+
     const results: RowOutcome[] = [];
     let updatedCount = 0;
     const tx = db.transaction(() => {

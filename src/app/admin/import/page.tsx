@@ -22,6 +22,7 @@ interface PreviewResult {
   defaultCategory?: string;
   unknownColumns: string[];
   notice?: string;
+  safeChunk?: number;
 }
 
 interface ApplyResult {
@@ -260,6 +261,13 @@ export default function AdminImport() {
         {!previewCurrent && file && (
           <p className="text-xs text-gray-500">Apply unlocks after a Preview of this file.</p>
         )}
+        {/* UNIT H: the owner never has to do the arithmetic. */}
+        {preview?.safeChunk !== undefined && (
+          <p className="text-xs text-gray-600">
+            Safe chunk size for the current catalogue: <strong>~{preview.safeChunk || 0} rows</strong> per submission
+            {preview.safeChunk === 0 ? ' — the host budget is smaller than the catalogue itself; raise IMPORT_MEM_BUDGET_MIB or contact the host.' : '.'}
+          </p>
+        )}
       </div>
 
       {preview && (
@@ -290,7 +298,14 @@ export default function AdminImport() {
               </div>
             ))}
           </div>
-          <div className="text-xs text-gray-500">{preview.counts.total} rows checked in total.</div>
+          <div className="text-xs text-gray-500">
+            {preview.counts.total} rows checked in total.
+            {preview.safeChunk !== undefined && preview.counts.total > (preview.safeChunk || 0) && (
+              <span className="ml-2 text-amber-700">
+                This file exceeds the safe chunk (~{preview.safeChunk || 0} rows) — split it before applying.
+              </span>
+            )}
+          </div>
           {renderRowsTable(preview.rows)}
         </div>
       )}

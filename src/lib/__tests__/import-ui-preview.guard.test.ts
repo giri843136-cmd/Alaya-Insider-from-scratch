@@ -88,4 +88,11 @@ describe('UNIT F: admin import UI — preview first, write-nothing, then apply',
     expect(s).toMatch(/query\(\{ preview: '1' \}\)/);
     expect(s).toMatch(/query\(\)/);
   });
+
+  it('UNIT H: the safe chunk size is surfaced above Apply and in refusals', () => {
+    const s = src();
+    // The UI shows the computed safe chunk for the current catalogue.
+    expect(s).toMatch(/safeChunk/);
+    expect(s).toMatch(/safe chunk/i);
+  });
 });
