@@ -28,3 +28,7 @@ unit 2: ae72575 — import key: asin column = stable external key (alive match u
   guard incident-import-key.guard.test.ts 11/11 (red 11/11); suite 63/63, 511 passed; tsc clean
 canary: x-app-rev ae72575 at poll 5 (d0409f8 -> ae72575, 2026-09-24 12:02 UTC)
 NOT RUN, BY RULE: bulk-restore has never been executed against prod; no prod data touched by the agent.
+--- DELETION-SEMANTICS 2026-09-24 ---
+f3c8305  Deletion semantics: permanent delete (purge) with tombstone, 410 at original URL, recycle-bin labels, gated expiry sweep
+         Red-first 23/25 (purge-semantics.guard.test.ts). 64/64 suites, 536 passed, tsc clean.
+         Canary: 7ccb1f3 -> f3c8305 (poll 3, 2026-09-25 04:23 UTC). Nothing purged on prod; no UI wired.
