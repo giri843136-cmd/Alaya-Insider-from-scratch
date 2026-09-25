@@ -4,6 +4,7 @@ import jwt from 'jsonwebtoken';
 import { getAuthSecret, assertUsableSessionSecret } from '@/lib/auth-secret';
 import getDb from '@/lib/db';
 import { readAppRev } from '@/lib/build-marker';
+import { getPurgedSlug } from '@/lib/product-purge';
 
 /**
  * Server-side gate for the admin panel.
@@ -32,6 +33,28 @@ import { readAppRev } from '@/lib/build-marker';
  */
 
 const AUTH_SECRET = getAuthSecret();
+
+/**
+ * OWNER RULING 2026-09-24 — the 410 tombstone lookup.
+ *
+ * Only a TRUE tombstone intercepts: the slug must exist in purged_products.
+ * A live product, a soft-deleted (recycle-bin) row, or a never-existed slug
+ * passes through untouched — the page/route layer owns their semantics
+ * (200 / 404). Narrow match: exactly /product/<one-segment-slug> — never
+ * /product/a/b, never /api, never /product (bare).
+ */
+function isProductPath(pathname: string): boolean {
+  return /^\/product\/[^/]+$/.test(pathname);
+}
+
+function isPurgedSlugLookup(pathname: string): boolean {
+  const slug = pathname.slice('/product/'.length);
+  try {
+    return getPurgedSlug(decodeURIComponent(slug));
+  } catch {
+    return false; // malformed escape: not a tombstone lookup
+  }
+}
 
 function hasValidSession(req: NextRequest): boolean {
   // FIX E belt: a serving process must never verify sessions against the
@@ -67,6 +90,25 @@ function hasValidSession(req: NextRequest): boolean {
 
 function gateway(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  // ── OWNER RULING 2026-09-24: the 410 tombstone intercept ───────────────
+  // A purged product's URL must answer 410 Gone AT THE ORIGINAL URL — never
+  // 404, never a redirect. The purge writes a tombstone row
+  // (purged_products: product_id, slug, purged_at, clicks — minimum data),
+  // and this lookup turns the URL into a REWRITE to /product/<slug>/gone,
+  // which renders the noindex 410 payload. One indexed SQLite lookup per
+  // product-page request (PRIMARY KEY on slug; measured on this DB shape in
+  // the middleware-claims work: sub-0.1 ms). The rewrite carries the 410
+  // headers so even a cache in front of the rewrite cannot serve it as 200.
+  if (isProductPath(pathname)) {
+    if (isPurgedSlugLookup(pathname)) {
+      // Rewrite (never redirect) so the address bar keeps the ORIGINAL url.
+      const res = NextResponse.rewrite(new URL(`${pathname}/gone`, request.nextUrl));
+      res.headers.set('X-Robots-Tag', 'noindex, nofollow');
+      res.headers.set('Cache-Control', 'no-store');
+      return res;
+    }
+  }
 
   // ── Admin gate ──────────────────────────────────────────────────────────
   if (pathname === '/admin' || pathname.startsWith('/admin/')) {

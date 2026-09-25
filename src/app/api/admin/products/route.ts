@@ -4,6 +4,7 @@ import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
 import { v4 as uuid } from 'uuid';
 import slugify from 'slugify';
+import { getPurgedSlug } from '@/lib/product-purge';
 import {
   validateProductDraft,
   validateProductPublish,
@@ -71,6 +72,15 @@ export async function POST(req: NextRequest) {
     }
 
     // Slug uniqueness with a field-targeted message.
+    // OWNER RULING 2026-09-24: a slug reserved by a PURGE tombstone can
+    // never be reused by a future row — that URL has been told "gone"
+    // permanently.
+    if (getPurgedSlug(slug)) {
+      return NextResponse.json(
+        { error: 'Please fix the highlighted fields', field_errors: { slug: 'This URL slug was permanently deleted (purged) and can never be reused — pick a different one' }, errors: ['This URL slug was permanently deleted (purged) and can never be reused — pick a different one'] },
+        { status: 400 },
+      );
+    }
     const existing = db.prepare('SELECT id FROM products WHERE slug = ?').get(slug);
     if (existing) {
       return NextResponse.json(
@@ -290,6 +300,15 @@ export async function GET(req: NextRequest) {
     total: countRows.total || 0,
     archivedDeleted: archivedDeleted.n,
   };
+  // OWNER RULING 2026-09-24 — LABELS FIRST: the soft-deleted pile is the
+  // RECYCLE BIN, never "deleted". Archived is a status; a soft-deleted row
+  // is not deleted; only a purge is a delete. The field rides every list
+  // response so any surface can label it correctly.
+  const recycle = {
+    label: 'Recycle bin',
+    restorable: true,
+    count: archivedDeleted.n,
+  };
 
   // no-store: authenticated data must never be cached by a reverse proxy.
   const res = NextResponse.json({
@@ -301,6 +320,7 @@ export async function GET(req: NextRequest) {
       totalPages: Math.ceil(countResult.total / limit),
     },
     counts,
+    recycle,
   });
   res.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate');
   res.headers.set('Pragma', 'no-cache');

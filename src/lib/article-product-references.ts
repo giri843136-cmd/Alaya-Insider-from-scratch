@@ -142,16 +142,26 @@ export function renderArticleMarkers(content: string): RenderedArticle {
   const bySlug = db.prepare("SELECT name, slug FROM products WHERE slug = ? AND status = 'published' AND deleted_at IS NULL");
   const resolved = new Map<string, LinkRow>();
   const unresolved: string[] = [];
+  // OWNER RULING 2026-09-24: a slug reserved by a purge TOMBSTONE renders no
+  // card and no orphan marker — it is stripped from the rendered HTML and not
+  // reported unresolved (it is not a fixable defect; it is a delete).
+  let purged = new Set<string>();
+  try {
+    // Lazy require: keeps this module loadable when product-purge is absent.
+    const { getPurgedSlug } = require('./product-purge');
+    purged = new Set(markers.filter((s) => getPurgedSlug(s)));
+  } catch { /* purge module unavailable: no stripping */ }
   for (const slug of markers) {
     const row = bySlug.get(slug) as LinkRow | undefined;
     if (row) resolved.set(slug, row);
+    else if (purged.has(slug)) { /* tombstoned: dropped from render AND from unresolved */ }
     else unresolved.push(slug);
   }
   const html = (content || '').replace(/\[product:([a-z0-9-]+)\]/gi, (whole, slug: string) => {
     const row = resolved.get(slug.toLowerCase());
-    return row
-      ? `<a href="/product/${row.slug}" class="text-accent underline underline-offset-2 font-medium">${row.name}</a>`
-      : whole;
+    if (row) return `<a href="/product/${row.slug}" class="text-accent underline underline-offset-2 font-medium">${row.name}</a>`;
+    if (purged.has(slug.toLowerCase())) return ''; // purged: no card, no orphan marker
+    return whole;
   });
   return { html, unresolved, rendered: [...resolved.keys()] };
 }

@@ -1,0 +1,352 @@
+/**
+ * OWNER RULING 2026-09-24 — PERMANENT DELETE, the other half of deletion.
+ *
+ * DELETE (existing) soft-deletes: deleted_at set, row restorable, public site
+ * hides it. That state is the RECYCLE BIN, not a deletion. PURGE is the
+ * delete: the row is destroyed and no corner of the site can ever show it.
+ *
+ * THE TOMBSTONE — minimum data, exactly four facts:
+ *   product_id, slug, purged_at, clicks (aggregated). The click count is the
+ *   only reason to keep anything. Click rows carrying the product id are
+ *   aggregated into the tombstone and then DELETED, not retained. No title,
+ *   no copy, no price field, no images, no Amazon identifiers — the columns
+ *   destroyed with the row are listed in DESTROYED_COLUMNS below.
+ *
+ * THE BLAST RADIUS (owner item 5): purge requires EXPLICIT row ids. Every
+ * "all" form — empty list, missing list, the strings "all" or "*", or an
+ * { all: true } flag — is refused before anything is read. Nonexistent ids
+ * refuse the WHOLE call: never a partial purge.
+ *
+ * THE BACKUP GATE (owner item 6): purge refuses while no snapshot exists in
+ * the last SNAPSHOT_FRESH_HOURS, with a message telling the owner to set
+ * SNAPSHOT_DIR. AGENT POSITION: I AGREE with the refusal — it is not too
+ * strict. Purge is the one irreversible action in this codebase; with
+ * SNAPSHOT_DIR unset and zero snapshots ever taken, a purge today would be
+ * unrecoverable the moment it committed. A gate that sometimes allows an
+ * unrecoverable action is not a gate.
+ *
+ * ARTICLE REFERENCES (owner item 7): purgeProducts refuses when any
+ * published article references the product (markers, related_products, or
+ * written /product/ hrefs — the P9 mechanisms) and returns the article
+ * titles+slugs so the OWNER chooses per article: unpublish or strip the
+ * reference. The route enforces the choice; this core never strips a live
+ * article's content silently.
+ */
+import fs from 'fs';
+import path from 'path';
+import { ensureMaintenanceSchema } from './click-integrity';
+import { publishedArticlesReferencing } from './purge-references';
+// Re-exported so surfaces (tests, future admin UI) import the reference scan
+// from the purge module — one import site for the whole purge contract.
+export { publishedArticlesReferencing } from './purge-references';
+
+export const PURGED_TOMBSTONE_TABLE = 'purged_products';
+/** The recycle-bin window before the opportunistic expiry sweep may purge. */
+export const RESTORE_WINDOW_DAYS = 30;
+/** A snapshot newer than this unlocks the backup gate. */
+export const SNAPSHOT_FRESH_HOURS = 24;
+
+/** Columns DESTROYED with the product row (everything except the four tombstone facts). */
+export const DESTROYED_COLUMNS = [
+  'name', 'short_description', 'full_description', 'why_we_recommend', 'best_for',
+  'benefits', 'pros', 'cons', 'buying_advice', 'specifications', 'tags',
+  'current_price', 'previous_price', 'currency', 'rating', 'review_count',
+  'primary_image', 'gallery_images', 'thumbnail', 'image_alt',
+  'brand_id', 'category_id', 'subcategory_id', 'sku',
+  'status', 'is_featured', 'is_trending', 'is_editors_pick',
+  'affiliate_url', 'marketplace', 'affiliate_network', 'tracking_id', 'cta_text',
+  'global_affiliate_url', 'global_affiliate_network', 'global_tracking_id', 'global_cta_label', 'global_active',
+  'india_affiliate_url', 'india_affiliate_network', 'india_tracking_id', 'india_cta_label', 'india_active',
+  'us_affiliate_url', 'additional_retailers', 'seo_title', 'seo_description',
+  'canonical_url', 'focus_keyword', 'published_at', 'archived_at',
+  'created_by', 'updated_by', 'created_at', 'updated_at', 'deleted_at',
+];
+
+export interface PurgeTombstone {
+  product_id: string;
+  slug: string;
+  purged_at: string;
+  clicks: number;
+}
+
+export interface PurgeReport {
+  purged: string[];
+  tombstones: Record<string, PurgeTombstone>;
+  mediaRemoved: string[];
+  articles: Array<{ id: string; title: string; slug: string; action: 'unpublished' | 'stripped' }>;
+}
+
+let lastReport: PurgeReport | null = null;
+export function getLastPurgeReport(): PurgeReport | null {
+  return lastReport;
+}
+
+/** True when the slug is reserved by a tombstone — it can never be reused. */
+export function getPurgedSlug(slug: string): boolean {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const getDb = require('./db').default;
+  const row = getDb().prepare(`SELECT 1 FROM ${PURGED_TOMBSTONE_TABLE} WHERE slug = ?`).get(slug);
+  return !!row;
+}
+
+/**
+ * The backup gate. Reads the click_maintenance marker the snapshot
+ * opportunist stamps ('snapshot_daily'), falling back to listing the
+ * snapshot dir for a manual/cron snapshot when SNAPSHOT_DIR is set.
+ */
+export function snapshotAgeHours(from: string): number {
+  return (Date.now() - new Date(from + (from.endsWith('Z') ? '' : 'Z')).getTime()) / 3_600_000;
+}
+
+export async function assertSnapshotFresh(opts: {
+  env: Record<string, string | undefined>;
+  appRoot: string;
+}): Promise<{ ok: boolean; message?: string }> {
+  const { env, appRoot } = opts;
+  // 1. The opportunist marker (stamped only on a SUCCESSFUL snapshot).
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const getDb = require('./db').default;
+    ensureMaintenanceSchema(getDb());
+    const m = getDb().prepare(`SELECT last_run_at FROM click_maintenance WHERE key = 'snapshot_daily'`).get() as any;
+    if (m?.last_run_at && snapshotAgeHours(m.last_run_at) <= SNAPSHOT_FRESH_HOURS) {
+      return { ok: true };
+    }
+  } catch { /* fall through to dir check */ }
+
+  // 2. A real snapshot file newer than the window (manual or cron path).
+  if (env.SNAPSHOT_DIR && String(env.SNAPSHOT_DIR).trim()) {
+    try {
+      const dir = path.isAbsolute(env.SNAPSHOT_DIR) ? env.SNAPSHOT_DIR : path.resolve(appRoot, env.SNAPSHOT_DIR);
+      const nameRe = /^alaya-\d{8}T\d{6}Z\.db$/;
+      const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => nameRe.test(f)) : [];
+      for (const f of files) {
+        const st = fs.statSync(path.join(dir, f));
+        if ((Date.now() - st.mtimeMs) / 3_600_000 <= SNAPSHOT_FRESH_HOURS) return { ok: true };
+      }
+    } catch { /* unreadable dir = no proof = refusal */ }
+  }
+
+  return {
+    ok: false,
+    message:
+      `Purge refused: no snapshot exists in the last ${SNAPSHOT_FRESH_HOURS} hours, so this permanent delete would be ` +
+      `unrecoverable. Set SNAPSHOT_DIR (recommended: ../alaya-snapshots) and take one snapshot — the opportunistic ` +
+      `daily snapshot will then keep the gate open. Nothing was deleted.`,
+  };
+}
+
+/**
+ * Validate the ids argument. EVERY "all" form is refused; only an explicit,
+ * non-empty array of id strings passes. Returns the ids trimmed.
+ */
+export function requireExplicitIds(input: { ids?: unknown; all?: unknown }): string[] {
+  if (input && (input as any).all !== undefined) {
+    throw new Error('Purge refused: an "all" form is never accepted — purge requires an explicit list of row ids.');
+  }
+  const ids = input?.ids;
+  if (!ids || typeof ids === 'string' || !Array.isArray(ids)) {
+    throw new Error('Purge refused: purge requires an explicit list of row ids — no "all" form exists.');
+  }
+  const cleaned = ids.map((i) => String(i).trim()).filter(Boolean);
+  if (cleaned.length === 0) {
+    throw new Error('Purge refused: purge requires an explicit list of row ids — an empty list is not explicit.');
+  }
+  if (cleaned.some((i) => i === '*' || i.toLowerCase() === 'all' || i.includes('%'))) {
+    throw new Error('Purge refused: wildcards and "all" are never accepted — name the exact row ids explicitly.');
+  }
+  return [...new Set(cleaned)];
+}
+
+/** Image-ish columns of the row, as site-local /… URLs worth removing from disk. */
+function collectMediaPaths(row: Record<string, unknown>): string[] {
+  const out: string[] = [];
+  const push = (v: unknown) => { if (typeof v === 'string' && v.startsWith('/images/')) out.push(v); };
+  push(row.primary_image);
+  push(row.thumbnail);
+  try {
+    const g = JSON.parse((row.gallery_images as string) || '[]');
+    if (Array.isArray(g)) g.forEach(push);
+  } catch { /* malformed gallery = nothing to remove from it */ }
+  return [...new Set(out)];
+}
+
+/**
+ * Remove site-local image files named by the purged row. Media-root
+ * resolution: PURGE_MEDIA_ROOT (tests) else <appRoot>/public. Files outside
+ * the media root are never touched; missing files are skipped silently.
+ */
+function removeMediaFiles(paths: string[]): string[] {
+  const root = process.env.PURGE_MEDIA_ROOT || path.resolve(process.cwd(), 'public');
+  const removed: string[] = [];
+  for (const rel of paths) {
+    const abs = path.resolve(root, '.' + rel);
+    if (!abs.startsWith(path.resolve(root))) continue; // traversal guard
+    try {
+      if (fs.existsSync(abs) && fs.statSync(abs).isFile()) {
+        fs.unlinkSync(abs);
+        removed.push(rel);
+      }
+    } catch { /* unreadable file: skip, never break the purge */ }
+  }
+  return removed;
+}
+
+export interface PurgeOptions {
+  ids: string[];
+  /** Per-article decision from the OWNER: article slug → action. */
+  articleChoice?: Record<string, 'unpublish' | 'strip'>;
+  env?: Record<string, string | undefined>;
+  appRoot?: string;
+  /** Internal: the expiry sweep has already gated on a snapshot. */
+  _skipGate?: boolean;
+}
+
+/**
+ * THE PURGE. Order of operations, per owner ruling:
+ *   1. ids validated (blast-radius refusals) — before ANY read
+ *   2. backup gate (snapshot fresh) — before ANY write
+ *   3. rows loaded; nonexistent ids refuse the WHOLE call
+ *   4. article references scanned; conflicts refuse unless every conflicting
+ *      article has an explicit owner decision
+ *   5. transaction: article actions → click aggregation → tombstone insert
+ *      → click-row deletion → product-row deletion → media removal
+ *   6. report returned (and retained for the admin surface)
+ */
+export async function purgeProducts(opts: PurgeOptions): Promise<PurgeReport> {
+  const ids = requireExplicitIds(opts as any);
+
+  if (!opts._skipGate) {
+    const gate = await assertSnapshotFresh({
+      env: opts.env || process.env,
+      appRoot: opts.appRoot || process.cwd(),
+    });
+    if (!gate.ok) throw new Error(gate.message || 'Purge refused: no fresh snapshot.');
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const getDb = require('./db').default;
+  const db = getDb();
+
+  const rows = ids.map((id) =>
+    db.prepare('SELECT * FROM products WHERE id = ?').get(id) as Record<string, unknown> | undefined,
+  );
+  const missing = ids.filter((_, i) => !rows[i]);
+  if (missing.length > 0) {
+    throw new Error(`Purge refused: no product row exists for id(s) ${missing.join(', ')} — nothing was deleted (never a partial purge).`);
+  }
+
+  const slugs = rows.map((r) => String(r!.slug));
+
+  // Article-reference scan across the P9 mechanisms.
+  const conflicts = publishedArticlesReferencing(slugs);
+  const conflictedSlugs = conflicts.map((a) => a.slug);
+  const choices = opts.articleChoice || {};
+  const undecided = conflictedSlugs.filter((s) => choices[s] !== 'unpublish' && choices[s] !== 'strip');
+  if (undecided.length > 0) {
+    throw new Error(
+      `Purge refused: published article(s) reference this product — ` +
+      conflicts.filter((a) => undecided.includes(a.slug)).map((a) => `"${a.title}" (${a.slug})`).join(', ') +
+      `. Choose per article: unpublish it, or strip the reference and republish. Nothing was deleted.`,
+    );
+  }
+
+  const mediaPaths: string[] = [];
+  for (const r of rows) {
+    if (!r) continue;
+    mediaPaths.push(...collectMediaPaths(r));
+  }
+
+  const tombstones: Record<string, PurgeTombstone> = {};
+  const articles: PurgeReport['articles'] = [];
+  const tx = db.transaction(() => {
+    const log = db.prepare(
+      'INSERT INTO activity_logs (id, user_id, action, entity_type, entity_id, details) VALUES (?, ?, ?, ?, ?, ?)',
+    );
+    // Per-article owner decision, applied BEFORE the row disappears.
+    for (const a of conflicts) {
+      const choice = choices[a.slug];
+      if (choice === 'unpublish') {
+        db.prepare("UPDATE articles SET status = 'draft', deleted_at = NULL, updated_at = datetime('now') WHERE id = ? AND status = 'published'").run(a.id);
+        articles.push({ id: a.id, title: a.title, slug: a.slug, action: 'unpublished' });
+      } else if (choice === 'strip') {
+        // Strip ONLY the dead reference from content + related column, then
+        // the article keeps its other references (P9 keeps it publishable).
+        db.prepare("UPDATE articles SET content = REPLACE(content, ?, '[product:removed]'), updated_at = datetime('now') WHERE id = ?").run(`[product:${a.slug}]`, a.id);
+        db.prepare("UPDATE articles SET content = REPLACE(content, ?, ''), updated_at = datetime('now') WHERE id = ?").run(`/product/${a.slug}`, a.id);
+        try {
+          const rel = JSON.parse((db.prepare('SELECT related_products FROM articles WHERE id = ?').get(a.id) as any)?.related_products || '[]');
+          const next = JSON.stringify(rel.filter((s: string) => s.toLowerCase() !== a.slug.toLowerCase()));
+          db.prepare('UPDATE articles SET related_products = ? WHERE id = ?').run(next, a.id);
+        } catch { /* malformed related column: leave it */ }
+        articles.push({ id: a.id, title: a.title, slug: a.slug, action: 'stripped' });
+      }
+    }
+
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i]!;
+      const id = ids[i];
+      const slug = slugs[i];
+      // Aggregate clicks, then destroy them.
+      const clicks = (db.prepare('SELECT COUNT(*) as n FROM affiliate_clicks WHERE product_id = ?').get(id) as any).n
+        + (db.prepare('SELECT COUNT(*) as n FROM amazon_clicks WHERE product_id = ?').get(id) as any).n;
+      db.prepare('DELETE FROM affiliate_clicks WHERE product_id = ?').run(id);
+      db.prepare('DELETE FROM amazon_clicks WHERE product_id = ?').run(id);
+      // The tombstone: the only surviving trace.
+      db.prepare(
+        `INSERT INTO ${PURGED_TOMBSTONE_TABLE} (product_id, slug, purged_at, clicks) VALUES (?, ?, datetime('now'), ?)`,
+      ).run(id, slug, clicks);
+      // Other affiliate_links rows pointing at this product are dead pointers.
+      db.prepare('DELETE FROM affiliate_links WHERE product_id = ?').run(id);
+      // The row itself.
+      db.prepare('DELETE FROM products WHERE id = ?').run(id);
+      log.run(`purge-${id}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, null, 'purged', 'product', id, `Product "${slug}" PERMANENTLY deleted (purged) with ${clicks} aggregated clicks`);
+      tombstones[id] = { product_id: id, slug, purged_at: new Date().toISOString(), clicks };
+    }
+  });
+  tx();
+
+  // Media removal after commit — a failed unlink must not roll back the purge.
+  const mediaRemoved = removeMediaFiles(mediaPaths);
+
+  lastReport = { purged: ids, tombstones, mediaRemoved, articles };
+  return lastReport;
+}
+
+/**
+ * The RECYCLE-BIN EXPIRY sweep (owner item 4): soft-deleted rows older than
+ * RESTORE_WINDOW_DAYS are purged. Once-a-day, marker-guarded (the
+ * click_maintenance pattern), never run against production by this unit.
+ */
+export async function maybePurgeExpiredRecycleBin(db: {
+  prepare: (sql: string, ...args: any[]) => { run: (...p: any[]) => any; get: (...p: any[]) => any; all: (...p: any[]) => any };
+}, opts: { env?: Record<string, string | undefined>; appRoot?: string } = {}): Promise<{ ran: boolean; reason?: string; purged: string[] }> {
+  try {
+    ensureMaintenanceSchema(db as any);
+    const marker = db.prepare(`SELECT last_run_at FROM click_maintenance WHERE key = 'recyclebin_expiry'`).get() as any;
+    if (marker && marker.last_run_at && marker.last_run_at.slice(0, 10) === new Date().toISOString().slice(0, 10)) {
+      return { ran: false, reason: 'already-ran-today', purged: [] };
+    }
+    const candidates = db.prepare(
+      `SELECT id FROM products WHERE deleted_at IS NOT NULL AND deleted_at < datetime('now', '-' || ? || ' days')`,
+    ).all(RESTORE_WINDOW_DAYS) as any[];
+    let purged: string[] = [];
+    if (candidates.length > 0) {
+      // The sweep goes through the SAME core — explicit ids, backup gate and
+      // article-conflict refusal included. It skips nothing. A refusal (no
+      // snapshot, unresolved article conflict) means nothing is purged and
+      // the attempt retries the next day.
+      try {
+        const report = await purgeProducts({ ids: candidates.map((c) => c.id), _skipGate: false });
+        purged = report.purged;
+      } catch { /* refused today: retry tomorrow */ }
+    }
+    db.prepare(
+      `INSERT INTO click_maintenance (key, last_run_at) VALUES ('recyclebin_expiry', datetime('now'))
+       ON CONFLICT(key) DO UPDATE SET last_run_at = datetime('now')`,
+    ).run();
+    return { ran: true, purged };
+  } catch {
+    return { ran: false, reason: 'error', purged: [] };
+  }
+}

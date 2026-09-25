@@ -198,6 +198,19 @@ export function initializeDatabase() {
     );
     CREATE INDEX IF NOT EXISTS idx_amazon_clicks_date ON amazon_clicks(created_at);
     CREATE INDEX IF NOT EXISTS idx_amazon_clicks_store ON amazon_clicks(store);
+
+    -- OWNER RULING 2026-09-24: the PERMANENT-delete tombstone. Exactly four
+    -- facts survive a purge: which row (id), which URL (slug, reserved
+    -- forever so it can never be reused), when, and how many clicks it
+    -- gathered (the only reason to keep anything). No title, no copy, no
+    -- price, no images, no Amazon identifiers. Raw click rows are aggregated
+    -- into this table and then deleted, not retained.
+    CREATE TABLE IF NOT EXISTS purged_products (
+      product_id TEXT PRIMARY KEY,
+      slug TEXT NOT NULL UNIQUE,
+      purged_at TEXT NOT NULL DEFAULT (datetime('now')),
+      clicks INTEGER NOT NULL DEFAULT 0
+    );
     CREATE TABLE IF NOT EXISTS menus (
       id TEXT PRIMARY KEY, location TEXT NOT NULL, items TEXT NOT NULL DEFAULT '[]',
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))

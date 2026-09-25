@@ -171,8 +171,8 @@ export default function AdminProducts() {
       {counts && counts.published === 0 && (
         <div role="alert" data-testid="catalogue-empty-warning" className="mb-4 border border-red-300 bg-red-50 text-red-800 rounded-md px-4 py-3 text-sm">
           <strong>Catalogue is empty:</strong> {counts.published} products are published. The public site is showing no products right now
-          {' '}(alive rows: {counts.total}; archived-deleted rows: {counts.archivedDeleted}).
-          {counts.archivedDeleted > 0 && ' Archived rows can be restored from the Archived filter below.'}
+          {' '}(alive rows: {counts.total}; recycle bin: {counts.archivedDeleted}).
+          {counts.archivedDeleted > 0 && ' Recycle-bin rows are restorable from the Recycle bin filter below.'}
         </div>
       )}
 
@@ -188,7 +188,7 @@ export default function AdminProducts() {
           <option value="in_review">In Review</option>
           <option value="ready">Ready</option>
           <option value="published">Published</option>
-          <option value="archived">Archived (deleted)</option>
+          <option value="archived">Recycle bin</option>
         </select>
         {selected.size > 0 && (
           <button onClick={handleBulkDelete}
