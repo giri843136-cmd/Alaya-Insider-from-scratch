@@ -1,0 +1,433 @@
+import { existsSync } from 'fs';
+import { join } from 'path';
+import { v4 as uuid } from 'uuid';
+import slugify from 'slugify';
+import { amazonUrl, slugifyName, normalizeTitleKey, type ImportRow } from '@/lib/product-import';
+import type Database from 'better-sqlite3';
+
+/**
+ * UNIT B (owner, 2026-09-25): the import DECISION CORE, shared by the apply
+ * route and the preview mode. Extracted VERBATIM from
+ * /api/products/import/route.ts (git history owns the originals) so the two
+ * modes can never drift: ?preview=1 reports EXACTLY what apply would do,
+ * because it is the same code — the only difference is that preview wraps the
+ * identical work in a transaction that always rolls back, and asserts the
+ * rollback (counts after == counts before) before returning.
+ */
+
+export interface RowOutcome {
+  line: number;
+  name: string;
+  ok: boolean;
+  error?: string;
+  slug?: string;
+  warnings?: string[];
+  updated?: boolean;
+  /** Preview-only classification for the counts summary (absent in apply mode). */
+  decision?: 'would-insert' | 'would-update' | 'refused-archived' | 'refused-duplicate-asin' | 'title-ambiguity' | 'unknown-category' | 'unknown-brand' | 'malformed-row';
+}
+
+/** P4 ruling — one place, used by apply and preview alike. */
+export function findCategoryId(db: Database.Database, name: string): string | null {
+  const slug = slugify(name, { lower: true, strict: true });
+  const row = db.prepare('SELECT id FROM categories WHERE name = ? OR slug = ?').get(name, slug) as any;
+  return row?.id ?? null;
+}
+
+export function findBrandId(db: Database.Database, name: string): string | null {
+  const slug = slugify(name, { lower: true, strict: true });
+  const row = db.prepare('SELECT id FROM brands WHERE name = ? OR slug = ?').get(name, slug) as any;
+  return row?.id ?? null;
+}
+
+/** P4: local paths are checked against the real image library; external URLs say so. */
+export function imageWarning(primaryImage: string): string | null {
+  if (!primaryImage) return null;
+  if (/^https?:\/\//i.test(primaryImage)) {
+    return `primary_image "${primaryImage}" is an external URL — it could not be verified against this site's image library`;
+  }
+  const rel = primaryImage.startsWith('/') ? primaryImage.slice(1) : primaryImage;
+  if (!existsSync(join(process.cwd(), 'public', rel))) {
+    return `primary_image "${primaryImage}" does not exist in the site's image library (public/) — the page will show no image until it is uploaded`;
+  }
+  return null;
+}
+
+export function uniqueSlug(db: Database.Database, base: string): string {
+  let slug = base;
+  let n = 2;
+  while (db.prepare('SELECT id FROM products WHERE slug = ?').get(slug)) {
+    slug = `${base}-${n}`;
+    n++;
+  }
+  return slug;
+}
+
+/**
+ * INCIDENT UNIT 2 (owner question 2, 2026-09-24): identity resolution maps,
+ * built ONCE per import from the products table.
+ *
+ * THE KEY RULE: the ASIN is the stable external key. A row carrying an ASIN
+ * that already exists on an ALIVE product UPDATES that product in place
+ * (named in the outcome warnings) instead of minting a -2 near-duplicate. An
+ * ASIN on a SOFT-DELETED row is REFUSED — never silently resurrected. A row
+ * with NO asin falls back to the normalized TITLE, but a title match is a
+ * named duplicate REFUSAL, never a silent re-suffix or overwrite.
+ */
+export interface IdentityMaps {
+  aliveByIndiaAsin: Map<string, { id: string; slug: string; name: string; status: string }>;
+  aliveByUsAsin: Map<string, { id: string; slug: string; name: string; status: string }>;
+  aliveByTitle: Map<string, { id: string; slug: string; name: string; status: string }>;
+  deletedByIndiaAsin: Map<string, { id: string; slug: string; name: string; status: string }>;
+  deletedByUsAsin: Map<string, { id: string; slug: string; name: string; status: string }>;
+  deletedByTitle: Map<string, { id: string; slug: string; name: string; status: string }>;
+}
+
+export function buildIdentityMaps(db: Database.Database): IdentityMaps {
+  const rows = db.prepare(
+    'SELECT id, name, slug, status, deleted_at, india_affiliate_url, us_affiliate_url, affiliate_url, global_affiliate_url FROM products',
+  ).all() as any[];
+  const asinOf = (u: unknown): string | null => {
+    const m = typeof u === 'string' ? u.match(/dp\/([A-Z0-9]{10})/) : null;
+    return m ? m[1] : null;
+  };
+  const maps: IdentityMaps = {
+    aliveByIndiaAsin: new Map(), aliveByUsAsin: new Map(), aliveByTitle: new Map(),
+    deletedByIndiaAsin: new Map(), deletedByUsAsin: new Map(), deletedByTitle: new Map(),
+  };
+  for (const r of rows) {
+    const dead = r.deleted_at != null;
+    const inMap = dead ? maps.deletedByIndiaAsin : maps.aliveByIndiaAsin;
+    const usMap = dead ? maps.deletedByUsAsin : maps.aliveByUsAsin;
+    const titleMap = dead ? maps.deletedByTitle : maps.aliveByTitle;
+    for (const u of [r.india_affiliate_url, r.affiliate_url, r.global_affiliate_url]) {
+      const a = asinOf(u);
+      if (a && !inMap.has(a)) inMap.set(a, r);
+    }
+    const us = asinOf(r.us_affiliate_url);
+    if (us && !usMap.has(us)) usMap.set(us, r);
+    const tk = normalizeTitleKey(r.name);
+    if (tk && !titleMap.has(tk)) titleMap.set(tk, r);
+  }
+  return maps;
+}
+
+export function insertProduct(db: Database.Database, row: ImportRow, userId: string, identity: IdentityMaps): RowOutcome {
+  const warnings = [...row.warnings];
+  const base: RowOutcome = { line: row.line, name: row.name, ok: false, warnings: [] };
+
+  const baseSlug = row.slug || slugifyName(row.name);
+  const categoryId = findCategoryId(db, row.category);
+  if (!categoryId) {
+    return { ...base, error: `Unknown category "${row.category}" — create it in the admin first (importers never auto-create categories)` };
+  }
+  let brandId: string | null = null;
+  if (row.brand) {
+    brandId = findBrandId(db, row.brand);
+    if (!brandId) {
+      return { ...base, error: `Unknown brand "${row.brand}" — create it in the admin first (importers never auto-create brands)` };
+    }
+  }
+
+  const inUrl = row.india_asin ? amazonUrl('in', row.india_asin) : '';
+  const usUrl = row.us_asin ? amazonUrl('com', row.us_asin) : '';
+  const legacyUrl = usUrl || inUrl;
+
+  // ── ASIN identity: match alive → update in place; match deleted → refuse ──
+  const asinMatch =
+    (row.india_asin && identity.aliveByIndiaAsin.get(row.india_asin)) ||
+    (row.us_asin && identity.aliveByUsAsin.get(row.us_asin)) ||
+    null;
+  if (asinMatch) {
+    const existing = db.prepare('SELECT * FROM products WHERE id = ?').get(asinMatch.id) as any;
+    const imgWarn = imageWarning(row.primary_image);
+    if (imgWarn) warnings.push(imgWarn);
+    const matchAsin = row.india_asin || row.us_asin;
+    warnings.push(
+      `matched existing product "${asinMatch.slug}" by asin ${matchAsin} — updated in place, no new row created`,
+    );
+
+    // Absent-in-CSV keeps the stored value (the row the operator wrote is
+    // not silently rewritten by cells they did not supply). An EXPLICIT
+    // empty cell clears — matching the admin PUT semantics.
+    const keep = (supplied: boolean | undefined, incoming: unknown, stored: unknown): unknown =>
+      supplied === true ? incoming : stored;
+    const sup = row.supplied ?? {};
+    const cols: [string, unknown][] = [
+      ['name', row.name], ['brand_id', brandId], ['category_id', categoryId],
+      ['current_price', keep(sup.current_price, row.current_price, existing.current_price)],
+      ['currency', keep(sup.currency, row.currency, existing.currency)],
+      ['rating', keep(sup.rating, row.rating, existing.rating)],
+      ['review_count', keep(sup.review_count, row.review_count, existing.review_count)],
+      ['primary_image', keep(sup.primary_image, row.primary_image || '', existing.primary_image)],
+      ['image_alt', keep(sup.primary_image, row.name, existing.image_alt)],
+      ['short_description', keep(sup.short_description, row.short_description || '', existing.short_description)],
+      ['why_we_recommend', keep(sup.why_we_recommend, row.why_we_recommend || '', existing.why_we_recommend)],
+      ['best_for', keep(sup.best_for, row.best_for || '', existing.best_for)],
+      ['pros', keep(sup.pros, JSON.stringify(row.pros), existing.pros)],
+      ['cons', keep(sup.cons, JSON.stringify(row.cons), existing.cons)],
+      ['buying_advice', keep(sup.buying_advice, row.buying_advice || '', existing.buying_advice)],
+      ['tags', keep(sup.tags, JSON.stringify(row.tags), existing.tags)],
+      ['status', row.statusSupplied ? (row.status === 'published' ? 'published' : 'draft') : existing.status],
+      ['affiliate_url', legacyUrl], ['global_affiliate_url', usUrl],
+      ['global_active', inUrl ? 1 : 0],
+      ['india_affiliate_url', inUrl], ['india_active', inUrl ? 1 : 0],
+      ['us_affiliate_url', usUrl],
+      ['seo_title', keep(sup.seo_title, row.seo_title || '', existing.seo_title)],
+      ['seo_description', keep(sup.seo_description, row.seo_description || '', existing.seo_description)],
+      ['updated_by', userId],
+    ];
+    // The slug is NEVER changed by an import update — the URL stays stable.
+    db.prepare(
+      `UPDATE products SET ${cols.map(c => `${c[0]} = ?`).join(', ')}, updated_at = datetime('now') WHERE id = ?`,
+    ).run(...cols.map(c => c[1]), asinMatch.id);
+
+    db.prepare('INSERT INTO activity_logs (id, user_id, action, entity_type, entity_id, details) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(uuid(), userId, 'imported', 'product', asinMatch.id,
+        `Product "${asinMatch.slug}" updated in place from CSV (asin ${matchAsin} match)`);
+
+    // Future rows must match the UPDATED row (same map instance).
+    if (row.india_asin && !identity.aliveByIndiaAsin.has(row.india_asin)) {
+      identity.aliveByIndiaAsin.set(row.india_asin, asinMatch);
+    }
+    if (row.us_asin && !identity.aliveByUsAsin.has(row.us_asin)) {
+      identity.aliveByUsAsin.set(row.us_asin, asinMatch);
+    }
+
+    return { line: row.line, name: row.name, ok: true, slug: asinMatch.slug, warnings, updated: true };
+  }
+
+  const deletedMatch =
+    (row.india_asin && identity.deletedByIndiaAsin.get(row.india_asin)) ||
+    (row.us_asin && identity.deletedByUsAsin.get(row.us_asin)) ||
+    null;
+  if (deletedMatch) {
+    return {
+      ...base,
+      error:
+        `asin ${row.india_asin || row.us_asin} matches "${deletedMatch.slug}" which is archived (soft-deleted) — ` +
+        `restore it from the admin Archived filter instead of importing; this importer never silently resurrects an archived product`,
+    };
+  }
+
+  // ── Title fallback (explicit, never silent): no asin matched, but the
+  // normalized title already exists → REFUSE, naming the existing row. With
+  // an asin present this is an AMBIGUITY (new listing vs same product?) and
+  // the operator must resolve it — never a silent -2 near-duplicate.
+  const titleKey = normalizeTitleKey(row.name);
+  const titleMatch = titleKey ? identity.aliveByTitle.get(titleKey) : null;
+  if (titleMatch) {
+    if (row.india_asin || row.us_asin) {
+      return {
+        ...base,
+        error:
+          `ambiguity: asin ${row.india_asin || row.us_asin} is not in the catalogue but a product named "${titleMatch.name}" already exists ` +
+          `(slug "${titleMatch.slug}", status ${titleMatch.status}) — if this is the same product, import with its existing asin to update it; ` +
+          `if it is genuinely new, rename the row. Refused rather than minting a near-duplicate page.`,
+      };
+    }
+    return {
+      ...base,
+      error:
+        `a product with this title already exists (slug "${titleMatch.slug}", status ${titleMatch.status}) — import refused. ` +
+        `Give the row an asin column to update the existing product by its stable key, or rename this row.`,
+    };
+  }
+
+  const imgWarn = imageWarning(row.primary_image);
+  if (imgWarn) warnings.push(imgWarn);
+
+  // ── Create path: the slug is the name's slugify unless the operator
+  // supplied a matching one.
+  const slug = uniqueSlug(db, baseSlug);
+  if (!slug) return { ...base, error: 'could not slugify name' };
+  if (slug !== baseSlug) {
+    warnings.push(`slug already existed — stored as "${slug}" instead of "${baseSlug}"`);
+  }
+
+  const id = uuid();
+  const status = row.status === 'published' ? 'published' : 'draft';
+  // Column/value pairs — literal-safe, no hand-counted placeholder lists.
+  const cols: [string, unknown][] = [
+    ['id', id], ['name', row.name], ['slug', slug], ['brand_id', brandId], ['category_id', categoryId],
+    ['sku', ''],
+    // TASK 4: commercial fields default to NULL (never fabricated 0/priceless
+    // defaults) — the columns are only populated when the CSV supplies a value.
+    ['current_price', row.current_price], ['previous_price', null],
+    ['currency', row.currency], ['rating', row.rating], ['review_count', row.review_count],
+    ['primary_image', row.primary_image || ''], ['gallery_images', '[]'], ['thumbnail', ''],
+    ['image_alt', row.name], ['short_description', row.short_description || ''],
+    ['full_description', ''], ['why_we_recommend', row.why_we_recommend || ''], ['best_for', row.best_for || ''],
+    ['benefits', '[]'], ['pros', JSON.stringify(row.pros)], ['cons', JSON.stringify(row.cons)],
+    ['buying_advice', row.buying_advice || ''], ['specifications', '{}'], ['tags', JSON.stringify(row.tags)],
+    ['status', status], ['is_featured', 0], ['is_trending', 0], ['is_editors_pick', 0],
+    ['affiliate_url', legacyUrl], ['marketplace', ''], ['affiliate_network', 'Amazon Associates'],
+    ['tracking_id', ''], ['cta_text', 'Check Price'], ['global_affiliate_url', usUrl],
+    ['global_affiliate_network', 'Amazon Associates'], ['global_tracking_id', 'alayainsider-20'],
+    ['global_cta_label', 'Explore Global Options'], ['global_active', inUrl ? 1 : 0],
+    ['india_affiliate_url', inUrl], ['india_affiliate_network', 'Amazon Associates'],
+    ['india_tracking_id', 'alayainsider-21'], ['india_cta_label', 'Explore India'],
+    ['india_active', inUrl ? 1 : 0], ['us_affiliate_url', usUrl], ['additional_retailers', '[]'],
+    ['seo_title', row.seo_title || ''], ['seo_description', row.seo_description || ''],
+    ['canonical_url', ''], ['focus_keyword', ''], ['created_by', userId],
+    ['published_at', status === 'published' ? new Date().toISOString() : null],
+  ];
+  db.prepare(
+    `INSERT INTO products (${cols.map(c => c[0]).join(',')}) VALUES (${cols.map(() => '?').join(',')})`
+  ).run(...cols.map(c => c[1]));
+
+  db.prepare('INSERT INTO activity_logs (id, user_id, action, entity_type, entity_id, details) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(uuid(), userId, 'imported', 'product', id, `Product "${row.name}" imported from CSV (${status})`);
+
+  // Register the new row in the identity maps so later rows in the SAME file
+  // resolve against it (in-file duplicate asin/title are parser-refused, but
+  // the maps stay truthful anyway).
+  if (row.india_asin) identity.aliveByIndiaAsin.set(row.india_asin, { id, slug, name: row.name, status });
+  if (row.us_asin) identity.aliveByUsAsin.set(row.us_asin, { id, slug, name: row.name, status });
+  if (titleKey) identity.aliveByTitle.set(titleKey, { id, slug, name: row.name, status });
+
+  return { line: row.line, name: row.name, ok: true, slug, warnings };
+}
+
+/** Classify a row outcome for the preview counts (malformed = parser errors). */
+function classify(row: ImportRow, outcome: RowOutcome): NonNullable<RowOutcome['decision']> {
+  if (row.errors.length) return 'malformed-row';
+  if (!outcome.ok) {
+    const e = outcome.error || '';
+    if (/which is archived \(soft-deleted\)/.test(e)) return 'refused-archived';
+    if (/ambiguity:/.test(e)) return 'title-ambiguity';
+    if (/title already exists/.test(e)) return 'title-ambiguity';
+    if (/Unknown category/.test(e)) return 'unknown-category';
+    if (/Unknown brand/.test(e)) return 'unknown-brand';
+    return 'malformed-row';
+  }
+  if (/same asin .* is claimed by \d+ rows/.test(outcome.error || '')) return 'refused-duplicate-asin';
+  return outcome.updated ? 'would-update' : 'would-insert';
+}
+
+/**
+ * Apply driver: the route's per-row loop. Parser-error rows short-circuit
+ * (with the identity-aware title message); everything else goes through the
+ * ONE insertProduct above. Must run inside the caller's transaction.
+ */
+export function applyRowLoop(
+  db: Database.Database,
+  rows: ImportRow[],
+  userId: string,
+  identity: IdentityMaps,
+  results: RowOutcome[],
+): number {
+  let updatedCount = 0;
+  for (const row of rows) {
+    if (row.errors.length) {
+      // INCIDENT UNIT 2: the parser's asin-ceiling error is blunt — when the
+      // row carries NO asin and the normalized title matches an alive
+      // product, the honest refusal is the identity one (update by asin, or
+      // rename), not a demand for an ASIN the operator may not have.
+      const onlyAsinCeiling =
+        row.errors.length === 1 && row.errors[0] === 'needs india_asin and/or us_asin';
+      const titleKey = normalizeTitleKey(row.name);
+      const titleMatch = onlyAsinCeiling && titleKey ? identity.aliveByTitle.get(titleKey) : null;
+      if (titleMatch) {
+        results.push({
+          line: row.line, name: row.name, ok: false,
+          error:
+            `a product with this title already exists (slug "${titleMatch.slug}", status ${titleMatch.status}) — import refused. ` +
+            `Give the row an asin column to update the existing product by its stable key, or rename this row.`,
+        });
+        continue;
+      }
+      results.push({ line: row.line, name: row.name, ok: false, error: row.errors.join('; ') });
+      continue;
+    }
+    try {
+      const outcome = insertProduct(db, row, userId, identity);
+      if (outcome.ok && outcome.updated) updatedCount++;
+      results.push(outcome);
+    } catch (e: any) {
+      results.push({ line: row.line, name: row.name, ok: false, error: e?.message || 'insert failed' });
+    }
+  }
+  return updatedCount;
+}
+
+
+/**
+ * PREVIEW (UNIT B): the SAME decisions over the SAME maps — the outcome for
+ * every row, plus the counts summary with the row numbers behind each. NO
+ * db handle is passed in; the caller drives the rollback transaction and
+ * re-uses these outcomes after the rollback is PROVEN (counts unchanged).
+ */
+export function buildRowOutcomes(
+  rows: ImportRow[],
+  identity: IdentityMaps,
+  run: (row: ImportRow) => RowOutcome,
+): RowOutcome[] {
+  const results: RowOutcome[] = [];
+  for (const row of rows) {
+    if (row.errors.length) {
+      const onlyAsinCeiling =
+        row.errors.length === 1 && row.errors[0] === 'needs india_asin and/or us_asin';
+      const titleKey = normalizeTitleKey(row.name);
+      const titleMatch = onlyAsinCeiling && titleKey ? identity.aliveByTitle.get(titleKey) : null;
+      if (titleMatch) {
+        results.push({
+          line: row.line, name: row.name, ok: false,
+          error:
+            `a product with this title already exists (slug "${titleMatch.slug}", status ${titleMatch.status}) — import refused. ` +
+            `Give the row an asin column to update the existing product by its stable key, or rename this row.`,
+        });
+        continue;
+      }
+      results.push({ line: row.line, name: row.name, ok: false, error: row.errors.join('; ') });
+      continue;
+    }
+    try {
+      results.push(run(row));
+    } catch (e: any) {
+      results.push({ line: row.line, name: row.name, ok: false, error: e?.message || 'insert failed' });
+    }
+  }
+  return results;
+}
+
+export interface PreviewReport {
+  rows: RowOutcome[];
+  counts: Record<NonNullable<RowOutcome['decision']>, number> & { total: number };
+  rowNumbers: Record<string, number[]>;
+}
+
+/**
+ * The preview COUNTS the owner reads. Built from outcomes AFTER the caller
+ * has proven the rollback — this function itself touches nothing.
+ */
+export function summarizePreview(rows: ImportRow[], results: RowOutcome[]): PreviewReport {
+  const decisions = results.map((r, i) => ({ r, d: classify(rows[i], r) }));
+  const counts: Record<string, number> = {
+    'would-insert': 0, 'would-update': 0, 'refused-archived': 0,
+    'refused-duplicate-asin': 0, 'title-ambiguity': 0,
+    'unknown-category': 0, 'unknown-brand': 0, 'malformed-row': 0,
+  };
+  const rowNumbers: Record<string, number[]> = {};
+  for (const { r, d } of decisions) {
+    counts[d] = (counts[d] || 0) + 1;
+    (rowNumbers[d] = rowNumbers[d] || []).push(r.line);
+  }
+  // The in-file duplicate-ASIN refusal is a parser post-pass error: it rides
+  // in row.errors, so classify() buckets it as malformed unless re-keyed here.
+  const dupAsinRows = rows
+    .map((row, i) => ({ row, i }))
+    .filter(({ row }) => row.errors.some((e) => /same asin .* is claimed by \d+ rows/.test(e)));
+  if (dupAsinRows.length) {
+    counts['malformed-row'] -= dupAsinRows.length;
+    counts['refused-duplicate-asin'] += dupAsinRows.length;
+    const lines = dupAsinRows.map(({ row }) => row.line);
+    rowNumbers['malformed-row'] = (rowNumbers['malformed-row'] || []).filter((l) => !lines.includes(l));
+    rowNumbers['refused-duplicate-asin'] = [...(rowNumbers['refused-duplicate-asin'] || []), ...lines];
+  }
+  return {
+    rows: results.map((r, i) => ({ ...r, decision: decisions[i].d })),
+    counts: { ...counts, total: rows.length } as PreviewReport['counts'],
+    rowNumbers,
+  };
+}
