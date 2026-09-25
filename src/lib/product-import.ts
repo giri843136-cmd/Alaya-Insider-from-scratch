@@ -493,3 +493,85 @@ export function amazonUrl(marketplace: 'in' | 'com', asin: string): string {
   const tag = marketplace === 'in' ? 'alayainsider-21' : 'alayainsider-20';
   return `https://www.amazon.${marketplace}/dp/${asin}?tag=${tag}`;
 }
+
+/* ────────────────────────────────────────────────────────────────────────
+ * UNIT E (owner, 2026-09-25): the file-SHAPE contract. The owner's real
+ * export (Octoparse) carries URLs/ASINs/titles with no category and no name
+ * column; the old behavior refused 100% of rows as per-row noise. The file
+ * is now validated BEFORE row parsing, and explicit, visible mappings cover
+ * the two known gaps.
+ * ──────────────────────────────────────────────────────────────────────── */
+
+/**
+ * Columns every file MUST carry (after mapping). ASIN is deliberately NOT
+ * file-required: rows without one fall back to the title-identity rules
+ * (INCIDENT UNIT 2 — an accepted owner ruling), and legacy files use the
+ * india_asin/us_asin aliases. Missing name/category, by contrast, produced
+ * 100% useless refusals — exactly what this check exists to surface early.
+ */
+export const REQUIRED_COLUMNS = ['name', 'category'] as const;
+
+/**
+ * The pre-parse column check. Returns the ONE-LINE refusal message, or null
+ * when the header satisfies the contract (after any requested mapping).
+ */
+export function columnReport(header: string[], nameColumn?: string): { ok: false; error: string; missingRequired: string[]; detected: string[] } | { ok: true; missingRequired: [] ; detected: string[] } {
+  const detected = header.filter(Boolean);
+  const effective = new Set(detected);
+  if (nameColumn && detected.includes(nameColumn)) effective.add('name');
+  const missingRequired = REQUIRED_COLUMNS.filter((c) => !effective.has(c));
+  if (missingRequired.length === 0) return { ok: true, missingRequired: [], detected };
+  return {
+    ok: false,
+    missingRequired: [...missingRequired],
+    detected,
+    error:
+      `File refused before parsing: missing required column(s) ${missingRequired.map((c) => `"${c}"`).join(', ')} — ` +
+      `detected columns: ${detected.join(', ')}. ` +
+      (missingRequired.includes('name') && detected.includes('title')
+        ? `A "title" column was detected: add nameColumn=title to map it. `
+        : '') +
+      (missingRequired.includes('category')
+        ? `Add a category column, or pass defaultCategory=<an existing category> to use one for every row. `
+        : '') +
+      `Nothing was parsed or written.`,
+  };
+}
+
+/**
+ * Header+row mapping for the known Octoparse gaps:
+ *   - nameColumn=title: the file's "title" column stands in for "name"
+ *     (preview shows this mapping; apply requires the explicit param).
+ * Returns a rewritten CSV (header renamed) and the mapping report.
+ */
+export function applyColumnMapping(
+  csv: string,
+  opts: { nameColumn?: string },
+): { csv: string; mapping?: { name: string; confirmed: boolean } } {
+  const lines = csv.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n');
+  let headerIdx = -1;
+  let header: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    if (lines[i].trim()) {
+      header = splitCsvLine(lines[i]).map((h) => h.trim().toLowerCase());
+      headerIdx = i;
+      break;
+    }
+  }
+  if (headerIdx === -1) return { csv };
+
+  let out = lines;
+  let mapping: { name: string; confirmed: boolean } | undefined;
+
+  // name mapping: title → name. In apply mode the caller has confirmed via
+  // ?nameColumn=title; preview proposes it without confirmation.
+  if (opts.nameColumn && header.includes(opts.nameColumn) && opts.nameColumn !== 'name') {
+    const idx = header.indexOf(opts.nameColumn);
+    const renamed = [...header];
+    renamed[idx] = 'name';
+    out = [renamed.join(','), ...lines.slice(headerIdx + 1)];
+    mapping = { name: opts.nameColumn, confirmed: true };
+  }
+
+  return { csv: out.join('\n'), mapping };
+}

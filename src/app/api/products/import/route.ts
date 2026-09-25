@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
-import { parseImportCsv } from '@/lib/product-import';
-import { buildIdentityMaps, applyRowLoop, summarizePreview, memoryBudgetMiB, estimateImportMiB, type RowOutcome } from '@/lib/import-apply';
+import { parseImportCsv, columnReport, applyColumnMapping } from '@/lib/product-import';
+import { buildIdentityMaps, applyRowLoop, summarizePreview, memoryBudgetMiB, estimateImportMiB, findCategoryId, type RowOutcome } from '@/lib/import-apply';
 
 /**
  * Canonical product import entry point. The admin-namespaced route
@@ -58,6 +58,67 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'csv is required' }, { status: 400 });
     }
 
+    // ── UNIT E: the file-SHAPE contract, before any row parsing. ──
+    const url = new URL(req.url);
+    const preview = url.searchParams.get('preview') === '1' || url.searchParams.get('preview') === 'true';
+    const defaultCategory = url.searchParams.get('defaultCategory') || undefined;
+    const nameColumn = url.searchParams.get('nameColumn') || undefined;
+    let nameMapping: { name: string; confirmed: boolean } | undefined;
+
+    // Pre-parse mapping (title → name). Preview PROPOSES the mapping (and
+    // computes with it) without confirmation; apply requires the explicit
+    // nameColumn param as the operator's confirmation.
+    const firstLine = csv.replace(/^\uFEFF/, '').split(/\r?\n/).find((l) => l.trim()) || '';
+    const headerCells = firstLine.split(',').map((h) => h.trim().toLowerCase());
+    if (!headerCells.includes('name') && headerCells.includes('title')) {
+      if (preview) {
+        const mapped = applyColumnMapping(csv, { nameColumn: 'title' });
+        csv = mapped.csv;
+        nameMapping = { name: 'title', confirmed: false };
+      } else if (!nameColumn) {
+        return NextResponse.json(
+          { error: 'File refused: a "title" column was detected but no "name" column. If title is the product name, re-submit with nameColumn=title to confirm the mapping. Nothing was parsed or written.' },
+          { status: 422 },
+        );
+      }
+    }
+    if (nameColumn) {
+      const mapped = applyColumnMapping(csv, { nameColumn });
+      csv = mapped.csv;
+      nameMapping = { name: nameColumn, confirmed: true };
+    }
+
+    // The ONE-LINE pre-parse column check (missing required columns are
+    // refused here — never as 5,000 identical row errors). A missing
+    // "category" is exempt when defaultCategory covers it: the default IS
+    // the remedy, and the rows will carry the visible defaulted warning.
+    const mappedHeader = csv.replace(/^\uFEFF/, '').split(/\r?\n/).find((l) => l.trim()) || '';
+    const report = columnReport(mappedHeader.split(',').map((h) => h.trim().toLowerCase()), nameColumn);
+    if (!report.ok) {
+      const covered = report.missingRequired.filter(
+        (c) => !(c === 'category' && defaultCategory),
+      );
+      if (covered.length > 0) {
+        return NextResponse.json(
+          { error: report.error, columnReport: { missingRequired: report.missingRequired, detected: report.detected } },
+          { status: 422 },
+        );
+      }
+    }
+
+    // defaultCategory: explicitly named, MUST exist (never auto-created).
+    // Applied to rows after parsing; visible in every outcome.
+    if (defaultCategory) {
+      const checkDb = getDb();
+      const exists = findCategoryId(checkDb, defaultCategory);
+      if (!exists) {
+        return NextResponse.json(
+          { error: `defaultCategory "${defaultCategory}" does not exist — create it in the admin first (the importer never auto-creates categories). Nothing was parsed or written.` },
+          { status: 422 },
+        );
+      }
+    }
+
     // UNIT 1 ceilings, enforced server-side (the client picker enforces the
     // same): oversized input is a named error, never a truncated import.
     const BYTE_CEILING = 2 * 1024 * 1024;
@@ -71,6 +132,16 @@ export async function POST(req: NextRequest) {
     const parsed = parseImportCsv(csv);
     if (!parsed.rows.length) {
       return NextResponse.json({ error: 'No data rows found — check the header row' }, { status: 400 });
+    }
+    if (!headerCells.includes('category') && defaultCategory) {
+      for (const row of parsed.rows) {
+        row.category = defaultCategory;
+        // The parser's 'missing category' row error is RESOLVED by the
+        // operator's explicit default — leaving it would refuse every row
+        // at the loop door despite the remedy being applied.
+        row.errors = row.errors.filter((e) => e !== 'missing category');
+        row.warnings.push(`category defaulted to "${defaultCategory}" (file carries no category column)`);
+      }
     }
     if (parsed.rows.length > ROW_CEILING) {
       return NextResponse.json(
@@ -103,8 +174,7 @@ export async function POST(req: NextRequest) {
     const identity = buildIdentityMaps(db);
 
     // ── PREVIEW MODE (UNIT B): identical core, ZERO durable writes. ──
-    const url = new URL(req.url);
-    if (url.searchParams.get('preview') === '1' || url.searchParams.get('preview') === 'true') {
+    if (preview) {
       const snapshot = () => ({
         products: (db.prepare('SELECT COUNT(*) AS n FROM products').get() as any).n,
         activity_logs: (db.prepare('SELECT COUNT(*) AS n FROM activity_logs').get() as any).n,
@@ -146,6 +216,8 @@ export async function POST(req: NextRequest) {
           counts: report.counts,
           rowNumbers: report.rowNumbers,
           rows: report.rows,
+          ...(nameMapping ? { columnMapping: nameMapping } : {}),
+          ...(defaultCategory ? { defaultCategory } : {}),
           unknownColumns: parsed.unknownColumns,
           ...(parsed.rows.length > OVERFLOW_WARN
             ? { notice: `Large file (${parsed.rows.length} rows) previewed. Nothing was written.` }
@@ -170,6 +242,8 @@ export async function POST(req: NextRequest) {
       updated: updatedCount,
       created: imported - updatedCount,
       failed: results.length - imported,
+      ...(nameMapping ? { columnMapping: nameMapping } : {}),
+      ...(defaultCategory ? { defaultCategory } : {}),
       unknownColumns: parsed.unknownColumns,
       rows: results,
       ...(parsed.rows.length > OVERFLOW_WARN
