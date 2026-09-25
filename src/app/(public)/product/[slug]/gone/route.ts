@@ -23,7 +23,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
 
   const body = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="robots" content="noindex, nofollow"><title>410 Gone</title></head>
-<body><h1>410 Gone</h1><p>This page has been permanently removed.</p></body></html>`;
+<body><h1>410 Gone</h1><p>This page has been permanently removed.</p>
+<p><a href="/products">Browse the catalogue</a></p></body></html>`;
 
   if (!tombstone) {
     // Not a tombstoned slug: an ordinary missing page. The 410 surface is
@@ -46,8 +47,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
       'Content-Type': 'text/html; charset=utf-8',
       'X-Robots-Tag': 'noindex, nofollow',
       'Cache-Control': 'no-store',
-      // Permanence signal: gone means gone.
-      'Link': `<http://localhost/product/${tombstone.slug}>; rel="gone"`,
+      // No Link header: a tombstone must not echo the purged slug anywhere.
     },
   });
 }

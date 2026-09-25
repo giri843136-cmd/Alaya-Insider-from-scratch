@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ensureDbReady } from '@/lib/init';
 import { getAuthUser } from '@/lib/auth';
-import { purgeProducts, requireExplicitIds } from '@/lib/product-purge';
+import { purgeProducts, requireExplicitIds, publishedArticlesReferencing } from '@/lib/product-purge';
+import getDb from '@/lib/db';
 
 /**
  * OWNER RULING 2026-09-24 — the PERMANENT delete endpoint.
@@ -67,10 +68,25 @@ export async function POST(req: NextRequest) {
     const message = String(e?.message || e);
     // Distinguish the refusals the owner ruled on — never a generic 500.
     if (/SNAPSHOT_DIR|no snapshot/.test(message)) {
-      return NextResponse.json({ error: message }, { status: 503 });
+      // RULING 2c: the UI renders this as readable text naming SNAPSHOT_DIR.
+      return NextResponse.json(
+        { error: message, gate: 'snapshot-missing' },
+        { status: 503 },
+      );
     }
-    if (/Purge Reference Article|published article|references this product/.test(message)) {
-      return NextResponse.json({ error: message }, { status: 409 });
+    if (/references this product|published article/.test(message)) {
+      // RULING 2b: the 409 carries the STRUCTURED conflict list so the UI can
+      // render the per-article choice without re-deriving anything. The scan
+      // keys on SLUGS — resolve them from the named ids.
+      const db = getDb();
+      const slugs = ids.map((i) => (db.prepare('SELECT slug FROM products WHERE id = ?').get(i) as any)?.slug).filter(Boolean);
+      const articles = publishedArticlesReferencing(slugs).map((a) => ({
+        id: a.id,
+        title: a.title,
+        slug: a.slug,
+        choices: ['unpublish', 'strip'] as const,
+      }));
+      return NextResponse.json({ error: message, articles }, { status: 409 });
     }
     if (/no product row exists/.test(message)) {
       return NextResponse.json({ error: message }, { status: 404 });
@@ -79,6 +95,15 @@ export async function POST(req: NextRequest) {
   }
 }
 
+/**
+ * RECONCILIATION (owner, 2026-09-25): the earlier ledger line "GET answers
+ * 405" described the AUTHENTICATED path. Unauthenticated, middleware (and
+ * getAuthUser here) answer 401 BEFORE the method check — auth precedes
+ * method negotiation. GET on this path is never a read: 401 for anonymous,
+ * 405 for an authenticated admin.
+ */
 export async function GET() {
+  const user = await getAuthUser();
+  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   return NextResponse.json({ error: 'Method not allowed' }, { status: 405 });
 }

@@ -18,6 +18,27 @@ export const PRICE_ABSENT = '—';
 export const PRICE_UNSET = 'no price';
 
 /**
+ * RULING 1 (2026-09-25): the recycle-bin countdown. Whole days remaining
+ * before the row becomes a purge candidate, from its deleted_at timestamp;
+ * null for an alive row (no timer runs on live rows). Window = 90 days,
+ * matching RESTORE_WINDOW_DAYS in product-purge.ts (pinned by test there).
+ */
+export const RECYCLE_WINDOW_DAYS = 90;
+
+export function recycleDaysLeft(deletedAt: string | null | undefined, now: number = Date.now()): number | null {
+  if (!deletedAt || typeof deletedAt !== 'string') return null;
+  const t = Date.parse(deletedAt.endsWith('Z') || deletedAt.includes('+') ? deletedAt : deletedAt.replace(' ', 'T') + 'Z');
+  if (Number.isNaN(t)) return null;
+  const elapsedDays = Math.floor((now - t) / 86_400_000);
+  return Math.max(0, RECYCLE_WINDOW_DAYS - elapsedDays);
+}
+
+/** The visible sentence the recycle-bin row renders — a silent timer is a defect. */
+export function recycleCountdownLabel(daysLeft: number): string {
+  return daysLeft === 1 ? '1 day before permanent deletion' : `${daysLeft} days before permanent deletion`;
+}
+
+/**
  * Shape of the `counts` block the admin list route attaches to EVERY
  * response (INCIDENT guard): catalogue-health tallies computed server-side,
  * independent of the request's filters. `published === 0` is the loud,

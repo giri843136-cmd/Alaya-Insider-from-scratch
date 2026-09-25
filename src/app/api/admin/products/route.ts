@@ -5,6 +5,7 @@ import { getAuthUser } from '@/lib/auth';
 import { v4 as uuid } from 'uuid';
 import slugify from 'slugify';
 import { getPurgedSlug } from '@/lib/product-purge';
+import { recycleDaysLeft } from '@/lib/admin-products-display';
 import {
   validateProductDraft,
   validateProductPublish,
@@ -267,6 +268,9 @@ export async function GET(req: NextRequest) {
     tags: JSON.parse(p.tags || '[]'),
     specifications: JSON.parse(p.specifications || '{}'),
     additional_retailers: JSON.parse(p.additional_retailers || '[]'),
+    // RULING 1 (2026-09-25): the visible expiry — whole days before this
+    // recycle-bin row becomes a purge candidate (null on live rows).
+    days_until_purge: recycleDaysLeft(p.deleted_at),
   }));
 
   // INCIDENT 2026-09-24: catalogue-health counts ride along on EVERY list

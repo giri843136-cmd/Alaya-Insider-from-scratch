@@ -1,7 +1,7 @@
 'use client';
 import { adminFetch, writeAdmin, AdminWriteError } from '@/lib/admin-auth-context';
 import { useToast } from '@/components/admin/ToastProvider';
-import { formatPriceCell, confirmBulkArchiveMessage, bulkConfirmState } from '@/lib/admin-products-display';
+import { formatPriceCell, confirmBulkArchiveMessage, bulkConfirmState, recycleDaysLeft, recycleCountdownLabel } from '@/lib/admin-products-display';
 
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
@@ -14,6 +14,11 @@ export default function AdminProducts() {
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  // RULING 2 (2026-09-25): the exposed delete. Typed confirmation naming the
+  // product; the 409 article-conflict flow; the 503 gate message as text.
+  const [purgeConfirm, setPurgeConfirm] = useState<{ id: string; name: string; typed: string } | null>(null);
+  const [articleConflict, setArticleConflict] = useState<{ id: string; name: string; articles: Array<{ id: string; title: string; slug: string; choices: string[] }> } | null>(null);
+  const [articleDecisions, setArticleDecisions] = useState<Record<string, 'unpublish' | 'strip'>>({});
   // INCIDENT guard: catalogue-health counts from the list API (server-side,
   // filter-independent). published === 0 renders a persistent alarm — an
   // empty public catalogue must never again be quiet in the admin.
@@ -121,6 +126,88 @@ export default function AdminProducts() {
     fetchProducts();
   };
 
+  // RULING 2d: "Restore all" — one click for the next incident, naming the
+  // row count and stating what comes back before it runs.
+  const handleRestoreAll = async () => {
+    const pile = counts?.archivedDeleted ?? 0;
+    if (!confirm(
+      `Restore all ${pile} recycle-bin row${pile === 1 ? '' : 's'}?\r
+\r
+Each row returns to its pre-archive status: a row that was published comes back PUBLISHED (live on the site); every other row returns as draft. This restores, it does not publish anything new.`,
+    )) return;
+    try {
+      const d = await writeAdmin('/api/admin/products/bulk-restore', { method: 'POST' });
+      showToast(`Restored ${d?.restored ?? 0} row${(d?.restored ?? 0) === 1 ? '' : 's'}${d?.statuses?.published ? ` (${d.statuses.published} back as published)` : ''}${d?.statuses?.draft ? ` (${d.statuses.draft} back as draft)` : ''}`);
+      setStatus('');
+      setPage(1);
+    } catch (e: any) {
+      const msg = e instanceof AdminWriteError ? e.error : (e?.message || 'the server refused the request');
+      showToastError(`Restore all failed — ${msg}`);
+    }
+    fetchProducts();
+  };
+
+  // RULING 2a: "Delete permanently" — typed confirmation naming the product.
+  // Every refusal (409 conflict, 503 gate) renders as readable text.
+  const handlePurge = async () => {
+    if (!purgeConfirm) return;
+    const { id, name, typed } = purgeConfirm;
+    if (typed.trim() !== name.trim()) {
+      showToastError('The typed name does not match — nothing was deleted.');
+      return;
+    }
+    try {
+      const d = await writeAdmin('/api/admin/products/purge', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ ids: [id] }),
+      });
+      showToast(`"${name}" permanently deleted. Its URL now answers 410 Gone permanently.`);
+      setPurgeConfirm(null);
+    } catch (e: any) {
+      if (e instanceof AdminWriteError && e.status === 409 && e.data?.articles) {
+        // RULING 2b: surface the per-article choice — never strip silently.
+        setArticleConflict({ id, name, articles: e.data.articles });
+        setArticleDecisions({});
+        setPurgeConfirm(null);
+        return;
+      }
+      if (e instanceof AdminWriteError && e.status === 503) {
+        // RULING 2c: the gate message as readable text, not a bare API error.
+        showToastError(e.error || 'Purge refused: no recent snapshot exists. Set SNAPSHOT_DIR and take one snapshot — nothing was deleted.');
+        setPurgeConfirm(null);
+        return;
+      }
+      const msg = e instanceof AdminWriteError ? e.error : (e?.message || 'the server refused the request');
+      showToastError(`"${name}" was not permanently deleted — ${msg}`);
+    }
+    fetchProducts();
+  };
+
+  // RULING 2b continuation: the owner chose per article; re-post with decisions.
+  const handlePurgeWithArticleChoice = async () => {
+    if (!articleConflict) return;
+    const { id, name, articles } = articleConflict;
+    const missing = articles.filter((a) => articleDecisions[a.slug] !== 'unpublish' && articleDecisions[a.slug] !== 'strip');
+    if (missing.length > 0) {
+      showToastError(`Choose unpublish or strip for each article (${missing.map((m) => m.title).join(', ')}) — nothing was deleted.`);
+      return;
+    }
+    try {
+      await writeAdmin('/api/admin/products/purge', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ ids: [id], articleChoice: articleDecisions }),
+      });
+      showToast(`"${name}" permanently deleted; ${articles.length} article reference${articles.length === 1 ? '' : 's'} handled per your choice.`);
+      setArticleConflict(null);
+    } catch (e: any) {
+      const msg = e instanceof AdminWriteError ? e.error : (e?.message || 'the server refused the request');
+      showToastError(`"${name}" was not permanently deleted — ${msg}`);
+    }
+    fetchProducts();
+  };
+
   const handleRestore = async (id: string, name: string) => {
     // P0: restore is reachable from the list. On success, land the user back
     // on the live view where the restored row now sits.
@@ -196,6 +283,12 @@ export default function AdminProducts() {
             Archive ({selected.size})
           </button>
         )}
+        {deletedMode && (counts?.archivedDeleted ?? 0) > 0 && (
+          <button onClick={handleRestoreAll}
+            className="px-3 py-2 border border-green-200 text-green-700 text-sm rounded-md hover:bg-green-50">
+            Restore all ({counts!.archivedDeleted})
+          </button>
+        )}
       </div>
 
       {/* Table */}
@@ -248,12 +341,25 @@ export default function AdminProducts() {
                         p.status === 'draft' ? 'bg-yellow-50 text-yellow-700' :
                         'bg-gray-100 text-gray-500'
                       }`}>{p.status}</span>
+                      {/* RULING 1: the visible expiry — never a silent timer. */}
+                      {deletedMode && typeof p.days_until_purge === 'number' && (
+                        <div className="text-[11px] text-gray-400 mt-1">{recycleCountdownLabel(p.days_until_purge)}</div>
+                      )}
                     </td>
                     <td className="p-3 text-gray-500 hidden lg:table-cell">{p.click_count}</td>
                     <td className="p-3 text-right">
                       <div className="flex items-center justify-end gap-2">
                         {deletedMode ? (
-                          <button onClick={() => handleRestore(p.id, p.name)} className="text-xs text-gray-400 hover:text-green-600">Restore</button>
+                          <>
+                            <button onClick={() => handleRestore(p.id, p.name)} className="text-xs text-gray-400 hover:text-green-600">Restore</button>
+                            {/* RULING 2a: the exposed delete — typed confirmation names the product. */}
+                            <button
+                              onClick={() => setPurgeConfirm({ id: p.id, name: p.name, typed: '' })}
+                              className="text-xs text-red-400 hover:text-red-600"
+                            >
+                              Delete permanently
+                            </button>
+                          </>
                         ) : (
                           <>
                             <Link href={`/product/${p.slug}`} target="_blank" className="text-xs text-gray-400 hover:text-accent">View</Link>
@@ -280,6 +386,79 @@ export default function AdminProducts() {
               className="px-3 py-1.5 border border-gray-200 rounded text-sm disabled:opacity-30">Previous</button>
             <button onClick={() => setPage(p => Math.min(pagination.totalPages, p + 1))} disabled={page >= pagination.totalPages}
               className="px-3 py-1.5 border border-gray-200 rounded text-sm disabled:opacity-30">Next</button>
+          </div>
+        </div>
+      )}
+
+      {/* RULING 2a: typed confirmation naming the product, exact row, id-based. */}
+      {purgeConfirm && (
+        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg border border-red-200 max-w-md w-full p-5">
+            <h2 className="text-base font-semibold text-red-700">Delete permanently</h2>
+            <p className="text-sm text-gray-600 mt-2">
+              This is a PERMANENT delete of <strong>"{purgeConfirm.name}"</strong> — the row, its click
+              history (aggregated into a minimal tombstone), and its exclusively-owned image files.
+              Its URL will answer <strong>410 Gone permanently</strong> and the slug can never be reused.
+              This cannot be undone.
+            </p>
+            <p className="text-sm text-gray-600 mt-2">Type the product name exactly to confirm:</p>
+            <input
+              type="text"
+              value={purgeConfirm.typed}
+              onChange={e => setPurgeConfirm({ ...purgeConfirm, typed: e.target.value })}
+              className="mt-2 w-full px-3 py-2 border border-gray-200 rounded-md text-sm"
+              placeholder={purgeConfirm.name}
+              autoFocus
+            />
+            <div className="flex justify-end gap-2 mt-4">
+              <button onClick={() => setPurgeConfirm(null)}
+                className="px-3 py-2 border border-gray-200 text-gray-600 text-sm rounded-md">Cancel</button>
+              <button onClick={handlePurge} disabled={purgeConfirm.typed.trim() !== purgeConfirm.name.trim()}
+                className="px-3 py-2 bg-red-600 text-white text-sm rounded-md disabled:opacity-40 hover:bg-red-700">
+                Delete permanently
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* RULING 2b: the 409 flow — titles + per-article choice, never silent. */}
+      {articleConflict && (
+        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg border border-amber-300 max-w-lg w-full p-5">
+            <h2 className="text-base font-semibold text-amber-700">Published articles reference this product</h2>
+            <p className="text-sm text-gray-600 mt-2">
+              <strong>"{articleConflict.name}"</strong> is referenced by published journal articles.
+              Choose per article before the permanent delete can proceed — nothing has been deleted.
+            </p>
+            <ul className="mt-3 space-y-3">
+              {articleConflict.articles.map(a => (
+                <li key={a.slug} className="border border-gray-100 rounded-md p-3">
+                  <p className="text-sm font-medium text-gray-800">{a.title}</p>
+                  <p className="text-xs text-gray-400">/journal/{a.slug}</p>
+                  <div className="flex gap-4 mt-2 text-sm">
+                    <label className="flex items-center gap-1">
+                      <input type="radio" name={`art-${a.slug}`} checked={articleDecisions[a.slug] === 'unpublish'}
+                        onChange={() => setArticleDecisions(d => ({ ...d, [a.slug]: 'unpublish' }))} />
+                      Unpublish the article
+                    </label>
+                    <label className="flex items-center gap-1">
+                      <input type="radio" name={`art-${a.slug}`} checked={articleDecisions[a.slug] === 'strip'}
+                        onChange={() => setArticleDecisions(d => ({ ...d, [a.slug]: 'strip' }))} />
+                      Strip the reference, keep the article live
+                    </label>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <div className="flex justify-end gap-2 mt-4">
+              <button onClick={() => setArticleConflict(null)}
+                className="px-3 py-2 border border-gray-200 text-gray-600 text-sm rounded-md">Cancel</button>
+              <button onClick={handlePurgeWithArticleChoice}
+                className="px-3 py-2 bg-red-600 text-white text-sm rounded-md hover:bg-red-700">
+                Delete permanently with these choices
+              </button>
+            </div>
           </div>
         </div>
       )}

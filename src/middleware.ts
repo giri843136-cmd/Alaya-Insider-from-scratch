@@ -44,13 +44,17 @@ const AUTH_SECRET = getAuthSecret();
  * /product/a/b, never /api, never /product (bare).
  */
 function isProductPath(pathname: string): boolean {
-  return /^\/product\/[^/]+$/.test(pathname);
+  // The trailing slash is part of the variant surface: /product/slug/ is the
+  // same resource as /product/slug and must hit the same tombstone.
+  return /^\/product\/[^/]+\/?$/.test(pathname);
 }
 
 function isPurgedSlugLookup(pathname: string): boolean {
-  const slug = pathname.slice('/product/'.length);
+  const slug = pathname.slice('/product/'.length).replace(/\/$/, '');
   try {
-    return getPurgedSlug(decodeURIComponent(slug));
+    // Slugs are minted lower-case; a case variant of a purged slug is the
+    // same resource. One indexed lookup on the normalized form.
+    return getPurgedSlug(decodeURIComponent(slug).toLowerCase());
   } catch {
     return false; // malformed escape: not a tombstone lookup
   }
@@ -103,7 +107,11 @@ function gateway(request: NextRequest) {
   if (isProductPath(pathname)) {
     if (isPurgedSlugLookup(pathname)) {
       // Rewrite (never redirect) so the address bar keeps the ORIGINAL url.
-      const res = NextResponse.rewrite(new URL(`${pathname}/gone`, request.nextUrl));
+      // The rewrite target is the CANONICAL slug path (no query string — the
+      // gone route needs only the slug; nothing of the original request's
+      // tracking params may colour the tombstone response).
+      const canonical = pathname.replace(/\/$/, '').toLowerCase();
+      const res = NextResponse.rewrite(new URL(`${canonical}/gone`, request.nextUrl));
       res.headers.set('X-Robots-Tag', 'noindex, nofollow');
       res.headers.set('Cache-Control', 'no-store');
       return res;

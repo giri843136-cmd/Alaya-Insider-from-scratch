@@ -41,8 +41,29 @@ import { publishedArticlesReferencing } from './purge-references';
 export { publishedArticlesReferencing } from './purge-references';
 
 export const PURGED_TOMBSTONE_TABLE = 'purged_products';
-/** The recycle-bin window before the opportunistic expiry sweep may purge. */
-export const RESTORE_WINDOW_DAYS = 30;
+/**
+ * The recycle-bin window before the opportunistic expiry sweep may purge.
+ * OWNER RULING 2026-09-25: 90 days — the only observed loss event was an
+ * accidental bulk action, and the bin is the safety net for exactly that
+ * pattern; storage is trivial so a longer window costs nothing.
+ */
+export const RESTORE_WINDOW_DAYS = 90;
+
+/**
+ * RULING 3b — TEST-ONLY failure injection. Purge is one SQLite transaction;
+ * the hook throws at a named step so the suite can prove the rollback (both
+ * effects or neither, slug never freed). null in production code paths —
+ * the setter exists so no test can monkey-patch internals.
+ */
+let failureInjection: 'tombstone' | 'row-delete' | null = null;
+export function setPurgeFailureInjection(step: 'tombstone' | 'row-delete' | null): void {
+  failureInjection = step;
+}
+function injectFailureAt(step: 'tombstone' | 'row-delete'): void {
+  if (failureInjection === step) {
+    throw new Error(`INJECTED_FAILURE at ${step} — test-only rollback proof`);
+  }
+}
 /** A snapshot newer than this unlocks the backup gate. */
 export const SNAPSHOT_FRESH_HOURS = 24;
 
@@ -73,6 +94,8 @@ export interface PurgeReport {
   purged: string[];
   tombstones: Record<string, PurgeTombstone>;
   mediaRemoved: string[];
+  /** RULING 3a: files NOT deleted because another surface still references them. */
+  mediaRetained: string[];
   articles: Array<{ id: string; title: string; slug: string; action: 'unpublished' | 'stripped' }>;
 }
 
@@ -172,6 +195,43 @@ function collectMediaPaths(row: Record<string, unknown>): string[] {
 }
 
 /**
+ * RULING 3a — SHARED FILE SAFETY. A candidate path is DELETABLE only when
+ * no OTHER surface references it:
+ *   - another live product row (any of primary_image/thumbnail/gallery),
+ *   - a brand logo, a category image, a collection cover (shared assets),
+ *   - the media library (media.url / media.thumbnail_url).
+ * The purge's own row is EXCLUDED from the check (it is being destroyed).
+ * Anything shared — or not provably owned — is RETAINED and reported.
+ */
+function retainSharedMedia(db: any, paths: string[], purgedIds: string[]): { removable: string[]; retained: string[] } {
+  const removable: string[] = [];
+  const retained: string[] = [];
+  const placeholders = purgedIds.map(() => '?').join(',');
+  const productHit = db.prepare(
+    `SELECT 1 FROM products
+     WHERE id NOT IN (${placeholders})
+       AND (primary_image = ? OR thumbnail = ? OR gallery_images LIKE ?)
+     LIMIT 1`,
+  );
+  const brandHit = db.prepare('SELECT 1 FROM brands WHERE logo = ? LIMIT 1');
+  const categoryHit = db.prepare('SELECT 1 FROM categories WHERE image = ? LIMIT 1');
+  const collectionHit = db.prepare('SELECT 1 FROM collections WHERE cover_image = ? LIMIT 1');
+  const mediaHit = db.prepare('SELECT 1 FROM media WHERE url = ? OR thumbnail_url = ? LIMIT 1');
+  for (const rel of paths) {
+    const like = `%${rel}%`;
+    const shared =
+      productHit.get(...purgedIds, rel, rel, like) ||
+      brandHit.get(rel) ||
+      categoryHit.get(rel) ||
+      collectionHit.get(rel) ||
+      mediaHit.get(rel, rel);
+    if (shared) retained.push(rel);
+    else removable.push(rel);
+  }
+  return { removable, retained };
+}
+
+/**
  * Remove site-local image files named by the purged row. Media-root
  * resolution: PURGE_MEDIA_ROOT (tests) else <appRoot>/public. Files outside
  * the media root are never touched; missing files are skipped silently.
@@ -256,6 +316,10 @@ export async function purgeProducts(opts: PurgeOptions): Promise<PurgeReport> {
     if (!r) continue;
     mediaPaths.push(...collectMediaPaths(r));
   }
+  // RULING 3a: reference-count BEFORE anything runs. Shared files are
+  // retained — never unlinked while another row, asset or library entry
+  // still names them.
+  const { removable, retained } = retainSharedMedia(db, mediaPaths, ids);
 
   const tombstones: Record<string, PurgeTombstone> = {};
   const articles: PurgeReport['articles'] = [];
@@ -296,10 +360,17 @@ export async function purgeProducts(opts: PurgeOptions): Promise<PurgeReport> {
       db.prepare(
         `INSERT INTO ${PURGED_TOMBSTONE_TABLE} (product_id, slug, purged_at, clicks) VALUES (?, ?, datetime('now'), ?)`,
       ).run(id, slug, clicks);
+      // RULING 3b: failure injection point AFTER the tombstone insert.
+      injectFailureAt('tombstone');
       // Other affiliate_links rows pointing at this product are dead pointers.
       db.prepare('DELETE FROM affiliate_links WHERE product_id = ?').run(id);
       // The row itself.
       db.prepare('DELETE FROM products WHERE id = ?').run(id);
+      // RULING 3b: failure injection point AFTER the row delete. The
+      // transaction rolls BOTH effects back — a crash here can never leave
+      // row-gone-tombstone-less (which would free the slug and turn a
+      // permanent 410 into a future 200 with different content).
+      injectFailureAt('row-delete');
       log.run(`purge-${id}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, null, 'purged', 'product', id, `Product "${slug}" PERMANENTLY deleted (purged) with ${clicks} aggregated clicks`);
       tombstones[id] = { product_id: id, slug, purged_at: new Date().toISOString(), clicks };
     }
@@ -307,9 +378,9 @@ export async function purgeProducts(opts: PurgeOptions): Promise<PurgeReport> {
   tx();
 
   // Media removal after commit — a failed unlink must not roll back the purge.
-  const mediaRemoved = removeMediaFiles(mediaPaths);
+  const mediaRemoved = removeMediaFiles(removable);
 
-  lastReport = { purged: ids, tombstones, mediaRemoved, articles };
+  lastReport = { purged: ids, tombstones, mediaRemoved, mediaRetained: retained, articles };
   return lastReport;
 }
 
