@@ -156,14 +156,19 @@ export function estimateImportMiB(rowCount: number, catalogueSize: number): numb
 }
 
 /**
- * UNIT H: the largest chunk that fits the budget at this catalogue size —
- * the projection INVERTED (budget × margin⁻¹ − catalogue term − tx floor,
- * divided by the per-row cost), floored at 1 row and rounded DOWN to a
- * stable 100-row step so the owner sees the same number twice. 0 means the
- * catalogue's identity maps alone already breach the budget: no chunk fits.
+ * UNIT H + owner-table correction: the largest chunk that fits the budget
+ * at this catalogue size — the BUDGET MINUS THE LIVE SERVING BASELINE (the
+ * baseline is real and not zero; ignoring it made the advertised chunk a
+ * promise the gate itself refuses). Inverts the projection with the same
+ * margin and floor, rounds DOWN to a stable 100-row step. 0 means no chunk
+ * fits: the baseline + the catalogue's identity maps alone breach the
+ * budget — raise IMPORT_MEM_BUDGET_MIB or move the import off the host.
  */
-export function safeChunkSize(catalogueSize: number, budgetMiB: number): number {
-  const usable = budgetMiB / MEM_BUDGET_SAFETY_MARGIN - catalogueSize * MEM_BUDGET_BYTES_PER_PRODUCT / (1024 * 1024) - MEM_BUDGET_TX_FLOOR_MIB;
+export function safeChunkSize(catalogueSize: number, budgetMiB: number, baselineMiB: number): number {
+  const usable =
+    (budgetMiB - baselineMiB) / MEM_BUDGET_SAFETY_MARGIN -
+    catalogueSize * MEM_BUDGET_BYTES_PER_PRODUCT / (1024 * 1024) -
+    MEM_BUDGET_TX_FLOOR_MIB;
   if (usable <= 0) return 0;
   const rawRows = Math.floor((usable * 1024 * 1024) / MEM_BUDGET_BYTES_PER_ROW);
   return Math.max(0, Math.floor(rawRows / 100) * 100);

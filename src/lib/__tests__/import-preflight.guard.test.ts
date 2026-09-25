@@ -43,6 +43,8 @@ const call = async (csv: string, preview: boolean) => {
 };
 
 const dbh = () => new Database(tmpDbPath);
+import { estimateImportMiB } from '@/lib/import-apply';
+
 const counts = (db: Database.Database) => ({
   products: (db.prepare('SELECT COUNT(*) AS n FROM products').get() as any).n,
   activity_logs: (db.prepare('SELECT COUNT(*) AS n FROM activity_logs').get() as any).n,
@@ -133,5 +135,27 @@ describe('UNIT D3: pre-flight memory budget refuses before the transaction', () 
     } finally {
       delete process.env.IMPORT_MEM_BUDGET_MIB;
     }
+  });
+
+  it('safeChunkSize accounts for the serving baseline — it must never advertise a chunk the gate itself would refuse', async () => {
+    const { safeChunkSize } = await import('@/lib/import-apply');
+    const BASELINE = 150; // the measured serving baseline on this hosting class
+    // Owner table, 256 MiB: 50k catalogue refuses a 5k file (282 total) —
+    // the honest safe chunk is a few hundred to ~2.5k rows, NOT the
+    // baseline-blind 17,700 the previous formula advertised.
+    const at50k = safeChunkSize(50000, 256, BASELINE);
+    // eslint-disable-next-line no-console
+    console.log(`SC-DBG 256/50k: safeChunk=${at50k} (baseline-blind said 17700)`);
+    expect(at50k).toBeGreaterThanOrEqual(500);
+    expect(at50k).toBeLessThanOrEqual(2600);
+    // Self-consistency: a file AT the advertised chunk must pass the gate.
+    expect(150 + estimateImportMiB(at50k, 50000)).toBeLessThanOrEqual(256);
+    // 100k catalogue at 256: baseline + maps alone exceed the budget —
+    // NO chunk fits, and the function must say so.
+    expect(safeChunkSize(100000, 256, BASELINE)).toBe(0);
+    // 512 MiB: all three fit (owner table) — chunks are generous.
+    expect(safeChunkSize(20000, 512, BASELINE)).toBeGreaterThanOrEqual(5000);
+    expect(safeChunkSize(50000, 512, BASELINE)).toBeGreaterThanOrEqual(5000);
+    expect(safeChunkSize(100000, 512, BASELINE)).toBeGreaterThanOrEqual(2000);
   });
 });

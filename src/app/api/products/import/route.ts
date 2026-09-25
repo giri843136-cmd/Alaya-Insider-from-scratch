@@ -174,8 +174,8 @@ export async function POST(req: NextRequest) {
         { status: 413 },
       );
     }
-    const safeChunk = safeChunkSize(catalogueSize, budgetMiB);
     const baselineMiB = +(process.memoryUsage().rss / (1024 * 1024)).toFixed(1);
+    const safeChunk = safeChunkSize(catalogueSize, budgetMiB, baselineMiB);
     const projectedTotalMiB = +(baselineMiB + projectedMiB).toFixed(1);
     if (projectedTotalMiB > budgetMiB) {
       return NextResponse.json(
