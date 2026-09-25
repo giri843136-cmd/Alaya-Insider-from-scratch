@@ -11,41 +11,119 @@ interface RowResult {
   error?: string;
   slug?: string;
   warnings?: string[];
+  decision?: string;
 }
+
+interface PreviewResult {
+  counts: Record<string, number> & { total: number };
+  rowNumbers: Record<string, number[]>;
+  rows: RowResult[];
+  columnMapping?: { name: string; confirmed: boolean };
+  defaultCategory?: string;
+  unknownColumns: string[];
+  notice?: string;
+}
+
+interface ApplyResult {
+  imported: number;
+  updated: number;
+  created: number;
+  failed: number;
+  columnMapping?: { name: string; confirmed: boolean };
+  defaultCategory?: string;
+  unknownColumns: string[];
+  rows: RowResult[];
+  notice?: string;
+}
+
+const BUCKETS: { key: string; label: string; tone: string }[] = [
+  { key: 'would-insert', label: 'Would create', tone: 'text-green-700' },
+  { key: 'would-update', label: 'Would update in place', tone: 'text-blue-700' },
+  { key: 'refused-archived', label: 'Archived ASIN match — refused', tone: 'text-red-700' },
+  { key: 'refused-duplicate-asin', label: 'Same ASIN twice in file — refused', tone: 'text-red-700' },
+  { key: 'title-ambiguity', label: 'Title ambiguity — refused', tone: 'text-red-700' },
+  { key: 'unknown-category', label: 'Unknown category — refused', tone: 'text-red-700' },
+  { key: 'unknown-brand', label: 'Unknown brand — refused', tone: 'text-red-700' },
+  { key: 'malformed-row', label: 'Malformed rows — refused', tone: 'text-red-700' },
+];
 
 /**
  * UNIT 1 (owner ruling 2026-09-23): the CSV upload is a FILE PICKER — choose
- * a .csv, submit. The only on-screen text is the control labels and the
- * result table. The sample CSV is generated from the real import contract
+ * a .csv, submit. The sample CSV is generated from the real import contract
  * (IMPORT_COLUMNS + SAMPLE_CSV in product-import.ts) so it cannot drift from
  * the parser, and the importer refuses sample rows rather than trusting a
  * name. Refused rows download as CSV for fixing in Excel and re-uploading.
+ *
+ * UNIT F (owner, 2026-09-25): PREVIEW comes first and writes nothing — the
+ * counts buckets (with the row numbers behind each) render before any Apply
+ * button is reachable. Apply stays disabled until a preview has completed
+ * for the CURRENT file. The default-category and name-mapping controls cover
+ * the Octoparse shape (no category column; title instead of name) without
+ * ever inventing data: the category must exist, the mapping is proposed in
+ * preview and confirmed at apply.
  */
 export default function AdminImport() {
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<{ imported: number; failed: number; unknownColumns: string[]; rows: RowResult[]; notice?: string } | null>(null);
-  const [fixResult, setFixResult] = useState<any>(null);
-  // Step 4: quiet auto-dismissing success; persistent-until-dismissed failure.
+  const [defaultCategory, setDefaultCategory] = useState('');
+  const [nameColumn, setNameColumn] = useState('');
+  const [preview, setPreview] = useState<PreviewResult | null>(null);
+  const [previewFileStamp, setPreviewFileStamp] = useState<number | null>(null);
+  const [result, setResult] = useState<ApplyResult | null>(null);
   const { success: showToast, error: showToastError } = useToast();
 
   // Mirrors the server ceiling so the owner learns before uploading, not after.
   const BYTE_CEILING = 2 * 1024 * 1024;
   const ROW_LIMIT_TEXT = '5,000';
 
-  const handleImport = async () => {
+  // Apply is gated on a preview of THIS file (any change re-gates it).
+  const previewCurrent = preview !== null && previewFileStamp === file?.lastModified && previewFileStamp !== null;
+
+  const query = (extra: Record<string, string> = {}) => {
+    const params = new URLSearchParams();
+    if (defaultCategory.trim()) params.set('defaultCategory', defaultCategory.trim());
+    if (nameColumn.trim()) params.set('nameColumn', nameColumn.trim());
+    for (const [k, v] of Object.entries(extra)) params.set(k, v);
+    const qs = params.toString();
+    return `/api/admin/products/import${qs ? `?${qs}` : ''}`;
+  };
+
+  const handlePreview = async () => {
     if (!file) { showToastError('Choose a .csv file first'); return; }
     if (file.size > BYTE_CEILING) {
       showToastError(`That file is ${(file.size / 1024 / 1024).toFixed(1)} MB — the per-submission limit is 2 MB. Split it and upload the parts in order.`);
       return;
     }
     setBusy(true);
+    setResult(null);
     try {
       const form = new FormData();
       form.append('file', file);
-      const data = await writeAdmin('/api/admin/products/import', { method: 'POST', body: form });
+      const data = await writeAdmin(query({ preview: '1' }), { method: 'POST', body: form });
+      setPreview(data);
+      setPreviewFileStamp(file.lastModified);
+      if (data?.error) showToastError(data.error);
+      else showToast(`Preview ready — nothing was written. ${data.counts?.total ?? 0} rows checked.`);
+    } catch (e: any) {
+      setPreview(null);
+      setPreviewFileStamp(null);
+      showToastError(e instanceof AdminWriteError ? e.error : (e?.message || 'Preview failed'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleImport = async () => {
+    if (!file) { showToastError('Choose a .csv file first'); return; }
+    if (!window.confirm('Apply this import now? Run the Preview first if you have not — it writes nothing and shows every refusal.')) return;
+    setBusy(true);
+    try {
+      const form = new FormData();
+      form.append('file', file);
+      const data = await writeAdmin(query(), { method: 'POST', body: form });
       setResult(data);
-      showToast(`Imported ${data.imported} product${data.imported === 1 ? '' : 's'}${data.failed ? `, ${data.failed} failed` : ''}`);
+      if (data?.error) showToastError(data.error);
+      else showToast(`Imported ${data.imported} product${data.imported === 1 ? '' : 's'}${data.failed ? `, ${data.failed} failed` : ''}`);
     } catch (e: any) {
       const msg = e instanceof AdminWriteError ? e.error : (e?.message || 'Import failed');
       showToastError(msg);
@@ -69,11 +147,11 @@ export default function AdminImport() {
     }
   };
 
-  // UNIT 1: refused rows download as CSV — built client-side from the result
+  // UNIT 1: refused rows download as CSV — built client-side from the rows
   // the page already holds (formula-safe; goes straight back into Excel).
-  const downloadFailures = () => {
-    if (!result?.rows.some(r => !r.ok)) return;
-    const csv = buildFailuresCsv(result.rows.filter(r => !r.ok));
+  const downloadFailures = (rows: RowResult[]) => {
+    if (!rows.some(r => !r.ok)) return;
+    const csv = buildFailuresCsv(rows.filter(r => !r.ok));
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -81,6 +159,35 @@ export default function AdminImport() {
     a.download = 'import-failures.csv';
     a.click();
     URL.revokeObjectURL(url);
+  };
+
+  const renderRowsTable = (rows: RowResult[]) => {
+    const refused = rows.filter(r => !r.ok);
+    if (!refused.length) return null;
+    return (
+      <>
+        <button
+          onClick={() => downloadFailures(rows)}
+          className="px-4 py-2 border border-gray-300 rounded-md text-sm"
+        >
+          Download failures
+        </button>
+        <table className="w-full text-sm border border-gray-100 rounded-lg overflow-hidden">
+          <thead className="bg-gray-50 text-left text-xs text-gray-500">
+            <tr><th className="px-3 py-2">Line</th><th className="px-3 py-2">Product</th><th className="px-3 py-2">Status</th></tr>
+          </thead>
+          <tbody>
+            {refused.map(r => (
+              <tr key={r.line} className="border-t border-gray-100">
+                <td className="px-3 py-2 text-gray-400">{r.line}</td>
+                <td className="px-3 py-2">{r.name || '—'}</td>
+                <td className="px-3 py-2 text-red-600">{r.error}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </>
+    );
   };
 
   return (
@@ -93,17 +200,55 @@ export default function AdminImport() {
           <input
             type="file"
             accept=".csv,text/csv"
-            onChange={e => { setFile(e.target.files?.[0] ?? null); setResult(null); }}
+            onChange={e => { setFile(e.target.files?.[0] ?? null); setPreview(null); setPreviewFileStamp(null); setResult(null); }}
             className="text-sm"
           />
         </div>
+
+        {/* UNIT E controls: explicit, visible remedies for the Octoparse shape. */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label className="text-xs font-medium text-gray-500 mb-1 block">
+              Default category <span className="text-gray-400">(optional — used only when the file has no category column; must already exist)</span>
+            </label>
+            <input
+              type="text"
+              value={defaultCategory}
+              onChange={e => { setDefaultCategory(e.target.value); setPreview(null); setPreviewFileStamp(null); }}
+              placeholder="e.g. Home"
+              className="w-full border border-gray-200 rounded-md px-3 py-2 text-sm"
+            />
+          </div>
+          <div>
+            <label className="text-xs font-medium text-gray-500 mb-1 block">
+              Name column <span className="text-gray-400">(optional — if your file uses “title” instead of “name”, type: title)</span>
+            </label>
+            <input
+              type="text"
+              value={nameColumn}
+              onChange={e => { setNameColumn(e.target.value); setPreview(null); setPreviewFileStamp(null); }}
+              placeholder="title"
+              className="w-full border border-gray-200 rounded-md px-3 py-2 text-sm"
+            />
+          </div>
+        </div>
+
         <div className="flex items-center gap-3">
+          {/* THE primary action: writes nothing. */}
           <button
-            onClick={handleImport}
+            onClick={handlePreview}
             disabled={busy || !file}
             className="px-4 py-2 bg-accent text-white rounded-md text-sm font-medium disabled:opacity-50"
           >
-            {busy ? 'Importing…' : 'Import products'}
+            {busy ? 'Checking…' : 'Preview (writes nothing)'}
+          </button>
+          <button
+            onClick={handleImport}
+            disabled={busy || !file || !previewCurrent}
+            title={previewCurrent ? 'Apply the import' : 'Run the Preview first — it shows every refusal before anything is written'}
+            className="px-4 py-2 border border-accent text-accent rounded-md text-sm font-medium disabled:opacity-40"
+          >
+            Apply import
           </button>
           <button
             onClick={downloadSample}
@@ -112,7 +257,63 @@ export default function AdminImport() {
             Download sample CSV
           </button>
         </div>
+        {!previewCurrent && file && (
+          <p className="text-xs text-gray-500">Apply unlocks after a Preview of this file.</p>
+        )}
       </div>
+
+      {preview && (
+        <div className="border border-gray-100 rounded-lg p-5 space-y-3">
+          <h2 className="text-sm font-semibold text-gray-700">
+            Preview — nothing was written{previewFileStamp === file?.lastModified ? ' (this file)' : ''}
+          </h2>
+          {preview.columnMapping && (
+            <p className="text-xs text-amber-700">
+              Name mapping: the file's “{preview.columnMapping.name}” column will be used as the product name
+              {preview.columnMapping.confirmed ? ' (confirmed).' : ' — proposed from the file shape; Apply confirms it.'}
+            </p>
+          )}
+          {preview.defaultCategory && (
+            <p className="text-xs text-amber-700">
+              Category default: every row without a category column uses “{preview.defaultCategory}” (it already exists — nothing was created).
+            </p>
+          )}
+          {preview.notice && <p className="text-xs text-amber-700">{preview.notice}</p>}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {BUCKETS.map(({ key, label, tone }) => (
+              <div key={key} className="border border-gray-100 rounded-md p-2">
+                <div className={`text-lg font-semibold ${tone}`}>{preview.counts[key] ?? 0}</div>
+                <div className="text-[11px] text-gray-500 leading-tight">{label}</div>
+                {(preview.rowNumbers[key] || []).length > 0 && (
+                  <div className="text-[11px] text-gray-400 mt-1">lines: {preview.rowNumbers[key].join(', ')}</div>
+                )}
+              </div>
+            ))}
+          </div>
+          <div className="text-xs text-gray-500">{preview.counts.total} rows checked in total.</div>
+          {renderRowsTable(preview.rows)}
+        </div>
+      )}
+
+      {result && (
+        <div className="space-y-3">
+          <div className="text-sm text-gray-700">
+            {result.imported} imported · {result.failed} failed
+            {result.unknownColumns.length > 0 && (
+              <span className="ml-2 text-amber-600">
+                unknown columns not imported: {result.unknownColumns.join(', ')}
+              </span>
+            )}
+          </div>
+          {result.notice && <p className="text-xs text-amber-700">{result.notice}</p>}
+          {renderRowsTable(result.rows)}
+          {result.rows.some(r => r.ok) && (
+            <div className="text-xs text-gray-500">
+              {result.rows.filter(r => r.ok).map(r => `${r.name} → /product/${r.slug}`).join(', ')}
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="border border-gray-100 rounded-lg p-5 space-y-3">
         <div>
@@ -125,7 +326,7 @@ export default function AdminImport() {
               try {
                 const data = await writeAdmin('/api/admin/products/apply-amazon-fixes', { method: 'POST', body: JSON.stringify({ dryRun: true }) });
                 setResult(null);
-                setFixResult(data);
+                setPreview(null);
                 if (data?.error) showToastError(data.error);
                 else showToast(`Preview: ${data.changed} change${data.changed === 1 ? '' : 's'} ready to apply`);
               } catch (e: any) {
@@ -143,7 +344,6 @@ export default function AdminImport() {
               setBusy(true);
               try {
                 const data = await writeAdmin('/api/admin/products/apply-amazon-fixes', { method: 'POST', body: JSON.stringify({}) });
-                setFixResult(data);
                 if (data?.error) showToastError(data.error);
                 else showToast(`Applied ${data.changed} fixes${data.backup ? ` · backup ${data.backup}` : ''}`);
               } catch (e: any) {
@@ -156,73 +356,7 @@ export default function AdminImport() {
             Apply verified link fixes
           </button>
         </div>
-        {fixResult && (
-          <div className="text-sm text-gray-700">
-            <p className="mb-1">
-              {fixResult.dryRun ? 'Preview — nothing written.' : `Applied ${fixResult.changed} changes.`}
-              {fixResult.backup ? ` Backup: ${fixResult.backup}` : ''}
-              {fixResult.message ? ` ${fixResult.message}` : ''}
-            </p>
-            {fixResult.outcomes?.some((o: any) => !o.action.startsWith('ok')) && (
-              <table className="w-full text-xs border border-gray-100 rounded-lg overflow-hidden mt-2">
-                <thead className="bg-gray-50 text-left text-gray-500"><tr><th className="px-2 py-1">Slug</th><th className="px-2 py-1">Action</th><th className="px-2 py-1">Detail</th></tr></thead>
-                <tbody>
-                  {fixResult.outcomes.filter((o: any) => !o.action.startsWith('ok')).map((o: any) => (
-                    <tr key={o.slug + o.action} className="border-t border-gray-100">
-                      <td className="px-2 py-1">{o.slug}</td>
-                      <td className="px-2 py-1">{o.action}</td>
-                      <td className="px-2 py-1 text-gray-500">{o.detail}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </div>
-        )}
       </div>
-
-      {result && (
-        <div className="space-y-3">
-          <div className="text-sm text-gray-700">
-            {result.imported} imported · {result.failed} failed
-            {result.unknownColumns.length > 0 && (
-              <span className="ml-2 text-amber-600">
-                unknown columns not imported: {result.unknownColumns.join(', ')}
-              </span>
-            )}
-          </div>
-          {result.notice && <p className="text-xs text-amber-700">{result.notice}</p>}
-          {result.rows.some(r => !r.ok) && (
-            <>
-              <button
-                onClick={downloadFailures}
-                className="px-4 py-2 border border-gray-300 rounded-md text-sm"
-              >
-                Download failures
-              </button>
-              <table className="w-full text-sm border border-gray-100 rounded-lg overflow-hidden">
-                <thead className="bg-gray-50 text-left text-xs text-gray-500">
-                  <tr><th className="px-3 py-2">Line</th><th className="px-3 py-2">Product</th><th className="px-3 py-2">Status</th></tr>
-                </thead>
-                <tbody>
-                  {result.rows.filter(r => !r.ok).map(r => (
-                    <tr key={r.line} className="border-t border-gray-100">
-                      <td className="px-3 py-2 text-gray-400">{r.line}</td>
-                      <td className="px-3 py-2">{r.name || '—'}</td>
-                      <td className="px-3 py-2 text-red-600">{r.error}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </>
-          )}
-          {result.rows.some(r => r.ok) && (
-            <div className="text-xs text-gray-500">
-              {result.rows.filter(r => r.ok).map(r => `${r.name} → /product/${r.slug} (draft)`).join(', ')}
-            </div>
-          )}
-        </div>
-      )}
     </div>
   );
 }

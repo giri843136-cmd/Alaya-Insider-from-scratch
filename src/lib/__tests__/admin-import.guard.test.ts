@@ -43,7 +43,10 @@ describe('admin-import guard', () => {
     // Namespace rule (owner decision #2): admin write surfaces call /api/admin/* only.
     // P2: the write goes through the writeAdmin choke point (throws on !ok),
     // so the page contains no raw adminFetch-with-method call.
-    expect(page).toMatch(/writeAdmin\(\s*'\/api\/admin\/products\/import'/);
+    // UNIT F: the URL is built by the page's query() builder (preview/apply
+    // share it) — the guard checks the builder targets the admin import path.
+    expect(page).toMatch(/writeAdmin\(/);
+    expect(page).toMatch(/\/api\/admin\/products\/import\$\{qs/);
     expect(page).not.toMatch(/adminFetch\([^)]*method/);
 
     // UNIT 1 (owner ruling 2026-09-23): the page uploads multipart/form-data
