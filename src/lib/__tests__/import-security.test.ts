@@ -26,6 +26,7 @@ const tmpDbPath = os.tmpdir() + `/alaya-u2-security-${Date.now()}.db`;
 process.env.AUTH_SECRET = SECRET;
 process.env.NODE_ENV = 'test';
 process.env.DATABASE_PATH = tmpDbPath;
+process.env.IMPORT_MEM_BUDGET_MIB = '4096';
 process.env.ADMIN_SEED_PASSWORD = 'test-admin-seed-password-123';
 
 const holder: { auth: string | null } = { auth: null };

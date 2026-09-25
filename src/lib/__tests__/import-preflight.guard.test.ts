@@ -77,14 +77,14 @@ describe('UNIT D3: pre-flight memory budget refuses before the transaction', () 
   it('APPLY: a budget set below the projection refuses with the numbers named and writes nothing', async () => {
     const csv = csvOf(300);
     const before = counts(dbh());
-    process.env.IMPORT_MEM_BUDGET_MIB = '0.1'; // force the refusal
+    process.env.IMPORT_MEM_BUDGET_MIB = '0.1'; // force the refusal (total-RSS gate: baseline + projection > 0.1)
     try {
       const { status, body } = await call(csv, false);
       expect(status).toBe(413);
       expect(body.error).toMatch(/pre-flight memory budget/);
       expect(body.error).toMatch(/300 rows/);
-      expect(body.error).toMatch(/~\d+(\.\d+)? MiB/);
-      expect(body.error).toMatch(/0\.1 MiB budget/);
+      expect(body.error).toMatch(/serving baseline/);
+      expect(body.error).toMatch(/total, over the 0\.1 MiB host limit/);
       expect(body.error).toMatch(/nothing was written/i);
     } finally {
       delete process.env.IMPORT_MEM_BUDGET_MIB;
@@ -108,13 +108,30 @@ describe('UNIT D3: pre-flight memory budget refuses before the transaction', () 
     expect(after).toEqual(before);
   });
 
-  it('DEFAULT budget admits a normal import (the gate must not fire on ordinary files)', async () => {
+  it('UNSET budget refuses EVERY import: a limit nobody has read is not a limit (no invented default)', async () => {
     delete process.env.IMPORT_MEM_BUDGET_MIB;
-    const csv = csvOf(50);
+    const before = counts(dbh());
+    const csv = csvOf(20);
     const { status, body } = await call(csv, false);
-    expect(status).toBe(200);
-    // eslint-disable-next-line no-console
-    console.log('PF-DBG first row:', JSON.stringify((body.rows || []).find((r: any) => !r.ok)));
-    expect(body.imported).toBe(50);
+    expect(status).toBe(413);
+    expect(body.error).toMatch(/host memory limit is unknown/);
+    expect(body.error).toMatch(/IMPORT_MEM_BUDGET_MIB is not set/);
+    expect(counts(dbh())).toEqual(before);
+    // PREVIEW refuses identically — the owner sees the missing limit first.
+    const pre = await call(csv, true);
+    expect(pre.status).toBe(413);
+    expect(pre.body.error).toMatch(/host memory limit is unknown/);
+  });
+
+  it('an explicit generous budget admits a normal import (the gate must not fire on ordinary files)', async () => {
+    process.env.IMPORT_MEM_BUDGET_MIB = '4096';
+    try {
+      const csv = csvOf(50);
+      const { status, body } = await call(csv, false);
+      expect(status).toBe(200);
+      expect(body.imported).toBe(50);
+    } finally {
+      delete process.env.IMPORT_MEM_BUDGET_MIB;
+    }
   });
 });

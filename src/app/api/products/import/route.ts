@@ -151,20 +151,37 @@ export async function POST(req: NextRequest) {
     }
     const OVERFLOW_WARN = 1000;
 
-    // ── PRE-FLIGHT MEMORY BUDGET (UNIT D3): refuse BEFORE the transaction —
-    // failing before any write is acceptable; failing halfway, or squeezing
-    // the visitor-serving heap on shared hosting, is not. The estimate is
-    // from the MEASURED breakdown: ~3.8 KiB/row + ~0.75 KiB/catalogue-product.
+    // ── PRE-FLIGHT MEMORY BUDGET (UNIT D3 + G): refuse BEFORE the transaction
+    // — failing before any write is acceptable; failing halfway, or getting
+    // the web process killed while visitors are served, is not. The gate
+    // compares TOTAL process RSS (the operator's real limit) against
+    // baseline + projection: the projection is fit to measured deltas
+    // (10 KiB/row + 1.45 KiB/product + 12.5 MiB tx floor, ×1.25 margin) and
+    // deliberately over-predicts — an under-predicting gate creates false
+    // confidence. NO invented default: with IMPORT_MEM_BUDGET_MIB unset the
+    // limit is unknown, and an unknown limit refuses every import.
     const db = getDb();
     const catalogueSize = (db.prepare('SELECT COUNT(*) AS n FROM products').get() as any).n as number;
     const projectedMiB = estimateImportMiB(parsed.rows.length, catalogueSize);
     const budgetMiB = memoryBudgetMiB();
-    if (projectedMiB > budgetMiB) {
+    if (budgetMiB === null) {
+      return NextResponse.json(
+        {
+          error:
+            `Import refused: the host memory limit is unknown — IMPORT_MEM_BUDGET_MIB is not set, and a limit nobody has read is not a limit. ` +
+            `Set it to your hosting plan's documented Node memory ceiling (total process RSS, MiB). This import projects ~${projectedMiB} MiB on top of the serving baseline. Nothing was written.`,
+        },
+        { status: 413 },
+      );
+    }
+    const baselineMiB = +(process.memoryUsage().rss / (1024 * 1024)).toFixed(1);
+    const projectedTotalMiB = +(baselineMiB + projectedMiB).toFixed(1);
+    if (projectedTotalMiB > budgetMiB) {
       return NextResponse.json(
         {
           error:
             `Import refused by the pre-flight memory budget: ${parsed.rows.length} rows against a ${catalogueSize}-product catalogue ` +
-            `projects ~${projectedMiB} MiB, over the ${budgetMiB} MiB budget (IMPORT_MEM_BUDGET_MIB). ` +
+            `projects ~${projectedMiB} MiB on top of the ${baselineMiB} MiB serving baseline = ~${projectedTotalMiB} MiB total, over the ${budgetMiB} MiB host limit (IMPORT_MEM_BUDGET_MIB). ` +
             `Split the file into smaller chunks — nothing was written.`,
         },
         { status: 413 },

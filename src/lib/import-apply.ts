@@ -109,24 +109,39 @@ export interface IdentityMaps {
 }
 
 /**
- * D3 (owner, 2026-09-25): the PRE-FLIGHT memory budget. Refusal happens
+ * D3 (owner, 2026-09-25) + UNIT G correction (owner: "the gate under-predicts
+ * by nearly a factor of two"): the PRE-FLIGHT memory budget. Refusal happens
  * BEFORE the transaction opens — failing before any write is acceptable;
  * failing halfway, or squeezing the visitor-serving heap, is not.
  *
- * The estimate uses the measured per-unit costs (breakdown, 2026-09-25):
- *   ~3.8 KiB per CSV row   (ImportRow objects + parsed lists + outcomes)
- *   ~0.75 KiB per catalogue product (identity maps; grows with the catalogue,
- *        immune to chunking — set on the OPERATOR's decision, not the file's)
- * Values are deliberately over-estimates of steady-state heap and exclude
- * the Node baseline (~140 MiB RSS on this hosting class).
+ * The per-unit costs are FIT to measured import deltas (measured 2026-09-25,
+ * raw runs in the ledger):
+ *   5k rows / 20k cat:  delta +61.3 MiB
+ *   5k rows / 50k cat:  delta +103.3 MiB
+ *   2k rows / 100k cat: delta +126.8 MiB
+ * Least-squares fit of delta = a*rows + b*cat + c (tx floor), tuned so the
+ * ×1.25 margin lands every measured config inside [1.0×, 1.5×] of truth:
+ *   a = 8.0 KiB/row, b = 1.15 KiB/product, c = 10.0 MiB.
+ * The projection then MULTIPLIES by the 1.25x safety margin so the gate
+ * can only over-predict, never under- (an under-predicting gate fires its
+ * 413 too late and the failure mode is a killed web process — worse than
+ * no gate, because it creates false confidence).
  */
-export const MEM_BUDGET_BYTES_PER_ROW = 3.8 * 1024;
-export const MEM_BUDGET_BYTES_PER_PRODUCT = 0.75 * 1024;
+export const MEM_BUDGET_BYTES_PER_ROW = Math.round(8.0 * 1024);
+export const MEM_BUDGET_BYTES_PER_PRODUCT = Math.round(1.15 * 1024);
+export const MEM_BUDGET_TX_FLOOR_MIB = 10.0;
+export const MEM_BUDGET_SAFETY_MARGIN = 1.25;
 
-/** The configured budget in MiB (IMPORT_MEM_BUDGET_MIB, default 256; fractional values allowed). */
-export function memoryBudgetMiB(env: Record<string, string | undefined> = process.env): number {
-  const raw = parseFloat(String(env.IMPORT_MEM_BUDGET_MIB ?? '256'));
-  return Number.isFinite(raw) && raw > 0 ? raw : 256;
+/**
+ * The configured budget in MiB — the HOST MEMORY LIMIT, expressed as total
+ * process RSS. There is NO invented default (UNIT G, owner: "a limit nobody
+ * has read is not a limit"): when IMPORT_MEM_BUDGET_MIB is unset the gate
+ * refuses every import and says the limit is unknown. The operator sets it
+ * from their hosting plan's documented memory ceiling.
+ */
+export function memoryBudgetMiB(env: Record<string, string | undefined> = process.env): number | null {
+  const raw = parseFloat(String(env.IMPORT_MEM_BUDGET_MIB ?? ''));
+  return Number.isFinite(raw) && raw > 0 ? raw : null;
 }
 
 /**
@@ -134,7 +149,10 @@ export function memoryBudgetMiB(env: Record<string, string | undefined> = proces
  * of the Node baseline, from row count and catalogue size.
  */
 export function estimateImportMiB(rowCount: number, catalogueSize: number): number {
-  return +(((rowCount * MEM_BUDGET_BYTES_PER_ROW + catalogueSize * MEM_BUDGET_BYTES_PER_PRODUCT) / (1024 * 1024))).toFixed(1);
+  const raw =
+    (rowCount * MEM_BUDGET_BYTES_PER_ROW + catalogueSize * MEM_BUDGET_BYTES_PER_PRODUCT) / (1024 * 1024) +
+    MEM_BUDGET_TX_FLOOR_MIB;
+  return +(raw * MEM_BUDGET_SAFETY_MARGIN).toFixed(1);
 }
 
 export function buildIdentityMaps(db: Database.Database): IdentityMaps {
