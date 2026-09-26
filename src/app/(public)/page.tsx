@@ -71,13 +71,13 @@ async function getHomeData() {
     enrichWithPrices(popular as any[]),
   ]);
 
-  // UNIT M (owner ruling, 2026-09-26): the popularity subtitle is CONDITIONAL
-  // on evidence. "readers are loving" may only render when the promoted rows
-  // carry real click counts; at zero clicks the neutral owner line renders
-  // instead. Strings live in src/lib/trending-subtitle.ts and are the
-  // OWNER'S words (placeholders until pasted — never invented by the agent).
+  // UNIT M + UNIT O (owner rulings, 2026-09-26): the popularity subtitle is
+  // CONDITIONAL on evidence, and when the owner copy is unset the page
+  // renders NO subtitle node at all (a placeholder token reaching visitors
+  // was prod-measured and is banned — trending-subtitle.guard.test.ts).
   const trendingClickTotal = (trending as any[]).reduce((n, p) => n + (p.click_count || 0), 0);
-  const trendingSubtitleText = trendingSubtitle(trendingClickTotal);
+  const trendingCopy = sMap['trending']?.content || {};
+  const trendingSubtitleText = trendingSubtitle(trendingClickTotal, trendingCopy);
 
   return { sMap, featuredCats, trending: enrichedTrending, trendingSubtitleText, editorsPicks: enrichedEditorsPicks, popular: enrichedPopular, articles, collections, disclosure, heroSlides, heroSettings };
 }
@@ -127,10 +127,14 @@ export default async function HomePage() {
             <div className="flex items-end justify-between mb-6">
               <div>
                 <h2 className="text-xl font-semibold text-accent">{sMap['trending'].title}</h2>
-                {/* UNIT M: conditional subtitle — evidence-backed claim or the
-                    neutral owner line; never a popularity claim without data,
-                    never a numeric count (M3). */}
-                <p className="text-sm text-gray-400 mt-1">{trendingSubtitleText}</p>
+                {/* UNIT M + UNIT O: conditional subtitle — the owner's copy
+                    from the row when the state's string is set; NO node at
+                    all when unset (never a token, never an empty element);
+                    never a popularity claim without data, never a numeric
+                    count (M3). */}
+                {trendingSubtitleText && (
+                  <p className="text-sm text-gray-400 mt-1">{trendingSubtitleText}</p>
+                )}
               </div>
               <Link href="/products?sort=popular" className="text-sm text-warm hover:text-accent transition-colors hidden sm:block">View all →</Link>
             </div>

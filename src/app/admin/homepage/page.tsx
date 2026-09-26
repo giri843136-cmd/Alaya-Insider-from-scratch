@@ -75,6 +75,25 @@ export default function AdminHomepage() {
                     className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm" />
                 </div>
               )}
+              {s.section_key === 'trending' && (
+                <div>
+                  {/* UNIT O: the owner supplies the two subtitle strings here —
+                      the site renders NO subtitle while they are unset. The
+                      evidence line shows only when real click data backs it. */}
+                  <label className="text-xs text-gray-500 mb-1 block">
+                    Neutral subtitle (shown when no click data backs a popularity claim)
+                  </label>
+                  <input type="text" value={s.content?.subtitle_neutral || ''} onChange={e => updateSection(i, { content: { ...s.content, subtitle_neutral: e.target.value } })}
+                    placeholder="Owner: supply the neutral line — left empty, no subtitle renders"
+                    className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm" />
+                  <label className="text-xs text-gray-500 mb-1 mt-3 block">
+                    Evidence subtitle (shown only when click data backs a popularity claim)
+                  </label>
+                  <input type="text" value={s.content?.subtitle || ''} onChange={e => updateSection(i, { content: { ...s.content, subtitle: e.target.value } })}
+                    placeholder="Owner: supply the evidence line — left empty, no subtitle renders"
+                    className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm" />
+                </div>
+              )}
               {s.content?.primary_cta !== undefined && (
                 <>
                   <div>

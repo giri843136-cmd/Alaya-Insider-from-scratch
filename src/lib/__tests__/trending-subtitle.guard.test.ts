@@ -101,13 +101,76 @@ describe('UNIT M: the popularity claim is conditional on evidence', () => {
     db.close();
     const HomePage = (await import('@/app/(public)/page')).default;
     const html = renderToStaticMarkup(await (HomePage as any)());
-    // the OWNER's evidence string (placeholder until pasted — when the owner
-    // replaces it, this assertion moves with their words):
-    expect(html).toContain('OWNER_EVIDENCE_SUBTITLE_PLACEHOLDER');
+    // The BACKED state renders the ROW's evidence copy (owner's words from
+    // homepage_sections) — never a module placeholder, never an agent string:
+    expect(html).toContain('Curated picks from our editors');
     // /products?sort=popular now carries real ordering information (7 vs 3):
     const { getProductsPageData } = await import('@/lib/products-page-data');
     const ordered = (await getProductsPageData({ sort: 'popular' } as any)).products.map((p: any) => p.slug);
     expect(ordered.indexOf('guard-trend-one')).toBeLessThan(ordered.indexOf('guard-trend-two'));
+  });
+
+  it('O1 RED (current tree): no OWNER_*_PLACEHOLDER token may reach the rendered homepage', async () => {
+    const HomePage = (await import('@/app/(public)/page')).default;
+    const html = renderToStaticMarkup(await (HomePage as any)());
+    const hits = html.match(/OWNER_[A-Z0-9_]+_PLACEHOLDER/g) || [];
+    expect(
+      hits.length === 0 ? '' :
+      `PLACEHOLDER TOKEN REACHES VISITORS: ${hits.join(', ')} rendered on the homepage (prod-measured 2026-09-26: the string appears in the HTML AND the flight payload under Trending Picks). A token shown to visitors reads as a broken site — when the owner copy is unset, NO subtitle node may render (UNIT O item 1).`,
+    ).toBe('');
+  });
+
+  it('O1: the unset state renders NO subtitle element under the Trending heading — not a token, not an empty node', async () => {
+    // Prod shape: the row carries ONLY the old claim in subtitle (which must
+    // stay suppressed without click data) and NO subtitle_neutral — so the
+    // unset state must render no <p> under the heading at all.
+    const db = new Database(tmpDbPath);
+    db.prepare('UPDATE products SET click_count = 0').run(); // deterministic: zero-click state
+    db.prepare("UPDATE homepage_sections SET content = ? WHERE section_key = 'trending'")
+      .run(JSON.stringify({ subtitle: 'Products our readers are loving right now' }));
+    db.close();
+    const HomePage = (await import('@/app/(public)/page')).default;
+    const html = renderToStaticMarkup(await (HomePage as any)());
+    const violation =
+      /Trending Picks<\/h2>\s*<p[\s>]/.test(html)
+        ? 'UNSET STATE RENDERS A SUBTITLE NODE: a <p> appears directly under the Trending Picks heading while the owner copy is unset. UNIT O item 1: render NO subtitle node — not a token, not an empty element, not a hidden node.'
+        : /OWNER_[A-Z0-9_]+_PLACEHOLDER/.test(html)
+        ? 'PLACEHOLDER TOKEN in the unset state render.'
+        : '';
+    expect(violation).toBe('');
+  });
+
+  it('O1: no source file outside tests may carry a placeholder token (any code path)', () => {
+    const { execSync } = require('child_process');
+    let out = '';
+    try {
+      out = execSync('git grep -l -E "OWNER_[A-Z0-9_]+_PLACEHOLDER" -- src scripts', { cwd: process.cwd() }).toString().trim();
+    } catch {
+      out = ''; // git grep exits 1 on zero matches — that is the GOOD state
+    }
+    expect(
+      out === '' ? '' :
+      `PLACEHOLDER TOKENS IN SOURCE: ${out.split('\n').join(', ')} — placeholder strings were removed from the module (UNIT O item 1); the admin prompts for the owner copy instead.`,
+    ).toBe('');
+  });
+
+  it('O1 PAGE-LEVEL WIRING (the O3c confirmation): the subtitle mechanism renders on the HOMEPAGE, not merely in a module', async () => {
+    // The regression that motivated O3c: 60eac10 was green alone while the
+    // page wiring was missing. This assertion binds the rendered homepage —
+    // neutral state renders the row's neutral copy as the <p> directly under
+    // the heading.
+    const db = new Database(tmpDbPath);
+    db.prepare('UPDATE products SET click_count = 0').run(); // neutral state is a zero-click state
+    db.prepare("UPDATE homepage_sections SET content = ? WHERE section_key = 'trending'")
+      .run(JSON.stringify({ subtitle: 'Backed-by-data line', subtitle_neutral: 'Curated picks from our editors' }));
+    db.close();
+    const HomePage = (await import('@/app/(public)/page')).default;
+    const html = renderToStaticMarkup(await (HomePage as any)());
+    const wired =
+      /Trending Picks<\/h2>\s*<p[^>]*>Curated picks from our editors<\/p>/.test(html)
+        ? ''
+        : 'SUBTITLE WIRING MISSING ON THE PAGE: the homepage does not render the neutral subtitle as a <p> directly under the Trending Picks heading. Green-in-a-module is not green (the 60eac10 regression class); the wiring must render.';
+    expect(wired).toBe('');
   });
 
   it('M2 (tie-break, MEASURED): with equal clicks the popular key carries no signal — order falls to scan/insertion order, NOT created_at DESC', async () => {
