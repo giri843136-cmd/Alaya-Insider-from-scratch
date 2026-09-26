@@ -83,11 +83,19 @@ describe('UNIT D3: pre-flight memory budget refuses before the transaction', () 
     try {
       const { status, body } = await call(csv, false);
       expect(status).toBe(413);
+      // VERBATIM CONTRACT (owner, UNIT I item 2, over-budget branch): names
+      // the variable as an hPanel env var, quotes measured baseline,
+      // projection, limit, safe chunk, the below-limit principle, and the
+      // next action.
       expect(body.error).toMatch(/pre-flight memory budget/);
       expect(body.error).toMatch(/300 rows/);
-      expect(body.error).toMatch(/serving baseline/);
-      expect(body.error).toMatch(/total, over the 0\.1 MiB host limit/);
+      expect(body.error).toMatch(/measured [\d.]+ MiB serving baseline/);
+      expect(body.error).toMatch(/total, over the 0\.1 MiB host limit \(IMPORT_MEM_BUDGET_MIB, an hPanel environment variable\)/);
+      expect(body.error).toMatch(/safe chunk size for this catalogue is ~\d+ rows/);
+      expect(body.error).toMatch(/Keep IMPORT_MEM_BUDGET_MIB below the host's actual memory limit: the container has overhead beyond this process/);
+      expect(body.error).toMatch(/Next action: /);
       expect(body.error).toMatch(/nothing was written/i);
+      expect(typeof body.safeChunk).toBe('number');
     } finally {
       delete process.env.IMPORT_MEM_BUDGET_MIB;
     }
@@ -116,8 +124,18 @@ describe('UNIT D3: pre-flight memory budget refuses before the transaction', () 
     const csv = csvOf(20);
     const { status, body } = await call(csv, false);
     expect(status).toBe(413);
+    // VERBATIM CONTRACT (owner, UNIT I item 2): names the variable, says it
+    // is an hPanel environment variable and NOT a file, states the below-
+    // limit principle, quotes the measured baseline and projection, and the
+    // next action.
     expect(body.error).toMatch(/host memory limit is unknown/);
     expect(body.error).toMatch(/IMPORT_MEM_BUDGET_MIB is not set/);
+    expect(body.error).toMatch(/hPanel environment variable/);
+    expect(body.error).toMatch(/NOT a file/);
+    expect(body.error).toMatch(/BELOW the host's actual memory limit/);
+    expect(body.error).toMatch(/container has overhead beyond this process/);
+    expect(body.error).toMatch(/projects ~[\d.]+ MiB on top of the [\d.]+ MiB serving baseline/);
+    expect(body.error).toMatch(/Next action: set the variable, then re-run the preview/);
     expect(counts(dbh())).toEqual(before);
     // PREVIEW refuses identically — the owner sees the missing limit first.
     const pre = await call(csv, true);

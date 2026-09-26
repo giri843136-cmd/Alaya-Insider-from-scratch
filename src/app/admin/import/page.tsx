@@ -22,7 +22,16 @@ interface PreviewResult {
   defaultCategory?: string;
   unknownColumns: string[];
   notice?: string;
-  safeChunk?: number;
+  safeChunk?: number | null;
+}
+
+interface BatchChunk {
+  index: number;
+  rows: number;
+  imported: number;
+  updated: number;
+  failed: number;
+  rows_out: RowResult[];
 }
 
 interface ApplyResult {
@@ -35,6 +44,10 @@ interface ApplyResult {
   unknownColumns: string[];
   rows: RowResult[];
   notice?: string;
+  batch?: boolean;
+  chunks?: BatchChunk[];
+  nextChunk?: number;
+  resumedFrom?: number;
 }
 
 const BUCKETS: { key: string; label: string; tone: string }[] = [
@@ -71,6 +84,7 @@ export default function AdminImport() {
   const [preview, setPreview] = useState<PreviewResult | null>(null);
   const [previewFileStamp, setPreviewFileStamp] = useState<number | null>(null);
   const [result, setResult] = useState<ApplyResult | null>(null);
+  const [resumeFrom, setResumeFrom] = useState(0);
   const { success: showToast, error: showToastError } = useToast();
 
   // Mirrors the server ceiling so the owner learns before uploading, not after.
@@ -79,6 +93,14 @@ export default function AdminImport() {
 
   // Apply is gated on a preview of THIS file (any change re-gates it).
   const previewCurrent = preview !== null && previewFileStamp === file?.lastModified && previewFileStamp !== null;
+  // UNIT I: a gate refusal the owner can act on is NOT a completed preview —
+  // budget unset or safeChunk 0 means Apply is guaranteed to fail, so it
+  // stays locked and the guidance says exactly what to do.
+  const gateBlocked =
+    preview !== null &&
+    (preview.safeChunk === null || preview.safeChunk === 0);
+  const budgetUnset = preview !== null && preview.safeChunk === null;
+  const chunkZero = preview !== null && preview.safeChunk === 0;
 
   const query = (extra: Record<string, string> = {}) => {
     const params = new URLSearchParams();
@@ -121,7 +143,10 @@ export default function AdminImport() {
     try {
       const form = new FormData();
       form.append('file', file);
-      const data = await writeAdmin(query(), { method: 'POST', body: form });
+      const params: Record<string, string> = {};
+      if (resumeFrom > 0) params.resumeFrom = String(resumeFrom);
+      // Resume re-enters batch mode; a plain apply stays on the single-shot path.
+      const data = await writeAdmin(query(params), { method: 'POST', body: form });
       setResult(data);
       if (data?.error) showToastError(data.error);
       else showToast(`Imported ${data.imported} product${data.imported === 1 ? '' : 's'}${data.failed ? `, ${data.failed} failed` : ''}`);
@@ -245,8 +270,16 @@ export default function AdminImport() {
           </button>
           <button
             onClick={handleImport}
-            disabled={busy || !file || !previewCurrent}
-            title={previewCurrent ? 'Apply the import' : 'Run the Preview first — it shows every refusal before anything is written'}
+            disabled={busy || !file || !previewCurrent || gateBlocked}
+            title={
+              budgetUnset
+                ? 'Apply is locked: IMPORT_MEM_BUDGET_MIB is not set — a limit nobody has read is not a limit'
+                : chunkZero
+                  ? 'Apply is locked: no chunk fits this host budget — raise IMPORT_MEM_BUDGET_MIB below the host limit, or move the import'
+                  : previewCurrent
+                    ? 'Apply the import'
+                    : 'Run the Preview first — it shows every refusal before anything is written'
+            }
             className="px-4 py-2 border border-accent text-accent rounded-md text-sm font-medium disabled:opacity-40"
           >
             Apply import
@@ -261,8 +294,21 @@ export default function AdminImport() {
         {!previewCurrent && file && (
           <p className="text-xs text-gray-500">Apply unlocks after a Preview of this file.</p>
         )}
+        {/* UNIT I: gate-refusal states are guidance, never a dead button. */}
+        {budgetUnset && (
+          <p className="text-xs text-red-700">
+            Memory budget not configured: IMPORT_MEM_BUDGET_MIB is not set — a limit nobody has read is not a limit.
+            {' '}Set it as an hPanel environment variable (not a file), in MiB of total process RSS, <strong>below</strong> the host's actual memory limit (the container has overhead beyond this process). Apply stays locked until it is set.
+          </p>
+        )}
+        {chunkZero && (
+          <p className="text-xs text-red-700">
+            No chunk fits this host budget: the serving baseline plus this catalogue's identity maps exceed IMPORT_MEM_BUDGET_MIB before the first row.
+            {' '}Raise the budget — it must stay <strong>below</strong> the host's actual memory limit (the container has overhead beyond this process) — or import from a host with a higher ceiling. Apply stays locked.
+          </p>
+        )}
         {/* UNIT H: the owner never has to do the arithmetic. */}
-        {preview?.safeChunk !== undefined && (
+        {preview?.safeChunk !== undefined && preview.safeChunk !== null && (
           <p className="text-xs text-gray-600">
             Safe chunk size for the current catalogue: <strong>~{preview.safeChunk || 0} rows</strong> per submission
             {preview.safeChunk === 0 ? ' — the host budget is smaller than the catalogue itself; raise IMPORT_MEM_BUDGET_MIB or contact the host.' : '.'}
@@ -321,6 +367,39 @@ export default function AdminImport() {
             )}
           </div>
           {result.notice && <p className="text-xs text-amber-700">{result.notice}</p>}
+
+          {/* UNIT I: batch progress — what landed, what did not, resume action. */}
+          {result.batch && result.chunks && (
+            <div className="border border-gray-100 rounded-lg p-3 space-y-2">
+              <h3 className="text-xs font-semibold text-gray-600">Batch progress — {result.chunks.length} slice(s) reported</h3>
+              <table className="w-full text-xs border border-gray-100 rounded-lg overflow-hidden">
+                <thead className="bg-gray-50 text-left text-gray-500">
+                  <tr><th className="px-2 py-1">Slice</th><th className="px-2 py-1">Rows</th><th className="px-2 py-1">Imported</th><th className="px-2 py-1">Updated</th><th className="px-2 py-1">Failed</th><th className="px-2 py-1">State</th></tr>
+                </thead>
+                <tbody>
+                  {result.chunks.map(c => (
+                    <tr key={c.index} className="border-t border-gray-100">
+                      <td className="px-2 py-1">{c.index}</td>
+                      <td className="px-2 py-1">{c.rows}</td>
+                      <td className="px-2 py-1 text-green-700">{c.imported}</td>
+                      <td className="px-2 py-1 text-blue-700">{c.updated}</td>
+                      <td className="px-2 py-1 text-red-600">{c.failed}</td>
+                      <td className="px-2 py-1">{c.failed === 0 ? 'landed' : 'refusals — fix rows, then resume'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {result.chunks.some(c => c.failed > 0) && (
+                <div className="flex items-center gap-3">
+                  <p className="text-xs text-amber-700">
+                    A slice has refusals. Fix them in the failures CSV, re-upload, and resume from the first failed slice — already-landed slices are skipped, so nothing is imported twice.
+                  </p>
+                </div>
+              )}
+              <p className="text-xs text-gray-400">Resuming from slice {resumeFrom}.</p>
+            </div>
+          )}
+
           {renderRowsTable(result.rows)}
           {result.rows.some(r => r.ok) && (
             <div className="text-xs text-gray-500">

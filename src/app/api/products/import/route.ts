@@ -60,6 +60,7 @@ export async function POST(req: NextRequest) {
 
     // ── UNIT E: the file-SHAPE contract, before any row parsing. ──
     const url = new URL(req.url);
+    const isBatch = url.searchParams.get('batch') === '1';
     const preview = url.searchParams.get('preview') === '1' || url.searchParams.get('preview') === 'true';
     const defaultCategory = url.searchParams.get('defaultCategory') || undefined;
     const nameColumn = url.searchParams.get('nameColumn') || undefined;
@@ -123,6 +124,10 @@ export async function POST(req: NextRequest) {
     // same): oversized input is a named error, never a truncated import.
     const BYTE_CEILING = 2 * 1024 * 1024;
     const ROW_CEILING = 5000;
+    // UNIT H/I: batch uploads are sequenced server-side into safe-chunk
+    // slices, so their ceiling is the byte limit and the batch row cap — the
+    // per-slice memory gate owns the real safety boundary.
+    const BATCH_ROWS_CEILING = 100000;
     if (Buffer.byteLength(csv, 'utf8') > BYTE_CEILING) {
       return NextResponse.json(
         { error: `CSV exceeds the 2 MB per-submission limit — split the file (chunked import: ${Math.ceil(Buffer.byteLength(csv, 'utf8') / BYTE_CEILING)} parts of ≤2 MB each)` },
@@ -143,9 +148,14 @@ export async function POST(req: NextRequest) {
         row.warnings.push(`category defaulted to "${defaultCategory}" (file carries no category column)`);
       }
     }
-    if (parsed.rows.length > ROW_CEILING) {
+    // UNIT I: the 5,000-row ceiling guards the SINGLE-SHOT apply path only.
+    // A ?batch=1 upload is sequenced into safe-chunk slices server-side (the
+    // whole point), so its row ceiling is the BATCH_ROWS_CEILING — the file
+    // still passes the per-slice memory gate slice by slice.
+    const effectiveCeiling = isBatch ? BATCH_ROWS_CEILING : ROW_CEILING;
+    if (parsed.rows.length > effectiveCeiling) {
       return NextResponse.json(
-        { error: `CSV carries ${parsed.rows.length} rows — the per-submission limit is ${ROW_CEILING}. Split the file into chunks of ≤${ROW_CEILING} rows and import them in order.` },
+        { error: `CSV carries ${parsed.rows.length} rows — the per-submission limit is ${effectiveCeiling}${isBatch ? ' (batch mode)' : ''}. Split the file into chunks of ≤${effectiveCeiling} rows and import them in order.` },
         { status: 413 },
       );
     }
@@ -169,7 +179,10 @@ export async function POST(req: NextRequest) {
         {
           error:
             `Import refused: the host memory limit is unknown — IMPORT_MEM_BUDGET_MIB is not set, and a limit nobody has read is not a limit. ` +
-            `Set it to your hosting plan's documented Node memory ceiling (total process RSS, MiB). This import projects ~${projectedMiB} MiB on top of the serving baseline. Nothing was written.`,
+            `IMPORT_MEM_BUDGET_MIB is an hPanel environment variable (Hosting → hPanel → Advanced → Environment Variables; it is NOT a file in this app). ` +
+            `Set it in MiB of total process RSS, BELOW the host's actual memory limit — the container has overhead beyond this process, so the budget must be a ceiling of its own, not equal to the plan's number. ` +
+            `This import projects ~${projectedMiB} MiB on top of the ${+(process.memoryUsage().rss / (1024 * 1024)).toFixed(1)} MiB serving baseline. Next action: set the variable, then re-run the preview. Nothing was written.`,
+          safeChunk: null,
         },
         { status: 413 },
       );
@@ -182,8 +195,9 @@ export async function POST(req: NextRequest) {
         {
           error:
             `Import refused by the pre-flight memory budget: ${parsed.rows.length} rows against a ${catalogueSize}-product catalogue ` +
-            `projects ~${projectedMiB} MiB on top of the ${baselineMiB} MiB serving baseline = ~${projectedTotalMiB} MiB total, over the ${budgetMiB} MiB host limit (IMPORT_MEM_BUDGET_MIB). ` +
-            `The safe chunk size for this catalogue is ~${safeChunk} rows per submission — split the file (nothing was written).`,
+            `projects ~${projectedMiB} MiB on top of the measured ${baselineMiB} MiB serving baseline = ~${projectedTotalMiB} MiB total, over the ${budgetMiB} MiB host limit (IMPORT_MEM_BUDGET_MIB, an hPanel environment variable). ` +
+            `The safe chunk size for this catalogue is ~${safeChunk} rows per submission${safeChunk === 0 ? ' — no chunk fits: the serving baseline plus the identity maps of this catalogue alone exceed the budget. Raise IMPORT_MEM_BUDGET_MIB (it must sit BELOW the actual host memory limit — the container has overhead beyond this process) or import from a host with a higher ceiling.' : ' — split the file into chunks of that size.'} ` +
+            `Keep IMPORT_MEM_BUDGET_MIB below the host's actual memory limit: the container has overhead beyond this process. Next action: ${safeChunk === 0 ? 'raise the budget or move the import' : `split the file into ~${safeChunk}-row chunks and import them in order`}. Nothing was written.`,
           safeChunk,
         },
         { status: 413 },
