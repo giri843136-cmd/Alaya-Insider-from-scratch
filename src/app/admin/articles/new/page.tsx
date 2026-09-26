@@ -21,6 +21,7 @@ export default function NewArticle() {
     title: '', slug: '', subtitle: '', content: '', excerpt: '', featured_image: '',
     category_id: '', status: 'draft', is_featured: false, reading_time: 0,
     seo_title: '', seo_description: '', related_products: [] as string[],
+    test_period: '', test_method: '', reviewer_name: '', reviewer_date: '', verdict: '',
   });
   const [categories] = useState<any[]>(ARTICLE_CATEGORIES);
   const [saving, setSaving] = useState(false);
@@ -129,6 +130,29 @@ export default function NewArticle() {
           <label className="text-sm font-medium text-gray-700 mb-1 block">Meta Description</label>
           <textarea rows={2} value={form.seo_description} onChange={e => setForm(f => ({ ...f, seo_description: e.target.value }))}
             className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm" />
+        </div>
+        {/* UNIT P2: the five review-basis fields — the SAME gate the product
+            path uses. An experiential claim in the title or excerpt cannot
+            be PUBLISHED until these are filled; drafts pass freely. */}
+        <div className="border-t border-gray-200 pt-4">
+          <p className="text-xs font-medium text-gray-500 mb-3">Review basis (required to publish a title or excerpt that makes an experience claim — e.g. "Honest Review", "a three-month test")</p>
+          <div className="grid grid-cols-2 gap-4">
+            <div><label className="text-xs text-gray-500 mb-1 block">Test period</label>
+              <input type="text" value={form.test_period} onChange={e => setForm(f => ({ ...f, test_period: e.target.value }))}
+                placeholder="e.g. three months" className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm" /></div>
+            <div><label className="text-xs text-gray-500 mb-1 block">Reviewer name</label>
+              <input type="text" value={form.reviewer_name} onChange={e => setForm(f => ({ ...f, reviewer_name: e.target.value }))}
+                className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm" /></div>
+            <div><label className="text-xs text-gray-500 mb-1 block">Reviewer date</label>
+              <input type="text" value={form.reviewer_date} onChange={e => setForm(f => ({ ...f, reviewer_date: e.target.value }))}
+                className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm" /></div>
+          </div>
+          <div className="mt-3"><label className="text-xs text-gray-500 mb-1 block">Test method</label>
+            <textarea rows={2} value={form.test_method} onChange={e => setForm(f => ({ ...f, test_method: e.target.value }))}
+              className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm" /></div>
+          <div className="mt-3"><label className="text-xs text-gray-500 mb-1 block">Verdict</label>
+            <textarea rows={2} value={form.verdict} onChange={e => setForm(f => ({ ...f, verdict: e.target.value }))}
+              className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm" /></div>
         </div>
       </div>
     </div>

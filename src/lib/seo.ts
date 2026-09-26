@@ -137,7 +137,11 @@ const EXPERIENTIAL_RE = new RegExp(
     'our\\s+recommendation',
     'we\\s+tested',
     'after\\s+\\d+\\s*(days?|weeks?|months?|years?)\\s+(of\\s+)?testing',
-    '\\btested\\b',
+    // UNIT P: the noun form and duration phrases — "a three-month test",
+    // "six week trial", "3 months of testing" are the same experiential
+    // claim class as "tested". One shared pattern list, both surfaces.
+    '\\btest(?:s|ed|ing)?\\b',
+    '(?:two|three|four|five|six|seven|eight|nine|ten|\\d+)[\\s-]*(?:weeks?|months?|years?)[\\s-]*(?:long[\\s-]*)?(?:of[\\s-]+)?(?:test|trial|review|use)',
     '\\breview\\b',
   ].join('|'),
   'i',
@@ -219,4 +223,98 @@ export function stripTitleClaims(
   }
 
   return { title: joinSegments(parts), stripped };
+}
+
+/* ==========================================================================
+ * UNIT P (owner ruling 2026-09-26): claim governance extends to ARTICLES.
+ * REUSE, not a second implementation: the claim PATTERNS below are the
+ * product sanitiser's own EXPERIENTIAL_RE / JUDGMENT_RE — one set of claim
+ * definitions, now two surfaces. The title shape is identical (a title is a
+ * title), so article titles compose stripTitleClaims with an
+ * article-basis decision. The EXCERPT is plain prose (not separator-
+ * segmented), so it gets a dedicated sentence-level stripper over the SAME
+ * regexes — that shape difference is the ONLY reason a second entry point
+ * exists; the patterns are not duplicated.
+ * ========================================================================== */
+
+/** The article-side basis decision: the five test fields, all non-empty. */
+export function hasArticleTestBasis(row: {
+  test_period?: string | null;
+  test_method?: string | null;
+  reviewer_name?: string | null;
+  reviewer_date?: string | null;
+  verdict?: string | null;
+}): boolean {
+  return [row.test_period, row.test_method, row.reviewer_name, row.reviewer_date, row.verdict]
+    .every((v) => typeof v === 'string' && v.trim().length > 0);
+}
+
+/** Does the article title carry an experiential or judgment claim? */
+export function articleTitleHasClaim(title: string): boolean {
+  const isSite = (s: string) => /alaya\s+insider/i.test(s);
+  return segments(title).some((seg) => !isSite(seg) && (EXPERIENTIAL_RE.test(seg) || JUDGMENT_RE.test(seg)));
+}
+
+/** Strip unsupported claims from an article title (reuses the product sanitiser). */
+export function stripArticleTitleClaims(title: string): { title: string; stripped: string[] } {
+  const { title: strippedTitle, stripped } = stripTitleClaims(title, { judgmentBasis: false });
+  // Claim excision can leave a leading label colon ("Honest Review: X" ->
+  // ": X") when the claim opens the title with no separator before it —
+  // clean the residue without touching anything else.
+  const cleaned = stripped.length > 0 ? strippedTitle.replace(/^[\s:–—-]+/, '').trim() : strippedTitle;
+  return { title: cleaned, stripped };
+}
+
+/**
+ * Sentence-level claim stripper for article EXCERPTS (prose, not segments).
+ * A sentence carrying an experiential/judgment claim with no basis is
+ * REMOVED WHOLE — partial excision in prose leaves mangled fragments, and
+ * "removal only" is the policy. Nothing is invented.
+ */
+export function stripExcerptClaims(excerpt: string): { excerpt: string; stripped: string[] } {
+  const stripped: string[] = [];
+  if (!excerpt) return { excerpt, stripped };
+  const sentences = excerpt.split(/(?<=[.!?])\s+/);
+  const kept = sentences.filter((s) => {
+    if (!EXPERIENTIAL_RE.test(s) && !JUDGMENT_RE.test(s)) return true;
+    stripped.push(s);
+    return false;
+  });
+  return { excerpt: kept.join(' ').trim(), stripped };
+}
+
+/**
+ * P2c — PUBLISH-TIME gate (primary control; the P9 publish-gate shape):
+ * an article whose title or excerpt carries a claim the row cannot support
+ * is refused publication, naming the missing basis field. Drafts pass
+ * freely. Returns { ok: true } when no claim exists OR the basis is filled.
+ */
+export function validateArticleClaims(row: {
+  title?: string;
+  excerpt?: string;
+  test_period?: string | null;
+  test_method?: string | null;
+  reviewer_name?: string | null;
+  reviewer_date?: string | null;
+  verdict?: string | null;
+}): { ok: boolean; error?: string } {
+  const hasClaim =
+    (row.title ? articleTitleHasClaim(row.title) : false) ||
+    (row.excerpt ? EXPERIENTIAL_RE.test(row.excerpt) || JUDGMENT_RE.test(row.excerpt) : false);
+  if (!hasClaim) return { ok: true };
+  if (hasArticleTestBasis(row)) return { ok: true };
+  const basisLabels: Array<[string, string]> = [
+    ['test_period', 'test period'],
+    ['test_method', 'test method'],
+    ['reviewer_name', 'reviewer name'],
+    ['reviewer_date', 'reviewer date'],
+    ['verdict', 'verdict'],
+  ];
+  const missing = basisLabels.filter(([col]) => !String((row as any)[col] || '').trim()).map(([col]) => col);
+  return {
+    ok: false,
+    error:
+      `This article makes an experience claim ("${(row.title || row.excerpt || '').slice(0, 80)}") but has no testing basis — fill the five review-basis fields before publishing: ${missing.join(', ')}. ` +
+      `Or remove the claim from the title/excerpt. The claim is not published without a basis (UNIT P2).`,
+  };
 }

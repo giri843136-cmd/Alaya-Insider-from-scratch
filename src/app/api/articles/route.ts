@@ -5,6 +5,7 @@ import { getAuthUser } from '@/lib/auth';
 import { v4 as uuid } from 'uuid';
 import slugify from 'slugify';
 import { validateArticleReferences } from '@/lib/article-product-references';
+import { validateArticleClaims } from '@/lib/seo';
 
 export async function GET(req: NextRequest) {
   ensureDbReady();
@@ -86,6 +87,13 @@ export async function POST(req: NextRequest) {
   // naming the slug(s), so the author fixes it where the mistake was made.
   // Drafts pass freely; the gate only bites on publish.
   if ((data.status || 'draft') === 'published') {
+    // UNIT P2 (owner ruling 2026-09-26): the CLAIM gate runs FIRST — the
+    // claim sentence is the highest-visibility string on the page, so the
+    // author meets that refusal before the reference check.
+    const claims = validateArticleClaims(data);
+    if (!claims.ok) {
+      return NextResponse.json({ error: claims.error }, { status: 422 });
+    }
     const check = validateArticleReferences(data.content || '', data.related_products || []);
     if (!check.ok) {
       return NextResponse.json({ error: check.error }, { status: 422 });
@@ -95,15 +103,18 @@ export async function POST(req: NextRequest) {
   db.prepare(`
     INSERT INTO articles (id, title, slug, subtitle, featured_image, category_id, author_id,
       content, excerpt, reading_time, status, is_featured, seo_title, seo_description,
-      tags, related_products, related_articles, published_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      tags, related_products, related_articles, published_at,
+      test_period, test_method, reviewer_name, reviewer_date, verdict)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(id, data.title, slug, data.subtitle || '', data.featured_image || '',
     data.category_id || null, user.id, data.content || '', data.excerpt || '',
     data.reading_time || 0, data.status || 'draft', data.is_featured ? 1 : 0,
     data.seo_title || '', data.seo_description || '',
     JSON.stringify(data.tags || []), JSON.stringify(data.related_products || []),
     JSON.stringify(data.related_articles || []),
-    data.status === 'published' ? new Date().toISOString() : null);
+    data.status === 'published' ? new Date().toISOString() : null,
+    data.test_period || '', data.test_method || '', data.reviewer_name || '',
+    data.reviewer_date || '', data.verdict || '');
 
   return NextResponse.json({ id, slug }, { status: 201 });
 }

@@ -314,6 +314,15 @@ export function initializeDatabase() {
   // owner-generated / supplier-permissioned when recorded (validated by
   // normalizeImageSource in src/lib/image-provenance.tsx).
   try { db.exec(`ALTER TABLE products ADD COLUMN image_source TEXT DEFAULT ''`); } catch {}
+  // UNIT P (owner ruling 2026-09-26): articles carry the SAME five basis
+  // fields the product path uses — claim governance now extends to article
+  // titles and excerpts (validateArticleClaims in src/lib/seo.ts refuses the
+  // publish; the metadata path is the second net).
+  try { db.exec(`ALTER TABLE articles ADD COLUMN test_period TEXT DEFAULT ''`); } catch {}
+  try { db.exec(`ALTER TABLE articles ADD COLUMN test_method TEXT DEFAULT ''`); } catch {}
+  try { db.exec(`ALTER TABLE articles ADD COLUMN reviewer_name TEXT DEFAULT ''`); } catch {}
+  try { db.exec(`ALTER TABLE articles ADD COLUMN reviewer_date TEXT DEFAULT ''`); } catch {}
+  try { db.exec(`ALTER TABLE articles ADD COLUMN verdict TEXT DEFAULT ''`); } catch {}
   try { db.exec(`ALTER TABLE media ADD COLUMN source TEXT DEFAULT ''`); } catch {}
 
   migratePriceCacheToDualStore(db);

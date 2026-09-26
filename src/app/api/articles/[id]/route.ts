@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
+import { validateArticleClaims } from '@/lib/seo';
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   ensureDbReady();
@@ -79,6 +80,12 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   // /product/ link to a LIVE row is refused here, naming the slug(s), so the
   // author fixes the mistake where it was made. Drafts pass freely.
   if ((data.status || 'draft') === 'published') {
+    // UNIT P2: the CLAIM gate runs FIRST (highest-visibility string), then
+    // the P9 reference check. Drafts pass freely.
+    const claims = validateArticleClaims(data);
+    if (!claims.ok) {
+      return NextResponse.json({ error: claims.error }, { status: 422 });
+    }
     const check = validateArticleReferences(data.content || '', data.related_products || []);
     if (!check.ok) {
       return NextResponse.json({ error: check.error }, { status: 422 });
@@ -89,6 +96,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     UPDATE articles SET title=?, slug=?, subtitle=?, featured_image=?, category_id=?,
       content=?, excerpt=?, reading_time=?, status=?, is_featured=?,
       seo_title=?, seo_description=?, tags=?, related_products=?, related_articles=?,
+      test_period=?, test_method=?, reviewer_name=?, reviewer_date=?, verdict=?,
       updated_at=datetime('now'),
       published_at = CASE WHEN ? = 'published' AND published_at IS NULL THEN datetime('now') ELSE published_at END
     WHERE id=?
@@ -97,7 +105,10 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     data.reading_time||0, data.status||'draft', data.is_featured?1:0,
     data.seo_title||'', data.seo_description||'',
     JSON.stringify(data.tags||[]), JSON.stringify(data.related_products||[]),
-    JSON.stringify(data.related_articles||[]), data.status||'draft', id);
+    JSON.stringify(data.related_articles||[]),
+    data.test_period||'', data.test_method||'', data.reviewer_name||'',
+    data.reviewer_date||'', data.verdict||'',
+    data.status||'draft', id);
 
   return NextResponse.json({ success: true });
 }

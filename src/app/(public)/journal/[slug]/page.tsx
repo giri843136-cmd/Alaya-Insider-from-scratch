@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
-import { canonicalMeta, ogMeta } from '@/lib/seo';
+import { canonicalMeta, ogMeta, hasArticleTestBasis, stripArticleTitleClaims, stripExcerptClaims } from '@/lib/seo';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { renderArticleMarkers, parseRelatedProducts } from '@/lib/article-product-references';
@@ -15,14 +15,26 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const article = getDb().prepare("SELECT * FROM articles WHERE slug = ? AND deleted_at IS NULL").get(slug) as any;
   if (!article) return { title: 'Article Not Found' };
+  // UNIT P2 (owner ruling 2026-09-26): the SECOND net behind the publish
+  // gate. An article title or excerpt may not emit a claim the row cannot
+  // support — without the five test fields the claim phrases are stripped
+  // from what renders (title, description, og mirrors). With basis, the
+  // row's own copy emits verbatim. Nothing is invented; removal only.
+  const basis = hasArticleTestBasis(article);
+  const rawTitle = article.seo_title || `${article.title} — Alaya Insider`;
+  const { title: safeTitle } = basis
+    ? { title: rawTitle }
+    : stripArticleTitleClaims(rawTitle);
+  const rawDescription = article.seo_description || article.excerpt || '';
+  const safeDescription = basis ? rawDescription : stripExcerptClaims(rawDescription).excerpt;
   return {
-    title: article.seo_title || `${article.title} — Alaya Insider`,
-    description: article.seo_description || article.excerpt,
+    title: safeTitle,
+    description: safeDescription || undefined,
     ...canonicalMeta(`/journal/${slug}`),
     ...ogMeta({
       path: `/journal/${slug}`,
-      title: article.seo_title || `${article.title} — Alaya Insider`,
-      description: article.seo_description || article.excerpt,
+      title: safeTitle,
+      description: safeDescription || undefined,
       type: 'article',
       rowImage: article.featured_image,
     }),
