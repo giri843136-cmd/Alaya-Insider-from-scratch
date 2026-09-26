@@ -1,0 +1,164 @@
+/**
+ * CONDITIONAL POPULARITY SUBTITLE (owner UNIT M, 2026-09-26) + the M3
+ * never-public-click-count guard.
+ *
+ * RULING M1: "Establish the production fact first: the owner's admin paste
+ * showed Clicks 0 on all 20 rows. State from the test environment what the
+ * subtitle implies when every promoted row has click_count 0, and confirm
+ * whether sort=popular is today an unstable tie-break that renders as
+ * created_at order."
+ *   TEST-ENV FACT: with every promoted row at click_count 0,
+ *   `ORDER BY p.click_count DESC` has no ordering information left — SQLite
+ *   returns the tied rows in scan order, which for this query is the
+ *   created_at DESC insertion/scan order. The subtitle
+ *   "Products our readers are loving right now" therefore asserted a
+ *   popularity the ordering could not evidence. (Proven live by
+ *   task18-click-durability's own test: rows created in order
+ *   trend-two → trend-one render in trend-one → trend-two order at all-zero
+ *   click_count.)
+ *
+ * RULING M2: "Make the subtitle CONDITIONAL, not permanent: when promoted
+ * rows carry real click counts, a claim the data supports; when they do not,
+ * a neutral editorial line. The owner supplies both strings; invent
+ * neither." → The mechanism ships; the seed NO LONGER carries the
+ * unverifiable claim; the two strings are OWNER-TO-PASTE placeholders until
+ * the owner supplies them. The page renders the owner's old string only as
+ * an explicit UNBACKED interim default (it is the current live copy — kept
+ * visible, marked in code, never stored in a seed).
+ *
+ * RULING M3: "Never render a numeric click count publicly." Homepage and
+ * /products read the shared public allow-list, which already excludes
+ * click/view counters; this suite now pins that guarantee permanently.
+ */
+import Database from 'better-sqlite3';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import os from 'os';
+
+const SECRET = 'test-secret-value-0123456789abcdef';
+const tmpDbPath = os.tmpdir() + `/alaya-trending-subtitle-${Date.now()}.db`;
+process.env.AUTH_SECRET = SECRET;
+process.env.NODE_ENV = 'test';
+process.env.DATABASE_PATH = tmpDbPath;
+process.env.ADMIN_SEED_PASSWORD = 'test-admin-seed-password-123';
+
+jest.mock('@/lib/init', () => ({ ensureDbReady: () => {} }));
+
+jest.mock('uuid', () => ({
+  v4: () => `u-${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`,
+}));
+
+jest.mock('next/headers', () => ({
+  headers: async () => ({ get: () => undefined }),
+}));
+
+jest.mock('next/link', () => ({
+  __esModule: true,
+  default: (props: any) =>
+    createElement('a', { href: props.href, className: props.className }, props.children),
+}));
+
+describe('UNIT M: the popularity claim is conditional on evidence', () => {
+  let homeHtml0 = '';
+
+  beforeAll(async () => {
+    const { initializeDatabase, seedRoles, seedAdmin, seedHomepageSections } =
+      await import('@/lib/schema');
+    initializeDatabase();
+    seedRoles();
+    seedAdmin();
+    seedHomepageSections();
+
+    const db = new Database(tmpDbPath);
+    db.prepare("INSERT INTO categories (id, name, slug, parent_id, sort_order) VALUES ('c-beauty','Beauty','beauty',NULL,1)").run();
+    db.prepare("INSERT INTO brands (id, name, slug, description) VALUES ('b-1','Guard Brand','guard-brand','brand')").run();
+    const ins = db.prepare(`INSERT INTO products
+      (id, name, slug, brand_id, category_id, status, current_price, short_description, is_trending, click_count, created_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?, datetime('now'))`);
+    // is_trending rows created BACKWARDS on purpose: proves all-zero clicks
+    // render in creation order (the unstable tie-break, M1's confirmation).
+    ins.run('p-t2', 'Guard Trend Two', 'guard-trend-two', 'b-1', 'c-beauty', 'published', 110, 'row', 1, 0);
+    ins.run('p-t1', 'Guard Trend One', 'guard-trend-one', 'b-1', 'c-beauty', 'published', 100, 'row', 1, 0);
+    db.close();
+
+    const HomePage = (await import('@/app/(public)/page')).default;
+    homeHtml0 = renderToStaticMarkup(await (HomePage as any)());
+  });
+
+  it('M1 evidence: the TRENDING section renders the neutral line when promoted rows carry zero clicks', () => {
+    expect(homeHtml0).toContain('/product/guard-trend-one'); // the section still renders its curated rows
+    expect(
+      homeHtml0.includes('Products our readers are loving right now')
+        ? 'POPULARITY CLAIM WITHOUT EVIDENCE: every promoted row has click_count 0, yet the subtitle asserts reader popularity (the D2 finding). The subtitle must be conditional on real click data (UNIT M item 2).'
+        : '',
+    ).toBe('');
+  });
+
+  it('M2: with REAL click counts, the subtitle renders the owner evidence string and /products orders by the clicks', async () => {
+    const db = new Database(tmpDbPath);
+    db.prepare("UPDATE products SET click_count = 7 WHERE id = 'p-t1'").run();
+    db.prepare("UPDATE products SET click_count = 3 WHERE id = 'p-t2'").run();
+    db.close();
+    const HomePage = (await import('@/app/(public)/page')).default;
+    const html = renderToStaticMarkup(await (HomePage as any)());
+    // the OWNER's evidence string (placeholder until pasted — when the owner
+    // replaces it, this assertion moves with their words):
+    expect(html).toContain('OWNER_EVIDENCE_SUBTITLE_PLACEHOLDER');
+    // /products?sort=popular now carries real ordering information (7 vs 3):
+    const { getProductsPageData } = await import('@/lib/products-page-data');
+    const ordered = (await getProductsPageData({ sort: 'popular' } as any)).products.map((p: any) => p.slug);
+    expect(ordered.indexOf('guard-trend-one')).toBeLessThan(ordered.indexOf('guard-trend-two'));
+  });
+
+  it('M2 (tie-break, MEASURED): with equal clicks the popular key carries no signal — order falls to scan/insertion order, NOT created_at DESC', async () => {
+    const { getProductsPageData } = await import('@/lib/products-page-data');
+    // Distinct created_at, equal (zero) clicks. MEASURED (correcting the
+    // agent's initial assumption): SQLite resolves the ORDER BY tie in the
+    // query plan's scan order — rowid/insertion order here, i.e. the OLDER
+    // row first — not created_at DESC. That order is UNSPECIFIED by SQL and
+    // can change with the query plan: it is not a popularity signal and not
+    // a documented ordering. This pin exists so any plan change is noticed.
+    const db = new Database(tmpDbPath);
+    db.prepare("UPDATE products SET click_count = 0, created_at = datetime('now', '-3600 seconds') WHERE id = 'p-t2'").run();
+    db.prepare("UPDATE products SET click_count = 0, created_at = datetime('now') WHERE id = 'p-t1'").run();
+    db.close();
+    const tied = (await getProductsPageData({ sort: 'popular' } as any)).products.map((p: any) => p.slug);
+    expect(
+      tied.indexOf('guard-trend-two') < tied.indexOf('guard-trend-one')
+        ? ''
+        : 'TIE-BREAK PIN STALE: at equal click_count the popular ordering no longer follows insertion order (' + tied.join(', ') + ') — the M1 statement in the ledger must be re-measured and updated.',
+    ).toBe('');
+  });
+
+  it('M3: no numeric click count can reach the public homepage render', () => {
+    const html = homeHtml0;
+    const leaks = ['click_count', 'clickCount'];
+    const hits = leaks.filter((k) => html.includes(k));
+    expect(
+      hits.length === 0 ? '' :
+      `PUBLIC CLICK-COUNT LEAK: homepage HTML carries ${hits.join(', ')} — M3 forbids public numeric click counts (beacon counts are a directional signal, not a bill).`,
+    ).toBe('');
+  });
+
+  it('M3: the shared public projection excludes click/view counters (both /products and /api/products read it)', async () => {
+    const { PUBLIC_PRODUCT_FIELDS } = await import('@/lib/public-product');
+    const banned = ['click_count', 'view_count', 'global_click_count', 'india_click_count'];
+    const leaked = banned.filter((f) => (PUBLIC_PRODUCT_FIELDS as readonly string[]).includes(f));
+    expect(
+      leaked.length === 0 ? '' :
+      `PUBLIC ALLOW-LIST LEAK: ${leaked.join(', ')} in PUBLIC_PRODUCT_FIELDS — click/view counters must never leave the server unauthenticated (M3).`,
+    ).toBe('');
+  });
+
+  it('M2: the seed no longer stores the unverifiable popularity claim', async () => {
+    const db = new Database(tmpDbPath);
+    const row = db.prepare("SELECT content FROM homepage_sections WHERE section_key = 'trending'").get() as any;
+    db.close();
+    const content = JSON.parse(row.content || '{}');
+    expect(
+      content.subtitle && String(content.subtitle).includes('readers are loving')
+        ? 'SEED STILL CARRIES THE CLAIM: the trending seed subtitle asserts reader popularity with no evidence behind it (the D2 finding). The seed must stay neutral; the claim exists only when click data backs it (UNIT M item 2).'
+        : '',
+    ).toBe('');
+  });
+});

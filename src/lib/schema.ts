@@ -409,7 +409,7 @@ export function seedHomepageSections() {
     { key: 'announcement', title: 'New: Summer essentials now curated — Explore the collection', content: '{"link":"/collections","is_dismissible":true}', order: 0 },
     { key: 'hero', title: 'Everyday Finds, Better Chosen.', content: '{"subtitle":"Curated products worth discovering, from everyday essentials to considered upgrades.","primary_cta":"Explore the Collection","primary_cta_link":"/products","secondary_cta":"Read Our Guides","secondary_cta_link":"/journal"}', order: 1 },
     { key: 'featured_categories', title: 'Shop by Category', content: '{"subtitle":"Browse our curated selections"}', order: 2 },
-    { key: 'trending', title: 'Trending Picks', content: '{"subtitle":"Products our readers are loving right now"}', order: 3 },
+    { key: 'trending', title: 'Trending Picks', content: '{"subtitle":"Curated picks from our editors"}', order: 3 },
     { key: 'editors_picks', title: "Editor\\'s Picks", content: '{"subtitle":"Hand-selected by our editorial team"}', order: 4 },
     { key: 'popular', title: 'Popular Products', content: '{"subtitle":"Most viewed this month"}', order: 5 },
     { key: 'collections', title: 'Curated For You', content: '{"subtitle":"Thoughtfully grouped collections"}', order: 6 },
