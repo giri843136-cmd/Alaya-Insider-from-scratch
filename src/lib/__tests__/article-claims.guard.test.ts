@@ -65,13 +65,16 @@ describe('UNIT P2: article claims are gated on the five basis fields', () => {
     const { articleTitleHasClaim, stripArticleTitleClaims } = await import('@/lib/seo');
     // reuse proof: the product-side EXPERIENTIAL patterns fire on article titles
     expect(articleTitleHasClaim('Honest Review: Aesop Skincare Range')).toBe(true);
-    expect(articleTitleHasClaim('Smart Home Products Worth Your Attention')).toBe(false); // judgment, not experiential
+    expect(articleTitleHasClaim('Smart Home Products Worth Your Attention')).toBe(false); // judgment — the owner's separate P3 ruling, NOT gated here
     expect(articleTitleHasClaim('A Practical Guide to Kitchen Tools')).toBe(false);
-    // strip path: experiential claim removed, nothing else touched
+    // strip path: EXPERIENTIAL claim removed; JUDGMENT wording untouched (P2a scope)
     const { title, stripped } = stripArticleTitleClaims('Honest Review: Aesop Skincare Range');
     expect(stripped.length).toBeGreaterThan(0);
     expect(CLAIM_RE.test(title)).toBe(false);
     expect(title).toBe('Aesop Skincare Range');
+    const judgmentKept = stripArticleTitleClaims('The Best Kitchen Essentials for 2024');
+    expect(judgmentKept.title).toBe('The Best Kitchen Essentials for 2024'); // P3 pending — not gated
+    expect(judgmentKept.stripped.length).toBe(0);
   });
 
   it('UNIT: stripExcerptClaims removes unsupported test/verdict claims from prose (dedicated prose shape)', async () => {

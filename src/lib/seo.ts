@@ -249,15 +249,25 @@ export function hasArticleTestBasis(row: {
     .every((v) => typeof v === 'string' && v.trim().length > 0);
 }
 
-/** Does the article title carry an experiential or judgment claim? */
+/**
+ * Does the article title carry an EXPERIENTIAL claim? (The gate class per
+ * UNIT P2a — judgment claims in article titles are the owner's separate P3
+ * ruling, not gated here.)
+ */
 export function articleTitleHasClaim(title: string): boolean {
   const isSite = (s: string) => /alaya\s+insider/i.test(s);
-  return segments(title).some((seg) => !isSite(seg) && (EXPERIENTIAL_RE.test(seg) || JUDGMENT_RE.test(seg)));
+  return segments(title).some((seg) => !isSite(seg) && EXPERIENTIAL_RE.test(seg));
 }
 
-/** Strip unsupported claims from an article title (reuses the product sanitiser). */
+/**
+ * Strip unsupported claims from an article title (reuses the product
+ * sanitiser). SCOPE (P2a): EXPERIENTIAL claims only — stripTitleClaims
+ * always strips those; judgmentBasis: TRUE keeps judgment claims ("Best")
+ * in article titles untouched, because extending governance to that class
+ * is the owner's separate P3 ruling, still pending.
+ */
 export function stripArticleTitleClaims(title: string): { title: string; stripped: string[] } {
-  const { title: strippedTitle, stripped } = stripTitleClaims(title, { judgmentBasis: false });
+  const { title: strippedTitle, stripped } = stripTitleClaims(title, { judgmentBasis: true });
   // Claim excision can leave a leading label colon ("Honest Review: X" ->
   // ": X") when the claim opens the title with no separator before it —
   // clean the residue without touching anything else.
@@ -267,16 +277,18 @@ export function stripArticleTitleClaims(title: string): { title: string; strippe
 
 /**
  * Sentence-level claim stripper for article EXCERPTS (prose, not segments).
- * A sentence carrying an experiential/judgment claim with no basis is
- * REMOVED WHOLE — partial excision in prose leaves mangled fragments, and
- * "removal only" is the policy. Nothing is invented.
+ * SCOPE (P2a): EXPERIENTIAL sentences only — a sentence carrying a test/
+ * review/duration claim with no basis is REMOVED WHOLE (partial excision in
+ * prose leaves mangled fragments, and "removal only" is the policy).
+ * Judgment wording is the owner's separate P3 ruling and is untouched.
+ * Nothing is invented.
  */
 export function stripExcerptClaims(excerpt: string): { excerpt: string; stripped: string[] } {
   const stripped: string[] = [];
   if (!excerpt) return { excerpt, stripped };
   const sentences = excerpt.split(/(?<=[.!?])\s+/);
   const kept = sentences.filter((s) => {
-    if (!EXPERIENTIAL_RE.test(s) && !JUDGMENT_RE.test(s)) return true;
+    if (!EXPERIENTIAL_RE.test(s)) return true;
     stripped.push(s);
     return false;
   });
@@ -300,7 +312,7 @@ export function validateArticleClaims(row: {
 }): { ok: boolean; error?: string } {
   const hasClaim =
     (row.title ? articleTitleHasClaim(row.title) : false) ||
-    (row.excerpt ? EXPERIENTIAL_RE.test(row.excerpt) || JUDGMENT_RE.test(row.excerpt) : false);
+    (row.excerpt ? EXPERIENTIAL_RE.test(row.excerpt) : false);
   if (!hasClaim) return { ok: true };
   if (hasArticleTestBasis(row)) return { ok: true };
   const basisLabels: Array<[string, string]> = [
