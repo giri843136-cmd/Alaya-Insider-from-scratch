@@ -250,6 +250,22 @@ export function hasArticleTestBasis(row: {
 }
 
 /**
+ * The ONE display-side gate for an article row's emitted title/excerpt —
+ * used by the detail page (h1, breadcrumb, JSON-LD), the journal index
+ * cards and the related-article cards, so EVERY emission of the title
+ * passes through the same decision ("a claim with no basis is not
+ * emitted" — UNIT P2). Experiential scope per P2a; nothing invented.
+ */
+export function safeArticleDisplay(row: { title?: string; excerpt?: string } & Parameters<typeof hasArticleTestBasis>[0]): { title: string; excerpt: string } {
+  const basis = hasArticleTestBasis(row);
+  const rawTitle = row.title || '';
+  const rawExcerpt = row.excerpt || '';
+  return basis
+    ? { title: rawTitle, excerpt: rawExcerpt }
+    : { title: stripArticleTitleClaims(rawTitle).title, excerpt: stripExcerptClaims(rawExcerpt).excerpt };
+}
+
+/**
  * Does the article title carry an EXPERIENTIAL claim? (The gate class per
  * UNIT P2a — judgment claims in article titles are the owner's separate P3
  * ruling, not gated here.)

@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
-import { canonicalMeta, ogMeta, hasArticleTestBasis, stripArticleTitleClaims, stripExcerptClaims } from '@/lib/seo';
+import { canonicalMeta, ogMeta, hasArticleTestBasis, stripArticleTitleClaims, stripExcerptClaims, safeArticleDisplay } from '@/lib/seo';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { renderArticleMarkers, parseRelatedProducts } from '@/lib/article-product-references';
@@ -27,6 +27,10 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     : stripArticleTitleClaims(rawTitle);
   const rawDescription = article.seo_description || article.excerpt || '';
   const safeDescription = basis ? rawDescription : stripExcerptClaims(rawDescription).excerpt;
+  // UNIT P2: the DISPLAY title/excerpt (h1, breadcrumb, JSON-LD headline,
+  // page copy) pass through the same ONE gate — a claim with no basis is
+  // not emitted anywhere, not only in the <head>.
+  const display = safeArticleDisplay(article);
   return {
     title: safeTitle,
     description: safeDescription || undefined,
@@ -57,6 +61,10 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
 
   if (!article) notFound();
 
+  // UNIT P2: the display-side gate — h1, breadcrumb and JSON-LD headline
+  // emit the SAME gated title/excerpt as the <head> (one decision).
+  const display = safeArticleDisplay(article);
+
   const relatedArticles = db.prepare(`
     SELECT a.id, a.title, a.slug, a.excerpt, a.featured_image, ac.name as category_name
     FROM articles a LEFT JOIN article_categories ac ON a.category_id = ac.id
@@ -72,17 +80,18 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
       <Breadcrumbs items={[
         { label: 'Journal', href: '/journal' },
         ...(article.category_name ? [{ label: article.category_name, href: `/journal?category=${article.category_slug}` }] : []),
-        { label: article.title },
+        { label: display.title },
       ]} />
 
       <header className="mb-10">
         {article.category_name && (
           <p className="text-xs font-medium text-gray-400 uppercase tracking-wider mb-3">{article.category_name}</p>
         )}
-        <h1 className="text-3xl sm:text-4xl font-semibold text-accent leading-tight mb-3">{article.title}</h1>
-        {article.subtitle && (
+        <h1 className="text-3xl sm:text-4xl font-semibold text-accent leading-tight mb-3">{display.title}</h1>          {article.subtitle && (
           <p className="text-lg text-gray-500 mb-4">{article.subtitle}</p>
         )}
+        {/* UNIT P2: the gated excerpt renders under the h1 when the body
+            itself is too thin to describe — removal only, never invention. */}
         <div className="flex items-center gap-4 text-sm text-gray-400">
           {article.author_name && <span>By {article.author_name}</span>}
           {publishedDate && <span>{publishedDate}</span>}
@@ -155,8 +164,8 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({
         "@context": "https://schema.org",
         "@type": "Article",
-        "headline": article.title,
-        "description": article.excerpt,
+        "headline": display.title,
+        "description": display.excerpt,
         "author": article.author_name ? { "@type": "Person", "name": article.author_name } : undefined,
         "datePublished": article.published_at,
         "dateModified": article.updated_at,
