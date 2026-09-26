@@ -1,4 +1,5 @@
 import slugify from 'slugify';
+import { normalizeImageSource } from '@/lib/image-provenance';
 
 /**
  * Bulk product import from CSV — parsing + validation (pure, no DB).
@@ -33,7 +34,7 @@ import slugify from 'slugify';
 export const IMPORT_COLUMNS = [
   'name', 'category', 'brand', 'short_description', 'why_we_recommend',
   'best_for', 'pros', 'cons', 'tags', 'buying_advice', 'primary_image',
-  'india_asin', 'us_asin', 'asin', 'slug', 'current_price', 'currency', 'rating',
+  'image_source', 'india_asin', 'us_asin', 'asin', 'slug', 'current_price', 'currency', 'rating',
   'review_count', 'status', 'seo_title', 'seo_description',
 ] as const;
 
@@ -83,6 +84,7 @@ const SAMPLE_VALUES: Record<(typeof IMPORT_COLUMNS)[number], string> = {
   tags: 'sample|never-import',
   buying_advice: 'Sample buying advice — replace every cell',
   primary_image: 'https://example.com/sample.jpg',
+  image_source: 'owner-photographed',
   india_asin: '',
   us_asin: '',
   asin: 'B0SAMPLE01',
@@ -115,6 +117,8 @@ export interface ImportRow {
   tags: string[];
   buying_advice: string;
   primary_image: string;
+  /** UNIT J: normalized provenance ('' = UNVERIFIED) — junk never persists. */
+  image_source: string;
   india_asin: string | null;
   us_asin: string | null;
   current_price: number | null;
@@ -429,6 +433,7 @@ export function parseImportCsv(text: string): ImportResult {
         rating: header.includes('rating'),
         review_count: header.includes('review_count'),
         primary_image: header.includes('primary_image'),
+        image_source: header.includes('image_source'),
         short_description: header.includes('short_description'),
         why_we_recommend: header.includes('why_we_recommend'),
         best_for: header.includes('best_for'),
@@ -447,6 +452,8 @@ export function parseImportCsv(text: string): ImportResult {
       tags: splitList(safeCol(cells, 'tags')),
       buying_advice: safeCol(cells, 'buying_advice'),
       primary_image: primaryImageRaw,
+      // UNIT J: '' = UNVERIFIED — junk claims normalize away at the door.
+      image_source: normalizeImageSource(col(cells, 'image_source')),
       india_asin: indiaAsin,
       us_asin: usAsin,
       // UNIT 1: absent column means absent field — never an invented

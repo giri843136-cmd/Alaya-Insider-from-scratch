@@ -309,6 +309,13 @@ export function initializeDatabase() {
   // (amazon.com listing alongside the existing amazon.in one).
   try { db.exec(`ALTER TABLE products ADD COLUMN us_affiliate_url TEXT DEFAULT ''`); } catch {}
 
+  // UNIT J (owner, 2026-09-26): recorded image provenance. '' = UNVERIFIED —
+  // flagged in the admin, never blocked. One of owner-photographed /
+  // owner-generated / supplier-permissioned when recorded (validated by
+  // normalizeImageSource in src/lib/image-provenance.tsx).
+  try { db.exec(`ALTER TABLE products ADD COLUMN image_source TEXT DEFAULT ''`); } catch {}
+  try { db.exec(`ALTER TABLE media ADD COLUMN source TEXT DEFAULT ''`); } catch {}
+
   migratePriceCacheToDualStore(db);
   // Index must be created only after the dual-store migration (a v1 table has
   // no `store` column yet, so CREATE INDEX would fail mid-migration).

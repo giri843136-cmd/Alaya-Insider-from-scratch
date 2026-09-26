@@ -5,6 +5,7 @@ import { getAuthUser } from '@/lib/auth';
 import { v4 as uuid } from 'uuid';
 import slugify from 'slugify';
 import { getPurgedSlug } from '@/lib/product-purge';
+import { normalizeImageSource } from '@/lib/image-provenance';
 import { recycleDaysLeft } from '@/lib/admin-products-display';
 import {
   validateProductDraft,
@@ -93,7 +94,7 @@ export async function POST(req: NextRequest) {
     const cols = [
       'id','name','slug','brand_id','category_id','subcategory_id','sku',
       'current_price','previous_price','currency','rating','review_count',
-      'primary_image','gallery_images','thumbnail','image_alt',
+      'primary_image','gallery_images','thumbnail','image_alt','image_source',
       'short_description','full_description','why_we_recommend','best_for',
       'benefits','pros','cons','buying_advice','specifications','tags',
       'status','is_featured','is_trending','is_editors_pick',
@@ -111,6 +112,8 @@ export async function POST(req: NextRequest) {
       // or 0 rating. An explicit 0 the operator typed is stored as 0.
       data.current_price ?? null, data.previous_price ?? null, data.currency || 'USD', data.rating ?? null, data.review_count ?? null,
       data.primary_image||'', JSON.stringify(data.gallery_images||[]), data.thumbnail||'', data.image_alt||'',
+      // UNIT J: provenance recorded at the write path; '' = UNVERIFIED (flagged, never blocked).
+      normalizeImageSource(data.image_source),
       data.short_description||'', data.full_description||'', data.why_we_recommend||'', data.best_for||'',
       typeof data.benefits === 'string' ? data.benefits : JSON.stringify(data.benefits||[]),
       typeof data.pros === 'string' ? data.pros : JSON.stringify(data.pros||[]),

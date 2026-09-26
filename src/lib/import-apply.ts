@@ -251,6 +251,9 @@ export function insertProduct(db: Database.Database, row: ImportRow, userId: str
       ['rating', keep(sup.rating, row.rating, existing.rating)],
       ['review_count', keep(sup.review_count, row.review_count, existing.review_count)],
       ['primary_image', keep(sup.primary_image, row.primary_image || '', existing.primary_image)],
+      // UNIT J: provenance — the file's claim when supplied (already
+      // normalized by the parser); absent cell keeps the stored source.
+      ['image_source', keep(sup.image_source, row.image_source || '', (existing as any).image_source ?? '')],
       ['image_alt', keep(sup.primary_image, row.name, existing.image_alt)],
       ['short_description', keep(sup.short_description, row.short_description || '', existing.short_description)],
       ['why_we_recommend', keep(sup.why_we_recommend, row.why_we_recommend || '', existing.why_we_recommend)],
@@ -350,6 +353,8 @@ export function insertProduct(db: Database.Database, row: ImportRow, userId: str
     ['current_price', row.current_price], ['previous_price', null],
     ['currency', row.currency], ['rating', row.rating], ['review_count', row.review_count],
     ['primary_image', row.primary_image || ''], ['gallery_images', '[]'], ['thumbnail', ''],
+    // UNIT J: provenance rides with the image ('' = UNVERIFIED, flagged).
+    ['image_source', row.image_source || ''],
     ['image_alt', row.name], ['short_description', row.short_description || ''],
     ['full_description', ''], ['why_we_recommend', row.why_we_recommend || ''], ['best_for', row.best_for || ''],
     ['benefits', '[]'], ['pros', JSON.stringify(row.pros)], ['cons', JSON.stringify(row.cons)],

@@ -5,6 +5,7 @@ import { useToast } from '@/components/admin/ToastProvider';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import slugify from 'slugify';
+import { ProvenanceBanner, IMAGE_SOURCES, IMAGE_SOURCE_LABELS } from '@/lib/image-provenance';
 
 interface Props {
   productId?: string;
@@ -13,7 +14,7 @@ interface Props {
 const defaultProduct = {
   name: '', slug: '', brand_id: '', category_id: '', subcategory_id: '', sku: '',
   current_price: 0, previous_price: '', currency: 'USD', rating: 0, review_count: 0,
-  primary_image: '', image_alt: '', short_description: '', full_description: '',
+  primary_image: '', image_alt: '', image_source: '', short_description: '', full_description: '',
   why_we_recommend: '', best_for: '', benefits: [] as string[], pros: [] as string[], cons: [] as string[],
   buying_advice: '', tags: [] as string[], status: 'draft',
   is_featured: false, is_trending: false, is_editors_pick: false,
@@ -55,6 +56,7 @@ export default function ProductEditor({ productId }: Props) {
               current_price: p.current_price || 0, previous_price: p.previous_price || '',
               currency: p.currency || 'USD', rating: p.rating || 0, review_count: p.review_count || 0,
               primary_image: p.primary_image || '', image_alt: p.image_alt || '',
+              image_source: p.image_source || '',
               short_description: p.short_description || '', full_description: p.full_description || '',
               why_we_recommend: p.why_we_recommend || '', best_for: p.best_for || '',
               benefits: p.benefits || [], pros: p.pros || [], cons: p.cons || [],
@@ -155,7 +157,7 @@ export default function ProductEditor({ productId }: Props) {
     fd.append('file', file);
     try {
       const data = await writeAdmin('/api/admin/upload', { method: 'POST', body: fd });
-      setForm(f => ({ ...f, primary_image: data.url }));
+      setForm(f => ({ ...f, primary_image: data.url, image_source: data.source || f.image_source }));
       showSuccess('Image uploaded');
     } catch (e: any) {
       showToastError(e instanceof AdminWriteError ? e.error : 'Upload failed');
@@ -255,6 +257,10 @@ export default function ProductEditor({ productId }: Props) {
           )}
         </div>
       </div>
+
+      {/* UNIT J: provenance is visible at the top of EVERY editor session —
+          impossible to miss, never behind the Media tab. */}
+      <ProvenanceBanner imageSource={form.image_source} hasImage={!!form.primary_image} />
 
       {/* Publish readiness modal */}
       {showPublishModal && (
@@ -599,6 +605,23 @@ export default function ProductEditor({ productId }: Props) {
                 <input type="url" value={form.primary_image}
                   onChange={e => setForm(f => ({ ...f, primary_image: e.target.value }))}
                   className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm" />
+              </div>
+              <div className="mt-4">
+                {/* UNIT J: the recorded provenance of the primary image. */}
+                <label className="text-sm font-medium text-gray-700 mb-1 block">Image source</label>
+                <select
+                  value={form.image_source}
+                  onChange={e => setForm(f => ({ ...f, image_source: e.target.value }))}
+                  className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm"
+                >
+                  <option value="">UNVERIFIED — no source recorded</option>
+                  {IMAGE_SOURCES.map(s => (
+                    <option key={s} value={s}>{IMAGE_SOURCE_LABELS[s]}</option>
+                  ))}
+                </select>
+                <p className="text-xs text-gray-400 mt-1">
+                  An image taken from a listing is Program Content and must not be stored. Record owner-photographed, owner-generated, or supplier-permissioned.
+                </p>
               </div>
             </div>
             <div>

@@ -3,6 +3,7 @@ import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
 import { v4 as uuid } from 'uuid';
+import { normalizeImageSource } from '@/lib/image-provenance';
 import {
   validateProductDraft,
   validateProductPublish,
@@ -141,6 +142,9 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       rating: data.rating !== undefined ? data.rating : existing.rating,
       review_count: data.review_count !== undefined ? data.review_count : existing.review_count,
       primary_image: data.primary_image ?? existing.primary_image,
+      // UNIT J: an explicit source is recorded (normalized); a payload with
+      // no image_source key keeps the stored one. Junk normalizes to ''.
+      image_source: data.image_source !== undefined ? normalizeImageSource(data.image_source) : (existing.image_source ?? ''),
       gallery_images: JSON.stringify(data.gallery_images ?? JSON.parse(existing.gallery_images || '[]')),
       thumbnail: data.thumbnail ?? existing.thumbnail,
       image_alt: data.image_alt ?? existing.image_alt,

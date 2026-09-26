@@ -329,6 +329,10 @@ Each row returns to its pre-archive status: a row that was published comes back 
                       <Link href={`/admin/products/${p.id}`} className="font-medium text-gray-800 hover:text-accent">
                         {p.name}
                       </Link>
+                      {/* UNIT J: imageless provenance flagged at a glance; the row is never hidden. */}
+                      {!p.image_source && p.primary_image && (
+                        <span className="ml-2 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-red-50 text-red-700 border border-red-200 align-middle">IMG UNVERIFIED</span>
+                      )}
                     </td>
                     <td className="p-3 text-gray-500 hidden sm:table-cell">{p.brand_name || '—'}</td>
                     <td className="p-3 text-gray-500 hidden md:table-cell">{p.category_name || '—'}</td>
