@@ -178,6 +178,24 @@ describe('UNIT V: titles follow the basis rule', () => {
     expect(String(withBasis.title)).toBe('B&O Beosound A1 — Best Portable Speaker | Alaya Insider'); // comparative → verbatim
   });
 
+  it('V1 SWEEP (search surface): the public search payload carries the GATED title/excerpt — the page renders a.title raw, so the API is the gate', async () => {
+    const db = new Database(tmpDbPath);
+    db.prepare("INSERT INTO article_categories (id, name, slug) VALUES ('ac-v','V ACat','v-acat')").run();
+    db.prepare(`INSERT INTO articles (id, title, slug, status, category_id, content, excerpt, reading_time, published_at)
+      VALUES ('a-v-search','The Best Kitchen Essentials for 2024','unit-v-search','published','ac-v','<p>Body.</p>','A three-month test of pots.',4, datetime('now'))`).run();
+    db.close();
+    const { GET } = await import('@/app/api/search/route');
+    const { NextRequest } = require('next/server');
+    const res = await GET(new NextRequest('http://localhost/api/search?q=kitchen'));
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    const hit = (body.articles as any[]).find((a) => a.slug === 'unit-v-search');
+    expect(hit).toBeDefined();
+    // The title is gated IN THE PAYLOAD (the search page renders a.title raw):
+    expect(hit.title).toBe('The Kitchen Essentials');
+    expect(hit.excerpt).toBe(''); // the experiential excerpt sentence strips too
+  });
+
   it('V4 FALLBACK PIN: an opinion/recommendation string can never become the meta description unless its basis exists', async () => {
     const { safeProductDescription } = await import('@/lib/seo');
     // The away-carry-on class: seo_description carries judgment prose and its

@@ -5,6 +5,7 @@ import { v4 as uuid } from 'uuid';
 import { enrichProductsWithLivePrice } from '@/lib/amazon-price';
 import { resolveVisitorStore } from '@/lib/geo';
 import { publicProducts } from '@/lib/public-product';
+import { stripTitleClaims, stripExcerptClaims, hasArticleTestBasis, hasComparativeBasis, yearTitleIsRefreshed } from '@/lib/seo';
 
 export async function GET(req: NextRequest) {
   ensureDbReady();
@@ -36,12 +37,33 @@ export async function GET(req: NextRequest) {
   const products = publicProducts(enriched);
 
   const articles = db.prepare(`
-    SELECT id, title, slug, excerpt, featured_image
+    SELECT id, title, slug, excerpt, featured_image, updated_at, test_method,
+           test_period, reviewer_name, reviewer_date, verdict
     FROM articles
     WHERE (title LIKE ? OR content LIKE ? OR excerpt LIKE ?)
       AND status = 'published' AND deleted_at IS NULL
     LIMIT 5
   `).all(s, s, s);
+
+  // UNIT V1 (owner ruling, 2026-09-26): the search PAGE renders a.title and
+  // a.excerpt raw, so the public payload IS the emission boundary — every
+  // emitted title surface carries the gated strings. Same basis rule as the
+  // detail pages: the five fields restore experiential/judgment wording, a
+  // comparative test_method restores superlatives, a year survives only a
+  // real editorial refresh. The response keeps the page's exact shape
+  // (title/excerpt already gated — no client change needed).
+  const gatedArticles = articles.map((a: any) => ({
+    id: a.id,
+    slug: a.slug,
+    featured_image: a.featured_image,
+    title: stripTitleClaims(a.title || '', {
+      judgmentBasis: hasArticleTestBasis(a),
+      testBasis: hasArticleTestBasis(a),
+      comparativeBasis: hasComparativeBasis(a.test_method),
+      editorialRefresh: yearTitleIsRefreshed(a.title || '', a.updated_at),
+    }).title,
+    excerpt: hasArticleTestBasis(a) ? (a.excerpt || '') : stripExcerptClaims(a.excerpt || '').excerpt,
+  }));
 
   const categories = db.prepare(`
     SELECT id, name, slug FROM categories WHERE name LIKE ? LIMIT 5
@@ -49,7 +71,7 @@ export async function GET(req: NextRequest) {
 
   // Log search
   db.prepare('INSERT INTO search_logs (id, query, results_count) VALUES (?, ?, ?)')
-    .run(uuid(), q, products.length + articles.length + categories.length);
+    .run(uuid(), q, products.length + gatedArticles.length + categories.length);
 
-  return NextResponse.json({ products, articles, categories });
+  return NextResponse.json({ products, articles: gatedArticles, categories });
 }
