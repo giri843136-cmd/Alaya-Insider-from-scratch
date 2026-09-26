@@ -1,6 +1,7 @@
 'use client';
 import { adminFetch, writeAdmin, AdminWriteError } from '@/lib/admin-auth-context';
 import { useToast } from '@/components/admin/ToastProvider';
+import { SectionMeta } from '@/lib/admin-homepage-display';
 import { useState, useEffect } from 'react';
 
 export default function AdminHomepage() {
@@ -55,6 +56,9 @@ export default function AdminHomepage() {
                     onChange={e => updateSection(i, { is_visible: e.target.checked ? 1 : 0 })} />
                 </label>
                 <span className="text-xs font-medium text-gray-400 uppercase tracking-wider">{s.section_key}</span>
+                {/* UNIT N: the last-edited age and the visibility state ride
+                    every row, so a seasonal line cannot sit unnoticed. */}
+                <SectionMeta updatedAt={s.updated_at} isVisible={s.is_visible === 1} sectionKey={s.section_key} />
               </div>
               <span className="text-xs text-gray-400">Order: {s.sort_order}</span>
             </div>
