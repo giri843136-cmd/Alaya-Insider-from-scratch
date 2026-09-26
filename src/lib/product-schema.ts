@@ -13,7 +13,7 @@
  * can accidentally reintroduce a commercial claim through this builder.
  */
 
-import { stripProductDescriptionClaims, hasJudgmentBasis } from '@/lib/seo';
+import { stripProductDescriptionClaims, hasArticleTestBasis, hasComparativeBasis, descriptionOpinionBasis } from '@/lib/seo';
 
 export interface SchemaProductInput {
   name?: string;
@@ -34,6 +34,12 @@ export interface SchemaProductInput {
   pros?: string | null;
   cons?: string | null;
   best_for?: string | null;
+  // UNIT U: the five basis fields — test_method drives the comparative path.
+  test_period?: string | null;
+  test_method?: string | null;
+  reviewer_name?: string | null;
+  reviewer_date?: string | null;
+  verdict?: string | null;
 }
 
 /**
@@ -53,24 +59,22 @@ function jsonLdSafeText(v: unknown): unknown {
 }
 
 /**
- * UNIT R (owner ruling, 2026-09-26): the JSON-LD description is an EMITTED
- * product string, so it passes the SAME shared claim gate as the page's meta
- * and visible descriptions (stripProductDescriptionClaims over the TASK 15
- * regexes — one implementation, imported from seo.ts). Re-applying the gate
- * at the schema boundary means the structured data can never re-emit a claim
- * the page removed. Judgment tier follows the row's opinion basis, mirroring
- * the page-level decision. Nothing invented; an emptied description emits NO
- * description key (the unspecified state).
+ * UNIT R + UNIT U (owner rulings, 2026-09-26): the JSON-LD description is an
+ * EMITTED product string, so it passes the SAME shared claim gate — and the
+ * SAME U1 tiers — as the page's meta and visible descriptions:
+ *   experiential  → emits only with the five basis fields filled;
+ *   superlative   → NEVER emits on opinion prose; the one path back is a
+ *                   comparative test_method naming the products compared;
+ *   soft wording  → emits on non-restating opinion basis only.
+ * Re-applying the gate at the schema boundary means the structured data can
+ * never re-emit a claim the page removed. Nothing invented; an emptied
+ * description emits NO description key (the unspecified state).
  */
-function gatedSchemaDescription(p: SchemaProductInput & {
-  why_we_recommend?: string | null;
-  buying_advice?: string | null;
-  pros?: string | null;
-  cons?: string | null;
-  best_for?: string | null;
-}): string {
+function gatedSchemaDescription(p: SchemaProductInput): string {
   const { description } = stripProductDescriptionClaims(String(p.short_description || ''), {
-    judgmentBasis: hasJudgmentBasis(p as any),
+    judgmentBasis: descriptionOpinionBasis(p as any, { exclude: 'short_description' as any }),
+    testBasis: hasArticleTestBasis(p as any),
+    comparativeBasis: hasComparativeBasis(p.test_method),
   });
   return description;
 }

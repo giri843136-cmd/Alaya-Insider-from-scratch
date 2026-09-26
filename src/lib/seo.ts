@@ -150,12 +150,73 @@ const EXPERIENTIAL_RE = new RegExp(
     // never duplicated per-surface).
     'honest\\s+take',
     'our\\s+honest\\s+recommendation',
+    // UNIT U2 (owner ruling, 2026-09-26): possessive + modifier forms of the
+    // recommendation class — "Our full recommendation.", "Our final
+    // recommendation." strip like their siblings. The pattern requires the
+    // possessive + a modifier + "recommendation", so factual strings ("Full
+    // specifications and the current price are on Amazon.") are untouched —
+    // pinned by test.
+    'our\\s+(?:\\w+\\s+)?recommendation',
   ].join('|'),
   'i',
 );
 
 /** Judgment claims: stripped ONLY when the row lacks opinion basis. */
 const JUDGMENT_RE = /(worth\s+it\??|buy-it-for-life|\bbest\b|\bultimate\b|top\s+pick|editor'?s\s+choice)/i;
+
+/**
+ * UNIT U1 (owner ruling, 2026-09-26): SUPERLATIVE claims in product
+ * descriptions — best, best-sounding, ultimate, top, number one — NEVER emit
+ * regardless of opinion fields. The one path back is a genuinely comparative
+ * basis: a test_method that names the products compared. Evidence decides,
+ * never prose that restates the claim. (Descriptions only; the TITLE path is
+ * the owner's separate U3 ruling.)
+ */
+const SUPERLATIVE_RE = /\b(?:best-sounding|best|ultimate|top|number\s*(?:one|1))\b/i;
+
+/**
+ * U1: does a test_method name the products compared? The comparative path is
+ * language-explicit (compare/side-by-side/versus/against) — a test_method
+ * that only describes usage ("daily use for a month") is NOT comparative.
+ */
+export function hasComparativeBasis(testMethod: string | null | undefined): boolean {
+  const v = String(testMethod || '');
+  if (!v.trim()) return false;
+  return /\b(?:compar\w*|side[\s-]*by[\s-]*side|versus|vs\.?|against)\b/i.test(v);
+}
+
+/**
+ * U1b: does the row carry opinion basis whose prose does NOT merely restate
+ * a claim? A candidate text containing a claim pattern (soft judgment wording
+ * OR superlative wording) is a RESTATEMENT and never counts — "Worth it —
+ * our pick." cannot certify "worth it". `exclude` drops one field from the
+ * candidate set (the field being gated cannot certify itself).
+ */
+export function descriptionOpinionBasis(
+  row: {
+    why_we_recommend?: string | null;
+    buying_advice?: string | null;
+    best_for?: string | null;
+    pros?: string | null;
+    cons?: string | null;
+  },
+  opts: { exclude?: 'why_we_recommend' | 'buying_advice' | 'best_for' } = {},
+): boolean {
+  const candidates: string[] = [];
+  const arr = (v?: string | null): any[] => {
+    if (typeof v !== 'string' || !v.trim()) return [];
+    try { const p = JSON.parse(v); return Array.isArray(p) ? p : []; } catch { return []; }
+  };
+  if (opts.exclude !== 'why_we_recommend') candidates.push(String(row.why_we_recommend || ''));
+  if (opts.exclude !== 'buying_advice') candidates.push(String(row.buying_advice || ''));
+  if (opts.exclude !== 'best_for') candidates.push(String(row.best_for || ''));
+  candidates.push(...arr(row.pros).map(String), ...arr(row.cons).map(String));
+  return candidates.some((t) => {
+    const text = t.trim();
+    if (!text) return false;
+    return !EXPERIENTIAL_RE.test(text) && !SUPERLATIVE_RE.test(text) && !JUDGMENT_RE.test(text);
+  });
+}
 
 /** Split an emitted title into segments on the em-dash/pipe separators. */
 function segments(title: string): string[] {
@@ -412,18 +473,34 @@ export function assertProductFirstPerson(row: {
  */
 export function stripProductDescriptionClaims(
   description: string,
-  opts: { judgmentBasis?: boolean } = {},
+  opts: { judgmentBasis?: boolean; testBasis?: boolean; comparativeBasis?: boolean } = {},
 ): { description: string; stripped: string[] } {
   const stripped: string[] = [];
   if (!description) return { description, stripped };
   const judgmentBasis = opts.judgmentBasis ?? false;
+  const testBasis = opts.testBasis ?? false;
+  const comparativeBasis = opts.comparativeBasis ?? false;
   const sentences = description.split(/(?<=[.!?])\s+/);
   const kept = sentences.filter((s) => {
     if (EXPERIENTIAL_RE.test(s)) {
+      // U1: with the five basis fields filled the experiential sentence emits
+      // — the display gate mirrors the publish gate (no path where publish
+      // allows what display then strips).
+      if (testBasis) return true;
+      stripped.push(s);
+      return false;
+    }
+    if (SUPERLATIVE_RE.test(s)) {
+      // U1: superlatives NEVER emit on opinion prose. The ONE path back is a
+      // genuinely comparative basis (test_method naming the products
+      // compared) — evidence decides, never prose that restates the claim.
+      if (comparativeBasis) return true;
       stripped.push(s);
       return false;
     }
     if (!judgmentBasis && JUDGMENT_RE.test(s)) {
+      // Soft personal-recommendation tier ("worth it") — still gated on
+      // opinion basis, but U1b basis never includes restating prose.
       stripped.push(s);
       return false;
     }
@@ -445,15 +522,36 @@ export function safeProductDescription(row: {
   short_description?: string | null;
   seo_description?: string | null;
   why_we_recommend?: string | null;
+  buying_advice?: string | null;
+  best_for?: string | null;
+  pros?: string | null;
+  cons?: string | null;
+  test_period?: string | null;
+  test_method?: string | null;
+  reviewer_name?: string | null;
+  reviewer_date?: string | null;
+  verdict?: string | null;
 }): { description: string; metaDescription: string; whyWeRecommend: string } {
-  const judgmentBasis = hasJudgmentBasis(row as any);
-  const description = stripProductDescriptionClaims(String(row.short_description || ''), { judgmentBasis }).description;
+  const testBasis = hasArticleTestBasis(row);
+  const comparativeBasis = hasComparativeBasis(row.test_method);
+  // U1b: the gated field itself (and any field) never certifies its own
+  // claim — opinion basis for a field is computed WITHOUT that field.
+  const opinionBasis = (exclude: 'why_we_recommend' | 'buying_advice' | 'best_for' | 'short_description' | 'seo_description') =>
+    descriptionOpinionBasis(row as any, { exclude: exclude as any });
+  const description = stripProductDescriptionClaims(String(row.short_description || ''), {
+    judgmentBasis: opinionBasis('short_description'), testBasis, comparativeBasis,
+  }).description;
   // The page's meta/og source is seo_description || short_description — gate
   // the COMPOSED string the page would actually emit (R: every emitted
   // string, including the fallback composition itself).
   const metaSource = String(row.seo_description || '') || String(row.short_description || '');
-  const metaDescription = stripProductDescriptionClaims(metaSource, { judgmentBasis }).description;
-  const whyWeRecommend = stripProductDescriptionClaims(String(row.why_we_recommend || ''), { judgmentBasis }).description;
+  const metaDescription = stripProductDescriptionClaims(metaSource, {
+    judgmentBasis: opinionBasis(String(row.seo_description || '') ? 'seo_description' : 'short_description'),
+    testBasis, comparativeBasis,
+  }).description;
+  const whyWeRecommend = stripProductDescriptionClaims(String(row.why_we_recommend || ''), {
+    judgmentBasis: opinionBasis('why_we_recommend'), testBasis, comparativeBasis,
+  }).description;
   return { description, metaDescription, whyWeRecommend };
 }
 
@@ -480,14 +578,28 @@ export function validateProductClaims(row: {
   reviewer_date?: string | null;
   verdict?: string | null;
 }): { ok: boolean; error?: string } {
-  const judgmentBasis = hasJudgmentBasis(row as any);
   const desc = String(row.short_description || '');
   const seoDesc = String(row.seo_description || '');
-  const hasClaim =
-    (desc ? stripProductDescriptionClaims(desc, { judgmentBasis }).stripped.length > 0 : false) ||
-    (seoDesc ? stripProductDescriptionClaims(seoDesc, { judgmentBasis }).stripped.length > 0 : false);
-  if (!hasClaim) return { ok: true };
-  if (hasArticleTestBasis(row)) return { ok: true };
+  const testBasis = hasArticleTestBasis(row);
+  const comparativeBasis = hasComparativeBasis(row.test_method);
+  const judgmentBasis = descriptionOpinionBasis(row as any);
+  const tiers = { judgmentBasis, testBasis, comparativeBasis };
+  const strippedAll = [
+    ...(desc ? stripProductDescriptionClaims(desc, tiers).stripped : []),
+    ...(seoDesc ? stripProductDescriptionClaims(seoDesc, tiers).stripped : []),
+  ];
+  if (strippedAll.length === 0) return { ok: true };
+  // Class-aware refusal: a superlative names test_method (the comparative
+  // requirement); an experiential claim names the five basis fields.
+  const superlativeBlocked = strippedAll.some((s) => SUPERLATIVE_RE.test(s));
+  if (superlativeBlocked && !comparativeBasis) {
+    return {
+      ok: false,
+      error:
+        `A description makes a superlative claim ("${(strippedAll.find((s) => SUPERLATIVE_RE.test(s)) || '').slice(0, 80)}") — opinion prose cannot back it. The only basis that publishes a superlative is a comparative test_method that names the products compared. Fill test_method with the comparison (UNIT U1), or remove the superlative.`,
+    };
+  }
+  if (testBasis) return { ok: true };
   const basisLabels: Array<[string, string]> = [
     ['test_period', 'test_period'],
     ['test_method', 'test_method'],

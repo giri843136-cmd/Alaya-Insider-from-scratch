@@ -149,20 +149,26 @@ describe('UNIT R: product descriptions are gated on the shared basis fields', ()
     expect(fails.length === 0 ? '' : `PRODUCT DESCRIPTION STRIP GAPS: ${fails.join('; ')}`).toBe('');
   });
 
-  it('R-judgment: judgment wording in a product description is gated on the row opinion basis (two-tier mirror of TASK 15)', async () => {
+  it('R-judgment (as superseded by UNIT U1): judgment wording in a product description — superlatives ALWAYS strip; soft wording rides opinion basis', async () => {
     const { stripProductDescriptionClaims } = await import('@/lib/seo');
-    // WITHOUT opinion basis the judgment sentence is removed:
+    // UNIT U1 (owner ruling): the superlative class NEVER emits on opinion
+    // prose — "Simply the best choice for most people." now strips even with
+    // judgmentBasis true (this test's original expectation was superseded;
+    // recorded in the U ledger row).
     const bare = stripProductDescriptionClaims('A solid speaker. Simply the best choice for most people.', { judgmentBasis: false });
     expect(bare.description).toBe('A solid speaker.');
     expect(bare.stripped.length).toBe(1);
-    // WITH opinion basis the judgment wording survives (it is defensible):
-    const backed = stripProductDescriptionClaims('A solid speaker. Simply the best choice for most people.', { judgmentBasis: true });
-    expect(backed.description).toBe('A solid speaker. Simply the best choice for most people.');
-    // Default = judgmentBasis true? NO — the product gate mirrors the title
-    // gate: callers pass the row's hasJudgmentBasis(). EXPERIENTIAL claims are
-    // always stripped regardless of tier:
+    const evenWithBasis = stripProductDescriptionClaims('A solid speaker. Simply the best choice for most people.', { judgmentBasis: true });
+    expect(evenWithBasis.description).toBe('A solid speaker.');
+    // The SOFT tier still stands ("worth it" keeps with opinion basis):
+    const soft = stripProductDescriptionClaims('A solid speaker. It is worth it.', { judgmentBasis: true });
+    expect(soft.description).toBe('A solid speaker. It is worth it.');
+    // EXPERIENTIAL claims are always stripped regardless of tier (unless the
+    // five basis fields are filled — the U display-mirrors-publish path):
     const always = stripProductDescriptionClaims('We tested this for months.', { judgmentBasis: true });
     expect(always.description).toBe('');
+    const withBasis = stripProductDescriptionClaims('We tested this for months.', { judgmentBasis: true, testBasis: true });
+    expect(withBasis.description).toBe('We tested this for months.');
   });
 
   it('R3: the first-person tier — "we have tested" requires test_period + test_method + reviewer_name + reviewer_date, NOT just a verdict', async () => {
