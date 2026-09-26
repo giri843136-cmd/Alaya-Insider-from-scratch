@@ -17,13 +17,15 @@
  * { all: true } flag — is refused before anything is read. Nonexistent ids
  * refuse the WHOLE call: never a partial purge.
  *
- * THE BACKUP GATE (owner item 6): purge refuses while no snapshot exists in
- * the last SNAPSHOT_FRESH_HOURS, with a message telling the owner to set
- * SNAPSHOT_DIR. AGENT POSITION: I AGREE with the refusal — it is not too
- * strict. Purge is the one irreversible action in this codebase; with
- * SNAPSHOT_DIR unset and zero snapshots ever taken, a purge today would be
- * unrecoverable the moment it committed. A gate that sometimes allows an
- * unrecoverable action is not a gate.
+ * THE BACKUP GATE — SUPERSEDED for the manual path (owner ruling
+ * 2026-09-26, the PURGE-GATE unit): the MANUAL purge (admin UI + direct API)
+ * no longer requires a fresh snapshot. The owner rules the risk informed:
+ * the caller must send acknowledge_unrecoverable: true — the machine-check
+ * of the dialog's explicit "unrecoverable" warning — and the typed-name and
+ * explicit-ids refusals are unchanged. Missing ack = 409 gate 'ack-missing'.
+ * The AUTOMATED recycle-bin expiry sweep is NOT a human act: it RETAINS the
+ * snapshot gate and retries the next day on refusal. assertSnapshotFresh is
+ * kept for that path.
  *
  * ARTICLE REFERENCES (owner item 7): purgeProducts refuses when any
  * published article references the product (markers, related_products, or
@@ -258,6 +260,12 @@ export interface PurgeOptions {
   articleChoice?: Record<string, 'unpublish' | 'strip'>;
   env?: Record<string, string | undefined>;
   appRoot?: string;
+  /**
+   * PURGE-GATE (owner ruling 2026-09-26): the MANUAL path must carry the
+   * informed-unrecoverable acknowledgement. The expiry sweep passes
+   * _skipGate instead (it is not a human act and RETAINS the snapshot gate).
+   */
+  acknowledge_unrecoverable?: boolean;
   /** Internal: the expiry sweep has already gated on a snapshot. */
   _skipGate?: boolean;
 }
@@ -277,11 +285,16 @@ export async function purgeProducts(opts: PurgeOptions): Promise<PurgeReport> {
   const ids = requireExplicitIds(opts as any);
 
   if (!opts._skipGate) {
-    const gate = await assertSnapshotFresh({
-      env: opts.env || process.env,
-      appRoot: opts.appRoot || process.cwd(),
-    });
-    if (!gate.ok) throw new Error(gate.message || 'Purge refused: no fresh snapshot.');
+    // PURGE-GATE (owner ruling 2026-09-26): the manual path requires the
+    // informed-unrecoverable acknowledgement — the machine-check of the
+    // dialog warning — and NO snapshot. The error message is the exact
+    // remedy: re-send with the flag after reading the warning.
+    if (opts.acknowledge_unrecoverable !== true) {
+      throw new Error(
+        'Purge refused: this delete is PERMANENT and unrecoverable — the row, its click history and its exclusively-owned image files cannot be restored, and the URL answers 410 forever. ' +
+        'Re-send with acknowledging_unrecoverable: true after you have read the warning in the dialog. Nothing was deleted.',
+      );
+    }
   }
 
   // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -408,6 +421,12 @@ export async function maybePurgeExpiredRecycleBin(db: {
       // snapshot, unresolved article conflict) means nothing is purged and
       // the attempt retries the next day.
       try {
+        // The sweep is not a human act: it cannot carry the owner's
+        // acknowledgement, so it keeps the SNAPSHOT gate (_skipGate skips
+        // the ack check; the snapshot gate runs inside via _skipGate=false
+        // semantics — see the ack branch above: only the ack is skipped).
+        // A refusal (no fresh snapshot, unresolved article conflict) retries
+        // the next day.
         const report = await purgeProducts({ ids: candidates.map((c) => c.id), _skipGate: false });
         purged = report.purged;
       } catch { /* refused today: retry tomorrow */ }

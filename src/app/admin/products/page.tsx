@@ -16,7 +16,7 @@ export default function AdminProducts() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   // RULING 2 (2026-09-25): the exposed delete. Typed confirmation naming the
   // product; the 409 article-conflict flow; the 503 gate message as text.
-  const [purgeConfirm, setPurgeConfirm] = useState<{ id: string; name: string; typed: string } | null>(null);
+  const [purgeConfirm, setPurgeConfirm] = useState<{ id: string; name: string; typed: string; acked: boolean } | null>(null);
   const [articleConflict, setArticleConflict] = useState<{ id: string; name: string; articles: Array<{ id: string; title: string; slug: string; choices: string[] }> } | null>(null);
   const [articleDecisions, setArticleDecisions] = useState<Record<string, 'unpublish' | 'strip'>>({});
   // INCIDENT guard: catalogue-health counts from the list API (server-side,
@@ -160,7 +160,7 @@ Each row returns to its pre-archive status: a row that was published comes back 
       const d = await writeAdmin('/api/admin/products/purge', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ ids: [id] }),
+        body: JSON.stringify({ ids: [id], acknowledging_unrecoverable: purgeConfirm.acked === true }),
       });
       showToast(`"${name}" permanently deleted. Its URL now answers 410 Gone permanently.`);
       setPurgeConfirm(null);
@@ -172,10 +172,10 @@ Each row returns to its pre-archive status: a row that was published comes back 
         setPurgeConfirm(null);
         return;
       }
-      if (e instanceof AdminWriteError && e.status === 503) {
-        // RULING 2c: the gate message as readable text, not a bare API error.
-        showToastError(e.error || 'Purge refused: no recent snapshot exists. Set SNAPSHOT_DIR and take one snapshot — nothing was deleted.');
-        setPurgeConfirm(null);
+      if (e instanceof AdminWriteError && e.status === 409 && e.data?.gate === 'ack-missing') {
+        // PURGE-GATE 2026-09-26: the owner has not acknowledged the warning
+        // — keep the dialog open with the warning, never a bare API error.
+        showToastError(e.error);
         return;
       }
       const msg = e instanceof AdminWriteError ? e.error : (e?.message || 'the server refused the request');
@@ -358,7 +358,7 @@ Each row returns to its pre-archive status: a row that was published comes back 
                             <button onClick={() => handleRestore(p.id, p.name)} className="text-xs text-gray-400 hover:text-green-600">Restore</button>
                             {/* RULING 2a: the exposed delete — typed confirmation names the product. */}
                             <button
-                              onClick={() => setPurgeConfirm({ id: p.id, name: p.name, typed: '' })}
+                              onClick={() => setPurgeConfirm({ id: p.id, name: p.name, typed: '', acked: false })}
                               className="text-xs text-red-400 hover:text-red-600"
                             >
                               Delete permanently
@@ -403,9 +403,20 @@ Each row returns to its pre-archive status: a row that was published comes back 
               This is a PERMANENT delete of <strong>"{purgeConfirm.name}"</strong> — the row, its click
               history (aggregated into a minimal tombstone), and its exclusively-owned image files.
               Its URL will answer <strong>410 Gone permanently</strong> and the slug can never be reused.
-              This cannot be undone.
             </p>
-            <p className="text-sm text-gray-600 mt-2">Type the product name exactly to confirm:</p>
+            <p className="text-sm text-red-700 font-medium mt-2">
+              This deletion is UNRECOVERABLE. No backup is taken and none is required — once confirmed,
+              the data cannot be restored by any means.
+            </p>
+            <label className="flex items-start gap-2 text-sm text-gray-700 mt-3">
+              <input
+                type="checkbox"
+                checked={purgeConfirm.acked}
+                onChange={e => setPurgeConfirm({ ...purgeConfirm, acked: e.target.checked })}
+              />
+              <span>I have read this warning and understand this delete is unrecoverable.</span>
+            </label>
+            <p className="text-sm text-gray-600 mt-3">Type the product name exactly to confirm:</p>
             <input
               type="text"
               value={purgeConfirm.typed}
@@ -417,7 +428,7 @@ Each row returns to its pre-archive status: a row that was published comes back 
             <div className="flex justify-end gap-2 mt-4">
               <button onClick={() => setPurgeConfirm(null)}
                 className="px-3 py-2 border border-gray-200 text-gray-600 text-sm rounded-md">Cancel</button>
-              <button onClick={handlePurge} disabled={purgeConfirm.typed.trim() !== purgeConfirm.name.trim()}
+              <button onClick={handlePurge} disabled={purgeConfirm.typed.trim() !== purgeConfirm.name.trim() || !purgeConfirm.acked}
                 className="px-3 py-2 bg-red-600 text-white text-sm rounded-md disabled:opacity-40 hover:bg-red-700">
                 Delete permanently
               </button>

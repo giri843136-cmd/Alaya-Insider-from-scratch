@@ -261,7 +261,7 @@ describe('RULING 2: the delete is EXPOSED, with every safety rendered', () => {
     holder.auth = `Bearer ${adminToken}`;
     const res = await callHandler(
       purgeRoute, 'POST',
-      makeRequest('/api/admin/products/purge', 'POST', { ids: ['p-blocked'] }),
+      makeRequest('/api/admin/products/purge', 'POST', { ids: ['p-blocked'], acknowledging_unrecoverable: true }),
     );
     expect(res.status).toBe(409);
     const data = await res.json();
@@ -275,7 +275,7 @@ describe('RULING 2: the delete is EXPOSED, with every safety rendered', () => {
     db.close();
   });
 
-  it('the 503 backup-gate message is structured text naming SNAPSHOT_DIR (not a bare API error)', async () => {
+  it('SUPERSEDED 2026-09-26 (PURGE-GATE unit): the manual purge no longer answers 503 snapshot-missing — the refusal is 409 ack-missing, no snapshot involved', async () => {
     holder.auth = `Bearer ${adminToken}`;
     const saved = process.env.SNAPSHOT_DIR;
     delete process.env.SNAPSHOT_DIR;
@@ -285,10 +285,12 @@ describe('RULING 2: the delete is EXPOSED, with every safety rendered', () => {
         purgeRoute, 'POST',
         makeRequest('/api/admin/products/purge', 'POST', { ids: ['p-exclusive'] }),
       );
-      expect(res.status).toBe(503);
+      expect(res.status).toBe(409);
       const data = await res.json();
-      expect(data.error).toMatch(/SNAPSHOT_DIR/);
-      expect(data.gate).toBe('snapshot-missing');
+      expect(data.error).toMatch(/unrecoverable/);
+      expect(data.gate).toBe('ack-missing');
+      // Nothing was deleted by the refused purge.
+      expect((getDb().prepare("SELECT COUNT(*) as n FROM products WHERE id = 'p-exclusive'").get() as any).n).toBe(1);
     } finally {
       if (saved === undefined) delete process.env.SNAPSHOT_DIR; else process.env.SNAPSHOT_DIR = saved;
       getDb().prepare(
@@ -298,11 +300,13 @@ describe('RULING 2: the delete is EXPOSED, with every safety rendered', () => {
     }
   });
 
-  it('the admin UI renders the 503 gate message as readable text naming SNAPSHOT_DIR', async () => {
+  it('SUPERSEDED 2026-09-26 (PURGE-GATE unit): the admin UI carries the informed-unrecoverable warning, not SNAPSHOT_DIR copy', async () => {
     const fs = require('fs');
     const path = require('path');
     const src = fs.readFileSync(path.resolve(__dirname, '../../../src/app/admin/products/page.tsx'), 'utf8');
-    expect(src).toMatch(/SNAPSHOT_DIR/);
+    expect(src).toMatch(/unrecoverable/);
+    expect(src).toMatch(/acknowledging_unrecoverable/);
+    expect(src).not.toMatch(/SNAPSHOT_DIR/);
   });
 
   it('"Restore all" is reachable in the recycle bin and names the row count', async () => {
@@ -323,7 +327,7 @@ describe('RULING 3a: SHARED FILE SAFETY — reference-count before unlinking', (
     const path = require('path');
     const root = process.env.PURGE_MEDIA_ROOT as string;
 
-    const report = await purgeProducts({ ids: ['p-share'] });
+    const report = await purgeProducts({ ids: ['p-share'], acknowledge_unrecoverable: true });
     // The shared hero is referenced by p-other (alive) and the media library.
     expect(report.mediaRemoved).not.toContain('/images/rulings/shared-hero.jpg');
     expect(report.mediaRetained).toContain('/images/rulings/shared-hero.jpg');
@@ -340,7 +344,7 @@ describe('RULING 3a: SHARED FILE SAFETY — reference-count before unlinking', (
     const fs = require('fs');
     const path = require('path');
     const root = process.env.PURGE_MEDIA_ROOT as string;
-    const report = await purgeProducts({ ids: ['p-brand'] });
+    const report = await purgeProducts({ ids: ['p-brand'], acknowledge_unrecoverable: true });
     expect(report.mediaRemoved).not.toContain('/images/rulings/brand-logo.jpg');
     expect(fs.existsSync(path.join(root, '/images/rulings/brand-logo.jpg'))).toBe(true);
   });
@@ -350,7 +354,7 @@ describe('RULING 3a: SHARED FILE SAFETY — reference-count before unlinking', (
     const fs = require('fs');
     const path = require('path');
     const root = process.env.PURGE_MEDIA_ROOT as string;
-    const report = await purgeProducts({ ids: ['p-exclusive'] });
+    const report = await purgeProducts({ ids: ['p-exclusive'], acknowledge_unrecoverable: true });
     // Exclusively owned → removed.
     expect(report.mediaRemoved).toEqual(expect.arrayContaining([
       '/images/rulings/exclusive-primary.jpg',
@@ -369,7 +373,7 @@ describe('RULING 3b: ATOMICITY — tombstone and row destruction commit together
     const { purgeProducts, setPurgeFailureInjection, getPurgedSlug } = await import('@/lib/product-purge');
     setPurgeFailureInjection('tombstone');
     try {
-      await expect(purgeProducts({ ids: ['p-other'] })).rejects.toThrow(/INJECTED_FAILURE/);
+      await expect(purgeProducts({ ids: ['p-other'], acknowledge_unrecoverable: true })).rejects.toThrow(/INJECTED_FAILURE/);
     } finally {
       setPurgeFailureInjection(null);
     }
@@ -387,7 +391,7 @@ describe('RULING 3b: ATOMICITY — tombstone and row destruction commit together
     const { purgeProducts, setPurgeFailureInjection, getPurgedSlug } = await import('@/lib/product-purge');
     setPurgeFailureInjection('row-delete');
     try {
-      await expect(purgeProducts({ ids: ['p-other'] })).rejects.toThrow(/INJECTED_FAILURE/);
+      await expect(purgeProducts({ ids: ['p-other'], acknowledge_unrecoverable: true })).rejects.toThrow(/INJECTED_FAILURE/);
     } finally {
       setPurgeFailureInjection(null);
     }
@@ -403,7 +407,7 @@ describe('RULING 3b: ATOMICITY — tombstone and row destruction commit together
 
   it('with the injection cleared, the same purge succeeds — the hook is test-only and leaves no residue', async () => {
     const { purgeProducts } = await import('@/lib/product-purge');
-    const report = await purgeProducts({ ids: ['p-other'] });
+    const report = await purgeProducts({ ids: ['p-other'], acknowledge_unrecoverable: true });
     expect(report.purged).toEqual(['p-other']);
     const db = getDb();
     expect((db.prepare("SELECT COUNT(*) as n FROM products WHERE id = 'p-other'").get() as any).n).toBe(0);

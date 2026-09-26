@@ -54,6 +54,7 @@ export async function POST(req: NextRequest) {
     const report = await purgeProducts({
       ids,
       articleChoice: (body as any)?.articleChoice,
+      acknowledge_unrecoverable: (body as any)?.acknowledging_unrecoverable === true,
       env: process.env,
       appRoot: process.cwd(),
     });
@@ -67,8 +68,17 @@ export async function POST(req: NextRequest) {
   } catch (e: any) {
     const message = String(e?.message || e);
     // Distinguish the refusals the owner ruled on — never a generic 500.
+    // PURGE-GATE (2026-09-26): the snapshot 503 is RETIRED for the manual
+    // path; the missing-acknowledgement refusal is 409 gate 'ack-missing'
+    // and the UI renders it as readable dialog text.
+    if (/unrecoverable|acknowledging_unrecoverable/.test(message)) {
+      return NextResponse.json(
+        { error: message, gate: 'ack-missing' },
+        { status: 409 },
+      );
+    }
     if (/SNAPSHOT_DIR|no snapshot/.test(message)) {
-      // RULING 2c: the UI renders this as readable text naming SNAPSHOT_DIR.
+      // Retained ONLY for the automated expiry sweep path (never manual).
       return NextResponse.json(
         { error: message, gate: 'snapshot-missing' },
         { status: 503 },

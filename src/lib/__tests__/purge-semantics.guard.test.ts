@@ -211,7 +211,7 @@ describe('2. PURGE CORE: minimal tombstone, aggregated clicks, destroyed columns
     const survivorBefore = db.prepare("SELECT * FROM products WHERE id = 'p-live'").get() as any;
     db.close();
 
-    const report = await purgeProducts({ ids: ['p-media'] });
+    const report = await purgeProducts({ ids: ['p-media'], acknowledge_unrecoverable: true });
 
     expect(report.purged).toEqual(['p-media']);
     expect(report.tombstones['p-media']).toBeTruthy();
@@ -278,7 +278,7 @@ describe('3. BLAST RADIUS: purge must require explicit ids and refuse every "all
 
   it('nonexistent ids make the purge refuse WHOLE — never a partial purge', async () => {
     const { purgeProducts } = await import('@/lib/product-purge');
-    await expect(purgeProducts({ ids: ['p-live', 'no-such-id'] })).rejects.toThrow(/no-such-id/);
+    await expect(purgeProducts({ ids: ['p-live', 'no-such-id'], acknowledge_unrecoverable: true })).rejects.toThrow(/no-such-id/);
     const db = new Database(tmpDbPath);
     // p-live still exists — the refusal was complete.
     expect((db.prepare("SELECT COUNT(*) as n FROM products WHERE id = 'p-live'").get() as any).n).toBe(1);
@@ -286,15 +286,26 @@ describe('3. BLAST RADIUS: purge must require explicit ids and refuse every "all
   });
 });
 
-describe('4. BACKUP GATE: purge refuses while no recent snapshot exists', () => {
-  it('purge is refused when SNAPSHOT_DIR is unset and no marker exists, with a message naming SNAPSHOT_DIR', async () => {
+describe('4. BACKUP GATE (SUPERSEDED for the manual path 2026-09-26 — the sweep retains it)', () => {
+  it('SUPERSEDED: the MANUAL path no longer answers the snapshot gate — with ack present and NO snapshot anywhere, the purge RUNS', async () => {
     const { purgeProducts } = await import('@/lib/product-purge');
     const saved = process.env.SNAPSHOT_DIR;
     delete process.env.SNAPSHOT_DIR;
     getDb().prepare("DELETE FROM click_maintenance WHERE key = 'snapshot_daily'").run();
+    const db = new Database(tmpDbPath);
+    db.prepare(`INSERT INTO products (id, name, slug, status, created_at) VALUES ('p-ack-nosnap','Ack No Snap','ack-no-snap','published', datetime('now'))`).run();
+    db.close();
     try {
-      await expect(purgeProducts({ ids: ['p-soft'] }))
-        .rejects.toThrow(/SNAPSHOT_DIR/);
+      // Past the ack, row-level rules apply — a missing row still refuses:
+      await expect(purgeProducts({ ids: ['no-such-row-ack'], acknowledge_unrecoverable: true }))
+        .rejects.toThrow(/no product row exists/);
+      // And a real purge RUNS with zero snapshots — the old 503 is retired:
+      const report = await purgeProducts({ ids: ['p-ack-nosnap'], acknowledge_unrecoverable: true });
+      expect(report.purged).toEqual(['p-ack-nosnap']);
+      const check = new Database(tmpDbPath, { readonly: true });
+      expect((check.prepare("SELECT COUNT(*) n FROM products WHERE id='p-ack-nosnap'").get() as any).n).toBe(0);
+      expect((check.prepare("SELECT COUNT(*) n FROM purged_products WHERE slug='ack-no-snap'").get() as any).n).toBe(1);
+      check.close();
     } finally {
       if (saved === undefined) delete process.env.SNAPSHOT_DIR; else process.env.SNAPSHOT_DIR = saved;
       // Re-open the gate for the later describes.
@@ -330,7 +341,7 @@ describe('5. ARTICLE REFERENCES: a purge is refused until the owner chooses per 
     expect(refs.length).toBe(1);
     expect(refs[0].title).toBe('Purge Reference Article');
     expect(refs[0].slug).toBe('purge-reference-article');
-    await expect(purgeProducts({ ids: ['p-purge'] })).rejects.toThrow(/Purge Reference Article/);
+    await expect(purgeProducts({ ids: ['p-purge'], acknowledge_unrecoverable: true })).rejects.toThrow(/Purge Reference Article/);
     // Nothing was deleted by the refused purge.
     const db = new Database(tmpDbPath);
     expect((db.prepare("SELECT COUNT(*) as n FROM products WHERE id = 'p-purge'").get() as any).n).toBe(1);
@@ -422,7 +433,7 @@ describe('7. THE PURGE ROUTE: admin-only, id-named, gated, reports', () => {
 
     const res = await callHandler(
       purgeRoute, 'POST',
-      makeRequest('/api/admin/products/purge', 'POST', { ids: ['p-soft'], confirmArticleChoice: 'strip' }),
+      makeRequest('/api/admin/products/purge', 'POST', { ids: ['p-soft'], confirmArticleChoice: 'strip', acknowledging_unrecoverable: true }),
       { params: Promise.resolve({}) },
     );
     // confirmArticleChoice alone is not the owner choice — the route demands
@@ -436,6 +447,7 @@ describe('7. THE PURGE ROUTE: admin-only, id-named, gated, reports', () => {
       makeRequest('/api/admin/products/purge', 'POST', {
         ids: ['p-soft'],
         articleChoice: { 'purge-reference-article': 'unpublish' },
+        acknowledging_unrecoverable: true,
       }),
       { params: Promise.resolve({}) },
     );
