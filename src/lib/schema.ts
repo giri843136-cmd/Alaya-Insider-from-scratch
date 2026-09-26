@@ -323,6 +323,16 @@ export function initializeDatabase() {
   try { db.exec(`ALTER TABLE articles ADD COLUMN reviewer_name TEXT DEFAULT ''`); } catch {}
   try { db.exec(`ALTER TABLE articles ADD COLUMN reviewer_date TEXT DEFAULT ''`); } catch {}
   try { db.exec(`ALTER TABLE articles ADD COLUMN verdict TEXT DEFAULT ''`); } catch {}
+  // UNIT R (owner ruling 2026-09-26): products carry the SAME five basis
+  // fields the article gate uses — claim governance now extends to every
+  // emitted product description (meta/og, visible short description,
+  // why_we_recommend, JSON-LD; validateProductClaims in src/lib/seo.ts
+  // refuses the publish, the display gate is the second net).
+  try { db.exec(`ALTER TABLE products ADD COLUMN test_period TEXT DEFAULT ''`); } catch {}
+  try { db.exec(`ALTER TABLE products ADD COLUMN test_method TEXT DEFAULT ''`); } catch {}
+  try { db.exec(`ALTER TABLE products ADD COLUMN reviewer_name TEXT DEFAULT ''`); } catch {}
+  try { db.exec(`ALTER TABLE products ADD COLUMN reviewer_date TEXT DEFAULT ''`); } catch {}
+  try { db.exec(`ALTER TABLE products ADD COLUMN verdict TEXT DEFAULT ''`); } catch {}
   try { db.exec(`ALTER TABLE media ADD COLUMN source TEXT DEFAULT ''`); } catch {}
 
   migratePriceCacheToDualStore(db);

@@ -23,6 +23,7 @@ const defaultProduct = {
   india_affiliate_url: '', india_affiliate_network: '', india_tracking_id: '', india_cta_label: 'Explore India', india_active: true,
   us_affiliate_url: '',
   seo_title: '', seo_description: '', canonical_url: '', focus_keyword: '',
+  test_period: '', test_method: '', reviewer_name: '', reviewer_date: '', verdict: '',
 };
 
 export default function ProductEditor({ productId }: Props) {
@@ -73,6 +74,10 @@ export default function ProductEditor({ productId }: Props) {
               cta_text: p.cta_text || 'Check Price',
               seo_title: p.seo_title || '', seo_description: p.seo_description || '',
               canonical_url: p.canonical_url || '', focus_keyword: p.focus_keyword || '',
+              // UNIT R: the five review-basis fields (claim gate on descriptions)
+              test_period: p.test_period || '', test_method: p.test_method || '',
+              reviewer_name: p.reviewer_name || '', reviewer_date: p.reviewer_date || '',
+              verdict: p.verdict || '',
             });
           }
           setLoading(false);
@@ -484,6 +489,30 @@ export default function ProductEditor({ productId }: Props) {
               <textarea rows={3} value={form.buying_advice}
                 onChange={e => setForm(f => ({ ...f, buying_advice: e.target.value }))}
                 className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm" />
+            </div>
+            {/* UNIT R: the five review-basis fields — the SAME gate the article
+                editor uses. A description that makes an experience claim
+                ("honest recommendation", "we have tested", "the best") cannot
+                be PUBLISHED until these are filled; drafts pass freely. */}
+            <div className="border-t border-gray-100 pt-4">
+              <p className="text-xs font-medium text-gray-500 mb-3">Review basis (required to publish a description that makes an experience claim — e.g. "honest recommendation", "we have tested", "the best")</p>
+              <div className="grid grid-cols-2 gap-4">
+                <div><label className="text-xs text-gray-500 mb-1 block">Test period</label>
+                  <input type="text" value={form.test_period || ''} onChange={e => setForm(f => ({ ...f, test_period: e.target.value }))}
+                    placeholder="e.g. three months" className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm" /></div>
+                <div><label className="text-xs text-gray-500 mb-1 block">Reviewer name</label>
+                  <input type="text" value={form.reviewer_name || ''} onChange={e => setForm(f => ({ ...f, reviewer_name: e.target.value }))}
+                    className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm" /></div>
+                <div><label className="text-xs text-gray-500 mb-1 block">Reviewer date</label>
+                  <input type="text" value={form.reviewer_date || ''} onChange={e => setForm(f => ({ ...f, reviewer_date: e.target.value }))}
+                    className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm" /></div>
+              </div>
+              <div className="mt-3"><label className="text-xs text-gray-500 mb-1 block">Test method</label>
+                <textarea rows={2} value={form.test_method || ''} onChange={e => setForm(f => ({ ...f, test_method: e.target.value }))}
+                  className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm" /></div>
+              <div className="mt-3"><label className="text-xs text-gray-500 mb-1 block">Verdict</label>
+                <textarea rows={2} value={form.verdict || ''} onChange={e => setForm(f => ({ ...f, verdict: e.target.value }))}
+                  className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm" /></div>
             </div>
             <div>
               <label className="text-sm font-medium text-gray-700 mb-1 block">Full Description (HTML)</label>

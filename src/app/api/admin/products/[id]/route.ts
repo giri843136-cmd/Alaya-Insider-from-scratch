@@ -186,6 +186,12 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       seo_description: data.seo_description ?? existing.seo_description,
       canonical_url: data.canonical_url ?? existing.canonical_url,
       focus_keyword: data.focus_keyword ?? existing.focus_keyword,
+      // UNIT R: the five review-basis fields — an absent key keeps the stored value.
+      test_period: data.test_period ?? existing.test_period ?? '',
+      test_method: data.test_method ?? existing.test_method ?? '',
+      reviewer_name: data.reviewer_name ?? existing.reviewer_name ?? '',
+      reviewer_date: data.reviewer_date ?? existing.reviewer_date ?? '',
+      verdict: data.verdict ?? existing.verdict ?? '',
       updated_by: user.id,
     };
 

@@ -13,7 +13,13 @@
  * There is no `in_stock` column in the products schema — stock state is
  * expressed via the `status` CHECK values, so nothing is accepted or written
  * for it.
+ *
+ * UNIT R adds the claim gate to publish-time validation: validateProductClaims
+ * + assertProductFirstPerson (src/lib/seo.ts) run inside
+ * validateProductPublish, so both admin product routes refuse a claim-bearing
+ * description with no basis — the same 422-blockers contract as before.
  */
+import { validateProductClaims, assertProductFirstPerson } from '@/lib/seo';
 
 export const PRODUCT_STATUSES = [
   'draft',
@@ -115,6 +121,14 @@ export function validateProductDraft(
  * Publish validation — our own stricter standard, enforced server-side.
  * Messages are identical to the editor's publish modal so the operator sees
  * the same list before and after the request.
+ *
+ * UNIT R (owner ruling, 2026-09-26): claim governance extends to product
+ * descriptions — the publish gate composes the SHARED claim check
+ * (validateProductClaims + the first-person tier assertProductFirstPerson,
+ * both in src/lib/seo.ts — one implementation with the article gate). A
+ * description carrying an experience/judgment claim with an empty five-field
+ * basis REFUSES publication naming the missing basis fields, exactly as the
+ * article publish gate does (UNIT P2c).
  */
 export function validateProductPublish(data: any, existing: any): string[] {
   const val = (k: string) => {
@@ -145,6 +159,28 @@ export function validateProductPublish(data: any, existing: any): string[] {
   if (!seoT) errors.push('SEO title is required');
   if (!seoD) errors.push('Meta description is required');
   if (!(gActive && gUrl) && !(iActive && iUrl)) errors.push('At least one affiliate destination is required');
+
+  // UNIT R: the claim gate (same five basis fields, same refusal shape as the
+  // article gate). Runs on the MERGED row so a partial PUT is judged on what
+  // would actually publish.
+  const merged = {
+    short_description: desc,
+    seo_description: seoD,
+    why_we_recommend: why,
+    buying_advice: val('buying_advice'),
+    best_for: val('best_for'),
+    pros: val('pros'),
+    cons: val('cons'),
+    test_period: val('test_period'),
+    test_method: val('test_method'),
+    reviewer_name: val('reviewer_name'),
+    reviewer_date: val('reviewer_date'),
+    verdict: val('verdict'),
+  };
+  const claimCheck = validateProductClaims(merged);
+  if (!claimCheck.ok && claimCheck.error) errors.push(claimCheck.error);
+  const firstPerson = assertProductFirstPerson(merged);
+  if (!firstPerson.ok && firstPerson.error) errors.push(firstPerson.error);
 
   return errors;
 }

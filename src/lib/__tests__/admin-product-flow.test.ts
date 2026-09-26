@@ -328,7 +328,11 @@ describe('admin product flow: create → read back → edit → read back (exact
       short_description: 'Complete from day one.',
       why_we_recommend: 'Because it is complete.',
       seo_title: 'Full Publish Product — Alaya Insider',
-      seo_description: 'A product published in one pass through the admin flow test.',
+      // UNIT R (2026-09-26): was "...through the admin flow test." — the word
+      // "test" is a claim word the new product-description gate refuses
+      // (empty basis → 422). Fixture copy updated; the refusal itself is the
+      // gate working as ruled.
+      seo_description: 'A product published in one pass through the admin flow suite.',
       global_active: true,
       global_affiliate_url: 'https://www.amazon.in/dp/ASINQATEST',
     }));

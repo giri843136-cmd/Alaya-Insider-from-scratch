@@ -143,6 +143,13 @@ const EXPERIENTIAL_RE = new RegExp(
     '\\btest(?:s|ed|ing)?\\b',
     '(?:two|three|four|five|six|seven|eight|nine|ten|\\d+)[\\s-]*(?:weeks?|months?|years?)[\\s-]*(?:long[\\s-]*)?(?:of[\\s-]+)?(?:test|trial|review|use)',
     '\\breview\\b',
+    // UNIT R (owner-ruled, 2026-09-26): the two remaining prod meta-description
+    // shapes — "Our honest take on whether ... is worth the price" and
+    // "See our honest recommendation ...". Same honest-experience claim class,
+    // so they join the SHARED list (the P2 precedent: patterns are extended,
+    // never duplicated per-surface).
+    'honest\\s+take',
+    'our\\s+honest\\s+recommendation',
   ].join('|'),
   'i',
 );
@@ -309,6 +316,193 @@ export function stripExcerptClaims(excerpt: string): { excerpt: string; stripped
     return false;
   });
   return { excerpt: kept.join(' ').trim(), stripped };
+}
+
+/* ==========================================================================
+ * UNIT R (owner ruling 2026-09-26): claim governance extends to PRODUCT
+ * DESCRIPTIONS — the P4 gap, now ruled. REUSE, not a second implementation:
+ * the SAME EXPERIENTIAL_RE / JUDGMENT_RE patterns and the SAME five-field
+ * basis decision (hasArticleTestBasis, aliased hasProductTestBasis) as the
+ * TASK 15 title gate and the UNIT P2 article gate. A product description is
+ * plain prose (not separator-segmented), so it gets the sentence-level
+ * stripper shape — the same shape stripExcerptClaims already uses. One set
+ * of claim definitions, three surfaces (titles, article excerpts, product
+ * descriptions).
+ *
+ * EMISSION MAP (grep-verified 2026-09-26): the /product/[slug] page emits
+ * the short description as meta description + og:description, as the visible
+ * <p> under the h1, routes why_we_recommend into the visible "Why We
+ * Recommend It" block, and buildProductSchema emits it as the JSON-LD
+ * description. ProductCard and every rail render NO short_description
+ * (grep: empty) — the public /api/* JSON carries the raw field but JSON APIs
+ * are not rendered copy.
+ * ========================================================================== */
+
+/**
+ * The product-side basis decision IS the article one (the five test fields,
+ * all non-empty) — an alias so call sites read correctly without a second
+ * implementation drifting apart.
+ */
+export const hasProductTestBasis = hasArticleTestBasis;
+
+/**
+ * R — FIRST-PERSON claims ("we have tested", "we recommend") belong to the
+ * strictest tier: they assert the ROW's own experience, so they require
+ * test_period + test_method + reviewer_name + reviewer_date — a verdict
+ * alone never satisfies the first-person tier (the ruling's core; the
+ * article gate's five-field bar stays stricter still for article rows).
+ * Checked over every gated description field.
+ */
+const FIRST_PERSON_RE = /\bwe\s+(?:have\s+)?(?:tested|tried|used|recommend)\b/i;
+
+const PRODUCT_FIRST_PERSON_FIELDS: Array<[string, string]> = [
+  ['short_description', 'description'],
+  ['seo_description', 'meta description'],
+  ['why_we_recommend', 'Why We Recommend It'],
+  ['buying_advice', 'buying advice'],
+];
+
+export function assertProductFirstPerson(row: {
+  short_description?: string | null;
+  seo_description?: string | null;
+  why_we_recommend?: string | null;
+  buying_advice?: string | null;
+  test_period?: string | null;
+  test_method?: string | null;
+  reviewer_name?: string | null;
+  reviewer_date?: string | null;
+}): { ok: boolean; error?: string } {
+  for (const [col, label] of PRODUCT_FIRST_PERSON_FIELDS) {
+    const v = String((row as any)[col] || '');
+    if (v && FIRST_PERSON_RE.test(v)) {
+      const missing = (
+        [
+          ['test_period', 'test_period'],
+          ['test_method', 'test_method'],
+          ['reviewer_name', 'reviewer_name'],
+          ['reviewer_date', 'reviewer_date'],
+        ] as Array<[string, string]>
+      )
+        .filter(([c]) => !String((row as any)[c] || '').trim())
+        .map(([, l]) => l);
+      if (missing.length > 0) {
+        return {
+          ok: false,
+          error:
+            `The ${label} speaks in the first person ("we have tested") — that claim needs a recorded test basis before it can be published. ` +
+            `Fill: ${missing.join(', ')}. A verdict alone does not evidence a first-person claim (UNIT R3). ` +
+            `Or remove the first-person wording from the ${label}.`,
+        };
+      }
+    }
+  }
+  return { ok: true };
+}
+
+/**
+ * R — sentence-level claim stripper for PRODUCT DESCRIPTIONS (prose, the
+ * same shape as stripExcerptClaims, over the SAME regexes). An EXPERIENTIAL
+ * sentence with no basis is removed WHOLE (phrase-excision in prose leaves
+ * mangled fragments — measured at UNIT P2). Judgment wording ("the best",
+ * "worth the price") is gated on the row's opinion basis
+ * (hasJudgmentBasis: why_we_recommend / buying_advice / best_for /
+ * pros+cons) — the two-tier composition of TASK 15, applied per sentence.
+ * Nothing is invented; an emptied description means the caller renders
+ * NOTHING (the unspecified state, exactly as the article path does).
+ */
+export function stripProductDescriptionClaims(
+  description: string,
+  opts: { judgmentBasis?: boolean } = {},
+): { description: string; stripped: string[] } {
+  const stripped: string[] = [];
+  if (!description) return { description, stripped };
+  const judgmentBasis = opts.judgmentBasis ?? false;
+  const sentences = description.split(/(?<=[.!?])\s+/);
+  const kept = sentences.filter((s) => {
+    if (EXPERIENTIAL_RE.test(s)) {
+      stripped.push(s);
+      return false;
+    }
+    if (!judgmentBasis && JUDGMENT_RE.test(s)) {
+      stripped.push(s);
+      return false;
+    }
+    return true;
+  });
+  return { description: kept.join(' ').trim(), stripped };
+}
+
+/**
+ * R — the ONE display-side gate for a product row's emitted description
+ * fields (meta description + og:description, the visible short description,
+ * the why_we_recommend block, and — via buildProductSchema — the JSON-LD
+ * description). Two tiers: experiential claims always stripped; judgment
+ * claims stripped only when the row lacks opinion basis. Used by the
+ * product page; buildProductSchema applies the same stripper so the JSON-LD
+ * cannot re-emit what the page removed.
+ */
+export function safeProductDescription(row: {
+  short_description?: string | null;
+  seo_description?: string | null;
+  why_we_recommend?: string | null;
+}): { description: string; metaDescription: string; whyWeRecommend: string } {
+  const judgmentBasis = hasJudgmentBasis(row as any);
+  const description = stripProductDescriptionClaims(String(row.short_description || ''), { judgmentBasis }).description;
+  // The page's meta/og source is seo_description || short_description — gate
+  // the COMPOSED string the page would actually emit (R: every emitted
+  // string, including the fallback composition itself).
+  const metaSource = String(row.seo_description || '') || String(row.short_description || '');
+  const metaDescription = stripProductDescriptionClaims(metaSource, { judgmentBasis }).description;
+  const whyWeRecommend = stripProductDescriptionClaims(String(row.why_we_recommend || ''), { judgmentBasis }).description;
+  return { description, metaDescription, whyWeRecommend };
+}
+
+/**
+ * R — PUBLISH-TIME gate (primary control, the P2c shape for products):
+ * a claim-bearing description (short_description or seo_description) with an
+ * empty five-field basis REFUSES publication naming the missing basis
+ * fields. Returns { ok: true } when no claim exists OR the basis is filled.
+ * The first-person tier is asserted separately (assertProductFirstPerson);
+ * product-publish routes run BOTH.
+ */
+export function validateProductClaims(row: {
+  name?: string;
+  short_description?: string | null;
+  seo_description?: string | null;
+  why_we_recommend?: string | null;
+  buying_advice?: string | null;
+  pros?: string | null;
+  cons?: string | null;
+  best_for?: string | null;
+  test_period?: string | null;
+  test_method?: string | null;
+  reviewer_name?: string | null;
+  reviewer_date?: string | null;
+  verdict?: string | null;
+}): { ok: boolean; error?: string } {
+  const judgmentBasis = hasJudgmentBasis(row as any);
+  const desc = String(row.short_description || '');
+  const seoDesc = String(row.seo_description || '');
+  const hasClaim =
+    (desc ? stripProductDescriptionClaims(desc, { judgmentBasis }).stripped.length > 0 : false) ||
+    (seoDesc ? stripProductDescriptionClaims(seoDesc, { judgmentBasis }).stripped.length > 0 : false);
+  if (!hasClaim) return { ok: true };
+  if (hasArticleTestBasis(row)) return { ok: true };
+  const basisLabels: Array<[string, string]> = [
+    ['test_period', 'test_period'],
+    ['test_method', 'test_method'],
+    ['reviewer_name', 'reviewer_name'],
+    ['reviewer_date', 'reviewer_date'],
+    ['verdict', 'verdict'],
+  ];
+  const missing = basisLabels.filter(([col]) => !String((row as any)[col] || '').trim()).map(([, label]) => label);
+  const fieldName = desc ? 'short_description (and the meta description)' : 'seo_description';
+  return {
+    ok: false,
+    error:
+      `The ${fieldName} makes an experience claim ("${(desc || seoDesc).slice(0, 80)}") but the product has no testing basis — fill the five review-basis fields before publishing: ${missing.join(', ')}. ` +
+      `Or remove the claim from the description. The claim is not published without a basis (UNIT R).`,
+  };
 }
 
 /**

@@ -13,6 +13,8 @@
  * can accidentally reintroduce a commercial claim through this builder.
  */
 
+import { stripProductDescriptionClaims, hasJudgmentBasis } from '@/lib/seo';
+
 export interface SchemaProductInput {
   name?: string;
   short_description?: string;
@@ -27,6 +29,11 @@ export interface SchemaProductInput {
   currency?: unknown;
   rating?: unknown;
   review_count?: unknown;
+  why_we_recommend?: string | null;
+  buying_advice?: string | null;
+  pros?: string | null;
+  cons?: string | null;
+  best_for?: string | null;
 }
 
 /**
@@ -45,13 +52,39 @@ function jsonLdSafeText(v: unknown): unknown {
   return v.replace(/[\u0000-\u001f]/g, ' ').replace(/<\s*\/?\s*script/gi, 'banned-script');
 }
 
+/**
+ * UNIT R (owner ruling, 2026-09-26): the JSON-LD description is an EMITTED
+ * product string, so it passes the SAME shared claim gate as the page's meta
+ * and visible descriptions (stripProductDescriptionClaims over the TASK 15
+ * regexes — one implementation, imported from seo.ts). Re-applying the gate
+ * at the schema boundary means the structured data can never re-emit a claim
+ * the page removed. Judgment tier follows the row's opinion basis, mirroring
+ * the page-level decision. Nothing invented; an emptied description emits NO
+ * description key (the unspecified state).
+ */
+function gatedSchemaDescription(p: SchemaProductInput & {
+  why_we_recommend?: string | null;
+  buying_advice?: string | null;
+  pros?: string | null;
+  cons?: string | null;
+  best_for?: string | null;
+}): string {
+  const { description } = stripProductDescriptionClaims(String(p.short_description || ''), {
+    judgmentBasis: hasJudgmentBasis(p as any),
+  });
+  return description;
+}
+
 export function buildProductSchema(p: SchemaProductInput): Record<string, any> {
   const schema: Record<string, any> = {
     '@context': 'https://schema.org',
     '@type': 'Product',
     name: jsonLdSafeText(p.name),
   };
-  if (p.short_description) schema.description = jsonLdSafeText(p.short_description);
+  if (p.short_description) {
+    const gated = gatedSchemaDescription(p);
+    if (gated) schema.description = jsonLdSafeText(gated);
+  }
   if (p.brand_name) schema.brand = { '@type': 'Brand', name: jsonLdSafeText(p.brand_name) };
 
   // Image: local assets only. Relative /uploads paths are resolved against

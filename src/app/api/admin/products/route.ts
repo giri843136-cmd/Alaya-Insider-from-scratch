@@ -103,6 +103,7 @@ export async function POST(req: NextRequest) {
       'india_affiliate_url','india_affiliate_network','india_tracking_id','india_cta_label','india_active',
       'us_affiliate_url',
       'additional_retailers','seo_title','seo_description','canonical_url','focus_keyword',
+      'test_period','test_method','reviewer_name','reviewer_date','verdict',
       'created_by','published_at'
     ];
     const vals = [
@@ -127,6 +128,8 @@ export async function POST(req: NextRequest) {
       data.india_affiliate_url||'', data.india_affiliate_network||'', data.india_tracking_id||'', data.india_cta_label||'Explore India', data.india_active!==false?1:0,
       data.us_affiliate_url||'',
       JSON.stringify(data.additional_retailers||[]), data.seo_title||'', data.seo_description||'', data.canonical_url||'', data.focus_keyword||'',
+      // UNIT R: the five review-basis fields (empty = no recorded basis).
+      data.test_period||'', data.test_method||'', data.reviewer_name||'', data.reviewer_date||'', data.verdict||'',
       user.id, data.status === 'published' ? new Date().toISOString() : null,
     ];
     db.prepare(`INSERT INTO products (${cols.join(',')}) VALUES (${cols.map(()=>'?').join(',')})`).run(...vals);

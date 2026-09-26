@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import { headers } from 'next/headers';
-import { canonicalMeta, ogMeta, stripTitleClaims, hasJudgmentBasis } from '@/lib/seo';
+import { canonicalMeta, ogMeta, stripTitleClaims, hasJudgmentBasis, safeProductDescription } from '@/lib/seo';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
@@ -85,14 +85,20 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const judgmentBasis = hasJudgmentBasis(p);
   const rawTitle = p.seo_title || `${p.name} — Alaya Insider`;
   const { title } = stripTitleClaims(rawTitle, { judgmentBasis });
+  // UNIT R: the description strings route through the SAME shared gate as the
+  // titles — one implementation (stripProductDescriptionClaims over the TASK
+  // 15 regexes), applied to the composed meta source and the visible short
+  // description. An emptied description emits NOTHING (undefined), the
+  // unspecified state — Google then writes its own snippet (owner-informed).
+  const { metaDescription } = safeProductDescription(p);
   return {
     title,
-    description: p.seo_description || p.short_description,
+    description: metaDescription || undefined,
     ...canonicalMeta(`/product/${slug}`),
     ...ogMeta({
       path: `/product/${slug}`,
       title,
-      description: p.seo_description || p.short_description,
+      description: metaDescription || undefined,
       rowImage: p.primary_image,
     }),
   };
@@ -104,6 +110,10 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   if (!data) notFound();
   const { product, related, geo } = data;
   const isAvailable = product.status === 'published';
+  // UNIT R: the visible strings pass the SAME shared display gate as the head
+  // (one decision for every emitted product description). An emptied field
+  // renders nothing — the unspecified state, exactly as the article path does.
+  const safeDescription = safeProductDescription(product);
   const disclosure = (() => { const db = getDb(); return (db.prepare("SELECT value FROM site_settings WHERE key = 'affiliate_disclosure'").get() as any)?.value || ''; })();
 
   return (
@@ -138,12 +148,12 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             </div>
           )}
 
-          {product.short_description && <p className="text-gray-600 leading-relaxed mb-6">{product.short_description}</p>}
+          {safeDescription.description && <p className="text-gray-600 leading-relaxed mb-6">{safeDescription.description}</p>}
 
-          {product.why_we_recommend && (
+          {safeDescription.whyWeRecommend && (
             <div className="bg-ivory rounded-lg p-5 mb-6">
               <h2 className="text-sm font-semibold text-accent mb-2">Why We Recommend It</h2>
-              <p className="text-sm text-gray-600 leading-relaxed">{product.why_we_recommend}</p>
+              <p className="text-sm text-gray-600 leading-relaxed">{safeDescription.whyWeRecommend}</p>
             </div>
           )}
 
