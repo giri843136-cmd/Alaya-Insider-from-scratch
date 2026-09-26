@@ -618,6 +618,7 @@ QUEUE ORDER AFTER 31/32: resume TASK 27 (disclosure placement + contrast —
   confirmation. Note: the auth-test credential may overlap the burned
   ADMIN_SEED_PASSWORD (both admin-login defaults); the password change covers
   both regardless, and contents remain unread by policy.
+- CLAIMS-SANITISER SCOPE DECISION (Unit I, 2026-09-25, recorded so it is a decision rather than an inconsistency someone finds later): the sanitiser governs EMITTED TITLES ONLY — per-product headline claims ("Honest Review", "Tested", "we recommend", judgment claims gated on the review-basis fields) on pages the app generates from rows. It does NOT govern site-level voice copy. The site's own meta description (src/app/layout.tsx:13 and the site_settings seed, schema.ts:423) reads "Curated products, honest comparisons, and practical recommendations to help you buy with confidence." — that phrase is a first-person voice claim about how the SITE operates, not a per-product claim any single row must be able to support, and it is EXEMPT from the sanitiser BY DECISION. The copy stays unchanged. If the owner ever wants "honest comparisons" governed too, that is a new, separate policy — it would need its own basis definition (what makes a comparison honest) and its own guard; it does not fall out of the existing two-tier per-product policy.
 - CLAIMS ENFORCEMENT (owner-directed, separate commit): the actual defect was
   middleware.ts hasValidSession verifying SIGNATURE ONLY — any leaked secret
   was a permanent, unrevocable admin key (arbitrary claims accepted, no exp
@@ -1015,7 +1016,7 @@ assume AUTH_SECRET rotation or the admin password change happened — both stay 
 | TASK 7 canonical + meta | queue | OPEN | grep today: NO alternates/canonical in public pages (only layout openGraph) |
 | TASK 8 og + og:image | queue | PARTIAL | layout.tsx carries openGraph only; per-page og absent — next session work |
 | TASK 9 image provenance CSV | queue | OPEN | blocked behind import path work now done (Units 1-2) |
-| TASK 10 breadcrumb + sitemap | queue | DONE-VERIFIED | sitemap 56 entries, guard-enforced (P8, 24bc36e); breadcrumbs render on product/category |
+| TASK 10 breadcrumb + sitemap | queue | DONE-VERIFIED | sitemap 56 entries, guard-enforced (P8, 24bc36e); breadcrumbs render on product/category. SCALE BOUNDARY (Unit I 2026-09-25, ledger-only — NOT built): src/app/sitemap.ts returns ONE MetadataRoute.Sitemap array and the platform serialises it to a single sitemap.xml — this stops working when the array exceeds Google's 50,000-URL / 50 MB (decompressed) per-file ceiling, whichever lands first. At the current ~56 entries per ~20 products + the fixed catalogue/brand/category surfaces, that is roughly 55,000–65,000 published products (the fixed + derived surfaces scale sub-linearly). PROPOSED, as one unit: a sitemap index (app/sitemap.xml/route.ts emitting <sitemapindex> over sharded children, e.g. /sitemaps/products-[page].xml at 10,000 URLs per shard) — sitemaps.py-style chunking; robots.txt then points at the index. Deliberately NOT built now: at any plausible catalogue for this host the current path works, and the index adds cache/graph complexity to every deploy for a ceiling that is two orders of magnitude away. Revisit trigger: published+alive count crossing ~40,000 (80% of a shard). |
 | TASK 11 cache-control | queue | DONE-VERIFIED (closed) | Unit 3 (406e116): edge injects no-store; origin proven correct; FINDINGS §1253 |
 | TASK 12 internal links | queue | DONE-VERIFIED | A1 closed by P5 d071c94 + orphan census (20/20 linked, 0 orphans) |
 | TASK 13 thin-content guard | queue | DONE-VERIFIED | archive-server-render.guard + P8 sitemap guard + P9 render net |
@@ -1029,7 +1030,7 @@ assume AUTH_SECRET rotation or the admin password change happened — both stay 
 | TASK 20 performance | queue | OPEN | heap ceiling input still missing (owner hPanel read) |
 | TASK 21 50k headroom test | queue | OPEN | depends on import ceilings measured Unit 1 (100k = chunked protocol needed) |
 | TASK 22 creators-api hardening | queue | OPEN | stays PRICE_ENRICHMENT_ENABLED off; TASK 32 first |
-| TASK 23 GSC/Bing runbook | queue | OPEN | sitemap 56 + robots now stable — unblocked, queue order |
+| TASK 23 GSC/Bing runbook | queue | OPEN | sitemap 56 + robots now stable — unblocked, queue order; at scale, point GSC at the sharded INDEX once TASK 10's boundary lands, not at the single file |
 | TASK 24 revenue report | queue | OPEN | needs click data (TASK 18) |
 | TASK 25 deploy docs | queue | DONE-VERIFIED | RUNBOOK rewritten to hPanel truth (Unit 4, 1c531b2) |
 | TASK 26 drop id from public /api/categories | queue | DONE-VERIFIED | owner prod proof + agent independent re-verification (2026-09-24, prod canary 8cfdcce): flat=true response carries ZERO id/parent_id/sort_order occurrences; fix commit ec06b80 is on origin/main. Ledger row was stale — corrected, not queued |
