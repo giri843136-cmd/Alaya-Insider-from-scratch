@@ -165,6 +165,101 @@ const EXPERIENTIAL_RE = new RegExp(
 const JUDGMENT_RE = /(worth\s+it\??|buy-it-for-life|\bbest\b|\bultimate\b|top\s+pick|editor'?s\s+choice)/i;
 
 /**
+ * UNIT V1 (owner ruling, 2026-09-26): titles follow the basis rule — the
+ * superlative class and the BUY-IT-FOR-LIFE durability claim NEVER emit in a
+ * title without their basis. The one path back is the comparative basis (a
+ * test_method naming the products compared) — evidence decides, never prose
+ * that restates the claim.
+ */
+const TITLE_SUPERLATIVE_RE = /\b(?:best-sounding|best|ultimate|top|number\s*(?:one|1)|buy-it-for-life)\b/i;
+
+/**
+ * UNIT V1 (the year class, P3 ruled into the gate by V): a title advertising
+ * a year makes a freshness claim the row cannot carry — the year only
+ * survives on a REAL editorial refresh (owner updates the copy; the action
+ * updates the row's updated_at, which the basis reads).
+ */
+const YEAR_RE = /\b(?:19|20)\d{2}\b/;
+
+/** Basis provenance that survives JSON round-trips (Next serializes options
+ * through the RSC boundary; functions would be dropped). */
+export interface TitleBasis {
+  /** Five test fields filled — restores experiential + judgment wording. */
+  testBasis?: boolean;
+  /** Comparative test_method — restores superlative + buy-it-for-life. */
+  comparativeBasis?: boolean;
+  /** Opinion fields present (non-restating) — the legacy soft-tier switch. */
+  judgmentBasis?: boolean;
+  /** A real editorial refresh exists (drives the year-class decision). */
+  editorialRefresh?: boolean;
+}
+
+/**
+ * V1: does the title segment carry a claim whose basis is absent? Tier order:
+ *   experiential  → needs testBasis (five fields);
+ *   superlative + buy-it-for-life → needs comparativeBasis (test_method
+ *     naming the products compared);
+ *   soft judgment ("worth it") → needs opinion basis (judgmentBasis) OR
+ *     testBasis (V2a: experimental basis restores judgment wording);
+ *   the year → needs editorialRefresh.
+ */
+function titleSegmentHasUnbackedClaim(seg: string, basis: TitleBasis): boolean {
+  const testBasis = basis.testBasis ?? false;
+  const comparativeBasis = basis.comparativeBasis ?? false;
+  const judgmentBasis = basis.judgmentBasis ?? false;
+  if (EXPERIENTIAL_RE.test(seg) && !testBasis) return true;
+  if (TITLE_SUPERLATIVE_RE.test(seg) && !comparativeBasis) return true;
+  if (JUDGMENT_RE.test(seg) && !(judgmentBasis || testBasis)) return true;
+  if (YEAR_RE.test(seg) && !basis.editorialRefresh) return true;
+  return false;
+}
+
+/**
+ * V1: strip unbacked claim PHRASES from a title segment, returning the
+ * remainder (or '' when only the claim remains). Used by the segment filter
+ * to keep legitimate descriptor text while dropping the claim itself.
+ */
+function stripUnbackedTitlePhrases(seg: string, basis: TitleBasis): string {
+  let out = seg;
+  if (EXPERIENTIAL_RE.test(seg) && !(basis.testBasis ?? false)) out = out.replace(EXPERIENTIAL_RE, ' ');
+  if (TITLE_SUPERLATIVE_RE.test(seg) && !(basis.comparativeBasis ?? false)) out = out.replace(TITLE_SUPERLATIVE_RE, ' ');
+  if (JUDGMENT_RE.test(seg) && !(basis.judgmentBasis || basis.testBasis)) out = out.replace(JUDGMENT_RE, ' ');
+  if (YEAR_RE.test(seg) && !basis.editorialRefresh) out = out.replace(YEAR_RE, ' ');
+  return out;
+}
+
+/**
+ * V1: rebuild a title from its segments, honouring the legacy join rules
+ * (site segment gets the pipe; other segments get the em-dash).
+ */
+function rebuildTitle(parts: string[]): string {
+  const cleaned = parts.map((p) => p.trim()).filter(Boolean);
+  if (cleaned.length === 0) return '';
+  let out = cleaned[0];
+  for (let i = 1; i < cleaned.length; i++) {
+    const curIsSite = /alaya\s+insider$/i.test(cleaned[i]);
+    out += curIsSite ? ` | ${cleaned[i]}` : ` — ${cleaned[i]}`;
+  }
+  return out;
+}
+
+/**
+ * V1 residue bar: a claim segment survives excision only if it retains a
+ * non-generic word. "Best Travel Luggage" minus "best" leaves only generic
+ * nouns → the segment drops whole and the BARE NAME emits (the ruling). A
+ * segment with distinctive text ("Honest Review: Aesop Skincare Range" minus
+ * the claim leaves the name) survives.
+ */
+const GENERIC_TITLE_NOUNS =
+  /^(?:the|a|an|for|with|of|in|to|and|or|your|our|most|speaker|speakers|headphones|earbuds|luggage|bag|bags|pan|cleanser|tumbler|mug|mugs|duffel|backpack|essentials|products|things|gear|items|tools|guide|guides|picks|finds|list|review|reviews|device|devices|kit|travel|portable|kitchen|home|beauty|style|living)$/i;
+
+function segmentResidueIsGeneric(inner: string): boolean {
+  const words = inner.split(/\s+/).filter(Boolean);
+  if (words.length === 0) return true;
+  return words.every((w) => GENERIC_TITLE_NOUNS.test(w));
+}
+
+/**
  * UNIT U1 (owner ruling, 2026-09-26): SUPERLATIVE claims in product
  * descriptions — best, best-sounding, ultimate, top, number one — NEVER emit
  * regardless of opinion fields. The one path back is a genuinely comparative
@@ -237,60 +332,72 @@ function joinSegments(parts: string[]): string {
 }
 
 /**
- * TASK 15: strip review-claims a row cannot support from a GENERATED title.
- * Never reorders or invents copy — only removes unsupported segments/phrases
- * and cleans the leftover separators. Returns what was stripped so callers
- * (and the guard) can assert the strip actually happened.
+ * TASK 15 + UNIT V (owner rulings, 2026-09-23 / 2026-09-26): strip claim
+ * segments/phrases a row cannot support from a GENERATED title. V1 makes the
+ * rule STRUCTURAL and basis-driven — an emitted title carries a claim only
+ * when the basis it needs exists:
+ *   experiential            → the five test fields (testBasis);
+ *   superlative + buy-it-for-life → a comparative test_method (comparativeBasis);
+ *   soft judgment ("worth it")    → opinion basis (judgmentBasis) or testBasis;
+ *   a year                  → a real editorial refresh (editorialRefresh).
+ * Strip the claim segment; if what remains is a bare product name, emit the
+ * bare name. Invent no replacement descriptor. The site segment is exempt.
+ * Returns what was stripped so callers (and the guard) can assert the strip
+ * actually happened. The legacy opts shape keeps old call sites compiling;
+ * the V tier options ride the same object.
  */
 export function stripTitleClaims(
   title: string,
-  opts: { judgmentBasis: boolean },
+  opts: { judgmentBasis?: boolean; testBasis?: boolean; comparativeBasis?: boolean; editorialRefresh?: boolean },
 ): { title: string; stripped: string[] } {
   const stripped: string[] = [];
-  let parts = segments(title);
+  const basis: TitleBasis = {
+    judgmentBasis: opts.judgmentBasis ?? false,
+    testBasis: opts.testBasis ?? false,
+    comparativeBasis: opts.comparativeBasis ?? false,
+    editorialRefresh: opts.editorialRefresh ?? false,
+  };
+  const parts = segments(title);
   const isSiteSegment = (s: string) => /alaya\s+insider/i.test(s);
+  // The residue bar (generic-noun segments drop whole) fires only when a NAME
+  // segment exists elsewhere — a claim segment that is the title's ONLY
+  // non-site segment keeps its neutral stored words rather than emptying the
+  // title (nothing invented, nothing emptied).
+  const nameSegmentExists = parts.filter((seg) => !isSiteSegment(seg)).length > 1;
+  const kept: string[] = [];
 
-  parts = parts.filter((seg) => {
-    if (EXPERIENTIAL_RE.test(seg) && !isSiteSegment(seg)) {
-      // Experiential claims are never emittable: drop the whole segment if it
-      // is ONLY the claim, else excise the phrase inside the segment.
-      const onlyClaim = seg.replace(EXPERIENTIAL_RE, '').replace(/[^\w&'.!? ]/g, '').trim().length === 0;
-      stripped.push(seg);
-      if (onlyClaim) return false;
-      const inner = seg.replace(EXPERIENTIAL_RE, '').replace(/\s{2,}/g, ' ').trim();
-      return inner.replace(/[^\w&'.!? ]/g, '').trim().length > 0;
-      // NOTE: when the segment survives with the phrase excised, the caller
-      // re-splits below to normalise separators.
+  for (const seg of parts) {
+    if (isSiteSegment(seg) || !titleSegmentHasUnbackedClaim(seg, basis)) {
+      kept.push(seg);
+      continue;
     }
-    return true;
-  }).map((seg) => {
-    if (EXPERIENTIAL_RE.test(seg) && !isSiteSegment(seg)) {
-      const inner = seg.replace(EXPERIENTIAL_RE, '').replace(/\s{2,}/g, ' ').trim();
-      return inner || seg;
+    // The segment carries an unbacked claim. V1 rule: the claim segment is
+    // removed; phrase-excision applies only to recover REAL descriptor text
+    // (e.g. a name segment that happened to contain a claim word). A segment
+    // whose excision leaves only generic nouns ("Best Travel Luggage" →
+    // "Travel Luggage") drops WHOLE — the bare product name emits, and no
+    // replacement descriptor is invented.
+    stripped.push(seg);
+    let inner = stripUnbackedTitlePhrases(seg, basis)
+      .replace(/\s*[—–-]\s*/g, ' ')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+    if (isSiteSegment(inner)) {
+      kept.push(inner);
+      continue;
     }
-    return seg;
-  });
-
-  if (!opts.judgmentBasis) {
-    parts = parts.map((seg) => {
-      if (isSiteSegment(seg)) return seg;
-      if (JUDGMENT_RE.test(seg)) {
-        const inner = seg
-          .replace(JUDGMENT_RE, '')
-          .replace(/\s*[-–—:]\s*/g, ' ')
-          .replace(/\s{2,}/g, ' ')
-          .trim();
-        stripped.push(seg);
-        // Only-claim segments ("Worth It?") vanish; "Best X" degrades to "X".
-        return inner.replace(/[^\w&' ]/g, '').trim().length > 0 ? inner : '';
-      }
-      return seg;
-    }).filter((seg) => seg.length > 0);
-    // Re-split and re-join: excision can leave stray inner separators.
-    parts = joinSegments(parts).split(/\s*[|—–]\s*/).filter(Boolean);
+    inner = inner.replace(/[^\w&'.!? ]/g, '').trim();
+    // Excision can orphan a trailing stopword ("...Essentials for 2024" →
+    // "...Essentials for"); clean it before the residue bar.
+    inner = inner.replace(/\s+\b(?:for|with|of|in|to|and|the|a|an)\b\s*$/i, '').trim();
+    if (inner.length === 0) continue;
+    if (nameSegmentExists && segmentResidueIsGeneric(inner)) continue;
+    kept.push(inner);
   }
 
-  return { title: joinSegments(parts), stripped };
+  // Excision can leave stray inner separators; normalise once.
+  const normalised = rebuildTitle(kept).split(/\s*[|—–]\s*/).filter(Boolean);
+  return { title: rebuildTitle(normalised), stripped };
 }
 
 /* ==========================================================================
@@ -324,13 +431,34 @@ export function hasArticleTestBasis(row: {
  * passes through the same decision ("a claim with no basis is not
  * emitted" — UNIT P2). Experiential scope per P2a; nothing invented.
  */
-export function safeArticleDisplay(row: { title?: string; excerpt?: string } & Parameters<typeof hasArticleTestBasis>[0]): { title: string; excerpt: string } {
+export function safeArticleDisplay(row: {
+  title?: string;
+  excerpt?: string;
+  seo_title?: string | null;
+  test_period?: string | null;
+  test_method?: string | null;
+  reviewer_name?: string | null;
+  reviewer_date?: string | null;
+  verdict?: string | null;
+  updated_at?: string | null;
+}): { title: string; excerpt: string } {
   const basis = hasArticleTestBasis(row);
+  const comparativeBasis = hasComparativeBasis(row.test_method);
+  // V1 year class: a title year survives only on a real editorial refresh.
+  const editorialRefresh = yearTitleIsRefreshed(row.title || '', row.updated_at);
   const rawTitle = row.title || '';
   const rawExcerpt = row.excerpt || '';
-  return basis
-    ? { title: rawTitle, excerpt: rawExcerpt }
-    : { title: stripArticleTitleClaims(rawTitle).title, excerpt: stripExcerptClaims(rawExcerpt).excerpt };
+  if (basis) {
+    // Experimental basis restores experiential + judgment wording; the
+    // superlative/bifl class STILL needs the comparative path (V2b), and the
+    // year still needs the refresh — the class → basis mapping is one rule.
+    const gated = stripTitleClaims(rawTitle, { judgmentBasis: true, testBasis: true, comparativeBasis, editorialRefresh });
+    return { title: gated.title, excerpt: rawExcerpt };
+  }
+  return {
+    title: stripTitleClaims(rawTitle, { judgmentBasis: false, testBasis: false, comparativeBasis, editorialRefresh }).title,
+    excerpt: stripExcerptClaims(rawExcerpt).excerpt,
+  };
 }
 
 /**
@@ -338,20 +466,51 @@ export function safeArticleDisplay(row: { title?: string; excerpt?: string } & P
  * UNIT P2a — judgment claims in article titles are the owner's separate P3
  * ruling, not gated here.)
  */
-export function articleTitleHasClaim(title: string): boolean {
+export function articleTitleHasClaim(title: string, opts: { editorialRefresh?: boolean } = {}): boolean {
   const isSite = (s: string) => /alaya\s+insider/i.test(s);
-  return segments(title).some((seg) => !isSite(seg) && EXPERIENTIAL_RE.test(seg));
+  return segments(title).some((seg) => !isSite(seg) && titleSegmentHasUnbackedClaim(seg, { editorialRefresh: opts.editorialRefresh }));
+}
+
+/**
+ * V1 year class: a title advertising a year carries a freshness claim whose
+ * basis is editorial CURRENCY — the advertised year must BE the present year
+ * AND the row's copy must have been touched during it. "...for 2024" updated
+ * last in 2026 is stale (the P3 finding); the owner's editorial act (re-year
+ * the title to the present year and update the copy) is what makes it true.
+ * Mechanical: every advertised year equals the current year and
+ * updated_at falls inside it. Seeded rows advertising 2024 fail today.
+ */
+export function yearTitleIsRefreshed(title: string, updatedAt: string | null | undefined): boolean {
+  const years = [...String(title || '').matchAll(/\b((?:19|20)\d{2})\b/g)].map((m) => m[1]);
+  if (years.length === 0) return false;
+  const currentYear = String(new Date().getFullYear());
+  const t = Date.parse(String(updatedAt || '').replace(' ', 'T'));
+  if (!Number.isFinite(t)) return false;
+  const updated = new Date(t);
+  return years.every((y) => y === currentYear && String(updated.getUTCFullYear()) === y);
 }
 
 /**
  * Strip unsupported claims from an article title (reuses the product
- * sanitiser). SCOPE (P2a): EXPERIENTIAL claims only — stripTitleClaims
- * always strips those; judgmentBasis: TRUE keeps judgment claims ("Best")
- * in article titles untouched, because extending governance to that class
- * is the owner's separate P3 ruling, still pending.
+ * sanitiser). SCOPE (P2a, superseded by UNIT V1): the title now follows the
+ * SAME basis rule as products — judgment needs experimental or opinion
+ * basis, superlative/buy-it-for-life needs the comparative path, a year
+ * needs a real editorial refresh.
  */
-export function stripArticleTitleClaims(title: string): { title: string; stripped: string[] } {
-  const { title: strippedTitle, stripped } = stripTitleClaims(title, { judgmentBasis: true });
+export function stripArticleTitleClaims(
+  title: string,
+  opts: { testBasis?: boolean; comparativeBasis?: boolean; editorialRefresh?: boolean } = {},
+): { title: string; stripped: string[] } {
+  // P2a kept judgment claims in article titles (the owner's separate ruling,
+  // now MADE by V1): the title follows the same basis rule as products —
+  // judgment needs experimental or opinion basis, superlative/bifl needs the
+  // comparative path, the year needs the refresh.
+  const { title: strippedTitle, stripped } = stripTitleClaims(title, {
+    judgmentBasis: opts.testBasis ?? false,
+    testBasis: opts.testBasis ?? false,
+    comparativeBasis: opts.comparativeBasis ?? false,
+    editorialRefresh: opts.editorialRefresh ?? false,
+  });
   // Claim excision can leave a leading label colon ("Honest Review: X" ->
   // ": X") when the claim opens the title with no separator before it —
   // clean the residue without touching anything else.
@@ -631,24 +790,38 @@ export function validateArticleClaims(row: {
   reviewer_name?: string | null;
   reviewer_date?: string | null;
   verdict?: string | null;
+  updated_at?: string | null;
 }): { ok: boolean; error?: string } {
+  const editorialRefresh = yearTitleIsRefreshed(row.title || '', row.updated_at);
+  const comparativeBasis = hasComparativeBasis(row.test_method);
   const hasClaim =
-    (row.title ? articleTitleHasClaim(row.title) : false) ||
+    (row.title ? articleTitleHasClaim(row.title, { editorialRefresh }) : false) ||
     (row.excerpt ? EXPERIENTIAL_RE.test(row.excerpt) : false);
   if (!hasClaim) return { ok: true };
-  if (hasArticleTestBasis(row)) return { ok: true };
+  // Class-aware basis check (V1): a superlative/bifl TITLE needs the
+  // comparative path (the five fields alone do not restore it, V2b); every
+  // other claim class is satisfied by the five fields.
+  const titleSuperlative =
+    !!row.title && segments(row.title).some((seg) => TITLE_SUPERLATIVE_RE.test(seg) && !/alaya\s+insider/i.test(seg));
+  if (titleSuperlative && comparativeBasis && hasArticleTestBasis(row)) return { ok: true };
+  if (!titleSuperlative && hasArticleTestBasis(row)) return { ok: true };
   const basisLabels: Array<[string, string]> = [
-    ['test_period', 'test period'],
-    ['test_method', 'test method'],
-    ['reviewer_name', 'reviewer name'],
-    ['reviewer_date', 'reviewer date'],
+    ['test_period', 'test_period'],
+    ['test_method', 'test_method'],
+    ['reviewer_name', 'reviewer_name'],
+    ['reviewer_date', 'reviewer_date'],
     ['verdict', 'verdict'],
   ];
-  const missing = basisLabels.filter(([col]) => !String((row as any)[col] || '').trim()).map(([col]) => col);
+  const missing = basisLabels.filter(([col]) => !String((row as any)[col] || '').trim()).map(([, label]) => label);
+  const claimSource = row.title && articleTitleHasClaim(row.title, { editorialRefresh }) ? 'title' : 'excerpt';
+  const superlativeNote = titleSuperlative
+    ? ' The superlative wording additionally requires a comparative test_method naming the products compared (UNIT V2b).'
+    : '';
   return {
     ok: false,
     error:
-      `This article makes an experience claim ("${(row.title || row.excerpt || '').slice(0, 80)}") but has no testing basis — fill the five review-basis fields before publishing: ${missing.join(', ')}. ` +
-      `Or remove the claim from the title/excerpt. The claim is not published without a basis (UNIT P2).`,
+      `This article makes a claim in its ${claimSource} ("${(row.title || row.excerpt || '').slice(0, 80)}") but has no testing basis — fill the five review-basis fields before publishing: ${missing.join(', ')}.` +
+      superlativeNote +
+      ` Or remove the claim from the ${claimSource}. The claim is not published without a basis (UNIT V).`,
   };
 }

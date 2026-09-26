@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
-import { canonicalMeta, ogMeta, hasArticleTestBasis, stripArticleTitleClaims, stripExcerptClaims, safeArticleDisplay } from '@/lib/seo';
+import { canonicalMeta, ogMeta, hasArticleTestBasis, hasComparativeBasis, yearTitleIsRefreshed, stripTitleClaims, stripExcerptClaims, safeArticleDisplay } from '@/lib/seo';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { renderArticleMarkers, parseRelatedProducts } from '@/lib/article-product-references';
@@ -21,10 +21,20 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   // from what renders (title, description, og mirrors). With basis, the
   // row's own copy emits verbatim. Nothing is invented; removal only.
   const basis = hasArticleTestBasis(article);
+  // UNIT V1: the article title follows the SAME basis rule as products —
+  // one gate shape. The five fields restore experiential/judgment wording;
+  // a comparative test_method restores superlatives; a year survives only a
+  // real editorial refresh (updated_at after the advertised year).
+  const titleBasis = {
+    testBasis: basis,
+    comparativeBasis: hasComparativeBasis(article.test_method),
+    editorialRefresh: yearTitleIsRefreshed(article.title || '', article.updated_at),
+  };
   const rawTitle = article.seo_title || `${article.title} — Alaya Insider`;
-  const { title: safeTitle } = basis
-    ? { title: rawTitle }
-    : stripArticleTitleClaims(rawTitle);
+  const { title: safeTitle } = stripTitleClaims(rawTitle, {
+    ...titleBasis,
+    judgmentBasis: basis, // V2a: the five fields restore judgment wording
+  });
   const rawDescription = article.seo_description || article.excerpt || '';
   const safeDescription = basis ? rawDescription : stripExcerptClaims(rawDescription).excerpt;
   // UNIT P2: the DISPLAY title/excerpt (h1, breadcrumb, JSON-LD headline,

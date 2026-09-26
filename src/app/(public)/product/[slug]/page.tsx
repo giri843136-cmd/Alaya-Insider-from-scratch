@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import { headers } from 'next/headers';
-import { canonicalMeta, ogMeta, stripTitleClaims, hasJudgmentBasis, safeProductDescription } from '@/lib/seo';
+import { canonicalMeta, ogMeta, stripTitleClaims, hasJudgmentBasis, hasComparativeBasis, hasArticleTestBasis, yearTitleIsRefreshed, safeProductDescription } from '@/lib/seo';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
@@ -82,9 +82,19 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   // opinion basis (why_we_recommend/buying_advice/pros+cons/best_for);
   // experiential claims ("Honest Review", "tested", "we recommend") are never
   // emittable today — the schema has no basis fields for them.
-  const judgmentBasis = hasJudgmentBasis(p);
+  // UNIT V1: the title follows the basis rule — an emitted title carries a
+  // claim only when the basis it needs exists (experiential/judgment → the
+  // five fields; superlative/buy-it-for-life → a comparative test_method; a
+  // year → a real editorial refresh). The bare product name emits when the
+  // claim segment drops; no descriptor is invented.
+  const titleBasis = {
+    judgmentBasis: hasJudgmentBasis(p),
+    testBasis: hasArticleTestBasis(p),
+    comparativeBasis: hasComparativeBasis(p.test_method),
+    editorialRefresh: yearTitleIsRefreshed(p.seo_title || '', p.updated_at),
+  };
   const rawTitle = p.seo_title || `${p.name} — Alaya Insider`;
-  const { title } = stripTitleClaims(rawTitle, { judgmentBasis });
+  const { title } = stripTitleClaims(rawTitle, titleBasis);
   // UNIT R: the description strings route through the SAME shared gate as the
   // titles — one implementation (stripProductDescriptionClaims over the TASK
   // 15 regexes), applied to the composed meta source and the visible short

@@ -94,12 +94,16 @@ const CLAIM_RE =
 
 describe('TASK 15: emitted titles carry no claim the row cannot support', () => {
   it('unit: the five prod claim shapes strip clean; separators never left mangled', () => {
+    // UNIT V1 SUPERSEDED the degraded-descriptor expectations ("— Travel
+    // Luggage"): the claim SEGMENT drops whole and the BARE NAME emits — no
+    // descriptor is invented, and generic-noun residue ("Travel Luggage")
+    // never masquerades as a kept descriptor.
     const cases: [string, string][] = [
       ['Muji Aroma Diffuser — Honest Review | Alaya Insider', 'Muji Aroma Diffuser | Alaya Insider'],
       ['Aesop Resurrection Hand Wash — Worth It? | Alaya Insider', 'Aesop Resurrection Hand Wash | Alaya Insider'],
       ['Le Creuset Dutch Oven 5.5 Qt — Buy-It-For-Life | Alaya Insider', 'Le Creuset Dutch Oven 5.5 Qt | Alaya Insider'],
-      ['Away Carry-On — Best Travel Luggage | Alaya Insider', 'Away Carry-On — Travel Luggage | Alaya Insider'],
-      ['B&O Beosound A1 — Best Portable Speaker | Alaya Insider', 'B&O Beosound A1 — Portable Speaker | Alaya Insider'],
+      ['Away Carry-On — Best Travel Luggage | Alaya Insider', 'Away Carry-On | Alaya Insider'],
+      ['B&O Beosound A1 — Best Portable Speaker | Alaya Insider', 'B&O Beosound A1 | Alaya Insider'],
     ];
     const fails: string[] = [];
     for (const [before, want] of cases) {
@@ -119,9 +123,13 @@ describe('TASK 15: emitted titles carry no claim the row cannot support', () => 
     expect(/tested/i.test(stripTitleClaims('Y — Tested for 6 months | S', { judgmentBasis: true }).title)).toBe(false);
     expect(/we\s+recommend/i.test(stripTitleClaims('Z — We Recommend It | S', { judgmentBasis: true }).title)).toBe(false);
 
-    // WITH basis, the judgment claim survives (the row can support it):
+    // UNIT V1/V2b SUPERSEDED the judgment-keeps-BIFL expectation: opinion
+    // fields no longer back "Buy-It-For-Life" — the durability superlative
+    // needs a COMPARATIVE test_method (evidence decides, never prose):
     const kept = stripTitleClaims('Le Creuset Dutch Oven 5.5 Qt — Buy-It-For-Life | Alaya Insider', { judgmentBasis: true });
-    expect(/buy-it-for-life/i.test(kept.title)).toBe(true);
+    expect(/buy-it-for-life/i.test(kept.title)).toBe(false);
+    const restored = stripTitleClaims('Le Creuset Dutch Oven 5.5 Qt — Buy-It-For-Life | Alaya Insider', { judgmentBasis: true, testBasis: true, comparativeBasis: true });
+    expect(/buy-it-for-life/i.test(restored.title)).toBe(true);
     // WITHOUT basis, it is stripped:
     const dropped = stripTitleClaims('Le Creuset Dutch Oven 5.5 Qt — Buy-It-For-Life | Alaya Insider', { judgmentBasis: false });
     expect(/buy-it-for-life/i.test(dropped.title)).toBe(false);
@@ -143,9 +151,11 @@ describe('TASK 15: emitted titles carry no claim the row cannot support', () => 
     if (CLAIM_RE.test(bare.title)) fails.push(`title still claims: "${bare.title}"`);
     if (bare.title !== 'Muji Aroma Diffuser | Alaya Insider') fails.push(`title = "${bare.title}"`);
     if (bare.openGraph && CLAIM_RE.test(bare.openGraph.title || '')) fails.push(`og.title still claims: "${bare.openGraph.title}"`);
-    // The basis-carrying twin keeps its judgment claim:
+    // UNIT V2b SUPERSEDED: the seed twin's opinion fields no longer back
+    // "Buy-It-For-Life" (opinion prose is not a comparative basis). Assert
+    // the ruled behavior instead — opinion-basis-only strips the claim:
     const withBasis = await meta('product/[slug]/page', { params: Promise.resolve({ slug: 'le-creuset-dutch-oven-basis' }) });
-    if (!/buy-it-for-life/i.test(withBasis.title)) fails.push(`basis row lost its defensible claim: "${withBasis.title}"`);
+    if (/buy-it-for-life/i.test(withBasis.title)) fails.push(`opinion-only row still carries the bifl claim: "${withBasis.title}"`);
     expect(fails.length === 0 ? '' : `TASK 15 EMISSION GAPS: ${fails.join('; ')}`).toBe('');
   });
 

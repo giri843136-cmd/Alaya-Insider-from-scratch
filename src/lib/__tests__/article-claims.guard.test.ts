@@ -67,14 +67,24 @@ describe('UNIT P2: article claims are gated on the five basis fields', () => {
     expect(articleTitleHasClaim('Honest Review: Aesop Skincare Range')).toBe(true);
     expect(articleTitleHasClaim('Smart Home Products Worth Your Attention')).toBe(false); // judgment — the owner's separate P3 ruling, NOT gated here
     expect(articleTitleHasClaim('A Practical Guide to Kitchen Tools')).toBe(false);
-    // strip path: EXPERIENTIAL claim removed; JUDGMENT wording untouched (P2a scope)
+    // strip path: EXPERIENTIAL claim removed. UNIT V1 SUPERSEDED the P2a
+    // judgment-kept scope: the title now follows the SAME basis rule as
+    // products — judgment wording needs the five fields, a year needs a real
+    // editorial refresh.
     const { title, stripped } = stripArticleTitleClaims('Honest Review: Aesop Skincare Range');
     expect(stripped.length).toBeGreaterThan(0);
     expect(CLAIM_RE.test(title)).toBe(false);
     expect(title).toBe('Aesop Skincare Range');
     const judgmentKept = stripArticleTitleClaims('The Best Kitchen Essentials for 2024');
-    expect(judgmentKept.title).toBe('The Best Kitchen Essentials for 2024'); // P3 pending — not gated
-    expect(judgmentKept.stripped.length).toBe(0);
+    expect(judgmentKept.title).toBe('The Kitchen Essentials'); // Best + year stripped (V1); stored neutral words kept
+    expect(judgmentKept.stripped.length).toBe(1); // "Best" + "2024" excise in ONE segment pass
+    // V2a: the five fields restore JUDGMENT wording; the YEAR needs the
+    // refresh AND "Best" needs the comparative path (V2b) — so the fully
+    // backed form restores the whole title:
+    const judgmentRestored = stripArticleTitleClaims('The Best Kitchen Essentials for 2024', {
+      testBasis: true, comparativeBasis: true, editorialRefresh: true,
+    });
+    expect(judgmentRestored.title).toBe('The Best Kitchen Essentials for 2024'); // all bases → verbatim
   });
 
   it('UNIT: stripExcerptClaims removes unsupported test/verdict claims from prose (dedicated prose shape)', async () => {

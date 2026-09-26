@@ -5,7 +5,7 @@ import Breadcrumbs from '@/components/public/Breadcrumbs';
 import NewsletterBox from '@/components/public/NewsletterBox';
 
 export const revalidate = 120; // Cache journal listing 2 minutes
-import { canonicalMeta, ogMeta } from '@/lib/seo';
+import { canonicalMeta, ogMeta, stripTitleClaims, hasArticleTestBasis, hasComparativeBasis, yearTitleIsRefreshed } from '@/lib/seo';
 
 export const metadata = { title: 'Journal — Alaya Insider', description: 'Buying guides, reviews, and product recommendations.', ...canonicalMeta('/journal'), ...ogMeta({ path: '/journal', title: 'Journal — Alaya Insider', description: 'Buying guides, reviews, and product recommendations.', allowSiteDefault: true }) };
 
@@ -56,8 +56,15 @@ export default function JournalPage() {
               {a.category_name && (
                 <p className="text-[11px] font-medium text-gray-400 uppercase tracking-wider mb-1">{a.category_name}</p>
               )}
+              {/* UNIT V1: card titles pass the SAME title gate as the detail
+                  pages — one decision for every emitted title. */}
               <h2 className="text-base font-medium text-gray-800 group-hover:text-accent transition-colors line-clamp-2 mb-2">
-                {a.title}
+                {stripTitleClaims(a.title || '', {
+                  judgmentBasis: hasArticleTestBasis(a),
+                  testBasis: hasArticleTestBasis(a),
+                  comparativeBasis: hasComparativeBasis(a.test_method),
+                  editorialRefresh: yearTitleIsRefreshed(a.title || '', a.updated_at),
+                }).title}
               </h2>
               {a.subtitle && <p className="text-sm text-gray-500 line-clamp-2 mb-2">{a.subtitle}</p>}
               <div className="flex items-center gap-3 text-xs text-gray-400">
