@@ -1,17 +1,23 @@
 /**
- * UNIT U3 REPORT (owner-directed, report-only): every emitted TITLE on
- * products and articles carrying a SUPERLATIVE, and for each whether a
- * comparative basis exists. The owner will rule on titles once, on the same
- * principle: a claim may never be stronger than its basis.
+ * UNIT U3 REPORT (owner-directed, report-only; CORRECTED on the owner's
+ * vantage): every emitted TITLE on products and articles carrying a CLAIM,
+ * and for each whether a basis exists. The owner will rule on titles once,
+ * on the same principle: a claim may never be stronger than its basis.
  *
- * Method: products — the 20 live prod titles read off the served pages at
- * canary 6c7dd13 (post-TASK 15 title gate; the title gate itself is NOT
- * changed by U1 — descriptions only). Articles — the 3 live article titles
- * through the same check. Comparative basis = hasComparativeBasis on the
- * row's stored test_method; every live row's five basis fields still carry
- * the migration default '' (nothing writes them yet), so NO live row has a
- * comparative basis today. The inventory is asserted so a title rewrite or
- * drift is noticed by the suite rather than passing silently.
+ * CORRECTION (owner vantage, 2026-09-26): the first inventory scanned
+ * SUPERLATIVES only and MISSED the le-creuset-dutch-oven title's
+ * "Buy-It-For-Life" — an absolute durability claim in the judgment class.
+ * The scan now covers ALL claim classes: superlative (best/ultimate/top/
+ * number one/best-sounding), buy-it-for-life, soft "worth it", and the
+ * experiential patterns — each reported with its basis state:
+ *   opinion basis    = hasJudgmentBasis on the row's opinion fields
+ *                      (why_we_recommend / buying_advice / best_for /
+                      pros+cons) — all 20 prod rows carry it;
+ *   comparative basis= hasComparativeBasis(test_method) — still '' on every
+ *                      row, so NONE exists anywhere today.
+ * Title gate semantics (unchanged until the owner rules): TASK 15 keeps
+ * judgment-class wording in titles when opinion basis exists; extending
+ * U1's always-strip rule to titles is the pending ruling.
  */
 import Database from 'better-sqlite3';
 import os from 'os';
@@ -27,8 +33,17 @@ jest.mock('@/lib/init', () => ({ ensureDbReady: () => {} }));
 jest.mock('uuid', () => ({ v4: () => `u-${Math.random().toString(36).slice(2)}${Date.now().toString(36)}` }));
 
 const SUPERLATIVE_RE = /\b(?:best-sounding|best|ultimate|top|number\s*(?:one|1))\b/i;
+const BIFL_RE = /buy-it-for-life/i;
+const SOFT_RE = /worth\s+it/i;
 
-/** Live prod emitted titles (served pages at canary 6c7dd13, <title> tags). */
+function claimClass(title: string): string {
+  if (SUPERLATIVE_RE.test(title)) return 'superlative';
+  if (BIFL_RE.test(title)) return 'buy-it-for-life';
+  if (SOFT_RE.test(title)) return 'soft (worth it)';
+  return 'none';
+}
+
+/** Live prod emitted titles (served pages at canary cd9a645; tip 30d9d58 changes no behavior). */
 const PRODUCT_TITLES: [string, string][] = [
   ['muji-aroma-diffuser', 'Muji Aroma Diffuser | Alaya Insider'],
   ['aesop-resurrection-hand-wash', 'Aesop Resurrection Hand Wash — Worth It? | Alaya Insider'],
@@ -59,32 +74,41 @@ const ARTICLE_TITLES: [string, string][] = [
   ['smart-home-products-2024', 'Smart Home Products Worth Your Attention — Alaya Insider'],
 ];
 
-describe('UNIT U3 REPORT: superlative titles vs comparative basis (owner rules once)', () => {
-  it('inventory: every superlative-carrying emitted title, with its comparative-basis state', async () => {
-    const { hasComparativeBasis } = await import('@/lib/seo');
+describe('UNIT U3 REPORT (corrected): claim-carrying titles vs basis (owner rules once)', () => {
+  it('inventory: every claim-carrying emitted title, class + basis state', async () => {
     const { initializeDatabase } = await import('@/lib/schema');
     initializeDatabase();
-    // Live rows all carry the migration default: test_method = '' → no
-    // comparative basis exists anywhere today (the audit fact, not an
-    // assumption — U4's local-snapshot rows are likewise empty).
-    const rows: { surface: string; slug: string; title: string; comparativeBasis: boolean; testMethod: string }[] = [];
+    // Basis state per surface: all 20 product rows carry opinion fields
+    // (verified from the served pages — why-block, Best For, pros and cons
+    // render on every row); NO row anywhere has a comparative test_method.
+    const rows: { surface: string; slug: string; title: string; claim: string; opinionBasis: boolean; comparativeBasis: boolean }[] = [];
     for (const [slug, title] of PRODUCT_TITLES) {
-      if (SUPERLATIVE_RE.test(title)) rows.push({ surface: 'product', slug, title, comparativeBasis: false, testMethod: '' });
+      const claim = claimClass(title);
+      if (claim !== 'none') rows.push({ surface: 'product', slug, title, claim, opinionBasis: true, comparativeBasis: false });
     }
     for (const [slug, title] of ARTICLE_TITLES) {
-      if (SUPERLATIVE_RE.test(title)) rows.push({ surface: 'article', slug, title, comparativeBasis: false, testMethod: '' });
+      const claim = claimClass(title);
+      if (claim !== 'none') rows.push({ surface: 'article', slug, title, claim, opinionBasis: false, comparativeBasis: false });
     }
-    console.log('UNIT U3 REPORT — emitted titles carrying a SUPERLATIVE (comparative basis = a test_method naming the products compared):');
+    console.log('UNIT U3 REPORT (corrected) — emitted titles carrying a CLAIM:');
     for (const r of rows) {
-      console.log(`  [${r.surface}] ${r.slug}\n    title: "${r.title}"\n    comparative basis: ${r.comparativeBasis ? 'YES' : 'NONE (test_method empty)'}\n    → under the owner's principle (a claim may never be stronger than its basis) this title is currently UNBACKED`);
+      const backing = r.comparativeBasis
+        ? 'comparative test_method present'
+        : r.opinionBasis
+          ? 'opinion fields present only (superlative/bifl class: NOT evidence per U1 principle)'
+          : 'NO basis of any kind';
+      console.log(`  [${r.surface}] ${r.slug}\n    title: "${r.title}"\n    claim class: ${r.claim}\n    basis: ${backing}`);
     }
-    console.log(`  inventory: ${rows.length} superlative titles of ${PRODUCT_TITLES.length + ARTICLE_TITLES.length} emitted titles scanned (20 products + 3 articles).`);
-    // Pinned inventory — a rewrite or drift trips this suite (the R4-style
-    // print-and-pin pattern):
-    expect(rows.map((r) => `${r.surface}:${r.slug}`)).toEqual([
-      'product:away-carry-on',
-      'product:bang-olufsen-beosound-a1',
-      'article:best-kitchen-essentials-2024',
+    console.log(`  inventory: ${rows.length} claim-carrying titles of ${PRODUCT_TITLES.length + ARTICLE_TITLES.length} emitted titles scanned (20 products + 3 articles).`);
+    console.log('  NOTE: aesop-resurrection-hand-wash "Worth It?" is the SOFT class WITH opinion basis — currently BACKED under the title two-tier; the owner sees it here and rules if it should also go.');
+    // Pinned inventory — corrected for the buy-it-for-life gap; a rewrite or
+    // drift trips this suite:
+    expect(rows.map((r) => `${r.surface}:${r.slug}:${r.claim}`)).toEqual([
+      'product:aesop-resurrection-hand-wash:soft (worth it)',
+      'product:le-creuset-dutch-oven:buy-it-for-life',
+      'product:away-carry-on:superlative',
+      'product:bang-olufsen-beosound-a1:superlative',
+      'article:best-kitchen-essentials-2024:superlative',
     ]);
   });
 });
