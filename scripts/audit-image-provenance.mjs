@@ -31,6 +31,16 @@
  * EXIT: 0 = no byte-identical pair found; 1 = AT LEAST ONE IMAGE UNDER
  * public/images IS BYTE-IDENTICAL TO A REMOTE AMAZON IMAGE (policy breach —
  * the file must be replaced); 2 = nothing to compare / usage error.
+ *
+ * WHAT THIS METHOD CANNOT DETECT (corrected J3 claim, owner UNIT K item 3,
+ * 2026-09-26): this audit compares SHA-256 hashes and exact byte lengths, so
+ * it detects ONLY an EXACT copy. It CANNOT detect a derivation — a resized,
+ * recompressed, cropped, re-encoded, watermarked-off or otherwise edited
+ * copy of a listing image — which is the MOST COMMON shape a copied listing
+ * image takes. "No byte-identical copy is known" is the strongest claim this
+ * method supports; derivation by other Amazon-sourced images is UNMEASURED,
+ * not zero. A derivative audit needs perceptual/embedding similarity and is
+ * a different tool.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -131,8 +141,11 @@ for (const u of amazonUrls) console.log(`#   amazon url: ${u}`);
 if (amazonUrls.length === 0) {
   console.log('# nothing to compare: no Amazon-hosted image URL is known to the site.');
   console.log('# PA-API image URLs are never persisted (products carry site-local paths only),');
-  console.log('# so the byte-identity exposure is ZERO by construction — pass listing URLs as');
-  console.log('# arguments to audit a specific suspicion, e.g.:');
+  console.log('# so NO BYTE-IDENTICAL COPY IS KNOWN. Derivation is NOT detectable by this');
+  console.log('# method: a resized, recompressed or edited copy of a listing image hashes');
+  console.log('# differently and will never be flagged here. The residual exposure to');
+  console.log('# derived copies is UNMEASURED, not zero (owner UNIT K item 3 correction).');
+  console.log('# Pass listing URLs as arguments to audit a specific suspicion, e.g.:');
   console.log('#   node scripts/audit-image-provenance.mjs https://m.media-amazon.com/images/I/XXXXXXXX._SL1500_.jpg');
   process.exit(0);
 }

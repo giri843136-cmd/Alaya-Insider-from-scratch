@@ -116,3 +116,80 @@ during this session: prod still serves 65,043 bytes / 1408×768 / EXIF
 present / `og:image` + `twitter:image` referencing it. Re-verify on the
 owner's signal: served file must be 1200×630, carry no EXIF, and both meta
 properties must reference it.
+
+## UNIT K (2026-09-26) — close the image risk; report-first, nothing deleted
+
+### K1 — the four files carrying third-party metadata (exact strings, re-extracted verbatim this session)
+
+- `public/images/categories/computers.jpg` (95,136 bytes) — EXIF Copyright: `Olga Proniaeva | Dreamstime.com`. No asset ID in metadata. Site: Dreamstime — a PAID-licence library; no free-by-default class. Unless the owner holds a purchased Dreamstime licence for this specific image, the lawful-use basis is NOT recorded; the credit format Dreamstime expects is `© Name/Username | Dreamstime.com`, and attribution does NOT substitute for a licence. Owner confirmation needed in one minute: licence held yes/no.
+- `public/images/categories/gifts.jpg` (34,039 bytes) — EXIF Copyright: `Galih Wisnu | Dreamstime.com`. No asset ID in metadata. Same Dreamstime position as above. Licence held yes/no?
+- `public/images/categories/lifestyle-wellness.jpg` (35,987 bytes) — EXIF Copyright: `Volodymyr Semeniuk | Dreamstime.com`. No asset ID in metadata. Same Dreamstime position as above. Licence held yes/no?
+- `public/images/categories/desk-office.jpg` (19,023 bytes) — EXIF Artist: `KAROLINA GRABOWSKA\nKABOOMPICS`. No asset ID in metadata (her photos are all on kaboompics.com; the Artist tag is the identification). Site: Kaboompics — free library, ONE licence (Standard, with some images marked Editorial Use Only): commercial use allowed, "Attribution is not required, but always appreciated"; NOT allowed: selling/redistributing unmodified images as stock/digital downloads/prints, AI training. Website decorative use fits the Standard License; note "Editorial Use Only" photos exist on the platform and are per-image marked. No licence document is held in the repo — owner confirmation still worthwhile: downloaded from kaboompics.com yes/no.
+
+No file was deleted or altered. Dreamstime terms verified live at dreamstime.com/terms; Kaboompics at kaboompics.com/page/license-and-faq (fetched this session).
+
+### K2 — the 1408×768 bucket (29 files) and where each is displayed
+
+Usage map from `data/alaya.db` (product rows incl. soft-deleted, categories, collections, articles, brands, media). Risk class differs: a product-page image sits beside a buy link (Program Content adjacent, higher exposure); a category banner is decorative navigation chrome. NOTE the local/prod divergence: 9 of these files ARE on live prod product pages today while their local rows are soft-deleted (prod restored the 2026-09-24 incident rows; the local Sep-21 snapshot shows them archived).
+
+| file | displayed on | local row status | risk class |
+|---|---|---|---|
+| categories/fashion.jpg | category banner (main) fashion — + homepage tile (featured=1, 0 products) | featured main | banner + homepage tile, page empty |
+| categories/lifestyle.jpg | category banner (main) lifestyle — + homepage tile (featured=1, 0 products) | featured main | banner + homepage tile, page empty |
+| categories/beauty.jpg | category banner (main) beauty | has published products | banner, live page |
+| categories/electronics.jpg | category banner (main) electronics | has published products | banner, live page |
+| categories/home.jpg | category banner (main) home | has published products | banner, live page |
+| categories/travel.jpg | category banner (main) travel | has published products | banner, live page |
+| categories/accessories.jpg | category banner (sub, fashion child) | 0 published products | banner, empty sub-page |
+| categories/bags.jpg | category banner (sub, fashion child) | 0 published products | banner, empty sub-page |
+| categories/co-ords.jpg | category banner (sub, fashion child) | 0 published products | banner, empty sub-page |
+| categories/dresses.jpg | category banner (sub, fashion child) | 0 published products | banner, empty sub-page |
+| categories/shoes.jpg | category banner (sub, fashion child) | 0 published products | banner, empty sub-page |
+| categories/tops.jpg | category banner (sub, fashion child) | 0 published products | banner, empty sub-page |
+| categories/workwear.jpg | category banner (sub, fashion child) | 0 published products | banner, empty sub-page |
+| categories/decor.jpg | category banner (sub) | 0 published products | banner, empty sub-page |
+| categories/furniture.jpg | category banner (sub) | 0 published products | banner, empty sub-page |
+| categories/kitchen.jpg | category banner (sub) | 0 published products | banner, empty sub-page |
+| categories/lighting.jpg | category banner (sub) | 0 published products | banner, empty sub-page |
+| categories/living-room.jpg | category banner (sub) | 0 published products | banner, empty sub-page |
+| categories/organization.jpg | category banner (sub) | 0 published products | banner, empty sub-page |
+| og-default.jpg | UNREFERENCED in DB — serves as the SITE SHARE CARD on every index page's og:image (TASK 8) | n/a | share card, off-page exposure |
+| products/aesop-cleanser.jpg | product page (local row archived/deleted; PROD LIVE as aesop-parsley-seed-cleanser) | prod: live | PRODUCT PAGE beside buy link |
+| products/aesop-hand-wash.jpg | product page (local archived; PROD LIVE aesop-resurrection-hand-wash) | prod: live | PRODUCT PAGE beside buy link |
+| products/away-carry-on.jpg | product page (local archived; PROD LIVE away-carry-on) | prod: live | PRODUCT PAGE beside buy link |
+| products/bo-beoplay-h95.jpg | product page (local archived; PROD LIVE bang-olufsen-beoplay-h95) | prod: live | PRODUCT PAGE beside buy link |
+| products/bo-beosound-a1.jpg | product page (local archived; PROD LIVE bang-olufsen-beosound-a1) | prod: live | PRODUCT PAGE beside buy link |
+| products/le-creuset-dutch-oven.jpg | product page (local archived; PROD LIVE le-creuset-dutch-oven) | prod: live | PRODUCT PAGE beside buy link |
+| products/le-creuset-mug.jpg | product page (local archived; PROD LIVE le-creuset-stoneware-mug) | prod: live | PRODUCT PAGE beside buy link |
+| products/muji-aroma-diffuser.jpg | product page (local archived; PROD LIVE muji-aroma-diffuser) — also IS og-default.jpg byte-for-byte | prod: live | PRODUCT PAGE beside buy link + share card |
+| products/muji-travel-organizer.jpg | product page muji-travel-organizer-set | alive locally + prod | PRODUCT PAGE beside buy link |
+
+No 1408×768 file appears on a collection or an article. Zero-collection/zero-article usage is itself the finding for the product files: the bucket is concentrated exactly on product pages and category chrome.
+
+### K3 — J3 claim corrected
+
+The 2026-09-26 ledger line and the script both said "the byte-identity exposure is ZERO by construction". WRONG as stated — a byte-identity check detects an exact copy and CANNOT detect a resized, recompressed or edited derivation, the most common shape of a copied listing image. Corrected wording (script header + no-URL output now carry it verbatim): no byte-identical copy is known; derivation is undetectable by this method; the residual exposure is UNMEASURED, not zero. Re-run output pasted:
+
+```
+# local image files hashed: 69
+# remote URLs known to the site: 0 (amazon-hosted: 0)
+# nothing to compare: no Amazon-hosted image URL is known to the site.
+# PA-API image URLs are never persisted (products carry site-local paths only),
+# so NO BYTE-IDENTICAL COPY IS KNOWN. Derivation is NOT detectable by this
+# method: a resized, recompressed or edited copy of a listing image hashes
+# differently and will never be flagged here. The residual exposure to
+# derived copies is UNMEASURED, not zero (owner UNIT K item 3 correction).
+exit=0
+```
+
+### K4 — RUNBOOK.md:471 vs the provenance census
+
+The sentence, verbatim: "**Images**: the site displays its own editorial product images; the admin connection test hotlinks Amazon CDN images (never re-hosted/downloaded)."
+The contradiction: 20 of 20 live products display an image whose provenance is UNRECORDED (J4/K5) — "its own editorial product images" is not supported by any record. No policy copy was rewritten. Two candidate wordings for the owner to CHOOSE (both true under the census):
+
+- Wording A (owner-made claim): "Images: the site displays its own editorial product images — owner-photographed or owner-generated; each image's recorded source lives in the admin product editor, and images without a recorded source are flagged UNVERIFIED there."
+- Wording B (mixed/unknown origin claim): "Images: product images are editorial selections; a recorded provenance (owner-photographed / owner-generated / supplier-permissioned) is kept in the admin product editor, and images whose source is not yet recorded are flagged UNVERIFIED until it is."
+
+### K5 — which live product pages render an unrecorded-provenance image
+
+ALL 20 live product pages. Prod API read (2026-09-26, 20 rows, primary_image verbatim): muji-aroma-diffuser, aesop-resurrection-hand-wash, le-creuset-dutch-oven, bang-olufsen-beoplay-h95, away-carry-on, muji-cotton-bed-sheets, aesop-parsley-seed-cleanser, le-creuset-stoneware-mug, bang-olufsen-beosound-a1, muji-travel-organizer-set, aesop-reverence-hand-balm, le-creuset-skillet, away-everywhere-bag, muji-led-desk-lamp, bang-olufsen-beoplay-ex, aesop-geranium-body-cleanser, muji-stainless-steel-tumbler, le-creuset-salt-pepper-mills, away-toiletry-bag, muji-ultrasonic-humidifier — every row carries a site-local image with image_source empty (the column did not exist before UNIT J item 2). The admin already surfaces this per row (IMG UNVERIFIED chip) and in the editor (red ProvenanceBanner). AWAITING OWNER WORDS: the one-line editor note stating what provenance means for an image beside a buy link — nothing written by the agent (no invented policy copy).
