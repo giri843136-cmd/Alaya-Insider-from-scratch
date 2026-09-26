@@ -137,4 +137,38 @@ describe('UNIT H: server-side chunked batch import', () => {
     expect(peak).toBeLessThan(25); // a single 100-row chunk + slack, NOT 300 rows
     expect(productCount(dbh())).toBe(before + 300);
   });
+
+  // UNIT I item 7: the batch loop must not hold the event loop for the whole
+  // batch. Each slice's transaction is one long synchronous block; without a
+  // yield BETWEEN slices a batch freezes every concurrent visitor request for
+  // its entire wall time (measured: 60/60 public catalogue renders queued
+  // behind a 2.4 s batch before this contract). A background ticker counts
+  // event-loop turns DURING the batch: a synchronous loop allows ~0–1, a
+  // yielding loop allows at least one per inter-slice boundary.
+  it('the batch loop yields the event loop between slices — visitors are not frozen for the whole batch', async () => {
+    const csv = csvOf(400, 'Yield'); // 4 slices of 100
+    const before = productCount(dbh());
+    let ticks = 0;
+    let running = true;
+    const ticker = (async () => {
+      while (running) {
+        await new Promise((r) => setTimeout(r, 5));
+        ticks++;
+      }
+    })();
+    const { status, body } = await call(csv, { batch: '1' });
+    running = false;
+    await ticker;
+    expect(status).toBe(200);
+    expect(body.chunks.length).toBe(4);
+    expect(productCount(dbh())).toBe(before + 400);
+    // eslint-disable-next-line no-console
+    console.log(`BATCH-YIELD chunks=${body.chunks.length} eventLoopTurnsDuringBatch=${ticks}`);
+    expect(
+      ticks >= 3 ? '' :
+      `EVENT-LOOP FREEZE: a ${body.chunks.length}-slice batch allowed only ${ticks} event-loop turns for ` +
+      `concurrent visitors — the batch loop holds the loop synchronously and every public request ` +
+      `queues behind it for the whole batch wall time. The loop must yield between slices.`,
+    ).toBe('');
+  });
 });

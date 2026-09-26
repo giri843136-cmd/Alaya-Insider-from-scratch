@@ -287,9 +287,19 @@ export async function POST(req: NextRequest) {
       }
       const chunks: { index: number; rows: number; imported: number; updated: number; failed: number; rows_out: RowOutcome[] }[] = [];
       let chunkIndex = -1;
+      let appliedSlices = 0;
       for (const slice of slices) {
         chunkIndex++;
         if (chunkIndex < resumeFrom) continue; // resume: skip landed slices
+        // UNIT I item 7: yield the event loop BETWEEN slices (never before
+        // the first). Each slice's transaction is one long synchronous block;
+        // without this yield the batch holds the loop for its whole wall time
+        // and every concurrent visitor request queues behind it — measured:
+        // 1 event-loop turn across a 4-slice batch before this contract.
+        if (appliedSlices > 0) {
+          await new Promise((resolve) => setImmediate(resolve));
+        }
+        appliedSlices++;
         // Per-slice budget gate (same projection, slice-scoped rows).
         const sliceProjected = estimateImportMiB(slice.length, catalogueSize);
         const sliceTotal = +(baselineMiB + sliceProjected).toFixed(1);
