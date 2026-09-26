@@ -2,7 +2,12 @@
 import Link from 'next/link';
 import { useState, useEffect, useRef } from 'react';
 
-export default function Header() {
+// UNIT L (owner ruling, 2026-09-26): category links in the nav are PROMOTED
+// by the ONE shared predicate — a category appears here only while it holds
+// at least one live published product (direct or via children). The list is
+// computed server-side per request (public layout) so an empty category can
+// never be advertised and a newly populated one auto-reveals.
+export default function Header({ promotedSlugs = [] as string[] }: { promotedSlugs?: string[] }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -27,11 +32,11 @@ export default function Header() {
 
   const navLinks = [
     { href: '/products', label: 'Shop All' },
-    { href: '/category/fashion', label: 'Fashion' },
-    { href: '/category/home', label: 'Home' },
-    { href: '/category/beauty', label: 'Beauty' },
-    { href: '/category/electronics', label: 'Electronics' },
-    { href: '/category/travel', label: 'Travel' },
+    ...(promotedSlugs.includes('fashion') ? [{ href: '/category/fashion', label: 'Fashion' }] : []),
+    ...(promotedSlugs.includes('home') ? [{ href: '/category/home', label: 'Home' }] : []),
+    ...(promotedSlugs.includes('beauty') ? [{ href: '/category/beauty', label: 'Beauty' }] : []),
+    ...(promotedSlugs.includes('electronics') ? [{ href: '/category/electronics', label: 'Electronics' }] : []),
+    ...(promotedSlugs.includes('travel') ? [{ href: '/category/travel', label: 'Travel' }] : []),
     { href: '/journal', label: 'Guides' },
     { href: '/collections', label: 'Collections' },
   ];

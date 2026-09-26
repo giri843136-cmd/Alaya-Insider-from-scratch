@@ -7,6 +7,7 @@ import NewsletterBox from '@/components/public/NewsletterBox';
 import HeroCarousel from '@/components/public/HeroCarousel';
 import CategoryShowcase from '@/components/public/CategoryShowcase';
 import { canonicalMeta, ogMeta } from '@/lib/seo';
+import { attachPromotable } from '@/lib/category-promotion';
 
 // TASK 7+8: home self-canonicalizes; og.url mirrors it and og.title is the full
 // site identity (not the bare name). og:image = site default IFF the owner
@@ -36,7 +37,12 @@ async function getHomeData() {
     arr.push(s);
     subsByParent.set(s.parent_id, arr);
   });
-  const featuredCats = mainCats.map((c: any) => ({ ...c, children: subsByParent.get(c.id) || [] }));
+  // UNIT L (owner ruling, 2026-09-26): the showcase reads the ONE promotable
+  // predicate — a tile renders only while the category holds at least one live
+  // published product (direct or via children), and an empty child link is
+  // dropped from promoted tiles. Auto-reveal: the next request after the first
+  // product lands re-renders the tile with no further work.
+  const featuredCats = attachPromotable(mainCats.map((c: any) => ({ ...c, children: subsByParent.get(c.id) || [] })));
   const trending = db.prepare(`SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id WHERE p.is_trending = 1 AND p.status = 'published' AND p.deleted_at IS NULL ORDER BY p.created_at DESC LIMIT 8`).all();
   const editorsPicks = db.prepare(`SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id WHERE p.is_editors_pick = 1 AND p.status = 'published' AND p.deleted_at IS NULL ORDER BY p.created_at DESC LIMIT 4`).all();
   const popular = db.prepare(`SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id WHERE p.status = 'published' AND p.deleted_at IS NULL ORDER BY p.click_count DESC LIMIT 4`).all();

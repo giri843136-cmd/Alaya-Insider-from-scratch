@@ -1,6 +1,7 @@
 import { MetadataRoute } from 'next';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
+import { getPromotableCategorySlugs } from '@/lib/category-promotion';
 
 export const revalidate = 300; // Regenerate sitemap every 5 minutes
 
@@ -35,21 +36,15 @@ export default function sitemap(): MetadataRoute.Sitemap {
   });
 
   // Categories — hierarchical URLs. P8 (owner ruling): a page is sitemapped
-  // only when it returns rows — main categories now obey the same rule the
-  // subcategories already did. The gate mirrors the category page's own
-  // product query (direct rows, subcategory rows, or children's rows).
-  const mainCats = db.prepare(`
-    SELECT c.id, c.slug, c.updated_at FROM categories c
-    WHERE c.parent_id IS NULL
-      AND EXISTS (
-        SELECT 1 FROM products p
-        WHERE (p.category_id = c.id OR p.subcategory_id = c.id
-               OR p.category_id IN (SELECT id FROM categories WHERE parent_id = c.id))
-          AND p.status = 'published' AND p.deleted_at IS NULL
-      )
-    ORDER BY c.sort_order
-  `).all() as any[];
-  mainCats.forEach((c: any) => {
+  // only when it returns rows. UNIT L (2026-09-26): the gate is now THE ONE
+  // shared predicate (src/lib/category-promotion.ts) — the same function the
+  // homepage showcase, header nav and footer read — so the four surfaces can
+  // never disagree again (the P8 contradiction class is removed, not fixed).
+  const promotable = getPromotableCategorySlugs();
+  const mainCats = db.prepare(
+    'SELECT c.id, c.slug, c.updated_at FROM categories c WHERE c.parent_id IS NULL ORDER BY c.sort_order'
+  ).all() as any[];
+  mainCats.filter((c: any) => promotable.has(c.slug)).forEach((c: any) => {
     entries.push({
       url: `${baseUrl}/category/${c.slug}`,
       lastModified: c.updated_at,

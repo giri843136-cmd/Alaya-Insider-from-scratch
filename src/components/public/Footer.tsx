@@ -1,6 +1,10 @@
 import Link from 'next/link';
 
-export default function Footer() {
+// UNIT L (owner ruling, 2026-09-26): footer category links are PROMOTED by
+// the ONE shared predicate (a live published product, direct or via
+// children), supplied per request by the public layout. An empty category is
+// never advertised; a newly populated one auto-reveals.
+export default function Footer({ promotedSlugs = [] as string[] }: { promotedSlugs?: string[] }) {
   return (
     <footer className="bg-accent text-white/60 mt-24">
       <div className="max-w-content mx-auto px-4 sm:px-6 py-16">
@@ -18,9 +22,9 @@ export default function Footer() {
             ]},
             { title: 'Discover', links: [
               { href: '/journal', label: 'Guides' },
-              { href: '/category/fashion', label: 'Fashion' },
-              { href: '/category/home', label: 'Home' },
-              { href: '/category/electronics', label: 'Electronics' },
+              ...(promotedSlugs.includes('fashion') ? [{ href: '/category/fashion', label: 'Fashion' }] : []),
+              ...(promotedSlugs.includes('home') ? [{ href: '/category/home', label: 'Home' }] : []),
+              ...(promotedSlugs.includes('electronics') ? [{ href: '/category/electronics', label: 'Electronics' }] : []),
             ]},
             { title: 'Company', links: [
               { href: '/about', label: 'About' },
