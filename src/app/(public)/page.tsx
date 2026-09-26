@@ -7,7 +7,7 @@ import NewsletterBox from '@/components/public/NewsletterBox';
 import HeroCarousel from '@/components/public/HeroCarousel';
 import CategoryShowcase from '@/components/public/CategoryShowcase';
 import { canonicalMeta, ogMeta } from '@/lib/seo';
-import { attachPromotable } from '@/lib/category-promotion';
+import { attachPromotable, gateHeroSlides } from '@/lib/category-promotion';
 import { trendingSubtitle } from '@/lib/trending-subtitle';
 
 // TASK 7+8: home self-canonicalizes; og.url mirrors it and og.title is the full
@@ -52,10 +52,13 @@ async function getHomeData() {
   const disclosure = (db.prepare("SELECT value FROM site_settings WHERE key = 'affiliate_disclosure'").get() as any)?.value || '';
 
   // Hero slides + settings (single query for settings)
-  const heroSlides = db.prepare(`SELECT * FROM hero_slides WHERE status = 'published'
+  // UNIT O item 2: the hero is the FIFTH promotion surface. A slide whose
+  // primary CTA targets a non-promotable category cannot render; a secondary
+  // CTA targeting one is stripped (the slide stays). Copy is never changed.
+  const heroSlides = gateHeroSlides(db.prepare(`SELECT * FROM hero_slides WHERE status = 'published'
     AND (start_date IS NULL OR start_date <= datetime('now'))
     AND (end_date IS NULL OR end_date >= datetime('now'))
-    ORDER BY sort_order ASC`).all();
+    ORDER BY sort_order ASC`).all() as any[]);
   const heroSettings: Record<string, string> = {};
   (db.prepare('SELECT key, value FROM hero_settings').all() as any[]).forEach((s: any) => { heroSettings[s.key] = s.value; });
 

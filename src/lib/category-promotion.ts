@@ -84,3 +84,37 @@ export function hasLiveProduct(slug: string): boolean {
     .get(slug);
   return !!row;
 }
+
+/**
+ * UNIT O item 2: does a CTA target pass the promotion predicate?
+ * Non-category URLs (/products, /collections, external…) are untouched —
+ * the gate is the predicate, not a censor. /category/<main> passes iff the
+ * main is promotable; /category/<main>/<sub> passes iff the sub itself
+ * holds a live published product.
+ */
+export function isCategoryUrlPromotable(url: string | null | undefined): boolean {
+  if (!url) return true;
+  const path = url.split('?')[0].split('#')[0].replace(/\/+$/, '') || '/';
+  if (!path.startsWith('/category/')) return true;
+  const parts = path.split('/').filter(Boolean); // ['category', main, sub?]
+  if (parts.length < 2) return true; // bare /category — the categories index
+  if (parts.length >= 3) return hasLiveProduct(parts[2]);
+  return getPromotableCategorySlugs().has(parts[1]);
+}
+
+/**
+ * UNIT O item 2: the hero is the FIFTH promotion surface (the most
+ * prominent one — Unit L covered tiles/nav/footer/sitemap and missed it).
+ * A slide whose PRIMARY CTA targets a non-promotable category cannot render
+ * at all; a SECONDARY CTA targeting one is stripped while the slide stays.
+ * Slide COPY is never changed — only whether it renders.
+ */
+export function gateHeroSlides<T extends Record<string, any>>(slides: T[]): T[] {
+  return slides
+    .filter((s) => isCategoryUrlPromotable(s.primary_cta_url))
+    .map((s) =>
+      s.secondary_cta_url && !isCategoryUrlPromotable(s.secondary_cta_url)
+        ? { ...s, secondary_cta_url: '', secondary_cta_label: '' }
+        : s,
+    );
+}
