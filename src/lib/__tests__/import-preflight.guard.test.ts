@@ -170,6 +170,11 @@ describe('UNIT D3: pre-flight memory budget refuses before the transaction', () 
       { budget: 512, cat: 20000, chunk: 32900, total: 511.9 },
       { budget: 512, cat: 50000, chunk: 28500, total: 511.0 },
       { budget: 512, cat: 100000, chunk: 21400, total: 511.9 },
+      // 1024 MiB column (Unit I 2026-09-25 ledger rewrite): the third budget
+      // the owner tracks. Same fit, same 150 MiB baseline, same rules.
+      { budget: 1024, cat: 20000, chunk: 85300, total: 1023.6 },
+      { budget: 1024, cat: 50000, chunk: 81000, total: 1023.7 },
+      { budget: 1024, cat: 100000, chunk: 73800, total: 1023.6 },
     ];
     for (const { budget, cat, chunk, total } of table) {
       const got = safeChunkSize(cat, budget, 150);
