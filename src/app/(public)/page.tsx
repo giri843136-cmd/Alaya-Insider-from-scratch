@@ -8,6 +8,7 @@ import HeroCarousel from '@/components/public/HeroCarousel';
 import CategoryShowcase from '@/components/public/CategoryShowcase';
 import { canonicalMeta, ogMeta } from '@/lib/seo';
 import { attachPromotable } from '@/lib/category-promotion';
+import { trendingSubtitle } from '@/lib/trending-subtitle';
 
 // TASK 7+8: home self-canonicalizes; og.url mirrors it and og.title is the full
 // site identity (not the bare name). og:image = site default IFF the owner
@@ -70,11 +71,19 @@ async function getHomeData() {
     enrichWithPrices(popular as any[]),
   ]);
 
-  return { sMap, featuredCats, trending: enrichedTrending, editorsPicks: enrichedEditorsPicks, popular: enrichedPopular, articles, collections, disclosure, heroSlides, heroSettings };
+  // UNIT M (owner ruling, 2026-09-26): the popularity subtitle is CONDITIONAL
+  // on evidence. "readers are loving" may only render when the promoted rows
+  // carry real click counts; at zero clicks the neutral owner line renders
+  // instead. Strings live in src/lib/trending-subtitle.ts and are the
+  // OWNER'S words (placeholders until pasted — never invented by the agent).
+  const trendingClickTotal = (trending as any[]).reduce((n, p) => n + (p.click_count || 0), 0);
+  const trendingSubtitleText = trendingSubtitle(trendingClickTotal);
+
+  return { sMap, featuredCats, trending: enrichedTrending, trendingSubtitleText, editorsPicks: enrichedEditorsPicks, popular: enrichedPopular, articles, collections, disclosure, heroSlides, heroSettings };
 }
 
 export default async function HomePage() {
-  const { sMap, featuredCats, trending, editorsPicks, popular, articles, collections, disclosure, heroSlides, heroSettings } = await getHomeData();
+  const { sMap, featuredCats, trending, trendingSubtitleText, editorsPicks, popular, articles, collections, disclosure, heroSlides, heroSettings } = await getHomeData();
 
   return (
     <div>
@@ -118,7 +127,10 @@ export default async function HomePage() {
             <div className="flex items-end justify-between mb-6">
               <div>
                 <h2 className="text-xl font-semibold text-accent">{sMap['trending'].title}</h2>
-                <p className="text-sm text-gray-400 mt-1">{sMap['trending'].content?.subtitle}</p>
+                {/* UNIT M: conditional subtitle — evidence-backed claim or the
+                    neutral owner line; never a popularity claim without data,
+                    never a numeric count (M3). */}
+                <p className="text-sm text-gray-400 mt-1">{trendingSubtitleText}</p>
               </div>
               <Link href="/products?sort=popular" className="text-sm text-warm hover:text-accent transition-colors hidden sm:block">View all →</Link>
             </div>
