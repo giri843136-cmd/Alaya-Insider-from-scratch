@@ -76,7 +76,8 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
   const display = safeArticleDisplay(article);
 
   const relatedArticles = db.prepare(`
-    SELECT a.id, a.title, a.slug, a.excerpt, a.featured_image, ac.name as category_name
+    SELECT a.id, a.title, a.slug, a.excerpt, a.featured_image, ac.name as category_name, a.updated_at, a.test_method,
+           a.test_period, a.reviewer_name, a.reviewer_date, a.verdict
     FROM articles a LEFT JOIN article_categories ac ON a.category_id = ac.id
     WHERE a.category_id = ? AND a.id != ? AND a.status = 'published' AND a.deleted_at IS NULL
     LIMIT 3
@@ -164,7 +165,17 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
                 <div className="aspect-[16/9] bg-gray-100 rounded-lg mb-3 overflow-hidden">
                   {a.featured_image && <img src={a.featured_image} alt={a.title} className="w-full h-full object-cover" loading="lazy" />}
                 </div>
-                <h3 className="text-sm font-medium text-gray-800 group-hover:text-accent line-clamp-2">{a.title}</h3>
+                {/* UNIT V1: related-article card titles pass the SAME title
+                    gate as the detail pages and index cards — one decision
+                    for every emitted title. */}
+                <h3 className="text-sm font-medium text-gray-800 group-hover:text-accent line-clamp-2">{
+                  stripTitleClaims(a.title || '', {
+                    judgmentBasis: hasArticleTestBasis(a),
+                    testBasis: hasArticleTestBasis(a),
+                    comparativeBasis: hasComparativeBasis(a.test_method),
+                    editorialRefresh: yearTitleIsRefreshed(a.title || '', a.updated_at),
+                  }).title
+                }</h3>
               </Link>
             ))}
           </div>
