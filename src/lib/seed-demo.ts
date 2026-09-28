@@ -66,11 +66,33 @@ export function seedDemoData() {
   ];
   const catStmt = db.prepare('INSERT OR IGNORE INTO categories (id, name, slug, description, parent_id, is_featured, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?)');
   let catOrder = 0;
+  // UNIT X (2026-09-28, red-first — the X suite's fresh-boot chain caught
+  // this): initializeDatabase's reconciliation may have ALREADY created
+  // these slugs (beauty and electronics are target mains; skincare, shoes,
+  // bags, furniture exist under their post-W parents). Blind minting here
+  // made INSERT OR IGNORE drop the row while the loop kept the PHANTOM id —
+  // every child insert then FK-referenced a nonexistent parent and the
+  // whole fresh-boot seed crashed (foreign_keys = ON). RESOLVE first; mint
+  // only genuinely-new rows; the map always points at the REAL row so the
+  // products inserted below reference the post-W tree, not the legacy one.
+  const slugId = (slug: string): string | undefined =>
+    (db.prepare('SELECT id FROM categories WHERE slug = ?').get(slug) as any)?.id;
   for (const cat of catData) {
-    const pid = uuid(); categories[cat.slug] = pid;
-    catStmt.run(pid, cat.name, cat.slug, cat.desc, null, cat.featured, catOrder++);
+    let pid = slugId(cat.slug);
+    if (!pid) {
+      pid = uuid();
+      catStmt.run(pid, cat.name, cat.slug, cat.desc, null, cat.featured, catOrder++);
+    }
+    categories[cat.slug] = pid;
     let subOrder = 0;
-    for (const ch of cat.children) { const cid = uuid(); categories[ch.slug] = cid; catStmt.run(cid, ch.name, ch.slug, ch.desc || '', pid, 0, subOrder++); }
+    for (const ch of cat.children) {
+      let cid = slugId(ch.slug);
+      if (!cid) {
+        cid = uuid();
+        catStmt.run(cid, ch.name, ch.slug, ch.desc || '', pid, 0, subOrder++);
+      }
+      categories[ch.slug] = cid;
+    }
   }
   // UNIT W (2026-09-28): this seed still shapes the LEGACY tree (Fashion,
   // Home, Travel, Lifestyle as mains). On a fresh host the seed runs BEFORE

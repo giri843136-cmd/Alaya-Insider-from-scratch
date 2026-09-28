@@ -90,12 +90,17 @@ export function hasLiveProduct(slug: string): boolean {
  * hard-coded to the LEGACY main slugs (fashion/home/travel/lifestyle...).
  * After the 15-main reconciliation those slugs are DEMOTED CHILDREN, so a
  * hard-coded nav would render zero category links and could never name a
- * new main. The nav now reads FEATURED ∩ PROMOTABLE from the DB: curation
- * stays the owner's is_featured flag (the admin surface, unchanged),
- * promotion stays THE ONE predicate, and the labels are the owner's own
- * category names — nothing invented. Auto-reveal holds: a featured empty
- * category is still hidden; the moment it holds a live published product
- * it appears in the nav with no further work.
+ * new main. The nav reads THE ONE PREDICATE from the DB.
+ *
+ * UNIT X (owner ruling, 2026-09-28) SUPERSEDES the W "featured ∩ promotable"
+ * shape: "auto-hidden-by-default in nav/footer, auto-reveal by the same
+ * structure as products" — a nav link appears exactly when the predicate
+ * says promotable, with no extra is_featured filter (curation stays in the
+ * homepage tiles; the nav tells the truth about what is live). Labels are
+ * the owner's own category names — nothing invented. Auto-reveal holds:
+ * an empty category is hidden everywhere; the moment it holds a live
+ * published product it appears with no further work — and hides again if
+ * that row is drafted or deleted (pinned by unit-x-vocabulary.guard.test.ts).
  */
 export function getPromotedNavCategories(): Array<{ slug: string; name: string }> {
   ensureDbReady();
@@ -104,7 +109,7 @@ export function getPromotedNavCategories(): Array<{ slug: string; name: string }
   const rows = db
     .prepare(
       `SELECT slug, name FROM categories
-       WHERE parent_id IS NULL AND is_featured = 1
+       WHERE parent_id IS NULL
        ORDER BY sort_order`,
     )
     .all() as Array<{ slug: string; name: string }>;
