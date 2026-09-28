@@ -2,9 +2,11 @@ import Link from 'next/link';
 
 // UNIT L (owner ruling, 2026-09-26): footer category links are PROMOTED by
 // the ONE shared predicate (a live published product, direct or via
-// children), supplied per request by the public layout. An empty category is
-// never advertised; a newly populated one auto-reveals.
-export default function Footer({ promotedSlugs = [] as string[] }: { promotedSlugs?: string[] }) {
+// children), supplied per request by the public layout. UNIT W (2026-09-28):
+// the LINKS come from the DB (featured ∩ promotable, labels = the owner's
+// own category names) — the hard-coded legacy slugs are demoted children
+// under the 15-main taxonomy and would render an empty nav.
+export default function Footer({ navCategories = [] as Array<{ slug: string; name: string }> }: { navCategories?: Array<{ slug: string; name: string }> }) {
   return (
     <footer className="bg-accent text-white/60 mt-24">
       <div className="max-w-content mx-auto px-4 sm:px-6 py-16">
@@ -22,9 +24,7 @@ export default function Footer({ promotedSlugs = [] as string[] }: { promotedSlu
             ]},
             { title: 'Discover', links: [
               { href: '/journal', label: 'Guides' },
-              ...(promotedSlugs.includes('fashion') ? [{ href: '/category/fashion', label: 'Fashion' }] : []),
-              ...(promotedSlugs.includes('home') ? [{ href: '/category/home', label: 'Home' }] : []),
-              ...(promotedSlugs.includes('electronics') ? [{ href: '/category/electronics', label: 'Electronics' }] : []),
+              ...navCategories.map((c) => ({ href: `/category/${c.slug}`, label: c.name })),
             ]},
             { title: 'Company', links: [
               { href: '/about', label: 'About' },

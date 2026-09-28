@@ -70,15 +70,25 @@ describe('UNIT M: the popularity claim is conditional on evidence', () => {
     seedHomepageSections();
 
     const db = new Database(tmpDbPath);
-    db.prepare("INSERT INTO categories (id, name, slug, parent_id, sort_order) VALUES ('c-beauty','Beauty','beauty',NULL,1)").run();
-    db.prepare("INSERT INTO brands (id, name, slug, description) VALUES ('b-1','Guard Brand','guard-brand','brand')").run();
+    // UNIT W UPDATE (2026-09-28): beauty is now one of the owner's 15 target
+    // mains (created by initializeDatabase's reconciliation) — resolve it
+    // instead of blind-inserting.
+    db.prepare(
+      `INSERT INTO categories (id, name, slug, parent_id, sort_order)
+       SELECT 'c-beauty', 'Beauty', 'beauty', NULL, 1
+       WHERE NOT EXISTS (SELECT 1 FROM categories WHERE slug = 'beauty')`,
+    ).run();
+    // products FK-reference the RESOLVED id — hard-coded 'c-beauty' only
+    // exists when the fixture itself created the row.
+    const beautyId = (db.prepare(`SELECT id FROM categories WHERE slug = 'beauty'`).get() as any).id;
+    db.prepare("INSERT OR IGNORE INTO brands (id, name, slug, description) VALUES ('b-1','Guard Brand','guard-brand','brand')").run();
     const ins = db.prepare(`INSERT INTO products
       (id, name, slug, brand_id, category_id, status, current_price, short_description, is_trending, click_count, created_at)
       VALUES (?,?,?,?,?,?,?,?,?,?, datetime('now'))`);
     // is_trending rows created BACKWARDS on purpose: proves all-zero clicks
     // render in creation order (the unstable tie-break, M1's confirmation).
-    ins.run('p-t2', 'Guard Trend Two', 'guard-trend-two', 'b-1', 'c-beauty', 'published', 110, 'row', 1, 0);
-    ins.run('p-t1', 'Guard Trend One', 'guard-trend-one', 'b-1', 'c-beauty', 'published', 100, 'row', 1, 0);
+    ins.run('p-t2', 'Guard Trend Two', 'guard-trend-two', 'b-1', beautyId, 'published', 110, 'row', 1, 0);
+    ins.run('p-t1', 'Guard Trend One', 'guard-trend-one', 'b-1', beautyId, 'published', 100, 'row', 1, 0);
     db.close();
 
     const HomePage = (await import('@/app/(public)/page')).default;

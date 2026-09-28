@@ -4,10 +4,12 @@ import { useState, useEffect, useRef } from 'react';
 
 // UNIT L (owner ruling, 2026-09-26): category links in the nav are PROMOTED
 // by the ONE shared predicate — a category appears here only while it holds
-// at least one live published product (direct or via children). The list is
-// computed server-side per request (public layout) so an empty category can
-// never be advertised and a newly populated one auto-reveals.
-export default function Header({ promotedSlugs = [] as string[] }: { promotedSlugs?: string[] }) {
+// at least one live published product (direct or via children). UNIT W
+// (2026-09-28): the LINKS themselves come from the DB (featured ∩
+// promotable, labels = the owner's own category names) instead of
+// hard-coded legacy slugs — after the 15-main reconciliation the old
+// hard-coded slugs are demoted children.
+export default function Header({ navCategories = [] as Array<{ slug: string; name: string }> }: { navCategories?: Array<{ slug: string; name: string }> }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -32,11 +34,7 @@ export default function Header({ promotedSlugs = [] as string[] }: { promotedSlu
 
   const navLinks = [
     { href: '/products', label: 'Shop All' },
-    ...(promotedSlugs.includes('fashion') ? [{ href: '/category/fashion', label: 'Fashion' }] : []),
-    ...(promotedSlugs.includes('home') ? [{ href: '/category/home', label: 'Home' }] : []),
-    ...(promotedSlugs.includes('beauty') ? [{ href: '/category/beauty', label: 'Beauty' }] : []),
-    ...(promotedSlugs.includes('electronics') ? [{ href: '/category/electronics', label: 'Electronics' }] : []),
-    ...(promotedSlugs.includes('travel') ? [{ href: '/category/travel', label: 'Travel' }] : []),
+    ...navCategories.map((c) => ({ href: `/category/${c.slug}`, label: c.name })),
     { href: '/journal', label: 'Guides' },
     { href: '/collections', label: 'Collections' },
   ];

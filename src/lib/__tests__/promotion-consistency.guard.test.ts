@@ -80,36 +80,70 @@ describe('UNIT L: one promotion predicate across homepage, header, footer, sitem
     // Mirror the production defect shape: two FEATURED main categories with
     // zero published products, each with empty children; three populated
     // mains (direct rows and via-children rows both represented).
-    db.prepare("INSERT INTO categories (id, name, slug, parent_id, is_featured, sort_order) VALUES ('c-fashion','Guard Fashion','fashion',NULL,1,1)").run();
-    db.prepare("INSERT INTO categories (id, name, slug, parent_id, is_featured, sort_order) VALUES ('c-lifestyle','Guard Lifestyle','lifestyle',NULL,1,2)").run();
-    db.prepare("INSERT INTO categories (id, name, slug, parent_id, is_featured, sort_order) VALUES ('c-home','Guard Home','home',NULL,1,3)").run();
-    db.prepare("INSERT INTO categories (id, name, slug, parent_id, is_featured, sort_order) VALUES ('c-beauty','Guard Beauty','beauty',NULL,1,4)").run();
-    db.prepare("INSERT INTO categories (id, name, slug, parent_id, is_featured, sort_order) VALUES ('c-travel','Guard Travel','travel',NULL,1,5)").run();
+    // UNIT W UPDATE (2026-09-28): initializeDatabase now converges the tree
+    // on the owner's 15-main target taxonomy — beauty/electronics already
+    // exist as targets, and fashion/lifestyle/home are DEMOTED CHILDREN
+    // under their replacements. Fixtures therefore RESOLVE rows by slug
+    // instead of blind-inserting (the old hard ids died on UNIQUE with the
+    // target rows), and products sit on resolve-or-insert fixture mains.
+    // The promotion CONTRACT under test is unchanged: featured-but-empty is
+    // hidden everywhere, populated mains are advertised by the exact
+    // surfaces, and a first product auto-reveals its main.
+    const getOrIns = db.prepare(
+      `INSERT INTO categories (id, name, slug, parent_id, is_featured, sort_order)
+       SELECT ?, ?, ?, NULL, ?, ?
+       WHERE NOT EXISTS (SELECT 1 FROM categories WHERE slug = ?)`,
+    );
+    const idOf = (slug: string): string =>
+      (db.prepare('SELECT id FROM categories WHERE slug = ?').get(slug) as any).id;
+    getOrIns.run('c-fashion', 'Guard Fashion', 'fashion', 1, 1, 'fashion');
+    getOrIns.run('c-lifestyle', 'Guard Lifestyle', 'lifestyle', 1, 2, 'lifestyle');
+    getOrIns.run('c-home', 'Guard Home', 'home', 1, 3, 'home');
+    getOrIns.run('c-beauty', 'Guard Beauty', 'beauty', 1, 4, 'beauty');
+    getOrIns.run('c-travel', 'Guard Travel', 'travel', 1, 5, 'travel');
+    getOrIns.run('c-electronics', 'Guard Electronics', 'electronics', 1, 6, 'electronics');
+    const CID = {
+      fashion: idOf('fashion'), lifestyle: idOf('lifestyle'), home: idOf('home'),
+      beauty: idOf('beauty'), travel: idOf('travel'), electronics: idOf('electronics'),
+    };
     // Subcategories: fashion gets EMPTY children (prod shape), home gets a child WITH a product.
     let n = 1;
     for (const sub of EMPTY_SUBS.slice(0, 7)) {
-      db.prepare("INSERT INTO categories (id, name, slug, parent_id, sort_order) VALUES (?,?,?,'c-fashion',?)").run('cs-f' + n, sub, sub, n);
+      db.prepare('INSERT OR IGNORE INTO categories (id, name, slug, parent_id, sort_order) VALUES (?,?,?,?,?)').run('cs-f' + n, sub, sub, CID.fashion, n);
       n++;
     }
     for (const sub of EMPTY_SUBS.slice(7)) {
-      db.prepare("INSERT INTO categories (id, name, slug, parent_id, sort_order) VALUES (?,?,?,'c-lifestyle',?)").run('cs-l' + n, sub, sub, n);
+      db.prepare('INSERT OR IGNORE INTO categories (id, name, slug, parent_id, sort_order) VALUES (?,?,?,?,?)').run('cs-l' + n, sub, sub, CID.lifestyle, n);
       n++;
     }
-    db.prepare("INSERT INTO categories (id, name, slug, parent_id, sort_order) VALUES ('cs-home-1','Guard Lamps','lamps','c-home',1)").run();
+    db.prepare('INSERT OR IGNORE INTO categories (id, name, slug, parent_id, sort_order) VALUES (?,?,?,?,?)').run('cs-home-1', 'Guard Lamps', 'lamps', CID.home, 1);
+    // UNIT W: converge whatever the fixture seeded (getOrIns re-creates
+    // legacy slugs PARENTLESS on a fresh DB) onto the owner's 15-main target
+    // shape — the same reconciliation prod runs at boot. After this line:
+    // fashion/lifestyle/home/travel are demoted children, beauty/electronics
+    // are mains, skincare/bags/shoes/fitness re-parented by content.
+    const { applyCategoryTaxonomy } = require('@/lib/category-taxonomy');
+    applyCategoryTaxonomy(db);
+    // The fixture's shape is FEATURED mains — re-assert it (target rows are
+    // created unfeatured; the homepage showcase only considers featured).
+    db.prepare("UPDATE categories SET is_featured = 1 WHERE slug IN ('fashion','lifestyle','home','beauty','travel','electronics')").run();
 
-    db.prepare("INSERT INTO brands (id, name, slug, description) VALUES ('b-1','Guard Brand','guard-brand','brand')").run();
+    db.prepare("INSERT OR IGNORE INTO brands (id, name, slug, description) VALUES ('b-1','Guard Brand','guard-brand','brand')").run();
 
     const ins = db.prepare(`INSERT INTO products
       (id, name, slug, brand_id, category_id, subcategory_id, status, current_price, short_description, created_at)
       VALUES (?,?,?,?,?,?,?,?,?, datetime('now'))`);
+    // electronics: populated DIRECTLY (product rows carry the main's id) —
+    // the adopted Unit-W main must behave exactly like a legacy populated main.
+    ins.run('p-elec-1', 'Guard Tech One', 'guard-tech-one', 'b-1', CID.electronics, null, 'published', 105, 'row');
     // home: populated DIRECTLY (product rows carry category_id = home)
-    ins.run('p-home-1', 'Guard Home One', 'guard-home-one', 'b-1', 'c-home', null, 'published', 100, 'row');
-    ins.run('p-home-2', 'Guard Home Two', 'guard-home-two', 'b-1', 'c-home', null, 'published', 110, 'row');
+    ins.run('p-home-1', 'Guard Home One', 'guard-home-one', 'b-1', CID.home, null, 'published', 100, 'row');
+    ins.run('p-home-2', 'Guard Home Two', 'guard-home-two', 'b-1', CID.home, null, 'published', 110, 'row');
     // beauty: populated VIA CHILD (product sits in a beauty child category)
-    db.prepare("INSERT INTO categories (id, name, slug, parent_id, sort_order) VALUES ('cs-beauty-1','Guard Skincare','skincare','c-beauty',1)").run();
+    db.prepare('INSERT OR IGNORE INTO categories (id, name, slug, parent_id, sort_order) VALUES (?,?,?,?,?)').run('cs-beauty-1', 'Guard Skincare', 'guard-skincare', CID.beauty, 1);
     ins.run('p-beauty-1', 'Guard Beauty One', 'guard-beauty-one', 'b-1', 'cs-beauty-1', null, 'published', 120, 'row');
     // travel: populated directly
-    ins.run('p-travel-1', 'Guard Travel One', 'guard-travel-one', 'b-1', 'c-travel', null, 'published', 130, 'row');
+    ins.run('p-travel-1', 'Guard Travel One', 'guard-travel-one', 'b-1', CID.travel, null, 'published', 130, 'row');
     // the via-children child product (lamps under home)
     ins.run('p-lamp-1', 'Guard Lamp One', 'guard-lamp-one', 'b-1', 'cs-home-1', null, 'published', 140, 'row');
     // fashion + lifestyle and ALL their children: ZERO products — the defect shape.
@@ -143,7 +177,7 @@ describe('UNIT L: one promotion predicate across homepage, header, footer, sitem
     const sitemap = (await import('@/app/sitemap')).default;
     const paths = (sitemap() as any[]).map((e: any) => new URL(e.url).pathname);
     const mismatches: string[] = [];
-    for (const slug of ['fashion', 'lifestyle', 'home', 'beauty', 'travel']) {
+    for (const slug of ['fashion', 'lifestyle', 'home', 'beauty', 'travel', 'electronics']) {
       const should = promo.has(slug);
       // Homepage and sitemap are COMPLETE surfaces: they must carry every
       // promotable category and nothing else — agreement in BOTH directions.
@@ -171,7 +205,7 @@ describe('UNIT L: one promotion predicate across homepage, header, footer, sitem
 
   it('RED (pre-predicate tree): the homepage advertises empty categories', async () => {
     const promo = await promotableSlugs();
-    const emptyPromoted = ['fashion', 'lifestyle'].filter(
+    const emptyPromoted = ['fashion', 'lifestyle', 'boutique'].filter(
       (s) => !promo.has(s) && homeHtml.includes('/category/' + s + '"'),
     );
     expect(
@@ -184,7 +218,7 @@ describe('UNIT L: one promotion predicate across homepage, header, footer, sitem
 
   it('RED (pre-predicate tree): the header nav advertises empty categories', async () => {
     const promo = await promotableSlugs();
-    const emptyPromoted = ['fashion', 'lifestyle'].filter(
+    const emptyPromoted = ['fashion', 'lifestyle', 'boutique'].filter(
       (s) => !promo.has(s) && headerHtml.includes('/category/' + s + '"'),
     );
     expect(
@@ -196,7 +230,7 @@ describe('UNIT L: one promotion predicate across homepage, header, footer, sitem
 
   it('RED (pre-predicate tree): the footer advertises empty categories', async () => {
     const promo = await promotableSlugs();
-    const emptyPromoted = ['fashion', 'lifestyle'].filter(
+    const emptyPromoted = ['fashion', 'lifestyle', 'boutique'].filter(
       (s) => !promo.has(s) && footerHtml.includes('/category/' + s + '"'),
     );
     expect(
@@ -209,21 +243,34 @@ describe('UNIT L: one promotion predicate across homepage, header, footer, sitem
   it('sitemap excludes empty categories (P8, already correct — kept as the reference surface)', async () => {
     const sitemap = (await import('@/app/sitemap')).default;
     const paths = (sitemap() as any[]).map((e: any) => new URL(e.url).pathname);
-    const bad = ['/category/fashion', '/category/lifestyle'].filter((p) => paths.includes(p));
+    // UNIT W: the ex-mains (fashion/lifestyle EMPTY; home/travel populated)
+    // are demoted children — they are emitted (when populated) at their
+    // HIERARCHICAL URLs under the replacement mains, never as flat mains.
+    const bad = ['/category/fashion', '/category/lifestyle', '/category/home', '/category/travel'].filter((p) => paths.includes(p));
     expect(
       bad.length === 0 ? '' :
-      FAIL_PREFIX + ': sitemap emits ' + bad.join(', ') + ' with zero live products (P8 regression).',
+      FAIL_PREFIX + ': sitemap emits ' + bad.join(', ') + ' as mains (UNIT W demoted them; populated ex-mains emit at /category/<replacement>/<slug> only).',
     ).toBe('');
-    // and the populated ones must be IN:
-    for (const s of ['home', 'beauty', 'travel']) expect(paths).toContain('/category/' + s);
+    // and the populated eligible mains must be IN — including the adopted
+    // Unit-W target main (electronics) and the replacement mains whose
+    // children carry the ex-mains' products (home-kitchen, luggage-bags):
+    for (const s of ['beauty', 'electronics', 'home-kitchen', 'luggage-bags']) expect(paths).toContain('/category/' + s);
+    // the populated ex-mains' products surface at their hierarchical URLs:
+    expect(paths).toContain('/category/home-kitchen/home');
+    expect(paths).toContain('/category/luggage-bags/travel');
   });
 
-  it('AUTO-REVEAL: publishing the first product into fashion promotes it on ALL FOUR surfaces at once', async () => {
+  it('AUTO-REVEAL: publishing the first product into an EMPTY MAIN promotes it on ALL FOUR surfaces at once', async () => {
     // Ruling item 2: the gate is dynamic — no further work by anyone.
+    // UNIT W UPDATE (2026-09-28): the old fixture main (fashion) is now a
+    // DEMOTED CHILD under the target taxonomy — it can never promote again,
+    // and that is correct behavior, not a regression. The contract is
+    // re-pinned on an empty ELIGIBLE fixture main: same flip, same surfaces.
     const db = new Database(tmpDbPath);
-    db.prepare("INSERT INTO categories (id, name, slug, parent_id, sort_order) VALUES ('cs-fashion-new','Guard New Arrivals','new-arrivals','c-fashion',99)").run();
+    db.prepare("INSERT INTO categories (id, name, slug, parent_id, is_featured, sort_order) VALUES ('c-boutique','Guard Boutique','boutique',NULL,1,20)").run();
+    db.prepare("INSERT INTO categories (id, name, slug, parent_id, sort_order) VALUES ('cs-boutique-new','Guard New Arrivals','new-arrivals','c-boutique',99)").run();
     db.prepare(`INSERT INTO products (id, name, slug, brand_id, category_id, subcategory_id, status, current_price, short_description, created_at)
-      VALUES ('p-fashion-1','Guard Fashion One','guard-fashion-one','b-1','cs-fashion-new',NULL,'published',150,'row', datetime('now'))`).run();
+      VALUES ('p-boutique-1','Guard Boutique One','guard-boutique-one','b-1','cs-boutique-new',NULL,'published',150,'row', datetime('now'))`).run();
     db.close();
 
     // Re-render every surface against the SAME data (layout again — the real
@@ -237,20 +284,20 @@ describe('UNIT L: one promotion predicate across homepage, header, footer, sitem
     const paths2 = ((await import('@/app/sitemap')).default() as any[]).map((e: any) => new URL(e.url).pathname);
 
     const surfaces: Array<[string, boolean]> = [
-      ['homepage', h2.includes('/category/fashion"')],
-      ['header', nav2.includes('/category/fashion"')],
-      ['footer', foot2.includes('/category/fashion"')],
-      ['sitemap', paths2.includes('/category/fashion')],
+      ['homepage', h2.includes('/category/boutique"')],
+      ['header', nav2.includes('/category/boutique"')],
+      ['footer', foot2.includes('/category/boutique"')],
+      ['sitemap', paths2.includes('/category/boutique')],
     ];
     const failed = surfaces.filter(([, ok]) => !ok).map(([name]) => name);
     expect(
       failed.length === 0 ? '' :
-      FAIL_PREFIX + ': after the first fashion product was published, these surfaces STILL hide it: ' +
+      FAIL_PREFIX + ': after the first boutique product was published, these surfaces STILL hide it: ' +
       failed.join(', ') + ' — the auto-reveal contract (UNIT L item 2) requires all four to flip together.',
     ).toBe('');
     // and the child page is emitted too (it now has a live product):
-    expect(paths2).toContain('/category/fashion/new-arrivals');
-    // ...while lifestyle stays hidden (still empty):
+    expect(paths2).toContain('/category/boutique/new-arrivals');
+    // ...while the still-empty fixture mains stay hidden:
     expect(h2).not.toContain('/category/lifestyle"');
     expect(nav2).not.toContain('/category/lifestyle"');
     expect(foot2).not.toContain('/category/lifestyle"');
@@ -259,13 +306,14 @@ describe('UNIT L: one promotion predicate across homepage, header, footer, sitem
 
   it('CATEGORY PAGES STAY LIVE: promotion gating does not 404 or de-child empty categories', async () => {
     // Ruling item 3 — an EMPTY category's page still renders its honest empty
-    // state (lifestyle stays empty through the auto-reveal test above, so it
-    // is the subject here; the fashion render above proves a populated page
-    // keeps its children AND gains its product).
+    // state. UNIT W: lifestyle is a demoted child, so its flat URL follows
+    // the SAME redirect every sub has always had (the category resolver's
+    // canonical rule, documented in its header comment) to the hierarchical
+    // form — the page itself stays live with its children.
     const CategoryPage = (await import('@/app/(public)/category/[...slug]/page')).default;
     const html = await (async () => {
       try {
-        const el = await CategoryPage({ params: Promise.resolve({ slug: ['lifestyle'] }) } as any);
+        const el = await CategoryPage({ params: Promise.resolve({ slug: ['sports-fitness-outdoors', 'lifestyle'] }) } as any);
         return renderToStaticMarkup(el);
       } catch (e: any) {
         return e?.message === 'NOT_FOUND' ? 'NOT_FOUND' : String(e?.message || e);
@@ -274,8 +322,11 @@ describe('UNIT L: one promotion predicate across homepage, header, footer, sitem
     expect(
       html === 'NOT_FOUND' ? 'CATEGORY PAGE 404s: /category/lifestyle must stay live with its empty state (UNIT L item 3).' : '',
     ).toBe('');
-    expect(html).toContain('/products'); // the honest empty state links out
-    // children are not removed:
-    expect(html).toContain('/category/lifestyle/wellness');
+    // the honest empty state renders (for a SUB it links the parent edit):
+    expect(html).toContain('Something good is coming');
+    expect(html).toContain('/category/sports-fitness-outdoors');
+    // children are not removed — the same wellness child, now at its
+    // hierarchical URL under the replacement main:
+    expect(html).toContain('/category/sports-fitness-outdoors/wellness');
   });
 });

@@ -86,6 +86,32 @@ export function hasLiveProduct(slug: string): boolean {
 }
 
 /**
+ * UNIT W (owner rulings, 2026-09-28): the header and footer nav were
+ * hard-coded to the LEGACY main slugs (fashion/home/travel/lifestyle...).
+ * After the 15-main reconciliation those slugs are DEMOTED CHILDREN, so a
+ * hard-coded nav would render zero category links and could never name a
+ * new main. The nav now reads FEATURED ∩ PROMOTABLE from the DB: curation
+ * stays the owner's is_featured flag (the admin surface, unchanged),
+ * promotion stays THE ONE predicate, and the labels are the owner's own
+ * category names — nothing invented. Auto-reveal holds: a featured empty
+ * category is still hidden; the moment it holds a live published product
+ * it appears in the nav with no further work.
+ */
+export function getPromotedNavCategories(): Array<{ slug: string; name: string }> {
+  ensureDbReady();
+  const db = getDb();
+  const promotable = getPromotableCategorySlugs();
+  const rows = db
+    .prepare(
+      `SELECT slug, name FROM categories
+       WHERE parent_id IS NULL AND is_featured = 1
+       ORDER BY sort_order`,
+    )
+    .all() as Array<{ slug: string; name: string }>;
+  return rows.filter((r) => promotable.has(r.slug));
+}
+
+/**
  * UNIT O item 2: does a CTA target pass the promotion predicate?
  * Non-category URLs (/products, /collections, external…) are untouched —
  * the gate is the predicate, not a censor. /category/<main> passes iff the

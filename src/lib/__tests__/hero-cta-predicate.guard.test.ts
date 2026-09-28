@@ -66,22 +66,52 @@ describe('UNIT O2: the hero reads the same promotion predicate', () => {
     seedHeroSlides(); // the exact production seed — slide 2 points at empty fashion
 
     const db = new Database(tmpDbPath);
-    db.prepare("INSERT INTO categories (id, name, slug, parent_id, sort_order) VALUES ('c-fashion','Fashion','fashion',NULL,1)").run();
-    db.prepare("INSERT INTO categories (id, name, slug, parent_id, sort_order) VALUES ('c-lifestyle','Lifestyle','lifestyle',NULL,2)").run();
-    db.prepare("INSERT INTO categories (id, name, slug, parent_id, sort_order) VALUES ('c-home','Home','home',NULL,3)").run();
-    db.prepare("INSERT INTO categories (id, name, slug, parent_id, sort_order) VALUES ('c-travel','Travel','travel',NULL,4)").run();
-    db.prepare("INSERT INTO categories (id, name, slug, parent_id, sort_order) VALUES ('c-beauty','Beauty','beauty',NULL,5)").run();
-    db.prepare("INSERT INTO categories (id, name, slug, parent_id, sort_order) VALUES ('c-electronics','Electronics','electronics',NULL,6)").run();
-    db.prepare("INSERT INTO brands (id, name, slug, description) VALUES ('b-1','Guard Brand','guard-brand','brand')").run();
+    // UNIT W UPDATE (2026-09-28): initializeDatabase converges the tree on
+    // the owner's 15-main target taxonomy, so fixtures RESOLVE rows by slug
+    // instead of blind-inserting. home/travel are DEMOTED CHILDREN now —
+    // their replacement mains (home-kitchen, luggage-bags) promote instead,
+    // so the HOME EDIT and TRAVEL EDIT slides (CTA → /category/home,
+    // /category/travel) are gated OUT by the same predicate. beauty and
+    // electronics are target mains and stay promotable — those slides stay.
+    const getOrIns = db.prepare(
+      `INSERT INTO categories (id, name, slug, parent_id, is_featured, sort_order)
+       SELECT ?, ?, ?, NULL, ?, ?
+       WHERE NOT EXISTS (SELECT 1 FROM categories WHERE slug = ?)`,
+    );
+    const idOf = (slug: string): string =>
+      (db.prepare('SELECT id FROM categories WHERE slug = ?').get(slug) as any).id;
+    getOrIns.run('c-fashion', 'Fashion', 'fashion', 1, 1, 'fashion');
+    getOrIns.run('c-lifestyle', 'Lifestyle', 'lifestyle', 1, 2, 'lifestyle');
+    getOrIns.run('c-home', 'Home', 'home', 1, 3, 'home');
+    getOrIns.run('c-travel', 'Travel', 'travel', 1, 4, 'travel');
+    getOrIns.run('c-beauty', 'Beauty', 'beauty', 1, 5, 'beauty');
+    getOrIns.run('c-electronics', 'Electronics', 'electronics', 1, 6, 'electronics');
+    const CID = {
+      fashion: idOf('fashion'), lifestyle: idOf('lifestyle'), home: idOf('home'),
+      beauty: idOf('beauty'), travel: idOf('travel'), electronics: idOf('electronics'),
+    };
+    db.prepare("UPDATE categories SET is_featured = 1 WHERE slug IN ('fashion','lifestyle','home','travel','beauty','electronics')").run();
+    db.prepare("INSERT OR IGNORE INTO brands (id, name, slug, description) VALUES ('b-1','Guard Brand','guard-brand','brand')").run();
     const ins = db.prepare(`INSERT INTO products (id, name, slug, brand_id, category_id, status, current_price, short_description, created_at)
       VALUES (?,?,?,?,?,?,?, ?, datetime('now'))`);
     // home, travel, beauty, electronics populated; fashion + lifestyle EMPTY (prod shape)
-    ins.run('p-1', 'Guard Home One', 'guard-home-one', 'b-1', 'c-home', 'published', 100, 'row');
-    ins.run('p-2', 'Guard Travel One', 'guard-travel-one', 'b-1', 'c-travel', 'published', 110, 'row');
-    ins.run('p-3', 'Guard Beauty One', 'guard-beauty-one', 'b-1', 'c-beauty', 'published', 120, 'row');
-    ins.run('p-4', 'Guard Tech One', 'guard-tech-one', 'b-1', 'c-electronics', 'published', 130, 'row');
+    ins.run('p-1', 'Guard Home One', 'guard-home-one', 'b-1', CID.home, 'published', 100, 'row');
+    ins.run('p-2', 'Guard Travel One', 'guard-travel-one', 'b-1', CID.travel, 'published', 110, 'row');
+    ins.run('p-3', 'Guard Beauty One', 'guard-beauty-one', 'b-1', CID.beauty, 'published', 120, 'row');
+    ins.run('p-4', 'Guard Tech One', 'guard-tech-one', 'b-1', CID.electronics, 'published', 130, 'row');
     // one slide gains a secondary CTA pointing at the empty lifestyle category
-    db.prepare("UPDATE hero_slides SET secondary_cta_label = 'Browse Lifestyle', secondary_cta_url = '/category/lifestyle' WHERE eyebrow = 'HOME EDIT'").run();
+    // (UNIT W: pinned on BEAUTY PICKS — a slide that still renders — because
+    // HOME EDIT itself is now gated out by the demotion of /category/home)
+    db.prepare("UPDATE hero_slides SET secondary_cta_label = 'Browse Lifestyle', secondary_cta_url = '/category/lifestyle' WHERE eyebrow = 'BEAUTY PICKS'").run();
+    // UNIT W: converge the fixture tree onto the owner's 15-main target
+    // shape (getOrIns re-creates legacy slugs PARENTLESS on a fresh DB) —
+    // the same reconciliation prod runs at boot. After this line home/
+    // travel are demoted children, so the HOME EDIT and TRAVEL EDIT slides
+    // (CTA → their flat URLs) are gated OUT by the predicate; beauty and
+    // electronics are target mains and stay promotable.
+    const { applyCategoryTaxonomy } = require('@/lib/category-taxonomy');
+    applyCategoryTaxonomy(db);
+    db.prepare("UPDATE categories SET is_featured = 1 WHERE slug IN ('fashion','lifestyle','home','travel','beauty','electronics')").run();
     db.close();
 
     const HomePage = (await import('@/app/(public)/page')).default;
@@ -121,7 +151,7 @@ describe('UNIT O2: the hero reads the same promotion predicate', () => {
     expect(violation).toBe('');
   });
 
-  it('O2: the gate drops the failing slide and keeps the passing ones (unit-level, deterministic)', async () => {
+  it('O2: the gate drops the failing slides and keeps the passing ones (unit-level, deterministic)', async () => {
     const { gateHeroSlides } = await import('@/lib/category-promotion');
     const db = new Database(tmpDbPath);
     const slides = db.prepare('SELECT * FROM hero_slides ORDER BY sort_order').all() as any[];
@@ -133,7 +163,15 @@ describe('UNIT O2: the hero reads the same promotion predicate', () => {
         ? `HERO GATE DID NOT DROP THE FAILING SLIDE: STYLE EDIT (primary → /category/fashion, empty) survived; dropped: ${dropped.join(', ') || 'nothing'} — a slide pointing at a non-promotable category must not render (UNIT O item 2).`
         : '',
     ).toBe('');
-    expect(gated.some((s) => s.eyebrow === 'HOME EDIT')).toBe(true); // /category/home is promotable
+    // UNIT W (2026-09-28): /category/home is a DEMOTED CHILD (under the
+    // Home & Kitchen target main) — the promotion predicate is mains-only,
+    // so HOME EDIT is gated out exactly like STYLE EDIT. The sliding
+    // replacement mains promote instead; the owner repoints the slide CTAs
+    // in the admin (agent never edits slide copy).
+    expect(gated.some((s) => s.eyebrow === 'HOME EDIT')).toBe(false); // /category/home no longer a main
+    expect(gated.some((s) => s.eyebrow === 'TRAVEL EDIT')).toBe(false); // /category/travel no longer a main
+    expect(gated.some((s) => s.eyebrow === 'BEAUTY PICKS')).toBe(true); // /category/beauty IS a target main
+    expect(gated.some((s) => s.eyebrow === 'SMART LIVING')).toBe(true); // /category/electronics IS a target main
   });
 
   it('O2: a SECONDARY CTA targeting a non-promotable category is dropped; the slide and its primary stay', async () => {
@@ -142,14 +180,14 @@ describe('UNIT O2: the hero reads the same promotion predicate', () => {
     const slides = db.prepare('SELECT * FROM hero_slides ORDER BY sort_order').all() as any[];
     db.close();
     const gated = gateHeroSlides(slides);
-    const home = gated.find((s) => s.eyebrow === 'HOME EDIT');
-    expect(home).toBeTruthy();
+    const beauty = gated.find((s) => s.eyebrow === 'BEAUTY PICKS');
+    expect(beauty).toBeTruthy();
     expect(
-      home!.secondary_cta_url
-        ? `HERO SECONDARY CTA LEAKS: HOME EDIT still carries secondary → ${home!.secondary_cta_url} while lifestyle holds zero live products — non-promotable category targets must be dropped from slide links (UNIT O item 2).`
+      beauty!.secondary_cta_url
+        ? `HERO SECONDARY CTA LEAKS: BEAUTY PICKS still carries secondary → ${beauty!.secondary_cta_url} while lifestyle holds zero live products — non-promotable category targets must be dropped from slide links (UNIT O item 2).`
         : '',
     ).toBe('');
-    expect(home!.primary_cta_url).toBe('/category/home'); // the slide stays, primary intact
+    expect(beauty!.primary_cta_url).toBe('/category/beauty'); // the slide stays, primary intact
     // non-category secondaries are untouched (the gate is the predicate, not a censor):
     const curated = gated.find((s) => s.eyebrow === 'CURATED THIS SEASON');
     expect(curated!.secondary_cta_url).toBe('/collections');

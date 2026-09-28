@@ -8,6 +8,7 @@
  * only available through the session-gated /api/admin/* endpoints
  * (owner decision #2, task-35b).
  */
+import Database from 'better-sqlite3';
 import bcryptjs from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 
@@ -103,7 +104,13 @@ describe('TASK 26 / RULE 12 projections', () => {
     const res = await categoriesRoute.GET(makeReq('/api/categories?flat=true'));
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body.categories.length).toBe(2);
+    // UNIT W (2026-09-28): the fixture DB carries the owner's 15 target mains
+    // PLUS this fixture's two rows — count against the live table (the
+    // projection must cover EVERY row) instead of pinning a taxonomy count.
+    const dbCount = new Database(process.env.DATABASE_PATH);
+    const expectedTotal = (dbCount.prepare('SELECT COUNT(*) c FROM categories').get() as any).c;
+    dbCount.close();
+    expect(body.categories.length).toBe(expectedTotal);
     for (const c of body.categories) {
       expect(c).not.toHaveProperty('id');
       expect(c).not.toHaveProperty('parent_id');
@@ -127,9 +134,14 @@ describe('TASK 26 / RULE 12 projections', () => {
     holder.auth = null;
     const res = await categoriesRoute.GET(makeReq('/api/categories'));
     const body = await res.json();
-    expect(body.categories).toHaveLength(1); // only the root at top level
-    const root = body.categories[0];
-    expect(root.slug).toBe('root-cat');
+    // UNIT W: top-level length tracks the live table's parentless count —
+    // the projection must mirror the tree shape whatever the taxonomy.
+    const dbCount = new Database(process.env.DATABASE_PATH);
+    const expectedRoots = (dbCount.prepare('SELECT COUNT(*) c FROM categories WHERE parent_id IS NULL').get() as any).c;
+    dbCount.close();
+    expect(body.categories).toHaveLength(expectedRoots);
+    const root = body.categories.find((c: any) => c.slug === 'root-cat');
+    expect(root).toBeTruthy();
     expect(root.children).toHaveLength(1);
     expect(root.children[0].slug).toBe('child-cat');
     expect(root).not.toHaveProperty('id');

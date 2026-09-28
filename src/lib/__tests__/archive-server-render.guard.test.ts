@@ -139,9 +139,15 @@ describe('BEHAVIOURAL: archive pages render their own rows as server HTML links'
       .run();
 
     // ── Categories: 2 mains, 1 sub — beauty populated, fashion EMPTY ──
-    db.prepare("INSERT INTO categories (id, name, slug, parent_id, sort_order) VALUES ('c-beauty','Guard Beauty','beauty',NULL,1)").run();
-    db.prepare("INSERT INTO categories (id, name, slug, parent_id, sort_order) VALUES ('c-skincare','Guard Skincare','skincare','c-beauty',1)").run();
-    db.prepare("INSERT INTO categories (id, name, slug, parent_id, sort_order) VALUES ('c-fashion','Guard Fashion','fashion',NULL,2)").run();
+    // UNIT W UPDATE (2026-09-28): this suite's CONTRACT is the URL-stability
+    // class — every sitemapped archive page must render rows, every empty
+    // page must be excluded — with fixtures shaped EXACTLY like prod. The
+    // owner's 15-main reconciliation now populates the fixture DB, so the
+    // fixture mains use their own slugs (a NEW fixture class: legacy-named
+    // mains still collide) while the assertions' URL forms stay untouched.
+    db.prepare("INSERT INTO categories (id, name, slug, parent_id, sort_order) VALUES ('c-beauty','Guard Beauty','guard-beauty',NULL,1)").run();
+    db.prepare("INSERT INTO categories (id, name, slug, parent_id, sort_order) VALUES ('c-skincare','Guard Skincare','guard-skincare','c-beauty',1)").run();
+    db.prepare("INSERT INTO categories (id, name, slug, parent_id, sort_order) VALUES ('c-fashion','Guard Fashion','guard-fashion',NULL,2)").run();
 
     // ── Products: 9 published (same distribution classes as prod) ──
     const ins = db.prepare(`INSERT INTO products
@@ -230,9 +236,9 @@ describe('BEHAVIOURAL: archive pages render their own rows as server HTML links'
       '/collections': await render(CollectionsPage),
       '/journal': await render(JournalPage),
       '/compare': await render(ComparePage),
-      '/category/beauty': await render(CategoryPage, { params: Promise.resolve({ slug: ['beauty'] }) } as any),
-      '/category/beauty/skincare': await render(CategoryPage, { params: Promise.resolve({ slug: ['beauty', 'skincare'] }) } as any),
-      '/category/fashion (empty)': await render(CategoryPage, { params: Promise.resolve({ slug: ['fashion'] }) } as any),
+      '/category/beauty': await render(CategoryPage, { params: Promise.resolve({ slug: ['guard-beauty'] }) } as any),
+      '/category/beauty/skincare': await render(CategoryPage, { params: Promise.resolve({ slug: ['guard-beauty', 'guard-skincare'] }) } as any),
+      '/category/fashion (empty)': await render(CategoryPage, { params: Promise.resolve({ slug: ['guard-fashion'] }) } as any),
       '/brand/aesop': await render(BrandPage, { params: Promise.resolve({ slug: 'aesop' }) } as any),
       '/collections/quiet-luxury': await render(CollectionPage, { params: Promise.resolve({ slug: 'quiet-luxury' }) } as any),
       '/journal/guard-guide-one': await render(JournalArticlePage, { params: Promise.resolve({ slug: 'guard-guide-one' }) } as any),
@@ -269,7 +275,7 @@ describe('BEHAVIOURAL: archive pages render their own rows as server HTML links'
 
   it('/categories links every main category and subcategory it queries', () => {
     const html = rendered['/categories'];
-    const missing = missingLinks(html, ['/category/beauty', '/category/beauty/skincare', '/category/fashion']);
+    const missing = missingLinks(html, ['/category/guard-beauty', '/category/guard-beauty/guard-skincare', '/category/guard-fashion']);
     expect(FAIL('/categories', missing)).toBe('');
   });
 
@@ -301,7 +307,7 @@ describe('BEHAVIOURAL: archive pages render their own rows as server HTML links'
     const html = rendered['/category/beauty'];
     const missing = missingLinks(html, [
       '/product/guard-beauty-one', '/product/guard-beauty-two', '/product/guard-beauty-three',
-      '/category/beauty/skincare',
+      '/category/guard-beauty/guard-skincare',
     ]);
     expect(FAIL('/category/beauty', missing)).toBe('');
   });
@@ -396,7 +402,7 @@ describe('SITEMAP: emitted archive routes correspond to rendered pages', () => {
     const mustHave = [
       '/products', '/categories', '/journal', '/collections',
       '/product/guard-trend-one', '/product/guard-beauty-three',
-      '/category/beauty', '/category/beauty/skincare',
+      '/category/guard-beauty', '/category/guard-beauty/guard-skincare',
       '/journal/guard-guide-one', '/collections/quiet-luxury',
     ];
     const missing = mustHave.filter((p) => !paths.includes(p));
@@ -435,7 +441,7 @@ describe('SITEMAP: emitted archive routes correspond to rendered pages', () => {
       '/brand/guard-empty-brand',
       '/compare/guard-versus-thin',
       '/compare/guard-versus-empty',
-      '/category/fashion',
+      '/category/guard-fashion',
       '/collections/guard-empty-collection',
     ];
     const unwanted = mustNotHave.filter((p) => paths.includes(p));

@@ -1,6 +1,6 @@
 import Header from '@/components/public/Header';
 import Footer from '@/components/public/Footer';
-import { getPromotableCategorySlugs } from '@/lib/category-promotion';
+import { getPromotedNavCategories } from '@/lib/category-promotion';
 
 // UNIT L (owner ruling, 2026-09-26): the header and footer read the ONE
 // promotable-category predicate, evaluated PER REQUEST so the auto-reveal
@@ -11,12 +11,15 @@ import { getPromotableCategorySlugs } from '@/lib/category-promotion';
 export const dynamic = 'force-dynamic';
 
 export default async function PublicLayout({ children }: { children: React.ReactNode }) {
-  const promotedSlugs = [...getPromotableCategorySlugs()];
+  // UNIT W (2026-09-28): nav links come from the DB (featured ∩ promotable),
+  // not hard-coded legacy slugs — after the 15-main reconciliation the old
+  // hard-coded slugs are demoted children and would render an empty nav.
+  const navCategories = getPromotedNavCategories();
   return (
     <>
-      <Header promotedSlugs={promotedSlugs} />
+      <Header navCategories={navCategories} />
       <main className="min-h-[60vh]">{children}</main>
-      <Footer promotedSlugs={promotedSlugs} />
+      <Footer navCategories={navCategories} />
     </>
   );
 }

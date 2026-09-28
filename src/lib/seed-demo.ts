@@ -1,5 +1,6 @@
 import getDb from './db';
 import { v4 as uuid } from 'uuid';
+import { applyCategoryTaxonomy } from './category-taxonomy';
 
 export function seedDemoData() {
   const db = getDb();
@@ -71,6 +72,14 @@ export function seedDemoData() {
     let subOrder = 0;
     for (const ch of cat.children) { const cid = uuid(); categories[ch.slug] = cid; catStmt.run(cid, ch.name, ch.slug, ch.desc || '', pid, 0, subOrder++); }
   }
+  // UNIT W (2026-09-28): this seed still shapes the LEGACY tree (Fashion,
+  // Home, Travel, Lifestyle as mains). On a fresh host the seed runs BEFORE
+  // initializeDatabase's reconciliation, so converge HERE too — the seeded
+  // tree is immediately brought to the owner's 15-main target state (mains
+  // created, retired mains demoted, conflict subs re-parented; products are
+  // never touched). Idempotent — the later initializeDatabase call is a
+  // no-op after this.
+  applyCategoryTaxonomy(db);
 
   // Brands
   const brands: Record<string, string> = {};

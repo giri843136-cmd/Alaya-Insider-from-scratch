@@ -1,6 +1,7 @@
 import getDb from './db';
 import bcryptjs from 'bcryptjs';
 import { v4 as uuid } from 'uuid';
+import { applyCategoryTaxonomy } from './category-taxonomy';
 
 export function initializeDatabase() {
   const db = getDb();
@@ -339,6 +340,13 @@ export function initializeDatabase() {
   // Index must be created only after the dual-store migration (a v1 table has
   // no `store` column yet, so CREATE INDEX would fail mid-migration).
   try { db.exec('CREATE INDEX IF NOT EXISTS idx_amazon_price_cache_store ON amazon_price_cache(store)'); } catch { /* ignore */ }
+
+  // UNIT W (owner rulings 2026-09-28): converge the category tree on the
+  // 15-main target taxonomy — new mains created, retired mains demoted,
+  // Furniture promoted, conflict subs re-parented by content. Idempotent;
+  // never renames a slug, deletes a row or touches a product. The ONE
+  // implementation lives in category-taxonomy.ts.
+  applyCategoryTaxonomy(db);
 
   return db;
 }
