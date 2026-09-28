@@ -7,6 +7,30 @@
 // READER: src/lib/build-marker.ts · served by GET /api/admin/build.
 const nextConfig = {
   serverExternalPackages: ['better-sqlite3'],
+  // UNIT Z2a (owner order 2026-09-28, one variable per deploy cycle):
+  // constrain Turbopack's Node.js-evaluation worker pool. The host failure
+  // signature is a deterministic death at the FIRST Turbopack child-process
+  // spawn (evaluate_webpack_loader) at a CSS module across five builds.
+  // QUOTED from the installed next@16.3.2 (node_modules/next/dist/server/
+  // config-shared.d.ts:594-604): turbopackPluginRuntimeStrategy "Selects the
+  // backend used by Turbopack for Node.js evaluation, e.g. webpack loaders,
+  // Babel, or PostCSS. This defaults to 'childProcesses', which creates a
+  // pool of child node.js processes and communicates with them over
+  // sockets. 'workerThreads' runs the same work in worker threads instead."
+  // -> moving loader evaluation INTO worker threads removes the child-process
+  //    spawn path the failure sits on (build-only; zero runtime impact —
+  //    this only affects how the BUILD evaluates loaders).
+  // cpus (config-shared.d.ts:477, zod schema config-schema.js:218):
+  // caps the worker pool at 1 (build-only; bounds memory/spawn count on the
+  // host; zero runtime impact).
+  // workerThreads (config-shared.d.ts:481, DEFAULT FALSE at :1757 — the
+  // owner-named option is a DIFFERENT knob, already false): pinned
+  // explicitly as a labelled NO-OP so the config states the whole surface.
+  experimental: {
+    turbopackPluginRuntimeStrategy: 'workerThreads',
+    cpus: 1,
+    workerThreads: false, // pinned default — no-op, stated per the Z2a order
+  },
   // OWNER RULING 2026-09-25 (410 path): the built-in trailing-slash 308
   // fired BEFORE middleware, so /product/<purged-slug>/ answered a redirect
   // instead of Gone. With skipTrailingSlashRedirect, middleware sees the
