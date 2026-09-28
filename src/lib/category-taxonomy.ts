@@ -121,8 +121,24 @@ function ensureMain(db: any, name: string, slug: string, sortOrder: number): str
  * Converge the categories table on the target state. Safe to run on every
  * boot; runs identically on an empty table (fresh host) and on the full
  * prod-shaped tree. Product rows are never read or written here.
+ *
+ * UNIT Y2 (owner-authorized hotfix, 2026-09-28): next build EXECUTES this
+ * path — /sitemap.xml was prerendered at build time, so the build ran the
+ * boot chain and W's reconciliation became the first unconditional DB write
+ * in it; the host build died trying to write the live prod database (four
+ * consecutive failed builds, 1f84c2bc first). The reconciliation is a
+ * RUNTIME-boot migration: under NEXT_PHASE=phase-production-build it
+ * DEFERS LOUDLY — a printed skip, never a silent one (silent-wrong is the
+ * banned failure mode). One guard here covers every call site.
  */
 export function applyCategoryTaxonomy(db: any): void {
+  if (process.env.NEXT_PHASE === 'phase-production-build') {
+    console.warn(
+      '[category-taxonomy] skipping reconciliation during next build (NEXT_PHASE=phase-production-build): ' +
+      'the category migration runs at RUNTIME boot, never at build time — the build process must not write the database.',
+    );
+    return;
+  }
   const ensure = db.prepare('SELECT id FROM categories WHERE slug = ?');
 
   // 1. All 15 target mains exist, parentless, in the pasted order.

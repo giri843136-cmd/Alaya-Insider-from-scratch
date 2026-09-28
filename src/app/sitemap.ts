@@ -5,6 +5,15 @@ import { getPromotableCategorySlugs } from '@/lib/category-promotion';
 
 export const revalidate = 300; // Regenerate sitemap every 5 minutes
 
+// UNIT Y2 (owner-authorized hotfix, 2026-09-28): this file READS THE
+// DATABASE, and Next prerendered it at BUILD time — the build process then
+// executed the whole boot chain (W's category migration = the first
+// unconditional DB write in that path) and the host build died writing the
+// live prod DB. force-dynamic keeps next build from ever executing it; the
+// sitemap regenerates per request (revalidate governs the framework cache;
+// the hcdn edge no-stores everything regardless — TASK 11 verdict).
+export const dynamic = 'force-dynamic';
+
 export default function sitemap(): MetadataRoute.Sitemap {
   ensureDbReady();
   const db = getDb();
