@@ -18,7 +18,7 @@
     "jsonwebtoken": "^9.0.3",
     "maxmind": "^5.0.7",
     "multer": "^2.2.0",
-    "next": "16.3.2",
+    "next": "16.3.6",
     "otpauth": "^9.5.1",
     "postcss": "^8.5.23",
     "qrcode": "^1.5.4",
