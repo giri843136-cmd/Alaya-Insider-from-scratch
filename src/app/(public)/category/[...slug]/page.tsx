@@ -1,4 +1,5 @@
-import { notFound, redirect } from 'next/navigation';
+import { notFound, redirect, permanentRedirect } from 'next/navigation';
+import { lookupCategoryRedirect } from '@/lib/category-redirects';
 import Link from 'next/link';
 import { canonicalMeta, ogMeta } from '@/lib/seo';
 import { headers } from 'next/headers';
@@ -26,6 +27,23 @@ type ResolveResult =
   | { type: 'found'; category: any; parent: any | null }
   | null;
 
+/* ------------------------------------------------------------------ */
+/*  UNIT Y (owner ruling, 2026-09-28): the 301-debt map, paid.        */
+/*  The hand-audited table in src/lib/category-redirects.ts carries   */
+/*  every legacy URL the public web has seen that dies when the W     */
+/*  tree deploys (two-segment URLs under demoted mains, grandchild    */
+/*  flat URLs, the four demoted flat mains). The map is consulted     */
+/*  FIRST — before the resolver's flat-307 canonical rule — and each  */
+/*  entry answers with a PERMANENT redirect resolving in exactly one  */
+/*  hop to a live target. Chains are forbidden by construction and    */
+/*  verified by test. The catch-all NEVER invents a redirect for an   */
+/*  unknown slug: a URL not in the map gets the standard dead-end.    */
+/* ------------------------------------------------------------------ */
+function mapRedirectFor(slugs: string[]): string | undefined {
+  if (slugs.length > 2) return undefined; // the map is 1–2 segments deep by audit
+  return lookupCategoryRedirect('/category/' + slugs.join('/'));
+}
+
 function resolveCategory(slugs: string[]): ResolveResult {
   const db = getDb();
 
@@ -51,12 +69,29 @@ function resolveCategory(slugs: string[]): ResolveResult {
     return { type: 'found', category: child, parent };
   }
 
+  // UNIT Y (2026-09-28): three-segment paths resolve the grandchild chain
+  // main/sub/sub — the Y redirect map's targets are exactly these (every
+  // legacy grandchild URL lands on its true full path). A chain that does
+  // not exist 404s as usual — the resolver never invents a page.
+  if (slugs.length === 3) {
+    const main = db.prepare('SELECT * FROM categories WHERE slug = ? AND parent_id IS NULL').get(slugs[0]) as any;
+    if (!main) return null;
+    const mid = db.prepare('SELECT * FROM categories WHERE slug = ? AND parent_id = ?').get(slugs[1], main.id) as any;
+    if (!mid) return null;
+    const child = db.prepare('SELECT * FROM categories WHERE slug = ? AND parent_id = ?').get(slugs[2], mid.id) as any;
+    if (!child) return null;
+    return { type: 'found', category: child, parent: mid };
+  }
+
   return null;
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string[] }> }): Promise<Metadata> {
-  ensureDbReady();
   const { slug } = await params;
+  // UNIT Y: legacy URLs answer with the permanent redirect before anything else.
+  const mapped = mapRedirectFor(slug);
+  if (mapped) permanentRedirect(mapped);
+  ensureDbReady();
   const db = getDb();
   const resolved = resolveCategory(slug);
   if (!resolved || resolved.type === 'redirect') return { title: 'Category Not Found' };
@@ -89,6 +124,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 export default async function CategoryPage({ params }: { params: Promise<{ slug: string[] }> }) {
   ensureDbReady();
   const { slug } = await params;
+  // UNIT Y: legacy URLs answer with the permanent redirect before anything else.
+  const mapped = mapRedirectFor(slug);
+  if (mapped) permanentRedirect(mapped);
   const db = getDb();
 
   const resolved = resolveCategory(slug);

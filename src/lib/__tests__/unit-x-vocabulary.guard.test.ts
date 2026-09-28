@@ -48,6 +48,7 @@ jest.mock('next/headers', () => ({
 
 jest.mock('next/navigation', () => ({
   notFound: () => { throw new Error('NOT_FOUND'); },
+  permanentRedirect: (url: string) => { throw new Error('Y_PERM:' + url); },
   redirect: (url?: string) => { throw new Error('REDIRECT:' + (url || '')); },
   useRouter: () => ({ push: () => {}, replace: () => {}, refresh: () => {}, back: () => {} }),
   usePathname: () => '/',
@@ -191,27 +192,29 @@ describe('UNIT X', () => {
     });
   });
 
-  // ── X1b: demoted-main routing — stated, then coded nowhere ────────────
-  describe('X1b — demoted-main URLs: the resolver routes them; the dead legacy set is stated', () => {
-    test('/category/<ex-main> redirects to its hierarchical form under the replacement (pre-existing resolver rule)', async () => {
-      expect(await renderCategory(['home'])).toBe('REDIRECT:/category/home-kitchen/home');
-      expect(await renderCategory(['travel'])).toBe('REDIRECT:/category/luggage-bags/travel');
-      // flat sub URLs keep the same pre-existing rule — BUT the redirect
-      // target is the DIRECT parent, so subs of demoted mains redirect INTO
-      // the dead set (the sharpest item of the 301 debt, reported below):
-      expect(await renderCategory(['kitchen'])).toBe('REDIRECT:/category/home/kitchen');
+  // ── X1b: demoted-main routing — SUPERSEDED IN PART by Unit Y (owner ruling,
+  // 2026-09-28: "pay the 301 debt before the tree deploys"). The X ruling
+  // accepted the grandchild 404s; Y superseded that ruling with the 57-entry
+  // hand-audited 308 map (src/lib/category-redirects.ts) + the three-segment
+  // resolver branch. The dead-set pin below therefore now asserts that the
+  // legacy URLs answer with Y's PERMANENT redirect — a regression to 404 (Y
+  // map removed) or to the legacy tree (map stale) both fail this test.
+  describe('X1b — demoted-main routing (Unit Y supersession: the debt is PAID, not accepted)', () => {
+    test('/category/<ex-main> answers with Y\'s permanent 308 to its hierarchical form', async () => {
+      expect(await renderCategory(['home'])).toBe('Y_PERM:/category/home-kitchen/home');
+      expect(await renderCategory(['travel'])).toBe('Y_PERM:/category/luggage-bags/travel');
+      // grandchild flat URLs answer with the same 308 (was: REDIRECT into the dead set):
+      expect(await renderCategory(['kitchen'])).toBe('Y_PERM:/category/home-kitchen/home/kitchen');
     });
 
-    test('the legacy two-segment canonical URLs are NO LONGER ATTAINABLE (would 404) — the 301 debt, stated and pinned, coded nowhere', async () => {
-      const dead: string[] = [];
+    test('the legacy two-segment canonical URLs resolve ONLY via the Y map (never 404, never a chain)', async () => {
       for (const [main, sub] of DEAD_LEGACY_URLS) {
-        const html = await renderCategory([main, sub]);
-        if (html === 'NOT_FOUND') dead.push(`/category/${main}/${sub}`);
+        const r = await renderCategory([main, sub]);
+        expect(r.startsWith('Y_PERM:')).toBe(true);
       }
-      // every one of them is dead — if any resolves again, this list is stale
-      // and the ledger's 301-debt report must be revised:
-      expect(dead).toEqual(DEAD_LEGACY_URLS.map(([m, s]) => `/category/${m}/${s}`));
-      console.log('X1b REPORT — legacy URLs that cease to exist post-W (301 debt, stated not coded): ' + dead.join(' '));
+      // and the TARGETS are live three-segment pages:
+      expect(await renderCategory(['home-kitchen', 'home', 'kitchen'])).not.toMatch(/^(NOT_FOUND|Y_PERM|REDIRECT)/);
+      expect(await renderCategory(['luggage-bags', 'travel', 'luggage'])).not.toMatch(/^(NOT_FOUND|Y_PERM|REDIRECT)/);
     });
   });
 
@@ -230,13 +233,15 @@ describe('UNIT X', () => {
     });
 
     test('a POPULATED sub carries no robots restriction', async () => {
+      // UNIT Y note: skincare 308s to luxury-beauty now, so the populated-sub
+      // probe uses makeup (an unchanged beauty child) instead.
       db.prepare(
         `INSERT INTO products (id, name, slug, category_id, subcategory_id, status, created_at)
-         VALUES ('x-p-skincare', 'X Probe Skincare', 'x-probe-skincare',
+         VALUES ('x-p-makeup', 'X Probe Makeup', 'x-probe-makeup',
                  (SELECT id FROM categories WHERE slug = 'beauty'),
-                 (SELECT id FROM categories WHERE slug = 'skincare'), 'published', datetime('now'))`,
+                 (SELECT id FROM categories WHERE slug = 'makeup'), 'published', datetime('now'))`,
       ).run();
-      const meta = await categoryMeta(['beauty', 'skincare']);
+      const meta = await categoryMeta(['beauty', 'makeup']);
       expect(meta.robots).toBeUndefined();
     });
   });
