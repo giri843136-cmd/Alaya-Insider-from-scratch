@@ -84,7 +84,9 @@ const CANON: Array<[string, string]> = [
 // The four retired mains, with the parents W demoted them under (X1b):
 const DEMOTED: Array<[string, string]> = [
   ['home', 'home-kitchen'],
-  ['fashion', 'home-kitchen'],
+  // DEFECT #1 (owner veto, 2026-09-28): fashion belongs under clothing —
+  // the W-era home-kitchen landing was measured live and overruled.
+  ['fashion', 'clothing'],
   ['travel', 'luggage-bags'],
   ['lifestyle', 'sports-fitness-outdoors'],
 ];

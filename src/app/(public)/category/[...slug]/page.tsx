@@ -40,7 +40,11 @@ type ResolveResult =
 /*  unknown slug: a URL not in the map gets the standard dead-end.    */
 /* ------------------------------------------------------------------ */
 function mapRedirectFor(slugs: string[]): string | undefined {
-  if (slugs.length > 2) return undefined; // the map is 1–2 segments deep by audit
+  // DEFECT #1 (2026-09-28): the Y-era depth gate (">2 segments = miss") is
+  // retired — the audited map now reaches THREE segments (the relocation
+  // 308s for the defect-era /category/home-kitchen/fashion/* class, live-measured
+  // by the owner). The table is exact-match plain data: unknown paths simply
+  // miss and keep the standard dead-end. Consult-first semantics unchanged.
   return lookupCategoryRedirect('/category/' + slugs.join('/'));
 }
 

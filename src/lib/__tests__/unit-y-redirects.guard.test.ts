@@ -100,14 +100,17 @@ const MAP_EXPECTED: Array<[string, string]> = [
   ['/category/travel/packing', '/category/luggage-bags/travel/packing'],
   ['/category/travel/travel-tech', '/category/luggage-bags/travel-tech'],
   ['/category/travel/weekend-essentials', '/category/luggage-bags/travel/weekend-essentials'],
-  // ── (a1) fashion/* — shoes promoted to a main, bags re-parented under handbags ──
-  ['/category/fashion/dresses', '/category/home-kitchen/fashion/dresses'],
-  ['/category/fashion/tops', '/category/home-kitchen/fashion/tops'],
-  ['/category/fashion/co-ords', '/category/home-kitchen/fashion/co-ords'],
-  ['/category/fashion/workwear', '/category/home-kitchen/fashion/workwear'],
+  // ── (a1) fashion/* — shoes promoted to a main, bags re-parented under handbags.
+  // DEFECT #1 (owner veto, 2026-09-28): fashion belongs under CLOTHING —
+  // the Y-era home-kitchen/fashion/* targets were derived from the W tree
+  // the owner has now corrected; the mirror follows the corrected audit.
+  ['/category/fashion/dresses', '/category/clothing/fashion/dresses'],
+  ['/category/fashion/tops', '/category/clothing/fashion/tops'],
+  ['/category/fashion/co-ords', '/category/clothing/fashion/co-ords'],
+  ['/category/fashion/workwear', '/category/clothing/fashion/workwear'],
   ['/category/fashion/shoes', '/category/shoes'],
   ['/category/fashion/bags', '/category/handbags/bags'],
-  ['/category/fashion/accessories', '/category/home-kitchen/fashion/accessories'],
+  ['/category/fashion/accessories', '/category/clothing/fashion/accessories'],
   // ── (a2) beauty/skincare — the ONE beauty child that re-parented ──
   ['/category/beauty/skincare', '/category/luxury-beauty/skincare'],
   // ── (a1) lifestyle/* — fitness re-parented directly under the replacement ──
@@ -125,11 +128,11 @@ const MAP_EXPECTED: Array<[string, string]> = [
   ['/category/lighting', '/category/home-kitchen/home/lighting'],
   ['/category/living-room', '/category/home-kitchen/home/living-room'],
   ['/category/organization', '/category/home-kitchen/home/organization'],
-  ['/category/dresses', '/category/home-kitchen/fashion/dresses'],
-  ['/category/tops', '/category/home-kitchen/fashion/tops'],
-  ['/category/co-ords', '/category/home-kitchen/fashion/co-ords'],
-  ['/category/workwear', '/category/home-kitchen/fashion/workwear'],
-  ['/category/accessories', '/category/home-kitchen/fashion/accessories'],
+  ['/category/dresses', '/category/clothing/fashion/dresses'],
+  ['/category/tops', '/category/clothing/fashion/tops'],
+  ['/category/co-ords', '/category/clothing/fashion/co-ords'],
+  ['/category/workwear', '/category/clothing/fashion/workwear'],
+  ['/category/accessories', '/category/clothing/fashion/accessories'],
   ['/category/luggage', '/category/luggage-bags/travel/luggage'],
   ['/category/carry-on', '/category/luggage-bags/travel/carry-on'],
   ['/category/travel-bags', '/category/luggage-bags/travel/travel-bags'],
@@ -144,11 +147,28 @@ const MAP_EXPECTED: Array<[string, string]> = [
   ['/category/gifts', '/category/sports-fitness-outdoors/lifestyle/gifts'],
   ['/category/self-care', '/category/sports-fitness-outdoors/lifestyle/self-care'],
   ['/category/outdoor-living', '/category/sports-fitness-outdoors/lifestyle/outdoor-living'],
-  // ── (c) the four demoted flat mains (307 today, 308 under Y) ──
+  // ── (c) the four demoted flat mains (307 today, 308 under Y); fashion's
+  // canonical path followed its DEFECT #1 re-parenting ──
   ['/category/home', '/category/home-kitchen/home'],
-  ['/category/fashion', '/category/home-kitchen/fashion'],
+  ['/category/fashion', '/category/clothing/fashion'],
   ['/category/travel', '/category/luggage-bags/travel'],
   ['/category/lifestyle', '/category/sports-fitness-outdoors/lifestyle'],
+];
+
+/**
+ * DEFECT #1 — the relocation 308s (the defect-era URL class the owner
+ * measured live: /category/home-kitchen/fashion rendered the old Fashion
+ * main's copy). After the re-parenting these would die without entries of
+ * their own; the module appends this set to the one audited table. Mirrored
+ * here so the drift-pin covers the combined table.
+ */
+const RELOCATION_EXPECTED: Array<[string, string]> = [
+  ['/category/home-kitchen/fashion', '/category/clothing/fashion'],
+  ['/category/home-kitchen/fashion/dresses', '/category/clothing/fashion/dresses'],
+  ['/category/home-kitchen/fashion/tops', '/category/clothing/fashion/tops'],
+  ['/category/home-kitchen/fashion/co-ords', '/category/clothing/fashion/co-ords'],
+  ['/category/home-kitchen/fashion/workwear', '/category/clothing/fashion/workwear'],
+  ['/category/home-kitchen/fashion/accessories', '/category/clothing/fashion/accessories'],
 ];
 
 // Flat sub URLs that 307 today and MUST KEEP 307ing (their direct parent is
@@ -199,14 +219,15 @@ describe('UNIT Y', () => {
   });
 
   describe('Y2 — the map exists, is hand-audited, and did not drift', () => {
-    test('the module exports exactly the audited 41-entry table', async () => {
-      const { CATEGORY_REDIRECTS } = await import('@/lib/category-redirects');
+    test('the module exports exactly the audited tables (main map + the DEFECT #1 relocation set)', async () => {
+      const { CATEGORY_REDIRECTS, RELOCATION_308S } = await import('@/lib/category-redirects');
       expect(CATEGORY_REDIRECTS).toEqual(MAP_EXPECTED);
+      expect(RELOCATION_308S).toEqual(RELOCATION_EXPECTED);
     });
 
     test('NO entry chains: no target is itself a map key, an ex-main flat URL, or a placeholder', async () => {
-      const { CATEGORY_REDIRECTS } = await import('@/lib/category-redirects');
-      const keys = new Set(CATEGORY_REDIRECTS.map(([k]) => k));
+      const { CATEGORY_REDIRECTS, RELOCATION_308S } = await import('@/lib/category-redirects');
+      const keys = new Set([...CATEGORY_REDIRECTS, ...RELOCATION_308S].map(([k]) => k));
       const exMainFlats = new Set(['/category/home', '/category/fashion', '/category/travel', '/category/lifestyle']);
       const chains: string[] = [];
       for (const [from, to] of CATEGORY_REDIRECTS) {

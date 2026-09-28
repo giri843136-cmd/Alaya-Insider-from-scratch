@@ -68,10 +68,19 @@ const TARGET_MAINS: Array<{ name: string; slug: string }> = [
   { name: 'Lawn & Garden', slug: 'lawn-garden' },
 ];
 
-/** Retired mains demote under their replacement (rows and names survive). */
+/**
+ * Retired mains demote under their replacement (rows and names survive).
+ * DEFECT #1 (owner veto, 2026-09-28, live-confirmed at 37b20e5): W originally
+ * landed fashion under home-kitchen; the owner measured
+ * /category/home-kitchen/fashion rendering the old Fashion main's copy and
+ * ruled "fashion belongs under clothing (its replacement main); home
+ * correctly under home-kitchen." The vetoed half is re-pointed here — the
+ * same value-guarded, idempotent reconciliation relocates the row on every
+ * boot; the row, its name, its slug and its copy are never touched.
+ */
 const RETIRED_MAINS: Array<{ slug: string; under: string }> = [
   { slug: 'home', under: 'home-kitchen' },
-  { slug: 'fashion', under: 'home-kitchen' },
+  { slug: 'fashion', under: 'clothing' },
   { slug: 'travel', under: 'luggage-bags' },
   { slug: 'lifestyle', under: 'sports-fitness-outdoors' },
 ];

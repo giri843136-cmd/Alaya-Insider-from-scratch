@@ -49,14 +49,17 @@ export const CATEGORY_REDIRECTS: Array<[string, string]> = [
   // under sports-fitness-outdoors) - its canonical path is TWO segments:
   ['/category/travel/travel-tech', '/category/luggage-bags/travel-tech'],
   ['/category/travel/weekend-essentials', '/category/luggage-bags/travel/weekend-essentials'],
-  // (a1) fashion/* - shoes promoted to a main, bags re-parented under handbags
-  ['/category/fashion/dresses', '/category/home-kitchen/fashion/dresses'],
-  ['/category/fashion/tops', '/category/home-kitchen/fashion/tops'],
-  ['/category/fashion/co-ords', '/category/home-kitchen/fashion/co-ords'],
-  ['/category/fashion/workwear', '/category/home-kitchen/fashion/workwear'],
+  // (a1) fashion/* - shoes promoted to a main, bags re-parented under handbags.
+  // DEFECT #1 (owner veto, 2026-09-28): fashion belongs under CLOTHING, not
+  // home-kitchen — every fashion-class target below retargets to the
+  // clothing path (supersedes the Y-era home-kitchen/fashion/* targets).
+  ['/category/fashion/dresses', '/category/clothing/fashion/dresses'],
+  ['/category/fashion/tops', '/category/clothing/fashion/tops'],
+  ['/category/fashion/co-ords', '/category/clothing/fashion/co-ords'],
+  ['/category/fashion/workwear', '/category/clothing/fashion/workwear'],
   ['/category/fashion/shoes', '/category/shoes'],
   ['/category/fashion/bags', '/category/handbags/bags'],
-  ['/category/fashion/accessories', '/category/home-kitchen/fashion/accessories'],
+  ['/category/fashion/accessories', '/category/clothing/fashion/accessories'],
   // (a2) beauty/skincare - the ONE beauty child that re-parented
   ['/category/beauty/skincare', '/category/luxury-beauty/skincare'],
   // (a1) lifestyle/* - fitness re-parented directly under the replacement
@@ -74,11 +77,11 @@ export const CATEGORY_REDIRECTS: Array<[string, string]> = [
   ['/category/lighting', '/category/home-kitchen/home/lighting'],
   ['/category/living-room', '/category/home-kitchen/home/living-room'],
   ['/category/organization', '/category/home-kitchen/home/organization'],
-  ['/category/dresses', '/category/home-kitchen/fashion/dresses'],
-  ['/category/tops', '/category/home-kitchen/fashion/tops'],
-  ['/category/co-ords', '/category/home-kitchen/fashion/co-ords'],
-  ['/category/workwear', '/category/home-kitchen/fashion/workwear'],
-  ['/category/accessories', '/category/home-kitchen/fashion/accessories'],
+  ['/category/dresses', '/category/clothing/fashion/dresses'],
+  ['/category/tops', '/category/clothing/fashion/tops'],
+  ['/category/co-ords', '/category/clothing/fashion/co-ords'],
+  ['/category/workwear', '/category/clothing/fashion/workwear'],
+  ['/category/accessories', '/category/clothing/fashion/accessories'],
   ['/category/luggage', '/category/luggage-bags/travel/luggage'],
   ['/category/carry-on', '/category/luggage-bags/travel/carry-on'],
   ['/category/travel-bags', '/category/luggage-bags/travel/travel-bags'],
@@ -93,16 +96,40 @@ export const CATEGORY_REDIRECTS: Array<[string, string]> = [
   ['/category/gifts', '/category/sports-fitness-outdoors/lifestyle/gifts'],
   ['/category/self-care', '/category/sports-fitness-outdoors/lifestyle/self-care'],
   ['/category/outdoor-living', '/category/sports-fitness-outdoors/lifestyle/outdoor-living'],
-  // (c) the four demoted flat mains (307 today, permanent 308 under Y)
+  // (c) the four demoted flat mains (307 today, permanent 308 under Y).
+  // DEFECT #1: fashion's canonical path followed its re-parenting.
   ['/category/home', '/category/home-kitchen/home'],
-  ['/category/fashion', '/category/home-kitchen/fashion'],
+  ['/category/fashion', '/category/clothing/fashion'],
   ['/category/travel', '/category/luggage-bags/travel'],
   ['/category/lifestyle', '/category/sports-fitness-outdoors/lifestyle'],
 ];
 
-/** ONE lookup, no allocation on miss. */
+/**
+ * DEFECT #1 — RELOCATION 308s (owner veto, 2026-09-28). The W demotion put
+ * fashion under home-kitchen and the defect-era URL class
+ * /category/home-kitchen/fashion(/sub) rendered 200 on prod — the owner
+ * MEASURED /category/home-kitchen/fashion live at 37b20e5. After the
+ * re-parenting that class would die without entries of its own, so the
+ * relocation set is appended to the one audited table: the URLs the web has
+ * actually seen answer 308 in EXACTLY ONE hop to the corrected clothing
+ * paths. Same rules as the main table: plain data, 308, live 200 targets,
+ * no chains — re-proven by test on the combined set.
+ */
+export const RELOCATION_308S: Array<[string, string]> = [
+  ['/category/home-kitchen/fashion', '/category/clothing/fashion'],
+  ['/category/home-kitchen/fashion/dresses', '/category/clothing/fashion/dresses'],
+  ['/category/home-kitchen/fashion/tops', '/category/clothing/fashion/tops'],
+  ['/category/home-kitchen/fashion/co-ords', '/category/clothing/fashion/co-ords'],
+  ['/category/home-kitchen/fashion/workwear', '/category/clothing/fashion/workwear'],
+  ['/category/home-kitchen/fashion/accessories', '/category/clothing/fashion/accessories'],
+];
+
+/** ONE lookup over the combined table (main map + relocation set). */
 export function lookupCategoryRedirect(pathname: string): string | undefined {
   for (const [from, to] of CATEGORY_REDIRECTS) {
+    if (from === pathname) return to;
+  }
+  for (const [from, to] of RELOCATION_308S) {
     if (from === pathname) return to;
   }
   return undefined;

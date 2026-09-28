@@ -66,10 +66,14 @@ const TARGET: Array<{ name: string; slug: string }> = [
   { name: 'Lawn & Garden', slug: 'lawn-garden' },
 ];
 
-// The owner's demotion list + content-based landings (ruled, not invented):
+// The owner's demotion list + content-based landings (ruled, not invented).
+// DEFECT #1 (owner veto, 2026-09-28, live-confirmed): fashion landed under
+// home-kitchen at W; the owner measured the wrong landing live and ruled
+// "fashion belongs under clothing (its replacement main); home correctly
+// under home-kitchen" — the fixture mirrors the CORRECTED landing.
 const RETIRED_MAINS: Array<{ slug: string; parent: string }> = [
   { slug: 'home', parent: 'home-kitchen' },
-  { slug: 'fashion', parent: 'home-kitchen' },
+  { slug: 'fashion', parent: 'clothing' },
   { slug: 'travel', parent: 'luggage-bags' },
   { slug: 'lifestyle', parent: 'sports-fitness-outdoors' },
 ];
