@@ -38,7 +38,12 @@ describe('deploy fingerprint (build marker)', () => {
     const pkg = JSON.parse(
       fs.readFileSync(path.join(process.cwd(), 'package.json'), 'utf8'),
     );
-    expect(pkg.scripts.build).toBe('next build && node scripts/write-build-marker.mjs');
+    // UNIT Z2b (2026-09-28): --webpack appended — the host build died
+    // deterministically at Turbopack's first child-process spawn
+    // (evaluate_webpack_loader); webpack evaluates loaders in-process/threads,
+    // removing that path entirely. The pin's intent is UNCHANGED: the marker
+    // script chains after EVERY build, whatever the bundler.
+    expect(pkg.scripts.build).toBe('next build --webpack && node scripts/write-build-marker.mjs');
     expect(fs.existsSync(path.join(process.cwd(), 'scripts', 'write-build-marker.mjs'))).toBe(true);
 
     // Real-output assertion: if the repo has ever been built on this machine,

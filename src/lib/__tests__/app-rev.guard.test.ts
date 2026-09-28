@@ -62,7 +62,9 @@ function initRepo(): string {
 describe('x-app-rev is build-derived (no hand counter)', () => {
   it('writer exists and chains after every build', () => {
     const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-    expect(pkg.scripts.build).toBe('next build && node scripts/write-build-marker.mjs');
+    // UNIT Z2b (2026-09-28): --webpack appended (host spawn-death bypass);
+    // the pin's intent — marker chained after EVERY build — is unchanged.
+    expect(pkg.scripts.build).toBe('next build --webpack && node scripts/write-build-marker.mjs');
     expect(fs.existsSync(WRITER)).toBe(true);
   });
 
