@@ -6,6 +6,9 @@ import ProductPicker from '@/components/admin/ProductPicker';
 import { useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import slugify from 'slugify';
+// UNIT AC3 (owner ruling, 2026-09-28): the soft-flag banner — advisory only,
+// the save always succeeds; claimFlags arrives in the POST answer.
+import { ClaimFlagBanner, type ClaimFlag } from '@/lib/claim-flag';
 
 // Editorial article categories (no dedicated articles-categories table).
 const ARTICLE_CATEGORIES = [
@@ -29,6 +32,8 @@ export default function NewArticle() {
   const { error: showError } = useToast();
   const router = useRouter();
   const contentRef = useRef<HTMLTextAreaElement | null>(null);
+  // UNIT AC3: advisory flags from the last save (null until the first save).
+  const [claimFlags, setClaimFlags] = useState<ClaimFlag[] | null>(null);
 
   // P9: explicit marker insertion at the author's cursor — never inferred.
   const insertMarker = (slug: string) => {
@@ -50,10 +55,13 @@ export default function NewArticle() {
     setSaving(true);
     const slug = form.slug || slugify(form.title, { lower: true, strict: true });
     try {
-      await writeAdmin('/api/admin/articles', {
+      const data = await writeAdmin('/api/admin/articles', {
         method: 'POST',
         body: JSON.stringify({ ...form, slug }),
       });
+      // UNIT AC3: capture the advisory flags (save already succeeded) so the
+      // banner is visible if navigation back to the list is interrupted.
+      setClaimFlags(Array.isArray(data?.claimFlags) ? data.claimFlags : []);
       router.push('/admin/articles');
     } catch (e: any) {
       const msg = e instanceof AdminWriteError ? e.error : (e?.message || 'Save failed');
@@ -64,6 +72,8 @@ export default function NewArticle() {
 
   return (
     <div>
+      {/* UNIT AC3: amber advisory — renders nothing until a save returns flags. */}
+      {claimFlags && <ClaimFlagBanner flags={claimFlags} />}
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-xl font-semibold text-gray-800">New Article</h1>
         <div className="flex gap-2">

@@ -2,6 +2,7 @@ import getDb from './db';
 import bcryptjs from 'bcryptjs';
 import { v4 as uuid } from 'uuid';
 import { applyCategoryTaxonomy } from './category-taxonomy';
+import { refreshHeroSlideCtas } from './hero-slide-ctas';
 
 export function initializeDatabase() {
   const db = getDb();
@@ -348,6 +349,12 @@ export function initializeDatabase() {
   // implementation lives in category-taxonomy.ts.
   applyCategoryTaxonomy(db);
 
+  // UNIT AC1 (owner ruling 2026-09-28): the hero CTA repoint, target-only,
+  // value-guarded — prod rows predate the ruled targets and INSERT OR
+  // IGNORE never updates an existing row. The refresh moves ONLY
+  // primary_cta_url where eyebrow AND the exact legacy URL both match.
+  refreshHeroSlideCtas(db);
+
   return db;
 }
 
@@ -489,8 +496,11 @@ export function seedHeroSlides() {
   const slides = [
     { eyebrow: 'CURATED THIS SEASON', headline: 'Everyday Finds, Better Chosen', description: 'Discover useful pieces for work, home and everything in between.', primary_cta_label: 'Explore the Collection', primary_cta_url: '/products', secondary_cta_label: 'Browse New Finds', secondary_cta_url: '/collections', bg: '#f0eff5', layout: 'text-left' },
     { eyebrow: 'STYLE EDIT', headline: 'Easy Pieces Worth Repeating', description: 'Practical fashion picks designed for everyday wardrobes.', primary_cta_label: 'Explore Fashion', primary_cta_url: '/category/fashion', secondary_cta_label: '', secondary_cta_url: '', bg: '#f5f0eb', layout: 'text-left' },
-    { eyebrow: 'HOME EDIT', headline: 'Small Changes. A Better Home.', description: 'Thoughtful upgrades for spaces that feel more like you.', primary_cta_label: 'Explore Home', primary_cta_url: '/category/home', secondary_cta_label: '', secondary_cta_url: '', bg: '#eef2eb', layout: 'text-left' },
-    { eyebrow: 'TRAVEL EDIT', headline: 'Pack Better. Travel Lighter.', description: 'Smart essentials for weekends away and longer journeys.', primary_cta_label: 'Explore Travel', primary_cta_url: '/category/travel', secondary_cta_label: '', secondary_cta_url: '', bg: '#ebe9f0', layout: 'text-left' },
+    // UNIT AC1 (owner ruling 2026-09-28): CTAs repointed TARGET-ONLY to the
+    // ruled mains (headline/description/label untouched) — /category/home
+    // and /category/travel are demoted children under the target taxonomy.
+    { eyebrow: 'HOME EDIT', headline: 'Small Changes. A Better Home.', description: 'Thoughtful upgrades for spaces that feel more like you.', primary_cta_label: 'Explore Home', primary_cta_url: '/category/home-kitchen', secondary_cta_label: '', secondary_cta_url: '', bg: '#eef2eb', layout: 'text-left' },
+    { eyebrow: 'TRAVEL EDIT', headline: 'Pack Better. Travel Lighter.', description: 'Smart essentials for weekends away and longer journeys.', primary_cta_label: 'Explore Travel', primary_cta_url: '/category/luggage-bags', secondary_cta_label: '', secondary_cta_url: '', bg: '#ebe9f0', layout: 'text-left' },
     { eyebrow: 'BEAUTY PICKS', headline: 'Simple Additions, Better Routines', description: 'Curated beauty essentials worth making room for.', primary_cta_label: 'Explore Beauty', primary_cta_url: '/category/beauty', secondary_cta_label: '', secondary_cta_url: '', bg: '#f5eeee', layout: 'text-left' },
     { eyebrow: 'SMART LIVING', headline: 'Useful Tech Without the Noise', description: 'Practical gadgets and everyday upgrades selected with purpose.', primary_cta_label: 'Explore Tech', primary_cta_url: '/category/electronics', secondary_cta_label: '', secondary_cta_url: '', bg: '#edf0f5', layout: 'text-left' },
   ];

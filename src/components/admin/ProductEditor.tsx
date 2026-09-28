@@ -6,6 +6,11 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import slugify from 'slugify';
 import { ProvenanceBanner, IMAGE_SOURCES, IMAGE_SOURCE_LABELS } from '@/lib/image-provenance';
+// UNIT AC3 (owner ruling, 2026-09-28): the soft-flag banner. The save always
+// succeeds; the API answers claimFlags (stored claim sentences lacking basis)
+// and the editor surfaces them as an amber advisory — naming field + sentence,
+// nothing blocked, nothing rewritten.
+import { ClaimFlagBanner, type ClaimFlag } from '@/lib/claim-flag';
 
 interface Props {
   productId?: string;
@@ -87,6 +92,8 @@ export default function ProductEditor({ productId }: Props) {
 
   // Failure surfaces — persistent until dismissed (step 4 ruling):
   const showToastError = (msg: string) => showError(msg);
+  // UNIT AC3: advisory flags from the last save (null until the first save).
+  const [claimFlags, setClaimFlags] = useState<ClaimFlag[] | null>(null);
 
   const handleSave = async (overrideStatus?: string) => {
     if (!form.name) { showToastError('Product name is required'); return; }
@@ -101,6 +108,9 @@ export default function ProductEditor({ productId }: Props) {
       const method = productId ? 'PUT' : 'POST';
       const data = await writeAdmin(url, { method, body: JSON.stringify(body) });
 
+      // UNIT AC3: capture the advisory flags (save already succeeded — the
+      // banner is informational and never gates this flow).
+      setClaimFlags(Array.isArray(data?.claimFlags) ? data.claimFlags : []);
       setForm(f => ({ ...f, status }));
       if (status === 'published' && form.status !== 'published') {
         showSuccess('Product published ✓');
@@ -199,6 +209,9 @@ export default function ProductEditor({ productId }: Props) {
 
   return (
     <div>
+      {/* UNIT AC3: amber advisory for stored claim sentences lacking basis —
+          renders nothing until a save returns flags. */}
+      {claimFlags && <ClaimFlagBanner flags={claimFlags} />}
 
       {/* Publishing header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-6 gap-4">

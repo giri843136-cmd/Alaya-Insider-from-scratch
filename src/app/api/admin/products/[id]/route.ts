@@ -4,6 +4,7 @@ import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
 import { v4 as uuid } from 'uuid';
 import { normalizeImageSource } from '@/lib/image-provenance';
+import { scanStoredClaims } from '@/lib/claim-flag';
 import {
   validateProductDraft,
   validateProductPublish,
@@ -205,6 +206,11 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 
     db.prepare(sql).run(...Object.values(fields), id);
 
+    // UNIT AC3 (V3c, owner ruling 2026-09-28): the SOFT-FLAG scan on the
+    // MERGED row — stored claim language without basis is ANSWERED
+    // (200 + claimFlags), never blocked, never rewritten.
+    const claimFlags = scanStoredClaims(fields);
+
     // Log status change specifically
     const action = newStatus !== existing.status
       ? (newStatus === 'published' ? 'published' : newStatus === 'archived' ? 'archived' : 'updated')
@@ -215,7 +221,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     db.prepare('INSERT INTO activity_logs (id, user_id, action, entity_type, entity_id, details) VALUES (?, ?, ?, ?, ?, ?)')
       .run(uuid(), user.id, action, 'product', id, details);
 
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true, claimFlags });
   } catch (e: any) {
     console.error('Product update error:', e);
     return NextResponse.json({ error: 'Failed to update product' }, { status: 500 });

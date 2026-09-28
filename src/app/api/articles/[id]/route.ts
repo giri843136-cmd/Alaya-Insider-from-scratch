@@ -3,6 +3,7 @@ import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
 import { validateArticleClaims } from '@/lib/seo';
+import { scanStoredClaims } from '@/lib/claim-flag';
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   ensureDbReady();
@@ -110,7 +111,10 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     data.reviewer_date||'', data.verdict||'',
     data.status||'draft', id);
 
-  return NextResponse.json({ success: true });
+  // UNIT AC3 (V3c, owner ruling 2026-09-28): the SOFT-FLAG scan on stored
+  // article text — answered (200 + claimFlags), never blocked, never rewritten.
+  const claimFlags = scanStoredClaims(data, { kind: 'article' });
+  return NextResponse.json({ success: true, claimFlags });
 }
 
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {

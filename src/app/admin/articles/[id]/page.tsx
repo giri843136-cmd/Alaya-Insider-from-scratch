@@ -5,6 +5,9 @@ import ProductPicker from '@/components/admin/ProductPicker';
 
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
+// UNIT AC3 (owner ruling, 2026-09-28): the soft-flag banner — advisory only,
+// the save always succeeds; claimFlags arrives in the PUT answer.
+import { ClaimFlagBanner, type ClaimFlag } from '@/lib/claim-flag';
 
 export default function EditArticle() {
   const { id } = useParams();
@@ -13,6 +16,8 @@ export default function EditArticle() {
   const [saving, setSaving] = useState(false);
   // Step 4: quiet auto-dismissing success; persistent-until-dismissed failure.
   const { success: showSuccess, error: showError } = useToast();
+  // UNIT AC3: advisory flags from the last save (null until the first save).
+  const [claimFlags, setClaimFlags] = useState<ClaimFlag[] | null>(null);
   const contentRef = useRef<HTMLTextAreaElement | null>(null);
 
   useEffect(() => {
@@ -53,9 +58,11 @@ export default function EditArticle() {
     if (!form) return;
     setSaving(true);
     try {
-      await writeAdmin(`/api/admin/articles/${id}`, {
+      const data = await writeAdmin(`/api/admin/articles/${id}`, {
         method: 'PUT', body: JSON.stringify(form),
       });
+      // UNIT AC3: capture the advisory flags (save already succeeded).
+      setClaimFlags(Array.isArray(data?.claimFlags) ? data.claimFlags : []);
       showSuccess('Saved');
     } catch (e: any) {
       const msg = e instanceof AdminWriteError ? e.error : (e?.message || 'Save failed');
@@ -68,6 +75,8 @@ export default function EditArticle() {
 
   return (
     <div>
+      {/* UNIT AC3: amber advisory — renders nothing until a save returns flags. */}
+      {claimFlags && <ClaimFlagBanner flags={claimFlags} />}
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-xl font-semibold text-gray-800">Edit Article</h1>
         <div className="flex gap-2">

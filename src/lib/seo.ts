@@ -128,7 +128,9 @@ export function hasJudgmentBasis(row: {
  * today (TASK 15 content plan is the path; until schema+data exist, the app
  * never emits them).
  */
-const EXPERIENTIAL_RE = new RegExp(
+// UNIT AC3 (owner ruling, 2026-09-28): exported for the V3c soft-flag scan
+// (src/lib/claim-flag.ts) — SAME patterns, no second regex list anywhere.
+export const EXPERIENTIAL_RE = new RegExp(
   [
     'honest\\s+review',
     'honest\\s+verdict',
@@ -162,7 +164,8 @@ const EXPERIENTIAL_RE = new RegExp(
 );
 
 /** Judgment claims: stripped ONLY when the row lacks opinion basis. */
-const JUDGMENT_RE = /(worth\s+it\??|buy-it-for-life|\bbest\b|\bultimate\b|top\s+pick|editor'?s\s+choice)/i;
+// UNIT AC3: exported for the V3c soft-flag scan (same shared list rule).
+export const JUDGMENT_RE = /(worth\s+it\??|buy-it-for-life|\bbest\b|\bultimate\b|top\s+pick|editor'?s\s+choice)/i;
 
 /**
  * UNIT V1 (owner ruling, 2026-09-26): titles follow the basis rule — the

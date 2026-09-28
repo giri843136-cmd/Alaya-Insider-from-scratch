@@ -165,11 +165,19 @@ describe('UNIT O2: the hero reads the same promotion predicate', () => {
     ).toBe('');
     // UNIT W (2026-09-28): /category/home is a DEMOTED CHILD (under the
     // Home & Kitchen target main) — the promotion predicate is mains-only,
-    // so HOME EDIT is gated out exactly like STYLE EDIT. The sliding
-    // replacement mains promote instead; the owner repoints the slide CTAs
-    // in the admin (agent never edits slide copy).
-    expect(gated.some((s) => s.eyebrow === 'HOME EDIT')).toBe(false); // /category/home no longer a main
-    expect(gated.some((s) => s.eyebrow === 'TRAVEL EDIT')).toBe(false); // /category/travel no longer a main
+    // so HOME EDIT was gated out exactly like STYLE EDIT. UNIT AC1 (owner
+    // ruling, 2026-09-28) executes that repoint as a target-only boot-path
+    // refresh: HOME EDIT → /category/home-kitchen, TRAVEL EDIT →
+    // /category/luggage-bags. Both slides pass the gate again (their target
+    // mains are populated); copy untouched. STYLE EDIT is still refused —
+    // /category/fashion stays empty (the gate remains the single authority).
+    const homeEdit = gated.find((s) => s.eyebrow === 'HOME EDIT');
+    const travelEdit = gated.find((s) => s.eyebrow === 'TRAVEL EDIT');
+    expect(homeEdit).toBeTruthy(); // AC1: the slide renders again
+    expect(travelEdit).toBeTruthy();
+    expect(homeEdit!.primary_cta_url).toBe('/category/home-kitchen'); // AC1 repoint
+    expect(travelEdit!.primary_cta_url).toBe('/category/luggage-bags'); // AC1 repoint
+    expect(gated.some((s) => s.eyebrow === 'STYLE EDIT')).toBe(false); // /category/fashion still empty
     expect(gated.some((s) => s.eyebrow === 'BEAUTY PICKS')).toBe(true); // /category/beauty IS a target main
     expect(gated.some((s) => s.eyebrow === 'SMART LIVING')).toBe(true); // /category/electronics IS a target main
   });

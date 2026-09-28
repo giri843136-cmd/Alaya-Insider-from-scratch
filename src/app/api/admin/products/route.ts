@@ -12,6 +12,7 @@ import {
   validateProductPublish,
   validateReferences,
 } from '@/lib/product-write-validation';
+import { scanStoredClaims } from '@/lib/claim-flag';
 
 /**
  * WAVE 0.5 (2026-09-19): authenticated product CREATE for the admin editor.
@@ -62,6 +63,12 @@ export async function POST(req: NextRequest) {
         );
       }
     }
+
+    // UNIT AC3 (V3c, owner ruling 2026-09-28): the SOFT-FLAG scan — stored
+    // claim language without basis is ANSWERED (200 + flags), never blocked,
+    // never rewritten. The editor renders the amber flag naming field +
+    // sentence; the owner rewords in their own time.
+    const claimFlags = scanStoredClaims(data);
 
     const name = String(data.name).trim();
     const id = uuid();
@@ -148,7 +155,7 @@ export async function POST(req: NextRequest) {
     db.prepare('INSERT INTO activity_logs (id, user_id, action, entity_type, entity_id, details) VALUES (?, ?, ?, ?, ?, ?)')
       .run(uuid(), user.id, 'created', 'product', id, `Product "${name}" created`);
 
-    const res = NextResponse.json({ id, slug }, { status: 201 });
+    const res = NextResponse.json({ id, slug, claimFlags }, { status: 201 });
     res.headers.set('Cache-Control', 'no-store');
     return res;
   } catch (e: any) {

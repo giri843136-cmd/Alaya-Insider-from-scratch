@@ -29,9 +29,19 @@ async function getHomeData() {
   const sMap: Record<string, any> = {};
   sections.forEach(s => { sMap[s.section_key] = { ...s, content: JSON.parse(s.content || '{}') }; });
 
-  // Single query: featured main categories + all their subcategories
-  const allCats = db.prepare(`SELECT c.id, c.name, c.slug, c.description, c.image, c.parent_id, c.sort_order FROM categories c WHERE (c.parent_id IS NULL AND c.is_featured = 1) OR c.parent_id IS NOT NULL ORDER BY c.sort_order`).all() as any[];
-  const mainCats = allCats.filter(c => !c.parent_id).slice(0, 6);
+  // UNIT AC2 (owner ruling, 2026-09-28): is_featured is ORDERING-ONLY on this
+  // surface. Admission = every parentless main (the predicate-qualified set);
+  // the flag then orders that set (featured mains first, sort_order within
+  // each tier) and may never admit or withhold a row. attachPromotable (the
+  // UNIT L predicate) strips empties at render, and the 6-tile display cap is
+  // applied AFTER stripping so an empty main can never consume a tile slot a
+  // populated main earned. (Before this unit the WHERE admitted featured
+  // mains only — the flag was an ADMISSION gate and withheld populated but
+  // unfeatured mains; pinned otherwise by unit-ac-rulings.guard.test.ts.)
+  const allCats = db.prepare(`SELECT c.id, c.name, c.slug, c.description, c.image, c.parent_id, c.is_featured, c.sort_order FROM categories c ORDER BY c.sort_order`).all() as any[];
+  const mainCats = allCats
+    .filter((c: any) => !c.parent_id)
+    .sort((a: any, b: any) => (b.is_featured || 0) - (a.is_featured || 0) || a.sort_order - b.sort_order);
   const subsByParent = new Map<string, any[]>();
   allCats.filter(c => c.parent_id).forEach((s: any) => {
     const arr = subsByParent.get(s.parent_id) || [];
@@ -43,7 +53,7 @@ async function getHomeData() {
   // published product (direct or via children), and an empty child link is
   // dropped from promoted tiles. Auto-reveal: the next request after the first
   // product lands re-renders the tile with no further work.
-  const featuredCats = attachPromotable(mainCats.map((c: any) => ({ ...c, children: subsByParent.get(c.id) || [] })));
+  const featuredCats = attachPromotable(mainCats.map((c: any) => ({ ...c, children: subsByParent.get(c.id) || [] }))).slice(0, 6);
   const trending = db.prepare(`SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id WHERE p.is_trending = 1 AND p.status = 'published' AND p.deleted_at IS NULL ORDER BY p.created_at DESC LIMIT 8`).all();
   const editorsPicks = db.prepare(`SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id WHERE p.is_editors_pick = 1 AND p.status = 'published' AND p.deleted_at IS NULL ORDER BY p.created_at DESC LIMIT 4`).all();
   const popular = db.prepare(`SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id WHERE p.status = 'published' AND p.deleted_at IS NULL ORDER BY p.click_count DESC LIMIT 4`).all();
