@@ -96,9 +96,14 @@ Associates account is approved:
 Admin → **Import CSV** (`/admin/import`) pastes a CSV and creates products as
 **drafts** (safe default — review in Admin → Products before publishing).
 
-Required columns: `name`, `category` (created if missing). Optional columns:
+Required columns: `name`, `category` (must ALREADY exist — unknown
+categories are refused, never auto-created; see IMPORT-MAPPING.md for the
+category map, incl. the furniture-rows rule and the ampersand-name caveat).
+Optional columns:
 `brand`, `short_description`, `why_we_recommend`, `best_for`, `pros`,
-`cons`, `tags`, `buying_advice`, `primary_image` (URL), `india_asin`,
+`cons`, `tags`, `buying_advice`, `primary_image` (URL), `image_source`
+(`owner-photographed` | `owner-generated` | `supplier-permissioned` — anything
+else normalizes to unverified), `india_asin`,
 `us_asin`, `current_price`, `currency`, `rating`, `review_count`, `status`
 (`draft`|`published`), `seo_title`, `seo_description`. Pros/cons/tags are
 pipe (`|`) separated. `india_asin` / `us_asin` build the tagged

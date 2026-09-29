@@ -1,6 +1,7 @@
 'use client';
 import { adminFetch, writeAdmin, AdminWriteError } from '@/lib/admin-auth-context';
 import { useToast } from '@/components/admin/ToastProvider';
+import { ProvenanceBanner, IMAGE_SOURCES, IMAGE_SOURCE_LABELS } from '@/lib/image-provenance';
 import { useState, useEffect, useCallback } from 'react';
 import slugify from 'slugify';
 
@@ -10,6 +11,7 @@ interface Category {
   slug: string;
   description: string;
   image: string;
+  image_source: string;
   parent_id: string | null;
   parent_name: string | null;
   sort_order: number;
@@ -187,6 +189,9 @@ export default function AdminCategories() {
         <div className="fixed inset-0 bg-black/30 z-50 flex items-center justify-center p-4 overflow-y-auto">
           <div className="bg-white rounded-lg p-6 w-full max-w-lg my-8">
             <h2 className="text-lg font-semibold mb-4">{editing.id ? 'Edit' : 'New'} Category</h2>
+            {/* UNIT AG: provenance is visible at the top of the editor — the
+                same standing contract as the product editor (Unit J). */}
+            <ProvenanceBanner imageSource={editing.image_source || ''} hasImage={!!editing.image} />
             <div className="space-y-4">
               {/* Name */}
               <div>
@@ -247,6 +252,23 @@ export default function AdminCategories() {
                   <input type="text" value={editing.image || ''} onChange={e => setEditing({ ...editing, image: e.target.value })}
                     placeholder="Or paste image URL" className="flex-1 px-3 py-1.5 border border-gray-200 rounded-md text-xs focus:outline-none focus:border-accent" />
                 </div>
+              </div>
+
+              {/* Image provenance — UNIT AG. The ONE lawful-value list is the
+                  exported constant (no hand-typed options); '' = UNVERIFIED. */}
+              <div>
+                <label className="text-sm font-medium text-gray-700 mb-2 block">Image provenance</label>
+                <select
+                  value={editing.image_source || ''}
+                  onChange={e => setEditing({ ...editing, image_source: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm bg-white focus:outline-none focus:border-accent"
+                >
+                  <option value="">Unverified (no recorded source)</option>
+                  {IMAGE_SOURCES.map(s => (
+                    <option key={s} value={s}>{IMAGE_SOURCE_LABELS[s]}</option>
+                  ))}
+                </select>
+                <p className="text-xs text-gray-400 mt-1">Where the image came from. An image taken from a listing is Program Content and must not be stored.</p>
               </div>
 
               {/* Parent */}

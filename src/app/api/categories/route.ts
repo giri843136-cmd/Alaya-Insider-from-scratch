@@ -3,6 +3,7 @@ import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
 import { publicProduct } from '@/lib/public-product';
+import { normalizeImageSource } from '@/lib/image-provenance';
 import { v4 as uuid } from 'uuid';
 import slugify from 'slugify';
 
@@ -16,9 +17,12 @@ const CATEGORY_PUBLIC_FIELDS = [
 
 // Admin variant (session-gated ?admin=true): full rows for the admin tree
 // and the ProductEditor selects (they POST/PUT parent_id and sort_order).
+// UNIT AG: image_source rides the admin projection (the provenance column the
+// editor edits) — the PUBLIC projection never carries it.
 const CATEGORY_ADMIN_FIELDS = [
   'id', 'name', 'slug', 'description', 'image', 'parent_id', 'sort_order',
   'is_featured', 'seo_title', 'seo_description', 'product_count', 'parent_name',
+  'image_source',
 ];
 
 /**
@@ -115,11 +119,13 @@ export async function POST(req: NextRequest) {
     if (existing) return NextResponse.json({ error: 'Category slug already exists' }, { status: 400 });
 
     db.prepare(`
-      INSERT INTO categories (id, name, slug, description, image, parent_id, sort_order, is_featured, seo_title, seo_description)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO categories (id, name, slug, description, image, parent_id, sort_order, is_featured, seo_title, seo_description, image_source)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(id, data.name.trim(), slug, data.description || '', data.image || '',
       data.parent_id || null, data.sort_order || 0, data.is_featured ? 1 : 0,
-      data.seo_title || '', data.seo_description || '');
+      data.seo_title || '', data.seo_description || '',
+      // UNIT AG: provenance recorded at the write path; '' = UNVERIFIED.
+      normalizeImageSource(data.image_source));
 
     return NextResponse.json({ id, slug }, { status: 201 });
   } catch (e: any) {

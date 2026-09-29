@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
+import { normalizeImageSource } from '@/lib/image-provenance';
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   ensureDbReady();
@@ -39,7 +40,9 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   const db = getDb();
 
   // P3 (owner ruling 2026-09-22): unknown id is a named 404 BEFORE any write.
-  const existing = db.prepare('SELECT id, slug FROM categories WHERE id = ?').get(id) as any;
+  // UNIT AG: image_source rides the select — the keep-if-absent branch below
+  // reads the stored provenance.
+  const existing = db.prepare('SELECT id, slug, image_source FROM categories WHERE id = ?').get(id) as any;
   if (!existing) return NextResponse.json({ error: 'Category not found' }, { status: 404 });
 
   // P3: wrong-shape input is a CLIENT error. slug is written into a NOT NULL
@@ -82,11 +85,17 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     db.prepare(`
       UPDATE categories SET name = ?, slug = ?, description = ?, image = ?,
         parent_id = ?, sort_order = ?, is_featured = ?, seo_title = ?, seo_description = ?,
-        updated_at = datetime('now')
+        image_source = ?, updated_at = datetime('now')
       WHERE id = ?
     `).run(data.name.trim(), data.slug, data.description || '', data.image || '',
       data.parent_id || null, data.sort_order ?? 0, data.is_featured ? 1 : 0,
-      data.seo_title || '', data.seo_description || '', id);
+      data.seo_title || '', data.seo_description || '',
+      // UNIT AG: provenance through the ONE validator; junk normalizes to ''
+      // (UNVERIFIED — flagged in the editor, never blocked). An absent key
+      // KEEPS the stored value: a full-row save that omits the field must not
+      // silently clear provenance (the products PUT semantics, copied).
+      data.image_source !== undefined ? normalizeImageSource(data.image_source) : ((existing as any).image_source ?? ''),
+      id);
 
     return NextResponse.json({ success: true });
   } catch (e: any) {
