@@ -99,9 +99,16 @@ describe('UNIT AF — the owner-generated category-image batch (14 files, 2026-0
     }
   });
 
-  test('NO-CLOBBER: the 48 legacy category images are untouched (count + spot checks)', () => {
+  test('NO-CLOBBER: the legacy category images are untouched (count + spot checks)', () => {
     const files = fs.readdirSync(IMG_DIR).filter((f) => f.endsWith('.jpg'));
-    expect(files.length).toBe(48 + 14); // 48 legacy + the 14 new — nothing replaced
+    // SUPERSEDED PIN (re-pointed by UNIT AJ, named): "48 + 14 = 62 — nothing
+    // replaced" pinned the pre-AJ directory. The owner's main-image batch
+    // (2026-09-29, uploaded straight to the spec'd path) ADDED 11 new main
+    // files and REPLACED 4 legacy-named ones IN PLACE (beauty, electronics,
+    // furniture, shoes — the owner's own deliberate replacement, verified
+    // 1672x941 RGB by the AJ suite). 48 + 14 + 11 = 73 files; every legacy
+    // NAME still exists (child images like home.jpg untouched).
+    expect(files.length).toBe(48 + 14 + 11);
     for (const legacy of ['furniture.jpg', 'beauty.jpg', 'home.jpg', 'kitchen.jpg', 'travel.jpg']) {
       expect(files).toContain(legacy);
     }

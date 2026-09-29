@@ -165,9 +165,17 @@ describe('UNIT AE — the home-kitchen subcategory grid (owner-approved, 2026-09
         const r = db.prepare('SELECT image_source FROM categories WHERE slug = ?').get(row.slug) as any;
         expect(r.image_source).toBe('owner-generated');
       }
-      // legacy rows stay UNVERIFIED (the column is additive; nothing backfilled):
-      const legacy = db.prepare('SELECT image_source FROM categories WHERE slug = ?').get('beauty') as any;
-      expect(legacy.image_source).toBe('');
+      // SUPERSEDED PIN (re-pointed by UNIT AJ, named): "legacy rows stay
+      // UNVERIFIED" pinned the pre-AJ state where MAIN rows carried no
+      // provenance. The owner's main-image batch (2026-09-29) makes beauty a
+      // MAIN whose delivered art is wired by the reconciliation with
+      // owner-generated provenance. The AF/AJ no-backfill rule SURVIVES on
+      // CHILD rows — home (a child) stays imageless + UNVERIFIED:
+      const mainBeauty = db.prepare('SELECT image_source FROM categories WHERE slug = ?').get('beauty') as any;
+      expect(mainBeauty.image_source).toBe('owner-generated');
+      const childHome = db.prepare('SELECT image_source, image FROM categories WHERE slug = ?').get('home') as any;
+      expect(childHome.image_source).toBe('');
+      expect(childHome.image).toBe('');
     });
 
     test('home-kitchen children = exactly [home] + the 14; the tree grew by nothing else', () => {

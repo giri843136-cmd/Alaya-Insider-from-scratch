@@ -224,13 +224,33 @@ export function applyCategoryTaxonomy(db: any): void {
   // (/images/categories/<slug>.jpg, the file rides the repo); an owner-set
   // image is NEVER overwritten; idempotent. Provenance stays "owner-generated".
   try { db.exec(`ALTER TABLE categories ADD COLUMN image_source TEXT DEFAULT ''`); } catch {}
+  const setImage = db.prepare("UPDATE categories SET image = ? WHERE slug = ? AND (image IS NULL OR image = '')");
+  const ensureSource = db.prepare('SELECT image_source FROM categories WHERE slug = ?');
+  const setSource = db.prepare('UPDATE categories SET image_source = ? WHERE id = ? AND image_source IS NOT ?');
+  // 5a. UNIT AJ (owner-delivered main batch, 2026-09-29, uploaded straight
+  // to the spec'd path): each MAIN row's image is ensured VALUE-GUARDED —
+  // the exact AF pattern applied to TARGET_MAINS. An empty image gets its
+  // path (/images/categories/<slug>.jpg); an owner-set image is NEVER
+  // overwritten; idempotent. Provenance ensured = "owner-generated" (the
+  // same lawful value the AE grid records): this ALSO verifies the four
+  // legacy-named mains (beauty, electronics, furniture, shoes) whose files
+  // the owner REPLACED IN PLACE — the rows' recorded source was UNVERIFIED.
+  // CHILD rows are untouched: the AF no-backfill rule stands.
+  const ensureSourceFor = (slug: string, id: string) => {
+    if ((ensureSource.get(slug) as any)?.image_source !== 'owner-generated') {
+      setSource.run('owner-generated', id, 'owner-generated');
+    }
+  };
+  for (const t of TARGET_MAINS) {
+    const row = db.prepare('SELECT id FROM categories WHERE slug = ?').get(t.slug) as any;
+    if (!row) continue; // ensured by step 1 on every path that reaches here
+    setImage.run(`/images/categories/${t.slug}.jpg`, t.slug);
+    ensureSourceFor(t.slug, row.id);  }
   const hkId = mainIds['home-kitchen'];
   const insSub = db.prepare(
     `INSERT INTO categories (id, name, slug, description, parent_id, image, image_source, sort_order)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
   );
-  const ensureSource = db.prepare('SELECT image_source, image FROM categories WHERE slug = ?');
-  const setImage = db.prepare("UPDATE categories SET image = ? WHERE slug = ? AND (image IS NULL OR image = '')");
   let aeOrder = 10; // behind the reconciled legacy children (home at its existing order)
   for (const row of HOME_KITCHEN_SUBS) {
     const existing = db.prepare('SELECT id, name, description, parent_id, image_source FROM categories WHERE slug = ?').get(row.slug) as any;
@@ -240,9 +260,7 @@ export function applyCategoryTaxonomy(db: any): void {
       // Repair only the structural facts: parentage, provenance, and the
       // image path IF EMPTY (never an owner-set image).
       if (existing.parent_id !== hkId) reParent.run(hkId, row.slug, hkId);
-      if ((ensureSource.get(row.slug) as any)?.image_source !== 'owner-generated') {
-        db.prepare('UPDATE categories SET image_source = ? WHERE id = ? AND image_source IS NOT ?').run('owner-generated', existing.id, 'owner-generated');
-      }
+      ensureSourceFor(row.slug, existing.id);
       setImage.run(`/images/categories/${row.slug}.jpg`, row.slug);
     }
   }
