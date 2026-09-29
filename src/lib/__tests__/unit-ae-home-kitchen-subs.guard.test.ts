@@ -127,7 +127,12 @@ describe('UNIT AE — the home-kitchen subcategory grid (owner-approved, 2026-09
         expect(r.parent_id).toBe(hk.id); // under home-kitchen
         expect(r.name).toBe(row.name); // the owner's name, byte-exact
         expect(r.description).toBe(row.description); // the owner's copy, byte-exact
-        expect(r.image).toBe(''); // born imageless — the generation batch lands later
+        // UNIT AF (owner batch delivered 2026-09-29) SUPERSEDES the AE birth
+        // state: each row now carries its image path (/images/categories/<slug>.jpg,
+        // value-guarded by the reconciliation, image_source owner-generated).
+        // The AE-era pin asserted image === '' ("born imageless — the batch
+        // lands later"). Superseded in place, named, not silently rewritten:
+        expect(r.image).toBe(`/images/categories/${row.slug}.jpg`);
       }
     });
 

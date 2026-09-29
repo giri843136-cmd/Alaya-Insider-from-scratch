@@ -218,24 +218,32 @@ export function applyCategoryTaxonomy(db: any): void {
   // same pattern as every boot migration). Existence-checked per slug
   // (never duplicated); an existing row's name/description is NEVER
   // rewritten (owner edits survive), only the recorded provenance is ensured.
+  //
+  // UNIT AF (owner-delivered batch, 2026-09-29): each grid row's tile image
+  // path is ensured VALUE-GUARDED — an empty image gets its exact path
+  // (/images/categories/<slug>.jpg, the file rides the repo); an owner-set
+  // image is NEVER overwritten; idempotent. Provenance stays "owner-generated".
   try { db.exec(`ALTER TABLE categories ADD COLUMN image_source TEXT DEFAULT ''`); } catch {}
   const hkId = mainIds['home-kitchen'];
   const insSub = db.prepare(
     `INSERT INTO categories (id, name, slug, description, parent_id, image, image_source, sort_order)
-     VALUES (?, ?, ?, ?, ?, '', ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
   );
-  const ensureSource = db.prepare('SELECT image_source FROM categories WHERE slug = ?');
+  const ensureSource = db.prepare('SELECT image_source, image FROM categories WHERE slug = ?');
+  const setImage = db.prepare("UPDATE categories SET image = ? WHERE slug = ? AND (image IS NULL OR image = '')");
   let aeOrder = 10; // behind the reconciled legacy children (home at its existing order)
   for (const row of HOME_KITCHEN_SUBS) {
     const existing = db.prepare('SELECT id, name, description, parent_id, image_source FROM categories WHERE slug = ?').get(row.slug) as any;
     if (!existing) {
-      insSub.run(uuid(), row.name, row.slug, row.description, hkId, normalizeImageSource('owner-generated'), aeOrder++);
+      insSub.run(uuid(), row.name, row.slug, row.description, hkId, `/images/categories/${row.slug}.jpg`, normalizeImageSource('owner-generated'), aeOrder++);
     } else {
-      // Repair only the structural facts: parentage and recorded provenance.
+      // Repair only the structural facts: parentage, provenance, and the
+      // image path IF EMPTY (never an owner-set image).
       if (existing.parent_id !== hkId) reParent.run(hkId, row.slug, hkId);
       if ((ensureSource.get(row.slug) as any)?.image_source !== 'owner-generated') {
         db.prepare('UPDATE categories SET image_source = ? WHERE id = ? AND image_source IS NOT ?').run('owner-generated', existing.id, 'owner-generated');
       }
+      setImage.run(`/images/categories/${row.slug}.jpg`, row.slug);
     }
   }
 }
