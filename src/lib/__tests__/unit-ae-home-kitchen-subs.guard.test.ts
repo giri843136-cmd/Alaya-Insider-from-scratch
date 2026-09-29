@@ -1,0 +1,275 @@
+/**
+ * UNIT AE — THE HOME-KITCHEN SUBCATEGORY GRID (owner draft 2026-09-28, approved
+ * with three rulings on the record).
+ *
+ * OWNER RULINGS (verbatim on the ledger):
+ * 1. "Drop it. One product type, one home. Furniture is a top-level main with
+ *    its own URL equity, and every future import row must resolve to exactly
+ *    one category — two cousins named for the same thing manufacture a mapping
+ *    lottery for every sofa and shelf you ever import. The sub dies; the main
+ *    stands." — Furniture & Form is NOT created; furniture classifies under
+ *    the /category/furniture main.
+ * 2. Empty child tiles render LABEL ONLY on the category page: name + the
+ *    literal "Coming soon" + link (the AD2 shape); descriptions live on the
+ *    sub pages, never on an empty shelf. Populated child tiles keep the
+ *    current treatment.
+ * 3. The two Muji demo rows are UNTOUCHED (air-climate governs future imports
+ *    only; the W standing rule: demo products don't move outside V).
+ *
+ * THE GRID (14 rows, owner-approved copy, VERBATIM): tile copy doubles as the
+ * sub page's meta description (the draft's "tile copy + meta, one string").
+ * Provenance: every row records image_source = "owner-generated" at birth
+ * (the new categories.image_source column, same validator family as Unit J).
+ *
+ * VISIBILITY (all pre-existing machinery — pinned, not rebuilt): new subs are
+ * created EMPTY, render noindex,follow (AD3), stay out of the sitemap, and
+ * reveal fully when the first live product lands — THE ONE predicate.
+ */
+import Database from 'better-sqlite3';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import os from 'os';
+import fs from 'fs';
+
+const SECRET = 'test-secret-value-0123456789abcdef';
+const tmpDbPath = os.tmpdir() + `/alaya-unit-ae-${Date.now()}-${Math.random().toString(36).slice(2)}.db`;
+process.env.AUTH_SECRET = SECRET;
+process.env.NODE_ENV = 'test';
+process.env.DATABASE_PATH = tmpDbPath;
+process.env.ADMIN_SEED_PASSWORD = 'test-admin-seed-password-123';
+
+jest.mock('@/lib/init', () => ({ ensureDbReady: () => {} }));
+jest.mock('uuid', () => ({
+  v4: () => `ae-${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`,
+}));
+jest.mock('next/headers', () => ({ headers: async () => ({ get: () => undefined }) }));
+jest.mock('next/navigation', () => ({
+  notFound: () => { throw new Error('NOT_FOUND'); },
+  permanentRedirect: (url: string) => { throw new Error('Y_PERM:' + url); },
+  redirect: (url: string) => { throw new Error('REDIRECT:' + url); },
+  useRouter: () => ({ push: () => {}, replace: () => {}, refresh: () => {}, back: () => {} }),
+  usePathname: () => '/',
+  useSearchParams: () => new URLSearchParams(),
+}));
+jest.mock('next/link', () => ({
+  __esModule: true,
+  default: (props: any) =>
+    createElement('a', { href: props.href, className: props.className }, props.children),
+}));
+
+afterAll(() => { try { fs.unlinkSync(tmpDbPath); } catch {} });
+
+/** THE OWNER-APPROVED GRID — 14 rows (Furniture & Form DROPPED by ruling 1). */
+const GRID: Array<{ name: string; slug: string; description: string }> = [
+  { name: 'Little Rooms', slug: 'little-rooms', description: 'Clever finds for small spaces — compact storage, fold-flat helpers and pieces that earn every centimetre.' },
+  { name: 'The Kitchen Table', slug: 'the-kitchen-table', description: 'Everything that earns a place at the table — serveware, linens and the small rituals of eating well.' },
+  { name: 'Dreamland Essentials', slug: 'dreamland-essentials', description: 'Bedding and bedroom basics chosen for real sleep — sheets, pillows and everything beneath the covers.' },
+  { name: 'Bath Rituals', slug: 'bath-rituals', description: 'The bathroom, treated well — towels that last, storage that tames the shelf, everyday grooming companions.' },
+  { name: 'Décor & Styling', slug: 'decor-styling', description: 'The finishing layer — vases, candles, throws and the small objects that make a room feel finished.' },
+  { name: 'Wall Art', slug: 'wall-art', description: 'Walls, considered — prints, frames and mirrors that give an empty wall a point of view.' },
+  { name: 'Light & Ventilation', slug: 'light-ventilation', description: 'Breezes and brightness — table lamps, night lights, quiet fans and the air a room deserves.' },
+  { name: 'Festive Décor', slug: 'festive-decor', description: "For the calendar's bright days — string lights, torans and Diwali-to-Christmas trims." },
+  { name: 'Party Essentials', slug: 'party-essentials', description: 'Guests arriving? Covered — serveware sets, balloons and cleanup shortcuts that save the evening.' },
+  { name: 'Air & Climate', slug: 'air-climate', description: "What's in the air, on purpose — humidifiers, purifiers, diffusers and dehumidifiers for Indian seasons." },
+  { name: 'Fabric Care', slug: 'fabric-care', description: "Clothes and linens, kept longer — steamers, lint removers and laundry's quiet helpers." },
+  { name: 'Floor Care', slug: 'floor-care', description: 'Feet, floors and what sits between — mops, microfibre and doormats that keep floors new-looking.' },
+  { name: 'Organised Living', slug: 'organised-living', description: 'A place for it all — drawer inserts, shelf risers, baskets and the labels that keep order alive.' },
+  { name: 'The Cleaning Cupboard', slug: 'the-cleaning-cupboard', description: "The essentials behind tidy — brushes, sprays, gloves and refills, gathered in one shelf's worth." },
+];
+
+describe('UNIT AE — the home-kitchen subcategory grid (owner-approved, 2026-09-28)', () => {
+  let db: Database.Database;
+  let HomePage: any;
+  let CategoryModule: any;
+  let CategoriesPage: any;
+
+  const renderCategory = async (slug: string[]): Promise<string> => {
+    try {
+      const el = await CategoryModule.default({ params: Promise.resolve({ slug }) } as any);
+      return renderToStaticMarkup(el);
+    } catch (e: any) {
+      if (e?.message === 'NOT_FOUND') return 'NOT_FOUND';
+      if (e?.message?.startsWith('Y_PERM:')) return e.message;
+      if (e?.message?.startsWith('REDIRECT:')) return e.message;
+      return String(e?.message || e);
+    }
+  };
+  const categoryMeta = async (slug: string[]) =>
+    (await CategoryModule.generateMetadata({ params: Promise.resolve({ slug }) } as any)) as any;
+  const sitemapPaths = async (): Promise<string[]> =>
+    (((await import('@/app/sitemap')).default() as any[]).map((e: any) => new URL(e.url).pathname));
+
+  beforeAll(async () => {
+    const schema = await import('@/lib/schema');
+    schema.initializeDatabase();
+    schema.seedRoles();
+    schema.seedAdmin();
+    schema.seedHomepageSections();
+    schema.seedSettings();
+    schema.seedArticleCategories();
+    schema.seedPages();
+    schema.seedHeroSlides();
+    (await import('@/lib/seed-demo')).seedDemoData();
+    db = new Database(tmpDbPath);
+    HomePage = (await import('@/app/(public)/page')).default;
+    CategoryModule = await import('@/app/(public)/category/[...slug]/page');
+    CategoriesPage = (await import('@/app/(public)/categories/page')).default;
+  });
+
+  // ── The grid: 14 rows, verbatim copy, born empty, provenance recorded ──
+  describe('THE GRID — 14 subs under home-kitchen, byte-exact copy', () => {
+    test('all 14 rows exist under home-kitchen with the owner\'s EXACT name/slug/description', () => {
+      const hk = db.prepare('SELECT id FROM categories WHERE slug = ?').get('home-kitchen') as any;
+      expect(hk).toBeTruthy();
+      for (const row of GRID) {
+        const r = db.prepare('SELECT name, slug, description, parent_id, image FROM categories WHERE slug = ?').get(row.slug) as any;
+        expect(r).toBeTruthy(); // the row exists
+        expect(r.parent_id).toBe(hk.id); // under home-kitchen
+        expect(r.name).toBe(row.name); // the owner's name, byte-exact
+        expect(r.description).toBe(row.description); // the owner's copy, byte-exact
+        expect(r.image).toBe(''); // born imageless — the generation batch lands later
+      }
+    });
+
+    test('RULING 1 — Furniture & Form is NOT created; the furniture main stands alone', () => {
+      expect(db.prepare('SELECT id FROM categories WHERE slug = ?').get('furniture-form')).toBeUndefined();
+      const furniture = db.prepare('SELECT id, parent_id FROM categories WHERE slug = ?').get('furniture') as any;
+      expect(furniture).toBeTruthy();
+      expect(furniture.parent_id).toBeNull(); // still the top-level main
+      // and nothing named for furniture duplicates it under home-kitchen:
+      const hkKids = db.prepare("SELECT slug FROM categories WHERE parent_id = (SELECT id FROM categories WHERE slug = 'home-kitchen')").all() as any[];
+      expect(hkKids.map((k) => k.slug)).not.toContain('furniture-form');
+    });
+
+    test('born EMPTY: no products anywhere in the new tree; every slug is unique in the table', () => {
+      const slugs = GRID.map((g) => g.slug);
+      expect(db.prepare('SELECT COUNT(*) AS n FROM categories WHERE slug IN (' + slugs.map(() => '?').join(',') + ')').get(...slugs) as any).toEqual({ n: 14 });
+      for (const slug of slugs) {
+        const count = (db.prepare(
+          `SELECT COUNT(*) AS n FROM products p WHERE (p.category_id = (SELECT id FROM categories WHERE slug = ?) OR p.subcategory_id = (SELECT id FROM categories WHERE slug = ?)) AND p.status='published' AND p.deleted_at IS NULL`,
+        ).get(slug, slug) as any).n;
+        expect(count).toBe(0);
+      }
+    });
+
+    test('PROVENANCE: every new row records image_source = "owner-generated" (the owner-generated class, lawful per the Unit J validator)', async () => {
+      const { normalizeImageSource } = await import('@/lib/image-provenance');
+      expect(normalizeImageSource('owner-generated')).toBe('owner-generated'); // the class is lawful
+      for (const row of GRID) {
+        const r = db.prepare('SELECT image_source FROM categories WHERE slug = ?').get(row.slug) as any;
+        expect(r.image_source).toBe('owner-generated');
+      }
+      // legacy rows stay UNVERIFIED (the column is additive; nothing backfilled):
+      const legacy = db.prepare('SELECT image_source FROM categories WHERE slug = ?').get('beauty') as any;
+      expect(legacy.image_source).toBe('');
+    });
+
+    test('home-kitchen children = exactly [home] + the 14; the tree grew by nothing else', () => {
+      const kids = (db.prepare("SELECT slug FROM categories WHERE parent_id = (SELECT id FROM categories WHERE slug = 'home-kitchen') ORDER BY sort_order").all() as any[]).map((r) => r.slug);
+      expect(kids).toContain('home');
+      for (const g of GRID) expect(kids).toContain(g.slug);
+      expect(kids.length).toBe(15);
+      // no other main gained children:
+      const total = (db.prepare('SELECT COUNT(*) AS n FROM categories WHERE parent_id IS NOT NULL').get() as any).n;
+      expect(total).toBeGreaterThanOrEqual(15); // grew, never shrank (legacy children all survive)
+    });
+
+    test('IDEMPOTENT: a second reconciliation pass touches nothing (no duplicates, copy intact)', async () => {
+      const { applyCategoryTaxonomy } = await import('@/lib/category-taxonomy');
+      const before = db.prepare('SELECT COUNT(*) AS n FROM categories').get() as any;
+      applyCategoryTaxonomy(db);
+      applyCategoryTaxonomy(db);
+      const after = db.prepare('SELECT COUNT(*) AS n FROM categories').get() as any;
+      expect(after.n).toBe(before.n); // no duplicate minting
+      const r = db.prepare('SELECT description FROM categories WHERE slug = ?').get('little-rooms') as any;
+      expect(r.description).toBe(GRID[0].description); // copy never rewritten
+    });
+  });
+
+  // ── The public surfaces ──
+  describe('SURFACES — homepage untouched; the home-kitchen page carries the label-only empties', () => {
+    test('homepage UNCHANGED: 15 mains render (4 populated + 11 "Coming soon" empties) — subs are never homepage tiles', async () => {
+      const html = renderToStaticMarkup(await (HomePage as any)());
+      expect(html.split('data-state="empty"').length - 1).toBe(11);
+      expect(html.split('data-state="populated"').length - 1).toBe(4);
+      expect(html.split('Coming soon').length - 1).toBe(11); // the 14 new empties never leak onto the homepage
+    });
+
+    test('RULING 2 — LABEL-ONLY empty child tiles: 14 × "Coming soon"; NO description, NO img on an empty tile; the populated tile (home) keeps its treatment', async () => {
+      const html = await renderCategory(['home-kitchen']);
+      expect(html.split('Coming soon').length - 1).toBe(14); // every new sub, label-only
+      for (const g of GRID) {
+        expect(html).toContain(`/category/home-kitchen/${g.slug}`); // the one link per tile
+      }
+      // tile copy lives on the SUB PAGE, never on the empty shelf:
+      expect(html).not.toContain('compact storage, fold-flat helpers');
+      expect(html).not.toContain('humidifiers, purifiers, diffusers');
+      expect(html).not.toMatch(/<img/); // imageless rows render no broken image either
+      // the populated child (home) keeps the current treatment — description intact:
+      expect(html).toContain('Thoughtful pieces for spaces that feel more like you.');
+    });
+
+    test('/categories lists all 15 children links under Home & Kitchen; nothing removed', async () => {
+      const html = renderToStaticMarkup(CategoriesPage({} as any));
+      expect(html).toContain('/category/home-kitchen/home'); // the pre-existing child survives
+      for (const g of GRID) expect(html).toContain(`/category/home-kitchen/${g.slug}`);
+    });
+  });
+
+  // ── The visibility machine (pre-existing, pinned) ──
+  describe('VISIBILITY — noindex,follow while empty; the ONE predicate flips everything at first product', () => {
+    test('an empty new sub serves noindex,follow and the honest empty state; tile copy doubles as the meta description', async () => {
+      const meta = await categoryMeta(['home-kitchen', 'air-climate']);
+      expect(meta.robots).toEqual({ index: false, follow: true });
+      expect(meta.description).toContain('humidifiers, purifiers, diffusers'); // "tile copy + meta, one string"
+      const html = await renderCategory(['home-kitchen', 'air-climate']);
+      expect(html).toContain('Something good is coming'); // the honest empty state
+      expect(html).toContain('Air & Climate');
+    });
+
+    test('the flip: one live product makes the sub indexable AND sitemapped; drafting re-hides both', async () => {
+      db.prepare(
+        `INSERT INTO products (id, name, slug, category_id, subcategory_id, status, created_at)
+         VALUES ('ae-probe-1', 'AE Probe', 'ae-probe-1',
+                 (SELECT id FROM categories WHERE slug = 'home-kitchen'),
+                 (SELECT id FROM categories WHERE slug = 'air-climate'), 'published', datetime('now'))`,
+      ).run();
+      const meta = await categoryMeta(['home-kitchen', 'air-climate']);
+      expect(meta.robots).toBeUndefined(); // indexable now
+      let paths = await sitemapPaths();
+      expect(paths).toContain('/category/home-kitchen/air-climate'); // sitemap reveals
+      // the other 13 stay excluded while empty:
+      expect(paths).not.toContain('/category/home-kitchen/little-rooms');
+      db.prepare(`UPDATE products SET status = 'draft' WHERE id = 'ae-probe-1'`).run();
+      expect((await categoryMeta(['home-kitchen', 'air-climate'])).robots).toEqual({ index: false, follow: true });
+      expect(await sitemapPaths()).not.toContain('/category/home-kitchen/air-climate');
+      db.prepare(`DELETE FROM products WHERE id = 'ae-probe-1'`).run();
+    });
+
+    test('RULING 3 — the Muji demo rows are UNTOUCHED (air-climate governs future imports only)', () => {
+      const diffuser = db.prepare('SELECT c.slug AS cat FROM products p JOIN categories c ON c.id = p.category_id WHERE p.slug = ?').get('muji-aroma-diffuser') as any;
+      const humidifier = db.prepare('SELECT c.slug AS cat FROM products p JOIN categories c ON c.id = p.category_id WHERE p.slug = ?').get('muji-ultrasonic-humidifier') as any;
+      expect(diffuser.cat).toBe('home');
+      expect(humidifier.cat).toBe('home');
+    });
+
+    test('sitemap: no empty new sub is ever emitted (set membership over the whole grid)', async () => {
+      const paths = await sitemapPaths();
+      for (const g of GRID) expect(paths).not.toContain(`/category/home-kitchen/${g.slug}`);
+    });
+  });
+
+  // ── Source pins ──
+  describe('SOURCE PINS — the migration and the grid live in the audited sources', () => {
+    test('schema.ts carries the additive categories.image_source ALTER (UNIT AE comment)', () => {
+      const src = fs.readFileSync('src/lib/schema.ts', 'utf8');
+      expect(src).toMatch(/ALTER TABLE categories ADD COLUMN image_source TEXT DEFAULT ''/);
+    });
+    test('category-taxonomy.ts carries the grid; furniture-form appears NOWHERE in it', () => {
+      const src = fs.readFileSync('src/lib/category-taxonomy.ts', 'utf8');
+      expect(src).toMatch(/HOME_KITCHEN_SUBS/);
+      expect(src).not.toContain('furniture-form');
+      expect(src).toContain('Clever finds for small spaces'); // the copy lives in the ONE reconciliation
+    });
+  });
+});

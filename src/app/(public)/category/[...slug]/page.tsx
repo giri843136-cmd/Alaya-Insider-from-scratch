@@ -200,33 +200,51 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
         {category.description && <p className="text-gray-500 mt-2 max-w-xl">{category.description}</p>}
       </div>
 
-      {/* Subcategory navigation tiles */}
+      {/* Subcategory navigation tiles. UNIT AE (owner ruling 2, 2026-09-28):
+          an EMPTY child renders LABEL ONLY — name + the literal "Coming soon"
+          + one link, exactly the AD2 empty-tile shape; NO description and NO
+          image on an empty shelf (the approved tile copy lives on the sub
+          page as its meta description). A populated child keeps the current
+          treatment. The measure is the same predicate: hasLiveProduct. */}
       {subcategories.length > 0 && (
         <div className="mb-10">
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
-            {subcategories.map((sub: any) => (
+            {subcategories.map((sub: any) => {
+              const empty = !hasLiveProduct(sub.slug);
+              return (
               <Link
                 key={sub.id}
                 href={`${subUrlPrefix}/${sub.slug}`}
                 className="group block rounded-lg overflow-hidden border border-gray-100 hover:border-gray-200 hover:shadow-sm transition-all"
+                data-state={empty ? 'empty' : 'populated'}
               >
-                <div className="aspect-[4/3] bg-ivory overflow-hidden">
-                  {sub.image ? (
-                    <img src={sub.image} alt={sub.name} className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-200" loading="lazy" />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center text-gray-200">
-                      <svg className="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                      </svg>
+                {empty ? (
+                  <div className="p-3">
+                    <h3 className="text-sm font-medium text-gray-800 group-hover:text-accent transition-colors">{sub.name}</h3>
+                    <p className="text-[11px] text-gray-400 mt-0.5">Coming soon</p>
+                  </div>
+                ) : (
+                  <>
+                    <div className="aspect-[4/3] bg-ivory overflow-hidden">
+                      {sub.image ? (
+                        <img src={sub.image} alt={sub.name} className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-200" loading="lazy" />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-gray-200">
+                          <svg className="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                          </svg>
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
-                <div className="p-3">
-                  <h3 className="text-sm font-medium text-gray-800 group-hover:text-accent transition-colors">{sub.name}</h3>
-                  {sub.description && <p className="text-[11px] text-gray-400 mt-0.5">{sub.description}</p>}
-                </div>
+                    <div className="p-3">
+                      <h3 className="text-sm font-medium text-gray-800 group-hover:text-accent transition-colors">{sub.name}</h3>
+                      {sub.description && <p className="text-[11px] text-gray-400 mt-0.5">{sub.description}</p>}
+                    </div>
+                  </>
+                )}
               </Link>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}

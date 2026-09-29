@@ -336,6 +336,11 @@ export function initializeDatabase() {
   try { db.exec(`ALTER TABLE products ADD COLUMN reviewer_date TEXT DEFAULT ''`); } catch {}
   try { db.exec(`ALTER TABLE products ADD COLUMN verdict TEXT DEFAULT ''`); } catch {}
   try { db.exec(`ALTER TABLE media ADD COLUMN source TEXT DEFAULT ''`); } catch {}
+  // UNIT AE (owner-approved grid, 2026-09-28): recorded image provenance for
+  // CATEGORY rows — the same validator family as the Unit J product column
+  // ('' = UNVERIFIED, flagged never blocked; owner-generated is the grid's
+  // birth value, set in the ONE reconciliation, not backfilled on legacy rows).
+  try { db.exec(`ALTER TABLE categories ADD COLUMN image_source TEXT DEFAULT ''`); } catch {}
 
   migratePriceCacheToDualStore(db);
   // Index must be created only after the dual-store migration (a v1 table has

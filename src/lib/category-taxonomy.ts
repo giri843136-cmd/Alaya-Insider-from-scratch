@@ -44,6 +44,7 @@
  * nothing (pinned by test).
  */
 import { v4 as uuid } from 'uuid';
+import { normalizeImageSource } from '@/lib/image-provenance';
 
 /**
  * The target main-level taxonomy, in the owner's pasted order.
@@ -98,6 +99,39 @@ const CONFLICT_SUBS: Array<{ slug: string; under: string }> = [
   { slug: 'travel-tech', under: 'luggage-bags' }, // the Travel main is retired; travel tech ships with luggage
   { slug: 'fitness', under: 'sports-fitness-outdoors' }, // the Lifestyle main is retired; fitness is the class itself
   { slug: 'bags', under: 'handbags' }, // "Bags & Handbags" directly conflicts with the chosen Handbags main
+];
+
+/**
+ * UNIT AE (owner-approved grid, 2026-09-28): the home-kitchen subcategory
+ * expansion. FOURTEEN rows, born EMPTY, each recording image_source =
+ * "owner-generated" at birth (the images arrive later as the owner's own
+ * generation batch). FURNITURE & FORM IS DELIBERATELY ABSENT — owner ruling,
+ * verbatim: "Drop it. One product type, one home. Furniture is a top-level
+ * main with its own URL equity, and every future import row must resolve to
+ * exactly one category — two cousins named for the same thing manufacture a
+ * mapping lottery for every sofa and shelf you ever import. The sub dies;
+ * the main stands." Furniture classifies under the /category/furniture main.
+ *
+ * Copy is the owner's approved draft, VERBATIM (tile copy doubles as the sub
+ * page's meta description — the draft's "tile copy + meta, one string").
+ * Value-guarded + idempotent like every write above: a second pass touches
+ * nothing; a row never loses owner-edited copy once it exists.
+ */
+const HOME_KITCHEN_SUBS: Array<{ name: string; slug: string; description: string }> = [
+  { name: 'Little Rooms', slug: 'little-rooms', description: 'Clever finds for small spaces — compact storage, fold-flat helpers and pieces that earn every centimetre.' },
+  { name: 'The Kitchen Table', slug: 'the-kitchen-table', description: 'Everything that earns a place at the table — serveware, linens and the small rituals of eating well.' },
+  { name: 'Dreamland Essentials', slug: 'dreamland-essentials', description: 'Bedding and bedroom basics chosen for real sleep — sheets, pillows and everything beneath the covers.' },
+  { name: 'Bath Rituals', slug: 'bath-rituals', description: 'The bathroom, treated well — towels that last, storage that tames the shelf, everyday grooming companions.' },
+  { name: 'Décor & Styling', slug: 'decor-styling', description: 'The finishing layer — vases, candles, throws and the small objects that make a room feel finished.' },
+  { name: 'Wall Art', slug: 'wall-art', description: 'Walls, considered — prints, frames and mirrors that give an empty wall a point of view.' },
+  { name: 'Light & Ventilation', slug: 'light-ventilation', description: 'Breezes and brightness — table lamps, night lights, quiet fans and the air a room deserves.' },
+  { name: 'Festive Décor', slug: 'festive-decor', description: "For the calendar's bright days — string lights, torans and Diwali-to-Christmas trims." },
+  { name: 'Party Essentials', slug: 'party-essentials', description: 'Guests arriving? Covered — serveware sets, balloons and cleanup shortcuts that save the evening.' },
+  { name: 'Air & Climate', slug: 'air-climate', description: "What's in the air, on purpose — humidifiers, purifiers, diffusers and dehumidifiers for Indian seasons." },
+  { name: 'Fabric Care', slug: 'fabric-care', description: "Clothes and linens, kept longer — steamers, lint removers and laundry's quiet helpers." },
+  { name: 'Floor Care', slug: 'floor-care', description: 'Feet, floors and what sits between — mops, microfibre and doormats that keep floors new-looking.' },
+  { name: 'Organised Living', slug: 'organised-living', description: 'A place for it all — drawer inserts, shelf risers, baskets and the labels that keep order alive.' },
+  { name: 'The Cleaning Cupboard', slug: 'the-cleaning-cupboard', description: "The essentials behind tidy — brushes, sprays, gloves and refills, gathered in one shelf's worth." },
 ];
 
 function ensureMain(db: any, name: string, slug: string, sortOrder: number): string {
@@ -175,5 +209,33 @@ export function applyCategoryTaxonomy(db: any): void {
     const target = mainIds[c.under];
     const row = ensure.get(c.slug) as any;
     if (row && row.id !== target) reParent.run(target, c.slug, target);
+  }
+
+  // 5. UNIT AE: the home-kitchen subcategory grid — 14 new children, born
+  // EMPTY, provenance recorded at birth. Self-healing on the provenance
+  // column (the boot chain's schema migration normally provides it; the
+  // try/catch ALTER keeps this function self-sufficient on ANY tree, the
+  // same pattern as every boot migration). Existence-checked per slug
+  // (never duplicated); an existing row's name/description is NEVER
+  // rewritten (owner edits survive), only the recorded provenance is ensured.
+  try { db.exec(`ALTER TABLE categories ADD COLUMN image_source TEXT DEFAULT ''`); } catch {}
+  const hkId = mainIds['home-kitchen'];
+  const insSub = db.prepare(
+    `INSERT INTO categories (id, name, slug, description, parent_id, image, image_source, sort_order)
+     VALUES (?, ?, ?, ?, ?, '', ?, ?)`,
+  );
+  const ensureSource = db.prepare('SELECT image_source FROM categories WHERE slug = ?');
+  let aeOrder = 10; // behind the reconciled legacy children (home at its existing order)
+  for (const row of HOME_KITCHEN_SUBS) {
+    const existing = db.prepare('SELECT id, name, description, parent_id, image_source FROM categories WHERE slug = ?').get(row.slug) as any;
+    if (!existing) {
+      insSub.run(uuid(), row.name, row.slug, row.description, hkId, normalizeImageSource('owner-generated'), aeOrder++);
+    } else {
+      // Repair only the structural facts: parentage and recorded provenance.
+      if (existing.parent_id !== hkId) reParent.run(hkId, row.slug, hkId);
+      if ((ensureSource.get(row.slug) as any)?.image_source !== 'owner-generated') {
+        db.prepare('UPDATE categories SET image_source = ? WHERE id = ? AND image_source IS NOT ?').run('owner-generated', existing.id, 'owner-generated');
+      }
+    }
   }
 }

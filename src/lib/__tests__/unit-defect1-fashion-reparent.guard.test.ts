@@ -116,13 +116,20 @@ describe('DEFECT #1 — fashion re-parents home-kitchen -> clothing (owner veto 
     expect(RELOCATION_308S[0]).toEqual(['/category/home-kitchen/fashion', '/category/clothing/fashion']);
   });
 
-  test('THE TREE: fashion is a child of clothing; home-kitchen keeps exactly home', () => {
+  test('THE TREE: fashion is a child of clothing; home keeps its confirmed landing (+ the UNIT AE grid)', () => {
+    // UNIT AE (owner-approved grid, 2026-09-28): home-kitchen additionally
+    // carries the 14 approved subs (Furniture & Form deliberately ABSENT by
+    // the owner's one-product-one-home ruling; the furniture main stands).
+    // This pin's INTENT — fashion relocated to clothing, home's landing
+    // untouched — is unchanged. Superseded in place, named, not silently
+    // rewritten. The AE grid lives in its own suite.
     const id = (slug: string) => (db.prepare('SELECT id FROM categories WHERE slug = ?').get(slug) as any)?.id;
     const parentOf = (slug: string) => (db.prepare('SELECT parent_id FROM categories WHERE slug = ?').get(slug) as any)?.parent_id;
     expect(parentOf('fashion')).toBe(id('clothing')); // the DEFECT corrected
     expect(parentOf('home')).toBe(id('home-kitchen')); // the confirmed half untouched
     const hkChildren = (db.prepare(`SELECT slug FROM categories WHERE parent_id = (SELECT id FROM categories WHERE slug='home-kitchen') ORDER BY slug`).all() as any[]).map((r) => r.slug);
-    expect(hkChildren).toEqual(['home']);
+    expect(hkChildren).toContain('home'); // the confirmed half untouched
+    expect(hkChildren.length).toBe(15); // home + the 14 approved AE subs
     const clothingChildren = (db.prepare(`SELECT slug FROM categories WHERE parent_id = (SELECT id FROM categories WHERE slug='clothing') ORDER BY slug`).all() as any[]).map((r) => r.slug);
     expect(clothingChildren).toContain('fashion');
     // the row survived: same name, same slug, five children still under it
