@@ -63,12 +63,36 @@ async function getHomeData() {
   // published product (direct or via children), and an empty child link is
   // dropped from promoted tiles. Auto-reveal: the next request after the first
   // product lands re-renders the tile with no further work.
-  const populatedCats = attachPromotable(mainCats.map((c: any) => ({ ...c, children: subsByParent.get(c.id) || [] })));
+  //
+  // UNIT AI (owner ruling, 2026-09-29): the section now shows EVERY main's
+  // DIRECT children. attachPromotable stays THE admission authority for
+  // mains (display added beside the predicate, never a second one) — but its
+  // child-filter is no longer the DISPLAY filter: the full direct-children
+  // set is attached here, each child's liveness computed with the SAME
+  // predicate (hasLiveProduct), so the component can render populated
+  // children with the full treatment and empty ones with the sanctioned
+  // "Coming soon" cell (label-only, AE/AF extended verbatim one level down).
+  // Level-3 pages never surface: direct children only. Nav/footer untouched.
+  const { getPromotableCategorySlugs, hasLiveProduct } = await import('@/lib/category-promotion');
+  const promotableSet = getPromotableCategorySlugs();
+  const withAllChildren = (c: any) => ({
+    ...c,
+    isEmpty: !promotableSet.has(c.slug) || undefined,
+    // AI: DIRECT children only, in the tree's natural order, each tagged with
+    // its own predicate result (populated first, then empties — the
+    // component's contract).
+    children: (subsByParent.get(c.id) || []).map((s: any) => ({
+      ...s,
+      childPopulated: hasLiveProduct(s.slug),
+    })),
+  });
+  const populatedCats = mainCats.filter((c: any) => promotableSet.has(c.slug)).map(withAllChildren);
+  const emptyCats = mainCats.filter((c: any) => !promotableSet.has(c.slug)).map(withAllChildren);
   const populatedSlugs = new Set(populatedCats.map((c: any) => c.slug));
-  const featuredCats = [
-    ...populatedCats,
-    ...mainCats.filter((c: any) => !populatedSlugs.has(c.slug)).map((c: any) => ({ ...c, isEmpty: true })),
-  ];
+  // AI: the mains' own tier order is UNCHANGED (populated tier in the AC2
+  // order — the flag reorders within the predicate-qualified set — then the
+  // empties in natural order). Children ride their main's tile per AI.
+  const featuredCats = [...populatedCats, ...emptyCats];
   const trending = db.prepare(`SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id WHERE p.is_trending = 1 AND p.status = 'published' AND p.deleted_at IS NULL ORDER BY p.created_at DESC LIMIT 8`).all();
   const editorsPicks = db.prepare(`SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id WHERE p.is_editors_pick = 1 AND p.status = 'published' AND p.deleted_at IS NULL ORDER BY p.created_at DESC LIMIT 4`).all();
   const popular = db.prepare(`SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id WHERE p.status = 'published' AND p.deleted_at IS NULL ORDER BY p.click_count DESC LIMIT 4`).all();

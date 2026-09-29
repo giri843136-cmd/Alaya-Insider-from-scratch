@@ -53,8 +53,9 @@ jest.mock('next/navigation', () => ({
 }));
 jest.mock('next/link', () => ({
   __esModule: true,
-  default: (props: any) =>
-    createElement('a', { href: props.href, className: props.className }, props.children),
+  // UNIT AI: forward ALL props — the homepage child cells' data-child-state
+  // marker must survive the mock (the real next/link always forwards it).
+  default: (props: any) => createElement('a', props, props.children),
 }));
 
 afterAll(() => { try { fs.unlinkSync(tmpDbPath); } catch {} });
@@ -192,12 +193,32 @@ describe('UNIT AE — the home-kitchen subcategory grid (owner-approved, 2026-09
   });
 
   // ── The public surfaces ──
-  describe('SURFACES — homepage untouched; the home-kitchen page carries the label-only empties', () => {
-    test('homepage UNCHANGED: 15 mains render (4 populated + 11 "Coming soon" empties) — subs are never homepage tiles', async () => {
+  describe('SURFACES — homepage: the AE grid now renders there per UNIT AI; the home-kitchen page keeps the label-only empties', () => {
+    test('homepage (post-AI): 15 mains render (4 populated + 11 "Coming soon" empties) — the AE grid renders as the populated main\'s CHILD CELLS (the AE page grid is untouched)', async () => {
+      // SUPERSEDED PIN (re-pointed by UNIT AI, named): "subs are never
+      // homepage tiles" pinned the pre-AI display (AE Ruling 2 then kept
+      // art OFF empty shelves — it never named the homepage section as a
+      // forbidden surface). The owner's AI ruling (2026-09-29) renders all
+      // subs of a main in the home section as label-only cells; the main
+      // tile's own data-state markers are UNCHANGED (main-only, child cells
+      // carry data-child-state), so the counts here still hold — only the
+      // label total rises by the empty-children coupling.
       const html = renderToStaticMarkup(await (HomePage as any)());
       expect(html.split('data-state="empty"').length - 1).toBe(11);
       expect(html.split('data-state="populated"').length - 1).toBe(4);
-      expect(html.split('Coming soon').length - 1).toBe(11); // the 14 new empties never leak onto the homepage
+      const emptyChildCells = html.split('data-child-state="empty"').length - 1;
+      expect(emptyChildCells).toBeGreaterThanOrEqual(14); // the grid renders here
+      expect(html.split('Coming soon').length - 1).toBe(11 + emptyChildCells);
+      // label-only discipline holds on the homepage too: each grid cell is
+      // its own quiet link (name + label, no img) — slice per cell from its
+      // href to its closing tag (a fixed global slice would cut the first cell).
+      for (const g of GRID) {
+        const at = html.indexOf(`href="/category/home-kitchen/${g.slug}"`);
+        expect(at).toBeGreaterThanOrEqual(0);
+        const cell = html.slice(at, html.indexOf('</a>', at));
+        expect(cell).toContain('Coming soon');
+        expect(cell).not.toMatch(/<img/);
+      }
     });
 
     test('RULING 2 — LABEL-ONLY empty child tiles: 14 × "Coming soon"; NO description, NO img on an empty tile; the populated tile (home) keeps its treatment', async () => {

@@ -54,8 +54,9 @@ jest.mock('next/navigation', () => ({
 }));
 jest.mock('next/link', () => ({
   __esModule: true,
-  default: (props: any) =>
-    createElement('a', { href: props.href, className: props.className }, props.children),
+  // UNIT AI: forward ALL props — the child cells' data-child-state marker must
+  // survive the mock (the real next/link always forwards it; the AF-era lesson).
+  default: (props: any) => createElement('a', props, props.children),
 }));
 
 afterAll(() => { try { fs.unlinkSync(tmpDbPath); } catch {} });
@@ -164,9 +165,17 @@ describe('UNIT AD', () => {
       expect(lastPopulated).toBeLessThan(firstEmpty);
       // empties keep the same natural order:
       expect(isMonotonic(orderOf(html, empties))).toBe(true);
-      // empty tiles carry the literal label; populated tiles never do:
+      // empty tiles carry the literal label; populated tiles never do.
+      // SUPERSEDED PIN (re-pointed by UNIT AI, named): this count pinned the
+      // pre-AI shape where ONLY empty mains carried the label. AI renders
+      // every populated main's direct children too — empty children carry
+      // the SAME sanctioned label (AE/AF extended one level down), so the
+      // total is 11 empty-main labels + one per empty CHILD cell. The
+      // coupling is pinned: exactly one label per data-child-state="empty".
       const labels = html.split('Coming soon').length - 1;
-      expect(labels).toBe(11);
+      const emptyChildCells = html.split('data-child-state="empty"').length - 1;
+      expect(labels).toBe(11 + emptyChildCells);
+      expect(emptyChildCells).toBeGreaterThanOrEqual(14); // home-kitchen's grid alone
       // state markers exist for per-tile inspection:
       expect(html).toMatch(/data-state="empty"/);
       expect(html).toMatch(/data-state="populated"/);
@@ -177,8 +186,14 @@ describe('UNIT AD', () => {
         for (const s of MAIN_SLUGS.filter((x) => !FIXTURE_POPULATED.includes(x))) populate(s, `AD Probe ${s}`);
         const html = await renderHome();
         expect(isMonotonic(orderOf(html, MAIN_SLUGS))).toBe(true); // natural order restored
-        expect(html).not.toMatch(/data-state="empty"/);
-        expect(html.split('Coming soon').length - 1).toBe(0);
+        expect(html).not.toMatch(/data-state="empty"/); // no empty MAIN tile (data-state stays main-only)
+        // SUPERSEDED PIN (re-pointed by UNIT AI, named): "zero labels" pinned
+        // the pre-AI shape. With every MAIN populated, their CHILDREN are all
+        // still empty — the label renders per empty CHILD cell (a fact about
+        // children, not mains). Coupling: one label per empty child cell.
+        const emptyChildCells = html.split('data-child-state="empty"').length - 1;
+        expect(emptyChildCells).toBeGreaterThan(0);
+        expect(html.split('Coming soon').length - 1).toBe(emptyChildCells);
         // AC2 ordering still live within the populated tier: the flag reorders
         db.prepare(`UPDATE categories SET is_featured = 1 WHERE slug = 'luggage-bags'`).run();
         const flagged = await renderHome();

@@ -7,6 +7,8 @@ interface Subcategory {
   slug: string;
   description: string;
   image: string;
+  /** UNIT AI: the child's own predicate result — display truth per child. */
+  childPopulated?: boolean;
 }
 
 interface Category {
@@ -45,6 +47,7 @@ function SubcategoryTile({ sub, parentSlug }: { sub: Subcategory; parentSlug: st
     <Link
       href={`/category/${parentSlug}/${sub.slug}`}
       className={styles.subTile}
+      data-child-state="populated"
     >
       <div className={styles.subTileImage}>
         {sub.image ? (
@@ -88,9 +91,37 @@ function CategoryHeroImage({ category }: { category: Category }) {
   );
 }
 
+/**
+ * UNIT AI — the EMPTY CHILD CELL, one level down: the quiet label-only cell —
+ * child name + the literal "Coming soon" (the arc's ONLY sanctioned copy,
+ * reused verbatim) + one link. No images, no counts, no decoration — art
+ * arrives on children exactly when products do (a populated child renders
+ * the full SubcategoryTile above). data-child-state marks each cell so the
+ * DOM/tests can inspect children without confusing them with the main
+ * tile's own data-state.
+ */
+function EmptyChildCell({ sub, parentSlug }: { sub: Subcategory; parentSlug: string }) {
+  return (
+    <Link
+      href={`/category/${parentSlug}/${sub.slug}`}
+      className={styles.childCell}
+      data-child-state="empty"
+    >
+      <span className={styles.childCellName}>{sub.name}</span>
+      <span className={styles.childCellLabel}>Coming soon</span>
+    </Link>
+  );
+}
+
 function CategoryBlock({ category, layoutIndex }: { category: Category; layoutIndex: number }) {
   const layout = LAYOUTS[layoutIndex % LAYOUTS.length];
-  const subs = category.children.slice(0, 7); // max 7 visible subcategories
+  // UNIT AI: NO cap, NO scroll row — every direct child renders (AI2:
+  // nothing may hide children the owner asked to see). Populated children
+  // first, then empties, each group in the tree's natural order.
+  const subs = [
+    ...category.children.filter((s) => s.childPopulated),
+    ...category.children.filter((s) => !s.childPopulated),
+  ];
 
   return (
     <section className={styles.categoryBlock} data-state="populated">
@@ -110,47 +141,33 @@ function CategoryBlock({ category, layoutIndex }: { category: Category; layoutIn
         </Link>
       </div>
 
-      {/* Content — layout-specific composition */}
+      {/* Hero — the main's own image treatment (unchanged) */}
       <div className={`${styles.categoryContent} ${styles[`layout_${layout.replace('-', '_')}`] || ''}`}>
         {(layout === 'hero-left' || layout === 'hero-right') && (
-          <>
-            <div className={styles.heroColumn}>
-              <CategoryHeroImage category={category} />
-            </div>
-            <div className={styles.subsGrid}>
-              {subs.map(sub => (
-                <SubcategoryTile key={sub.id} sub={sub} parentSlug={category.slug} />
-              ))}
-            </div>
-          </>
+          <div className={styles.heroColumn}>
+            <CategoryHeroImage category={category} />
+          </div>
         )}
-
-        {layout === 'hero-top' && (
-          <>
-            <div className={styles.heroWide}>
-              <CategoryHeroImage category={category} />
-            </div>
-            <div className={styles.subsRow}>
-              {subs.map(sub => (
-                <SubcategoryTile key={sub.id} sub={sub} parentSlug={category.slug} />
-              ))}
-            </div>
-          </>
-        )}
-
-        {layout === 'hero-wide' && (
-          <>
-            <div className={styles.heroWide}>
-              <CategoryHeroImage category={category} />
-            </div>
-            <div className={styles.subsRowScroll}>
-              {subs.map(sub => (
-                <SubcategoryTile key={sub.id} sub={sub} parentSlug={category.slug} />
-              ))}
-            </div>
-          </>
+        {(layout === 'hero-top' || layout === 'hero-wide') && (
+          <div className={styles.heroWide}>
+            <CategoryHeroImage category={category} />
+          </div>
         )}
       </div>
+
+      {/* UNIT AI — ALL direct children, one wrapping grid beneath the hero.
+          Populated children first (full interactive tile), then empties
+          (the quiet label-only cell); nothing hidden, nothing scrolled
+          out, nothing truncated. */}
+      {subs.length > 0 && (
+        <div className={styles.childGrid} data-testid="child-grid">
+          {subs.map(sub => (
+            sub.childPopulated
+              ? <SubcategoryTile key={sub.id} sub={sub} parentSlug={category.slug} />
+              : <EmptyChildCell key={sub.id} sub={sub} parentSlug={category.slug} />
+          ))}
+        </div>
+      )}
     </section>
   );
 }
