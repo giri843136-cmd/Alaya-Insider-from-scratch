@@ -222,9 +222,13 @@ describe('UNIT X', () => {
 
   // ── X2: the ONE choice, pinned by test ────────────────────────────────
   describe('X2 — empty mains indexable, empty subs noindex,follow (left as-is, guarded)', () => {
-    test('an EMPTY MAIN is indexable: no robots restriction, page renders its honest empty state', async () => {
+    test('an EMPTY MAIN is noindex,follow; the page still renders its honest empty state', async () => {
+      // UNIT AD3 (owner ruling, 2026-09-28) SUPERSEDES the X2 rule this test
+      // pinned: empty MAINS now serve noindex,follow like empty subs (the
+      // index guard is level-uniform, per-level live check). The X1 half is
+      // preserved: the page itself stays live with the honest empty state.
       const meta = await categoryMeta(['luxury-beauty']); // empty target main
-      expect(meta.robots).toBeUndefined();
+      expect(meta.robots).toEqual({ index: false, follow: true });
       const html = await renderCategory(['luxury-beauty']);
       expect(html).toContain('Something good is coming'); // the honest empty state
     });
@@ -256,10 +260,17 @@ describe('UNIT X', () => {
       const footer = layout.slice(layout.indexOf('<footer'));
       const home = renderToStaticMarkup(await (HomePage as any)());
       const paths = await sitemapPaths();
+      // UNIT AD2 (owner ruling, 2026-09-28): the homepage now renders EVERY
+      // main — an empty one as the minimal "Coming soon" tile. The X4
+      // homepage measure becomes the POPULATED-TILE treatment (the
+      // predicate's admission), not bare href presence:
+      const seg = home
+        .split(/(?=data-state=")/)
+        .find((s) => s.startsWith('data-state=') && s.slice(0, s.indexOf('</section>')).includes('/category/luxury-beauty"'));
       return {
         nav: nav.includes('/category/luxury-beauty"'),
         footer: footer.includes('/category/luxury-beauty"'),
-        home: home.includes('/category/luxury-beauty"'),
+        home: !!seg && seg.startsWith('data-state="populated"'),
         sitemap: paths.includes('/category/luxury-beauty'),
       };
     };

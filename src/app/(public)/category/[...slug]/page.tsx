@@ -5,6 +5,7 @@ import { canonicalMeta, ogMeta } from '@/lib/seo';
 import { headers } from 'next/headers';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
+import { getPromotableCategorySlugs, hasLiveProduct } from '@/lib/category-promotion';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
 import ProductCard from '@/components/public/ProductCard';
 import NewsletterBox from '@/components/public/NewsletterBox';
@@ -101,15 +102,16 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!resolved || resolved.type === 'redirect') return { title: 'Category Not Found' };
   const cat = resolved.category;
 
-  // Count products for this category/subcategory
-  const productCount = (db.prepare(`
-    SELECT COUNT(*) as cnt FROM products
-    WHERE (category_id = ? OR subcategory_id = ? OR category_id IN (SELECT id FROM categories WHERE parent_id = ?))
-      AND status = 'published' AND deleted_at IS NULL
-  `).get(cat.id, cat.id, cat.id) as any).cnt;
-
-  // Thin subcategories (0 products, has parent) → noindex, follow
-  const isThin = cat.parent_id && productCount === 0;
+  // UNIT AD3 (owner ruling, 2026-09-28): the index guard. A category page
+  // serves meta robots noindex,follow WHILE EMPTY — main or sub — and the
+  // ONE predicate (src/lib/category-promotion.ts, the same authority as the
+  // tiles/nav/footer/sitemap) flips it back to indexable automatically at
+  // the first populated product. Supersedes the X2-era rule that empty MAINS
+  // carry no robots restriction (empty subs were already noindex,follow —
+  // the same unified shape now covers both levels: per-level live check).
+  const hasLive = cat.parent_id
+    ? hasLiveProduct(cat.slug)
+    : getPromotableCategorySlugs().has(cat.slug);
 
   return {
     title: cat.seo_title || `${cat.name} — Alaya Insider`,
@@ -121,7 +123,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       description: cat.seo_description || cat.description || `Discover curated ${cat.name.toLowerCase()} picks on Alaya Insider.`,
       rowImage: cat.image,
     }),
-    ...(isThin ? { robots: { index: false, follow: true } } : {}),
+    ...(hasLive ? {} : { robots: { index: false, follow: true } }),
   };
 }
 

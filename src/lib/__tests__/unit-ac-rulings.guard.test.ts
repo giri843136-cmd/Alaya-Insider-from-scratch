@@ -160,13 +160,21 @@ describe('UNIT AC', () => {
       const pageSrc = fs.readFileSync('src/app/(public)/page.tsx', 'utf8');
       expect(pageSrc).not.toContain('(c.parent_id IS NULL AND c.is_featured = 1)');
       expect(pageSrc).toMatch(/attachPromotable/); // the predicate still strips empties
-      // The decisive probe: an EMPTY main that is FLAGGED stays hidden — the
-      // predicate, not the flag, is what keeps empties off the surface (in
-      // this fixture ALL mains end up unfeatured after reconciliation, which
-      // is why the pre-AC page rendered zero tiles — corrected on record):
+      // The decisive probe: an EMPTY main that is FLAGGED still never gets
+      // the POPULATED tile treatment — the predicate, not the flag, gates
+      // admission to the populated tier. (UNIT AD2 later added the minimal
+      // "Coming soon" tile for empty mains — a fact, not inventory — so the
+      // measure here is the populated treatment, not href presence.)
+      const populatedCount = (html: string) => html.split('data-state="populated"').length - 1;
+      const html = renderToStaticMarkup(await (HomePage as any)()); // the baseline render (fixture state)
+      const before = populatedCount(html);
       db.prepare(`UPDATE categories SET is_featured = 1 WHERE slug = 'luxury-beauty'`).run();
       const html2 = renderToStaticMarkup(await (HomePage as any)());
-      expect(html2).not.toContain('/category/luxury-beauty"'); // predicate refuses empties — flag cannot admit
+      expect(populatedCount(html2)).toBe(before); // flag cannot admit an empty main
+      const seg = html2
+        .split(/(?=data-state=")/)
+        .find((s) => s.startsWith('data-state=') && s.slice(0, s.indexOf('</section>')).includes('/category/luxury-beauty"'));
+      expect(seg && seg.startsWith('data-state="empty"')).toBe(true); // renders ONLY as the Coming-soon fact
       db.prepare(`UPDATE categories SET is_featured = 0 WHERE slug = 'luxury-beauty'`).run();
     });
 

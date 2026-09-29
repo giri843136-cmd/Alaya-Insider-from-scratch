@@ -16,6 +16,8 @@ interface Category {
   description: string;
   image: string;
   children: Subcategory[];
+  /** UNIT AD2: set by the homepage for EMPTY mains — renders the minimal "Coming soon" tile. */
+  isEmpty?: boolean;
 }
 
 interface Props {
@@ -91,7 +93,7 @@ function CategoryBlock({ category, layoutIndex }: { category: Category; layoutIn
   const subs = category.children.slice(0, 7); // max 7 visible subcategories
 
   return (
-    <section className={styles.categoryBlock}>
+    <section className={styles.categoryBlock} data-state="populated">
       {/* Header */}
       <div className={styles.categoryHeader}>
         <div>
@@ -153,6 +155,30 @@ function CategoryBlock({ category, layoutIndex }: { category: Category; layoutIn
   );
 }
 
+/*
+ * UNIT AD2 (owner ruling, 2026-09-28): the EMPTY tile. The category name,
+ * the literal "Coming soon" label, and ONE link to the category page —
+ * nothing else. No image, no product count, no decorative copy: nothing may
+ * imply inventory that does not exist; the label is a fact, not a claim.
+ * Populated tiles keep their current treatment (CategoryBlock, unchanged).
+ */
+function EmptyBlock({ category }: { category: { id: string; name: string; slug: string } }) {
+  return (
+    <section className={styles.emptyBlock} data-state="empty">
+      <div className={styles.emptyHeader}>
+        <h3 className={styles.emptyName}>{category.name}</h3>
+        <span className={styles.emptyLabel}>Coming soon</span>
+      </div>
+      <Link href={`/category/${category.slug}`} className={styles.emptyExplore}>
+        Explore {category.name}
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+          <path d="M5 12h14M12 5l7 7-7 7" />
+        </svg>
+      </Link>
+    </section>
+  );
+}
+
 export default function CategoryShowcase({ categories, sectionTitle, sectionSubtitle }: Props) {
   if (!categories || categories.length === 0) return null;
 
@@ -165,9 +191,13 @@ export default function CategoryShowcase({ categories, sectionTitle, sectionSubt
         </div>
       )}
       <div className={styles.categoryList}>
-        {categories.map((cat, i) => (
-          <CategoryBlock key={cat.id} category={cat} layoutIndex={i} />
-        ))}
+        {categories.map((cat, i) =>
+          cat.isEmpty ? (
+            <EmptyBlock key={cat.id} category={cat} />
+          ) : (
+            <CategoryBlock key={cat.id} category={cat} layoutIndex={i} />
+          ),
+        )}
       </div>
     </div>
   );

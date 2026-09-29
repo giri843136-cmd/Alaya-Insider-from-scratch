@@ -417,3 +417,48 @@
     grid-template-columns: repeat(7, 1fr);
   }
 }
+
+/* UNIT AD2 (owner ruling, 2026-09-28): the EMPTY tile renders the category
+   name, the literal "Coming soon" label, and ONE link to the category page.
+   Nothing else — no image, no product counts, no decorative copy: nothing
+   may imply inventory that does not exist. The label is a fact, not a claim. */
+.emptyBlock {
+  background: #fff;
+  border: 1px solid #f0f0f0;
+  border-radius: 12px;
+  padding: 24px;
+}
+
+.emptyHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.emptyName {
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: #2f2a33;
+  margin: 0;
+}
+
+.emptyLabel {
+  font-size: 0.8rem;
+  color: #6b6b6b;
+}
+
+.emptyExplore {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85rem;
+  color: #6b4e71;
+  text-decoration: none;
+  margin-top: 14px;
+}
+
+.emptyExplore:hover {
+  text-decoration: underline;
+}

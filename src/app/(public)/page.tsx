@@ -38,6 +38,16 @@ async function getHomeData() {
   // populated main earned. (Before this unit the WHERE admitted featured
   // mains only — the flag was an ADMISSION gate and withheld populated but
   // unfeatured mains; pinned otherwise by unit-ac-rulings.guard.test.ts.)
+  //
+  // UNIT AD2 (owner ruling, 2026-09-28): the section now renders ALL
+  // parentless mains, ALWAYS — the predicate-qualified (populated) mains
+  // FIRST in the AC2 order, then the empty mains in the same natural order
+  // with the owner-sanctioned empty-tile treatment. The 6-tile cap is
+  // RETIRED (15 mains can no longer fit under it); nav/footer are untouched
+  // by this unit (predicate-qualified per prior rulings). attachPromotable
+  // remains THE visibility rule for populated tiles — display is ADDED
+  // beside the predicate, never a second one: an empty main's tile is a
+  // "Coming soon" fact, never inventory.
   const allCats = db.prepare(`SELECT c.id, c.name, c.slug, c.description, c.image, c.parent_id, c.is_featured, c.sort_order FROM categories c ORDER BY c.sort_order`).all() as any[];
   const mainCats = allCats
     .filter((c: any) => !c.parent_id)
@@ -53,7 +63,12 @@ async function getHomeData() {
   // published product (direct or via children), and an empty child link is
   // dropped from promoted tiles. Auto-reveal: the next request after the first
   // product lands re-renders the tile with no further work.
-  const featuredCats = attachPromotable(mainCats.map((c: any) => ({ ...c, children: subsByParent.get(c.id) || [] }))).slice(0, 6);
+  const populatedCats = attachPromotable(mainCats.map((c: any) => ({ ...c, children: subsByParent.get(c.id) || [] })));
+  const populatedSlugs = new Set(populatedCats.map((c: any) => c.slug));
+  const featuredCats = [
+    ...populatedCats,
+    ...mainCats.filter((c: any) => !populatedSlugs.has(c.slug)).map((c: any) => ({ ...c, isEmpty: true })),
+  ];
   const trending = db.prepare(`SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id WHERE p.is_trending = 1 AND p.status = 'published' AND p.deleted_at IS NULL ORDER BY p.created_at DESC LIMIT 8`).all();
   const editorsPicks = db.prepare(`SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id WHERE p.is_editors_pick = 1 AND p.status = 'published' AND p.deleted_at IS NULL ORDER BY p.created_at DESC LIMIT 4`).all();
   const popular = db.prepare(`SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id WHERE p.status = 'published' AND p.deleted_at IS NULL ORDER BY p.click_count DESC LIMIT 4`).all();
@@ -120,7 +135,9 @@ export default async function HomePage() {
         </section>
       )}
 
-      {/* Categories — Premium visual merchandising showcase */}
+      {/* Categories — Premium visual merchandising showcase. UNIT AD2: the
+          section renders whenever there are mains — populated tiles first
+          (predicate-qualified), then the empty "Coming soon" tiles. */}
       {sMap['featured_categories']?.is_visible === 1 && (featuredCats as any[]).length > 0 && (
         <section className="py-14 px-4">
           <div className="max-w-content mx-auto">
