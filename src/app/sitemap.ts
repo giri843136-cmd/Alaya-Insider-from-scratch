@@ -1,7 +1,7 @@
 import { MetadataRoute } from 'next';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
-import { getPromotableCategorySlugs } from '@/lib/category-promotion';
+import { getPromotableCategorySlugs, hasLiveProduct } from '@/lib/category-promotion';
 
 export const revalidate = 300; // Regenerate sitemap every 5 minutes
 
@@ -49,33 +49,44 @@ export default function sitemap(): MetadataRoute.Sitemap {
   // shared predicate (src/lib/category-promotion.ts) — the same function the
   // homepage showcase, header nav and footer read — so the four surfaces can
   // never disagree again (the P8 contradiction class is removed, not fixed).
+  //
+  // UNIT AH / X6 (owner ruling, 2026-09-29): "a category page enters the
+  // sitemap if and only if it carries >=1 live published product in its
+  // subtree, AT ANY DEPTH." The old emission walked exactly two levels with
+  // an inline direct-rows count, so LIVE depth-3 pages
+  // (/category/main/sub/sub — e.g. home-kitchen/home/* with demo rows) were
+  // absent while their products were inside the sitemap. The walk below is
+  // depth-independent and reads, PER LEVEL, exactly what that level's page
+  // guard reads (category/[...slug]/page.tsx AD3): getPromotableCategorySlugs
+  // for mains, hasLiveProduct for every sub. Sitemap membership therefore
+  // EQUALS the page's own indexability by construction — the crawl-order
+  // sanity clause (no entry resolves to a noindex page) is a property of the
+  // code shape, not a filter bolted on. Legacy URLs and redirect-enders
+  // cannot appear: only real main/sub/sub… chains are walked.
   const promotable = getPromotableCategorySlugs();
-  const mainCats = db.prepare(
-    'SELECT c.id, c.slug, c.updated_at FROM categories c WHERE c.parent_id IS NULL ORDER BY c.sort_order'
-  ).all() as any[];
-  mainCats.filter((c: any) => promotable.has(c.slug)).forEach((c: any) => {
-    entries.push({
-      url: `${baseUrl}/category/${c.slug}`,
-      lastModified: c.updated_at,
-      changeFrequency: 'weekly',
-      priority: 0.7,
-    });
-    // Only include subcategories that have at least 1 published product
-    const subs = db.prepare(`
-      SELECT s.slug, s.updated_at FROM categories s
-      WHERE s.parent_id = ?
-        AND (SELECT COUNT(*) FROM products p WHERE (p.category_id = s.id OR p.subcategory_id = s.id) AND p.status = 'published' AND p.deleted_at IS NULL) > 0
-      ORDER BY s.sort_order
-    `).all(c.id) as any[];
-    subs.forEach((s: any) => {
-      entries.push({
-        url: `${baseUrl}/category/${c.slug}/${s.slug}`,
-        lastModified: s.updated_at,
-        changeFrequency: 'weekly',
-        priority: 0.6,
-      });
-    });
-  });
+  const levelQuery = (parentId: string | null) =>
+    parentId === null
+      ? db.prepare('SELECT c.id, c.slug, c.updated_at FROM categories c WHERE c.parent_id IS NULL ORDER BY c.sort_order').all() as any[]
+      : db.prepare('SELECT c.id, c.slug, c.updated_at FROM categories c WHERE c.parent_id = ? ORDER BY c.sort_order').all(parentId) as any[];
+  // TRAVERSAL is unconditional (an empty mid must not block reaching its live
+  // leaf); EMISSION is per-node by that node's own page guard.
+  const walk = (parentId: string | null, segsSoFar: string[]): void => {
+    for (const c of levelQuery(parentId)) {
+      const isMain = parentId === null;
+      const live = isMain ? promotable.has(c.slug) : hasLiveProduct(c.slug);
+      const segs = [...segsSoFar, c.slug];
+      if (live) {
+        entries.push({
+          url: `${baseUrl}/category/${segs.join('/')}`,
+          lastModified: c.updated_at,
+          changeFrequency: 'weekly',
+          priority: isMain ? 0.7 : 0.6,
+        });
+      }
+      walk(c.id, segs);
+    }
+  };
+  walk(null, []);
 
   // Articles
   const articles = db.prepare("SELECT slug, updated_at FROM articles WHERE status = 'published' AND deleted_at IS NULL").all() as any[];

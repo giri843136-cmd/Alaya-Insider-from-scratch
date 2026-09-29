@@ -354,14 +354,29 @@ describe('UNIT X', () => {
 
       // EXACTLY the three trees, as mains:
       expect(mainsIn.sort()).toEqual(['beauty', 'electronics', 'home-kitchen']);
-      // EXACTLY the populated SECOND-LEVEL pages — the sitemap emits two
-      // levels (pre-existing shape). kitchen/bedroom/decor/lighting are now
-      // THIRD-level (under the demoted home main), so their pages do not
-      // emit; the products still count toward home-kitchen/home and the
-      // product URLs all emit. This boundary is REPORTED to the owner.
+      // POPULATED SECOND-LEVEL pages. SUPERSEDED PIN (re-pointed by UNIT AH,
+      // named): this array pinned the pre-AH two-level boundary — third-level
+      // and adopted-parent pages did not emit ("REPORTED to the owner"). The
+      // owner's X6 closure ruling (2026-09-29) makes emission depth-independent:
+      // a page enters iff it carries a live product per its OWN guard, so
+      // luxury-beauty/skincare (products ride subcategory_id=skincare; the
+      // page renders 200 and is indexable) now belongs in the sitemap. The
+      // main luxury-beauty stays OUT — its page guard (the ONE predicate) is
+      // false; emission equals indexability per level, by construction.
       expect(subsIn.sort()).toEqual([
         '/category/electronics/audio',
         '/category/home-kitchen/home',
+        '/category/luxury-beauty/skincare',
+      ]);
+      // The DEPTH-3 class this unit ships (UNIT AH): the populated home-children
+      // pages emit at their true three-segment URLs — the boundary the X-era
+      // comment reported is closed, not extended.
+      const thirdLevelIn = catPaths.filter((p) => p.split('/').length === 5).sort();
+      expect(thirdLevelIn).toEqual([
+        '/category/home-kitchen/home/bedroom',
+        '/category/home-kitchen/home/decor',
+        '/category/home-kitchen/home/kitchen',
+        '/category/home-kitchen/home/lighting',
       ]);
       // every other main stays OUT (empty = not in the sitemap, by the same predicate):
       for (const hidden of ['luxury-beauty', 'baby', 'home-appliances', 'furniture', 'jewelry', 'shoes',
@@ -370,11 +385,11 @@ describe('UNIT X', () => {
       }
       // products present again:
       expect(paths.filter((p) => p.startsWith('/product/')).length).toBe(16);
-      console.log('X6 REPORT — three-tree truth: ' + paths.length + ' URLs = ' + FIXED_PAGES.length + ' fixed + '
+      console.log('X6 REPORT (post-UNIT AH) — three-tree truth: ' + paths.length + ' URLs = ' + FIXED_PAGES.length + ' fixed + '
         + (paths.length - FIXED_PAGES.length - catPaths.length - 16) + ' journal + 16 products + ' + catPaths.length
-        + ' category URLs (3 mains + 2 second-level pages). BOUNDARY: third-level category pages (kitchen, '
-        + 'skincare, … under demoted/adopted parents) are NOT emitted by the pre-existing two-level sitemap query '
-        + '— their products still emit as product URLs. Count REPORTED, never pinned (X5c ruling).');
+        + ' category URLs (3 mains + 3 second-level pages + 4 third-level pages). The pre-AH depth boundary is '
+        + 'CLOSED: emission is depth-independent and reads each level\'s own page guard, so every emitted category '
+        + 'page is live and indexable by construction. Count REPORTED, never pinned (X5c ruling).');
     });
   });
 });
