@@ -162,6 +162,12 @@ describe('UNIT AL — the homepage card grid (owner AJ order, 2026-09-29)', () =
     legacyChild.run('al-c-audio', 'Audio', 'audio', 'electronics');
     legacyChild.run('al-c-travel', 'Travel', 'travel', 'luggage-bags');
     legacyChild.run('al-c-travel-tech', 'Travel Tech', 'travel-tech', 'luggage-bags');
+    // UNIT AK settlement (named): this fixture mints the legacy children
+    // IMAGELESS after initializeDatabase — the rows the AK wiring (boot step
+    // 5b) now fills with the owner-delivered paths. One settling pass before
+    // any test reads, so every pin sees the post-AK state the prod DB boots
+    // with (home/audio/travel carry their files; makeup stays imageless).
+    (await import('@/lib/category-taxonomy')).applyCategoryTaxonomy(db);
     HomePage = (await import('@/app/(public)/page')).default;
     CategoryModule = (await import('@/app/(public)/category/[...slug]/page')) as any;
   });
@@ -301,8 +307,8 @@ describe('UNIT AL — the homepage card grid (owner AJ order, 2026-09-29)', () =
     });
 
     test('an imageless child keeps the graceful tile (fallback block + badge, never a broken img)', async () => {
-      populate('home-kitchen', 'AL Probe HK5');
-      populateChild('home-kitchen', 'home'); // home (legacy child) is imageless by fixture design
+      populate('beauty', 'AL Probe B1');
+      populateChild('beauty', 'makeup'); // makeup: still imageless (home moved to the AK-wired class)
       const html = await renderHome();
       const card = mainCard(html, 'home-kitchen');
       const at = card.indexOf('href="/category/home-kitchen/home"');
@@ -388,9 +394,17 @@ describe('UNIT AL — the homepage card grid (owner AJ order, 2026-09-29)', () =
         const r = db.prepare('SELECT image FROM categories WHERE slug = ?').get(g) as any;
         expect(r.image).toBe(`/images/categories/${g}.jpg`);
       }
-      // the legacy child stays imageless (the AF no-backfill rule on children):
-      const home = db.prepare('SELECT image FROM categories WHERE slug = ?').get('home') as any;
-      expect(home.image).toBe('');
+      // PIN RE-POINTED BY NAME (UNIT AK): "the legacy child home stays
+      // imageless" pinned the pre-AK rule; the owner's legacy-child art batch
+      // (2026-09-30) sanctions the three POPULATED legacy children — home now
+      // carries its exact delivered file + owner-generated provenance. The
+      // AF no-backfill boundary SURVIVES everywhere else: makeup (a populated
+      // child NOT in the owner's batch) stays imageless, pinned.
+      const home = db.prepare('SELECT image, image_source FROM categories WHERE slug = ?').get('home') as any;
+      expect(home.image).toBe('/images/categories/home.jpg'); // AK-wired, value-guarded
+      expect(home.image_source).toBe('owner-generated');
+      const makeup = db.prepare('SELECT image FROM categories WHERE slug = ?').get('makeup') as any;
+      expect(makeup.image).toBe(''); // NOT in the owner's batch — no backfill
       // the files exist on disk (the owner's batch rides the repo):
       for (const slug of MAIN_SLUGS) {
         expect(fs.existsSync(`public/images/categories/${slug}.jpg`)).toBe(true);

@@ -120,9 +120,15 @@ describe('UNIT AF — the owner-generated category-image batch (14 files, 2026-0
       expect(r.image).toBe(`/images/categories/${slug}.jpg`);
       expect(r.image_source).toBe('owner-generated');
     }
-    // legacy rows untouched: no image was backfilled onto them
+    // PIN RE-POINTED BY NAME (UNIT AK, 2026-09-30): "no image was backfilled
+    // onto legacy rows" pinned the pre-AK rule; the owner's legacy-child art
+    // batch sanctions home + audio + travel — each wired with its exact file
+    // + owner-generated provenance. The AF no-backfill boundary SURVIVES for
+    // every child NOT in that batch — makeup stays imageless, pinned:
     const home = db.prepare('SELECT image FROM categories WHERE slug = ?').get('home') as any;
-    expect(home.image).toBe('');
+    expect(home.image).toBe('/images/categories/home.jpg'); // AK-wired, exact delivered file
+    const makeup = db.prepare('SELECT image FROM categories WHERE slug = ?').get('makeup') as any;
+    expect(makeup.image).toBe(''); // NOT in the owner's batch — no backfill
   });
 
   test('IDEMPOTENT + OWNER-SAFE: a second pass touches nothing; an owner-set image is never overwritten', async () => {
@@ -139,10 +145,19 @@ describe('UNIT AF — the owner-generated category-image batch (14 files, 2026-0
     db.prepare("UPDATE categories SET image = '/images/categories/wall-art.jpg' WHERE slug = 'wall-art'").run();
   });
 
-  test('RENDER RULE 1 — empty tiles stay LABEL-ONLY: the home-kitchen grid carries NO <img> while all children are empty', async () => {
+  test('RENDER RULE 1 — empty tiles stay LABEL-ONLY: the grid\'s 14 empty tiles carry NO <img>; home\'s art renders only inside home\'s tile (UNIT AK)', async () => {
     const html = await renderCategory(['home-kitchen']);
     expect(html.split('data-state="empty"').length - 1).toBe(14);
-    expect(html).not.toMatch(/<img/); // the images are recorded, not rendered on empty shelves
+    // PIN RE-POINTED BY NAME (UNIT AK): "NO <img> at all" pinned the
+    // all-empty page; home is POPULATED with AK-wired art, so the AF flip
+    // law renders it — EXACTLY ONE img on the page, and it must sit inside
+    // home's tile anchor. Every empty shelf stays label-only:
+    expect(html.split('<img').length - 1).toBe(1);
+    const atHome = html.indexOf('href="/category/home-kitchen/home"');
+    expect(atHome).toBeGreaterThanOrEqual(0);
+    const idxImg = html.indexOf('<img');
+    expect(idxImg).toBeGreaterThan(atHome);
+    expect(idxImg).toBeLessThan(html.indexOf('</a>', atHome));
     expect(html.split('Coming soon').length - 1).toBe(14);
   });
 

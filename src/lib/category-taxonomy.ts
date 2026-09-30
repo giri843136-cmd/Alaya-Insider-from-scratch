@@ -246,6 +246,27 @@ export function applyCategoryTaxonomy(db: any): void {
     if (!row) continue; // ensured by step 1 on every path that reaches here
     setImage.run(`/images/categories/${t.slug}.jpg`, t.slug);
     ensureSourceFor(t.slug, row.id);  }
+  // 5b. UNIT AK (owner-delivered legacy-child batch, 2026-09-30): the three
+  // POPULATED legacy children whose GenAI-era banners render on the AL card
+  // grid — the owner's paste names them (home.jpg 1408×768 211 KB,
+  // travel.jpg 1408×768 188 KB, audio.jpg 642×350 19 KB) and orders the
+  // rendering SANCTIONED: the accident made deliberate, the provenance put
+  // on the record. The AF/AJ value-guarded pattern applied to EXACTLY
+  // these rows: each image ensured its exact path IF EMPTY (a fresh host
+  // is born matching prod), an owner-set image NEVER overwritten,
+  // idempotent; provenance ensured = owner-generated (the lawful value).
+  // EVERY OTHER child row stays untouched — the AF no-backfill boundary
+  // holds (pinned by the AK suite's no-fourth-child test).
+  const LEGACY_CHILDREN = [
+    { slug: 'home', file: 'home.jpg' },
+    { slug: 'audio', file: 'audio.jpg' },
+    { slug: 'travel', file: 'travel.jpg' },
+  ];
+  for (const l of LEGACY_CHILDREN) {
+    setImage.run(`/images/categories/${l.file}`, l.slug);
+    const row = db.prepare('SELECT id FROM categories WHERE slug = ?').get(l.slug) as any;
+    if (row) ensureSourceFor(l.slug, row.id);
+  }
   const hkId = mainIds['home-kitchen'];
   const insSub = db.prepare(
     `INSERT INTO categories (id, name, slug, description, parent_id, image, image_source, sort_order)

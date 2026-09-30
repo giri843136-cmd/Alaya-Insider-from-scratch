@@ -169,13 +169,20 @@ describe('UNIT AE — the home-kitchen subcategory grid (owner-approved, 2026-09
       // UNVERIFIED" pinned the pre-AJ state where MAIN rows carried no
       // provenance. The owner's main-image batch (2026-09-29) makes beauty a
       // MAIN whose delivered art is wired by the reconciliation with
-      // owner-generated provenance. The AF/AJ no-backfill rule SURVIVES on
-      // CHILD rows — home (a child) stays imageless + UNVERIFIED:
+      // owner-generated provenance. PIN RE-POINTED BY NAME (UNIT AK,
+      // 2026-09-30): "home (a child) stays imageless + UNVERIFIED" pinned the
+      // pre-AK rule — the owner's legacy-child art batch SANCTIONS the three
+      // populated legacy children, so home carries its exact file + the
+      // owner-generated record. The no-backfill boundary SURVIVES on children
+      // NOT in the batch — makeup stays imageless + unrecorded, pinned:
       const mainBeauty = db.prepare('SELECT image_source FROM categories WHERE slug = ?').get('beauty') as any;
       expect(mainBeauty.image_source).toBe('owner-generated');
       const childHome = db.prepare('SELECT image_source, image FROM categories WHERE slug = ?').get('home') as any;
-      expect(childHome.image_source).toBe('');
-      expect(childHome.image).toBe('');
+      expect(childHome.image_source).toBe('owner-generated'); // AK: the accident made deliberate, on the record
+      expect(childHome.image).toBe('/images/categories/home.jpg');
+      const childMakeup = db.prepare('SELECT image_source, image FROM categories WHERE slug = ?').get('makeup') as any;
+      expect(childMakeup.image_source).toBe(''); // NOT in the owner's batch — the boundary lives
+      expect(childMakeup.image).toBe('');
     });
 
     test('home-kitchen children = exactly [home] + the 14; the tree grew by nothing else', () => {
@@ -243,7 +250,7 @@ describe('UNIT AE — the home-kitchen subcategory grid (owner-approved, 2026-09
       }
     });
 
-    test('RULING 2 — LABEL-ONLY empty child tiles: 14 × "Coming soon"; NO description, NO img on an empty tile; the populated tile (home) keeps its treatment', async () => {
+    test('RULING 2 — LABEL-ONLY empty child tiles: 14 × "Coming soon"; NO description, NO img on an EMPTY tile; the populated tile keeps its treatment (home\'s art per UNIT AK)', async () => {
       const html = await renderCategory(['home-kitchen']);
       expect(html.split('Coming soon').length - 1).toBe(14); // every new sub, label-only
       for (const g of GRID) {
@@ -252,7 +259,16 @@ describe('UNIT AE — the home-kitchen subcategory grid (owner-approved, 2026-09
       // tile copy lives on the SUB PAGE, never on the empty shelf:
       expect(html).not.toContain('compact storage, fold-flat helpers');
       expect(html).not.toContain('humidifiers, purifiers, diffusers');
-      expect(html).not.toMatch(/<img/); // imageless rows render no broken image either
+      // PIN RE-POINTED BY NAME (UNIT AK): "NO <img> anywhere" pinned the
+      // all-empty page; the owner's legacy-child batch wires home (POPULATED
+      // — the AF flip law renders its art), so the page carries EXACTLY ONE
+      // img and it sits inside home's tile. Every EMPTY tile stays label-only:
+      expect(html.split('<img').length - 1).toBe(1);
+      const atHome = html.indexOf('href="/category/home-kitchen/home"');
+      expect(atHome).toBeGreaterThanOrEqual(0);
+      const idxImg = html.indexOf('<img');
+      expect(idxImg).toBeGreaterThan(atHome);
+      expect(idxImg).toBeLessThan(html.indexOf('</a>', atHome));
       // the populated child (home) keeps the current treatment — description intact:
       expect(html).toContain('Thoughtful pieces for spaces that feel more like you.');
     });
