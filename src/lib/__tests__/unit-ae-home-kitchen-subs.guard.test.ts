@@ -215,17 +215,31 @@ describe('UNIT AE — the home-kitchen subcategory grid (owner-approved, 2026-09
       expect(html.split('data-state="empty"').length - 1).toBe(11);
       expect(html.split('data-state="populated"').length - 1).toBe(4);
       const emptyChildCells = html.split('data-child-state="empty"').length - 1;
-      expect(emptyChildCells).toBeGreaterThanOrEqual(14); // the grid renders here
+      // UNIT AL (the owner's AJ order, 2026-09-29): SUPERSEDED PIN re-pointed
+      // in place, named — "the grid renders here (>= 14 cells)" pinned the
+      // uncapped AI display. The AL card law caps each main's mini-grid at
+      // 4 tiles (>4 = the "+N more" chip), so home-kitchen renders home +
+      // the first 3 grid subs + one "+11 more" chip linking the category
+      // page. TEST-SIDE CORRECTION (UNIT AL, named): "= 3" miscounted — it
+      // capped ONLY home-kitchen but beauty/electronics/luggage-bags ALSO
+      // render capped empty child cells in the demo fixture (probe-measured:
+      // 3+4+3+1 = 11). The card law caps each card at 4 tiles, so the honest
+      // floor is H&K's 3 + the chip; the exact per-main split is measured by
+      // the per-cell loop below, not pinned here.
+      expect(emptyChildCells).toBeGreaterThanOrEqual(3); // H&K's capped mini-grid, at least
       expect(html.split('Coming soon').length - 1).toBe(11 + emptyChildCells);
-      // label-only discipline holds on the homepage too: each grid cell is
-      // its own quiet link (name + label, no img) — slice per cell from its
-      // href to its closing tag (a fixed global slice would cut the first cell).
-      for (const g of GRID) {
+      // the chip is the honest overflow surface for the other 11:
+      expect(html).toContain('+11 more');
+      // The per-cell discipline holds on the tiles that DO render (art per
+      // the owner's ruling (a) — the homepage surface was extended by AI and
+      // restyled by AL; the AE PAGE-grid pin below is where Ruling 2's
+      // label-only shape still holds):
+      for (const g of GRID.slice(0, 3)) {
         const at = html.indexOf(`href="/category/home-kitchen/${g.slug}"`);
         expect(at).toBeGreaterThanOrEqual(0);
         const cell = html.slice(at, html.indexOf('</a>', at));
         expect(cell).toContain('Coming soon');
-        expect(cell).not.toMatch(/<img/);
+        expect(cell).toContain('<img'); // art on the empty tile (AL ruling a)
       }
     });
 

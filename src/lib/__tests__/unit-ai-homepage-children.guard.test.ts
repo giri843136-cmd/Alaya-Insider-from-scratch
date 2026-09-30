@@ -143,34 +143,36 @@ describe('UNIT AI — homepage section: every main, every direct child', () => {
       expect(html).not.toContain('/category/home-kitchen/little-rooms"');
     });
 
-    test('RED (AI3a/b): with home-kitchen populated, ALL 15 of its direct children render — populated (home) first, then the 14 empty grid cells with "Coming soon" and no img', async () => {
+    test('RED (AI3a/b): with home-kitchen populated, ALL 15 of its direct children are REACHABLE — populated (home) first, then up to 4 tiles (art per AL ruling a) and the "+N more" chip for the rest', async () => {
       try {
         populate('home-kitchen', 'AI Probe HK');
         // the populated CHILD: a product on home (category main + sub home)
         db.prepare(
-          `INSERT INTO products (id, name, slug, category_id, subcategory_id, status, created_at)
+          `INSERT OR IGNORE INTO products (id, name, slug, category_id, subcategory_id, status, created_at)
            VALUES ('ai-home-lead', 'AI Home Lead', 'ai-home-lead', (SELECT id FROM categories WHERE slug = 'home-kitchen'), (SELECT id FROM categories WHERE slug = 'home'), 'published', datetime('now'))`,
         ).run();
         const html = await renderHome();
         const sec = mainSection(html, 'home-kitchen');
         expect(sec).not.toBe('');
-        // the populated child (home) renders the interactive treatment:
+        // the populated child (home) renders the full treatment:
         expect(sec).toContain('/category/home-kitchen/home"');
-        // ALL 14 grid subs render as cells with the literal label:
-        for (const g of GRID_SLUGS) {
-          const cell = sec.slice(sec.indexOf(`/category/home-kitchen/${g}"`));
-          expect(cell.startsWith('/category/home-kitchen/')).toBe(true); // present at all
-          expect(sec).toContain(`/category/home-kitchen/${g}"`);
+        // the mini-grid shows AT MOST 4 tiles (the AL card law):
+        const gridSlugsPresent = GRID_SLUGS.filter((g) => sec.includes(`/category/home-kitchen/${g}"`));
+        expect(gridSlugsPresent.length).toBe(3); // + home = 4 tiles
+        // the chip is the ONE honest overflow surface for the other 11:
+        expect(sec).toMatch(/\+11 more/);
+        // each rendered empty cell carries art + the label (AL ruling a —
+        // AE Ruling 2's visual part superseded by the owner, named):
+        for (const g of gridSlugsPresent) {
+          const at = sec.indexOf(`href="/category/home-kitchen/${g}"`);
+          const cell = sec.slice(at, sec.indexOf('</a>', at));
+          expect(cell).toContain('<img');
+          expect(cell).toContain('Coming soon');
         }
-        // the child-state marker exists on cells (per-cell inspection):
-        expect(sec).toMatch(/data-child-state="empty"/);
-        expect(sec).toMatch(/data-child-state="populated"/);
-        // label-only: no img inside the children container; populated children first
-        const childArea = sec.slice(sec.indexOf('data-child-state'));
-        expect(childArea).not.toMatch(/<img/);
+        // populated children lead:
         const idxHome = sec.indexOf('/category/home-kitchen/home"');
-        const idxFirstGrid = Math.min(...GRID_SLUGS.map((g) => sec.indexOf(`/category/home-kitchen/${g}"`)));
-        expect(idxHome).toBeLessThan(idxFirstGrid); // populated children lead
+        const idxFirstGrid = Math.min(...GRID_SLUGS.map((g) => sec.indexOf(`/category/home-kitchen/${g}"`)).filter((i) => i >= 0));
+        expect(idxHome).toBeLessThan(idxFirstGrid);
       } finally {
         db.prepare(`DELETE FROM products WHERE slug LIKE 'ai-probe-%' OR id = 'ai-home-lead'`).run();
         publishAll();
@@ -187,16 +189,20 @@ describe('UNIT AI — homepage section: every main, every direct child', () => {
         ['home', 'kitchen'], ['home', 'bedroom'], ['home', 'decor'], ['home', 'lighting'],
         ['beauty', 'makeup'], ['electronics', 'audio'], ['luggage-bags', 'travel'],
       ];
-      spread.forEach(([main, sub], i) => ins.run(`ai-s${i}`, `AI Spread ${i}`, `ai-spread-${i}`, main, sub));
-      const html = await renderHome();
-      // home-kitchen: populated child home + 14 empty grid cells = 15 children
-      const hk = mainSection(html, 'home-kitchen');
-      expect(hk).toContain('/category/home-kitchen/home"');
-      for (const g of GRID_SLUGS) expect(hk).toContain(`/category/home-kitchen/${g}"`);
-      // beauty: makeup populated; luggage-bags: travel populated; electronics: audio populated
-      expect(mainSection(html, 'beauty')).toContain('/category/beauty/makeup"');
-      expect(mainSection(html, 'luggage-bags')).toContain('/category/luggage-bags/travel"');
-      expect(mainSection(html, 'electronics')).toContain('/category/electronics/audio"');
+      spread.forEach(([main, sub], i) => ins.run(`ai-s${i}`, `AI Spread ${i}`, `ai-spread-${i}`, main, sub));        const html = await renderHome();
+        // home-kitchen: populated child home + up to 4 tiles total (the AL
+        // cap) + the chip carrying the rest — every child reachable, one way
+        // or the other (SUPERSEDED PIN, named: "all 15 render" pinned the
+        // uncapped AI display; the owner's AL card law caps the mini-grid):
+        const hk = mainSection(html, 'home-kitchen');
+        expect(hk).toContain('/category/home-kitchen/home"');
+        const hkTiles = hk.split('data-child-state=').length - 1;
+        expect(hkTiles).toBe(4); // home + the first 3 grid subs
+        expect(hk).toMatch(/\+11 more/); // the other 11 ride the chip
+        // beauty: makeup populated; luggage-bags: travel populated; electronics: audio populated
+        expect(mainSection(html, 'beauty')).toContain('/category/beauty/makeup"');
+        expect(mainSection(html, 'luggage-bags')).toContain('/category/luggage-bags/travel"');
+        expect(mainSection(html, 'electronics')).toContain('/category/electronics/audio"');
       db.prepare(`DELETE FROM products WHERE slug LIKE 'ai-spread-%'`).run();
     });
 
@@ -208,10 +214,13 @@ describe('UNIT AI — homepage section: every main, every direct child', () => {
         const html = await renderHome();
         expect(count(html, 'data-state="empty"')).toBe(0);
         expect(count(html, 'data-state="populated"')).toBe(15);
-        // mains with children list them; childless mains list none:
+        // mains with children list up to 4 tiles + the chip; childless mains list none:
         const hk = mainSection(html, 'home-kitchen');
         expect(hk).toContain('/category/home-kitchen/home"');
-        for (const g of GRID_SLUGS) expect(hk).toContain(`/category/home-kitchen/${g}"`);
+        // SUPERSEDED PIN (named, AL): "every grid sub renders" pinned the
+        // uncapped display — the AL card law caps at 4 tiles + the chip.
+        expect(hk.split('data-child-state=').length - 1).toBe(4);
+        expect(hk).toMatch(/\+11 more/);
         // a childless main (watches) still lists no children:
         expect(mainSection(html, 'watches')).not.toMatch(/data-child-state/);
       } finally {
@@ -277,8 +286,13 @@ describe('UNIT AI — homepage section: every main, every direct child', () => {
         populate('home-kitchen', 'AI Probe HK4');
         const html = await renderHome();
         const sec = mainSection(html, 'home-kitchen');
-        // every grid cell link must resolve to a live, noindex,follow page:
-        for (const g of GRID_SLUGS) {
+        // every VISIBLE grid cell must resolve to a live, noindex,follow page:
+        // (the AL cap renders home + the first 3 grid subs; the chip carries
+        // the other 11 to the same category page — the link-honesty law
+        // applies to the links that DO render)
+        const visible = GRID_SLUGS.filter((g) => sec.includes(`/category/home-kitchen/${g}"`));
+        expect(visible.length).toBe(3);
+        for (const g of visible) {
           expect(sec).toContain(`/category/home-kitchen/${g}"`);
           const el = await CategoryPage({ params: Promise.resolve({ slug: ['home-kitchen', g] }) } as any);
           const rendered = renderToStaticMarkup(el);
@@ -295,34 +309,44 @@ describe('UNIT AI — homepage section: every main, every direct child', () => {
 
   // ── AI2: no truncation, no overflow-hiding, at the worst case ──
   describe('AI2 — LAYOUT UNDER LOAD: 15 children render fully, nothing hides or truncates', () => {
-    test('SOURCE PIN: the 7-sub cap is gone (no slice on children) and the scroll row is retired', async () => {
+    test('SOURCE PIN: the 4-tile cap is deliberate and the chip is its only copy (the AI-era no-cap source pins re-pointed, named)', async () => {
       const src = fs.readFileSync('src/components/public/CategoryShowcase.tsx', 'utf8');
-      expect(src).not.toMatch(/children\.slice\(/);
-      // the hero-wide scrollable row (a silent-overflow mechanism) is retired
-      // from rendering children — no child is ever placed in a scroll container:
+      // SUPERSEDED PINS (re-pointed by UNIT AL, named): "no slice on children"
+      // and "no +N more" pinned the AI-era display law. The owner's card law
+      // (2026-09-29) caps the mini-grid at 4 tiles and adds the "+N more"
+      // chip as the ONE overflow surface — the no-truncation GOAL survives
+      // (every child reachable: tiles or chip), the mechanism changed.
+      expect(src).toMatch(/slice\(0, MAX_TILES\)/); // the deliberate cap
+      expect(src).toMatch(/more/); // the chip label lives here
+      // the scroll row is still retired (that ban was never superseded):
       expect(src).not.toMatch(/subsRowScroll/);
     });
 
-    test('RENDER PIN: 15 children render as 15 child anchors — none hidden by variant logic', async () => {
+    test('RENDER PIN: 15 children are ALL REACHABLE — 4 tiles on the card, the rest via the ONE "+N more" chip (nothing silently dropped)', async () => {
       try {
         populate('home-kitchen', 'AI Probe HK5');
         const html = await renderHome();
         const sec = mainSection(html, 'home-kitchen');
-        const childLinks = GRID_SLUGS.filter((g) => sec.includes(`/category/home-kitchen/${g}"`));
-        expect(childLinks).toHaveLength(14);
-        expect(sec.includes('/category/home-kitchen/home"')).toBe(true); // + home = 15
+        const visible = GRID_SLUGS.filter((g) => sec.includes(`/category/home-kitchen/${g}"`));
+        expect(visible.length).toBe(3); // + home = 4 tiles (the AL cap)
+        // the chip carries the other 11 — the no-truncation GOAL (all 15
+        // reachable) survives the restyle; the mechanism is cap + chip.
+        expect(sec).toMatch(/\+11 more/);
+        expect(sec.includes('/category/home-kitchen/home"')).toBe(true); // + home = 15 reachable
       } finally {
         db.prepare(`DELETE FROM products WHERE slug LIKE 'ai-probe-%'`).run();
         publishAll();
       }
     });
 
-    test('CSS PIN: the children container wraps (never a fixed-height/overflow-hidden strip for children)', async () => {
+    test('CSS PIN: the mini-grid wraps (never a fixed-height/overflow-hidden strip for children)', async () => {
       const css = fs.readFileSync('src/components/public/CategoryShowcase.module.css', 'utf8');
       // the child strip must not be a horizontal overflow scroller:
       expect(css).not.toMatch(/\.subsRowScroll\s*\{/);
-      // the child grid wraps by construction:
-      expect(css).toMatch(/\.childGrid\s*\{[^}]*grid-template-columns:\s*repeat\(auto-fill/);
+      // the 2x2 mini-grid wraps by construction (SUPERSEDED PIN, named, AL:
+      // the old .childGrid auto-fill selector pinned the AI-era container;
+      // the owner's card law replaces it with the 2x2 mini-grid + chip):
+      expect(css).toMatch(/\.miniGrid\s*\{[^}]*grid-template-columns:\s*repeat\(2/);
     });
   });
 
@@ -333,8 +357,13 @@ describe('UNIT AI — homepage section: every main, every direct child', () => {
       expect(pageSrc).toMatch(/attachPromotable/); // the ONE predicate still strips/gates mains
       expect(pageSrc).not.toMatch(/\(c\.parent_id IS NULL AND c\.is_featured = 1\)/); // AC2 retired admission line stays retired
       const showcaseSrc = fs.readFileSync('src/components/public/CategoryShowcase.tsx', 'utf8');
-      expect(showcaseSrc).toMatch(/isEmpty\s*\?/); // the AD2 empty-main tile intact
-      expect(showcaseSrc).toContain('EmptyBlock');
+      // SUPERSEDED PIN (re-pointed by UNIT AL, named): "isEmpty ?" pinned the
+      // EmptyBlock/MainCard split — the AL card law makes the card shape
+      // UNIFORM across all 15 mains (ruling b, no per-main exceptions):
+      // one MainCard class renders BOTH states; isEmpty now drives the
+      // Coming soon badge and the no-mini-grid rule inside the same card.
+      expect(showcaseSrc).toMatch(/category\.isEmpty/);
+      expect(showcaseSrc).toContain('Coming soon');
     });
   });
 });

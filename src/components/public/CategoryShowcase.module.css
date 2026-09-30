@@ -1,5 +1,18 @@
 /* ============================================
-   Category Showcase — Premium merchandising
+   Category Showcase — UNIT AL: THE HOMEPAGE CARD GRID
+   (the owner's AJ order, 2026-09-29; recorded as AL — the ledger's AJ
+   name is taken by the main-image batch of the same date)
+
+   The design law, restraint-first, house tokens only:
+   - responsive card grid of mains: 1 col mobile / 2 col sm / 3 col lg
+   - uniform card anatomy: hero (16:10, object-fit cover) -> name ->
+     2x2 mini-grid of up to 4 children (populated-first; >4 = one
+     "+N more" chip) -> bottom row with the Explore link
+   - mini tiles: the child's art + name; an EMPTY child = the same tile
+     + the "Coming soon" badge (AE Ruling 2's visual part superseded by
+     the owner: honesty carries the label, art carries the aspiration)
+   - ~20px radius via --radius-xl, hairline warm-neutral border, subtle
+     hover lift + shadow; no gradients, no emoji, nothing theatrical.
    ============================================ */
 
 .showcase {
@@ -21,58 +34,172 @@
 
 .sectionSubtitle {
   font-size: 0.875rem;
-  color: #9ca3af;
+  color: var(--text-muted, #9ca3af);
   margin-top: 4px;
   line-height: 1.5;
 }
 
-/* ---- Category list ---- */
-.categoryList {
+/* ---- The card grid of mains: 1 / 2 / 3 columns ---- */
+.cardGrid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 24px;
+}
+
+@media (min-width: 640px) {
+  .cardGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 26px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .cardGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 28px;
+  }
+}
+
+/* ---- The uniform card (both states — populated and empty — one class) ---- */
+.mainCard {
   display: flex;
   flex-direction: column;
-  gap: 32px;
+  background: var(--bg, #fff);
+  border: 1px solid var(--border-light, #f0f0f0);
+  border-radius: var(--radius-xl, 20px);
+  overflow: hidden;
+  transition: transform var(--transition, 180ms ease), box-shadow var(--transition, 180ms ease);
 }
 
-/* ---- Category block ---- */
-.categoryBlock {
-  background: #fff;
-  border: 1px solid #f0f0f0;
-  border-radius: 12px;
-  padding: 24px;
-  transition: box-shadow 200ms ease;
+.mainCard:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-lg, 0 4px 16px rgba(0, 0, 0, 0.08));
 }
 
-.categoryBlock:hover {
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+/* ---- 1. Hero image: 16:10 crop, cover ---- */
+.cardHero {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: var(--ivory, #f8f6f3);
 }
 
-/* ---- Category header ---- */
-.categoryHeader {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 20px;
+.cardHero img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
-.categoryName {
-  font-size: 1.125rem;
+.cardHeroFallback {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--ivory, #f8f6f3);
+}
+
+/* ---- 2. The main's name ---- */
+.cardName {
+  margin: 0;
+  padding: 14px 18px 0;
+  font-size: 1.0625rem;
   font-weight: 600;
   color: var(--accent, #2d2b3d);
   letter-spacing: -0.01em;
-  margin: 0;
   line-height: 1.3;
 }
 
-.categoryDesc {
-  font-size: 0.8125rem;
-  color: #9ca3af;
-  margin: 4px 0 0;
-  line-height: 1.5;
-  max-width: 420px;
+/* ---- 3. The 2x2 mini-grid of child tiles (up to 4, populated first) ---- */
+.miniGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 12px 18px 0;
 }
 
-.categoryExplore {
+.miniTile {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--border-light, #f0f0f0);
+  border-radius: var(--radius-md, 10px);
+  background: var(--bg, #fff);
+  text-decoration: none;
+  transition: border-color var(--transition, 180ms ease), box-shadow var(--transition, 180ms ease);
+}
+
+.miniTile:hover {
+  border-color: var(--border, #e5e7eb);
+  box-shadow: var(--shadow-sm, 0 1px 2px rgba(0, 0, 0, 0.04));
+}
+
+.miniTileImage {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border-radius: var(--radius-sm, 6px);
+  overflow: hidden;
+  background: var(--ivory, #f8f6f3);
+}
+
+.miniTileImage img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.miniTileFallback {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--ivory, #f8f6f3);
+}
+
+.miniTileName {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--accent, #2d2b3d);
+  line-height: 1.3;
+}
+
+/* the sanctioned badge — reused verbatim, the only copy on an empty tile */
+.miniTileBadge {
+  font-size: 0.6875rem;
+  color: var(--text-secondary, #6b7280);
+  white-space: nowrap;
+}
+
+/* ---- 4. The bottom row: the +N more chip and the Explore link ---- */
+.cardFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: auto; /* the bottom row pins to the card foot */
+  padding: 14px 18px 16px;
+}
+
+.moreChip {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--warm, #8b7e74);
+  border: 1px solid var(--border-light, #f0f0f0);
+  border-radius: 999px;
+  padding: 4px 10px;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color var(--transition, 180ms ease), border-color var(--transition, 180ms ease);
+}
+
+.moreChip:hover {
+  color: var(--accent, #2d2b3d);
+  border-color: var(--border, #e5e7eb);
+}
+
+.cardExplore {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -81,496 +208,31 @@
   color: var(--warm, #8b7e74);
   text-decoration: none;
   white-space: nowrap;
-  flex-shrink: 0;
-  transition: color 180ms ease, gap 180ms ease;
+  margin-left: auto;
+  transition: color var(--transition, 180ms ease);
 }
 
-.categoryExplore:hover {
+.cardExplore:hover {
   color: var(--accent, #2d2b3d);
-  gap: 8px;
 }
 
-/* ---- Layout: Hero Left ---- */
-.layout_hero_left {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
-}
-
-.layout_hero_left .heroColumn {
-  grid-row: 1;
-  grid-column: 1;
-}
-
-.layout_hero_left .subsGrid {
-  grid-row: 1;
-  grid-column: 2;
-}
-
-/* ---- Layout: Hero Right ---- */
-.layout_hero_right {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
-}
-
-.layout_hero_right .heroColumn {
-  grid-row: 1;
-  grid-column: 2;
-}
-
-.layout_hero_right .subsGrid {
-  grid-row: 1;
-  grid-column: 1;
-}
-
-/* ---- Layout: Hero Top ---- */
-.layout_hero_top {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-/* ---- Layout: Hero Wide ---- */
-.layout_hero_wide {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-/* ---- Hero image ---- */
-.heroImage {
-  display: block;
-  width: 100%;
-  height: 100%;
-  min-height: 200px;
-  border-radius: 10px;
-  overflow: hidden;
-  text-decoration: none;
-  position: relative;
-}
-
-.heroImage img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: transform 300ms ease;
-}
-
-.heroImage:hover img {
-  transform: scale(1.02);
-}
-
-.heroImagePlaceholder {
-  width: 100%;
-  height: 100%;
-  min-height: 200px;
-  background: var(--ivory, #f8f6f3);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  color: #d1d5db;
-}
-
-.heroImagePlaceholder span {
-  font-size: 0.75rem;
-  font-weight: 500;
-  color: #9ca3af;
-  letter-spacing: 0.05em;
-}
-
-.heroColumn {
-  min-height: 240px;
-}
-
-.heroWide {
-  height: 180px;
-  border-radius: 10px;
-  overflow: hidden;
-}
-
-.heroWide .heroImage {
-  min-height: 180px;
-}
-
-/* ---- Subcategory grid ---- */
-.subsGrid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 10px;
-  align-content: start;
-}
-
-/* ---- Subcategory row (hero-top layout) ---- */
-.subsRow {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-  gap: 10px;
-}
-
-/* ---- UNIT AI: ALL direct children, one wrapping grid ----
-   Nothing may hide children (AI2): a wrapping auto-fill grid — desktop 4-up,
-   tablet 3-up, mobile 2-up — every child rendered as a cell, wrapping by
-   construction. Populated children (full tiles) and empty cells share it. */
-.childGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 10px;
-  margin-top: 16px;
-}
-
-/* The empty child cell: the quiet label-only treatment one level down
-   (the AD2 empty-tile vocabulary, extended verbatim). */
-.childCell {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  padding: 10px 12px;
-  border: 1px solid #f0f0f0;
-  border-radius: 8px;
-  background: #fff;
-  text-decoration: none;
-  transition: border-color 180ms ease;
-}
-
-.childCell:hover {
-  border-color: #e5e7eb;
-}
-
-.childCellName {
-  font-size: 0.8125rem;
-  font-weight: 500;
-  color: var(--accent, #2d2b3d);
-  line-height: 1.3;
-}
-
-.childCellLabel {
-  font-size: 0.75rem;
-  color: #6b6b6b;
-  white-space: nowrap;
-}
-
-@media (max-width: 768px) {
-  .childGrid {
-    grid-template-columns: repeat(3, 1fr);
-    gap: 8px;
-  }
-}
-
+/* ---- Mobile refinement: tighter gutters, same anatomy ---- */
 @media (max-width: 480px) {
-  .childGrid {
-    grid-template-columns: repeat(2, 1fr);
-    gap: 8px;
+  .cardGrid {
+    gap: 18px;
   }
 
-  .childCell {
-    padding: 8px 10px;
-  }
-
-  .childCellName {
-    font-size: 0.75rem;
-  }
-}
-
-/* ---- UNIT AI: ALL direct children, one wrapping grid ----
-   Nothing may hide children (AI2): a wrapping auto-fill grid — desktop 4-up,
-   tablet 3-up, mobile 2-up — every child rendered as a cell, wrapping by
-   construction. Populated children (full tiles) and empty cells share it. */
-.childGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 10px;
-  margin-top: 16px;
-}
-
-/* The empty child cell: the quiet label-only treatment one level down
-   (the AD2 empty-tile vocabulary, extended verbatim). */
-.childCell {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  padding: 10px 12px;
-  border: 1px solid #f0f0f0;
-  border-radius: 8px;
-  background: #fff;
-  text-decoration: none;
-  transition: border-color 180ms ease;
-}
-
-.childCell:hover {
-  border-color: #e5e7eb;
-}
-
-.childCellName {
-  font-size: 0.8125rem;
-  font-weight: 500;
-  color: var(--accent, #2d2b3d);
-  line-height: 1.3;
-}
-
-.childCellLabel {
-  font-size: 0.75rem;
-  color: #6b6b6b;
-  white-space: nowrap;
-}
-
-@media (max-width: 768px) {
-  .childGrid {
-    grid-template-columns: repeat(3, 1fr);
-    gap: 8px;
-  }
-}
-
-@media (max-width: 480px) {
-  .childGrid {
-    grid-template-columns: repeat(2, 1fr);
-    gap: 8px;
-  }
-
-  .childCell {
-    padding: 8px 10px;
-  }
-
-  .childCellName {
-    font-size: 0.75rem;
-  }
-}
-
-/* ---- Subcategory tile ---- */
-.subTile {
-  display: flex;
-  flex-direction: column;
-  border-radius: 8px;
-  overflow: hidden;
-  text-decoration: none;
-  border: 1px solid #f0f0f0;
-  background: #fff;
-  transition: border-color 180ms ease, box-shadow 180ms ease;
-}
-
-.subTile:hover {
-  border-color: #e5e7eb;
-  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.05);
-}
-
-.subTile:hover .subTileImage img {
-  transform: scale(1.03);
-}
-
-.subTile:hover .subTileArrow {
-  transform: translateX(2px);
-}
-
-/* ---- Subcategory tile image ---- */
-.subTileImage {
-  aspect-ratio: 4 / 3;
-  overflow: hidden;
-  background: var(--ivory, #f8f6f3);
-}
-
-.subTileImage img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: transform 250ms ease;
-}
-
-.subTilePlaceholder {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #d1d5db;
-}
-
-/* ---- Subcategory tile label ---- */
-.subTileLabel {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 12px;
-  gap: 6px;
-}
-
-.subTileName {
-  font-size: 0.8125rem;
-  font-weight: 500;
-  color: var(--accent, #2d2b3d);
-  line-height: 1.3;
-}
-
-.subTileArrow {
-  flex-shrink: 0;
-  color: #d1d5db;
-  transition: transform 180ms ease, color 180ms ease;
-}
-
-.subTile:hover .subTileArrow {
-  color: var(--accent, #2d2b3d);
-}
-
-/* ============================================
-   Responsive
-   ============================================ */
-
-/* Tablet and below */
-@media (max-width: 768px) {
-  .categoryBlock {
-    padding: 18px;
-  }
-
-  .categoryHeader {
-    flex-direction: column;
-    gap: 8px;
-    margin-bottom: 16px;
-  }
-
-  .layout_hero_left,
-  .layout_hero_right {
-    grid-template-columns: 1fr;
-    gap: 14px;
-  }
-
-  .layout_hero_left .heroColumn,
-  .layout_hero_right .heroColumn {
-    grid-column: 1;
-    grid-row: 1;
-    min-height: 180px;
-  }
-
-  .layout_hero_left .subsGrid,
-  .layout_hero_right .subsGrid {
-    grid-column: 1;
-    grid-row: 2;
-  }
-
-  .subsGrid {
-    grid-template-columns: repeat(3, 1fr);
-    gap: 8px;
-  }
-
-  .heroWide {
-    height: 150px;
-  }
-
-  .categoryList {
-    gap: 24px;
-  }
-}
-
-/* Mobile */
-@media (max-width: 480px) {
-  .categoryBlock {
-    padding: 14px;
-    border-radius: 10px;
-  }
-
-  .categoryName {
+  .cardName {
+    padding: 12px 14px 0;
     font-size: 1rem;
   }
 
-  .subsGrid {
-    grid-template-columns: repeat(2, 1fr);
+  .miniGrid {
+    padding: 10px 14px 0;
     gap: 8px;
   }
 
-  .subsRow {
-    grid-template-columns: repeat(2, 1fr);
-    gap: 8px;
+  .cardFooter {
+    padding: 12px 14px 14px;
   }
-
-  .heroColumn {
-    min-height: 160px;
-  }
-
-  .heroWide {
-    height: 130px;
-  }
-
-  .subTileLabel {
-    padding: 8px 10px;
-  }
-
-  .subTileName {
-    font-size: 0.75rem;
-  }
-
-  .categoryList {
-    gap: 18px;
-  }
-}
-
-/* Large desktop */
-@media (min-width: 1024px) {
-  .subsGrid {
-    grid-template-columns: repeat(3, 1fr);
-  }
-
-  .heroColumn {
-    min-height: 280px;
-  }
-
-  .categoryBlock {
-    padding: 28px;
-  }
-}
-
-@media (min-width: 1280px) {
-  .subsGrid {
-    grid-template-columns: repeat(4, 1fr);
-  }
-
-  .subsRow {
-    grid-template-columns: repeat(7, 1fr);
-  }
-}
-
-/* UNIT AD2 (owner ruling, 2026-09-28): the EMPTY tile renders the category
-   name, the literal "Coming soon" label, and ONE link to the category page.
-   Nothing else — no image, no product counts, no decorative copy: nothing
-   may imply inventory that does not exist. The label is a fact, not a claim. */
-.emptyBlock {
-  background: #fff;
-  border: 1px solid #f0f0f0;
-  border-radius: 12px;
-  padding: 24px;
-}
-
-.emptyHeader {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.emptyName {
-  font-size: 1.05rem;
-  font-weight: 600;
-  color: #2f2a33;
-  margin: 0;
-}
-
-.emptyLabel {
-  font-size: 0.8rem;
-  color: #6b6b6b;
-}
-
-.emptyExplore {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.85rem;
-  color: #6b4e71;
-  text-decoration: none;
-  margin-top: 14px;
-}
-
-.emptyExplore:hover {
-  text-decoration: underline;
 }

@@ -175,7 +175,29 @@ describe('UNIT AD', () => {
       const labels = html.split('Coming soon').length - 1;
       const emptyChildCells = html.split('data-child-state="empty"').length - 1;
       expect(labels).toBe(11 + emptyChildCells);
-      expect(emptyChildCells).toBeGreaterThanOrEqual(14); // home-kitchen's grid alone
+      // SUPERSEDED PIN re-pointed in place, named (UNIT AL): ">= 14" pinned
+      // the uncapped AI display, where H&K's 14 grid subs all rendered. Under
+      // the AL cap the H&K card shows 3 empty cells + one "+11 more" chip, so
+      // the honest section-wide floor is the capped H&K grid:
+      expect(emptyChildCells).toBeGreaterThanOrEqual(3); // home-kitchen's capped mini-grid
+      // UNIT AL (the owner's AJ order, 2026-09-29): SUPERSEDED PIN re-pointed
+      // in place, named — the AI-era "the grid renders here" count (>= 14
+      // empty child cells) pinned the uncapped AI display. The owner's card
+      // law caps each main's mini-grid at 4 tiles (>4 = the "+N more" chip),
+      // so the section-wide empty-cell count is now Σ min(children,4) over
+      // populated mains. The label coupling above is untouched; the cap is
+      // pinned per card (at most 4 data-child-state anchors per main).
+      {
+        const cardOf = (h: string, slug: string) => {
+          const at = h.indexOf(`href="/category/${slug}"`);
+          if (at < 0) return '';
+          return h.slice(h.lastIndexOf('<section', at), h.indexOf('</section>', at));
+        };
+        for (const s of ['home-kitchen', 'beauty', 'electronics', 'luggage-bags']) {
+          const tiles = cardOf(html, s).split('data-child-state=').length - 1;
+          expect(tiles).toBeLessThanOrEqual(4); // the AL mini-grid cap
+        }
+      }
       // state markers exist for per-tile inspection:
       expect(html).toMatch(/data-state="empty"/);
       expect(html).toMatch(/data-state="populated"/);
@@ -235,7 +257,14 @@ describe('UNIT AD', () => {
       for (const seg of segs) {
         expect(seg).toContain('Coming soon');
         expect(seg).toMatch(/<a href="\/category\/[a-z-]+"/); // the one link
-        expect(seg).not.toMatch(/<img/);
+        // UNIT AL (ruling a, 2026-09-29): SUPERSEDED PIN re-pointed in place,
+        // named — "NO img on an empty tile" pinned the AD2-era art-less empty
+        // tile. The owner's order puts art on ALL tiles, mains and subs alike
+        // (AE Ruling 2's visual part superseded by name; the badge survives:
+        // honesty carries the label, art carries the aspiration). The shape
+        // now: hero art + name + badge + Explore. What STILL may not render
+        // on an empty tile: inventory — counts, decorative copy.
+        expect(seg).toMatch(/<img/); // the hero art (ruling a)
         expect(seg).not.toMatch(/product_count|products/); // no counts, no inventory implication
       }
     });
