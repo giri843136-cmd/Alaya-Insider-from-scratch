@@ -127,8 +127,15 @@ describe('UNIT AF — the owner-generated category-image batch (14 files, 2026-0
     // every child NOT in that batch — makeup stays imageless, pinned:
     const home = db.prepare('SELECT image FROM categories WHERE slug = ?').get('home') as any;
     expect(home.image).toBe('/images/categories/home.jpg'); // AK-wired, exact delivered file
+    // PIN RE-POINTED BY NAME (UNIT AK BATCH 2, owner ruling "art for every
+    // child"): "makeup stays imageless" pinned the batch-1 boundary; batch 2
+    // NAMES makeup (with smart-home) — both now carry the exact path +
+    // owner-generated provenance. The boundary SURVIVES on children named by
+    // NO batch — travel-tech stays imageless, pinned:
     const makeup = db.prepare('SELECT image FROM categories WHERE slug = ?').get('makeup') as any;
-    expect(makeup.image).toBe(''); // NOT in the owner's batch — no backfill
+    expect(makeup.image).toBe('/images/categories/makeup.jpg'); // batch-2 wired, value-guarded
+    const tt = db.prepare('SELECT image FROM categories WHERE slug = ?').get('travel-tech') as any;
+    expect(tt.image).toBe(''); // NOT named by any batch — no backfill
   });
 
   test('IDEMPOTENT + OWNER-SAFE: a second pass touches nothing; an owner-set image is never overwritten', async () => {

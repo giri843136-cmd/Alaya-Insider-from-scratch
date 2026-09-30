@@ -166,7 +166,8 @@ describe('UNIT AL — the homepage card grid (owner AJ order, 2026-09-29)', () =
     // IMAGELESS after initializeDatabase — the rows the AK wiring (boot step
     // 5b) now fills with the owner-delivered paths. One settling pass before
     // any test reads, so every pin sees the post-AK state the prod DB boots
-    // with (home/audio/travel carry their files; makeup stays imageless).
+    // with (the five batch-named children carry their files; travel-tech
+    // stays imageless — the boundary child).
     (await import('@/lib/category-taxonomy')).applyCategoryTaxonomy(db);
     HomePage = (await import('@/app/(public)/page')).default;
     CategoryModule = (await import('@/app/(public)/category/[...slug]/page')) as any;
@@ -307,14 +308,27 @@ describe('UNIT AL — the homepage card grid (owner AJ order, 2026-09-29)', () =
     });
 
     test('an imageless child keeps the graceful tile (fallback block + badge, never a broken img)', async () => {
-      populate('beauty', 'AL Probe B1');
-      populateChild('beauty', 'makeup'); // makeup: still imageless (home moved to the AK-wired class)
+      // FALSE-GREEN CORRECTION NAMED (UNIT AK BATCH 2): since the batch-1
+      // amendment this test probed beauty/makeup but sliced HOME-KITCHEN's
+      // card — empty in that fixture state, so the tile lookup returned -1
+      // and the slice was vacuous (it asserted nothing). Rewritten against a
+      // child that IS imageless today (travel-tech, named by NO batch) with
+      // an anti-vacuity guard on the tile lookup:
+      populate('luggage-bags', 'AL Probe LB2');
+      populateChild('luggage-bags', 'travel-tech');
       const html = await renderHome();
-      const card = mainCard(html, 'home-kitchen');
-      const at = card.indexOf('href="/category/home-kitchen/home"');
+      const card = mainCard(html, 'luggage-bags');
+      const at = card.indexOf('href="/category/luggage-bags/travel-tech"');
+      expect(at).toBeGreaterThanOrEqual(0); // the tile must actually render
       const tile = card.slice(at, card.indexOf('</a>', at));
       expect(tile).not.toMatch(/<img/);
       expect(tile).not.toContain('src=""');
+      // TEST-SIDE CORRECTION (named): this child is POPULATED-imageless (the
+      // probe inserts a live product), so the badge does NOT ride it — the
+      // badge is the EMPTY tile's copy (the AF flip law; the original makeup
+      // probe asserted the same populated shape). What must hold: the
+      // fallback block + the name, never a broken img:
+      expect(tile).toContain('Travel Tech');
       cleanup();
     });
   });
@@ -403,8 +417,13 @@ describe('UNIT AL — the homepage card grid (owner AJ order, 2026-09-29)', () =
       const home = db.prepare('SELECT image, image_source FROM categories WHERE slug = ?').get('home') as any;
       expect(home.image).toBe('/images/categories/home.jpg'); // AK-wired, value-guarded
       expect(home.image_source).toBe('owner-generated');
+      // PIN RE-POINTED BY NAME (UNIT AK BATCH 2): makeup is NAMED by the
+      // art-for-every-child ruling (with smart-home); the no-backfill
+      // boundary lives on children named by NO batch — travel-tech:
       const makeup = db.prepare('SELECT image FROM categories WHERE slug = ?').get('makeup') as any;
-      expect(makeup.image).toBe(''); // NOT in the owner's batch — no backfill
+      expect(makeup.image).toBe('/images/categories/makeup.jpg'); // batch-2 wired, value-guarded
+      const travelTech = db.prepare('SELECT image FROM categories WHERE slug = ?').get('travel-tech') as any;
+      expect(travelTech.image).toBe(''); // NOT named by any batch — no backfill
       // the files exist on disk (the owner's batch rides the repo):
       for (const slug of MAIN_SLUGS) {
         expect(fs.existsSync(`public/images/categories/${slug}.jpg`)).toBe(true);

@@ -180,9 +180,13 @@ describe('UNIT AE — the home-kitchen subcategory grid (owner-approved, 2026-09
       const childHome = db.prepare('SELECT image_source, image FROM categories WHERE slug = ?').get('home') as any;
       expect(childHome.image_source).toBe('owner-generated'); // AK: the accident made deliberate, on the record
       expect(childHome.image).toBe('/images/categories/home.jpg');
+      // PIN RE-POINTED BY NAME (UNIT AK BATCH 2): makeup is NAMED by the
+      // art-for-every-child ruling — it now carries the exact path + the
+      // owner-generated record; the boundary lives on children named by NO
+      // batch (travel-tech imageless + unrecorded, pinned in the AK suite):
       const childMakeup = db.prepare('SELECT image_source, image FROM categories WHERE slug = ?').get('makeup') as any;
-      expect(childMakeup.image_source).toBe(''); // NOT in the owner's batch — the boundary lives
-      expect(childMakeup.image).toBe('');
+      expect(childMakeup.image_source).toBe('owner-generated');
+      expect(childMakeup.image).toBe('/images/categories/makeup.jpg');
     });
 
     test('home-kitchen children = exactly [home] + the 14; the tree grew by nothing else', () => {

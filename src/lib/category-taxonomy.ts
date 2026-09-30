@@ -261,6 +261,15 @@ export function applyCategoryTaxonomy(db: any): void {
     { slug: 'home', file: 'home.jpg' },
     { slug: 'audio', file: 'audio.jpg' },
     { slug: 'travel', file: 'travel.jpg' },
+    // UNIT AK BATCH 2 (owner ruling "art for every child", 2026-09-30):
+    // beauty/makeup + electronics/smart-home — the owner REPLACED the files
+    // via GitHub upload (origin 3b8276e, all five 941x1672 SOF) BEFORE this
+    // commit merges; rows were imageless on prod (live-probed at the 3b8276e
+    // tip). Same value-guarded law: exact path only-if-empty, owner-set
+    // never overwritten, provenance ensured = owner-generated. Nothing else
+    // is named — the art-less boundary pins travel-tech imageless.
+    { slug: 'makeup', file: 'makeup.jpg' },
+    { slug: 'smart-home', file: 'smart-home.jpg' },
   ];
   for (const l of LEGACY_CHILDREN) {
     setImage.run(`/images/categories/${l.file}`, l.slug);

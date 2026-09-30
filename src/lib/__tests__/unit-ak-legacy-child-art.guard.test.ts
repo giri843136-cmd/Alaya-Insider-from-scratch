@@ -170,11 +170,19 @@ describe('UNIT AK — the legacy-child art batch (owner order, 2026-09-30)', () 
       const tile = card.slice(at, card.indexOf('</a>', at));
       expect(tile).toContain(`src="/images/categories/${l.file}"`); // ...with the legacy file
     }
-    // the other populated child (makeup) stays imageless — the owner listed three, not four:
+    // SUPERSEDED PIN (re-pointed by name, UNIT AK BATCH 2): the batch-1 test
+    // asserted "makeup stays imageless" — the owner's art-for-every-child
+    // ruling names makeup + smart-home, so the imageless RENDER assertion
+    // moves to travel-tech (a legacy child named by NO batch):
     const beautyCard = cardOf(html, 'beauty');
+    const lbCard = cardOf(html, 'luggage-bags');
+    const atTT = lbCard.indexOf('/category/luggage-bags/travel-tech"');
+    expect(atTT).toBeGreaterThanOrEqual(0);
+    expect(lbCard.slice(atTT, lbCard.indexOf('</a>', atTT))).not.toContain('<img');
+    // makeup carries its batch-2 art (the named extension):
     const atMakeup = beautyCard.indexOf('/category/beauty/makeup"');
     expect(atMakeup).toBeGreaterThanOrEqual(0);
-    expect(beautyCard.slice(atMakeup, beautyCard.indexOf('</a>', atMakeup))).not.toContain('<img');
+    expect(beautyCard.slice(atMakeup, beautyCard.indexOf('</a>', atMakeup))).toContain('<img');
   });
 
   test('RED (wiring): step 5b lives in THE ONE reconciliation — LEGACY_CHILDREN table + owner-generated backfill in category-taxonomy.ts', async () => {
@@ -204,11 +212,20 @@ describe('UNIT AK — the legacy-child art batch (owner order, 2026-09-30)', () 
     }
   });
 
-  test('NO FOURTH CHILD: the child-art set is exactly the 14 grid subs + the 3 named legacy children — the AF no-backfill boundary holds', () => {
+  test('NO FOURTH CHILD → THE FIVE-CHILD BOUNDARY (extended by BATCH 2, named): child art = the 14 grid subs + the 5 owner-named children — EXACTLY, nothing else', () => {
+    // PIN RE-POINTED BY NAME (UNIT AK BATCH 2, owner ruling "art for every
+    // child" sequenced like batch 1): the batch-1 boundary pinned makeup +
+    // smart-home IMAGELESS; batch 2 names exactly those two, so the set
+    // grows 3 → 5 and the boundary SURVIVES everywhere else — travel-tech
+    // (a legacy child NOT named by any batch) stays imageless, pinned here.
+    const BATCH2 = [
+      { slug: 'makeup', parent: 'beauty', file: 'makeup.jpg' },
+      { slug: 'smart-home', parent: 'electronics', file: 'smart-home.jpg' },
+    ];
     const kids = db.prepare('SELECT slug, image FROM categories WHERE parent_id IS NOT NULL').all() as any[];
     const withArt = kids.filter((k) => k.image && k.image !== '').map((k) => k.slug).sort();
-    const expected = [...GRID_SLUGS, ...LEGACY.map((l) => l.slug)].sort();
-    expect(withArt).toEqual(expected); // makeup and every other child stay imageless
+    const expected = [...GRID_SLUGS, ...LEGACY.map((l) => l.slug), ...BATCH2.map((l) => l.slug)].sort();
+    expect(withArt).toEqual(expected); // travel-tech and every unnamed child stay imageless
   });
 
   test('IDEMPOTENT: a second reconciliation pass touches nothing (values + provenance stable)', async () => {
@@ -234,5 +251,118 @@ describe('UNIT AK — the legacy-child art batch (owner order, 2026-09-30)', () 
     const r = rowOf('audio');
     expect(r.image).toBe('/images/categories/audio.jpg'); // the exact path, value-guarded fill
     expect(normalizeImageSource(r.image_source)).toBe('owner-generated');
+  });
+
+  // ══ UNIT AK BATCH 2 (owner ruling, 2026-09-30): art for every child, ══
+  // ══ sequenced exactly like batch 1 — owner upload FIRST, merge second. ══
+  describe('BATCH 2 — beauty/makeup + electronics/smart-home (the art-for-every-child extension)', () => {
+    /** The two batch-2 rows, owner-named; tree paths live-probed pre-order (200 + noindex,follow). */
+    const BATCH2 = [
+      { slug: 'makeup', parent: 'beauty', name: 'Makeup', file: 'makeup.jpg' },
+      { slug: 'smart-home', parent: 'electronics', name: 'Smart Home', file: 'smart-home.jpg' },
+    ];
+
+    test('PREMISE → WIRE (named transition): the two rows carry the exact path + the owner-generated record', () => {
+      // SUPERSEDED PIN (re-pointed in place, named — the batch-1 transition
+      // applied upfront): this was the RED premise — "both rows IMAGELESS
+      // with provenance UNRECORDED" (live-probed at the 3b8276e tip: both
+      // tiles label-only; red run: image '' green, raw pasted). The wiring
+      // lives in THE ONE boot chain, so the green implementation makes the
+      // defect unobservable at test time; the pin moves to the post-batch-2
+      // truth: exact path + provenance, never a visual change beyond the
+      // newly-rendered art the owner ordered.
+      for (const l of BATCH2) {
+        const r = rowOf(l.slug);
+        expect(r).toBeTruthy();
+        expect(r.image).toBe(`/images/categories/${l.file}`);
+        expect(normalizeImageSource(r.image_source)).toBe('owner-generated');
+      }
+    });
+
+    test('RED (wiring): LEGACY_CHILDREN carries the two batch-2 rows in THE ONE reconciliation', async () => {
+      const src = fs.readFileSync('src/lib/category-taxonomy.ts', 'utf8');
+      expect(src).toMatch(/makeup\.jpg/);
+      expect(src).toMatch(/smart-home\.jpg/);
+    });
+
+    test('BATCH 2 WIRED: both rows carry the exact path + provenance owner-generated; fresh-host boot reproduces it', async () => {
+      (await import('@/lib/category-taxonomy')).applyCategoryTaxonomy(db);
+      for (const l of BATCH2) {
+        const r = rowOf(l.slug);
+        expect(r.image).toBe(`/images/categories/${l.file}`); // only-if-empty fill, the batch-1 pattern
+        expect(normalizeImageSource(r.image_source)).toBe('owner-generated');
+      }
+      // fresh-host branch: a cleared row is re-born at its exact path
+      db.prepare("UPDATE categories SET image = '' WHERE slug = 'makeup'").run();
+      (await import('@/lib/category-taxonomy')).applyCategoryTaxonomy(db);
+      expect(rowOf('makeup').image).toBe('/images/categories/makeup.jpg');
+    });
+
+    test('OWNER-SAFE (batch 2): an owner-set image on a batch-2 row is NEVER overwritten', async () => {
+      db.prepare("UPDATE categories SET image = '/images/owner-custom.jpg', image_source = 'owner-generated' WHERE slug = 'smart-home'").run();
+      (await import('@/lib/category-taxonomy')).applyCategoryTaxonomy(db);
+      expect(rowOf('smart-home').image).toBe('/images/owner-custom.jpg');
+      db.prepare("UPDATE categories SET image = '/images/categories/smart-home.jpg', image_source = 'owner-generated' WHERE slug = 'smart-home'").run();
+    });
+
+    test('RENDER: the AL card grid surfaces both rows\' art on their tiles (parents populated; alt = exact name)', async () => {
+      // local probe helper (the outer one is scoped to the batch-1 describe):
+      const populate2 = (slug: string, name: string) => {
+        db.prepare(
+          `INSERT OR IGNORE INTO products (id, name, slug, category_id, status, created_at)
+           VALUES (?, ?, ?, (SELECT id FROM categories WHERE slug = ?), 'published', datetime('now'))`,
+        ).run(`ak2-${Date.now()}-${Math.random().toString(36).slice(2)}-${slug}`, name, `ak2-probe-${slug}`, slug);
+      };
+      populate2('beauty', 'AK2 Probe Beauty');
+      populate2('electronics', 'AK2 Probe Electronics');
+      const html = renderToStaticMarkup(await (HomePage as any)());
+      for (const l of BATCH2) {
+        const card = cardOf(html, l.parent);
+        const at = card.indexOf(`href="/category/${l.parent}/${l.slug}"`);
+        expect(at).toBeGreaterThanOrEqual(0); // the tile renders
+        const tile = card.slice(at, card.indexOf('</a>', at));
+        expect(tile).toContain(`src="/images/categories/${l.file}"`);
+        expect(tile).toContain(`alt="${l.name}"`); // alt = exact name, the AL law
+      }
+    });
+
+    test('ART-LESS BOUNDARY (post-batch-2): travel-tech — a legacy child named by NO batch — stays imageless', () => {
+      const r = rowOf('travel-tech');
+      expect(r).toBeTruthy();
+      expect(r.image).toBe(''); // anything not named stays art-less
+      expect(normalizeImageSource(r.image_source)).toBe('');
+    });
+
+    test('AK5a — NO SLUG-DERIVED SRC anywhere in tile code; the writer inventory is exactly TWO boot mappers, provenance-stamping one FIRST', () => {
+      // The owner's accounting order, pinned: the defect was row.data (rows
+      // carried legacy paths with no provenance) — NOT a derived-path code
+      // fallback. This pin keeps the question closed forever: no render-code
+      // file builds an image path from a slug; every rendered src is a row
+      // field; the tile-src column's only writers are boot-time mappers.
+      for (const f of fs.readdirSync('src/components/public').filter((x) => x.endsWith('.tsx')).map((x) => `src/components/public/${x}`)) {
+        const src = fs.readFileSync(f, 'utf8');
+        expect(src).not.toContain('/images/categories/'); // no literal path in render code
+        expect(src).not.toMatch(/src=\{`/); // no template-literal src construction
+      }
+      for (const f of ['src/app/(public)/page.tsx', 'src/app/(public)/category/[...slug]/page.tsx']) {
+        const src = fs.readFileSync(f, 'utf8');
+        expect(src).not.toContain('/images/categories/');
+        expect(src).not.toMatch(/src=\{`/);
+      }
+      // every rendered src in the showcase is a ROW FIELD (src={x.image}):
+      const comp = fs.readFileSync('src/components/public/CategoryShowcase.tsx', 'utf8');
+      const srcExprs = [...comp.matchAll(/src=\{([^}]+)\}/g)].map((m) => m[1]);
+      expect(srcExprs.length).toBeGreaterThanOrEqual(2); // hero + mini tile both render row art
+      for (const e of srcExprs) expect(e).toMatch(/\.image\b/);
+      // writer B (the legacy content seeder) IS value-guarded — and the boot
+      // order puts the provenance-stamping reconciliation BEFORE it:
+      const pop = fs.readFileSync('src/lib/populate-category-content.ts', 'utf8');
+      expect(pop).toMatch(/image IS NULL OR image = ''/);
+      const initSrc = fs.readFileSync('src/lib/init.ts', 'utf8');
+      const a = initSrc.indexOf('initializeDatabase()');
+      const b = initSrc.indexOf('populateCategoryContent()');
+      expect(a).toBeGreaterThanOrEqual(0);
+      expect(b).toBeGreaterThan(a); // AK1: two writers, reconciliation first
+    });
   });
 });
