@@ -108,9 +108,18 @@ describe('UNIT AF — the owner-generated category-image batch (14 files, 2026-0
     // furniture, shoes — the owner's own deliberate replacement, verified
     // 1672x941 RGB by the AJ suite). 48 + 14 + 11 = 73 files; every legacy
     // NAME still exists (child images like home.jpg untouched).
-    expect(files.length).toBe(48 + 14 + 11);
-    for (const legacy of ['furniture.jpg', 'beauty.jpg', 'home.jpg', 'kitchen.jpg', 'travel.jpg']) {
-      expect(files).toContain(legacy);
+    // SUPERSEDED PIN (re-pointed by UNIT AO, named): 73 = 48 + 14 + 11
+    // pinned the pre-AO directory. UNIT AO Part A (owner order: retire =
+    // DELETE) removes the 26 retired banner assets (6 ruled + 20 defaults:
+    // Dreamstime ×3, Kaboompics ×1, camera-originals ×2 unconfirmed, the
+    // question-20) — 73 − 26 = 47 files. Retired assets' file facts stay
+    // accountable via git history (the AM audit reads the 23fc421 snapshot).
+    expect(files.length).toBe(48 + 14 + 11 - 26);
+    for (const legacy of ['furniture.jpg', 'beauty.jpg', 'home.jpg', 'travel.jpg', 'kitchen.jpg']) {
+      expect(files).toContain(legacy); // owner-set + RECORD-class survivors (kitchen is RULED_RECORD, not retired)
+    }
+    for (const retired of ['skincare.jpg', 'computers.jpg', 'fragrance.jpg', 'fitness.jpg']) {
+      expect(files).not.toContain(retired); // the deletion is pinned per named asset
     }
   });
 

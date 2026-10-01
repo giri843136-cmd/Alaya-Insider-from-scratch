@@ -3,6 +3,14 @@ import getDb from './db';
 /**
  * Populates all category/subcategory SEO fields and descriptions.
  * Safe to run multiple times — always updates to latest content.
+ *
+ * UNIT AM CLOSE (owner ruling, 2026-09-30): this writer is RETIRED from the
+ * image column. Its former 48-slug legacy-banner map (GenAI-era files with
+ * provenance unrecordable for most of the bucket) is snapshotted verbatim in
+ * src/lib/__tests__/unit-am-writer-b-map-audit.guard.test.ts and fills
+ * NOTHING, ever. Image writes happen ONLY in the boot reconciliation's
+ * AM CLOSE step 5c (src/lib/category-taxonomy.ts), which always records the
+ * provenance alongside any image it touches.
  */
 export function populateCategoryContent() {
   const db = getDb();
@@ -104,71 +112,12 @@ export function populateCategoryContent() {
     WHERE slug = ?
   `);
 
-  const updateImageStmt = db.prepare(`
-    UPDATE categories SET image = ?, updated_at = datetime('now')
-    WHERE slug = ? AND (image IS NULL OR image = '')
-  `);
-
-  // All known category images (path relative to public/)
-  const IMAGES: Record<string, string> = {
-    'fashion': '/images/categories/fashion.jpg',
-    'home': '/images/categories/home.jpg',
-    'beauty': '/images/categories/beauty.jpg',
-    'electronics': '/images/categories/electronics.jpg',
-    'travel': '/images/categories/travel.jpg',
-    'lifestyle': '/images/categories/lifestyle.jpg',
-    'dresses': '/images/categories/dresses.jpg',
-    'tops': '/images/categories/tops.jpg',
-    'co-ords': '/images/categories/co-ords.jpg',
-    'workwear': '/images/categories/workwear.jpg',
-    'shoes': '/images/categories/shoes.jpg',
-    'bags': '/images/categories/bags.jpg',
-    'accessories': '/images/categories/accessories.jpg',
-    'living-room': '/images/categories/living-room.jpg',
-    'bedroom': '/images/categories/bedroom.jpg',
-    'kitchen': '/images/categories/kitchen.jpg',
-    'decor': '/images/categories/decor.jpg',
-    'lighting': '/images/categories/lighting.jpg',
-    'organization': '/images/categories/organization.jpg',
-    'furniture': '/images/categories/furniture.jpg',
-    'skincare': '/images/categories/skincare.jpg',
-    'makeup': '/images/categories/makeup.jpg',
-    'haircare': '/images/categories/haircare.jpg',
-    'body-care': '/images/categories/body-care.jpg',
-    'fragrance': '/images/categories/fragrance.jpg',
-    'beauty-tools': '/images/categories/beauty-tools.jpg',
-    'beauty-wellness': '/images/categories/beauty-wellness.jpg',
-    'headphones': '/images/categories/headphones.jpg',
-    'smart-home': '/images/categories/smart-home.jpg',
-    'computers': '/images/categories/computers.jpg',
-    'phone-accessories': '/images/categories/phone-accessories.jpg',
-    'wearables': '/images/categories/wearables.jpg',
-    'home-tech': '/images/categories/home-tech.jpg',
-    'audio': '/images/categories/audio.jpg',
-    'luggage': '/images/categories/luggage.jpg',
-    'carry-on': '/images/categories/carry-on.jpg',
-    'travel-bags': '/images/categories/travel-bags.jpg',
-    'travel-accessories': '/images/categories/travel-accessories.jpg',
-    'packing': '/images/categories/packing.jpg',
-    'travel-tech': '/images/categories/travel-tech.jpg',
-    'weekend-essentials': '/images/categories/weekend-essentials.jpg',
-    'lifestyle-wellness': '/images/categories/lifestyle-wellness.jpg',
-    'fitness': '/images/categories/fitness.jpg',
-    'everyday-essentials': '/images/categories/everyday-essentials.jpg',
-    'desk-office': '/images/categories/desk-office.jpg',
-    'gifts': '/images/categories/gifts.jpg',
-    'self-care': '/images/categories/self-care.jpg',
-    'outdoor-living': '/images/categories/outdoor-living.jpg',
-  };
-
   let updated = 0;
   for (const [slug, data] of Object.entries(CONTENT)) {
     updateStmt.run(data.description, data.seo_title, data.seo_description, slug);
-    if (IMAGES[slug]) updateImageStmt.run(IMAGES[slug], slug);
     updated++;
     for (const [childSlug, childData] of Object.entries(data.children)) {
       updateStmt.run(childData.description, childData.seo_title, childData.seo_description, childSlug);
-      if (IMAGES[childSlug]) updateImageStmt.run(IMAGES[childSlug], childSlug);
       updated++;
     }
   }

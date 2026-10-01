@@ -354,10 +354,16 @@ describe('UNIT AK — the legacy-child art batch (owner order, 2026-09-30)', () 
       const srcExprs = [...comp.matchAll(/src=\{([^}]+)\}/g)].map((m) => m[1]);
       expect(srcExprs.length).toBeGreaterThanOrEqual(2); // hero + mini tile both render row art
       for (const e of srcExprs) expect(e).toMatch(/\.image\b/);
-      // writer B (the legacy content seeder) IS value-guarded — and the boot
-      // order puts the provenance-stamping reconciliation BEFORE it:
+      // UNIT AM CLOSE (named supersession): writer B is RETIRED from the
+      // image column entirely — it writes NO image (the 48-slug banner map
+      // is snapshotted in the AM audit suite). The guarded image-write class
+      // now lives ONLY in the reconciliation's AM CLOSE step 5c, which
+      // always records image_source; the boot order still puts the
+      // reconciliation first:
       const pop = fs.readFileSync('src/lib/populate-category-content.ts', 'utf8');
-      expect(pop).toMatch(/image IS NULL OR image = ''/);
+      expect(pop).not.toContain('/images/categories/');
+      const tax = fs.readFileSync('src/lib/category-taxonomy.ts', 'utf8');
+      expect(tax).toMatch(/image IS NULL OR image = \?\)/); // 5c retire: exact-fill-only
       const initSrc = fs.readFileSync('src/lib/init.ts', 'utf8');
       const a = initSrc.indexOf('initializeDatabase()');
       const b = initSrc.indexOf('populateCategoryContent()');
