@@ -1,0 +1,216 @@
+type,parent_main,slug,label,sort
+main,,men,Men,16
+main,,women,Women,17
+main,,girls,Girls,18
+main,,boys,Boys,19
+child,men,shirts-button-ups,Shirts & Button-Ups,1
+child,men,tees-tanks,Tees & Tanks,2
+child,men,hoodies-heavy-layers,Hoodies & Heavy Layers,3
+child,men,knitwear,Knitwear,4
+child,men,jackets-coats,Jackets & Coats,5
+child,men,denim,Denim,6
+child,men,trousers-chinos,Trousers & Chinos,7
+child,men,shorts,Shorts,8
+child,men,gym-track,Gym & Track,9
+child,men,swim-poolside,Swim & Poolside,10
+child,men,the-sharp-rack,The Sharp Rack,11
+child,men,underwear-undershirts,Underwear & Undershirts,12
+child,men,sock-drawer,The Sock Drawer,13
+child,men,off-duty-hours,Off-Duty Hours,14
+child,men,runners-trainers,Runners & Trainers,15
+child,men,boots,Boots,16
+child,men,street-sneakers,Street Sneakers,17
+child,men,easy-slip-ons,Easy Slip-Ons,18
+child,men,clogs-slides,Clogs & Slides,19
+child,men,trail-outdoor,Trail & Outdoor,20
+child,men,oxfords-lace-ups,Oxfords & Lace-Ups,21
+child,men,sandals,Sandals,22
+child,men,house-slippers,House Slippers,23
+child,men,worksite-boots-shoes,Worksite Boots & Shoes,24
+child,men,wristwear,Wristwear,25
+child,men,earrings,Earrings,26
+child,men,chains-pendants,Chains & Pendants,27
+child,men,rings,Rings,28
+child,men,wedding-bands,Wedding Bands,29
+child,men,body-jewelry,Body Jewelry,30
+child,men,belts,Belts,31
+child,men,collar-stays,Collar Stays,32
+child,men,cufflinks-studs,Cufflinks & Studs,33
+child,men,tie-bars-pins,Tie Bars & Pins,34
+child,men,earmuffs,Earmuffs,35
+child,men,gloves-mittens,Gloves & Mittens,36
+child,men,pocket-handkerchiefs,Pocket Handkerchiefs,37
+child,men,hats-caps,Hats & Caps,38
+child,men,key-clips-rings,Key Clips & Rings,39
+child,men,scarves,Scarves,40
+child,men,shades-eyewear,Shades & Eyewear,41
+child,men,braces-suspenders,Braces & Suspenders,42
+child,men,ties-pocket-squares,Ties & Pocket Squares,43
+child,men,wallets-card-cases,Wallets & Card Cases,44
+child,women,everyday-dresses,Everyday Dresses,1
+child,women,night-out-dresses,Night-Out Dresses,2
+child,women,cocktail-hour,Cocktail Hour,3
+child,women,occasion-gowns,Occasion & Gowns,4
+child,women,nine-to-five-dresses,Nine-to-Five Dresses,5
+child,women,bridal,Bridal,6
+child,women,blouses-shirts,Blouses & Shirts,7
+child,women,bodysuits,Bodysuits,8
+child,women,polos,Polos,9
+child,women,tanks-camis,Tanks & Camis,10
+child,women,tees,Tees,11
+child,women,tunics,Tunics,12
+child,women,layering-vests,Layering Vests,13
+child,women,cardigans,Cardigans,14
+child,women,pullovers-crews,Pullovers & Crews,15
+child,women,shrugs-boleros,Shrugs & Boleros,16
+child,women,knit-vests,Knit Vests,17
+child,women,everyday-hoodies,Everyday Hoodies,18
+child,women,utility-sweats,Utility Sweats,19
+child,women,going-out-layers,Going-Out Layers,20
+child,women,denim-w,Denim,21
+child,women,trousers-w,Trousers,22
+child,women,skirts,Skirts,23
+child,women,shorts-w,Shorts,24
+child,women,leggings,Leggings,25
+child,women,move-train,Move & Train,26
+child,women,bikinis,Bikinis,27
+child,women,tankinis,Tankinis,28
+child,women,one-pieces,One-Pieces,29
+child,women,cover-ups,Cover-Ups,30
+child,women,board-shorts,Board Shorts,31
+child,women,lap-racing,Lap & Racing,32
+child,women,sun-shield-tops,Sun-Shield Tops,33
+child,women,intimates-dreamwear,Intimates & Dreamwear,34
+child,women,jumpsuits-rompers,Jumpsuits & Rompers,35
+child,women,puffers-parkas,Puffers & Parkas,36
+child,women,wool-peacoats,Wool & Peacoats,37
+child,women,trench-rain,Trench & Rain,38
+child,women,quilted-light-layers,Quilted & Light Layers,39
+child,women,everyday-jackets,Everyday Jackets,40
+child,women,denim-jackets,Denim Jackets,41
+child,women,leather-alt-leather,Leather & Alt-Leather,42
+child,women,fur-faux-fur,Fur & Faux-Fur,43
+child,women,warm-vests,Warm Vests,44
+child,women,track-trail-jackets,Track & Trail Jackets,45
+child,women,power-suits-blazers,Power Suits & Blazers,46
+child,women,everyday-socks,Everyday Socks,47
+child,women,dress-trouser-socks,Dress & Trouser Socks,48
+child,women,sport-socks,Sport Socks,49
+child,women,leg-warmers,Leg Warmers,50
+child,women,tights,Tights,51
+child,women,sheer-hosiery,Sheer Hosiery,52
+child,women,slipper-socks,Slipper Socks,53
+child,women,no-shows-liners,No-Shows & Liners,54
+child,women,runners-trainers-w,Runners & Trainers,55
+child,women,boots-w,Boots,56
+child,women,street-sneakers-w,Street Sneakers,57
+child,women,flats-ballerinas,Flats & Ballerinas,58
+child,women,easy-slip-ons-w,Easy Slip-Ons,59
+child,women,trail-outdoor-w,Trail & Outdoor,60
+child,women,sandals-w,Sandals,61
+child,women,house-slippers-w,House Slippers,62
+child,women,worksite-shoes-w,Worksite Shoes,63
+child,women,anklets,Anklets,64
+child,women,bracelets-bangles,Bracelets & Bangles,65
+child,women,brooches-pins,Brooches & Pins,66
+child,women,earrings-w,Earrings,67
+child,women,curated-sets,Curated Sets,68
+child,women,necklaces-w,Necklaces,69
+child,women,rings-w,Rings,70
+child,women,bridal-engagement,Bridal & Engagement,71
+child,women,smart-jewelry,Smart Jewelry,72
+child,women,body-jewelry-w,Body Jewelry,73
+child,women,belts-w,Belts,74
+child,women,shades-eyewear-w,Shades & Eyewear,75
+child,women,scarves-wraps,Scarves & Wraps,76
+child,women,gloves-mittens-w,Gloves & Mittens,77
+child,women,hats-caps-w,Hats & Caps,78
+child,women,earmuffs-w,Earmuffs,79
+child,women,bag-charms-extras,Bag Charms & Extras,80
+child,women,key-clips-rings-w,Key Clips & Rings,81
+child,girls,dresses-g,Dresses,1
+child,girls,tees-tops-g,Tees & Tops,2
+child,girls,sweatshirts-g,Sweatshirts,3
+child,girls,track-jackets-g,Track Jackets,4
+child,girls,mix-match-sets-g,Mix-&-Match Sets,5
+child,girls,pants-g,Pants,6
+child,girls,leggings-g,Leggings,7
+child,girls,shorts-g,Shorts,8
+child,girls,skirts-g,Skirts,9
+child,girls,thermal-layers-g,Thermal Layers,10
+child,girls,sport-socks-g,Sport Socks,11
+child,girls,runners-trainers-g,Runners & Trainers,12
+child,girls,boots-g,Boots,13
+child,girls,clogs-slides-g,Clogs & Slides,14
+child,girls,flats-g,Flats & Ballerinas,15
+child,girls,slip-ons-g,Easy Slip-Ons,16
+child,girls,trail-outdoor-g,Trail & Outdoor,17
+child,girls,oxfords-g,Oxfords & Lace-Ups,18
+child,girls,sandals-g,Sandals,19
+child,girls,slippers-g,House Slippers,20
+child,girls,sneakers-g,Street Sneakers,21
+child,girls,anklets-g,Anklets,22
+child,girls,bracelets-g,Bracelets,23
+child,girls,pins-brooches-g,Pins & Brooches,24
+child,girls,earrings-g,Earrings,25
+child,girls,necklaces-pendants-g,Necklaces & Pendants,26
+child,girls,rings-g,Rings,27
+child,girls,winter-warmers-g,Winter Warmers,28
+child,girls,hats-caps-g,Hats & Caps,29
+child,girls,belts-g,Belts,30
+child,girls,sunglasses-g,Sunglasses,31
+child,girls,dress-up-scarves-g,Dress-Up Scarves,32
+child,girls,occasion-gloves-g,Occasion Gloves,33
+child,girls,communion-veils-g,First Communion Veils,34
+child,boys,hoodies-b,Hoodies,1
+child,boys,sweatshirts-b,Sweatshirts,2
+child,boys,track-jackets-b,Track Jackets,3
+child,boys,tracksuits-b,Tracksuits,4
+child,boys,tees-shirts-b,Tees & Shirts,5
+child,boys,pants-b,Pants,6
+child,boys,shorts-b,Shorts,7
+child,boys,thermal-layers-b,Thermal Layers,8
+child,boys,underwear-b,Underwear,9
+child,boys,sport-socks-b,Sport Socks,10
+child,boys,athletic-supports-b,Athletic Supports,11
+child,boys,runners-trainers-b,Runners & Trainers,12
+child,boys,boots-b,Boots,13
+child,boys,clogs-slides-b,Clogs & Slides,14
+child,boys,slip-ons-b,Easy Slip-Ons,15
+child,boys,trail-outdoor-b,Trail & Outdoor,16
+child,boys,oxfords-b,Oxfords & Lace-Ups,17
+child,boys,sandals-b,Sandals,18
+child,boys,slippers-b,House Slippers,19
+child,boys,sneakers-b,Street Sneakers,20
+child,boys,bracelets-b,Bracelets,21
+child,boys,necklaces-b,Necklaces,22
+child,boys,cufflinks-b,Cufflinks,23
+child,boys,rings-b,Rings,24
+child,boys,tie-bars-b,Tie Bars,25
+child,boys,winter-warmers-b,Winter Warmers,26
+child,boys,hats-caps-b,Hats & Caps,27
+child,boys,ties-bow-ties-b,Ties & Bow Ties,28
+child,boys,belts-b,Belts,29
+child,boys,braces-suspenders-b,Braces & Suspenders,30
+child,boys,sunglasses-b,Sunglasses,31
+child,baby,onesies-bodysuits,Onesies & Bodysuits,100
+child,baby,footed-sleepers-rompers,Footed Sleepers & Rompers,101
+child,baby,welcome-home-sets,Welcome-Home Sets,102
+child,baby,mix-match-sets-baby,Mix-&-Match Sets,103
+child,baby,tiny-dresses,Tiny Dresses,104
+child,baby,tops-baby,Tops,105
+child,baby,tiny-knits,Tiny Knits,106
+child,baby,tiny-hoodies,Tiny Hoodies,107
+child,baby,bottoms-baby,Bottoms,108
+child,baby,little-coats,Little Coats,109
+child,baby,sleep-sets-gowns,Sleep Sets & Gowns,110
+child,baby,bloomers-covers,Bloomers & Covers,111
+child,baby,first-splash,First Splash,112
+child,baby,christening-ceremony,Christening & Ceremony,113
+child,baby,first-walkers,First Walkers,114
+child,baby,tiny-boots,Tiny Boots,115
+child,baby,crib-clogs,Crib Clogs,116
+child,baby,soft-flats,Soft Flats,117
+child,baby,little-sandals,Little Sandals,118
+child,baby,slippers-booties,Slippers & Booties,119
+child,baby,crib-sneakers,Crib Sneakers,120
