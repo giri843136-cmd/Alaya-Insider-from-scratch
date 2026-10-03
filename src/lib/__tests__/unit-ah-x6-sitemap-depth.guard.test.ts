@@ -77,7 +77,7 @@ describe('UNIT AH — X6 sitemap depth emission', () => {
 
   beforeAll(async () => {
     const schema = await import('@/lib/schema');
-    schema.initializeDatabase(); // runs applyCategoryTaxonomy: the 15 mains + 14 empty AE subs, NO demo products
+    schema.initializeDatabase(); // runs applyCategoryTaxonomy: the 19 mains (canon 19 per AP-1) + 14 empty AE subs + the 211 empty fashion children, NO demo products
     schema.seedRoles();
     schema.seedAdmin();
     db = new Database(tmpDbPath);

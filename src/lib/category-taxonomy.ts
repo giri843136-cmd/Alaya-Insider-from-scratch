@@ -45,6 +45,7 @@
  */
 import { v4 as uuid } from 'uuid';
 import { normalizeImageSource } from '@/lib/image-provenance';
+import { FASHION_MAINS, FASHION_CHILDREN } from './fashion-taxonomy';
 
 /**
  * The target main-level taxonomy, in the owner's pasted order.
@@ -331,5 +332,59 @@ export function applyCategoryTaxonomy(db: any): void {
       ensureSourceFor(row.slug, existing.id);
       setImage.run(`/images/categories/${row.slug}.jpg`, row.slug);
     }
+  }
+
+  // 6. UNIT AP-1 (owner order, 2026-10-03; the CSV at seeds/fashion-seed-v1.csv
+  // is the SOLE SOURCE — it landed verbatim as its own commit BEFORE this
+  // code): the fashion canon amendment 15 → 19 mains (men/women/girls/boys at
+  // sorts 16..19, owner-ruled 2026-09-30) and 211 children born EMPTY.
+  // Value-guarded ADOPT-OR-CREATE exactly like every step above:
+  //   - a slug that does not exist is CREATED at its CSV sort with
+  //     image='', image_source='', description='' — no art (the four mains'
+  //     heroes are the owner's upload, bytes before records — AP-2), no
+  //     provenance, no invented copy;
+  //   - a slug that exists under its CSV parent is ADOPTED UNTOUCHED (the
+  //     baby UNION class: an existing row's image, source, sort and name
+  //     all survive; nothing is minted twice);
+  //   - a slug that exists under a DIFFERENT parent is NEVER stolen — it is
+  //     skipped LOUDLY (the DB's slug UNIQUE constraint is GLOBAL; per-parent
+  //     scoping alone would not be sufficient — the CSV satisfies global
+  //     uniqueness, pinned by the AP-1 suite);
+  //   - no fashion slug appears in AM RECORD or RETIRE above (step 5c is
+  //     untouched by this step), and no image FILE is written or deleted.
+  // Idempotent: a second pass adopts everything and creates nothing.
+  const fashionIds: Record<string, string> = {};
+  for (const m of FASHION_MAINS) {
+    fashionIds[m.slug] = ensureMain(db, m.name, m.slug, m.sort);
+  }
+  const insFashionChild = db.prepare(
+    `INSERT INTO categories (id, name, slug, description, parent_id, image, image_source, sort_order)
+     VALUES (?, ?, ?, '', ?, '', '', ?)`,
+  );
+  let ap1Created = 0;
+  let ap1Adopted = 0;
+  const ap1Conflicts: string[] = [];
+  for (const c of FASHION_CHILDREN) {
+    const parentId = fashionIds[c.parent] ?? mainIds[c.parent]; // baby rides the W step-1 map
+    const existing = ensure.get(c.slug) as any;
+    if (!existing) {
+      insFashionChild.run(uuid(), c.name, c.slug, parentId, c.sort);
+      ap1Created++;
+    } else {
+      const row = db.prepare('SELECT parent_id FROM categories WHERE slug = ?').get(c.slug) as any;
+      if (row.parent_id === parentId) {
+        ap1Adopted++; // the union duplicate class: adopted, never touched
+      } else {
+        ap1Conflicts.push(`${c.slug} (kept under its existing parent — never stolen)`);
+      }
+    }
+  }
+  if (ap1Created || ap1Adopted || ap1Conflicts.length) {
+    console.log(
+      '[category-taxonomy] AP-1 fashion seed: mains ensured ' + FASHION_MAINS.length +
+      '; children created ' + ap1Created + ', adopted ' + ap1Adopted +
+      ', conflict-skipped ' + ap1Conflicts.length +
+      (ap1Conflicts.length ? ' — ' + ap1Conflicts.join(', ') : ''),
+    );
   }
 }

@@ -61,8 +61,11 @@ jest.mock('next/link', () => ({
     createElement('a', { href: props.href, className: props.className }, props.children),
 }));
 
-// X1a — THE CANON: the exact 15 top-level categories as committed by W,
-// slugs as W minted them, names as W named them, in W's pasted order.
+// X1a — THE CANON: the exact 19 top-level categories — W's 15 as committed
+// (pasted order, sorts 1..15) + the four fashion mains added by UNIT AP-1
+// (owner CSV sole source, sorts 16..19; canon amendment 15 → 19 owner-ruled
+// 2026-09-30). SUPERSEDED PIN re-pointed by name (UNIT AP-1): "the exact 15"
+// pinned the W-era canon; the CSV seed extends it.
 const CANON: Array<[string, string]> = [
   ['Home & Kitchen', 'home-kitchen'],
   ['Beauty', 'beauty'],
@@ -79,6 +82,10 @@ const CANON: Array<[string, string]> = [
   ['Sports, Fitness & Outdoors', 'sports-fitness-outdoors'],
   ['Luggage & Bags', 'luggage-bags'],
   ['Lawn & Garden', 'lawn-garden'],
+  ['Men', 'men'],
+  ['Women', 'women'],
+  ['Girls', 'girls'],
+  ['Boys', 'boys'],
 ];
 
 // The four retired mains, with the parents W demoted them under (X1b):
@@ -172,7 +179,7 @@ describe('UNIT X', () => {
 
   // ── X1a: the vocabulary as committed ──────────────────────────────────
   describe('X1a — the pasted W vocabulary exists exactly (name, slug, order)', () => {
-    test('the 15 mains, in the pasted order, with W-minted slugs and names', () => {
+    test('the 19 mains, in canon order (the W-15 plus the AP-1 fashion four), with minted slugs and names', () => {
       const rows = db.prepare('SELECT name, slug FROM categories WHERE parent_id IS NULL ORDER BY sort_order').all() as any[];
       expect(rows.map((r) => [r.name, r.slug])).toEqual(CANON);
     });
