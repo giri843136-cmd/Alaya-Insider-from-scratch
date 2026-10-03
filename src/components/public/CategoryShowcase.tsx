@@ -39,8 +39,9 @@ interface Props {
  *     visual part IN PLACE AND BY NAME: the "Coming soon" badge survives on
  *     every empty tile; honesty carries the label, art carries the aspiration.
  *     The badge is the arc's ONLY sanctioned copy and is reused verbatim.
- * (b) the card shape is UNIFORM across all 15 mains — no per-main exceptions
- *     ever. The AD-era per-main layout-variant table is RETIRED.
+ * (b) the card shape is UNIFORM across all 19 mains (canon 19 per UNIT AP-1,
+ *     2026-10-03) — no per-main exceptions ever. The AD-era per-main
+ *     layout-variant table is RETIRED.
  * (c) nav/footer untouched (they read the ONE predicate elsewhere; nothing
  *     here touches them).
  *

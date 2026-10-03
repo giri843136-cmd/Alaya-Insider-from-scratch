@@ -57,6 +57,11 @@ import { renderToStaticMarkup } from 'react-dom/server';
 
 afterAll(() => { try { fs.unlinkSync(tmpDbPath); } catch {} });
 
+// THE BATCH ROSTER (15 files) — deliberately NOT the canon: UNIT AP-1
+// (2026-10-03) adds four fashion mains that are hero-less BY OWNER ORDER
+// (no files exist; heroes are the owner's upload, bytes before records —
+// AP-2). Their empty birth state is pinned in unit-ap1-fashion-seed and
+// unit-al; this roster stays exactly the AJ batch's 15 delivered files.
 const MAIN_SLUGS = [
   'baby', 'beauty', 'clothing', 'electronics', 'furniture', 'handbags',
   'home-appliances', 'home-kitchen', 'jewelry', 'lawn-garden', 'luggage-bags',

@@ -61,11 +61,13 @@ jest.mock('next/link', () => ({
 
 afterAll(() => { try { fs.unlinkSync(tmpDbPath); } catch {} });
 
-/** The 15 target mains in the owner's pasted order (W canon). */
+/** The canon's 19 mains: the 15 W targets in the pasted order (sorts 1..15)
+ * + the four AP-1 fashion mains (owner CSV sole source, sorts 16..19). */
 const MAIN_SLUGS = [
   'home-kitchen', 'beauty', 'luxury-beauty', 'baby', 'electronics', 'home-appliances',
   'furniture', 'jewelry', 'shoes', 'handbags', 'watches', 'clothing',
   'sports-fitness-outdoors', 'luggage-bags', 'lawn-garden',
+  'men', 'women', 'girls', 'boys',
 ];
 /** The demo-data fixture's populated mains (owner AD5 note: beauty 4 + electronics 3 direct). */
 const FIXTURE_POPULATED = ['home-kitchen', 'beauty', 'electronics', 'luggage-bags'];
@@ -150,8 +152,8 @@ describe('UNIT AD', () => {
     });
   });
 
-  // ── AD4(b): all 15 mains render, every product-state combination ──
-  describe('AD4(b) — ALL 15 mains render in the homepage section (three states, DOM-position ordering)', () => {
+  // ── AD4(b): all 19 mains render (canon 19 per UNIT AP-1), every product-state combination ──
+  describe('AD4(b) — ALL 19 mains render in the homepage section (three states, DOM-position ordering)', () => {
     test('STATE 1 — fixture (4 populated, 11 empty): populated tier leads, then empties in natural order', async () => {
       const html = await renderHome();
       const populated = FIXTURE_POPULATED; // sort order 1, 2, 5, 14
@@ -174,7 +176,12 @@ describe('UNIT AD', () => {
       // coupling is pinned: exactly one label per data-child-state="empty".
       const labels = html.split('Coming soon').length - 1;
       const emptyChildCells = html.split('data-child-state="empty"').length - 1;
-      expect(labels).toBe(11 + emptyChildCells);
+      // SUPERSEDED PIN re-pointed in place, named (UNIT AP-1, 2026-10-03):
+      // "11 +" pinned the pre-AP-1 empty tier. The canon is 19 — the four
+      // fashion mains join the empty tier (4 populated + 15 empty), each
+      // carrying exactly one main label and NO child cells (AI3(f) holds:
+      // they list no children while empty), so the coupling is 15 + cells.
+      expect(labels).toBe(15 + emptyChildCells);
       // SUPERSEDED PIN re-pointed in place, named (UNIT AL): ">= 14" pinned
       // the uncapped AI display, where H&K's 14 grid subs all rendered. Under
       // the AL cap the H&K card shows 3 empty cells + one "+11 more" chip, so
@@ -232,9 +239,11 @@ describe('UNIT AD', () => {
         draftAll();
         const html = await renderHome();
         expect(isMonotonic(orderOf(html, MAIN_SLUGS))).toBe(true);
-        expect(html.split('data-state="empty"').length - 1).toBe(15);
+        // SUPERSEDED PIN re-pointed in place, named (UNIT AP-1): 15 → 19 —
+        // all 19 canon mains render as empty tiles at the all-empty state.
+        expect(html.split('data-state="empty"').length - 1).toBe(19);
         expect(html.split('data-state="populated"').length - 1).toBe(0);
-        expect(html.split('Coming soon').length - 1).toBe(15);
+        expect(html.split('Coming soon').length - 1).toBe(19);
         // the section still renders (never hidden for emptiness):
         expect(html).toContain('Shop by Category');
       } finally {
@@ -253,7 +262,8 @@ describe('UNIT AD', () => {
         .split(/(?=data-state=")/)
         .filter((s) => s.startsWith('data-state="empty"'))
         .map((s) => s.slice(0, s.indexOf('</section>')));
-      expect(segs.length).toBe(11);
+      expect(segs.length).toBe(15); // 11 arted empties + the 4 AP-1 fashion mains
+      const FASHION_EMPTY_SLUGS = ['men', 'women', 'girls', 'boys'];
       for (const seg of segs) {
         expect(seg).toContain('Coming soon');
         expect(seg).toMatch(/<a href="\/category\/[a-z-]+"/); // the one link
@@ -264,7 +274,18 @@ describe('UNIT AD', () => {
         // honesty carries the label, art carries the aspiration). The shape
         // now: hero art + name + badge + Explore. What STILL may not render
         // on an empty tile: inventory — counts, decorative copy.
-        expect(seg).toMatch(/<img/); // the hero art (ruling a)
+        // UNIT AP-1 (named): the AF flip law gains MAIN-level instances — the
+        // four fashion mains are hero-less BY OWNER ORDER (no hero this unit;
+        // no file exists), so their empty cards render the cardHeroFallback
+        // span, never a broken or empty-src img. The 11 arted empties keep
+        // the AL hero art (ruling a).
+        const segSlug = (seg.match(/href="\/category\/([a-z-]+)"/) || [])[1];
+        if (FASHION_EMPTY_SLUGS.includes(segSlug)) {
+          expect(seg).not.toMatch(/<img/); // the hero-less empty tile: fallback span, no broken img
+          expect(seg).toMatch(/aria-hidden="true"/); // the fallback span renders (no img node)
+        } else {
+          expect(seg).toMatch(/<img/); // the hero art (ruling a)
+        }
         expect(seg).not.toMatch(/product_count|products/); // no counts, no inventory implication
       }
     });

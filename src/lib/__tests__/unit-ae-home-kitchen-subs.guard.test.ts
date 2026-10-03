@@ -213,7 +213,7 @@ describe('UNIT AE — the home-kitchen subcategory grid (owner-approved, 2026-09
 
   // ── The public surfaces ──
   describe('SURFACES — homepage: the AE grid now renders there per UNIT AI; the home-kitchen page keeps the label-only empties', () => {
-    test('homepage (post-AI): 15 mains render (4 populated + 11 "Coming soon" empties) — the AE grid renders as the populated main\'s CHILD CELLS (the AE page grid is untouched)', async () => {
+    test('homepage (post-AI, post-AP-1): 19 mains render (4 populated + 15 "Coming soon" empties) — the AE grid renders as the populated main\'s CHILD CELLS (the AE page grid is untouched)', async () => {
       // SUPERSEDED PIN (re-pointed by UNIT AI, named): "subs are never
       // homepage tiles" pinned the pre-AI display (AE Ruling 2 then kept
       // art OFF empty shelves — it never named the homepage section as a
@@ -223,7 +223,11 @@ describe('UNIT AE — the home-kitchen subcategory grid (owner-approved, 2026-09
       // carry data-child-state), so the counts here still hold — only the
       // label total rises by the empty-children coupling.
       const html = renderToStaticMarkup(await (HomePage as any)());
-      expect(html.split('data-state="empty"').length - 1).toBe(11);
+      // SUPERSEDED PIN re-pointed in place, named (UNIT AP-1, 2026-10-03):
+      // "11" empty mains pinned the 15-main canon; the canon is 19 — the
+      // four fashion mains join the empty tier (4 populated + 15 empty),
+      // each carrying exactly one main label and NO child cells (AI3(f)).
+      expect(html.split('data-state="empty"').length - 1).toBe(15);
       expect(html.split('data-state="populated"').length - 1).toBe(4);
       const emptyChildCells = html.split('data-child-state="empty"').length - 1;
       // UNIT AL (the owner's AJ order, 2026-09-29): SUPERSEDED PIN re-pointed
@@ -238,7 +242,7 @@ describe('UNIT AE — the home-kitchen subcategory grid (owner-approved, 2026-09
       // floor is H&K's 3 + the chip; the exact per-main split is measured by
       // the per-cell loop below, not pinned here.
       expect(emptyChildCells).toBeGreaterThanOrEqual(3); // H&K's capped mini-grid, at least
-      expect(html.split('Coming soon').length - 1).toBe(11 + emptyChildCells);
+      expect(html.split('Coming soon').length - 1).toBe(15 + emptyChildCells);
       // the chip is the honest overflow surface for the other 11:
       expect(html).toContain('+11 more');
       // The per-cell discipline holds on the tiles that DO render (art per
