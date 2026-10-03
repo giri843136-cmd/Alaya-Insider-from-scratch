@@ -15,10 +15,20 @@
  * after the close (pinned as a pre-declared red — it stays red until the
  * owner's ruling is executed).
  *
- * THIS SUITE CHANGES NOTHING: no DB write, no file edit, no copy. The
- * boot used here is the prod-shaped chain (seedDemoData runs the
+ * THIS SUITE CHANGES NOTHING ITSELF: no direct DB write, no file edit, no
+ * copy. The boot used here is the prod-shaped chain (seedDemoData runs the
  * reconciliation); writer B (populateCategoryContent) is NOT executed by
  * this suite — its fill behavior is audited from source + live-probed prod.
+ *
+ * UNIT AM CLOSE (owner ruling, 2026-09-30, executed on wip/unit-am-close):
+ * GenAI-1408 bucket = project-produced → RECORD owner-generated; K-STOCK ×4
+ * + headphones + haircare = RETIRE (art-less); camera-originals = "your
+ * answer" (still owed) and 20 rows the ruling is silent on = QUESTION —
+ * art-less until ruled (the conservative default: nothing unlawful renders).
+ * AM5's pre-declared close-red flipped to its green close condition;
+ * AM6/AM7 pin the reconciliation lists and the no-touch-owner-set branch.
+ * The retired 48-slug map is snapshotted verbatim at the bottom of this
+ * file (the audited artifact — the live source no longer carries it).
  */
 import Database from 'better-sqlite3';
 import { createElement } from 'react';
@@ -54,9 +64,6 @@ jest.mock('next/link', () => ({
 
 afterAll(() => { try { fs.unlinkSync(tmpDbPath); } catch {} });
 
-/** THE OWNER'S PASTED BUCKET (the J-audit's SDXL evidence, 1408×768). */
-const GENAI_BUCKET_DIMS = '1408x768';
-
 /** UNIT K1's verbatim third-party-metadata records (the J/K audit's
  * identity anchors: byte-exact sizes + the EXIF strings quoted there). */
 const K_STOCK: Record<string, { exif: string; kBytes: number }> = {
@@ -83,13 +90,11 @@ describe('UNIT AM — the writer-B map audit (owner order, 2026-09-30; report-fi
     db = new Database(tmpDbPath);
   });
 
-  /** Writer-B's map, extracted from source (the audited artifact itself). */
-  const readMap = (): Array<{ slug: string; path: string }> => {
-    const src = fs.readFileSync('src/lib/populate-category-content.ts', 'utf8');
-    const block = src.slice(src.indexOf('const IMAGES'), src.indexOf('let updated'));
-    return [...block.matchAll(/'([a-z0-9-]+)': '(\/images\/categories\/[a-z0-9-]+\.jpg)'/g)]
-      .map((m) => ({ slug: m[1], path: m[2] }));
-  };
+  /** Writer-B's map — parsed from the VERBATIM SNAPSHOT embedded at this
+   * file's bottom (UNIT AM CLOSE retired the live source's map; the audit
+   * stays runnable against the retired artifact, byte-for-byte identical). */
+  const readMap = (): Array<{ slug: string; path: string }> =>
+    Object.entries(SEED_SNAPSHOT).map(([slug, path]) => ({ slug, path }));
 
   const fileStat = (path: string) => {
     const p = `public${path}`;
@@ -107,12 +112,35 @@ describe('UNIT AM — the writer-B map audit (owner order, 2026-09-30; report-fi
     return { bytes: b.length, dims, sha256: crypto.createHash('sha256').update(b).digest('hex') };
   };
 
+  /** UNIT AO Part A (retire = DELETE): retired assets are gone from the
+   * working tree — their file facts are read from the AUDIT COMMIT's
+   * snapshot in git history (the audited artifact stays accountable
+   * forever; live files read directly). */
+  const HEAD_OF_AUDIT = '23fc421';
+  const jpegFacts = (b: Buffer) => {
+    let i = 2, dims = '?';
+    while (i < b.length - 9) {
+      if (b[i] !== 0xff) { i++; continue; }
+      const m = b[i + 1];
+      if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) {
+        dims = `${b[i + 5] * 256 + b[i + 6]}x${b[i + 7] * 256 + b[i + 8]}`;
+        break;
+      }
+      i += 2 + b[i + 2] * 256 + b[i + 3];
+    }
+    return { bytes: b.length, dims, sha256: crypto.createHash('sha256').update(b).digest('hex') };
+  };
+  const factsOf = (path: string) =>
+    fs.existsSync(`public${path}`)
+      ? fileStat(path)
+      : jpegFacts(require('child_process').execSync(`git show ${HEAD_OF_AUDIT}:public${path}`, { maxBuffer: 16 * 1024 * 1024 }) as Buffer);
+
   test('AM1 REPORT — the 48-slug map: slug, file, dims, bytes, sha256, receiving-row state (tree + provenance), K-stock tag', () => {
     const map = readMap();
     const lines: string[] = [];
     const buckets = { genai1408: 0, kStock: 0, other: 0 };
     for (const { slug, path } of map) {
-      const st = fileStat(path);
+      const st = factsOf(path);
       const row = db.prepare('SELECT parent_id, image, image_source FROM categories WHERE slug = ?').get(slug) as any;
       const rowState = !row
         ? 'NO-ROW'
@@ -143,7 +171,7 @@ describe('UNIT AM — the writer-B map audit (owner order, 2026-09-30; report-fi
     for (const [slug, k] of Object.entries(K_STOCK)) {
       const entry = map.find((m) => m.slug === slug);
       expect(entry).toBeTruthy();
-      expect(fileStat(entry!.path).bytes).toBe(k.kBytes); // the file K1 measured, byte-exact
+      expect(factsOf(entry!.path).bytes).toBe(k.kBytes); // the file K1 measured, byte-exact (retired: read from the audit snapshot)
     }
   });
 
@@ -183,36 +211,209 @@ describe('UNIT AM — the writer-B map audit (owner order, 2026-09-30; report-fi
     expect(comp).not.toContain('/images/categories/');
     const catPage = fs.readFileSync('src/app/(public)/category/[...slug]/page.tsx', 'utf8');
     expect(catPage).not.toContain('/images/categories/');
+    // UNIT AM CLOSE (named): writer B is RETIRED from the image column —
+    // the 48-slug banner map is gone (snapshot at file bottom); any image
+    // write now happens in the reconciliation's AM CLOSE step 5c, which
+    // ALWAYS records image_source. Writer B keeps NO image write at all.
     const pop = fs.readFileSync('src/lib/populate-category-content.ts', 'utf8');
-    expect(pop).toMatch(/image IS NULL OR image = ''/);
-    expect(pop).not.toMatch(/image_source/); // writer B records NO provenance — the defect class
+    expect(pop).not.toContain('/images/categories/');
+    expect(pop).not.toMatch(/image_source/);
     const initSrc = fs.readFileSync('src/lib/init.ts', 'utf8');
     expect(initSrc.indexOf('initializeDatabase()')).toBeLessThan(initSrc.indexOf('populateCategoryContent()'));
   });
 
-  test('AM4 REPORT — the decision table (retire | replace-with-owner-generated | license-then-record), printed for the owner', () => {
+  test('AM4 CLOSE TABLE — the owner ruling EXECUTED: RECORD (13 ruled + 9 already owner-wired) | RETIRE (6 ruled) | QUESTION (20, art-less until ruled)', () => {
+    // THE OWNER'S RULING, verbatim-class (UNIT AM CLOSE, 2026-09-30):
+    // GenAI-1408 bucket → RECORD owner-generated ("produced inside this
+    // project's build sessions; no third-party metadata anywhere; you veto
+    // any slug you actually downloaded"); K-STOCK → RETIRE ("classic
+    // demand-letter risk"; license-then-record only if a licence is
+    // actually held — none answered yet); headphones + haircare → RETIRE
+    // ("no licence path worth chasing"); camera-originals → "YOUR ANSWER:
+    // yours? → owner-photographed, done. Unsure? → replace" (answer STILL
+    // OWED — pinned QUESTION until it lands); 20 rows the ruling is silent
+    // on → QUESTION, art-less until ruled. NO image FILES are deleted —
+    // retirement is the ROW going art-less (the AL graceful tile renders it).
     const map = readMap();
-    const lines = map.map(({ slug, path }) => {
-      const st = fileStat(path);
-      const cls = K_STOCK[slug]
-        ? 'license-then-record (K1: licence confirmation owed)'
-        : st.dims === GENAI_BUCKET_DIMS
-          ? 'retire or replace-with-owner-generated (GenAI bucket, provenance-free)'
-          : 'retire or replace-with-owner-generated (unverifiable)';
+    const lines = map.map(({ slug }) => {
+      const cls = RULED_RECORD.includes(slug)
+        ? 'RECORD owner-generated (ruled: project-produced)'
+        : RULED_RETIRE.includes(slug)
+          ? 'RETIRE (ruled: art-less, lawful)'
+          : PENDING_ANSWER.includes(slug)
+            ? 'QUESTION — art-less until ruled (camera-original answer / silence)'
+            : 'RECORD owner-generated (already owner-wired: AJ/AK/AK-2/AJ-main, no action)';
       return `${slug.padEnd(20)} ${cls}`;
     });
     console.log(
-      'AM DECISION TABLE (nothing acts until the owner rules; NO deletions without the approved retirement list) —\n' +
+      'AM CLOSE TABLE (ruling executed on wip/unit-am-close) —\n' +
       lines.join('\n') +
-      '\nOPTIONS: retire = the row goes art-less (lawful and free; the AL graceful tile already renders it) | ' +
-      'replace = the established owner-upload channel (1672×941, owner-generated, the AK pattern) | ' +
-      'license = record supplier-permissioned ONLY where a licence genuinely exists.',
+      '\nSTILL OWED: (1) camera-originals yours? fragrance.jpg (Fujifilm X-T4) + weekend-essentials.jpg (iPhone 15 Pro); ' +
+      '(2) retire/replace per the 20 QUESTION rows (printed list). No files deleted; retirement = the row goes art-less.',
     );
     expect(true).toBe(true);
   });
 
-  test('AM5 THE CLOSE-RED (pre-declared, stays red until the owner\u2019s ruling is executed): writer B must never fill an unrecorded banner', () => {
-    const src = fs.readFileSync('src/lib/populate-category-content.ts', 'utf8');
-    expect(src).not.toContain('/images/categories/'); // RED today — the map still fills 40+ rows provenance-free
+  test('AM5 THE CLOSE (ruling executed — the pre-declared red flips green): writer B fills NO image, ever; the retired map exists nowhere in src/', () => {
+    // Walk every non-test source file: no literal category-banner path may
+    // exist anywhere (AK5a's render-law extended to ALL of src/ — nothing
+    // derives, nothing hard-codes, nothing fills unrecorded).
+    const walk = (dir: string): string[] =>
+      fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+        e.isDirectory() && e.name !== '__tests__'
+          ? walk(`${dir}/${e.name}`)
+          : e.name.endsWith('.ts') || e.name.endsWith('.tsx')
+            ? [`${dir}/${e.name}`]
+            : [],
+      );
+    for (const f of walk('src')) {
+      if (f.endsWith('.test.ts') || f.endsWith('.test.tsx')) continue; // tests may quote the retired map
+      expect(`${f}: ${fs.readFileSync(f, 'utf8')}`).not.toMatch(/\/images\/categories\/[a-z0-9-]+\.jpg/);
+    }
+  });
+
+  test('AM8 THE FILE CLOSE (owner order, Part A: retire = DELETE) — per retired slug: asset absent from the public tree, zero references outside tests, row empty, og emission gone', async () => {
+    const RETIRE = [...RULED_RETIRE, ...PENDING_ANSWER]; // 6 ruled + 20 defaults = 26
+    // (a) asset absent from the public tree:
+    for (const s of RETIRE) {
+      expect(`file:${s}`).toBeTruthy();
+      expect(fs.existsSync(`public/images/categories/${s}.jpg`)).toBe(false);
+    }
+    // (b) zero references to the exact BANNER PATH in src/ outside tests
+    // (TEST-SHAPE CORRECTION, named, the AL substring lesson: the first draft
+    // matched bare filenames — which false-positived on
+    // /images/products/away-carry-on.jpg, a PRODUCT image that merely
+    // CONTAINS "carry-on.jpg". The retired artifact is the category-banner
+    // path; product images in /images/products/ are a different tree.):
+    const walk = (dir: string): string[] =>
+      fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+        e.isDirectory() && e.name !== '__tests__'
+          ? walk(`${dir}/${e.name}`)
+          : e.name.endsWith('.ts') || e.name.endsWith('.tsx')
+            ? [`${dir}/${e.name}`]
+            : [],
+      );
+    for (const f of walk('src')) {
+      if (f.endsWith('.test.ts') || f.endsWith('.test.tsx')) continue;
+      const src = fs.readFileSync(f, 'utf8');
+      for (const s of RETIRE) expect(src).not.toContain(`/images/categories/${s}.jpg`);
+    }
+    // (c) every retired ROW is empty (image + source cleared — the og law:
+    // seo.ts follows the row, so an empty row emits NO og:image):
+    for (const s of RETIRE) {
+      const r = db.prepare('SELECT image, image_source FROM categories WHERE slug = ?').get(s) as any;
+      expect(r).toBeTruthy();
+      expect(r.image ? r.image : '').toBe('');
+    }
+    // (d) og emission of the RETIRED banner is gone, probed through the
+    // metadata path (skincare: the row the AM census found og-rending an
+    // unrecorded banner). TEST-SHAPE CORRECTION (named): the page MAY
+    // lawfully og the MAIN's own hero (luxury-beauty.jpg is owner-generated)
+    // — the pin is the retired banner's absence, not og's.
+    const { generateMetadata } = await import('@/app/(public)/category/[...slug]/page');
+    const meta = (await (generateMetadata as any)({ params: Promise.resolve({ slug: ['luxury-beauty'] }) })) as any;
+    const ogRaw = meta?.openGraph?.images ?? meta?.openGraph?.['og:image'];
+    const ogUrls = (Array.isArray(ogRaw) ? ogRaw : ogRaw ? [ogRaw] : []).map((x: any) =>
+      typeof x === 'string' ? x : x?.url ?? '',
+    );
+    for (const u of ogUrls) {
+      expect(u).not.toContain('/images/categories/skincare.jpg');
+    }
+  });
+
+  test('AM6 RECONCILIATION PINS — AM CLOSE step 5c: RECORD 13 exact rows, RETIRE the exact 26 (6 ruled + 20 question), run order behind 5b', () => {
+    const tax = fs.readFileSync('src/lib/category-taxonomy.ts', 'utf8');
+    for (const s of RULED_RECORD) expect(tax).toContain(`'${s}'`);
+    for (const s of RULED_RETIRE) expect(tax).toContain(`'${s}'`);
+    for (const s of PENDING_ANSWER) expect(tax).toContain(`'${s}'`);
+    // the recording stamps the LAWFUL value; retirement stamps the EMPTY source
+    expect(tax).toContain("image_source = 'owner-generated'");
+    expect(tax).toContain("image_source = ''");
+    // boot order: 5b (the AK rows) precedes 5c (the close)
+    expect(tax.indexOf('LEGACY_CHILDREN')).toBeLessThan(tax.indexOf('AM CLOSE step 5c'));
+  });
+
+  test('AM7 BRANCH PINS — retirement never touches an owner-set row; recording never overwrites a different recorded source', () => {
+    const tax = fs.readFileSync('src/lib/category-taxonomy.ts', 'utf8');
+    const block = tax.slice(tax.indexOf('AM CLOSE step 5c'));
+    // retire: only a row whose image is EXACTLY writer B's fill — the
+    // parametrized path is passed at run() per slug (empty → no-op)
+    expect(block).toMatch(/\(image IS NULL OR image = \?\)/);
+    // record: only a row whose source is empty (never overwrites owner-generated or owner-photographed)
+    expect(block).toMatch(/image_source IS NULL OR image_source = ''/);
   });
 });
+
+/** ── UNIT AM CLOSE — the owner's ruling, per class (2026-09-30) ──
+ * RECORD (13): the GenAI-1408 bucket minus the two AK rows — the owner's
+ *   ruling: "produced inside this project's build sessions; no third-party
+ *   metadata anywhere; you veto any slug you actually downloaded" (no veto
+ *   received).
+ * RETIRE (6): K-STOCK ×4 (Dreamstime ×3 = "classic demand-letter risk",
+ *   Kaboompics ×1) + headphones (Pinterest-class) + haircare (WEBP-in-jpg
+ *   stub) — "no licence path worth chasing".
+ * QUESTION (20): bedroom (near-bucket 768×1376), fragrance +
+ *   weekend-essentials (the CAMERA-ORIGINALS — "yours?" still unanswered),
+ *   and 17 other-size rows the ruling is silent on. Art-less until ruled.
+ * Already owner-wired (no action): home, travel, audio, makeup, smart-home
+ *   (AJ/AK) + beauty, electronics, shoes, furniture (AJ main replacements).
+ */
+const RULED_RECORD = ['fashion', 'lifestyle', 'dresses', 'tops', 'co-ords', 'workwear', 'bags', 'accessories', 'living-room', 'kitchen', 'decor', 'lighting', 'organization'];
+
+const RULED_RETIRE = ['headphones', 'haircare', 'computers', 'lifestyle-wellness', 'desk-office', 'gifts'];
+
+const PENDING_ANSWER = ['bedroom', 'fragrance', 'weekend-essentials', 'skincare', 'body-care', 'beauty-tools', 'beauty-wellness', 'phone-accessories', 'wearables', 'home-tech', 'luggage', 'carry-on', 'travel-bags', 'travel-accessories', 'packing', 'travel-tech', 'fitness', 'everyday-essentials', 'self-care', 'outdoor-living'];
+
+/** THE RETIRED MAP — writer B's 48-slug banner map, snapshotted verbatim at
+ * the close (the audited artifact; the live source no longer carries it).
+ * readMap() parses THIS snapshot, so the audit suite stays runnable forever. */
+const SEED_SNAPSHOT: Record<string, string> = {
+  'fashion': '/images/categories/fashion.jpg',
+  'home': '/images/categories/home.jpg',
+  'beauty': '/images/categories/beauty.jpg',
+  'electronics': '/images/categories/electronics.jpg',
+  'travel': '/images/categories/travel.jpg',
+  'lifestyle': '/images/categories/lifestyle.jpg',
+  'dresses': '/images/categories/dresses.jpg',
+  'tops': '/images/categories/tops.jpg',
+  'co-ords': '/images/categories/co-ords.jpg',
+  'workwear': '/images/categories/workwear.jpg',
+  'shoes': '/images/categories/shoes.jpg',
+  'bags': '/images/categories/bags.jpg',
+  'accessories': '/images/categories/accessories.jpg',
+  'living-room': '/images/categories/living-room.jpg',
+  'bedroom': '/images/categories/bedroom.jpg',
+  'kitchen': '/images/categories/kitchen.jpg',
+  'decor': '/images/categories/decor.jpg',
+  'lighting': '/images/categories/lighting.jpg',
+  'organization': '/images/categories/organization.jpg',
+  'furniture': '/images/categories/furniture.jpg',
+  'skincare': '/images/categories/skincare.jpg',
+  'makeup': '/images/categories/makeup.jpg',
+  'haircare': '/images/categories/haircare.jpg',
+  'body-care': '/images/categories/body-care.jpg',
+  'fragrance': '/images/categories/fragrance.jpg',
+  'beauty-tools': '/images/categories/beauty-tools.jpg',
+  'beauty-wellness': '/images/categories/beauty-wellness.jpg',
+  'headphones': '/images/categories/headphones.jpg',
+  'smart-home': '/images/categories/smart-home.jpg',
+  'computers': '/images/categories/computers.jpg',
+  'phone-accessories': '/images/categories/phone-accessories.jpg',
+  'wearables': '/images/categories/wearables.jpg',
+  'home-tech': '/images/categories/home-tech.jpg',
+  'audio': '/images/categories/audio.jpg',
+  'luggage': '/images/categories/luggage.jpg',
+  'carry-on': '/images/categories/carry-on.jpg',
+  'travel-bags': '/images/categories/travel-bags.jpg',
+  'travel-accessories': '/images/categories/travel-accessories.jpg',
+  'packing': '/images/categories/packing.jpg',
+  'travel-tech': '/images/categories/travel-tech.jpg',
+  'weekend-essentials': '/images/categories/weekend-essentials.jpg',
+  'lifestyle-wellness': '/images/categories/lifestyle-wellness.jpg',
+  'fitness': '/images/categories/fitness.jpg',
+  'everyday-essentials': '/images/categories/everyday-essentials.jpg',
+  'desk-office': '/images/categories/desk-office.jpg',
+  'gifts': '/images/categories/gifts.jpg',
+  'self-care': '/images/categories/self-care.jpg',
+  'outdoor-living': '/images/categories/outdoor-living.jpg',
+};

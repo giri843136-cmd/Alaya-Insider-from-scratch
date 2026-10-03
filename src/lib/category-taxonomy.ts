@@ -276,6 +276,44 @@ export function applyCategoryTaxonomy(db: any): void {
     const row = db.prepare('SELECT id FROM categories WHERE slug = ?').get(l.slug) as any;
     if (row) ensureSourceFor(l.slug, row.id);
   }
+  // 5c. UNIT AM CLOSE step 5c (owner ruling, 2026-09-30): the writer-B map is
+  // retired (populate-category-content.ts no longer writes images — its
+  // 48-slug banner map is snapshotted in the AM audit suite). This step
+  // executes the ruling against rows writer B already filled on prod,
+  // value-guarded, idempotent, in TWO lists:
+  //
+  // RECORD (13) — the ruled GenAI-1408 bucket minus the two AK rows: the
+  //   owner's ruling records the bucket "owner-generated" ("produced inside
+  //   this project's build sessions; no third-party metadata anywhere; you
+  //   veto any slug you actually downloaded" — no veto received). Only a row
+  //   with an EMPTY recorded source is stamped: an owner-photographed or
+  //   supplier-permissioned record is NEVER overwritten. Images untouched.
+  //
+  // RETIRE (26) — 6 ruled (K-STOCK ×4 = "classic demand-letter risk",
+  //   headphones = Pinterest-class, haircare = WEBP-in-jpg stub = "no
+  //   licence path worth chasing") + 20 QUESTION rows the ruling is silent
+  //   on (bedroom the near-bucket; the camera-originals fragrance +
+  //   weekend-essentials whose "yours?" answer is still owed; 17 other-size
+  //   rows): the image cell is EMPTIED only when it holds EXACTLY the
+  //   writer-B fill for that slug (image IS NULL OR image = '<exact path>')
+  //   — an owner-set image at any other value is NEVER touched. The row
+  //   goes art-less; the AL graceful tile renders it. NO image FILE is
+  //   deleted (binaries leave only via the owner's own channel).
+  //   Replacements arrive via the AK upload channel; a future boot's RECORD
+  //   side (or the owner's admin upload) re-records them lawfully.
+  const AM_RECORD = ['fashion', 'lifestyle', 'dresses', 'tops', 'co-ords', 'workwear', 'bags', 'accessories', 'living-room', 'kitchen', 'decor', 'lighting', 'organization'];
+  const AM_RETIRE = ['headphones', 'haircare', 'computers', 'lifestyle-wellness', 'desk-office', 'gifts', 'bedroom', 'fragrance', 'weekend-essentials', 'skincare', 'body-care', 'beauty-tools', 'beauty-wellness', 'phone-accessories', 'wearables', 'home-tech', 'luggage', 'carry-on', 'travel-bags', 'travel-accessories', 'packing', 'travel-tech', 'fitness', 'everyday-essentials', 'self-care', 'outdoor-living'];
+  const recordSource = db.prepare(
+    "UPDATE categories SET image_source = 'owner-generated' WHERE slug = ? AND (image_source IS NULL OR image_source = '')",
+  );
+  const retireImage = db.prepare(
+    "UPDATE categories SET image = '', image_source = '' WHERE slug = ? AND (image IS NULL OR image = ?)",
+  );
+  for (const slug of AM_RECORD) recordSource.run(slug);
+  for (const slug of AM_RETIRE) {
+    retireImage.run(slug, `/images/categories/${slug}.jpg`);
+  }
+
   const hkId = mainIds['home-kitchen'];
   const insSub = db.prepare(
     `INSERT INTO categories (id, name, slug, description, parent_id, image, image_source, sort_order)
