@@ -51,15 +51,18 @@ export const CATEGORY_REDIRECTS: Array<[string, string]> = [
   ['/category/travel/weekend-essentials', '/category/luggage-bags/travel/weekend-essentials'],
   // (a1) fashion/* - shoes promoted to a main, bags re-parented under handbags.
   // DEFECT #1 (owner veto, 2026-09-28): fashion belongs under CLOTHING, not
-  // home-kitchen — every fashion-class target below retargets to the
+  // home-kitchen — every fashion-class target below retargeted to the
   // clothing path (supersedes the Y-era home-kitchen/fashion/* targets).
-  ['/category/fashion/dresses', '/category/clothing/fashion/dresses'],
-  ['/category/fashion/tops', '/category/clothing/fashion/tops'],
-  ['/category/fashion/co-ords', '/category/clothing/fashion/co-ords'],
-  ['/category/fashion/workwear', '/category/clothing/fashion/workwear'],
+  // SUPERSEDED TARGETS — RETIRED BY REMOVAL, NAMED (UNIT AR, 2026-10-03):
+  // the umbrella migration promotes fashion back to a main WITH its sub
+  // rows, so /category/fashion/(dresses|tops|co-ords|workwear|accessories)
+  // are LIVE canonical pages again — a map entry would self-point (a
+  // chain, the very defect the no-chain law bans) and 308 a URL that now
+  // answers 200. Those five keys are GONE; only the two rows that
+  // genuinely live elsewhere keep their entries — shoes (its own main)
+  // and bags (under handbags), untouched by the migration.
   ['/category/fashion/shoes', '/category/shoes'],
   ['/category/fashion/bags', '/category/handbags/bags'],
-  ['/category/fashion/accessories', '/category/clothing/fashion/accessories'],
   // (a2) beauty/skincare - the ONE beauty child that re-parented
   ['/category/beauty/skincare', '/category/luxury-beauty/skincare'],
   // (a1) lifestyle/* - fitness re-parented directly under the replacement
@@ -77,11 +80,11 @@ export const CATEGORY_REDIRECTS: Array<[string, string]> = [
   ['/category/lighting', '/category/home-kitchen/home/lighting'],
   ['/category/living-room', '/category/home-kitchen/home/living-room'],
   ['/category/organization', '/category/home-kitchen/home/organization'],
-  ['/category/dresses', '/category/clothing/fashion/dresses'],
-  ['/category/tops', '/category/clothing/fashion/tops'],
-  ['/category/co-ords', '/category/clothing/fashion/co-ords'],
-  ['/category/workwear', '/category/clothing/fashion/workwear'],
-  ['/category/accessories', '/category/clothing/fashion/accessories'],
+  ['/category/dresses', '/category/fashion/dresses'],
+  ['/category/tops', '/category/fashion/tops'],
+  ['/category/co-ords', '/category/fashion/co-ords'],
+  ['/category/workwear', '/category/fashion/workwear'],
+  ['/category/accessories', '/category/fashion/accessories'],
   ['/category/luggage', '/category/luggage-bags/travel/luggage'],
   ['/category/carry-on', '/category/luggage-bags/travel/carry-on'],
   ['/category/travel-bags', '/category/luggage-bags/travel/travel-bags'],
@@ -97,11 +100,26 @@ export const CATEGORY_REDIRECTS: Array<[string, string]> = [
   ['/category/self-care', '/category/sports-fitness-outdoors/lifestyle/self-care'],
   ['/category/outdoor-living', '/category/sports-fitness-outdoors/lifestyle/outdoor-living'],
   // (c) the four demoted flat mains (307 today, permanent 308 under Y).
-  // DEFECT #1: fashion's canonical path followed its re-parenting.
+  // UNIT AR: fashion's (c) entry is RETIRED BY REMOVAL — /category/fashion
+  // is the new umbrella MAIN (a live 200 page; the catch-all must reach the
+  // resolver for it, never a redirect). home/travel/lifestyle entries are
+  // untouched.
   ['/category/home', '/category/home-kitchen/home'],
-  ['/category/fashion', '/category/clothing/fashion'],
   ['/category/travel', '/category/luggage-bags/travel'],
   ['/category/lifestyle', '/category/sports-fitness-outdoors/lifestyle'],
+
+  // UNIT AR (owner ruling 2026-10-03, option B) — THE FLAT COHORT 301s.
+  // The AP-1 cohort mains (men/women/girls/boys) become the fashion
+  // umbrella's children; the owner rules their flat URLs permanent-redirect
+  // to the hierarchical forms. Entries appended AFTER the (c) block so the
+  // lookup priority is explicit; plain data, one hop, live 200 targets —
+  // the same rules the Y suite audits. The leaves' URLs do not move (they
+  // resolve by global slug before AND after the reparent — zero entries
+  // needed, and none invented).
+  ['/category/men', '/category/fashion/men'],
+  ['/category/women', '/category/fashion/women'],
+  ['/category/girls', '/category/fashion/girls'],
+  ['/category/boys', '/category/fashion/boys'],
 ];
 
 /**
@@ -114,14 +132,35 @@ export const CATEGORY_REDIRECTS: Array<[string, string]> = [
  * actually seen answer 308 in EXACTLY ONE hop to the corrected clothing
  * paths. Same rules as the main table: plain data, 308, live 200 targets,
  * no chains — re-proven by test on the combined set.
+ *
+ * UNIT AR (owner ruling 2026-10-03, option B) — the legacy FASHION-MAP
+ * entries are SUPERSEDED BY NAME: /category/fashion is the new umbrella
+ * MAIN (its Y-era 308 → clothing/fashion is RETIRED by removal from the
+ * table above), and the demoted row's own sub-URLs move with it —
+ * /category/clothing/fashion(/dresses|tops|co-ords|workwear|accessories)
+ * now answer 308 → /category/fashion(/dresses|…): the W-era relocation
+ * targets BECOME the stale URLs (the row's parent changed under them).
+ * The three-segment leaf class (…/fashion/<sub>) lands on the umbrella's
+ * own subpages — same names, same rows, one hop, live targets.
  */
+export const AR_FASHION_308S: Array<[string, string]> = [
+  ['/category/clothing/fashion', '/category/fashion'],
+  ['/category/clothing/fashion/dresses', '/category/fashion/dresses'],
+  ['/category/clothing/fashion/tops', '/category/fashion/tops'],
+  ['/category/clothing/fashion/co-ords', '/category/fashion/co-ords'],
+  ['/category/clothing/fashion/workwear', '/category/fashion/workwear'],
+  ['/category/clothing/fashion/accessories', '/category/fashion/accessories'],
+];
 export const RELOCATION_308S: Array<[string, string]> = [
-  ['/category/home-kitchen/fashion', '/category/clothing/fashion'],
-  ['/category/home-kitchen/fashion/dresses', '/category/clothing/fashion/dresses'],
-  ['/category/home-kitchen/fashion/tops', '/category/clothing/fashion/tops'],
-  ['/category/home-kitchen/fashion/co-ords', '/category/clothing/fashion/co-ords'],
-  ['/category/home-kitchen/fashion/workwear', '/category/clothing/fashion/workwear'],
-  ['/category/home-kitchen/fashion/accessories', '/category/clothing/fashion/accessories'],
+  // UNIT AR: targets re-pointed IN PLACE (named above) — the umbrella's own
+  // paths replaced the clothing-class targets, keeping every redirect at
+  // exactly one hop.
+  ['/category/home-kitchen/fashion', '/category/fashion'],
+  ['/category/home-kitchen/fashion/dresses', '/category/fashion/dresses'],
+  ['/category/home-kitchen/fashion/tops', '/category/fashion/tops'],
+  ['/category/home-kitchen/fashion/co-ords', '/category/fashion/co-ords'],
+  ['/category/home-kitchen/fashion/workwear', '/category/fashion/workwear'],
+  ['/category/home-kitchen/fashion/accessories', '/category/fashion/accessories'],
 ];
 
 /** ONE lookup over the combined table (main map + relocation set). */
@@ -130,6 +169,11 @@ export function lookupCategoryRedirect(pathname: string): string | undefined {
     if (from === pathname) return to;
   }
   for (const [from, to] of RELOCATION_308S) {
+    if (from === pathname) return to;
+  }
+  // UNIT AR: the superseded legacy-fashion URLs answer after the original
+  // two sets (the AR entries never collide with them — audited by test).
+  for (const [from, to] of AR_FASHION_308S) {
     if (from === pathname) return to;
   }
   return undefined;

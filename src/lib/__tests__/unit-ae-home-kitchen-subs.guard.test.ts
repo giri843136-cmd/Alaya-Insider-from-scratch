@@ -213,7 +213,7 @@ describe('UNIT AE — the home-kitchen subcategory grid (owner-approved, 2026-09
 
   // ── The public surfaces ──
   describe('SURFACES — homepage: the AE grid now renders there per UNIT AI; the home-kitchen page keeps the label-only empties', () => {
-    test('homepage (post-AI, post-AP-1): 19 mains render (4 populated + 15 "Coming soon" empties) — the AE grid renders as the populated main\'s CHILD CELLS (the AE page grid is untouched)', async () => {
+    test('homepage (post-AI, post-AR): 16 mains render (4 populated + 12 "Coming soon" empties) — the AE grid renders as the populated main\'s CHILD CELLS (the AE page grid is untouched)', async () => {
       // SUPERSEDED PIN (re-pointed by UNIT AI, named): "subs are never
       // homepage tiles" pinned the pre-AI display (AE Ruling 2 then kept
       // art OFF empty shelves — it never named the homepage section as a
@@ -223,11 +223,13 @@ describe('UNIT AE — the home-kitchen subcategory grid (owner-approved, 2026-09
       // carry data-child-state), so the counts here still hold — only the
       // label total rises by the empty-children coupling.
       const html = renderToStaticMarkup(await (HomePage as any)());
-      // SUPERSEDED PIN re-pointed in place, named (UNIT AP-1, 2026-10-03):
-      // "11" empty mains pinned the 15-main canon; the canon is 19 — the
-      // four fashion mains join the empty tier (4 populated + 15 empty),
-      // each carrying exactly one main label and NO child cells (AI3(f)).
-      expect(html.split('data-state="empty"').length - 1).toBe(15);
+      // SUPERSEDED PIN re-pointed in place, named (UNIT AR, 2026-10-03):
+      // "15" empty mains pinned the AP-1 19-main canon; the canon is 16 —
+      // the umbrella joins and the four cohort mains LEFT the main tier
+      // (they are fashion's children now): 4 populated + 12 empty, each
+      // empty main carrying exactly one main label and NO child cells
+      // (AI3(f)).
+      expect(html.split('data-state="empty"').length - 1).toBe(12);
       expect(html.split('data-state="populated"').length - 1).toBe(4);
       const emptyChildCells = html.split('data-child-state="empty"').length - 1;
       // UNIT AL (the owner's AJ order, 2026-09-29): SUPERSEDED PIN re-pointed
@@ -242,7 +244,7 @@ describe('UNIT AE — the home-kitchen subcategory grid (owner-approved, 2026-09
       // floor is H&K's 3 + the chip; the exact per-main split is measured by
       // the per-cell loop below, not pinned here.
       expect(emptyChildCells).toBeGreaterThanOrEqual(3); // H&K's capped mini-grid, at least
-      expect(html.split('Coming soon').length - 1).toBe(15 + emptyChildCells);
+      expect(html.split('Coming soon').length - 1).toBe(12 + emptyChildCells); // UNIT AR: 12 empty mains (canon 16)
       // the chip is the honest overflow surface for the other 11:
       expect(html).toContain('+11 more');
       // The per-cell discipline holds on the tiles that DO render (art per
@@ -258,7 +260,7 @@ describe('UNIT AE — the home-kitchen subcategory grid (owner-approved, 2026-09
       }
     });
 
-    test('RULING 2 — LABEL-ONLY empty child tiles: 14 × "Coming soon"; NO description, NO img on an EMPTY tile; the populated tile keeps its treatment (home\'s art per UNIT AK)', async () => {
+    test('RULING 2 — the art-bearing empty child (UNIT AR mirror law, 2026-10-03; AE Ruling 2\'s visual part superseded BY NAME): 14 × "Coming soon"; art streams from the ROW on art-bearing empties; NO description; the populated tile keeps its treatment (home\'s art per UNIT AK)', async () => {
       const html = await renderCategory(['home-kitchen']);
       expect(html.split('Coming soon').length - 1).toBe(14); // every new sub, label-only
       for (const g of GRID) {
@@ -267,16 +269,15 @@ describe('UNIT AE — the home-kitchen subcategory grid (owner-approved, 2026-09
       // tile copy lives on the SUB PAGE, never on the empty shelf:
       expect(html).not.toContain('compact storage, fold-flat helpers');
       expect(html).not.toContain('humidifiers, purifiers, diffusers');
-      // PIN RE-POINTED BY NAME (UNIT AK): "NO <img> anywhere" pinned the
-      // all-empty page; the owner's legacy-child batch wires home (POPULATED
-      // — the AF flip law renders its art), so the page carries EXACTLY ONE
-      // img and it sits inside home's tile. Every EMPTY tile stays label-only:
-      expect(html.split('<img').length - 1).toBe(1);
-      const atHome = html.indexOf('href="/category/home-kitchen/home"');
-      expect(atHome).toBeGreaterThanOrEqual(0);
-      const idxImg = html.indexOf('<img');
-      expect(idxImg).toBeGreaterThan(atHome);
-      expect(idxImg).toBeLessThan(html.indexOf('</a>', atHome));
+      // PIN RE-POINTED BY NAME (UNIT AR, 2026-10-03): "EXACTLY ONE img"
+      // pinned the label-only page shape. The AR tier law makes the page
+      // render its direct children with the art-bearing empty-child mirror:
+      // the 14 art-bearing grid subs each stream their row art (1 home + 14
+      // empty tiles = 15 imgs), and the empty tiles keep their verbatim badge.
+      expect(html.split('<img').length - 1).toBe(15);
+      for (const g of GRID) {
+        expect(html).toContain(`src="/images/categories/${g.slug}.jpg"`);
+      }
       // the populated child (home) keeps the current treatment — description intact:
       expect(html).toContain('Thoughtful pieces for spaces that feel more like you.');
     });

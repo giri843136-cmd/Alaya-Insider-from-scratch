@@ -5,7 +5,8 @@
  * section." Today the section renders 15 mains (4 populated + 11 "Coming
  * soon") but under populated mains only the populated children appear
  * (AP-1 note, 2026-10-03: the canon is 19 mains — 4 populated + 15 "Coming
- * soon" empties; the fashion four render hero-less).
+ * soon" empties; the fashion four render hero-less. SUPERSEDED by UNIT AR:
+ * the canon is 16 mains — the four cohorts are fashion's CHILDREN now.)
  * (attachPromotable strips empties; CategoryBlock caps at 7 and a
  * hero-wide variant scrolls them out of view). THE FIX, one place in the
  * display layer:
@@ -70,7 +71,7 @@ const MAIN_SLUGS = [
   'home-kitchen', 'beauty', 'luxury-beauty', 'baby', 'electronics', 'home-appliances',
   'furniture', 'jewelry', 'shoes', 'handbags', 'watches', 'clothing',
   'sports-fitness-outdoors', 'luggage-bags', 'lawn-garden',
-  'men', 'women', 'girls', 'boys', // UNIT AP-1: the four fashion mains (canon 19)
+  'fashion', // UNIT AR: the fashion umbrella (canon 16); the AP-1 cohorts are its children
 ];
 const FIXTURE_POPULATED = ['home-kitchen', 'beauty', 'electronics', 'luggage-bags'];
 const GRID_SLUGS = [
@@ -110,7 +111,7 @@ describe('UNIT AI — homepage section: every main, every direct child', () => {
 
   beforeAll(async () => {
     const schema = await import('@/lib/schema');
-    schema.initializeDatabase(); // 19 mains (canon 19 per AP-1) + the 14 empty AE grid subs + the 211 empty fashion children + legacy tree, NO demo products in this DB
+    schema.initializeDatabase(); // 16 mains (canon 16 per AR) + the 14 empty AE grid subs + the AP-1 fashion tree (umbrella + cohorts + 211 leaves) + legacy tree, NO demo products in this DB
     schema.seedRoles();
     schema.seedAdmin();
     schema.seedHomepageSections();
@@ -132,23 +133,26 @@ describe('UNIT AI — homepage section: every main, every direct child', () => {
     CategoryModule = await import('@/app/(public)/category/[...slug]/page');
   });
 
-  // ── AI3(a): all 19 mains (canon 19 per AP-1) AND every direct child of each, at three fixture states ──
+  // ── AI3(a): all 16 mains (canon 16 per AR) AND every direct child of each, at three fixture states ──
   describe('AI3(a) — all mains + all direct children at three states', () => {
     test('STATE 1 — all-empty fixture: every populated-main tile absent, mains render as Coming soon, EMPTY MAINS list no children', async () => {
       const html = await renderHome();
       for (const s of MAIN_SLUGS) expect(html).toContain(`/category/${s}"`);
-      // SUPERSEDED PIN re-pointed in place, named (UNIT AP-1): 15 → 19 — the
-      // canon is 19 mains, ALL empty at this state (the fashion four render
-      // the same Coming-soon card, hero-less).
-      expect(count(html, 'data-state="empty"')).toBe(19);
+      // SUPERSEDED PIN re-pointed in place, named (UNIT AR): 19 → 16 — the
+      // canon is 16 mains, ALL empty at this state (the umbrella renders the
+      // Coming-soon card hero-less; the cohorts left the main tier).
+      expect(count(html, 'data-state="empty"')).toBe(16);
       expect(count(html, 'data-state="populated"')).toBe(0);
       // AI3(f): empty mains list NO children (e.g. watches):
       expect(mainSection(html, 'watches')).not.toMatch(/data-child-state/);
       expect(mainSection(html, 'luxury-beauty')).not.toMatch(/data-child-state/);
       // UNIT AP-1: women carries 81 SEEDED children yet lists NONE while
       // empty — the AI3(f) shape holds at 81-child scale (display-at-scale
-      // is AP-2, owner-ruled, not this unit):
-      expect(mainSection(html, 'women')).not.toMatch(/data-child-state/);
+      // is AP-2, owner-ruled, not this unit). UNIT AR: women is a CHILD now,
+      // but as an empty child under the EMPTY umbrella it surfaces on no
+      // tile (children render only under POPULATED mains) — the assertion
+      // holds differently: no /category/women link exists at all.
+      expect(html).not.toContain('/category/women"');
       // and no grid-sub links anywhere (their main is empty):
       expect(html).not.toContain('/category/home-kitchen/little-rooms"');
     });
@@ -223,9 +227,9 @@ describe('UNIT AI — homepage section: every main, every direct child', () => {
         insHome();
         const html = await renderHome();
         expect(count(html, 'data-state="empty"')).toBe(0);
-        // SUPERSEDED PIN re-pointed in place, named (UNIT AP-1): 15 → 19 —
-        // the state populates every canon main, fashion four included.
-        expect(count(html, 'data-state="populated"')).toBe(19);
+        // SUPERSEDED PIN re-pointed in place, named (UNIT AR): 19 → 16 —
+        // the state populates every canon main, umbrella included.
+        expect(count(html, 'data-state="populated"')).toBe(16);
         // mains with children list up to 4 tiles + the chip; childless mains list none:
         const hk = mainSection(html, 'home-kitchen');
         expect(hk).toContain('/category/home-kitchen/home"');

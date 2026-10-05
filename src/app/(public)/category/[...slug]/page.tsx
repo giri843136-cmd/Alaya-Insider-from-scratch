@@ -56,12 +56,21 @@ function resolveCategory(slugs: string[]): ResolveResult {
     const cat = db.prepare('SELECT * FROM categories WHERE slug = ?').get(slugs[0]) as any;
     if (!cat) return null;
 
-    // If it's a subcategory accessed via flat URL, redirect to hierarchical
+    // If it's a subcategory accessed via flat URL, redirect to hierarchical.
+    // UNIT AR (2026-10-03): the walk goes to the ROOT — the cohort migration
+    // made leaves level-3 (fashion/women/<leaf>), so a single hop from the
+    // immediate parent would 301 to /category/women/<leaf> (women is not a
+    // main → dead end). The full ancestor chain is the canonical path.
     if (cat.parent_id) {
-      const parent = db.prepare('SELECT slug FROM categories WHERE id = ?').get(cat.parent_id) as any;
-      if (parent) {
-        return { type: 'redirect', redirect: `/category/${parent.slug}/${cat.slug}` };
+      const chain: string[] = [cat.slug];
+      let cur = cat;
+      while (cur.parent_id) {
+        const up = db.prepare('SELECT slug, parent_id FROM categories WHERE id = ?').get(cur.parent_id) as any;
+        if (!up) break;
+        chain.unshift(up.slug);
+        cur = up;
       }
+      return { type: 'redirect', redirect: `/category/${chain.join('/')}` };
     }
     return { type: 'found', category: cat, parent: null };
   }
@@ -145,10 +154,12 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
     'SELECT id, name, slug, description, image FROM categories WHERE parent_id = ? ORDER BY sort_order'
   ).all(category.id) as any[];
 
-  // Build URL prefix for subcategory links
-  const subUrlPrefix = parentCategory
-    ? `/category/${parentCategory.slug}`
-    : `/category/${category.slug}`;
+  // Build URL prefix for subcategory links.
+  // UNIT AR (2026-10-03): the prefix is the CURRENT page's full path. The
+  // old parent-only form dropped this page's own segment on any level-2
+  // page, so cohort children rendered /category/fashion/<leaf> instead of
+  // /category/fashion/women/<leaf> (broken: those slugs live under women).
+  const subUrlPrefix = `/category/${slug.join('/')}`;
 
   // Get products in this category or its subcategories
   const products = db.prepare(`
@@ -201,11 +212,21 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
       </div>
 
       {/* Subcategory navigation tiles. UNIT AE (owner ruling 2, 2026-09-28):
-          an EMPTY child renders LABEL ONLY — name + the literal "Coming soon"
-          + one link, exactly the AD2 empty-tile shape; NO description and NO
-          image on an empty shelf (the approved tile copy lives on the sub
-          page as its meta description). A populated child keeps the current
-          treatment. The measure is the same predicate: hasLiveProduct. */}
+          an EMPTY child rendered LABEL ONLY — name + the literal "Coming
+          soon" + one link; NO description on an empty shelf (the approved
+          tile copy lives on the sub page as its meta description).
+
+          UNIT AR (owner ruling 2026-10-03, option B) — THE TIER LAW,
+          SUPERSEDING AE RULING 2's VISUAL PART IN PLACE AND BY NAME (the
+          same supersession class the AL homepage ruling executed; AE
+          Ruling 2's DESCRIPTION part is untouched): the level-3-never-
+          surfaced law rescope lands here — category pages render their
+          DIRECT children, and an EMPTY child mirrors the existing
+          ART-BEARING empty children exactly: the row's art when it has one
+          (the fashion cohorts' heroes stream on their own tiles exactly as
+          the LEGACY_CHILDREN ×5 law streams og-only art) + name + the
+          verbatim badge. A row with no art keeps the quiet label-only
+          shape. The measure is the same predicate: hasLiveProduct. */}
       {subcategories.length > 0 && (
         <div className="mb-10">
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
@@ -219,10 +240,21 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
                 data-state={empty ? 'empty' : 'populated'}
               >
                 {empty ? (
-                  <div className="p-3">
-                    <h3 className="text-sm font-medium text-gray-800 group-hover:text-accent transition-colors">{sub.name}</h3>
-                    <p className="text-[11px] text-gray-400 mt-0.5">Coming soon</p>
-                  </div>
+                  <>
+                    {/* UNIT AR: the art-bearing empty child — art streams from
+                        the ROW (og-only while unpopulated per the mirror law;
+                        tile art appears on population). A row with no image
+                        renders no img — the quiet label-only shape survives. */}
+                    {sub.image ? (
+                      <div className="aspect-[4/3] bg-ivory overflow-hidden">
+                        <img src={sub.image} alt={sub.name} className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-200" loading="lazy" />
+                      </div>
+                    ) : null}
+                    <div className="p-3">
+                      <h3 className="text-sm font-medium text-gray-800 group-hover:text-accent transition-colors">{sub.name}</h3>
+                      <p className="text-[11px] text-gray-400 mt-0.5">Coming soon</p>
+                    </div>
+                  </>
                 ) : (
                   <>
                     <div className="aspect-[4/3] bg-ivory overflow-hidden">

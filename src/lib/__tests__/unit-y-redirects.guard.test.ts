@@ -104,13 +104,14 @@ const MAP_EXPECTED: Array<[string, string]> = [
   // DEFECT #1 (owner veto, 2026-09-28): fashion belongs under CLOTHING —
   // the Y-era home-kitchen/fashion/* targets were derived from the W tree
   // the owner has now corrected; the mirror follows the corrected audit.
-  ['/category/fashion/dresses', '/category/clothing/fashion/dresses'],
-  ['/category/fashion/tops', '/category/clothing/fashion/tops'],
-  ['/category/fashion/co-ords', '/category/clothing/fashion/co-ords'],
-  ['/category/fashion/workwear', '/category/clothing/fashion/workwear'],
+  // RETIRED BY REMOVAL, NAMED (UNIT AR, 2026-10-03): the umbrella
+  // migration promotes fashion back to a main WITH its sub rows, so
+  // /category/fashion/(dresses|tops|co-ords|workwear|accessories) answer
+  // 200 as live canonical pages — those five keys are GONE (a self-
+  // pointing entry is the chain the no-chain law bans). Only the two rows
+  // that genuinely live elsewhere keep their entries:
   ['/category/fashion/shoes', '/category/shoes'],
   ['/category/fashion/bags', '/category/handbags/bags'],
-  ['/category/fashion/accessories', '/category/clothing/fashion/accessories'],
   // ── (a2) beauty/skincare — the ONE beauty child that re-parented ──
   ['/category/beauty/skincare', '/category/luxury-beauty/skincare'],
   // ── (a1) lifestyle/* — fitness re-parented directly under the replacement ──
@@ -128,11 +129,13 @@ const MAP_EXPECTED: Array<[string, string]> = [
   ['/category/lighting', '/category/home-kitchen/home/lighting'],
   ['/category/living-room', '/category/home-kitchen/home/living-room'],
   ['/category/organization', '/category/home-kitchen/home/organization'],
-  ['/category/dresses', '/category/clothing/fashion/dresses'],
-  ['/category/tops', '/category/clothing/fashion/tops'],
-  ['/category/co-ords', '/category/clothing/fashion/co-ords'],
-  ['/category/workwear', '/category/clothing/fashion/workwear'],
-  ['/category/accessories', '/category/clothing/fashion/accessories'],
+  // SUPERSEDED TARGETS re-pointed IN PLACE BY NAME (UNIT AR): the flat
+  // fashion-class subs live under the umbrella now — one hop, live 200s.
+  ['/category/dresses', '/category/fashion/dresses'],
+  ['/category/tops', '/category/fashion/tops'],
+  ['/category/co-ords', '/category/fashion/co-ords'],
+  ['/category/workwear', '/category/fashion/workwear'],
+  ['/category/accessories', '/category/fashion/accessories'],
   ['/category/luggage', '/category/luggage-bags/travel/luggage'],
   ['/category/carry-on', '/category/luggage-bags/travel/carry-on'],
   ['/category/travel-bags', '/category/luggage-bags/travel/travel-bags'],
@@ -147,12 +150,19 @@ const MAP_EXPECTED: Array<[string, string]> = [
   ['/category/gifts', '/category/sports-fitness-outdoors/lifestyle/gifts'],
   ['/category/self-care', '/category/sports-fitness-outdoors/lifestyle/self-care'],
   ['/category/outdoor-living', '/category/sports-fitness-outdoors/lifestyle/outdoor-living'],
-  // ── (c) the four demoted flat mains (307 today, 308 under Y); fashion's
-  // canonical path followed its DEFECT #1 re-parenting ──
+  // ── (c) the demoted flat mains (307 today, 308 under Y). SUPERSEDED IN
+  // PLACE BY NAME (UNIT AR, 2026-10-03): fashion's entry is RETIRED BY
+  // REMOVAL — /category/fashion is the umbrella main, a live 200 page (the
+  // catch-all must reach the resolver, never a redirect) — and the four
+  // flat cohort mains join with their owner-ruled 301s ──
   ['/category/home', '/category/home-kitchen/home'],
-  ['/category/fashion', '/category/clothing/fashion'],
   ['/category/travel', '/category/luggage-bags/travel'],
   ['/category/lifestyle', '/category/sports-fitness-outdoors/lifestyle'],
+  // UNIT AR — the flat cohort 301s (owner ruling 2026-10-03, option B):
+  ['/category/men', '/category/fashion/men'],
+  ['/category/women', '/category/fashion/women'],
+  ['/category/girls', '/category/fashion/girls'],
+  ['/category/boys', '/category/fashion/boys'],
 ];
 
 /**
@@ -163,12 +173,29 @@ const MAP_EXPECTED: Array<[string, string]> = [
  * here so the drift-pin covers the combined table.
  */
 const RELOCATION_EXPECTED: Array<[string, string]> = [
-  ['/category/home-kitchen/fashion', '/category/clothing/fashion'],
-  ['/category/home-kitchen/fashion/dresses', '/category/clothing/fashion/dresses'],
-  ['/category/home-kitchen/fashion/tops', '/category/clothing/fashion/tops'],
-  ['/category/home-kitchen/fashion/co-ords', '/category/clothing/fashion/co-ords'],
-  ['/category/home-kitchen/fashion/workwear', '/category/clothing/fashion/workwear'],
-  ['/category/home-kitchen/fashion/accessories', '/category/clothing/fashion/accessories'],
+  // UNIT AR (re-pointed IN PLACE, named): the umbrella's own paths replace
+  // the clothing-class targets — one hop, live 200s, no chains.
+  ['/category/home-kitchen/fashion', '/category/fashion'],
+  ['/category/home-kitchen/fashion/dresses', '/category/fashion/dresses'],
+  ['/category/home-kitchen/fashion/tops', '/category/fashion/tops'],
+  ['/category/home-kitchen/fashion/co-ords', '/category/fashion/co-ords'],
+  ['/category/home-kitchen/fashion/workwear', '/category/fashion/workwear'],
+  ['/category/home-kitchen/fashion/accessories', '/category/fashion/accessories'],
+];
+
+/**
+ * UNIT AR — the stale W/defect-era clothing paths (owner ruling 2026-10-03,
+ * option B): /category/clothing/fashion(/sub) was the canonical class while
+ * the row sat under clothing; the umbrella migration moves it back to a
+ * main, so those URLs die and answer EXACTLY ONE hop to the umbrella.
+ */
+const AR_FASHION_EXPECTED: Array<[string, string]> = [
+  ['/category/clothing/fashion', '/category/fashion'],
+  ['/category/clothing/fashion/dresses', '/category/fashion/dresses'],
+  ['/category/clothing/fashion/tops', '/category/fashion/tops'],
+  ['/category/clothing/fashion/co-ords', '/category/fashion/co-ords'],
+  ['/category/clothing/fashion/workwear', '/category/fashion/workwear'],
+  ['/category/clothing/fashion/accessories', '/category/fashion/accessories'],
 ];
 
 // Flat sub URLs that 307 today and MUST KEEP 307ing (their direct parent is
@@ -219,18 +246,27 @@ describe('UNIT Y', () => {
   });
 
   describe('Y2 — the map exists, is hand-audited, and did not drift', () => {
-    test('the module exports exactly the audited tables (main map + the DEFECT #1 relocation set)', async () => {
-      const { CATEGORY_REDIRECTS, RELOCATION_308S } = await import('@/lib/category-redirects');
+    test('the module exports exactly the audited tables (main map + relocation + AR fashion set)', async () => {
+      const { CATEGORY_REDIRECTS, RELOCATION_308S, AR_FASHION_308S } = await import('@/lib/category-redirects');
       expect(CATEGORY_REDIRECTS).toEqual(MAP_EXPECTED);
       expect(RELOCATION_308S).toEqual(RELOCATION_EXPECTED);
+      // UNIT AR (joined BY NAME): the third audited table — the stale
+      // clothing-class paths land on the umbrella in one hop.
+      expect(AR_FASHION_308S).toEqual(AR_FASHION_EXPECTED);
     });
 
     test('NO entry chains: no target is itself a map key, an ex-main flat URL, or a placeholder', async () => {
-      const { CATEGORY_REDIRECTS, RELOCATION_308S } = await import('@/lib/category-redirects');
-      const keys = new Set([...CATEGORY_REDIRECTS, ...RELOCATION_308S].map(([k]) => k));
-      const exMainFlats = new Set(['/category/home', '/category/fashion', '/category/travel', '/category/lifestyle']);
+      const { CATEGORY_REDIRECTS, RELOCATION_308S, AR_FASHION_308S } = await import('@/lib/category-redirects');
+      // UNIT AR: the law audits the COMBINED set — all three tables join the
+      // same verification (added BY NAME, same rules, nothing loosened).
+      const all = [...CATEGORY_REDIRECTS, ...RELOCATION_308S, ...AR_FASHION_308S];
+      const keys = new Set(all.map(([k]) => k));
+      // SUPERSEDED PIN (UNIT AR): /category/fashion drops out of this set —
+      // it is the umbrella main (a live 200), not an ex-main flat, and the
+      // relocation set legitimately targets it.
+      const exMainFlats = new Set(['/category/home', '/category/travel', '/category/lifestyle']);
       const chains: string[] = [];
-      for (const [from, to] of CATEGORY_REDIRECTS) {
+      for (const [from, to] of all) {
         if (keys.has(to)) chains.push(`${from} -> ${to} (map key)`);
         if (exMainFlats.has(to) && from !== to) chains.push(`${from} -> ${to} (ex-main flat, itself redirects)`);
         if (/PLACEHOLDER|does-not-exist/.test(to)) chains.push(`${from} -> ${to} (placeholder)`);
@@ -275,6 +311,23 @@ describe('UNIT Y', () => {
       expect(await renderCategory(['home-kitchen', 'never-existed'])).toBe('NOT_FOUND');
     });
 
+    test('UNIT AR: the umbrella URLs that came BACK serve 200 directly — retired map keys never redirect', async () => {
+      // SUPERSEDED BY NAME (UNIT AR): these were map keys while fashion sat
+      // under clothing; the row moved with its children back to a main, so
+      // the keys retired and the URLs live again (the catch-all consults
+      // the map FIRST — a surviving entry would 308 a live canonical page).
+      for (const segs of [
+        ['fashion'],
+        ['fashion', 'dresses'], ['fashion', 'tops'], ['fashion', 'co-ords'],
+        ['fashion', 'workwear'], ['fashion', 'accessories'],
+      ]) {
+        const r = await renderCategory(segs);
+        expect(r).not.toMatch(/^(Y_PERM|REDIRECT):/);
+        expect(r).not.toBe('NOT_FOUND');
+        expect(r.length).toBeGreaterThan(500);
+      }
+    });
+
     test('flat subs under live mains KEEP the 307 canonical rule (untouched by the map)', async () => {
       for (const sub of KEEP_307) {
         expect(await renderCategory([sub])).toBe(`REDIRECT:/category/beauty/${sub}`);
@@ -295,7 +348,7 @@ describe('UNIT Y', () => {
       const paths = ((await import('@/app/sitemap')).default() as any[]).map((e: any) => new URL(e.url).pathname);
       const catPaths = paths.filter((p) => p.startsWith('/category/'));
 
-      const legacy = catPaths.filter((p) => keys.has(p) || ['/category/home', '/category/fashion', '/category/travel', '/category/lifestyle'].includes(p));
+      const legacy = catPaths.filter((p) => keys.has(p) || ['/category/home', '/category/travel', '/category/lifestyle'].includes(p)); // UNIT AR: /category/fashion dropped BY NAME — the umbrella main is a live page, not legacy debt
       expect(legacy).toEqual([]);
 
       const endInRedirect: string[] = [];

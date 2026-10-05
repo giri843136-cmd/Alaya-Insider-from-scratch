@@ -61,13 +61,14 @@ jest.mock('next/link', () => ({
 
 afterAll(() => { try { fs.unlinkSync(tmpDbPath); } catch {} });
 
-/** The canon's 19 mains: the 15 W targets in the pasted order (sorts 1..15)
- * + the four AP-1 fashion mains (owner CSV sole source, sorts 16..19). */
+/** The canon's 16 mains: the 15 W targets in the pasted order (sorts 1..15)
+ * + the AR fashion umbrella (sort 16). The AP-1 cohort mains are fashion's
+ * CHILDREN since UNIT AR (owner ruling 2026-10-03, option B). */
 const MAIN_SLUGS = [
   'home-kitchen', 'beauty', 'luxury-beauty', 'baby', 'electronics', 'home-appliances',
   'furniture', 'jewelry', 'shoes', 'handbags', 'watches', 'clothing',
   'sports-fitness-outdoors', 'luggage-bags', 'lawn-garden',
-  'men', 'women', 'girls', 'boys',
+  'fashion',
 ];
 /** The demo-data fixture's populated mains (owner AD5 note: beauty 4 + electronics 3 direct). */
 const FIXTURE_POPULATED = ['home-kitchen', 'beauty', 'electronics', 'luggage-bags'];
@@ -131,29 +132,38 @@ describe('UNIT AD', () => {
 
   // ── AD4(a): reconcile the DEFECT #1 correction (executed at 938b032) ──
   describe('AD4(a) — fashion parents to clothing; the legacy URL 308s one hop', () => {
-    test('tree: fashion is a child of clothing; home stays under home-kitchen', () => {
+    test('tree: fashion is the AR umbrella MAIN; home stays under home-kitchen', () => {
+      // SUPERSEDED PIN re-pointed by name (UNIT AR, 2026-10-03, owner ruling
+      // option B): "fashion parents to clothing" pinned the W-era demotion —
+      // the umbrella migration PROMOTES fashion to a main again (the AP-1
+      // cohorts became its children).
       const id = (slug: string) => (db.prepare('SELECT id FROM categories WHERE slug = ?').get(slug) as any)?.id;
       const parentOf = (slug: string) => (db.prepare('SELECT parent_id FROM categories WHERE slug = ?').get(slug) as any)?.parent_id;
-      expect(parentOf('fashion')).toBe(id('clothing'));
+      expect(parentOf('fashion')).toBeNull();
+      expect(parentOf('men')).toBe(id('fashion')); // the cohorts are fashion's children
       expect(parentOf('home')).toBe(id('home-kitchen'));
     });
 
-    test('the owner-measured URL 308s EXACTLY ONE hop to the live canonical target', async () => {
-      expect(await renderCategory(['home-kitchen', 'fashion'])).toBe('Y_PERM:/category/clothing/fashion');
-      const target = await renderCategory(['clothing', 'fashion']);
+    test('the owner-measured URL 308s EXACTLY ONE hop to the live canonical target (AR supersession: the canonical target is the umbrella)', async () => {
+      // SUPERSEDED PINS re-pointed by name (UNIT AR): the relocation 308 now
+      // lands on the umbrella main; the W-era canonical path itself became a
+      // stale URL — the AR map answers it with a 308 to the umbrella.
+      expect(await renderCategory(['home-kitchen', 'fashion'])).toBe('Y_PERM:/category/fashion');
+      expect(await renderCategory(['clothing', 'fashion'])).toBe('Y_PERM:/category/fashion');
+      const target = await renderCategory(['fashion']);
       expect(target).not.toBe('NOT_FOUND');
       expect(target).not.toMatch(/^(Y_PERM|REDIRECT):/);
       expect(target.length).toBeGreaterThan(500);
     });
 
-    test('canonical: /category/clothing/fashion self-canonicalizes', async () => {
-      const meta = await categoryMeta(['clothing', 'fashion']);
-      expect(JSON.stringify(meta)).toContain('/category/clothing/fashion');
+    test('canonical: /category/fashion self-canonicalizes (the umbrella is the canonical path)', async () => {
+      const meta = await categoryMeta(['fashion']);
+      expect(JSON.stringify(meta)).toContain('/category/fashion');
     });
   });
 
-  // ── AD4(b): all 19 mains render (canon 19 per UNIT AP-1), every product-state combination ──
-  describe('AD4(b) — ALL 19 mains render in the homepage section (three states, DOM-position ordering)', () => {
+  // ── AD4(b): all 16 mains render (canon 16 per UNIT AR), every product-state combination ──
+  describe('AD4(b) — ALL 16 mains render in the homepage section (three states, DOM-position ordering)', () => {
     test('STATE 1 — fixture (4 populated, 11 empty): populated tier leads, then empties in natural order', async () => {
       const html = await renderHome();
       const populated = FIXTURE_POPULATED; // sort order 1, 2, 5, 14
@@ -176,12 +186,11 @@ describe('UNIT AD', () => {
       // coupling is pinned: exactly one label per data-child-state="empty".
       const labels = html.split('Coming soon').length - 1;
       const emptyChildCells = html.split('data-child-state="empty"').length - 1;
-      // SUPERSEDED PIN re-pointed in place, named (UNIT AP-1, 2026-10-03):
-      // "11 +" pinned the pre-AP-1 empty tier. The canon is 19 — the four
-      // fashion mains join the empty tier (4 populated + 15 empty), each
-      // carrying exactly one main label and NO child cells (AI3(f) holds:
-      // they list no children while empty), so the coupling is 15 + cells.
-      expect(labels).toBe(15 + emptyChildCells);
+      // SUPERSEDED PIN re-pointed in place, named (UNIT AR): "15 +" pinned
+      // the AP-1 19-main canon — the canon is 16 (the AR umbrella joins;
+      // the four cohorts left the main tier), so the coupling is 12 + cells
+      // (12 empty mains + one label per empty child cell).
+      expect(labels).toBe(12 + emptyChildCells);
       // SUPERSEDED PIN re-pointed in place, named (UNIT AL): ">= 14" pinned
       // the uncapped AI display, where H&K's 14 grid subs all rendered. Under
       // the AL cap the H&K card shows 3 empty cells + one "+11 more" chip, so
@@ -210,7 +219,7 @@ describe('UNIT AD', () => {
       expect(html).toMatch(/data-state="populated"/);
     });
 
-    test('STATE 2 — ALL populated: exact natural order 1..15; no empty tile anywhere', async () => {
+    test('STATE 2 — ALL populated: exact natural order 1..16; no empty tile anywhere', async () => {
       try {
         for (const s of MAIN_SLUGS.filter((x) => !FIXTURE_POPULATED.includes(x))) populate(s, `AD Probe ${s}`);
         const html = await renderHome();
@@ -239,11 +248,15 @@ describe('UNIT AD', () => {
         draftAll();
         const html = await renderHome();
         expect(isMonotonic(orderOf(html, MAIN_SLUGS))).toBe(true);
-        // SUPERSEDED PIN re-pointed in place, named (UNIT AP-1): 15 → 19 —
-        // all 19 canon mains render as empty tiles at the all-empty state.
-        expect(html.split('data-state="empty"').length - 1).toBe(19);
+        // SUPERSEDED PIN re-pointed in place, named (UNIT AR): 19 → 16 —
+        // all 16 canon mains render as empty tiles at the all-empty state.
+        expect(html.split('data-state="empty"').length - 1).toBe(16);
         expect(html.split('data-state="populated"').length - 1).toBe(0);
-        expect(html.split('Coming soon').length - 1).toBe(19);
+        // SUPERSEDED PIN re-pointed in place, named (UNIT AR): 19 → 16 —
+        // the label rides once per EMPTY MAIN (AI3(f): an empty main lists
+        // no children, so no child cells exist at this state) and the canon
+        // is 16 mains.
+        expect(html.split('Coming soon').length - 1).toBe(16);
         // the section still renders (never hidden for emptiness):
         expect(html).toContain('Shop by Category');
       } finally {
@@ -253,7 +266,7 @@ describe('UNIT AD', () => {
   });
 
   // ── AD4(c): empty-tile shape + the STYLE EDIT with-dare ──
-  describe('AD4(c) — empty-tile render carries "Coming soon" and no img/count; STYLE EDIT stays hidden', () => {
+  describe('AD4(c) — empty-tile render carries "Coming soon" and no img/count; STYLE EDIT stays hidden while fashion is empty', () => {
     test('an empty tile: name + label + one link; NO img, NO counts, NO decorative copy', async () => {
       const html = await renderHome();
       // isolate each TILE (section) — trim at its closing tag so later page
@@ -262,8 +275,8 @@ describe('UNIT AD', () => {
         .split(/(?=data-state=")/)
         .filter((s) => s.startsWith('data-state="empty"'))
         .map((s) => s.slice(0, s.indexOf('</section>')));
-      expect(segs.length).toBe(15); // 11 arted empties + the 4 AP-1 fashion mains
-      const FASHION_EMPTY_SLUGS = ['men', 'women', 'girls', 'boys'];
+      expect(segs.length).toBe(12); // 11 arted empties + the AR fashion umbrella (the four cohorts left the tier)
+      const HERO_LESS_EMPTIES = ['fashion']; // the umbrella: row art UNWIRED until the sequel unit
       for (const seg of segs) {
         expect(seg).toContain('Coming soon');
         expect(seg).toMatch(/<a href="\/category\/[a-z-]+"/); // the one link
@@ -274,13 +287,13 @@ describe('UNIT AD', () => {
         // honesty carries the label, art carries the aspiration). The shape
         // now: hero art + name + badge + Explore. What STILL may not render
         // on an empty tile: inventory — counts, decorative copy.
-        // UNIT AP-1 (named): the AF flip law gains MAIN-level instances — the
-        // four fashion mains are hero-less BY OWNER ORDER (no hero this unit;
-        // no file exists), so their empty cards render the cardHeroFallback
-        // span, never a broken or empty-src img. The 11 arted empties keep
-        // the AL hero art (ruling a).
+        // UNIT AP-1 (named): the AF flip law gains MAIN-level instances —
+        // the AP-1 cohorts were hero-less BY OWNER ORDER. UNIT AR: the
+        // umbrella 'fashion' is the one hero-less EMPTY main (its bytes sit
+        // on disk unwired — the sequel unit records them); the 11 arted
+        // empties keep the AL hero art (ruling a).
         const segSlug = (seg.match(/href="\/category\/([a-z-]+)"/) || [])[1];
-        if (FASHION_EMPTY_SLUGS.includes(segSlug)) {
+        if (HERO_LESS_EMPTIES.includes(segSlug)) {
           expect(seg).not.toMatch(/<img/); // the hero-less empty tile: fallback span, no broken img
           expect(seg).toMatch(/aria-hidden="true"/); // the fallback span renders (no img node)
         } else {
@@ -290,17 +303,27 @@ describe('UNIT AD', () => {
       }
     });
 
-    test('WITH-DARE: even with every main populated, STYLE EDIT stays hidden (fashion is a child; the gate is mains-only)', async () => {
+    test('WITH-DARE: every main populated — STYLE EDIT now ADMITS (AR: fashion is a main; the O2 auto-reveal), content still renders for no other slide', async () => {
       try {
         for (const s of MAIN_SLUGS.filter((x) => !FIXTURE_POPULATED.includes(x))) populate(s, `AD Dare ${s}`);
         const html = await renderHome();
-        expect(html).not.toContain('Easy Pieces Worth Repeating');
+        // SUPERSEDED PIN re-pointed BY NAME (UNIT AR, 2026-10-03): the
+        // with-dare asserted the slide stays hidden while "fashion is a
+        // child; the gate is mains-only". The umbrella migration makes
+        // fashion a MAIN, so populating it makes /category/fashion
+        // promotable and the ONE O2 gate admits the slide — exactly the
+        // O2.3 option-(a) auto-reveal ("hidden until fashion is populated").
+        // The law that survives untouched: the carousel renders CONTENT for
+        // the current slide only — the admitted slide rides as its aria-
+        // label alone, exactly one occurrence, never a second render.
+        expect(html.split('Easy Pieces Worth Repeating').length - 1).toBe(1);
+        expect(html).toContain('aria-label="Slide 2 of 6: Easy Pieces Worth Repeating"');
       } finally {
         db.prepare(`DELETE FROM products WHERE slug LIKE 'ad-probe-%'`).run();
         publishAll();
       }
       const base = await renderHome();
-      expect(base).not.toContain('Easy Pieces Worth Repeating');
+      expect(base).not.toContain('Easy Pieces Worth Repeating'); // fixture base: fashion empty → gate-hidden
     });
   });
 
@@ -374,29 +397,43 @@ describe('UNIT AD', () => {
     });
   });
 
-  // ── AD1: the placement audit of all four demoted mains ──
-  describe('AD1 — placement audit: all four demoted mains (parent per DB + where each emits)', () => {
-    test('REPORT: parent per DB and emission surface per main', async () => {
+  // ── AD1: the placement audit of the four W-era demoted mains (AR: fashion
+  // left that set — it is the parentless umbrella main now) ──
+  describe('AD1 — placement audit: the four W-era demoted mains (parent per DB + where each emits; AR re-pointed fashion)', () => {
+    test('REPORT: parent per DB and emission surface per main (fashion parentless per AR)', async () => {
       const { getPromotableCategorySlugs } = await import('@/lib/category-promotion');
       const promotable = getPromotableCategorySlugs();
       const rows = ['fashion', 'home', 'lifestyle', 'travel'].map((slug) => {
         const row = db.prepare(
-          'SELECT c.slug, c.name, p.slug AS parent FROM categories c JOIN categories p ON p.id = c.parent_id WHERE c.slug = ?',
+          // UNIT AR (re-pointed BY NAME): LEFT JOIN — fashion has NO parent
+          // since the umbrella migration (an INNER JOIN dropped the row and
+          // crashed this audit on its own fixture).
+          'SELECT c.slug, c.name, p.slug AS parent FROM categories c LEFT JOIN categories p ON p.id = c.parent_id WHERE c.slug = ?',
         ).get(slug) as any;
         const subs = (db.prepare('SELECT slug FROM categories WHERE parent_id = (SELECT id FROM categories WHERE slug = ?)').all(slug) as any[]).map((r) => r.slug);
-        const page = `/category/${row.parent}/${slug}`;
+        const page = row.parent ? `/category/${row.parent}/${slug}` : `/category/${slug}`;
         return { slug, parent: row.parent, subs: subs.join(','), promotable: promotable.has(slug) ? 'NO (child)' : 'n/a', page };
       });
-      console.log('AD1 PLACEMENT AUDIT — the four demoted mains (parent per DB + emission): ' + JSON.stringify(rows, null, 1));
+      console.log('AD1 PLACEMENT AUDIT — the four W-era demoted mains (parent per DB + emission): ' + JSON.stringify(rows, null, 1));
+      // SUPERSEDED PIN re-pointed in place, named (UNIT AR): fashion's
+      // parent is no longer clothing — the row is the umbrella main itself;
+      // the other three landings are untouched W/defect-#1 facts.
       expect(rows.map((r) => [r.slug, r.parent]).sort()).toEqual([
-        ['fashion', 'clothing'], ['home', 'home-kitchen'], ['lifestyle', 'sports-fitness-outdoors'], ['travel', 'luggage-bags'],
+        ['fashion', null], ['home', 'home-kitchen'], ['lifestyle', 'sports-fitness-outdoors'], ['travel', 'luggage-bags'],
       ]);
+      // AR: fashion's children are the four AP-1 cohorts (its child tiles):
+      expect((rows.find((r) => r.slug === 'fashion')!.subs.split(','))).toEqual(
+        expect.arrayContaining(['men', 'women', 'girls', 'boys']),
+      );
     });
 
     test('SOURCE PIN: the added relocation lines live in the one hand-audited map', () => {
       const src = fs.readFileSync('src/lib/category-redirects.ts', 'utf8');
       expect(src).toMatch(/RELOCATION_308S/);
-      expect(src).toMatch(/\['\/category\/home-kitchen\/fashion', '\/category\/clothing\/fashion'\]/);
+      // SUPERSEDED PIN re-pointed in place, named (UNIT AR): the relocation
+      // target moved from the clothing path to the umbrella — one hop, live.
+      expect(src).toMatch(/\['\/category\/home-kitchen\/fashion', '\/category\/fashion'\]/);
+      expect(src).not.toMatch(/\['\/category\/home-kitchen\/fashion', '\/category\/clothing\/fashion'\]/);
     });
   });
 });

@@ -61,11 +61,12 @@ jest.mock('next/link', () => ({
     createElement('a', { href: props.href, className: props.className }, props.children),
 }));
 
-// X1a — THE CANON: the exact 19 top-level categories — W's 15 as committed
-// (pasted order, sorts 1..15) + the four fashion mains added by UNIT AP-1
-// (owner CSV sole source, sorts 16..19; canon amendment 15 → 19 owner-ruled
-// 2026-09-30). SUPERSEDED PIN re-pointed by name (UNIT AP-1): "the exact 15"
-// pinned the W-era canon; the CSV seed extends it.
+// X1a — THE CANON: the exact 16 top-level categories — W's 15 as committed
+// (pasted order, sorts 1..15) + the fashion umbrella main added by UNIT AR
+// (owner ruling 2026-10-03, option B, sort 16). SUPERSEDED PINS re-pointed
+// by name: "the exact 15" pinned the W-era canon; AP-1's "+ the four fashion
+// mains" pinned the 19-main interlude — the AR umbrella demotes the four
+// cohorts to fashion's children (canon 16).
 const CANON: Array<[string, string]> = [
   ['Home & Kitchen', 'home-kitchen'],
   ['Beauty', 'beauty'],
@@ -82,18 +83,16 @@ const CANON: Array<[string, string]> = [
   ['Sports, Fitness & Outdoors', 'sports-fitness-outdoors'],
   ['Luggage & Bags', 'luggage-bags'],
   ['Lawn & Garden', 'lawn-garden'],
-  ['Men', 'men'],
-  ['Women', 'women'],
-  ['Girls', 'girls'],
-  ['Boys', 'boys'],
+  ['Fashion', 'fashion'],
 ];
 
-// The four retired mains, with the parents W demoted them under (X1b):
+// The retired mains, with the parents W demoted them under (X1b).
+// SUPERSEDED IN PLACE BY NAME (UNIT AR, owner ruling 2026-10-03, option B):
+// fashion is REMOVED from this list — the umbrella migration makes it target
+// main #16 again (the defect-#1 correction stands for its era; AR moves
+// fashion from this set to CANON, pinned below).
 const DEMOTED: Array<[string, string]> = [
   ['home', 'home-kitchen'],
-  // DEFECT #1 (owner veto, 2026-09-28): fashion belongs under clothing —
-  // the W-era home-kitchen landing was measured live and overruled.
-  ['fashion', 'clothing'],
   ['travel', 'luggage-bags'],
   ['lifestyle', 'sports-fitness-outdoors'],
 ];
@@ -102,7 +101,10 @@ const DEMOTED: Array<[string, string]> = [
 // main is demoted (the resolver requires a parentless main as segment 1).
 // These are the "no longer attainable" URLs the owner ordered stated and
 // then coded nowhere. Populated-on-prod subset first; the empty-tree ones
-// (fashion/*, lifestyle/*) were never sitemapped but resolve-dead all the same.
+// (lifestyle/*) were never sitemapped but resolve-dead all the same.
+// SUPERSEDED IN PART, NAMED (UNIT AR): fashion/dresses LEFT this set — the
+// umbrella migration puts fashion back on segment 1, so that URL is a live
+// canonical page again (pinned as live below, never a redirect).
 const DEAD_LEGACY_URLS: Array<[string, string]> = [
   ['home', 'kitchen'],
   ['home', 'bedroom'],
@@ -110,7 +112,6 @@ const DEAD_LEGACY_URLS: Array<[string, string]> = [
   ['home', 'lighting'],
   ['travel', 'luggage'],
   ['travel', 'travel-accessories'],
-  ['fashion', 'dresses'],
   ['lifestyle', 'fitness'],
 ];
 
@@ -179,12 +180,12 @@ describe('UNIT X', () => {
 
   // ── X1a: the vocabulary as committed ──────────────────────────────────
   describe('X1a — the pasted W vocabulary exists exactly (name, slug, order)', () => {
-    test('the 19 mains, in canon order (the W-15 plus the AP-1 fashion four), with minted slugs and names', () => {
+    test('the 16 mains, in canon order (the W-15 plus the AR fashion umbrella), with minted slugs and names', () => {
       const rows = db.prepare('SELECT name, slug FROM categories WHERE parent_id IS NULL ORDER BY sort_order').all() as any[];
       expect(rows.map((r) => [r.name, r.slug])).toEqual(CANON);
     });
 
-    test('the four retired mains exist as children underneath their replacements (X1b)', () => {
+    test('the THREE retired mains exist as children underneath their replacements; fashion is parentless (AR)', () => {
       const parentSlugOf = (slug: string) => {
         const row = db.prepare(
           'SELECT p.slug AS parent FROM categories c JOIN categories p ON p.id = c.parent_id WHERE c.slug = ?',
@@ -192,6 +193,9 @@ describe('UNIT X', () => {
         return row?.parent;
       };
       for (const [child, parent] of DEMOTED) expect(parentSlugOf(child)).toBe(parent);
+      // UNIT AR (supersession pinned BY NAME): fashion no longer demotes —
+      // the umbrella row sits in CANON at sort 16, parentless.
+      expect(parentSlugOf('fashion')).toBeUndefined(); // INNER JOIN drops a parentless row — no parent, period
     });
 
     test('luggage-bags (W-minted) resolves for routing as a real main page', async () => {
@@ -224,6 +228,13 @@ describe('UNIT X', () => {
       // and the TARGETS are live three-segment pages:
       expect(await renderCategory(['home-kitchen', 'home', 'kitchen'])).not.toMatch(/^(NOT_FOUND|Y_PERM|REDIRECT)/);
       expect(await renderCategory(['luggage-bags', 'travel', 'luggage'])).not.toMatch(/^(NOT_FOUND|Y_PERM|REDIRECT)/);
+      // UNIT AR (supersession pinned BY NAME): the umbrella URL that came
+      // BACK — fashion/dresses left the dead set and serves 200 directly
+      // (the row moved with its children back to a main; never a redirect,
+      // never a 404):
+      const back = await renderCategory(['fashion', 'dresses']);
+      expect(back).not.toMatch(/^(NOT_FOUND|Y_PERM|REDIRECT)/);
+      expect(back.length).toBeGreaterThan(500);
     });
   });
 

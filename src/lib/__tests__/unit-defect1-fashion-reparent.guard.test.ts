@@ -29,6 +29,14 @@
  * RED-FIRST: every behavioural assertion below fails against the pre-fix
  * tree (fashion under home-kitchen; /category/clothing/fashion 404; the map
  * pointing at home-kitchen/fashion/*; no relocation-308 export).
+ *
+ * SUPERSEDED IN PART, BY NAME (UNIT AR, owner ruling 2026-10-03, option B):
+ * the fashion ROW left clothing — it is the parentless fashion umbrella
+ * MAIN now (canon 16), carrying its five sub rows with it. This suite's
+ * surviving law is untouched: home's confirmed landing, the relocation set
+ * (targets re-pointed to the umbrella, one hop), copy preservation,
+ * idempotency, and the consult-first 308 discipline. Every fashion-class
+ * pin below is re-pointed BY NAME to the umbrella paths.
  */
 import Database from 'better-sqlite3';
 import { createElement } from 'react';
@@ -95,10 +103,16 @@ describe('DEFECT #1 — fashion re-parents home-kitchen -> clothing (owner veto 
     CategoryPage = (await import('@/app/(public)/category/[...slug]/page')).default;
   });
 
-  test('SOURCE PIN: the W demotion table lands fashion under clothing (the vetoed half corrected)', async () => {
+  test('SOURCE PIN: the W demotion table no longer demotes fashion (AR umbrella main); home stays put', async () => {
     const src = fs.readFileSync('src/lib/category-taxonomy.ts', 'utf8');
-    expect(src).toMatch(/\{ slug: 'fashion', under: 'clothing' \}/);
+    // SUPERSEDED IN PLACE BY NAME (UNIT AR, 2026-10-03): fashion's
+    // RETIRED_MAINS entry is retired — the umbrella migration adopts the
+    // row as target main #16, so the defect-#1 correction now lives as
+    // TARGET MAINHOOD (the row IS a main again), never in the demotion
+    // table (a step-3 demotion would re-demote the umbrella every boot).
+    expect(src).not.toMatch(/\{ slug: 'fashion', under: 'clothing' \}/);
     expect(src).not.toMatch(/\{ slug: 'fashion', under: 'home-kitchen' \}/);
+    expect(src).toMatch(/\{ name: 'Fashion', slug: 'fashion', image: '' \}/); // the AR umbrella entry
     // home stays where the owner confirmed it belongs:
     expect(src).toMatch(/\{ slug: 'home', under: 'home-kitchen' \}/);
   });
@@ -112,36 +126,54 @@ describe('DEFECT #1 — fashion re-parents home-kitchen -> clothing (owner veto 
     const { CATEGORY_REDIRECTS, RELOCATION_308S } = await import('@/lib/category-redirects');
     const bad = [...CATEGORY_REDIRECTS, ...RELOCATION_308S].filter(([, to]) => to.includes('/category/home-kitchen/fashion'));
     expect(bad).toEqual([]);
-    // the live-seen URL is the first relocation entry, aimed at the corrected path:
-    expect(RELOCATION_308S[0]).toEqual(['/category/home-kitchen/fashion', '/category/clothing/fashion']);
+    // the live-seen URL is the first relocation entry, aimed at the umbrella
+    // (SUPERSEDED TARGET re-pointed BY NAME, UNIT AR — one hop, live 200):
+    expect(RELOCATION_308S[0]).toEqual(['/category/home-kitchen/fashion', '/category/fashion']);
   });
 
-  test('THE TREE: fashion is a child of clothing; home keeps its confirmed landing (+ the UNIT AE grid)', () => {
+  test('THE TREE: fashion is the parentless umbrella main; home keeps its confirmed landing (+ the UNIT AE grid)', () => {
     // UNIT AE (owner-approved grid, 2026-09-28): home-kitchen additionally
     // carries the 14 approved subs (Furniture & Form deliberately ABSENT by
     // the owner's one-product-one-home ruling; the furniture main stands).
-    // This pin's INTENT — fashion relocated to clothing, home's landing
-    // untouched — is unchanged. Superseded in place, named, not silently
-    // rewritten. The AE grid lives in its own suite.
+    // This pin's INTENT — fashion's row survives with its copy and its subs,
+    // home's landing untouched — is unchanged; the fashion parentage is
+    // SUPERSEDED IN PLACE, NAMED (UNIT AR): the row moved from clothing's
+    // child to the parentless umbrella main, carrying its five sub rows.
     const id = (slug: string) => (db.prepare('SELECT id FROM categories WHERE slug = ?').get(slug) as any)?.id;
     const parentOf = (slug: string) => (db.prepare('SELECT parent_id FROM categories WHERE slug = ?').get(slug) as any)?.parent_id;
-    expect(parentOf('fashion')).toBe(id('clothing')); // the DEFECT corrected
+    expect(parentOf('fashion')).toBeNull(); // UNIT AR: the umbrella main itself
     expect(parentOf('home')).toBe(id('home-kitchen')); // the confirmed half untouched
     const hkChildren = (db.prepare(`SELECT slug FROM categories WHERE parent_id = (SELECT id FROM categories WHERE slug='home-kitchen') ORDER BY slug`).all() as any[]).map((r) => r.slug);
     expect(hkChildren).toContain('home'); // the confirmed half untouched
     expect(hkChildren.length).toBe(15); // home + the 14 approved AE subs
     const clothingChildren = (db.prepare(`SELECT slug FROM categories WHERE parent_id = (SELECT id FROM categories WHERE slug='clothing') ORDER BY slug`).all() as any[]).map((r) => r.slug);
-    expect(clothingChildren).toContain('fashion');
-    // the row survived: same name, same slug, five children still under it
+    expect(clothingChildren).not.toContain('fashion'); // UNIT AR: it left clothing's children
+    // the row survived: same name, same slug; its five legacy subs travel
+    // WITH it and the four AP-1 cohorts joined underneath (AR §2.2):
     const fashion = db.prepare(`SELECT id, name, slug, description FROM categories WHERE slug = 'fashion'`).get() as any;
     expect(fashion.name).toBe('Fashion');
     const kids = (db.prepare('SELECT slug FROM categories WHERE parent_id = ? ORDER BY slug').all(fashion.id) as any[]).map((r) => r.slug);
-    expect(kids).toEqual(['accessories', 'co-ords', 'dresses', 'tops', 'workwear']);
+    expect(kids).toEqual([
+      'accessories', 'boys', 'co-ords', 'dresses', 'girls', 'men', 'tops', 'women', 'workwear',
+    ]);
   });
 
   test('COPY PRESERVED VERBATIM: the relocation re-parents a row; it never rewrites copy', () => {
+    // FIXTURE FACT SUPERSEDED, NAMED (UNIT AR, 2026-10-03): the seed's
+    // resolve-first loop no longer lands fashion's demo copy on a fresh
+    // host — AR's step-1 ensureMain creates the row first (the real boot
+    // chain's populate writer fills it afterwards; fixtures never run
+    // writer B, per the AM audit convention). The LAW this test guards is
+    // therefore pinned at its actual strength: plant the copy, reconcile,
+    // the copy STANDS — the reconciliation may re-parent a row, it may
+    // never rewrite its copy.
+    const COPY = 'Easy pieces, polished essentials and everyday styles worth discovering.';
+    db.prepare('UPDATE categories SET description = ? WHERE slug = ?').run(COPY, 'fashion');
+    const { applyCategoryTaxonomy } = require('@/lib/category-taxonomy');
+    applyCategoryTaxonomy(db);
     const fashion = db.prepare(`SELECT name, description FROM categories WHERE slug = 'fashion'`).get() as any;
-    expect(fashion.description).toBe('Easy pieces, polished essentials and everyday styles worth discovering.');
+    expect(fashion.name).toBe('Fashion'); // name and slug survive too
+    expect(fashion.description).toBe(COPY);
   });
 
   test('IDEMPOTENT: a second reconciliation pass changes nothing', () => {
@@ -152,16 +184,24 @@ describe('DEFECT #1 — fashion re-parents home-kitchen -> clothing (owner veto 
     expect(after).toEqual(before);
   });
 
-  test('URLS: /category/clothing/fashion renders live (the new canonical path for the row)', async () => {
-    const html = await renderCategory(['clothing', 'fashion']);
+  test('URLS: /category/clothing/fashion now 308s to the umbrella; the umbrella itself renders live', async () => {
+    // SUPERSEDED PIN re-pointed BY NAME (UNIT AR): the W-era canonical
+    // path became a stale URL the moment the row returned to mainhood —
+    // the AR fashion set answers it one hop to the umbrella:
+    expect(await renderCategory(['clothing', 'fashion'])).toBe('Y_PERM:/category/fashion');
+    const html = await renderCategory(['fashion']);
     expect(html).not.toBe('NOT_FOUND');
     expect(html).not.toMatch(/^(Y_PERM|REDIRECT):/);
     expect(html).toContain('Fashion');
   });
 
-  test('URLS: the sub pages render live under the new tree (three-segment canonical form)', async () => {
+  test('URLS: the sub pages render live under the umbrella (two-segment canonical form)', async () => {
+    // SUPERSEDED PIN re-pointed BY NAME (UNIT AR): the three-segment
+    // clothing path is stale (308 above); the canonical form is now
+    // /category/fashion/<sub> — live, one hop, never a dead end.
     for (const sub of ['dresses', 'tops', 'co-ords', 'workwear', 'accessories']) {
-      const html = await renderCategory(['clothing', 'fashion', sub]);
+      expect(await renderCategory(['clothing', 'fashion', sub])).toBe(`Y_PERM:/category/fashion/${sub}`);
+      const html = await renderCategory(['fashion', sub]);
       expect(html).not.toBe('NOT_FOUND');
       expect(html).not.toMatch(/^(Y_PERM|REDIRECT):/);
       expect(html.length).toBeGreaterThan(500);
@@ -170,23 +210,29 @@ describe('DEFECT #1 — fashion re-parents home-kitchen -> clothing (owner veto 
 
   test('URLS: the owner-measured live URL /category/home-kitchen/fashion now answers the relocation 308', async () => {
     // measured 200 at defect time; after the reparent it would 404 WITHOUT
-    // the relocation entry — the URL the web has seen must not die:
-    expect(await renderCategory(['home-kitchen', 'fashion'])).toBe('Y_PERM:/category/clothing/fashion');
-  });
-
-  test('URLS: the flat sub class lands on a LIVE page (map-key 308 consult-first; never a dead end)', async () => {
-    // /category/dresses is a Y MAP KEY, so consult-first answers the 308 to
-    // the corrected clothing path (a REDIRECT:307 here would mean the map
-    // was consulted late); the pin is that the chain ENDS on a live page:
-    const r = await renderCategory(['dresses']);
-    expect(r).toBe('Y_PERM:/category/clothing/fashion/dresses');
-    const landed = await renderCategory(['clothing', 'fashion', 'dresses']);
+    // the relocation entry — the URL the web has seen must not die.
+    // TARGET re-pointed BY NAME (UNIT AR): the umbrella replaces the
+    // clothing path, still EXACTLY ONE hop to a live 200:
+    expect(await renderCategory(['home-kitchen', 'fashion'])).toBe('Y_PERM:/category/fashion');
+    const landed = await renderCategory(['fashion']);
     expect(landed).not.toBe('NOT_FOUND');
     expect(landed).not.toMatch(/^(Y_PERM|REDIRECT):/);
     expect(landed.length).toBeGreaterThan(500);
   });
 
-  test('THE RELOCATION 308s: each legacy fashion URL answers EXACTLY ONE hop to its clothing target', async () => {
+  test('URLS: the flat sub class lands on a LIVE page (map-key 308 consult-first; never a dead end)', async () => {
+    // /category/dresses is a Y MAP KEY, so consult-first answers the 308 to
+    // the umbrella path (a REDIRECT:307 here would mean the map was
+    // consulted late); the pin is that the chain ENDS on a live page:
+    const r = await renderCategory(['dresses']);
+    expect(r).toBe('Y_PERM:/category/fashion/dresses');
+    const landed = await renderCategory(['fashion', 'dresses']);
+    expect(landed).not.toBe('NOT_FOUND');
+    expect(landed).not.toMatch(/^(Y_PERM|REDIRECT):/);
+    expect(landed.length).toBeGreaterThan(500);
+  });
+
+  test('THE RELOCATION 308s: each legacy fashion URL answers EXACTLY ONE hop to its umbrella target', async () => {
     const { RELOCATION_308S } = await import('@/lib/category-redirects');
     expect(RELOCATION_308S.length).toBeGreaterThan(0);
     for (const [from, to] of RELOCATION_308S) {
