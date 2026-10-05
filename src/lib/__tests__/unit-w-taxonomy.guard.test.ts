@@ -71,9 +71,13 @@ const TARGET: Array<{ name: string; slug: string }> = [
 // home-kitchen at W; the owner measured the wrong landing live and ruled
 // "fashion belongs under clothing (its replacement main); home correctly
 // under home-kitchen" — the fixture mirrors the CORRECTED landing.
+// SUPERSEDED IN PLACE BY NAME (UNIT AR, owner ruling 2026-10-03, option B):
+// fashion is REMOVED from this list — the umbrella migration makes it
+// target main #16 (canon 16), so this fixture now carries the three
+// retired mains that still demote, and the test below pins fashion's
+// parentless main state as its own AR fact.
 const RETIRED_MAINS: Array<{ slug: string; parent: string }> = [
   { slug: 'home', parent: 'home-kitchen' },
-  { slug: 'fashion', parent: 'clothing' },
   { slug: 'travel', parent: 'luggage-bags' },
   { slug: 'lifestyle', parent: 'sports-fitness-outdoors' },
 ];
@@ -214,13 +218,19 @@ describe('UNIT W — reconciliation on a PROD-SHAPED database', () => {
     expect((db.prepare(`SELECT name FROM categories WHERE slug = 'bags'`).get() as any).name).toBe('Bags & Handbags');
   });
 
-  test('the four retired mains are demoted under their replacements (rows kept, names kept)', () => {
+  test('the THREE retired mains demote under their replacements (rows kept, names kept); fashion is a main again (AR)', () => {
     const idOf = (slug: string) => (db.prepare(`SELECT id FROM categories WHERE slug = ?`).get(slug) as any).id;
     for (const r of RETIRED_MAINS) {
       const row = db.prepare(`SELECT parent_id, name FROM categories WHERE slug = ?`).get(r.slug) as any;
       expect(row.parent_id).toBe(idOf(r.parent));
       expect(row.name).toBe(r.slug.charAt(0).toUpperCase() + r.slug.slice(1));
     }
+    // UNIT AR (supersession pinned BY NAME): fashion no longer demotes —
+    // the umbrella row is parentless at sort 16, name never rewritten.
+    const fashion = db.prepare(`SELECT parent_id, name, sort_order FROM categories WHERE slug = 'fashion'`).get() as any;
+    expect(fashion.parent_id).toBeNull();
+    expect(fashion.name).toBe('Fashion');
+    expect(fashion.sort_order).toBe(16);
   });
 
   test('Beauty and Electronics stay mains: no duplicate target row was minted over them', () => {

@@ -168,11 +168,29 @@ describe('UNIT L: one promotion predicate across homepage, header, footer, sitem
 
   const FAIL_PREFIX = 'PROMOTION MISMATCH';
 
+  /**
+   * UNIT AD2 (owner ruling, 2026-09-28) — SUPERSEDED MEASURE, named: the
+   * homepage renders EVERY parentless main — an empty one as the sanctioned
+   * "Coming soon" FACT tile (never inventory) — so bare href presence no
+   * longer measures promotion on that surface. The honest measure (the very
+   * one unit-x X4 re-pointed to): the slug's tile rendered in its POPULATED
+   * treatment, i.e. the predicate's admission. UNIT AR joined the set: the
+   * umbrella main 'fashion' is parentless again, so this suite finally met
+   * its first EMPTY MAIN in the slug list.
+   */
+  const homepagePopulated = (slug: string): boolean => {
+    const seg = homeHtml
+      .split(/(?=data-state=")/)
+      .find((s) => s.startsWith('data-state=') && s.slice(0, s.indexOf('</section>')).includes(`/category/${slug}"`));
+    return !!seg && seg.startsWith('data-state="populated"');
+  };
+
   it('CROSS-SURFACE CONSISTENCY: for every category, homepage, nav, footer and sitemap agree on promotion', async () => {
     // RED on the pre-predicate tree (homepage/header/footer advertised the
     // empty fashion/lifestyle while the predicate and sitemap said no); GREEN
     // once all four read the ONE predicate. This is the permanent form of the
-    // ruling's item 4.
+    // ruling's item 4. (Homepage measure re-pointed BY NAME per AD2 — see
+    // homepagePopulated above; sitemap/header/footer measures untouched.)
     const promo = await promotableSlugs();
     const sitemap = (await import('@/app/sitemap')).default;
     const paths = (sitemap() as any[]).map((e: any) => new URL(e.url).pathname);
@@ -186,7 +204,7 @@ describe('UNIT L: one promotion predicate across homepage, header, footer, sitem
       // contradiction class that actually occurred — they may never advertise
       // a category the predicate says hide (subset of promotable).
       const surfaces: Array<[string, boolean, string]> = [
-        ['homepage', homeHtml.includes(`/category/${slug}"`), 'exact'],
+        ['homepage', homepagePopulated(slug), 'exact'],
         ['sitemap', paths.includes(`/category/${slug}`), 'exact'],
         ['header', headerHtml.includes(`/category/${slug}"`), 'subset'],
         ['footer', footerHtml.includes(`/category/${slug}"`), 'subset'],
@@ -205,8 +223,12 @@ describe('UNIT L: one promotion predicate across homepage, header, footer, sitem
 
   it('RED (pre-predicate tree): the homepage advertises empty categories', async () => {
     const promo = await promotableSlugs();
+    // UNIT AD2 measure re-pointed BY NAME: an empty main's FACT tile (the
+    // sanctioned Coming-soon treatment) is NOT the defect — the defect is
+    // an empty category rendered with the POPULATED treatment (inventory
+    // implication), which homepagePopulated catches in both directions.
     const emptyPromoted = ['fashion', 'lifestyle', 'boutique'].filter(
-      (s) => !promo.has(s) && homeHtml.includes('/category/' + s + '"'),
+      (s) => !promo.has(s) && homepagePopulated(s),
     );
     expect(
       emptyPromoted.length === 0 ? '' :
@@ -325,8 +347,12 @@ describe('UNIT L: one promotion predicate across homepage, header, footer, sitem
     // the honest empty state renders (for a SUB it links the parent edit):
     expect(html).toContain('Something good is coming');
     expect(html).toContain('/category/sports-fitness-outdoors');
-    // children are not removed — the same wellness child, now at its
-    // hierarchical URL under the replacement main:
-    expect(html).toContain('/category/sports-fitness-outdoors/wellness');
+    // children are not removed — the same wellness child, now at its FULL
+    // hierarchical URL under the replacement main. PIN RE-POINTED BY NAME
+    // (UNIT AR, 2026-10-03): the tile prefix used to be the parent-only
+    // segment (/category/sports-fitness-outdoors/wellness), which the
+    // resolver 404s — wellness lives under lifestyle, so the canonical
+    // target is the 3-seg chain the Y map itself uses:
+    expect(html).toContain('/category/sports-fitness-outdoors/lifestyle/wellness');
   });
 });
