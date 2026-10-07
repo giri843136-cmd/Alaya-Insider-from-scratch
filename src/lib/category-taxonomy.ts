@@ -20,13 +20,15 @@
  *   product that doesn't map gets rejected at preview by unknown-category."
  *
  * WHAT THIS MODULE DOES (and the lines it deliberately never crosses):
- * 1. Ensures all 15 target mains exist (created parentless, in the pasted
- *    order, sort_order 1..15; Beauty and Electronics already exist and are
- *    NEVER duplicated — one row per slug, enforced by the UNIQUE constraint
- *    and existence checks before every INSERT).
- * 2. Demotes the four retired mains (home, fashion, travel, lifestyle) to
- *    children of their replacement mains. Their rows, names and slugs
- *    survive — so their URLs (/category/home ...) still resolve, as
+ * 1. Ensures all 16 target mains exist (W's 15 in the pasted order,
+ *    sort_order 1..15, plus the UNIT AR fashion umbrella at sort 16;
+ *    Beauty and Electronics already exist and are NEVER duplicated — one
+ *    row per slug, enforced by the UNIQUE constraint and existence checks
+ *    before every INSERT).
+ * 2. Demotes the three retired mains (home, travel, lifestyle — fashion's
+ *    entry RETIRED BY NAME in UNIT AR, 2026-10-03: it is target main #16
+ *    now) to children of their replacement mains. Their rows, names and
+ *    slugs survive — so their URLs (/category/home ...) still resolve, as
  *    ordinary subcategory pages, with no redirects needed.
  * 3. Promotes Furniture to a main (parent_id NULL). Auto-promotion on the
  *    four surfaces is the Unit-L predicate's job the moment it holds a
@@ -51,8 +53,17 @@ import { FASHION_MAINS, FASHION_CHILDREN } from './fashion-taxonomy';
  * The target main-level taxonomy, in the owner's pasted order.
  * (display name, slug) — slugs are NEW ONLY where no row exists; existing
  * rows are adopted in place, never renamed to match.
+ *
+ * UNIT AR (owner ruling 2026-10-03, option B): the canon becomes 16 mains —
+ * FASHION joins at sort 16 with NO image of its own (image: '' — the
+ * owner's bytes exist on disk but the umbrella hero is the SEQUEL wiring
+ * unit's to record; out of scope here per the order). The four cohort
+ * mains (men/women/girls/boys) are REMOVED from this list by name: they
+ * demote to fashion's children (step 2.2 below), keeping their slugs and
+ * their hero wiring law — the 44/81/34/31 leaves keep their cohort parents
+ * and become level-3 BY CONSTRUCTION.
  */
-const TARGET_MAINS: Array<{ name: string; slug: string }> = [
+const TARGET_MAINS: Array<{ name: string; slug: string; image?: string }> = [
   { name: 'Home & Kitchen', slug: 'home-kitchen' },
   { name: 'Beauty', slug: 'beauty' },
   { name: 'Luxury Beauty', slug: 'luxury-beauty' },
@@ -68,6 +79,10 @@ const TARGET_MAINS: Array<{ name: string; slug: string }> = [
   { name: 'Sports, Fitness & Outdoors', slug: 'sports-fitness-outdoors' },
   { name: 'Luggage & Bags', slug: 'luggage-bags' },
   { name: 'Lawn & Garden', slug: 'lawn-garden' },
+  // UNIT AR: the fashion umbrella main (canon 16). Value-guarded adopt-or-
+  // create; NO image ensured (the sequel unit records the owner's
+  // fashion.jpg — out of scope per the AR order).
+  { name: 'Fashion', slug: 'fashion', image: '' },
 ];
 
 /**
@@ -79,10 +94,17 @@ const TARGET_MAINS: Array<{ name: string; slug: string }> = [
  * correctly under home-kitchen." The vetoed half is re-pointed here — the
  * same value-guarded, idempotent reconciliation relocates the row on every
  * boot; the row, its name, its slug and its copy are never touched.
+ *
+ * SUPERSEDED IN PLACE BY NAME (UNIT AR, owner ruling 2026-10-03, option B):
+ * fashion's entry here is RETIRED — the umbrella migration adopts the row
+ * as target main #16 at step 1, so leaving the step-3 demotion below in
+ * place re-demoted it under clothing in the SAME boot and the umbrella
+ * never existed (the AR red probe's first structural bug, named here). The
+ * defect-#1 correction stands for its era and for the three entries that
+ * remain; fashion alone moves from this list to TARGET_MAINS.
  */
 const RETIRED_MAINS: Array<{ slug: string; under: string }> = [
   { slug: 'home', under: 'home-kitchen' },
-  { slug: 'fashion', under: 'clothing' },
   { slug: 'travel', under: 'luggage-bags' },
   { slug: 'lifestyle', under: 'sports-fitness-outdoors' },
 ];
@@ -185,7 +207,7 @@ export function applyCategoryTaxonomy(db: any): void {
   }
   const ensure = db.prepare('SELECT id FROM categories WHERE slug = ?');
 
-  // 1. All 15 target mains exist, parentless, in the pasted order.
+  // 1. All 16 target mains exist (W's 15 + the AR fashion umbrella), parentless, in the pasted order.
   const mainIds: Record<string, string> = {};
   TARGET_MAINS.forEach((t, i) => {
     mainIds[t.slug] = ensureMain(db, t.name, t.slug, i + 1);
@@ -194,15 +216,54 @@ export function applyCategoryTaxonomy(db: any): void {
   // 2. Retired mains demote under their replacements (value-guarded).
   // Runs AFTER the ensure pass so a demoted main is never one of the
   // adopted target mains.
+  const fashionId = mainIds['fashion'];
+  // 2.1. UNIT AR (owner ruling 2026-10-03, option B): the legacy W-era
+  // fashion row (demoted child of clothing) is ADOPTED as the umbrella
+  // main by the step-1 ensureMain above (the UNIQUE row is promoted:
+  // parent_id → NULL, sort_order → 16; names are NEVER rewritten — the
+  // W-era row's name, Fashion, IS the umbrella's name).
   const demote = db.prepare('UPDATE categories SET parent_id = ? WHERE slug = ? AND (parent_id IS NULL OR parent_id != ?)');
+  // 2.2. UNIT AR (owner ruling 2026-10-03, option B): the four AP-1 cohort
+  // mains DEMOTE to fashion's children, value-guarded and idempotent (their
+  // rows, slugs, names, heroes and the 44/81/34/31 leaves all survive; only
+  // parent_id and sort move — the leaves keep their cohort parents and
+  // become level-3 BY CONSTRUCTION; the baby subtree is byte-untouched).
+  // NO-STEAL GUARD: the AR unit owns the flat /category/<cohort> → 301
+  // migration and reparents the rows in the SAME boot — the demotion below
+  // therefore runs UNCONDITIONALLY (it never fires without this unit having
+  // reparented them first).
+  const cohortSorts: Record<string, number> = { men: 1, women: 2, girls: 3, boys: 4 };
+  for (const [slug, sort] of Object.entries(cohortSorts)) {
+    const row = ensure.get(slug) as any;
+    if (!row) {
+      // ADOPT-OR-CREATE — the fresh-host half of the same law, named. A
+      // fresh boot has no AP-1 cohort rows (AR removed their ensureMain
+      // calls so they can never be RE-promoted), and without this creation
+      // branch the 211 CSV leaves insert with an unresolvable parent — 190
+      // of them land parentless, i.e. 190 orphan "mains" on a fresh host
+      // (the AR red probe's second structural bug, named here). Born under
+      // the umbrella at the CSV label and the cohort sort; NEVER a
+      // promotion, parent_id always written = fashionId. Step 5a-AR wires
+      // their heroes afterwards (they arrive imageless, exactly as AP-1
+      // intended), step 6 attaches their 44/81/34/31 leaves.
+      const m = FASHION_MAINS.find((x) => x.slug === slug);
+      db.prepare(
+        `INSERT INTO categories (id, name, slug, parent_id, sort_order, is_featured)
+         VALUES (?, ?, ?, ?, ?, 0)`,
+      ).run(uuid(), m ? m.name : slug, slug, fashionId, sort);
+    } else if (row.id !== fashionId) {
+      demote.run(fashionId, slug, fashionId);
+      db.prepare('UPDATE categories SET sort_order = ? WHERE id = ? AND sort_order != ?').run(sort, row.id, sort);
+    }
+  }
+
+  // 3. Furniture promoted to main (value-guarded; a no-op once parentless).
+  db.prepare('UPDATE categories SET parent_id = NULL WHERE slug = ? AND parent_id IS NOT NULL').run('furniture');
   for (const r of RETIRED_MAINS) {
     const target = mainIds[r.under];
     const row = ensure.get(r.slug) as any;
     if (row && row.id !== target) demote.run(target, r.slug, target);
   }
-
-  // 3. Furniture promoted to main (value-guarded; a no-op once parentless).
-  db.prepare('UPDATE categories SET parent_id = NULL WHERE slug = ? AND parent_id IS NOT NULL').run('furniture');
 
   // 4. Conflict subs land by content; all other children untouched.
   const reParent = db.prepare('UPDATE categories SET parent_id = ? WHERE slug = ? AND (parent_id IS NULL OR parent_id != ?)');
@@ -243,10 +304,36 @@ export function applyCategoryTaxonomy(db: any): void {
     }
   };
   for (const t of TARGET_MAINS) {
+    // UNIT AR: the fashion umbrella ensures NOTHING — image AND image_source
+    // stay empty until the SEQUEL wiring unit records the owner's uploaded
+    // bytes (bytes before records; the file existing on disk is not a
+    // license to record early). The skip keys on the EXPLICIT empty string
+    // (fashion's own image: '') — an ABSENT image field means "wire this
+    // slug's path" for the 15 arted mains (the AR red probe's third
+    // structural bug, named here: `if (!t.image)` read the absent field as
+    // "no image" and skipped EVERY main, so fresh boots lost all main art).
+    if (t.image === '') continue;
     const row = db.prepare('SELECT id FROM categories WHERE slug = ?').get(t.slug) as any;
     if (!row) continue; // ensured by step 1 on every path that reaches here
     setImage.run(`/images/categories/${t.slug}.jpg`, t.slug);
-    ensureSourceFor(t.slug, row.id);  }
+    ensureSourceFor(t.slug, row.id);
+  }
+  // 5a-AR. UNIT AR §4 (AP-2a folded, owner bytes verified live at 78fa637):
+  // the four cohort rows — fashion's CHILDREN since 2.2, no longer members
+  // of TARGET_MAINS — keep the EXACT value-guarded hero shape they had as
+  // main rows under AJ: image ensured its owner-uploaded path only-if-empty
+  // (an owner-set image NEVER overwritten, idempotent), provenance ensured
+  // = owner-generated. The mirror law: art streams og-only while the
+  // cohorts sit unpopulated; tile art appears on population (the
+  // LEGACY_CHILDREN ×5 rule, exact mirror per the order).
+  const ensureCohortHero = (slug: string, id: string) => {
+    setImage.run(`/images/categories/${slug}.jpg`, slug);
+    ensureSourceFor(slug, id);
+  };
+  for (const slug of ['men', 'women', 'girls', 'boys']) {
+    const row = db.prepare('SELECT id FROM categories WHERE slug = ?').get(slug) as any;
+    if (row) ensureCohortHero(slug, row.id);
+  }
   // 5b. UNIT AK (owner-delivered legacy-child batch, 2026-09-30): the three
   // POPULATED legacy children whose GenAI-era banners render on the AL card
   // grid — the owner's paste names them (home.jpg 1408×768 211 KB,
@@ -315,7 +402,7 @@ export function applyCategoryTaxonomy(db: any): void {
     retireImage.run(slug, `/images/categories/${slug}.jpg`);
   }
 
-  const hkId = mainIds['home-kitchen'];
+  const hkId = mainIds['home-kitchen']; // UNIT AR: the AP-1 fashion block's own mainIds no longer covers cohorts — baby rides this W map
   const insSub = db.prepare(
     `INSERT INTO categories (id, name, slug, description, parent_id, image, image_source, sort_order)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -336,8 +423,12 @@ export function applyCategoryTaxonomy(db: any): void {
 
   // 6. UNIT AP-1 (owner order, 2026-10-03; the CSV at seeds/fashion-seed-v1.csv
   // is the SOLE SOURCE — it landed verbatim as its own commit BEFORE this
-  // code): the fashion canon amendment 15 → 19 mains (men/women/girls/boys at
-  // sorts 16..19, owner-ruled 2026-09-30) and 211 children born EMPTY.
+  // code): the fashion seed — 4 cohort rows + 211 children born EMPTY.
+  // SUPERSEDED IN PART BY UNIT AR (named): the AP-1 shape made the cohorts
+  // MAINS (sorts 16..19); AR demotes them to the umbrella's children — this
+  // step now ADOPTS the four cohort rows BY SLUG from the live table and
+  // NEVER calls ensureMain on them (that would promote them back to mains);
+  // the umbrella itself was ensured at step 1 (fashionId above).
   // Value-guarded ADOPT-OR-CREATE exactly like every step above:
   //   - a slug that does not exist is CREATED at its CSV sort with
   //     image='', image_source='', description='' — no art (the four mains'
@@ -353,10 +444,8 @@ export function applyCategoryTaxonomy(db: any): void {
   //   - no fashion slug appears in AM RECORD or RETIRE above (step 5c is
   //     untouched by this step), and no image FILE is written or deleted.
   // Idempotent: a second pass adopts everything and creates nothing.
-  const fashionIds: Record<string, string> = {};
-  for (const m of FASHION_MAINS) {
-    fashionIds[m.slug] = ensureMain(db, m.name, m.slug, m.sort);
-  }
+  const cohortIdOf = (slug: string): string | undefined =>
+    (db.prepare('SELECT id FROM categories WHERE slug = ?').get(slug) as any)?.id;
   const insFashionChild = db.prepare(
     `INSERT INTO categories (id, name, slug, description, parent_id, image, image_source, sort_order)
      VALUES (?, ?, ?, '', ?, '', '', ?)`,
@@ -365,7 +454,9 @@ export function applyCategoryTaxonomy(db: any): void {
   let ap1Adopted = 0;
   const ap1Conflicts: string[] = [];
   for (const c of FASHION_CHILDREN) {
-    const parentId = fashionIds[c.parent] ?? mainIds[c.parent]; // baby rides the W step-1 map
+    // UNIT AR: cohort parents resolve from the LIVE table (they are fashion's
+    // children now); baby still rides the W step-1 map.
+    const parentId = cohortIdOf(c.parent) ?? mainIds[c.parent];
     const existing = ensure.get(c.slug) as any;
     if (!existing) {
       insFashionChild.run(uuid(), c.name, c.slug, parentId, c.sort);
@@ -381,7 +472,7 @@ export function applyCategoryTaxonomy(db: any): void {
   }
   if (ap1Created || ap1Adopted || ap1Conflicts.length) {
     console.log(
-      '[category-taxonomy] AP-1 fashion seed: mains ensured ' + FASHION_MAINS.length +
+      '[category-taxonomy] AP-1 fashion seed (post-AR shape): cohort rows ensured ' + FASHION_MAINS.length +
       '; children created ' + ap1Created + ', adopted ' + ap1Adopted +
       ', conflict-skipped ' + ap1Conflicts.length +
       (ap1Conflicts.length ? ' — ' + ap1Conflicts.join(', ') : ''),

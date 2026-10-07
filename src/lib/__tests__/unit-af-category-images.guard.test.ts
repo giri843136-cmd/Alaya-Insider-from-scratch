@@ -114,12 +114,26 @@ describe('UNIT AF — the owner-generated category-image batch (14 files, 2026-0
     // Dreamstime ×3, Kaboompics ×1, camera-originals ×2 unconfirmed, the
     // question-20) — 73 − 26 = 47 files. Retired assets' file facts stay
     // accountable via git history (the AM audit reads the 23fc421 snapshot).
-    expect(files.length).toBe(48 + 14 + 11 - 26);
+    // SUPERSEDED PIN re-pointed in place, named (UNIT AR, 2026-10-03): the
+    // owner UPLOADED the four cohort hero files (78fa637, "Add files via
+    // upload") + RE-UPLOADED fashion.jpg in place (df28f32, ride-along
+    // upload; the umbrella's IMAGE FIELD stays UNWIRED until the sequel
+    // unit — bytes before records). TEST-SIDE CORRECTION NAMED: the first
+    // AR amendment added "+1" for fashion.jpg — that file was NEVER
+    // deleted (a RECORD-class survivor of the original 48; df28f32
+    // replaced its BYTES under the same name), so the honest arithmetic
+    // is 47 + 4 = 51. Every retirement still holds.
+    expect(files.length).toBe(48 + 14 + 11 - 26 + 4);
     for (const legacy of ['furniture.jpg', 'beauty.jpg', 'home.jpg', 'travel.jpg', 'kitchen.jpg']) {
       expect(files).toContain(legacy); // owner-set + RECORD-class survivors (kitchen is RULED_RECORD, not retired)
     }
     for (const retired of ['skincare.jpg', 'computers.jpg', 'fragrance.jpg', 'fitness.jpg']) {
       expect(files).not.toContain(retired); // the deletion is pinned per named asset
+    }
+    // UNIT AR: the four cohort heroes + the umbrella's file exist on disk;
+    // the wiring law pins the ROWS, not the files (see the taxonomy suite).
+    for (const cohort of ['men.jpg', 'women.jpg', 'girls.jpg', 'boys.jpg', 'fashion.jpg']) {
+      expect(files).toContain(cohort);
     }
   });
 
@@ -161,23 +175,25 @@ describe('UNIT AF — the owner-generated category-image batch (14 files, 2026-0
     db.prepare("UPDATE categories SET image = '/images/categories/wall-art.jpg' WHERE slug = 'wall-art'").run();
   });
 
-  test('RENDER RULE 1 — empty tiles stay LABEL-ONLY: the grid\'s 14 empty tiles carry NO <img>; home\'s art renders only inside home\'s tile (UNIT AK)', async () => {
+  test('RENDER RULE 1 — the PAGE grid\'s empty tiles carry their ROW art (UNIT AR mirror law; AE Ruling 2\'s visual part superseded by name); the badge survives on every empty tile; home\'s art renders inside home\'s tile (UNIT AK)', async () => {
     const html = await renderCategory(['home-kitchen']);
     expect(html.split('data-state="empty"').length - 1).toBe(14);
-    // PIN RE-POINTED BY NAME (UNIT AK): "NO <img> at all" pinned the
-    // all-empty page; home is POPULATED with AK-wired art, so the AF flip
-    // law renders it — EXACTLY ONE img on the page, and it must sit inside
-    // home's tile anchor. Every empty shelf stays label-only:
-    expect(html.split('<img').length - 1).toBe(1);
-    const atHome = html.indexOf('href="/category/home-kitchen/home"');
-    expect(atHome).toBeGreaterThanOrEqual(0);
-    const idxImg = html.indexOf('<img');
-    expect(idxImg).toBeGreaterThan(atHome);
-    expect(idxImg).toBeLessThan(html.indexOf('</a>', atHome));
+    // PIN RE-POINTED BY NAME (UNIT AR, 2026-10-03): "the grid\'s 14 empty
+    // tiles carry NO <img>" pinned the AE Ruling 2 label-only page shape.
+    // The AR tier law makes category pages render their DIRECT children
+    // with the art-bearing empty-child mirror: every art-bearing row
+    // streams its art on its own tile (og-only pre-AR; tile art by the
+    // mirror). The 14 grid subs are all art-bearing rows — each empty tile
+    // renders its exact path; home stays POPULATED with its AK art:
+    expect(html.split('<img').length - 1).toBe(15); // home + the 14 art-bearing empties
+    for (const g of GRID_SLUGS) {
+      expect(html).toContain(`src="/images/categories/${g}.jpg"`);
+    }
+    // the badge survives on every empty tile (the arc's sanctioned copy):
     expect(html.split('Coming soon').length - 1).toBe(14);
   });
 
-  test('RENDER RULE 2 — the flip: air-climate populated renders its image on the tile; cleared, it reverts to label-only', async () => {
+  test('RENDER RULE 2 — the flip: air-climate populated renders its image; cleared, the ROW art stays with the badge (AR §3), never a broken img', async () => {
     db.prepare(
       `INSERT INTO products (id, name, slug, category_id, subcategory_id, status, created_at)
        VALUES ('af-probe-1', 'AF Probe', 'af-probe-1',
@@ -187,12 +203,25 @@ describe('UNIT AF — the owner-generated category-image batch (14 files, 2026-0
     const populated = await renderCategory(['home-kitchen']);
     expect(populated).toContain('src="/images/categories/air-climate.jpg"');
     expect(populated).toMatch(/data-state="populated"/);
-    // the other 13 stay label-only:
+    // the other 13 stay empty tiles:
     expect(populated.split('data-state="empty"').length - 1).toBe(13);
     db.prepare(`DELETE FROM products WHERE id = 'af-probe-1'`).run();
     const cleared = await renderCategory(['home-kitchen']);
-    expect(cleared).not.toContain('src="/images/categories/air-climate.jpg"');
+    // SUPERSEDED IN PART BY NAME (UNIT AR §3, owner ruling 2026-10-03): the
+    // "cleared → label-only" half of the AE-era flip is superseded — an
+    // ART-BEARING empty child keeps its ROW art plus the Coming soon badge
+    // (art carries the aspiration, badge carries honesty; the og-only
+    // law's visual mirror). What the flip still guards stands unchanged:
+    // the art is a ROW fact in both states, product state never BREAKS a
+    // tile, and an IMAGELESS child (travel-tech, RULE 3) renders the
+    // fallback, never a broken or empty-src img.
+    const at = cleared.indexOf('href="/category/home-kitchen/air-climate"');
+    expect(at).toBeGreaterThanOrEqual(0); // the tile must actually render
+    const tile = cleared.slice(at, cleared.indexOf('</a>', at));
+    expect(tile).toContain('src="/images/categories/air-climate.jpg"');
+    expect(tile).toContain('Coming soon'); // the badge rides the arted empty tile
     expect(cleared.split('data-state="empty"').length - 1).toBe(14);
+    expect(cleared).not.toContain('src=""');
   });
 
   test('RENDER RULE 3 — the fallback: a POPULATED child with no image renders the icon block, never a broken img', async () => {

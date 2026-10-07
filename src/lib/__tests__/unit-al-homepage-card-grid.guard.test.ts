@@ -10,7 +10,7 @@
  *     visual part IN PLACE AND BY NAME ("the Coming soon badge survives on
  *     every empty tile; honesty carries the label, art carries the
  *     aspiration"). The badge is the only copy this unit may show.
- * (b) the card shape is UNIFORM across all 19 mains (canon 19 per AP-1) — no per-main exceptions.
+ * (b) the card shape is UNIFORM across all 16 mains (canon 16 per UNIT AR, 2026-10-03) — no per-main exceptions.
  * (c) nav/footer untouched.
  *
  * AJ1 THE DESIGN LAW: responsive card grid of mains (1 col mobile / 2 col sm
@@ -72,7 +72,7 @@ const MAIN_SLUGS = [
   'home-kitchen', 'beauty', 'luxury-beauty', 'baby', 'electronics', 'home-appliances',
   'furniture', 'jewelry', 'shoes', 'handbags', 'watches', 'clothing',
   'sports-fitness-outdoors', 'luggage-bags', 'lawn-garden',
-  'men', 'women', 'girls', 'boys', // UNIT AP-1: the four fashion mains (canon 19, hero-less)
+  'fashion', // UNIT AR: the fashion umbrella main (canon 16, hero-less); the four cohorts are its CHILDREN
 ];
 const MAIN_NAMES: Record<string, string> = {
   'home-kitchen': 'Home & Kitchen', 'beauty': 'Beauty', 'luxury-beauty': 'Luxury Beauty',
@@ -81,7 +81,7 @@ const MAIN_NAMES: Record<string, string> = {
   'watches': 'Watches', 'clothing': 'Clothing',
   'sports-fitness-outdoors': 'Sports, Fitness & Outdoors',
   'luggage-bags': 'Luggage & Bags', 'lawn-garden': 'Lawn & Garden',
-  'men': 'Men', 'women': 'Women', 'girls': 'Girls', 'boys': 'Boys', // UNIT AP-1: CSV labels verbatim
+  'fashion': 'Fashion', // UNIT AR: the W-era label, never rewritten (cohorts are children now)
 };
 const GRID_SLUGS = [
   'little-rooms', 'the-kitchen-table', 'dreamland-essentials', 'bath-rituals',
@@ -146,7 +146,7 @@ describe('UNIT AL — the homepage card grid (owner AJ order, 2026-09-29)', () =
 
   beforeAll(async () => {
     const schema = await import('@/lib/schema');
-    schema.initializeDatabase(); // 19 mains (canon 19 per AP-1) + the 14 AE grid subs + the 211 empty fashion children, art wired by the boot chain
+    schema.initializeDatabase(); // 16 mains (canon 16 per UNIT AR: the 15 W mains + the fashion umbrella; the cohorts are its children) + the 14 AE grid subs + the 211 empty fashion children, art wired by the boot chain
     schema.seedRoles();
     schema.seedAdmin();
     schema.seedHomepageSections();
@@ -175,9 +175,9 @@ describe('UNIT AL — the homepage card grid (owner AJ order, 2026-09-29)', () =
     CategoryModule = (await import('@/app/(public)/category/[...slug]/page')) as any;
   });
 
-  // ── AJ3(a): all 19 mains render as CARDS — arted cards carry a hero img; the 4 AP-1 fashion mains carry the hero-less anatomy ──
-  describe('AJ3(a) — every main renders the uniform card; arted cards carry hero art, the fashion four render hero-less', () => {
-    test('all 19 mains render; each POPULATED arted card carries a hero <img>; the 4 fashion mains render the fallback (no file exists — owner heroes are AP-2)', async () => {
+  // ── AJ3(a): all 16 mains render as CARDS — arted cards carry a hero img; the fashion umbrella main carries the hero-less hero + the cohort child tiles ──
+  describe('AJ3(a) — every main renders the uniform card; arted cards carry hero art, the fashion umbrella main renders hero-less', () => {
+    test('all 16 mains render; each POPULATED arted card carries a hero <img>; the fashion umbrella main renders the hero fallback and carries the four cohort child tiles', async () => {
       // Populate every main so each renders the FULL card anatomy (the card
       // shape is uniform across populated AND empty states — pinned separately
       // below; the empty state renders hero + name + badge, no mini-grid).
@@ -187,21 +187,33 @@ describe('UNIT AL — the homepage card grid (owner AJ order, 2026-09-29)', () =
       // distinction. The populate pass is idempotent by slug.
       for (const slug of MAIN_SLUGS) populate(slug, `AL AllPop ${slug}`);
       const html = await renderHome();
-      // PIN RE-POINTED BY NAME (UNIT AP-1, 2026-10-03): the img pin held while
-      // every main had art on file. The four fashion mains are hero-less BY
-      // OWNER ORDER (no hero this unit; no file exists), so they pin the
-      // hero-less main-card anatomy instead — the fallback span renders,
-      // never a broken or empty-src img, and the card keeps its Explore row.
-      // (The anatomy pre-existed: this suite's own art-less fallback pin
-      // below — nothing is invented.)
-      const FASHION_SLUGS = ['men', 'women', 'girls', 'boys'];
+      // PIN RE-POINTED BY NAME (UNIT AR, 2026-10-03): the img pin held while
+      // every main had art on file. The four AP-1 cohort mains are fashion's
+      // CHILDREN since the umbrella migration — their homepage cards no
+      // longer exist (they surface as the fashion card's child tiles, pinned
+      // below). The umbrella main itself is the ONE hero-less card: its
+      // bytes sit on disk (df28f32) but the row is born imageless — the
+      // sequel wiring unit records them. Its HERO LINK carries the fallback
+      // span (never a broken or empty-src img) while the card legitimately
+      // contains cohort tile art (the anatomy pre-existed: this suite's own
+      // art-less fallback pin below — nothing is invented).
+      const HEROLESS = ['fashion'];
       for (const slug of MAIN_SLUGS) {
         const card = mainCard(html, slug);
         expect(card).not.toBe('');
-        if (FASHION_SLUGS.includes(slug)) {
-          expect(card).not.toMatch(/<img/); // no broken or empty-src img — the fallback span renders
-          expect(card).toContain(`aria-label="${MAIN_NAMES[slug]}"`); // the hero link stands (fallback inside)
+        if (HEROLESS.includes(slug)) {
+          // scope the no-img pin to the HERO link — the child tiles below
+          // may carry the cohorts' art (5a-AR wiring):
+          const ariaAt = card.indexOf(`aria-label="${MAIN_NAMES[slug]}"`);
+          expect(ariaAt).toBeGreaterThanOrEqual(0);
+          const hero = card.slice(card.lastIndexOf('<a ', ariaAt), card.indexOf('</a>', ariaAt) + 4);
+          expect(hero).not.toMatch(/<img/); // no broken or empty-src img — the fallback span renders
           expect(card).toContain('Explore');
+          // the cohorts ride the umbrella card as CHILD tiles with their art:
+          for (const cohort of ['men', 'women', 'girls', 'boys']) {
+            expect(card).toContain(`href="/category/fashion/${cohort}"`);
+            expect(card).toContain(`<img src="/images/categories/${cohort}.jpg"`);
+          }
         } else {
           expect(card).toContain(`<img src="/images/categories/${slug}.jpg"`);
         }
@@ -240,7 +252,7 @@ describe('UNIT AL — the homepage card grid (owner AJ order, 2026-09-29)', () =
         expect(card).toMatch(/class="[^"]*cardHero|href="\/category\//); // hero link present
         expect(card).toContain('Explore'); // the bottom row link
       }
-      // uniformity: one card class across all 19 (no per-main variants; canon 19 per AP-1)
+      // uniformity: one card class across all 16 (no per-main variants; canon 16 per UNIT AR)
       const src = fs.readFileSync('src/components/public/CategoryShowcase.tsx', 'utf8');
       expect(src).not.toMatch(/LAYOUTS/); // the per-main variant table is retired (ruling b)
       expect(src).not.toMatch(/layoutIndex/);
@@ -368,10 +380,10 @@ describe('UNIT AL — the homepage card grid (owner AJ order, 2026-09-29)', () =
 
     test('every main hero img: alt = the exact category name, loading="lazy"', async () => {
       const html = await renderHome();
-      // PIN RE-POINTED BY NAME (UNIT AP-1): the alt/lazy pin runs on the
-      // ARTED mains (the AJ batch roster); the 4 hero-less fashion mains
-      // render no img at all (pinned in AJ3(a) above).
-      const ARTED = MAIN_SLUGS.filter((s) => !['men', 'women', 'girls', 'boys'].includes(s));
+      // PIN RE-POINTED BY NAME (UNIT AR): the alt/lazy pin runs on the
+      // ARTED mains (the AJ batch roster); the hero-less fashion umbrella
+      // main renders no img at all (pinned in AJ3(a) above).
+      const ARTED = MAIN_SLUGS.filter((s) => s !== 'fashion');
       for (const slug of ARTED) {
         const card = mainCard(html, slug);
         const imgAt = card.indexOf('<img');
@@ -418,21 +430,33 @@ describe('UNIT AL — the homepage card grid (owner AJ order, 2026-09-29)', () =
       for (const c of childSlugs) expect(mainSlugs.has(c)).toBe(false);
     });
 
-    test('WIRING: every arted main image = its exact path (the AJ batch wiring, pinned not re-written); the fashion mains are born EMPTY; children keep their existing paths', async () => {
-      // PIN RE-POINTED BY NAME (UNIT AP-1): the wiring pin scopes to the
-      // ARTED mains; the 4 fashion mains pin the EMPTY birth state.
-      const ARTED = MAIN_SLUGS.filter((s) => !['men', 'women', 'girls', 'boys'].includes(s));
+    test('WIRING: every arted main image = its exact path (the AJ batch wiring, pinned not re-written); the umbrella row stays imageless; the cohorts keep their hero wiring; children keep their existing paths', async () => {
+      // PIN RE-POINTED BY NAME (UNIT AR): the wiring pin scopes to the
+      // ARTED mains (the 15 originals — fashion excluded; the cohorts are
+      // children now and pin their own wiring below).
+      const ARTED = MAIN_SLUGS.filter((s) => s !== 'fashion');
       for (const slug of ARTED) {
         const r = db.prepare('SELECT image, image_source FROM categories WHERE slug = ?').get(slug) as any;
         expect(r.image).toBe(`/images/categories/${slug}.jpg`);
         expect(r.image_source).toBe('owner-generated');
       }
-      // UNIT AP-1: the fashion mains are born EMPTY (image='', source='') —
-      // the boot writes NO path for them (no file exists; heroes are AP-2):
+      // UNIT AR §4 (5a-AR): the four cohorts — fashion's CHILDREN since the
+      // umbrella migration — keep the EXACT value-guarded hero wiring they
+      // had as main rows (owner bytes at 78fa637, provenance ensured):
       for (const slug of ['men', 'women', 'girls', 'boys']) {
         const r = db.prepare('SELECT image, image_source FROM categories WHERE slug = ?').get(slug) as any;
+        expect(r.image).toBe(`/images/categories/${slug}.jpg`);
+        expect(r.image_source).toBe('owner-generated');
+      }
+      // UNIT AR: the fashion umbrella row is born IMAGELESS — the boot
+      // writes NO path for it (the owner's bytes ride the repo since
+      // df28f32; the RECORD is the sequel wiring unit's — bytes before
+      // records). The one field that fills is the AM close's own stamp
+      // (AM_RECORD carries fashion — provenance without a path):
+      {
+        const r = db.prepare('SELECT image, image_source FROM categories WHERE slug = ?').get('fashion') as any;
         expect(r.image).toBe('');
-        expect(r.image_source).toBe('');
+        expect(r.image_source).toBe('owner-generated');
       }
       for (const g of GRID_SLUGS) {
         const r = db.prepare('SELECT image FROM categories WHERE slug = ?').get(g) as any;
@@ -455,13 +479,14 @@ describe('UNIT AL — the homepage card grid (owner AJ order, 2026-09-29)', () =
       const travelTech = db.prepare('SELECT image FROM categories WHERE slug = ?').get('travel-tech') as any;
       expect(travelTech.image).toBe(''); // NOT named by any batch — no backfill
       // the files exist on disk (the owner's batch rides the repo); the
-      // fashion mains have NO files (UNIT AP-1: heroes are the owner's
-      // upload, bytes before records — AP-2):
+      // five AR uploads ride too — 78fa637 (the four cohort heroes) and
+      // df28f32 (the umbrella hero): bytes before records. The FILES all
+      // exist while the umbrella ROW alone stays imageless:
       for (const slug of ARTED) {
         expect(fs.existsSync(`public/images/categories/${slug}.jpg`)).toBe(true);
       }
-      for (const slug of ['men', 'women', 'girls', 'boys']) {
-        expect(fs.existsSync(`public/images/categories/${slug}.jpg`)).toBe(false);
+      for (const slug of ['men', 'women', 'girls', 'boys', 'fashion']) {
+        expect(fs.existsSync(`public/images/categories/${slug}.jpg`)).toBe(true);
       }
     });
 
@@ -531,11 +556,11 @@ describe('UNIT AL — the homepage card grid (owner AJ order, 2026-09-29)', () =
         return { main: slug, children: kids.length, visible, chip: kids.length > 4 ? `+${kids.length - 4} more` : '—' };
       });
       console.log('AL OVERFLOW MATH (fixture tree) —\n' + report.map((r) => `${r.main.padEnd(26)} children=${String(r.children).padStart(2)} visible=${r.visible} chip=${r.chip}`).join('\n'));
-      // SUPERSEDED PIN re-pointed in place, named (UNIT AP-1): 15 → 19 — the
-      // report walks the full canon; the fashion mains print their real
-      // child counts (men 44, women 81, girls 34, boys 31) with the AI3(f)
-      // note that their CARDS list none while empty.
-      expect(report).toHaveLength(19);
+      // SUPERSEDED PIN re-pointed in place, named (UNIT AR): 19 → 16 — the
+      // report walks the full canon; the umbrella prints its 4 cohort
+      // children (44/81/34/31 leaves underneath) and the cohorts are no
+      // longer mains at all.
+      expect(report).toHaveLength(16);
     });
   });
 });

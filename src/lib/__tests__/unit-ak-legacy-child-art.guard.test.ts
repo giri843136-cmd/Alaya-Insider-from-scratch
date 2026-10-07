@@ -212,7 +212,7 @@ describe('UNIT AK — the legacy-child art batch (owner order, 2026-09-30)', () 
     }
   });
 
-  test('NO FOURTH CHILD → THE FIVE-CHILD BOUNDARY (extended by BATCH 2, named): child art = the 14 grid subs + the 5 owner-named children — EXACTLY, nothing else', () => {
+  test('NO FOURTH CHILD → THE SEVEN-CHILD BOUNDARY (extended BY NAME twice): child art = the 14 grid subs + the 5 owner-named children + the 4 cohort heroes (AR) — EXACTLY, nothing else', () => {
     // PIN RE-POINTED BY NAME (UNIT AK BATCH 2, owner ruling "art for every
     // child" sequenced like batch 1): the batch-1 boundary pinned makeup +
     // smart-home IMAGELESS; batch 2 names exactly those two, so the set
@@ -222,10 +222,15 @@ describe('UNIT AK — the legacy-child art batch (owner order, 2026-09-30)', () 
       { slug: 'makeup', parent: 'beauty', file: 'makeup.jpg' },
       { slug: 'smart-home', parent: 'electronics', file: 'smart-home.jpg' },
     ];
+    // PIN RE-POINTED BY NAME (UNIT AR, owner ruling 2026-10-03): the four
+    // AP-1 cohorts are fashion's CHILDREN since the umbrella migration and
+    // carry their owner-uploaded heroes (78fa637) — child art grows
+    // 5 → 9 named rows; the 211 leaves and travel-tech stay imageless.
+    const AR_COHORTS = ['men', 'women', 'girls', 'boys'];
     const kids = db.prepare('SELECT slug, image FROM categories WHERE parent_id IS NOT NULL').all() as any[];
     const withArt = kids.filter((k) => k.image && k.image !== '').map((k) => k.slug).sort();
-    const expected = [...GRID_SLUGS, ...LEGACY.map((l) => l.slug), ...BATCH2.map((l) => l.slug)].sort();
-    expect(withArt).toEqual(expected); // travel-tech and every unnamed child stay imageless
+    const expected = [...GRID_SLUGS, ...LEGACY.map((l) => l.slug), ...BATCH2.map((l) => l.slug), ...AR_COHORTS].sort();
+    expect(withArt).toEqual(expected); // travel-tech, the 211 leaves and every unnamed child stay imageless
   });
 
   test('IDEMPOTENT: a second reconciliation pass touches nothing (values + provenance stable)', async () => {
