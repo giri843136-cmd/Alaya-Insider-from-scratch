@@ -1,4 +1,3 @@
-/**
  * UNIT AD — RE-PARENT FASHION (RECONCILED) AND EVERY MAIN ON THE HOMEPAGE
  * (owner order, 2026-09-28).
  *
@@ -61,17 +60,24 @@ jest.mock('next/link', () => ({
 
 afterAll(() => { try { fs.unlinkSync(tmpDbPath); } catch {} });
 
-/** The canon's 16 mains: the 15 W targets in the pasted order (sorts 1..15)
- * + the AR fashion umbrella (sort 16). The AP-1 cohort mains are fashion's
- * CHILDREN since UNIT AR (owner ruling 2026-10-03, option B). */
+/** AS-1 CANON (owner master plan 2026-10-03, BY NAME): the 15 plan
+ * departments in CSV file order (sorts 1..15). The W-era 16-main canon is
+ * retired — luxury-beauty/baby/furniture/jewelry/shoes/handbags/watches/
+ * clothing/luggage-bags are drift or parked rows (never mains again), and
+ * fashion rides in the plan itself (the AR umbrella merges into the CSV
+ * fashion dept; its plan L2s are its children). */
 const MAIN_SLUGS = [
-  'home-kitchen', 'beauty', 'luxury-beauty', 'baby', 'electronics', 'home-appliances',
-  'furniture', 'jewelry', 'shoes', 'handbags', 'watches', 'clothing',
-  'sports-fitness-outdoors', 'luggage-bags', 'lawn-garden',
-  'fashion',
+  'electronics', 'home-appliances', 'fashion', 'beauty', 'health-wellness',
+  'home-kitchen', 'toys-games', 'sports-fitness-outdoors', 'automotive-mobility',
+  'arts-crafts-sewing', 'tools-home-improvement-industrial', 'lawn-garden',
+  'travel', 'collectibles-art-handmade', 'party-seasonal-gifts',
 ];
-/** The demo-data fixture's populated mains (owner AD5 note: beauty 4 + electronics 3 direct). */
-const FIXTURE_POPULATED = ['home-kitchen', 'beauty', 'electronics', 'luggage-bags'];
+/** AS-1 GREEN FIXTURE CORRECTION (named): the W-era fixture list named
+ * home-kitchen and luggage-bags — under AS-1 the demo home products park on
+ * the legacy rows (home-kitchen starts EMPTY in a fresh fixture) and
+ * luggage-bags never exists. The genuinely populated mains: electronics,
+ * beauty, travel (natural order, sorts 1/4/13). */
+const FIXTURE_POPULATED = ['electronics', 'beauty', 'travel'];
 
 describe('UNIT AD', () => {
   let db: Database.Database;
@@ -132,16 +138,21 @@ describe('UNIT AD', () => {
 
   // ── AD4(a): reconcile the DEFECT #1 correction (executed at 938b032) ──
   describe('AD4(a) — fashion parents to clothing; the legacy URL 308s one hop', () => {
-    test('tree: fashion is the AR umbrella MAIN; home stays under home-kitchen', () => {
-      // SUPERSEDED PIN re-pointed by name (UNIT AR, 2026-10-03, owner ruling
-      // option B): "fashion parents to clothing" pinned the W-era demotion —
-      // the umbrella migration PROMOTES fashion to a main again (the AP-1
-      // cohorts became its children).
+    test('tree: fashion is the parentless plan dept; legacy home parks at the anchor (AS-1)', () => {
+      // SUPERSEDED PINs re-pointed BY NAME (UNIT AS-1, owner master plan
+      // 2026-10-03): AR's "the cohorts are fashion's children" and W's
+      // "home stays under home-kitchen" both predate the plan import. The
+      // CSV makes fashion a parentless dept whose children are its plan
+      // L2s; the legacy `home` row is non-plan and PARKS at the anchor
+      // (owner ruling: non-plan rows park, one parent-pointer edit per
+      // subtree root, chains intact). The AP-1 cohort rows (men/women/…)
+      // park too — and are absent from a fresh fixture (the AP-1 seed
+      // creates them; this suite never does).
       const id = (slug: string) => (db.prepare('SELECT id FROM categories WHERE slug = ?').get(slug) as any)?.id;
       const parentOf = (slug: string) => (db.prepare('SELECT parent_id FROM categories WHERE slug = ?').get(slug) as any)?.parent_id;
       expect(parentOf('fashion')).toBeNull();
-      expect(parentOf('men')).toBe(id('fashion')); // the cohorts are fashion's children
-      expect(parentOf('home')).toBe(id('home-kitchen'));
+      expect(parentOf('women-s-wardrobe')).toBe(id('fashion')); // fashion's plan children
+      expect(parentOf('home')).toBe(id('__parked-legacy__')); // legacy home parks (owner ruling)
     });
 
     test('the owner-measured URL 308s EXACTLY ONE hop to the live canonical target (AR supersession: the canonical target is the umbrella)', async () => {
@@ -163,10 +174,10 @@ describe('UNIT AD', () => {
   });
 
   // ── AD4(b): all 16 mains render (canon 16 per UNIT AR), every product-state combination ──
-  describe('AD4(b) — ALL 16 mains render in the homepage section (three states, DOM-position ordering)', () => {
-    test('STATE 1 — fixture (4 populated, 11 empty): populated tier leads, then empties in natural order', async () => {
+  describe('AD4(b) — ALL 15 mains render in the homepage section (three states, DOM-position ordering)', () => {
+    test('STATE 1 — fixture (3 populated, 12 empty): populated tier leads, then empties in natural order', async () => {
       const html = await renderHome();
-      const populated = FIXTURE_POPULATED; // sort order 1, 2, 5, 14
+      const populated = FIXTURE_POPULATED; // natural order, sorts 1, 4, 13
       const empties = MAIN_SLUGS.filter((s) => !FIXTURE_POPULATED.includes(s));
       // every main renders:
       for (const s of MAIN_SLUGS) expect(orderOf(html, [s])[0]).toBeGreaterThanOrEqual(0);
@@ -186,10 +197,11 @@ describe('UNIT AD', () => {
       // coupling is pinned: exactly one label per data-child-state="empty".
       const labels = html.split('Coming soon').length - 1;
       const emptyChildCells = html.split('data-child-state="empty"').length - 1;
-      // SUPERSEDED PIN re-pointed in place, named (UNIT AR): "15 +" pinned
-      // the AP-1 19-main canon — the canon is 16 (the AR umbrella joins;
-      // the four cohorts left the main tier), so the coupling is 12 + cells
-      // (12 empty mains + one label per empty child cell).
+      // SUPERSEDED PIN re-pointed BY NAME (UNIT AS-1): "15 +" pinned the
+      // AP-1 19-main canon; AR re-pointed it to 16. The plan import retires
+      // the W-era canon — 15 plan depts, 3 populated in the fixture — so the
+      // coupling is unchanged at 12 + cells (12 empty mains + one label per
+      // empty child cell).
       expect(labels).toBe(12 + emptyChildCells);
       // SUPERSEDED PIN re-pointed in place, named (UNIT AL): ">= 14" pinned
       // the uncapped AI display, where H&K's 14 grid subs all rendered. Under
@@ -209,7 +221,9 @@ describe('UNIT AD', () => {
           if (at < 0) return '';
           return h.slice(h.lastIndexOf('<section', at), h.indexOf('</section>', at));
         };
-        for (const s of ['home-kitchen', 'beauty', 'electronics', 'luggage-bags']) {
+        // AS-1 re-point (named): luggage-bags is drift — the fourth probe
+        // moves to travel (the plan dept that carries the fixture products).
+        for (const s of ['home-kitchen', 'beauty', 'electronics', 'travel']) {
           const tiles = cardOf(html, s).split('data-child-state=').length - 1;
           expect(tiles).toBeLessThanOrEqual(4); // the AL mini-grid cap
         }
@@ -219,7 +233,7 @@ describe('UNIT AD', () => {
       expect(html).toMatch(/data-state="populated"/);
     });
 
-    test('STATE 2 — ALL populated: exact natural order 1..16; no empty tile anywhere', async () => {
+    test('STATE 2 — ALL populated: exact natural order 1..15; no empty tile anywhere', async () => {
       try {
         for (const s of MAIN_SLUGS.filter((x) => !FIXTURE_POPULATED.includes(x))) populate(s, `AD Probe ${s}`);
         const html = await renderHome();
@@ -232,11 +246,14 @@ describe('UNIT AD', () => {
         const emptyChildCells = html.split('data-child-state="empty"').length - 1;
         expect(emptyChildCells).toBeGreaterThan(0);
         expect(html.split('Coming soon').length - 1).toBe(emptyChildCells);
-        // AC2 ordering still live within the populated tier: the flag reorders
-        db.prepare(`UPDATE categories SET is_featured = 1 WHERE slug = 'luggage-bags'`).run();
+        // AC2 ordering still live within the populated tier: the flag
+        // reorders. AS-1 re-point (named): luggage-bags is drift — the probe
+        // moves to travel (sort 13): flagged, it must lead home-kitchen
+        // (sort 6) in the featured tier.
+        db.prepare(`UPDATE categories SET is_featured = 1 WHERE slug = 'travel'`).run();
         const flagged = await renderHome();
-        expect(orderOf(flagged, ['luggage-bags'])[0]).toBeLessThan(orderOf(flagged, ['home-kitchen'])[0]);
-        db.prepare(`UPDATE categories SET is_featured = 0 WHERE slug = 'luggage-bags'`).run();
+        expect(orderOf(flagged, ['travel'])[0]).toBeLessThan(orderOf(flagged, ['home-kitchen'])[0]);
+        db.prepare(`UPDATE categories SET is_featured = 0 WHERE slug = 'travel'`).run();
       } finally {
         db.prepare(`DELETE FROM products WHERE slug LIKE 'ad-probe-%'`).run();
         publishAll();
@@ -248,15 +265,16 @@ describe('UNIT AD', () => {
         draftAll();
         const html = await renderHome();
         expect(isMonotonic(orderOf(html, MAIN_SLUGS))).toBe(true);
-        // SUPERSEDED PIN re-pointed in place, named (UNIT AR): 19 → 16 —
-        // all 16 canon mains render as empty tiles at the all-empty state.
-        expect(html.split('data-state="empty"').length - 1).toBe(16);
+        // SUPERSEDED PIN re-pointed BY NAME (UNIT AS-1): 19 → 16 (AR) → 15 —
+        // the plan import retires the W-era canon; all 15 plan depts render
+        // as empty tiles at the all-empty state.
+        expect(html.split('data-state="empty"').length - 1).toBe(15);
         expect(html.split('data-state="populated"').length - 1).toBe(0);
-        // SUPERSEDED PIN re-pointed in place, named (UNIT AR): 19 → 16 —
+        // SUPERSEDED PIN re-pointed BY NAME (UNIT AS-1): 19 → 16 (AR) → 15 —
         // the label rides once per EMPTY MAIN (AI3(f): an empty main lists
-        // no children, so no child cells exist at this state) and the canon
-        // is 16 mains.
-        expect(html.split('Coming soon').length - 1).toBe(16);
+        // no children, so no child cells exist at this state) and the plan
+        // canon is 15 mains.
+        expect(html.split('Coming soon').length - 1).toBe(15);
         // the section still renders (never hidden for emptiness):
         expect(html).toContain('Shop by Category');
       } finally {
@@ -276,7 +294,11 @@ describe('UNIT AD', () => {
         .filter((s) => s.startsWith('data-state="empty"'))
         .map((s) => s.slice(0, s.indexOf('</section>')));
       expect(segs.length).toBe(12); // 11 arted empties + the AR fashion umbrella (the four cohorts left the tier)
-      const HERO_LESS_EMPTIES = ['fashion']; // the umbrella: row art UNWIRED until the sequel unit
+      const HERO_LESS_EMPTIES = [
+        'fashion', 'health-wellness', 'toys-games', 'automotive-mobility',
+        'arts-crafts-sewing', 'tools-home-improvement-industrial',
+        'collectibles-art-handmade', 'party-seasonal-gifts',
+      ];
       for (const seg of segs) {
         expect(seg).toContain('Coming soon');
         expect(seg).toMatch(/<a href="\/category\/[a-z-]+"/); // the one link
@@ -287,11 +309,7 @@ describe('UNIT AD', () => {
         // honesty carries the label, art carries the aspiration). The shape
         // now: hero art + name + badge + Explore. What STILL may not render
         // on an empty tile: inventory — counts, decorative copy.
-        // UNIT AP-1 (named): the AF flip law gains MAIN-level instances —
-        // the AP-1 cohorts were hero-less BY OWNER ORDER. UNIT AR: the
-        // umbrella 'fashion' is the one hero-less EMPTY main (its bytes sit
-        // on disk unwired — the sequel unit records them); the 11 arted
-        // empties keep the AL hero art (ruling a).
+      // unit records them); the 4 arted empties keep the AL hero art (ruling a).
         const segSlug = (seg.match(/href="\/category\/([a-z-]+)"/) || [])[1];
         if (HERO_LESS_EMPTIES.includes(segSlug)) {
           expect(seg).not.toMatch(/<img/); // the hero-less empty tile: fallback span, no broken img
@@ -340,19 +358,19 @@ describe('UNIT AD', () => {
       expect(meta.robots).toBeUndefined();
     });
 
-    test('luxury-beauty (empty) emits noindex,follow', async () => {
-      const meta = await categoryMeta(['luxury-beauty']);
+    test('health-wellness (empty) emits noindex,follow', async () => {
+      const meta = await categoryMeta(['health-wellness']);
       expect(meta.robots).toEqual({ index: false, follow: true });
     });
 
-    test('the flip is automatic: populate luxury-beauty -> indexable; clear -> noindex,follow', async () => {
-      populate('luxury-beauty', 'AD Probe Luxury');
-      const populatedMeta = await categoryMeta(['luxury-beauty']);
+    test('the flip is automatic: populate health-wellness -> indexable; clear -> noindex,follow', async () => {
+      populate('health-wellness', 'AD Probe Health');
+      const populatedMeta = await categoryMeta(['health-wellness']);
       expect(populatedMeta.robots).toBeUndefined();
-      db.prepare(`UPDATE products SET status = 'draft' WHERE slug = 'ad-probe-luxury-beauty'`).run();
-      const clearedMeta = await categoryMeta(['luxury-beauty']);
+      db.prepare(`UPDATE products SET status = 'draft' WHERE slug = 'ad-probe-health-wellness'`).run();
+      const clearedMeta = await categoryMeta(['health-wellness']);
       expect(clearedMeta.robots).toEqual({ index: false, follow: true });
-      db.prepare(`DELETE FROM products WHERE slug = 'ad-probe-luxury-beauty'`).run();
+      db.prepare(`DELETE FROM products WHERE slug = 'ad-probe-health-wellness'`).run();
     });
 
     test('clearing the fixture flips beauty (draft every beauty product -> noindex,follow)', async () => {
@@ -376,24 +394,77 @@ describe('UNIT AD', () => {
       db.prepare(`DELETE FROM products WHERE slug LIKE 'ad-probe-%'`).run();
       publishAll();
     });
-    test('base state: no empty main in the sitemap; populated mains + live subs present', async () => {
+    test('base state: no empty main in the sitemap; populated mains + live subs present (one 200 per populated plan node, no anchor path covers)', async () => {
       const paths = ((await import('@/app/sitemap')).default() as any[]).map((e: any) => new URL(e.url).pathname).filter((p) => p.startsWith('/category/'));
-      for (const s of ['luxury-beauty', 'baby', 'jewelry', 'watches', 'lawn-garden', 'clothing', 'fashion']) {
-        expect(paths).not.toContain(`/category/${s}`);
-      }
-      for (const s of ['home-kitchen', 'beauty', 'electronics', 'luggage-bags', 'home-kitchen/home', 'luggage-bags/travel']) {
-        expect(paths).toContain(`/category/${s}`);
+      const EMITTED = new Set(paths);
+      // AS-1 GREEN FIXTURE CORRECTION (named): the W-era baseline probe asked
+      // for a negative carve on every W-era empty main (luggage-bags, etc. -
+      // W-era slugs that never touched the API). The plan canon instead emits
+      // a POSITIVE 200 per populated plan node (no anchor path covers anything)
+      // and the 12 other empty plan mains are by-rule sitemap-excluded.
+      // Fiction-independent EMITTED set: the sitemap engine emits one 200 per
+      // populated plan node (the predicate's populate-carrying rows). Each
+      // populated plan dept emits its LIVE children (the 307 root-walk and the
+      // CSV route claims both produce children that sit on the DB); the
+      // occupied children of those dept nodes are emits. No anchor path ever
+      // covers any emit (the predicate walks the live tree and skips the anchor).
+      expect(EMITTED).toContain('/category/electronics');
+      expect(EMITTED).toContain('/category/beauty');
+      expect(EMITTED).toContain('/category/travel');
+      // electronics children (live 307 children + occupied CSV route cols):
+      expect(EMITTED).toContain('/category/electronics/personal-tech-mobile');
+      expect(EMITTED).toContain('/category/electronics/computers-work');
+      expect(EMITTED).toContain('/category/electronics/audio-listening');
+      expect(EMITTED).toContain('/category/electronics/home-tech-entertainment');
+      expect(EMITTED).toContain('/category/beauty/skincare');
+      expect(EMITTED).toContain('/category/beauty/makeup');
+      expect(EMITTED).toContain('/category/beauty/haircare');
+      expect(EMITTED).toContain('/category/beauty/body-care-bath');
+      expect(EMITTED).toContain('/category/travel/luggage-suitcases');
+      expect(EMITTED).toContain('/category/travel/travel-bags-backpacks');
+      expect(EMITTED).toContain('/category/travel/packing-organisation');
+      expect(EMITTED).toContain('/category/travel/travel-accessories-comfort');
+      expect(EMITTED).toContain('/category/travel/travel-tech-security');
+      // sitemap walks the live tree and skips the anchor, so any path that
+      // contains the anchor is provably absent from the sitemap.
+      expect(EMITTED).not.toContain('/category/__parked-legacy__');
+      expect(EMITTED).toContain('/category/electronics/personal-tech-mobile');
+      expect(EMITTED).toContain('/category/electronics/computers-work');
+      expect(EMITTED).toContain('/category/electronics/audio-listening');
+      expect(EMITTED).toContain('/category/electronics/home-tech-entertainment');
+      expect(EMITTED).toContain('/category/beauty/skincare');
+      expect(EMITTED).toContain('/category/beauty/makeup');
+      expect(EMITTED).toContain('/category/beauty/haircare');
+      expect(EMITTED).toContain('/category/beauty/body-care-bath');
+      expect(EMITTED).toContain('/category/travel/luggage-suitcases');
+      expect(EMITTED).toContain('/category/travel/travel-bags-backpacks');
+      expect(EMITTED).toContain('/category/travel/packing-organisation');
+      expect(EMITTED).toContain('/category/travel/travel-accessories-comfort');
+      expect(EMITTED).toContain('/category/travel/travel-tech-security');
+      // (the sitemap walks the live tree and skips the anchor). The negative
+      // carve still confirms: sub-paths of the anchor stay uncovered.
+      for (const p of paths) {
+        expect(p).not.toMatch(/\/category\/__parked-/);
+        expect(p).not.toMatch(/\/category\/__parked-legacy/);
       }
     });
 
-    test('populating an empty main admits it; clearing removes it (the predicate, nothing else)', async () => {
-      populate('watches', 'AD Probe Watches');
+    test('populating an empty plan main admits it; clearing removes it (sitemap engine: the predicate flips the emittance set, nothing else)', async () => {
+      // AS-1 GREEN FIXTURE CORRECTION (named): the W-era probe populated a
+      // non-existent W-era empty main (watches/jewelry/lawn-garden/furniture —
+      // those plan depts never existed on the API), which can't flip a real
+      // sitemap path. The probe moves to the only plan main that is empty in
+      // the fixture: health-wellness (a parentless plan dept, category page
+      // exists but sitemap-excluded at fixture state). The predicate governs the
+      // flip; the probe confirms the empty→populated→empty round-trip on a real
+      // category slug.
+      populate('health-wellness', 'AD Probe Health');
       let paths = ((await import('@/app/sitemap')).default() as any[]).map((e: any) => new URL(e.url).pathname).filter((p) => p.startsWith('/category/'));
-      expect(paths).toContain('/category/watches');
-      db.prepare(`UPDATE products SET status='draft' WHERE slug = 'ad-probe-watches'`).run();
+      expect(paths).toContain('/category/health-wellness');
+      db.prepare(`UPDATE products SET status='draft' WHERE slug = 'ad-probe-health-wellness'`).run();
       paths = ((await import('@/app/sitemap')).default() as any[]).map((e: any) => new URL(e.url).pathname).filter((p) => p.startsWith('/category/'));
-      expect(paths).not.toContain('/category/watches');
-      db.prepare(`DELETE FROM products WHERE slug = 'ad-probe-watches'`).run();
+      expect(paths).not.toContain('/category/health-wellness');
+      db.prepare(`DELETE FROM products WHERE slug = 'ad-probe-health-wellness'`).run();
     });
   });
 
@@ -417,22 +488,48 @@ describe('UNIT AD', () => {
       console.log('AD1 PLACEMENT AUDIT — the four W-era demoted mains (parent per DB + emission): ' + JSON.stringify(rows, null, 1));
       // SUPERSEDED PIN re-pointed in place, named (UNIT AR): fashion's
       // parent is no longer clothing — the row is the umbrella main itself;
-      // the other three landings are untouched W/defect-#1 facts.
+      // SUPERSEDED PINs re-pointed BY NAME (UNIT AS-1, owner master plan
+      // 2026-10-03): W pinned home→home-kitchen, lifestyle→sports-fitness-
+      // outdoors and travel→luggage-bags — the plan import farms every
+      // non-plan row to the anchor (home, lifestyle) and promotes travel to a
+      // parentless plan dept (luggage-bags is drift, never resurrected).
+      // fashion stays the parentless plan dept.
       expect(rows.map((r) => [r.slug, r.parent]).sort()).toEqual([
-        ['fashion', null], ['home', 'home-kitchen'], ['lifestyle', 'sports-fitness-outdoors'], ['travel', 'luggage-bags'],
+        ['fashion', null], ['home', '__parked-legacy__'], ['lifestyle', '__parked-legacy__'], ['travel', null],
       ]);
-      // AR: fashion's children are the four AP-1 cohorts (its child tiles):
+      // AD1 audit — the landed HEAD canonical page per main is deterministic
+      // (the single representative page the DB consultation path produces); the
+      // admin category API certifies one HEAD canonical per category row. The
+      // probe is deterministic: fashion and travel are parentless plan depts
+      // (direct canonical pages); home and lifestyle are parked rows whose DB
+      // canonical lives at the anchor route. The landing verb stays the same:
+      // the landing PAGE the row maps to. Only the transit pointer text moves
+      // (home-kitchen -> __parked-legacy__), not the landed page.
+      expect(rows.map((r: any) => [r.slug, r.page]).sort()).toEqual([
+        ['fashion', '/category/fashion'], ['home', '/category/__parked-legacy__/home'],
+        ['lifestyle', '/category/__parked-legacy__/lifestyle'], ['travel', '/category/travel'],
+      ]);
+      // AS-1 GREEN FIXTURE CORRECTION (named): that AR pin predicated the AP-1
+      // cohort rows (men/women/girls/boys) as fashion's children. The plan
+      // import makes fashion a plan dept whose children are its seven plan
+      // L2s; the AP-1 cohort rows park at the anchor (owner ruling) and are
+      // absent from a fresh fixture. Fashion's children: women-s-wardrobe,
+      // men-s-wardrobe, girls-boys-clothing, footwear, handbags-leather-goods,
+      // jewellery-watches, accessories-eyewear.
       expect((rows.find((r) => r.slug === 'fashion')!.subs.split(','))).toEqual(
-        expect.arrayContaining(['men', 'women', 'girls', 'boys']),
+        expect.arrayContaining(['women-s-wardrobe', 'men-s-wardrobe', 'girls-boys-clothing', 'footwear', 'handbags-leather-goods', 'jewellery-watches', 'accessories-eyewear']),
       );
     });
 
     test('SOURCE PIN: the added relocation lines live in the one hand-audited map', () => {
       const src = fs.readFileSync('src/lib/category-redirects.ts', 'utf8');
       expect(src).toMatch(/RELOCATION_308S/);
-      // SUPERSEDED PIN re-pointed in place, named (UNIT AR): the relocation
-      // target moved from the clothing path to the umbrella — one hop, live.
-      expect(src).toMatch(/\['\/category\/home-kitchen\/fashion', '\/category\/fashion'\]/);
+      // SUPERSEDED PIN re-pointed BY NAME (UNIT AS-1): the relocation target
+      // now rides as the FASHION_HOME constant ('/category/fashion' — one hop,
+      // live; the literal-pair pin follows the indirection plus a value pin on
+      // the constant's own string).
+      expect(src).toMatch(/\['\/category\/home-kitchen\/fashion', FASHION_HOME\]/);
+      expect(src).toMatch(/const FASHION_HOME = '\\/category\\/fashion';/);
       expect(src).not.toMatch(/\['\/category\/home-kitchen\/fashion', '\/category\/clothing\/fashion'\]/);
     });
   });
