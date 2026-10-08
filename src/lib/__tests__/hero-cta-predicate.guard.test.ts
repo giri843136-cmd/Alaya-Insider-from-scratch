@@ -42,12 +42,15 @@ jest.mock('next/link', () => ({
     createElement('a', { href: props.href, className: props.className }, props.children),
 }));
 
-// Mirrors the production seed shape (schema.ts seedHeroSlides) exactly —
-// same eyebrows, headlines, CTA labels and targets.
+// Mirrors the production seed shape (schema.ts seedHeroSlides) —
+// AS-1 AMENDED BY NAME: HOME EDIT seeds on the plan main home-kitchen and
+// TRAVEL EDIT on /category/travel (the luggage-bags seed target is retired
+// drift). Kept in sync with schema.ts for the record; the live rows below
+// are read from the DB, not from this const.
 const SEED_SLIDES = [
   { eyebrow: 'CURATED THIS SEASON', headline: 'Everyday Finds, Better Chosen', p_label: 'Explore the Collection', p_url: '/products', s_label: 'Browse New Finds', s_url: '/collections' },
   { eyebrow: 'STYLE EDIT', headline: 'Easy Pieces Worth Repeating', p_label: 'Explore Fashion', p_url: '/category/fashion', s_label: '', s_url: '' },
-  { eyebrow: 'HOME EDIT', headline: 'Small Changes. A Better Home.', p_label: 'Explore Home', p_url: '/category/home', s_label: '', s_url: '' },
+  { eyebrow: 'HOME EDIT', headline: 'Small Changes. A Better Home.', p_label: 'Explore Home', p_url: '/category/home-kitchen', s_label: '', s_url: '' },
   { eyebrow: 'TRAVEL EDIT', headline: 'Pack Better. Travel Lighter.', p_label: 'Explore Travel', p_url: '/category/travel', s_label: '', s_url: '' },
   { eyebrow: 'BEAUTY PICKS', headline: 'Simple Additions, Better Routines', p_label: 'Explore Beauty', p_url: '/category/beauty', s_label: '', s_url: '' },
   { eyebrow: 'SMART LIVING', headline: 'Useful Tech Without the Noise', p_label: 'Explore Tech', p_url: '/category/electronics', s_label: '', s_url: '' },
@@ -66,13 +69,14 @@ describe('UNIT O2: the hero reads the same promotion predicate', () => {
     seedHeroSlides(); // the exact production seed — slide 2 points at empty fashion
 
     const db = new Database(tmpDbPath);
-    // UNIT W UPDATE (2026-09-28): initializeDatabase converges the tree on
+    // UNIT W (2026-09-28): initializeDatabase converges the tree on
     // the owner's 15-main target taxonomy, so fixtures RESOLVE rows by slug
-    // instead of blind-inserting. home/travel are DEMOTED CHILDREN now —
-    // their replacement mains (home-kitchen, luggage-bags) promote instead,
-    // so the HOME EDIT and TRAVEL EDIT slides (CTA → /category/home,
-    // /category/travel) are gated OUT by the same predicate. beauty and
-    // electronics are target mains and stay promotable — those slides stay.
+    // instead of blind-inserting. UNIT AS-1 (2026-10-03) SUPERSEDES IN PLACE:
+    // the 15 plan depts ARE the mains (fashion/travel/beauty/electronics
+    // resolve to the plan rows); legacy `home`/`lifestyle` PARK at the anchor
+    // with their products, so home-kitchen needs its content planted ON the
+    // plan main (see p-hk below). beauty and electronics stay promotable —
+    // those slides stay.
     const getOrIns = db.prepare(
       `INSERT INTO categories (id, name, slug, parent_id, is_featured, sort_order)
        SELECT ?, ?, ?, NULL, ?, ?
@@ -99,16 +103,24 @@ describe('UNIT O2: the hero reads the same promotion predicate', () => {
     ins.run('p-2', 'Guard Travel One', 'guard-travel-one', 'b-1', CID.travel, 'published', 110, 'row');
     ins.run('p-3', 'Guard Beauty One', 'guard-beauty-one', 'b-1', CID.beauty, 'published', 120, 'row');
     ins.run('p-4', 'Guard Tech One', 'guard-tech-one', 'b-1', CID.electronics, 'published', 130, 'row');
+    // AS-1 GREEN FIXTURE CORRECTION (named): seedDemoData's home products do
+    // not exist here — the fixture's own `home` row PARKS at the anchor
+    // (product rows are never touched), so home-kitchen would start empty and
+    // HOME EDIT (AC1 target /category/home-kitchen) would gate out. The
+    // fixture plants its home content directly ON the plan main — the shape
+    // the owner's import produces (products placed on the plan targets) — so
+    // the AC1 contract "the slide renders while the target main carries a
+    // live product" is what this suite measures.
+    ins.run('p-hk', 'Guard Home Main One', 'guard-home-main-one', 'b-1', idOf('home-kitchen'), 'published', 100, 'row');
     // one slide gains a secondary CTA pointing at the empty lifestyle category
     // (UNIT W: pinned on BEAUTY PICKS — a slide that still renders — because
     // HOME EDIT itself is now gated out by the demotion of /category/home)
     db.prepare("UPDATE hero_slides SET secondary_cta_label = 'Browse Lifestyle', secondary_cta_url = '/category/lifestyle' WHERE eyebrow = 'BEAUTY PICKS'").run();
-    // UNIT W: converge the fixture tree onto the owner's 15-main target
-    // shape (getOrIns re-creates legacy slugs PARENTLESS on a fresh DB) —
-    // the same reconciliation prod runs at boot. After this line home/
-    // travel are demoted children, so the HOME EDIT and TRAVEL EDIT slides
-    // (CTA → their flat URLs) are gated OUT by the predicate; beauty and
-    // electronics are target mains and stay promotable.
+    // UNIT W (2026-09-28): the reconciliation ran; the rows above now sit on
+    // the owner's 15-main target shape. UNIT AS-1 (2026-10-03): the plan
+    // depts (beauty, electronics, travel) hold their products and stay
+    // promotable; the legacy `home`/`lifestyle` rows park at the anchor, and
+    // HOME EDIT's target main home-kitchen carries the planted p-hk product.
     const { applyCategoryTaxonomy } = require('@/lib/category-taxonomy');
     applyCategoryTaxonomy(db);
     db.prepare("UPDATE categories SET is_featured = 1 WHERE slug IN ('fashion','lifestyle','home','travel','beauty','electronics')").run();
@@ -163,20 +175,19 @@ describe('UNIT O2: the hero reads the same promotion predicate', () => {
         ? `HERO GATE DID NOT DROP THE FAILING SLIDE: STYLE EDIT (primary → /category/fashion, empty) survived; dropped: ${dropped.join(', ') || 'nothing'} — a slide pointing at a non-promotable category must not render (UNIT O item 2).`
         : '',
     ).toBe('');
-    // UNIT W (2026-09-28): /category/home is a DEMOTED CHILD (under the
-    // Home & Kitchen target main) — the promotion predicate is mains-only,
-    // so HOME EDIT was gated out exactly like STYLE EDIT. UNIT AC1 (owner
-    // ruling, 2026-09-28) executes that repoint as a target-only boot-path
-    // refresh: HOME EDIT → /category/home-kitchen, TRAVEL EDIT →
-    // /category/luggage-bags. Both slides pass the gate again (their target
-    // mains are populated); copy untouched. STYLE EDIT is still refused —
-    // /category/fashion stays empty (the gate remains the single authority).
+    // UNIT W (2026-09-28) + UNIT AS-1 (2026-10-03, SUPERSESSION BY NAME):
+    // AS-1 replaces the W-era mains story: the 15 plan depts are the mains
+    // now. AC1's two repointed slides pass the gate again (home-kitchen is
+    // populated via the planted p-hk product; TRAVEL EDIT's seed target is
+    // /category/travel — the plan dept — since /category/luggage-bags is
+    // drift, never resurrected). STYLE EDIT is still refused — /category/
+    // fashion stays empty (the gate remains the single authority).
     const homeEdit = gated.find((s) => s.eyebrow === 'HOME EDIT');
     const travelEdit = gated.find((s) => s.eyebrow === 'TRAVEL EDIT');
     expect(homeEdit).toBeTruthy(); // AC1: the slide renders again
     expect(travelEdit).toBeTruthy();
     expect(homeEdit!.primary_cta_url).toBe('/category/home-kitchen'); // AC1 repoint
-    expect(travelEdit!.primary_cta_url).toBe('/category/luggage-bags'); // AC1 repoint
+    expect(travelEdit!.primary_cta_url).toBe('/category/travel'); // AS-1 supersedes the luggage-bags AC1 target BY NAME
     expect(gated.some((s) => s.eyebrow === 'STYLE EDIT')).toBe(false); // /category/fashion still empty
     expect(gated.some((s) => s.eyebrow === 'BEAUTY PICKS')).toBe(true); // /category/beauty IS a target main
     expect(gated.some((s) => s.eyebrow === 'SMART LIVING')).toBe(true); // /category/electronics IS a target main

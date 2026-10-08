@@ -2,6 +2,7 @@ import { MetadataRoute } from 'next';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { getPromotableCategorySlugs, hasLiveProduct } from '@/lib/category-promotion';
+import { PARKED_ANCHOR } from '@/lib/taxonomy-v1';
 
 export const revalidate = 300; // Regenerate sitemap every 5 minutes
 
@@ -72,6 +73,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
   // leaf); EMISSION is per-node by that node's own page guard.
   const walk = (parentId: string | null, segsSoFar: string[]): void => {
     for (const c of levelQuery(parentId)) {
+      // UNIT AS-1: the parked anchor is storage — never sitemapped, and its
+      // whole subtree rides this skip (children are only reached via roots).
+      if (parentId === null && c.slug === PARKED_ANCHOR) continue;
       const isMain = parentId === null;
       const live = isMain ? promotable.has(c.slug) : hasLiveProduct(c.slug);
       const segs = [...segsSoFar, c.slug];

@@ -502,10 +502,14 @@ export function seedHeroSlides() {
     { eyebrow: 'CURATED THIS SEASON', headline: 'Everyday Finds, Better Chosen', description: 'Discover useful pieces for work, home and everything in between.', primary_cta_label: 'Explore the Collection', primary_cta_url: '/products', secondary_cta_label: 'Browse New Finds', secondary_cta_url: '/collections', bg: '#f0eff5', layout: 'text-left' },
     { eyebrow: 'STYLE EDIT', headline: 'Easy Pieces Worth Repeating', description: 'Practical fashion picks designed for everyday wardrobes.', primary_cta_label: 'Explore Fashion', primary_cta_url: '/category/fashion', secondary_cta_label: '', secondary_cta_url: '', bg: '#f5f0eb', layout: 'text-left' },
     // UNIT AC1 (owner ruling 2026-09-28): CTAs repointed TARGET-ONLY to the
-    // ruled mains (headline/description/label untouched) — /category/home
-    // and /category/travel are demoted children under the target taxonomy.
+    // ruled mains (headline/description/label untouched). UNIT AS-1
+    // SUPERSESSION BY NAME (owner master plan 2026-10-03): AC1's second
+    // target /category/luggage-bags is DRIFT — never resurrected — so the
+    // seed is born correct on /category/travel (the plan dept) instead
+    // (the boot repoint in hero-slide-ctas.ts moves PROD rows that still
+    // carry luggage-bags; a fresh host must not need a second boot).
     { eyebrow: 'HOME EDIT', headline: 'Small Changes. A Better Home.', description: 'Thoughtful upgrades for spaces that feel more like you.', primary_cta_label: 'Explore Home', primary_cta_url: '/category/home-kitchen', secondary_cta_label: '', secondary_cta_url: '', bg: '#eef2eb', layout: 'text-left' },
-    { eyebrow: 'TRAVEL EDIT', headline: 'Pack Better. Travel Lighter.', description: 'Smart essentials for weekends away and longer journeys.', primary_cta_label: 'Explore Travel', primary_cta_url: '/category/luggage-bags', secondary_cta_label: '', secondary_cta_url: '', bg: '#ebe9f0', layout: 'text-left' },
+    { eyebrow: 'TRAVEL EDIT', headline: 'Pack Better. Travel Lighter.', description: 'Smart essentials for weekends away and longer journeys.', primary_cta_label: 'Explore Travel', primary_cta_url: '/category/travel', secondary_cta_label: '', secondary_cta_url: '', bg: '#ebe9f0', layout: 'text-left' },
     { eyebrow: 'BEAUTY PICKS', headline: 'Simple Additions, Better Routines', description: 'Curated beauty essentials worth making room for.', primary_cta_label: 'Explore Beauty', primary_cta_url: '/category/beauty', secondary_cta_label: '', secondary_cta_url: '', bg: '#f5eeee', layout: 'text-left' },
     { eyebrow: 'SMART LIVING', headline: 'Useful Tech Without the Noise', description: 'Practical gadgets and everyday upgrades selected with purpose.', primary_cta_label: 'Explore Tech', primary_cta_url: '/category/electronics', secondary_cta_label: '', secondary_cta_url: '', bg: '#edf0f5', layout: 'text-left' },
   ];

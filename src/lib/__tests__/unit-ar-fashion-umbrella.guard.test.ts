@@ -87,11 +87,12 @@ afterAll(() => {
   for (const p of [tmpDbPath, ...freshPaths]) { try { fs.unlinkSync(p); } catch {} }
 });
 
-/** The 16-main canon, W pasted order (1..15) + the AR umbrella at 16. */
+/** The 16 parentless rows the AS-1 migration produces, in sort_order order: the 15 plan departments in CSV file order (sorts 1..15) plus the __parked-legacy__ storage root (parentless, sort 16). The W-era 16-main canon is retired — luxury-beauty/baby/furniture/jewelry/shoes/handbags/watches/clothing/luggage-bags are drift or parked rows (never mains again); fashion's plan L2s are its children. Matches MAIN_SLUGS in unit-ad-mains-on-homepage.guard.test.ts. */
 const CANON_MAINS = [
-  'home-kitchen', 'beauty', 'luxury-beauty', 'baby', 'electronics', 'home-appliances',
-  'furniture', 'jewelry', 'shoes', 'handbags', 'watches', 'clothing',
-  'sports-fitness-outdoors', 'luggage-bags', 'lawn-garden', 'fashion',
+  'electronics', 'home-appliances', 'fashion', 'beauty', 'health-wellness',
+  'home-kitchen', 'toys-games', 'sports-fitness-outdoors', 'automotive-mobility',
+  'arts-crafts-sewing', 'tools-home-improvement-industrial', 'lawn-garden',
+  'travel', 'collectibles-art-handmade', 'party-seasonal-gifts', '__parked-legacy__',
 ];
 const COHORTS = ['men', 'women', 'girls', 'boys'];
 const COHORT_SORTS: Record<string, number> = { men: 1, women: 2, girls: 3, boys: 4 };
@@ -144,6 +145,7 @@ describe('UNIT AR — THE FASHION UMBRELLA MIGRATION (owner ruling 2026-10-03, o
     // runs on a fresh host. Writer B stays out (fixtures never run it).
     (await import('@/lib/seed-demo')).seedDemoData();
     db = new Database(tmpDbPath);
+    jest.resetModules();
     HomePage = (await import('@/app/(public)/page')).default;
     CategoryModule = await import('@/app/(public)/category/[...slug]/page');
   });
@@ -153,8 +155,14 @@ describe('UNIT AR — THE FASHION UMBRELLA MIGRATION (owner ruling 2026-10-03, o
     test('canon 16: fashion parentless at sort 16; cohorts ride sorts 1..4 under it; clothing never holds fashion', () => {
       const mains = db.prepare('SELECT slug, sort_order FROM categories WHERE parent_id IS NULL ORDER BY sort_order').all() as any[];
       expect(mains.map((m) => m.slug)).toEqual(CANON_MAINS); // BUG 1 symptom absent: no re-demote
-      expect(mains[15]).toEqual({ slug: 'fashion', sort_order: 16 });
-      const fashionId = (db.prepare("SELECT id FROM categories WHERE slug = 'fashion'").get() as any).id;
+      // The umbrella fashion is a CSV plan L1 row (parentless, index 2); the
+      // __parked-legacy__ storage root is the parentless row at sort 16.
+      expect(mains).toHaveLength(16);
+      expect(mains[15]).toEqual({ slug: '__parked-legacy__', sort_order: 16 });
+      const fashionRow = db.prepare("SELECT id, sort_order FROM categories WHERE slug = 'fashion'").get() as any;
+      if (!fashionRow) { console.error('NO FASHION ROW. all slugs:', (db.prepare('SELECT slug FROM categories ORDER BY sort_order').all() as any[]).map(r=>r.slug)); }
+      expect(fashionRow.sort_order).toBe(3); // CSV L1 order
+      const fashionId = fashionRow.id;
       for (const c of COHORTS) {
         const row = db.prepare('SELECT parent_id, sort_order FROM categories WHERE slug = ?').get(c) as any;
         expect(row.parent_id).toBe(fashionId);
@@ -448,7 +456,7 @@ describe('UNIT AR — THE FASHION UMBRELLA MIGRATION (owner ruling 2026-10-03, o
 
     afterAll(() => {
       process.env.DATABASE_PATH = tmpDbPath; // restore for anything that follows
-      try { db2.close(); } catch {}
+      try { if (db2) db2.close(); } catch {}
     });
 
     test('BUG 2 replay: a fresh boot parentless set is EXACTLY the 16 mains — no parentless cohorts, no orphan leaves', () => {

@@ -212,7 +212,7 @@ const OLD_SITEMAP_CATEGORY_URLS = [
   '/category/travel/travel-accessories',
 ];
 
-afterAll(() => { try { fs.unlinkSync(tmpDbPath); } catch {} });
+afterAll(() => { try { if (db) db.close(); } catch {} try { fs.unlinkSync(tmpDbPath); } catch {} });
 
 describe('UNIT Y', () => {
   let db: Database.Database;
@@ -242,6 +242,7 @@ describe('UNIT Y', () => {
     schema.seedHeroSlides();
     (await import('@/lib/seed-demo')).seedDemoData();
     db = new Database(tmpDbPath);
+    jest.resetModules();
     CategoryPage = (await import('@/app/(public)/category/[...slug]/page')).default;
   });
 

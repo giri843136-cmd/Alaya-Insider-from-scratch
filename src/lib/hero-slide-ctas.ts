@@ -19,7 +19,13 @@
  */
 export const HERO_SLIDE_CTA_REPOINTS: Array<{ eyebrow: string; from: string; to: string }> = [
   { eyebrow: 'HOME EDIT', from: '/category/home', to: '/category/home-kitchen' },
-  { eyebrow: 'TRAVEL EDIT', from: '/category/travel', to: '/category/luggage-bags' },
+  // UNIT AS-1 supersession BY NAME (owner master plan): the AC1 target
+  // /category/luggage-bags is drift — never resurrected. Its URL answers
+  // 308 → /category/travel/luggage-suitcases, and the O2 gate refuses the
+  // luggage-bags target outright (slide hidden). The travel home under the
+  // plan is the Luggage & Travel DEPT — prod's already-repointed rows move
+  // one more hop, target-only, same value-guarded mechanism.
+  { eyebrow: 'TRAVEL EDIT', from: '/category/luggage-bags', to: '/category/travel' },
 ];
 
 /**

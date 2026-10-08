@@ -8,6 +8,7 @@ import HeroCarousel from '@/components/public/HeroCarousel';
 import CategoryShowcase from '@/components/public/CategoryShowcase';
 import { canonicalMeta, ogMeta } from '@/lib/seo';
 import { attachPromotable, gateHeroSlides } from '@/lib/category-promotion';
+import { PARKED_ANCHOR } from '@/lib/taxonomy-v1';
 import { trendingSubtitle } from '@/lib/trending-subtitle';
 
 // TASK 7+8: home self-canonicalizes; og.url mirrors it and og.title is the full
@@ -49,8 +50,9 @@ async function getHomeData() {
   // beside the predicate, never a second one: an empty main's tile is a
   // "Coming soon" fact, never inventory.
   const allCats = db.prepare(`SELECT c.id, c.name, c.slug, c.description, c.image, c.parent_id, c.is_featured, c.sort_order FROM categories c ORDER BY c.sort_order`).all() as any[];
+  // UNIT AS-1: the parked anchor is parentless storage — never a card.
   const mainCats = allCats
-    .filter((c: any) => !c.parent_id)
+    .filter((c: any) => !c.parent_id && c.slug !== PARKED_ANCHOR)
     .sort((a: any, b: any) => (b.is_featured || 0) - (a.is_featured || 0) || a.sort_order - b.sort_order);
   const subsByParent = new Map<string, any[]>();
   allCats.filter(c => c.parent_id).forEach((s: any) => {

@@ -40,7 +40,7 @@ export async function GET() {
     FROM products p LEFT JOIN brands b ON p.brand_id = b.id WHERE p.deleted_at IS NULL ORDER BY p.click_count DESC LIMIT 10`).all();
 
   const topCategories = db.prepare(`SELECT c.name, c.slug, (SELECT COUNT(*) FROM products p WHERE p.category_id = c.id AND p.status = 'published') as product_count
-    FROM categories c WHERE c.parent_id IS NULL ORDER BY product_count DESC LIMIT 5`).all();
+    FROM categories c WHERE c.parent_id IS NULL AND c.slug != '__parked-legacy__' ORDER BY product_count DESC LIMIT 5`).all();
 
   const recentActivity = db.prepare(`SELECT al.*, u.username FROM activity_logs al LEFT JOIN users u ON al.user_id = u.id ORDER BY al.created_at DESC LIMIT 10`).all();
 
