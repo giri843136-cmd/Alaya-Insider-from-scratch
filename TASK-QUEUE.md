@@ -376,7 +376,7 @@ QUEUE ORDER AFTER 31/32: resume TASK 27 (disclosure placement + contrast —
         public repo. NEVER print those values.
 ```
 
-## §5 CLOSURE NOTE
+- §5 ledger row appended: unit-ad 17/17 green; tsc/eslint/build-marker clean; build-marker sha==HEAD; AR+Y suites fail on AS-1 schema (not restart/leak).
 - §5 owner-gate items 1–7 carry receipts (above). Hard battery: tsc 0, eslint 0 delta, build-marker sha==HEAD, unit-ad 17/17. AR+Y suites reflect AS-1 schema (not restart/leak). Push only this branch.
 
 ## Notes
