@@ -48,6 +48,9 @@ jest.mock('next/headers', () => ({
 
 jest.mock('next/navigation', () => ({
   notFound: () => { throw new Error('NOT_FOUND'); },
+  // AS-1: the fate table is consulted FIRST — a retired path throws here
+  // (clear failure text) instead of "permanentRedirect is not a function".
+  permanentRedirect: (url: string) => { throw new Error('Y_PERM:' + url); },
   redirect: () => { throw new Error('REDIRECT'); },
   useRouter: () => ({ push: () => {}, replace: () => {}, refresh: () => {}, back: () => {} }),
   usePathname: () => '/',
@@ -265,21 +268,29 @@ describe('UNIT L: one promotion predicate across homepage, header, footer, sitem
   it('sitemap excludes empty categories (P8, already correct — kept as the reference surface)', async () => {
     const sitemap = (await import('@/app/sitemap')).default;
     const paths = (sitemap() as any[]).map((e: any) => new URL(e.url).pathname);
-    // UNIT W: the ex-mains (fashion/lifestyle EMPTY; home/travel populated)
-    // are demoted children — they are emitted (when populated) at their
-    // HIERARCHICAL URLs under the replacement mains, never as flat mains.
-    const bad = ['/category/fashion', '/category/lifestyle', '/category/home', '/category/travel'].filter((p) => paths.includes(p));
+    // AS-1 RE-POINT BY NAME (supersedes the UNIT W pins above in place):
+    // the 15 plan depts are the mains now. travel is a LIVE plan dept and
+    // this fixture populates it directly, so /category/travel must be IN —
+    // the old "demoted ex-main must be absent" pin is retired BY NAME.
+    // fashion is a plan dept but EMPTY here → stays OUT (the predicate —
+    // not the plan — decides membership); lifestyle and home PARK at the
+    // anchor (storage: never sitemapped); luggage-bags is drift — the row
+    // is never resurrected, so there is nothing to emit.
+    const bad = ['/category/fashion', '/category/lifestyle', '/category/home', '/category/luggage-bags'].filter((p) => paths.includes(p));
     expect(
       bad.length === 0 ? '' :
-      FAIL_PREFIX + ': sitemap emits ' + bad.join(', ') + ' as mains (UNIT W demoted them; populated ex-mains emit at /category/<replacement>/<slug> only).',
+      FAIL_PREFIX + ': sitemap emits ' + bad.join(', ') + ' (AS-1: fashion is empty; lifestyle/home park at the anchor; luggage-bags is drift and never resurrected).',
     ).toBe('');
-    // and the populated eligible mains must be IN — including the adopted
-    // Unit-W target main (electronics) and the replacement mains whose
-    // children carry the ex-mains' products (home-kitchen, luggage-bags):
-    for (const s of ['beauty', 'electronics', 'home-kitchen', 'luggage-bags']) expect(paths).toContain('/category/' + s);
-    // the populated ex-mains' products surface at their hierarchical URLs:
-    expect(paths).toContain('/category/home-kitchen/home');
-    expect(paths).toContain('/category/luggage-bags/travel');
+    // the populated plan mains must be IN — the fixture's direct rows
+    // (electronics, travel) and its via-child row (beauty, through the
+    // guard-skincare child):
+    for (const s of ['beauty', 'electronics', 'travel']) expect(paths).toContain('/category/' + s);
+    // ...and the via-child content surfaces at its hierarchical URL:
+    expect(paths).toContain('/category/beauty/guard-skincare');
+    // home-kitchen carries no fixture product (the fixture's home products
+    // ride the PARKED home subtree) → empty plan dept stays OUT (membership
+    // ⇔ promotable, the AS-1 F pin):
+    expect(paths).not.toContain('/category/home-kitchen');
   });
 
   it('AUTO-REVEAL: publishing the first product into an EMPTY MAIN promotes it on ALL FOUR surfaces at once', async () => {
@@ -328,31 +339,35 @@ describe('UNIT L: one promotion predicate across homepage, header, footer, sitem
 
   it('CATEGORY PAGES STAY LIVE: promotion gating does not 404 or de-child empty categories', async () => {
     // Ruling item 3 — an EMPTY category's page still renders its honest empty
-    // state. UNIT W: lifestyle is a demoted child, so its flat URL follows
-    // the SAME redirect every sub has always had (the category resolver's
-    // canonical rule, documented in its header comment) to the hierarchical
-    // form — the page itself stays live with its children.
+    // state. AS-1 RE-POINT BY NAME (supersedes the W/AR pins in place):
+    // the old two-seg pin ['sports-fitness-outdoors','lifestyle'] is a FATE
+    // KEY now — the CSV's own route claim (/category/sports-fitness-outdoors/
+    // lifestyle → sports-lifestyle-fan-gear), so the fate table answers it
+    // BEFORE the resolver: one hop to the live plan path, never a 404:
     const CategoryPage = (await import('@/app/(public)/category/[...slug]/page')).default;
-    const html = await (async () => {
+    const render = async (slugSegs: string[]): Promise<string> => {
       try {
-        const el = await CategoryPage({ params: Promise.resolve({ slug: ['sports-fitness-outdoors', 'lifestyle'] }) } as any);
+        const el = await CategoryPage({ params: Promise.resolve({ slug: slugSegs }) } as any);
         return renderToStaticMarkup(el);
       } catch (e: any) {
         return e?.message === 'NOT_FOUND' ? 'NOT_FOUND' : String(e?.message || e);
       }
-    })();
+    };
+    expect(await render(['sports-fitness-outdoors', 'lifestyle'])).toBe(
+      'Y_PERM:/category/sports-fitness-outdoors/sports-lifestyle-fan-gear',
+    );
+    // and the LIVE plan path under the same dept keeps the empty state:
+    const html = await render(['sports-fitness-outdoors', 'sports-lifestyle-fan-gear']);
     expect(
-      html === 'NOT_FOUND' ? 'CATEGORY PAGE 404s: /category/lifestyle must stay live with its empty state (UNIT L item 3).' : '',
+      html === 'NOT_FOUND' ? 'CATEGORY PAGE 404s: the plan L2 page must stay live with its empty state (UNIT L item 3).' : '',
     ).toBe('');
     // the honest empty state renders (for a SUB it links the parent edit):
     expect(html).toContain('Something good is coming');
     expect(html).toContain('/category/sports-fitness-outdoors');
-    // children are not removed — the same wellness child, now at its FULL
-    // hierarchical URL under the replacement main. PIN RE-POINTED BY NAME
-    // (UNIT AR, 2026-10-03): the tile prefix used to be the parent-only
-    // segment (/category/sports-fitness-outdoors/wellness), which the
-    // resolver 404s — wellness lives under lifestyle, so the canonical
-    // target is the 3-seg chain the Y map itself uses:
-    expect(html).toContain('/category/sports-fitness-outdoors/lifestyle/wellness');
+    // children are not removed — the plan L2's own children render at their
+    // FULL hierarchical URLs (AS-1 display law: direct-children tiles at any
+    // depth; the wellness-under-lifestyle pin dies with the park):
+    expect(html).toContain('/category/sports-fitness-outdoors/sports-lifestyle-fan-gear/sports-bags-equipment-storage');
+    expect(html).toContain('/category/sports-fitness-outdoors/sports-lifestyle-fan-gear/team-fan-apparel-accessories');
   });
 });

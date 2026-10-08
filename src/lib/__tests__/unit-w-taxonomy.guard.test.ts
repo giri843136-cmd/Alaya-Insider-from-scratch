@@ -48,22 +48,30 @@ jest.mock('uuid', () => ({
   v4: () => `w-${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`,
 }));
 
+// SUPERSEDED IN PLACE BY NAME (UNIT AS-1, owner master plan, 2026-10-03):
+// the W pasted list is no longer the target canon — the owner's master-plan
+// CSV (seeds/alaya-taxonomy-v1.csv) is, and its 15 L1 departments ARE the
+// target. Labels are the CSV department names (the AS-1 label law: plan
+// labels win over the old row's), sorts 1..15 in CSV file order. The drift
+// rows of the W list (luxury-beauty, luggage-bags, baby, furniture, jewelry,
+// shoes, handbags, watches, clothing) are never created by the adoption —
+// they exist only where legacy already put them, parked at the anchor.
 const TARGET: Array<{ name: string; slug: string }> = [
-  { name: 'Home & Kitchen', slug: 'home-kitchen' },
-  { name: 'Beauty', slug: 'beauty' },
-  { name: 'Luxury Beauty', slug: 'luxury-beauty' },
-  { name: 'Baby', slug: 'baby' },
-  { name: 'Electronics', slug: 'electronics' },
-  { name: 'Home Appliances', slug: 'home-appliances' },
-  { name: 'Furniture', slug: 'furniture' },
-  { name: 'Jewelry', slug: 'jewelry' },
-  { name: 'Shoes', slug: 'shoes' },
-  { name: 'Handbags', slug: 'handbags' },
-  { name: 'Watches', slug: 'watches' },
-  { name: 'Clothing', slug: 'clothing' },
-  { name: 'Sports, Fitness & Outdoors', slug: 'sports-fitness-outdoors' },
-  { name: 'Luggage & Bags', slug: 'luggage-bags' },
-  { name: 'Lawn & Garden', slug: 'lawn-garden' },
+  { name: 'Electronics & Computing', slug: 'electronics' },
+  { name: 'Appliances & Climate', slug: 'home-appliances' },
+  { name: 'Fashion & Apparel', slug: 'fashion' },
+  { name: 'Beauty & Personal Care', slug: 'beauty' },
+  { name: 'Health & Wellness', slug: 'health-wellness' },
+  { name: 'Home, Furniture & Kitchen', slug: 'home-kitchen' },
+  { name: 'Toys & Games', slug: 'toys-games' },
+  { name: 'Sports & Outdoors', slug: 'sports-fitness-outdoors' },
+  { name: 'Automotive & Mobility', slug: 'automotive-mobility' },
+  { name: 'Arts, Crafts & Sewing', slug: 'arts-crafts-sewing' },
+  { name: 'Tools, Home Improvement & Industrial', slug: 'tools-home-improvement-industrial' },
+  { name: 'Garden, Patio & Outdoor Living', slug: 'lawn-garden' },
+  { name: 'Luggage & Travel', slug: 'travel' },
+  { name: 'Collectibles, Art & Handmade', slug: 'collectibles-art-handmade' },
+  { name: 'Party, Seasonal & Gifts', slug: 'party-seasonal-gifts' },
 ];
 
 // The owner's demotion list + content-based landings (ruled, not invented).
@@ -83,8 +91,10 @@ const RETIRED_MAINS: Array<{ slug: string; parent: string }> = [
 ];
 
 // "Existing 40 children aren't touched in THIS unit unless they directly
-// conflict with a chosen main (in which case based on content where they
-// land)" — the conflict set, with the content basis named per row:
+// conflict with a chosen main" — the W-era conflict set, RETAINED HERE FOR
+// THE RECORD. SUPERSEDED BY NAME (UNIT AS-1): the conflicts below resolve
+// by the master plan instead (plan slot / parked / chain intact) — the
+// post-AS-1 fates are pinned in the test bodies.
 const CONFLICT_SUBS: Array<{ slug: string; parent: string; basis: string }> = [
   { slug: 'skincare', parent: 'luxury-beauty', basis: 'Beauty & Luxury spine' },
   { slug: 'headphones', parent: 'electronics', basis: 'the Electronics main stays' },
@@ -181,8 +191,13 @@ function snapshot(db: Database.Database) {
 afterAll(() => { try { fs.unlinkSync(tmpDbPath); } catch {} });
 
 describe('UNIT W — the 15-entry target list, as targets', () => {
-  test('the target list is 15 entries (the owner pasted 15; the "16" is reported)', () => {
+  test('the target list is 15 entries (W pasted 15; AS-1 plan depts = 15; both counted and reported)', () => {
     expect(TARGET).toHaveLength(15);
+  });
+
+  test('the W-era RETIRED_MAINS / CONFLICT_SUBS lists stand as record only (AS-1 supersedes their fates by name)', () => {
+    expect(RETIRED_MAINS).toHaveLength(3);
+    expect(CONFLICT_SUBS).toHaveLength(7);
   });
 });
 
@@ -218,19 +233,26 @@ describe('UNIT W — reconciliation on a PROD-SHAPED database', () => {
     expect((db.prepare(`SELECT name FROM categories WHERE slug = 'bags'`).get() as any).name).toBe('Bags & Handbags');
   });
 
-  test('the THREE retired mains demote under their replacements (rows kept, names kept); fashion is a main again (AR)', () => {
+  test('AS-1 fates: the legacy mains park or adopt — no step ever re-demotes an adopted node', () => {
     const idOf = (slug: string) => (db.prepare(`SELECT id FROM categories WHERE slug = ?`).get(slug) as any).id;
-    for (const r of RETIRED_MAINS) {
-      const row = db.prepare(`SELECT parent_id, name FROM categories WHERE slug = ?`).get(r.slug) as any;
-      expect(row.parent_id).toBe(idOf(r.parent));
-      expect(row.name).toBe(r.slug.charAt(0).toUpperCase() + r.slug.slice(1));
-    }
-    // UNIT AR (supersession pinned BY NAME): fashion no longer demotes —
-    // the umbrella row is parentless at sort 16, name never rewritten.
+    const anchorId = idOf('__parked-legacy__');
+    // home + lifestyle are legacy mains: they park at the anchor (row, name kept)
+    const home = db.prepare(`SELECT parent_id, name FROM categories WHERE slug = 'home'`).get() as any;
+    expect(home.parent_id).toBe(anchorId);
+    expect(home.name).toBe('Home');
+    const lifestyle = db.prepare(`SELECT parent_id, name FROM categories WHERE slug = 'lifestyle'`).get() as any;
+    expect(lifestyle.parent_id).toBe(anchorId);
+    expect(lifestyle.name).toBe('Lifestyle');
+    // travel IS plan dept 13: parentless, label adopted FROM the CSV
+    const travel = db.prepare(`SELECT parent_id, name, sort_order FROM categories WHERE slug = 'travel'`).get() as any;
+    expect(travel.parent_id).toBeNull();
+    expect(travel.name).toBe('Luggage & Travel');
+    expect(travel.sort_order).toBe(13);
+    // fashion IS plan dept 3: parentless, CSV label, never re-demoted
     const fashion = db.prepare(`SELECT parent_id, name, sort_order FROM categories WHERE slug = 'fashion'`).get() as any;
     expect(fashion.parent_id).toBeNull();
-    expect(fashion.name).toBe('Fashion');
-    expect(fashion.sort_order).toBe(16);
+    expect(fashion.name).toBe('Fashion & Apparel');
+    expect(fashion.sort_order).toBe(3);
   });
 
   test('Beauty and Electronics stay mains: no duplicate target row was minted over them', () => {
@@ -240,34 +262,44 @@ describe('UNIT W — reconciliation on a PROD-SHAPED database', () => {
     expect(countE.c).toBe(1);
   });
 
-  test('Furniture is promoted to main (its old parent row survives untouched)', () => {
-    const row = db.prepare(`SELECT parent_id FROM categories WHERE slug = 'furniture'`).get() as any;
-    expect(row.parent_id).toBeNull();
-  });
-
-  test('conflicting subs re-parent by content; every other child is untouched', () => {
+  test('Furniture rides the legacy home chain (never a main under the plan; parked with its subtree)', () => {
     const idOf = (slug: string) => (db.prepare(`SELECT id FROM categories WHERE slug = ?`).get(slug) as any).id;
-    for (const c of CONFLICT_SUBS) {
-      const row = db.prepare(`SELECT parent_id FROM categories WHERE slug = ?`).get(c.slug) as any;
-      expect(row.parent_id).toBe(idOf(c.parent));
+    const row = db.prepare(`SELECT parent_id FROM categories WHERE slug = 'furniture'`).get() as any;
+    expect(row.parent_id).toBe(idOf('home')); // home parks at the anchor; furniture rides its chain
+  });
+
+  test('AS-1 fates for the old conflict set: plan slots win, the rest park, chains intact', () => {
+    const idOf = (slug: string) => (db.prepare(`SELECT id FROM categories WHERE slug = ?`).get(slug) as any).id;
+    const anchorId = idOf('__parked-legacy__');
+    // skincare is a plan L2: its slot is under beauty (the plan wins over the old content landing)
+    expect((db.prepare(`SELECT parent_id FROM categories WHERE slug = 'skincare'`).get() as any).parent_id).toBe(idOf('beauty'));
+    // the rest are legacy rows: parked at the anchor (rows and names kept)
+    for (const slug of ['headphones', 'phone-accessories', 'wearables', 'travel-tech', 'bags']) {
+      expect((db.prepare(`SELECT parent_id FROM categories WHERE slug = ?`).get(slug) as any).parent_id).toBe(anchorId);
     }
-    // untouched children keep their parents (shoes is NOT here: the owner's
-    // list promotes it to a main — the Shoes & Handbags split's other half):
-    const untouched: Array<[string, string]> = [
-      ['dresses', 'fashion'], ['workwear', 'fashion'], ['bedroom', 'home'], ['lighting', 'home'],
-      ['makeup', 'beauty'], ['fragrance', 'beauty'], ['computers', 'electronics'], ['audio', 'electronics'],
-      ['luggage', 'travel'], ['carry-on', 'travel'], ['gifts', 'lifestyle'], ['outdoor-living', 'lifestyle'],
+    // fitness keeps its chain: lifestyle's child — lifestyle parks, the row is never re-parented
+    expect((db.prepare(`SELECT parent_id FROM categories WHERE slug = 'fitness'`).get() as any).parent_id).toBe(idOf('lifestyle'));
+    // children of LEGACY parents keep those parents (chains intact under parked roots);
+    // children of PLAN parents park at the anchor; plan slots adopt in place.
+    const chains: Array<[string, string]> = [
+      ['bedroom', 'home'], ['lighting', 'home'], ['gifts', 'lifestyle'], ['outdoor-living', 'lifestyle'], ['fitness', 'lifestyle'],
     ];
-    for (const [slug, parent] of untouched) {
-      const row = db.prepare(`SELECT parent_id FROM categories WHERE slug = ?`).get(slug) as any;
-      expect(row.parent_id).toBe(idOf(parent));
+    for (const [slug, parent] of chains) {
+      expect((db.prepare(`SELECT parent_id FROM categories WHERE slug = ?`).get(slug) as any).parent_id).toBe(idOf(parent));
+    }
+    for (const slug of ['dresses', 'workwear', 'computers', 'audio', 'luggage', 'carry-on', 'body-care', 'beauty-wellness']) {
+      expect((db.prepare(`SELECT parent_id FROM categories WHERE slug = ?`).get(slug) as any).parent_id).toBe(anchorId);
+    }
+    // plan slots for the old beauty children that ARE plan nodes
+    for (const slug of ['makeup', 'haircare', 'fragrance', 'beauty-tools']) {
+      expect((db.prepare(`SELECT parent_id FROM categories WHERE slug = ?`).get(slug) as any).parent_id).toBe(idOf('beauty'));
     }
   });
 
-  test('Bags & Handbags sub lands UNDER the new Handbags main (name conflict, content-based); the row survives', () => {
+  test('Bags & Handbags parks at the anchor (row and display name survive; Handbags is not a plan node)', () => {
     const idOf = (slug: string) => (db.prepare(`SELECT id FROM categories WHERE slug = ?`).get(slug) as any).id;
     const row = db.prepare(`SELECT parent_id, name FROM categories WHERE slug = 'bags'`).get() as any;
-    expect(row.parent_id).toBe(idOf('handbags'));
+    expect(row.parent_id).toBe(idOf('__parked-legacy__'));
     expect(row.name).toBe('Bags & Handbags'); // display name never rewritten
   });
 

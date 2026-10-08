@@ -1,169 +1,268 @@
 /**
- * UNIT Y - THE 301 DEBT MAP (owner rulings, 2026-09-28).
+ * UNIT AS-1 — THE STATIC FATE TABLE (owner master plan, 2026-10-03),
+ * superseding the UNIT Y 301 debt map IN PLACE (the Y mechanism stands:
+ * one hand-audited table, permanent 308, every entry resolving in EXACTLY
+ * ONE hop to a live plan target; chains forbidden by construction and
+ * verified by test; the catch-all consults this map FIRST and NEVER invents
+ * a redirect for an unknown slug).
  *
- * ONE hand-audited redirect table for the legacy category URLs the public
- * web has seen. Permanent (308). Each entry resolves in EXACTLY ONE hop to
- * a live target - chains are forbidden by construction and verified by test
- * (unit-y-redirects.guard.test.ts: no target is itself a map key or an
- * ex-main flat URL). The catch-all consults this map BEFORE the flat-307
- * canonical rule and NEVER invents a redirect for an unknown slug - a URL
- * not in this map gets the standard dead-end behavior.
+ * THE AS-1 FATE RULES (owner order):
+ *   (0) NAMED ROUTES WIN — the44 CSV route claims (current_site_route →
+ *       suggested_url_path) ride in as generated data from
+ *       src/lib/taxonomy-v1.ts (TAXONOMY_FATES): the owner's master plan
+ *       names the exact plan node each legacy route maps to. Rows whose
+ *       route equals the suggested path PRESERVE the URL (no key — the page
+ *       stays a live 200); the health-wellness row's "Do not merge or
+ *       redirect automatically" is honoured: /category/beauty/beauty-wellness
+ *       keeps the honest dead-end until the owner's canonical review.
+ *   (1) FLAT TWINS — every nested named route gains its flat twin
+ *       (/category/<child> → the same target) when the child is NOT a plan
+ *       node; a plan node's flat form keeps the resolver's 307 root-walk
+ *       (Y law: never a table key).
+ *   (2) UNNAMED PARKED SLUGS → their MAPPED L2 HOME (class basis named per
+ *       row below): the legacy demo tree, the 190 cohort vibe rows (flat +
+ *       their legacy nested /category/<cohort>/<vibe> paths), and the W-era
+ *       subtree URLs prod actually served.
+ *   (3) DRIFT / RETIRED MAINS map by content to their class home
+ *       (luxury-beauty → beauty's home, luggage-bags → travel's home …);
+ *       rows that never existed get no key (no guessed redirects).
  *
- * ENUMERATION (Y1): a URL is mapped ONLY if the old tree emitted it as a
- * working page AND it dies when the W tree deploys:
- *   (a1) two-segment URLs under a demoted main (home/*, travel/*, fashion/*,
- *        lifestyle/*) - the old sitemap carried four of these;
- *   (a2) beauty/skincare - its child re-parented to luxury-beauty;
- *   (b)  grandchild FLAT URLs - they 307 into the dead set today;
- *   (c)  the four demoted flat mains - 307 today, permanent 308 under Y.
- * NEVER mapped: beauty/* and electronics/* two-segment URLs (parents stayed
- * mains - those URLs do not change), flat subs whose direct parent survives
- * (makeup, haircare, body-care, fragrance, beauty-tools, beauty-wellness,
- * skincare, bags, travel-tech, fitness, shoes, furniture - their 307 lands
- * on a live target), and unknown slugs (no guessed redirects).
+ * NO PLAN PATH IS EVER A KEY (the URL is a live 200 — keying it would
+ * 308 a live page), NO TARGET IS EVER A KEY (no chains), NO SELF-POINTS,
+ * unique keys across all three exported sets — all four properties are
+ * re-proven by the AS-1 guard suite over the full table.
  *
- * TARGETS: the W-tree canonical path of the same category - for promoted
- * rows (furniture, shoes) and re-parented rows (bags) the target is the
- * SHORTER new main path; every target exists in the post-W tree and renders
- * (populated pages or the honest empty state - both are live 200s).
- *
- * PLAIN DATA, NO DEPENDENCIES: importable from anywhere (route handlers,
- * middleware, scripts) without pulling the DB into the module graph.
+ * PLAIN DATA, NO DB: importable from anywhere (route handlers, scripts)
+ * without pulling the database into the module graph. Dependencies are the
+ * two generated/verbatim data modules only (taxonomy-v1, fashion-taxonomy).
  */
-export const CATEGORY_REDIRECTS: Array<[string, string]> = [
-  // (a1) home/*
-  ['/category/home/kitchen', '/category/home-kitchen/home/kitchen'],
-  ['/category/home/bedroom', '/category/home-kitchen/home/bedroom'],
-  ['/category/home/decor', '/category/home-kitchen/home/decor'],
-  ['/category/home/lighting', '/category/home-kitchen/home/lighting'],
-  ['/category/home/living-room', '/category/home-kitchen/home/living-room'],
-  ['/category/home/organization', '/category/home-kitchen/home/organization'],
-  ['/category/home/furniture', '/category/furniture'],
-  // (a1) travel/*
-  ['/category/travel/luggage', '/category/luggage-bags/travel/luggage'],
-  ['/category/travel/carry-on', '/category/luggage-bags/travel/carry-on'],
-  ['/category/travel/travel-bags', '/category/luggage-bags/travel/travel-bags'],
-  ['/category/travel/travel-accessories', '/category/luggage-bags/travel/travel-accessories'],
-  ['/category/travel/packing', '/category/luggage-bags/travel/packing'],
-  // travel-tech was re-parented DIRECTLY under luggage-bags by W (like fitness
-  // under sports-fitness-outdoors) - its canonical path is TWO segments:
-  ['/category/travel/travel-tech', '/category/luggage-bags/travel-tech'],
-  ['/category/travel/weekend-essentials', '/category/luggage-bags/travel/weekend-essentials'],
-  // (a1) fashion/* - shoes promoted to a main, bags re-parented under handbags.
-  // DEFECT #1 (owner veto, 2026-09-28): fashion belongs under CLOTHING, not
-  // home-kitchen — every fashion-class target below retargeted to the
-  // clothing path (supersedes the Y-era home-kitchen/fashion/* targets).
-  // SUPERSEDED TARGETS — RETIRED BY REMOVAL, NAMED (UNIT AR, 2026-10-03):
-  // the umbrella migration promotes fashion back to a main WITH its sub
-  // rows, so /category/fashion/(dresses|tops|co-ords|workwear|accessories)
-  // are LIVE canonical pages again — a map entry would self-point (a
-  // chain, the very defect the no-chain law bans) and 308 a URL that now
-  // answers 200. Those five keys are GONE; only the two rows that
-  // genuinely live elsewhere keep their entries — shoes (its own main)
-  // and bags (under handbags), untouched by the migration.
-  ['/category/fashion/shoes', '/category/shoes'],
-  ['/category/fashion/bags', '/category/handbags/bags'],
-  // (a2) beauty/skincare - the ONE beauty child that re-parented
-  ['/category/beauty/skincare', '/category/luxury-beauty/skincare'],
-  // (a1) lifestyle/* - fitness re-parented directly under the replacement
-  ['/category/lifestyle/lifestyle-wellness', '/category/sports-fitness-outdoors/lifestyle/lifestyle-wellness'],
-  ['/category/lifestyle/fitness', '/category/sports-fitness-outdoors/fitness'],
-  ['/category/lifestyle/everyday-essentials', '/category/sports-fitness-outdoors/lifestyle/everyday-essentials'],
-  ['/category/lifestyle/desk-office', '/category/sports-fitness-outdoors/lifestyle/desk-office'],
-  ['/category/lifestyle/gifts', '/category/sports-fitness-outdoors/lifestyle/gifts'],
-  ['/category/lifestyle/self-care', '/category/sports-fitness-outdoors/lifestyle/self-care'],
-  ['/category/lifestyle/outdoor-living', '/category/sports-fitness-outdoors/lifestyle/outdoor-living'],
-  // (b) grandchild flat URLs - 307 into the dead set today
-  ['/category/kitchen', '/category/home-kitchen/home/kitchen'],
-  ['/category/bedroom', '/category/home-kitchen/home/bedroom'],
-  ['/category/decor', '/category/home-kitchen/home/decor'],
-  ['/category/lighting', '/category/home-kitchen/home/lighting'],
-  ['/category/living-room', '/category/home-kitchen/home/living-room'],
-  ['/category/organization', '/category/home-kitchen/home/organization'],
-  ['/category/dresses', '/category/fashion/dresses'],
-  ['/category/tops', '/category/fashion/tops'],
-  ['/category/co-ords', '/category/fashion/co-ords'],
-  ['/category/workwear', '/category/fashion/workwear'],
-  ['/category/accessories', '/category/fashion/accessories'],
-  ['/category/luggage', '/category/luggage-bags/travel/luggage'],
-  ['/category/carry-on', '/category/luggage-bags/travel/carry-on'],
-  ['/category/travel-bags', '/category/luggage-bags/travel/travel-bags'],
-  ['/category/travel-accessories', '/category/luggage-bags/travel/travel-accessories'],
-  ['/category/packing', '/category/luggage-bags/travel/packing'],
-  ['/category/weekend-essentials', '/category/luggage-bags/travel/weekend-essentials'],
-  ['/category/travel-tech', '/category/luggage-bags/travel-tech'],
-  ['/category/lifestyle-wellness', '/category/sports-fitness-outdoors/lifestyle/lifestyle-wellness'],
-  ['/category/fitness', '/category/sports-fitness-outdoors/fitness'],
-  ['/category/everyday-essentials', '/category/sports-fitness-outdoors/lifestyle/everyday-essentials'],
-  ['/category/desk-office', '/category/sports-fitness-outdoors/lifestyle/desk-office'],
-  ['/category/gifts', '/category/sports-fitness-outdoors/lifestyle/gifts'],
-  ['/category/self-care', '/category/sports-fitness-outdoors/lifestyle/self-care'],
-  ['/category/outdoor-living', '/category/sports-fitness-outdoors/lifestyle/outdoor-living'],
-  // (c) the four demoted flat mains (307 today, permanent 308 under Y).
-  // UNIT AR: fashion's (c) entry is RETIRED BY REMOVAL — /category/fashion
-  // is the new umbrella MAIN (a live 200 page; the catch-all must reach the
-  // resolver for it, never a redirect). home/travel/lifestyle entries are
-  // untouched.
-  ['/category/home', '/category/home-kitchen/home'],
-  ['/category/travel', '/category/luggage-bags/travel'],
-  ['/category/lifestyle', '/category/sports-fitness-outdoors/lifestyle'],
+import { TAXONOMY_V1, TAXONOMY_FATES } from './taxonomy-v1';
+import { FASHION_CHILDREN } from './fashion-taxonomy';
 
-  // UNIT AR (owner ruling 2026-10-03, option B) — THE FLAT COHORT 301s.
-  // The AP-1 cohort mains (men/women/girls/boys) become the fashion
-  // umbrella's children; the owner rules their flat URLs permanent-redirect
-  // to the hierarchical forms. Entries appended AFTER the (c) block so the
-  // lookup priority is explicit; plain data, one hop, live 200 targets —
-  // the same rules the Y suite audits. The leaves' URLs do not move (they
-  // resolve by global slug before AND after the reparent — zero entries
-  // needed, and none invented).
-  ['/category/men', '/category/fashion/men'],
-  ['/category/women', '/category/fashion/women'],
-  ['/category/girls', '/category/fashion/girls'],
-  ['/category/boys', '/category/fashion/boys'],
+const planSlugs = new Set(TAXONOMY_V1.map((n) => n.slug));
+
+/* ── The class homes (each basis named; all live plan paths) ─────────── */
+/** fashion's first L2 by plan sort — the women's-class home. */
+const WOMEN_HOME = '/category/fashion/women-s-wardrobe';
+const MEN_HOME = '/category/fashion/men-s-wardrobe';
+/** the cohort flat fates the CSV itself names (Q2: their plan homes). */
+const GIRLS_FATE = '/category/fashion/girls-boys-clothing/girls-clothing';
+const BOYS_FATE = '/category/fashion/girls-boys-clothing/boys-clothing';
+/** home-kitchen's first L2 — every demo "home" URL lands here (D-pinned). */
+const HOME_HOME = '/category/home-kitchen/home-decor';
+/** the retired lifestyle class → sports' lifestyle L2. */
+const LIFESTYLE_HOME = '/category/sports-fitness-outdoors/sports-lifestyle-fan-gear';
+const FITNESS_HOME = '/category/sports-fitness-outdoors/fitness-training';
+/** travel's first L2 — the retired luggage-bags class lands here. */
+const TRAVEL_HOME = '/category/travel/luggage-suitcases';
+const TRAVEL_TECH_HOME = '/category/travel/travel-tech-security';
+const TRAVEL_BAGS_HOME = '/category/travel/travel-bags-backpacks';
+const FOOTWEAR_HOME = '/category/fashion/footwear';
+const JEWELLERY_HOME = '/category/fashion/jewellery-watches';
+const HANDBAGS_CHILD = '/category/fashion/handbags-leather-goods/handbags-shoulder-bags';
+const SKINCARE_HOME = '/category/beauty/skincare';
+const FURNITURE_HOME = '/category/home-kitchen/furniture-by-room';
+const FASHION_HOME = '/category/fashion';
+const BABY_HOME = '/category/fashion/baby-little-ones';
+
+/**
+ * The hand-audited remainder. Basis named per class:
+ * - home class: the legacy demo main home/* and its flat twins — home-decor
+ *   is home-kitchen's first L2 (the parent-mapped home; D-pinned for
+ *   /category/home, /category/home/kitchen and /category/kitchen).
+ * - furniture: content — furniture-by-room is the plan node the CSV maps
+ *   the legacy /category/furniture route to.
+ * - travel class: travel-tech has no CSV route claim (it re-parented in W);
+ *   content → travel-tech-security (D-pinned).
+ * - luggage-bags class: the W-era URLs prod served (the old Y TARGETS —
+ *   retargeted here, one hop, live plan targets).
+ * - lifestyle class: the Y-era keys, retargeted — the retired lifestyle
+ *   main's children land on its class home; fitness lands on
+ *   fitness-training by content (D-pinned).
+ * - fashion class leftovers: shoes → footwear, bags → handbags-shoulder-bags
+ *   (the old Y targets were retired mains that no longer exist), workwear →
+ *   the women's home (content), plus the class flats.
+ * - drift mains: luxury-beauty and luggage-bags are never resurrected;
+ *   their URLs map by content to their class homes (D-pinned for
+ *   /category/luggage-bags).
+ * - clothing / baby: the class roots the CSV prose names
+ *   ("related legacy root: /category/clothing") and the baby-fold fate
+ *   (D-pinned: /category/clothing → /category/fashion,
+ *   /category/baby → /category/fashion/baby-little-ones).
+ */
+const HAND_FATES: Array<[string, string]> = [
+  // home class (legacy demo tree + W-era home-kitchen/home/* targets)
+  ['/category/home/kitchen', HOME_HOME],
+  ['/category/home/bedroom', HOME_HOME],
+  ['/category/home/decor', HOME_HOME],
+  ['/category/home/lighting', HOME_HOME],
+  ['/category/home/living-room', HOME_HOME],
+  ['/category/home/organization', HOME_HOME],
+  ['/category/home/furniture', FURNITURE_HOME],
+  ['/category/home-kitchen/home/kitchen', HOME_HOME],
+  ['/category/home-kitchen/home/bedroom', HOME_HOME],
+  ['/category/home-kitchen/home/decor', HOME_HOME],
+  ['/category/home-kitchen/home/lighting', HOME_HOME],
+  ['/category/home-kitchen/home/living-room', HOME_HOME],
+  ['/category/home-kitchen/home/organization', HOME_HOME],
+  ['/category/home-kitchen/home/furniture', FURNITURE_HOME],
+  ['/category/kitchen', HOME_HOME],
+  ['/category/bedroom', HOME_HOME],
+  ['/category/decor', HOME_HOME],
+  ['/category/lighting', HOME_HOME],
+  ['/category/living-room', HOME_HOME],
+  ['/category/organization', HOME_HOME],
+  ['/category/furniture', FURNITURE_HOME], // flat twin of the CSV claim, kept here with its siblings
+  // travel class (travel-tech has no CSV route claim)
+  ['/category/travel/travel-tech', TRAVEL_TECH_HOME],
+  ['/category/travel-tech', TRAVEL_TECH_HOME],
+  // the retired luggage-bags class (W-era URLs prod served) + its flat
+  ['/category/luggage-bags', TRAVEL_HOME],
+  ['/category/luggage-bags/travel', TRAVEL_HOME],
+  ['/category/luggage-bags/travel/luggage', TRAVEL_HOME],
+  ['/category/luggage-bags/travel/carry-on', '/category/travel/luggage-suitcases/carry-on-personal-item-bags'],
+  ['/category/luggage-bags/travel/travel-bags', TRAVEL_BAGS_HOME],
+  ['/category/luggage-bags/travel/travel-accessories', '/category/travel/travel-accessories-comfort'],
+  ['/category/luggage-bags/travel/packing', '/category/travel/packing-organisation'],
+  ['/category/luggage-bags/travel/travel-tech', TRAVEL_TECH_HOME],
+  ['/category/luggage-bags/travel/weekend-essentials', '/category/travel/weekend-work-trips'],
+  // the retired lifestyle class (Y keys retargeted in place)
+  ['/category/lifestyle', LIFESTYLE_HOME],
+  ['/category/lifestyle/lifestyle-wellness', LIFESTYLE_HOME],
+  ['/category/lifestyle/everyday-essentials', LIFESTYLE_HOME],
+  ['/category/lifestyle/desk-office', LIFESTYLE_HOME],
+  ['/category/lifestyle/gifts', LIFESTYLE_HOME],
+  ['/category/lifestyle/self-care', LIFESTYLE_HOME],
+  ['/category/lifestyle/outdoor-living', LIFESTYLE_HOME],
+  ['/category/lifestyle/fitness', FITNESS_HOME],
+  ['/category/lifestyle-wellness', LIFESTYLE_HOME],
+  ['/category/everyday-essentials', LIFESTYLE_HOME],
+  ['/category/desk-office', LIFESTYLE_HOME],
+  ['/category/gifts', LIFESTYLE_HOME],
+  ['/category/self-care', LIFESTYLE_HOME],
+  ['/category/outdoor-living', LIFESTYLE_HOME],
+  ['/category/fitness', FITNESS_HOME],
+  // the W-era sports/lifestyle subtree targets (old Y targets, retargeted)
+  ['/category/sports-fitness-outdoors/lifestyle/lifestyle-wellness', LIFESTYLE_HOME],
+  ['/category/sports-fitness-outdoors/lifestyle/everyday-essentials', LIFESTYLE_HOME],
+  ['/category/sports-fitness-outdoors/lifestyle/desk-office', LIFESTYLE_HOME],
+  ['/category/sports-fitness-outdoors/lifestyle/gifts', LIFESTYLE_HOME],
+  ['/category/sports-fitness-outdoors/lifestyle/self-care', LIFESTYLE_HOME],
+  ['/category/sports-fitness-outdoors/lifestyle/outdoor-living', LIFESTYLE_HOME],
+  // fashion class leftovers (old Y targets retired the promoted mains)
+  ['/category/fashion/shoes', FOOTWEAR_HOME],
+  ['/category/fashion/bags', HANDBAGS_CHILD],
+  ['/category/fashion/workwear', WOMEN_HOME],
+  ['/category/workwear', WOMEN_HOME],
+  ['/category/shoes', FOOTWEAR_HOME],
+  ['/category/bags', HANDBAGS_CHILD],
+  ['/category/jewelry', JEWELLERY_HOME],
+  ['/category/watches', JEWELLERY_HOME],
+  // class roots (the CSV prose + the baby-fold)
+  ['/category/clothing', FASHION_HOME],
+  ['/category/baby', BABY_HOME],
+  // drift mains: never resurrected, mapped by content to their class homes
+  ['/category/luxury-beauty', SKINCARE_HOME],
+  ['/category/luxury-beauty/skincare', SKINCARE_HOME],
 ];
+
+/**
+ * FLAT TWINS (fate rule 1): every nested CSV route claim gains its flat
+ * twin — unless the child is a plan node (its flat form is live and keeps
+ * the resolver's 307 root-walk; a plan node's path may never be a key).
+ */
+const FLAT_TWINS: Array<[string, string]> = TAXONOMY_FATES.flatMap(([key, target]) => {
+  const segs = key.split('/');
+  if (segs.length !== 4) return []; // only /category/<parent>/<child>
+  const child = segs[3];
+  if (planSlugs.has(child)) return []; // live node: flat form 307s canonically
+  return [['/category/' + child, target]];
+});
+
+/**
+ * COHORT VIBE FATES (fate rule 2): the190 AP-1 cohort children that are NOT
+ * plan nodes park with their cohorts — their flat AND legacy nested
+ * (/category/<cohort>/<vibe>) URLs answer one hop to the cohort's plan L2
+ * home (D-pinned for /category/women/night-out-dresses and its flat twin).
+ * The three plan slugs among them (shirts-button-ups, jackets-coats,
+ * wallets-card-cases) are skipped: their URLs are live plan paths' flat
+ * forms and keep the 307 root-walk.
+ */
+const COHORT_HOME: Record<string, string> = { men: MEN_HOME, women: WOMEN_HOME, girls: GIRLS_FATE, boys: BOYS_FATE };
+const VIBE_FATES: Array<[string, string]> = FASHION_CHILDREN.filter((c) => !planSlugs.has(c.slug) && COHORT_HOME[c.parent]).flatMap((c) => [
+  [`/category/${c.slug}`, COHORT_HOME[c.parent]],
+  [`/category/${c.parent}/${c.slug}`, COHORT_HOME[c.parent]],
+] as Array<[string, string]>);
+
+/**
+ * The baby-fold's legacy nested URLs (fate rule 2): /category/baby/<child>
+ * was a live depth-2 page while baby was a main (AP-1 era); the fold kills
+ * it, so each answers one hop to the extension node. The children's FLAT
+ * forms keep the resolver's 307 root-walk (their chain ends at fashion —
+ * never parked, never a key).
+ */
+const BABY_FATES: Array<[string, string]> = FASHION_CHILDREN.filter((c) => c.parent === 'baby' && !planSlugs.has(c.slug)).map((c) => [
+  `/category/baby/${c.slug}`,
+  BABY_HOME,
+]);
+
+/** First occurrence wins: the CSV's named routes precede every derived class. */
+const dedupe = (...groups: Array<Array<[string, string]>>): Array<[string, string]> => {
+  const seen = new Set<string>();
+  const out: Array<[string, string]> = [];
+  for (const group of groups) {
+    for (const pair of group) {
+      if (seen.has(pair[0])) continue;
+      seen.add(pair[0]);
+      out.push(pair);
+    }
+  }
+  return out;
+};
+
+export const CATEGORY_REDIRECTS: Array<[string, string]> = dedupe(
+  TAXONOMY_FATES,
+  FLAT_TWINS,
+  HAND_FATES,
+  BABY_FATES,
+  VIBE_FATES,
+);
 
 /**
  * DEFECT #1 — RELOCATION 308s (owner veto, 2026-09-28). The W demotion put
  * fashion under home-kitchen and the defect-era URL class
  * /category/home-kitchen/fashion(/sub) rendered 200 on prod — the owner
- * MEASURED /category/home-kitchen/fashion live at 37b20e5. After the
- * re-parenting that class would die without entries of its own, so the
- * relocation set is appended to the one audited table: the URLs the web has
- * actually seen answer 308 in EXACTLY ONE hop to the corrected clothing
- * paths. Same rules as the main table: plain data, 308, live 200 targets,
- * no chains — re-proven by test on the combined set.
- *
- * UNIT AR (owner ruling 2026-10-03, option B) — the legacy FASHION-MAP
- * entries are SUPERSEDED BY NAME: /category/fashion is the new umbrella
- * MAIN (its Y-era 308 → clothing/fashion is RETIRED by removal from the
- * table above), and the demoted row's own sub-URLs move with it —
- * /category/clothing/fashion(/dresses|tops|co-ords|workwear|accessories)
- * now answer 308 → /category/fashion(/dresses|…): the W-era relocation
- * targets BECOME the stale URLs (the row's parent changed under them).
- * The three-segment leaf class (…/fashion/<sub>) lands on the umbrella's
- * own subpages — same names, same rows, one hop, live targets.
+ * MEASURED /category/home-kitchen/fashion live at 37b20e5. The keys stand;
+ * UNIT AS-1 RETARGETS THE FIVE SUB-TARGETS IN PLACE (named): their old
+ * targets (/category/fashion/dresses …) are now FATE KEYS themselves (the
+ * legacy fashion subs park), so the targets move one hop deeper onto the
+ * plan nodes — no chains, live targets, exact same keys.
  */
-export const AR_FASHION_308S: Array<[string, string]> = [
-  ['/category/clothing/fashion', '/category/fashion'],
-  ['/category/clothing/fashion/dresses', '/category/fashion/dresses'],
-  ['/category/clothing/fashion/tops', '/category/fashion/tops'],
-  ['/category/clothing/fashion/co-ords', '/category/fashion/co-ords'],
-  ['/category/clothing/fashion/workwear', '/category/fashion/workwear'],
-  ['/category/clothing/fashion/accessories', '/category/fashion/accessories'],
-];
 export const RELOCATION_308S: Array<[string, string]> = [
-  // UNIT AR: targets re-pointed IN PLACE (named above) — the umbrella's own
-  // paths replaced the clothing-class targets, keeping every redirect at
-  // exactly one hop.
-  ['/category/home-kitchen/fashion', '/category/fashion'],
-  ['/category/home-kitchen/fashion/dresses', '/category/fashion/dresses'],
-  ['/category/home-kitchen/fashion/tops', '/category/fashion/tops'],
-  ['/category/home-kitchen/fashion/co-ords', '/category/fashion/co-ords'],
-  ['/category/home-kitchen/fashion/workwear', '/category/fashion/workwear'],
-  ['/category/home-kitchen/fashion/accessories', '/category/fashion/accessories'],
+  ['/category/home-kitchen/fashion', FASHION_HOME],
+  ['/category/home-kitchen/fashion/dresses', WOMEN_HOME + '/dresses-one-pieces'],
+  ['/category/home-kitchen/fashion/tops', WOMEN_HOME + '/tops-shirts-blouses'],
+  ['/category/home-kitchen/fashion/co-ords', WOMEN_HOME + '/co-ords-matching-sets'],
+  ['/category/home-kitchen/fashion/workwear', WOMEN_HOME],
+  ['/category/home-kitchen/fashion/accessories', '/category/fashion/accessories-eyewear'],
 ];
 
-/** ONE lookup over the combined table (main map + relocation set). */
+/**
+ * UNIT AR (owner ruling 2026-10-03, option B) — the legacy fashion-map URLs.
+ * The six keys stand for when the AR umbrella merges; UNIT AS-1 retargets
+ * the five sub-targets in place for the same chain reason named above
+ * (their old targets are fate keys now — the legacy fashion subs park).
+ */
+export const AR_FASHION_308S: Array<[string, string]> = [
+  ['/category/clothing/fashion', FASHION_HOME],
+  ['/category/clothing/fashion/dresses', WOMEN_HOME + '/dresses-one-pieces'],
+  ['/category/clothing/fashion/tops', WOMEN_HOME + '/tops-shirts-blouses'],
+  ['/category/clothing/fashion/co-ords', WOMEN_HOME + '/co-ords-matching-sets'],
+  ['/category/clothing/fashion/workwear', WOMEN_HOME],
+  ['/category/clothing/fashion/accessories', '/category/fashion/accessories-eyewear'],
+];
+
+/** ONE lookup over the combined table (main map + relocation + AR sets). */
 export function lookupCategoryRedirect(pathname: string): string | undefined {
   for (const [from, to] of CATEGORY_REDIRECTS) {
     if (from === pathname) return to;
@@ -171,8 +270,6 @@ export function lookupCategoryRedirect(pathname: string): string | undefined {
   for (const [from, to] of RELOCATION_308S) {
     if (from === pathname) return to;
   }
-  // UNIT AR: the superseded legacy-fashion URLs answer after the original
-  // two sets (the AR entries never collide with them — audited by test).
   for (const [from, to] of AR_FASHION_308S) {
     if (from === pathname) return to;
   }

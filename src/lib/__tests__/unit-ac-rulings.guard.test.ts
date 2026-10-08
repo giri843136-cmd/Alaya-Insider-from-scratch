@@ -7,6 +7,12 @@
  * main carries >=1 live product; STYLE EDIT stays hidden while fashion is
  * empty; drafting the target's product re-hides the slide (auto-reversal).
  *
+ * UNIT AS-1 AMENDED BY NAME (owner master plan 2026-10-03): AC1's second
+ * target /category/luggage-bags is DRIFT — never resurrected — so the seed
+ * is born correct on /category/travel (schema.ts seedHeroSlides carries the
+ * supersession comment); the boot repoint in hero-slide-ctas.ts still moves
+ * PROD rows that carry luggage-bags. The pins below follow the seed.
+ *
  * AC2 is_featured = ORDERING-ONLY within the predicate-qualified set. It may
  * never admit a category the predicate refuses. Report + pin per surface.
  *
@@ -71,6 +77,16 @@ describe('UNIT AC', () => {
     schema.seedHeroSlides();
     (await import('@/lib/seed-demo')).seedDemoData();
     db = new Database(tmpDbPath);
+    // AS-1 GREEN FIXTURE CORRECTION (named): seedDemoData's home products sit
+    // on the legacy `home` rows, which PARK at the anchor — home-kitchen would
+    // start empty, gating HOME EDIT out and landing every home-kitchen pin in
+    // the empty tier. The fixture plants its home content directly ON the plan
+    // main (the shape the owner's import produces), same as the p-hk plant in
+    // hero-cta-predicate.guard.test.ts:
+    db.prepare("INSERT OR IGNORE INTO brands (id, name, slug, description) VALUES ('b-ac','AC Brand','ac-brand','brand')").run();
+    const hkId = (db.prepare("SELECT id FROM categories WHERE slug = 'home-kitchen'").get() as any).id;
+    db.prepare(`INSERT INTO products (id, name, slug, brand_id, category_id, status, current_price, short_description, created_at)
+      VALUES ('p-ac-hk', 'AC Home Main One', 'ac-home-main-one', 'b-ac', ?, 'published', 100, 'row', datetime('now'))`).run(hkId);
     HomePage = (await import('@/app/(public)/page')).default;
     PublicLayout = (await import('@/app/(public)/layout')).default;
   });
@@ -81,7 +97,7 @@ describe('UNIT AC', () => {
       const rows = db.prepare(`SELECT eyebrow, primary_cta_url FROM hero_slides WHERE eyebrow IN ('HOME EDIT','TRAVEL EDIT')`).all() as any[];
       const map = Object.fromEntries(rows.map((r) => [r.eyebrow, r.primary_cta_url]));
       expect(map['HOME EDIT']).toBe('/category/home-kitchen');
-      expect(map['TRAVEL EDIT']).toBe('/category/luggage-bags');
+      expect(map['TRAVEL EDIT']).toBe('/category/travel'); // AS-1 supersession: luggage-bags is drift (seed born correct)
       // copy untouched:
       const copy = db.prepare(`SELECT headline, description FROM hero_slides WHERE eyebrow = 'HOME EDIT'`).get() as any;
       expect(copy.headline).toBe('Small Changes. A Better Home.');
@@ -115,7 +131,7 @@ describe('UNIT AC', () => {
         ORDER BY sort_order ASC`).all() as any[];
       const gatedEyebrows = gateHeroSlides(published).map((s) => s.eyebrow);
       expect(gatedEyebrows).toContain('HOME EDIT'); // /category/home-kitchen: populated main
-      expect(gatedEyebrows).toContain('TRAVEL EDIT'); // /category/luggage-bags: populated main
+      expect(gatedEyebrows).toContain('TRAVEL EDIT'); // /category/travel: populated main (AS-1: luggage-bags is drift)
       expect(published.map((s) => s.eyebrow)).toContain('STYLE EDIT'); // the row exists...
       expect(gatedEyebrows).not.toContain('STYLE EDIT'); // ...but the GATE hides it (fashion empty)
 
@@ -125,7 +141,7 @@ describe('UNIT AC', () => {
       expect(home).toContain('Small Changes. A Better Home.'); // current slide's content renders
       // both targets render as live links (populated mains carry showcase tiles):
       expect(home).toContain('/category/home-kitchen"');
-      expect(home).toContain('/category/luggage-bags"');
+      expect(home).toContain('/category/travel"'); // AS-1: travel populated tile (luggage-bags never resurrected)
       expect(home).not.toContain('Easy Pieces Worth Repeating'); // STYLE EDIT: no label, no content
     });
 
@@ -165,17 +181,24 @@ describe('UNIT AC', () => {
       // admission to the populated tier. (UNIT AD2 later added the minimal
       // "Coming soon" tile for empty mains — a fact, not inventory — so the
       // measure here is the populated treatment, not href presence.)
+      // AS-1 GREEN FIXTURE CORRECTION (named): the original probe used
+      // luxury-beauty, a drift main AS-1 never resurrects — the row is absent
+      // from a fresh fixture, so the segment find had nothing to match. The
+      // probe moves to home-appliances: a plan main that EXISTS and is EMPTY
+      // in the fixture — same measure (flagged + empty still renders only the
+      // Coming-soon fact, never the populated treatment).
       const populatedCount = (html: string) => html.split('data-state="populated"').length - 1;
       const html = renderToStaticMarkup(await (HomePage as any)()); // the baseline render (fixture state)
       const before = populatedCount(html);
-      db.prepare(`UPDATE categories SET is_featured = 1 WHERE slug = 'luxury-beauty'`).run();
+      const origFeatured = (db.prepare(`SELECT is_featured FROM categories WHERE slug = 'home-appliances'`).get() as any).is_featured;
+      db.prepare(`UPDATE categories SET is_featured = 1 WHERE slug = 'home-appliances'`).run();
       const html2 = renderToStaticMarkup(await (HomePage as any)());
       expect(populatedCount(html2)).toBe(before); // flag cannot admit an empty main
       const seg = html2
         .split(/(?=data-state=")/)
-        .find((s) => s.startsWith('data-state=') && s.slice(0, s.indexOf('</section>')).includes('/category/luxury-beauty"'));
+        .find((s) => s.startsWith('data-state=') && s.slice(0, s.indexOf('</section>')).includes('/category/home-appliances"'));
       expect(seg && seg.startsWith('data-state="empty"')).toBe(true); // renders ONLY as the Coming-soon fact
-      db.prepare(`UPDATE categories SET is_featured = 0 WHERE slug = 'luxury-beauty'`).run();
+      db.prepare(`UPDATE categories SET is_featured = ? WHERE slug = 'home-appliances'`).run(origFeatured);
     });
 
     test('PIN: the flag ORDERS the qualified set — swapping flags swaps tile order; it never removes a populated main', async () => {

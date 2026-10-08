@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
+import { PARKED_ANCHOR } from '@/lib/taxonomy-v1';
 
 export const revalidate = 300; // Cache categories listing 5 minutes
 import { canonicalMeta, ogMeta } from '@/lib/seo';
@@ -13,8 +14,8 @@ export default function CategoriesPage() {
   const db = getDb();
   const categories = db.prepare(`
     SELECT c.*, (SELECT COUNT(*) FROM products p WHERE p.category_id = c.id AND p.status = 'published' AND p.deleted_at IS NULL) as product_count
-    FROM categories c WHERE c.parent_id IS NULL ORDER BY c.sort_order, c.name
-  `).all() as any[];
+    FROM categories c WHERE c.parent_id IS NULL AND c.slug != ? ORDER BY c.sort_order, c.name
+  `).all(PARKED_ANCHOR) as any[];
 
   const children = db.prepare('SELECT * FROM categories WHERE parent_id IS NOT NULL ORDER BY sort_order, name').all() as any[];
   const childMap: Record<string, any[]> = {};

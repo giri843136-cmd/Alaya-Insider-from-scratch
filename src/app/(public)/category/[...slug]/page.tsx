@@ -1,5 +1,6 @@
 import { notFound, redirect, permanentRedirect } from 'next/navigation';
 import { lookupCategoryRedirect } from '@/lib/category-redirects';
+import { PARKED_ANCHOR } from '@/lib/taxonomy-v1';
 import Link from 'next/link';
 import { canonicalMeta, ogMeta } from '@/lib/seo';
 import { headers } from 'next/headers';
@@ -52,6 +53,11 @@ function mapRedirectFor(slugs: string[]): string | undefined {
 function resolveCategory(slugs: string[]): ResolveResult {
   const db = getDb();
 
+  // UNIT AS-1: the parked anchor is level-0 storage — never routed. A URL
+  // under it (directly or via the flat root-walk below) is an honest 404:
+  // the fate table owns every parked URL that the web has seen.
+  if (slugs.length === 0 || slugs[0] === PARKED_ANCHOR) return null;
+
   if (slugs.length === 1) {
     const cat = db.prepare('SELECT * FROM categories WHERE slug = ?').get(slugs[0]) as any;
     if (!cat) return null;
@@ -61,6 +67,9 @@ function resolveCategory(slugs: string[]): ResolveResult {
     // made leaves level-3 (fashion/women/<leaf>), so a single hop from the
     // immediate parent would 301 to /category/women/<leaf> (women is not a
     // main → dead end). The full ancestor chain is the canonical path.
+    // UNIT AS-1: a chain whose root is the parked anchor never redirects —
+    // parked rows are storage (the fate table owns their URLs; a table miss
+    // is an honest 404, never a bounce through the anchor).
     if (cat.parent_id) {
       const chain: string[] = [cat.slug];
       let cur = cat;
@@ -70,6 +79,7 @@ function resolveCategory(slugs: string[]): ResolveResult {
         chain.unshift(up.slug);
         cur = up;
       }
+      if (chain[0] === PARKED_ANCHOR) return null;
       return { type: 'redirect', redirect: `/category/${chain.join('/')}` };
     }
     return { type: 'found', category: cat, parent: null };

@@ -1,0 +1,726 @@
+/**
+ * UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan, 2026-10-03).
+ *
+ * THE ORDER: the uploaded CSV is the SOLE SOURCE — seeds/alaya-taxonomy-v1.csv
+ * (451 nodes = 15 L1 + 103 L2 + 333 L3) lands verbatim and the boot
+ * reconciliation adopts-or-creates every node value-guarded, parks the
+ * legacy rows off the live tree under the owner's `__parked-legacy__`
+ * anchor (ruling this unit: level-0 storage, never routed, never rendered;
+ * chains intact — one parent-pointer edit per subtree root; the live tree
+ * renders plan nodes only, per-parent tile counts equal plan child counts
+ * exactly, the baby-fold 21 the ONLY named extras), and every retired URL
+ * answers the static fate table in exactly one hop.
+ *
+ * What THIS suite owns:
+ *   A. PLAN MODULE ↔ CSV — counts gate (451 = 15/103/333, L2 list
+ *      8/5/7/7/7/8/6/7/7/7/8/7/6/6/7), sha, parent chains, the ONE
+ *      owner-ruled slug override by name.
+ *   B. BOOT STRUCTURE — parentless set = 15 depts + the anchor (never orphans);
+ *      all 451 under their plan parents at plan sorts; per-parent child
+ *      counts exact (fashion +1 baby-ext and baby-little-ones=21 named);
+ *      fresh first-boot snapshot.
+ *   C. FATES — cohorts parked to the anchor with their 190 children's chains
+ *      INTACT (zero leaf re-parenting); the baby-fold 21 reparented 1:1;
+ *      parked roots; adopted rows in plan slots; label updates from CSV;
+ *      drift rows never resurrected (luxury-beauty/luggage-bags).
+ *   D. REDIRECT FATE TABLE — every parked slug's flat + legacy-nested URL
+ *      answers one hop to a live plan path; named routes win, else the
+ *      mapped L2 home; no chains, no self-points, no dup keys, no plan
+ *      path ever a key.
+ *   E. 200-PARITY — every one of the 451 suggested paths renders as an
+ *      empty-regime page (noindex, honest empty state); the extension
+ *      node renders; cohort L2 pages carry ZERO parked tiles.
+ *   F. SURFACES — homepage dept cards = 15 (no anchor card, no parked
+ *      hrefs); sitemap/index/nav exclude the anchor AND its subtree.
+ *   G. IMAGE LAW — file-backed hero pass wires exactly the 20 on-disk plan
+ *      heroes (fashion HELD: bytes exist, records wait); the four cohort
+ *      jpgs land on their route-mapped nodes; baby.jpg on baby-little-ones;
+ *      new depts hero-less; directory 51.
+ *   H. IDEMPOTENCY — a second pass writes nothing.
+ *   I. AQ retirement samples hold (files absent, rows artless).
+ *   J. AR FIVE-FIX SURVIVAL (order step 0) — per-fix probes.
+ *
+ * RED-FIRST: written BEFORE the implementation and run against the
+ * pre-adoption tree (AR cherry-pick tip + seed commit). RAW COUNTS PASTED
+ * INTO THE LEDGER ROW per house law.
+ */
+import Database from 'better-sqlite3';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import os from 'os';
+import fs from 'fs';
+import path from 'path';
+import csv from 'csv-parse/sync';
+import { lookupCategoryRedirect, CATEGORY_REDIRECTS, RELOCATION_308S, AR_FASHION_308S } from '@/lib/category-redirects';
+import { TAXONOMY_V1, TAXONOMY_COUNTS, TAXONOMY_CSV_SHA256 } from '@/lib/taxonomy-v1';
+
+const SECRET = 'test-secret-value-0123456789abcdef';
+const tmpDbPath = os.tmpdir() + `/alaya-unit-as1-${Date.now()}-${Math.random().toString(36).slice(2)}.db`;
+process.env.AUTH_SECRET = SECRET;
+process.env.NODE_ENV = 'test';
+process.env.DATABASE_PATH = tmpDbPath;
+process.env.ADMIN_SEED_PASSWORD = 'test-admin-seed-password-123';
+
+jest.mock('@/lib/init', () => ({ ensureDbReady: () => {} }));
+jest.mock('uuid', () => ({
+  v4: () => `as1-${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`,
+}));
+jest.mock('next/headers', () => ({ headers: async () => ({ get: () => undefined }) }));
+jest.mock('next/navigation', () => ({
+  notFound: () => { throw new Error('NOT_FOUND'); },
+  permanentRedirect: (url: string) => { throw new Error('Y_PERM:' + url); },
+  redirect: (url: string) => { throw new Error('REDIRECT:' + url); },
+  useRouter: () => ({ push: () => {}, replace: () => {}, refresh: () => {}, back: () => {} }),
+  usePathname: () => '/',
+  useSearchParams: () => new URLSearchParams(),
+}));
+jest.mock('next/link', () => ({
+  __esModule: true,
+  // forward ALL props — the data-state / data-child-state markers must
+  // survive the mock (house convention, the AF-era fidelity lesson).
+  default: (props: any) => createElement('a', props, props.children),
+}));
+
+const freshPaths: string[] = [];
+afterAll(() => {
+  for (const p of [tmpDbPath, ...freshPaths]) { try { fs.unlinkSync(p); } catch {} }
+});
+
+// ── Plan facts (from the generated module; CSV re-read for reconciliation) ──
+const PARKED = '__parked-legacy__';
+const BABY_L2 = 'baby-little-ones';
+const EXPECTED_L2 = '8/5/7/7/7/8/6/7/7/7/8/7/6/6/7'.split('/').map(Number);
+const EXPECTED_L3 = '27/17/34/27/20/29/18/20/21/20/24/21/18/17/20'.split('/').map(Number);
+const CSV_PATH = path.join('seeds', 'alaya-taxonomy-v1.csv');
+const csvRows: any[] = csv.parse(fs.readFileSync(CSV_PATH, 'utf8'), { columns: true, skip_empty_lines: true, bom: true });
+const planBySlug = new Map(TAXONOMY_V1.map((n) => [n.slug, n]));
+const planSlugs = new Set(planBySlug.keys());
+// AS-1 GREEN FIXTURE CORRECTION (named): the D target-walk map also carries
+// the baby-fold extension — /category/baby's fate target
+// fashion/baby-little-ones is a boot-created node OUTSIDE the 451.
+planBySlug.set(BABY_L2, { id: 'as1-baby-ext', parent: 'fashion', level: 2, slug: BABY_L2 } as any);
+const DEPT_SLUGS = TAXONOMY_V1.filter((n) => n.level === 1).map((n) => n.slug); // 15, file order
+const IMG_DIR = path.join('public', 'images', 'categories');
+
+/** The 20 on-disk plan heroes.
+ * AS-1 GREEN FIXTURE CORRECTION (named, ledger): computed level-by-level
+ * (L1, then L2, then L3 — CSV row order within each) and fashion excluded
+ * BY NAME (bytes on disk, records wait — the sequel wiring unit's). The
+ * red-phase line read plain CSV row order and included fashion. */
+const FILE_BACKED = [1, 2, 3].flatMap((lvl) =>
+  csvRows.filter((r) => r.level === String(lvl) && r.slug !== 'fashion' && fs.existsSync(path.join(IMG_DIR, r.slug + '.jpg'))),
+).map((r) => r.slug);
+const FILE_BACKED_EXPECTED = [
+  'electronics', 'home-appliances', 'beauty', 'home-kitchen', 'sports-fitness-outdoors',
+  'lawn-garden', 'travel', 'air-climate', 'makeup', 'dreamland-essentials', 'the-kitchen-table',
+  'bath-rituals', 'organised-living', 'light-ventilation', 'party-essentials',
+  'decor-styling', 'little-rooms', 'the-cleaning-cupboard', 'fabric-care', 'floor-care',
+]; // fashion.jpg exists on disk but is deliberately NOT wired — bytes before records
+/** The four cohort jpgs → their CSV route-mapped nodes (Q2: their plan homes). */
+const COHORT_HEROES: Array<[string, string]> = [
+  ['women', 'women-s-wardrobe'],
+  ['men', 'men-s-wardrobe'],
+  ['girls', 'girls-clothing'],
+  ['boys', 'boys-clothing'],
+];
+
+const renderCategory = async (CategoryModule: any, slug: string[]): Promise<string> => {
+  try {
+    const el = await CategoryModule.default({ params: Promise.resolve({ slug }) } as any);
+    return renderToStaticMarkup(el);
+  } catch (e: any) {
+    if (e?.message === 'NOT_FOUND') return 'NOT_FOUND';
+    if (e?.message?.startsWith('Y_PERM:')) return e.message;
+    if (e?.message?.startsWith('REDIRECT:')) return e.message;
+    return String(e?.message || e);
+  }
+};
+const count = (html: string, marker: string) => html.split(marker).length - 1;
+
+describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => {
+  let db: Database.Database;
+  let HomePage: any;
+  let CategoryModule: any;
+  let applyCategoryTaxonomy: (db: any) => void;
+  /** first-boot snapshot taken right after initializeDatabase(), before seed/plant */
+  let fresh: { parentless: string[]; rows: number };
+
+  beforeAll(async () => {
+    const schema = await import('@/lib/schema');
+    schema.initializeDatabase(); // the ONE boot chain — applyCategoryTaxonomy inside
+    // FIRST-BOOT SNAPSHOT (before the demo seed mints anything):
+    db = new Database(tmpDbPath);
+    fresh = {
+      parentless: (db.prepare('SELECT slug FROM categories WHERE parent_id IS NULL ORDER BY sort_order').all() as any[]).map((r) => r.slug),
+      rows: (db.prepare('SELECT COUNT(*) AS n FROM categories').get() as any).n,
+    };
+    schema.seedRoles();
+    schema.seedAdmin();
+    schema.seedHomepageSections();
+    schema.seedSettings();
+    schema.seedArticleCategories();
+    schema.seedPages();
+    schema.seedHeroSlides();
+    // The prod-shaped chain: the demo seed mints the legacy rows the plan
+    // does not own and re-runs the taxonomy — the same order ensureDbReady
+    // runs on a fresh host. Writer B stays out (fixtures never run it).
+    (await import('@/lib/seed-demo')).seedDemoData();
+    // PLANT THE AP-1 PAYLOAD (the state prod is actually in at df28f32):
+    // the four cohort mains parentless at sorts 16..19 + baby as a parentless
+    // main + the 211 CSV children, then one more taxonomy pass — exactly the
+    // boot a prod DB takes when the AS-1 reconciliation lands.
+    const { FASHION_MAINS, FASHION_CHILDREN } = await import('@/lib/fashion-taxonomy');
+    const plantMain = db.prepare(
+      "INSERT INTO categories (id, name, slug, parent_id, sort_order, is_featured, image, image_source) VALUES (?, ?, ?, NULL, ?, 0, '', '')",
+    );
+    for (const m of FASHION_MAINS) {
+      if (!(db.prepare('SELECT id FROM categories WHERE slug = ?').get(m.slug) as any)) plantMain.run(`pl-${m.slug}`, m.name, m.slug, m.sort);
+    }
+    if (!(db.prepare("SELECT id FROM categories WHERE slug = 'baby'").get() as any)) plantMain.run('pl-baby', 'Baby', 'baby', 20);
+    const plantChild = db.prepare(
+      "INSERT INTO categories (id, name, slug, description, parent_id, image, image_source, sort_order) VALUES (?, ?, ?, '', ?, '', '', ?)",
+    );
+    for (const c of FASHION_CHILDREN) {
+      if (!(db.prepare('SELECT id FROM categories WHERE slug = ?').get(c.slug) as any)) {
+        const parentId = (db.prepare('SELECT id FROM categories WHERE slug = ?').get(c.parent) as any).id;
+        plantChild.run(`pl-${c.slug}`, c.name, c.slug, parentId, c.sort);
+      }
+    }
+    ({ applyCategoryTaxonomy } = await import('@/lib/category-taxonomy'));
+    applyCategoryTaxonomy(db); // the AS-1 pass over the planted prod shape
+    db.close();
+    db = new Database(tmpDbPath);
+
+    HomePage = (await import('@/app/(public)/page')).default;
+    CategoryModule = await import('@/app/(public)/category/[...slug]/page');
+  });
+
+  afterAll(() => { try { db.close(); } catch {} });
+
+  const idOf = (slug: string): string | undefined => (db.prepare('SELECT id FROM categories WHERE slug = ?').get(slug) as any)?.id;
+  const rowOf = (slug: string): any => db.prepare('SELECT * FROM categories WHERE slug = ?').get(slug);
+  const kidsOf = (slug: string): any[] =>
+    db.prepare('SELECT c.slug FROM categories c JOIN categories p ON p.id = c.parent_id WHERE p.slug = ? ORDER BY c.sort_order, c.slug').all(slug);
+
+  // ── A. plan module ↔ CSV ──
+  describe('A — plan module vs the CSV (the seed gate)', () => {
+    test('counts: 451 = 15/103/333 and the per-dept L2 + L3 lists match the order', () => {
+      expect(TAXONOMY_COUNTS.rows).toBe(451);
+      expect([TAXONOMY_COUNTS.l1, TAXONOMY_COUNTS.l2, TAXONOMY_COUNTS.l3]).toEqual([15, 103, 333]);
+      expect([...TAXONOMY_COUNTS.l2ByDept]).toEqual(EXPECTED_L2);
+      expect([...TAXONOMY_COUNTS.l3ByDept]).toEqual(EXPECTED_L3);
+      // same facts computed from the raw CSV (module ↔ CSV reconciliation)
+      const l1 = csvRows.filter((r) => r.level === '1');
+      const deptOrder = l1.map((r) => r.department_name);
+      expect(deptOrder).toEqual([...TAXONOMY_COUNTS.deptOrder]);
+      const l2 = deptOrder.map((d) => csvRows.filter((r) => r.level === '2' && r.department_name === d).length);
+      const l3 = deptOrder.map((d) => csvRows.filter((r) => r.level === '3' && r.department_name === d).length);
+      expect(l2).toEqual(EXPECTED_L2);
+      expect(l3).toEqual(EXPECTED_L3);
+      expect(csvRows.length).toBe(451);
+    });
+
+    test('sha + verbatim values + unique slug/path + level-1 parent chains', () => {
+      expect(TAXONOMY_CSV_SHA256).toBe('bf15b1d6f21d96f581358e21f2551ceaf9e5c3e5492a845a35bdd277bc800e2a');
+      expect(new Set(TAXONOMY_V1.map((n) => n.slug)).size).toBe(451);
+      expect(new Set(TAXONOMY_V1.map((n) => n.path)).size).toBe(451);
+      const byId = new Map(TAXONOMY_V1.map((n) => [n.id, n]));
+      for (const n of TAXONOMY_V1) {
+        if (n.level === 1) { expect(n.parent).toBe('ROOT'); continue; }
+        const p = byId.get(n.parent)!;
+        expect(p).toBeTruthy();
+        expect(n.level - p.level).toBe(1);
+      }
+      // verbatim spot-pins from the CSV
+      const csvSmart = csvRows.find((r) => r.slug === 'smartphones-feature-phones');
+      const modSmart = planBySlug.get('smartphones-feature-phones')!;
+      expect(modSmart.name).toBe(csvSmart.category_name);
+      expect(modSmart.seoTitle).toBe(csvSmart.meta_title);
+      expect(modSmart.seoDescription).toBe(csvSmart.meta_description);
+      expect(modSmart.description).toBe(csvSmart.editorial_intro);
+      expect(modSmart.route).toBe(csvSmart.current_site_route);
+    });
+
+    test('the ONE owner-ruled slug override, by name (Collectibles keeps the base slug)', () => {
+      const toys = TAXONOMY_V1.find((n) => n.id === 'ALY00222')!;
+      const coll = TAXONOMY_V1.find((n) => n.id === 'ALY00418')!;
+      expect(toys.slug).toBe('collectible-figures-miniatures-toys');
+      expect(toys.dept).toBe('Toys & Games');
+      expect(coll.slug).toBe('collectible-figures-miniatures');
+      expect(coll.dept).toBe('Collectibles, Art & Handmade');
+      // the CSV file itself stays byte-verbatim: BOTH rows still carry the base slug
+      expect(csvRows.filter((r) => r.slug === 'collectible-figures-miniatures').length).toBe(2);
+    });
+  });
+
+  // ── B. boot structure ──
+  describe('B — structure: 15 depts + anchor, all 451 in plan slots, counts exact', () => {
+    test('first boot: parentless = the 15 depts + the anchor — no orphan mains, 451 created', () => {
+      expect(fresh.rows).toBe(452); // 451 plan nodes + the anchor
+      expect(fresh.parentless).toEqual([...DEPT_SLUGS, PARKED]);
+    });
+
+    test('parentless after the full prod-shaped chain is still exactly 15 depts + anchor', () => {
+      const parentless = (db.prepare('SELECT slug FROM categories WHERE parent_id IS NULL ORDER BY sort_order').all() as any[]).map((r) => r.slug);
+      expect(parentless).toEqual([...DEPT_SLUGS, PARKED]);
+      // depts carry CSV labels/sorts 1..15 (label updates FROM CSV happen)
+      const depts = db.prepare('SELECT slug, name, sort_order FROM categories WHERE parent_id IS NULL AND slug != ? ORDER BY sort_order').all(PARKED) as any[];
+      expect(depts.map((d) => d.slug)).toEqual(DEPT_SLUGS);
+      expect(depts.map((d) => d.sort_order)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
+      expect(depts.find((d) => d.slug === 'home-kitchen')!.name).toBe('Home, Furniture & Kitchen');
+      expect(depts.find((d) => d.slug === 'sports-fitness-outdoors')!.name).toBe('Sports & Outdoors');
+      expect(depts.find((d) => d.slug === 'travel')!.name).toBe('Luggage & Travel');
+      expect(depts.find((d) => d.slug === 'lawn-garden')!.name).toBe('Garden, Patio & Outdoor Living');
+    });
+
+    test('the anchor: parentless level-0 storage, sort behind the depts', () => {
+      const a = rowOf(PARKED)!;
+      expect(a).toBeTruthy();
+      expect(a.parent_id).toBeNull();
+      expect(a.sort_order).toBeGreaterThanOrEqual(16);
+    });
+
+    test('all 451 exist under their plan parents at plan sorts (walk module → db)', () => {
+      const byId = new Map(TAXONOMY_V1.map((n) => [n.id, n]));
+      let checked = 0;
+      for (const n of TAXONOMY_V1) {
+        const row = rowOf(n.slug);
+        expect(row).toBeTruthy();
+        expect(row.name).toBe(n.name);
+        expect(row.sort_order).toBe(n.sort);
+        if (n.level === 1) expect(row.parent_id).toBeNull();
+        else {
+          const parent = byId.get(n.parent)!;
+          expect(row.parent_id).toBe(idOf(parent.slug));
+        }
+        checked++;
+      }
+      expect(checked).toBe(451);
+    });
+
+    test('per-parent child counts: plan counts EXACTLY (baby-fold 21 named; fashion +1 extension named)', () => {
+      const extras: Record<string, number> = { fashion: 1, [BABY_L2]: 21 }; // THE named extras
+      let checked = 0;
+      for (const n of TAXONOMY_V1) {
+        if (n.level === 3) {
+          expect(kidsOf(n.slug)).toEqual([]); // L3 = leaves, zero parked leakage
+          checked++;
+          continue;
+        }
+        const kids = kidsOf(n.slug);
+        const expected = n.childCount + (extras[n.slug] ?? 0);
+        expect([n.slug, kids.length]).toEqual([n.slug, expected]);
+        if (!extras[n.slug]) {
+          // no extras: every child is a plan child (render law)
+          expect(kids.every((k) => planSlugs.has(k.slug))).toBe(true);
+        }
+        checked++;
+      }
+      expect(checked).toBe(451); // AS-1 GREEN FIXTURE CORRECTION (named): the loop counts ALL 451 (L3 included); red-phase "118" counted levels 1–2 only
+      // the named extras specifically
+      expect(kidsOf(BABY_L2).length).toBe(21);
+      // AS-1 GREEN FIXTURE CORRECTION (named): sorted-SET compare — kidsOf
+      // orders by plan sort (women, men, girls, footwear, handbags,
+      // jewellery, accessories, extension at sort 8); the red-phase line
+      // compared against a pure alpha array (and rows against strings).
+      expect(kidsOf('fashion').map((k) => k.slug).sort()).toEqual(
+        TAXONOMY_V1.filter((n) => n.level === 2 && n.dept === 'Fashion & Apparel').map((n) => n.slug).concat([BABY_L2]).sort()
+      );
+      // total structure: NOTHING outside the plan lives in the LIVE tree —
+      // every other row hangs under the anchor (parked), chains intact.
+      // AS-1 GREEN FIXTURE CORRECTION (named): the red-phase query asserted
+      // GLOBAL slug absence, which contradicts C (parked rows exist by
+      // ruling); the law is live-tree purity — walk each non-plan row up.
+      const babySlugs = new Set(require('@/lib/fashion-taxonomy').FASHION_CHILDREN.filter((c: any) => c.parent === 'baby').map((c: any) => c.slug));
+      const allRowsById = new Map((db.prepare('SELECT id, slug, parent_id FROM categories').all() as any[]).map((r: any) => [r.id, r]));
+      const liveStrays: string[] = [];
+      for (const r of allRowsById.values() as any[]) {
+        if (r.slug === PARKED || planSlugs.has(r.slug) || r.slug === BABY_L2 || babySlugs.has(r.slug)) continue;
+        let cur = r;
+        while (cur.parent_id) cur = allRowsById.get(cur.parent_id);
+        if (cur.slug !== PARKED) liveStrays.push(r.slug);
+      }
+      expect(liveStrays).toEqual([]);
+    });
+
+    test('idempotency: a second pass writes nothing (full-table byte compare)', () => {
+      const dump = () => JSON.stringify(db.prepare('SELECT id, name, slug, parent_id, sort_order, image, image_source, description, seo_title, seo_description, is_featured FROM categories ORDER BY id').all());
+      const before = dump();
+      applyCategoryTaxonomy(db);
+      expect(dump()).toBe(before);
+    });
+  });
+
+  // ── C. fates ──
+  describe('C — fates: parks under the anchor, chains intact, adoption, drift', () => {
+    test('the four cohort rows park at the anchor — sorts kept, children NEVER re-parented', () => {
+      const anchorId = idOf(PARKED)!;
+      // AS-1 GREEN FIXTURE CORRECTION (named): men = 41, not 44 — three of
+      // the AP-1 men's children are PLAN nodes (shirts-button-ups and
+      // jackets-coats → fashion/men-s-wardrobe; wallets-card-cases →
+      // fashion/handbags-leather-goods) and adopt into their plan slots
+      // (B pins them there), so they are never planted under men. Women,
+      // girls, boys have zero plan overlap.
+      for (const [slug, n] of Object.entries({ men: 41, women: 81, girls: 34, boys: 31 })) {
+        const row = rowOf(slug)!;
+        expect(row.parent_id).toBe(anchorId); // subtree root edit (one pointer)
+        const kids = kidsOf(slug);
+        expect(kids.length).toBe(n); // chains intact — zero leaf re-parenting
+        // and the children's ids/sorts are the planted ones (never touched)
+        const planted = db.prepare('SELECT COUNT(*) AS n FROM categories c JOIN categories p ON p.id = c.parent_id WHERE p.slug = ? AND c.id LIKE ?').get(slug, 'pl-%') as any;
+        expect(planted.n).toBe(n);
+      }
+    });
+
+    test('the baby-fold: 21 children reparented 1:1 under baby-little-ones (names/slugs preserved), baby row parks', () => {
+      const babyL2 = idOf(BABY_L2)!;
+      const kids = kidsOf(BABY_L2);
+      expect(kids.length).toBe(21);
+      const { FASHION_CHILDREN } = require('@/lib/fashion-taxonomy');
+      const babyRows = FASHION_CHILDREN.filter((c: any) => c.parent === 'baby');
+      for (const c of babyRows) {
+        const row = rowOf(c.slug)!;
+        expect(row.parent_id).toBe(babyL2);
+        expect(row.name).toBe(c.name);
+      }
+      expect(rowOf('baby')!.parent_id).toBe(idOf(PARKED)); // the husk parks
+      // its legacy nested URLs 301 to the extension node
+      expect(lookupCategoryRedirect('/category/baby')).toBe('/category/fashion/baby-little-ones');
+    });
+
+    test('parked roots: every non-plan row under a live parent moves to the anchor; non-plan chains stay intact', () => {
+      const anchorId = idOf(PARKED)!;
+      // seed-legacy roots whose parent was a plan node or null:
+      // AS-1 GREEN FIXTURE CORRECTION (named): wall-art / festive-decor are
+      // ABSENT from the fixture — the AS-1 boot never mints them (retired by
+      // the CSV into plan nodes home-decor/wall-art-mirrors and
+      // party-seasonal-gifts/festive-seasonal-decor; fresh hosts are born
+      // plan-only). On prod they exist and park via this same generic pass.
+      for (const slug of ['home', 'lifestyle', 'dresses', 'tops', 'co-ords', 'workwear', 'shoes', 'bags', 'accessories',
+        'body-care', 'beauty-wellness', 'headphones', 'smart-home', 'computers',
+        'phone-accessories', 'wearables', 'home-tech', 'audio']) {
+        expect([slug, rowOf(slug)?.parent_id]).toEqual([slug, anchorId]);
+      }
+      // chains intact: home's children still hang off home (which hangs off the anchor)
+      expect(rowOf('kitchen')!.parent_id).toBe(idOf('home'));
+      expect(rowOf('decor')!.parent_id).toBe(idOf('home'));
+      // furniture: planted under home by the demo seed — rides the home chain (never a main)
+      expect(rowOf('furniture')!.parent_id).toBe(idOf('home'));
+      expect(rowOf('travel')!.parent_id).toBeNull(); // travel is DEPT 13 now
+      // AS-1 GREEN FIXTURE CORRECTION (named): travel's PLAN L2s are its
+      // children now; the red-phase line expected zero children, but the
+      // ones parked off travel are the LEGACY travel children (pinned below).
+      expect(kidsOf('travel').map((k) => k.slug)).toEqual(
+        TAXONOMY_V1.filter((n) => n.level === 2 && n.dept === 'Luggage & Travel').map((n) => n.slug)
+      );
+      for (const legacy of ['luggage', 'carry-on', 'travel-bags', 'travel-accessories', 'packing', 'travel-tech', 'weekend-essentials']) {
+        expect(rowOf(legacy)!.parent_id).toBe(idOf(PARKED));
+      }
+    });
+
+    test('adoption: plan slugs land in their plan slots; label updates come FROM the CSV', () => {
+      expect(rowOf('skincare')!.parent_id).toBe(idOf('beauty'));
+      expect(rowOf('makeup')!.sort_order).toBe(2);
+      expect(rowOf('little-rooms')!.parent_id).toBe(idOf('furniture-by-room'));
+      expect(rowOf('party-essentials')!.parent_id).toBe(idOf('party-seasonal-gifts'));
+      expect(rowOf('air-climate')!.parent_id).toBe(idOf('home-appliances'));
+      expect(rowOf('decor-styling')!.parent_id).toBe(idOf('home-decor'));
+      // fashion's own shape: 7 CSV L2s + the extension
+      expect(kidsOf('fashion').length).toBe(8);
+      // the drift rows are never resurrected (plan-consistent absence)
+      expect(rowOf('luxury-beauty')).toBeUndefined();
+      expect(rowOf('luggage-bags')).toBeUndefined();
+    });
+
+    test('product rows are untouched (never read/written by the reconciliation)', () => {
+      const n = (db.prepare("SELECT COUNT(*) AS n FROM products WHERE status='published'").get() as any).n;
+      expect(n).toBe(20); // the demo set still stands
+    });
+  });
+
+  // ── D. redirect fate table ──
+  describe('D — the static fate table: one hop, live targets, no chains', () => {
+    const ALL: Array<[string, string]> = [...CATEGORY_REDIRECTS, ...RELOCATION_308S, ...AR_FASHION_308S];
+    test('named routes win (CSV current_site_route → suggested_url_path), sampled by the order', () => {
+      const named = (k: string, v: string) => expect([k, lookupCategoryRedirect(k)]).toEqual([k, v]);
+      // cohort flats + the exact pre-mapped leaf
+      named('/category/men', '/category/fashion/men-s-wardrobe');
+      named('/category/women', '/category/fashion/women-s-wardrobe');
+      named('/category/girls', '/category/fashion/girls-boys-clothing/girls-clothing');
+      named('/category/boys', '/category/fashion/girls-boys-clothing/boys-clothing');
+      named('/category/men/shirts-button-ups', '/category/fashion/men-s-wardrobe/shirts-button-ups');
+      // fashion legacy subs
+      named('/category/fashion/dresses', '/category/fashion/women-s-wardrobe/dresses-one-pieces');
+      named('/category/dresses', '/category/fashion/women-s-wardrobe/dresses-one-pieces');
+      // travel/electronics/beauty named routes
+      named('/category/travel/luggage', '/category/travel/luggage-suitcases');
+      named('/category/electronics/headphones', '/category/electronics/audio-listening/headphones-earbuds');
+      named('/category/beauty/body-care', '/category/beauty/body-care-bath');
+      named('/category/home-kitchen/party-essentials', '/category/party-seasonal-gifts/party-essentials');
+      // the class homes named by the CSV prose (fashion dept names its legacy root)
+      named('/category/clothing', '/category/fashion');
+      named('/category/baby', '/category/fashion/baby-little-ones');
+    });
+
+    test('unnamed parked slugs fall to the mapped L2 home (parent-mapped), sampled', () => {
+      const named = (k: string, v: string) => expect([k, lookupCategoryRedirect(k)]).toEqual([k, v]);
+      named('/category/home', '/category/home-kitchen/home-decor');
+      named('/category/home/kitchen', '/category/home-kitchen/home-decor');
+      named('/category/kitchen', '/category/home-kitchen/home-decor');
+      named('/category/lifestyle', '/category/sports-fitness-outdoors/sports-lifestyle-fan-gear');
+      named('/category/lifestyle/desk-office', '/category/sports-fitness-outdoors/sports-lifestyle-fan-gear');
+      named('/category/women/night-out-dresses', '/category/fashion/women-s-wardrobe'); // vibe → cohort L2 home
+      named('/category/night-out-dresses', '/category/fashion/women-s-wardrobe'); // flat twin
+      // class-unique homes (basis named in the table comments)
+      named('/category/shoes', '/category/fashion/footwear');
+      named('/category/jewelry', '/category/fashion/jewellery-watches');
+      named('/category/watches', '/category/fashion/jewellery-watches');
+      named('/category/luggage-bags', '/category/travel/luggage-suitcases');
+      named('/category/travel/travel-tech', '/category/travel/travel-tech-security');
+      named('/category/travel-bags', '/category/travel/travel-bags-backpacks');
+      // the dead Y-era targets are gone (retargeted in place, one hop)
+      named('/category/travel/packing', '/category/travel/packing-organisation');
+      named('/category/lifestyle/fitness', '/category/sports-fitness-outdoors/fitness-training');
+    });
+
+    test('table law: unique keys across all three sets, targets live & never keys, no plan path is a key', () => {
+      const keys = new Set<string>();
+      for (const [k] of ALL) {
+        expect(keys.has(k)).toBe(false); // no dup keys anywhere
+        keys.add(k);
+      }
+      for (const [k, v] of ALL) {
+        expect(v.startsWith('/category/')).toBe(true);
+        expect(keys.has(v)).toBe(false); // no chain: target is never itself a key
+        expect(v).not.toBe(k); // no self-point
+        // target resolves as a live plan path (dept/L2/L3 chain in the module)
+        const segs = v.replace('/category/', '').split('/');
+        expect(segs.length).toBeLessThanOrEqual(3);
+        let node = planBySlug.get(segs[0]);
+        if (segs[0] === BABY_L2) node = planBySlug.get(BABY_L2);
+        expect([k, !!node]).toEqual([k, true]);
+        for (let i = 1; i < segs.length; i++) {
+          // AS-1 GREEN FIXTURE CORRECTION (named): the red-phase middle
+          // assertion compared the PARENT node's slug against the child
+          // segment (false for any real chain — electronics/
+          // personal-tech-mobile failed it); the chain proof is the find +
+          // !!node below: a child named segs[i] under the previous node must
+          // exist, with the baby extension resolving by name.
+          node = segs[i] === BABY_L2 ? planBySlug.get(BABY_L2) : TAXONOMY_V1.find((n) => n.slug === segs[i] && n.parent === node!.id);
+          expect([k, !!node]).toEqual([k, true]);
+        }
+      }
+      // no live plan path may be a map key (self-point / live-200 ban)
+      for (const n of TAXONOMY_V1) {
+        expect(keys.has(n.path)).toBe(false);
+      }
+      expect(keys.has('/category/fashion')).toBe(false);
+      expect(keys.has('/category/beauty/skincare')).toBe(false); // Y-era key retired: live plan path now
+    });
+  });
+
+  // ── E. 200-parity ──
+  describe('E — 200-parity: every suggested path renders as an empty-regime page', () => {
+    test('all 451 plan paths + the extension render (never NOT_FOUND, never a redirect)', async () => {
+      const dead: string[] = [];
+      for (const n of TAXONOMY_V1) {
+        const segs = n.path.replace('/category/', '').split('/');
+        const out = await renderCategory(CategoryModule, segs);
+        if (out === 'NOT_FOUND' || out.startsWith('Y_PERM:') || out.startsWith('REDIRECT:')) dead.push(`${n.path} → ${out.slice(0, 80)}`);
+      }
+      expect(dead).toEqual([]);
+      const ext = await renderCategory(CategoryModule, ['fashion', BABY_L2]);
+      expect(ext === 'NOT_FOUND' || ext.startsWith('Y_PERM:') || ext.startsWith('REDIRECT:')).toBe(false);
+    }, 60000);
+
+    test('empty regime: dept + leaf pages are noindex; leaf renders the honest empty state', async () => {
+      const deptMeta = await CategoryModule.generateMetadata({ params: Promise.resolve({ slug: ['home-kitchen'] }) } as any);
+      expect(deptMeta.robots).toEqual({ index: false, follow: true });
+      const leafMeta = await CategoryModule.generateMetadata({ params: Promise.resolve({ slug: ['fashion', 'women-s-wardrobe', 'dresses-one-pieces'] }) } as any);
+      expect(leafMeta.robots).toEqual({ index: false, follow: true });
+      const leaf = await renderCategory(CategoryModule, ['fashion', 'women-s-wardrobe', 'dresses-one-pieces']);
+      expect(leaf).toContain('Something good is coming');
+      // AS-1 GREEN FIXTURE CORRECTION (named): an L3 leaf has zero children,
+      // so it renders no child tiles — the "Coming soon" badge lives on
+      // empty CHILD tiles and is asserted on the fashion page below.
+    });
+
+    test('the fashion page renders its 8 children (7 CSV L2s + extension); cohort L2 pages carry ZERO parked tiles', async () => {
+      const fashion = await renderCategory(CategoryModule, ['fashion']);
+      expect(count(fashion, 'data-state=')).toBe(8);
+      expect(fashion).toContain('href="/category/fashion/women-s-wardrobe"');
+      // AS-1 GREEN FIXTURE CORRECTION (named): the badge shows on every empty
+      // child tile, and the HTML escapes the ampersand (&amp;) — the
+      // red-phase line expected a raw '&' (and looked on the tile-less leaf).
+      expect(fashion).toContain('Coming soon');
+      expect(fashion).toContain('Baby &amp; Little Ones');
+      const women = await renderCategory(CategoryModule, ['fashion', 'women-s-wardrobe']);
+      const expectedTiles = TAXONOMY_V1.filter((n) => n.level === 2 && n.slug === 'women-s-wardrobe')[0].childCount;
+      expect(count(women, 'data-state=')).toBe(expectedTiles);
+      expect(count(women, 'data-state=')).toBe(7);
+      // parked leaves never render here (the ~75-tile failure mode the ruling bans)
+      expect(women).not.toContain('Night-Out Dresses');
+      expect(women).not.toContain('href="/category/fashion/women-s-wardrobe/everyday-dresses"'); // vibes are parked, not adopted... unless slug in plan
+      const baby = await renderCategory(CategoryModule, ['fashion', BABY_L2]);
+      expect(count(baby, 'data-state=')).toBe(21);
+    });
+
+    test('flat LIVE leaf URLs answer the resolver root-walk with the full chain (AR fix #4 survives)', async () => {
+      // dresses-one-pieces is plan L3 — flat form walks to the root
+      await expect(renderCategory(CategoryModule, ['dresses-one-pieces'])).resolves.toBe('REDIRECT:/category/fashion/women-s-wardrobe/dresses-one-pieces');
+      // a plan L2 flat form walks to its dept
+      await expect(renderCategory(CategoryModule, ['skincare'])).resolves.toBe('REDIRECT:/category/beauty/skincare');
+      // parked flats answer the TABLE before the resolver ever walks them
+      await expect(renderCategory(CategoryModule, ['night-out-dresses'])).resolves.toBe('Y_PERM:/category/fashion/women-s-wardrobe');
+      await expect(renderCategory(CategoryModule, ['men'])).resolves.toBe('Y_PERM:/category/fashion/men-s-wardrobe');
+      // the anchor is never routed
+      await expect(renderCategory(CategoryModule, [PARKED])).resolves.toBe('NOT_FOUND');
+    });
+  });
+
+  // ── F. surfaces ──
+  describe('F — surfaces: the anchor and its subtree never appear', () => {
+    test('homepage: 15 dept cards, no anchor card, no parked hrefs', async () => {
+      const html = await renderToStaticMarkup(await (HomePage as any)());
+      const cards = (html.match(/href="\/category\/[a-z0-9-]+"/g) || []).filter((h, i, a) => a.indexOf(h) === i);
+      for (const d of DEPT_SLUGS) expect(html).toContain(`href="/category/${d}"`);
+      expect(html).not.toContain(`href="/category/${PARKED}"`);
+      expect(html).not.toContain('__parked-legacy__');
+      for (const slug of ['men', 'women', 'home', 'dresses', 'headphones', 'lifestyle', 'baby', 'clothing']) {
+        expect(html).not.toContain(`href="/category/${slug}"`);
+      }
+      const empty = count(html, 'data-state="empty"');
+      const populated = count(html, 'data-state="populated"');
+      console.log('AS-1 HOMEPAGE (raw): dept cards empty=' + empty + ' populated=' + populated + ' total=' + (empty + populated));
+      expect(empty + populated).toBe(15);
+    });
+
+    test('sitemap: anchor + parked subtree out; dept membership follows the ONE predicate', async () => {
+      const sitemap = await import('@/app/sitemap');
+      const entries = (await sitemap.default()) as any[];
+      const locs = entries.map((e) => e.urlPath ?? e.url ?? '').join(' ');
+      expect(locs).not.toContain(PARKED);
+      for (const slug of ['men', 'women', 'dresses', 'headphones', 'kitchen', 'lifestyle', 'travel-bags']) {
+        expect(locs).not.toContain(`/category/${slug}`);
+      }
+      // AS-1 GREEN FIXTURE CORRECTION (named): the sitemap gates mains on
+      // THE ONE predicate (AH/X6 law — an entry may never resolve to a
+      // noindex page, and every empty dept page is noindex per E), so
+      // membership is ⇔ promotable, not "all 15". The fixture's populated
+      // depts are pinned in; empty depts (incl. fashion) stay out; the
+      // anchor is excluded by the walk itself.
+      const { getPromotableCategorySlugs } = await import('@/lib/category-promotion');
+      const promotable = getPromotableCategorySlugs();
+      for (const d of DEPT_SLUGS) {
+        expect([d, locs.includes(`/category/${d}`)]).toEqual([d, promotable.has(d)]);
+      }
+      for (const d of ['electronics', 'beauty', 'travel']) expect(locs).toContain(`/category/${d}`);
+    });
+
+    test('/categories index + nav source exclude the anchor', async () => {
+      const { default: CategoriesPage } = await import('@/app/(public)/categories/page');
+      const html = renderToStaticMarkup(await CategoriesPage());
+      expect(html).not.toContain('__parked-legacy__');
+      for (const d of DEPT_SLUGS) expect(html).toContain(`/category/${d}`);
+      const { getPromotableCategorySlugs } = await import('@/lib/category-promotion');
+      const promotable = getPromotableCategorySlugs();
+      expect(promotable.has(PARKED)).toBe(false);
+      for (const slug of ['men', 'women', 'home', 'dresses']) expect(promotable.has(slug)).toBe(false);
+    });
+  });
+
+  // ── G. image law ──
+  describe('G — image law: bytes before records, file-backed heroes, fashion held', () => {
+    test('file-backed pass wires EXACTLY the 20 on-disk plan heroes (fashion held by name)', () => {
+      expect(FILE_BACKED).toEqual(FILE_BACKED_EXPECTED);
+      for (const slug of FILE_BACKED_EXPECTED) {
+        const row = rowOf(slug)!;
+        expect(row.image).toBe(`/images/categories/${slug}.jpg`);
+        expect(row.image_source).toBe('owner-generated');
+      }
+      const fashion = rowOf('fashion')!;
+      expect(fs.existsSync(path.join(IMG_DIR, 'fashion.jpg'))).toBe(true); // bytes ON DISK...
+      expect(fashion.image).toBe(''); // ...records wait (the sequel wiring unit's)
+      expect(fashion.image_source).toBe('');
+      // the 7 new depts are hero-less (AS-3 delivers their bytes)
+      for (const slug of ['health-wellness', 'toys-games', 'automotive-mobility', 'arts-crafts-sewing',
+        'tools-home-improvement-industrial', 'collectibles-art-handmade', 'party-seasonal-gifts']) {
+        expect(rowOf(slug).image).toBe('');
+      }
+    });
+
+    test('cohort jpgs land on their CSV route-mapped nodes; baby.jpg on the extension; travel.jpg survives adoption', () => {
+      for (const [jpg, node] of COHORT_HEROES) {
+        const row = rowOf(node)!;
+        expect(row.image).toBe(`/images/categories/${jpg}.jpg`);
+        expect(row.image_source).toBe('owner-generated');
+        expect(fs.existsSync(path.join(IMG_DIR, jpg + '.jpg'))).toBe(true);
+      }
+      expect(rowOf(BABY_L2).image).toBe('/images/categories/baby.jpg');
+      expect(rowOf(BABY_L2).image_source).toBe('owner-generated');
+      expect(rowOf('travel')!.image).toBe('/images/categories/travel.jpg');
+      // artless: a plan leaf with no file stays artless
+      expect(rowOf('smartphones-feature-phones')!.image).toBe('');
+      // directory untouched: 51 files
+      expect(fs.readdirSync(IMG_DIR).length).toBe(51);
+    });
+  });
+
+  // ── I. AQ retirement samples ──
+  describe('I — AQ retirement holds (files absent, no plan node wired to them)', () => {
+    test('retired assets stay deleted and unwired', () => {
+      for (const f of ['computers', 'fragrance', 'skincare', 'fitness', 'gifts', 'desk-office']) {
+        expect(fs.existsSync(path.join(IMG_DIR, f + '.jpg'))).toBe(false);
+      }
+      const wired = db.prepare("SELECT slug FROM categories WHERE image != '' AND image_source != 'owner-generated'").all() as any[];
+      expect(wired).toEqual([]); // every wired image carries the lawful record
+    });
+  });
+
+  // ── J. AR five-fix survival (order step 0) ──
+  describe('J — AR five-fix survival against the new structure (per-fix report)', () => {
+    test('fix 1 (RETIRED_MAINS re-demote): no step ever re-demotes an adopted node — fashion and travel stay parentless', () => {
+      expect(rowOf('fashion')!.parent_id).toBeNull();
+      expect(rowOf('travel')!.parent_id).toBeNull();
+      // AS-1 GREEN FIXTURE CORRECTION (named): clothing is never created by
+      // the adoption (not a plan node) — plan-consistent absence in the
+      // fixture; on prod the legacy row parks at the anchor. Either way
+      // nothing may hang off it.
+      expect(rowOf('clothing')).toBeUndefined();
+      const underClothing = db.prepare("SELECT COUNT(*) AS n FROM categories WHERE parent_id = ?").get(idOf('clothing') ?? 'none') as any;
+      expect(underClothing.n).toBe(0);
+    });
+
+    test('fix 2 (fresh-boot adopt-or-create): first boot = 451 + anchor, zero orphan mains (fresh snapshot)', () => {
+      expect(fresh.rows).toBe(452);
+      expect(fresh.parentless).toEqual([...DEPT_SLUGS, PARKED]);
+    });
+
+    test("fix 3 (5a ''-check): the file-backed pass wires arted rows and skips ONLY fashion's explicit ''", () => {
+      const arted = db.prepare("SELECT slug FROM categories WHERE parent_id IS NULL AND image != '' ORDER BY sort_order").all() as any[];
+      const deptsArted = arted.map((r) => r.slug);
+      expect(deptsArted).toEqual(['electronics', 'home-appliances', 'beauty', 'home-kitchen', 'sports-fitness-outdoors', 'lawn-garden', 'travel']);
+      // (fashion absent from the arted set = the explicit-'' skip; the bug's
+      //  symptom — skipping ALL rows on an absent field — is disproven by the 7 above)
+    });
+
+    test("fix 4 (resolver root-walk): a flat live leaf walks to the ROOT, never one hop", async () => {
+      await expect(renderCategory(CategoryModule, ['floor-care'])).resolves.toBe('REDIRECT:/category/home-kitchen/home-care-cleaning/floor-care');
+    });
+
+    test('fix 5 (subUrlPrefix full-path): every child tile href is the CURRENT page full path + child', async () => {
+      const women = await renderCategory(CategoryModule, ['fashion', 'women-s-wardrobe']);
+      expect(women).toContain('href="/category/fashion/women-s-wardrobe/');
+      // AS-1 GREEN FIXTURE CORRECTION (named): the red-phase substring was
+      // self-contradictory (every child href CONTAINS that prefix); the law
+      // is no TWO-segment fashion href on a deeper page — every child tile
+      // carries the current page's full path.
+      expect(women).not.toMatch(/href="\/category\/fashion\/[a-z0-9-]+"/);
+      const fashion = await renderCategory(CategoryModule, ['fashion']);
+      expect(fashion).toContain('href="/category/fashion/');
+      // leaf tiles under the extension carry the full 3-seg prefix too
+      const baby = await renderCategory(CategoryModule, ['fashion', BABY_L2]);
+      expect(baby).toContain(`href="/category/fashion/${BABY_L2}/`);
+    });
+  });
+});

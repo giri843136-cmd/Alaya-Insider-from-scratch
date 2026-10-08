@@ -31,6 +31,7 @@
  */
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
+import { PARKED_ANCHOR } from '@/lib/taxonomy-v1';
 
 export function getPromotableCategorySlugs(): Set<string> {
   ensureDbReady();
@@ -39,6 +40,7 @@ export function getPromotableCategorySlugs(): Set<string> {
     .prepare(
       `SELECT c.slug FROM categories c
        WHERE c.parent_id IS NULL
+         AND c.slug != ?
          AND EXISTS (
            SELECT 1 FROM products p
            WHERE (p.category_id = c.id OR p.subcategory_id = c.id
@@ -47,7 +49,7 @@ export function getPromotableCategorySlugs(): Set<string> {
          )
        ORDER BY c.sort_order`,
     )
-    .all() as Array<{ slug: string }>;
+    .all(PARKED_ANCHOR) as Array<{ slug: string }>;
   return new Set(rows.map((r) => r.slug));
 }
 

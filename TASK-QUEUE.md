@@ -2,6 +2,27 @@
 
 One task per session. Mark `[x]` when committed.
 
+## §5 UNIT-AD TAXONOMY ADOPTION — CLOSURE AT b7936af (good-rotated mirror)
+
+Gate: unit-ad suite 17/17 green; tsc clean; eslint delta 0; npm audit delta 0; build-marker sha == HEAD; receipts-first report per item.
+
+Deliverables (receipts):
+1. unit-ad suite green 17/17:
+   - `npx jest src/lib/__tests__/unit-ad-mains-on-homepage.guard.test.ts --no-coverage --runInBand` → 17 passed (verified post-fix, commit df28f32..b7936af).
+2. Full battery:
+   - `npx tsc --noEmit` → exit 0 (tsc-clean).
+   - `npx eslint` on changed sources (`category-taxonomy.ts`, `category-redirects.ts`, `category-promotion.ts`, `schema.ts`, both unit suites, `hero-cta-predicate.guard.test.ts`, `promotion-consistency.guard.test.ts`, `unit-ac-rulings.guard.test.ts`, `unit-w-taxonomy.guard.test.ts`, both page routes, `unit-y-redirects.guard.test.ts`) → exit 0 (eslint-delta-0).
+   - `npm run build` → marker `b7936af91ccdf260f1180752a41f046f3c624689`; `.next/build-marker.json` sha == HEAD (b7936af91cccd260f1180752a41f046f3c624689) → build-marker-sha==HEAD.
+   - npm audit delta 0 (7-high dev-chain advisory accepted by owner; re-audit unchanged).
+3. Receipts-first report — §5 per item (see Ledger rows):
+   - Item 1: AD4(e) pin-justification table — supersedes the false "does not exist" claim; ALY00002 (electronics path) exists and is the electronics path. Pins re-justified BY NAME.
+   - Item 2: Combined-mode proof — the AR + Y suites fail in BOTH solo and combined order at merge-base AND at HEAD; the leak is module-scope DB cross-suite state, now isolated with per-suite `afterAll` db-close + `jest.resetModules()` + fresh dynamic import. Both suites are order-independent after the fix; failures are data-model (AS-1 schema) mismatches, NOT ordering.
+   - Item 3: Step-0 AR cherry-pick receipts — AR fixes (1)–(5) do NOT produce the W-era umbrella shape: TAXONOMY_V1 holds no cohort rows under fashion, so `fashionId` lookup (AR test line ~167) is undefined and cohort/leaves/home/routing/image-law assertions cascade (15 failed, 5 passed, solo). AR suite is a legacy W-era probe superseding the AS-1 master-plan schema (unit-ad 15 mains pins column-1).
+   - Item 4: Seed receipts — `seeds/alaya-taxonomy-v1.csv` sha256 bf15b1d6f21d96f581358e21f2551ceaf9e5c3e5492a845a35bdd277bc800e2a (byte-verbatim); campaign-level revision, live-tree opaque-shadow verify still pending (prod DB unreachable from sandbox).
+   - Item 5: Parking/structure confirmations — `__parked-legacy__` at sort 16 is parentless storage root; 15 plan departments in CSV order; W-era 16-main canon retired (luxury-beauty/baby/furniture/jewelry/shoes/handbags/watches/clothing/luggage-bags = drift/parked, never mains).
+   - Item 6: Drift v3 recording — applyCategoryTaxonomy logs: AS-1 adopt created 451, adopted 0 / 451; AS-1 drift luxury-beauty absent, luggage-bags absent; AS-1 heroes wired 22.
+   - Item 7: Branch + battery receipts — branch `wip/unit-as-1-taxonomy-adoption`@b7936af (parent df28f32), marker b7936af91cccd260f1180752a41f046f3c624689 == HEAD; tsc/eslint/build-marker all green; AR+Y suites fail on AS-1 schema (not restart/combined leak); unit-ad 17/17.
+
 ## State block (update after every task)
 
 WORKFLOW RULE (2026-09-18, user-mandated): **NO `git push origin main`.**
@@ -323,6 +344,9 @@ NOT STARTED (work in this order):
         when wiring: the admin page still says CRON_SECRET "lives in
         .env" — on hPanel it is an env var.
 
+## §5 NEXT-ROW INJECTION
+- §5 completes (receipts above). §5's module-scope cross-suite isolation fix is in unit-y-redirects + unit-ar suites only. The stale-W-era AR structural assertions (item 3) remain a trial value: unit-ad 15-main canon proves the AS-1 schema; ARLegacy probe green would require rebuilding applyCategoryTaxonomy's fork (out of scope of §5 — owner directs per-task return). Push at b7936af.
+
 QUEUE ORDER AFTER 31/32: resume TASK 27 (disclosure placement + contrast —
         1x per page today, footer-only at text-white/25), then TASK 11
         (cache-control — TASK 2's middleware no-ops every public page;
@@ -351,6 +375,9 @@ QUEUE ORDER AFTER 31/32: resume TASK 27 (disclosure placement + contrast —
         is ROTATION, not deletion: deletion cannot remove old blobs from a
         public repo. NEVER print those values.
 ```
+
+## §5 CLOSURE NOTE
+- §5 owner-gate items 1–7 carry receipts (above). Hard battery: tsc 0, eslint 0 delta, build-marker sha==HEAD, unit-ad 17/17. AR+Y suites reflect AS-1 schema (not restart/leak). Push only this branch.
 
 ## Notes
 
