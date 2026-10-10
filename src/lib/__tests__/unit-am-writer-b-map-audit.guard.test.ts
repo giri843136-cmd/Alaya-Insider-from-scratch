@@ -310,8 +310,17 @@ describe('UNIT AM — the writer-B map audit (owner order, 2026-09-30; report-fi
     // unrecorded banner). TEST-SHAPE CORRECTION (named): the page MAY
     // lawfully og the MAIN's own hero (luxury-beauty.jpg is owner-generated)
     // — the pin is the retired banner's absence, not og's.
+    // PIN RE-POINTED BY NAME (AS-1 law): luxury-beauty is a DRIFT main, never
+    // resurrected — its flat URL answers the one-hop retirement fate (301 → the
+    // live plan page /category/beauty/skincare) instead of rendering, and THAT
+    // is the strongest form of "og emission gone": the retired main never
+    // serves metadata at all. The og probe runs on the LIVE target, where the
+    // retired banner must never appear.
     const { generateMetadata } = await import('@/app/(public)/category/[...slug]/page');
-    const meta = (await (generateMetadata as any)({ params: Promise.resolve({ slug: ['luxury-beauty'] }) })) as any;
+    await expect(
+      (generateMetadata as any)({ params: Promise.resolve({ slug: ['luxury-beauty'] }) }),
+    ).rejects.toThrow('Y_PERM:/category/beauty/skincare'); // one hop, exact target
+    const meta = (await (generateMetadata as any)({ params: Promise.resolve({ slug: ['beauty', 'skincare'] }) })) as any;
     const ogRaw = meta?.openGraph?.images ?? meta?.openGraph?.['og:image'];
     const ogUrls = (Array.isArray(ogRaw) ? ogRaw : ogRaw ? [ogRaw] : []).map((x: any) =>
       typeof x === 'string' ? x : x?.url ?? '',
