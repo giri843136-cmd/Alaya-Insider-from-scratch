@@ -54,6 +54,10 @@ next-env.d.ts
 # temporary
 *.tmp
 *.temp
+
+# tooling artifacts (exploration-only)
+tooling/
+
 # deploy bundles — must never return: they contained the leaked .env
 # (AUTH_SECRET, ADMIN_SEED_PASSWORD); see 6b7cf6d/e1adf1d. The original
 # entry was ONE literal line containing a text "\n" and matched nothing.
