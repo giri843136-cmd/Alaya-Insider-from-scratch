@@ -32,10 +32,11 @@
  *      node renders; cohort L2 pages carry ZERO parked tiles.
  *   F. SURFACES — homepage dept cards = 15 (no anchor card, no parked
  *      hrefs); sitemap/index/nav exclude the anchor AND its subtree.
- *   G. IMAGE LAW — file-backed hero pass wires exactly the 20 on-disk plan
- *      heroes (fashion HELD: bytes exist, records wait); the four cohort
+ *   G. IMAGE LAW — file-backed hero pass wires exactly the 21 on-disk plan
+ *      heroes (fashion RELEASED by owner upload; the 7 new-dept jpgs absent
+ *      from this checkout stay hero-less until AS-3 delivers them); cohort
  *      jpgs land on their route-mapped nodes; baby.jpg on baby-little-ones;
- *      new depts hero-less; directory 51.
+ *      directory 51.
  *   H. IDEMPOTENCY — a second pass writes nothing.
  *   I. AQ retirement samples hold (files absent, rows artless).
  *   J. AR FIVE-FIX SURVIVAL (order step 0) — per-fix probes.
@@ -100,22 +101,42 @@ const planSlugs = new Set(planBySlug.keys());
 // fashion/baby-little-ones is a boot-created node OUTSIDE the 451.
 planBySlug.set(BABY_L2, { id: 'as1-baby-ext', parent: 'fashion', level: 2, slug: BABY_L2 } as any);
 const DEPT_SLUGS = TAXONOMY_V1.filter((n) => n.level === 1).map((n) => n.slug); // 15, file order
+const COHORT_ROW_SLUG_SORTS: Record<string, number> = { men: 16, women: 17, girls: 18, boys: 19 };
+// Derived plan facts for the fresh-walk probe (no magic numbers): fashion's
+// plan id and the count of plan L3 nodes hanging under its plan L2s.
+const planById = new Map(TAXONOMY_V1.map((n) => [n.id, n]));
+const FASHION_ID = TAXONOMY_V1.find((n) => n.slug === 'fashion')!.id;
+const FASHION_L3 = TAXONOMY_V1.filter((n) => n.level === 3 && planById.get(n.parent)!.parent === FASHION_ID).length;
+/** Direct children of fashion's L2s, as (slug) rows — the walk the fix-2 probe measures. */
+const fashionL2Children = (d: Database.Database): Array<{ slug: string }> => d.prepare(`
+  SELECT c.slug FROM categories c
+  JOIN categories p ON p.id = c.parent_id
+  JOIN categories f ON f.id = (SELECT id FROM categories WHERE slug='fashion')
+  WHERE p.parent_id = f.id
+`).all() as any[];
 const IMG_DIR = path.join('public', 'images', 'categories');
 
-/** The 20 on-disk plan heroes.
+/** The 21 on-disk plan heroes (20 plan heroes + fashion).
  * AS-1 GREEN FIXTURE CORRECTION (named, ledger): computed level-by-level
- * (L1, then L2, then L3 — CSV row order within each) and fashion excluded
- * BY NAME (bytes on disk, records wait — the sequel wiring unit's). The
- * red-phase line read plain CSV row order and included fashion. */
+ * (L1, then L2, then L3 — CSV row order within each).
+ * ITEM-5 WIRING (owner release fired): fashion's hold is lifted — its bytes
+ * are on disk, so the file-backed pass wires it (position 3, L1 order).
+ * CORRECT COUNT IS 21 (20+1), NOT 28: fashion.jpg is the only one of the
+ * 8 owner-confirmed files present in this checkout — the 7 new-dept jpgs
+ * (health-wellness, toys-games, automotive-mobility, arts-crafts-sewing,
+ * tools-home-improvement-industrial, collectibles-art-handmade,
+ * party-seasonal-gifts) are ABSENT from public/images/categories/, so their
+ * nodes stay hero-less and join FILE_BACKED automatically when their bytes
+ * land (AS-3's upload). */
 const FILE_BACKED = [1, 2, 3].flatMap((lvl) =>
-  csvRows.filter((r) => r.level === String(lvl) && r.slug !== 'fashion' && fs.existsSync(path.join(IMG_DIR, r.slug + '.jpg'))),
+  csvRows.filter((r) => r.level === String(lvl) && fs.existsSync(path.join(IMG_DIR, r.slug + '.jpg'))),
 ).map((r) => r.slug);
 const FILE_BACKED_EXPECTED = [
-  'electronics', 'home-appliances', 'beauty', 'home-kitchen', 'sports-fitness-outdoors',
+  'electronics', 'home-appliances', 'fashion', 'beauty', 'home-kitchen', 'sports-fitness-outdoors',
   'lawn-garden', 'travel', 'air-climate', 'makeup', 'dreamland-essentials', 'the-kitchen-table',
   'bath-rituals', 'organised-living', 'light-ventilation', 'party-essentials',
   'decor-styling', 'little-rooms', 'the-cleaning-cupboard', 'fabric-care', 'floor-care',
-]; // fashion.jpg exists on disk but is deliberately NOT wired — bytes before records
+]; // 21 = 20 plan heroes + fashion (owner release upload, hold lifted by name)
 /** The four cohort jpgs → their CSV route-mapped nodes (Q2: their plan homes). */
 const COHORT_HEROES: Array<[string, string]> = [
   ['women', 'women-s-wardrobe'],
@@ -143,16 +164,28 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
   let CategoryModule: any;
   let applyCategoryTaxonomy: (db: any) => void;
   /** first-boot snapshot taken right after initializeDatabase(), before seed/plant */
-  let fresh: { parentless: string[]; rows: number };
+  let fresh: { parentless: string[]; rows: number; anchorCensus: number; cohortPresent: string[]; walkUnderPlanLeaf: number; fashionL2Kids: number };
 
   beforeAll(async () => {
     const schema = await import('@/lib/schema');
     schema.initializeDatabase(); // the ONE boot chain — applyCategoryTaxonomy inside
     // FIRST-BOOT SNAPSHOT (before the demo seed mints anything):
     db = new Database(tmpDbPath);
+    const freshAnchorId = (db.prepare('SELECT id FROM categories WHERE slug = ?').get(PARKED) as any)?.id;
+    const freshWalk = fashionL2Children(db);
     fresh = {
       parentless: (db.prepare('SELECT slug FROM categories WHERE parent_id IS NULL ORDER BY sort_order').all() as any[]).map((r) => r.slug),
       rows: (db.prepare('SELECT COUNT(*) AS n FROM categories').get() as any).n,
+      // anchor census AT FIRST BOOT: a fresh host parks nothing (census 0)
+      anchorCensus: freshAnchorId
+        ? (db.prepare('SELECT COUNT(*) AS n FROM categories WHERE parent_id = ?').get(freshAnchorId) as any).n
+        : -1,
+      // cohort rows AT FIRST BOOT: migration sources only — never fabricated
+      cohortPresent: ['men', 'women', 'girls', 'boys'].filter((s) => !!db.prepare('SELECT id FROM categories WHERE slug = ?').get(s)),
+      // the walk at the fresh snapshot: children under fashion's L2s that are
+      // NOT plan nodes (stale orphan leaves) — the true fresh-boot contract = 0
+      walkUnderPlanLeaf: freshWalk.filter((r) => !planSlugs.has(r.slug)).length,
+      fashionL2Kids: freshWalk.length,
     };
     schema.seedRoles();
     schema.seedAdmin();
@@ -244,7 +277,7 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
     test('the ONE owner-ruled slug override, by name (Collectibles keeps the base slug)', () => {
       const toys = TAXONOMY_V1.find((n) => n.id === 'ALY00222')!;
       const coll = TAXONOMY_V1.find((n) => n.id === 'ALY00418')!;
-      expect(toys.slug).toBe('collectible-figures-miniatures-toys');
+      expect(toys.slug).toBe('collectible-figures-miniatures-play');
       expect(toys.dept).toBe('Toys & Games');
       expect(coll.slug).toBe('collectible-figures-miniatures');
       expect(coll.dept).toBe('Collectibles, Art & Handmade');
@@ -255,9 +288,16 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
 
   // ── B. boot structure ──
   describe('B — structure: 15 depts + anchor, all 451 in plan slots, counts exact', () => {
-    test('first boot: parentless = the 15 depts + the anchor — no orphan mains, 451 created', () => {
-      expect(fresh.rows).toBe(452); // 451 plan nodes + the anchor
+    test('first boot (GUARD A, fresh EMPTY boot): 451 plan nodes + anchor + aliases; anchor census = 0; no parked rows fabricated', () => {
+      // GUARD A — ruler split: a fresh first boot is the plan tree + an EMPTY anchor (no parked migration artifacts).
+      // The 4 cohort rows are LEGACY LIVE-DB MIGRATION SOURCES; they are NOT fabricated by first boot.
+      // Therefore 456/4-cohort is INVALID at this snapshot.
+      expect(fresh.rows).toBe(452); // 451 plan nodes + the __parked-legacy__ anchor
       expect(fresh.parentless).toEqual([...DEPT_SLUGS, PARKED]);
+      // anchor census = 0: no parked rows exist on a fresh empty host (snapshot AT FIRST BOOT)
+      expect(fresh.anchorCensus).toBe(0);
+      // cohort rows absent on fresh boot (they arrive only via legacy-host migration)
+      expect(fresh.cohortPresent).toEqual([]);
     });
 
     test('parentless after the full prod-shaped chain is still exactly 15 depts + anchor', () => {
@@ -435,6 +475,42 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
     test('product rows are untouched (never read/written by the reconciliation)', () => {
       const n = (db.prepare("SELECT COUNT(*) AS n FROM products WHERE status='published'").get() as any).n;
       expect(n).toBe(20); // the demo set still stands
+    });
+
+    test('MERGE-EVE (1): the boot chain is ADDITIVE against a POPULATED DB — planted product + user survive a full re-boot; the boot path carries no products/users wipe statement', async () => {
+      // The Oct-8 dev-DB signature (452 categories / 0 products / 0 users)
+      // is only reachable against a FRESH file. Against a POPULATED DB the
+      // chain must be provably non-destructive — planted rows byte-survive
+      // a full initializeDatabase() re-run plus a bare reconciliation pass.
+      db.prepare("INSERT OR IGNORE INTO roles (id, name, permissions) VALUES ('meve-role', 'merge_eve', '{}')").run();
+      db.prepare("INSERT INTO products (id, name, slug, status, created_at) VALUES ('meve-probe-p', 'Merge Eve Probe', 'merge-eve-probe', 'draft', datetime('now'))").run();
+      db.prepare("INSERT INTO users (id, email, username, password_hash, role_id) VALUES ('meve-probe-u', 'merge-eve@example.com', 'merge-eve', 'x', 'meve-role')").run();
+      const dump = () => JSON.stringify([
+        db.prepare("SELECT * FROM products WHERE id = 'meve-probe-p'").get(),
+        db.prepare("SELECT * FROM users WHERE id = 'meve-probe-u'").get(),
+      ]);
+      try {
+        const before = dump();
+        const schema = await import('@/lib/schema');
+        schema.initializeDatabase(); // migrations + the ONE reconciliation, re-run
+        applyCategoryTaxonomy(db);   // and a bare second pass
+        expect(dump()).toBe(before); // byte-identical: additive, never destructive
+        // SOURCE PIN: no DELETE/DROP over products or users anywhere in the boot path
+        const bootPath = [
+          'src/lib/schema.ts', 'src/lib/init.ts', 'src/lib/seed-demo.ts',
+          'src/lib/category-taxonomy.ts', 'src/lib/populate-category-content.ts',
+          'src/lib/populate-product-content.ts',
+        ];
+        for (const f of bootPath) {
+          const src = fs.readFileSync(f, 'utf8');
+          const wipes = /(?:DELETE\s+FROM|DROP\s+TABLE(?:\s+IF\s+EXISTS)?)\s+`?(?:products|users)`?\b/i.test(src);
+          expect([f, wipes]).toEqual([f, false]);
+        }
+      } finally {
+        db.prepare("DELETE FROM products WHERE id = 'meve-probe-p'").run(); // probe cleanup (test-side only)
+        db.prepare("DELETE FROM users WHERE id = 'meve-probe-u'").run();
+        db.prepare("DELETE FROM roles WHERE id = 'meve-role'").run();
+      }
     });
   });
 
@@ -630,8 +706,8 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
   });
 
   // ── G. image law ──
-  describe('G — image law: bytes before records, file-backed heroes, fashion held', () => {
-    test('file-backed pass wires EXACTLY the 20 on-disk plan heroes (fashion held by name)', () => {
+  describe('G — image law: bytes before records, file-backed heroes, fashion released', () => {
+    test('file-backed pass wires EXACTLY the 21 on-disk plan heroes (fashion released by owner upload; 7 dept jpgs absent from checkout)', () => {
       expect(FILE_BACKED).toEqual(FILE_BACKED_EXPECTED);
       for (const slug of FILE_BACKED_EXPECTED) {
         const row = rowOf(slug)!;
@@ -640,11 +716,13 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
       }
       const fashion = rowOf('fashion')!;
       expect(fs.existsSync(path.join(IMG_DIR, 'fashion.jpg'))).toBe(true); // bytes ON DISK...
-      expect(fashion.image).toBe(''); // ...records wait (the sequel wiring unit's)
-      expect(fashion.image_source).toBe('');
-      // the 7 new depts are hero-less (AS-3 delivers their bytes)
+      expect(fashion.image).toBe('/images/categories/fashion.jpg'); // ...released: bytes wire to the row
+      expect(fashion.image_source).toBe('owner-generated');
+      // the 7 new depts stay hero-less: their jpgs are NOT in this checkout
+      // (owner confirmed 8 uploads; only fashion.jpg landed here). Wires on arrival.
       for (const slug of ['health-wellness', 'toys-games', 'automotive-mobility', 'arts-crafts-sewing',
         'tools-home-improvement-industrial', 'collectibles-art-handmade', 'party-seasonal-gifts']) {
+        expect(fs.existsSync(path.join(IMG_DIR, slug + '.jpg'))).toBe(false); // bytes not yet delivered
         expect(rowOf(slug).image).toBe('');
       }
     });
@@ -691,17 +769,203 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
       expect(underClothing.n).toBe(0);
     });
 
-    test('fix 2 (fresh-boot adopt-or-create): first boot = 451 + anchor, zero orphan mains (fresh snapshot)', () => {
+    test('fix 2 (fresh-boot adopt-or-create — GUARD A snapshot BEFORE planting): first boot = 451 + anchor, zero orphan mains', () => {
+      // FIX-2 PROBE ordered at the GUARD A snapshot point:
+      // fresh is taken AFTER initializeDatabase() but BEFORE seedDemoData() / AP-1 planting,
+      // so this is the true fresh-boot contract (all values captured AT THAT SNAPSHOT).
       expect(fresh.rows).toBe(452);
       expect(fresh.parentless).toEqual([...DEPT_SLUGS, PARKED]);
+      // walkUnderPlanLeaf = 0 AT THE FRESH SNAPSHOT: no non-plan (orphan) leaves
+      // under fashion's plan L2s on a fresh host.
+      expect(fresh.walkUnderPlanLeaf).toBe(0);
+      // and the walk is exactly the plan's fashion L3 set — nothing missing, nothing extra
+      expect(fresh.fashionL2Kids).toBe(FASHION_L3);
+      // the POST-PLANT walk (the ruler's "55" = FASHION_L3 + baby-fold 21) is a
+      // legacy-host fact — asserted in GUARD B's census, ordered after this probe.
     });
 
-    test("fix 3 (5a ''-check): the file-backed pass wires arted rows and skips ONLY fashion's explicit ''", () => {
+    // ── GUARD B — legacy-present reconciliation (ruler split) ──────────────
+    // GUARD B asserts the legacy-host contract: a planted LEGACY SET is reconciled into parked cohort subtrees,
+    // chains intact, children never re-parented, original sorts kept, parked leaves never render, and the census closes
+    // exactly to the planted fixture census. Expected counts are DERIVED FROM THE FIXTURE, not a hardcoded 456.
+    describe('GUARD B — legacy-present reconciliation: 4 cohort subtrees parked under __parked-legacy__ (chains intact)', () => {
+      const LEGACY_COHORT_ROWS = ['men', 'women', 'girls', 'boys'] as const;
+      const LEGACY_COHORT_SORTS: Record<string, number> = { men: 16, women: 17, girls: 18, boys: 19 };
+      // minimal fixture legacy set: the 4 cohort mains (parentless) + a small set of planted vibe children under men only
+      // K = 3 here, so the reconciled census must close to 452 + 4 + 3, not a magic 456.
+      const PLANTED_MEN_VIBE_SLUGS = ['pl-men-vibe-a', 'pl-men-vibe-b', 'pl-men-vibe-c'] as const;
+      const PLANTED_MEN_VIBE_SORT = [101, 102, 103] as const;
+      const K = PLANTED_MEN_VIBE_SLUGS.length;
+
+      let guardBdb: Database.Database;
+      let guardBAnchorId: string;
+      let guardBPlanIds: Set<string>; // the 451 plan row ids (for the chain-to-anchor walk)
+
+      beforeAll(() => {
+        // fresh fixture DB: the table + the AS-1 plan tree are seeded MANUALLY
+        // (no schema boot, no env mutation — the suite's render path keeps its
+        // own DB handle). GUARD A state = 451 plan nodes + anchor, no cohort rows.
+        const gDbPath = tmpDbPath.replace(/\.db$/, '-guard-b.db');
+        const gDb = new Database(gDbPath);
+        gDb.exec(`
+          CREATE TABLE IF NOT EXISTS categories (
+            id TEXT PRIMARY KEY, name TEXT NOT NULL, slug TEXT NOT NULL UNIQUE,
+            description TEXT DEFAULT '', image TEXT DEFAULT '', parent_id TEXT,
+            sort_order INTEGER DEFAULT 0, is_featured INTEGER DEFAULT 0,
+            seo_title TEXT DEFAULT '', seo_description TEXT DEFAULT '',
+            image_source TEXT DEFAULT '',
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+            FOREIGN KEY (parent_id) REFERENCES categories(id) ON DELETE SET NULL
+          );
+        `);
+        // Seed the AS-1 plan tree manually: 451 plan nodes + anchor, no cohort rows.
+        const slugById = new Map();
+        const planIdBySlug = new Map();
+        const ins = gDb.prepare(`INSERT INTO categories (id, name, slug, description, parent_id, image, image_source, sort_order, is_featured, seo_title, seo_description, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,datetime('now'),datetime('now'))`);
+        const now = new Date().toISOString();
+        for (const n of TAXONOMY_V1) {
+          const parentId = n.level === 1 ? null : (planIdBySlug.get(n.parent) ?? slugById.get(n.parent));
+          if (parentId === undefined) throw new Error('plan parent missing ' + n.slug);
+          const id = 'gb-' + n.id;
+          ins.run(id, n.name, n.slug, n.description, parentId, '', '', n.sort, 0, '', '');
+          slugById.set(n.id, id);
+          planIdBySlug.set(n.slug, id);
+        }
+        // anchor
+        const anchorId = 'gb-anchor';
+        ins.run(anchorId, 'Legacy Storage (Parked)', PARKED, 'Retired legacy categories kept with their chains intact. Never routed, never rendered.', null, '', '', 16, 0, '', '');
+        guardBAnchorId = anchorId;
+        guardBPlanIds = new Set(planIdBySlug.values());
+        guardBdb = gDb;
+
+        // plant the legacy cohort rows (parentless mains) at sorts 16..19 — these are the parked subtree roots after reconciliation
+        const plantMain = gDb.prepare(`INSERT INTO categories (id, name, slug, description, parent_id, sort_order, is_featured, image, image_source, created_at, updated_at) VALUES (?,?,?,?,NULL,?,0,'','',?,?)`);
+        let plantedRootIds = new Map<string, string>();
+        for (const slug of LEGACY_COHORT_ROWS) {
+          const id = 'gb-' + slug;
+          plantMain.run(id, slug.charAt(0).toUpperCase() + slug.slice(1), slug, slug + ' legacy cohort tree.', LEGACY_COHORT_SORTS[slug], now, now);
+          plantedRootIds.set(slug, id);
+        }
+        // plant K vibe children under men only — these ride the men chain intact and end up parked under the anchor with men
+        const plantChild = gDb.prepare(`INSERT INTO categories (id, name, slug, description, parent_id, sort_order, is_featured, image, image_source, created_at, updated_at) VALUES (?,?,?,?,?,?,0,'','',?,?)`);
+        const menId = plantedRootIds.get('men')!;
+        for (let i = 0; i < K; i++) {
+          const id = 'gb-' + PLANTED_MEN_VIBE_SLUGS[i];
+          plantChild.run(id, 'Men Vibe ' + (i + 1), PLANTED_MEN_VIBE_SLUGS[i], 'legacy vibe child under men.', menId, PLANTED_MEN_VIBE_SORT[i], now, now);
+        }
+        // save the planted chain we expect to remain intact (men -> its 3 vibe children)
+        // plant nothing under women/girls/boys — their subtree is just the root itself (K=0 for them)
+      });
+
+      afterAll(() => {
+        if (guardBdb) { try { guardBdb.close(); } catch {} }
+        try { fs.unlinkSync(tmpDbPath.replace(/\.db$/, '-guard-b.db')); } catch {}
+      });
+
+      test('GUARD B — pre-reconciliation planted census: 451 plan nodes + anchor + 4 cohort rows + K vibe children', () => {
+        const total = (guardBdb.prepare('SELECT COUNT(*) AS n FROM categories').get() as any).n;
+        expect(total).toBe(451 + 1 + LEGACY_COHORT_ROWS.length + K);
+        // cohort rows are parentless at the fixture sorts before reconciliation
+        for (const slug of LEGACY_COHORT_ROWS) {
+          const r = guardBdb.prepare('SELECT parent_id, sort_order FROM categories WHERE slug = ?').get(slug) as any;
+          expect(r).toBeTruthy();
+          expect([r.parent_id, r.sort_order]).toEqual([null, LEGACY_COHORT_SORTS[slug]]);
+        }
+        // vibe children are parented under men (chain intact) before reconciliation
+        const menId = guardBdb.prepare('SELECT id FROM categories WHERE slug = ?').get('men') as any;
+        expect(menId).toBeTruthy();
+        for (const slug of PLANTED_MEN_VIBE_SLUGS) {
+          const c = guardBdb.prepare('SELECT parent_id, sort_order FROM categories WHERE slug = ?').get(slug) as any;
+          expect(c.parent_id).toBe(menId.id);
+          expect(c.sort_order).toBe(PLANTED_MEN_VIBE_SORT[PLANTED_MEN_VIBE_SLUGS.indexOf(slug)]);
+        }
+      });
+
+      test('GUARD B — reconcile: the 4 cohort rows park under __parked-legacy__; chains intact; children never re-parented', () => {
+        const { applyCategoryTaxonomy } = require('@/lib/category-taxonomy');
+        applyCategoryTaxonomy(guardBdb);
+        const anchorId = guardBAnchorId;
+        // cohort rows now park under the anchor, sorts kept
+        for (const slug of LEGACY_COHORT_ROWS) {
+          const r = guardBdb.prepare('SELECT parent_id, sort_order FROM categories WHERE slug = ?').get(slug) as any;
+          expect(r.parent_id).toBe(anchorId);
+          expect(r.sort_order).toBe(LEGACY_COHORT_SORTS[slug]);
+        }
+        // the planted vibe children still hang off men (which now hangs off the anchor) — chain intact, zero leaf re-parenting
+        const menId = guardBdb.prepare('SELECT id FROM categories WHERE slug = ?').get('men') as any;
+        for (const slug of PLANTED_MEN_VIBE_SLUGS) {
+          const c = guardBdb.prepare('SELECT parent_id, sort_order FROM categories WHERE slug = ?').get(slug) as any;
+          expect(c.parent_id).toBe(menId.id); // never re-parented away from men
+        }
+        // women/girls/boys have no children in this fixture — their subtree is the root alone
+        expect((guardBdb.prepare('SELECT COUNT(*) AS n FROM categories WHERE parent_id = (SELECT id FROM categories WHERE slug=?)').get('women') as any).n).toBe(0);
+        expect((guardBdb.prepare('SELECT COUNT(*) AS n FROM categories WHERE parent_id = (SELECT id FROM categories WHERE slug=?)').get('girls') as any).n).toBe(0);
+        expect((guardBdb.prepare('SELECT COUNT(*) AS n FROM categories WHERE parent_id = (SELECT id FROM categories WHERE slug=?)').get('boys') as any).n).toBe(0);
+      });
+
+      test('GUARD B — post-reconciliation census closes exactly to the planted fixture census (derived, not hardcoded 456)', () => {
+        const total = (guardBdb.prepare('SELECT COUNT(*) AS n FROM categories').get() as any).n;
+        // 451 plan + anchor + 4 cohort rows + K vibe children; nothing added, nothing deleted
+        expect(total).toBe(451 + 1 + LEGACY_COHORT_ROWS.length + K);
+        // anchor census after reconcile = the 4 parked roots as DIRECT children;
+        // the K vibe children hang off men (their chain root), never re-parented to the anchor.
+        const parkedUnderAnchor = (guardBdb.prepare('SELECT COUNT(*) AS n FROM categories WHERE parent_id = ?').get(guardBAnchorId) as any).n;
+        expect(parkedUnderAnchor).toBe(LEGACY_COHORT_ROWS.length);
+        // explicit chain check: every non-plan row's chain reaches the anchor, never a plan parent
+        const allRows = guardBdb.prepare('SELECT id, slug, parent_id FROM categories').all() as any[];
+        const byId = new Map(allRows.map((r: any) => [r.id, r]));
+        for (const r of allRows) {
+          if (r.slug === PARKED) continue;
+          if (guardBPlanIds.has(r.id)) continue;
+          let cur: any = r;
+          let steps = 0;
+          while (cur.parent_id) {
+            cur = byId.get(cur.parent_id);
+            if (!cur) throw new Error('dangling parent for ' + r.slug);
+            steps++;
+            if (steps > 50) throw new Error('chain loop? ' + r.slug);
+          }
+          expect(cur.slug).toBe(PARKED);
+        }
+        // fixture walk: children under fashion's plan L2s = plan L3 only, zero non-plan orphans
+        const fxWalk = fashionL2Children(guardBdb);
+        expect(fxWalk.length).toBe(FASHION_L3);
+        expect(fxWalk.filter((c) => !planSlugs.has(c.slug)).length).toBe(0);
+        // POST-PLANT WALK on the suite's prod-shaped tree (the ruler's "55",
+        // ordered after the fresh probe): fashion plan L3 + the baby-fold 21
+        // legacy children under the extension — derived, never a bare magic 55.
+        const postPlant = fashionL2Children(db);
+        expect(postPlant.length).toBe(FASHION_L3 + 21);
+        expect(postPlant.filter((c) => !planSlugs.has(c.slug)).length).toBe(21);
+      });
+
+      test('GUARD B — parked cohort URLs never render their own tree (fate-table hop or NOT_FOUND; no parked tiles)', async () => {
+        for (const slug of LEGACY_COHORT_ROWS) {
+          // parked cohort rows are storage: their flat URL answers the static
+          // fate table in one hop to a live plan path, or honest NOT_FOUND.
+          const out = await renderCategory(CategoryModule, [slug]);
+          expect(['NOT_FOUND', 'Y_PERM']).toContain(out.split(':')[0]);
+        }
+        // the only live reachable fashion/men path is the plan L2; planted
+        // legacy vibe slugs must never leak as tiles on it
+        const live = await renderCategory(CategoryModule, ['fashion', 'men-s-wardrobe']);
+        expect(live).not.toContain('pl-men-vibe');
+      });
+    });
+
+    // ── J. AR five-fix survival (order step 0) ──
+
+
+    test("fix 3 (5a ''-check): the file-backed pass wires every arted row — fashion's skip carve-out gone (ITEM-5 owner release)", () => {
       const arted = db.prepare("SELECT slug FROM categories WHERE parent_id IS NULL AND image != '' ORDER BY sort_order").all() as any[];
       const deptsArted = arted.map((r) => r.slug);
-      expect(deptsArted).toEqual(['electronics', 'home-appliances', 'beauty', 'home-kitchen', 'sports-fitness-outdoors', 'lawn-garden', 'travel']);
-      // (fashion absent from the arted set = the explicit-'' skip; the bug's
-      //  symptom — skipping ALL rows on an absent field — is disproven by the 7 above)
+      // PIN RE-POINTED BY NAME (ITEM-5): this atom previously pinned fashion's
+      // explicit-'' skip (the hold). The owner's release upload wires fashion,
+      // so the pass has NO name carve-out — 8 depts arted in L1 plan order.
+      // The original bug's symptom (skipping ALL rows on an absent field) stays
+      // disproven: the other 7 file-backed rows still wire without a carve-out.
+      expect(deptsArted).toEqual(['electronics', 'home-appliances', 'fashion', 'beauty', 'home-kitchen', 'sports-fitness-outdoors', 'lawn-garden', 'travel']);
     });
 
     test("fix 4 (resolver root-walk): a flat live leaf walks to the ROOT, never one hop", async () => {
