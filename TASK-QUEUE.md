@@ -1547,3 +1547,48 @@ present green) at PR.
   1 skipped, 1 todo, 865 passed, 940 total` — EXIT 1. Remaining CLASS R
   queue: ar 15, al 14, ae 12, ap1 7, ai 6, af 6, defect1 6, ak 4, ag 3.
   tsc exit 0 (rerun after every suite edit).
+
+## AS-1 GATE (report 5, 2026-10-10) — COMMIT/PUSH RITUAL RECEIPTS + BATTERY2→BATTERY4 DELTA RECONCILIATION (APPEND-ONLY)
+
+### 1. COMMIT/PUSH RITUAL (raw)
+- 10 single-purpose post-work commits on wip/unit-as-1-taxonomy-adoption; tree
+  clean after (`git status --porcelain` empty). Branch pushed ONLY (never main):
+  push range `ea124a142933ff0637294fb4275f54429c82df67..233f03a71103ba7bd6bdf29e25799ff6d3cb34f5`
+  = 10 commits, `git push` → `ea124a1..233f03a  wip/unit-as-1-taxonomy-adoption -> wip/unit-as-1-taxonomy-adoption`.
+- `git log --oneline -5` (at push): 233f03a ledger: AS-1 gate reports 3+4 |
+  7907b2b unit-aj CLASS R rewrite | 2feb17f vocabulary-lite carrier |
+  2a39978 CLASS T unit-y+unit-x retirement | 33a7683 AS-1 Guard A/B +
+  MERGE-EVE + fashion-released image law.
+- REBUILD at the new tip: `npm run build` exit 0 → `.next/build-marker.json`
+  sha `233f03a71103ba7bd6bdf29e25799ff6d3cb34f5` == `git rev-parse HEAD`
+  (40 chars exact, builtAt 2026-10-10T06:36:12.032Z, node v24.16.0). ✓
+
+### 2. BATTERY2 -> BATTERY4 DELTA RECONCILIATION (one derived line; no magic deltas)
+battery2 (report-3 TIP run 2): `106 suites / 1006 tests` -> battery4:
+`107 suites / 940 tests`. Delta = +1 suite, **-66 tests**, fully derived:
+
+  -66 = **-70** (CLASS T retirement: unit-y 61 atoms + unit-x 9 atoms removed;
+  their suite totals went 78 -> 8 = the 8 KEPT atoms) **+3** (new suite
+  vocabulary-lite) **+1** (AS-1 MERGE-EVE atom) = -66. EXACT.
+  Suites: 106 + 1 (vocabulary-lite added) = 107. EXACT.
+
+CROSS-CHECKS (both exact, same two runs):
+- failed 146 -> 73 = -70 (retired reds, all 70 were the reds at battery2)
+  -3 (unit-aj rewrite turned its 3 reds green).
+- passed 858 -> 865 = +3 (unit-aj) +3 (vocabulary-lite) +1 (MERGE-EVE).
+- skipped 1 / todo 1 unchanged in both runs.
+
+THE "MISSING 8" NAMED: the expected -58 subtracted the 8 KEPT atoms from the
+70 retired (70 - 8 = 62 net removals, then -62 + 3 + 1 = -58). That premise is
+false: the 70 retired are DISJOINT from the 8 kept — battery2's y+x totals were
+78 = (61 retired + 3 kept) + (9 retired + 5 kept). The kept 8 (unit-y: chain
+ban, old-sitemap no-404, unknown dead-end; unit-x: empty-sub noindex,
+populated-sub no-robots, hidden-while-empty, hides-again-drafted,
+zero-product sitemap) sit in BOTH the 1006 and the 940 — contribution 0, never
+subtracted, never added back. EMPIRICAL RECEIPT (run this session): the
+pre-retirement (HEAD) versions of unit-y + unit-x on today's tree =
+`70 failed, 8 passed, 78 total`; post-retirement = `8 passed, 8 total`.
+NOT a rename, NOT a scope change, NOT a y2-build-phase entry: no suite was
+renamed or dropped (y and x still run, holding their kept atoms), no test
+count changed in any other suite between the two runs, unit-y2-build-phase is
+untouched by this branch (absent from the diff entirely). -70 + 3 + 1 = -66.
