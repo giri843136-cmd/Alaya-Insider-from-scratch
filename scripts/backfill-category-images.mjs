@@ -14,6 +14,7 @@ const WAVE_FILES = [
   { zip: '/c/Users/Admin/Downloads/alaya-insider-L3-wave02-home-appliances.zip', label: 'wave02', dept: 'home-appliances' },
   { zip: '/c/Users/Admin/Downloads/alaya-insider-L3-wave03-fashion.zip', label: 'wave03', dept: 'fashion' },
   { zip: '/c/Users/Admin/Downloads/alaya-insider-L3-wave04-beauty.zip', label: 'wave04', dept: 'beauty' },
+  { zip: '/c/Users/Admin/Downloads/alaya-insider-L3-wave05-health.zip', label: 'wave05', dept: 'health' },
 ];
 
 function unzipMember(zipPath, member) {
