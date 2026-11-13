@@ -739,8 +739,13 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
       expect(rowOf('travel')!.image).toBe('/images/categories/travel.jpg');
       // artless: a plan leaf with no file stays artless
       expect(rowOf('smartphones-feature-phones')!.image).toBe('');
-      // directory untouched: 51 files
-      expect(fs.readdirSync(IMG_DIR).length).toBe(51);
+      // directory untouched by adoption: the original 51 files remain; the only
+      // additions are the L3 tile set wired in by the image-wave imports.
+      const nonTile = fs.readdirSync(IMG_DIR).filter((f) => !f.startsWith('alaya-insider-category-'));
+      expect(nonTile.length).toBe(51);
+      for (const f of fs.readdirSync(IMG_DIR)) {
+        if (f.startsWith('alaya-insider-category-')) expect(f.endsWith('.webp')).toBe(true);
+      }
     });
   });
 
