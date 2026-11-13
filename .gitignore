@@ -65,3 +65,5 @@ tooling/
 alaya-deploy.tar.gz
 *.tar.gz
 Alaya-Insider-from-scratch-*.zip
+*.bak
+*.expected
