@@ -270,6 +270,43 @@ export function applyCategoryTaxonomy(db: any): void {
   }
   if (wired.length) console.log(`[category-taxonomy] AS-1 heroes wired: ${wired.join(', ')}`);
 
+  // 6f. L3 wave tiles: bytes before records. These ship as
+  // public/images/categories/alaya-insider-category-<dept>-<slug>.webp, but
+  // their slug→file map lived only in one machine's database — a fresh clone or
+  // a deploy carried the bytes and rendered no leaf art. Derive the map from
+  // the bytes: a tile belongs to the unique LEAF whose slug is the longest
+  // suffix of the filename stem. Parents are never matched here; a parent's art
+  // is its own ruling (see AM record/retire below, and the retired travel rows).
+  const TILE_PREFIX = 'alaya-insider-category-';
+  const tileFiles = fs.existsSync(IMG_DIR)
+    ? fs.readdirSync(IMG_DIR).filter((f) => f.startsWith(TILE_PREFIX) && f.endsWith('.webp')).sort()
+    : [];
+  const leafSlugs = (db.prepare(
+    'SELECT slug FROM categories WHERE id NOT IN (SELECT parent_id FROM categories WHERE parent_id IS NOT NULL)',
+  ).all() as any[]).map((r) => r.slug as string).sort((a, b) => b.length - a.length);
+  // A tile is Pexels-licensed stock, so its record is supplier-permissioned —
+  // one of IMAGE_SOURCES, and never owner-generated: no owner bytes are claimed,
+  // and the empty-source state that the provenance law calls a gap gets closed.
+  const tileRow = db.prepare('SELECT image, image_source FROM categories WHERE slug = ?');
+  const setTileSource = db.prepare(
+    "UPDATE categories SET image_source = 'supplier-permissioned' WHERE slug = ? AND (image_source IS NULL OR image_source = '')",
+  );
+  let tileRows = 0;
+  for (const file of tileFiles) {
+    const stem = file.slice(TILE_PREFIX.length, -'.webp'.length);
+    const match = leafSlugs.filter((s) => stem === s || stem.endsWith('-' + s));
+    if (!match.length) continue;
+    if (match.length > 1 && match[0].length === match[1].length) continue; // ambiguous — never guess
+    const tilePath = '/images/categories/' + file;
+    const res = setImage.run(tilePath, match[0]);
+    if (res.changes) tileRows++;
+    // Stamp only rows that actually carry this tile — a row keeping its owner
+    // .jpg (6a) or a retired value must not be relabelled as supplier-permissioned.
+    const cur = tileRow.get(match[0]) as any;
+    if (cur && cur.image === tilePath) setTileSource.run(match[0]);
+  }
+  if (tileRows) console.log(`[category-taxonomy] L3 tiles: ${tileRows} leaf rows took their art from public/images/categories`);
+
   // ── 7. AM record/retire (value-guarded; RECORD skips plan nodes) ───────
   const recordSource = db.prepare(
     "UPDATE categories SET image_source = 'owner-generated' WHERE slug = ? AND (image_source IS NULL OR image_source = '')",

@@ -737,8 +737,14 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
       expect(rowOf(BABY_L2).image).toBe('/images/categories/baby.jpg');
       expect(rowOf(BABY_L2).image_source).toBe('owner-generated');
       expect(rowOf('travel')!.image).toBe('/images/categories/travel.jpg');
-      // artless: a plan leaf with no file stays artless
-      expect(rowOf('smartphones-feature-phones')!.image).toBe('');
+      // PIN RE-POINTED BY NAME (L3 tile set, waves 01–13): this leaf is no
+      // longer artless — wave01 shipped an electronics tile for it and the boot
+      // pass now derives leaf art from the bytes. Artless must be a leaf with
+      // NO tile file and no jpg:
+      expect(rowOf('smartphones-feature-phones')!.image)
+        .toBe('/images/categories/alaya-insider-category-electronics-smartphones-feature-phones.webp');
+      expect(rowOf('smartphones-feature-phones')!.image_source).toBe('supplier-permissioned');
+      expect(rowOf('travel-tech')!.image).toBe(''); // no tile file, no jpg — still artless
       // directory untouched by adoption: the original 51 files remain; the only
       // additions are the L3 tile set wired in by the image-wave imports.
       const nonTile = fs.readdirSync(IMG_DIR).filter((f) => !f.startsWith('alaya-insider-category-'));
@@ -755,8 +761,18 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
       for (const f of ['computers', 'fragrance', 'skincare', 'fitness', 'gifts', 'desk-office']) {
         expect(fs.existsSync(path.join(IMG_DIR, f + '.jpg'))).toBe(false);
       }
-      const wired = db.prepare("SELECT slug FROM categories WHERE image != '' AND image_source != 'owner-generated'").all() as any[];
+      // EXTENDED BY NAME (L3 tile set, waves 01–13): leaf tiles are Pexels stock
+      // and record supplier-permissioned — a lawful IMAGE_SOURCES value, not an
+      // owner claim. Every other wired image must still be owner-generated, so a
+      // bare '' record (the provenance gap) stays a failure.
+      const wired = db.prepare(
+        "SELECT slug, image_source FROM categories WHERE image != '' AND image_source NOT IN ('owner-generated', 'supplier-permissioned')",
+      ).all() as any[];
       expect(wired).toEqual([]); // every wired image carries the lawful record
+      const tiles = db.prepare(
+        "SELECT slug, image_source FROM categories WHERE image LIKE '/images/categories/alaya-insider-category-%.webp'",
+      ).all() as any[];
+      for (const t of tiles) expect([t.slug, t.image_source]).toEqual([t.slug, 'supplier-permissioned']);
     });
   });
 
