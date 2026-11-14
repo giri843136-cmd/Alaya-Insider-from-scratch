@@ -22,6 +22,7 @@ const WAVE_FILES = [
   { zip: '/c/Users/Admin/Downloads/alaya-insider-L3-wave09-auto.zip', label: 'wave09', dept: 'auto' },
   { zip: '/c/Users/Admin/Downloads/alaya-insider-L3-wave10-crafts.zip', label: 'wave10', dept: 'crafts' },
   { zip: '/c/Users/Admin/Downloads/alaya-insider-L3-wave11-tools.zip', label: 'wave11', dept: 'tools' },
+  { zip: '/c/Users/Admin/Downloads/alaya-insider-L3-wave12-garden.zip', label: 'wave12', dept: 'garden' },
   { zip: '/c/Users/Admin/Downloads/alaya-insider-L3-wave13-travel.zip', label: 'wave13', dept: 'travel' },
 ];
 
