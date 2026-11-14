@@ -15,6 +15,7 @@ const WAVE_FILES = [
   { zip: '/c/Users/Admin/Downloads/alaya-insider-L3-wave03-fashion.zip', label: 'wave03', dept: 'fashion' },
   { zip: '/c/Users/Admin/Downloads/alaya-insider-L3-wave04-beauty.zip', label: 'wave04', dept: 'beauty' },
   { zip: '/c/Users/Admin/Downloads/alaya-insider-L3-wave05-health.zip', label: 'wave05', dept: 'health' },
+  { zip: '/c/Users/Admin/Downloads/alaya-insider-L3-wave11-tools.zip', label: 'wave11', dept: 'tools' },
 ];
 
 function unzipMember(zipPath, member) {
@@ -32,6 +33,12 @@ function readLicenseLog(zipPath, member) {
   return parse(unzipMember(zipPath, member), { columns: true, skip_empty_lines: true });
 }
 
+// wave headers are inconsistent across waves (`slug`/`Slug`, `filename`/`Filename_base`)
+function field(row, name) {
+  const key = Object.keys(row).find((k) => k.trim().toLowerCase() === name);
+  return key ? String(row[key]).trim() : '';
+}
+
 function main() {
   for (const wave of WAVE_FILES) {
     const rows = readLicenseLog(wave.zip, csvMember(wave.zip));
@@ -39,11 +46,11 @@ function main() {
     const already = [];
     const notFound = [];
     for (const r of rows) {
-      // waves 02/03 log a `filename` jpg; wave04 logs `filename_base` without extension
-      const stem = r.filename_base || r.filename || '';
+      // waves 02/03 log a `filename` jpg; 04/05 log `filename_base`; wave11 title-cases both
+      const stem = field(r, 'filename_base') || field(r, 'filename');
       const basename = path.basename(stem, '.jpg');
-      const l3 = r.slug || basename.replace('alaya-insider-category-' + wave.dept + '-', '').replace('.webp', '');
-      const image = '/images/categories/' + path.basename(stem, '.jpg') + '.webp';
+      const l3 = field(r, 'slug') || basename.replace('alaya-insider-category-' + wave.dept + '-', '').replace('.webp', '');
+      const image = '/images/categories/' + basename + '.webp';
       const existing = db.prepare('SELECT id FROM categories WHERE slug = ?').get(l3);
       if (!existing) { notFound.push(l3); continue; }
       const cur = db.prepare('SELECT image FROM categories WHERE slug = ?').get(l3);
