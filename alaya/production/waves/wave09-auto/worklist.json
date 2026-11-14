@@ -1,0 +1,380 @@
+[
+  {
+    "slug": "interior-storage-seat-comfort",
+    "parent": "Car Accessories & Comfort",
+    "title": "Interior Storage & Seat Comfort",
+    "subtitle": "",
+    "wave": "09",
+    "dept": "auto",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      5507145
+    ],
+    "used_pexels_id": 5507145,
+    "filename_base": "alaya-insider-category-auto-interior-storage-seat-comfort",
+    "jpg": "renders/alaya-insider-category-auto-interior-storage-seat-comfort.jpg",
+    "webp": "renders/alaya-insider-category-auto-interior-storage-seat-comfort.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "exterior-accessories-covers",
+    "parent": "Car Accessories & Comfort",
+    "title": "Exterior Accessories & Covers",
+    "subtitle": "",
+    "wave": "09",
+    "dept": "auto",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      20337670
+    ],
+    "used_pexels_id": 20337670,
+    "filename_base": "alaya-insider-category-auto-exterior-accessories-covers",
+    "jpg": "renders/alaya-insider-category-auto-exterior-accessories-covers.jpg",
+    "webp": "renders/alaya-insider-category-auto-exterior-accessories-covers.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "floor-mats-cargo-protection",
+    "parent": "Car Accessories & Comfort",
+    "title": "Floor Mats & Cargo Protection",
+    "subtitle": "",
+    "wave": "09",
+    "dept": "auto",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      28055130
+    ],
+    "used_pexels_id": 28055130,
+    "filename_base": "alaya-insider-category-auto-floor-mats-cargo-protection",
+    "jpg": "renders/alaya-insider-category-auto-floor-mats-cargo-protection.jpg",
+    "webp": "renders/alaya-insider-category-auto-floor-mats-cargo-protection.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "filters-wipers-lighting-parts",
+    "parent": "Parts & Vehicle Upkeep",
+    "title": "Filters, Wipers & Lighting Parts",
+    "subtitle": "",
+    "wave": "09",
+    "dept": "auto",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      8443320
+    ],
+    "used_pexels_id": 8443320,
+    "filename_base": "alaya-insider-category-auto-filters-wipers-lighting-parts",
+    "jpg": "renders/alaya-insider-category-auto-filters-wipers-lighting-parts.jpg",
+    "webp": "renders/alaya-insider-category-auto-filters-wipers-lighting-parts.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "tires-tyre-care-wheel-accessories",
+    "parent": "Parts & Vehicle Upkeep",
+    "title": "Tires, Tyre Care & Wheel Accessories",
+    "subtitle": "",
+    "wave": "09",
+    "dept": "auto",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      34357287
+    ],
+    "used_pexels_id": 34357287,
+    "filename_base": "alaya-insider-category-auto-tires-tyre-care-wheel-accessories",
+    "jpg": "renders/alaya-insider-category-auto-tires-tyre-care-wheel-accessories.jpg",
+    "webp": "renders/alaya-insider-category-auto-tires-tyre-care-wheel-accessories.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "batteries-emergency-power",
+    "parent": "Parts & Vehicle Upkeep",
+    "title": "Batteries & Emergency Power",
+    "subtitle": "",
+    "wave": "09",
+    "dept": "auto",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      6473244
+    ],
+    "used_pexels_id": 6473244,
+    "filename_base": "alaya-insider-category-auto-batteries-emergency-power",
+    "jpg": "renders/alaya-insider-category-auto-batteries-emergency-power.jpg",
+    "webp": "renders/alaya-insider-category-auto-batteries-emergency-power.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "wash-surface-care",
+    "parent": "Car Care & Detailing",
+    "title": "Wash & Surface Care",
+    "subtitle": "",
+    "wave": "09",
+    "dept": "auto",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      28995189
+    ],
+    "used_pexels_id": 28995189,
+    "filename_base": "alaya-insider-category-auto-wash-surface-care",
+    "jpg": "renders/alaya-insider-category-auto-wash-surface-care.jpg",
+    "webp": "renders/alaya-insider-category-auto-wash-surface-care.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "polish-wax-interior-care",
+    "parent": "Car Care & Detailing",
+    "title": "Polish, Wax & Interior Care",
+    "subtitle": "",
+    "wave": "09",
+    "dept": "auto",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      37809565
+    ],
+    "used_pexels_id": 37809565,
+    "filename_base": "alaya-insider-category-auto-polish-wax-interior-care",
+    "jpg": "renders/alaya-insider-category-auto-polish-wax-interior-care.jpg",
+    "webp": "renders/alaya-insider-category-auto-polish-wax-interior-care.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "fluids-maintenance-supplies",
+    "parent": "Car Care & Detailing",
+    "title": "Fluids & Maintenance Supplies",
+    "subtitle": "",
+    "wave": "09",
+    "dept": "auto",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      13065693
+    ],
+    "used_pexels_id": 13065693,
+    "filename_base": "alaya-insider-category-auto-fluids-maintenance-supplies",
+    "jpg": "renders/alaya-insider-category-auto-fluids-maintenance-supplies.jpg",
+    "webp": "renders/alaya-insider-category-auto-fluids-maintenance-supplies.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "car-audio-connectivity",
+    "parent": "In-Car Tech & Navigation",
+    "title": "Car Audio & Connectivity",
+    "subtitle": "",
+    "wave": "09",
+    "dept": "auto",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      5347842
+    ],
+    "used_pexels_id": 5347842,
+    "filename_base": "alaya-insider-category-auto-car-audio-connectivity",
+    "jpg": "renders/alaya-insider-category-auto-car-audio-connectivity.jpg",
+    "webp": "renders/alaya-insider-category-auto-car-audio-connectivity.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "dash-cameras-parking-aids",
+    "parent": "In-Car Tech & Navigation",
+    "title": "Dash Cameras & Parking Aids",
+    "subtitle": "",
+    "wave": "09",
+    "dept": "auto",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      1970816
+    ],
+    "used_pexels_id": 1970816,
+    "filename_base": "alaya-insider-category-auto-dash-cameras-parking-aids",
+    "jpg": "renders/alaya-insider-category-auto-dash-cameras-parking-aids.jpg",
+    "webp": "renders/alaya-insider-category-auto-dash-cameras-parking-aids.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "gps-roadside-electronics",
+    "parent": "In-Car Tech & Navigation",
+    "title": "GPS & Roadside Electronics",
+    "subtitle": "",
+    "wave": "09",
+    "dept": "auto",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      7738878
+    ],
+    "used_pexels_id": 7738878,
+    "filename_base": "alaya-insider-category-auto-gps-roadside-electronics",
+    "jpg": "renders/alaya-insider-category-auto-gps-roadside-electronics.jpg",
+    "webp": "renders/alaya-insider-category-auto-gps-roadside-electronics.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "motorcycle-scooter-accessories",
+    "parent": "Two-Wheeler & Rider Essentials",
+    "title": "Motorcycle & Scooter Accessories",
+    "subtitle": "",
+    "wave": "09",
+    "dept": "auto",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      5252118
+    ],
+    "used_pexels_id": 5252118,
+    "filename_base": "alaya-insider-category-auto-motorcycle-scooter-accessories",
+    "jpg": "renders/alaya-insider-category-auto-motorcycle-scooter-accessories.jpg",
+    "webp": "renders/alaya-insider-category-auto-motorcycle-scooter-accessories.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "helmets-protective-clothing",
+    "parent": "Two-Wheeler & Rider Essentials",
+    "title": "Helmets & Protective Clothing",
+    "subtitle": "",
+    "wave": "09",
+    "dept": "auto",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      13429283
+    ],
+    "used_pexels_id": 13429283,
+    "filename_base": "alaya-insider-category-auto-helmets-protective-clothing",
+    "jpg": "renders/alaya-insider-category-auto-helmets-protective-clothing.jpg",
+    "webp": "renders/alaya-insider-category-auto-helmets-protective-clothing.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "two-wheeler-care-parts",
+    "parent": "Two-Wheeler & Rider Essentials",
+    "title": "Two-Wheeler Care & Parts",
+    "subtitle": "",
+    "wave": "09",
+    "dept": "auto",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      37811558
+    ],
+    "used_pexels_id": 37811558,
+    "filename_base": "alaya-insider-category-auto-two-wheeler-care-parts",
+    "jpg": "renders/alaya-insider-category-auto-two-wheeler-care-parts.jpg",
+    "webp": "renders/alaya-insider-category-auto-two-wheeler-care-parts.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "ev-charging-cables-adapters",
+    "parent": "EV & Personal Mobility",
+    "title": "EV Charging Cables & Adapters",
+    "subtitle": "",
+    "wave": "09",
+    "dept": "auto",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      9799736
+    ],
+    "used_pexels_id": 9799736,
+    "filename_base": "alaya-insider-category-auto-ev-charging-cables-adapters",
+    "jpg": "renders/alaya-insider-category-auto-ev-charging-cables-adapters.jpg",
+    "webp": "renders/alaya-insider-category-auto-ev-charging-cables-adapters.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "e-bike-scooter-accessories",
+    "parent": "EV & Personal Mobility",
+    "title": "E-Bike & Scooter Accessories",
+    "subtitle": "",
+    "wave": "09",
+    "dept": "auto",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      37210170
+    ],
+    "used_pexels_id": 37210170,
+    "filename_base": "alaya-insider-category-auto-e-bike-scooter-accessories",
+    "jpg": "renders/alaya-insider-category-auto-e-bike-scooter-accessories.jpg",
+    "webp": "renders/alaya-insider-category-auto-e-bike-scooter-accessories.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "mobility-safety-visibility",
+    "parent": "EV & Personal Mobility",
+    "title": "Mobility Safety & Visibility",
+    "subtitle": "",
+    "wave": "09",
+    "dept": "auto",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      15298071
+    ],
+    "used_pexels_id": 15298071,
+    "filename_base": "alaya-insider-category-auto-mobility-safety-visibility",
+    "jpg": "renders/alaya-insider-category-auto-mobility-safety-visibility.jpg",
+    "webp": "renders/alaya-insider-category-auto-mobility-safety-visibility.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "travel-towing-cargo-gear",
+    "parent": "Road Trips & Garage Basics",
+    "title": "Travel, Towing & Cargo Gear",
+    "subtitle": "",
+    "wave": "09",
+    "dept": "auto",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      24018795
+    ],
+    "used_pexels_id": 24018795,
+    "filename_base": "alaya-insider-category-auto-travel-towing-cargo-gear",
+    "jpg": "renders/alaya-insider-category-auto-travel-towing-cargo-gear.jpg",
+    "webp": "renders/alaya-insider-category-auto-travel-towing-cargo-gear.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "garage-tools-vehicle-storage",
+    "parent": "Road Trips & Garage Basics",
+    "title": "Garage Tools & Vehicle Storage",
+    "subtitle": "",
+    "wave": "09",
+    "dept": "auto",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      30361320
+    ],
+    "used_pexels_id": 30361320,
+    "filename_base": "alaya-insider-category-auto-garage-tools-vehicle-storage",
+    "jpg": "renders/alaya-insider-category-auto-garage-tools-vehicle-storage.jpg",
+    "webp": "renders/alaya-insider-category-auto-garage-tools-vehicle-storage.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "roadside-emergency-kits",
+    "parent": "Road Trips & Garage Basics",
+    "title": "Roadside Emergency Kits",
+    "subtitle": "",
+    "wave": "09",
+    "dept": "auto",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      5149757
+    ],
+    "used_pexels_id": 5149757,
+    "filename_base": "alaya-insider-category-auto-roadside-emergency-kits",
+    "jpg": "renders/alaya-insider-category-auto-roadside-emergency-kits.jpg",
+    "webp": "renders/alaya-insider-category-auto-roadside-emergency-kits.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  }
+]

@@ -1,0 +1,488 @@
+[
+  {
+    "slug": "cleansers-makeup-removal",
+    "parent": "Skincare",
+    "title": "Cleansers & Makeup Removal",
+    "subtitle": "",
+    "wave": "04",
+    "dept": "beauty",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      14836428
+    ],
+    "used_pexels_id": 14836428,
+    "filename_base": "alaya-insider-category-beauty-cleansers-makeup-removal",
+    "jpg": "images/main/alaya-insider-category-beauty-cleansers-makeup-removal.jpg",
+    "webp": "images/main/alaya-insider-category-beauty-cleansers-makeup-removal.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "serums-targeted-treatments",
+    "parent": "Skincare",
+    "title": "Serums & Targeted Treatments",
+    "subtitle": "",
+    "wave": "04",
+    "dept": "beauty",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      8101534
+    ],
+    "used_pexels_id": 8101534,
+    "filename_base": "alaya-insider-category-beauty-serums-targeted-treatments",
+    "jpg": "images/main/alaya-insider-category-beauty-serums-targeted-treatments.jpg",
+    "webp": "images/main/alaya-insider-category-beauty-serums-targeted-treatments.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "moisturisers-skin-comfort",
+    "parent": "Skincare",
+    "title": "Moisturisers & Skin Comfort",
+    "subtitle": "",
+    "wave": "04",
+    "dept": "beauty",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      34544440
+    ],
+    "used_pexels_id": 34544440,
+    "filename_base": "alaya-insider-category-beauty-moisturisers-skin-comfort",
+    "jpg": "images/main/alaya-insider-category-beauty-moisturisers-skin-comfort.jpg",
+    "webp": "images/main/alaya-insider-category-beauty-moisturisers-skin-comfort.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "sun-care-spf",
+    "parent": "Skincare",
+    "title": "Sun Care & SPF",
+    "subtitle": "",
+    "wave": "04",
+    "dept": "beauty",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      16378490
+    ],
+    "used_pexels_id": 16378490,
+    "filename_base": "alaya-insider-category-beauty-sun-care-spf",
+    "jpg": "images/main/alaya-insider-category-beauty-sun-care-spf.jpg",
+    "webp": "images/main/alaya-insider-category-beauty-sun-care-spf.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "masks-exfoliants-skincare-tools",
+    "parent": "Skincare",
+    "title": "Masks, Exfoliants & Skincare Tools",
+    "subtitle": "",
+    "wave": "04",
+    "dept": "beauty",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      6763615
+    ],
+    "used_pexels_id": 6763615,
+    "filename_base": "alaya-insider-category-beauty-masks-exfoliants-skincare-tools",
+    "jpg": "images/main/alaya-insider-category-beauty-masks-exfoliants-skincare-tools.jpg",
+    "webp": "images/main/alaya-insider-category-beauty-masks-exfoliants-skincare-tools.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "complexion-base-makeup",
+    "parent": "Makeup",
+    "title": "Complexion & Base Makeup",
+    "subtitle": "",
+    "wave": "04",
+    "dept": "beauty",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      7256108
+    ],
+    "used_pexels_id": 7256108,
+    "filename_base": "alaya-insider-category-beauty-complexion-base-makeup",
+    "jpg": "images/main/alaya-insider-category-beauty-complexion-base-makeup.jpg",
+    "webp": "images/main/alaya-insider-category-beauty-complexion-base-makeup.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "eye-brow-makeup",
+    "parent": "Makeup",
+    "title": "Eye & Brow Makeup",
+    "subtitle": "",
+    "wave": "04",
+    "dept": "beauty",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      2697786
+    ],
+    "used_pexels_id": 2697786,
+    "filename_base": "alaya-insider-category-beauty-eye-brow-makeup",
+    "jpg": "images/main/alaya-insider-category-beauty-eye-brow-makeup.jpg",
+    "webp": "images/main/alaya-insider-category-beauty-eye-brow-makeup.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "lip-colour-lip-care",
+    "parent": "Makeup",
+    "title": "Lip Colour & Lip Care",
+    "subtitle": "",
+    "wave": "04",
+    "dept": "beauty",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      1625037
+    ],
+    "used_pexels_id": 1625037,
+    "filename_base": "alaya-insider-category-beauty-lip-colour-lip-care",
+    "jpg": "images/main/alaya-insider-category-beauty-lip-colour-lip-care.jpg",
+    "webp": "images/main/alaya-insider-category-beauty-lip-colour-lip-care.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "nail-colour-manicure",
+    "parent": "Makeup",
+    "title": "Nail Colour & Manicure",
+    "subtitle": "",
+    "wave": "04",
+    "dept": "beauty",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      29100941
+    ],
+    "used_pexels_id": 29100941,
+    "filename_base": "alaya-insider-category-beauty-nail-colour-manicure",
+    "jpg": "images/main/alaya-insider-category-beauty-nail-colour-manicure.jpg",
+    "webp": "images/main/alaya-insider-category-beauty-nail-colour-manicure.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "shampoo-conditioner",
+    "parent": "Haircare",
+    "title": "Shampoo & Conditioner",
+    "subtitle": "",
+    "wave": "04",
+    "dept": "beauty",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      13516803
+    ],
+    "used_pexels_id": 13516803,
+    "filename_base": "alaya-insider-category-beauty-shampoo-conditioner",
+    "jpg": "images/main/alaya-insider-category-beauty-shampoo-conditioner.jpg",
+    "webp": "images/main/alaya-insider-category-beauty-shampoo-conditioner.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "scalp-hair-treatments",
+    "parent": "Haircare",
+    "title": "Scalp & Hair Treatments",
+    "subtitle": "",
+    "wave": "04",
+    "dept": "beauty",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      33794922
+    ],
+    "used_pexels_id": 33794922,
+    "filename_base": "alaya-insider-category-beauty-scalp-hair-treatments",
+    "jpg": "images/main/alaya-insider-category-beauty-scalp-hair-treatments.jpg",
+    "webp": "images/main/alaya-insider-category-beauty-scalp-hair-treatments.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "styling-finishing",
+    "parent": "Haircare",
+    "title": "Styling & Finishing",
+    "subtitle": "",
+    "wave": "04",
+    "dept": "beauty",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      8467971
+    ],
+    "used_pexels_id": 8467971,
+    "filename_base": "alaya-insider-category-beauty-styling-finishing",
+    "jpg": "images/main/alaya-insider-category-beauty-styling-finishing.jpg",
+    "webp": "images/main/alaya-insider-category-beauty-styling-finishing.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "hair-styling-tools",
+    "parent": "Haircare",
+    "title": "Hair Styling Tools",
+    "subtitle": "",
+    "wave": "04",
+    "dept": "beauty",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      3992848
+    ],
+    "used_pexels_id": 3992848,
+    "filename_base": "alaya-insider-category-beauty-hair-styling-tools",
+    "jpg": "images/main/alaya-insider-category-beauty-hair-styling-tools.jpg",
+    "webp": "images/main/alaya-insider-category-beauty-hair-styling-tools.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "body-wash-cleansing",
+    "parent": "Body Care & Bath",
+    "title": "Body Wash & Cleansing",
+    "subtitle": "",
+    "wave": "04",
+    "dept": "beauty",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      7303922
+    ],
+    "used_pexels_id": 7303922,
+    "filename_base": "alaya-insider-category-beauty-body-wash-cleansing",
+    "jpg": "images/main/alaya-insider-category-beauty-body-wash-cleansing.jpg",
+    "webp": "images/main/alaya-insider-category-beauty-body-wash-cleansing.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "body-moisturisers-hand-care",
+    "parent": "Body Care & Bath",
+    "title": "Body Moisturisers & Hand Care",
+    "subtitle": "",
+    "wave": "04",
+    "dept": "beauty",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      3762875
+    ],
+    "used_pexels_id": 3762875,
+    "filename_base": "alaya-insider-category-beauty-body-moisturisers-hand-care",
+    "jpg": "images/main/alaya-insider-category-beauty-body-moisturisers-hand-care.jpg",
+    "webp": "images/main/alaya-insider-category-beauty-body-moisturisers-hand-care.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "deodorant-freshness",
+    "parent": "Body Care & Bath",
+    "title": "Deodorant & Freshness",
+    "subtitle": "",
+    "wave": "04",
+    "dept": "beauty",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      19147431
+    ],
+    "used_pexels_id": 19147431,
+    "filename_base": "alaya-insider-category-beauty-deodorant-freshness",
+    "jpg": "images/main/alaya-insider-category-beauty-deodorant-freshness.jpg",
+    "webp": "images/main/alaya-insider-category-beauty-deodorant-freshness.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "bath-rituals-home-spa",
+    "parent": "Body Care & Bath",
+    "title": "Bath Rituals & Home Spa",
+    "subtitle": "",
+    "wave": "04",
+    "dept": "beauty",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      6810863
+    ],
+    "used_pexels_id": 6810863,
+    "filename_base": "alaya-insider-category-beauty-bath-rituals-home-spa",
+    "jpg": "images/main/alaya-insider-category-beauty-bath-rituals-home-spa.jpg",
+    "webp": "images/main/alaya-insider-category-beauty-bath-rituals-home-spa.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "perfume-eau-de-parfum",
+    "parent": "Fragrance",
+    "title": "Perfume & Eau de Parfum",
+    "subtitle": "",
+    "wave": "04",
+    "dept": "beauty",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      36389336
+    ],
+    "used_pexels_id": 36389336,
+    "filename_base": "alaya-insider-category-beauty-perfume-eau-de-parfum",
+    "jpg": "images/main/alaya-insider-category-beauty-perfume-eau-de-parfum.jpg",
+    "webp": "images/main/alaya-insider-category-beauty-perfume-eau-de-parfum.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "cologne-body-mist",
+    "parent": "Fragrance",
+    "title": "Cologne & Body Mist",
+    "subtitle": "",
+    "wave": "04",
+    "dept": "beauty",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      28664165
+    ],
+    "used_pexels_id": 28664165,
+    "filename_base": "alaya-insider-category-beauty-cologne-body-mist",
+    "jpg": "images/main/alaya-insider-category-beauty-cologne-body-mist.jpg",
+    "webp": "images/main/alaya-insider-category-beauty-cologne-body-mist.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "discovery-sets-travel-sizes",
+    "parent": "Fragrance",
+    "title": "Discovery Sets & Travel Sizes",
+    "subtitle": "",
+    "wave": "04",
+    "dept": "beauty",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      30999130
+    ],
+    "used_pexels_id": 30999130,
+    "filename_base": "alaya-insider-category-beauty-discovery-sets-travel-sizes",
+    "jpg": "images/main/alaya-insider-category-beauty-discovery-sets-travel-sizes.jpg",
+    "webp": "images/main/alaya-insider-category-beauty-discovery-sets-travel-sizes.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "makeup-brushes-applicators",
+    "parent": "Beauty Tools",
+    "title": "Makeup Brushes & Applicators",
+    "subtitle": "",
+    "wave": "04",
+    "dept": "beauty",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      13307114
+    ],
+    "used_pexels_id": 13307114,
+    "filename_base": "alaya-insider-category-beauty-makeup-brushes-applicators",
+    "jpg": "images/main/alaya-insider-category-beauty-makeup-brushes-applicators.jpg",
+    "webp": "images/main/alaya-insider-category-beauty-makeup-brushes-applicators.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "facial-skincare-devices",
+    "parent": "Beauty Tools",
+    "title": "Facial & Skincare Devices",
+    "subtitle": "",
+    "wave": "04",
+    "dept": "beauty",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      17935140
+    ],
+    "used_pexels_id": 17935140,
+    "filename_base": "alaya-insider-category-beauty-facial-skincare-devices",
+    "jpg": "images/main/alaya-insider-category-beauty-facial-skincare-devices.jpg",
+    "webp": "images/main/alaya-insider-category-beauty-facial-skincare-devices.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "hair-removal-grooming-devices",
+    "parent": "Beauty Tools",
+    "title": "Hair Removal & Grooming Devices",
+    "subtitle": "",
+    "wave": "04",
+    "dept": "beauty",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      6956311
+    ],
+    "used_pexels_id": 6956311,
+    "filename_base": "alaya-insider-category-beauty-hair-removal-grooming-devices",
+    "jpg": "images/main/alaya-insider-category-beauty-hair-removal-grooming-devices.jpg",
+    "webp": "images/main/alaya-insider-category-beauty-hair-removal-grooming-devices.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "manicure-pedicure-tools",
+    "parent": "Beauty Tools",
+    "title": "Manicure & Pedicure Tools",
+    "subtitle": "",
+    "wave": "04",
+    "dept": "beauty",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      40332767
+    ],
+    "used_pexels_id": 40332767,
+    "filename_base": "alaya-insider-category-beauty-manicure-pedicure-tools",
+    "jpg": "images/main/alaya-insider-category-beauty-manicure-pedicure-tools.jpg",
+    "webp": "images/main/alaya-insider-category-beauty-manicure-pedicure-tools.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "shaving-beard-care",
+    "parent": "Daily Grooming & Oral Care",
+    "title": "Shaving & Beard Care",
+    "subtitle": "",
+    "wave": "04",
+    "dept": "beauty",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      8789600
+    ],
+    "used_pexels_id": 8789600,
+    "filename_base": "alaya-insider-category-beauty-shaving-beard-care",
+    "jpg": "images/main/alaya-insider-category-beauty-shaving-beard-care.jpg",
+    "webp": "images/main/alaya-insider-category-beauty-shaving-beard-care.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "toothbrushes-oral-care",
+    "parent": "Daily Grooming & Oral Care",
+    "title": "Toothbrushes & Oral Care",
+    "subtitle": "",
+    "wave": "04",
+    "dept": "beauty",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      13466251
+    ],
+    "used_pexels_id": 13466251,
+    "filename_base": "alaya-insider-category-beauty-toothbrushes-oral-care",
+    "jpg": "images/main/alaya-insider-category-beauty-toothbrushes-oral-care.jpg",
+    "webp": "images/main/alaya-insider-category-beauty-toothbrushes-oral-care.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "dental-essentials",
+    "parent": "Daily Grooming & Oral Care",
+    "title": "Dental Essentials",
+    "subtitle": "",
+    "wave": "04",
+    "dept": "beauty",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      30551804
+    ],
+    "used_pexels_id": 30551804,
+    "filename_base": "alaya-insider-category-beauty-dental-essentials",
+    "jpg": "images/main/alaya-insider-category-beauty-dental-essentials.jpg",
+    "webp": "images/main/alaya-insider-category-beauty-dental-essentials.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  }
+]
