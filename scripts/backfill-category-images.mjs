@@ -84,7 +84,10 @@ function main() {
       const cur = db.prepare('SELECT image, image_source FROM categories WHERE slug = ?').get(l3);
       const prev = cur && cur.image ? cur.image.trim() : '';
       if (prev === image) { already.push(l3); continue; }
-      // owner-generated heroes outrank stock renders: never overwrite them
+      // owner-generated heroes outrank stock renders by default. Five home nodes
+      // (decor-styling, little-rooms, the-cleaning-cupboard, fabric-care, floor-care)
+      // were deliberately flipped to their Pexels tiles by owner decision: their
+      // image_source is now '' so this backfill leaves those tiles in place.
       if (prev !== '' && cur.image_source === 'owner-generated') { ownerKept.push(l3); continue; }
       db.prepare('UPDATE categories SET image = ? WHERE slug = ?').run(image, l3);
       // a non-empty but wrong value is a repair (e.g. the extension-less paths waves 02/03 wrote)
