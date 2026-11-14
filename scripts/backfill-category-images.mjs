@@ -16,6 +16,11 @@ const WAVE_FILES = [
   { zip: '/c/Users/Admin/Downloads/alaya-insider-L3-wave03-fashion.zip', label: 'wave03', dept: 'fashion' },
   { zip: '/c/Users/Admin/Downloads/alaya-insider-L3-wave04-beauty.zip', label: 'wave04', dept: 'beauty' },
   { zip: '/c/Users/Admin/Downloads/alaya-insider-L3-wave05-health.zip', label: 'wave05', dept: 'health' },
+  { zip: '/c/Users/Admin/Downloads/alaya-insider-L3-wave06-home.zip', label: 'wave06', dept: 'home' },
+  { zip: '/c/Users/Admin/Downloads/alaya-insider-L3-wave07-toys.zip', label: 'wave07', dept: 'toys' },
+  { zip: '/c/Users/Admin/Downloads/alaya-insider-L3-wave08-sports.zip', label: 'wave08', dept: 'sports' },
+  { zip: '/c/Users/Admin/Downloads/alaya-insider-L3-wave09-auto.zip', label: 'wave09', dept: 'auto' },
+  { zip: '/c/Users/Admin/Downloads/alaya-insider-L3-wave10-crafts.zip', label: 'wave10', dept: 'crafts' },
   { zip: '/c/Users/Admin/Downloads/alaya-insider-L3-wave11-tools.zip', label: 'wave11', dept: 'tools' },
 ];
 
@@ -31,7 +36,25 @@ function csvMember(zipPath) {
 }
 
 function readLicenseLog(zipPath, member) {
-  return parse(unzipMember(zipPath, member), { columns: true, skip_empty_lines: true });
+  const csv = unzipMember(zipPath, member).replace(/^\uFEFF/, '');
+  const firstLine = csv.split(/\r?\n/, 1)[0];
+  const hasHeader = firstLine.split(',').some((f) => f.trim().toLowerCase() === 'slug');
+  if (hasHeader) return parse(csv, { columns: true, skip_empty_lines: true });
+  // waves 07-10 ship headerless logs, and their column order differs between waves;
+  // infer each field from its shape (wave07: slug,filename_base,pexels_id,...;
+  // wave08-10: pexels_id,slug,filename_base,...).
+  return parse(csv, { skip_empty_lines: true }).map((fields) => {
+    const row = {};
+    for (const raw of fields) {
+      const v = String(raw).trim();
+      if (/^https?:\/\//i.test(v)) row.source_url = v;
+      else if (v.startsWith('alaya-insider-category-')) row.filename_base = v;
+      else if (/^\d+$/.test(v)) row.pexels_id = v;
+      else if (/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(v) && !row.slug) row.slug = v;
+      else if (/license/i.test(v)) row.license = v;
+    }
+    return row;
+  });
 }
 
 // wave headers are inconsistent across waves (`slug`/`Slug`, `filename`/`Filename_base`)
@@ -46,6 +69,7 @@ function main() {
     const updated = [];
     const repaired = [];
     const already = [];
+    const ownerKept = [];
     const notFound = [];
     for (const r of rows) {
       // waves 02/03 log a `filename` jpg; 04/05 log `filename_base`; wave11 title-cases both;
@@ -57,15 +81,18 @@ function main() {
       const image = '/images/categories/' + basename + '.webp';
       const existing = db.prepare('SELECT id FROM categories WHERE slug = ?').get(l3);
       if (!existing) { notFound.push(l3); continue; }
-      const cur = db.prepare('SELECT image FROM categories WHERE slug = ?').get(l3);
+      const cur = db.prepare('SELECT image, image_source FROM categories WHERE slug = ?').get(l3);
       const prev = cur && cur.image ? cur.image.trim() : '';
       if (prev === image) { already.push(l3); continue; }
+      // owner-generated heroes outrank stock renders: never overwrite them
+      if (prev !== '' && cur.image_source === 'owner-generated') { ownerKept.push(l3); continue; }
       db.prepare('UPDATE categories SET image = ? WHERE slug = ?').run(image, l3);
       // a non-empty but wrong value is a repair (e.g. the extension-less paths waves 02/03 wrote)
       (prev === '' ? updated : repaired).push(l3);
     }
     console.log('[' + wave.label + '] updated=' + updated.length + ' repaired=' + repaired.length
-      + ' already-set=' + already.length + ' not-found=' + notFound.length);
+      + ' already-set=' + already.length + ' owner-kept=' + ownerKept.length
+      + ' not-found=' + notFound.length);
     if (notFound.length) process.exit(1);
   }
 }
