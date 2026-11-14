@@ -1378,3 +1378,217 @@ Spec-neutral guards (all green at HEAD):
       arts-crafts-sewing, tools-home-improvement-industrial, collectibles,
       party-seasonal-gifts) render NO hero files (no placeholders, no
       cross-wires): their image column is '' (value-gu
+
+## AS-1 GATE (report 3, 2026-10-10) — items 1-6 RECEIPTS + RECORD CORRECTION (APPEND-ONLY)
+
+### 3. RECORD CORRECTION — battery exit status (appended; no history edited)
+The §5 "Full battery" block lists only exit-0 sub-runs (tsc/eslint/build-marker/audit)
+under a Full-battery heading and omits the jest battery's exit status; any prior
+reading of that block (or an earlier report) as "Exit code 0" for the jest run is
+CORRECTED HERE: **the full jest battery at this branch's tip has NEVER exited 0.**
+Raw receipts, identical command `npx jest --maxWorkers=1 --no-coverage`:
+  - BASELINE (merge-base df28f32, worktree, no AS-1 changes): `Test Suites: 6 failed,
+    1 skipped, 97 passed, 103 of 104 total | Tests: 13 failed, 4 skipped, 1 todo,
+    932 passed, 950 total` — EXIT 1. Failing: unit-al, unit-ap1, unit-af, app-rev,
+    slash-tombstone.contract, build-marker (the marker/env trio clears at tip).
+  - TIP run 1 (pre-fixes): `15 failed / 91 passed / 106 total; 151 failed / 853
+    passed / 1006` — EXIT 1.
+  - TIP run 2 (after Guard A/B, item-5 wiring, am/ad/compare fixes): `Test Suites:
+    12 failed, 94 passed, 106 total | Tests: 146 failed, 1 skipped, 1 todo, 858
+    passed, 1006 total` — EXIT 1.
+The ledger's battery exit status reads NON-ZERO until it genuinely reads zero.
+
+### 1. GUARD B — AS-1 suite tail (ALL GREEN)
+`npx jest .../unit-as1-taxonomy-adoption.guard.test.ts --no-coverage` →
+`Test Suites: 1 passed, 1 total | Tests: 36 passed, 36 total`, EXIT 0 (final rerun
+after every later edit; `npx tsc --noEmit` exit 0; `npx eslint` on the four changed
+files exit 0). Sections A-J green including Guard A revised (first boot = 451 plan
++ anchor, anchor census 0, no fabricated cohort rows) and Guard B 4/4 (planted
+legacy fixture: derived census, 4 cohort rows park at __parked-legacy__ with chains
+intact, children never re-parented, parked URLs never render their own tree).
+
+### 2. BATTERY — per-suite cause table + disposition (baseline-proven | AS-1-caused | fixture-broken)
+| suite | fails | cause class | disposition |
+|---|---|---|---|
+| unit-y-redirects | 61 | AS-1-caused (passes baseline; W-era 308 map superseded by AS-1 park+301/fate tables) | fix-to-law rewrite into AS-1 tables (authorized) — OPEN |
+| unit-ar-fashion-umbrella | 15 | AS-1-caused (passes baseline; W-era umbrella: cohorts under fashion, canon 16) | fix-to-law rewrite (AR ruling) — OPEN |
+| unit-al-homepage-card-grid | 14 | baseline-proven (few) + AS-1-caused (watches/luxury-beauty mains absent; H&K card facts changed) | rewrite + named re-points — OPEN |
+| unit-ae-home-kitchen-subs | 12 | AS-1-caused (14 grid subs live under their CSV plan parents, not all under home-kitchen; furniture not parentless) | rewrite into CSV-parent law — OPEN |
+| unit-x-vocabulary | 9 | AS-1-caused (canon 15 depts + anchor; W-16 canon / demoted-main routing retired) | rewrite or recorded retirement fate-table — OPEN |
+| unit-ap1-fashion-seed | 7 of 8 | baseline-proven + AS-1-caused; its E literal-scan red FIXED in src this session | rewrite — OPEN |
+| unit-ai-homepage-children | 6 | AS-1-caused (home-kitchen direct children 15->14 under plan; luxury-beauty tile absent) | rewrite — OPEN |
+| unit-af-category-images | 6 | baseline-proven + AS-1-caused (air-climate's plan parent = home-appliances; wall-art has no plan row) | rewrite — OPEN |
+| unit-defect1-fashion-reparent | 6 | AS-1-caused (label law 'Fashion & Apparel'; sub chains via plan L2s; /category/home -> home-decor) | rewrite — OPEN |
+| unit-ak-legacy-child-art | 4 | AS-1-caused (legacy child rows re-parented under plan nodes; AL-card href facts changed) | rewrite — OPEN |
+| unit-aj-main-images | 3 | AS-1-caused (9 of the 15 roster slugs have no plan row: baby/clothing/furniture/handbags/jewelry/shoes/watches/luggage-bags/luxury-beauty = drift/parked) | rewrite roster into AS-1 law — OPEN |
+| unit-ag-admin-category-provenance | 3 | AS-1-caused (AS-1 label law renames display names; wall-art absent -> import refused) | rewrite — OPEN |
+| unit-ad-mains-on-homepage | 1 | AS-1-caused (item-5 fashion wiring vs HERO_LESS_EMPTIES) | FIXED this session (named re-point: fashion leaves HERO_LESS_EMPTIES) — 17/17 green |
+| unit-am-writer-b-map-audit | 2 | AS-1-caused (literal baby.jpg path vs AM5 no-literal law; luxury-beauty og probe pre-AS-1 shape) | FIXED: src now writes the baby hero through the template; og probe re-pointed BY NAME to the AS-1 fate (one-hop 301 to the live /category/beauty/skincare, og probed there) — 8/8 green |
+| compare-page.render | 1 | fixture-broken (data/alaya.db lost its demo seed to a bare AS-1 boot on 2026-10-08: 452 categories / 0 products / 0 users; suite copies it as fixture) | FIXED: dev DB reseeded through THE app boot chain (tooling/reseed-dev-db.mjs -> ensureDbReady; 20 published products; WAL checkpointed; pre-state backed up then discarded) — 3/3 green |
+
+Zero-red at HEAD is NOT reached: 12 suites / 146 tests remain, all the authorized
+W-era-probe -> AS-1-law rewrite work. Each fix lands cause-first (rewrites into
+AS-1 law or recorded retirement fates), never by weakening an atom.
+
+### 4. AR MAPPING — the five lines (fix #1..#5 -> exact guard atom test-name; all green in the item-1 tail)
+1. fix #1 (RETIRED_MAINS re-demote) -> "fix 1 (RETIRED_MAINS re-demote): no step ever re-demotes an adopted node — fashion and travel stay parentless"
+2. fix #2 (fresh-boot adopt-or-create) -> "fix 2 (fresh-boot adopt-or-create — GUARD A snapshot BEFORE planting): first boot = 451 + anchor, zero orphan mains"
+3. fix #3 (5a ''-check) -> "fix 3 (5a ''-check): the file-backed pass wires every arted row — fashion's skip carve-out gone (ITEM-5 owner release)"
+4. fix #4 (resolver root-walk) -> "fix 4 (resolver root-walk): a flat live leaf walks to the ROOT, never one hop"
+5. fix #5 (subUrlPrefix full-path) -> "fix 5 (subUrlPrefix full-path): every child tile href is the CURRENT page full path + child"
+
+### 5. ART WIRING — fashion released; the correct FILE_BACKED count is 21, not 28
+- fashion.jpg WIRED: the step-6a hold carve-out removed from src/lib/category-taxonomy.ts
+  (owner release fired); fashion row carries /images/categories/fashion.jpg +
+  owner-generated. Pinned in AS-1 section G and re-pointed BY NAME in unit-ad
+  (HERO_LESS_EMPTIES) and AS-1 section J fix-3.
+- COUNT RECEIPT: FILE_BACKED_EXPECTED = 21 (20 plan heroes + fashion), NOT 28.
+  The 7 new-department jpgs are ABSENT from this checkout — `ls public/images/categories/`
+  = 51 files, and a per-file check prints ABSENT for health-wellness.jpg,
+  toys-games.jpg, automotive-mobility.jpg, arts-crafts-sewing.jpg,
+  tools-home-improvement-industrial.jpg, collectibles-art-handmade.jpg,
+  party-seasonal-gifts.jpg (only fashion.jpg of the owner-confirmed 8 is present).
+  Those 7 nodes stay hero-less and join FILE_BACKED automatically when their bytes
+  land (the hasFile pass); AS-1 G asserts both facts (file absent + row image '').
+- unit-aj re-run after wiring (as ordered): 3 failed / 3 passed — the failures are
+  row-existence for the 9 non-plan roster slugs (table above), not hero wiring.
+- The 13 legacy vibe-files on route-mapped L2s stand as og art; AS-3 records them.
+
+### 6. HOLD
+No PR opened; the AR PR stays open until item 4's five lines verify (they do, above).
+The battery exit status in this ledger reads 1 (non-zero) until zero-red is earned.
+
+## AS-1 GATE (report 4, 2026-10-10) — DISPOSITION EXECUTED: CLASS T fate tables + CLASS R queue + BYTE-ARRIVAL FLIP contract + MERGE-EVE (1)
+
+### DISPOSITION EXECUTION RECEIPTS (raw)
+- CLASS T retired: unit-y 61 atoms + unit-x 9 atoms. Both suites GREEN after
+  removal: unit-y 3 kept atoms + unit-x 5 kept atoms = `8 passed` in one run
+  (y+x), every retirement marked IN-SUITE by a CLASS T comment naming the
+  removed atoms + carriers.
+- vocabulary-lite carrier suite SHIPPED: src/lib/__tests__/unit-as1-vocabulary-lite.guard.test.ts
+  → `Test Suites: 1 passed, 1 total | Tests: 3 passed, 3 total` (15 dept
+  labels in plan order; label law incl. 'Fashion & Apparel'; baby-little-ones
+  exact name under fashion, parentless set = 15 depts + anchor).
+- MERGE-EVE (1) atom ADDED to the AS-1 suite section C: "MERGE-EVE (1): the
+  boot chain is ADDITIVE against a POPULATED DB — planted product + user
+  survive a full re-boot; the boot path carries no products/users wipe
+  statement" — plants a product + role + user, byte-compares them across a
+  full initializeDatabase() re-run + a bare applyCategoryTaxonomy pass, then
+  source-pins zero DELETE-FROM/DROP-TABLE over products|users across schema.ts,
+  init.ts, seed-demo.ts, category-taxonomy.ts, populate-category-content.ts,
+  populate-product-content.ts (only wipe in the boot path: DROP of the
+  amazon_price_cache cache table, unrelated). The Oct-8 signature (452/0/0)
+  is file-fresh-only; against a populated DB the guard proves it impossible.
+  AS-1 suite green with the atom (37 passed in-run).
+- Battery AFTER disposition: `Test Suites: 10 failed, 97 passed, 107 total |
+  Tests: 76 failed, 1 skipped, 1 todo, 862 passed, 940 total` — EXIT 1.
+  The 76 reds are EXACTLY the CLASS R queue (ar 15, al 14, ae 12, ap1 7,
+  ai 6, af 6, defect1 6, ak 4, aj 3, ag 3); y and x are gone from the list.
+- tsc exit 0; eslint exit 0 on all five changed files.
+
+### CLASS T FATE TABLE — UNIT Y (61 atoms retired → carriers)
+Every retired atom name (suite › atom), then the AS-1-suite atom carrying its law:
+1. Y2 › "the module exports exactly the audited tables (main map + relocation + AR fashion set)" → AS-1 D "table law: unique keys across all three sets, targets live & never keys, no plan path is a key" (the audited-tables shape retired with the module's W-era export set).
+2. Y4 test.each over MAP_EXPECTED, "each legacy URL: 308 exactly once, target 200" — 56 cases: /category/{home/kitchen, home/bedroom, home/decor, home/lighting, home/living-room, home/organization, home/furniture, travel/luggage, travel/carry-on, travel/travel-bags, travel/travel-accessories, travel/packing, travel/travel-tech, travel/weekend-essentials, fashion/shoes, fashion/bags, beauty/skincare, lifestyle/lifestyle-wellness, lifestyle/fitness, lifestyle/everyday-essentials, lifestyle/desk-office, lifestyle/gifts, lifestyle/self-care, lifestyle/outdoor-living, kitchen, bedroom, decor, lighting, living-room, organization, dresses, tops, co-ords, workwear, accessories, luggage, carry-on, travel-bags, travel-accessories, packing, weekend-essentials, travel-tech, lifestyle-wellness, fitness, everyday-essentials, desk-office, gifts, self-care, outdoor-living, home, travel, lifestyle, men, women, girls, boys} → AS-1 D table law (one hop, targets live, no chains) + AS-1 E "named routes win (CSV current_site_route → suggested_url_path), sampled by the order" + AS-1 J fix-4 "flat LIVE leaf URLs answer the resolver root-walk with the full chain". The per-URL W targets are superseded by the AS-1 park+301/fate data; the one-hop + live-target LAW is carried, green.
+3. Y4 › "UNIT AR: the umbrella URLs that came BACK serve 200 directly — retired map keys never redirect" → AS-1 E named routes (fashion/* subs now park+301 to plan paths — the one-hop law carried by D, the new URLs by E's named-route samples).
+4. Y4 › "flat subs under live mains KEEP the 307 canonical rule (untouched by the map)" → AS-1 J fix-4 root-walk (307 full-chain on flat LIVE leaves) — the KEEP_307 rows live at plan paths under AS-1.
+5. Y4 › "target mains render live even when EMPTY (the map never points at an empty page)" → AS-1 E "all 451 plan paths + the extension render (never NOT_FOUND, never a redirect)" + AS-1 A "the drift rows are never resurrected" (luxury-beauty target retired with its row).
+6. Y3 › "no sitemap category URL is a map key or an ex-main flat; every emitted URL renders 200 directly" → AS-1 F "sitemap: anchor + parked subtree out; dept membership follows the ONE predicate".
+KEPT GREEN in unit-y (3): Y2 "NO entry chains: no target is itself a map key, an ex-main flat URL, or a placeholder" (green against the AS-1 tables); Y4b "every URL the OLD sitemap listed resolves — none 404"; Y4b "a genuinely unknown /category/* slug gets the standard dead-end".
+
+### CLASS T FATE TABLE — UNIT X (9 atoms retired → carriers)
+1. X1a › "the 16 mains, in canon order (the W-15 plus the AR fashion umbrella), with minted slugs and names" → vocabulary-lite › "the 15 department labels exist exactly, in plan order (parentless, anchor excluded)".
+2. X1a › "the THREE retired mains exist as children underneath their replacements; fashion is parentless (AR)" → vocabulary-lite › "baby-little-ones … parentless set = 15 depts + anchor" + AS-1 C "parked roots: every non-plan row under a live parent moves to the anchor" + "adoption: plan slugs land in their plan slots".
+3. X1a › "luggage-bags (W-minted) resolves for routing as a real main page" → AS-1 A adoption "the drift rows are never resurrected (rowOf('luggage-bags') undefined)" + AS-1 D/E fate-of-the-dead (its URL answers the static fate, never renders) + vocabulary-lite labels (Luggage & Travel owns the words).
+4. X1b › "/category/<ex-main> answers with Y's permanent 308 to its hierarchical form" → AS-1 E "named routes win … sampled by the order" + AS-1 J fix-4 root-walk + D table law.
+5. X1b › "the legacy two-segment canonical URLs resolve ONLY via the Y map (never 404, never a chain)" → AS-1 D "table law: unique keys across all three sets, targets live & never keys, no plan path is a key" + E sampled named routes.
+6. X2 › "an EMPTY MAIN is noindex,follow; the page still renders its honest empty state" (luxury-beauty probe) → AS-1 E "empty regime: dept + leaf pages are noindex; leaf renders the honest empty state".
+7. X4 › "REVEALS when the first published product lands — in ALL FOUR surfaces at once" (luxury-beauty probe) → AS-1 F "dept membership follows the ONE predicate" (the flip law; probe row drift-absent).
+8. X4 › "REVEALS again when re-published, and HIDES when the row is soft-deleted while published" → AS-1 F predicate atom + the promotion-consistency suite's flip pair (same ONE predicate, both directions).
+9. X6 › "the THREE-TREE seed truth: products in exactly Home & Kitchen, Beauty and Electronics trees reveal exactly those three — nothing else" → AS-1 F "sitemap: anchor + parked subtree out; dept membership follows the ONE predicate" (set membership, never the W-mains split).
+KEPT GREEN in unit-x (5): X2 "an EMPTY SUB is noindex,follow"; X2 "a POPULATED sub carries no robots restriction"; X4 "HIDDEN while empty (nav, footer, homepage tile and sitemap all exclude)"; X4 "HIDES AGAIN when that row is DRAFTED"; X6 "ZERO published products: the sitemap carries the fixed pages + journal only".
+
+### BYTE-ARRIVAL FLIP (new ledger contract, recorded as ordered)
+WHEN (not if) the 7 dept jpgs land in public/images/categories/ — health-wellness,
+toys-games, automotive-mobility, arts-crafts-sewing, tools-home-improvement-industrial,
+collectibles-art-handmade, party-seasonal-gifts — the flip is: (a) AS-1 section G
+"file-backed pass wires EXACTLY the 21 … (7 dept jpgs absent from checkout)" atom
++ the 7 per-file `existsSync(...) === false` assertions flip to presence + row
+image = /images/categories/<slug>.jpg + owner-generated; (b) FILE_BACKED_EXPECTED
+21 → 28 (20 + fashion + 7); (c) AS-1 section J fix-3 arted-depts list gains the 7;
+(d) re-run unit-as1 + unit-aj and paste both tails. UNTIL THEN the absence
+assertions stand and are correct (verified absent at report 3 by per-file check).
+
+### MERGE-EVE CHECKLIST
+(1) DONE — additive/idempotent w.r.t. products & users: guard atoms cited above
+(AS-1 section C MERGE-EVE (1) runtime byte-survival + boot-path source pin; the
+pre-existing C "product rows are untouched (never read/written by the
+reconciliation)" atom). The Oct-8 452/0/0 signature is provably file-fresh-only.
+(2) PENDING at merge hour — re-capture live prod bytes for the reconciliation
+baseline: /categories listing, /category/luxury-beauty, /category/luggage-bags,
+/category/travel chain, /category/beauty/skincare 308. Owner-side + agent probe
+at the merge window; recorded here as OPEN.
+PR GATE: zero-red at tip; battery exit status in this ledger stays 1 (non-zero)
+— current: 10 suites / 76 tests = the CLASS R queue (ar 15, al 14, ae 12,
+ap1 7, ai 6, af 6, defect1 6, ak 4, aj 3, ag 3) per battery3
+(`Test Suites: 10 failed, 97 passed, 107 total | Tests: 76 failed, 1 skipped,
+1 todo, 862 passed, 940 total`, EXIT 1); target 1006-equivalent (all tests
+present green) at PR.
+
+### CLASS R PROGRESS (same day, appended): unit-aj REWRITTEN — battery4
+- unit-aj-main-images 6/6 GREEN after its CLASS R rewrite (named in-suite):
+  "AS-1 WIRING (CLASS R)" partitions the 15-file roster into 6 plan-backed
+  mains (exact path + owner-generated, the original law verbatim) + 9
+  non-plan slugs (never parentless mains; batch bytes on disk); OWNER-SAFE
+  probe re-pointed watches -> beauty; RENDER re-pointed watches ->
+  home-appliances (empty plan main: noindex + og still art). No assertion
+  weakened; old atom names recorded in the file header.
+- BATTERY4: `Test Suites: 9 failed, 98 passed, 107 total | Tests: 73 failed,
+  1 skipped, 1 todo, 865 passed, 940 total` — EXIT 1. Remaining CLASS R
+  queue: ar 15, al 14, ae 12, ap1 7, ai 6, af 6, defect1 6, ak 4, ag 3.
+  tsc exit 0 (rerun after every suite edit).
+
+## AS-1 GATE (report 5, 2026-10-10) — COMMIT/PUSH RITUAL RECEIPTS + BATTERY2→BATTERY4 DELTA RECONCILIATION (APPEND-ONLY)
+
+### 1. COMMIT/PUSH RITUAL (raw)
+- 10 single-purpose post-work commits on wip/unit-as-1-taxonomy-adoption; tree
+  clean after (`git status --porcelain` empty). Branch pushed ONLY (never main):
+  push range `ea124a142933ff0637294fb4275f54429c82df67..233f03a71103ba7bd6bdf29e25799ff6d3cb34f5`
+  = 10 commits, `git push` → `ea124a1..233f03a  wip/unit-as-1-taxonomy-adoption -> wip/unit-as-1-taxonomy-adoption`.
+- `git log --oneline -5` (at push): 233f03a ledger: AS-1 gate reports 3+4 |
+  7907b2b unit-aj CLASS R rewrite | 2feb17f vocabulary-lite carrier |
+  2a39978 CLASS T unit-y+unit-x retirement | 33a7683 AS-1 Guard A/B +
+  MERGE-EVE + fashion-released image law.
+- REBUILD at the new tip: `npm run build` exit 0 → `.next/build-marker.json`
+  sha `233f03a71103ba7bd6bdf29e25799ff6d3cb34f5` == `git rev-parse HEAD`
+  (40 chars exact, builtAt 2026-10-10T06:36:12.032Z, node v24.16.0). ✓
+
+### 2. BATTERY2 -> BATTERY4 DELTA RECONCILIATION (one derived line; no magic deltas)
+battery2 (report-3 TIP run 2): `106 suites / 1006 tests` -> battery4:
+`107 suites / 940 tests`. Delta = +1 suite, **-66 tests**, fully derived:
+
+  -66 = **-70** (CLASS T retirement: unit-y 61 atoms + unit-x 9 atoms removed;
+  their suite totals went 78 -> 8 = the 8 KEPT atoms) **+3** (new suite
+  vocabulary-lite) **+1** (AS-1 MERGE-EVE atom) = -66. EXACT.
+  Suites: 106 + 1 (vocabulary-lite added) = 107. EXACT.
+
+CROSS-CHECKS (both exact, same two runs):
+- failed 146 -> 73 = -70 (retired reds, all 70 were the reds at battery2)
+  -3 (unit-aj rewrite turned its 3 reds green).
+- passed 858 -> 865 = +3 (unit-aj) +3 (vocabulary-lite) +1 (MERGE-EVE).
+- skipped 1 / todo 1 unchanged in both runs.
+
+THE "MISSING 8" NAMED: the expected -58 subtracted the 8 KEPT atoms from the
+70 retired (70 - 8 = 62 net removals, then -62 + 3 + 1 = -58). That premise is
+false: the 70 retired are DISJOINT from the 8 kept — battery2's y+x totals were
+78 = (61 retired + 3 kept) + (9 retired + 5 kept). The kept 8 (unit-y: chain
+ban, old-sitemap no-404, unknown dead-end; unit-x: empty-sub noindex,
+populated-sub no-robots, hidden-while-empty, hides-again-drafted,
+zero-product sitemap) sit in BOTH the 1006 and the 940 — contribution 0, never
+subtracted, never added back. EMPIRICAL RECEIPT (run this session): the
+pre-retirement (HEAD) versions of unit-y + unit-x on today's tree =
+`70 failed, 8 passed, 78 total`; post-retirement = `8 passed, 8 total`.
+NOT a rename, NOT a scope change, NOT a y2-build-phase entry: no suite was
+renamed or dropped (y and x still run, holding their kept atoms), no test
+count changed in any other suite between the two runs, unit-y2-build-phase is
+untouched by this branch (absent from the diff entirely). -70 + 3 + 1 = -66.

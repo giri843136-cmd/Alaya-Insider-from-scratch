@@ -295,8 +295,12 @@ describe('UNIT AD', () => {
         .filter((s) => s.startsWith('data-state="empty"'))
         .map((s) => s.slice(0, s.indexOf('</section>')));
       expect(segs.length).toBe(12); // 11 arted empties + the AR fashion umbrella (the four cohorts left the tier)
+      // PIN RE-POINTED BY NAME (AS-1 ITEM-5 owner release): fashion left this
+      // set — its bytes landed on disk and the file-backed pass wires the row,
+      // so the fashion empty tile carries the AL ruling-(a) hero art. The 7 new
+      // depts stay hero-less until their jpgs land (absent from this checkout).
       const HERO_LESS_EMPTIES = [
-        'fashion', 'health-wellness', 'toys-games', 'automotive-mobility',
+        'health-wellness', 'toys-games', 'automotive-mobility',
         'arts-crafts-sewing', 'tools-home-improvement-industrial',
         'collectibles-art-handmade', 'party-seasonal-gifts',
       ];

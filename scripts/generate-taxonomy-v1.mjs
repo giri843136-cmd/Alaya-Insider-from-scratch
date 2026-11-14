@@ -57,7 +57,7 @@ for (const r of rows) {
 // either way). Rule: COLLECTIBLES KEEPS THE SLUG; the Toys copy gets a
 // suffix. The CSV itself stays byte-verbatim (sha256 law) — the override
 // lives HERE, named, and the guard suite reconciles module↔CSV through it.
-const OWNER_SLUG_OVERRIDES = { ALY00222: 'collectible-figures-miniatures-toys' };
+const OWNER_SLUG_OVERRIDES = { ALY00222: 'collectible-figures-miniatures-play' };
 for (const r of rows) {
   if (OWNER_SLUG_OVERRIDES[r.node_id]) {
     r.slug = OWNER_SLUG_OVERRIDES[r.node_id];
@@ -132,7 +132,7 @@ lines.push(` * (sha256 ${sha}). DO NOT HAND-EDIT — regenerate; the guard suite
 lines.push(' * module against the CSV on every run (the AP-1 fashion-taxonomy law).');
 lines.push(' *');
 lines.push(' * One owner-ruled slug override rides this generator (duplicate slug ruling:');
-lines.push(' * ALY00222 → collectible-figures-miniatures-toys; Collectibles keeps the base');
+lines.push(' * ALY00222 → collectible-figures-miniatures-play; Collectibles keeps the base');
 lines.push(' * slug; the CSV file itself stays byte-verbatim).');
 lines.push(' *');
 lines.push(' * Verbatim: id/parent/level/type/dept/name/slug/path/sort/childCount/meta/');

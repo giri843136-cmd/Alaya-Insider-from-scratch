@@ -22,6 +22,17 @@
  * RED-FIRST: written before the wiring change — the 11 previously
  * imageless mains fail the image pin and the legacy 4 fail the provenance
  * pin ('' = UNVERIFIED) on the current code.
+ *
+ * CLASS R REWRITE INTO AS-1 LAW (owner disposition 2026-10-10): the batch
+ * roster's W-era premise (all 15 slugs are parentless mains) is superseded
+ * by the AS-1 master plan — 6 roster slugs are plan nodes (wired exactly as
+ * before), 9 are drift/parked (never mains; their batch bytes stay on disk
+ * and baby.jpg rides the fashion extension). Renamed atoms (old → new):
+ * "RED: every MAIN row carries its exact image path…" → "AS-1 WIRING…";
+ * the OWNER-SAFE probe re-pointed watches → beauty (a real plan main);
+ * RENDER re-pointed watches → home-appliances (empty plan main, noindex +
+ * og still art). No assertion weakened; fate table: TASK-QUEUE.md
+ * "AS-1 GATE (report 4)" CLASS R queue.
  */
 import Database from 'better-sqlite3';
 import os from 'os';
@@ -128,12 +139,28 @@ describe('UNIT AJ — the wiring (value-guarded, provenance ensured, idempotent)
     CategoryModule = await import('@/app/(public)/category/[...slug]/page');
   });
 
-  test('RED: every MAIN row carries its exact image path + owner-generated provenance', () => {
-    for (const slug of MAIN_SLUGS) {
+  test('AS-1 WIRING (CLASS R): the 6 plan-backed roster mains carry their exact path + owner-generated; the 9 non-plan roster slugs are never parentless mains and their batch bytes stay on disk', () => {
+    const PLAN_ROSTER = ['beauty', 'electronics', 'home-appliances', 'home-kitchen', 'lawn-garden', 'sports-fitness-outdoors'];
+    const DRIFT_ROSTER = ['baby', 'clothing', 'furniture', 'handbags', 'jewelry', 'luggage-bags', 'luxury-beauty', 'shoes', 'watches'];
+    expect([...PLAN_ROSTER, ...DRIFT_ROSTER].sort()).toEqual([...MAIN_SLUGS].sort()); // the full 15, partitioned by the plan
+    // plan-backed: exact path + the lawful provenance (the original law, verbatim)
+    for (const slug of PLAN_ROSTER) {
       const r = db.prepare('SELECT image, image_source FROM categories WHERE slug = ?').get(slug) as any;
-      expect(r.image).toBe(`/images/categories/${slug}.jpg`);
+      expect([slug, r?.image]).toEqual([slug, `/images/categories/${slug}.jpg`]);
       expect(r.image_source).toBe('owner-generated');
     }
+    // drift/parked: absent on a fresh host, or parked under the anchor on a
+    // legacy host — NEVER a parentless main (the AS-1 §5 disposition);
+    // their batch files still exist (the delivery claim stands verbatim)
+    for (const slug of DRIFT_ROSTER) {
+      const row = db.prepare('SELECT parent_id FROM categories WHERE slug = ?').get(slug) as any;
+      expect([slug, row === undefined || row.parent_id !== null]).toEqual([slug, true]);
+      expect(fs.existsSync(path.join(IMG_DIR, `${slug}.jpg`))).toBe(true);
+    }
+    // (The 15th file, baby.jpg, is wired to fashion/baby-little-ones — that
+    // fact is carried by AS-1 section G "cohort jpgs land on their CSV
+    // route-mapped nodes; baby.jpg on the extension"; this bare fixture
+    // never plants the AP-1 payload, so the extension row does not exist here.)
   });
 
   test('CHILD ROWS UNTOUCHED: the AF no-backfill rule stands (legacy child home stays imageless)', () => {
@@ -151,15 +178,17 @@ describe('UNIT AJ — the wiring (value-guarded, provenance ensured, idempotent)
     const before = db.prepare('SELECT slug, image, image_source FROM categories ORDER BY slug').all();
     applyCategoryTaxonomy(db);
     expect(db.prepare('SELECT slug, image, image_source FROM categories ORDER BY slug').all()).toEqual(before);
-    // the owner swaps a main's image in the admin; the reconciliation keeps it:
-    db.prepare("UPDATE categories SET image = '/images/categories/owner-custom-main.jpg' WHERE slug = 'watches'").run();
+    // the owner swaps a plan main's image in the admin; the reconciliation
+    // keeps it (CLASS R re-point: beauty — a real AS-1 row; the old probe
+    // named watches, a drift row that no longer exists):
+    db.prepare("UPDATE categories SET image = '/images/categories/owner-custom-main.jpg' WHERE slug = 'beauty'").run();
     applyCategoryTaxonomy(db);
-    const w = db.prepare('SELECT image FROM categories WHERE slug = ?').get('watches') as any;
-    expect(w.image).toBe('/images/categories/owner-custom-main.jpg'); // never clobbered
-    db.prepare("UPDATE categories SET image = '/images/categories/watches.jpg' WHERE slug = 'watches'").run();
+    const b = db.prepare('SELECT image FROM categories WHERE slug = ?').get('beauty') as any;
+    expect(b.image).toBe('/images/categories/owner-custom-main.jpg'); // never clobbered
+    db.prepare("UPDATE categories SET image = '/images/categories/beauty.jpg' WHERE slug = 'beauty'").run();
   });
 
-  test('RENDER: every MAIN page unfurls with art pre-products — og:image = the main image (watches: empty main, noindex, og still art)', async () => {
+  test('RENDER (CLASS R): every plan-backed roster page unfurls with art pre-products — og:image = the main image (empty home-appliances keeps noindex, og still art)', async () => {
     const renderCategory = async (slug: string[]): Promise<string> => {
       try {
         const el = await CategoryModule.default({ params: Promise.resolve({ slug }) } as any);
@@ -168,7 +197,10 @@ describe('UNIT AJ — the wiring (value-guarded, provenance ensured, idempotent)
         return e?.message === 'NOT_FOUND' ? 'NOT_FOUND' : String(e?.message || e);
       }
     };
-    for (const slug of ['watches', 'home-kitchen', 'beauty']) {
+    // CLASS R re-point (named): watches (a drift row) → home-appliances (a
+    // plan-backed roster main, empty in this fixture — the same EMPTY-MAIN
+    // noindex + art-in-unfurl shape the old atom pinned on watches).
+    for (const slug of ['home-appliances', 'home-kitchen', 'beauty']) {
       const html = await renderCategory([slug]);
       expect(html).not.toBe('NOT_FOUND');
       // og:image is HEAD metadata — assert the generateMetadata output (the
@@ -180,7 +212,7 @@ describe('UNIT AJ — the wiring (value-guarded, provenance ensured, idempotent)
       expect(urls).toContain(`https://alayainsider.com/images/categories/${slug}.jpg`);
     }
     // and the empty main keeps its index guard:
-    const watchesMeta = await CategoryModule.generateMetadata({ params: Promise.resolve({ slug: ['watches'] }) } as any);
-    expect((watchesMeta as any).robots).toEqual({ index: false, follow: true });
+    const emptyMeta = await CategoryModule.generateMetadata({ params: Promise.resolve({ slug: ['home-appliances'] }) } as any);
+    expect((emptyMeta as any).robots).toEqual({ index: false, follow: true });
   });
 });

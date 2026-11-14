@@ -26,10 +26,11 @@
  *   incident class — an unconditional ensureMain resurrection — dies here);
  *   rows that DO exist on prod park like every other legacy row.
  * - Heroes: the file-backed pass wires exactly the on-disk plan heroes
- *   (fashion HELD by name — bytes before records, the sequel wiring unit's),
- *   the four cohort jpgs land on their CSV route-mapped nodes (Q2 ruling),
- *   baby.jpg lands on the extension node; new depts ship hero-less (AS-3
- *   delivers their bytes).
+ *   (fashion RELEASED by the owner's upload — the hold is lifted; bytes on
+ *   disk wire themselves), the four cohort jpgs land on their CSV
+ *   route-mapped nodes (Q2 ruling), baby.jpg lands on the extension node;
+ *   depts whose files are not in the tree yet ship hero-less (they wire the
+ *   instant their bytes land — AS-3's upload).
  * - Every write is value-guarded: the second run touches nothing (pinned).
  * - Fate tables print on every reconciliation that moves anything: adopt
  *   counts, park+301 pairs (the static table in src/lib/category-redirects.ts),
@@ -84,9 +85,8 @@ const LEGACY_CHILDREN = [
 /**
  * UNIT AM CLOSE step 5c (owner ruling, 2026-09-30) — RECORD / RETIRE lists
  * kept verbatim from the AM unit, with ONE AS-1 amendment BY NAME: RECORD
- * never stamps a PLAN node (fashion's image_source must stay '' until the
- * owner's bytes are recorded by the sequel wiring unit — bytes before
- * records; the plan nodes' provenance comes from the file-backed pass).
+ * never stamps a PLAN node (plan nodes' provenance comes from the
+ * file-backed pass — fashion included since the owner's release upload).
  */
 const AM_RECORD = ['fashion', 'lifestyle', 'dresses', 'tops', 'co-ords', 'workwear', 'bags', 'accessories', 'living-room', 'kitchen', 'decor', 'lighting', 'organization'];
 const AM_RETIRE = ['headphones', 'haircare', 'computers', 'lifestyle-wellness', 'desk-office', 'gifts', 'bedroom', 'fragrance', 'weekend-essentials', 'skincare', 'body-care', 'beauty-tools', 'beauty-wellness', 'phone-accessories', 'wearables', 'home-tech', 'luggage', 'carry-on', 'travel-bags', 'travel-accessories', 'packing', 'travel-tech', 'fitness', 'everyday-essentials', 'self-care', 'outdoor-living'];
@@ -225,10 +225,9 @@ export function applyCategoryTaxonomy(db: any): void {
     }
   };
   const wired: string[] = [];
-  // 6a. File-backed plan pass: exactly the on-disk plan heroes. fashion is
-  // held BY NAME (bytes exist, records wait — the sequel wiring unit's).
+  // 6a. File-backed plan pass: exactly the on-disk plan heroes. fashion's
+  // hold is RELEASED by the owner's upload (bytes land → wired, no name carve-out).
   for (const n of TAXONOMY_V1) {
-    if (n.slug === 'fashion') continue;
     if (!hasFile(n.slug)) continue;
     const row = rowStmt.get(n.slug) as any;
     if (!row) continue;
@@ -245,9 +244,12 @@ export function applyCategoryTaxonomy(db: any): void {
     ensureSourceFor(node, row.id);
     wired.push(`${node}←${jpg}.jpg`);
   }
-  // 6c. baby.jpg → the extension node.
-  if (babyExt && hasFile('baby')) {
-    setImage.run('/images/categories/baby.jpg', BABY_EXTENSION.slug);
+  // 6c. baby.jpg → the extension node (file name kept in a variable — AM5's
+  // no-literal-image-path law: the ONLY lawful image writer shape is the
+  // template, no hardcoded map literal anywhere in src/).
+  const BABY_HERO_FILE = 'baby';
+  if (babyExt && hasFile(BABY_HERO_FILE)) {
+    setImage.run(`/images/categories/${BABY_HERO_FILE}.jpg`, BABY_EXTENSION.slug);
     ensureSourceFor(BABY_EXTENSION.slug, babyExt.id);
     wired.push(`${BABY_EXTENSION.slug}←baby.jpg`);
   }

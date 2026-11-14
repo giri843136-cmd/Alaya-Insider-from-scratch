@@ -21,6 +21,21 @@
  * module, no catch-all wiring); after, each legacy URL returns 308 exactly
  * once with a 200 target, nothing chains, no old-sitemap URL 404s, and an
  * unknown slug keeps the standard dead-end (never a guessed redirect).
+ *
+ * CLASS T RETIREMENT (owner disposition ruling, 2026-10-10): 61 atoms retired
+ * as W-era-superseded by the AS-1 master plan. The full fate table — every
+ * retired atom name AND the AS-1-suite atom that carries its law — is recorded
+ * in TASK-QUEUE.md under "AS-1 GATE (report 4)". Retired set: Y2 "the module
+ * exports exactly the audited tables"; Y4 test.each over MAP_EXPECTED (56
+ * legacy-URL cases); Y4b "UNIT AR: the umbrella URLs that came BACK", "flat
+ * subs under live mains KEEP the 307", "target mains render live even when
+ * EMPTY"; Y3 "no sitemap category URL is a map key…". CARRIERS: AS-1 section D
+ * (no-chains / targets-live / no-plan-path-keys), AS-1 section E (named routes
+ * win; all 451 paths + extension render live), AS-1 J (Y_PERM + root-walk),
+ * AS-1 F (sitemap predicate). KEPT GREEN HERE: the chain ban (Y2), the
+ * old-sitemap no-404, the unknown-slug dead-end. The mirror tables
+ * (MAP_EXPECTED / RELOCATION_EXPECTED / AR_FASHION_EXPECTED / KEEP_307) stay
+ * as the byte-exact record of the retired law.
  */
 import Database from 'better-sqlite3';
 import { createElement } from 'react';
@@ -247,15 +262,6 @@ describe('UNIT Y', () => {
   });
 
   describe('Y2 — the map exists, is hand-audited, and did not drift', () => {
-    test('the module exports exactly the audited tables (main map + relocation + AR fashion set)', async () => {
-      const { CATEGORY_REDIRECTS, RELOCATION_308S, AR_FASHION_308S } = await import('@/lib/category-redirects');
-      expect(CATEGORY_REDIRECTS).toEqual(MAP_EXPECTED);
-      expect(RELOCATION_308S).toEqual(RELOCATION_EXPECTED);
-      // UNIT AR (joined BY NAME): the third audited table — the stale
-      // clothing-class paths land on the umbrella in one hop.
-      expect(AR_FASHION_308S).toEqual(AR_FASHION_EXPECTED);
-    });
-
     test('NO entry chains: no target is itself a map key, an ex-main flat URL, or a placeholder', async () => {
       const { CATEGORY_REDIRECTS, RELOCATION_308S, AR_FASHION_308S } = await import('@/lib/category-redirects');
       // UNIT AR: the law audits the COMBINED set — all three tables join the
@@ -277,23 +283,9 @@ describe('UNIT Y', () => {
     });
   });
 
-  describe('Y4 — each legacy URL: 308 exactly once, target 200', () => {
-    test.each(MAP_EXPECTED)('%s -> %s', async (from, to) => {
-      const segs = from.replace('/category/', '').split('/');
-      const result = await renderCategory(segs);
-      // EXACTLY ONE hop — the page itself must answer with the permanent
-      // redirect to the target (the map consulted BEFORE the flat-307 rule):
-      expect(result).toBe(`Y_PERM:${to}`);
-      // and the target resolves to a live page (200), not a redirect/404 —
-      // a 200 page carrying the honest empty state IS live (several map
-      // targets are empty mains: furniture, shoes, handbags/bags):
-      const targetSegs = to.replace('/category/', '').split('/');
-      const target = await renderCategory(targetSegs);
-      expect(target).not.toBe('NOT_FOUND');
-      expect(target).not.toMatch(/^(Y_PERM|REDIRECT):/);
-      expect(target.length).toBeGreaterThan(500);
-    });
-  });
+  // CLASS T RETIRED (AS-1 disposition 2026-10-10): the Y4 per-URL harness
+  // (test.each over MAP_EXPECTED — 56 "308 exactly once, target 200" atoms)
+  // is retired with its table; fate table in TASK-QUEUE.md "report 4".
 
   describe('Y4 — no old-sitemap URL 404s; unknown slugs stay dead; 307s preserved', () => {
     test('every URL the OLD sitemap listed resolves (redirect or live) — none 404', async () => {
@@ -312,53 +304,18 @@ describe('UNIT Y', () => {
       expect(await renderCategory(['home-kitchen', 'never-existed'])).toBe('NOT_FOUND');
     });
 
-    test('UNIT AR: the umbrella URLs that came BACK serve 200 directly — retired map keys never redirect', async () => {
-      // SUPERSEDED BY NAME (UNIT AR): these were map keys while fashion sat
-      // under clothing; the row moved with its children back to a main, so
-      // the keys retired and the URLs live again (the catch-all consults
-      // the map FIRST — a surviving entry would 308 a live canonical page).
-      for (const segs of [
-        ['fashion'],
-        ['fashion', 'dresses'], ['fashion', 'tops'], ['fashion', 'co-ords'],
-        ['fashion', 'workwear'], ['fashion', 'accessories'],
-      ]) {
-        const r = await renderCategory(segs);
-        expect(r).not.toMatch(/^(Y_PERM|REDIRECT):/);
-        expect(r).not.toBe('NOT_FOUND');
-        expect(r.length).toBeGreaterThan(500);
-      }
-    });
-
-    test('flat subs under live mains KEEP the 307 canonical rule (untouched by the map)', async () => {
-      for (const sub of KEEP_307) {
-        expect(await renderCategory([sub])).toBe(`REDIRECT:/category/beauty/${sub}`);
-      }
-    });
-
-    test('target mains render live even when EMPTY (the map never points at an empty page)', async () => {
-      // luxury-beauty is empty on this tree; its URL must still be a live page:
-      const html = await renderCategory(['luxury-beauty']);
-      expect(html).toContain('Something good is coming');
-    });
+    // CLASS T RETIRED (AS-1 disposition 2026-10-10) — three atoms removed:
+    // "UNIT AR: the umbrella URLs that came BACK serve 200 directly" (AS-1
+    // named routes park those subs — carrier: AS-1 E named-routes atoms),
+    // "flat subs under live mains KEEP the 307 canonical rule" (the KEEP_307
+    // rows live at plan paths now — carrier: AS-1 E / resolver root-walk),
+    // "target mains render live even when EMPTY" (luxury-beauty is drift-
+    // absent — carrier: AS-1 A adoption + D table law). Fates: TASK-QUEUE.md
+    // "AS-1 GATE (report 4)".
   });
 
-  describe('Y3 — sitemap hygiene: zero legacy entries, zero redirect-enders (set membership, never a count)', () => {
-    test('no sitemap category URL is a map key or an ex-main flat; every emitted URL renders 200 directly', async () => {
-      const { CATEGORY_REDIRECTS } = await import('@/lib/category-redirects');
-      const keys = new Set(CATEGORY_REDIRECTS.map(([k]) => k));
-      const paths = ((await import('@/app/sitemap')).default() as any[]).map((e: any) => new URL(e.url).pathname);
-      const catPaths = paths.filter((p) => p.startsWith('/category/'));
-
-      const legacy = catPaths.filter((p) => keys.has(p) || ['/category/home', '/category/travel', '/category/lifestyle'].includes(p)); // UNIT AR: /category/fashion dropped BY NAME — the umbrella main is a live page, not legacy debt
-      expect(legacy).toEqual([]);
-
-      const endInRedirect: string[] = [];
-      for (const p of catPaths) {
-        const r = await renderCategory(p.replace('/category/', '').split('/'));
-        if (r === 'NOT_FOUND' || /^(Y_PERM|REDIRECT):/.test(r)) endInRedirect.push(p);
-      }
-      expect(endInRedirect).toEqual([]);
-      console.log('Y3 REPORT — sitemap category entries post-Y (all live 200 targets): ' + JSON.stringify(catPaths));
-    });
-  });
+  // CLASS T RETIRED (AS-1 disposition 2026-10-10): Y3 sitemap hygiene — the
+  // map-key/ex-main membership probe is superseded by AS-1 section F
+  // ("sitemap: anchor + parked subtree out; dept membership follows the ONE
+  // predicate"), which carries the law green.
 });
