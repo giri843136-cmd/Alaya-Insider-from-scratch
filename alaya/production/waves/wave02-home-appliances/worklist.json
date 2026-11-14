@@ -1,0 +1,308 @@
+[
+  {
+    "slug": "food-preparation-appliances",
+    "parent": "Kitchen Appliances",
+    "title": "Food Preparation Appliances",
+    "subtitle": "",
+    "wave": "02",
+    "dept": "home-appliances",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      1450907
+    ],
+    "used_pexels_id": 1450907,
+    "filename_base": "alaya-insider-category-home-appliances-food-preparation-appliances",
+    "jpg": "images/main/alaya-insider-category-home-appliances-food-preparation-appliances.jpg",
+    "webp": "images/main/alaya-insider-category-home-appliances-food-preparation-appliances.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "refrigerators-freezers",
+    "parent": "Major Home Appliances",
+    "title": "Refrigerators & Freezers",
+    "subtitle": "",
+    "wave": "02",
+    "dept": "home-appliances",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      2343467
+    ],
+    "used_pexels_id": 2343467,
+    "filename_base": "alaya-insider-category-home-appliances-refrigerators-freezers",
+    "jpg": "images/main/alaya-insider-category-home-appliances-refrigerators-freezers.jpg",
+    "webp": "images/main/alaya-insider-category-home-appliances-refrigerators-freezers.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "washing-machines-washer-dryers",
+    "parent": "Laundry & Fabric Care",
+    "title": "Washing Machines & Washer-Dryers",
+    "subtitle": "",
+    "wave": "02",
+    "dept": "home-appliances",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      4386143
+    ],
+    "used_pexels_id": 4386143,
+    "filename_base": "alaya-insider-category-home-appliances-washing-machines-washer-dryers",
+    "jpg": "images/main/alaya-insider-category-home-appliances-washing-machines-washer-dryers.jpg",
+    "webp": "images/main/alaya-insider-category-home-appliances-washing-machines-washer-dryers.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "air-conditioners",
+    "parent": "Air & Climate",
+    "title": "Air Conditioners",
+    "subtitle": "",
+    "wave": "02",
+    "dept": "home-appliances",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      38788452
+    ],
+    "used_pexels_id": 38788452,
+    "filename_base": "alaya-insider-category-home-appliances-air-conditioners",
+    "jpg": "images/main/alaya-insider-category-home-appliances-air-conditioners.jpg",
+    "webp": "images/main/alaya-insider-category-home-appliances-air-conditioners.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "vacuum-cleaners",
+    "parent": "Floor & Home Care Appliances",
+    "title": "Vacuum Cleaners",
+    "subtitle": "",
+    "wave": "02",
+    "dept": "home-appliances",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      9462148
+    ],
+    "used_pexels_id": 9462148,
+    "filename_base": "alaya-insider-category-home-appliances-vacuum-cleaners",
+    "jpg": "images/main/alaya-insider-category-home-appliances-vacuum-cleaners.jpg",
+    "webp": "images/main/alaya-insider-category-home-appliances-vacuum-cleaners.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "countertop-cooking",
+    "parent": "Kitchen Appliances",
+    "title": "Countertop Cooking",
+    "subtitle": "",
+    "wave": "02",
+    "dept": "home-appliances",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      35285814
+    ],
+    "used_pexels_id": 35285814,
+    "filename_base": "alaya-insider-category-home-appliances-countertop-cooking",
+    "jpg": "images/main/alaya-insider-category-home-appliances-countertop-cooking.jpg",
+    "webp": "images/main/alaya-insider-category-home-appliances-countertop-cooking.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "cooking-ranges-built-in-ovens",
+    "parent": "Major Home Appliances",
+    "title": "Cooking Ranges & Built-In Ovens",
+    "subtitle": "",
+    "wave": "02",
+    "dept": "home-appliances",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      5825352
+    ],
+    "used_pexels_id": 5825352,
+    "filename_base": "alaya-insider-category-home-appliances-cooking-ranges-built-in-ovens",
+    "jpg": "images/main/alaya-insider-category-home-appliances-cooking-ranges-built-in-ovens.jpg",
+    "webp": "images/main/alaya-insider-category-home-appliances-cooking-ranges-built-in-ovens.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "clothes-dryers",
+    "parent": "Laundry & Fabric Care",
+    "title": "Clothes Dryers",
+    "subtitle": "",
+    "wave": "02",
+    "dept": "home-appliances",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      8774444
+    ],
+    "used_pexels_id": 8774444,
+    "filename_base": "alaya-insider-category-home-appliances-clothes-dryers",
+    "jpg": "images/main/alaya-insider-category-home-appliances-clothes-dryers.jpg",
+    "webp": "images/main/alaya-insider-category-home-appliances-clothes-dryers.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "fans-air-coolers",
+    "parent": "Air & Climate",
+    "title": "Fans & Air Coolers",
+    "subtitle": "",
+    "wave": "02",
+    "dept": "home-appliances",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      29003660
+    ],
+    "used_pexels_id": 29003660,
+    "filename_base": "alaya-insider-category-home-appliances-fans-air-coolers",
+    "jpg": "images/main/alaya-insider-category-home-appliances-fans-air-coolers.jpg",
+    "webp": "images/main/alaya-insider-category-home-appliances-fans-air-coolers.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "floor-cleaning-machines",
+    "parent": "Floor & Home Care Appliances",
+    "title": "Floor Cleaning Machines",
+    "subtitle": "",
+    "wave": "02",
+    "dept": "home-appliances",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      7641488
+    ],
+    "used_pexels_id": 7641488,
+    "filename_base": "alaya-insider-category-home-appliances-floor-cleaning-machines",
+    "jpg": "images/main/alaya-insider-category-home-appliances-floor-cleaning-machines.jpg",
+    "webp": "images/main/alaya-insider-category-home-appliances-floor-cleaning-machines.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "coffee-tea-beverage-makers",
+    "parent": "Kitchen Appliances",
+    "title": "Coffee, Tea & Beverage Makers",
+    "subtitle": "",
+    "wave": "02",
+    "dept": "home-appliances",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      6032797
+    ],
+    "used_pexels_id": 6032797,
+    "filename_base": "alaya-insider-category-home-appliances-coffee-tea-beverage-makers",
+    "jpg": "images/main/alaya-insider-category-home-appliances-coffee-tea-beverage-makers.jpg",
+    "webp": "images/main/alaya-insider-category-home-appliances-coffee-tea-beverage-makers.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "dishwashers-kitchen-fixtures",
+    "parent": "Major Home Appliances",
+    "title": "Dishwashers & Kitchen Fixtures",
+    "subtitle": "",
+    "wave": "02",
+    "dept": "home-appliances",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      3829549
+    ],
+    "used_pexels_id": 3829549,
+    "filename_base": "alaya-insider-category-home-appliances-dishwashers-kitchen-fixtures",
+    "jpg": "images/main/alaya-insider-category-home-appliances-dishwashers-kitchen-fixtures.jpg",
+    "webp": "images/main/alaya-insider-category-home-appliances-dishwashers-kitchen-fixtures.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "irons-garment-steamers",
+    "parent": "Laundry & Fabric Care",
+    "title": "Irons & Garment Steamers",
+    "subtitle": "",
+    "wave": "02",
+    "dept": "home-appliances",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      28576619
+    ],
+    "used_pexels_id": 28576619,
+    "filename_base": "alaya-insider-category-home-appliances-irons-garment-steamers",
+    "jpg": "images/main/alaya-insider-category-home-appliances-irons-garment-steamers.jpg",
+    "webp": "images/main/alaya-insider-category-home-appliances-irons-garment-steamers.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "heating-room-climate",
+    "parent": "Air & Climate",
+    "title": "Heating & Room Climate",
+    "subtitle": "",
+    "wave": "02",
+    "dept": "home-appliances",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      11056184
+    ],
+    "used_pexels_id": 11056184,
+    "filename_base": "alaya-insider-category-home-appliances-heating-room-climate",
+    "jpg": "images/main/alaya-insider-category-home-appliances-heating-room-climate.jpg",
+    "webp": "images/main/alaya-insider-category-home-appliances-heating-room-climate.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "small-home-care-appliances",
+    "parent": "Floor & Home Care Appliances",
+    "title": "Small Home-Care Appliances",
+    "subtitle": "",
+    "wave": "02",
+    "dept": "home-appliances",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      6865186
+    ],
+    "used_pexels_id": 6865186,
+    "filename_base": "alaya-insider-category-home-appliances-small-home-care-appliances",
+    "jpg": "images/main/alaya-insider-category-home-appliances-small-home-care-appliances.jpg",
+    "webp": "images/main/alaya-insider-category-home-appliances-small-home-care-appliances.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "water-purifiers-dispensers",
+    "parent": "Kitchen Appliances",
+    "title": "Water Purifiers & Dispensers",
+    "subtitle": "",
+    "wave": "02",
+    "dept": "home-appliances",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      8054764
+    ],
+    "used_pexels_id": 8054764,
+    "filename_base": "alaya-insider-category-home-appliances-water-purifiers-dispensers",
+    "jpg": "images/main/alaya-insider-category-home-appliances-water-purifiers-dispensers.jpg",
+    "webp": "images/main/alaya-insider-category-home-appliances-water-purifiers-dispensers.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "air-purifiers-filters",
+    "parent": "Air & Climate",
+    "title": "Air Purifiers & Filters",
+    "subtitle": "",
+    "wave": "02",
+    "dept": "home-appliances",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      7408623
+    ],
+    "used_pexels_id": 7408623,
+    "filename_base": "alaya-insider-category-home-appliances-air-purifiers-filters",
+    "jpg": "images/main/alaya-insider-category-home-appliances-air-purifiers-filters.jpg",
+    "webp": "images/main/alaya-insider-category-home-appliances-air-purifiers-filters.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  }
+]

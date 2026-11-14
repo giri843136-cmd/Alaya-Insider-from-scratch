@@ -1,0 +1,362 @@
+[
+  {
+    "slug": "vitamins-minerals",
+    "parent": "Supplements & Everyday Nutrition",
+    "title": "Vitamins & Minerals",
+    "subtitle": "",
+    "wave": "05",
+    "dept": "health",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      13779107
+    ],
+    "used_pexels_id": 13779107,
+    "filename_base": "alaya-insider-category-health-vitamins-minerals",
+    "jpg": "renders/alaya-insider-category-health-vitamins-minerals.jpg",
+    "webp": "renders/alaya-insider-category-health-vitamins-minerals.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "herbal-specialty-supplements",
+    "parent": "Supplements & Everyday Nutrition",
+    "title": "Herbal & Specialty Supplements",
+    "subtitle": "",
+    "wave": "05",
+    "dept": "health",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      14631436
+    ],
+    "used_pexels_id": 14631436,
+    "filename_base": "alaya-insider-category-health-herbal-specialty-supplements",
+    "jpg": "renders/alaya-insider-category-health-herbal-specialty-supplements.jpg",
+    "webp": "renders/alaya-insider-category-health-herbal-specialty-supplements.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "protein-active-nutrition",
+    "parent": "Supplements & Everyday Nutrition",
+    "title": "Protein & Active Nutrition",
+    "subtitle": "",
+    "wave": "05",
+    "dept": "health",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      4378525
+    ],
+    "used_pexels_id": 4378525,
+    "filename_base": "alaya-insider-category-health-protein-active-nutrition",
+    "jpg": "renders/alaya-insider-category-health-protein-active-nutrition.jpg",
+    "webp": "renders/alaya-insider-category-health-protein-active-nutrition.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "sleep-masks-earplugs",
+    "parent": "Sleep, Calm & Rest",
+    "title": "Sleep Masks & Earplugs",
+    "subtitle": "",
+    "wave": "05",
+    "dept": "health",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      7504657
+    ],
+    "used_pexels_id": 7504657,
+    "filename_base": "alaya-insider-category-health-sleep-masks-earplugs",
+    "jpg": "renders/alaya-insider-category-health-sleep-masks-earplugs.jpg",
+    "webp": "renders/alaya-insider-category-health-sleep-masks-earplugs.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "relaxation-mindful-breathing",
+    "parent": "Sleep, Calm & Rest",
+    "title": "Relaxation & Mindful Breathing",
+    "subtitle": "",
+    "wave": "05",
+    "dept": "health",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      7113345
+    ],
+    "used_pexels_id": 7113345,
+    "filename_base": "alaya-insider-category-health-relaxation-mindful-breathing",
+    "jpg": "renders/alaya-insider-category-health-relaxation-mindful-breathing.jpg",
+    "webp": "renders/alaya-insider-category-health-relaxation-mindful-breathing.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "white-noise-bedside-comfort",
+    "parent": "Sleep, Calm & Rest",
+    "title": "White Noise & Bedside Comfort",
+    "subtitle": "",
+    "wave": "05",
+    "dept": "health",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      6266190
+    ],
+    "used_pexels_id": 6266190,
+    "filename_base": "alaya-insider-category-health-white-noise-bedside-comfort",
+    "jpg": "renders/alaya-insider-category-health-white-noise-bedside-comfort.jpg",
+    "webp": "renders/alaya-insider-category-health-white-noise-bedside-comfort.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "massage-recovery-tools",
+    "parent": "Movement Recovery & Support",
+    "title": "Massage & Recovery Tools",
+    "subtitle": "",
+    "wave": "05",
+    "dept": "health",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      5327474
+    ],
+    "used_pexels_id": 5327474,
+    "filename_base": "alaya-insider-category-health-massage-recovery-tools",
+    "jpg": "renders/alaya-insider-category-health-massage-recovery-tools.jpg",
+    "webp": "renders/alaya-insider-category-health-massage-recovery-tools.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "posture-mobility-supports",
+    "parent": "Movement Recovery & Support",
+    "title": "Posture & Mobility Supports",
+    "subtitle": "",
+    "wave": "05",
+    "dept": "health",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      13871166
+    ],
+    "used_pexels_id": 13871166,
+    "filename_base": "alaya-insider-category-health-posture-mobility-supports",
+    "jpg": "renders/alaya-insider-category-health-posture-mobility-supports.jpg",
+    "webp": "renders/alaya-insider-category-health-posture-mobility-supports.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "hot-cold-comfort",
+    "parent": "Movement Recovery & Support",
+    "title": "Hot & Cold Comfort",
+    "subtitle": "",
+    "wave": "05",
+    "dept": "health",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      6542025
+    ],
+    "used_pexels_id": 6542025,
+    "filename_base": "alaya-insider-category-health-hot-cold-comfort",
+    "jpg": "renders/alaya-insider-category-health-hot-cold-comfort.jpg",
+    "webp": "renders/alaya-insider-category-health-hot-cold-comfort.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "blood-pressure-pulse-monitors",
+    "parent": "Health Monitoring & Home Devices",
+    "title": "Blood Pressure & Pulse Monitors",
+    "subtitle": "",
+    "wave": "05",
+    "dept": "health",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      8670204
+    ],
+    "used_pexels_id": 8670204,
+    "filename_base": "alaya-insider-category-health-blood-pressure-pulse-monitors",
+    "jpg": "renders/alaya-insider-category-health-blood-pressure-pulse-monitors.jpg",
+    "webp": "renders/alaya-insider-category-health-blood-pressure-pulse-monitors.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "thermometers-test-devices",
+    "parent": "Health Monitoring & Home Devices",
+    "title": "Thermometers & Test Devices",
+    "subtitle": "",
+    "wave": "05",
+    "dept": "health",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      8670205
+    ],
+    "used_pexels_id": 8670205,
+    "filename_base": "alaya-insider-category-health-thermometers-test-devices",
+    "jpg": "renders/alaya-insider-category-health-thermometers-test-devices.jpg",
+    "webp": "renders/alaya-insider-category-health-thermometers-test-devices.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "glucose-daily-monitoring",
+    "parent": "Health Monitoring & Home Devices",
+    "title": "Glucose & Daily Monitoring",
+    "subtitle": "",
+    "wave": "05",
+    "dept": "health",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      17072090
+    ],
+    "used_pexels_id": 17072090,
+    "filename_base": "alaya-insider-category-health-glucose-daily-monitoring",
+    "jpg": "renders/alaya-insider-category-health-glucose-daily-monitoring.jpg",
+    "webp": "renders/alaya-insider-category-health-glucose-daily-monitoring.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "first-aid-kits-wound-care",
+    "parent": "First Aid & Home Care",
+    "title": "First Aid Kits & Wound Care",
+    "subtitle": "",
+    "wave": "05",
+    "dept": "health",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      31852746
+    ],
+    "used_pexels_id": 31852746,
+    "filename_base": "alaya-insider-category-health-first-aid-kits-wound-care",
+    "jpg": "renders/alaya-insider-category-health-first-aid-kits-wound-care.jpg",
+    "webp": "renders/alaya-insider-category-health-first-aid-kits-wound-care.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "braces-everyday-supports",
+    "parent": "First Aid & Home Care",
+    "title": "Braces & Everyday Supports",
+    "subtitle": "",
+    "wave": "05",
+    "dept": "health",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      14569654
+    ],
+    "used_pexels_id": 14569654,
+    "filename_base": "alaya-insider-category-health-braces-everyday-supports",
+    "jpg": "renders/alaya-insider-category-health-braces-everyday-supports.jpg",
+    "webp": "renders/alaya-insider-category-health-braces-everyday-supports.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "caregiving-daily-living-aids",
+    "parent": "First Aid & Home Care",
+    "title": "Caregiving & Daily Living Aids",
+    "subtitle": "",
+    "wave": "05",
+    "dept": "health",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      11349878
+    ],
+    "used_pexels_id": 11349878,
+    "filename_base": "alaya-insider-category-health-caregiving-daily-living-aids",
+    "jpg": "renders/alaya-insider-category-health-caregiving-daily-living-aids.jpg",
+    "webp": "renders/alaya-insider-category-health-caregiving-daily-living-aids.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "feminine-menstrual-care",
+    "parent": "Personal & Family Wellness",
+    "title": "Feminine & Menstrual Care",
+    "subtitle": "",
+    "wave": "05",
+    "dept": "health",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      8298711
+    ],
+    "used_pexels_id": 8298711,
+    "filename_base": "alaya-insider-category-health-feminine-menstrual-care",
+    "jpg": "renders/alaya-insider-category-health-feminine-menstrual-care.jpg",
+    "webp": "renders/alaya-insider-category-health-feminine-menstrual-care.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "sexual-wellness-family-planning",
+    "parent": "Personal & Family Wellness",
+    "title": "Sexual Wellness & Family Planning",
+    "subtitle": "",
+    "wave": "05",
+    "dept": "health",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      6463115
+    ],
+    "used_pexels_id": 6463115,
+    "filename_base": "alaya-insider-category-health-sexual-wellness-family-planning",
+    "jpg": "renders/alaya-insider-category-health-sexual-wellness-family-planning.jpg",
+    "webp": "renders/alaya-insider-category-health-sexual-wellness-family-planning.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "hydration-everyday-care",
+    "parent": "Personal & Family Wellness",
+    "title": "Hydration & Everyday Care",
+    "subtitle": "",
+    "wave": "05",
+    "dept": "health",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      3737800
+    ],
+    "used_pexels_id": 3737800,
+    "filename_base": "alaya-insider-category-health-hydration-everyday-care",
+    "jpg": "renders/alaya-insider-category-health-hydration-everyday-care.jpg",
+    "webp": "renders/alaya-insider-category-health-hydration-everyday-care.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "eye-comfort-reading-aids",
+    "parent": "Vision & Hearing Comfort",
+    "title": "Eye Comfort & Reading Aids",
+    "subtitle": "",
+    "wave": "05",
+    "dept": "health",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      336407
+    ],
+    "used_pexels_id": 336407,
+    "filename_base": "alaya-insider-category-health-eye-comfort-reading-aids",
+    "jpg": "renders/alaya-insider-category-health-eye-comfort-reading-aids.jpg",
+    "webp": "renders/alaya-insider-category-health-eye-comfort-reading-aids.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "hearing-protection-accessories",
+    "parent": "Vision & Hearing Comfort",
+    "title": "Hearing Protection & Accessories",
+    "subtitle": "",
+    "wave": "05",
+    "dept": "health",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      744922
+    ],
+    "used_pexels_id": 744922,
+    "filename_base": "alaya-insider-category-health-hearing-protection-accessories",
+    "jpg": "renders/alaya-insider-category-health-hearing-protection-accessories.jpg",
+    "webp": "renders/alaya-insider-category-health-hearing-protection-accessories.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  }
+]

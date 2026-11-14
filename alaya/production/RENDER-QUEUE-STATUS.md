@@ -28,6 +28,14 @@
   NOTE: main library zip wiped by rollback (was ~77MB) — user holds local copy; final consolidation at end.
 - REMAINING: 306 L3 → next: Appliances & Climate (17), Fashion (34), Beauty (27), Health (20), Home/Furniture/Kitchen (29), Toys (18), Sports/Outdoors (18 wave per plan), Auto (20), Crafts (18), Tools/DIY (25), Garden (20), Travel (18), Vintage/Collectibles (16), Party/Gifts (19) [counts per PRODUCTION-PLAN]
 
+## Wave 01 — Electronics & Computing (27 L3s) — SHIPPED 2026-09-17
+- 27/27 APPROVED; 6 sources swapped after the visual pass (qa-wave01.jpg full sheet + qa-wave01-fixes.jpg).
+- Tiles: `images/main/` 27 webp @1920×740; masters `masters/photo-only/` 27 jpg.
+- Zip: `/home/user/alaya-insider-L3-wave01-electronics.zip` — 55 files, 13,755,765 B, testzip OK.
+- Drive: 1A5jzwHL2k87hvwJgqZE7pgg1D1DYWtXu
+- License log: `waves/wave01-electronics/docs/wave01-license-log.csv`; worklist: `waves/wave01-electronics/worklist.json`.
+- Note: this wave's log carries no filename column — tile names follow `alaya-insider-category-electronics-<slug>.webp`.
+
 ## Wave 02 — Home Appliances & Climate L3 (2026-09-17)
 - 17/17 rendered 1920×740 (zero fetch-fail), QA sheets: qa-wave02.jpg (flagged water-purifiers, air-purifiers) → swaps 8054764 / 7417513→7408622 fix; final look sheets qa-wave02-fixes.jpg + qa-wave02-fix2.jpg all pass.
 - Deliverable: /home/user/alaya-insider-L3-wave02-home-appliances.zip (35 files, 8.8MB, testzip OK): images/main webp + masters/photo-only jpg + docs/wave02-license-log.csv.
@@ -133,7 +141,7 @@
 - Remaining L3 waves: Tools & DIY (25), Garden (20), Travel (18), Vintage & Collectibles (16), Party & Gifts (19).
 
 ---
-### Wave 11 — Tools & DIY (24/24) — SHIPPED 2026-11-14
+## Wave 11 — Tools & DIY (24/24) — SHIPPED 2026-11-14
 - Worklist: `waves/wave11-tools/worklist.json` (24 slugs, dept=tools, lighting=dramatic workshop side-light, human=none)
 - Primary IDs rendered 24/24: 19582317,5973892,5711899,30486958,9665383,30413428,9754810,37162554,6474121,5279361,12278581,11891393,3615735,990093,17828637,3721272,30560253,1909656,30802103,10533141,5691594,8487727,11679114,5691615 (4 swaps from QA: tool-batteries 19582317→30413428, work-lights 18335689→5691668→990093, paint 15013713→30802103, workwear 8487719→8487727; fix-sheets qa-wave11-fix.jpg + fix2 verified)
 - QA: qa-wave11.jpg 24/24 initial (2 marginal flagged: work-lights dark brick low contrast, workwear tight crop) + swaps approved; final fix2 24/24 approve
