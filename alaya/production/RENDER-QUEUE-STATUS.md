@@ -28,14 +28,6 @@
   NOTE: main library zip wiped by rollback (was ~77MB) — user holds local copy; final consolidation at end.
 - REMAINING: 306 L3 → next: Appliances & Climate (17), Fashion (34), Beauty (27), Health (20), Home/Furniture/Kitchen (29), Toys (18), Sports/Outdoors (18 wave per plan), Auto (20), Crafts (18), Tools/DIY (25), Garden (20), Travel (18), Vintage/Collectibles (16), Party/Gifts (19) [counts per PRODUCTION-PLAN]
 
-## Wave 01 — Electronics & Computing (27 L3s) — SHIPPED 2026-09-17
-- 27/27 APPROVED; 6 sources swapped after the visual pass (qa-wave01.jpg full sheet + qa-wave01-fixes.jpg).
-- Tiles: `images/main/` 27 webp @1920×740; masters `masters/photo-only/` 27 jpg.
-- Zip: `/home/user/alaya-insider-L3-wave01-electronics.zip` — 55 files, 13,755,765 B, testzip OK.
-- Drive: 1A5jzwHL2k87hvwJgqZE7pgg1D1DYWtXu
-- License log: `waves/wave01-electronics/docs/wave01-license-log.csv`; worklist: `waves/wave01-electronics/worklist.json`.
-- Note: this wave's log carries no filename column — tile names follow `alaya-insider-category-electronics-<slug>.webp`.
-
 ## Wave 02 — Home Appliances & Climate L3 (2026-09-17)
 - 17/17 rendered 1920×740 (zero fetch-fail), QA sheets: qa-wave02.jpg (flagged water-purifiers, air-purifiers) → swaps 8054764 / 7417513→7408622 fix; final look sheets qa-wave02-fixes.jpg + qa-wave02-fix2.jpg all pass.
 - Deliverable: /home/user/alaya-insider-L3-wave02-home-appliances.zip (35 files, 8.8MB, testzip OK): images/main webp + masters/photo-only jpg + docs/wave02-license-log.csv.
@@ -141,7 +133,7 @@
 - Remaining L3 waves: Tools & DIY (25), Garden (20), Travel (18), Vintage & Collectibles (16), Party & Gifts (19).
 
 ---
-## Wave 11 — Tools & DIY (24/24) — SHIPPED 2026-11-14
+### Wave 11 — Tools & DIY (24/24) — SHIPPED 2026-11-14
 - Worklist: `waves/wave11-tools/worklist.json` (24 slugs, dept=tools, lighting=dramatic workshop side-light, human=none)
 - Primary IDs rendered 24/24: 19582317,5973892,5711899,30486958,9665383,30413428,9754810,37162554,6474121,5279361,12278581,11891393,3615735,990093,17828637,3721272,30560253,1909656,30802103,10533141,5691594,8487727,11679114,5691615 (4 swaps from QA: tool-batteries 19582317→30413428, work-lights 18335689→5691668→990093, paint 15013713→30802103, workwear 8487719→8487727; fix-sheets qa-wave11-fix.jpg + fix2 verified)
 - QA: qa-wave11.jpg 24/24 initial (2 marginal flagged: work-lights dark brick low contrast, workwear tight crop) + swaps approved; final fix2 24/24 approve
@@ -160,3 +152,33 @@
   ```
 
 
+
+---
+### Wave 12 — Garden, Patio & Outdoor Living (21/21) — SHIPPED 2026-11-14
+- Worklist: `waves/wave12-garden/worklist.json` (21 slugs, dept=garden, lighting=bright natural daylight, human=none)
+- Primary IDs rendered 20/21 (1 retry: sheds-garden-storage 2065203 after initial 404); 7 QA swaps: pots-planters 6231715→9412440, grill-tools 40624353→22940116, solar 16427010→36940916, bird 7728354→32468236, pool 17854867→5306735, shed 2065203→35993584, structures 32053089→35184653; verified fix sheet qa-wave12-fix.jpg 21/21 approve
+- QA: qa-wave12.jpg 21 tiles initial (7 mismatches: pots/tools duplicate, grill lounge mismatch, solar rooftop vs pathway, bird duplicate cart, pool water-tanks, shed fashion model, pergola mis-crop) → swaps approved
+- License log: `waves/wave12-garden/docs/wave12-license-log.csv` (21 rows) cumulative l3-license-log 278 rows
+- Manifest: 292→313 RENDERED (21 flipped)
+- Renders: waves/wave12-garden/renders/ 42 files (21 jpg + 21 webp @1920×740)
+- Zip: `/home/user/alaya-insider-L3-wave12-garden.zip` 46 files (42 renders + docs log + worklist + 2 QA) 20724618 B — testzip None
+- Drive: 1cLo8-cGRpGwgoXPH_pqD3oc4-LI2sbCt (size-verified 20724618 B, https://drive.google.com/file/d/1cLo8-cGRpGwgoXPH_pqD3oc4-LI2sbCt/view), then presented.
+
+---
+### Wave 13 — Luggage & Travel (18/18) — SHIPPED 2026-11-14
+- Worklist: `waves/wave13-travel/worklist.json` (18 slugs, dept=travel, lighting=bright airy travel light, human=none)
+- Primary IDs rendered 18/18 (all primary succeeded); 6 QA swaps for duplicates/mismatches: carry-on 6726195→11499403 (vintage case), work-laptop 32912404→3194551 (street traveler), toiletry 32912404→7368218 (packing hands), wallets 36807310→11957894 (tarmac), family 6726195→27594323 (kids pool); verified fix sheet qa-wave13-fix.jpg 18/18 approve (3 duplicates resolved, 3 mismatches upgraded to travel-themed; marginal-kept: work-laptop street not briefcase)
+- QA: qa-wave13.jpg 18 tiles initial (3 duplicates: carry-on/luggage-covers/wallets same overhead-bin, work-laptop/toiletry same headphones, checked/family same airport; 2 mismatches: duffel hard-case, wallets tarmac) → swaps approved
+- License log: `waves/wave13-travel/docs/wave13-license-log.csv` (18 rows) cumulative l3-license-log 296 rows
+- Manifest: 313→331 RENDERED (18 flipped)
+- Renders: waves/wave13-travel/renders/ 36 files (18 jpg + 18 webp @1920×740)
+- Zip: `/home/user/alaya-insider-L3-wave13-travel.zip` 40 files (36 renders + docs log + worklist + 2 QA) 12152305 B — testzip None
+- Drive: 1sW49_QLAt8Ka3ZtnfCIpAO-qAstD2L4U (size-verified 12152305 B, https://drive.google.com/file/d/1sW49_QLAt8Ka3ZtnfCIpAO-qAstD2L4U/view), then presented.
+
+---
+### Production sync applied to repo — 2026-11-16 (FreeBuff @bad6800)
+- Bundle `alaya-production-sync-2026-11-14.zip` applied to `alaya/production/`: manifest 292→**331 RENDERED** / 159→**120 PENDING**, `l3-license-log.csv` 257→**296 rows** (297 lines), queue status up to Wave13. Repo artifacts were 39 rows behind (waves 12+13 flips never landed), no renders were lost.
+- Manifest verified against bytes: 451 rows, 0 duplicate slugs, `pending_L3=37` (17 Collectibles + 20 Party). 34 RENDERED rows still have no tile in `public/images/categories` — all legacy L1/L2 `<slug>.webp` renders that live only in Arena's workspace; not a Wave12/13 gap.
+- **Duplicate slug resolved — Option A taken:** `ALY00222` (Toys / Soft Toys & Collectible Play) is now `collectible-figures-miniatures-play` + `alaya-insider-category-toys-collectible-figures-miniatures-play.webp`; `ALY00418` (Collectibles / Pop Culture & Figures) keeps `collectible-figures-miniatures` and stays PENDING. Repo tile renamed to the `-play` name and the old bytes copied to `alaya-insider-category-collectibles-collectible-figures-miniatures.webp` — the exact path Wave14 renders into, so one leaf never has two competing files and the copy is simply overwritten.
+- Wiring after the rename: tile dir **297 webp**; DB `wired_webp_rows=297` = 290 `supplier-permissioned` + 7 `owner-generated`, `broken=0`, `duplicate_images=[]`. Fresh-DB proof (art stripped, re-derived): 290 tile rows + 28 jpg rows (21 legacy + the 7 owner heroes), collectibles → `collectibles-collectible-figures-miniatures.webp`, toys-play → `toys-…-play.webp`, 0 broken.
+- Wave14 expectation: 16 net-new slugs (`collectible-figures-miniatures` already carries the placeholder at its final path) → tile dir 313 webp after wiring, manifest 331→348.

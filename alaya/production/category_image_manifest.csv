@@ -220,7 +220,7 @@ ALY00218,ALY00216,"Science, Coding & Robotics",Early Learning & STEM,Toys & Game
 ALY00219,ALY00216,Music & Sound Play,Early Learning & STEM,Toys & Games,3,Subcategory,music-sound-play,music-sound-play.webp,RENDERED
 ALY00220,ALY00203,Soft Toys & Collectible Play,Toys & Games,Toys & Games,2,Category,soft-toys-collectible-play,soft-toys-collectible-play.webp,PENDING
 ALY00221,ALY00220,Plush & Soft Toys,Soft Toys & Collectible Play,Toys & Games,3,Subcategory,plush-soft-toys,plush-soft-toys.webp,RENDERED
-ALY00222,ALY00220,Collectible Figures & Miniatures,Soft Toys & Collectible Play,Toys & Games,3,Subcategory,collectible-figures-miniatures,collectible-figures-miniatures.webp,RENDERED
+ALY00222,ALY00220,Collectible Figures & Miniatures,Soft Toys & Collectible Play,Toys & Games,3,Subcategory,collectible-figures-miniatures-play,alaya-insider-category-toys-collectible-figures-miniatures-play.webp,RENDERED
 ALY00223,ALY00220,Toy Vehicles & Model Trains,Soft Toys & Collectible Play,Toys & Games,3,Subcategory,toy-vehicles-model-trains,toy-vehicles-model-trains.webp,RENDERED
 ALY00224,ALY00203,Outdoor Play & Ride-Ons,Toys & Games,Toys & Games,2,Category,outdoor-play-ride-ons,outdoor-play-ride-ons.webp,PENDING
 ALY00225,ALY00224,Ride-Ons & Kids’ Scooters,Outdoor Play & Ride-Ons,Toys & Games,3,Subcategory,ride-ons-kids-scooters,ride-ons-kids-scooters.webp,RENDERED
@@ -346,58 +346,58 @@ ALY00344,ALY00342,"Test, Measure & Inspect","Safety, Measuring & Industrial Supp
 ALY00345,ALY00342,Workshop & Commercial Supplies,"Safety, Measuring & Industrial Supplies","Tools, Home Improvement & Industrial",3,Subcategory,workshop-commercial-supplies,workshop-commercial-supplies.webp,RENDERED
 ALY00346,ROOT,"Garden, Patio & Outdoor Living",No parent — top-level department,"Garden, Patio & Outdoor Living",1,Department,lawn-garden,lawn-garden.webp,PENDING
 ALY00347,ALY00346,Growing & Plant Care,"Garden, Patio & Outdoor Living","Garden, Patio & Outdoor Living",2,Category,growing-plant-care,growing-plant-care.webp,PENDING
-ALY00348,ALY00347,"Plants, Seeds & Bulbs",Growing & Plant Care,"Garden, Patio & Outdoor Living",3,Subcategory,plants-seeds-bulbs,plants-seeds-bulbs.webp,PENDING
-ALY00349,ALY00347,"Soil, Compost & Plant Nutrition",Growing & Plant Care,"Garden, Patio & Outdoor Living",3,Subcategory,soil-compost-plant-nutrition,soil-compost-plant-nutrition.webp,PENDING
-ALY00350,ALY00347,"Pots, Planters & Greenhouse Basics",Growing & Plant Care,"Garden, Patio & Outdoor Living",3,Subcategory,pots-planters-greenhouse-basics,pots-planters-greenhouse-basics.webp,PENDING
+ALY00348,ALY00347,"Plants, Seeds & Bulbs",Growing & Plant Care,"Garden, Patio & Outdoor Living",3,Subcategory,plants-seeds-bulbs,plants-seeds-bulbs.webp,RENDERED
+ALY00349,ALY00347,"Soil, Compost & Plant Nutrition",Growing & Plant Care,"Garden, Patio & Outdoor Living",3,Subcategory,soil-compost-plant-nutrition,soil-compost-plant-nutrition.webp,RENDERED
+ALY00350,ALY00347,"Pots, Planters & Greenhouse Basics",Growing & Plant Care,"Garden, Patio & Outdoor Living",3,Subcategory,pots-planters-greenhouse-basics,pots-planters-greenhouse-basics.webp,RENDERED
 ALY00351,ALY00346,Garden Tools & Irrigation,"Garden, Patio & Outdoor Living","Garden, Patio & Outdoor Living",2,Category,garden-tools-irrigation,garden-tools-irrigation.webp,PENDING
-ALY00352,ALY00351,Hand Tools & Pruning,Garden Tools & Irrigation,"Garden, Patio & Outdoor Living",3,Subcategory,hand-tools-pruning,hand-tools-pruning.webp,PENDING
-ALY00353,ALY00351,"Hoses, Watering & Irrigation",Garden Tools & Irrigation,"Garden, Patio & Outdoor Living",3,Subcategory,hoses-watering-irrigation,hoses-watering-irrigation.webp,PENDING
-ALY00354,ALY00351,Garden Carts & Tool Storage,Garden Tools & Irrigation,"Garden, Patio & Outdoor Living",3,Subcategory,garden-carts-tool-storage,garden-carts-tool-storage.webp,PENDING
+ALY00352,ALY00351,Hand Tools & Pruning,Garden Tools & Irrigation,"Garden, Patio & Outdoor Living",3,Subcategory,hand-tools-pruning,hand-tools-pruning.webp,RENDERED
+ALY00353,ALY00351,"Hoses, Watering & Irrigation",Garden Tools & Irrigation,"Garden, Patio & Outdoor Living",3,Subcategory,hoses-watering-irrigation,hoses-watering-irrigation.webp,RENDERED
+ALY00354,ALY00351,Garden Carts & Tool Storage,Garden Tools & Irrigation,"Garden, Patio & Outdoor Living",3,Subcategory,garden-carts-tool-storage,garden-carts-tool-storage.webp,RENDERED
 ALY00355,ALY00346,Lawn Care & Outdoor Power,"Garden, Patio & Outdoor Living","Garden, Patio & Outdoor Living",2,Category,lawn-care-outdoor-power,lawn-care-outdoor-power.webp,PENDING
-ALY00356,ALY00355,Lawn Mowers & Trimmers,Lawn Care & Outdoor Power,"Garden, Patio & Outdoor Living",3,Subcategory,lawn-mowers-trimmers,lawn-mowers-trimmers.webp,PENDING
-ALY00357,ALY00355,"Leaf, Hedge & Tree Care",Lawn Care & Outdoor Power,"Garden, Patio & Outdoor Living",3,Subcategory,leaf-hedge-tree-care,leaf-hedge-tree-care.webp,PENDING
-ALY00358,ALY00355,Lawn Care & Ground Cover,Lawn Care & Outdoor Power,"Garden, Patio & Outdoor Living",3,Subcategory,lawn-care-ground-cover,lawn-care-ground-cover.webp,PENDING
+ALY00356,ALY00355,Lawn Mowers & Trimmers,Lawn Care & Outdoor Power,"Garden, Patio & Outdoor Living",3,Subcategory,lawn-mowers-trimmers,lawn-mowers-trimmers.webp,RENDERED
+ALY00357,ALY00355,"Leaf, Hedge & Tree Care",Lawn Care & Outdoor Power,"Garden, Patio & Outdoor Living",3,Subcategory,leaf-hedge-tree-care,leaf-hedge-tree-care.webp,RENDERED
+ALY00358,ALY00355,Lawn Care & Ground Cover,Lawn Care & Outdoor Power,"Garden, Patio & Outdoor Living",3,Subcategory,lawn-care-ground-cover,lawn-care-ground-cover.webp,RENDERED
 ALY00359,ALY00346,Patio Furniture & Shade,"Garden, Patio & Outdoor Living","Garden, Patio & Outdoor Living",2,Category,patio-furniture-shade,patio-furniture-shade.webp,PENDING
-ALY00360,ALY00359,Outdoor Seating & Dining,Patio Furniture & Shade,"Garden, Patio & Outdoor Living",3,Subcategory,outdoor-seating-dining,outdoor-seating-dining.webp,PENDING
-ALY00361,ALY00359,"Umbrellas, Awnings & Shade",Patio Furniture & Shade,"Garden, Patio & Outdoor Living",3,Subcategory,umbrellas-awnings-shade,umbrellas-awnings-shade.webp,PENDING
-ALY00362,ALY00359,Outdoor Cushions & Covers,Patio Furniture & Shade,"Garden, Patio & Outdoor Living",3,Subcategory,outdoor-cushions-covers,outdoor-cushions-covers.webp,PENDING
+ALY00360,ALY00359,Outdoor Seating & Dining,Patio Furniture & Shade,"Garden, Patio & Outdoor Living",3,Subcategory,outdoor-seating-dining,outdoor-seating-dining.webp,RENDERED
+ALY00361,ALY00359,"Umbrellas, Awnings & Shade",Patio Furniture & Shade,"Garden, Patio & Outdoor Living",3,Subcategory,umbrellas-awnings-shade,umbrellas-awnings-shade.webp,RENDERED
+ALY00362,ALY00359,Outdoor Cushions & Covers,Patio Furniture & Shade,"Garden, Patio & Outdoor Living",3,Subcategory,outdoor-cushions-covers,outdoor-cushions-covers.webp,RENDERED
 ALY00363,ALY00346,Outdoor Cooking & Hosting,"Garden, Patio & Outdoor Living","Garden, Patio & Outdoor Living",2,Category,outdoor-cooking-hosting,outdoor-cooking-hosting.webp,PENDING
-ALY00364,ALY00363,Grills & Outdoor Cookers,Outdoor Cooking & Hosting,"Garden, Patio & Outdoor Living",3,Subcategory,grills-outdoor-cookers,grills-outdoor-cookers.webp,PENDING
-ALY00365,ALY00363,Grill Tools & Serveware,Outdoor Cooking & Hosting,"Garden, Patio & Outdoor Living",3,Subcategory,grill-tools-serveware,grill-tools-serveware.webp,PENDING
-ALY00366,ALY00363,Fire Pits & Patio Warmth,Outdoor Cooking & Hosting,"Garden, Patio & Outdoor Living",3,Subcategory,fire-pits-patio-warmth,fire-pits-patio-warmth.webp,PENDING
+ALY00364,ALY00363,Grills & Outdoor Cookers,Outdoor Cooking & Hosting,"Garden, Patio & Outdoor Living",3,Subcategory,grills-outdoor-cookers,grills-outdoor-cookers.webp,RENDERED
+ALY00365,ALY00363,Grill Tools & Serveware,Outdoor Cooking & Hosting,"Garden, Patio & Outdoor Living",3,Subcategory,grill-tools-serveware,grill-tools-serveware.webp,RENDERED
+ALY00366,ALY00363,Fire Pits & Patio Warmth,Outdoor Cooking & Hosting,"Garden, Patio & Outdoor Living",3,Subcategory,fire-pits-patio-warmth,fire-pits-patio-warmth.webp,RENDERED
 ALY00367,ALY00346,Garden Décor & Lighting,"Garden, Patio & Outdoor Living","Garden, Patio & Outdoor Living",2,Category,garden-decor-lighting,garden-decor-lighting.webp,PENDING
-ALY00368,ALY00367,Planters & Decorative Features,Garden Décor & Lighting,"Garden, Patio & Outdoor Living",3,Subcategory,planters-decorative-features,planters-decorative-features.webp,PENDING
-ALY00369,ALY00367,Solar & Landscape Lighting,Garden Décor & Lighting,"Garden, Patio & Outdoor Living",3,Subcategory,solar-landscape-lighting,solar-landscape-lighting.webp,PENDING
-ALY00370,ALY00367,Bird & Pollinator Gardens,Garden Décor & Lighting,"Garden, Patio & Outdoor Living",3,Subcategory,bird-pollinator-gardens,bird-pollinator-gardens.webp,PENDING
+ALY00368,ALY00367,Planters & Decorative Features,Garden Décor & Lighting,"Garden, Patio & Outdoor Living",3,Subcategory,planters-decorative-features,planters-decorative-features.webp,RENDERED
+ALY00369,ALY00367,Solar & Landscape Lighting,Garden Décor & Lighting,"Garden, Patio & Outdoor Living",3,Subcategory,solar-landscape-lighting,solar-landscape-lighting.webp,RENDERED
+ALY00370,ALY00367,Bird & Pollinator Gardens,Garden Décor & Lighting,"Garden, Patio & Outdoor Living",3,Subcategory,bird-pollinator-gardens,bird-pollinator-gardens.webp,RENDERED
 ALY00371,ALY00346,"Pools, Water & Outdoor Storage","Garden, Patio & Outdoor Living","Garden, Patio & Outdoor Living",2,Category,pools-water-outdoor-storage,pools-water-outdoor-storage.webp,PENDING
-ALY00372,ALY00371,Pools & Water Play,"Pools, Water & Outdoor Storage","Garden, Patio & Outdoor Living",3,Subcategory,pools-water-play,pools-water-play.webp,PENDING
-ALY00373,ALY00371,Sheds & Garden Storage,"Pools, Water & Outdoor Storage","Garden, Patio & Outdoor Living",3,Subcategory,sheds-garden-storage,sheds-garden-storage.webp,PENDING
-ALY00374,ALY00371,Outdoor Structures & Screens,"Pools, Water & Outdoor Storage","Garden, Patio & Outdoor Living",3,Subcategory,outdoor-structures-screens,outdoor-structures-screens.webp,PENDING
+ALY00372,ALY00371,Pools & Water Play,"Pools, Water & Outdoor Storage","Garden, Patio & Outdoor Living",3,Subcategory,pools-water-play,pools-water-play.webp,RENDERED
+ALY00373,ALY00371,Sheds & Garden Storage,"Pools, Water & Outdoor Storage","Garden, Patio & Outdoor Living",3,Subcategory,sheds-garden-storage,sheds-garden-storage.webp,RENDERED
+ALY00374,ALY00371,Outdoor Structures & Screens,"Pools, Water & Outdoor Storage","Garden, Patio & Outdoor Living",3,Subcategory,outdoor-structures-screens,outdoor-structures-screens.webp,RENDERED
 ALY00375,ROOT,Luggage & Travel,No parent — top-level department,Luggage & Travel,1,Department,travel,travel.webp,PENDING
 ALY00376,ALY00375,Luggage & Suitcases,Luggage & Travel,Luggage & Travel,2,Category,luggage-suitcases,luggage-suitcases.webp,PENDING
-ALY00377,ALY00376,Checked Luggage & Suitcase Sets,Luggage & Suitcases,Luggage & Travel,3,Subcategory,checked-luggage-suitcase-sets,checked-luggage-suitcase-sets.webp,PENDING
-ALY00378,ALY00376,Carry-On & Personal Item Bags,Luggage & Suitcases,Luggage & Travel,3,Subcategory,carry-on-personal-item-bags,carry-on-personal-item-bags.webp,PENDING
-ALY00379,ALY00376,"Luggage Covers, Tags & Locks",Luggage & Suitcases,Luggage & Travel,3,Subcategory,luggage-covers-tags-locks,luggage-covers-tags-locks.webp,PENDING
+ALY00377,ALY00376,Checked Luggage & Suitcase Sets,Luggage & Suitcases,Luggage & Travel,3,Subcategory,checked-luggage-suitcase-sets,checked-luggage-suitcase-sets.webp,RENDERED
+ALY00378,ALY00376,Carry-On & Personal Item Bags,Luggage & Suitcases,Luggage & Travel,3,Subcategory,carry-on-personal-item-bags,carry-on-personal-item-bags.webp,RENDERED
+ALY00379,ALY00376,"Luggage Covers, Tags & Locks",Luggage & Suitcases,Luggage & Travel,3,Subcategory,luggage-covers-tags-locks,luggage-covers-tags-locks.webp,RENDERED
 ALY00380,ALY00375,Travel Bags & Backpacks,Luggage & Travel,Luggage & Travel,2,Category,travel-bags-backpacks,travel-bags-backpacks.webp,PENDING
-ALY00381,ALY00380,Travel Backpacks & Daypacks,Travel Bags & Backpacks,Luggage & Travel,3,Subcategory,travel-backpacks-daypacks,travel-backpacks-daypacks.webp,PENDING
-ALY00382,ALY00380,Duffel & Weekender Bags,Travel Bags & Backpacks,Luggage & Travel,3,Subcategory,duffel-weekender-bags,duffel-weekender-bags.webp,PENDING
-ALY00383,ALY00380,Work & Laptop Travel Bags,Travel Bags & Backpacks,Luggage & Travel,3,Subcategory,work-laptop-travel-bags,work-laptop-travel-bags.webp,PENDING
+ALY00381,ALY00380,Travel Backpacks & Daypacks,Travel Bags & Backpacks,Luggage & Travel,3,Subcategory,travel-backpacks-daypacks,travel-backpacks-daypacks.webp,RENDERED
+ALY00382,ALY00380,Duffel & Weekender Bags,Travel Bags & Backpacks,Luggage & Travel,3,Subcategory,duffel-weekender-bags,duffel-weekender-bags.webp,RENDERED
+ALY00383,ALY00380,Work & Laptop Travel Bags,Travel Bags & Backpacks,Luggage & Travel,3,Subcategory,work-laptop-travel-bags,work-laptop-travel-bags.webp,RENDERED
 ALY00384,ALY00375,Packing & Organisation,Luggage & Travel,Luggage & Travel,2,Category,packing-organisation,packing-organisation.webp,PENDING
-ALY00385,ALY00384,Packing Cubes & Compression Bags,Packing & Organisation,Luggage & Travel,3,Subcategory,packing-cubes-compression-bags,packing-cubes-compression-bags.webp,PENDING
-ALY00386,ALY00384,Toiletry & Cosmetic Travel Cases,Packing & Organisation,Luggage & Travel,3,Subcategory,toiletry-cosmetic-travel-cases,toiletry-cosmetic-travel-cases.webp,PENDING
-ALY00387,ALY00384,Luggage Organisers & Garment Care,Packing & Organisation,Luggage & Travel,3,Subcategory,luggage-organisers-garment-care,luggage-organisers-garment-care.webp,PENDING
+ALY00385,ALY00384,Packing Cubes & Compression Bags,Packing & Organisation,Luggage & Travel,3,Subcategory,packing-cubes-compression-bags,packing-cubes-compression-bags.webp,RENDERED
+ALY00386,ALY00384,Toiletry & Cosmetic Travel Cases,Packing & Organisation,Luggage & Travel,3,Subcategory,toiletry-cosmetic-travel-cases,toiletry-cosmetic-travel-cases.webp,RENDERED
+ALY00387,ALY00384,Luggage Organisers & Garment Care,Packing & Organisation,Luggage & Travel,3,Subcategory,luggage-organisers-garment-care,luggage-organisers-garment-care.webp,RENDERED
 ALY00388,ALY00375,Travel Accessories & Comfort,Luggage & Travel,Luggage & Travel,2,Category,travel-accessories-comfort,travel-accessories-comfort.webp,PENDING
-ALY00389,ALY00388,Travel Pillows & Sleep Comfort,Travel Accessories & Comfort,Luggage & Travel,3,Subcategory,travel-pillows-sleep-comfort,travel-pillows-sleep-comfort.webp,PENDING
-ALY00390,ALY00388,Travel Wallets & Document Holders,Travel Accessories & Comfort,Luggage & Travel,3,Subcategory,travel-wallets-document-holders,travel-wallets-document-holders.webp,PENDING
-ALY00391,ALY00388,Umbrellas & Weather Essentials,Travel Accessories & Comfort,Luggage & Travel,3,Subcategory,umbrellas-weather-essentials,umbrellas-weather-essentials.webp,PENDING
+ALY00389,ALY00388,Travel Pillows & Sleep Comfort,Travel Accessories & Comfort,Luggage & Travel,3,Subcategory,travel-pillows-sleep-comfort,travel-pillows-sleep-comfort.webp,RENDERED
+ALY00390,ALY00388,Travel Wallets & Document Holders,Travel Accessories & Comfort,Luggage & Travel,3,Subcategory,travel-wallets-document-holders,travel-wallets-document-holders.webp,RENDERED
+ALY00391,ALY00388,Umbrellas & Weather Essentials,Travel Accessories & Comfort,Luggage & Travel,3,Subcategory,umbrellas-weather-essentials,umbrellas-weather-essentials.webp,RENDERED
 ALY00392,ALY00375,Travel Tech & Security,Luggage & Travel,Luggage & Travel,2,Category,travel-tech-security,travel-tech-security.webp,PENDING
-ALY00393,ALY00392,"Adapters, Chargers & Power Banks",Travel Tech & Security,Luggage & Travel,3,Subcategory,adapters-chargers-power-banks,adapters-chargers-power-banks.webp,PENDING
-ALY00394,ALY00392,Trackers & Travel Locks,Travel Tech & Security,Luggage & Travel,3,Subcategory,trackers-travel-locks,trackers-travel-locks.webp,PENDING
-ALY00395,ALY00392,Travel Audio & Connectivity,Travel Tech & Security,Luggage & Travel,3,Subcategory,travel-audio-connectivity,travel-audio-connectivity.webp,PENDING
+ALY00393,ALY00392,"Adapters, Chargers & Power Banks",Travel Tech & Security,Luggage & Travel,3,Subcategory,adapters-chargers-power-banks,adapters-chargers-power-banks.webp,RENDERED
+ALY00394,ALY00392,Trackers & Travel Locks,Travel Tech & Security,Luggage & Travel,3,Subcategory,trackers-travel-locks,trackers-travel-locks.webp,RENDERED
+ALY00395,ALY00392,Travel Audio & Connectivity,Travel Tech & Security,Luggage & Travel,3,Subcategory,travel-audio-connectivity,travel-audio-connectivity.webp,RENDERED
 ALY00396,ALY00375,Weekend & Work Trips,Luggage & Travel,Luggage & Travel,2,Category,weekend-work-trips,weekend-work-trips.webp,PENDING
-ALY00397,ALY00396,Weekend Getaway Kits,Weekend & Work Trips,Luggage & Travel,3,Subcategory,weekend-getaway-kits,weekend-getaway-kits.webp,PENDING
-ALY00398,ALY00396,Business Travel Essentials,Weekend & Work Trips,Luggage & Travel,3,Subcategory,business-travel-essentials,business-travel-essentials.webp,PENDING
-ALY00399,ALY00396,Family & Long-Haul Travel,Weekend & Work Trips,Luggage & Travel,3,Subcategory,family-long-haul-travel,family-long-haul-travel.webp,PENDING
+ALY00397,ALY00396,Weekend Getaway Kits,Weekend & Work Trips,Luggage & Travel,3,Subcategory,weekend-getaway-kits,weekend-getaway-kits.webp,RENDERED
+ALY00398,ALY00396,Business Travel Essentials,Weekend & Work Trips,Luggage & Travel,3,Subcategory,business-travel-essentials,business-travel-essentials.webp,RENDERED
+ALY00399,ALY00396,Family & Long-Haul Travel,Weekend & Work Trips,Luggage & Travel,3,Subcategory,family-long-haul-travel,family-long-haul-travel.webp,RENDERED
 ALY00400,ROOT,"Collectibles, Art & Handmade",No parent — top-level department,"Collectibles, Art & Handmade",1,Department,collectibles-art-handmade,collectibles-art-handmade.webp,PENDING
 ALY00401,ALY00400,Original Art & Prints,"Collectibles, Art & Handmade","Collectibles, Art & Handmade",2,Category,original-art-prints,original-art-prints.webp,PENDING
 ALY00402,ALY00401,Original Paintings & Works on Paper,Original Art & Prints,"Collectibles, Art & Handmade",3,Subcategory,original-paintings-works-on-paper,original-paintings-works-on-paper.webp,PENDING
