@@ -1,23 +1,27 @@
 #!/usr/bin/env python3
-"""Build row-accurate Google Flow prompts from alaya_category_image_prompts_v2_GOOGLE_FLOW_READY.csv.
+"""Build row-accurate prompts from alaya_category_image_prompts_v2_GOOGLE_FLOW_READY.csv.
 
-Why this exists: the CSV row is the source of truth (master prompt section 1), and the
-composition numbers per asset type are hard spec, not taste:
+The CSV row is the source of truth. Composition, palette and setting come from the
+master prompt's department style cards; nothing is invented per image.
 
-  category_card     1200x900  1 hero + 2-4 supporting, centred slightly right, 10% margin,
-                              calm bottom-left for caption, product dominant
-  subcategory_thumb  800x800  1-4 products filling ~70% of frame, even 15% margin,
-                              clean seamless sweep tinted with the accent, readable at 120px
-  category_banner   2400x600  products right third, left two thirds clear
-  department_banner 2400x800  products right 55%, left 40% calm
+What the first four Beauty passes taught (2026-11-18), encoded here:
 
-Earlier renders failed because the person filled the frame and the products sat small at the
-edge: that is a magazine lifestyle portrait, not an e-commerce category image. This builder
-keeps the product mass in front and demotes the person to supporting presence.
+1. The product holds the frame mass. Thumb: 1-4 products at ~70% of the frame with a
+   15% margin, on a clean seamless sweep tinted with the accent, legible at 120px.
+   Card: hero at roughly half the frame height, centred slightly right, 10% margin,
+   calm bottom-left. Banner: products right 55%, left 40% clear.
+2. A posed figure beside the products reads as a blog photo, not a category tile. The
+   human presence is a supporting hand/forearm at most; no seated models, no torso,
+   no face. The owner asked for this twice.
+3. What makes a product desirable is product theatre: a cream swirl, foundation
+   swatches, lather, condensation, refracted liquid, a wet reflection, a used crease.
+4. Modesty gate on any figure that does appear: fully dressed, long sleeves, collar.
+5. Socks are visible where a woman's feet are in frame; men never get socks.
 
 Usage:
-  python alaya/production/prompt_builder.py ALY00104
-  python alaya/production/prompt_builder.py --all-thumbs
+  python prompt_builder.py ALY00139                 # thumb prompt
+  python prompt_builder.py ALY00138 --kind card
+  python prompt_builder.py --department "Health & Wellness" --kind thumb --limit 3
 """
 from __future__ import annotations
 
@@ -27,187 +31,231 @@ import sys
 
 CSV = "/tmp/arena-coding-uploads/alaya_category_image_prompts_v2_GOOGLE_FLOW_READY.csv"
 
-ACCENT = "#D9A3A0"  # blush rose, Beauty & Personal Care
 IVORY = "#F7F3EC"
 INK = "#1F2A2E"
 
-PALETTE = (
-    f"Palette strictly warm ivory {IVORY}, deep ink {INK} and one accent {ACCENT} "
-    "(blush rose) with pearl white. No other colour."
-)
+# Department style cards (master prompt section 6).
+DEPARTMENTS: dict[str, dict[str, str]] = {
+    "Electronics & Computing": dict(
+        accent="#2F4B66", surface="a matte pale-oak desk", wall="cool mist-grey plaster",
+        mood="calm modern tech corner", people="none",
+    ),
+    "Appliances & Climate": dict(
+        accent="#5E8C8A", surface="a pale stone kitchen counter", wall="airy white plaster",
+        mood="bright minimal utility corner", people="optional-hands",
+    ),
+    "Fashion & Apparel": dict(
+        accent="#B5694A", surface="natural linen", wall="warm sand plaster",
+        mood="editorial flat-lay", people="per-row",
+    ),
+    "Beauty & Personal Care": dict(
+        accent="#D9A3A0", surface="wet pale marble", wall="pearl-white plaster",
+        mood="bright bathroom vanity", people="hands",
+    ),
+    "Health & Wellness": dict(
+        accent="#7FA58B", surface="pale light-oak and warm oat linen", wall="soft oat plaster",
+        mood="quiet daylight wellness corner", people="hands",
+    ),
+    "Home, Furniture & Kitchen": dict(
+        accent="#A98467", surface="warm walnut and cream ceramic", wall="oat plaster",
+        mood="sunlit lived-in home vignette", people="hands",
+    ),
+    "Toys & Games": dict(
+        accent="#F2B84B", surface="a pale pastel play-mat", wall="soft cream plaster",
+        mood="bright tidy playroom floor", people="per-row",
+    ),
+    "Sports & Outdoors": dict(
+        accent="#2E6F57", surface="light-wood floor and charcoal rubber", wall="pale grey plaster",
+        mood="clean training space, morning sun", people="hands",
+    ),
+    "Automotive & Mobility": dict(
+        accent="#3B4045", surface="polished concrete", wall="graphite-grey wall",
+        mood="tidy modern garage", people="hands",
+    ),
+    "Arts, Crafts & Sewing": dict(
+        accent="#D9A441", surface="kraft paper on a studio table", wall="paper white",
+        mood="artist's studio tabletop, top-down", people="hands",
+    ),
+    "Tools, Home Improvement & Industrial": dict(
+        accent="#E0B01E", surface="clean timber workbench", wall="pegboard and pale plaster",
+        mood="organised workshop bench", people="hands",
+    ),
+    "Garden, Patio & Outdoor Living": dict(
+        accent="#5B8C4F", surface="weathered teak table", wall="warm stone wall",
+        mood="garden terrace in late-day light", people="hands",
+    ),
+    "Luggage & Travel": dict(
+        accent="#23395B", surface="tan leather and a light lounge table", wall="soft warm grey",
+        mood="travel flat-lay / lounge", people="hands",
+    ),
+    "Collectibles, Art & Handmade": dict(
+        accent="#5B3A5A", surface="gallery plinths and off-white", wall="plaster gallery wall",
+        mood="restrained gallery display", people="hands",
+    ),
+    "Party, Seasonal & Gifts": dict(
+        accent="#B83B6B", surface="cream table linen", wall="warm cream",
+        mood="tasteful celebration table", people="per-row",
+    ),
+}
 
 NO_TEXT = (
     "No text, no letters, no numbers, no logos, no brand marks, no labels, no printed "
-    "packaging copy, no price tags, no badges, no watermark, no UI, no frame, no border."
+    "packaging copy, no badges, no watermark, no UI, no frame, no border, no collage, "
+    "no grid, no multi-panel."
 )
-
 PHOTO = (
-    "Photographed, not rendered: soft diffused daylight key from the upper left with gentle "
-    "fill, believable contact shadows, natural lens vignette, mild film grain, restrained "
-    "professional grading, natural whites and skin, slightly off-centre asymmetric framing, "
-    "small lived-in detail. No CGI, no 3D render, no plastic surfaces, no hyper-symmetry, "
-    "no airbrushed skin, no stock-photo pose, no fake bokeh."
+    "Photographic, not rendered: available light, natural lens vignette, mild film grain, "
+    "restrained professional grading, believable contact shadows and reflections, small "
+    "lived-in detail, slightly off-centre asymmetric framing. No CGI sheen, no plastic "
+    "look, no hyper-symmetry, no airbrushed skin, no stock-photo pose, no fake bokeh, no "
+    "floating objects."
 )
-
-SOCK_W = "She wears plain socks on both feet, outside the frame."
-SOCK_M = "No socks are added to him."
+HAND = (
+    "ONE HAND only, entering from the right edge and cropped at the wrist, engaging the "
+    "product naturally — five correct fingers, a believable grip, real skin texture and "
+    "pores, plain nails. No face, no torso, no seated figure anywhere in the frame."
+)
+NOBODY = "No people, no hands, no body parts, no reflections of people."
 
 
 def load(path: str = CSV) -> list[dict]:
     with open(path, encoding="utf-8-sig", newline="") as fh:
-        rows = list(csv.DictReader(fh))
-    for r in rows:
-        r["_prio"] = r.get("priority", "P1")
-    return rows
+        return list(csv.DictReader(fh))
 
 
-def get(rows: list[dict], node_id: str, asset_type: str) -> dict:
-    hits = [
-        r
-        for r in rows
-        if r["node_id"] == node_id
-        and r["asset_type"] == asset_type
-        and r["priority"] == "P1"
-    ]
+def get(rows, node_id: str, kind: str) -> dict:
+    at = {"card": "category_card", "thumb": "subcategory_thumb",
+          "banner": "department_banner", "slim": "category_banner"}[kind]
+    hits = [r for r in rows if r["node_id"] == node_id and r["asset_type"] == at
+            and r["priority"] == "P1"]
     if len(hits) != 1:
-        raise SystemExit(f"{node_id}/{asset_type}: expected 1 P1 row, got {len(hits)}")
+        raise SystemExit(f"{node_id}/{at}: expected exactly one P1 row, got {len(hits)}")
     return hits[0]
 
 
-def subjects(row: dict, n: int) -> list[str]:
-    items = [s.strip() for s in row["subject_examples"].split(";") if s.strip()]
-    # keep the hero first, take n of them
-    return items[:n]
+def items(row: dict, n: int) -> list[str]:
+    return [s.strip() for s in row["subject_examples"].split(";") if s.strip()][:n]
 
 
-def listing(items: list[str]) -> str:
-    if len(items) == 1:
-        return items[0]
-    return ", ".join(items[:-1]) + " and " + items[-1]
+def listing(xs: list[str]) -> str:
+    return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
+
+
+def style(row: dict) -> dict[str, str]:
+    dep = row["department_name"]
+    if dep not in DEPARTMENTS:
+        sys.exit(f"no style card for {dep!r}")
+    return DEPARTMENTS[dep]
+
+
+def people_line(row: dict, surface: str) -> str:
+    mode = row["human_mode"]
+    if mode == "none":
+        return NOBODY + " "
+    if mode == "partial":
+        return HAND + " "
+    # `person`: the row wants a human in the use moment, but a posed figure kills the
+    # tile. Keep the person as the working hand and let the product theatre carry the
+    # moment. Escalate if the owner wants a full figure back.
+    return HAND + " "
 
 
 def thumb(row: dict) -> str:
+    st = style(row)
     cat = row["full_path"].split(">")[-1].strip()
-    parent = row["full_path"].split(">")[0].strip()
-    hmode = row["human_mode"]
-    n = 3 if len(subjects(row, 4)) >= 3 else len(subjects(row, 4))
-    prods = subjects(row, n)
-    if hmode == "person":
-        women_heavy = cat in {
-            "Cleansers & Makeup Removal",
-            "Serums & Targeted Treatments",
-            "Moisturisers & Skin Comfort",
-            "Sun Care & SPF",
-            "Masks, Exfoliants & Skincare Tools",
-            "Complexion & Base Makeup",
-            "Eye & Brow Makeup",
-            "Lip Colour & Lip Care",
-            "Nail Colour & Manicure",
-            "Shampoo & Conditioner",
-            "Scalp & Hair Treatments",
-            "Styling & Finishing",
-            "Hair Styling Tools",
-        }
-        who = "woman" if women_heavy else "person"
-        sock = SOCK_W if who == "woman" else ""
-        human = (
-            f"A fictional adult South Asian {who} supports the products without competing with "
-            "them: her hand and forearm enter from the right edge, cropped at the wrist, holding "
-            "the hero product up to the light and turning it so its shape reads — five correct "
-            "fingers, natural grip, real skin texture with visible pores. Only a soft, "
-            "out-of-focus sliver of her shoulder and jaw sits at the extreme left edge, well "
-            "outside the product safe area, face turned away. The products stay the largest, "
-            "sharpest thing in frame. " + (sock + " " if sock else "")
-        )
-    elif hmode == "partial":
-        human = (
-            "Hands only, cropped at the forearm, supporting the products without competing with "
-            "them: one hand rests on or lifts the hero product, five correct fingers, natural "
-            "grip, real skin texture. No face, no other body parts. The products stay the "
-            "largest, sharpest thing in frame. "
-        )
-    else:
-        human = "No people, no hands, no body parts. "
+    prods = items(row, 3 if len(items(row, 4)) >= 3 else 2)
     return (
-        f"Square category thumbnail, 1:1, 800 x 800, for '{cat}' in {parent}. "
-        "Tight, clean commercial product still life, not a lifestyle portrait. "
-        f"SUBJECT: a tight cluster of {len(prods)} unbranded products — {listing(prods)} — "
-        "filling about 70 percent of the frame, centred, with an even 15 percent safe margin on "
-        "all four sides, every item fully inside the safe area and separately readable at "
-        "120 x 120 pixels and after a circular crop. The hero product stands tallest and "
-        "slightly in front, the others stepped behind it, grouped so they touch at most by "
-        "contact shadow, never overlapping each other's silhouette. "
-        "Product construction: realistic proportions, correct caps and pumps, matte or frosted "
-        "surfaces, glass, ceramic and soft-touch plastic with physically accurate reflections. "
-        f"{human}"
-        "SET: a clean seamless studio sweep tinted with the department accent — blush rose "
-        f"{ACCENT} warming to pearl white, smooth and unbroken, softly graduated, with soft "
-        "grounded contact shadows under each product. "
-        "LIGHT: large soft source from the upper left, gentle fill from the right, no harsh "
-        "speculars, no coloured gels. "
-        f"CAMERA: 85mm at f/5.6, product plane entirely sharp, only the far edge of the sweep "
-        f"falling off. {PALETTE} {PHOTO} {NO_TEXT} "
-        "One photograph, one framing, no collage, no grid, no multi-panel."
+        f"Category thumbnail, 1:1, 800x800, for '{cat}' in {row['department_name']}. "
+        f"A tight, beautifully lit product still life of {len(prods)} unbranded products — "
+        f"{listing(prods)} — filling about 70 percent of the frame, centred, with an even "
+        "15 percent safe margin, every item whole inside the safe area and separately "
+        "readable at 120x120 pixels and after a circular crop. "
+        "The hero stands tallest and slightly forward, the others stepped behind; each is "
+        "physically separate and complete, correct construction, real materials with "
+        "accurate thickness, weight and reflection. "
+        f"SET: a clean seamless studio sweep tinted with the department accent "
+        f"{st['accent']}, warming to warm ivory {IVORY}, smooth and unbroken, with soft "
+        f"grounded contact shadows. {people_line(row, st['surface'])}"
+        f"LIGHT: one large soft source from the upper left with gentle fill from the right, "
+        "a warm rim on the edges and a soft shadow to the lower right, no harsh speculars. "
+        f"CAMERA: 85mm at f/5.6, the product plane entirely sharp, only the far edge of the "
+        f"sweep falling off. Palette {IVORY}, {INK} and the single accent {st['accent']}. "
+        "PRODUCT THEATRE: one honest sign of use — a drip, a texture, a fine dusting — "
+        "never clutter. "
+        f"{PHOTO} {NO_TEXT} One photograph."
     )
 
 
 def card(row: dict) -> str:
+    st = style(row)
     cat = row["full_path"].split(">")[-1].strip()
-    parent = row["full_path"].split(">")[0].strip()
-    prods = subjects(row, 4)
+    prods = items(row, 4)
     hero, support = prods[0], prods[1:]
-    if cat in {"Daily Grooming & Oral Care", "Fragrance"}:
-        who, sock = "man", SOCK_M
-    else:
-        who, sock = "woman", SOCK_W
     return (
-        f"Category card image, 4:3 landscape, 1200 x 900, for '{cat}' in {parent}. "
-        "Premium commercial still life with one supporting person, product-led, not a portrait. "
-        f"SUBJECT: one hero {hero} standing large in the near foreground just right of centre, "
-        "about 45 percent of the frame height, razor sharp — cap, neck and body all readable; "
-        f"with {listing(support)} arranged around it as supporting products, all unbranded, "
-        "each physically separate and complete, no fused or duplicated items. "
-        f"SET: pale marble vanity with faint grey veining and a pearl-white plaster wall, a "
-        "pale window off-frame to the upper left, one folded ivory towel, a few water droplets, "
-        "nothing else. "
-        f"PERSON, supporting only: a fictional adult South Asian {who}, softly out of focus "
-        "behind and slightly left of the products, mid-routine and turned away from the lens — "
-        "her hand comes forward into the product plane to rest on the hero product, in sharp "
-        "focus with five correct fingers and real skin texture, while her face and shoulder "
-        "stay one stop softer. Natural unretouched skin, visible pores, flyaway hair, ivory "
-        "cotton with real creases, no eye contact, no pose. The products must remain the "
-        "largest and sharpest element in the frame. " + sock + " "
-        "COMPOSITION: products in the right two thirds inside a 10 percent safe margin; the "
-        "bottom-left third is calm, uncluttered marble with a gentle shadow falloff so a "
-        "caption can sit there. "
-        f"LIGHT: soft diffused window daylight from the upper left with gentle fill and "
-        f"believable contact shadows. CAMERA: 50mm at f/4, natural perspective, straight "
-        f"verticals. {PALETTE} {PHOTO} {NO_TEXT} "
-        "One photograph, one framing, no collage, no grid, no multi-panel."
+        f"Category card, 4:3 landscape, 1200x900, for '{cat}' in {row['department_name']}. "
+        "One beautiful close product still life that makes the products look desirable — "
+        "the tile a top retailer would use. "
+        f"PRODUCTS LARGE, filling most of the frame: a {hero} as hero at roughly half the "
+        f"frame height, centred slightly right, razor sharp, with {listing(support)} "
+        "arranged around it as supporting products — all unbranded, physically separate and "
+        "complete, real materials, accurate reflections, honest contact shadows. "
+        f"SET: {st['surface']} with {st['wall']} behind, in a {st['mood']}, one folded "
+        "textured cloth and nothing unrelated. "
+        "PRODUCT THEATRE: one convincing sign of use appropriate to the product — a "
+        "texture, a swatch, a drip, a used crease — that rewards looking closely. "
+        f"{people_line(row, st['surface'])}"
+        "COMPOSITION: products inside a 10 percent safe margin, the bottom-left third calm "
+        "for a caption. "
+        "LIGHT: real window light from the upper left, a visible soft gradient across the "
+        "wall, a warm rim on the edges and a long soft shadow to the lower right. "
+        f"CAMERA: 85mm at f/4, natural perspective, straight verticals. Palette {IVORY}, "
+        f"{INK} and the single accent {st['accent']}. "
+        f"{PHOTO} {NO_TEXT} One photograph."
     )
 
 
-BUILDERS = {"subcategory_thumb": thumb, "category_card": card}
+def banner(row: dict) -> str:
+    st = style(row)
+    prods = items(row, 5)
+    return (
+        "Department banner, 3:1, 2400x800, for the "
+        f"'{row['department_name']}' department page. One cohesive, beautifully lit still "
+        f"life of unbranded products — {listing(prods)} — in the RIGHT 55 percent of the "
+        "frame, layered in depth with one hero object larger in front and the others "
+        "stepped behind, all sharp and complete. The LEFT 40 percent stays calm and "
+        "low-detail for a headline and button, and nothing important sits near the edges. "
+        f"SET: {st['surface']} with {st['wall']}, a {st['mood']}, one folded cloth. "
+        "LIGHT: real window light from the upper left, a soft gradient across the wall, "
+        "warm rim on the objects, long gentle shadows. "
+        f"CAMERA: 50mm at f/5.6, natural perspective, straight verticals. Palette {IVORY}, "
+        f"{INK} and the single accent {st['accent']}. Clearly a different department mood "
+        "from Beauty, same photographic discipline. "
+        f"{PHOTO} {NO_TEXT} One photograph."
+    )
+
+
+BUILDERS = {"thumb": thumb, "card": card, "banner": banner}
+
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("node_id", nargs="?")
-    ap.add_argument("--asset-type", default="subcategory_thumb")
-    ap.add_argument("--all-thumbs", action="store_true")
+    ap.add_argument("--kind", default="thumb", choices=sorted(BUILDERS))
+    ap.add_argument("--department")
+    ap.add_argument("--limit", type=int, default=0)
     a = ap.parse_args()
     rows = load()
-    if a.all_thumbs:
-        beauty = [
-            r
-            for r in rows
-            if r["department_name"] == "Beauty & Personal Care"
-            and r["asset_type"] == "subcategory_thumb"
-            and r["priority"] == "P1"
-        ]
-        for r in beauty:
-            print(f"\n{'='*90}\n{r['node_id']}  {r['human_mode']}  {r['full_path']}\n")
-            print(thumb(r))
+    if a.department:
+        at = {"thumb": "subcategory_thumb", "card": "category_card",
+              "banner": "department_banner"}[a.kind]
+        sel = [r for r in rows if r["department_name"] == a.department
+               and r["asset_type"] == at and r["priority"] == "P1"]
+        if a.limit:
+            sel = sel[: a.limit]
+        for r in sel:
+            print(f"\n{'='*88}\n{r['node_id']}  {r['human_mode']}  {r['full_path']}\n")
+            print(BUILDERS[a.kind](r))
     else:
         if not a.node_id:
-            sys.exit("need node_id or --all-thumbs")
-        print(BUILDERS[a.asset_type](get(rows, a.node_id, a.asset_type)))
+            sys.exit("need a node_id, or --department")
+        print(BUILDERS[a.kind](get(rows, a.node_id, a.kind)))

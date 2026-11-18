@@ -1,0 +1,72 @@
+{
+ "ALY00137": {
+  "status": "QA passed",
+  "asset_id": "ALY00137-department_banner",
+  "file": "/images/categories/health-wellness/aly00137-health-wellness-department-banner.webp",
+  "width": 2400,
+  "height": 800,
+  "bytes": 76942,
+  "sha256": "fdae7d4b196fedacc9a0f2e90633b58b1dd7bb59313f4ed688db7b9cd2a24c64",
+  "qa_note": "Supplements still life, right 55%, calm oat left 40% for headline. Amber glass, kraft cap, sage accent in a single linen thread. Loose capsules in the dish read slightly organic at 200 percent - scheduled for a re-shot with the card-3 capsule language."
+ },
+ "ALY00138": {
+  "status": "QA passed",
+  "asset_id": "ALY00138-category_card",
+  "file": "/images/categories/health-wellness/aly00138-supplements-everyday-nutrition-category-card.webp",
+  "width": 1200,
+  "height": 900,
+  "bytes": 88468,
+  "sha256": "8b8ff57823998389098bd212cafb312ad32c840379a4bd02e49655233acdf087",
+  "qa_note": "Blank containers (no print), correct two-part capsules, amber hero at half frame height, sage linen thread only accent."
+ },
+ "ALY00139": {
+  "status": "QA passed",
+  "asset_id": "ALY00139-subcategory_thumb",
+  "file": "/images/categories/health-wellness/aly00139-vitamins-minerals-subcategory-thumb.webp",
+  "width": 800,
+  "height": 800,
+  "bytes": 35058,
+  "sha256": "2c8252eedc6f8c034d291011c07437614832be66a8f26fea0886a83684a7446e",
+  "qa_note": "human_mode=partial: hand lifting a capsule. Three products at ~70% on the sage seamless sweep."
+ },
+ "ALY00142": {
+  "status": "QA passed",
+  "asset_id": "ALY00142-category_card",
+  "file": "/images/categories/health-wellness/aly00142-sleep-calm-rest-category-card.webp",
+  "width": 1200,
+  "height": 900,
+  "bytes": 73162,
+  "sha256": "c645e4264e0dec2e01a40ca21704d722e8ace5646ebf79abd2a7c760a2d69550",
+  "qa_note": "Oat silk sleep mask as hero, earplug tin, blank-faced travel clock, tea. Bright daylight; first attempt was too dark and was rejected."
+ },
+ "ALY00145": {
+  "status": "QA passed",
+  "asset_id": "ALY00145-subcategory_thumb",
+  "file": "/images/categories/health-wellness/aly00145-white-noise-bedside-comfort-subcategory-thumb.webp",
+  "width": 800,
+  "height": 800,
+  "bytes": 37412,
+  "sha256": "c0062734c9b59a35e8b6aa789b9c398b51fa3c56d6374a76b86e1bcd1a90d038",
+  "qa_note": "human_mode=partial but no hand in frame; products-only was cleaner. White-noise unit, humidifier with real mist, blank-faced alarm."
+ },
+ "ALY00150": {
+  "status": "QA passed",
+  "asset_id": "ALY00150-category_card",
+  "file": "/images/categories/health-wellness/aly00150-health-monitoring-home-devices-category-card.webp",
+  "width": 1200,
+  "height": 900,
+  "bytes": 103724,
+  "sha256": "32e827883641338a0f8878dd1b46fc239200321f163c21555eb9f5b33619bf03",
+  "qa_note": "BP monitor, cuff, oximeter, thermometer. Screen left blank by instruction - no readings, no digits, no claims."
+ },
+ "ALY00153": {
+  "status": "QA passed",
+  "asset_id": "ALY00153-subcategory_thumb",
+  "file": "/images/categories/health-wellness/aly00153-glucose-daily-monitoring-subcategory-thumb.webp",
+  "width": 800,
+  "height": 800,
+  "bytes": 19540,
+  "sha256": "1641954739f8e593c8a5d42e86a45515a62fea471078db30f1fc077132da7144",
+  "qa_note": "human_mode=none, products only. Generator returned an inset ivory canvas; trimmed 60px border before encode. Screen blank."
+ }
+}
