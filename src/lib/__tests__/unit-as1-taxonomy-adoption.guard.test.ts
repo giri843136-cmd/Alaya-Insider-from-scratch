@@ -709,14 +709,18 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
   describe('G — image law: bytes before records, file-backed heroes, fashion released', () => {
     test('file-backed pass wires EXACTLY the 21 on-disk plan heroes (fashion released by owner upload; 7 dept banners arrived as .webp)', () => {
       expect(FILE_BACKED).toEqual(FILE_BACKED_EXPECTED);
-      for (const slug of FILE_BACKED_EXPECTED) {
+      for (const slug of FILE_BACKED_EXPECTED.filter((s) => s !== 'fashion')) {
         const row = rowOf(slug)!;
         expect(row.image).toBe(`/images/categories/${slug}.jpg`);
         expect(row.image_source).toBe('owner-generated');
       }
+      // SUPERSEDED PIN re-pointed BY NAME (UNIT FASHION-P1, 2026-11-18): the
+      // .jpg pass still runs and still owns the legacy set, but the owner's
+      // review package now supplies fashion's department hero — the later
+      // 6h pass publishes the package bytes over its own prior art.
       const fashion = rowOf('fashion')!;
-      expect(fs.existsSync(path.join(IMG_DIR, 'fashion.jpg'))).toBe(true); // bytes ON DISK...
-      expect(fashion.image).toBe('/images/categories/fashion.jpg'); // ...released: bytes wire to the row
+      expect(fs.existsSync(path.join(IMG_DIR, 'fashion.jpg'))).toBe(true); // prior bytes still ON DISK
+      expect(fashion.image).toBe('/images/categories/fashion/aly00060-fashion-department-banner.webp');
       expect(fashion.image_source).toBe('owner-generated');
       // the 7 new dept banners arrived as .webp (the node-art pass wires them;
       // the .jpg hero pass still never claims them).
@@ -730,11 +734,25 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
     });
 
     test('cohort jpgs land on their CSV route-mapped nodes; baby.jpg on the extension; travel.jpg survives adoption', () => {
+      // SUPERSEDED BY NAME (UNIT FASHION-P1): all four cohort uploads are
+      // Fashion art the owner's review package replaces (the two wardrobes by
+      // category cards, the two kids leaves by thumbnails), so the jpgs remain
+      // on disk as prior art but no longer own their rows.
+      const PACKAGE_CARD: Record<string, string> = {
+        'women-s-wardrobe': '/images/categories/fashion/aly00061-women-s-wardrobe-category-card.webp',
+        'men-s-wardrobe': '/images/categories/fashion/aly00069-men-s-wardrobe-category-card.webp',
+        'girls-clothing': '/images/categories/fashion/aly00078-girls-clothing-subcategory-thumb.webp',
+        'boys-clothing': '/images/categories/fashion/aly00079-boys-clothing-subcategory-thumb.webp',
+      };
       for (const [jpg, node] of COHORT_HEROES) {
         const row = rowOf(node)!;
-        expect(row.image).toBe(`/images/categories/${jpg}.jpg`);
-        expect(row.image_source).toBe('owner-generated');
         expect(fs.existsSync(path.join(IMG_DIR, jpg + '.jpg'))).toBe(true);
+        if (PACKAGE_CARD[node]) {
+          expect(row.image).toBe(PACKAGE_CARD[node]);
+        } else {
+          expect(row.image).toBe(`/images/categories/${jpg}.jpg`);
+        }
+        expect(row.image_source).toBe('owner-generated');
       }
       expect(rowOf(BABY_L2).image).toBe('/images/categories/baby.jpg');
       expect(rowOf(BABY_L2).image_source).toBe('owner-generated');
@@ -749,7 +767,9 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
       expect(rowOf('travel-tech')!.image).toBe(''); // no tile file, no jpg — still artless
       // directory untouched by adoption: the original 51 files remain; the only
       // additions are the L3 tile set wired in by the image-wave imports.
-      const nonTile = fs.readdirSync(IMG_DIR).filter((f) => !f.startsWith('alaya-insider-category-'));
+      const nonTile = fs.readdirSync(IMG_DIR).filter(
+        (f) => !f.startsWith('alaya-insider-category-') && fs.statSync(path.join(IMG_DIR, f)).isFile(),
+      );
       // 51 original jpgs + 1 sports banner + the owner's 58 node cards (alyNNNNN-*)
       // + 15 dept banners
       expect(nonTile.length).toBe(125);
