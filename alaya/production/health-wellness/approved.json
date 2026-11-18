@@ -39,6 +39,16 @@
   "sha256": "c645e4264e0dec2e01a40ca21704d722e8ace5646ebf79abd2a7c760a2d69550",
   "qa_note": "Oat silk sleep mask as hero, earplug tin, blank-faced travel clock, tea. Bright daylight; first attempt was too dark and was rejected."
  },
+ "ALY00143": {
+  "status": "QA passed",
+  "asset_id": "ALY00143-subcategory_thumb",
+  "file": "/images/categories/health-wellness/aly00143-sleep-masks-earplugs-subcategory-thumb.webp",
+  "width": 800,
+  "height": 800,
+  "bytes": 36024,
+  "sha256": "eb6cae3eab5567d475a21c682535c5ddbfba32d6074ddcfa05bc06b1e87b5739",
+  "qa_note": "Silk mask, earplug tin and hand lifting one plug on the sage sweep."
+ },
  "ALY00145": {
   "status": "QA passed",
   "asset_id": "ALY00145-subcategory_thumb",
@@ -48,6 +58,26 @@
   "bytes": 37412,
   "sha256": "c0062734c9b59a35e8b6aa789b9c398b51fa3c56d6374a76b86e1bcd1a90d038",
   "qa_note": "human_mode=partial but no hand in frame; products-only was cleaner. White-noise unit, humidifier with real mist, blank-faced alarm."
+ },
+ "ALY00146": {
+  "status": "QA passed",
+  "asset_id": "ALY00146-category_card",
+  "file": "/images/categories/health-wellness/aly00146-movement-recovery-support-category-card.webp",
+  "width": 1200,
+  "height": 900,
+  "bytes": 58812,
+  "sha256": "8a2c51f08b266f1155e611123d6bba39238af93c8ea6080e1c4013fcdefcbf98",
+  "qa_note": "Woman on the floor mid-roll with worn ivory socks on both feet; ink massage gun, oat roller, two recovery balls in the right two thirds. First pass used a navy gun - off palette, rejected."
+ },
+ "ALY00147": {
+  "status": "QA passed",
+  "asset_id": "ALY00147-subcategory_thumb",
+  "file": "/images/categories/health-wellness/aly00147-massage-recovery-tools-subcategory-thumb.webp",
+  "width": 800,
+  "height": 800,
+  "bytes": 33688,
+  "sha256": "3ec48ad4387259508dbfeb4955f9a5802cd83a809a79d7cafc952353343040cc",
+  "qa_note": "Ink massage gun held by a hand, knobbed ball and foam roller; product plane sharp."
  },
  "ALY00150": {
   "status": "QA passed",
@@ -68,5 +98,55 @@
   "bytes": 19540,
   "sha256": "1641954739f8e593c8a5d42e86a45515a62fea471078db30f1fc077132da7144",
   "qa_note": "human_mode=none, products only. Generator returned an inset ivory canvas; trimmed 60px border before encode. Screen blank."
+ },
+ "ALY00154": {
+  "status": "QA passed",
+  "asset_id": "ALY00154-category_card",
+  "file": "/images/categories/health-wellness/aly00154-first-aid-home-care-category-card.webp",
+  "width": 1200,
+  "height": 900,
+  "bytes": 88234,
+  "sha256": "44357290111831a3d9c63ef4f75edff1d0f67f5475a0e3b31f18f9422152f4b7",
+  "qa_note": "Open first-aid case with blank boxes, gauze and wrap; woman bandaging her own finger. No print, no cross symbols."
+ },
+ "ALY00155": {
+  "status": "QA passed",
+  "asset_id": "ALY00155-subcategory_thumb",
+  "file": "/images/categories/health-wellness/aly00155-first-aid-kits-wound-care-subcategory-thumb.webp",
+  "width": 800,
+  "height": 800,
+  "bytes": 32658,
+  "sha256": "dcbd872686abd91e6b5309c9608679126fc0b84fa6f9f9c94c71b3f434a7586f",
+  "qa_note": "Case, blank boxes, gauze and sachet; hand on the lid."
+ },
+ "ALY00158": {
+  "status": "QA passed",
+  "asset_id": "ALY00158-category_card",
+  "file": "/images/categories/health-wellness/aly00158-personal-family-wellness-category-card.webp",
+  "width": 1200,
+  "height": 900,
+  "bytes": 86390,
+  "sha256": "305ad19c6c20fad3d94c72f42f923b88601ec1d89ee730c2b1819c6190341f0c",
+  "qa_note": "Sensitive row: product-first and tasteful, no body shown. Pouch, cup on a dish, blank box, knit wrap; woman seated with a wrapped hot-water bottle, shoulders covered."
+ },
+ "ALY00161": {
+  "status": "QA passed",
+  "asset_id": "ALY00161-subcategory_thumb",
+  "file": "/images/categories/health-wellness/aly00161-hydration-everyday-care-subcategory-thumb.webp",
+  "width": 800,
+  "height": 800,
+  "bytes": 30910,
+  "sha256": "1036c0851f65b366f1e67573853a68c070452e0a514e3a7724237508a346401c",
+  "qa_note": "Steel/oat bottle, blank sachets, ink pill case; hand holding the cap."
+ },
+ "ALY00162": {
+  "status": "QA passed",
+  "asset_id": "ALY00162-category_card",
+  "file": "/images/categories/health-wellness/aly00162-vision-hearing-comfort-category-card.webp",
+  "width": 1200,
+  "height": 900,
+  "bytes": 85294,
+  "sha256": "42f27a0ab098361df41f62dd32536555bb44bd9a090c1749a164cfe04c09e152",
+  "qa_note": "Man reading with glasses on his forehead, lens cloth and blank case sharp. First pass rendered an inset picture-in-picture panel and was rejected; re-shot as one continuous frame. Encoded at q74 to stay under 120 KB."
  }
 }

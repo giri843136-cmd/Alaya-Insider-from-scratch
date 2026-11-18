@@ -1,7 +1,7 @@
 # Health & Wellness — status (2026-11-18)
 
 First department built after the owner asked to skip Beauty. 28 P1 assets: 1 banner,
-7 cards, 20 thumbs. 7 installed, 21 to go.
+7 cards, 20 thumbs. **15 installed** (all 7 cards, 8 thumbs, banner), 13 to go.
 
 ## Style card in force
 
@@ -32,6 +32,20 @@ fifteen department style cards, so no accent or setting is ever hand-typed.
 | ALY00145 | White Noise & Bedside Comfort thumb | 800×800 | 36 KB |
 | ALY00153 | Glucose & Daily Monitoring thumb | 800×800 | 19 KB |
 
+## Research pass (2026-11-18)
+
+See `research.md`. Retail shelves (Tata 1mg, Amazon health stores, HealthKart) supply
+product construction and the clarity bar; DTC brands (AG1, Seed, Ritual) supply the warm
+human moment and the "textures not before/after" photo language. The explicit
+anti-reference is stock "woman holding a capsule" photography on a flat coloured
+background — static, blue, no product in frame.
+
+Applied: every card now carries a real adult in a natural moment with the product sharp
+and dominant in the foreground; thumbs stay hands-only (`partial`); `none` rows stay
+product-only. Containers are modelled on real apothecary and device construction — amber
+straight-sided glass, ribbed screw cap, blank paper band, moulded seams, coiled tubing —
+but no proprietary silhouette and no print.
+
 ## Known faults, to fix in the next pass
 
 - **ALY00137 banner** — the loose capsules in the dish and inside the amber bottle read
@@ -45,6 +59,12 @@ fifteen department style cards, so no accent or setting is ever hand-typed.
   cleaner. Deviation noted, not hidden.
 - **ALY00153 thumb** — generator returned the scene inset on an ivory canvas; trimmed 60 px
   per side before encoding. Watch for this on other rows.
+- **ALY00162 card** — first pass came back as a picture-in-picture panel (rejected); the
+  re-shot is one continuous frame but the window and a leather roll take attention away
+  from the glasses, which read small. Re-compose with the glasses closer.
+- **ALY00139 / 00147 thumbs** — the hand is oversized relative to the product group,
+  which pulls focus at 120px.
+- **ALY00146 card** — first pass had a navy massager, off-palette; re-shot in ink.
 
 ## Compliance notes
 
