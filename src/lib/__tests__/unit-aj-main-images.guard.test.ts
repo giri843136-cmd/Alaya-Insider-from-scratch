@@ -143,10 +143,15 @@ describe('UNIT AJ — the wiring (value-guarded, provenance ensured, idempotent)
     const PLAN_ROSTER = ['beauty', 'electronics', 'home-appliances', 'home-kitchen', 'lawn-garden', 'sports-fitness-outdoors'];
     const DRIFT_ROSTER = ['baby', 'clothing', 'furniture', 'handbags', 'jewelry', 'luggage-bags', 'luxury-beauty', 'shoes', 'watches'];
     expect([...PLAN_ROSTER, ...DRIFT_ROSTER].sort()).toEqual([...MAIN_SLUGS].sort()); // the full 15, partitioned by the plan
-    // plan-backed: exact path + the lawful provenance (the original law, verbatim)
+    // plan-backed: exact path + the lawful provenance (the original law,
+    // superseded BY NAME for home-appliances when UNIT DEPT-ART published the
+    // owner's reviewed department banner from the package folder).
+    const PACKAGE_HERO: Record<string, string> = {
+      'home-appliances': '/images/categories/home-appliances/aly00037-home-appliances-department-banner.webp',
+    };
     for (const slug of PLAN_ROSTER) {
       const r = db.prepare('SELECT image, image_source FROM categories WHERE slug = ?').get(slug) as any;
-      expect([slug, r?.image]).toEqual([slug, `/images/categories/${slug}.jpg`]);
+      expect([slug, r?.image]).toEqual([slug, PACKAGE_HERO[slug] ?? `/images/categories/${slug}.jpg`]);
       expect(r.image_source).toBe('owner-generated');
     }
     // drift/parked: absent on a fresh host, or parked under the anchor on a
@@ -168,7 +173,8 @@ describe('UNIT AJ — the wiring (value-guarded, provenance ensured, idempotent)
     expect(home.image).toBe('');
     // the AE grid rows keep their own wiring:
     const air = db.prepare('SELECT image, image_source FROM categories WHERE slug = ?').get('air-climate') as any;
-    expect(air.image).toBe('/images/categories/air-climate.jpg');
+    // UNIT DEPT-ART: the Appliances package supplies the air-climate card.
+    expect(air.image).toBe('/images/categories/home-appliances/aly00051-air-climate-category-card.webp');
     expect(air.image_source).toBe('owner-generated');
   });
 
@@ -209,7 +215,10 @@ describe('UNIT AJ — the wiring (value-guarded, provenance ensured, idempotent)
       const og = (meta as any)?.openGraph;
       const images = og?.images ?? [];
       const urls = images.map((i: any) => (typeof i === 'string' ? i : i.url));
-      expect(urls).toContain(`https://alayainsider.com/images/categories/${slug}.jpg`);
+      const expected = slug === 'home-appliances'
+        ? 'https://alayainsider.com/images/categories/home-appliances/aly00037-home-appliances-department-banner.webp'
+        : `https://alayainsider.com/images/categories/${slug}.jpg`;
+      expect(urls).toContain(expected);
     }
     // and the empty main keeps its index guard:
     const emptyMeta = await CategoryModule.generateMetadata({ params: Promise.resolve({ slug: ['home-appliances'] }) } as any);
