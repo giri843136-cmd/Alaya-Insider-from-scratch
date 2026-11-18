@@ -115,9 +115,9 @@
   "file": "/images/categories/health-wellness/aly00148-posture-mobility-supports-subcategory-thumb.webp",
   "width": 800,
   "height": 800,
-  "bytes": 55924,
-  "sha256": "76af68c5a741c2798af36e9fa096eda81b8cf56d0886e615596b9fc2d9262abd",
-  "qa_note": "Lumbar cushion compressed by a hand, wrist support, knee sleeve."
+  "bytes": 50034,
+  "sha256": "56a6e75e4c544097371d95328a6b5c4024d125f524e95f00cc66dd6d66d24b81",
+  "qa_note": "Re-shot. First pass returned a fingerless glove for the wrist wrap; now a knitted wrist band with a thumb opening, a folded knee sleeve and the lumbar cushion with its strap. Knits desaturated grey-green."
  },
  "ALY00149": {
   "status": "QA passed",
@@ -245,9 +245,9 @@
   "file": "/images/categories/health-wellness/aly00161-hydration-everyday-care-subcategory-thumb.webp",
   "width": 800,
   "height": 800,
-  "bytes": 30910,
-  "sha256": "1036c0851f65b366f1e67573853a68c070452e0a514e3a7724237508a346401c",
-  "qa_note": "Steel/oat bottle, blank sachets, ink pill case; hand holding the cap."
+  "bytes": 18574,
+  "sha256": "2fbdb093da5ca7a6f5a2351324ab0b4817392c85448accdfa44500bc1abe7bef",
+  "qa_note": "Re-shot. Mirror-chrome bottle replaced with matte ivory and a clay band so the tile stays warm; hand rests flat on the lid."
  },
  "ALY00162": {
   "status": "QA passed",

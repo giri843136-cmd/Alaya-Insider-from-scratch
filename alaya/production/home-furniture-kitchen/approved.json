@@ -1,0 +1,42 @@
+{
+ "ALY00166": {
+  "status": "provisional",
+  "asset_id": "ALY00166-category_card",
+  "file": "/images/categories/home-furniture-kitchen/aly00166-home-decor-category-card.webp",
+  "width": 1200,
+  "height": 900,
+  "bytes": 111902,
+  "sha256": "729fd285dae8083d92be7cdb4f9c9028fb0e6c0be606f9db77cb70b446afec6a",
+  "qa_note": "Pass: stoneware group, candles, throw, leaning frame on a walnut console, woman straightening the tray. Fault: her hair touches the top edge - re-shoot with headroom queued."
+ },
+ "ALY00171": {
+  "status": "QA passed",
+  "asset_id": "ALY00171-category_card",
+  "file": "/images/categories/home-furniture-kitchen/aly00171-furniture-by-room-category-card.webp",
+  "width": 1200,
+  "height": 900,
+  "bytes": 102030,
+  "sha256": "582a0aae345ea473c1d7c5285f64c0b387e4c238b3260d217701a70b4abecbbc",
+  "qa_note": "Boucle lounge chair as hero with a walnut side table; woman lowering into it in cream ribbed socks, both fully in frame. Correct joinery, honest slumped cushion."
+ },
+ "ALY00177": {
+  "status": "QA passed",
+  "asset_id": "ALY00177-category_card",
+  "file": "/images/categories/home-furniture-kitchen/aly00177-dreamland-essentials-category-card.webp",
+  "width": 1200,
+  "height": 900,
+  "bytes": 116336,
+  "sha256": "6f9575e1ed9bda2c129ab4fe9346c805ac31a84158795b4bb723e4df9a67e7d6",
+  "qa_note": "Washed oatmeal linen bed with a real slept-in crease, wool throw, woman smoothing the sheet. No hotel tuck."
+ },
+ "ALY00181": {
+  "status": "QA passed",
+  "asset_id": "ALY00181-category_card",
+  "file": "/images/categories/home-furniture-kitchen/aly00181-the-kitchen-table-category-card.webp",
+  "width": 1200,
+  "height": 900,
+  "bytes": 103364,
+  "sha256": "032c86c9d0065bdfc2e9aa904a70c36757569880db120494c461ee56fa943d73",
+  "qa_note": "Cast-iron skillet, speckled stoneware plates and mug on walnut; woman pouring coffee mid-thread. Plates sit close to the bottom edge."
+ }
+}

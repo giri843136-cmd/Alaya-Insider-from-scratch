@@ -90,13 +90,14 @@ visible beadlets; the very first banner read as peanuts and was re-shot twice.
 
 ## Known faults left
 
-- **ALY00148 thumb** — the two compression sleeves read as bottles from a distance, and
-  they are the most saturated green in the department.
-- **ALY00161 thumb** — one small ink accessory at the lower right sits close to navy.
 - **ALY00149 thumb** — the socked feet are fully in frame, but the legs leave the frame at
   the right edge by design; worth a look at mobile crop.
 - **ALY00153 thumb** — the meter screen is blank but has a soft gloss that can read as a
   reflection at small size.
+
+Cleared since the first pass: 00148 (wrist wrap came back as a fingerless glove — re-shot
+with a thumb-hole band and desaturated knits) and 00161 (mirror-chrome bottle read cool —
+re-shot matte ivory with a clay band).
 
 ## Prompt failures worth remembering
 

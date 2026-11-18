@@ -198,6 +198,19 @@ def style(row: dict) -> dict[str, str]:
 PRESENCE_OVERRIDE = ""
 
 
+# Some categories cannot sit on a studio sweep: a sofa floating on a colour gradient
+# reads as a catalogue cut-out. These thumbs are shot as a styled corner of a real room
+# instead - plaster wall, oak floor, one honest light. Everything else stays on the sweep.
+ROOM_THUMBS = {
+    "ALY00170",  # rugs & soft flooring
+    "ALY00172", "ALY00173", "ALY00174", "ALY00175", "ALY00176",  # furniture by room
+    "ALY00178", "ALY00179", "ALY00180",  # bed linen, pillows, mattress comfort
+    "ALY00188",  # bath linen
+    "ALY00194",  # entryway bench
+    "ALY00200", "ALY00201", "ALY00202",  # lighting and fans
+}
+
+
 def people_line(row: dict, surface: str) -> str:
     node = row["node_id"]
     mode = PRESENCE_OVERRIDE or PRESENCE_PLAN.get(node, row["human_mode"])
@@ -211,6 +224,32 @@ def people_line(row: dict, surface: str) -> str:
         )
     # `hand`, and CSV `partial`: the row can carry a hand, but not every tile needs one.
     return hand_for(node) + " "
+
+
+def room_thumb(row: dict) -> str:
+    st = style(row)
+    cat = row["full_path"].split(">")[-1].strip()
+    prods = items(row, 3)
+    return (
+        f"Category thumbnail, 1:1, 800x800, for '{cat}' in {row['department_name']}. "
+        f"A styled corner of a real, sunlit room showing {len(prods)} unbranded pieces — "
+        f"{listing(prods)} — grouped together and filling about 70 percent of the frame, "
+        "centred, with an even 15 percent safe margin, each piece whole and separately "
+        "readable at 120x120 pixels and after a circular crop. Correct scale and correct "
+        "joinery: visible leg taper, an apron rail, a real cushion seam, a shadow gap under "
+        "the frame, no miniature props and no floating. "
+        f"SET: an oat-plaster wall tinted toward the accent {st['accent']}, a pale oak "
+        "floor, one folded textured cloth and at most one small object, in a "
+        f"{st['mood']}. {people_line(row, st['surface'])}"
+        "LIGHT: one large window from the upper left, a visible soft gradient across the "
+        "wall and floor, a warm rim on the edges, long gentle shadows to the lower right, "
+        "no harsh speculars, the light source itself never visible. "
+        f"CAMERA: 35mm at f/4, natural perspective, straight verticals. Palette {IVORY}, "
+        f"{INK} and the single accent {st['accent']}. "
+        "PRODUCT THEATRE: one honest sign of use — a real crease, a slumped cushion, a "
+        "book left open, wear on a floor. Never clutter. "
+        f"{PHOTO} {NO_TEXT} One photograph."
+    )
 
 
 def thumb(row: dict) -> str:
@@ -290,6 +329,10 @@ def banner(row: dict) -> str:
 BUILDERS = {"thumb": thumb, "card": card, "banner": banner}
 
 
+def run_thumb(row: dict) -> str:
+    return room_thumb(row) if row["node_id"] in ROOM_THUMBS else thumb(row)
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("node_id", nargs="?")
@@ -311,8 +354,8 @@ if __name__ == "__main__":
         for r in sel:
             pres = PRESENCE_OVERRIDE or PRESENCE_PLAN.get(r["node_id"], r["human_mode"])
             print(f"\n{'='*88}\n{r['node_id']}  {r['human_mode']} -> {pres}  {r['full_path']}\n")
-            print(BUILDERS[a.kind](r))
+            print(run_thumb(r) if a.kind == "thumb" else BUILDERS[a.kind](r))
     else:
         if not a.node_id:
             sys.exit("need a node_id, or --department")
-        print(BUILDERS[a.kind](get(rows, a.node_id, a.kind)))
+        print(run_thumb(get(rows, a.node_id, a.kind)) if a.kind == "thumb" else BUILDERS[a.kind](get(rows, a.node_id, a.kind)))
