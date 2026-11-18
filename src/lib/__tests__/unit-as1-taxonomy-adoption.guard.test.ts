@@ -781,8 +781,10 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
         (f) => !f.startsWith('alaya-insider-category-') && fs.statSync(path.join(IMG_DIR, f)).isFile(),
       );
       // 51 original jpgs + 1 sports banner + the owner's 58 node cards (alyNNNNN-*)
-      // + 15 dept banners
-      expect(nonTile.length).toBe(125);
+      // + 15 dept banners + the owner's 43-file flat Fashion upload to main
+      // (UNIT AS-1 sync, 2026-11-18). The 40 wired Fashion assets live in the
+      // fashion/ subdirectory and are not counted here.
+      expect(nonTile.length).toBe(168);
       for (const f of fs.readdirSync(IMG_DIR)) {
         if (f.startsWith('alaya-insider-category-')) expect(f.endsWith('.webp')).toBe(true);
       }

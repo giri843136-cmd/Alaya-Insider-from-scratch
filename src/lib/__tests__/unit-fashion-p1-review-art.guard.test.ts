@@ -138,16 +138,26 @@ describe('UNIT FASHION-P1 — the accepted review set wires by node id + hash', 
     }
   });
 
-  test('the two owner-gated rows are untouched and never use the v3 or rejected v1 art', () => {
+  test('the two gated rows honour the owner’s own upload state and never use the rejected v1 art', () => {
+    // UNIT AS-1 sync: the owner later uploaded the flat v3 files to main
+    // themselves, and the existing parent-art pass wires ALY00097. Fashion is
+    // the owner's correct state — this suite only refuses to wire those two
+    // itself, and never publishes on their behalf.
+    const OWNER_UPLOADED: Record<string, string> = {
+      'accessories-eyewear': '/images/categories/aly00097-accessories-eyewear-category-card.webp',
+    };
     for (const [id, slug] of Object.entries(GATED)) {
       const r = row(slug);
-      expect(r.image).not.toMatch(/aly00089|aly00097/);
-      expect(r.image === '' || r.image === `/images/categories/alaya-insider-category-fashion-${slug}.webp`).toBe(true);
-      // the matching v1/v3 names don't exist anywhere in public
+      expect(r.image).not.toMatch(/v1|rejected/);
+      const allowed = [OWNER_UPLOADED[slug], '', `/images/categories/alaya-insider-category-fashion-${slug}.webp`];
+      expect(allowed).toContain(r.image);
+      // the package never adopts these two: no file in the fashion/ folder
       const dir = 'public/images/categories/fashion';
       expect(fs.readdirSync(dir).filter((f) => f.includes(id.toLowerCase()))).toEqual([]);
     }
-    expect(row('accessories-eyewear').image).toBe(''); // stays art-less until approval
+    // ALY00097 is the owner's own flat upload on main; ALY00089 remains unwired.
+    expect(row('accessories-eyewear').image).toBe(OWNER_UPLOADED['accessories-eyewear']);
+    expect(row('crossbody-bags-backpacks').image).not.toMatch(/aly00089/);
   });
 
   test('an unrecognised (owner-set) image is preserved, never overwritten', () => {
