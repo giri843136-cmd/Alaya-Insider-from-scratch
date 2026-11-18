@@ -707,7 +707,7 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
 
   // ── G. image law ──
   describe('G — image law: bytes before records, file-backed heroes, fashion released', () => {
-    test('file-backed pass wires EXACTLY the 21 on-disk plan heroes (fashion released by owner upload; 7 dept jpgs absent from checkout)', () => {
+    test('file-backed pass wires EXACTLY the 21 on-disk plan heroes (fashion released by owner upload; 7 dept banners arrived as .webp)', () => {
       expect(FILE_BACKED).toEqual(FILE_BACKED_EXPECTED);
       for (const slug of FILE_BACKED_EXPECTED) {
         const row = rowOf(slug)!;
@@ -718,12 +718,14 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
       expect(fs.existsSync(path.join(IMG_DIR, 'fashion.jpg'))).toBe(true); // bytes ON DISK...
       expect(fashion.image).toBe('/images/categories/fashion.jpg'); // ...released: bytes wire to the row
       expect(fashion.image_source).toBe('owner-generated');
-      // the 7 new depts stay hero-less: their jpgs are NOT in this checkout
-      // (owner confirmed 8 uploads; only fashion.jpg landed here). Wires on arrival.
+      // the 7 new dept banners arrived as .webp (the node-art pass wires them;
+      // the .jpg hero pass still never claims them).
       for (const slug of ['health-wellness', 'toys-games', 'automotive-mobility', 'arts-crafts-sewing',
         'tools-home-improvement-industrial', 'collectibles-art-handmade', 'party-seasonal-gifts']) {
-        expect(fs.existsSync(path.join(IMG_DIR, slug + '.jpg'))).toBe(false); // bytes not yet delivered
-        expect(rowOf(slug).image).toBe('');
+        expect(fs.existsSync(path.join(IMG_DIR, slug + '.jpg'))).toBe(false); // no .jpg hero
+        expect(fs.existsSync(path.join(IMG_DIR, slug + '.webp'))).toBe(true); // the uploaded banner
+        expect(rowOf(slug).image).toBe(`/images/categories/${slug}.webp`);
+        expect(rowOf(slug).image_source).toBe('owner-generated');
       }
     });
 
@@ -748,7 +750,8 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
       // directory untouched by adoption: the original 51 files remain; the only
       // additions are the L3 tile set wired in by the image-wave imports.
       const nonTile = fs.readdirSync(IMG_DIR).filter((f) => !f.startsWith('alaya-insider-category-'));
-      expect(nonTile.length).toBe(51);
+      // 51 original jpgs + the owner's 58 node cards (alyNNNNN-*) + 15 dept banners
+      expect(nonTile.length).toBe(124);
       for (const f of fs.readdirSync(IMG_DIR)) {
         if (f.startsWith('alaya-insider-category-')) expect(f.endsWith('.webp')).toBe(true);
       }
@@ -986,7 +989,9 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
       // so the pass has NO name carve-out — 8 depts arted in L1 plan order.
       // The original bug's symptom (skipping ALL rows on an absent field) stays
       // disproven: the other 7 file-backed rows still wire without a carve-out.
-      expect(deptsArted).toEqual(['electronics', 'home-appliances', 'fashion', 'beauty', 'home-kitchen', 'sports-fitness-outdoors', 'lawn-garden', 'travel']);
+      // All 15 depts now carry art: 8 jpg heroes plus the 7 dept banners
+      // delivered as .webp (wired by the node-art pass, no name carve-out).
+      expect(deptsArted).toEqual(['electronics', 'home-appliances', 'fashion', 'beauty', 'health-wellness', 'home-kitchen', 'toys-games', 'sports-fitness-outdoors', 'automotive-mobility', 'arts-crafts-sewing', 'tools-home-improvement-industrial', 'lawn-garden', 'travel', 'collectibles-art-handmade', 'party-seasonal-gifts']);
     });
 
     test("fix 4 (resolver root-walk): a flat live leaf walks to the ROOT, never one hop", async () => {

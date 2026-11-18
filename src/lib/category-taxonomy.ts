@@ -307,6 +307,35 @@ export function applyCategoryTaxonomy(db: any): void {
   }
   if (tileRows) console.log(`[category-taxonomy] L3 tiles: ${tileRows} leaf rows took their art from public/images/categories`);
 
+  // 6g. Owner-uploaded node art for the parent rows 6f never matches. Waves 1-2
+  // shipped one card per category (`alyNNNNN-<slug>-category-card.webp`) and
+  // every department has a `<slug>.webp` banner; 6a only looks for a `.jpg`
+  // hero, so those bytes sat on disk while the parent rows rendered blank.
+  // Same bytes-before-records rule: an empty row takes its own file, an
+  // owner-set image is never overwritten, parked legacy rows are not touched.
+  const nodeFiles = fs.existsSync(IMG_DIR) ? fs.readdirSync(IMG_DIR) : [];
+  const nodeFileSet = new Set(nodeFiles);
+  const coveredBy = (slug: string) => {
+    const card = nodeFiles.find((f) => f.endsWith(`-${slug}-category-card.webp`));
+    const banner = nodeFiles.find((f) => f.endsWith(`-${slug}-department-banner.webp`));
+    return [card, `${slug}.webp`, banner, `${slug}.jpg`].find((f): f is string => !!f && nodeFileSet.has(f));
+  };
+  const parentWired: string[] = [];
+  for (const n of TAXONOMY_V1) {
+    const row = rowStmt.get(n.slug) as any;
+    if (!row || (row.image && String(row.image).trim())) continue;
+    const file = coveredBy(n.slug);
+    if (!file) continue;
+    const res = setImage.run('/images/categories/' + file, n.slug);
+    if (res.changes) {
+      parentWired.push(n.slug);
+      ensureSourceFor(n.slug, row.id);
+    }
+  }
+  if (parentWired.length) {
+    console.log(`[category-taxonomy] node art: ${parentWired.length} parent rows took their own uploaded file`);
+  }
+
   // ── 7. AM record/retire (value-guarded; RECORD skips plan nodes) ───────
   const recordSource = db.prepare(
     "UPDATE categories SET image_source = 'owner-generated' WHERE slug = ? AND (image_source IS NULL OR image_source = '')",
