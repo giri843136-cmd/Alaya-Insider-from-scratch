@@ -709,7 +709,7 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
   describe('G — image law: bytes before records, file-backed heroes, fashion released', () => {
     test('file-backed pass wires EXACTLY the 21 on-disk plan heroes (fashion released by owner upload; 7 dept banners arrived as .webp)', () => {
       expect(FILE_BACKED).toEqual(FILE_BACKED_EXPECTED);
-      for (const slug of FILE_BACKED_EXPECTED.filter((s) => s !== 'fashion')) {
+      for (const slug of FILE_BACKED_EXPECTED.filter((s) => s !== 'fashion' && s !== 'home-appliances' && s !== 'air-climate')) {
         const row = rowOf(slug)!;
         expect(row.image).toBe(`/images/categories/${slug}.jpg`);
         expect(row.image_source).toBe('owner-generated');
@@ -722,6 +722,16 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
       expect(fs.existsSync(path.join(IMG_DIR, 'fashion.jpg'))).toBe(true); // prior bytes still ON DISK
       expect(fashion.image).toBe('/images/categories/fashion/aly00060-fashion-department-banner.webp');
       expect(fashion.image_source).toBe('owner-generated');
+      // SUPERSEDED PIN (UNIT DEPT-ART, 2026-11-18): the Appliances & Climate
+      // review package's department banner replaces the earlier .jpg hero.
+      const appliances = rowOf('home-appliances')!;
+      expect(fs.existsSync(path.join(IMG_DIR, 'home-appliances.jpg'))).toBe(true); // prior bytes still ON DISK
+      expect(appliances.image).toBe('/images/categories/home-appliances/aly00037-home-appliances-department-banner.webp');
+      expect(appliances.image_source).toBe('owner-generated');
+      // SUPERSEDED PIN (UNIT DEPT-ART): the air-climate category card arrives
+      // with the Appliances package and replaces its earlier .jpg hero.
+      expect(rowOf('air-climate')!.image).toBe('/images/categories/home-appliances/aly00051-air-climate-category-card.webp');
+      expect(rowOf('air-climate')!.image_source).toBe('owner-generated');
       // the 7 new dept banners arrived as .webp (the node-art pass wires them;
       // the .jpg hero pass still never claims them).
       for (const slug of ['health-wellness', 'toys-games', 'automotive-mobility', 'arts-crafts-sewing',
@@ -757,13 +767,13 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
       expect(rowOf(BABY_L2).image).toBe('/images/categories/baby.jpg');
       expect(rowOf(BABY_L2).image_source).toBe('owner-generated');
       expect(rowOf('travel')!.image).toBe('/images/categories/travel.jpg');
-      // PIN RE-POINTED BY NAME (L3 tile set, waves 01–13): this leaf is no
-      // longer artless — wave01 shipped an electronics tile for it and the boot
-      // pass now derives leaf art from the bytes. Artless must be a leaf with
-      // NO tile file and no jpg:
+      // PIN RE-POINTED BY NAME (UNIT DEPT-ART, 2026-11-18): this leaf now takes
+      // the owner's reviewed Electronics thumbnail (the supplier tile remains
+      // on disk as prior art but no longer owns the row). Artless must be a leaf
+      // with NO tile file and no jpg:
       expect(rowOf('smartphones-feature-phones')!.image)
-        .toBe('/images/categories/alaya-insider-category-electronics-smartphones-feature-phones.webp');
-      expect(rowOf('smartphones-feature-phones')!.image_source).toBe('supplier-permissioned');
+        .toBe('/images/categories/electronics/aly00003-smartphones-feature-phones-subcategory-thumb.webp');
+      expect(rowOf('smartphones-feature-phones')!.image_source).toBe('owner-generated');
       expect(rowOf('travel-tech')!.image).toBe(''); // no tile file, no jpg — still artless
       // directory untouched by adoption: the original 51 files remain; the only
       // additions are the L3 tile set wired in by the image-wave imports.

@@ -54,6 +54,8 @@ import path from 'path';
 import { v4 as uuid } from 'uuid';
 import { FASHION_CHILDREN } from './fashion-taxonomy';
 import { FASHION_REVIEW_ART } from './fashion-review-art';
+import { ELECTRONICS_REVIEW_ART } from './electronics-review-art';
+import { APPLIANCES_REVIEW_ART } from './appliances-review-art';
 import { TAXONOMY_V1, PARKED_ANCHOR } from './taxonomy-v1';
 import { lookupCategoryRedirect } from './category-redirects';
 
@@ -338,59 +340,72 @@ export function applyCategoryTaxonomy(db: any): void {
     console.log(`[category-taxonomy] node art: ${parentWired.length} parent rows took their own uploaded file`);
   }
 
-  // 6h. Fashion & Apparel P1 review set (owner package, 2026-11-18). 40
-  // accepted node assets — one hero, six category cards, 33 leaf thumbs —
-  // pinned by stable node id AND SHA-256, so only the exact reviewed bytes
-  // ever wire. The department's prior art was provisional (supplier tiles on
-  // every leaf, the pre-plan cohort jpgs on fashion/women/men), so this pass
-  // supersedes exactly those recognised values. A value it does not recognise
-  // is treated as owner-managed: it is preserved and printed as HELD. The two
-  // gated nodes (ALY00089 illustration, ALY00097 photograph) are absent from
-  // the manifest — their rows are never touched until the owner approves.
-  const FASHION_ART_DIR = path.join(IMG_DIR, 'fashion');
+  // 6h. Owner review sets (2026-11-18): Fashion & Apparel, Electronics &
+  // Computing and Appliances & Climate. Each accepted node asset is pinned by
+  // stable node id AND SHA-256, so only the exact reviewed bytes ever wire.
+  // Prior art was provisional (supplier tiles on the leaves, pre-plan
+  // department/cohort jpgs, and earlier flat alyNNNNN-* uploads for the same
+  // node), so this pass supersedes exactly those recognised values. A value it
+  // does not recognise is owner-managed: preserved and printed as HELD.
+  // Fashion's two gated nodes (ALY00089 illustration, ALY00097 photograph) are
+  // absent from its manifest — their rows are never touched until approval.
   const planNodeById = new Map(TAXONOMY_V1.map((n) => [n.id, n]));
   const cohortStemByNode = new Map(COHORT_HEROES.map(([stem, node]) => [node, stem]));
   const rowImageStmt = db.prepare('SELECT image FROM categories WHERE slug = ?');
   const setRowImage = db.prepare('UPDATE categories SET image = ? WHERE slug = ?');
-  const isPriorManagedArt = (slug: string, current: string) => {
+  const isPriorManagedArt = (slug: string, id: string, current: string) => {
     if (!current) return true;
     const ownStem = cohortStemByNode.get(slug) ?? slug;
     if (current === `/images/categories/${ownStem}.jpg`) return true;
     if (current === `/images/categories/${slug}.jpg`) return true;
     if (current === `/images/categories/${slug}.webp`) return true;
     // A supplier tile already published for THIS node (never another node's).
-    return current.startsWith('/images/categories/alaya-insider-category-') && current.endsWith(`-${slug}.webp`);
+    if (current.startsWith('/images/categories/alaya-insider-category-') && current.endsWith(`-${slug}.webp`)) {
+      return true;
+    }
+    // An earlier package file for THIS node (flat or in a department folder) —
+    // the flat alyNNNNN-* set predates the department folders.
+    const prior = current.match(/^\/images\/categories\/(?:[a-z-]+\/)?aly(\d{5})-/);
+    return !!prior && `ALY${prior[1]}` === id;
   };
-  let fashionWired = 0;
-  const fashionHeld: string[] = [];
-  for (const art of FASHION_REVIEW_ART) {
-    const node = planNodeById.get(art.id);
-    if (!node || node.dept !== 'Fashion & Apparel') continue;
-    const file = path.join(FASHION_ART_DIR, art.file);
-    if (!fs.existsSync(file)) continue;
-    const digest = crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
-    if (digest !== art.sha256) {
-      fashionHeld.push(`${node.slug} (hash mismatch)`);
-      continue;
+  const REVIEW_SETS = [
+    { label: 'fashion', dept: 'Fashion & Apparel', dir: 'fashion', art: FASHION_REVIEW_ART },
+    { label: 'electronics', dept: 'Electronics & Computing', dir: 'electronics', art: ELECTRONICS_REVIEW_ART },
+    { label: 'appliances', dept: 'Appliances & Climate', dir: 'home-appliances', art: APPLIANCES_REVIEW_ART },
+  ];
+  for (const set of REVIEW_SETS) {
+    const artDir = path.join(IMG_DIR, set.dir);
+    let wired = 0;
+    const held: string[] = [];
+    for (const art of set.art) {
+      const node = planNodeById.get(art.id);
+      if (!node || node.dept !== set.dept) continue;
+      const file = path.join(artDir, art.file);
+      if (!fs.existsSync(file)) continue;
+      const digest = crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+      if (digest !== art.sha256) {
+        held.push(`${node.slug} (hash mismatch)`);
+        continue;
+      }
+      const row = rowStmt.get(node.slug) as any;
+      if (!row) continue;
+      const next = `/images/categories/${set.dir}/` + art.file;
+      const current = String((rowImageStmt.get(node.slug) as any)?.image ?? '').trim();
+      if (current === next) continue;
+      if (!isPriorManagedArt(node.slug, art.id, current)) {
+        held.push(`${node.slug} (owner-set)`);
+        continue;
+      }
+      setRowImage.run(next, node.slug);
+      ensureSourceFor(node.slug, row.id);
+      wired++;
     }
-    const row = rowStmt.get(node.slug) as any;
-    if (!row) continue;
-    const next = '/images/categories/fashion/' + art.file;
-    const current = String((rowImageStmt.get(node.slug) as any)?.image ?? '').trim();
-    if (current === next) continue;
-    if (!isPriorManagedArt(node.slug, current)) {
-      fashionHeld.push(`${node.slug} (owner-set)`);
-      continue;
+    if (wired) {
+      console.log(`[category-taxonomy] ${set.label} review art: ${wired} rows wired to verified package bytes`);
     }
-    setRowImage.run(next, node.slug);
-    ensureSourceFor(node.slug, row.id);
-    fashionWired++;
-  }
-  if (fashionWired) {
-    console.log(`[category-taxonomy] fashion review art: ${fashionWired} rows wired to verified package bytes`);
-  }
-  if (fashionHeld.length) {
-    console.warn(`[category-taxonomy] fashion review art HELD (owner-managed, not overwritten): ${fashionHeld.join(', ')}`);
+    if (held.length) {
+      console.warn(`[category-taxonomy] ${set.label} review art HELD (owner-managed, not overwritten): ${held.join(', ')}`);
+    }
   }
 
   // ── 7. AM record/retire (value-guarded; RECORD skips plan nodes) ───────
