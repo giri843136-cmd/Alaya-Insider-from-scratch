@@ -67,3 +67,11 @@ alaya-deploy.tar.gz
 Alaya-Insider-from-scratch-*.zip
 *.bak
 *.expected
+
+# working image cache — regenerable, not a deliverable
+/.cache/
+/.venv/
+__pycache__/
+*.pyc
+# reference scrapes for art direction — working material, not shipped
+/image-search/

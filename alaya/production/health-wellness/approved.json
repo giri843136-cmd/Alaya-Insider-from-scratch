@@ -5,9 +5,9 @@
   "file": "/images/categories/health-wellness/aly00137-health-wellness-department-banner.webp",
   "width": 2400,
   "height": 800,
-  "bytes": 76942,
-  "sha256": "fdae7d4b196fedacc9a0f2e90633b58b1dd7bb59313f4ed688db7b9cd2a24c64",
-  "qa_note": "Supplements still life, right 55%, calm oat left 40% for headline. Amber glass, kraft cap, sage accent in a single linen thread. Loose capsules in the dish read slightly organic at 200 percent - scheduled for a re-shot with the card-3 capsule language."
+  "bytes": 83112,
+  "sha256": "6728194b20b2a67b4b89b76c3ceeedce6b89d7dea935d9b378f115eef53f6540",
+  "qa_note": "Re-shot. One continuous 3:1 scene of a single console and wall; capsules are glossy amber softgels in a stoneware dish, no peanut read. Left third is empty tabletop and lit plaster under a soft window shape. V1 and v2 rejected: both returned a pasted flat panel with a hard vertical seam."
  },
  "ALY00138": {
   "status": "QA passed",
@@ -15,9 +15,9 @@
   "file": "/images/categories/health-wellness/aly00138-supplements-everyday-nutrition-category-card.webp",
   "width": 1200,
   "height": 900,
-  "bytes": 88468,
-  "sha256": "8b8ff57823998389098bd212cafb312ad32c840379a4bd02e49655233acdf087",
-  "qa_note": "Blank containers (no print), correct two-part capsules, amber hero at half frame height, sage linen thread only accent."
+  "bytes": 120456,
+  "sha256": "aaa8cbb2ead684c4dd74fdcd2df54a0558fe407f76fd83307fdefd6124810079",
+  "qa_note": "Re-shot. Woman in an oatmeal knit cardigan at the table, capsule in hand, supplements sharp in the near plane on crushed sage linen. Adds the human the person row was missing; drops the stray shive."
  },
  "ALY00139": {
   "status": "QA passed",
@@ -25,9 +25,29 @@
   "file": "/images/categories/health-wellness/aly00139-vitamins-minerals-subcategory-thumb.webp",
   "width": 800,
   "height": 800,
-  "bytes": 35058,
-  "sha256": "2c8252eedc6f8c034d291011c07437614832be66a8f26fea0886a83684a7446e",
-  "qa_note": "human_mode=partial: hand lifting a capsule. Three products at ~70% on the sage seamless sweep."
+  "bytes": 31634,
+  "sha256": "bd3cd111018d47cbf8e7e320ed73bd7a0b2aee210cceed7ebade561392765f2d",
+  "qa_note": "Re-shot product-only to kill the oversized hand. Generator returned an ivory border; trimmed 49 px and re-squared. No light disc in the corner."
+ },
+ "ALY00140": {
+  "status": "QA passed",
+  "asset_id": "ALY00140-subcategory_thumb",
+  "file": "/images/categories/health-wellness/aly00140-herbal-specialty-supplements-subcategory-thumb.webp",
+  "width": 800,
+  "height": 800,
+  "bytes": 41258,
+  "sha256": "cabfb062cc8753aa3310b6d5cd1b2bbb6241da6bcb026ae683b3e00727579800",
+  "qa_note": "Tincture bottle, probiotic tub, omega softgels, botanicals; hand on the dropper."
+ },
+ "ALY00141": {
+  "status": "QA passed",
+  "asset_id": "ALY00141-subcategory_thumb",
+  "file": "/images/categories/health-wellness/aly00141-protein-active-nutrition-subcategory-thumb.webp",
+  "width": 800,
+  "height": 800,
+  "bytes": 26476,
+  "sha256": "30a079e54e754df2271b0a1eba7f784b25ddf9d645bf3ec388bfc20fbc2dee1e",
+  "qa_note": "Protein tub, shaker, blank bar; hand lifting a level scoop of powder."
  },
  "ALY00142": {
   "status": "QA passed",
@@ -35,9 +55,9 @@
   "file": "/images/categories/health-wellness/aly00142-sleep-calm-rest-category-card.webp",
   "width": 1200,
   "height": 900,
-  "bytes": 73162,
-  "sha256": "c645e4264e0dec2e01a40ca21704d722e8ace5646ebf79abd2a7c760a2d69550",
-  "qa_note": "Oat silk sleep mask as hero, earplug tin, blank-faced travel clock, tea. Bright daylight; first attempt was too dark and was rejected."
+  "bytes": 109776,
+  "sha256": "3310a1b6957adaf043c5b8aa35a22e014d4d076f2d154737d2d350d023c1f587",
+  "qa_note": "Re-shot. Woman asleep on linen, silk mask, blank white-noise device, earplugs on a dish, steam on the mug. Warm dusk light, no dark corner."
  },
  "ALY00143": {
   "status": "QA passed",
@@ -48,6 +68,16 @@
   "bytes": 36024,
   "sha256": "eb6cae3eab5567d475a21c682535c5ddbfba32d6074ddcfa05bc06b1e87b5739",
   "qa_note": "Silk mask, earplug tin and hand lifting one plug on the sage sweep."
+ },
+ "ALY00144": {
+  "status": "QA passed",
+  "asset_id": "ALY00144-subcategory_thumb",
+  "file": "/images/categories/health-wellness/aly00144-relaxation-mindful-breathing-subcategory-thumb.webp",
+  "width": 800,
+  "height": 800,
+  "bytes": 44342,
+  "sha256": "74b732c63b38242aab0729fee742a8a62d7535c420adbdc65c45165dd39cdb8b",
+  "qa_note": "Re-shot. The first cushion read as a stone or a loaf; this one is a pleated zafu with a handle and a stitched seam, on a folded sage mat, with a breathing trainer and a smoking incense holder. Hand resting palm-down."
  },
  "ALY00145": {
   "status": "QA passed",
@@ -75,9 +105,29 @@
   "file": "/images/categories/health-wellness/aly00147-massage-recovery-tools-subcategory-thumb.webp",
   "width": 800,
   "height": 800,
-  "bytes": 33688,
-  "sha256": "3ec48ad4387259508dbfeb4955f9a5802cd83a809a79d7cafc952353343040cc",
-  "qa_note": "Ink massage gun held by a hand, knobbed ball and foam roller; product plane sharp."
+  "bytes": 24002,
+  "sha256": "b4b0692d5584bc8aca6a1dc3ba056c823f0aaa9f5971117b075b82f729d36604",
+  "qa_note": "Re-shot product-only, fixing the oversized hand. Ink gun on its dock, cork-and-sage roller, ribbed ball."
+ },
+ "ALY00148": {
+  "status": "QA passed",
+  "asset_id": "ALY00148-subcategory_thumb",
+  "file": "/images/categories/health-wellness/aly00148-posture-mobility-supports-subcategory-thumb.webp",
+  "width": 800,
+  "height": 800,
+  "bytes": 55924,
+  "sha256": "76af68c5a741c2798af36e9fa096eda81b8cf56d0886e615596b9fc2d9262abd",
+  "qa_note": "Lumbar cushion compressed by a hand, wrist support, knee sleeve."
+ },
+ "ALY00149": {
+  "status": "QA passed",
+  "asset_id": "ALY00149-subcategory_thumb",
+  "file": "/images/categories/health-wellness/aly00149-hot-cold-comfort-subcategory-thumb.webp",
+  "width": 800,
+  "height": 800,
+  "bytes": 34228,
+  "sha256": "bd910efa5746510f13fb3202f5640833de6b02ea23afed16938a3d068b9aa88d",
+  "qa_note": "Re-shot. Products on a pale oak bench with a socked pair of feet at the right - plain cream ribbed crew socks, fully in frame. Cold pack is ivory fabric; the first pass came back with a vivid blue gel pack and was rejected."
  },
  "ALY00150": {
   "status": "QA passed",
@@ -85,9 +135,29 @@
   "file": "/images/categories/health-wellness/aly00150-health-monitoring-home-devices-category-card.webp",
   "width": 1200,
   "height": 900,
-  "bytes": 103724,
-  "sha256": "32e827883641338a0f8878dd1b46fc239200321f163c21555eb9f5b33619bf03",
-  "qa_note": "BP monitor, cuff, oximeter, thermometer. Screen left blank by instruction - no readings, no digits, no claims."
+  "bytes": 119914,
+  "sha256": "08e03fc695da5c7950896eda841869a1d509883ec595dc2d2b3b454dc1a4ebc7",
+  "qa_note": "Re-shot. Product-only per the master brief (health monitors carry no body parts), restyled out of the clinic with linen, stoneware, eucalyptus and a knit throw. Every screen blank."
+ },
+ "ALY00151": {
+  "status": "QA passed",
+  "asset_id": "ALY00151-subcategory_thumb",
+  "file": "/images/categories/health-wellness/aly00151-blood-pressure-pulse-monitors-subcategory-thumb.webp",
+  "width": 800,
+  "height": 800,
+  "bytes": 21306,
+  "sha256": "2296d0cdbb49e8e6291339f8cd5ea5b18ddf2068c9605ebabeee1b4060faf291",
+  "qa_note": "Re-shot product-only. Blank screens. A stray light-disc artefact in the top-left corner was rebuilt with a harmonic fill over the fitted sweep."
+ },
+ "ALY00152": {
+  "status": "QA passed",
+  "asset_id": "ALY00152-subcategory_thumb",
+  "file": "/images/categories/health-wellness/aly00152-thermometers-test-devices-subcategory-thumb.webp",
+  "width": 800,
+  "height": 800,
+  "bytes": 15440,
+  "sha256": "12b6f9fb50cbb2c8d03299726c12ddd36b54c49f40c033f74f416e159c93215d",
+  "qa_note": "Re-shot product-only. Blank displays checked at 200 percent, no printed scale, no markings."
  },
  "ALY00153": {
   "status": "QA passed",
@@ -115,9 +185,29 @@
   "file": "/images/categories/health-wellness/aly00155-first-aid-kits-wound-care-subcategory-thumb.webp",
   "width": 800,
   "height": 800,
-  "bytes": 32658,
-  "sha256": "dcbd872686abd91e6b5309c9608679126fc0b84fa6f9f9c94c71b3f434a7586f",
-  "qa_note": "Case, blank boxes, gauze and sachet; hand on the lid."
+  "bytes": 43024,
+  "sha256": "dffe2298310d31af6f05a76a8a8d430ede05049d5dd377e6ffaf218d766c5d07",
+  "qa_note": "Re-shot product-only per the master brief (first aid carries no body parts). Canvas kit, crepe bandage, plaster tin; no red cross, nothing clinical."
+ },
+ "ALY00156": {
+  "status": "QA passed",
+  "asset_id": "ALY00156-subcategory_thumb",
+  "file": "/images/categories/health-wellness/aly00156-braces-everyday-supports-subcategory-thumb.webp",
+  "width": 800,
+  "height": 800,
+  "bytes": 57574,
+  "sha256": "8c25038c45dd3e567e30fb02060595e41a7e6e3aa9d6fe34528ca6b987d41497",
+  "qa_note": "Recompressed to q78 (56 KB) to meet the 60 KB thumbnail target; image unchanged."
+ },
+ "ALY00157": {
+  "status": "QA passed",
+  "asset_id": "ALY00157-subcategory_thumb",
+  "file": "/images/categories/health-wellness/aly00157-caregiving-daily-living-aids-subcategory-thumb.webp",
+  "width": 800,
+  "height": 800,
+  "bytes": 20636,
+  "sha256": "c992ddfc25aa5638ebbd839226f7c44581f90232e4a269cc2013b33a849866a9",
+  "qa_note": "Re-shot. Tighter group: seven-day organiser with blank lids, folding reacher with a sage grip, ink grip ring, one tablet dropped in by hand. Replaces the wide grabber spread."
  },
  "ALY00158": {
   "status": "QA passed",
@@ -128,6 +218,26 @@
   "bytes": 86390,
   "sha256": "305ad19c6c20fad3d94c72f42f923b88601ec1d89ee730c2b1819c6190341f0c",
   "qa_note": "Sensitive row: product-first and tasteful, no body shown. Pouch, cup on a dish, blank box, knit wrap; woman seated with a wrapped hot-water bottle, shoulders covered."
+ },
+ "ALY00159": {
+  "status": "QA passed",
+  "asset_id": "ALY00159-subcategory_thumb",
+  "file": "/images/categories/health-wellness/aly00159-feminine-menstrual-care-subcategory-thumb.webp",
+  "width": 800,
+  "height": 800,
+  "bytes": 27412,
+  "sha256": "3122466530a273268ef28afda89dfa1676aac57f10b044252b32f2d41bb95e77",
+  "qa_note": "Product-only per the master brief. Folded period underwear, silicone cup on its stem, blank kraft heat-patch sachet. Discreet, no body."
+ },
+ "ALY00160": {
+  "status": "QA passed",
+  "asset_id": "ALY00160-subcategory_thumb",
+  "file": "/images/categories/health-wellness/aly00160-sexual-wellness-family-planning-subcategory-thumb.webp",
+  "width": 800,
+  "height": 800,
+  "bytes": 44384,
+  "sha256": "b15f447ed65d7c7b46fdeb1ebd5d9be6c399ce08f5e1c249fbd6c77d29d22445",
+  "qa_note": "Re-shot. Same three products, now styled on a crushed linen runner over a bench with stoneware and dried eucalyptus; the first pass read pale and empty. Still fully non-suggestive."
  },
  "ALY00161": {
   "status": "QA passed",
@@ -145,8 +255,28 @@
   "file": "/images/categories/health-wellness/aly00162-vision-hearing-comfort-category-card.webp",
   "width": 1200,
   "height": 900,
-  "bytes": 85294,
-  "sha256": "42f27a0ab098361df41f62dd32536555bb44bd9a090c1749a164cfe04c09e152",
-  "qa_note": "Man reading with glasses on his forehead, lens cloth and blank case sharp. First pass rendered an inset picture-in-picture panel and was rejected; re-shot as one continuous frame. Encoded at q74 to stay under 120 KB."
+  "bytes": 117082,
+  "sha256": "f8381d595e171d060e50574f5c602ed57ee06ee101d659883f85f6ff9382d843",
+  "qa_note": "Re-shot twice. Woman reading by the window in cream ribbed socks, both in frame; glasses large in the near plane on the side table with mask, lens spray and earplugs. Replaces the previous card, which was a picture-in-picture composite and starred a man in a navy shirt."
+ },
+ "ALY00163": {
+  "status": "QA passed",
+  "asset_id": "ALY00163-subcategory_thumb",
+  "file": "/images/categories/health-wellness/aly00163-eye-comfort-reading-aids-subcategory-thumb.webp",
+  "width": 800,
+  "height": 800,
+  "bytes": 44704,
+  "sha256": "fc1ffe5e73176fbf37c5882bdb3c73a06a11af54b2d290d8fc05036f17472922",
+  "qa_note": "Reading glasses, lens spray, silk eye mask. Generator returned a circular mask on ivory; cropped to the inscribed square (721 px) before encode."
+ },
+ "ALY00164": {
+  "status": "QA passed",
+  "asset_id": "ALY00164-subcategory_thumb",
+  "file": "/images/categories/health-wellness/aly00164-hearing-protection-accessories-subcategory-thumb.webp",
+  "width": 800,
+  "height": 800,
+  "bytes": 29926,
+  "sha256": "1cf9bc30f0cdd000498024c9e831e1c4931888f4b83609ee4fa1af3dec0dea6a",
+  "qa_note": "Product-only. Folding earmuffs, silicone earplugs in an open case, hard shell case with blank foam insert. No blue."
  }
 }

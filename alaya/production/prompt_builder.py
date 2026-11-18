@@ -10,13 +10,18 @@ What the first four Beauty passes taught (2026-11-18), encoded here:
    15% margin, on a clean seamless sweep tinted with the accent, legible at 120px.
    Card: hero at roughly half the frame height, centred slightly right, 10% margin,
    calm bottom-left. Banner: products right 55%, left 40% clear.
-2. A posed figure beside the products reads as a blog photo, not a category tile. The
-   human presence is a supporting hand/forearm at most; no seated models, no torso,
-   no face. The owner asked for this twice.
+2. A posed figure *beside* the products reads as a blog photo, not a category tile.
+   But a hand in *every* tile reads as a template (owner, 2026-11-18), so presence is
+   planned per asset: `hand` = one cropped hand, `none` = products only, `person` = a
+   partial figure caught in a real use moment. Cards hold a person in the moment;
+   thumbs are product-led, roughly half with a hand. See PRESENCE_PLAN below.
 3. What makes a product desirable is product theatre: a cream swirl, foundation
    swatches, lather, condensation, refracted liquid, a wet reflection, a used crease.
 4. Modesty gate on any figure that does appear: fully dressed, long sleeves, collar.
-5. Socks are visible where a woman's feet are in frame; men never get socks.
+5. Socks are visible where a woman's feet are in frame; men never get socks. The CSV's
+   own note is stronger: men in a Health & Wellness card read as stock. Cast women.
+6. The master brief's sensitive list is product-only, no body parts: health monitors,
+   first aid, sexual wellness, feminine care.
 
 Usage:
   python prompt_builder.py ALY00139                 # thumb prompt
@@ -110,12 +115,54 @@ PHOTO = (
     "look, no hyper-symmetry, no airbrushed skin, no stock-photo pose, no fake bokeh, no "
     "floating objects."
 )
-HAND = (
-    "ONE HAND only, entering from the right edge and cropped at the wrist, engaging the "
-    "product naturally — five correct fingers, a believable grip, real skin texture and "
-    "pores, plain nails. No face, no torso, no seated figure anywhere in the frame."
+HAND_BODY = (
+    " five correct fingers, a believable grip, real skin texture and pores, plain "
+    "unpolished nails. No face, no torso, no seated figure anywhere in the frame."
 )
+# The hand is not the same hand in every tile: direction alternates so the department
+# does not read as a template (owner note, 2026-11-18).
+HANDS = {
+    "right": "ONE HAND only, entering from the right edge and cropped at the forearm,",
+    "left": "ONE HAND only, entering from the left edge and cropped at the forearm,",
+    "top": "ONE HAND only, reaching down from the top edge and cropped above the wrist,",
+    "behind": "ONE HAND only, seen from behind the products and cropped at the wrist, the "
+              "forearm out of focus,",
+}
+HAND_ORDER = ("right", "top", "left", "behind")
+HAND = HANDS["right"] + " engaging the product naturally —" + HAND_BODY
 NOBODY = "No people, no hands, no body parts, no reflections of people."
+# Standing rule: a woman's or girl's foot is never bare — plain ribbed crew socks, in
+# frame and clear of the crop. Men's feet are always bare and are never given socks.
+SOCKS = (
+    "If a foot is anywhere in the frame it belongs to a woman and wears a plain ribbed "
+    "cream crew sock, fully in frame, not cropped, not sliding off; a man's feet are "
+    "always bare and are never given socks."
+)
+# Human presence is a per-asset decision, not a template. `hand` = one cropped hand,
+# `none` = products only, `person` = a partial figure caught in the use moment.
+PRESENCE_PLAN = {
+    # Product-only tiles. Owner note (2026-11-18): a hand in every single tile reads as a
+    # template, so roughly half the department is shot products-only. The master brief
+    # makes the sensitive rows product-only outright: "Health monitors, first aid, sexual
+    # wellness, feminine care: neutral, tasteful, product-only, no body parts."
+    "ALY00139": "none",   # vitamins - re-shot product-only after the oversized-hand fault
+    "ALY00147": "none",   # recovery tools - same fault
+    "ALY00151": "none",   # blood pressure & pulse monitors - health monitor, sensitive
+    "ALY00152": "none",   # thermometers & test devices - health monitor, sensitive
+    "ALY00155": "none",   # first aid kits & wound care - sensitive
+    "ALY00159": "none",   # feminine & menstrual care - sensitive (CSV row is `none`)
+    "ALY00160": "none",   # sexual wellness - sensitive (CSV row is `none`)
+    "ALY00164": "none",   # hearing protection - products carry the tile on their own
+    # A human in the use moment, the one tile in the department where feet belong.
+    "ALY00149": "person",  # hot & cold comfort - a socked pair of feet beside the pad
+    # Everything else keeps one cropped hand: 00140, 00141, 00143, 00144, 00148,
+    # 00156, 00157, 00161, 00163. Mix across the department: 10 product-only,
+    # 9 hand, 1 person.
+}
+
+def hand_for(node_id: str) -> str:
+    variant = HAND_ORDER[sum(map(ord, node_id)) % len(HAND_ORDER)]
+    return HANDS[variant] + " engaging the product naturally —" + HAND_BODY
 
 
 def load(path: str = CSV) -> list[dict]:
@@ -148,16 +195,22 @@ def style(row: dict) -> dict[str, str]:
     return DEPARTMENTS[dep]
 
 
+PRESENCE_OVERRIDE = ""
+
+
 def people_line(row: dict, surface: str) -> str:
-    mode = row["human_mode"]
+    node = row["node_id"]
+    mode = PRESENCE_OVERRIDE or PRESENCE_PLAN.get(node, row["human_mode"])
     if mode == "none":
         return NOBODY + " "
-    if mode == "partial":
-        return HAND + " "
-    # `person`: the row wants a human in the use moment, but a posed figure kills the
-    # tile. Keep the person as the working hand and let the product theatre carry the
-    # moment. Escalate if the owner wants a full figure back.
-    return HAND + " "
+    if mode == "person":
+        return (
+            "ONE PERSON only, caught in a real use moment and cropped by the frame - no "
+            "face needed, no posed model, no seated figure beside the products. "
+            + SOCKS + " "
+        )
+    # `hand`, and CSV `partial`: the row can carry a hand, but not every tile needs one.
+    return hand_for(node) + " "
 
 
 def thumb(row: dict) -> str:
@@ -243,7 +296,10 @@ if __name__ == "__main__":
     ap.add_argument("--kind", default="thumb", choices=sorted(BUILDERS))
     ap.add_argument("--department")
     ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--presence", default="", choices=["", "none", "hand", "person"],
+                    help="override the per-asset human presence plan")
     a = ap.parse_args()
+    PRESENCE_OVERRIDE = globals()["PRESENCE_OVERRIDE"] = a.presence
     rows = load()
     if a.department:
         at = {"thumb": "subcategory_thumb", "card": "category_card",
@@ -253,7 +309,8 @@ if __name__ == "__main__":
         if a.limit:
             sel = sel[: a.limit]
         for r in sel:
-            print(f"\n{'='*88}\n{r['node_id']}  {r['human_mode']}  {r['full_path']}\n")
+            pres = PRESENCE_OVERRIDE or PRESENCE_PLAN.get(r["node_id"], r["human_mode"])
+            print(f"\n{'='*88}\n{r['node_id']}  {r['human_mode']} -> {pres}  {r['full_path']}\n")
             print(BUILDERS[a.kind](r))
     else:
         if not a.node_id:
