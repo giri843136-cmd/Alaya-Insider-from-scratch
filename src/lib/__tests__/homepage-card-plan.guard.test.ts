@@ -11,7 +11,7 @@
  *      department's exact name as alt, and is lazy-loaded;
  *   3. children appear only under POPULATED mains, capped at 4 tiles, with the
  *      single "+N more" chip carrying the remainder (nothing silently dropped);
- *   4. every empty child tile says the verbatim "Coming soon";
+ *   4. every empty child tile carries data-child-state="empty" and no copy;
  *   5. no level-3 category URL ever appears in the section;
  *   6. no inventory counts are implied on empty tiles.
  */
@@ -141,12 +141,12 @@ describe('HOMEPAGE CARD GRID — the current plan', () => {
     }
   });
 
-  test('empty child tiles keep the verbatim badge; no counts anywhere', () => {
+  test('empty child tiles carry a state marker and no status copy; no counts anywhere', () => {
     for (const main of mains()) {
       const sec = mainSection(main.slug);
-      for (const cell of sec.split('data-child-state="empty"').slice(1)) {
-        expect(cell.slice(0, 600)).toContain('Coming soon');
-      }
+      // OWNER RULING 2026-11-19: the "Coming soon" badge is retired. The
+      // empty/available distinction lives in data-child-state only.
+      expect(sec).not.toContain('Coming soon');
       expect(sec).not.toMatch(/product_count/);
       expect(sec).not.toMatch(/\d+\s+products?\b/i);
     }

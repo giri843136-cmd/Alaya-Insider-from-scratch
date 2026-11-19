@@ -1,6 +1,12 @@
 import type { Config } from "tailwindcss";
 const config: Config = {
   content: ["./src/**/*.{js,ts,jsx,tsx,mdx}"],
+  future: {
+    // Touch devices: `hover:` no longer sticks after a tap. The card lift and
+    // the "View details" reveal belong to pointers, not to a finger that has
+    // already moved on.
+    hoverOnlyWhenSupported: true,
+  },
   theme: {
     extend: {
       fontFamily: {

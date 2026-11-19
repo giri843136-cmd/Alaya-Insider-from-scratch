@@ -50,7 +50,7 @@ async function getHomeData() {
   // by this unit (predicate-qualified per prior rulings). attachPromotable
   // remains THE visibility rule for populated tiles — display is ADDED
   // beside the predicate, never a second one: an empty main's tile is a
-  // "Coming soon" fact, never inventory.
+  // empty-state fact (state marker + muted name), never inventory.
   const allCats = db.prepare(`SELECT c.id, c.name, c.slug, c.description, c.image, c.parent_id, c.is_featured, c.sort_order FROM categories c ORDER BY c.sort_order`).all() as any[];
   // UNIT AS-1: the parked anchor is parentless storage — never a card.
   const mainCats = allCats
@@ -75,7 +75,7 @@ async function getHomeData() {
   // set is attached here, each child's liveness computed with the SAME
   // predicate (hasLiveProduct), so the component can render populated
   // children with the full treatment and empty ones with the sanctioned
-  // "Coming soon" cell (label-only, AE/AF extended verbatim one level down).
+  // empty cell (state marker only, AE/AF extended one level down).
   // Level-3 pages never surface: direct children only. Nav/footer untouched.
   const { getPromotableCategorySlugs, hasLiveProduct } = await import('@/lib/category-promotion');
   const promotableSet = getPromotableCategorySlugs();
@@ -171,7 +171,7 @@ export default async function HomePage() {
 
       {/* Categories — Premium visual merchandising showcase. UNIT AD2: the
           section renders whenever there are mains — populated tiles first
-          (predicate-qualified), then the empty "Coming soon" tiles. */}
+          (predicate-qualified), then the empty tiles. */}
       {sMap['featured_categories']?.is_visible === 1 && (featuredCats as any[]).length > 0 && (
         <section className="section reveal" data-home-section="departments">
           <div className="container-page">

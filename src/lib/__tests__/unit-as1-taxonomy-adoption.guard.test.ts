@@ -628,7 +628,11 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
       // AS-1 GREEN FIXTURE CORRECTION (named): the badge shows on every empty
       // child tile, and the HTML escapes the ampersand (&amp;) — the
       // red-phase line expected a raw '&' (and looked on the tile-less leaf).
-      expect(fashion).toContain('Coming soon');
+      // SUPERSEDED BY OWNER RULING (2026-11-19): the "Coming soon" badge is
+      // retired from every public tile. The empty state is the data-state
+      // marker — one per empty child — and no such sentence renders.
+      expect(fashion).not.toContain('Coming soon');
+      expect(fashion.split('data-state="empty"').length - 1).toBe(8);
       expect(fashion).toContain('Baby &amp; Little Ones');
       const women = await renderCategory(CategoryModule, ['fashion', 'women-s-wardrobe']);
       const expectedTiles = TAXONOMY_V1.filter((n) => n.level === 2 && n.slug === 'women-s-wardrobe')[0].childCount;

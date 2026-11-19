@@ -286,11 +286,9 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
                   </div>
                 ) : null}
                 <div className="p-3.5">
-                  <h3 className="text-[13px] font-medium text-ink transition-colors group-hover:text-accent">{sub.name}</h3>
-                  {empty ? (
-                    <p className="mt-1 text-[10.5px] uppercase tracking-[0.08em] text-ink-muted/60">Coming soon</p>
-                  ) : (
-                    sub.description && <p className="mt-1 line-clamp-1 text-[11px] text-ink-muted">{sub.description}</p>
+                  <h3 className={`text-[13px] font-medium transition-colors group-hover:text-accent ${empty ? 'text-ink-muted' : 'text-ink'}`}>{sub.name}</h3>
+                  {!empty && sub.description && (
+                    <p className="mt-1 line-clamp-1 text-[11px] text-ink-muted">{sub.description}</p>
                   )}
                 </div>
               </Link>
