@@ -9,6 +9,8 @@ interface Props {
   align?: 'left' | 'center';
   className?: string;
   id?: string;
+  /** Editorial section number ("01", "02"…) — a hairline index, not copy. */
+  index?: string;
 }
 
 /**
@@ -25,6 +27,7 @@ export default function SectionHeading({
   align = 'left',
   className = '',
   id,
+  index,
 }: Props) {
   if (!title && !subtitle) return null;
   const centered = align === 'center';
@@ -35,6 +38,12 @@ export default function SectionHeading({
       } ${className}`}
     >
       <div className={centered ? 'max-w-2xl' : 'max-w-2xl'}>
+        {index && (
+          <div className="mb-4 flex items-center gap-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-warm">
+            <span>{index}</span>
+            <span aria-hidden="true" className="h-px w-10 bg-line-strong" />
+          </div>
+        )}
         {eyebrow && <span className="section-eyebrow">{eyebrow}</span>}
         <h2 id={id} className="section-title">{title}</h2>
         {subtitle && <p className={`section-subtitle ${centered ? 'sm:mx-auto' : ''}`}>{subtitle}</p>}

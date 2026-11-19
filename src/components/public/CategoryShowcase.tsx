@@ -70,6 +70,16 @@ const MORE_LABEL = (n: number) => `+${n} more`;
 /** AL: the uniform card grid shows AT MOST 4 child mini tiles. */
 const MAX_TILES = 4;
 
+/** A quiet wash behind each card's footer: the grid reads as an edited
+ *  composition instead of fifteen identical boxes. Tints only — no gradients,
+ *  no colour coding that implies meaning the tree does not have. */
+const TINTS = [
+  'rgba(122, 139, 111, 0.10)', // sage
+  'rgba(107, 91, 115, 0.10)',  // plum
+  'rgba(139, 126, 116, 0.10)', // warm
+  'rgba(45, 43, 61, 0.06)',    // accent
+];
+
 function MiniTile({ sub, parentSlug }: { sub: Subcategory; parentSlug: string }) {
   return (
     <Link
@@ -90,7 +100,7 @@ function MiniTile({ sub, parentSlug }: { sub: Subcategory; parentSlug: string })
   );
 }
 
-function MainCard({ category }: { category: Category }) {
+function MainCard({ category, index }: { category: Category; index: number }) {
   // Populated children first (the ordering law, unchanged), then empties,
   // each group in the tree's natural order. Level-3 pages never surface:
   // children arrive as DIRECT children only (the homepage page attaches them).
@@ -133,7 +143,7 @@ function MainCard({ category }: { category: Category }) {
         </div>
       )}
 
-      <div className={styles.cardFooter}>
+      <div className={styles.cardFooter} style={{ backgroundColor: TINTS[index % TINTS.length] }}>
         {overflow > 0 && (
           <Link href={`/category/${category.slug}`} className={styles.moreChip}>
             {MORE_LABEL(overflow)}
@@ -162,8 +172,8 @@ export default function CategoryShowcase({ categories, sectionTitle, sectionSubt
         </div>
       )}
       <div className={styles.cardGrid}>
-        {categories.map((cat) => (
-          <MainCard key={cat.id} category={cat} />
+        {categories.map((cat, i) => (
+          <MainCard key={cat.id} category={cat} index={i} />
         ))}
       </div>
     </div>

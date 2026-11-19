@@ -4,7 +4,7 @@ import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import ProductCard from '@/components/public/ProductCard';
 import NewsletterBox from '@/components/public/NewsletterBox';
-import HeroCarousel from '@/components/public/HeroCarousel';
+import EditorialHero from '@/components/public/EditorialHero';
 import CategoryShowcase from '@/components/public/CategoryShowcase';
 import SectionHeading from '@/components/public/SectionHeading';
 import { canonicalMeta, ogMeta } from '@/lib/seo';
@@ -141,32 +141,8 @@ async function getHomeData() {
   return { sMap, featuredCats, trending: enrichedTrending, trendingSubtitleText, editorsPicks: enrichedEditorsPicks, popular: enrichedPopular, articles, collections, disclosure, heroSlides, heroSettings };
 }
 
-/** Small, factual service promises — no superlatives, no invented numbers. */
-const SERVICE_NOTES = [
-  {
-    title: 'Chosen, not crowded',
-    copy: 'Every listing is selected by our editors.',
-    icon: <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z" />,
-  },
-  {
-    title: 'Prices live on Amazon',
-    copy: 'We send you to the store for today’s price.',
-    icon: <path d="M20.6 13.4L11 3.8H4v7l9.6 9.6a2 2 0 002.8 0l4.2-4.2a2 2 0 000-2.8zM7.5 7.5h.01" />,
-  },
-  {
-    title: 'Every link disclosed',
-    copy: 'Affiliate relationships are always labelled.',
-    icon: <path d="M10 13a5 5 0 007 0l3-3a5 5 0 00-7-7l-1.5 1.5M14 11a5 5 0 00-7 0l-3 3a5 5 0 007 7l1.5-1.5" />,
-  },
-  {
-    title: 'No account needed',
-    copy: 'Browse freely and save picks on your device.',
-    icon: <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2M12 11a4 4 0 100-8 4 4 0 000 8z" />,
-  },
-];
-
 export default async function HomePage() {
-  const { sMap, featuredCats, trending, trendingSubtitleText, editorsPicks, popular, articles, collections, disclosure, heroSlides, heroSettings } = await getHomeData();
+  const { sMap, featuredCats, trending, trendingSubtitleText, editorsPicks, popular, articles, collections, disclosure, heroSlides } = await getHomeData();
   const featuredPick = (editorsPicks as any[])[0] || (popular as any[])[0] || null;
   const editionLabel = sMap['editors_picks']?.title || "Editor's Picks";
 
@@ -186,35 +162,8 @@ export default async function HomePage() {
         </div>
       )}
 
-      {/* Hero Carousel */}
-      {(heroSlides as any[]).length > 0 && (
-        <section className="container-page pt-4 sm:pt-6">
-          <HeroCarousel
-            slides={heroSlides as any[]}
-            autoplay={heroSettings.autoplay !== 'false'}
-            interval={parseInt(heroSettings.interval || '5000')}
-            transition={heroSettings.transition || 'fade'}
-            transitionDuration={parseInt(heroSettings.transition_duration || '500')}
-          />
-        </section>
-      )}
-
-      {/* Service promises — quiet, factual, scanned in a second. */}
-      <section aria-label="How Alaya Insider works" className="container-page">
-        <ul className="grid grid-cols-2 gap-x-6 gap-y-7 border-b border-line/80 py-8 sm:py-10 lg:grid-cols-4 lg:gap-x-10">
-          {SERVICE_NOTES.map((note) => (
-            <li key={note.title} className="flex items-start gap-3">
-              <span aria-hidden="true" className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-line bg-paper text-warm">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">{note.icon}</svg>
-              </span>
-              <span>
-                <span className="block text-[12.5px] font-semibold text-ink">{note.title}</span>
-                <span className="mt-0.5 block text-[11.5px] leading-relaxed text-ink-muted/80">{note.copy}</span>
-              </span>
-            </li>
-          ))}
-        </ul>
-      </section>
+      {/* The lead frame — one composed image, one line of type (no autoplay). */}
+      <EditorialHero slide={(heroSlides as any[])[0]} />
 
       {/* Categories — Premium visual merchandising showcase. UNIT AD2: the
           section renders whenever there are mains — populated tiles first
@@ -223,6 +172,7 @@ export default async function HomePage() {
         <section className="section reveal">
           <div className="container-page">
             <SectionHeading
+              index="01"
               eyebrow="Browse the departments"
               title={sMap['featured_categories'].title}
               subtitle={sMap['featured_categories'].content?.subtitle || 'Explore curated finds across the spaces, styles and essentials that matter most.'}
@@ -244,6 +194,7 @@ export default async function HomePage() {
         <section className="section reveal border-y border-line/70 bg-paper">
           <div className="container-page">
             <SectionHeading
+              index="02"
               title={sMap['trending'].title}
               subtitle={trendingSubtitleText || undefined}
               href="/products?sort=popular"
@@ -276,7 +227,7 @@ export default async function HomePage() {
               </Link>
 
               <div className="lg:pl-2">
-                <span className="section-eyebrow">The Alaya Edit</span>
+                <span className="section-eyebrow">03 — The Alaya Edit</span>
                 <h2 className="section-title">One considered choice at a time</h2>
                 {sMap['editors_picks']?.content?.subtitle && (
                   <p className="section-subtitle">{sMap['editors_picks'].content.subtitle}</p>
@@ -304,30 +255,12 @@ export default async function HomePage() {
         </section>
       )}
 
-      {/* Editor's Picks */}
-      {sMap['editors_picks']?.is_visible === 1 && (editorsPicks as any[]).length > 0 && (
-        <section className="section reveal border-y border-line/70 bg-ivory">
-          <div className="container-page">
-            <SectionHeading
-              eyebrow="Chosen by our editors"
-              title={sMap['editors_picks']?.title || "Editor's Picks"}
-              subtitle={sMap['editors_picks']?.content?.subtitle || undefined}
-              href="/products?editors_pick=true"
-              linkLabel="View all picks"
-              className="mb-10"
-            />
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
-              {(editorsPicks as any[]).map(p => <ProductCard key={p.id} product={p} />)}
-            </div>
-          </div>
-        </section>
-      )}
-
       {/* Collections */}
       {sMap['collections']?.is_visible === 1 && (collections as any[]).length > 0 && (
         <section className="section reveal">
           <div className="container-page">
             <SectionHeading
+              index="04"
               eyebrow="Assembled for a reason"
               title={sMap['collections'].title}
               subtitle={sMap['collections'].content?.subtitle || undefined}
@@ -372,6 +305,7 @@ export default async function HomePage() {
         <section className="section reveal border-y border-line/70 bg-paper">
           <div className="container-page">
             <SectionHeading
+              index="05"
               eyebrow="The Journal"
               title={sMap['guides'].title}
               subtitle={sMap['guides'].content?.subtitle || undefined}

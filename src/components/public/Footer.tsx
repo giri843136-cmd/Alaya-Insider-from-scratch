@@ -127,6 +127,13 @@ export default function Footer({ navCategories = [] as Array<{ slug: string; nam
               white is ~13.8:1; text-white/25 was ~1.4:1 and is BANNED for
               this sentence (asserted in disclosure-compliance.test.ts). */}
           <p className="text-[14px] font-medium text-white">As an Amazon Associate I earn from qualifying purchases.</p>
+
+          {/* The house mark — one oversized line, cropped by the page edge. */}
+          <div aria-hidden="true" className="pointer-events-none select-none overflow-hidden pt-10">
+            <span className="-mb-[0.16em] block font-display text-[clamp(2.75rem,14vw,12rem)] leading-[0.8] tracking-[-0.045em] text-white/[0.07]">
+              Alaya Insider
+            </span>
+          </div>
         </div>
       </div>
     </footer>
