@@ -1,5 +1,12 @@
 'use client';
 
+/**
+ * The last boundary: this file replaces the root layout when the layout itself
+ * fails, so it renders its own <html>/<body> and cannot rely on the Tailwind
+ * bundle. Styling is therefore inline and deliberately plain; the copy and the
+ * one recovery action match the branded route error, and the raw error message
+ * is never printed to the visitor — only the digest a support ticket needs.
+ */
 export default function GlobalError({
   error,
   reset,
@@ -9,36 +16,83 @@ export default function GlobalError({
 }) {
   return (
     <html lang="en">
-      <body className="antialiased">
-        <div className="min-h-[70vh] flex items-center justify-center px-4">
-          <div className="text-center max-w-md">
-            <p className="text-6xl font-semibold text-gray-200 mb-4">!</p>
-            <h1 className="text-2xl font-semibold text-accent mb-3">Something went wrong</h1>
-            <p className="text-gray-500 mb-8">
-              The site encountered an error. Please try again.
-            </p>
-            {error?.message && (
-              <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded text-left">
-                <p className="text-xs font-mono text-red-600 break-all whitespace-pre-wrap">{error.message}</p>
-                {error?.digest && <p className="text-xs text-red-400 mt-1">Digest: {error.digest}</p>}
-              </div>
-            )}
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
-              <button
-                onClick={() => reset()}
-                className="px-6 py-2.5 bg-accent text-white text-sm font-medium rounded-md hover:bg-accent-light transition-colors"
-              >
-                Try Again
-              </button>
-              <a
-                href="/"
-                className="px-6 py-2.5 border border-gray-200 text-gray-600 text-sm font-medium rounded-md hover:border-accent transition-colors"
-              >
-                Go Home
-              </a>
-            </div>
+      <body
+        style={{
+          margin: 0,
+          minHeight: '100vh',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          background: '#f8f6f3',
+          color: '#1b1926',
+          fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif',
+          padding: '24px',
+        }}
+      >
+        <main style={{ maxWidth: '32rem', textAlign: 'center' }}>
+          <p
+            style={{
+              fontSize: '11px',
+              letterSpacing: '0.18em',
+              textTransform: 'uppercase',
+              color: '#8b7e74',
+              margin: 0,
+            }}
+          >
+            Something interrupted
+          </p>
+          <h1
+            style={{
+              fontFamily: '"Iowan Old Style", "Palatino Linotype", Georgia, serif',
+              fontSize: 'clamp(1.75rem, 4vw, 2.5rem)',
+              lineHeight: 1.1,
+              letterSpacing: '-0.02em',
+              color: '#2d2b3d',
+              margin: '16px 0 0',
+            }}
+          >
+            The storefront could not load.
+          </h1>
+          <p style={{ marginTop: '14px', fontSize: '14px', lineHeight: 1.6, color: '#57536a' }}>
+            This is a site-wide failure, not a missing page. Try again — if it keeps happening, the
+            reference below tells us where to look.
+          </p>
+          <div style={{ marginTop: '24px', display: 'flex', gap: '10px', justifyContent: 'center', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              onClick={() => reset()}
+              style={{
+                border: '1px solid #2d2b3d',
+                background: '#2d2b3d',
+                color: '#fff',
+                fontSize: '13px',
+                padding: '12px 22px',
+                borderRadius: '999px',
+                cursor: 'pointer',
+              }}
+            >
+              Try again
+            </button>
+            <a
+              href="/"
+              style={{
+                border: '1px solid #d9d2c7',
+                color: '#2d2b3d',
+                fontSize: '13px',
+                padding: '12px 22px',
+                borderRadius: '999px',
+                textDecoration: 'none',
+              }}
+            >
+              Go home
+            </a>
           </div>
-        </div>
+          {error?.digest && (
+            <p style={{ marginTop: '22px', fontSize: '11px', color: 'rgba(87,83,106,0.6)' }}>
+              Reference <span style={{ fontVariantNumeric: 'tabular-nums' }}>{error.digest}</span>
+            </p>
+          )}
+        </main>
       </body>
     </html>
   );

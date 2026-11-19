@@ -28,7 +28,7 @@ export default function Error({
           <div aria-hidden="true" className="mt-7 flex items-center gap-3">
             <span className="h-px w-16 bg-line-strong sm:w-24" />
             <span className="font-display text-[clamp(2.5rem,8vw,4.5rem)] leading-none tracking-[-0.04em] text-line-strong">
-              //
+              {'//'}
             </span>
           </div>
           <h1 className="mt-6 max-w-[22ch] font-display text-[clamp(2rem,4.4vw,3.4rem)] leading-[1.02] tracking-[-0.03em] text-accent">
