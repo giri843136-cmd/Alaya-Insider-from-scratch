@@ -7,6 +7,7 @@ import getDb from '@/lib/db';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
 import ProductGallery from '@/components/public/ProductGallery';
 import ProductCard from '@/components/public/ProductCard';
+import MobileBuyBar from '@/components/public/MobileBuyBar';
 import NewsletterBox from '@/components/public/NewsletterBox';
 import ProductCTA from './ProductCTA';
 import PaidLinkTag from '@/components/public/PaidLinkTag';
@@ -246,7 +247,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               the raw DB row (current_price, rating, review_count, …) must never
               be serialized into the RSC flight payload (TASK 4). */}
           {isAvailable && (
-            <div className="mt-8 overflow-hidden rounded-[18px] border border-line bg-white">
+            <div id="buy" className="mt-8 scroll-mt-24 overflow-hidden rounded-[18px] border border-line bg-white">
               <div className="p-4 sm:p-5">
                 <ProductCTA product={{
                   id: product.id,
@@ -375,6 +376,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         <NewsletterBox source="product_page" compact />
       </div>
 
+      <MobileBuyBar product={{ slug: product.slug, name: product.name, brand: product.brand_name, image: product.primary_image }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(buildProductSchema(product)) }} />
     </div>
   );
