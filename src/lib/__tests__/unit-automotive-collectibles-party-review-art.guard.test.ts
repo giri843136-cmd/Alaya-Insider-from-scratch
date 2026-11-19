@@ -1,12 +1,13 @@
 /**
- * UNIT DEPT-ART (Automotive/Collectibles/Party) — the owner's reviewed
- * Automotive & Mobility (29 assets), Collectibles, Art & Handmade (24) and
- * Party, Seasonal & Gifts (28) image sets, uploaded flat to main. Pins the
+ * UNIT DEPT-ART (Automotive/Collectibles/Party/Garden/Travel) — the owner's
+ * reviewed Automotive & Mobility (29 assets), Collectibles, Art & Handmade
+ * (24), Party, Seasonal & Gifts (28), Garden, Patio & Outdoor Living (29)
+ * and Luggage & Travel (25) image sets, uploaded flat to main. Pins the
  * accepted manifests to the delivered bytes and their canonical taxonomy
  * nodes, then verifies boot-pass wiring:
  *
  *   - every entry exists, matches its pinned SHA-256 and dimensions;
- *   - reconciliation wires exactly those 81 rows, records owner-generated
+ *   - reconciliation wires exactly those 135 rows, records owner-generated
  *     provenance, supersedes recognised prior art (party-essentials.jpg),
  *     preserves an owner-set custom value, and is idempotent;
  *   - the rendered department, category and subcategory pages stream the
@@ -64,6 +65,8 @@ describe('UNIT DEPT-ART — Automotive, Collectibles and Party review sets', () 
   let automotive: Art[];
   let collectibles: Art[];
   let party: Art[];
+  let garden: Art[];
+  let travel: Art[];
   let all: Art[];
   let apply: (d: any) => void;
 
@@ -82,20 +85,24 @@ describe('UNIT DEPT-ART — Automotive, Collectibles and Party review sets', () 
     ({ AUTOMOTIVE_REVIEW_ART: automotive } = await import('@/lib/automotive-review-art'));
     ({ COLLECTIBLES_REVIEW_ART: collectibles } = await import('@/lib/collectibles-review-art'));
     ({ PARTY_REVIEW_ART: party } = await import('@/lib/party-review-art'));
+    ({ LAWN_GARDEN_REVIEW_ART: garden } = await import('@/lib/lawn-garden-review-art'));
+    ({ TRAVEL_REVIEW_ART: travel } = await import('@/lib/travel-review-art'));
     ({ applyCategoryTaxonomy: apply } = await import('@/lib/category-taxonomy'));
-    all = [...automotive, ...collectibles, ...party];
+    all = [...automotive, ...collectibles, ...party, ...garden, ...travel];
   });
 
   const row = (slug: string) =>
     db.prepare('SELECT id, image, image_source FROM categories WHERE slug = ?').get(slug) as any;
 
-  test('the manifests are the delivered sets: 29 automotive + 24 collectibles + 28 party, unique ids and files', () => {
+  test('the manifests are the delivered sets: 29 + 24 + 28 + 29 + 25, unique ids and files', () => {
     expect(automotive.length).toBe(29);
     expect(collectibles.length).toBe(24);
     expect(party.length).toBe(28);
-    expect(all.length).toBe(81);
-    expect(new Set(all.map((a) => a.id)).size).toBe(81);
-    expect(new Set(all.map((a) => a.file)).size).toBe(81);
+    expect(garden.length).toBe(29);
+    expect(travel.length).toBe(25);
+    expect(all.length).toBe(135);
+    expect(new Set(all.map((a) => a.id)).size).toBe(135);
+    expect(new Set(all.map((a) => a.file)).size).toBe(135);
     expect(all.every((a) => a.file.startsWith(a.id.toLowerCase() + '-'))).toBe(true);
   });
 
@@ -113,7 +120,7 @@ describe('UNIT DEPT-ART — Automotive, Collectibles and Party review sets', () 
     }
   });
 
-  test('wiring covers all 81 rows with owner-generated provenance and no prior art', async () => {
+  test('wiring covers all 135 rows with owner-generated provenance and no prior art', async () => {
     const { TAXONOMY_V1 } = await import('@/lib/taxonomy-v1');
     for (const a of all) {
       const node = TAXONOMY_V1.find((n) => n.id === a.id)!;
@@ -151,6 +158,25 @@ describe('UNIT DEPT-ART — Automotive, Collectibles and Party review sets', () 
     );
     expect(row('party-kits-table-settings').image).toBe(
       '/images/categories/aly00426-party-kits-table-settings-subcategory-thumb.webp',
+    );
+    expect(row('lawn-garden').image).toBe(
+      '/images/categories/aly00346-lawn-garden-department-banner.webp',
+    );
+    expect(row('growing-plant-care').image).toBe(
+      '/images/categories/aly00347-growing-plant-care-category-card.webp',
+    );
+    expect(row('plants-seeds-bulbs').image).toBe(
+      '/images/categories/aly00348-plants-seeds-bulbs-subcategory-thumb.webp',
+    );
+    // travel.jpg is recognised prior art: the owner's banner supersedes it.
+    expect(row('travel').image).toBe(
+      '/images/categories/aly00375-travel-department-banner.webp',
+    );
+    expect(row('luggage-suitcases').image).toBe(
+      '/images/categories/aly00376-luggage-suitcases-category-card.webp',
+    );
+    expect(row('checked-luggage-suitcase-sets').image).toBe(
+      '/images/categories/aly00377-checked-luggage-suitcase-sets-subcategory-thumb.webp',
     );
   });
 
@@ -198,5 +224,21 @@ describe('UNIT DEPT-ART — Automotive, Collectibles and Party review sets', () 
     const hosting = await render(['party-seasonal-gifts', 'party-essentials']);
     expect(hosting).toContain('src="/images/categories/aly00426-party-kits-table-settings-subcategory-thumb.webp"');
     expect(hosting).toContain('src="/images/categories/aly00428-party-favors-guest-gifts-subcategory-thumb.webp"');
+
+    const gardenPage = await render(['lawn-garden']);
+    expect(gardenPage).toContain('src="/images/categories/aly00347-growing-plant-care-category-card.webp"');
+    expect(gardenPage).toContain('src="/images/categories/aly00371-pools-water-outdoor-storage-category-card.webp"');
+
+    const growing = await render(['lawn-garden', 'growing-plant-care']);
+    expect(growing).toContain('src="/images/categories/aly00348-plants-seeds-bulbs-subcategory-thumb.webp"');
+    expect(growing).toContain('src="/images/categories/aly00350-pots-planters-greenhouse-basics-subcategory-thumb.webp"');
+
+    const travelPage = await render(['travel']);
+    expect(travelPage).toContain('src="/images/categories/aly00376-luggage-suitcases-category-card.webp"');
+    expect(travelPage).toContain('src="/images/categories/aly00396-weekend-work-trips-category-card.webp"');
+
+    const cabin = await render(['travel', 'luggage-suitcases']);
+    expect(cabin).toContain('src="/images/categories/aly00377-checked-luggage-suitcase-sets-subcategory-thumb.webp"');
+    expect(cabin).toContain('src="/images/categories/aly00379-luggage-covers-tags-locks-subcategory-thumb.webp"');
   });
 });

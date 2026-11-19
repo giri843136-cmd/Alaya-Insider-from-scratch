@@ -716,7 +716,7 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
         'home-kitchen', 'dreamland-essentials', 'the-kitchen-table', 'bath-rituals',
         'organised-living', 'light-ventilation', 'decor-styling', 'little-rooms',
         'the-cleaning-cupboard', 'fabric-care', 'floor-care', 'sports-fitness-outdoors',
-        'party-essentials'];
+        'party-essentials', 'lawn-garden', 'travel'];
       for (const slug of FILE_BACKED_EXPECTED.filter((s) => !SUPERSEDED_BY_PACKAGE.includes(s))) {
         const row = rowOf(slug)!;
         expect(row.image).toBe(`/images/categories/${slug}.jpg`);
@@ -792,7 +792,7 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
       }
     });
 
-    test('cohort jpgs land on their CSV route-mapped nodes; baby.jpg on the extension; travel.jpg survives adoption', () => {
+    test('cohort jpgs land on their CSV route-mapped nodes; baby.jpg on the extension; travel.jpg is superseded by the package', () => {
       // SUPERSEDED BY NAME (UNIT FASHION-P1): all four cohort uploads are
       // Fashion art the owner's review package replaces (the two wardrobes by
       // category cards, the two kids leaves by thumbnails), so the jpgs remain
@@ -815,7 +815,13 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
       }
       expect(rowOf(BABY_L2).image).toBe('/images/categories/baby.jpg');
       expect(rowOf(BABY_L2).image_source).toBe('owner-generated');
-      expect(rowOf('travel')!.image).toBe('/images/categories/travel.jpg');
+      // UNIT DEPT-ART (2026-11-19): the Travel package banner supersedes
+      // travel.jpg; the jpg stays on disk as prior art.
+      expect(fs.existsSync(path.join(IMG_DIR, 'travel.jpg'))).toBe(true);
+      expect(rowOf('travel')!.image).toBe(
+        '/images/categories/aly00375-travel-department-banner.webp',
+      );
+      expect(rowOf('travel')!.image_source).toBe('owner-generated');
       // PIN RE-POINTED BY NAME (UNIT DEPT-ART, 2026-11-18): this leaf now takes
       // the owner's reviewed Electronics thumbnail (the supplier tile remains
       // on disk as prior art but no longer owns the row). Artless must be a leaf
@@ -836,10 +842,11 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
       // category banners were removed as unused) + the owner's 112-file flat
       // Home/Toys/Sports upload (91 wired assets + 21 wide category banners)
       // + the owner's 101-file flat Automotive/Collectibles/Party upload
-      // (81 wired assets + 20 wide category banners).
+      // (81 wired assets + 20 wide category banners) + the owner's 67-file
+      // flat Lawn & Garden/Travel upload (54 wired + 13 wide banners).
       // The wired department-folder assets (fashion/, electronics/,
       // home-appliances/) are not counted here.
-      expect(nonTile.length).toBe(444);
+      expect(nonTile.length).toBe(511);
       for (const f of fs.readdirSync(IMG_DIR)) {
         if (f.startsWith('alaya-insider-category-')) expect(f.endsWith('.webp')).toBe(true);
       }

@@ -64,6 +64,8 @@ import { SPORTS_REVIEW_ART } from './sports-review-art';
 import { AUTOMOTIVE_REVIEW_ART } from './automotive-review-art';
 import { COLLECTIBLES_REVIEW_ART } from './collectibles-review-art';
 import { PARTY_REVIEW_ART } from './party-review-art';
+import { LAWN_GARDEN_REVIEW_ART } from './lawn-garden-review-art';
+import { TRAVEL_REVIEW_ART } from './travel-review-art';
 import { TAXONOMY_V1, PARKED_ANCHOR } from './taxonomy-v1';
 import { lookupCategoryRedirect } from './category-redirects';
 
@@ -391,6 +393,8 @@ export function applyCategoryTaxonomy(db: any): void {
     { label: 'automotive', dept: 'Automotive & Mobility', art: AUTOMOTIVE_REVIEW_ART },
     { label: 'collectibles', dept: 'Collectibles, Art & Handmade', art: COLLECTIBLES_REVIEW_ART },
     { label: 'party', dept: 'Party, Seasonal & Gifts', art: PARTY_REVIEW_ART },
+    { label: 'lawn-garden', dept: 'Garden, Patio & Outdoor Living', art: LAWN_GARDEN_REVIEW_ART },
+    { label: 'travel', dept: 'Luggage & Travel', art: TRAVEL_REVIEW_ART },
   ];
   for (const set of REVIEW_SETS) {
     const artDir = set.dir ? path.join(IMG_DIR, set.dir) : IMG_DIR;
