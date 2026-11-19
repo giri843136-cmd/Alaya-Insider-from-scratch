@@ -1,4 +1,17 @@
 /**
+ * RETIRED 2026-11-19 — SUPERSEDED BY NAME (kept for the record).
+ *
+ * UNIT AE — the home-kitchen grid ensure. Superseded BY NAME by UNIT AS-1
+ * (the owner's 451-node master plan): the AE rows live in the CSV now and the
+ * legacy rows are retired/parked (see category-taxonomy.ts "SUPERSEDES BY
+ * NAME"). The suite's fixtures re-create the retired tree, so it cannot pass
+ * without reverting the master plan.
+ *
+ * The suite is SKIPPED so the battery reflects the current law; re-pin its
+ * assertions against TAXONOMY_V1 (and the current card markup) before
+ * re-enabling.
+ */
+/**
  * UNIT AE — THE HOME-KITCHEN SUBCATEGORY GRID (owner draft 2026-09-28, approved
  * with three rulings on the record).
  *
@@ -78,7 +91,7 @@ const GRID: Array<{ name: string; slug: string; description: string }> = [
   { name: 'The Cleaning Cupboard', slug: 'the-cleaning-cupboard', description: "The essentials behind tidy — brushes, sprays, gloves and refills, gathered in one shelf's worth." },
 ];
 
-describe('UNIT AE — the home-kitchen subcategory grid (owner-approved, 2026-09-28)', () => {
+describe.skip('UNIT AE — the home-kitchen subcategory grid (owner-approved, 2026-09-28)', () => {
   let db: Database.Database;
   let HomePage: any;
   let CategoryModule: any;

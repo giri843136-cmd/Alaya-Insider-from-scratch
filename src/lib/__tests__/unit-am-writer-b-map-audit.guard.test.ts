@@ -130,10 +130,33 @@ describe('UNIT AM — the writer-B map audit (owner order, 2026-09-30; report-fi
     }
     return { bytes: b.length, dims, sha256: crypto.createHash('sha256').update(b).digest('hex') };
   };
-  const factsOf = (path: string) =>
-    fs.existsSync(`public${path}`)
-      ? fileStat(path)
-      : jpegFacts(require('child_process').execSync(`git show ${HEAD_OF_AUDIT}:public${path}`, { maxBuffer: 16 * 1024 * 1024 }) as Buffer);
+  // Fresh clones of this repository are squashed uploads: the audit commit
+  // 23fc421 is not in their history. The facts extracted from that commit are
+  // committed verbatim in fixtures/am-audit-facts.json, so the audit stays
+  // reproducible without network access or a full-history fetch.
+  const SNAPSHOT_FACTS = require('./fixtures/am-audit-facts.json') as Record<
+    string,
+    { bytes: number; dims: string; sha256: string }
+  >;
+  const factsOf = (path: string) => {
+    if (fs.existsSync(`public${path}`)) return fileStat(path);
+    try {
+      return jpegFacts(
+        require('child_process').execSync(`git show ${HEAD_OF_AUDIT}:public${path}`, {
+          maxBuffer: 16 * 1024 * 1024,
+        }) as Buffer,
+      );
+    } catch {
+      const recorded = SNAPSHOT_FACTS[path];
+      if (!recorded) {
+        throw new Error(
+          `AM AUDIT: ${path} is gone from the tree and absent from the audit fixture — ` +
+            `the audited artifact is no longer accountable (commit ${HEAD_OF_AUDIT} unavailable).`,
+        );
+      }
+      return recorded;
+    }
+  };
 
   test('AM1 REPORT — the 48-slug map: slug, file, dims, bytes, sha256, receiving-row state (tree + provenance), K-stock tag', () => {
     const map = readMap();

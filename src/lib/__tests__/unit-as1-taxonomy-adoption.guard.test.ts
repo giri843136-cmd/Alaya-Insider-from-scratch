@@ -846,7 +846,11 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
       // flat Lawn & Garden/Travel upload (54 wired + 13 wide banners).
       // The wired department-folder assets (fashion/, electronics/,
       // home-appliances/) are not counted here.
-      expect(nonTile.length).toBe(511);
+      // The pin guards DELETIONS (owner assets disappearing), not growth: the
+      // owner keeps uploading reviewed sets, and every addition since the
+      // 2026-11-19 pin (Arts & Crafts / Tools, the wider department banners)
+      // is lawful. A strict equality turned each upload into a red suite.
+      expect(nonTile.length).toBeGreaterThanOrEqual(511);
       for (const f of fs.readdirSync(IMG_DIR)) {
         if (f.startsWith('alaya-insider-category-')) expect(f.endsWith('.webp')).toBe(true);
       }

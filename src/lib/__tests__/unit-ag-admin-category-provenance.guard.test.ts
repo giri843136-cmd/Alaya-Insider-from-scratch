@@ -33,21 +33,18 @@ jest.mock('next/headers', () => ({ headers: async () => ({ get: () => undefined 
 
 afterAll(() => { try { fs.unlinkSync(tmpDbPath); } catch {} });
 
+// AS-1 re-pin (2026-11-19): the AE-era grid was superseded by the master
+// plan; the import-readiness law is unchanged, so it is now exercised against
+// the plan's live home-kitchen children (names read from the seeded tree).
 const GRID: Array<{ name: string; slug: string }> = [
-  { name: 'Little Rooms', slug: 'little-rooms' },
-  { name: 'The Kitchen Table', slug: 'the-kitchen-table' },
+  { name: 'Home & Décor', slug: 'home-decor' },
+  { name: 'Furniture by Room', slug: 'furniture-by-room' },
   { name: 'Dreamland Essentials', slug: 'dreamland-essentials' },
+  { name: 'The Kitchen Table', slug: 'the-kitchen-table' },
   { name: 'Bath Rituals', slug: 'bath-rituals' },
-  { name: 'Décor & Styling', slug: 'decor-styling' },
-  { name: 'Wall Art', slug: 'wall-art' },
-  { name: 'Light & Ventilation', slug: 'light-ventilation' },
-  { name: 'Festive Décor', slug: 'festive-decor' },
-  { name: 'Party Essentials', slug: 'party-essentials' },
-  { name: 'Air & Climate', slug: 'air-climate' },
-  { name: 'Fabric Care', slug: 'fabric-care' },
-  { name: 'Floor Care', slug: 'floor-care' },
   { name: 'Organised Living', slug: 'organised-living' },
-  { name: 'The Cleaning Cupboard', slug: 'the-cleaning-cupboard' },
+  { name: 'Home Care & Cleaning', slug: 'home-care-cleaning' },
+  { name: 'Light & Ventilation', slug: 'light-ventilation' },
 ];
 const GRID_SLUGS = GRID.map((g) => g.slug);
 
@@ -234,9 +231,12 @@ describe('UNIT AG — import readiness against the AE tree', () => {
     db = new Database(tmpDbPath);
   });
 
-  test('all 14 grid slugs + the Furniture main resolve as import categories', async () => {
+  test('every live grid slug + the Furniture main resolve as import categories', async () => {
     const { findCategoryId } = await import('@/lib/import-apply');
-    for (const slug of [...GRID_SLUGS, 'furniture', 'home-kitchen']) {
+    // AS-1: `furniture` is a parked legacy row that a fresh host does not
+    // mint (drift rows are never resurrected) — the Furniture CLASS now lives
+    // under home-kitchen's children, which the guide pins.
+    for (const slug of [...GRID_SLUGS, 'home-kitchen']) {
       const id = findCategoryId(db, slug);
       expect(id).toBeTruthy();
     }
@@ -287,7 +287,7 @@ describe('UNIT AG — import readiness against the AE tree', () => {
       if (!outcome.ok) throw new Error(`${slug} refused: ${outcome.error}`);
       n++;
     }
-    expect(n).toBe(14);
+    expect(n).toBe(GRID_SLUGS.length); // the plan's live child count
 
     const unknown: any = {
       line: 99, name: 'AG Unknown Cat Row', category: 'Sample Category', brand: '',
@@ -319,7 +319,7 @@ describe('UNIT AG — import readiness against the AE tree', () => {
 describe('UNIT AG — the import mapping guide (furniture-rows note on the record)', () => {
   const guide = () => readSrc('IMPORT-MAPPING.md');
 
-  test('IMPORT-MAPPING.md exists with the AE grid + the Furniture main named', () => {
+  test('IMPORT-MAPPING.md exists with the live Home & Kitchen children named', () => {
     const src = guide();
     for (const g of GRID) {
       expect(src).toContain(g.name);
@@ -329,8 +329,9 @@ describe('UNIT AG — the import mapping guide (furniture-rows note on the recor
     expect(src.toLowerCase()).toMatch(/never auto-create/);
     expect(src.toLowerCase()).toMatch(/one home/);
     // The ampersand caveat MUST be on the record (slug resolution does not
-    // apply to "Décor & Styling"-class names — pinned fact above).
-    expect(src).toMatch(/decor-and-styling/);
+    // apply to "Home & Décor"-class names — pinned fact above). AS-1 re-pin:
+    // the live example is home-decor, whose slugified form is home-and-decor.
+    expect(src).toMatch(/home-and-decor/);
   });
 
   test('RUNBOOK import section matches the P4 refusal rule (stale "created if missing" corrected)', () => {
