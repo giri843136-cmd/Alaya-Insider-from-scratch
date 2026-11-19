@@ -282,10 +282,16 @@ describe('UNIT AE — the home-kitchen subcategory grid (owner-approved, 2026-09
       expect(html).toContain('Thoughtful pieces for spaces that feel more like you.');
     });
 
-    test('/categories lists all 15 children links under Home & Kitchen; nothing removed', async () => {
+    // UNIT ACP-INDEX (owner ruling 2026-11-19): /categories is a department
+    // index only — the 15 level-1 banners and names. Child tiles render on the
+    // department page, not here.
+    test('/categories lists the departments only — banners and names, no child links', async () => {
       const html = renderToStaticMarkup(CategoriesPage({} as any));
-      expect(html).toContain('/category/home-kitchen/home'); // the pre-existing child survives
-      for (const g of GRID) expect(html).toContain(`/category/home-kitchen/${g.slug}`);
+      expect(html).toContain('/category/home-kitchen');
+      expect(html).toContain('src="/images/categories/aly00165-home-kitchen-department-banner.webp"');
+      expect(html).not.toContain('/category/home-kitchen/home');
+      for (const g of GRID) expect(html).not.toContain(`/category/home-kitchen/${g.slug}`);
+      expect((html.match(/data-department=/g) || []).length).toBe(15);
     });
   });
 

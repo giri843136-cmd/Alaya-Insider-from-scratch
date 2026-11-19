@@ -273,10 +273,14 @@ describe('BEHAVIOURAL: archive pages render their own rows as server HTML links'
     expect(html).not.toMatch(/0<!--\s*-->\s*curated products/);
   });
 
-  it('/categories links every main category and subcategory it queries', () => {
+  // UNIT ACP-INDEX (owner ruling 2026-11-19): /categories is a department
+  // index — it links the level-1 mains only; children render on the
+  // department page (pinned by UNIT AE's surface spec).
+  it('/categories links every main category it queries, and no deeper tier', () => {
     const html = rendered['/categories'];
-    const missing = missingLinks(html, ['/category/guard-beauty', '/category/guard-beauty/guard-skincare', '/category/guard-fashion']);
+    const missing = missingLinks(html, ['/category/guard-beauty', '/category/guard-fashion']);
     expect(FAIL('/categories', missing)).toBe('');
+    expect(html).not.toContain('/category/guard-beauty/guard-skincare');
   });
 
   it('/brands links every brand it queries', () => {
