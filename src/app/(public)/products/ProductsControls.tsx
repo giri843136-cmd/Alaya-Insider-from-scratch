@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import Link from 'next/link';
+import { useEffect, useState } from 'react';
 
 /**
  * P5 (owner ruling 2026-09-22): the ONLY client code left on /products.
@@ -11,7 +11,20 @@ import Link from 'next/link';
  * That keeps the catalogue grid and its count server-rendered (crawlers and
  * no-JS users see the real thing) while preserving interactive filtering.
  * Search input is debounced so typing does not spam history entries.
+ *
+ * 2026 refresh: one `FilterForm` now powers both the sticky desktop rail and
+ * the mobile filter sheet, so the two can never drift.
  */
+
+interface CurrentFilters {
+  search: string;
+  category: string;
+  brand: string;
+  minPrice: string;
+  maxPrice: string;
+  minRating: string;
+}
+
 export function SortSelect({ current }: { current: string }) {
   const router = useRouter();
   const setSort = (sort: string) => {
@@ -24,36 +37,41 @@ export function SortSelect({ current }: { current: string }) {
   };
 
   return (
-    <select
-      value={current || 'newest'}
-      onChange={e => setSort(e.target.value)}
-      aria-label="Sort products"
-      className="px-3 py-2 border border-gray-200 rounded-md text-sm text-gray-600 bg-white"
-    >
-      <option value="newest">Newest</option>
-      <option value="popular">Popular</option>
-      <option value="rating">Highest Rated</option>
-      <option value="price_asc">Price: Low to High</option>
-      <option value="price_desc">Price: High to Low</option>
-      <option value="featured">Featured</option>
-    </select>
+    <label className="relative inline-flex items-center gap-2">
+      <span className="hidden text-[11px] uppercase tracking-[0.12em] text-ink-muted/70 sm:block">Sort</span>
+      <span className="relative">
+        <select
+          value={current || 'newest'}
+          onChange={e => setSort(e.target.value)}
+          aria-label="Sort products"
+          className="h-10 appearance-none rounded-full border border-line bg-white pl-4 pr-9 text-[13px] font-medium text-ink outline-none transition hover:border-line-strong focus:border-accent"
+        >
+          <option value="newest">Newest</option>
+          <option value="popular">Popular</option>
+          <option value="rating">Highest Rated</option>
+          <option value="price_asc">Price: Low to High</option>
+          <option value="price_desc">Price: High to Low</option>
+          <option value="featured">Featured</option>
+        </select>
+        <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-ink-muted">
+          <path d="M6 9l6 6 6-6" />
+        </svg>
+      </span>
+    </label>
   );
 }
 
-interface FiltersProps {
+function FilterForm({
+  categories,
+  brands,
+  current,
+  onCommit,
+}: {
   categories: any[];
   brands: any[];
-  current: {
-    search: string;
-    category: string;
-    brand: string;
-    minPrice: string;
-    maxPrice: string;
-    minRating: string;
-  };
-}
-
-export function FiltersSidebar({ categories, brands, current }: FiltersProps) {
+  current: CurrentFilters;
+  onCommit?: () => void;
+}) {
   const router = useRouter();
 
   const pushWith = (mutate: (p: URLSearchParams) => void) => {
@@ -62,25 +80,21 @@ export function FiltersSidebar({ categories, brands, current }: FiltersProps) {
     params.delete('page');
     const qs = params.toString();
     router.push(qs ? `/products?${qs}` : '/products');
+    onCommit?.();
   };
 
-  const hasFilters = Boolean(
-    current.search || current.category || current.brand ||
-    current.minPrice || current.maxPrice || current.minRating,
-  );
-
-  const clearAll = () => router.push('/products');
+  const field =
+    'h-11 w-full rounded-xl border border-line bg-white px-3.5 text-[13px] text-ink outline-none transition placeholder:text-ink-muted/50 hover:border-line-strong focus:border-accent';
 
   return (
-    <aside className="hidden sm:block sm:static sm:bg-transparent sm:p-0 sm:w-56 flex-shrink-0">
-      {/* Search */}
-      <div className="mb-6">
-        <label htmlFor="product-search" className="text-xs font-medium text-gray-500 uppercase tracking-wider mb-2 block">Search</label>
+    <div className="space-y-7">
+      <div>
+        <label htmlFor="product-search" className="mb-2 block text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-muted/70">Search</label>
         <input
           id="product-search"
-          type="text"
+          type="search"
           defaultValue={current.search}
-          placeholder="Search products..."
+          placeholder="Search the catalogue…"
           onChange={e => {
             const value = e.target.value;
             window.clearTimeout((window as any).__p5SearchTimer);
@@ -91,13 +105,12 @@ export function FiltersSidebar({ categories, brands, current }: FiltersProps) {
               });
             }, 400);
           }}
-          className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm"
+          className={field}
         />
       </div>
 
-      {/* Category */}
-      <div className="mb-6">
-        <label htmlFor="filter-category" className="text-xs font-medium text-gray-500 uppercase tracking-wider mb-2 block">Category</label>
+      <div>
+        <label htmlFor="filter-category" className="mb-2 block text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-muted/70">Department</label>
         <select
           id="filter-category"
           value={current.category}
@@ -105,18 +118,17 @@ export function FiltersSidebar({ categories, brands, current }: FiltersProps) {
             if (e.target.value) p.set('category', e.target.value);
             else p.delete('category');
           })}
-          className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm bg-white"
+          className={field}
         >
-          <option value="">All Categories</option>
+          <option value="">All departments</option>
           {categories.filter((c: any) => !c.parent_name).map((c: any) => (
             <option key={c.slug} value={c.slug}>{c.name}</option>
           ))}
         </select>
       </div>
 
-      {/* Brand */}
-      <div className="mb-6">
-        <label htmlFor="filter-brand" className="text-xs font-medium text-gray-500 uppercase tracking-wider mb-2 block">Brand</label>
+      <div>
+        <label htmlFor="filter-brand" className="mb-2 block text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-muted/70">Brand</label>
         <select
           id="filter-brand"
           value={current.brand}
@@ -124,19 +136,18 @@ export function FiltersSidebar({ categories, brands, current }: FiltersProps) {
             if (e.target.value) p.set('brand', e.target.value);
             else p.delete('brand');
           })}
-          className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm bg-white"
+          className={field}
         >
-          <option value="">All Brands</option>
+          <option value="">All brands</option>
           {brands.map((b: any) => (
             <option key={b.id} value={b.slug}>{b.name}</option>
           ))}
         </select>
       </div>
 
-      {/* Price */}
-      <div className="mb-6">
-        <label className="text-xs font-medium text-gray-500 uppercase tracking-wider mb-2 block">Price Range</label>
-        <div className="flex gap-2">
+      <div>
+        <span className="mb-2 block text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-muted/70">Price band</span>
+        <div className="flex items-center gap-2">
           <input
             type="number"
             defaultValue={current.minPrice}
@@ -152,8 +163,9 @@ export function FiltersSidebar({ categories, brands, current }: FiltersProps) {
                 });
               }, 400);
             }}
-            className="w-1/2 px-3 py-2 border border-gray-200 rounded-md text-sm"
+            className={`${field} px-3`}
           />
+          <span aria-hidden="true" className="text-ink-muted/40">–</span>
           <input
             type="number"
             defaultValue={current.maxPrice}
@@ -169,14 +181,13 @@ export function FiltersSidebar({ categories, brands, current }: FiltersProps) {
                 });
               }, 400);
             }}
-            className="w-1/2 px-3 py-2 border border-gray-200 rounded-md text-sm"
+            className={`${field} px-3`}
           />
         </div>
       </div>
 
-      {/* Rating */}
-      <div className="mb-6">
-        <label htmlFor="filter-rating" className="text-xs font-medium text-gray-500 uppercase tracking-wider mb-2 block">Min Rating</label>
+      <div>
+        <label htmlFor="filter-rating" className="mb-2 block text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-muted/70">Rating</label>
         <select
           id="filter-rating"
           value={current.minRating}
@@ -184,21 +195,102 @@ export function FiltersSidebar({ categories, brands, current }: FiltersProps) {
             if (e.target.value) p.set('min_rating', e.target.value);
             else p.delete('min_rating');
           })}
-          className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm bg-white"
+          className={field}
         >
-          <option value="">Any</option>
-          <option value="4.5">4.5+</option>
-          <option value="4">4.0+</option>
-          <option value="3.5">3.5+</option>
-          <option value="3">3.0+</option>
+          <option value="">Any rating</option>
+          <option value="4.5">4.5 and up</option>
+          <option value="4">4.0 and up</option>
+          <option value="3.5">3.5 and up</option>
+          <option value="3">3.0 and up</option>
         </select>
       </div>
+    </div>
+  );
+}
 
-      {hasFilters && (
-        <button onClick={clearAll} className="text-sm text-gray-500 hover:text-accent underline">
-          Clear all filters
-        </button>
-      )}
+function activeCount(current: CurrentFilters): number {
+  return [current.search, current.category, current.brand, current.minPrice, current.maxPrice, current.minRating]
+    .filter(Boolean).length;
+}
+
+export function FiltersSidebar({ categories, brands, current }: { categories: any[]; brands: any[]; current: CurrentFilters }) {
+  const router = useRouter();
+  const count = activeCount(current);
+
+  return (
+    <aside className="hidden w-[248px] flex-shrink-0 lg:block">
+      <div className="sticky top-[96px] max-h-[calc(100vh-7rem)] overflow-y-auto pr-2 no-scrollbar">
+        <div className="mb-5 flex items-center justify-between">
+          <h2 className="text-[13px] font-semibold text-ink">Refine</h2>
+          {count > 0 && (
+            <button onClick={() => router.push('/products')} className="text-[11px] text-ink-muted underline underline-offset-4 transition hover:text-accent">
+              Clear all
+            </button>
+          )}
+        </div>
+        <FilterForm categories={categories} brands={brands} current={current} />
+        {count > 0 && (
+          <div className="mt-6 rounded-xl bg-paper p-3 text-[11px] text-ink-muted">
+            {count} {count === 1 ? 'filter' : 'filters'} applied
+          </div>
+        )}
+      </div>
     </aside>
+  );
+}
+
+/** Mobile sheet: same form, one tap away. */
+export function MobileFilters({ categories, brands, current }: { categories: any[]; brands: any[]; current: CurrentFilters }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const count = activeCount(current);
+
+  useEffect(() => {
+    if (!open) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = previous;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="inline-flex h-10 items-center gap-2 rounded-full border border-line bg-white px-4 text-[13px] font-medium text-ink transition hover:border-line-strong lg:hidden"
+      >
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden="true">
+          <path d="M4 6h16M7 12h10M10 18h4" />
+        </svg>
+        Filters
+        {count > 0 && <span className="flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-accent px-1 text-[10px] text-white">{count}</span>}
+      </button>
+
+      {open && (
+        <div className="fixed inset-0 z-[80] lg:hidden">
+          <button type="button" aria-label="Close filters" onClick={() => setOpen(false)} className="absolute inset-0 bg-ink/40 backdrop-blur-[2px]" />
+          <div className="absolute inset-x-0 bottom-0 max-h-[85vh] overflow-y-auto rounded-t-[24px] bg-paper p-5 pb-8 shadow-float">
+            <div className="mb-5 flex items-center justify-between">
+              <h2 className="font-display text-xl text-accent">Refine</h2>
+              <button type="button" onClick={() => setOpen(false)} aria-label="Close filters" className="flex h-9 w-9 items-center justify-center rounded-full text-ink transition hover:bg-accent/5">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+              </button>
+            </div>
+            <FilterForm categories={categories} brands={brands} current={current} onCommit={() => setOpen(false)} />
+            <div className="mt-7 flex items-center gap-3">
+              <button type="button" onClick={() => setOpen(false)} className="btn btn-primary flex-1">Show results</button>
+              {count > 0 && (
+                <button type="button" onClick={() => { router.push('/products'); setOpen(false); }} className="btn btn-outline">Clear</button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

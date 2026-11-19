@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import ProductCard from '@/components/public/ProductCard';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
-import { FiltersSidebar, SortSelect } from './ProductsControls';
+import { FiltersSidebar, MobileFilters, SortSelect } from './ProductsControls';
 import { getProductsPageData, getFilterFacets } from '@/lib/products-page-data';
 import { canonicalMeta, ogMeta } from '@/lib/seo';
 
@@ -77,75 +77,138 @@ export default async function ProductsPage({ searchParams }: Props) {
     return qs ? `/products?${qs}` : '/products';
   };
 
+  const linkWithout = (keys: string[]) => {
+    const params = new URLSearchParams();
+    const pairs: Record<string, string> = {
+      search: query.search,
+      category: query.category,
+      brand: query.brand,
+      sort: query.sort === 'newest' ? '' : query.sort,
+      min_price: query.minPrice,
+      max_price: query.maxPrice,
+      min_rating: query.minRating,
+    };
+    for (const [k, v] of Object.entries(pairs)) if (v && !keys.includes(k)) params.set(k, v);
+    const qs = params.toString();
+    return qs ? `/products?${qs}` : '/products';
+  };
+
+  const activeChips: { label: string; keys: string[] }[] = [];
+  if (query.search) activeChips.push({ label: `“${query.search}”`, keys: ['search'] });
+  if (query.category) {
+    const match = facets.categories.find((c: any) => c.slug === query.category);
+    activeChips.push({ label: match?.name || query.category, keys: ['category'] });
+  }
+  if (query.brand) {
+    const match = facets.brands.find((b: any) => b.slug === query.brand);
+    activeChips.push({ label: match?.name || query.brand, keys: ['brand'] });
+  }
+  if (query.minPrice || query.maxPrice) {
+    const label = [`${query.minPrice || '0'}`, `${query.maxPrice || '∞'}`].join(' – ');
+    activeChips.push({ label, keys: ['min_price', 'max_price'] });
+  }
+  if (query.minRating) activeChips.push({ label: `${query.minRating}★ and up`, keys: ['min_rating'] });
+
+  const currentFilters = {
+    search: query.search,
+    category: query.category,
+    brand: query.brand,
+    minPrice: query.minPrice,
+    maxPrice: query.maxPrice,
+    minRating: query.minRating,
+  };
+
   return (
-    <div className="max-w-content mx-auto px-4 sm:px-6 py-8">
+    <div className="container-page py-8 sm:py-10">
       <Breadcrumbs items={[{ label: 'Products' }]} />
 
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-8 gap-4">
+      <header className="mb-8 flex flex-col gap-5 border-b border-line pb-7 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-semibold text-accent">Products</h1>
+          <span className="section-eyebrow">The catalogue</span>
+          <h1 className="section-title">Products</h1>
           {/* THE COUNT: server data — real with JS on, off, or crawler-only. */}
-          <p className="text-sm text-gray-500 mt-1">{total} curated products</p>
+          <p className="mt-2 text-sm text-ink-muted">{total} curated products</p>
         </div>
+        <div className="hidden items-center gap-2 lg:flex">
+          <SortSelect current={query.sort} />
+        </div>
+      </header>
 
-        <SortSelect current={query.sort} />
-      </div>
-
-      <div className="flex gap-8">
+      <div className="flex gap-10">
         <FiltersSidebar
           categories={facets.categories}
           brands={facets.brands}
-          current={{
-            search: query.search,
-            category: query.category,
-            brand: query.brand,
-            minPrice: query.minPrice,
-            maxPrice: query.maxPrice,
-            minRating: query.minRating,
-          }}
+          current={currentFilters}
         />
 
         {/* Product Grid — server-rendered: every card is a real link in the
             server HTML a crawler fetches. */}
-        <div className="flex-1">
+        <div className="min-w-0 flex-1">
+          {/* Mobile toolbar */}
+          <div className="mb-5 flex items-center justify-between gap-3 lg:hidden">
+            <MobileFilters categories={facets.categories} brands={facets.brands} current={currentFilters} />
+            <SortSelect current={query.sort} />
+          </div>
+
+          {activeChips.length > 0 && (
+            <div className="mb-6 flex flex-wrap items-center gap-2">
+              {activeChips.map((chip) => (
+                <Link
+                  key={chip.keys.join('-')}
+                  href={linkWithout(chip.keys)}
+                  className="group inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-white px-3 text-[11.5px] text-ink-muted transition hover:border-line-strong hover:text-accent"
+                >
+                  {chip.label}
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                </Link>
+              ))}
+              <Link href="/products" className="ml-1 text-[11.5px] text-ink-muted underline underline-offset-4 transition hover:text-accent">
+                Clear all
+              </Link>
+            </div>
+          )}
+
           {data.products.length === 0 ? (
-            <div className="text-center py-20">
-              <p className="text-gray-500 mb-2">No products found</p>
-              <p className="text-sm text-gray-400 mb-4">Try adjusting your filters or search terms</p>
+            <div className="rounded-[24px] border border-line bg-paper px-6 py-20 text-center">
+              <span aria-hidden="true" className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-line bg-white text-ink-muted">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+              </span>
+              <p className="mt-4 font-display text-xl text-accent">No products found</p>
+              <p className="mt-2 text-sm text-ink-muted">Try a broader search or remove a filter.</p>
               {hasFilters && (
-                <Link href="/products" className="text-sm text-accent underline">Clear filters</Link>
+                <Link href="/products" className="btn btn-primary mt-6">Clear filters</Link>
               )}
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3 xl:gap-6">
                 {data.products.map((p: any) => (
                   <ProductCard key={p.slug} product={p} />
                 ))}
               </div>
 
               {data.pagination.totalPages > 1 && (
-                <div className="flex items-center justify-center gap-2 mt-12">
+                <nav aria-label="Pagination" className="mt-12 flex items-center justify-center gap-3">
                   {data.pagination.page > 1 ? (
-                    <Link href={pageLink(data.pagination.page - 1)}
-                      className="px-3 py-2 border border-gray-200 rounded-md text-sm hover:border-gray-300">
+                    <Link href={pageLink(data.pagination.page - 1)} className="btn btn-outline btn-sm">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7" /></svg>
                       Previous
                     </Link>
                   ) : (
-                    <span className="px-3 py-2 border border-gray-200 rounded-md text-sm opacity-30">Previous</span>
+                    <span className="btn btn-outline btn-sm pointer-events-none opacity-40">Previous</span>
                   )}
-                  <span className="text-sm text-gray-500 px-3">
+                  <span className="px-2 text-[12px] text-ink-muted">
                     Page {data.pagination.page} of {data.pagination.totalPages}
                   </span>
                   {data.pagination.page < data.pagination.totalPages ? (
-                    <Link href={pageLink(data.pagination.page + 1)}
-                      className="px-3 py-2 border border-gray-200 rounded-md text-sm hover:border-gray-300">
+                    <Link href={pageLink(data.pagination.page + 1)} className="btn btn-primary btn-sm">
                       Next
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7" /></svg>
                     </Link>
                   ) : (
-                    <span className="px-3 py-2 border border-gray-200 rounded-md text-sm opacity-30">Next</span>
+                    <span className="btn btn-primary btn-sm pointer-events-none opacity-40">Next</span>
                   )}
-                </div>
+                </nav>
               )}
             </>
           )}

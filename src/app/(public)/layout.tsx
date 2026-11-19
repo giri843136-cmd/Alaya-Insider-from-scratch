@@ -11,15 +11,17 @@ import { getPromotedNavCategories } from '@/lib/category-promotion';
 export const dynamic = 'force-dynamic';
 
 export default async function PublicLayout({ children }: { children: React.ReactNode }) {
-  // UNIT W (2026-09-28): nav links come from the DB (featured ∩ promotable),
-  // not hard-coded legacy slugs — after the 15-main reconciliation the old
-  // hard-coded slugs are demoted children and would render an empty nav.
+  // UNIT W (owner ruling, 2026-09-28): nav links come from the DB (featured ∩
+  // promotable), not hard-coded legacy slugs — after the 15-main
+  // reconciliation the old hard-coded slugs are demoted children and would
+  // render an empty nav.
   const navCategories = getPromotedNavCategories();
   return (
-    <>
+    <div id="top">
+      <a href="#main" className="skip-link">Skip to content</a>
       <Header navCategories={navCategories} />
-      <main className="min-h-[60vh]">{children}</main>
+      <main id="main" className="min-h-[60vh]">{children}</main>
       <Footer navCategories={navCategories} />
-    </>
+    </div>
   );
 }

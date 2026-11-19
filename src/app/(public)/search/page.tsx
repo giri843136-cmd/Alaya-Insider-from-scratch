@@ -1,13 +1,14 @@
 'use client';
 
 import { Suspense, useState, useEffect } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
 import ProductCard from '@/components/public/ProductCard';
 
 function SearchContent() {
   const searchParams = useSearchParams();
+  const router = useRouter();
   const initialQ = searchParams.get('q') || '';
   const [query, setQuery] = useState(initialQ);
   const [results, setResults] = useState<any>(null);
@@ -23,62 +24,115 @@ function SearchContent() {
         .then(r => r.json())
         .then(d => { setResults(d); setLoading(false); })
         .catch(() => setLoading(false));
-    }, 0);
+    }, 220);
     return () => clearTimeout(t);
   }, [query]);
 
+  const products = results?.products ?? [];
+  const articles = results?.articles ?? [];
+  const categories = results?.categories ?? [];
+  const hasResults = products.length > 0 || articles.length > 0 || categories.length > 0;
+
   return (
-    <div className="max-w-content mx-auto px-4 sm:px-6 py-8">
+    <div className="container-page py-8 sm:py-10">
       <Breadcrumbs items={[{ label: 'Search' }]} />
-      <h1 className="text-2xl font-semibold text-accent mb-6">Search</h1>
 
-      <input type="text" value={query} onChange={e => setQuery(e.target.value)}
-        placeholder="Search products, guides, categories..." autoFocus
-        className="w-full max-w-lg px-4 py-3 border border-gray-200 rounded-md text-base focus:outline-none focus:border-accent mb-8" />
+      <header className="mb-8 max-w-2xl">
+        <span className="section-eyebrow">Find anything</span>
+        <h1 className="section-title">Search</h1>
+        <p className="section-subtitle">Products, brands, departments and buying guides.</p>
+      </header>
 
-      {loading && <p className="text-gray-500">Searching...</p>}
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (query.trim().length >= 2) router.push(`/search?q=${encodeURIComponent(query.trim())}`);
+        }}
+        className="mb-10 flex items-center gap-2 rounded-full border border-line bg-white px-5 focus-within:border-accent"
+      >
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" className="text-ink-muted" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" />
+        </svg>
+        <input
+          type="search"
+          value={query}
+          onChange={e => {
+            setQuery(e.target.value);
+            if (e.target.value.length < 2) setResults(null);
+          }}
+          placeholder="Search products, guides, categories…"
+          aria-label="Search"
+          autoFocus
+          className="h-14 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-muted/60"
+        />
+        <button type="submit" className="btn btn-primary btn-sm">Search</button>
+      </form>
 
-      {results && !loading && (
+      {query.length > 0 && query.length < 2 && (
+        <p className="text-sm text-ink-muted">Type at least two characters to search.</p>
+      )}
+
+      {loading && (
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4" aria-hidden="true">
+          {[0, 1, 2, 3].map((i) => <div key={i} className="skeleton aspect-[4/3] w-full rounded-[18px]" />)}
+        </div>
+      )}
+
+      {!loading && results && (
         <div>
-          {results.products?.length > 0 && (
-            <div className="mb-12">
-              <h2 className="text-lg font-semibold text-accent mb-4">Products</h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-                {results.products.map((p: any) => (
-                  <ProductCard key={p.id} product={p} />
+          {products.length > 0 && (
+            <section className="mb-14">
+              <div className="mb-5 flex items-end justify-between">
+                <h2 className="font-display text-2xl tracking-[-0.015em] text-accent">Products</h2>
+                <p className="text-[11.5px] text-ink-muted/70">{products.length} {products.length === 1 ? 'match' : 'matches'}</p>
+              </div>
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
+                {products.map((p: any) => (
+                  <ProductCard key={p.id ?? p.slug} product={p} />
                 ))}
               </div>
-            </div>
+            </section>
           )}
-          {results.articles?.length > 0 && (
-            <div className="mb-12">
-              <h2 className="text-lg font-semibold text-accent mb-4">Articles</h2>
-              {results.articles.map((a: any) => (
-                <Link key={a.id} href={`/journal/${a.slug}`} className="block py-3 border-b border-gray-100 hover:bg-gray-50 px-2 rounded">
-                  <h3 className="text-sm font-medium text-gray-800">{a.title}</h3>
-                  {a.excerpt && <p className="text-sm text-gray-500 mt-1 line-clamp-1">{a.excerpt}</p>}
-                </Link>
-              ))}
-            </div>
-          )}
-          {results.categories?.length > 0 && (
-            <div className="mb-12">
-              <h2 className="text-lg font-semibold text-accent mb-4">Categories</h2>
+
+          {categories.length > 0 && (
+            <section className="mb-14">
+              <h2 className="mb-4 font-display text-2xl tracking-[-0.015em] text-accent">Departments</h2>
               <div className="flex flex-wrap gap-2">
-                {results.categories.map((c: any) => (
-                  <Link key={c.id} href={`/category/${c.slug}`}
-                    className="px-4 py-2 border border-gray-100 rounded-md text-sm text-gray-600 hover:border-accent hover:text-accent">
-                    {c.name}
+                {categories.map((c: any) => (
+                  <Link key={c.id ?? c.slug} href={`/category/${c.slug}`} className="chip">{c.name}</Link>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {articles.length > 0 && (
+            <section className="mb-14">
+              <h2 className="mb-4 font-display text-2xl tracking-[-0.015em] text-accent">Guides</h2>
+              <div className="divide-y divide-line border-y border-line">
+                {articles.map((a: any) => (
+                  <Link key={a.id ?? a.slug} href={`/journal/${a.slug}`} className="group flex items-center gap-4 px-2 py-4 transition hover:bg-paper">
+                    <span className="h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-ivory">
+                      {a.featured_image && <img src={a.featured_image} alt="" className="h-full w-full object-cover" loading="lazy" />}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium text-ink group-hover:text-accent">{a.title}</span>
+                      {a.excerpt && <span className="mt-0.5 block truncate text-[12px] text-ink-muted">{a.excerpt}</span>}
+                    </span>
+                    <span aria-hidden="true" className="text-ink-muted/50 transition group-hover:translate-x-0.5 group-hover:text-accent">→</span>
                   </Link>
                 ))}
               </div>
-            </div>
+            </section>
           )}
-          {!results.products?.length && !results.articles?.length && !results.categories?.length && query.length >= 2 && (
-            <div className="text-center py-12">
-              <p className="text-gray-500 mb-2">No results found for &ldquo;{query}&rdquo;</p>
-              <p className="text-sm text-gray-400">Try different keywords or browse our categories</p>
-              <Link href="/categories" className="text-sm text-accent underline mt-4 inline-block">Browse Categories</Link>
+
+          {!hasResults && query.length >= 2 && (
+            <div className="rounded-[24px] border border-line bg-paper px-6 py-20 text-center">
+              <p className="font-display text-xl text-accent">No results for “{query}”</p>
+              <p className="mt-2 text-sm text-ink-muted">Try different keywords, or browse the departments.</p>
+              <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+                <Link href="/products" className="btn btn-primary">Browse products</Link>
+                <Link href="/categories" className="btn btn-outline">All departments</Link>
+              </div>
             </div>
           )}
         </div>
@@ -89,7 +143,7 @@ function SearchContent() {
 
 export default function SearchPage() {
   return (
-    <Suspense fallback={<div className="max-w-content mx-auto px-4 py-8"><p className="text-gray-400">Loading search...</p></div>}>
+    <Suspense fallback={<div className="container-page py-10"><div className="skeleton h-40 w-full rounded-[20px]" /></div>}>
       <SearchContent />
     </Suspense>
   );

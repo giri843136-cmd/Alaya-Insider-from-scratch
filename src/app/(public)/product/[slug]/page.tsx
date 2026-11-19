@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { headers } from 'next/headers';
 import { canonicalMeta, ogMeta, stripTitleClaims, hasJudgmentBasis, hasComparativeBasis, hasArticleTestBasis, yearTitleIsRefreshed, safeProductDescription } from '@/lib/seo';
@@ -119,61 +120,104 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const data = await getProduct(slug);
   if (!data) notFound();
   const { product, related, geo } = data;
+  void geo;
   const isAvailable = product.status === 'published';
   // UNIT R: the visible strings pass the SAME shared display gate as the head
   // (one decision for every emitted product description). An emptied field
   // renders nothing — the unspecified state, exactly as the article path does.
   const safeDescription = safeProductDescription(product);
   const disclosure = (() => { const db = getDb(); return (db.prepare("SELECT value FROM site_settings WHERE key = 'affiliate_disclosure'").get() as any)?.value || ''; })();
+  const specificationEntries: Array<[string, string]> = product.specifications && typeof product.specifications === 'object' && !Array.isArray(product.specifications)
+    ? Object.entries(product.specifications).filter(([, value]) => value !== null && value !== undefined && String(value).trim() !== '').map(([key, value]) => [key, String(value)])
+    : [];
 
   return (
-    <div className="max-w-content mx-auto px-4 sm:px-6 py-8">
+    <div className="container-page py-6 sm:py-10">
       <Breadcrumbs items={[
         { label: 'Products', href: '/products' },
         ...(product.category_name ? [{ label: product.category_name, href: `/category/${product.category_slug}` }] : []),
         { label: product.name },
       ]} />
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 mb-12">
-        {/* Image */}
-        <div className="aspect-square bg-ivory rounded-xl overflow-hidden">
-          {product.primary_image ? (
-            <img src={product.primary_image} alt={product.image_alt || product.name} className="w-full h-full object-cover" />
-          ) : (
-            <div className="w-full h-full flex items-center justify-center text-gray-200">
-              <svg className="w-20 h-20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
-            </div>
-          )}
+      <div className="grid grid-cols-1 gap-10 lg:grid-cols-[1.02fr_0.98fr] lg:gap-14">
+        {/* Media — sticky while the details scroll on desktop. */}
+        <div className="lg:sticky lg:top-[96px] lg:self-start">
+          <div className="group relative overflow-hidden rounded-[26px] border border-line bg-ivory">
+            {product.primary_image ? (
+              <div className="aspect-[16/11]">
+                <img
+                  src={product.primary_image}
+                  alt={product.image_alt || product.name}
+                  className="h-full w-full object-cover transition-transform duration-700 ease-out-expo group-hover:scale-[1.03]"
+                />
+              </div>
+            ) : (
+              <div className="flex aspect-[16/11] w-full items-center justify-center text-line-strong">
+                <svg className="h-20 w-20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+              </div>
+            )}
+            {product.is_editors_pick && (
+              <span className="absolute left-4 top-4 rounded-full bg-white/90 px-3 py-1.5 text-[9.5px] font-semibold uppercase tracking-[0.12em] text-accent backdrop-blur">Editor&apos;s Pick</span>
+            )}
+            {!product.is_editors_pick && product.is_trending && (
+              <span className="absolute left-4 top-4 rounded-full bg-white/90 px-3 py-1.5 text-[9.5px] font-semibold uppercase tracking-[0.12em] text-accent backdrop-blur">Trending</span>
+            )}
+          </div>
+          <p className="mt-3 text-center text-[11px] text-ink-muted/60">
+            Listing images and availability are shown on Amazon, where the product is sold.
+          </p>
         </div>
 
         {/* Details */}
-        <div>
-          {product.brand_name && <p className="text-xs font-medium text-warm uppercase tracking-wider mb-2">{product.brand_name}</p>}
-          <h1 className="text-2xl sm:text-3xl font-semibold text-accent mb-3">{product.name}</h1>
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            {product.brand_name && <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-warm">{product.brand_name}</p>}
+            {product.brand_name && product.category_name && <span aria-hidden="true" className="h-1 w-1 rounded-full bg-line-strong" />}
+            {product.category_name && (
+              <Link href={`/category/${product.category_slug}`} className="text-[11px] uppercase tracking-[0.1em] text-ink-muted/70 transition hover:text-accent">
+                {product.category_name}
+              </Link>
+            )}
+          </div>
+
+          <h1 className="mt-3 text-h1 text-accent">{product.name}</h1>
 
           {!isAvailable && (
-            <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 mb-6">
-              <p className="text-sm text-amber-800 font-medium">Currently unavailable</p>
-              <p className="text-sm text-amber-600 mt-1">Check back later or view similar products below.</p>
+            <div className="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-4">
+              <p className="text-sm font-medium text-amber-800">Currently unavailable</p>
+              <p className="mt-1 text-sm text-amber-600">Check back later or view similar products below.</p>
             </div>
           )}
 
-          {safeDescription.description && <p className="text-gray-600 leading-relaxed mb-6">{safeDescription.description}</p>}
+          {safeDescription.description && (
+            <p className="mt-4 text-[15px] leading-relaxed text-ink-muted">{safeDescription.description}</p>
+          )}
 
           {safeDescription.whyWeRecommend && (
-            <div className="bg-ivory rounded-lg p-5 mb-6">
-              <h2 className="text-sm font-semibold text-accent mb-2">Why We Recommend It</h2>
-              <p className="text-sm text-gray-600 leading-relaxed">{safeDescription.whyWeRecommend}</p>
+            <div className="mt-6 rounded-[16px] border border-line/80 bg-paper p-5">
+              <h2 className="text-[10px] font-semibold uppercase tracking-[0.16em] text-warm">Why we recommend it</h2>
+              <p className="mt-2 text-[13.5px] leading-relaxed text-ink-muted">{safeDescription.whyWeRecommend}</p>
             </div>
           )}
 
           {product.best_for && (
-            <div className="mb-5"><h3 className="text-sm font-semibold text-accent mb-1">Best For</h3><p className="text-sm text-gray-600">{product.best_for}</p></div>
+            <div className="mt-6">
+              <h3 className="text-[10px] font-semibold uppercase tracking-[0.16em] text-warm">Best for</h3>
+              <p className="mt-1.5 text-[13.5px] text-ink-muted">{product.best_for}</p>
+            </div>
           )}
 
           {product.benefits.length > 0 && (
-            <div className="mb-6"><h3 className="text-sm font-semibold text-accent mb-2">Key Benefits</h3>
-              <ul className="space-y-1">{product.benefits.map((b: string, i: number) => <li key={i} className="flex items-start gap-2 text-sm text-gray-600"><span className="text-sage mt-0.5">✓</span> {b}</li>)}</ul>
+            <div className="mt-6">
+              <h3 className="text-[10px] font-semibold uppercase tracking-[0.16em] text-warm">Key benefits</h3>
+              <ul className="mt-2.5 grid gap-2 sm:grid-cols-2">
+                {product.benefits.map((b: string, i: number) => (
+                  <li key={i} className="flex items-start gap-2 text-[13px] leading-snug text-ink-muted">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="mt-0.5 shrink-0 text-sage" aria-hidden="true"><path d="M20 6L9 17l-5-5" /></svg>
+                    {b}
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
 
@@ -181,64 +225,131 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               the raw DB row (current_price, rating, review_count, …) must never
               be serialized into the RSC flight payload (TASK 4). */}
           {isAvailable && (
-            <ProductCTA product={{
-              id: product.id,
-              india_active: product.india_active,
-              global_active: product.global_active,
-              india_affiliate_url: product.india_affiliate_url,
-              us_affiliate_url: product.us_affiliate_url,
-              global_affiliate_url: product.global_affiliate_url,
-              amazon_in_url: product.amazon_in_url,
-              amazon_us_url: product.amazon_us_url,
-              amazon_url: product.amazon_url,
-              live_store: product.live_store,
-            }} />
+            <div className="mt-8 overflow-hidden rounded-[20px] border border-line bg-white">
+              <div className="p-4 sm:p-5">
+                <ProductCTA product={{
+                  id: product.id,
+                  india_active: product.india_active,
+                  global_active: product.global_active,
+                  india_affiliate_url: product.india_affiliate_url,
+                  us_affiliate_url: product.us_affiliate_url,
+                  global_affiliate_url: product.global_affiliate_url,
+                  amazon_in_url: product.amazon_in_url,
+                  amazon_us_url: product.amazon_us_url,
+                  amazon_url: product.amazon_url,
+                  live_store: product.live_store,
+                }} compact />
+                <PaidLinkTag className="mt-1" />
+              </div>
+            </div>
           )}
-          <PaidLinkTag className="mt-1" />
+
+          <ul className="mt-6 grid grid-cols-1 gap-2 text-[11.5px] text-ink-muted/80 sm:grid-cols-3">
+            <li className="flex items-center gap-2">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" className="text-sage" aria-hidden="true"><path d="M20.6 13.4L11 3.8H4v7l9.6 9.6a2 2 0 002.8 0l4.2-4.2a2 2 0 000-2.8zM7.5 7.5h.01" /></svg>
+              Direct Amazon listing
+            </li>
+            <li className="flex items-center gap-2">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" className="text-sage" aria-hidden="true"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6" /></svg>
+              Price shown on Amazon
+            </li>
+            <li className="flex items-center gap-2">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" className="text-sage" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>
+              Disclosure beside every link
+            </li>
+          </ul>
         </div>
       </div>
 
       {/* Pros / Cons */}
       {(product.pros.length > 0 || product.cons.length > 0) && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-14">
+        <div className="mt-14 grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-6">
           {product.pros.length > 0 && (
-            <div className="bg-sage/5 rounded-lg p-6 border border-sage/10">
-              <h3 className="text-sm font-semibold text-sage mb-3">What We Like</h3>
-              <ul className="space-y-2">{product.pros.map((p: string, i: number) => <li key={i} className="flex items-start gap-2 text-sm text-gray-600"><span className="text-sage mt-0.5">+</span> {p}</li>)}</ul>
+            <div className="rounded-[20px] border border-sage/15 bg-sage/[0.04] p-6 sm:p-7">
+              <h3 className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-sage">
+                <span aria-hidden="true" className="flex h-6 w-6 items-center justify-center rounded-full bg-sage/10">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5" /></svg>
+                </span>
+                What we like
+              </h3>
+              <ul className="mt-4 space-y-2.5">
+                {product.pros.map((p: string, i: number) => (
+                  <li key={i} className="flex items-start gap-2.5 text-[13.5px] leading-relaxed text-ink-muted">
+                    <span aria-hidden="true" className="mt-[9px] h-1 w-1 shrink-0 rounded-full bg-sage" />{p}
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
           {product.cons.length > 0 && (
-            <div className="bg-red-50/50 rounded-lg p-6 border border-red-100/50">
-              <h3 className="text-sm font-semibold text-red-700/70 mb-3">What to Know</h3>
-              <ul className="space-y-2">{product.cons.map((c: string, i: number) => <li key={i} className="flex items-start gap-2 text-sm text-gray-600"><span className="text-red-400 mt-0.5">−</span> {c}</li>)}</ul>
+            <div className="rounded-[20px] border border-red-100 bg-red-50/40 p-6 sm:p-7">
+              <h3 className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-red-700/70">
+                <span aria-hidden="true" className="flex h-6 w-6 items-center justify-center rounded-full bg-red-100/60 text-red-500">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round"><path d="M12 8v5M12 17h.01" /></svg>
+                </span>
+                What to know
+              </h3>
+              <ul className="mt-4 space-y-2.5">
+                {product.cons.map((c: string, i: number) => (
+                  <li key={i} className="flex items-start gap-2.5 text-[13.5px] leading-relaxed text-ink-muted">
+                    <span aria-hidden="true" className="mt-[9px] h-1 w-1 shrink-0 rounded-full bg-red-300" />{c}
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
         </div>
       )}
 
+      {/* At a glance */}
+      {specificationEntries.length > 0 && (
+        <section className="mt-14 max-w-narrow">
+          <h2 className="text-h2 text-accent">At a glance</h2>
+          <dl className="mt-5 divide-y divide-line rounded-[20px] border border-line bg-white">
+            {specificationEntries.map(([key, value]) => (
+              <div key={key} className="grid grid-cols-1 gap-1 px-5 py-3.5 sm:grid-cols-[180px_1fr] sm:gap-4">
+                <dt className="text-[11px] uppercase tracking-[0.1em] text-ink-muted/70">{key}</dt>
+                <dd className="text-[13.5px] text-ink">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
+
       {product.buying_advice && (
-        <div className="bg-ivory rounded-lg p-6 mb-14 max-w-narrow">
-          <h2 className="text-base font-semibold text-accent mb-2">Buying Advice</h2>
-          <p className="text-sm text-gray-600 leading-relaxed">{product.buying_advice}</p>
-        </div>
+        <section className="mt-14 max-w-narrow rounded-[20px] bg-ivory p-6 sm:p-8">
+          <h2 className="text-h2 text-accent">Buying advice</h2>
+          <p className="mt-3 text-[14px] leading-relaxed text-ink-muted">{product.buying_advice}</p>
+        </section>
       )}
 
       {related.length > 0 && (
-        <div className="mb-14">
-          <h2 className="text-lg font-semibold text-accent mb-6">You May Also Like</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <section className="mt-16">
+          <div className="mb-7 flex items-end justify-between gap-4">
+            <div>
+              <span className="section-eyebrow">Keep looking</span>
+              <h2 className="section-title">You may also like</h2>
+            </div>
+            <Link href="/products" className="link-arrow hidden pb-1 sm:inline-flex">
+              All products
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7" /></svg>
+            </Link>
+          </div>
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
             {related.map((p: any) => <ProductCard key={p.id} product={p} />)}
           </div>
-        </div>
+        </section>
       )}
 
       {disclosure && (
-        <div className="bg-gray-50 rounded-lg p-4 mb-8">
-          <p className="text-xs text-gray-400">{disclosure}</p>
+        <div className="mt-12 rounded-[16px] border border-line/70 bg-paper p-5">
+          <p className="text-[12px] leading-relaxed text-ink-muted/80">{disclosure}</p>
         </div>
       )}
 
-      <NewsletterBox source="product_page" compact />
+      <div className="mt-10 border-t border-line pt-4">
+        <NewsletterBox source="product_page" compact />
+      </div>
 
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(buildProductSchema(product)) }} />
     </div>

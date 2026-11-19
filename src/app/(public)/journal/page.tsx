@@ -4,14 +4,24 @@ import getDb from '@/lib/db';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
 import NewsletterBox from '@/components/public/NewsletterBox';
 
-export const revalidate = 120; // Cache journal listing 2 minutes
+// Query-aware (topic filter) → rendered per request, like the rest of the
+// storefront. Canonical stays path-only (query variants are crawl variants).
+export const dynamic = 'force-dynamic';
 import { canonicalMeta, ogMeta, stripTitleClaims, hasArticleTestBasis, hasComparativeBasis, yearTitleIsRefreshed } from '@/lib/seo';
 
 export const metadata = { title: 'Journal — Alaya Insider', description: 'Buying guides, reviews, and product recommendations.', ...canonicalMeta('/journal'), ...ogMeta({ path: '/journal', title: 'Journal — Alaya Insider', description: 'Buying guides, reviews, and product recommendations.', allowSiteDefault: true }) };
 
-export default function JournalPage() {
+interface Props {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}
+
+export default async function JournalPage(props: Props) {
   ensureDbReady();
   const db = getDb();
+  // Props may be absent when the suite renders the page directly (the guard's
+  // render() calls the component with no arguments) — treat it as no filters.
+  const sp = (await (props ?? ({} as Props)).searchParams) ?? {};
+  const activeCategory = Array.isArray(sp.category) ? sp.category[0] : (sp.category || '');
 
   const articles = db.prepare(`
     SELECT a.*, ac.name as category_name, ac.slug as category_slug,
@@ -20,22 +30,26 @@ export default function JournalPage() {
     LEFT JOIN article_categories ac ON a.category_id = ac.id
     LEFT JOIN users u ON a.author_id = u.id
     WHERE a.status = 'published' AND a.deleted_at IS NULL
+      AND (? = '' OR ac.slug = ?)
     ORDER BY a.published_at DESC
-  `).all() as any[];
+  `).all(activeCategory, activeCategory) as any[];
 
   const categories = db.prepare('SELECT * FROM article_categories ORDER BY name').all() as any[];
 
   return (
-    <div className="max-w-content mx-auto px-4 sm:px-6 py-8">
+    <div className="container-page py-8 sm:py-10">
       <Breadcrumbs items={[{ label: 'Journal' }]} />
-      <h1 className="text-2xl sm:text-3xl font-semibold text-accent mb-2">The Journal</h1>
-      <p className="text-gray-500 mb-8">Guides, reviews, and inspiration to help you choose well.</p>
+      <header className="mb-8 max-w-2xl border-b border-line pb-8">
+        <span className="section-eyebrow">The Journal</span>
+        <h1 className="section-title">Guides &amp; notes</h1>
+        <p className="section-subtitle">Buying guides and considered notes to help you choose well.</p>
+      </header>
 
       {categories.length > 0 && (
-        <div className="flex flex-wrap gap-2 mb-8">
+        <div className="mb-9 flex flex-wrap gap-2">
+          <Link href="/journal" className="chip" data-active={activeCategory === ''}>All topics</Link>
           {categories.map((c: any) => (
-            <Link key={c.id} href={`/journal?category=${c.slug}`}
-              className="text-xs px-3 py-1.5 bg-gray-50 border border-gray-100 rounded-full text-gray-600 hover:border-accent hover:text-accent transition-colors">
+            <Link key={c.id} href={`/journal?category=${c.slug}`} className="chip" data-active={activeCategory === c.slug}>
               {c.name}
             </Link>
           ))}
@@ -43,22 +57,31 @@ export default function JournalPage() {
       )}
 
       {articles.length === 0 ? (
-        <p className="text-gray-500 py-10 text-center">No articles published yet.</p>
+        <div className="rounded-[24px] border border-line bg-paper px-6 py-20 text-center">
+          <p className="font-display text-xl text-accent">No guides here yet</p>
+          <p className="mt-2 text-sm text-ink-muted">
+            {activeCategory ? 'Nothing published in this topic so far — try another topic.' : 'Check back soon for the first guides.'}
+          </p>
+          {activeCategory && <Link href="/journal" className="btn btn-outline mt-6">All topics</Link>}
+        </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
+        <div className="grid grid-cols-1 gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
           {articles.map((a: any) => (
             <Link key={a.id} href={`/journal/${a.slug}`} className="group block">
-              <div className="aspect-[16/9] bg-gray-100 rounded-lg mb-4 overflow-hidden">
+              <div className="media-zoom aspect-[16/10] overflow-hidden rounded-[18px] bg-ivory">
                 {a.featured_image && (
-                  <img src={a.featured_image} alt={a.title} className="w-full h-full object-cover" loading="lazy" />
+                  <img src={a.featured_image} alt={a.title} className="h-full w-full object-cover" loading="lazy" />
                 )}
               </div>
-              {a.category_name && (
-                <p className="text-[11px] font-medium text-gray-400 uppercase tracking-wider mb-1">{a.category_name}</p>
-              )}
+              <div className="mt-4 flex items-center gap-2">
+                {a.category_name && (
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-warm">{a.category_name}</p>
+                )}
+                {a.reading_time > 0 && <p className="text-[10.5px] text-ink-muted/70">· {a.reading_time} min read</p>}
+              </div>
               {/* UNIT V1: card titles pass the SAME title gate as the detail
                   pages — one decision for every emitted title. */}
-              <h2 className="text-base font-medium text-gray-800 group-hover:text-accent transition-colors line-clamp-2 mb-2">
+              <h2 className="mt-2 line-clamp-2 font-display text-[21px] leading-snug tracking-[-0.01em] text-ink transition-colors group-hover:text-accent">
                 {stripTitleClaims(a.title || '', {
                   judgmentBasis: hasArticleTestBasis(a),
                   testBasis: hasArticleTestBasis(a),
@@ -66,18 +89,18 @@ export default function JournalPage() {
                   editorialRefresh: yearTitleIsRefreshed(a.title || '', a.updated_at),
                 }).title}
               </h2>
-              {a.subtitle && <p className="text-sm text-gray-500 line-clamp-2 mb-2">{a.subtitle}</p>}
-              <div className="flex items-center gap-3 text-xs text-gray-400">
+              {a.subtitle && <p className="mt-2 line-clamp-2 text-[13px] leading-relaxed text-ink-muted">{a.subtitle}</p>}
+              <div className="mt-3 flex items-center gap-3 text-[11px] text-ink-muted/70">
                 {a.author_name && <span>{a.author_name}</span>}
-                {a.reading_time > 0 && <span>{a.reading_time} min read</span>}
+                <span className="link-arrow text-[11px] text-ink-muted group-hover:text-accent">Read <span aria-hidden="true">→</span></span>
               </div>
             </Link>
           ))}
         </div>
       )}
 
-      <div className="mt-16">
-        <NewsletterBox source="journal" />
+      <div className="mt-16 border-t border-line pt-4">
+        <NewsletterBox source="journal" compact />
       </div>
     </div>
   );

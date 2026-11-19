@@ -11,26 +11,55 @@ export const metadata = { title: 'Collections — Alaya Insider', ...canonicalMe
 export default function CollectionsPage() {
   ensureDbReady();
   const collections = getDb().prepare(`
-    SELECT c.*, (SELECT COUNT(*) FROM collection_products cp WHERE cp.collection_id = c.id) as product_count
+    SELECT c.*, (SELECT COUNT(*) FROM collection_products cp WHERE cp.collection_id = c.id) as product_count,
+      (SELECT p.primary_image FROM collection_products cp JOIN products p ON p.id = cp.product_id
+        WHERE cp.collection_id = c.id AND p.status = 'published' AND p.deleted_at IS NULL
+        ORDER BY cp.sort_order LIMIT 1) as cover_fallback
     FROM collections c WHERE c.is_active = 1 ORDER BY c.sort_order
   `).all() as any[];
 
   return (
-    <div className="max-w-content mx-auto px-4 sm:px-6 py-8">
+    <div className="container-page py-8 sm:py-10">
       <Breadcrumbs items={[{ label: 'Collections' }]} />
-      <h1 className="text-2xl sm:text-3xl font-semibold text-accent mb-2">Collections</h1>
-      <p className="text-gray-500 mb-8">Curated product selections for every need.</p>
+      <header className="mb-10 max-w-2xl border-b border-line pb-8">
+        <span className="section-eyebrow">Assembled by our editors</span>
+        <h1 className="section-title">Collections</h1>
+        <p className="section-subtitle">Curated product selections for every need — grouped so you can shop a whole idea at once.</p>
+      </header>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-        {collections.map(c => (
-          <Link key={c.id} href={`/collections/${c.slug}`}
-            className="group border border-gray-100 rounded-lg p-6 hover:border-gray-200 hover:shadow-sm transition-all">
-            <h2 className="text-lg font-semibold text-accent group-hover:underline">{c.name}</h2>
-            {c.description && <p className="text-sm text-gray-500 mt-2 line-clamp-3">{c.description}</p>}
-            <p className="text-xs text-gray-400 mt-3">{c.product_count} products</p>
-          </Link>
-        ))}
-      </div>
+      {collections.length === 0 ? (
+        <div className="rounded-[24px] border border-line bg-paper px-6 py-20 text-center">
+          <p className="font-display text-xl text-accent">Collections are being assembled</p>
+          <p className="mt-2 text-sm text-ink-muted">Check back soon, or browse the full catalogue.</p>
+          <Link href="/products" className="btn btn-primary mt-6">Browse products</Link>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          {collections.map(c => (
+            <Link key={c.id} href={`/collections/${c.slug}`}
+              className="group flex h-full flex-col overflow-hidden rounded-[20px] border border-line bg-white transition-all duration-500 ease-out-expo hover:-translate-y-1 hover:border-line-strong hover:shadow-lift">
+              <div className="media-zoom aspect-[16/10] bg-ivory">
+                {c.cover_image || c.cover_fallback ? (
+                  <img src={c.cover_image || c.cover_fallback} alt={c.name} className="h-full w-full object-cover" loading="lazy" />
+                ) : (
+                  <div className="flex h-full w-full items-end justify-between p-5">
+                    <span aria-hidden="true" className="font-display text-4xl text-warm/25">A</span>
+                    <span aria-hidden="true" className="h-px w-16 bg-line-strong" />
+                  </div>
+                )}
+              </div>
+              <div className="flex flex-1 flex-col p-5">
+                <h2 className="font-display text-xl leading-snug tracking-[-0.01em] text-accent transition-colors group-hover:text-plum">{c.name}</h2>
+                {c.description && <p className="mt-2 line-clamp-3 text-[12.5px] leading-relaxed text-ink-muted">{c.description}</p>}
+                <div className="mt-auto flex items-center justify-between pt-5 text-[11px] text-ink-muted/80">
+                  <span>{c.product_count} {c.product_count === 1 ? 'product' : 'products'}</span>
+                  <span className="link-arrow text-[11px]">Explore <span aria-hidden="true">→</span></span>
+                </div>
+              </div>
+            </Link>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

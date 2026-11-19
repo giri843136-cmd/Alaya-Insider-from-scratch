@@ -119,6 +119,7 @@ export default function HeroCarousel({ slides, autoplay = true, interval = 5000,
                 fetchPriority={i === 0 ? 'high' : undefined}
               />
             )}
+            {s.text_color === 'light' && s.desktop_image && <span aria-hidden="true" className={styles.scrim} />}
           </div>
         ))}
 
@@ -200,6 +201,18 @@ export default function HeroCarousel({ slides, autoplay = true, interval = 5000,
             </svg>
           </button>
         </>
+      )}
+
+      {/* Autoplay progress — a hairline that restarts with each slide */}{autoplay && total > 1 && (
+        <div className={styles.progress} aria-hidden="true">
+          {!isPaused && (
+            <span
+              key={current}
+              className={styles.progressBar}
+              style={{ animationDuration: `${interval}ms` }}
+            />
+          )}
+        </div>
       )}
 
       {/* Dot indicators */}

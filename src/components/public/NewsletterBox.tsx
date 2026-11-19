@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useState } from 'react';
 
 interface Props {
@@ -20,22 +21,55 @@ export default function NewsletterBox({ title = 'Get the Good Finds First', subt
     } catch { setStatus('error'); setMessage('Unable to subscribe. Please try again.'); }
   };
 
-  if (status === 'success') return <div className={`${compact ? 'py-6' : 'py-10'} text-center`}><p className={`text-sm font-medium ${dark ? 'text-white' : 'text-green-700'}`}>{message}</p></div>;
+  if (status === 'success') {
+    return (
+      <div className={`${compact ? 'py-2' : 'py-10'} text-center`} role="status">
+        <span className={`mx-auto flex h-11 w-11 items-center justify-center rounded-full ${dark ? 'bg-white/10 text-white' : 'bg-sage/10 text-sage'}`}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5" /></svg>
+        </span>
+        <p className={`mt-3 text-sm font-medium ${dark ? 'text-white' : 'text-green-700'}`}>{message}</p>
+      </div>
+    );
+  }
 
   return (
-    <div className={compact ? '' : 'py-10 sm:py-14 text-center'}>
-      <h3 className={`font-semibold ${compact ? 'text-lg' : 'text-xl sm:text-2xl'} ${dark ? 'text-white' : 'text-accent'} tracking-tight`}>{title}</h3>
-      <p className={`text-[13px] mt-2 mb-6 max-w-sm mx-auto leading-relaxed ${dark ? 'text-white/50' : 'text-gray-400'}`}>{subtitle}</p>
-      <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row gap-2.5 max-w-md mx-auto">
-        <input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="your@email.com" required
-          className={`flex-1 px-4 py-2.5 rounded-lg text-[13px] focus:outline-none transition-colors ${dark ? 'bg-white/[0.08] border border-white/[0.12] text-white placeholder-white/30 focus:border-white/30' : 'border border-gray-200 focus:border-accent'}`} />
-        <button type="submit" disabled={status === 'loading'}
-          className={`px-7 py-2.5 text-[13px] font-medium rounded-lg transition-colors disabled:opacity-50 ${dark ? 'bg-white text-accent hover:bg-white/90' : 'bg-accent text-white hover:bg-accent-light'}`}>
-          {status === 'loading' ? 'Joining...' : ctaText}
+    <div className={compact ? '' : 'py-10 text-center sm:py-14'}>
+      {title && (
+        <h3 className={`font-display tracking-[-0.015em] ${compact ? 'text-xl' : 'text-2xl sm:text-[32px]'} ${dark ? 'text-white' : 'text-accent'}`}>{title}</h3>
+      )}
+      {subtitle && (
+        <p className={`mx-auto mt-2 max-w-sm text-[13px] leading-relaxed ${title ? 'mb-6' : 'mb-5'} ${dark ? 'text-white/50' : 'text-ink-muted'}`}>{subtitle}</p>
+      )}
+      <form onSubmit={handleSubmit} className={`mx-auto flex max-w-md flex-col gap-2.5 ${compact ? '' : 'sm:flex-row'}`}>
+        <label className="sr-only" htmlFor={`newsletter-email-${source}`}>Email address</label>
+        <input
+          id={`newsletter-email-${source}`}
+          type="email"
+          value={email}
+          onChange={e => setEmail(e.target.value)}
+          placeholder="your@email.com"
+          required
+          autoComplete="email"
+          className={`h-12 flex-1 rounded-full px-5 text-[13px] outline-none transition ${
+            dark
+              ? 'border border-white/15 bg-white/[0.06] text-white placeholder-white/35 focus:border-white/40 focus:bg-white/[0.09]'
+              : 'border border-line bg-white text-ink placeholder:text-ink-muted/50 focus:border-accent'
+          }`}
+        />
+        <button
+          type="submit"
+          disabled={status === 'loading'}
+          className={`h-12 shrink-0 rounded-full px-7 text-[13px] font-medium transition disabled:opacity-60 ${
+            dark ? 'bg-white text-accent hover:bg-white/90' : 'bg-accent text-white hover:bg-accent-light'
+          }`}
+        >
+          {status === 'loading' ? 'Joining…' : ctaText}
         </button>
       </form>
-      {status === 'error' && <p className="text-red-400 text-[12px] mt-3">{message}</p>}
-      <p className={`text-[10px] mt-4 ${dark ? 'text-white/20' : 'text-gray-300'}`}>No spam. Unsubscribe anytime.</p>
+      {status === 'error' && <p className="mt-3 text-[12px] text-red-400" role="alert">{message}</p>}
+      <p className={`mt-4 text-[10.5px] ${dark ? 'text-white/25' : 'text-ink-muted/50'}`}>
+        No spam. Unsubscribe anytime. See our <Link href="/privacy-policy" className="underline underline-offset-2 hover:opacity-80">privacy policy</Link>.
+      </p>
     </div>
   );
 }
