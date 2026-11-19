@@ -342,8 +342,14 @@ describe('UNIT AD', () => {
         // the current slide only — the admitted slide rides as its aria-
         // label alone, exactly one occurrence, never a second render.
         expect(html.split('Easy Pieces Worth Repeating').length - 1).toBe(1);
-        // the admitted slide rides in the hero's "Also in this edit" rail
-        expect(html).toMatch(/Also in this edit[\s\S]{0,400}Easy Pieces Worth Repeating/);
+        // The admitted slide rides in the hero's "Also in this edit" rail.
+        // Scope to the hero section instead of a character window: the rail's
+        // markup (classes, numbers) is presentation and may grow.
+        const heroAt = html.indexOf('aria-label="Featured"');
+        const heroEnd = html.indexOf('</section>', heroAt);
+        const hero = heroAt >= 0 ? html.slice(heroAt, heroEnd) : '';
+        expect(hero).toContain('Also in this edit');
+        expect(hero).toContain('Easy Pieces Worth Repeating');
       } finally {
         db.prepare(`DELETE FROM products WHERE slug LIKE 'ad-probe-%'`).run();
         publishAll();
