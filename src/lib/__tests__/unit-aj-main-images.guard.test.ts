@@ -154,6 +154,9 @@ describe('UNIT AJ — the wiring (value-guarded, provenance ensured, idempotent)
       // UNIT DEPT-ART (Home/Toys/Sports, 2026-11-19): uploaded banners.
       'home-kitchen': '/images/categories/aly00165-home-kitchen-department-banner.webp',
       'sports-fitness-outdoors': '/images/categories/aly00228-sports-fitness-outdoors-department-banner.webp',
+      // Lawn & Garden/Travel package (2026-11-19): the department banner is
+      // the verified review-art value and supersedes the legacy jpg.
+      'lawn-garden': '/images/categories/aly00346-lawn-garden-department-banner.webp',
     };
     for (const slug of PLAN_ROSTER) {
       const r = db.prepare('SELECT image, image_source FROM categories WHERE slug = ?').get(slug) as any;

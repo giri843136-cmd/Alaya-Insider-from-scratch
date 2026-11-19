@@ -169,7 +169,7 @@ export default async function ProductsPage({ searchParams }: Props) {
           )}
 
           {data.products.length === 0 ? (
-            <div className="rounded-[24px] border border-line bg-paper px-6 py-20 text-center">
+            <div className="rounded-[28px] border border-line bg-paper px-6 py-20 text-center">
               <span aria-hidden="true" className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-line bg-white text-ink-muted">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
               </span>

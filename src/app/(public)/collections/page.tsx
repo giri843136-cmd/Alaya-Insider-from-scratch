@@ -28,7 +28,7 @@ export default function CollectionsPage() {
       </header>
 
       {collections.length === 0 ? (
-        <div className="rounded-[24px] border border-line bg-paper px-6 py-20 text-center">
+        <div className="rounded-[28px] border border-line bg-paper px-6 py-20 text-center">
           <p className="font-display text-xl text-accent">Collections are being assembled</p>
           <p className="mt-2 text-sm text-ink-muted">Check back soon, or browse the full catalogue.</p>
           <Link href="/products" className="btn btn-primary mt-6">Browse products</Link>
@@ -37,7 +37,7 @@ export default function CollectionsPage() {
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {collections.map(c => (
             <Link key={c.id} href={`/collections/${c.slug}`}
-              className="group flex h-full flex-col overflow-hidden rounded-[20px] border border-line bg-white transition-all duration-500 ease-out-expo hover:-translate-y-1 hover:border-line-strong hover:shadow-lift">
+              className="group flex h-full flex-col overflow-hidden rounded-[18px] border border-line bg-white transition-all duration-500 ease-out-expo hover:-translate-y-1 hover:border-line-strong hover:shadow-lift">
               <div className="media-zoom aspect-[16/10] bg-ivory">
                 {c.cover_image || c.cover_fallback ? (
                   <img src={c.cover_image || c.cover_fallback} alt={c.name} className="h-full w-full object-cover" loading="lazy" />

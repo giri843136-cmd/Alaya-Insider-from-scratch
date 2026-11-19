@@ -17,6 +17,21 @@ export default function ProductCard({ product }: Props) {
   const p = product;
   const hasAffiliate = (p.global_active && p.global_affiliate_url) || (p.india_active && p.india_affiliate_url);
   const href = `/product/${p.slug}`;
+  // Second shot on hover: the row's gallery, parsed defensively (it can arrive
+  // as an array, a JSON string or a double-encoded string).
+  const gallery = (() => {
+    let g: any = p.gallery_images;
+    if (typeof g === 'string') {
+      try {
+        g = JSON.parse(g);
+        if (typeof g === 'string') g = JSON.parse(g);
+      } catch {
+        g = [];
+      }
+    }
+    const list = Array.isArray(g) ? g.filter((x: any) => typeof x === 'string' && x.trim()) : [];
+    return list.find((x: string) => x !== p.primary_image) || '';
+  })();
 
   return (
     <article className="group relative flex h-full flex-col overflow-hidden rounded-[18px] border border-line bg-white transition-all duration-500 ease-out-expo hover:-translate-y-1 hover:border-line-strong hover:shadow-lift">
@@ -34,6 +49,17 @@ export default function ProductCard({ product }: Props) {
             <div className="flex h-full w-full items-center justify-center bg-ivory">
               <span aria-hidden="true" className="font-display text-3xl text-warm/30">A</span>
             </div>
+          )}
+
+          {gallery && (
+            <img
+              src={gallery}
+              alt=""
+              aria-hidden="true"
+              loading="lazy"
+              decoding="async"
+              className="absolute inset-0 h-full w-full object-cover opacity-0 transition-opacity duration-700 ease-out-expo group-hover:opacity-100"
+            />
           )}
 
           {p.is_editors_pick ? (

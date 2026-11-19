@@ -4,7 +4,7 @@ import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import ProductCard from '@/components/public/ProductCard';
 import NewsletterBox from '@/components/public/NewsletterBox';
-import HeroCarousel from '@/components/public/HeroCarousel';
+import EditorialHero from '@/components/public/EditorialHero';
 import CategoryShowcase from '@/components/public/CategoryShowcase';
 import SectionHeading from '@/components/public/SectionHeading';
 import { canonicalMeta, ogMeta } from '@/lib/seo';
@@ -98,7 +98,7 @@ async function getHomeData() {
   const featuredCats = [...populatedCats, ...emptyCats];
   const trending = db.prepare(`SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id WHERE p.is_trending = 1 AND p.status = 'published' AND p.deleted_at IS NULL ORDER BY p.created_at DESC LIMIT 8`).all();
   const editorsPicks = db.prepare(`SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id WHERE p.is_editors_pick = 1 AND p.status = 'published' AND p.deleted_at IS NULL ORDER BY p.created_at DESC LIMIT 4`).all();
-  const popular = db.prepare(`SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id WHERE p.status = 'published' AND p.deleted_at IS NULL ORDER BY p.click_count DESC LIMIT 4`).all();
+  const popular = db.prepare(`SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id WHERE p.status = 'published' AND p.deleted_at IS NULL ORDER BY p.click_count DESC LIMIT 1`).all();
   const articles = db.prepare(`SELECT a.*, ac.name as category_name, u.first_name || ' ' || u.last_name as author_name FROM articles a LEFT JOIN article_categories ac ON a.category_id = ac.id LEFT JOIN users u ON a.author_id = u.id WHERE a.status = 'published' AND a.deleted_at IS NULL ORDER BY a.published_at DESC LIMIT 3`).all();
   const collections = db.prepare(`SELECT c.*, (SELECT COUNT(*) FROM collection_products cp WHERE cp.collection_id = c.id) as product_count,
     (SELECT p.primary_image FROM collection_products cp JOIN products p ON p.id = cp.product_id
@@ -141,32 +141,8 @@ async function getHomeData() {
   return { sMap, featuredCats, trending: enrichedTrending, trendingSubtitleText, editorsPicks: enrichedEditorsPicks, popular: enrichedPopular, articles, collections, disclosure, heroSlides, heroSettings };
 }
 
-/** Small, factual service promises — no superlatives, no invented numbers. */
-const SERVICE_NOTES = [
-  {
-    title: 'Chosen, not crowded',
-    copy: 'Every listing is selected by our editors.',
-    icon: <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z" />,
-  },
-  {
-    title: 'Prices live on Amazon',
-    copy: 'We send you to the store for today’s price.',
-    icon: <path d="M20.6 13.4L11 3.8H4v7l9.6 9.6a2 2 0 002.8 0l4.2-4.2a2 2 0 000-2.8zM7.5 7.5h.01" />,
-  },
-  {
-    title: 'Every link disclosed',
-    copy: 'Affiliate relationships are always labelled.',
-    icon: <path d="M10 13a5 5 0 007 0l3-3a5 5 0 00-7-7l-1.5 1.5M14 11a5 5 0 00-7 0l-3 3a5 5 0 007 7l1.5-1.5" />,
-  },
-  {
-    title: 'No account needed',
-    copy: 'Browse freely and save picks on your device.',
-    icon: <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2M12 11a4 4 0 100-8 4 4 0 000 8z" />,
-  },
-];
-
 export default async function HomePage() {
-  const { sMap, featuredCats, trending, trendingSubtitleText, editorsPicks, popular, articles, collections, disclosure, heroSlides, heroSettings } = await getHomeData();
+  const { sMap, featuredCats, trending, trendingSubtitleText, editorsPicks, popular, articles, collections, disclosure, heroSlides } = await getHomeData();
   const featuredPick = (editorsPicks as any[])[0] || (popular as any[])[0] || null;
   const editionLabel = sMap['editors_picks']?.title || "Editor's Picks";
 
@@ -186,43 +162,17 @@ export default async function HomePage() {
         </div>
       )}
 
-      {/* Hero Carousel */}
-      {(heroSlides as any[]).length > 0 && (
-        <section className="container-page pt-4 sm:pt-6">
-          <HeroCarousel
-            slides={heroSlides as any[]}
-            autoplay={heroSettings.autoplay !== 'false'}
-            interval={parseInt(heroSettings.interval || '5000')}
-            transition={heroSettings.transition || 'fade'}
-            transitionDuration={parseInt(heroSettings.transition_duration || '500')}
-          />
-        </section>
-      )}
-
-      {/* Service promises — quiet, factual, scanned in a second. */}
-      <section aria-label="How Alaya Insider works" className="container-page">
-        <ul className="grid grid-cols-2 gap-x-6 gap-y-7 border-b border-line/80 py-8 sm:py-10 lg:grid-cols-4 lg:gap-x-10">
-          {SERVICE_NOTES.map((note) => (
-            <li key={note.title} className="flex items-start gap-3">
-              <span aria-hidden="true" className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-line bg-paper text-warm">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">{note.icon}</svg>
-              </span>
-              <span>
-                <span className="block text-[12.5px] font-semibold text-ink">{note.title}</span>
-                <span className="mt-0.5 block text-[11.5px] leading-relaxed text-ink-muted/80">{note.copy}</span>
-              </span>
-            </li>
-          ))}
-        </ul>
-      </section>
+      {/* The lead frame — one composed image, one line of type (no autoplay). */}
+      <EditorialHero slide={(heroSlides as any[])[0]} others={(heroSlides as any[]).slice(1)} />
 
       {/* Categories — Premium visual merchandising showcase. UNIT AD2: the
           section renders whenever there are mains — populated tiles first
           (predicate-qualified), then the empty "Coming soon" tiles. */}
       {sMap['featured_categories']?.is_visible === 1 && (featuredCats as any[]).length > 0 && (
-        <section className="section reveal">
+        <section className="section reveal" data-home-section="departments">
           <div className="container-page">
             <SectionHeading
+              index="01"
               eyebrow="Browse the departments"
               title={sMap['featured_categories'].title}
               subtitle={sMap['featured_categories'].content?.subtitle || 'Explore curated finds across the spaces, styles and essentials that matter most.'}
@@ -244,6 +194,7 @@ export default async function HomePage() {
         <section className="section reveal border-y border-line/70 bg-paper">
           <div className="container-page">
             <SectionHeading
+              index="02"
               title={sMap['trending'].title}
               subtitle={trendingSubtitleText || undefined}
               href="/products?sort=popular"
@@ -251,7 +202,7 @@ export default async function HomePage() {
               className="mb-10"
             />
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
-              {(trending as any[]).slice(0, 4).map(p => <ProductCard key={p.id} product={p} />)}
+              {(trending as any[]).map(p => <ProductCard key={p.id} product={p} />)}
             </div>
           </div>
         </section>
@@ -276,7 +227,7 @@ export default async function HomePage() {
               </Link>
 
               <div className="lg:pl-2">
-                <span className="section-eyebrow">The Alaya Edit</span>
+                <span className="section-eyebrow">03 — The Alaya Edit</span>
                 <h2 className="section-title">One considered choice at a time</h2>
                 {sMap['editors_picks']?.content?.subtitle && (
                   <p className="section-subtitle">{sMap['editors_picks'].content.subtitle}</p>
@@ -300,25 +251,16 @@ export default async function HomePage() {
                 </div>
               </div>
             </div>
-          </div>
-        </section>
-      )}
 
-      {/* Editor's Picks */}
-      {sMap['editors_picks']?.is_visible === 1 && (editorsPicks as any[]).length > 0 && (
-        <section className="section reveal border-y border-line/70 bg-ivory">
-          <div className="container-page">
-            <SectionHeading
-              eyebrow="Chosen by our editors"
-              title={sMap['editors_picks']?.title || "Editor's Picks"}
-              subtitle={sMap['editors_picks']?.content?.subtitle || undefined}
-              href="/products?editors_pick=true"
-              linkLabel="View all picks"
-              className="mb-10"
-            />
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
-              {(editorsPicks as any[]).map(p => <ProductCard key={p.id} product={p} />)}
-            </div>
+            {/* The rest of the edit — a quiet continuation, not a second section. */}
+            {(editorsPicks as any[]).length > 1 && (
+              <div className="mt-14 border-t border-line pt-10">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-warm">More from this edit</p>
+                <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6">
+                  {(editorsPicks as any[]).slice(1, 4).map((p) => <ProductCard key={p.id} product={p} />)}
+                </div>
+              </div>
+            )}
           </div>
         </section>
       )}
@@ -328,6 +270,7 @@ export default async function HomePage() {
         <section className="section reveal">
           <div className="container-page">
             <SectionHeading
+              index="04"
               eyebrow="Assembled for a reason"
               title={sMap['collections'].title}
               subtitle={sMap['collections'].content?.subtitle || undefined}
@@ -340,7 +283,7 @@ export default async function HomePage() {
                 <Link
                   key={c.id}
                   href={`/collections/${c.slug}`}
-                  className="group flex h-full flex-col overflow-hidden rounded-[20px] border border-line bg-white transition-all duration-500 ease-out-expo hover:-translate-y-1 hover:border-line-strong hover:shadow-lift"
+                  className="group flex h-full flex-col overflow-hidden rounded-[18px] border border-line bg-white transition-all duration-500 ease-out-expo hover:-translate-y-1 hover:border-line-strong hover:shadow-lift"
                 >
                   <div className="media-zoom relative aspect-[16/10] bg-ivory">
                     {c.cover_image || c.cover_fallback ? (
@@ -372,6 +315,7 @@ export default async function HomePage() {
         <section className="section reveal border-y border-line/70 bg-paper">
           <div className="container-page">
             <SectionHeading
+              index="05"
               eyebrow="The Journal"
               title={sMap['guides'].title}
               subtitle={sMap['guides'].content?.subtitle || undefined}
@@ -381,7 +325,7 @@ export default async function HomePage() {
             />
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
               {(articles as any[]).map(a => (
-                <Link key={a.id} href={`/journal/${a.slug}`} className="group flex h-full flex-col overflow-hidden rounded-[20px] border border-line bg-white transition-all duration-500 ease-out-expo hover:-translate-y-1 hover:border-line-strong hover:shadow-lift">
+                <Link key={a.id} href={`/journal/${a.slug}`} className="group flex h-full flex-col overflow-hidden rounded-[18px] border border-line bg-white transition-all duration-500 ease-out-expo hover:-translate-y-1 hover:border-line-strong hover:shadow-lift">
                   <div className="media-zoom aspect-[16/10] bg-ivory">
                     {a.featured_image
                       ? <img src={a.featured_image} alt={a.title} className="h-full w-full object-cover" loading="lazy" decoding="async" />

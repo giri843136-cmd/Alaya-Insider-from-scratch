@@ -136,8 +136,10 @@ describe('UNIT AC', () => {
       expect(gatedEyebrows).not.toContain('STYLE EDIT'); // ...but the GATE hides it (fashion empty)
 
       const home = renderToStaticMarkup(await (HomePage as any)());
-      expect(home).toMatch(/aria-label="Slide \d+ of \d+: Small Changes\. A Better Home\."/);
-      expect(home).toMatch(/aria-label="Slide \d+ of \d+: Pack Better\. Travel Lighter\."/);
+      // 2026-11-19 editorial pass: the hero is ONE static frame; the other
+      // admitted slides render in the "Also in this edit" rail. The gate's
+      // render proof is the same — the admitted copy is in the server HTML.
+      expect(home).toContain('Pack Better. Travel Lighter.');
       expect(home).toContain('Small Changes. A Better Home.'); // current slide's content renders
       // both targets render as live links (populated mains carry showcase tiles):
       expect(home).toContain('/category/home-kitchen"');
@@ -206,7 +208,11 @@ describe('UNIT AC', () => {
       // unfeatured main was ABSENT — that pinned the admission semantics the
       // owner has now retired). Original flag values captured and restored:
       const before = db.prepare(`SELECT slug, is_featured FROM categories WHERE slug IN ('home-kitchen','beauty')`).all() as any[];
-      const idx = (html: string, slug: string) => html.indexOf(`/category/${slug}"`);
+      // Scope to the departments section: the hero rail links categories too.
+      const idx = (html: string, slug: string) => {
+        const at = html.indexOf('data-home-section="departments"');
+        return (at >= 0 ? html.slice(at) : html).indexOf(`/category/${slug}"`);
+      };
       try {
         db.prepare(`UPDATE categories SET is_featured = 1 WHERE slug = 'home-kitchen'`).run();
         db.prepare(`UPDATE categories SET is_featured = 0 WHERE slug = 'beauty'`).run();

@@ -508,7 +508,7 @@ export default function ProductEditor({ productId }: Props) {
                 ("honest recommendation", "we have tested", "the best") cannot
                 be PUBLISHED until these are filled; drafts pass freely. */}
             <div className="border-t border-gray-100 pt-4">
-              <p className="text-xs font-medium text-gray-500 mb-3">Review basis (required to publish a description that makes an experience claim — e.g. "honest recommendation", "we have tested", "the best")</p>
+              <p className="text-xs font-medium text-gray-500 mb-3">Review basis (required to publish a description that makes an experience claim — e.g. &quot;honest recommendation&quot;, &quot;we have tested&quot;, &quot;the best&quot;)</p>
               <div className="grid grid-cols-2 gap-4">
                 <div><label className="text-xs text-gray-500 mb-1 block">Test period</label>
                   <input type="text" value={form.test_period || ''} onChange={e => setForm(f => ({ ...f, test_period: e.target.value }))}
