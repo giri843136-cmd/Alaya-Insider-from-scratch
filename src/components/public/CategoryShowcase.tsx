@@ -18,7 +18,7 @@ interface Category {
   description: string;
   image: string;
   children: Subcategory[];
-  /** UNIT AD2: set by the homepage for EMPTY mains — renders the minimal "Coming soon" tile. */
+  /** UNIT AD2: set by the homepage for EMPTY mains — renders the minimal, label-free empty tile. */
   isEmpty?: boolean;
 }
 
@@ -36,7 +36,7 @@ interface Props {
  *
  * OWNER RULINGS THIS COMPONENT IMPLEMENTS:
  * (a) art on ALL tiles — mains and subs alike — SUPERSEDING AE Ruling 2's
- *     visual part IN PLACE AND BY NAME: the "Coming soon" badge survives on
+ *     visual part IN PLACE AND BY NAME: the empty-tile marker survives on
  *     every empty tile; honesty carries the label, art carries the aspiration.
  *     The badge is the arc's ONLY sanctioned copy and is reused verbatim.
  * (b) the card shape is UNIFORM across all 19 mains (canon 19 per UNIT AP-1,
@@ -50,12 +50,12 @@ interface Props {
  *   2. the main's name
  *   3. a 2x2 MINI-GRID of up to 4 children (populated first) — mini tiles:
  *      the child's art + child name; an EMPTY child = the same mini tile +
- *      the "Coming soon" badge (verbatim). >4 children: the first 4 + ONE
+ *      the muted empty state. >4 children: the first 4 + ONE
  *      "+N more" chip linking the category page (H&K = 4 + "+11 more").
  *      Level-3 pages never surface; the populated-first ordering law holds.
  *   4. a bottom row with the Explore link
  *
- * An EMPTY main renders hero + name + the Coming soon badge + the Explore
+ * An EMPTY main renders hero + name (muted) + the Explore
  * row — the SAME card, no mini-grid (children under an empty main would
  * imply a depth the main has not earned; AI3(f) survives).
  *
@@ -89,13 +89,12 @@ function MiniTile({ sub, parentSlug }: { sub: Subcategory; parentSlug: string })
     >
       <span className={styles.miniTileImage}>
         {sub.image ? (
-          <img src={sub.image} alt={sub.name} loading="lazy" />
+          <img src={sub.image} alt={sub.name} width={240} height={240} loading="lazy" decoding="async" />
         ) : (
           <span className={styles.miniTileFallback} aria-hidden="true" />
         )}
       </span>
       <span className={styles.miniTileName}>{sub.name}</span>
-      {!sub.childPopulated && <span className={styles.miniTileBadge}>Coming soon</span>}
     </Link>
   );
 }
@@ -122,7 +121,7 @@ function MainCard({ category, index }: { category: Category; index: number }) {
     >
       <Link href={`/category/${category.slug}`} className={styles.cardHero} aria-label={category.name}>
         {category.image ? (
-          <img src={category.image} alt={category.name} loading="lazy" />
+          <img src={category.image} alt={category.name} width={800} height={500} loading="lazy" decoding="async" />
         ) : (
           <span className={styles.cardHeroFallback} aria-hidden="true" />
         )}
@@ -130,10 +129,9 @@ function MainCard({ category, index }: { category: Category; index: number }) {
 
       <h3 className={styles.cardName}>{category.name}</h3>
 
-      {/* UNIT AL (ruling a): the badge survives on every EMPTY tile — for an
-          empty MAIN it rides on the card body (the AD2 Coming-soon fact,
-          restyled, never dropped): honesty carries the label. */}
-      {category.isEmpty && <span className={styles.miniTileBadge}>Coming soon</span>}
+      {/* OWNER RULING 2026-11-19: the "Coming soon" badge is removed from every
+          public tile. Emptiness stays a fact in the markup (data-state /
+          data-child-state) and in the muted name, not a sentence on the card. */}
 
       {visible.length > 0 && (
         <div className={styles.miniGrid} data-testid="child-grid">

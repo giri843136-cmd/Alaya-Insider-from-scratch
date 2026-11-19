@@ -1,7 +1,25 @@
 import type { Metadata } from "next";
 import Script from "next/script";
+import localFont from "next/font/local";
 import "./globals.css";
 import { getOneLinkSrcs } from '@/lib/onelink-server';
+
+// Both faces are vendored in src/app/fonts (SIL OFL, licence next to the file)
+// and emitted from /_next/static/media at build time. No Google origin, no
+// render-blocking stylesheet, and the build needs no network — which the old
+// <link href="fonts.googleapis.com"> and next/font/google both did.
+const sans = localFont({
+  src: [{ path: "./fonts/Inter-latin-variable.woff2", weight: "100 900", style: "normal" }],
+  variable: "--font-sans",
+  display: "swap",
+  preload: true,
+});
+const display = localFont({
+  src: [{ path: "./fonts/Fraunces-latin-variable.woff2", weight: "100 900", style: "normal" }],
+  variable: "--font-display",
+  display: "swap",
+  preload: true,
+});
 
 const GA_ID = process.env.NEXT_PUBLIC_ANALYTICS_ID;
 
@@ -28,17 +46,9 @@ export default function RootLayout({
   // request (not module scope) so an admin save applies immediately.
   const ONELINK_SRCS = getOneLinkSrcs();
   return (
-    <html lang="en">
+    <html lang="en" className={`${sans.variable} ${display.variable}`}>
       <head>
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
         <link rel="icon" href="/favicon.ico" />
-        {/* Inter (UI) + Fraunces (editorial display) */}
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600;700&display=swap"
-          rel="stylesheet"
-        />
       </head>
       <body className="antialiased">
         {children}

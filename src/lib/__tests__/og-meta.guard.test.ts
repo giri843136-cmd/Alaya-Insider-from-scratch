@@ -172,6 +172,9 @@ describe('TASK 8: per-page openGraph mirrors the page, never the site default', 
       ['categories/page', '/categories'],
       ['journal/page', '/journal'],
       ['compare/page', '/compare'],
+      // Client-component routes carry their metadata in the server layout.
+      ['contact/layout', '/contact'],
+      ['search/layout', '/search'],
     ];
     const fails: string[] = [];
     // Detected ONCE, before any assertion (defect fix 2026-09-25): the site

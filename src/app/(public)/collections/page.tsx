@@ -40,7 +40,7 @@ export default function CollectionsPage() {
               className="group flex h-full flex-col overflow-hidden rounded-[18px] border border-line bg-white transition-all duration-500 ease-out-expo hover:-translate-y-1 hover:border-line-strong hover:shadow-lift">
               <div className="media-zoom aspect-[16/10] bg-ivory">
                 {c.cover_image || c.cover_fallback ? (
-                  <img src={c.cover_image || c.cover_fallback} alt={c.name} className="h-full w-full object-cover" loading="lazy" />
+                  <img src={c.cover_image || c.cover_fallback} alt={c.name} width={800} height={500} className="h-full w-full object-cover" loading="lazy" decoding="async" />
                 ) : (
                   <div className="flex h-full w-full items-end justify-between p-5">
                     <span aria-hidden="true" className="font-display text-4xl text-warm/25">A</span>

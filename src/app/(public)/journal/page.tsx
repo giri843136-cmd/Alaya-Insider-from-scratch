@@ -71,7 +71,7 @@ export default async function JournalPage(props: Props) {
             <Link key={a.id} href={`/journal/${a.slug}`} className="group block">
               <div className="media-zoom aspect-[16/10] overflow-hidden rounded-[18px] bg-ivory">
                 {a.featured_image ? (
-                  <img src={a.featured_image} alt={a.title} className="h-full w-full object-cover" loading="lazy" decoding="async" />
+                  <img src={a.featured_image} alt={a.title} width={800} height={500} className="h-full w-full object-cover" loading="lazy" decoding="async" />
                 ) : (
                   <EditorialCover label={a.category_name || 'The Journal'} index={i + 1} />
                 )}

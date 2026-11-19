@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { canonicalMeta } from '@/lib/seo';
+import { canonicalMeta, ogMeta } from '@/lib/seo';
 
 /**
  * TASK 7 (2026-09-23): metadata carrier for the client-component routes on this
@@ -12,6 +12,12 @@ export const metadata: Metadata = {
   title: 'Contact — Alaya Insider',
   description: 'Questions, corrections or partnership requests — reach the Alaya Insider team.',
   ...canonicalMeta('/contact'),
+  ...ogMeta({
+    path: '/contact',
+    title: 'Contact — Alaya Insider',
+    description: 'Questions, corrections or partnership requests — reach the Alaya Insider team.',
+    allowSiteDefault: true,
+  }),
 };
 
 export default function ContactLayout({ children }: { children: React.ReactNode }) {
