@@ -51,12 +51,16 @@ describe('HOMEPAGE CARD GRID — the current plan', () => {
   let db: Database.Database;
   let html = '';
 
+  // Scope to the departments grid: the hero's "Also in this edit" rail links
+  // categories above it.
   const mainSection = (slug: string): string => {
-    const start = html.indexOf(`href="/category/${slug}"`);
+    const at = html.indexOf('data-home-section="departments"');
+    const scope = at >= 0 ? html.slice(at) : html;
+    const start = scope.indexOf(`href="/category/${slug}"`);
     if (start < 0) return '';
-    const secStart = html.lastIndexOf('<section', start);
-    const secEnd = html.indexOf('</section>', start);
-    return html.slice(secStart, secEnd);
+    const secStart = scope.lastIndexOf('<section', start);
+    const secEnd = scope.indexOf('</section>', start);
+    return scope.slice(secStart, secEnd);
   };
   const mains = () =>
     db.prepare(

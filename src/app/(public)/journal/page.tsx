@@ -57,7 +57,7 @@ export default async function JournalPage(props: Props) {
       )}
 
       {articles.length === 0 ? (
-        <div className="rounded-[24px] border border-line bg-paper px-6 py-20 text-center">
+        <div className="rounded-[28px] border border-line bg-paper px-6 py-20 text-center">
           <p className="font-display text-xl text-accent">No guides here yet</p>
           <p className="mt-2 text-sm text-ink-muted">
             {activeCategory ? 'Nothing published in this topic so far — try another topic.' : 'Check back soon for the first guides.'}

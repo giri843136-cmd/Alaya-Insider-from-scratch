@@ -98,7 +98,7 @@ async function getHomeData() {
   const featuredCats = [...populatedCats, ...emptyCats];
   const trending = db.prepare(`SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id WHERE p.is_trending = 1 AND p.status = 'published' AND p.deleted_at IS NULL ORDER BY p.created_at DESC LIMIT 8`).all();
   const editorsPicks = db.prepare(`SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id WHERE p.is_editors_pick = 1 AND p.status = 'published' AND p.deleted_at IS NULL ORDER BY p.created_at DESC LIMIT 4`).all();
-  const popular = db.prepare(`SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id WHERE p.status = 'published' AND p.deleted_at IS NULL ORDER BY p.click_count DESC LIMIT 4`).all();
+  const popular = db.prepare(`SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id WHERE p.status = 'published' AND p.deleted_at IS NULL ORDER BY p.click_count DESC LIMIT 1`).all();
   const articles = db.prepare(`SELECT a.*, ac.name as category_name, u.first_name || ' ' || u.last_name as author_name FROM articles a LEFT JOIN article_categories ac ON a.category_id = ac.id LEFT JOIN users u ON a.author_id = u.id WHERE a.status = 'published' AND a.deleted_at IS NULL ORDER BY a.published_at DESC LIMIT 3`).all();
   const collections = db.prepare(`SELECT c.*, (SELECT COUNT(*) FROM collection_products cp WHERE cp.collection_id = c.id) as product_count,
     (SELECT p.primary_image FROM collection_products cp JOIN products p ON p.id = cp.product_id
@@ -163,13 +163,13 @@ export default async function HomePage() {
       )}
 
       {/* The lead frame — one composed image, one line of type (no autoplay). */}
-      <EditorialHero slide={(heroSlides as any[])[0]} />
+      <EditorialHero slide={(heroSlides as any[])[0]} others={(heroSlides as any[]).slice(1)} />
 
       {/* Categories — Premium visual merchandising showcase. UNIT AD2: the
           section renders whenever there are mains — populated tiles first
           (predicate-qualified), then the empty "Coming soon" tiles. */}
       {sMap['featured_categories']?.is_visible === 1 && (featuredCats as any[]).length > 0 && (
-        <section className="section reveal">
+        <section className="section reveal" data-home-section="departments">
           <div className="container-page">
             <SectionHeading
               index="01"
@@ -202,7 +202,7 @@ export default async function HomePage() {
               className="mb-10"
             />
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
-              {(trending as any[]).slice(0, 4).map(p => <ProductCard key={p.id} product={p} />)}
+              {(trending as any[]).map(p => <ProductCard key={p.id} product={p} />)}
             </div>
           </div>
         </section>
@@ -251,6 +251,16 @@ export default async function HomePage() {
                 </div>
               </div>
             </div>
+
+            {/* The rest of the edit — a quiet continuation, not a second section. */}
+            {(editorsPicks as any[]).length > 1 && (
+              <div className="mt-14 border-t border-line pt-10">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-warm">More from this edit</p>
+                <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6">
+                  {(editorsPicks as any[]).slice(1, 4).map((p) => <ProductCard key={p.id} product={p} />)}
+                </div>
+              </div>
+            )}
           </div>
         </section>
       )}
@@ -273,7 +283,7 @@ export default async function HomePage() {
                 <Link
                   key={c.id}
                   href={`/collections/${c.slug}`}
-                  className="group flex h-full flex-col overflow-hidden rounded-[20px] border border-line bg-white transition-all duration-500 ease-out-expo hover:-translate-y-1 hover:border-line-strong hover:shadow-lift"
+                  className="group flex h-full flex-col overflow-hidden rounded-[18px] border border-line bg-white transition-all duration-500 ease-out-expo hover:-translate-y-1 hover:border-line-strong hover:shadow-lift"
                 >
                   <div className="media-zoom relative aspect-[16/10] bg-ivory">
                     {c.cover_image || c.cover_fallback ? (
@@ -315,7 +325,7 @@ export default async function HomePage() {
             />
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
               {(articles as any[]).map(a => (
-                <Link key={a.id} href={`/journal/${a.slug}`} className="group flex h-full flex-col overflow-hidden rounded-[20px] border border-line bg-white transition-all duration-500 ease-out-expo hover:-translate-y-1 hover:border-line-strong hover:shadow-lift">
+                <Link key={a.id} href={`/journal/${a.slug}`} className="group flex h-full flex-col overflow-hidden rounded-[18px] border border-line bg-white transition-all duration-500 ease-out-expo hover:-translate-y-1 hover:border-line-strong hover:shadow-lift">
                   <div className="media-zoom aspect-[16/10] bg-ivory">
                     {a.featured_image
                       ? <img src={a.featured_image} alt={a.title} className="h-full w-full object-cover" loading="lazy" decoding="async" />

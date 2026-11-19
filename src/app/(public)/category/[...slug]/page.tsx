@@ -247,7 +247,7 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
               <Link
                 key={sub.id}
                 href={`${subUrlPrefix}/${sub.slug}`}
-                className="group block overflow-hidden rounded-[16px] border border-line bg-white transition-all duration-500 ease-out-expo hover:-translate-y-1 hover:border-line-strong hover:shadow-card"
+                className="group block overflow-hidden rounded-[18px] border border-line bg-white transition-all duration-500 ease-out-expo hover:-translate-y-1 hover:border-line-strong hover:shadow-card"
                 data-state={empty ? 'empty' : 'populated'}
               >
                 {sub.image ? (
@@ -272,7 +272,7 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
 
       {/* Products */}
       {products.length === 0 ? (
-        <div className="rounded-[24px] border border-line bg-paper px-6 py-20 text-center">
+        <div className="rounded-[28px] border border-line bg-paper px-6 py-20 text-center">
           <span aria-hidden="true" className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-line bg-white text-ink-muted">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round">
               <path d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />

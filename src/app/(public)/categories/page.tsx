@@ -38,7 +38,7 @@ export default function CategoriesPage() {
           <Link
             key={dept.slug}
             href={`/category/${dept.slug}`}
-            className="group block overflow-hidden rounded-[20px] border border-line bg-white transition-all duration-500 ease-out-expo hover:-translate-y-1 hover:border-line-strong hover:shadow-lift"
+            className="group block overflow-hidden rounded-[18px] border border-line bg-white transition-all duration-500 ease-out-expo hover:-translate-y-1 hover:border-line-strong hover:shadow-lift"
             data-department={dept.slug}
           >
             <div className="media-zoom aspect-[3/1] bg-ivory">

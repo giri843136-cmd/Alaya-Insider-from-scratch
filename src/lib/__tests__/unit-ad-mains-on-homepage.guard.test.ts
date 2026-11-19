@@ -106,7 +106,13 @@ describe('UNIT AD', () => {
   };
 
   /** DOM order of the tile links, by slug. */
-  const orderOf = (html: string, slugs: string[]) => slugs.map((s) => html.indexOf(`href="/category/${s}"`));
+  // Scope to the departments section: the hero's "Also in this edit" rail
+  // also links categories, above the grid.
+  const showcaseOf = (html: string) => {
+    const at = html.indexOf('data-home-section="departments"');
+    return at >= 0 ? html.slice(at) : html;
+  };
+  const orderOf = (html: string, slugs: string[]) => slugs.map((s) => showcaseOf(html).indexOf(`href="/category/${s}"`));
   const isMonotonic = (idx: number[]) => idx.every((n) => n >= 0) && [...idx].sort((a, b) => a - b).every((n, i) => n === idx[i]);
 
   /** One live product directly on a main. Marker: slugs ad-probe-* (the
@@ -329,7 +335,8 @@ describe('UNIT AD', () => {
         // the current slide only — the admitted slide rides as its aria-
         // label alone, exactly one occurrence, never a second render.
         expect(html.split('Easy Pieces Worth Repeating').length - 1).toBe(1);
-        expect(html).toContain('aria-label="Slide 2 of 6: Easy Pieces Worth Repeating"');
+        // the admitted slide rides in the hero's "Also in this edit" rail
+        expect(html).toMatch(/Also in this edit[\s\S]{0,400}Easy Pieces Worth Repeating/);
       } finally {
         db.prepare(`DELETE FROM products WHERE slug LIKE 'ad-probe-%'`).run();
         publishAll();

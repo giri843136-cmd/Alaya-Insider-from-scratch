@@ -126,7 +126,7 @@ function SearchContent() {
           )}
 
           {!hasResults && query.length >= 2 && (
-            <div className="rounded-[24px] border border-line bg-paper px-6 py-20 text-center">
+            <div className="rounded-[28px] border border-line bg-paper px-6 py-20 text-center">
               <p className="font-display text-xl text-accent">No results for “{query}”</p>
               <p className="mt-2 text-sm text-ink-muted">Try different keywords, or browse the departments.</p>
               <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
@@ -143,7 +143,7 @@ function SearchContent() {
 
 export default function SearchPage() {
   return (
-    <Suspense fallback={<div className="container-page py-10"><div className="skeleton h-40 w-full rounded-[20px]" /></div>}>
+    <Suspense fallback={<div className="container-page py-10"><div className="skeleton h-40 w-full rounded-[18px]" /></div>}>
       <SearchContent />
     </Suspense>
   );
