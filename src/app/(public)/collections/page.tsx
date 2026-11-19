@@ -37,8 +37,8 @@ export default function CollectionsPage() {
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {collections.map(c => (
             <Link key={c.id} href={`/collections/${c.slug}`}
-              className="group flex h-full flex-col overflow-hidden rounded-[18px] border border-line bg-white transition-all duration-500 ease-out-expo hover:-translate-y-1 hover:border-line-strong hover:shadow-lift">
-              <div className="media-zoom aspect-[16/10] bg-ivory">
+              className="shop-card group !p-3">
+              <div className="media-zoom relative aspect-[16/10] overflow-hidden rounded-lg bg-[#f6f1e9]">
                 {c.cover_image || c.cover_fallback ? (
                   <img src={c.cover_image || c.cover_fallback} alt={c.name} width={800} height={500} className="h-full w-full object-cover" loading="lazy" decoding="async" />
                 ) : (
@@ -48,12 +48,12 @@ export default function CollectionsPage() {
                   </div>
                 )}
               </div>
-              <div className="flex flex-1 flex-col p-5">
-                <h2 className="font-display text-xl leading-snug tracking-[-0.01em] text-accent transition-colors group-hover:text-plum">{c.name}</h2>
-                {c.description && <p className="mt-2 line-clamp-3 text-[12.5px] leading-relaxed text-ink-muted">{c.description}</p>}
-                <div className="mt-auto flex items-center justify-between pt-5 text-[11px] text-ink-muted/80">
+              <div className="flex flex-1 flex-col px-1 pb-1 pt-3">
+                <h2 className="text-[15px] font-semibold leading-snug text-[#0f1111] group-hover:underline">{c.name}</h2>
+                {c.description && <p className="mt-1.5 line-clamp-3 text-[12.5px] leading-relaxed text-ink-muted">{c.description}</p>}
+                <div className="mt-auto flex items-center justify-between border-t border-cardline pt-2.5 text-[11.5px] text-ink-muted">
                   <span>{c.product_count} {c.product_count === 1 ? 'product' : 'products'}</span>
-                  <span className="link-arrow text-[11px]">Explore <span aria-hidden="true">→</span></span>
+                  <span className="inline-flex items-center gap-1 font-semibold text-[#0f1111]">Explore <span aria-hidden="true">›</span></span>
                 </div>
               </div>
             </Link>
