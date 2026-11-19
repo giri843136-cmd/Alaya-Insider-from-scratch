@@ -58,6 +58,9 @@ import { ELECTRONICS_REVIEW_ART } from './electronics-review-art';
 import { APPLIANCES_REVIEW_ART } from './appliances-review-art';
 import { BEAUTY_REVIEW_ART } from './beauty-review-art';
 import { HEALTH_REVIEW_ART } from './health-review-art';
+import { HOME_REVIEW_ART } from './home-review-art';
+import { TOYS_REVIEW_ART } from './toys-review-art';
+import { SPORTS_REVIEW_ART } from './sports-review-art';
 import { TAXONOMY_V1, PARKED_ANCHOR } from './taxonomy-v1';
 import { lookupCategoryRedirect } from './category-redirects';
 
@@ -378,6 +381,9 @@ export function applyCategoryTaxonomy(db: any): void {
     { label: 'appliances', dept: 'Appliances & Climate', dir: 'home-appliances', art: APPLIANCES_REVIEW_ART },
     { label: 'beauty', dept: 'Beauty & Personal Care', art: BEAUTY_REVIEW_ART },
     { label: 'health', dept: 'Health & Wellness', art: HEALTH_REVIEW_ART },
+    { label: 'home', dept: 'Home, Furniture & Kitchen', art: HOME_REVIEW_ART },
+    { label: 'toys', dept: 'Toys & Games', art: TOYS_REVIEW_ART },
+    { label: 'sports', dept: 'Sports & Outdoors', art: SPORTS_REVIEW_ART },
   ];
   for (const set of REVIEW_SETS) {
     const artDir = set.dir ? path.join(IMG_DIR, set.dir) : IMG_DIR;

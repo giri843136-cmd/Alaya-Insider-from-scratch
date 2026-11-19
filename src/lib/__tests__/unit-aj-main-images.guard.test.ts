@@ -151,6 +151,9 @@ describe('UNIT AJ — the wiring (value-guarded, provenance ensured, idempotent)
       // UNIT DEPT-ART (Beauty/Health, 2026-11-19): owner-uploaded banners.
       'beauty': '/images/categories/aly00102-beauty-department-banner.png',
       'health-wellness': '/images/categories/aly00137-health-wellness-department-banner.webp',
+      // UNIT DEPT-ART (Home/Toys/Sports, 2026-11-19): uploaded banners.
+      'home-kitchen': '/images/categories/aly00165-home-kitchen-department-banner.webp',
+      'sports-fitness-outdoors': '/images/categories/aly00228-sports-fitness-outdoors-department-banner.webp',
     };
     for (const slug of PLAN_ROSTER) {
       const r = db.prepare('SELECT image, image_source FROM categories WHERE slug = ?').get(slug) as any;
@@ -218,9 +221,11 @@ describe('UNIT AJ — the wiring (value-guarded, provenance ensured, idempotent)
       const og = (meta as any)?.openGraph;
       const images = og?.images ?? [];
       const urls = images.map((i: any) => (typeof i === 'string' ? i : i.url));
-      const expected = slug === 'home-appliances'
-        ? 'https://alayainsider.com/images/categories/home-appliances/aly00037-home-appliances-department-banner.webp'
-        : `https://alayainsider.com/images/categories/${slug}.jpg`;
+      const HERO: Record<string, string> = {
+        'home-appliances': '/images/categories/home-appliances/aly00037-home-appliances-department-banner.webp',
+        'home-kitchen': '/images/categories/aly00165-home-kitchen-department-banner.webp',
+      };
+      const expected = `https://alayainsider.com${HERO[slug] ?? `/images/categories/${slug}.jpg`}`;
       expect(urls).toContain(expected);
     }
     // and the empty main keeps its index guard:
