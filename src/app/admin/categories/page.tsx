@@ -42,6 +42,19 @@ export default function AdminCategories() {
   // Step 4: quiet auto-dismissing success; persistent-until-dismissed failure.
   const { success: showSuccess, error: showToastError } = useToast();
 
+  // Build the full public path from parent links so the panel shows exactly
+  // where each node lives, at any depth.
+  const deptPath = (cat: Category, all: Category[]): string => {
+    const parts: string[] = [];
+    let cur: Category | undefined = cat;
+    let guard = 0;
+    while (cur && guard++ < 10) {
+      parts.unshift(cur.slug);
+      cur = cur.parent_id ? all.find(c => c.id === cur!.parent_id) : undefined;
+    }
+    return parts.join('/');
+  };
+
   const handleSave = async () => {
     if (!editing?.name?.trim()) { showToastError('Name is required'); return; }
     const slug = editing.slug || slugify(editing.name, { lower: true, strict: true });
@@ -120,15 +133,105 @@ export default function AdminCategories() {
     fetchCategories();
   };
 
+  // The parked legacy anchor is storage, not a department: keep it out of the
+  // department index and show it as its own collapsed group below the tree.
+  const PARKED_SLUG = '__parked-legacy__';
   const parents = categories.filter(c => !c.parent_id);
-  const getChildren = (parentId: string) => categories.filter(c => c.parent_id === parentId).sort((a, b) => a.sort_order - b.sort_order);
+  const getChildren = (parentId: string) => categories
+    .filter(c => c.parent_id === parentId)
+    .sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name));
   const childCount = (parentId: string) => categories.filter(c => c.parent_id === parentId).length;
 
-  // Build tree view
-  const treeData = parents.sort((a, b) => a.sort_order - b.sort_order).map(p => ({
-    ...p,
-    children: getChildren(p.id),
-  }));
+  // Departments in plan order, then the parked legacy group.
+  const departments = parents
+    .filter(p => p.slug !== PARKED_SLUG)
+    .sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name));
+  const parkedRoot = parents.find(p => p.slug === PARKED_SLUG);
+
+  // Counts for the header: departments / categories / subcategories.
+  const countDescendants = (id: string): { categories: number; subcategories: number } => {
+    const kids = getChildren(id);
+    return kids.reduce(
+      (acc, kid) => {
+        const deeper = countDescendants(kid.id);
+        return {
+          categories: acc.categories + 1,
+          subcategories: acc.subcategories + deeper.categories + deeper.subcategories,
+        };
+      },
+      { categories: 0, subcategories: 0 },
+    );
+  };
+  const totals = departments.reduce(
+    (acc, dept) => {
+      const d = countDescendants(dept.id);
+      return {
+        categories: acc.categories + d.categories,
+        subcategories: acc.subcategories + d.subcategories,
+      };
+    },
+    { categories: 0, subcategories: 0 },
+  );
+
+  // Flat view follows the same hierarchy order (department → category →
+  // subcategory) instead of a global sort_order sort that interleaves levels.
+  const flatOrdered: (Category & { level: number })[] = [];
+  const pushTree = (list: Category[], level: number) => {
+    for (const node of list) {
+      flatOrdered.push({ ...node, level });
+      pushTree(getChildren(node.id), level + 1);
+    }
+  };
+  pushTree(departments, 1);
+  if (parkedRoot) pushTree([parkedRoot], 1);
+
+  const rowIndent = (depth: number) => (depth === 0 ? 'pl-4' : depth === 1 ? 'pl-10' : 'pl-16');
+  const imageSize = (depth: number) => (depth === 0 ? 'w-12 h-10' : depth === 1 ? 'w-9 h-7' : 'w-7 h-6');
+
+  const renderTreeRows = (parentId: string, depth: number): React.ReactNode =>
+    getChildren(parentId).map(child => {
+      const kids = childCount(child.id);
+      return (
+        <div key={child.id}>
+          <div className={`flex items-center gap-3 ${rowIndent(depth)} pr-4 py-3 border-b border-gray-50 last:border-b-0 hover:bg-gray-50/50`}>
+            <div className={`${imageSize(depth)} flex-shrink-0 rounded overflow-hidden bg-gray-50`}>
+              {child.image ? (
+                <img src={child.image} alt={child.name} className="w-full h-full object-cover" />
+              ) : (
+                <div className="w-full h-full flex items-center justify-center text-gray-300 text-[9px]">—</div>
+              )}
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2">
+                <p className="text-sm text-gray-700">{child.name}</p>
+                {child.is_featured ? (
+                  <span className="text-[10px] px-1.5 py-0.5 bg-accent/5 text-accent rounded">Featured</span>
+                ) : null}
+              </div>
+              {child.description && <p className="text-[11px] text-gray-400 mt-0.5 line-clamp-1">{child.description}</p>}
+              <p className="text-[10px] text-gray-300 mt-0.5">
+                {kids > 0 ? `${kids} subcategor${kids === 1 ? 'y' : 'ies'} · ` : ''}
+                /category/{deptPath(child, categories)}
+              </p>
+            </div>
+            <span className="text-[10px] text-gray-300">#{child.sort_order}</span>
+            <div className="flex items-center gap-1">
+              <button onClick={() => handleMoveOrder(child, 'up')} title="Move up" className="p-1 text-gray-300 hover:text-gray-500 text-xs">↑</button>
+              <button onClick={() => handleMoveOrder(child, 'down')} title="Move down" className="p-1 text-gray-300 hover:text-gray-500 text-xs">↓</button>
+              <button onClick={() => setEditing(child)} className="text-xs text-gray-400 hover:text-accent px-2 py-0.5">Edit</button>
+              {depth < 2 && (
+                <button
+                  onClick={() => setEditing({ name: '', slug: '', description: '', image: '', parent_id: child.id, is_featured: false, sort_order: kids })}
+                  className="text-xs text-accent bg-accent/5 rounded px-2 py-0.5 hover:bg-accent/10"
+                >+ Sub</button>
+              )}
+              <button onClick={() => handleDeleteCheck(child)} className="text-xs text-gray-300 hover:text-red-500 px-2 py-0.5">Delete</button>
+            </div>
+          </div>
+          {renderTreeRows(child.id, depth + 1)}
+        </div>
+      );
+    });
 
   return (
     <div>
@@ -136,7 +239,7 @@ export default function AdminCategories() {
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-xl font-semibold text-gray-800">Categories</h1>
-          <p className="text-xs text-gray-400 mt-1">{parents.length} main categories · {categories.length - parents.length} subcategories</p>
+          <p className="text-xs text-gray-400 mt-1">{departments.length} departments · {totals.categories} categories · {totals.subcategories} subcategories</p>
         </div>
         <div className="flex items-center gap-2">
           <div className="flex border border-gray-200 rounded-md overflow-hidden text-xs">
@@ -336,71 +439,67 @@ export default function AdminCategories() {
         <div className="space-y-4">
           {loading ? (
             <div className="text-center py-12 text-gray-400 text-sm">Loading...</div>
-          ) : treeData.length === 0 ? (
+          ) : departments.length === 0 ? (
             <div className="text-center py-12 text-gray-400 text-sm">No categories yet</div>
           ) : (
-            treeData.map(parent => (
-              <div key={parent.id} className="bg-white border border-gray-100 rounded-lg overflow-hidden">
-                {/* Parent row */}
-                <div className="flex items-center gap-3 p-4 border-b border-gray-50">
-                  <div className="w-12 h-10 flex-shrink-0 rounded-md overflow-hidden bg-gray-50">
-                    {parent.image ? (
-                      <img src={parent.image} alt={parent.name} className="w-full h-full object-cover" />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center text-gray-300 text-[10px]">—</div>
-                    )}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <h3 className="text-sm font-semibold text-gray-800">{parent.name}</h3>
-                      {parent.is_featured ? (
-                        <span className="text-[10px] px-1.5 py-0.5 bg-accent/5 text-accent rounded">Featured</span>
-                      ) : null}
+            departments.map(parent => {
+              const deptCounts = countDescendants(parent.id);
+              return (
+                <div key={parent.id} className="bg-white border border-gray-100 rounded-lg overflow-hidden">
+                  {/* Department row */}
+                  <div className="flex items-center gap-3 p-4 border-b border-gray-50">
+                    <div className="w-12 h-10 flex-shrink-0 rounded-md overflow-hidden bg-gray-50">
+                      {parent.image ? (
+                        <img src={parent.image} alt={parent.name} className="w-full h-full object-cover" />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-gray-300 text-[10px]">—</div>
+                      )}
                     </div>
-                    {parent.description && (
-                      <p className="text-xs text-gray-400 mt-0.5 line-clamp-1">{parent.description}</p>
-                    )}
-                    <p className="text-[10px] text-gray-300 mt-0.5">{parent.children.length} subcategor{parent.children.length === 1 ? 'y' : 'ies'} · /category/{parent.slug}</p>
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <button onClick={() => handleMoveOrder(parent, 'up')} title="Move up" className="p-1.5 text-gray-300 hover:text-gray-500 text-xs">↑</button>
-                    <button onClick={() => handleMoveOrder(parent, 'down')} title="Move down" className="p-1.5 text-gray-300 hover:text-gray-500 text-xs">↓</button>
-                    <button onClick={() => setEditing(parent)} className="px-2.5 py-1 text-xs text-gray-400 hover:text-accent border border-gray-100 rounded hover:border-accent/30 transition-colors">Edit</button>
-                    <button onClick={() => setEditing({ name: '', slug: '', description: '', image: '', parent_id: parent.id, is_featured: false, sort_order: parent.children.length })}
-                      className="px-2.5 py-1 text-xs text-accent bg-accent/5 rounded hover:bg-accent/10 transition-colors">+ Sub</button>
-                    <button onClick={() => handleDeleteCheck(parent)} className="px-2.5 py-1 text-xs text-gray-300 hover:text-red-500 transition-colors">Delete</button>
-                  </div>
-                </div>
-
-                {/* Children */}
-                {parent.children.length > 0 && (
-                  <div className="divide-y divide-gray-50">
-                    {parent.children.map((child, ci) => (
-                      <div key={child.id} className="flex items-center gap-3 px-4 py-3 pl-10 hover:bg-gray-50/50">
-                        <div className="w-9 h-7 flex-shrink-0 rounded overflow-hidden bg-gray-50">
-                          {child.image ? (
-                            <img src={child.image} alt={child.name} className="w-full h-full object-cover" />
-                          ) : (
-                            <div className="w-full h-full flex items-center justify-center text-gray-200 text-[9px]">—</div>
-                          )}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm text-gray-700">{child.name}</p>
-                          {child.description && <p className="text-[11px] text-gray-400 mt-0.5">{child.description}</p>}
-                        </div>
-                        <span className="text-[10px] text-gray-300">#{ci + 1}</span>
-                        <div className="flex items-center gap-1">
-                          <button onClick={() => handleMoveOrder(child, 'up')} title="Move up" className="p-1 text-gray-300 hover:text-gray-500 text-xs">↑</button>
-                          <button onClick={() => handleMoveOrder(child, 'down')} title="Move down" className="p-1 text-gray-300 hover:text-gray-500 text-xs">↓</button>
-                          <button onClick={() => setEditing(child)} className="text-xs text-gray-400 hover:text-accent px-2 py-0.5">Edit</button>
-                          <button onClick={() => handleDeleteCheck(child)} className="text-xs text-gray-300 hover:text-red-500 px-2 py-0.5">Delete</button>
-                        </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <h3 className="text-sm font-semibold text-gray-800">{parent.name}</h3>
+                        <span className="text-[10px] px-1.5 py-0.5 bg-gray-50 text-gray-400 rounded">Department</span>
+                        {parent.is_featured ? (
+                          <span className="text-[10px] px-1.5 py-0.5 bg-accent/5 text-accent rounded">Featured</span>
+                        ) : null}
                       </div>
-                    ))}
+                      {parent.description && (
+                        <p className="text-xs text-gray-400 mt-0.5 line-clamp-1">{parent.description}</p>
+                      )}
+                      <p className="text-[10px] text-gray-300 mt-0.5">
+                        {deptCounts.categories} categories · {deptCounts.subcategories} subcategories · /category/{parent.slug}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <button onClick={() => handleMoveOrder(parent, 'up')} title="Move up" className="p-1.5 text-gray-300 hover:text-gray-500 text-xs">↑</button>
+                      <button onClick={() => handleMoveOrder(parent, 'down')} title="Move down" className="p-1.5 text-gray-300 hover:text-gray-500 text-xs">↓</button>
+                      <button onClick={() => setEditing(parent)} className="px-2.5 py-1 text-xs text-gray-400 hover:text-accent border border-gray-100 rounded hover:border-accent/30 transition-colors">Edit</button>
+                      <button onClick={() => setEditing({ name: '', slug: '', description: '', image: '', parent_id: parent.id, is_featured: false, sort_order: childCount(parent.id) })}
+                        className="px-2.5 py-1 text-xs text-accent bg-accent/5 rounded hover:bg-accent/10 transition-colors">+ Category</button>
+                      <button onClick={() => handleDeleteCheck(parent)} className="px-2.5 py-1 text-xs text-gray-300 hover:text-red-500 transition-colors">Delete</button>
+                    </div>
                   </div>
-                )}
-              </div>
-            ))
+
+                  {/* Category + subcategory tree */}
+                  {childCount(parent.id) > 0 ? (
+                    <div>{renderTreeRows(parent.id, 1)}</div>
+                  ) : (
+                    <div className="px-4 py-3 pl-10 text-xs text-gray-300">No categories yet</div>
+                  )}
+                </div>
+              );
+            })
+          )}
+
+          {/* Parked legacy storage — behind a disclosure so it cannot be mistaken
+              for a department. Nothing is deleted; the rows keep their chains. */}
+          {!loading && parkedRoot && childCount(parkedRoot.id) > 0 && (
+            <details className="bg-white border border-dashed border-gray-200 rounded-lg overflow-hidden">
+              <summary className="px-4 py-3 text-xs text-gray-500 cursor-pointer hover:text-gray-700">
+                Legacy storage (parked) — {childCount(parkedRoot.id)} retired branches, never routed
+              </summary>
+              <div className="border-t border-gray-50">{renderTreeRows(parkedRoot.id, 1)}</div>
+            </details>
           )}
         </div>
       ) : (
@@ -411,6 +510,7 @@ export default function AdminCategories() {
               <tr>
                 <th className="p-3 text-left text-xs font-medium text-gray-500">Image</th>
                 <th className="p-3 text-left text-xs font-medium text-gray-500">Name</th>
+                <th className="p-3 text-left text-xs font-medium text-gray-500 hidden sm:table-cell">Level</th>
                 <th className="p-3 text-left text-xs font-medium text-gray-500 hidden sm:table-cell">Parent</th>
                 <th className="p-3 text-left text-xs font-medium text-gray-500 hidden md:table-cell">Order</th>
                 <th className="p-3 text-left text-xs font-medium text-gray-500 hidden md:table-cell">Featured</th>
@@ -419,11 +519,11 @@ export default function AdminCategories() {
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={6} className="p-8 text-center text-gray-400">Loading...</td></tr>
-              ) : categories.length === 0 ? (
-                <tr><td colSpan={6} className="p-8 text-center text-gray-400">No categories</td></tr>
+                <tr><td colSpan={7} className="p-8 text-center text-gray-400">Loading...</td></tr>
+              ) : flatOrdered.length === 0 ? (
+                <tr><td colSpan={7} className="p-8 text-center text-gray-400">No categories</td></tr>
               ) : (
-                categories.sort((a, b) => a.sort_order - b.sort_order).map(c => (
+                flatOrdered.map(c => (
                   <tr key={c.id} className="border-b border-gray-50 hover:bg-gray-50">
                     <td className="p-2 w-14">
                       {c.image ? (
@@ -433,9 +533,14 @@ export default function AdminCategories() {
                       )}
                     </td>
                     <td className="p-3 font-medium text-gray-800">
-                      {c.parent_id && <span className="text-gray-300 mr-2">└</span>}
-                      {c.name}
-                      {c.description && <p className="text-[11px] text-gray-400 font-normal mt-0.5 line-clamp-1">{c.description}</p>}
+                      <div className={c.level === 2 ? 'pl-4' : c.level >= 3 ? 'pl-8' : ''}>
+                        {c.level > 1 && <span className="text-gray-300 mr-2">└</span>}
+                        {c.name}
+                        {c.description && <p className="text-[11px] text-gray-400 font-normal mt-0.5 line-clamp-1">{c.description}</p>}
+                      </div>
+                    </td>
+                    <td className="p-3 text-gray-500 hidden sm:table-cell text-xs">
+                      {c.slug === PARKED_SLUG ? 'Parked' : c.level === 1 ? 'Department' : c.level === 2 ? 'Category' : 'Subcategory'}
                     </td>
                     <td className="p-3 text-gray-500 hidden sm:table-cell text-xs">{c.parent_name || '—'}</td>
                     <td className="p-3 text-gray-400 hidden md:table-cell text-xs">{c.sort_order}</td>
