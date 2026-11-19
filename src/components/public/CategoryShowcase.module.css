@@ -182,9 +182,11 @@
 
 /* the sanctioned badge — reused verbatim, the only copy on an empty tile */
 .miniTileBadge {
-  font-size: 0.6875rem;
+  font-size: 0.625rem;
   color: var(--text-secondary, #6b7280);
   white-space: nowrap;
+  line-height: 1.2;
+  margin-top: -4px;
 }
 
 /* ---- 4. The bottom row: the +N more chip and the Explore link ---- */

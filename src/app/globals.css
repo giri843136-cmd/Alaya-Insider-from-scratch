@@ -206,6 +206,10 @@ body {
   max-width: 56ch;
   margin-top: 0.625rem;
   text-wrap: pretty;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
 }
 
 /* ============================================

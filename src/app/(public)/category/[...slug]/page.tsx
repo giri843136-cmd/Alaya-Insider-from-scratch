@@ -239,7 +239,7 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
           verbatim badge. A row with no art keeps the quiet label-only
           shape. The measure is the same predicate: hasLiveProduct. */}
       {subcategories.length > 0 && (
-        <div className="mb-12">
+        <div className="mb-4">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5">
             {subcategories.map((sub: any) => {
               const empty = !hasLiveProduct(sub.slug);
@@ -258,7 +258,7 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
                 <div className="p-3.5">
                   <h3 className="text-[13px] font-medium text-ink transition-colors group-hover:text-accent">{sub.name}</h3>
                   {empty ? (
-                    <p className="mt-1 text-[10.5px] uppercase tracking-[0.08em] text-ink-muted/60">Coming soon</p>
+                    <p className="mt-0.5 text-[10.5px] uppercase tracking-[0.08em] text-ink-muted/60">Coming soon</p>
                   ) : (
                     sub.description && <p className="mt-1 line-clamp-1 text-[11px] text-ink-muted">{sub.description}</p>
                   )}
