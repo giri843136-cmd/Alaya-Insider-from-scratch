@@ -147,8 +147,11 @@ export default async function HomePage() {
   const featuredPick = (editorsPicks as any[])[0] || (popular as any[])[0] || null;
   const editionLabel = sMap['editors_picks']?.title || "Editor's Picks";
 
+  const heroImage = (heroSlides as any[])[0]?.desktop_image;
   return (
-    <div>
+    <>
+      {heroImage && <link rel="preload" as="image" href={heroImage} />}
+      <div>
       {/* The document needs one h1 per page; the hero is artwork + an h2, so
           the site identity is carried here for assistive tech and crawlers. */}
       <h1 className="sr-only">Alaya Insider — better products, better choices</h1>
@@ -217,7 +220,7 @@ export default async function HomePage() {
               <Link href={`/product/${featuredPick.slug}`} className="group relative overflow-hidden rounded-[26px] border border-line bg-ivory">
                 <div className="media-zoom aspect-[5/4] sm:aspect-[4/3]">
                   {featuredPick.primary_image ? (
-                    <img src={featuredPick.primary_image} alt={featuredPick.image_alt || featuredPick.name} className="h-full w-full object-cover" loading="lazy" decoding="async" />
+                    <img src={featuredPick.primary_image} alt={featuredPick.image_alt || featuredPick.name} width={800} height={600} className="h-full w-full object-cover" loading="lazy" decoding="async" />
                   ) : (
                     <div className="flex h-full w-full items-center justify-center"><span aria-hidden="true" className="font-display text-6xl text-warm/25">A</span></div>
                   )}
@@ -288,7 +291,7 @@ export default async function HomePage() {
                 >
                   <div className="media-zoom relative aspect-[16/10] bg-ivory">
                     {c.cover_image || c.cover_fallback ? (
-                      <img src={c.cover_image || c.cover_fallback} alt={c.name} className="h-full w-full object-cover" loading="lazy" decoding="async" />
+                      <img src={c.cover_image || c.cover_fallback} alt={c.name} width={800} height={500} className="h-full w-full object-cover" loading="lazy" decoding="async" />
                     ) : (
                       <div className="flex h-full w-full items-end justify-between p-5">
                         <span aria-hidden="true" className="font-display text-4xl text-warm/25">0{index + 1}</span>
@@ -329,7 +332,7 @@ export default async function HomePage() {
                 <Link key={a.id} href={`/journal/${a.slug}`} className="group flex h-full flex-col overflow-hidden rounded-[18px] border border-line bg-white transition-all duration-500 ease-out-expo hover:-translate-y-1 hover:border-line-strong hover:shadow-lift">
                   <div className="media-zoom aspect-[16/10] bg-ivory">
                     {a.featured_image
-                      ? <img src={a.featured_image} alt={a.title} className="h-full w-full object-cover" loading="lazy" decoding="async" />
+                      ? <img src={a.featured_image} alt={a.title} width={800} height={500} className="h-full w-full object-cover" loading="lazy" decoding="async" />
                       : <EditorialCover label={a.category_name || 'The Journal'} index={i + 1} />}
                   </div>
                   <div className="flex flex-1 flex-col p-5">
@@ -383,5 +386,6 @@ export default async function HomePage() {
         </div>
       )}
     </div>
+    </>
   );
 }

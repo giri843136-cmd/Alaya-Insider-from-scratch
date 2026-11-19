@@ -112,7 +112,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
 
       {article.featured_image && (
         <div className="aspect-[16/9] bg-gray-100 rounded-lg overflow-hidden mb-10">
-          <img src={article.featured_image} alt={article.title} className="w-full h-full object-cover" />
+          <img src={article.featured_image} alt={article.title} width={1200} height={675} className="w-full h-full object-cover" loading="eager" decoding="async" fetchPriority="high" />
         </div>
       )}
 
@@ -163,7 +163,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
             {(relatedArticles as any[]).map((a: any) => (
               <Link key={a.id} href={`/journal/${a.slug}`} className="group">
                 <div className="aspect-[16/9] bg-gray-100 rounded-lg mb-3 overflow-hidden">
-                  {a.featured_image && <img src={a.featured_image} alt={a.title} className="w-full h-full object-cover" loading="lazy" />}
+                  {a.featured_image && <img src={a.featured_image} alt={a.title} width={400} height={225} className="w-full h-full object-cover" loading="lazy" decoding="async" />}
                 </div>
                 {/* UNIT V1: related-article card titles pass the SAME title
                     gate as the detail pages and index cards — one decision

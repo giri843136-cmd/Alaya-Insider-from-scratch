@@ -46,8 +46,11 @@ export default function CategoriesPage() {
                 <img
                   src={dept.image}
                   alt={dept.name}
+                  width={1200}
+                  height={400}
                   className="h-full w-full object-cover"
                   loading="lazy"
+                  decoding="async"
                 />
               ) : (
                 <div className="flex h-full w-full items-center justify-center text-line-strong">
