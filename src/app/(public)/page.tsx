@@ -3,6 +3,7 @@ import { headers } from 'next/headers';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import ProductCard from '@/components/public/ProductCard';
+import EditorialCover from '@/components/public/EditorialCover';
 import NewsletterBox from '@/components/public/NewsletterBox';
 import EditorialHero from '@/components/public/EditorialHero';
 import CategoryShowcase from '@/components/public/CategoryShowcase';
@@ -324,12 +325,12 @@ export default async function HomePage() {
               className="mb-10"
             />
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
-              {(articles as any[]).map(a => (
+              {(articles as any[]).map((a, i) => (
                 <Link key={a.id} href={`/journal/${a.slug}`} className="group flex h-full flex-col overflow-hidden rounded-[18px] border border-line bg-white transition-all duration-500 ease-out-expo hover:-translate-y-1 hover:border-line-strong hover:shadow-lift">
                   <div className="media-zoom aspect-[16/10] bg-ivory">
                     {a.featured_image
                       ? <img src={a.featured_image} alt={a.title} className="h-full w-full object-cover" loading="lazy" decoding="async" />
-                      : <div className="h-full w-full" />}
+                      : <EditorialCover label={a.category_name || 'The Journal'} index={i + 1} />}
                   </div>
                   <div className="flex flex-1 flex-col p-5">
                     <div className="flex items-center gap-2">
