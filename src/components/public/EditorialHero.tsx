@@ -30,9 +30,9 @@ export default function EditorialHero({ slide, others = [] }: { slide?: any; oth
       <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-warm">
         Also in this edit
       </p>
-      <ul className="mt-5 space-y-4">
+      <ul className="mt-3 flex gap-x-5 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] lg:mt-4 lg:block lg:space-y-3 lg:overflow-visible lg:pb-0">
         {others.map((s: any, i: number) => (
-          <li key={s.id}>
+          <li key={s.id} className="shrink-0 lg:shrink">
             <Link
               href={s.primary_cta_url || s.secondary_cta_url || '/products'}
               className="group flex items-baseline gap-3 text-ink-muted transition-colors hover:text-ink"
@@ -70,8 +70,10 @@ export default function EditorialHero({ slide, others = [] }: { slide?: any; oth
       )}
       {headline && (
         <h2
-          className={`mt-5 max-w-[19ch] font-display text-[clamp(2.6rem,6.2vw,5.5rem)] leading-[0.98] tracking-[-0.035em] ${
-            onImage ? 'text-white' : 'text-accent'
+          className={`mt-4 font-display leading-[0.98] tracking-[-0.035em] ${
+            onImage
+              ? 'max-w-[19ch] text-[clamp(2.1rem,4.4vw,3.8rem)] text-white'
+              : 'max-w-[21ch] text-[clamp(1.6rem,3vw,2.5rem)] text-accent'
           }`}
         >
           {headline}
@@ -87,7 +89,7 @@ export default function EditorialHero({ slide, others = [] }: { slide?: any; oth
         </p>
       )}
       {(primaryHref || secondaryHref) && (
-        <div className="mt-9 flex flex-wrap items-center gap-3">
+        <div className="mt-5 flex flex-wrap items-center gap-3">
           {primaryHref && primaryLabel && (
             <Link href={primaryHref} className={`btn ${onImage ? 'btn-light' : 'btn-primary'}`}>
               {primaryLabel}
@@ -111,7 +113,7 @@ export default function EditorialHero({ slide, others = [] }: { slide?: any; oth
   if (!onImage) {
     return (
       <section aria-label="Featured" className="relative isolate w-full border-b border-line bg-ivory">
-        <div className="container-page grid gap-12 py-16 sm:py-20 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,0.55fr)] lg:items-end lg:py-24">
+        <div className="container-page grid gap-7 py-7 sm:gap-8 sm:py-9 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,0.4fr)] lg:items-end lg:py-10">
           <div>{copy}</div>
           {index}
         </div>
@@ -121,7 +123,7 @@ export default function EditorialHero({ slide, others = [] }: { slide?: any; oth
 
   return (
     <section aria-label="Featured" className="relative isolate w-full overflow-hidden bg-ivory">
-      <div className="relative flex min-h-[62vh] items-end sm:min-h-[70vh] lg:min-h-[80vh]">
+      <div className="relative flex min-h-[42vh] items-end sm:min-h-[46vh] lg:min-h-[54vh]">
         <img
           src={image}
           alt=""
@@ -134,7 +136,7 @@ export default function EditorialHero({ slide, others = [] }: { slide?: any; oth
           aria-hidden="true"
           className="absolute inset-0 bg-gradient-to-t from-ink/80 via-ink/35 to-ink/5"
         />
-        <div className="container-page relative z-10 pb-12 pt-28 sm:pb-16 lg:pb-20">{copy}</div>
+        <div className="container-page relative z-10 pb-10 pt-24 sm:pb-12 lg:pb-14">{copy}</div>
         <span
           aria-hidden="true"
           className="absolute bottom-6 right-6 hidden h-10 w-px bg-white/30 sm:block"
