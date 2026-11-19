@@ -29,39 +29,35 @@ interface Props {
 }
 
 /*
- * UNIT AL — THE HOMEPAGE CARD GRID (the owner's "UNIT AJ" order, 2026-09-29).
- * Recorded as AL: the ledger's AJ name is already taken by the main-image
- * batch of the same date (the AG closing-line-C rule — search for the unit
- * under the name it shipped).
+ * THE HOMEPAGE CARD GRID.
  *
- * OWNER RULINGS THIS COMPONENT IMPLEMENTS:
- * (a) art on ALL tiles — mains and subs alike — SUPERSEDING AE Ruling 2's
- *     visual part IN PLACE AND BY NAME: the empty-tile marker survives on
- *     every empty tile; honesty carries the label, art carries the aspiration.
- *     The badge is the arc's ONLY sanctioned copy and is reused verbatim.
- * (b) the card shape is UNIFORM across all 19 mains (canon 19 per UNIT AP-1,
- *     2026-10-03) — no per-main exceptions ever. The AD-era per-main
- *     layout-variant table is RETIRED.
- * (c) nav/footer untouched (they read the ONE predicate elsewhere; nothing
- *     here touches them).
+ * 2026-11-19 VISUAL PASS (composition only — no law changed):
+ * The grid had become fifteen identical white boxes: hairline border, 20px
+ * radius, hover lift, a 2x2 lattice of bordered mini-cards inside each box.
+ * Fifteen boxes of boxes reads as a spreadsheet, not as merchandising. This
+ * pass removes the chrome and lets the art carry the tile:
+ *   - the department banner is the tile (radius, no border), and the
+ *     department's own name sits ON the art over a soft ink scrim;
+ *   - the child tiles lose their borders and become art + name, 2 across;
+ *   - the footer is a hairline + the "+N more" / Explore row, no tint wash.
  *
- * UNIFORM CARD ANATOMY, top to bottom (both states, same class):
- *   1. hero image — 16:10 crop, object-fit cover, the main's art
- *   2. the main's name
- *   3. a 2x2 MINI-GRID of up to 4 children (populated first) — mini tiles:
- *      the child's art + child name; an EMPTY child = the same mini tile +
- *      the muted empty state. >4 children: the first 4 + ONE
- *      "+N more" chip linking the category page (H&K = 4 + "+11 more").
- *      Level-3 pages never surface; the populated-first ordering law holds.
- *   4. a bottom row with the Explore link
+ * EVERY OWNER RULING SURVIVES VERBATIM:
+ * (a) art on ALL tiles — mains and subs alike (AE Ruling 2's visual part
+ *     superseded in place and by name). Both still render the row's image.
+ * (b) the card shape is UNIFORM across all mains — one MainCard class for
+ *     both states, no per-main layout variant.
+ * (c) nav/footer untouched; the predicate stays THE sole admission authority.
  *
- * An EMPTY main renders hero + name (muted) + the Explore
- * row — the SAME card, no mini-grid (children under an empty main would
- * imply a depth the main has not earned; AI3(f) survives).
+ * CARD ANATOMY, top to bottom (unchanged order, new skin):
+ *   1. banner art — 3:1, cover, the main's name overlaid bottom-left
+ *   2. a 2x2 MINI-GRID of up to 4 children (populated first): art + name;
+ *      an EMPTY child keeps the same tile with the muted name and
+ *      data-child-state="empty". >4 children: 4 tiles + ONE "+N more" chip.
+ *   3. the Explore row under a hairline.
  *
- * The predicate (src/lib/category-promotion.ts) stays THE sole admission
- * authority: this unit restyles what display looks like, it never touches
- * what admission means. No emoji, no gradients, no invented copy anywhere.
+ * OWNER RULING 2026-11-19: the "Coming soon" badge is retired — emptiness is
+ * carried by data-state / data-child-state and a quieter name, never by a
+ * sentence on the card.
  */
 
 /** The overflow chip's exact copy — the arc's sanctioned "+N more" (AL). */
@@ -69,16 +65,6 @@ const MORE_LABEL = (n: number) => `+${n} more`;
 
 /** AL: the uniform card grid shows AT MOST 4 child mini tiles. */
 const MAX_TILES = 4;
-
-/** A quiet wash behind each card's footer: the grid reads as an edited
- *  composition instead of fifteen identical boxes. Tints only — no gradients,
- *  no colour coding that implies meaning the tree does not have. */
-const TINTS = [
-  'rgba(122, 139, 111, 0.10)', // sage
-  'rgba(107, 91, 115, 0.10)',  // plum
-  'rgba(139, 126, 116, 0.10)', // warm
-  'rgba(45, 43, 61, 0.06)',    // accent
-];
 
 function MiniTile({ sub, parentSlug }: { sub: Subcategory; parentSlug: string }) {
   return (
@@ -99,7 +85,7 @@ function MiniTile({ sub, parentSlug }: { sub: Subcategory; parentSlug: string })
   );
 }
 
-function MainCard({ category, index }: { category: Category; index: number }) {
+function MainCard({ category }: { category: Category }) {
   // Populated children first (the ordering law, unchanged), then empties,
   // each group in the tree's natural order. Level-3 pages never surface:
   // children arrive as DIRECT children only (the homepage page attaches them).
@@ -109,29 +95,28 @@ function MainCard({ category, index }: { category: Category; index: number }) {
   ];
   // AL: up to 4 tiles, populated-first; the rest collapse into ONE chip.
   // AI3(f) survives the restyle: an EMPTY main lists NO children — mini tiles
-  // under an empty main would imply a depth the main has not earned. The
-  // badge (below) is the empty main's whole story.
+  // under an empty main would imply a depth the main has not earned.
   const visible = category.isEmpty ? [] : ordered.slice(0, MAX_TILES);
   const overflow = category.isEmpty ? 0 : Math.max(0, ordered.length - visible.length);
+  const hasArt = Boolean(category.image);
 
   return (
     <section
       className={styles.mainCard}
       data-state={category.isEmpty ? 'empty' : 'populated'}
+      data-art={hasArt ? 'art' : 'type'}
     >
-      <Link href={`/category/${category.slug}`} className={styles.cardHero} aria-label={category.name}>
-        {category.image ? (
-          <img src={category.image} alt={category.name} width={800} height={500} loading="lazy" decoding="async" />
-        ) : (
-          <span className={styles.cardHeroFallback} aria-hidden="true" />
-        )}
-      </Link>
-
-      <h3 className={styles.cardName}>{category.name}</h3>
-
-      {/* OWNER RULING 2026-11-19: the "Coming soon" badge is removed from every
-          public tile. Emptiness stays a fact in the markup (data-state /
-          data-child-state) and in the muted name, not a sentence on the card. */}
+      <div className={styles.heroWrap}>
+        <Link href={`/category/${category.slug}`} className={styles.cardHero} aria-label={category.name}>
+          {hasArt ? (
+            <img src={category.image} alt={category.name} width={800} height={266} loading="lazy" decoding="async" />
+          ) : (
+            <span className={styles.cardHeroFallback} aria-hidden="true" />
+          )}
+          {hasArt && <span className={styles.heroScrim} aria-hidden="true" />}
+        </Link>
+        <h3 className={styles.cardName}>{category.name}</h3>
+      </div>
 
       {visible.length > 0 && (
         <div className={styles.miniGrid} data-testid="child-grid">
@@ -141,15 +126,15 @@ function MainCard({ category, index }: { category: Category; index: number }) {
         </div>
       )}
 
-      <div className={styles.cardFooter} style={{ backgroundColor: TINTS[index % TINTS.length] }}>
+      <div className={styles.cardFooter}>
         {overflow > 0 && (
           <Link href={`/category/${category.slug}`} className={styles.moreChip}>
             {MORE_LABEL(overflow)}
           </Link>
         )}
         <Link href={`/category/${category.slug}`} className={styles.cardExplore}>
-          Explore {category.name}
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+          Explore
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M5 12h14M12 5l7 7-7 7" />
           </svg>
         </Link>
@@ -170,8 +155,8 @@ export default function CategoryShowcase({ categories, sectionTitle, sectionSubt
         </div>
       )}
       <div className={styles.cardGrid}>
-        {categories.map((cat, i) => (
-          <MainCard key={cat.id} category={cat} index={i} />
+        {categories.map((cat) => (
+          <MainCard key={cat.id} category={cat} />
         ))}
       </div>
     </div>

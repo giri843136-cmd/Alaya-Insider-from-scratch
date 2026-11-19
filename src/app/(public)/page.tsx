@@ -216,13 +216,13 @@ export default async function HomePage() {
       {featuredPick && (
         <section className="section reveal">
           <div className="container-page">
-            <div className="grid items-center gap-8 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16">
-              <Link href={`/product/${featuredPick.slug}`} className="group relative overflow-hidden rounded-[26px] border border-line bg-ivory">
-                <div className="media-zoom aspect-[5/4] sm:aspect-[4/3]">
+            <div className="on-dark grid items-stretch overflow-hidden rounded-[26px] bg-ink lg:grid-cols-[1.02fr_0.98fr]">
+              <Link href={`/product/${featuredPick.slug}`} className="group relative block h-full overflow-hidden bg-ivory">
+                <div className="media-zoom relative aspect-[5/4] w-full sm:aspect-[4/3] lg:aspect-auto lg:h-full">
                   {featuredPick.primary_image ? (
-                    <img src={featuredPick.primary_image} alt={featuredPick.image_alt || featuredPick.name} width={800} height={600} className="h-full w-full object-cover" loading="lazy" decoding="async" />
+                    <img src={featuredPick.primary_image} alt={featuredPick.image_alt || featuredPick.name} width={800} height={600} className="absolute inset-0 h-full w-full object-cover transition-transform duration-[900ms] ease-out-expo group-hover:scale-[1.03]" loading="lazy" decoding="async" />
                   ) : (
-                    <div className="flex h-full w-full items-center justify-center"><span aria-hidden="true" className="font-display text-6xl text-warm/25">A</span></div>
+                    <div className="absolute inset-0 flex items-center justify-center"><span aria-hidden="true" className="font-display text-6xl text-warm/25">A</span></div>
                   )}
                 </div>
                 <span className="absolute left-4 top-4 rounded-full bg-white/90 px-3 py-1.5 text-[9.5px] font-semibold uppercase tracking-[0.12em] text-accent backdrop-blur">
@@ -230,26 +230,26 @@ export default async function HomePage() {
                 </span>
               </Link>
 
-              <div className="lg:pl-2">
-                <span className="section-eyebrow">03 — The Alaya Edit</span>
-                <h2 className="section-title">One considered choice at a time</h2>
+              <div className="px-7 py-10 sm:px-10 sm:py-12 lg:px-12 lg:py-14">
+                <span className="section-eyebrow text-white/55">03 — The Alaya Edit</span>
+                <h2 className="section-title text-white">One considered choice at a time</h2>
                 {sMap['editors_picks']?.content?.subtitle && (
-                  <p className="section-subtitle">{sMap['editors_picks'].content.subtitle}</p>
+                  <p className="section-subtitle text-white/60">{sMap['editors_picks'].content.subtitle}</p>
                 )}
-                <div className="mt-8 border-t border-line pt-6">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-warm">{featuredPick.brand_name || editionLabel}</p>
-                  <h3 className="mt-2 font-display text-2xl leading-tight tracking-[-0.01em] text-ink sm:text-[28px]">{featuredPick.name}</h3>
+                <div className="mt-8 border-t border-white/15 pt-6">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/60">{featuredPick.brand_name || editionLabel}</p>
+                  <h3 className="mt-2.5 font-display text-2xl leading-tight tracking-[-0.01em] text-white sm:text-[30px]">{featuredPick.name}</h3>
                   {featuredPick.category_name && (
-                    <p className="mt-1 text-[13px] text-ink-muted">{featuredPick.category_name}</p>
+                    <p className="mt-1.5 text-[13px] text-white/60">{featuredPick.category_name}</p>
                   )}
                   <div className="mt-7 flex flex-wrap items-center gap-3">
-                    <Link href={`/product/${featuredPick.slug}`} className="btn btn-primary">
+                    <Link href={`/product/${featuredPick.slug}`} className="btn btn-light">
                       Explore this pick
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7" /></svg>
                     </Link>
-                    <Link href="/products?editors_pick=true" className="btn btn-outline">All editor&apos;s picks</Link>
+                    <Link href="/products?editors_pick=true" className="btn btn-outline-light">All editor&apos;s picks</Link>
                   </div>
-                  <p className="mt-5 text-[11.5px] text-ink-muted/70">
+                  <p className="mt-5 text-[11.5px] text-white/50">
                     Prices and availability are shown on Amazon — they change daily.
                   </p>
                 </div>
@@ -258,7 +258,7 @@ export default async function HomePage() {
 
             {/* The rest of the edit — a quiet continuation, not a second section. */}
             {(editorsPicks as any[]).length > 1 && (
-              <div className="mt-14 border-t border-line pt-10">
+              <div className="mt-16 border-t border-line pt-10">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-warm">More from this edit</p>
                 <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6">
                   {(editorsPicks as any[]).slice(1, 4).map((p) => <ProductCard key={p.id} product={p} />)}
@@ -287,9 +287,9 @@ export default async function HomePage() {
                 <Link
                   key={c.id}
                   href={`/collections/${c.slug}`}
-                  className="group flex h-full flex-col overflow-hidden rounded-[18px] border border-line bg-white transition-all duration-500 ease-out-expo hover:-translate-y-1 hover:border-line-strong hover:shadow-lift"
+                  className="group flex h-full flex-col"
                 >
-                  <div className="media-zoom relative aspect-[16/10] bg-ivory">
+                  <div className="media-zoom relative aspect-[16/10] overflow-hidden rounded-2xl bg-ivory">
                     {c.cover_image || c.cover_fallback ? (
                       <img src={c.cover_image || c.cover_fallback} alt={c.name} width={800} height={500} className="h-full w-full object-cover" loading="lazy" decoding="async" />
                     ) : (
@@ -299,10 +299,10 @@ export default async function HomePage() {
                       </div>
                     )}
                   </div>
-                  <div className="flex flex-1 flex-col p-5">
-                    <h3 className="font-display text-xl leading-snug tracking-[-0.01em] text-accent transition-colors group-hover:text-plum">{c.name}</h3>
-                    {c.description && <p className="mt-2 line-clamp-2 text-[12.5px] leading-relaxed text-ink-muted">{c.description}</p>}
-                    <div className="mt-auto flex items-center justify-between pt-5 text-[11px] text-ink-muted/80">
+                  <div className="flex flex-1 flex-col pt-4">
+                    <h3 className="font-display text-[1.3rem] leading-snug tracking-[-0.01em] text-accent transition-colors duration-300 group-hover:text-plum">{c.name}</h3>
+                    {c.description && <p className="mt-2 line-clamp-2 text-[13px] leading-relaxed text-ink-muted">{c.description}</p>}
+                    <div className="mt-auto flex items-center justify-between border-t border-line/80 pt-3.5 text-[11px] text-ink-muted/80">
                       <span>{c.product_count} {c.product_count === 1 ? 'product' : 'products'}</span>
                       <span className="link-arrow text-[11px]">Explore <span aria-hidden="true">→</span></span>
                     </div>
@@ -329,13 +329,13 @@ export default async function HomePage() {
             />
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
               {(articles as any[]).map((a, i) => (
-                <Link key={a.id} href={`/journal/${a.slug}`} className="group flex h-full flex-col overflow-hidden rounded-[18px] border border-line bg-white transition-all duration-500 ease-out-expo hover:-translate-y-1 hover:border-line-strong hover:shadow-lift">
-                  <div className="media-zoom aspect-[16/10] bg-ivory">
+                <Link key={a.id} href={`/journal/${a.slug}`} className="group flex h-full flex-col">
+                  <div className="media-zoom aspect-[16/10] overflow-hidden rounded-2xl bg-ivory">
                     {a.featured_image
                       ? <img src={a.featured_image} alt={a.title} width={800} height={500} className="h-full w-full object-cover" loading="lazy" decoding="async" />
                       : <EditorialCover label={a.category_name || 'The Journal'} index={i + 1} />}
                   </div>
-                  <div className="flex flex-1 flex-col p-5">
+                  <div className="flex flex-1 flex-col pt-4">
                     <div className="flex items-center gap-2">
                       {a.category_name && <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-warm">{a.category_name}</p>}
                       {a.reading_time ? <p className="text-[10.5px] text-ink-muted/70">· {a.reading_time} min read</p> : null}
@@ -356,7 +356,7 @@ export default async function HomePage() {
           <div className="on-dark overflow-hidden rounded-[28px] bg-ink px-6 py-12 sm:px-12 sm:py-16">
             <div className="grid items-center gap-10 lg:grid-cols-[1.1fr_1fr]">
               <div>
-                <span className="section-eyebrow text-white/40">The Insider letter</span>
+                <span className="section-eyebrow text-white/55">The Insider letter</span>
                 <h2 className="font-display text-3xl leading-[1.1] tracking-[-0.02em] text-white sm:text-[40px]">
                   {sMap['newsletter'].title || 'Get the good finds first'}
                 </h2>
