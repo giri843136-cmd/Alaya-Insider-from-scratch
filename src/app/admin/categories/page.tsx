@@ -17,6 +17,7 @@ interface Category {
   sort_order: number;
   is_featured: number;
   product_count: number;
+  own_product_count?: number;
   children?: Category[];
 }
 
@@ -26,6 +27,8 @@ export default function AdminCategories() {
   const [editing, setEditing] = useState<any>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<Category | null>(null);
   const [viewMode, setViewMode] = useState<'tree' | 'flat'>('tree');
+  const [query, setQuery] = useState('');
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
 
   const fetchCategories = useCallback(async () => {
     const res = await adminFetch('/api/admin/categories?flat=true&admin=true');
@@ -142,6 +145,22 @@ export default function AdminCategories() {
     .sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name));
   const childCount = (parentId: string) => categories.filter(c => c.parent_id === parentId).length;
 
+  // Search: a branch stays visible when it matches or contains a match, so the
+  // tree keeps its shape while narrowing. Searching force-opens every branch.
+  const q = query.trim().toLowerCase();
+  const nodeMatches = (c: Category) =>
+    !q || c.name.toLowerCase().includes(q) || c.slug.toLowerCase().includes(q) ||
+    deptPath(c, categories).toLowerCase().includes(q);
+  const subtreeMatches = (c: Category): boolean =>
+    nodeMatches(c) || getChildren(c.id).some(subtreeMatches);
+  const toggleCollapsed = (id: string) => setCollapsed(prev => {
+    const next = new Set(prev);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
+  const collapseAll = () => setCollapsed(new Set(categories.filter(c => childCount(c.id) > 0).map(c => c.id)));
+  const expandAll = () => setCollapsed(new Set());
+
   // Departments in plan order, then the parked legacy group.
   const departments = parents
     .filter(p => p.slug !== PARKED_SLUG)
@@ -173,6 +192,14 @@ export default function AdminCategories() {
     { categories: 0, subcategories: 0 },
   );
 
+  // Products belong to their deepest assigned node (L3 when set, else L2), so a
+  // subtree sum counts every published product exactly once.
+  const subtreeProducts = (id: string): number => {
+    const node = categories.find(c => c.id === id);
+    return (node?.own_product_count || 0) + getChildren(id).reduce((sum, kid) => sum + subtreeProducts(kid.id), 0);
+  };
+  const totalProducts = departments.reduce((sum, dept) => sum + subtreeProducts(dept.id), 0);
+
   // Flat view follows the same hierarchy order (department → category →
   // subcategory) instead of a global sort_order sort that interleaves levels.
   const flatOrdered: (Category & { level: number })[] = [];
@@ -184,16 +211,29 @@ export default function AdminCategories() {
   };
   pushTree(departments, 1);
   if (parkedRoot) pushTree([parkedRoot], 1);
+  const flatVisible = q ? flatOrdered.filter(c => nodeMatches(c)) : flatOrdered;
+  const visibleDepartments = q ? departments.filter(subtreeMatches) : departments;
 
   const rowIndent = (depth: number) => (depth === 0 ? 'pl-4' : depth === 1 ? 'pl-10' : 'pl-16');
   const imageSize = (depth: number) => (depth === 0 ? 'w-12 h-10' : depth === 1 ? 'w-9 h-7' : 'w-7 h-6');
 
   const renderTreeRows = (parentId: string, depth: number): React.ReactNode =>
-    getChildren(parentId).map(child => {
+    getChildren(parentId).filter(child => !q || subtreeMatches(child)).map(child => {
       const kids = childCount(child.id);
+      const open = q ? true : !collapsed.has(child.id);
       return (
         <div key={child.id}>
           <div className={`flex items-center gap-3 ${rowIndent(depth)} pr-4 py-3 border-b border-gray-50 last:border-b-0 hover:bg-gray-50/50`}>
+            {kids > 0 ? (
+              <button
+                onClick={() => toggleCollapsed(child.id)}
+                title={open ? 'Collapse subcategories' : 'Expand subcategories'}
+                aria-expanded={open}
+                className="w-4 flex-shrink-0 text-gray-500 hover:text-accent text-[11px]"
+              >{open ? '▼' : '▶'}</button>
+            ) : (
+              <span className="w-4 flex-shrink-0" aria-hidden="true" />
+            )}
             <div className={`${imageSize(depth)} flex-shrink-0 rounded overflow-hidden bg-gray-50`}>
               {child.image ? (
                 <img src={child.image} alt={child.name} className="w-full h-full object-cover" />
@@ -214,6 +254,7 @@ export default function AdminCategories() {
                 /category/{deptPath(child, categories)}
               </p>
             </div>
+            <span className="text-[10px] text-gray-400 whitespace-nowrap">{subtreeProducts(child.id)} products</span>
             <span className="text-[10px] text-gray-300">#{child.sort_order}</span>
             <div className="flex items-center gap-1">
               <button onClick={() => handleMoveOrder(child, 'up')} title="Move up" className="p-1 text-gray-300 hover:text-gray-500 text-xs">↑</button>
@@ -228,7 +269,7 @@ export default function AdminCategories() {
               <button onClick={() => handleDeleteCheck(child)} className="text-xs text-gray-300 hover:text-red-500 px-2 py-0.5">Delete</button>
             </div>
           </div>
-          {renderTreeRows(child.id, depth + 1)}
+          {open ? renderTreeRows(child.id, depth + 1) : null}
         </div>
       );
     });
@@ -239,9 +280,16 @@ export default function AdminCategories() {
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-xl font-semibold text-gray-800">Categories</h1>
-          <p className="text-xs text-gray-400 mt-1">{departments.length} departments · {totals.categories} categories · {totals.subcategories} subcategories</p>
+          <p className="text-xs text-gray-400 mt-1">{departments.length} departments · {totals.categories} categories · {totals.subcategories} subcategories · {totalProducts} products</p>
         </div>
         <div className="flex items-center gap-2">
+          {viewMode === 'tree' && (
+            <div className="flex items-center gap-2 text-xs text-gray-500">
+              <button onClick={expandAll} className="hover:text-accent">Expand all</button>
+              <span className="text-gray-200">|</span>
+              <button onClick={collapseAll} className="hover:text-accent">Collapse all</button>
+            </div>
+          )}
           <div className="flex border border-gray-200 rounded-md overflow-hidden text-xs">
             <button onClick={() => setViewMode('tree')}
               className={`px-3 py-1.5 ${viewMode === 'tree' ? 'bg-accent text-white' : 'bg-white text-gray-500 hover:bg-gray-50'}`}>
@@ -433,6 +481,25 @@ export default function AdminCategories() {
         </div>
       )}
 
+      {/* Search — filters both views; matching branches auto-expand. */}
+      <div className="flex items-center gap-3 mb-4">
+        <input
+          type="search"
+          value={query}
+          onChange={e => setQuery(e.target.value)}
+          placeholder="Search departments, categories, subcategories…"
+          className="w-full max-w-sm px-3 py-2 border border-gray-200 rounded-md text-sm focus:outline-none focus:border-accent"
+        />
+        {q && (
+          <span className="text-xs text-gray-400">
+            {viewMode === 'tree'
+              ? `${visibleDepartments.length} matching department${visibleDepartments.length === 1 ? '' : 's'}`
+              : `${flatVisible.length} matching node${flatVisible.length === 1 ? '' : 's'}`}
+            <button onClick={() => setQuery('')} className="ml-2 text-accent hover:underline">Clear</button>
+          </span>
+        )}
+      </div>
+
       {/* Category list */}
       {viewMode === 'tree' ? (
         /* Tree view */
@@ -441,13 +508,26 @@ export default function AdminCategories() {
             <div className="text-center py-12 text-gray-400 text-sm">Loading...</div>
           ) : departments.length === 0 ? (
             <div className="text-center py-12 text-gray-400 text-sm">No categories yet</div>
+          ) : visibleDepartments.length === 0 ? (
+            <div className="text-center py-12 text-gray-400 text-sm">No matches for “{query.trim()}”</div>
           ) : (
-            departments.map(parent => {
+            visibleDepartments.map(parent => {
               const deptCounts = countDescendants(parent.id);
+              const open = q ? true : !collapsed.has(parent.id);
               return (
                 <div key={parent.id} className="bg-white border border-gray-100 rounded-lg overflow-hidden">
                   {/* Department row */}
                   <div className="flex items-center gap-3 p-4 border-b border-gray-50">
+                    {childCount(parent.id) > 0 ? (
+                      <button
+                        onClick={() => toggleCollapsed(parent.id)}
+                        title={open ? 'Collapse this department' : 'Expand this department'}
+                        aria-expanded={open}
+                        className="w-4 flex-shrink-0 text-gray-500 hover:text-accent text-[11px]"
+                      >{open ? '▼' : '▶'}</button>
+                    ) : (
+                      <span className="w-4 flex-shrink-0" aria-hidden="true" />
+                    )}
                     <div className="w-12 h-10 flex-shrink-0 rounded-md overflow-hidden bg-gray-50">
                       {parent.image ? (
                         <img src={parent.image} alt={parent.name} className="w-full h-full object-cover" />
@@ -467,7 +547,7 @@ export default function AdminCategories() {
                         <p className="text-xs text-gray-400 mt-0.5 line-clamp-1">{parent.description}</p>
                       )}
                       <p className="text-[10px] text-gray-300 mt-0.5">
-                        {deptCounts.categories} categories · {deptCounts.subcategories} subcategories · /category/{parent.slug}
+                        {deptCounts.categories} categories · {deptCounts.subcategories} subcategories · {subtreeProducts(parent.id)} products · /category/{parent.slug}
                       </p>
                     </div>
                     <div className="flex items-center gap-1">
@@ -481,7 +561,7 @@ export default function AdminCategories() {
                   </div>
 
                   {/* Category + subcategory tree */}
-                  {childCount(parent.id) > 0 ? (
+                  {!open ? null : childCount(parent.id) > 0 ? (
                     <div>{renderTreeRows(parent.id, 1)}</div>
                   ) : (
                     <div className="px-4 py-3 pl-10 text-xs text-gray-300">No categories yet</div>
@@ -493,10 +573,10 @@ export default function AdminCategories() {
 
           {/* Parked legacy storage — behind a disclosure so it cannot be mistaken
               for a department. Nothing is deleted; the rows keep their chains. */}
-          {!loading && parkedRoot && childCount(parkedRoot.id) > 0 && (
-            <details className="bg-white border border-dashed border-gray-200 rounded-lg overflow-hidden">
+          {!loading && parkedRoot && childCount(parkedRoot.id) > 0 && (!q || subtreeMatches(parkedRoot)) && (
+            <details open={q ? true : undefined} className="bg-white border border-dashed border-gray-200 rounded-lg overflow-hidden">
               <summary className="px-4 py-3 text-xs text-gray-500 cursor-pointer hover:text-gray-700">
-                Legacy storage (parked) — {childCount(parkedRoot.id)} retired branches, never routed
+                Legacy storage (parked) — {childCount(parkedRoot.id)} retired branches, {subtreeProducts(parkedRoot.id)} products, never routed
               </summary>
               <div className="border-t border-gray-50">{renderTreeRows(parkedRoot.id, 1)}</div>
             </details>
@@ -512,6 +592,7 @@ export default function AdminCategories() {
                 <th className="p-3 text-left text-xs font-medium text-gray-500">Name</th>
                 <th className="p-3 text-left text-xs font-medium text-gray-500 hidden sm:table-cell">Level</th>
                 <th className="p-3 text-left text-xs font-medium text-gray-500 hidden sm:table-cell">Parent</th>
+                <th className="p-3 text-left text-xs font-medium text-gray-500 hidden md:table-cell">Products</th>
                 <th className="p-3 text-left text-xs font-medium text-gray-500 hidden md:table-cell">Order</th>
                 <th className="p-3 text-left text-xs font-medium text-gray-500 hidden md:table-cell">Featured</th>
                 <th className="p-3 text-right text-xs font-medium text-gray-500">Actions</th>
@@ -519,11 +600,11 @@ export default function AdminCategories() {
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={7} className="p-8 text-center text-gray-400">Loading...</td></tr>
-              ) : flatOrdered.length === 0 ? (
-                <tr><td colSpan={7} className="p-8 text-center text-gray-400">No categories</td></tr>
+                <tr><td colSpan={8} className="p-8 text-center text-gray-400">Loading...</td></tr>
+              ) : flatVisible.length === 0 ? (
+                <tr><td colSpan={8} className="p-8 text-center text-gray-400">{q ? `No matches for “${query.trim()}”` : 'No categories'}</td></tr>
               ) : (
-                flatOrdered.map(c => (
+                flatVisible.map(c => (
                   <tr key={c.id} className="border-b border-gray-50 hover:bg-gray-50">
                     <td className="p-2 w-14">
                       {c.image ? (
@@ -543,6 +624,7 @@ export default function AdminCategories() {
                       {c.slug === PARKED_SLUG ? 'Parked' : c.level === 1 ? 'Department' : c.level === 2 ? 'Category' : 'Subcategory'}
                     </td>
                     <td className="p-3 text-gray-500 hidden sm:table-cell text-xs">{c.parent_name || '—'}</td>
+                    <td className="p-3 text-gray-400 hidden md:table-cell text-xs whitespace-nowrap">{subtreeProducts(c.id)} products</td>
                     <td className="p-3 text-gray-400 hidden md:table-cell text-xs">{c.sort_order}</td>
                     <td className="p-3 hidden md:table-cell">{c.is_featured ? <span className="text-xs text-accent">✓</span> : ''}</td>
                     <td className="p-3 text-right">
