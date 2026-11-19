@@ -1,0 +1,89 @@
+'use client';
+
+/**
+ * Saved items ("wishlist") — a purely local, account-free feature.
+ *
+ * The storefront is an affiliate catalogue: there is no cart, no checkout and
+ * no customer account. Saving is therefore the one meaningful piece of shopper
+ * state we can own without a backend, and it must stay local. Nothing here
+ * talks to the network; the browser's localStorage is the whole store.
+ *
+ * Kept deliberately tiny: one key, one event, one shape. Every consumer reads
+ * through these helpers so the header badge, the card hearts and /saved can
+ * never disagree.
+ */
+
+export interface SavedProduct {
+  slug: string;
+  name: string;
+  brand?: string;
+  image?: string;
+  savedAt: number;
+}
+
+export const SAVED_KEY = 'alaya:saved:v1';
+export const SAVED_EVENT = 'alaya:saved-changed';
+
+function read(): SavedProduct[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(SAVED_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (item): item is SavedProduct =>
+        !!item && typeof item.slug === 'string' && typeof item.name === 'string',
+    );
+  } catch {
+    return [];
+  }
+}
+
+function write(items: SavedProduct[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(SAVED_KEY, JSON.stringify(items.slice(0, 200)));
+  } catch {
+    /* private mode / quota — saving is best-effort, never blocking */
+  }
+  window.dispatchEvent(new CustomEvent(SAVED_EVENT, { detail: items }));
+}
+
+export function getSaved(): SavedProduct[] {
+  return read().sort((a, b) => b.savedAt - a.savedAt);
+}
+
+export function isSaved(slug: string): boolean {
+  return read().some((item) => item.slug === slug);
+}
+
+export function toggleSaved(product: Omit<SavedProduct, 'savedAt'>): boolean {
+  const items = read();
+  const existing = items.findIndex((item) => item.slug === product.slug);
+  if (existing >= 0) {
+    items.splice(existing, 1);
+    write(items);
+    return false;
+  }
+  write([{ ...product, savedAt: Date.now() }, ...items]);
+  return true;
+}
+
+export function clearSaved(): void {
+  write([]);
+}
+
+/** Subscribe to changes from this tab (custom event) and other tabs (storage). */
+export function subscribeSaved(handler: () => void): () => void {
+  if (typeof window === 'undefined') return () => {};
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === SAVED_KEY) handler();
+  };
+  window.addEventListener(SAVED_EVENT, handler);
+  window.addEventListener('storage', onStorage);
+  return () => {
+    window.removeEventListener(SAVED_EVENT, handler);
+    window.removeEventListener('storage', onStorage);
+  };
+}

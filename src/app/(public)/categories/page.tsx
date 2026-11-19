@@ -25,36 +25,43 @@ export default function CategoriesPage() {
   `).all(PARKED_ANCHOR) as { slug: string; name: string; image: string | null }[];
 
   return (
-    <div className="max-w-content mx-auto px-4 sm:px-6 py-8">
+    <div className="container-page py-8 sm:py-10">
       <Breadcrumbs items={[{ label: 'Categories' }]} />
-      <h1 className="text-2xl sm:text-3xl font-semibold text-accent mb-8">Categories</h1>
+      <header className="mb-10 max-w-2xl border-b border-line pb-8">
+        <span className="section-eyebrow">Shop by department</span>
+        <h1 className="section-title">Categories</h1>
+        <p className="section-subtitle">Every department, in one place — each opens onto its own curated edit.</p>
+      </header>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {departments.map((dept) => (
           <Link
             key={dept.slug}
             href={`/category/${dept.slug}`}
-            className="group block rounded-lg overflow-hidden border border-gray-100 hover:border-gray-200 hover:shadow-sm transition-all"
+            className="group block overflow-hidden rounded-[20px] border border-line bg-white transition-all duration-500 ease-out-expo hover:-translate-y-1 hover:border-line-strong hover:shadow-lift"
             data-department={dept.slug}
           >
-            <div className="aspect-[3/1] bg-ivory overflow-hidden">
+            <div className="media-zoom aspect-[3/1] bg-ivory">
               {dept.image ? (
                 <img
                   src={dept.image}
                   alt={dept.name}
-                  className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-200"
+                  className="h-full w-full object-cover"
                   loading="lazy"
                 />
               ) : (
-                <div className="w-full h-full flex items-center justify-center text-gray-200">
-                  <svg className="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                <div className="flex h-full w-full items-center justify-center text-line-strong">
+                  <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
                   </svg>
                 </div>
               )}
             </div>
-            <div className="p-3">
-              <h2 className="text-sm font-medium text-gray-800 group-hover:text-accent transition-colors">{dept.name}</h2>
+            <div className="flex items-center justify-between gap-3 p-5">
+              <h2 className="font-display text-lg leading-snug text-accent transition-colors group-hover:text-plum">{dept.name}</h2>
+              <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-line text-ink-muted transition-all group-hover:border-accent group-hover:bg-accent group-hover:text-white">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M12 5l7 7-7 7" /></svg>
+              </span>
             </div>
           </Link>
         ))}

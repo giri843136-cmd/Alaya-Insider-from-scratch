@@ -207,7 +207,7 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
   };
 
   return (
-    <div className="max-w-content mx-auto px-4 sm:px-6 py-8">
+    <div className="container-page py-8 sm:py-10">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
 
       <Breadcrumbs items={[
@@ -216,10 +216,11 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
         { label: category.name },
       ]} />
 
-      <div className="mb-8">
-        <h1 className="text-2xl sm:text-3xl font-semibold text-accent">{category.name}</h1>
-        {category.description && <p className="text-gray-500 mt-2 max-w-xl">{category.description}</p>}
-      </div>
+      <header className="mb-10 max-w-3xl border-b border-line pb-8">
+        <span className="section-eyebrow">{parentCategory ? parentCategory.name : 'Department'}</span>
+        <h1 className="section-title">{category.name}</h1>
+        {category.description && <p className="section-subtitle">{category.description}</p>}
+      </header>
 
       {/* Subcategory navigation tiles. UNIT AE (owner ruling 2, 2026-09-28):
           an EMPTY child rendered LABEL ONLY — name + the literal "Coming
@@ -238,52 +239,30 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
           verbatim badge. A row with no art keeps the quiet label-only
           shape. The measure is the same predicate: hasLiveProduct. */}
       {subcategories.length > 0 && (
-        <div className="mb-10">
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
+        <div className="mb-12">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5">
             {subcategories.map((sub: any) => {
               const empty = !hasLiveProduct(sub.slug);
               return (
               <Link
                 key={sub.id}
                 href={`${subUrlPrefix}/${sub.slug}`}
-                className="group block rounded-lg overflow-hidden border border-gray-100 hover:border-gray-200 hover:shadow-sm transition-all"
+                className="group block overflow-hidden rounded-[16px] border border-line bg-white transition-all duration-500 ease-out-expo hover:-translate-y-1 hover:border-line-strong hover:shadow-card"
                 data-state={empty ? 'empty' : 'populated'}
               >
-                {empty ? (
-                  <>
-                    {/* UNIT AR: the art-bearing empty child — art streams from
-                        the ROW (og-only while unpopulated per the mirror law;
-                        tile art appears on population). A row with no image
-                        renders no img — the quiet label-only shape survives. */}
-                    {sub.image ? (
-                      <div className="aspect-[4/3] bg-ivory overflow-hidden">
-                        <img src={sub.image} alt={sub.name} className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-200" loading="lazy" />
-                      </div>
-                    ) : null}
-                    <div className="p-3">
-                      <h3 className="text-sm font-medium text-gray-800 group-hover:text-accent transition-colors">{sub.name}</h3>
-                      <p className="text-[11px] text-gray-400 mt-0.5">Coming soon</p>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <div className="aspect-[4/3] bg-ivory overflow-hidden">
-                      {sub.image ? (
-                        <img src={sub.image} alt={sub.name} className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-200" loading="lazy" />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center text-gray-200">
-                          <svg className="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                          </svg>
-                        </div>
-                      )}
-                    </div>
-                    <div className="p-3">
-                      <h3 className="text-sm font-medium text-gray-800 group-hover:text-accent transition-colors">{sub.name}</h3>
-                      {sub.description && <p className="text-[11px] text-gray-400 mt-0.5">{sub.description}</p>}
-                    </div>
-                  </>
-                )}
+                {sub.image ? (
+                  <div className="media-zoom aspect-[4/3] bg-ivory">
+                    <img src={sub.image} alt={sub.name} className="h-full w-full object-cover" loading="lazy" />
+                  </div>
+                ) : null}
+                <div className="p-3.5">
+                  <h3 className="text-[13px] font-medium text-ink transition-colors group-hover:text-accent">{sub.name}</h3>
+                  {empty ? (
+                    <p className="mt-1 text-[10.5px] uppercase tracking-[0.08em] text-ink-muted/60">Coming soon</p>
+                  ) : (
+                    sub.description && <p className="mt-1 line-clamp-1 text-[11px] text-ink-muted">{sub.description}</p>
+                  )}
+                </div>
               </Link>
               );
             })}
@@ -293,30 +272,33 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
 
       {/* Products */}
       {products.length === 0 ? (
-        <div className="text-center py-20 bg-ivory/50 rounded-xl">
-          <div className="max-w-sm mx-auto">
-            <svg className="w-12 h-12 text-gray-200 mx-auto mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+        <div className="rounded-[24px] border border-line bg-paper px-6 py-20 text-center">
+          <span aria-hidden="true" className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-line bg-white text-ink-muted">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round">
+              <path d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
             </svg>
-            <h3 className="text-base font-semibold text-gray-600 mb-2">Something good is coming</h3>
-            <p className="text-sm text-gray-400 mb-4">We&apos;re curating the best finds for this collection.</p>
+          </span>
+          <h3 className="mt-5 font-display text-xl text-accent">Something good is coming</h3>
+          <p className="mt-2 text-sm text-ink-muted">We&apos;re curating the best finds for this collection.</p>
+          <div className="mt-6">
             {parentCategory ? (
-              <Link href={`/category/${parentCategory.slug}`} className="text-sm text-accent underline underline-offset-2">
+              <Link href={`/category/${parentCategory.slug}`} className="btn btn-primary">
                 Explore the wider {parentCategory.name} edit
               </Link>
             ) : (
-              <Link href="/products" className="text-sm text-accent underline underline-offset-2">Browse all products</Link>
+              <Link href="/products" className="btn btn-primary">Browse all products</Link>
             )}
           </div>
         </div>
       ) : (
         <>
-          <div className="flex items-end justify-between mb-5">
-            <h2 className="text-base font-semibold text-accent">
+          <div className="mb-6 flex items-end justify-between gap-4">
+            <h2 className="font-display text-2xl tracking-[-0.015em] text-accent">
               {subcategories.length > 0 ? 'All Products' : `${category.name} Products`}
             </h2>
+            <p className="hidden text-[12px] text-ink-muted sm:block">Prices and availability on Amazon</p>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
             {enrichedProducts.map((p: any) => (
               <ProductCard key={p.id} product={p} />
             ))}

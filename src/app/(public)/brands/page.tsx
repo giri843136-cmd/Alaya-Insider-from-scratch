@@ -16,19 +16,33 @@ export default function BrandsPage() {
   `).all() as any[];
 
   return (
-    <div className="max-w-content mx-auto px-4 sm:px-6 py-8">
+    <div className="container-page py-8 sm:py-10">
       <Breadcrumbs items={[{ label: 'Brands' }]} />
-      <h1 className="text-2xl sm:text-3xl font-semibold text-accent mb-8">Brands</h1>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-        {brands.map(b => (
-          <Link key={b.id} href={`/brand/${b.slug}`}
-            className="group border border-gray-100 rounded-lg p-6 hover:border-gray-200 hover:shadow-sm transition-all">
-            <h2 className="text-base font-semibold text-accent group-hover:underline">{b.name}</h2>
-            {b.description && <p className="text-sm text-gray-500 mt-1 line-clamp-2">{b.description}</p>}
-            <p className="text-xs text-gray-400 mt-2">{b.product_count} products</p>
-          </Link>
-        ))}
-      </div>
+      <header className="mb-10 max-w-2xl border-b border-line pb-8">
+        <span className="section-eyebrow">The names we carry</span>
+        <h1 className="section-title">Brands</h1>
+        <p className="section-subtitle">Every brand represented in the Alaya Insider catalogue.</p>
+      </header>
+
+      {brands.length === 0 ? (
+        <p className="py-16 text-center text-sm text-ink-muted">No brands yet — check back soon.</p>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {brands.map(b => (
+            <Link key={b.id} href={`/brand/${b.slug}`}
+              className="group flex items-start justify-between gap-4 rounded-[18px] border border-line bg-white p-6 transition-all duration-500 ease-out-expo hover:-translate-y-1 hover:border-line-strong hover:shadow-card">
+              <div className="min-w-0">
+                <h2 className="font-display text-xl leading-snug text-accent transition-colors group-hover:text-plum">{b.name}</h2>
+                {b.description && <p className="mt-1.5 line-clamp-2 text-[12.5px] leading-relaxed text-ink-muted">{b.description}</p>}
+                <p className="mt-3 text-[11px] text-ink-muted/70">{b.product_count} {b.product_count === 1 ? 'product' : 'products'}</p>
+              </div>
+              <span aria-hidden="true" className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-line text-ink-muted transition-all group-hover:border-accent group-hover:bg-accent group-hover:text-white">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M12 5l7 7-7 7" /></svg>
+              </span>
+            </Link>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

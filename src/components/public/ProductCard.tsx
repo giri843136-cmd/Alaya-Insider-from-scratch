@@ -1,41 +1,82 @@
 import Link from 'next/link';
 import PaidLinkTag from './PaidLinkTag';
+import WishlistButton from './WishlistButton';
 
 interface Props { product: any; }
 
-
+/**
+ * The catalogue card. One shape everywhere a product is merchandised
+ * (homepage rails, /products, category, search, related).
+ *
+ * 2026 refresh: larger media, an editorial name lock-up, a save control that
+ * floats above the link (never nested inside it) and a hairline footer whose
+ * only price copy remains the honest "see the price on Amazon" note — no
+ * price, rating or review claim is ever invented on a card.
+ */
 export default function ProductCard({ product }: Props) {
   const p = product;
   const hasAffiliate = (p.global_active && p.global_affiliate_url) || (p.india_active && p.india_affiliate_url);
+  const href = `/product/${p.slug}`;
 
   return (
-    <Link href={`/product/${p.slug}`}
-      className="group block bg-white rounded-[10px] overflow-hidden border border-gray-100 hover:border-gray-200 hover:shadow-[0_2px_12px_rgba(0,0,0,0.06)] transition-all duration-200">
-      <div className="aspect-[4/3] bg-ivory relative overflow-hidden">
-        {p.primary_image ? (
-          <img src={p.primary_image} alt={p.image_alt || p.name} className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300" loading="lazy" />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center">
-            <svg className="w-10 h-10 text-gray-200" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+    <article className="group relative flex h-full flex-col overflow-hidden rounded-[18px] border border-line bg-white transition-all duration-500 ease-out-expo hover:-translate-y-1 hover:border-line-strong hover:shadow-lift">
+      <Link href={href} className="block" tabIndex={-1} aria-hidden="true">
+        <div className="media-zoom relative aspect-[4/3] bg-ivory">
+          {p.primary_image ? (
+            <img
+              src={p.primary_image}
+              alt={p.image_alt || p.name}
+              className="h-full w-full object-cover"
+              loading="lazy"
+              decoding="async"
+            />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center bg-ivory">
+              <span aria-hidden="true" className="font-display text-3xl text-warm/30">A</span>
+            </div>
+          )}
+
+          {p.is_editors_pick ? (
+            <span className="absolute left-3 top-3 rounded-full bg-plum px-2.5 py-1 text-[9.5px] font-semibold uppercase tracking-[0.1em] text-white shadow-sm">Editor&apos;s Pick</span>
+          ) : p.is_trending ? (
+            <span className="absolute left-3 top-3 rounded-full bg-accent px-2.5 py-1 text-[9.5px] font-semibold uppercase tracking-[0.1em] text-white shadow-sm">Trending</span>
+          ) : null}
+
+          <span className="pointer-events-none absolute inset-x-3 bottom-3 flex translate-y-2 items-center justify-center gap-1.5 rounded-full bg-white/95 py-2 text-[11px] font-medium text-accent opacity-0 shadow-sm backdrop-blur transition-all duration-300 ease-out-expo group-hover:translate-y-0 group-hover:opacity-100">
+            View details
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7" /></svg>
+          </span>
+        </div>
+      </Link>
+
+      <WishlistButton
+        className="absolute right-3 top-3 z-10"
+        product={{ slug: p.slug, name: p.name, brand: p.brand_name, image: p.primary_image }}
+      />
+
+      <div className="flex flex-1 flex-col p-4 sm:p-[18px]">
+        <div className="mb-1 flex items-center gap-2">
+          {p.brand_name && (
+            <p className="truncate text-[10px] font-semibold uppercase tracking-[0.14em] text-warm">{p.brand_name}</p>
+          )}
+          {p.brand_name && p.category_name && <span aria-hidden="true" className="h-1 w-1 rounded-full bg-line-strong" />}
+          {p.category_name && <p className="truncate text-[10px] uppercase tracking-[0.08em] text-ink-muted/60">{p.category_name}</p>}
+        </div>
+
+        <h3 className="text-[13.5px] font-medium leading-snug text-ink">
+          <Link href={href} className="line-clamp-2 transition-colors group-hover:text-accent">{p.name}</Link>
+        </h3>
+
+        <div className="mt-auto flex items-end justify-between gap-3 pt-4">
+          <div className="min-w-0">
+            <p className="truncate text-[11.5px] italic text-ink-muted/80">See live price on Amazon</p>
+            {hasAffiliate && <PaidLinkTag className="mt-0.5" />}
           </div>
-        )}
-        {p.is_editors_pick ? (
-          <span className="absolute top-2.5 left-2.5 bg-plum text-white text-[10px] font-medium px-2.5 py-[3px] rounded-full tracking-wide">Editor&apos;s Pick</span>
-        ) : p.is_trending ? (
-          <span className="absolute top-2.5 left-2.5 bg-accent text-white text-[10px] font-medium px-2.5 py-[3px] rounded-full tracking-wide">Trending</span>
-        ) : null}
-      </div>
-      <div className="p-4">
-        {p.brand_name && <p className="text-[10px] font-semibold text-warm uppercase tracking-[0.1em] mb-1.5">{p.brand_name}</p>}
-        <h3 className="text-[13px] font-medium text-gray-800 line-clamp-2 leading-snug mb-2 group-hover:text-accent transition-colors">{p.name}</h3>
-        <div className="mt-2.5">
-          <span className="text-[12px] text-gray-400 italic">Check current price on Amazon</span>
-        </div>
-        <div className="mt-3 pt-3 border-t border-gray-50">
-          <span className="text-[12px] text-accent font-medium group-hover:underline">View Product →</span>
-          {hasAffiliate && <PaidLinkTag className="ml-1.5" />}
+          <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-line text-ink-muted transition-all duration-300 group-hover:border-accent group-hover:bg-accent group-hover:text-white">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M12 5l7 7-7 7" /></svg>
+          </span>
         </div>
       </div>
-    </Link>
+    </article>
   );
 }
