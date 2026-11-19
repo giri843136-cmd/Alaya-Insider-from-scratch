@@ -115,7 +115,7 @@ export default function Header({
         id={`${idPrefix}-dept`}
         name="dept"
         defaultValue=""
-        className="hidden max-w-[128px] shrink-0 cursor-pointer appearance-none border-r border-[#d5d5d5] bg-[#f3f3f3] px-2.5 text-[12px] text-[#0f1111] outline-none sm:block"
+        className="hidden max-w-[128px] shrink-0 cursor-pointer border-r border-[#d5d5d5] bg-[#f3f3f3] px-2.5 text-[12px] text-[#0f1111] outline-none sm:block"
       >
         <option value="">All</option>
         {navCategories.map((c) => (
@@ -152,7 +152,7 @@ export default function Header({
             onClick={() => setMobileOpen(true)}
             aria-label="Open menu"
             aria-expanded={mobileOpen}
-            className="flex h-9 items-center gap-1 rounded border border-transparent px-1.5 text-[13px] font-semibold text-white transition hover:border-white/40 lg:hidden"
+            className="flex h-9 items-center gap-1 rounded border border-transparent px-1.5 text-[13px] font-semibold text-[#1a1206] transition hover:border-[#1a1206]/40 lg:hidden"
           >
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true">
               <path d="M4 7h16M4 12h16M4 17h16" />
@@ -161,22 +161,22 @@ export default function Header({
           </button>
 
           {/* Wordmark */}
-          <Link href="/" aria-label="Alaya Insider — home" className="group flex shrink-0 items-center gap-2 rounded px-1 py-1 ring-white/50 hover:ring-1">
+          <Link href="/" aria-label="Alaya Insider — home" className="group flex shrink-0 items-center gap-2 rounded px-1 py-1 hover:ring-1 hover:ring-[#1a1206]/30">
             <span aria-hidden="true" className="flex h-8 w-8 items-center justify-center rounded-md bg-forest font-display text-[15px] leading-none text-white">A</span>
             <span className="flex flex-col leading-none">
-              <span className="font-display text-[20px] tracking-[-0.02em] text-white">Alaya</span>
-              <span className="mt-[3px] text-[7.5px] font-semibold uppercase tracking-[0.34em] text-white/80">Insider</span>
+              <span className="font-display text-[20px] tracking-[-0.02em] text-[#1a1206]">Alaya</span>
+              <span className="mt-[3px] text-[7.5px] font-semibold uppercase tracking-[0.34em] text-[#1a1206]/70">Insider</span>
             </span>
           </Link>
 
           {/* Where the affiliate links open — the storefront's own "Deliver to". */}
           {storeLabel && (
-            <div className="ml-1 hidden items-start gap-1.5 rounded px-1.5 py-1 leading-tight text-white/90 md:flex">
+            <div className="ml-1 hidden items-start gap-1.5 rounded px-1.5 py-1 leading-tight text-[#1a1206] md:flex">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="mt-0.5 shrink-0">
                 <path d="M12 21s7-5.4 7-11a7 7 0 10-14 0c0 5.6 7 11 7 11z" /><circle cx="12" cy="10" r="2.4" />
               </svg>
               <span className="flex flex-col">
-                <span className="text-[10.5px] text-white/70">Shopping in</span>
+                <span className="text-[10.5px] text-[#1a1206]/70">Shopping in</span>
                 <span className="text-[12.5px] font-semibold">{storeLabel}</span>
               </span>
             </div>
@@ -188,12 +188,12 @@ export default function Header({
           </div>
 
           <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:ml-0">
-            <Link href="/saved" className="hidden flex-col rounded border border-transparent px-2 py-1 leading-tight text-white/90 hover:border-white/40 md:flex">
-              <span className="text-[10.5px] text-white/70">Your</span>
+            <Link href="/saved" className="hidden flex-col rounded border border-transparent px-2 py-1 leading-tight text-[#1a1206] hover:border-[#1a1206]/40 md:flex">
+              <span className="text-[10.5px] text-[#1a1206]/70">Your</span>
               <span className="text-[12.5px] font-semibold">Saved items</span>
             </Link>
-            <Link href="/compare" className="hidden flex-col rounded border border-transparent px-2 py-1 leading-tight text-white/90 hover:border-white/40 md:flex">
-              <span className="text-[10.5px] text-white/70">Products to</span>
+            <Link href="/compare" className="hidden flex-col rounded border border-transparent px-2 py-1 leading-tight text-[#1a1206] hover:border-[#1a1206]/40 md:flex">
+              <span className="text-[10.5px] text-[#1a1206]/70">Products to</span>
               <span className="text-[12.5px] font-semibold">Compare</span>
             </Link>
             <SavedBadge />
@@ -201,7 +201,7 @@ export default function Header({
               type="button"
               onClick={() => setSearchOpen(true)}
               aria-label="Search"
-              className="flex h-9 w-9 items-center justify-center rounded text-white hover:bg-white/15 sm:hidden"
+              className="flex h-9 w-9 items-center justify-center rounded text-[#1a1206] hover:bg-[#1a1206]/10 sm:hidden"
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true">
                 <circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" />
