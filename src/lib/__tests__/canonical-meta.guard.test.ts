@@ -122,9 +122,11 @@ describe('TASK 7: every indexable public page self-canonicalizes', () => {
       ['journal/page', '/journal'],
       ['compare/page', '/compare'],
       ['about/page', '/about'],
-      // Client-component routes: metadata carried by the server layout file.
+      // Client-component route: metadata carried by the server layout file.
       ['contact/layout', '/contact'],
-      ['search/layout', '/search'],
+      // PIN RE-POINTED BY NAME (2026-11-19): /search is a server component now,
+      // so its canonical comes from the page's own generateMetadata.
+      ['search/page', '/search'],
     ];
     const missing: string[] = [];
     for (const [rel, path] of cases) {
@@ -191,8 +193,11 @@ describe('TASK 7: every indexable public page self-canonicalizes', () => {
   });
 
   it('client-only routes carry their metadata through a server layout (no use-client file may own it)', () => {
-    // The two client pages and their REQUIRED carrier layouts:
-    for (const f of ['contact/page.tsx', 'search/page.tsx']) {
+    // PIN RE-POINTED BY NAME (2026-11-19, Amazon-grammar pass): /search is a
+    // SERVER component again — its results must exist in the served HTML — so
+    // it owns its own metadata and its carrier layout is retired. /contact
+    // stays a client form route with its carrier.
+    for (const f of ['contact/page.tsx']) {
       const src = readFileSync(join(PUB, f), 'utf8');
       expect(
         /['"]use client['"]/.test(src) ? '' :
@@ -200,7 +205,16 @@ describe('TASK 7: every indexable public page self-canonicalizes', () => {
         `metadata belongs in the page itself again.`,
       ).toBe('');
     }
-    for (const f of ['contact/layout.tsx', 'search/layout.tsx']) {
+    // The retired /search carrier must stay retired: a static layout title
+    // would compete with the page's per-query title.
+    expect(readFileSync(join(PUB, 'search/page.tsx'), 'utf8')).toMatch(/generateMetadata/);
+    let staleCarrier = true;
+    try { readFileSync(join(PUB, 'search/layout.tsx'), 'utf8'); } catch { staleCarrier = false; }
+    expect(
+      staleCarrier ? 'TASK 7 CARRIER NOT RETIRED: search/layout.tsx still exists — the page owns its metadata now.' : '',
+    ).toBe('');
+
+    for (const f of ['contact/layout.tsx']) {
       let src: string;
       try {
         src = readFileSync(join(PUB, f), 'utf8');

@@ -191,19 +191,37 @@ export default function Header({ navCategories = [] as Array<{ slug: string; nam
           </nav>
 
           <div className="ml-auto flex items-center gap-1">
-            {/* Command-palette trigger */}
-            <button
-              type="button"
-              onClick={() => setSearchOpen(true)}
-              className="hidden h-10 items-center gap-2 rounded-full border border-line bg-white px-3.5 text-[12px] text-ink-muted transition hover:border-line-strong hover:text-ink md:flex md:w-[200px] xl:w-[248px]"
-              aria-label="Search products, brands and guides"
+            {/* Amazon-grammar pass: a real search FIELD, not a trigger button —
+                submit works with no JavaScript, and ⌘K still opens the overlay
+                for keyboard users. */}
+            <form
+              action="/search"
+              role="search"
+              onSubmit={() => setSearchOpen(false)}
+              className="hidden h-10 items-center gap-2 rounded-lg border border-line bg-white pl-3 pr-1.5 transition focus-within:border-accent hover:border-line-strong md:flex md:w-[240px] xl:w-[320px]"
             >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden="true" className="shrink-0 text-ink-muted">
                 <circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" />
               </svg>
-              <span className="flex-1 text-left">Search</span>
-              <kbd className="rounded border border-line bg-paper px-1.5 py-0.5 font-sans text-[10px] text-ink-muted/80">⌘K</kbd>
-            </button>
+              <label htmlFor="site-search" className="sr-only">Search products, brands and guides</label>
+              <input
+                id="site-search"
+                name="q"
+                type="search"
+                placeholder="Search products, brands, guides"
+                autoComplete="off"
+                className="min-w-0 flex-1 bg-transparent text-[13px] text-ink outline-none placeholder:text-ink-muted/80"
+              />
+              <button
+                type="submit"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-accent text-white transition hover:bg-accent-light"
+                aria-label="Search"
+              >
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true">
+                  <circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" />
+                </svg>
+              </button>
+            </form>
             <button
               type="button"
               onClick={() => setSearchOpen(true)}

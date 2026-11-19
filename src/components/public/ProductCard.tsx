@@ -36,12 +36,13 @@ export default function ProductCard({ product }: Props) {
   })();
 
   return (
-    <article className="group relative flex h-full flex-col">
-      {/* 2026-11-19: the card is no longer a box. The photograph is the card —
-          one radius, no border, no lift; the text sits under the art and the
-          name is the only thing that changes colour on hover. */}
+    <article className="group flex h-full flex-col rounded-xl border border-line bg-white p-3 transition-[border-color,box-shadow] duration-300 hover:border-line-strong hover:shadow-hair">
+      {/* 2026-11-19 (Amazon-grammar pass): the tile is a unit of inventory
+          again — a hairline box with the photograph inset on white. Every
+          slot Amazon fills (image, title, meta, price line, action) is here;
+          the price slot stays the honest "see it on Amazon" note. */}
       <Link href={href} className="block" tabIndex={-1} aria-hidden="true">
-        <div className="media-zoom relative aspect-[4/3] overflow-hidden rounded-2xl bg-ivory">
+        <div className="media-zoom relative aspect-[4/3] overflow-hidden rounded-lg bg-ivory">
           {p.primary_image ? (
             <img
               src={p.primary_image}
@@ -70,39 +71,41 @@ export default function ProductCard({ product }: Props) {
           )}
 
           {p.is_editors_pick ? (
-            <span className="absolute left-3 top-3 rounded-full bg-plum px-2.5 py-1 text-[9.5px] font-semibold uppercase tracking-[0.1em] text-white shadow-sm">Editor&apos;s Pick</span>
+            <span className="absolute left-2 top-2 rounded bg-plum px-2 py-1 text-[9px] font-semibold uppercase tracking-[0.1em] text-white">Editor&apos;s Pick</span>
           ) : p.is_trending ? (
-            <span className="absolute left-3 top-3 rounded-full bg-accent px-2.5 py-1 text-[9.5px] font-semibold uppercase tracking-[0.1em] text-white shadow-sm">Trending</span>
+            <span className="absolute left-2 top-2 rounded bg-accent px-2 py-1 text-[9px] font-semibold uppercase tracking-[0.1em] text-white">Trending</span>
           ) : null}
         </div>
       </Link>
 
       <WishlistButton
-        className="absolute right-2.5 top-2.5 z-10"
+        className="absolute right-4 top-4 z-10"
         product={{ slug: p.slug, name: p.name, brand: p.brand_name, image: p.primary_image }}
       />
 
-      <div className="flex flex-1 flex-col pt-3.5">
-        <div className="mb-1 flex items-center gap-2">
+      <div className="flex flex-1 flex-col pt-3">
+        <div className="mb-1 flex items-center gap-1.5">
           {p.brand_name && (
-            <p className="truncate text-[10px] font-semibold uppercase tracking-[0.14em] text-warm">{p.brand_name}</p>
+            <p className="truncate text-[10px] font-semibold uppercase tracking-[0.12em] text-warm">{p.brand_name}</p>
           )}
           {p.brand_name && p.category_name && <span aria-hidden="true" className="h-1 w-1 rounded-full bg-line-strong" />}
-          {p.category_name && <p className="truncate text-[10px] uppercase tracking-[0.08em] text-ink-muted/60">{p.category_name}</p>}
+          {p.category_name && <p className="truncate text-[10px] uppercase tracking-[0.06em] text-ink-muted">{p.category_name}</p>}
         </div>
 
-        <h3 className="text-[14px] font-medium leading-snug text-ink">
-          <Link href={href} className="line-clamp-2 transition-colors duration-300 group-hover:text-plum">{p.name}</Link>
+        <h3 className="text-[13.5px] font-medium leading-snug text-ink">
+          <Link href={href} className="line-clamp-2 transition-colors duration-300 hover:text-plum group-hover:text-plum">{p.name}</Link>
         </h3>
 
-        <div className="mt-auto flex items-end justify-between gap-3 pt-3">
-          <div className="min-w-0">
-            <p className="truncate text-[11px] italic text-ink-muted/75">See live price on Amazon</p>
-            {hasAffiliate && <PaidLinkTag className="mt-0.5" />}
-          </div>
-          <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-ink-muted/70 transition-all duration-300 group-hover:bg-accent group-hover:text-white">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M12 5l7 7-7 7" /></svg>
-          </span>
+        <div className="mt-auto pt-3">
+          <p className="text-[11.5px] text-ink-muted">See live price on Amazon</p>
+          {hasAffiliate && <PaidLinkTag className="mt-0.5" />}
+          <Link
+            href={href}
+            className="mt-2.5 flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-line bg-paper text-[12px] font-medium text-accent transition-colors duration-200 hover:border-accent hover:bg-accent hover:text-white"
+          >
+            View details
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7" /></svg>
+          </Link>
         </div>
       </div>
     </article>

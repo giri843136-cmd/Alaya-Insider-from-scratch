@@ -154,15 +154,49 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
  * Filter facets for the server-rendered filter bar. Public-safe columns
  * only (id/name/slug/parent linkage — no admin fields).
  */
-export function getFilterFacets(): { categories: any[]; brands: any[] } {
+/**
+ * 2026-11-19 (Amazon-grammar pass): facets carry their COUNTS and only
+ * surfaces that can actually return rows. A department with no published
+ * product is not a filter — it is a dead end that also advertises how empty
+ * the catalogue is. Counts are computed from the same published-only
+ * predicate the grid uses, so a facet can never promise rows it cannot show.
+ */
+export function getFilterFacets(): {
+  categories: any[];
+  brands: any[];
+  hasRatings: boolean;
+  hasPrices: boolean;
+} {
   ensureDbReady();
   const db = getDb();
   const categories = db.prepare(`
-    SELECT c.id, c.name, c.slug, c.parent_id, pc.name as parent_name
+    SELECT c.id, c.name, c.slug, c.parent_id, pc.name as parent_name,
+           COUNT(DISTINCT p.id) as product_count
     FROM categories c
     LEFT JOIN categories pc ON c.parent_id = pc.id
-    ORDER BY c.sort_order, c.name
+    LEFT JOIN products p
+      ON (p.category_id = c.id OR p.subcategory_id = c.id)
+     AND p.status = 'published' AND p.deleted_at IS NULL
+    GROUP BY c.id
+    HAVING product_count > 0
+    ORDER BY product_count DESC, c.name
   `).all();
-  const brands = db.prepare('SELECT id, name, slug FROM brands ORDER BY name').all();
-  return { categories, brands };
+  const brands = db.prepare(`
+    SELECT b.id, b.name, b.slug, COUNT(DISTINCT p.id) as product_count
+    FROM brands b
+    JOIN products p ON p.brand_id = b.id
+      AND p.status = 'published' AND p.deleted_at IS NULL
+    GROUP BY b.id
+    HAVING product_count > 0
+    ORDER BY product_count DESC, b.name
+  `).all();
+  // Sort/filter options that need a populated column: the UI must never offer
+  // a control the data cannot answer.
+  const hasRatings = (db.prepare(
+    "SELECT count(*) as n FROM products WHERE rating IS NOT NULL AND status = 'published' AND deleted_at IS NULL",
+  ).get() as any).n > 0;
+  const hasPrices = (db.prepare(
+    "SELECT count(*) as n FROM products WHERE current_price IS NOT NULL AND status = 'published' AND deleted_at IS NULL",
+  ).get() as any).n > 0;
+  return { categories, brands, hasRatings, hasPrices };
 }

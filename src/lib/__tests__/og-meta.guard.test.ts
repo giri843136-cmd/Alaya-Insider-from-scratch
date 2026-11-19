@@ -174,7 +174,9 @@ describe('TASK 8: per-page openGraph mirrors the page, never the site default', 
       ['compare/page', '/compare'],
       // Client-component routes carry their metadata in the server layout.
       ['contact/layout', '/contact'],
-      ['search/layout', '/search'],
+      // PIN RE-POINTED BY NAME (2026-11-19): /search is a server component again,
+      // so its openGraph comes from its own generateMetadata.
+      ['search/page', '/search'],
     ];
     const fails: string[] = [];
     // Detected ONCE, before any assertion (defect fix 2026-09-25): the site

@@ -128,6 +128,15 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   // (one decision for every emitted product description). An emptied field
   // renders nothing — the unspecified state, exactly as the article path does.
   const safeDescription = safeProductDescription(product);
+  // The honest timestamp: printed only when the row actually carries a
+  // price-check date. No date, no claim.
+  const checkedLabel = (() => {
+    const raw = (product as any).price_updated_at;
+    if (!raw) return '';
+    const d = new Date(String(raw).replace(' ', 'T') + (String(raw).includes('Z') ? '' : 'Z'));
+    if (Number.isNaN(d.getTime())) return '';
+    return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  })();
   const disclosure = (() => { const db = getDb(); return (db.prepare("SELECT value FROM site_settings WHERE key = 'affiliate_disclosure'").get() as any)?.value || ''; })();
   const specificationEntries: Array<[string, string]> = product.specifications && typeof product.specifications === 'object' && !Array.isArray(product.specifications)
     ? Object.entries(product.specifications).filter(([, value]) => value !== null && value !== undefined && String(value).trim() !== '').map(([key, value]) => [key, String(value)])
@@ -167,7 +176,10 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     <div className="container-page py-6 sm:py-10">
       <Breadcrumbs items={[
         { label: 'Products', href: '/products' },
-        ...(product.category_name ? [{ label: product.category_name, href: `/category/${product.category_slug}` }] : []),
+        // A category literally named "Home" would render Home / Products / Home.
+        ...(product.category_name && product.category_name.trim().toLowerCase() !== 'home'
+          ? [{ label: product.category_name, href: `/category/${product.category_slug}` }]
+          : []),
         { label: product.name },
       ]} />
 
@@ -215,6 +227,36 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             <p className="mt-4 text-[15px] leading-relaxed text-ink-muted">{safeDescription.description}</p>
           )}
 
+          {/* Amazon-grammar pass: the buy box sits directly under the promise,
+              before the long-form argument — the decision surface does not
+              require a scroll. The price slot stays honest: the note and, when
+              the row carries one, the date we last looked. */}
+          {isAvailable && (
+            <div id="buy" className="mt-6 scroll-mt-24 rounded-xl border border-line bg-white p-4 sm:p-5">
+              <div className="mb-3 flex items-baseline justify-between gap-3 border-b border-line pb-3">
+                <h2 className="text-[13px] font-semibold text-ink">Where to buy</h2>
+                {checkedLabel ? (
+                  <span className="text-[11px] text-ink-muted">Price checked {checkedLabel}</span>
+                ) : (
+                  <span className="text-[11px] text-ink-muted">Sold on Amazon</span>
+                )}
+              </div>
+              <ProductCTA product={{
+                id: product.id,
+                india_active: product.india_active,
+                global_active: product.global_active,
+                india_affiliate_url: product.india_affiliate_url,
+                us_affiliate_url: product.us_affiliate_url,
+                global_affiliate_url: product.global_affiliate_url,
+                amazon_in_url: product.amazon_in_url,
+                amazon_us_url: product.amazon_us_url,
+                amazon_url: product.amazon_url,
+                live_store: product.live_store,
+              }} compact />
+              <PaidLinkTag className="mt-1" />
+            </div>
+          )}
+
           {safeDescription.whyWeRecommend && (
             <div className="mt-6 rounded-[18px] border border-line/80 bg-paper p-5">
               <h2 className="text-[10px] font-semibold uppercase tracking-[0.16em] text-warm">Why we recommend it</h2>
@@ -240,29 +282,6 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                   </li>
                 ))}
               </ul>
-            </div>
-          )}
-
-          {/* Destination Selector — client boundary gets an explicit allow-list:
-              the raw DB row (current_price, rating, review_count, …) must never
-              be serialized into the RSC flight payload (TASK 4). */}
-          {isAvailable && (
-            <div id="buy" className="mt-8 scroll-mt-24 overflow-hidden rounded-[18px] border border-line bg-white">
-              <div className="p-4 sm:p-5">
-                <ProductCTA product={{
-                  id: product.id,
-                  india_active: product.india_active,
-                  global_active: product.global_active,
-                  india_affiliate_url: product.india_affiliate_url,
-                  us_affiliate_url: product.us_affiliate_url,
-                  global_affiliate_url: product.global_affiliate_url,
-                  amazon_in_url: product.amazon_in_url,
-                  amazon_us_url: product.amazon_us_url,
-                  amazon_url: product.amazon_url,
-                  live_store: product.live_store,
-                }} compact />
-                <PaidLinkTag className="mt-1" />
-              </div>
             </div>
           )}
 
@@ -340,6 +359,39 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           </dl>
         </section>
       )}
+
+      {/* How we tested — the one block Amazon structurally cannot answer for a
+          third-party listing. It renders ONLY when the row carries the facts:
+          no verdict, no panel. Nothing here is ever composed from nothing. */}
+      {(product.verdict || product.test_method || product.test_period || product.reviewer_name) && (() => {
+        const facts: Array<[string, string]> = [
+          ['Method', product.test_method || ''],
+          ['Duration', product.test_period || ''],
+          ['Reviewer', product.reviewer_name || ''],
+          ['Tested', product.reviewer_date || ''],
+        ].filter(([, v]) => String(v || '').trim() !== '') as Array<[string, string]>;
+        return (
+          <section className="mt-14 max-w-narrow rounded-xl border border-line bg-paper p-6 sm:p-8" aria-labelledby="how-we-tested">
+            <h2 id="how-we-tested" className="text-h2 text-accent">How we tested it</h2>
+            {product.verdict && (
+              <p className="mt-3 font-display text-[19px] leading-snug text-accent">“{product.verdict}”</p>
+            )}
+            {facts.length > 0 && (
+              <dl className="mt-5 grid gap-x-8 gap-y-3 border-t border-line pt-5 sm:grid-cols-2">
+                {facts.map(([key, value]) => (
+                  <div key={key} className="flex items-baseline gap-2">
+                    <dt className="w-[74px] shrink-0 text-[10px] font-semibold uppercase tracking-[0.14em] text-warm">{key}</dt>
+                    <dd className="text-[13px] text-ink">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+            <p className="mt-5 text-[11.5px] leading-relaxed text-ink-muted">
+              Our notes cover the unit we bought and used. Prices, stock and seller terms live on Amazon and change without notice.
+            </p>
+          </section>
+        );
+      })()}
 
       {product.buying_advice && (
         <section className="mt-14 max-w-narrow rounded-[18px] bg-ivory p-6 sm:p-8">

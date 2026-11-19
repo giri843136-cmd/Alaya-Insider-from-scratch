@@ -56,7 +56,11 @@ describe('P5: /products server render carries the real catalogue', () => {
     // The old lying placeholder interpolated client pagination state:
     expect(src).not.toMatch(/\{pagination\.total\}\s*curated products/);
     // The server count must be interpolated from the shared query result.
-    expect(src).toMatch(/\{total\}\s*curated products/);
+    // PIN RE-POINTED BY NAME (2026-11-19, Amazon-grammar pass): the header now
+    // prints the window AND the total ("1–20 of 20 curated products"), the
+    // shape every catalogue uses when a page holds a slice. Still server data.
+    expect(src).toMatch(/of \{total\} curated/);
+    expect(src).not.toMatch(/\{total\}\s*curated products/);
     // Product links must be server-rendered from the shared rows.
     expect(src).toMatch(/products\.map/);
     expect(src).toMatch(/ProductCard/);

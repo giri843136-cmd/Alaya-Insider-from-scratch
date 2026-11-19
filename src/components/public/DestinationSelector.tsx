@@ -85,7 +85,6 @@ export default function DestinationSelector({ product, compact = false }: Props)
               <div className="flex-1 min-w-0">
                 <span className="text-[10px] font-semibold text-accent/35 uppercase tracking-[0.1em]">United States</span>
                 <h3 className="text-[15px] font-semibold text-accent mt-0.5 leading-snug">Shop on Amazon.com</h3>
-                <p className="text-[12px] text-gray-400 mt-1 leading-relaxed">{honestPriceNote}</p>
                 <div className="mt-3.5 inline-flex items-center gap-1.5 px-5 py-2 bg-accent text-white text-[13px] font-medium rounded-lg group-hover:bg-accent-light transition-colors">
                   Check price on Amazon.com
                 </div>
@@ -107,7 +106,6 @@ export default function DestinationSelector({ product, compact = false }: Props)
               <div className="flex-1 min-w-0">
                 <span className="text-[10px] font-semibold text-accent/35 uppercase tracking-[0.1em]">India</span>
                 <h3 className="text-[15px] font-semibold text-accent mt-0.5 leading-snug">Shop on Amazon.in</h3>
-                <p className="text-[12px] text-gray-400 mt-1 leading-relaxed">{honestPriceNote}</p>
                 <div className="mt-3.5 inline-flex items-center gap-1.5 px-5 py-2 bg-accent text-white text-[13px] font-medium rounded-lg group-hover:bg-accent-light transition-colors">
                   Check price on Amazon.in
                 </div>
@@ -132,7 +130,6 @@ export default function DestinationSelector({ product, compact = false }: Props)
               <div className="flex-1 min-w-0">
                 <span className="text-[10px] font-semibold text-sage uppercase tracking-[0.1em]">United States</span>
                 <h3 className="text-[15px] font-semibold text-accent mt-0.5 leading-snug">Shop on Amazon.com</h3>
-                <p className="text-[12px] text-gray-400 mt-1 leading-relaxed">{honestPriceNote}</p>
                 <div className="mt-3.5 inline-flex items-center gap-1.5 px-5 py-2 border border-accent text-accent text-[13px] font-medium rounded-lg group-hover:bg-accent group-hover:text-white transition-colors">
                   Check price on Amazon.com
                 </div>
@@ -156,7 +153,6 @@ export default function DestinationSelector({ product, compact = false }: Props)
               <div className="flex-1 min-w-0">
                 <span className="text-[10px] font-semibold text-sage uppercase tracking-[0.1em]">India</span>
                 <h3 className="text-[15px] font-semibold text-accent mt-0.5 leading-snug">Shop on Amazon.in</h3>
-                <p className="text-[12px] text-gray-400 mt-1 leading-relaxed">{honestPriceNote}</p>
                 <div className="mt-3.5 inline-flex items-center gap-1.5 px-5 py-2 border border-accent text-accent text-[13px] font-medium rounded-lg group-hover:bg-accent group-hover:text-white transition-colors">
                   Check price on Amazon.in
                 </div>
@@ -174,4 +170,4 @@ export default function DestinationSelector({ product, compact = false }: Props)
       <p className="text-[14px] font-medium text-gray-600 mt-1">{associateDisclosure}</p>
     </div>
   );
-}
+}

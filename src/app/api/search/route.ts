@@ -1,77 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ensureDbReady } from '@/lib/init';
-import getDb from '@/lib/db';
-import { v4 as uuid } from 'uuid';
-import { enrichProductsWithLivePrice } from '@/lib/amazon-price';
 import { resolveVisitorStore } from '@/lib/geo';
-import { publicProducts } from '@/lib/public-product';
-import { stripTitleClaims, stripExcerptClaims, hasArticleTestBasis, hasComparativeBasis, yearTitleIsRefreshed } from '@/lib/seo';
+import { runSiteSearch } from '@/lib/site-search';
 
+/**
+ * JSON search for the command palette. The /search PAGE no longer goes through
+ * this route — it calls runSiteSearch() in the RSC render, so its results are
+ * in the served HTML. The behaviour of this endpoint is unchanged: same query,
+ * same allow-listed payload, same geo enrichment.
+ */
 export async function GET(req: NextRequest) {
   ensureDbReady();
   const q = new URL(req.url).searchParams.get('q') || '';
-  if (!q || q.length < 2) {
-    return NextResponse.json({ products: [], articles: [], categories: [] });
-  }
-
-  const db = getDb();
-  const s = `%${q}%`;
-
-  const rawProducts = db.prepare(`
-    SELECT p.id, p.name, p.slug, p.primary_image, p.image_alt, p.short_description,
-           p.seo_title, p.seo_description, p.cta_text, p.published_at, p.is_featured,
-           p.is_trending, p.is_editors_pick,
-           p.global_affiliate_url, p.india_affiliate_url, p.us_affiliate_url, p.affiliate_url,
-           b.name as brand_name
-    FROM products p
-    LEFT JOIN brands b ON p.brand_id = b.id
-    WHERE (p.name LIKE ? OR b.name LIKE ? OR p.tags LIKE ? OR p.short_description LIKE ?)
-      AND p.status = 'published' AND p.deleted_at IS NULL
-    LIMIT 8
-  `).all(s, s, s, s);
-
-  // Geo-aware enrichment: India → .in/₹, US → .com/$ (fallback .in), others → .in + OneLink.
   const geo = resolveVisitorStore(req.headers);
-  const enriched = await enrichProductsWithLivePrice(rawProducts as any[], geo.store);
-  // Public allow-list: search responses expose the same shape as /api/products.
-  const products = publicProducts(enriched);
-
-  const articles = db.prepare(`
-    SELECT id, title, slug, excerpt, featured_image, updated_at, test_method,
-           test_period, reviewer_name, reviewer_date, verdict
-    FROM articles
-    WHERE (title LIKE ? OR content LIKE ? OR excerpt LIKE ?)
-      AND status = 'published' AND deleted_at IS NULL
-    LIMIT 5
-  `).all(s, s, s);
-
-  // UNIT V1 (owner ruling, 2026-09-26): the search PAGE renders a.title and
-  // a.excerpt raw, so the public payload IS the emission boundary — every
-  // emitted title surface carries the gated strings. Same basis rule as the
-  // detail pages: the five fields restore experiential/judgment wording, a
-  // comparative test_method restores superlatives, a year survives only a
-  // real editorial refresh. The response keeps the page's exact shape
-  // (title/excerpt already gated — no client change needed).
-  const gatedArticles = articles.map((a: any) => ({
-    id: a.id,
-    slug: a.slug,
-    featured_image: a.featured_image,
-    title: stripTitleClaims(a.title || '', {
-      judgmentBasis: hasArticleTestBasis(a),
-      testBasis: hasArticleTestBasis(a),
-      comparativeBasis: hasComparativeBasis(a.test_method),
-      editorialRefresh: yearTitleIsRefreshed(a.title || '', a.updated_at),
-    }).title,
-    excerpt: hasArticleTestBasis(a) ? (a.excerpt || '') : stripExcerptClaims(a.excerpt || '').excerpt,
-  }));
-
-  const categories = db.prepare(`
-    SELECT id, name, slug FROM categories WHERE name LIKE ? LIMIT 5
-  `).all(s);
-
-  // Log search
-  db.prepare('INSERT INTO search_logs (id, query, results_count) VALUES (?, ?, ?)')
-    .run(uuid(), q, products.length + gatedArticles.length + categories.length);
-
-  return NextResponse.json({ products, articles: gatedArticles, categories });
+  const result = await runSiteSearch(q, geo.store);
+  return NextResponse.json(result);
 }

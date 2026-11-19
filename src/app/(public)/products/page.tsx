@@ -140,32 +140,31 @@ export default async function ProductsPage({ searchParams }: Props) {
     <div className="container-page py-8 sm:py-10">
       <Breadcrumbs items={[{ label: 'Products' }]} />
 
-      <header className="mb-8 flex flex-col gap-5 border-b border-line pb-7 sm:flex-row sm:items-end sm:justify-between">
+      {/* Amazon-grammar header: the count and the sort sit on one line with the
+          title, and the content starts immediately below. */}
+      <header className="mb-6 flex flex-col gap-3 border-b border-line pb-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <span className="section-eyebrow">The catalogue</span>
-          <h1 className="section-title">Products</h1>
+          <h1 className="text-[1.6rem] font-semibold leading-tight tracking-[-0.02em] text-ink sm:text-[1.75rem]">All products</h1>
           {/* THE COUNT: server data — real with JS on, off, or crawler-only. */}
-          <p className="mt-2 text-sm text-ink-muted">{total} curated products</p>
+          <p className="mt-1 text-[13px] text-ink-muted" aria-live="polite">
+            1–{Math.min(total, (data.pagination.page - 1) * 20 + data.products.length)} of {total} curated {total === 1 ? 'product' : 'products'}
+          </p>
         </div>
         <div className="hidden items-center gap-2 lg:flex">
-          <SortSelect current={query.sort} />
+          <SortSelect current={query.sort} hasRatings={facets.hasRatings} hasPrices={facets.hasPrices} />
         </div>
       </header>
 
       <div className="flex gap-10">
-        <FiltersSidebar
-          categories={facets.categories}
-          brands={facets.brands}
-          current={currentFilters}
-        />
+        <FiltersSidebar facets={facets} current={currentFilters} />
 
         {/* Product Grid — server-rendered: every card is a real link in the
             server HTML a crawler fetches. */}
         <div className="min-w-0 flex-1">
           {/* Mobile toolbar */}
           <div className="mb-5 flex items-center justify-between gap-3 lg:hidden">
-            <MobileFilters categories={facets.categories} brands={facets.brands} current={currentFilters} />
-            <SortSelect current={query.sort} />
+            <MobileFilters facets={facets} current={currentFilters} />
+            <SortSelect current={query.sort} hasRatings={facets.hasRatings} hasPrices={facets.hasPrices} />
           </div>
 
           {activeChips.length > 0 && (
@@ -187,7 +186,7 @@ export default async function ProductsPage({ searchParams }: Props) {
           )}
 
           {data.products.length === 0 ? (
-            <div className="rounded-[28px] border border-line bg-paper px-6 py-20 text-center">
+            <div className="rounded-xl border border-line bg-paper px-6 py-16 text-center">
               <span aria-hidden="true" className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-line bg-white text-ink-muted">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
               </span>
@@ -199,7 +198,7 @@ export default async function ProductsPage({ searchParams }: Props) {
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3 xl:gap-6">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 xl:gap-5">
                 {data.products.map((p: any) => (
                   <ProductCard key={p.slug} product={p} />
                 ))}
