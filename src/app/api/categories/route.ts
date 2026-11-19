@@ -23,6 +23,11 @@ const CATEGORY_ADMIN_FIELDS = [
   'id', 'name', 'slug', 'description', 'image', 'parent_id', 'sort_order',
   'is_featured', 'seo_title', 'seo_description', 'product_count', 'parent_name',
   'image_source',
+  // Products are assigned to both their L2 and L3 category, so the plain
+  // product_count double-counts across a subtree. own_product_count assigns
+  // each product to its deepest node (L3 when set, else L2) so the admin tree
+  // can sum a branch without duplicates.
+  'own_product_count',
 ];
 
 /**
@@ -81,6 +86,7 @@ export async function GET(req: NextRequest) {
   const categories = db.prepare(`
     SELECT c.*,
       (SELECT COUNT(*) FROM products p WHERE (p.category_id = c.id OR p.subcategory_id = c.id) AND p.status = 'published' AND p.deleted_at IS NULL) as product_count,
+      (SELECT COUNT(*) FROM products p WHERE (p.subcategory_id = c.id OR (p.subcategory_id IS NULL AND p.category_id = c.id)) AND p.status = 'published' AND p.deleted_at IS NULL) as own_product_count,
       pc.name as parent_name
     FROM categories c
     LEFT JOIN categories pc ON c.parent_id = pc.id
