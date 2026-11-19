@@ -61,6 +61,9 @@ import { HEALTH_REVIEW_ART } from './health-review-art';
 import { HOME_REVIEW_ART } from './home-review-art';
 import { TOYS_REVIEW_ART } from './toys-review-art';
 import { SPORTS_REVIEW_ART } from './sports-review-art';
+import { AUTOMOTIVE_REVIEW_ART } from './automotive-review-art';
+import { COLLECTIBLES_REVIEW_ART } from './collectibles-review-art';
+import { PARTY_REVIEW_ART } from './party-review-art';
 import { TAXONOMY_V1, PARKED_ANCHOR } from './taxonomy-v1';
 import { lookupCategoryRedirect } from './category-redirects';
 
@@ -346,8 +349,9 @@ export function applyCategoryTaxonomy(db: any): void {
   }
 
   // 6h. Owner review sets (2026-11-18/19): Fashion & Apparel, Electronics &
-  // Computing, Appliances & Climate, Beauty & Personal Care and Health &
-  // Wellness. Beauty/Health were uploaded flat (no department folder), so a
+  // Computing, Appliances & Climate, Beauty & Personal Care, Health &
+  // Wellness, Home/Toys/Sports, Automotive, Collectibles and Party. Sets
+  // after Beauty/Health were uploaded flat (no department folder), so a
   // set with no `dir` resolves under IMG_DIR itself. Each accepted node asset is pinned by
   // stable node id AND SHA-256, so only the exact reviewed bytes ever wire.
   // Prior art was provisional (supplier tiles on the leaves, pre-plan
@@ -384,6 +388,9 @@ export function applyCategoryTaxonomy(db: any): void {
     { label: 'home', dept: 'Home, Furniture & Kitchen', art: HOME_REVIEW_ART },
     { label: 'toys', dept: 'Toys & Games', art: TOYS_REVIEW_ART },
     { label: 'sports', dept: 'Sports & Outdoors', art: SPORTS_REVIEW_ART },
+    { label: 'automotive', dept: 'Automotive & Mobility', art: AUTOMOTIVE_REVIEW_ART },
+    { label: 'collectibles', dept: 'Collectibles, Art & Handmade', art: COLLECTIBLES_REVIEW_ART },
+    { label: 'party', dept: 'Party, Seasonal & Gifts', art: PARTY_REVIEW_ART },
   ];
   for (const set of REVIEW_SETS) {
     const artDir = set.dir ? path.join(IMG_DIR, set.dir) : IMG_DIR;

@@ -1,0 +1,202 @@
+/**
+ * UNIT DEPT-ART (Automotive/Collectibles/Party) — the owner's reviewed
+ * Automotive & Mobility (29 assets), Collectibles, Art & Handmade (24) and
+ * Party, Seasonal & Gifts (28) image sets, uploaded flat to main. Pins the
+ * accepted manifests to the delivered bytes and their canonical taxonomy
+ * nodes, then verifies boot-pass wiring:
+ *
+ *   - every entry exists, matches its pinned SHA-256 and dimensions;
+ *   - reconciliation wires exactly those 81 rows, records owner-generated
+ *     provenance, supersedes recognised prior art (party-essentials.jpg),
+ *     preserves an owner-set custom value, and is idempotent;
+ *   - the rendered department, category and subcategory pages stream the
+ *     new art;
+ *   - the wide category-banner crops are not wired (the row model stores one
+ *     image and every tile renders 4:3).
+ */
+import Database from 'better-sqlite3';
+import crypto from 'crypto';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+
+const SECRET = 'test-secret-value-0123456789abcdef';
+const tmpDbPath = os.tmpdir() + `/alaya-acp-art-${Date.now()}-${Math.random().toString(36).slice(2)}.db`;
+process.env.AUTH_SECRET = SECRET;
+process.env.NODE_ENV = 'test';
+process.env.DATABASE_PATH = tmpDbPath;
+process.env.ADMIN_SEED_PASSWORD = 'test-admin-seed-password-123';
+
+jest.mock('@/lib/init', () => ({ ensureDbReady: () => {} }));
+jest.mock('uuid', () => ({
+  v4: () => `acp-${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`,
+}));
+jest.mock('next/headers', () => ({ headers: async () => ({ get: () => undefined }) }));
+jest.mock('next/navigation', () => ({
+  notFound: () => { throw new Error('NOT_FOUND'); },
+  permanentRedirect: (url: string) => { throw new Error('Y_PERM:' + url); },
+  redirect: (url: string) => { throw new Error('REDIRECT:' + url); },
+  useRouter: () => ({ push: () => {}, replace: () => {}, refresh: () => {}, back: () => {} }),
+  usePathname: () => '/',
+  useSearchParams: () => new URLSearchParams(),
+}));
+jest.mock('next/link', () => ({
+  __esModule: true,
+  default: (props: any) => createElement('a', props, props.children),
+}));
+
+afterAll(() => { try { fs.unlinkSync(tmpDbPath); } catch {} });
+
+const webpDims = (buf: Buffer) => {
+  const fmt = buf.subarray(12, 16).toString('ascii');
+  if (fmt === 'VP8X') return { w: 1 + buf.readUIntLE(24, 3), h: 1 + buf.readUIntLE(27, 3) };
+  if (fmt === 'VP8 ') return { w: buf.readUInt16LE(26) & 0x3fff, h: buf.readUInt16LE(28) & 0x3fff };
+  const b = buf.readUInt32LE(21);
+  return { w: (b & 0x3fff) + 1, h: ((b >> 14) & 0x3fff) + 1 };
+};
+
+type Art = { id: string; file: string; sha256: string };
+
+describe('UNIT DEPT-ART — Automotive, Collectibles and Party review sets', () => {
+  let db: Database.Database;
+  let automotive: Art[];
+  let collectibles: Art[];
+  let party: Art[];
+  let all: Art[];
+  let apply: (d: any) => void;
+
+  beforeAll(async () => {
+    const schema = await import('@/lib/schema');
+    schema.initializeDatabase();
+    schema.seedRoles();
+    schema.seedAdmin();
+    schema.seedHomepageSections();
+    schema.seedSettings();
+    schema.seedArticleCategories();
+    schema.seedPages();
+    schema.seedHeroSlides();
+    (await import('@/lib/seed-demo')).seedDemoData();
+    db = new Database(tmpDbPath);
+    ({ AUTOMOTIVE_REVIEW_ART: automotive } = await import('@/lib/automotive-review-art'));
+    ({ COLLECTIBLES_REVIEW_ART: collectibles } = await import('@/lib/collectibles-review-art'));
+    ({ PARTY_REVIEW_ART: party } = await import('@/lib/party-review-art'));
+    ({ applyCategoryTaxonomy: apply } = await import('@/lib/category-taxonomy'));
+    all = [...automotive, ...collectibles, ...party];
+  });
+
+  const row = (slug: string) =>
+    db.prepare('SELECT id, image, image_source FROM categories WHERE slug = ?').get(slug) as any;
+
+  test('the manifests are the delivered sets: 29 automotive + 24 collectibles + 28 party, unique ids and files', () => {
+    expect(automotive.length).toBe(29);
+    expect(collectibles.length).toBe(24);
+    expect(party.length).toBe(28);
+    expect(all.length).toBe(81);
+    expect(new Set(all.map((a) => a.id)).size).toBe(81);
+    expect(new Set(all.map((a) => a.file)).size).toBe(81);
+    expect(all.every((a) => a.file.startsWith(a.id.toLowerCase() + '-'))).toBe(true);
+  });
+
+  test('every entry ships the exact delivered bytes with its pinned hash and dimensions', () => {
+    for (const a of all) {
+      const p = path.join('public', 'images', 'categories', a.file);
+      expect(fs.existsSync(p)).toBe(true);
+      const buf = fs.readFileSync(p);
+      expect(crypto.createHash('sha256').update(buf).digest('hex')).toBe(a.sha256);
+      const [w, h] = /department-banner/.test(a.file)
+        ? [2400, 800]
+        : /category-card/.test(a.file) ? [1200, 900] : [800, 800];
+      expect(webpDims(buf)).toEqual({ w, h });
+      expect(a.file).not.toMatch(/-category-banner\./);
+    }
+  });
+
+  test('wiring covers all 81 rows with owner-generated provenance and no prior art', async () => {
+    const { TAXONOMY_V1 } = await import('@/lib/taxonomy-v1');
+    for (const a of all) {
+      const node = TAXONOMY_V1.find((n) => n.id === a.id)!;
+      expect(node).toBeTruthy();
+      const r = row(node.slug);
+      expect(r).toBeTruthy();
+      expect([node.slug, r.image]).toEqual([node.slug, '/images/categories/' + a.file]);
+      expect(r.image_source).toBe('owner-generated');
+      expect(r.image).not.toMatch(/alaya-insider-category-|-category-banner\./);
+    }
+    expect(row('automotive-mobility').image).toBe(
+      '/images/categories/aly00256-automotive-mobility-department-banner.webp',
+    );
+    expect(row('car-accessories-comfort').image).toBe(
+      '/images/categories/aly00257-car-accessories-comfort-category-card.webp',
+    );
+    expect(row('interior-storage-seat-comfort').image).toBe(
+      '/images/categories/aly00258-interior-storage-seat-comfort-subcategory-thumb.webp',
+    );
+    expect(row('collectibles-art-handmade').image).toBe(
+      '/images/categories/aly00400-collectibles-art-handmade-department-banner.webp',
+    );
+    expect(row('original-art-prints').image).toBe(
+      '/images/categories/aly00401-original-art-prints-category-card.webp',
+    );
+    expect(row('original-paintings-works-on-paper').image).toBe(
+      '/images/categories/aly00402-original-paintings-works-on-paper-subcategory-thumb.webp',
+    );
+    expect(row('party-seasonal-gifts').image).toBe(
+      '/images/categories/aly00424-party-seasonal-gifts-department-banner.webp',
+    );
+    // party-essentials.jpg is recognised prior art: the owner's card supersedes it.
+    expect(row('party-essentials').image).toBe(
+      '/images/categories/aly00425-party-essentials-category-card.webp',
+    );
+    expect(row('party-kits-table-settings').image).toBe(
+      '/images/categories/aly00426-party-kits-table-settings-subcategory-thumb.webp',
+    );
+  });
+
+  test('reconciliation is idempotent and preserves an owner-set image', () => {
+    const snapshot = db.prepare('SELECT slug, image, image_source FROM categories ORDER BY slug').all();
+    apply(db);
+    expect(db.prepare('SELECT slug, image, image_source FROM categories ORDER BY slug').all()).toEqual(snapshot);
+
+    const custom = '/images/categories/acp-owner-custom.webp';
+    db.prepare("UPDATE categories SET image = ?, image_source = 'owner-photographed' WHERE slug = 'display-cases-stands'").run(custom);
+    apply(db);
+    const r = row('display-cases-stands');
+    expect(r.image).toBe(custom);
+    expect(r.image_source).toBe('owner-photographed');
+  });
+
+  test('the rendered department, category and subcategory pages stream the new art', async () => {
+    const CategoryModule = await import('@/app/(public)/category/[...slug]/page');
+    const render = async (slug: string[]) => {
+      const el = await CategoryModule.default({ params: Promise.resolve({ slug }) } as any);
+      return renderToStaticMarkup(el);
+    };
+
+    const auto = await render(['automotive-mobility']);
+    expect(auto).toContain('src="/images/categories/aly00257-car-accessories-comfort-category-card.webp"');
+    expect(auto).toContain('src="/images/categories/aly00281-road-trips-garage-basics-category-card.webp"');
+    expect(auto).not.toContain('/images/categories/alaya-insider-category-automotive');
+
+    const carCare = await render(['automotive-mobility', 'car-care-detailing']);
+    expect(carCare).toContain('src="/images/categories/aly00266-wash-surface-care-subcategory-thumb.webp"');
+    expect(carCare).toContain('src="/images/categories/aly00268-fluids-maintenance-supplies-subcategory-thumb.webp"');
+
+    const collect = await render(['collectibles-art-handmade']);
+    expect(collect).toContain('src="/images/categories/aly00401-original-art-prints-category-card.webp"');
+    expect(collect).toContain('src="/images/categories/aly00421-collecting-display-care-category-card.webp"');
+
+    const art = await render(['collectibles-art-handmade', 'original-art-prints']);
+    expect(art).toContain('src="/images/categories/aly00402-original-paintings-works-on-paper-subcategory-thumb.webp"');
+    expect(art).toContain('src="/images/categories/aly00404-sculpture-art-objects-subcategory-thumb.webp"');
+
+    const partyPage = await render(['party-seasonal-gifts']);
+    expect(partyPage).toContain('src="/images/categories/aly00425-party-essentials-category-card.webp"');
+    expect(partyPage).toContain('src="/images/categories/aly00449-cake-celebration-baking-category-card.webp"');
+
+    const hosting = await render(['party-seasonal-gifts', 'party-essentials']);
+    expect(hosting).toContain('src="/images/categories/aly00426-party-kits-table-settings-subcategory-thumb.webp"');
+    expect(hosting).toContain('src="/images/categories/aly00428-party-favors-guest-gifts-subcategory-thumb.webp"');
+  });
+});

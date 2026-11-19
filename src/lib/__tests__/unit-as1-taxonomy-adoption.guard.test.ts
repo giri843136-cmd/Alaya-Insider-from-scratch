@@ -715,7 +715,8 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
       const SUPERSEDED_BY_PACKAGE = ['fashion', 'home-appliances', 'air-climate', 'beauty', 'makeup',
         'home-kitchen', 'dreamland-essentials', 'the-kitchen-table', 'bath-rituals',
         'organised-living', 'light-ventilation', 'decor-styling', 'little-rooms',
-        'the-cleaning-cupboard', 'fabric-care', 'floor-care', 'sports-fitness-outdoors'];
+        'the-cleaning-cupboard', 'fabric-care', 'floor-care', 'sports-fitness-outdoors',
+        'party-essentials'];
       for (const slug of FILE_BACKED_EXPECTED.filter((s) => !SUPERSEDED_BY_PACKAGE.includes(s))) {
         const row = rowOf(slug)!;
         expect(row.image).toBe(`/images/categories/${slug}.jpg`);
@@ -747,10 +748,9 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
       expect(rowOf('air-climate')!.image).toBe('/images/categories/home-appliances/aly00051-air-climate-category-card.webp');
       expect(rowOf('air-climate')!.image_source).toBe('owner-generated');
       // the new dept banners arrived as .webp (the node-art pass wires them;
-      // the .jpg hero pass still never claims them). Toys now ships its own
-      // package banner (pinned below).
-      for (const slug of ['automotive-mobility', 'arts-crafts-sewing',
-        'tools-home-improvement-industrial', 'collectibles-art-handmade', 'party-seasonal-gifts']) {
+      // the .jpg hero pass still never claims them). Automotive/
+      // Collectibles/Party now ship package banners (pinned below).
+      for (const slug of ['arts-crafts-sewing', 'tools-home-improvement-industrial']) {
         expect(fs.existsSync(path.join(IMG_DIR, slug + '.jpg'))).toBe(false); // no .jpg hero
         expect(fs.existsSync(path.join(IMG_DIR, slug + '.webp'))).toBe(true); // the uploaded banner
         expect(rowOf(slug).image).toBe(`/images/categories/${slug}.webp`);
@@ -774,6 +774,20 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
         '/images/categories/aly00228-sports-fitness-outdoors-department-banner.webp',
       );
       for (const slug of ['home-kitchen', 'toys-games', 'sports-fitness-outdoors']) {
+        expect(rowOf(slug).image_source).toBe('owner-generated');
+      }
+      // Automotive/Collectibles/Party uploaded package banners supersede the
+      // earlier flat .webp department art (UNIT DEPT-ART, 2026-11-19).
+      expect(rowOf('automotive-mobility').image).toBe(
+        '/images/categories/aly00256-automotive-mobility-department-banner.webp',
+      );
+      expect(rowOf('collectibles-art-handmade').image).toBe(
+        '/images/categories/aly00400-collectibles-art-handmade-department-banner.webp',
+      );
+      expect(rowOf('party-seasonal-gifts').image).toBe(
+        '/images/categories/aly00424-party-seasonal-gifts-department-banner.webp',
+      );
+      for (const slug of ['automotive-mobility', 'collectibles-art-handmade', 'party-seasonal-gifts']) {
         expect(rowOf(slug).image_source).toBe('owner-generated');
       }
     });
@@ -820,10 +834,12 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
       // (UNIT AS-1 sync, 2026-11-18) + the owner's 63 flat Beauty/Health
       // wired assets (2026-11-19: 35 beauty + 28 health; the 13 wide
       // category banners were removed as unused) + the owner's 112-file flat
-      // Home/Toys/Sports upload (91 wired assets + 21 wide category banners).
+      // Home/Toys/Sports upload (91 wired assets + 21 wide category banners)
+      // + the owner's 101-file flat Automotive/Collectibles/Party upload
+      // (81 wired assets + 20 wide category banners).
       // The wired department-folder assets (fashion/, electronics/,
       // home-appliances/) are not counted here.
-      expect(nonTile.length).toBe(343);
+      expect(nonTile.length).toBe(444);
       for (const f of fs.readdirSync(IMG_DIR)) {
         if (f.startsWith('alaya-insider-category-')) expect(f.endsWith('.webp')).toBe(true);
       }
