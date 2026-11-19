@@ -152,8 +152,9 @@ export default async function HomePage() {
     <>
       {heroImage && <link rel="preload" as="image" href={heroImage} />}
       <div>
-      {/* The document needs one h1 per page; the hero is artwork + an h2, so
-          the site identity is carried here for assistive tech and crawlers. */}
+      {/* The document needs one h1 per page. The banner (when it renders at
+          all) is artwork + an h2, so the site identity is carried here for
+          assistive tech and crawlers. */}
       <h1 className="sr-only">Alaya Insider — better products, better choices</h1>
 
       {/* Announcement */}
@@ -166,8 +167,10 @@ export default async function HomePage() {
         </div>
       )}
 
-      {/* The lead frame — one composed image, one line of type (no autoplay). */}
-      <EditorialHero slide={(heroSlides as any[])[0]} others={(heroSlides as any[]).slice(1)} />
+      {/* 2026-11-19 (owner ruling): the editorial hero block is gone. The banner
+          renders ONLY when the lead slide carries art; otherwise the page starts
+          at the departments. No eyebrow, no lede, no secondary CTA, no rail. */}
+      <EditorialHero slide={(heroSlides as any[])[0]} />
 
       {/* Categories — Premium visual merchandising showcase. UNIT AD2: the
           section renders whenever there are mains — populated tiles first

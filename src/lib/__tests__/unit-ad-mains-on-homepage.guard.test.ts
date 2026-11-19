@@ -338,18 +338,26 @@ describe('UNIT AD', () => {
         // fashion a MAIN, so populating it makes /category/fashion
         // promotable and the ONE O2 gate admits the slide — exactly the
         // O2.3 option-(a) auto-reveal ("hidden until fashion is populated").
-        // The law that survives untouched: the carousel renders CONTENT for
-        // the current slide only — the admitted slide rides as its aria-
-        // label alone, exactly one occurrence, never a second render.
-        expect(html.split('Easy Pieces Worth Repeating').length - 1).toBe(1);
-        // The admitted slide rides in the hero's "Also in this edit" rail.
-        // Scope to the hero section instead of a character window: the rail's
-        // markup (classes, numbers) is presentation and may grow.
-        const heroAt = html.indexOf('aria-label="Featured"');
-        const heroEnd = html.indexOf('</section>', heroAt);
-        const hero = heroAt >= 0 ? html.slice(heroAt, heroEnd) : '';
-        expect(hero).toContain('Also in this edit');
-        expect(hero).toContain('Easy Pieces Worth Repeating');
+        // PIN RE-POINTED BY NAME (owner ruling 2026-11-19: the editorial hero
+        // block is removed — eyebrow, lede, secondary CTA and the "Also in this
+        // edit" rail are gone; a banner renders only when the lead slide
+        // carries art). The law that survives is the GATE, not its old display
+        // surface: populating fashion admits STYLE EDIT (proved by the gate
+        // call below), and the seeded slides carry no art, so the homepage
+        // renders NO hero section at all.
+        const { gateHeroSlides } = await import('@/lib/category-promotion');
+        const published = db.prepare(`SELECT * FROM hero_slides WHERE status = 'published'
+          AND (start_date IS NULL OR start_date <= datetime('now'))
+          AND (end_date IS NULL OR end_date >= datetime('now'))
+          ORDER BY sort_order ASC`).all() as any[];
+        const admitted = gateHeroSlides(published);
+        expect(admitted.map((sl: any) => sl.headline)).toContain('Easy Pieces Worth Repeating');
+        // retirement proof: no hero section without art, and the rail copy is
+        // gone from the render surface entirely.
+        expect(html).not.toContain('Also in this edit');
+        expect(html.split('Easy Pieces Worth Repeating').length - 1).toBe(0);
+        const anyArt = admitted.some((sl: any) => Boolean(sl.desktop_image || sl.tablet_image || sl.mobile_image));
+        if (!anyArt) expect(html).not.toContain('aria-label="Featured"');
       } finally {
         db.prepare(`DELETE FROM products WHERE slug LIKE 'ad-probe-%'`).run();
         publishAll();
