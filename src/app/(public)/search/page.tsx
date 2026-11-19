@@ -10,6 +10,9 @@ function SearchContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const initialQ = searchParams.get('q') || '';
+  // Department scope from the header's "All" dropdown (a real subtree filter
+  // in /api/search, not a cosmetic label).
+  const dept = searchParams.get('dept') || '';
   const [query, setQuery] = useState(initialQ);
   const [results, setResults] = useState<any>(null);
   const [loading, setLoading] = useState(false);
@@ -20,13 +23,13 @@ function SearchContent() {
     // 19 lint: no sync setState in effects) — same behaviour as before.
     const t = setTimeout(() => {
       setLoading(true);
-      fetch(`/api/search?q=${encodeURIComponent(query)}`)
+      fetch(`/api/search?q=${encodeURIComponent(query)}${dept ? `&dept=${encodeURIComponent(dept)}` : ''}`)
         .then(r => r.json())
         .then(d => { setResults(d); setLoading(false); })
         .catch(() => setLoading(false));
     }, 220);
     return () => clearTimeout(t);
-  }, [query]);
+  }, [query, dept]);
 
   const products = results?.products ?? [];
   const articles = results?.articles ?? [];
@@ -46,7 +49,9 @@ function SearchContent() {
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          if (query.trim().length >= 2) router.push(`/search?q=${encodeURIComponent(query.trim())}`);
+          if (query.trim().length >= 2) {
+            router.push(`/search?q=${encodeURIComponent(query.trim())}${dept ? `&dept=${encodeURIComponent(dept)}` : ''}`);
+          }
         }}
         className="mb-10 flex items-center gap-2 rounded-full border border-line bg-white px-5 focus-within:border-accent"
       >

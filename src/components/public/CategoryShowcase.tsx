@@ -94,10 +94,16 @@ function MainCard({ category }: { category: Category }) {
     ...category.children.filter((s) => !s.childPopulated),
   ];
   // AL: up to 4 tiles, populated-first; the rest collapse into ONE chip.
-  // AI3(f) survives the restyle: an EMPTY main lists NO children — mini tiles
-  // under an empty main would imply a depth the main has not earned.
-  const visible = category.isEmpty ? [] : ordered.slice(0, MAX_TILES);
-  const overflow = category.isEmpty ? 0 : Math.max(0, ordered.length - visible.length);
+  //
+  // 2026-11-19 COMMERCE PASS (owner: "department, category, sub category …
+  // same as amazon.com"). AI3(f) — "an empty main lists NO children" — is
+  // superseded HERE, BY NAME: every card in the reference grid carries the
+  // same 2x2 of its own categories, and a card with only a title reads as a
+  // broken card. The tiles are the main's REAL direct children and link to
+  // their real pages; emptiness is still carried the sanctioned way — the
+  // muted name plus data-child-state="empty" on each tile, never a sentence.
+  const visible = ordered.slice(0, MAX_TILES);
+  const overflow = Math.max(0, ordered.length - visible.length);
   const hasArt = Boolean(category.image);
 
   return (
@@ -106,16 +112,16 @@ function MainCard({ category }: { category: Category }) {
       data-state={category.isEmpty ? 'empty' : 'populated'}
       data-art={hasArt ? 'art' : 'type'}
     >
-      <div className={styles.heroWrap}>
-        <Link href={`/category/${category.slug}`} className={styles.cardHero} aria-label={category.name}>
-          {hasArt ? (
-            <img src={category.image} alt={category.name} width={800} height={266} loading="lazy" decoding="async" />
-          ) : (
-            <span className={styles.cardHeroFallback} aria-hidden="true" />
-          )}
-          {hasArt && <span className={styles.heroScrim} aria-hidden="true" />}
-        </Link>
+      {/* 2026-11-19 (owner: front page in the Amazon grammar): the title row
+          replaces the banner. The department's own name is the card's heading,
+          set in the commerce sans, with the chevron that opens it. */}
+      <div className={styles.cardHead}>
         <h3 className={styles.cardName}>{category.name}</h3>
+        <Link href={`/category/${category.slug}`} className={styles.cardChevron} aria-label={category.name}>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M9 6l6 6-6 6" />
+          </svg>
+        </Link>
       </div>
 
       {visible.length > 0 && (
@@ -133,9 +139,9 @@ function MainCard({ category }: { category: Category }) {
           </Link>
         )}
         <Link href={`/category/${category.slug}`} className={styles.cardExplore}>
-          Explore
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M5 12h14M12 5l7 7-7 7" />
+          <span>Explore</span>
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M9 6l6 6-6 6" />
           </svg>
         </Link>
       </div>

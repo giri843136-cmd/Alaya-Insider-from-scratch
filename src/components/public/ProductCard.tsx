@@ -36,12 +36,12 @@ export default function ProductCard({ product }: Props) {
   })();
 
   return (
-    <article className="group relative flex h-full flex-col">
+    <article className="shop-card group relative !p-2.5">
       {/* 2026-11-19: the card is no longer a box. The photograph is the card —
           one radius, no border, no lift; the text sits under the art and the
           name is the only thing that changes colour on hover. */}
       <Link href={href} className="block" tabIndex={-1} aria-hidden="true">
-        <div className="media-zoom relative aspect-[4/3] overflow-hidden rounded-2xl bg-ivory">
+        <div className="media-zoom relative aspect-square overflow-hidden rounded-lg bg-[#f6f1e9]">
           {p.primary_image ? (
             <img
               src={p.primary_image}
@@ -82,7 +82,7 @@ export default function ProductCard({ product }: Props) {
         product={{ slug: p.slug, name: p.name, brand: p.brand_name, image: p.primary_image }}
       />
 
-      <div className="flex flex-1 flex-col pt-3.5">
+      <div className="flex flex-1 flex-col px-1 pb-1 pt-2.5">
         <div className="mb-1 flex items-center gap-2">
           {p.brand_name && (
             <p className="truncate text-[10px] font-semibold uppercase tracking-[0.14em] text-warm">{p.brand_name}</p>
@@ -91,16 +91,16 @@ export default function ProductCard({ product }: Props) {
           {p.category_name && <p className="truncate text-[10px] uppercase tracking-[0.08em] text-ink-muted/60">{p.category_name}</p>}
         </div>
 
-        <h3 className="text-[14px] font-medium leading-snug text-ink">
+        <h3 className="text-[13.5px] leading-snug text-[#0f1111]">
           <Link href={href} className="line-clamp-2 transition-colors duration-300 group-hover:text-plum">{p.name}</Link>
         </h3>
 
         <div className="mt-auto flex items-end justify-between gap-3 pt-3">
           <div className="min-w-0">
-            <p className="truncate text-[11px] italic text-ink-muted/75">See live price on Amazon</p>
+            <p className="truncate text-[11.5px] text-ink-muted">See live price on Amazon</p>
             {hasAffiliate && <PaidLinkTag className="mt-0.5" />}
           </div>
-          <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-ink-muted/70 transition-all duration-300 group-hover:bg-accent group-hover:text-white">
+          <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded text-ink-muted/70 transition-all duration-300 group-hover:bg-forest group-hover:text-white">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M12 5l7 7-7 7" /></svg>
           </span>
         </div>
