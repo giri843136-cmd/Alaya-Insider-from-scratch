@@ -162,6 +162,18 @@ body {
   letter-spacing: 0em;
 }
 
+/* Commerce page heading — the catalog's own h1. The editorial display face
+   is reserved for reading surfaces; a store's listing pages are set in the
+   same tight sans as their cards. */
+.shop-h1 {
+  font-size: clamp(1.6rem, 1.05vw + 1.2rem, 2.1rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: #0f1111;
+  text-wrap: balance;
+}
+
 /* ============================================
    Layout primitives
    ============================================ */
@@ -622,19 +634,23 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .rail-item { scroll-snap-align: start; flex: 0 0 auto; }
 .rail-arrow {
   position: absolute;
-  top: 0;
-  bottom: 0;
+  top: 50%;
+  transform: translateY(-50%);
   z-index: 5;
   display: none;
-  width: 3rem;
+  width: 2.5rem;
+  height: 2.5rem;
   align-items: center;
   justify-content: center;
-  border: 0;
-  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid rgba(15, 17, 17, 0.08);
+  border-radius: 9999px;
+  background: #fff;
   color: #0f1111;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 3px 10px rgba(15, 17, 17, 0.22);
+  transition: background 160ms ease, opacity 160ms ease;
 }
-.rail-arrow:hover { background: #fff; }
+.rail-arrow:hover { background: #f4efe6; }
+.rail-arrow[data-at-end='true'] { opacity: 0; pointer-events: none; }
 @media (min-width: 1024px) { .rail-arrow { display: flex; } }
 
 /* Product card inside a rail — white tile, art on top, text below. */

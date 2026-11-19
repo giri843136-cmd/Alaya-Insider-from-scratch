@@ -33,9 +33,11 @@ export default function NewsletterBox({ title = 'Get the Good Finds First', subt
   }
 
   return (
-    <div className={compact ? '' : 'py-10 text-center sm:py-14'}>
+    // 2026-11-19: `compact` is a standalone block (PDP, journal footer), so it
+    // centres itself instead of rendering a left title over a centred form.
+    <div className={compact ? 'mx-auto max-w-md text-center' : 'py-10 text-center sm:py-14'}>
       {title && (
-        <h3 className={`font-display tracking-[-0.015em] ${compact ? 'text-xl' : 'text-2xl sm:text-[32px]'} ${dark ? 'text-white' : 'text-accent'}`}>{title}</h3>
+        <h3 className={`font-display tracking-[-0.015em] ${compact ? 'text-lg' : 'text-2xl sm:text-[32px]'} ${dark ? 'text-white' : 'text-accent'}`}>{title}</h3>
       )}
       {subtitle && (
         <p className={`mx-auto mt-2 max-w-sm text-[13px] leading-relaxed ${title ? 'mb-6' : 'mb-5'} ${dark ? 'text-white/50' : 'text-ink-muted'}`}>{subtitle}</p>

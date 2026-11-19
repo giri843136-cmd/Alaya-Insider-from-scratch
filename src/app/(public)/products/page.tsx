@@ -143,7 +143,7 @@ export default async function ProductsPage({ searchParams }: Props) {
       <header className="mb-8 flex flex-col gap-5 border-b border-line pb-7 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <span className="section-eyebrow">The catalogue</span>
-          <h1 className="section-title">Products</h1>
+          <h1 className="shop-h1">Products</h1>
           {/* THE COUNT: server data — real with JS on, off, or crawler-only. */}
           <p className="mt-2 text-sm text-ink-muted">{total} curated products</p>
         </div>

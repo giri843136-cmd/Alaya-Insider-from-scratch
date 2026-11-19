@@ -258,7 +258,7 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
         ) : (
           <>
             <span className="section-eyebrow">{parentCategory ? parentCategory.name : 'Department'}</span>
-            <h1 className="section-title">{category.name}</h1>
+            <h1 className="shop-h1">{category.name}</h1>
             {category.description && <p className="section-subtitle">{category.description}</p>}
           </>
         )}

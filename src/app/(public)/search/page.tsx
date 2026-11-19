@@ -42,7 +42,7 @@ function SearchContent() {
 
       <header className="mb-8 max-w-2xl">
         <span className="section-eyebrow">Find anything</span>
-        <h1 className="section-title">Search</h1>
+        <h1 className="shop-h1">Search</h1>
         <p className="section-subtitle">Products, brands, departments and buying guides.</p>
       </header>
 

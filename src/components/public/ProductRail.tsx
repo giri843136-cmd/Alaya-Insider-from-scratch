@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 /**
  * The merch rail — the horizontal product band a mass-market storefront runs
@@ -32,6 +32,27 @@ export default function ProductRail({
   tone?: 'forest' | 'light';
 }) {
   const track = useRef<HTMLDivElement>(null);
+  const [atStart, setAtStart] = useState(true);
+  const [atEnd, setAtEnd] = useState(false);
+
+  // The arrows only appear when there is somewhere to go — a dead arrow on a
+  // five-item rail is worse than no arrow.
+  useEffect(() => {
+    const el = track.current;
+    if (!el) return;
+    const sync = () => {
+      setAtStart(el.scrollLeft <= 2);
+      setAtEnd(el.scrollLeft + el.clientWidth >= el.scrollWidth - 2);
+    };
+    sync();
+    el.addEventListener('scroll', sync, { passive: true });
+    window.addEventListener('resize', sync);
+    return () => {
+      el.removeEventListener('scroll', sync);
+      window.removeEventListener('resize', sync);
+    };
+  }, [products.length]);
+
   const scrollBy = (direction: -1 | 1) => {
     const el = track.current;
     if (!el) return;
@@ -76,7 +97,8 @@ export default function ProductRail({
             type="button"
             onClick={() => scrollBy(-1)}
             aria-label="Scroll back"
-            className="rail-arrow left-0 rounded-r-lg"
+            data-at-end={atStart}
+            className="rail-arrow -left-3.5"
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M15 6l-6 6 6 6" />
@@ -86,7 +108,8 @@ export default function ProductRail({
             type="button"
             onClick={() => scrollBy(1)}
             aria-label="Scroll forward"
-            className="rail-arrow right-0 rounded-l-lg"
+            data-at-end={atEnd}
+            className="rail-arrow -right-3.5"
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M9 6l6 6-6 6" />
@@ -95,7 +118,7 @@ export default function ProductRail({
 
           <div ref={track} className="rail-track">
             {products.map((p) => (
-              <div key={p.id} className="rail-item w-[150px] sm:w-[176px]">
+              <div key={p.id} className="rail-item w-[152px] sm:w-[210px] lg:w-[228px]">
                 <article className="rail-card group">
                   <Link href={`/product/${p.slug}`} className="block" tabIndex={-1} aria-hidden="true">
                     <span className="relative block aspect-square overflow-hidden rounded-md bg-[#f6f1e9]">

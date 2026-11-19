@@ -201,7 +201,7 @@ export default async function HomePage() {
         {sMap['announcement']?.is_visible === 1 && (
           <div className="bg-forest-deep text-center text-white">
             <p className="container-page flex items-center justify-center gap-2 py-2 text-[12px] tracking-[0.01em] text-white/90">
-              <span aria-hidden="true" className="h-1 w-1 rounded-full bg-gold" />
+              <span aria-hidden="true" className="hidden h-1 w-1 shrink-0 rounded-full bg-gold sm:block" />
               {sMap['announcement'].title}
             </p>
           </div>
@@ -218,14 +218,14 @@ export default async function HomePage() {
             no rail — the photograph, the department's real name, a chevron. */}
         {(featuredCats as any[]).some((c) => c.image) && (
           <section className="container-page pt-3" aria-label="Departments">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              {(featuredCats as any[]).filter((c) => c.image).slice(0, 3).map((c: any) => (
+            <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 sm:mx-0 sm:grid sm:grid-cols-[1.55fr_1fr] sm:grid-rows-2 sm:gap-3 sm:overflow-visible sm:px-0 lg:h-[430px]">
+              {(featuredCats as any[]).filter((c) => c.image).slice(0, 3).map((c: any, i: number) => (
                 <Link
                   key={c.id}
                   href={`/category/${c.slug}`}
-                  className="group relative isolate block overflow-hidden rounded-xl bg-forest"
+                  className={`group relative isolate block w-[86%] shrink-0 snap-start overflow-hidden rounded-xl bg-forest sm:w-auto sm:shrink ${i === 0 ? 'sm:row-span-2' : ''}`}
                 >
-                  <span className="relative block aspect-[16/9] sm:aspect-[4/3]">
+                  <span className="relative block aspect-[16/9] sm:aspect-auto sm:h-full">
                     <img
                       src={c.image}
                       alt={c.name}
@@ -238,7 +238,7 @@ export default async function HomePage() {
                   </span>
                   <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-[#0c2a21]/85 via-[#0c2a21]/10 to-transparent" />
                   <span className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-4">
-                    <span className="text-[15px] font-semibold leading-tight text-white sm:text-[17px]">{c.name}</span>
+                    <span className={`font-semibold leading-tight text-white ${i === 0 ? 'text-[16px] sm:text-[21px]' : 'text-[15px] sm:text-[16px]'}`}>{c.name}</span>
                     <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/90 text-[#0f1111]">
                       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6" /></svg>
                     </span>
@@ -278,8 +278,8 @@ export default async function HomePage() {
         {/* 03 — The handpicked feature: one product, one card. */}
         {featuredPick && (
           <section className="container-page pt-5 sm:pt-7">
-            <div className="shop-card !p-0 overflow-hidden sm:flex-row">
-              <div className="sm:flex sm:items-stretch">
+            <div className="shop-card !p-0 overflow-hidden">
+              <div className="w-full sm:flex sm:items-stretch">
                 <Link href={`/product/${featuredPick.slug}`} className="group relative block bg-[#f6f1e9] sm:w-[46%] sm:shrink-0">
                   <div className="media-zoom relative aspect-[4/3] w-full sm:h-full sm:aspect-auto sm:min-h-[280px]">
                     {featuredPick.primary_image ? (

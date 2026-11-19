@@ -188,13 +188,11 @@ export default function Header({
           </div>
 
           <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:ml-0">
-            <Link href="/saved" className="hidden flex-col rounded border border-transparent px-2 py-1 leading-tight text-[#1a1206] hover:border-[#1a1206]/40 md:flex">
-              <span className="text-[10.5px] text-[#1a1206]/70">Your</span>
-              <span className="text-[12.5px] font-semibold">Saved items</span>
+            <Link href="/saved" className="hidden items-center rounded border border-transparent px-2 py-1.5 text-[12.5px] font-semibold leading-none text-[#1a1206] hover:border-[#1a1206]/40 md:inline-flex">
+              Saved items
             </Link>
-            <Link href="/compare" className="hidden flex-col rounded border border-transparent px-2 py-1 leading-tight text-[#1a1206] hover:border-[#1a1206]/40 md:flex">
-              <span className="text-[10.5px] text-[#1a1206]/70">Products to</span>
-              <span className="text-[12.5px] font-semibold">Compare</span>
+            <Link href="/compare" className="hidden items-center rounded border border-transparent px-2 py-1.5 text-[12.5px] font-semibold leading-none text-[#1a1206] hover:border-[#1a1206]/40 md:inline-flex">
+              Compare
             </Link>
             <SavedBadge />
             <button
