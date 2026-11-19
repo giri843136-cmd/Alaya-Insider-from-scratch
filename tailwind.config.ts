@@ -5,10 +5,10 @@ const config: Config = {
     extend: {
       fontFamily: {
         // UI face — unchanged, every existing surface keeps Inter.
-        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif'],
+        sans: ['var(--font-sans)', 'Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif'],
         // Editorial face — reserved for display headlines (hero, section
         // titles, product names on feature bands). Never body copy.
-        display: ['Fraunces', 'Iowan Old Style', 'Palatino Linotype', 'Georgia', 'serif'],
+        display: ['var(--font-display)', 'Fraunces', 'Iowan Old Style', 'Palatino Linotype', 'Georgia', 'serif'],
       },
       colors: {
         accent: { DEFAULT: '#2d2b3d', light: '#3d3a50', 50: '#f0eff5', 100: '#d9d8e6', 200: '#b3b1cc' },

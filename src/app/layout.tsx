@@ -1,7 +1,23 @@
 import type { Metadata } from "next";
 import Script from "next/script";
+import { Inter, Fraunces } from "next/font/google";
 import "./globals.css";
 import { getOneLinkSrcs } from '@/lib/onelink-server';
+
+// Self-hosted at build time: no Google DNS/TLS hop, no render-blocking
+// stylesheet, and the generated faces are served from /_next/static/media.
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-sans",
+  display: "swap",
+  adjustFontFallback: true,
+});
+const fraunces = Fraunces({
+  subsets: ["latin"],
+  variable: "--font-display",
+  display: "swap",
+  adjustFontFallback: true,
+});
 
 const GA_ID = process.env.NEXT_PUBLIC_ANALYTICS_ID;
 
@@ -28,17 +44,10 @@ export default function RootLayout({
   // request (not module scope) so an admin save applies immediately.
   const ONELINK_SRCS = getOneLinkSrcs();
   return (
-    <html lang="en">
+    <html lang="en" className={`${inter.variable} ${fraunces.variable}`}>
       <head>
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <link rel="icon" href="/favicon.ico" />
-        {/* Inter (UI) + Fraunces (editorial display) */}
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600;700&display=swap"
-          rel="stylesheet"
-        />
       </head>
       <body className="antialiased">
         {children}
