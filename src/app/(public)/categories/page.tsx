@@ -29,7 +29,7 @@ export default function CategoriesPage() {
       <Breadcrumbs items={[{ label: 'Categories' }]} />
       <header className="mb-10 max-w-2xl border-b border-line pb-8">
         <span className="section-eyebrow">Shop by department</span>
-        <h1 className="section-title">Categories</h1>
+        <h1 className="shop-h1">Categories</h1>
         <p className="section-subtitle">Every department, in one place — each opens onto its own curated edit.</p>
       </header>
 

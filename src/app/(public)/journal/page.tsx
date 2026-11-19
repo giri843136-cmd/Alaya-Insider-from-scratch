@@ -42,7 +42,7 @@ export default async function JournalPage(props: Props) {
       <Breadcrumbs items={[{ label: 'Journal' }]} />
       <header className="mb-8 max-w-2xl border-b border-line pb-8">
         <span className="section-eyebrow">The Journal</span>
-        <h1 className="section-title">Guides &amp; notes</h1>
+        <h1 className="shop-h1">Guides &amp; notes</h1>
         <p className="section-subtitle">Buying guides and considered notes to help you choose well.</p>
       </header>
 

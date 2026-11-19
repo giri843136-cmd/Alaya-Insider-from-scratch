@@ -20,7 +20,7 @@ export default function BrandsPage() {
       <Breadcrumbs items={[{ label: 'Brands' }]} />
       <header className="mb-10 max-w-2xl border-b border-line pb-8">
         <span className="section-eyebrow">The names we carry</span>
-        <h1 className="section-title">Brands</h1>
+        <h1 className="shop-h1">Brands</h1>
         <p className="section-subtitle">Every brand represented in the Alaya Insider catalogue.</p>
       </header>
 

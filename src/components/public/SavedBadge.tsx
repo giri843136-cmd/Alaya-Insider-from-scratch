@@ -32,8 +32,8 @@ export default function SavedBadge({ className = '' }: { className?: string }) {
           </span>
         )}
       </span>
-      <span className="pb-1 text-[12.5px] font-semibold leading-none">
-        {count > 0 ? count : 'Saved'}
+      <span className="pb-0.5 text-[12.5px] font-semibold leading-none" aria-hidden="true">
+        {count}
       </span>
     </Link>
   );

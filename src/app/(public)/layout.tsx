@@ -22,7 +22,8 @@ export default async function PublicLayout({ children }: { children: React.React
   // honest analogue of a retailer's "Deliver to" block. Same per-request
   // resolver the price/CTA layer already uses, so the label and the links can
   // never disagree.
-  const storeLabel = resolveVisitorStore(await headers()).country;
+  const visitor = resolveVisitorStore(await headers());
+  const storeLabel = visitor.store === 'us' ? 'the United States' : 'India';
   return (
     <div id="top">
       <a href="#main" className="skip-link">Skip to content</a>

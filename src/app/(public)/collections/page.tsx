@@ -23,7 +23,7 @@ export default function CollectionsPage() {
       <Breadcrumbs items={[{ label: 'Collections' }]} />
       <header className="mb-10 max-w-2xl border-b border-line pb-8">
         <span className="section-eyebrow">Assembled by our editors</span>
-        <h1 className="section-title">Collections</h1>
+        <h1 className="shop-h1">Collections</h1>
         <p className="section-subtitle">Curated product selections for every need — grouped so you can shop a whole idea at once.</p>
       </header>
 

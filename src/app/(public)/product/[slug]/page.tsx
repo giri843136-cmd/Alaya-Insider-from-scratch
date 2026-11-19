@@ -202,7 +202,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             )}
           </div>
 
-          <h1 className="mt-3 text-h1 text-accent">{product.name}</h1>
+          <h1 className="mt-2 text-[clamp(1.45rem,1vw+1.15rem,2rem)] font-bold leading-[1.15] tracking-[-0.02em] text-[#0f1111]">{product.name}</h1>
 
           {!isAvailable && (
             <div className="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-4">

@@ -89,7 +89,7 @@
 
 .cardName {
   margin: 0;
-  font-size: 1.0625rem;
+  font-size: 1.125rem;
   font-weight: 700;
   letter-spacing: -0.01em;
   line-height: 1.25;
@@ -137,7 +137,9 @@
 .miniTileImage {
   display: block;
   width: 100%;
-  aspect-ratio: 1 / 1;
+  /* 4:3, not 1:1: the reference card is wider than it is tall, and a square
+     tile made every card a portrait box. */
+  aspect-ratio: 4 / 3;
   border-radius: 10px;
   overflow: hidden;
   background: #f6f1e9;
