@@ -55,7 +55,7 @@ export default function ProductGallery({
                 type="button"
                 onClick={() => setActive(i)}
                 aria-label={`Show image ${i + 1} of ${Math.min(list.length, 6)}`}
-                aria-current={i === active ? 'true' : undefined}
+                aria-pressed={i === active}
                 className={`block h-16 w-16 overflow-hidden rounded-[14px] border bg-white p-1 transition-colors ${
                   i === active ? 'border-accent' : 'border-line hover:border-line-strong'
                 }`}
