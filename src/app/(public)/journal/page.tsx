@@ -75,7 +75,6 @@ export default async function JournalPage(props: Props) {
                 ) : (
                   <EditorialCover label={a.category_name || 'The Journal'} index={i + 1} />
                 )}
-                )}
               </div>
               <div className="mt-4 flex items-center gap-2">
                 {a.category_name && (
