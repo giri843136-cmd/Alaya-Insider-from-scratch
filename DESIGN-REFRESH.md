@@ -84,7 +84,9 @@ that do not support them.
 - Sticky media column, floating badge, two-column composition.
 - Serif product title, "Why we recommend it" card, benefit grid, buying panel
   wrapping the existing destination selector (unchanged logic/beacons).
-- "At a glance" specification table when the row has data, restyled pros/cons,
+- "At a glance" detail table (row specifications when present, plus brand,
+  category and where-to-buy — so it is never an empty panel), restyled
+  pros/cons,
   related grid, disclosure, newsletter.
 
 ## 7. Saved items (`/saved`)

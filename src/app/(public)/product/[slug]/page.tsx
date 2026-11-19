@@ -130,6 +130,18 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const specificationEntries: Array<[string, string]> = product.specifications && typeof product.specifications === 'object' && !Array.isArray(product.specifications)
     ? Object.entries(product.specifications).filter(([, value]) => value !== null && value !== undefined && String(value).trim() !== '').map(([key, value]) => [key, String(value)])
     : [];
+  // The specifications JSON is frequently empty; brand / category / where-to-buy
+  // are row facts we always have, so "At a glance" is never a blank panel.
+  const specificationKeys = new Set(specificationEntries.map(([key]) => key.toLowerCase()));
+  const detailRows: Array<[string, string]> = [
+    ...specificationEntries,
+    ...(product.brand_name && !specificationKeys.has('brand') ? [['Brand', product.brand_name] as [string, string]] : []),
+    ...(product.category_name && !specificationKeys.has('category') ? [['Category', product.category_name] as [string, string]] : []),
+    ...(product.subcategory_name && product.subcategory_name !== product.category_name && !specificationKeys.has('collection')
+      ? [['Collection', product.subcategory_name] as [string, string]] : []),
+    ...(product.marketplace && !specificationKeys.has('where to buy')
+      ? [['Where to buy', String(product.marketplace)] as [string, string]] : []),
+  ];
 
   return (
     <div className="container-page py-6 sm:py-10">
@@ -302,11 +314,11 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       )}
 
       {/* At a glance */}
-      {specificationEntries.length > 0 && (
+      {detailRows.length > 0 && (
         <section className="mt-14 max-w-narrow">
           <h2 className="text-h2 text-accent">At a glance</h2>
           <dl className="mt-5 divide-y divide-line rounded-[20px] border border-line bg-white">
-            {specificationEntries.map(([key, value]) => (
+            {detailRows.map(([key, value]) => (
               <div key={key} className="grid grid-cols-1 gap-1 px-5 py-3.5 sm:grid-cols-[180px_1fr] sm:gap-4">
                 <dt className="text-[11px] uppercase tracking-[0.1em] text-ink-muted/70">{key}</dt>
                 <dd className="text-[13.5px] text-ink">{value}</dd>
