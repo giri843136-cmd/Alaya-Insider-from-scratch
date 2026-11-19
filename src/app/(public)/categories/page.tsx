@@ -48,7 +48,7 @@ export default function CategoriesPage() {
                   alt={dept.name}
                   width={1200}
                   height={400}
-                  className="h-full w-full object-cover"
+                  className="h-full w-full object-cover object-[50%_30%]"
                   loading="lazy"
                   decoding="async"
                 />
