@@ -252,7 +252,7 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
               >
                 {sub.image ? (
                   <div className="media-zoom aspect-[4/3] bg-ivory">
-                    <img src={sub.image} alt={sub.name} className="h-full w-full object-cover" loading="lazy" />
+                    <img src={sub.image} alt={sub.name} width={400} height={300} className="h-full w-full object-cover" loading="lazy" decoding="async" />
                   </div>
                 ) : null}
                 <div className="p-3.5">

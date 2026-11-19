@@ -114,8 +114,11 @@ export default function HeroCarousel({ slides, autoplay = true, interval = 5000,
               <img
                 src={s.desktop_image}
                 alt={s.headline || 'Promotional image'}
+                width={1920}
+                height={1080}
                 className={styles.slideImage}
                 loading={i === 0 ? 'eager' : 'lazy'}
+                decoding="async"
                 fetchPriority={i === 0 ? 'high' : undefined}
               />
             )}

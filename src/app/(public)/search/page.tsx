@@ -112,7 +112,7 @@ function SearchContent() {
                 {articles.map((a: any) => (
                   <Link key={a.id ?? a.slug} href={`/journal/${a.slug}`} className="group flex items-center gap-4 px-2 py-4 transition hover:bg-paper">
                     <span className="h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-ivory">
-                      {a.featured_image && <img src={a.featured_image} alt="" className="h-full w-full object-cover" loading="lazy" />}
+                      {a.featured_image && <img src={a.featured_image} alt="" width={400} height={225} className="h-full w-full object-cover" loading="lazy" decoding="async" />}
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium text-ink group-hover:text-accent">{a.title}</span>

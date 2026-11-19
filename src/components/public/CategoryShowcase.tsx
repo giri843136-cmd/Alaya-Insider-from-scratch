@@ -89,7 +89,7 @@ function MiniTile({ sub, parentSlug }: { sub: Subcategory; parentSlug: string })
     >
       <span className={styles.miniTileImage}>
         {sub.image ? (
-          <img src={sub.image} alt={sub.name} loading="lazy" />
+          <img src={sub.image} alt={sub.name} width={240} height={240} loading="lazy" decoding="async" />
         ) : (
           <span className={styles.miniTileFallback} aria-hidden="true" />
         )}
@@ -122,7 +122,7 @@ function MainCard({ category, index }: { category: Category; index: number }) {
     >
       <Link href={`/category/${category.slug}`} className={styles.cardHero} aria-label={category.name}>
         {category.image ? (
-          <img src={category.image} alt={category.name} loading="lazy" />
+          <img src={category.image} alt={category.name} width={800} height={500} loading="lazy" decoding="async" />
         ) : (
           <span className={styles.cardHeroFallback} aria-hidden="true" />
         )}

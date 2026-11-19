@@ -41,6 +41,8 @@ export default function ProductCard({ product }: Props) {
             <img
               src={p.primary_image}
               alt={p.image_alt || p.name}
+              width={800}
+              height={600}
               className="h-full w-full object-cover"
               loading="lazy"
               decoding="async"
