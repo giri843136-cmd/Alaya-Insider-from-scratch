@@ -1,19 +1,20 @@
 /* ============================================
    Category Showcase — the homepage department grid
 
-   2026-11-19 VISUAL PASS: the grid was fifteen identical white boxes with a
-   lattice of bordered mini-cards inside. The chrome is gone; the art leads.
+   2026-11-19 COMMERCE PASS (owner: "front design in same this screenshot …
+   department, category, sub category … same as amazon.com").
 
-   - grid: 1 col mobile / 2 col sm / 3 col lg
-   - tile: borderless. The department banner IS the tile (radius, 3:1 — the
-     authored size of the department art), and the department name sits on
-     the art over a soft ink scrim.
-   - children: up to 4 tiles, populated-first, art + name, no borders.
-   - footer: hairline + the "+N more" chip and the Explore link.
-   - empty state: the same tile, a quieter name (data-state / data-child-state).
+   The card is now the mass-market merch card, top to bottom:
+     1. a bold sans title, the department's own name, with a chevron that
+        links to the department (no banner, no scrim, no serif);
+     2. a 2x2 grid of child tiles — art above, the child's name under it;
+     3. a hairline, then the "+N more" chip and the Explore link.
 
-   Data laws are untouched: one card per main, one link per department,
-   ≤4 child tiles, one "+N more" chip, no counts, no status sentence.
+   The department's banner art is no longer inside the card: a storefront
+   card is title + tiles, and the banner still carries /category/<slug> and
+   the /categories index. EVERY data law is untouched — one card per main,
+   ≤4 child tiles, populated children first, "+N more" for the overflow, and
+   emptiness carried by data-state / data-child-state only.
    ============================================ */
 
 .showcase {
@@ -26,11 +27,10 @@
 }
 
 .sectionTitle {
-  font-family: var(--font-display, 'Fraunces'), 'Iowan Old Style', Georgia, serif;
   font-size: clamp(1.35rem, 1.4vw + 0.5rem, 1.75rem);
-  font-weight: 500;
-  color: var(--accent, #2d2b3d);
-  letter-spacing: -0.02em;
+  font-weight: 700;
+  color: #0f1111;
+  letter-spacing: -0.015em;
   line-height: 1.2;
 }
 
@@ -46,123 +46,90 @@
 .cardGrid {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 30px 20px;
+  gap: 16px;
 }
 
 @media (min-width: 640px) {
   .cardGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 38px 26px;
   }
 }
 
 @media (min-width: 1024px) {
   .cardGrid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 44px 32px;
+    gap: 20px;
   }
 }
 
-/* ---- The card: no box. Art, name, children, one hairline, one link. ---- */
+/* ---- The card: one white box, always the same box ---- */
 .mainCard {
   display: flex;
   flex-direction: column;
   min-width: 0;
-}
-
-/* ---- 1. The banner: the art is the tile ---- */
-.heroWrap {
-  position: relative;
+  background: #fff;
+  border: 1px solid var(--card-line, #e6e0d6);
   border-radius: 14px;
-  overflow: hidden;
-  background: var(--ivory, #f8f6f3);
+  padding: 16px;
+  transition: box-shadow var(--dur-base, 260ms) var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1));
 }
 
-.cardHero {
-  display: block;
-  width: 100%;
-  /* Department banners are authored 3:1 (2400x800) — the box matches the art. */
-  aspect-ratio: 3 / 1;
-  overflow: hidden;
+.mainCard:hover {
+  box-shadow: 0 2px 6px rgba(27, 25, 38, 0.06), 0 16px 30px -24px rgba(27, 25, 38, 0.5);
 }
 
-.cardHero img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  /* Legacy 16:9 banners (electronics, beauty) keep their faces by cropping
-     from 30% rather than dead centre. */
-  object-position: center 30%;
-  transition: transform 900ms var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1));
+/* ---- 1. The title row: bold name left, chevron right ---- */
+.cardHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
 }
 
-.mainCard:hover .cardHero img {
-  transform: scale(1.05);
-}
-
-.cardHeroFallback {
-  display: block;
-  width: 100%;
-  height: 100%;
-  background:
-    repeating-linear-gradient(135deg, rgba(45, 43, 61, 0.035) 0 1px, transparent 1px 9px),
-    var(--ivory, #f8f6f3);
-}
-
-/* Soft ink scrim: only the bottom third, so the name reads on any art. */
-.heroScrim {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(to top, rgba(24, 22, 34, 0.62) 0%, rgba(24, 22, 34, 0.18) 34%, rgba(24, 22, 34, 0) 62%);
-  pointer-events: none;
-}
-
-/* ---- 2. The main's name, on the art ---- */
 .cardName {
-  position: absolute;
-  left: 18px;
-  right: 18px;
-  bottom: 13px;
   margin: 0;
-  font-family: var(--font-display, 'Fraunces'), 'Iowan Old Style', Georgia, serif;
-  font-size: clamp(1.125rem, 0.9vw + 0.85rem, 1.4rem);
-  font-weight: 500;
-  letter-spacing: -0.015em;
-  line-height: 1.15;
-  color: #fff;
-  text-shadow: 0 1px 16px rgba(20, 18, 30, 0.35);
-  pointer-events: none;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  color: #0f1111;
+  /* Two lines max — the 3-up grid needs every title row to be the same height. */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
-/* No art: the name cannot sit on a scrim, so it moves into the ivory block. */
-.mainCard[data-art='type'] .heroWrap {
-  border: 1px solid var(--line, #e9e4dc);
+.cardChevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  flex: 0 0 auto;
+  border-radius: 4px;
+  color: #0f1111;
+  transition: background var(--transition, 180ms ease), transform 320ms var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1));
 }
 
-.mainCard[data-art='type'] .cardName {
-  color: var(--ink, #1b1926);
-  text-shadow: none;
+.cardChevron:hover {
+  background: #f6f1e9;
+  transform: translateX(2px);
 }
 
-.mainCard[data-art='type'] .cardHero {
-  background:
-    repeating-linear-gradient(135deg, rgba(45, 43, 61, 0.03) 0 1px, transparent 1px 9px),
-    var(--ivory, #f8f6f3);
-}
-
-/* ---- 3. The child tiles: art + name, no borders ---- */
+/* ---- 2. The child tiles: 2x2, art above the name ---- */
 .miniGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px 12px;
-  padding: 16px 0 0;
+  gap: 12px 10px;
 }
 
 .miniTile {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 6px;
   min-width: 0;
   text-decoration: none;
 }
@@ -170,11 +137,10 @@
 .miniTileImage {
   display: block;
   width: 100%;
-  /* Subcategory art is authored 1200x900 (4:3). */
-  aspect-ratio: 4 / 3;
-  border-radius: 9px;
+  aspect-ratio: 1 / 1;
+  border-radius: 10px;
   overflow: hidden;
-  background: var(--ivory, #f8f6f3);
+  background: #f6f1e9;
 }
 
 .miniTileImage img {
@@ -186,7 +152,7 @@
 }
 
 .miniTile:hover .miniTileImage img {
-  transform: scale(1.06);
+  transform: scale(1.05);
 }
 
 .miniTileFallback {
@@ -194,38 +160,41 @@
   width: 100%;
   height: 100%;
   background:
-    repeating-linear-gradient(135deg, rgba(45, 43, 61, 0.03) 0 1px, transparent 1px 9px),
-    var(--ivory, #f8f6f3);
+    repeating-linear-gradient(135deg, rgba(45, 43, 61, 0.035) 0 1px, transparent 1px 9px),
+    #f6f1e9;
 }
 
 .miniTileName {
-  font-size: 0.8125rem;
-  font-weight: 500;
+  font-size: 0.78125rem;
+  font-weight: 400;
   line-height: 1.3;
-  color: var(--ink, #1b1926);
+  color: #0f1111;
   transition: color var(--transition, 180ms ease);
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
 }
 
 .miniTile:hover .miniTileName {
   color: var(--plum, #6b5b73);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
-/* ---- 4. Footer: one hairline, two quiet actions ---- */
+/* ---- 3. Footer: one hairline, two quiet actions ---- */
 .cardFooter {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   margin-top: auto;
-  padding-top: 13px;
+  padding-top: 12px;
   border-top: 1px solid var(--line, #e9e4dc);
 }
 
 .miniGrid + .cardFooter {
-  margin-top: 16px;
+  margin-top: 14px;
 }
 
 .moreChip {
@@ -238,21 +207,25 @@
 }
 
 .moreChip:hover {
-  color: var(--accent, #2d2b3d);
+  color: #0f1111;
 }
 
 .cardExplore {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   margin-left: auto;
   font-size: 0.75rem;
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--accent, #2d2b3d);
+  letter-spacing: 0.02em;
+  color: #0f1111;
   text-decoration: none;
   white-space: nowrap;
+}
+
+.cardExplore span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .cardExplore svg {
@@ -265,10 +238,6 @@
 
 /* ---- Empty state: a quieter name, no sentence on the card ---- */
 .mainCard[data-state='empty'] .cardName {
-  color: rgba(255, 255, 255, 0.72);
-}
-
-.mainCard[data-state='empty'][data-art='type'] .cardName {
   color: var(--ink-muted, #57536a);
 }
 
@@ -282,23 +251,19 @@
 
 /* ---- Mobile refinement ---- */
 @media (max-width: 480px) {
-  .cardGrid {
-    gap: 26px 16px;
+  .mainCard {
+    padding: 13px;
   }
 
   .cardName {
-    left: 14px;
-    right: 14px;
-    bottom: 10px;
-    font-size: 1.0625rem;
+    font-size: 1rem;
   }
 
   .miniGrid {
-    gap: 12px 10px;
-    padding-top: 13px;
+    gap: 10px 8px;
   }
 
   .miniTileName {
-    font-size: 0.78125rem;
+    font-size: 0.75rem;
   }
 }

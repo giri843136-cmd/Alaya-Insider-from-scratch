@@ -9,13 +9,35 @@ import { stripTitleClaims, stripExcerptClaims, hasArticleTestBasis, hasComparati
 
 export async function GET(req: NextRequest) {
   ensureDbReady();
-  const q = new URL(req.url).searchParams.get('q') || '';
+  const params = new URL(req.url).searchParams;
+  const q = params.get('q') || '';
+  // 2026-11-19 commerce chrome: the header's search field carries the
+  // department scope a storefront's "All" dropdown promises. The scope is a
+  // real subtree filter (the department and everything under it) — never a
+  // cosmetic label.
+  const dept = params.get('dept') || '';
   if (!q || q.length < 2) {
     return NextResponse.json({ products: [], articles: [], categories: [] });
   }
 
   const db = getDb();
   const s = `%${q}%`;
+
+  let deptIds: string[] = [];
+  if (dept) {
+    deptIds = (db.prepare(`
+      WITH RECURSIVE tree(id) AS (
+        SELECT id FROM categories WHERE slug = ?
+        UNION ALL
+        SELECT c.id FROM categories c JOIN tree t ON c.parent_id = t.id
+      ) SELECT id FROM tree
+    `).all(dept) as any[]).map((r) => r.id);
+    // An unknown scope matches nothing rather than silently searching everything.
+    if (deptIds.length === 0) deptIds = ['\u0000none'];
+  }
+  const deptClause = deptIds.length
+    ? `AND p.category_id IN (${deptIds.map(() => '?').join(',')})`
+    : '';
 
   const rawProducts = db.prepare(`
     SELECT p.id, p.name, p.slug, p.primary_image, p.image_alt, p.short_description,
@@ -27,8 +49,9 @@ export async function GET(req: NextRequest) {
     LEFT JOIN brands b ON p.brand_id = b.id
     WHERE (p.name LIKE ? OR b.name LIKE ? OR p.tags LIKE ? OR p.short_description LIKE ?)
       AND p.status = 'published' AND p.deleted_at IS NULL
+      ${deptClause}
     LIMIT 8
-  `).all(s, s, s, s);
+  `).all(s, s, s, s, ...deptIds);
 
   // Geo-aware enrichment: India → .in/₹, US → .com/$ (fallback .in), others → .in + OneLink.
   const geo = resolveVisitorStore(req.headers);
