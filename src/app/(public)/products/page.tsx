@@ -118,6 +118,24 @@ export default async function ProductsPage({ searchParams }: Props) {
     minRating: query.minRating,
   };
 
+  // A windowed page run: first, last, and a sliding pair around the current
+  // page, with a single ellipsis per gap. Two-digit catalogues are common here,
+  // so a linear run would wrap on mobile.
+  const pageWindow: Array<number | 'gap'> = (() => {
+    const total = data.pagination.totalPages;
+    const page = data.pagination.page;
+    if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+    const wanted = new Set<number>([1, total, page, page - 1, page + 1]);
+    if (page <= 3) [2, 3, 4].forEach((n) => wanted.add(n));
+    if (page >= total - 2) [total - 1, total - 2, total - 3].forEach((n) => wanted.add(n));
+    const run = [...wanted].filter((n) => n >= 1 && n <= total).sort((a, b) => a - b);
+    return run.reduce<Array<number | 'gap'>>((acc, n, i) => {
+      if (i > 0 && n - run[i - 1] > 1) acc.push('gap');
+      acc.push(n);
+      return acc;
+    }, []);
+  })();
+
   return (
     <div className="container-page py-8 sm:py-10">
       <Breadcrumbs items={[{ label: 'Products' }]} />
@@ -188,26 +206,62 @@ export default async function ProductsPage({ searchParams }: Props) {
               </div>
 
               {data.pagination.totalPages > 1 && (
-                <nav aria-label="Pagination" className="mt-12 flex items-center justify-center gap-3">
+                <nav aria-label="Pagination" className="mt-12 flex flex-wrap items-center justify-center gap-2">
                   {data.pagination.page > 1 ? (
-                    <Link href={pageLink(data.pagination.page - 1)} className="btn btn-outline btn-sm">
+                    <Link
+                      href={pageLink(data.pagination.page - 1)}
+                      rel="prev"
+                      aria-label="Previous page"
+                      className="flex h-9 w-9 items-center justify-center rounded-full border border-line text-ink-muted transition hover:border-line-strong hover:text-accent"
+                    >
                       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7" /></svg>
-                      Previous
                     </Link>
                   ) : (
-                    <span className="btn btn-outline btn-sm pointer-events-none opacity-40">Previous</span>
+                    <span aria-hidden="true" className="flex h-9 w-9 items-center justify-center rounded-full border border-line/60 text-line-strong">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5M12 19l-7-7 7-7" /></svg>
+                    </span>
                   )}
-                  <span className="px-2 text-[12px] text-ink-muted">
-                    Page {data.pagination.page} of {data.pagination.totalPages}
-                  </span>
+
+                  {pageWindow.map((entry, i) =>
+                    entry === 'gap' ? (
+                      <span key={`gap-${i}`} aria-hidden="true" className="px-1 text-[12px] text-ink-muted/50">
+                        …
+                      </span>
+                    ) : (
+                      <Link
+                        key={entry}
+                        href={pageLink(entry)}
+                        aria-label={`Page ${entry}`}
+                        aria-current={entry === data.pagination.page ? 'page' : undefined}
+                        className={`flex h-9 min-w-9 items-center justify-center rounded-full px-3 text-[12px] tabular-nums transition ${
+                          entry === data.pagination.page
+                            ? 'border border-accent bg-accent font-medium text-white'
+                            : 'border border-line text-ink-muted hover:border-line-strong hover:text-accent'
+                        }`}
+                      >
+                        {entry}
+                      </Link>
+                    ),
+                  )}
+
                   {data.pagination.page < data.pagination.totalPages ? (
-                    <Link href={pageLink(data.pagination.page + 1)} className="btn btn-primary btn-sm">
-                      Next
+                    <Link
+                      href={pageLink(data.pagination.page + 1)}
+                      rel="next"
+                      aria-label="Next page"
+                      className="flex h-9 w-9 items-center justify-center rounded-full border border-line text-ink-muted transition hover:border-line-strong hover:text-accent"
+                    >
                       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7" /></svg>
                     </Link>
                   ) : (
-                    <span className="btn btn-primary btn-sm pointer-events-none opacity-40">Next</span>
+                    <span aria-hidden="true" className="flex h-9 w-9 items-center justify-center rounded-full border border-line/60 text-line-strong">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M12 5l7 7-7 7" /></svg>
+                    </span>
                   )}
+
+                  <span className="ml-2 w-full pt-2 text-center text-[11.5px] text-ink-muted/70 sm:w-auto sm:pt-0">
+                    Page {data.pagination.page} of {data.pagination.totalPages}
+                  </span>
                 </nav>
               )}
             </>

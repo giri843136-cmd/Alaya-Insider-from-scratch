@@ -216,10 +216,40 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
         { label: category.name },
       ]} />
 
-      <header className="mb-10 max-w-3xl border-b border-line pb-8">
-        <span className="section-eyebrow">{parentCategory ? parentCategory.name : 'Department'}</span>
-        <h1 className="section-title">{category.name}</h1>
-        {category.description && <p className="section-subtitle">{category.description}</p>}
+      {/* Department band: when the row carries its banner, the name sits on the
+          art (scrim from ink) instead of under a plain heading. With no art the
+          header keeps the measured type-only shape — never a placeholder box. */}
+      <header className={`mb-10 overflow-hidden ${category.image ? 'rounded-[28px] border border-line bg-ivory' : 'max-w-3xl border-b border-line pb-8'}`}>
+        {category.image ? (
+          <div className="relative isolate flex min-h-[240px] items-end sm:min-h-[300px]">
+            <img
+              src={category.image}
+              alt=""
+              aria-hidden="true"
+              className="absolute inset-0 h-full w-full object-cover"
+              loading="eager"
+              decoding="async"
+            />
+            <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-ink/85 via-ink/35 to-ink/5" />
+            <div className="relative z-10 w-full px-6 pb-7 pt-20 sm:px-9 sm:pb-9">
+              <span className="text-[10px] font-semibold uppercase tracking-[0.22em] text-white/65">
+                {parentCategory ? parentCategory.name : 'Department'}
+              </span>
+              <h1 className="mt-3 max-w-[24ch] font-display text-[clamp(2.1rem,4.8vw,3.5rem)] leading-[1.0] tracking-[-0.03em] text-white">
+                {category.name}
+              </h1>
+              {category.description && (
+                <p className="mt-3 max-w-[56ch] text-[13.5px] leading-relaxed text-white/70">{category.description}</p>
+              )}
+            </div>
+          </div>
+        ) : (
+          <>
+            <span className="section-eyebrow">{parentCategory ? parentCategory.name : 'Department'}</span>
+            <h1 className="section-title">{category.name}</h1>
+            {category.description && <p className="section-subtitle">{category.description}</p>}
+          </>
+        )}
       </header>
 
       {/* Subcategory navigation tiles. UNIT AE (owner ruling 2, 2026-09-28):

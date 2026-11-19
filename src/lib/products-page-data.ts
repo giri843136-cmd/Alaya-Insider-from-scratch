@@ -40,9 +40,8 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
   ensureDbReady();
   const db = getDb();
 
-  const page = Math.max(1, Math.floor(q.page || 1));
+  const requestedPage = Math.max(1, Math.floor(q.page || 1));
   const limit = Math.min(100, Math.max(1, Math.floor(q.limit || 20)));
-  const offset = (page - 1) * limit;
   const search = q.search || '';
   const category = q.category || '';
   const brand = q.brand || '';
@@ -109,6 +108,12 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
     ${whereClause}
   `).get(...params) as any;
 
+  // Clamp past-the-end pages to the last real page: /products?page=999 renders
+  // page N with 200 (and the page's own canonical), never an empty grid.
+  const totalPages = Math.max(1, Math.ceil(countResult.total / limit));
+  const page = Math.min(requestedPage, totalPages);
+  const offset = (page - 1) * limit;
+
   const products = db.prepare(`
     SELECT p.*, b.name as brand_name, b.slug as brand_slug,
            c.name as category_name, c.slug as category_slug,
@@ -139,7 +144,7 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
       page,
       limit,
       total: countResult.total,
-      totalPages: Math.ceil(countResult.total / limit),
+      totalPages,
     },
     total: countResult.total,
   };
