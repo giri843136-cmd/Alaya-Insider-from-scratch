@@ -101,9 +101,14 @@ describe('UNIT DEPT-ART — Beauty and Health review sets', () => {
       expect(fs.existsSync(p)).toBe(true);
       const buf = fs.readFileSync(p);
       expect(crypto.createHash('sha256').update(buf).digest('hex')).toBe(a.sha256);
-      const [w, h] = /department-banner/.test(a.file)
-        ? a.file.endsWith('.png') ? [1663, 946] : [2400, 800]
-        : /category-card/.test(a.file) ? [1200, 900] : [800, 800];
+      // PIN RE-POINTED BY NAME (2026-11-19 owner re-delivery): the Beauty
+      // department banner is now the 1920x1080 webp that replaced the
+      // 1663x946 png of the same artwork.
+      const [w, h] = /aly00102-beauty-department-banner\.webp$/.test(a.file)
+        ? [1920, 1080]
+        : /department-banner/.test(a.file)
+          ? a.file.endsWith('.png') ? [1663, 946] : [2400, 800]
+          : /category-card/.test(a.file) ? [1200, 900] : [800, 800];
       expect(dims(buf)).toEqual({ w, h });
       expect(a.file).not.toMatch(/-category-banner\./);
     }
@@ -121,7 +126,9 @@ describe('UNIT DEPT-ART — Beauty and Health review sets', () => {
       expect(r.image_source).toBe('owner-generated');
       expect(r.image).not.toMatch(/alaya-insider-category-|-category-banner\./);
     }
-    expect(row('beauty').image).toBe('/images/categories/aly00102-beauty-department-banner.png');
+    // PIN RE-POINTED BY NAME (2026-11-19 owner re-delivery): the webp is the
+    // reviewed banner now.
+    expect(row('beauty').image).toBe('/images/categories/aly00102-beauty-department-banner.webp');
     expect(row('skincare').image).toBe('/images/categories/aly00103-skincare-category-card.webp');
     expect(row('cleansers-makeup-removal').image).toBe(
       '/images/categories/aly00104-cleansers-makeup-removal-subcategory-thumb.webp',

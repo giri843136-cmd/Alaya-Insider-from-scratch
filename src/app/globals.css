@@ -175,8 +175,10 @@ body {
   .container-page { padding-inline: 1.5rem; }
 }
 
+/* 2026-11-19 rhythm pass: a wider grand-staff pad between major movements so
+   the page has rest points instead of one continuous metre. */
 .section {
-  padding-block: clamp(3rem, 6vw, 5.5rem);
+  padding-block: clamp(3.25rem, 6.4vw, 6rem);
 }
 .section-tight { padding-block: clamp(2rem, 4vw, 3rem); }
 
@@ -185,28 +187,35 @@ body {
   display: inline-block;
   font-size: 0.6875rem;
   font-weight: 600;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--warm);
-  margin-bottom: 0.625rem;
+  margin-bottom: 0.75rem;
 }
 .section-title {
   font-family: var(--font-display), 'Fraunces', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
-  font-size: clamp(1.6rem, 1.8vw + 0.6rem, 2.35rem);
+  font-size: clamp(1.9rem, 2.5vw + 0.55rem, 3rem);
   font-weight: 500;
-  line-height: 1.1;
-  letter-spacing: -0.02em;
+  line-height: 1.06;
+  letter-spacing: -0.025em;
   color: var(--accent);
   text-wrap: balance;
 }
 .section-subtitle {
-  font-size: 0.9375rem;
+  font-size: 1rem;
   line-height: 1.6;
   color: var(--ink-muted);
-  max-width: 56ch;
-  margin-top: 0.625rem;
+  max-width: 58ch;
+  margin-top: 0.75rem;
   text-wrap: pretty;
 }
+
+/* The section primitives carry their own colour, and a plain `.text-white`
+   utility (same specificity, emitted earlier by @tailwind utilities) cannot
+   override them. On ink surfaces the pairing is stated here instead. */
+.on-dark .section-title { color: #fff; }
+.on-dark .section-subtitle { color: rgba(255, 255, 255, 0.62); }
+.on-dark .section-eyebrow { color: rgba(255, 255, 255, 0.55); }
 
 /* ============================================
    Buttons
@@ -247,6 +256,18 @@ body {
   background: transparent;
 }
 .btn-outline:hover { border-color: var(--accent); background: rgba(45, 43, 61, 0.04); }
+
+/* On ink surfaces (the Alaya Edit panel, the newsletter band): the outline
+   button needs its own light contract, or it renders dark-on-dark. */
+.btn-outline-light {
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #fff;
+  background: transparent;
+}
+.btn-outline-light:hover {
+  border-color: rgba(255, 255, 255, 0.55);
+  background: rgba(255, 255, 255, 0.08);
+}
 
 .btn-light {
   background: #fff;

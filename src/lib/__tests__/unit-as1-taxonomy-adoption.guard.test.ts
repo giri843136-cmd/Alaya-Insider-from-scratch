@@ -731,7 +731,10 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
       // department banner supersedes beauty.jpg (same rule as fashion and
       // home-appliances). The wide PNG is the delivered department asset.
       const beauty = rowOf('beauty')!;
-      expect(beauty.image).toBe('/images/categories/aly00102-beauty-department-banner.png');
+      // PIN RE-POINTED BY NAME (2026-11-19 owner re-delivery): same artwork, the
+      // 120 KB webp replaces the 2.96 MB png (the png is deleted, so the file
+      // census is unchanged).
+      expect(beauty.image).toBe('/images/categories/aly00102-beauty-department-banner.webp');
       expect(beauty.image_source).toBe('owner-generated');
       expect(rowOf('makeup')!.image).toBe('/images/categories/aly00109-makeup-category-card.webp');
       // SUPERSEDED PIN re-pointed BY NAME (UNIT FASHION-P1, 2026-11-18): the
