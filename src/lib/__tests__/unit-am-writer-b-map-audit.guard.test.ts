@@ -299,11 +299,25 @@ describe('UNIT AM — the writer-B map audit (owner order, 2026-09-30; report-fi
       for (const s of RETIRE) expect(src).not.toContain(`/images/categories/${s}.jpg`);
     }
     // (c) every retired ROW is empty (image + source cleared — the og law:
-    // seo.ts follows the row, so an empty row emits NO og:image):
+    // seo.ts follows the row, so an empty row emits NO og:image). EXCEPTION
+    // (UNIT DEPT-ART, 2026-11-19): the owner's flat Beauty/Health upload
+    // un-retires four of these slugs by supplying new review art, wired by
+    // the hash-pinned package pass. Their rows now carry that art.
+    const ADOPTED_BY_PACKAGE: Record<string, string> = {
+      skincare: '/images/categories/aly00103-skincare-category-card.webp',
+      haircare: '/images/categories/aly00114-haircare-category-card.webp',
+      fragrance: '/images/categories/aly00124-fragrance-category-card.webp',
+      'beauty-tools': '/images/categories/aly00128-beauty-tools-category-card.webp',
+    };
     for (const s of RETIRE) {
       const r = db.prepare('SELECT image, image_source FROM categories WHERE slug = ?').get(s) as any;
       expect(r).toBeTruthy();
-      expect(r.image ? r.image : '').toBe('');
+      if (ADOPTED_BY_PACKAGE[s]) {
+        expect(r.image).toBe(ADOPTED_BY_PACKAGE[s]);
+        expect(r.image_source).toBe('owner-generated');
+      } else {
+        expect(r.image ? r.image : '').toBe('');
+      }
     }
     // (d) og emission of the RETIRED banner is gone, probed through the
     // metadata path (skincare: the row the AM census found og-rending an

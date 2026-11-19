@@ -799,11 +799,11 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
       );
       // 51 original jpgs + 1 sports banner + the owner's 58 node cards (alyNNNNN-*)
       // + 15 dept banners + the owner's 43-file flat Fashion upload to main
-      // (UNIT AS-1 sync, 2026-11-18) + the owner's 76-file flat Beauty/Health
-      // upload (2026-11-19: 35 beauty + 28 health wired assets, 13 wide
-      // category banners, 1 banner PNG). The wired department-folder assets
-      // (fashion/, electronics/, home-appliances/) are not counted here.
-      expect(nonTile.length).toBe(244);
+      // (UNIT AS-1 sync, 2026-11-18) + the owner's 63 flat Beauty/Health
+      // wired assets (2026-11-19: 35 beauty + 28 health; the 13 wide
+      // category banners were removed as unused). The wired department-folder
+      // assets (fashion/, electronics/, home-appliances/) are not counted here.
+      expect(nonTile.length).toBe(231);
       for (const f of fs.readdirSync(IMG_DIR)) {
         if (f.startsWith('alaya-insider-category-')) expect(f.endsWith('.webp')).toBe(true);
       }
