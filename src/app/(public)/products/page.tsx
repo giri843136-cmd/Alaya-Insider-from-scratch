@@ -144,8 +144,11 @@ export default async function ProductsPage({ searchParams }: Props) {
         {/* Product Grid — server-rendered: every card is a real link in the
             server HTML a crawler fetches. */}
         <div className="min-w-0 flex-1">
+          <div className="mb-4 hidden items-center justify-end sm:flex">
+            <p className="text-[12px] text-ink-muted">{total} curated {total === 1 ? 'pick' : 'picks'}</p>
+          </div>
           {/* Mobile toolbar */}
-          <div className="mb-5 flex items-center justify-between gap-3 lg:hidden">
+          <div className="sticky top-[68px] z-20 mb-5 flex items-center justify-between gap-3 bg-paper/90 py-2 backdrop-blur lg:hidden">
             <MobileFilters categories={facets.categories} brands={facets.brands} current={currentFilters} />
             <SortSelect current={query.sort} />
           </div>
@@ -169,7 +172,7 @@ export default async function ProductsPage({ searchParams }: Props) {
           )}
 
           {data.products.length === 0 ? (
-            <div className="rounded-[24px] border border-line bg-paper px-6 py-20 text-center">
+            <div className="rounded-[28px] border border-line bg-paper px-6 py-20 text-center">
               <span aria-hidden="true" className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-line bg-white text-ink-muted">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
               </span>
@@ -188,26 +191,32 @@ export default async function ProductsPage({ searchParams }: Props) {
               </div>
 
               {data.pagination.totalPages > 1 && (
-                <nav aria-label="Pagination" className="mt-12 flex items-center justify-center gap-3">
-                  {data.pagination.page > 1 ? (
-                    <Link href={pageLink(data.pagination.page - 1)} className="btn btn-outline btn-sm">
-                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7" /></svg>
-                      Previous
-                    </Link>
-                  ) : (
-                    <span className="btn btn-outline btn-sm pointer-events-none opacity-40">Previous</span>
-                  )}
-                  <span className="px-2 text-[12px] text-ink-muted">
-                    Page {data.pagination.page} of {data.pagination.totalPages}
-                  </span>
-                  {data.pagination.page < data.pagination.totalPages ? (
-                    <Link href={pageLink(data.pagination.page + 1)} className="btn btn-primary btn-sm">
-                      Next
-                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7" /></svg>
-                    </Link>
-                  ) : (
-                    <span className="btn btn-primary btn-sm pointer-events-none opacity-40">Next</span>
-                  )}
+                <nav aria-label="Pagination" className="mt-12 flex flex-wrap items-center justify-center gap-2">
+                  {(() => {
+                    const current = data.pagination.page;
+                    const total = data.pagination.totalPages;
+                    const slots: Array<number | null> = [];
+                    const set = new Set<number>();
+                    set.add(1);
+                    set.add(total);
+                    for (let p = current - 1; p <= current + 1; p++) {
+                      if (p >= 1 && p <= total) set.add(p);
+                    }
+                    const sorted = [...set].sort((a, b) => a - b);
+                    for (let i = 0; i < sorted.length; i++) {
+                      if (i > 0 && sorted[i] - sorted[i - 1] > 1) slots.push(null);
+                      slots.push(sorted[i]);
+                    }
+                    return slots.map((slot, idx) =>
+                      slot === null ? (
+                        <span key={`e-${idx}`} className="px-1 text-[12px] text-ink-muted">…</span>
+                      ) : slot === current ? (
+                        <span key={slot} className="btn btn-primary btn-sm" aria-current="page">{slot}</span>
+                      ) : (
+                        <Link key={slot} href={pageLink(slot)} className="btn btn-outline btn-sm">{slot}</Link>
+                      ),
+                    );
+                  })()}
                 </nav>
               )}
             </>

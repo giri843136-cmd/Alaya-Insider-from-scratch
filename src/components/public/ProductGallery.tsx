@@ -1,0 +1,258 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+/**
+ * The PDP media block, 2026 editorial pass: one large frame, a numbered thumb
+ * rail, no arrows. Images are the row's own listing art (never generated) and
+ * the frame is white on purpose — Amazon-style product shots are already
+ * cut out, so `object-contain` keeps every edge the owner shipped.
+ *
+ * With a single image the rail disappears and the block degrades to exactly
+ * what it was: one framed photograph. With two or more, the frame opens a
+ * keyboard-complete dialog (Escape/arrows/Home/End, trapped focus, scroll
+ * lock) and the first image stays in the server-rendered markup so the PDP's
+ * affiliate byte tests still find it without JS.
+ */
+export default function ProductGallery({
+  images,
+  alt,
+  badge,
+}: {
+  images: string[];
+  alt: string;
+  badge?: React.ReactNode;
+}) {
+  // Main caps the rail at six; the counter speaks about the same list.
+  const list = images.filter(Boolean).slice(0, 6);
+  const [active, setActive] = useState(0);
+  const [open, setOpen] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+
+  const multi = list.length > 1;
+  const safeActive = Math.min(active, Math.max(list.length - 1, 0));
+  const current = list[safeActive] || '';
+
+  const show = useCallback(
+    (index: number) => {
+      if (list.length === 0) return;
+      setActive(((index % list.length) + list.length) % list.length);
+    },
+    [list.length],
+  );
+
+  // Lightbox lifecycle: scroll lock (padded by the scrollbar so the page does
+  // not shift), initial focus on the close button, key handling and a focus
+  // trap. Restoring the opener's focus on close is part of the contract.
+  useEffect(() => {
+    if (!open) return;
+    const body = document.body;
+    const previousOverflow = body.style.overflow;
+    const previousPaddingRight = body.style.paddingRight;
+    const scrollbar = window.innerWidth - document.documentElement.clientWidth;
+    const triggerNode = triggerRef.current;
+
+    body.style.overflow = 'hidden';
+    if (scrollbar > 0) body.style.paddingRight = `${scrollbar}px`;
+    closeRef.current?.focus();
+
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setOpen(false);
+        return;
+      }
+      if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        show(safeActive + 1);
+        return;
+      }
+      if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        show(safeActive - 1);
+        return;
+      }
+      if (event.key === 'Home') {
+        event.preventDefault();
+        show(0);
+        return;
+      }
+      if (event.key === 'End') {
+        event.preventDefault();
+        show(list.length - 1);
+        return;
+      }
+      if (event.key === 'Tab' && dialogRef.current) {
+        const focusable = Array.from(
+          dialogRef.current.querySelectorAll<HTMLElement>('button, [href], [tabindex]:not([tabindex="-1"])'),
+        ).filter((el) => !el.hasAttribute('disabled'));
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    };
+
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      body.style.overflow = previousOverflow;
+      body.style.paddingRight = previousPaddingRight;
+      triggerNode?.focus();
+    };
+  }, [open, safeActive, show, list.length]);
+
+  // The buy bar listens for this instead of sharing state with the gallery.
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent('pdp:lightbox', { detail: { open } }));
+  }, [open]);
+
+  return (
+    <div data-gallery>
+      <div className="group relative overflow-hidden rounded-[28px] border border-line bg-white">
+        {current ? (
+          <div className="aspect-square w-full p-4 sm:p-6">
+            {multi ? (
+              <button
+                ref={triggerRef}
+                type="button"
+                onClick={() => setOpen(true)}
+                aria-label={`Open image ${safeActive + 1} of ${list.length} for ${alt}`}
+                className="block h-full w-full cursor-zoom-in"
+              >
+                <img
+                  key={current}
+                  src={current}
+                  alt={alt}
+                  decoding="async"
+                  fetchPriority="high"
+                  className="h-full w-full object-contain motion-safe:transition-transform motion-safe:duration-700 ease-out-expo group-hover:scale-[1.02] motion-reduce:transform-none"
+                />
+              </button>
+            ) : (
+              <img
+                src={current}
+                alt={alt}
+                decoding="async"
+                fetchPriority="high"
+                className="h-full w-full object-contain motion-safe:transition-transform motion-safe:duration-700 ease-out-expo group-hover:scale-[1.02] motion-reduce:transform-none"
+              />
+            )}
+          </div>
+        ) : (
+          <div className="flex aspect-square w-full items-center justify-center text-line-strong">
+            <svg className="h-20 w-20" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
+          </div>
+        )}
+        {badge}
+        {multi && (
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            aria-label="Zoom image"
+            className="absolute bottom-3 right-3 flex h-9 w-9 items-center justify-center rounded-full border border-white/70 bg-white/90 text-accent shadow-hair backdrop-blur transition hover:bg-white focus-visible:outline-offset-2"
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <path d="M20 20l-3.5-3.5M11 8v6M8 11h6" />
+            </svg>
+          </button>
+        )}
+      </div>
+
+      {multi && (
+        <ul className="mt-3 flex gap-2.5" aria-label="Product images">
+          {list.map((src, i) => (
+            <li key={`${src}-${i}`}>
+              <button
+                ref={i === safeActive ? triggerRef : undefined}
+                type="button"
+                onClick={() => setActive(i)}
+                onDoubleClick={() => setOpen(true)}
+                aria-label={`Show image ${i + 1} of ${list.length}`}
+                aria-current={i === safeActive ? 'true' : undefined}
+                className={`block h-16 w-16 overflow-hidden rounded-[14px] border bg-white p-1 transition-colors ${
+                  i === safeActive ? 'border-accent' : 'border-line hover:border-line-strong'
+                }`}
+              >
+                <img src={src} alt="" width={72} height={72} loading="lazy" decoding="async" className="h-full w-full object-contain" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {open && current && (
+        <div
+          ref={dialogRef}
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${alt} — image ${safeActive + 1} of ${list.length}`}
+          className="fixed inset-0 z-[90] flex items-center justify-center bg-ink/80 backdrop-blur"
+        >
+          <div
+            aria-hidden="true"
+            onClick={() => setOpen(false)}
+            className="absolute inset-0 h-full w-full cursor-default"
+          />
+          {/* First focusable element in the dialog, by contract. */}
+          <button
+            ref={closeRef}
+            type="button"
+            onClick={() => setOpen(false)}
+            aria-label="Close image viewer"
+            className="absolute right-4 top-4 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden="true">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+
+          <div className="relative mx-4 max-h-[86vh] w-full max-w-5xl">
+            <img
+              key={current}
+              src={current}
+              alt={alt}
+              decoding="async"
+              className="mx-auto max-h-[78vh] w-auto max-w-full rounded-[16px] object-contain"
+            />
+            <p className="mt-3 text-center text-[12px] text-white/80" aria-live="polite">
+              {safeActive + 1} / {list.length}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => show(safeActive - 1)}
+            aria-label="Previous image"
+            className="absolute left-3 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20 sm:left-6"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden="true">
+              <path d="M15 5l-7 7 7 7" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            onClick={() => show(safeActive + 1)}
+            aria-label="Next image"
+            className="absolute right-3 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20 sm:right-6"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden="true">
+              <path d="M9 5l7 7-7 7" />
+            </svg>
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

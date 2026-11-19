@@ -1,70 +1,69 @@
-# Import mapping guide — the AE tree (2026-09-29, UNIT AG)
+# Import mapping guide — the AS-1 master plan (updated 2026-11-19)
 
 Every CSV row's `category` cell must name an EXISTING category. Unknown
 categories are REFUSED at import (never auto-created) — the P4 owner ruling.
-This guide maps product classes to the categories that exist on the site
-today, including the furniture-rows rule the import guide was missing.
+The live tree is the owner's 451-node master plan (`seeds/alaya-taxonomy-v1.csv`,
+loaded by `applyCategoryTaxonomy`): 15 departments, their children, and the
+parked legacy rows that are never routed.
 
-## THE FURNITURE-ROWS NOTE (the one the guide was missing)
+## Departments (the main tier)
 
-Furniture ASINs/rows classify under the **Furniture main** —
-`category` cell = `Furniture` (resolves as `/category/furniture`).
-There is deliberately NO "Furniture & Form" subcategory: the owner retired the
-proposed grid sub at AE (Ruling 1 — "The sub dies; the main stands"), so
-furniture is a TOP-LEVEL main with its own URL equity and every furniture row
-resolves to exactly one home: the main.
+`Electronics & Computing` · `Appliances & Climate` · `Fashion & Apparel` ·
+`Beauty & Personal Care` · `Health & Wellness` · `Home, Furniture & Kitchen` ·
+`Toys & Games` · `Sports & Outdoors` · `Automotive & Mobility` ·
+`Arts, Crafts & Sewing` · `Tools, Home Improvement & Industrial` ·
+`Garden, Patio & Outdoor Living` · `Luggage & Travel` ·
+`Collectibles, Art & Handmade` · `Party, Seasonal & Gifts`.
 
-## The 14 Home & Kitchen grid subs (UNIT AE)
+## THE FURNITURE-ROWS NOTE (re-pinned to AS-1)
 
-Each sub below exists under Home & Kitchen with the image
-`/images/categories/<slug>.jpg` and provenance `owner-generated`.
+Furniture is **not a department of its own** any more. AS-1 parks the legacy
+`Furniture` main (it is never resurrected on a fresh host) and the master plan
+carries the class as a child of Home:
+
+- every furniture row's `category` cell is **`Home & Décor`** (`home-decor`) or
+  **`Furniture by Room`** (`furniture-by-room`) — one home per row, never a new
+  top-level category;
+- writing `Furniture` in the cell now REFUSES (unknown category), which is the
+  honest outcome: the guide must not name rows the site cannot serve.
+
+## Home & Kitchen — the live children
 
 | Category cell (exact) | slug | Takes these product classes |
 |---|---|---|
-| Little Rooms | `little-rooms` | space-saving furniture, compact storage, foldable pieces |
+| Home & Décor | `home-decor` | vases, candles, throws, mirrors, prints, frames |
+| Furniture by Room | `furniture-by-room` | living-room, bedroom and small-space furniture |
+| Dreamland Essentials | `dreamland-essentials` | bedding, pillows, mattress protectors |
 | The Kitchen Table | `the-kitchen-table` | dinnerware, serveware, cutlery, table linens |
-| Dreamland Essentials | `dreamland-essentials` | bedding |
-| Bath Rituals | `bath-rituals` | towels, bath storage |
-| Décor & Styling | `decor-styling` | vases, candles, throws |
-| Wall Art | `wall-art` | prints, frames, mirrors |
-| Light & Ventilation | `light-ventilation` | lamps, night lights, fans |
-| Festive Décor | `festive-decor` | fairy lights, torans, seasonal decor |
-| Party Essentials | `party-essentials` | disposable serveware, balloons |
-| Air & Climate | `air-climate` | humidifiers, dehumidifiers, purifiers, diffusers |
-| Fabric Care | `fabric-care` | steamers, lint removers, hangers, drying racks |
-| Floor Care | `floor-care` | mops, brooms, doormats |
+| Bath Rituals | `bath-rituals` | towels, bath storage, spa accessories |
 | Organised Living | `organised-living` | drawer dividers, shelf risers, baskets, label makers |
-| The Cleaning Cupboard | `the-cleaning-cupboard` | brushes, sprays, gloves, sponges, refills |
+| Home Care & Cleaning | `home-care-cleaning` | mops, brooms, doormats, brushes, sprays, gloves |
+| Light & Ventilation | `light-ventilation` | lamps, night lights, fans, humidifiers, purifiers |
+
+Every one of these rows carries its reviewed art and `image_source =
+owner-generated`; none is created by an importer.
 
 ## How the `category` cell resolves (and the ampersand caveat)
 
 The importer matches the cell against a category's **exact name OR its
 slugified form**. Two rules follow, pinned by the AG suite:
 
-- **Ampersand names resolve ONLY by their exact Name.** slugify turns "&"
-  into "and", so `Décor & Styling` slugifies to `decor-and-styling` (never
-  `decor-styling`) and `Home & Kitchen` to `home-and-kitchen`. For those rows,
-  write the exact Name in the cell — e.g. `Décor & Styling`, `Festive Décor`
-  (note the accents), `Air & Climate`.
-- **Plain names work either way.** `Little Rooms`, `Wall Art`, `Floor Care`,
-  `Organised Living`, `The Cleaning Cupboard`, `Dreamland Essentials`,
-  `Bath Rituals`, `Party Essentials` and `Furniture` resolve by Name or by
-  their slug (`little-rooms`, `wall-art`, …).
-
-## Other mains (unchanged)
-
-`Beauty`, `Luxury Beauty`, `Baby`, `Electronics`, `Home Appliances`,
-`Jewelry`, `Shoes`, `Handbags`, `Watches`, `Clothing`,
-`Sports, Fitness & Outdoors`, `Luggage & Bags`, `Lawn & Garden`, and
-`Home & Kitchen` (ampersand rule above).
+- **Ampersand names resolve ONLY by their exact Name.** slugify turns "&" into
+  "and", so `Home & Décor` slugifies to `home-and-decor` (never `home-decor`)
+  and `Home, Furniture & Kitchen` never slugifies back to `home-kitchen`. For
+  those rows write the exact Name — e.g. `Home & Décor`,
+  `Home Care & Cleaning`, `Light & Ventilation`.
+- **Plain names work either way.** `Furniture by Room`, `Dreamland Essentials`,
+  `The Kitchen Table`, `Bath Rituals`, `Organised Living` resolve by Name or by
+  their slug (`furniture-by-room`, `dreamland-essentials`, …).
 
 ## Tie-breaks (one home per product)
 
-- Garment fabric care tools → `Fabric Care`; surfaces → `Floor Care` or
-  `The Cleaning Cupboard` (mops/doormats = Floor Care; brushes/sprays = The
-  Cleaning Cupboard).
-- Clothing storage → `Organised Living`, UNLESS the item is garment-care
-  (steamers/lint removers) → `Fabric Care`.
+- Garment-care tools (steamers, lint removers) → `Fabric Care`; surface care
+  (mops, doormats) → `Home Care & Cleaning`; cleaning supplies (brushes,
+  sprays, gloves) → `Home Care & Cleaning`.
+- Clothing storage → `Organised Living`, UNLESS the item is garment-care →
+  `Fabric Care`.
 - A row that could sit in two subs gets ONE home — the importer refuses to
   create a second category and the guide (not the CSV) decides which.
 

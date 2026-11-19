@@ -57,7 +57,7 @@ export default async function JournalPage(props: Props) {
       )}
 
       {articles.length === 0 ? (
-        <div className="rounded-[24px] border border-line bg-paper px-6 py-20 text-center">
+        <div className="rounded-[28px] border border-line bg-paper px-6 py-20 text-center">
           <p className="font-display text-xl text-accent">No guides here yet</p>
           <p className="mt-2 text-sm text-ink-muted">
             {activeCategory ? 'Nothing published in this topic so far — try another topic.' : 'Check back soon for the first guides.'}
@@ -70,7 +70,7 @@ export default async function JournalPage(props: Props) {
             <Link key={a.id} href={`/journal/${a.slug}`} className="group block">
               <div className="media-zoom aspect-[16/10] overflow-hidden rounded-[18px] bg-ivory">
                 {a.featured_image && (
-                  <img src={a.featured_image} alt={a.title} className="h-full w-full object-cover" loading="lazy" />
+                  <img src={a.featured_image} alt={a.title} width={800} height={500} className="h-full w-full object-cover" loading="lazy" decoding="async" />
                 )}
               </div>
               <div className="mt-4 flex items-center gap-2">

@@ -5,7 +5,9 @@ import { canonicalMeta, ogMeta, stripTitleClaims, hasJudgmentBasis, hasComparati
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
+import ProductGallery from '@/components/public/ProductGallery';
 import ProductCard from '@/components/public/ProductCard';
+import MobileBuyBar from '@/components/public/MobileBuyBar';
 import NewsletterBox from '@/components/public/NewsletterBox';
 import ProductCTA from './ProductCTA';
 import PaidLinkTag from '@/components/public/PaidLinkTag';
@@ -143,6 +145,24 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       ? [['Where to buy', String(product.marketplace)] as [string, string]] : []),
   ];
 
+  // Defensive: gallery_images arrives as an array in fresh rows and as a JSON
+  // string (occasionally double-encoded) in imported ones.
+  const galleryImages = (() => {
+    const raw: any = (product as any).gallery_images;
+    let arr: string[] = [];
+    if (Array.isArray(raw)) arr = raw.filter((x) => typeof x === 'string');
+    else if (typeof raw === 'string' && raw.trim()) {
+      try {
+        const once = JSON.parse(raw);
+        const twice = typeof once === 'string' ? JSON.parse(once) : once;
+        if (Array.isArray(twice)) arr = twice.filter((x) => typeof x === 'string');
+      } catch {
+        arr = [];
+      }
+    }
+    return [product.primary_image, ...arr].filter(Boolean) as string[];
+  })();
+
   return (
     <div className="container-page py-6 sm:py-10">
       <Breadcrumbs items={[
@@ -154,27 +174,17 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       <div className="grid grid-cols-1 gap-10 lg:grid-cols-[1.02fr_0.98fr] lg:gap-14">
         {/* Media — sticky while the details scroll on desktop. */}
         <div className="lg:sticky lg:top-[96px] lg:self-start">
-          <div className="group relative overflow-hidden rounded-[26px] border border-line bg-ivory">
-            {product.primary_image ? (
-              <div className="aspect-[16/11]">
-                <img
-                  src={product.primary_image}
-                  alt={product.image_alt || product.name}
-                  className="h-full w-full object-cover transition-transform duration-700 ease-out-expo group-hover:scale-[1.03]"
-                />
-              </div>
-            ) : (
-              <div className="flex aspect-[16/11] w-full items-center justify-center text-line-strong">
-                <svg className="h-20 w-20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
-              </div>
-            )}
-            {product.is_editors_pick && (
-              <span className="absolute left-4 top-4 rounded-full bg-white/90 px-3 py-1.5 text-[9.5px] font-semibold uppercase tracking-[0.12em] text-accent backdrop-blur">Editor&apos;s Pick</span>
-            )}
-            {!product.is_editors_pick && product.is_trending && (
-              <span className="absolute left-4 top-4 rounded-full bg-white/90 px-3 py-1.5 text-[9.5px] font-semibold uppercase tracking-[0.12em] text-accent backdrop-blur">Trending</span>
-            )}
-          </div>
+          <ProductGallery
+            images={galleryImages}
+            alt={product.image_alt || product.name}
+            badge={
+              product.is_editors_pick ? (
+                <span className="absolute left-4 top-4 rounded-full bg-white/90 px-3 py-1.5 text-[9.5px] font-semibold uppercase tracking-[0.12em] text-accent backdrop-blur">Editor&apos;s Pick</span>
+              ) : product.is_trending ? (
+                <span className="absolute left-4 top-4 rounded-full bg-white/90 px-3 py-1.5 text-[9.5px] font-semibold uppercase tracking-[0.12em] text-accent backdrop-blur">Trending</span>
+              ) : null
+            }
+          />
           <p className="mt-3 text-center text-[11px] text-ink-muted/60">
             Listing images and availability are shown on Amazon, where the product is sold.
           </p>
@@ -206,7 +216,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           )}
 
           {safeDescription.whyWeRecommend && (
-            <div className="mt-6 rounded-[16px] border border-line/80 bg-paper p-5">
+            <div className="mt-6 rounded-[18px] border border-line/80 bg-paper p-5">
               <h2 className="text-[10px] font-semibold uppercase tracking-[0.16em] text-warm">Why we recommend it</h2>
               <p className="mt-2 text-[13.5px] leading-relaxed text-ink-muted">{safeDescription.whyWeRecommend}</p>
             </div>
@@ -237,7 +247,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               the raw DB row (current_price, rating, review_count, …) must never
               be serialized into the RSC flight payload (TASK 4). */}
           {isAvailable && (
-            <div className="mt-8 overflow-hidden rounded-[20px] border border-line bg-white">
+            <div id="buy" className="mt-8 scroll-mt-24 overflow-hidden rounded-[18px] border border-line bg-white">
               <div className="p-4 sm:p-5">
                 <ProductCTA product={{
                   id: product.id,
@@ -277,7 +287,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       {(product.pros.length > 0 || product.cons.length > 0) && (
         <div className="mt-14 grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-6">
           {product.pros.length > 0 && (
-            <div className="rounded-[20px] border border-sage/15 bg-sage/[0.04] p-6 sm:p-7">
+            <div className="rounded-[18px] border border-sage/15 bg-sage/[0.04] p-6 sm:p-7">
               <h3 className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-sage">
                 <span aria-hidden="true" className="flex h-6 w-6 items-center justify-center rounded-full bg-sage/10">
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5" /></svg>
@@ -294,7 +304,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             </div>
           )}
           {product.cons.length > 0 && (
-            <div className="rounded-[20px] border border-red-100 bg-red-50/40 p-6 sm:p-7">
+            <div className="rounded-[18px] border border-red-100 bg-red-50/40 p-6 sm:p-7">
               <h3 className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-red-700/70">
                 <span aria-hidden="true" className="flex h-6 w-6 items-center justify-center rounded-full bg-red-100/60 text-red-500">
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round"><path d="M12 8v5M12 17h.01" /></svg>
@@ -317,10 +327,13 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       {detailRows.length > 0 && (
         <section className="mt-14 max-w-narrow">
           <h2 className="text-h2 text-accent">At a glance</h2>
-          <dl className="mt-5 divide-y divide-line rounded-[20px] border border-line bg-white">
-            {detailRows.map(([key, value]) => (
+          <dl className="mt-5 divide-y divide-line rounded-[18px] border border-line bg-white">
+            {detailRows.map(([key, value], i) => (
               <div key={key} className="grid grid-cols-1 gap-1 px-5 py-3.5 sm:grid-cols-[180px_1fr] sm:gap-4">
-                <dt className="text-[11px] uppercase tracking-[0.1em] text-ink-muted/70">{key}</dt>
+                <dt className="flex items-baseline gap-2 text-[11px] uppercase tracking-[0.1em] text-ink-muted/70">
+                  <span aria-hidden="true" className="tabular-nums text-warm/60">{String(i + 1).padStart(2, '0')}</span>
+                  {key}
+                </dt>
                 <dd className="text-[13.5px] text-ink">{value}</dd>
               </div>
             ))}
@@ -329,7 +342,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       )}
 
       {product.buying_advice && (
-        <section className="mt-14 max-w-narrow rounded-[20px] bg-ivory p-6 sm:p-8">
+        <section className="mt-14 max-w-narrow rounded-[18px] bg-ivory p-6 sm:p-8">
           <h2 className="text-h2 text-accent">Buying advice</h2>
           <p className="mt-3 text-[14px] leading-relaxed text-ink-muted">{product.buying_advice}</p>
         </section>
@@ -354,7 +367,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       )}
 
       {disclosure && (
-        <div className="mt-12 rounded-[16px] border border-line/70 bg-paper p-5">
+        <div className="mt-12 rounded-[18px] border border-line/70 bg-paper p-5">
           <p className="text-[12px] leading-relaxed text-ink-muted/80">{disclosure}</p>
         </div>
       )}
@@ -363,6 +376,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         <NewsletterBox source="product_page" compact />
       </div>
 
+      <MobileBuyBar product={{ slug: product.slug, name: product.name, brand: product.brand_name, image: product.primary_image }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(buildProductSchema(product)) }} />
     </div>
   );

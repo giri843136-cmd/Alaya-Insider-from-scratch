@@ -97,11 +97,11 @@ export default function AdminAnalytics() {
         </div>
       </div>
 
-      {/* TASK 18 — "What's earning" (last 30 days): the decision-support panel.
+      {/* TASK 18 — "What&apos;s earning" (last 30 days): the decision-support panel.
           Answers, in order: which product earns (store split), which page
           earns, which hour (UTC) earns, which device earns. Store split lives
           inside the product rows and the by-store totals below. */}
-      <h2 className="text-lg font-semibold text-gray-800 mt-10 mb-4">What's earning <span className="text-xs font-normal text-gray-400">(last 30 days, UTC)</span></h2>
+      <h2 className="text-lg font-semibold text-gray-800 mt-10 mb-4">{`What's earning`} <span className="text-xs font-normal text-gray-400">(last 30 days, UTC)</span></h2>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white rounded-lg border border-gray-100 p-5">
           <h3 className="text-sm font-semibold text-gray-700 mb-4">Top earning products</h3>

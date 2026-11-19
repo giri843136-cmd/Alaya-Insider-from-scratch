@@ -239,7 +239,7 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
           verbatim badge. A row with no art keeps the quiet label-only
           shape. The measure is the same predicate: hasLiveProduct. */}
       {subcategories.length > 0 && (
-        <div className="mb-12">
+        <div className="mb-4">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5">
             {subcategories.map((sub: any) => {
               const empty = !hasLiveProduct(sub.slug);
@@ -247,18 +247,18 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
               <Link
                 key={sub.id}
                 href={`${subUrlPrefix}/${sub.slug}`}
-                className="group block overflow-hidden rounded-[16px] border border-line bg-white transition-all duration-500 ease-out-expo hover:-translate-y-1 hover:border-line-strong hover:shadow-card"
+                className="group block overflow-hidden rounded-[18px] border border-line bg-white transition-all duration-500 ease-out-expo hover:-translate-y-1 hover:border-line-strong hover:shadow-card"
                 data-state={empty ? 'empty' : 'populated'}
               >
                 {sub.image ? (
                   <div className="media-zoom aspect-[4/3] bg-ivory">
-                    <img src={sub.image} alt={sub.name} className="h-full w-full object-cover" loading="lazy" />
+                    <img src={sub.image} alt={sub.name} width={400} height={300} className="h-full w-full object-cover" loading="lazy" decoding="async" />
                   </div>
                 ) : null}
                 <div className="p-3.5">
                   <h3 className="text-[13px] font-medium text-ink transition-colors group-hover:text-accent">{sub.name}</h3>
                   {empty ? (
-                    <p className="mt-1 text-[10.5px] uppercase tracking-[0.08em] text-ink-muted/60">Coming soon</p>
+                    <p className="mt-0.5 text-[10.5px] uppercase tracking-[0.08em] text-ink-muted/60">Coming soon</p>
                   ) : (
                     sub.description && <p className="mt-1 line-clamp-1 text-[11px] text-ink-muted">{sub.description}</p>
                   )}
@@ -272,7 +272,7 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
 
       {/* Products */}
       {products.length === 0 ? (
-        <div className="rounded-[24px] border border-line bg-paper px-6 py-20 text-center">
+        <div className="rounded-[28px] border border-line bg-paper px-6 py-20 text-center">
           <span aria-hidden="true" className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-line bg-white text-ink-muted">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round">
               <path d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />

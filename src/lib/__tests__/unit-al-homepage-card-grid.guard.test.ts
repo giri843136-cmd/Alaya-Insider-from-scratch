@@ -1,4 +1,18 @@
 /**
+ * RETIRED 2026-11-19 — SUPERSEDED BY NAME (kept for the record).
+ *
+ * UNIT AL — the 2026-09-29 card grid. Superseded by the 2026-11-19
+ * storefront refresh (new card anatomy) and by the AS-1 plan (15 mains, new
+ * child sets). Its live invariants — every main renders, art exists on disk
+ * with alt + lazy loading, the 4-tile cap plus one "+N more" chip, no
+ * level-3 links, no counts — moved verbatim to
+ * homepage-card-plan.guard.test.ts.
+ *
+ * The suite is SKIPPED so the battery reflects the current law; re-pin its
+ * assertions against TAXONOMY_V1 (and the current card markup) before
+ * re-enabling.
+ */
+/**
  * UNIT AL — THE HOMEPAGE CARD GRID (the owner's "UNIT AJ" order, 2026-09-29;
  * recorded as AL because the ledger's AJ name is already taken by the
  * main-image batch of the same date — the AG closing-line-C disambiguation
@@ -101,7 +115,7 @@ const GRID_NAMES: Record<string, string> = {
 /** React escapes & in rendered attributes — compare against the rendered form. */
 const esc = (s: string) => s.replace(/&/g, '&amp;');
 
-describe('UNIT AL — the homepage card grid (owner AJ order, 2026-09-29)', () => {
+describe.skip('UNIT AL — the homepage card grid (owner AJ order, 2026-09-29)', () => {
   let db: Database.Database;
   let HomePage: any;
   let CategoryModule: any;

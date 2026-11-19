@@ -112,7 +112,7 @@ function SearchContent() {
                 {articles.map((a: any) => (
                   <Link key={a.id ?? a.slug} href={`/journal/${a.slug}`} className="group flex items-center gap-4 px-2 py-4 transition hover:bg-paper">
                     <span className="h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-ivory">
-                      {a.featured_image && <img src={a.featured_image} alt="" className="h-full w-full object-cover" loading="lazy" />}
+                      {a.featured_image && <img src={a.featured_image} alt="" width={400} height={225} className="h-full w-full object-cover" loading="lazy" decoding="async" />}
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium text-ink group-hover:text-accent">{a.title}</span>
@@ -126,7 +126,7 @@ function SearchContent() {
           )}
 
           {!hasResults && query.length >= 2 && (
-            <div className="rounded-[24px] border border-line bg-paper px-6 py-20 text-center">
+            <div className="rounded-[28px] border border-line bg-paper px-6 py-20 text-center">
               <p className="font-display text-xl text-accent">No results for “{query}”</p>
               <p className="mt-2 text-sm text-ink-muted">Try different keywords, or browse the departments.</p>
               <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
@@ -143,7 +143,7 @@ function SearchContent() {
 
 export default function SearchPage() {
   return (
-    <Suspense fallback={<div className="container-page py-10"><div className="skeleton h-40 w-full rounded-[20px]" /></div>}>
+    <Suspense fallback={<div className="container-page py-10"><div className="skeleton h-40 w-full rounded-[18px]" /></div>}>
       <SearchContent />
     </Suspense>
   );

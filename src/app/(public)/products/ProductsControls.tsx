@@ -267,8 +267,7 @@ export function MobileFilters({ categories, brands, current }: { categories: any
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden="true">
           <path d="M4 6h16M7 12h10M10 18h4" />
         </svg>
-        Filters
-        {count > 0 && <span className="flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-accent px-1 text-[10px] text-white">{count}</span>}
+        Filters{count > 0 ? ` · ${count}` : ''}
       </button>
 
       {open && (

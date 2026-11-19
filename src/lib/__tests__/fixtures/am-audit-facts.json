@@ -1,0 +1,242 @@
+{
+  "/images/categories/fashion.jpg": {
+    "bytes": 191545,
+    "dims": "768x1408",
+    "sha256": "a333b13d062a3a69c12934b7b496b8c4ddfd0fc71b22f611caf8227f9b91a0e3"
+  },
+  "/images/categories/home.jpg": {
+    "bytes": 211018,
+    "dims": "768x1408",
+    "sha256": "1b443e95850366f54da290a7d569eb7cba8bc5d50de4be775dbc959f841995f3"
+  },
+  "/images/categories/beauty.jpg": {
+    "bytes": 133356,
+    "dims": "941x1672",
+    "sha256": "a73452627eb827081d75dfb264245531bf51c427e1643af0a562ce24a8c8ca4f"
+  },
+  "/images/categories/electronics.jpg": {
+    "bytes": 118107,
+    "dims": "941x1672",
+    "sha256": "668686db59ae96fcbe0461b116852c2c03016d8d3d63c28c944cf86973b08d2b"
+  },
+  "/images/categories/travel.jpg": {
+    "bytes": 187805,
+    "dims": "768x1408",
+    "sha256": "a31b25a73e7fa0b3f6e20aa8a8ade994ee8127883418c64d0b660ad30933ef9b"
+  },
+  "/images/categories/lifestyle.jpg": {
+    "bytes": 125691,
+    "dims": "768x1408",
+    "sha256": "4c100872f8946ee47bbbebf6df3c0431a2aa365f3faee47911d3da00efd67668"
+  },
+  "/images/categories/dresses.jpg": {
+    "bytes": 92037,
+    "dims": "768x1408",
+    "sha256": "bf3b7e00f0423d2357d05ad97580b6e0bccf5af6720b6ce3ec250e2cf1470f7e"
+  },
+  "/images/categories/tops.jpg": {
+    "bytes": 165232,
+    "dims": "768x1408",
+    "sha256": "552aad3801bbe906bc0804170fe1c911cf9b8656fdb7684dc57f59b848095e1e"
+  },
+  "/images/categories/co-ords.jpg": {
+    "bytes": 173143,
+    "dims": "768x1408",
+    "sha256": "cb1c0a80d087a3f302011b15bacac3a708b39811fc946cffc22dcceb865e1f2c"
+  },
+  "/images/categories/workwear.jpg": {
+    "bytes": 111323,
+    "dims": "768x1408",
+    "sha256": "328efd81a9f806927886626a0c1ea8815bbbe9cf0ce100c6a6bab0e6cfdd6128"
+  },
+  "/images/categories/shoes.jpg": {
+    "bytes": 217570,
+    "dims": "941x1672",
+    "sha256": "33db18fff10a14347e456afdf5201b14a4a720a56c70a6c1e572375437ca3577"
+  },
+  "/images/categories/bags.jpg": {
+    "bytes": 79761,
+    "dims": "768x1408",
+    "sha256": "db538fd692bec708305285cace7bc374880147dc923be37280585586d263e215"
+  },
+  "/images/categories/accessories.jpg": {
+    "bytes": 278113,
+    "dims": "768x1408",
+    "sha256": "7282331f4e4efca03a9c810d9cd2f6bf70f84d5f6051f355bdf2cfd2bb368029"
+  },
+  "/images/categories/living-room.jpg": {
+    "bytes": 219088,
+    "dims": "768x1408",
+    "sha256": "5d767cff76935418513974decc6f45d1ad930f00131b823e73eb73f86062d766"
+  },
+  "/images/categories/bedroom.jpg": {
+    "bytes": 151843,
+    "dims": "768x1376",
+    "sha256": "3f048d6a7f936e8872419624c8356bca4c91a44df7c4ec5298aa17b27b775b1b"
+  },
+  "/images/categories/kitchen.jpg": {
+    "bytes": 142667,
+    "dims": "768x1408",
+    "sha256": "cef860efdd9e32edf12fe8074455204a9f60f81f108dff5493a712d5aaef5613"
+  },
+  "/images/categories/decor.jpg": {
+    "bytes": 126951,
+    "dims": "768x1408",
+    "sha256": "83f3863e38e6fe0859b695944531f8bbba469f7b18ce8e354ef8bd6e4d7fbb65"
+  },
+  "/images/categories/lighting.jpg": {
+    "bytes": 125410,
+    "dims": "768x1408",
+    "sha256": "245ab2c95db5ef2697391dd54d586a3273c2251afd82b352c440a0fda238ad91"
+  },
+  "/images/categories/organization.jpg": {
+    "bytes": 211469,
+    "dims": "768x1408",
+    "sha256": "206598b2f9bec9073156c7cc6c5d7aa3cdb1fa36e1dfd690c9dad4f584bdfba5"
+  },
+  "/images/categories/furniture.jpg": {
+    "bytes": 237055,
+    "dims": "941x1672",
+    "sha256": "ee64dfa2334bd5c9f5530b25f37a788bbd97f51745808d50b01756e6942225f4"
+  },
+  "/images/categories/skincare.jpg": {
+    "bytes": 54852,
+    "dims": "750x500",
+    "sha256": "4c4d311ac167b58cd31d5c61b79a131378a1b7f92de347e54b5e2032b7c889c4"
+  },
+  "/images/categories/makeup.jpg": {
+    "bytes": 6581,
+    "dims": "105x140",
+    "sha256": "5a93a4b2a298bfb916e6dd8e5e4f538d381031c049b7adb4599772d46d337226"
+  },
+  "/images/categories/haircare.jpg": {
+    "bytes": 4580,
+    "dims": "?",
+    "sha256": "c9fa6c88ac6dcda0c7112b5a2f0fa322c8acda997160ad9bbf7d966452ad8a4c"
+  },
+  "/images/categories/body-care.jpg": {
+    "bytes": 127596,
+    "dims": "937x750",
+    "sha256": "80fc09e8360d54a7a61519aa798f9e8b70a482b1348554aec95a6c2fea338640"
+  },
+  "/images/categories/fragrance.jpg": {
+    "bytes": 73194,
+    "dims": "1776x1184",
+    "sha256": "b74e9d887822b1b87c55b552046dbb7ac59fb9e731ebc0c14b8a4a75583888fd"
+  },
+  "/images/categories/beauty-tools.jpg": {
+    "bytes": 119821,
+    "dims": "2000x2000",
+    "sha256": "ee0e448bd47e72d8aaba539020ba494b5718fa0a43f7b3ead5deb51d25debbe1"
+  },
+  "/images/categories/beauty-wellness.jpg": {
+    "bytes": 45385,
+    "dims": "320x480",
+    "sha256": "282319d37eaea19cf47cdba3da3d1a0b19f4ed64c8f591bd29f08be242bcd03a"
+  },
+  "/images/categories/headphones.jpg": {
+    "bytes": 36509,
+    "dims": "848x564",
+    "sha256": "585ad599b2cb0c07f74174ccc496a3e46924629f95cf3232cacc913e8aa8ba73"
+  },
+  "/images/categories/smart-home.jpg": {
+    "bytes": 19581,
+    "dims": "386x500",
+    "sha256": "27bd07b31bffcba17272a2380177861320247fde9f6ccc63bcc9e2512b45ee16"
+  },
+  "/images/categories/computers.jpg": {
+    "bytes": 95136,
+    "dims": "800x800",
+    "sha256": "bf945ae771e199eadafd6b36e01de48d62b590cf01c54c8a9816db7a97427162"
+  },
+  "/images/categories/phone-accessories.jpg": {
+    "bytes": 21917,
+    "dims": "350x613",
+    "sha256": "f954fac7d82b1634594063f77b1815027f1bf0bb946dcc06896f76f0a2defc22"
+  },
+  "/images/categories/wearables.jpg": {
+    "bytes": 60473,
+    "dims": "1344x896",
+    "sha256": "58906961aa18c19a66b71b7f6b560b2c773a286083c41b749219638c88421243"
+  },
+  "/images/categories/home-tech.jpg": {
+    "bytes": 65225,
+    "dims": "438x780",
+    "sha256": "18d691340ab5815c1f4d99efe07f614a05a8fc9bfd8e4b79dfd38c201c6d95a3"
+  },
+  "/images/categories/audio.jpg": {
+    "bytes": 16636,
+    "dims": "350x642",
+    "sha256": "031db9b56badea7e5961e4e283cfb8c301e5f03c3c04364ded4dea143d0b1f87"
+  },
+  "/images/categories/luggage.jpg": {
+    "bytes": 168972,
+    "dims": "2048x1366",
+    "sha256": "0730c5ec51e4d3abd9951bd84c8aa1523cf143885b5861c577c08cce1518796b"
+  },
+  "/images/categories/carry-on.jpg": {
+    "bytes": 186651,
+    "dims": "1500x1000",
+    "sha256": "0e32f1f12cd599c28b1d6e10991d2c99c2c6576d8823bbcf27b3ee24590a4136"
+  },
+  "/images/categories/travel-bags.jpg": {
+    "bytes": 142723,
+    "dims": "716x1074",
+    "sha256": "d05d71e214295b6965ef32e1c1e57de89a036ec49e9c654f30365ef957394b58"
+  },
+  "/images/categories/travel-accessories.jpg": {
+    "bytes": 391401,
+    "dims": "1600x1600",
+    "sha256": "f5ea83834baa56ac5854dfd74d0af45f3f5dd3bbdb56bf61dcfc8659ebff6100"
+  },
+  "/images/categories/packing.jpg": {
+    "bytes": 8229,
+    "dims": "188x282",
+    "sha256": "00990c2ce62acd64db9d9da30fa796baf38954c1306c4cc9baab441edb168302"
+  },
+  "/images/categories/travel-tech.jpg": {
+    "bytes": 120690,
+    "dims": "901x1600",
+    "sha256": "25aa4c1c5ab26ebc47c697420417d5ef8071639c72f28771a67d9a4388420837"
+  },
+  "/images/categories/weekend-essentials.jpg": {
+    "bytes": 74743,
+    "dims": "771x1024",
+    "sha256": "ec88cfe7200acb3eae1e283b26e17dbda0da0de8bbed87e9527d9a89b6fe7c1d"
+  },
+  "/images/categories/lifestyle-wellness.jpg": {
+    "bytes": 35987,
+    "dims": "449x800",
+    "sha256": "e0fc6f819a06ce9c3ae9e7538d8f07d228b13b5d34cd6f5b2d2b10074a62ac19"
+  },
+  "/images/categories/fitness.jpg": {
+    "bytes": 44818,
+    "dims": "400x600",
+    "sha256": "8d376cdf5b3ebe8bc55ecd556df0932e3fb4f30d9cbe80c75f7c2372ce522c54"
+  },
+  "/images/categories/everyday-essentials.jpg": {
+    "bytes": 33059,
+    "dims": "288x550",
+    "sha256": "16673ea4e41fcba40294ecc0040532b69f65197dae9f9e807fcb78e06bcdc3fe"
+  },
+  "/images/categories/desk-office.jpg": {
+    "bytes": 19023,
+    "dims": "750x500",
+    "sha256": "46678d2d01a4d75880884feefd7ddd26b343f6e16d1cfe9f3b5f8e6b3b09ba3c"
+  },
+  "/images/categories/gifts.jpg": {
+    "bytes": 34039,
+    "dims": "533x800",
+    "sha256": "6bfc051db8413df45ab92715b1a612ca3dbade37dfb9417f3d8efd8c5e2f97cb"
+  },
+  "/images/categories/self-care.jpg": {
+    "bytes": 133825,
+    "dims": "1645x1261",
+    "sha256": "4764b989bfc3eb7b9910729e2df4125c109592e0605b3f1ab0fa0aa0f8f5854c"
+  },
+  "/images/categories/outdoor-living.jpg": {
+    "bytes": 366194,
+    "dims": "1350x900",
+    "sha256": "67d71182a85d1160486d04404047d05d4a79abb129cbd43a9fe7d28ca4fd00b7"
+  }
+}

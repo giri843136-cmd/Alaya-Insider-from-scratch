@@ -61,15 +61,23 @@ describe('UNIT N: a stale section cannot hide its age in the admin', () => {
 
   it('RENDER: the section meta renders the age and the visibility badge as real markup', async () => {
     const { SectionMeta } = await import('@/lib/admin-homepage-display');
+    // Fixtures are RELATIVE to now, never absolute: this suite previously
+    // pinned 2026-09-19 as "fresh", which silently aged into a stale row and
+    // turned the quiet-state assertion red with the calendar (time bomb).
+    const daysAgo = (n: number) => {
+      const d = new Date(Date.now() - n * 86_400_000);
+      const p = (v: number) => String(v).padStart(2, '0');
+      return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} 12:00:00`;
+    };
     const html = renderToStaticMarkup(
-      createElement(SectionMeta, { updatedAt: '2026-09-19 12:00:00', isVisible: 1, sectionKey: 'announcement' }),
+      createElement(SectionMeta, { updatedAt: daysAgo(3), isVisible: 1, sectionKey: 'announcement' }),
     );
     expect(html).toMatch(/edited \d+ days ago/); // a visible row SHOWS its age
     expect(html).toContain('text-gray-400'); // non-stale age renders quiet
     expect(html).toContain('Visible');
     // the seasonal-banner class: a months-old visible row is flagged stale:
     const stale = renderToStaticMarkup(
-      createElement(SectionMeta, { updatedAt: '2026-06-28 12:00:00', isVisible: 1, sectionKey: 'announcement' }),
+      createElement(SectionMeta, { updatedAt: daysAgo(120), isVisible: 1, sectionKey: 'announcement' }),
     );
     expect(stale).toContain('stale: review this copy');
     expect(stale).toMatch(/edited \d+ days ago/);

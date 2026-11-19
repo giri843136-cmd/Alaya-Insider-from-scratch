@@ -298,13 +298,13 @@ export default function AdminImport() {
         {budgetUnset && (
           <p className="text-xs text-red-700">
             Memory budget not configured: IMPORT_MEM_BUDGET_MIB is not set — a limit nobody has read is not a limit.
-            {' '}Set it as an hPanel environment variable (not a file), in MiB of total process RSS, <strong>below</strong> the host's actual memory limit (the container has overhead beyond this process). Apply stays locked until it is set.
+            {' '}Set it as an hPanel environment variable (not a file), in MiB of total process RSS, <strong>below</strong> the host&apos;s actual memory limit (the container has overhead beyond this process). Apply stays locked until it is set.
           </p>
         )}
         {chunkZero && (
           <p className="text-xs text-red-700">
-            No chunk fits this host budget: the serving baseline plus this catalogue's identity maps exceed IMPORT_MEM_BUDGET_MIB before the first row.
-            {' '}Raise the budget — it must stay <strong>below</strong> the host's actual memory limit (the container has overhead beyond this process) — or import from a host with a higher ceiling. Apply stays locked.
+            No chunk fits this host budget: the serving baseline plus this catalogue&apos;s identity maps exceed IMPORT_MEM_BUDGET_MIB before the first row.
+            {' '}Raise the budget — it must stay <strong>below</strong> the host&apos;s actual memory limit (the container has overhead beyond this process) — or import from a host with a higher ceiling. Apply stays locked.
           </p>
         )}
         {/* UNIT H: the owner never has to do the arithmetic. */}
@@ -323,7 +323,7 @@ export default function AdminImport() {
           </h2>
           {preview.columnMapping && (
             <p className="text-xs text-amber-700">
-              Name mapping: the file's “{preview.columnMapping.name}” column will be used as the product name
+              Name mapping: the file&apos;s “{preview.columnMapping.name}” column will be used as the product name
               {preview.columnMapping.confirmed ? ' (confirmed).' : ' — proposed from the file shape; Apply confirms it.'}
             </p>
           )}
