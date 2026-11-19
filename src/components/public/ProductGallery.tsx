@@ -180,7 +180,7 @@ export default function ProductGallery({
                 onClick={() => setActive(i)}
                 onDoubleClick={() => setOpen(true)}
                 aria-label={`Show image ${i + 1} of ${list.length}`}
-                aria-current={i === safeActive ? 'true' : undefined}
+                aria-pressed={i === safeActive}
                 className={`block h-16 w-16 overflow-hidden rounded-[14px] border bg-white p-1 transition-colors ${
                   i === safeActive ? 'border-accent' : 'border-line hover:border-line-strong'
                 }`}

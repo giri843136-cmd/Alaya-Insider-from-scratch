@@ -29,8 +29,8 @@ export default function MobileBuyBar({
     const handler = (event: Event) => {
       setLightboxOpen((event as CustomEvent<{ open?: boolean }>).detail?.open === true);
     };
-    window.addEventListener('alaya:lightbox', handler);
-    return () => window.removeEventListener('alaya:lightbox', handler);
+    window.addEventListener('pdp:lightbox', handler);
+    return () => window.removeEventListener('pdp:lightbox', handler);
   }, []);
 
   if (!visible || lightboxOpen) return null;
