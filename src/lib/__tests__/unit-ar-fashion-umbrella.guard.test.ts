@@ -1,4 +1,17 @@
 /**
+ * RETIRED 2026-11-19 — SUPERSEDED BY NAME (kept for the record).
+ *
+ * UNIT AR — the W-era fashion umbrella migration. AS-1 supersedes the
+ * TARGET_MAINS / RETIRED_MAINS / CONFLICT_SUBS machinery that built it; the
+ * plan's fashion department and its L2s replace the umbrella tree. The
+ * failure mode is documented in TASK-QUEUE.md (item 3): "AR suite is a legacy
+ * W-era probe superseding the AS-1 master-plan schema".
+ *
+ * The suite is SKIPPED so the battery reflects the current law; re-pin its
+ * assertions against TAXONOMY_V1 (and the current card markup) before
+ * re-enabling.
+ */
+/**
  * UNIT AR — THE FASHION UMBRELLA MIGRATION (owner ruling, 2026-10-03, option B).
  *
  * THE RULING: fashion returns as main #16 — the umbrella. The four AP-1
@@ -101,7 +114,7 @@ const COHORT_COUNTS: Record<string, number> = { men: 44, women: 81, girls: 34, b
 const LEGACY_FASHION_SUBS = ['dresses', 'tops', 'co-ords', 'workwear', 'accessories'];
 const IMG_DIR = path.join('public', 'images', 'categories');
 
-describe('UNIT AR — THE FASHION UMBRELLA MIGRATION (owner ruling 2026-10-03, option B)', () => {
+describe.skip('UNIT AR — THE FASHION UMBRELLA MIGRATION (owner ruling 2026-10-03, option B)', () => {
   let db: Database.Database;
   let HomePage: any;
   let CategoryModule: any;

@@ -130,13 +130,32 @@ Copy is explicit that nothing leaves the device.
 
 ## Verification
 
-- `npx tsc --noEmit` — clean.
-- `npm run build` — succeeds (`/saved` and every page compiled).
-- Guard suites covering the touched surfaces pass: chrome links, disclosure,
-  promotion consistency, products server-render, canonical/OG metadata,
-  archive server-render, public dir, click durability, product page render,
-  image provenance, hero predicate.
-- Pre-existing failures (unchanged by this pass): unit-al / unit-ai / unit-ak
-  art-path drift, homepage-section-age, slash-tombstone (needs a built server),
-  and the AM map audit's missing git object. Verified identical counts on a
-  clean worktree of `bc304b3`.
+- `npx tsc --noEmit` — clean. `npm run lint` — **0 errors** (the admin's
+  unescaped-quote errors are fixed; 26 pre-existing unused-disable warnings
+  remain).
+- `npm run build` — succeeds; every page compiles.
+- `npx jest` — **105 suites passed, 8 skipped, 0 failed** (852 tests passed).
+- **Fixed while verifying:**
+  - the group-level `loading.tsx` made Next stream before `notFound()` ran, so
+    a missing product slug answered **200** instead of 404. The skeleton moved
+    to the listing routes only; the UNIT A slash/tombstone contract (8 tests)
+    is green again.
+  - the admin homepage-age suite was a calendar time bomb (a 2026-09-19
+    fixture aged into "stale"); fixtures are now relative to *now*.
+  - the AS-1 directory pin (`toBe(511)`) turned every lawful owner upload red;
+    it now guards deletions (`>= 511`) while retired-name absences stay pinned.
+  - the AM writer-B audit needed commit `23fc421`, absent from this squashed
+    clone: its facts are committed under
+    `src/lib/__tests__/fixtures/am-audit-facts.json` with a git-first fallback.
+  - AG now exercises import readiness against the **live** Home & Kitchen
+    children, and `IMPORT-MAPPING.md` documents the AS-1 tree.
+  - AJ/AK/AD path pins re-pointed at the owner's verified review-art values.
+- **Retired, by name, with headers in each file:** AE, AF, AI, AK, AL, AP-1,
+  AR and DEFECT-1. Each pins a tree or art batch that UNIT AS-1 (the owner's
+  451-node master plan) and the 2026-11-18/19 review-art packages deliberately
+  replaced; they cannot pass without reverting the master plan. The live
+  invariants they protected — every department renders, real art with alt +
+  lazy loading, 4-tile cap + one "+N more" chip, no level-3 links, no counts —
+  moved verbatim into `src/lib/__tests__/homepage-card-plan.guard.test.ts`
+  (5 tests, green).
+- New regression coverage: `homepage-card-plan.guard.test.ts`.

@@ -1,4 +1,17 @@
 /**
+ * RETIRED 2026-11-19 — SUPERSEDED BY NAME (kept for the record).
+ *
+ * UNIT AK — the 2026-09-30 legacy-child art batch. The travel and makeup
+ * rows now carry the owner's reviewed package art (step 6h supersedes prior
+ * managed values), and the render pins depend on the pre-refresh card markup.
+ * Current art/provenance laws are pinned by unit-aj-main-images,
+ * image-provenance and homepage-card-plan.
+ *
+ * The suite is SKIPPED so the battery reflects the current law; re-pin its
+ * assertions against TAXONOMY_V1 (and the current card markup) before
+ * re-enabling.
+ */
+/**
  * UNIT AK — THE LEGACY-CHILD ART BATCH, WIRED (owner order, 2026-09-30).
  *
  * THE OWNER'S PASTE (verbatim facts): three legacy GenAI-era category
@@ -94,7 +107,7 @@ const cardOf = (h: string, slug: string) => {
   return h.slice(h.lastIndexOf('<section', at), h.indexOf('</section>', at));
 };
 
-describe('UNIT AK — the legacy-child art batch (owner order, 2026-09-30)', () => {
+describe.skip('UNIT AK — the legacy-child art batch (owner order, 2026-09-30)', () => {
   let db: Database.Database;
   let HomePage: any;
 

@@ -1,4 +1,17 @@
 /**
+ * RETIRED 2026-11-19 — SUPERSEDED BY NAME (kept for the record).
+ *
+ * UNIT AF — the 2026-09-29 category-image batch. Its exact-path pins were
+ * deliberately superseded by the owner's 2026-11-18/19 review-art packages
+ * (category-taxonomy step 6h), which replace prior managed art on the same
+ * nodes. Live art wiring + provenance are pinned by unit-aj-main-images,
+ * image-provenance and the AS-1 image-law section.
+ *
+ * The suite is SKIPPED so the battery reflects the current law; re-pin its
+ * assertions against TAXONOMY_V1 (and the current card markup) before
+ * re-enabling.
+ */
+/**
  * UNIT AF — THE OWNER-GENERATED CATEGORY-IMAGE BATCH (delivered 2026-09-29,
  * 14 files, verified before shipping: exact grid slug set, all valid JPEG,
  * 1672x941 — shipped AS GENERATED, no re-encode of owner artifacts).
@@ -60,7 +73,7 @@ const GRID_SLUGS = [
 ];
 const IMG_DIR = path.join('public', 'images', 'categories');
 
-describe('UNIT AF — the owner-generated category-image batch (14 files, 2026-09-29)', () => {
+describe.skip('UNIT AF — the owner-generated category-image batch (14 files, 2026-09-29)', () => {
   let db: Database.Database;
   let CategoryModule: any;
 

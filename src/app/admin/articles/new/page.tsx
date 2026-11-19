@@ -145,7 +145,7 @@ export default function NewArticle() {
             path uses. An experiential claim in the title or excerpt cannot
             be PUBLISHED until these are filled; drafts pass freely. */}
         <div className="border-t border-gray-200 pt-4">
-          <p className="text-xs font-medium text-gray-500 mb-3">Review basis (required to publish a title or excerpt that makes an experience claim — e.g. "Honest Review", "a three-month test")</p>
+          <p className="text-xs font-medium text-gray-500 mb-3">Review basis (required to publish a title or excerpt that makes an experience claim — e.g. &quot;Honest Review&quot;, &quot;a three-month test&quot;)</p>
           <div className="grid grid-cols-2 gap-4">
             <div><label className="text-xs text-gray-500 mb-1 block">Test period</label>
               <input type="text" value={form.test_period} onChange={e => setForm(f => ({ ...f, test_period: e.target.value }))}

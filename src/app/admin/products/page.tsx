@@ -400,7 +400,7 @@ Each row returns to its pre-archive status: a row that was published comes back 
           <div className="bg-white rounded-lg border border-red-200 max-w-md w-full p-5">
             <h2 className="text-base font-semibold text-red-700">Delete permanently</h2>
             <p className="text-sm text-gray-600 mt-2">
-              This is a PERMANENT delete of <strong>"{purgeConfirm.name}"</strong> — the row, its click
+              This is a PERMANENT delete of <strong>&quot;{purgeConfirm.name}&quot;</strong> — the row, its click
               history (aggregated into a minimal tombstone), and its exclusively-owned image files.
               Its URL will answer <strong>410 Gone permanently</strong> and the slug can never be reused.
             </p>
@@ -443,7 +443,7 @@ Each row returns to its pre-archive status: a row that was published comes back 
           <div className="bg-white rounded-lg border border-amber-300 max-w-lg w-full p-5">
             <h2 className="text-base font-semibold text-amber-700">Published articles reference this product</h2>
             <p className="text-sm text-gray-600 mt-2">
-              <strong>"{articleConflict.name}"</strong> is referenced by published journal articles.
+              <strong>&quot;{articleConflict.name}&quot;</strong> is referenced by published journal articles.
               Choose per article before the permanent delete can proceed — nothing has been deleted.
             </p>
             <ul className="mt-3 space-y-3">
