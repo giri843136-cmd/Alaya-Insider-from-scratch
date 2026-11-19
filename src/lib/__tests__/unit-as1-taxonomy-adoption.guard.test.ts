@@ -716,7 +716,8 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
         'home-kitchen', 'dreamland-essentials', 'the-kitchen-table', 'bath-rituals',
         'organised-living', 'light-ventilation', 'decor-styling', 'little-rooms',
         'the-cleaning-cupboard', 'fabric-care', 'floor-care', 'sports-fitness-outdoors',
-        'party-essentials', 'lawn-garden', 'travel'];
+        'party-essentials', 'lawn-garden', 'travel', 'arts-crafts-sewing',
+        'tools-home-improvement-industrial'];
       for (const slug of FILE_BACKED_EXPECTED.filter((s) => !SUPERSEDED_BY_PACKAGE.includes(s))) {
         const row = rowOf(slug)!;
         expect(row.image).toBe(`/images/categories/${slug}.jpg`);
@@ -747,13 +748,16 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
       // with the Appliances package and replaces its earlier .jpg hero.
       expect(rowOf('air-climate')!.image).toBe('/images/categories/home-appliances/aly00051-air-climate-category-card.webp');
       expect(rowOf('air-climate')!.image_source).toBe('owner-generated');
-      // the new dept banners arrived as .webp (the node-art pass wires them;
-      // the .jpg hero pass still never claims them). Automotive/
-      // Collectibles/Party now ship package banners (pinned below).
+      // Arts/Tools uploaded package banners supersede the earlier flat
+      // .webp department art (UNIT DEPT-ART, 2026-11-19).
+      expect(rowOf('arts-crafts-sewing').image).toBe(
+        '/images/categories/aly00285-arts-crafts-sewing-department-banner.webp',
+      );
+      expect(rowOf('tools-home-improvement-industrial').image).toBe(
+        '/images/categories/aly00313-tools-home-improvement-industrial-department-banner.webp',
+      );
       for (const slug of ['arts-crafts-sewing', 'tools-home-improvement-industrial']) {
-        expect(fs.existsSync(path.join(IMG_DIR, slug + '.jpg'))).toBe(false); // no .jpg hero
-        expect(fs.existsSync(path.join(IMG_DIR, slug + '.webp'))).toBe(true); // the uploaded banner
-        expect(rowOf(slug).image).toBe(`/images/categories/${slug}.webp`);
+        expect(fs.existsSync(path.join(IMG_DIR, slug + '.webp'))).toBe(true); // prior art on disk
         expect(rowOf(slug).image_source).toBe('owner-generated');
       }
       // Health's uploaded banner supersedes the earlier health-wellness.webp
@@ -843,10 +847,12 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
       // Home/Toys/Sports upload (91 wired assets + 21 wide category banners)
       // + the owner's 101-file flat Automotive/Collectibles/Party upload
       // (81 wired assets + 20 wide category banners) + the owner's 67-file
-      // flat Lawn & Garden/Travel upload (54 wired + 13 wide banners).
+      // flat Lawn & Garden/Travel upload (54 wired + 13 wide banners)
+      // + the owner's 76-file flat Arts/Tools upload (61 wired + 15 wide
+      // banners).
       // The wired department-folder assets (fashion/, electronics/,
       // home-appliances/) are not counted here.
-      expect(nonTile.length).toBe(511);
+      expect(nonTile.length).toBe(587);
       for (const f of fs.readdirSync(IMG_DIR)) {
         if (f.startsWith('alaya-insider-category-')) expect(f.endsWith('.webp')).toBe(true);
       }
