@@ -148,6 +148,9 @@ describe('UNIT AJ — the wiring (value-guarded, provenance ensured, idempotent)
     // owner's reviewed department banner from the package folder).
     const PACKAGE_HERO: Record<string, string> = {
       'home-appliances': '/images/categories/home-appliances/aly00037-home-appliances-department-banner.webp',
+      // UNIT DEPT-ART (Beauty/Health, 2026-11-19): owner-uploaded banners.
+      'beauty': '/images/categories/aly00102-beauty-department-banner.png',
+      'health-wellness': '/images/categories/aly00137-health-wellness-department-banner.webp',
     };
     for (const slug of PLAN_ROSTER) {
       const r = db.prepare('SELECT image, image_source FROM categories WHERE slug = ?').get(slug) as any;

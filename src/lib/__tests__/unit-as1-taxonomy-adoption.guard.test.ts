@@ -709,11 +709,22 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
   describe('G — image law: bytes before records, file-backed heroes, fashion released', () => {
     test('file-backed pass wires EXACTLY the 21 on-disk plan heroes (fashion released by owner upload; 7 dept banners arrived as .webp)', () => {
       expect(FILE_BACKED).toEqual(FILE_BACKED_EXPECTED);
-      for (const slug of FILE_BACKED_EXPECTED.filter((s) => s !== 'fashion' && s !== 'home-appliances' && s !== 'air-climate')) {
+      // Beauty's old .jpgs (beauty/makeup) are superseded by the owner's
+      // Beauty package, so they leave the .jpg assertion set. (bath-rituals is
+      // the legacy row; the plan node is bath-rituals-home-spa.)
+      const SUPERSEDED_BY_PACKAGE = ['fashion', 'home-appliances', 'air-climate', 'beauty', 'makeup'];
+      for (const slug of FILE_BACKED_EXPECTED.filter((s) => !SUPERSEDED_BY_PACKAGE.includes(s))) {
         const row = rowOf(slug)!;
         expect(row.image).toBe(`/images/categories/${slug}.jpg`);
         expect(row.image_source).toBe('owner-generated');
       }
+      // UNIT DEPT-ART (Beauty/Health, 2026-11-19): the owner's uploaded
+      // department banner supersedes beauty.jpg (same rule as fashion and
+      // home-appliances). The wide PNG is the delivered department asset.
+      const beauty = rowOf('beauty')!;
+      expect(beauty.image).toBe('/images/categories/aly00102-beauty-department-banner.png');
+      expect(beauty.image_source).toBe('owner-generated');
+      expect(rowOf('makeup')!.image).toBe('/images/categories/aly00109-makeup-category-card.webp');
       // SUPERSEDED PIN re-pointed BY NAME (UNIT FASHION-P1, 2026-11-18): the
       // .jpg pass still runs and still owns the legacy set, but the owner's
       // review package now supplies fashion's department hero — the later
@@ -734,13 +745,19 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
       expect(rowOf('air-climate')!.image_source).toBe('owner-generated');
       // the 7 new dept banners arrived as .webp (the node-art pass wires them;
       // the .jpg hero pass still never claims them).
-      for (const slug of ['health-wellness', 'toys-games', 'automotive-mobility', 'arts-crafts-sewing',
+      for (const slug of ['toys-games', 'automotive-mobility', 'arts-crafts-sewing',
         'tools-home-improvement-industrial', 'collectibles-art-handmade', 'party-seasonal-gifts']) {
         expect(fs.existsSync(path.join(IMG_DIR, slug + '.jpg'))).toBe(false); // no .jpg hero
         expect(fs.existsSync(path.join(IMG_DIR, slug + '.webp'))).toBe(true); // the uploaded banner
         expect(rowOf(slug).image).toBe(`/images/categories/${slug}.webp`);
         expect(rowOf(slug).image_source).toBe('owner-generated');
       }
+      // Health's uploaded banner supersedes the earlier health-wellness.webp
+      // (UNIT DEPT-ART, 2026-11-19).
+      expect(rowOf('health-wellness').image).toBe(
+        '/images/categories/aly00137-health-wellness-department-banner.webp',
+      );
+      expect(rowOf('health-wellness').image_source).toBe('owner-generated');
     });
 
     test('cohort jpgs land on their CSV route-mapped nodes; baby.jpg on the extension; travel.jpg survives adoption', () => {
@@ -782,9 +799,11 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
       );
       // 51 original jpgs + 1 sports banner + the owner's 58 node cards (alyNNNNN-*)
       // + 15 dept banners + the owner's 43-file flat Fashion upload to main
-      // (UNIT AS-1 sync, 2026-11-18). The 40 wired Fashion assets live in the
-      // fashion/ subdirectory and are not counted here.
-      expect(nonTile.length).toBe(168);
+      // (UNIT AS-1 sync, 2026-11-18) + the owner's 76-file flat Beauty/Health
+      // upload (2026-11-19: 35 beauty + 28 health wired assets, 13 wide
+      // category banners, 1 banner PNG). The wired department-folder assets
+      // (fashion/, electronics/, home-appliances/) are not counted here.
+      expect(nonTile.length).toBe(244);
       for (const f of fs.readdirSync(IMG_DIR)) {
         if (f.startsWith('alaya-insider-category-')) expect(f.endsWith('.webp')).toBe(true);
       }

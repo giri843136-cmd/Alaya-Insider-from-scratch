@@ -56,6 +56,8 @@ import { FASHION_CHILDREN } from './fashion-taxonomy';
 import { FASHION_REVIEW_ART } from './fashion-review-art';
 import { ELECTRONICS_REVIEW_ART } from './electronics-review-art';
 import { APPLIANCES_REVIEW_ART } from './appliances-review-art';
+import { BEAUTY_REVIEW_ART } from './beauty-review-art';
+import { HEALTH_REVIEW_ART } from './health-review-art';
 import { TAXONOMY_V1, PARKED_ANCHOR } from './taxonomy-v1';
 import { lookupCategoryRedirect } from './category-redirects';
 
@@ -340,8 +342,10 @@ export function applyCategoryTaxonomy(db: any): void {
     console.log(`[category-taxonomy] node art: ${parentWired.length} parent rows took their own uploaded file`);
   }
 
-  // 6h. Owner review sets (2026-11-18): Fashion & Apparel, Electronics &
-  // Computing and Appliances & Climate. Each accepted node asset is pinned by
+  // 6h. Owner review sets (2026-11-18/19): Fashion & Apparel, Electronics &
+  // Computing, Appliances & Climate, Beauty & Personal Care and Health &
+  // Wellness. Beauty/Health were uploaded flat (no department folder), so a
+  // set with no `dir` resolves under IMG_DIR itself. Each accepted node asset is pinned by
   // stable node id AND SHA-256, so only the exact reviewed bytes ever wire.
   // Prior art was provisional (supplier tiles on the leaves, pre-plan
   // department/cohort jpgs, and earlier flat alyNNNNN-* uploads for the same
@@ -368,13 +372,15 @@ export function applyCategoryTaxonomy(db: any): void {
     const prior = current.match(/^\/images\/categories\/(?:[a-z-]+\/)?aly(\d{5})-/);
     return !!prior && `ALY${prior[1]}` === id;
   };
-  const REVIEW_SETS = [
+  const REVIEW_SETS: { label: string; dept: string; dir?: string; art: { id: string; file: string; sha256: string }[] }[] = [
     { label: 'fashion', dept: 'Fashion & Apparel', dir: 'fashion', art: FASHION_REVIEW_ART },
     { label: 'electronics', dept: 'Electronics & Computing', dir: 'electronics', art: ELECTRONICS_REVIEW_ART },
     { label: 'appliances', dept: 'Appliances & Climate', dir: 'home-appliances', art: APPLIANCES_REVIEW_ART },
+    { label: 'beauty', dept: 'Beauty & Personal Care', art: BEAUTY_REVIEW_ART },
+    { label: 'health', dept: 'Health & Wellness', art: HEALTH_REVIEW_ART },
   ];
   for (const set of REVIEW_SETS) {
-    const artDir = path.join(IMG_DIR, set.dir);
+    const artDir = set.dir ? path.join(IMG_DIR, set.dir) : IMG_DIR;
     let wired = 0;
     const held: string[] = [];
     for (const art of set.art) {
@@ -389,7 +395,7 @@ export function applyCategoryTaxonomy(db: any): void {
       }
       const row = rowStmt.get(node.slug) as any;
       if (!row) continue;
-      const next = `/images/categories/${set.dir}/` + art.file;
+      const next = `/images/categories/` + (set.dir ? `${set.dir}/` : '') + art.file;
       const current = String((rowImageStmt.get(node.slug) as any)?.image ?? '').trim();
       if (current === next) continue;
       if (!isPriorManagedArt(node.slug, art.id, current)) {
