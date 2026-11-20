@@ -7,11 +7,13 @@
  * instead of hardcoding a wave of slugs:
  *
  *   1. every parentless plan department renders exactly one card;
- *   2. every hero <img> points at a file that exists under public/, carries the
- *      department's exact name as alt, and is lazy-loaded;
+ *   2. every <img> in a card points at a file that exists under public/, carries
+ *      a non-empty alt and is lazy-loaded; the department's own banner (no
+ *      longer inside the card — see the 2026-11-19 Amazon-grammar pass) is
+ *      still asserted to exist on disk;
  *   3. children appear only under POPULATED mains, capped at 4 tiles, with the
  *      single "+N more" chip carrying the remainder (nothing silently dropped);
- *   4. every empty child tile says the verbatim "Coming soon";
+ *   4. every empty child tile carries data-child-state="empty" and no copy;
  *   5. no level-3 category URL ever appears in the section;
  *   6. no inventory counts are implied on empty tiles.
  */
@@ -103,7 +105,7 @@ describe('HOMEPAGE CARD GRID — the current plan', () => {
     }
   });
 
-  test('every hero image exists on disk, carries the exact name as alt and is lazy', () => {
+  test('every card image exists on disk, carries alt and is lazy (banner art re-homed 2026-11-19)', () => {
     let imgs = 0;
     for (const main of mains()) {
       const sec = mainSection(main.slug);
@@ -117,21 +119,40 @@ describe('HOMEPAGE CARD GRID — the current plan', () => {
         expect(alt && alt.length > 0).toBe(true);
         expect(tag).toMatch(/loading="lazy"/);
       }
-      if (main.image) expect(sec).toMatch(/<img/);
+      // RE-POINTED BY NAME (2026-11-19, owner: "front design in same this
+      // screenshot … each major and minor detail same as amazon.com"). The
+      // merch card is a title + a 2x2 of child tiles; the department's own
+      // banner no longer sits inside the card — it still ships on
+      // /category/<slug> and on /categories. The law this assertion protects
+      // is unchanged: the art is REAL and on disk, never a broken <img>. It is
+      // now checked where the art lives — the banner file for every department
+      // that has one, and the live <img> inside every POPULATED card.
+      if (main.image) {
+        const src = main.image.startsWith('/') ? main.image : `/${main.image}`;
+        expect(fs.existsSync('public' + src)).toBe(true);
+      }
+      if (sec.includes('data-state="populated"')) expect(sec).toMatch(/<img/);
     }
-    expect(imgs).toBeGreaterThanOrEqual(15); // hero art is real, not a fallback-only grid
+    // RE-POINTED BY NAME (same pass): the old floor of 15 encoded "one hero
+    // <img> per department". A card now carries art through its child tiles,
+    // so the derived floor is "at least one real image per POPULATED card".
+    const populatedCards = (html.match(/data-state="populated"/g) || []).length;
+    expect(populatedCards).toBeGreaterThan(0);
+    expect(imgs).toBeGreaterThanOrEqual(populatedCards);
   });
 
-  test('children: populated mains only, capped at four tiles, one chip carries the rest', () => {
+  // RE-POINTED BY NAME (2026-11-19, owner: "front design in same this
+  // screenshot … department, category, sub category … same as amazon.com").
+  // The retired pin was "children appear only under POPULATED mains"; in the
+  // reference grammar EVERY card is a title + a 2x2 of its own categories, and
+  // a title-only card reads as broken. The children are the main's REAL direct
+  // children, emptiness still carried by the muted name and
+  // data-child-state="empty" — the sanctioned treatment, never a sentence.
+  test('children: every main lists up to four tiles, one chip carries the rest', () => {
     for (const main of mains()) {
       const sec = mainSection(main.slug);
       const n = childCount(main.slug) as number;
       const tiles = sec.split('data-child-state=').length - 1;
-      const populated = sec.includes('data-state="populated"');
-      if (!populated || n === 0) {
-        expect([main.slug, tiles]).toEqual([main.slug, 0]);
-        continue;
-      }
       expect(tiles).toBe(Math.min(4, n));
       if (n > 4) {
         expect(sec).toMatch(new RegExp(`\\+${n - 4} more`));
@@ -141,12 +162,12 @@ describe('HOMEPAGE CARD GRID — the current plan', () => {
     }
   });
 
-  test('empty child tiles keep the verbatim badge; no counts anywhere', () => {
+  test('empty child tiles carry a state marker and no status copy; no counts anywhere', () => {
     for (const main of mains()) {
       const sec = mainSection(main.slug);
-      for (const cell of sec.split('data-child-state="empty"').slice(1)) {
-        expect(cell.slice(0, 600)).toContain('Coming soon');
-      }
+      // OWNER RULING 2026-11-19: the "Coming soon" badge is retired. The
+      // empty/available distinction lives in data-child-state only.
+      expect(sec).not.toContain('Coming soon');
       expect(sec).not.toMatch(/product_count/);
       expect(sec).not.toMatch(/\d+\s+products?\b/i);
     }

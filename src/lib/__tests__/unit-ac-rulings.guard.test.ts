@@ -135,16 +135,41 @@ describe('UNIT AC', () => {
       expect(published.map((s) => s.eyebrow)).toContain('STYLE EDIT'); // the row exists...
       expect(gatedEyebrows).not.toContain('STYLE EDIT'); // ...but the GATE hides it (fashion empty)
 
+      // PIN RE-POINTED BY NAME (owner ruling 2026-11-19: the editorial hero
+      // block is removed). The render proof moves from "the admitted copy is in
+      // the homepage HTML" to the two laws that actually mattered:
+      //   (a) the ONE gate still admits the slides whose targets are populated
+      //       (asserted directly above through gateHeroSlides), and
+      //   (b) the banner renders ONLY art — the seeded slides carry none, so
+      //       the homepage has no hero section and no slide copy in its bytes.
       const home = renderToStaticMarkup(await (HomePage as any)());
-      // 2026-11-19 editorial pass: the hero is ONE static frame; the other
-      // admitted slides render in the "Also in this edit" rail. The gate's
-      // render proof is the same — the admitted copy is in the server HTML.
-      expect(home).toContain('Pack Better. Travel Lighter.');
-      expect(home).toContain('Small Changes. A Better Home.'); // current slide's content renders
-      // both targets render as live links (populated mains carry showcase tiles):
+      expect(home).not.toContain('aria-label="Featured"');
+      expect(home).not.toContain('Pack Better. Travel Lighter.');
+      expect(home).not.toContain('Small Changes. A Better Home.');
+      // the targets still render as live links via the department tiles:
       expect(home).toContain('/category/home-kitchen"');
       expect(home).toContain('/category/travel"'); // AS-1: travel populated tile (luggage-bags never resurrected)
       expect(home).not.toContain('Easy Pieces Worth Repeating'); // STYLE EDIT: no label, no content
+      // (c) a slide WITH art still renders its owner copy — the banner surface
+      // is not deleted, it is gated on having an image:
+      const { default: EditorialHero } = await import('@/components/public/EditorialHero');
+      const withArt = renderToStaticMarkup(
+        EditorialHero({
+          slide: {
+            id: 'probe', headline: 'Small Changes. A Better Home.',
+            eyebrow: 'HOME EDIT', description: 'Thoughtful upgrades.',
+            primary_cta_label: 'Explore the Collection', primary_cta_url: '/products',
+            secondary_cta_label: 'Browse New Finds', secondary_cta_url: '/collections',
+            desktop_image: '/images/categories/home.jpg',
+          },
+        }) as any,
+      );
+      expect(withArt).toContain('Small Changes. A Better Home.');
+      expect(withArt).toContain('/products');
+      // the retired editorial furniture stays retired:
+      expect(withArt).not.toContain('HOME EDIT');
+      expect(withArt).not.toContain('Thoughtful upgrades.');
+      expect(withArt).not.toContain('Also in this edit');
     });
 
     test('AUTO-REVERSAL: drafting the target product re-hides the slide; republishing re-reveals', async () => {
@@ -158,12 +183,22 @@ describe('UNIT AC', () => {
       // the seeded catalogue keeps home-kitchen populated via home's children:
       expect(ids.length).toBeGreaterThan(0);
       db.prepare(`UPDATE products SET status='draft' WHERE id IN (${ids.map(() => '?').join(',')})`).run(...ids);
-      let home = renderToStaticMarkup(await (HomePage as any)());
-      expect(home).not.toContain('Small Changes. A Better Home.'); // re-hidden by the SAME gate
+      // PIN RE-POINTED BY NAME (owner ruling 2026-11-19: the hero block is
+      // removed, so the slide copy is no longer a DOM observable). The
+      // auto-reversal law is unchanged and is now proved where it lives — the
+      // ONE gate — with no cache between the write and the read.
+      const { gateHeroSlides } = await import('@/lib/category-promotion');
+      const admittedHeadlines = () => {
+        const published = db.prepare(`SELECT * FROM hero_slides WHERE status = 'published'
+          AND (start_date IS NULL OR start_date <= datetime('now'))
+          AND (end_date IS NULL OR end_date >= datetime('now'))
+          ORDER BY sort_order ASC`).all() as any[];
+        return gateHeroSlides(published).map((sl: any) => sl.headline);
+      };
+      expect(admittedHeadlines()).not.toContain('Small Changes. A Better Home.'); // re-hidden by the SAME gate
       // republish -> re-reveals (no cache, per-request evaluation):
       db.prepare(`UPDATE products SET status='published' WHERE id IN (${ids.map(() => '?').join(',')})`).run(...ids);
-      home = renderToStaticMarkup(await (HomePage as any)());
-      expect(home).toContain('Small Changes. A Better Home.');
+      expect(admittedHeadlines()).toContain('Small Changes. A Better Home.');
     });
   });
 

@@ -14,7 +14,7 @@ export default function SavedPage() {
     <div className="container-page py-10 sm:py-14">
       <header className="mb-10 max-w-2xl">
         <span className="section-eyebrow">Your shortlist</span>
-        <h1 className="section-title">Saved items</h1>
+        <h1 className="shop-h1">Saved items</h1>
         <p className="section-subtitle">
           Kept on this device — no account, no sign-in. Tap the heart on any product to add it here.
         </p>

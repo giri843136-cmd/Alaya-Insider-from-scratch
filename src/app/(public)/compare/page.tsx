@@ -27,26 +27,32 @@ export default function CompareIndexPage() {
     .all() as { title: string; slug: string; description: string }[];
 
   return (
-    <div className="max-w-narrow mx-auto px-4 sm:px-6 py-8">
+    <div className="container-page py-6 sm:py-10">
       <Breadcrumbs items={[{ label: 'Comparisons' }]} />
-      <h1 className="text-3xl font-semibold text-accent mb-3">Comparisons</h1>
-      <p className="text-gray-500 mb-8">
-        Side-by-side looks at the products worth weighing against each other.
-      </p>
+
+      <header className="mb-8 max-w-2xl border-b border-line pb-6">
+        <h1 className="shop-h1">Comparisons</h1>
+        <p className="section-subtitle">Side-by-side looks at the products worth weighing against each other.</p>
+      </header>
 
       {comparisons.length === 0 ? (
-        <p className="text-gray-400">No comparisons published yet.</p>
+        <p className="text-ink-muted">No comparisons published yet.</p>
       ) : (
-        <ul className="space-y-4">
+        /* Same white card grammar as the catalogue: the index had been left on
+           the pre-redesign skin (grey hairlines, purple links) while every
+           surface around it moved. */
+        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {comparisons.map((c) => (
-            <li key={c.slug} className="bg-white border border-gray-100 rounded-lg p-5 hover:border-gray-200 transition-colors">
-              <Link href={`/compare/${c.slug}`} className="text-lg font-medium text-accent hover:text-accent-light">
+            <li key={c.slug} className="shop-card group flex flex-col !p-5">
+              <Link href={`/compare/${c.slug}`} className="text-[13.5px] font-semibold leading-snug text-[#0f1111] group-hover:underline">
                 {c.title}
               </Link>
               {c.description ? (
-                <p className="text-sm text-gray-500 mt-1">{c.description}</p>
+                <p className="mt-1.5 text-[12.5px] leading-relaxed text-ink-muted">{c.description}</p>
               ) : null}
-              <span className="block text-xs text-gray-400 mt-2">Read the comparison →</span>
+              <span className="mt-auto flex items-center gap-1 pt-4 text-[11.5px] font-semibold text-[#0f1111]">
+                Read the comparison <span aria-hidden="true">›</span>
+              </span>
             </li>
           ))}
         </ul>

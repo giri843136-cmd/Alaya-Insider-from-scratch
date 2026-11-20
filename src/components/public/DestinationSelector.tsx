@@ -69,7 +69,7 @@ export default function DestinationSelector({ product, compact = false }: Props)
         </p>
       </div>
 
-      <div className={`grid gap-4 ${indiaActive && usActive ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1 max-w-md'}`}>
+      <div className={`grid gap-3 ${indiaActive && usActive ? 'grid-cols-1' : 'grid-cols-1 max-w-md'}`}>
         {/* Primary store (visitor's geo store) */}
         {primaryStore === 'us' && usActive ? (
           <a

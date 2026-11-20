@@ -50,9 +50,12 @@ export default function Footer({
   ];
 
   return (
-    <footer className="on-dark mt-24 bg-ink text-white/60">
-      <div className="container-page py-16 sm:py-20">
-        <div className="grid grid-cols-2 gap-x-8 gap-y-12 md:grid-cols-6">
+    /* 2026-11-19 commerce chrome: the footer is the dark ground a mass-market
+       storefront closes on — four flat link columns over a legal strip. Same
+       links, same sentences; the composition changed. */
+    <footer className="on-dark mt-8 bg-forest text-white/70">
+      <div className="container-page py-10 sm:py-12">
+        <div className="grid grid-cols-2 gap-x-8 gap-y-9 md:grid-cols-6">
           {/* Brand */}
           <div className="col-span-2 pr-2 md:col-span-2">
             <Link href="/" aria-label="Alaya Insider — home" className="inline-flex items-center gap-3">
@@ -99,11 +102,11 @@ export default function Footer({
 
           {columns.map((col) => (
             <div key={col.title}>
-              <h4 className="mb-4 text-[10px] font-semibold uppercase tracking-[0.16em] text-white/45">{col.title}</h4>
+              <h4 className="mb-3 text-[13px] font-bold text-white">{col.title}</h4>
               <ul className="space-y-2.5">
                 {col.links.map((l) => (
                   <li key={l.href}>
-                    <Link href={l.href} className="text-[12.5px] text-white/60 transition-colors hover:text-white">{l.label}</Link>
+                    <Link href={l.href} className="text-[12.5px] text-white/75 transition-colors hover:text-white hover:underline">{l.label}</Link>
                   </li>
                 ))}
               </ul>
@@ -111,8 +114,8 @@ export default function Footer({
           ))}
         </div>
 
-        <div className="mt-14 flex flex-col gap-6 border-t border-white/10 pt-8">
-          <div className="flex flex-col gap-4 text-[11px] text-white/50 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mt-9 flex flex-col gap-4 border-t border-white/15 pt-6">
+          <div className="flex flex-col gap-3 text-[11.5px] text-white/60 sm:flex-row sm:items-center sm:justify-between">
             <p>© {new Date().getFullYear()} Alaya Insider. All rights reserved.</p>
             <div className="flex items-center gap-5">
               <p>We may earn commissions from affiliate links. <Link href="/affiliate-disclosure" className="underline underline-offset-2 transition hover:text-white/60">Learn more</Link></p>
@@ -127,13 +130,6 @@ export default function Footer({
               white is ~13.8:1; text-white/25 was ~1.4:1 and is BANNED for
               this sentence (asserted in disclosure-compliance.test.ts). */}
           <p className="text-[14px] font-medium text-white">As an Amazon Associate I earn from qualifying purchases.</p>
-
-          {/* The house mark — one oversized line, cropped by the page edge. */}
-          <div aria-hidden="true" className="pointer-events-none select-none overflow-hidden pt-10">
-            <span className="-mb-[0.16em] block font-display text-[clamp(2.75rem,14vw,12rem)] leading-[0.8] tracking-[-0.045em] text-white/[0.07]">
-              Alaya Insider
-            </span>
-          </div>
         </div>
       </div>
     </footer>

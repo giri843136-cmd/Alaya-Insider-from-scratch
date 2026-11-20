@@ -1,6 +1,12 @@
 import type { Config } from "tailwindcss";
 const config: Config = {
   content: ["./src/**/*.{js,ts,jsx,tsx,mdx}"],
+  future: {
+    // Touch devices: `hover:` no longer sticks after a tap. The card lift and
+    // the "View details" reveal belong to pointers, not to a finger that has
+    // already moved on.
+    hoverOnlyWhenSupported: true,
+  },
   theme: {
     extend: {
       fontFamily: {
@@ -20,6 +26,14 @@ const config: Config = {
         ink: { DEFAULT: '#1b1926', soft: '#2d2b3d', muted: '#57536a' },
         paper: '#fbfaf7',
         line: { DEFAULT: '#e9e4dc', strong: '#d9d2c7' },
+        // 2026-11-19 commerce chrome (owner: "front design in the Amazon
+        // screenshot"). Additive — no existing token changed, so admin
+        // surfaces keep rendering identically.
+        brand: { DEFAULT: '#f4a63c', deep: '#e08b1c', dark: '#c9761a' },
+        forest: { DEFAULT: '#123a2e', deep: '#0c2a21', soft: '#1a4b3b' },
+        cream: { DEFAULT: '#fbf5ec', deep: '#f4ebdd' },
+        cardline: '#e6e0d6',
+        gold: '#cfa25c',
       },
       maxWidth: { content: '1280px', narrow: '800px', prose: '68ch' },
       borderRadius: { '4xl': '1.75rem' },

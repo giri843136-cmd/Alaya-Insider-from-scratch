@@ -176,8 +176,12 @@ describe('UNIT M: the popularity claim is conditional on evidence', () => {
     db.close();
     const HomePage = (await import('@/app/(public)/page')).default;
     const html = renderToStaticMarkup(await (HomePage as any)());
+    // RE-POINTED BY NAME (2026-11-19 commerce pass): the band title is now an
+    // <h2> whose inside is a link to the full listing ("Trending Picks ›"),
+    // and the subtitle is still the <p> DIRECTLY under that heading. The law
+    // (page-level wiring, not green-in-a-module) is unchanged.
     const wired =
-      /Trending Picks<\/h2>\s*<p[^>]*>Curated picks from our editors<\/p>/.test(html)
+      /Trending Picks[\s\S]{0,400}?<\/h2>\s*<p[^>]*>Curated picks from our editors<\/p>/.test(html)
         ? ''
         : 'SUBTITLE WIRING MISSING ON THE PAGE: the homepage does not render the neutral subtitle as a <p> directly under the Trending Picks heading. Green-in-a-module is not green (the 60eac10 regression class); the wiring must render.';
     expect(wired).toBe('');

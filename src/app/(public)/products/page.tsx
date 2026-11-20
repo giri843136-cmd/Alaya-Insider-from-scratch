@@ -118,6 +118,24 @@ export default async function ProductsPage({ searchParams }: Props) {
     minRating: query.minRating,
   };
 
+  // A windowed page run: first, last, and a sliding pair around the current
+  // page, with a single ellipsis per gap. Two-digit catalogues are common here,
+  // so a linear run would wrap on mobile.
+  const pageWindow: Array<number | 'gap'> = (() => {
+    const total = data.pagination.totalPages;
+    const page = data.pagination.page;
+    if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+    const wanted = new Set<number>([1, total, page, page - 1, page + 1]);
+    if (page <= 3) [2, 3, 4].forEach((n) => wanted.add(n));
+    if (page >= total - 2) [total - 1, total - 2, total - 3].forEach((n) => wanted.add(n));
+    const run = [...wanted].filter((n) => n >= 1 && n <= total).sort((a, b) => a - b);
+    return run.reduce<Array<number | 'gap'>>((acc, n, i) => {
+      if (i > 0 && n - run[i - 1] > 1) acc.push('gap');
+      acc.push(n);
+      return acc;
+    }, []);
+  })();
+
   return (
     <div className="container-page py-8 sm:py-10">
       <Breadcrumbs items={[{ label: 'Products' }]} />
@@ -125,7 +143,7 @@ export default async function ProductsPage({ searchParams }: Props) {
       <header className="mb-8 flex flex-col gap-5 border-b border-line pb-7 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <span className="section-eyebrow">The catalogue</span>
-          <h1 className="section-title">Products</h1>
+          <h1 className="shop-h1">Products</h1>
           {/* THE COUNT: server data — real with JS on, off, or crawler-only. */}
           <p className="mt-2 text-sm text-ink-muted">{total} curated products</p>
         </div>
@@ -144,11 +162,8 @@ export default async function ProductsPage({ searchParams }: Props) {
         {/* Product Grid — server-rendered: every card is a real link in the
             server HTML a crawler fetches. */}
         <div className="min-w-0 flex-1">
-          <div className="mb-4 hidden items-center justify-end sm:flex">
-            <p className="text-[12px] text-ink-muted">{total} curated {total === 1 ? 'pick' : 'picks'}</p>
-          </div>
           {/* Mobile toolbar */}
-          <div className="sticky top-[68px] z-20 mb-5 flex items-center justify-between gap-3 bg-paper/90 py-2 backdrop-blur lg:hidden">
+          <div className="mb-5 flex items-center justify-between gap-3 lg:hidden">
             <MobileFilters categories={facets.categories} brands={facets.brands} current={currentFilters} />
             <SortSelect current={query.sort} />
           </div>
@@ -184,7 +199,7 @@ export default async function ProductsPage({ searchParams }: Props) {
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3 xl:gap-6">
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 xl:gap-6">
                 {data.products.map((p: any) => (
                   <ProductCard key={p.slug} product={p} />
                 ))}
@@ -192,31 +207,61 @@ export default async function ProductsPage({ searchParams }: Props) {
 
               {data.pagination.totalPages > 1 && (
                 <nav aria-label="Pagination" className="mt-12 flex flex-wrap items-center justify-center gap-2">
-                  {(() => {
-                    const current = data.pagination.page;
-                    const total = data.pagination.totalPages;
-                    const slots: Array<number | null> = [];
-                    const set = new Set<number>();
-                    set.add(1);
-                    set.add(total);
-                    for (let p = current - 1; p <= current + 1; p++) {
-                      if (p >= 1 && p <= total) set.add(p);
-                    }
-                    const sorted = [...set].sort((a, b) => a - b);
-                    for (let i = 0; i < sorted.length; i++) {
-                      if (i > 0 && sorted[i] - sorted[i - 1] > 1) slots.push(null);
-                      slots.push(sorted[i]);
-                    }
-                    return slots.map((slot, idx) =>
-                      slot === null ? (
-                        <span key={`e-${idx}`} className="px-1 text-[12px] text-ink-muted">…</span>
-                      ) : slot === current ? (
-                        <span key={slot} className="btn btn-primary btn-sm" aria-current="page">{slot}</span>
-                      ) : (
-                        <Link key={slot} href={pageLink(slot)} className="btn btn-outline btn-sm">{slot}</Link>
-                      ),
-                    );
-                  })()}
+                  {data.pagination.page > 1 ? (
+                    <Link
+                      href={pageLink(data.pagination.page - 1)}
+                      rel="prev"
+                      aria-label="Previous page"
+                      className="flex h-9 w-9 items-center justify-center rounded-full border border-line text-ink-muted transition hover:border-line-strong hover:text-accent"
+                    >
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7" /></svg>
+                    </Link>
+                  ) : (
+                    <span aria-hidden="true" className="flex h-9 w-9 items-center justify-center rounded-full border border-line/60 text-line-strong">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5M12 19l-7-7 7-7" /></svg>
+                    </span>
+                  )}
+
+                  {pageWindow.map((entry, i) =>
+                    entry === 'gap' ? (
+                      <span key={`gap-${i}`} aria-hidden="true" className="px-1 text-[12px] text-ink-muted/50">
+                        …
+                      </span>
+                    ) : (
+                      <Link
+                        key={entry}
+                        href={pageLink(entry)}
+                        aria-label={`Page ${entry}`}
+                        aria-current={entry === data.pagination.page ? 'page' : undefined}
+                        className={`flex h-9 min-w-9 items-center justify-center rounded-full px-3 text-[12px] tabular-nums transition ${
+                          entry === data.pagination.page
+                            ? 'border border-accent bg-accent font-medium text-white'
+                            : 'border border-line text-ink-muted hover:border-line-strong hover:text-accent'
+                        }`}
+                      >
+                        {entry}
+                      </Link>
+                    ),
+                  )}
+
+                  {data.pagination.page < data.pagination.totalPages ? (
+                    <Link
+                      href={pageLink(data.pagination.page + 1)}
+                      rel="next"
+                      aria-label="Next page"
+                      className="flex h-9 w-9 items-center justify-center rounded-full border border-line text-ink-muted transition hover:border-line-strong hover:text-accent"
+                    >
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7" /></svg>
+                    </Link>
+                  ) : (
+                    <span aria-hidden="true" className="flex h-9 w-9 items-center justify-center rounded-full border border-line/60 text-line-strong">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M12 5l7 7-7 7" /></svg>
+                    </span>
+                  )}
+
+                  <span className="ml-2 w-full pt-2 text-center text-[11.5px] text-ink-muted/70 sm:w-auto sm:pt-0">
+                    Page {data.pagination.page} of {data.pagination.totalPages}
+                  </span>
                 </nav>
               )}
             </>

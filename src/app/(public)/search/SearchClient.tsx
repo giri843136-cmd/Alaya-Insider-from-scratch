@@ -1,29 +1,23 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { Suspense, useState, useEffect } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
 import ProductCard from '@/components/public/ProductCard';
 
-export interface SearchDepartment {
-  slug: string;
-  name: string;
-  is_live: boolean;
-}
-
-/**
- * JOB A (owner, 2026-11-20): the search scope is fed by the SAME department
- * array the header and footer render (getNavDepartments), never a second
- * hardcoded list — and the scope reaches the department's whole subtree via
- * the recursive CTE in /api/search.
- */
-export default function SearchClient({ departments = [] }: { departments?: SearchDepartment[] }) {
+export default function SearchClient({
+  departments = [],
+}: {
+  departments?: Array<{ slug: string; name: string; is_live?: boolean }>;
+}) {
   const searchParams = useSearchParams();
   const router = useRouter();
   const initialQ = searchParams.get('q') || '';
+  // Department scope from the header's "All" dropdown (a real subtree filter
+  // in /api/search, not a cosmetic label).
+  const dept = searchParams.get('dept') || '';
   const [query, setQuery] = useState(initialQ);
-  const [dept, setDept] = useState(searchParams.get('dept') || '');
   const [results, setResults] = useState<any>(null);
   const [loading, setLoading] = useState(false);
 
@@ -46,29 +40,44 @@ export default function SearchClient({ departments = [] }: { departments?: Searc
   const categories = results?.categories ?? [];
   const hasResults = products.length > 0 || articles.length > 0 || categories.length > 0;
 
-  const buildUrl = (q: string, department: string) =>
-    `/search?q=${encodeURIComponent(q)}${department ? `&dept=${encodeURIComponent(department)}` : ''}`;
-
   return (
     <div className="container-page py-8 sm:py-10">
       <Breadcrumbs items={[{ label: 'Search' }]} />
 
       <header className="mb-8 max-w-2xl">
         <span className="section-eyebrow">Find anything</span>
-        <h1 className="section-title">Search</h1>
+        <h1 className="shop-h1">Search</h1>
         <p className="section-subtitle">Products, brands, departments and buying guides.</p>
       </header>
 
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          if (query.trim().length >= 2) router.push(buildUrl(query.trim(), dept));
+          if (query.trim().length >= 2) {
+            router.push(`/search?q=${encodeURIComponent(query.trim())}${dept ? `&dept=${encodeURIComponent(dept)}` : ''}`);
+          }
         }}
-        className="mb-10 flex items-center gap-2 rounded-full border border-line bg-white px-5 focus-within:border-accent"
+        className="mb-10 flex max-w-3xl items-stretch overflow-hidden rounded-md border border-cardline bg-white focus-within:ring-2 focus-within:ring-forest/60"
       >
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" className="text-ink-muted" aria-hidden="true">
-          <circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" />
-        </svg>
+        <label htmlFor="search-dept" className="sr-only">Search department</label>
+        <select
+          id="search-dept"
+          name="dept"
+          value={dept}
+          onChange={(event) => {
+            const next = event.target.value;
+            const params = new URLSearchParams(searchParams.toString());
+            if (next) params.set('dept', next);
+            else params.delete('dept');
+            router.replace(`/search?${params.toString()}`);
+          }}
+          className="hidden max-w-[190px] shrink-0 cursor-pointer border-r border-[#d5d5d5] bg-[#f3f3f3] px-2.5 text-[12px] text-[#0f1111] outline-none sm:block"
+        >
+          <option value="">All departments</option>
+          {departments.map((d) => (
+            <option key={d.slug} value={d.slug}>{d.name}</option>
+          ))}
+        </select>
         <input
           type="search"
           value={query}
@@ -79,21 +88,9 @@ export default function SearchClient({ departments = [] }: { departments?: Searc
           placeholder="Search products, guides, categories…"
           aria-label="Search"
           autoFocus
-          className="h-14 min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-muted/60"
+          className="h-11 min-w-0 flex-1 bg-white px-3 text-[13.5px] text-[#0f1111] outline-none placeholder:text-[#6b6b6b]"
         />
-        <select
-          name="dept"
-          value={dept}
-          onChange={e => setDept(e.target.value)}
-          aria-label="Search scope"
-          className="h-9 max-w-[40%] shrink-0 cursor-pointer border-l border-line bg-transparent pl-3 pr-1 text-[12.5px] text-ink-muted outline-none"
-        >
-          <option value="">All departments</option>
-          {departments.map(department => (
-            <option key={department.slug} value={department.slug}>{department.name}</option>
-          ))}
-        </select>
-        <button type="submit" className="btn btn-primary btn-sm">Search</button>
+        <button type="submit" className="flex w-24 shrink-0 items-center justify-center bg-forest text-[13px] font-semibold text-white transition-colors hover:bg-forest-deep">Search</button>
       </form>
 
       {query.length > 0 && query.length < 2 && (
@@ -166,5 +163,13 @@ export default function SearchClient({ departments = [] }: { departments?: Searc
         </div>
       )}
     </div>
+  );
+}
+
+export function SearchShell({ departments }: { departments: Array<{ slug: string; name: string; is_live?: boolean }> }) {
+  return (
+    <Suspense fallback={<div className="container-page py-10"><div className="skeleton h-40 w-full rounded-[18px]" /></div>}>
+      <SearchClient departments={departments} />
+    </Suspense>
   );
 }

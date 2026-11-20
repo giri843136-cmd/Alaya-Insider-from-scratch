@@ -149,7 +149,7 @@ describe('UNIT AJ — the wiring (value-guarded, provenance ensured, idempotent)
     const PACKAGE_HERO: Record<string, string> = {
       'home-appliances': '/images/categories/home-appliances/aly00037-home-appliances-department-banner.webp',
       // UNIT DEPT-ART (Beauty/Health, 2026-11-19): owner-uploaded banners.
-      'beauty': '/images/categories/aly00102-beauty-department-banner.png',
+      'beauty': '/images/categories/aly00102-beauty-department-banner.webp', // re-pointed 2026-11-19: owner re-delivery
       'health-wellness': '/images/categories/aly00137-health-wellness-department-banner.webp',
       // UNIT DEPT-ART (Home/Toys/Sports, 2026-11-19): uploaded banners.
       'home-kitchen': '/images/categories/aly00165-home-kitchen-department-banner.webp',

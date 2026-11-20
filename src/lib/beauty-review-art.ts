@@ -22,7 +22,9 @@ export interface BeautyReviewArt {
 }
 
 export const BEAUTY_REVIEW_ART: BeautyReviewArt[] = [
-  { id: 'ALY00102', file: 'aly00102-beauty-department-banner.png', sha256: '974bf81b854dd2f069668888ea7fb32b5e2a8e1e2a52f40a6ef6b52f73bd6082' },
+  // 2026-11-19: the owner's re-delivered banner (1920x1080 webp, 120 KB) replaces
+  // the 2.96 MB PNG of the same artwork — same picture, 25x lighter.
+  { id: 'ALY00102', file: 'aly00102-beauty-department-banner.webp', sha256: '35289d4a1d364aaeca22754ab4f1d8fe164a356231d9ee76c59a4c66eda6f384' },
   { id: 'ALY00103', file: 'aly00103-skincare-category-card.webp', sha256: '6e4141430a9f4d52f9f6dc7dd3be98b147123dcd57a84f4dde09b0d9f207e906' },
   { id: 'ALY00104', file: 'aly00104-cleansers-makeup-removal-subcategory-thumb.webp', sha256: '907500a2ed8e590e07ef15726617150694a6b7a96dc144b3ac3f1ffc305360b8' },
   { id: 'ALY00105', file: 'aly00105-serums-targeted-treatments-subcategory-thumb.webp', sha256: '1f3bf04ad0129502f80e8f948d7e20a9430c0445e8df07d4f40218c49dea3579' },

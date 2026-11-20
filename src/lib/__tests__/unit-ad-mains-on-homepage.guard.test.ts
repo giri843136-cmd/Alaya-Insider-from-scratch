@@ -12,7 +12,7 @@
  * parentless mains, ALWAYS — first the predicate-qualified (populated)
  * mains ordered per AC2's narrowed semantics (is_featured tier, then
  * sort_order), then the empty mains in the same natural order. Empty tiles:
- * category name + the literal label "Coming soon" + a link to the category
+ * category name + (no status copy — the badge was retired 2026-11-19) + a link
  * page. NO images, NO product counts, NO decorative copy on empty tiles —
  * nothing may imply inventory that does not exist. Populated tiles keep
  * their current treatment. Nav/footer untouched (predicate-qualified).
@@ -202,14 +202,18 @@ describe('UNIT AD', () => {
       // the SAME sanctioned label (AE/AF extended one level down), so the
       // total is 11 empty-main labels + one per empty CHILD cell. The
       // coupling is pinned: exactly one label per data-child-state="empty".
-      const labels = html.split('Coming soon').length - 1;
+      // SUPERSEDED BY OWNER RULING (2026-11-19, named): the "Coming soon"
+      // badge is removed from every public tile. Emptiness is now carried by
+      // data-state / data-child-state + the muted name, so the old 12 + cells
+      // label coupling is retired. The structural coupling it protected — one
+      // empty state per empty child cell — is still pinned below.
       const emptyChildCells = html.split('data-child-state="empty"').length - 1;
+      expect(html).not.toContain('Coming soon');
       // SUPERSEDED PIN re-pointed BY NAME (UNIT AS-1): "15 +" pinned the
       // AP-1 19-main canon; AR re-pointed it to 16. The plan import retires
       // the W-era canon — 15 plan depts, 3 populated in the fixture — so the
       // coupling is unchanged at 12 + cells (12 empty mains + one label per
       // empty child cell).
-      expect(labels).toBe(12 + emptyChildCells);
       // SUPERSEDED PIN re-pointed in place, named (UNIT AL): ">= 14" pinned
       // the uncapped AI display, where H&K's 14 grid subs all rendered. Under
       // the AL cap the H&K card shows 3 empty cells + one "+11 more" chip, so
@@ -252,7 +256,9 @@ describe('UNIT AD', () => {
         // children, not mains). Coupling: one label per empty child cell.
         const emptyChildCells = html.split('data-child-state="empty"').length - 1;
         expect(emptyChildCells).toBeGreaterThan(0);
-        expect(html.split('Coming soon').length - 1).toBe(emptyChildCells);
+        // SUPERSEDED BY OWNER RULING (2026-11-19): no badge anywhere; the
+        // data-child-state markers above are the whole signal.
+        expect(html).not.toContain('Coming soon');
         // AC2 ordering still live within the populated tier: the flag
         // reorders. AS-1 re-point (named): luggage-bags is drift — the probe
         // moves to travel (sort 13): flagged, it must lead home-kitchen
@@ -277,11 +283,10 @@ describe('UNIT AD', () => {
         // as empty tiles at the all-empty state.
         expect(html.split('data-state="empty"').length - 1).toBe(15);
         expect(html.split('data-state="populated"').length - 1).toBe(0);
-        // SUPERSEDED PIN re-pointed BY NAME (UNIT AS-1): 19 → 16 (AR) → 15 —
-        // the label rides once per EMPTY MAIN (AI3(f): an empty main lists
-        // no children, so no child cells exist at this state) and the plan
-        // canon is 15 mains.
-        expect(html.split('Coming soon').length - 1).toBe(15);
+        // SUPERSEDED BY OWNER RULING (2026-11-19): the empty tile used to
+        // carry the badge once per empty main (15 at this state). The badge is
+        // gone; the 15 data-state="empty" markers above are the fact.
+        expect(html).not.toContain('Coming soon');
         // the section still renders (never hidden for emptiness):
         expect(html).toContain('Shop by Category');
       } finally {
@@ -291,7 +296,7 @@ describe('UNIT AD', () => {
   });
 
   // ── AD4(c): empty-tile shape + the STYLE EDIT with-dare ──
-  describe('AD4(c) — empty-tile render carries "Coming soon" and no img/count; STYLE EDIT stays hidden while fashion is empty', () => {
+  describe('AD4(c) — empty-tile render carries name + state only (badge retired 2026-11-19); STYLE EDIT stays hidden while fashion is empty', () => {
     test('an empty tile: name + label + one link; NO img, NO counts, NO decorative copy', async () => {
       const html = await renderHome();
       // isolate each TILE (section) — trim at its closing tag so later page
@@ -306,7 +311,9 @@ describe('UNIT AD', () => {
       // count.
       expect(segs.length).toBeGreaterThan(0);
       for (const seg of segs) {
-        expect(seg).toContain('Coming soon');
+        // OWNER RULING 2026-11-19: no "Coming soon" copy on any tile.
+        expect(seg).not.toContain('Coming soon');
+        expect(seg).toMatch(/data-state="empty"/);
         expect(seg).toMatch(/<a href="\/category\/[a-z-]+"/); // the one link
         // UNIT AL (ruling a) + the 2026-11-19 review-art packages: every
         // department now has art, so an empty tile carries a hero <img> with
@@ -331,12 +338,26 @@ describe('UNIT AD', () => {
         // fashion a MAIN, so populating it makes /category/fashion
         // promotable and the ONE O2 gate admits the slide — exactly the
         // O2.3 option-(a) auto-reveal ("hidden until fashion is populated").
-        // The law that survives untouched: the carousel renders CONTENT for
-        // the current slide only — the admitted slide rides as its aria-
-        // label alone, exactly one occurrence, never a second render.
-        expect(html.split('Easy Pieces Worth Repeating').length - 1).toBe(1);
-        // the admitted slide rides in the hero's "Also in this edit" rail
-        expect(html).toMatch(/Also in this edit[\s\S]{0,400}Easy Pieces Worth Repeating/);
+        // PIN RE-POINTED BY NAME (owner ruling 2026-11-19: the editorial hero
+        // block is removed — eyebrow, lede, secondary CTA and the "Also in this
+        // edit" rail are gone; a banner renders only when the lead slide
+        // carries art). The law that survives is the GATE, not its old display
+        // surface: populating fashion admits STYLE EDIT (proved by the gate
+        // call below), and the seeded slides carry no art, so the homepage
+        // renders NO hero section at all.
+        const { gateHeroSlides } = await import('@/lib/category-promotion');
+        const published = db.prepare(`SELECT * FROM hero_slides WHERE status = 'published'
+          AND (start_date IS NULL OR start_date <= datetime('now'))
+          AND (end_date IS NULL OR end_date >= datetime('now'))
+          ORDER BY sort_order ASC`).all() as any[];
+        const admitted = gateHeroSlides(published);
+        expect(admitted.map((sl: any) => sl.headline)).toContain('Easy Pieces Worth Repeating');
+        // retirement proof: no hero section without art, and the rail copy is
+        // gone from the render surface entirely.
+        expect(html).not.toContain('Also in this edit');
+        expect(html.split('Easy Pieces Worth Repeating').length - 1).toBe(0);
+        const anyArt = admitted.some((sl: any) => Boolean(sl.desktop_image || sl.tablet_image || sl.mobile_image));
+        if (!anyArt) expect(html).not.toContain('aria-label="Featured"');
       } finally {
         db.prepare(`DELETE FROM products WHERE slug LIKE 'ad-probe-%'`).run();
         publishAll();

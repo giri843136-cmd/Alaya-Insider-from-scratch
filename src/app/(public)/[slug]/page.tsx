@@ -42,11 +42,13 @@ export default async function LegalPage({ params }: { params: Promise<{ slug: st
     : page.content;
 
   return (
-    <div className="max-w-narrow mx-auto px-4 sm:px-6 py-8">
+    <div className="container-page py-6 sm:py-10">
       <Breadcrumbs items={[{ label: page.title }]} />
-      <h1 className="text-3xl font-semibold text-accent mb-6">{page.title}</h1>
-      <div className="article-content" dangerouslySetInnerHTML={{ __html: contentHtml }} />
-      <p className="text-xs text-gray-400 mt-8">Last updated: {new Date(page.updated_at).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</p>
+      <header className="mb-8 max-w-2xl border-b border-line pb-6">
+        <h1 className="shop-h1">{page.title}</h1>
+      </header>
+      <div className="article-content max-w-[78ch]" dangerouslySetInnerHTML={{ __html: contentHtml }} />
+      <p className="mt-8 text-xs text-ink-muted/70">Last updated: {new Date(page.updated_at).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</p>
     </div>
   );
 }

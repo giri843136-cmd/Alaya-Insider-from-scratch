@@ -1,127 +1,37 @@
 import Link from 'next/link';
 
 /**
- * The storefront hero, 2026 editorial pass — ONE composed frame, no autoplay.
- * The carousel it replaces asked the eye to wait; a single frame reads like a
- * magazine cover and keeps the LCP element stable.
+ * The storefront banner — commerce-first (owner ruling 2026-11-19).
  *
- * Content is still the owner's first published hero slide (gateHeroSlides has
- * already applied the promotion predicate), so nothing here invents copy. The
- * remaining admitted slides stay on the page as a numbered index — text, not
- * a second slide — so the gate's render proof survives the composition.
+ * WHAT CHANGED AND WHY: the top of the page used to be a typographic editorial
+ * block (eyebrow, display headline, lede, two CTAs and an "Also in this edit"
+ * rail). On a 20-product catalogue it consumed the entire fold to say nothing
+ * a visitor could act on, and no large retailer opens that way — they open
+ * with merchandise. The owner's instruction: keep only what a top e-commerce
+ * front end keeps.
  *
- * When the lead slide carries no art (the seeded catalogue), the frame turns
- * typographic: display line left, the index right. No stock imagery is ever
- * substituted for an owner asset.
+ * THE RULE NOW:
+ *   - a slide WITH art renders as a compact banner: the photograph, one short
+ *     headline over a scrim, one primary action. Nothing else.
+ *   - a slide WITHOUT art renders NOTHING. The page begins with the
+ *     departments, which is where the shopping starts anyway. No empty ivory
+ *     band, no placeholder, no stock imagery.
+ *
+ * The owner's copy is still the source: headline and CTA come from the slide
+ * row (gateHeroSlides has already applied the promotion predicate). This
+ * component renders; it never invents.
  */
-export default function EditorialHero({ slide, others = [] }: { slide?: any; others?: any[] }) {
+export default function EditorialHero({ slide }: { slide?: any }) {
   const image = slide?.desktop_image || slide?.tablet_image || slide?.mobile_image || '';
-  const onImage = !!image;
-  const eyebrow = slide?.eyebrow || '';
+  if (!image) return null;
+
   const headline = slide?.headline || '';
-  const description = slide?.description || '';
   const primaryLabel = slide?.primary_cta_label || '';
   const primaryHref = slide?.primary_cta_url || '';
-  const secondaryLabel = slide?.secondary_cta_label || '';
-  const secondaryHref = slide?.secondary_cta_url || '';
-
-  const index = others.length > 0 && (
-    <div className="lg:border-l lg:border-line lg:pl-8">
-      <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-warm">
-        Also in this edit
-      </p>
-      <ul className="mt-5 space-y-4">
-        {others.map((s: any, i: number) => (
-          <li key={s.id}>
-            <Link
-              href={s.primary_cta_url || s.secondary_cta_url || '/products'}
-              className="group flex items-baseline gap-3 text-ink-muted transition-colors hover:text-ink"
-            >
-              <span aria-hidden="true" className="text-[10px] tabular-nums text-warm/70">
-                {String(i + 2).padStart(2, '0')}
-              </span>
-              <span className="font-display text-[17px] leading-snug text-ink group-hover:text-accent">
-                {s.headline}
-              </span>
-              <svg
-                width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
-                className="ml-auto shrink-0 transition-transform duration-300 ease-out-expo group-hover:translate-x-0.5"
-              >
-                <path d="M5 12h14M12 5l7 7-7 7" />
-              </svg>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-
-  const copy = (
-    <>
-      {eyebrow && (
-        <span
-          className={`text-[10px] font-semibold uppercase tracking-[0.22em] ${
-            onImage ? 'text-white/70' : 'text-warm'
-          }`}
-        >
-          {eyebrow}
-        </span>
-      )}
-      {headline && (
-        <h2
-          className={`mt-5 max-w-[19ch] font-display text-[clamp(2.6rem,6.2vw,5.5rem)] leading-[0.98] tracking-[-0.035em] ${
-            onImage ? 'text-white' : 'text-accent'
-          }`}
-        >
-          {headline}
-        </h2>
-      )}
-      {description && (
-        <p
-          className={`mt-5 max-w-[46ch] text-[14px] leading-relaxed sm:text-[15px] ${
-            onImage ? 'text-white/70' : 'text-ink-muted'
-          }`}
-        >
-          {description}
-        </p>
-      )}
-      {(primaryHref || secondaryHref) && (
-        <div className="mt-9 flex flex-wrap items-center gap-3">
-          {primaryHref && primaryLabel && (
-            <Link href={primaryHref} className={`btn ${onImage ? 'btn-light' : 'btn-primary'}`}>
-              {primaryLabel}
-            </Link>
-          )}
-          {secondaryHref && secondaryLabel && (
-            <Link
-              href={secondaryHref}
-              className={`btn ${
-                onImage ? 'border border-white/35 text-white hover:bg-white/10' : 'btn-outline'
-              }`}
-            >
-              {secondaryLabel}
-            </Link>
-          )}
-        </div>
-      )}
-    </>
-  );
-
-  if (!onImage) {
-    return (
-      <section aria-label="Featured" className="relative isolate w-full border-b border-line bg-ivory">
-        <div className="container-page grid gap-12 py-16 sm:py-20 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,0.55fr)] lg:items-end lg:py-24">
-          <div>{copy}</div>
-          {index}
-        </div>
-      </section>
-    );
-  }
 
   return (
     <section aria-label="Featured" className="relative isolate w-full overflow-hidden bg-ivory">
-      <div className="relative flex min-h-[62vh] items-end sm:min-h-[70vh] lg:min-h-[80vh]">
+      <div className="relative flex min-h-[26vh] items-end sm:min-h-[30vh] lg:min-h-[34vh]">
         <img
           src={image}
           alt=""
@@ -130,45 +40,20 @@ export default function EditorialHero({ slide, others = [] }: { slide?: any; oth
           fetchPriority="high"
           decoding="async"
         />
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-t from-ink/80 via-ink/35 to-ink/5"
-        />
-        <div className="container-page relative z-10 pb-12 pt-28 sm:pb-16 lg:pb-20">{copy}</div>
-        <span
-          aria-hidden="true"
-          className="absolute bottom-6 right-6 hidden h-10 w-px bg-white/30 sm:block"
-        />
-      </div>
-
-      {others.length > 0 && (
-        <div className="container-page">
-          <ul className="flex flex-wrap items-center gap-x-8 gap-y-3 border-b border-line py-5">
-            <li className="text-[10px] font-semibold uppercase tracking-[0.18em] text-warm">
-              Also in this edit
-            </li>
-            {others.map((s: any) => (
-              <li key={s.id}>
-                <Link
-                  href={s.primary_cta_url || s.secondary_cta_url || '/products'}
-                  className="group inline-flex items-center gap-2 text-[12.5px] text-ink-muted transition-colors hover:text-ink"
-                >
-                  <span className="font-display text-[15px] leading-none text-ink">
-                    {s.headline}
-                  </span>
-                  <svg
-                    width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                    strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
-                    className="transition-transform duration-300 ease-out-expo group-hover:translate-x-0.5"
-                  >
-                    <path d="M5 12h14M12 5l7 7-7 7" />
-                  </svg>
-                </Link>
-              </li>
-            ))}
-          </ul>
+        <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-ink/70 via-ink/20 to-transparent" />
+        <div className="container-page relative z-10 flex flex-wrap items-end justify-between gap-4 pb-7 pt-16 sm:pb-8">
+          {headline && (
+            <h2 className="max-w-[22ch] font-display text-[clamp(1.4rem,2.2vw,2.1rem)] leading-[1.05] tracking-[-0.02em] text-white">
+              {headline}
+            </h2>
+          )}
+          {primaryHref && primaryLabel && (
+            <Link href={primaryHref} className="btn btn-light">
+              {primaryLabel}
+            </Link>
+          )}
         </div>
-      )}
+      </div>
     </section>
   );
 }

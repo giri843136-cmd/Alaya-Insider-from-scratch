@@ -3,6 +3,7 @@ import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
 import NewsletterBox from '@/components/public/NewsletterBox';
+import EditorialCover from '@/components/public/EditorialCover';
 
 // Query-aware (topic filter) → rendered per request, like the rest of the
 // storefront. Canonical stays path-only (query variants are crawl variants).
@@ -41,7 +42,7 @@ export default async function JournalPage(props: Props) {
       <Breadcrumbs items={[{ label: 'Journal' }]} />
       <header className="mb-8 max-w-2xl border-b border-line pb-8">
         <span className="section-eyebrow">The Journal</span>
-        <h1 className="section-title">Guides &amp; notes</h1>
+        <h1 className="shop-h1">Guides &amp; notes</h1>
         <p className="section-subtitle">Buying guides and considered notes to help you choose well.</p>
       </header>
 
@@ -66,11 +67,13 @@ export default async function JournalPage(props: Props) {
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
-          {articles.map((a: any) => (
+          {articles.map((a: any, i: number) => (
             <Link key={a.id} href={`/journal/${a.slug}`} className="group block">
               <div className="media-zoom aspect-[16/10] overflow-hidden rounded-[18px] bg-ivory">
-                {a.featured_image && (
+                {a.featured_image ? (
                   <img src={a.featured_image} alt={a.title} width={800} height={500} className="h-full w-full object-cover" loading="lazy" decoding="async" />
+                ) : (
+                  <EditorialCover label={a.category_name || 'The Journal'} index={i + 1} />
                 )}
               </div>
               <div className="mt-4 flex items-center gap-2">

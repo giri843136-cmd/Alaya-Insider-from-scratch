@@ -7,12 +7,14 @@ export const metadata = { title: 'About — Alaya Insider', ...canonicalMeta('/a
 
 export default function AboutPage() {
   return (
-    <div className="max-w-narrow mx-auto px-4 sm:px-6 py-8">
+    <div className="container-page py-6 sm:py-10">
       <Breadcrumbs items={[{ label: 'About' }]} />
 
-      <h1 className="text-3xl font-semibold text-accent mb-6">About Alaya Insider</h1>
+      <header className="mb-8 max-w-2xl border-b border-line pb-6">
+        <h1 className="shop-h1">About Alaya Insider</h1>
+      </header>
 
-      <div className="article-content">
+      <div className="article-content max-w-[78ch]">
         <h2>What We Do</h2>
         <p>Alaya Insider is an independent editorial platform that curates and recommends products across home, fashion, beauty, electronics, and more. We research, compare, and present products that we believe offer genuine value.</p>
 
