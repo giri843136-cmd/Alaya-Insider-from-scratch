@@ -1,6 +1,9 @@
 import nextConfig from "eslint-config-next";
 
 const eslintConfig = [
+  // Local screenshot/browser scratch (Chromium profile dumps) is not source
+  // and must not be linted.
+  { ignores: ['.tmp/**'] },
   ...nextConfig,
   {
     rules: {

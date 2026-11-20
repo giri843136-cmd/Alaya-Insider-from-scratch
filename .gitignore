@@ -54,6 +54,7 @@ next-env.d.ts
 # temporary
 *.tmp
 *.temp
+/.tmp/
 
 # tooling artifacts (exploration-only)
 tooling/

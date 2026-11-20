@@ -264,11 +264,20 @@ describe('UNIT X', () => {
     // AS-1 E live-render of plan nodes. Kept below: HIDDEN-while-empty and
     // HIDES-AGAIN-drafted (they assert the dead slug never leaks to a
     // surface). Fates: TASK-QUEUE.md "AS-1 GATE (report 4)".
-    test('HIDDEN while empty (nav, footer, homepage tile and sitemap all exclude)', async () => {
+    // SUPERSEDED 2026-11-20 (JOB A, owner: "in filter option only 3
+    // departments is showing it should show all departments"): the auto-hide
+    // rule NO LONGER GOVERNS NAVIGATION. Every published department stays in
+    // the nav and footer — an empty one renders, greyed — so nav/footer
+    // absence is now asserted for a different reason: this probe slug is
+    // drift-absent under AS-1 (no row, hence no department), not hidden for
+    // being empty. The predicate still owns the homepage tile and the
+    // sitemap exactly, and those two atoms still flip on product state.
+    // Carrier for the new nav rule: nav-departments.guard.test.ts.
+    test('the retired probe slug stays out of every surface; the predicate still hides its homepage tile and sitemap entry', async () => {
       expect(await surfaces()).toEqual({ nav: false, footer: false, home: false, sitemap: false });
     });
 
-    test('HIDES AGAIN when that row is DRAFTED (not deleted — drafted)', async () => {
+    test('HIDES AGAIN on the predicate surfaces when that row is DRAFTED (not deleted — drafted)', async () => {
       db.prepare(`UPDATE products SET status = 'draft' WHERE id = 'x-p-lux'`).run();
       expect(await surfaces()).toEqual({ nav: false, footer: false, home: false, sitemap: false });
     });

@@ -27,6 +27,7 @@ const navItems = [
   { href: '/admin/analytics', icon: '▤', label: 'Analytics' },
   { href: '/admin/hero', icon: '▶', label: 'Hero Carousel' },
   { href: '/admin/homepage', icon: '⌂', label: 'Homepage' },
+  { href: '/admin/chrome', icon: '☰', label: 'Storefront Chrome' },
   { href: '/admin/users', icon: '◉', label: 'Users' },
   { href: '/admin/activity', icon: '↻', label: 'Activity Log' },
   { href: '/admin/amazon', icon: 'A', label: 'Amazon API' },

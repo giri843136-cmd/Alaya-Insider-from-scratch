@@ -192,15 +192,32 @@ describe('TASK 7: every indexable public page self-canonicalizes', () => {
 
   it('client-only routes carry their metadata through a server layout (no use-client file may own it)', () => {
     // The two client pages and their REQUIRED carrier layouts:
-    for (const f of ['contact/page.tsx', 'search/page.tsx']) {
-      const src = readFileSync(join(PUB, f), 'utf8');
+    // SUPERSEDED 2026-11-20 (JOB A, owner): /search is no longer a client
+    // component — it resolves the department list on the server and hands it
+    // to SearchClient, so the page now OWNS its metadata and needs no layout
+    // carrier. The rule this atom encodes is kept, not weakened: a route's
+    // canonical must come from a server module that actually reaches the
+    // head, either the page itself (server page) or its carrier layout
+    // (client page). /contact is unchanged and still exercises the carrier
+    // path; a page that silently loses both still fails below.
+    const pairs = [
+      { page: 'contact/page.tsx', layout: 'contact/layout.tsx' },
+      { page: 'search/page.tsx', layout: 'search/layout.tsx' },
+    ];
+    const serverPages = new Set<string>();
+    for (const { page } of pairs) {
+      const src = readFileSync(join(PUB, page), 'utf8');
+      if (/['"]use client['"]/.test(src)) continue;
+      serverPages.add(page);
       expect(
-        /['"]use client['"]/.test(src) ? '' :
-        `TASK 7 LAYOUT CARRIER STALE: ${f} is no longer a client component — its ` +
-        `metadata belongs in the page itself again.`,
+        /alternates|canonicalMeta/.test(src) ? '' :
+        `TASK 7 UNCARRIED CANONICAL: ${page} is a server component but exports no ` +
+        `canonical — add canonicalMeta() to the page itself.`,
       ).toBe('');
     }
-    for (const f of ['contact/layout.tsx', 'search/layout.tsx']) {
+    for (const { page, layout: f } of pairs) {
+      // A server page owns its metadata; its layout carrier is optional.
+      if (serverPages.has(page)) continue;
       let src: string;
       try {
         src = readFileSync(join(PUB, f), 'utf8');

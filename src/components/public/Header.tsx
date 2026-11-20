@@ -5,6 +5,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import SavedBadge from './SavedBadge';
 import SearchOverlay from './SearchOverlay';
+import { HEADER_RAIL_SEED, visibleLinks, type ChromeLink } from '@/lib/chrome-defaults';
 
 // UNIT L (owner ruling, 2026-09-26): category links in the nav are PROMOTED
 // by the ONE shared predicate — a category appears here only while it holds
@@ -19,7 +20,13 @@ import SearchOverlay from './SearchOverlay';
 //   command-palette search, saved items) — plus a full-width department
 //   panel and a slide-in mobile drawer. Navigation data is untouched:
 //   every category link still comes from getPromotedNavCategories().
-export default function Header({ navCategories = [] as Array<{ slug: string; name: string }> }: { navCategories?: Array<{ slug: string; name: string }> }) {
+export default function Header({
+  navDepartments = [] as Array<{ slug: string; name: string; is_live: boolean }>,
+  railLinks = HEADER_RAIL_SEED,
+}: {
+  navDepartments?: Array<{ slug: string; name: string; is_live: boolean }>;
+  railLinks?: ChromeLink[];
+}) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -98,14 +105,14 @@ export default function Header({ navCategories = [] as Array<{ slug: string; nam
     closeTimer.current = setTimeout(() => setMenuOpen(false), 140);
   }, []);
 
-  const navLinks = [
-    { href: '/products', label: 'Shop All' },
-    ...navCategories.map((c) => ({ href: `/category/${c.slug}`, label: c.name })),
-    { href: '/journal', label: 'Guides' },
-    { href: '/collections', label: 'Collections' },
-  ];
-  // The inline bar shows a curated slice; every department lives in the panel.
-  const inlineCategories = navCategories.slice(0, 4);
+  // JOB A (owner, 2026-11-20): EVERY published department renders on every
+  // surface. `is_live` only greys an empty department's name — it never hides
+  // it. The rail scrolls horizontally; the panel wraps in three columns.
+  const fixedRailLinks = visibleLinks(railLinks);
+  const departmentTone = (isLive: boolean) =>
+    isLive
+      ? 'text-ink/75 hover:bg-accent/5 hover:text-accent'
+      : 'text-ink-muted/80 hover:bg-accent/5 hover:text-accent';
 
   return (
     <header className={`sticky top-0 z-50 ${scrolled ? 'is-scrolled' : ''}`}>
@@ -159,10 +166,10 @@ export default function Header({ navCategories = [] as Array<{ slug: string; nam
             </span>
           </Link>
 
-          {/* Inline departments */}
-          <nav aria-label="Shop departments" className="ml-6 hidden items-center gap-0.5 xl:flex">
+          {/* Inline departments — every department, horizontally scrollable */}
+          <nav aria-label="Shop departments" className="ml-6 hidden min-w-0 flex-1 items-center gap-0.5 xl:flex">
             <div
-              className="relative"
+              className="relative shrink-0"
               onMouseEnter={openMenu}
               onMouseLeave={scheduleClose}
             >
@@ -181,13 +188,26 @@ export default function Header({ navCategories = [] as Array<{ slug: string; nam
                 </svg>
               </button>
             </div>
-            {inlineCategories.map((category) => (
-              <Link key={category.slug} href={`/category/${category.slug}`} className="flex h-9 items-center rounded-full px-3 text-[13px] font-medium text-ink/75 transition hover:bg-accent/5 hover:text-accent">
-                {category.name}
-              </Link>
-            ))}
-            <Link href="/journal" className="flex h-9 items-center rounded-full px-3 text-[13px] font-medium text-ink/75 transition hover:bg-accent/5 hover:text-accent">Guides</Link>
-            <Link href="/collections" className="flex h-9 items-center rounded-full px-3 text-[13px] font-medium text-ink/75 transition hover:bg-accent/5 hover:text-accent">Collections</Link>
+            <div className="flex min-w-0 items-center gap-0.5 overflow-x-auto no-scrollbar">
+              {navDepartments.map((category) => (
+                <Link
+                  key={category.slug}
+                  href={`/category/${category.slug}`}
+                  className={`flex h-9 shrink-0 items-center rounded-full px-3 text-[13px] font-medium transition ${departmentTone(category.is_live)}`}
+                >
+                  {category.name}
+                </Link>
+              ))}
+              {fixedRailLinks.map((link) => (
+                <Link
+                  key={`${link.href}-${link.label}`}
+                  href={link.href}
+                  className="flex h-9 shrink-0 items-center rounded-full px-3 text-[13px] font-medium text-ink/75 transition hover:bg-accent/5 hover:text-accent"
+                >
+                  {link.label}
+                </Link>
+              ))}
+            </div>
           </nav>
 
           <div className="ml-auto flex items-center gap-1">
@@ -236,12 +256,12 @@ export default function Header({ navCategories = [] as Array<{ slug: string; nam
                 <div>
                   <p className="mb-4 text-[10px] font-semibold uppercase tracking-[0.18em] text-ink-muted/70">Departments</p>
                   <ul className="grid grid-cols-3 gap-x-8 gap-y-1">
-                    {navCategories.map((category) => (
+                    {navDepartments.map((category) => (
                       <li key={category.slug}>
                         <Link
                           href={`/category/${category.slug}`}
                           onClick={() => setMenuOpen(false)}
-                          className="group flex items-center justify-between gap-2 rounded-lg py-2 text-[13px] font-medium text-ink/80 transition hover:text-accent"
+                          className={`group flex items-center justify-between gap-2 rounded-lg py-2 text-[13px] font-medium transition hover:text-accent ${category.is_live ? 'text-ink/80' : 'text-ink-muted/80'}`}
                         >
                           <span>{category.name}</span>
                           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="opacity-0 transition-all duration-300 group-hover:translate-x-0.5 group-hover:opacity-100">
@@ -250,7 +270,7 @@ export default function Header({ navCategories = [] as Array<{ slug: string; nam
                         </Link>
                       </li>
                     ))}
-                    {navCategories.length === 0 && (
+                    {navDepartments.length === 0 && (
                       <li className="py-2 text-[13px] text-ink-muted">Departments open as products are curated.</li>
                     )}
                   </ul>
@@ -323,8 +343,8 @@ export default function Header({ navCategories = [] as Array<{ slug: string; nam
               <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-ink-muted/70">Departments</p>
               <nav aria-label="Mobile departments" className="mb-6 divide-y divide-line/70 border-y border-line/70">
                 <Link href="/products" onClick={() => setMobileOpen(false)} className="flex items-center justify-between py-3.5 text-[15px] font-medium text-ink">Shop all <span aria-hidden="true" className="text-ink-muted/40">→</span></Link>
-                {navCategories.map((category) => (
-                  <Link key={category.slug} href={`/category/${category.slug}`} onClick={() => setMobileOpen(false)} className="flex items-center justify-between py-3.5 text-[15px] text-ink/85">
+                {navDepartments.map((category) => (
+                  <Link key={category.slug} href={`/category/${category.slug}`} onClick={() => setMobileOpen(false)} className={`flex items-center justify-between py-3.5 text-[15px] ${category.is_live ? 'text-ink/85' : 'text-ink-muted/80'}`}>
                     {category.name}
                     <span aria-hidden="true" className="text-ink-muted/40">→</span>
                   </Link>
@@ -360,7 +380,7 @@ export default function Header({ navCategories = [] as Array<{ slug: string; nam
       )}
 
       {searchOpen && (
-        <SearchOverlay open onClose={() => setSearchOpen(false)} categories={navCategories} />
+        <SearchOverlay open onClose={() => setSearchOpen(false)} categories={navDepartments} />
       )}
     </header>
   );

@@ -9,7 +9,12 @@ import { stripTitleClaims, stripExcerptClaims, hasArticleTestBasis, hasComparati
 
 export async function GET(req: NextRequest) {
   ensureDbReady();
-  const q = new URL(req.url).searchParams.get('q') || '';
+  const url = new URL(req.url);
+  const q = url.searchParams.get('q') || '';
+  // JOB A (owner, 2026-11-20): the search-scope dropdown names a department
+  // slug; the filter must cover that department's WHOLE subtree, so it walks
+  // categories.parent_id recursively rather than matching one id.
+  const dept = (url.searchParams.get('dept') || '').trim();
   if (!q || q.length < 2) {
     return NextResponse.json({ products: [], articles: [], categories: [] });
   }
@@ -17,7 +22,20 @@ export async function GET(req: NextRequest) {
   const db = getDb();
   const s = `%${q}%`;
 
+  const deptCte = dept
+    ? `WITH RECURSIVE dept_tree(id) AS (
+         SELECT id FROM categories WHERE slug = ? AND parent_id IS NULL
+         UNION
+         SELECT c.id FROM categories c JOIN dept_tree d ON c.parent_id = d.id
+       )`
+    : '';
+  const deptFilter = dept
+    ? ` AND (p.category_id IN (SELECT id FROM dept_tree) OR p.subcategory_id IN (SELECT id FROM dept_tree))`
+    : '';
+  const productParams: any[] = dept ? [dept, s, s, s, s] : [s, s, s, s];
+
   const rawProducts = db.prepare(`
+    ${deptCte}
     SELECT p.id, p.name, p.slug, p.primary_image, p.image_alt, p.short_description,
            p.seo_title, p.seo_description, p.cta_text, p.published_at, p.is_featured,
            p.is_trending, p.is_editors_pick,
@@ -26,9 +44,9 @@ export async function GET(req: NextRequest) {
     FROM products p
     LEFT JOIN brands b ON p.brand_id = b.id
     WHERE (p.name LIKE ? OR b.name LIKE ? OR p.tags LIKE ? OR p.short_description LIKE ?)
-      AND p.status = 'published' AND p.deleted_at IS NULL
+      AND p.status = 'published' AND p.deleted_at IS NULL${deptFilter}
     LIMIT 8
-  `).all(s, s, s, s);
+  `).all(...productParams);
 
   // Geo-aware enrichment: India → .in/₹, US → .com/$ (fallback .in), others → .in + OneLink.
   const geo = resolveVisitorStore(req.headers);

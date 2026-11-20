@@ -11,6 +11,7 @@ import { canonicalMeta, ogMeta } from '@/lib/seo';
 import { attachPromotable, gateHeroSlides } from '@/lib/category-promotion';
 import { PARKED_ANCHOR } from '@/lib/taxonomy-v1';
 import { trendingSubtitle } from '@/lib/trending-subtitle';
+import { getChrome } from '@/lib/chrome';
 
 // TASK 7+8: home self-canonicalizes; og.url mirrors it and og.title is the full
 // site identity (not the bare name). og:image = site default IFF the owner
@@ -138,11 +139,17 @@ async function getHomeData() {
   const trendingCopy = sMap['trending']?.content || {};
   const trendingSubtitleText = trendingSubtitle(trendingClickTotal, trendingCopy);
 
-  return { sMap, featuredCats, trending: enrichedTrending, trendingSubtitleText, editorsPicks: enrichedEditorsPicks, popular: enrichedPopular, articles, collections, disclosure, heroSlides, heroSettings };
+  // JOB B (owner, 2026-11-20): the announcement strip is chrome the owner
+  // edits at /admin/chrome. Its copy moved verbatim into site_settings
+  // (announcement_text/href/visible); a database with no settings row falls
+  // back to the same sentence, so the strip reads identically.
+  const announcement = getChrome().announcement;
+
+  return { sMap, featuredCats, trending: enrichedTrending, trendingSubtitleText, editorsPicks: enrichedEditorsPicks, popular: enrichedPopular, articles, collections, disclosure, heroSlides, heroSettings, announcement };
 }
 
 export default async function HomePage() {
-  const { sMap, featuredCats, trending, trendingSubtitleText, editorsPicks, popular, articles, collections, disclosure, heroSlides } = await getHomeData();
+  const { sMap, featuredCats, trending, trendingSubtitleText, editorsPicks, popular, articles, collections, disclosure, heroSlides, announcement } = await getHomeData();
   const featuredPick = (editorsPicks as any[])[0] || (popular as any[])[0] || null;
   const editionLabel = sMap['editors_picks']?.title || "Editor's Picks";
 
@@ -156,11 +163,11 @@ export default async function HomePage() {
       <h1 className="sr-only">Alaya Insider — better products, better choices</h1>
 
       {/* Announcement */}
-      {sMap['announcement']?.is_visible === 1 && (
+      {announcement.visible && (
         <div className="border-b border-line/70 bg-ivory text-center">
-          <p className="container-page flex items-center justify-center gap-2 py-2.5 text-[11.5px] tracking-[0.01em] text-ink-muted">
-            <span aria-hidden="true" className="h-1 w-1 rounded-full bg-sage" />
-            {sMap['announcement'].title}
+          <p className="container-page py-2.5 text-center text-[11.5px] tracking-[0.01em] text-ink-muted">
+            <span aria-hidden="true" className="mr-2 inline-block h-1 w-1 shrink-0 rounded-full bg-sage align-middle" />
+            <Link href={announcement.href} className="align-middle transition-colors hover:text-ink">{announcement.text}</Link>
           </p>
         </div>
       )}

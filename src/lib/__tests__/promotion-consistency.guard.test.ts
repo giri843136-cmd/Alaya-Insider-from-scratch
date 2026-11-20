@@ -193,8 +193,20 @@ describe('UNIT L: one promotion predicate across homepage, header, footer, sitem
     // empty fashion/lifestyle while the predicate and sitemap said no); GREEN
     // once all four read the ONE predicate. This is the permanent form of the
     // ruling's item 4. (Homepage measure re-pointed BY NAME per AD2 — see
-    // homepagePopulated above; sitemap/header/footer measures untouched.)
+    // homepagePopulated above.)
+    //
+    // SUPERSEDED 2026-11-20 (JOB A, owner: "in filter option only 3
+    // departments is showing it should show all departments"): the HEADER's
+    // expected set is no longer the predicate but the NAVIGATION set — every
+    // published, non-parked department (getNavDepartments), including empty
+    // ones. The predicate still owns the homepage tile and the sitemap
+    // exactly, and the footer remains a BOUNDED subset of the nav set (first
+    // 8 departments + an "All departments" link), so it may never advertise a
+    // department the nav hides. Carrier for the nav rule:
+    // nav-departments.guard.test.ts.
     const promo = await promotableSlugs();
+    const { getNavDepartments } = await import('@/lib/category-promotion');
+    const navSet = new Set(getNavDepartments().map((d: { slug: string }) => d.slug));
     const sitemap = (await import('@/app/sitemap')).default;
     const paths = (sitemap() as any[]).map((e: any) => new URL(e.url).pathname);
     const mismatches: string[] = [];
@@ -206,15 +218,16 @@ describe('UNIT L: one promotion predicate across homepage, header, footer, sitem
       // beauty/travel even before this ruling): their contract is the
       // contradiction class that actually occurred — they may never advertise
       // a category the predicate says hide (subset of promotable).
-      const surfaces: Array<[string, boolean, string]> = [
-        ['homepage', homepagePopulated(slug), 'exact'],
-        ['sitemap', paths.includes(`/category/${slug}`), 'exact'],
-        ['header', headerHtml.includes(`/category/${slug}"`), 'subset'],
-        ['footer', footerHtml.includes(`/category/${slug}"`), 'subset'],
+      const inNav = navSet.has(slug);
+      const surfaces: Array<[string, boolean, string, boolean]> = [
+        ['homepage', homepagePopulated(slug), 'exact', should],
+        ['sitemap', paths.includes(`/category/${slug}`), 'exact', should],
+        ['header', headerHtml.includes(`/category/${slug}"`), 'exact', inNav],
+        ['footer', footerHtml.includes(`/category/${slug}"`), 'subset-of-nav', inNav],
       ];
-      for (const [name, state, mode] of surfaces) {
-        const violates = mode === 'exact' ? state !== should : state && !should;
-        if (violates) mismatches.push(`${name}:${slug} renders=${state} predicate=${should} (${mode} surface)`);
+      for (const [name, state, mode, expected] of surfaces) {
+        const violates = mode === 'exact' ? state !== expected : state && !expected;
+        if (violates) mismatches.push(`${name}:${slug} renders=${state} expected=${expected} (${mode} surface)`);
       }
     }
     expect(
@@ -241,27 +254,35 @@ describe('UNIT L: one promotion predicate across homepage, header, footer, sitem
     ).toBe('');
   });
 
-  it('RED (pre-predicate tree): the header nav advertises empty categories', async () => {
-    const promo = await promotableSlugs();
-    const emptyPromoted = ['fashion', 'lifestyle', 'boutique'].filter(
-      (s) => !promo.has(s) && headerHtml.includes('/category/' + s + '"'),
+  // SUPERSEDED 2026-11-20 (JOB A, owner): BOTH atoms below encoded the
+  // auto-hide rule the owner has replaced for navigation. They are re-pointed
+  // BY NAME to the rule that replaced it: the header advertises EXACTLY the
+  // navigation set, the footer advertises only members of that set. An empty
+  // department is now legitimately advertised (greyed), and a parked or
+  // owner-hidden one is never advertised — which is the drift that matters.
+  it('header nav advertises exactly the navigation set (empty departments included)', async () => {
+    const { getNavDepartments } = await import('@/lib/category-promotion');
+    const navSet = new Set(getNavDepartments().map((d: { slug: string }) => d.slug));
+    const wrong = ['fashion', 'lifestyle', 'boutique'].filter(
+      (s) => headerHtml.includes('/category/' + s + '"') !== navSet.has(s),
     );
     expect(
-      emptyPromoted.length === 0 ? '' :
-      FAIL_PREFIX + ': header nav links ' + emptyPromoted.join(', ') +
-      ' which hold ZERO live published products. The nav must read the shared predicate.',
+      wrong.length === 0 ? '' :
+      FAIL_PREFIX + ': header nav disagrees with getNavDepartments() on ' + wrong.join(', ') +
+      '. The nav renders every published department and nothing else.',
     ).toBe('');
   });
 
-  it('RED (pre-predicate tree): the footer advertises empty categories', async () => {
-    const promo = await promotableSlugs();
+  it('footer advertises only departments in the navigation set', async () => {
+    const { getNavDepartments } = await import('@/lib/category-promotion');
+    const navSet = new Set(getNavDepartments().map((d: { slug: string }) => d.slug));
     const emptyPromoted = ['fashion', 'lifestyle', 'boutique'].filter(
-      (s) => !promo.has(s) && footerHtml.includes('/category/' + s + '"'),
+      (s) => !navSet.has(s) && footerHtml.includes('/category/' + s + '"'),
     );
     expect(
       emptyPromoted.length === 0 ? '' :
       FAIL_PREFIX + ': footer links ' + emptyPromoted.join(', ') +
-      ' which hold ZERO live published products. The footer must read the shared predicate.',
+      ' which the navigation set does not include (parked or owner-hidden).',
     ).toBe('');
   });
 
@@ -316,10 +337,18 @@ describe('UNIT L: one promotion predicate across homepage, header, footer, sitem
     const foot2 = layout2.slice(layout2.indexOf('<footer'));
     const paths2 = ((await import('@/app/sitemap')).default() as any[]).map((e: any) => new URL(e.url).pathname);
 
+    // SUPERSEDED 2026-11-20 (JOB A, owner): the footer is a BOUNDED column
+    // (lead links + the first 8 departments + "All departments"), so its atom
+    // is re-pointed BY NAME from "must list it" to "lists it only if it is
+    // inside that slice; otherwise the /categories link stands in". The other
+    // three surfaces still flip together on the first published product.
+    const { getNavDepartments } = await import('@/lib/category-promotion');
+    const navSlugs = getNavDepartments().map((d: { slug: string }) => d.slug);
+    const inDiscoverSlice = navSlugs.slice(0, 8).includes('boutique');
     const surfaces: Array<[string, boolean]> = [
       ['homepage', h2.includes('/category/boutique"')],
       ['header', nav2.includes('/category/boutique"')],
-      ['footer', foot2.includes('/category/boutique"')],
+      ['footer', inDiscoverSlice ? foot2.includes('/category/boutique"') : foot2.includes('href="/categories"')],
       ['sitemap', paths2.includes('/category/boutique')],
     ];
     const failed = surfaces.filter(([, ok]) => !ok).map(([name]) => name);
@@ -330,7 +359,8 @@ describe('UNIT L: one promotion predicate across homepage, header, footer, sitem
     ).toBe('');
     // and the child page is emitted too (it now has a live product):
     expect(paths2).toContain('/category/boutique/new-arrivals');
-    // ...while the still-empty fixture mains stay hidden:
+    // ...while the still-empty PARKED fixture main stays out of every surface
+    // (JOB A: emptiness no longer hides a department; parking still does):
     expect(h2).not.toContain('/category/lifestyle"');
     expect(nav2).not.toContain('/category/lifestyle"');
     expect(foot2).not.toContain('/category/lifestyle"');
