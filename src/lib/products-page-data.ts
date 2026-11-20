@@ -154,7 +154,7 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
  * Filter facets for the server-rendered filter bar. Public-safe columns
  * only (id/name/slug/parent linkage — no admin fields).
  */
-export function getFilterFacets(): { categories: any[]; brands: any[] } {
+export function getFilterFacets(): { categories: any[]; brands: any[]; hasPrice: boolean; hasRating: boolean } {
   ensureDbReady();
   const db = getDb();
   const categories = db.prepare(`
@@ -164,5 +164,22 @@ export function getFilterFacets(): { categories: any[]; brands: any[] } {
     ORDER BY c.sort_order, c.name
   `).all();
   const brands = db.prepare('SELECT id, name, slug FROM brands ORDER BY name').all();
-  return { categories, brands };
+  // OWNER CONTRACT (honesty): this catalogue carries no prices and no ratings —
+  // every row is NULL on both columns, deliberately. A control that sorts by a
+  // null column, or filters on a rating that cannot exist, is a promise the
+  // site cannot keep. The facets therefore report whether ANY published row
+  // carries each value, and the UI renders the control only when the data is
+  // real. Import priced/rated rows and the controls appear on their own.
+  const probe = db.prepare(
+    `SELECT
+       SUM(CASE WHEN current_price IS NOT NULL THEN 1 ELSE 0 END) AS priced,
+       SUM(CASE WHEN rating IS NOT NULL THEN 1 ELSE 0 END) AS rated
+     FROM products WHERE status = 'published' AND deleted_at IS NULL`,
+  ).get() as { priced: number | null; rated: number | null };
+  return {
+    categories,
+    brands,
+    hasPrice: Number(probe?.priced ?? 0) > 0,
+    hasRating: Number(probe?.rated ?? 0) > 0,
+  };
 }

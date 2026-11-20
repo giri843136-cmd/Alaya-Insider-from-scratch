@@ -25,7 +25,13 @@ interface CurrentFilters {
   minRating: string;
 }
 
-export function SortSelect({ current }: { current: string }) {
+export function SortSelect({ current, hasPrice = false, hasRating = false }: {
+  current: string;
+  /** no priced rows -> a price sort is a no-op, so it is not offered */
+  hasPrice?: boolean;
+  /** no rated rows -> a rating sort would claim reviews that do not exist */
+  hasRating?: boolean;
+}) {
   const router = useRouter();
   const setSort = (sort: string) => {
     const params = new URLSearchParams(window.location.search);
@@ -48,10 +54,14 @@ export function SortSelect({ current }: { current: string }) {
         >
           <option value="newest">Newest</option>
           <option value="popular">Popular</option>
-          <option value="rating">Highest Rated</option>
-          <option value="price_asc">Price: Low to High</option>
-          <option value="price_desc">Price: High to Low</option>
           <option value="featured">Featured</option>
+          <option value="name_asc">Name A–Z</option>
+          {/* Honesty contract: these three sort a column that is NULL on every
+              row today, so they would silently do nothing. They render only
+              when the catalogue actually carries prices/ratings. */}
+          {hasRating && <option value="rating">Highest Rated</option>}
+          {hasPrice && <option value="price_asc">Price: Low to High</option>}
+          {hasPrice && <option value="price_desc">Price: High to Low</option>}
         </select>
         <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-ink-muted">
           <path d="M6 9l6 6 6-6" />
@@ -65,11 +75,15 @@ function FilterForm({
   categories,
   brands,
   current,
+  hasPrice = false,
+  hasRating = false,
   onCommit,
 }: {
   categories: any[];
   brands: any[];
   current: CurrentFilters;
+  hasPrice?: boolean;
+  hasRating?: boolean;
   onCommit?: () => void;
 }) {
   const router = useRouter();
@@ -145,6 +159,7 @@ function FilterForm({
         </select>
       </div>
 
+      {hasPrice && (
       <div>
         <span className="mb-2 block text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-muted/70">Price band</span>
         <div className="flex items-center gap-2">
@@ -185,7 +200,9 @@ function FilterForm({
           />
         </div>
       </div>
+      )}
 
+      {hasRating && (
       <div>
         <label htmlFor="filter-rating" className="mb-2 block text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-muted/70">Rating</label>
         <select
@@ -204,6 +221,7 @@ function FilterForm({
           <option value="3">3.0 and up</option>
         </select>
       </div>
+      )}
     </div>
   );
 }
@@ -213,7 +231,7 @@ function activeCount(current: CurrentFilters): number {
     .filter(Boolean).length;
 }
 
-export function FiltersSidebar({ categories, brands, current }: { categories: any[]; brands: any[]; current: CurrentFilters }) {
+export function FiltersSidebar({ categories, brands, current, hasPrice = false, hasRating = false }: { categories: any[]; brands: any[]; current: CurrentFilters; hasPrice?: boolean; hasRating?: boolean }) {
   const router = useRouter();
   const count = activeCount(current);
 
@@ -228,7 +246,7 @@ export function FiltersSidebar({ categories, brands, current }: { categories: an
             </button>
           )}
         </div>
-        <FilterForm categories={categories} brands={brands} current={current} />
+        <FilterForm categories={categories} brands={brands} current={current} hasPrice={hasPrice} hasRating={hasRating} />
         {count > 0 && (
           <div className="mt-6 rounded-xl bg-paper p-3 text-[11px] text-ink-muted">
             {count} {count === 1 ? 'filter' : 'filters'} applied
@@ -240,7 +258,7 @@ export function FiltersSidebar({ categories, brands, current }: { categories: an
 }
 
 /** Mobile sheet: same form, one tap away. */
-export function MobileFilters({ categories, brands, current }: { categories: any[]; brands: any[]; current: CurrentFilters }) {
+export function MobileFilters({ categories, brands, current, hasPrice = false, hasRating = false }: { categories: any[]; brands: any[]; current: CurrentFilters; hasPrice?: boolean; hasRating?: boolean }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const count = activeCount(current);
@@ -280,7 +298,7 @@ export function MobileFilters({ categories, brands, current }: { categories: any
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
               </button>
             </div>
-            <FilterForm categories={categories} brands={brands} current={current} onCommit={() => setOpen(false)} />
+            <FilterForm categories={categories} brands={brands} current={current} hasPrice={hasPrice} hasRating={hasRating} onCommit={() => setOpen(false)} />
             <div className="mt-7 flex items-center gap-3">
               <button type="button" onClick={() => setOpen(false)} className="btn btn-primary flex-1">Show results</button>
               {count > 0 && (
