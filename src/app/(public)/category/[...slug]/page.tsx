@@ -11,7 +11,6 @@ import Breadcrumbs from '@/components/public/Breadcrumbs';
 import ProductCard from '@/components/public/ProductCard';
 import NewsletterBox from '@/components/public/NewsletterBox';
 import { enrichProductsWithLivePrice } from '@/lib/amazon-price';
-import { imageRatio } from '@/lib/image-ratio';
 import { resolveVisitorStore } from '@/lib/geo';
 import type { Metadata } from 'next';
 
@@ -161,16 +160,6 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
 
   const { category, parent: parentCategory } = resolved;
 
-  // The band takes its shape from the delivered art (owner report 2026-11-21:
-  // banners were being cropped). Art at 2:1 or wider keeps `cover` in its own
-  // ratio; anything squarer is contained rather than cut into a strip.
-  const heroRatio = imageRatio(category.image);
-  const heroIsBanner = !!heroRatio && heroRatio.w / heroRatio.h >= 2;
-  const heroAspect = heroIsBanner
-    ? `${heroRatio!.w} / ${heroRatio!.h}`
-    : '16 / 9';
-  const heroContains = !!heroRatio && !heroIsBanner;
-
   const subcategories = db.prepare(
     'SELECT id, name, slug, description, image FROM categories WHERE parent_id = ? ORDER BY sort_order'
   ).all(category.id) as any[];
@@ -238,21 +227,12 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
                 and ~48% of the width on a phone. The box now matches the art,
                 and on phones the copy steps out of the picture instead of
                 sitting on a sliver of it. */}
-            {/* OWNER REPORT 2026-11-21: the box was pinned to 3:1 while the
-                delivered art is 3:1 for some departments and 16:9 (or 4:3 for a
-                category card) for others — `cover` cropped whichever did not
-                match. The frame now takes the art's own ratio; art that is not
-                banner-shaped at all is contained on the ivory plate instead of
-                being cut down to a strip. */}
-            <div
-              className="relative w-full overflow-hidden bg-ivory"
-              style={{ aspectRatio: heroAspect }}
-            >
+            <div className="relative aspect-[3/1] w-full overflow-hidden">
               <img
                 src={category.image}
                 alt=""
                 aria-hidden="true"
-                className={`h-full w-full ${heroContains ? 'object-contain' : 'object-cover object-[50%_30%]'}`}
+                className="h-full w-full object-cover object-[50%_30%]"
                 loading="eager"
                 decoding="async"
               />
@@ -313,11 +293,8 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
                 data-state={empty ? 'empty' : 'populated'}
               >
                 {sub.image ? (
-                  <div className="media-zoom aspect-[4/3] bg-white">
-                    {/* uniform tile, whole picture: the catalogue mixes 4:3
-                        cards with 1:1 thumbs and legacy 16:9 jpgs, so a fixed
-                        frame can only be honest with `contain`. */}
-                    <img src={sub.image} alt={sub.name} className="h-full w-full object-contain p-2" loading="lazy" decoding="async" />
+                  <div className="media-zoom aspect-[4/3] bg-ivory">
+                    <img src={sub.image} alt={sub.name} width={400} height={300} className="h-full w-full object-cover" loading="lazy" decoding="async" />
                   </div>
                 ) : null}
                 <div className="p-3.5">

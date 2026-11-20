@@ -209,7 +209,7 @@ export default function SearchOverlay({
                         <Link href={`/product/${product.slug}`} onClick={onClose} className="group flex items-center gap-4 rounded-lg px-2 py-3 transition hover:bg-white">
                           <span className="h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-ivory">
                             {product.primary_image ? (
-                              <img src={product.primary_image} alt="" className="h-full w-full object-contain p-0.5" loading="lazy" decoding="async" />
+                              <img src={product.primary_image} alt="" width={48} height={48} className="h-full w-full object-cover" loading="lazy" decoding="async" />
                             ) : (
                               <span className="block h-full w-full" />
                             )}
