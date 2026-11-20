@@ -93,18 +93,59 @@ export function hasLiveProduct(slug: string): boolean {
  * After the 15-main reconciliation those slugs are DEMOTED CHILDREN, so a
  * hard-coded nav would render zero category links and could never name a
  * new main. The nav reads THE ONE PREDICATE from the DB.
- *
- * UNIT X (owner ruling, 2026-09-28) SUPERSEDES the W "featured ∩ promotable"
- * shape: "auto-hidden-by-default in nav/footer, auto-reveal by the same
- * structure as products" — a nav link appears exactly when the predicate
- * says promotable, with no extra is_featured filter (curation stays in the
- * homepage tiles; the nav tells the truth about what is live). Labels are
- * the owner's own category names — nothing invented. Auto-reveal holds:
- * an empty category is hidden everywhere; the moment it holds a live
- * published product it appears with no further work — and hides again if
- * that row is drafted or deleted (pinned by unit-x-vocabulary.guard.test.ts).
+ */
+/**
+ * 2026-11-20 (owner): "in filter option only 3 departments is showing it should
+ * show all departments". Returns EVERY parentless category the owner has
+ * published, excluding the parked subtree (__parked-legacy__ and descendants).
+ * The promotable predicate still controls ordering/badging, never visibility.
+ * One query plus the existing set lookup — no N+1.
+ */
+export function getNavDepartments(): Array<{ slug: string; name: string; is_live: boolean }> {
+  return getDepartmentsWithVisibility()
+    .filter((d) => d.show_in_nav === 1)
+    .map((d) => ({ slug: d.slug, name: d.name, is_live: d.is_live }));
+}
+
+/**
+ * JOB B (owner, 2026-11-20): the admin Storefront Chrome screen toggles
+ * `show_in_nav` per department, so it needs the full list INCLUDING the
+ * hidden ones. One query either way. Never used by the storefront.
+ */
+export function getDepartmentsWithVisibility(): Array<{
+  slug: string;
+  name: string;
+  is_live: boolean;
+  show_in_nav: number;
+  sort_order: number;
+}> {
+  ensureDbReady();
+  const db = getDb();
+  const promotable = getPromotableCategorySlugs();
+  const rows = db
+    .prepare(
+      `SELECT slug, name, sort_order, show_in_nav FROM categories
+       WHERE parent_id IS NULL
+         AND slug != ?
+       ORDER BY sort_order, name`,
+    )
+    .all(PARKED_ANCHOR) as Array<{ slug: string; name: string; sort_order: number; show_in_nav: number | null }>;
+  return rows.map((r) => ({
+    slug: r.slug,
+    name: r.name,
+    is_live: promotable.has(r.slug),
+    show_in_nav: r.show_in_nav === 0 ? 0 : 1,
+    sort_order: r.sort_order ?? 0,
+  }));
+}
+
+/**
+ * DEPRECATED 2026-11-20: use getNavDepartments() instead.
+ * This filter still exists for backward compatibility with tests.
  */
 export function getPromotedNavCategories(): Array<{ slug: string; name: string }> {
+  // DEPRECATED 2026-11-20: use getNavDepartments() instead.
+  // This filter still exists for backward compatibility with tests.
   ensureDbReady();
   const db = getDb();
   const promotable = getPromotableCategorySlugs();

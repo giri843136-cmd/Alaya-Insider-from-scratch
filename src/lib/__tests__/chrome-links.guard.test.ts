@@ -6,14 +6,18 @@
  * 404". Re-derivation showed the opposite: the site's chrome (Header nav +
  * Footer columns) links NONE of those paths — the legal chrome links
  * /terms, /privacy-policy, /cookie-policy and /affiliate-disclosure (all
- * 200 live), and /compare had no index route at all. This test makes the
- * chrome's promises auditable forever:
+ * 200 live), and /compare had no index route at all.
  *
- *   1. Every href rendered by Header/Footer chrome must resolve to a real
- *      route (src/app/**\/page.tsx) or a public/ file — a chrome link to a
- *      missing route now FAILS THE SUITE instead of shipping a 404.
- *   2. The four audited paths are ENUMERATED below with their expected
- *      handling, so nobody can silently reintroduce them as chrome links.
+ * SUPERSEDED 2026-11-20 (JOB B, owner: the admin owns the chrome): the
+ * footer columns and the header rail's fixed links now come from the `menus`
+ * table, so a source-only scan would pass while checking nothing. This suite
+ * is RE-POINTED BY NAME to validate three things:
+ *   1. every hardcoded link still rendered by Header.tsx / Footer.tsx resolves;
+ *   2. the EXPORTED SEED ARRAYS (what a fresh database seeds, and what the
+ *      component falls back to) resolve through the shared resolver;
+ *   3. the SAME resolver the admin API uses (src/lib/chrome-links.ts) refuses
+ *      an external or unresolvable href — a link saved through the API can
+ *      never escape the check this suite applies.
  *
  * Dynamic segments (e.g. /category/..., /product/...) are validated by
  * prefix: the first non-empty segment must own a directory with a page.tsx
@@ -21,6 +25,8 @@
  */
 import fs from 'fs';
 import path from 'path';
+import { checkChromeHref, routeExistsFor } from '@/lib/chrome-links';
+import { MENU_SEEDS } from '@/lib/chrome-defaults';
 
 function extractHrefs(componentFile: string): string[] {
   const text = fs.readFileSync(componentFile, 'utf8');
@@ -31,65 +37,47 @@ function extractHrefs(componentFile: string): string[] {
     .filter((h) => !h.startsWith('/api/'));
 }
 
-function routeExistsFor(href: string): boolean {
-  const segments = href.split('/').filter(Boolean);
-  if (segments.length === 0) {
-    // Root page may live at src/app/page.tsx or inside a route group.
-    return (
-      fs.existsSync(path.join('src', 'app', 'page.tsx')) ||
-      fs.existsSync(path.join('src', 'app', '(public)', 'page.tsx'))
-    );
-  }
-  const appDir = path.join('src', 'app', '(public)');
-  let dir = appDir;
-  for (let i = 0; i < segments.length; i++) {
-    const seg = segments[i];
-    const options = [
-      path.join(dir, seg),
-      path.join(dir, '[slug]'),
-      path.join(dir, '[id]'),
-      path.join(dir, '[...slug]'),
-      path.join(dir, '[...id]'),
-    ];
-    const next = options.find((o) => fs.existsSync(o));
-    if (!next) return false;
-    dir = next;
-    const isLast = i === segments.length - 1;
-    const hasPage =
-      fs.existsSync(path.join(dir, 'page.tsx')) ||
-      (isLast && fs.existsSync(path.join(dir.replace(/\[.*\]$/, '[slug]'), 'page.tsx')));
-    const catchAll = /\[\.\.\./.test(dir);
-    if (isLast && !hasPage && !catchAll) {
-      // A dynamic dir without its own page can still be the parent of a child route.
-      const hasChildren = fs
-        .readdirSync(dir)
-        .some((e) => fs.existsSync(path.join(dir, e, 'page.tsx')));
-      if (!hasChildren) return false;
-    }
-  }
-  const finalPage =
-    fs.existsSync(path.join(dir, 'page.tsx')) ||
-    fs.existsSync(path.join(dir, '[slug]', 'page.tsx')) ||
-    /\[\.\.\./.test(dir);
-  return finalPage || fs.existsSync(path.join('public', href));
-}
-
 describe('chrome links never 404 (guard)', () => {
   const header = path.join('src', 'components', 'public', 'Header.tsx');
   const footer = path.join('src', 'components', 'public', 'Footer.tsx');
 
-  it('every Header chrome link resolves to a real route or public file', () => {
+  it('every hardcoded Header chrome link resolves to a real route or public file', () => {
     const hrefs = [...new Set(extractHrefs(header))];
     expect(hrefs.length).toBeGreaterThan(0);
     const broken = hrefs.filter((h) => !routeExistsFor(h));
     expect(broken).toEqual([]);
   });
 
-  it('every Footer chrome link resolves to a real route or public file', () => {
+  it('every hardcoded Footer chrome link resolves to a real route or public file', () => {
     const hrefs = [...new Set(extractHrefs(footer))];
     expect(hrefs.length).toBeGreaterThan(0);
     const broken = hrefs.filter((h) => !routeExistsFor(h));
     expect(broken).toEqual([]);
+  });
+
+  it('every link in the EXPORTED SEED arrays resolves (the chrome a fresh DB renders)', () => {
+    const seedLinks = MENU_SEEDS.flatMap((seed) => seed.items);
+    expect(seedLinks.length).toBeGreaterThan(0);
+    const broken = seedLinks
+      .map((link) => ({ href: link.href, result: checkChromeHref(link.href) }))
+      .filter((entry) => !entry.result.ok);
+    expect(broken).toEqual([]);
+  });
+
+  it('the admin write rule refuses external and unresolvable hrefs (the same check the API runs)', () => {
+    // External / non-internal targets are refused outright.
+    expect(checkChromeHref('https://example.com').ok).toBe(false);
+    expect(checkChromeHref('//evil.example').ok).toBe(false);
+    expect(checkChromeHref('javascript:alert(1)').ok).toBe(false);
+    expect(checkChromeHref('products').ok).toBe(false);
+    // A path with no route is refused — an admin cannot ship a chrome 404.
+    // (A single top-level segment is served by src/app/(public)/[slug], the
+    // CMS page catch-all, so the unresolvable probe goes one level deeper.)
+    expect(checkChromeHref('/products/not-a-real-route').ok).toBe(false);
+    // Real internal paths pass, query strings included.
+    expect(checkChromeHref('/products?sort=popular').ok).toBe(true);
+    expect(checkChromeHref('/category/fashion').ok).toBe(true);
+    expect(checkChromeHref('/').ok).toBe(true);
   });
 
   it('the /compare index route exists (built this day from published comparison rows)', () => {
@@ -111,9 +99,11 @@ describe('chrome links never 404 (guard)', () => {
     // UNLINKED from chrome (they may 404 deliberately until the owner
     // supplies copy — that is the recorded decision, not an oversight).
     expect(fs.existsSync(path.join('src', 'app', '(public)', 'compare', 'page.tsx'))).toBe(true);
+    const seeded = MENU_SEEDS.flatMap((seed) => seed.items.map((i) => i.href));
     for (const policy of audited.slice(1)) {
       expect(extractHrefs(header)).not.toContain(policy);
       expect(extractHrefs(footer)).not.toContain(policy);
+      expect(seeded).not.toContain(policy);
     }
   });
 });

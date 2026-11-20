@@ -25,6 +25,7 @@ export function initializeDatabase() {
       description TEXT DEFAULT '', image TEXT DEFAULT '', parent_id TEXT,
       sort_order INTEGER DEFAULT 0, is_featured INTEGER DEFAULT 0,
       seo_title TEXT DEFAULT '', seo_description TEXT DEFAULT '',
+      show_in_nav INTEGER NOT NULL DEFAULT 1,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now')),
       FOREIGN KEY (parent_id) REFERENCES categories(id) ON DELETE SET NULL
@@ -215,6 +216,7 @@ export function initializeDatabase() {
     );
     CREATE TABLE IF NOT EXISTS menus (
       id TEXT PRIMARY KEY, location TEXT NOT NULL, items TEXT NOT NULL DEFAULT '[]',
+      title TEXT DEFAULT '', meta TEXT DEFAULT '{}',
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
@@ -341,6 +343,15 @@ export function initializeDatabase() {
   // ('' = UNVERIFIED, flagged never blocked; owner-generated is the grid's
   // birth value, set in the ONE reconciliation, not backfilled on legacy rows).
   try { db.exec(`ALTER TABLE categories ADD COLUMN image_source TEXT DEFAULT ''`); } catch {}
+  // JOB B (owner, 2026-11-20): chrome visibility is the OWNER's switch, not a
+  // side effect of catalogue state. Default 1 keeps every published department
+  // in the nav; the admin Storefront Chrome screen flips it.
+  try { db.exec(`ALTER TABLE categories ADD COLUMN show_in_nav INTEGER NOT NULL DEFAULT 1`); } catch {}
+  // JOB B: the menus table predates a column for the column TITLE (Shop /
+  // Discover / Company / Legal) and for per-location meta (the Discover
+  // department limit). Additive and idempotent.
+  try { db.exec(`ALTER TABLE menus ADD COLUMN title TEXT DEFAULT ''`); } catch {}
+  try { db.exec(`ALTER TABLE menus ADD COLUMN meta TEXT DEFAULT '{}'`); } catch {}
 
   migratePriceCacheToDualStore(db);
   // Index must be created only after the dual-store migration (a v1 table has

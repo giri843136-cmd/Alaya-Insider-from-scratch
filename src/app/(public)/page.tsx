@@ -9,6 +9,7 @@ import EditorialHero from '@/components/public/EditorialHero';
 import CategoryShowcase from '@/components/public/CategoryShowcase';
 import ProductRail from '@/components/public/ProductRail';
 import { canonicalMeta, ogMeta } from '@/lib/seo';
+import { getChrome } from '@/lib/chrome';
 import { attachPromotable, gateHeroSlides } from '@/lib/category-promotion';
 import { PARKED_ANCHOR } from '@/lib/taxonomy-v1';
 import { trendingSubtitle } from '@/lib/trending-subtitle';
@@ -179,6 +180,12 @@ function BandHead({
 
 export default async function HomePage() {
   const { sMap, featuredCats, trending, trendingSubtitleText, editorsPicks, popular, articles, collections, disclosure, heroSlides } = await getHomeData();
+  // JOB B (owner, 2026-11-20): the announcement strip is owned by the admin
+  // (site_settings), with the homepage section row as the fallback so an
+  // existing database renders exactly what it rendered before.
+  const announcement = getChrome().announcement;
+  const announcementText = announcement.text || sMap['announcement']?.title || '';
+  const announcementVisible = announcement.text ? announcement.visible : sMap['announcement']?.is_visible === 1;
   const featuredPick = (editorsPicks as any[])[0] || (popular as any[])[0] || null;
   const editionLabel = new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
 
@@ -198,11 +205,11 @@ export default async function HomePage() {
         <h1 className="sr-only">Alaya Insider — better products, better choices</h1>
 
         {/* Announcement — a slim strip, the way a storefront opens. */}
-        {sMap['announcement']?.is_visible === 1 && (
+        {announcementVisible && announcementText && (
           <div className="bg-forest-deep text-center text-white">
             <p className="container-page flex items-center justify-center gap-2 py-2 text-[12px] tracking-[0.01em] text-white/90">
               <span aria-hidden="true" className="hidden h-1 w-1 shrink-0 rounded-full bg-gold sm:block" />
-              {sMap['announcement'].title}
+              {announcementText}
             </p>
           </div>
         )}

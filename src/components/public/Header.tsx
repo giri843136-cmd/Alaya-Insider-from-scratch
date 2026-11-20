@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useState, useEffect, useRef } from 'react';
 import SavedBadge from './SavedBadge';
 import SearchOverlay from './SearchOverlay';
+import { HEADER_RAIL_SEED, visibleLinks, type ChromeLink } from '@/lib/chrome-defaults';
 
 // UNIT L (owner ruling, 2026-09-26): category links in the nav are PROMOTED
 // by the ONE shared predicate — a category appears here only while it holds
@@ -19,13 +20,16 @@ import SearchOverlay from './SearchOverlay';
 //   row 2 (dark)  : "All" + the promoted departments + the store's other
 //                   real destinations, scrolling sideways when they overflow
 //   panel         : the full department list, unchanged in content
-// The navigation DATA is untouched: every category link still comes from
-// getPromotedNavCategories(), and every href here resolves to a real route
-// (chrome-links.guard.test.ts). The wording is the site's own.
+// 2026-11-20: the rail's fixed links and the department list both arrive from
+// the layout — chrome from the `menus` table (admin-owned, seeded with the
+// exact chrome that shipped), departments from getNavDepartments() (all of
+// them, not only the promoted ones). The wording is still the site's own.
 export default function Header({
-  navCategories = [] as Array<{ slug: string; name: string }>,
+  navDepartments = [] as Array<{ slug: string; name: string; is_live?: boolean }>,
+  railLinks = HEADER_RAIL_SEED,
 }: {
-  navCategories?: Array<{ slug: string; name: string }>;
+  navDepartments?: Array<{ slug: string; name: string; is_live?: boolean }>;
+  railLinks?: ChromeLink[];
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -116,7 +120,7 @@ export default function Header({
         className="hidden max-w-[128px] shrink-0 cursor-pointer border-r border-[#d5d5d5] bg-[#f3f3f3] px-2.5 text-[12px] text-[#0f1111] outline-none sm:block"
       >
         <option value="">All</option>
-        {navCategories.map((c) => (
+        {navDepartments.map((c) => (
           <option key={c.slug} value={c.slug}>{c.name}</option>
         ))}
       </select>
@@ -224,18 +228,20 @@ export default function Header({
             </svg>
           </button>
 
-          {navCategories.map((category) => (
+          {navDepartments.map((category) => (
             <Link key={category.slug} href={`/category/${category.slug}`} className="chrome-link shrink-0">
               {category.name}
             </Link>
           ))}
 
-          <Link href="/products" className="chrome-link shrink-0">Shop all</Link>
-          <Link href="/products?sort=popular" className="chrome-link shrink-0">Trending products</Link>
-          <Link href="/collections" className="chrome-link shrink-0">Collections</Link>
-          <Link href="/journal" className="chrome-link shrink-0">Guides</Link>
-          <Link href="/brands" className="chrome-link shrink-0">Brands</Link>
-          <Link href="/categories" className="chrome-link shrink-0">All departments</Link>
+          {/* JOB B (owner, 2026-11-20): labels, hrefs, order and visibility
+              come from the `menus` table via the admin; the seed array is the
+              fallback so a fresh database renders the same rail. */}
+          {visibleLinks(railLinks).map((link) => (
+            <Link key={`${link.href}-${link.label}`} href={link.href} className="chrome-link shrink-0">
+              {link.label}
+            </Link>
+          ))}
         </div>
       </div>
 
@@ -251,7 +257,7 @@ export default function Header({
             <div>
               <p className="mb-3 text-[13px] font-bold text-[#0f1111]">Departments</p>
               <ul className="grid grid-cols-3 gap-x-5 gap-y-0.5">
-                {navCategories.map((category) => (
+                {navDepartments.map((category) => (
                   <li key={category.slug}>
                     <Link
                       href={`/category/${category.slug}`}
@@ -262,7 +268,7 @@ export default function Header({
                     </Link>
                   </li>
                 ))}
-                {navCategories.length === 0 && (
+                {navDepartments.length === 0 && (
                   <li className="py-2 text-[13px] text-ink-muted">Departments open as products are curated.</li>
                 )}
               </ul>
@@ -307,13 +313,13 @@ export default function Header({
             <div className="flex-1 overflow-y-auto px-4 py-4">
               <p className="mb-1.5 text-[13px] font-bold text-[#0f1111]">Departments</p>
               <nav aria-label="Mobile departments" className="mb-5 divide-y divide-cardline border-y border-cardline">
-                {navCategories.map((category) => (
+                {navDepartments.map((category) => (
                   <Link key={category.slug} href={`/category/${category.slug}`} onClick={() => setMobileOpen(false)} className="flex items-center justify-between py-3 text-[14px] text-[#0f1111]">
                     {category.name}
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
                   </Link>
                 ))}
-                {navCategories.length === 0 && (
+                {navDepartments.length === 0 && (
                   <p className="py-3 text-[13px] text-ink-muted">Departments open as products are curated.</p>
                 )}
               </nav>
@@ -350,7 +356,7 @@ export default function Header({
       )}
 
       {searchOpen && (
-        <SearchOverlay open onClose={() => setSearchOpen(false)} categories={navCategories} />
+        <SearchOverlay open onClose={() => setSearchOpen(false)} categories={navDepartments} />
       )}
     </header>
   );

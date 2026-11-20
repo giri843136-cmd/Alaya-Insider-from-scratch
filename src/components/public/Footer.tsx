@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { menuDefault, visibleLinks, DISCOVER_DEFAULT_LIMIT, type ChromeData } from '@/lib/chrome-defaults';
 
 // UNIT L (owner ruling, 2026-09-26): footer category links are PROMOTED by
 // the ONE shared predicate (a live published product, direct or via
@@ -11,42 +12,41 @@ import Link from 'next/link';
 // editorial brand block and a single compliance floor at the base. The
 // Amazon Associate sentence keeps its pinned classes (text-[14px] font-medium
 // text-white) — disclosure-compliance.test.ts owns that contract.
-export default function Footer({ navCategories = [] as Array<{ slug: string; name: string }> }: { navCategories?: Array<{ slug: string; name: string }> }) {
+export default function Footer({
+  navDepartments = [] as Array<{ slug: string; name: string; is_live: boolean }>,
+  chrome,
+}: {
+  navDepartments?: Array<{ slug: string; name: string; is_live: boolean }>;
+  chrome?: ChromeData;
+}) {
+  // JOB B (owner, 2026-11-20): column titles, links and order come from the
+  // `menus` table; a missing row falls back to the exact chrome that shipped
+  // before the admin owned it.
+  const shop = chrome?.footerShop ?? menuDefault('footer_shop');
+  const discover = chrome?.footerDiscover ?? menuDefault('footer_discover');
+  const company = chrome?.footerCompany ?? menuDefault('footer_company');
+  const legal = chrome?.footerLegal ?? menuDefault('footer_legal');
+
+  // JOB A: the Discover column is bounded — every department is reachable
+  // through "All departments", but 15 rows in a mobile column is a wall.
+  const discoverLimit = discover.meta.limit ?? DISCOVER_DEFAULT_LIMIT;
+  const discoverDepartments = navDepartments.slice(0, discoverLimit).map((c) => ({
+    href: `/category/${c.slug}`,
+    label: c.name,
+  }));
+
   const columns = [
+    { title: shop.title, links: visibleLinks(shop.items) },
     {
-      title: 'Shop',
+      title: discover.title,
       links: [
-        { href: '/products', label: 'All Products' },
-        { href: '/collections', label: 'Collections' },
-        { href: '/brands', label: 'Brands' },
-        { href: '/categories', label: 'Categories' },
-        { href: '/saved', label: 'Saved Items' },
+        ...visibleLinks(discover.items),
+        ...discoverDepartments,
+        { href: '/categories', label: 'All departments' },
       ],
     },
-    {
-      title: 'Discover',
-      links: [
-        { href: '/journal', label: 'Guides' },
-        ...navCategories.map((c) => ({ href: `/category/${c.slug}`, label: c.name })),
-      ],
-    },
-    {
-      title: 'Company',
-      links: [
-        { href: '/about', label: 'About' },
-        { href: '/contact', label: 'Contact' },
-        { href: '/compare', label: 'Compare' },
-        { href: '/affiliate-disclosure', label: 'Affiliate Disclosure' },
-      ],
-    },
-    {
-      title: 'Legal',
-      links: [
-        { href: '/privacy-policy', label: 'Privacy' },
-        { href: '/terms', label: 'Terms' },
-        { href: '/cookie-policy', label: 'Cookies' },
-      ],
-    },
+    { title: company.title, links: visibleLinks(company.items) },
+    { title: legal.title, links: visibleLinks(legal.items) },
   ];
 
   return (
