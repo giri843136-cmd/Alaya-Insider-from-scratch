@@ -41,14 +41,20 @@ export default function ProductCard({ product }: Props) {
           one radius, no border, no lift; the text sits under the art and the
           name is the only thing that changes colour on hover. */}
       <Link href={href} className="block" tabIndex={-1} aria-hidden="true">
-        <div className="media-zoom relative aspect-square overflow-hidden rounded-lg bg-[#f6f1e9]">
+        <div className="media-zoom relative aspect-square overflow-hidden rounded-lg bg-white">
           {p.primary_image ? (
+            /* OWNER REPORT 2026-11-21 ("all images are cropped"): the delivered
+               product art is 1:1, 4:3, 3:2 and 16:9 in the same catalogue, so a
+               square frame with `cover` cut a different edge off every card.
+               The frame stays square (uniform grid = Amazon grammar) and the
+               photograph is CONTAINED on white, exactly as the reference tiles
+               show a whole product on a white plate. */
             <img
               src={p.primary_image}
               alt={p.image_alt || p.name}
               width={800}
               height={600}
-              className="h-full w-full object-cover"
+              className="h-full w-full object-contain p-2"
               loading="lazy"
               decoding="async"
             />

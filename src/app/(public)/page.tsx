@@ -13,6 +13,7 @@ import { getChrome } from '@/lib/chrome';
 import { attachPromotable, gateHeroSlides } from '@/lib/category-promotion';
 import { PARKED_ANCHOR } from '@/lib/taxonomy-v1';
 import { trendingSubtitle } from '@/lib/trending-subtitle';
+import { frameRatio } from '@/lib/image-ratio';
 
 // TASK 7+8: home self-canonicalizes; og.url mirrors it and og.title is the full
 // site identity (not the bare name). og:image = site default IFF the owner
@@ -225,21 +226,28 @@ export default async function HomePage() {
             no rail — the photograph, the department's real name, a chevron. */}
         {(featuredCats as any[]).some((c) => c.image) && (
           <section className="container-page pt-3" aria-label="Departments">
-            <div className="no-scrollbar bleed-x flex snap-x snap-mandatory gap-3 overflow-x-auto sm:mx-0 sm:grid sm:h-[340px] sm:grid-cols-[1.55fr_1fr] sm:grid-rows-2 sm:gap-3 sm:overflow-visible sm:px-0 md:h-[390px] lg:h-[430px]">
+            <div className="no-scrollbar bleed-x flex snap-x snap-mandatory gap-3 overflow-x-auto sm:mx-0 sm:grid sm:grid-cols-2 sm:items-start sm:gap-3 sm:overflow-visible sm:px-0">
               {(featuredCats as any[]).filter((c) => c.image).slice(0, 3).map((c: any, i: number) => (
                 <Link
                   key={c.id}
                   href={`/category/${c.slug}`}
-                  className={`group relative isolate block w-[86%] shrink-0 snap-start overflow-hidden rounded-xl bg-forest sm:w-auto sm:shrink ${i === 0 ? 'sm:row-span-2' : ''}`}
+                  className={`group relative isolate block w-[86%] shrink-0 snap-start overflow-hidden rounded-xl bg-forest sm:w-auto sm:shrink ${i === 0 ? 'sm:col-span-2' : ''}`}
                 >
-                  <span className="relative block aspect-[16/9] sm:aspect-auto sm:h-full">
+                  {/* OWNER REPORT 2026-11-21 ("all images are cropped"): the frame
+                      used to pin 16:9 on phones and a fixed 340-430px height on
+                      desktop, while the delivered department art is 3:1, 16:9 and
+                      4:3 in the same set — so `cover` cut every one of them. The
+                      frame now takes the art's own ratio (src/lib/image-ratio.ts),
+                      which leaves `cover` nothing to crop. */}
+                  <span
+                    className="relative block w-full"
+                    style={{ aspectRatio: frameRatio(c.image, '16 / 9') }}
+                  >
                     <img
                       src={c.image}
                       alt={c.name}
-                      width={800}
-                      height={600}
                       className="absolute inset-0 h-full w-full object-cover transition-transform duration-[900ms] ease-out-expo group-hover:scale-[1.04]"
-                      fetchPriority="high"
+                      fetchPriority={i === 0 ? 'high' : 'auto'}
                       decoding="async"
                     />
                   </span>
@@ -288,9 +296,9 @@ export default async function HomePage() {
             <div className="shop-card !p-0 overflow-hidden">
               <div className="w-full sm:flex sm:items-stretch">
                 <Link href={`/product/${featuredPick.slug}`} className="group relative block bg-[#f6f1e9] sm:w-[46%] sm:shrink-0">
-                  <div className="media-zoom relative aspect-[4/3] w-full sm:h-full sm:aspect-auto sm:min-h-[280px]">
+                  <div className="media-zoom relative aspect-[4/3] w-full bg-white p-4 sm:h-full sm:aspect-auto sm:min-h-[280px]">
                     {featuredPick.primary_image ? (
-                      <img src={featuredPick.primary_image} alt={featuredPick.image_alt || featuredPick.name} width={800} height={600} className="absolute inset-0 h-full w-full object-cover transition-transform duration-[900ms] ease-out-expo group-hover:scale-[1.03]" loading="lazy" decoding="async" />
+                      <img src={featuredPick.primary_image} alt={featuredPick.image_alt || featuredPick.name} className="absolute inset-0 h-full w-full object-contain p-4 transition-transform duration-[900ms] ease-out-expo group-hover:scale-[1.03]" loading="lazy" decoding="async" />
                     ) : (
                       <div className="absolute inset-0 flex items-center justify-center"><span aria-hidden="true" className="font-display text-6xl text-warm/25">A</span></div>
                     )}

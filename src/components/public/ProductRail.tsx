@@ -121,7 +121,7 @@ export default function ProductRail({
               <div key={p.id} className="rail-item w-[152px] sm:w-[210px] lg:w-[228px]">
                 <article className="rail-card group">
                   <Link href={`/product/${p.slug}`} className="block" tabIndex={-1} aria-hidden="true">
-                    <span className="relative block aspect-square overflow-hidden rounded-md bg-[#f6f1e9]">
+                    <span className="relative block aspect-square overflow-hidden rounded-md bg-white">
                       {p.primary_image ? (
                         <img
                           src={p.primary_image}
@@ -130,7 +130,7 @@ export default function ProductRail({
                           height={320}
                           loading="lazy"
                           decoding="async"
-                          className="h-full w-full object-cover transition-transform duration-500 ease-out-expo group-hover:scale-[1.04]"
+                          className="h-full w-full object-contain p-1.5 transition-transform duration-500 ease-out-expo group-hover:scale-[1.04]"
                         />
                       ) : (
                         <span className="flex h-full w-full items-center justify-center text-[22px] text-warm/40" aria-hidden="true">A</span>
