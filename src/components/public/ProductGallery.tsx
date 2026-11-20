@@ -119,14 +119,17 @@ export default function ProductGallery({
     <div data-gallery>
       <div className="group relative overflow-hidden rounded-[28px] border border-line bg-white">
         {current ? (
-          <div className="aspect-[4/3] w-full p-3 sm:p-4">
+          /* 2026-11-20: the frame hugs the photograph instead of forcing a
+             ratio — a fixed 4:3 box pillarboxed every landscape listing shot
+             and, on a wide screen, left a hand's depth of white under it. */
+          <div className="flex w-full items-center justify-center p-3 sm:p-4">
             {multi ? (
               <button
                 ref={triggerRef}
                 type="button"
                 onClick={() => setOpen(true)}
                 aria-label={`Open image ${safeActive + 1} of ${list.length} for ${alt}`}
-                className="block h-full w-full cursor-zoom-in"
+                className="flex w-full cursor-zoom-in items-center justify-center"
               >
                 <img
                   key={current}
@@ -134,7 +137,7 @@ export default function ProductGallery({
                   alt={alt}
                   decoding="async"
                   fetchPriority="high"
-                  className="h-full w-full object-contain motion-safe:transition-transform motion-safe:duration-700 ease-out-expo group-hover:scale-[1.02] motion-reduce:transform-none"
+                  className="mx-auto block h-auto max-h-[clamp(240px,42vw,560px)] w-auto max-w-full object-contain motion-safe:transition-transform motion-safe:duration-700 ease-out-expo group-hover:scale-[1.02] motion-reduce:transform-none"
                 />
               </button>
             ) : (
@@ -143,12 +146,12 @@ export default function ProductGallery({
                 alt={alt}
                 decoding="async"
                 fetchPriority="high"
-                className="h-full w-full object-contain motion-safe:transition-transform motion-safe:duration-700 ease-out-expo group-hover:scale-[1.02] motion-reduce:transform-none"
+                className="mx-auto block h-auto max-h-[clamp(240px,42vw,560px)] w-auto max-w-full object-contain motion-safe:transition-transform motion-safe:duration-700 ease-out-expo group-hover:scale-[1.02] motion-reduce:transform-none"
               />
             )}
           </div>
         ) : (
-          <div className="flex aspect-[4/3] w-full items-center justify-center text-line-strong">
+          <div className="flex min-h-[300px] w-full items-center justify-center text-line-strong sm:min-h-[420px]">
             <svg className="h-20 w-20" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
             </svg>

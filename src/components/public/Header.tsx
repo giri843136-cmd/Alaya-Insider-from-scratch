@@ -24,10 +24,8 @@ import SearchOverlay from './SearchOverlay';
 // (chrome-links.guard.test.ts). The wording is the site's own.
 export default function Header({
   navCategories = [] as Array<{ slug: string; name: string }>,
-  storeLabel = '',
 }: {
   navCategories?: Array<{ slug: string; name: string }>;
-  storeLabel?: string;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -169,29 +167,20 @@ export default function Header({
             </span>
           </Link>
 
-          {/* Where the affiliate links open — the storefront's own "Deliver to". */}
-          {storeLabel && (
-            <div className="ml-1 hidden items-start gap-1.5 rounded px-1.5 py-1 leading-tight text-[#1a1206] md:flex">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="mt-0.5 shrink-0">
-                <path d="M12 21s7-5.4 7-11a7 7 0 10-14 0c0 5.6 7 11 7 11z" /><circle cx="12" cy="10" r="2.4" />
-              </svg>
-              <span className="flex flex-col">
-                <span className="text-[10.5px] text-[#1a1206]/70">Shopping in</span>
-                <span className="text-[12.5px] font-semibold">{storeLabel}</span>
-              </span>
-            </div>
-          )}
+          {/* 2026-11-20 (owner): the "Shopping in <country>" block is gone.
+              The buy panel already states which Amazon store each link opens,
+              and the block was crowding the search field on tablets. */}
 
           {/* Scoped search — desktop */}
-          <div className="mx-auto hidden min-w-0 max-w-[640px] flex-1 sm:flex">
+          <div className="mx-auto hidden min-w-[220px] max-w-[640px] flex-1 sm:flex">
             {searchField('hdr')}
           </div>
 
           <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:ml-0">
-            <Link href="/saved" className="hidden items-center rounded border border-transparent px-2 py-1.5 text-[12.5px] font-semibold leading-none text-[#1a1206] hover:border-[#1a1206]/40 md:inline-flex">
+            <Link href="/saved" className="hidden items-center rounded border border-transparent px-2 py-1.5 text-[12.5px] font-semibold leading-none text-[#1a1206] hover:border-[#1a1206]/40 lg:inline-flex">
               Saved items
             </Link>
-            <Link href="/compare" className="hidden items-center rounded border border-transparent px-2 py-1.5 text-[12.5px] font-semibold leading-none text-[#1a1206] hover:border-[#1a1206]/40 md:inline-flex">
+            <Link href="/compare" className="hidden items-center rounded border border-transparent px-2 py-1.5 text-[12.5px] font-semibold leading-none text-[#1a1206] hover:border-[#1a1206]/40 lg:inline-flex">
               Compare
             </Link>
             <SavedBadge />
