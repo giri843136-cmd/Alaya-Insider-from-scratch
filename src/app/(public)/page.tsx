@@ -218,7 +218,7 @@ export default async function HomePage() {
             no rail — the photograph, the department's real name, a chevron. */}
         {(featuredCats as any[]).some((c) => c.image) && (
           <section className="container-page pt-3" aria-label="Departments">
-            <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 sm:mx-0 sm:grid sm:grid-cols-[1.55fr_1fr] sm:grid-rows-2 sm:gap-3 sm:overflow-visible sm:px-0 lg:h-[430px]">
+            <div className="no-scrollbar bleed-x flex snap-x snap-mandatory gap-3 overflow-x-auto sm:mx-0 sm:grid sm:h-[340px] sm:grid-cols-[1.55fr_1fr] sm:grid-rows-2 sm:gap-3 sm:overflow-visible sm:px-0 md:h-[390px] lg:h-[430px]">
               {(featuredCats as any[]).filter((c) => c.image).slice(0, 3).map((c: any, i: number) => (
                 <Link
                   key={c.id}

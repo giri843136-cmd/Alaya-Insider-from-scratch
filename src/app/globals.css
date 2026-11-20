@@ -56,7 +56,11 @@
 
   /* Chrome */
   --header-h: 68px;
-  --container: 1280px;
+  /* 2026-11-19: the shell is full-bleed. The owner reads the site at 100% zoom
+     on a wide display and does not want cream gutters down either side, so the
+     page spans the window and only a padding keeps text off the glass. */
+  --container: 100%;
+  --gutter: clamp(0.875rem, 1.35vw, 2rem);
 }
 
 * { box-sizing: border-box; }
@@ -179,12 +183,17 @@ body {
    ============================================ */
 .container-page {
   width: 100%;
-  max-width: var(--container);
-  margin-inline: auto;
-  padding-inline: 1rem;
+  max-width: none;
+  margin-inline: 0;
+  padding-inline: var(--gutter);
 }
-@media (min-width: 640px) {
-  .container-page { padding-inline: 1.5rem; }
+
+/* A horizontal scroller that starts at the glass on phones but keeps its first
+   card aligned with the rest of the page. Gutter-aware, so it survives the
+   full-bleed shell changing the padding. */
+.bleed-x {
+  margin-inline: calc(var(--gutter) * -1);
+  padding-inline: var(--gutter);
 }
 
 /* 2026-11-19 rhythm pass: a wider grand-staff pad between major movements so

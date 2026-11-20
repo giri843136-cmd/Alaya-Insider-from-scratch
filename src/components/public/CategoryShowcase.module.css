@@ -55,7 +55,9 @@
   }
 }
 
-@media (min-width: 1024px) {
+/* 2026-11-20: full-bleed shell. Three cards of 300px at tablet width read as
+   a squeezed column, so the third column waits until there is room for it. */
+@media (min-width: 1200px) {
   .cardGrid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 20px;
