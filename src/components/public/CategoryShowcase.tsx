@@ -75,10 +75,7 @@ function MiniTile({ sub, parentSlug }: { sub: Subcategory; parentSlug: string })
     >
       <span className={styles.miniTileImage}>
         {sub.image ? (
-          /* Uniform 4:3 cell, whole picture inside it. The set mixes 4:3
-             cards, 1:1 thumbs and legacy 16:9 jpgs; `cover` cut each one
-             differently (owner report 2026-11-21). */
-          <img src={sub.image} alt={sub.name} loading="lazy" decoding="async" style={{ objectFit: 'contain', padding: 6, background: '#fff' }} />
+          <img src={sub.image} alt={sub.name} width={240} height={240} loading="lazy" decoding="async" />
         ) : (
           <span className={styles.miniTileFallback} aria-hidden="true" />
         )}
