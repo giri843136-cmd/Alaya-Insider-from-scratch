@@ -53,11 +53,8 @@ function SearchContent() {
             router.push(`/search?q=${encodeURIComponent(query.trim())}${dept ? `&dept=${encodeURIComponent(dept)}` : ''}`);
           }
         }}
-        className="mb-10 flex items-center gap-2 rounded-full border border-line bg-white px-5 focus-within:border-accent"
+        className="mb-10 flex max-w-3xl items-stretch overflow-hidden rounded-md border border-cardline bg-white focus-within:ring-2 focus-within:ring-forest/60"
       >
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" className="text-ink-muted" aria-hidden="true">
-          <circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" />
-        </svg>
         <input
           type="search"
           value={query}
@@ -68,9 +65,9 @@ function SearchContent() {
           placeholder="Search products, guides, categories…"
           aria-label="Search"
           autoFocus
-          className="h-14 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-muted/60"
+          className="h-11 min-w-0 flex-1 bg-white px-3 text-[13.5px] text-[#0f1111] outline-none placeholder:text-[#6b6b6b]"
         />
-        <button type="submit" className="btn btn-primary btn-sm">Search</button>
+        <button type="submit" className="flex w-24 shrink-0 items-center justify-center bg-forest text-[13px] font-semibold text-white transition-colors hover:bg-forest-deep">Search</button>
       </form>
 
       {query.length > 0 && query.length < 2 && (
