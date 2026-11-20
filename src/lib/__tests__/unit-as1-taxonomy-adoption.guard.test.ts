@@ -716,7 +716,10 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
       // Beauty's old .jpgs (beauty/makeup) are superseded by the owner's
       // Beauty package, so they leave the .jpg assertion set. (bath-rituals is
       // the legacy row; the plan node is bath-rituals-home-spa.)
-      const SUPERSEDED_BY_PACKAGE = ['fashion', 'home-appliances', 'air-climate', 'beauty', 'makeup',
+      // SUPERSEDED 2026-11-21 (owner upload): Electronics was the last roster
+      // main still showing its pre-plan electronics.jpg; the owner delivered
+      // aly00001-electronics-department-banner.webp, so it joins this list.
+      const SUPERSEDED_BY_PACKAGE = ['electronics', 'fashion', 'home-appliances', 'air-climate', 'beauty', 'makeup',
         'home-kitchen', 'dreamland-essentials', 'the-kitchen-table', 'bath-rituals',
         'organised-living', 'light-ventilation', 'decor-styling', 'little-rooms',
         'the-cleaning-cupboard', 'fabric-care', 'floor-care', 'sports-fitness-outdoors',
@@ -859,7 +862,10 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
       // banners).
       // The wired department-folder assets (fashion/, electronics/,
       // home-appliances/) are not counted here.
-      expect(nonTile.length).toBe(587);
+      // + the owner's 14-file flat upload of 2026-11-21 (13 wide
+      // -category-banner.webp siblings + the Electronics department banner).
+      // SUPERSEDED 2026-11-21: 587 -> 601 for those 14 delivered files.
+      expect(nonTile.length).toBe(601);
       for (const f of fs.readdirSync(IMG_DIR)) {
         if (f.startsWith('alaya-insider-category-')) expect(f.endsWith('.webp')).toBe(true);
       }

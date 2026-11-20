@@ -82,12 +82,14 @@ describe('UNIT DEPT-ART — Electronics and Appliances review sets', () => {
   const row = (slug: string) =>
     db.prepare('SELECT id, image, image_source FROM categories WHERE slug = ?').get(slug) as any;
 
-  test('the manifests are the delivered sets: 35 electronics + 23 appliances, unique ids', () => {
-    expect(electronic.length).toBe(35);
+  // SUPERSEDED 2026-11-21 (owner upload): Electronics now ships a department
+  // banner (ALY00001), so the set is 36 + 23 = 59 entries.
+  test('the manifests are the delivered sets: 36 electronics + 23 appliances, unique ids', () => {
+    expect(electronic.length).toBe(36);
     expect(appliance.length).toBe(23);
     const ids = [...electronic, ...appliance].map((a) => a.id);
-    expect(new Set(ids).size).toBe(58);
-    expect(new Set([...electronic, ...appliance].map((a) => a.file)).size).toBe(58);
+    expect(new Set(ids).size).toBe(59);
+    expect(new Set([...electronic, ...appliance].map((a) => a.file)).size).toBe(59);
   });
 
   test('every entry ships the exact delivered bytes as WebP with the specified dimensions', () => {
@@ -108,15 +110,16 @@ describe('UNIT DEPT-ART — Electronics and Appliances review sets', () => {
     const wired = db.prepare(
       "SELECT slug, image, image_source FROM categories WHERE image LIKE '/images/categories/electronics/aly%' OR image LIKE '/images/categories/home-appliances/aly%'",
     ).all() as any[];
-    expect(wired.length).toBe(58);
+    expect(wired.length).toBe(59);
     for (const w of wired) {
       expect(w.image_source).toBe('owner-generated');
       expect(fs.existsSync(path.join('public', w.image))).toBe(true);
       expect(w.image).not.toMatch(/alaya-insider-category-/);
     }
-    // canonical rows (the Electronics package ships no department banner, so
-    // the electronics row keeps its prior hero; Appliances ships one)
-    expect(row('electronics').image).toBe('/images/categories/electronics.jpg');
+    // canonical rows (SUPERSEDED 2026-11-21: the owner delivered an Electronics
+    // department banner, so that row takes its own verified bytes instead of
+    // the pre-plan electronics.jpg; Appliances shipped one all along)
+    expect(row('electronics').image).toBe('/images/categories/electronics/aly00001-electronics-department-banner.webp');
     expect(row('personal-tech-mobile').image).toBe('/images/categories/electronics/aly00002-personal-tech-mobile-category-card.webp');
     expect(row('smart-home-wi-fi').image).toBe('/images/categories/electronics/aly00019-smart-home-wi-fi-subcategory-thumb.webp');
     expect(row('home-appliances').image).toBe('/images/categories/home-appliances/aly00037-home-appliances-department-banner.webp');
