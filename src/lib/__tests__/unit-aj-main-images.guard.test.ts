@@ -147,6 +147,9 @@ describe('UNIT AJ — the wiring (value-guarded, provenance ensured, idempotent)
     // superseded BY NAME for home-appliances when UNIT DEPT-ART published the
     // owner's reviewed department banner from the package folder).
     const PACKAGE_HERO: Record<string, string> = {
+      // SUPERSEDED 2026-11-21 (owner upload): Electronics shipped its
+      // department banner, so the roster fallback no longer applies to it.
+      'electronics': '/images/categories/electronics/aly00001-electronics-department-banner.webp',
       'home-appliances': '/images/categories/home-appliances/aly00037-home-appliances-department-banner.webp',
       // UNIT DEPT-ART (Beauty/Health, 2026-11-19): owner-uploaded banners.
       'beauty': '/images/categories/aly00102-beauty-department-banner.webp', // re-pointed 2026-11-19: owner re-delivery
