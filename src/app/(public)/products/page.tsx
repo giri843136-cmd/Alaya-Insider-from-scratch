@@ -47,6 +47,11 @@ export default async function ProductsPage({ searchParams }: Props) {
     minPrice: first(sp.min_price),
     maxPrice: first(sp.max_price),
     minRating: first(sp.min_rating),
+    // JOB B follow-up (2026-11-21): the header's "Editor's picks" link and the
+    // homepage band have always pointed at ?editors_pick=true, and the shared
+    // query has always understood it — the page simply never passed it on, so
+    // the link landed on the unfiltered catalogue. It rides through here now.
+    editors_pick: first(sp.editors_pick),
   };
 
   const data = await getProductsPageData(query);
@@ -55,7 +60,8 @@ export default async function ProductsPage({ searchParams }: Props) {
 
   const hasFilters = Boolean(
     query.search || query.category || query.brand || query.minPrice ||
-    query.maxPrice || query.minRating || query.sort !== 'newest',
+    query.maxPrice || query.minRating || query.sort !== 'newest' ||
+    query.editors_pick === 'true',
   );
 
   // Pagination/filter URLs: state lives in the URL, so filtered views are
@@ -148,7 +154,7 @@ export default async function ProductsPage({ searchParams }: Props) {
           <p className="mt-2 text-sm text-ink-muted">{total} curated products</p>
         </div>
         <div className="hidden items-center gap-2 lg:flex">
-          <SortSelect current={query.sort} />
+          <SortSelect current={query.sort} hasPrice={facets.hasPrice} hasRating={facets.hasRating} />
         </div>
       </header>
 
@@ -157,6 +163,8 @@ export default async function ProductsPage({ searchParams }: Props) {
           categories={facets.categories}
           brands={facets.brands}
           current={currentFilters}
+          hasPrice={facets.hasPrice}
+          hasRating={facets.hasRating}
         />
 
         {/* Product Grid — server-rendered: every card is a real link in the
@@ -164,8 +172,8 @@ export default async function ProductsPage({ searchParams }: Props) {
         <div className="min-w-0 flex-1">
           {/* Mobile toolbar */}
           <div className="mb-5 flex items-center justify-between gap-3 lg:hidden">
-            <MobileFilters categories={facets.categories} brands={facets.brands} current={currentFilters} />
-            <SortSelect current={query.sort} />
+            <MobileFilters categories={facets.categories} brands={facets.brands} current={currentFilters} hasPrice={facets.hasPrice} hasRating={facets.hasRating} />
+            <SortSelect current={query.sort} hasPrice={facets.hasPrice} hasRating={facets.hasRating} />
           </div>
 
           {activeChips.length > 0 && (
