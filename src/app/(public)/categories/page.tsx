@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { frameRatio } from '@/lib/image-ratio';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
@@ -41,14 +42,17 @@ export default function CategoriesPage() {
             className="group block overflow-hidden rounded-[18px] border border-line bg-white transition-all duration-500 ease-out-expo hover:-translate-y-1 hover:border-line-strong hover:shadow-lift"
             data-department={dept.slug}
           >
-            <div className="media-zoom aspect-[3/1] bg-ivory">
+            {/* Native ratio per department: the delivered banners are 3:1 and
+                16:9 in the same set, so a fixed 3:1 frame with `cover` cut the
+                16:9 ones (owner report 2026-11-21). */}
+            <div className="media-zoom bg-ivory" style={{ aspectRatio: frameRatio(dept.image, '3 / 1') }}>
               {dept.image ? (
                 <img
                   src={dept.image}
                   alt={dept.name}
                   width={1200}
                   height={400}
-                  className="h-full w-full object-cover object-[50%_30%]"
+                  className="h-full w-full object-cover object-[50%_30%]" data-native-ratio="true"
                   loading="lazy"
                   decoding="async"
                 />
