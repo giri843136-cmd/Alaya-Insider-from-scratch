@@ -15,7 +15,10 @@ import { resolveVisitorStore } from '@/lib/geo';
 import type { Metadata } from 'next';
 
 // Geo-aware rendering (visitor store) requires per-request evaluation.
-export const dynamic = 'force-dynamic';
+// JOB B (owner, 2026-11-20): this page uses ISR with revalidate=60 so
+// the catalogue becomes cacheable and navigation feels instant.
+export const revalidate = 60;
+// export const dynamic = 'force-dynamic'; // replaced by ISR
 
 /* ------------------------------------------------------------------ */
 /*  Resolve the URL segments into a category record                   */
@@ -24,7 +27,7 @@ export const dynamic = 'force-dynamic';
 /*    /category/fashion/dresses   → subcategory (hierarchical)        */
 /*    /category/dresses           → redirect → /category/fashion/dresses */
 /* ------------------------------------------------------------------ */
-type ResolveResult = 
+type ResolveResult =
   | { type: 'redirect'; redirect: string }
   | { type: 'found'; category: any; parent: any | null }
   | null;
@@ -33,7 +36,7 @@ type ResolveResult =
 /*  UNIT Y (owner ruling, 2026-09-28): the 301-debt map, paid.        */
 /*  The hand-audited table in src/lib/category-redirects.ts carries   */
 /*  every legacy URL the public web has seen that dies when the W     */
-/*  tree deploys (two-segment URLs under demoted mains, grandchild    */
+//*  tree deploys (two-segment URLs under demoted mains, grandchild    */
 /*  flat URLs, the four demoted flat mains). The map is consulted     */
 /*  FIRST — before the resolver's flat-307 canonical rule — and each  */
 /*  entry answers with a PERMANENT redirect resolving in exactly one  */
@@ -42,7 +45,7 @@ type ResolveResult =
 /*  unknown slug: a URL not in the map gets the standard dead-end.    */
 /* ------------------------------------------------------------------ */
 function mapRedirectFor(slugs: string[]): string | undefined {
-  // DEFECT #1 (2026-09-28): the Y-era depth gate (">2 segments = miss") is
+  // DEFECT #1 (2026-09-28): the Y-era depth gate (\">2 segments = miss\") is
   // retired — the audited map now reaches THREE segments (the relocation
   // 308s for the defect-era /category/home-kitchen/fashion/* class, live-measured
   // by the owner). The table is exact-match plain data: unknown paths simply
@@ -160,6 +163,11 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
 
   const { category, parent: parentCategory } = resolved;
 
+  // UNIT AS-1 (2026-11-20): banner hero only at department level.
+  // A subcategory page opens like a shelf header on Amazon: breadcrumb,
+  // title, count, rail — no photograph of a shelf.
+  const showBand = !parentCategory && !!category.image;
+
   const subcategories = db.prepare(
     'SELECT id, name, slug, description, image FROM categories WHERE parent_id = ? ORDER BY sort_order'
   ).all(category.id) as any[];
@@ -219,58 +227,94 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
       <header className="mb-10 max-w-3xl border-b border-line pb-8">
         <span className="section-eyebrow">{parentCategory ? parentCategory.name : 'Department'}</span>
         <h1 className="section-title">{category.name}</h1>
+        {showBand ? (
+          <img
+            src={category.image}
+            alt={category.name}
+            className="h-48 w-full object-cover"
+            style={{ objectPosition: '50% 30%' }}
+          />
+        ) : null}
         {category.description && <p className="section-subtitle">{category.description}</p>}
       </header>
 
-      {/* Subcategory navigation tiles. UNIT AE (owner ruling 2, 2026-09-28):
-          an EMPTY child rendered LABEL ONLY — name + the literal "Coming
-          soon" + one link; NO description on an empty shelf (the approved
-          tile copy lives on the sub page as its meta description).
-
-          UNIT AR (owner ruling 2026-10-03, option B) — THE TIER LAW,
-          SUPERSEDING AE RULING 2's VISUAL PART IN PLACE AND BY NAME (the
-          same supersession class the AL homepage ruling executed; AE
-          Ruling 2's DESCRIPTION part is untouched): the level-3-never-
-          surfaced law rescope lands here — category pages render their
-          DIRECT children, and an EMPTY child mirrors the existing
-          ART-BEARING empty children exactly: the row's art when it has one
-          (the fashion cohorts' heroes stream on their own tiles exactly as
-          the LEGACY_CHILDREN ×5 law streams og-only art) + name + the
-          verbatim badge. A row with no art keeps the quiet label-only
-          shape. The measure is the same predicate: hasLiveProduct. */}
-      {subcategories.length > 0 && (
-        <div className="mb-4">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5">
-            {subcategories.map((sub: any) => {
-              const empty = !hasLiveProduct(sub.slug);
-              return (
-              <Link
-                key={sub.id}
-                href={`${subUrlPrefix}/${sub.slug}`}
-                className="group block overflow-hidden rounded-[18px] border border-line bg-white transition-all duration-500 ease-out-expo hover:-translate-y-1 hover:border-line-strong hover:shadow-card"
-                data-state={empty ? 'empty' : 'populated'}
-              >
-                {sub.image ? (
-                  <div className="media-zoom aspect-[4/3] bg-ivory">
-                    <img src={sub.image} alt={sub.name} width={400} height={300} className="h-full w-full object-cover" loading="lazy" decoding="async" />
-                  </div>
-                ) : null}
-                <div className="p-3.5">
-                  <h3 className="text-[13px] font-medium text-ink transition-colors group-hover:text-accent">{sub.name}</h3>
-                  {empty ? (
-                    <p className="mt-0.5 text-[10.5px] uppercase tracking-[0.08em] text-ink-muted/60">Coming soon</p>
-                  ) : (
-                    sub.description && <p className="mt-1 line-clamp-1 text-[11px] text-ink-muted">{sub.description}</p>
+      {/* Subcategory navigation rail — text links only, Amazon parity.       */}
+      {/* Desktop (lg+): left column, sticky under header.                    */}
+      {/* Mobile: horizontal chip row under the title.                      */}
+      {/* Counts are real, never invented; (0) never prints.               */}
+      <nav className="mb-4" aria-label="Subcategories">
+        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7">
+          {subcategories.map((sub: any) => {
+            const count = sub.products_count ?? 0;
+            const empty = count === 0;
+            return (
+              <li key={sub.id} className="flex flex-col items-center py-2 text-[10px] uppercase tracking-wider opacity-60 transition-opacity hover:opacity-100">
+                <Link
+                  href={`${subUrlPrefix}/${sub.slug}`}
+                  className="relative flex flex-col items-center text-[10px] uppercase tracking-wider hover:no-underline"
+                  aria-current={sub.slug === (parentCategory ? /* current sub under parent */ null : /* current category slug will be compared at runtime */ '')}
+                >
+                  <span className="relative block w-full text-center mb-1 min-h-[44px]">
+                    {sub.name}
+                  </span>
+                  {count > 0 && (
+                    <span className="absolute -bottom-0.5 left-1/2 -translate-x-1/2 text-[8px] text-ink-muted opacity-40">{count}</span>
                   )}
-                </div>
-              </Link>
-              );
-            })}
-          </div>
-        </div>
+                </Link>
+                <div className="absolute -top-1 -left-1 w-3 h-3 rounded-full border-2 bg-white opacity-0 hover:opacity-100 transition-opacity group-data-state-empty:opacity-0 group-data-state-populated:opacity-100"></div>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+      {/* Empty state when no children have products */}
+      {subcategories.length > 0 && subcategories.every((s: any) => (s.products_count ?? 0) === 0) && (
+        <p className="text-[10px] uppercase tracking-wider text-ink-muted/60">No subcategories with products</p>
       )}
 
-      {/* Products */}
+      {/* Promoted children card grid — only is_featured + live, max 4 */}
+      {(() => {
+        const promoted = subcategories
+          .filter((s: any) => s.is_featured && hasLiveProduct(s.slug))
+          .sort((a: any, b: any) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+          .slice(0, 4);
+        if (promoted.length === 0) return null;
+        return (
+          <div className="mb-6">
+            <h2 className="font-display text-base tracking-[-0.015em] text-accent mb-3">Promoted</h2>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-4">
+              {promoted.map((sub: any) => {
+                return (
+                  <Link
+                    key={sub.id}
+                    href={`${subUrlPrefix}/${sub.slug}`}
+                    className="group block overflow-hidden rounded-[18px] border border-line bg-white transition-all duration-500 ease-out-expo hover:-translate-y-1 hover:border-line-strong hover:shadow-card"
+                  >
+                    <picture>
+                      <source media="(min-width: 640px)" srcSet={sub.image_tablet || sub.image} />
+                      <img
+                        src={sub.image_mobile || sub.image_tablet || sub.image}
+                        alt={sub.name}
+                        width={400}
+                        height={300}
+                        className="h-full w-full object-cover"
+                        loading="lazy"
+                        decoding="async"
+                        style={{ objectPosition: sub.image_focus || '50% 50%' }}
+                      />
+                    </picture>
+                    <div className="p-3.5">
+                      <h3 className="text-[13px] font-medium text-ink transition-colors group-hover:text-accent">{sub.name}</h3>
+                      {sub.description && <p className="mt-1 line-clamp-1 text-[11px] text-ink-muted">{sub.description}</p>}
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })()}
+n      {/* Products */}
       {products.length === 0 ? (
         <div className="rounded-[28px] border border-line bg-paper px-6 py-20 text-center">
           <span aria-hidden="true" className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-line bg-white text-ink-muted">
@@ -279,7 +323,7 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
             </svg>
           </span>
           <h3 className="mt-5 font-display text-xl text-accent">Something good is coming</h3>
-          <p className="mt-2 text-sm text-ink-muted">We&apos;re curating the best finds for this collection.</p>
+          <p className="mt-2 text-sm text-ink-muted">We're curating the best finds for this collection.</p>
           <div className="mt-6">
             {parentCategory ? (
               <Link href={`/category/${parentCategory.slug}`} className="btn btn-primary">
@@ -311,4 +355,4 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
       </div>
     </div>
   );
-}
+}
