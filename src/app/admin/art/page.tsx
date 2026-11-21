@@ -59,6 +59,29 @@ export default function AdminArtStudio() {
   const [dirty, setDirty] = useState(false);
   const { success, error: showError } = useToast();
 
+  /**
+   * WHICH BUILD IS THIS BROWSER RUNNING?
+   *
+   * Owner reported the same symptom twice after a merge. A merge to GitHub does
+   * not change a running site — it has to be rebuilt and redeployed, and a
+   * browser can hold an old JS bundle after that. Without a stamp there is no
+   * way for either of us to tell "the fix is wrong" from "the fix is not here".
+   * /api/admin/build reports the sha baked into the running build; this prints
+   * it in the panel.
+   */
+  const [build, setBuild] = useState<{ sha?: string; builtAt?: string } | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    adminFetch('/api/admin/build')
+      .then((res) => res.json())
+      .then((data) => {
+        if (cancelled) return;
+        setBuild({ sha: data?.marker?.sha, builtAt: data?.marker?.builtAt });
+      })
+      .catch(() => { /* stamp is a nicety; never blocks the studio */ });
+    return () => { cancelled = true; };
+  }, []);
+
   // Load through promise callbacks, not a synchronous setState inside the
   // effect body — the React lint treats the latter as a render cascade.
   useEffect(() => {
@@ -180,7 +203,17 @@ export default function AdminArtStudio() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-xl font-semibold text-gray-900">Art Studio</h1>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h1 className="text-xl font-semibold text-gray-900">Art Studio</h1>
+          <span
+            className="rounded-md border border-gray-200 bg-gray-50 px-2 py-0.5 font-mono text-[10px] text-gray-500"
+            data-testid="panel-build"
+            title="The commit this panel was built from. If it is older than the fix you are waiting for, the site has not been redeployed yet."
+          >
+            panel build {build?.sha ? build.sha.slice(0, 7) : 'unknown'}
+            {build?.builtAt ? ` · ${new Date(build.builtAt).toISOString().slice(0, 16).replace('T', ' ')}` : ''}
+          </span>
+        </div>
         <p className="mt-1 max-w-3xl text-sm text-gray-500">
           Upload, crop and resize every image the storefront paints. Each slot prints
           the frame ratio and the exact pixels it exports, so an image cannot be

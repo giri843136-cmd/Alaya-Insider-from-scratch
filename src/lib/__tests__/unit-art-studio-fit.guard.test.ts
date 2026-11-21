@@ -68,3 +68,31 @@ describe('ART STUDIO — fit mode wiring', () => {
     expect(readSrc(STOREFRONT)).not.toMatch(/object-contain/);
   });
 });
+
+/**
+ * 2026-11-22 — the owner reported the same symptom after the merge, twice.
+ * Neither of us could tell "the fix is wrong" from "the fix is not running",
+ * so the panel now proves both things on its own screen.
+ */
+describe('ART STUDIO — the panel can be diagnosed from the screen', () => {
+  test('the mode readout prints measured numbers, not a slogan', () => {
+    const src = readSrc(EDITOR);
+    expect(src).toContain('data-testid="mode-measure"');
+    // The numbers come from the SAME functions the painter uses.
+    expect(src).toMatch(/computeCropRect\(\{ imgW: dims\.w/);
+    expect(src).toMatch(/fitRect\(dims\.w, dims\.h, aspect\)/);
+  });
+
+  test('the panel prints the build it is running', () => {
+    const src = readSrc(ART_PAGE);
+    expect(src).toContain('data-testid="panel-build"');
+    expect(src).toContain("'/api/admin/build'");
+  });
+
+  test('the canvas repaints in the same frame as the mode change', () => {
+    const src = readSrc(EDITOR);
+    expect(src).toContain('useIsoLayoutEffect');
+    // ...and never on the server, where there is no canvas.
+    expect(src).toContain("typeof window !== 'undefined'");
+  });
+});
