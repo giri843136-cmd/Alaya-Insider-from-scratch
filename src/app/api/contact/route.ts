@@ -26,6 +26,34 @@ export async function POST(req: NextRequest) {
  * to unauthenticated callers — the admin inbox is the only consumer.
  * Session-gated like every other admin read.
  */
+/**
+ * 2026-11-21 — the inbox is now readable in the panel (/admin/messages).
+ * Marking a message read (or deleting spam) is an ADMIN write, so it is
+ * session-gated exactly like the read above; the public form only ever POSTs.
+ */
+export async function PATCH(req: NextRequest) {
+  const user = await getAuthUser();
+  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  ensureDbReady();
+  const { id, is_read } = await req.json();
+  if (!id) return NextResponse.json({ error: 'id is required' }, { status: 400 });
+  const read = is_read === false ? 0 : 1;
+  const info = getDb().prepare('UPDATE contact_submissions SET is_read = ? WHERE id = ?').run(read, id);
+  if (info.changes === 0) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  return NextResponse.json({ success: true, is_read: read });
+}
+
+export async function DELETE(req: NextRequest) {
+  const user = await getAuthUser();
+  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  ensureDbReady();
+  const { id } = await req.json();
+  if (!id) return NextResponse.json({ error: 'id is required' }, { status: 400 });
+  const info = getDb().prepare('DELETE FROM contact_submissions WHERE id = ?').run(id);
+  if (info.changes === 0) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  return NextResponse.json({ success: true });
+}
+
 export async function GET() {
   const user = await getAuthUser();
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });

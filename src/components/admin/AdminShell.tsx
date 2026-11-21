@@ -24,6 +24,7 @@ const navItems = [
   { href: '/admin/comparisons', icon: '⇄', label: 'Comparisons' },
   { href: '/admin/media', icon: '▣', label: 'Media' },
   { href: '/admin/affiliate-links', icon: '↗', label: 'Affiliate Links' },
+  { href: '/admin/messages', icon: '✉', label: 'Messages' },
   { href: '/admin/newsletter', icon: '✉', label: 'Newsletter' },
   { href: '/admin/analytics', icon: '▤', label: 'Analytics' },
   { href: '/admin/hero', icon: '▶', label: 'Hero Carousel' },
