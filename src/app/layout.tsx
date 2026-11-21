@@ -55,6 +55,46 @@ export default function RootLayout({
             Next.js metadata API. The spread-as-any bypasses React's type
             check for `value`, which is not a standard <meta> attribute. */}
         <meta {...({ name: "impact-site-verification", value: "31825b63-f89d-4965-bce6-6cf30eb82fcd" } as any)} />
+        {/* JSON-LD structured data — Organization + WebSite for AI crawlers and search engines */}
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              "@context": "https://schema.org",
+              "@type": "Organization",
+              "name": "Alaya Insider",
+              "url": "https://alayainsider.com",
+              "logo": "https://alayainsider.com/favicon.ico",
+              "sameAs": [
+                "https://instagram.com/alayainsider",
+                "https://pinterest.com/alayainsider",
+                "https://twitter.com/alayainsider",
+              ],
+              "contactPoint": {
+                "@type": "ContactPoint",
+                "contactType": "customer service",
+                "availableLanguage": ["en"],
+                "url": "https://alayainsider.com/contact",
+              },
+            }),
+          }}
+        />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              "@context": "https://schema.org",
+              "@type": "WebSite",
+              "name": "Alaya Insider",
+              "url": "https://alayainsider.com",
+              "potentialAction": {
+                "@type": "SearchAction",
+                "target": "https://alayainsider.com/search?q={search_term}",
+                "query-input": "required name=search_term",
+              },
+            }),
+          }}
+        />
       </head>
       <body className="antialiased">
         {children}

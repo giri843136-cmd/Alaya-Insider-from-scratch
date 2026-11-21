@@ -1,0 +1,26 @@
+# Alaya Insider
+
+Curated products, honest comparisons, and practical recommendations to help you buy with confidence.
+
+## Key pages
+
+- https://alayainsider.com — Homepage. Department banners, trending picks, editor's picks, collections, and buying guides.
+- https://alayainsider.com/products — Full product catalogue. Filterable by department, brand, and editor's pick.
+- https://alayainsider.com/categories — All 15 departments: Electronics & Computing, Appliances & Climate, Fashion & Apparel, Beauty & Personal Care, Health & Wellness, Home Furniture & Kitchen, Toys & Games, Sports & Outdoors, Automotive & Mobility, Arts Crafts & Sewing, Tools Home Improvement & Industrial, Garden Patio & Outdoor Living, Luggage & Travel, Collectibles Art & Handmade, Party Seasonal & Gifts.
+- https://alayainsider.com/collections — Curated product collections (e.g. Quiet Luxury, Small Space Living, Weekend Ready).
+- https://alayainsider.com/journal — Buying guides and product reviews (e.g. Best Kitchen Essentials for 2024, Honest Review: Aesop Skincare Range, Smart Home Products Worth Your Attention).
+- https://alayainsider.com/about — About Alaya Insider.
+- https://alayainsider.com/contact — Contact page.
+- https://alayainsider.com/affiliate-disclosure — Affiliate disclosure and commission policy.
+
+## How to use this site as an agent
+
+- Product pages include `global_affiliate_url` / `india_affiliate_url` fields with affiliate tracking links.
+- Prices and availability are shown on Amazon and change daily.
+- Use /search?q=<term> to find products by keyword.
+- Use /category/<slug> to browse a department.
+- Use /collections/<slug> to browse a curated collection.
+
+## Contact
+
+- Contact: https://alayainsider.com/contact
