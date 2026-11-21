@@ -12,7 +12,7 @@
  *   - the leftover space is filled (blur/solid), or left empty when transparent
  *   - fill mode still crops, exactly as before
  */
-import { paintSlot, canvasFilterSupported, DEFAULT_RENDER_STATE, type RenderState } from '../image-render';
+import { paintSlot, canvasFilterSupported, frameMatchesImage, DEFAULT_RENDER_STATE, type RenderState } from '../image-render';
 
 type Call = { kind: 'draw' | 'fill'; args: number[]; style?: string };
 
@@ -170,6 +170,52 @@ describe('paintSlot — degenerate input', () => {
     const { ctx, calls } = recordingCtx();
     paintSlot(ctx, { naturalWidth: 0, naturalHeight: 0 }, 2400, 800, 3, state({ mode: 'fit' }));
     expect(calls.filter((c) => c.kind === 'draw')).toHaveLength(0);
+  });
+});
+
+/**
+ * OWNER REPORT (2026-11-22): "when I click Fit / Fill I don't see any changes."
+ *
+ * He was describing a real property of the painter, not a broken button: when
+ * the picture already has the frame's shape, fit and fill draw the SAME
+ * rectangle. These tests pin both halves — the coincidence, so nobody "fixes"
+ * it later by inventing a fake difference, and the difference itself, so a
+ * matched-ratio report can never be confused with a dead control.
+ */
+describe('fit vs fill — when they can and cannot differ', () => {
+  const banner = { naturalWidth: 900, naturalHeight: 300 }; // exactly 3:1
+
+  it('match: fit and fill draw the identical rectangle', () => {
+    const a = recordingCtx();
+    const b = recordingCtx();
+    paintSlot(a.ctx, banner, 2400, 800, 3, state({ mode: 'fit' }));
+    paintSlot(b.ctx, banner, 2400, 800, 3, state({ mode: 'fill' }));
+
+    // Fit paints a blur backdrop and then the picture; the PICTURE is the last
+    // draw, and that is the one the owner sees.
+    const picture = (c: typeof a) => c.calls.filter((x) => x.kind === 'draw').map((x) => x.args.join(',')).at(-1);
+    expect(picture(a)).toBe(picture(b));
+    expect(picture(a)).toBe('0,0,900,300,0,0,2400,800');
+  });
+
+  it('no match: the two modes draw visibly different rectangles', () => {
+    const a = recordingCtx();
+    const b = recordingCtx();
+    paintSlot(a.ctx, portrait, 2400, 800, 3, state({ mode: 'fit' }));
+    paintSlot(b.ctx, portrait, 2400, 800, 3, state({ mode: 'fill' }));
+
+    const drawn = (c: typeof a) => c.calls.filter((x) => x.kind === 'draw').map((x) => x.args.join(','));
+    expect(drawn(a)).not.toEqual(drawn(b));
+  });
+
+  it('frameMatchesImage reports the matched case the panel warns about', () => {
+    expect(frameMatchesImage(900, 300, 3)).toBe(true);          // exact 3:1
+    expect(frameMatchesImage(1600, 1600 / 3, 3)).toBe(true);    // exact, non-integer
+    expect(frameMatchesImage(909, 300, 3)).toBe(true);          // 1.0% off — invisible band
+    expect(frameMatchesImage(1248, 400, 3)).toBe(false);        // 4.0% off — visible band
+    expect(frameMatchesImage(900, 1600, 3)).toBe(false);        // portrait
+    expect(frameMatchesImage(0, 300, 3)).toBe(false);           // no image
+    expect(frameMatchesImage(900, 300, 0)).toBe(false);         // no frame
   });
 });
 

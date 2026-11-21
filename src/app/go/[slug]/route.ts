@@ -16,20 +16,14 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
     const device = /mobile/i.test(ua) ? 'mobile' : /tablet/i.test(ua) ? 'tablet' : 'desktop';
     const referer = req.headers.get('referer') || '';
 
-    // Track click with destination type
-    db.prepare(`INSERT INTO affiliate_clicks (id, product_id, destination_type, source_page, device, user_agent, referrer, clicked_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now'))`)
-      .run(uuid(), product.id, destination, referer, device, ua.substring(0, 200), referer);
-
-    // Update counters
-    db.prepare('UPDATE products SET click_count = click_count + 1 WHERE id = ?').run(product.id);
-    if (destination === 'india') {
-      db.prepare('UPDATE products SET india_click_count = india_click_count + 1 WHERE id = ?').run(product.id);
-    } else {
-      db.prepare('UPDATE products SET global_click_count = global_click_count + 1 WHERE id = ?').run(product.id);
-    }
-
-    // Determine redirect URL
+    // Determine the redirect URL FIRST, then record.
+    //
+    // 2026-11-22 — the order used to be the other way round: every request
+    // incremented click_count and wrote an affiliate_clicks row, including the
+    // ones with no affiliate URL anywhere, which then fell through to the
+    // affiliate_links table and finally to the home page. Those were not
+    // outbound clicks at all, so the owner's click/revenue figures were
+    // inflated by traffic that never left the site.
     let redirectUrl = '';
     if (destination === 'india' && product.india_affiliate_url) {
       redirectUrl = product.india_affiliate_url;
@@ -40,6 +34,19 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
     }
 
     if (redirectUrl) {
+      // Track click with destination type — only when we really send them away.
+      db.prepare(`INSERT INTO affiliate_clicks (id, product_id, destination_type, source_page, device, user_agent, referrer, clicked_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now'))`)
+        .run(uuid(), product.id, destination, referer, device, ua.substring(0, 200), referer);
+
+      // Update counters
+      db.prepare('UPDATE products SET click_count = click_count + 1 WHERE id = ?').run(product.id);
+      if (destination === 'india') {
+        db.prepare('UPDATE products SET india_click_count = india_click_count + 1 WHERE id = ?').run(product.id);
+      } else {
+        db.prepare('UPDATE products SET global_click_count = global_click_count + 1 WHERE id = ?').run(product.id);
+      }
+
       const response = NextResponse.redirect(redirectUrl, 302);
       response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
       response.headers.set('Pragma', 'no-cache');
