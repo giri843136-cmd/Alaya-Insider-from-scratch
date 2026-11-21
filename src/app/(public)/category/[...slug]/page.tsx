@@ -12,6 +12,7 @@ import ProductCard from '@/components/public/ProductCard';
 import NewsletterBox from '@/components/public/NewsletterBox';
 import { enrichProductsWithLivePrice } from '@/lib/amazon-price';
 import { resolveVisitorStore } from '@/lib/geo';
+import { focusToCss } from '@/lib/image-crop';
 import type { Metadata } from 'next';
 
 // Geo-aware rendering (visitor store) requires per-request evaluation.
@@ -160,6 +161,24 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
 
   const { category, parent: parentCategory } = resolved;
 
+  // Art Studio (2026-11-21): the banner is its own slot. Unset falls back to
+  // the row's tile image, so every existing page renders exactly as before
+  // until banner art is actually uploaded.
+  const bannerImage = category.banner_image || category.image;
+  // One <img>, shared by both branches below, so a page without phone art
+  // renders the element it always rendered — no wrapper, no diff.
+  const bandImg = (
+    <img
+      src={bannerImage}
+      alt=""
+      aria-hidden="true"
+      className="h-full w-full object-cover object-[50%_30%]"
+      style={{ objectPosition: focusToCss(category.banner_focus) }}
+      loading="eager"
+      decoding="async"
+    />
+  );
+
   const subcategories = db.prepare(
     'SELECT id, name, slug, description, image FROM categories WHERE parent_id = ? ORDER BY sort_order'
   ).all(category.id) as any[];
@@ -219,8 +238,8 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
       {/* Department band: when the row carries its banner, the name sits on the
           art (scrim from ink) instead of under a plain heading. With no art the
           header keeps the measured type-only shape — never a placeholder box. */}
-      <header className={`mb-10 overflow-hidden ${category.image ? 'rounded-[28px] border border-line bg-ivory' : 'max-w-3xl border-b border-line pb-8'}`}>
-        {category.image ? (
+      <header className={`mb-10 overflow-hidden ${bannerImage ? 'rounded-[28px] border border-line bg-ivory' : 'max-w-3xl border-b border-line pb-8'}`}>
+        {bannerImage ? (
           <div className="relative isolate">
             {/* The banner art is authored 3:1 (2400x800). The old box pinned a
                 240-300px height, which cropped ~30% of the height on desktop
@@ -228,14 +247,14 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
                 and on phones the copy steps out of the picture instead of
                 sitting on a sliver of it. */}
             <div className="relative aspect-[3/1] w-full overflow-hidden">
-              <img
-                src={category.image}
-                alt=""
-                aria-hidden="true"
-                className="h-full w-full object-cover object-[50%_30%]"
-                loading="eager"
-                decoding="async"
-              />
+              {/* Phone art is a separate crop. The <picture> appears only when
+                  one exists; otherwise the markup is the element it always was. */}
+              {category.banner_image_mobile ? (
+                <picture>
+                  <source media="(max-width: 639px)" srcSet={category.banner_image_mobile} />
+                  {bandImg}
+                </picture>
+              ) : bandImg}
               <div
                 aria-hidden="true"
                 className="absolute inset-0 hidden bg-gradient-to-t from-ink/85 via-ink/30 to-transparent lg:block"

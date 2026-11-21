@@ -17,6 +17,7 @@ const navItems = [
   { href: '/admin/products', icon: '☐', label: 'Products' },
   { href: '/admin/import', icon: '⇪', label: 'Import CSV' },
   { href: '/admin/categories', icon: '≡', label: 'Categories' },
+  { href: '/admin/art', icon: '▦', label: 'Art Studio' },
   { href: '/admin/brands', icon: '◎', label: 'Brands' },
   { href: '/admin/collections', icon: '❖', label: 'Collections' },
   { href: '/admin/articles', icon: '✎', label: 'Articles' },

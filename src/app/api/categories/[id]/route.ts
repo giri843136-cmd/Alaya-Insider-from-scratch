@@ -42,7 +42,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   // P3 (owner ruling 2026-09-22): unknown id is a named 404 BEFORE any write.
   // UNIT AG: image_source rides the select — the keep-if-absent branch below
   // reads the stored provenance.
-  const existing = db.prepare('SELECT id, slug, image_source FROM categories WHERE id = ?').get(id) as any;
+  const existing = db.prepare('SELECT id, slug, image_source, banner_image, banner_image_mobile, banner_focus FROM categories WHERE id = ?').get(id) as any;
   if (!existing) return NextResponse.json({ error: 'Category not found' }, { status: 404 });
 
   // P3: wrong-shape input is a CLIENT error. slug is written into a NOT NULL
@@ -82,10 +82,16 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       }
     }
 
+    // Art Studio (2026-11-21): banner slots ride the same full-row write.
+    // Keep-if-absent, exactly like image_source — a save from the category
+    // editor (which knows nothing about banners) must not blank them.
+    const keep = (key: string) => (data[key] !== undefined ? (data[key] || null) : ((existing as any)[key] ?? null));
+
     db.prepare(`
       UPDATE categories SET name = ?, slug = ?, description = ?, image = ?,
         parent_id = ?, sort_order = ?, is_featured = ?, seo_title = ?, seo_description = ?,
-        image_source = ?, updated_at = datetime('now')
+        image_source = ?, banner_image = ?, banner_image_mobile = ?, banner_focus = ?,
+        updated_at = datetime('now')
       WHERE id = ?
     `).run(data.name.trim(), data.slug, data.description || '', data.image || '',
       data.parent_id || null, data.sort_order ?? 0, data.is_featured ? 1 : 0,
@@ -95,6 +101,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       // KEEPS the stored value: a full-row save that omits the field must not
       // silently clear provenance (the products PUT semantics, copied).
       data.image_source !== undefined ? normalizeImageSource(data.image_source) : ((existing as any).image_source ?? ''),
+      keep('banner_image'), keep('banner_image_mobile'), keep('banner_focus'),
       id);
 
     return NextResponse.json({ success: true });
