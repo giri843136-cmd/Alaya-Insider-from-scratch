@@ -18,7 +18,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { writeAdmin, AdminWriteError } from '@/lib/admin-auth-context';
 import { computeCropRect, clamp, fitRect, isUpscaled } from '@/lib/image-crop';
-import { canvasFilterSupported, DEFAULT_RENDER_STATE, paintSlot, type PadStyle, type RenderMode } from '@/lib/image-render';
+import { canvasFilterSupported, DEFAULT_RENDER_STATE, frameMatchesImage, paintSlot, type PadStyle, type RenderMode } from '@/lib/image-render';
 
 export interface ImageCropEditorProps {
   /** Frame ratio width/height, e.g. 3 for the 3:1 banner. */
@@ -74,6 +74,29 @@ export default function ImageCropEditor({
   const previewH = Math.round(PREVIEW_W / aspect);
   const fit = dims ? fitRect(dims.w, dims.h, aspect) : null;
   const willUpscale = !!fit && !!dims && isUpscaled(fit, dims.w, outWidth);
+  // OWNER REPORT 2026-11-22 ("clicking Fit / Fill changes nothing"). When the
+  // picture already has the frame's shape the two modes are geometrically
+  // identical, so the panel now SAYS so instead of leaving him to conclude the
+  // control is broken. Measured, not assumed: see frameMatchesImage.
+  const matched = !!dims && frameMatchesImage(dims.w, dims.h, aspect);
+
+  /**
+   * Switch modes and RESET the geometry the other mode accumulated.
+   *
+   * Before this, fill -> fit kept the crop window's cx/cy/zoom, so the visible
+   * change was whatever those values happened to produce; from a centred,
+   * unzoomed crop the answer is "none". A mode switch now always starts from
+   * the same neutral frame, which makes the two modes differ as much as the
+   * ratios allow.
+   */
+  const chooseMode = (next: RenderMode) => {
+    setMode(next);
+    setZoom(DEFAULT_RENDER_STATE.zoom);
+    setCx(DEFAULT_RENDER_STATE.cx);
+    setCy(DEFAULT_RENDER_STATE.cy);
+    setOffX(0);
+    setOffY(0);
+  };
 
   const fail = useCallback((msg: string) => {
     setError(msg);
@@ -88,7 +111,21 @@ export default function ImageCropEditor({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     paintSlot(ctx, img, canvas.width, canvas.height, aspect, { mode, zoom, cx, cy, pad, padColor, offX, offY });
-  }, [aspect, mode, zoom, cx, cy, pad, padColor, offX, offY]);
+
+    // PREVIEW-ONLY edge guide. The exported file never gets this stroke — it
+    // exists so the owner can SEE where the picture stops and the filling
+    // starts, which no amount of blur behind the fit makes obvious. Drawn on
+    // the preview canvas only, and only when there is padding to show.
+    if (mode === 'fit' && fit && !matched) {
+      ctx.save();
+      ctx.setLineDash([6, 4]);
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+      ctx.strokeRect(fit.dx * canvas.width + 0.5, fit.dy * canvas.height + 0.5,
+        fit.dw * canvas.width - 1, fit.dh * canvas.height - 1);
+      ctx.restore();
+    }
+  }, [aspect, mode, zoom, cx, cy, pad, padColor, offX, offY, matched, fit]);
 
   useEffect(() => { if (ready) draw(); }, [draw, ready]);
 
@@ -262,7 +299,7 @@ export default function ImageCropEditor({
       <div className="mb-3 inline-flex overflow-hidden rounded-md border border-gray-200" role="group" aria-label="How the picture fills the frame">
         <button
           type="button"
-          onClick={() => setMode('fit')}
+          onClick={() => chooseMode('fit')}
           aria-pressed={mode === 'fit'}
           className={`px-2.5 py-1 text-[11px] ${mode === 'fit' ? 'bg-accent text-white' : 'bg-white text-gray-600 hover:bg-gray-50'}`}
         >
@@ -270,13 +307,33 @@ export default function ImageCropEditor({
         </button>
         <button
           type="button"
-          onClick={() => setMode('fill')}
+          onClick={() => chooseMode('fill')}
           aria-pressed={mode === 'fill'}
           className={`px-2.5 py-1 text-[11px] ${mode === 'fill' ? 'bg-accent text-white' : 'bg-white text-gray-600 hover:bg-gray-50'}`}
         >
           Fill — crop to frame
         </button>
       </div>
+
+      {/* WHAT THE CLICK DID — in words, from the measured geometry.
+          The owner pressed these two buttons and saw no change. He was right:
+          with a picture that already has the frame's shape, both modes draw the
+          identical rectangle. A control that promises a difference has to say
+          when there is none, and when there is one it has to name it. */}
+      {src && (
+        <p
+          className={`mb-3 text-[11px] leading-snug ${matched ? 'text-amber-700' : 'text-gray-500'}`}
+          data-testid="mode-status"
+        >
+          {matched
+            ? mode === 'fit'
+              ? 'This picture already has the frame’s shape — mode changes nothing here. Both modes fill it edge to edge.'
+              : 'This picture already has the frame’s shape — nothing is cropped. Both modes fill it edge to edge.'
+            : mode === 'fit'
+              ? 'Whole picture, nothing cropped — the space around it is filled behind.'
+              : 'Edge to edge — the edges of the picture are cropped away.'}
+        </p>
+      )}
 
       {!src && (
         <label className="flex cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed border-gray-300 bg-gray-50 px-4 py-8 text-center hover:border-accent">

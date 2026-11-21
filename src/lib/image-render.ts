@@ -124,6 +124,33 @@ export function paintSlot(
   draw(ctx, img, 0, 0, img.naturalWidth, img.naturalHeight, dx, dy, dw, dh);
 }
 
+/**
+ * Does the picture already have the frame's shape?
+ *
+ * OWNER REPORT (2026-11-22): "when I click Fit / Fill I don't see any changes."
+ * Measured with a recording context on the 3:1 banner slot: when the image's
+ * aspect equals the frame's, BOTH modes draw the identical rectangle
+ * (`0,0,900,300 -> 0,0,2400,800`) — fit merely paints a blur backdrop behind a
+ * picture that already covers everything. The toggle therefore has nothing to
+ * change, and the panel used to say nothing about it.
+ *
+ * The tolerance is 1.5% of the frame aspect: below that the leftover band is
+ * under ~7 device pixels on a 2400×800 banner, i.e. invisible, so claiming a
+ * difference would be the lie rather than the omission.
+ */
+export const FRAME_MATCH_TOLERANCE = 0.015;
+
+export function frameMatchesImage(
+  imgW: number,
+  imgH: number,
+  aspect: number,
+  tolerance: number = FRAME_MATCH_TOLERANCE,
+): boolean {
+  if (!(imgW > 0) || !(imgH > 0) || !(aspect > 0)) return false;
+  const ratio = (imgW / imgH) / aspect;
+  return Math.abs(ratio - 1) <= tolerance;
+}
+
 /** The picture scaled to COVER the frame, blurred and dimmed, behind the fit. */
 function paintBlurBackdrop(ctx: CanvasRenderingContext2D, img: PaintableImage, w: number, h: number): void {
   const coverAspect = w / h;

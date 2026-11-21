@@ -3,6 +3,7 @@ import Script from "next/script";
 import localFont from "next/font/local";
 import "./globals.css";
 import { getOneLinkSrcs } from '@/lib/onelink-server';
+import ConsentAnalytics from '@/components/analytics/ConsentAnalytics';
 
 // Both faces are vendored in src/app/fonts (SIL OFL, licence next to the file)
 // and emitted from /_next/static/media at build time. No Google origin, no
@@ -52,15 +53,12 @@ export default function RootLayout({
       </head>
       <body className="antialiased">
         {children}
-        {/* Google Analytics — only loads when NEXT_PUBLIC_ANALYTICS_ID is set */}
-        {GA_ID && (
-          <>
-            <Script src={`https://www.googletagmanager.com/gtag/js?id=${GA_ID}`} strategy="afterInteractive" />
-            <Script id="ga4-init" strategy="afterInteractive">
-              {`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${GA_ID}',{send_page_view:true});`}
-            </Script>
-          </>
-        )}
+        {/* Google Analytics — only when NEXT_PUBLIC_ANALYTICS_ID is set, and
+            2026-11-22: only AFTER the visitor agrees. Before this, the gtag
+            script was emitted to every visitor with no consent step at all.
+            With no analytics ID configured this renders nothing, so the
+            storefront markup is unchanged. */}
+        {GA_ID && <ConsentAnalytics gaId={GA_ID} />}
         {/* Amazon OneLink — validated external script(s) injected once */}
         {ONELINK_SRCS.map(src => (
           <Script key={src} src={src} strategy="afterInteractive" />

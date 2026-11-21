@@ -7,6 +7,12 @@ export default function AdminMedia() {
   const [media, setMedia] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
+  // 2026-11-22 — "which of these files is still used?" The API answers it;
+  // this page shows it and offers a PREVIEW-then-delete sweep. Deleting the
+  // whole unused set without showing what goes is not a thing this panel does.
+  const [onlyUnused, setOnlyUnused] = useState(false);
+  const [showSweep, setShowSweep] = useState(false);
+  const [sweeping, setSweeping] = useState(false);
 
   const fetchMedia = async () => {
     const res = await adminFetch('/api/admin/media');
@@ -57,15 +63,82 @@ export default function AdminMedia() {
     showSuccess('URL copied');
   };
 
+  const unused = media.filter((m) => !m.in_use);
+
+  const sweepUnused = async () => {
+    setSweeping(true);
+    let removed = 0;
+    let failed = 0;
+    for (const m of unused) {
+      try {
+        await writeAdmin('/api/admin/media', { method: 'DELETE', body: JSON.stringify({ id: m.id }) });
+        removed += 1;
+      } catch {
+        failed += 1;
+      }
+    }
+    setSweeping(false);
+    setShowSweep(false);
+    if (failed) showToastError(`${removed} file(s) deleted, ${failed} could not be removed`);
+    else showSuccess(`${removed} unused file(s) deleted`);
+    fetchMedia();
+  };
+
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-xl font-semibold text-gray-800">Media Library</h1>
-        <label className="px-4 py-2 bg-accent text-white text-sm rounded-md cursor-pointer hover:bg-accent-light">
-          {uploading ? 'Uploading...' : 'Upload'}
-          <input type="file" accept="image/*" onChange={handleUpload} className="hidden" />
-        </label>
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+        <div>
+          <h1 className="text-xl font-semibold text-gray-800">Media Library</h1>
+          <p className="text-sm text-gray-400">
+            {media.length} file{media.length === 1 ? '' : 's'}
+            {media.length > 0 ? ` · ${unused.length} not used anywhere` : ''}
+          </p>
+        </div>
+        <div className="flex items-center gap-3">
+          {media.length > 0 && (
+            <label className="flex items-center gap-2 text-sm text-gray-600">
+              <input type="checkbox" checked={onlyUnused} onChange={(e) => setOnlyUnused(e.target.checked)} />
+              Unused only
+            </label>
+          )}
+          {unused.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowSweep((v) => !v)}
+              className="px-3 py-2 border border-red-200 text-red-600 text-sm rounded-md hover:border-red-400"
+            >
+              Review unused ({unused.length})
+            </button>
+          )}
+          <label className="px-4 py-2 bg-accent text-white text-sm rounded-md cursor-pointer hover:bg-accent-light">
+            {uploading ? 'Uploading...' : 'Upload'}
+            <input type="file" accept="image/*" onChange={handleUpload} className="hidden" />
+          </label>
+        </div>
       </div>
+
+      {showSweep && unused.length > 0 && (
+        <div className="mb-6 rounded-lg border border-red-200 bg-red-50 p-3">
+          <p className="text-sm text-red-800">
+            These {unused.length} file{unused.length === 1 ? '' : 's'} are not referenced by any category,
+            product, collection, article, brand or hero slide. They are shown below in red — check them
+            before you delete, because a URL pasted somewhere this panel does not track would break.
+          </p>
+          <div className="mt-3 flex items-center gap-3">
+            <button
+              type="button"
+              onClick={sweepUnused}
+              disabled={sweeping}
+              className="px-3 py-1.5 bg-red-600 text-white text-sm rounded-md disabled:opacity-50"
+            >
+              {sweeping ? 'Deleting…' : `Delete all ${unused.length} unused files`}
+            </button>
+            <button type="button" onClick={() => setShowSweep(false)} className="text-sm text-gray-600 hover:underline">
+              Not now
+            </button>
+          </div>
+        </div>
+      )}
 
       {loading ? (
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-4">
@@ -78,14 +151,22 @@ export default function AdminMedia() {
         </div>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-4">
-          {media.map(m => (
-            <div key={m.id} className="group relative border border-gray-100 rounded-lg overflow-hidden">
+          {(onlyUnused ? unused : media).map(m => (
+            <div
+              key={m.id}
+              className={`group relative border rounded-lg overflow-hidden ${m.in_use ? 'border-gray-100' : 'border-red-200'}`}
+            >
               <div className="aspect-square bg-gray-50">
                 <img src={m.url} alt={m.alt_text || m.original_name} className="w-full h-full object-cover" />
               </div>
               <div className="p-2">
                 <p className="text-xs text-gray-600 truncate">{m.original_name}</p>
-                <p className="text-[10px] text-gray-400">{(m.file_size / 1024).toFixed(0)} KB</p>
+                <p className="text-[10px] text-gray-400">
+                  {(m.file_size / 1024).toFixed(0)} KB ·{' '}
+                  <span className={m.in_use ? 'text-green-700' : 'text-red-600'}>
+                    {m.in_use ? `used ×${m.used_count}` : 'unused'}
+                  </span>
+                </p>
               </div>
               <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
                 <button onClick={() => copyUrl(m.url)} className="px-2 py-1 bg-white text-xs rounded">Copy URL</button>
