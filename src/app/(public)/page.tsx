@@ -239,8 +239,9 @@ export default async function HomePage() {
                       width={800}
                       height={600}
                       className="absolute inset-0 h-full w-full object-cover transition-transform duration-[900ms] ease-out-expo group-hover:scale-[1.04]"
-                      fetchPriority="high"
+                      fetchPriority={i === 0 ? 'high' : undefined}
                       decoding="async"
+                      loading={i === 0 ? 'eager' : 'lazy'}
                     />
                   </span>
                   <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-[#0c2a21]/85 via-[#0c2a21]/10 to-transparent" />
