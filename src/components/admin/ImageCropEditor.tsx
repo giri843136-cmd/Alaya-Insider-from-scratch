@@ -1,24 +1,24 @@
 'use client';
 
 /**
- * ImageCropEditor — upload, crop, resize, and save one art slot.
+ * ImageCropEditor — upload, fit or crop, resize, and save one art slot.
  *
- * The owner's problem is not "there is no upload button"; it is that a 2400x800
- * banner has to be produced from whatever a phone or a designer hands over.
- * So this control is a small, dependency-free cropper:
+ * The owner's ask (2026-11-21): "whatever the ratio I upload it should
+ * automatically adjust the image into that format. Entire image should be
+ * visible." So FIT is the default: the whole picture lands inside the slot's
+ * frame at the slot's exact pixel size, with the leftover space filled rather
+ * than cropped away. FILL (the old cropper) stays available for when the owner
+ * would rather lose the edges than see bars.
  *
- *   pick a file  ->  frame it (drag + zoom, ratio locked to the design)
- *                ->  export at the slot's exact pixel size
- *
- * The export runs through the same `computeCropRect` the preview uses, so what
- * you frame is what gets written. Output goes to the existing /api/admin/upload
- * route (media row, provenance, rate limit) — this adds no upload path of its
- * own.
+ * Preview and export both go through `paintSlot`, so what is framed is what is
+ * written. Output goes to the existing /api/admin/upload route — no second
+ * upload path, so media rows, provenance and the rate limit all still apply.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { writeAdmin, AdminWriteError } from '@/lib/admin-auth-context';
-import { clamp, computeCropRect, outputSize } from '@/lib/image-crop';
+import { computeCropRect, clamp, fitRect, isUpscaled } from '@/lib/image-crop';
+import { canvasFilterSupported, DEFAULT_RENDER_STATE, paintSlot, type PadStyle, type RenderMode } from '@/lib/image-render';
 
 export interface ImageCropEditorProps {
   /** Frame ratio width/height, e.g. 3 for the 3:1 banner. */
@@ -29,14 +29,18 @@ export interface ImageCropEditorProps {
   /** Human label for the slot, e.g. "Banner — 3:1". */
   label: string;
   hint?: string;
+  /** Owner ruling: fit. A slot may still opt into fill. */
+  defaultMode?: RenderMode;
   onUploaded: (url: string) => void;
   onError?: (message: string) => void;
 }
 
 const PREVIEW_W = 640;
 
+const PAD_SWATCHES = ['#f4f1ec', '#ffffff', '#1b1926', '#2d2b3d', '#e7dfd2', '#0c2a21'];
+
 export default function ImageCropEditor({
-  aspect, outWidth, outHeight, label, hint, onUploaded, onError,
+  aspect, outWidth, outHeight, label, hint, defaultMode = 'fit', onUploaded, onError,
 }: ImageCropEditorProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const imgRef = useRef<HTMLImageElement | null>(null);
@@ -44,36 +48,46 @@ export default function ImageCropEditor({
   const dragRef = useRef<{ x: number; y: number } | null>(null);
 
   const [src, setSrc] = useState<string | null>(null);
-  const [zoom, setZoom] = useState(1);
-  const [cx, setCx] = useState(0.5);
-  const [cy, setCy] = useState(0.5);
+  const [mode, setMode] = useState<RenderMode>(defaultMode);
+  const [zoom, setZoom] = useState(DEFAULT_RENDER_STATE.zoom);
+  const [cx, setCx] = useState(DEFAULT_RENDER_STATE.cx);
+  const [cy, setCy] = useState(DEFAULT_RENDER_STATE.cy);
+  const [pad, setPad] = useState<PadStyle>(DEFAULT_RENDER_STATE.pad);
+  const [padColor, setPadColor] = useState(DEFAULT_RENDER_STATE.padColor);
   const [ready, setReady] = useState(false);
+  // Mirror of the loaded image's real size. State, not a ref: the upscale
+  // warning and the fit box are RENDER outputs, and reading a ref during
+  // render is both a lint error and a stale-UI bug waiting to happen.
+  const [dims, setDims] = useState<{ w: number; h: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [filterOk, setFilterOk] = useState(true);
 
   const previewH = Math.round(PREVIEW_W / aspect);
+  const fit = dims ? fitRect(dims.w, dims.h, aspect) : null;
+  const willUpscale = !!fit && !!dims && isUpscaled(fit, dims.w, outWidth);
 
   const fail = useCallback((msg: string) => {
     setError(msg);
     onError?.(msg);
   }, [onError]);
 
-  /* -- preview: always drawn from the same maths the export uses ---------- */
+  /* -- preview: the SAME painter the export uses -------------------------- */
   const draw = useCallback(() => {
     const canvas = canvasRef.current;
     const img = imgRef.current;
     if (!canvas || !img) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    const rect = computeCropRect({
-      imgW: img.naturalWidth, imgH: img.naturalHeight, aspect, zoom, cx, cy,
-    });
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    if (rect.sw <= 0 || rect.sh <= 0) return;
-    ctx.drawImage(img, rect.sx, rect.sy, rect.sw, rect.sh, 0, 0, canvas.width, canvas.height);
-  }, [aspect, zoom, cx, cy]);
+    paintSlot(ctx, img, canvas.width, canvas.height, aspect, { mode, zoom, cx, cy, pad, padColor });
+  }, [aspect, mode, zoom, cx, cy, pad, padColor]);
 
   useEffect(() => { if (ready) draw(); }, [draw, ready]);
+
+  useEffect(() => {
+    const ctx = canvasRef.current?.getContext('2d');
+    if (ctx) setFilterOk(canvasFilterSupported(ctx));
+  }, []);
 
   useEffect(() => () => {
     if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
@@ -88,10 +102,11 @@ export default function ImageCropEditor({
     const img = new Image();
     img.onload = () => {
       imgRef.current = img;
+      setDims({ w: img.naturalWidth, h: img.naturalHeight });
       setSrc(url);
-      setZoom(1);
-      setCx(0.5);
-      setCy(0.5);
+      setZoom(DEFAULT_RENDER_STATE.zoom);
+      setCx(DEFAULT_RENDER_STATE.cx);
+      setCy(DEFAULT_RENDER_STATE.cy);
       setReady(true);
     };
     img.onerror = () => fail('That image could not be read — try a JPEG, PNG or WebP.');
@@ -104,17 +119,17 @@ export default function ImageCropEditor({
     e.target.value = '';
   };
 
+  /* Drag belongs to fill mode only; in fit mode the frame is fixed. */
   const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!ready) return;
+    if (!ready || mode !== 'fill') return;
     (e.target as HTMLCanvasElement).setPointerCapture(e.pointerId);
     dragRef.current = { x: e.clientX, y: e.clientY };
   };
 
   const onPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!dragRef.current || !imgRef.current) return;
+    if (mode !== 'fill' || !dragRef.current || !imgRef.current) return;
     const img = imgRef.current;
-    const canvas = e.currentTarget;
-    const box = canvas.getBoundingClientRect();
+    const box = e.currentTarget.getBoundingClientRect();
     if (!box.width || !box.height) return;
     const rect = computeCropRect({
       imgW: img.naturalWidth, imgH: img.naturalHeight, aspect, zoom, cx, cy,
@@ -122,7 +137,6 @@ export default function ImageCropEditor({
     const dx = e.clientX - dragRef.current.x;
     const dy = e.clientY - dragRef.current.y;
     dragRef.current = { x: e.clientX, y: e.clientY };
-    // Move the window in source pixels, then back into the 0..1 centre model.
     setCx((v) => clamp(v - (dx * (rect.sw / box.width)) / img.naturalWidth, 0, 1));
     setCy((v) => clamp(v - (dy * (rect.sh / box.height)) / img.naturalHeight, 0, 1));
   };
@@ -144,27 +158,26 @@ export default function ImageCropEditor({
     }
   };
 
-  const saveCrop = () => {
+  const save = () => {
     const img = imgRef.current;
     if (!img) return;
-    const rect = computeCropRect({
-      imgW: img.naturalWidth, imgH: img.naturalHeight, aspect, zoom, cx, cy,
-    });
-    const size = outputSize(rect, outWidth, outHeight);
-    if (!size.w || !size.h) { fail('That crop is empty — zoom out and try again.'); return; }
 
+    // The export canvas is exactly the slot's size — in both modes.
     const out = document.createElement('canvas');
-    out.width = size.w;
-    out.height = size.h;
+    out.width = outWidth;
+    out.height = outHeight;
     const ctx = out.getContext('2d');
     if (!ctx) { fail('This browser refused a canvas — try another browser.'); return; }
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(img, rect.sx, rect.sy, rect.sw, rect.sh, 0, 0, size.w, size.h);
+    paintSlot(ctx, img, outWidth, outHeight, aspect, { mode, zoom, cx, cy, pad, padColor });
 
-    const type = 'image/webp';
+    // Transparent padding only survives a lossless format.
+    const transparent = mode === 'fit' && pad === 'transparent';
+    const type = transparent ? 'image/png' : 'image/webp';
+    const name = `slot-${Date.now()}.${transparent ? 'png' : 'webp'}`;
+
     out.toBlob((blob) => {
-      if (!blob) { fail('The crop could not be encoded.'); return; }
-      void upload(blob, `crop-${Date.now()}.webp`);
+      if (!blob) { fail('The image could not be encoded.'); return; }
+      void upload(blob, name);
     }, type, 0.92);
   };
 
@@ -185,10 +198,30 @@ export default function ImageCropEditor({
       </div>
       {hint && <p className="mb-3 text-[11px] leading-snug text-gray-500">{hint}</p>}
 
+      {/* Mode switch. Fit is the default because it never loses picture. */}
+      <div className="mb-3 inline-flex overflow-hidden rounded-md border border-gray-200" role="group" aria-label="How the picture fills the frame">
+        <button
+          type="button"
+          onClick={() => setMode('fit')}
+          aria-pressed={mode === 'fit'}
+          className={`px-2.5 py-1 text-[11px] ${mode === 'fit' ? 'bg-accent text-white' : 'bg-white text-gray-600 hover:bg-gray-50'}`}
+        >
+          Fit — whole image visible
+        </button>
+        <button
+          type="button"
+          onClick={() => setMode('fill')}
+          aria-pressed={mode === 'fill'}
+          className={`px-2.5 py-1 text-[11px] ${mode === 'fill' ? 'bg-accent text-white' : 'bg-white text-gray-600 hover:bg-gray-50'}`}
+        >
+          Fill — crop to frame
+        </button>
+      </div>
+
       {!src && (
         <label className="flex cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed border-gray-300 bg-gray-50 px-4 py-8 text-center hover:border-accent">
-          <span className="text-xs font-medium text-gray-600">Choose an image to crop</span>
-          <span className="mt-1 text-[11px] text-gray-400">JPEG, PNG or WebP · up to 5 MB</span>
+          <span className="text-xs font-medium text-gray-600">Choose an image</span>
+          <span className="mt-1 text-[11px] text-gray-400">Any shape or size · JPEG, PNG or WebP · up to 5 MB</span>
           <input type="file" accept="image/*" onChange={onPick} className="hidden" />
         </label>
       )}
@@ -203,45 +236,102 @@ export default function ImageCropEditor({
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
             onPointerCancel={onPointerUp}
-            className="block w-full cursor-grab touch-none rounded-lg border border-gray-200 bg-gray-100 active:cursor-grabbing"
+            className={`block w-full touch-none rounded-lg border border-gray-200 bg-gray-100 ${
+              mode === 'fill' ? 'cursor-grab active:cursor-grabbing' : 'cursor-default'
+            }`}
             style={{ aspectRatio: `${aspect}` }}
           />
 
-          <div className="mt-3 flex items-center gap-3">
-            <label className="text-[11px] font-medium text-gray-600" htmlFor="crop-zoom">Zoom</label>
-            <input
-              id="crop-zoom"
-              type="range"
-              min={1}
-              max={4}
-              step={0.01}
-              value={zoom}
-              onChange={(e) => setZoom(Number(e.target.value))}
-              className="flex-1"
-            />
-            <span className="w-10 text-right text-[11px] tabular-nums text-gray-500">{zoom.toFixed(1)}×</span>
-          </div>
+          {mode === 'fit' ? (
+            <div className="mt-3 space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[11px] font-medium text-gray-600">Behind the picture</span>
+                {(['blur', 'solid', 'transparent'] as PadStyle[]).map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => setPad(p)}
+                    aria-pressed={pad === p}
+                    className={`rounded-md border px-2 py-1 text-[11px] capitalize ${
+                      pad === p ? 'border-accent bg-accent/10 text-accent' : 'border-gray-200 text-gray-600 hover:border-gray-300'
+                    }`}
+                  >
+                    {p === 'blur' && !filterOk ? 'blur (unavailable)' : p}
+                  </button>
+                ))}
+              </div>
 
-          <p className="mt-1 text-[11px] text-gray-400">Drag the picture to reposition. The frame never changes shape.</p>
+              {pad === 'solid' && (
+                <div className="flex items-center gap-2">
+                  {PAD_SWATCHES.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => setPadColor(c)}
+                      title={c}
+                      aria-pressed={padColor === c}
+                      style={{ backgroundColor: c }}
+                      className={`h-5 w-5 rounded-sm border ${padColor === c ? 'border-accent ring-1 ring-accent' : 'border-gray-300'}`}
+                    />
+                  ))}
+                  <input
+                    type="color"
+                    value={padColor}
+                    onChange={(e) => setPadColor(e.target.value)}
+                    aria-label="Padding colour"
+                    className="h-6 w-8 cursor-pointer rounded border border-gray-200 bg-white"
+                  />
+                </div>
+              )}
+
+              <p className="text-[11px] text-gray-400">
+                The whole picture is kept; the frame is filled behind it. Nothing is cut off.
+              </p>
+            </div>
+          ) : (
+            <div className="mt-3">
+              <div className="flex items-center gap-3">
+                <label className="text-[11px] font-medium text-gray-600" htmlFor="crop-zoom">Zoom</label>
+                <input
+                  id="crop-zoom"
+                  type="range"
+                  min={1}
+                  max={4}
+                  step={0.01}
+                  value={zoom}
+                  onChange={(e) => setZoom(Number(e.target.value))}
+                  className="flex-1"
+                />
+                <span className="w-10 text-right text-[11px] tabular-nums text-gray-500">{zoom.toFixed(1)}×</span>
+              </div>
+              <p className="mt-1 text-[11px] text-gray-400">Drag the picture to reposition. The frame never changes shape.</p>
+            </div>
+          )}
+
+          {willUpscale && mode === 'fit' && (
+            <p className="mt-2 rounded-md bg-amber-50 px-2 py-1.5 text-[11px] text-amber-700">
+              This picture is smaller than the frame — it will be enlarged and may look soft.
+            </p>
+          )}
 
           <div className="mt-3 flex flex-wrap gap-2">
             <button
               type="button"
-              onClick={saveCrop}
+              onClick={save}
               disabled={busy}
               className="rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50"
             >
-              {busy ? 'Saving…' : 'Save this crop'}
+              {busy ? 'Saving…' : mode === 'fit' ? 'Save this image' : 'Save this crop'}
             </button>
             <button
               type="button"
-              onClick={() => { setReady(false); setSrc(null); setError(null); }}
+              onClick={() => { setReady(false); setSrc(null); setDims(null); setError(null); }}
               className="rounded-md border border-gray-200 px-3 py-1.5 text-xs text-gray-600 hover:border-gray-300"
             >
               Choose another
             </button>
             <label className="cursor-pointer rounded-md border border-gray-200 px-3 py-1.5 text-xs text-gray-600 hover:border-gray-300">
-              Upload without cropping
+              Upload without changes
               <input type="file" accept="image/*" onChange={uploadOriginal} className="hidden" />
             </label>
           </div>

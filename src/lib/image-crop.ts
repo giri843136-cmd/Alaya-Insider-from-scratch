@@ -105,3 +105,44 @@ export function normalizeFocus(value: string | null | undefined): string | null 
 export function focusToCss(value: string | null | undefined, fallback = '50% 30%'): string {
   return normalizeFocus(value) ?? fallback;
 }
+
+/* ------------------------------------------------------------------ */
+/*  FIT — the whole image, inside the frame, never cropped            */
+/* ------------------------------------------------------------------ */
+
+export interface FitRect {
+  /** Fitted width as a fraction of the frame (0..1). */
+  dw: number;
+  /** Fitted height as a fraction of the frame (0..1). */
+  dh: number;
+  /** Left offset as a fraction of the frame (0..1). */
+  dx: number;
+  /** Top offset as a fraction of the frame (0..1). */
+  dy: number;
+}
+
+/**
+ * The whole picture, scaled to sit inside the frame and centred. Nothing is
+ * removed — that is the entire point of this function, and the reason it can
+ * never be expressed as a crop rect: a crop rect throws source pixels away.
+ *
+ * Normalised to a 1x1 frame, so the same numbers drive the 640px preview
+ * canvas and the 2400px export. A preview that disagrees with the exported
+ * file is worse than no preview at all.
+ */
+export function fitRect(imgW: number, imgH: number, aspect: number): FitRect {
+  if (!(imgW > 0) || !(imgH > 0) || !(aspect > 0)) {
+    return { dw: 0, dh: 0, dx: 0, dy: 0 };
+  }
+  const imageAspect = imgW / imgH;
+  // Fit against whichever side runs out first.
+  const dw = imageAspect >= aspect ? 1 : imageAspect / aspect;
+  const dh = imageAspect >= aspect ? aspect / imageAspect : 1;
+  return { dw, dh, dx: (1 - dw) / 2, dy: (1 - dh) / 2 };
+}
+
+/** True when the fitted picture has to be enlarged (and may look soft). */
+export function isUpscaled(fit: FitRect, imgW: number, frameW: number, threshold = 1.15): boolean {
+  if (!(imgW > 0) || !(frameW > 0) || fit.dw <= 0) return false;
+  return (fit.dw * frameW) / imgW > threshold;
+}
