@@ -125,6 +125,36 @@ export default function AdminArtStudio() {
     setDirty(true);
   };
 
+  /**
+   * Persist ONE field the moment it changes.
+   *
+   * The owner's report — "we have already uploaded but it is not reflecting" —
+   * was this: an upload wrote the bytes and the draft, but the row only
+   * changed when Save art was pressed. Leave the page and the upload is gone
+   * from the panel even though the media row exists. A slot that saves itself
+   * cannot produce that state.
+   */
+  const saveField = async (field: keyof Category, value: string) => {
+    if (!draft) return;
+    const next = { ...draft, [field]: value } as Category;
+    setDraft(next);
+    setSaving(true);
+    try {
+      await writeAdmin(`/api/admin/categories/${draft.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ ...next, slug: next.slug }),
+      });
+      setRows((rs) => rs.map((r) => (r.id === draft.id ? next : r)));
+      setDirty(false);
+      success('Saved');
+    } catch (e: any) {
+      // Keep the draft visible so the owner can retry, but say it did not land.
+      showError(e instanceof AdminWriteError ? `${e.error} — nothing was written` : (e?.message || 'Save failed'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const save = async () => {
     if (!draft) return;
     setSaving(true);
@@ -204,9 +234,19 @@ export default function AdminArtStudio() {
                     >
                       <span
                         className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                          row.banner_image ? 'bg-emerald-500' : 'bg-gray-300'
+                          row.banner_image
+                            ? 'bg-emerald-500'
+                            : row.image
+                              ? 'bg-amber-400'
+                              : 'bg-gray-300'
                         }`}
-                        title={row.banner_image ? 'Has a banner' : 'Falls back to the tile image'}
+                        title={
+                          row.banner_image
+                            ? 'Has its own banner'
+                            : row.image
+                              ? 'Inherits the tile image as its banner'
+                              : 'No art at all'
+                        }
                       />
                       <span className="min-w-0 flex-1">
                         <span className={`block truncate ${d === 0 ? 'font-semibold' : ''}`}>{row.name}</span>
@@ -267,9 +307,12 @@ export default function AdminArtStudio() {
                   <div>
                     <SlotPreview
                       url={draft.banner_image || ''}
+                      fallbackUrl={draft.image || ''}
+                      fallbackNote="Inherited from the tile image"
                       aspect={3}
                       caption="Banner · 3:1 · 2400×800"
-                      onClear={() => patch({ banner_image: '' })}
+                      onUseFallback={() => saveField('banner_image', draft.image || '')}
+                      onClear={() => saveField('banner_image', '')}
                       onUrl={(url) => patch({ banner_image: url })}
                     />
                     <div className="mt-2">
@@ -279,7 +322,7 @@ export default function AdminArtStudio() {
                         aspect={3}
                         outWidth={2400}
                         outHeight={800}
-                        onUploaded={(url) => { patch({ banner_image: url }); success('Banner uploaded — remember to save'); }}
+                        onUploaded={(url) => { void saveField('banner_image', url); }}
                         onError={showError}
                       />
                     </div>
@@ -288,9 +331,12 @@ export default function AdminArtStudio() {
                   <div>
                     <SlotPreview
                       url={draft.banner_image_mobile || ''}
+                      fallbackUrl={draft.banner_image || draft.image || ''}
+                      fallbackNote="Inherited from the wide banner"
                       aspect={16 / 9}
                       caption="Banner, phone · 16:9 · 1600×900"
-                      onClear={() => patch({ banner_image_mobile: '' })}
+                      onUseFallback={() => saveField('banner_image_mobile', draft.banner_image || draft.image || '')}
+                      onClear={() => saveField('banner_image_mobile', '')}
                       onUrl={(url) => patch({ banner_image_mobile: url })}
                     />
                     <div className="mt-2">
@@ -300,7 +346,7 @@ export default function AdminArtStudio() {
                         aspect={16 / 9}
                         outWidth={1600}
                         outHeight={900}
-                        onUploaded={(url) => { patch({ banner_image_mobile: url }); success('Phone banner uploaded — remember to save'); }}
+                        onUploaded={(url) => { void saveField('banner_image_mobile', url); }}
                         onError={showError}
                       />
                     </div>
@@ -330,7 +376,7 @@ export default function AdminArtStudio() {
                       url={draft.image || ''}
                       aspect={4 / 3}
                       caption="Tile · 4:3 · 1200×900"
-                      onClear={() => patch({ image: '' })}
+                      onClear={() => saveField('image', '')}
                       onUrl={(url) => patch({ image: url })}
                     />
                     <div className="mt-2">
@@ -339,7 +385,7 @@ export default function AdminArtStudio() {
                         aspect={4 / 3}
                         outWidth={1200}
                         outHeight={900}
-                        onUploaded={(url) => { patch({ image: url }); success('Tile uploaded — remember to save'); }}
+                        onUploaded={(url) => { void saveField('image', url); }}
                         onError={showError}
                       />
                     </div>
@@ -357,8 +403,10 @@ export default function AdminArtStudio() {
               </div>
 
               <p className="text-[11px] text-gray-400">
-                Uploads land in the media library with the usual provenance rules.
-                Saving writes the row; nothing is published until you press Save art.
+                Uploading writes the row immediately, so a slot you filled is still
+                filled when you come back. Pasting a URL or changing the focal point
+                waits for <strong>Save art</strong>. Uploads land in the media library
+                with the usual provenance rules.
               </p>
             </>
           )}
@@ -372,13 +420,21 @@ export default function AdminArtStudio() {
 
 function SlotPreview({
   url, aspect, caption, onClear, onUrl,
+  fallbackUrl, fallbackNote, onUseFallback,
 }: {
   url: string;
   aspect: number;
   caption: string;
   onClear: () => void;
   onUrl: (url: string) => void;
+  /** What the storefront paints while this slot is empty. */
+  fallbackUrl?: string;
+  fallbackNote?: string;
+  onUseFallback?: () => void;
 }) {
+  const inherited = !url && !!fallbackUrl;
+  const shown = url || fallbackUrl || '';
+
   return (
     <div>
       <div className="flex items-center justify-between gap-2">
@@ -390,20 +446,47 @@ function SlotPreview({
         ) : null}
       </div>
       <div
-        className="mt-1 overflow-hidden rounded-lg border border-gray-200 bg-white"
+        className={`mt-1 overflow-hidden rounded-lg border bg-white ${
+          inherited ? 'border-amber-300' : 'border-gray-200'
+        }`}
         style={{ aspectRatio: `${aspect}` }}
       >
-        {url ? (
-          <img src={url} alt="" className="h-full w-full object-cover" />
+        {shown ? (
+          <img
+            src={shown}
+            alt=""
+            className={`h-full w-full object-cover ${inherited ? 'opacity-55' : ''}`}
+          />
         ) : (
-          <div className="flex h-full items-center justify-center text-[11px] text-gray-400">Empty — falls back</div>
+          <div className="flex h-full items-center justify-center px-2 text-center text-[11px] text-gray-400">
+            Nothing here yet, and nothing to inherit
+          </div>
         )}
       </div>
+
+      {/* The slot is empty but the page still paints something. Say so — an
+          empty slot that silently renders art elsewhere is how an owner
+          concludes his uploads are not showing. */}
+      {inherited && (
+        <div className="mt-1 flex items-center justify-between gap-2 rounded-md bg-amber-50 px-2 py-1">
+          <span className="text-[10px] text-amber-700">{fallbackNote || 'Inherited'}</span>
+          {onUseFallback && (
+            <button
+              type="button"
+              onClick={onUseFallback}
+              className="text-[10px] font-medium text-amber-800 underline underline-offset-2 hover:text-amber-900"
+            >
+              Give this slot its own copy
+            </button>
+          )}
+        </div>
+      )}
+
       <input
         type="text"
         value={url}
         onChange={(e) => onUrl(e.target.value)}
-        placeholder="Or paste an image URL"
+        placeholder={inherited ? 'Inherited — paste a URL to override' : 'Or paste an image URL'}
         className="mt-2 w-full rounded-md border border-gray-200 px-2 py-1 text-[11px] focus:border-accent focus:outline-none"
       />
     </div>

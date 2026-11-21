@@ -450,4 +450,30 @@ export function applyCategoryTaxonomy(db: any): void {
   for (const slug of AM_RETIRE) {
     retireImage.run(slug, `/images/categories/${slug}.jpg`);
   }
+
+  // ── 8. Banner slot backfill (Art Studio, 2026-11-21) ──────────────────
+  // Every department's node art IS a `-department-banner.webp` — a 3:1 file
+  // that pass 6g/6h wired into `image` because that was the only art column
+  // at the time. When the Art Studio arrived, its Banner slot therefore read
+  // EMPTY for rows that plainly had a banner, and the owner read that as "my
+  // uploads are not showing". The bytes are banners, so the banner slot takes
+  // them. Only where the slot is blank (an owner-set banner is never
+  // overwritten), and the tile keeps its value so nothing visually moves.
+  //
+  // Guarded by the column's existence: reconciliation also runs against
+  // prod-shaped fixtures (and any DB that predates the Art Studio migration),
+  // where an unguarded UPDATE here would throw `no such column` and take the
+  // whole taxonomy pass with it.
+  const hasBannerSlot = (db.prepare('PRAGMA table_info(categories)').all() as any[])
+    .some((c) => c.name === 'banner_image');
+  if (hasBannerSlot) {
+    const bannerBackfill = db.prepare(
+      `UPDATE categories SET banner_image = image
+       WHERE (banner_image IS NULL OR TRIM(banner_image) = '')
+         AND image LIKE '%-department-banner.%'`,
+    ).run();
+    if (bannerBackfill.changes) {
+      console.log(`[category-taxonomy] banner slot: ${bannerBackfill.changes} department rows took their own banner art`);
+    }
+  }
 }
