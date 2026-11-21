@@ -86,3 +86,55 @@ describe('middleware token-claims enforcement', () => {
     expect(rejected(undefined)).toBe(true);
   });
 });
+
+/**
+ * 2026-11-21 — Bearer parity for API callers.
+ *
+ * getAuthUser() has always accepted `Authorization: Bearer <jwt>`; the admin
+ * API gate read only the cookie. An API client therefore presented a token
+ * every route considered valid and got 401 from the middleware before the
+ * route ran. The gate and the handlers now agree for /api/admin/*, while
+ * PAGES stay cookie-only (a header cannot navigate a browser).
+ */
+describe('middleware admin-API gate — Bearer parity', () => {
+  function apiReq(pathname: string, bearer?: string, cookie?: string) {
+    const headers = new Headers();
+    if (bearer) headers.set('authorization', `Bearer ${bearer}`);
+    if (cookie) headers.set('cookie', `auth_token=${cookie}`);
+    return {
+      nextUrl: { pathname },
+      url: `https://alayainsider.com${pathname}`,
+      headers,
+      cookies: {
+        get: (name: string) => (name === 'auth_token' && cookie ? { value: cookie } : undefined),
+      },
+    } as unknown as Partial<import('next/server').NextRequest>;
+  }
+
+  const status = (r: any) => middleware(r).status;
+
+  test('a valid Bearer token opens an admin API route', () => {
+    const t = jwt.sign({ id: '1', email: 'a@b.c', role: 'super_admin', exp: FUTURE }, SECRET);
+    expect(status(apiReq('/api/admin/categories', t))).not.toBe(401);
+  });
+
+  test('a valid cookie still opens it (no regression)', () => {
+    const t = jwt.sign({ id: '1', email: 'a@b.c', role: 'super_admin', exp: FUTURE }, SECRET);
+    expect(status(apiReq('/api/admin/categories', undefined, t))).not.toBe(401);
+  });
+
+  test('no credentials is still a 401', () => {
+    expect(status(apiReq('/api/admin/categories'))).toBe(401);
+  });
+
+  test('a forged Bearer is refused', () => {
+    const bad = jwt.sign({ id: '1', exp: FUTURE }, 'not-the-secret');
+    expect(status(apiReq('/api/admin/categories', bad))).toBe(401);
+  });
+
+  test('a Bearer token carries no power over admin PAGES', () => {
+    const t = jwt.sign({ id: '1', email: 'a@b.c', role: 'super_admin', exp: FUTURE }, SECRET);
+    // Pages answer with a redirect to the login screen, never a rendered shell.
+    expect(status(apiReq('/admin/art', t))).toBe(302);
+  });
+});

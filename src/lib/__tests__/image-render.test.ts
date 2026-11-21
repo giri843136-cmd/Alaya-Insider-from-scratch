@@ -107,6 +107,27 @@ describe('paintSlot — fit mode', () => {
     expect(calls.filter((c) => c.kind === 'draw')).toHaveLength(1); // just the picture
   });
 
+  it('nudges the picture inside the padding, never out of it', () => {
+    const { ctx, calls } = recordingCtx();
+    // Far past the slack: the clamp must keep the whole picture on canvas.
+    paintSlot(ctx, portrait, 2400, 800, 3, state({ mode: 'fit', pad: 'solid', offX: 5, offY: 5 }));
+    const fitted = calls.filter((c) => c.kind === 'draw').pop()!;
+    const [, , , , dx, dy, dw, dh] = fitted.args;
+    expect(dx).toBeGreaterThanOrEqual(0);
+    expect(dy).toBeGreaterThanOrEqual(0);
+    expect(dx + dw).toBeLessThanOrEqual(2400);
+    expect(dy + dh).toBeLessThanOrEqual(800);
+    // At the far edge the picture sits flush against the frame edge.
+    expect(dx).toBe(2400 - 450);
+  });
+
+  it('still centres when no nudge is set', () => {
+    const { ctx, calls } = recordingCtx();
+    paintSlot(ctx, portrait, 2400, 800, 3, state({ mode: 'fit', pad: 'solid' }));
+    const fitted = calls.filter((c) => c.kind === 'draw').pop()!;
+    expect(fitted.args[4]).toBe(Math.round((2400 - 450) / 2));
+  });
+
   it('paints a backdrop behind the picture for blur padding', () => {
     const { ctx, calls } = recordingCtx();
     paintSlot(ctx, portrait, 2400, 800, 3, state({ mode: 'fit', pad: 'blur' }));

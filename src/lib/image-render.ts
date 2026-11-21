@@ -29,6 +29,13 @@ export interface RenderState {
   pad: PadStyle;
   /** fit + solid — CSS colour. */
   padColor: string;
+  /**
+   * fit only — nudge the fitted picture inside the frame, as a fraction of the
+   * frame. Clamped to the padding, so the whole picture stays visible: this
+   * moves the picture WITHIN the space it already occupies, it never crops.
+   */
+  offX: number;
+  offY: number;
 }
 
 export const DEFAULT_RENDER_STATE: RenderState = {
@@ -38,6 +45,8 @@ export const DEFAULT_RENDER_STATE: RenderState = {
   cy: 0.5,
   pad: 'blur',
   padColor: '#f4f1ec',
+  offX: 0,
+  offY: 0,
 };
 
 /** Only the two fields the painter reads, so tests need no DOM. */
@@ -102,9 +111,14 @@ export function paintSlot(
     paintBlurBackdrop(ctx, img, w, h);
   }
 
-  // The whole picture, undistorted, inside the frame.
-  const dx = Math.round(fit.dx * w);
-  const dy = Math.round(fit.dy * h);
+  // The whole picture, undistorted, inside the frame. The nudge is clamped to
+  // the padding, so no amount of dragging can push a pixel of it out of view.
+  const maxOffX = fit.dx;            // = (1 - dw) / 2
+  const maxOffY = fit.dy;
+  const offX = clampf(state.offX ?? 0, -maxOffX, maxOffX);
+  const offY = clampf(state.offY ?? 0, -maxOffY, maxOffY);
+  const dx = Math.round((fit.dx + offX) * w);
+  const dy = Math.round((fit.dy + offY) * h);
   const dw = Math.round(fit.dw * w);
   const dh = Math.round(fit.dh * h);
   draw(ctx, img, 0, 0, img.naturalWidth, img.naturalHeight, dx, dy, dw, dh);
@@ -142,4 +156,9 @@ function draw(
   // The DOM element is the real target; tests pass a stub with the same shape.
   (ctx as unknown as { drawImage: (...args: unknown[]) => void })
     .drawImage(img as unknown as CanvasImageSource, sx, sy, sw, sh, dx, dy, dw, dh);
+}
+
+function clampf(n: number, lo: number, hi: number): number {
+  if (!Number.isFinite(n)) return 0;
+  return Math.min(hi, Math.max(lo, n));
 }
