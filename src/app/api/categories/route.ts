@@ -23,6 +23,19 @@ const CATEGORY_ADMIN_FIELDS = [
   'id', 'name', 'slug', 'description', 'image', 'parent_id', 'sort_order',
   'is_featured', 'seo_title', 'seo_description', 'product_count', 'parent_name',
   'image_source',
+  // 2026-11-21 — OWNER BUG ("I can't adjust images in Art Studio"), reproduced
+  // live: Art Studio's PUT wrote banner_image into the row (verified straight
+  // from data/alaya.db), the response said 200 / {"success":true}, and the very
+  // next GET came back WITHOUT the column — because this admin projection is an
+  // allow-list and never listed the banner slots. The studio's draft therefore
+  // had no banner, the slot painted empty, and the owner was told to upload the
+  // same picture again and again. A column a handler writes and the panel
+  // reads has to be in the projection; nothing here is public (the PUBLIC
+  // projection below is untouched, so these still never reach a storefront
+  // payload).
+  'banner_image', 'banner_image_mobile', 'banner_focus',
+  // The admin category editor toggles this; the panel could not round-trip it.
+  'show_in_nav',
   // Products are assigned to both their L2 and L3 category, so the plain
   // product_count double-counts across a subtree. own_product_count assigns
   // each product to its deepest node (L3 when set, else L2) so the admin tree

@@ -15,8 +15,27 @@ export async function POST(req: NextRequest) {
   if (!rl.allowed) return NextResponse.json({ error: "Too many uploads. Please wait." }, { status: 429 });
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
+  // 2026-11-21: the body is buffered for this handler by the framework, and a
+  // body above the transport cap (experimental.proxyClientMaxBodySize, 25 MB)
+  // throws HERE — before any of the checks below can answer. That used to
+  // surface as a bare 500 "Upload failed", the least useful thing to show an
+  // owner who just picked a 30 MB photo. Answer 413 with the actual limit.
+  let formData: FormData;
   try {
-    const formData = await req.formData();
+    formData = await req.formData();
+  } catch (e) {
+    console.error('Upload body rejected before parse:', e);
+    return NextResponse.json(
+      {
+        error: `That image is too large to upload (server limit ${Math.round(
+          parseInt(process.env.MAX_UPLOAD_SIZE || '20971520') / 1048576,
+        )} MB). Resize it and try again.`,
+      },
+      { status: 413 },
+    );
+  }
+
+  try {
     const file = formData.get('file') as File;
 
     if (!file) {
@@ -32,9 +51,18 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'File type not supported' }, { status: 400 });
     }
 
-    const maxSize = parseInt(process.env.MAX_UPLOAD_SIZE || '5242880');
+    // 2026-11-21: a phone photo is routinely 4-8 MB, so the old 5 MB default
+    // refused exactly the pictures the owner was trying to upload — before
+    // any cropping could happen. 20 MB covers a modern phone and still keeps
+    // a ceiling on what a single request may write to disk.
+    const maxSize = parseInt(process.env.MAX_UPLOAD_SIZE || '20971520');
     if (file.size > maxSize) {
-      return NextResponse.json({ error: 'File too large' }, { status: 400 });
+      return NextResponse.json(
+        {
+          error: `That image is too large (max ${Math.round(maxSize / 1048576)} MB). Resize it and try again.`,
+        },
+        { status: 413 },
+      );
     }
 
     const ext = path.extname(file.name) || '.jpg';

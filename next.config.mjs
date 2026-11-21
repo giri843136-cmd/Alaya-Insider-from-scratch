@@ -30,6 +30,16 @@ const nextConfig = {
     turbopackPluginRuntimeStrategy: 'workerThreads',
     cpus: 1,
     workerThreads: false, // pinned default — no-op, stated per the Z2a order
+    // 2026-11-21 — OWNER BUG ("I can't adjust images"): every request passes
+    // through src/middleware.ts, and Next buffers the body for middleware with
+    // a 10 MB default cap. A phone photo over 10 MB was therefore cut off
+    // BEFORE the upload handler ran, and the owner saw an unexplained failure
+    // (log: "Request body exceeded 10MB for /api/admin/upload ...").
+    // The option is `proxyClientMaxBodySize` (Next 16.4 renamed the older
+    // `middlewareClientMaxBodySize`, which still parses but warns). The route's own MAX_UPLOAD_SIZE is 20 MB,
+    // so the transport cap is now 25 MB — strictly larger, leaving room for
+    // multipart framing — and the handler's limit is the one that answers.
+    proxyClientMaxBodySize: '25mb',
   },
   // OWNER RULING 2026-09-25 (410 path): the built-in trailing-slash 308
   // fired BEFORE middleware, so /product/<purged-slug>/ answered a redirect

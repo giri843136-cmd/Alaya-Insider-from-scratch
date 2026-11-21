@@ -54,6 +54,8 @@ export default function ImageCropEditor({
   const [cy, setCy] = useState(DEFAULT_RENDER_STATE.cy);
   const [pad, setPad] = useState<PadStyle>(DEFAULT_RENDER_STATE.pad);
   const [padColor, setPadColor] = useState(DEFAULT_RENDER_STATE.padColor);
+  const [offX, setOffX] = useState(0);
+  const [offY, setOffY] = useState(0);
   const [ready, setReady] = useState(false);
   // Mirror of the loaded image's real size. State, not a ref: the upscale
   // warning and the fit box are RENDER outputs, and reading a ref during
@@ -79,8 +81,8 @@ export default function ImageCropEditor({
     if (!canvas || !img) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    paintSlot(ctx, img, canvas.width, canvas.height, aspect, { mode, zoom, cx, cy, pad, padColor });
-  }, [aspect, mode, zoom, cx, cy, pad, padColor]);
+    paintSlot(ctx, img, canvas.width, canvas.height, aspect, { mode, zoom, cx, cy, pad, padColor, offX, offY });
+  }, [aspect, mode, zoom, cx, cy, pad, padColor, offX, offY]);
 
   useEffect(() => { if (ready) draw(); }, [draw, ready]);
 
@@ -107,6 +109,8 @@ export default function ImageCropEditor({
       setZoom(DEFAULT_RENDER_STATE.zoom);
       setCx(DEFAULT_RENDER_STATE.cx);
       setCy(DEFAULT_RENDER_STATE.cy);
+      setOffX(0);
+      setOffY(0);
       setReady(true);
     };
     img.onerror = () => fail('That image could not be read — try a JPEG, PNG or WebP.');
@@ -121,22 +125,31 @@ export default function ImageCropEditor({
 
   /* Drag belongs to fill mode only; in fit mode the frame is fixed. */
   const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!ready || mode !== 'fill') return;
+    if (!ready) return;
     (e.target as HTMLCanvasElement).setPointerCapture(e.pointerId);
     dragRef.current = { x: e.clientX, y: e.clientY };
   };
 
   const onPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (mode !== 'fill' || !dragRef.current || !imgRef.current) return;
+    if (!dragRef.current || !imgRef.current) return;
     const img = imgRef.current;
     const box = e.currentTarget.getBoundingClientRect();
     if (!box.width || !box.height) return;
-    const rect = computeCropRect({
-      imgW: img.naturalWidth, imgH: img.naturalHeight, aspect, zoom, cx, cy,
-    });
     const dx = e.clientX - dragRef.current.x;
     const dy = e.clientY - dragRef.current.y;
     dragRef.current = { x: e.clientX, y: e.clientY };
+
+    if (mode === 'fit') {
+      // Nudge inside the padding only: the picture never leaves the frame.
+      const f = fitRect(img.naturalWidth, img.naturalHeight, aspect);
+      setOffX((v) => clamp(v + dx / box.width, -f.dx, f.dx));
+      setOffY((v) => clamp(v + dy / box.height, -f.dy, f.dy));
+      return;
+    }
+
+    const rect = computeCropRect({
+      imgW: img.naturalWidth, imgH: img.naturalHeight, aspect, zoom, cx, cy,
+    });
     setCx((v) => clamp(v - (dx * (rect.sw / box.width)) / img.naturalWidth, 0, 1));
     setCy((v) => clamp(v - (dy * (rect.sh / box.height)) / img.naturalHeight, 0, 1));
   };
@@ -168,7 +181,7 @@ export default function ImageCropEditor({
     out.height = outHeight;
     const ctx = out.getContext('2d');
     if (!ctx) { fail('This browser refused a canvas — try another browser.'); return; }
-    paintSlot(ctx, img, outWidth, outHeight, aspect, { mode, zoom, cx, cy, pad, padColor });
+    paintSlot(ctx, img, outWidth, outHeight, aspect, { mode, zoom, cx, cy, pad, padColor, offX, offY });
 
     // Transparent padding only survives a lossless format.
     const transparent = mode === 'fit' && pad === 'transparent';
@@ -236,9 +249,7 @@ export default function ImageCropEditor({
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
             onPointerCancel={onPointerUp}
-            className={`block w-full touch-none rounded-lg border border-gray-200 bg-gray-100 ${
-              mode === 'fill' ? 'cursor-grab active:cursor-grabbing' : 'cursor-default'
-            }`}
+            className="block w-full cursor-grab touch-none rounded-lg border border-gray-200 bg-gray-100 active:cursor-grabbing"
             style={{ aspectRatio: `${aspect}` }}
           />
 
@@ -285,7 +296,17 @@ export default function ImageCropEditor({
               )}
 
               <p className="text-[11px] text-gray-400">
-                The whole picture is kept; the frame is filled behind it. Nothing is cut off.
+                The whole picture is kept; the frame is filled behind it. Drag it to nudge it
+                inside that space — it can never be pushed out of view.
+                {(offX !== 0 || offY !== 0) && (
+                  <button
+                    type="button"
+                    onClick={() => { setOffX(0); setOffY(0); }}
+                    className="ml-1 text-accent underline underline-offset-2"
+                  >
+                    Re-centre
+                  </button>
+                )}
               </p>
             </div>
           ) : (

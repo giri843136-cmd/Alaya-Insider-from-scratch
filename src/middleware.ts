@@ -60,11 +60,19 @@ function isPurgedSlugLookup(pathname: string): boolean {
   }
 }
 
-function hasValidSession(req: NextRequest): boolean {
+function hasValidSession(req: NextRequest, allowBearer = false): boolean {
   // FIX E belt: a serving process must never verify sessions against the
   // public dev sentinel, even if one was somehow loaded at boot.
   assertUsableSessionSecret(AUTH_SECRET);
-  const token = req.cookies.get('auth_token')?.value;
+  // 2026-11-21: an API caller may present the token as Bearer, which is what
+  // getAuthUser() has always accepted inside the handlers. The gate read only
+  // the cookie, so a token that every route considered valid was 401'd by the
+  // middleware before the route ever ran — the handler and the gate disagreed
+  // about what a session is. Pages stay cookie-only: a Bearer header cannot
+  // navigate a browser.
+  const bearer = allowBearer ? req.headers?.get?.('authorization') || '' : '';
+  const token = req.cookies.get('auth_token')?.value
+    ?? (bearer.toLowerCase().startsWith('bearer ') ? bearer.slice(7).trim() : undefined);
   if (!token) return false;
   try {
     // SECURITY 2026-09-20 — claims enforcement. Signature-only verification
@@ -169,7 +177,7 @@ function gateway(request: NextRequest) {
   // Handlers still enforce auth themselves (defence in depth); this guarantees
   // the 401 for cookie-less callers even if a route forgets.
   if (pathname === '/api/admin' || pathname.startsWith('/api/admin/')) {
-    if (!hasValidSession(request)) {
+    if (!hasValidSession(request, true)) {
       return NextResponse.json(
         { error: 'Unauthorized' },
         { status: 401, headers: { 'Cache-Control': 'no-store' } },
