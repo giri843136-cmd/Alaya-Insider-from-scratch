@@ -15,7 +15,7 @@
  * upload path, so media rows, provenance and the rate limit all still apply.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { writeAdmin, AdminWriteError } from '@/lib/admin-auth-context';
 import { computeCropRect, clamp, fitRect, isUpscaled } from '@/lib/image-crop';
 import { canvasFilterSupported, DEFAULT_RENDER_STATE, frameMatchesImage, paintSlot, type PadStyle, type RenderMode } from '@/lib/image-render';
@@ -36,6 +36,9 @@ export interface ImageCropEditorProps {
 }
 
 const PREVIEW_W = 640;
+
+/** useLayoutEffect on the client, useEffect during SSR (no canvas there). */
+const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 const PAD_SWATCHES = ['#f4f1ec', '#ffffff', '#1b1926', '#2d2b3d', '#e7dfd2', '#0c2a21'];
 
@@ -79,6 +82,28 @@ export default function ImageCropEditor({
   // identical, so the panel now SAYS so instead of leaving him to conclude the
   // control is broken. Measured, not assumed: see frameMatchesImage.
   const matched = !!dims && frameMatchesImage(dims.w, dims.h, aspect);
+
+  /**
+   * The numbers behind the picture, computed from the SAME functions the
+   * painter uses. Owner asked twice why the mode buttons "do nothing"; a
+   * visible rect makes the answer checkable from his screen instead of mine:
+   * if these digits change when he clicks, the control is alive and the
+   * geometry simply coincides; if they do not change, the panel is dead and
+   * that is a different bug entirely.
+   */
+  const measure = (() => {
+    if (!dims) return null;
+    if (mode === 'fill') {
+      const r = computeCropRect({ imgW: dims.w, imgH: dims.h, aspect, zoom, cx, cy });
+      const kept = Math.round((r.sw * r.sh) / (dims.w * dims.h) * 100);
+      return `Fill: ${outWidth}×${outHeight} borrowed from ${Math.round(r.sw)}×${Math.round(r.sh)} of the ${dims.w}×${dims.h} picture — ${kept}% of it kept.`;
+    }
+    const f = fitRect(dims.w, dims.h, aspect);
+    const dw = Math.round(f.dw * outWidth);
+    const dh = Math.round(f.dh * outHeight);
+    const share = Math.round((dw * dh) / (outWidth * outHeight) * 100);
+    return `Fit: the whole ${dims.w}×${dims.h} picture at ${dw}×${dh} inside ${outWidth}×${outHeight} — it covers ${share}% of the frame.`;
+  })();
 
   /**
    * Switch modes and RESET the geometry the other mode accumulated.
@@ -127,7 +152,10 @@ export default function ImageCropEditor({
     }
   }, [aspect, mode, zoom, cx, cy, pad, padColor, offX, offY, matched, fit]);
 
-  useEffect(() => { if (ready) draw(); }, [draw, ready]);
+  // Layout effect on the client (plain effect on the server, where there is no
+  // canvas): the repaint lands in the same frame the mode state changes, so a
+  // repaint can never be missed between paint and display.
+  useIsoLayoutEffect(() => { if (ready) draw(); }, [draw, ready]);
 
   useEffect(() => {
     const ctx = canvasRef.current?.getContext('2d');
@@ -332,6 +360,12 @@ export default function ImageCropEditor({
             : mode === 'fit'
               ? 'Whole picture, nothing cropped — the space around it is filled behind.'
               : 'Edge to edge — the edges of the picture are cropped away.'}
+        </p>
+      )}
+
+      {src && measure && (
+        <p className="mb-3 font-mono text-[10px] leading-snug text-gray-400" data-testid="mode-measure">
+          {measure}
         </p>
       )}
 
