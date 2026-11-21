@@ -50,6 +50,11 @@ export default function RootLayout({
     <html lang="en" className={`${sans.variable} ${display.variable}`}>
       <head>
         <link rel="icon" href="/favicon.ico" />
+        {/* Impact.com site verification — uses non-standard `value` attribute
+            (not `content`), so it must stay as raw HTML here, not via the
+            Next.js metadata API. The spread-as-any bypasses React's type
+            check for `value`, which is not a standard <meta> attribute. */}
+        <meta {...({ name: "impact-site-verification", value: "7f33d4ad-c682-48a9-b926-1dfe404412ce" } as any)} />
       </head>
       <body className="antialiased">
         {children}
