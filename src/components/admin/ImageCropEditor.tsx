@@ -64,6 +64,12 @@ export default function ImageCropEditor({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [filterOk, setFilterOk] = useState(true);
+  // 2026-11-21 — the library. Before this, the ONLY way to fill a slot was to
+  // upload again: a picture already in the media library could not be reused or
+  // re-cropped, and the owner re-uploaded the same file for every category.
+  const [libOpen, setLibOpen] = useState(false);
+  const [libItems, setLibItems] = useState<{ id: string; url: string; original_name?: string }[]>([]);
+  const [libBusy, setLibBusy] = useState(false);
 
   const previewH = Math.round(PREVIEW_W / aspect);
   const fit = dims ? fitRect(dims.w, dims.h, aspect) : null;
@@ -95,6 +101,23 @@ export default function ImageCropEditor({
     if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
   }, []);
 
+  /**
+   * Adopt a loaded <img> as the editor's subject. One path for "the file the
+   * owner just picked" and "a picture already in the library", so both get the
+   * same fit/crop/nudge behaviour.
+   */
+  const adopt = (img: HTMLImageElement, displayUrl: string | null) => {
+    imgRef.current = img;
+    setDims({ w: img.naturalWidth, h: img.naturalHeight });
+    setSrc(displayUrl);
+    setZoom(DEFAULT_RENDER_STATE.zoom);
+    setCx(DEFAULT_RENDER_STATE.cx);
+    setCy(DEFAULT_RENDER_STATE.cy);
+    setOffX(0);
+    setOffY(0);
+    setReady(true);
+  };
+
   const loadFile = (file: File) => {
     setError(null);
     if (!file.type.startsWith('image/')) { fail('That file is not an image.'); return; }
@@ -102,19 +125,43 @@ export default function ImageCropEditor({
     const url = URL.createObjectURL(file);
     objectUrlRef.current = url;
     const img = new Image();
-    img.onload = () => {
-      imgRef.current = img;
-      setDims({ w: img.naturalWidth, h: img.naturalHeight });
-      setSrc(url);
-      setZoom(DEFAULT_RENDER_STATE.zoom);
-      setCx(DEFAULT_RENDER_STATE.cx);
-      setCy(DEFAULT_RENDER_STATE.cy);
-      setOffX(0);
-      setOffY(0);
-      setReady(true);
-    };
+    img.onload = () => adopt(img, url);
     img.onerror = () => fail('That image could not be read — try a JPEG, PNG or WebP.');
     img.src = url;
+  };
+
+  /**
+   * Load an image that is already on this origin (/api/uploads/…) for
+   * adjustment. No crossOrigin attribute: it is same-origin, and adding one
+   * would make the canvas unreadable the moment the host does not send CORS
+   * headers. Saving re-renders and uploads the adjusted copy, so the original
+   * media row is never mutated.
+   */
+  const loadUrl = (url: string) => {
+    setError(null);
+    if (objectUrlRef.current) { URL.revokeObjectURL(objectUrlRef.current); objectUrlRef.current = null; }
+    const img = new Image();
+    img.onload = () => { adopt(img, url); setLibOpen(false); };
+    img.onerror = () => fail('That library image could not be loaded.');
+    img.src = url;
+  };
+
+  const openLibrary = async () => {
+    setLibOpen((v) => !v);
+    if (libItems.length || libBusy) return;
+    setLibBusy(true);
+    try {
+      const res = await writeAdmin('/api/admin/media') as { media?: any[] };
+      const items = (res?.media || [])
+        .filter((m) => typeof m?.url === 'string' && /^image\//.test(String(m?.mime_type || 'image/')))
+        .slice(0, 60)
+        .map((m) => ({ id: m.id, url: m.url, original_name: m.original_name }));
+      setLibItems(items);
+    } catch (e: any) {
+      fail(e instanceof AdminWriteError ? e.error : (e?.message || 'Could not load the library'));
+    } finally {
+      setLibBusy(false);
+    }
   };
 
   const onPick = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -234,9 +281,40 @@ export default function ImageCropEditor({
       {!src && (
         <label className="flex cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed border-gray-300 bg-gray-50 px-4 py-8 text-center hover:border-accent">
           <span className="text-xs font-medium text-gray-600">Choose an image</span>
-          <span className="mt-1 text-[11px] text-gray-400">Any shape or size · JPEG, PNG or WebP · up to 5 MB</span>
+          <span className="mt-1 text-[11px] text-gray-400">Any shape or size · JPEG, PNG or WebP · up to 20 MB</span>
           <input type="file" accept="image/*" onChange={onPick} className="hidden" />
         </label>
+      )}
+
+      <div className="mt-2 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={openLibrary}
+          aria-expanded={libOpen}
+          className="rounded-md border border-gray-200 px-2 py-1 text-[11px] text-gray-600 hover:border-gray-300"
+        >
+          {libOpen ? 'Hide library' : 'Choose from library'}
+        </button>
+        {libBusy && <span className="text-[11px] text-gray-400">Loading…</span>}
+        {libOpen && !libBusy && libItems.length === 0 && (
+          <span className="text-[11px] text-gray-400">Nothing uploaded yet.</span>
+        )}
+      </div>
+
+      {libOpen && libItems.length > 0 && (
+        <div className="mt-2 grid max-h-56 grid-cols-4 gap-2 overflow-y-auto rounded-lg border border-gray-200 bg-gray-50 p-2">
+          {libItems.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              onClick={() => loadUrl(m.url)}
+              title={m.original_name || m.url}
+              className="overflow-hidden rounded border border-gray-200 bg-white hover:border-accent"
+            >
+              <img src={m.url} alt="" className="h-12 w-full object-cover" />
+            </button>
+          ))}
+        </div>
       )}
 
       {src && (
