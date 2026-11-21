@@ -299,7 +299,9 @@ export default function AdminArtStudio() {
                   <p className="text-[11px] text-gray-500">
                     The wide art above the page. {depth === 0
                       ? 'A department paints this instead of its tile image.'
-                      : 'Stored on every level, so art can be prepared before a level starts painting one.'}
+                      : 'Stored on every level, so art can be prepared before a level starts painting one.'}{' '}
+                    Any shape or size is accepted: by default it is fitted into the frame with the
+                    whole picture visible, or cropped if you choose Fill.
                   </p>
                 </div>
 
@@ -310,7 +312,7 @@ export default function AdminArtStudio() {
                       fallbackUrl={draft.image || ''}
                       fallbackNote="Inherited from the tile image"
                       aspect={3}
-                      caption="Banner · 3:1 · 2400×800"
+                      caption="Banner · 3:1 · 2400×800 · whole image"
                       onUseFallback={() => saveField('banner_image', draft.image || '')}
                       onClear={() => saveField('banner_image', '')}
                       onUrl={(url) => patch({ banner_image: url })}
@@ -318,6 +320,7 @@ export default function AdminArtStudio() {
                     <div className="mt-2">
                       <ImageCropEditor
                         label="Banner — 3:1"
+                        defaultMode="fit"
                         hint="Frame the subject in the middle; the page's copy sits over the left third."
                         aspect={3}
                         outWidth={2400}
@@ -334,7 +337,7 @@ export default function AdminArtStudio() {
                       fallbackUrl={draft.banner_image || draft.image || ''}
                       fallbackNote="Inherited from the wide banner"
                       aspect={16 / 9}
-                      caption="Banner, phone · 16:9 · 1600×900"
+                      caption="Banner, phone · 16:9 · 1600×900 · whole image"
                       onUseFallback={() => saveField('banner_image_mobile', draft.banner_image || draft.image || '')}
                       onClear={() => saveField('banner_image_mobile', '')}
                       onUrl={(url) => patch({ banner_image_mobile: url })}
@@ -342,6 +345,7 @@ export default function AdminArtStudio() {
                     <div className="mt-2">
                       <ImageCropEditor
                         label="Banner, phone — 16:9"
+                        defaultMode="fit"
                         hint="Optional. Phones get this instead of the wide banner; without it they crop the wide one."
                         aspect={16 / 9}
                         outWidth={1600}
@@ -375,13 +379,14 @@ export default function AdminArtStudio() {
                     <SlotPreview
                       url={draft.image || ''}
                       aspect={4 / 3}
-                      caption="Tile · 4:3 · 1200×900"
+                      caption="Tile · 4:3 · 1200×900 · whole image"
                       onClear={() => saveField('image', '')}
                       onUrl={(url) => patch({ image: url })}
                     />
                     <div className="mt-2">
                       <ImageCropEditor
                         label="Tile — 4:3"
+                        defaultMode="fit"
                         aspect={4 / 3}
                         outWidth={1200}
                         outHeight={900}

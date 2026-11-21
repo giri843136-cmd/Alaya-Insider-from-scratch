@@ -1,4 +1,4 @@
-import { computeCropRect, coverSize, normalizeFocus, focusToCss, outputSize, clampZoom } from '../image-crop';
+import { computeCropRect, coverSize, normalizeFocus, focusToCss, outputSize, clampZoom, fitRect, isUpscaled } from '../image-crop';
 
 describe('coverSize', () => {
   it('takes a width slice when the source is wider than the frame', () => {
@@ -91,5 +91,63 @@ describe('focus helpers', () => {
     expect(focusToCss(null)).toBe('50% 30%');
     expect(focusToCss('25% 75%')).toBe('25% 75%');
     expect(focusToCss('garbage')).toBe('50% 30%');
+  });
+});
+
+describe('fitRect — the whole image, inside the frame', () => {
+  it('fits a portrait into a 3:1 frame with side space, losing nothing', () => {
+    const r = fitRect(900, 1600, 3);
+    expect(r.dh).toBe(1);            // full height used
+    expect(r.dw).toBeCloseTo(0.1875, 10); // 0.5625 / 3
+    expect(r.dy).toBe(0);
+    expect(r.dx).toBeCloseTo((1 - 0.1875) / 2, 10);
+  });
+
+  it('fits a landscape into a square frame with top/bottom space', () => {
+    const r = fitRect(2400, 800, 1);
+    expect(r.dw).toBe(1);
+    expect(r.dh).toBeCloseTo(1 / 3, 10);
+    expect(r.dx).toBe(0);
+    expect(r.dy).toBeCloseTo((1 - 1 / 3) / 2, 10);
+  });
+
+  it('fills exactly when the ratios already match', () => {
+    expect(fitRect(2400, 800, 3)).toEqual({ dw: 1, dh: 1, dx: 0, dy: 0 });
+  });
+
+  it('never leaves the frame, at any source ratio', () => {
+    for (const [w, h] of [[100, 2000], [2000, 100], [1000, 1000], [3, 1], [1, 3]]) {
+      for (const aspect of [1, 4 / 3, 16 / 9, 3, 0.5]) {
+        const r = fitRect(w, h, aspect);
+        expect(r.dx).toBeGreaterThanOrEqual(0);
+        expect(r.dy).toBeGreaterThanOrEqual(0);
+        expect(r.dx + r.dw).toBeLessThanOrEqual(1 + 1e-9);
+        expect(r.dy + r.dh).toBeLessThanOrEqual(1 + 1e-9);
+        // and it is as large as it can be inside the frame
+        expect(Math.max(r.dw, r.dh)).toBeCloseTo(1, 10);
+      }
+    }
+  });
+
+  it('degenerates to zeros instead of NaN', () => {
+    expect(fitRect(0, 100, 3)).toEqual({ dw: 0, dh: 0, dx: 0, dy: 0 });
+    expect(fitRect(Number.NaN, 100, 3)).toEqual({ dw: 0, dh: 0, dx: 0, dy: 0 });
+    expect(fitRect(100, 100, 0)).toEqual({ dw: 0, dh: 0, dx: 0, dy: 0 });
+  });
+});
+
+describe('isUpscaled — warn, never block', () => {
+  it('flags a small upload that must grow to fill the slot', () => {
+    const r = fitRect(300, 200, 3);
+    expect(isUpscaled(r, 300, 2400)).toBe(true);
+  });
+
+  it('stays quiet when the upload already has the pixels', () => {
+    const r = fitRect(2400, 800, 3);
+    expect(isUpscaled(r, 2400, 2400)).toBe(false);
+  });
+
+  it('does not divide by zero', () => {
+    expect(isUpscaled(fitRect(0, 0, 3), 0, 2400)).toBe(false);
   });
 });
