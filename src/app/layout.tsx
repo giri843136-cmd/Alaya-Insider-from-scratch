@@ -54,7 +54,7 @@ export default function RootLayout({
             (not `content`), so it must stay as raw HTML here, not via the
             Next.js metadata API. The spread-as-any bypasses React's type
             check for `value`, which is not a standard <meta> attribute. */}
-        <meta {...({ name: "impact-site-verification", value: "7f33d4ad-c682-48a9-b926-1dfe404412ce" } as any)} />
+        <meta {...({ name: "impact-site-verification", value: "31825b63-f89d-4965-bce6-6cf30eb82fcd" } as any)} />
       </head>
       <body className="antialiased">
         {children}
