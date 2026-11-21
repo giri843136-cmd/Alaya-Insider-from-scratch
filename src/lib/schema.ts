@@ -343,6 +343,12 @@ export function initializeDatabase() {
   // ('' = UNVERIFIED, flagged never blocked; owner-generated is the grid's
   // birth value, set in the ONE reconciliation, not backfilled on legacy rows).
   try { db.exec(`ALTER TABLE categories ADD COLUMN image_source TEXT DEFAULT ''`); } catch {}
+  // Art Studio (owner ruling 2026-11-21): a banner is its own slot, not a second
+  // use of the tile image. Nullable, no default, so an unset banner leaves the
+  // storefront byte-identical — the render falls back to `image`.
+  try { db.exec(`ALTER TABLE categories ADD COLUMN banner_image TEXT DEFAULT NULL`); } catch {}
+  try { db.exec(`ALTER TABLE categories ADD COLUMN banner_image_mobile TEXT DEFAULT NULL`); } catch {}
+  try { db.exec(`ALTER TABLE categories ADD COLUMN banner_focus TEXT DEFAULT NULL`); } catch {}
   // JOB B (owner, 2026-11-20): chrome visibility is the OWNER's switch, not a
   // side effect of catalogue state. Default 1 keeps every published department
   // in the nav; the admin Storefront Chrome screen flips it.
