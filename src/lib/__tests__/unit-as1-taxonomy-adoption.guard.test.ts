@@ -116,6 +116,17 @@ const fashionL2Children = (d: Database.Database): Array<{ slug: string }> => d.p
 `).all() as any[];
 const IMG_DIR = path.join('public', 'images', 'categories');
 
+/**
+ * 902-image package (owner, 2026-11-21): a department row carries the package's
+ * standard CARD once its bytes exist, and keeps the wide banner the earlier
+ * passes installed until then. The render run is incremental, so the pin is
+ * disk-aware by construction instead of hard-coding one half of the pair.
+ */
+const deptArt = (slug: string, stem: string) => {
+  const card = `/images/categories/${slug}/${stem}-department-card.webp`;
+  return fs.existsSync(path.join('public', card)) ? card : `/images/categories/${slug}/${stem}-department-banner.webp`;
+};
+
 /** The 21 on-disk plan heroes (20 plan heroes + fashion).
  * AS-1 GREEN FIXTURE CORRECTION (named, ledger): computed level-by-level
  * (L1, then L2, then L3 — CSV row order within each).
@@ -737,22 +748,32 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
       // PIN RE-POINTED BY NAME (2026-11-19 owner re-delivery): same artwork, the
       // 120 KB webp replaces the 2.96 MB png (the png is deleted, so the file
       // census is unchanged).
-      expect(beauty.image).toBe('/images/categories/aly00102-beauty-department-banner.webp');
+      // RE-POINTED BY NAME (2026-11-21, 902-image package): the package's
+      // per-department save_path moves Beauty into /beauty/, and the
+      // department row now takes its own standard card (the single-image
+      // column) with the banner on banner_image. card_image/banner_image are
+      // pinned by the package's own guard suite.
+      expect(beauty.image).toBe('/images/categories/beauty/aly00102-beauty-department-card.webp');
       expect(beauty.image_source).toBe('owner-generated');
-      expect(rowOf('makeup')!.image).toBe('/images/categories/aly00109-makeup-category-card.webp');
+      // RE-POINTED BY NAME (2026-11-21, 902-image package): every package asset
+      // now lives in its department folder.
+      expect(rowOf('makeup')!.image).toBe('/images/categories/beauty/aly00109-makeup-category-card.webp');
       // SUPERSEDED PIN re-pointed BY NAME (UNIT FASHION-P1, 2026-11-18): the
       // .jpg pass still runs and still owns the legacy set, but the owner's
       // review package now supplies fashion's department hero — the later
       // 6h pass publishes the package bytes over its own prior art.
       const fashion = rowOf('fashion')!;
       expect(fs.existsSync(path.join(IMG_DIR, 'fashion.jpg'))).toBe(true); // prior bytes still ON DISK
-      expect(fashion.image).toBe('/images/categories/fashion/aly00060-fashion-department-banner.webp');
+      // RE-POINTED BY NAME (2026-11-21, 902-image package): the single-image
+      // column carries the department's standard CARD; the wide banner is on
+      // banner_image.
+      expect(fashion.image).toBe('/images/categories/fashion/aly00060-fashion-department-card.webp');
       expect(fashion.image_source).toBe('owner-generated');
       // SUPERSEDED PIN (UNIT DEPT-ART, 2026-11-18): the Appliances & Climate
       // review package's department banner replaces the earlier .jpg hero.
       const appliances = rowOf('home-appliances')!;
       expect(fs.existsSync(path.join(IMG_DIR, 'home-appliances.jpg'))).toBe(true); // prior bytes still ON DISK
-      expect(appliances.image).toBe('/images/categories/home-appliances/aly00037-home-appliances-department-banner.webp');
+      expect(appliances.image).toBe('/images/categories/home-appliances/aly00037-home-appliances-department-card.webp');
       expect(appliances.image_source).toBe('owner-generated');
       // SUPERSEDED PIN (UNIT DEPT-ART): the air-climate category card arrives
       // with the Appliances package and replaces its earlier .jpg hero.
@@ -760,11 +781,17 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
       expect(rowOf('air-climate')!.image_source).toBe('owner-generated');
       // Arts/Tools uploaded package banners supersede the earlier flat
       // .webp department art (UNIT DEPT-ART, 2026-11-19).
+      // 902-image package (2026-11-21): the department row takes the package's
+      // standard CARD as soon as its bytes land; until then the wide banner
+      // 6h installed still owns the single-image column.
       expect(rowOf('arts-crafts-sewing').image).toBe(
-        '/images/categories/aly00285-arts-crafts-sewing-department-banner.webp',
+        deptArt('arts-crafts-sewing', 'aly00285-arts-crafts-sewing'),
       );
+      // 902-image package (2026-11-21): the department row takes the package's
+      // standard CARD as soon as its bytes land; until then the wide banner
+      // 6h installed still owns the single-image column.
       expect(rowOf('tools-home-improvement-industrial').image).toBe(
-        '/images/categories/aly00313-tools-home-improvement-industrial-department-banner.webp',
+        deptArt('tools-home-improvement-industrial', 'aly00313-tools-home-improvement-industrial'),
       );
       for (const slug of ['arts-crafts-sewing', 'tools-home-improvement-industrial']) {
         expect(fs.existsSync(path.join(IMG_DIR, slug + '.webp'))).toBe(true); // prior art on disk
@@ -772,34 +799,55 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
       }
       // Health's uploaded banner supersedes the earlier health-wellness.webp
       // (UNIT DEPT-ART, 2026-11-19).
+      // 902-image package (2026-11-21): the department row takes the package's
+      // standard CARD as soon as its bytes land; until then the wide banner
+      // 6h installed still owns the single-image column.
       expect(rowOf('health-wellness').image).toBe(
-        '/images/categories/aly00137-health-wellness-department-banner.webp',
+        deptArt('health-wellness', 'aly00137-health-wellness'),
       );
       expect(rowOf('health-wellness').image_source).toBe('owner-generated');
       // Home/Toys/Sports uploaded package banners supersede the earlier
       // department art (UNIT DEPT-ART, 2026-11-19).
+      // 902-image package (2026-11-21): the department row takes the package's
+      // standard CARD as soon as its bytes land; until then the wide banner
+      // 6h installed still owns the single-image column.
       expect(rowOf('home-kitchen').image).toBe(
-        '/images/categories/aly00165-home-kitchen-department-banner.webp',
+        deptArt('home-kitchen', 'aly00165-home-kitchen'),
       );
+      // 902-image package (2026-11-21): the department row takes the package's
+      // standard CARD as soon as its bytes land; until then the wide banner
+      // 6h installed still owns the single-image column.
       expect(rowOf('toys-games').image).toBe(
-        '/images/categories/aly00203-toys-games-department-banner.webp',
+        deptArt('toys-games', 'aly00203-toys-games'),
       );
+      // 902-image package (2026-11-21): the department row takes the package's
+      // standard CARD as soon as its bytes land; until then the wide banner
+      // 6h installed still owns the single-image column.
       expect(rowOf('sports-fitness-outdoors').image).toBe(
-        '/images/categories/aly00228-sports-fitness-outdoors-department-banner.webp',
+        deptArt('sports-fitness-outdoors', 'aly00228-sports-fitness-outdoors'),
       );
       for (const slug of ['home-kitchen', 'toys-games', 'sports-fitness-outdoors']) {
         expect(rowOf(slug).image_source).toBe('owner-generated');
       }
       // Automotive/Collectibles/Party uploaded package banners supersede the
       // earlier flat .webp department art (UNIT DEPT-ART, 2026-11-19).
+      // 902-image package (2026-11-21): the department row takes the package's
+      // standard CARD as soon as its bytes land; until then the wide banner
+      // 6h installed still owns the single-image column.
       expect(rowOf('automotive-mobility').image).toBe(
-        '/images/categories/aly00256-automotive-mobility-department-banner.webp',
+        deptArt('automotive-mobility', 'aly00256-automotive-mobility'),
       );
+      // 902-image package (2026-11-21): the department row takes the package's
+      // standard CARD as soon as its bytes land; until then the wide banner
+      // 6h installed still owns the single-image column.
       expect(rowOf('collectibles-art-handmade').image).toBe(
-        '/images/categories/aly00400-collectibles-art-handmade-department-banner.webp',
+        deptArt('collectibles-art-handmade', 'aly00400-collectibles-art-handmade'),
       );
+      // 902-image package (2026-11-21): the department row takes the package's
+      // standard CARD as soon as its bytes land; until then the wide banner
+      // 6h installed still owns the single-image column.
       expect(rowOf('party-seasonal-gifts').image).toBe(
-        '/images/categories/aly00424-party-seasonal-gifts-department-banner.webp',
+        deptArt('party-seasonal-gifts', 'aly00424-party-seasonal-gifts'),
       );
       for (const slug of ['automotive-mobility', 'collectibles-art-handmade', 'party-seasonal-gifts']) {
         expect(rowOf(slug).image_source).toBe('owner-generated');
@@ -832,9 +880,9 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
       // UNIT DEPT-ART (2026-11-19): the Travel package banner supersedes
       // travel.jpg; the jpg stays on disk as prior art.
       expect(fs.existsSync(path.join(IMG_DIR, 'travel.jpg'))).toBe(true);
-      expect(rowOf('travel')!.image).toBe(
-        '/images/categories/aly00375-travel-department-banner.webp',
-      );
+      // RE-POINTED BY NAME (2026-11-21, 902-image package): Travel's art moves
+      // into the per-department folder the CSV standardises on.
+      expect(rowOf('travel')!.image).toBe('/images/categories/travel/aly00375-travel-department-banner.webp');
       expect(rowOf('travel')!.image_source).toBe('owner-generated');
       // PIN RE-POINTED BY NAME (UNIT DEPT-ART, 2026-11-18): this leaf now takes
       // the owner's reviewed Electronics thumbnail (the supplier tile remains
@@ -864,8 +912,12 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
       // home-appliances/) are not counted here.
       // + the owner's 14-file flat upload of 2026-11-21 (13 wide
       // -category-banner.webp siblings + the Electronics department banner).
-      // SUPERSEDED 2026-11-21: 587 -> 601 for those 14 delivered files.
-      expect(nonTile.length).toBe(601);
+      // SUPERSEDED 2026-11-21 (902-image package): the layout is now the CSV's
+      // per-department folders, so this census counts the ROOT only and every
+      // package asset has moved into <department>/ (see the folder census in
+      // category-image-manifest.guard.test.ts). What is left at the root is the
+      // legacy .jpg hero set + the supplier L3 tiles' flat siblings.
+      expect(nonTile.length).toBe(68);
       for (const f of fs.readdirSync(IMG_DIR)) {
         if (f.startsWith('alaya-insider-category-')) expect(f.endsWith('.webp')).toBe(true);
       }

@@ -7,6 +7,8 @@ interface Subcategory {
   slug: string;
   description: string;
   image: string;
+  /** 902-image package: the node's standard crop, when the package delivered it. */
+  cardImage?: string;
   /** UNIT AI: the child's own predicate result — display truth per child. */
   childPopulated?: boolean;
 }
@@ -17,6 +19,14 @@ interface Category {
   slug: string;
   description: string;
   image: string;
+  /**
+   * 902-image package (owner, 2026-11-21): the department CARD — the standard
+   * 4:3 image, authored with the caption space bottom-left for exactly this
+   * tile. Attached by the homepage; falls back to `image`.
+   */
+  cardImage?: string;
+  /** The department's wide banner (3:1) — the fallback when no card exists. */
+  bannerImage?: string;
   children: Subcategory[];
   /** UNIT AD2: set by the homepage for EMPTY mains — renders the minimal, label-free empty tile. */
   isEmpty?: boolean;
@@ -74,8 +84,8 @@ function MiniTile({ sub, parentSlug }: { sub: Subcategory; parentSlug: string })
       data-child-state={sub.childPopulated ? 'populated' : 'empty'}
     >
       <span className={styles.miniTileImage}>
-        {sub.image ? (
-          <img src={sub.image} alt={sub.name} width={240} height={240} loading="lazy" decoding="async" />
+        {sub.image || sub.cardImage ? (
+          <img src={sub.cardImage || sub.image} alt={sub.name} width={240} height={240} loading="lazy" decoding="async" />
         ) : (
           <span className={styles.miniTileFallback} aria-hidden="true" />
         )}
@@ -104,7 +114,11 @@ function MainCard({ category }: { category: Category }) {
   // muted name plus data-child-state="empty" on each tile, never a sentence.
   const visible = ordered.slice(0, MAX_TILES);
   const overflow = Math.max(0, ordered.length - visible.length);
-  const hasArt = Boolean(category.image);
+  // The department card is the tile's art (2026-11-21: the package gives every
+  // department a dedicated 4:3 card). A row the package has not reached keeps
+  // its previous single image, and a row with neither keeps the type-only card.
+  const art = category.cardImage || category.bannerImage || category.image || '';
+  const hasArt = Boolean(art);
 
   return (
     <section
@@ -112,6 +126,16 @@ function MainCard({ category }: { category: Category }) {
       data-state={category.isEmpty ? 'empty' : 'populated'}
       data-art={hasArt ? 'art' : 'type'}
     >
+      {/* The department card: the standard 4:3 image the package renders for
+          this department, bleeding to the card's edges. It carries the tile's
+          whole visual weight; the name and the tiles stay exactly where the
+          commerce pass put them. */}
+      {hasArt && (
+        <Link href={`/category/${category.slug}`} className={styles.cardArt} tabIndex={-1} aria-hidden="true">
+          <img src={art} alt="" width={1200} height={900} loading="lazy" decoding="async" />
+        </Link>
+      )}
+
       {/* 2026-11-19 (owner: front page in the Amazon grammar): the title row
           replaces the banner. The department's own name is the card's heading,
           set in the commerce sans, with the chevron that opens it. */}

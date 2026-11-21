@@ -11,8 +11,8 @@ import slugify from 'slugify';
 // Consumers key and filter by slug; the /api/products?category= filter is
 // slug-based, so nothing public needs the internal ids.
 const CATEGORY_PUBLIC_FIELDS = [
-  'name', 'slug', 'description', 'image', 'is_featured', 'seo_title',
-  'seo_description', 'product_count', 'parent_name',
+  'name', 'slug', 'description', 'image', 'banner_image', 'card_image',
+  'is_featured', 'seo_title', 'seo_description', 'product_count', 'parent_name',
 ];
 
 // Admin variant (session-gated ?admin=true): full rows for the admin tree
@@ -20,7 +20,8 @@ const CATEGORY_PUBLIC_FIELDS = [
 // UNIT AG: image_source rides the admin projection (the provenance column the
 // editor edits) — the PUBLIC projection never carries it.
 const CATEGORY_ADMIN_FIELDS = [
-  'id', 'name', 'slug', 'description', 'image', 'parent_id', 'sort_order',
+  'id', 'name', 'slug', 'description', 'image', 'banner_image', 'card_image',
+  'parent_id', 'sort_order',
   'is_featured', 'seo_title', 'seo_description', 'product_count', 'parent_name',
   'image_source',
   // Products are assigned to both their L2 and L3 category, so the plain

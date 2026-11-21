@@ -60,6 +60,33 @@ const dims = (buf: Buffer) =>
 
 type Art = { id: string; file: string; sha256: string };
 
+
+/**
+ * 902-image package (owner, 2026-11-21): every package asset now lives in its
+ * department folder (the CSV's own save_path), so a manifest filename resolves
+ * to a path by looking in the department folders first and the flat root last.
+ * Pins derive from the bytes on disk instead of hard-coding a layout.
+ */
+const artPath = (file: string): string => {
+  const base = path.join('public', 'images', 'categories');
+  let found = path.join(base, file);
+  if (!fs.existsSync(found)) {
+    for (const dir of fs.readdirSync(base)) {
+      const cand = path.join(base, dir, file);
+      if (fs.statSync(path.join(base, dir)).isDirectory() && fs.existsSync(cand)) { found = cand; break; }
+    }
+  }
+  return found;
+};
+const artExpected = (file: string): string => {
+  const p = artPath(file);
+  const card = p.replace(/-department-banner\.webp$/, '-department-card.webp');
+  if (/-department-banner\.webp$/.test(p) && fs.existsSync(card)) return card.slice('public'.length).split(path.sep).join('/');
+  return artUrl(file);
+};
+
+const artUrl = (file: string) => artPath(file).slice('public'.length).split(path.sep).join('/');
+
 describe('UNIT DEPT-ART — Beauty and Health review sets', () => {
   let db: Database.Database;
   let beauty: Art[];
@@ -97,7 +124,7 @@ describe('UNIT DEPT-ART — Beauty and Health review sets', () => {
 
   test('every entry ships the exact delivered bytes with its pinned hash and dimensions', () => {
     for (const a of [...beauty, ...health]) {
-      const p = path.join('public', 'images', 'categories', a.file);
+      const p = artPath(a.file);
       expect(fs.existsSync(p)).toBe(true);
       const buf = fs.readFileSync(p);
       expect(crypto.createHash('sha256').update(buf).digest('hex')).toBe(a.sha256);
@@ -122,25 +149,25 @@ describe('UNIT DEPT-ART — Beauty and Health review sets', () => {
       expect(node).toBeTruthy();
       const r = row(node.slug);
       expect(r).toBeTruthy();
-      expect([node.slug, r.image]).toEqual([node.slug, '/images/categories/' + a.file]);
+      expect([node.slug, r.image]).toEqual([node.slug, artExpected(a.file)]);
       expect(r.image_source).toBe('owner-generated');
       expect(r.image).not.toMatch(/alaya-insider-category-|-category-banner\./);
     }
     // PIN RE-POINTED BY NAME (2026-11-19 owner re-delivery): the webp is the
     // reviewed banner now.
-    expect(row('beauty').image).toBe('/images/categories/aly00102-beauty-department-banner.webp');
-    expect(row('skincare').image).toBe('/images/categories/aly00103-skincare-category-card.webp');
+    expect(row('beauty').image).toBe(artExpected('aly00102-beauty-department-banner.webp'));
+    expect(row('skincare').image).toBe(artExpected('aly00103-skincare-category-card.webp'));
     expect(row('cleansers-makeup-removal').image).toBe(
-      '/images/categories/aly00104-cleansers-makeup-removal-subcategory-thumb.webp',
+      artExpected('aly00104-cleansers-makeup-removal-subcategory-thumb.webp'),
     );
     expect(row('health-wellness').image).toBe(
-      '/images/categories/aly00137-health-wellness-department-banner.webp',
+      artExpected('aly00137-health-wellness-department-banner.webp'),
     );
     expect(row('supplements-everyday-nutrition').image).toBe(
-      '/images/categories/aly00138-supplements-everyday-nutrition-category-card.webp',
+      artExpected('aly00138-supplements-everyday-nutrition-category-card.webp'),
     );
     expect(row('vitamins-minerals').image).toBe(
-      '/images/categories/aly00139-vitamins-minerals-subcategory-thumb.webp',
+      artExpected('aly00139-vitamins-minerals-subcategory-thumb.webp'),
     );
   });
 
@@ -158,7 +185,7 @@ describe('UNIT DEPT-ART — Beauty and Health review sets', () => {
   });
 
   test('the rendered department and subcategory pages stream the new art', async () => {
-    db.prepare("UPDATE categories SET image = '/images/categories/aly00103-skincare-category-card.webp' WHERE slug = 'skincare'").run();
+    db.prepare("UPDATE categories SET image = ? WHERE slug = 'skincare'").run(artExpected('aly00103-skincare-category-card.webp'));
     const CategoryModule = await import('@/app/(public)/category/[...slug]/page');
     const render = async (slug: string[]) => {
       const el = await CategoryModule.default({ params: Promise.resolve({ slug }) } as any);
@@ -166,20 +193,20 @@ describe('UNIT DEPT-ART — Beauty and Health review sets', () => {
     };
 
     const beautyPage = await render(['beauty']);
-    expect(beautyPage).toContain('src="/images/categories/aly00103-skincare-category-card.webp"');
-    expect(beautyPage).toContain('src="/images/categories/aly00133-daily-grooming-oral-care-category-card.webp"');
+    expect(beautyPage).toContain('src="' + artExpected('aly00103-skincare-category-card.webp') + '"');
+    expect(beautyPage).toContain('src="' + artExpected('aly00133-daily-grooming-oral-care-category-card.webp') + '"');
     expect(beautyPage).not.toContain('/images/categories/alaya-insider-category-beauty-');
 
     const skin = await render(['beauty', 'skincare']);
-    expect(skin).toContain('src="/images/categories/aly00104-cleansers-makeup-removal-subcategory-thumb.webp"');
-    expect(skin).toContain('src="/images/categories/aly00108-masks-exfoliants-skincare-tools-subcategory-thumb.webp"');
+    expect(skin).toContain('src="' + artExpected('aly00104-cleansers-makeup-removal-subcategory-thumb.webp') + '"');
+    expect(skin).toContain('src="' + artExpected('aly00108-masks-exfoliants-skincare-tools-subcategory-thumb.webp') + '"');
 
     const healthPage = await render(['health-wellness']);
-    expect(healthPage).toContain('src="/images/categories/aly00138-supplements-everyday-nutrition-category-card.webp"');
-    expect(healthPage).toContain('src="/images/categories/aly00162-vision-hearing-comfort-category-card.webp"');
+    expect(healthPage).toContain('src="' + artExpected('aly00138-supplements-everyday-nutrition-category-card.webp') + '"');
+    expect(healthPage).toContain('src="' + artExpected('aly00162-vision-hearing-comfort-category-card.webp') + '"');
     expect(healthPage).not.toContain('/images/categories/alaya-insider-category-health-');
 
     const vitamins = await render(['health-wellness', 'supplements-everyday-nutrition']);
-    expect(vitamins).toContain('src="/images/categories/aly00139-vitamins-minerals-subcategory-thumb.webp"');
+    expect(vitamins).toContain('src="' + artExpected('aly00139-vitamins-minerals-subcategory-thumb.webp') + '"');
   });
 });

@@ -42,7 +42,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   // P3 (owner ruling 2026-09-22): unknown id is a named 404 BEFORE any write.
   // UNIT AG: image_source rides the select — the keep-if-absent branch below
   // reads the stored provenance.
-  const existing = db.prepare('SELECT id, slug, image_source FROM categories WHERE id = ?').get(id) as any;
+  const existing = db.prepare('SELECT id, slug, image_source, banner_image, card_image FROM categories WHERE id = ?').get(id) as any;
   if (!existing) return NextResponse.json({ error: 'Category not found' }, { status: 404 });
 
   // P3: wrong-shape input is a CLIENT error. slug is written into a NOT NULL
@@ -84,10 +84,16 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 
     db.prepare(`
       UPDATE categories SET name = ?, slug = ?, description = ?, image = ?,
+        banner_image = ?, card_image = ?,
         parent_id = ?, sort_order = ?, is_featured = ?, seo_title = ?, seo_description = ?,
         image_source = ?, updated_at = datetime('now')
       WHERE id = ?
     `).run(data.name.trim(), data.slug, data.description || '', data.image || '',
+      // 902-image package: banner/card are wired from package bytes at boot and
+      // the editor does not own them. Absent key KEEPS the stored value (the
+      // image_source semantics below) so a full-row save never blanks art.
+      data.banner_image !== undefined ? String(data.banner_image || '') : (existing.banner_image ?? ''),
+      data.card_image !== undefined ? String(data.card_image || '') : (existing.card_image ?? ''),
       data.parent_id || null, data.sort_order ?? 0, data.is_featured ? 1 : 0,
       data.seo_title || '', data.seo_description || '',
       // UNIT AG: provenance through the ONE validator; junk normalizes to ''

@@ -52,7 +52,10 @@ async function getHomeData() {
   // remains THE visibility rule for populated tiles — display is ADDED
   // beside the predicate, never a second one: an empty main's tile is a
   // empty-state fact (state marker + muted name), never inventory.
-  const allCats = db.prepare(`SELECT c.id, c.name, c.slug, c.description, c.image, c.parent_id, c.is_featured, c.sort_order FROM categories c ORDER BY c.sort_order`).all() as any[];
+  // 902-image package (owner, 2026-11-21): the homepage reads the department
+  // CARD (card_image) for its merch panels and its department grid, and keeps
+  // `image` as the fallback so a row the package has not reached still renders.
+  const allCats = db.prepare(`SELECT c.id, c.name, c.slug, c.description, c.image, c.banner_image, c.card_image, c.parent_id, c.is_featured, c.sort_order FROM categories c ORDER BY c.sort_order`).all() as any[];
   // UNIT AS-1: the parked anchor is parentless storage — never a card.
   const mainCats = allCats
     .filter((c: any) => !c.parent_id && c.slug !== PARKED_ANCHOR)
@@ -82,6 +85,10 @@ async function getHomeData() {
   const promotableSet = getPromotableCategorySlugs();
   const withAllChildren = (c: any) => ({
     ...c,
+    // The department card: the standard crop when the package delivered it,
+    // otherwise whatever single image the row already had.
+    cardImage: String(c.card_image || '').trim() || String(c.image || '').trim(),
+    bannerImage: String(c.banner_image || '').trim(),
     isEmpty: !promotableSet.has(c.slug) || undefined,
     // AI: DIRECT children only, in the tree's natural order, each tagged with
     // its own predicate result (populated first, then empties — the
@@ -223,10 +230,10 @@ export default async function HomePage() {
             panels wide, exactly what the reference page opens on. It is not
             the retired editorial block: no eyebrow, no lede, no second CTA,
             no rail — the photograph, the department's real name, a chevron. */}
-        {(featuredCats as any[]).some((c) => c.image) && (
+        {(featuredCats as any[]).some((c) => c.cardImage) && (
           <section className="container-page pt-3" aria-label="Departments">
             <div className="no-scrollbar bleed-x flex snap-x snap-mandatory gap-3 overflow-x-auto sm:mx-0 sm:grid sm:h-[340px] sm:grid-cols-[1.55fr_1fr] sm:grid-rows-2 sm:gap-3 sm:overflow-visible sm:px-0 md:h-[390px] lg:h-[430px]">
-              {(featuredCats as any[]).filter((c) => c.image).slice(0, 3).map((c: any, i: number) => (
+              {(featuredCats as any[]).filter((c) => c.cardImage).slice(0, 3).map((c: any, i: number) => (
                 <Link
                   key={c.id}
                   href={`/category/${c.slug}`}
@@ -234,10 +241,10 @@ export default async function HomePage() {
                 >
                   <span className="relative block aspect-[16/9] sm:aspect-auto sm:h-full">
                     <img
-                      src={c.image}
+                      src={c.cardImage}
                       alt={c.name}
-                      width={800}
-                      height={600}
+                      width={1200}
+                      height={900}
                       className="absolute inset-0 h-full w-full object-cover transition-transform duration-[900ms] ease-out-expo group-hover:scale-[1.04]"
                       fetchPriority="high"
                       decoding="async"

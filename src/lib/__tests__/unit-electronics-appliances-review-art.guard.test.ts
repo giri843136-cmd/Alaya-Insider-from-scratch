@@ -19,6 +19,18 @@ import path from 'path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
+
+/**
+ * 902-image package (owner, 2026-11-21): a node's standard image exists once
+ * that half of the pair is rendered; until then the node keeps the art the
+ * earlier passes installed. Pins stay disk-aware for the same reason
+ * production does — the render run lands row by row.
+ */
+const deptArt = (slug: string, stem: string) => {
+  const card = `/images/categories/${slug}/${stem}-department-card.webp`;
+  return fs.existsSync(path.join('public', card)) ? card : `/images/categories/${slug}/${stem}-department-banner.webp`;
+};
+
 const SECRET = 'test-secret-value-0123456789abcdef';
 const tmpDbPath = os.tmpdir() + `/alaya-dept-art-${Date.now()}-${Math.random().toString(36).slice(2)}.db`;
 process.env.AUTH_SECRET = SECRET;
@@ -119,10 +131,12 @@ describe('UNIT DEPT-ART — Electronics and Appliances review sets', () => {
     // canonical rows (SUPERSEDED 2026-11-21: the owner delivered an Electronics
     // department banner, so that row takes its own verified bytes instead of
     // the pre-plan electronics.jpg; Appliances shipped one all along)
-    expect(row('electronics').image).toBe('/images/categories/electronics/aly00001-electronics-department-banner.webp');
+    // 902-image package (2026-11-21): the standard CARD owns the single-image
+    // column once its bytes land; the banner rides banner_image.
+    expect(row('electronics').image).toBe(deptArt('electronics', 'aly00001-electronics'));
     expect(row('personal-tech-mobile').image).toBe('/images/categories/electronics/aly00002-personal-tech-mobile-category-card.webp');
     expect(row('smart-home-wi-fi').image).toBe('/images/categories/electronics/aly00019-smart-home-wi-fi-subcategory-thumb.webp');
-    expect(row('home-appliances').image).toBe('/images/categories/home-appliances/aly00037-home-appliances-department-banner.webp');
+    expect(row('home-appliances').image).toBe(deptArt('home-appliances', 'aly00037-home-appliances'));
     expect(row('air-climate').image).toBe('/images/categories/home-appliances/aly00051-air-climate-category-card.webp');
     expect(row('heating-room-climate').image).toBe('/images/categories/home-appliances/aly00054-heating-room-climate-subcategory-thumb.webp');
   });

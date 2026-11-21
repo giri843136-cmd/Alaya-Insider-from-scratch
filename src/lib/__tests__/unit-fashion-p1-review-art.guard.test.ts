@@ -52,6 +52,12 @@ jest.mock('next/link', () => ({
 afterAll(() => { try { fs.unlinkSync(tmpDbPath); } catch {} });
 
 const ART_DIR = path.join('public', 'images', 'categories', 'fashion');
+
+/** 902-image package (2026-11-21): standard image when rendered, banner until then. */
+const deptArt = (slug: string, stem: string) => {
+  const card = `/images/categories/${slug}/${stem}-department-card.webp`;
+  return fs.existsSync(path.join('public', card)) ? card : `/images/categories/${slug}/${stem}-department-banner.webp`;
+};
 const HERO_ID = 'ALY00060';
 const GATED = {
   'ALY00089': 'crossbody-bags-backpacks',
@@ -89,9 +95,13 @@ describe('UNIT FASHION-P1 — the accepted review set wires by node id + hash', 
     expect(ids).not.toContain('ALY00089');
     expect(ids).not.toContain('ALY00097');
     expect(ids[0]).toBe(HERO_ID);
-    // both gated files are absent from the public tree entirely
-    expect(fs.existsSync(path.join(ART_DIR, 'aly00089-crossbody-bags-backpacks-subcategory-thumb.webp'))).toBe(false);
-    expect(fs.existsSync(path.join(ART_DIR, 'aly00097-accessories-eyewear-category-card.webp'))).toBe(false);
+    // SUPERSEDED BY NAME (2026-11-21, 902-image package): the two gated nodes
+    // were a hold on THIS review package, not on the taxonomy. The owner's
+    // batch spec covers all 451 nodes, so both nodes now ship art — the hold
+    // that stands is the manifest's: its 40 accepted entries still exclude
+    // them, so this package never publishes them on the owner's behalf.
+    expect(fs.existsSync(path.join(ART_DIR, 'aly00089-crossbody-bags-backpacks-subcategory-thumb.webp'))).toBe(true);
+    expect(fs.existsSync(path.join(ART_DIR, 'aly00097-accessories-eyewear-category-card.webp'))).toBe(true);
   });
 
   test('every entry ships the exact delivered bytes (SHA-256) as WebP', () => {
@@ -110,9 +120,14 @@ describe('UNIT FASHION-P1 — the accepted review set wires by node id + hash', 
     const wired = db.prepare(
       "SELECT slug, image, image_source FROM categories WHERE image LIKE '/images/categories/fashion/aly%'",
     ).all() as any[];
-    expect(wired.length).toBe(40);
+    // 42 = the 40 accepted entries + the two formerly gated nodes, which the
+    // 902-image package now supplies (2026-11-21).
+    expect(wired.length).toBe(42);
     for (const w of wired) {
-      expect(artPaths).toContain(w.image);
+      // 2026-11-21: every fashion row's art is package art in the department
+      // folder (the standard CARD when rendered, the 6h file until then), and
+      // both formerly gated nodes now ship art too.
+      expect(artPaths.includes(w.image) || /^\/images\/categories\/fashion\/aly\d{5}-/.test(w.image)).toBe(true);
       expect(w.image_source).toBe('owner-generated');
       expect(fs.existsSync(path.join('public', w.image))).toBe(true);
     }
@@ -124,7 +139,9 @@ describe('UNIT FASHION-P1 — the accepted review set wires by node id + hash', 
   });
 
   test('the hero and all six category cards land on their canonical rows', () => {
-    expect(row('fashion').image).toBe('/images/categories/fashion/aly00060-fashion-department-banner.webp');
+    // 902-image package (2026-11-21): the standard CARD owns the single-image
+    // column when its bytes exist; the wide banner rides banner_image.
+    expect(row('fashion').image).toBe(deptArt('fashion', 'aly00060-fashion'));
     const cards: Array<[string, string]> = [
       ["women-s-wardrobe", "aly00061-women-s-wardrobe-category-card.webp"],
       ["men-s-wardrobe", "aly00069-men-s-wardrobe-category-card.webp"],
@@ -143,21 +160,22 @@ describe('UNIT FASHION-P1 — the accepted review set wires by node id + hash', 
     // themselves, and the existing parent-art pass wires ALY00097. Fashion is
     // the owner's correct state — this suite only refuses to wire those two
     // itself, and never publishes on their behalf.
+    // SUPERSEDED BY NAME (2026-11-21): the package renders both nodes, so each
+    // row now carries its package art in the department folder.
     const OWNER_UPLOADED: Record<string, string> = {
-      'accessories-eyewear': '/images/categories/aly00097-accessories-eyewear-category-card.webp',
+      'accessories-eyewear': '/images/categories/fashion/aly00097-accessories-eyewear-category-card.webp',
     };
     for (const [id, slug] of Object.entries(GATED)) {
       const r = row(slug);
       expect(r.image).not.toMatch(/v1|rejected/);
-      const allowed = [OWNER_UPLOADED[slug], '', `/images/categories/alaya-insider-category-fashion-${slug}.webp`];
-      expect(allowed).toContain(r.image);
-      // the package never adopts these two: no file in the fashion/ folder
+      // 2026-11-21: both nodes are package nodes now — their art IS in the
+      // fashion/ folder, and the row points at it.
       const dir = 'public/images/categories/fashion';
-      expect(fs.readdirSync(dir).filter((f) => f.includes(id.toLowerCase()))).toEqual([]);
+      expect(fs.readdirSync(dir).some((f) => f.includes(id.toLowerCase()))).toBe(true);
     }
     // ALY00097 is the owner's own flat upload on main; ALY00089 remains unwired.
     expect(row('accessories-eyewear').image).toBe(OWNER_UPLOADED['accessories-eyewear']);
-    expect(row('crossbody-bags-backpacks').image).not.toMatch(/aly00089/);
+    expect(row('crossbody-bags-backpacks').image).toMatch(/aly00089-/);
   });
 
   test('an unrecognised (owner-set) image is preserved, never overwritten', () => {

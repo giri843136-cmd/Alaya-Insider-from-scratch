@@ -140,7 +140,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       path: `/category/${slug.join('/')}`,
       title: cat.seo_title || `${cat.name} — Alaya Insider`,
       description: cat.seo_description || cat.description || `Discover curated ${cat.name.toLowerCase()} picks on Alaya Insider.`,
-      rowImage: cat.image,
+      rowImage: String(cat.banner_image || '').trim() || cat.image,
     }),
     ...(hasLive ? {} : { robots: { index: false, follow: true } }),
   };
@@ -159,6 +159,12 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
   if (resolved.type === 'redirect') redirect(resolved.redirect);
 
   const { category, parent: parentCategory } = resolved;
+
+  // 902-image package (owner, 2026-11-21): every node ships a standard image
+  // AND a wide banner. The page header is a 3:1 band, so it prefers the
+  // banner and falls back to the standard image for rows the package has not
+  // reached yet (legacy .jpg heroes) — never a placeholder box.
+  const headerArt = String(category.banner_image || '').trim() || String(category.image || '').trim();
 
   const subcategories = db.prepare(
     'SELECT id, name, slug, description, image FROM categories WHERE parent_id = ? ORDER BY sort_order'
@@ -219,8 +225,8 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
       {/* Department band: when the row carries its banner, the name sits on the
           art (scrim from ink) instead of under a plain heading. With no art the
           header keeps the measured type-only shape — never a placeholder box. */}
-      <header className={`mb-10 overflow-hidden ${category.image ? 'rounded-[28px] border border-line bg-ivory' : 'max-w-3xl border-b border-line pb-8'}`}>
-        {category.image ? (
+      <header className={`mb-10 overflow-hidden ${headerArt ? 'rounded-[28px] border border-line bg-ivory' : 'max-w-3xl border-b border-line pb-8'}`}>
+        {headerArt ? (
           <div className="relative isolate">
             {/* The banner art is authored 3:1 (2400x800). The old box pinned a
                 240-300px height, which cropped ~30% of the height on desktop
@@ -229,7 +235,7 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
                 sitting on a sliver of it. */}
             <div className="relative aspect-[3/1] w-full overflow-hidden">
               <img
-                src={category.image}
+                src={headerArt}
                 alt=""
                 aria-hidden="true"
                 className="h-full w-full object-cover object-[50%_30%]"

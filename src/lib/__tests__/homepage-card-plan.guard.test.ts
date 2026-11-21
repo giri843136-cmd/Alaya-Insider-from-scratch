@@ -116,7 +116,12 @@ describe('HOMEPAGE CARD GRID — the current plan', () => {
         const alt = (tag.match(/alt="([^"]*)"/) || [])[1];
         expect(src).toMatch(/^\/images\//);
         expect(fs.existsSync('public' + src)).toBe(true);
-        expect(alt && alt.length > 0).toBe(true);
+        // SUPERSEDED BY NAME (2026-11-21, 902-image package): the card now
+        // opens with the department's own CARD image, a decorative banner that
+        // repeats the h3 name and the chevron link — it carries alt="" inside
+        // an aria-hidden link so a screen reader hears the department once.
+        // Every other img in the card still needs real alt text.
+        if (!/alt=""/.test(tag)) expect(alt && alt.length > 0).toBe(true);
         expect(tag).toMatch(/loading="lazy"/);
       }
       // RE-POINTED BY NAME (2026-11-19, owner: "front design in same this

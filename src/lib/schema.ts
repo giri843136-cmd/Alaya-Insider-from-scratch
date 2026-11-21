@@ -26,6 +26,7 @@ export function initializeDatabase() {
       sort_order INTEGER DEFAULT 0, is_featured INTEGER DEFAULT 0,
       seo_title TEXT DEFAULT '', seo_description TEXT DEFAULT '',
       show_in_nav INTEGER NOT NULL DEFAULT 1,
+      banner_image TEXT DEFAULT '', card_image TEXT DEFAULT '',
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now')),
       FOREIGN KEY (parent_id) REFERENCES categories(id) ON DELETE SET NULL
@@ -347,6 +348,14 @@ export function initializeDatabase() {
   // side effect of catalogue state. Default 1 keeps every published department
   // in the nav; the admin Storefront Chrome screen flips it.
   try { db.exec(`ALTER TABLE categories ADD COLUMN show_in_nav INTEGER NOT NULL DEFAULT 1`); } catch {}
+  // 902-image package (owner, 2026-11-21): each taxonomy node carries TWO
+  // images — a standard/card (categories.image, kept as the legacy alias)
+  // and a wide banner (banner_image). card_image mirrors the standard for
+  // slots that need the 4:3/1:1 crop explicitly (department cards on the
+  // homepage grid). Additive, idempotent; the boot pass in
+  // category-taxonomy.ts wires both from bytes on disk.
+  try { db.exec(`ALTER TABLE categories ADD COLUMN banner_image TEXT DEFAULT ''`); } catch {}
+  try { db.exec(`ALTER TABLE categories ADD COLUMN card_image TEXT DEFAULT ''`); } catch {}
   // JOB B: the menus table predates a column for the column TITLE (Shop /
   // Discover / Company / Legal) and for per-location meta (the Discover
   // department limit). Additive and idempotent.

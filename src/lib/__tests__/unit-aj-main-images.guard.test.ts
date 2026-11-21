@@ -73,6 +73,17 @@ afterAll(() => { try { fs.unlinkSync(tmpDbPath); } catch {} });
 // (no files exist; heroes are the owner's upload, bytes before records —
 // AP-2). Their empty birth state is pinned in unit-ap1-fashion-seed and
 // unit-al; this roster stays exactly the AJ batch's 15 delivered files.
+/**
+ * 902-image package (owner, 2026-11-21): a node's standard image / card exists
+ * once that half of the pair has been rendered; until then the node keeps the
+ * art the earlier passes installed. Pins below are disk-aware for the same
+ * reason production is: the render run lands row by row.
+ */
+const deptArt = (slug: string, stem: string) => {
+  const card = `/images/categories/${slug}/${stem}-department-card.webp`;
+  return fs.existsSync(path.join('public', card)) ? card : `/images/categories/${slug}/${stem}-department-banner.webp`;
+};
+
 const MAIN_SLUGS = [
   'baby', 'beauty', 'clothing', 'electronics', 'furniture', 'handbags',
   'home-appliances', 'home-kitchen', 'jewelry', 'lawn-garden', 'luggage-bags',
@@ -147,19 +158,23 @@ describe('UNIT AJ — the wiring (value-guarded, provenance ensured, idempotent)
     // superseded BY NAME for home-appliances when UNIT DEPT-ART published the
     // owner's reviewed department banner from the package folder).
     const PACKAGE_HERO: Record<string, string> = {
-      // SUPERSEDED 2026-11-21 (owner upload): Electronics shipped its
-      // department banner, so the roster fallback no longer applies to it.
-      'electronics': '/images/categories/electronics/aly00001-electronics-department-banner.webp',
-      'home-appliances': '/images/categories/home-appliances/aly00037-home-appliances-department-banner.webp',
+      // SUPERSEDED 2026-11-21 (902-image package): per-department folders, and
+      // the single-image column carries the department's standard CARD once
+      // that half of the pair has bytes on disk (the banner rides
+      // banner_image).
+      'electronics': deptArt('electronics', 'aly00001-electronics'),
+      'home-appliances': deptArt('home-appliances', 'aly00037-home-appliances'),
       // UNIT DEPT-ART (Beauty/Health, 2026-11-19): owner-uploaded banners.
-      'beauty': '/images/categories/aly00102-beauty-department-banner.webp', // re-pointed 2026-11-19: owner re-delivery
-      'health-wellness': '/images/categories/aly00137-health-wellness-department-banner.webp',
+      // 902-image package (2026-11-21): per-department folders; the card is
+      // the single-image column. Re-pointed by name.
+      'beauty': deptArt('beauty', 'aly00102-beauty'),
+      'health-wellness': deptArt('health-wellness', 'aly00137-health-wellness'),
       // UNIT DEPT-ART (Home/Toys/Sports, 2026-11-19): uploaded banners.
-      'home-kitchen': '/images/categories/aly00165-home-kitchen-department-banner.webp',
-      'sports-fitness-outdoors': '/images/categories/aly00228-sports-fitness-outdoors-department-banner.webp',
+      'home-kitchen': deptArt('home-kitchen', 'aly00165-home-kitchen'),
+      'sports-fitness-outdoors': deptArt('sports-fitness-outdoors', 'aly00228-sports-fitness-outdoors'),
       // Lawn & Garden/Travel package (2026-11-19): the department banner is
       // the verified review-art value and supersedes the legacy jpg.
-      'lawn-garden': '/images/categories/aly00346-lawn-garden-department-banner.webp',
+      'lawn-garden': deptArt('lawn-garden', 'aly00346-lawn-garden'),
     };
     for (const slug of PLAN_ROSTER) {
       const r = db.prepare('SELECT image, image_source FROM categories WHERE slug = ?').get(slug) as any;
@@ -228,8 +243,12 @@ describe('UNIT AJ — the wiring (value-guarded, provenance ensured, idempotent)
       const images = og?.images ?? [];
       const urls = images.map((i: any) => (typeof i === 'string' ? i : i.url));
       const HERO: Record<string, string> = {
+        // 902-image package (2026-11-21): the header art is the BANNER when the
+        // node has one and the standard image otherwise — the same preference
+        // the category page applies.
+        'beauty': '/images/categories/beauty/aly00102-beauty-department-banner.webp',
         'home-appliances': '/images/categories/home-appliances/aly00037-home-appliances-department-banner.webp',
-        'home-kitchen': '/images/categories/aly00165-home-kitchen-department-banner.webp',
+        'home-kitchen': '/images/categories/home-kitchen/aly00165-home-kitchen-department-banner.webp',
       };
       const expected = `https://alayainsider.com${HERO[slug] ?? `/images/categories/${slug}.jpg`}`;
       expect(urls).toContain(expected);
