@@ -137,6 +137,31 @@ describe('ART STUDIO — banner slots', () => {
     expect(page).toMatch(/objectPosition: focusToCss\(category\.banner_focus\)/);
   });
 
+  test('a slot that inherits art shows it instead of "Empty"', () => {
+    const page = readSrc('src/app/admin/art/page.tsx');
+    // The owner read an empty Banner slot as "my uploads are not showing".
+    // The slot now previews what the storefront actually paints.
+    expect(page).toMatch(/fallbackUrl=\{draft\.image \|\| ''\}/);
+    expect(page).toMatch(/Inherited from the tile image/);
+  });
+
+  test('uploads persist immediately, not only on Save art', () => {
+    const page = readSrc('src/app/admin/art/page.tsx');
+    // Every cropper hands its URL to saveField, which PUTs the row at once.
+    expect(page).toMatch(/onUploaded=\{\(url\) => \{ void saveField\('banner_image', url\); \}\}/);
+    expect(page).toMatch(/onUploaded=\{\(url\) => \{ void saveField\('image', url\); \}\}/);
+    expect(page).toMatch(/const saveField = async/);
+  });
+
+  test('department banner art is backfilled into the banner slot', () => {
+    const tax = readSrc('src/lib/category-taxonomy.ts');
+    // The bytes wired into `image` by pass 6g are 3:1 banners; without this
+    // the studio read empty for rows that plainly had one.
+    expect(tax).toMatch(/UPDATE categories SET banner_image = image/);
+    expect(tax).toMatch(/image LIKE '%-department-banner\.%'/);
+    expect(tax).toMatch(/banner_image IS NULL OR TRIM\(banner_image\) = ''/);
+  });
+
   test('the admin lists every level, so every level can carry art', () => {
     const page = readSrc('src/app/admin/art/page.tsx');
     expect(page).toMatch(/DEPTH_LABEL/);
