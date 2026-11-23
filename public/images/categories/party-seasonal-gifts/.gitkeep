@@ -1,0 +1,6 @@
+# Keeps this directory in Git.
+
+Git does not store empty directories: without a file in it, this folder —
+and the department it stands for — disappears on the next clone.
+
+Do not delete this file. Put department art next to it.
