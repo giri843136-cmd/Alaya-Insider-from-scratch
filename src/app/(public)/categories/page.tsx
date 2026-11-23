@@ -20,9 +20,9 @@ export default function CategoriesPage() {
   ensureDbReady();
   const db = getDb();
   const departments = db.prepare(`
-    SELECT c.slug, c.name, c.image
+    SELECT c.slug, c.name, c.image, c.banner_image
     FROM categories c WHERE c.parent_id IS NULL AND c.slug != ? ORDER BY c.sort_order, c.name
-  `).all(PARKED_ANCHOR) as { slug: string; name: string; image: string | null }[];
+  `).all(PARKED_ANCHOR) as { slug: string; name: string; image: string | null; banner_image: string | null }[];
 
   return (
     <div className="container-page py-8 sm:py-10">
@@ -34,7 +34,13 @@ export default function CategoriesPage() {
       </header>
 
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        {departments.map((dept) => (
+        {departments.map((dept) => {
+          // The department tile is a 3:1 frame — the banner's own geometry, so
+          // the whole picture shows with no crop. A department's card file (4:3)
+          // outranks it when one exists; the banner is used only where the
+          // department has no card art at all, which is every department today.
+          const tileArt = dept.image || dept.banner_image;
+          return (
           <Link
             key={dept.slug}
             href={`/category/${dept.slug}`}
@@ -42,9 +48,9 @@ export default function CategoriesPage() {
             data-department={dept.slug}
           >
             <div className="media-zoom aspect-[3/1] bg-ivory">
-              {dept.image ? (
+              {tileArt ? (
                 <img
-                  src={dept.image}
+                  src={tileArt}
                   alt={dept.name}
                   width={1200}
                   height={400}
@@ -67,7 +73,8 @@ export default function CategoriesPage() {
               </span>
             </div>
           </Link>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

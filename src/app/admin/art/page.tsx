@@ -343,7 +343,7 @@ export default function AdminArtStudio() {
                     <SlotPreview
                       url={draft.banner_image || ''}
                       fallbackUrl={draft.image || ''}
-                      fallbackNote="Inherited from the tile image"
+                      fallbackNote="Tile image — reference only, never painted on the banner"
                       aspect={3}
                       caption="Banner · 3:1 · 2400×800 · whole image"
                       onUseFallback={() => saveField('banner_image', draft.image || '')}

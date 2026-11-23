@@ -62,6 +62,32 @@ uploads/        # Uploaded media — survives restarts/rebuilds
 
 They must **NOT** be inside `.next/` or any ephemeral directory.
 
+## Category images — one file, one slot
+
+Every picture of the catalogue lives under
+`public/images/categories/<department>/`. The file name says which row it
+belongs to and which slot it paints. Nothing is guessed: a name the plan does
+not recognise is reported in the boot log and left alone.
+
+| File name ends with | Paints | Never paints |
+|---|---|---|
+| `-department-banner.webp`, `-banner.webp` (3:1) | the header band of that category page | cards, thumbnails |
+| `-banner-phone.webp` (phone crop) | the band below 640px | cards, thumbnails |
+| `-category-card.webp`, `-subcategory-thumb.webp` (4:3) | the tile / thumbnail | the band |
+
+The `aly#####` prefix is the taxonomy node id from
+`seeds/alaya-taxonomy-v1.csv` and the slug between it and the suffix must match
+that node. Wiring happens at boot (`src/lib/category-taxonomy.ts`, pass 8) and
+is idempotent: it fills blank slots, replaces references to files that no longer
+exist, and **never** overwrites a live file it did not put there (that is
+owner-managed art and is logged as `HELD`). Re-uploading a file with a new name
+is enough — restart the app and the new bytes are wired.
+
+The `/categories` page is the one place a department banner is used outside a
+banner slot: each department tile is a 3:1 frame, the banner's own geometry, so
+the whole picture shows uncropped. A department card file outranks it the
+moment one is uploaded.
+
 ## Deployment
 
 See [DEPLOYMENT.md](./DEPLOYMENT.md) for deployment instructions.

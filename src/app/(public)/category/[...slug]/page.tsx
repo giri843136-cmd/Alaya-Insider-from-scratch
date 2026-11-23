@@ -161,10 +161,12 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
 
   const { category, parent: parentCategory } = resolved;
 
-  // Art Studio (2026-11-21): the banner is its own slot. Unset falls back to
-  // the row's tile image, so every existing page renders exactly as before
-  // until banner art is actually uploaded.
-  const bannerImage = category.banner_image || category.image;
+  // Slot law (owner, 2026-11-23): the band renders BANNER art and nothing
+  // else. It used to fall back to the row's tile image, which put a 4:3 card
+  // file into a 3:1 frame — the owner's "banner images in cards / cards on
+  // banners" report. No banner art means the type-only header, the sanctioned
+  // empty shape, never a stretched thumbnail.
+  const bannerImage = category.banner_image || '';
   // One <img>, shared by both branches below, so a page without phone art
   // renders the element it always rendered — no wrapper, no diff.
   const bandImg = (
