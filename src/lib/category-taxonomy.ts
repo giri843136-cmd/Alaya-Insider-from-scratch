@@ -286,72 +286,6 @@ export function applyCategoryTaxonomy(db: any): void {
   }
   if (wired.length) console.log(`[category-taxonomy] AS-1 heroes wired: ${wired.join(', ')}`);
 
-  // 6f. L3 wave tiles: bytes before records. These ship as
-  // public/images/categories/alaya-insider-category-<dept>-<slug>.webp, but
-  // their slug→file map lived only in one machine's database — a fresh clone or
-  // a deploy carried the bytes and rendered no leaf art. Derive the map from
-  // the bytes: a tile belongs to the unique LEAF whose slug is the longest
-  // suffix of the filename stem. Parents are never matched here; a parent's art
-  // is its own ruling (see AM record/retire below, and the retired travel rows).
-  const TILE_PREFIX = 'alaya-insider-category-';
-  const tileFiles = fs.existsSync(IMG_DIR)
-    ? fs.readdirSync(IMG_DIR).filter((f) => f.startsWith(TILE_PREFIX) && f.endsWith('.webp')).sort()
-    : [];
-  const leafSlugs = (db.prepare(
-    'SELECT slug FROM categories WHERE id NOT IN (SELECT parent_id FROM categories WHERE parent_id IS NOT NULL)',
-  ).all() as any[]).map((r) => r.slug as string).sort((a, b) => b.length - a.length);
-  // A tile is Pexels-licensed stock, so its record is supplier-permissioned —
-  // one of IMAGE_SOURCES, and never owner-generated: no owner bytes are claimed,
-  // and the empty-source state that the provenance law calls a gap gets closed.
-  const tileRow = db.prepare('SELECT image, image_source FROM categories WHERE slug = ?');
-  const setTileSource = db.prepare(
-    "UPDATE categories SET image_source = 'supplier-permissioned' WHERE slug = ? AND (image_source IS NULL OR image_source = '')",
-  );
-  let tileRows = 0;
-  for (const file of tileFiles) {
-    const stem = file.slice(TILE_PREFIX.length, -'.webp'.length);
-    const match = leafSlugs.filter((s) => stem === s || stem.endsWith('-' + s));
-    if (!match.length) continue;
-    if (match.length > 1 && match[0].length === match[1].length) continue; // ambiguous — never guess
-    const tilePath = '/images/categories/' + file;
-    const res = setImage.run(tilePath, match[0]);
-    if (res.changes) tileRows++;
-    // Stamp only rows that actually carry this tile — a row keeping its owner
-    // .jpg (6a) or a retired value must not be relabelled as supplier-permissioned.
-    const cur = tileRow.get(match[0]) as any;
-    if (cur && cur.image === tilePath) setTileSource.run(match[0]);
-  }
-  if (tileRows) console.log(`[category-taxonomy] L3 tiles: ${tileRows} leaf rows took their art from public/images/categories`);
-
-  // 6g. Owner-uploaded node art for the parent rows 6f never matches. Waves 1-2
-  // shipped one card per category (`alyNNNNN-<slug>-category-card.webp`) and
-  // every department has a `<slug>.webp` banner; 6a only looks for a `.jpg`
-  // hero, so those bytes sat on disk while the parent rows rendered blank.
-  // Same bytes-before-records rule: an empty row takes its own file, an
-  // owner-set image is never overwritten, parked legacy rows are not touched.
-  const nodeFiles = fs.existsSync(IMG_DIR) ? fs.readdirSync(IMG_DIR) : [];
-  const nodeFileSet = new Set(nodeFiles);
-  const coveredBy = (slug: string) => {
-    const card = nodeFiles.find((f) => f.endsWith(`-${slug}-category-card.webp`));
-    const banner = nodeFiles.find((f) => f.endsWith(`-${slug}-department-banner.webp`));
-    return [card, `${slug}.webp`, banner, `${slug}.jpg`].find((f): f is string => !!f && nodeFileSet.has(f));
-  };
-  const parentWired: string[] = [];
-  for (const n of TAXONOMY_V1) {
-    const row = rowStmt.get(n.slug) as any;
-    if (!row || (row.image && String(row.image).trim())) continue;
-    const file = coveredBy(n.slug);
-    if (!file) continue;
-    const res = setImage.run('/images/categories/' + file, n.slug);
-    if (res.changes) {
-      parentWired.push(n.slug);
-      ensureSourceFor(n.slug, row.id);
-    }
-  }
-  if (parentWired.length) {
-    console.log(`[category-taxonomy] node art: ${parentWired.length} parent rows took their own uploaded file`);
-  }
-
   // 6h. Owner review sets (2026-11-18/19): Fashion & Apparel, Electronics &
   // Computing, Appliances & Climate, Beauty & Personal Care, Health &
   // Wellness, Home/Toys/Sports, Automotive, Collectibles, Party, Garden,
@@ -408,6 +342,11 @@ export function applyCategoryTaxonomy(db: any): void {
     for (const art of set.art) {
       const node = planNodeById.get(art.id);
       if (!node || node.dept !== set.dept) continue;
+      // Slot law (pass 8): this pass writes the TILE column, and the only
+      // column it knew when these manifests were cut was `image` — which is
+      // how a 3:1 department banner came to be pinned as a card. A banner
+      // entry never enters the tile column, whatever the pin says.
+      if (/-banner(\.|-)/.test(art.file)) continue;
       const file = path.join(artDir, art.file);
       if (!fs.existsSync(file)) continue;
       const digest = crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
@@ -451,29 +390,177 @@ export function applyCategoryTaxonomy(db: any): void {
     retireImage.run(slug, `/images/categories/${slug}.jpg`);
   }
 
-  // ── 8. Banner slot backfill (Art Studio, 2026-11-21) ──────────────────
-  // Every department's node art IS a `-department-banner.webp` — a 3:1 file
-  // that pass 6g/6h wired into `image` because that was the only art column
-  // at the time. When the Art Studio arrived, its Banner slot therefore read
-  // EMPTY for rows that plainly had a banner, and the owner read that as "my
-  // uploads are not showing". The bytes are banners, so the banner slot takes
-  // them. Only where the slot is blank (an owner-set banner is never
-  // overwritten), and the tile keeps its value so nothing visually moves.
+  // ── 8. Slot law: one file, one slot (owner ruling, 2026-11-23) ──────────
+  // "banner images should render only in the banner section, not in card or
+  // thumbnail; card or thumbnail images should run only in card/thumbnail, not
+  // on banner." The owner delivered every node's art as id-keyed files inside
+  // the department folders, and the SUFFIX says which slot the bytes belong to:
   //
-  // Guarded by the column's existence: reconciliation also runs against
-  // prod-shaped fixtures (and any DB that predates the Art Studio migration),
-  // where an unguarded UPDATE here would throw `no such column` and take the
-  // whole taxonomy pass with it.
-  const hasBannerSlot = (db.prepare('PRAGMA table_info(categories)').all() as any[])
-    .some((c) => c.name === 'banner_image');
-  if (hasBannerSlot) {
-    const bannerBackfill = db.prepare(
-      `UPDATE categories SET banner_image = image
-       WHERE (banner_image IS NULL OR TRIM(banner_image) = '')
-         AND image LIKE '%-department-banner.%'`,
-    ).run();
-    if (bannerBackfill.changes) {
-      console.log(`[category-taxonomy] banner slot: ${bannerBackfill.changes} department rows took their own banner art`);
+  //   alyNNNNN-<slug>-department-banner.webp  → banner_image        (3:1)
+  //   alyNNNNN-<slug>-banner.webp             → banner_image        (3:1)
+  //   alyNNNNN-<slug>-banner-phone.webp       → banner_image_mobile (phone crop)
+  //   alyNNNNN-<slug>-category-card.webp      → image  (4:3 tile)
+  //   alyNNNNN-<slug>-subcategory-thumb.webp  → image  (4:3 tile)
+  //
+  // Nothing crosses. The three passes this replaces are gone by name: 6f wired
+  // supplier tiles into `image`, 6g listed `-department-banner.webp` as a
+  // candidate FOR `image` (a banner in the tile slot), and the old section 8
+  // copied `image` into `banner_image` (the same banner then rendered in both).
+  //
+  // Mechanics: the ALY id picks the row and is validated against the node's
+  // slug — a file whose name disagrees with the plan is REPORTED, never guessed
+  // (`aly00011-audio-listening-studio-banner.webp` is exactly that case). Two
+  // files for one slot is ambiguous and wires nothing. A slot that already
+  // holds a LIVE file this pass did not put there is owner-managed and HELD.
+  // A slot pointing at a file that no longer exists is a dead ref: it is
+  // replaced, or blanked when there is nothing to replace it with — a 404 box
+  // is never left behind by a tree re-upload.
+  //
+  // Recursive on purpose: the owner's upload lives in the department folders,
+  // and the old pass read only the root.
+  const hasColumn = (name: string) =>
+    (db.prepare('PRAGMA table_info(categories)').all() as any[]).some((c) => c.name === name);
+  const hasBannerSlot = hasColumn('banner_image');
+  const hasMobileSlot = hasColumn('banner_image_mobile');
+
+  type ArtSlot = 'card' | 'banner' | 'banner-phone';
+  // Most specific suffix first: `-department-banner.webp` and
+  // `-banner-phone.webp` both end in the tail of `-banner.webp`.
+  const ART_SUFFIX: [string, ArtSlot][] = [
+    ['-department-banner.webp', 'banner'],
+    ['-banner-phone.webp', 'banner-phone'],
+    ['-banner.webp', 'banner'],
+    ['-category-card.webp', 'card'],
+    ['-subcategory-thumb.webp', 'card'],
+  ];
+  const ART_NAME = /^aly(\d{5})-(.+)\.webp$/;
+
+  const walkArt = (dir: string, rel: string): string[] => {
+    let entries: fs.Dirent[];
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return [];
     }
+    const out: string[] = [];
+    for (const e of entries) {
+      const relPath = rel ? `${rel}/${e.name}` : e.name;
+      if (e.isDirectory()) out.push(...walkArt(path.join(dir, e.name), relPath));
+      else if (e.name.endsWith('.webp')) out.push(relPath);
+    }
+    return out;
+  };
+
+  const slotFiles = new Map<string, Map<ArtSlot, string[]>>();
+  const artUnmatched: string[] = [];
+  for (const rel of walkArt(IMG_DIR, '')) {
+    const base = rel.slice(rel.lastIndexOf('/') + 1);
+    const named = ART_NAME.exec(base);
+    const suffix = ART_SUFFIX.find(([s]) => base.endsWith(s));
+    if (!named || !suffix) {
+      artUnmatched.push(`${rel} (no slot suffix in the name)`);
+      continue;
+    }
+    const id = `ALY${named[1]}`;
+    const slug = base.slice(0, base.length - suffix[0].length).replace(/^aly\d{5}-/, '');
+    const node = planNodeById.get(id);
+    if (!node) {
+      artUnmatched.push(`${rel} (${id} is not a plan node)`);
+      continue;
+    }
+    if (node.slug !== slug) {
+      artUnmatched.push(`${rel} (${id} is "${node.slug}", the file says "${slug}")`);
+      continue;
+    }
+    const bySlot = slotFiles.get(id) ?? new Map<ArtSlot, string[]>();
+    bySlot.set(suffix[1], [...(bySlot.get(suffix[1]) ?? []), rel]);
+    slotFiles.set(id, bySlot);
+  }
+
+  const slotColumns: { slot: ArtSlot; column: string }[] = [
+    { slot: 'card', column: 'image' },
+    ...(hasBannerSlot ? [{ slot: 'banner' as ArtSlot, column: 'banner_image' }] : []),
+    ...(hasMobileSlot ? [{ slot: 'banner-phone' as ArtSlot, column: 'banner_image_mobile' }] : []),
+  ];
+  const readCols = ['image', 'image_source', ...slotColumns.slice(1).map((s) => s.column)];
+  const readRow = db.prepare(`SELECT id, ${readCols.join(', ')} FROM categories WHERE slug = ?`);
+  const writeSlot = new Map<string, any>();
+  for (const { column } of slotColumns) {
+    writeSlot.set(column, db.prepare(`UPDATE categories SET ${column} = ? WHERE slug = ?`));
+  }
+  const clearSource = db.prepare("UPDATE categories SET image_source = '' WHERE slug = ?");
+  const fileIsOnDisk = (p: string) => fs.existsSync(path.join('public', p));
+
+  // A slot may be overwritten when it is empty, when it points at a file that
+  // is gone, or when it holds an earlier file for THIS node from an earlier
+  // package. A live file chosen by the owner is never touched.
+  const mayReplace = (slug: string, id: string, current: string): string | null => {
+    const v = (current ?? '').trim();
+    if (!v) return 'empty';
+    if (!v.startsWith('/images/categories/')) return null; // remote art — not ours
+    if (!fileIsOnDisk(v)) return 'dead ref';
+    if (isPriorManagedArt(slug, id, v)) return 'prior package file';
+    return null;
+  };
+
+  const wiredBySlot: Record<ArtSlot, number> = { card: 0, banner: 0, 'banner-phone': 0 };
+  const artHeld: string[] = [];
+  const artAmbiguous: string[] = [];
+  for (const n of TAXONOMY_V1) {
+    const files = slotFiles.get(n.id);
+    if (!files) continue;
+    const row = readRow.get(n.slug) as any;
+    if (!row) continue;
+    for (const { slot, column } of slotColumns) {
+      const list = files.get(slot);
+      if (!list || !list.length) continue;
+      if (list.length > 1) {
+        artAmbiguous.push(`${n.slug} ${slot}: ${list.join(' | ')}`);
+        continue;
+      }
+      const next = '/images/categories/' + list[0];
+      const current = String(row[column] ?? '');
+      if (current === next) continue;
+      if (mayReplace(n.slug, n.id, current)) {
+        writeSlot.get(column)!.run(next, n.slug);
+        if (column === 'image') ensureSourceFor(n.slug, row.id);
+        wiredBySlot[slot] += 1;
+      } else {
+        artHeld.push(`${n.slug} ${slot}`);
+      }
+    }
+  }
+
+  // Letting go of dead refs: the tree was re-uploaded, so any slot still
+  // pointing into the old one is a 404. Blank it — the page then renders its
+  // type-only shape, which is the sanctioned empty state.
+  let deadRefs = 0;
+  const everyRow = db.prepare(`SELECT id, slug, ${readCols.join(', ')} FROM categories`).all() as any[];
+  for (const row of everyRow) {
+    for (const { column } of slotColumns) {
+      const v = String(row[column] ?? '').trim();
+      if (!v.startsWith('/images/categories/') || fileIsOnDisk(v)) continue;
+      writeSlot.get(column)!.run('', row.slug);
+      if (column === 'image' && String(row.image_source ?? '').trim()) clearSource.run(row.slug);
+      deadRefs += 1;
+    }
+  }
+
+  if (wiredBySlot.card || wiredBySlot.banner || wiredBySlot['banner-phone']) {
+    console.log(
+      `[category-taxonomy] slots: ${wiredBySlot.card} tiles → image, ` +
+        `${wiredBySlot.banner} banners → banner_image, ` +
+        `${wiredBySlot['banner-phone']} phone banners → banner_image_mobile`,
+    );
+  }
+  if (deadRefs) console.log(`[category-taxonomy] slots: ${deadRefs} dead /images/categories refs blanked (file gone)`);
+  if (artHeld.length) {
+    console.warn(`[category-taxonomy] slots HELD (live owner art, not overwritten): ${artHeld.join(', ')}`);
+  }
+  if (artAmbiguous.length) {
+    console.warn(`[category-taxonomy] slots AMBIGUOUS (two files, one slot — nothing wired): ${artAmbiguous.join(', ')}`);
+  }
+  if (artUnmatched.length) {
+    console.warn(`[category-taxonomy] slots NOT WIRED (name does not match the plan): ${artUnmatched.join(', ')}`);
   }
 }

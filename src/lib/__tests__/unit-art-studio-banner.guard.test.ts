@@ -126,12 +126,17 @@ describe('ART STUDIO — banner slots', () => {
     expect(row.banner_focus).toBeNull();
   });
 
-  test('the storefront falls back to the tile image when no banner is set', () => {
+  test('the band paints the banner slot only — never the tile', () => {
     const page = readSrc('src/app/(public)/category/[...slug]/page.tsx');
-    // The chain, verbatim: banner first, then the tile image.
-    expect(page).toMatch(/const bannerImage = category\.banner_image \|\| category\.image;/);
-    // The band decides on the merged value, so an unset banner keeps the page
-    // exactly as it renders today.
+    // OWNER RULING 2026-11-23 (supersedes the 2026-11-21 fallback chain):
+    // "banner images should render only in the banner section, not in card or
+    // thumbnail; card or thumbnail images should run only in card/thumbnail,
+    // not on banner." The band paints the banner slot and NOTHING else — no
+    // `|| category.image`, which put a 4:3 card file in a 3:1 frame.
+    expect(page).toMatch(/const bannerImage = category\.banner_image \|\| '';/);
+    expect(page).not.toMatch(/banner_image \|\| category\.image/);
+    // With no banner art the header keeps its type-only shape — the
+    // sanctioned empty state, never a stretched thumbnail.
     expect(page).toMatch(/\{bannerImage \? \(/);
     // A focal point only reaches CSS through the validator, never raw.
     expect(page).toMatch(/objectPosition: focusToCss\(category\.banner_focus\)/);
@@ -142,7 +147,9 @@ describe('ART STUDIO — banner slots', () => {
     // The owner read an empty Banner slot as "my uploads are not showing".
     // The slot now previews what the storefront actually paints.
     expect(page).toMatch(/fallbackUrl=\{draft\.image \|\| ''\}/);
-    expect(page).toMatch(/Inherited from the tile image/);
+    // 2026-11-23: the tile is a REFERENCE beside an empty banner slot — never
+    // the art the band paints.
+    expect(page).toMatch(/reference only, never painted on the banner/);
   });
 
   test('uploads persist immediately, not only on Save art', () => {
@@ -153,13 +160,25 @@ describe('ART STUDIO — banner slots', () => {
     expect(page).toMatch(/const saveField = async/);
   });
 
-  test('department banner art is backfilled into the banner slot', () => {
+  test('the boot pass routes every uploaded file to its own slot — never both', () => {
     const tax = readSrc('src/lib/category-taxonomy.ts');
-    // The bytes wired into `image` by pass 6g are 3:1 banners; without this
-    // the studio read empty for rows that plainly had one.
-    expect(tax).toMatch(/UPDATE categories SET banner_image = image/);
-    expect(tax).toMatch(/image LIKE '%-department-banner\.%'/);
-    expect(tax).toMatch(/banner_image IS NULL OR TRIM\(banner_image\) = ''/);
+    // OWNER RULING 2026-11-23. The suffix decides the slot; nothing crosses.
+    //   -department-banner / -banner → banner_image
+    //   -banner-phone                → banner_image_mobile
+    //   -category-card / -subcategory-thumb → image
+    expect(tax).toMatch(/\['-department-banner\.webp', 'banner'\]/);
+    expect(tax).toMatch(/\['-banner-phone\.webp', 'banner-phone'\]/);
+    expect(tax).toMatch(/\['-banner\.webp', 'banner'\]/);
+    expect(tax).toMatch(/\['-category-card\.webp', 'card'\]/);
+    expect(tax).toMatch(/\['-subcategory-thumb\.webp', 'card'\]/);
+    // The three cross-slot shapes are gone by name, not merely unused:
+    expect(tax).not.toMatch(/UPDATE categories SET banner_image = image/);
+    // The upload lives in one folder per department, so the scan recurses.
+    expect(tax).toMatch(/const walkArt = \(dir: string, rel: string\)/);
+    // A live file the pass did not put there is owner-managed: HELD. A file
+    // that is gone is a dead ref: replaced, or blanked when nothing replaces it.
+    expect(tax).toMatch(/slots HELD \(live owner art, not overwritten\)/);
+    expect(tax).toMatch(/dead \/images\/categories refs blanked/);
   });
 
   test('the admin lists every level, so every level can carry art', () => {
