@@ -3,6 +3,14 @@
 One folder per department. A department's own pictures live in its folder, so
 the path itself identifies the department.
 
+## Current state
+
+**This tree holds no images right now.** The owner deleted the previous set
+(998 files) on 2026-11-23; the folders and these notes stay so new art has
+somewhere to land. Until pictures are uploaded again, a category with no image
+falls back to whatever the database still points at — and a path that no longer
+resolves renders as a broken image, so re-upload before the next deploy.
+
 ## Departments
 
 | Folder | Department |
