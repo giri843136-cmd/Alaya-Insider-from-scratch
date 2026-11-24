@@ -42,10 +42,10 @@ those numbers may not travel into the catalogue.
 | Department | Rows |
 |---|---|
 | Electronics & Computing | 32 |
+| Home, Furniture & Kitchen | 10 |
 | Fashion & Apparel | 9 |
 | Automotive & Mobility | 8 |
 | Luggage & Travel | 7 |
-| Home, Furniture & Kitchen | 6 |
 | Beauty & Personal Care | 5 |
 | Garden, Patio & Outdoor Living | 4 |
 | Toys & Games | 3 |
@@ -54,10 +54,11 @@ those numbers may not travel into the catalogue.
 | Tools, Home Improvement & Industrial | 2 |
 | Sports & Outdoors | 1 |
 | Arts, Crafts & Sewing | 1 |
+
 | Collectibles, Art & Handmade | 0 |
 | Party, Seasonal & Gifts | 0 |
 
-**82 rows, 13 of 15 departments.** The importable deliverable is
+**86 rows, 13 of 15 departments.** The importable deliverable is
 `alaya-products-final.csv` (see `FINAL-IMPORT.md`); the batch files below are its
 sources. Everything below is
 about why, and what changes it.
