@@ -161,3 +161,23 @@ bestseller method tops out near 115–120 verified products, not 450.
 Getting to 450 needs named products supplied by the owner — 10 model names per turn
 verifies 10 products, against 3–5 from a page read, and produces a shelf somebody
 chose rather than one Amazon's sales rank chose.
+
+## Reading reviews — what is reachable, and what is not
+
+Tried 2026-11-19: `…/product-reviews/<ASIN>/?filterByStar=critical` returns Amazon's
+**sign-in wall** to an unauthenticated fetch. No review text can be read that way, so
+no row may claim what reviewers wrote on the strength of it.
+
+What *is* readable without signing in is the **"Customers say" summary on the product
+page** (`/dp/<ASIN>`) — Amazon's own aggregation of the review corpus, e.g. for
+Cetaphil: *"Customers appreciate … though sentiments on value for money are mixed."*
+
+So the method for a department is:
+
+1. fetch `/dp/<ASIN>`, read the `Customers say` paragraph and the `About this item` bullets
+2. rewrite `pros` / `cons` from those two, in our words
+3. record the exact sentence and date in `review_basis` — a row with an empty
+   `review_basis` has NOT been through this, and its pros/cons are spec-derived only
+
+Cost: one page per product, roughly a minute each. Five products a turn is realistic,
+which is why departments get finished in order rather than in parallel.
