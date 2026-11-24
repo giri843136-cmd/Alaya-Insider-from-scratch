@@ -63,7 +63,7 @@ export default async function CollectionPage({ params }: { params: Promise<{ slu
         <p className="text-gray-500 py-10">No products in this collection yet.</p>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          {products.map((p: any) => <ProductCard key={p.id} product={p} />)}
+          {products.map((p: any, i: number) => <ProductCard key={p.id} product={p} index={i} />)}
         </div>
       )}
     </div>

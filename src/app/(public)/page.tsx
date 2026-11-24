@@ -305,7 +305,7 @@ export default async function HomePage() {
 
         {/* 02 — Trending: the dark merch rail. */}
         {sMap['trending']?.is_visible === 1 && (trending as any[]).length > 0 && (
-          <div className="mt-4">
+          <div className="mt-4" data-reveal>
             <ProductRail
               title={sMap['trending'].title}
               subtitle={trendingSubtitleText || undefined}
@@ -318,7 +318,7 @@ export default async function HomePage() {
 
         {/* 03 — The handpicked feature: one product, one card. */}
         {featuredPick && (
-          <section className="container-page pt-5 sm:pt-7">
+          <section className="container-page pt-5 sm:pt-7" data-reveal>
             <div className="shop-card !p-0 overflow-hidden">
               <div className="w-full sm:flex sm:items-stretch">
                 <Link href={`/product/${featuredPick.slug}`} className="group relative block bg-[#f6f1e9] sm:w-[46%] sm:shrink-0">
@@ -367,7 +367,7 @@ export default async function HomePage() {
               <div className="mt-4">
                 <BandHead title="More from this edit" href="/products?editors_pick=true" linkLabel="All editor's picks" />
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-                  {(editorsPicks as any[]).slice(1, 5).map((p) => <ProductCard key={p.id} product={p} />)}
+                  {(editorsPicks as any[]).slice(1, 5).map((p, i) => <ProductCard key={p.id} product={p} index={i} />)}
                 </div>
               </div>
             )}
@@ -376,7 +376,7 @@ export default async function HomePage() {
 
         {/* 04 — Collections: one card row. */}
         {sMap['collections']?.is_visible === 1 && (collections as any[]).length > 0 && (
-          <section className="container-page pt-5 sm:pt-7">
+          <section className="container-page pt-5 sm:pt-7" data-reveal>
             <BandHead
               title={sMap['collections'].title}
               subtitle={sMap['collections'].content?.subtitle || undefined}
@@ -385,7 +385,13 @@ export default async function HomePage() {
             />
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {(collections as any[]).map((c, index) => (
-                <Link key={c.id} href={`/collections/${c.slug}`} className="shop-card group !p-3">
+                <Link
+                  key={c.id}
+                  href={`/collections/${c.slug}`}
+                  className="shop-card group !p-3"
+                  data-reveal
+                  style={{ '--reveal-delay': `${Math.min(index, 5) * 60}ms` } as React.CSSProperties}
+                >
                   <div className="media-zoom relative aspect-[16/10] overflow-hidden rounded-lg bg-[#f6f1e9]">
                     {c.cover_image || c.cover_fallback ? (
                       <img src={c.cover_image || c.cover_fallback} alt={c.name} width={800} height={500} className="h-full w-full object-cover" loading="lazy" decoding="async" />
@@ -412,7 +418,7 @@ export default async function HomePage() {
 
         {/* 05 — Guides: one card row. */}
         {sMap['guides']?.is_visible === 1 && (articles as any[]).length > 0 && (
-          <section className="container-page pt-5 pb-2 sm:pt-7">
+          <section className="container-page pt-5 pb-2 sm:pt-7" data-reveal>
             <BandHead
               title={sMap['guides'].title}
               subtitle={sMap['guides'].content?.subtitle || undefined}
@@ -421,7 +427,13 @@ export default async function HomePage() {
             />
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {(articles as any[]).map((a, i) => (
-                <Link key={a.id} href={`/journal/${a.slug}`} className="shop-card group !p-3">
+                <Link
+                  key={a.id}
+                  href={`/journal/${a.slug}`}
+                  className="shop-card group !p-3"
+                  data-reveal
+                  style={{ '--reveal-delay': `${Math.min(i, 5) * 60}ms` } as React.CSSProperties}
+                >
                   <div className="media-zoom relative aspect-[16/10] overflow-hidden rounded-lg bg-[#f6f1e9]">
                     {a.featured_image
                       ? <img src={a.featured_image} alt={a.title} width={800} height={500} className="h-full w-full object-cover" loading="lazy" decoding="async" />
@@ -443,7 +455,7 @@ export default async function HomePage() {
 
         {/* 06 — Newsletter: the only marketing band left, kept slim. */}
         {sMap['newsletter']?.is_visible === 1 && (
-          <section className="container-page pt-5 sm:pt-7">
+          <section className="container-page pt-5 sm:pt-7" data-reveal>
             <div className="shop-card overflow-hidden !p-0">
               <div className="grid items-center gap-5 px-5 py-6 sm:px-7 lg:grid-cols-[1.1fr_1fr]">
                 <div>

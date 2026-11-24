@@ -422,6 +422,40 @@ body {
   }
 }
 
+/* ---------------------------------------------------------------------------
+   ENTRANCE MOTION (2026-11-24)
+
+   Two engines, one class, zero layout participation:
+
+   1. Browsers with scroll-driven animations get `.reveal` above — the browser
+      runs the fade on its own compositor thread, no JS, no main-thread work.
+   2. Everywhere else, <RevealObserver> adds `.reveal-ready` to <html> and
+      toggles `.is-visible` per element as it enters the viewport.
+
+   THE SAFETY RULE, and it is the reason this is a data attribute rather than a
+   wrapper element: the hidden state exists ONLY while `.reveal-ready` is on
+   <html>, and that class is added by the observer after it has already marked
+   everything above the fold visible. No JS, a blocked script, an unsupported
+   browser or a reduced-motion preference all leave the page's content exactly
+   as it is today — visible. Nothing is wrapped, so no grid row, aspect ratio or
+   `row-span` in the locked layout is disturbed.
+
+   Stagger is per element: style={{ '--reveal-delay': '80ms' }}.
+   --------------------------------------------------------------------------- */
+.reveal-ready [data-reveal] {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 640ms var(--ease-out-expo), transform 640ms var(--ease-out-expo);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+.reveal-ready [data-reveal].is-visible {
+  opacity: 1;
+  transform: none;
+}
+/* A card that is revealed AND hovered must keep its hover transform, not be
+   pinned by the entrance — the reveal sets `transform: none` when visible, so
+   the hover rules in the components still own the element afterwards. */
+
 /* ============================================
    Skeleton loader
    ============================================ */
@@ -531,6 +565,9 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
     scroll-behavior: auto !important;
   }
   .reveal-ready { opacity: 1; transform: none; }
+  /* children of the reveal system too, or a reduced-motion visitor would get
+     hidden cards with a 0.01ms transition that never fires */
+  .reveal-ready [data-reveal] { opacity: 1; transform: none; }
 }
 
 /* ============================================
