@@ -5,6 +5,7 @@ import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { renderArticleMarkers, parseRelatedProducts } from '@/lib/article-product-references';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
+import { getSiteIdentity, isoDateTime } from '@/lib/structured-data';
 import NewsletterBox from '@/components/public/NewsletterBox';
 import type { Metadata } from 'next';
 
@@ -182,14 +183,29 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
         </div>
       )}
 
+      {/* Article schema. `author` is REQUIRED by Google's Article spec: when the
+          row has a byline we emit the Person, and when it does not we emit the
+          publisher — the site really does write these pieces — rather than
+          inventing a name. `image` is omitted: the demo rows carry no hero art
+          of their own, and pointing at another page's picture would be a claim
+          the row cannot support. Dates go out as ISO 8601 via `isoDateTime`
+          (`datePublished` in SQLite's spaced form is not valid schema.org). */}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({
         "@context": "https://schema.org",
         "@type": "Article",
-        "headline": display.title,
-        "description": display.excerpt,
-        "author": article.author_name ? { "@type": "Person", "name": article.author_name } : undefined,
-        "datePublished": article.published_at,
-        "dateModified": article.updated_at,
+        ...(() => {
+          const identity = getSiteIdentity();
+          return {
+            headline: display.title,
+            description: display.excerpt,
+            author: article.author_name
+              ? { "@type": "Person", "name": article.author_name }
+              : { "@type": "Organization", "name": identity.name, "url": identity.url },
+            publisher: { "@type": "Organization", "name": identity.name, "url": identity.url },
+            datePublished: isoDateTime(article.published_at),
+            dateModified: isoDateTime(article.updated_at),
+          };
+        })(),
       })}} />
     </article>
   );
