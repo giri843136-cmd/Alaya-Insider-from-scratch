@@ -120,7 +120,8 @@ describe('motion — wired page families', () => {
   it('categories, collections, brands, journal, comparisons', () => {
     for (const rel of [
       'src/app/(public)/categories/page.tsx',
-      'src/app/(public)/collections/page.tsx',
+      // the collection plate carries the marker, so the index page itself has none
+      'src/components/public/CollectionCard.tsx',
       'src/app/(public)/brands/page.tsx',
       'src/app/(public)/journal/page.tsx',
       'src/app/(public)/journal/[slug]/page.tsx',

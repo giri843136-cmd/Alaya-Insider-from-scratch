@@ -336,7 +336,10 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       {detailRows.length > 0 && (
         <section className="mt-14 max-w-narrow" data-reveal>
           <h2 className="text-h2 text-accent">At a glance</h2>
-          <dl className="mt-5 divide-y divide-line rounded-[18px] border border-line bg-white">
+          {/* `.rows-rise` gives each spec row its own gentle entrance on the
+              browser's scroll timeline (Chrome/Edge); everywhere else the rows
+              are simply there. No observer, no JS, no hidden state. */}
+          <dl className="rows-rise mt-5 divide-y divide-line rounded-[18px] border border-line bg-white">
             {detailRows.map(([key, value], i) => (
               <div key={key} className="grid grid-cols-1 gap-1 px-5 py-3.5 sm:grid-cols-[180px_1fr] sm:gap-4">
                 <dt className="flex items-baseline gap-2 text-[11px] uppercase tracking-[0.1em] text-ink-muted/70">
