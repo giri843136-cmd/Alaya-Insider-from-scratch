@@ -1,4 +1,5 @@
 import { ensureDbReady } from '@/lib/init';
+import type { CSSProperties } from 'react';
 import getDb from '@/lib/db';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
 import Link from 'next/link';
@@ -42,8 +43,13 @@ export default function CompareIndexPage() {
            the pre-redesign skin (grey hairlines, purple links) while every
            surface around it moved. */
         <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {comparisons.map((c) => (
-            <li key={c.slug} className="shop-card group flex flex-col !p-5">
+          {comparisons.map((c, cmpIndex) => (
+            <li
+              key={c.slug}
+              className="shop-card group flex flex-col !p-5"
+              data-reveal
+              style={{ '--reveal-delay': `${Math.min(cmpIndex, 5) * 60}ms` } as CSSProperties}
+            >
               <Link href={`/compare/${c.slug}`} className="text-[13.5px] font-semibold leading-snug text-[#0f1111] group-hover:underline">
                 {c.title}
               </Link>

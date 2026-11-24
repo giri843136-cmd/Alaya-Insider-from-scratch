@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import type { CSSProperties } from 'react';
 import { notFound } from 'next/navigation';
 import { headers } from 'next/headers';
 import { canonicalMeta, ogMeta, stripTitleClaims, hasJudgmentBasis, hasComparativeBasis, hasArticleTestBasis, yearTitleIsRefreshed, safeProductDescription } from '@/lib/seo';
@@ -287,7 +288,11 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       {(product.pros.length > 0 || product.cons.length > 0) && (
         <div className="mt-14 grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-6">
           {product.pros.length > 0 && (
-            <div className="rounded-[18px] border border-sage/15 bg-sage/[0.04] p-6 sm:p-7">
+            <div
+              className="rounded-[18px] border border-sage/15 bg-sage/[0.04] p-6 sm:p-7"
+              data-reveal
+              style={{ '--reveal-delay': '0ms' } as CSSProperties}
+            >
               <h3 className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-sage">
                 <span aria-hidden="true" className="flex h-6 w-6 items-center justify-center rounded-full bg-sage/10">
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5" /></svg>
@@ -304,7 +309,11 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             </div>
           )}
           {product.cons.length > 0 && (
-            <div className="rounded-[18px] border border-red-100 bg-red-50/40 p-6 sm:p-7">
+            <div
+              className="rounded-[18px] border border-red-100 bg-red-50/40 p-6 sm:p-7"
+              data-reveal
+              style={{ '--reveal-delay': '80ms' } as CSSProperties}
+            >
               <h3 className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-red-700/70">
                 <span aria-hidden="true" className="flex h-6 w-6 items-center justify-center rounded-full bg-red-100/60 text-red-500">
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round"><path d="M12 8v5M12 17h.01" /></svg>
@@ -325,7 +334,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
       {/* At a glance */}
       {detailRows.length > 0 && (
-        <section className="mt-14 max-w-narrow">
+        <section className="mt-14 max-w-narrow" data-reveal>
           <h2 className="text-h2 text-accent">At a glance</h2>
           <dl className="mt-5 divide-y divide-line rounded-[18px] border border-line bg-white">
             {detailRows.map(([key, value], i) => (
@@ -342,7 +351,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       )}
 
       {product.buying_advice && (
-        <section className="mt-14 max-w-narrow rounded-[18px] bg-ivory p-6 sm:p-8">
+        <section className="mt-14 max-w-narrow rounded-[18px] bg-ivory p-6 sm:p-8" data-reveal>
           <h2 className="text-h2 text-accent">Buying advice</h2>
           <p className="mt-3 text-[14px] leading-relaxed text-ink-muted">{product.buying_advice}</p>
         </section>
@@ -350,7 +359,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
       {related.length > 0 && (
         <section className="mt-16">
-          <div className="mb-7 flex items-end justify-between gap-4">
+          <div className="mb-7 flex items-end justify-between gap-4" data-reveal>
             <div>
               <span className="section-eyebrow">Keep looking</span>
               <h2 className="section-title">You may also like</h2>

@@ -1,28 +1,32 @@
 /**
- * MOTION — the guard for the entrance-motion layer (2026-11-24).
+ * MOTION — the guard for the site-wide motion layer (2026-11-24).
  *
  * The brief was "add motion wherever we can". The risk in that sentence is
- * content that only appears if JavaScript runs, or an animation that fights the
- * locked layout. This suite pins the four things that keep it honest:
+ * content that only appears if JavaScript runs, or an entrance that fights the
+ * locked layout. This suite pins the things that keep it honest, and one of
+ * them is a bug this suite previously shipped:
  *
- *   1. NO NEW RUNTIME DEPENDENCY. The system is CSS + one IntersectionObserver.
- *      If a motion library appears in package.json, that is a decision someone
- *      has to make on purpose, not a side effect of adding a fade.
+ *   1. NO NEW RUNTIME DEPENDENCY. The system is CSS + two small client
+ *      components. A motion library appearing in package.json has to be a
+ *      decision somebody makes on purpose.
  *
- *   2. NOTHING IS HIDDEN WITHOUT JS. The hidden state is scoped to
- *      `.reveal-ready`, which only the observer adds — and the observer marks
- *      everything already on screen visible BEFORE it adds that class. The
- *      ordering assertion below is the whole safety property.
+ *   2. NOTHING IS HIDDEN WITHOUT JS. The hidden state is `.reveal-pending`,
+ *      which only the observer adds, node by node, to elements it has already
+ *      decided are below the fold. The string appears in zero bytes of HTML.
  *
- *   3. REDUCED MOTION IS A REAL BRANCH, not a comment: the observer checks the
- *      media query and the stylesheet overrides the children too.
+ *   3. A NODE ADDED AFTER MOUNT IS NEVER HIDDEN. The first cut hid
+ *      `.reveal-ready [data-reveal]`, which also hid cards that client
+ *      components render later (search results, the saved list, a filtered
+ *      catalogue) — the observer never saw them, so they stayed invisible.
+ *      The registration model fixes it; these assertions keep it fixed.
  *
- *   4. THE SURFACES ARE ACTUALLY WIRED. A motion layer applied to nothing is
- *      what this repo already had — `.reveal`, `.reveal-ready` and
- *      `--reveal-delay` shipped months ago with zero consumers in `src/`.
+ *   4. REDUCED MOTION IS A REAL BRANCH, not a comment.
+ *
+ *   5. THE SURFACES ARE ACTUALLY WIRED, per page family.
  */
 import fs from 'fs';
 import path from 'path';
+import { REVEAL_MARGIN, isEligible, shouldAnimate } from '../reveal-policy';
 
 const read = (rel: string): string => fs.readFileSync(path.join(process.cwd(), rel), 'utf8');
 
@@ -36,43 +40,56 @@ describe('motion — no new dependency, no hidden content', () => {
     }
   });
 
-  it('the stylesheet hides nothing unless the observer has said so', () => {
-    const css = read('src/app/globals.css');
-    // every hiding rule is scoped under .reveal-ready
-    expect(css).toContain('.reveal-ready [data-reveal] {');
-    expect(css).toContain('.reveal-ready [data-reveal].is-visible {');
-    // and a bare [data-reveal] rule would be a page that never shows content
+  it('the stylesheet hides only registered nodes', () => {
+    // strip comments: this file documents the bug it replaced, and the prose
+    // contains the old selector
+    const css = read('src/app/globals.css').replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(css).toContain('.reveal-pending {');
+    expect(css).toContain('.reveal-pending.is-visible {');
+    // a bare [data-reveal] or a descendant-of-html rule would hide nodes the
+    // observer never registered — the exact bug this replaced
     expect(/(^|\n)\[data-reveal\]\s*\{/.test(css)).toBe(false);
+    expect(/\.reveal-ready \[data-reveal\]/.test(css)).toBe(false);
   });
 
-  it('reduced motion overrides the children, not just the container', () => {
+  it('reduced motion overrides the registered nodes, not just the container', () => {
     const css = read('src/app/globals.css');
     const block = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'));
-    expect(block).toContain('.reveal-ready [data-reveal] { opacity: 1; transform: none; }');
+    expect(block).toContain('.reveal-pending.is-visible { opacity: 1; transform: none; transition: none; }');
+  });
+
+  it('the hero image is never hidden, clipped or covered — it is the LCP', () => {
+    const css = read('src/app/globals.css');
+    const settle = css.slice(css.indexOf('@keyframes hero-settle'));
+    expect(settle.slice(0, settle.indexOf('}') + 1)).not.toContain('opacity');
   });
 });
 
 describe('motion — the observer', () => {
   const src = read('src/components/motion/RevealObserver.tsx');
 
-  it('marks in-view elements visible BEFORE adding the hiding class', () => {
-    const markVisible = src.indexOf('if (inView(n)) n.classList.add');
-    const addReady = src.indexOf("root.classList.add('reveal-ready')");
-    expect(markVisible).toBeGreaterThan(-1);
-    expect(addReady).toBeGreaterThan(markVisible);
+  it('registers only nodes that are below the fold', () => {
+    expect(src).toContain('isEligible(');
+    expect(src).toContain("node.classList.add('reveal-pending')");
+  });
+
+  it('never adds a global hiding class to <html>', () => {
+    expect(src).not.toContain("documentElement.classList.add");
   });
 
   it('checks prefers-reduced-motion and never animates for those visitors', () => {
     expect(src).toContain('prefers-reduced-motion: reduce');
-    expect(src).toMatch(/if \(reduced \|\| nativeTimeline/);
+    expect(src).toContain('reducedMotion: reduced');
+    expect(src).toContain('if (!animate) return;');
   });
 
   it('defers to the browser’s own scroll-driven timeline when it exists', () => {
     expect(src).toContain("CSS.supports('animation-timeline: view()')");
   });
 
-  it('unobserves after a one-shot reveal', () => {
+  it('unobserves after a one-shot reveal and disconnects on unmount', () => {
     expect(src).toContain('io.unobserve(entry.target)');
+    expect(src).toContain('io.disconnect()');
   });
 
   it('renders nothing — no box, so the locked layout cannot shift', () => {
@@ -86,26 +103,64 @@ describe('motion — the observer', () => {
   });
 });
 
-describe('motion — the wired surfaces', () => {
+describe('motion — wired page families', () => {
   const count = (rel: string) => (read(rel).match(/data-reveal/g) || []).length;
 
-  it('home: the sections below the fold and both card rows are wired', () => {
+  it('homepage: sections, card rows and the department grid', () => {
     expect(count('src/app/(public)/page.tsx')).toBeGreaterThanOrEqual(5);
-  });
-
-  it('category pages: tiles and the product grid are wired', () => {
-    expect(count('src/app/(public)/category/[...slug]/page.tsx')).toBeGreaterThanOrEqual(1);
-    expect(read('src/components/public/ProductCard.tsx')).toContain('data-reveal');
     expect(read('src/components/public/CategoryShowcase.tsx')).toContain('data-reveal');
   });
 
-  it('journal index cards are wired', () => {
-    expect(count('src/app/(public)/journal/page.tsx')).toBeGreaterThanOrEqual(1);
+  it('catalogue, category, product detail', () => {
+    expect(read('src/components/public/ProductCard.tsx')).toContain('data-reveal');
+    expect(count('src/app/(public)/category/[...slug]/page.tsx')).toBeGreaterThanOrEqual(1);
+    expect(count('src/app/(public)/product/[slug]/page.tsx')).toBeGreaterThanOrEqual(4);
   });
 
-  it('stagger lives in a custom property, not in a second CSS class per index', () => {
+  it('categories, collections, brands, journal, comparisons', () => {
+    for (const rel of [
+      'src/app/(public)/categories/page.tsx',
+      'src/app/(public)/collections/page.tsx',
+      'src/app/(public)/brands/page.tsx',
+      'src/app/(public)/journal/page.tsx',
+      'src/app/(public)/journal/[slug]/page.tsx',
+      'src/app/(public)/compare/page.tsx',
+      'src/app/(public)/compare/[slug]/page.tsx',
+    ]) {
+      expect([rel, count(rel) >= 1]).toEqual([rel, true]);
+    }
+  });
+
+  it('stagger lives in a custom property, not one class per index', () => {
     expect(read('src/components/public/CategoryShowcase.tsx')).toContain("'--reveal-delay'");
     expect(read('src/components/public/ProductCard.tsx')).toContain("'--reveal-delay'");
+  });
+});
+
+describe('motion — hero, article, saved list, newsletter', () => {
+  it('the hero copy carries the mask; the hero image carries a settle', () => {
+    const hero = read('src/components/public/EditorialHero.tsx');
+    expect(hero).toContain('hero-copy');
+    expect(hero).toContain('hero-media');
+    expect(hero).toContain('fetchPriority="high"'); // LCP priority preserved
+    expect(hero).toContain('decoding="async"');
+  });
+
+  it('the article body is never hidden — only its furniture animates', async () => {
+    const article = read('src/app/(public)/journal/[slug]/page.tsx');
+    const body = article.slice(article.indexOf('className="article-content"'));
+    expect(body.slice(0, 200)).toContain('data-reading-range');
+    expect(body.slice(0, 200)).not.toContain('data-reveal');
+  });
+
+  it('the saved list does not rely on the page observer (it mounts late)', () => {
+    expect(read('src/app/(public)/saved/SavedList.tsx')).toContain('card-in');
+  });
+
+  it('the newsletter announces success and shows a busy form while posting', () => {
+    const nl = read('src/components/public/NewsletterBox.tsx');
+    expect(nl).toContain('role="status"');
+    expect(nl).toContain('aria-busy');
   });
 });
 
@@ -127,8 +182,40 @@ describe('motion — content stays in the server HTML', () => {
       }),
     );
     expect(html).toContain('Muji Aroma Diffuser'); // content, not a placeholder
-    expect(html).toContain('data-reveal'); // and the motion marker
+    expect(html).toContain('data-reveal'); // the motion marker
     expect(html).toContain('--reveal-delay:100ms'); // 2 * 50ms
-    expect(html).not.toContain('reveal-ready'); // the hiding class is never in markup
+    expect(html).not.toContain('reveal-pending'); // the hiding class is JS-only
+  });
+});
+
+describe('motion — the reveal policy', () => {
+  const viewport = 800;
+
+  it('leaves anything on screen, or nearly on screen, alone', () => {
+    expect(isEligible(0, viewport)).toBe(false);
+    expect(isEligible(viewport, viewport)).toBe(false);
+    expect(isEligible(viewport + REVEAL_MARGIN, viewport)).toBe(false); // the boundary itself
+    expect(isEligible(viewport + REVEAL_MARGIN + 1, viewport)).toBe(true);
+  });
+
+  it('never animates for a reduced-motion visitor', () => {
+    expect(shouldAnimate({ reducedMotion: true, nativeTimeline: false, hasIntersectionObserver: true })).toBe(false);
+  });
+
+  it('steps aside for a browser that can run the timeline itself', () => {
+    expect(shouldAnimate({ reducedMotion: false, nativeTimeline: true, hasIntersectionObserver: true })).toBe(false);
+  });
+
+  it('does nothing when there is no observer to notice the node', () => {
+    expect(shouldAnimate({ reducedMotion: false, nativeTimeline: false, hasIntersectionObserver: false })).toBe(false);
+  });
+
+  it('animates only when every condition is safe', () => {
+    expect(shouldAnimate({ reducedMotion: false, nativeTimeline: false, hasIntersectionObserver: true })).toBe(true);
+  });
+
+  it('treats unmeasured geometry as ineligible rather than hiding it', () => {
+    expect(isEligible(NaN, viewport)).toBe(false);
+    expect(isEligible(5000, NaN)).toBe(false);
   });
 });

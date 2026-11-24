@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { isEligible, shouldAnimate } from '@/lib/reveal-policy';
 
 /**
  * ENTRANCE MOTION — one observer for the whole page, no wrappers.
@@ -29,20 +30,24 @@ import { useEffect } from 'react';
  * breaks. Marking the element that already exists (`data-reveal`) cannot
  * disturb layout, because it adds no box.
  *
+ * REGISTRATION, NOT A GLOBAL HIDE. This component adds `.reveal-pending` to
+ * the nodes it personally takes responsibility for. A rule like
+ * `.reveal-ready [data-reveal] { opacity: 0 }` would also hide every card a
+ * client component renders later — search results, the saved list, a filtered
+ * catalogue — and those nodes are never observed, so they would stay invisible
+ * forever. Here, an unregistered node is simply visible.
+ *
  * FAILURE MODES, all of them "content visible":
- *   - JS disabled / blocked / errored  → no `.reveal-ready`, nothing hidden
- *   - prefers-reduced-motion: reduce   → nothing hidden (checked twice: here
- *                                        and in globals.css)
- *   - no IntersectionObserver          → nothing hidden
+ *   - JS disabled / blocked / errored  → nothing is registered, nothing hides
+ *   - prefers-reduced-motion: reduce   → nothing is registered
+ *   - no IntersectionObserver          → nothing is registered
  *   - scroll-driven animations present → this opts out entirely and lets the
  *                                        CSS `view()` timeline do the work
- *   - above the fold at mount          → marked visible synchronously, before
- *                                        the hiding class lands, so the LCP
- *                                        never flashes or fades
+ *   - above the fold at mount          → never registered, so the LCP cannot
+ *                                        flash hidden
  */
 export default function RevealObserver() {
   useEffect(() => {
-    const root = document.documentElement;
     const nodes = Array.from(document.querySelectorAll<HTMLElement>('[data-reveal]'));
     if (nodes.length === 0) return;
 
@@ -53,22 +58,13 @@ export default function RevealObserver() {
         : false;
 
     // Nothing to schedule: leave the DOM untouched and let the page render as
-    // it always has. This is the branch most visitors on Safari/Firefox with
-    // reduced motion will take.
-    if (reduced || nativeTimeline || typeof IntersectionObserver === 'undefined') {
-      nodes.forEach((n) => n.classList.add('is-visible'));
-      return;
-    }
-
-    // Anything already on screen is marked visible BEFORE the class that hides
-    // [data-reveal] is added, so the first paint is never a blank hero.
-    const inView = (el: HTMLElement) => {
-      const r = el.getBoundingClientRect();
-      return r.top < window.innerHeight && r.bottom > 0;
-    };
-    for (const n of nodes) if (inView(n)) n.classList.add('is-visible');
-
-    root.classList.add('reveal-ready');
+    // it always has. This is the branch a reduced-motion visitor takes.
+    const animate = shouldAnimate({
+      reducedMotion: reduced,
+      nativeTimeline,
+      hasIntersectionObserver: typeof IntersectionObserver !== 'undefined',
+    });
+    if (!animate) return;
 
     const io = new IntersectionObserver(
       (entries) => {
@@ -81,7 +77,13 @@ export default function RevealObserver() {
       { rootMargin: '0px 0px -6% 0px', threshold: 0.08 },
     );
 
-    for (const n of nodes) if (!n.classList.contains('is-visible')) io.observe(n);
+    for (const node of nodes) {
+      // In view (or nearly): leave it alone entirely.
+      if (!isEligible(node.getBoundingClientRect().top, window.innerHeight)) continue;
+      node.classList.add('reveal-pending');
+      io.observe(node);
+    }
+
     return () => io.disconnect();
   }, []);
 

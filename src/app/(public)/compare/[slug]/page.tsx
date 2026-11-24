@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import type { CSSProperties } from 'react';
 import Link from 'next/link';
 import { canonicalMeta, ogMeta } from '@/lib/seo';
 import { headers } from 'next/headers';
@@ -93,8 +94,17 @@ export default async function ComparisonPage({ params }: { params: Promise<{ slu
         <>
           {/* Mobile: Cards */}
           <div className="sm:hidden space-y-6">
-            {products.map((p: any) => (
-              <div key={p.id} className="rounded-[14px] border border-cardline bg-white p-5">
+            {products.map((p: any, colIndex: number) => (
+              <div
+                key={p.id}
+                className="compare-col rounded-[14px] border border-cardline bg-white p-5"
+                /* The two comparison columns enter 80ms apart, in reading
+                   order. Nothing is hidden for a reduced-motion or no-JS
+                   visitor: the marker is only honoured once the observer
+                   registers the node. */
+                data-reveal
+                style={{ '--reveal-delay': `${colIndex * 80}ms` } as CSSProperties}
+              >
                 <p className="mb-1 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-ink-muted/70">{p.brand_name}</p>
                 <h3 className="mb-2 font-semibold text-[#0f1111]">
                   {/* P8 (archive-render guard finding): the comparison's own query returns
@@ -118,7 +128,7 @@ export default async function ComparisonPage({ params }: { params: Promise<{ slu
           </div>
 
           {/* Desktop: Table */}
-          <div className="hidden sm:block overflow-x-auto">
+          <div className="hidden sm:block overflow-x-auto" data-reveal>
             <table className="w-full overflow-hidden rounded-[14px] border border-cardline text-[13px]">
               <thead>
                 <tr className="bg-[#f7f7f7]">

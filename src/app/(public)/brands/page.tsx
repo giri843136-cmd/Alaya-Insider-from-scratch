@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import type { CSSProperties } from 'react';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
@@ -28,9 +29,11 @@ export default function BrandsPage() {
         <p className="py-16 text-center text-sm text-ink-muted">No brands yet — check back soon.</p>
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {brands.map(b => (
+          {brands.map((b, bIndex) => (
             <Link key={b.id} href={`/brand/${b.slug}`}
-              className="group flex items-start justify-between gap-4 rounded-[18px] border border-line bg-white p-6 transition-all duration-500 ease-out-expo hover:-translate-y-1 hover:border-line-strong hover:shadow-card">
+              className="group flex items-start justify-between gap-4 rounded-[18px] border border-line bg-white p-6 transition-all duration-500 ease-out-expo hover:-translate-y-1 hover:border-line-strong hover:shadow-card"
+              data-reveal
+              style={{ '--reveal-delay': `${Math.min(bIndex, 6) * 55}ms` } as CSSProperties}>
               <div className="min-w-0">
                 <h2 className="font-display text-xl leading-snug text-accent transition-colors group-hover:text-plum">{b.name}</h2>
                 {b.description && <p className="mt-1.5 line-clamp-2 text-[12.5px] leading-relaxed text-ink-muted">{b.description}</p>}
