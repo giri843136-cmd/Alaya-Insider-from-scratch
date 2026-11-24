@@ -3,6 +3,7 @@ import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { getPromotableCategorySlugs, hasLiveProduct } from '@/lib/category-promotion';
 import { PARKED_ANCHOR } from '@/lib/taxonomy-v1';
+import { isoDateTime } from '@/lib/structured-data';
 
 export const revalidate = 300; // Regenerate sitemap every 5 minutes
 
@@ -39,7 +40,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   products.forEach(p => {
     entries.push({
       url: `${baseUrl}/product/${p.slug}`,
-      lastModified: p.updated_at,
+      lastModified: isoDateTime(p.updated_at),
       changeFrequency: 'weekly',
       priority: 0.8,
     });
@@ -82,7 +83,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
       if (live) {
         entries.push({
           url: `${baseUrl}/category/${segs.join('/')}`,
-          lastModified: c.updated_at,
+          lastModified: isoDateTime(c.updated_at),
           changeFrequency: 'weekly',
           priority: isMain ? 0.7 : 0.6,
         });
@@ -97,7 +98,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   articles.forEach(a => {
     entries.push({
       url: `${baseUrl}/journal/${a.slug}`,
-      lastModified: a.updated_at,
+      lastModified: isoDateTime(a.updated_at),
       changeFrequency: 'weekly',
       priority: 0.7,
     });
@@ -139,7 +140,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   brands.forEach(b => {
     entries.push({
       url: `${baseUrl}/brand/${b.slug}`,
-      lastModified: b.updated_at,
+      lastModified: isoDateTime(b.updated_at),
       changeFrequency: 'weekly',
       priority: 0.7,
     });
@@ -158,7 +159,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     if (live >= 2) {
       entries.push({
         url: `${baseUrl}/compare/${cmp.slug}`,
-        lastModified: cmp.updated_at,
+        lastModified: isoDateTime(cmp.updated_at),
         changeFrequency: 'weekly',
         priority: 0.6,
       });

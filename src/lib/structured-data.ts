@@ -31,6 +31,31 @@ export function abs(path: string): string {
 }
 
 /**
+ * SQLite stores `created_at` / `published_at` as `YYYY-MM-DD HH:MM:SS` (UTC).
+ * schema.org `Date`/`DateTime` — and `<lastmod>` in a sitemap — want
+ * `YYYY-MM-DDTHH:MM:SSZ`. The space-separated form is not ISO 8601: Google
+ * parses it leniently today, but the Rich Results Test flags `datePublished`
+ * and Search Console silently drops an unparseable `lastmod`, so the one
+ * place that formats dates for machines formats them properly.
+ *
+ * Anything already carrying a `T` (an ISO value written by a newer code path)
+ * passes through untouched; an unparseable or empty value yields `undefined`
+ * and the property is omitted, because a wrong date is worse than no date.
+ */
+export function isoDateTime(value: unknown): string | undefined {
+  // Strings only, and only shapes that actually start with a date. `Date.parse`
+  // is generous enough to turn the number 0 into 2000-01-01, which is exactly
+  // the kind of silent invention this helper exists to prevent.
+  if (typeof value !== 'string') return undefined;
+  const raw = value.trim();
+  if (!/^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?)?/.test(raw)) return undefined;
+  const candidate = raw.includes('T') ? raw : `${raw.replace(' ', 'T')}Z`;
+  const parsed = Date.parse(candidate);
+  if (Number.isNaN(parsed)) return undefined;
+  return new Date(parsed).toISOString();
+}
+
+/**
  * Serialise JSON-LD for a <script> element.
  *
  * `JSON.stringify` leaves `<` and `&` intact, so `{"description":"…</script>
