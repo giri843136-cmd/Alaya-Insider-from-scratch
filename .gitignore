@@ -43,6 +43,9 @@ next-env.d.ts
 /data/*.sqlite3
 /data/*-backup*.db
 /data/backups/
+# product-removal backups written by scripts/remove-all-products.mjs —
+# full product rows, restored by `--undo`; never committed
+/data/product-removal-backups/
 
 # uploads — runtime media must NOT be in Git
 /uploads/*
