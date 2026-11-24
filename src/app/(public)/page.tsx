@@ -21,6 +21,15 @@ export const metadata = { ...canonicalMeta('/'), ...ogMeta({ path: '/', title: '
 import { enrichProductsWithLivePrice } from '@/lib/amazon-price';
 import { resolveVisitorStore } from '@/lib/geo';
 
+// Slot law (owner, 2026-11-23): a department's pictures live in the BANNER
+// slot — departments have no tile/card art. The opening band is a banner band
+// (wide panels, the picture covering the frame), so it reads the banner slot
+// and falls back to the tile only if a department ever gets card art of its
+// own. Reading `image` alone made the band disappear the moment the slots were
+// separated, because departments legitimately carry no `image` value.
+const bandArt = (c: any): string => c.image || c.banner_image || '';
+const bandArtOf = (cats: any[]): any[] => cats.filter((c) => bandArt(c));
+
 // Geo-aware rendering (visitor store) requires per-request evaluation — the
 // homepage renders dynamically so India/US visitors see their own store.
 
@@ -52,7 +61,7 @@ async function getHomeData() {
   // remains THE visibility rule for populated tiles — display is ADDED
   // beside the predicate, never a second one: an empty main's tile is a
   // empty-state fact (state marker + muted name), never inventory.
-  const allCats = db.prepare(`SELECT c.id, c.name, c.slug, c.description, c.image, c.parent_id, c.is_featured, c.sort_order FROM categories c ORDER BY c.sort_order`).all() as any[];
+  const allCats = db.prepare(`SELECT c.id, c.name, c.slug, c.description, c.image, c.banner_image, c.parent_id, c.is_featured, c.sort_order FROM categories c ORDER BY c.sort_order`).all() as any[];
   // UNIT AS-1: the parked anchor is parentless storage — never a card.
   const mainCats = allCats
     .filter((c: any) => !c.parent_id && c.slug !== PARKED_ANCHOR)
@@ -223,10 +232,10 @@ export default async function HomePage() {
             panels wide, exactly what the reference page opens on. It is not
             the retired editorial block: no eyebrow, no lede, no second CTA,
             no rail — the photograph, the department's real name, a chevron. */}
-        {(featuredCats as any[]).some((c) => c.image) && (
+        {bandArtOf(featuredCats as any[]).length > 0 && (
           <section className="container-page pt-3" aria-label="Departments">
             <div className="no-scrollbar bleed-x flex snap-x snap-mandatory gap-3 overflow-x-auto sm:mx-0 sm:grid sm:h-[340px] sm:grid-cols-[1.55fr_1fr] sm:grid-rows-2 sm:gap-3 sm:overflow-visible sm:px-0 md:h-[390px] lg:h-[430px]">
-              {(featuredCats as any[]).filter((c) => c.image).slice(0, 3).map((c: any, i: number) => (
+              {bandArtOf(featuredCats as any[]).slice(0, 3).map((c: any, i: number) => (
                 <Link
                   key={c.id}
                   href={`/category/${c.slug}`}
@@ -234,7 +243,7 @@ export default async function HomePage() {
                 >
                   <span className="relative block aspect-[16/9] sm:aspect-auto sm:h-full">
                     <img
-                      src={c.image}
+                      src={bandArt(c)}
                       alt={c.name}
                       width={800}
                       height={600}
