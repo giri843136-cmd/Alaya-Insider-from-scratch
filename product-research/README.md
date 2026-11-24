@@ -39,25 +39,25 @@ those numbers may not travel into the catalogue.
 
 ## Coverage — read this first
 
-| Department | Rows | Status |
-|---|---|---|
-| Electronics & Computing | 32 | done for this pass |
-| Automotive & Mobility | 8 | deepening |
-| Beauty & Personal Care | 8 | deepening |
-| Luggage & Travel | 8 | deepening |
-| Home, Furniture & Kitchen | 6 | started |
-| Fashion & Apparel | 5 | started |
-| Toys & Games | 3 | started |
-| Health & Wellness | 2 | started |
-| Appliances & Climate | 2 | started |
-| Tools, Home Improvement & Industrial | 2 | started |
-| Sports & Outdoors | 1 | started |
-| Arts, Crafts & Sewing | 1 | started |
-| **Garden, Patio & Outdoor Living** | 0 | nothing passed the filter |
-| **Collectibles, Art & Handmade** | 0 | not started |
-| **Party, Seasonal & Gifts** | 0 | not started |
+| Department | Rows |
+|---|---|
+| Electronics & Computing | 32 |
+| Automotive & Mobility | 8 |
+| Luggage & Travel | 7 |
+| Home, Furniture & Kitchen | 6 |
+| Beauty & Personal Care | 5 |
+| Fashion & Apparel | 5 |
+| Toys & Games | 3 |
+| Appliances & Climate | 2 |
+| Health & Wellness | 2 |
+| Tools, Home Improvement & Industrial | 2 |
+| Sports & Outdoors | 1 |
+| Arts, Crafts & Sewing | 1 |
+| Garden, Collectibles, Party | 0 |
 
-**77 rows, 12 of 15 departments.** Everything below is
+**74 rows, 12 of 15 departments.** The importable deliverable is
+`alaya-products-final.csv` (see `FINAL-IMPORT.md`); the batch files below are its
+sources. Everything below is
 about why, and what changes it.
 
 ## Files
