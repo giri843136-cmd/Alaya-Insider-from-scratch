@@ -5,6 +5,7 @@ import { getAuthSecret, assertUsableSessionSecret } from '@/lib/auth-secret';
 import getDb from '@/lib/db';
 import { readAppRev } from '@/lib/build-marker';
 import { getPurgedSlug } from '@/lib/product-purge';
+import { isMarkdownNegotiable } from '@/lib/markdown-negotiation';
 
 /**
  * Server-side gate for the admin panel.
@@ -102,6 +103,27 @@ function hasValidSession(req: NextRequest, allowBearer = false): boolean {
 
 function gateway(request: NextRequest) {
   let { pathname } = request.nextUrl;
+
+  // ── Agent negotiation: `Accept: text/markdown` (2026-11-24) ─────────────
+  // An assistant asking for a page in markdown gets the markdown twin instead
+  // of HTML. A browser sends `text/html` and never enters this branch, so the
+  // storefront is byte-identical for every human visitor.
+  //
+  // The rewrite target is a real route (src/app/md/[[...path]]/route.ts); the
+  // list of negotiable paths lives in a dependency-free module so this request
+  // path never drags the database into the middleware bundle. `noindex` keeps
+  // the markdown from ever competing with the HTML canonical.
+  if (request.method === 'GET' || request.method === 'HEAD') {
+    const accept = request.headers.get('accept') || '';
+    if (/\btext\/markdown\b/i.test(accept) && isMarkdownNegotiable(pathname)) {
+      const url = request.nextUrl.clone();
+      url.pathname = `/md${pathname.replace(/\/+$/, '')}`;
+      const res = NextResponse.rewrite(url);
+      res.headers.set('Vary', 'Accept');
+      res.headers.set('X-Robots-Tag', 'noindex, follow');
+      return res;
+    }
+  }
 
   // ── skipTrailingSlashRedirect companion ─────────────────────────────
   // With Next's automatic trailing-slash 308 disabled (see next.config.mjs),
