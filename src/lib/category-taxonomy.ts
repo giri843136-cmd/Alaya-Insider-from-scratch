@@ -318,61 +318,31 @@ export function applyCategoryTaxonomy(db: any): void {
     const prior = current.match(/^\/images\/categories\/(?:[a-z-]+\/)?aly(\d{5})-/);
     return !!prior && `ALY${prior[1]}` === id;
   };
-  const REVIEW_SETS: { label: string; dept: string; dir?: string; art: { id: string; file: string; sha256: string }[] }[] = [
-    { label: 'fashion', dept: 'Fashion & Apparel', dir: 'fashion', art: FASHION_REVIEW_ART },
-    { label: 'electronics', dept: 'Electronics & Computing', dir: 'electronics', art: ELECTRONICS_REVIEW_ART },
-    { label: 'appliances', dept: 'Appliances & Climate', dir: 'home-appliances', art: APPLIANCES_REVIEW_ART },
-    { label: 'beauty', dept: 'Beauty & Personal Care', art: BEAUTY_REVIEW_ART },
-    { label: 'health', dept: 'Health & Wellness', art: HEALTH_REVIEW_ART },
-    { label: 'home', dept: 'Home, Furniture & Kitchen', art: HOME_REVIEW_ART },
-    { label: 'toys', dept: 'Toys & Games', art: TOYS_REVIEW_ART },
-    { label: 'sports', dept: 'Sports & Outdoors', art: SPORTS_REVIEW_ART },
-    { label: 'automotive', dept: 'Automotive & Mobility', art: AUTOMOTIVE_REVIEW_ART },
-    { label: 'collectibles', dept: 'Collectibles, Art & Handmade', art: COLLECTIBLES_REVIEW_ART },
-    { label: 'party', dept: 'Party, Seasonal & Gifts', art: PARTY_REVIEW_ART },
-    { label: 'lawn-garden', dept: 'Garden, Patio & Outdoor Living', art: LAWN_GARDEN_REVIEW_ART },
-    { label: 'travel', dept: 'Luggage & Travel', art: TRAVEL_REVIEW_ART },
-    { label: 'arts-crafts-sewing', dept: 'Arts, Crafts & Sewing', art: ARTS_CRAFTS_SEWING_REVIEW_ART },
-    { label: 'tools-home-improvement-industrial', dept: 'Tools, Home Improvement & Industrial', art: TOOLS_HOME_IMPROVEMENT_INDUSTRIAL_REVIEW_ART },
-  ];
-  for (const set of REVIEW_SETS) {
-    const artDir = set.dir ? path.join(IMG_DIR, set.dir) : IMG_DIR;
-    let wired = 0;
-    const held: string[] = [];
-    for (const art of set.art) {
-      const node = planNodeById.get(art.id);
-      if (!node || node.dept !== set.dept) continue;
-      // Slot law (pass 8): this pass writes the TILE column, and the only
-      // column it knew when these manifests were cut was `image` — which is
-      // how a 3:1 department banner came to be pinned as a card. A banner
-      // entry never enters the tile column, whatever the pin says.
-      if (/-banner(\.|-)/.test(art.file)) continue;
-      const file = path.join(artDir, art.file);
-      if (!fs.existsSync(file)) continue;
-      const digest = crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
-      if (digest !== art.sha256) {
-        held.push(`${node.slug} (hash mismatch)`);
-        continue;
-      }
-      const row = rowStmt.get(node.slug) as any;
-      if (!row) continue;
-      const next = `/images/categories/` + (set.dir ? `${set.dir}/` : '') + art.file;
-      const current = String((rowImageStmt.get(node.slug) as any)?.image ?? '').trim();
-      if (current === next) continue;
-      if (!isPriorManagedArt(node.slug, art.id, current)) {
-        held.push(`${node.slug} (owner-set)`);
-        continue;
-      }
-      setRowImage.run(next, node.slug);
-      ensureSourceFor(node.slug, row.id);
-      wired++;
-    }
-    if (wired) {
-      console.log(`[category-taxonomy] ${set.label} review art: ${wired} rows wired to verified package bytes`);
-    }
-    if (held.length) {
-      console.warn(`[category-taxonomy] ${set.label} review art HELD (owner-managed, not overwritten): ${held.join(', ')}`);
-    }
+  /**
+   * THE DELIVERED-BYTES REGISTRY — one hash per ALY id, from the 16
+   * `*-review-art.ts` manifests.
+   *
+   * What this replaced, and why: a second wiring pass used to walk those
+   * manifests and write `image` itself. It went stale in two ways that were
+   * invisible until the guard suites went red — it looked for the art at the
+   * old flat root (the owner's files had moved into department folders, so it
+   * silently wired nothing in 12 of 15 departments), and for the three it could
+   * still reach it competed with the slot pass below, which is the ONE writer.
+   *
+   * Now the manifests keep their real job — "these exact bytes are the owner's"
+   * — and the slot pass enforces it: a file whose hash does not match the
+   * registry is HELD and reported, never wired. One writer, and the bytes it
+   * writes are the bytes the owner delivered.
+   */
+  const manifestDigest = new Map<string, string>();
+  for (const set of [
+    FASHION_REVIEW_ART, ELECTRONICS_REVIEW_ART, APPLIANCES_REVIEW_ART, BEAUTY_REVIEW_ART,
+    HEALTH_REVIEW_ART, HOME_REVIEW_ART, TOYS_REVIEW_ART, SPORTS_REVIEW_ART,
+    AUTOMOTIVE_REVIEW_ART, COLLECTIBLES_REVIEW_ART, PARTY_REVIEW_ART,
+    LAWN_GARDEN_REVIEW_ART, TRAVEL_REVIEW_ART, ARTS_CRAFTS_SEWING_REVIEW_ART,
+    TOOLS_HOME_IMPROVEMENT_INDUSTRIAL_REVIEW_ART,
+  ]) {
+    for (const a of set as { id: string; sha256: string }[]) manifestDigest.set(a.id, a.sha256);
   }
 
   // ── 7. AM record/retire (value-guarded; RECORD skips plan nodes) ───────
@@ -521,6 +491,23 @@ export function applyCategoryTaxonomy(db: any): void {
       const next = '/images/categories/' + list[0];
       const current = String(row[column] ?? '');
       if (current === next) continue;
+      // Bytes before records: the registry says what the owner delivered. A
+      // file that no longer matches it is held and reported — never wired — so
+      // a re-encode or a swapped file cannot ride into the catalogue silently.
+      const pinnedDigest = manifestDigest.get(n.id);
+      if (pinnedDigest) {
+        let digest = '';
+        try {
+          digest = crypto.createHash('sha256').update(fs.readFileSync(path.join(IMG_DIR, list[0]))).digest('hex');
+        } catch {
+          artUnmatched.push(`${list[0]} (unreadable)`);
+          continue;
+        }
+        if (digest !== pinnedDigest) {
+          artHeld.push(`${n.slug} ${slot} (bytes differ from the delivered registry)`);
+          continue;
+        }
+      }
       if (mayReplace(n.slug, n.id, current)) {
         writeSlot.get(column)!.run(next, n.slug);
         if (column === 'image') ensureSourceFor(n.slug, row.id);

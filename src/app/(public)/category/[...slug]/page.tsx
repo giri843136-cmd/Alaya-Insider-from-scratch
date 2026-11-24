@@ -142,7 +142,12 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       path: `/category/${slug.join('/')}`,
       title: cat.seo_title || `${cat.name} — Alaya Insider`,
       description: cat.seo_description || cat.description || `Discover curated ${cat.name.toLowerCase()} picks on Alaya Insider.`,
-      rowImage: cat.image,
+      // The unfurl follows the ART SLOT the node actually has. A department
+      // node's hero is 3:1 banner art and lives in `banner_image` (the slot law
+      // keeps it out of the 4:3 tile column), so reading `image` alone left
+      // every department page sharing with no picture at all. `image` first
+      // keeps subs and cards exactly as they were.
+      rowImage: cat.image || cat.banner_image || null,
     }),
     ...(hasLive ? {} : { robots: { index: false, follow: true } }),
   };

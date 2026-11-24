@@ -326,11 +326,15 @@ describe('UNIT AM — the writer-B map audit (owner order, 2026-09-30; report-fi
     // (UNIT DEPT-ART, 2026-11-19): the owner's flat Beauty/Health upload
     // un-retires four of these slugs by supplying new review art, wired by
     // the hash-pinned package pass. Their rows now carry that art.
+    // PATHS MOVED (slot law, 2026-11-23): the owner's art now lives in the
+    // department folder — `beauty/`, not the flat root the package first
+    // shipped to. Same four files, same bytes, new home. A pin that kept the
+    // flat path would assert a file that no longer exists.
     const ADOPTED_BY_PACKAGE: Record<string, string> = {
-      skincare: '/images/categories/aly00103-skincare-category-card.webp',
-      haircare: '/images/categories/aly00114-haircare-category-card.webp',
-      fragrance: '/images/categories/aly00124-fragrance-category-card.webp',
-      'beauty-tools': '/images/categories/aly00128-beauty-tools-category-card.webp',
+      skincare: '/images/categories/beauty/aly00103-skincare-category-card.webp',
+      haircare: '/images/categories/beauty/aly00114-haircare-category-card.webp',
+      fragrance: '/images/categories/beauty/aly00124-fragrance-category-card.webp',
+      'beauty-tools': '/images/categories/beauty/aly00128-beauty-tools-category-card.webp',
     };
     for (const s of RETIRE) {
       const r = db.prepare('SELECT image, image_source FROM categories WHERE slug = ?').get(s) as any;

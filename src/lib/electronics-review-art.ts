@@ -22,7 +22,7 @@ export const ELECTRONICS_REVIEW_ART: ElectronicsArt[] = [
   // SUPERSEDED 2026-11-21 (owner upload): the package shipped no department
   // banner for Electronics; the owner has now delivered one, so ALY00001 is
   // part of the set and the row no longer keeps its pre-plan electronics.jpg.
-  { id: 'ALY00001', file: 'aly00001-electronics-department-banner.webp', sha256: '4371ebfb94ee5a9431deacb7a34a7f6e7f0ffa97896e414ee48f945446bb77ff' },
+  { id: 'ALY00001', file: 'aly00001-electronics-department-banner.webp', sha256: '4e62e196e9a35df741ef42b68e9cb306b56872ed87786ac2e8a3244fbf130594' },
   { id: 'ALY00002', file: 'aly00002-personal-tech-mobile-category-card.webp', sha256: '3adc5e7b86d96254b6efc6011f5e6beca1c20f30cf83d13d243760e4705c6d8f' },
   { id: 'ALY00003', file: 'aly00003-smartphones-feature-phones-subcategory-thumb.webp', sha256: 'fb5584c8702c6affe0babd471501cb2232b3656285d48e863b6d2a474e26fac3' },
   { id: 'ALY00004', file: 'aly00004-phone-protection-charging-subcategory-thumb.webp', sha256: 'aa045eaea03a3d82c77d0cf04a3d098a1df1171cf29b29b306effd85e8a20dcb' },

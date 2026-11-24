@@ -17,6 +17,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { artPath, artUrl, expectedDims, slotColumn } from '~/testing/art-slots';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
@@ -84,7 +85,7 @@ describe('UNIT DEPT-ART — Beauty and Health review sets', () => {
   });
 
   const row = (slug: string) =>
-    db.prepare('SELECT id, image, image_source FROM categories WHERE slug = ?').get(slug) as any;
+    db.prepare('SELECT id, image, image_source, banner_image FROM categories WHERE slug = ?').get(slug) as any;
 
   test('the manifests are the delivered sets: 35 beauty + 28 health, unique ids and files', () => {
     expect(beauty.length).toBe(35);
@@ -97,24 +98,20 @@ describe('UNIT DEPT-ART — Beauty and Health review sets', () => {
 
   test('every entry ships the exact delivered bytes with its pinned hash and dimensions', () => {
     for (const a of [...beauty, ...health]) {
-      const p = path.join('public', 'images', 'categories', a.file);
-      expect(fs.existsSync(p)).toBe(true);
-      const buf = fs.readFileSync(p);
+      const p = artPath(a.file);
+      expect([a.file, !!p]).toEqual([a.file, true]);
+      const buf = fs.readFileSync(p as string);
       expect(crypto.createHash('sha256').update(buf).digest('hex')).toBe(a.sha256);
-      // PIN RE-POINTED BY NAME (2026-11-19 owner re-delivery): the Beauty
-      // department banner is now the 1920x1080 webp that replaced the
-      // 1663x946 png of the same artwork.
-      const [w, h] = /aly00102-beauty-department-banner\.webp$/.test(a.file)
-        ? [1920, 1080]
-        : /department-banner/.test(a.file)
-          ? a.file.endsWith('.png') ? [1663, 946] : [2400, 800]
-          : /category-card/.test(a.file) ? [1200, 900] : [800, 800];
+      // Department banners were re-delivered at 4800x1600 (the earlier pins
+      // named 1920x1080 and, before that, a 1663x946 png); the helper holds the
+      // one place that number lives now.
+      const [w, h] = expectedDims(a.file);
       expect(dims(buf)).toEqual({ w, h });
       expect(a.file).not.toMatch(/-category-banner\./);
     }
   });
 
-  test('wiring covers all 63 rows with owner-generated provenance and no prior art', async () => {
+  test('wiring puts all 63 entries in their lawful slot, with owner-generated provenance', async () => {
     const { TAXONOMY_V1 } = await import('@/lib/taxonomy-v1');
     const all = [...beauty, ...health];
     for (const a of all) {
@@ -122,26 +119,24 @@ describe('UNIT DEPT-ART — Beauty and Health review sets', () => {
       expect(node).toBeTruthy();
       const r = row(node.slug);
       expect(r).toBeTruthy();
-      expect([node.slug, r.image]).toEqual([node.slug, '/images/categories/' + a.file]);
-      expect(r.image_source).toBe('owner-generated');
-      expect(r.image).not.toMatch(/alaya-insider-category-|-category-banner\./);
+      const column = slotColumn(a.file);
+      expect([node.slug, r[column]]).toEqual([node.slug, artUrl(a.file)]);
+      if (column === 'banner_image') {
+        expect([node.slug, r.image]).toEqual([node.slug, '']); // slot law
+      } else {
+        expect(r.image_source).toBe('owner-generated');
+        expect(r.image).not.toMatch(/alaya-insider-category-/);
+      }
     }
-    // PIN RE-POINTED BY NAME (2026-11-19 owner re-delivery): the webp is the
-    // reviewed banner now.
-    expect(row('beauty').image).toBe('/images/categories/aly00102-beauty-department-banner.webp');
-    expect(row('skincare').image).toBe('/images/categories/aly00103-skincare-category-card.webp');
-    expect(row('cleansers-makeup-removal').image).toBe(
-      '/images/categories/aly00104-cleansers-makeup-removal-subcategory-thumb.webp',
-    );
-    expect(row('health-wellness').image).toBe(
-      '/images/categories/aly00137-health-wellness-department-banner.webp',
-    );
-    expect(row('supplements-everyday-nutrition').image).toBe(
-      '/images/categories/aly00138-supplements-everyday-nutrition-category-card.webp',
-    );
-    expect(row('vitamins-minerals').image).toBe(
-      '/images/categories/aly00139-vitamins-minerals-subcategory-thumb.webp',
-    );
+    // the four slugs the AM retire list gave back to the owner's package
+    for (const [slug, file] of [
+      ['skincare', 'aly00103-skincare-category-card.webp'],
+      ['haircare', 'aly00114-haircare-category-card.webp'],
+      ['fragrance', 'aly00124-fragrance-category-card.webp'],
+      ['beauty-tools', 'aly00128-beauty-tools-category-card.webp'],
+    ] as const) {
+      expect([slug, row(slug).image]).toEqual([slug, artUrl(file)]);
+    }
   });
 
   test('reconciliation is idempotent and preserves an owner-set image', () => {
@@ -149,7 +144,8 @@ describe('UNIT DEPT-ART — Beauty and Health review sets', () => {
     apply(db);
     expect(db.prepare('SELECT slug, image, image_source FROM categories ORDER BY slug').all()).toEqual(snapshot);
 
-    const custom = '/images/categories/beauty-owner-custom.webp';
+    // a LIVE file, since a path with nothing behind it is a ref the pass must replace
+    const custom = artUrl('aly00103-skincare-category-card.webp')!;
     db.prepare("UPDATE categories SET image = ?, image_source = 'owner-photographed' WHERE slug = 'skincare'").run(custom);
     apply(db);
     const r = row('skincare');
@@ -158,7 +154,9 @@ describe('UNIT DEPT-ART — Beauty and Health review sets', () => {
   });
 
   test('the rendered department and subcategory pages stream the new art', async () => {
-    db.prepare("UPDATE categories SET image = '/images/categories/aly00103-skincare-category-card.webp' WHERE slug = 'skincare'").run();
+    // restore through the helper: the flat path this line used to write is the
+    // pre-slot-law location and would render a URL that 404s.
+    db.prepare('UPDATE categories SET image = ? WHERE slug = ?').run(artUrl('aly00103-skincare-category-card.webp'), 'skincare');
     const CategoryModule = await import('@/app/(public)/category/[...slug]/page');
     const render = async (slug: string[]) => {
       const el = await CategoryModule.default({ params: Promise.resolve({ slug }) } as any);
@@ -166,20 +164,20 @@ describe('UNIT DEPT-ART — Beauty and Health review sets', () => {
     };
 
     const beautyPage = await render(['beauty']);
-    expect(beautyPage).toContain('src="/images/categories/aly00103-skincare-category-card.webp"');
-    expect(beautyPage).toContain('src="/images/categories/aly00133-daily-grooming-oral-care-category-card.webp"');
+    expect(beautyPage).toContain(`src="${artUrl('aly00103-skincare-category-card.webp')}"`);
+    expect(beautyPage).toContain(`src="${artUrl('aly00133-daily-grooming-oral-care-category-card.webp')}"`);
     expect(beautyPage).not.toContain('/images/categories/alaya-insider-category-beauty-');
 
     const skin = await render(['beauty', 'skincare']);
-    expect(skin).toContain('src="/images/categories/aly00104-cleansers-makeup-removal-subcategory-thumb.webp"');
-    expect(skin).toContain('src="/images/categories/aly00108-masks-exfoliants-skincare-tools-subcategory-thumb.webp"');
+    expect(skin).toContain(`src="${artUrl('aly00104-cleansers-makeup-removal-subcategory-thumb.webp')}"`);
+    expect(skin).toContain(`src="${artUrl('aly00108-masks-exfoliants-skincare-tools-subcategory-thumb.webp')}"`);
 
     const healthPage = await render(['health-wellness']);
-    expect(healthPage).toContain('src="/images/categories/aly00138-supplements-everyday-nutrition-category-card.webp"');
-    expect(healthPage).toContain('src="/images/categories/aly00162-vision-hearing-comfort-category-card.webp"');
+    expect(healthPage).toContain(`src="${artUrl('aly00138-supplements-everyday-nutrition-category-card.webp')}"`);
+    expect(healthPage).toContain(`src="${artUrl('aly00162-vision-hearing-comfort-category-card.webp')}"`);
     expect(healthPage).not.toContain('/images/categories/alaya-insider-category-health-');
 
     const vitamins = await render(['health-wellness', 'supplements-everyday-nutrition']);
-    expect(vitamins).toContain('src="/images/categories/aly00139-vitamins-minerals-subcategory-thumb.webp"');
+    expect(vitamins).toContain(`src="${artUrl('aly00139-vitamins-minerals-subcategory-thumb.webp')}"`);
   });
 });

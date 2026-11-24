@@ -22,7 +22,7 @@ export interface HomeReviewArt {
 }
 
 export const HOME_REVIEW_ART: HomeReviewArt[] = [
-  { id: 'ALY00165', file: 'aly00165-home-kitchen-department-banner.webp', sha256: 'a4338ec6ec966f9bce592e2ad6f41978564779bb15e1ebd175acd6a0c2287717' },
+  { id: 'ALY00165', file: 'aly00165-home-kitchen-department-banner.webp', sha256: 'dde2ada9022c85dc57729c529b48a2e70ce7d7ad52573a1bd10c195c6d7eaa59' },
   { id: 'ALY00166', file: 'aly00166-home-decor-category-card.webp', sha256: 'abc806a2b93f86db5c998aee0f6ea7ee8dbd268d494fa4df520d43a3e8327039' },
   { id: 'ALY00167', file: 'aly00167-decor-styling-subcategory-thumb.webp', sha256: 'b1db1ab28dce3402b73ce2d5a77f4de1d6bfdfc18d78da5ef916ffce6c7190e2' },
   { id: 'ALY00168', file: 'aly00168-wall-art-mirrors-subcategory-thumb.webp', sha256: '6db084a5b411a35d0a93e140031712fff2e0dcca3b8ddedd0e5b06d93f982b76' },

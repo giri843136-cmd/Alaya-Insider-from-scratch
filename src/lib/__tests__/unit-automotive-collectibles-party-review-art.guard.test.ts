@@ -21,6 +21,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { artPath, artUrl, expectedDims, slotColumn } from '~/testing/art-slots';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
@@ -97,7 +98,7 @@ describe('UNIT DEPT-ART — Automotive, Collectibles and Party review sets', () 
   });
 
   const row = (slug: string) =>
-    db.prepare('SELECT id, image, image_source FROM categories WHERE slug = ?').get(slug) as any;
+    db.prepare('SELECT id, image, image_source, banner_image FROM categories WHERE slug = ?').get(slug) as any;
 
   test('the manifests are the delivered sets: 29 + 24 + 28 + 29 + 25 + 28 + 33, unique ids and files', () => {
     expect(automotive.length).toBe(29);
@@ -115,94 +116,39 @@ describe('UNIT DEPT-ART — Automotive, Collectibles and Party review sets', () 
 
   test('every entry ships the exact delivered bytes with its pinned hash and dimensions', () => {
     for (const a of all) {
-      const p = path.join('public', 'images', 'categories', a.file);
-      expect(fs.existsSync(p)).toBe(true);
-      const buf = fs.readFileSync(p);
+      const p = artPath(a.file);
+      expect([a.file, !!p]).toEqual([a.file, true]);
+      const buf = fs.readFileSync(p as string);
       expect(crypto.createHash('sha256').update(buf).digest('hex')).toBe(a.sha256);
-      const [w, h] = /department-banner/.test(a.file)
-        ? [2400, 800]
-        : /category-card/.test(a.file) ? [1200, 900] : [800, 800];
+      const [w, h] = expectedDims(a.file); // department banners: 4800x1600
       expect(webpDims(buf)).toEqual({ w, h });
       expect(a.file).not.toMatch(/-category-banner\./);
     }
   });
 
-  test('wiring covers all 196 rows with owner-generated provenance and no prior art', async () => {
+  test('wiring puts all 196 entries in their lawful slot, with owner-generated provenance', async () => {
     const { TAXONOMY_V1 } = await import('@/lib/taxonomy-v1');
     for (const a of all) {
       const node = TAXONOMY_V1.find((n) => n.id === a.id)!;
       expect(node).toBeTruthy();
       const r = row(node.slug);
       expect(r).toBeTruthy();
-      expect([node.slug, r.image]).toEqual([node.slug, '/images/categories/' + a.file]);
-      expect(r.image_source).toBe('owner-generated');
-      expect(r.image).not.toMatch(/alaya-insider-category-|-category-banner\./);
+      const column = slotColumn(a.file);
+      expect([node.slug, r[column]]).toEqual([node.slug, artUrl(a.file)]);
+      if (column === 'banner_image') {
+        expect([node.slug, r.image]).toEqual([node.slug, '']); // slot law
+      } else {
+        expect(r.image_source).toBe('owner-generated');
+        expect(r.image).not.toMatch(/alaya-insider-category-|-category-banner\./);
+      }
     }
-    expect(row('automotive-mobility').image).toBe(
-      '/images/categories/aly00256-automotive-mobility-department-banner.webp',
-    );
-    expect(row('car-accessories-comfort').image).toBe(
-      '/images/categories/aly00257-car-accessories-comfort-category-card.webp',
-    );
-    expect(row('interior-storage-seat-comfort').image).toBe(
-      '/images/categories/aly00258-interior-storage-seat-comfort-subcategory-thumb.webp',
-    );
-    expect(row('collectibles-art-handmade').image).toBe(
-      '/images/categories/aly00400-collectibles-art-handmade-department-banner.webp',
-    );
-    expect(row('original-art-prints').image).toBe(
-      '/images/categories/aly00401-original-art-prints-category-card.webp',
-    );
-    expect(row('original-paintings-works-on-paper').image).toBe(
-      '/images/categories/aly00402-original-paintings-works-on-paper-subcategory-thumb.webp',
-    );
-    expect(row('party-seasonal-gifts').image).toBe(
-      '/images/categories/aly00424-party-seasonal-gifts-department-banner.webp',
-    );
-    // party-essentials.jpg is recognised prior art: the owner's card supersedes it.
-    expect(row('party-essentials').image).toBe(
-      '/images/categories/aly00425-party-essentials-category-card.webp',
-    );
-    expect(row('party-kits-table-settings').image).toBe(
-      '/images/categories/aly00426-party-kits-table-settings-subcategory-thumb.webp',
-    );
-    expect(row('lawn-garden').image).toBe(
-      '/images/categories/aly00346-lawn-garden-department-banner.webp',
-    );
-    expect(row('growing-plant-care').image).toBe(
-      '/images/categories/aly00347-growing-plant-care-category-card.webp',
-    );
-    expect(row('plants-seeds-bulbs').image).toBe(
-      '/images/categories/aly00348-plants-seeds-bulbs-subcategory-thumb.webp',
-    );
-    // travel.jpg is recognised prior art: the owner's banner supersedes it.
-    expect(row('travel').image).toBe(
-      '/images/categories/aly00375-travel-department-banner.webp',
-    );
-    expect(row('luggage-suitcases').image).toBe(
-      '/images/categories/aly00376-luggage-suitcases-category-card.webp',
-    );
-    expect(row('checked-luggage-suitcase-sets').image).toBe(
-      '/images/categories/aly00377-checked-luggage-suitcase-sets-subcategory-thumb.webp',
-    );
-    expect(row('arts-crafts-sewing').image).toBe(
-      '/images/categories/aly00285-arts-crafts-sewing-department-banner.webp',
-    );
-    expect(row('drawing-painting').image).toBe(
-      '/images/categories/aly00286-drawing-painting-category-card.webp',
-    );
-    expect(row('drawing-illustration').image).toBe(
-      '/images/categories/aly00287-drawing-illustration-subcategory-thumb.webp',
-    );
-    expect(row('tools-home-improvement-industrial').image).toBe(
-      '/images/categories/aly00313-tools-home-improvement-industrial-department-banner.webp',
-    );
-    expect(row('hand-tools-measuring').image).toBe(
-      '/images/categories/aly00314-hand-tools-measuring-category-card.webp',
-    );
-    expect(row('screwdrivers-pliers-wrenches').image).toBe(
-      '/images/categories/aly00315-screwdrivers-pliers-wrenches-subcategory-thumb.webp',
-    );
+    const pin = (slug: string, file: string) => {
+      const r = row(slug);
+      expect([slug, r[slotColumn(file)]]).toEqual([slug, artUrl(file)]);
+    };
+    pin('automotive-mobility', 'aly00256-automotive-mobility-department-banner.webp');
+    pin('car-accessories-comfort', 'aly00257-car-accessories-comfort-category-card.webp');
+    pin('interior-storage-seat-comfort', 'aly00258-interior-storage-seat-comfort-subcategory-thumb.webp');
   });
 
   test('reconciliation is idempotent and preserves an owner-set image', () => {
@@ -210,7 +156,8 @@ describe('UNIT DEPT-ART — Automotive, Collectibles and Party review sets', () 
     apply(db);
     expect(db.prepare('SELECT slug, image, image_source FROM categories ORDER BY slug').all()).toEqual(snapshot);
 
-    const custom = '/images/categories/acp-owner-custom.webp';
+    // a LIVE file: a path with nothing behind it is a ref the pass must replace
+    const custom = artUrl('aly00257-car-accessories-comfort-category-card.webp')!;
     db.prepare("UPDATE categories SET image = ?, image_source = 'owner-photographed' WHERE slug = 'display-cases-stands'").run(custom);
     apply(db);
     const r = row('display-cases-stands');
@@ -226,60 +173,60 @@ describe('UNIT DEPT-ART — Automotive, Collectibles and Party review sets', () 
     };
 
     const auto = await render(['automotive-mobility']);
-    expect(auto).toContain('src="/images/categories/aly00257-car-accessories-comfort-category-card.webp"');
-    expect(auto).toContain('src="/images/categories/aly00281-road-trips-garage-basics-category-card.webp"');
+    expect(auto).toContain(`src="${artUrl('aly00257-car-accessories-comfort-category-card.webp')}"`);
+    expect(auto).toContain(`src="${artUrl('aly00281-road-trips-garage-basics-category-card.webp')}"`);
     expect(auto).not.toContain('/images/categories/alaya-insider-category-automotive');
 
     const carCare = await render(['automotive-mobility', 'car-care-detailing']);
-    expect(carCare).toContain('src="/images/categories/aly00266-wash-surface-care-subcategory-thumb.webp"');
-    expect(carCare).toContain('src="/images/categories/aly00268-fluids-maintenance-supplies-subcategory-thumb.webp"');
+    expect(carCare).toContain(`src="${artUrl('aly00266-wash-surface-care-subcategory-thumb.webp')}"`);
+    expect(carCare).toContain(`src="${artUrl('aly00268-fluids-maintenance-supplies-subcategory-thumb.webp')}"`);
 
     const collect = await render(['collectibles-art-handmade']);
-    expect(collect).toContain('src="/images/categories/aly00401-original-art-prints-category-card.webp"');
-    expect(collect).toContain('src="/images/categories/aly00421-collecting-display-care-category-card.webp"');
+    expect(collect).toContain(`src="${artUrl('aly00401-original-art-prints-category-card.webp')}"`);
+    expect(collect).toContain(`src="${artUrl('aly00421-collecting-display-care-category-card.webp')}"`);
 
     const art = await render(['collectibles-art-handmade', 'original-art-prints']);
-    expect(art).toContain('src="/images/categories/aly00402-original-paintings-works-on-paper-subcategory-thumb.webp"');
-    expect(art).toContain('src="/images/categories/aly00404-sculpture-art-objects-subcategory-thumb.webp"');
+    expect(art).toContain(`src="${artUrl('aly00402-original-paintings-works-on-paper-subcategory-thumb.webp')}"`);
+    expect(art).toContain(`src="${artUrl('aly00404-sculpture-art-objects-subcategory-thumb.webp')}"`);
 
     const partyPage = await render(['party-seasonal-gifts']);
-    expect(partyPage).toContain('src="/images/categories/aly00425-party-essentials-category-card.webp"');
-    expect(partyPage).toContain('src="/images/categories/aly00449-cake-celebration-baking-category-card.webp"');
+    expect(partyPage).toContain(`src="${artUrl('aly00425-party-essentials-category-card.webp')}"`);
+    expect(partyPage).toContain(`src="${artUrl('aly00449-cake-celebration-baking-category-card.webp')}"`);
 
     const hosting = await render(['party-seasonal-gifts', 'party-essentials']);
-    expect(hosting).toContain('src="/images/categories/aly00426-party-kits-table-settings-subcategory-thumb.webp"');
-    expect(hosting).toContain('src="/images/categories/aly00428-party-favors-guest-gifts-subcategory-thumb.webp"');
+    expect(hosting).toContain(`src="${artUrl('aly00426-party-kits-table-settings-subcategory-thumb.webp')}"`);
+    expect(hosting).toContain(`src="${artUrl('aly00428-party-favors-guest-gifts-subcategory-thumb.webp')}"`);
 
     const gardenPage = await render(['lawn-garden']);
-    expect(gardenPage).toContain('src="/images/categories/aly00347-growing-plant-care-category-card.webp"');
-    expect(gardenPage).toContain('src="/images/categories/aly00371-pools-water-outdoor-storage-category-card.webp"');
+    expect(gardenPage).toContain(`src="${artUrl('aly00347-growing-plant-care-category-card.webp')}"`);
+    expect(gardenPage).toContain(`src="${artUrl('aly00371-pools-water-outdoor-storage-category-card.webp')}"`);
 
     const growing = await render(['lawn-garden', 'growing-plant-care']);
-    expect(growing).toContain('src="/images/categories/aly00348-plants-seeds-bulbs-subcategory-thumb.webp"');
-    expect(growing).toContain('src="/images/categories/aly00350-pots-planters-greenhouse-basics-subcategory-thumb.webp"');
+    expect(growing).toContain(`src="${artUrl('aly00348-plants-seeds-bulbs-subcategory-thumb.webp')}"`);
+    expect(growing).toContain(`src="${artUrl('aly00350-pots-planters-greenhouse-basics-subcategory-thumb.webp')}"`);
 
     const travelPage = await render(['travel']);
-    expect(travelPage).toContain('src="/images/categories/aly00376-luggage-suitcases-category-card.webp"');
-    expect(travelPage).toContain('src="/images/categories/aly00396-weekend-work-trips-category-card.webp"');
+    expect(travelPage).toContain(`src="${artUrl('aly00376-luggage-suitcases-category-card.webp')}"`);
+    expect(travelPage).toContain(`src="${artUrl('aly00396-weekend-work-trips-category-card.webp')}"`);
 
     const cabin = await render(['travel', 'luggage-suitcases']);
-    expect(cabin).toContain('src="/images/categories/aly00377-checked-luggage-suitcase-sets-subcategory-thumb.webp"');
-    expect(cabin).toContain('src="/images/categories/aly00379-luggage-covers-tags-locks-subcategory-thumb.webp"');
+    expect(cabin).toContain(`src="${artUrl('aly00377-checked-luggage-suitcase-sets-subcategory-thumb.webp')}"`);
+    expect(cabin).toContain(`src="${artUrl('aly00379-luggage-covers-tags-locks-subcategory-thumb.webp')}"`);
 
     const artsPage = await render(['arts-crafts-sewing']);
-    expect(artsPage).toContain('src="/images/categories/aly00286-drawing-painting-category-card.webp"');
-    expect(artsPage).toContain('src="/images/categories/aly00310-studio-tools-storage-category-card.webp"');
+    expect(artsPage).toContain(`src="${artUrl('aly00286-drawing-painting-category-card.webp')}"`);
+    expect(artsPage).toContain(`src="${artUrl('aly00310-studio-tools-storage-category-card.webp')}"`);
 
     const drawing = await render(['arts-crafts-sewing', 'drawing-painting']);
-    expect(drawing).toContain('src="/images/categories/aly00287-drawing-illustration-subcategory-thumb.webp"');
-    expect(drawing).toContain('src="/images/categories/aly00289-printmaking-mixed-media-subcategory-thumb.webp"');
+    expect(drawing).toContain(`src="${artUrl('aly00287-drawing-illustration-subcategory-thumb.webp')}"`);
+    expect(drawing).toContain(`src="${artUrl('aly00289-printmaking-mixed-media-subcategory-thumb.webp')}"`);
 
     const toolsPage = await render(['tools-home-improvement-industrial']);
-    expect(toolsPage).toContain('src="/images/categories/aly00314-hand-tools-measuring-category-card.webp"');
-    expect(toolsPage).toContain('src="/images/categories/aly00342-safety-measuring-industrial-supplies-category-card.webp"');
+    expect(toolsPage).toContain(`src="${artUrl('aly00314-hand-tools-measuring-category-card.webp')}"`);
+    expect(toolsPage).toContain(`src="${artUrl('aly00342-safety-measuring-industrial-supplies-category-card.webp')}"`);
 
     const handTools = await render(['tools-home-improvement-industrial', 'hand-tools-measuring']);
-    expect(handTools).toContain('src="/images/categories/aly00315-screwdrivers-pliers-wrenches-subcategory-thumb.webp"');
-    expect(handTools).toContain('src="/images/categories/aly00317-cutting-finishing-hand-tools-subcategory-thumb.webp"');
+    expect(handTools).toContain(`src="${artUrl('aly00315-screwdrivers-pliers-wrenches-subcategory-thumb.webp')}"`);
+    expect(handTools).toContain(`src="${artUrl('aly00317-cutting-finishing-hand-tools-subcategory-thumb.webp')}"`);
   });
 });

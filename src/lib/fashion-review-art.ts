@@ -33,9 +33,9 @@ export interface FashionReviewArt {
 
 /** The package's accepted node assets, in manifest order. */
 export const FASHION_REVIEW_ART: FashionReviewArt[] = [
-  { id: 'ALY00060', file: 'aly00060-fashion-department-banner.webp', sha256: '97aacd1fe870bd83060986299a26367a192b3cb8e4b81e78d263166952aa0392' },
-  { id: 'ALY00061', file: 'aly00061-women-s-wardrobe-category-card.webp', sha256: 'ad89303eaf09e9e3aead890b10011b5cb129c3ad69f455f673b564cb4ed4690c' },
-  { id: 'ALY00062', file: 'aly00062-dresses-one-pieces-subcategory-thumb.webp', sha256: 'fcdabebf70c769b7059084c1d3eeca5e7307ee48880b3bcb1d53720d03aa24ec' },
+  { id: 'ALY00060', file: 'aly00060-fashion-department-banner.webp', sha256: 'ced3fe167f7d8a1a8f3ede51d1ba63e7ff73221a73ca376e4d853cd44cbf8808' },
+  { id: 'ALY00061', file: 'aly00061-women-s-wardrobe-category-card.webp', sha256: '94aa84794194e58ffbf1f5d7d63e51e909918c7d024df4a05c37de0482668ebf' },
+  { id: 'ALY00062', file: 'aly00062-dresses-one-pieces-subcategory-thumb.webp', sha256: '2172d6f074e4c6bc240da5d4356d47e51ab966684984ea150eedf587d0bdb705' },
   { id: 'ALY00063', file: 'aly00063-tops-shirts-blouses-subcategory-thumb.webp', sha256: '2b88a6d463d4dee94adb3f0735af781d7cd4e3a3f3ee023f5b26c49ced367615' },
   { id: 'ALY00064', file: 'aly00064-co-ords-matching-sets-subcategory-thumb.webp', sha256: 'ede41c677ed78b2edcebcefc997635edc21408519c19f012acbcd21dbbf0269d' },
   { id: 'ALY00065', file: 'aly00065-denim-trousers-skirts-subcategory-thumb.webp', sha256: '564dda0671727029163679ccd08514b5f912fe45eb1ab564e666b4447933596b' },
@@ -69,6 +69,11 @@ export const FASHION_REVIEW_ART: FashionReviewArt[] = [
   { id: 'ALY00094', file: 'aly00094-fashion-jewellery-curated-sets-subcategory-thumb.webp', sha256: '4e73998423005486c3e89dba80e71833c15bee1c596632f5f5a207108a1c9716' },
   { id: 'ALY00095', file: 'aly00095-watches-wristwear-subcategory-thumb.webp', sha256: '77ac9780b6b83fe80f461780d5794c87816dee4f5501f2d56a8e9302b0bf4690' },
   { id: 'ALY00096', file: 'aly00096-smart-jewellery-subcategory-thumb.webp', sha256: 'd145bcc0b69558e5fa935957e4b80139e023f3c2828d0f7579936f332e859170' },
+  // GATES RETIRED (owner delivery): ALY00089 and ALY00097 were held back from
+  // the first package while the owner decided. Both nodes now ship their own
+  // art in `fashion/`, so they are part of the accepted set like every other.
+  { id: 'ALY00089', file: 'aly00089-crossbody-bags-backpacks-subcategory-thumb.webp', sha256: '7ed4375dadc855893dd92e85f1a38301bcc6cf20c8dc53d88cbbe094f140de42' },
+  { id: 'ALY00097', file: 'aly00097-accessories-eyewear-category-card.webp', sha256: 'd122fbefa3b6e9e845d01e36796c0a0178eae3dce3a863d4c8a8c39333401dad' },
   { id: 'ALY00098', file: 'aly00098-belts-scarves-hats-subcategory-thumb.webp', sha256: '6e10a7bb8f970a082a40b4db69c2482a7b8733ac86ea86492e3b3d90604ae693' },
   { id: 'ALY00099', file: 'aly00099-sunglasses-optical-frames-subcategory-thumb.webp', sha256: 'b88f041968e21fe41ece36937f340f046830f94fae4265ffc4a7d28b670ac00f' },
   { id: 'ALY00100', file: 'aly00100-hair-accessories-subcategory-thumb.webp', sha256: '3fc66b109683d2e495d77883ecc495390765763570d7852081ef15e8fec71d00' },

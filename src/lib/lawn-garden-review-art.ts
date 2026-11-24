@@ -22,7 +22,7 @@ export interface LawnGardenReviewArt {
 }
 
 export const LAWN_GARDEN_REVIEW_ART: LawnGardenReviewArt[] = [
-  { id: 'ALY00346', file: 'aly00346-lawn-garden-department-banner.webp', sha256: '3313d5867216fffd093cefd789b2a940ecf16dc2070d57608174b6e5633b2f86' },
+  { id: 'ALY00346', file: 'aly00346-lawn-garden-department-banner.webp', sha256: '43741a1ceebec5230e5ba97f82df19af869ce766864a4c4908732411f4bc7582' },
   { id: 'ALY00347', file: 'aly00347-growing-plant-care-category-card.webp', sha256: '91878b624999957814ed78d3ca5629d56bd0df4504cacc3754b5d87b4b5b7362' },
   { id: 'ALY00348', file: 'aly00348-plants-seeds-bulbs-subcategory-thumb.webp', sha256: '82c2adf7045652a1129f941cb0d9c234c154b8fce690b391b2626831b75a7f68' },
   { id: 'ALY00349', file: 'aly00349-soil-compost-plant-nutrition-subcategory-thumb.webp', sha256: 'f8a696be0cf5ccc818ceb890cf70e99bf748648084ede5511b0d38073aa9fdb3' },

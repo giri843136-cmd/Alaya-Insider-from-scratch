@@ -22,7 +22,7 @@ export interface CollectiblesReviewArt {
 }
 
 export const COLLECTIBLES_REVIEW_ART: CollectiblesReviewArt[] = [
-  { id: 'ALY00400', file: 'aly00400-collectibles-art-handmade-department-banner.webp', sha256: '3f8aeb4333bd24c569bd72d13a02ee8d6aff8ef8ab3c2fa22fe0dfc513aed5b3' },
+  { id: 'ALY00400', file: 'aly00400-collectibles-art-handmade-department-banner.webp', sha256: '9c12e4718d35a87d84710d902089405f3c27ea3eeef69d06ab4814666f73c04a' },
   { id: 'ALY00401', file: 'aly00401-original-art-prints-category-card.webp', sha256: '7fb6553eb709090ce6c7e5889455a2f03910284d1fd4b928d070064206daffdd' },
   { id: 'ALY00402', file: 'aly00402-original-paintings-works-on-paper-subcategory-thumb.webp', sha256: '332f5acddc47320df3180428223cd31823fbe5e73782438fcfa98726c69d6272' },
   { id: 'ALY00403', file: 'aly00403-art-prints-photography-subcategory-thumb.webp', sha256: 'fedcc3e674e6209d1c01ba222f137c1a54f47040c115f6deb9683e3274055a55' },

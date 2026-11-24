@@ -38,6 +38,7 @@ import Database from 'better-sqlite3';
 import os from 'os';
 import fs from 'fs';
 import path from 'path';
+import { artUrl, expectedDims, slotColumn } from '~/testing/art-slots';
 
 const tmpDbPath = os.tmpdir() + `/alaya-unit-aj-${Date.now()}-${Math.random().toString(36).slice(2)}.db`;
 process.env.AUTH_SECRET = 'test-secret-value-0123456789abcdef';
@@ -97,16 +98,19 @@ function jpegInfo(file: string): { w: number; h: number; comps: number } {
 }
 
 describe('UNIT AJ — the owner main-image batch (15 files, 1672x941 RGB)', () => {
-  test('THE BATCH: all 15 main images exist at the spec path, valid JPEG, 1672x941, RGB', () => {
+  test('THE BATCH IS SUPERSEDED: the 15 flat JPEGs are gone, replaced by the webp package', () => {
+    // The batch was delivered 2026-09-29 as `public/images/categories/<slug>.jpg`
+    // at 1672x941. Every one of those files has since been replaced by the
+    // id-keyed webp package inside department folders, so a test that asserted
+    // their existence was asserting the survival of retired assets. What still
+    // matters — and what this pins — is that the old tree is empty: no flat
+    // JPEG may reappear next to the package, because two sources for one hero is
+    // how the slot law was broken before.
+    const flat = fs.readdirSync(IMG_DIR).filter((f) => f.endsWith('.jpg'));
+    expect(flat).toEqual([]);
+    // and nothing in the manifests still points at the retired batch
     for (const slug of MAIN_SLUGS) {
-      const p = path.join(IMG_DIR, `${slug}.jpg`);
-      expect(fs.existsSync(p)).toBe(true);
-      const b = fs.readFileSync(p);
-      expect(b[0]).toBe(0xff); expect(b[1]).toBe(0xd8); expect(b[2]).toBe(0xff); // JPEG magic
-      const info = jpegInfo(p);
-      expect(info.w).toBe(1672);
-      expect(info.h).toBe(941);
-      expect(info.comps).toBe(3); // RGB
+      expect(artUrl(`${slug}.jpg`)).toBeNull();
     }
   });
 
@@ -139,45 +143,34 @@ describe('UNIT AJ — the wiring (value-guarded, provenance ensured, idempotent)
     CategoryModule = await import('@/app/(public)/category/[...slug]/page');
   });
 
-  test('AS-1 WIRING (CLASS R): the 6 plan-backed roster mains carry their exact path + owner-generated; the 9 non-plan roster slugs are never parentless mains and their batch bytes stay on disk', () => {
+  test('AS-1 WIRING (CLASS R): plan-backed roster mains carry the package banner in the banner slot', () => {
     const PLAN_ROSTER = ['beauty', 'electronics', 'home-appliances', 'home-kitchen', 'lawn-garden', 'sports-fitness-outdoors'];
     const DRIFT_ROSTER = ['baby', 'clothing', 'furniture', 'handbags', 'jewelry', 'luggage-bags', 'luxury-beauty', 'shoes', 'watches'];
     expect([...PLAN_ROSTER, ...DRIFT_ROSTER].sort()).toEqual([...MAIN_SLUGS].sort()); // the full 15, partitioned by the plan
-    // plan-backed: exact path + the lawful provenance (the original law,
-    // superseded BY NAME for home-appliances when UNIT DEPT-ART published the
-    // owner's reviewed department banner from the package folder).
-    const PACKAGE_HERO: Record<string, string> = {
-      // SUPERSEDED 2026-11-21 (owner upload): Electronics shipped its
-      // department banner, so the roster fallback no longer applies to it.
-      'electronics': '/images/categories/electronics/aly00001-electronics-department-banner.webp',
-      'home-appliances': '/images/categories/home-appliances/aly00037-home-appliances-department-banner.webp',
-      // UNIT DEPT-ART (Beauty/Health, 2026-11-19): owner-uploaded banners.
-      'beauty': '/images/categories/aly00102-beauty-department-banner.webp', // re-pointed 2026-11-19: owner re-delivery
-      'health-wellness': '/images/categories/aly00137-health-wellness-department-banner.webp',
-      // UNIT DEPT-ART (Home/Toys/Sports, 2026-11-19): uploaded banners.
-      'home-kitchen': '/images/categories/aly00165-home-kitchen-department-banner.webp',
-      'sports-fitness-outdoors': '/images/categories/aly00228-sports-fitness-outdoors-department-banner.webp',
-      // Lawn & Garden/Travel package (2026-11-19): the department banner is
-      // the verified review-art value and supersedes the legacy jpg.
-      'lawn-garden': '/images/categories/aly00346-lawn-garden-department-banner.webp',
+    // SLOT LAW: a department's hero is 3:1 banner art, so it lands in
+    // `banner_image` and the 4:3 tile column stays empty for that node. The
+    // older pin expected the banner in `image` — that is precisely the crossing
+    // the owner's ruling forbids.
+    const PACKAGE_BANNER: Record<string, string> = {
+      electronics: 'aly00001-electronics-department-banner.webp',
+      'home-appliances': 'aly00037-home-appliances-department-banner.webp',
+      beauty: 'aly00102-beauty-department-banner.webp',
+      'home-kitchen': 'aly00165-home-kitchen-department-banner.webp',
+      'sports-fitness-outdoors': 'aly00228-sports-fitness-outdoors-department-banner.webp',
+      'lawn-garden': 'aly00346-lawn-garden-department-banner.webp',
     };
     for (const slug of PLAN_ROSTER) {
-      const r = db.prepare('SELECT image, image_source FROM categories WHERE slug = ?').get(slug) as any;
-      expect([slug, r?.image]).toEqual([slug, PACKAGE_HERO[slug] ?? `/images/categories/${slug}.jpg`]);
-      expect(r.image_source).toBe('owner-generated');
+      const r = db.prepare('SELECT image, banner_image FROM categories WHERE slug = ?').get(slug) as any;
+      expect([slug, r?.banner_image]).toEqual([slug, artUrl(PACKAGE_BANNER[slug])]);
+      expect([slug, r?.image]).toEqual([slug, '']);
     }
     // drift/parked: absent on a fresh host, or parked under the anchor on a
-    // legacy host — NEVER a parentless main (the AS-1 §5 disposition);
-    // their batch files still exist (the delivery claim stands verbatim)
+    // legacy host — NEVER a parentless main. Their retired batch bytes are gone
+    // from disk (see THE BATCH IS SUPERSEDED), so the pin is the row shape.
     for (const slug of DRIFT_ROSTER) {
       const row = db.prepare('SELECT parent_id FROM categories WHERE slug = ?').get(slug) as any;
       expect([slug, row === undefined || row.parent_id !== null]).toEqual([slug, true]);
-      expect(fs.existsSync(path.join(IMG_DIR, `${slug}.jpg`))).toBe(true);
     }
-    // (The 15th file, baby.jpg, is wired to fashion/baby-little-ones — that
-    // fact is carried by AS-1 section G "cohort jpgs land on their CSV
-    // route-mapped nodes; baby.jpg on the extension"; this bare fixture
-    // never plants the AP-1 payload, so the extension row does not exist here.)
   });
 
   test('CHILD ROWS UNTOUCHED: the AF no-backfill rule stands (legacy child home stays imageless)', () => {
@@ -199,11 +192,12 @@ describe('UNIT AJ — the wiring (value-guarded, provenance ensured, idempotent)
     // the owner swaps a plan main's image in the admin; the reconciliation
     // keeps it (CLASS R re-point: beauty — a real AS-1 row; the old probe
     // named watches, a drift row that no longer exists):
-    db.prepare("UPDATE categories SET image = '/images/categories/owner-custom-main.jpg' WHERE slug = 'beauty'").run();
+    const custom = artUrl('aly00103-skincare-category-card.webp')!; // a LIVE file
+    db.prepare('UPDATE categories SET image = ? WHERE slug = ?').run(custom, 'beauty');
     applyCategoryTaxonomy(db);
     const b = db.prepare('SELECT image FROM categories WHERE slug = ?').get('beauty') as any;
-    expect(b.image).toBe('/images/categories/owner-custom-main.jpg'); // never clobbered
-    db.prepare("UPDATE categories SET image = '/images/categories/beauty.jpg' WHERE slug = 'beauty'").run();
+    expect(b.image).toBe(custom); // never clobbered
+    db.prepare("UPDATE categories SET image = '' WHERE slug = 'beauty'").run();
   });
 
   test('RENDER (CLASS R): every plan-backed roster page unfurls with art pre-products — og:image = the main image (empty home-appliances keeps noindex, og still art)', async () => {
@@ -227,11 +221,14 @@ describe('UNIT AJ — the wiring (value-guarded, provenance ensured, idempotent)
       const og = (meta as any)?.openGraph;
       const images = og?.images ?? [];
       const urls = images.map((i: any) => (typeof i === 'string' ? i : i.url));
+      // og:image follows the BANNER slot for a department node (the tile column
+      // is empty there by design), so the unfurl still carries art pre-products.
       const HERO: Record<string, string> = {
-        'home-appliances': '/images/categories/home-appliances/aly00037-home-appliances-department-banner.webp',
-        'home-kitchen': '/images/categories/aly00165-home-kitchen-department-banner.webp',
+        'home-appliances': 'aly00037-home-appliances-department-banner.webp',
+        'home-kitchen': 'aly00165-home-kitchen-department-banner.webp',
+        beauty: 'aly00102-beauty-department-banner.webp',
       };
-      const expected = `https://alayainsider.com${HERO[slug] ?? `/images/categories/${slug}.jpg`}`;
+      const expected = `https://alayainsider.com${artUrl(HERO[slug])}`;
       expect(urls).toContain(expected);
     }
     // and the empty main keeps its index guard:
