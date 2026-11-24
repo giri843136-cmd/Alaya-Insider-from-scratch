@@ -42,22 +42,22 @@ those numbers may not travel into the catalogue.
 | Department | Rows | Status |
 |---|---|---|
 | Electronics & Computing | 32 | done for this pass |
+| Automotive & Mobility | 6 | started |
 | Luggage & Travel | 5 | started |
 | Fashion & Apparel | 5 | started |
 | Beauty & Personal Care | 5 | started |
+| Home, Furniture & Kitchen | 6 | started |
 | Toys & Games | 3 | started |
 | Health & Wellness | 2 | started |
 | Appliances & Climate | 2 | started |
-| Home, Furniture & Kitchen | 2 | started |
 | Sports & Outdoors | 1 | started |
-| **Automotive & Mobility** | 0 | not started |
-| **Arts, Crafts & Sewing** | 0 | not started |
-| **Tools, Home Improvement & Industrial** | 0 | not started |
-| **Garden, Patio & Outdoor Living** | 0 | not started |
+| Arts, Crafts & Sewing | 1 | started |
+| Tools, Home Improvement & Industrial | 2 | started |
+| **Garden, Patio & Outdoor Living** | 0 | nothing passed the filter |
 | **Collectibles, Art & Handmade** | 0 | not started |
 | **Party, Seasonal & Gifts** | 0 | not started |
 
-**57 rows, 9 of 15 departments.** Everything below is
+**70 rows, 12 of 15 departments.** Everything below is
 about why, and what changes it.
 
 ## Files
@@ -68,6 +68,7 @@ about why, and what changes it.
 | `publish/beauty-home-batch-02.csv` | 8 rows — parses with **0 row errors** |
 | `publish/fashion-toys-batch-03.csv` | 8 rows — parses with **0 row errors** |
 | `publish/mixed-batch-04.csv` | 9 rows — parses with **0 row errors** |
+| `publish/tools-auto-batch-05.csv` | 13 rows — parses with **0 row errors** |
 | `*-batch-*.md` | The same data as readable tables with clickable amazon.in links |
 | `internal/verification.csv` | ASIN → rating, review count, price, capture date. Evidence for the filter, never imported |
 | `internal/image-sources.csv` | CDN links for a human to look at. Not an upload list |

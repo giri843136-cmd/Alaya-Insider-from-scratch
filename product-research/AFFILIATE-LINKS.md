@@ -2,7 +2,7 @@
 
 Tags: **amazon.in → `alayainsider-21`**, **amazon.com → `alayainsider-20`** — the same tags the site uses at render time.
 
-`direct` = the .com ASIN was opened and confirmed to be the same product. `search` = no .com listing verified, so the link is a tagged search for that model; it still carries your tag.
+`direct` = the .com ASIN was opened and confirmed as the same product. `search` = no .com listing verified, so a tagged search for that model; it still carries your tag.
 
 ## beauty-home-batch-02.csv — 8 products
 
@@ -81,5 +81,23 @@ Tags: **amazon.in → `alayainsider-21`**, **amazon.com → `alayainsider-20`** 
 | 8 | LifeKrafts magnetic door insect screen (200x100cm) | [open](https://www.amazon.in/dp/B07YWZMJFP?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=LifeKrafts+magnetic+door+insect+screen&tag=alayainsider-20) |
 | 9 | Colgate Total Advanced Health toothpaste, 300g twin pack | [open](https://www.amazon.in/dp/B0D12F6VPN?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Colgate+Total+Advanced+Health+toothpaste%2C+300g+twin+pack&tag=alayainsider-20) |
 
+## tools-auto-batch-05.csv — 13 products
 
-**57 rows.**
+| # | Product | amazon.in | amazon.com |
+|---|---|---|---|
+| 1 | ShineXPro microfiber cloth roll, 20 pieces | [open](https://www.amazon.in/dp/B0FS1VB862?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=ShineXPro+microfiber+cloth+roll%2C+20+pieces&tag=alayainsider-20) |
+| 2 | Zulaxy adhesive wall hooks, 10 pack (no drilling) | [open](https://www.amazon.in/dp/B0CCM8L54V?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Zulaxy+adhesive+wall+hooks%2C+10+pack&tag=alayainsider-20) |
+| 3 | Scotch-Brite scrub sponge, pack of 3 | [open](https://www.amazon.in/dp/B0BZ3Z5D56?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Scotch-Brite+scrub+sponge%2C+pack+of+3&tag=alayainsider-20) |
+| 4 | Kleenest magic eraser sponges, pack of 4 | [open](https://www.amazon.in/dp/B0FP4S4JX2?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Kleenest+magic+eraser+sponges%2C+pack+of+4&tag=alayainsider-20) |
+| 5 | Stanley 5m measuring tape (STHT36127-812) | [open](https://www.amazon.in/dp/B07BLZ8SHK?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Stanley+5m+measuring+tape&tag=alayainsider-20) |
+| 6 | Duracell LED torch, 12000 lux (3 AA included) | [open](https://www.amazon.in/dp/B0CNLTF152?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Duracell+LED+torch%2C+12000+lux&tag=alayainsider-20) |
+| 7 | Themisto 20W mini hot glue gun with 10 sticks | [open](https://www.amazon.in/dp/B0CK2DD4RN?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Themisto+20W+mini+hot+glue+gun+with+10+sticks&tag=alayainsider-20) |
+| 8 | SOFTSPUN microfiber cloths, 4 pack (340 GSM) | [open](https://www.amazon.in/dp/B077BFH786?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=SOFTSPUN+microfiber+cloths%2C+4+pack&tag=alayainsider-20) |
+| 9 | Jopasu car duster (paraffin wax treated) | [open](https://www.amazon.in/dp/B00RJQ8XHU?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Jopasu+car+duster&tag=alayainsider-20) |
+| 10 | ShineXPro car duster with long handle | [open](https://www.amazon.in/dp/B0FR94CZKJ?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=ShineXPro+car+duster+with+long+handle&tag=alayainsider-20) |
+| 11 | Godrej aer O hanging car air freshener, 3 pack | [open](https://www.amazon.in/dp/B0CXDQWYQP?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Godrej+aer+O+hanging+car+air+freshener%2C+3+pack&tag=alayainsider-20) |
+| 12 | Motul chain lube and cleaner combo (150ml each) | [open](https://www.amazon.in/dp/B01ESPB2WM?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Motul+chain+lube+and+cleaner+combo&tag=alayainsider-20) |
+| 13 | WD-40 multipurpose spray, 170g | [open](https://www.amazon.in/dp/B07MDKM7DZ?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=WD-40+multipurpose+spray%2C+170g&tag=alayainsider-20) |
+
+
+**70 rows.**
