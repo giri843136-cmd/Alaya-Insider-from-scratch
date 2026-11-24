@@ -342,7 +342,20 @@ export function applyCategoryTaxonomy(db: any): void {
     LAWN_GARDEN_REVIEW_ART, TRAVEL_REVIEW_ART, ARTS_CRAFTS_SEWING_REVIEW_ART,
     TOOLS_HOME_IMPROVEMENT_INDUSTRIAL_REVIEW_ART,
   ]) {
-    for (const a of set as { id: string; sha256: string }[]) manifestDigest.set(a.id, a.sha256);
+    for (const a of set as { id: string; file: string; sha256: string }[]) {
+      // KEYED BY ID **AND SLOT**. A node ships several files — a 3:1 banner, a
+      // 4:3 card, sometimes a phone crop — while a manifest pins one of them.
+      // Keyed by id alone, the banner of a node whose card is pinned was
+      // compared against the card's hash and held as "bytes differ", which
+      // silently cost 429 subcategory banners on a fresh boot. The slot is
+      // part of the identity, so it is part of the key.
+      const slot = a.file.endsWith('-department-banner.webp') || a.file.endsWith('-banner.webp')
+        ? 'banner'
+        : a.file.endsWith('-banner-phone.webp')
+          ? 'banner-phone'
+          : 'card';
+      manifestDigest.set(`${a.id}|${slot}`, a.sha256);
+    }
   }
 
   // ── 7. AM record/retire (value-guarded; RECORD skips plan nodes) ───────
@@ -494,7 +507,7 @@ export function applyCategoryTaxonomy(db: any): void {
       // Bytes before records: the registry says what the owner delivered. A
       // file that no longer matches it is held and reported — never wired — so
       // a re-encode or a swapped file cannot ride into the catalogue silently.
-      const pinnedDigest = manifestDigest.get(n.id);
+      const pinnedDigest = manifestDigest.get(`${n.id}|${slot}`);
       if (pinnedDigest) {
         let digest = '';
         try {
