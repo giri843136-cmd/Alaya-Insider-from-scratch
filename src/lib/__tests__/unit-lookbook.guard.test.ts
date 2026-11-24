@@ -143,3 +143,39 @@ describe('editorial voice — one display face across the storefront', () => {
     expect(home).toContain('font-display text-[clamp(1.4rem');
   });
 });
+
+describe('one voice — the page-title token', () => {
+  const css = read('src/app/globals.css');
+  const h1 = css.slice(css.indexOf('.shop-h1 {'), css.indexOf('.shop-h1 {') + 400);
+
+  it('every page title that already used .shop-h1 now inherits the display face', () => {
+    expect(h1).toContain('font-family: var(--font-display)');
+    expect(h1).toContain('font-weight: 600');
+    // and it is still one token, not 12 per-page overrides
+    expect((read('src/app/globals.css').match(/\.shop-h1\s*\{/g) || []).length).toBe(1);
+  });
+
+  it('the article title is set at magazine scale in the same face', () => {
+    const page = read('src/app/(public)/journal/[slug]/page.tsx');
+    expect(page).toContain('font-display text-[clamp(1.85rem');
+    expect(page).toContain('section-eyebrow');
+  });
+
+  it('the article body is a reading surface: lead paragraph, blockquote, hairline', () => {
+    expect(css).toContain('.article-content > p:first-of-type');
+    expect(css).toContain('.article-content blockquote');
+    expect(css).toContain('.article-content hr');
+    expect(css).toContain('text-wrap: pretty');
+  });
+
+  it('the brand page opens like the collection page', () => {
+    const page = read('src/app/(public)/brand/[slug]/page.tsx');
+    expect(page).toContain('The brand');
+    expect(page).toContain('font-display text-[clamp(1.75rem');
+  });
+
+  it('the filter rail speaks the same eyebrow language', () => {
+    const controls = read('src/app/(public)/products/ProductsControls.tsx');
+    expect(controls).toContain('uppercase tracking-[0.16em] text-warm">Refine');
+  });
+});

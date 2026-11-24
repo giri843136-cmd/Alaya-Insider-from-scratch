@@ -169,12 +169,21 @@ body {
 /* Commerce page heading — the catalog's own h1. The editorial display face
    is reserved for reading surfaces; a store's listing pages are set in the
    same tight sans as their cards. */
+/* 2026-11-24 — ONE VOICE FOR EVERY PAGE TITLE.
+   `.shop-h1` was the storefront's h1 token: bold, sans, 2.1rem. That put a
+   listing voice on index pages while the collection plates, the product name
+   and the journal had moved to the display serif — so the same site read in two
+   accents depending on which page you landed on. This single token now carries
+   the editorial face, and every page that already used it (products, categories,
+   category, collections, comparisons, journal, saved, brands, about, contact)
+   inherits the change at once: no markup edits, no per-page drift. */
 .shop-h1 {
-  font-size: clamp(1.6rem, 1.05vw + 1.2rem, 2.1rem);
-  font-weight: 700;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
-  color: #0f1111;
+  font-family: var(--font-display), 'Fraunces', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  font-size: clamp(1.75rem, 1.15vw + 1.25rem, 2.35rem);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  color: var(--accent);
   text-wrap: balance;
 }
 
@@ -707,13 +716,61 @@ body {
 /* ============================================
    Article content typography
    ============================================ */
-.article-content h2 { font-size: 1.375rem; font-weight: 600; margin-top: 2.5rem; margin-bottom: 0.75rem; color: var(--text); letter-spacing: -0.01em; }
-.article-content h3 { font-size: 1.125rem; font-weight: 600; margin-top: 2rem; margin-bottom: 0.625rem; }
-.article-content p { margin-bottom: 1.25rem; line-height: 1.85; color: #374151; font-size: 0.9375rem; }
-.article-content ul, .article-content ol { margin-bottom: 1.25rem; padding-left: 1.5rem; }
-.article-content li { margin-bottom: 0.375rem; line-height: 1.75; font-size: 0.9375rem; }
+/* THE READING SURFACE (2026-11-24).
+   These articles are meant to be read on a phone, so the body gets what a
+   magazine gives it: a display-serif heading scale, a slightly larger lead
+   paragraph, real blockquotes, and a hairline between sections. Type and colour
+   only — nothing here costs a byte of JavaScript. */
+.article-content {
+  color: #3b3a49;
+  font-size: 1rem;
+  line-height: 1.78;
+  text-wrap: pretty;
+}
+.article-content h2 {
+  font-family: var(--font-display), 'Fraunces', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  font-size: clamp(1.35rem, 0.5vw + 1.2rem, 1.6rem);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  margin-top: 2.75rem;
+  margin-bottom: 0.75rem;
+  color: var(--accent);
+}
+.article-content h3 {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin-top: 2rem;
+  margin-bottom: 0.5rem;
+  color: var(--accent);
+}
+.article-content p { margin-bottom: 1.3rem; }
+/* The opening paragraph sets the pace of the whole piece. */
+.article-content > p:first-of-type {
+  font-size: 1.0625rem;
+  line-height: 1.72;
+  color: var(--ink);
+}
+.article-content ul,
+.article-content ol { margin-bottom: 1.3rem; padding-left: 1.35rem; }
+.article-content li { margin-bottom: 0.4rem; }
+.article-content li::marker { color: var(--warm); }
 .article-content a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .article-content a:hover { text-decoration-thickness: 2px; }
+.article-content blockquote {
+  margin: 1.75rem 0;
+  padding: 0.25rem 0 0.25rem 1.25rem;
+  border-left: 2px solid var(--sage, #7d8f7a);
+  font-family: var(--font-display), 'Fraunces', Georgia, serif;
+  font-size: 1.125rem;
+  line-height: 1.55;
+  color: var(--accent);
+}
+.article-content blockquote p { margin-bottom: 0.5rem; font-size: inherit; color: inherit; }
+.article-content img { border-radius: 14px; margin: 1.75rem 0; }
+.article-content hr { border: 0; border-top: 1px solid var(--line); margin: 2.5rem 0; }
+.article-content strong { color: var(--accent); font-weight: 600; }
 
 /* ============================================
    Scrollbar
