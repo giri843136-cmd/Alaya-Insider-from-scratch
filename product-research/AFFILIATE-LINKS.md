@@ -1,12 +1,12 @@
 # Affiliate links — every product, both marketplaces
 
-Tags: **amazon.in → `alayainsider-21`**, **amazon.com → `alayainsider-20`** — the same tags the site uses at render time (`src/lib/amazon-link-fixes.ts`).
+Tags: **amazon.in → `alayainsider-21`**, **amazon.com → `alayainsider-20`** — the same tags the site uses at render time.
 
-`com_link_type = direct` means the .com ASIN was opened and confirmed to be the same product. `search` means no .com listing was verified, so the link is a tagged search for that exact model — it still carries your tag, so a click and a sale still earn commission.
+`direct` = the .com ASIN was opened and confirmed to be the same product. `search` = no .com listing verified, so the link is a tagged search for that model; it still carries your tag.
 
-## beauty-home-batch-02.csv
+## beauty-home-batch-02.csv — 8 products
 
-| # | Product | amazon.in (tag 21) | amazon.com (tag 20) |
+| # | Product | amazon.in | amazon.com |
 |---|---|---|---|
 | 1 | Cetaphil Gentle Skin Hydrating Face Wash 118ml | [open](https://www.amazon.in/dp/B01CCGW4OE?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Cetaphil+Gentle+Skin+Hydrating+Face+Wash+118ml&tag=alayainsider-20) |
 | 2 | Simple Kind to Skin Refreshing Facial Wash 100ml | [open](https://www.amazon.in/dp/B0CKF48RRR?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Simple+Kind+to+Skin+Refreshing+Facial+Wash+100ml&tag=alayainsider-20) |
@@ -17,9 +17,9 @@ Tags: **amazon.in → `alayainsider-21`**, **amazon.com → `alayainsider-20`** 
 | 7 | Milton Rapid Electric Kettle 1.8L (1500W, stainless steel) | [open](https://www.amazon.in/dp/B0F54GKQ38?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Milton+Rapid+Electric+Kettle+1.8L&tag=alayainsider-20) |
 | 8 | Pigeon Amaze Plus Electric Kettle 1.5L (1300W) | [open](https://www.amazon.in/dp/B07WMS7TWB?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Pigeon+Amaze+Plus+Electric+Kettle+1.5L&tag=alayainsider-20) |
 
-## electronics-batch-01.csv
+## electronics-batch-01.csv — 32 products
 
-| # | Product | amazon.in (tag 21) | amazon.com (tag 20) |
+| # | Product | amazon.in | amazon.com |
 |---|---|---|---|
 | 1 | Portronics Conch Theta C in-ear wired earphones (USB-C, in-line mic) | [open](https://www.amazon.in/dp/B0DDHM6D3L?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Portronics+Conch+Theta+C+in-ear+wired+earphones&tag=alayainsider-20) |
 | 2 | OnePlus Nord Buds 3r true wireless earbuds (Ash Black) | [open](https://www.amazon.in/dp/B0FMDL81GS?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=OnePlus+Nord+Buds+3r+true+wireless+earbuds&tag=alayainsider-20) |
@@ -54,9 +54,9 @@ Tags: **amazon.in → `alayainsider-21`**, **amazon.com → `alayainsider-20`** 
 | 31 | Dyazo aluminium laptop stand (six angles, foldable) | [open](https://www.amazon.in/dp/B08LHTJTBB?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Dyazo+aluminium+laptop+stand&tag=alayainsider-20) |
 | 32 | Ant Esports Prism mouse pad (260x210mm, stitched edges) | [open](https://www.amazon.in/dp/B0DSHZLRQB?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Ant+Esports+Prism+mouse+pad&tag=alayainsider-20) |
 
-## fashion-toys-batch-03.csv
+## fashion-toys-batch-03.csv — 8 products
 
-| # | Product | amazon.in (tag 21) | amazon.com (tag 20) |
+| # | Product | amazon.in | amazon.com |
 |---|---|---|---|
 | 1 | Jockey 1406 women's cotton hipster (pack of 3) | [open](https://www.amazon.in/dp/B010FMJKFS?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Jockey+1406+women%27s+cotton+hipster&tag=alayainsider-20) |
 | 2 | Alan Jones Clothing women's zipper hooded sweatshirt (Wine) | [open](https://www.amazon.in/dp/B07V4VX8KN?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Alan+Jones+Clothing+women%27s+zipper+hooded+sweatshirt&tag=alayainsider-20) |
@@ -67,5 +67,19 @@ Tags: **amazon.in → `alayainsider-21`**, **amazon.com → `alayainsider-20`** 
 | 7 | Babique ball rattle soft toy (10cm) | [open](https://www.amazon.in/dp/B08PVYDSX1?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Babique+ball+rattle+soft+toy&tag=alayainsider-20) |
 | 8 | Storio 7-piece baby rattle set with teethers | [open](https://www.amazon.in/dp/B0CBV1WDM1?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Storio+7-piece+baby+rattle+set+with+teethers&tag=alayainsider-20) |
 
+## mixed-batch-04.csv — 9 products
 
-**48 rows, every one with two tagged links.**
+| # | Product | amazon.in | amazon.com |
+|---|---|---|---|
+| 1 | Slovic pull-up bar for home (62–100cm, 100kg) | [open](https://www.amazon.in/dp/B0B6NSDR2H?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Slovic+pull-up+bar+for+home&tag=alayainsider-20) |
+| 2 | Safari Pentagon Pro 55cm cabin trolley (8 wheels, polypropylene) | [open](https://www.amazon.in/dp/B097GSSCLC?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Safari+Pentagon+Pro+55cm+cabin+trolley&tag=alayainsider-20) |
+| 3 | Safari Cabin Genius Alley 55cm trolley (4 spinner wheels) | [open](https://www.amazon.in/dp/B0F67K269V?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Safari+Cabin+Genius+Alley+55cm+trolley&tag=alayainsider-20) |
+| 4 | Aristocrat Comet medium 8-wheel trolley (polycarbonate) | [open](https://www.amazon.in/dp/B0FC6R2RLX?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Aristocrat+Comet+medium+8-wheel+trolley&tag=alayainsider-20) |
+| 5 | Boldfit shoe bags, 6-pack (travel and gym) | [open](https://www.amazon.in/dp/B0BK1457X3?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Boldfit+shoe+bags%2C+6-pack&tag=alayainsider-20) |
+| 6 | Lyrovo 7-piece travel packing cubes set | [open](https://www.amazon.in/dp/B0F8B8Z1RL?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Lyrovo+7-piece+travel+packing+cubes+set&tag=alayainsider-20) |
+| 7 | Classic king-size mosquito net (30 GSM, pop-up) | [open](https://www.amazon.in/dp/B00JD8EA1U?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Classic+king-size+mosquito+net&tag=alayainsider-20) |
+| 8 | LifeKrafts magnetic door insect screen (200x100cm) | [open](https://www.amazon.in/dp/B07YWZMJFP?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=LifeKrafts+magnetic+door+insect+screen&tag=alayainsider-20) |
+| 9 | Colgate Total Advanced Health toothpaste, 300g twin pack | [open](https://www.amazon.in/dp/B0D12F6VPN?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Colgate+Total+Advanced+Health+toothpaste%2C+300g+twin+pack&tag=alayainsider-20) |
+
+
+**57 rows.**
