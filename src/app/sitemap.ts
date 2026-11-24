@@ -36,7 +36,11 @@ export default function sitemap(): MetadataRoute.Sitemap {
   ];
 
   // Products
-  const products = db.prepare("SELECT slug, updated_at FROM products WHERE status = 'published' AND deleted_at IS NULL").all() as any[];
+  // Nameless rows are not shoppable (their page answers 404), so they must not
+  // be advertised to crawlers — a sitemap entry that 404s is a soft-404 signal.
+  const products = db.prepare(
+    "SELECT slug, updated_at FROM products WHERE status = 'published' AND deleted_at IS NULL AND TRIM(COALESCE(name, '')) != ''"
+  ).all() as any[];
   products.forEach(p => {
     entries.push({
       url: `${baseUrl}/product/${p.slug}`,

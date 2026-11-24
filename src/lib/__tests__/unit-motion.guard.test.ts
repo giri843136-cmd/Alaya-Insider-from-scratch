@@ -123,7 +123,7 @@ describe('motion — wired page families', () => {
       // the collection plate carries the marker, so the index page itself has none
       'src/components/public/CollectionCard.tsx',
       'src/app/(public)/brands/page.tsx',
-      'src/app/(public)/journal/page.tsx',
+      'src/app/(public)/journal/(index)/page.tsx',
       'src/app/(public)/journal/[slug]/page.tsx',
       'src/app/(public)/compare/page.tsx',
       'src/app/(public)/compare/[slug]/page.tsx',

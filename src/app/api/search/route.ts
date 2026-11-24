@@ -7,17 +7,23 @@ import { resolveVisitorStore } from '@/lib/geo';
 import { publicProducts } from '@/lib/public-product';
 import { stripTitleClaims, stripExcerptClaims, hasArticleTestBasis, hasComparativeBasis, yearTitleIsRefreshed } from '@/lib/seo';
 import { rankByFuzzy, suggestTerm, foldWords } from '@/lib/fuzzy-match';
+import { normalizeSearchInput } from '@/lib/search-input';
 
 export async function GET(req: NextRequest) {
   ensureDbReady();
   const url = new URL(req.url);
-  const q = url.searchParams.get('q') || '';
+  // One normalization door (see src/lib/search-input.ts): trims the spaces a
+  // phone keyboard or a paste adds, collapses runs, drops control characters
+  // and caps the length. The visitor's spelling is never rewritten here.
+  const q = normalizeSearchInput(url.searchParams.get('q')).query;
   // JOB A (owner, 2026-11-20): the search-scope dropdown names a department
   // slug; the filter must cover that department's WHOLE subtree, so it walks
   // categories.parent_id recursively rather than matching one id.
   const dept = (url.searchParams.get('dept') || '').trim();
-  if (!q || q.length < 2) {
-    return NextResponse.json({ products: [], articles: [], categories: [] });
+  if (q.length < 2) {
+    // Same shape as a real response: the client can render the "type at least
+    // two characters" state without guessing which fields exist.
+    return NextResponse.json({ products: [], articles: [], categories: [], fuzzy: false, suggestion: null });
   }
 
   const db = getDb();

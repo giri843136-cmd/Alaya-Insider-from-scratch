@@ -28,6 +28,12 @@ async function getProduct(slug: string) {
     WHERE p.slug = ? AND p.status = 'published' AND p.deleted_at IS NULL`).get(slug) as any;
   if (!product) return null;
 
+  // A row with no name is not a product a customer can shop: the page would
+  // render an empty <h1> and a breadcrumb ending in a slash (measured on a
+  // deliberately bare row during the 2026-11-19 audit). Treat it as absent —
+  // a real 404 is honest, an empty page is not.
+  if (!String(product.name || '').trim()) return null;
+
   // Safely parse JSON fields — handles double-stringified data
   const safeParse = (val: any, fallback: any = []) => {
     if (Array.isArray(val)) return val;

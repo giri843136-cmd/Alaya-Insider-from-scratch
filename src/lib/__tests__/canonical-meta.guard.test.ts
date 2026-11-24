@@ -118,8 +118,8 @@ describe('TASK 7: every indexable public page self-canonicalizes', () => {
       ['products/page', '/products'],
       ['categories/page', '/categories'],
       ['brands/page', '/brands'],
-      ['collections/page', '/collections'],
-      ['journal/page', '/journal'],
+      ['collections/(index)/page', '/collections'],
+      ['journal/(index)/page', '/journal'],
       ['compare/page', '/compare'],
       ['about/page', '/about'],
       // Client-component routes: metadata carried by the server layout file.

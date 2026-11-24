@@ -69,9 +69,19 @@ export function editBudget(word: string): number {
 export function wordMatches(queryWord: string, candidateWord: string): boolean {
   if (!queryWord || !candidateWord) return false;
   if (candidateWord === queryWord) return true;
+  // Singular/plural: "mug" ↔ "mugs", "box" ↔ "boxes". English-only and
+  // deliberately naive — a wrong pluralisation can only ADD a candidate that
+  // still has to pass the ranking, never hide a real one.
+  if (sameWithPlural(queryWord, candidateWord)) return true;
   if (candidateWord.startsWith(queryWord) && queryWord.length >= 3) return true;
   if (queryWord.length < 3) return false; // too short to be fuzzy
   return boundedLevenshtein(queryWord, candidateWord, editBudget(queryWord)) <= editBudget(queryWord);
+}
+
+/** "mug"/"mugs" and "box"/"boxes" are the same word for a shopper. */
+function sameWithPlural(a: string, b: string): boolean {
+  const strip = (w: string) => (w.length > 3 && w.endsWith('s') ? w.replace(/e?s$/, '') : w);
+  return strip(a) === strip(b) && strip(a).length > 2;
 }
 
 /**

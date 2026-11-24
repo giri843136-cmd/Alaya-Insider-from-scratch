@@ -4,6 +4,7 @@ import Breadcrumbs from '@/components/public/Breadcrumbs';
 import { FiltersSidebar, MobileFilters, SortSelect } from './ProductsControls';
 import { getProductsPageData, getFilterFacets } from '@/lib/products-page-data';
 import { canonicalMeta, ogMeta } from '@/lib/seo';
+import { normalizeSearchInput } from '@/lib/search-input';
 
 // TASK 7+8: the catalogue self-canonicalizes to the path-only URL — query variants
 // (?search=, ?sort=, ?category=) are crawl variants, never canonical. og mirrors it.
@@ -51,7 +52,10 @@ export default async function ProductsPage({ searchParams }: Props) {
   const query = {
     page: Math.max(1, parseInt(first(sp.page) || '1', 10) || 1),
     limit: 20,
-    search: first(sp.search),
+    // `q` is accepted as an alias for `search` (the header overlay and most
+    // people's muscle memory write ?q=), and the string goes through the same
+    // normalization the search API uses — a trailing space is not a filter.
+    search: normalizeSearchInput(first(sp.search) || first(sp.q)).query,
     category: first(sp.category),
     brand: first(sp.brand),
     sort: first(sp.sort) || 'newest',
