@@ -1,10 +1,11 @@
 'use client';
 
-import { Suspense, useState, useEffect } from 'react';
+import { Suspense, useState, useEffect, useRef } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
 import ProductCard from '@/components/public/ProductCard';
+import { createRequestGate } from '@/lib/latest-request';
 
 export default function SearchClient({
   departments = [],
@@ -20,6 +21,8 @@ export default function SearchClient({
   const [query, setQuery] = useState(initialQ);
   const [results, setResults] = useState<any>(null);
   const [loading, setLoading] = useState(false);
+  // Latest-request gate: a slow early query must not overwrite a newer one.
+  const gate = useRef(createRequestGate());
 
   useEffect(() => {
     if (query.length < 2) return;
@@ -27,10 +30,19 @@ export default function SearchClient({
     // 19 lint: no sync setState in effects) — same behaviour as before.
     const t = setTimeout(() => {
       setLoading(true);
-      fetch(`/api/search?q=${encodeURIComponent(query)}${dept ? `&dept=${encodeURIComponent(dept)}` : ''}`)
+      // Out-of-order protection (src/lib/latest-request.ts): the response that
+      // arrives last is not necessarily the query that was typed last.
+      const { token, signal } = gate.current.begin();
+      fetch(`/api/search?q=${encodeURIComponent(query)}${dept ? `&dept=${encodeURIComponent(dept)}` : ''}`, { signal })
         .then(r => r.json())
-        .then(d => { setResults(d); setLoading(false); })
-        .catch(() => setLoading(false));
+        .then(d => {
+          if (!gate.current.isCurrent(token)) return;
+          setResults(d);
+          setLoading(false);
+        })
+        .catch(() => {
+          if (gate.current.isCurrent(token)) setLoading(false);
+        });
     }, 220);
     return () => clearTimeout(t);
   }, [query, dept]);

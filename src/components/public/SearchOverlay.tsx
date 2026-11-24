@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { createRequestGate } from '@/lib/latest-request';
 
 interface NavCategory { slug: string; name: string }
 
@@ -45,6 +46,8 @@ export default function SearchOverlay({
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Latest-request gate: only the newest search may write results.
+  const gate = useRef(createRequestGate());
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<any>(null);
   const [loading, setLoading] = useState(false);
@@ -71,19 +74,26 @@ export default function SearchOverlay({
     setQuery(value);
     if (timer.current) clearTimeout(timer.current);
     if (value.trim().length < 2) {
+      gate.current.cancel();
       setResults(null);
       setLoading(false);
       return;
     }
     setLoading(true);
     timer.current = setTimeout(async () => {
+      // Only the newest request may write (src/lib/latest-request.ts): a slow
+      // answer for "muj" must never replace the results for "muji diffuser".
+      const { token, signal } = gate.current.begin();
       try {
-        const res = await fetch(`/api/search?q=${encodeURIComponent(value.trim())}`);
-        setResults(await res.json());
+        const res = await fetch(`/api/search?q=${encodeURIComponent(value.trim())}`, { signal });
+        const data = await res.json();
+        if (gate.current.isCurrent(token)) setResults(data);
       } catch {
-        setResults({ products: [], articles: [], categories: [] });
+        if (gate.current.isCurrent(token)) {
+          setResults({ products: [], articles: [], categories: [], fuzzy: false, suggestion: null });
+        }
       } finally {
-        setLoading(false);
+        if (gate.current.isCurrent(token)) setLoading(false);
       }
     }, 220);
   };
