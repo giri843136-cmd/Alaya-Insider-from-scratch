@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import styles from './HeroCarousel.module.css';
 
@@ -25,7 +25,7 @@ function cx(...classes: (string | false | undefined | null)[]) {
   return classes.filter(Boolean).join(' ');
 }
 
-export default function HeroCarousel({ slides, autoplay = true, interval = 5000, transitionDuration = 500 }: Props) {
+export default function HeroCarousel({ slides, autoplay = false, interval = 5000, transitionDuration = 500 }: Props) {
   const [current, setCurrent] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const [isTransitioning, setIsTransitioning] = useState(false);
@@ -45,12 +45,31 @@ export default function HeroCarousel({ slides, autoplay = true, interval = 5000,
   const next = useCallback(() => goTo(current + 1), [current, goTo]);
   const prev = useCallback(() => goTo(current - 1), [current, goTo]);
 
-  // Autoplay
+  // Autoplay (2026-11-24): OPT-IN, and never for a visitor who asked for less
+  // motion. The default used to be `true`, which meant any future page that
+  // dropped this component in would start moving merchandise on its own —
+  // exactly what this site's motion rules forbid. Nothing in `src/app` passes
+  // `autoplay` today (the public homepage renders <EditorialHero>), so this
+  // changes no live behaviour; it removes the trap.
+  // useSyncExternalStore, not useState-in-an-effect: the preference is external
+  // state, and reading it in an effect to set state on mount is exactly the
+  // cascading-render pattern the lint rule exists to catch.
+  const reduceMotion = useSyncExternalStore(
+    (onChange) => {
+      const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+      mq?.addEventListener?.('change', onChange);
+      return () => mq?.removeEventListener?.('change', onChange);
+    },
+    () => window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false,
+    () => false, // server render: assume motion is allowed, and nothing autoplays anyway
+  );
+  const autoPlaying = autoplay && !reduceMotion;
+
   useEffect(() => {
-    if (!autoplay || isPaused || total <= 1) return;
+    if (!autoPlaying || isPaused || total <= 1) return;
     timerRef.current = setInterval(next, interval);
     return () => clearInterval(timerRef.current);
-  }, [autoplay, isPaused, interval, next, total]);
+  }, [autoPlaying, isPaused, interval, next, total]);
 
   // Keyboard navigation
   useEffect(() => {
@@ -206,7 +225,7 @@ export default function HeroCarousel({ slides, autoplay = true, interval = 5000,
         </>
       )}
 
-      {/* Autoplay progress — a hairline that restarts with each slide */}{autoplay && total > 1 && (
+      {/* Autoplay progress — a hairline that restarts with each slide */}{autoPlaying && total > 1 && (
         <div className={styles.progress} aria-hidden="true">
           {!isPaused && (
             <span

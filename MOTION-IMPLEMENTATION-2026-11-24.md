@@ -144,3 +144,31 @@ Route sweep (status / bytes / reveal markers): `/` 200·242 538·58 · `/product
 5. **No table of contents, no heading anchors, no back-to-top on articles.** The brief allows them only where the content supports them; the current articles are short and were not verified for heading structure, so none was added rather than guessing.
 6. **`HeroCarousel` still defaults to `autoplay = true`.** It is not rendered anywhere on the public site (the homepage uses `EditorialHero`), so it was left alone rather than changed behind an admin preview's back.
 7. **PRO audit not done:** no `revalidate`/cache-header review accompanied this change; the motion layer adds no request, but the CSS grew 1.4 KB.
+
+---
+
+## 10. ADDENDUM (same day, after review)
+
+**Done in this pass**
+
+- **Product rail keyboard support.** The track is now focusable (`tabIndex={0}`), named
+  (`role="region"`, `aria-label="… — product rail, use the arrow keys to browse"`), and answers
+  `ArrowLeft` / `ArrowRight` / `Home` / `End`. It ignores `ArrowUp`/`ArrowDown`/`PageUp`/`PageDown`/
+  `Space`, ignores browser shortcuts, and does nothing once focus is inside a card — the handler is on
+  the track and checks `e.target === e.currentTarget`. The step is measured (first card width + the
+  track's `column-gap`), not hard-coded, because the card width changes at three breakpoints. Under
+  `prefers-reduced-motion` it jumps instead of smooth-scrolling.
+  Logic lives in `src/lib/rail-keys.ts` (`railKeyAction`, `railScrollTarget`) because the repo has no
+  jsdom; 16 assertions in `unit-rail-keys.guard.test.ts`.
+- **`HeroCarousel` autoplay is now opt-in** (`autoplay = false`) and is additionally suppressed under
+  `prefers-reduced-motion` via `useSyncExternalStore`. Nothing in `src/app` renders it today, so no
+  live behaviour changed — the trap is gone.
+
+**Counts after this pass:** jest **1147 passed / 0 failed** (125 suites; the 16 rail assertions are
+the delta from 1131). `verify-live.sh` still **34/34**. Lint 0 errors / 23 warnings.
+
+**One environment trap worth recording:** `data/alaya.db` is untracked (only `data/.gitkeep` is in
+git). The two `next start` render suites gate on `fs.existsSync(data/alaya.db)` — so an *empty* file
+present at that path makes them run and fail with `no such table: products` instead of skipping.
+Re-seed by booting once with that `DATABASE_PATH`; the boot creates the schema and the catalogue
+(20 products / 3 articles locally). Not a code defect, but it will look like one.
