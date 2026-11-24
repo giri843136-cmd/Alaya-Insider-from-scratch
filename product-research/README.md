@@ -138,3 +138,26 @@ Two changes make it fast, and both need the owner:
 2. Upload images from `image-sources.csv`, set `primary_image` per row.
 3. Publish only after the category page has its own copy — the taxonomy rule for
    indexable categories is a real product selection plus unique text.
+
+## Where the bestseller method runs out
+
+Node-by-node record of pages read and what they actually yielded. "Saturated" means
+every qualifying product on the page was already in the file.
+
+| Node | Result |
+|---|---|
+| Electronics (root) | saturated |
+| Electronics → Accessories | saturated |
+| Electronics → Wearable Technology | saturated |
+| Electronics → Audio Headphones | saturated |
+| Home & Kitchen (root) | saturated |
+| Home & Kitchen → Cookware | +4 (batch 09) |
+| Home & Kitchen → Small Kitchen Appliances | saturated at the top |
+
+The pattern: department front pages are exhausted; the remaining depth is one or two
+levels down, and each level costs a page read to yield 0–4 products. At that rate the
+bestseller method tops out near 115–120 verified products, not 450.
+
+Getting to 450 needs named products supplied by the owner — 10 model names per turn
+verifies 10 products, against 3–5 from a page read, and produces a shelf somebody
+chose rather than one Amazon's sales rank chose.
