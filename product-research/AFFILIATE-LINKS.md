@@ -1,4 +1,4 @@
-# Affiliate links — all 74 products
+# Affiliate links — all 78 products
 
 Tags: **amazon.in → `alayainsider-21`**, **amazon.com → `alayainsider-20`** (same tags the site renders).
 
@@ -58,27 +58,31 @@ Tags: **amazon.in → `alayainsider-21`**, **amazon.com → `alayainsider-20`** 
 | 50 | Lifelong foldable kids' kick scooter with LED wheels | [open](https://www.amazon.in/dp/B0CV5MR8BH?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Lifelong+foldable+kids%27+kick+scooter+with+LED+wheels&tag=alayainsider-20) |
 | 51 | Babique ball rattle soft toy (10cm) | [open](https://www.amazon.in/dp/B08PVYDSX1?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Babique+ball+rattle+soft+toy&tag=alayainsider-20) |
 | 52 | Storio 7-piece baby rattle set with teethers | [open](https://www.amazon.in/dp/B0CBV1WDM1?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Storio+7-piece+baby+rattle+set+with+teethers&tag=alayainsider-20) |
-| 53 | Slovic pull-up bar for home (62–100cm, 100kg) | [open](https://www.amazon.in/dp/B0B6NSDR2H?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Slovic+pull-up+bar+for+home&tag=alayainsider-20) |
-| 54 | Safari Pentagon Pro 55cm cabin trolley (8 wheels, polypropylene) | [open](https://www.amazon.in/dp/B097GSSCLC?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Safari+Pentagon+Pro+55cm+cabin+trolley&tag=alayainsider-20) |
-| 55 | Safari Cabin Genius Alley 55cm trolley (4 spinner wheels) | [open](https://www.amazon.in/dp/B0F67K269V?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Safari+Cabin+Genius+Alley+55cm+trolley&tag=alayainsider-20) |
-| 56 | Aristocrat Comet medium 8-wheel trolley (polycarbonate) | [open](https://www.amazon.in/dp/B0FC6R2RLX?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Aristocrat+Comet+medium+8-wheel+trolley&tag=alayainsider-20) |
-| 57 | Boldfit shoe bags, 6-pack (travel and gym) | [open](https://www.amazon.in/dp/B0BK1457X3?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Boldfit+shoe+bags%2C+6-pack&tag=alayainsider-20) |
-| 58 | Lyrovo 7-piece travel packing cubes set | [open](https://www.amazon.in/dp/B0F8B8Z1RL?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Lyrovo+7-piece+travel+packing+cubes+set&tag=alayainsider-20) |
-| 59 | Classic king-size mosquito net (30 GSM, pop-up) | [open](https://www.amazon.in/dp/B00JD8EA1U?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Classic+king-size+mosquito+net&tag=alayainsider-20) |
-| 60 | LifeKrafts magnetic door insect screen (200x100cm) | [open](https://www.amazon.in/dp/B07YWZMJFP?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=LifeKrafts+magnetic+door+insect+screen&tag=alayainsider-20) |
-| 61 | Colgate Total Advanced Health toothpaste, 300g twin pack | [open](https://www.amazon.in/dp/B0D12F6VPN?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Colgate+Total+Advanced+Health+toothpaste%2C+300g+twin+pack&tag=alayainsider-20) |
-| 62 | ShineXPro microfiber cloth roll, 20 pieces | [open](https://www.amazon.in/dp/B0FS1VB862?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=ShineXPro+microfiber+cloth+roll%2C+20+pieces&tag=alayainsider-20) |
-| 63 | Zulaxy adhesive wall hooks, 10 pack (no drilling) | [open](https://www.amazon.in/dp/B0CCM8L54V?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Zulaxy+adhesive+wall+hooks%2C+10+pack&tag=alayainsider-20) |
-| 64 | Scotch-Brite scrub sponge, pack of 3 | [open](https://www.amazon.in/dp/B0BZ3Z5D56?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Scotch-Brite+scrub+sponge%2C+pack+of+3&tag=alayainsider-20) |
-| 65 | Kleenest magic eraser sponges, pack of 4 | [open](https://www.amazon.in/dp/B0FP4S4JX2?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Kleenest+magic+eraser+sponges%2C+pack+of+4&tag=alayainsider-20) |
-| 66 | Stanley 5m measuring tape (STHT36127-812) | [open](https://www.amazon.in/dp/B07BLZ8SHK?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Stanley+5m+measuring+tape&tag=alayainsider-20) |
-| 67 | Duracell LED torch, 12000 lux (3 AA included) | [open](https://www.amazon.in/dp/B0CNLTF152?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Duracell+LED+torch%2C+12000+lux&tag=alayainsider-20) |
-| 68 | Themisto 20W mini hot glue gun with 10 sticks | [open](https://www.amazon.in/dp/B0CK2DD4RN?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Themisto+20W+mini+hot+glue+gun+with+10+sticks&tag=alayainsider-20) |
-| 69 | SOFTSPUN microfiber cloths, 4 pack (340 GSM) | [open](https://www.amazon.in/dp/B077BFH786?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=SOFTSPUN+microfiber+cloths%2C+4+pack&tag=alayainsider-20) |
-| 70 | Jopasu car duster (paraffin wax treated) | [open](https://www.amazon.in/dp/B00RJQ8XHU?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Jopasu+car+duster&tag=alayainsider-20) |
-| 71 | ShineXPro car duster with long handle | [open](https://www.amazon.in/dp/B0FR94CZKJ?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=ShineXPro+car+duster+with+long+handle&tag=alayainsider-20) |
-| 72 | Godrej aer O hanging car air freshener, 3 pack | [open](https://www.amazon.in/dp/B0CXDQWYQP?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Godrej+aer+O+hanging+car+air+freshener%2C+3+pack&tag=alayainsider-20) |
-| 73 | Motul chain lube and cleaner combo (150ml each) | [open](https://www.amazon.in/dp/B01ESPB2WM?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Motul+chain+lube+and+cleaner+combo&tag=alayainsider-20) |
-| 74 | WD-40 multipurpose spray, 170g | [open](https://www.amazon.in/dp/B07MDKM7DZ?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=WD-40+multipurpose+spray%2C+170g&tag=alayainsider-20) |
+| 53 | Ugaoo vermicompost for plants, 5 kg | [open](https://www.amazon.in/dp/B0BDVN579S?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Ugaoo+vermicompost+for+plants%2C+5+kg&tag=alayainsider-20) |
+| 54 | Ugaoo ready-to-use potting soil, 5 kg | [open](https://www.amazon.in/dp/B07SC9Q2RL?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Ugaoo+ready-to-use+potting+soil%2C+5+kg&tag=alayainsider-20) |
+| 55 | Ugaoo cocopeat block, 5 kg (expands to 75 litres) | [open](https://www.amazon.in/dp/B07D7QJ4FN?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Ugaoo+cocopeat+block%2C+5+kg&tag=alayainsider-20) |
+| 56 | Kraft Seeds garden plant cutter (stainless steel) | [open](https://www.amazon.in/dp/B083G39X64?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Kraft+Seeds+garden+plant+cutter&tag=alayainsider-20) |
+| 57 | Slovic pull-up bar for home (62–100cm, 100kg) | [open](https://www.amazon.in/dp/B0B6NSDR2H?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Slovic+pull-up+bar+for+home&tag=alayainsider-20) |
+| 58 | Safari Pentagon Pro 55cm cabin trolley (8 wheels, polypropylene) | [open](https://www.amazon.in/dp/B097GSSCLC?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Safari+Pentagon+Pro+55cm+cabin+trolley&tag=alayainsider-20) |
+| 59 | Safari Cabin Genius Alley 55cm trolley (4 spinner wheels) | [open](https://www.amazon.in/dp/B0F67K269V?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Safari+Cabin+Genius+Alley+55cm+trolley&tag=alayainsider-20) |
+| 60 | Aristocrat Comet medium 8-wheel trolley (polycarbonate) | [open](https://www.amazon.in/dp/B0FC6R2RLX?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Aristocrat+Comet+medium+8-wheel+trolley&tag=alayainsider-20) |
+| 61 | Boldfit shoe bags, 6-pack (travel and gym) | [open](https://www.amazon.in/dp/B0BK1457X3?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Boldfit+shoe+bags%2C+6-pack&tag=alayainsider-20) |
+| 62 | Lyrovo 7-piece travel packing cubes set | [open](https://www.amazon.in/dp/B0F8B8Z1RL?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Lyrovo+7-piece+travel+packing+cubes+set&tag=alayainsider-20) |
+| 63 | Classic king-size mosquito net (30 GSM, pop-up) | [open](https://www.amazon.in/dp/B00JD8EA1U?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Classic+king-size+mosquito+net&tag=alayainsider-20) |
+| 64 | LifeKrafts magnetic door insect screen (200x100cm) | [open](https://www.amazon.in/dp/B07YWZMJFP?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=LifeKrafts+magnetic+door+insect+screen&tag=alayainsider-20) |
+| 65 | Colgate Total Advanced Health toothpaste, 300g twin pack | [open](https://www.amazon.in/dp/B0D12F6VPN?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Colgate+Total+Advanced+Health+toothpaste%2C+300g+twin+pack&tag=alayainsider-20) |
+| 66 | ShineXPro microfiber cloth roll, 20 pieces | [open](https://www.amazon.in/dp/B0FS1VB862?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=ShineXPro+microfiber+cloth+roll%2C+20+pieces&tag=alayainsider-20) |
+| 67 | Zulaxy adhesive wall hooks, 10 pack (no drilling) | [open](https://www.amazon.in/dp/B0CCM8L54V?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Zulaxy+adhesive+wall+hooks%2C+10+pack&tag=alayainsider-20) |
+| 68 | Scotch-Brite scrub sponge, pack of 3 | [open](https://www.amazon.in/dp/B0BZ3Z5D56?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Scotch-Brite+scrub+sponge%2C+pack+of+3&tag=alayainsider-20) |
+| 69 | Kleenest magic eraser sponges, pack of 4 | [open](https://www.amazon.in/dp/B0FP4S4JX2?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Kleenest+magic+eraser+sponges%2C+pack+of+4&tag=alayainsider-20) |
+| 70 | Stanley 5m measuring tape (STHT36127-812) | [open](https://www.amazon.in/dp/B07BLZ8SHK?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Stanley+5m+measuring+tape&tag=alayainsider-20) |
+| 71 | Duracell LED torch, 12000 lux (3 AA included) | [open](https://www.amazon.in/dp/B0CNLTF152?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Duracell+LED+torch%2C+12000+lux&tag=alayainsider-20) |
+| 72 | Themisto 20W mini hot glue gun with 10 sticks | [open](https://www.amazon.in/dp/B0CK2DD4RN?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Themisto+20W+mini+hot+glue+gun+with+10+sticks&tag=alayainsider-20) |
+| 73 | SOFTSPUN microfiber cloths, 4 pack (340 GSM) | [open](https://www.amazon.in/dp/B077BFH786?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=SOFTSPUN+microfiber+cloths%2C+4+pack&tag=alayainsider-20) |
+| 74 | Jopasu car duster (paraffin wax treated) | [open](https://www.amazon.in/dp/B00RJQ8XHU?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Jopasu+car+duster&tag=alayainsider-20) |
+| 75 | ShineXPro car duster with long handle | [open](https://www.amazon.in/dp/B0FR94CZKJ?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=ShineXPro+car+duster+with+long+handle&tag=alayainsider-20) |
+| 76 | Godrej aer O hanging car air freshener, 3 pack | [open](https://www.amazon.in/dp/B0CXDQWYQP?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Godrej+aer+O+hanging+car+air+freshener%2C+3+pack&tag=alayainsider-20) |
+| 77 | Motul chain lube and cleaner combo (150ml each) | [open](https://www.amazon.in/dp/B01ESPB2WM?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Motul+chain+lube+and+cleaner+combo&tag=alayainsider-20) |
+| 78 | WD-40 multipurpose spray, 170g | [open](https://www.amazon.in/dp/B07MDKM7DZ?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=WD-40+multipurpose+spray%2C+170g&tag=alayainsider-20) |
 
-**74 rows.** Machine-readable twin: `alaya-affiliate-links.csv`.
+**78 rows.** Machine-readable twin: `alaya-affiliate-links.csv`.

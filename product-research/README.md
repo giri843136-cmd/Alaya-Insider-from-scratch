@@ -47,15 +47,17 @@ those numbers may not travel into the catalogue.
 | Home, Furniture & Kitchen | 6 |
 | Beauty & Personal Care | 5 |
 | Fashion & Apparel | 5 |
+| Garden, Patio & Outdoor Living | 4 |
 | Toys & Games | 3 |
 | Appliances & Climate | 2 |
 | Health & Wellness | 2 |
 | Tools, Home Improvement & Industrial | 2 |
 | Sports & Outdoors | 1 |
 | Arts, Crafts & Sewing | 1 |
-| Garden, Collectibles, Party | 0 |
+| Collectibles, Art & Handmade | 0 |
+| Party, Seasonal & Gifts | 0 |
 
-**74 rows, 12 of 15 departments.** The importable deliverable is
+**78 rows, 13 of 15 departments.** The importable deliverable is
 `alaya-products-final.csv` (see `FINAL-IMPORT.md`); the batch files below are its
 sources. Everything below is
 about why, and what changes it.

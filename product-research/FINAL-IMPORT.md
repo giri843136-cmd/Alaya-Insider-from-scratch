@@ -1,9 +1,9 @@
 # Final import file — what to upload, and what it deliberately leaves out
 
-**File to upload:** `product-research/alaya-products-final.csv` — 74 products, 15 columns.
-**Companions:** `alaya-affiliate-links.csv` (the tagged links), `alaya-brands-to-create.csv` (59 brands), `AFFILIATE-LINKS.md` (clickable).
+**File to upload:** `product-research/alaya-products-final.csv` — 78 products, 15 columns.
+**Companions:** `alaya-affiliate-links.csv` (the tagged links), `alaya-brands-to-create.csv` (61 brands), `AFFILIATE-LINKS.md` (clickable).
 
-Verified against the site's own importer: **74 rows, 0 errors, 0 warnings, 0 unknown columns.**
+Verified against the site's own importer: **78 rows, 0 errors, 0 warnings, 0 unknown columns.**
 
 ---
 
@@ -23,16 +23,16 @@ If your build has the Amazon panel, the same file works there.
 | `why_we_recommend` | yes | the reason it earns a place, plus one honest caveat |
 | `best_for`, `pros`, `cons`, `buying_advice` | blank | optional; the product page hides empty sections. I will not invent them |
 | `tags` | yes | category + brand slugs, for search |
-| `india_asin` | yes | 74/74 — this is what builds the buy link |
+| `india_asin` | yes | 78/78 — this is what builds the buy link |
 | `us_asin` | blank unless verified | only 1 ASIN (`B005FYNT3G`) is confirmed identical on amazon.com |
 | `status` | `draft` | flip to `published` in admin when you are happy |
 | `seo_title`, `seo_description` | yes | written, not scraped |
 
 ## 3. Why the brand column is empty
 
-The importer **refuses** a brand that does not exist, and never creates one. Your database has five brands (Muji, Aesop, Le Creuset, Bang & Olufsen, Away) and the catalogue needs 59 more. A file naming them would be rejected row by row.
+The importer **refuses** a brand that does not exist, and never creates one. Your database has five brands (Muji, Aesop, Le Creuset, Bang & Olufsen, Away) and the catalogue needs 61 more. A file naming them would be rejected row by row.
 
-So: this file imports clean **today** with brand blank. `alaya-brands-to-create.csv` lists the 59 in the order you would want them. Create them in Admin → Brands, and say the word — I will regenerate the file with the brand column filled. That is a one-command change on my side.
+So: this file imports clean **today** with brand blank. `alaya-brands-to-create.csv` lists the 61 in the order you would want them. Create them in Admin → Brands, and say the word — I will regenerate the file with the brand column filled. That is a one-command change on my side.
 
 ## 4. Why there are no images — and why I cannot add them
 
@@ -66,12 +66,15 @@ The file carries ASINs, not links; the site builds `https://www.amazon.in/dp/<AS
 | Home, Furniture & Kitchen | 6 |
 | Beauty & Personal Care | 5 |
 | Fashion & Apparel | 5 |
+| Garden, Patio & Outdoor Living | 4 |
 | Toys & Games | 3 |
 | Appliances & Climate | 2 |
 | Health & Wellness | 2 |
 | Tools, Home Improvement & Industrial | 2 |
 | Sports & Outdoors | 1 |
 | Arts, Crafts & Sewing | 1 |
-| Garden, Collectibles, Party | 0 |
 
-Ten departments are thin. That is the honest state of the research, not a formatting problem: the remaining rows need more reading, and the reading cannot be faked.
+Collectibles, Art & Handmade and Party, Seasonal & Gifts have no rows: Amazon India
+has no usable bestseller node for either (party supplies returns an empty page).
+
+Most departments are thin. That is the honest state of the research, not a formatting problem: the remaining rows need more reading, and the reading cannot be faked.
