@@ -22,7 +22,7 @@ export interface SportsReviewArt {
 }
 
 export const SPORTS_REVIEW_ART: SportsReviewArt[] = [
-  { id: 'ALY00228', file: 'aly00228-sports-fitness-outdoors-department-banner.webp', sha256: '437ce92c4baf686282437ca7f9d16d49454a0f78e9b954f22ceddb9fa5cfa0c6' },
+  { id: 'ALY00228', file: 'aly00228-sports-fitness-outdoors-department-banner.webp', sha256: '6ddc661a7fe1abc922f3173fc4140366bea518b3050882b568f0dcfb1b8ee2d3' },
   { id: 'ALY00229', file: 'aly00229-fitness-training-category-card.webp', sha256: '562e877d88ec86e9b93230def41fd91559e6c1bb0ef43788d57a8a0c22038a11' },
   { id: 'ALY00230', file: 'aly00230-cardio-home-training-subcategory-thumb.webp', sha256: '582b6f2ecaf0cecff3351d816f7ff268598a74ef436c090b4c9ad359e5808378' },
   { id: 'ALY00231', file: 'aly00231-strength-resistance-training-subcategory-thumb.webp', sha256: '873605bdea91df7fab4f517ca292de6e9f075b1dfe27af2869c19140ce215771' },

@@ -53,8 +53,15 @@ const dims = (buf: Buffer) => {
   const b = buf.readUInt32LE(21);
   return { w: (b & 0x3fff) + 1, h: ((b >> 14) & 0x3fff) + 1 };
 };
+// SPEC RE-CUT (owner re-delivery): department banners ship at 4800x1600, not
+// the 2400x800 the first package carried. The huge banner is the owner's own
+// export and stays byte-for-byte; the test pins what is on disk, which is what
+// renders.
 const expectedDims = (file: string) =>
-  /department-banner/.test(file) ? [2400, 800] : /category-card/.test(file) ? [1200, 900] : [800, 800];
+  /department-banner/.test(file) ? [4800, 1600] : /category-card/.test(file) ? [1200, 900] : [800, 800];
+const isBanner = (file: string) => /-department-banner|-banner(-phone)?\.webp$/.test(file);
+/** `aly00029-gaming-play-category-card.webp` → `gaming-play`. */
+const slugOf = (file: string) => file.replace(/^aly\d{5}-/, '').replace(/-department-banner\.webp$|-banner-phone\.webp$|-banner\.webp$|-category-card\.webp$|-subcategory-thumb\.webp$/, '');
 
 describe('UNIT DEPT-ART — Electronics and Appliances review sets', () => {
   let db: Database.Database;
@@ -80,7 +87,7 @@ describe('UNIT DEPT-ART — Electronics and Appliances review sets', () => {
   });
 
   const row = (slug: string) =>
-    db.prepare('SELECT id, image, image_source FROM categories WHERE slug = ?').get(slug) as any;
+    db.prepare('SELECT id, image, image_source, banner_image FROM categories WHERE slug = ?').get(slug) as any;
 
   // SUPERSEDED 2026-11-21 (owner upload): Electronics now ships a department
   // banner (ALY00001), so the set is 36 + 23 = 59 entries.
@@ -106,23 +113,35 @@ describe('UNIT DEPT-ART — Electronics and Appliances review sets', () => {
     }
   });
 
-  test('wiring covers all 58 rows with provenance and leaves no prior art on them', () => {
-    const wired = db.prepare(
-      "SELECT slug, image, image_source FROM categories WHERE image LIKE '/images/categories/electronics/aly%' OR image LIKE '/images/categories/home-appliances/aly%'",
-    ).all() as any[];
-    expect(wired.length).toBe(59);
-    for (const w of wired) {
-      expect(w.image_source).toBe('owner-generated');
-      expect(fs.existsSync(path.join('public', w.image))).toBe(true);
-      expect(w.image).not.toMatch(/alaya-insider-category-/);
+  test('wiring puts every entry in its lawful slot: tiles in `image`, banners in `banner_image`', () => {
+    // SLOT LAW (owner ruling 2026-11-23, now enforced by the single wiring
+    // pass): a 3:1 department banner may not sit in the 4:3 tile column and a
+    // card may not sit in the banner slot. The old assertion counted only
+    // `image LIKE …/aly%`, so it read the 2 banners as 2 missing rows and
+    // called 57 of 59 a failure — the pass was right and the pin was counting
+    // the wrong column.
+    for (const [dir, set] of [['electronics', electronic], ['home-appliances', appliance]] as const) {
+      for (const a of set) {
+        const slug = slugOf(a.file);
+        const r = row(slug);
+        expect([slug, !!r]).toEqual([slug, true]);
+        const expected = `/images/categories/${dir}/${a.file}`;
+        if (isBanner(a.file)) {
+          expect([slug, (r as any).banner_image]).toEqual([slug, expected]);
+          // a banner never enters the tile column
+          expect([slug, r.image]).toEqual([slug, '']);
+        } else {
+          expect([slug, r.image]).toEqual([slug, expected]);
+          expect(r.image_source).toBe('owner-generated');
+          expect(r.image).not.toMatch(/alaya-insider-category-/);
+        }
+      }
     }
-    // canonical rows (SUPERSEDED 2026-11-21: the owner delivered an Electronics
-    // department banner, so that row takes its own verified bytes instead of
-    // the pre-plan electronics.jpg; Appliances shipped one all along)
-    expect(row('electronics').image).toBe('/images/categories/electronics/aly00001-electronics-department-banner.webp');
+    // canonical rows keep their verified values
+    expect(row('electronics').banner_image).toBe('/images/categories/electronics/aly00001-electronics-department-banner.webp');
     expect(row('personal-tech-mobile').image).toBe('/images/categories/electronics/aly00002-personal-tech-mobile-category-card.webp');
     expect(row('smart-home-wi-fi').image).toBe('/images/categories/electronics/aly00019-smart-home-wi-fi-subcategory-thumb.webp');
-    expect(row('home-appliances').image).toBe('/images/categories/home-appliances/aly00037-home-appliances-department-banner.webp');
+    expect(row('home-appliances').banner_image).toBe('/images/categories/home-appliances/aly00037-home-appliances-department-banner.webp');
     expect(row('air-climate').image).toBe('/images/categories/home-appliances/aly00051-air-climate-category-card.webp');
     expect(row('heating-room-climate').image).toBe('/images/categories/home-appliances/aly00054-heating-room-climate-subcategory-thumb.webp');
   });
@@ -132,7 +151,13 @@ describe('UNIT DEPT-ART — Electronics and Appliances review sets', () => {
     apply(db);
     expect(db.prepare('SELECT slug, image, image_source FROM categories ORDER BY slug').all()).toEqual(snapshot);
 
-    const custom = '/images/categories/electronics-owner-custom.webp';
+    // The fixture must point at a file that EXISTS. The first version of this
+    // test used `/images/categories/electronics-owner-custom.webp`, a path with
+    // nothing behind it: the pass treats a dead ref as a 404 to be replaced
+    // (its `mayReplace` law), so "overwritten" was the correct behaviour and
+    // the assertion was testing an impossible state. A live file the owner
+    // really chose — another node's card — is what "owner-set" means.
+    const custom = '/images/categories/electronics/aly00002-personal-tech-mobile-category-card.webp';
     db.prepare("UPDATE categories SET image = ?, image_source = 'owner-photographed' WHERE slug = 'gaming-play'").run(custom);
     apply(db);
     const r = row('gaming-play');

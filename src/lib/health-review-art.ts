@@ -22,7 +22,7 @@ export interface HealthReviewArt {
 }
 
 export const HEALTH_REVIEW_ART: HealthReviewArt[] = [
-  { id: 'ALY00137', file: 'aly00137-health-wellness-department-banner.webp', sha256: '5b0ceba54af349afd0c2488329cf678e906937a666ee0d2a708e60ae5e832924' },
+  { id: 'ALY00137', file: 'aly00137-health-wellness-department-banner.webp', sha256: 'e57616799529ea427c95f3dfb61e98e395dfb74174a5ba4ae783b59000c71351' },
   { id: 'ALY00138', file: 'aly00138-supplements-everyday-nutrition-category-card.webp', sha256: '41ea690a22778efc8861fae5c18926b2ce940decc50777340c660626f0e35875' },
   { id: 'ALY00139', file: 'aly00139-vitamins-minerals-subcategory-thumb.webp', sha256: '101899c8ebe802f547ac69a583c752731921fbc7d8e2441520e670452b77a866' },
   { id: 'ALY00140', file: 'aly00140-herbal-specialty-supplements-subcategory-thumb.webp', sha256: '6d13723c0b4390ecf657b05ef0bc6b20a5af69b01fabf0be38c6ed06e800927f' },

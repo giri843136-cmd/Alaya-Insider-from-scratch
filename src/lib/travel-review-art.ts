@@ -22,7 +22,7 @@ export interface TravelReviewArt {
 }
 
 export const TRAVEL_REVIEW_ART: TravelReviewArt[] = [
-  { id: 'ALY00375', file: 'aly00375-travel-department-banner.webp', sha256: 'b8042a1ba3a6e56998b7df36ba2ae0e2957348eb5ef0cef6f47bc300b5ba4a2a' },
+  { id: 'ALY00375', file: 'aly00375-travel-department-banner.webp', sha256: 'd508ebed4fa3bab295373d95d76373552119ad52309f1f7fe8b1d71e0f7b7c49' },
   { id: 'ALY00376', file: 'aly00376-luggage-suitcases-category-card.webp', sha256: 'de14396489a40b576a4853e0617e60863cf75c31a33e3e893c8b32447aae30ea' },
   { id: 'ALY00377', file: 'aly00377-checked-luggage-suitcase-sets-subcategory-thumb.webp', sha256: 'c148d5325b248e06b555d726c3640cf4ad025affefbf8e25c0bfeda3ef8ca9fd' },
   { id: 'ALY00378', file: 'aly00378-carry-on-personal-item-bags-subcategory-thumb.webp', sha256: '4d88128def3037d09781aad47ae1c863fb013cdfca4fafef70c8cec6ce356091' },

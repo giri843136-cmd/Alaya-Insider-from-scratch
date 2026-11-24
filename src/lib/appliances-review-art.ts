@@ -19,7 +19,7 @@ export interface AppliancesArt {
 }
 
 export const APPLIANCES_REVIEW_ART: AppliancesArt[] = [
-  { id: 'ALY00037', file: 'aly00037-home-appliances-department-banner.webp', sha256: 'c837025fea619c70b2e05e10750dea746203c6940d558dcbe9603ab61d18ed2f' },
+  { id: 'ALY00037', file: 'aly00037-home-appliances-department-banner.webp', sha256: '969fa2ff7782c3c90008818697d217e85a627602641d8498bfaa2107414a834a' },
   { id: 'ALY00038', file: 'aly00038-kitchen-appliances-category-card.webp', sha256: '2ed1191c0d4a65be47bef348e4e65fda3b66fd1f915af18fc2dbd0ca74fb9101' },
   { id: 'ALY00039', file: 'aly00039-food-preparation-appliances-subcategory-thumb.webp', sha256: '4a8d2bab30bd81881250dae54c4391b40fbe6b0b52a96b923eb70339bc6c08fa' },
   { id: 'ALY00040', file: 'aly00040-countertop-cooking-subcategory-thumb.webp', sha256: '4898bfdd55b40e29b57c5e58649b218d7fa09230da82e2e5adb44ffbabe74347' },

@@ -22,7 +22,7 @@ export interface ToysReviewArt {
 }
 
 export const TOYS_REVIEW_ART: ToysReviewArt[] = [
-  { id: 'ALY00203', file: 'aly00203-toys-games-department-banner.webp', sha256: '0592ac5b6012613237ac4dc5f14cef30399b007fb55aedcb9910c456cccff7a9' },
+  { id: 'ALY00203', file: 'aly00203-toys-games-department-banner.webp', sha256: 'd9b8819db047ff64a0d5d4d7e3025747fc363fe317561c1cf87431f39f7dac47' },
   { id: 'ALY00204', file: 'aly00204-building-making-play-category-card.webp', sha256: 'ae45b2bc593a894438cb49e600ef442ba792837c67ac58ad164e15d428d97486' },
   { id: 'ALY00205', file: 'aly00205-blocks-construction-sets-subcategory-thumb.webp', sha256: '8642b1bea85d51ac02c7c83e914f662605c5ee4bbcc2fd035f04250d1c5e3012' },
   { id: 'ALY00206', file: 'aly00206-model-kits-mini-builds-subcategory-thumb.webp', sha256: '1e146ec2db6fdab4db89013fad00806aa42ecdd7d5ded95ae3ff43a9bbe1498e' },
@@ -41,7 +41,7 @@ export const TOYS_REVIEW_ART: ToysReviewArt[] = [
   { id: 'ALY00219', file: 'aly00219-music-sound-play-subcategory-thumb.webp', sha256: '8d07c2914ea463a103898e12a0bd50f4821635032a3705954217808e11cde4b8' },
   { id: 'ALY00220', file: 'aly00220-soft-toys-collectible-play-category-card.webp', sha256: '1fa3a89f78790c83d627aa41aa8927c573b72cd49e3cc1d67a56b8a5d37d0e4a' },
   { id: 'ALY00221', file: 'aly00221-plush-soft-toys-subcategory-thumb.webp', sha256: '2356bb8c614e709aecfd8d9fd3f215d2b92e1997cb1e80572b4e6592b21c653d' },
-  { id: 'ALY00222', file: 'aly00222-collectible-figures-miniatures-subcategory-thumb.webp', sha256: '3d52c6d48e97f7699fd8fb64b4abf25518934cbce71b303b1790d531e0de02da' },
+  { id: 'ALY00222', file: 'aly00222-collectible-figures-miniatures-play-subcategory-thumb.webp', sha256: '3d52c6d48e97f7699fd8fb64b4abf25518934cbce71b303b1790d531e0de02da' },
   { id: 'ALY00223', file: 'aly00223-toy-vehicles-model-trains-subcategory-thumb.webp', sha256: '36b1dc32fb644d564d77ce8c0f703833403f060dd736fb018f9c552285ef745f' },
   { id: 'ALY00224', file: 'aly00224-outdoor-play-ride-ons-category-card.webp', sha256: 'dacb989e2d3c2d53734948173db6f4d492f1f4aa39b66093955b578bad4924be' },
   { id: 'ALY00225', file: 'aly00225-ride-ons-kids-scooters-subcategory-thumb.webp', sha256: 'aa21baf8c1392a4b8af06af648099b0f9e0998ea557af2785bab787c63d4eaf2' },

@@ -22,7 +22,7 @@ export interface PartyReviewArt {
 }
 
 export const PARTY_REVIEW_ART: PartyReviewArt[] = [
-  { id: 'ALY00424', file: 'aly00424-party-seasonal-gifts-department-banner.webp', sha256: 'ed92dc3fc096c8e52caaa04a722792d65198bded59b7466a256f38909768998a' },
+  { id: 'ALY00424', file: 'aly00424-party-seasonal-gifts-department-banner.webp', sha256: '0a54b9b7d93ed3dc1c0582c98642586ac769ef5d3338d9d6ed32c79e1001fcc1' },
   { id: 'ALY00425', file: 'aly00425-party-essentials-category-card.webp', sha256: '864e803ecefeb3121513ffe0dcf238d0bc862a97a96ffffce8c14cc549cf07c4' },
   { id: 'ALY00426', file: 'aly00426-party-kits-table-settings-subcategory-thumb.webp', sha256: 'f00f212ee290a77754edffb64882208b213ccd9f76d466fd7c0bef0bf6716a59' },
   { id: 'ALY00427', file: 'aly00427-balloons-celebration-details-subcategory-thumb.webp', sha256: '0ea1a34431a505638ef1f626f253d230e6d82e4a7d0493640f0c056e16e181fc' },
@@ -34,7 +34,7 @@ export const PARTY_REVIEW_ART: PartyReviewArt[] = [
   { id: 'ALY00433', file: 'aly00433-invitations-paper-goods-category-card.webp', sha256: 'dd15e51fc56d9eab75ec6eeaf32d7f473d0afd7b9516f7dce0e8f726c140c586' },
   { id: 'ALY00434', file: 'aly00434-invitations-announcement-cards-subcategory-thumb.webp', sha256: '7eab1853539b1b0e82f053f3c2249763dc0669ea8deda705b4fe03faab42dab0' },
   { id: 'ALY00435', file: 'aly00435-greeting-cards-gift-notes-subcategory-thumb.webp', sha256: 'b43c359beb359f2dd88335693a2d8a7597247f48cdae32982641480ac0963eb1' },
-  { id: 'ALY00436', file: 'aly00436-banners-signs-paper-decor-subcategory-thumb.webp', sha256: '44c8da350756acaf1b4878725d98c78a05f8d2689958a9993cf65108b821e6db' },
+  { id: 'ALY00436', file: 'aly00436-banners-signs-paper-decor-subcategory-thumb.webp', sha256: '66ba78d145cde1c2b9bb491c75ecb323922efc56b3b18ba7fff0d91823ca051a' },
   { id: 'ALY00437', file: 'aly00437-festive-seasonal-decor-category-card.webp', sha256: 'bda86bb7001899604ac5535b941f981086caf24539b8e2c05eea46e9542b0c97' },
   { id: 'ALY00438', file: 'aly00438-holiday-lights-ornaments-subcategory-thumb.webp', sha256: '93c69b658c2efa2af98842f1e37d5e81c6aab571a92742f973cfd1f95234734d' },
   { id: 'ALY00439', file: 'aly00439-seasonal-table-home-details-subcategory-thumb.webp', sha256: '6e8b065cbe20bf7f38a557c1191573d3dc7190b021d40e14cd58e908d2882ce3' },

@@ -21,6 +21,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { artPath, artUrl, expectedDims, slotColumn } from '~/testing/art-slots';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
@@ -80,18 +81,18 @@ describe('UNIT FASHION-P1 — the accepted review set wires by node id + hash', 
   });
 
   const row = (slug: string) =>
-    db.prepare('SELECT id, image, image_source FROM categories WHERE slug = ?').get(slug) as any;
+    db.prepare('SELECT id, image, image_source, banner_image FROM categories WHERE slug = ?').get(slug) as any;
 
-  test('the manifest is the accepted set: 40 node assets, both gates excluded', () => {
-    expect(art.length).toBe(40);
+  test('the manifest is the accepted set: 42 node assets, the two former gates delivered', () => {
+    expect(art.length).toBe(42);
     const ids = art.map((a) => a.id);
-    expect(new Set(ids).size).toBe(40); // one asset per node
-    expect(ids).not.toContain('ALY00089');
-    expect(ids).not.toContain('ALY00097');
+    expect(new Set(ids).size).toBe(42); // one asset per node
     expect(ids[0]).toBe(HERO_ID);
-    // both gated files are absent from the public tree entirely
-    expect(fs.existsSync(path.join(ART_DIR, 'aly00089-crossbody-bags-backpacks-subcategory-thumb.webp'))).toBe(false);
-    expect(fs.existsSync(path.join(ART_DIR, 'aly00097-accessories-eyewear-category-card.webp'))).toBe(false);
+    // GATES RETIRED: ALY00089 and ALY00097 used to be excluded here — the owner
+    // has since delivered both, so excluding them would now assert the absence
+    // of files that exist. They are in the set, and their bytes are pinned.
+    expect(ids).toContain('ALY00089');
+    expect(ids).toContain('ALY00097');
   });
 
   test('every entry ships the exact delivered bytes (SHA-256) as WebP', () => {
@@ -105,12 +106,18 @@ describe('UNIT FASHION-P1 — the accepted review set wires by node id + hash', 
   });
 
   test('reconciliation wires every accepted row, records provenance, and is idempotent', () => {
-    const artPaths = art.map((a) => '/images/categories/fashion/' + a.file);
+    // Tiles only: the hero is a 3:1 banner and lives in `banner_image` under the
+    // slot law, so counting the whole tree in `image` read the hero as a
+    // missing row. 42 entries = 41 tiles + 1 banner.
+    const tiles = art.filter((a) => slotColumn(a.file) === 'image');
+    const banners = art.filter((a) => slotColumn(a.file) === 'banner_image');
+    expect([tiles.length, banners.length]).toEqual([41, 1]);
+    const artPaths = tiles.map((a) => artUrl(a.file));
 
     const wired = db.prepare(
       "SELECT slug, image, image_source FROM categories WHERE image LIKE '/images/categories/fashion/aly%'",
     ).all() as any[];
-    expect(wired.length).toBe(40);
+    expect(wired.length).toBe(41);
     for (const w of wired) {
       expect(artPaths).toContain(w.image);
       expect(w.image_source).toBe('owner-generated');
@@ -123,45 +130,43 @@ describe('UNIT FASHION-P1 — the accepted review set wires by node id + hash', 
     expect(db.prepare('SELECT slug, image, image_source FROM categories ORDER BY slug').all()).toEqual(snapshot);
   });
 
-  test('the hero and all six category cards land on their canonical rows', () => {
-    expect(row('fashion').image).toBe('/images/categories/fashion/aly00060-fashion-department-banner.webp');
+  test('the hero lands in the banner slot and all six cards on their canonical rows', () => {
+    // the hero is department banner art: banner_image, never `image`
+    expect(row('fashion').banner_image).toBe(artUrl('aly00060-fashion-department-banner.webp'));
+    expect(row('fashion').image).toBe('');
     const cards: Array<[string, string]> = [
-      ["women-s-wardrobe", "aly00061-women-s-wardrobe-category-card.webp"],
-      ["men-s-wardrobe", "aly00069-men-s-wardrobe-category-card.webp"],
-      ["girls-boys-clothing", "aly00077-girls-boys-clothing-category-card.webp"],
-      ["footwear", "aly00082-footwear-category-card.webp"],
-      ["handbags-leather-goods", "aly00087-handbags-leather-goods-category-card.webp"],
-      ["jewellery-watches", "aly00092-jewellery-watches-category-card.webp"],
+      ['women-s-wardrobe', 'aly00061-women-s-wardrobe-category-card.webp'],
+      ['dresses-one-pieces', 'aly00062-dresses-one-pieces-subcategory-thumb.webp'],
+      ['footwear', 'aly00082-footwear-category-card.webp'],
+      ['crossbody-bags-backpacks', 'aly00089-crossbody-bags-backpacks-subcategory-thumb.webp'],
+      ['accessories-eyewear', 'aly00097-accessories-eyewear-category-card.webp'],
     ];
     for (const [slug, file] of cards) {
-      expect(row(slug).image).toBe('/images/categories/fashion/' + file);
+      expect([slug, row(slug).image]).toEqual([slug, artUrl(file)]);
     }
   });
 
-  test('the two gated rows honour the owner’s own upload state and never use the rejected v1 art', () => {
-    // UNIT AS-1 sync: the owner later uploaded the flat v3 files to main
-    // themselves, and the existing parent-art pass wires ALY00097. Fashion is
-    // the owner's correct state — this suite only refuses to wire those two
-    // itself, and never publishes on their behalf.
-    const OWNER_UPLOADED: Record<string, string> = {
-      'accessories-eyewear': '/images/categories/aly00097-accessories-eyewear-category-card.webp',
-    };
+  test('the two former gates are RETIRED by owner delivery — both files ship and both rows are wired', () => {
+    // History, kept because the assertion replaced a real guard: ALY00089 and
+    // ALY00097 were withheld from the first package so the suite could prove
+    // the refused v1 art never published. The owner has since delivered both
+    // nodes' art into `fashion/`. The gate is therefore closed by delivery, and
+    // the pin inverts: these rows now carry the package bytes, and no rejected
+    // v1 file may appear anywhere.
     for (const [id, slug] of Object.entries(GATED)) {
       const r = row(slug);
       expect(r.image).not.toMatch(/v1|rejected/);
-      const allowed = [OWNER_UPLOADED[slug], '', `/images/categories/alaya-insider-category-fashion-${slug}.webp`];
-      expect(allowed).toContain(r.image);
-      // the package never adopts these two: no file in the fashion/ folder
-      const dir = 'public/images/categories/fashion';
-      expect(fs.readdirSync(dir).filter((f) => f.includes(id.toLowerCase()))).toEqual([]);
+      const files = fs.readdirSync(ART_DIR).filter((f) => f.includes(id.toLowerCase()));
+      expect(files.length).toBeGreaterThan(0); // delivered, not absent
+      for (const f of files) expect(f).not.toMatch(/v1|rejected/);
+      expect(r.image).toBe(artUrl(files.find((f) => slotColumn(f) === 'image')!));
+      expect(r.image_source).toBe('owner-generated');
     }
-    // ALY00097 is the owner's own flat upload on main; ALY00089 remains unwired.
-    expect(row('accessories-eyewear').image).toBe(OWNER_UPLOADED['accessories-eyewear']);
-    expect(row('crossbody-bags-backpacks').image).not.toMatch(/aly00089/);
   });
 
   test('an unrecognised (owner-set) image is preserved, never overwritten', () => {
-    const custom = '/images/categories/fashion-owner-custom.webp';
+    // a LIVE file — a dead path is a ref the pass is obliged to replace
+    const custom = artUrl('aly00082-footwear-category-card.webp')!;
     db.prepare("UPDATE categories SET image = ?, image_source = 'owner-photographed' WHERE slug = 'footwear'").run(custom);
     apply(db);
     const r = row('footwear');

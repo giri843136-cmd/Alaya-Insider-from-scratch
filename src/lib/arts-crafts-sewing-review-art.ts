@@ -22,7 +22,7 @@ export interface ArtsCraftsSewingReviewArt {
 }
 
 export const ARTS_CRAFTS_SEWING_REVIEW_ART: ArtsCraftsSewingReviewArt[] = [
-  { id: 'ALY00285', file: 'aly00285-arts-crafts-sewing-department-banner.webp', sha256: '463a9224273df27093cf11d8734ccc739d36f2fdaa7a478a181a35065e057cb2' },
+  { id: 'ALY00285', file: 'aly00285-arts-crafts-sewing-department-banner.webp', sha256: '858a30a0187c4bd53a05d06ea45301513ca060d982ad661fc985a44873df3ced' },
   { id: 'ALY00286', file: 'aly00286-drawing-painting-category-card.webp', sha256: '95c6d93d0ff54c1dd683fef908589cdadcfb0c7e0b36147ddb81118863a76bbf' },
   { id: 'ALY00287', file: 'aly00287-drawing-illustration-subcategory-thumb.webp', sha256: '5cb3b5dfb533c584870f5d705f5fa9b37a4035c51c8a752d79497929989eddd9' },
   { id: 'ALY00288', file: 'aly00288-paints-brushes-canvases-subcategory-thumb.webp', sha256: '1cc59e0a7b2dbd26dee80d2e7b9161f78fcd6efd7bd2fbb273eb382b2cb54b49' },

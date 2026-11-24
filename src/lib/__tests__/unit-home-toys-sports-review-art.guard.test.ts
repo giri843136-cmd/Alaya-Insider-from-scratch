@@ -19,6 +19,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { artPath, artUrl, expectedDims, isBanner, slotColumn, slugOf } from '~/testing/art-slots';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
@@ -87,7 +88,7 @@ describe('UNIT DEPT-ART — Home, Toys and Sports review sets', () => {
   });
 
   const row = (slug: string) =>
-    db.prepare('SELECT id, image, image_source FROM categories WHERE slug = ?').get(slug) as any;
+    db.prepare('SELECT id, image, image_source, banner_image FROM categories WHERE slug = ?').get(slug) as any;
 
   test('the manifests are the delivered sets: 38 home + 25 toys + 28 sports, unique ids and files', () => {
     expect(home.length).toBe(38);
@@ -101,46 +102,47 @@ describe('UNIT DEPT-ART — Home, Toys and Sports review sets', () => {
 
   test('every entry ships the exact delivered bytes with its pinned hash and dimensions', () => {
     for (const a of all) {
-      const p = path.join('public', 'images', 'categories', a.file);
-      expect(fs.existsSync(p)).toBe(true);
-      const buf = fs.readFileSync(p);
+      const p = artPath(a.file);
+      expect([a.file, !!p]).toEqual([a.file, true]);
+      const buf = fs.readFileSync(p as string);
       expect(crypto.createHash('sha256').update(buf).digest('hex')).toBe(a.sha256);
-      const [w, h] = /department-banner/.test(a.file)
-        ? [2400, 800]
-        : /category-card/.test(a.file) ? [1200, 900] : [800, 800];
+      const [w, h] = expectedDims(a.file);
       expect(webpDims(buf)).toEqual({ w, h });
       expect(a.file).not.toMatch(/-category-banner\./);
     }
   });
 
-  test('wiring covers all 91 rows with owner-generated provenance and no prior art', async () => {
+  test('wiring puts all 91 entries in their lawful slot, with owner-generated provenance', async () => {
     const { TAXONOMY_V1 } = await import('@/lib/taxonomy-v1');
     for (const a of all) {
       const node = TAXONOMY_V1.find((n) => n.id === a.id)!;
       expect(node).toBeTruthy();
       const r = row(node.slug);
       expect(r).toBeTruthy();
-      expect([node.slug, r.image]).toEqual([node.slug, '/images/categories/' + a.file]);
-      expect(r.image_source).toBe('owner-generated');
-      expect(r.image).not.toMatch(/alaya-insider-category-|-category-banner\./);
+      const column = slotColumn(a.file);
+      expect([node.slug, r[column]]).toEqual([node.slug, artUrl(a.file)]);
+      if (column === 'banner_image') {
+        // the slot law: a banner never occupies the tile column
+        expect([node.slug, r.image]).toEqual([node.slug, '']);
+      } else {
+        expect(r.image_source).toBe('owner-generated');
+        expect(r.image).not.toMatch(/alaya-insider-category-|-category-banner\./);
+      }
     }
-    expect(row('home-kitchen').image).toBe('/images/categories/aly00165-home-kitchen-department-banner.webp');
-    expect(row('home-decor').image).toBe('/images/categories/aly00166-home-decor-category-card.webp');
-    expect(row('decor-styling').image).toBe(
-      '/images/categories/aly00167-decor-styling-subcategory-thumb.webp',
-    );
-    expect(row('toys-games').image).toBe('/images/categories/aly00203-toys-games-department-banner.webp');
-    expect(row('games-puzzles').image).toBe('/images/categories/aly00208-games-puzzles-category-card.webp');
-    expect(row('board-family-games').image).toBe(
-      '/images/categories/aly00209-board-family-games-subcategory-thumb.webp',
-    );
-    expect(row('sports-fitness-outdoors').image).toBe(
-      '/images/categories/aly00228-sports-fitness-outdoors-department-banner.webp',
-    );
-    expect(row('fitness-training').image).toBe('/images/categories/aly00229-fitness-training-category-card.webp');
-    expect(row('cardio-home-training').image).toBe(
-      '/images/categories/aly00230-cardio-home-training-subcategory-thumb.webp',
-    );
+    // spot pins, addressed by the delivered file rather than a guessed folder
+    const pin = (slug: string, file: string) => {
+      const r = row(slug);
+      expect([slug, r[slotColumn(file)]]).toEqual([slug, artUrl(file)]);
+    };
+    pin('home-kitchen', 'aly00165-home-kitchen-department-banner.webp');
+    pin('home-decor', 'aly00166-home-decor-category-card.webp');
+    pin('decor-styling', 'aly00167-decor-styling-subcategory-thumb.webp');
+    pin('toys-games', 'aly00203-toys-games-department-banner.webp');
+    pin('games-puzzles', 'aly00208-games-puzzles-category-card.webp');
+    pin('board-family-games', 'aly00209-board-family-games-subcategory-thumb.webp');
+    pin('sports-fitness-outdoors', 'aly00228-sports-fitness-outdoors-department-banner.webp');
+    pin('fitness-training', 'aly00229-fitness-training-category-card.webp');
+    pin('cardio-home-training', 'aly00230-cardio-home-training-subcategory-thumb.webp');
   });
 
   test('reconciliation is idempotent and preserves an owner-set image', () => {
@@ -148,7 +150,9 @@ describe('UNIT DEPT-ART — Home, Toys and Sports review sets', () => {
     apply(db);
     expect(db.prepare('SELECT slug, image, image_source FROM categories ORDER BY slug').all()).toEqual(snapshot);
 
-    const custom = '/images/categories/home-owner-custom.webp';
+    // a LIVE file the owner could plausibly have chosen: a dead path is a ref
+    // the pass is obliged to replace, so it cannot demonstrate preservation.
+    const custom = artUrl('aly00166-home-decor-category-card.webp')!;
     db.prepare("UPDATE categories SET image = ?, image_source = 'owner-photographed' WHERE slug = 'wall-art-mirrors'").run(custom);
     apply(db);
     const r = row('wall-art-mirrors');
@@ -164,28 +168,28 @@ describe('UNIT DEPT-ART — Home, Toys and Sports review sets', () => {
     };
 
     const homePage = await render(['home-kitchen']);
-    expect(homePage).toContain('src="/images/categories/aly00166-home-decor-category-card.webp"');
-    expect(homePage).toContain('src="/images/categories/aly00199-light-ventilation-category-card.webp"');
+    expect(homePage).toContain(`src="${artUrl('aly00166-home-decor-category-card.webp')}"`);
+    expect(homePage).toContain(`src="${artUrl('aly00199-light-ventilation-category-card.webp')}"`);
     expect(homePage).not.toContain('/images/categories/alaya-insider-category-home');
 
     const decor = await render(['home-kitchen', 'home-decor']);
-    expect(decor).toContain('src="/images/categories/aly00167-decor-styling-subcategory-thumb.webp"');
-    expect(decor).toContain('src="/images/categories/aly00170-rugs-soft-flooring-subcategory-thumb.webp"');
+    expect(decor).toContain(`src="${artUrl('aly00167-decor-styling-subcategory-thumb.webp')}"`);
+    expect(decor).toContain(`src="${artUrl('aly00170-rugs-soft-flooring-subcategory-thumb.webp')}"`);
 
     const toysPage = await render(['toys-games']);
-    expect(toysPage).toContain('src="/images/categories/aly00204-building-making-play-category-card.webp"');
-    expect(toysPage).toContain('src="/images/categories/aly00224-outdoor-play-ride-ons-category-card.webp"');
+    expect(toysPage).toContain(`src="${artUrl('aly00204-building-making-play-category-card.webp')}"`);
+    expect(toysPage).toContain(`src="${artUrl('aly00224-outdoor-play-ride-ons-category-card.webp')}"`);
 
     const games = await render(['toys-games', 'games-puzzles']);
-    expect(games).toContain('src="/images/categories/aly00209-board-family-games-subcategory-thumb.webp"');
-    expect(games).toContain('src="/images/categories/aly00211-jigsaw-brain-puzzles-subcategory-thumb.webp"');
+    expect(games).toContain(`src="${artUrl('aly00209-board-family-games-subcategory-thumb.webp')}"`);
+    expect(games).toContain(`src="${artUrl('aly00211-jigsaw-brain-puzzles-subcategory-thumb.webp')}"`);
 
     const sportsPage = await render(['sports-fitness-outdoors']);
-    expect(sportsPage).toContain('src="/images/categories/aly00229-fitness-training-category-card.webp"');
-    expect(sportsPage).toContain('src="/images/categories/aly00253-sports-lifestyle-fan-gear-category-card.webp"');
+    expect(sportsPage).toContain(`src="${artUrl('aly00229-fitness-training-category-card.webp')}"`);
+    expect(sportsPage).toContain(`src="${artUrl('aly00253-sports-lifestyle-fan-gear-category-card.webp')}"`);
 
     const fitness = await render(['sports-fitness-outdoors', 'fitness-training']);
-    expect(fitness).toContain('src="/images/categories/aly00230-cardio-home-training-subcategory-thumb.webp"');
-    expect(fitness).toContain('src="/images/categories/aly00232-fitness-accessories-tracking-subcategory-thumb.webp"');
+    expect(fitness).toContain(`src="${artUrl('aly00230-cardio-home-training-subcategory-thumb.webp')}"`);
+    expect(fitness).toContain(`src="${artUrl('aly00232-fitness-accessories-tracking-subcategory-thumb.webp')}"`);
   });
 });

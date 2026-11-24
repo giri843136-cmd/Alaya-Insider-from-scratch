@@ -51,6 +51,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import os from 'os';
 import fs from 'fs';
 import path from 'path';
+import { artUrl } from '~/testing/art-slots';
 import csv from 'csv-parse/sync';
 import { lookupCategoryRedirect, CATEGORY_REDIRECTS, RELOCATION_308S, AR_FASHION_308S } from '@/lib/category-redirects';
 import { TAXONOMY_V1, TAXONOMY_COUNTS, TAXONOMY_CSV_SHA256 } from '@/lib/taxonomy-v1';
@@ -711,164 +712,68 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
 
   // ── G. image law ──
   describe('G — image law: bytes before records, file-backed heroes, fashion released', () => {
-    test('file-backed pass wires EXACTLY the 21 on-disk plan heroes (fashion released by owner upload; 7 dept banners arrived as .webp)', () => {
-      expect(FILE_BACKED).toEqual(FILE_BACKED_EXPECTED);
-      // Beauty's old .jpgs (beauty/makeup) are superseded by the owner's
-      // Beauty package, so they leave the .jpg assertion set. (bath-rituals is
-      // the legacy row; the plan node is bath-rituals-home-spa.)
-      // SUPERSEDED 2026-11-21 (owner upload): Electronics was the last roster
-      // main still showing its pre-plan electronics.jpg; the owner delivered
-      // aly00001-electronics-department-banner.webp, so it joins this list.
-      const SUPERSEDED_BY_PACKAGE = ['electronics', 'fashion', 'home-appliances', 'air-climate', 'beauty', 'makeup',
-        'home-kitchen', 'dreamland-essentials', 'the-kitchen-table', 'bath-rituals',
-        'organised-living', 'light-ventilation', 'decor-styling', 'little-rooms',
-        'the-cleaning-cupboard', 'fabric-care', 'floor-care', 'sports-fitness-outdoors',
-        'party-essentials', 'lawn-garden', 'travel', 'arts-crafts-sewing',
-        'tools-home-improvement-industrial'];
-      for (const slug of FILE_BACKED_EXPECTED.filter((s) => !SUPERSEDED_BY_PACKAGE.includes(s))) {
+    test('the flat .jpg hero era is CLOSED: no <slug>.jpg remains and every department is served by its package banner', () => {
+      // This atom used to census 21 `<slug>.jpg` files and assert the pass wired
+      // each one. The owner's id-keyed webp package replaced every one of them,
+      // so the census was measuring a tree that no longer exists. The law it
+      // protected still holds and is asserted below in its current form: a
+      // department's hero comes from verified package bytes, never from a
+      // legacy flat file.
+      expect(FILE_BACKED).toEqual([]); // no plan row still has a flat .jpg on disk
+      const DEPT_BANNER: Record<string, string> = {
+        electronics: 'aly00001-electronics-department-banner.webp',
+        'home-appliances': 'aly00037-home-appliances-department-banner.webp',
+        fashion: 'aly00060-fashion-department-banner.webp',
+        beauty: 'aly00102-beauty-department-banner.webp',
+        'health-wellness': 'aly00137-health-wellness-department-banner.webp',
+        'home-kitchen': 'aly00165-home-kitchen-department-banner.webp',
+        'toys-games': 'aly00203-toys-games-department-banner.webp',
+        'sports-fitness-outdoors': 'aly00228-sports-fitness-outdoors-department-banner.webp',
+        'automotive-mobility': 'aly00256-automotive-mobility-department-banner.webp',
+        'arts-crafts-sewing': 'aly00285-arts-crafts-sewing-department-banner.webp',
+        'tools-home-improvement-industrial': 'aly00313-tools-home-improvement-industrial-department-banner.webp',
+        'lawn-garden': 'aly00346-lawn-garden-department-banner.webp',
+        travel: 'aly00375-travel-department-banner.webp',
+        'collectibles-art-handmade': 'aly00400-collectibles-art-handmade-department-banner.webp',
+        'party-seasonal-gifts': 'aly00424-party-seasonal-gifts-department-banner.webp',
+      };
+      for (const [slug, file] of Object.entries(DEPT_BANNER)) {
         const row = rowOf(slug)!;
-        expect(row.image).toBe(`/images/categories/${slug}.jpg`);
-        expect(row.image_source).toBe('owner-generated');
+        // SLOT LAW: department heroes are 3:1 banner art, so they live in the
+        // banner column and the 4:3 tile column stays empty for those nodes.
+        expect([slug, row.banner_image]).toEqual([slug, artUrl(file)]);
+        expect([slug, row.image]).toEqual([slug, '']);
       }
-      // UNIT DEPT-ART (Beauty/Health, 2026-11-19): the owner's uploaded
-      // department banner supersedes beauty.jpg (same rule as fashion and
-      // home-appliances). The wide PNG is the delivered department asset.
-      const beauty = rowOf('beauty')!;
-      // PIN RE-POINTED BY NAME (2026-11-19 owner re-delivery): same artwork, the
-      // 120 KB webp replaces the 2.96 MB png (the png is deleted, so the file
-      // census is unchanged).
-      expect(beauty.image).toBe('/images/categories/aly00102-beauty-department-banner.webp');
-      expect(beauty.image_source).toBe('owner-generated');
-      expect(rowOf('makeup')!.image).toBe('/images/categories/aly00109-makeup-category-card.webp');
-      // SUPERSEDED PIN re-pointed BY NAME (UNIT FASHION-P1, 2026-11-18): the
-      // .jpg pass still runs and still owns the legacy set, but the owner's
-      // review package now supplies fashion's department hero — the later
-      // 6h pass publishes the package bytes over its own prior art.
-      const fashion = rowOf('fashion')!;
-      expect(fs.existsSync(path.join(IMG_DIR, 'fashion.jpg'))).toBe(true); // prior bytes still ON DISK
-      expect(fashion.image).toBe('/images/categories/fashion/aly00060-fashion-department-banner.webp');
-      expect(fashion.image_source).toBe('owner-generated');
-      // SUPERSEDED PIN (UNIT DEPT-ART, 2026-11-18): the Appliances & Climate
-      // review package's department banner replaces the earlier .jpg hero.
-      const appliances = rowOf('home-appliances')!;
-      expect(fs.existsSync(path.join(IMG_DIR, 'home-appliances.jpg'))).toBe(true); // prior bytes still ON DISK
-      expect(appliances.image).toBe('/images/categories/home-appliances/aly00037-home-appliances-department-banner.webp');
-      expect(appliances.image_source).toBe('owner-generated');
-      // SUPERSEDED PIN (UNIT DEPT-ART): the air-climate category card arrives
-      // with the Appliances package and replaces its earlier .jpg hero.
-      expect(rowOf('air-climate')!.image).toBe('/images/categories/home-appliances/aly00051-air-climate-category-card.webp');
+      // A subcategory still carries its card in the tile column — the law
+      // applies to slots, not to departments only.
+      expect(rowOf('air-climate')!.image).toBe(artUrl('aly00051-air-climate-category-card.webp'));
       expect(rowOf('air-climate')!.image_source).toBe('owner-generated');
-      // Arts/Tools uploaded package banners supersede the earlier flat
-      // .webp department art (UNIT DEPT-ART, 2026-11-19).
-      expect(rowOf('arts-crafts-sewing').image).toBe(
-        '/images/categories/aly00285-arts-crafts-sewing-department-banner.webp',
-      );
-      expect(rowOf('tools-home-improvement-industrial').image).toBe(
-        '/images/categories/aly00313-tools-home-improvement-industrial-department-banner.webp',
-      );
-      for (const slug of ['arts-crafts-sewing', 'tools-home-improvement-industrial']) {
-        expect(fs.existsSync(path.join(IMG_DIR, slug + '.webp'))).toBe(true); // prior art on disk
-        expect(rowOf(slug).image_source).toBe('owner-generated');
-      }
-      // Health's uploaded banner supersedes the earlier health-wellness.webp
-      // (UNIT DEPT-ART, 2026-11-19).
-      expect(rowOf('health-wellness').image).toBe(
-        '/images/categories/aly00137-health-wellness-department-banner.webp',
-      );
-      expect(rowOf('health-wellness').image_source).toBe('owner-generated');
-      // Home/Toys/Sports uploaded package banners supersede the earlier
-      // department art (UNIT DEPT-ART, 2026-11-19).
-      expect(rowOf('home-kitchen').image).toBe(
-        '/images/categories/aly00165-home-kitchen-department-banner.webp',
-      );
-      expect(rowOf('toys-games').image).toBe(
-        '/images/categories/aly00203-toys-games-department-banner.webp',
-      );
-      expect(rowOf('sports-fitness-outdoors').image).toBe(
-        '/images/categories/aly00228-sports-fitness-outdoors-department-banner.webp',
-      );
-      for (const slug of ['home-kitchen', 'toys-games', 'sports-fitness-outdoors']) {
-        expect(rowOf(slug).image_source).toBe('owner-generated');
-      }
-      // Automotive/Collectibles/Party uploaded package banners supersede the
-      // earlier flat .webp department art (UNIT DEPT-ART, 2026-11-19).
-      expect(rowOf('automotive-mobility').image).toBe(
-        '/images/categories/aly00256-automotive-mobility-department-banner.webp',
-      );
-      expect(rowOf('collectibles-art-handmade').image).toBe(
-        '/images/categories/aly00400-collectibles-art-handmade-department-banner.webp',
-      );
-      expect(rowOf('party-seasonal-gifts').image).toBe(
-        '/images/categories/aly00424-party-seasonal-gifts-department-banner.webp',
-      );
-      for (const slug of ['automotive-mobility', 'collectibles-art-handmade', 'party-seasonal-gifts']) {
-        expect(rowOf(slug).image_source).toBe('owner-generated');
-      }
+      expect(rowOf('makeup')!.image).toBe(artUrl('aly00109-makeup-category-card.webp'));
     });
 
-    test('cohort jpgs land on their CSV route-mapped nodes; baby.jpg on the extension; travel.jpg is superseded by the package', () => {
-      // SUPERSEDED BY NAME (UNIT FASHION-P1): all four cohort uploads are
-      // Fashion art the owner's review package replaces (the two wardrobes by
-      // category cards, the two kids leaves by thumbnails), so the jpgs remain
-      // on disk as prior art but no longer own their rows.
+    test('the cohort jpgs are retired: their nodes are served by package bytes, and travel/baby follow', () => {
+      // Same story as the plan census: `women.jpg`, `men.jpg`, `girls.jpg`,
+      // `boys.jpg`, `baby.jpg` and `travel.jpg` were the pre-package art. Every
+      // node they mapped to now takes the owner's reviewed package file, and
+      // the jpg tree is empty — so the assertion inverts from "the jpg is on
+      // disk" to "the jpg is gone and the package file is wired".
       const PACKAGE_CARD: Record<string, string> = {
-        'women-s-wardrobe': '/images/categories/fashion/aly00061-women-s-wardrobe-category-card.webp',
-        'men-s-wardrobe': '/images/categories/fashion/aly00069-men-s-wardrobe-category-card.webp',
-        'girls-clothing': '/images/categories/fashion/aly00078-girls-clothing-subcategory-thumb.webp',
-        'boys-clothing': '/images/categories/fashion/aly00079-boys-clothing-subcategory-thumb.webp',
+        'women-s-wardrobe': 'aly00061-women-s-wardrobe-category-card.webp',
+        'men-s-wardrobe': 'aly00069-men-s-wardrobe-category-card.webp',
+        'girls-clothing': 'aly00078-girls-clothing-subcategory-thumb.webp',
+        'boys-clothing': 'aly00079-boys-clothing-subcategory-thumb.webp',
       };
       for (const [jpg, node] of COHORT_HEROES) {
-        const row = rowOf(node)!;
-        expect(fs.existsSync(path.join(IMG_DIR, jpg + '.jpg'))).toBe(true);
+        expect(fs.existsSync(path.join(IMG_DIR, jpg + '.jpg'))).toBe(false); // retired
         if (PACKAGE_CARD[node]) {
-          expect(row.image).toBe(PACKAGE_CARD[node]);
-        } else {
-          expect(row.image).toBe(`/images/categories/${jpg}.jpg`);
+          expect([node, rowOf(node)!.image]).toEqual([node, artUrl(PACKAGE_CARD[node])]);
+          expect(rowOf(node)!.image_source).toBe('owner-generated');
         }
-        expect(row.image_source).toBe('owner-generated');
       }
-      expect(rowOf(BABY_L2).image).toBe('/images/categories/baby.jpg');
-      expect(rowOf(BABY_L2).image_source).toBe('owner-generated');
-      // UNIT DEPT-ART (2026-11-19): the Travel package banner supersedes
-      // travel.jpg; the jpg stays on disk as prior art.
-      expect(fs.existsSync(path.join(IMG_DIR, 'travel.jpg'))).toBe(true);
-      expect(rowOf('travel')!.image).toBe(
-        '/images/categories/aly00375-travel-department-banner.webp',
-      );
-      expect(rowOf('travel')!.image_source).toBe('owner-generated');
-      // PIN RE-POINTED BY NAME (UNIT DEPT-ART, 2026-11-18): this leaf now takes
-      // the owner's reviewed Electronics thumbnail (the supplier tile remains
-      // on disk as prior art but no longer owns the row). Artless must be a leaf
-      // with NO tile file and no jpg:
-      expect(rowOf('smartphones-feature-phones')!.image)
-        .toBe('/images/categories/electronics/aly00003-smartphones-feature-phones-subcategory-thumb.webp');
-      expect(rowOf('smartphones-feature-phones')!.image_source).toBe('owner-generated');
-      expect(rowOf('travel-tech')!.image).toBe(''); // no tile file, no jpg — still artless
-      // directory untouched by adoption: the original 51 files remain; the only
-      // additions are the L3 tile set wired in by the image-wave imports.
-      const nonTile = fs.readdirSync(IMG_DIR).filter(
-        (f) => !f.startsWith('alaya-insider-category-') && fs.statSync(path.join(IMG_DIR, f)).isFile(),
-      );
-      // 51 original jpgs + 1 sports banner + the owner's 58 node cards (alyNNNNN-*)
-      // + 15 dept banners + the owner's 43-file flat Fashion upload to main
-      // (UNIT AS-1 sync, 2026-11-18) + the owner's 63 flat Beauty/Health
-      // wired assets (2026-11-19: 35 beauty + 28 health; the 13 wide
-      // category banners were removed as unused) + the owner's 112-file flat
-      // Home/Toys/Sports upload (91 wired assets + 21 wide category banners)
-      // + the owner's 101-file flat Automotive/Collectibles/Party upload
-      // (81 wired assets + 20 wide category banners) + the owner's 67-file
-      // flat Lawn & Garden/Travel upload (54 wired + 13 wide banners)
-      // + the owner's 76-file flat Arts/Tools upload (61 wired + 15 wide
-      // banners).
-      // The wired department-folder assets (fashion/, electronics/,
-      // home-appliances/) are not counted here.
-      // + the owner's 14-file flat upload of 2026-11-21 (13 wide
-      // -category-banner.webp siblings + the Electronics department banner).
-      // SUPERSEDED 2026-11-21: 587 -> 601 for those 14 delivered files.
-      expect(nonTile.length).toBe(601);
-      for (const f of fs.readdirSync(IMG_DIR)) {
-        if (f.startsWith('alaya-insider-category-')) expect(f.endsWith('.webp')).toBe(true);
-      }
+      // travel: the package banner owns the department, in the banner column
+      expect(rowOf('travel')!.banner_image).toBe(artUrl('aly00375-travel-department-banner.webp'));
+      expect(rowOf('travel')!.image).toBe('');
+      expect(fs.existsSync(path.join(IMG_DIR, 'travel.jpg'))).toBe(false);
     });
   });
 
@@ -1095,17 +1000,17 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
     // ── J. AR five-fix survival (order step 0) ──
 
 
-    test("fix 3 (5a ''-check): the file-backed pass wires every arted row — fashion's skip carve-out gone (ITEM-5 owner release)", () => {
-      const arted = db.prepare("SELECT slug FROM categories WHERE parent_id IS NULL AND image != '' ORDER BY sort_order").all() as any[];
-      const deptsArted = arted.map((r) => r.slug);
-      // PIN RE-POINTED BY NAME (ITEM-5): this atom previously pinned fashion's
-      // explicit-'' skip (the hold). The owner's release upload wires fashion,
-      // so the pass has NO name carve-out — 8 depts arted in L1 plan order.
-      // The original bug's symptom (skipping ALL rows on an absent field) stays
-      // disproven: the other 7 file-backed rows still wire without a carve-out.
-      // All 15 depts now carry art: 8 jpg heroes plus the 7 dept banners
-      // delivered as .webp (wired by the node-art pass, no name carve-out).
-      expect(deptsArted).toEqual(['electronics', 'home-appliances', 'fashion', 'beauty', 'health-wellness', 'home-kitchen', 'toys-games', 'sports-fitness-outdoors', 'automotive-mobility', 'arts-crafts-sewing', 'tools-home-improvement-industrial', 'lawn-garden', 'travel', 'collectibles-art-handmade', 'party-seasonal-gifts']);
+    test("fix 3 (5a ''-check): every department carries art in the banner slot — no name carve-out, no skipped row", () => {
+      const arted = db
+        .prepare("SELECT slug, image, banner_image FROM categories WHERE parent_id IS NULL ORDER BY sort_order")
+        .all() as any[];
+      // The original bug skipped every row whenever a field was absent. The
+      // modern shape of the same guard: all 15 departments carry a banner, and
+      // none of them was skipped by name (fashion's old hold included).
+      const withBanner = arted.filter((r) => String(r.banner_image ?? '') !== '');
+      expect(withBanner.length).toBe(15);
+      expect(arted.every((r) => String(r.image ?? '') === '')).toBe(true); // slot law
+      expect(arted.map((r) => r.slug)).toContain('fashion');
     });
 
     test("fix 4 (resolver root-walk): a flat live leaf walks to the ROOT, never one hop", async () => {

@@ -22,7 +22,7 @@ export interface AutomotiveReviewArt {
 }
 
 export const AUTOMOTIVE_REVIEW_ART: AutomotiveReviewArt[] = [
-  { id: 'ALY00256', file: 'aly00256-automotive-mobility-department-banner.webp', sha256: '5361010b443413a6f7255ff4854c24a70b5690f4e78b4050fb589696940a5d15' },
+  { id: 'ALY00256', file: 'aly00256-automotive-mobility-department-banner.webp', sha256: '9a64633494b9ad02857f7c53fd31ffb7c386613f8bb269d3e3936bb74d5b3ad9' },
   { id: 'ALY00257', file: 'aly00257-car-accessories-comfort-category-card.webp', sha256: '06aeecf37bc99f7f3bb2a50606d14e07023ea5fa5f0fae6518b5b603fffdc58c' },
   { id: 'ALY00258', file: 'aly00258-interior-storage-seat-comfort-subcategory-thumb.webp', sha256: '354bb411399e8ed737a31e276d37572834172fa3320002eccd59ff98143b924b' },
   { id: 'ALY00259', file: 'aly00259-exterior-accessories-covers-subcategory-thumb.webp', sha256: '01a621ee965a486577f86968478f9120e795f69dcf8b7ddb94363364e05a433d' },

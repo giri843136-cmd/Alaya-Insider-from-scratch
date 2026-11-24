@@ -22,7 +22,7 @@ export interface ToolsHomeImprovementIndustrialReviewArt {
 }
 
 export const TOOLS_HOME_IMPROVEMENT_INDUSTRIAL_REVIEW_ART: ToolsHomeImprovementIndustrialReviewArt[] = [
-  { id: 'ALY00313', file: 'aly00313-tools-home-improvement-industrial-department-banner.webp', sha256: 'b17df7a6841bb7b76e66005f0bc08065907e2bf4b144fc592aa200d0a4257212' },
+  { id: 'ALY00313', file: 'aly00313-tools-home-improvement-industrial-department-banner.webp', sha256: '51e1ba5b96beaba17a41ac09ba8f98db252f6a08361f32bc043ce8fc634d2797' },
   { id: 'ALY00314', file: 'aly00314-hand-tools-measuring-category-card.webp', sha256: '85ffcfb3e752175718d942836dd670bc763704c02eeb0b43eaa50294a2eb2e71' },
   { id: 'ALY00315', file: 'aly00315-screwdrivers-pliers-wrenches-subcategory-thumb.webp', sha256: 'fd9fda9cde564b1ce5f860bb18b69e64c3846b887fb06b822660d4ce7a448e5d' },
   { id: 'ALY00316', file: 'aly00316-measuring-layout-tools-subcategory-thumb.webp', sha256: '6aeda5ab92a29d224af41bac6865d3e0e19c611cfa866917155f0fc794da84c9' },
