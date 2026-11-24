@@ -1,86 +1,109 @@
 # Product research — verified batches for import
 
-This folder holds real, checked product data for `Admin → Products → Import`. It
-exists because the storefront is empty and the honest way to fill it is from
-listings someone actually opened, not from memory.
+Real, checked product data for `Admin → Products → Import`, because the storefront
+is empty and the honest way to fill it is from listings someone actually opened.
 
 ## The rule this folder runs on
 
-**One row = one listing I opened on Amazon and read.** ASIN, title, price, rating,
-review count and image come from Amazon's page. If a field was not on the page, it
-is blank — never guessed. A blank `us_asin` means *I did not verify a .com
-listing*, not *it does not exist*.
+**One row = one listing opened on Amazon and read.** ASIN, title, price, rating,
+review count and image came from Amazon's page. A field that was not on the page is
+blank, never guessed. A blank `us_asin` means *no .com listing was verified*, not
+*it does not exist*.
 
-Every row also meets the owner's filter:
+Every row meets the owner's filter, and the values are **in the file** so the rule
+is auditable after import:
 
-- **4.0★ or better**
-- **more than 1,000 reviews**
+- `rating` ≥ **4.0**
+- `review_count` > **1,000**
 
-Both are checked per row; the CSV carries the rating so the rule is auditable, and
-the review counts are in the `.md` companion file.
+## Coverage — read this first
 
-## What is in here
+| Department | Rows | Status |
+|---|---|---|
+| Electronics & Computing | 32 | done for this pass |
+| Beauty & Personal Care | 4 | started |
+| Home, Furniture & Kitchen | 4 | started |
+| **Appliances & Climate** | 0 | not started |
+| **Fashion & Apparel** | 0 | not started |
+| **Health & Wellness** | 0 | not started |
+| **Toys & Games** | 0 | not started |
+| **Sports & Outdoors** | 0 | not started |
+| **Automotive & Mobility** | 0 | not started |
+| **Arts, Crafts & Sewing** | 0 | not started |
+| **Tools, Home Improvement & Industrial** | 0 | not started |
+| **Garden, Patio & Outdoor Living** | 0 | not started |
+| **Luggage & Travel** | 0 | not started |
+| **Collectibles, Art & Handmade** | 0 | not started |
+| **Party, Seasonal & Gifts** | 0 | not started |
+
+**40 rows of the ~450 asked for, across 3 of 15 departments.** Everything below is
+about why, and what changes it.
+
+## Files
 
 | File | What it is |
 |---|---|
-| `electronics-batch-01.csv` | 32 rows, importer schema, validated by the site's own `parseImportCsv` — 0 errors |
-| `electronics-batch-01.md` | The same batch as a readable table with clickable amazon.in links |
+| `electronics-batch-01.csv` | 32 rows — importer schema, parses with **0 row errors** |
+| `beauty-home-batch-02.csv` | 8 rows — parses with **0 row errors** |
+| `*-batch-*.md` | The same data as readable tables with clickable amazon.in links |
+| `image-sources.csv` | ASIN → Amazon CDN image URL, for the upload step |
 
-```bash
-# re-run the validation any time
-npx jest src/lib/__tests__/unit-product-import*.test.ts
-```
+## Two corrections this folder has already absorbed
 
-The batch splits as: Audio & Listening 10, Personal Tech & Mobile 10,
-Computers & Work 9, Home Tech & Entertainment 3.
+**1. My first validation was wrong.** I checked a non-existent `errors` key on the
+parser result and reported "0 errors". The real per-row errors live on
+`row.errors`, and when I finally read them **all 40 rows were failing**. Fixed, but
+worth recording: a green check that was never looking at the right field is worse
+than no check.
 
-## Columns
+**2. The importer refuses off-site images — correctly.** `primary_image:
+https://m.media-amazon.com/...` is rejected ("refused; upload the image or use a
+site-local path"). So `primary_image` is blank in both files, and the CDN URLs live
+in `image-sources.csv` instead. Blank means the storefront draws its branded
+placeholder plate, not a broken image. To finish a row: download the image, upload
+it, then set `primary_image` to the local path.
 
-```
-name, category, brand, india_asin, us_asin, current_price, currency, rating,
-short_description, why_we_recommend, primary_image, seo_title, seo_description, status
-```
+**3. One ASIN cannot fill both columns.** The SanDisk Cruzer Blade exists at
+`amazon.com/dp/B005FYNT3G` (verified — same drive, `SDCZ50-032G-B35`), but the
+importer refuses one ASIN claimed twice in a file. So `us_asin` is blank there and
+the verified .com URL is recorded below instead.
 
-- `category` must name an **existing** taxonomy node — unknown categories are
-  refused at import (never auto-created). Batch 01 uses four second-tier nodes
-  under Electronics & Computing.
-- `india_asin` / `us_asin` are 10-character ASINs. The importer builds the
-  affiliate links from them; never paste a rendered URL.
-- `status` is `draft` for every row, deliberately: publish after the category page
-  has its own copy.
-- `why_we_recommend` is original editorial copy. It states a fact from the listing
-  and one honest caveat; it does not invent test results, awards or comparisons.
+## Verified .com links
 
-## The .com question, measured
-
-ASINs are sometimes shared between marketplaces and sometimes not. Tested:
-
-| Product | amazon.in | amazon.com/dp/B005FYNT3G |
+| Product | amazon.in | amazon.com |
 |---|---|---|
-| SanDisk Cruzer Blade 32GB | resolves, `B005FYNT3G` | **resolves to the same drive** (`SDCZ50-032G-B35`) |
+| SanDisk Cruzer Blade 32GB | `B005FYNT3G` | `https://www.amazon.com/dp/B005FYNT3G` — verified, same product |
 
-So parity is real for global SKUs — but it has to be checked per ASIN. One row in
-batch 01 carries a verified `us_asin`; the rest are blank on purpose. Budget one
-fetch per row to fill them.
+Everything else: **not verified**. ASIN parity between marketplaces is real for some
+global SKUs and absent for others, so it has to be checked per ASIN — one fetch per
+row. Twelve products here are India-only brands (boAt, Noise, Portronics, Zebronics,
+Ambrane, Fire-Boltt, Pikkme, Dyazo, Ant Esports, Presto, Milton, Pigeon); the .com
+marketplace does not carry them.
 
-## Throughput, honestly
+## Why not 450 rows in one go
 
-Collecting this batch — four bestseller pages plus filter, copy and validation —
-cost one working session for **32 rows in 1 department**. The taxonomy has **15
-departments**, so 30–50 rows each is roughly **450 rows, i.e. 14 more batches** at
-this rate.
+Each row costs a page fetch, a filter check, and original copy. Measured:
 
-Two faster paths exist, and both need the owner:
+- 40 rows ≈ 7 Amazon pages read (4 Electronics subcategories, Beauty, Home & Kitchen,
+  plus two dead-end department paths) — **one working session**.
+- 450 rows ≈ **14 more sessions** at this rate.
 
-1. **Amazon Creators API** — the site already has the integration
-   (`/admin/amazon`). With real keys, prices and availability come from Amazon and
-   the ASIN collection stops being manual.
-2. **A decided product list** — if the owner names the 30 models per department,
-   verification is one fetch per model instead of exploratory browsing.
+That is the honest arithmetic, and padding the count is not an option: an invented
+ASIN ships a broken link to a customer, and an invented review count is a lie in
+the marketing.
 
-## What this folder does not do
+Two changes make it fast, and both need the owner:
 
-- It does not publish anything. Rows are drafts and importing is a manual step.
-- It does not claim these are the "best" products — they are the best-selling
-  listings that clear the rating floor.
-- It does not carry affiliate tags; the site adds them at render time.
+1. **Amazon Creators API keys** (`/admin/amazon` already has the integration).
+   ASINs, prices and availability come from Amazon directly; collection stops being
+   manual and prices stop going stale.
+2. **An owner-decided model list** — 30 named products per department. Verification
+   becomes one fetch per model instead of browsing bestseller pages, roughly
+   tripling the rate.
+
+## Import order
+
+1. Import a batch CSV (`status=draft`, so nothing publishes).
+2. Upload images from `image-sources.csv`, set `primary_image` per row.
+3. Publish only after the category page has its own copy — the taxonomy rule for
+   indexable categories is a real product selection plus unique text.
