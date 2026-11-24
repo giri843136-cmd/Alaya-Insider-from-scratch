@@ -121,3 +121,25 @@ describe('rows-rise — the spec-row rhythm', () => {
     expect(page).toContain('className="rows-rise mt-5 divide-y');
   });
 });
+
+describe('editorial voice — one display face across the storefront', () => {
+  it('the product name is set in the house display face', () => {
+    const page = read('src/app/(public)/product/[slug]/page.tsx');
+    expect(page).toContain('font-display text-[clamp(1.55rem');
+    // the commerce sans is still used for labels; only the name moved
+    expect(page).toContain('Why we recommend it');
+  });
+
+  it('the catalogue results settle as a grid, not one animation per card', () => {
+    const page = read('src/app/(public)/products/page.tsx');
+    expect(page).toContain('fade-in-up grid grid-cols-1 gap-5');
+    expect(page).toContain('fade-in-up mb-6 flex flex-wrap');
+  });
+
+  it('the Alaya Edit carries the index pill and the display headline', () => {
+    const home = read('src/app/(public)/page.tsx');
+    expect(home).toContain('lookbook-index');
+    expect(home).toContain('Edit 01');
+    expect(home).toContain('font-display text-[clamp(1.4rem');
+  });
+});

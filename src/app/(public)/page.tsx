@@ -323,6 +323,10 @@ export default async function HomePage() {
             <div className="shop-card !p-0 overflow-hidden">
               <div className="w-full sm:flex sm:items-stretch">
                 <Link href={`/product/${featuredPick.slug}`} className="group relative block bg-[#f6f1e9] sm:w-[46%] sm:shrink-0">
+                  {/* The same index pill the collection plates carry, so the
+                      editorial section reads as part of one system rather than
+                      a one-off band. */}
+                  <span aria-hidden="true" className="lookbook-index">Edit 01</span>
                   <div className="media-zoom relative aspect-[4/3] w-full sm:h-full sm:aspect-auto sm:min-h-[280px]">
                     {featuredPick.primary_image ? (
                       <img src={featuredPick.primary_image} alt={featuredPick.image_alt || featuredPick.name} width={800} height={600} className="absolute inset-0 h-full w-full object-cover transition-transform duration-[900ms] ease-out-expo group-hover:scale-[1.03]" loading="lazy" decoding="async" />
@@ -333,8 +337,11 @@ export default async function HomePage() {
                 </Link>
 
                 <div className="min-w-0 flex-1 px-5 py-5 sm:px-7 sm:py-6">
-                  <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-forest">The Alaya Edit</p>
-                  <h2 className="mt-1.5 text-[clamp(1.25rem,0.8vw+1rem,1.75rem)] font-bold leading-tight tracking-[-0.015em] text-[#0f1111]">
+                  <p className="flex items-center gap-2.5 text-[11px] font-bold uppercase tracking-[0.12em] text-forest">
+                    The Alaya Edit
+                    <span aria-hidden="true" className="h-px w-8 bg-line-strong" />
+                  </p>
+                  <h2 className="mt-2 font-display text-[clamp(1.4rem,0.9vw+1.05rem,1.95rem)] leading-[1.12] tracking-[-0.02em] text-[#0f1111]">
                     One considered choice at a time
                   </h2>
                   {sMap['editors_picks']?.content?.subtitle && (
