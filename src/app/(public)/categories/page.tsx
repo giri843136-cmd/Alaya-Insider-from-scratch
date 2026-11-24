@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import type { CSSProperties } from 'react';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
@@ -34,7 +35,7 @@ export default function CategoriesPage() {
       </header>
 
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        {departments.map((dept) => {
+        {departments.map((dept, deptIndex) => {
           // The department tile is a 3:1 frame — the banner's own geometry, so
           // the whole picture shows with no crop. A department's card file (4:3)
           // outranks it when one exists; the banner is used only where the
@@ -46,6 +47,8 @@ export default function CategoriesPage() {
             href={`/category/${dept.slug}`}
             className="group block overflow-hidden rounded-[18px] border border-line bg-white transition-all duration-500 ease-out-expo hover:-translate-y-1 hover:border-line-strong hover:shadow-lift"
             data-department={dept.slug}
+            data-reveal
+            style={{ '--reveal-delay': `${Math.min(deptIndex, 5) * 55}ms` } as CSSProperties}
           >
             <div className="media-zoom aspect-[3/1] bg-ivory">
               {tileArt ? (

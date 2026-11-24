@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import type { CSSProperties } from 'react';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
@@ -35,9 +36,11 @@ export default function CollectionsPage() {
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {collections.map(c => (
+          {collections.map((c, cIndex) => (
             <Link key={c.id} href={`/collections/${c.slug}`}
-              className="shop-card group !p-3">
+              className="shop-card group !p-3"
+              data-reveal
+              style={{ '--reveal-delay': `${cIndex * 70}ms` } as CSSProperties}>
               <div className="media-zoom relative aspect-[16/10] overflow-hidden rounded-lg bg-[#f6f1e9]">
                 {c.cover_image || c.cover_fallback ? (
                   <img src={c.cover_image || c.cover_fallback} alt={c.name} width={800} height={500} className="h-full w-full object-cover" loading="lazy" decoding="async" />

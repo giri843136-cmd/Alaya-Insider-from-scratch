@@ -32,16 +32,27 @@ export default function EditorialHero({ slide }: { slide?: any }) {
   return (
     <section aria-label="Featured" className="relative isolate w-full overflow-hidden bg-ivory">
       <div className="relative flex min-h-[26vh] items-end sm:min-h-[30vh] lg:min-h-[34vh]">
-        <img
-          src={image}
-          alt=""
-          aria-hidden="true"
-          className="absolute inset-0 h-full w-full object-cover"
-          fetchPriority="high"
-          decoding="async"
-        />
+        {/* IMPORTANT: this <img> is the LCP element on the homepage
+            (`fetchPriority="high"`, no lazy loading). It is therefore the one
+            element on the site that must not be hidden, clipped or covered by
+            an entrance animation — Chromium can defer the LCP candidate while
+            an image is clipped to nothing or occluded, which is exactly how a
+            "tasteful mask reveal" costs a second of LCP. The `.hero-media`
+            class gives it a settle instead: scale 1.04 → 1.0 with opacity
+            pinned at 1, compositor-only, 620ms. The editorial copy over it
+            carries the mask wipe (`.hero-copy`), because text is not the LCP. */}
+        <div className="hero-media absolute inset-0">
+          <img
+            src={image}
+            alt=""
+            aria-hidden="true"
+            className="h-full w-full object-cover"
+            fetchPriority="high"
+            decoding="async"
+          />
+        </div>
         <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-ink/70 via-ink/20 to-transparent" />
-        <div className="container-page relative z-10 flex flex-wrap items-end justify-between gap-4 pb-7 pt-16 sm:pb-8">
+        <div className="hero-copy container-page relative z-10 flex flex-wrap items-end justify-between gap-4 pb-7 pt-16 sm:pb-8">
           {headline && (
             <h2 className="max-w-[22ch] font-display text-[clamp(1.4rem,2.2vw,2.1rem)] leading-[1.05] tracking-[-0.02em] text-white">
               {headline}

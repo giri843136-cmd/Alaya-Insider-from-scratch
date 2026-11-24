@@ -425,36 +425,129 @@ body {
 /* ---------------------------------------------------------------------------
    ENTRANCE MOTION (2026-11-24)
 
-   Two engines, one class, zero layout participation:
+   Two engines, one idea, zero layout participation:
 
-   1. Browsers with scroll-driven animations get `.reveal` above — the browser
-      runs the fade on its own compositor thread, no JS, no main-thread work.
-   2. Everywhere else, <RevealObserver> adds `.reveal-ready` to <html> and
-      toggles `.is-visible` per element as it enters the viewport.
+   1. Browsers with scroll-driven animations also get `.reveal` above — the
+      browser runs that fade on its own compositor thread, no script at all.
+   2. Everywhere else, <RevealObserver> REGISTERS the nodes it is going to
+      watch by adding `.reveal-pending`, then toggles `.is-visible`.
 
-   THE SAFETY RULE, and it is the reason this is a data attribute rather than a
-   wrapper element: the hidden state exists ONLY while `.reveal-ready` is on
-   <html>, and that class is added by the observer after it has already marked
-   everything above the fold visible. No JS, a blocked script, an unsupported
-   browser or a reduced-motion preference all leave the page's content exactly
-   as it is today — visible. Nothing is wrapped, so no grid row, aspect ratio or
-   `row-span` in the locked layout is disturbed.
+   WHY REGISTRATION AND NOT A GLOBAL SELECTOR. The first cut hid
+   `.reveal-ready [data-reveal]`, which also hid every card that a CLIENT
+   component adds after mount — search results, the saved list, a filtered
+   catalogue — because those nodes never existed when the observer ran and
+   would have been left invisible forever. Now a node is hidden only if the
+   observer has personally registered it, so a card rendered at any later
+   moment is simply visible. That is the failure mode this site can afford.
 
-   Stagger is per element: style={{ '--reveal-delay': '80ms' }}.
+   The rest of the safety story:
+   - no JS / blocked JS / no IntersectionObserver → no `.reveal-pending` → all
+     content visible (verified: the string appears in zero bytes of HTML);
+   - nodes already in the viewport are never registered, so the hero and LCP
+     image cannot flash;
+   - prefers-reduced-motion never registers anything;
+   - nothing is wrapped in an element, so no grid row can move.
+
+   Stagger is one custom property: style={{ '--reveal-delay': '80ms' }}.
    --------------------------------------------------------------------------- */
-.reveal-ready [data-reveal] {
+.reveal-pending {
   opacity: 0;
   transform: translateY(18px);
-  transition: opacity 640ms var(--ease-out-expo), transform 640ms var(--ease-out-expo);
+  transition:
+    opacity 600ms var(--ease-out-expo),
+    transform 600ms var(--ease-out-expo);
   transition-delay: var(--reveal-delay, 0ms);
 }
-.reveal-ready [data-reveal].is-visible {
+.reveal-pending.is-visible {
   opacity: 1;
   transform: none;
 }
-/* A card that is revealed AND hovered must keep its hover transform, not be
-   pinned by the entrance — the reveal sets `transform: none` when visible, so
-   the hover rules in the components still own the element afterwards. */
+/* When the entrance lands it clears its own transform, so component hover
+   rules (`.shop-card:hover`, `.media-zoom`) still own the element afterwards. */
+
+/* ============================================
+   HERO — the settle, not a curtain (2026-11-24)
+   --------------------------------------------
+   The homepage banner image is the LCP element (`fetchPriority="high"`). A
+   clip-path or opacity mask on it is exactly the kind of thing that pushes LCP
+   out, because Chromium can defer the candidate while the element is clipped
+   or covered. So the image is never hidden and never covered: it settles from
+   1.04 to 1.0 with opacity pinned at 1, and the editorial block above it —
+   which is not the LCP — carries the mask wipe. Compositor-only, 620ms.
+   ============================================ */
+@keyframes hero-settle {
+  from { transform: scale(1.04); }
+  to { transform: scale(1); }
+}
+@keyframes hero-veil {
+  from { clip-path: inset(0 0 100% 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hero-media img { animation: hero-settle 620ms var(--ease-out-expo) both; }
+  .hero-copy > * { animation: hero-veil 520ms var(--ease-out-expo) both; }
+  .hero-copy > *:nth-child(1) { animation-delay: 90ms; }
+  .hero-copy > *:nth-child(2) { animation-delay: 160ms; }
+  .hero-copy > *:nth-child(3) { animation-delay: 230ms; }
+}
+
+/* ============================================
+   READING PROGRESS (2026-11-24)
+   --------------------------------------------
+   3px, fixed, drawn with scaleX so the browser never lays anything out. The
+   component owns the number; this only draws it. Hidden until the reader has
+   actually entered the article (progress > 0) and never shown for an article
+   too short for the bar to mean anything.
+   ============================================ */
+.reading-progress {
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 3px;
+  z-index: 60;
+  pointer-events: none;
+  background: transparent;
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+.reading-progress[data-visible='true'] { opacity: 1; }
+.reading-progress > span {
+  display: block;
+  height: 100%;
+  width: 100%;
+  transform-origin: 0 50%;
+  transform: scaleX(var(--reading-progress, 0));
+  background: linear-gradient(90deg, var(--sage, #7d8f7a), var(--forest, #2f4a3d));
+}
+
+/* ============================================
+   SMALL INTERACTIONS (2026-11-24)
+   ============================================ */
+/* the heart: a one-shot pop on the frame it becomes saved, no loop */
+@keyframes heart-pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.22); }
+  100% { transform: scale(1); }
+}
+[data-saved='true'] svg { animation: heart-pop 380ms var(--ease-out-expo) 1; }
+
+/* a saved-list card leaves no gap behind when it is removed */
+@keyframes card-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.99); }
+  to { opacity: 1; transform: none; }
+}
+.card-in { animation: card-in 320ms var(--ease-out-expo) both; }
+
+/* newsletter: the success panel fades in instead of snapping */
+@keyframes fade-in-up {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+.fade-in-up { animation: fade-in-up 260ms var(--ease-out-expo) both; }
+
+/* comparison columns: the second one follows the first by 80ms */
+@media (prefers-reduced-motion: no-preference) {
+  .compare-col[data-reveal] { transition-delay: var(--reveal-delay, 0ms); }
+}
 
 /* ============================================
    Skeleton loader
@@ -565,9 +658,10 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
     scroll-behavior: auto !important;
   }
   .reveal-ready { opacity: 1; transform: none; }
-  /* children of the reveal system too, or a reduced-motion visitor would get
-     hidden cards with a 0.01ms transition that never fires */
-  .reveal-ready [data-reveal] { opacity: 1; transform: none; }
+  /* the registered nodes too, or a reduced-motion visitor would be left with
+     hidden cards and a 0.01ms transition that never fires */
+  .reveal-pending,
+  .reveal-pending.is-visible { opacity: 1; transform: none; transition: none; }
 }
 
 /* ============================================

@@ -4,6 +4,8 @@ import { canonicalMeta, ogMeta, hasArticleTestBasis, hasComparativeBasis, yearTi
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { renderArticleMarkers, parseRelatedProducts } from '@/lib/article-product-references';
+import ReadingProgress from '@/components/public/ReadingProgress';
+import type { CSSProperties } from 'react';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
 import { getSiteIdentity, isoDateTime } from '@/lib/structured-data';
 import NewsletterBox from '@/components/public/NewsletterBox';
@@ -89,13 +91,17 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
 
   return (
     <article className="max-w-narrow mx-auto px-4 sm:px-6 py-8">
+      {/* 3px progress line, fixed at the top. It measures the body below, not
+          the page, so 100% lands on the last line of prose rather than in the
+          footer. Nothing is hidden if it never mounts. */}
+      <ReadingProgress />
       <Breadcrumbs items={[
         { label: 'Journal', href: '/journal' },
         ...(article.category_name ? [{ label: article.category_name, href: `/journal?category=${article.category_slug}` }] : []),
         { label: display.title },
       ]} />
 
-      <header className="mb-10">
+      <header className="mb-10" data-reveal>
         {article.category_name && (
           <p className="text-xs font-medium text-gray-400 uppercase tracking-wider mb-3">{article.category_name}</p>
         )}
@@ -112,7 +118,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
       </header>
 
       {article.featured_image && (
-        <div className="aspect-[16/9] bg-gray-100 rounded-lg overflow-hidden mb-10">
+        <div className="aspect-[16/9] bg-gray-100 rounded-lg overflow-hidden mb-10" data-reveal>
           <img src={article.featured_image} alt={article.title} width={1200} height={675} className="w-full h-full object-cover" loading="eager" decoding="async" fetchPriority="high" />
         </div>
       )}
@@ -127,7 +133,11 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
           transform server-side into inline product links. Unresolvable markers
           render verbatim — never silently dropped — while the publish gate
           (the primary control) keeps them out of published articles. */}
-      <div className="article-content" dangerouslySetInnerHTML={{ __html: renderArticleMarkers(article.content).html }} />
+      <div
+        className="article-content"
+        data-reading-range
+        dangerouslySetInnerHTML={{ __html: renderArticleMarkers(article.content).html }}
+      />
 
       {(() => {
         // P9: the explicit "Products referenced in this article" block —
@@ -161,8 +171,14 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
         <div className="mt-12">
           <h2 className="text-lg font-semibold text-accent mb-6">Related Articles</h2>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-            {(relatedArticles as any[]).map((a: any) => (
-              <Link key={a.id} href={`/journal/${a.slug}`} className="group">
+            {(relatedArticles as any[]).map((a: any, relatedIndex: number) => (
+              <Link
+                key={a.id}
+                href={`/journal/${a.slug}`}
+                className="group"
+                data-reveal
+                style={{ '--reveal-delay': `${relatedIndex * 60}ms` } as CSSProperties}
+              >
                 <div className="aspect-[16/9] bg-gray-100 rounded-lg mb-3 overflow-hidden">
                   {a.featured_image && <img src={a.featured_image} alt={a.title} width={400} height={225} className="w-full h-full object-cover" loading="lazy" decoding="async" />}
                 </div>

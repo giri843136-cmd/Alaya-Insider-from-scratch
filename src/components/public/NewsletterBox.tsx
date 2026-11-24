@@ -23,7 +23,10 @@ export default function NewsletterBox({ title = 'Get the Good Finds First', subt
 
   if (status === 'success') {
     return (
-      <div className={`${compact ? 'py-2' : 'py-10'} text-center`} role="status">
+      /* The success panel fades in rather than snapping over the form, and it
+         is announced (role=status) either way — the motion is decoration, the
+         live region is the information. */
+      <div className={`fade-in-up ${compact ? 'py-2' : 'py-10'} text-center`} role="status">
         <span className={`mx-auto flex h-11 w-11 items-center justify-center rounded-full ${dark ? 'bg-white/10 text-white' : 'bg-sage/10 text-sage'}`}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5" /></svg>
         </span>
@@ -42,7 +45,11 @@ export default function NewsletterBox({ title = 'Get the Good Finds First', subt
       {subtitle && (
         <p className={`mx-auto mt-2 max-w-sm text-[13px] leading-relaxed ${title ? 'mb-6' : 'mb-5'} ${dark ? 'text-white/50' : 'text-ink-muted'}`}>{subtitle}</p>
       )}
-      <form onSubmit={handleSubmit} className={`mx-auto flex max-w-md flex-col gap-2.5 ${compact ? '' : 'sm:flex-row'}`}>
+      <form
+        onSubmit={handleSubmit}
+        aria-busy={status === 'loading'}
+        className={`mx-auto flex max-w-md flex-col gap-2.5 ${compact ? '' : 'sm:flex-row'}`}
+      >
         <label className="sr-only" htmlFor={`newsletter-email-${source}`}>Email address</label>
         <input
           id={`newsletter-email-${source}`}
