@@ -1,20 +1,27 @@
 # Product research — verified batches for import
 
-Real, checked product data for `Admin → Products → Import`, because the storefront
-is empty and the honest way to fill it is from listings someone actually opened.
+**Compliance first: read `AMAZON-COMPLIANCE.md` before importing anything.**
+
+This folder is split in two, and the split is enforced by a test:
+
+| Folder | What it holds | May it be imported? |
+|---|---|---|
+| `publish/` | ASIN, category, brand, our own copy | **Yes** |
+| `internal/` | verification evidence — price and rating captured while checking, CDN image links | **No** — marked `not_for_publication` |
+
+Amazon's terms do not allow us to store prices, star ratings, review counts or
+images in our catalogue. Those come from the API at render time. What we may keep
+is the ASIN and what we write ourselves.
 
 ## The rule this folder runs on
 
-**One row = one listing opened on Amazon and read.** ASIN, title, price, rating,
-review count and image came from Amazon's page. A field that was not on the page is
+**One row = one listing opened on Amazon and read.** The ASIN and the specs came from the page; the price, rating and review count were captured as *evidence* and filed under `internal/`. A field that was not on the page is
 blank, never guessed. A blank `us_asin` means *no .com listing was verified*, not
 *it does not exist*.
 
-Every row meets the owner's filter, and the values are **in the file** so the rule
-is auditable after import:
-
-- `rating` ≥ **4.0**
-- `review_count` > **1,000**
+Every row meets the owner's filter — `rating` ≥ **4.0** and `review_count` >
+**1,000** — and the evidence for that is in `internal/verification.csv`, because
+those numbers may not travel into the catalogue.
 
 ## Coverage — read this first
 
@@ -43,11 +50,12 @@ about why, and what changes it.
 
 | File | What it is |
 |---|---|
-| `electronics-batch-01.csv` | 32 rows — importer schema, parses with **0 row errors** |
-| `beauty-home-batch-02.csv` | 8 rows — parses with **0 row errors** |
-| `fashion-toys-batch-03.csv` | 8 rows — parses with **0 row errors** |
+| `publish/electronics-batch-01.csv` | 32 rows — importer schema, parses with **0 row errors** |
+| `publish/beauty-home-batch-02.csv` | 8 rows — parses with **0 row errors** |
+| `publish/fashion-toys-batch-03.csv` | 8 rows — parses with **0 row errors** |
 | `*-batch-*.md` | The same data as readable tables with clickable amazon.in links |
-| `image-sources.csv` | ASIN → Amazon CDN image URL, for the upload step |
+| `internal/verification.csv` | ASIN → rating, review count, price, capture date. Evidence for the filter, never imported |
+| `internal/image-sources.csv` | CDN links for a human to look at. Not an upload list |
 
 ## Two corrections this folder has already absorbed
 
