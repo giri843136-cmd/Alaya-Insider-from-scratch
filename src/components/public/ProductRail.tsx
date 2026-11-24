@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { FALLBACK_STEP, railKeyAction, railScrollTarget } from '@/lib/rail-keys';
 
 /**
  * The merch rail — the horizontal product band a mass-market storefront runs
@@ -53,10 +54,52 @@ export default function ProductRail({
     };
   }, [products.length]);
 
+  // A rail that animates for a visitor who asked it not to is worse than a rail
+  // that jumps — so the behaviour is decided per call, not baked in.
+  const scrollBehavior = useCallback((): ScrollBehavior => {
+    if (typeof window === 'undefined') return 'auto';
+    return window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ? 'auto' : 'smooth';
+  }, []);
+
   const scrollBy = (direction: -1 | 1) => {
     const el = track.current;
     if (!el) return;
-    el.scrollBy({ left: direction * Math.max(320, el.clientWidth * 0.8), behavior: 'smooth' });
+    el.scrollBy({ left: direction * Math.max(320, el.clientWidth * 0.8), behavior: scrollBehavior() });
+  };
+
+  // One card plus one gap, measured — the width classes are responsive, so a
+  // hard-coded step would be wrong at two of the three breakpoints.
+  const step = () => {
+    const el = track.current;
+    const first = el?.firstElementChild as HTMLElement | null | undefined;
+    if (!el || !first) return FALLBACK_STEP;
+    const gap = parseFloat(getComputedStyle(el).columnGap || '0') || 0;
+    return first.getBoundingClientRect().width + gap || FALLBACK_STEP;
+  };
+
+  /**
+   * Keyboard: the rail is a scroll container, so it is focusable and answers
+   * ArrowLeft / ArrowRight / Home / End. Nothing else is intercepted — no
+   * PageUp/PageDown, no vertical arrows, no key handling once focus is inside a
+   * card (the handler is on the track and checks the target).
+   */
+  const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.target !== e.currentTarget) return; // a focused card keeps its own keys
+    if (e.metaKey || e.ctrlKey || e.altKey) return; // never shadow a browser shortcut
+    const action = railKeyAction(e.key);
+    if (!action) return;
+    const el = track.current;
+    if (!el) return;
+    e.preventDefault();
+    el.scrollTo({
+      left: railScrollTarget(action, {
+        scrollLeft: el.scrollLeft,
+        clientWidth: el.clientWidth,
+        scrollWidth: el.scrollWidth,
+        step: step(),
+      }),
+      behavior: scrollBehavior(),
+    });
   };
 
   if (!products || products.length === 0) return null;
@@ -116,7 +159,14 @@ export default function ProductRail({
             </svg>
           </button>
 
-          <div ref={track} className="rail-track">
+          <div
+            ref={track}
+            className="rail-track focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current/60"
+            tabIndex={0}
+            role="region"
+            aria-label={`${title} — product rail, use the arrow keys to browse`}
+            onKeyDown={onKeyDown}
+          >
             {products.map((p) => (
               <div key={p.id} className="rail-item w-[152px] sm:w-[210px] lg:w-[228px]">
                 <article className="rail-card group">
