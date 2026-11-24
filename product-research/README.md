@@ -21,12 +21,12 @@ is auditable after import:
 | Department | Rows | Status |
 |---|---|---|
 | Electronics & Computing | 32 | done for this pass |
-| Beauty & Personal Care | 4 | started |
-| Home, Furniture & Kitchen | 4 | started |
-| **Appliances & Climate** | 0 | not started |
-| **Fashion & Apparel** | 0 | not started |
+| Fashion & Apparel | 5 | started |
+| Beauty & Personal Care | 5 | started |
+| Toys & Games | 3 | started |
+| Appliances & Climate | 2 | started |
+| Home, Furniture & Kitchen | 1 | started |
 | **Health & Wellness** | 0 | not started |
-| **Toys & Games** | 0 | not started |
 | **Sports & Outdoors** | 0 | not started |
 | **Automotive & Mobility** | 0 | not started |
 | **Arts, Crafts & Sewing** | 0 | not started |
@@ -36,7 +36,7 @@ is auditable after import:
 | **Collectibles, Art & Handmade** | 0 | not started |
 | **Party, Seasonal & Gifts** | 0 | not started |
 
-**40 rows of the ~450 asked for, across 3 of 15 departments.** Everything below is
+**48 rows of the ~450 asked for, across 6 of 15 departments.** Everything below is
 about why, and what changes it.
 
 ## Files
@@ -45,6 +45,7 @@ about why, and what changes it.
 |---|---|
 | `electronics-batch-01.csv` | 32 rows — importer schema, parses with **0 row errors** |
 | `beauty-home-batch-02.csv` | 8 rows — parses with **0 row errors** |
+| `fashion-toys-batch-03.csv` | 8 rows — parses with **0 row errors** |
 | `*-batch-*.md` | The same data as readable tables with clickable amazon.in links |
 | `image-sources.csv` | ASIN → Amazon CDN image URL, for the upload step |
 
@@ -63,7 +64,9 @@ in `image-sources.csv` instead. Blank means the storefront draws its branded
 placeholder plate, not a broken image. To finish a row: download the image, upload
 it, then set `primary_image` to the local path.
 
-**3. One ASIN cannot fill both columns.** The SanDisk Cruzer Blade exists at
+**3. Chasing the name.** The two kettles moved from *The Kitchen Table* to *Kitchen Appliances*: they are appliances, and a kettle filed under tableware would have been the wrong shelf for a customer browsing.
+
+**4. One ASIN cannot fill both columns.** The SanDisk Cruzer Blade exists at
 `amazon.com/dp/B005FYNT3G` (verified — same drive, `SDCZ50-032G-B35`), but the
 importer refuses one ASIN claimed twice in a file. So `us_asin` is blank there and
 the verified .com URL is recorded below instead.
