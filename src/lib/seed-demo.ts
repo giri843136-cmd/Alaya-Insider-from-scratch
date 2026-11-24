@@ -2,9 +2,74 @@ import getDb from './db';
 import { v4 as uuid } from 'uuid';
 import { applyCategoryTaxonomy } from './category-taxonomy';
 
+/**
+ * THE DEMO CATALOGUE IS SEEDED ONCE — NEVER AGAIN.
+ *
+ * The original guard was `products is empty`, and it has a defect the owner
+ * met in production: emptying the catalogue (archiving every row, then
+ * purging the recycle bin — or a host that lost data/alaya.db) makes the
+ * table empty, so the NEXT boot re-creates all twenty demo products. The
+ * owner's edits look like they "come back after a while", and a real
+ * catalogue cannot be started from zero.
+ *
+ * Two changes, both needed:
+ *
+ *   1. A DURABLE MARKER (`site_settings.demo_seed_completed`) records that
+ *      this database has already been seeded. Once set, this function is a
+ *      no-op for the life of the database — empty catalogue included.
+ *      An existing deployment (rows already present, marker absent) is
+ *      marked on its first boot after this change, so it keeps its data and
+ *      never seeds again.
+ *   2. PRODUCTION NEVER SEEDS UNLESS ASKED (`SEED_DEMO=1`). A fresh
+ *      production host starts with an empty catalogue, which is what the
+ *      owner wants now; a demo/dev/test boot still seeds, so every guard
+ *      suite and local run behaves exactly as before.
+ *
+ * RESEEDING ON PURPOSE (a demo box, a fresh developer machine):
+ *   SEED_DEMO=1 npm run dev        # or delete the marker row and reboot
+ */
+const SEED_MARKER_KEY = 'demo_seed_completed';
+
+function seedAlreadyDone(db: any): boolean {
+  try {
+    return !!db.prepare('SELECT 1 FROM site_settings WHERE key = ?').get(SEED_MARKER_KEY);
+  } catch {
+    return false; // table not created yet (very first boot) — marker cannot exist
+  }
+}
+
+function markSeedDone(db: any): void {
+  try {
+    db.prepare(
+      `INSERT INTO site_settings (key, value, group_name, updated_at)
+       VALUES (?, '1', 'system', datetime('now'))
+       ON CONFLICT(key) DO UPDATE SET value = '1', updated_at = datetime('now')`
+    ).run(SEED_MARKER_KEY);
+  } catch {
+    // A missing settings table must not stop boot; the row lands next time.
+  }
+}
+
 export function seedDemoData() {
   const db = getDb();
-  if ((db.prepare('SELECT COUNT(*) as cnt FROM products').get() as any).cnt > 0) return;
+
+  if (seedAlreadyDone(db)) return;
+
+  const productCount = (db.prepare('SELECT COUNT(*) as cnt FROM products').get() as any).cnt as number;
+  if (productCount > 0) {
+    // This database already has a catalogue — it was seeded before the marker
+    // existed, or the owner imported their own. Mark it and leave it alone.
+    markSeedDone(db);
+    return;
+  }
+
+  if (process.env.NODE_ENV === 'production' && process.env.SEED_DEMO !== '1') {
+    // A production host with an empty catalogue must stay empty: the owner is
+    // replacing the demo rows with real products, and a boot must never
+    // resurrect them.
+    markSeedDone(db);
+    return;
+  }
 
   // Categories
   const categories: Record<string, string> = {};
@@ -221,5 +286,8 @@ export function seedDemoData() {
   subStmt.run(uuid(), 'reader@example.com', 'Alex', 'homepage');
   subStmt.run(uuid(), 'shopper@example.com', 'Jordan', 'product_page');
 
-  console.log('Demo data seeded successfully');
+  // The catalogue now exists: record it so no later boot can seed again, even
+  // when every product has been removed (the owner's complaint).
+  markSeedDone(db);
+  console.log('Demo data seeded successfully (once — marker set)');
 }

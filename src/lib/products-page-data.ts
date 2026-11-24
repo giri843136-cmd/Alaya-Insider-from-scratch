@@ -1,6 +1,7 @@
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { publicProducts } from '@/lib/public-product';
+import { rankByFuzzy, suggestTerm, foldWords } from '@/lib/fuzzy-match';
 
 /**
  * P5 (owner ruling 2026-09-22): ONE query implementation for the products
@@ -34,6 +35,14 @@ export interface ProductsPageData {
   pagination: { page: number; limit: number; total: number; totalPages: number };
   /** The REAL catalogue total — the server render interpolates this. */
   total: number;
+  /**
+   * TRUE when the exact text match found nothing and these rows are the
+   * typo-tolerant close matches. The page says so out loud; it never presents
+   * a guess as an exact result.
+   */
+  fuzzy?: boolean;
+  /** The word the visitor most likely meant, when the guess is confident. */
+  suggestion?: string | null;
 }
 
 export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<ProductsPageData> {
@@ -50,45 +59,51 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
   const maxPrice = q.maxPrice || '';
   const minRating = q.minRating || '';
 
-  const where = ["p.status = 'published'", 'p.deleted_at IS NULL'];
-  const params: any[] = [];
-
-  if (search) {
-    where.push('(p.name LIKE ? OR p.short_description LIKE ? OR b.name LIKE ? OR p.tags LIKE ?)');
-    const s = `%${search}%`;
-    params.push(s, s, s, s);
-  }
+  // ── FILTERS ─────────────────────────────────────────────────────────────
+  // Structural filters and the free-text predicate are composed separately, so
+  // the typo-tolerant fallback below can REPLACE the text predicate (AND-ing a
+  // second text condition onto a zero-match query would still be zero).
+  const baseWhere = ["p.status = 'published'", 'p.deleted_at IS NULL'];
+  const baseParams: any[] = [];
 
   if (category) {
-    where.push('(c.slug = ? OR c.parent_id = (SELECT id FROM categories WHERE slug = ?))');
-    params.push(category, category);
+    baseWhere.push('(c.slug = ? OR c.parent_id = (SELECT id FROM categories WHERE slug = ?))');
+    baseParams.push(category, category);
   }
-
   if (brand) {
-    where.push('b.slug = ?');
-    params.push(brand);
+    baseWhere.push('b.slug = ?');
+    baseParams.push(brand);
   }
-
-  if (q.featured === 'true') where.push('p.is_featured = 1');
-  if (q.trending === 'true') where.push('p.is_trending = 1');
-  if (q.editors_pick === 'true') where.push('p.is_editors_pick = 1');
-
+  if (q.featured === 'true') baseWhere.push('p.is_featured = 1');
+  if (q.trending === 'true') baseWhere.push('p.is_trending = 1');
+  if (q.editors_pick === 'true') baseWhere.push('p.is_editors_pick = 1');
   if (minPrice) {
-    where.push('p.current_price >= ?');
-    params.push(parseFloat(minPrice));
+    baseWhere.push('p.current_price >= ?');
+    baseParams.push(parseFloat(minPrice));
   }
-
   if (maxPrice) {
-    where.push('p.current_price <= ?');
-    params.push(parseFloat(maxPrice));
+    baseWhere.push('p.current_price <= ?');
+    baseParams.push(parseFloat(maxPrice));
   }
-
   if (minRating) {
-    where.push('p.rating >= ?');
-    params.push(parseFloat(minRating));
+    baseWhere.push('p.rating >= ?');
+    baseParams.push(parseFloat(minRating));
   }
 
-  const whereClause = `WHERE ${where.join(' AND ')}`;
+  const composeWhere = (text?: { sql: string; params: any[] }) => {
+    const clauses = text ? [...baseWhere, text.sql] : [...baseWhere];
+    const values = text ? [...baseParams, ...text.params] : [...baseParams];
+    return { sql: `WHERE ${clauses.join(' AND ')}`, params: values };
+  };
+
+  const likeText = search
+    ? {
+        sql: '(p.name LIKE ? OR p.short_description LIKE ? OR b.name LIKE ? OR p.tags LIKE ?)',
+        params: [`%${search}%`, `%${search}%`, `%${search}%`, `%${search}%`],
+      }
+    : undefined;
+
+  let whereState = composeWhere(likeText);
 
   let orderBy = 'ORDER BY p.created_at DESC';
   switch (sort) {
@@ -101,12 +116,55 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
     case 'oldest': orderBy = 'ORDER BY p.created_at ASC'; break;
   }
 
-  const countResult = db.prepare(`
-    SELECT COUNT(*) as total FROM products p
-    LEFT JOIN brands b ON p.brand_id = b.id
-    LEFT JOIN categories c ON p.category_id = c.id
-    ${whereClause}
-  `).get(...params) as any;
+  const runCount = (state: { sql: string; params: any[] }) =>
+    db.prepare(`
+      SELECT COUNT(*) as total FROM products p
+      LEFT JOIN brands b ON p.brand_id = b.id
+      LEFT JOIN categories c ON p.category_id = c.id
+      ${state.sql}
+    `).get(...state.params) as any;
+
+  let countResult = runCount(whereState);
+
+  /**
+   * TYPO-TOLERANT FALLBACK (2026-11-19, owner: "what if customer enter any
+   * spellings wrongly?"). The exact LIKE pass runs first, unmodified. Only if
+   * it found NOTHING does the catalogue get ranked by edit-distance similarity
+   * (bounded: 500 candidates, whole published set on this site) and the text
+   * predicate swapped for the matched ids. Structural filters stay applied.
+   */
+  let fuzzy = false;
+  let suggestion: string | null = null;
+  let fuzzyRank: string[] = [];
+
+  if (search && countResult.total === 0) {
+    const pool = db.prepare(`
+      SELECT p.id, p.name, p.tags, p.short_description, b.name as brand_name
+      FROM products p LEFT JOIN brands b ON p.brand_id = b.id
+      WHERE p.status = 'published' AND p.deleted_at IS NULL
+      LIMIT 500
+    `).all() as any[];
+    const hits = rankByFuzzy(
+      search,
+      pool,
+      (row: any) => `${row.name} ${row.brand_name || ''} ${row.tags || ''} ${row.short_description || ''}`,
+      40
+    );
+    if (hits.length) {
+      fuzzyRank = hits.map((h) => (h.item as any).id as string);
+      whereState = composeWhere({
+        sql: `p.id IN (${fuzzyRank.map(() => '?').join(',')})`,
+        params: fuzzyRank,
+      });
+      countResult = runCount(whereState);
+      fuzzy = true;
+      const vocabulary = pool.flatMap((row) => [
+        ...foldWords(row.name),
+        ...foldWords(row.brand_name || ''),
+      ]);
+      suggestion = suggestTerm(search, Array.from(new Set(vocabulary)));
+    }
+  }
 
   // Clamp past-the-end pages to the last real page: /products?page=999 renders
   // page N with 200 (and the page's own canonical), never an empty grid.
@@ -122,10 +180,10 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
     LEFT JOIN brands b ON p.brand_id = b.id
     LEFT JOIN categories c ON p.category_id = c.id
     LEFT JOIN categories sc ON p.subcategory_id = sc.id
-    ${whereClause}
+    ${whereState.sql}
     ${orderBy}
     LIMIT ? OFFSET ?
-  `).all(...params, limit, offset);
+  `).all(...whereState.params, limit, offset);
 
   const parsed = products.map((p: any) => ({
     ...p,
@@ -138,8 +196,16 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
     additional_retailers: JSON.parse(p.additional_retailers || '[]'),
   }));
 
+  // A fuzzy result set is ordered by similarity, not by the visitor's chosen
+  // sort — SQL's IN() does not preserve order, so re-order here.
+  const ordered = fuzzy && fuzzyRank.length
+    ? [...parsed].sort((a: any, b: any) => fuzzyRank.indexOf(a.id) - fuzzyRank.indexOf(b.id))
+    : parsed;
+
   return {
-    products: publicProducts(parsed),
+    products: publicProducts(ordered),
+    fuzzy,
+    suggestion,
     pagination: {
       page,
       limit,

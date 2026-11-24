@@ -4,6 +4,7 @@ import getDb from '@/lib/db';
 import { rateLimit, getClientIP } from "@/lib/rate-limit";
 import { getAuthUser } from '@/lib/auth';
 import { v4 as uuid } from 'uuid';
+import { readJsonBody, validateNewsletter } from '@/lib/form-validation';
 
 export async function GET(req: NextRequest) {
   ensureDbReady();
@@ -26,11 +27,20 @@ export async function POST(req: NextRequest) {
   ensureDbReady();
   const rl = rateLimit(`newsletter:${getClientIP(req)}`, 5, 60000);
   if (!rl.allowed) return NextResponse.json({ error: "Too many requests. Please try again later." }, { status: 429 });
-  const { email, first_name, source } = await req.json();
 
-  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    return NextResponse.json({ error: 'Please enter a valid email address' }, { status: 400 });
+  // A malformed body is the client's problem (400), never a 500.
+  const parsed = await readJsonBody(req);
+  if (!parsed.ok) {
+    return NextResponse.json({ error: 'We could not read that request. Please try again.' }, { status: 400 });
   }
+
+  // Trim, lower-case and validate BEFORE the database is touched — the same
+  // address in any casing is the same subscriber (2026-11-19 audit defect).
+  const validated = validateNewsletter(parsed.body);
+  if (!validated.ok) {
+    return NextResponse.json({ error: validated.error }, { status: validated.status });
+  }
+  const { email, firstName, source } = validated.value;
 
   const db = getDb();
   const existing = db.prepare('SELECT id, is_active FROM newsletter_subscribers WHERE email = ?').get(email) as any;
@@ -43,8 +53,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ message: 'Welcome back! You have been resubscribed.' });
   }
 
-  db.prepare('INSERT INTO newsletter_subscribers (id, email, first_name, source) VALUES (?, ?, ?, ?)')
-    .run(uuid(), email, first_name || '', source || 'website');
+  try {
+    db.prepare('INSERT INTO newsletter_subscribers (id, email, first_name, source) VALUES (?, ?, ?, ?)')
+      .run(uuid(), email, firstName, source);
+  } catch {
+    // A concurrent double-submit can lose the race against UNIQUE(email).
+    // The visitor's intent is already satisfied — say so, do not 500.
+    return NextResponse.json({ message: 'You are already subscribed!' });
+  }
 
   return NextResponse.json({ message: 'Thank you for subscribing!' }, { status: 201 });
 }

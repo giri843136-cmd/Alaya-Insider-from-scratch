@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
 
-import { AuthContext, storeAuthToken, getAuthToken, writeAdmin, logoutAndInvalidateSession } from '@/lib/admin-auth-context';
+import { AuthContext, storeAuthToken, getAuthToken, clearAuthToken, writeAdmin, logoutAndInvalidateSession } from '@/lib/admin-auth-context';
 import ToastProvider from '@/components/admin/ToastProvider';
 
 interface AuthUser {
@@ -56,22 +56,63 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
         return;
       }
       setView('ready');
-      const res = await fetch('/api/auth/me', {
-        headers: { 'Authorization': `Bearer ${token}` },
-      });
-      const data = res.ok ? await res.json() : null;
-      if (data?.user) {
-        setUser(data.user);
+      try {
+        const res = await fetch('/api/auth/me', {
+          headers: { 'Authorization': `Bearer ${token}` },
+        });
+        if (res.status === 401 || res.status === 403) {
+          // The stored token is dead (expired, password change, logout in
+          // another tab). Before this, the shell stayed "ready" with a null
+          // user and every panel rendered half-broken — the "sometimes the
+          // admin doesn't load properly" symptom. Show the login form instead.
+          clearAuthToken();
+          setUser(null);
+          setView('login');
+          return;
+        }
+        const data = res.ok ? await res.json() : null;
+        if (data?.user) {
+          setUser(data.user);
+        }
+      } catch {
+        // Network blip: stay in the shell with no user rather than trapping
+        // the operator on "Loading…".
       }
     };
     void boot();
   }, []);
 
+  /**
+   * AFTER SIGN-IN: A REAL NAVIGATION, NOT A history.pushState.
+   *
+   * THE OWNER'S REPORT (2026-11-19): "after entering login details i need to
+   * click on dashboard then only admin panel loads; without clicking on
+   * dashboard if i select other menu it wont load."
+   *
+   * THE CAUSE: this handler pushed the URL with `window.history.pushState`,
+   * which the Next.js App Router never sees. The address bar said /admin, the
+   * router still believed it was on /admin/login, and the tree it had rendered
+   * was the login route's (empty) children — so the shell showed a BLANK panel.
+   * Any sidebar click then had to re-sync a router that was already out of
+   * step, which is why clicking Dashboard "fixed" it.
+   *
+   * THE FIX: sign-in stores the token and then performs a genuine document
+   * load at /admin. The session cookie is already set by the login response,
+   * so the server renders the dashboard's own HTML: fresh chunks, fresh router
+   * state, no stale prefetch. A full load costs ~300 ms and happens once per
+   * login.
+   */
   const onLoginSuccess = (authUser: AuthUser) => {
     setUser(authUser);
     setView('ready');
-    if (pathname === '/admin/login') {
-      window.history.pushState({}, '', '/admin');
+    if (typeof window !== 'undefined') {
+      // Return to the page they were trying to reach; the dashboard is the
+      // fallback when they signed in at /admin/login.
+      const target =
+        pathname && pathname.startsWith('/admin') && pathname !== '/admin/login'
+          ? pathname
+          : '/admin';
+      window.location.replace(target);
     }
   };
 
@@ -85,7 +126,10 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
     setUser(null);
     setView('login');
     setLogoutVerified(verified);
-    window.history.pushState({}, '', '/admin/login');
+    // Same reasoning as sign-in: a real URL change, not a router-blind pushState.
+    if (typeof window !== 'undefined' && window.location.pathname !== '/admin/login') {
+      window.history.replaceState({}, '', '/admin/login');
+    }
   };
 
   if (view === 'checking') {

@@ -13,6 +13,9 @@ import { clearSaved, getSaved, subscribeSaved, type SavedProduct } from '@/lib/w
 export default function SavedList() {
   const [items, setItems] = useState<SavedProduct[]>([]);
   const [ready, setReady] = useState(false);
+  // Slugs the catalogue no longer sells (archived/purged since they were
+  // saved). The saved list lives in localStorage and outlives the products.
+  const [gone, setGone] = useState<string[]>([]);
 
   useEffect(() => {
     const sync = () => {
@@ -22,6 +25,32 @@ export default function SavedList() {
     sync();
     return subscribeSaved(sync);
   }, []);
+
+  /**
+   * VERIFY THE SHORTLIST AGAINST THE CATALOGUE (2026-11-19 audit).
+   * Before this, a product removed after being saved left a card that linked
+   * to /product/<slug> → 404. One bounded request; a failure is silent (the
+   * list still renders — an offline visitor keeps their list rather than
+   * losing it to a failed check).
+   */
+  useEffect(() => {
+    if (!ready || items.length === 0) return;
+    const controller = new AbortController();
+    const slugs = items.map((i) => i.slug).slice(0, 200);
+    fetch(`/api/products/available?slugs=${encodeURIComponent(slugs.join(','))}`, {
+      signal: controller.signal,
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data || !Array.isArray(data.slugs)) return;
+        const live = new Set<string>(data.slugs);
+        setGone(slugs.filter((slug) => !live.has(slug)));
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [ready, items]);
+
+  const visibleItems = gone.length ? items.filter((i) => !gone.includes(i.slug)) : items;
 
   if (!ready) {
     return (
@@ -51,11 +80,42 @@ export default function SavedList() {
     );
   }
 
+  if (visibleItems.length === 0) {
+    // Every saved product has left the catalogue: say that, do not show an
+    // empty grid under a "3 items saved" count.
+    return (
+      <div className="fade-in-up rounded-[18px] border border-cardline bg-white px-6 py-16 text-center">
+        <p className="text-[17px] font-semibold text-[#0f1111]">These products are no longer available</p>
+        <p className="mx-auto mt-2 max-w-md text-sm text-ink-muted">
+          Everything on your list has left the catalogue. Anything you save from now on will appear here.
+        </p>
+        <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+          <button
+            type="button"
+            onClick={() => { clearSaved(); setGone([]); }}
+            className="inline-flex items-center rounded-md border border-cardline bg-white px-5 py-2.5 text-[13px] font-semibold text-[#0f1111] transition-colors hover:border-line-strong"
+          >
+            Clear the list
+          </button>
+          <Link href="/products" className="inline-flex items-center rounded-md bg-forest px-5 py-2.5 text-[13px] font-semibold text-white transition-colors hover:bg-forest-deep">
+            Browse products
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div>
+      {gone.length > 0 && (
+        <p className="mb-4 rounded-md border border-line bg-paper px-3 py-2 text-[12.5px] text-ink-muted" role="status">
+          {gone.length} saved {gone.length === 1 ? 'product is' : 'products are'} no longer available and{' '}
+          {gone.length === 1 ? 'has' : 'have'} been hidden from this list.
+        </p>
+      )}
       <div className="mb-6 flex items-center justify-between">
         <p className="text-sm text-ink-muted">
-          {items.length} {items.length === 1 ? 'item' : 'items'} saved on this device
+          {visibleItems.length} {visibleItems.length === 1 ? 'item' : 'items'} saved on this device
         </p>
         <button
           type="button"
@@ -66,7 +126,7 @@ export default function SavedList() {
         </button>
       </div>
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
-        {items.map((item) => (
+        {visibleItems.map((item) => (
           /* The saved list mounts after <RevealObserver> has run, so these
              cards are never registered by it — they carry their own one-shot
              entrance instead and are visible even if no observer exists. */

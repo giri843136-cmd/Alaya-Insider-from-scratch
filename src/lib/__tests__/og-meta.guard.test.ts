@@ -170,7 +170,7 @@ describe('TASK 8: per-page openGraph mirrors the page, never the site default', 
       ['page', '/'],
       ['products/page', '/products'],
       ['categories/page', '/categories'],
-      ['journal/page', '/journal'],
+      ['journal/(index)/page', '/journal'],
       ['compare/page', '/compare'],
       // Client-component routes carry their metadata in the server layout.
       ['contact/layout', '/contact'],

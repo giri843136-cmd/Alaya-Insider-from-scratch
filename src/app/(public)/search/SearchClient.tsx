@@ -105,6 +105,23 @@ export default function SearchClient({
 
       {!loading && results && (
         <div>
+          {/* Typo tolerance is stated, never silent: a visitor who typed
+              "difusor" is told these are close matches, not exact ones. */}
+          {results.fuzzy && hasResults && (
+            <p className="mb-6 flex flex-wrap items-baseline gap-x-2 text-sm text-ink-muted">
+              <span>No exact match for “{query}” — showing close matches.</span>
+              {results.suggestion && results.suggestion.toLowerCase() !== query.trim().toLowerCase() && (
+                <button
+                  type="button"
+                  onClick={() => setQuery(results.suggestion as string)}
+                  className="font-medium text-accent underline decoration-line underline-offset-4 hover:decoration-accent"
+                >
+                  Did you mean “{results.suggestion}”?
+                </button>
+              )}
+            </p>
+          )}
+
           {products.length > 0 && (
             <section className="mb-14">
               <div className="mb-5 flex items-end justify-between">
@@ -153,7 +170,10 @@ export default function SearchClient({
           {!hasResults && query.length >= 2 && (
             <div className="rounded-[28px] border border-line bg-paper px-6 py-20 text-center">
               <p className="font-display text-xl text-accent">No results for “{query}”</p>
-              <p className="mt-2 text-sm text-ink-muted">Try different keywords, or browse the departments.</p>
+              <p className="mt-2 text-sm text-ink-muted">
+                Check the spelling, try a shorter word (a brand or a product type), or browse the
+                departments.
+              </p>
               <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
                 <Link href="/products" className="btn btn-primary">Browse products</Link>
                 <Link href="/categories" className="btn btn-outline">All departments</Link>

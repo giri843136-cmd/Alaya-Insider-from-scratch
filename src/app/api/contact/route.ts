@@ -4,19 +4,28 @@ import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
 import { v4 as uuid } from 'uuid';
 import { rateLimit, getClientIP } from "@/lib/rate-limit";
+import { readJsonBody, validateContact } from '@/lib/form-validation';
 
 export async function POST(req: NextRequest) {
   ensureDbReady();
   const rl = rateLimit(`contact:${getClientIP(req)}`, 5, 60000);
   if (!rl.allowed) return NextResponse.json({ error: "Too many submissions. Please wait." }, { status: 429 });
-  const { name, email, reason, message } = await req.json();
 
-  if (!email || !message) {
-    return NextResponse.json({ error: 'Email and message are required' }, { status: 400 });
+  const parsed = await readJsonBody(req);
+  if (!parsed.ok) {
+    return NextResponse.json({ error: 'We could not read that request. Please try again.' }, { status: 400 });
   }
 
+  // 2026-11-19 audit: this route had NO email format check — "not-an-email"
+  // was stored as a customer address — and no length caps.
+  const validated = validateContact(parsed.body);
+  if (!validated.ok) {
+    return NextResponse.json({ error: validated.error }, { status: validated.status });
+  }
+  const { name, email, reason, message } = validated.value;
+
   getDb().prepare('INSERT INTO contact_submissions (id, name, email, reason, message) VALUES (?, ?, ?, ?, ?)')
-    .run(uuid(), name || '', email, reason || '', message);
+    .run(uuid(), name, email, reason, message);
 
   return NextResponse.json({ message: 'Thank you for your message. We will get back to you soon.' }, { status: 201 });
 }

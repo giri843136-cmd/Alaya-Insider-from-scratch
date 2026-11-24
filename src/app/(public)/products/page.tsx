@@ -4,6 +4,7 @@ import Breadcrumbs from '@/components/public/Breadcrumbs';
 import { FiltersSidebar, MobileFilters, SortSelect } from './ProductsControls';
 import { getProductsPageData, getFilterFacets } from '@/lib/products-page-data';
 import { canonicalMeta, ogMeta } from '@/lib/seo';
+import { normalizeSearchInput } from '@/lib/search-input';
 
 // TASK 7+8: the catalogue self-canonicalizes to the path-only URL — query variants
 // (?search=, ?sort=, ?category=) are crawl variants, never canonical. og mirrors it.
@@ -51,7 +52,10 @@ export default async function ProductsPage({ searchParams }: Props) {
   const query = {
     page: Math.max(1, parseInt(first(sp.page) || '1', 10) || 1),
     limit: 20,
-    search: first(sp.search),
+    // `q` is accepted as an alias for `search` (the header overlay and most
+    // people's muscle memory write ?q=), and the string goes through the same
+    // normalization the search API uses — a trailing space is not a filter.
+    search: normalizeSearchInput(first(sp.search) || first(sp.q)).query,
     category: first(sp.category),
     brand: first(sp.brand),
     sort: first(sp.sort) || 'newest',
@@ -203,6 +207,23 @@ export default async function ProductsPage({ searchParams }: Props) {
                 Clear all
               </Link>
             </div>
+          )}
+
+          {/* Typo tolerance, stated: a misspelt search that produced close
+              matches says so, and offers the corrected word as a link. It is
+              never dressed up as an exact result. */}
+          {data.fuzzy && data.products.length > 0 && (
+            <p className="mb-5 flex flex-wrap items-baseline gap-x-2 text-sm text-ink-muted">
+              <span>No exact match for “{query.search || ''}” — showing close matches.</span>
+              {data.suggestion && (
+                <Link
+                  href={`/products?q=${encodeURIComponent(data.suggestion)}`}
+                  className="font-medium text-accent underline decoration-line underline-offset-4 hover:decoration-accent"
+                >
+                  Did you mean “{data.suggestion}”?
+                </Link>
+              )}
+            </p>
           )}
 
           {data.products.length === 0 ? (

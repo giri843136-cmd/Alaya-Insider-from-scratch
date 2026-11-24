@@ -66,7 +66,7 @@ describe('lookbook card — server HTML carries everything', () => {
 
 describe('lookbook card — wired on both surfaces', () => {
   it('the collections index uses the shared card, not hand-rolled markup', () => {
-    const page = read('src/app/(public)/collections/page.tsx');
+    const page = read('src/app/(public)/collections/(index)/page.tsx');
     expect(page).toContain("import CollectionCard from '@/components/public/CollectionCard'");
     expect(page).toContain('<CollectionCard');
     expect(page).toContain('headingLevel="h2"'); // the index owns the h1; cards are h2

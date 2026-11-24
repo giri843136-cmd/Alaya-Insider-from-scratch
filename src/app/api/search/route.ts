@@ -6,17 +6,24 @@ import { enrichProductsWithLivePrice } from '@/lib/amazon-price';
 import { resolveVisitorStore } from '@/lib/geo';
 import { publicProducts } from '@/lib/public-product';
 import { stripTitleClaims, stripExcerptClaims, hasArticleTestBasis, hasComparativeBasis, yearTitleIsRefreshed } from '@/lib/seo';
+import { rankByFuzzy, suggestTerm, foldWords } from '@/lib/fuzzy-match';
+import { normalizeSearchInput } from '@/lib/search-input';
 
 export async function GET(req: NextRequest) {
   ensureDbReady();
   const url = new URL(req.url);
-  const q = url.searchParams.get('q') || '';
+  // One normalization door (see src/lib/search-input.ts): trims the spaces a
+  // phone keyboard or a paste adds, collapses runs, drops control characters
+  // and caps the length. The visitor's spelling is never rewritten here.
+  const q = normalizeSearchInput(url.searchParams.get('q')).query;
   // JOB A (owner, 2026-11-20): the search-scope dropdown names a department
   // slug; the filter must cover that department's WHOLE subtree, so it walks
   // categories.parent_id recursively rather than matching one id.
   const dept = (url.searchParams.get('dept') || '').trim();
-  if (!q || q.length < 2) {
-    return NextResponse.json({ products: [], articles: [], categories: [] });
+  if (q.length < 2) {
+    // Same shape as a real response: the client can render the "type at least
+    // two characters" state without guessing which fields exist.
+    return NextResponse.json({ products: [], articles: [], categories: [], fuzzy: false, suggestion: null });
   }
 
   const db = getDb();
@@ -34,13 +41,21 @@ export async function GET(req: NextRequest) {
     : '';
   const productParams: any[] = dept ? [dept, s, s, s, s] : [s, s, s, s];
 
-  const rawProducts = db.prepare(`
-    ${deptCte}
-    SELECT p.id, p.name, p.slug, p.primary_image, p.image_alt, p.short_description,
+  // Fuzzy fallback (2026-11-19, owner: "what if customer enter any spellings
+  // wrongly?"): the exact LIKE pass runs first and is untouched. Only when it
+  // comes back thin does the typo-tolerant pass run — over a bounded candidate
+  // set (the whole published catalogue up to 500 rows, which is this site's
+  // size by an order of magnitude), ranked in JS. No index, no dependency.
+  const PRODUCT_COLUMNS = `
+           p.id, p.name, p.slug, p.primary_image, p.image_alt, p.short_description,
            p.seo_title, p.seo_description, p.cta_text, p.published_at, p.is_featured,
            p.is_trending, p.is_editors_pick,
            p.global_affiliate_url, p.india_affiliate_url, p.us_affiliate_url, p.affiliate_url,
-           b.name as brand_name
+           b.name as brand_name, p.tags`;
+
+  let rawProducts = db.prepare(`
+    ${deptCte}
+    SELECT ${PRODUCT_COLUMNS}
     FROM products p
     LEFT JOIN brands b ON p.brand_id = b.id
     WHERE (p.name LIKE ? OR b.name LIKE ? OR p.tags LIKE ? OR p.short_description LIKE ?)
@@ -48,13 +63,49 @@ export async function GET(req: NextRequest) {
     LIMIT 8
   `).all(...productParams);
 
+  let fuzzy = false;
+  let suggestion: string | null = null;
+
+  // Only an EMPTY exact result earns a "close matches" claim. Softening a
+  // working search (1 exact hit → also show 3 near ones) would dilute the
+  // answer and make the UI's sentence untrue.
+  if (rawProducts.length === 0 && foldWords(q).length > 0) {
+    const candidates = db.prepare(`
+      ${deptCte}
+      SELECT ${PRODUCT_COLUMNS}
+      FROM products p
+      LEFT JOIN brands b ON p.brand_id = b.id
+      WHERE p.status = 'published' AND p.deleted_at IS NULL${deptFilter}
+      LIMIT 500
+    `).all(...(dept ? [dept] : []));
+
+    const hits = rankByFuzzy(
+      q,
+      candidates as any[],
+      (row: any) => `${row.name} ${row.brand_name || ''} ${row.tags || ''} ${row.short_description || ''}`,
+      8
+    );
+    if (hits.length) {
+      const seen = new Set((rawProducts as any[]).map((r) => r.id));
+      const merged = [...(rawProducts as any[])];
+      for (const hit of hits) if (!seen.has((hit.item as any).id)) merged.push(hit.item);
+      rawProducts = merged.slice(0, 8);
+      fuzzy = true;
+      const vocab = (candidates as any[]).flatMap((row) => [
+        ...foldWords(row.name),
+        ...foldWords(row.brand_name || ''),
+      ]);
+      suggestion = suggestTerm(q, Array.from(new Set(vocab)));
+    }
+  }
+
   // Geo-aware enrichment: India → .in/₹, US → .com/$ (fallback .in), others → .in + OneLink.
   const geo = resolveVisitorStore(req.headers);
   const enriched = await enrichProductsWithLivePrice(rawProducts as any[], geo.store);
   // Public allow-list: search responses expose the same shape as /api/products.
   const products = publicProducts(enriched);
 
-  const articles = db.prepare(`
+  let articles = db.prepare(`
     SELECT id, title, slug, excerpt, featured_image, updated_at, test_method,
            test_period, reviewer_name, reviewer_date, verdict
     FROM articles
@@ -62,6 +113,18 @@ export async function GET(req: NextRequest) {
       AND status = 'published' AND deleted_at IS NULL
     LIMIT 5
   `).all(s, s, s);
+
+  if ((articles as any[]).length === 0) {
+    const pool = db.prepare(`
+      SELECT id, title, slug, excerpt, featured_image, updated_at, test_method,
+             test_period, reviewer_name, reviewer_date, verdict
+      FROM articles WHERE status = 'published' AND deleted_at IS NULL LIMIT 200
+    `).all();
+    articles = rankByFuzzy(q, pool as any[], (a: any) => `${a.title} ${a.excerpt || ''}`, 5).map(
+      (hit) => hit.item
+    );
+    if ((articles as any[]).length) fuzzy = true;
+  }
 
   // UNIT V1 (owner ruling, 2026-09-26): the search PAGE renders a.title and
   // a.excerpt raw, so the public payload IS the emission boundary — every
@@ -83,13 +146,22 @@ export async function GET(req: NextRequest) {
     excerpt: hasArticleTestBasis(a) ? (a.excerpt || '') : stripExcerptClaims(a.excerpt || '').excerpt,
   }));
 
-  const categories = db.prepare(`
+  let categories = db.prepare(`
     SELECT id, name, slug FROM categories WHERE name LIKE ? LIMIT 5
   `).all(s);
+
+  if ((categories as any[]).length === 0) {
+    const pool = db.prepare(`SELECT id, name, slug FROM categories LIMIT 500`).all();
+    categories = rankByFuzzy(q, pool as any[], (c: any) => c.name, 5).map((hit) => hit.item);
+    if ((categories as any[]).length) fuzzy = true;
+  }
 
   // Log search
   db.prepare('INSERT INTO search_logs (id, query, results_count) VALUES (?, ?, ?)')
     .run(uuid(), q, products.length + gatedArticles.length + categories.length);
 
-  return NextResponse.json({ products, articles: gatedArticles, categories });
+  // `fuzzy` tells the UI to say "no exact match — showing close matches".
+  // It is derived from the response, never from the client's guess, so the
+  // sentence can never appear over an exact result set.
+  return NextResponse.json({ products, articles: gatedArticles, categories, fuzzy, suggestion });
 }
