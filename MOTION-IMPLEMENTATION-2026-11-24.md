@@ -172,3 +172,17 @@ git). The two `next start` render suites gate on `fs.existsSync(data/alaya.db)` 
 present at that path makes them run and fail with `no such table: products` instead of skipping.
 Re-seed by booting once with that `DATABASE_PATH`; the boot creates the schema and the catalogue
 (20 products / 3 articles locally). Not a code defect, but it will look like one.
+
+---
+
+## 11. LOOKBOOK PASS (2026-11-24)
+
+Collections were the last plain surface: three 16:10 thumbnails with a bold caption. They now use one
+shared `CollectionCard` (number, display-serif name, hairline foot) on **both** `/collections` and the
+homepage row, and the collection detail page opens with a matching editorial header.
+
+Measured after the pass: `tsc` clean · lint 0 errors / 23 warnings · build ok · jest **1 157 / 0**
+(126 suites) · `verify-live` **34/34** · `reveal-pending` still 0 bytes on every route · `/collections`
+6 reveal markers, `/` 58, `/product/[slug]` 16 and the spec table carries `rows-rise`.
+
+CSS grew 25 953 → 29 521 bytes. No new dependency, no new client component, no new request.

@@ -57,8 +57,20 @@ export default async function CollectionPage({ params }: { params: Promise<{ slu
   return (
     <div className="max-w-content mx-auto px-4 sm:px-6 py-8">
       <Breadcrumbs items={[{ label: 'Collections', href: '/collections' }, { label: collection.name }]} />
-      <h1 className="text-2xl sm:text-3xl font-semibold text-accent mb-2">{collection.name}</h1>
-      {collection.description && <p className="text-gray-500 mb-8">{collection.description}</p>}
+      {/* The same editorial header the index uses, so a collection reads as one
+          object from the row to the page. Purely typographic — no new data. */}
+      <header className="mb-9 max-w-2xl" data-reveal>
+        <span className="section-eyebrow">The collection</span>
+        <h1 className="mt-2 font-display text-[clamp(1.7rem,1.4vw+1.2rem,2.5rem)] leading-[1.08] tracking-[-0.02em] text-accent">
+          {collection.name}
+        </h1>
+        {collection.description && (
+          <p className="mt-3 text-[14px] leading-relaxed text-ink-muted">{collection.description}</p>
+        )}
+        <p className="mt-4 text-[11.5px] text-ink-muted/80">
+          {products.length} {products.length === 1 ? 'product' : 'products'}
+        </p>
+      </header>
       {products.length === 0 ? (
         <p className="text-gray-500 py-10">No products in this collection yet.</p>
       ) : (

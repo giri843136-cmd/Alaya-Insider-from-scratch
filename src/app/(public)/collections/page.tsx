@@ -3,6 +3,7 @@ import type { CSSProperties } from 'react';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
+import CollectionCard from '@/components/public/CollectionCard';
 
 export const revalidate = 300; // Cache collections listing 5 minutes
 import { canonicalMeta, ogMeta } from '@/lib/seo';
@@ -35,31 +36,9 @@ export default function CollectionsPage() {
           <Link href="/products" className="btn btn-primary mt-6">Browse products</Link>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {collections.map((c, cIndex) => (
-            <Link key={c.id} href={`/collections/${c.slug}`}
-              className="shop-card group !p-3"
-              data-reveal
-              style={{ '--reveal-delay': `${cIndex * 70}ms` } as CSSProperties}>
-              <div className="media-zoom relative aspect-[16/10] overflow-hidden rounded-lg bg-[#f6f1e9]">
-                {c.cover_image || c.cover_fallback ? (
-                  <img src={c.cover_image || c.cover_fallback} alt={c.name} width={800} height={500} className="h-full w-full object-cover" loading="lazy" decoding="async" />
-                ) : (
-                  <div className="flex h-full w-full items-end justify-between p-5">
-                    <span aria-hidden="true" className="font-display text-4xl text-warm/25">A</span>
-                    <span aria-hidden="true" className="h-px w-16 bg-line-strong" />
-                  </div>
-                )}
-              </div>
-              <div className="flex flex-1 flex-col px-1 pb-1 pt-3">
-                <h2 className="text-[15px] font-semibold leading-snug text-[#0f1111] group-hover:underline">{c.name}</h2>
-                {c.description && <p className="mt-1.5 line-clamp-3 text-[12.5px] leading-relaxed text-ink-muted">{c.description}</p>}
-                <div className="mt-auto flex items-center justify-between border-t border-cardline pt-2.5 text-[11.5px] text-ink-muted">
-                  <span>{c.product_count} {c.product_count === 1 ? 'product' : 'products'}</span>
-                  <span className="inline-flex items-center gap-1 font-semibold text-[#0f1111]">Explore <span aria-hidden="true">›</span></span>
-                </div>
-              </div>
-            </Link>
+        <div className="grid grid-cols-1 gap-x-6 gap-y-9 sm:grid-cols-2 lg:grid-cols-3">
+          {collections.map((c: any, cIndex: number) => (
+            <CollectionCard key={c.id} collection={c} index={cIndex} delayMs={cIndex * 70} headingLevel="h2" />
           ))}
         </div>
       )}

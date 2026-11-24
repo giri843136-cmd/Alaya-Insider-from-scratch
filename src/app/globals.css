@@ -550,6 +550,137 @@ body {
 }
 
 /* ============================================
+   LOOKBOOK CARD (2026-11-24)
+   --------------------------------------------
+   The collection plate: photograph, index, display-serif name, hairline foot.
+   Motion is limited to the two properties that never cost a layout pass — the
+   image scale (`.media-zoom`, 900ms expo) and the arrow's 3px nudge. Nothing
+   here is hover-only information: every line exists in the server HTML.
+   ============================================ */
+.lookbook-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  color: inherit;
+  text-decoration: none;
+  border-radius: 14px;
+}
+.lookbook-media {
+  position: relative;
+  aspect-ratio: 3 / 2;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #f6f1e9;
+}
+.lookbook-media img {
+  transition: transform 900ms var(--ease-out-expo);
+}
+.lookbook-card:hover .lookbook-media img,
+.lookbook-card:focus-visible .lookbook-media img {
+  transform: scale(1.045);
+}
+/* The only thing that ever sits on the photograph: an index pill. Solid, so it
+   needs no scrim and no backdrop-filter. */
+.lookbook-index {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  display: inline-flex;
+  height: 22px;
+  min-width: 30px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--accent);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+}
+.lookbook-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 14px 2px 0;
+}
+.lookbook-eyebrow {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--warm);
+}
+.lookbook-title {
+  margin-top: 5px;
+  font-family: var(--font-display), 'Fraunces', 'Iowan Old Style', Georgia, serif;
+  font-size: clamp(1.15rem, 0.5vw + 1rem, 1.45rem);
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  color: var(--accent);
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 5px;
+}
+.lookbook-card:hover .lookbook-title {
+  text-decoration: underline;
+}
+.lookbook-desc {
+  margin-top: 7px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--ink-muted);
+}
+.lookbook-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: auto;
+  padding-top: 12px;
+  margin-top: 14px;
+  border-top: 1px solid var(--line);
+  font-size: 11.5px;
+  color: var(--ink-muted);
+}
+.lookbook-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.lookbook-cta svg {
+  transition: transform var(--dur-fast) var(--ease-out-expo);
+}
+.lookbook-card:hover .lookbook-cta svg,
+.lookbook-card:focus-visible .lookbook-cta svg {
+  transform: translateX(3px);
+}
+/* A focus ring for keyboard users — the card is a single link, so it needs one
+   that reads against the cream ground. */
+.lookbook-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 6px;
+}
+
+/* Editorial rhythm for definition rows (product "At a glance"): each row rises
+   as it enters, on the browser's own timeline where available. No JS, and a
+   browser without `view()` simply renders the rows — there is no hidden state. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .rows-rise > * {
+      animation: reveal-rise both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 60%;
+    }
+  }
+}
+
+/* ============================================
    Skeleton loader
    ============================================ */
 @keyframes shimmer {

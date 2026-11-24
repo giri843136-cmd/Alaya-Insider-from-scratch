@@ -136,3 +136,46 @@ All of it animates **transform and opacity only** — no width, height, top or l
 
 **Phase 5 — the tempting ones, still declined**
 7. Animated background video, 3D, glass. If you want one of them, it should be a deliberate brand decision with a measured budget, not a default.
+
+---
+
+## 8. LOOKBOOK PASS (2026-11-24, later the same day)
+
+**What the catalogue actually offers, checked live:** the homepage is still a chip-filtered tile grid —
+`All / Sections / Hero / Landing Page / Saas / Portfolio / 3d / Agency / Creative / Ai / Ecommerce /
+Dashboard / Travel / Fashion / Interactive / E Commerce / Fintech` — with a `Featured / Popular /
+Recent` sort. There is **no keyword search field**, so the useful "keywords" are design *names*:
+Record Shelf, Camera Shop, Perfume Studio, Dress Rail, Boutique Rail, Clothes Rail, Lookbook, Virtual
+Store, Workwear Store, Print Gallery, Hoodie Columns, Sportswear Store, Eyewear Store, Eyewear
+Launch, Outfit Builder, Lamp Shop, Runway Store, Paper Cupboard, Book Library, Print Gallery.
+
+**The one Alaya surface these agreed on:** collections. `/collections` was three plain cards — a 16:10
+thumbnail, a 15px bold title, a caption — while every other surface had already moved. The Lookbook /
+Boutique Rail grammar is: **number + display-serif name + hairline rule, photograph carries the
+plate**.
+
+**What was built (translated, not transplanted):**
+
+- `src/components/public/CollectionCard.tsx` — server-rendered plate: `Collection 01` eyebrow, the
+  name in the house display face, two-line description, `N products` + `Explore →` on a hairline
+  foot, a solid index pill on the photograph. One shared component now drives **both** `/collections`
+  and the homepage row, so they cannot drift apart again.
+- **No text over the photograph.** An overlay needs a scrim, a scrim needs contrast discipline, and
+  this site's photography is not colour-controlled. The index pill is the only element on the image,
+  and it is solid — no `backdrop-filter` anywhere.
+- `/collections/[slug]` gained the same editorial header (eyebrow, display title, description, count)
+  so a collection reads as one object from row to page.
+- Motion is the two free properties: image `scale(1.045)` at 900 ms expo (`--ease-out-expo`), and a
+  3px arrow nudge at `--dur-fast`. Plus a real `:focus-visible` ring — the card is a single link.
+
+**Rejected from the same designs:** full-bleed dark hero for the index (the storefront is a white
+catalogue and the header is not dark), stacked/overlapping cards (breaks the three-across grid on the
+locked layout), scroll-driven horizontal lookbook (scroll hijacking), anything from the `3d`,
+`Backgrounds` or `Loader` sections.
+
+**Also shipped in this pass:** `.rows-rise` — the product page's "At a glance" spec rows rise one by
+one on the browser's own `view()` timeline, guarded by `@supports` and `prefers-reduced-motion`. Zero
+JavaScript, zero hidden state: a browser without the timeline renders the rows as they always were.
+
+**Cost:** `globals.css` 25 953 → 29 521 bytes (+3.5 KB source, no new chunk, no dependency). Jest
+1 147 → **1 157** (10 new assertions in `unit-lookbook.guard.test.ts`).
