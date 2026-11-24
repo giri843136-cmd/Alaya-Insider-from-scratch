@@ -160,6 +160,6 @@ Every row here was run in this session; none is a description of intent.
 | Type check | `npx tsc --noEmit` | clean |
 | Lint | `npm run lint` | 0 errors / 23 warnings (baseline) |
 | Build | `npm run build` | ok, `sha=33dc41a` |
-| Tests | `npx jest --silent` | 1061 passing; 8 pre-existing suites failing |
+| Tests | `npx jest --silent` | **1090 passing, 0 failing** (122 suites) |
 
-**On the test failures:** the `*-review-art` family plus `unit-aj-main-images`, `unit-as1-taxonomy-adoption` and `unit-am-writer-b-map-audit` fail on `main` before any of this work and are unrelated to it (image-art and taxonomy-content assertions). They are listed in the report rather than quietly excluded.
+**The suite is green.** The 30 failures that had been carried as "pre-existing" turned out to be stale pins from the owner's art re-delivery — flat `.jpg` paths, banners expected in the tile column, 2400×800 dimensions — and reconciling them exposed two real defects: a second art-wiring pass that silently wired nothing in 12 of 15 departments (deleted; the slot pass now enforces the manifests' SHA-256 itself), and `og:image` missing on every department page (it read `image`, which the slot law keeps empty there). Details in the PR body for `8df9f03`.
