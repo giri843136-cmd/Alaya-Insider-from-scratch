@@ -4,6 +4,13 @@ import localFont from "next/font/local";
 import "./globals.css";
 import { getOneLinkSrcs } from '@/lib/onelink-server';
 import ConsentAnalytics from '@/components/analytics/ConsentAnalytics';
+import {
+  getSiteIdentity,
+  organizationNode,
+  safeJsonLd,
+  webSiteNode,
+  jsonLdGraph,
+} from '@/lib/structured-data';
 
 // Both faces are vendored in src/app/fonts (SIL OFL, licence next to the file)
 // and emitted from /_next/static/media at build time. No Google origin, no
@@ -46,6 +53,7 @@ export default function RootLayout({
   // secondary markets to their local store (with the -20 tag). Read per
   // request (not module scope) so an admin save applies immediately.
   const ONELINK_SRCS = getOneLinkSrcs();
+  const siteIdentity = getSiteIdentity();
   return (
     <html lang="en" className={`${sans.variable} ${display.variable}`}>
       <head>
@@ -55,44 +63,21 @@ export default function RootLayout({
             Next.js metadata API. The spread-as-any bypasses React's type
             check for `value`, which is not a standard <meta> attribute. */}
         <meta {...({ name: "impact-site-verification", value: "31825b63-f89d-4965-bce6-6cf30eb82fcd" } as any)} />
-        {/* JSON-LD structured data — Organization + WebSite for AI crawlers and search engines */}
+        {/* JSON-LD structured data — one graph, built from this site's own
+            settings (src/lib/structured-data.ts).
+            2026-11-24: the three `sameAs` profiles that used to be hardcoded
+            here (instagram/pinterest/twitter) were not backed by any setting
+            and no such account is declared in Admin → Settings, so they were a
+            claim about the business that the business does not make. They now
+            come from site_settings and disappear while those are empty.
+            `safeJsonLd` escapes `<`, `>` and `&` so no description can break
+            out of the script element. */}
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
-            __html: JSON.stringify({
-              "@context": "https://schema.org",
-              "@type": "Organization",
-              "name": "Alaya Insider",
-              "url": "https://alayainsider.com",
-              "logo": "https://alayainsider.com/favicon.ico",
-              "sameAs": [
-                "https://instagram.com/alayainsider",
-                "https://pinterest.com/alayainsider",
-                "https://twitter.com/alayainsider",
-              ],
-              "contactPoint": {
-                "@type": "ContactPoint",
-                "contactType": "customer service",
-                "availableLanguage": ["en"],
-                "url": "https://alayainsider.com/contact",
-              },
-            }),
-          }}
-        />
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{
-            __html: JSON.stringify({
-              "@context": "https://schema.org",
-              "@type": "WebSite",
-              "name": "Alaya Insider",
-              "url": "https://alayainsider.com",
-              "potentialAction": {
-                "@type": "SearchAction",
-                "target": "https://alayainsider.com/search?q={search_term}",
-                "query-input": "required name=search_term",
-              },
-            }),
+            __html: safeJsonLd(
+              jsonLdGraph([organizationNode(siteIdentity), webSiteNode(siteIdentity)]),
+            ),
           }}
         />
       </head>

@@ -229,8 +229,14 @@ describe('UNIT 2: prompt-injection containment — the honest statement', () => 
     const { execSync } = require('child_process');
     let hits = '';
     try {
+      // 2026-11-24: two exclusions, both structural rather than convenient.
+      // `app/llms.txt/` and `app/robots.txt/` are the agent-facing INDEX:
+      // a static text file and a policy file that name themselves, build
+      // their text from category slugs alone, and call no model. Every other
+      // hit in src/ — anything that would actually send a field to a model —
+      // is still a failure here, which is the invariant this unit protects.
       hits = execSync(
-        `grep -rniE "openai|anthropic|claude|gpt|gemini|llm|completion" --exclude-dir=__tests__ src || true`,
+        `grep -rniE "openai|anthropic|claude|gpt|gemini|llm|completion" --exclude-dir=__tests__ --exclude-dir=llms.txt --exclude-dir=robots.txt src || true`,
         { cwd: process.cwd() },
       ).toString();
     } catch { hits = ''; }

@@ -2,12 +2,32 @@ import Link from 'next/link';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
 
 import { canonicalMeta, ogMeta } from '@/lib/seo';
+import { breadcrumbNode, getSiteIdentity, jsonLdGraph, safeJsonLd, webPageNode } from '@/lib/structured-data';
 
 export const metadata = { title: 'About — Alaya Insider', ...canonicalMeta('/about'), ...ogMeta({ path: '/about', title: 'About — Alaya Insider', description: 'What Alaya Insider is and how it earns.', allowSiteDefault: true }) };
 
 export default function AboutPage() {
   return (
     <div className="container-page py-6 sm:py-10">
+      {/* 2026-11-24: AboutPage entity + trail, so an assistant reading this page
+          can tell what it is without inferring it from prose. */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: safeJsonLd(
+            jsonLdGraph([
+              webPageNode(getSiteIdentity(), {
+                path: '/about',
+                name: 'About Alaya Insider',
+                description: 'What Alaya Insider is and how it earns.',
+                type: 'AboutPage',
+                breadcrumbs: [{ label: 'About' }],
+              }),
+              breadcrumbNode('/about', [{ label: 'Home', href: '/' }, { label: 'About' }]),
+            ]),
+          ),
+        }}
+      />
       <Breadcrumbs items={[{ label: 'About' }]} />
 
       <header className="mb-8 max-w-2xl border-b border-line pb-6">

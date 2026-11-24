@@ -20,6 +20,7 @@ import { trendingSubtitle } from '@/lib/trending-subtitle';
 export const metadata = { ...canonicalMeta('/'), ...ogMeta({ path: '/', title: 'Alaya Insider — Better Products. Better Choices.', allowSiteDefault: true }) };
 import { enrichProductsWithLivePrice } from '@/lib/amazon-price';
 import { resolveVisitorStore } from '@/lib/geo';
+import { breadcrumbNode, getSiteIdentity, jsonLdGraph, safeJsonLd, webPageNode } from '@/lib/structured-data';
 
 // Slot law (owner, 2026-11-23): a department's pictures live in the BANNER
 // slot — departments have no tile/card art. The opening band is a banner band
@@ -27,6 +28,7 @@ import { resolveVisitorStore } from '@/lib/geo';
 // and falls back to the tile only if a department ever gets card art of its
 // own. Reading `image` alone made the band disappear the moment the slots were
 // separated, because departments legitimately carry no `image` value.
+const siteIdentity = getSiteIdentity();
 const bandArt = (c: any): string => c.image || c.banner_image || '';
 const bandArtOf = (cats: any[]): any[] => cats.filter((c) => bandArt(c));
 
@@ -212,6 +214,28 @@ export default async function HomePage() {
       <div className="shop-canvas">
         {/* The document needs one h1 per page. */}
         <h1 className="sr-only">Alaya Insider — better products, better choices</h1>
+
+        {/* 2026-11-24: the homepage had no page entity at all — Organization and
+            WebSite were declared site-wide in the layout, but nothing said
+            "this URL is a WebPage, it is part of that site, it is published by
+            that organization, and this is its trail". One graph, safe-escaped. */}
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: safeJsonLd(
+              jsonLdGraph([
+                webPageNode(siteIdentity, {
+                  path: '/',
+                  name: 'Alaya Insider — Better Products. Better Choices.',
+                  description:
+                    'Curated products, honest comparisons, and practical recommendations to help you buy with confidence.',
+                  breadcrumbs: [{ label: 'Home', href: '/' }],
+                }),
+                breadcrumbNode('/', [{ label: 'Home', href: '/' }]),
+              ]),
+            ),
+          }}
+        />
 
         {/* Announcement — a slim strip, the way a storefront opens. */}
         {announcementVisible && announcementText && (

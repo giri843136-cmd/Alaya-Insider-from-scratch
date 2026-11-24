@@ -12,6 +12,7 @@ import ProductCard from '@/components/public/ProductCard';
 import NewsletterBox from '@/components/public/NewsletterBox';
 import { enrichProductsWithLivePrice } from '@/lib/amazon-price';
 import { resolveVisitorStore } from '@/lib/geo';
+import { breadcrumbNode, collectionPageNode, getSiteIdentity, jsonLdGraph, safeJsonLd } from '@/lib/structured-data';
 import { focusToCss } from '@/lib/image-crop';
 import type { Metadata } from 'next';
 
@@ -216,20 +217,27 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
     { label: category.name },
   ];
 
-  const jsonLd = {
-    '@context': 'https://schema.org',
-    '@type': 'BreadcrumbList',
-    itemListElement: breadcrumbItems.map((item, i) => ({
-      '@type': 'ListItem',
-      position: i + 1,
-      name: item.label,
-      ...('href' in item && item.href ? { item: `https://alayainsider.com${item.href}` } : {}),
-    })),
-  };
+  // One graph: the trail, the collection page, and the ItemList of the products
+  // this page actually renders (in rendered order). 2026-11-24 — the page used
+  // to emit a bare BreadcrumbList and nothing else, so a category told a crawler
+  // where it sat but never what it was or what it contained.
+  const categoryPath = `/category/${slug.join('/')}`;
+  const siteIdentity = getSiteIdentity();
+  const jsonLd = jsonLdGraph([
+    breadcrumbNode(categoryPath, breadcrumbItems),
+    collectionPageNode(siteIdentity, {
+      path: categoryPath,
+      name: category.seo_title || category.name,
+      description: category.seo_description || category.description || undefined,
+      image: bannerImage || category.image || undefined,
+      breadcrumbs: breadcrumbItems,
+      products: enrichedProducts.map((p: any) => ({ slug: p.slug, name: p.name })),
+    }),
+  ]);
 
   return (
     <div className="container-page py-8 sm:py-10">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }} />
 
       <Breadcrumbs items={[
         { label: 'Categories', href: '/categories' },
