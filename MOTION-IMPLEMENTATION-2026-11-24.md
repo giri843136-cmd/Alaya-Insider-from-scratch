@@ -186,3 +186,22 @@ Measured after the pass: `tsc` clean · lint 0 errors / 23 warnings · build ok 
 6 reveal markers, `/` 58, `/product/[slug]` 16 and the spec table carries `rows-rise`.
 
 CSS grew 25 953 → 29 521 bytes. No new dependency, no new client component, no new request.
+
+## 12. EDITORIAL VOICE PASS (2026-11-24)
+
+Three changes, all typographic/compositional, none structural:
+
+1. **Product name → display face.** The `h1` on `/product/[slug]` was the last headline on the
+   storefront still in the commerce sans. It now uses `font-display` (same face as the collection
+   plates and the journal) at the same size and colour. On a page whose job is *editorial
+   recommendation*, a listing-style title was the wrong voice.
+2. **Catalogue settle.** `/products` filters are URL-driven server navigations, so every result set
+   arrives as a fresh paint. The grid and the active-filter row now carry `fade-in-up` (260 ms), so a
+   filter change reads as a considered update rather than a jump. One composited layer for the grid,
+   not one animation per card — the per-card stagger is already the reveal observer's job.
+3. **The Alaya Edit** takes the Lookbook system: an `Edit 01` index pill on the plate, a hairline
+   rule beside the eyebrow, and the headline in the display face.
+
+Measured: `tsc` clean · lint 0 errors / 23 · build ok · jest **1 160 / 0** (126 suites) · `verify-live`
+**34/34** · `reveal-pending` 0 bytes · product `h1` carries the display class in served HTML ·
+`/products` shows `fade-in-up` twice · home shows `Edit 01` + the lookbook pill.

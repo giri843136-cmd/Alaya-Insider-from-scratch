@@ -203,7 +203,12 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             )}
           </div>
 
-          <h1 className="mt-2 text-[clamp(1.45rem,1vw+1.15rem,2rem)] font-bold leading-[1.15] tracking-[-0.02em] text-[#0f1111]">{product.name}</h1>
+          {/* The product name is set in the house display face — the same voice
+              the collection plates and the journal use. It was the last headline
+              on the storefront still wearing the commerce sans, and on a page
+              whose job is editorial recommendation that read as a listing
+              rather than a choice. Size, weight and colour are unchanged. */}
+          <h1 className="mt-2 font-display text-[clamp(1.55rem,1.15vw+1.2rem,2.15rem)] leading-[1.1] tracking-[-0.02em] text-[#0f1111]">{product.name}</h1>
 
           {!isAvailable && (
             <div className="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-4">

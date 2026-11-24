@@ -188,7 +188,7 @@ export default async function ProductsPage({ searchParams }: Props) {
           </div>
 
           {activeChips.length > 0 && (
-            <div className="mb-6 flex flex-wrap items-center gap-2">
+            <div className="fade-in-up mb-6 flex flex-wrap items-center gap-2">
               {activeChips.map((chip) => (
                 <Link
                   key={chip.keys.join('-')}
@@ -218,7 +218,13 @@ export default async function ProductsPage({ searchParams }: Props) {
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 xl:gap-6">
+              {/* `fade-in-up` is the catalogue's "settle": filters are URL-driven
+                  server navigations, so each result set arrives as a fresh
+                  paint. A 260ms rise makes that read as a considered update
+                  instead of a jump, and it costs one composited layer. It is
+                  the whole grid, not one animation per card — the per-card
+                  stagger is already handled by the reveal observer. */}
+              <div className="fade-in-up grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 xl:gap-6">
                 {data.products.map((p: any, i: number) => (
                   <ProductCard key={p.slug} product={p} index={i} />
                 ))}
