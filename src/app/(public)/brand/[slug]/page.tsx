@@ -60,7 +60,7 @@ export default async function BrandPage({ params }: { params: Promise<{ slug: st
         <p className="text-gray-500 py-10">No products from this brand yet.</p>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          {products.map((p: any) => <ProductCard key={p.id} product={p} />)}
+          {products.map((p: any, i: number) => <ProductCard key={p.id} product={p} index={i} />)}
         </div>
       )}
     </div>

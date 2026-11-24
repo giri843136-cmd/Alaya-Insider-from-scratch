@@ -1,5 +1,6 @@
 import Header from '@/components/public/Header';
 import Footer from '@/components/public/Footer';
+import RevealObserver from '@/components/motion/RevealObserver';
 import { getNavDepartments } from '@/lib/category-promotion';
 import { getChrome } from '@/lib/chrome';
 
@@ -23,6 +24,9 @@ export default async function PublicLayout({ children }: { children: React.React
 
   return (
     <div id="top">
+      {/* One observer for the whole page: marks `[data-reveal]` elements visible
+          as they enter the viewport. Renders nothing; no box, no layout. */}
+      <RevealObserver />
       <a href="#main" className="skip-link">Skip to content</a>
       <Header navDepartments={navDepartments} railLinks={chrome.headerRail} />
       <main id="main" className="min-h-[60vh]">{children}</main>

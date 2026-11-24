@@ -219,8 +219,8 @@ export default async function ProductsPage({ searchParams }: Props) {
           ) : (
             <>
               <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 xl:gap-6">
-                {data.products.map((p: any) => (
-                  <ProductCard key={p.slug} product={p} />
+                {data.products.map((p: any, i: number) => (
+                  <ProductCard key={p.slug} product={p} index={i} />
                 ))}
               </div>
 

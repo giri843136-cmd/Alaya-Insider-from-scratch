@@ -1,4 +1,5 @@
 import { notFound, redirect, permanentRedirect } from 'next/navigation';
+import type { CSSProperties } from 'react';
 import { lookupCategoryRedirect } from '@/lib/category-redirects';
 import { PARKED_ANCHOR } from '@/lib/taxonomy-v1';
 import Link from 'next/link';
@@ -317,7 +318,7 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
       {subcategories.length > 0 && (
         <div className="mb-12">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5">
-            {subcategories.map((sub: any) => {
+            {subcategories.map((sub: any, subIndex: number) => {
               const empty = !hasLiveProduct(sub.slug);
               return (
               <Link
@@ -325,6 +326,13 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
                 href={`${subUrlPrefix}/${sub.slug}`}
                 className="group block overflow-hidden rounded-[18px] border border-line bg-white transition-all duration-500 ease-out-expo hover:-translate-y-1 hover:border-line-strong hover:shadow-card"
                 data-state={empty ? 'empty' : 'populated'}
+                /* Entrance motion. A transform and an opacity — the same two
+                   properties the hover state already animates — so the browser
+                   composites it. The card is marked, never wrapped: adding a
+                   box between this grid and its items would change the locked
+                   column maths. */
+                data-reveal
+                style={{ '--reveal-delay': `${Math.min(subIndex, 7) * 45}ms` } as CSSProperties}
               >
                 {sub.image ? (
                   <div className="media-zoom aspect-[4/3] bg-ivory">
@@ -373,8 +381,8 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
             <p className="hidden text-[12px] text-ink-muted sm:block">Prices and availability on Amazon</p>
           </div>
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
-            {enrichedProducts.map((p: any) => (
-              <ProductCard key={p.id} product={p} />
+            {enrichedProducts.map((p: any, prodIndex: number) => (
+              <ProductCard key={p.id} product={p} index={prodIndex} />
             ))}
           </div>
         </>

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import type { CSSProperties } from 'react';
 import styles from './CategoryShowcase.module.css';
 
 interface Subcategory {
@@ -85,7 +86,7 @@ function MiniTile({ sub, parentSlug }: { sub: Subcategory; parentSlug: string })
   );
 }
 
-function MainCard({ category }: { category: Category }) {
+function MainCard({ category, index = 0 }: { category: Category; index?: number }) {
   // Populated children first (the ordering law, unchanged), then empties,
   // each group in the tree's natural order. Level-3 pages never surface:
   // children arrive as DIRECT children only (the homepage page attaches them).
@@ -111,6 +112,13 @@ function MainCard({ category }: { category: Category }) {
       className={styles.mainCard}
       data-state={category.isEmpty ? 'empty' : 'populated'}
       data-art={hasArt ? 'art' : 'type'}
+      /* Entrance motion (MotionSites "Card Stack" / "Clothes Rail" idea, taken
+         as a transform + opacity only): the card rises as it enters the
+         viewport, 60ms behind its predecessor, and never again. No wrapper
+         element, so the grid's own columns are untouched; `prefers-reduced-
+         motion` and a JS failure both leave it plain. */
+      data-reveal
+      style={{ '--reveal-delay': `${Math.min(index, 7) * 60}ms` } as CSSProperties}
     >
       {/* 2026-11-19 (owner: front page in the Amazon grammar): the title row
           replaces the banner. The department's own name is the card's heading,
@@ -161,8 +169,8 @@ export default function CategoryShowcase({ categories, sectionTitle, sectionSubt
         </div>
       )}
       <div className={styles.cardGrid}>
-        {categories.map((cat) => (
-          <MainCard key={cat.id} category={cat} />
+        {categories.map((cat, i) => (
+          <MainCard key={cat.id} category={cat} index={i} />
         ))}
       </div>
     </div>

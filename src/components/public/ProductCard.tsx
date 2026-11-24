@@ -1,8 +1,13 @@
 import Link from 'next/link';
+import type { CSSProperties } from 'react';
 import PaidLinkTag from './PaidLinkTag';
 import WishlistButton from './WishlistButton';
 
-interface Props { product: any; }
+interface Props {
+  product: any;
+  /** Position in its grid — used only to stagger the entrance, never to style. */
+  index?: number;
+}
 
 /**
  * The catalogue card. One shape everywhere a product is merchandised
@@ -15,7 +20,7 @@ interface Props { product: any; }
  * price on Amazon" note — no price, rating or review claim is ever invented
  * on a card.
  */
-export default function ProductCard({ product }: Props) {
+export default function ProductCard({ product, index = 0 }: Props) {
   const p = product;
   const hasAffiliate = (p.global_active && p.global_affiliate_url) || (p.india_active && p.india_affiliate_url);
   const href = `/product/${p.slug}`;
@@ -36,7 +41,15 @@ export default function ProductCard({ product }: Props) {
   })();
 
   return (
-    <article className="shop-card group relative !p-2.5">
+    <article
+      className="shop-card group relative !p-2.5"
+      /* Entrance motion, one property pair (opacity + translateY), staggered by
+         position and played once. The card's hover behaviour is untouched: the
+         reveal clears its transform when it lands, so the hover rules still own
+         the element. */
+      data-reveal
+      style={{ '--reveal-delay': `${Math.min(index, 7) * 50}ms` } as CSSProperties}
+    >
       {/* 2026-11-19: the card is no longer a box. The photograph is the card —
           one radius, no border, no lift; the text sits under the art and the
           name is the only thing that changes colour on hover. */}

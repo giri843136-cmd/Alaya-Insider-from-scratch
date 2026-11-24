@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import type { CSSProperties } from 'react';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
@@ -68,7 +69,13 @@ export default async function JournalPage(props: Props) {
       ) : (
         <div className="grid grid-cols-1 gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
           {articles.map((a: any, i: number) => (
-            <Link key={a.id} href={`/journal/${a.slug}`} className="group block">
+            <Link
+              key={a.id}
+              href={`/journal/${a.slug}`}
+              className="group block"
+              data-reveal
+              style={{ '--reveal-delay': `${Math.min(i, 7) * 55}ms` } as CSSProperties}
+            >
               <div className="media-zoom aspect-[16/10] overflow-hidden rounded-[18px] bg-ivory">
                 {a.featured_image ? (
                   <img src={a.featured_image} alt={a.title} width={800} height={500} className="h-full w-full object-cover" loading="lazy" decoding="async" />
