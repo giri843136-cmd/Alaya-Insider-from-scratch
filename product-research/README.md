@@ -13,6 +13,20 @@ Amazon's terms do not allow us to store prices, star ratings, review counts or
 images in our catalogue. Those come from the API at render time. What we may keep
 is the ASIN and what we write ourselves.
 
+## Affiliate links — in the CSV and on the site
+
+Every publish row carries `affiliate_url_in` and `affiliate_url_com`, built with the
+owner's tags (`alayainsider-21` / `alayainsider-20`). `com_link_type` says whether
+the .com link is a **direct** product page (ASIN verified) or a tagged **search**
+for that exact model (no .com listing confirmed) — both carry the tag, so both earn.
+
+`AFFILIATE-LINKS.md` is the same data as clickable links.
+
+The site does not read these columns — it builds the identical link from the ASIN at
+render time (`amazonUrl()` / `inUrl()` / `usUrl()`), which is what earns commission
+for a visitor who never sees this folder. `unit-amazon-affiliate-links.test.ts` pins
+both halves: the tags, and the presence of a tagged link in every publish row.
+
 ## The rule this folder runs on
 
 **One row = one listing opened on Amazon and read.** The ASIN and the specs came from the page; the price, rating and review count were captured as *evidence* and filed under `internal/`. A field that was not on the page is
