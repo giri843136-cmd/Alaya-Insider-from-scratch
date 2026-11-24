@@ -17,6 +17,18 @@ Tags: **amazon.in → `alayainsider-21`**, **amazon.com → `alayainsider-20`** 
 | 7 | Milton Rapid Electric Kettle 1.8L (1500W, stainless steel) | [open](https://www.amazon.in/dp/B0F54GKQ38?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Milton+Rapid+Electric+Kettle+1.8L&tag=alayainsider-20) |
 | 8 | Pigeon Amaze Plus Electric Kettle 1.5L (1300W) | [open](https://www.amazon.in/dp/B07WMS7TWB?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Pigeon+Amaze+Plus+Electric+Kettle+1.5L&tag=alayainsider-20) |
 
+## depth-batch-06.csv — 7 products
+
+| # | Product | amazon.in | amazon.com |
+|---|---|---|---|
+| 1 | 3M car wash shampoo, 1 litre (pH neutral) | [open](https://www.amazon.in/dp/B00S5SA04U?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=3M+car+wash+shampoo%2C+1+litre&tag=alayainsider-20) |
+| 2 | SOFTSPUN 900 GSM cloths, 2 pack | [open](https://www.amazon.in/dp/B082GC5NN1?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=SOFTSPUN+900+GSM+cloths%2C+2+pack&tag=alayainsider-20) |
+| 3 | Nivea Nourishing Body Milk, 600ml | [open](https://www.amazon.in/dp/B07VKM2HR5?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Nivea+Nourishing+Body+Milk%2C+600ml&tag=alayainsider-20) |
+| 4 | Vaseline Deep Moisture body lotion, 600ml | [open](https://www.amazon.in/dp/B08M4T5FJG?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Vaseline+Deep+Moisture+body+lotion%2C+600ml&tag=alayainsider-20) |
+| 5 | Scalpe Pro anti-dandruff shampoo, 100ml | [open](https://www.amazon.in/dp/B07Q7C4Q45?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Scalpe+Pro+anti-dandruff+shampoo%2C+100ml&tag=alayainsider-20) |
+| 6 | GM universal 3-pin travel adaptor (6A) | [open](https://www.amazon.in/dp/B0BZSQGFQ6?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=GM+universal+3-pin+travel+adaptor&tag=alayainsider-20) |
+| 7 | Lifelong drawstring shoe bags, 10 pack | [open](https://www.amazon.in/dp/B0FCYHSSKQ?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=Lifelong+drawstring+shoe+bags%2C+10+pack&tag=alayainsider-20) |
+
 ## electronics-batch-01.csv — 32 products
 
 | # | Product | amazon.in | amazon.com |
@@ -100,4 +112,4 @@ Tags: **amazon.in → `alayainsider-21`**, **amazon.com → `alayainsider-20`** 
 | 13 | WD-40 multipurpose spray, 170g | [open](https://www.amazon.in/dp/B07MDKM7DZ?tag=alayainsider-21) | [search](https://www.amazon.com/s?k=WD-40+multipurpose+spray%2C+170g&tag=alayainsider-20) |
 
 
-**70 rows.**
+**77 rows.**
