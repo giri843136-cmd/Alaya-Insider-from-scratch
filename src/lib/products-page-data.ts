@@ -157,13 +157,38 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
 export function getFilterFacets(): { categories: any[]; brands: any[]; hasPrice: boolean; hasRating: boolean } {
   ensureDbReady();
   const db = getDb();
+  // A FACET IS A FILTER, NOT A TAXONOMY BROWSER.
+  //
+  // A category or brand that holds no live product is not offered: clicking it
+  // can only ever produce "No products found" — a dead control wearing a
+  // filter's clothes. Two visible symptoms this fixes: an emptied catalogue
+  // advertising sixteen departments and five brands over an empty grid, and
+  // the AS-1 parking anchor ("Legacy Storage (Parked)") appearing as a
+  // department (it holds no products, so it falls out here without a special
+  // case).
+  //
+  // DELIBERATELY NOT FILTERED BY ROUTE: legacy categories are parked (their
+  // /category/* route 404s) but some still hold live products, and those
+  // products ARE in the grid. The filter mirrors the catalogue, not the route
+  // tree — excluding them here would hide the products' only facet.
   const categories = db.prepare(`
     SELECT c.id, c.name, c.slug, c.parent_id, pc.name as parent_name
     FROM categories c
     LEFT JOIN categories pc ON c.parent_id = pc.id
+    WHERE c.id IN (
+      SELECT category_id FROM products
+      WHERE status = 'published' AND deleted_at IS NULL AND category_id IS NOT NULL
+    )
     ORDER BY c.sort_order, c.name
   `).all();
-  const brands = db.prepare('SELECT id, name, slug FROM brands ORDER BY name').all();
+  const brands = db.prepare(`
+    SELECT id, name, slug FROM brands
+    WHERE id IN (
+      SELECT brand_id FROM products
+      WHERE status = 'published' AND deleted_at IS NULL AND brand_id IS NOT NULL
+    )
+    ORDER BY name
+  `).all();
   // OWNER CONTRACT (honesty): this catalogue carries no prices and no ratings —
   // every row is NULL on both columns, deliberately. A control that sorts by a
   // null column, or filters on a rating that cannot exist, is a promise the

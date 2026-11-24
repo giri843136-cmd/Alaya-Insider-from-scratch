@@ -125,6 +125,41 @@ listing, archives the 4 with no listing on either store, and drafts the 4
 .com-only products. Equivalent to the terminal script
 `scripts/fix-amazon-links.js --unpublish-noin --apply`.
 
+## Removing the whole catalog (the seeded/demo products)
+
+**Production (no shell — this is the path that actually runs).**
+Admin → **Products** (`/admin/products`) → tick the header checkbox (selects
+every row in the list) → **Archive (N)** → confirm. That is the app's own
+removal: `deleted_at = now()`, `status = 'archived'`, every public query stops
+seeing the row, and the recycle bin keeps it for 90 days.
+
+**Undo:** Admin → Products → **Archived** filter → **Restore all**
+(`POST /api/admin/products/bulk-restore`), or per row → Restore.
+
+**⚠️ Never hard-delete the rows.** `seed-demo.ts` re-seeds the demo catalog
+whenever `products` is EMPTY (`COUNT(*) > 0` guard). Deleting the rows means
+the next boot puts all 20 demo products back — a purge cannot empty this site.
+
+**Local copy / any host with a shell:**
+
+```bash
+node scripts/remove-all-products.mjs                       # report only, writes nothing
+node scripts/remove-all-products.mjs --apply --cascade     # archive all + hide emptied collections/comparisons
+node scripts/remove-all-products.mjs --undo                # restore from the newest backup
+```
+
+The script writes every row it is about to hide to
+`data/product-removal-backups/` (git-ignored) and re-reads it before touching
+anything, so `--undo` restores names, copy, ASINs and links exactly. It uses
+the same soft-delete state as the admin button and never deletes a row.
+
+**What the storefront looks like afterwards (measured on a scratch DB):**
+`/products` — "0 curated products", "No products found", no department or brand
+facets; `/collections` — "Collections are being assembled"; `/compare` — "No
+comparisons"; product URLs 404; sitemap carries zero `/product/` URLs. With
+`--cascade`, collections that lost every product go inactive and comparisons
+with fewer than one live member are drafted.
+
 ## Installing OneLink in admin
 
 OneLink rewrites Amazon anchors for the **9 secondary marketplaces** to each
