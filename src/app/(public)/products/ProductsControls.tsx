@@ -239,7 +239,10 @@ export function FiltersSidebar({ categories, brands, current, hasPrice = false, 
     <aside className="hidden w-[248px] flex-shrink-0 lg:block">
       <div className="sticky top-[96px] max-h-[calc(100vh-7rem)] overflow-y-auto pr-2 no-scrollbar">
         <div className="mb-5 flex items-center justify-between">
-          <h2 className="text-[13px] font-semibold text-ink">Refine</h2>
+          {/* The panel label speaks the same small-caps language as every other
+              eyebrow on the storefront, so the filter rail reads as part of the
+              page rather than a widget bolted to its side. */}
+          <h2 className="text-[10.5px] font-semibold uppercase tracking-[0.16em] text-warm">Refine</h2>
           {count > 0 && (
             <button onClick={() => router.push('/products')} className="text-[11px] text-ink-muted underline underline-offset-4 transition hover:text-accent">
               Clear all
@@ -248,8 +251,8 @@ export function FiltersSidebar({ categories, brands, current, hasPrice = false, 
         </div>
         <FilterForm categories={categories} brands={brands} current={current} hasPrice={hasPrice} hasRating={hasRating} />
         {count > 0 && (
-          <div className="mt-6 rounded-xl bg-paper p-3 text-[11px] text-ink-muted">
-            {count} {count === 1 ? 'filter' : 'filters'} applied
+          <div className="mt-6 rounded-xl border border-line/70 bg-paper p-3 text-[11px] text-ink-muted">
+            <span className="font-semibold text-accent">{count}</span> {count === 1 ? 'filter' : 'filters'} applied
           </div>
         )}
       </div>

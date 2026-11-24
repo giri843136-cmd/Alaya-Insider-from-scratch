@@ -103,14 +103,20 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
 
       <header className="mb-10" data-reveal>
         {article.category_name && (
-          <p className="text-xs font-medium text-gray-400 uppercase tracking-wider mb-3">{article.category_name}</p>
+          <p className="section-eyebrow">{article.category_name}</p>
         )}
-        <h1 className="text-3xl sm:text-4xl font-semibold text-accent leading-tight mb-3">{display.title}</h1>          {article.subtitle && (
-          <p className="text-lg text-gray-500 mb-4">{article.subtitle}</p>
+        {/* The article title is the one headline a reader actually chooses by,
+            so it gets the display face at magazine scale rather than a bold
+            3xl sans — the same voice the collection plates and page titles use. */}
+        <h1 className="mt-2 font-display text-[clamp(1.85rem,1.8vw+1.15rem,3rem)] font-semibold leading-[1.08] tracking-[-0.025em] text-accent text-balance">
+          {display.title}
+        </h1>
+        {article.subtitle && (
+          <p className="mt-3 text-[1.05rem] leading-relaxed text-ink-muted">{article.subtitle}</p>
         )}
         {/* UNIT P2: the gated excerpt renders under the h1 when the body
             itself is too thin to describe — removal only, never invention. */}
-        <div className="flex items-center gap-4 text-sm text-gray-400">
+        <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line pt-4 text-[12px] text-ink-muted/80">
           {article.author_name && <span>By {article.author_name}</span>}
           {publishedDate && <span>{publishedDate}</span>}
           {article.reading_time > 0 && <span>{article.reading_time} min read</span>}

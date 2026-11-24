@@ -54,8 +54,18 @@ export default async function BrandPage({ params }: { params: Promise<{ slug: st
   return (
     <div className="max-w-content mx-auto px-4 sm:px-6 py-8">
       <Breadcrumbs items={[{ label: 'Brands', href: '/brands' }, { label: brand.name }]} />
-      <h1 className="text-2xl sm:text-3xl font-semibold text-accent mb-2">{brand.name}</h1>
-      {brand.description && <p className="text-gray-500 mb-8">{brand.description}</p>}
+      <header className="mb-9 max-w-2xl">
+        <span className="section-eyebrow">The brand</span>
+        <h1 className="mt-2 font-display text-[clamp(1.75rem,1.3vw+1.25rem,2.5rem)] leading-[1.08] tracking-[-0.025em] text-accent">
+          {brand.name}
+        </h1>
+        {brand.description && (
+          <p className="mt-3 text-[14px] leading-relaxed text-ink-muted">{brand.description}</p>
+        )}
+        <p className="mt-4 text-[11.5px] text-ink-muted/80">
+          {products.length} {products.length === 1 ? 'product' : 'products'}
+        </p>
+      </header>
       {products.length === 0 ? (
         <p className="text-gray-500 py-10">No products from this brand yet.</p>
       ) : (

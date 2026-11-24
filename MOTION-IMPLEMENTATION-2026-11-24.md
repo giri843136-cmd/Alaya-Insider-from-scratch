@@ -205,3 +205,24 @@ Three changes, all typographic/compositional, none structural:
 Measured: `tsc` clean · lint 0 errors / 23 · build ok · jest **1 160 / 0** (126 suites) · `verify-live`
 **34/34** · `reveal-pending` 0 bytes · product `h1` carries the display class in served HTML ·
 `/products` shows `fade-in-up` twice · home shows `Edit 01` + the lookbook pill.
+
+## 13. ONE VOICE — DESIGN COMPLETION PASS (2026-11-24)
+
+The last inconsistency on the site was not motion, it was **voice**: index pages
+(`/products`, `/categories`, `/journal`, `/compare`, `/saved`, `/brands`, `/about`) set their `h1` in bold
+commerce sans, while the collection plates, the product name and the journal had moved to the display
+serif. The same site read in two accents depending on where you landed.
+
+- **`.shop-h1` now carries the display face** (weight 600, `-0.025em`, slightly larger clamp). Twelve
+  pages inherit the change from one token — no markup edits, no per-page drift, and a test asserts the
+  token is still declared exactly once.
+- **Article title** set at magazine scale in the same face, category as a `section-eyebrow`, byline on a
+  hairline.
+- **Article body is now a reading surface**: display-serif `h2`, a larger opening paragraph, real
+  blockquote treatment, hairline rules, quiet list markers, `text-wrap: pretty`. Type and colour only.
+- **Brand pages** open like collection pages: eyebrow, display title, description, product count.
+- **Filter rail** label speaks the small-caps eyebrow language; the applied-count chip names the number.
+
+Measured: `tsc` clean · lint 0 errors / 23 warnings · build ok · jest **1 165 / 0** (126 suites) ·
+`verify-live` **34/34** · `reveal-pending` 0 bytes on all nine routes checked · display face present in
+served HTML on every page family.
