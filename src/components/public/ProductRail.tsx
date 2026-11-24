@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import ProductPlaceholder from './ProductPlaceholder';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FALLBACK_STEP, railKeyAction, railScrollTarget } from '@/lib/rail-keys';
 
@@ -183,7 +184,12 @@ export default function ProductRail({
                           className="h-full w-full object-cover transition-transform duration-500 ease-out-expo group-hover:scale-[1.04]"
                         />
                       ) : (
-                        <span className="flex h-full w-full items-center justify-center text-[22px] text-warm/40" aria-hidden="true">A</span>
+                        <ProductPlaceholder
+                          name={p.name}
+                          category={p.category_name ?? null}
+                          seed={(p as { india_asin?: string }).india_asin ?? p.slug ?? p.name}
+                          className="h-full w-full"
+                        />
                       )}
                     </span>
                   </Link>

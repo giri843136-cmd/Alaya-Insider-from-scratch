@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import ProductPlaceholder from './ProductPlaceholder';
 import type { CSSProperties } from 'react';
 import PaidLinkTag from './PaidLinkTag';
 import WishlistButton from './WishlistButton';
@@ -66,9 +67,15 @@ export default function ProductCard({ product, index = 0 }: Props) {
               decoding="async"
             />
           ) : (
-            <div className="flex h-full w-full items-center justify-center bg-ivory">
-              <span aria-hidden="true" className="font-display text-3xl text-warm/30">A</span>
-            </div>
+            /* 2026-11-19: generated artwork instead of a grey letter. Original to
+               the site (no Amazon asset), unique per product, and labelled as "no
+               photograph yet" so it never reads as a product shot. */
+            <ProductPlaceholder
+              name={p.name}
+              category={p.category_name ?? null}
+              seed={(p as { india_asin?: string }).india_asin ?? p.slug ?? p.name}
+              className="h-full w-full"
+            />
           )}
 
           {gallery && (
