@@ -205,6 +205,23 @@ export default async function ProductsPage({ searchParams }: Props) {
             </div>
           )}
 
+          {/* Typo tolerance, stated: a misspelt search that produced close
+              matches says so, and offers the corrected word as a link. It is
+              never dressed up as an exact result. */}
+          {data.fuzzy && data.products.length > 0 && (
+            <p className="mb-5 flex flex-wrap items-baseline gap-x-2 text-sm text-ink-muted">
+              <span>No exact match for “{query.search || ''}” — showing close matches.</span>
+              {data.suggestion && (
+                <Link
+                  href={`/products?q=${encodeURIComponent(data.suggestion)}`}
+                  className="font-medium text-accent underline decoration-line underline-offset-4 hover:decoration-accent"
+                >
+                  Did you mean “{data.suggestion}”?
+                </Link>
+              )}
+            </p>
+          )}
+
           {data.products.length === 0 ? (
             <div className="fade-in-up rounded-[28px] border border-line bg-paper px-6 py-20 text-center">
               <span aria-hidden="true" className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-line bg-white text-ink-muted">

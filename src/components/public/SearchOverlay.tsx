@@ -149,7 +149,9 @@ export default function SearchOverlay({
           {!loading && results && !hasResults && (
             <div className="py-10 text-center">
               <p className="font-display text-xl text-accent">No matches for “{query.trim()}”</p>
-              <p className="mt-2 text-sm text-ink-muted">Try a broader word, or browse a department below.</p>
+              <p className="mt-2 text-sm text-ink-muted">
+                Check the spelling, try a shorter word, or browse a department below.
+              </p>
             </div>
           )}
 
@@ -200,6 +202,20 @@ export default function SearchOverlay({
 
           {!loading && results && hasResults && (
             <div className="space-y-7">
+              {results.fuzzy && (
+                <p className="text-[12.5px] text-ink-muted">
+                  No exact match for “{query.trim()}” — these are close matches.
+                  {results.suggestion && (
+                    <button
+                      type="button"
+                      onClick={() => runSearch(results.suggestion as string)}
+                      className="ml-1.5 font-medium text-accent underline decoration-line underline-offset-4 hover:decoration-accent"
+                    >
+                      Did you mean “{results.suggestion}”?
+                    </button>
+                  )}
+                </p>
+              )}
               {products.length > 0 && (
                 <section>
                   <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-muted/70">Products</p>

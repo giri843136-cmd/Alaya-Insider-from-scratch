@@ -125,6 +125,31 @@ listing, archives the 4 with no listing on either store, and drafts the 4
 .com-only products. Equivalent to the terminal script
 `scripts/fix-amazon-links.js --unpublish-noin --apply`.
 
+## The demo catalogue is seeded ONCE (2026-11-19)
+
+Owner report: "when i try to add or remove any product its getting temperverly
+deleted again after some time its showing products."
+
+Cause: `seedDemoData()` ran on every boot and only checked *"is the products
+table empty?"*. Archiving rows leaves them in the table (no re-seed), but
+purging the recycle bin — or a host that lost `data/alaya.db` — leaves it
+empty, and the next boot re-created all twenty demo products.
+
+Now:
+- A database that has been seeded carries `site_settings.demo_seed_completed`
+  and is **never seeded again**, empty catalogue included.
+- A database that already had products when the marker was introduced is
+  marked on its next boot and left untouched.
+- **Production seeds nothing** unless `SEED_DEMO=1`. A fresh production host
+  starts with an empty catalogue.
+
+Reseed on purpose (demo box / local dev): `SEED_DEMO=1 npm run dev`, or delete
+the marker row and restart.
+
+A product created in Admin → Products starts as **draft** and is invisible on
+the storefront until you press **Publish** — if a new product seems to vanish,
+check its status badge before assuming it was deleted.
+
 ## Removing the whole catalog (the seeded/demo products)
 
 **Production (no shell — this is the path that actually runs).**
