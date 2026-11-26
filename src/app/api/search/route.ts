@@ -9,8 +9,22 @@ import { stripTitleClaims, stripExcerptClaims, hasArticleTestBasis, hasComparati
 import { rankByFuzzy, suggestQuery, foldWords } from '@/lib/fuzzy-match';
 import { normalizeSearchInput } from '@/lib/search-input';
 import { rateLimit, getClientIP } from '@/lib/rate-limit';
+import { serviceUnavailable } from '@/lib/api-failure';
 
-export async function GET(req: NextRequest) {
+/**
+ * Part 10 fix: a database outage used to surface as a 500 with an EMPTY body.
+ * The handler now runs behind this shape-preserving guard.
+ */
+export async function GET(req: NextRequest): Promise<Response> {
+  try {
+    return await handleSearch(req);
+  } catch (error) {
+    console.error('[api/search] request failed:', error instanceof Error ? error.message : error);
+    return serviceUnavailable({ products: [], articles: [], categories: [], fuzzy: false, suggestion: null });
+  }
+}
+
+async function handleSearch(req: NextRequest) {
   ensureDbReady();
   // AUDIT 2026-11-26: this endpoint was the last unauthenticated route with no
   // limiter. Every search runs a LIKE pass, may scan 500 rows in JS, and writes

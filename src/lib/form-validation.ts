@@ -71,6 +71,17 @@ export function cleanText(raw: unknown, max: number): string {
     .trim();
 }
 
+/**
+ * Length gate BEFORE `cleanText` slices. Truncating a customer's message and
+ * then answering "Thank you for your message" quietly discards what they wrote
+ * — reproduced 2026-11-26 with a 6,000-character message stored as 5,000 and an
+ * unqualified success response. Over-long input is now refused with the limit
+ * stated, so nothing is lost without the sender knowing.
+ */
+function tooLong(raw: unknown, max: number): boolean {
+  return typeof raw === 'string' && raw.trim().length > max;
+}
+
 export interface NewsletterInput {
   email: string;
   firstName: string;
@@ -88,6 +99,9 @@ export function validateNewsletter(body: unknown): ValidationResult<NewsletterIn
   const b = body as Record<string, unknown>;
   const email = normalizeEmail(b.email);
   if (!email.ok) return { ok: false, status: 400, error: email.error || 'Please enter a valid email address' };
+  if (tooLong(b.first_name, NAME_MAX_LENGTH)) {
+    return { ok: false, status: 400, error: `Please keep your name under ${NAME_MAX_LENGTH} characters` };
+  }
   return {
     ok: true,
     value: {
@@ -110,6 +124,16 @@ export function validateContact(body: unknown): ValidationResult<ContactInput> {
     return { ok: false, status: 400, error: 'Please fill in your details and try again' };
   }
   const b = body as Record<string, unknown>;
+  if (tooLong(b.message, MESSAGE_MAX_LENGTH)) {
+    return {
+      ok: false,
+      status: 400,
+      error: `Your message is too long — please keep it under ${MESSAGE_MAX_LENGTH.toLocaleString('en-US')} characters`,
+    };
+  }
+  if (tooLong(b.name, NAME_MAX_LENGTH)) {
+    return { ok: false, status: 400, error: `Please keep your name under ${NAME_MAX_LENGTH} characters` };
+  }
   const message = cleanText(b.message, MESSAGE_MAX_LENGTH);
   if (message.length < 2) {
     return { ok: false, status: 400, error: 'Please tell us how we can help' };

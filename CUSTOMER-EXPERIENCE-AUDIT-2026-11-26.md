@@ -254,6 +254,32 @@ Journal articles carry **no byline** (`author_id` is null on all three) and **no
 
 Every response was checked for `SQLITE`, `better-sqlite3`, `node_modules`, `TypeError:` and stack-frame text: none appeared in any body.
 
+---
+
+## 1g. Sixth pass — the forms (Part 9) and server failure (Part 10)
+
+Both routes were exercised against a copy of the database, with a distinct `X-Forwarded-For` per case so the limiter did not mask results.
+
+**Part 9 — what was already right:** empty and malformed email → 400 with a plain sentence; `  Probe@Example.COM ` normalised and accepted; a repeat address → 200 "You are already subscribed!" with no duplicate row; oversized email → 400; malformed JSON body → 400, never a 500; XSS-shaped content stored as text (React escapes on render); 5-per-minute limiter per IP, no internals in any message.
+
+**Two defects, both fixed:**
+
+| # | Defect | Evidence | Fix |
+|---|---|---|---|
+| 1 | **Silent truncation presented as success.** A 6,000-character message was stored as 5,000 and answered "Thank you for your message" — a third of what the customer wrote discarded without a word. The same for a 200-character first name (stored as 120). | `POST /api/contact`, `POST /api/newsletter` | Over-limit content is refused with the limit stated ("Your message is too long — please keep it under 5,000 characters"). A message exactly at the cap is still stored whole. |
+| 2 | **429 without `Retry-After`.** Both routes said "please wait" without saying how long (the search route has carried the header since Part 1). | 6th request from one IP | `Retry-After: 60` on both. |
+
+One existing test had to be corrected rather than the code bent to it: `unit-form-validation.test.ts` asserted `ok: true` with the message silently sliced — i.e. it pinned the defect. It now asserts refusal with the stated limit, and a second test keeps the "exactly at the cap, stored whole" guarantee. The comment in the test says why the expectation changed.
+
+**Part 10 — server failure.** With `DATABASE_PATH` pointed at a file that is not a database: every page answers 500 with no stack trace, no SQL, no file paths — the client error boundary then renders the house-style "This shelf did not load" page with a retry button and a reference digest.
+
+Two gaps found:
+
+| # | Defect | Was | Now |
+|---|---|---|---|
+| 3 | `/api/products` and `/api/search` answered **500 with an empty body** — nothing for the catalogue or the search box to show, and nothing to display. | 500, 0 bytes | **503** with the *same shape* as an empty success plus `error` ("We can't load this right now. Please try again in a moment."), `Retry-After: 30`, `Cache-Control: no-store`; the underlying message is logged server-side only. |
+| 4 | The SSR error shell carries only the document title; the friendly boundary is client-rendered. | — | **Recorded as a residual risk, not fixed** (§5). A no-JavaScript visitor during a database outage sees a near-blank page. Fixing it means server-side fallbacks in each public page — a structural change to six routes, outside a reliability fix, and the audience is the intersection of "no JS" and "database down". Stated plainly rather than papered over. |
+
 ## 2. Already handled correctly (verified, not assumed)
 
 These were probed and are **already right**. The saved-items row is now covered by tests, because
@@ -283,7 +309,7 @@ These were probed and are **already right**. The saved-items row is now covered 
 tsc --noEmit      clean
 eslint .          0 errors (24 warnings, pre-existing class)
 npm run build     ok — marker stamped with HEAD
-jest              149 suites passed, 0 failed · 1365 passed, 118 skipped
+jest              151 suites passed, 0 failed · 1379 passed, 118 skipped
 ```
 
 New in this audit:
@@ -295,6 +321,8 @@ New in this audit:
 | `src/lib/__tests__/unit-product-edge-cases.test.ts` | 7 | outbound-URL guard + PDP image fallback |
 | `src/lib/__tests__/unit-amazon-destinations.test.ts` | 16 | Amazon destination integrity (Part 4) |
 | `src/lib/__tests__/unit-json-lists.test.ts` | 10 | corrupt comparison ids / homepage sections (Part 6) |
+| `src/lib/__tests__/unit-form-limits.test.ts` | 9 | no silent truncation, `Retry-After` (Part 9) |
+| `src/lib/__tests__/unit-api-failure.test.ts` | 4 | shaped 503 when the database is gone (Part 10) |
 
 No existing assertion was weakened. Two guards were **retargeted** earlier in this branch when the
 search page stopped rendering its own input (`nav-departments`, `chrome-admin`) — same invariant,
@@ -314,8 +342,8 @@ different box; noted in that PR.
 | 6 Comparison | **[1] handled** | invalid pair → 404; missing values render empty, no invention |
 | 7 Journal | **[1] handled** | unknown slug → 404; no invented byline or products (§1f) |
 | 8 Category/collection/brand | **[1] handled** | unknown + parked slugs → 404; empty departments keep real empty states (§1f) |
-| 9 Newsletter/contact | **[1] handled** | validation, duplicate, rate limit (verified by probe) |
-| 10 Network/server failure | **[2] partial** | client error states + retry exist; DB-down path not forced in this sandbox |
+| 9 Newsletter/contact | **[1] handled — two defects fixed** | no silent truncation, `Retry-After` on 429 (§1g) |
+| 10 Network/server failure | **[2] partial** | DB-down forced: APIs now 503 with a shaped body; SSR shell has no no-JS copy (§1g, §5) |
 | 11 URLs & routing | **[1] handled** | 404/410 contract suite + 22-route sweep, no leakage (§1f) |
 | 12 Motion fallbacks | **[1] handled** | `reveal-policy.ts`, reduced-motion honoured; no-JS content server-rendered |
 | 13 Mobile & a11y | **[5] needs a real device** | source/live-region level only; **not** verified on hardware or a screen reader |
@@ -339,12 +367,19 @@ different box; noted in that PR.
    past a few thousand products it needs an index (SQLite FTS5, or Postgres FTS after a migration).
 4. **Three-letter queries match exactly or by prefix only.** Deliberate: any looser and `cat`
    returns skillets. The cost is that `aple` alone will not find `Apple` — it needs ≥4 characters.
-5. **Live production not tested.** No outbound access to `alayainsider.com` from this sandbox.
+5. **No no-JavaScript copy on the SSR error shell.** With the database unavailable the server
+   answers 500 with only the document title; the friendly "This shelf did not load" boundary is
+   client-rendered, so a visitor without JavaScript sees a near-blank page. Fixing it means
+   server-side fallbacks inside each public page (six routes) — a structural change, deliberately
+   not made in this pass. The API half of the same outage WAS fixed: a shaped 503 with a sentence.
+6. **Live production not tested.** No outbound access to `alayainsider.com` from this sandbox.
    Everything above is the branch on a production build.
-6. **Mobile/responsive and screen-reader behaviour not verified on hardware.** No browser or
+7. **Mobile/responsive and screen-reader behaviour not verified on hardware.** No browser or
    device in this environment; only server HTML and source-level assertions.
-7. **Database-down behaviour not forced.** The UI error states exist and were exercised via the
-   API's own failure path, but I did not take the DB offline to watch every page fail.
-8. **Content, not code:** pros/cons are genuinely review-grounded for **1 of 86** products (Amazon
+8. **Prices and ratings cannot be demonstrated with this data.** All 20 published products carry
+   `current_price = null` and `rating = null`, so price/rating sorting and filtering are verified
+   by unit test only. A data gap for the owner, not a code fix.
+9. **Content, not code:** pros/cons are genuinely review-grounded for **1 of 86** products (Amazon
    walls off review pages); `benefits` is blank on all 86 by decision. That is a content gap the
    audit does not dress up as a bug.
+

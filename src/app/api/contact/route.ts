@@ -9,7 +9,7 @@ import { readJsonBody, validateContact } from '@/lib/form-validation';
 export async function POST(req: NextRequest) {
   ensureDbReady();
   const rl = rateLimit(`contact:${getClientIP(req)}`, 5, 60000);
-  if (!rl.allowed) return NextResponse.json({ error: "Too many submissions. Please wait." }, { status: 429 });
+  if (!rl.allowed) return NextResponse.json({ error: "Too many submissions. Please wait." }, { status: 429, headers: { 'Retry-After': '60' } });
 
   const parsed = await readJsonBody(req);
   if (!parsed.ok) {
