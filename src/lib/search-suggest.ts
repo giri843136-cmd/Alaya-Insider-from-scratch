@@ -30,6 +30,7 @@ export type SuggestionType =
   | 'category'
   | 'collection'
   | 'article'
+  | 'comparison'
   | 'phrase'
   | 'query';
 
@@ -60,6 +61,8 @@ export interface SuggestCatalog {
   categories: { name: string; slug: string; parent_name?: string | null; is_department?: boolean }[];
   collections: { name: string; slug: string }[];
   articles: { title: string; slug: string }[];
+  /** Head-to-head pages (published only): "Beoplay H95 vs Beoplay EX". */
+  comparisons?: { title: string; slug: string }[];
 }
 
 export interface SuggestResult {
@@ -112,6 +115,8 @@ export function suggestionHref(type: SuggestionType, slugOrQuery: string): strin
       return `/collections/${slugOrQuery}`;
     case 'article':
       return `/journal/${slugOrQuery}`;
+    case 'comparison':
+      return `/compare/${slugOrQuery}`;
     case 'phrase':
     case 'query':
       return `/search?q=${encodeURIComponent(slugOrQuery)}`;
@@ -146,7 +151,19 @@ export function buildSuggestions(
   // category tree cannot be resolved would be a worse failure than ignoring
   // the dropdown.
   const deptName = dept ? fold(catalog.categories.find((c) => c.slug === dept)?.name || '') : '';
+  // A department owns its whole subtree. The demo catalogue places products
+  // under stale roots ("Audio") that hang off no department at all, so matching
+  // on the department's own words alone leaves them visible in every scope.
+  // Adding its direct children's words (Electronics & Computing → Audio &
+  // Listening) maps them without inventing a relationship.
   const deptWords = new Set(foldWords(deptName));
+  if (deptName) {
+    for (const child of catalog.categories) {
+      if (child.name && fold(child.parent_name || '') === deptName) {
+        for (const word of foldWords(fold(child.name))) if (word.length > 2) deptWords.add(word);
+      }
+    }
+  }
   const deptMatches = (product: SuggestProduct) => {
     if (!dept) return true;
     const root = product.department_slug;
@@ -157,8 +174,14 @@ export function buildSuggestions(
     const categoryWords = foldWords(product.category_name || '');
     return categoryWords.some((w) => w.length > 2 && deptWords.has(w));
   };
-  const deptProducts = dept ? catalog.products.filter(deptMatches) : catalog.products;
-  const products = deptProducts.length ? deptProducts : catalog.products;
+  // A department the catalogue does not know (a stale dropdown value, a typo in
+  // the URL) must not empty the panel — scope is advisory then. A department
+  // that DOES exist is obeyed exactly, even when it has no products yet: showing
+  // Arts & Crafts shoppers homeware would be worse than showing them nothing.
+  const knowsDept = dept
+    ? catalog.categories.some((c) => c.slug === dept && c.is_department !== false && !c.parent_name)
+    : false;
+  const products = dept && knowsDept ? catalog.products.filter(deptMatches) : catalog.products;
   // A brand or category the visitor has scoped away from is not a suggestion:
   // offering "Le Creuset" while the scope says "Luggage & Travel" would send
   // them to results their own filter excludes.
@@ -252,6 +275,20 @@ export function buildSuggestions(
         sublabel: 'Guide',
         href: suggestionHref('article', article.slug),
         score: title.startsWith(needle) ? 60 : 40,
+      });
+    }
+  }
+
+  // ── 8b published comparison (a head-to-head page, not an article) ────────
+  for (const comparison of catalog.comparisons ?? []) {
+    const title = fold(comparison.title);
+    if (title.startsWith(needle) || (needle.length >= 3 && containsAtWordStart(title, needle))) {
+      push({
+        type: 'comparison',
+        label: comparison.title,
+        sublabel: 'Comparison',
+        href: suggestionHref('comparison', comparison.slug),
+        score: title.startsWith(needle) ? 58 : 38,
       });
     }
   }

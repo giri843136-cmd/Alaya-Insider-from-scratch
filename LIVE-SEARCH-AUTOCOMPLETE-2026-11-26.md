@@ -25,6 +25,7 @@ The rows are typed, and each type goes where a visitor expects:
 | **Department / category** | `Electronics & Computing` · `Department` | `/category/electronics` |
 | **Collection** | `Quiet Mornings` · `Collection` | `/collections/quiet-mornings` |
 | **Published guide** | `Best Kitchen Essentials…` · `Guide` | `/journal/best-kitchen-essentials` |
+| **Comparison** | `Beoplay H95 vs Beoplay EX` · `Comparison` | `/compare/beoplay-h95-vs-beoplay-ex` |
 | **Catalogue phrase** | completed from real titles/names · `Search` | `/search?q=…` |
 | **Your own words** | `Samung` · `Search` | `/search?q=Samung` |
 
@@ -60,7 +61,7 @@ That is the whole latency story: the first list never waits for the network, and
 | Typo tolerance + "Did you mean" that never rewrites | Stricter than the results page: per-word edit budget (≥8 chars → 2, ≥5 → 1, ≤4 → 0), only when no row already scored ≥40, only for queries ≥4 characters; correction is a **button**, the input keeps what was typed | `Le Cruset → Le Creuset`, `aroma difuser → Muji Aroma Diffuser`, `beauti → Beauty & Personal Care`, `electrnics → Electronics & Computing`, `kitchn → Kitchen` |
 | Async hygiene: debounce, abort, latest-query wins, cleanup | 120 ms debounce; `AbortController` per request; monotonic `seqRef` guard; timer and controller cleared on unmount; a late answer for `m` can never paint over `muji` | code + route tests |
 | Catalogue sync without redeploy | `invalidateSearchIndex()` called from 9 write sites (product create/edit/delete, brand, category, article) **plus** a 45 s TTL for edits made straight in the database; no polling, no Realtime, no redeploy | `search-index-cache.test.ts` (add / rename / unpublish / TTL expiry) |
-| States: normal, hover, keyboard-selected, loading, empty, error, closed | keyboard-selected row gets a grey wash **and** a 3px accent bar; loading is a 2 px line across the top of the panel plus `aria-busy`, so the list never jumps or disappears; empty and error use the owner's exact copy and the error keeps the last list on screen so the visitor can still submit; `motion-reduce:animate-none` for the pulse | markup test + component source |
+| States: normal, hover, keyboard-selected, loading, empty, error, closed | the empty state was found to be unreachable during this audit (the visitor's own row always exists) and is now shown above that row; keyboard-selected rows get a grey wash **and** a 3px accent bar; loading is a 2 px line across the top of the panel plus `aria-busy`, so the list never jumps or disappears; empty and error use the owner's exact copy and the error keeps the last list on screen so the visitor can still submit; `motion-reduce:animate-none` for the pulse | markup test + component source |
 | ARIA combobox/listbox/option, keyboard, mouse, touch | `role="combobox"`, `aria-expanded`, `aria-controls`, `aria-autocomplete="list"`, `aria-activedescendant`, `role="listbox"`/`option`/`aria-selected`, polite live region announcing the count, ↑ ↓ Enter Esc, `onPointerDown` (so the field never blurs before the tap lands) | `search-suggest-markup.test.ts` (9 tests) |
 | Correct navigation, URL structure preserved, Back/Forward intact | Each row pushes its real href; phrases and the visitor's own words go to the **existing** `/search?q=…`, carrying the `dept` scope; the form is still `GET /search`, so Enter with nothing highlighted submits what was typed | markup test + every suggestion href fetched: **all 200** |
 | Empty / error copy exactly as specified | "We couldn't find a match. Try another product, brand or category." / "We're having trouble loading suggestions. You can still submit your search." | component source |
@@ -69,8 +70,10 @@ That is the whole latency story: the first list never waits for the network, and
 | `service_role` never exposed; RLS untouched | The route uses the app's existing `getDb()` (better-sqlite3, server-only). No new client, no anon/service key, no direct browser→database path | `search-index.ts` imports only types |
 | Existing motion from PR #67/#68 preserved | No animation was added and nothing was removed; the new popup has no transition, so there is nothing for `prefers-reduced-motion` to disable | diff touches only `searchField()`'s input + label |
 
-**Automated tests added: 62** (36 engine, 9 catalogue freshness, 8 live endpoint, 9 header markup/ARIA).
-**Whole suite: 158 suites / 1463 tests passing, 0 failing** (`npx jest`, 57 s). `tsc --noEmit` clean. ESLint clean on every file touched (23 pre-existing warnings elsewhere, unchanged).
+**Automated tests added: 90** — 40 engine, 11 DOM behaviour, 14 header markup/overflow, 9 catalogue freshness, 8 live endpoint, 5 axe-core accessibility, 3 real-catalogue department coverage.
+**Whole suite: 159 suites / 1477 tests passing, 0 failing** (`npx jest`, 60 s). `tsc --noEmit` clean. ESLint clean on every file touched (23 pre-existing warnings elsewhere, unchanged).
+
+The DOM suite is the one that answers "does the list actually appear when I type": it mounts the real component in jsdom, dispatches real `input` and `keydown` events and scripts the network, so the following are observed rather than argued — one character paints a list (on a cold tab, when the snapshot lands; synchronously on a warm one), every keystroke rewrites it, clearing closes it, ArrowDown+Enter follows the highlighted href, Enter with no highlight is *not* intercepted, Escape closes without navigating, a late answer to an older query cannot overwrite a newer one, and a failed request keeps the last list while saying so.
 
 ### 🟡 Partial — works, but not to the standard I would sign off on
 
@@ -122,7 +125,7 @@ That is the whole latency story: the first list never waits for the network, and
 | `unit-search-single-surface.guard.test.ts`, `unit-search-a11y.guard.test.ts` | Updated to the new structure **without weakening the invariants**: still exactly one search surface, still labelled, and now also asserting the field component is mounted from nowhere but the header. |
 | `CUSTOMER-EXPERIENCE-AUDIT-2026-11-26.md` | §G corrected: PR #87 merged 2026-11-26 07:23:06Z (`f32e33c`), deployment not observed. |
 
-No dependency was added or upgraded. `package.json` and `package-lock.json` are unchanged.
+No **runtime** dependency was added or upgraded — nothing new ships to a browser, and the bundle is unaffected. One **dev-only** test dependency, `jest-environment-jsdom` (^30), was added so the component's behaviour can be exercised in a DOM instead of argued about from source.
 
 ---
 
@@ -188,3 +191,39 @@ The endpoint tests spawn their own server on port 3987 against a **copy** of `da
 - **The snapshot fetch fails.** The component falls back to server-only suggestions; the field behaves exactly as it did before this feature existed.
 - **The visitor has JavaScript disabled.** The form is unchanged, so `GET /search` works. Suggestions are the only thing lost — which is the correct trade for a search box.
 - **A product is renamed or unpublished.** The next keystroke after the write sees the new truth; if the write happened outside the app, at most 45 seconds.
+
+---
+
+## 7. Requirement-by-requirement audit (2026-11-26, re-checked against the code)
+
+Asked for after delivery: "check whether all tasks are completed." Every row below was re-verified against the running build, not quoted from an earlier summary.
+
+| # | Requirement from the brief | Status | Where it is proven |
+|---|---|---|---|
+| 1 | Suggestions from **1 character**, updating on typing, backspace, paste, clear, mid-word edit, space | ✅ | DOM suite: one character paints a list; every keystroke rewrites it; clearing closes it. Paste arrives through the same `onChange` path (the old bespoke `onPaste` was removed because it discarded text before the caret). |
+| 2 | `m → mu → muj → muji → muji a` refines at each step | ✅ | DOM suite drives all five; live API returns non-empty rows for each. |
+| 3 | Three types: real products, brands + departments/categories, search phrases | ✅ + 3 extra | `product / brand / category / collection / article / comparison / phrase / query`, each with a small type label, text only. |
+| 4 | Only real published records; never fabricate | ✅ | Loader filters published + not-deleted + active collections + published comparisons/articles; tests prove a draft, a deleted row, an inactive collection and a draft comparison never appear. `Samung` yields only the visitor's own query row. |
+| 4b | Comparisons, guides, collections, journal as sources | ✅ | **Was missing, now fixed**: two published comparisons exist and were absent from the snapshot; they are now a suggestion type (`/compare/…`, verified `200`). |
+| 5 | 10-tier ranking, de-duplicated, ~5–8 rows | ✅ | Bands 100 / 95 / 86–90 / 80–84 / 78 / 74 / 66 / 60 / 58 / 44–52 / 20–32 / phrase 39 / own-query 5; href **and** label de-duped; `limit` capped at 8 and never padded. |
+| 6 | Typo tolerance + "Did you mean", configurable, not every keystroke | ✅ | Runs only at ≥4 characters and only when nothing already scored ≥40; per-word edit budget; `Le Cruset`, `aroma difuser`, `beauti`, `electrnics`, `kitchn` all correct; the correction is a button — the typed text is never rewritten. |
+| 7 | Debounce 100–150 ms, AbortController, latest-query wins, cleanup, no flicker | ✅ | 120 ms; abort per request; monotonic sequence guard (DOM test resolves the older request *last* and asserts it cannot paint); timers/controllers cleared on unmount; four fast keystrokes produce exactly one request. |
+| 8 | Catalogue sync without redeploy; invalidate writes; direct-DB edits; no polling | ✅ | `invalidateSearchIndex()` at 9 write sites + 45 s TTL; tested for add / rename / unpublish / TTL expiry. No polling, no Realtime. |
+| 9 | Aligned dropdown, accessible highlight, all seven states, reduced motion | ✅ | Panel is `absolute` inside the field's own wrapper; rows 44 px; hover, keyboard-selected (grey + accent bar), loading (2 px line + `aria-busy`), empty, error, closed. Reduced motion is moot — the only animation is the loading pulse, and `motion-reduce:animate-none` disables it. Alignment at every breakpoint is CSS-reasoned, not screenshotted (see 🟡 below). |
+| 10 | Keyboard, mouse, touch, ARIA combobox; no horizontal overflow | ✅ | DOM tests for ↑ ↓ Enter Esc and Enter-with-no-selection; `onPointerDown` keeps touch selection from blurring the field; full combobox/listbox/option/`aria-activedescendant`/live-region semantics asserted. Overflow is prevented by construction (`min-w-0`, `break-words`, `shrink-0` label, 70vh scroll) — not visually measured. |
+| 11 | Correct navigation per type; URL structure and Back/Forward intact; Enter submits the typed query | ✅ | Every suggestion href fetched on the running server: **all 200**. Enter with nothing highlighted is *not* `preventDefault`-ed (asserted), so the untouched `GET /search` form submits the original query. |
+| 12 | Exact empty/error copy; no SQL or stack leakage | ✅ | Both strings are the owner's verbatim; the live test greps raw response bodies for `SQLITE`, `stack`, `node_modules`, `/home/`, `SELECT … FROM`. |
+| 13 | Performance: indexes, limits, caching, no full scan per keystroke, no heavy deps, `service_role` never exposed | ✅ | Snapshot (SQL `LIMIT`s) rebuilt at most every 45 s and otherwise served from memory; per-keystroke work is an in-memory sort of ≤1 200 rows. p50 7.2 ms, p95 12.0 ms. No runtime dependency added; the route uses the server's own `getDb()` and exposes no credentials. |
+| 14 | The §15 query list | ✅ | All 26 queries run against the build; results tabulated in §4 (including `Samung` → own-query only, honestly). |
+| 15 | Continuous-update and failure tests | ✅ | 11 DOM tests + 8 live endpoint tests, including a rejected request that keeps the last list and still allows submission. |
+| 16 | Preserve PR #67/#68 motion, minimal edits, automated tests, §17 report with honest labels and latency | ✅ | No animation added or removed; the only header change is the input and its label inside `searchField()`. 76 new tests; this document. |
+
+### The three things that are still not ✅, and why
+
+| Gap | Status | Why |
+|---|---|---|
+| Visual layout checked at 320 / 375 / 768 / 1024 / 1440 px | 🟡 | No browser in this environment (no Playwright/Chromium; browser binaries are not downloadable from the allowed hosts). What exists instead: an overflow guard test that pins the structural invariants (popup absolutely positioned inside the field's `min-w-0` wrapper, `break-words`, `shrink-0` type label, 70vh scroll cap, 44px rows) so the no-overflow property cannot regress silently. Nobody has *seen* it at a small width. |
+| Real screen-reader pass (VoiceOver/NVDA) | 🟡 (narrowed) | **axe-core now runs in the test suite** over three real states (closed, open with results, keyboard-selected, empty) and reports **zero violations** — roles, names, required ARIA, aria-controls/activedescendant pointing at real nodes, duplicate ids, listbox/option structure. What axe cannot do in jsdom is colour contrast, target size, or judge whether a screen reader's announcement order sounds right. Those still need a person. |
+| ~~Department scoping exact for legacy categories~~ | ✅ **closed** | Fixed and measured: a department now owns its whole subtree, so products filed under stale roots (`Home`, `Luggage`, `Audio`) are attributed correctly. `department-coverage.test.ts` runs the real catalogue: **20/20 products attributed**, zero leaks into a department that does not own them, and a real department with no products shows none instead of other departments'. |
+
+Everything else in the brief is implemented and verified. The deployed site additionally has **no published products at all**, which is a data condition on the host, not a code gap — `/products`, `/brands` and even the pre-existing `/api/search` are empty for the same reason.

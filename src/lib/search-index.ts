@@ -104,6 +104,17 @@ export function loadSearchCatalog(db: Db): SuggestCatalog {
     .prepare(`SELECT name, slug FROM collections WHERE is_active = 1 ORDER BY sort_order ASC, name ASC LIMIT 100`)
     .all() as { name: string; slug: string }[];
 
+  // Head-to-head pages are their own table and their own URL space (/compare/).
+  // They are published content the visitor may legitimately be offered, so they
+  // belong in the snapshot for the same reason articles do.
+  const comparisons = db
+    .prepare(
+      `SELECT title, slug FROM comparisons
+        WHERE status = 'published'
+        ORDER BY title ASC LIMIT 200`,
+    )
+    .all() as { title: string; slug: string }[];
+
   const articles = db
     .prepare(
       `SELECT title, slug FROM articles
@@ -129,6 +140,7 @@ export function loadSearchCatalog(db: Db): SuggestCatalog {
     })),
     collections,
     articles,
+    comparisons,
   };
 }
 
