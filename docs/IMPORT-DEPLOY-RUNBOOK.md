@@ -131,3 +131,33 @@ Both URLs, verified on a healthy build:
 |---|---|
 | `/images/products/kenhao-67w-3-port-car-charger/kenhao-67w-car-charger-angle.jpg` | `200 image/jpeg` · 194,792 B |
 | `/_next/image?url=…angle.jpg&w=1080&q=75` | `200 image/jpeg` · 69,939 B (WebP/AVIF negotiated) |
+
+---
+
+## "It works here but not on other devices" — settle it in one line
+
+The page is server-rendered with conservative CSS, so a browser is rarely the
+difference. **Which build answered** usually is: a phone on mobile data can
+reach a different host or a CDN edge running an older build, or hold a cached
+page, while the machine next to the origin sees the new one.
+
+Open this on **both** devices — same URL, no login needed:
+
+```
+https://<your-domain>/api/version
+```
+
+```json
+{ "sha": "1bbc606…", "builtAt": "2026-11-26T17:49:51.434Z", "node": "v22.22.3",
+  "products": 21, "images": { "ok": true, "checked": 23, "missingCount": 0 } }
+```
+
+| What you see | What it means |
+|---|---|
+| **Same `sha` on both** | Both devices have the same code. The difference is rendering — send me the page URL and what the screen shows. |
+| **Different `sha`** | One device is on an older build: a stale cache, a CDN edge, or a second host. Purge the cache / redeploy, then compare again. |
+| **`images.ok: false`** | That host is missing files from `public/images/…` — the deploy did not carry them. `missingCount` says how many. |
+| **404 / no JSON** | That host is not running this build at all (older deploy), so the endpoint does not exist there yet. |
+
+The answer is `Cache-Control: no-store` on purpose: a cached copy of "which
+build are you" would answer nothing.
