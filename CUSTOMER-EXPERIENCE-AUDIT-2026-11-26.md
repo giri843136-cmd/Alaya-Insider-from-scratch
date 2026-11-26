@@ -325,6 +325,20 @@ Two gaps found:
 
 **Part 16 (copy).** Every public page checked (`/`, `/products`, PDP, `/contact`, `/search?q=zzzz`, `/saved`, `/compare`, `/journal`) is free of `undefined`, `NaN`, `[object Object]`, `null`, `{{`, `}}`, `SQLITE` and `TypeError` in its rendered text.
 
+---
+
+## 1j. Ninth pass — observability (Part 17)
+
+Part 17 asked for structured logs, no sensitive customer data, no excessive logging, built on what exists rather than a new service.
+
+**What was there:** `search_logs` rows per search, 65 free-form `console.*` sentences, an authenticated `/api/system-health`, no APM. A plain sentence is unparseable by a machine and nothing stopped a caller from logging an address or a token.
+
+**What was added:** `src/lib/log.ts` — one JSON line per event (`ts`, `level`, `event`, fields), a redactor that drops any key shaped like a credential or identifier (`email`, `password`, `token`, `cookie`, `ip`, …) even if a caller passes it, string truncation so a log line cannot carry a payload, and depth/size limits so an object graph cannot be walked forever. No dependency, no transport, no config: it writes to the stdout/stderr the host already collects.
+
+**Wired into:** the two failure paths this audit created (`api.products.failed`, `api.search.failed`), replacing the `console.error` sentences written in §1g. The other 63 calls are unchanged: rewriting every log line is exactly the kind of "improvement" that risks behaviour for no measured gain, and the count is recorded here rather than quietly claimed as done.
+
+**Verified:** 6 tests — one line per event and parseable, level routed to the right stream, `reader@example.com` / `hunter2` / `eyJhbGciOi` / `auth_token=abc` / `203.0.113.9` all absent from the output while the operator-useful message survives, long strings truncated, deep objects stopped at `[object]`.
+
 ## 2. Already handled correctly (verified, not assumed)
 
 These were probed and are **already right**. The saved-items row is now covered by tests, because
@@ -354,7 +368,7 @@ These were probed and are **already right**. The saved-items row is now covered 
 tsc --noEmit      clean
 eslint .          0 errors (24 warnings, pre-existing class)
 npm run build     ok — marker stamped with HEAD
-jest              153 suites passed, 0 failed · 1395 passed, 118 skipped
+jest              154 suites passed, 0 failed · 1401 passed, 118 skipped
 ```
 
 New in this audit:
@@ -370,6 +384,7 @@ New in this audit:
 | `src/lib/__tests__/unit-api-failure.test.ts` | 4 | shaped 503 when the database is gone (Part 10) |
 | `src/lib/__tests__/unit-url-and-motion.test.ts` | 5 | tombstone caching, sitemap scope, motion fallbacks (Parts 11–12) |
 | `src/lib/__tests__/unit-labels-and-wrap.test.ts` | 11 | labels, wrapping, icon hiding (Parts 13–14) |
+| `src/lib/__tests__/unit-logging.test.ts` | 6 | structured, redacting logs (Part 17) |
 
 No existing assertion was weakened. Two guards were **retargeted** earlier in this branch when the
 search page stopped rendering its own input (`nav-departments`, `chrome-admin`) — same invariant,
@@ -393,11 +408,11 @@ different box; noted in that PR.
 | 10 Network/server failure | **[2] partial** | DB-down forced: APIs now 503 with a shaped body; SSR shell has no no-JS copy (§1g, §5) |
 | 11 URLs & routing | **[1] handled — one defect fixed** | 48/48 sitemap URLs 200, canonicals correct, tombstones 410 + no-store (§1h) |
 | 12 Motion fallbacks | **[1] handled** | zero hidden nodes in SSR, all motion opt-in under reduced-motion (§1h) |
-| 13 Mobile & a11y | **[5] needs a real device** | source/live-region level only; **not** verified on hardware or a screen reader |
-| 14 Security | **[1] handled** (RLS **[4]** N/A) | server-only DB, no browser credentials, input validated server-side |
-| 15 Testing | **[2] improved** | 35 new assertions; still thin on responsive/motion-fallback |
-| 16 Error messages | **[1] handled** | consistent human text verified in §2 |
-| 17 Observability | **[2] partial** | `search_logs` written; no structured client-error sink; no external APM configured |
+| 13 Mobile & a11y | **[1] handled in markup — three defects fixed; device check still [5]** | labels, wrapping, icon hiding (§1i); breakpoints/screen reader NOT observed (§5) |
+| 14 Security | **[1] handled — verified live** (RLS **[4]** N/A) | headers, 401 admin, allow-list payload (§1i); unsanitised admin HTML recorded as risk 9 |
+| 15 Testing | **[2] improved** | 103 new assertions (§3); responsive/device checks still impossible here |
+| 16 Error messages | **[1] handled** | 8 public pages free of internal terms (§1i) |
+| 17 Observability | **[2] improved** | structured redacting `logEvent` on the failure paths (§1j); 63 older console calls left as they were, no APM |
 | 18 Strategy | — | statuses above |
 | 19 Quality validation | **[2] partial** | tsc/eslint/jest/build/route probes done; browser & a11y checks not possible here |
 | 20 Report | this file | |
@@ -435,3 +450,80 @@ different box; noted in that PR.
    walls off review pages); `benefits` is blank on all 86 by decision. That is a content gap the
    audit does not dress up as a bug.
 
+---
+
+## 6. Part 20 — the final report in the required shape (A–G)
+
+### A. Issues discovered
+
+**26 defects** across 11 parts, every one reproduced on the running production build (`next start`) before it was touched — with a pathological row, a malformed request or a real HTTP probe, never by reading code alone. Full narrative in §1–§1i.
+
+| Part | Defects |
+|---|---|
+| 1 Search & spelling | 9 (misspelling classes, over-matching, lost correct words, misleading `fuzzy` flag, no limiter) |
+| 2 Filters | 2 (case-sensitive slug comparison, `NaN` pushed into SQL) |
+| 3 Product edge data | 2 (`javascript:` URL shipped to the browser, no PDP image fallback) |
+| 4 Amazon links | 4 (fabricated Amazon host, clobbered tag, label ≠ destination, empty `href`) |
+| 6 Comparison | 2 (corrupt `product_ids` → 500, unguarded homepage section parse) |
+| 9 Forms | 2 (silent truncation sold as success, 429 with no `Retry-After`) |
+| 10 Server failure | 1 (public APIs answered 500 with an empty body) |
+| 11 URLs/tombstones | 1 (410 tombstone served CDN-stale for a day) |
+| 13–14 Mobile & a11y | 3 (unlabelled contact fields, unwrappable names, raw icon announcement) |
+
+### B. Already handled correctly
+
+Not claimed, verified: search normalisation and the "did you mean" flow's *shape*; saved products surviving corrupt storage; the public field allow-list; `nosniff`/`SAMEORIGIN`/`Referrer-Policy`/HSTS/CSP/`Permissions-Policy`; session-gated admin routes (401 unauthenticated); 404/410 semantics; sitemap accuracy (48/48); no invented data on products, articles or comparisons; motion safety for no-JS and reduced-motion visitors; form validation and duplicate handling. §2 and §1f–§1i carry the evidence.
+
+### C. Fixes implemented
+
+Every row: the file, what was wrong, what it does now, why the visitor is better off, and the test that holds it.
+
+| # | File | Problem | Solution | Benefit | Test |
+|---|---|---|---|---|---|
+| 1–9 | `src/lib/fuzzy-match.ts`, `src/app/api/search/route.ts` | five misspelling classes unmatched; `cat`→skillets; correct words dropped from suggestions; `fuzzy` flag lied; no rate limit | Damerau distance with a 4-char floor, per-token suggestions, strict→relaxed passes, honest flag, 60/min + `Retry-After` | `miju` finds MUJI; `head-phones` works; suggestions keep the correct words | `unit-search-typos` (22) |
+| 10 | `src/lib/products-page-data.ts` | `?brand=Muji` → 0 products | case-insensitive slug, brand by name | a shared or typed link works | `unit-product-edge-cases` |
+| 11 | `src/lib/products-page-data.ts` | `?min_price=abc` → `NaN` in SQL, empty catalogue | invalid numbers ignored | a bad URL shows the catalogue, not nothing | same |
+| 12 | `src/lib/outbound-url.ts`, PDP | `javascript:` affiliate URL serialized to the browser | only absolute `http(s)` survives | the unsafe string never ships | `unit-product-edge-cases` (7) |
+| 13 | `src/components/public/ProductGallery.tsx` | no image → empty grey frame | generated `ProductPlaceholder` with an aria-label | a photographless product still looks finished | same |
+| 14 | `src/lib/amazon-price.ts` | third-party URL rewritten into an Amazon URL | only Amazon hosts are re-pointed | no fabricated listing | `unit-amazon-destinations` (16) |
+| 15 | `src/lib/amazon-price.ts` | `tag=` overwritten | existing tag preserved | the owner's tracking survives | same |
+| 16 | `src/components/public/DestinationSelector.tsx` | card said "Amazon.in" for any href | provider read from the resolved host | the visitor is told where they are going | same |
+| 17 | `DestinationSelector.tsx`, `CtaLink.tsx` | invalid link → `href=""` | `safeOutboundUrl` gate, honest fallback copy | no dead buy button | same |
+| 18 | `src/lib/json-lists.ts`, compare page | corrupt `product_ids` → 500 | `parseIdList` (never throws, capped at 8) | one bad row no longer takes a page down | `unit-json-lists` (10) |
+| 19 | `src/lib/json-lists.ts`, homepage | one corrupt section → whole storefront down | `parseContentObject` | the site stays up | same |
+| 20 | `src/lib/form-validation.ts` | 6,000-char message cut to 5,000, told "thank you" | refuse over-limit with the limit stated | nothing the customer wrote vanishes silently | `unit-form-limits` (9) |
+| 21 | `api/contact`, `api/newsletter` | 429 with no `Retry-After` | header added | "wait" says how long | same |
+| 22 | `src/lib/api-failure.ts`, `api/products`, `api/search` | 500 with an empty body | shaped 503 + phrase + `Retry-After: 30` | the search box can say something useful | `unit-api-failure` (4) |
+| 23 | `src/middleware.ts` | 410 tombstone CDN-cached for a day | carve-out with `no-store` | a permanent Gone stays gone | `unit-url-and-motion` (5) |
+| 24 | `src/components/public/ContactForm.tsx` | four fields with no accessible name | `htmlFor`/`id` + autocomplete | screen readers announce the field | `unit-labels-and-wrap` (11) |
+| 25 | PDP, card, rail, compare, journal | unbreakable names force horizontal scroll at 320px | `break-words` | no sideways scroll on a phone | same |
+| 26 | `HeroCarousel.tsx` | arrow glyphs announced raw | `aria-hidden` + a repo-wide icon guard | no mystery characters | same |
+
+### D. New capabilities
+
+- **Spelling correction that explains itself** — "Did you mean …?" with the original kept, rather than a silent rewrite.
+- **A server-side outbound-URL door** (`safeOutboundUrl`) every affiliate destination passes through, plus `isAmazonHost`.
+- **Failure shapes instead of blank errors** — `serviceUnavailable()` returns the same JSON shape a client already parses.
+- **A structured, redacting logger** (`logEvent`) that drops emails, tokens and cookies even when a caller passes them.
+- **A guarded-JSON kit** (`json-lists`) so no public page parses a database column directly.
+- **103 new tests** covering the exact pathological values used in the probes.
+
+### E. Test results
+
+```
+jest        154 suites passed, 0 failed · 1401 passed, 118 skipped, 1 todo
+tsc         clean (--noEmit)
+eslint      0 errors, 21 warnings (all pre-existing)
+build       next build ok · build marker written for this commit
+probes      live HTTP against `next start` for every claim in §1b–§1i
+```
+
+Tests were added, never relaxed: one pre-existing test asserted the silent-truncation behaviour and was rewritten to the new contract with a comment recording why — that is the only expectation in the suite that changed meaning.
+
+### F. Remaining risks
+
+Ten, listed in §5 with what each needs (a browser, a device, infrastructure, or an owner decision). The three that matter most: live production was never reached from this sandbox; the 320–1440px and screen-reader sweeps were not performed; admin-authored HTML renders unsanitised.
+
+### G. Production status
+
+**Not merged, not deployed.** Branch `arena/05a46346-alaya-insider-from-scratch`, PR #86 open, everything above verified on a production build running locally against a copy of the demo database. `main` is untouched. Merging is the owner's call — and the note in §5 item 6 stands: nothing here was tested against the live site.

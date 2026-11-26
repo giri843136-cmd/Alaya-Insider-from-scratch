@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getProductsPageData } from '@/lib/products-page-data';
 import { serviceUnavailable } from '@/lib/api-failure';
+import { logEvent } from '@/lib/log';
 
 /**
  * WAVE 0.5 (2026-09-19): the public write path is DELETED, not gated.
@@ -30,7 +31,7 @@ export async function GET(req: NextRequest) {
     return await respond(url);
   } catch (error) {
     // Part 10 fix: a database outage used to answer 500 with an empty body.
-    console.error('[api/products] request failed:', error instanceof Error ? error.message : error);
+    logEvent('error', 'api.products.failed', { route: 'api.products', error });
     return serviceUnavailable({
       products: [],
       pagination: { page: 1, limit: 20, total: 0, totalPages: 0 },

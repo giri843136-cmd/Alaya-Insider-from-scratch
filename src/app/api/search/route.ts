@@ -10,6 +10,7 @@ import { rankByFuzzy, suggestQuery, foldWords } from '@/lib/fuzzy-match';
 import { normalizeSearchInput } from '@/lib/search-input';
 import { rateLimit, getClientIP } from '@/lib/rate-limit';
 import { serviceUnavailable } from '@/lib/api-failure';
+import { logEvent } from '@/lib/log';
 
 /**
  * Part 10 fix: a database outage used to surface as a 500 with an EMPTY body.
@@ -19,7 +20,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   try {
     return await handleSearch(req);
   } catch (error) {
-    console.error('[api/search] request failed:', error instanceof Error ? error.message : error);
+    logEvent('error', 'api.search.failed', { route: 'api.search', error });
     return serviceUnavailable({ products: [], articles: [], categories: [], fuzzy: false, suggestion: null });
   }
 }
