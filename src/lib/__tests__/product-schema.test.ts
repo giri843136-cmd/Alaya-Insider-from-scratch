@@ -1,10 +1,16 @@
 /**
- * Product JSON-LD tests — TASK 3 (Amazon compliance).
+ * Product JSON-LD tests — TASK 3 (Amazon compliance) as amended 2026-11-26.
  *
- * The builder must NEVER assert a price, price range, availability, star
- * rating or review count: no `offers`, no `aggregateRating`, no Review
- * schema. Only editorial facts: name, description, brand, image (local
- * only), url. Whatever commercial fields a caller passes, they are ignored.
+ * The owner asked for Offer schema with price and currency during the
+ * agent-readiness audit, so one commercial field is now allowed, under a
+ * narrower rule than the one it replaces:
+ *
+ *   an Offer is emitted ONLY from the catalogue's own `current_price`, and only
+ *   when it is a positive number. Nothing is fetched, estimated, defaulted or
+ *   borrowed from live-price inputs. `availability` is never asserted (no stock
+ *   tracking), `aggregateRating` and `Review` are never emitted (no verified
+ *   review source), and every other commercial input is still accepted and
+ *   ignored.
  */
 
 import { buildProductSchema } from '../product-schema';
@@ -32,17 +38,33 @@ describe('buildProductSchema — no commercial claims (TASK 3)', () => {
     process.env = { ...ORIGINAL_ENV };
   });
 
-  it('emits no offers and no aggregateRating even when price/rating fields are present', () => {
+  it('emits an Offer built from the stored catalogue price and currency', () => {
     const s = buildProductSchema(FULL_COMMERCIAL_ROW);
-    expect(s.offers).toBeUndefined();
-    expect('offers' in s).toBe(false);
-    expect(s.aggregateRating).toBeUndefined();
-    expect('aggregateRating' in s).toBe(false);
+    expect(s.offers).toEqual({
+      '@type': 'Offer',
+      url: 'https://alayainsider.com/product/muji-aroma-diffuser',
+      price: '199.95',
+      priceCurrency: 'INR',
+    });
   });
 
-  it('serialized JSON contains no price/availability/rating vocabulary', () => {
-    const json = JSON.stringify(buildProductSchema(FULL_COMMERCIAL_ROW));
-    expect(json).not.toMatch(/offers|price|priceCurrency|availability|ratingValue|reviewCount|aggregateRating|Review/);
+  it('never asserts availability, a rating or a review', () => {
+    const s = buildProductSchema(FULL_COMMERCIAL_ROW);
+    expect(s.aggregateRating).toBeUndefined();
+    expect('aggregateRating' in s).toBe(false);
+    expect(s.offers.availability).toBeUndefined();
+    const json = JSON.stringify(s);
+    expect(json).not.toMatch(/availability|ratingValue|reviewCount|aggregateRating|Review/);
+  });
+
+  it('emits no Offer at all when the catalogue carries no price', () => {
+    // The important half of the rule: a missing price must produce silence, not
+    // a guess. This is every product in the shipped catalogue today.
+    for (const empty of [undefined, null, '', 0, -5, 'n/a']) {
+      const s = buildProductSchema({ ...FULL_COMMERCIAL_ROW, current_price: empty as never });
+      expect(s.offers).toBeUndefined();
+      expect('offers' in s).toBe(false);
+    }
   });
 
   it('keeps @type Product with name, description and brand', () => {

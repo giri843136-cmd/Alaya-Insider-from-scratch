@@ -64,11 +64,21 @@ export default function AdminSettings() {
       { key: 'dest_india_cta', label: 'India — CTA Button Text' },
       { key: 'dest_disclaimer', label: 'Disclaimer Text' },
     ]},
-    { title: 'Social Links', fields: [
+    { title: 'Business details (structured data)', desc: 'Telephone and postal address published in the Organization JSON-LD so assistants can answer questions about the business. Left blank = omitted, never invented.', fields: [
+      { key: 'contact_phone', label: 'Telephone (include country code, e.g. +91 80 1234 5678)' },
+      { key: 'business_street', label: 'Street address' },
+      { key: 'business_city', label: 'City' },
+      { key: 'business_region', label: 'State / Region' },
+      { key: 'business_postal_code', label: 'Postal code' },
+      { key: 'business_country', label: 'Country (ISO code or name)' },
+    ]},
+    { title: 'Social Links', desc: 'Each value becomes a sameAs link in the structured data — a handle or a full URL both work.', fields: [
       { key: 'social_twitter', label: 'Twitter / X' },
       { key: 'social_instagram', label: 'Instagram' },
       { key: 'social_pinterest', label: 'Pinterest' },
       { key: 'social_youtube', label: 'YouTube' },
+      { key: 'social_linkedin', label: 'LinkedIn (company handle or URL)' },
+      { key: 'social_facebook', label: 'Facebook (page handle or URL)' },
     ]},
     { title: 'Analytics', fields: [
       { key: 'analytics_id', label: 'Google Analytics ID (G-XXXXXXXXXX)' },

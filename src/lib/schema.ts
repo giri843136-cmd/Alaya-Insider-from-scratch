@@ -486,12 +486,24 @@ export function seedSettings() {
     { key: 'site_description', value: 'Curated products, honest comparisons, and practical recommendations.', group: 'general' },
     { key: 'site_url', value: 'https://alayainsider.com', group: 'general' },
     { key: 'contact_email', value: 'hello@alayainsider.com', group: 'general' },
+    // Agent-readiness (2026-11-26): the business facts an assistant needs to
+    // answer "how do I reach them / where are they". Empty by default — the
+    // owner fills them in Admin -> Settings and the Organization node picks
+    // them up on the next request. Nothing is invented here.
+    { key: 'contact_phone', value: '', group: 'business' },
+    { key: 'business_street', value: '', group: 'business' },
+    { key: 'business_city', value: '', group: 'business' },
+    { key: 'business_region', value: '', group: 'business' },
+    { key: 'business_postal_code', value: '', group: 'business' },
+    { key: 'business_country', value: '', group: 'business' },
     { key: 'affiliate_disclosure', value: 'We may earn a commission from qualifying purchases made through links on this site. This does not affect the price you pay.', group: 'affiliate' },
     { key: 'default_currency', value: 'USD', group: 'general' },
     { key: 'social_twitter', value: '', group: 'social' },
     { key: 'social_instagram', value: '', group: 'social' },
     { key: 'social_pinterest', value: '', group: 'social' },
     { key: 'social_youtube', value: '', group: 'social' },
+    { key: 'social_linkedin', value: '', group: 'social' },
+    { key: 'social_facebook', value: '', group: 'social' },
     { key: 'analytics_id', value: '', group: 'analytics' },
     { key: 'maintenance_mode', value: 'false', group: 'system' },
     // Destination settings

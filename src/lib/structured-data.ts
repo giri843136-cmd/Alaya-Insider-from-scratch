@@ -80,6 +80,15 @@ export function jsonLdGraph(nodes: Array<Record<string, any> | null | undefined>
   };
 }
 
+/** A postal address as schema.org expects it, built only from declared settings. */
+export interface PostalAddress {
+  streetAddress?: string;
+  addressLocality?: string;
+  addressRegion?: string;
+  postalCode?: string;
+  addressCountry?: string;
+}
+
 export interface SiteIdentity {
   name: string;
   url: string;
@@ -87,6 +96,10 @@ export interface SiteIdentity {
   description: string;
   /** Only profiles the owner actually declared — empty settings are dropped. */
   sameAs: string[];
+  /** Declared telephone, or '' — never a placeholder number. */
+  telephone: string;
+  /** null unless at least one address setting holds a value. */
+  address: PostalAddress | null;
 }
 
 const IDENTITY_DESCRIPTION =
@@ -97,7 +110,18 @@ const SOCIAL_KEYS: Array<[string, (handle: string) => string]> = [
   ['social_twitter', (v) => `https://twitter.com/${v}`],
   ['social_pinterest', (v) => `https://pinterest.com/${v}`],
   ['social_youtube', (v) => `https://youtube.com/@${v}`],
+  ['social_linkedin', (v) => `https://www.linkedin.com/company/${v}`],
+  ['social_facebook', (v) => `https://facebook.com/${v}`],
 ];
+
+/** Settings key -> schema.org PostalAddress property. */
+const BUSINESS_ADDRESS_KEYS: Record<string, keyof PostalAddress> = {
+  business_street: 'streetAddress',
+  business_city: 'addressLocality',
+  business_region: 'addressRegion',
+  business_postal_code: 'postalCode',
+  business_country: 'addressCountry',
+};
 
 /** A setting may hold a bare handle or a full URL; both resolve to a profile URL. */
 function socialUrl(settingKey: string, value: string): string | null {
@@ -121,21 +145,40 @@ export function getSiteIdentity(): SiteIdentity {
     email: '',
     description: IDENTITY_DESCRIPTION,
     sameAs: [],
+    telephone: '',
+    address: null,
   };
   try {
     const db = getDb();
     const rows = db
-      .prepare("SELECT key, value FROM site_settings WHERE key IN ('contact_email','social_instagram','social_twitter','social_pinterest','social_youtube')")
+      .prepare(
+        "SELECT key, value FROM site_settings WHERE key IN (" +
+          "'contact_email','contact_phone','business_street','business_city','business_region'," +
+          "'business_postal_code','business_country','social_instagram','social_twitter'," +
+          "'social_pinterest','social_youtube','social_linkedin','social_facebook')",
+      )
       .all() as Array<{ key: string; value: string }>;
+    const address: PostalAddress = {};
     for (const row of rows) {
-      const value = String(row.value ?? '');
+      const value = String(row.value ?? '').trim();
+      if (!value) continue;
       if (row.key === 'contact_email') {
-        identity.email = value.trim();
+        identity.email = value;
+        continue;
+      }
+      if (row.key === 'contact_phone') {
+        identity.telephone = value;
+        continue;
+      }
+      const addressKey = BUSINESS_ADDRESS_KEYS[row.key];
+      if (addressKey) {
+        address[addressKey] = value;
         continue;
       }
       const url = socialUrl(row.key, value);
       if (url) identity.sameAs.push(url);
     }
+    if (Object.keys(address).length) identity.address = address;
   } catch {
     // No settings table (fresh DB, fixture, build): identity stays minimal.
   }
@@ -158,12 +201,20 @@ export function organizationNode(identity: SiteIdentity, logoUrl = `${SITE_URL}/
     },
   };
   if (identity.email) node.email = identity.email;
+  // Agent-readiness (2026-11-26): an assistant asked "how do I reach this
+  // business, where are they" could not answer, because the node carried neither
+  // a telephone nor an address. Both come from settings now — and stay absent
+  // while those settings are empty, because a made-up phone number is worse
+  // than a missing one.
+  if (identity.telephone) node.telephone = identity.telephone;
+  if (identity.address) node.address = { '@type': 'PostalAddress', ...identity.address };
   if (identity.sameAs.length) node.sameAs = identity.sameAs;
-  if (identity.email) {
+  if (identity.email || identity.telephone) {
     node.contactPoint = {
       '@type': 'ContactPoint',
       contactType: 'customer support',
-      email: identity.email,
+      ...(identity.email ? { email: identity.email } : {}),
+      ...(identity.telephone ? { telephone: identity.telephone } : {}),
       availableLanguage: ['en'],
       url: `${identity.url}/contact`,
     };
