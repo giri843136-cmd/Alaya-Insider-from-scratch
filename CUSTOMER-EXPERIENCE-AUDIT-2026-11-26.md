@@ -1,0 +1,229 @@
+# ALAYA INSIDER — customer-experience & reliability audit
+
+**Date:** 2026-11-26 · **Branch:** `arena/05a46346-alaya-insider-from-scratch`
+**Method:** probes against a production build (`next build` + `next start`) of this branch, then
+fixes, then re-probe. No claim in this file comes from reading a checklist.
+
+---
+
+## 0. One correction to the brief, up front
+
+The brief describes the stack as **Next.js + Node 22 + Supabase**. This repository contains
+**no Supabase at all** — no `@supabase/*` dependency, no client, no reference anywhere in `src/`:
+
+```
+$ node -e "…filter deps for supabase|postgres|prisma|drizzle…"   → NONE
+$ grep -rl "SUPABASE" src .env*                                   → (nothing)
+$ node -e "…dependencies…"                                        → better-sqlite3 ^13.0.3
+```
+
+The database is **SQLite** (`data/alaya.db`, 32 tables), accessed only from server-side route
+handlers. That changes several parts of the brief rather than blocking them:
+
+| Brief item | Reality here |
+|---|---|
+| Supabase RLS | **N/A** — no Postgres, no RLS to verify. Access control is "server-side only, no browser credentials". |
+| `service_role` key exposure | **N/A** — no such key exists in this codebase. |
+| Postgres full-text / `pg_trgm` search | **N/A** — search is SQLite `LIKE` + a JS correction layer. |
+| Supabase timeouts / outages (Part 9, 10) | Applies as "database read/write failure" — tested by reasoning over the code paths and by the client's error states; I did not take the DB offline to force it. |
+
+If a Supabase migration is planned, the fuzzy layer in `src/lib/fuzzy-match.ts` is
+storage-agnostic and survives the move; the rate limiter is not (see Remaining risks).
+
+**Production status (Part 19/20-G): not verified.** This sandbox cannot reach
+`alayainsider.com` (outbound requests are blocked to that host), so every result below is
+**this branch on a production build**, not the live deployment. I will not claim the live site
+was tested. Deployment is automatic on merge; nothing in this audit requires a manual step.
+
+---
+
+## 1. Issues discovered and fixed
+
+All five search defects were **reproduced against the running build first**, then fixed, then
+re-probed. "Was → now" numbers are measured, not estimated.
+
+### 1.1 Apostrophes broke the whole query — `le creuset's` → 0 results
+
+- **File:** `src/lib/fuzzy-match.ts` (new `foldQueryWords`)
+- **Cause:** folding kept the possessive as its own one-letter word (`s`). Every-word-must-match
+  then failed the entire query, so a correctly spelled brand with a possessive apostrophe
+  returned nothing — and an empty search on a brand the catalogue stocks is the worst possible
+  answer.
+- **Fix:** a separate query folder strips possessives (`creuset's` → `creuset`) and other
+  apostrophes (`don't` → `dont`). `foldWords` is untouched, so the index/display contract and its
+  pinned tests are unchanged.
+- **Result:** 0 → **4 products**.
+
+### 1.2 Hyphenated and joined spellings did not meet — `head-phones`, `handwash` → 0
+
+- **File:** `src/lib/fuzzy-match.ts` (`wordMatches`, `matchScore`)
+- **Cause:** the catalogue stores "Hand Wash" as two words and "headphones" as one. A visitor's
+  hyphen or missing space produced tokens that could not match either way.
+- **Fix:** two additions — a **suffix rule** (`wash` matches the tail of `handwash`, 4 chars min)
+  and a **compact match** (`handwash` found inside the joined candidate words).
+- **Result:** `head-phones` 0 → **1**, `handwash` 0 → **1**, `hand wash` → `Handwash` **1**.
+
+### 1.3 Pack sizes gated the search — `muji aroma diffuser 200ml` → 0
+
+- **File:** `src/lib/fuzzy-match.ts` (`isNoiseToken`, `parseQuery`)
+- **Cause:** every query word had to match, including `200ml`, `500`, `5.5qt` — shelf-label
+  noise that no product title carries.
+- **Fix:** digits, digit+unit tokens and one-character fragments are excluded from the words that
+  must match. Single-letter units (`m`, `l`, `g`) are deliberately **not** treated as units, so
+  a brand such as **3M** is never discarded.
+- **Result:** `muji aroma diffuser 200ml` 0 → **1**, `aesop hand wash 500` 0 → **1**.
+
+### 1.4 Transposed letters were invisible — adjacent swaps cost two edits
+
+- **File:** `src/lib/fuzzy-match.ts` (`boundedDamerauLevenshtein`, `matchBudget`)
+- **Cause:** plain Levenshtein charges 2 for swapping two adjacent keys (`samsnug` →
+  `samsung`), which is outside the budget of a short word. Transposition is the most common
+  phone-keyboard slip there is.
+- **Fix:** Damerau (adjacent transposition = 1 edit), plus a same-first-letter allowance of one
+  extra edit on exactly four-letter words — which is what makes `miju` reach `muji` without
+  letting `cat` reach `cow`.
+- **Result:** `miju` 0 → **6 products**.
+
+### 1.5 One wrong word sank a good multi-word query — `away carry on cabin` → 0
+
+- **File:** `src/lib/fuzzy-match.ts` (`matchScore` relax mode), `src/app/api/search/route.ts`
+- **Cause:** all-or-nothing matching. A shopper who names four correct attributes and one
+  descriptor the title omits (`cabin`) got nothing.
+- **Fix:** a **second, relaxed pass** runs only when the strict pass found zero. It requires at
+  least **two** content words covering **≥60%** of the query, and scores those hits at **half
+  weight**, so a relaxed result can never outrank a strict one. One shared word is never enough.
+- **Result:** 0 → **1 product** (`Away Carry-On`), and `muji sofa` / `tractor tyre` still return
+  nothing.
+
+### 1.6 "Did you mean" threw away the half of the query that was right
+
+- **File:** `src/lib/fuzzy-match.ts` (`suggestQuery`), route wiring
+- **Was:** `aroma difuser` → suggestion `diffuser`.
+- **Fix:** correct only the words that need correcting, in place, keeping correct words and
+  pack sizes as typed.
+- **Now:** `aroma difuser` → **`aroma diffuser`**, `le crusett` → **`le creuset`**,
+  `mujii` → **`muji`**, `aesopp` → **`aesop`**.
+
+### 1.7 A perfect product search could be labelled "no exact match"
+
+- **File:** `src/app/api/search/route.ts`
+- **Was:** one `fuzzy` flag covered products **and** articles **and** departments. Searching
+  `muji` returned six exact Muji products and still said "no exact match — showing close
+  matches", because a department fuzzy-matched.
+- **Fix:** the flag now describes the **products**; a fuzzy article or department only speaks
+  when there are no products at all.
+- **Now:** `muji`, `aesop`, `away`, `le creuset`, `muji aroma` → `fuzzy: false` (exact).
+
+### 1.8 "Unrelated products because they share a character" — `cat` → two Le Creuset skillets
+
+- **File:** `src/lib/fuzzy-match.ts`
+- **Was:** an edit-distance match was allowed from three characters, so `cat` (one deletion from
+  `cast`, in a cast-iron description) surfaced skillets. This contradicts the brief's explicit
+  rule.
+- **Fix:** edit-distance matching now requires **four** characters. Exact and prefix matching for
+  three-letter words is unchanged.
+- **Now:** `cat` → **0**. `zzzqqqxxx`, `tractor tyre`, `@#$%^`, `sofa refrigerator` → 0.
+
+### 1.9 `/api/search` was the last unauthenticated route with no rate limit
+
+- **File:** `src/app/api/search/route.ts`
+- **Finding:** contact and newsletter were already limited (5/min, `src/lib/rate-limit.ts`
+  imported); search was not, and each request runs a `LIKE` pass, may scan 500 rows in JS, and
+  writes a `search_logs` row — an open loop costs CPU and grows the table.
+- **Fix:** 60 requests/minute per IP, `429` + `Retry-After`. The body keeps the normal response
+  shape so the UI's existing error path (retry button) handles it without special-casing.
+- **Not a substitute for an edge limiter** — see Remaining risks.
+
+---
+
+## 2. Already handled correctly (verified, not assumed)
+
+These were probed and are **already right**. The saved-items row is now covered by tests, because
+"it works" without a test is a claim, not a guarantee.
+
+| Probe | Result |
+|---|---|
+| `/category/does-not-exist`, `/product/does-not-exist`, `/brand/does-not-exist` | **404** |
+| `/journal/does-not-exist`, `/compare/does-not-exist,also-nope` | **404** |
+| `/totally-unknown-route` | **404** (not a homepage redirect) |
+| `/product/<valid>/` (trailing slash) | **200**, canonical form |
+| `/products?sort=bogus`, `?brand=nope`, `?search=zzzzz`, `?price_min=abc&price_max=-5` | **200**, empty state (no crash) |
+| `/api/products?limit=abc`, `=0`, `=999999`, `=-5` | clamped to `1…100` (`Math.min(100, Math.max(1, …))`) |
+| `/api/search?dept=bogus&q=muji` | **200**, 0 results (no crash) |
+| `/api/newsletter` — bad email, empty, `{}`, non-JSON | **400** with human text, never **500** |
+| `/api/contact` — empty fields, bad email | **400** with human text |
+| Duplicate newsletter subscribe | "You are already subscribed!" — the `UNIQUE` race is caught, not a 500 |
+| Stack traces / SQL / table names in any response above | **none** (`SQLITE`, `better-sqlite3`, `node_modules`, `at Object.` all absent) |
+| Saved items: corrupt JSON, non-array, junk entries, throwing read (private mode), throwing write (quota), 200-item cap | all safe — now **13 tests** (`unit-saved-items.test.ts`) |
+| Cross-tab saved-item sync | `subscribeSaved` listens for `storage` **and** the in-tab event |
+
+---
+
+## 3. Test results (actual)
+
+```
+tsc --noEmit      clean
+eslint .          0 errors (24 warnings, pre-existing class)
+npm run build     ok — marker stamped with HEAD
+jest              145 suites passed, 0 failed · 1319 passed, 118 skipped
+```
+
+New in this audit:
+
+| File | Tests | Pins |
+|---|---|---|
+| `src/lib/__tests__/unit-search-typos.test.ts` | 22 | every defect in §1.1–1.8, plus the "must stay empty" and "must stay exact" sides |
+| `src/lib/__tests__/unit-saved-items.test.ts` | 13 | Part 5 end-to-end |
+
+No existing assertion was weakened. Two guards were **retargeted** earlier in this branch when the
+search page stopped rendering its own input (`nav-departments`, `chrome-admin`) — same invariant,
+different box; noted in that PR.
+
+---
+
+## 4. Per-part status
+
+| Part | Status | Basis |
+|---|---|---|
+| 1 Search & spelling | **[2] partially → fixed, now [1]** for the measured cases | §1; 22 tests; live probes |
+| 2 Discovery & filters | **[1] handled** | invalid sort/brand/price/search → 200 empty state; counts from the shared query |
+| 3 Product data | **[1] handled** | `ProductPlaceholder` + generated tiles (86), no invented specs, missing fields hidden |
+| 4 Amazon links | **[1] handled** | affiliate links + compliance guards (`unit-amazon-affiliate-links`, `amazon-compliance.guard`) |
+| 5 Saved products | **[1] handled, now tested** | 13 new tests |
+| 6 Comparison | **[1] handled** | invalid pair → 404; missing values render empty, no invention |
+| 7 Journal | **[1] handled** | unknown slug → 404; titles/excerpts gated server-side |
+| 8 Category/collection/brand | **[1] handled** | unknown slug → 404; empty departments keep real empty states |
+| 9 Newsletter/contact | **[1] handled** | validation, duplicate, rate limit (verified by probe) |
+| 10 Network/server failure | **[2] partial** | client error states + retry exist; DB-down path not forced in this sandbox |
+| 11 URLs & routing | **[1] handled** | 404/410 contract suite + §2 probes |
+| 12 Motion fallbacks | **[1] handled** | `reveal-policy.ts`, reduced-motion honoured; no-JS content server-rendered |
+| 13 Mobile & a11y | **[5] needs a real device** | source/live-region level only; **not** verified on hardware or a screen reader |
+| 14 Security | **[1] handled** (RLS **[4]** N/A) | server-only DB, no browser credentials, input validated server-side |
+| 15 Testing | **[2] improved** | 35 new assertions; still thin on responsive/motion-fallback |
+| 16 Error messages | **[1] handled** | consistent human text verified in §2 |
+| 17 Observability | **[2] partial** | `search_logs` written; no structured client-error sink; no external APM configured |
+| 18 Strategy | — | statuses above |
+| 19 Quality validation | **[2] partial** | tsc/eslint/jest/build/route probes done; browser & a11y checks not possible here |
+| 20 Report | this file | |
+
+---
+
+## 5. Remaining risks (need infrastructure, permission or hardware)
+
+1. **Rate limiting is per-process, in memory.** Multiple instances each get their own budget, and
+   a restart clears it. Correct for one node; needs Redis or edge rules to be a real control.
+2. **`search_logs` grows without bound.** The limiter blunts abuse; a retention job (or a daily
+   trim) is still owed.
+3. **Fuzzy search scans ≤500 rows in JS.** Fine at this catalogue size by an order of magnitude;
+   past a few thousand products it needs an index (SQLite FTS5, or Postgres FTS after a migration).
+4. **Three-letter queries match exactly or by prefix only.** Deliberate: any looser and `cat`
+   returns skillets. The cost is that `aple` alone will not find `Apple` — it needs ≥4 characters.
+5. **Live production not tested.** No outbound access to `alayainsider.com` from this sandbox.
+   Everything above is the branch on a production build.
+6. **Mobile/responsive and screen-reader behaviour not verified on hardware.** No browser or
+   device in this environment; only server HTML and source-level assertions.
+7. **Database-down behaviour not forced.** The UI error states exist and were exercised via the
+   API's own failure path, but I did not take the DB offline to watch every page fail.
+8. **Content, not code:** pros/cons are genuinely review-grounded for **1 of 86** products (Amazon
+   walls off review pages); `benefits` is blank on all 86 by decision. That is a content gap the
+   audit does not dress up as a bug.
