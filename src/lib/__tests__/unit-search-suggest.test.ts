@@ -57,6 +57,60 @@ const catalog: SuggestCatalog = {
   ],
 };
 
+/**
+ * The owner's acceptance list, from the brief. Every one of these was run
+ * against the real catalogue on 2026-11-26; the rows below are what the engine
+ * must keep producing without a catalogue round trip.
+ */
+describe('the brief\'s typo cases (owner list, 2026-11-26)', () => {
+  it('"arom difuser" finds the diffuser and offers the repaired phrase', () => {
+    // This returned nothing at all until the typo tier learnt that a prefix is
+    // a partial word, not an edit: "arom" is four letters, and a four-letter
+    // token had an edit budget of zero.
+    const { suggestions, didYouMean } = buildSuggestions(catalog, 'arom difuser');
+    expect(suggestions.some((s) => s.label === 'Muji Aroma Diffuser')).toBe(true);
+    expect(didYouMean).toBe('Aroma Diffuser');
+  });
+
+  it('"aroma difuser" behaves the same way', () => {
+    const { suggestions, didYouMean } = buildSuggestions(catalog, 'aroma difuser');
+    expect(suggestions.some((s) => s.label === 'Muji Aroma Diffuser')).toBe(true);
+    expect(didYouMean).toBe('Aroma Diffuser');
+  });
+
+  it('"le cruset" offers "Le Creuset" in the catalogue\'s own casing', () => {
+    const { didYouMean } = buildSuggestions(catalog, 'le cruset');
+    expect(didYouMean).toBe('Le Creuset');
+  });
+
+  it('"bang olufsen" is already correct and offers no correction', () => {
+    expect(buildSuggestions(catalog, 'bang olufsen').didYouMean).toBeNull();
+  });
+
+  it('"beauti" repairs to a real word in the catalogue', () => {
+    const { suggestions, didYouMean } = buildSuggestions(catalog, 'beauti');
+    expect(suggestions.some((s) => s.label.includes('Beauty'))).toBe(true);
+    expect(didYouMean?.toLowerCase()).toContain('beauty');
+  });
+
+  it('"electrnics" repairs to Electronics', () => {
+    expect(buildSuggestions(catalog, 'electrnics').didYouMean?.toLowerCase()).toBe('electronics');
+  });
+
+  it('invents nothing: a misspelling of a brand absent from the catalogue stays a bare query', () => {
+    // "Samung" must NOT be mapped onto some unrelated word just to look clever.
+    const { suggestions, didYouMean } = buildSuggestions(catalog, 'Samung');
+    expect(didYouMean).toBeNull();
+    expect(suggestions.filter((s) => s.type !== 'query')).toEqual([]);
+  });
+
+  it('still refuses nonsense', () => {
+    const { suggestions, didYouMean } = buildSuggestions(catalog, 'xyzzy');
+    expect(didYouMean).toBeNull();
+    expect(suggestions.filter((s) => s.type !== 'query')).toEqual([]);
+  });
+});
+
 const types = (q: string, opts = {}) => buildSuggestions(catalog, q, opts).suggestions.map((s) => `${s.type}:${s.label}`);
 const first = (q: string, opts = {}) => buildSuggestions(catalog, q, opts).suggestions[0];
 

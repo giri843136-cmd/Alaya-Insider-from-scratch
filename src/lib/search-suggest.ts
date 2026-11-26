@@ -364,19 +364,36 @@ function fuzzyTier(
 ): { suggestions: Suggestion[]; correction: string | null } {
   const qtokens = foldWords(query).filter((t) => t.length > 0);
   if (!qtokens.length) return { suggestions: [], correction: null };
-  const scored: { suggestion: Suggestion; score: number }[] = [];
+  const scored: { suggestion: Suggestion; score: number; correction: string }[] = [];
 
   const consider = (label: string, make: () => Suggestion, bonus: number) => {
     const ltokens = foldWords(label);
     if (!ltokens.length) return;
+    // Original (unfolded) words, so a correction can be spelled the way the
+    // catalogue spells it: "le cruset" -> "Le Creuset", not "le creuset".
+    const rawWords = String(label).split(/\s+/).filter(Boolean);
     let edits = 0;
     let firstTokenHit = false;
+    const corrected: string[] = [];
+    let matchedWords = 0;
     for (const qt of qtokens) {
       const budget = typoBudget(qt);
       let best = Infinity;
       let hitIndex = -1;
+      let bestFuzzy = false;
       for (let i = 0; i < ltokens.length; i++) {
         const lt = ltokens[i];
+        // A prefix is a PARTIAL WORD, not a typo: "arom" is someone typing
+        // "aroma", and a four-letter token has a typo budget of zero. Treating
+        // prefixes as edits is what let "arom difuser" return nothing at all.
+        if (qt.length >= 3 && lt.startsWith(qt)) {
+          if (best > 0) {
+            best = 0;
+            hitIndex = i;
+            bestFuzzy = lt !== qt;
+          }
+          continue;
+        }
         if (Math.abs(lt.length - qt.length) > Math.max(budget, 1)) continue;
         const d = boundedDamerauLevenshtein(qt, lt, budget);
         // boundedDamerauLevenshtein returns budget + 1 when the bound is
@@ -384,16 +401,27 @@ function fuzzyTier(
         if (Number.isFinite(d) && d <= budget && d < best) {
           best = d;
           hitIndex = i;
+          bestFuzzy = d > 0;
         }
       }
       if (!Number.isFinite(best)) return; // this token is not in the label at all
       if (hitIndex === 0) firstTokenHit = true;
+      if (bestFuzzy || best > 0) matchedWords += 1;
+      // Rebuild the visitor's words the catalogue's way, dropping label words
+      // they never typed ("arom difuser" -> "Aroma Diffuser", not the product).
+      corrected.push(rawWords[hitIndex] ?? ltokens[hitIndex]);
       edits += best;
     }
-    // A correction must actually be a correction: at least one real edit.
-    if (edits === 0) return;
+    // A correction must actually correct something: either a real edit, or a
+    // word the visitor left unfinished.
+    if (edits === 0 && matchedWords === 0) return;
+    if (edits === 0 && corrected.join(' ') === qtokens.join(' ')) return;
     // Tighter labels win ties: "kitchn" should mean Kitchen, not "Dining &\n    // Kitchen Furniture" — every extra unmatched word is a weaker correction.
-    scored.push({ suggestion: make(), score: 32 - edits * 3 + bonus + (firstTokenHit ? 2 : 0) - (ltokens.length - 1) * 1 });
+    scored.push({
+      suggestion: make(),
+      score: 32 - edits * 3 + bonus + (firstTokenHit ? 2 : 0) - (ltokens.length - 1) * 1,
+      correction: corrected.join(' '),
+    });
   };
 
   for (const brand of catalog.brands) {
@@ -414,7 +442,15 @@ function fuzzyTier(
   const best = scored.sort((a, b) => b.score - a.score).slice(0, Math.min(4, limit));
   const suggestions = best.map((row) => ({ ...row.suggestion, score: row.score }));
   const top = suggestions[0];
-  const correction = top && fold(top.label) !== fold(query) ? top.label : null;
+  const topCorrection = best[0]?.correction;
+  // Prefer the visitor's own words repaired ("Aroma Diffuser"); fall back to the
+  // catalogue label when the two say the same thing.
+  const correction =
+    topCorrection && fold(topCorrection) !== fold(query)
+      ? topCorrection
+      : top && fold(top.label) !== fold(query)
+        ? top.label
+        : null;
   return { suggestions, correction };
 }
 
