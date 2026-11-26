@@ -7,7 +7,10 @@
  *   /api/* (public)     -> no-store (dynamic data)
  *   authed request to a public path -> no-store (defence in depth)
  *   anonymous public image -> public + s-maxage=86400 + SWR
- *   anonymous public HTML  -> public, max-age=0 must-revalidate, s-maxage=300 + SWR
+ *   anonymous public HTML  -> private, no-cache, must-revalidate; CDN-Cache-Control
+ *                             and Surrogate-Control no-store (owner ruling
+ *                             2026-11-26: an admin edit must reach every device
+ *                             at once, so catalogue HTML is never share-cached)
  *   NO `Vary` on cookies anywhere in the public branch (must-not-vary-on-cookie)
  */
 import type { NextRequest } from 'next/server';
@@ -70,17 +73,47 @@ describe('TASK 11 middleware cache policy', () => {
   });
 
   // ── anonymous public: cacheable ─────────────────────────────────────────
-  it('anonymous public HTML -> public, max-age=0 must-revalidate, s-maxage=300 + SWR', () => {
-    for (const p of ['/', '/products/some-slug', '/collections/x', '/journal', '/robots.txt', '/sitemap.xml']) {
+  // ── OWNER RULING 2026-11-26 ──────────────────────────────────────────────
+  // "what ever the changes i will make on admin pannel it as to sink all over
+  // at once it should not change."
+  //
+  // The old policy (`public … s-maxage=300, stale-while-revalidate=86400`) let
+  // ANY shared cache hold a catalogue page for five minutes and then serve it
+  // stale for up to a day. The browser that made the edit carries auth_token,
+  // gets `no-store`, and looks right; every other device could get the pre-edit
+  // page — which is precisely "sometimes the product is visible, sometimes it
+  // is not, on other devices".
+  it('anonymous public HTML -> never share-cached (private, no-cache, must-revalidate)', () => {
+    for (const p of ['/', '/products/some-slug', '/product/kenhao-67w-3-port-car-charger', '/collections/x', '/journal', '/robots.txt', '/sitemap.xml']) {
       const res = middleware(makeReq(p));
       const h = cc(res);
-      expect(h).toContain('public');
+      expect(h).toContain('private');            // never a CDN/proxy/carrier
+      expect(h).toContain('no-cache');           // browser revalidates every use
       expect(h).toContain('max-age=0');
       expect(h).toContain('must-revalidate');
-      expect(h).toContain('s-maxage=300');
-      expect(h).toContain('stale-while-revalidate');
-      expect(h).not.toContain('no-store');
+      expect(h).not.toContain('s-maxage');       // nothing may be shared
+      expect(h).not.toContain('stale-while-revalidate');
+      expect(h).not.toContain('public,');
+      // The two headers a CDN believes over Cache-Control.
+      expect(res.headers.get('cdn-cache-control')).toBe('no-store');
+      expect(res.headers.get('surrogate-control')).toBe('no-store');
     }
+  });
+
+  it('the trailing-slash 308 carries the same no-shared-cache policy', () => {
+    // The 308 branch builds its target from nextUrl.origin + search, so this
+    // double carries them (the plain makeReq double above does not need them).
+    const req = {
+      nextUrl: { pathname: '/products/some-slug/', origin: 'https://alayainsider.com', search: '' },
+      url: 'https://alayainsider.com/products/some-slug/',
+      cookies: { get: () => undefined },
+    } as unknown as Partial<NextRequest>;
+    const res = middleware(req);
+    expect(res.status).toBe(308);
+    const h = cc(res);
+    expect(h).toContain('private');
+    expect(h).not.toContain('s-maxage');
+    expect(res.headers.get('cdn-cache-control')).toBe('no-store');
   });
 
   it('anonymous public images -> long CDN life (s-maxage=86400 + SWR)', () => {

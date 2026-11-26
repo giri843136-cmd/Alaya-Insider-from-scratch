@@ -11,6 +11,7 @@ import {
   validateReferences,
 } from '@/lib/product-write-validation';
 import { invalidateSearchIndex } from '@/lib/search-index';
+import { revalidateCatalogue } from '@/lib/revalidate';
 
 /**
  * WAVE 0.5: authenticated product read/edit/archive for the admin editor.
@@ -224,6 +225,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 
     // 2026-11-26: the autocomplete snapshot must not outlive a catalogue write.
     invalidateSearchIndex();
+    revalidateCatalogue();
     return NextResponse.json({ success: true, claimFlags });
   } catch (e: any) {
     console.error('Product update error:', e);
@@ -250,6 +252,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
 
     // 2026-11-26: the autocomplete snapshot must not outlive a catalogue write.
     invalidateSearchIndex();
+    revalidateCatalogue();
     return NextResponse.json({ success: true });
   } catch (e: any) {
     console.error('Product delete error:', e);

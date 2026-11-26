@@ -207,3 +207,64 @@ https://<your-domain>/api/version
    so it becomes `public/images/products/…`. Category art can follow separately.
 3. Re-open `/api/version` — `productImageFiles` must stop being 0 before any
    other diagnosis makes sense.
+
+---
+
+## "sometimes it shows, sometimes it doesn't" — one edit, several devices
+
+Owner report (2026-11-26): *"details are not sinking each other. some times product is vesibling some times its not vesibling on other devices … what ever the changes i will make on admin pannel it as to sink all over at once it should not change."*
+
+Two unrelated faults produce that exact sentence, and they need **opposite** repairs. Do not guess — measure.
+
+### Step 1 — ask the server, don't ask the browser
+
+Open `https://<domain>/api/version` on **both** devices and compare `content.fingerprint`:
+
+| What you see | What it means | Repair |
+|---|---|---|
+| Same `sha`, same `content.fingerprint`, pages still differ | a page that device has not reloaded (back/forward cache, a tab open since before the edit) | reload; nothing is wrong server-side |
+| Same `sha`, **different** `content.fingerprint` | **two servers, two databases** — the edit landed in one SQLite file and is simply not in the other | this is the dangerous one: see "one database or several" below |
+| Different `sha` | one device is on an older build (edge copy, second host, old deploy) | redeploy/restart the host, or purge the edge |
+
+`content.fingerprint` is a 12-hex-char hash of everything an operator edits — name, price, status, slug, category and brand names, and each row's `updated_at`. Any real save moves it; a no-op re-save does not. `content.latestWrite` is the newest `updated_at` in the catalogue, so you can see *when* the last write that reached that host happened.
+
+### Step 2 — the cache floors, now removed
+
+Until this change, catalogue HTML answered:
+
+```
+Cache-Control: public, max-age=0, must-revalidate, s-maxage=300, stale-while-revalidate=86400
+Surrogate-Control: max-age=300, stale-while-revalidate=86400
+```
+
+That let **any** shared cache (CDN edge, corporate proxy, carrier proxy) hold a product page for five minutes and then serve it *stale for up to a day*, while the browser that made the edit — it carries `auth_token`, so it got `no-store` — looked freshly correct. Which copy a device received depended on which proxy answered. That is the "sometimes visible, sometimes not" report, exactly.
+
+Catalogue HTML now answers:
+
+```
+Cache-Control: private, no-cache, max-age=0, must-revalidate
+CDN-Cache-Control: no-store
+Surrogate-Control: no-store
+```
+
+- `private` — no shared cache may store it
+- `no-cache` — the browser may keep it but must revalidate before every reuse, so back/forward cannot pin a pre-edit price
+- `CDN-Cache-Control` / `Surrogate-Control` — the two headers Cloudflare/Vercel and Fastly/Akamai believe **over** `Cache-Control`
+
+Images keep their long cache (`s-maxage=86400`): they are content-addressed — every admin upload gets a fresh UUID filename, and the committed `public/images` files are immutable — so an image URL never means two different pictures.
+
+### Step 3 — purge on write
+
+Every catalogue write (product create/update/delete, category and brand writes) calls `revalidateCatalogue()` (`src/lib/revalidate.ts`), which purges the whole route tree and tells the open client routers that every route they hold is stale. This covers the pages that still carry a `revalidate` window (legal pages, some listings) and the operator's own tab.
+
+### Step 4 — one database or several
+
+If `content.fingerprint` differs between two devices, the host is running **more than one process with its own SQLite file** — separate containers, a serverless deployment with an ephemeral filesystem, or two hosts behind one domain. No cache setting can reconcile that: the second copy was never written.
+
+- A single container with a mounted volume: put `DATABASE_PATH` on the volume and restart **one** instance.
+- A serverless platform (writes to `/tmp` are per-instance and lost): SQLite cannot be the store there. Move to a networked database, or the panel will keep "saving" edits that vanish.
+- Rolling deploy: `instance.pid` / `instance.startedAt` in `/api/version` shows two processes behind one hostname; that is expected for a minute, not a permanent state.
+
+### What "sync at once" can and cannot mean
+
+A save is visible to the next request any server serves — that is now guaranteed, with no cache floor and a purge on write. It cannot reach a page that is **already open** on another device without that device reloading or navigating; no origin can push into an open tab. If the owner wants push, the honest answer is a reload, not a hidden refresh.

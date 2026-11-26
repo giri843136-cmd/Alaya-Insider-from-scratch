@@ -141,7 +141,11 @@ function gateway(request: NextRequest) {
       // hands every middleware invocation, and the guard suites drive the
       // middleware with minimal request doubles that carry nextUrl only.
       const res = NextResponse.redirect(new URL(pathname + request.nextUrl.search, request.nextUrl.origin), 308);
-      res.headers.set('Cache-Control', 'public, max-age=0, must-revalidate, s-maxage=300, stale-while-revalidate=86400');
+      // Same 2026-11-26 ruling as the anonymous branch below: a redirect is
+      // cheap to recompute and must never be pinned by a shared cache.
+      res.headers.set('Cache-Control', 'private, no-cache, max-age=0, must-revalidate');
+      res.headers.set('CDN-Cache-Control', 'no-store');
+      res.headers.set('Surrogate-Control', 'no-store');
       return res;
     }
   }
@@ -263,16 +267,36 @@ function gateway(request: NextRequest) {
       'max-age=86400, stale-while-revalidate=604800',
     );
   } else {
-    // Public HTML (+ sitemap.xml / robots.txt): CDN caches 5 min and serves
-    // stale while revalidating; browsers always revalidate (max-age=0).
-    response.headers.set(
-      'Cache-Control',
-      'public, max-age=0, must-revalidate, s-maxage=300, stale-while-revalidate=86400',
-    );
-    response.headers.set(
-      'Surrogate-Control',
-      'max-age=300, stale-while-revalidate=86400',
-    );
+    // ── OWNER RULING 2026-11-26: an admin edit must show up everywhere ────
+    // "what ever the changes i will make on admin pannel it as to sink all
+    // over at once it should not change."
+    //
+    // This branch used to answer `public, max-age=0, must-revalidate,
+    // s-maxage=300, stale-while-revalidate=86400` plus a `Surrogate-Control`
+    // of the same. That is a policy for a static marketing site. On a
+    // catalogue it produces exactly the owner's complaint: the browser that
+    // made the edit gets a `no-store` response (it carries auth_token, see
+    // above) and looks correct, while every OTHER device can be handed a
+    // five-minute-old copy from any shared cache — or, with
+    // stale-while-revalidate, up to a DAY-old copy — and which copy arrives
+    // depends on which edge or proxy happened to answer. A product appears on
+    // the phone and not on the laptop, then the reverse, with no edit in
+    // between.
+    //
+    // HTML is server-rendered on demand here (the catalogue pages are all
+    // force-dynamic), so there is nothing to gain from share-caching it and
+    // everything to lose.
+
+    //   private            → never a shared cache (CDN, proxy, carrier)
+    //   no-cache           → the browser may store it, but must revalidate
+    //                        before every reuse, so back/forward cannot pin
+    //                        a pre-edit page
+    //   CDN-Cache-Control  → Cloudflare / Next / Vercel honour this over
+    //                        Cache-Control; a second, louder "do not"
+    //   Surrogate-Control  → Fastly / Akamai; same intent
+    response.headers.set('Cache-Control', 'private, no-cache, max-age=0, must-revalidate');
+    response.headers.set('CDN-Cache-Control', 'no-store');
+    response.headers.set('Surrogate-Control', 'no-store');
   }
   return response;
 }

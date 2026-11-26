@@ -4,6 +4,7 @@ import path from 'path';
 import getDb from '@/lib/db';
 import { ensureDbReady } from '@/lib/init';
 import { checkImageIntegrity } from '@/lib/image-integrity';
+import { contentSnapshot, type ContentSnapshot } from '@/lib/content-revision';
 
 /**
  * Which build is THIS device actually talking to? (owner report, 2026-11-26)
@@ -72,6 +73,10 @@ export async function GET() {
 
   let products = 0;
   let images: { ok: boolean; checked: number; missingCount: number } = { ok: false, checked: 0, missingCount: 0 };
+  // What THIS server's database actually contains, hashed. Two devices that
+  // disagree here are talking to two stores — no amount of cache-busting will
+  // ever reconcile them, and the edit is landing in only one file.
+  let content: ContentSnapshot | null = null;
   try {
     const db = getDb();
     const rows = db
@@ -80,6 +85,7 @@ export async function GET() {
     products = rows.length;
     const report = checkImageIntegrity(rows);
     images = { ok: report.ok, checked: report.checked, missingCount: report.missing.length };
+    content = contentSnapshot(db);
   } catch {
     // A database that cannot be read is itself the answer — report it below.
   }
@@ -99,6 +105,16 @@ export async function GET() {
       // deploy never carried public/images. (233 MB of category art lives in
       // that tree — a deploy pipeline with an upload cap drops it silently.)
       productImageFiles: countProductImageFiles(),
+      // The catalogue as this process sees it. Same on two devices → one store,
+      // one truth (any remaining difference is a page they have not reloaded).
+      // Different → two databases: the admin wrote to one of them.
+      content,
+      // Which process answered. A rolling deploy puts two of these behind one
+      // hostname for a few minutes; the pid/start pair makes that visible.
+      instance: {
+        startedAt: new Date(Math.round(Date.now() - process.uptime() * 1000)).toISOString(),
+        pid: process.pid,
+      },
       serverTime: new Date().toISOString(),
     },
     { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate', Pragma: 'no-cache' } },
