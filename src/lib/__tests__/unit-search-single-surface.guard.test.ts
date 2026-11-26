@@ -1,0 +1,73 @@
+import fs from 'fs';
+import path from 'path';
+import { execSync } from 'child_process';
+
+// OWNER RULING (2026-11-26): "i want only one search box that is only on
+// header's search bar that's it."
+//
+// History: /search had its own form (a second box), and the ⌘K palette was a
+// third (its own input). Both are gone. The header bar — one markup path,
+// rendered once for desktop and once for mobile, never both visible — is the
+// only search box in the storefront.
+//
+// These are source-level guarantees: the property is structural ("no other file
+// may define a search input"), which is exactly what a file scan can prove.
+
+const read = (p: string) => fs.readFileSync(path.join(process.cwd(), p), 'utf8');
+
+describe('one search box, and it is the header bar', () => {
+  it('the /search page renders no input of its own', () => {
+    const page = read('src/app/(public)/search/SearchClient.tsx');
+    expect(page).not.toMatch(/<input/);
+    expect(page).not.toMatch(/<select/);
+    expect(page).not.toMatch(/type="search"/);
+    expect(page).not.toMatch(/autoFocus/);
+  });
+
+  it('the /search page is driven by the URL the header submits', () => {
+    const page = read('src/app/(public)/search/SearchClient.tsx');
+    expect(page).toContain("searchParams.get('q')");
+    expect(page).toContain("searchParams.get('dept')");
+  });
+
+  it('the ⌘K palette no longer exists', () => {
+    expect(fs.existsSync(path.join(process.cwd(), 'src/components/public/SearchOverlay.tsx'))).toBe(false);
+    const header = read('src/components/public/Header.tsx');
+    expect(header).not.toContain('SearchOverlay');
+    expect(header).not.toContain('searchOpen');
+  });
+
+  it('no storefront file other than the header declares a search input', () => {
+    const files = execSync(
+      `grep -rl 'type="search"' src/components/public "src/app/(public)" || true`,
+      { cwd: process.cwd() },
+    )
+      .toString()
+      .trim()
+      .split('\n')
+      .filter(Boolean)
+      // The admin panel is a separate surface, behind the login.
+      .filter((f) => !f.startsWith('src/app/admin/'))
+      // ONE deliberate exception, and it is not a search: the catalogue facet
+      // panel on /products filters the grid already on screen by name (it writes
+      // ?search= alongside sort/brand/price). It never searches the site and it
+      // is not reachable as a search entry point. Named here so it cannot grow
+      // into a second search box unnoticed.
+      .filter((f) => f !== 'src/app/(public)/products/ProductsControls.tsx');
+
+    expect(files).toEqual(['src/components/public/Header.tsx']);
+  });
+
+  it('⌘K moves the cursor into that box instead of opening anything', () => {
+    const header = read('src/components/public/Header.tsx');
+    const block = header.slice(header.indexOf('⌘K / Ctrl+K'));
+    expect(block).toContain('focusHeaderSearch()');
+    expect(block).not.toContain('setSearchOpen');
+  });
+
+  it('the shortcut targets whichever of the two renderings is displayed', () => {
+    const header = read('src/components/public/Header.tsx');
+    expect(header).toContain("['hdr-q', 'mob-q']");
+    expect(header).toContain('offsetParent !== null');
+  });
+});

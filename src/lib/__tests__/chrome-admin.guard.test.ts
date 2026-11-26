@@ -227,9 +227,13 @@ describe('JOB B: the storefront reads the chrome, with fallbacks', () => {
     expect(maps.length).toBeGreaterThanOrEqual(2);
     expect(header).not.toContain('navDepartments.filter');
 
-    const searchPage = fs.readFileSync(path.join(process.cwd(), 'src/app/(public)/search/page.tsx'), 'utf8');
-    expect(searchPage).toContain('getNavDepartments');
+    // OWNER RULING (2026-11-26): one search box, and it is the header bar, so the
+    // search scope now lives in the header's select — still the same array, still
+    // no second list. /search consumes the `dept` the header sends.
+    expect(header).toContain('name="dept"');
+    expect(header).toContain('navDepartments.map((c) => (');
     const searchClient = fs.readFileSync(path.join(process.cwd(), 'src/app/(public)/search/SearchClient.tsx'), 'utf8');
-    expect(searchClient).toContain('departments.map');
+    expect(searchClient).not.toMatch(/<select/);
+    expect(searchClient).toContain("searchParams.get('dept')");
   });
 });

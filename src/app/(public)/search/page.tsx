@@ -1,6 +1,4 @@
-import { Suspense } from 'react';
 import type { Metadata } from 'next';
-import { getNavDepartments } from '@/lib/category-promotion';
 import { canonicalMeta, ogMeta } from '@/lib/seo';
 import { SearchShell } from './SearchClient';
 
@@ -12,16 +10,12 @@ export const metadata: Metadata = {
   ...ogMeta({ path: '/search', title: 'Search — Alaya Insider', allowSiteDefault: true }),
 };
 
-// JOB A (owner, 2026-11-20): the scope lists EVERY published department,
-// resolved from the same DB read the header and footer use, so the three
-// surfaces cannot drift apart.
+// OWNER RULING (2026-11-26): one search box, and it lives in the header. This
+// page is a results view fed by the URL the header bar submits, so it no longer
+// renders a department scope of its own — that select belongs to the header,
+// which already resolves every department from getNavDepartments().
 export const dynamic = 'force-dynamic';
 
 export default function SearchPage() {
-  const departments = getNavDepartments();
-  return (
-    <Suspense fallback={<div className="container-page py-10"><div className="skeleton h-40 w-full rounded-[18px]" /></div>}>
-      <SearchShell departments={departments} />
-    </Suspense>
-  );
+  return <SearchShell />;
 }
