@@ -2,8 +2,21 @@
 
 import PaidLinkTag from './PaidLinkTag';
 import { sendClickBeacon } from '@/lib/click-beacon';
+import { isAmazonHost, safeOutboundUrl } from '@/lib/outbound-url';
 
 interface Props { product: any; compact?: boolean; }
+
+interface Destination {
+  key: 'in' | 'us';
+  href: string;
+  /** Host without `www.` — what the visitor is actually being sent to. */
+  host: string;
+  /** 'Amazon.in', 'Amazon.com', … or the retailer's own host. */
+  provider: string;
+  isAmazon: boolean;
+  countryLabel: string;
+  flag: string;
+}
 
 /**
  * Shopping destination selector.
@@ -18,14 +31,61 @@ interface Props { product: any; compact?: boolean; }
  * and live_store (which store the visitor's geo resolves to). No price data
  * is displayed anywhere in this component (TASK 5): the only pricing copy is
  * the single honest pattern mandated by the compliance runbook.
+ *
+ * AUDIT 2026-11-26 — three defects fixed here:
+ *  1. The card advertised "Amazon.in"/"India" (and the CTA "Check price on
+ *     Amazon.in") for whatever the href happened to be. The label is now read
+ *     off the resolved URL's host, so a non-Amazon destination is named as the
+ *     retailer it really is and never masquerades as Amazon.
+ *  2. An href that failed the http(s) guard rendered as a link to the current
+ *     page (href=""). A destination without a valid absolute URL is dropped and
+ *     the panel falls back to "Shopping links are temporarily unavailable"
+ *     instead of offering a button that goes nowhere.
+ *  3. `global_active` was ignored for the US card because amazon_us_url was
+ *     checked first; both stores now honour their own admin switch.
  */
 export default function DestinationSelector({ product, compact = false }: Props) {
   const p = product;
-  const indiaActive = p.india_active && (p.amazon_in_url || p.india_affiliate_url);
-  const usActive = p.amazon_us_url || (p.global_active && p.global_affiliate_url);
-  const primaryStore = p.live_store || 'in';
 
-  if (!indiaActive && !usActive) {
+  const resolve = (raw: unknown): { href: string; host: string } | null => {
+    const href = safeOutboundUrl(raw);
+    if (!href) return null;
+    try {
+      return { href, host: new URL(href).hostname.toLowerCase().replace(/^www\./, '') };
+    } catch {
+      return null;
+    }
+  };
+
+  const toDestination = (key: 'in' | 'us', raw: unknown): Destination | null => {
+    const resolved = resolve(raw);
+    if (!resolved) return null;
+    const { href, host } = resolved;
+    const amazon = isAmazonHost(host);
+    const provider = amazon ? `Amazon.${host.replace(/^amazon\./, '')}` : host;
+    const countryLabel = !amazon
+      ? 'Retailer'
+      : host === 'amazon.in' ? 'India'
+      : host === 'amazon.com' ? 'United States'
+      : 'International';
+    const flag = !amazon ? '🛍️' : host === 'amazon.in' ? '🇮🇳' : host === 'amazon.com' ? '🇺🇸' : '🌍';
+    return { key, href, host, provider, isAmazon: amazon, countryLabel, flag };
+  };
+
+  const indiaDest = p.india_active
+    ? toDestination('in', p.india_affiliate_url || p.amazon_in_url)
+    : null;
+  const usDest = p.global_active
+    ? toDestination('us', p.us_affiliate_url || p.amazon_us_url || p.global_affiliate_url)
+    : null;
+
+  const primaryStore = p.live_store === 'us' ? 'us' : 'in';
+  const ordered = (primaryStore === 'us' ? [usDest, indiaDest] : [indiaDest, usDest])
+    .filter(Boolean) as Destination[];
+  // The same href under both columns is one destination, not two choices.
+  const destinations = ordered.filter((d, i) => ordered.findIndex((o) => o.href === d.href) === i);
+
+  if (destinations.length === 0) {
     return (
       <div className="bg-gray-50 rounded-xl p-6 text-center">
         <p className="text-sm text-gray-400">Shopping links are temporarily unavailable.</p>
@@ -48,123 +108,82 @@ export default function DestinationSelector({ product, compact = false }: Props)
     }
   };
 
-  const storeLabel = primaryStore === 'us' ? 'Amazon.com' : 'Amazon.in';
-  const storeFlag = primaryStore === 'us' ? '🇺🇸' : '🇮🇳';
-
   // TASK 5 — the one honest pricing pattern. No live/reference/price-claim
   // copy anywhere in this component.
   const honestPriceNote =
-    "We don't publish prices here — Amazon's price changes constantly. Tap to see today's price and availability.";
+    "We don't publish prices here — the price changes constantly. Tap to see today's price and availability.";
   // Exact FTC/Amazon Associates disclosure sentence, adjacent to every CTA.
   const associateDisclosure = 'As an Amazon Associate I earn from qualifying purchases.';
+
+  const primary = destinations[0];
+  const secondary = destinations.slice(1);
+
+  const card = (d: Destination, isPrimary: boolean) => (
+    <a
+      key={d.key}
+      href={d.href}
+      target="_blank"
+      rel="noopener noreferrer nofollow sponsored"
+      onClick={() => handleClick(d.key === 'in' ? 'india' : 'global', d.key)}
+      className={
+        isPrimary
+          ? 'group block rounded-xl border p-5 transition-all duration-200 hover:shadow-md border-accent/15 bg-accent/[0.015] hover:border-accent/30'
+          : 'group block rounded-xl border border-gray-200 p-5 transition-all duration-200 hover:shadow-md hover:border-gray-300 bg-white'
+      }
+    >
+      <div className="flex items-start gap-3.5">
+        <div
+          className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${
+            isPrimary ? 'bg-accent/[0.04]' : 'bg-sage/[0.08]'
+          }`}
+          aria-hidden="true"
+        >
+          <span className="text-lg">{d.flag}</span>
+        </div>
+        <div className="flex-1 min-w-0">
+          <span
+            className={`text-[10px] font-semibold uppercase tracking-[0.1em] ${
+              isPrimary ? 'text-accent/35' : 'text-sage'
+            }`}
+          >
+            {d.countryLabel}
+          </span>
+          <h3 className="text-[15px] font-semibold text-accent mt-0.5 leading-snug">
+            {d.isAmazon ? `Shop on ${d.provider}` : `Shop at ${d.provider}`}
+          </h3>
+          <p className="text-[12px] text-gray-400 mt-1 leading-relaxed">{honestPriceNote}</p>
+          <div
+            className={
+              isPrimary
+                ? 'mt-3.5 inline-flex items-center gap-1.5 px-5 py-2 bg-accent text-white text-[13px] font-medium rounded-lg group-hover:bg-accent-light transition-colors'
+                : 'mt-3.5 inline-flex items-center gap-1.5 px-5 py-2 border border-accent text-accent text-[13px] font-medium rounded-lg group-hover:bg-accent group-hover:text-white transition-colors'
+            }
+          >
+            {d.isAmazon ? `Check price on ${d.provider}` : `Check price at ${d.provider}`}
+            <span className="sr-only"> (opens in a new tab)</span>
+          </div>
+          <PaidLinkTag className="mt-1.5" />
+        </div>
+      </div>
+    </a>
+  );
 
   return (
     <div className={compact ? '' : 'my-10'}>
       <div className={compact ? 'mb-4' : 'mb-6'}>
-        <h2 className={`font-semibold text-accent ${compact ? 'text-base' : 'text-[17px]'}`}>Buy on Amazon</h2>
+        <h2 className={`font-semibold text-accent ${compact ? 'text-base' : 'text-[17px]'}`}>
+          {primary.isAmazon ? 'Buy on Amazon' : 'Where to buy'}
+        </h2>
         <p className="text-[13px] text-gray-400 mt-1">
-          {primaryStore === 'us'
-            ? 'Opens the US store — Amazon.com.'
-            : 'Opens the India store — Amazon.in.'}
+          {primary.isAmazon
+            ? `Opens ${primary.provider} in a new tab — the price and availability you see there are Amazon's.`
+            : `Opens ${primary.provider} in a new tab.`}
         </p>
       </div>
 
-      <div className={`grid gap-3 ${indiaActive && usActive ? 'grid-cols-1' : 'grid-cols-1 max-w-md'}`}>
-        {/* Primary store (visitor's geo store) */}
-        {primaryStore === 'us' && usActive ? (
-          <a
-            href={p.amazon_us_url || p.global_affiliate_url}
-            target="_blank" rel="noopener noreferrer nofollow sponsored"
-            onClick={() => handleClick('global', 'us')}
-            className="group block rounded-xl border p-5 transition-all duration-200 hover:shadow-md border-accent/15 bg-accent/[0.015] hover:border-accent/30"
-          >
-            <div className="flex items-start gap-3.5">
-              <div className="w-10 h-10 rounded-full bg-accent/[0.04] flex items-center justify-center flex-shrink-0">
-                <span className="text-lg">{storeFlag}</span>
-              </div>
-              <div className="flex-1 min-w-0">
-                <span className="text-[10px] font-semibold text-accent/35 uppercase tracking-[0.1em]">United States</span>
-                <h3 className="text-[15px] font-semibold text-accent mt-0.5 leading-snug">Shop on Amazon.com</h3>
-                <p className="text-[12px] text-gray-400 mt-1 leading-relaxed">{honestPriceNote}</p>
-                <div className="mt-3.5 inline-flex items-center gap-1.5 px-5 py-2 bg-accent text-white text-[13px] font-medium rounded-lg group-hover:bg-accent-light transition-colors">
-                  Check price on Amazon.com
-                </div>
-                <PaidLinkTag className="mt-1.5" />
-              </div>
-            </div>
-          </a>
-        ) : indiaActive ? (
-          <a
-            href={p.amazon_in_url || p.india_affiliate_url}
-            target="_blank" rel="noopener noreferrer nofollow sponsored"
-            onClick={() => handleClick('india', 'in')}
-            className="group block rounded-xl border p-5 transition-all duration-200 hover:shadow-md border-accent/15 bg-accent/[0.015] hover:border-accent/30"
-          >
-            <div className="flex items-start gap-3.5">
-              <div className="w-10 h-10 rounded-full bg-accent/[0.04] flex items-center justify-center flex-shrink-0">
-                <span className="text-lg">🇮🇳</span>
-              </div>
-              <div className="flex-1 min-w-0">
-                <span className="text-[10px] font-semibold text-accent/35 uppercase tracking-[0.1em]">India</span>
-                <h3 className="text-[15px] font-semibold text-accent mt-0.5 leading-snug">Shop on Amazon.in</h3>
-                <p className="text-[12px] text-gray-400 mt-1 leading-relaxed">{honestPriceNote}</p>
-                <div className="mt-3.5 inline-flex items-center gap-1.5 px-5 py-2 bg-accent text-white text-[13px] font-medium rounded-lg group-hover:bg-accent-light transition-colors">
-                  Check price on Amazon.in
-                </div>
-                <PaidLinkTag className="mt-1.5" />
-              </div>
-            </div>
-          </a>
-        ) : null}
-
-        {/* Secondary store */}
-        {primaryStore === 'in' && usActive && (
-          <a
-            href={p.amazon_us_url || p.global_affiliate_url}
-            target="_blank" rel="noopener noreferrer nofollow sponsored"
-            onClick={() => handleClick('global', 'us')}
-            className="group block rounded-xl border border-gray-200 p-5 transition-all duration-200 hover:shadow-md hover:border-gray-300 bg-white"
-          >
-            <div className="flex items-start gap-3.5">
-              <div className="w-10 h-10 rounded-full bg-sage/[0.08] flex items-center justify-center flex-shrink-0">
-                <span className="text-lg">🇺🇸</span>
-              </div>
-              <div className="flex-1 min-w-0">
-                <span className="text-[10px] font-semibold text-sage uppercase tracking-[0.1em]">United States</span>
-                <h3 className="text-[15px] font-semibold text-accent mt-0.5 leading-snug">Shop on Amazon.com</h3>
-                <p className="text-[12px] text-gray-400 mt-1 leading-relaxed">{honestPriceNote}</p>
-                <div className="mt-3.5 inline-flex items-center gap-1.5 px-5 py-2 border border-accent text-accent text-[13px] font-medium rounded-lg group-hover:bg-accent group-hover:text-white transition-colors">
-                  Check price on Amazon.com
-                </div>
-                <PaidLinkTag className="mt-1.5" />
-              </div>
-            </div>
-          </a>
-        )}
-
-        {primaryStore === 'us' && indiaActive && (
-          <a
-            href={p.amazon_in_url || p.india_affiliate_url}
-            target="_blank" rel="noopener noreferrer nofollow sponsored"
-            onClick={() => handleClick('india', 'in')}
-            className="group block rounded-xl border border-gray-200 p-5 transition-all duration-200 hover:shadow-md hover:border-gray-300 bg-white"
-          >
-            <div className="flex items-start gap-3.5">
-              <div className="w-10 h-10 rounded-full bg-sage/[0.08] flex items-center justify-center flex-shrink-0">
-                <span className="text-lg">🇮🇳</span>
-              </div>
-              <div className="flex-1 min-w-0">
-                <span className="text-[10px] font-semibold text-sage uppercase tracking-[0.1em]">India</span>
-                <h3 className="text-[15px] font-semibold text-accent mt-0.5 leading-snug">Shop on Amazon.in</h3>
-                <p className="text-[12px] text-gray-400 mt-1 leading-relaxed">{honestPriceNote}</p>
-                <div className="mt-3.5 inline-flex items-center gap-1.5 px-5 py-2 border border-accent text-accent text-[13px] font-medium rounded-lg group-hover:bg-accent group-hover:text-white transition-colors">
-                  Check price on Amazon.in
-                </div>
-                <PaidLinkTag className="mt-1.5" />
-              </div>
-            </div>
-          </a>
-        )}
+      <div className={`grid gap-3 ${secondary.length > 0 ? 'grid-cols-1' : 'grid-cols-1 max-w-md'}`}>
+        {card(primary, true)}
+        {secondary.map((d) => card(d, false))}
       </div>
 
       <p className="text-[14px] text-gray-400 mt-4">{honestPriceNote}</p>
@@ -174,4 +193,4 @@ export default function DestinationSelector({ product, compact = false }: Props)
       <p className="text-[14px] font-medium text-gray-600 mt-1">{associateDisclosure}</p>
     </div>
   );
-}
+}

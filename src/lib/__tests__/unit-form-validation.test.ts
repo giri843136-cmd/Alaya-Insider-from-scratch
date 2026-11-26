@@ -127,8 +127,26 @@ describe('validateContact', () => {
     if (!r.ok) expect(r.error).toBe('Please tell us how we can help');
   });
 
-  it('caps a very long message instead of storing it whole', () => {
+  /**
+   * REPLACED 2026-11-26 by the Part 9 audit. The old expectation here —
+   * ok:true with the message silently sliced to MESSAGE_MAX_LENGTH — pinned the
+   * defect rather than the contract: a 9,000-character message was accepted,
+   * cut to 5,000 and answered with "Thank you for your message", so the sender
+   * never learned that most of what they wrote was discarded. The contract is
+   * now refuse-and-say-so; the cap itself is unchanged.
+   */
+  it('refuses a very long message and states the limit instead of truncating it', () => {
     const r = validateContact({ email: 'sam@example.com', message: 'x'.repeat(9000) });
+    expect(r.ok).toBe(false);
+    if (!r.ok) {
+      expect(r.status).toBe(400);
+      expect(r.error).toMatch(/too long/i);
+      expect(r.error).toContain('5,000');
+    }
+  });
+
+  it('still stores a message exactly at the cap, whole', () => {
+    const r = validateContact({ email: 'sam@example.com', message: 'x'.repeat(MESSAGE_MAX_LENGTH) });
     expect(r.ok).toBe(true);
     if (r.ok) expect(r.value.message.length).toBe(MESSAGE_MAX_LENGTH);
   });

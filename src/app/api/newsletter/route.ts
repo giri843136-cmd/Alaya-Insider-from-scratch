@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   ensureDbReady();
   const rl = rateLimit(`newsletter:${getClientIP(req)}`, 5, 60000);
-  if (!rl.allowed) return NextResponse.json({ error: "Too many requests. Please try again later." }, { status: 429 });
+  if (!rl.allowed) return NextResponse.json({ error: "Too many requests. Please try again later." }, { status: 429, headers: { 'Retry-After': '60' } });
 
   // A malformed body is the client's problem (400), never a 500.
   const parsed = await readJsonBody(req);

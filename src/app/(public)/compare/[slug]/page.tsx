@@ -10,6 +10,8 @@ import PaidLinkTag from '@/components/public/PaidLinkTag';
 import CtaLink from '@/components/public/CtaLink';
 import { enrichProductsWithLivePrice } from '@/lib/amazon-price';
 import { resolveVisitorStore } from '@/lib/geo';
+import { safeOutboundUrl } from '@/lib/outbound-url';
+import { parseIdList, parseStringList } from '@/lib/json-lists';
 
 // Geo-aware rendering (visitor store) requires per-request evaluation.
 export const dynamic = 'force-dynamic';
@@ -25,7 +27,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   // dead/draft members never supply the share image).
   let cmpImage: string | null = null;
   try {
-    const ids: string[] = JSON.parse(comparison.product_ids || '[]');
+    const ids = parseIdList(comparison.product_ids, MAX_COMPARISON_PRODUCTS);
     for (const id of ids) {
       const row = getDb()
         .prepare("SELECT primary_image FROM products WHERE id = ? AND status = 'published' AND deleted_at IS NULL")
@@ -48,7 +50,13 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 // Direct Amazon anchor (never routed through /go/ —
 // affiliate URLs stay direct, tagged and uncloaked).
-const ctaUrl = (p: any) => p.amazon_url || p.india_affiliate_url || '';
+// AUDIT 2026-11-26: the destination is whichever link survives the http(s)
+// guard — an empty or non-http value must never reach an anchor, where href=""
+// silently reloads the current page and looks like a working buy button.
+const MAX_COMPARISON_PRODUCTS = 8;
+
+const ctaUrl = (p: any) =>
+  safeOutboundUrl(p.amazon_url) || safeOutboundUrl(p.india_affiliate_url) || '';
 
 export default async function ComparisonPage({ params }: { params: Promise<{ slug: string }> }) {
   ensureDbReady();
@@ -58,7 +66,7 @@ export default async function ComparisonPage({ params }: { params: Promise<{ slu
   const comparison = db.prepare('SELECT * FROM comparisons WHERE slug = ?').get(slug) as any;
   if (!comparison) notFound();
 
-  const productIds = JSON.parse(comparison.product_ids || '[]');
+  const productIds = parseIdList(comparison.product_ids, MAX_COMPARISON_PRODUCTS);
   // P8 (owner ruling: sitemap mirrors the pages): only LIVE members render —
   // published and not soft-deleted. Without this filter a comparison kept
   // 200-ing while rendering dead catalogue rows (the P0 class on a public
@@ -71,9 +79,9 @@ export default async function ComparisonPage({ params }: { params: Promise<{ slu
           AND p.status = 'published' AND p.deleted_at IS NULL
       `).all(...productIds).map((p: any) => ({
         ...p,
-        pros: JSON.parse(p.pros || '[]'),
-        cons: JSON.parse(p.cons || '[]'),
-        benefits: JSON.parse(p.benefits || '[]'),
+        pros: parseStringList(p.pros),
+        cons: parseStringList(p.cons),
+        benefits: parseStringList(p.benefits),
       }))
     : [];
 
@@ -110,7 +118,7 @@ export default async function ComparisonPage({ params }: { params: Promise<{ slu
                   {/* P8 (archive-render guard finding): the comparison's own query returns
                       these products — their names must server-render as detail links, or a
                       crawler on the comparison page has no in-site path to the catalogue. */}
-                  <Link href={`/product/${p.slug}`} className="hover:underline">{p.name}</Link>
+                  <Link href={`/product/${p.slug}`} className="break-words hover:underline">{p.name}</Link>
                 </h3>
                 {p.best_for && <p className="mt-3 text-[12.5px] leading-relaxed text-ink-muted"><strong>Best for:</strong> {p.best_for}</p>}
                 {p.pros[0] && <p className="mt-2 text-[12.5px] text-forest">+ {p.pros[0]}</p>}
@@ -135,7 +143,7 @@ export default async function ComparisonPage({ params }: { params: Promise<{ slu
                   <th className="w-40 p-4 text-left font-semibold text-ink-muted">Feature</th>
                   {products.map((p: any) => (
                     <th key={p.id} className="p-4 text-left font-semibold text-[#0f1111]">
-                      <Link href={`/product/${p.slug}`} className="hover:underline">{p.name}</Link>
+                      <Link href={`/product/${p.slug}`} className="break-words hover:underline">{p.name}</Link>
                     </th>
                   ))}
                 </tr>

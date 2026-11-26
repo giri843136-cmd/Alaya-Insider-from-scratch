@@ -112,7 +112,7 @@ export default function ProductCard({ product, index = 0 }: Props) {
         </div>
 
         <h3 className="text-[13.5px] leading-snug text-[#0f1111]">
-          <Link href={href} className="line-clamp-2 transition-colors duration-300 group-hover:text-plum">{p.name}</Link>
+          <Link href={href} className="line-clamp-2 break-words transition-colors duration-300 group-hover:text-plum">{p.name}</Link>
         </h3>
 
         <div className="mt-auto flex items-end justify-between gap-3 pt-3">

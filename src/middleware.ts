@@ -232,6 +232,21 @@ function gateway(request: NextRequest) {
     return res;
   }
 
+  // ── 410 TOMBSTONE surface: never cacheable (audit 2026-11-26) ───────────
+  // `/product/<slug>/gone` answers 410 and sets `Cache-Control: no-store`
+  // itself ("a tombstone page must never be served stale from a cache"), but
+  // the anonymous branch below overwrote that header with s-maxage=300 +
+  // stale-while-revalidate=86400. Measured on the running build: the route's
+  // own intent lost to the middleware. A Gone is permanent by design here, so
+  // a day of stale-while-revalidate is exactly what must not happen.
+  if (/^\/product\/[^/]+\/gone\/?$/.test(pathname)) {
+    const res = NextResponse.next();
+    res.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate');
+    res.headers.set('Pragma', 'no-cache');
+    res.headers.set('Surrogate-Control', 'no-store');
+    return res;
+  }
+
   // ── TASK 11: anonymous public traffic becomes CDN-cacheable ───────────
   // Deliberately NO `Vary` on cookies (must-not-vary-on-cookie): the cached
   // object is the anonymous render, identical for every visitor.

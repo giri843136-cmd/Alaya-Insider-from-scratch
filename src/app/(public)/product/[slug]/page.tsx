@@ -9,6 +9,7 @@ import Breadcrumbs from '@/components/public/Breadcrumbs';
 import ProductGallery from '@/components/public/ProductGallery';
 import ProductCard from '@/components/public/ProductCard';
 import MobileBuyBar from '@/components/public/MobileBuyBar';
+import { withSafeAffiliateUrls } from '@/lib/outbound-url';
 import NewsletterBox from '@/components/public/NewsletterBox';
 import ProductCTA from './ProductCTA';
 import PaidLinkTag from '@/components/public/PaidLinkTag';
@@ -65,7 +66,11 @@ async function getProduct(slug: string) {
   return {
     geo,
     product: {
-      ...product,
+      // AUDIT 2026-11-26: a stored `javascript:` affiliate link reached the buy
+      // panel and the flight payload. Only http(s) destinations survive here, so
+      // no consumer can ever render a non-http href and the unsafe string never
+      // ships to the browser.
+      ...withSafeAffiliateUrls(product),
       benefits: safeParse(product.benefits),
       pros: safeParse(product.pros),
       cons: safeParse(product.cons),
@@ -184,6 +189,9 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           <ProductGallery
             images={galleryImages}
             alt={product.image_alt || product.name}
+            fallbackName={product.name}
+            fallbackCategory={product.category_name ?? null}
+            fallbackSeed={product.india_asin ?? product.slug}
             badge={
               product.is_editors_pick ? (
                 <span className="absolute left-4 top-4 rounded-full bg-white/90 px-3 py-1.5 text-[9.5px] font-semibold uppercase tracking-[0.12em] text-accent backdrop-blur">Editor&apos;s Pick</span>
@@ -214,7 +222,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               on the storefront still wearing the commerce sans, and on a page
               whose job is editorial recommendation that read as a listing
               rather than a choice. Size, weight and colour are unchanged. */}
-          <h1 className="mt-2 font-display text-[clamp(1.55rem,1.15vw+1.2rem,2.15rem)] leading-[1.1] tracking-[-0.02em] text-[#0f1111]">{product.name}</h1>
+          <h1 className="mt-2 break-words font-display text-[clamp(1.55rem,1.15vw+1.2rem,2.15rem)] leading-[1.1] tracking-[-0.02em] text-[#0f1111]">{product.name}</h1>
 
           {!isAvailable && (
             <div className="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-4">

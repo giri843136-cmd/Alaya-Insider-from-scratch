@@ -22,6 +22,7 @@ export const metadata = { ...canonicalMeta('/'), ...ogMeta({ path: '/', title: '
 import { enrichProductsWithLivePrice } from '@/lib/amazon-price';
 import { resolveVisitorStore } from '@/lib/geo';
 import { breadcrumbNode, getSiteIdentity, jsonLdGraph, safeJsonLd, webPageNode } from '@/lib/structured-data';
+import { parseContentObject } from '@/lib/json-lists';
 
 // Slot law (owner, 2026-11-23): a department's pictures live in the BANNER
 // slot — departments have no tile/card art. The opening band is a banner band
@@ -43,7 +44,9 @@ async function getHomeData() {
   const db = getDb();
   const sections = db.prepare('SELECT * FROM homepage_sections ORDER BY sort_order').all() as any[];
   const sMap: Record<string, any> = {};
-  sections.forEach(s => { sMap[s.section_key] = { ...s, content: JSON.parse(s.content || '{}') }; });
+  // AUDIT 2026-11-26: one malformed homepage_sections.content row used to
+  // blank the whole storefront with a 500; an unreadable section is now empty.
+  sections.forEach(s => { sMap[s.section_key] = { ...s, content: parseContentObject(s.content) }; });
 
   // UNIT AC2 (owner ruling, 2026-09-28): is_featured is ORDERING-ONLY on this
   // surface. Admission = every parentless main (the predicate-qualified set);

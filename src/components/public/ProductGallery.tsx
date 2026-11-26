@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import ProductPlaceholder from './ProductPlaceholder';
 
 /**
  * The PDP media block, 2026 editorial pass: one large frame, a numbered thumb
@@ -18,10 +19,20 @@ export default function ProductGallery({
   images,
   alt,
   badge,
+  fallbackName = '',
+  fallbackCategory = null,
+  fallbackSeed = null,
 }: {
   images: string[];
   alt: string;
   badge?: React.ReactNode;
+  /** AUDIT 2026-11-26: a product with no photograph used to render an empty grey
+   *  frame with a decorative icon — no image, no name, nothing a shopper or a
+   *  screen reader could use. The PDP now shows the same generated artwork the
+   *  cards show (original work, never an Amazon asset), with its own aria-label. */
+  fallbackName?: string;
+  fallbackCategory?: string | null;
+  fallbackSeed?: string | null;
 }) {
   // Main caps the rail at six; the counter speaks about the same list.
   const list = images.filter(Boolean).slice(0, 6);
@@ -151,10 +162,13 @@ export default function ProductGallery({
             )}
           </div>
         ) : (
-          <div className="flex min-h-[300px] w-full items-center justify-center text-line-strong sm:min-h-[420px]">
-            <svg className="h-20 w-20" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-            </svg>
+          <div className="aspect-square w-full sm:aspect-[4/3]">
+            <ProductPlaceholder
+              name={fallbackName || alt}
+              category={fallbackCategory}
+              seed={fallbackSeed || fallbackName || alt}
+              className="h-full w-full"
+            />
           </div>
         )}
         {badge}
