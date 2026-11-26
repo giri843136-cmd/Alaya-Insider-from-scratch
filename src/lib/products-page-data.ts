@@ -124,15 +124,20 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
 
   let whereState = composeWhere(likeText);
 
-  let orderBy = 'ORDER BY p.created_at DESC';
+  // Every ordering ends with p.id. Without a tiebreaker the database may return
+  // ties in any order it likes — SQLite happened to use insertion order, Postgres
+  // does not — so a catalogue seeded in one transaction could list its products
+  // differently on every request. This is a tiebreaker, not a new sort: the
+  // primary key only decides between rows the chosen sort cannot separate.
+  let orderBy = 'ORDER BY p.created_at DESC, p.id ASC';
   switch (sort) {
-    case 'price_asc': orderBy = 'ORDER BY p.current_price ASC'; break;
-    case 'price_desc': orderBy = 'ORDER BY p.current_price DESC'; break;
-    case 'rating': orderBy = 'ORDER BY p.rating DESC'; break;
-    case 'popular': orderBy = 'ORDER BY p.click_count DESC'; break;
-    case 'featured': orderBy = 'ORDER BY p.is_featured DESC, p.created_at DESC'; break;
-    case 'name_asc': orderBy = 'ORDER BY p.name ASC'; break;
-    case 'oldest': orderBy = 'ORDER BY p.created_at ASC'; break;
+    case 'price_asc': orderBy = 'ORDER BY p.current_price ASC, p.id ASC'; break;
+    case 'price_desc': orderBy = 'ORDER BY p.current_price DESC, p.id ASC'; break;
+    case 'rating': orderBy = 'ORDER BY p.rating DESC, p.id ASC'; break;
+    case 'popular': orderBy = 'ORDER BY p.click_count DESC, p.id ASC'; break;
+    case 'featured': orderBy = 'ORDER BY p.is_featured DESC, p.created_at DESC, p.id ASC'; break;
+    case 'name_asc': orderBy = 'ORDER BY p.name ASC, p.id ASC'; break;
+    case 'oldest': orderBy = 'ORDER BY p.created_at ASC, p.id ASC'; break;
   }
 
   const runCount = (state: { sql: string; params: any[] }) =>

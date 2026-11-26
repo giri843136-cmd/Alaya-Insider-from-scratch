@@ -42,7 +42,7 @@ export const dynamic = 'force-dynamic';
 async function getHomeData() {
   ensureDbReady();
   const db = getDb();
-  const sections = db.prepare('SELECT * FROM homepage_sections ORDER BY sort_order').all() as any[];
+  const sections = db.prepare('SELECT * FROM homepage_sections ORDER BY sort_order, id').all() as any[];
   const sMap: Record<string, any> = {};
   // AUDIT 2026-11-26: one malformed homepage_sections.content row used to
   // blank the whole storefront with a 500; an unreadable section is now empty.
@@ -67,7 +67,7 @@ async function getHomeData() {
   // remains THE visibility rule for populated tiles — display is ADDED
   // beside the predicate, never a second one: an empty main's tile is a
   // empty-state fact (state marker + muted name), never inventory.
-  const allCats = db.prepare(`SELECT c.id, c.name, c.slug, c.description, c.image, c.banner_image, c.parent_id, c.is_featured, c.sort_order FROM categories c ORDER BY c.sort_order`).all() as any[];
+  const allCats = db.prepare(`SELECT c.id, c.name, c.slug, c.description, c.image, c.banner_image, c.parent_id, c.is_featured, c.sort_order FROM categories c ORDER BY c.sort_order, c.id`).all() as any[];
   // UNIT AS-1: the parked anchor is parentless storage — never a card.
   const mainCats = allCats
     .filter((c: any) => !c.parent_id && c.slug !== PARKED_ANCHOR)
@@ -113,15 +113,15 @@ async function getHomeData() {
   // order — the flag reorders within the predicate-qualified set — then the
   // empties in natural order). Children ride their main's tile per AI.
   const featuredCats = [...populatedCats, ...emptyCats];
-  const trending = db.prepare(`SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id WHERE p.is_trending = 1 AND p.status = 'published' AND p.deleted_at IS NULL ORDER BY p.created_at DESC LIMIT 8`).all();
-  const editorsPicks = db.prepare(`SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id WHERE p.is_editors_pick = 1 AND p.status = 'published' AND p.deleted_at IS NULL ORDER BY p.created_at DESC LIMIT 4`).all();
-  const popular = db.prepare(`SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id WHERE p.status = 'published' AND p.deleted_at IS NULL ORDER BY p.click_count DESC LIMIT 1`).all();
-  const articles = db.prepare(`SELECT a.*, ac.name as category_name, u.first_name || ' ' || u.last_name as author_name FROM articles a LEFT JOIN article_categories ac ON a.category_id = ac.id LEFT JOIN users u ON a.author_id = u.id WHERE a.status = 'published' AND a.deleted_at IS NULL ORDER BY a.published_at DESC LIMIT 3`).all();
+  const trending = db.prepare(`SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id WHERE p.is_trending = 1 AND p.status = 'published' AND p.deleted_at IS NULL ORDER BY p.created_at DESC, p.id ASC LIMIT 8`).all();
+  const editorsPicks = db.prepare(`SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id WHERE p.is_editors_pick = 1 AND p.status = 'published' AND p.deleted_at IS NULL ORDER BY p.created_at DESC, p.id ASC LIMIT 4`).all();
+  const popular = db.prepare(`SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id WHERE p.status = 'published' AND p.deleted_at IS NULL ORDER BY p.click_count DESC, p.id ASC LIMIT 1`).all();
+  const articles = db.prepare(`SELECT a.*, ac.name as category_name, u.first_name || ' ' || u.last_name as author_name FROM articles a LEFT JOIN article_categories ac ON a.category_id = ac.id LEFT JOIN users u ON a.author_id = u.id WHERE a.status = 'published' AND a.deleted_at IS NULL ORDER BY a.published_at DESC, a.id ASC LIMIT 3`).all();
   const collections = db.prepare(`SELECT c.*, (SELECT COUNT(*) FROM collection_products cp WHERE cp.collection_id = c.id) as product_count,
     (SELECT p.primary_image FROM collection_products cp JOIN products p ON p.id = cp.product_id
       WHERE cp.collection_id = c.id AND p.status = 'published' AND p.deleted_at IS NULL
       ORDER BY cp.sort_order LIMIT 1) as cover_fallback
-    FROM collections c WHERE c.is_active = 1 ORDER BY c.sort_order LIMIT 3`).all();
+    FROM collections c WHERE c.is_active = 1 ORDER BY c.sort_order, c.id LIMIT 3`).all();
   const disclosure = (db.prepare("SELECT value FROM site_settings WHERE key = 'affiliate_disclosure'").get() as any)?.value || '';
 
   // Hero slides + settings (single query for settings)

@@ -1,12 +1,32 @@
 import Database from 'better-sqlite3';
 import path from 'path';
 import fs from 'fs';
+import { createPgDatabase, type PgDatabase } from './pg/db-shim';
 
 const DB_PATH = process.env.DATABASE_PATH || './data/alaya.db';
+
+/**
+ * Postgres is opt-in, one environment variable at a time:
+ *
+ *   DB_BACKEND=postgres DATABASE_URL=postgres://... npm start
+ *
+ * SQLite stays the default so a fresh checkout, the test suite and the current
+ * host keep working unchanged, and so a problem in the Postgres path can be
+ * rolled back by unsetting a variable rather than reverting a commit.
+ */
+const backend = (process.env.DB_BACKEND || 'sqlite').toLowerCase();
+
+let pgDb: PgDatabase | null = null;
 
 let db: Database.Database;
 
 export function getDb(): Database.Database {
+  if (backend === 'postgres') {
+    if (!pgDb) pgDb = createPgDatabase();
+    // The shim reproduces the slice of the better-sqlite3 surface the codebase
+    // uses; the cast is the seam, and it is deliberately the only one.
+    return pgDb as unknown as Database.Database;
+  }
   if (!db) {
     const dbPath = path.resolve(/* turbopackIgnore: true */ process.cwd(), DB_PATH);
     // Ensure the data directory exists
