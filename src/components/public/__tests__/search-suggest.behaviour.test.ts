@@ -15,7 +15,9 @@
  *   - one character → a list, before any server round-trip completes;
  *   - m → mu → muj → muji updates the list on every keystroke;
  *   - backspace to empty closes the panel;
- *   - ArrowDown/Enter navigates to the highlighted row's real href;
+ *   - selecting a brand or category row puts its words in the box and keeps
+ *     suggesting (owner decision 2026-11-26), while a product row still opens
+ *     the product and a phrase or the visitor's own query still searches;
  *   - Enter with nothing highlighted submits the form (no preventDefault);
  *   - Escape closes without submitting;
  *   - a slow answer to an older query can never overwrite a newer one;
@@ -196,7 +198,27 @@ describe('one character is enough — in the DOM, not just the engine', () => {
 });
 
 describe('keyboard', () => {
-  it('ArrowDown then Enter navigates to the highlighted row', async () => {
+  it('ArrowDown then Enter on a category row keeps the visitor typing, not navigating', async () => {
+    // Owner decision 2026-11-26: "put it in the box as a keyword and keep
+    // suggesting". The highlighted row is the department, the box says "hom".
+    const input = await mount();
+    await act(async () => {
+      input.dispatchEvent(new Event('focus', { bubbles: true }));
+      await Promise.resolve();
+    });
+    type(input, 'hom');
+
+    key(input, 'ArrowDown');
+    expect(container.querySelector('[aria-selected="true"]')).not.toBeNull();
+    key(input, 'Enter');
+
+    expect(input.value).toBe('Home, Furniture & Kitchen');
+    expect(push).not.toHaveBeenCalled();
+    // The panel is still open, refining around the chosen words.
+    expect(container.querySelector('[role="listbox"]')).not.toBeNull();
+  });
+
+  it('selecting that row a second time runs the search', async () => {
     const input = await mount();
     await act(async () => {
       input.dispatchEvent(new Event('focus', { bubbles: true }));
@@ -205,11 +227,53 @@ describe('keyboard', () => {
     type(input, 'muji');
 
     key(input, 'ArrowDown');
-    expect(container.querySelector('[aria-selected="true"]')).not.toBeNull();
     key(input, 'Enter');
 
-    expect(push).toHaveBeenCalledTimes(1);
-    expect(String(push.mock.calls[0][0])).toMatch(/^\/(product|brand)\//);
+    // The box already holds this word, so the only useful thing left is the
+    // search itself — never a dead click.
+    expect(String(push.mock.calls[0][0])).toMatch(/^\/search\?q=Muji/);
+  });
+
+  it('a product row still opens the product page', async () => {
+    const input = await mount();
+    await act(async () => {
+      input.dispatchEvent(new Event('focus', { bubbles: true }));
+      await Promise.resolve();
+    });
+    type(input, 'muji aroma');
+
+    const productRow = Array.from(container.querySelectorAll('[role="option"]')).find((el) =>
+      (el.textContent || '').includes('Muji Aroma Diffuser'),
+    ) as HTMLElement;
+    expect(productRow).toBeTruthy();
+    await act(async () => {
+      productRow.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      await Promise.resolve();
+    });
+
+    expect(String(push.mock.calls[0][0])).toBe('/product/muji-aroma-diffuser');
+  });
+
+  it('clicking a category row fills the box and keeps the list up', async () => {
+    const input = await mount();
+    await act(async () => {
+      input.dispatchEvent(new Event('focus', { bubbles: true }));
+      await Promise.resolve();
+    });
+    type(input, 'hom');
+
+    const category = Array.from(container.querySelectorAll('[role="option"]')).find((el) =>
+      (el.textContent || '').includes('Home, Furniture & Kitchen'),
+    ) as HTMLElement;
+    expect(category).toBeTruthy();
+    await act(async () => {
+      category.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      await Promise.resolve();
+    });
+
+    expect(input.value).toBe('Home, Furniture & Kitchen');
+    expect(push).not.toHaveBeenCalled();
+    expect(container.querySelector('[role="listbox"]')).not.toBeNull();
   });
 
   it('Enter with nothing highlighted submits the form instead of hijacking it', async () => {
