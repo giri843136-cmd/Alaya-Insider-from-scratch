@@ -337,3 +337,50 @@ Postgres backend the repo already supports:
 ```
 DB_BACKEND=postgres DATABASE_URL=postgres://…   # schema: db/postgres/schema.sql
 ```
+
+---
+
+## "I import, and then I have to ask for a change" — the loop, closed
+
+Owner (2026-11-26): *"make sure i cant request you to make changes for every time when i will import products. what ever i will do on admin that should be the final everywhere same should run."*
+
+### What a CSV can now carry
+
+The import contract used to stop at `seo_description`. Every field below was
+editable in the panel and **impossible to import**, so a product had to be
+finished by hand — or by asking for a code change. All are optional columns:
+
+| Column | Format | Notes |
+|---|---|---|
+| `gallery_images` | `url1\|url2\|url3` | stored as the gallery array |
+| `thumbnail` | one URL | card image |
+| `image_alt` | text | falls back to the product name |
+| `previous_price` | number | the struck-through price |
+| `canonical_url` | absolute `http(s)` URL | a value that is not usable is **refused**, not stored |
+| `focus_keyword` | text | the SEO target |
+
+An old 26-column file still imports unchanged: absent cells keep the stored
+value on update and stay empty on create, exactly like the panel.
+
+### What an import now does
+
+An import is a catalogue write like any other. Both paths — one transaction and
+the sliced batch — invalidate the search index and the route cache, so
+autocomplete and every page see the new rows on the next request. The same is
+true of restore, bulk-restore, Amazon link fixes and category writes.
+
+### Making the panel the shipped catalogue (no script, no developer)
+
+**Products → Download snapshot** gives you the exact seed file.
+**Products → Save snapshot on server** writes `data/seed/catalogue.json` on the
+host that is serving you — the file the boot loader reads *first*, before the
+copy bundled into the build. It re-reads what it wrote and refuses to report
+success if the file does not parse.
+
+Verified end to end: save the snapshot from the panel, boot a **fresh empty
+database**, and it comes up with 21 products, 6 brands, 3 collections, 3
+articles, 2 comparisons and 40 affiliate links — `seed.lastRun.source: "disk"`.
+
+If the host wipes its filesystem on restart, the server-side save lasts until
+then; **download** the file and commit it as `data/seed/catalogue.json` instead,
+and the bundle carries it forever.
