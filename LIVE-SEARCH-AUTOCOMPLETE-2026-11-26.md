@@ -69,8 +69,10 @@ That is the whole latency story: the first list never waits for the network, and
 | `service_role` never exposed; RLS untouched | The route uses the app's existing `getDb()` (better-sqlite3, server-only). No new client, no anon/service key, no direct browser→database path | `search-index.ts` imports only types |
 | Existing motion from PR #67/#68 preserved | No animation was added and nothing was removed; the new popup has no transition, so there is nothing for `prefers-reduced-motion` to disable | diff touches only `searchField()`'s input + label |
 
-**Automated tests added: 62** (36 engine, 9 catalogue freshness, 8 live endpoint, 9 header markup/ARIA).
-**Whole suite: 158 suites / 1463 tests passing, 0 failing** (`npx jest`, 57 s). `tsc --noEmit` clean. ESLint clean on every file touched (23 pre-existing warnings elsewhere, unchanged).
+**Automated tests added: 73** — 36 engine, 11 DOM behaviour, 9 catalogue freshness, 8 live endpoint, 9 header markup/ARIA.
+**Whole suite: 159 suites / 1474 tests passing, 0 failing** (`npx jest`, 60 s). `tsc --noEmit` clean. ESLint clean on every file touched (23 pre-existing warnings elsewhere, unchanged).
+
+The DOM suite is the one that answers "does the list actually appear when I type": it mounts the real component in jsdom, dispatches real `input` and `keydown` events and scripts the network, so the following are observed rather than argued — one character paints a list (on a cold tab, when the snapshot lands; synchronously on a warm one), every keystroke rewrites it, clearing closes it, ArrowDown+Enter follows the highlighted href, Enter with no highlight is *not* intercepted, Escape closes without navigating, a late answer to an older query cannot overwrite a newer one, and a failed request keeps the last list while saying so.
 
 ### 🟡 Partial — works, but not to the standard I would sign off on
 
@@ -122,7 +124,7 @@ That is the whole latency story: the first list never waits for the network, and
 | `unit-search-single-surface.guard.test.ts`, `unit-search-a11y.guard.test.ts` | Updated to the new structure **without weakening the invariants**: still exactly one search surface, still labelled, and now also asserting the field component is mounted from nowhere but the header. |
 | `CUSTOMER-EXPERIENCE-AUDIT-2026-11-26.md` | §G corrected: PR #87 merged 2026-11-26 07:23:06Z (`f32e33c`), deployment not observed. |
 
-No dependency was added or upgraded. `package.json` and `package-lock.json` are unchanged.
+No **runtime** dependency was added or upgraded — nothing new ships to a browser, and the bundle is unaffected. One **dev-only** test dependency, `jest-environment-jsdom` (^30), was added so the component's behaviour can be exercised in a DOM instead of argued about from source.
 
 ---
 

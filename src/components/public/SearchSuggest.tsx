@@ -68,6 +68,7 @@ const TYPE_LABEL: Record<Suggestion['type'], string> = {
   category: 'Category',
   collection: 'Collection',
   article: 'Guide',
+  comparison: 'Comparison',
   phrase: 'Search',
   query: 'Search',
 };

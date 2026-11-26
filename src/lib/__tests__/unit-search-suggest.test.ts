@@ -51,6 +51,10 @@ const catalog: SuggestCatalog = {
     { title: 'The Best Kitchen Essentials for 2024', slug: 'best-kitchen-essentials-2024' },
     { title: 'Honest Review: Aesop Skincare Range', slug: 'aesop-skincare-review' },
   ],
+  comparisons: [
+    { title: 'Beoplay H95 vs Beoplay EX', slug: 'beoplay-h95-vs-beoplay-ex' },
+    { title: 'Le Creuset Dutch Oven vs Skillet', slug: 'le-creuset-dutch-oven-vs-skillet' },
+  ],
 };
 
 const types = (q: string, opts = {}) => buildSuggestions(catalog, q, opts).suggestions.map((s) => `${s.type}:${s.label}`);
@@ -114,6 +118,18 @@ describe('ranking follows the owner priority list', () => {
   it('a published article is suggested by its real title', () => {
     const rows = buildSuggestions(catalog, 'kitchen').suggestions;
     expect(rows.some((r) => r.type === 'article' && r.label.includes('Kitchen Essentials'))).toBe(true);
+  });
+
+  it('offers a published head-to-head comparison as its own type', () => {
+    const rows = buildSuggestions(catalog, 'beoplay h95 vs').suggestions;
+    expect(rows[0]).toMatchObject({ type: 'comparison', label: 'Beoplay H95 vs Beoplay EX' });
+    expect(rows[0].href).toBe('/compare/beoplay-h95-vs-beoplay-ex');
+  });
+
+  it('a comparison ranks above a plain partial match but below an article', () => {
+    const rows = buildSuggestions(catalog, 'le creuset dutch').suggestions;
+    const comparison = rows.find((r) => r.type === 'comparison');
+    expect(comparison?.score).toBe(58);
   });
 
   it('an exact substring mid-name still matches', () => {
@@ -208,9 +224,11 @@ describe('typo tolerance — the owner test list', () => {
 describe('department scoping', () => {
   it('narrows products to the chosen department', () => {
     const home = buildSuggestions(catalog, 'le', { dept: 'home-kitchen' }).suggestions;
-    expect(home.some((r) => r.label.startsWith('Le Creuset'))).toBe(true);
+    expect(home.some((r) => r.type === 'product' && r.label.startsWith('Le Creuset'))).toBe(true);
     const travel = buildSuggestions(catalog, 'le', { dept: 'travel' }).suggestions;
-    expect(travel.some((r) => r.label.startsWith('Le Creuset'))).toBe(false);
+    // Products outside the scope go; editorial pages (articles, comparisons) are
+    // not department-owned and stay, exactly as the results page treats them.
+    expect(travel.some((r) => r.type === 'product' && r.label.startsWith('Le Creuset'))).toBe(false);
     // A department nothing maps to must widen, never empty the dropdown.
     const unknown = buildSuggestions(catalog, 'le', { dept: 'not-a-department' }).suggestions;
     expect(unknown.some((r) => r.label.startsWith('Le Creuset'))).toBe(true);
@@ -248,6 +266,10 @@ describe('hrefs keep the existing routes', () => {
     ['article', 'x', '/journal/x'],
   ] as const)('%s → %s', (type, slug, expected) => {
     expect(suggestionHref(type, slug)).toBe(expected);
+  });
+
+  it('a comparison keeps the existing /compare route', () => {
+    expect(suggestionHref('comparison', 'x')).toBe('/compare/x');
   });
 
   it('a phrase searches through the existing search page', () => {

@@ -30,6 +30,7 @@ export type SuggestionType =
   | 'category'
   | 'collection'
   | 'article'
+  | 'comparison'
   | 'phrase'
   | 'query';
 
@@ -60,6 +61,8 @@ export interface SuggestCatalog {
   categories: { name: string; slug: string; parent_name?: string | null; is_department?: boolean }[];
   collections: { name: string; slug: string }[];
   articles: { title: string; slug: string }[];
+  /** Head-to-head pages (published only): "Beoplay H95 vs Beoplay EX". */
+  comparisons?: { title: string; slug: string }[];
 }
 
 export interface SuggestResult {
@@ -112,6 +115,8 @@ export function suggestionHref(type: SuggestionType, slugOrQuery: string): strin
       return `/collections/${slugOrQuery}`;
     case 'article':
       return `/journal/${slugOrQuery}`;
+    case 'comparison':
+      return `/compare/${slugOrQuery}`;
     case 'phrase':
     case 'query':
       return `/search?q=${encodeURIComponent(slugOrQuery)}`;
@@ -252,6 +257,20 @@ export function buildSuggestions(
         sublabel: 'Guide',
         href: suggestionHref('article', article.slug),
         score: title.startsWith(needle) ? 60 : 40,
+      });
+    }
+  }
+
+  // ── 8b published comparison (a head-to-head page, not an article) ────────
+  for (const comparison of catalog.comparisons ?? []) {
+    const title = fold(comparison.title);
+    if (title.startsWith(needle) || (needle.length >= 3 && containsAtWordStart(title, needle))) {
+      push({
+        type: 'comparison',
+        label: comparison.title,
+        sublabel: 'Comparison',
+        href: suggestionHref('comparison', comparison.slug),
+        score: title.startsWith(needle) ? 58 : 38,
       });
     }
   }

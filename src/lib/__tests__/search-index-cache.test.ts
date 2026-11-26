@@ -32,6 +32,7 @@ function makeDb() {
     );
     CREATE TABLE collections (id TEXT PRIMARY KEY, name TEXT, slug TEXT, is_active INTEGER, sort_order INTEGER DEFAULT 0);
     CREATE TABLE articles (id TEXT PRIMARY KEY, title TEXT, slug TEXT, status TEXT, published_at TEXT, deleted_at TEXT);
+    CREATE TABLE comparisons (id TEXT PRIMARY KEY, title TEXT, slug TEXT, status TEXT);
   `);
   db.prepare("INSERT INTO brands VALUES ('b1','Muji','muji')").run();
   db.prepare("INSERT INTO brands VALUES ('b2','Ghost','ghost')").run();
@@ -54,6 +55,8 @@ function makeDb() {
   db.prepare(
     "INSERT INTO articles VALUES ('a2','Unfinished Draft','unfinished-draft','draft',NULL,NULL)",
   ).run();
+  db.prepare("INSERT INTO comparisons VALUES ('cmp1','Beoplay H95 vs Beoplay EX','beoplay-h95-vs-beoplay-ex','published')").run();
+  db.prepare("INSERT INTO comparisons VALUES ('cmp2','Unfinished Head-to-Head','unfinished-head-to-head','draft')").run();
   return db as unknown as Parameters<typeof loadSearchCatalog>[0];
 }
 
@@ -62,6 +65,7 @@ const names = (catalog: ReturnType<typeof loadSearchCatalog>) => ({
   brands: catalog.brands.map((b) => b.name),
   collections: catalog.collections.map((c) => c.name),
   articles: catalog.articles.map((a) => a.title),
+  comparisons: (catalog.comparisons ?? []).map((c) => c.title),
 });
 
 describe('what the visitor is allowed to be offered', () => {
@@ -71,6 +75,7 @@ describe('what the visitor is allowed to be offered', () => {
     expect(view.brands).toEqual(['Muji']); // "Ghost" has no published product
     expect(view.collections).toEqual(['Quiet Mornings']);
     expect(view.articles).toEqual(['Best Kitchen Essentials']);
+    expect(view.comparisons).toEqual(['Beoplay H95 vs Beoplay EX']);
   });
 
   it('never includes a draft, a deleted row or an inactive collection', () => {
@@ -81,6 +86,7 @@ describe('what the visitor is allowed to be offered', () => {
     expect(everything).not.toContain('Unfinished Draft');
     expect(everything).not.toContain('Retired Set');
     expect(everything).not.toContain('ghost');
+    expect(everything).not.toContain('Unfinished Head-to-Head');
   });
 
   it('carries the department slug each product rolls up to', () => {
