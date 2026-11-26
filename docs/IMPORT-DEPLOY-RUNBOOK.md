@@ -1,0 +1,86 @@
+# Getting the import fixes onto the live host
+
+Everything below is already in `main` (`d3cc02f`). This is the host-side half:
+what to do on the server after pulling, in the order that stops the most common
+failures first.
+
+Owner report these fixes answer: *"its not importing"* / *"still i cant able to
+import products"*, on an Admin → Products → Import page that rendered normally
+and answered with a red error toast.
+
+---
+
+## 1. Deploy, then restart the app
+
+Pull `main` (≥ `d3cc02f`) and **restart the Node app**, not just the site.
+
+`next start` loads `.next` at boot, so a running process keeps serving the old
+build no matter what has been pulled — a restart that is skipped looks exactly
+like "the fix did nothing".
+
+## 2. Set the import memory budget (one time, hPanel)
+
+**hPanel → Advanced → Environment Variables → add `IMPORT_MEM_BUDGET_MIB`**
+
+- Value in **MiB of total process RSS**, set *below* the host's real memory
+  limit (a 512 MB container: `300`; a 1 GB container: `600`).
+- It is an environment variable, **not a file** in this app, and there is no
+  built-in default: the gate refuses to write into a database whose ceiling
+  nobody measured.
+- Without it, **every** upload — Preview included — returns HTTP 413 and Apply
+  stays locked.
+
+Verify: **Admin → System Health** shows *Product import — Ready, memory budget
+N MiB*. If it shows an amber *Blocked* tile, the variable is not reaching the
+process (check it was saved for the right environment, then restart).
+
+## 3. Import the car charger
+
+Two working routes — pick one:
+
+| Route | File | Notes |
+|---|---|---|
+| **Brand first** (better) | `product-research/import/kenhao-67w-3-port-car-charger.csv` | Admin → Brands → add `KENHAO` (slug `kenhao`) **first**. The importer refuses unknown brands by ruling (P4) and never auto-creates one. |
+| **No brand needed** | `product-research/import/kenhao-67w-3-port-car-charger-no-brand.csv` | Imports into any catalogue as-is, `brand_id` empty. Create the brand afterwards and re-import the branded file — the ASIN match attaches it without a duplicate. |
+
+Then: **Admin → Products → Import** → choose the file → **Preview (writes
+nothing)** → check it says *1 row, 1 would-create* → **Apply import**.
+
+Re-running either file is safe: the ASIN (`B0CRY1MG68`) is the stable key, so a
+second run reports *matched existing product by asin — updated in place*.
+
+## 4. If the panel answered "Unauthorized"
+
+Fixed in `d3cc02f` — the panel sends both the cookie and the token in
+`localStorage`, and the bearer token used to win outright, so a stale
+`localStorage` token 401'd every admin **write** while pages kept loading.
+
+On a host still running older code, the same-state workaround is immediate:
+**DevTools → Application → Local Storage → delete `auth_token` → reload.**
+The cookie takes over and import works.
+
+---
+
+## What "not importing" can say, and what each one means
+
+The import page now keeps a refusal on screen (persistent red panel, with a
+Copy button) instead of a four-second toast.
+
+| Message | Layer | Meaning |
+|---|---|---|
+| `Import refused: the host memory limit is unknown — IMPORT_MEM_BUDGET_MIB is not set` (413) | memory gate | step 2 above |
+| `Unknown brand "KENHAO" — create it in the admin first` | row rule (P4) | step 3, brand-first route or the no-brand file |
+| `File refused: missing required column "name"` (422) | file shape | the 49-column *reading* sheet (`…-full.csv`) is not importable — it has no `name`/`category` header. Use one of the two files in step 3. |
+| `Unauthorized` (401) | session | step 4 |
+| `Request failed (HTTP 5xx)` | server | nothing was written; check Admin → System Health, then the app log |
+
+## Verification after the deploy
+
+1. **Admin → System Health** → *Product import — Ready, memory budget N MiB*.
+2. **Admin → Import** → Preview the file → counts render, Apply unlocks.
+3. Product page loads: `/product/kenhao-67w-3-port-car-charger-dual-usb-c-and-usb-a`.
+4. System Health counts increase by one.
+
+Nothing in this flow requires the brand page, prices, ratings or images — the
+row carries our own words and the ASIN only; Amazon-owned data stays out of the
+catalogue (see `product-research/internal/verification-us.csv`).
