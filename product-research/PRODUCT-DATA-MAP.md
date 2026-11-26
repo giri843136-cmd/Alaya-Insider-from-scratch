@@ -47,17 +47,29 @@ SEO, and the affiliate destinations.
 The admin API (`/api/admin/products` and `/api/admin/products/[id]`) accepts
 `specifications` on create and update.
 
-## 4. The gaps — stated, not hidden
+## 4. Gaps — closed this round
 
-| Gap | Impact | Status |
-|---|---|---|
-| `specifications` is accepted by the API but has **no field in ProductEditor** | an admin cannot add a spec sheet from the UI; it stays empty | open |
-| `specifications`, `full_description`, `benefits` are **not importable** — the importer writes `{}`, `''`, `[]` | the product page's spec block falls back to brand / category / where-to-buy | open |
-| `primary_image` must be site-local | Amazon CDN URLs cannot be imported (by Amazon's licence, not just our rule) | by design |
-| `brand` must already exist | 66 brands still need creating before the master CSV imports | owner action |
+Every field the storefront renders can now be **set by CSV** *and* **edited in the
+admin panel**, behind the admin gate. The three that were open are closed:
 
-Nothing else in the chain is missing: every field the frontend shows, other than the
-three above, can be set by CSV and edited afterwards in the admin panel.
+| Field | CSV column | Editor | Notes |
+|---|---|---|---|
+| `specifications` | `specifications` (`Label: value\|Label: value`) | Specifications block, add/remove rows, max 20 | parsed on the first colon only; blank label or value is dropped in the browser before save |
+| `full_description` | `full_description` | Full Description textarea | stored as plain text, never injected as HTML |
+| `benefits` | `benefits` (`;` or newline separated) | Key Benefits list | importer and editor share the same shape |
+
+Remaining, and deliberately so:
+
+| Limit | Why |
+|---|---|
+| `primary_image` must be site-local | Amazon CDN images cannot be imported — Amazon's licence, not just our rule. Generated tiles ship instead. |
+| `brand` must already exist | Unknown brands are refused, never auto-created. 66 brands still need creating before the master CSV imports. |
+| `benefits` is **empty for all 86 rows** | No grounded benefit claims exist for these listings yet. A benefit is a claim; inventing one would break the no-fabrication rule. The column is there, the editor is there — the operator fills it per product. |
+| `specifications` in the master are **row-derived only** | `Brand`, pack size parsed from the product name, `Category`. No spec was guessed. Richer sheets come from the listing or the editor. |
+
+`review_basis` says, per row, exactly what the pros/cons were grounded in;
+`AUDIT-REPORT.md` carries the count (currently 1/86 grounded in the Amazon
+"Customers say" summary, the only review text reachable without an Amazon login).
 
 ## 5. Security position (unchanged, verified)
 

@@ -181,3 +181,19 @@ So the method for a department is:
 
 Cost: one page per product, roughly a minute each. Five products a turn is realistic,
 which is why departments get finished in order rather than in parallel.
+
+## Columns the admin editor also owns (29-column master)
+
+The master CSV carries `specifications`, `full_description` and `benefits` in
+addition to the original 26 columns, so a row imported from CSV arrives with the
+same fields an admin can edit afterwards in the product editor.
+
+- `specifications` — `Label: value|Label: value`. In the shipped master these are
+  derived only from facts already in the row (brand, pack size parsed from the
+  product name, category). Nothing was guessed.
+- `full_description` — composed from the row's own approved copy; no new claims.
+- `benefits` — **blank on purpose**. No grounded benefit claims exist for these
+  listings yet, and a benefit is a claim. The operator fills it in the editor.
+
+Import is non-destructive: leaving a cell empty keeps the stored value; writing an
+explicit empty value clears it.

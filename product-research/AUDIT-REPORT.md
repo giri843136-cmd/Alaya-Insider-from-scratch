@@ -39,3 +39,17 @@ All 86 products now have `primary_image` pointing at
 `/images/products/tiles/<slug>.svg` — generated artwork, unique per ASIN,
 deterministic, drawn by the site, referencing no Amazon asset. The importer accepts
 these because they are site-local paths, which is exactly what its rule requires.
+
+---
+
+## Addendum — 29-column master (editor parity)
+
+`specifications`, `full_description` and `benefits` were added to the master so a CSV
+import lands the same fields the admin editor can edit. Re-checked with the real
+parser (`src/lib/__tests__/master-csv-import.guard.test.ts`, 5 tests):
+
+- 86 rows parsed, **0 row errors**
+- every row carries a spec table and a full description
+- `benefits` blank on all 86 — no grounded benefit claims exist yet; stated, not filled
+- every `primary_image` points at generated artwork under `/images/products/tiles/`
+- no unknown column beyond the documented record-only extras
