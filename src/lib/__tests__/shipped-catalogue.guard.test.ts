@@ -67,8 +67,8 @@ describe('the snapshot that ships', () => {
   it('exists, parses, and carries the catalogue rather than a placeholder', () => {
     expect(fs.existsSync(SEED_FILE)).toBe(true);
     const seed = JSON.parse(fs.readFileSync(SEED_FILE, 'utf8'));
-    expect(seed.products).toHaveLength(20);
-    expect(seed.brands).toHaveLength(5);
+    expect(seed.products).toHaveLength(21); // 20 demo rows + the KENHAO car charger (2026-11-26)
+    expect(seed.brands).toHaveLength(6); // + KENHAO, created for that product
     expect(seed.collections.length).toBeGreaterThan(0);
     expect(seed.affiliate_links.length).toBeGreaterThan(0);
     // Every product is a published record with a slug and a name.
@@ -105,8 +105,8 @@ describe('the loader', () => {
     const report = mod.seedShippedCatalogue(db);
     expect(report.seeded).toBe(true);
     expect(report.reason).toBe('loaded');
-    expect(count('products')).toBe(20);
-    expect(count('brands')).toBe(5);
+    expect(count('products')).toBe(21);
+    expect(count('brands')).toBe(6);
     expect(count('affiliate_links')).toBe(40);
     expect(count('collection_products')).toBe(18);
   });
@@ -137,7 +137,7 @@ describe('the loader', () => {
   it('does nothing on a second boot', () => {
     const report = mod.seedShippedCatalogue(db);
     expect(report).toEqual({ seeded: false, reason: 'marker-set' });
-    expect(count('products')).toBe(20);
+    expect(count('products')).toBe(21);
   });
 
   it('does not resurrect a catalogue the owner empties', () => {
