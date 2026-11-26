@@ -479,7 +479,12 @@ export function seedHomepageSections() {
 
 export function seedSettings() {
   const db = getDb();
-  if ((db.prepare('SELECT COUNT(*) as cnt FROM site_settings').get() as any).cnt > 0) return;
+  // 2026-11-26: this used to be `if (count > 0) return`, which meant a live
+  // database that was seeded once could NEVER gain a new settings key — the six
+  // business-detail keys added today would simply never exist on production, and
+  // the Organization node would stay incomplete no matter what the owner typed.
+  // The inserts are INSERT OR IGNORE on the key, so an existing database gains
+  // the missing keys while every value the owner has edited is left untouched.
   const settings = [
     { key: 'site_name', value: 'Alaya Insider', group: 'general' },
     { key: 'site_tagline', value: 'Everyday Finds, Better Chosen.', group: 'general' },
@@ -490,12 +495,17 @@ export function seedSettings() {
     // answer "how do I reach them / where are they". Empty by default — the
     // owner fills them in Admin -> Settings and the Organization node picks
     // them up on the next request. Nothing is invented here.
+    // Owner decision 2026-11-26: publish the CITY level only — no street, no
+    // postal code, no telephone. "Alaya Insider ships to readers worldwide and
+    // operates from Bengaluru" is the claim the business makes; the exact street
+    // is no business of a crawler's. Every one of these is editable in
+    // Admin -> Settings, and only non-empty values reach the JSON-LD.
     { key: 'contact_phone', value: '', group: 'business' },
     { key: 'business_street', value: '', group: 'business' },
-    { key: 'business_city', value: '', group: 'business' },
-    { key: 'business_region', value: '', group: 'business' },
+    { key: 'business_city', value: 'Bengaluru', group: 'business' },
+    { key: 'business_region', value: 'Karnataka', group: 'business' },
     { key: 'business_postal_code', value: '', group: 'business' },
-    { key: 'business_country', value: '', group: 'business' },
+    { key: 'business_country', value: 'IN', group: 'business' },
     { key: 'affiliate_disclosure', value: 'We may earn a commission from qualifying purchases made through links on this site. This does not affect the price you pay.', group: 'affiliate' },
     { key: 'default_currency', value: 'USD', group: 'general' },
     { key: 'social_twitter', value: '', group: 'social' },

@@ -115,6 +115,48 @@ describe('1 + 2 — the business node', () => {
   });
 });
 
+describe('1 — city-level default and the migration that delivers it', () => {
+  it('a live database gains the new keys on boot without losing edited values', async () => {
+    // The trap this pins: seedSettings() used to bail out when ANY settings row
+    // existed, so a production database seeded months ago could never gain the
+    // business-detail keys — the owner would type a city into the admin panel
+    // that had no field for it. The inserts are per-key and OR IGNORE now.
+    const schema = await import('@/lib/schema');
+    const dbModule = await import('@/lib/db');
+    const db = dbModule.default() as any;
+
+    // Simulate that older database: the plus-one keys are absent, and an edited
+    // value exists that must survive.
+    db.prepare("DELETE FROM site_settings WHERE key LIKE 'business_%' OR key IN ('contact_phone','social_linkedin','social_facebook')").run();
+    db.prepare("INSERT INTO site_settings (key, value, group_name) VALUES ('site_name', 'Edited By Owner', 'general')").run();
+
+    schema.seedSettings();
+
+    const value = (key: string) => {
+      const row = db.prepare('SELECT value FROM site_settings WHERE key = ?').get(key) as { value?: string } | undefined;
+      return row?.value;
+    };
+    expect(value('business_city')).toBe('Bengaluru');
+    expect(value('business_region')).toBe('Karnataka');
+    expect(value('business_country')).toBe('IN');
+    expect(value('contact_phone')).toBe('');
+    expect(value('social_linkedin')).toBe('');
+    // The owner's edit is untouched, and a second boot changes nothing.
+    expect(value('site_name')).toBe('Edited By Owner');
+    schema.seedSettings();
+    expect(value('business_city')).toBe('Bengaluru');
+  });
+
+  it('publishes the city level only — no street, no postal code, no phone', async () => {
+    const { getSiteIdentity } = await import('@/lib/structured-data');
+    const identity = getSiteIdentity();
+    expect(identity.address).toEqual({ addressLocality: 'Bengaluru', addressRegion: 'Karnataka', addressCountry: 'IN' });
+    expect(identity.telephone).toBe('');
+    // Owner decision 2026-11-26: a street address is not published.
+    expect(JSON.stringify(identity.address)).not.toMatch(/streetAddress|postalCode/);
+  });
+});
+
 describe('4 — WebMCP tools', () => {
   it('the tool surface is data, and every tool has a name, description, schema and executor', async () => {
     const { WEBMCP_TOOLS } = await import('@/components/public/AgentTools');
