@@ -156,9 +156,18 @@ export function populateProductContent() {
     },
   };
 
+  // OWNER RULING 2026-11-26 — "it should not change".
+  //
+  // This used to run on EVERY boot: `SET seo_title = ?, seo_description = ?`,
+  // unconditionally, for these twenty slugs. An operator who fixed a title in
+  // the panel got it reverted by the next restart — the change simply did not
+  // stick, and nothing said why. Curated copy is an INITIAL VALUE, not a boot
+  // override: fill a column only while it is empty, exactly like the image and
+  // affiliate columns beside it, so whatever the panel holds is final.
   const updateStmt = db.prepare(`
     UPDATE products
-    SET seo_title = ?, seo_description = ?,
+    SET seo_title = CASE WHEN (seo_title IS NULL OR TRIM(seo_title) = '') THEN ? ELSE seo_title END,
+        seo_description = CASE WHEN (seo_description IS NULL OR TRIM(seo_description) = '') THEN ? ELSE seo_description END,
         primary_image = CASE WHEN (primary_image IS NULL OR primary_image = '') THEN ? ELSE primary_image END,
         global_affiliate_url = CASE WHEN global_affiliate_url LIKE '%example.com%' THEN ? ELSE global_affiliate_url END,
         india_affiliate_url = CASE WHEN india_affiliate_url LIKE '%example.com%' THEN ? ELSE india_affiliate_url END,

@@ -108,10 +108,23 @@ export function populateCategoryContent() {
   };
 
   const updateStmt = db.prepare(`
-    UPDATE categories SET description = ?, seo_title = ?, seo_description = ?, updated_at = datetime('now')
+    UPDATE categories
+    SET description = CASE WHEN (description IS NULL OR TRIM(description) = '') THEN ? ELSE description END,
+        seo_title = CASE WHEN (seo_title IS NULL OR TRIM(seo_title) = '') THEN ? ELSE seo_title END,
+        seo_description = CASE WHEN (seo_description IS NULL OR TRIM(seo_description) = '') THEN ? ELSE seo_description END,
+        updated_at = datetime('now')
     WHERE slug = ?
+      AND (
+        description IS NULL OR TRIM(description) = '' OR
+        seo_title IS NULL OR TRIM(seo_title) = '' OR
+        seo_description IS NULL OR TRIM(seo_description) = ''
+      )
   `);
 
+  // OWNER RULING 2026-11-26: curated copy FILLS empty columns and never
+  // overwrites one. Until this change every boot rewrote description/seo_title/
+  // seo_description for these slugs, so a category edit made in the panel
+  // silently reverted on the next restart.
   let updated = 0;
   for (const [slug, data] of Object.entries(CONTENT)) {
     updateStmt.run(data.description, data.seo_title, data.seo_description, slug);

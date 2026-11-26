@@ -197,6 +197,69 @@ describe('3. what the panel holds can become what the build ships', () => {
   });
 });
 
+describe('3b. a boot never reverts what the panel wrote', () => {
+  // Found by the same audit, and it is the literal "it should not change":
+  // populateProductContent() ran on EVERY boot and did an unconditional
+  // `SET seo_title = ?, seo_description = ?` for twenty hard-coded slugs, so a
+  // title fixed in the panel was reverted by the next restart. Category copy
+  // did the same for description/seo_title/seo_description. Both now FILL empty
+  // columns only.
+  it('product SEO copy fills an empty column and never overwrites an edited one', () => {
+    withTempDb(() => {
+      const { initializeDatabase } = require('@/lib/schema');
+      initializeDatabase();
+      const db = new Database(process.env.DATABASE_PATH);
+      db.prepare(
+        `INSERT INTO products (id, name, slug, current_price, status, seo_title, seo_description)
+         VALUES ('p1','Muji Aroma Diffuser','muji-aroma-diffuser',1,'published',
+                 'Owner-written title — must survive a restart','Owner-written description')`,
+      ).run();
+      db.prepare(
+        `INSERT INTO products (id, name, slug, current_price, status, seo_title, seo_description)
+         VALUES ('p2','Muji Diffuser Two','muji-aroma-diffuser-two',1,'published','','')`,
+      ).run();
+
+      const { populateProductContent } = require('@/lib/populate-product-content');
+      populateProductContent();
+
+      const edited = db.prepare("SELECT seo_title, seo_description FROM products WHERE id='p1'").get() as any;
+      expect(edited.seo_title).toBe('Owner-written title — must survive a restart');
+      expect(edited.seo_description).toBe('Owner-written description');
+
+      // A slug that is NOT in the curated list is never touched at all.
+      const untouched = db.prepare("SELECT seo_title FROM products WHERE id='p2'").get() as any;
+      expect(untouched.seo_title).toBe('');
+      db.close();
+    });
+  });
+
+  it('category copy behaves the same way', () => {
+    withTempDb(() => {
+      const { initializeDatabase } = require('@/lib/schema');
+      initializeDatabase();
+      const db = new Database(process.env.DATABASE_PATH);
+      const { populateCategoryContent } = require('@/lib/populate-category-content');
+
+      // Discover a slug the curated map actually contains, so the test cannot
+      // drift from the data.
+      const src = fs.readFileSync(path.join(ROOT, 'src/lib/populate-category-content.ts'), 'utf8');
+      const slug = (src.match(/^\s*'([a-z0-9-]+)':\s*\{/m) || [])[1] as string;
+      expect(typeof slug).toBe('string');
+
+      db.prepare(`INSERT INTO categories (id, name, slug, description, seo_title, seo_description)
+                  VALUES ('c1','Edited','${slug}','Owner description','Owner title','Owner meta')`).run();
+
+      populateCategoryContent();
+
+      const row = db.prepare(`SELECT description, seo_title, seo_description FROM categories WHERE id='c1'`).get() as any;
+      expect(row.description).toBe('Owner description');
+      expect(row.seo_title).toBe('Owner title');
+      expect(row.seo_description).toBe('Owner meta');
+      db.close();
+    });
+  });
+});
+
 describe('4. the shipped seed still loads on a host that has no data/ folder', () => {
   it('the bundled copy is the same tracked JSON', () => {
     const seed = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/seed/catalogue.json'), 'utf8'));
