@@ -52,6 +52,7 @@ function pgDefault(dflt) {
 }
 
 const quote = (name) => `"${name}"`;
+const quoteLiteral = (value) => `'${String(value).replace(/'/g, "''")}'`;
 const out = [];
 
 out.push('-- Alaya Insider — Postgres schema');
@@ -88,7 +89,10 @@ for (const { name } of tables) {
   const pkCols = cols.filter((c) => c.pk > 0).sort((a, b) => a.pk - b.pk);
   if (pkCols.length > 1) lines.push(`  primary key (${pkCols.map((c) => quote(c.name)).join(', ')})`);
 
-  out.push(`create table ${quote(name)} (`);
+  // `if not exists` so the same file can be replayed against a database where
+  // it already ran (Supabase's migration runner keeps its own ledger, but a
+  // direct psql run or a project reset should not need a manual TRUNCATE).
+  out.push(`create table if not exists ${quote(name)} (`);
   out.push(lines.join(',\n'));
   out.push(');');
   out.push('');
@@ -106,19 +110,23 @@ for (const { name } of tables) {
   }
   for (const [, g] of byId) {
     const action = /CASCADE/i.test(g.onDelete || '') ? ' on delete cascade' : '';
-    out.push(
-      `alter table ${quote(name)} add constraint ${quote(`${name}_fk_${g.from.join('_').replace(/"/g, '')}`)} ` +
-        `foreign key (${g.from.join(', ')}) references ${quote(g.table)} (${g.to.join(', ')})${action};`,
-    );
+    const constraint = `${name}_fk_${g.from.join('_').replace(/"/g, '')}`;
+    // Postgres has no ADD CONSTRAINT IF NOT EXISTS, so the check is explicit.
+    out.push(`do $$ begin
+  if not exists (select 1 from pg_constraint where conname = ${quoteLiteral(constraint)}) then
+    alter table ${quote(name)} add constraint ${quote(constraint)} ` +
+        `foreign key (${g.from.join(', ')}) references ${quote(g.table)} (${g.to.join(', ')})${action};
+  end if;
+end $$;`);
   }
 }
 out.push('');
 
 for (const { name, tbl_name, sql } of indexes) {
   out.push(`-- ${tbl_name}: ${sql.replace(/\s+/g, ' ').trim()}`);
-  // The CREATE INDEX text is portable as-is: same syntax, same column lists,
-  // same optional WHERE clause.
-  out.push(`${sql.trim()};`);
+  // The CREATE INDEX text is portable as-is — same syntax, same column lists,
+  // same optional WHERE clause — apart from needing `if not exists`.
+  out.push(`${sql.trim().replace(/^create\s+(unique\s+)?index\s+(?!if\s+not\s+exists)/i, (m, unique) => `create ${unique || ''}index if not exists `)};`);
 }
 out.push('');
 out.push('commit;');

@@ -187,23 +187,27 @@ describe('UNIT M: the popularity claim is conditional on evidence', () => {
     expect(wired).toBe('');
   });
 
-  it('M2 (tie-break, MEASURED): with equal clicks the popular key carries no signal — order falls to scan/insertion order, NOT created_at DESC', async () => {
+  it('M2 (tie-break, RE-MEASURED 2026-11-26): with equal clicks the popular key still carries no signal — ties now fall to id, not to plan order', async () => {
     const { getProductsPageData } = await import('@/lib/products-page-data');
     // Distinct created_at, equal (zero) clicks. MEASURED (correcting the
-    // agent's initial assumption): SQLite resolves the ORDER BY tie in the
-    // query plan's scan order — rowid/insertion order here, i.e. the OLDER
-    // row first — not created_at DESC. That order is UNSPECIFIED by SQL and
-    // can change with the query plan: it is not a popularity signal and not
-    // a documented ordering. This pin exists so any plan change is noticed.
+    // agent's initial assumption): SQLite used to resolve the ORDER BY tie in
+    // the query plan's scan order — rowid/insertion order — which is UNSPECIFIED
+    // by SQL and, on Postgres, silently different: the same catalogue listed
+    // products in another order. The ordering now ends with `p.id ASC`, so ties
+    // are deterministic and identical on both engines. This pin was RE-MEASURED
+    // when that tiebreaker landed (the old pin failed, as designed) and now
+    // asserts the new, deliberate order: p-t1 ('guard-trend-one') before p-t2.
+    // The claim M2 guards is unchanged — equal clicks are still not a popularity
+    // signal, whatever the tie is broken by.
     const db = new Database(tmpDbPath);
     db.prepare("UPDATE products SET click_count = 0, created_at = datetime('now', '-3600 seconds') WHERE id = 'p-t2'").run();
     db.prepare("UPDATE products SET click_count = 0, created_at = datetime('now') WHERE id = 'p-t1'").run();
     db.close();
     const tied = (await getProductsPageData({ sort: 'popular' } as any)).products.map((p: any) => p.slug);
     expect(
-      tied.indexOf('guard-trend-two') < tied.indexOf('guard-trend-one')
+      tied.indexOf('guard-trend-one') < tied.indexOf('guard-trend-two')
         ? ''
-        : 'TIE-BREAK PIN STALE: at equal click_count the popular ordering no longer follows insertion order (' + tied.join(', ') + ') — the M1 statement in the ledger must be re-measured and updated.',
+        : 'TIE-BREAK PIN STALE: at equal click_count the popular ordering is no longer broken by id (' + tied.join(', ') + ') — re-measure and update the M1 statement in the ledger, or the listing order has become engine-dependent again.',
     ).toBe('');
   });
 

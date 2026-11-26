@@ -1,0 +1,23 @@
+# Supabase project configuration.
+#
+# The GitHub integration and `supabase db push` both read this file to know which
+# project the migrations in ./migrations belong to, and where they live.
+#
+# Deployment notes, learned the hard way:
+#
+#  - The integration applies migrations from ./migrations, in version order
+#    (the filename timestamp). Keep the prefix a real timestamp.
+#  - 20261126095231_alaya_catalogue_schema.sql is already recorded in
+#    supabase_migrations.schema_migrations under that exact version, so a runner
+#    that applies only pending migrations skips it. It is idempotent anyway.
+#  - 20261126120000_alaya_catalogue_data.sql is the 668-row copy, idempotent via
+#    ON CONFLICT DO NOTHING.
+#  - The application reads Postgres through DATABASE_URL; use the direct
+#    connection or the session pooler (port 5432). The transaction pooler (6543)
+#    resets session state and cannot run this DDL reliably.
+
+project_id = "lkxsekhetjlmwqkkuiyt"
+
+[db]
+port = 5432
+major_version = 17

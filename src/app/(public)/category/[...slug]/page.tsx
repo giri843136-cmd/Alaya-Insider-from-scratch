@@ -189,7 +189,7 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
   );
 
   const subcategories = db.prepare(
-    'SELECT id, name, slug, description, image FROM categories WHERE parent_id = ? ORDER BY sort_order'
+    'SELECT id, name, slug, description, image FROM categories WHERE parent_id = ? ORDER BY sort_order, id'
   ).all(category.id) as any[];
 
   // Build URL prefix for subcategory links.
@@ -207,7 +207,7 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
     LEFT JOIN categories c ON p.category_id = c.id
     WHERE (p.category_id = ? OR p.subcategory_id = ? OR p.category_id IN (SELECT id FROM categories WHERE parent_id = ?))
       AND p.status = 'published' AND p.deleted_at IS NULL
-    ORDER BY p.is_featured DESC, p.created_at DESC
+    ORDER BY p.is_featured DESC, p.created_at DESC, p.id ASC
   `).all(category.id, category.id, category.id) as any[];
 
   // Geo-aware enrichment: India → .in, US → .com (fallback .in), others → .in.

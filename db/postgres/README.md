@@ -27,16 +27,46 @@ node scripts/export-pg-schema.mjs > db/postgres/schema.sql   # DDL from SQLite
 node scripts/pg-verify.mjs --emit db/postgres                # rehearse + write data.sql
 ```
 
+Regenerate the pair with `npm run pg:export-schema` and `npm run pg:migration`.
+
 `pg-verify.mjs` applies the DDL and copies every row into **PGlite** — real
 Postgres 17 compiled to WASM, no server, no credentials. It is the rehearsal for
 production: the SQL it emits is byte-for-byte what Supabase would receive. It
 fails loudly if any table's row count differs, if a foreign key is not enforced,
 or if the write path breaks after the copy.
 
-## Loading the data (one command, needs you)
+## Loading the data
+
+**Two routes. The first needs nothing from you.**
+
+### A. Supabase's GitHub integration (preferred)
+
+The repository carries both migrations in `supabase/migrations/`:
+
+| File | What it is |
+|---|---|
+| `20261126095231_alaya_catalogue_schema.sql` | 32 tables, 16 FKs, 52 indexes. Timestamped to match the row already in `supabase_migrations.schema_migrations`, so a runner that applies pending migrations skips it rather than colliding with it. |
+| `20261126120000_alaya_catalogue_data.sql` | 668 rows, 20 bulk inserts, every one ending in `ON CONFLICT DO NOTHING`. |
+
+Both are **idempotent**: applied to an empty database they build the catalogue;
+applied again they change nothing. Verified by replaying schema → data → schema
+→ data and comparing counts (20 products, 491 categories, 32 tables, 16 FKs
+before and after).
+
+`supabase/config.toml` names the project the migrations belong to. Point the
+integration at this repository and the branch it deploys from; a push or a merge
+applies the data migration. Confirm with:
+
+```bash
+node scripts/push-to-postgres.mjs --verify   # needs DATABASE_URL
+```
+
+or in the Supabase SQL editor: `select count(*) from products;`
+
+### B. Direct push (needs the database password)
 
 The management API redacts every secret and the database password is not
-readable through it, so this step cannot be done by the agent:
+readable through it, so this route needs you:
 
 ```bash
 DATABASE_URL='postgresql://postgres:<password>@db.lkxsekhetjlmwqkkuiyt.supabase.co:5432/postgres' \
@@ -71,25 +101,69 @@ node scripts/push-to-postgres.mjs --pglite /tmp/pgdata
 
 Both choices are reversible later; neither blocks phase 2.
 
-## Phase 2 — switching the application over (not done)
+## Phase 2 — the application runs on Postgres (done, opt-in)
 
-Measured, not estimated:
+```bash
+DB_BACKEND=postgres DATABASE_URL='postgresql://…' npm start
+```
 
-| | |
+One environment variable. SQLite stays the default, so a fresh checkout, the
+test-suite and the current host are untouched, and rolling back is unsetting a
+variable rather than reverting a commit.
+
+### How it works
+
+`src/lib/db.ts` has a single choke point — `getDb()`. In postgres mode it returns
+a shim (`src/lib/pg/db-shim.ts`) that offers the slice of better-sqlite3 the code
+actually uses: `prepare().get|all|run`, `exec`, `transaction`, `pragma`. All 97
+files and 1,508 call sites are unchanged.
+
+Three pieces make that possible:
+
+| Piece | What it does |
 |---|---|
-| Files that touch the database | 97 |
-| `prepare()` call sites | 1,508 (`get` 678, `run` 656, `all` 174) |
-| Distinct SQL statements | 1,003 |
-| `exec()` / `transaction()` / `pragma()` | 52 / 7 / 13 |
-| SQLite-only constructs | 77 `INSERT OR …`, 16 `ON CONFLICT`, 41 `PRAGMA` sites, `LIKE` (case-insensitive in SQLite) |
+| `src/lib/pg/sql-to-pg.ts` | Translates the SQLite dialect to Postgres. Literals are lifted out first, so a rewrite can never touch a string. 24 unit tests plus the whole 373-statement corpus. |
+| `src/lib/pg/sync-bridge.ts` | Runs the driver in a worker thread and blocks the caller on a SharedArrayBuffer, because better-sqlite3 is synchronous and `pg` is not. |
+| `src/lib/pg/db-shim.ts` | The better-sqlite3 surface: `get()` → row or undefined, `run()` → `{changes, lastInsertRowid}`, named/positional parameters, transactions. |
 
-There is exactly one choke point — `src/lib/db.ts` exports `getDb()` — which
-makes a strangler migration possible: keep the `prepare().get/all/run` surface,
-translate SQLite SQL to Postgres underneath, and move call sites to an async
-repository later, file by file. The catch, stated plainly: `better-sqlite3` is
-synchronous and `pg` is not, so preserving that surface means either a worker
-thread that blocks on each query (works, but every query becomes a network round
-trip on the event loop) or rewriting the 1,508 call sites to `await`.
+### What was measured, not assumed
 
-That choice is the next decision, and it is the reason the app has not been
-flipped in this phase: a half-migrated data layer is worse than a deliberate one.
+`node scripts/audit-sql-dialect.mjs --json` extracts every SQL string the app
+sends (394 distinct; 373 static) and `node scripts/pg-statement-audit.mjs` asks
+Postgres to prepare all of them against the generated schema.
+
+- **331/373 prepared cleanly on the first run. The 42 failures were 8 real bugs**, none of which reading the code would have found:
+  - `IS ?` / `IS NOT ?` with a value — SQLite's null-safe equality; Postgres reserves `IS` for NULL/TRUE/FALSE → `IS [NOT] DISTINCT FROM`.
+  - `= ""` — SQLite reads an empty quoted string, Postgres reads an empty identifier → syntax error.
+  - `ORDER BY … rowid` — SQLite's implicit rowid → `ctid`.
+  - Two tables created lazily at boot (`click_maintenance`, `login_lockouts`) that the generated schema did not contain.
+  - `datetime('now', ?)` — a bind parameter as the modifier → `now() + ($1)::interval`.
+- **Now 373/373 prepare cleanly**, with 62 boot-time DDL statements applied first.
+
+### Parity, proved by diffing the running servers
+
+Two Next servers on the same build — one SQLite (`:3114`), one Postgres
+(`:3115`) — serving the same catalogue:
+
+| Page | Result |
+|---|---|
+| `/products` (every sort), `/brand/muji`, `/brands`, `/collections`, `/journal`, `/category/*`, `/compare/*`, `/about`, `/contact` | **byte-identical** |
+| `/` | identical once each database's own `updated_at` write timestamp is normalised |
+
+Getting there required one real fix that had nothing to do with Postgres: every
+listing ended with `ORDER BY … created_at DESC` and no tiebreaker, so a catalogue
+seeded in one transaction had a **pure tie**. SQLite resolved it by insertion
+order; Postgres by physical order — the same 20 products in a different order,
+and a comparison table whose two columns could swap between requests. Orderings
+now end with `p.id ASC` (a tiebreaker, not a new sort). The existing M2 pin in
+`trending-subtitle.guard.test.ts`, which asserted the old unspecified order, was
+re-measured and updated — its own failure message asked for exactly that.
+
+### The cost, stated plainly
+
+The bridge blocks: one query in flight per process, and the event loop waits for
+the round trip — the same concurrency model better-sqlite3 had, except the "disk"
+is now a network hop. For a catalogue of this size that is fine. It is a
+migration strategy, not an end state: the next step is replacing the shim with an
+async repository layer, file by file, which the 373-statement corpus and the
+executable schema make mechanical rather than risky.

@@ -77,12 +77,18 @@ export default async function ComparisonPage({ params }: { params: Promise<{ slu
         FROM products p LEFT JOIN brands b ON p.brand_id = b.id
         WHERE p.id IN (${productIds.map(() => '?').join(',')})
           AND p.status = 'published' AND p.deleted_at IS NULL
-      `).all(...productIds).map((p: any) => ({
-        ...p,
-        pros: parseStringList(p.pros),
-        cons: parseStringList(p.cons),
-        benefits: parseStringList(p.benefits),
-      }))
+      `).all(...productIds)
+        // Column order is the author's order in product_ids, not whatever order
+        // the database happened to return the rows in. SQLite's scan order used
+        // to coincide with it; Postgres makes no such promise, and a comparison
+        // table whose two columns swap between requests is a real defect.
+        .sort((a: any, b: any) => productIds.indexOf(a.id) - productIds.indexOf(b.id))
+        .map((p: any) => ({
+          ...p,
+          pros: parseStringList(p.pros),
+          cons: parseStringList(p.cons),
+          benefits: parseStringList(p.benefits),
+        }))
     : [];
 
   // Geo-aware enrichment: India → .in, US → .com (fallback .in), others → .in.
