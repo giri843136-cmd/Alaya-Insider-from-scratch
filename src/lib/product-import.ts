@@ -32,8 +32,9 @@ import { normalizeImageSource } from '@/lib/image-provenance';
  */
 
 export const IMPORT_COLUMNS = [
-  'name', 'category', 'brand', 'short_description', 'why_we_recommend',
-  'best_for', 'pros', 'cons', 'tags', 'buying_advice', 'primary_image',
+  'name', 'category', 'brand', 'short_description', 'full_description',
+  'why_we_recommend', 'best_for', 'benefits', 'pros', 'cons', 'tags', 'buying_advice',
+  'specifications', 'primary_image',
   'image_source', 'india_asin', 'us_asin', 'asin', 'slug', 'current_price', 'currency', 'rating',
   'review_count', 'status', 'seo_title', 'seo_description',
 ] as const;
@@ -83,6 +84,9 @@ const SAMPLE_VALUES: Record<(typeof IMPORT_COLUMNS)[number], string> = {
   cons: 'Sample con|Sample con two',
   tags: 'sample|never-import',
   buying_advice: 'Sample buying advice — replace every cell',
+  specifications: 'Material: sample|Warranty: sample',
+  full_description: 'Sample long description — replace every cell',
+  benefits: 'Sample benefit one; Sample benefit two',
   primary_image: 'https://example.com/sample.jpg',
   image_source: 'owner-photographed',
   india_asin: '',
@@ -116,6 +120,10 @@ export interface ImportRow {
   cons: string[];
   tags: string[];
   buying_advice: string;
+  full_description: string;
+  benefits: string[];
+  /** key:value pairs from the `specifications` cell — see parseSpecifications. */
+  specifications: Record<string, string>;
   primary_image: string;
   /** UNIT J: normalized provenance ('' = UNVERIFIED) — junk never persists. */
   image_source: string;
@@ -161,6 +169,45 @@ export function splitCsvLine(line: string): string[] {
   return out;
 }
 
+
+/**
+ * `specifications` cell — `Material: Steel|Warranty: 2 years`.
+ *
+ * Same pipe convention as pros/cons, one extra split on the FIRST colon only, so a
+ * value may itself contain a colon ("Capacity: 1.8L: 6 cups" keeps its text). A
+ * fragment with no colon, or with an empty key, is DROPPED rather than stored as a
+ * nameless spec — the product page renders these as a table, and a blank row is
+ * worse than no row. Nothing here reaches a link, an attribute or JSON-LD.
+ */
+export function parseSpecifications(cell: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!cell) return out;
+  for (const part of cell.split('|')) {
+    const idx = part.indexOf(':');
+    if (idx <= 0) continue;
+    const key = part.slice(0, idx).trim();
+    const value = part.slice(idx + 1).trim();
+    if (!key || !value) continue;
+    if (key.length > 60 || value.length > 300) continue;
+    out[key] = value;
+    // A spec sheet is a handful of rows, never a database dump.
+    if (Object.keys(out).length >= 20) break;
+  }
+  return out;
+}
+
+
+/**
+ * `benefits` cell — one benefit per line, or on one line separated by `;`.
+ *
+ * Benefits render as a bulleted list of short claims, so a cell that happens to
+ * use either convention should behave the same way. Blank fragments drop out.
+ */
+function splitLines(v: string): string[] {
+  if (!v) return [];
+  return v.split(/[\n;]+/).map(x => x.trim()).filter(Boolean);
+}
+
 function splitList(v: string): string[] {
   return v.split('|').map(s => s.trim()).filter(Boolean);
 }
@@ -202,6 +249,9 @@ export const FIELD_LENGTH_CAPS: Record<string, number> = {
   why_we_recommend: 1000,
   best_for: 500,
   buying_advice: 2000,
+  specifications: 2000,
+  full_description: 8000,
+  benefits: 3000,
   seo_title: 200,
   seo_description: 320,
   primary_image: 300,
@@ -441,6 +491,9 @@ export function parseImportCsv(text: string): ImportResult {
         cons: header.includes('cons'),
         tags: header.includes('tags'),
         buying_advice: header.includes('buying_advice'),
+      specifications: header.includes('specifications'),
+      full_description: header.includes('full_description'),
+      benefits: header.includes('benefits'),
         seo_title: header.includes('seo_title'),
         seo_description: header.includes('seo_description'),
       },
@@ -451,6 +504,11 @@ export function parseImportCsv(text: string): ImportResult {
       cons: splitList(safeCol(cells, 'cons')),
       tags: splitList(safeCol(cells, 'tags')),
       buying_advice: safeCol(cells, 'buying_advice'),
+      specifications: parseSpecifications(safeCol(cells, 'specifications')),
+      // Long copy is stored as plain text; nothing on the public site injects it
+      // as HTML, and the admin textarea round-trips it verbatim.
+      full_description: safeCol(cells, 'full_description'),
+      benefits: splitLines(safeCol(cells, 'benefits')),
       primary_image: primaryImageRaw,
       // UNIT J: '' = UNVERIFIED — junk claims normalize away at the door.
       image_source: normalizeImageSource(col(cells, 'image_source')),
