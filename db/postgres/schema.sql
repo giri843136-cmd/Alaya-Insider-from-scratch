@@ -4,7 +4,7 @@
 
 begin;
 
-create table "activity_logs" (
+create table if not exists "activity_logs" (
   "id" text primary key,
   "user_id" text,
   "action" text not null,
@@ -15,7 +15,7 @@ create table "activity_logs" (
   "created_at" text not null default to_char(now() at time zone 'utc', 'YYYY-MM-DD HH24:MI:SS')
 );
 
-create table "affiliate_clicks" (
+create table if not exists "affiliate_clicks" (
   "id" text primary key,
   "link_id" text,
   "product_id" text,
@@ -32,7 +32,7 @@ create table "affiliate_clicks" (
   "clicked_at" text not null default to_char(now() at time zone 'utc', 'YYYY-MM-DD HH24:MI:SS')
 );
 
-create table "affiliate_links" (
+create table if not exists "affiliate_links" (
   "id" text primary key,
   "product_id" text,
   "slug" text not null,
@@ -50,7 +50,7 @@ create table "affiliate_links" (
   "updated_at" text not null default to_char(now() at time zone 'utc', 'YYYY-MM-DD HH24:MI:SS')
 );
 
-create table "amazon_clicks" (
+create table if not exists "amazon_clicks" (
   "id" text primary key,
   "product_id" text,
   "store" text default '',
@@ -58,7 +58,7 @@ create table "amazon_clicks" (
   "created_at" text not null default to_char(now() at time zone 'utc', 'YYYY-MM-DD HH24:MI:SS')
 );
 
-create table "amazon_price_cache" (
+create table if not exists "amazon_price_cache" (
   "store" text not null default 'in',
   "asin" text not null,
   "ok" integer not null default 0,
@@ -69,14 +69,14 @@ create table "amazon_price_cache" (
   primary key ("store", "asin")
 );
 
-create table "article_categories" (
+create table if not exists "article_categories" (
   "id" text primary key,
   "name" text not null,
   "slug" text not null,
   "created_at" text not null default to_char(now() at time zone 'utc', 'YYYY-MM-DD HH24:MI:SS')
 );
 
-create table "articles" (
+create table if not exists "articles" (
   "id" text primary key,
   "title" text not null,
   "slug" text not null,
@@ -106,7 +106,7 @@ create table "articles" (
   "verdict" text default ''
 );
 
-create table "brands" (
+create table if not exists "brands" (
   "id" text primary key,
   "name" text not null,
   "slug" text not null,
@@ -120,7 +120,7 @@ create table "brands" (
   "updated_at" text not null default to_char(now() at time zone 'utc', 'YYYY-MM-DD HH24:MI:SS')
 );
 
-create table "categories" (
+create table if not exists "categories" (
   "id" text primary key,
   "name" text not null,
   "slug" text not null,
@@ -140,27 +140,27 @@ create table "categories" (
   "banner_focus" text default null
 );
 
-create table "click_rate_limits" (
+create table if not exists "click_rate_limits" (
   "client_hash" text primary key,
   "window_start" text not null,
   "hits" integer not null default 0
 );
 
-create table "click_rejections" (
+create table if not exists "click_rejections" (
   "id" text primary key,
   "reason" text not null,
   "client_hash" text not null default '',
   "created_at" text not null default to_char(now() at time zone 'utc', 'YYYY-MM-DD HH24:MI:SS')
 );
 
-create table "collection_products" (
+create table if not exists "collection_products" (
   "collection_id" text not null,
   "product_id" text not null,
   "sort_order" integer default 0,
   primary key ("collection_id", "product_id")
 );
 
-create table "collections" (
+create table if not exists "collections" (
   "id" text primary key,
   "name" text not null,
   "slug" text not null,
@@ -174,7 +174,7 @@ create table "collections" (
   "updated_at" text not null default to_char(now() at time zone 'utc', 'YYYY-MM-DD HH24:MI:SS')
 );
 
-create table "comparisons" (
+create table if not exists "comparisons" (
   "id" text primary key,
   "title" text not null,
   "slug" text not null,
@@ -188,7 +188,7 @@ create table "comparisons" (
   "updated_at" text not null default to_char(now() at time zone 'utc', 'YYYY-MM-DD HH24:MI:SS')
 );
 
-create table "contact_submissions" (
+create table if not exists "contact_submissions" (
   "id" text primary key,
   "name" text default '',
   "email" text not null,
@@ -198,12 +198,12 @@ create table "contact_submissions" (
   "created_at" text not null default to_char(now() at time zone 'utc', 'YYYY-MM-DD HH24:MI:SS')
 );
 
-create table "hero_settings" (
+create table if not exists "hero_settings" (
   "key" text primary key,
   "value" text default ''
 );
 
-create table "hero_slides" (
+create table if not exists "hero_slides" (
   "id" text primary key,
   "eyebrow" text default '',
   "headline" text default '',
@@ -228,7 +228,7 @@ create table "hero_slides" (
   "updated_at" text not null default to_char(now() at time zone 'utc', 'YYYY-MM-DD HH24:MI:SS')
 );
 
-create table "homepage_sections" (
+create table if not exists "homepage_sections" (
   "id" text primary key,
   "section_key" text not null,
   "title" text default '',
@@ -240,7 +240,7 @@ create table "homepage_sections" (
   "updated_at" text not null default to_char(now() at time zone 'utc', 'YYYY-MM-DD HH24:MI:SS')
 );
 
-create table "media" (
+create table if not exists "media" (
   "id" text primary key,
   "filename" text not null,
   "original_name" text not null,
@@ -256,7 +256,7 @@ create table "media" (
   "source" text default ''
 );
 
-create table "menus" (
+create table if not exists "menus" (
   "id" text primary key,
   "location" text not null,
   "items" text not null default '[]',
@@ -265,7 +265,7 @@ create table "menus" (
   "updated_at" text not null default to_char(now() at time zone 'utc', 'YYYY-MM-DD HH24:MI:SS')
 );
 
-create table "newsletter_subscribers" (
+create table if not exists "newsletter_subscribers" (
   "id" text primary key,
   "email" text not null,
   "first_name" text default '',
@@ -275,7 +275,7 @@ create table "newsletter_subscribers" (
   "unsubscribed_at" text
 );
 
-create table "page_views" (
+create table if not exists "page_views" (
   "id" text primary key,
   "page_path" text not null,
   "page_type" text default '',
@@ -285,7 +285,7 @@ create table "page_views" (
   "created_at" text not null default to_char(now() at time zone 'utc', 'YYYY-MM-DD HH24:MI:SS')
 );
 
-create table "pages" (
+create table if not exists "pages" (
   "id" text primary key,
   "slug" text not null,
   "title" text not null,
@@ -295,7 +295,7 @@ create table "pages" (
   "updated_at" text not null default to_char(now() at time zone 'utc', 'YYYY-MM-DD HH24:MI:SS')
 );
 
-create table "product_images" (
+create table if not exists "product_images" (
   "id" text primary key,
   "product_id" text not null,
   "url" text not null,
@@ -305,7 +305,7 @@ create table "product_images" (
   "created_at" text not null default to_char(now() at time zone 'utc', 'YYYY-MM-DD HH24:MI:SS')
 );
 
-create table "products" (
+create table if not exists "products" (
   "id" text primary key,
   "name" text not null,
   "slug" text not null,
@@ -378,14 +378,14 @@ create table "products" (
   "verdict" text default ''
 );
 
-create table "purged_products" (
+create table if not exists "purged_products" (
   "product_id" text primary key,
   "slug" text not null,
   "purged_at" text not null default to_char(now() at time zone 'utc', 'YYYY-MM-DD HH24:MI:SS'),
   "clicks" integer not null default 0
 );
 
-create table "redirects" (
+create table if not exists "redirects" (
   "id" text primary key,
   "from_path" text not null,
   "to_url" text not null,
@@ -395,21 +395,21 @@ create table "redirects" (
   "created_at" text not null default to_char(now() at time zone 'utc', 'YYYY-MM-DD HH24:MI:SS')
 );
 
-create table "roles" (
+create table if not exists "roles" (
   "id" text primary key,
   "name" text not null,
   "permissions" text not null default '{}',
   "created_at" text not null default to_char(now() at time zone 'utc', 'YYYY-MM-DD HH24:MI:SS')
 );
 
-create table "search_logs" (
+create table if not exists "search_logs" (
   "id" text primary key,
   "query" text not null,
   "results_count" integer default 0,
   "created_at" text not null default to_char(now() at time zone 'utc', 'YYYY-MM-DD HH24:MI:SS')
 );
 
-create table "seo_metadata" (
+create table if not exists "seo_metadata" (
   "id" text primary key,
   "page_type" text not null,
   "page_id" text default '',
@@ -425,14 +425,14 @@ create table "seo_metadata" (
   "updated_at" text not null default to_char(now() at time zone 'utc', 'YYYY-MM-DD HH24:MI:SS')
 );
 
-create table "site_settings" (
+create table if not exists "site_settings" (
   "key" text primary key,
   "value" text default '',
   "group_name" text default 'general',
   "updated_at" text not null default to_char(now() at time zone 'utc', 'YYYY-MM-DD HH24:MI:SS')
 );
 
-create table "users" (
+create table if not exists "users" (
   "id" text primary key,
   "email" text not null,
   "username" text not null,
@@ -449,62 +449,126 @@ create table "users" (
   "updated_at" text not null default to_char(now() at time zone 'utc', 'YYYY-MM-DD HH24:MI:SS')
 );
 
-alter table "activity_logs" add constraint "activity_logs_fk_user_id" foreign key ("user_id") references "users" ("id");
-alter table "affiliate_clicks" add constraint "affiliate_clicks_fk_product_id" foreign key ("product_id") references "products" ("id");
-alter table "affiliate_clicks" add constraint "affiliate_clicks_fk_link_id" foreign key ("link_id") references "affiliate_links" ("id");
-alter table "affiliate_links" add constraint "affiliate_links_fk_product_id" foreign key ("product_id") references "products" ("id");
-alter table "amazon_clicks" add constraint "amazon_clicks_fk_product_id" foreign key ("product_id") references "products" ("id");
-alter table "articles" add constraint "articles_fk_author_id" foreign key ("author_id") references "users" ("id");
-alter table "articles" add constraint "articles_fk_category_id" foreign key ("category_id") references "article_categories" ("id");
-alter table "categories" add constraint "categories_fk_parent_id" foreign key ("parent_id") references "categories" ("id");
-alter table "collection_products" add constraint "collection_products_fk_product_id" foreign key ("product_id") references "products" ("id") on delete cascade;
-alter table "collection_products" add constraint "collection_products_fk_collection_id" foreign key ("collection_id") references "collections" ("id") on delete cascade;
-alter table "media" add constraint "media_fk_uploaded_by" foreign key ("uploaded_by") references "users" ("id");
-alter table "product_images" add constraint "product_images_fk_product_id" foreign key ("product_id") references "products" ("id") on delete cascade;
-alter table "products" add constraint "products_fk_subcategory_id" foreign key ("subcategory_id") references "categories" ("id");
-alter table "products" add constraint "products_fk_category_id" foreign key ("category_id") references "categories" ("id");
-alter table "products" add constraint "products_fk_brand_id" foreign key ("brand_id") references "brands" ("id");
-alter table "users" add constraint "users_fk_role_id" foreign key ("role_id") references "roles" ("id");
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'activity_logs_fk_user_id') then
+    alter table "activity_logs" add constraint "activity_logs_fk_user_id" foreign key ("user_id") references "users" ("id");
+  end if;
+end $$;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'affiliate_clicks_fk_product_id') then
+    alter table "affiliate_clicks" add constraint "affiliate_clicks_fk_product_id" foreign key ("product_id") references "products" ("id");
+  end if;
+end $$;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'affiliate_clicks_fk_link_id') then
+    alter table "affiliate_clicks" add constraint "affiliate_clicks_fk_link_id" foreign key ("link_id") references "affiliate_links" ("id");
+  end if;
+end $$;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'affiliate_links_fk_product_id') then
+    alter table "affiliate_links" add constraint "affiliate_links_fk_product_id" foreign key ("product_id") references "products" ("id");
+  end if;
+end $$;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'amazon_clicks_fk_product_id') then
+    alter table "amazon_clicks" add constraint "amazon_clicks_fk_product_id" foreign key ("product_id") references "products" ("id");
+  end if;
+end $$;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'articles_fk_author_id') then
+    alter table "articles" add constraint "articles_fk_author_id" foreign key ("author_id") references "users" ("id");
+  end if;
+end $$;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'articles_fk_category_id') then
+    alter table "articles" add constraint "articles_fk_category_id" foreign key ("category_id") references "article_categories" ("id");
+  end if;
+end $$;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'categories_fk_parent_id') then
+    alter table "categories" add constraint "categories_fk_parent_id" foreign key ("parent_id") references "categories" ("id");
+  end if;
+end $$;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'collection_products_fk_product_id') then
+    alter table "collection_products" add constraint "collection_products_fk_product_id" foreign key ("product_id") references "products" ("id") on delete cascade;
+  end if;
+end $$;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'collection_products_fk_collection_id') then
+    alter table "collection_products" add constraint "collection_products_fk_collection_id" foreign key ("collection_id") references "collections" ("id") on delete cascade;
+  end if;
+end $$;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'media_fk_uploaded_by') then
+    alter table "media" add constraint "media_fk_uploaded_by" foreign key ("uploaded_by") references "users" ("id");
+  end if;
+end $$;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'product_images_fk_product_id') then
+    alter table "product_images" add constraint "product_images_fk_product_id" foreign key ("product_id") references "products" ("id") on delete cascade;
+  end if;
+end $$;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'products_fk_subcategory_id') then
+    alter table "products" add constraint "products_fk_subcategory_id" foreign key ("subcategory_id") references "categories" ("id");
+  end if;
+end $$;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'products_fk_category_id') then
+    alter table "products" add constraint "products_fk_category_id" foreign key ("category_id") references "categories" ("id");
+  end if;
+end $$;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'products_fk_brand_id') then
+    alter table "products" add constraint "products_fk_brand_id" foreign key ("brand_id") references "brands" ("id");
+  end if;
+end $$;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'users_fk_role_id') then
+    alter table "users" add constraint "users_fk_role_id" foreign key ("role_id") references "roles" ("id");
+  end if;
+end $$;
 
 -- activity_logs: CREATE INDEX idx_activity_date ON activity_logs(created_at)
-CREATE INDEX idx_activity_date ON activity_logs(created_at);
+create index if not exists idx_activity_date ON activity_logs(created_at);
 -- affiliate_clicks: CREATE INDEX idx_clicks_date ON affiliate_clicks(clicked_at)
-CREATE INDEX idx_clicks_date ON affiliate_clicks(clicked_at);
+create index if not exists idx_clicks_date ON affiliate_clicks(clicked_at);
 -- affiliate_clicks: CREATE INDEX idx_clicks_dest ON affiliate_clicks(destination_type)
-CREATE INDEX idx_clicks_dest ON affiliate_clicks(destination_type);
+create index if not exists idx_clicks_dest ON affiliate_clicks(destination_type);
 -- affiliate_clicks: CREATE INDEX idx_clicks_product ON affiliate_clicks(product_id)
-CREATE INDEX idx_clicks_product ON affiliate_clicks(product_id);
+create index if not exists idx_clicks_product ON affiliate_clicks(product_id);
 -- affiliate_links: CREATE INDEX idx_affiliate_links_slug ON affiliate_links(slug)
-CREATE INDEX idx_affiliate_links_slug ON affiliate_links(slug);
+create index if not exists idx_affiliate_links_slug ON affiliate_links(slug);
 -- amazon_clicks: CREATE INDEX idx_amazon_clicks_date ON amazon_clicks(created_at)
-CREATE INDEX idx_amazon_clicks_date ON amazon_clicks(created_at);
+create index if not exists idx_amazon_clicks_date ON amazon_clicks(created_at);
 -- amazon_clicks: CREATE INDEX idx_amazon_clicks_store ON amazon_clicks(store)
-CREATE INDEX idx_amazon_clicks_store ON amazon_clicks(store);
+create index if not exists idx_amazon_clicks_store ON amazon_clicks(store);
 -- amazon_price_cache: CREATE INDEX idx_amazon_price_cache_store ON amazon_price_cache(store)
-CREATE INDEX idx_amazon_price_cache_store ON amazon_price_cache(store);
+create index if not exists idx_amazon_price_cache_store ON amazon_price_cache(store);
 -- articles: CREATE INDEX idx_articles_slug ON articles(slug)
-CREATE INDEX idx_articles_slug ON articles(slug);
+create index if not exists idx_articles_slug ON articles(slug);
 -- articles: CREATE INDEX idx_articles_status ON articles(status)
-CREATE INDEX idx_articles_status ON articles(status);
+create index if not exists idx_articles_status ON articles(status);
 -- click_rejections: CREATE INDEX idx_click_rejections_created ON click_rejections(created_at)
-CREATE INDEX idx_click_rejections_created ON click_rejections(created_at);
+create index if not exists idx_click_rejections_created ON click_rejections(created_at);
 -- click_rejections: CREATE INDEX idx_click_rejections_reason ON click_rejections(reason)
-CREATE INDEX idx_click_rejections_reason ON click_rejections(reason);
+create index if not exists idx_click_rejections_reason ON click_rejections(reason);
 -- hero_slides: CREATE INDEX idx_hero_slides_status ON hero_slides(status)
-CREATE INDEX idx_hero_slides_status ON hero_slides(status);
+create index if not exists idx_hero_slides_status ON hero_slides(status);
 -- page_views: CREATE INDEX idx_pageviews_date ON page_views(created_at)
-CREATE INDEX idx_pageviews_date ON page_views(created_at);
+create index if not exists idx_pageviews_date ON page_views(created_at);
 -- products: CREATE INDEX idx_products_brand ON products(brand_id)
-CREATE INDEX idx_products_brand ON products(brand_id);
+create index if not exists idx_products_brand ON products(brand_id);
 -- products: CREATE INDEX idx_products_category ON products(category_id)
-CREATE INDEX idx_products_category ON products(category_id);
+create index if not exists idx_products_category ON products(category_id);
 -- products: CREATE INDEX idx_products_featured ON products(is_featured)
-CREATE INDEX idx_products_featured ON products(is_featured);
+create index if not exists idx_products_featured ON products(is_featured);
 -- products: CREATE INDEX idx_products_slug ON products(slug)
-CREATE INDEX idx_products_slug ON products(slug);
+create index if not exists idx_products_slug ON products(slug);
 -- products: CREATE INDEX idx_products_status ON products(status)
-CREATE INDEX idx_products_status ON products(status);
+create index if not exists idx_products_status ON products(status);
 -- products: CREATE INDEX idx_products_trending ON products(is_trending)
-CREATE INDEX idx_products_trending ON products(is_trending);
+create index if not exists idx_products_trending ON products(is_trending);
 
 commit;

@@ -271,9 +271,23 @@ export function splitStatements(sql: string): string[] {
   let i = 0;
   let inSingle = false;
   let inLineComment = false;
+  let dollarTag: string | null = null;
 
   while (i < sql.length) {
     const ch = sql[i];
+    // Postgres dollar quoting ($$ … $$, $fn$ … $fn$) hides semicolons, and the
+    // schema uses it for the guarded ADD CONSTRAINT blocks.
+    if (dollarTag) {
+      if (sql.startsWith(dollarTag, i)) {
+        current += dollarTag;
+        i += dollarTag.length;
+        dollarTag = null;
+        continue;
+      }
+      current += ch;
+      i += 1;
+      continue;
+    }
     if (inLineComment) {
       if (ch === '\n') inLineComment = false;
       current += ch;
@@ -302,6 +316,15 @@ export function splitStatements(sql: string): string[] {
       current += ch;
       i += 1;
       continue;
+    }
+    if (ch === '$') {
+      const tag = /^\$[A-Za-z_0-9]*\$/.exec(sql.slice(i));
+      if (tag) {
+        dollarTag = tag[0];
+        current += dollarTag;
+        i += dollarTag.length;
+        continue;
+      }
     }
     if (ch === ';') {
       if (current.trim()) parts.push(current.trim());

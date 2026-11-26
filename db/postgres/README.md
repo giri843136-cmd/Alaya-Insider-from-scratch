@@ -27,16 +27,45 @@ node scripts/export-pg-schema.mjs > db/postgres/schema.sql   # DDL from SQLite
 node scripts/pg-verify.mjs --emit db/postgres                # rehearse + write data.sql
 ```
 
+Regenerate the pair with `npm run pg:export-schema` and `npm run pg:migration`.
+
 `pg-verify.mjs` applies the DDL and copies every row into **PGlite** — real
 Postgres 17 compiled to WASM, no server, no credentials. It is the rehearsal for
 production: the SQL it emits is byte-for-byte what Supabase would receive. It
 fails loudly if any table's row count differs, if a foreign key is not enforced,
 or if the write path breaks after the copy.
 
-## Loading the data (one command, needs you)
+## Loading the data
+
+**Two routes. The first needs nothing from you.**
+
+### A. Supabase's GitHub integration (preferred)
+
+The repository carries both migrations in `supabase/migrations/`:
+
+| File | What it is |
+|---|---|
+| `20261126095231_alaya_catalogue_schema.sql` | 32 tables, 16 FKs, 52 indexes. Timestamped to match the row already in `supabase_migrations.schema_migrations`, so a runner that applies pending migrations skips it rather than colliding with it. |
+| `20261126120000_alaya_catalogue_data.sql` | 668 rows, 20 bulk inserts, every one ending in `ON CONFLICT DO NOTHING`. |
+
+Both are **idempotent**: applied to an empty database they build the catalogue;
+applied again they change nothing. Verified by replaying schema → data → schema
+→ data and comparing counts (20 products, 491 categories, 32 tables, 16 FKs
+before and after).
+
+Point the integration at this repository and the production branch; a push or a
+merge applies the data migration. Confirm with:
+
+```bash
+node scripts/push-to-postgres.mjs --verify   # needs DATABASE_URL
+```
+
+or in the Supabase SQL editor: `select count(*) from products;`
+
+### B. Direct push (needs the database password)
 
 The management API redacts every secret and the database password is not
-readable through it, so this step cannot be done by the agent:
+readable through it, so this route needs you:
 
 ```bash
 DATABASE_URL='postgresql://postgres:<password>@db.lkxsekhetjlmwqkkuiyt.supabase.co:5432/postgres' \

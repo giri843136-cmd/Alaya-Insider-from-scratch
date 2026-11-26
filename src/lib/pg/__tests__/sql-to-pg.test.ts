@@ -137,6 +137,16 @@ describe('statement splitting', () => {
     ]);
   });
 
+  it('does not split inside a dollar-quoted block', () => {
+    // The generated schema guards every ADD CONSTRAINT this way; splitting on
+    // the semicolons inside would turn one statement into three broken ones.
+    const sql = "do $$ begin if not exists (select 1 from pg_constraint where conname = 'x') then alter table t add constraint x foreign key (a) references b (id); end if; end $$;\nselect 1";
+    const parts = splitStatements(sql);
+    expect(parts).toHaveLength(2);
+    expect(parts[0]).toContain('end $$');
+    expect(parts[1]).toBe('select 1');
+  });
+
   it('ignores semicolons in comments', () => {
     expect(splitStatements('select 1 -- a; comment\n; select 2')).toEqual([
       'select 1 -- a; comment',
