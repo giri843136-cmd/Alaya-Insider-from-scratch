@@ -201,4 +201,66 @@ describe('axe-core: two fields on one page (desktop + mobile renderings)', () =>
     const violations = await audit();
     expect(violations.map((v) => v.id)).toEqual([]);
   });
+
+describe('the two header fields together (the real header, not one field)', () => {
+  /**
+   * The header puts this component in the page TWICE — desktop row and mobile
+   * row — and only one is ever displayed. Both forms are `role="search"`, so an
+   * unlabelled pair is two identically-named landmarks: axe reports
+   * `landmark-unique`, and a screen-reader user is given two "search" regions
+   * they cannot tell apart. This pair renders them exactly as Header does.
+   */
+  beforeEach(() => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+
+  afterEach(async () => {
+    await act(async () => {
+      root?.unmount();
+    });
+    container?.remove();
+  });
+
+  const render = (labels: readonly [string | undefined, string | undefined]) =>
+    createElement(
+      'main',
+      null,
+      createElement(
+        'form',
+        { action: '/search', method: 'get', role: 'search', 'aria-label': labels[0] },
+        createElement(SearchSuggest, { idPrefix: 'hdr' }),
+      ),
+      createElement(
+        'form',
+        { action: '/search', method: 'get', role: 'search', 'aria-label': labels[1] },
+        createElement(SearchSuggest, { idPrefix: 'mob' }),
+      ),
+    );
+
+  it('is clean when both landmarks are named, as the header now names them', async () => {
+    await act(async () => {
+      root.render(render(['Site search', 'Site search (mobile)']));
+    });
+    const ids = (await audit()).map((v) => v.id);
+    expect(ids).toEqual([]);
+  });
+
+  it('proves the rule is live: unnamed twins are reported', async () => {
+    await act(async () => {
+      root.render(render([undefined, undefined]));
+    });
+    const ids = (await audit()).map((v) => v.id);
+    expect(ids).toContain('landmark-unique');
+  });
+
+  it('keeps the two fields’ ids unique while both are mounted', async () => {
+    await act(async () => {
+      root.render(render(['Site search', 'Site search (mobile)']));
+    });
+    const ids = Array.from(container.querySelectorAll('[id]')).map((el) => el.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+});
 });

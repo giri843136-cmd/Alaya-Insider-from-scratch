@@ -119,3 +119,28 @@ describe('the panel cannot widen the header (overflow guard)', () => {
     expect(source).toContain('w-full min-w-0');
   });
 });
+
+describe('the second header field is not a duplicate landmark', () => {
+  /**
+   * The header renders the search form twice (desktop row, mobile row). Only one
+   * is ever displayed, but both live in the DOM, so an unlabelled pair is two
+   * `search` landmarks with the same name — axe reports `landmark-unique`, and a
+   * screen-reader user is offered two identical "search" regions. Each form
+   * therefore carries its own name, and the mobile field asks a phone for the
+   * right keyboard.
+   */
+  const header = fs.readFileSync(path.join(process.cwd(), 'src/components/public/Header.tsx'), 'utf8');
+  const field = fs.readFileSync(path.join(process.cwd(), 'src/components/public/SearchSuggest.tsx'), 'utf8');
+
+  it('names both search landmarks differently', () => {
+    expect(header).toContain("aria-label={idPrefix === 'mob' ? 'Site search (mobile)' : 'Site search'}");
+  });
+
+  it('asks a phone for a search keyboard and no autocorrect', () => {
+    expect(field).toContain('inputMode="search"');
+    expect(field).toContain('enterKeyHint="search"');
+    expect(field).toContain('autoCapitalize="none"');
+    expect(field).toContain('autoCorrect="off"');
+    expect(field).toContain('spellCheck={false}');
+  });
+});

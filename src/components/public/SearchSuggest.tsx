@@ -326,6 +326,13 @@ export default function SearchSuggest({
         value={value}
         autoComplete={autoComplete}
         placeholder={placeholder}
+        // Mobile: ask a phone for its search key rather than a general
+        // keyboard, and never let it "correct" a brand name into a word.
+        inputMode="search"
+        enterKeyHint="search"
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
         className="h-10 w-full min-w-0 bg-white px-3 text-[13.5px] text-[#0f1111] outline-none placeholder:text-[#6b6b6b]"
         role="combobox"
         aria-expanded={open}
