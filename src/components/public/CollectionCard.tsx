@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { CSSProperties } from 'react';
+import Image from 'next/image';
 
 /**
  * THE LOOKBOOK CARD — a collection, presented as an editorial plate.
@@ -58,14 +59,13 @@ export default function CollectionCard({ collection: c, index = 0, delayMs, head
     >
       <div className="lookbook-media">
         {art ? (
-          <img
+          <Image
             src={art}
             alt={c.name}
-            width={900}
-            height={675}
+            fill
+            sizes="(max-width: 768px) 100vw, (max-width: 1180px) 50vw, 33vw"
             className="h-full w-full object-cover"
             loading="lazy"
-            decoding="async"
           />
         ) : (
           <span className="flex h-full w-full items-center justify-center">

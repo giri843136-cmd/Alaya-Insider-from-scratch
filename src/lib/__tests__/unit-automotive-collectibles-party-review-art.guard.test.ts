@@ -25,6 +25,13 @@ import { artPath, artUrl, expectedDims, slotColumn } from '~/testing/art-slots';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
+// PERF 2026-11-26: page art is delivered through /_next/image, so the rendered
+// src is an optimizer URL rather than the raw path. The claim these assertions
+// make is unchanged — the right photograph reaches the right node — so the
+// expected src is built the way next/image builds it.
+const nextImageSrc = (u: string) => `/_next/image?url=${encodeURIComponent(u)}`;
+
+
 const SECRET = 'test-secret-value-0123456789abcdef';
 const tmpDbPath = os.tmpdir() + `/alaya-acp-art-${Date.now()}-${Math.random().toString(36).slice(2)}.db`;
 process.env.AUTH_SECRET = SECRET;
@@ -173,60 +180,60 @@ describe('UNIT DEPT-ART — Automotive, Collectibles and Party review sets', () 
     };
 
     const auto = await render(['automotive-mobility']);
-    expect(auto).toContain(`src="${artUrl('aly00257-car-accessories-comfort-category-card.webp')}"`);
-    expect(auto).toContain(`src="${artUrl('aly00281-road-trips-garage-basics-category-card.webp')}"`);
+    expect(auto).toContain(nextImageSrc(artUrl('aly00257-car-accessories-comfort-category-card.webp')));
+    expect(auto).toContain(nextImageSrc(artUrl('aly00281-road-trips-garage-basics-category-card.webp')));
     expect(auto).not.toContain('/images/categories/alaya-insider-category-automotive');
 
     const carCare = await render(['automotive-mobility', 'car-care-detailing']);
-    expect(carCare).toContain(`src="${artUrl('aly00266-wash-surface-care-subcategory-thumb.webp')}"`);
-    expect(carCare).toContain(`src="${artUrl('aly00268-fluids-maintenance-supplies-subcategory-thumb.webp')}"`);
+    expect(carCare).toContain(nextImageSrc(artUrl('aly00266-wash-surface-care-subcategory-thumb.webp')));
+    expect(carCare).toContain(nextImageSrc(artUrl('aly00268-fluids-maintenance-supplies-subcategory-thumb.webp')));
 
     const collect = await render(['collectibles-art-handmade']);
-    expect(collect).toContain(`src="${artUrl('aly00401-original-art-prints-category-card.webp')}"`);
-    expect(collect).toContain(`src="${artUrl('aly00421-collecting-display-care-category-card.webp')}"`);
+    expect(collect).toContain(nextImageSrc(artUrl('aly00401-original-art-prints-category-card.webp')));
+    expect(collect).toContain(nextImageSrc(artUrl('aly00421-collecting-display-care-category-card.webp')));
 
     const art = await render(['collectibles-art-handmade', 'original-art-prints']);
-    expect(art).toContain(`src="${artUrl('aly00402-original-paintings-works-on-paper-subcategory-thumb.webp')}"`);
-    expect(art).toContain(`src="${artUrl('aly00404-sculpture-art-objects-subcategory-thumb.webp')}"`);
+    expect(art).toContain(nextImageSrc(artUrl('aly00402-original-paintings-works-on-paper-subcategory-thumb.webp')));
+    expect(art).toContain(nextImageSrc(artUrl('aly00404-sculpture-art-objects-subcategory-thumb.webp')));
 
     const partyPage = await render(['party-seasonal-gifts']);
-    expect(partyPage).toContain(`src="${artUrl('aly00425-party-essentials-category-card.webp')}"`);
-    expect(partyPage).toContain(`src="${artUrl('aly00449-cake-celebration-baking-category-card.webp')}"`);
+    expect(partyPage).toContain(nextImageSrc(artUrl('aly00425-party-essentials-category-card.webp')));
+    expect(partyPage).toContain(nextImageSrc(artUrl('aly00449-cake-celebration-baking-category-card.webp')));
 
     const hosting = await render(['party-seasonal-gifts', 'party-essentials']);
-    expect(hosting).toContain(`src="${artUrl('aly00426-party-kits-table-settings-subcategory-thumb.webp')}"`);
-    expect(hosting).toContain(`src="${artUrl('aly00428-party-favors-guest-gifts-subcategory-thumb.webp')}"`);
+    expect(hosting).toContain(nextImageSrc(artUrl('aly00426-party-kits-table-settings-subcategory-thumb.webp')));
+    expect(hosting).toContain(nextImageSrc(artUrl('aly00428-party-favors-guest-gifts-subcategory-thumb.webp')));
 
     const gardenPage = await render(['lawn-garden']);
-    expect(gardenPage).toContain(`src="${artUrl('aly00347-growing-plant-care-category-card.webp')}"`);
-    expect(gardenPage).toContain(`src="${artUrl('aly00371-pools-water-outdoor-storage-category-card.webp')}"`);
+    expect(gardenPage).toContain(nextImageSrc(artUrl('aly00347-growing-plant-care-category-card.webp')));
+    expect(gardenPage).toContain(nextImageSrc(artUrl('aly00371-pools-water-outdoor-storage-category-card.webp')));
 
     const growing = await render(['lawn-garden', 'growing-plant-care']);
-    expect(growing).toContain(`src="${artUrl('aly00348-plants-seeds-bulbs-subcategory-thumb.webp')}"`);
-    expect(growing).toContain(`src="${artUrl('aly00350-pots-planters-greenhouse-basics-subcategory-thumb.webp')}"`);
+    expect(growing).toContain(nextImageSrc(artUrl('aly00348-plants-seeds-bulbs-subcategory-thumb.webp')));
+    expect(growing).toContain(nextImageSrc(artUrl('aly00350-pots-planters-greenhouse-basics-subcategory-thumb.webp')));
 
     const travelPage = await render(['travel']);
-    expect(travelPage).toContain(`src="${artUrl('aly00376-luggage-suitcases-category-card.webp')}"`);
-    expect(travelPage).toContain(`src="${artUrl('aly00396-weekend-work-trips-category-card.webp')}"`);
+    expect(travelPage).toContain(nextImageSrc(artUrl('aly00376-luggage-suitcases-category-card.webp')));
+    expect(travelPage).toContain(nextImageSrc(artUrl('aly00396-weekend-work-trips-category-card.webp')));
 
     const cabin = await render(['travel', 'luggage-suitcases']);
-    expect(cabin).toContain(`src="${artUrl('aly00377-checked-luggage-suitcase-sets-subcategory-thumb.webp')}"`);
-    expect(cabin).toContain(`src="${artUrl('aly00379-luggage-covers-tags-locks-subcategory-thumb.webp')}"`);
+    expect(cabin).toContain(nextImageSrc(artUrl('aly00377-checked-luggage-suitcase-sets-subcategory-thumb.webp')));
+    expect(cabin).toContain(nextImageSrc(artUrl('aly00379-luggage-covers-tags-locks-subcategory-thumb.webp')));
 
     const artsPage = await render(['arts-crafts-sewing']);
-    expect(artsPage).toContain(`src="${artUrl('aly00286-drawing-painting-category-card.webp')}"`);
-    expect(artsPage).toContain(`src="${artUrl('aly00310-studio-tools-storage-category-card.webp')}"`);
+    expect(artsPage).toContain(nextImageSrc(artUrl('aly00286-drawing-painting-category-card.webp')));
+    expect(artsPage).toContain(nextImageSrc(artUrl('aly00310-studio-tools-storage-category-card.webp')));
 
     const drawing = await render(['arts-crafts-sewing', 'drawing-painting']);
-    expect(drawing).toContain(`src="${artUrl('aly00287-drawing-illustration-subcategory-thumb.webp')}"`);
-    expect(drawing).toContain(`src="${artUrl('aly00289-printmaking-mixed-media-subcategory-thumb.webp')}"`);
+    expect(drawing).toContain(nextImageSrc(artUrl('aly00287-drawing-illustration-subcategory-thumb.webp')));
+    expect(drawing).toContain(nextImageSrc(artUrl('aly00289-printmaking-mixed-media-subcategory-thumb.webp')));
 
     const toolsPage = await render(['tools-home-improvement-industrial']);
-    expect(toolsPage).toContain(`src="${artUrl('aly00314-hand-tools-measuring-category-card.webp')}"`);
-    expect(toolsPage).toContain(`src="${artUrl('aly00342-safety-measuring-industrial-supplies-category-card.webp')}"`);
+    expect(toolsPage).toContain(nextImageSrc(artUrl('aly00314-hand-tools-measuring-category-card.webp')));
+    expect(toolsPage).toContain(nextImageSrc(artUrl('aly00342-safety-measuring-industrial-supplies-category-card.webp')));
 
     const handTools = await render(['tools-home-improvement-industrial', 'hand-tools-measuring']);
-    expect(handTools).toContain(`src="${artUrl('aly00315-screwdrivers-pliers-wrenches-subcategory-thumb.webp')}"`);
-    expect(handTools).toContain(`src="${artUrl('aly00317-cutting-finishing-hand-tools-subcategory-thumb.webp')}"`);
+    expect(handTools).toContain(nextImageSrc(artUrl('aly00315-screwdrivers-pliers-wrenches-subcategory-thumb.webp')));
+    expect(handTools).toContain(nextImageSrc(artUrl('aly00317-cutting-finishing-hand-tools-subcategory-thumb.webp')));
   });
 });

@@ -21,6 +21,13 @@ import { artPath, artUrl, expectedDims, slotColumn } from '~/testing/art-slots';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
+// PERF 2026-11-26: page art is delivered through /_next/image, so the rendered
+// src is an optimizer URL rather than the raw path. The claim these assertions
+// make is unchanged — the right photograph reaches the right node — so the
+// expected src is built the way next/image builds it.
+const nextImageSrc = (u: string) => `/_next/image?url=${encodeURIComponent(u)}`;
+
+
 const SECRET = 'test-secret-value-0123456789abcdef';
 const tmpDbPath = os.tmpdir() + `/alaya-beauty-health-art-${Date.now()}-${Math.random().toString(36).slice(2)}.db`;
 process.env.AUTH_SECRET = SECRET;
@@ -164,20 +171,20 @@ describe('UNIT DEPT-ART — Beauty and Health review sets', () => {
     };
 
     const beautyPage = await render(['beauty']);
-    expect(beautyPage).toContain(`src="${artUrl('aly00103-skincare-category-card.webp')}"`);
-    expect(beautyPage).toContain(`src="${artUrl('aly00133-daily-grooming-oral-care-category-card.webp')}"`);
+    expect(beautyPage).toContain(nextImageSrc(artUrl('aly00103-skincare-category-card.webp')));
+    expect(beautyPage).toContain(nextImageSrc(artUrl('aly00133-daily-grooming-oral-care-category-card.webp')));
     expect(beautyPage).not.toContain('/images/categories/alaya-insider-category-beauty-');
 
     const skin = await render(['beauty', 'skincare']);
-    expect(skin).toContain(`src="${artUrl('aly00104-cleansers-makeup-removal-subcategory-thumb.webp')}"`);
-    expect(skin).toContain(`src="${artUrl('aly00108-masks-exfoliants-skincare-tools-subcategory-thumb.webp')}"`);
+    expect(skin).toContain(nextImageSrc(artUrl('aly00104-cleansers-makeup-removal-subcategory-thumb.webp')));
+    expect(skin).toContain(nextImageSrc(artUrl('aly00108-masks-exfoliants-skincare-tools-subcategory-thumb.webp')));
 
     const healthPage = await render(['health-wellness']);
-    expect(healthPage).toContain(`src="${artUrl('aly00138-supplements-everyday-nutrition-category-card.webp')}"`);
-    expect(healthPage).toContain(`src="${artUrl('aly00162-vision-hearing-comfort-category-card.webp')}"`);
+    expect(healthPage).toContain(nextImageSrc(artUrl('aly00138-supplements-everyday-nutrition-category-card.webp')));
+    expect(healthPage).toContain(nextImageSrc(artUrl('aly00162-vision-hearing-comfort-category-card.webp')));
     expect(healthPage).not.toContain('/images/categories/alaya-insider-category-health-');
 
     const vitamins = await render(['health-wellness', 'supplements-everyday-nutrition']);
-    expect(vitamins).toContain(`src="${artUrl('aly00139-vitamins-minerals-subcategory-thumb.webp')}"`);
+    expect(vitamins).toContain(nextImageSrc(artUrl('aly00139-vitamins-minerals-subcategory-thumb.webp')));
   });
 });

@@ -16,6 +16,7 @@ import { resolveVisitorStore } from '@/lib/geo';
 import { breadcrumbNode, collectionPageNode, getSiteIdentity, jsonLdGraph, safeJsonLd } from '@/lib/structured-data';
 import { focusToCss } from '@/lib/image-crop';
 import type { Metadata } from 'next';
+import Image from 'next/image';
 
 // Geo-aware rendering (visitor store) requires per-request evaluation.
 export const dynamic = 'force-dynamic';
@@ -177,14 +178,15 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
   // One <img>, shared by both branches below, so a page without phone art
   // renders the element it always rendered — no wrapper, no diff.
   const bandImg = (
-    <img
+    <Image
       src={bannerImage}
       alt=""
       aria-hidden="true"
+      fill
+      sizes="100vw"
+      priority
       className="h-full w-full object-cover object-[50%_30%]"
       style={{ objectPosition: focusToCss(category.banner_focus) }}
-      loading="eager"
-      decoding="async"
     />
   );
 
@@ -336,7 +338,7 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
               >
                 {sub.image ? (
                   <div className="media-zoom aspect-[4/3] bg-ivory">
-                    <img src={sub.image} alt={sub.name} width={400} height={300} className="h-full w-full object-cover" loading="lazy" decoding="async" />
+                    <Image src={sub.image} alt={sub.name} width={400} height={300} sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw" className="h-full w-full object-cover" loading="lazy" />
                   </div>
                 ) : null}
                 <div className="p-3.5">

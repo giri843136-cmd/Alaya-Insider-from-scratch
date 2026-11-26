@@ -23,6 +23,13 @@ import { artPath, artUrl, expectedDims, isBanner, slotColumn, slugOf } from '~/t
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
+// PERF 2026-11-26: page art is delivered through /_next/image, so the rendered
+// src is an optimizer URL rather than the raw path. The claim these assertions
+// make is unchanged — the right photograph reaches the right node — so the
+// expected src is built the way next/image builds it.
+const nextImageSrc = (u: string) => `/_next/image?url=${encodeURIComponent(u)}`;
+
+
 const SECRET = 'test-secret-value-0123456789abcdef';
 const tmpDbPath = os.tmpdir() + `/alaya-home-toys-sports-art-${Date.now()}-${Math.random().toString(36).slice(2)}.db`;
 process.env.AUTH_SECRET = SECRET;
@@ -168,28 +175,28 @@ describe('UNIT DEPT-ART — Home, Toys and Sports review sets', () => {
     };
 
     const homePage = await render(['home-kitchen']);
-    expect(homePage).toContain(`src="${artUrl('aly00166-home-decor-category-card.webp')}"`);
-    expect(homePage).toContain(`src="${artUrl('aly00199-light-ventilation-category-card.webp')}"`);
+    expect(homePage).toContain(nextImageSrc(artUrl('aly00166-home-decor-category-card.webp')));
+    expect(homePage).toContain(nextImageSrc(artUrl('aly00199-light-ventilation-category-card.webp')));
     expect(homePage).not.toContain('/images/categories/alaya-insider-category-home');
 
     const decor = await render(['home-kitchen', 'home-decor']);
-    expect(decor).toContain(`src="${artUrl('aly00167-decor-styling-subcategory-thumb.webp')}"`);
-    expect(decor).toContain(`src="${artUrl('aly00170-rugs-soft-flooring-subcategory-thumb.webp')}"`);
+    expect(decor).toContain(nextImageSrc(artUrl('aly00167-decor-styling-subcategory-thumb.webp')));
+    expect(decor).toContain(nextImageSrc(artUrl('aly00170-rugs-soft-flooring-subcategory-thumb.webp')));
 
     const toysPage = await render(['toys-games']);
-    expect(toysPage).toContain(`src="${artUrl('aly00204-building-making-play-category-card.webp')}"`);
-    expect(toysPage).toContain(`src="${artUrl('aly00224-outdoor-play-ride-ons-category-card.webp')}"`);
+    expect(toysPage).toContain(nextImageSrc(artUrl('aly00204-building-making-play-category-card.webp')));
+    expect(toysPage).toContain(nextImageSrc(artUrl('aly00224-outdoor-play-ride-ons-category-card.webp')));
 
     const games = await render(['toys-games', 'games-puzzles']);
-    expect(games).toContain(`src="${artUrl('aly00209-board-family-games-subcategory-thumb.webp')}"`);
-    expect(games).toContain(`src="${artUrl('aly00211-jigsaw-brain-puzzles-subcategory-thumb.webp')}"`);
+    expect(games).toContain(nextImageSrc(artUrl('aly00209-board-family-games-subcategory-thumb.webp')));
+    expect(games).toContain(nextImageSrc(artUrl('aly00211-jigsaw-brain-puzzles-subcategory-thumb.webp')));
 
     const sportsPage = await render(['sports-fitness-outdoors']);
-    expect(sportsPage).toContain(`src="${artUrl('aly00229-fitness-training-category-card.webp')}"`);
-    expect(sportsPage).toContain(`src="${artUrl('aly00253-sports-lifestyle-fan-gear-category-card.webp')}"`);
+    expect(sportsPage).toContain(nextImageSrc(artUrl('aly00229-fitness-training-category-card.webp')));
+    expect(sportsPage).toContain(nextImageSrc(artUrl('aly00253-sports-lifestyle-fan-gear-category-card.webp')));
 
     const fitness = await render(['sports-fitness-outdoors', 'fitness-training']);
-    expect(fitness).toContain(`src="${artUrl('aly00230-cardio-home-training-subcategory-thumb.webp')}"`);
-    expect(fitness).toContain(`src="${artUrl('aly00232-fitness-accessories-tracking-subcategory-thumb.webp')}"`);
+    expect(fitness).toContain(nextImageSrc(artUrl('aly00230-cardio-home-training-subcategory-thumb.webp')));
+    expect(fitness).toContain(nextImageSrc(artUrl('aly00232-fitness-accessories-tracking-subcategory-thumb.webp')));
   });
 });

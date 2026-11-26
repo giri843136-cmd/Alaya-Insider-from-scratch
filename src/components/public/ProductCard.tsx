@@ -3,6 +3,7 @@ import ProductPlaceholder from './ProductPlaceholder';
 import type { CSSProperties } from 'react';
 import PaidLinkTag from './PaidLinkTag';
 import WishlistButton from './WishlistButton';
+import Image from 'next/image';
 
 interface Props {
   product: any;
@@ -57,14 +58,15 @@ export default function ProductCard({ product, index = 0 }: Props) {
       <Link href={href} className="block" tabIndex={-1} aria-hidden="true">
         <div className="media-zoom relative aspect-square overflow-hidden rounded-lg bg-[#f6f1e9]">
           {p.primary_image ? (
-            <img
+            /* PERF 2026-11-26: served through the optimizer at the card's own
+               width. Same photograph, same object-cover crop, same classes. */
+            <Image
               src={p.primary_image}
               alt={p.image_alt || p.name}
-              width={800}
-              height={600}
+              fill
+              sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
               className="h-full w-full object-cover"
               loading="lazy"
-              decoding="async"
             />
           ) : (
             /* 2026-11-19: generated artwork instead of a grey letter. Original to
@@ -79,12 +81,13 @@ export default function ProductCard({ product, index = 0 }: Props) {
           )}
 
           {gallery && (
-            <img
+            <Image
               src={gallery}
               alt=""
               aria-hidden="true"
+              fill
+              sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
               loading="lazy"
-              decoding="async"
               className="absolute inset-0 h-full w-full object-cover opacity-0 transition-opacity duration-700 ease-out-expo group-hover:opacity-100"
             />
           )}

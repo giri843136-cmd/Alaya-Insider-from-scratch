@@ -1,7 +1,31 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ProductPlaceholder from './ProductPlaceholder';
+import Image from 'next/image';
+
+/**
+ * PERF 2026-11-26 — the frame's photograph is the PDP's LCP element.
+ *
+ * The frame deliberately hugs the photograph instead of forcing a ratio, so its
+ * intrinsic size has to stay the file's own: `next/image` needs width/height for
+ * that, and the widths live in the database, not the component. Serving the
+ * optimiser's derivative directly keeps the *exact* intrinsic ratio (the
+ * optimiser never crops — it only re-scales), so layout, framing and the
+ * `object-contain` edges are untouched while a 176 KB phone-camera JPEG becomes
+ * a ~20 KB AVIF at the width it is actually drawn. Widths are the configured
+ * device sizes, so every candidate is one the optimiser will serve.
+ *
+ * Only local `/images/…` paths are rewritten: anything else (a future CDN URL)
+ * falls through to the raw src exactly as before.
+ */
+const GALLERY_WIDTHS = [640, 828, 1080, 1200, 1920] as const;
+
+function optimizedArt(src: string, fallbackWidth = 1080): { src: string; srcSet?: string } {
+  if (!src.startsWith('/images/')) return { src };
+  const at = (w: number) => `/_next/image?url=${encodeURIComponent(src)}&w=${w}&q=75`;
+  return { src: at(fallbackWidth), srcSet: GALLERY_WIDTHS.map((w) => `${at(w)} ${w}w`).join(', ') };
+}
 
 /**
  * The PDP media block, 2026 editorial pass: one large frame, a numbered thumb
@@ -35,7 +59,10 @@ export default function ProductGallery({
   fallbackSeed?: string | null;
 }) {
   // Main caps the rail at six; the counter speaks about the same list.
-  const list = images.filter(Boolean).slice(0, 6);
+  // Memoised so `show` below keeps a stable identity:  the React Compiler
+  // rejects a `useCallback` whose dependency list does not match its own
+  // inference, and a fresh array every render forced exactly that mismatch.
+  const list = useMemo(() => images.filter(Boolean).slice(0, 6), [images]);
   const [active, setActive] = useState(0);
   const [open, setOpen] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -45,13 +72,17 @@ export default function ProductGallery({
   const multi = list.length > 1;
   const safeActive = Math.min(active, Math.max(list.length - 1, 0));
   const current = list[safeActive] || '';
+  // Computed once per render (plain strings): the optimiser URLs for the frame
+  // and for the lightbox copy, which is allowed a larger candidate.
+  const art = optimizedArt(current);
+  const artLarge = optimizedArt(current, 1920);
 
   const show = useCallback(
     (index: number) => {
       if (list.length === 0) return;
       setActive(((index % list.length) + list.length) % list.length);
     },
-    [list.length],
+    [list, setActive],
   );
 
   // Lightbox lifecycle: scroll lock (padded by the scrollbar so the page does
@@ -144,7 +175,9 @@ export default function ProductGallery({
               >
                 <img
                   key={current}
-                  src={current}
+                  src={art.src}
+                  srcSet={art.srcSet}
+                  sizes="(max-width: 640px) 92vw, (max-width: 1024px) 60vw, 560px"
                   alt={alt}
                   decoding="async"
                   fetchPriority="high"
@@ -153,7 +186,9 @@ export default function ProductGallery({
               </button>
             ) : (
               <img
-                src={current}
+                src={art.src}
+                srcSet={art.srcSet}
+                sizes="(max-width: 640px) 92vw, (max-width: 1024px) 60vw, 560px"
                 alt={alt}
                 decoding="async"
                 fetchPriority="high"
@@ -202,7 +237,7 @@ export default function ProductGallery({
                   i === safeActive ? 'border-accent' : 'border-line hover:border-line-strong'
                 }`}
               >
-                <img src={src} alt="" width={72} height={72} loading="lazy" decoding="async" className="h-full w-full object-contain" />
+                <Image src={src} alt="" width={72} height={72} sizes="72px" loading="lazy" className="h-full w-full object-contain" />
               </button>
             </li>
           ))}
@@ -238,7 +273,9 @@ export default function ProductGallery({
           <div className="relative mx-4 max-h-[86vh] w-full max-w-5xl">
             <img
               key={current}
-              src={current}
+              src={artLarge.src}
+              srcSet={artLarge.srcSet}
+              sizes="(max-width: 1024px) 92vw, 1024px"
               alt={alt}
               decoding="async"
               className="mx-auto max-h-[78vh] w-auto max-w-full rounded-[16px] object-contain"

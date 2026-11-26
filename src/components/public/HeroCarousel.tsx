@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, useCallback, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import styles from './HeroCarousel.module.css';
+import Image from 'next/image';
 
 interface Slide {
   id: string; eyebrow: string; headline: string; description: string;
@@ -130,15 +131,13 @@ export default function HeroCarousel({ slides, autoplay = false, interval = 5000
             }}
           >
             {s.desktop_image && (
-              <img
+              <Image
                 src={s.desktop_image}
                 alt={s.headline || 'Promotional image'}
-                width={1920}
-                height={1080}
+                fill
+                sizes="100vw"
                 className={styles.slideImage}
-                loading={i === 0 ? 'eager' : 'lazy'}
-                decoding="async"
-                fetchPriority={i === 0 ? 'high' : undefined}
+                {...(i === 0 ? { priority: true } : { loading: 'lazy' as const })}
               />
             )}
             {s.text_color === 'light' && s.desktop_image && <span aria-hidden="true" className={styles.scrim} />}

@@ -7,6 +7,7 @@ import { PARKED_ANCHOR } from '@/lib/taxonomy-v1';
 
 export const revalidate = 300; // Cache categories listing 5 minutes
 import { canonicalMeta, ogMeta } from '@/lib/seo';
+import Image from 'next/image';
 
 export const metadata = { title: 'Categories — Alaya Insider', ...canonicalMeta('/categories'), ...ogMeta({ path: '/categories', title: 'Categories — Alaya Insider', description: 'Browse the Alaya Insider departments.', allowSiteDefault: true }) };
 
@@ -52,14 +53,14 @@ export default function CategoriesPage() {
           >
             <div className="media-zoom aspect-[3/1] bg-ivory">
               {tileArt ? (
-                <img
+                <Image
                   src={tileArt}
                   alt={dept.name}
                   width={1200}
                   height={400}
+                  sizes="(max-width: 768px) 100vw, 50vw"
                   className="h-full w-full object-cover object-[50%_30%]"
                   loading="lazy"
-                  decoding="async"
                 />
               ) : (
                 <div className="flex h-full w-full items-center justify-center text-line-strong">

@@ -10,6 +10,7 @@ import EditorialCover from '@/components/public/EditorialCover';
 // storefront. Canonical stays path-only (query variants are crawl variants).
 export const dynamic = 'force-dynamic';
 import { canonicalMeta, ogMeta, stripTitleClaims, hasArticleTestBasis, hasComparativeBasis, yearTitleIsRefreshed } from '@/lib/seo';
+import Image from 'next/image';
 
 export const metadata = { title: 'Journal — Alaya Insider', description: 'Buying guides, reviews, and product recommendations.', ...canonicalMeta('/journal'), ...ogMeta({ path: '/journal', title: 'Journal — Alaya Insider', description: 'Buying guides, reviews, and product recommendations.', allowSiteDefault: true }) };
 
@@ -78,7 +79,7 @@ export default async function JournalPage(props: Props) {
             >
               <div className="media-zoom aspect-[16/10] overflow-hidden rounded-[18px] bg-ivory">
                 {a.featured_image ? (
-                  <img src={a.featured_image} alt={a.title} width={800} height={500} className="h-full w-full object-cover" loading="lazy" decoding="async" />
+                  <Image src={a.featured_image} alt={a.title} width={800} height={500} sizes="(max-width: 768px) 100vw, 33vw" className="h-full w-full object-cover" loading="lazy" />
                 ) : (
                   <EditorialCover label={a.category_name || 'The Journal'} index={i + 1} />
                 )}

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import Image from 'next/image';
 
 /**
  * The storefront banner — commerce-first (owner ruling 2026-11-19).
@@ -42,13 +43,14 @@ export default function EditorialHero({ slide }: { slide?: any }) {
             pinned at 1, compositor-only, 620ms. The editorial copy over it
             carries the mask wipe (`.hero-copy`), because text is not the LCP. */}
         <div className="hero-media absolute inset-0">
-          <img
+          <Image
             src={image}
             alt=""
             aria-hidden="true"
+            fill
+            sizes="100vw"
+            priority
             className="h-full w-full object-cover"
-            fetchPriority="high"
-            decoding="async"
           />
         </div>
         <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-ink/70 via-ink/20 to-transparent" />

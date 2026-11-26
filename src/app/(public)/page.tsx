@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import Image from 'next/image';
 import CollectionCard from '@/components/public/CollectionCard';
 import { headers } from 'next/headers';
 import { ensureDbReady } from '@/lib/init';
@@ -270,15 +271,21 @@ export default async function HomePage() {
                   className={`group relative isolate block w-[86%] shrink-0 snap-start overflow-hidden rounded-xl bg-forest sm:w-auto sm:shrink ${i === 0 ? 'sm:row-span-2' : ''}`}
                 >
                   <span className="relative block aspect-[16/9] sm:aspect-auto sm:h-full">
-                    <img
+                    {/*
+                      PERF 2026-11-26: this is the homepage's LCP element (the
+                      lead department banner). The file on disk is 461 KB; the
+                      optimizer serves the same picture, same crop, at the slot's
+                      own width — 10.6 KB as AVIF at 828 px. `priority` keeps it
+                      eager and high-priority, which it already was; nothing about
+                      the image, its framing or its hover animation changed.
+                    */}
+                    <Image
                       src={bandArt(c)}
                       alt={c.name}
-                      width={800}
-                      height={600}
+                      fill
+                      sizes="(max-width: 639px) 86vw, (max-width: 768px) 58vw, 40vw"
                       className="absolute inset-0 h-full w-full object-cover transition-transform duration-[900ms] ease-out-expo group-hover:scale-[1.04]"
-                      fetchPriority={i === 0 ? 'high' : undefined}
-                      decoding="async"
-                      loading={i === 0 ? 'eager' : 'lazy'}
+                      {...(i === 0 ? { priority: true } : { loading: 'lazy' as const })}
                     />
                   </span>
                   <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-[#0c2a21]/85 via-[#0c2a21]/10 to-transparent" />
@@ -332,7 +339,7 @@ export default async function HomePage() {
                   <span aria-hidden="true" className="lookbook-index">Edit 01</span>
                   <div className="media-zoom relative aspect-[4/3] w-full sm:h-full sm:aspect-auto sm:min-h-[280px]">
                     {featuredPick.primary_image ? (
-                      <img src={featuredPick.primary_image} alt={featuredPick.image_alt || featuredPick.name} width={800} height={600} className="absolute inset-0 h-full w-full object-cover transition-transform duration-[900ms] ease-out-expo group-hover:scale-[1.03]" loading="lazy" decoding="async" />
+                      <Image src={featuredPick.primary_image} alt={featuredPick.image_alt || featuredPick.name} fill sizes="(max-width: 768px) 100vw, 50vw" className="absolute inset-0 h-full w-full object-cover transition-transform duration-[900ms] ease-out-expo group-hover:scale-[1.03]" loading="lazy" />
                     ) : (
                       <div className="absolute inset-0 flex items-center justify-center"><span aria-hidden="true" className="font-display text-6xl text-warm/25">A</span></div>
                     )}
@@ -422,7 +429,7 @@ export default async function HomePage() {
                 >
                   <div className="media-zoom relative aspect-[16/10] overflow-hidden rounded-lg bg-[#f6f1e9]">
                     {a.featured_image
-                      ? <img src={a.featured_image} alt={a.title} width={800} height={500} className="h-full w-full object-cover" loading="lazy" decoding="async" />
+                      ? <Image src={a.featured_image} alt={a.title} fill sizes="(max-width: 768px) 100vw, 33vw" className="h-full w-full object-cover" loading="lazy" />
                       : <EditorialCover label={a.category_name || 'The Journal'} index={i + 1} />}
                   </div>
                   <div className="flex flex-1 flex-col px-1 pb-1 pt-2.5">
