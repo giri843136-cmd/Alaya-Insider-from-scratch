@@ -18,9 +18,20 @@ Pull `main` (≥ `d3cc02f`) and **restart the Node app**, not just the site.
 build no matter what has been pulled — a restart that is skipped looks exactly
 like "the fix did nothing".
 
-## 2. Set the import memory budget (one time, hPanel)
+## 2. Set the import memory budget (one time)
 
-**hPanel → Advanced → Environment Variables → add `IMPORT_MEM_BUDGET_MIB`**
+There are now **two** ways to record it. Both store a number a human read off
+the host; neither invents a default, and with neither the gate refuses.
+
+**A — from inside the panel (no hPanel access needed).** Open
+**Admin → Products → Import** while the gate is closed. The amber banner shows
+the container ceiling Node can measure, the process's current serving baseline,
+and a suggested figure; type the number, tick the confirmation, press
+**Record limit**. Stored in `site_settings.import_mem_budget_mib`, and System
+Health reports which source is in force.
+
+**B — hPanel → Advanced → Environment Variables → `IMPORT_MEM_BUDGET_MIB`.**
+This one wins over anything recorded in the panel, always.
 
 - Value in **MiB of total process RSS**, set *below* the host's real memory
   limit (a 512 MB container: `300`; a 1 GB container: `600`).
@@ -31,7 +42,7 @@ like "the fix did nothing".
   stays locked.
 
 Verify: **Admin → System Health** shows *Product import — Ready, memory budget
-N MiB*. If it shows an amber *Blocked* tile, the variable is not reaching the
+N MiB* and the source it came from (`env` or `recorded in panel`). If it shows an amber *Blocked* tile, the variable is not reaching the
 process (check it was saved for the right environment, then restart).
 
 ## 3. Import the car charger
@@ -68,7 +79,7 @@ Copy button) instead of a four-second toast.
 
 | Message | Layer | Meaning |
 |---|---|---|
-| `Import refused: the host memory limit is unknown — IMPORT_MEM_BUDGET_MIB is not set` (413) | memory gate | step 2 above |
+| `Import refused: the host memory limit is unknown — IMPORT_MEM_BUDGET_MIB is not set` (413) | memory gate | step 2 — either route |
 | `Unknown brand "KENHAO" — create it in the admin first` | row rule (P4) | step 3, brand-first route or the no-brand file |
 | `File refused: missing required column "name"` (422) | file shape | the 49-column *reading* sheet (`…-full.csv`) is not importable — it has no `name`/`category` header. Use one of the two files in step 3. |
 | `Unauthorized` (401) | session | step 4 |

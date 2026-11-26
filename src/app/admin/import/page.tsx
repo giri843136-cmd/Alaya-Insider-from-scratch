@@ -89,13 +89,30 @@ export default function AdminImport() {
   // Owner report 2026-11-26: a refusal arrived as a four-second toast and left
   // nothing behind. Both states below are PERSISTENT — they stay on screen
   // until the next attempt, so the reason can be read, copied or screenshotted.
-  const [hostImport, setHostImport] = useState<{ ready?: boolean; budgetMiB?: number | null; blocker?: string | null } | null>(null);
+  const [hostImport, setHostImport] = useState<{
+    ready?: boolean; budgetMiB?: number | null; blocker?: string | null;
+    source?: 'env' | 'setting' | null; hostLimitMiB?: number | null;
+    servingBaselineMiB?: number; suggestedBudgetMiB?: number | null;
+  } | null>(null);
+  // Owner report 2026-11-26: the gate named an hPanel env var as the only way
+  // out, on a host where the owner could not set one. The same operator-read
+  // figure can now be recorded here — the rule stays "a limit nobody has read
+  // is not a limit", it just stops requiring shell access to obey it.
+  const [budgetDraft, setBudgetDraft] = useState('');
+  const [budgetConfirmed, setBudgetConfirmed] = useState(false);
+  const [budgetBusy, setBudgetBusy] = useState(false);
   const [lastFailure, setLastFailure] = useState<ImportFailure | null>(null);
   const { success: showToast, error: showToastError } = useToast();
 
   // Ask the host once, before any file is chosen, whether the gate is even
   // open. Reading it from System Health means the banner and the gate can
   // never disagree (both answer from memoryBudgetMiB()).
+  const refreshHostImport = () =>
+    adminFetch('/api/admin/system-health')
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => { if (d?.import) setHostImport(d.import); return d?.import ?? null; })
+      .catch(() => null);
+
   useEffect(() => {
     let alive = true;
     adminFetch('/api/admin/system-health')
@@ -181,6 +198,39 @@ export default function AdminImport() {
     }
   };
 
+  // Record the ceiling from inside the panel. The value is typed by the
+  // operator and confirmed against the host's own control panel — the app
+  // never guesses it, and the env var still wins where one is set.
+  const saveBudget = async () => {
+    const value = Number(budgetDraft);
+    if (!Number.isFinite(value) || value <= 0) {
+      showToastError('Enter the memory limit as a positive number of MiB (e.g. 600)');
+      return;
+    }
+    if (!budgetConfirmed) {
+      showToastError('Tick the confirmation first — the figure has to come from the host, not from a guess');
+      return;
+    }
+    setBudgetBusy(true);
+    try {
+      const data = await writeAdmin('/api/admin/import-budget', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ budgetMiB: value }),
+      });
+      setBudgetDraft('');
+      setBudgetConfirmed(false);
+      showToast(`Memory budget recorded: ${data.budgetMiB} MiB — import is open.`);
+      await refreshHostImport();
+    } catch (e: any) {
+      const msg = e instanceof AdminWriteError ? e.error : (e?.message || 'Could not record the budget');
+      setLastFailure(describeImportFailure(e instanceof AdminWriteError ? e.status : 0, msg));
+      showToastError(msg);
+    } finally {
+      setBudgetBusy(false);
+    }
+  };
+
   const downloadSample = async () => {
     try {
       const r = await adminFetch('/api/admin/products/import/sample');
@@ -249,6 +299,54 @@ export default function AdminImport() {
             Import is blocked on this host — a file will be refused before any row is parsed.
           </p>
           <p className="text-xs text-amber-700 leading-relaxed">{readiness.text}</p>
+
+          <div className="mt-3 pt-3 border-t border-amber-200 space-y-2">
+            <p className="text-xs font-medium text-amber-900">
+              Record the limit here instead
+              {hostImport?.source === 'env' && ' — not needed: the environment variable already wins'}
+            </p>
+            {hostImport?.hostLimitMiB ? (
+              <p className="text-[11px] text-amber-700">
+                This container reports <strong>{hostImport.hostLimitMiB} MiB</strong>; the process is currently
+                using <strong>{hostImport.servingBaselineMiB} MiB</strong> to serve the site.
+                {hostImport.suggestedBudgetMiB
+                  ? ` A budget of ${hostImport.suggestedBudgetMiB} MiB leaves room for the container and the import.`
+                  : ' That leaves no room for an import — raise the plan or import from a bigger host.'}
+              </p>
+            ) : (
+              <p className="text-[11px] text-amber-700">
+                This host does not report a container limit to Node — read it from hPanel and enter it below.
+              </p>
+            )}
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="number"
+                min={1}
+                value={budgetDraft}
+                onChange={e => setBudgetDraft(e.target.value)}
+                placeholder={`e.g. ${hostImport?.suggestedBudgetMiB ?? 600}`}
+                className="w-32 border border-amber-300 rounded-md px-2 py-1 text-sm bg-white"
+              />
+              <span className="text-xs text-amber-700">MiB</span>
+              <button
+                onClick={saveBudget}
+                disabled={budgetBusy}
+                className="px-3 py-1.5 bg-amber-600 text-white rounded-md text-xs disabled:opacity-50"
+              >
+                {budgetBusy ? 'Recording…' : 'Record limit'}
+              </button>
+            </div>
+            <label className="flex items-start gap-2 text-[11px] text-amber-800">
+              <input
+                type="checkbox"
+                checked={budgetConfirmed}
+                onChange={e => setBudgetConfirmed(e.target.checked)}
+                className="mt-0.5"
+              />
+              I read this figure from the host&apos;s own memory limit, and it is below it — the container has
+              overhead beyond this app.
+            </label>
+          </div>
         </div>
       )}
 

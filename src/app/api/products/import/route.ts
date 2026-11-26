@@ -3,7 +3,8 @@ import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
 import { parseImportCsv, columnReport, applyColumnMapping } from '@/lib/product-import';
-import { buildIdentityMaps, applyRowLoop, summarizePreview, memoryBudgetMiB, estimateImportMiB, safeChunkSize, findCategoryId, type RowOutcome } from '@/lib/import-apply';
+import { buildIdentityMaps, applyRowLoop, summarizePreview, estimateImportMiB, safeChunkSize, findCategoryId, type RowOutcome } from '@/lib/import-apply';
+import { resolveImportBudget } from '@/lib/import-budget';
 
 /**
  * Canonical product import entry point. The admin-namespaced route
@@ -173,7 +174,11 @@ export async function POST(req: NextRequest) {
     const db = getDb();
     const catalogueSize = (db.prepare('SELECT COUNT(*) AS n FROM products').get() as any).n as number;
     const projectedMiB = estimateImportMiB(parsed.rows.length, catalogueSize);
-    const budgetMiB = memoryBudgetMiB();
+    // Env var first, then the figure the operator recorded in Admin → Import
+    // (src/lib/import-budget.ts). Both are read values — the rule this gate
+    // enforces is "a limit nobody has read is not a limit", not "only env
+    // vars count", and the panel now offers a way to read it and record it.
+    const budgetMiB = resolveImportBudget(db).budgetMiB;
     if (budgetMiB === null) {
       return NextResponse.json(
         {
@@ -181,7 +186,8 @@ export async function POST(req: NextRequest) {
             `Import refused: the host memory limit is unknown — IMPORT_MEM_BUDGET_MIB is not set, and a limit nobody has read is not a limit. ` +
             `IMPORT_MEM_BUDGET_MIB is an hPanel environment variable (Hosting → hPanel → Advanced → Environment Variables; it is NOT a file in this app). ` +
             `Set it in MiB of total process RSS, BELOW the host's actual memory limit — the container has overhead beyond this process, so the budget must be a ceiling of its own, not equal to the plan's number. ` +
-            `This import projects ~${projectedMiB} MiB on top of the ${+(process.memoryUsage().rss / (1024 * 1024)).toFixed(1)} MiB serving baseline. Next action: set the variable, then re-run the preview. Nothing was written.`,
+            `This import projects ~${projectedMiB} MiB on top of the ${+(process.memoryUsage().rss / (1024 * 1024)).toFixed(1)} MiB serving baseline. ` +
+            `Next action: set the variable, then re-run the preview — or record the same figure in Admin → Products → Import, which needs no hPanel access (System Health shows which one is in force). Nothing was written.`,
           safeChunk: null,
         },
         { status: 413 },

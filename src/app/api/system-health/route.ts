@@ -3,7 +3,7 @@ import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
 import { isEmailConfigured, testSmtpConnection } from '@/lib/email';
-import { memoryBudgetMiB } from '@/lib/import-apply';
+import { resolveImportBudget, hostMemoryLimitMiB, suggestedBudgetMiB } from '@/lib/import-budget';
 import fs from 'fs';
 import path from 'path';
 
@@ -50,7 +50,10 @@ export async function GET() {
   // IMPORT_MEM_BUDGET_MIB is unset, and the refusal only ever appeared as a
   // toast on the import page. Reading it through the same accessor the gate
   // uses means this tile can never drift from the gate's own decision.
-  const importBudget = memoryBudgetMiB();
+  const resolvedBudget = resolveImportBudget(db);
+  const importBudget = resolvedBudget.budgetMiB;
+  const hostLimit = hostMemoryLimitMiB();
+  const servingBaselineMiB = +(process.memoryUsage().rss / (1024 * 1024)).toFixed(1);
 
   // Errors
   const errorCount = (db.prepare("SELECT COUNT(*) as cnt FROM activity_logs WHERE action LIKE '%error%' AND created_at >= datetime('now','-7 days')").get() as any).cnt;
@@ -75,10 +78,14 @@ export async function GET() {
     counts: { totalProducts, publishedProducts },
     import: {
       budgetMiB: importBudget,
+      source: resolvedBudget.source,
       ready: importBudget !== null,
+      hostLimitMiB: hostLimit,
+      servingBaselineMiB,
+      suggestedBudgetMiB: suggestedBudgetMiB(hostLimit, servingBaselineMiB),
       blocker: importBudget !== null
         ? null
-        : 'IMPORT_MEM_BUDGET_MIB is not set on this host, so Admin → Products → Import refuses every file with HTTP 413 (Preview included, Apply stays locked). It is an hPanel environment variable — Hosting → hPanel → Advanced → Environment Variables — set it in MiB below the host\'s real memory limit, then restart the app.',
+        : 'No memory ceiling has been read for this host, so Admin → Products → Import refuses every file with HTTP 413 (Preview included, Apply stays locked). Set IMPORT_MEM_BUDGET_MIB in hPanel (Hosting → hPanel → Advanced → Environment Variables), or record the figure here in Admin → Import — an operator-read number either way, never a default.',
     },
   });
 }
