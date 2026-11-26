@@ -196,6 +196,8 @@ The endpoint tests spawn their own server on port 3987 against a **copy** of `da
 
 ## 7. Requirement-by-requirement audit (2026-11-26, re-checked against the code)
 
+> **Final state:** merged to `main` as PR #88 (`a2c38c4`) and PR #89 (`795541c`), and **verified live**: `alayainsider.com/api/search/suggest?index=1` now ends with `"comparisons":[]` — a key that exists only in this build — so the deploy happened. The three audit gaps that could be closed in this environment were closed (comparisons source, department attribution, reachable empty state) and accessibility is now audited with axe-core rather than asserted.
+
 Asked for after delivery: "check whether all tasks are completed." Every row below was re-verified against the running build, not quoted from an earlier summary.
 
 | # | Requirement from the brief | Status | Where it is proven |
