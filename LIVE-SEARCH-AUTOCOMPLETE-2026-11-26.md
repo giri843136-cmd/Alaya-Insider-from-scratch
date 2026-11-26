@@ -224,8 +224,25 @@ Asked for after delivery: "check whether all tasks are completed." Every row bel
 
 | Gap | Status | Why |
 |---|---|---|
-| Visual layout checked at 320 / 375 / 768 / 1024 / 1440 px | 🟡 | No browser in this environment (no Playwright/Chromium; browser binaries are not downloadable from the allowed hosts). What exists instead: an overflow guard test that pins the structural invariants (popup absolutely positioned inside the field's `min-w-0` wrapper, `break-words`, `shrink-0` type label, 70vh scroll cap, 44px rows) so the no-overflow property cannot regress silently. Nobody has *seen* it at a small width. |
+| Visual layout checked at 320 / 375 / 768 / 1024 / 1440 px | 🟡 | **A browser was actively pursued and is unavailable**: `@sparticuz/chromium` ships a real Chromium inside the npm tarball and it launched, but the binary needs `libnspr4.so` / `libnss3.so` / `libnssutil3.so`; there is no root, no apt, and the only reachable hosts are github / npm / pypi, so the libraries cannot be installed. (The packages were removed again — they are not in the manifest.) What exists instead: an overflow guard test that pins the structural invariants (popup absolutely positioned inside the field's `min-w-0` wrapper, `break-words`, `shrink-0` type label, 70vh scroll cap, 44px rows) so the no-overflow property cannot regress silently. Nobody has *seen* it at a small width. |
 | Real screen-reader pass (VoiceOver/NVDA) | 🟡 (narrowed) | **axe-core now runs in the test suite** over three real states (closed, open with results, keyboard-selected, empty) and reports **zero violations** — roles, names, required ARIA, aria-controls/activedescendant pointing at real nodes, duplicate ids, listbox/option structure. What axe cannot do in jsdom is colour contrast, target size, or judge whether a screen reader's announcement order sounds right. Those still need a person. |
 | ~~Department scoping exact for legacy categories~~ | ✅ **closed** | Fixed and measured: a department now owns its whole subtree, so products filed under stale roots (`Home`, `Luggage`, `Audio`) are attributed correctly. `department-coverage.test.ts` runs the real catalogue: **20/20 products attributed**, zero leaks into a department that does not own them, and a real department with no products shows none instead of other departments'. |
 
 Everything else in the brief is implemented and verified. The deployed site additionally has **no published products at all**, which is a data condition on the host, not a code gap — `/products`, `/brands` and even the pre-existing `/api/search` are empty for the same reason.
+
+---
+
+## 8. Second pass, after the audit (2026-11-26, later)
+
+Two defects survived the first audit because every test rendered **one** of the header's two search fields. Both are fixed, and both now have tests that would fail again if they came back.
+
+| Defect | What was wrong | Fix | Proof |
+|---|---|---|---|
+| Two identical `search` landmarks | The header renders the form twice (desktop row + mobile row). Only one is displayed, but both were `role="search"` with no accessible name, so the page contained two indistinguishable "search" regions — an axe `landmark-unique` violation and a real annoyance for a screen-reader user tabbing landmarks. | Each form is named: `Site search` and `Site search (mobile)`. | `search-suggest.a11y.test.ts` renders the pair exactly as the header does and reports **zero** violations — plus a **negative control**: the same pair, unnamed, is still reported. That control is what makes this a fix rather than a coincidence. |
+| Wrong mobile keyboard | A phone offered a general text keyboard with autocapitalise and autocorrect on, so "muji" could be silently typed as "Muji". | `inputmode="search"`, `enterkeyhint="search"`, `autocapitalize="none"`, `autocorrect="off"`, `spellcheck="false"`. | Pinned by assertion in `search-suggest-markup.test.ts`. |
+
+Also worth recording, because it is the kind of thing that gets lost: an earlier local attempt at the legacy-department problem re-homed orphaned categories **by name similarity** ("Home" → "Home, Furniture & Kitchen"). That was superseded by the subtree-attribution fix, which is exact rather than guesswork. The name-matching version is not in the codebase.
+
+**Final state:** 161 suites / 1496 tests passing, 0 failing. `tsc --noEmit` clean. ESLint clean on every file touched.
+
+What remains genuinely undone, and cannot be done from this environment: seeing the panel with human eyes at 320–1440 px, and hearing it with a screen reader. Everything else in the brief is implemented, tested and measured.
