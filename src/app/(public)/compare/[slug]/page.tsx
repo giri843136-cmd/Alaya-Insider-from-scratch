@@ -118,7 +118,7 @@ export default async function ComparisonPage({ params }: { params: Promise<{ slu
                   {/* P8 (archive-render guard finding): the comparison's own query returns
                       these products — their names must server-render as detail links, or a
                       crawler on the comparison page has no in-site path to the catalogue. */}
-                  <Link href={`/product/${p.slug}`} className="hover:underline">{p.name}</Link>
+                  <Link href={`/product/${p.slug}`} className="break-words hover:underline">{p.name}</Link>
                 </h3>
                 {p.best_for && <p className="mt-3 text-[12.5px] leading-relaxed text-ink-muted"><strong>Best for:</strong> {p.best_for}</p>}
                 {p.pros[0] && <p className="mt-2 text-[12.5px] text-forest">+ {p.pros[0]}</p>}
@@ -143,7 +143,7 @@ export default async function ComparisonPage({ params }: { params: Promise<{ slu
                   <th className="w-40 p-4 text-left font-semibold text-ink-muted">Feature</th>
                   {products.map((p: any) => (
                     <th key={p.id} className="p-4 text-left font-semibold text-[#0f1111]">
-                      <Link href={`/product/${p.slug}`} className="hover:underline">{p.name}</Link>
+                      <Link href={`/product/${p.slug}`} className="break-words hover:underline">{p.name}</Link>
                     </th>
                   ))}
                 </tr>

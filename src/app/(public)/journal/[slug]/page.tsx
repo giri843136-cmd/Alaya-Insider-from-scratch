@@ -161,7 +161,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
             <ul className="space-y-2">
               {rows.map((p: any) => (
                 <li key={p.slug}>
-                  <Link href={`/product/${p.slug}`} className="text-sm text-accent underline underline-offset-2">{p.name}</Link>
+                  <Link href={`/product/${p.slug}`} className="break-words text-sm text-accent underline underline-offset-2">{p.name}</Link>
                 </li>
               ))}
             </ul>

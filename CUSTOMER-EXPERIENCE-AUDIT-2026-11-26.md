@@ -305,6 +305,26 @@ Two gaps found:
 - Every animation is inside `@media (prefers-reduced-motion: no-preference)`: a visitor who asks for reduced motion never gets one, and no `reduce` block re-enables an animation.
 - Scroll-driven reveals use the browser's own `view()` timeline where supported; a browser without it renders the content plainly.
 
+---
+
+## 1i. Eighth pass — labels, wrapping, responsive and security (Parts 13, 14, 15)
+
+**Measured first, on the running build.** Viewport meta `width=device-width, initial-scale=1`, `lang="en"`, exactly one `<h1>` per page, zero images without `alt`, a skip link on every page checked (`/`, `/products`, PDP, comparison, contact, search) — all correct. `/api/products` returns only the public allow-list (no `current_price`, `rating`, `affiliate_network`, tracking ids or `specifications`), every `/api/admin/*` route answers 401 unauthenticated, and the response carries `nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy`, `Strict-Transport-Security` (preload), a real CSP and a `Permissions-Policy`. `/admin` is a client-rendered shell that shows no data before authentication.
+
+**Defects fixed**
+
+| # | Defect | Evidence | Fix |
+|---|---|---|---|
+| 1 | **Contact form fields had no accessible name.** Four `<label>`s with no `for`, four controls with no `id` — a screen reader announced "edit text" with nothing else, and clicking a label did not focus its field. | `/contact` HTML: 8 control ids, only the 4 header ones associated | `htmlFor`/`id` pairs on all four, plus `autocomplete="name"` / `"email"`. Verified after: **8 of 8** controls associated, zero bare labels. |
+| 2 | **Product names could not wrap.** A regenerative row with a 200-character unbroken run has no break opportunity, forcing a horizontal scrollbar on a 320px screen. | pathological name row (Part 3 fixture) | `break-words` on the PDP `<h1>`, card title, rail link, comparison links and journal links. |
+| 3 | **Two carousel arrow icons were announced raw.** Their buttons were labelled, but the glyphs themselves were not hidden. | source | `aria-hidden="true"` on both; a test now fails if any icon in `src/components/public` is neither hidden nor inside a labelled/hidden wrapper. |
+
+**Recorded, not fixed:** article and static-page bodies are rendered with `dangerouslySetInnerHTML` from admin-authored HTML with no sanitizer. That is a trust-boundary decision (the writer is an authenticated admin), not an exploitable public input path — but it means an admin account compromise, or a bad import, becomes stored XSS. Adding a sanitizer needs an allowlist that will strip editors' markup, so it belongs in a decision with the owner, not in a reliability pass. Noted in §5.
+
+**What I cannot verify here, stated plainly:** no browser or device exists in this sandbox. The 320/360/375/390/430/768/1024/1280/1440 px sweep, touch-target sizes, focus-ring visibility and actual screen-reader output were **not** observed. What is verified is the markup those depend on: viewport, wrapping rules, labeled controls, hidden decorative icons, and `overflow-x-auto` scoping for the comparison table. Everything else in this pass is source-level, not device-level.
+
+**Part 16 (copy).** Every public page checked (`/`, `/products`, PDP, `/contact`, `/search?q=zzzz`, `/saved`, `/compare`, `/journal`) is free of `undefined`, `NaN`, `[object Object]`, `null`, `{{`, `}}`, `SQLITE` and `TypeError` in its rendered text.
+
 ## 2. Already handled correctly (verified, not assumed)
 
 These were probed and are **already right**. The saved-items row is now covered by tests, because
@@ -334,7 +354,7 @@ These were probed and are **already right**. The saved-items row is now covered 
 tsc --noEmit      clean
 eslint .          0 errors (24 warnings, pre-existing class)
 npm run build     ok — marker stamped with HEAD
-jest              152 suites passed, 0 failed · 1384 passed, 118 skipped
+jest              153 suites passed, 0 failed · 1395 passed, 118 skipped
 ```
 
 New in this audit:
@@ -349,6 +369,7 @@ New in this audit:
 | `src/lib/__tests__/unit-form-limits.test.ts` | 9 | no silent truncation, `Retry-After` (Part 9) |
 | `src/lib/__tests__/unit-api-failure.test.ts` | 4 | shaped 503 when the database is gone (Part 10) |
 | `src/lib/__tests__/unit-url-and-motion.test.ts` | 5 | tombstone caching, sitemap scope, motion fallbacks (Parts 11–12) |
+| `src/lib/__tests__/unit-labels-and-wrap.test.ts` | 11 | labels, wrapping, icon hiding (Parts 13–14) |
 
 No existing assertion was weakened. Two guards were **retargeted** earlier in this branch when the
 search page stopped rendering its own input (`nav-departments`, `chrome-admin`) — same invariant,
@@ -405,7 +426,12 @@ different box; noted in that PR.
 8. **Prices and ratings cannot be demonstrated with this data.** All 20 published products carry
    `current_price = null` and `rating = null`, so price/rating sorting and filtering are verified
    by unit test only. A data gap for the owner, not a code fix.
-9. **Content, not code:** pros/cons are genuinely review-grounded for **1 of 86** products (Amazon
+9. **Admin-authored HTML is rendered unsanitised.** Article and static-page bodies go through
+   `dangerouslySetInnerHTML` with no allowlist. It is a trust-boundary decision (the writer is an
+   authenticated admin) rather than a public input path, but it means an admin compromise or a bad
+   import becomes stored XSS. Needs an allowlist agreed with the owner — it will strip some editor
+   markup, so it is not a change to make silently inside a reliability pass.
+10. **Content, not code:** pros/cons are genuinely review-grounded for **1 of 86** products (Amazon
    walls off review pages); `benefits` is blank on all 86 by decision. That is a content gap the
    audit does not dress up as a bug.
 

@@ -194,7 +194,7 @@ export default function ProductRail({
                     </span>
                   </Link>
                   <h3 className="mt-2 line-clamp-2 text-[12.5px] leading-snug text-[#0f1111]">
-                    <Link href={`/product/${p.slug}`} className="hover:underline">{p.name}</Link>
+                    <Link href={`/product/${p.slug}`} className="break-words hover:underline">{p.name}</Link>
                   </h3>
                   {p.brand_name && <p className="mt-0.5 truncate text-[11px] text-ink-muted">{p.brand_name}</p>}
                   <p className="mt-auto pt-1.5 text-[11px] italic text-ink-muted/80">See live price on Amazon</p>
