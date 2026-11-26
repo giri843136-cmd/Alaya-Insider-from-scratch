@@ -23,8 +23,59 @@ export default function AdminProducts() {
   // filter-independent). published === 0 renders a persistent alarm — an
   // empty public catalogue must never again be quiet in the admin.
   const [counts, setCounts] = useState<import('@/lib/admin-products-display').CatalogueCounts | null>(null);
+  // "whatever I do in the panel is final." Snapshot = make what is in this
+  // database the catalogue a host boots from, without a developer script.
+  const [snapshotting, setSnapshotting] = useState(false);
   // Step 4: quiet auto-dismissing success; persistent-until-dismissed failure.
   const { success: showToast, error: showToastError } = useToast();
+
+  /**
+   * SNAPSHOT — the panel's own answer to "the catalogue that ships with the
+   * build". Owner, 2026-11-26: "what ever i will do on admin that should be the
+   * final everywhere same should run", and no code change every time products
+   * are imported.
+   *
+   *   Download            → a file the owner can commit or keep.
+   *   Save snapshot on    → writes data/seed/catalogue.json on THIS server,
+   *   server                the file the boot loader reads first.
+   */
+  const downloadSnapshot = async () => {
+    setSnapshotting(true);
+    try {
+      const res = await adminFetch('/api/admin/catalogue/snapshot');
+      if (!res.ok) throw new Error(`Snapshot failed (${res.status})`);
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `catalogue-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('Catalogue snapshot downloaded');
+    } catch (e: any) {
+      showToastError(e?.message || 'Could not download the snapshot');
+    } finally {
+      setSnapshotting(false);
+    }
+  };
+
+  const saveSnapshotOnServer = async () => {
+    setSnapshotting(true);
+    try {
+      const data = await writeAdmin('/api/admin/catalogue/snapshot', { method: 'POST' });
+      if (data?.ok) {
+        showToast(`Saved ${data.written} — ${data.summary}. This server now boots from this catalogue.`);
+      } else {
+        showToastError(data?.error || 'The snapshot was written but does not load — check the server log.');
+      }
+    } catch (e: any) {
+      showToastError(e instanceof AdminWriteError ? e.error : 'Could not save the snapshot on this server');
+    } finally {
+      setSnapshotting(false);
+    }
+  };
   // P0 (owner ruling 2026-09-22): the list's own Archive action SOFT-DELETES
   // (deleted_at set), so "Archived" in this list means deleted_at IS NOT NULL
   // — the ?deleted=1 mode. A soft-delete must never be the last thing the
@@ -242,7 +293,25 @@ Each row returns to its pre-archive status: a row that was published comes back 
           <h1 className="text-xl font-semibold text-gray-800">Products</h1>
           <p className="text-sm text-gray-400">{pagination.total} total</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            disabled={snapshotting}
+            onClick={downloadSnapshot}
+            className="px-4 py-2 border border-gray-200 text-gray-600 text-sm rounded-md hover:border-accent transition-colors disabled:opacity-50"
+            title="Download the catalogue as the seed file the site boots from"
+          >
+            Download snapshot
+          </button>
+          <button
+            type="button"
+            disabled={snapshotting}
+            onClick={saveSnapshotOnServer}
+            className="px-4 py-2 border border-gray-200 text-gray-600 text-sm rounded-md hover:border-accent transition-colors disabled:opacity-50"
+            title="Write data/seed/catalogue.json on this server, so it boots with this catalogue"
+          >
+            {snapshotting ? 'Saving…' : 'Save snapshot on server'}
+          </button>
           <Link href="/admin/products/new"
             className="px-4 py-2 bg-accent text-white text-sm rounded-md hover:bg-accent-light transition-colors">
             Add Product

@@ -7,6 +7,7 @@ import { normalizeImageSource } from '@/lib/image-provenance';
 import { v4 as uuid } from 'uuid';
 import slugify from 'slugify';
 import { revalidateCatalogue } from '@/lib/revalidate';
+import { invalidateSearchIndex } from '@/lib/search-index';
 
 // TASK 26: public allow-list — NO internal id, NO parent_id, NO sort_order.
 // Consumers key and filter by slug; the /api/products?category= filter is
@@ -147,6 +148,7 @@ export async function POST(req: NextRequest) {
       // UNIT AG: provenance recorded at the write path; '' = UNVERIFIED.
       normalizeImageSource(data.image_source));
 
+    invalidateSearchIndex();
     revalidateCatalogue(['/categories', '/products']);
     return NextResponse.json({ id, slug }, { status: 201 });
   } catch (e: any) {

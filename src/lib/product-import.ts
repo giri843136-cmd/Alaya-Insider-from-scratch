@@ -37,6 +37,13 @@ export const IMPORT_COLUMNS = [
   'specifications', 'primary_image',
   'image_source', 'india_asin', 'us_asin', 'asin', 'slug', 'current_price', 'currency', 'rating',
   'review_count', 'status', 'seo_title', 'seo_description',
+  // ── 2026-11-26: the fields an import could not express ──────────────────
+  // Owner: "whatever i will do on admin that should be the final everywhere"
+  // and "i cant request you to make changes for every time when i will import
+  // products". Every one of these was editable in the panel and silently
+  // unimportable, so a complete product could only be finished by hand — or by
+  // asking for a code change. Optional: an old 26-column file still imports.
+  'gallery_images', 'thumbnail', 'image_alt', 'previous_price', 'canonical_url', 'focus_keyword',
 ] as const;
 
 const REQUIRED = ['name', 'category'] as const;
@@ -100,6 +107,12 @@ const SAMPLE_VALUES: Record<(typeof IMPORT_COLUMNS)[number], string> = {
   status: 'draft',
   seo_title: 'Sample SEO title — never import this',
   seo_description: 'Sample SEO description — never import this',
+  gallery_images: '',
+  thumbnail: '',
+  image_alt: '',
+  previous_price: '',
+  canonical_url: '',
+  focus_keyword: '',
 };
 export const SAMPLE_CSV: string =
   IMPORT_COLUMNS.join(',') + '\n' +
@@ -136,6 +149,14 @@ export interface ImportRow {
   status: 'draft' | 'published';
   seo_title: string;
   seo_description: string;
+  /** pipe-separated in the cell, stored as a JSON array of URLs. */
+  gallery_images: string[];
+  thumbnail: string;
+  image_alt: string;
+  previous_price: number | null;
+  /** Absolute http(s) URL or '' — a canonical that cannot be used is refused. */
+  canonical_url: string;
+  focus_keyword: string;
   errors: string[];
   warnings: string[];
   /** True only when the CSV actually carried a status cell (updates must not unpublish rows whose status the file omitted). */
@@ -496,6 +517,12 @@ export function parseImportCsv(text: string): ImportResult {
       benefits: header.includes('benefits'),
         seo_title: header.includes('seo_title'),
         seo_description: header.includes('seo_description'),
+        gallery_images: header.includes('gallery_images'),
+        thumbnail: header.includes('thumbnail'),
+        image_alt: header.includes('image_alt'),
+        previous_price: header.includes('previous_price'),
+        canonical_url: header.includes('canonical_url'),
+        focus_keyword: header.includes('focus_keyword'),
       },
       short_description: jsonLdSafe('short_description'),
       why_we_recommend: safeCol(cells, 'why_we_recommend'),
@@ -525,6 +552,28 @@ export function parseImportCsv(text: string): ImportResult {
       statusSupplied: statusCell.trim() !== '',
       seo_title: jsonLdSafe('seo_title'),
       seo_description: jsonLdSafe('seo_description'),
+      gallery_images: splitList(col(cells, 'gallery_images')).filter(Boolean),
+      thumbnail: col(cells, 'thumbnail'),
+      image_alt: col(cells, 'image_alt'),
+      previous_price: (() => {
+        const raw = col(cells, 'previous_price');
+        return raw && num(raw) !== null ? num(raw) : null;
+      })(),
+      // A canonical has to be a usable absolute http(s) URL or nothing at all:
+      // a wrong canonical tells Google to credit a page that does not exist.
+      canonical_url: (() => {
+        const raw = col(cells, 'canonical_url').trim();
+        if (!raw) return '';
+        try {
+          const u = new URL(raw);
+          return (u.protocol === 'http:' || u.protocol === 'https:') && u.hostname
+            ? u.toString().replace(/\/+$/, '')
+            : '';
+        } catch {
+          return '';
+        }
+      })(),
+      focus_keyword: col(cells, 'focus_keyword'),
       errors,
       warnings,
     });
