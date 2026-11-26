@@ -95,3 +95,39 @@ Copy button) instead of a four-second toast.
 Nothing in this flow requires the brand page, prices, ratings or images — the
 row carries our own words and the ASIN only; Amazon-owned data stays out of the
 catalogue (see `product-research/internal/verification-us.csv`).
+
+---
+
+## Images open on one device and not on another
+
+That is not a device problem. It is almost always one of these two, and the
+panel can now tell you which.
+
+**1. The files are not on that deployment.** The catalogue row travels in the
+database; the picture travels with the build. A host that never received
+`public/images/products/…` renders the page and 404s on the `<img>`.
+
+→ Open **Admin → System Health → Product images**. It lists every reference that
+does not resolve on *this* host, by path. If it lists them, the deploy did not
+carry `public/images/` — pull the commit that added the images and rebuild.
+
+**2. The optimizer cannot run on that host.** Next serves pictures through
+`/_next/image?url=…`, which needs `sharp` (correct platform binary), AVIF
+support and room in the request budget. When it fails, every `<Image>` breaks on
+every device while the files themselves are perfectly fine.
+
+→ Test it directly: open
+`https://<your-domain>/images/products/kenhao-67w-3-port-car-charger/kenhao-67w-car-charger-angle.jpg`
+(raw file, must be an image) and
+`https://<your-domain>/_next/image?url=%2Fimages%2Fproducts%2Fkenhao-67w-3-port-car-charger%2Fkenhao-67w-car-charger-angle.jpg&w=1080&q=75`
+(the optimizer, must also be an image).
+If the first works and the second 500s, set **`IMAGE_UNOPTIMIZED=1`** in hPanel
+environment variables and restart: `next/image` will emit the original file URLs
+instead of `/_next/image`. Pictures load everywhere again — bigger, but present.
+
+Both URLs, verified on a healthy build:
+
+| URL | Expected |
+|---|---|
+| `/images/products/kenhao-67w-3-port-car-charger/kenhao-67w-car-charger-angle.jpg` | `200 image/jpeg` · 194,792 B |
+| `/_next/image?url=…angle.jpg&w=1080&q=75` | `200 image/jpeg` · 69,939 B (WebP/AVIF negotiated) |
