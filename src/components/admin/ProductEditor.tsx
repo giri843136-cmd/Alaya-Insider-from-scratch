@@ -19,7 +19,7 @@ interface Props {
 const defaultProduct = {
   name: '', slug: '', brand_id: '', category_id: '', subcategory_id: '', sku: '',
   current_price: 0, previous_price: '', currency: 'USD', rating: 0, review_count: 0,
-  primary_image: '', image_alt: '', image_source: '', short_description: '', full_description: '',
+  primary_image: '', gallery_images: [] as string[], image_alt: '', image_source: '', short_description: '', full_description: '',
   why_we_recommend: '', best_for: '', specifications: {} as Record<string, string>, benefits: [] as string[], pros: [] as string[], cons: [] as string[],
   buying_advice: '', tags: [] as string[], status: 'draft',
   is_featured: false, is_trending: false, is_editors_pick: false,
@@ -61,7 +61,13 @@ export default function ProductEditor({ productId }: Props) {
               subcategory_id: p.subcategory_id || '', sku: p.sku || '',
               current_price: p.current_price || 0, previous_price: p.previous_price || '',
               currency: p.currency || 'USD', rating: p.rating || 0, review_count: p.review_count || 0,
-              primary_image: p.primary_image || '', image_alt: p.image_alt || '',
+              primary_image: p.primary_image || '',
+              // GET parses gallery_images to an array; older rows may still
+              // carry a JSON string, so accept both and drop junk.
+              gallery_images: Array.isArray(p.gallery_images)
+                ? p.gallery_images.filter(Boolean)
+                : (() => { try { const g = JSON.parse(p.gallery_images || '[]'); return Array.isArray(g) ? g.filter(Boolean) : []; } catch { return []; } })(),
+              image_alt: p.image_alt || '',
               image_source: p.image_source || '',
               short_description: p.short_description || '', full_description: p.full_description || '',
               why_we_recommend: p.why_we_recommend || '', best_for: p.best_for || '',
@@ -184,7 +190,78 @@ export default function ProductEditor({ productId }: Props) {
     } catch (e: any) {
       showToastError(e instanceof AdminWriteError ? e.error : 'Upload failed');
     }
+    e.target.value = ''; // allow re-picking the same file
   };
+
+  /**
+   * GALLERY — several images at once (owner report, 2026-11-26: "why i cant
+   * able to upload multiple product images at once").
+   *
+   * The editor had no gallery control at all: one file input, writing
+   * primary_image, and nothing that could ever populate gallery_images. The
+   * upload endpoint takes ONE file per request, so this uploads them
+   * sequentially and appends each result — order preserved, one failure never
+   * discards the ones that already landed.
+   */
+  const [galleryBusy, setGalleryBusy] = useState<{ done: number; total: number } | null>(null);
+
+  const handleGalleryUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
+    setGalleryBusy({ done: 0, total: files.length });
+    const uploaded: string[] = [];
+    const failed: string[] = [];
+    let firstSource = '';
+    for (let i = 0; i < files.length; i++) {
+      const fd = new FormData();
+      fd.append('file', files[i]);
+      try {
+        const data = await writeAdmin('/api/admin/upload', { method: 'POST', body: fd });
+        if (data?.url) {
+          uploaded.push(data.url);
+          if (!firstSource && data.source) firstSource = data.source;
+        }
+      } catch (err: any) {
+        failed.push(`${files[i].name}: ${err instanceof AdminWriteError ? err.error : 'upload failed'}`);
+      }
+      setGalleryBusy({ done: i + 1, total: files.length });
+    }
+    setForm(f => ({
+      ...f,
+      gallery_images: [...f.gallery_images, ...uploaded],
+      // A first-ever upload also seeds the primary image, so a product is never
+      // left with a gallery and no main picture.
+      primary_image: f.primary_image || uploaded[0] || '',
+      image_source: f.image_source || firstSource,
+    }));
+    setGalleryBusy(null);
+    e.target.value = '';
+    if (uploaded.length) showSuccess(`${uploaded.length} image${uploaded.length === 1 ? '' : 's'} added to the gallery`);
+    if (failed.length) showToastError(`Could not upload ${failed.length}: ${failed.join(' · ')}`);
+  };
+
+  const removeGalleryImage = (url: string) =>
+    setForm(f => ({ ...f, gallery_images: f.gallery_images.filter(u => u !== url) }));
+
+  const makePrimary = (url: string) =>
+    setForm(f => ({
+      ...f,
+      primary_image: url,
+      // Keep the new primary out of the gallery so it is not rendered twice.
+      gallery_images: f.primary_image && !f.gallery_images.includes(f.primary_image)
+        ? [f.primary_image, ...f.gallery_images.filter(u => u !== url)]
+        : f.gallery_images.filter(u => u !== url),
+    }));
+
+  const moveGalleryImage = (url: string, delta: number) =>
+    setForm(f => {
+      const list = [...f.gallery_images];
+      const i = list.indexOf(url);
+      const j = i + delta;
+      if (i < 0 || j < 0 || j >= list.length) return f;
+      [list[i], list[j]] = [list[j], list[i]];
+      return { ...f, gallery_images: list };
+    });
 
   const updateList = (field: 'benefits' | 'pros' | 'cons' | 'tags', index: number, value: string) => {
     setForm(f => ({ ...f, [field]: f[field].map((item: string, i: number) => i === index ? value : item) }));
@@ -707,6 +784,49 @@ export default function ProductEditor({ productId }: Props) {
                   An image taken from a listing is Program Content and must not be stored. Record owner-photographed, owner-generated, or supplier-permissioned.
                 </p>
               </div>
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700 mb-1 block">
+                Gallery images <span className="text-gray-400 font-normal">({form.gallery_images.length}) — pick several at once</span>
+              </label>
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                onChange={handleGalleryUpload}
+                disabled={!!galleryBusy}
+                className="text-sm text-gray-500 file:mr-3 file:py-2 file:px-4 file:border file:border-gray-200 file:rounded-md file:text-sm file:bg-white file:text-gray-600 hover:file:border-accent disabled:opacity-50"
+              />
+              {galleryBusy && (
+                <p className="text-xs text-gray-500 mt-1">
+                  Uploading {galleryBusy.done} of {galleryBusy.total}…
+                </p>
+              )}
+              {form.gallery_images.length > 0 ? (
+                <ul className="mt-3 grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  {form.gallery_images.map((url, i) => (
+                    <li key={`${url}-${i}`} className="border border-gray-200 rounded-lg overflow-hidden">
+                      <img src={url} alt="" className="w-full h-28 object-cover bg-gray-50" />
+                      <div className="flex items-center justify-between gap-1 px-2 py-1.5 text-[11px]">
+                        <div className="flex gap-1">
+                          <button type="button" onClick={() => moveGalleryImage(url, -1)} disabled={i === 0}
+                            className="px-1.5 py-0.5 border border-gray-200 rounded disabled:opacity-30" title="Move earlier">↑</button>
+                          <button type="button" onClick={() => moveGalleryImage(url, 1)} disabled={i === form.gallery_images.length - 1}
+                            className="px-1.5 py-0.5 border border-gray-200 rounded disabled:opacity-30" title="Move later">↓</button>
+                          <button type="button" onClick={() => makePrimary(url)}
+                            className="px-1.5 py-0.5 border border-gray-200 rounded" title="Use as the primary image">Primary</button>
+                        </div>
+                        <button type="button" onClick={() => removeGalleryImage(url)}
+                          className="px-1.5 py-0.5 border border-red-200 text-red-600 rounded">Remove</button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-xs text-gray-400 mt-2">
+                  No gallery images yet. Select two or more files above — each is uploaded and appended in the order you picked them.
+                </p>
+              )}
             </div>
             <div>
               <label className="text-sm font-medium text-gray-700 mb-1 block">Image Alt Text</label>
