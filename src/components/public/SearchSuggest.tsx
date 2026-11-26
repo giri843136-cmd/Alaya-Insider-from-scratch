@@ -88,6 +88,10 @@ export default function SearchSuggest({
   const inputId = `${idPrefix}-${name}`;
   const listId = `${idPrefix}-suggest-list`;
   const helpId = `${idPrefix}-suggest-help`;
+  const inputLabel = 'Search products, brands and guides';
+  // One row is not "1 suggestions": both announcement paths go through here.
+  const countAnnouncement = (count: number, query: string) =>
+    `${count} suggestion${count === 1 ? '' : 's'} for ${query}`;
   const uid = useId().replace(/:/g, '');
 
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -179,7 +183,7 @@ export default function SearchSuggest({
           setAnnounce(
             matched === 0
               ? `No matches for ${query}. Press Enter to search.`
-              : `${next.length} suggestion${next.length === 1 ? '' : 's'} for ${query}`,
+              : countAnnouncement(next.length, query),
           );
         })
         .catch((error: unknown) => {
@@ -221,7 +225,9 @@ export default function SearchSuggest({
         setOpen(true);
         const matched = local.suggestions.filter((row) => row.type !== 'query').length;
         setAnnounce(
-          matched === 0 ? `No matches for ${trimmed}. Press Enter to search.` : `${local.suggestions.length} suggestions for ${trimmed}`,
+          matched === 0
+            ? `No matches for ${trimmed}. Press Enter to search.`
+            : countAnnouncement(local.suggestions.length, trimmed),
         );
       }
     } else {
@@ -339,6 +345,10 @@ export default function SearchSuggest({
         aria-controls={listId}
         aria-autocomplete="list"
         aria-describedby={helpId}
+        // A field's name must not depend on its placeholder: the placeholder
+        // vanishes the moment someone types, and screen-reader users who have
+        // placeholders suppressed would otherwise meet an unnamed combobox.
+        aria-label={inputLabel}
         aria-activedescendant={open && active >= 0 && rowsForRender[active] ? idFor(active) : undefined}
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={onKeyDown}

@@ -263,4 +263,30 @@ describe('the two header fields together (the real header, not one field)', () =
     expect(new Set(ids).size).toBe(ids.length);
   });
 });
+
+describe('the field is named even when the placeholder is gone', () => {
+  /**
+   * The placeholder disappears the instant someone types — and some screen
+   * readers suppress placeholders entirely — so the combobox must carry its own
+   * name rather than borrowing one from hint text.
+   */
+  it('has an explicit accessible name', async () => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () => {
+      root.render(
+        createElement(
+          'form',
+          { action: '/search', method: 'get', role: 'search', 'aria-label': 'Site search' },
+          createElement(SearchSuggest, { idPrefix: 'hdr' }),
+        ),
+      );
+    });
+    const input = container.querySelector('input[name="q"]') as HTMLInputElement;
+    expect(input.getAttribute('aria-label')).toBe('Search products, brands and guides');
+    // Emptied, it still names itself: the name is not derived from the value.
+    expect(input.value).toBe('');
+  });
+});
 });
