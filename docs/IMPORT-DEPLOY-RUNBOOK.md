@@ -268,3 +268,72 @@ If `content.fingerprint` differs between two devices, the host is running **more
 ### What "sync at once" can and cannot mean
 
 A save is visible to the next request any server serves — that is now guaranteed, with no cache floor and a purge on write. It cannot reach a page that is **already open** on another device without that device reloading or navigating; no origin can push into an open tab. If the owner wants push, the honest answer is a reload, not a hidden refresh.
+
+---
+
+## "products: 0" — the live host has no catalogue at all
+
+A live host answered this on 2026-11-26:
+
+```json
+{"sha":null,"builtAt":null,"node":null,"environment":"production","servedBy":null,
+ "products":0,"images":{"ok":true,"checked":0,"missingCount":0},"productImageFiles":110,
+ "content":{"fingerprint":"64d025348216","products":0,"published":0,
+            "categories":452,"brands":0,"latestWrite":"2026-11-26T18:59:35Z"},
+ "instance":{"startedAt":"2026-11-26T18:59:34.977Z","pid":3748499}}
+```
+
+Read it in this order:
+
+| Field | Value | Meaning |
+|---|---|---|
+| `products` | `0` | **the whole story** — the database on this host has no products, so no page can show one |
+| `categories` | `452` | the taxonomy is compiled into `src/`, so it comes back every boot regardless |
+| `latestWrite` | boot + 1s | the only write this database has ever had is its own boot seeding |
+| `productImageFiles` | `110` | the images **are** deployed — this was never an image bug |
+| `sha` | `null` | the build marker was not in the artifact, so the host could not name itself |
+
+### Why
+
+`data/alaya.db` is gitignored (correct — it is a database, not source). The
+catalogue that *does* ship is `data/seed/catalogue.json`, and the boot loader
+read it **from disk**. A deploy that carries `.next` + `public` + `node_modules`
+has no `data/` at all, so the loader returned `reason: 'no-seed-file'` and the
+host booted empty while every page rendered perfectly.
+
+### Fixed in the build
+
+- `src/lib/seed-catalogue.ts` imports the same tracked JSON **statically**, so
+  webpack inlines it into the server bundle. Disk first (an operator can still
+  drop in a file), bundle as the fallback that always ships.
+- `/api/version` now reports **why**:
+
+  ```json
+  "seed": { "fileOnDisk": false, "bundled": true,
+            "lastRun": { "seeded": true, "reason": "loaded", "source": "bundled",
+                         "counts": { "brands": 6, "products": 21, "collections": 3 } } }
+  ```
+
+  and a plain-English `warning` when `products` is `0`.
+- `sha` is no longer allowed to be `null` on a normal build: `next.config.mjs`
+  compiles `BUILD_SHA` / `BUILD_TIME` into the bundle at build time, so even a
+  host that runs `next build` itself — or ships a partial `.next` — can still
+  say which build it is. `buildSource` says whether the value came from
+  `marker`, `bundle`, or `none`.
+
+Verified by removing `data/` entirely and booting a fresh database: 21 products,
+6 brands, 3 collections, 3 articles, 2 comparisons, 40 affiliate links — served
+`source: "bundled"`, storefront rendering.
+
+### Still true, and still the owner's decision
+
+A host whose filesystem is **ephemeral** (serverless, container without a volume)
+loses `data/alaya.db` on every restart. The seed makes it *look* right after a
+boot, but anything typed into the admin disappears with the next restart, and
+two instances will disagree — that is what `content.fingerprint` in
+`/api/version` detects. For durable edits the host needs a real volume, or the
+Postgres backend the repo already supports:
+
+```
+DB_BACKEND=postgres DATABASE_URL=postgres://…   # schema: db/postgres/schema.sql
+```

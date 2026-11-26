@@ -5,7 +5,41 @@
 // It deliberately does NOT use a webpack plugin — Next 16 builds with
 // Turbopack by default and a webpack done-hook crashed the worker pool.
 // READER: src/lib/build-marker.ts · served by GET /api/admin/build.
+// ── Build identity that cannot fail to ship ────────────────────────────────
+// The marker file is the primary source, but a host that runs `next build`
+// itself (or copies only part of `.next`) arrives without it and then cannot
+// say which build it is — a live host answered `sha: null` on 2026-11-26.
+// `env` values are compiled into the server bundle at build time, so this copy
+// travels with the code. Computed once here, from git when this is a checkout
+// and from the marker when the marker already exists.
+import { execSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+
+function buildIdentity() {
+  const markerPath = new URL('./.next/build-marker.json', import.meta.url);
+  try {
+    const m = JSON.parse(readFileSync(markerPath, 'utf8'));
+    if (m && typeof m.sha === 'string' && m.sha) {
+      return { sha: m.sha, time: typeof m.builtAt === 'string' ? m.builtAt : new Date().toISOString() };
+    }
+  } catch {
+    /* no marker yet — normal on a first build */
+  }
+  try {
+    const sha = execSync('git rev-parse HEAD', { encoding: 'utf8' }).trim();
+    return { sha, time: new Date().toISOString() };
+  } catch {
+    return { sha: '', time: new Date().toISOString() };
+  }
+}
+
+const identity = buildIdentity();
+
 const nextConfig = {
+  env: {
+    BUILD_SHA: identity.sha,
+    BUILD_TIME: identity.time,
+  },
   serverExternalPackages: ['better-sqlite3'],
   // UNIT Z2a (owner order 2026-09-28, one variable per deploy cycle):
   // constrain Turbopack's Node.js-evaluation worker pool. The host failure
