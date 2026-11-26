@@ -3,6 +3,7 @@ import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
 import slugify from 'slugify';
+import { invalidateSearchIndex } from '@/lib/search-index';
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   ensureDbReady();
@@ -59,6 +60,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     db.prepare(`UPDATE brands SET name=?, slug=?, logo=?, description=?, website_url=?, is_featured=?, seo_title=?, seo_description=?, updated_at=datetime('now') WHERE id=?`)
       .run(data.name.trim(), slug, data.logo||'', data.description||'', data.website_url||'', data.is_featured?1:0, data.seo_title||'', data.seo_description||'', id);
 
+    // 2026-11-26: the autocomplete snapshot must not outlive a catalogue write.
+    invalidateSearchIndex();
     return NextResponse.json({ success: true });
   } catch (e: any) {
     console.error('Brand update error:', e);
@@ -79,6 +82,8 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     if (!brand) return NextResponse.json({ error: 'Brand not found' }, { status: 404 });
 
     db.prepare('DELETE FROM brands WHERE id = ?').run(id);
+    // 2026-11-26: the autocomplete snapshot must not outlive a catalogue write.
+    invalidateSearchIndex();
     return NextResponse.json({ success: true });
   } catch (e: any) {
     console.error('Brand delete error:', e);
