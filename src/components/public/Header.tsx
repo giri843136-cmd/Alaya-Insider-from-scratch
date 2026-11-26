@@ -1,10 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
 import { useState, useEffect, useRef } from 'react';
 import SavedBadge from './SavedBadge';
-import SearchOverlay from './SearchOverlay';
 import { HEADER_RAIL_SEED, visibleLinks, type ChromeLink } from '@/lib/chrome-defaults';
 
 // UNIT L (owner ruling, 2026-09-26): category links in the nav are PROMOTED
@@ -33,23 +31,22 @@ export default function Header({
   railLinks?: ChromeLink[];
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  // /search already IS a search box. Opening the palette on top of it would put
-  // two search inputs on one screen (owner report, 2026-11-26), so on that page
-  // the header trigger moves focus to the page's own field instead.
-  const pathname = usePathname();
-  const onSearchPage = pathname === '/search' || pathname.startsWith('/search/');
-  const focusPageSearch = () => {
-    const el = document.getElementById('page-search-input') as HTMLInputElement | null;
-    if (!el) return false;
-    el.scrollIntoView({ block: 'center' });
-    el.focus({ preventScroll: true });
-    return true;
-  };
-  const openSearch = () => {
-    if (onSearchPage && focusPageSearch()) return;
-    setSearchOpen(true);
+  // OWNER RULING (2026-11-26): exactly ONE search box on the site, and it is the
+  // header bar below. There is no second field to open — not on /search, not in a
+  // palette — so the keyboard shortcut moves focus into the bar instead.
+  // Two renderings of the bar exist (the desktop row and the mobile row); only
+  // one of them is ever displayed, so focus the visible one.
+  const focusHeaderSearch = () => {
+    for (const id of ['hdr-q', 'mob-q']) {
+      const el = document.getElementById(id) as HTMLInputElement | null;
+      if (el && el.offsetParent !== null) {
+        el.focus({ preventScroll: true });
+        el.scrollIntoView({ block: 'nearest' });
+        return true;
+      }
+    }
+    return false;
   };
   const [scrolled, setScrolled] = useState(false);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -80,19 +77,18 @@ export default function Header({
     return () => { document.body.style.overflow = previous; };
   }, [mobileOpen]);
 
-  // ⌘K / Ctrl+K opens search from anywhere on the storefront — except on
-  // /search, where it focuses the page's field rather than opening a second one.
+  // ⌘K / Ctrl+K puts the cursor in the header search bar from anywhere. It is a
+  // shortcut into the one box, not a second search surface.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
-        if (onSearchPage && focusPageSearch()) return;
-        setSearchOpen((open) => !open);
+        focusHeaderSearch();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onSearchPage]);
+  }, []);
 
 
   // Escape or a click outside closes the department panel.
@@ -208,16 +204,6 @@ export default function Header({
               Compare
             </Link>
             <SavedBadge />
-            <button
-              type="button"
-              onClick={openSearch}
-              aria-label="Search"
-              className="flex h-9 w-9 items-center justify-center rounded text-[#1a1206] hover:bg-[#1a1206]/10 sm:hidden"
-            >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true">
-                <circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" />
-              </svg>
-            </button>
           </div>
         </div>
 
@@ -375,12 +361,6 @@ export default function Header({
         </div>
       )}
 
-      {/* Never render the palette over /search: that page carries its own field,
-          so a second search input would be a duplicate (owner report, 2026-11-26).
-          Deriving it here means an open palette cannot survive the navigation. */}
-      {searchOpen && !onSearchPage && (
-        <SearchOverlay open onClose={() => setSearchOpen(false)} categories={navDepartments} />
-      )}
     </header>
   );
 }

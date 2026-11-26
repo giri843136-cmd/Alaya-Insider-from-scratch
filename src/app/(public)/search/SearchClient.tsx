@@ -1,31 +1,35 @@
 'use client';
 
 import { Suspense, useState, useEffect, useRef } from 'react';
-import { useSearchParams, useRouter } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
 import ProductCard from '@/components/public/ProductCard';
 import { createRequestGate } from '@/lib/latest-request';
 
-export default function SearchClient({
-  departments = [],
-}: {
-  departments?: Array<{ slug: string; name: string; is_live?: boolean }>;
-}) {
+/**
+ * Results for /search?q=…&dept=…
+ *
+ * OWNER RULING (2026-11-26): there is exactly ONE search box on the site — the
+ * header's search bar. This page therefore renders NO input of its own: it is a
+ * results view driven entirely by the URL the header bar submits. The department
+ * scope is the header select's `dept` parameter, so a scoped search produces a
+ * shareable, server-rendered results URL.
+ */
+export default function SearchClient() {
   const searchParams = useSearchParams();
-  const router = useRouter();
-  const initialQ = searchParams.get('q') || '';
-  // Department scope from the header's "All" dropdown (a real subtree filter
-  // in /api/search, not a cosmetic label).
+  const query = searchParams.get('q') || '';
+  // Department scope from the header's "All" dropdown (a real subtree filter in
+  // /api/search, not a cosmetic label).
   const dept = searchParams.get('dept') || '';
-  const [query, setQuery] = useState(initialQ);
   const [results, setResults] = useState<any>(null);
   const [loading, setLoading] = useState(false);
   // Latest-request gate: a slow early query must not overwrite a newer one.
   const gate = useRef(createRequestGate());
+  const active = query.trim().length >= 2;
 
   useEffect(() => {
-    if (query.length < 2) return;
+    if (!active) return;
     // Deferred so loading lands outside the effect's synchronous phase (React
     // 19 lint: no sync setState in effects) — same behaviour as before.
     const t = setTimeout(() => {
@@ -43,9 +47,9 @@ export default function SearchClient({
         .catch(() => {
           if (gate.current.isCurrent(token)) setLoading(false);
         });
-    }, 220);
+    }, 0);
     return () => clearTimeout(t);
-  }, [query, dept]);
+  }, [query, dept, active]);
 
   const products = results?.products ?? [];
   const articles = results?.articles ?? [];
@@ -58,55 +62,26 @@ export default function SearchClient({
 
       <header className="mb-8 max-w-2xl">
         <span className="section-eyebrow">Find anything</span>
-        <h1 className="shop-h1">Search</h1>
-        <p className="section-subtitle">Products, brands, departments and buying guides.</p>
+        <h1 className="shop-h1">{query ? `Search results` : 'Search'}</h1>
+        <p className="section-subtitle">
+          {query
+            ? <>Showing matches for <span className="font-medium text-ink">{query}</span>{dept ? <> in <span className="font-medium text-ink">{dept}</span></> : null}.</>
+            : 'Use the search bar at the top of the page to look through products, brands, departments and buying guides.'}
+        </p>
       </header>
 
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (query.trim().length >= 2) {
-            router.push(`/search?q=${encodeURIComponent(query.trim())}${dept ? `&dept=${encodeURIComponent(dept)}` : ''}`);
-          }
-        }}
-        className="mb-10 flex max-w-3xl items-stretch overflow-hidden rounded-md border border-cardline bg-white focus-within:ring-2 focus-within:ring-forest/60"
-      >
-        <label htmlFor="search-dept" className="sr-only">Search department</label>
-        <select
-          id="search-dept"
-          name="dept"
-          value={dept}
-          onChange={(event) => {
-            const next = event.target.value;
-            const params = new URLSearchParams(searchParams.toString());
-            if (next) params.set('dept', next);
-            else params.delete('dept');
-            router.replace(`/search?${params.toString()}`);
-          }}
-          className="hidden max-w-[190px] shrink-0 cursor-pointer border-r border-[#d5d5d5] bg-[#f3f3f3] px-2.5 text-[12px] text-[#0f1111] outline-none sm:block"
-        >
-          <option value="">All departments</option>
-          {departments.map((d) => (
-            <option key={d.slug} value={d.slug}>{d.name}</option>
-          ))}
-        </select>
-        <input
-          id="page-search-input"
-          type="search"
-          value={query}
-          onChange={e => {
-            setQuery(e.target.value);
-            if (e.target.value.length < 2) setResults(null);
-          }}
-          placeholder="Search products, guides, categories…"
-          aria-label="Search"
-          className="h-11 min-w-0 flex-1 bg-white px-3 text-[13.5px] text-[#0f1111] outline-none placeholder:text-[#6b6b6b]"
-        />
-        <button type="submit" className="flex w-24 shrink-0 items-center justify-center bg-forest text-[13px] font-semibold text-white transition-colors hover:bg-forest-deep">Search</button>
-      </form>
-
-      {query.length > 0 && query.length < 2 && (
-        <p className="text-sm text-ink-muted">Type at least two characters to search.</p>
+      {!active && (
+        <div className="rounded-[28px] border border-line bg-paper px-6 py-16 text-center">
+          <p className="font-display text-xl text-accent">Start with the search bar</p>
+          <p className="mx-auto mt-2 max-w-md text-sm text-ink-muted">
+            Every search begins in the bar at the top of the page — one search box, everywhere.
+            Not sure what to look for?
+          </p>
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+            <Link href="/categories" className="btn btn-primary">All departments</Link>
+            <Link href="/products" className="btn btn-outline">Browse products</Link>
+          </div>
+        </div>
       )}
 
       {loading && (
@@ -115,7 +90,7 @@ export default function SearchClient({
         </div>
       )}
 
-      {!loading && results && (
+      {!loading && active && results && (
         <div>
           {/* Typo tolerance is stated, never silent: a visitor who typed
               "difusor" is told these are close matches, not exact ones. */}
@@ -123,13 +98,12 @@ export default function SearchClient({
             <p className="mb-6 flex flex-wrap items-baseline gap-x-2 text-sm text-ink-muted">
               <span>No exact match for “{query}” — showing close matches.</span>
               {results.suggestion && results.suggestion.toLowerCase() !== query.trim().toLowerCase() && (
-                <button
-                  type="button"
-                  onClick={() => setQuery(results.suggestion as string)}
+                <Link
+                  href={`/search?q=${encodeURIComponent(results.suggestion as string)}${dept ? `&dept=${encodeURIComponent(dept)}` : ''}`}
                   className="font-medium text-accent underline decoration-line underline-offset-4 hover:decoration-accent"
                 >
                   Did you mean “{results.suggestion}”?
-                </button>
+                </Link>
               )}
             </p>
           )}
@@ -179,7 +153,7 @@ export default function SearchClient({
             </section>
           )}
 
-          {!hasResults && query.length >= 2 && (
+          {!hasResults && (
             <div className="rounded-[28px] border border-line bg-paper px-6 py-20 text-center">
               <p className="font-display text-xl text-accent">No results for “{query}”</p>
               <p className="mt-2 text-sm text-ink-muted">
@@ -198,10 +172,10 @@ export default function SearchClient({
   );
 }
 
-export function SearchShell({ departments }: { departments: Array<{ slug: string; name: string; is_live?: boolean }> }) {
+export function SearchShell() {
   return (
     <Suspense fallback={<div className="container-page py-10"><div className="skeleton h-40 w-full rounded-[18px]" /></div>}>
-      <SearchClient departments={departments} />
+      <SearchClient />
     </Suspense>
   );
 }

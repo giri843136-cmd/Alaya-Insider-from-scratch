@@ -118,14 +118,22 @@ describe('JOB A: the four surfaces read the SAME array (source pins)', () => {
     expect(header).not.toContain('inlineCategories');
   });
 
-  it('the search page resolves the scope list from getNavDepartments, and the client renders every option', () => {
-    const page = read('src/app/(public)/search/page.tsx');
-    expect(page).toContain('getNavDepartments');
+  // OWNER RULING (2026-11-26): one search box, and it is the header bar. The
+  // scope list therefore lives in the header's select, fed by the same
+  // getNavDepartments() array the layout hands to every surface — the invariant
+  // is unchanged, only the box that renders it moved.
+  it('the header search scope renders every department from the shared array', () => {
+    const header = read('src/components/public/Header.tsx');
+    expect(header).toContain('navDepartments.map((c) => (');
+    expect(header).toContain("option value=\"\"");
+    expect(header).toContain('name="dept"');
+    const layout = read('src/app/(public)/layout.tsx');
+    expect(layout).toContain('getNavDepartments');
+    // And the results page consumes the scope the header sends, so a scoped
+    // search is a real filter rather than a cosmetic label.
     const client = read('src/app/(public)/search/SearchClient.tsx');
-    expect(client).toContain('<select');
-    expect(client).toContain('name="dept"');
-    expect(client).toContain('departments.map');
-    expect(client).toContain("option value=\"\"");
+    expect(client).toContain("searchParams.get('dept')");
+    expect(client).toContain('&dept=');
   });
 
   it('the footer slices the same array and links to /categories for the rest', () => {
