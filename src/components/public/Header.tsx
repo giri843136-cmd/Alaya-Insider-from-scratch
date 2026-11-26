@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useState, useEffect, useRef } from 'react';
 import SavedBadge from './SavedBadge';
 import SearchOverlay from './SearchOverlay';
@@ -34,6 +35,22 @@ export default function Header({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  // /search already IS a search box. Opening the palette on top of it would put
+  // two search inputs on one screen (owner report, 2026-11-26), so on that page
+  // the header trigger moves focus to the page's own field instead.
+  const pathname = usePathname();
+  const onSearchPage = pathname === '/search' || pathname.startsWith('/search/');
+  const focusPageSearch = () => {
+    const el = document.getElementById('page-search-input') as HTMLInputElement | null;
+    if (!el) return false;
+    el.scrollIntoView({ block: 'center' });
+    el.focus({ preventScroll: true });
+    return true;
+  };
+  const openSearch = () => {
+    if (onSearchPage && focusPageSearch()) return;
+    setSearchOpen(true);
+  };
   const [scrolled, setScrolled] = useState(false);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -63,17 +80,20 @@ export default function Header({
     return () => { document.body.style.overflow = previous; };
   }, [mobileOpen]);
 
-  // ⌘K / Ctrl+K opens search from anywhere on the storefront.
+  // ⌘K / Ctrl+K opens search from anywhere on the storefront — except on
+  // /search, where it focuses the page's field rather than opening a second one.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
+        if (onSearchPage && focusPageSearch()) return;
         setSearchOpen((open) => !open);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [onSearchPage]);
+
 
   // Escape or a click outside closes the department panel.
   useEffect(() => {
@@ -190,7 +210,7 @@ export default function Header({
             <SavedBadge />
             <button
               type="button"
-              onClick={() => setSearchOpen(true)}
+              onClick={openSearch}
               aria-label="Search"
               className="flex h-9 w-9 items-center justify-center rounded text-[#1a1206] hover:bg-[#1a1206]/10 sm:hidden"
             >
@@ -355,7 +375,10 @@ export default function Header({
         </div>
       )}
 
-      {searchOpen && (
+      {/* Never render the palette over /search: that page carries its own field,
+          so a second search input would be a duplicate (owner report, 2026-11-26).
+          Deriving it here means an open palette cannot survive the navigation. */}
+      {searchOpen && !onSearchPage && (
         <SearchOverlay open onClose={() => setSearchOpen(false)} categories={navDepartments} />
       )}
     </header>

@@ -91,6 +91,7 @@ export default function SearchClient({
           ))}
         </select>
         <input
+          id="page-search-input"
           type="search"
           value={query}
           onChange={e => {
@@ -99,7 +100,6 @@ export default function SearchClient({
           }}
           placeholder="Search products, guides, categories…"
           aria-label="Search"
-          autoFocus
           className="h-11 min-w-0 flex-1 bg-white px-3 text-[13.5px] text-[#0f1111] outline-none placeholder:text-[#6b6b6b]"
         />
         <button type="submit" className="flex w-24 shrink-0 items-center justify-center bg-forest text-[13px] font-semibold text-white transition-colors hover:bg-forest-deep">Search</button>
