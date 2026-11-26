@@ -39,7 +39,9 @@ describe('one search box, and it is the header bar', () => {
 
   it('no storefront file other than the header declares a search input', () => {
     const files = execSync(
-      `grep -rl 'type="search"' src/components/public "src/app/(public)" || true`,
+      // --exclude-dir=__tests__: test files quote the markup they assert on, and
+      // a quoted string is not a second search box.
+      `grep -rl 'type="search"' --exclude-dir=__tests__ --exclude-dir=node_modules src/components/public "src/app/(public)" || true`,
       { cwd: process.cwd() },
     )
       .toString()
@@ -63,7 +65,10 @@ describe('one search box, and it is the header bar', () => {
 
     // ...and the exception is only the header's own field, not a new surface:
     // nothing else mounts it.
-    const mountSites = execSync(`grep -rl 'SearchSuggest' src/components/public "src/app/(public)" || true`, {
+    // Tests import it too; a test is not a mount site.
+    const mountSites = execSync(
+      `grep -rl 'SearchSuggest' --exclude-dir=__tests__ src/components/public "src/app/(public)" || true`,
+      {
       cwd: process.cwd(),
     })
       .toString()
