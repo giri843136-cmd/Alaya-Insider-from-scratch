@@ -280,6 +280,31 @@ Two gaps found:
 | 3 | `/api/products` and `/api/search` answered **500 with an empty body** — nothing for the catalogue or the search box to show, and nothing to display. | 500, 0 bytes | **503** with the *same shape* as an empty success plus `error` ("We can't load this right now. Please try again in a moment."), `Retry-After: 30`, `Cache-Control: no-store`; the underlying message is logged server-side only. |
 | 4 | The SSR error shell carries only the document title; the friendly boundary is client-rendered. | — | **Recorded as a residual risk, not fixed** (§5). A no-JavaScript visitor during a database outage sees a near-blank page. Fixing it means server-side fallbacks in each public page — a structural change to six routes, outside a reliability fix, and the audience is the intersection of "no JS" and "database down". Stated plainly rather than papered over. |
 
+---
+
+## 1h. Seventh pass — URLs, tombstones and motion (Parts 11, 12)
+
+**Part 11 — measured on the running build**
+
+| Check | Result |
+|---|---|
+| `/sitemap.xml` | 48 URLs, **all 48 answer 200** |
+| `/robots.txt` | 200 |
+| `/products/`, `/product/<slug>/` | 200, canonical to the slashless URL |
+| `?page=2`, `?sort=`, `?brand=…&page=2`, `?ref=` | canonical to the base path (no duplicate-content surface) |
+| `/PRODUCT/<SLUG>` | 404 with `noindex` |
+| purged slug, at the original URL / slash variant / case variant / with a query | **410**, `X-Robots-Tag: noindex, nofollow`, `Cache-Control: no-store` |
+| `/product/never-existed` | 404 |
+
+**One defect, fixed:** `/product/<purged>/gone` answered 410 but was delivered with `public, s-maxage=300, stale-while-revalidate=86400` — the middleware's CDN branch overwrote the route's own `no-store`, so a permanent Gone could be served stale for a day, contradicting the comment directly above the code that sets it. The middleware now carves that surface out. Verified after: `no-store, no-cache, must-revalidate` + `Surrogate-Control: no-store`, while ordinary pages keep their CDN policy.
+
+**Part 12 — motion and reduced motion, verified rather than assumed**
+
+- Server HTML for `/products` contains **zero** `reveal-pending` strings and **zero** inline `opacity: 0`; nothing is hidden until the client observer registers a node, so with no JS, blocked JS or no `IntersectionObserver` the page is fully readable.
+- Hiding is scoped to `.reveal-pending` (added by the observer itself), never to a global `.reveal-ready [data-reveal]` rule — the failure mode that would hide client-rendered search results and filtered cards forever.
+- Every animation is inside `@media (prefers-reduced-motion: no-preference)`: a visitor who asks for reduced motion never gets one, and no `reduce` block re-enables an animation.
+- Scroll-driven reveals use the browser's own `view()` timeline where supported; a browser without it renders the content plainly.
+
 ## 2. Already handled correctly (verified, not assumed)
 
 These were probed and are **already right**. The saved-items row is now covered by tests, because
@@ -309,7 +334,7 @@ These were probed and are **already right**. The saved-items row is now covered 
 tsc --noEmit      clean
 eslint .          0 errors (24 warnings, pre-existing class)
 npm run build     ok — marker stamped with HEAD
-jest              151 suites passed, 0 failed · 1379 passed, 118 skipped
+jest              152 suites passed, 0 failed · 1384 passed, 118 skipped
 ```
 
 New in this audit:
@@ -323,6 +348,7 @@ New in this audit:
 | `src/lib/__tests__/unit-json-lists.test.ts` | 10 | corrupt comparison ids / homepage sections (Part 6) |
 | `src/lib/__tests__/unit-form-limits.test.ts` | 9 | no silent truncation, `Retry-After` (Part 9) |
 | `src/lib/__tests__/unit-api-failure.test.ts` | 4 | shaped 503 when the database is gone (Part 10) |
+| `src/lib/__tests__/unit-url-and-motion.test.ts` | 5 | tombstone caching, sitemap scope, motion fallbacks (Parts 11–12) |
 
 No existing assertion was weakened. Two guards were **retargeted** earlier in this branch when the
 search page stopped rendering its own input (`nav-departments`, `chrome-admin`) — same invariant,
@@ -344,8 +370,8 @@ different box; noted in that PR.
 | 8 Category/collection/brand | **[1] handled** | unknown + parked slugs → 404; empty departments keep real empty states (§1f) |
 | 9 Newsletter/contact | **[1] handled — two defects fixed** | no silent truncation, `Retry-After` on 429 (§1g) |
 | 10 Network/server failure | **[2] partial** | DB-down forced: APIs now 503 with a shaped body; SSR shell has no no-JS copy (§1g, §5) |
-| 11 URLs & routing | **[1] handled** | 404/410 contract suite + 22-route sweep, no leakage (§1f) |
-| 12 Motion fallbacks | **[1] handled** | `reveal-policy.ts`, reduced-motion honoured; no-JS content server-rendered |
+| 11 URLs & routing | **[1] handled — one defect fixed** | 48/48 sitemap URLs 200, canonicals correct, tombstones 410 + no-store (§1h) |
+| 12 Motion fallbacks | **[1] handled** | zero hidden nodes in SSR, all motion opt-in under reduced-motion (§1h) |
 | 13 Mobile & a11y | **[5] needs a real device** | source/live-region level only; **not** verified on hardware or a screen reader |
 | 14 Security | **[1] handled** (RLS **[4]** N/A) | server-only DB, no browser credentials, input validated server-side |
 | 15 Testing | **[2] improved** | 35 new assertions; still thin on responsive/motion-fallback |
