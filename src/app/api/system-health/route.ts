@@ -4,6 +4,7 @@ import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
 import { isEmailConfigured, testSmtpConnection } from '@/lib/email';
 import { resolveImportBudget, hostMemoryLimitMiB, suggestedBudgetMiB } from '@/lib/import-budget';
+import { checkImageIntegrity } from '@/lib/image-integrity';
 import fs from 'fs';
 import path from 'path';
 
@@ -55,6 +56,15 @@ export async function GET() {
   const hostLimit = hostMemoryLimitMiB();
   const servingBaselineMiB = +(process.memoryUsage().rss / (1024 * 1024)).toFixed(1);
 
+  // Image integrity (owner report, 2026-11-26: images opened in one place and
+  // not on other devices). The catalogue travels by database; the FILES travel
+  // with the build. This reports the difference instead of leaving it to a
+  // customer's broken <img>.
+  const imageRows = db
+    .prepare("SELECT slug, primary_image, gallery_images FROM products WHERE deleted_at IS NULL")
+    .all() as any[];
+  const images = checkImageIntegrity(imageRows);
+
   // Errors
   const errorCount = (db.prepare("SELECT COUNT(*) as cnt FROM activity_logs WHERE action LIKE '%error%' AND created_at >= datetime('now','-7 days')").get() as any).cnt;
 
@@ -76,6 +86,13 @@ export async function GET() {
     errorCount,
     uptime: process.uptime(),
     counts: { totalProducts, publishedProducts },
+    images: {
+      checked: images.checked,
+      productsWithImages: images.productsWithImages,
+      missing: images.missing.slice(0, 20),
+      missingCount: images.missing.length,
+      ok: images.ok,
+    },
     import: {
       budgetMiB: importBudget,
       source: resolvedBudget.source,

@@ -97,12 +97,31 @@ export function buildProductSchema(p: SchemaProductInput): Record<string, any> {
   // Image: local assets only. Relative /uploads paths are resolved against
   // NEXT_PUBLIC_SITE_URL when available; any off-site (Amazon/brand CDN)
   // URL is dropped rather than asserted in structured data.
+  //
+  // The image origin falls back to the app's canonical SITE_URL (the same
+  // default sitemap.ts, canonicalMeta and ogMeta already use) so a storefront
+  // that never set NEXT_PUBLIC_SITE_URL cannot ship a RELATIVE schema.org
+  // image — a path Google cannot attribute to any host, which silently costs
+  // the image in rich results. `url` below stays env-gated on purpose: the
+  // product page's canonical tag already carries it, and the pinned contract
+  // in product-schema.test.ts is that a schema built without a configured
+  // origin omits `url`.
   if (p.primary_image) {
-    const img = String(p.primary_image);
-    const site = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, '');
-    const isLocal = img.startsWith('/') || (!!site && img.startsWith(`${site}/`));
-    if (isLocal) {
-      schema.image = img.startsWith('/') && site ? `${site}${img}` : img;
+    const raw = String(p.primary_image).trim();
+    const site = (process.env.NEXT_PUBLIC_SITE_URL || SITE_URL).replace(/\/+$/, '');
+    // Root-relative ONLY — and `//host/path` is NOT root-relative, it is a
+    // protocol-relative URL pointing at somebody else's server. The old
+    // predicate `startsWith('/')` accepted it, so an off-site image could be
+    // emitted verbatim (or, after origin resolution, prefixed into a URL that
+    // resolves nowhere). Neither belongs in structured data.
+    const isRootRelative = raw.startsWith('/') && !raw.startsWith('//');
+    const isOnSite = raw.startsWith('http://') || raw.startsWith('https://')
+      ? raw.startsWith(`${site}/`)
+      : false;
+    if (isRootRelative) {
+      schema.image = `${site}${raw}`;
+    } else if (isOnSite) {
+      schema.image = raw;
     }
   }
 
