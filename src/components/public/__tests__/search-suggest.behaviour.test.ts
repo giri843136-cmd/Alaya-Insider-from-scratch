@@ -241,6 +241,51 @@ describe('keyboard', () => {
     expect(push).not.toHaveBeenCalled();
   });
 
+  it('says "1 suggestion", not "1 suggestions", when only one row comes back', async () => {
+    // A screen reader reads the live region verbatim, so pluralising with a
+    // blanket "s" is audible — and it is exactly the kind of thing a human
+    // pass is supposed to catch. Both announcement paths share one helper.
+    const input = await mount();
+    fetchMock.mockImplementation((url: string) => {
+      if (String(url).includes('index=1')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: () =>
+            Promise.resolve({
+              catalog: { products: [], brands: [], categories: [], collections: [], articles: [], comparisons: [] },
+            }),
+        } as unknown as Response);
+      }
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () =>
+          Promise.resolve({
+            q: 'zz',
+            suggestions: [{ type: 'brand', label: 'Zz', sublabel: 'Brand', href: '/brand/zz', score: 84 }],
+            didYouMean: null,
+          }),
+      } as unknown as Response);
+    });
+    await act(async () => {
+      input.dispatchEvent(new Event('focus', { bubbles: true }));
+      await Promise.resolve();
+    });
+    type(input, 'zz');
+    // The local list paints first with its own "search this" row; the server
+    // answer arrives after the debounce and is what carries the single real
+    // match — so the clock has to move, not just the microtask queue.
+    for (let i = 0; i < 4; i += 1) {
+      await act(async () => {
+        jest.advanceTimersByTime(200);
+        await Promise.resolve();
+      });
+    }
+    const status = container.querySelector('[role="status"]');
+    expect(status?.textContent).toBe('1 suggestion for zz');
+  });
+
   it('announces the row count to assistive tech', async () => {
     const input = await mount();
     await act(async () => {
