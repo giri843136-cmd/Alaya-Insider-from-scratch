@@ -66,28 +66,47 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
   const baseWhere = ["p.status = 'published'", 'p.deleted_at IS NULL'];
   const baseParams: any[] = [];
 
+  // AUDIT 2026-11-26: filters compared the raw string to the stored slug, so a
+  // hand-typed or bookmarked `/products?brand=Muji` (capital M) matched nothing
+  // while `brand=muji` returned six products. Slugs are case-insensitive
+  // identifiers; the comparison must be too.
   if (category) {
-    baseWhere.push('(c.slug = ? OR c.parent_id = (SELECT id FROM categories WHERE slug = ?))');
-    baseParams.push(category, category);
+    const slug = category.trim().toLowerCase();
+    baseWhere.push('(LOWER(c.slug) = ? OR c.parent_id = (SELECT id FROM categories WHERE LOWER(slug) = ?))');
+    baseParams.push(slug, slug);
   }
   if (brand) {
-    baseWhere.push('b.slug = ?');
-    baseParams.push(brand);
+    // Slug OR exact display name, case-insensitively: `/products?brand=Le Creuset`
+    // is a link a person might type or share, and it used to return nothing.
+    baseWhere.push('(LOWER(b.slug) = ? OR LOWER(b.name) = ?)');
+    const normalised = brand.trim().toLowerCase();
+    baseParams.push(normalised, normalised);
   }
   if (q.featured === 'true') baseWhere.push('p.is_featured = 1');
   if (q.trending === 'true') baseWhere.push('p.is_trending = 1');
   if (q.editors_pick === 'true') baseWhere.push('p.is_editors_pick = 1');
-  if (minPrice) {
+  // AUDIT 2026-11-26: `?min_price=abc` was parsed to NaN and pushed into the SQL,
+  // which quietly emptied the catalogue — an invalid filter must be IGNORED, not
+  // applied as "match nothing". A value that is present and numeric still filters.
+  const finite = (raw?: string): number | null => {
+    if (!raw) return null;
+    const value = Number.parseFloat(raw);
+    return Number.isFinite(value) ? value : null;
+  };
+  const minPriceValue = finite(minPrice);
+  const maxPriceValue = finite(maxPrice);
+  const minRatingValue = finite(minRating);
+  if (minPriceValue !== null) {
     baseWhere.push('p.current_price >= ?');
-    baseParams.push(parseFloat(minPrice));
+    baseParams.push(minPriceValue);
   }
-  if (maxPrice) {
+  if (maxPriceValue !== null) {
     baseWhere.push('p.current_price <= ?');
-    baseParams.push(parseFloat(maxPrice));
+    baseParams.push(maxPriceValue);
   }
-  if (minRating) {
+  if (minRatingValue !== null) {
     baseWhere.push('p.rating >= ?');
-    baseParams.push(parseFloat(minRating));
+    baseParams.push(minRatingValue);
   }
 
   const composeWhere = (text?: { sql: string; params: any[] }) => {

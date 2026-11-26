@@ -136,6 +136,54 @@ re-probed. "Was → now" numbers are measured, not estimated.
 
 ---
 
+## 1b. Second pass — filters (Part 2) and pathological product data (Part 3)
+
+### Filters: two defects, both reproduced then fixed
+
+| Probe | Was | Now |
+|---|---|---|
+| `/products?brand=Muji` (capital M) | **0 products** | **6** |
+| `/products?brand=Le Creuset` (display name) | 0 | **4** |
+| `/products?brand=Bang & Olufsen` | 0 | **3** |
+| `/products?min_price=abc` | **0 products** (invalid filter applied as "match nothing") | **20** — ignored |
+| `/products?min_rating=abc` | **0 products** | **20** — ignored |
+| `/products?category=Beauty` | 0 | **4** |
+
+- **File:** `src/lib/products-page-data.ts`
+- **Cause:** filters compared the raw string to the stored **slug** (`b.slug = ?`), case-sensitively, and pushed `parseFloat('abc')` = `NaN` straight into the SQL `WHERE`. A bookmarked or hand-typed URL for a brand that exists returned an empty catalogue; an invalid number emptied it too.
+- **Fix:** slug comparisons are case-insensitive, brand matches slug **or** display name, category matches its slug case-insensitively, and a non-numeric price/rating filter is **ignored** rather than applied.
+- **Unchanged:** `brand=Nomatch` → 0 (a genuine miss must stay empty), price/rating filters that are numeric still filter, `?sort=bogus` and `?page=999` still fall back instead of erroring.
+
+### Pathological product data: eight rows, one real database, two defects
+
+I copied the database and inserted eight rows no human would design a page for — **no image, no brand, no category, no affiliate link, a 280-character title, quotes + `<script>` + unicode in the name, `javascript:` affiliate destinations, and a row with every optional field empty** — then served them with `next start` against that copy (`DATABASE_PATH`).
+
+All eight: **200, no stack trace, no SQL, no table name, no XSS** (the `<script>` was escaped as text). Two defects did surface:
+
+1. **`javascript:` reached the page.** React refused the click at runtime ("React has blocked a javascript: URL"), so nothing executed — but the unsafe string was still serialized into the page payload for every visitor, and the only thing standing between it and an href was a framework check.
+   - **Fix:** `src/lib/outbound-url.ts` — only absolute `http(s)` URLs survive; `javascript:`, `data:`, `vbscript:`, `file:`, `//host`, relative paths and unparseable values become `''`. The product page funnels every row through `withSafeAffiliateUrls()` before anything renders, so no consumer can emit a non-http href.
+   - **Now:** `javascript:` appears **nowhere** in the served HTML for that product.
+2. **A product with no photograph rendered an empty grey frame** with a decorative icon — no image, no name, nothing for a shopper or a screen reader.
+   - **Fix:** `ProductGallery` falls back to the same generated `ProductPlaceholder` the cards use (original artwork, never an Amazon asset), with its own aria-label. The page passes name, category and a stable seed.
+   - **Now:** all three no-image products render artwork; the aria text "No photograph yet" is present.
+
+**Already correct, and left alone:** missing affiliate links already render "Shopping links are temporarily unavailable" with no dead button and no invented price; missing brand/category already hide those fields instead of printing placeholders; the affiliate disclosure is present on every product page.
+
+**Empty-field row (everything optional blank):** 200, graceful, honest — *"Shopping links are temporarily unavailable"*, no invented data.
+
+---
+
+## 1c. Verified again after the second pass
+
+```
+search:   miju 6 · head-phones 1 · le creuset's 4 · away carry on cabin 1
+filters:  brand=Muji 6 · brand=Le Creuset 4 · brand=Bang & Olufsen 3 · brand=Nomatch 0
+          min_price=abc 20 · category=Beauty 4
+pdp:      javascript: absent · placeholder artwork present · no stack/SQL in any page
+```
+
+Gates after this pass: **147 suites / 1339 tests**, tsc clean, eslint 0 errors, build ok.
+
 ## 2. Already handled correctly (verified, not assumed)
 
 These were probed and are **already right**. The saved-items row is now covered by tests, because
@@ -165,7 +213,7 @@ These were probed and are **already right**. The saved-items row is now covered 
 tsc --noEmit      clean
 eslint .          0 errors (24 warnings, pre-existing class)
 npm run build     ok — marker stamped with HEAD
-jest              145 suites passed, 0 failed · 1319 passed, 118 skipped
+jest              147 suites passed, 0 failed · 1339 passed, 118 skipped
 ```
 
 New in this audit:
@@ -174,6 +222,7 @@ New in this audit:
 |---|---|---|
 | `src/lib/__tests__/unit-search-typos.test.ts` | 22 | every defect in §1.1–1.8, plus the "must stay empty" and "must stay exact" sides |
 | `src/lib/__tests__/unit-saved-items.test.ts` | 13 | Part 5 end-to-end |
+| `src/lib/__tests__/unit-product-edge-cases.test.ts` | 7 | outbound-URL guard + PDP image fallback |
 
 No existing assertion was weakened. Two guards were **retargeted** earlier in this branch when the
 search page stopped rendering its own input (`nav-departments`, `chrome-admin`) — same invariant,
@@ -186,8 +235,8 @@ different box; noted in that PR.
 | Part | Status | Basis |
 |---|---|---|
 | 1 Search & spelling | **[2] partially → fixed, now [1]** for the measured cases | §1; 22 tests; live probes |
-| 2 Discovery & filters | **[1] handled** | invalid sort/brand/price/search → 200 empty state; counts from the shared query |
-| 3 Product data | **[1] handled** | `ProductPlaceholder` + generated tiles (86), no invented specs, missing fields hidden |
+| 2 Discovery & filters | **[1] handled — two defects fixed** | case-insensitive slug filters, brand by name, invalid numbers ignored (§1b) |
+| 3 Product data | **[1] handled — two defects fixed** | 8 pathological rows served; unsafe URLs refused server-side, PDP image fallback added (§1b) |
 | 4 Amazon links | **[1] handled** | affiliate links + compliance guards (`unit-amazon-affiliate-links`, `amazon-compliance.guard`) |
 | 5 Saved products | **[1] handled, now tested** | 13 new tests |
 | 6 Comparison | **[1] handled** | invalid pair → 404; missing values render empty, no invention |
