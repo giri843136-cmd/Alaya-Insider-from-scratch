@@ -25,6 +25,13 @@ import { artPath, artUrl, expectedDims, slotColumn } from '~/testing/art-slots';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
+// PERF 2026-11-26: page art is delivered through /_next/image, so the rendered
+// src is an optimizer URL rather than the raw path. The claim is unchanged — the
+// right photograph reaches the right node — so the expectation is built the way
+// next/image builds it.
+const nextImageSrc = (u: string) => `/_next/image?url=${encodeURIComponent(u)}`;
+
+
 const SECRET = 'test-secret-value-0123456789abcdef';
 const tmpDbPath = os.tmpdir() + `/alaya-fashion-p1-${Date.now()}-${Math.random().toString(36).slice(2)}.db`;
 process.env.AUTH_SECRET = SECRET;
@@ -184,12 +191,12 @@ describe('UNIT FASHION-P1 — the accepted review set wires by node id + hash', 
     db.prepare("UPDATE categories SET image = '/images/categories/fashion/aly00082-footwear-category-card.webp' WHERE slug = 'footwear'").run();
 
     const fashionPage = await render(['fashion']);
-    expect(fashionPage).toContain('src="/images/categories/fashion/aly00082-footwear-category-card.webp"');
-    expect(fashionPage).toContain('src="/images/categories/fashion/aly00087-handbags-leather-goods-category-card.webp"');
+    expect(fashionPage).toContain(nextImageSrc('/images/categories/fashion/aly00082-footwear-category-card.webp'));
+    expect(fashionPage).toContain(nextImageSrc('/images/categories/fashion/aly00087-handbags-leather-goods-category-card.webp'));
 
     const leafPage = await render(['fashion', 'footwear']);
-    expect(leafPage).toContain('src="/images/categories/fashion/aly00083-women-s-shoes-sandals-subcategory-thumb.webp"');
-    expect(leafPage).toContain('src="/images/categories/fashion/aly00086-trainers-everyday-sneakers-subcategory-thumb.webp"');
+    expect(leafPage).toContain(nextImageSrc('/images/categories/fashion/aly00083-women-s-shoes-sandals-subcategory-thumb.webp'));
+    expect(leafPage).toContain(nextImageSrc('/images/categories/fashion/aly00086-trainers-everyday-sneakers-subcategory-thumb.webp'));
     // alt text is the neighbouring link label, never empty
     expect(leafPage).toMatch(/alt="Women&#x27;s Shoes &amp; Sandals"|alt="Women's Shoes &amp; Sandals"/);
   });

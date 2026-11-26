@@ -112,7 +112,16 @@ describe('HOMEPAGE CARD GRID — the current plan', () => {
       const matches = [...sec.matchAll(/<img[^>]*>/g)].map((m) => m[0]);
       for (const tag of matches) {
         imgs++;
-        const src = (tag.match(/src="([^"]+)"/) || [])[1];
+        // PERF 2026-11-26: card images are served through /_next/image now, so
+        // `src` is an optimizer URL. The claim is unchanged — the photograph is
+        // a real file in this repository with alt text and lazy loading — so the
+        // optimizer URL is unwrapped back to its source path and checked as before.
+        const raw = (tag.match(/src="([^"]+)"/) || [])[1] || '';
+        const decode = (u: string) => {
+          const m = u.match(/[?&]url=([^&"]+)/);
+          return m ? decodeURIComponent(m[1].replace(/&amp;/g, '&')) : u;
+        };
+        const src = decode(raw);
         const alt = (tag.match(/alt="([^"]*)"/) || [])[1];
         expect(src).toMatch(/^\/images\//);
         expect(fs.existsSync('public' + src)).toBe(true);

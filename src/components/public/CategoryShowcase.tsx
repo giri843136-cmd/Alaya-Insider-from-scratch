@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { CSSProperties } from 'react';
 import styles from './CategoryShowcase.module.css';
+import Image from 'next/image';
 
 interface Subcategory {
   id: string;
@@ -76,7 +77,7 @@ function MiniTile({ sub, parentSlug }: { sub: Subcategory; parentSlug: string })
     >
       <span className={styles.miniTileImage}>
         {sub.image ? (
-          <img src={sub.image} alt={sub.name} width={240} height={240} loading="lazy" decoding="async" />
+          <Image src={sub.image} alt={sub.name} width={240} height={180} sizes="(max-width: 640px) 45vw, 240px" loading="lazy" />
         ) : (
           <span className={styles.miniTileFallback} aria-hidden="true" />
         )}

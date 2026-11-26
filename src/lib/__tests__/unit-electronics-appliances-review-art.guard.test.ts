@@ -19,6 +19,13 @@ import path from 'path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
+// PERF 2026-11-26: page art is delivered through /_next/image, so the rendered
+// src is an optimizer URL rather than the raw path. The claim is unchanged — the
+// right photograph reaches the right node — so the expectation is built the way
+// next/image builds it.
+const nextImageSrc = (u: string) => `/_next/image?url=${encodeURIComponent(u)}`;
+
+
 const SECRET = 'test-secret-value-0123456789abcdef';
 const tmpDbPath = os.tmpdir() + `/alaya-dept-art-${Date.now()}-${Math.random().toString(36).slice(2)}.db`;
 process.env.AUTH_SECRET = SECRET;
@@ -175,12 +182,12 @@ describe('UNIT DEPT-ART — Electronics and Appliances review sets', () => {
     };
 
     const electronics = await render(['electronics']);
-    expect(electronics).toContain('src="/images/categories/electronics/aly00002-personal-tech-mobile-category-card.webp"');
-    expect(electronics).toContain('src="/images/categories/electronics/aly00033-power-connectivity-category-card.webp"');
+    expect(electronics).toContain(nextImageSrc('/images/categories/electronics/aly00002-personal-tech-mobile-category-card.webp'));
+    expect(electronics).toContain(nextImageSrc('/images/categories/electronics/aly00033-power-connectivity-category-card.webp'));
     expect(electronics).not.toContain('/images/categories/alaya-insider-category-electronics-');
 
     const air = await render(['home-appliances', 'air-climate']);
-    expect(air).toContain('src="/images/categories/home-appliances/aly00052-air-conditioners-subcategory-thumb.webp"');
-    expect(air).toContain('src="/images/categories/home-appliances/aly00055-air-purifiers-filters-subcategory-thumb.webp"');
+    expect(air).toContain(nextImageSrc('/images/categories/home-appliances/aly00052-air-conditioners-subcategory-thumb.webp'));
+    expect(air).toContain(nextImageSrc('/images/categories/home-appliances/aly00055-air-purifiers-filters-subcategory-thumb.webp'));
   });
 });

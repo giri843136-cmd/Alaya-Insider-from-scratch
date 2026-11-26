@@ -8,6 +8,7 @@ import ProductCard from '@/components/public/ProductCard';
 import { createRequestGate } from '@/lib/latest-request';
 import { normalizeSearchInput } from '@/lib/search-input';
 import { isSearchResponse } from '@/lib/search-response';
+import Image from 'next/image';
 
 const SEARCH_FAILURE_MESSAGE = "We're having trouble loading search results. Please try again.";
 
@@ -182,7 +183,7 @@ export default function SearchClient() {
                   {articles.map((a: any) => (
                     <Link key={a.id ?? a.slug} href={`/journal/${a.slug}`} className="group flex items-center gap-4 px-2 py-4 transition hover:bg-paper">
                       <span className="h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-ivory">
-                        {a.featured_image && <img src={a.featured_image} alt="" width={400} height={225} className="h-full w-full object-cover" loading="lazy" decoding="async" />}
+                        {a.featured_image && <Image src={a.featured_image} alt={a.title} width={64} height={64} sizes="64px" className="h-full w-full object-cover" loading="lazy" />}
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-medium text-ink group-hover:text-accent">{a.title}</span>

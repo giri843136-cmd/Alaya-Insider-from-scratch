@@ -4,6 +4,7 @@ import Link from 'next/link';
 import ProductPlaceholder from './ProductPlaceholder';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FALLBACK_STEP, railKeyAction, railScrollTarget } from '@/lib/rail-keys';
+import Image from 'next/image';
 
 /**
  * The merch rail — the horizontal product band a mass-market storefront runs
@@ -174,13 +175,12 @@ export default function ProductRail({
                   <Link href={`/product/${p.slug}`} className="block" tabIndex={-1} aria-hidden="true">
                     <span className="relative block aspect-square overflow-hidden rounded-md bg-[#f6f1e9]">
                       {p.primary_image ? (
-                        <img
+                        <Image
                           src={p.primary_image}
                           alt={p.image_alt || p.name}
-                          width={320}
-                          height={320}
+                          fill
+                          sizes="(max-width: 640px) 45vw, 320px"
                           loading="lazy"
-                          decoding="async"
                           className="h-full w-full object-cover transition-transform duration-500 ease-out-expo group-hover:scale-[1.04]"
                         />
                       ) : (

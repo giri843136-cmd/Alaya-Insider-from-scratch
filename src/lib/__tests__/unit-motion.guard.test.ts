@@ -143,8 +143,13 @@ describe('motion — hero, article, saved list, newsletter', () => {
     const hero = read('src/components/public/EditorialHero.tsx');
     expect(hero).toContain('hero-copy');
     expect(hero).toContain('hero-media');
-    expect(hero).toContain('fetchPriority="high"'); // LCP priority preserved
-    expect(hero).toContain('decoding="async"');
+    // PERF 2026-11-26: the hero image moved to next/image so the LCP photograph
+    // is served at the slot's own width (461 KB -> 16 KB). The claim this pin
+    // exists for is unchanged: the LCP image is prioritised and never deferred.
+    // `priority` is the Next 16 spelling of eager + fetchpriority=high, and
+    // next/image emits decoding="async" itself.
+    expect(hero).toContain('priority');
+    expect(hero).not.toContain('loading="lazy"');
   });
 
   it('the article body is never hidden — only its furniture animates', async () => {

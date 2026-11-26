@@ -10,6 +10,7 @@ import Breadcrumbs from '@/components/public/Breadcrumbs';
 import { getSiteIdentity, isoDateTime } from '@/lib/structured-data';
 import NewsletterBox from '@/components/public/NewsletterBox';
 import type { Metadata } from 'next';
+import Image from 'next/image';
 
 export const revalidate = 300; // Cache articles 5 minutes
 
@@ -125,7 +126,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
 
       {article.featured_image && (
         <div className="aspect-[16/9] bg-gray-100 rounded-lg overflow-hidden mb-10" data-reveal>
-          <img src={article.featured_image} alt={article.title} width={1200} height={675} className="w-full h-full object-cover" loading="eager" decoding="async" fetchPriority="high" />
+          <Image src={article.featured_image} alt={article.title} width={1200} height={675} sizes="(max-width: 1024px) 100vw, 900px" priority className="h-full w-full object-cover" />
         </div>
       )}
 
@@ -186,7 +187,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
                 style={{ '--reveal-delay': `${relatedIndex * 60}ms` } as CSSProperties}
               >
                 <div className="aspect-[16/9] bg-gray-100 rounded-lg mb-3 overflow-hidden">
-                  {a.featured_image && <img src={a.featured_image} alt={a.title} width={400} height={225} className="w-full h-full object-cover" loading="lazy" decoding="async" />}
+                  {a.featured_image && <Image src={a.featured_image} alt={a.title} width={800} height={450} sizes="(max-width: 768px) 100vw, 33vw" className="h-full w-full object-cover" loading="lazy" />}
                 </div>
                 {/* UNIT V1: related-article card titles pass the SAME title
                     gate as the detail pages and index cards — one decision
