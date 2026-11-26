@@ -29,8 +29,27 @@ export function canonicalFor(path: string): string {
  * Metadata fragment: spread into a page's metadata/generateMetadata return.
  * Emits alternates.canonical (renders <link rel="canonical"> in the head).
  */
-export function canonicalMeta(path: string) {
-  return { alternates: { canonical: canonicalFor(path) } };
+export function canonicalMeta(path: string, explicit?: string | null) {
+  // An operator-recorded canonical wins — but only when it is a usable
+  // absolute URL. Anything else (empty, relative, junk) falls back to the
+  // self-canonical, because a broken canonical is worse than none: it tells
+  // Google to credit a page that does not exist.
+  const override = usableCanonical(explicit);
+  return { alternates: { canonical: override || canonicalFor(path) } };
+}
+
+/** True onlyfor an absolute http(s) URL with a host. */
+export function usableCanonical(value: string | null | undefined): string | null {
+  const raw = (value || '').trim();
+  if (raw === '') return null;
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
+    if (!u.hostname) return null;
+    return u.toString().replace(/\/+$/, '');
+  } catch {
+    return null;
+  }
 }
 
 // ── TASK 8: openGraph ────────────────────────────────────────────────────────
