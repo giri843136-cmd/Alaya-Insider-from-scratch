@@ -131,6 +131,14 @@ export default function Header({
       // is ever displayed, but two identically-named `search` landmarks is
       // still an accessibility defect (axe: landmark-unique), so each is named.
       aria-label={idPrefix === 'mob' ? 'Site search (mobile)' : 'Site search'}
+      // Declarative WebMCP (2026-11-26): an in-browser agent can drive this
+      // form directly without a registered tool, because the tool name and the
+      // description travel with the markup. React passes lowercase unknown
+      // attributes straight through to the DOM.
+      {...({
+        toolname: 'search_alaya_catalogue',
+        tooldescription: 'Search Alaya Insider products, brands, departments and buying guides by keyword.',
+      } as Record<string, string>)}
       className="flex min-w-0 flex-1 items-stretch overflow-hidden rounded-md bg-white focus-within:ring-2 focus-within:ring-forest/60"
     >
       <label htmlFor={`${idPrefix}-dept`} className="sr-only">Search department</label>

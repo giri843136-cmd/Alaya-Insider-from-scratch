@@ -11,6 +11,7 @@ import {
   webSiteNode,
   jsonLdGraph,
 } from '@/lib/structured-data';
+import AgentTools from '@/components/public/AgentTools';
 
 // Both faces are vendored in src/app/fonts (SIL OFL, licence next to the file)
 // and emitted from /_next/static/media at build time. No Google origin, no
@@ -93,6 +94,10 @@ export default function RootLayout({
         {ONELINK_SRCS.map(src => (
           <Script key={src} src={src} strategy="afterInteractive" />
         ))}
+        {/* WebMCP (2026-11-26): registers read-only catalogue tools with
+            navigator.modelContext so an in-browser agent can search the
+            catalogue. Renders nothing; a browser without WebMCP never runs it. */}
+        <AgentTools />
       </body>
     </html>
   );

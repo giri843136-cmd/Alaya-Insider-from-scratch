@@ -1,19 +1,22 @@
 /**
  * schema.org Product JSON-LD builder.
  *
- * TASK 3 (Amazon compliance): no official price/rating source is wired into
- * structured data, so this builder must never ASSERT a price, price range,
- * availability, star rating or review count — `offers` (incl. the old
- * editorial-reference fallback) and `aggregateRating` are removed outright,
- * not merely omitted when data is missing. Only editorial facts are emitted:
- *   @type Product with name, description, brand, image (local only) and url.
+ * TASK 3 (Amazon compliance) still governs everything EXCEPT one owner ruling:
  *
- * Price/rating-shaped inputs are accepted (callers still pass full product
- * rows) and deliberately ignored — a compile-time reminder that no caller
- * can accidentally reintroduce a commercial claim through this builder.
+ *   - 2026-11-26 (agent-readiness audit): "mark products up with Offer schema
+ *     including price and currency". An `Offer` is therefore emitted — but only
+ *     from the catalogue's own `current_price`, and only when that value is a
+ *     positive number. Nothing is fetched, estimated or defaulted, and
+ *     `availability` stays absent because this catalogue tracks no stock.
+ *     A product with no price emits no `offers` at all, which is every product
+ *     in the catalogue today.
+ *   - Everything else is unchanged: no `aggregateRating`, no `Review`, no
+ *     live-price fields, and images stay local. Rating/review inputs remain
+ *     accepted-and-ignored on purpose.
  */
 
 import { stripProductDescriptionClaims, hasArticleTestBasis, hasComparativeBasis, descriptionOpinionBasis } from '@/lib/seo';
+import { SITE_URL } from '@/lib/structured-data';
 
 export interface SchemaProductInput {
   name?: string;
@@ -107,7 +110,28 @@ export function buildProductSchema(p: SchemaProductInput): Record<string, any> {
   const site = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, '');
   if (p.slug && site) schema.url = `${site}/product/${p.slug}`;
 
-  // Deliberately absent: offers (price/priceCurrency/availability),
-  // aggregateRating (ratingValue/reviewCount), Review — see module docblock.
+  // Offer — owner request 2026-11-26 ("mark products up with Offer schema
+  // including price and currency").
+  //
+  // The rule that has not moved: NOTHING IS INVENTED. An Offer is emitted only
+  // when the catalogue itself carries a positive price for this product; the
+  // number is the stored price, in the stored currency, for the product's own
+  // page. No price is fetched, derived, rounded up from a range, or defaulted,
+  // and `availability` is still absent because the catalogue does not track
+  // stock. A product with no price emits no offers at all — which is every
+  // product today.
+  const stored = Number(p.current_price);
+  const price = Number.isFinite(stored) && stored > 0 ? stored : null;
+  if (price !== null && p.slug) {
+    schema.offers = {
+      '@type': 'Offer',
+      url: `${site || SITE_URL}/product/${p.slug}`,
+      price: price.toFixed(2),
+      priceCurrency: String(p.currency || 'USD').toUpperCase(),
+    };
+  }
+
+  // Still deliberately absent: aggregateRating (ratingValue/reviewCount) and
+  // Review — no verified review source exists.
   return schema;
 }
