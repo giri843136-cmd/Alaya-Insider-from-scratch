@@ -4,6 +4,7 @@ import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
 import slugify from 'slugify';
 import { invalidateSearchIndex } from '@/lib/search-index';
+import { revalidateCatalogue } from '@/lib/revalidate';
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   ensureDbReady();
@@ -62,6 +63,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 
     // 2026-11-26: the autocomplete snapshot must not outlive a catalogue write.
     invalidateSearchIndex();
+    revalidateCatalogue();
     return NextResponse.json({ success: true });
   } catch (e: any) {
     console.error('Brand update error:', e);
@@ -84,6 +86,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     db.prepare('DELETE FROM brands WHERE id = ?').run(id);
     // 2026-11-26: the autocomplete snapshot must not outlive a catalogue write.
     invalidateSearchIndex();
+    revalidateCatalogue();
     return NextResponse.json({ success: true });
   } catch (e: any) {
     console.error('Brand delete error:', e);

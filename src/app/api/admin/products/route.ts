@@ -14,6 +14,7 @@ import {
 } from '@/lib/product-write-validation';
 import { scanStoredClaims } from '@/lib/claim-flag';
 import { invalidateSearchIndex } from '@/lib/search-index';
+import { revalidateCatalogue } from '@/lib/revalidate';
 
 /**
  * WAVE 0.5 (2026-09-19): authenticated product CREATE for the admin editor.
@@ -158,6 +159,7 @@ export async function POST(req: NextRequest) {
 
     // 2026-11-26: the autocomplete snapshot must not outlive a catalogue write.
     invalidateSearchIndex();
+    revalidateCatalogue();
     const res = NextResponse.json({ id, slug, claimFlags }, { status: 201 });
     res.headers.set('Cache-Control', 'no-store');
     return res;
