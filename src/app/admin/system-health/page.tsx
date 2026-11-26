@@ -79,6 +79,31 @@ export default function AdminSystemHealth() {
         </div>
       </div>
 
+      {/* Import readiness: the one blocker on Admin → Import that used to be
+          invisible here. While IMPORT_MEM_BUDGET_MIB is unset the route
+          refuses every upload (preview included) and Apply stays locked, so
+          the reason has to be readable before the operator picks a file. */}
+      <div
+        className={`rounded-lg p-5 mb-8 border ${
+          h.import?.ready ? 'bg-white border-gray-100' : 'bg-amber-50 border-amber-200'
+        }`}
+      >
+        <h3 className="text-sm font-medium text-gray-700 mb-2">Product import</h3>
+        {h.import?.ready ? (
+          <p className="text-xs text-gray-500">
+            Ready — memory budget <span className="text-gray-700">{h.import.budgetMiB} MiB</span>
+            {' '}(<code className="text-[11px]">IMPORT_MEM_BUDGET_MIB</code>).
+          </p>
+        ) : (
+          <>
+            <p className="text-xs font-semibold text-amber-800 mb-1">
+              Blocked — every CSV is refused with HTTP 413 before a single row is parsed.
+            </p>
+            <p className="text-xs text-amber-700 leading-relaxed">{h.import?.blocker}</p>
+          </>
+        )}
+      </div>
+
       <div className="bg-white border border-gray-100 rounded-lg p-5">
         <h3 className="text-sm font-medium text-gray-700 mb-3">Environment</h3>
         <div className="space-y-1 text-xs text-gray-500">

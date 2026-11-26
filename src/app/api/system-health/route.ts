@@ -3,6 +3,7 @@ import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
 import { isEmailConfigured, testSmtpConnection } from '@/lib/email';
+import { memoryBudgetMiB } from '@/lib/import-apply';
 import fs from 'fs';
 import path from 'path';
 
@@ -44,6 +45,13 @@ export async function GET() {
   const totalLinks = (db.prepare('SELECT COUNT(*) as cnt FROM affiliate_links WHERE is_active = 1').get() as any).cnt;
   const productLinks = (db.prepare("SELECT COUNT(*) as cnt FROM products WHERE (global_affiliate_url != '' OR india_affiliate_url != '') AND status = 'published' AND deleted_at IS NULL").get() as any).cnt;
 
+  // Import readiness (owner report, 2026-11-26: "it's not importing" with no
+  // way to see why). The gate refuses EVERY upload — preview included — while
+  // IMPORT_MEM_BUDGET_MIB is unset, and the refusal only ever appeared as a
+  // toast on the import page. Reading it through the same accessor the gate
+  // uses means this tile can never drift from the gate's own decision.
+  const importBudget = memoryBudgetMiB();
+
   // Errors
   const errorCount = (db.prepare("SELECT COUNT(*) as cnt FROM activity_logs WHERE action LIKE '%error%' AND created_at >= datetime('now','-7 days')").get() as any).cnt;
 
@@ -65,5 +73,12 @@ export async function GET() {
     errorCount,
     uptime: process.uptime(),
     counts: { totalProducts, publishedProducts },
+    import: {
+      budgetMiB: importBudget,
+      ready: importBudget !== null,
+      blocker: importBudget !== null
+        ? null
+        : 'IMPORT_MEM_BUDGET_MIB is not set on this host, so Admin → Products → Import refuses every file with HTTP 413 (Preview included, Apply stays locked). It is an hPanel environment variable — Hosting → hPanel → Advanced → Environment Variables — set it in MiB below the host\'s real memory limit, then restart the app.',
+    },
   });
 }

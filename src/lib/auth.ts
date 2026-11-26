@@ -44,37 +44,59 @@ export function verifyToken(token: string): any {
 }
 
 export async function getAuthUser(): Promise<AuthUser | null> {
-  // Step 1: Extract token from Authorization header or cookie.
-  // This is the only section we protect with try/catch — headers/cookies
-  // can throw in unusual Next.js rendering contexts (SSG, middleware, etc.)
-  // and that is *not* a server error; it just means "no auth available".
-  let token: string | undefined;
+  // Step 1: collect BOTH credentials the browser may present. This is the only
+  // section we protect with try/catch — headers/cookies can throw in unusual
+  // Next.js rendering contexts (SSG, middleware, etc.) and that is *not* a
+  // server error; it just means "no auth available".
+  let headerToken: string | undefined;
+  let cookieToken: string | undefined;
   try {
     const hdrs = await headers();
     const authHeader = hdrs.get('authorization');
-
     if (authHeader?.startsWith('Bearer ')) {
-      token = authHeader.slice(7);
+      headerToken = authHeader.slice(7).trim() || undefined;
     }
-
-    if (!token) {
-      try {
-        const cookieStore = await cookies();
-        token = cookieStore.get('auth_token')?.value;
-      } catch {
-        // cookies() can throw in certain Next.js contexts — that's OK
-      }
+    try {
+      cookieToken = (await cookies()).get('auth_token')?.value || undefined;
+    } catch {
+      // cookies() can throw in certain Next.js contexts — that's OK
     }
   } catch {
     // headers() itself threw — treat as "no auth context available"
     return null;
   }
 
-  if (!token) {
-    return null;
+  // Step 2: authenticate if EITHER credential is a live session.
+  //
+  // FIX (owner report 2026-11-26: "still i cant able to import"). The admin
+  // panel sends the cookie AND the token it keeps in localStorage. The bearer
+  // token used to win outright, so a stale localStorage token — issued under a
+  // rotated AUTH_SECRET, or simply expired — returned null for every admin
+  // WRITE while pages kept rendering, because middleware reads only the
+  // cookie. That is a logged-in operator being told "Unauthorized" by a write
+  // they are entitled to make. Two signed credentials are presented; the
+  // request is authenticated when either one is live.
+  //
+  // Security is unchanged in both directions: a valid bearer is still honoured
+  // (API callers unaffected), and an invalid one grants nothing — it merely
+  // stops masking a session the browser legitimately holds. The per-token
+  // checks below (signature, claims, is_active, sign-out-everywhere) are
+  // applied to whichever token authenticates.
+  const candidates = headerToken === cookieToken ? [headerToken] : [headerToken, cookieToken];
+  for (const token of candidates) {
+    if (!token) continue;
+    const user = await userFromToken(token);
+    if (user) return user;
   }
+  return null;
+}
 
-  // Step 2: Verify the JWT. If it's invalid or expired, that's a real auth failure.
+/**
+ * Steps 2-4 for one token: verify the signature/claims, resolve a live user,
+ * and honour sign-out-everywhere. Returns null when the token is not a live
+ * session — never throws for an expected failure.
+ */
+async function userFromToken(token: string): Promise<AuthUser | null> {
   const decoded = verifyToken(token);
   if (!decoded) {
     return null;

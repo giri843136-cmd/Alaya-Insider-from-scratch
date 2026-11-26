@@ -1,8 +1,9 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { adminFetch, writeAdmin, AdminWriteError } from '@/lib/admin-auth-context';
 import { useToast } from '@/components/admin/ToastProvider';
 import { buildFailuresCsv } from '@/lib/failures-csv';
+import { describeImportFailure, importReadinessBanner, type ImportFailure } from '@/lib/import-diagnostics';
 
 interface RowResult {
   line: number;
@@ -85,7 +86,25 @@ export default function AdminImport() {
   const [previewFileStamp, setPreviewFileStamp] = useState<number | null>(null);
   const [result, setResult] = useState<ApplyResult | null>(null);
   const [resumeFrom, setResumeFrom] = useState(0);
+  // Owner report 2026-11-26: a refusal arrived as a four-second toast and left
+  // nothing behind. Both states below are PERSISTENT — they stay on screen
+  // until the next attempt, so the reason can be read, copied or screenshotted.
+  const [hostImport, setHostImport] = useState<{ ready?: boolean; budgetMiB?: number | null; blocker?: string | null } | null>(null);
+  const [lastFailure, setLastFailure] = useState<ImportFailure | null>(null);
   const { success: showToast, error: showToastError } = useToast();
+
+  // Ask the host once, before any file is chosen, whether the gate is even
+  // open. Reading it from System Health means the banner and the gate can
+  // never disagree (both answer from memoryBudgetMiB()).
+  useEffect(() => {
+    let alive = true;
+    adminFetch('/api/admin/system-health')
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => { if (alive && d?.import) setHostImport(d.import); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, []);
+  const readiness = importReadinessBanner(hostImport);
 
   // Mirrors the server ceiling so the owner learns before uploading, not after.
   const BYTE_CEILING = 2 * 1024 * 1024;
@@ -119,6 +138,7 @@ export default function AdminImport() {
     }
     setBusy(true);
     setResult(null);
+    setLastFailure(null);
     try {
       const form = new FormData();
       form.append('file', file);
@@ -130,7 +150,9 @@ export default function AdminImport() {
     } catch (e: any) {
       setPreview(null);
       setPreviewFileStamp(null);
-      showToastError(e instanceof AdminWriteError ? e.error : (e?.message || 'Preview failed'));
+      const msg = e instanceof AdminWriteError ? e.error : (e?.message || 'Preview failed');
+      setLastFailure(describeImportFailure(e instanceof AdminWriteError ? e.status : 0, msg));
+      showToastError(msg);
     } finally {
       setBusy(false);
     }
@@ -152,6 +174,7 @@ export default function AdminImport() {
       else showToast(`Imported ${data.imported} product${data.imported === 1 ? '' : 's'}${data.failed ? `, ${data.failed} failed` : ''}`);
     } catch (e: any) {
       const msg = e instanceof AdminWriteError ? e.error : (e?.message || 'Import failed');
+      setLastFailure(describeImportFailure(e instanceof AdminWriteError ? e.status : 0, msg));
       showToastError(msg);
     } finally {
       setBusy(false);
@@ -219,6 +242,36 @@ export default function AdminImport() {
   return (
     <div className="max-w-4xl space-y-6">
       <h1 className="text-xl font-semibold text-gray-800">Bulk import products (CSV)</h1>
+
+      {readiness && (
+        <div className="bg-amber-50 border border-amber-200 rounded-lg p-4">
+          <p className="text-sm font-semibold text-amber-800 mb-1">
+            Import is blocked on this host — a file will be refused before any row is parsed.
+          </p>
+          <p className="text-xs text-amber-700 leading-relaxed">{readiness.text}</p>
+        </div>
+      )}
+
+      {lastFailure && (
+        <div className="bg-red-50 border border-red-200 rounded-lg p-4">
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-sm font-semibold text-red-800">{lastFailure.title}</p>
+            <button
+              onClick={() => navigator.clipboard?.writeText(
+                `${lastFailure.title}\n\n${lastFailure.detail}${lastFailure.hint ? `\n\n${lastFailure.hint}` : ''}`,
+              )}
+              className="text-xs px-2 py-1 border border-red-300 rounded text-red-700 shrink-0"
+            >
+              Copy
+            </button>
+          </div>
+          <p className="mt-2 text-xs text-red-700 whitespace-pre-wrap break-words leading-relaxed">{lastFailure.detail}</p>
+          {lastFailure.hint && (
+            <p className="mt-2 text-xs text-red-600/90 leading-relaxed">{lastFailure.hint}</p>
+          )}
+          <p className="mt-2 text-[11px] text-red-400">Stays here until your next attempt. Nothing was written.</p>
+        </div>
+      )}
 
       <div className="bg-white border border-gray-100 rounded-lg p-6 space-y-4">
         <div>
