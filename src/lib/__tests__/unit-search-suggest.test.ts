@@ -229,9 +229,22 @@ describe('department scoping', () => {
     // Products outside the scope go; editorial pages (articles, comparisons) are
     // not department-owned and stay, exactly as the results page treats them.
     expect(travel.some((r) => r.type === 'product' && r.label.startsWith('Le Creuset'))).toBe(false);
-    // A department nothing maps to must widen, never empty the dropdown.
+    // A department the catalogue does not KNOW must widen, never empty the list…
     const unknown = buildSuggestions(catalog, 'le', { dept: 'not-a-department' }).suggestions;
     expect(unknown.some((r) => r.label.startsWith('Le Creuset'))).toBe(true);
+  });
+});
+
+describe('a real department with no products shows none', () => {
+  it('does not leak other departments\' products into an empty scope', () => {
+    const catalogWithEmptyDept = {
+      ...catalog,
+      categories: [...catalog.categories, { name: 'Arts, Crafts & Sewing', slug: 'arts-crafts-sewing', is_department: true }],
+    };
+    const rows = buildSuggestions(catalogWithEmptyDept, 'le creuset', { dept: 'arts-crafts-sewing' }).suggestions;
+    expect(rows.some((r) => r.type === 'product')).toBe(false);
+    // …but the visitor is still given a way to search.
+    expect(rows.some((r) => r.type === 'query')).toBe(true);
   });
 });
 

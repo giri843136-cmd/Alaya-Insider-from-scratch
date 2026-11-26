@@ -175,9 +175,10 @@ export default function SearchSuggest({
           setStatus('ready');
           setOpen(true);
           setActive(-1);
+          const matched = next.filter((row) => row.type !== 'query').length;
           setAnnounce(
-            next.length === 0
-              ? `No suggestions for ${query}`
+            matched === 0
+              ? `No matches for ${query}. Press Enter to search.`
               : `${next.length} suggestion${next.length === 1 ? '' : 's'} for ${query}`,
           );
         })
@@ -218,7 +219,10 @@ export default function SearchSuggest({
         setDidYouMean(local.didYouMean);
         setStatus('local');
         setOpen(true);
-        setAnnounce(`${local.suggestions.length} suggestions for ${trimmed}`);
+        const matched = local.suggestions.filter((row) => row.type !== 'query').length;
+        setAnnounce(
+          matched === 0 ? `No matches for ${trimmed}. Press Enter to search.` : `${local.suggestions.length} suggestions for ${trimmed}`,
+        );
       }
     } else {
       void primeCatalog().then((catalog) => {
@@ -297,7 +301,14 @@ export default function SearchSuggest({
 
   const rowsForRender = useMemo(() => rows, [rows]);
   const hasRows = rowsForRender.length > 0;
-  const showEmpty = open && !hasRows && (status === 'ready' || status === 'local');
+  // "No match" means nothing in the catalogue matched. The visitor's own
+  // "search this" row is always offered underneath, so an empty LIST never
+  // happens — without this, the owner's empty-state sentence would be dead
+  // code and a shopper typing "Samung" would see one cryptic row and no
+  // explanation.
+  const onlyOwnQuery = hasRows && rowsForRender.every((row) => row.type === 'query');
+  const noMatch = !hasRows || onlyOwnQuery;
+  const showEmpty = open && noMatch && (status === 'ready' || status === 'local');
   const showError = open && status === 'error';
 
   const idFor = (index: number) => `${ROW_ID_PREFIX}-${uid}-${index}`;
@@ -357,7 +368,7 @@ export default function SearchSuggest({
           )}
 
           {showEmpty && (
-            <div className="px-3 py-3">
+            <div className="border-b border-[#eee] bg-[#fafafa] px-3 py-2.5">
               <p className="text-[12.5px] text-[#565959]">
                 We couldn&apos;t find a match. Try another product, brand or category.
               </p>

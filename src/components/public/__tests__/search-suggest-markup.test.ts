@@ -12,6 +12,8 @@
  * every byte of this new component were deleted: the form, method, action,
  * department scope and submit button are all unchanged.
  */
+import fs from 'fs';
+import path from 'path';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import Header from '@/components/public/Header';
@@ -79,5 +81,41 @@ describe('combobox semantics', () => {
   it('renders no suggestion list until the visitor interacts', () => {
     expect(html).not.toContain('data-search-suggest');
     expect(html).not.toContain('role="listbox"');
+  });
+});
+
+describe('the panel cannot widen the header (overflow guard)', () => {
+  // No browser here, so the guarantee is structural: the popup is absolutely
+  // positioned inside the field's own min-w-0 wrapper and is never wider than
+  // it, rows wrap instead of stretching, the type label refuses to shrink, and
+  // a long list scrolls inside a capped box rather than pushing the page.
+  const source = fs.readFileSync(
+    path.join(process.cwd(), 'src/components/public/SearchSuggest.tsx'),
+    'utf8',
+  );
+
+  it('anchors the popup to the field and lets the field shrink', () => {
+    expect(source).toContain('className="relative min-w-0 flex-1"');
+    expect(source).toContain('absolute left-0 right-0');
+  });
+
+  it('wraps long labels and pins the type label', () => {
+    expect(source).toContain('break-words');
+    expect(source).toContain('min-w-0 flex-1');
+    expect(source).toContain('shrink-0');
+  });
+
+  it('caps the list height and scrolls it', () => {
+    expect(source).toContain('max-h-[70vh]');
+    expect(source).toContain('overflow-y-auto');
+  });
+
+  it('keeps 44px touch targets and respects reduced motion', () => {
+    expect(source).toContain('min-h-[44px]');
+    expect(source).toContain('motion-reduce:animate-none');
+  });
+
+  it('constrains the input itself so it can never demand more than the bar', () => {
+    expect(source).toContain('w-full min-w-0');
   });
 });
