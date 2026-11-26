@@ -182,7 +182,7 @@ filters:  brand=Muji 6 · brand=Le Creuset 4 · brand=Bang & Olufsen 3 · brand=
 pdp:      javascript: absent · placeholder artwork present · no stack/SQL in any page
 ```
 
-Gates after the second pass: **147 suites / 1339 tests**; after this pass: **148 suites / 1355 tests**, tsc clean, eslint 0 errors, build ok.
+Gates after the second pass: **147 suites / 1339 tests**; after Part 4: **148 suites / 1355**; after Part 6: **149 suites / 1365 tests**, tsc clean, eslint 0 errors, build ok.
 
 ## 2. Already handled correctly (verified, not assumed)
 
@@ -213,7 +213,7 @@ These were probed and are **already right**. The saved-items row is now covered 
 tsc --noEmit      clean
 eslint .          0 errors (24 warnings, pre-existing class)
 npm run build     ok — marker stamped with HEAD
-jest              148 suites passed, 0 failed · 1355 passed, 118 skipped
+jest              149 suites passed, 0 failed · 1365 passed, 118 skipped
 ```
 
 New in this audit:
@@ -224,6 +224,7 @@ New in this audit:
 | `src/lib/__tests__/unit-saved-items.test.ts` | 13 | Part 5 end-to-end |
 | `src/lib/__tests__/unit-product-edge-cases.test.ts` | 7 | outbound-URL guard + PDP image fallback |
 | `src/lib/__tests__/unit-amazon-destinations.test.ts` | 16 | Amazon destination integrity (Part 4) |
+| `src/lib/__tests__/unit-json-lists.test.ts` | 10 | corrupt comparison ids / homepage sections (Part 6) |
 
 No existing assertion was weakened. Two guards were **retargeted** earlier in this branch when the
 search page stopped rendering its own input (`nav-departments`, `chrome-admin`) — same invariant,

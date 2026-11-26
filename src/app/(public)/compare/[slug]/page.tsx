@@ -11,6 +11,7 @@ import CtaLink from '@/components/public/CtaLink';
 import { enrichProductsWithLivePrice } from '@/lib/amazon-price';
 import { resolveVisitorStore } from '@/lib/geo';
 import { safeOutboundUrl } from '@/lib/outbound-url';
+import { parseIdList, parseStringList } from '@/lib/json-lists';
 
 // Geo-aware rendering (visitor store) requires per-request evaluation.
 export const dynamic = 'force-dynamic';
@@ -26,7 +27,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   // dead/draft members never supply the share image).
   let cmpImage: string | null = null;
   try {
-    const ids: string[] = JSON.parse(comparison.product_ids || '[]');
+    const ids = parseIdList(comparison.product_ids, MAX_COMPARISON_PRODUCTS);
     for (const id of ids) {
       const row = getDb()
         .prepare("SELECT primary_image FROM products WHERE id = ? AND status = 'published' AND deleted_at IS NULL")
@@ -52,6 +53,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 // AUDIT 2026-11-26: the destination is whichever link survives the http(s)
 // guard — an empty or non-http value must never reach an anchor, where href=""
 // silently reloads the current page and looks like a working buy button.
+const MAX_COMPARISON_PRODUCTS = 8;
+
 const ctaUrl = (p: any) =>
   safeOutboundUrl(p.amazon_url) || safeOutboundUrl(p.india_affiliate_url) || '';
 
@@ -63,7 +66,7 @@ export default async function ComparisonPage({ params }: { params: Promise<{ slu
   const comparison = db.prepare('SELECT * FROM comparisons WHERE slug = ?').get(slug) as any;
   if (!comparison) notFound();
 
-  const productIds = JSON.parse(comparison.product_ids || '[]');
+  const productIds = parseIdList(comparison.product_ids, MAX_COMPARISON_PRODUCTS);
   // P8 (owner ruling: sitemap mirrors the pages): only LIVE members render —
   // published and not soft-deleted. Without this filter a comparison kept
   // 200-ing while rendering dead catalogue rows (the P0 class on a public
@@ -76,9 +79,9 @@ export default async function ComparisonPage({ params }: { params: Promise<{ slu
           AND p.status = 'published' AND p.deleted_at IS NULL
       `).all(...productIds).map((p: any) => ({
         ...p,
-        pros: JSON.parse(p.pros || '[]'),
-        cons: JSON.parse(p.cons || '[]'),
-        benefits: JSON.parse(p.benefits || '[]'),
+        pros: parseStringList(p.pros),
+        cons: parseStringList(p.cons),
+        benefits: parseStringList(p.benefits),
       }))
     : [];
 
