@@ -15,8 +15,8 @@ const MAX_RECENT = 5;
 function readRecent(): string[] {
   try {
     const raw = window.localStorage.getItem(RECENT_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed.filter((v) => typeof v === 'string').slice(0, MAX_RECENT) : [];
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((value): value is string => typeof value === 'string').slice(0, MAX_RECENT) : [];
   } catch {
     return [];
   }
@@ -24,7 +24,7 @@ function readRecent(): string[] {
 
 function remember(query: string) {
   try {
-    const next = [query, ...readRecent().filter((q) => q.toLowerCase() !== query.toLowerCase())].slice(0, MAX_RECENT);
+    const next = [query, ...readRecent().filter((item) => item.toLowerCase() !== query.toLowerCase())].slice(0, MAX_RECENT);
     window.localStorage.setItem(RECENT_KEY, JSON.stringify(next));
   } catch {
     /* best effort */
@@ -51,34 +51,42 @@ export default function SearchOverlay({ open, onClose, categories = [] }: {
 
   useEffect(() => {
     if (!open) return;
+
     previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const id = window.setTimeout(() => inputRef.current?.focus(), 40);
-    const previous = document.body.style.overflow;
+    const focusTimer = window.setTimeout(() => inputRef.current?.focus(), 40);
+    const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onClose();
+        return;
+      }
       if (event.key !== 'Tab' || !dialogRef.current) return;
+
       const focusable = Array.from(dialogRef.current.querySelectorAll<HTMLElement>(
-        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])' 
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
       )).filter((element) => !element.hasAttribute('aria-hidden'));
       if (!focusable.length) return;
+
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
+      if (event.shiftKey && (document.activeElement === first || !dialogRef.current.contains(document.activeElement))) {
         event.preventDefault();
         last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
+      } else if (!event.shiftKey && (document.activeElement === last || !dialogRef.current.contains(document.activeElement))) {
         event.preventDefault();
         first.focus();
       }
     };
 
-    window.addEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKeyDown);
     return () => {
-      window.clearTimeout(id);
-      document.body.style.overflow = previous;
-      window.removeEventListener('keydown', onKey);
+      window.clearTimeout(focusTimer);
+      if (timer.current) window.clearTimeout(timer.current);
+      gate.current.cancel();
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', onKeyDown);
       previousFocusRef.current?.focus();
     };
   }, [open, onClose]);
@@ -87,7 +95,8 @@ export default function SearchOverlay({ open, onClose, categories = [] }: {
     setQuery(value);
     setActiveSuggestion(-1);
     setError(false);
-    if (timer.current) clearTimeout(timer.current);
+    if (timer.current) window.clearTimeout(timer.current);
+
     const normalized = normalizeSearchInput(value);
     if (!normalized.usable) {
       gate.current.cancel();
@@ -97,13 +106,14 @@ export default function SearchOverlay({ open, onClose, categories = [] }: {
     }
 
     setLoading(true);
-    timer.current = setTimeout(async () => {
+    timer.current = window.setTimeout(async () => {
       const { token, signal } = gate.current.begin();
       try {
         const params = new URLSearchParams({ q: normalized.query });
-        const res = await fetch(`/api/search?${params.toString()}`, { signal });
-        if (!res.ok) throw new Error('Search request failed');
-        const payload: unknown = await res.json();
+        const response = await fetch(`/api/search?${params.toString()}`, { signal });
+        if (!response.ok) throw new Error('Search request failed');
+
+        const payload: unknown = await response.json();
         if (!isSearchResponse(payload)) throw new Error('Invalid search response');
         if (gate.current.isCurrent(token)) {
           setResults(payload);
@@ -120,8 +130,7 @@ export default function SearchOverlay({ open, onClose, categories = [] }: {
     }, 220);
   };
 
-  const submit = (event: React.FormEvent) => {
-    event.preventEvent?.();
+  const submit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const normalized = normalizeSearchInput(query);
     if (!normalized.usable) return;
@@ -136,16 +145,16 @@ export default function SearchOverlay({ open, onClose, categories = [] }: {
   const articles = results?.articles ?? [];
   const matchedCategories = results?.categories ?? [];
   const hasResults = products.length > 0 || articles.length > 0 || matchedCategories.length > 0;
-  const suggestions = [
+  const suggestions: string[] = [
     ...(results?.suggestion ? [results.suggestion] : []),
-    ...products.slice(0, 4).map((product: any) => product.name).filter(Boolean),
-  ].filter((value, index, values) => typeof value === 'string' && values.indexOf(value) === index);
+    ...products.slice(0, 4).map((product: any) => product.name).filter((name: unknown): name is string => typeof name === 'string'),
+  ].filter((value, index, values) => values.indexOf(value) === index);
 
   const onInputKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'ArrowDown' && suggestions.length) {
+    if (event.key === 'ArrowDown' && suggestions.length > 0) {
       event.preventDefault();
       setActiveSuggestion((current) => (current + 1) % suggestions.length);
-    } else if (event.key === 'ArrowUp' && suggestions.length) {
+    } else if (event.key === 'ArrowUp' && suggestions.length > 0) {
       event.preventDefault();
       setActiveSuggestion((current) => current <= 0 ? suggestions.length - 1 : current - 1);
     } else if (event.key === 'Enter' && activeSuggestion >= 0) {
@@ -182,18 +191,18 @@ export default function SearchOverlay({ open, onClose, categories = [] }: {
             className="h-9 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-muted/60"
           />
           <button type="button" onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-full text-ink-muted transition hover:bg-white hover:text-accent" aria-label="Close search">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 18L6 6" /></svg>
           </button>
           <kbd className="hidden rounded border border-line bg-white px-1.5 py-1 font-sans text-[10px] text-ink-muted sm:block">ESC</kbd>
           <button type="submit" className="btn btn-primary btn-sm">Search</button>
         </form>
 
         <div id="search-suggestions" className="p-4 sm:p-6" aria-live="polite" aria-busy={loading}>
-          {loading && <div className="space-y-3" aria-label="Loading search suggestions">{[0,1,2].map((i) => <div key={i} className="skeleton h-14 w-full" aria-hidden="true" />)}</div>}
+          {loading && <div className="space-y-3" aria-label="Loading search suggestions">{[0, 1, 2].map((index) => <div key={index} className="skeleton h-14 w-full" aria-hidden="true" />)}</div>}
 
           {!loading && error && (
             <div className="py-10 text-center" role="alert">
-              <p class="font-display text-xl text-accent">We’re having trouble loading search.</p>
+              <p className="font-display text-xl text-accent">We’re having trouble loading search.</p>
               <p className="mt-2 text-sm text-ink-muted">Please check your connection and try again.</p>
               <button type="button" className="btn btn-outline mt-4" onClick={() => runSearch(query)}>Try again</button>
             </div>
@@ -212,11 +221,20 @@ export default function SearchOverlay({ open, onClose, categories = [] }: {
                 <p className="mb-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-muted/70">Browse departments</p>
                 <ul className="grid grid-cols-1 gap-1 sm:grid-cols-2">
                   {categories.slice(0, 8).map((category) => (
-                    <li key={category.slug}><Link href={`/category/${category.slug}`} onClick={onClose} className="flex items-center justify-between rounded-lg px-3 py-2.5 text-sm text-ink transition hover:bg-white hover:text-accent">{category.name}<span aria-hidden="true" className="text-ink-muted/50">→</span></Link></li>
+                    <li key={category.slug}>
+                      <Link href={`/category/${category.slug}`} onClick={onClose} className="flex items-center justify-between rounded-lg px-3 py-2.5 text-sm text-ink transition hover:bg-white hover:text-accent">
+                        {category.name}<span aria-hidden="true" className="text-ink-muted/50">→</span>
+                      </Link>
+                    </li>
                   ))}
                 </ul>
               </div>
-              {recent.length > 0 && <div><p className="mb-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-muted/70">Recent searches</p><div className="flex flex-wrap gap-2">{recent.map((term) => <button key={term} type="button" className="chip" onClick={() => runSearch(term)}>{term}</button>)}</div></div>}
+              {recent.length > 0 && (
+                <div>
+                  <p className="mb-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-muted/70">Recent searches</p>
+                  <div className="flex flex-wrap gap-2">{recent.map((term) => <button key={term} type="button" className="chip" onClick={() => runSearch(term)}>{term}</button>)}</div>
+                </div>
+              )}
             </div>
           )}
 
@@ -237,7 +255,7 @@ export default function SearchOverlay({ open, onClose, categories = [] }: {
                 </div>
               )}
 
-              {products.length > 0 && <section><p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-muted/70">Products</p><ul className="divide-y divide-line/70">{products.slice(0, 6).map((product: any) => <li key={product.id ?? product.slug}><Link href={`/product/${product.slug}`} onClick={onClose} className="group flex items-center gap-4 rounded-lg px-2 py-3 transition hover:bg-white"><span className="h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-ivory">{product.primary_image ? <img src={product.primary_image} alt="" width={48} height={48} className="h-full w-full object-cover" loading="lazy" /> : null}</span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium text-ink group-hover:text-accent">{product.name}</span><span class="block truncate text-xs text-ink-muted">{[product.brand_name, 'See price on Amazon'].filter(Boolean).join(' · ')}</span></span><span aria-hidden="true" className="text-ink-muted/50">→</span></Link></li>)}</ul></section>}
+              {products.length > 0 && <section><p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-muted/70">Products</p><ul className="divide-y divide-line/70">{products.slice(0, 6).map((product: any) => <li key={product.id ?? product.slug}><Link href={`/product/${product.slug}`} onClick={onClose} className="group flex items-center gap-4 rounded-lg px-2 py-3 transition hover:bg-white"><span className="h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-ivory">{product.primary_image ? <img src={product.primary_image} alt="" width={48} height={48} className="h-full w-full object-cover" loading="lazy" /> : null}</span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium text-ink group-hover:text-accent">{product.name}</span><span className="block truncate text-xs text-ink-muted">{[product.brand_name, 'See price on Amazon'].filter(Boolean).join(' · ')}</span></span><span aria-hidden="true" className="text-ink-muted/50">→</span></Link></li>)}</ul></section>}
 
               {matchedCategories.length > 0 && <section><p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-muted/70">Departments</p><div className="flex flex-wrap gap-2">{matchedCategories.map((category: any) => <Link key={category.slug} href={`/category/${category.slug}`} onClick={onClose} className="chip">{category.name}</Link>)}</div></section>}
 
@@ -246,7 +264,16 @@ export default function SearchOverlay({ open, onClose, categories = [] }: {
           )}
         </div>
 
-        <div className="flex items-center justify-between border-t border-line/70 px-4 py-3 text-[11px] text-ink-muted/70 sm:px-6"><span>Prices and availability live on Amazon.</span><button type="button" onClick={submit as any} className="link-arrow text-[11px] text-ink-muted hover:text-accent">See all results →</button></div>
+        <div className="flex items-center justify-between border-t border-line/70 px-4 py-3 text-[11px] text-ink-muted/70 sm:px-6">
+          <span>Prices and availability live on Amazon.</span>
+          <button type="button" onClick={() => {
+            const normalized = normalizeSearchInput(query);
+            if (!normalized.usable) return;
+            remember(normalized.query);
+            onClose();
+            router.push(`/search?q=${encodeURIComponent(normalized.query)}`);
+          }} className="link-arrow text-[11px] text-ink-muted hover:text-accent">See all results →</button>
+        </div>
       </div>
     </div>
   );
