@@ -4,13 +4,21 @@ Five files, gathered 2026-11-26 for ASIN **B0CRY1MG68** (the listing this
 catalogue entry cites). Everything here is a **reference copy** — see
 *Provenance* below before any of it goes live.
 
-| File | Pixels | What it shows | Suggested use |
+Four of the five are installed in the site's own static tree (they ship with the
+repo, so no upload step is needed on any host); the fifth stays here as a
+reference only.
+
+| File | Installed at | Pixels | What it shows |
 |---|---|---|---|
-| `01-main-black.jpg` | 500×500 | Front 3/4, both USB-C (PD) and the USB-A (QC) with the blue ring lit; white background | card / list thumbnail — the smallest file, so it is the cheapest to ship |
-| `02-side-black.jpg` | 1500×1152 | Side view, knurled grip and 12 V plug body; white background | **primary image** (largest clean render) |
-| `03-angle-black.jpg` | 2000×2000 | Alternate 3/4 angle, full port array | gallery / hero |
-| `04-spec-graphic.jpg` | 2000×2500 | Seller infographic: "3 in 1 Fast Car Charger", 67W, Type-C×2, USB-A×1 | gallery — see the caveat below |
-| `05-silver-other-asin.jpg` | 2000×2000 | The **silver** finish | **NOT for this product.** It is listed under a different ASIN (B0CS3KH29B). Kept only so nobody re-downloads it by mistake. |
+| `01-main-black.jpg` | `/images/products/kenhao-67w-3-port-car-charger/kenhao-67w-car-charger-front-500.jpg` | 500×500 | Front 3/4, both USB-C (PD) and the USB-A (QC) with the blue ring lit; white background — used as the 500px thumbnail |
+| `02-side-black.jpg` | `…/kenhao-67w-car-charger-side.jpg` | 1500×1152 | Side view, knurled grip and 12 V plug body; white background |
+| `03-angle-black.jpg` | `…/kenhao-67w-car-charger-angle.jpg` | 2000×2000 | Alternate 3/4 angle, full port array — **the current primary image** |
+| `04-spec-graphic.jpg` | `…/kenhao-67w-car-charger-ports.jpg` | 2000×2500 | Seller infographic: "3 in 1 Fast Car Charger", 67W, Type-C×2, USB-A×1 |
+| `05-silver-other-asin.jpg` | *not installed* | 2000×2000 | The **silver** finish — a **different ASIN** (B0CS3KH29B). Kept so nobody re-downloads it by mistake; never shown on this product. |
+
+The product record now carries: primary `…/kenhao-67w-car-charger-angle.jpg`,
+gallery `[…-side.jpg, …-ports.jpg]`, thumbnail `…-front-500.jpg`, and an alt
+text describing the frame rather than repeating a claim.
 
 ## Suggested alt text (paste into the product's `image_alt` / per-image alt)
 
@@ -59,14 +67,16 @@ without permission is a rights problem, and marking them anything other than
 
 ## Installing them on the host
 
-They are already in this repo at
-`product-research/import/images/kenhao-67w-3-port-car-charger/`, and copied to
-the runtime media directory as `uploads/images/kenhao-*.jpg` (that path is
-gitignored — runtime media never enters Git).
+Nothing to install: the four publication files live in `public/images/products/
+kenhao-67w-3-port-car-charger/`, so they are part of the build and are served
+from `/images/products/…` by any deployment of this repo. That is deliberate —
+a path under `uploads/` is gitignored runtime media, and a seed that pointed at
+it would show broken images on every fresh host.
 
-On the live host, the equivalent is **Admin → Media → Upload**, then point the
-product at the served URLs (`/api/uploads/<filename>`), or paste the URLs
-straight into the product editor's Primary image / Gallery fields.
+The product row (and the shipped seed snapshot) already reference those paths.
+To swap in your own photography later: **Admin → Media → Upload**, then replace
+the Primary image / Gallery fields with the new `/api/uploads/<filename>` URLs
+and record the provenance.
 
 Sizes: 24 KB – 291 KB each, all JPEG. Nothing was re-encoded, cropped or
 resized — these are byte-for-byte what the source served.
