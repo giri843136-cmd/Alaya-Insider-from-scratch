@@ -10,6 +10,7 @@ import PaidLinkTag from '@/components/public/PaidLinkTag';
 import CtaLink from '@/components/public/CtaLink';
 import { enrichProductsWithLivePrice } from '@/lib/amazon-price';
 import { resolveVisitorStore } from '@/lib/geo';
+import { safeOutboundUrl } from '@/lib/outbound-url';
 
 // Geo-aware rendering (visitor store) requires per-request evaluation.
 export const dynamic = 'force-dynamic';
@@ -48,7 +49,11 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 // Direct Amazon anchor (never routed through /go/ —
 // affiliate URLs stay direct, tagged and uncloaked).
-const ctaUrl = (p: any) => p.amazon_url || p.india_affiliate_url || '';
+// AUDIT 2026-11-26: the destination is whichever link survives the http(s)
+// guard — an empty or non-http value must never reach an anchor, where href=""
+// silently reloads the current page and looks like a working buy button.
+const ctaUrl = (p: any) =>
+  safeOutboundUrl(p.amazon_url) || safeOutboundUrl(p.india_affiliate_url) || '';
 
 export default async function ComparisonPage({ params }: { params: Promise<{ slug: string }> }) {
   ensureDbReady();

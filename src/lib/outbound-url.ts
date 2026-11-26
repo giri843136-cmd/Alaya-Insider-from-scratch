@@ -40,3 +40,16 @@ export function withSafeAffiliateUrls<T extends Record<string, any>>(row: T): T 
   }
   return next as T;
 }
+
+/**
+ * Is this host an Amazon marketplace we may localise (`amazon.in`, `amazon.com`,
+ * `amazon.co.uk`, `www.amazon.de`)? `amzn.to` short links are not: rewriting the
+ * host would destroy the destination, and neither is any other retailer.
+ *
+ * Lives here (not in amazon-price.ts) because this module must stay importable
+ * from a client component; amazon-price pulls in better-sqlite3.
+ */
+export function isAmazonHost(hostname: string): boolean {
+  const host = String(hostname || '').toLowerCase().replace(/^www\./, '');
+  return /^amazon\.[a-z]{2,3}(\.[a-z]{2})?$/.test(host);
+}

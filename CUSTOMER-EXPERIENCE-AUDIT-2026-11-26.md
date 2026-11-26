@@ -182,7 +182,7 @@ filters:  brand=Muji 6 · brand=Le Creuset 4 · brand=Bang & Olufsen 3 · brand=
 pdp:      javascript: absent · placeholder artwork present · no stack/SQL in any page
 ```
 
-Gates after this pass: **147 suites / 1339 tests**, tsc clean, eslint 0 errors, build ok.
+Gates after the second pass: **147 suites / 1339 tests**; after this pass: **148 suites / 1355 tests**, tsc clean, eslint 0 errors, build ok.
 
 ## 2. Already handled correctly (verified, not assumed)
 
@@ -213,7 +213,7 @@ These were probed and are **already right**. The saved-items row is now covered 
 tsc --noEmit      clean
 eslint .          0 errors (24 warnings, pre-existing class)
 npm run build     ok — marker stamped with HEAD
-jest              147 suites passed, 0 failed · 1339 passed, 118 skipped
+jest              148 suites passed, 0 failed · 1355 passed, 118 skipped
 ```
 
 New in this audit:
@@ -223,6 +223,7 @@ New in this audit:
 | `src/lib/__tests__/unit-search-typos.test.ts` | 22 | every defect in §1.1–1.8, plus the "must stay empty" and "must stay exact" sides |
 | `src/lib/__tests__/unit-saved-items.test.ts` | 13 | Part 5 end-to-end |
 | `src/lib/__tests__/unit-product-edge-cases.test.ts` | 7 | outbound-URL guard + PDP image fallback |
+| `src/lib/__tests__/unit-amazon-destinations.test.ts` | 16 | Amazon destination integrity (Part 4) |
 
 No existing assertion was weakened. Two guards were **retargeted** earlier in this branch when the
 search page stopped rendering its own input (`nav-departments`, `chrome-admin`) — same invariant,
@@ -237,7 +238,7 @@ different box; noted in that PR.
 | 1 Search & spelling | **[2] partially → fixed, now [1]** for the measured cases | §1; 22 tests; live probes |
 | 2 Discovery & filters | **[1] handled — two defects fixed** | case-insensitive slug filters, brand by name, invalid numbers ignored (§1b) |
 | 3 Product data | **[1] handled — two defects fixed** | 8 pathological rows served; unsafe URLs refused server-side, PDP image fallback added (§1b) |
-| 4 Amazon links | **[1] handled** | affiliate links + compliance guards (`unit-amazon-affiliate-links`, `amazon-compliance.guard`) |
+| 4 Amazon links | **[1] handled — four defects fixed** | no host fabrication, tags preserved, labels read from the URL, no empty hrefs (§1d) |
 | 5 Saved products | **[1] handled, now tested** | 13 new tests |
 | 6 Comparison | **[1] handled** | invalid pair → 404; missing values render empty, no invention |
 | 7 Journal | **[1] handled** | unknown slug → 404; titles/excerpts gated server-side |

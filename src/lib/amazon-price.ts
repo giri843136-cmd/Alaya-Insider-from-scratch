@@ -27,6 +27,10 @@
 import getDb from './db';
 import { creatorsGetItems, isConfigured, getDiagnostics, getAllDiagnostics, STORES, storeConfig, type Store, DEFAULT_STORE } from './creators-api';
 import { liveDisplayFields } from './price-format';
+import { isAmazonHost } from './outbound-url';
+
+/** Re-exported for call sites that already depend on this module. */
+export { isAmazonHost };
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -196,19 +200,29 @@ export function storeAffiliateUrl(product: any, store: Store): string {
   if (!product) return '';
   const stored = store === 'us' ? product.us_affiliate_url : product.india_affiliate_url;
   const asin = productAsinForStore(product, store);
-  const base = (stored && stored.startsWith('http')) ? stored : (asin ? `https://${cfg.marketplace}/dp/${asin}` : '');
+  const base = (typeof stored === 'string' && /^https?:\/\//i.test(stored.trim()))
+    ? stored.trim()
+    : (asin ? `https://${cfg.marketplace}/dp/${asin}` : '');
   if (!base) return '';
   try {
     const u = new URL(base);
+    // AUDIT 2026-11-26: the host was rewritten unconditionally, so a stored
+    // third-party destination (https://shop.example.com/p/42) became an
+    // amazon.in URL carrying our tag — a fabricated Amazon listing shown to the
+    // visitor as a real one. Only an Amazon host may be re-pointed at the
+    // store's marketplace; anything else is returned exactly as stored.
+    if (!isAmazonHost(u.hostname)) return u.toString();
     // OneLink needs the anchor to point directly at the marketplace domain —
     // rewrite the host to the store's marketplace so .in/.com never mixes.
     u.hostname = cfg.marketplace;
-    u.searchParams.set('tag', cfg.defaultTag);
+    // Never clobber a tag the row already carries; only fill a missing one.
+    if (!u.searchParams.get('tag')) u.searchParams.set('tag', cfg.defaultTag);
     return u.toString();
   } catch {
-    return base;
+    return '';
   }
 }
+
 
 /** Direct amazon.in URL for a product (OneLink-friendly). */
 export function productIndiaUrl(product: any): string {

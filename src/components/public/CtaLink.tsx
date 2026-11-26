@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { sendClickBeacon } from '@/lib/click-beacon';
+import { safeOutboundUrl } from '@/lib/outbound-url';
 
 /**
  * FIX I — the comparison-page CTA as a tiny client component.
@@ -29,9 +30,21 @@ export default function CtaLink({
   className?: string;
   children: ReactNode;
 }) {
+  // AUDIT 2026-11-26: no valid destination → no anchor. A buy button whose href
+  // is empty reloads the current page, which reads as a purchase attempt that
+  // went nowhere; say so plainly instead.
+  const destination = safeOutboundUrl(href);
+  if (!destination) {
+    return (
+      <span className={`${className || ''} cursor-not-allowed opacity-60`} aria-disabled="true">
+        Shopping link unavailable
+      </span>
+    );
+  }
+
   return (
     <a
-      href={href}
+      href={destination}
       target="_blank"
       rel="noopener noreferrer nofollow sponsored"
       onClick={() => {
