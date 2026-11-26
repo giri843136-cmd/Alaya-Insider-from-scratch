@@ -127,6 +127,10 @@ export default function Header({
       action="/search"
       method="get"
       role="search"
+      // Two of these exist in the DOM (desktop row + mobile row) and only one
+      // is ever displayed, but two identically-named `search` landmarks is
+      // still an accessibility defect (axe: landmark-unique), so each is named.
+      aria-label={idPrefix === 'mob' ? 'Site search (mobile)' : 'Site search'}
       className="flex min-w-0 flex-1 items-stretch overflow-hidden rounded-md bg-white focus-within:ring-2 focus-within:ring-forest/60"
     >
       <label htmlFor={`${idPrefix}-dept`} className="sr-only">Search department</label>
