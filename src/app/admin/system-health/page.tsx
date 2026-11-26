@@ -79,6 +79,40 @@ export default function AdminSystemHealth() {
         </div>
       </div>
 
+      {/* Image integrity: the catalogue lives in the database, the files live
+          in the build. When they disagree — a host that never received
+          public/images, or an upload that never happened — the page still
+          renders and only the <img> fails, on someone else's phone. */}
+      <div
+        className={`rounded-lg p-5 mb-8 border ${
+          h.images?.ok ? 'bg-white border-gray-100' : 'bg-red-50 border-red-200'
+        }`}
+      >
+        <h3 className="text-sm font-medium text-gray-700 mb-2">Product images</h3>
+        {h.images?.ok ? (
+          <p className="text-xs text-gray-500">
+            All <span className="text-gray-700">{h.images?.checked ?? 0}</span> file references resolve on this
+            deployment ({h.images?.productsWithImages ?? 0} products with images).
+          </p>
+        ) : (
+          <>
+            <p className="text-xs font-semibold text-red-800 mb-1">
+              {h.images?.missingCount ?? 0} image reference{(h.images?.missingCount ?? 0) === 1 ? '' : 's'} do not
+              resolve here — those pictures will be broken for visitors.
+            </p>
+            <ul className="text-[11px] text-red-700 space-y-0.5 font-mono">
+              {(h.images?.missing ?? []).map((m: any) => (
+                <li key={`${m.slug}:${m.path}`}>{m.path}</li>
+              ))}
+            </ul>
+            <p className="mt-2 text-[11px] text-red-600/90 leading-relaxed">
+              <code>/images/…</code> files ship with the build (check the deploy carried{' '}
+              <code>public/images/</code>); <code>/api/uploads/…</code> files are runtime media uploaded per host.
+            </p>
+          </>
+        )}
+      </div>
+
       {/* Import readiness: the one blocker on Admin → Import that used to be
           invisible here. While IMPORT_MEM_BUDGET_MIB is unset the route
           refuses every upload (preview included) and Apply stays locked, so

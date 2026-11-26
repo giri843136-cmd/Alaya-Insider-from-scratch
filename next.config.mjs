@@ -48,6 +48,14 @@ const nextConfig = {
   // behavior because the middleware itself issues the same 308 for them.
   skipTrailingSlashRedirect: true,
   images: {
+    // Escape hatch for a host whose image optimizer cannot run (a missing or
+    // platform-mismatched sharp, no AVIF support, a body/memory cap on
+    // /_next/image). With IMAGE_UNOPTIMIZED=1 every <Image> emits the original
+    // file URL instead of /_next/image?url=…, so pictures still load — larger,
+    // but present. Default stays ON: optimization is the better delivery, and
+    // this switch exists so a broken optimizer is a config decision on the
+    // host rather than a code change.
+    unoptimized: process.env.IMAGE_UNOPTIMIZED === '1',
     deviceSizes: [640, 750, 828, 1080, 1200, 1920, 2048, 3840],
     imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
     formats: ['image/webp', 'image/avif'],
