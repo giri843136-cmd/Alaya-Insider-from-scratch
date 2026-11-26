@@ -184,6 +184,76 @@ pdp:      javascript: absent · placeholder artwork present · no stack/SQL in a
 
 Gates after the second pass: **147 suites / 1339 tests**; after Part 4: **148 suites / 1355**; after Part 6: **149 suites / 1365 tests**, tsc clean, eslint 0 errors, build ok.
 
+---
+
+## 1d. Third pass — Amazon destinations (Part 4)
+
+The brief is explicit here: keep both marketplaces and their affiliate parameters, never fabricate an Amazon URL, never render a buy button pointing nowhere, and make the external destination clear. Four defects, all reproduced with real rows in a scratch database, all fixed.
+
+| # | Defect | Evidence | Fix |
+|---|---|---|---|
+| 1 | **Fabricated Amazon URLs.** `storeAffiliateUrl` rewrote *any* stored host to the store's marketplace and stamped our tag: `https://shop.example.com/p/42?ref=alaya` became `https://www.amazon.in/p/42?ref=alaya&tag=alayainsider-21` and the page said "Check price on Amazon.in". | `/product/edge-thirdparty-link` | Only an Amazon host (`isAmazonHost`) may be re-pointed at a marketplace; anything else is returned exactly as stored. |
+| 2 | **Affiliate tags were overwritten.** `searchParams.set('tag', defaultTag)` replaced whatever tag the row carried. | `storeAffiliateUrl` | A present tag is preserved; the partner tag only *fills in* when missing. `th`, `psc`, `linkCode` and every other parameter pass through untouched. |
+| 3 | **Labels ignored the destination.** A `.com` link in the India column was advertised as "Shop on Amazon.in / Check price on Amazon.in". | `/product/edge-swapped-market` | The provider name is read off the resolved URL host: Amazon marketplaces are named as such, any other retailer is named as itself ("Shop at shop.example.com", chip "Retailer", heading "Where to buy"). |
+| 4 | **Buttons pointed nowhere.** A link failing the http(s) guard became `href=""`, which reloads the current page; the US card also ignored the `global_active` switch. | code + `/product/edge-global-off` | Destinations resolve through `safeOutboundUrl`; no valid destination → "Shopping links are temporarily unavailable" (PDP) or a disabled "Shopping link unavailable" note (compare CTA). Both stores honour their own admin switch. |
+
+Also added: every CTA carries a visually-hidden "(opens in a new tab)", and the panel states that the price and availability on the destination are the retailer's, not ours.
+
+**Verified after the fix**
+
+```
+/product/edge-thirdparty-link   href stays https://shop.example.com/p/42?ref=alaya
+                                "Shop at shop.example.com" · "Check price at shop.example.com" · Retailer
+/product/edge-swapped-market    .com link labelled "Shop on Amazon.com" (was "Amazon.in")
+/product/edge-global-off        global_active=0 → no Amazon.com card at all
+/product/muji-aroma-diffuser    Amazon.in -21 and Amazon.com -20 kept, labels unchanged
+/compare/beoplay-h95-vs-beoplay-ex  200, both CTAs tagged, disclosure + "(paid link)" present
+every page checked              0 anchors with href="" (home, /products, /products?brand=Muji, /categories, PDP, compare)
+```
+
+Tests: `src/lib/__tests__/unit-amazon-destinations.test.ts` — 16 tests (fabrication, tag preservation, parameter passthrough, host recognition, no empty destinations, label source, both switches, new-tab notice).
+
+---
+
+## 1e. Fourth pass — comparison pages and shared JSON parsing (Part 6)
+
+Seven pathological comparison rows were inserted into the scratch database and requested:
+
+| Row | Result |
+|---|---|
+| `/compare/does-not-exist` | 404 ✓ |
+| published comparison | 200, both CTAs tagged, disclosure + "(paid link)" ✓ |
+| `product_ids = []` / two unknown ids / one id | 200, honest empty or partial state ✓ |
+| one member with no affiliate link | 200, that column shows "Shopping link unavailable" ✓ |
+| **`product_ids = '{"not": "an array"}'`** | **500** |
+
+**Defect (fixed):** `JSON.parse(comparison.product_ids || '[]')` was unguarded in both the page and its `generateMetadata`, so one malformed row produced a 500 on a public page — the only pathological case in the sweep that did not degrade. Comparisons are now parsed by `parseIdList` (never throws, drops junk, de-duplicates, caps at 8 members); member pros/cons/benefits use `parseStringList`.
+
+**Same class, higher stakes (fixed):** the homepage ran `JSON.parse(s.content || '{}')` over `homepage_sections` with no guard. `JSON.parse('{broken json')` throws, so a single corrupt section would blank the entire storefront. It now goes through `parseContentObject`, verified by serving the homepage against a scratch database with a deliberately broken announcement section: **200**, rest of the page intact.
+
+New shared module `src/lib/json-lists.ts` (+10 tests) so the pattern cannot regress: no public page parses a database column directly.
+
+---
+
+## 1f. Fifth pass — journal, categories, brands and routing (Parts 7, 8, 11)
+
+A 22-route sweep of the running build. **No defects found in this pass**, and the honest negatives belong in the record:
+
+| Route | Result |
+|---|---|
+| `/journal`, `/journal?page=2` | 200 |
+| all three articles | 200, one `<h1>`, real publication date ("November 26, 2026") and reading time rendered |
+| `/journal/nope` | 404 ✓ |
+| `/category/beauty`, `/category/electronics` | 200 |
+| `/category/nope`, `/category/__parked-legacy__` | 404 ✓ (a parked placeholder category is correctly not public) |
+| `/brand/muji` | 200; `/brand/nope` 404 ✓ |
+| `/categories`, `/brands`, `/compare`, `/collections`, `/saved`, `/about`, `/contact`, `/terms`, `/privacy-policy`, `/affiliate-disclosure` | 200 |
+| `/products/muji-aroma-diffuser` (wrong prefix), `/products/nope`, `/nope` | 404 ✓ |
+
+Journal articles carry **no byline** (`author_id` is null on all three) and **no product cards** (`related_products` is `[]`) — both sections hide rather than invent an author or a product, exactly as the brief requires.
+
+Every response was checked for `SQLITE`, `better-sqlite3`, `node_modules`, `TypeError:` and stack-frame text: none appeared in any body.
+
 ## 2. Already handled correctly (verified, not assumed)
 
 These were probed and are **already right**. The saved-items row is now covered by tests, because
@@ -242,11 +312,11 @@ different box; noted in that PR.
 | 4 Amazon links | **[1] handled — four defects fixed** | no host fabrication, tags preserved, labels read from the URL, no empty hrefs (§1d) |
 | 5 Saved products | **[1] handled, now tested** | 13 new tests |
 | 6 Comparison | **[1] handled** | invalid pair → 404; missing values render empty, no invention |
-| 7 Journal | **[1] handled** | unknown slug → 404; titles/excerpts gated server-side |
-| 8 Category/collection/brand | **[1] handled** | unknown slug → 404; empty departments keep real empty states |
+| 7 Journal | **[1] handled** | unknown slug → 404; no invented byline or products (§1f) |
+| 8 Category/collection/brand | **[1] handled** | unknown + parked slugs → 404; empty departments keep real empty states (§1f) |
 | 9 Newsletter/contact | **[1] handled** | validation, duplicate, rate limit (verified by probe) |
 | 10 Network/server failure | **[2] partial** | client error states + retry exist; DB-down path not forced in this sandbox |
-| 11 URLs & routing | **[1] handled** | 404/410 contract suite + §2 probes |
+| 11 URLs & routing | **[1] handled** | 404/410 contract suite + 22-route sweep, no leakage (§1f) |
 | 12 Motion fallbacks | **[1] handled** | `reveal-policy.ts`, reduced-motion honoured; no-JS content server-rendered |
 | 13 Mobile & a11y | **[5] needs a real device** | source/live-region level only; **not** verified on hardware or a screen reader |
 | 14 Security | **[1] handled** (RLS **[4]** N/A) | server-only DB, no browser credentials, input validated server-side |
