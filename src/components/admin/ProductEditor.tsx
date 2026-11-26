@@ -20,7 +20,7 @@ const defaultProduct = {
   name: '', slug: '', brand_id: '', category_id: '', subcategory_id: '', sku: '',
   current_price: 0, previous_price: '', currency: 'USD', rating: 0, review_count: 0,
   primary_image: '', image_alt: '', image_source: '', short_description: '', full_description: '',
-  why_we_recommend: '', best_for: '', benefits: [] as string[], pros: [] as string[], cons: [] as string[],
+  why_we_recommend: '', best_for: '', specifications: {} as Record<string, string>, benefits: [] as string[], pros: [] as string[], cons: [] as string[],
   buying_advice: '', tags: [] as string[], status: 'draft',
   is_featured: false, is_trending: false, is_editors_pick: false,
   affiliate_url: '', marketplace: '', affiliate_network: '', tracking_id: '', cta_text: 'Check Price',
@@ -65,6 +65,7 @@ export default function ProductEditor({ productId }: Props) {
               image_source: p.image_source || '',
               short_description: p.short_description || '', full_description: p.full_description || '',
               why_we_recommend: p.why_we_recommend || '', best_for: p.best_for || '',
+              specifications: (p.specifications && typeof p.specifications === 'object' && !Array.isArray(p.specifications)) ? p.specifications : {},
               benefits: p.benefits || [], pros: p.pros || [], cons: p.cons || [],
               buying_advice: p.buying_advice || '', tags: p.tags || [],
               status: p.status || 'draft', is_featured: !!p.is_featured,
@@ -101,7 +102,13 @@ export default function ProductEditor({ productId }: Props) {
 
     const slug = form.slug || slugify(form.name, { lower: true, strict: true });
     const status = overrideStatus || form.status;
-    const body = { ...form, slug, status, previous_price: form.previous_price || null };
+    // Blank spec rows (a label with no value, or vice versa) never leave the
+    // browser — the product page renders this as a table and an empty row is
+    // worse than no row.
+    const specifications = Object.fromEntries(
+      Object.entries(form.specifications || {}).filter(([k, v]) => String(k).trim() !== '' && String(v).trim() !== '')
+    );
+    const body = { ...form, slug, status, specifications, previous_price: form.previous_price || null };
 
     try {
       const url = productId ? `/api/admin/products/${productId}` : '/api/admin/products';
@@ -188,6 +195,11 @@ export default function ProductEditor({ productId }: Props) {
   const removeFromList = (field: 'benefits' | 'pros' | 'cons' | 'tags', index: number) => {
     setForm(f => ({ ...f, [field]: f[field].filter((_: string, i: number) => i !== index) }));
   };
+
+  // Spec sheet rows are a key/value map in the DB and on the product page. The
+  // editor keeps them as pairs so the operator can rename a key in place; an
+  // emptied key or value row is dropped on save rather than stored blank.
+  const specRows = Object.entries(form.specifications || {});
 
   const tabs = [
     { id: 'basic', label: 'Basic' },
@@ -474,6 +486,36 @@ export default function ProductEditor({ productId }: Props) {
                 </div>
               ))}
               <button onClick={() => addToList('benefits')} className="text-xs text-accent hover:underline">+ Add benefit</button>
+            </div>
+            <div className="md:col-span-2">
+              <label className="text-sm font-medium text-gray-700 mb-1 block">Specifications</label>
+              {specRows.map(([k, v], i) => (
+                <div key={i} className="flex gap-2 mb-2">
+                  <input type="text" value={k} placeholder="Label (e.g. Material)"
+                    onChange={e => setForm(f => {
+                      const pairs = Object.entries(f.specifications || {});
+                      pairs[i] = [e.target.value, pairs[i][1]];
+                      return { ...f, specifications: Object.fromEntries(pairs) };
+                    })}
+                    className="w-1/3 px-3 py-1.5 border border-gray-200 rounded-md text-sm" />
+                  <input type="text" value={v} placeholder="Value (e.g. Stainless steel)"
+                    onChange={e => setForm(f => {
+                      const pairs = Object.entries(f.specifications || {});
+                      pairs[i] = [pairs[i][0], e.target.value];
+                      return { ...f, specifications: Object.fromEntries(pairs) };
+                    })}
+                    className="flex-1 px-3 py-1.5 border border-gray-200 rounded-md text-sm" />
+                  <button onClick={() => setForm(f => {
+                    const pairs = Object.entries(f.specifications || {}).filter((_, j) => j !== i);
+                    return { ...f, specifications: Object.fromEntries(pairs) };
+                  })} className="text-red-400 text-xs px-2">✕</button>
+                </div>
+              ))}
+              <button onClick={() => setForm(f => {
+                const pairs = Object.entries(f.specifications || {});
+                if (pairs.length >= 20) return f;
+                return { ...f, specifications: Object.fromEntries([...pairs, ['', '']]) };
+              })} className="text-xs text-accent hover:underline">+ Add specification</button>
             </div>
             <div>
               <label className="text-sm font-medium text-gray-700 mb-1 block">Pros</label>
