@@ -52,3 +52,19 @@ They are not the same thing as `publish/`:
 4. Shipped: the row and the brand are in `data/seed/catalogue.json` (the snapshot a
    fresh host loads), and `shipped-catalogue.guard.test.ts` now pins 21 products /
    6 brands — re-measured, not loosened.
+
+## If the admin import refuses the file
+
+Both refusals below were reproduced by driving the real route
+(`POST /api/admin/products/import`) with this exact file. Neither is a bug in
+the CSV — the importer is refusing on purpose, and each refusal says why.
+
+| What the panel says | What it means | Fix |
+|---|---|---|
+| `Import refused: the host memory limit is unknown — IMPORT_MEM_BUDGET_MIB is not set` (HTTP 413, Preview blocked, Apply disabled) | The importer will not write into a database whose memory ceiling nobody measured. It is an **hPanel environment variable**, not a file. | hPanel → Advanced → Environment Variables → add `IMPORT_MEM_BUDGET_MIB` (MiB of total process RSS, **below** the host's real limit, e.g. `512`), then restart the app. This is a one-time host setting; every import needs it. |
+| `Unknown brand "KENHAO" — create it in the admin first (importers never auto-create brands)` (1 row, `unknown-brand`) | P4 owner ruling: a brand page anchored on a name nobody chose is a thin page, so unknown brands are refused. Your host's catalogue came from the seed snapshot and never had KENHAO created. | Either **Admin → Brands → add `KENHAO`** (slug `kenhao`), then re-import the original file; **or** import `kenhao-67w-3-port-car-charger-no-brand.csv`, which leaves `brand` empty and imports cleanly anywhere. Create the brand afterwards and re-import the original — the ASIN match attaches it without a duplicate. |
+
+Verified on a fresh catalogue with zero brands: the no-brand file returns
+`imported=1, failed=0`, stores the product as `published` with
+`current_price`/`rating` NULL and `?tag=alayainsider-20`, and a second run
+reports `updated in place, no new row created`.
