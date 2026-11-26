@@ -119,7 +119,11 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return {
     title,
     description: metaDescription || undefined,
-    ...canonicalMeta(`/product/${slug}`),
+    // The admin's Canonical URL field was written to the database and never
+    // read here, so an operator's value silently did nothing. It now wins when
+    // it is a usable absolute URL (src/lib/seo.ts: usableCanonical), and the
+    // self-canonical otherwise.
+    ...canonicalMeta(`/product/${slug}`, (p as any).canonical_url),
     ...ogMeta({
       path: `/product/${slug}`,
       title,
