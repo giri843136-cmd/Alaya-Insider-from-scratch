@@ -10,6 +10,7 @@ import {
   validateProductPublish,
   validateReferences,
 } from '@/lib/product-write-validation';
+import { invalidateSearchIndex } from '@/lib/search-index';
 
 /**
  * WAVE 0.5: authenticated product read/edit/archive for the admin editor.
@@ -221,6 +222,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     db.prepare('INSERT INTO activity_logs (id, user_id, action, entity_type, entity_id, details) VALUES (?, ?, ?, ?, ?, ?)')
       .run(uuid(), user.id, action, 'product', id, details);
 
+    // 2026-11-26: the autocomplete snapshot must not outlive a catalogue write.
+    invalidateSearchIndex();
     return NextResponse.json({ success: true, claimFlags });
   } catch (e: any) {
     console.error('Product update error:', e);
@@ -245,6 +248,8 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     db.prepare('INSERT INTO activity_logs (id, user_id, action, entity_type, entity_id, details) VALUES (?, ?, ?, ?, ?, ?)')
       .run(uuid(), user.id, 'deleted', 'product', id, `Product "${product.name}" archived`);
 
+    // 2026-11-26: the autocomplete snapshot must not outlive a catalogue write.
+    invalidateSearchIndex();
     return NextResponse.json({ success: true });
   } catch (e: any) {
     console.error('Product delete error:', e);

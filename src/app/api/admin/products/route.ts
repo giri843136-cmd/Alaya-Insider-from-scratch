@@ -13,6 +13,7 @@ import {
   validateReferences,
 } from '@/lib/product-write-validation';
 import { scanStoredClaims } from '@/lib/claim-flag';
+import { invalidateSearchIndex } from '@/lib/search-index';
 
 /**
  * WAVE 0.5 (2026-09-19): authenticated product CREATE for the admin editor.
@@ -155,6 +156,8 @@ export async function POST(req: NextRequest) {
     db.prepare('INSERT INTO activity_logs (id, user_id, action, entity_type, entity_id, details) VALUES (?, ?, ?, ?, ?, ?)')
       .run(uuid(), user.id, 'created', 'product', id, `Product "${name}" created`);
 
+    // 2026-11-26: the autocomplete snapshot must not outlive a catalogue write.
+    invalidateSearchIndex();
     const res = NextResponse.json({ id, slug, claimFlags }, { status: 201 });
     res.headers.set('Cache-Control', 'no-store');
     return res;

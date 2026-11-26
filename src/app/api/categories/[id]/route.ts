@@ -3,6 +3,7 @@ import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
 import { normalizeImageSource } from '@/lib/image-provenance';
+import { invalidateSearchIndex } from '@/lib/search-index';
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   ensureDbReady();
@@ -104,6 +105,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       keep('banner_image'), keep('banner_image_mobile'), keep('banner_focus'),
       id);
 
+    // 2026-11-26: the autocomplete snapshot must not outlive a catalogue write.
+    invalidateSearchIndex();
     return NextResponse.json({ success: true });
   } catch (e: any) {
     console.error('Category update error:', e);
@@ -134,6 +137,8 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     // Delete the category
     db.prepare('DELETE FROM categories WHERE id = ?').run(id);
 
+    // 2026-11-26: the autocomplete snapshot must not outlive a catalogue write.
+    invalidateSearchIndex();
     return NextResponse.json({ success: true });
   } catch (e: any) {
     console.error('Category delete error:', e);

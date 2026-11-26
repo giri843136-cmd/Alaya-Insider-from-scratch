@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useState, useEffect, useRef } from 'react';
 import SavedBadge from './SavedBadge';
 import { HEADER_RAIL_SEED, visibleLinks, type ChromeLink } from '@/lib/chrome-defaults';
+import SearchSuggest from './SearchSuggest';
 
 // UNIT L (owner ruling, 2026-09-26): category links in the nav are PROMOTED
 // by the ONE shared predicate — a category appears here only while it holds
@@ -140,14 +141,11 @@ export default function Header({
           <option key={c.slug} value={c.slug}>{c.name}</option>
         ))}
       </select>
-      <label htmlFor={`${idPrefix}-q`} className="sr-only">Search products, brands and guides</label>
-      <input
-        id={`${idPrefix}-q`}
-        name="q"
-        type="search"
-        placeholder="Search products, brands, guides"
-        className="h-10 min-w-0 flex-1 bg-white px-3 text-[13.5px] text-[#0f1111] outline-none placeholder:text-[#6b6b6b]"
-      />
+      {/* 2026-11-26 (owner request): the input is now the live autocomplete.
+          The form, the department scope and the GET /search submission are
+          untouched — SearchSuggest renders the same <input name="q"> inside
+          them and only adds the suggestion list underneath. */}
+      <SearchSuggest idPrefix={idPrefix} name="q" placeholder="Search products, brands, guides" />
       <button
         type="submit"
         aria-label="Search"

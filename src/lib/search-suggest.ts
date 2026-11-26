@@ -1,0 +1,459 @@
+/**
+ * SEARCH SUGGESTIONS — the ranking brain behind the header autocomplete.
+ *
+ * 2026-11-26 (owner request: "Amazon-style live autocomplete"). This module is
+ * pure: it receives a snapshot of the PUBLIC catalogue and a query, and returns
+ * typed, ranked, de-duplicated suggestions. No database, no React, no fetch —
+ * so every rule below is unit-testable and the same code can run in the client
+ * (against the prefetched index) and on the server (against fresh data).
+ *
+ * Ranking follows the owner's priority list, in order:
+ *   1 exact product name · 2 exact brand · 3 product prefix · 4 brand prefix ·
+ *   5 category prefix · 6 subcategory · 7 collection · 8 published article ·
+ *   9 partial text · 10 fuzzy spelling.
+ *
+ * Hard rules:
+ *   - Never invent a product, brand, category, collection or article. Every
+ *     row's href is derived from a real record passed in.
+ *   - Only published rows reach this function (the loader filters; the route
+ *     never queries unpublished data).
+ *   - No duplicate destinations, and no two rows with the same visible label.
+ *   - Precision over quantity: at most 8 rows, and a weak fuzzy match never
+ *     outranks an exact or prefix match.
+ */
+import { boundedDamerauLevenshtein, foldQueryWords, foldWords, matchScore } from './fuzzy-match';
+import { normalizeSearchInput } from './search-input';
+
+export type SuggestionType =
+  | 'product'
+  | 'brand'
+  | 'category'
+  | 'collection'
+  | 'article'
+  | 'phrase'
+  | 'query';
+
+export interface Suggestion {
+  type: SuggestionType;
+  /** The text shown and highlighted. */
+  label: string;
+  /** Small line under the label: "Product · Muji", "Department", … */
+  sublabel?: string;
+  /** Where selecting it goes. Always a real, existing route. */
+  href: string;
+  /** Ranking score; higher is better. Exposed for tests and debugging. */
+  score: number;
+}
+
+export interface SuggestProduct {
+  name: string;
+  slug: string;
+  brand_name?: string | null;
+  category_name?: string | null;
+  /** Department slug — used only to scope suggestions when the visitor narrowed the search. */
+  department_slug?: string | null;
+}
+
+export interface SuggestCatalog {
+  products: SuggestProduct[];
+  brands: { name: string; slug: string }[];
+  categories: { name: string; slug: string; parent_name?: string | null; is_department?: boolean }[];
+  collections: { name: string; slug: string }[];
+  articles: { title: string; slug: string }[];
+}
+
+export interface SuggestResult {
+  suggestions: Suggestion[];
+  /** "Did you mean …?" — a corrected query, never applied silently. */
+  didYouMean: string | null;
+  /** The query as the engine understood it (trimmed, collapsed, capped). */
+  query: string;
+}
+
+export interface SuggestOptions {
+  limit?: number;
+  /** Department slug from the header's scope dropdown. */
+  dept?: string | null;
+  /** Turn the fuzzy tier off entirely (used for the 1-character case). */
+  fuzzy?: boolean;
+}
+
+const MAX_SUGGESTIONS = 8;
+/** Below this length a typo-tolerant pass is meaningless and costly. */
+const FUZZY_MIN_LENGTH = 4;
+
+/** Lowercase, strip the apostrophes people actually type, collapse spaces. */
+function fold(value: string): string {
+  return String(value || '')
+    .toLowerCase()
+    .replace(/[\u2019']/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Does `text` contain `needle` at a word boundary (Amazon-style contains)? */
+function containsAtWordStart(text: string, needle: string): boolean {
+  if (!needle) return false;
+  const folded = fold(text);
+  if (!folded.includes(needle)) return false;
+  const at = folded.indexOf(needle);
+  return at === 0 || folded[at - 1] === ' ' || folded[at - 1] === '-' || folded[at - 1] === '&';
+}
+
+export function suggestionHref(type: SuggestionType, slugOrQuery: string): string {
+  switch (type) {
+    case 'product':
+      return `/product/${slugOrQuery}`;
+    case 'brand':
+      return `/brand/${slugOrQuery}`;
+    case 'category':
+      return `/category/${slugOrQuery}`;
+    case 'collection':
+      return `/collections/${slugOrQuery}`;
+    case 'article':
+      return `/journal/${slugOrQuery}`;
+    case 'phrase':
+    case 'query':
+      return `/search?q=${encodeURIComponent(slugOrQuery)}`;
+  }
+}
+
+/**
+ * The main entry point. `rawQuery` may be anything a browser can produce —
+ * empty, spaces, 500 characters, emoji, SQL-looking text. It is normalised the
+ * same way the search page normalises it, and the visitor's spelling is never
+ * rewritten here (a correction is offered separately as `didYouMean`).
+ */
+export function buildSuggestions(
+  catalog: SuggestCatalog,
+  rawQuery: string,
+  options: SuggestOptions = {},
+): SuggestResult {
+  const limit = Math.min(Math.max(options.limit ?? MAX_SUGGESTIONS, 1), MAX_SUGGESTIONS);
+  const { query } = normalizeSearchInput(rawQuery);
+  if (!query) return { suggestions: [], didYouMean: null, query: '' };
+
+  const needle = fold(query);
+  // "Bang & Olufsen" must match the way people type it: "bang olufsen".
+  const compactNeedle = foldWords(query).join(' ');
+  const compact = (text: string) => foldWords(text).join(' ');
+  const dept = (options.dept || '').trim();
+  // Department scope. Products carry the ROOT category slug, which is not
+  // always the department slug ("Home" sits under the parked legacy root while
+  // the nav says "Home, Furniture & Kitchen"), so a root that prefixes the
+  // chosen department counts as a match. If the scope matches no product at all
+  // we widen instead of emptying the list: hiding a real record because a
+  // category tree cannot be resolved would be a worse failure than ignoring
+  // the dropdown.
+  const deptName = dept ? fold(catalog.categories.find((c) => c.slug === dept)?.name || '') : '';
+  const deptWords = new Set(foldWords(deptName));
+  const deptMatches = (product: SuggestProduct) => {
+    if (!dept) return true;
+    const root = product.department_slug;
+    if (!root) return true; // unknown department: never hide the row
+    if (root === dept || dept.startsWith(`${root}-`)) return true;
+    // Legacy trees: a product can sit under a stale "Luggage" while the nav
+    // department is "Luggage & Travel". Shared name words bridge that.
+    const categoryWords = foldWords(product.category_name || '');
+    return categoryWords.some((w) => w.length > 2 && deptWords.has(w));
+  };
+  const deptProducts = dept ? catalog.products.filter(deptMatches) : catalog.products;
+  const products = deptProducts.length ? deptProducts : catalog.products;
+  // A brand or category the visitor has scoped away from is not a suggestion:
+  // offering "Le Creuset" while the scope says "Luggage & Travel" would send
+  // them to results their own filter excludes.
+  const scopedBrands = dept
+    ? catalog.brands.filter((b) => products.some((p) => fold(p.brand_name || '') === fold(b.name)))
+    : catalog.brands;
+  const scopedCategories = dept
+    ? catalog.categories.filter(
+        (c) => c.slug === dept || dept.startsWith(`${c.slug}-`) || (deptName && fold(c.parent_name || '') === deptName),
+      )
+    : catalog.categories;
+
+  const candidates: Suggestion[] = [];
+  const push = (s: Suggestion) => candidates.push(s);
+
+  // ── 1 exact product name · 3 product prefix · 9 partial ──────────────────
+  for (const product of products) {
+    const name = fold(product.name);
+    if (!name) continue;
+    const cname = compact(product.name);
+    const sublabel = product.brand_name ? `${product.brand_name}` : undefined;
+    let score = 0;
+    if (name === needle || (compactNeedle && cname === compactNeedle)) score = 100;
+    else if (name.startsWith(needle) || (compactNeedle && cname.startsWith(compactNeedle))) score = 90 - Math.min(4, Math.abs(cname.length - compactNeedle.length)); // 86–90
+    else if (containsAtWordStart(name, needle)) score = 50;
+    else continue;
+    push({
+      type: 'product',
+      label: product.name,
+      sublabel,
+      href: suggestionHref('product', product.slug),
+      score,
+    });
+  }
+
+  // ── 2 exact brand · 4 brand prefix ───────────────────────────────────────
+  for (const brand of scopedBrands) {
+    const name = fold(brand.name);
+    const cname = compact(brand.name);
+    if (name === needle || (compactNeedle && cname === compactNeedle)) push({ type: 'brand', label: brand.name, sublabel: 'Brand', href: suggestionHref('brand', brand.slug), score: 95 });
+    else if (name.startsWith(needle) || (compactNeedle && cname.startsWith(compactNeedle))) push({ type: 'brand', label: brand.name, sublabel: 'Brand', href: suggestionHref('brand', brand.slug), score: 84 - Math.min(4, Math.abs(cname.length - compactNeedle.length)) }); // 80–84
+    else if (needle.length >= 3 && containsAtWordStart(name, needle)) push({ type: 'brand', label: brand.name, sublabel: 'Brand', href: suggestionHref('brand', brand.slug), score: 45 });
+  }
+
+  // ── 5 category prefix · 6 subcategory ────────────────────────────────────
+  for (const category of scopedCategories) {
+    const name = fold(category.name);
+    const cname = compact(category.name);
+    const isDepartment = category.is_department !== false && !category.parent_name;
+    const prefixScore = isDepartment ? 78 : 74;
+    if (name.startsWith(needle) || (compactNeedle && cname.startsWith(compactNeedle))) {
+      push({
+        type: 'category',
+        label: category.name,
+        sublabel: isDepartment ? 'Department' : 'Category',
+        href: suggestionHref('category', category.slug),
+        score: prefixScore - Math.min(4, name.length - needle.length),
+      });
+    } else if (needle.length >= 3 && containsAtWordStart(name, needle)) {
+      push({
+        type: 'category',
+        label: category.name,
+        sublabel: isDepartment ? 'Department' : 'Category',
+        href: suggestionHref('category', category.slug),
+        score: 44,
+      });
+    }
+  }
+
+  // ── 7 collection ─────────────────────────────────────────────────────────
+  for (const collection of catalog.collections) {
+    const name = fold(collection.name);
+    if (name.startsWith(needle) || (needle.length >= 3 && containsAtWordStart(name, needle))) {
+      push({
+        type: 'collection',
+        label: collection.name,
+        sublabel: 'Collection',
+        href: suggestionHref('collection', collection.slug),
+        score: name.startsWith(needle) ? 66 : 42,
+      });
+    }
+  }
+
+  // ── 8 published article ──────────────────────────────────────────────────
+  for (const article of catalog.articles) {
+    const title = fold(article.title);
+    if (title.startsWith(needle) || (needle.length >= 3 && containsAtWordStart(title, needle))) {
+      push({
+        type: 'article',
+        label: article.title,
+        sublabel: 'Guide',
+        href: suggestionHref('article', article.slug),
+        score: title.startsWith(needle) ? 60 : 40,
+      });
+    }
+  }
+
+  const ranked = dedupe(candidates).sort((a, b) => b.score - a.score || a.label.localeCompare(b.label));
+  const top = ranked.slice(0, limit);
+
+  // ── 10 fuzzy spelling, only when nothing better exists ───────────────────
+  let didYouMean: string | null = null;
+  const fuzzyAllowed = options.fuzzy !== false && needle.length >= FUZZY_MIN_LENGTH && top.filter((s) => s.score >= 40).length === 0;
+  if (fuzzyAllowed) {
+    const fuzzy = fuzzyTier({ ...catalog, brands: scopedBrands, categories: scopedCategories }, products, query, limit);
+    const seenHref = new Set(top.map((s) => s.href));
+    const seenLabel = new Set(top.map((s) => fold(s.label)));
+    for (const row of fuzzy.suggestions) {
+      if (seenHref.has(row.href) || seenLabel.has(fold(row.label))) continue;
+      seenHref.add(row.href);
+      seenLabel.add(fold(row.label));
+      top.push(row);
+    }
+    didYouMean = fuzzy.correction;
+  }
+
+  // ── Type 3: a real catalogue phrase, then the honest "search this" row ──
+  if (top.length < limit) {
+    const phrase = phraseSuggestion({ ...catalog, products, categories: scopedCategories }, needle, top);
+    if (phrase) top.push(phrase);
+  }
+  const labelsShown = new Set(top.map((s) => fold(s.label)));
+  if (top.length < limit && !labelsShown.has(needle)) {
+    // The visitor's own words, always reachable — nothing is silently rewritten.
+    top.push({ type: 'query', label: query, sublabel: 'Search', href: suggestionHref('query', query), score: 5 });
+  }
+
+  return { suggestions: top.slice(0, limit), didYouMean, query };
+}
+
+/** Same destination or same visible text twice is a bug, not a feature. */
+function dedupe(rows: Suggestion[]): Suggestion[] {
+  const byHref = new Set<string>();
+  const byLabel = new Set<string>();
+  const out: Suggestion[] = [];
+  for (const row of rows) {
+    const label = fold(row.label);
+    if (byHref.has(row.href) || byLabel.has(label)) continue;
+    byHref.add(row.href);
+    byLabel.add(label);
+    out.push(row);
+  }
+  return out;
+}
+
+/** Typo tolerance over the same catalogue, reusing the shared matcher. */
+/** How many edits a word of this length may carry and still be "the same word". */
+function typoBudget(word: string): number {
+  if (word.length >= 8) return 2;
+  if (word.length >= 5) return 1;
+  return 0; // three letters with a typo is a different word, not a correction
+}
+
+/**
+ * Typo tier. Deliberately stricter than `matchScore`, which is tuned for the
+ * results page and happily maps "Samung" onto "Gaming" (two edits on a six
+ * letter word). A suggestion that proposes an unrelated record is worse than
+ * no suggestion, so every token must land inside its own edit budget and the
+ * word lengths have to agree with that budget too.
+ */
+function fuzzyTier(
+  catalog: SuggestCatalog,
+  products: SuggestProduct[],
+  query: string,
+  limit: number,
+): { suggestions: Suggestion[]; correction: string | null } {
+  const qtokens = foldWords(query).filter((t) => t.length > 0);
+  if (!qtokens.length) return { suggestions: [], correction: null };
+  const scored: { suggestion: Suggestion; score: number }[] = [];
+
+  const consider = (label: string, make: () => Suggestion, bonus: number) => {
+    const ltokens = foldWords(label);
+    if (!ltokens.length) return;
+    let edits = 0;
+    let firstTokenHit = false;
+    for (const qt of qtokens) {
+      const budget = typoBudget(qt);
+      let best = Infinity;
+      let hitIndex = -1;
+      for (let i = 0; i < ltokens.length; i++) {
+        const lt = ltokens[i];
+        if (Math.abs(lt.length - qt.length) > Math.max(budget, 1)) continue;
+        const d = boundedDamerauLevenshtein(qt, lt, budget);
+        // boundedDamerauLevenshtein returns budget + 1 when the bound is
+        // exceeded, so "inside budget" means <= budget, not just < Infinity.
+        if (Number.isFinite(d) && d <= budget && d < best) {
+          best = d;
+          hitIndex = i;
+        }
+      }
+      if (!Number.isFinite(best)) return; // this token is not in the label at all
+      if (hitIndex === 0) firstTokenHit = true;
+      edits += best;
+    }
+    // A correction must actually be a correction: at least one real edit.
+    if (edits === 0) return;
+    // Tighter labels win ties: "kitchn" should mean Kitchen, not "Dining &\n    // Kitchen Furniture" — every extra unmatched word is a weaker correction.
+    scored.push({ suggestion: make(), score: 32 - edits * 3 + bonus + (firstTokenHit ? 2 : 0) - (ltokens.length - 1) * 1 });
+  };
+
+  for (const brand of catalog.brands) {
+    consider(brand.name, () => ({ type: 'brand', label: brand.name, sublabel: 'Brand', href: suggestionHref('brand', brand.slug), score: 0 }), 1.5);
+  }
+  for (const category of catalog.categories) {
+    // A top-level department is the canonical name for a misspelling, so it
+    // outranks a subcategory that happens to contain the same typo.
+    const isDept = !category.parent_name && category.is_department !== false;
+    consider(category.name, () => ({ type: 'category', label: category.name, sublabel: isDept ? 'Department' : 'Category', href: suggestionHref('category', category.slug), score: 0 }), isDept ? 2.5 : 1);
+  }
+  for (const product of products) {
+    consider(`${product.name} ${product.brand_name || ''}`, () => ({ type: 'product', label: product.name, sublabel: product.brand_name || undefined, href: suggestionHref('product', product.slug), score: 0 }), 0.5);
+  }
+
+  // At most four correction rows: the visitor still needs room for the phrase
+  // and their own query, and a wall of near-misses reads as noise.
+  const best = scored.sort((a, b) => b.score - a.score).slice(0, Math.min(4, limit));
+  const suggestions = best.map((row) => ({ ...row.suggestion, score: row.score }));
+  const top = suggestions[0];
+  const correction = top && fold(top.label) !== fold(query) ? top.label : null;
+  return { suggestions, correction };
+}
+
+/**
+ * Type 3 — a phrase that exists in the catalogue, completed from what was typed.
+ * Sources are real published strings only (collection names, article titles,
+ * department/category names, product names); nothing is generated.
+ */
+function phraseSuggestion(catalog: SuggestCatalog, needle: string, already: Suggestion[]): Suggestion | null {
+  const shown = new Set(already.map((s) => fold(s.label)));
+  const pool: string[] = [
+    ...catalog.collections.map((c) => c.name),
+    ...catalog.articles.map((a) => a.title),
+    ...catalog.categories.filter((c) => c.is_department).map((c) => c.name),
+    ...catalog.products.map((p) => p.name),
+  ];
+  for (const phrase of pool) {
+    const folded = fold(phrase);
+    if (folded.startsWith(needle) && folded !== needle && !shown.has(folded)) {
+      return {
+        type: 'phrase',
+        label: phrase,
+        sublabel: 'Search',
+        href: suggestionHref('phrase', phrase),
+        score: 39,
+      };
+    }
+  }
+  return null;
+}
+
+/**
+ * Split a label into matched and unmatched runs for highlighting, using the
+ * same folding rules as the ranking so the highlight can never disagree with
+ * the row that was ranked. Client-safe: no DOM, no regex escaping games.
+ */
+export function highlightSegments(label: string, rawQuery: string): { text: string; match: boolean }[] {
+  const { query } = normalizeSearchInput(rawQuery);
+  const needle = fold(query);
+  if (!needle) return [{ text: label, match: false }];
+
+  // Fold word-by-word so index positions stay aligned with the original text.
+  const words = foldQueryWords(query);
+  const segments: { text: string; match: boolean }[] = [];
+  const source = String(label);
+  const lower = fold(source);
+
+  if (!lower.includes(needle) && words.length === 0) return [{ text: source, match: false }];
+
+  // Whole-phrase highlight first (what Amazon does), then per-word for the
+  // cases where the phrase is split by punctuation or an ampersand.
+  const wholeAt = lower.indexOf(needle);
+  const ranges: [number, number][] = [];
+  if (wholeAt >= 0) {
+    ranges.push([wholeAt, wholeAt + needle.length]);
+  } else {
+    for (const word of words) {
+      if (word.length < 2) continue;
+      let from = 0;
+      while (from <= lower.length) {
+        const at = lower.indexOf(word, from);
+        if (at < 0) break;
+        ranges.push([at, at + word.length]);
+        from = at + word.length;
+      }
+    }
+  }
+  if (ranges.length === 0) return [{ text: source, match: false }];
+
+  ranges.sort((a, b) => a[0] - b[0]);
+  let cursor = 0;
+  for (const [start, end] of ranges) {
+    if (start > cursor) segments.push({ text: source.slice(cursor, start), match: false });
+    segments.push({ text: source.slice(Math.max(start, cursor), end), match: true });
+    cursor = Math.max(cursor, end);
+  }
+  if (cursor < source.length) segments.push({ text: source.slice(cursor), match: false });
+  return segments;
+}

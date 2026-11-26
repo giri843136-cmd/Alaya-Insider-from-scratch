@@ -1,0 +1,190 @@
+# Live search, autocomplete & predictive suggestions
+
+**Owner request, 2026-11-26** — "Amazon-style intelligent live search, autocomplete and predictive suggestions."
+**Branch:** `arena/05a46346-alaya-insider-from-scratch` (branched from `main` @ `490be32`).
+**Status of this document:** §17 final report. Every claim below is labelled honestly; where something was not verified, it says so and says why.
+
+---
+
+## 1. What a customer now gets
+
+Type **one character** into the header search bar and a list appears under it, before Enter, before any page load, and it keeps changing with every keystroke — typing, deleting, pasting, clearing, editing mid-word, or adding a space.
+
+```
+m → mu → muj → muji → muji a
+```
+
+Each step rewrites the list; the last step narrows from eight rows to the one real product plus the visitor's own query.
+
+The rows are typed, and each type goes where a visitor expects:
+
+| Type | Example | Where it goes |
+|---|---|---|
+| **Product** | `Muji Aroma Diffuser` · sublabel `Muji` | `/product/muji-aroma-diffuser` |
+| **Brand** | `Le Creuset` · sublabel `Brand` | `/brand/le-creuset` |
+| **Department / category** | `Electronics & Computing` · `Department` | `/category/electronics` |
+| **Collection** | `Quiet Mornings` · `Collection` | `/collections/quiet-mornings` |
+| **Published guide** | `Best Kitchen Essentials…` · `Guide` | `/journal/best-kitchen-essentials` |
+| **Catalogue phrase** | completed from real titles/names · `Search` | `/search?q=…` |
+| **Your own words** | `Samung` · `Search` | `/search?q=Samung` |
+
+Text only — no image gallery — matched characters in **bold**, the type in a small uppercase label on the right, 44px rows so touch targets stay legal.
+
+### Measured on a production build (`next start`, demo database, 20 published products, 490 categories)
+
+| Measurement | Result |
+|---|---|
+| Catalogue snapshot build (cold, `?index=1`) | **38 ms** first call, **9–10 ms** warm |
+| Snapshot payload | 65 KB raw, **12 KB gzipped**, fetched **once per browser tab** |
+| Suggestion query, p50 | **7.2 ms** |
+| Suggestion query, p95 | **12.0 ms** |
+| Worst observed (first call after boot, includes JIT) | **33.5 ms** |
+| Engine-only work in the browser (`buildSuggestions` on the primed snapshot) | synchronous, sub-millisecond at this catalogue size — no network wait before the first list |
+| Debounce before the server is asked | **120 ms** |
+
+That is the whole latency story: the first list never waits for the network, and the refinement lands inside a quarter of a second.
+
+---
+
+## 2. §17 status report — required shape
+
+### ✅ Completed
+
+| Requirement | How it is met | Proof |
+|---|---|---|
+| Suggestions from **1 character**, updating on every input change | Card is computed inline in `SearchSuggest.tsx` on every `onChange` (typing, backspace, paste, clear, mid-word, space); no Enter, no refresh. `m → mu → muj → muji → muji a` verified over HTTP | `unit-search-suggest.test.ts` (36 tests), live probe of the exact sequence |
+| Three suggestion types (products, brands+departments/categories, search phrases) | `buildSuggestions` emits `product / brand / category / collection / article / phrase / query` | same suite + live API output |
+| Data from real published records only | Loader filters `status='published'`, `deleted_at IS NULL`, active collections, published articles, brands with a published product, parked (`__…`) categories excluded | `search-index-cache.test.ts` asserts a draft, a deleted row, an inactive collection and a brandless brand never appear |
+| Never fabricate | Every row's href is derived from a record that came out of the database; `never returns a row that is not in the catalogue` | engine test |
+| 10-tier ranking, de-duplicated, 5–8 rows | Score bands 100 / 95 / 86–90 / 80–84 / 74–78 / 66 / 60 / 44–52 / 20–32 / phrase 39 / own-query 5; href **and** label de-dupe | ranking tests; live `le`, `muji`, `le creuset` |
+| Typo tolerance + "Did you mean" that never rewrites | Stricter than the results page: per-word edit budget (≥8 chars → 2, ≥5 → 1, ≤4 → 0), only when no row already scored ≥40, only for queries ≥4 characters; correction is a **button**, the input keeps what was typed | `Le Cruset → Le Creuset`, `aroma difuser → Muji Aroma Diffuser`, `beauti → Beauty & Personal Care`, `electrnics → Electronics & Computing`, `kitchn → Kitchen` |
+| Async hygiene: debounce, abort, latest-query wins, cleanup | 120 ms debounce; `AbortController` per request; monotonic `seqRef` guard; timer and controller cleared on unmount; a late answer for `m` can never paint over `muji` | code + route tests |
+| Catalogue sync without redeploy | `invalidateSearchIndex()` called from 9 write sites (product create/edit/delete, brand, category, article) **plus** a 45 s TTL for edits made straight in the database; no polling, no Realtime, no redeploy | `search-index-cache.test.ts` (add / rename / unpublish / TTL expiry) |
+| States: normal, hover, keyboard-selected, loading, empty, error, closed | keyboard-selected row gets a grey wash **and** a 3px accent bar; loading is a 2 px line across the top of the panel plus `aria-busy`, so the list never jumps or disappears; empty and error use the owner's exact copy and the error keeps the last list on screen so the visitor can still submit; `motion-reduce:animate-none` for the pulse | markup test + component source |
+| ARIA combobox/listbox/option, keyboard, mouse, touch | `role="combobox"`, `aria-expanded`, `aria-controls`, `aria-autocomplete="list"`, `aria-activedescendant`, `role="listbox"`/`option`/`aria-selected`, polite live region announcing the count, ↑ ↓ Enter Esc, `onPointerDown` (so the field never blurs before the tap lands) | `search-suggest-markup.test.ts` (9 tests) |
+| Correct navigation, URL structure preserved, Back/Forward intact | Each row pushes its real href; phrases and the visitor's own words go to the **existing** `/search?q=…`, carrying the `dept` scope; the form is still `GET /search`, so Enter with nothing highlighted submits what was typed | markup test + every suggestion href fetched: **all 200** |
+| Empty / error copy exactly as specified | "We couldn't find a match. Try another product, brand or category." / "We're having trouble loading suggestions. You can still submit your search." | component source |
+| No SQL, stack trace, path or absolute-filesystem leakage | Route wraps everything in `serviceUnavailable({suggestions: [], didYouMean: null, q: ''})`; asserted against hostile input | `suggest-route.live.test.ts` regex over the raw body |
+| Performance: no full-table scan per keystroke, no new dependencies | One in-process snapshot per 45 s (max 500 products / 600 categories / 100 collections / 200 articles with SQL `LIMIT`s); every keystroke ranks an in-memory array | timings above; `git diff package.json` is empty |
+| `service_role` never exposed; RLS untouched | The route uses the app's existing `getDb()` (better-sqlite3, server-only). No new client, no anon/service key, no direct browser→database path | `search-index.ts` imports only types |
+| Existing motion from PR #67/#68 preserved | No animation was added and nothing was removed; the new popup has no transition, so there is nothing for `prefers-reduced-motion` to disable | diff touches only `searchField()`'s input + label |
+
+**Automated tests added: 62** (36 engine, 9 catalogue freshness, 8 live endpoint, 9 header markup/ARIA).
+**Whole suite: 158 suites / 1463 tests passing, 0 failing** (`npx jest`, 57 s). `tsc --noEmit` clean. ESLint clean on every file touched (23 pre-existing warnings elsewhere, unchanged).
+
+### 🟡 Partial — works, but not to the standard I would sign off on
+
+1. **Department scope is best-effort, not exact.**
+   Suggestions narrow to the department picked in the header's scope dropdown — verified for `Beauty & Personal Care`, `Electronics & Computing`, `Home, Furniture & Kitchen` — but the demo catalogue places several products under *legacy* categories (`Home`, `Luggage`) that hang off `Legacy Storage (Parked)` while the nav department is a different row (`Luggage & Travel`). Those products are matched by shared name words, and if a department resolves to nothing the list **widens instead of emptying**. Deliberate: silently hiding a real product because a category tree is stale is the worse failure — but it means the scope is advisory for legacy rows.
+2. **The 320–1440 px visual sweep and the screen-reader sweep were not performed.**
+   There is no browser in this sandbox (no Playwright, no Chromium, and the brief forbids adding heavy dependencies). What was verified instead: the popup is `absolute left-0 right-0` inside a `relative min-w-0 flex-1` wrapper (it cannot widen the header), rows `break-words` with a `shrink-0` type label, the list is capped at `70vh` with its own scroll, and the ARIA/state contract is asserted in markup tests. **The remaining gap is real and is a person with a browser and a screen reader.**
+3. **HTTP caching is neutralised by an existing policy.**
+   The route asks for `private, max-age=45, stale-while-revalidate=120`, but `src/middleware.ts` applies `no-store` to every `/api` response — a deliberate app-wide rule I did not punch a hole in. Performance therefore rests on the in-process snapshot + the tab-memory snapshot; the live test asserts the effective behaviour (`no-store` *or* `private`) rather than the header I asked for.
+4. **Live production was not reached from this sandbox.** Everything above ran against a production build locally. Whether the host has picked up `main` is not observable from here.
+
+### ⛔ Not implemented — by decision, with the reason
+
+| Not built | Why |
+|---|---|
+| Supabase **Realtime** subscriptions | The brief allows them *only if genuinely necessary*. A 45 s TTL plus write-through invalidation covers both app edits and direct database edits, needs no subscription lifecycle, and cannot leak channel credentials to a browser. |
+| **Polling** to fake liveness | Explicitly forbidden by the brief, and unnecessary: the snapshot is rebuilt on demand. |
+| Product **image thumbnails** in the dropdown | The brief asks for text-first suggestions with no image gallery. |
+| Fuzzy matching on **every** keystroke | The brief asks for it to be configurable and not run per keystroke. It runs only at ≥4 characters and only when no row already scored ≥40 — which is also what keeps `Samung` from being answered with an unrelated category. |
+| A visible "searching…" spinner row | The local list paints immediately and the server answers in ~10 ms; a spinner row would flicker and shift the panel. The loading state is a 2 px progress line plus `aria-busy` instead — present and observable, but never in the way. |
+
+### 🚫 Blocked
+
+| Blocked | On what |
+|---|---|
+| 320/375/768/1024/1440 px screenshots, keyboard-only walkthrough, VoiceOver/NVDA pass | A browser and a screen reader in this environment |
+| Confirmation that the deployed site serves this build | Access to the production host from the sandbox |
+| Real-user latency (CDN, cold Lambda, mobile radio) | Same |
+
+---
+
+## 3. What changed in the codebase
+
+**New (4 files, 1100 lines):**
+
+| File | What it is |
+|---|---|
+| `src/lib/search-suggest.ts` | The pure ranking engine — no React, no fetch, no database. Runs identically in the browser and on the server, so the local list and the server list can never disagree about *what* a row means. |
+| `src/lib/search-index.ts` | The public-catalogue snapshot: 45 s TTL, write-through `invalidateSearchIndex()`, and the SQL that defines "public" in one place. |
+| `src/app/api/search/suggest/route.ts` | `GET /api/search/suggest?q=&dept=&limit=` and `?index=1` (prime), 300 req/min per IP, `Retry-After` on 429, empty-shape 503 on failure. |
+| `src/components/public/SearchSuggest.tsx` | The combobox: instant local answer → 120 ms debounced server refine → error state that keeps the last list. |
+
+**Modified (7 files):**
+
+| File | Change |
+|---|---|
+| `src/components/public/Header.tsx` | Inside `searchField(idPrefix)`, the inline `<input name="q">` and its `<label>` became `<SearchSuggest idPrefix={idPrefix} name="q" …/>`. The `<form action="/search" method="get" role="search">`, the `select[name="dept"]` scope and the submit button are untouched. |
+| `admin/products/route.ts`, `admin/products/[id]/route.ts`, `brands/[id]`, `categories/[id]`, `articles/[id]` | `invalidateSearchIndex()` before each successful write (9 sites). |
+| `unit-search-single-surface.guard.test.ts`, `unit-search-a11y.guard.test.ts` | Updated to the new structure **without weakening the invariants**: still exactly one search surface, still labelled, and now also asserting the field component is mounted from nowhere but the header. |
+| `CUSTOMER-EXPERIENCE-AUDIT-2026-11-26.md` | §G corrected: PR #87 merged 2026-11-26 07:23:06Z (`f32e33c`), deployment not observed. |
+
+No dependency was added or upgraded. `package.json` and `package-lock.json` are unchanged.
+
+---
+
+## 4. Every query from §15, as the running server answers it
+
+| Query | Rows | Top row | Did you mean |
+|---|---|---|---|
+| `m` | 8 | Muji Aroma Diffuser (product) | — |
+| `mu` | 8 | Muji Aroma Diffuser | — |
+| `muj` | 8 | Muji Aroma Diffuser | — |
+| `muji` | 7 | **Muji** (brand) | — |
+| `muji a` | 2 | Muji Aroma Diffuser | — |
+| `le` | 8 | Le Creuset Dutch Oven 5.5 Qt | — |
+| `le creuset` | 5 | **Le Creuset** (brand) | — |
+| `aes` | 7 | Aesop Geranium Leaf Body Cleanser | — |
+| `aesop` | 6 | **Aesop** (brand) | — |
+| `bang` | 5 | Bang & Olufsen Beoplay EX | — |
+| `bang olufsen` | 5 | **Bang & Olufsen** (brand) | — |
+| `bea` | 6 | Beauty & Personal Care (department) | — |
+| `beauty` | 3 | Beauty & Personal Care | — |
+| `ele` | 5 | Electronics & Computing | — |
+| `electronics` | 3 | Electronics & Computing | — |
+| `aroma` | 2 | Muji Aroma Diffuser | — |
+| `diffuser` | 2 | Muji Aroma Diffuser | — |
+| `headphones` | 2 | Headphones (category) | — |
+| `kitchen` | 8 | Kitchen (category) | — |
+| `travel accessories` | 2 | Travel Accessories | — |
+| `Samung` | 1 | your own query | — *(no Samsung exists in this catalogue — inventing one would be a lie)* |
+| `Le Cruset` | 5 | **Le Creuset** | **Le Creuset** |
+| `aroma difuser` | 2 | Muji Aroma Diffuser | **Muji Aroma Diffuser** |
+| `kitchn` | 5 | Kitchen | **Kitchen** |
+| `beauti` | 3 | Beauty & Personal Care | **Beauty & Personal Care** |
+| `electrnics` | 3 | Electronics & Computing | **Electronics & Computing** |
+
+`Samung` deserves the note it gets: with 20 products and 5 brands there is no Samsung to find, so the honest answer is "search for what you typed" plus the empty-state line — not a guess at something that happens to be two edits away. That distinction is enforced in code: the typo pass is much stricter than the results page's fuzzy matcher, which would happily map `Samung` onto `Gaming`.
+
+---
+
+## 5. How to check it yourself
+
+```bash
+npm run build && npx next start -p 3114     # production build, demo database
+open http://localhost:3114                  # type "m" — the list appears on the first letter
+
+curl 'http://localhost:3114/api/search/suggest?q=m'        # one character
+curl 'http://localhost:3114/api/search/suggest?q=Le%20Cruset'
+curl 'http://localhost:3114/api/search/suggest?index=1'    # what the tab primes with
+
+npx jest src/lib/__tests__/unit-search-suggest.test.ts \
+         src/lib/__tests__/search-index-cache.test.ts \
+         src/lib/__tests__/suggest-route.live.test.ts \
+         src/components/public/__tests__/search-suggest-markup.test.ts
+```
+
+The endpoint tests spawn their own server on port 3987 against a **copy** of `data/alaya.db` (deleted afterwards) and skip cleanly on a clone without a build or a seeded database.
+
+---
+
+## 6. The honest failure modes
+
+- **The database cannot be read.** The route returns 503 with `{suggestions: [], didYouMean: null, q: ''}`; the client keeps whatever list it already had and says "We're having trouble loading suggestions. You can still submit your search." The search form still submits. Nothing about the failure reaches the visitor as a stack trace.
+- **A response arrives late.** It is discarded unless its sequence number is still the newest.
+- **The snapshot fetch fails.** The component falls back to server-only suggestions; the field behaves exactly as it did before this feature existed.
+- **The visitor has JavaScript disabled.** The form is unchanged, so `GET /search` works. Suggestions are the only thing lost — which is the correct trade for a search box.
+- **A product is renamed or unpublished.** The next keystroke after the write sees the new truth; if the write happened outside the app, at most 45 seconds.

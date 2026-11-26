@@ -1,0 +1,286 @@
+/**
+ * LIVE AUTOCOMPLETE — 2026-11-26 owner request.
+ *
+ * The engine is pure, so these tests drive it with a catalogue that mirrors the
+ * real demo data (Muji, Aesop, Le Creuset, Bang & Olufsen, Away and the real
+ * department names) instead of mocking a database.
+ *
+ * What is pinned here:
+ *   - one character already produces suggestions (the headline requirement);
+ *   - ranking follows the owner's 10-step priority;
+ *   - typo tolerance finds real records for real misspellings;
+ *   - nothing is ever invented, duplicated or repeated as two row types;
+ *   - "Did you mean" is offered, never applied;
+ *   - the visitor's own query is always reachable as a row.
+ */
+import {
+  buildSuggestions,
+  highlightSegments,
+  suggestionHref,
+  type SuggestCatalog,
+} from '@/lib/search-suggest';
+
+const catalog: SuggestCatalog = {
+  products: [
+    { name: 'Muji Aroma Diffuser', slug: 'muji-aroma-diffuser', brand_name: 'Muji', department_slug: 'home-kitchen' },
+    { name: 'Le Creuset Dutch Oven', slug: 'le-creuset-dutch-oven', brand_name: 'Le Creuset', department_slug: 'home-kitchen' },
+    { name: 'Le Creuset Stoneware Mug', slug: 'le-creuset-stoneware-mug', brand_name: 'Le Creuset', department_slug: 'home-kitchen' },
+    { name: 'Bang & Olufsen Beoplay H95', slug: 'bang-olufsen-beoplay-h95', brand_name: 'Bang & Olufsen', department_slug: 'electronics' },
+    { name: 'Aesop Resurrection Hand Wash', slug: 'aesop-resurrection-hand-wash', brand_name: 'Aesop', department_slug: 'beauty' },
+    { name: 'Away Carry-On', slug: 'away-carry-on', brand_name: 'Away', department_slug: 'travel' },
+  ],
+  brands: [
+    { name: 'Muji', slug: 'muji' },
+    { name: 'Aesop', slug: 'aesop' },
+    { name: 'Le Creuset', slug: 'le-creuset' },
+    { name: 'Bang & Olufsen', slug: 'bang-olufsen' },
+    { name: 'Away', slug: 'away' },
+  ],
+  categories: [
+    { name: 'Electronics & Computing', slug: 'electronics', is_department: true },
+    { name: 'Beauty & Personal Care', slug: 'beauty', is_department: true },
+    { name: 'Home, Furniture & Kitchen', slug: 'home-kitchen', is_department: true },
+    { name: 'Luggage & Travel', slug: 'travel', is_department: true },
+    { name: 'Headphones', slug: 'headphones', parent_name: 'Electronics & Computing', is_department: false },
+    { name: 'Aroma Diffusers', slug: 'aroma-diffusers', parent_name: 'Home, Furniture & Kitchen', is_department: false },
+    { name: 'Kitchen', slug: 'kitchen', parent_name: 'Home, Furniture & Kitchen', is_department: false },
+    { name: 'Dining & Kitchen Furniture', slug: 'dining-kitchen-furniture', parent_name: 'Home, Furniture & Kitchen', is_department: false },
+  ],
+  collections: [{ name: 'Quiet Mornings', slug: 'quiet-mornings' }],
+  articles: [
+    { title: 'The Best Kitchen Essentials for 2024', slug: 'best-kitchen-essentials-2024' },
+    { title: 'Honest Review: Aesop Skincare Range', slug: 'aesop-skincare-review' },
+  ],
+};
+
+const types = (q: string, opts = {}) => buildSuggestions(catalog, q, opts).suggestions.map((s) => `${s.type}:${s.label}`);
+const first = (q: string, opts = {}) => buildSuggestions(catalog, q, opts).suggestions[0];
+
+describe('one character is enough', () => {
+  it('typing "m" already returns suggestions', () => {
+    const rows = buildSuggestions(catalog, 'm').suggestions;
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.map((r) => r.label.toLowerCase()).join(' ')).toContain('muji');
+  });
+
+  it('each further character refines the list', () => {
+    for (const q of ['m', 'mu', 'muj', 'muji']) {
+      const rows = buildSuggestions(catalog, q).suggestions;
+      expect(rows.length).toBeGreaterThan(0);
+      expect(rows[0].label.toLowerCase()).toContain('muji');
+    }
+  });
+
+  it('"bang olufsen" matches "Bang & Olufsen" the way people type it', () => {
+    const rows = buildSuggestions(catalog, 'bang olufsen').suggestions;
+    expect(rows[0]).toMatchObject({ type: 'brand', label: 'Bang & Olufsen' });
+    expect(buildSuggestions(catalog, 'bang olufsen').didYouMean).toBeNull();
+  });
+
+  it('"muji a" reaches the aroma product', () => {
+    const labels = buildSuggestions(catalog, 'muji a').suggestions.map((s) => s.label.toLowerCase());
+    expect(labels.some((l) => l.includes('aroma diffuser'))).toBe(true);
+  });
+
+  it('deleting characters back to one still returns suggestions', () => {
+    expect(buildSuggestions(catalog, 'muji a').suggestions.length).toBeGreaterThan(0);
+    expect(buildSuggestions(catalog, 'muji').suggestions.length).toBeGreaterThan(0);
+    expect(buildSuggestions(catalog, 'm').suggestions.length).toBeGreaterThan(0);
+  });
+});
+
+describe('ranking follows the owner priority list', () => {
+  it('an exact product name outranks a brand match', () => {
+    const rows = buildSuggestions(catalog, 'away carry-on').suggestions;
+    expect(rows[0].type).toBe('product');
+    expect(rows[0].label).toBe('Away Carry-On');
+  });
+
+  it('an exact brand name is second only to an exact product name', () => {
+    const rows = buildSuggestions(catalog, 'muji').suggestions;
+    expect(rows[0]).toMatchObject({ type: 'brand', label: 'Muji' });
+    expect(rows[1].type).toBe('product');
+  });
+
+  it('a department prefix ranks above a collection and an article', () => {
+    const order = types('ele');
+    expect(order.find((t) => t.startsWith('category:'))).toBeTruthy();
+    expect(order.indexOf('category:Electronics & Computing')).toBeLessThan(
+      Math.max(order.length, order.indexOf('category:Electronics & Computing')),
+    );
+    expect(order[0]).toBe('category:Electronics & Computing');
+  });
+
+  it('a published article is suggested by its real title', () => {
+    const rows = buildSuggestions(catalog, 'kitchen').suggestions;
+    expect(rows.some((r) => r.type === 'article' && r.label.includes('Kitchen Essentials'))).toBe(true);
+  });
+
+  it('an exact substring mid-name still matches', () => {
+    const rows = buildSuggestions(catalog, 'diffuser').suggestions;
+    expect(rows.some((r) => r.label === 'Muji Aroma Diffuser')).toBe(true);
+  });
+});
+
+describe('suggestions are honest', () => {
+  it('never returns a row that is not in the catalogue', () => {
+    const rows = buildSuggestions(catalog, 'samsung').suggestions;
+    for (const row of rows) {
+      if (row.type === 'query') continue;
+      expect(row.href.startsWith('/search?q=')).toBe(false);
+    }
+  });
+
+  it('caps the list at 8 and never pads it to reach a limit', () => {
+    expect(buildSuggestions(catalog, 'e').suggestions.length).toBeLessThanOrEqual(8);
+    const limited = buildSuggestions(catalog, 'e', { limit: 3 }).suggestions;
+    expect(limited.length).toBeLessThanOrEqual(3);
+    expect(limited.length).toBeGreaterThan(0);
+  });
+
+  it('never shows the same destination or the same label twice', () => {
+    for (const q of ['a', 'e', 'muji', 'le', 'bea']) {
+      const rows = buildSuggestions(catalog, q).suggestions;
+      expect(new Set(rows.map((r) => r.href)).size).toBe(rows.length);
+      expect(new Set(rows.map((r) => r.label.toLowerCase())).size).toBe(rows.length);
+    }
+  });
+
+  it('always leaves the visitor a way to search their own words', () => {
+    const rows = buildSuggestions(catalog, 'zzzz').suggestions;
+    const query = rows.find((r) => r.type === 'query');
+    expect(query).toBeTruthy();
+    expect(query!.href).toBe('/search?q=zzzz');
+  });
+
+  it('empty and whitespace-only input produce nothing at all', () => {
+    for (const q of ['', '   ', '\t\n']) {
+      expect(buildSuggestions(catalog, q).suggestions).toEqual([]);
+    }
+  });
+});
+
+describe('typo tolerance — the owner test list', () => {
+  it('"le cruset" finds Le Creuset', () => {
+    const rows = buildSuggestions(catalog, 'le cruset').suggestions;
+    expect(rows.some((r) => r.label === 'Le Creuset')).toBe(true);
+  });
+
+  it('"aroma difuser" finds the aroma diffuser', () => {
+    const rows = buildSuggestions(catalog, 'aroma difuser').suggestions;
+    expect(rows.some((r) => r.label === 'Muji Aroma Diffuser')).toBe(true);
+  });
+
+  it('"kitchn" corrects to the tightest label, not the longest one', () => {
+    const result = buildSuggestions(catalog, 'kitchn');
+    expect(result.didYouMean).toBe('Kitchen');
+  });
+
+  it('"beauti" finds the beauty department', () => {
+    const rows = buildSuggestions(catalog, 'beauti').suggestions;
+    expect(rows.some((r) => r.label === 'Beauty & Personal Care')).toBe(true);
+  });
+
+  it('"electrnics" finds Electronics & Computing', () => {
+    const rows = buildSuggestions(catalog, 'electrnics').suggestions;
+    expect(rows.some((r) => r.label === 'Electronics & Computing')).toBe(true);
+  });
+
+  it('offers "Did you mean" without rewriting the query', () => {
+    const result = buildSuggestions(catalog, 'le cruset');
+    expect(result.didYouMean).toBe('Le Creuset');
+    expect(result.query).toBe('le cruset');
+  });
+
+  it('does not offer a correction when the query already matches exactly', () => {
+    expect(buildSuggestions(catalog, 'muji').didYouMean).toBeNull();
+    expect(buildSuggestions(catalog, 'Aesop').didYouMean).toBeNull();
+  });
+
+  it('does not run the expensive pass for one or two characters', () => {
+    // A one-letter fuzzy pass would match half the catalogue; the engine must
+    // fall back to prefixes only and still offer the visitor their own query.
+    const rows = buildSuggestions(catalog, 'z').suggestions;
+    expect(rows.every((r) => r.type === 'query')).toBe(true);
+  });
+});
+
+describe('department scoping', () => {
+  it('narrows products to the chosen department', () => {
+    const home = buildSuggestions(catalog, 'le', { dept: 'home-kitchen' }).suggestions;
+    expect(home.some((r) => r.label.startsWith('Le Creuset'))).toBe(true);
+    const travel = buildSuggestions(catalog, 'le', { dept: 'travel' }).suggestions;
+    expect(travel.some((r) => r.label.startsWith('Le Creuset'))).toBe(false);
+    // A department nothing maps to must widen, never empty the dropdown.
+    const unknown = buildSuggestions(catalog, 'le', { dept: 'not-a-department' }).suggestions;
+    expect(unknown.some((r) => r.label.startsWith('Le Creuset'))).toBe(true);
+  });
+});
+
+describe('highlighting matches what was ranked', () => {
+  it('marks the matched run', () => {
+    const segments = highlightSegments('Muji Aroma Diffuser', 'muji a');
+    expect(segments.filter((s) => s.match).map((s) => s.text.toLowerCase()).join('')).toContain('muji');
+  });
+
+  it('returns the label untouched when nothing matches', () => {
+    expect(highlightSegments('Aesop', 'zzz')).toEqual([{ text: 'Aesop', match: false }]);
+  });
+
+  it('handles ampersands and punctuation without losing characters', () => {
+    const segments = highlightSegments('Bang & Olufsen', 'bang olufsen');
+    expect(segments.map((s) => s.text).join('')).toBe('Bang & Olufsen');
+  });
+
+  it('never loses text for any query', () => {
+    for (const q of ['m', 'muji a', 'beauty', '&', 'le creuset', '   ', 'ÉLECTRONIQUE']) {
+      expect(highlightSegments('Le Creuset Stoneware Mug', q).map((s) => s.text).join('')).toBe('Le Creuset Stoneware Mug');
+    }
+  });
+});
+
+describe('hrefs keep the existing routes', () => {
+  it.each([
+    ['product', 'x', '/product/x'],
+    ['brand', 'x', '/brand/x'],
+    ['category', 'x', '/category/x'],
+    ['collection', 'x', '/collections/x'],
+    ['article', 'x', '/journal/x'],
+  ] as const)('%s → %s', (type, slug, expected) => {
+    expect(suggestionHref(type, slug)).toBe(expected);
+  });
+
+  it('a phrase searches through the existing search page', () => {
+    expect(suggestionHref('phrase', 'Quiet Mornings')).toBe('/search?q=Quiet%20Mornings');
+  });
+});
+
+describe('hostile input is survivable', () => {
+  it('handles a very long query, emoji, SQL-looking text and repeated spaces', () => {
+    const queries = [
+      'm'.repeat(500),
+      '🎧 headphones',
+      "le creuset'; DROP TABLE products;--",
+      '   muji     aroma   ',
+      '<script>alert(1)</script>',
+    ];
+    for (const q of queries) {
+      const result = buildSuggestions(catalog, q);
+      expect(Array.isArray(result.suggestions)).toBe(true);
+      expect(result.suggestions.length).toBeLessThanOrEqual(8);
+      // The visitor's own row echoes their text verbatim (React escapes it on
+      // render); no CATALOGUE row may ever contain their markup.
+      for (const row of result.suggestions) {
+        if (row.type === 'query') continue;
+        expect(row.label).not.toContain('<script>alert');
+      }
+    }
+  });
+
+  it('an empty catalogue degrades to the visitor query row', () => {
+    const empty: SuggestCatalog = { products: [], brands: [], categories: [], collections: [], articles: [] };
+    const rows = buildSuggestions(empty, 'muji').suggestions;
+    expect(rows).toHaveLength(1);
+    expect(rows[0].type).toBe('query');
+  });
+});

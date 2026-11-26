@@ -40,6 +40,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 }
 
 import { validateArticleReferences } from '@/lib/article-product-references';
+import { invalidateSearchIndex } from '@/lib/search-index';
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   ensureDbReady();
@@ -114,6 +115,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   // UNIT AC3 (V3c, owner ruling 2026-09-28): the SOFT-FLAG scan on stored
   // article text — answered (200 + claimFlags), never blocked, never rewritten.
   const claimFlags = scanStoredClaims(data, { kind: 'article' });
+  // 2026-11-26: the autocomplete snapshot must not outlive a catalogue write.
+  invalidateSearchIndex();
   return NextResponse.json({ success: true, claimFlags });
 }
 
@@ -123,5 +126,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const { id } = await params;
   getDb().prepare("UPDATE articles SET deleted_at = datetime('now') WHERE id = ?").run(id);
+  // 2026-11-26: the autocomplete snapshot must not outlive a catalogue write.
+  invalidateSearchIndex();
   return NextResponse.json({ success: true });
 }

@@ -18,11 +18,19 @@ describe('search accessibility guards', () => {
   it('the one search bar is a labelled search landmark with a labelled scope', () => {
     const source = read('src/components/public/Header.tsx');
     expect(source).toContain('role="search"');
-    // The visible placeholder is not a label: both controls carry one.
-    expect(source).toContain('htmlFor={`${idPrefix}-q`}');
+    // The visible placeholder is not a label: both controls carry one. The
+    // query field moved into SearchSuggest (2026-11-26 autocomplete) and takes
+    // its id from the header; the scope dropdown stayed inline.
+    expect(source).toContain('<SearchSuggest idPrefix={idPrefix}');
     expect(source).toContain('htmlFor={`${idPrefix}-dept`}');
-    expect(source).toContain('name="q"');
     expect(source).toContain('name="dept"');
+
+    const field = read('src/components/public/SearchSuggest.tsx');
+    expect(field).toContain('<label htmlFor={inputId}');
+    expect(field).toContain('id={inputId}');
+    expect(field).toContain("name = 'q'");
+    expect(field).toContain('role="combobox"');
+    expect(field).toContain('aria-activedescendant');
     // The submit control has an accessible name rather than an icon alone.
     expect(source).toContain('aria-label="Search"');
   });

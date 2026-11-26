@@ -55,7 +55,23 @@ describe('one search box, and it is the header bar', () => {
       // into a second search box unnoticed.
       .filter((f) => f !== 'src/app/(public)/products/ProductsControls.tsx');
 
-    expect(files).toEqual(['src/components/public/Header.tsx']);
+    // The header no longer declares the field inline: it renders SearchSuggest
+    // (2026-11-26 autocomplete), which owns the one `type="search"` input and
+    // receives the `hdr`/`mob` id prefix from the header. That single file is
+    // the whole search surface — anything else appearing here is a second box.
+    expect(files).toEqual(['src/components/public/SearchSuggest.tsx']);
+
+    // ...and the exception is only the header's own field, not a new surface:
+    // nothing else mounts it.
+    const mountSites = execSync(`grep -rl 'SearchSuggest' src/components/public "src/app/(public)" || true`, {
+      cwd: process.cwd(),
+    })
+      .toString()
+      .trim()
+      .split('\n')
+      .filter(Boolean)
+      .filter((f) => !f.endsWith('src/components/public/SearchSuggest.tsx'));
+    expect(mountSites).toEqual(['src/components/public/Header.tsx']);
   });
 
   it('⌘K moves the cursor into that box instead of opening anything', () => {

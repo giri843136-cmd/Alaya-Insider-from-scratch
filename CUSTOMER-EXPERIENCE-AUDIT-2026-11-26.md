@@ -526,4 +526,4 @@ Ten, listed in §5 with what each needs (a browser, a device, infrastructure, or
 
 ### G. Production status
 
-**Not merged, not deployed.** Branch `arena/05a46346-alaya-insider-from-scratch`, PR #86 open, everything above verified on a production build running locally against a copy of the demo database. `main` is untouched. Merging is the owner's call — and the note in §5 item 6 stands: nothing here was tested against the live site.
+**Merged to `main` on 2026-11-26 at 07:23:06Z as PR #87 (commit `f32e33c`). Deployed only when the hosting pipeline picks `main` up — that step was not observed from this sandbox.** Everything above was verified on a production build running locally against a copy of the demo database. The note in §5 item 6 stands: nothing here was tested against the live site.
