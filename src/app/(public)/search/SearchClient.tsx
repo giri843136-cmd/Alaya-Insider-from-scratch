@@ -6,6 +6,10 @@ import Link from 'next/link';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
 import ProductCard from '@/components/public/ProductCard';
 import { createRequestGate } from '@/lib/latest-request';
+import { normalizeSearchInput } from '@/lib/search-input';
+import { isSearchResponse } from '@/lib/search-response';
+
+const SEARCH_FAILURE_MESSAGE = "We're having trouble loading search results. Please try again.";
 
 /**
  * Results for /search?q=…&dept=…
@@ -15,41 +19,59 @@ import { createRequestGate } from '@/lib/latest-request';
  * results view driven entirely by the URL the header bar submits. The department
  * scope is the header select's `dept` parameter, so a scoped search produces a
  * shareable, server-rendered results URL.
+ *
+ * Reliability and accessibility from PR #84 are preserved: normalized queries,
+ * validated responses, an error state with retry, and live regions on the
+ * results container.
  */
 export default function SearchClient() {
   const searchParams = useSearchParams();
-  const query = searchParams.get('q') || '';
-  // Department scope from the header's "All" dropdown (a real subtree filter in
-  // /api/search, not a cosmetic label).
   const dept = searchParams.get('dept') || '';
+  const query = searchParams.get('q') || '';
+  const normalizedQuery = normalizeSearchInput(query).query;
   const [results, setResults] = useState<any>(null);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
   // Latest-request gate: a slow early query must not overwrite a newer one.
   const gate = useRef(createRequestGate());
-  const active = query.trim().length >= 2;
+  const active = normalizedQuery.length >= 2;
 
   useEffect(() => {
     if (!active) return;
-    // Deferred so loading lands outside the effect's synchronous phase (React
-    // 19 lint: no sync setState in effects) — same behaviour as before.
-    const t = setTimeout(() => {
+
+    const timer = setTimeout(() => {
       setLoading(true);
-      // Out-of-order protection (src/lib/latest-request.ts): the response that
-      // arrives last is not necessarily the query that was typed last.
+      setError(null);
       const { token, signal } = gate.current.begin();
-      fetch(`/api/search?q=${encodeURIComponent(query)}${dept ? `&dept=${encodeURIComponent(dept)}` : ''}`, { signal })
-        .then(r => r.json())
-        .then(d => {
+      const params = new URLSearchParams({ q: normalizedQuery });
+      if (dept) params.set('dept', dept);
+
+      fetch(`/api/search?${params.toString()}`, { signal })
+        .then(async (response) => {
+          if (!response.ok) throw new Error('Search request failed');
+          const payload: unknown = await response.json();
+          if (!isSearchResponse(payload)) throw new Error('Invalid search response');
+          return payload;
+        })
+        .then((payload) => {
           if (!gate.current.isCurrent(token)) return;
-          setResults(d);
+          setResults(payload);
           setLoading(false);
         })
         .catch(() => {
-          if (gate.current.isCurrent(token)) setLoading(false);
+          if (!gate.current.isCurrent(token)) return;
+          setResults(null);
+          setError(SEARCH_FAILURE_MESSAGE);
+          setLoading(false);
         });
     }, 0);
-    return () => clearTimeout(t);
-  }, [query, dept, active]);
+
+    return () => {
+      clearTimeout(timer);
+      gate.current.cancel();
+    };
+  }, [normalizedQuery, dept, retryCount, active]);
 
   const products = results?.products ?? [];
   const articles = results?.articles ?? [];
@@ -62,7 +84,7 @@ export default function SearchClient() {
 
       <header className="mb-8 max-w-2xl">
         <span className="section-eyebrow">Find anything</span>
-        <h1 className="shop-h1">{query ? `Search results` : 'Search'}</h1>
+        <h1 className="shop-h1">{query ? 'Search results' : 'Search'}</h1>
         <p className="section-subtitle">
           {query
             ? <>Showing matches for <span className="font-medium text-ink">{query}</span>{dept ? <> in <span className="font-medium text-ink">{dept}</span></> : null}.</>
@@ -70,7 +92,13 @@ export default function SearchClient() {
         </p>
       </header>
 
-      {!active && (
+      {query.length > 0 && !active && (
+        <p className="mb-8 text-sm text-ink-muted" role="status">
+          A search needs at least two characters — try a brand or a product type.
+        </p>
+      )}
+
+      {!query && (
         <div className="rounded-[28px] border border-line bg-paper px-6 py-16 text-center">
           <p className="font-display text-xl text-accent">Start with the search bar</p>
           <p className="mx-auto mt-2 max-w-md text-sm text-ink-muted">
@@ -84,90 +112,105 @@ export default function SearchClient() {
         </div>
       )}
 
-      {loading && (
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4" aria-hidden="true">
-          {[0, 1, 2, 3].map((i) => <div key={i} className="skeleton aspect-[4/3] w-full rounded-[18px]" />)}
-        </div>
-      )}
+      <div id="search-results" aria-live="polite" aria-busy={loading}>
+        {loading && (
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4" aria-label="Loading search results">
+            {[0, 1, 2, 3].map((i) => <div key={i} className="skeleton aspect-[4/3] w-full rounded-[18px]" aria-hidden="true" />)}
+          </div>
+        )}
 
-      {!loading && active && results && (
-        <div>
-          {/* Typo tolerance is stated, never silent: a visitor who typed
-              "difusor" is told these are close matches, not exact ones. */}
-          {results.fuzzy && hasResults && (
-            <p className="mb-6 flex flex-wrap items-baseline gap-x-2 text-sm text-ink-muted">
-              <span>No exact match for “{query}” — showing close matches.</span>
-              {results.suggestion && results.suggestion.toLowerCase() !== query.trim().toLowerCase() && (
-                <Link
-                  href={`/search?q=${encodeURIComponent(results.suggestion as string)}${dept ? `&dept=${encodeURIComponent(dept)}` : ''}`}
-                  className="font-medium text-accent underline decoration-line underline-offset-4 hover:decoration-accent"
-                >
-                  Did you mean “{results.suggestion}”?
-                </Link>
-              )}
-            </p>
-          )}
+        {!loading && error && (
+          <div className="rounded-[18px] border border-line bg-paper px-6 py-10 text-center" role="alert">
+            <p className="text-sm text-ink-muted">{error}</p>
+            <button
+              type="button"
+              onClick={() => setRetryCount((count) => count + 1)}
+              className="btn btn-outline mt-4"
+            >
+              Try again
+            </button>
+          </div>
+        )}
 
-          {products.length > 0 && (
-            <section className="mb-14">
-              <div className="mb-5 flex items-end justify-between">
-                <h2 className="font-display text-2xl tracking-[-0.015em] text-accent">Products</h2>
-                <p className="text-[11.5px] text-ink-muted/70">{products.length} {products.length === 1 ? 'match' : 'matches'}</p>
-              </div>
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
-                {products.map((p: any) => (
-                  <ProductCard key={p.id ?? p.slug} product={p} />
-                ))}
-              </div>
-            </section>
-          )}
-
-          {categories.length > 0 && (
-            <section className="mb-14">
-              <h2 className="mb-4 font-display text-2xl tracking-[-0.015em] text-accent">Departments</h2>
-              <div className="flex flex-wrap gap-2">
-                {categories.map((c: any) => (
-                  <Link key={c.id ?? c.slug} href={`/category/${c.slug}`} className="chip">{c.name}</Link>
-                ))}
-              </div>
-            </section>
-          )}
-
-          {articles.length > 0 && (
-            <section className="mb-14">
-              <h2 className="mb-4 font-display text-2xl tracking-[-0.015em] text-accent">Guides</h2>
-              <div className="divide-y divide-line border-y border-line">
-                {articles.map((a: any) => (
-                  <Link key={a.id ?? a.slug} href={`/journal/${a.slug}`} className="group flex items-center gap-4 px-2 py-4 transition hover:bg-paper">
-                    <span className="h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-ivory">
-                      {a.featured_image && <img src={a.featured_image} alt="" width={400} height={225} className="h-full w-full object-cover" loading="lazy" decoding="async" />}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium text-ink group-hover:text-accent">{a.title}</span>
-                      {a.excerpt && <span className="mt-0.5 block truncate text-[12px] text-ink-muted">{a.excerpt}</span>}
-                    </span>
-                    <span aria-hidden="true" className="text-ink-muted/50 transition group-hover:translate-x-0.5 group-hover:text-accent">→</span>
+        {!loading && !error && active && results && (
+          <div>
+            {/* Typo tolerance is stated, never silent: a visitor who typed
+                "difusor" is told these are close matches, not exact ones. */}
+            {results.fuzzy && hasResults && (
+              <p className="mb-6 flex flex-wrap items-baseline gap-x-2 text-sm text-ink-muted">
+                <span>No exact match for “{query}” — showing close matches.</span>
+                {results.suggestion && results.suggestion.toLowerCase() !== query.trim().toLowerCase() && (
+                  <Link
+                    href={`/search?q=${encodeURIComponent(results.suggestion as string)}${dept ? `&dept=${encodeURIComponent(dept)}` : ''}`}
+                    className="font-medium text-accent underline decoration-line underline-offset-4 hover:decoration-accent"
+                  >
+                    Did you mean “{results.suggestion}”?
                   </Link>
-                ))}
-              </div>
-            </section>
-          )}
-
-          {!hasResults && (
-            <div className="rounded-[28px] border border-line bg-paper px-6 py-20 text-center">
-              <p className="font-display text-xl text-accent">No results for “{query}”</p>
-              <p className="mt-2 text-sm text-ink-muted">
-                Check the spelling, try a shorter word (a brand or a product type), or browse the
-                departments.
+                )}
               </p>
-              <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-                <Link href="/products" className="btn btn-primary">Browse products</Link>
-                <Link href="/categories" className="btn btn-outline">All departments</Link>
+            )}
+
+            {products.length > 0 && (
+              <section className="mb-14">
+                <div className="mb-5 flex items-end justify-between">
+                  <h2 className="font-display text-2xl tracking-[-0.015em] text-accent">Products</h2>
+                  <p className="text-[11.5px] text-ink-muted/70">{products.length} {products.length === 1 ? 'match' : 'matches'}</p>
+                </div>
+                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
+                  {products.map((p: any) => (
+                    <ProductCard key={p.id ?? p.slug} product={p} />
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {categories.length > 0 && (
+              <section className="mb-14">
+                <h2 className="mb-4 font-display text-2xl tracking-[-0.015em] text-accent">Departments</h2>
+                <div className="flex flex-wrap gap-2">
+                  {categories.map((c: any) => (
+                    <Link key={c.id ?? c.slug} href={`/category/${c.slug}`} className="chip">{c.name}</Link>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {articles.length > 0 && (
+              <section className="mb-14">
+                <h2 className="mb-4 font-display text-2xl tracking-[-0.015em] text-accent">Guides</h2>
+                <div className="divide-y divide-line border-y border-line">
+                  {articles.map((a: any) => (
+                    <Link key={a.id ?? a.slug} href={`/journal/${a.slug}`} className="group flex items-center gap-4 px-2 py-4 transition hover:bg-paper">
+                      <span className="h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-ivory">
+                        {a.featured_image && <img src={a.featured_image} alt="" width={400} height={225} className="h-full w-full object-cover" loading="lazy" decoding="async" />}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium text-ink group-hover:text-accent">{a.title}</span>
+                        {a.excerpt && <span className="mt-0.5 block truncate text-[12px] text-ink-muted">{a.excerpt}</span>}
+                      </span>
+                      <span aria-hidden="true" className="text-ink-muted/50 transition group-hover:translate-x-0.5 group-hover:text-accent">→</span>
+                    </Link>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {!hasResults && (
+              <div className="rounded-[28px] border border-line bg-paper px-6 py-20 text-center" role="alert">
+                <p className="font-display text-xl text-accent">No results for “{query}”</p>
+                <p className="mt-2 text-sm text-ink-muted">
+                  Check the spelling, try a shorter word (a brand or a product type), or browse the
+                  departments.
+                </p>
+                <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+                  <Link href="/products" className="btn btn-primary">Browse products</Link>
+                  <Link href="/categories" className="btn btn-outline">All departments</Link>
+                </div>
               </div>
-            </div>
-          )}
-        </div>
-      )}
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
