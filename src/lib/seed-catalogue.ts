@@ -1,0 +1,240 @@
+import fs from 'fs';
+import path from 'path';
+import { v4 as uuid } from 'uuid';
+import getDb from './db';
+
+/**
+ * THE CATALOGUE THAT SHIPS WITH THE BUILD.
+ *
+ * The live host boots from a gitignored `data/alaya.db`, so its products table
+ * is empty even though the 491-category taxonomy comes back from the plan on
+ * every boot. That is why the storefront said "No products found" and why the
+ * autocomplete could only ever offer category rows: the engine was ranking a
+ * database with no products in it.
+ *
+ * The owner's decision (2026-11-26): ship the catalogue with the deploy instead
+ * of configuring the host. `scripts/export-catalogue-seed.mjs` writes
+ * `data/seed/catalogue.json` from the source database — rows only, foreign keys
+ * expressed as slugs so this database can mint its own ids — and this module
+ * loads it once.
+ *
+ * THE RULES, all of which are pinned by tests:
+ *   - production only, unless SEED_CATALOGUE=1 is set explicitly;
+ *   - only when the products table is EMPTY — an existing catalogue is never
+ *     touched, and a catalogue the owner has emptied stays empty (a durable
+ *     marker records that this database has been through the loader);
+ *   - idempotent: INSERT OR IGNORE against the natural keys (slug, and the
+ *     collection/product pair), so a second boot writes nothing;
+ *   - nothing is invented: every row in the file came out of the source
+ *     database, and a row whose category slug does not exist here is still
+ *     loaded, with its category left unset rather than pointed at a stranger.
+ *
+ * IDS ARE MINTED HERE. Every catalogue table is keyed by a TEXT id with no
+ * default, so an insert that omits it stores a row whose id is NULL — the row
+ * exists, no foreign key can ever point at it, and the first version of this
+ * loader produced five brands with no id and twenty products with no brand.
+ * The loader therefore gives every row an id, and every reference is resolved
+ * against the ids it has just written.
+ */
+const MARKER_KEY = 'shipped_catalogue_seeded';
+
+export const CATALOGUE_SEED_FILE = path.join('data', 'seed', 'catalogue.json');
+
+export type SeedReport = {
+  seeded: boolean;
+  reason: 'not-production' | 'marker-set' | 'catalogue-present' | 'no-seed-file' | 'loaded' | 'empty-file';
+  counts?: Record<string, number>;
+};
+
+type Row = Record<string, unknown>;
+
+export type CatalogueSeed = {
+  version: number;
+  brands: Row[];
+  products: Row[];
+  collections: Row[];
+  collection_products: { collection_slug: string | null; product_slug: string | null }[];
+  articles: Row[];
+  comparisons: Row[];
+  affiliate_links: Row[];
+};
+
+export function loadCatalogueSeed(file = CATALOGUE_SEED_FILE): CatalogueSeed | null {
+  try {
+    const full = path.resolve(/* turbopackIgnore: true */ process.cwd(), file);
+    if (!fs.existsSync(full)) return null;
+    return JSON.parse(fs.readFileSync(full, 'utf8')) as CatalogueSeed;
+  } catch {
+    return null;
+  }
+}
+
+function hasMarker(db: any): boolean {
+  try {
+    return !!db.prepare('SELECT 1 FROM site_settings WHERE key = ?').get(MARKER_KEY);
+  } catch {
+    return false;
+  }
+}
+
+function setMarker(db: any): void {
+  try {
+    db.prepare('INSERT OR IGNORE INTO site_settings (key, value, group_name) VALUES (?, ?, ?)').run(MARKER_KEY, '1', 'system');
+  } catch {
+    // A missing settings table must not cost the catalogue itself.
+  }
+}
+
+const hasIdColumnCache = new Map<string, boolean>();
+
+/** Does this table key its rows with an id column of its own? */
+function hasIdColumn(db: any, table: string): boolean {
+  if (hasIdColumnCache.has(table)) return hasIdColumnCache.get(table)!;
+  let has = false;
+  try {
+    has = (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === 'id');
+  } catch {
+    has = true;
+  }
+  hasIdColumnCache.set(table, has);
+  return has;
+}
+
+/** Insert rows with an explicit column list, ignoring duplicates by natural key. */
+function insertRows(db: any, table: string, rows: Row[]): number {
+  if (!rows.length) return 0;
+  const needsId = hasIdColumn(db, table);
+  let written = 0;
+  for (const source of rows) {
+    // TEXT primary keys, no default: an omitted id stores NULL and the row
+    // becomes unreferenceable. See the note at the top of this file. A join
+    // table with no id of its own (collection_products) gets nothing added.
+    const row: Row = !needsId || source.id ? source : { id: uuid(), ...source };
+    const columns = Object.keys(row);
+    if (!columns.length) continue;
+    const placeholders = columns.map(() => '?').join(', ');
+    const sql = `INSERT OR IGNORE INTO ${table} (${columns.join(', ')}) VALUES (${placeholders})`;
+    try {
+      const result = db.prepare(sql).run(...columns.map((c) => row[c]));
+      written += Number(result?.changes ?? 0) || 0;
+    } catch {
+      // A column this database does not have (older schema on a live host) must
+      // not abort the whole load; the rest of the rows still land.
+    }
+  }
+  return written;
+}
+
+/**
+ * The demo catalogue parks its products on four browse-level slugs. Two of them
+ * are real departments (`beauty`, `travel`); `electronics` is too; `home` is
+ * not — the real department is `home-kitchen`. Mapping it here is what keeps
+ * nine of the twenty products on a department page instead of floating free.
+ */
+const CATEGORY_ALIASES: Record<string, string> = {
+  home: 'home-kitchen',
+  electronics: 'electronics',
+};
+
+function idBySlug(db: any, table: string, slug: unknown): string | null {
+  if (!slug || typeof slug !== 'string') return null;
+  const candidates = table === 'categories' && CATEGORY_ALIASES[slug] ? [slug, CATEGORY_ALIASES[slug]] : [slug];
+  for (const candidate of candidates) {
+    try {
+      const row = db.prepare(`SELECT id FROM ${table} WHERE slug = ?`).get(candidate) as { id?: string } | undefined;
+      if (row?.id) return row.id;
+    } catch {
+      // fall through to the next candidate
+    }
+  }
+  return null;
+}
+
+/**
+ * Load the shipped catalogue into an empty database. Safe to call on every
+ * boot: it returns a report and writes nothing once the marker is set or the
+ * catalogue has products.
+ */
+export function seedShippedCatalogue(db: any = getDb()): SeedReport {
+  if (process.env.NODE_ENV !== 'production' && process.env.SEED_CATALOGUE !== '1') {
+    return { seeded: false, reason: 'not-production' };
+  }
+  if (hasMarker(db)) return { seeded: false, reason: 'marker-set' };
+
+  let existing = 0;
+  try {
+    existing = Number((db.prepare('SELECT COUNT(*) AS cnt FROM products').get() as { cnt: number }).cnt) || 0;
+  } catch {
+    return { seeded: false, reason: 'no-seed-file' }; // schema not ready yet
+  }
+  if (existing > 0) {
+    // Somebody's catalogue — never mix the shipped rows into it.
+    setMarker(db);
+    return { seeded: false, reason: 'catalogue-present' };
+  }
+
+  const seed = loadCatalogueSeed();
+  if (!seed) return { seeded: false, reason: 'no-seed-file' };
+  if (!Array.isArray(seed.products) || seed.products.length === 0) {
+    return { seeded: false, reason: 'empty-file' };
+  }
+
+  const counts: Record<string, number> = {};
+
+  // Brands first: products reference them, and their titles are what the
+  // autocomplete shows as the secondary line.
+  counts.brands = insertRows(db, 'brands', seed.brands ?? []);
+
+  counts.products = insertRows(
+    db,
+    'products',
+    seed.products.map((row) => {
+      const { brand_slug, category_slug, subcategory_slug, ...rest } = row as Row & {
+        brand_slug?: string | null;
+        category_slug?: string | null;
+        subcategory_slug?: string | null;
+      };
+      return {
+        ...rest,
+        brand_id: idBySlug(db, 'brands', brand_slug),
+        category_id: idBySlug(db, 'categories', category_slug),
+        subcategory_id: idBySlug(db, 'categories', subcategory_slug),
+      };
+    }),
+  );
+
+  counts.collections = insertRows(db, 'collections', seed.collections ?? []);
+
+  counts.collection_products = insertRows(
+    db,
+    'collection_products',
+    (seed.collection_products ?? []).map((row) => ({
+      collection_id: idBySlug(db, 'collections', row.collection_slug),
+      product_id: idBySlug(db, 'products', row.product_slug),
+    })),
+  );
+
+  counts.articles = insertRows(
+    db,
+    'articles',
+    (seed.articles ?? []).map((row) => {
+      const { category_slug, ...rest } = row as Row & { category_slug?: string | null };
+      return { ...rest, category_id: idBySlug(db, 'article_categories', category_slug) };
+    }),
+  );
+
+  counts.comparisons = insertRows(db, 'comparisons', seed.comparisons ?? []);
+
+  counts.affiliate_links = insertRows(
+    db,
+    'affiliate_links',
+    (seed.affiliate_links ?? []).map((row) => {
+      const { product_slug, ...rest } = row as Row & { product_slug?: string | null };
+      return { ...rest, product_id: idBySlug(db, 'products', product_slug) };
+    }),
+  );
+
+  setMarker(db);
+  console.log(`[catalogue-seed] shipped catalogue loaded: ${Object.entries(counts).map(([k, v]) => `${k}=${v}`).join(' ')}`);
+  return { seeded: true, reason: 'loaded', counts };
+}

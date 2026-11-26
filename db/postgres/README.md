@@ -1,8 +1,9 @@
 # Postgres migration — phase 1 (schema + data), 2026-11-26
 
-The catalogue now has a Postgres shape. **The application still runs on SQLite**;
-switching it over is phase 2 (see the end of this file). This page is the honest
-state of the migration and the exact commands.
+The catalogue has a Postgres shape **and its data**: all 668 rows are live in
+Supabase, verified against the source database. The application still runs on
+SQLite by default — `DB_BACKEND=postgres` switches it over (see the end of this
+file). This page is the honest state of the migration and the exact commands.
 
 ## What is already true
 
@@ -15,7 +16,7 @@ state of the migration and the exact commands.
 | Primary keys | 32 (all text/uuid; the app supplies ids, so there are no sequences) |
 | Foreign keys | 16, enforced |
 | Indexes | 52 (20 named + 32 primary-key) |
-| Rows | **0** — the data load is the one step that needs your database password |
+| Rows | **668**, loaded 2026-11-26 and verified table by table (see below) |
 
 ## Reproducing it
 
@@ -39,7 +40,32 @@ or if the write path breaks after the copy.
 
 **Two routes. The first needs nothing from you.**
 
-### A. Supabase's GitHub integration (preferred)
+### What actually happened (2026-11-26, recorded so nobody re-guesses)
+
+The GitHub integration **never fired for this project**, and the repository is
+private, so the raw-URL workaround was not available either. The owner loaded
+the data by pasting `20261126120000_alaya_catalogue_data.sql` into the Supabase
+SQL Editor — it answered "Success. No rows returned", which is what a data
+migration says.
+
+Verified afterwards against the source database: **all 18 populated tables match
+row for row** (668 rows; products 20, categories 491, affiliate_links 40,
+site_settings 28), and content fingerprints — `md5(string_agg(... order by id))`
+over products.name, categories.name, categories.slug, brands.name and
+comparisons.title — are **identical**.
+
+Two consequences worth knowing:
+
+- `supabase_migrations.schema_migrations` still lists **only**
+  `20261126095231`. The SQL Editor does not write the ledger, so the data
+  version `20261126120000` is not recorded there. If the integration is ever
+  wired up, it will re-apply the data migration — harmless, because every
+  statement is `ON CONFLICT DO NOTHING`, but expected rather than surprising.
+- The sandbox could not reach the database host directly (ENETUNREACH), so the
+  parity work above was done **against the live project through the management
+  API**, not against a local copy.
+
+### A. Supabase's GitHub integration (preferred, once it is wired up)
 
 The repository carries both migrations in `supabase/migrations/`:
 

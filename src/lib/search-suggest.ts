@@ -483,6 +483,29 @@ function phraseSuggestion(catalog: SuggestCatalog, needle: string, already: Sugg
 }
 
 /**
+ * What selecting a row should do (owner decision 2026-11-26).
+ *
+ * The owner's words: "when I click on [a suggestion], follow-up wordings should
+ * display based on the suggestion as a keyword". So a brand or category row
+ * refines the query — the words go into the box, the list keeps updating, and
+ * Enter searches — while a product row still opens the product and a phrase or
+ * the visitor's own query still runs the search.
+ *
+ * `currentValue` matters: the top row is usually the exact word just clicked, so
+ * selecting it again can only mean "search for this", never "refine to the thing
+ * already in the box".
+ */
+export function suggestionAction(
+  row: Pick<Suggestion, 'type' | 'label'>,
+  currentValue: string,
+): 'refine' | 'search' | 'navigate' {
+  if (row.type === 'product') return 'navigate';
+  if (row.type === 'phrase' || row.type === 'query') return 'search';
+  if (fold(row.label) === fold(currentValue)) return 'search';
+  return 'refine';
+}
+
+/**
  * Split a label into matched and unmatched runs for highlighting, using the
  * same folding rules as the ranking so the highlight can never disagree with
  * the row that was ranked. Client-safe: no DOM, no regex escaping games.

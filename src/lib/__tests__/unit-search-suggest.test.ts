@@ -15,6 +15,7 @@
  */
 import {
   buildSuggestions,
+  suggestionAction,
   highlightSegments,
   suggestionHref,
   type SuggestCatalog,
@@ -108,6 +109,45 @@ describe('the brief\'s typo cases (owner list, 2026-11-26)', () => {
     const { suggestions, didYouMean } = buildSuggestions(catalog, 'xyzzy');
     expect(didYouMean).toBeNull();
     expect(suggestions.filter((s) => s.type !== 'query')).toEqual([]);
+  });
+});
+
+/**
+ * What a click means — owner decision 2026-11-26 ("put it in the box as a
+ * keyword and keep suggesting"). The decision lives in the engine so the
+ * component cannot drift from it.
+ */
+describe('selecting a suggestion', () => {
+  const row = (type: 'product' | 'brand' | 'category' | 'phrase' | 'query' | 'collection' | 'article' | 'comparison', label: string) =>
+    ({ type, label }) as Parameters<typeof suggestionAction>[0];
+
+  it('fills the box for a category instead of leaving the page', () => {
+    expect(suggestionAction(row('category', 'Makeup'), 'mak')).toBe('refine');
+    expect(suggestionAction(row('category', 'Makeup Brushes & Applicators'), 'makeup')).toBe('refine');
+  });
+
+  it('fills the box for a brand too', () => {
+    expect(suggestionAction(row('brand', 'Muji'), 'muj')).toBe('refine');
+  });
+
+  it('searches when the row is already what is typed — the second click', () => {
+    expect(suggestionAction(row('category', 'Makeup'), 'Makeup')).toBe('search');
+    expect(suggestionAction(row('brand', 'Muji'), '  muji ')).toBe('search');
+  });
+
+  it('opens the product page for a product', () => {
+    expect(suggestionAction(row('product', 'Muji Aroma Diffuser'), 'muji')).toBe('navigate');
+  });
+
+  it('runs the search for a phrase or the visitor own query', () => {
+    expect(suggestionAction(row('phrase', 'Travel Accessories & Comfort'), 'trav')).toBe('search');
+    expect(suggestionAction(row('query', 'muji a'), 'muji a')).toBe('search');
+  });
+
+  it('refines for collections, articles and comparisons', () => {
+    expect(suggestionAction(row('collection', 'Quiet Luxury'), 'qui')).toBe('refine');
+    expect(suggestionAction(row('article', 'How To Style A Bookshelf'), 'how')).toBe('refine');
+    expect(suggestionAction(row('comparison', 'Beoplay H95 vs Beoplay EX'), 'beo')).toBe('refine');
   });
 });
 

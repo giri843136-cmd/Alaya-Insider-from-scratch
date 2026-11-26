@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation';
 import {
   buildSuggestions,
+  suggestionAction,
   highlightSegments,
   type SuggestCatalog,
   type Suggestion,
@@ -31,7 +32,9 @@ import {
  *      submitted, exactly as before this component existed.
  *
  * The form still POSTs nothing and still GETs /search: Enter on a highlighted
- * row selects it, Enter with no selection submits what was typed.
+ * row selects it, Enter with no selection submits what was typed. Selecting a
+ * brand or category row refines the query instead of navigating: the words stay
+ * in the box, the list keeps updating, and Enter searches.
  */
 
 type Status = 'idle' | 'local' | 'loading' | 'ready' | 'error';
@@ -260,10 +263,34 @@ export default function SearchSuggest({
     router.push(`/search?${params.toString()}`);
   };
 
+  /** Fill the box with a row's words and keep the list refining around them. */
+  const refine = (label: string) => {
+    onChange(label);
+    const el = inputRef.current;
+    if (!el) return;
+    el.focus();
+    // Caret to the end so the visitor keeps typing where the word stops.
+    requestAnimationFrame(() => {
+      try {
+        el.setSelectionRange(el.value.length, el.value.length);
+      } catch {
+        // Some mobile browsers refuse selection while the keypad animates.
+      }
+    });
+  };
+
   const select = (row: Suggestion) => {
+    // One decision, in the engine, so the rule is unit-tested rather than
+    // re-derived here: products navigate, phrases search, brands and categories
+    // refine (owner decision 2026-11-26).
+    const action = suggestionAction(row, value);
+    if (action === 'refine') {
+      refine(row.label);
+      return;
+    }
     setValue(row.label);
     close();
-    if (row.type === 'query' || row.type === 'phrase') {
+    if (action === 'search') {
       submitQuery(row.label);
       return;
     }
@@ -403,6 +430,8 @@ export default function SearchSuggest({
             >
               {rowsForRender.map((row, index) => {
                 const isActive = index === active;
+                // A refining row keeps the visitor in the box; show it, quietly.
+                const keepsTyping = suggestionAction(row, value) === 'refine';
                 return (
                   <li
                     key={`${row.type}-${row.href}`}
@@ -433,6 +462,11 @@ export default function SearchSuggest({
                     <span className="shrink-0 text-[10.5px] uppercase tracking-[0.08em] text-[#767676]">
                       {row.sublabel || TYPE_LABEL[row.type]}
                     </span>
+                    {keepsTyping && (
+                      <span aria-hidden="true" className="shrink-0 text-[12px] text-[#9aa0a6]">
+                        ›
+                      </span>
+                    )}
                   </li>
                 );
               })}
