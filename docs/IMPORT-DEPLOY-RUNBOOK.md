@@ -161,3 +161,49 @@ https://<your-domain>/api/version
 
 The answer is `Cache-Control: no-store` on purpose: a cached copy of "which
 build are you" would answer nothing.
+
+---
+
+## Why no images appear on the live host (both the site AND the admin)
+
+The admin renders thumbnails with a plain `<img src="/images/…">` — it does not
+go through Next's optimiser. So when **both** the storefront and the admin show
+no pictures, the files themselves are not on that host. It is not a browser, not
+a device, and not the optimiser.
+
+`public/images` is **235 MB** in this repo:
+
+| Path | Size | Files | What |
+|---|---|---|---|
+| `public/images/categories` | **233 MB** | 918 | department / category art |
+| `public/images/products` | **2.9 MB** | 113 | product photography |
+| `public/og-default.jpg` | 64 KB | 1 | social card |
+
+A deploy pipeline with an upload cap, a ZIP limit, or a "source only" mode drops
+that tree silently: the app runs, every page renders, and every picture 404s.
+
+### Check it in ten seconds
+
+```
+https://<your-domain>/api/version
+```
+
+```json
+{ "sha": "…", "products": 21, "productImageFiles": 113,
+  "images": { "ok": true, "checked": 23, "missingCount": 0 } }
+```
+
+- `productImageFiles: 0` → the deploy never carried `public/images/products`.
+- `images.ok: false` with paths listed → those specific files are missing.
+- `productImageFiles: 113` and `images.ok: true` → the files are there; the
+  problem is elsewhere (cache, CDN, or the browser).
+
+### Fixing it
+
+1. **Best:** deploy with `git pull` on the host, which carries the whole tree,
+   then restart the app.
+2. **If the pipeline cannot carry 235 MB:** upload `product-images.zip`
+   (2.4 MB, 113 files, just the product photography) into `public/` and unzip
+   so it becomes `public/images/products/…`. Category art can follow separately.
+3. Re-open `/api/version` — `productImageFiles` must stop being 0 before any
+   other diagnosis makes sense.

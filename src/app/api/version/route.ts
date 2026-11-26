@@ -31,6 +31,27 @@ import { checkImageIntegrity } from '@/lib/image-integrity';
 
 export const dynamic = 'force-dynamic';
 
+/** How many product image FILES are actually on this host (depth 2). */
+function countProductImageFiles(): number {
+  const base = path.resolve(process.cwd(), 'public', 'images', 'products');
+  let n = 0;
+  const walk = (dir: string, depth: number) => {
+    if (depth > 2) return;
+    let entries: fs.Dirent[];
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const e of entries) {
+      if (e.isDirectory()) walk(path.join(dir, e.name), depth + 1);
+      else if (/\.(jpe?g|png|webp|avif|svg)$/i.test(e.name)) n += 1;
+    }
+  };
+  walk(base, 0);
+  return n;
+}
+
 function readBuildMarker(): { sha: string | null; builtAt: string | null; node: string | null } {
   try {
     const raw = fs.readFileSync(path.resolve(process.cwd(), '.next', 'build-marker.json'), 'utf8');
@@ -74,6 +95,10 @@ export async function GET() {
       servedBy: process.env.HOSTNAME || null,
       products,
       images,
+      // A zero here on a host that expects images is the whole story: the
+      // deploy never carried public/images. (233 MB of category art lives in
+      // that tree — a deploy pipeline with an upload cap drops it silently.)
+      productImageFiles: countProductImageFiles(),
       serverTime: new Date().toISOString(),
     },
     { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate', Pragma: 'no-cache' } },
