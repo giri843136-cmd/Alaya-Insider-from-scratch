@@ -53,8 +53,9 @@ applied again they change nothing. Verified by replaying schema → data → sch
 → data and comparing counts (20 products, 491 categories, 32 tables, 16 FKs
 before and after).
 
-Point the integration at this repository and the production branch; a push or a
-merge applies the data migration. Confirm with:
+`supabase/config.toml` names the project the migrations belong to. Point the
+integration at this repository and the branch it deploys from; a push or a merge
+applies the data migration. Confirm with:
 
 ```bash
 node scripts/push-to-postgres.mjs --verify   # needs DATABASE_URL
