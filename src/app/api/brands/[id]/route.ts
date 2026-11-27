@@ -86,7 +86,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     db.prepare('DELETE FROM brands WHERE id = ?').run(id);
     // 2026-11-26: the autocomplete snapshot must not outlive a catalogue write.
     invalidateSearchIndex();
-    revalidateCatalogue();
+    invalidateContent('brand');
     return NextResponse.json({ success: true });
   } catch (e: any) {
     console.error('Brand delete error:', e);
