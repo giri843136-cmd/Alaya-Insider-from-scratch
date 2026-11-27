@@ -376,7 +376,7 @@ export async function POST(req: NextRequest) {
     // search and to every page immediately, exactly like an admin save.
     if (imported > 0) {
       invalidateSearchIndex();
-      revalidateCatalogue();
+      invalidateContent('product');
     }
     return NextResponse.json({
       ok: true,
