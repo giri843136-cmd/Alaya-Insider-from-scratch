@@ -10,6 +10,7 @@
  * Marking read and deleting go through /api/admin/contact (session-gated
  * PATCH/DELETE); the list itself is the same GET the API has always had.
  */
+import { istDateTime, istDate } from '@/lib/ist-time';
 import { useEffect, useState } from 'react';
 import { adminFetch, writeAdmin, AdminWriteError } from '@/lib/admin-auth-context';
 
@@ -130,7 +131,7 @@ export default function AdminMessages() {
                     </span>
                   </button>
                   <span className="text-xs text-gray-400">
-                    {m.created_at ? new Date(m.created_at).toLocaleString() : ''}
+                    {istDateTime(m.created_at, '')}
                   </span>
                   <a
                    href={`mailto:${m.email}?subject=Re: your message to Alaya Insider`}

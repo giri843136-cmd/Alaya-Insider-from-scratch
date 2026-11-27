@@ -1,5 +1,6 @@
 'use client';
 
+import { istDateTime } from '@/lib/ist-time';
 import { useCallback, useEffect, useState } from 'react';
 import { adminFetch, writeAdmin, AdminWriteError } from '@/lib/admin-auth-context';
 import { useToast } from '@/components/admin/ToastProvider';
@@ -90,7 +91,7 @@ const VERIFICATION_LABELS = ['Clothing / fashion item', 'Handbag', 'Watch'];
 
 function fmtTime(iso: string | null): string {
   if (!iso) return '—';
-  try { return new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }); } catch { return iso; }
+  return istDateTime(iso, iso || '—');
 }
 
 function friendlyVerdict(t: TestResult | null): { tone: 'ok' | 'warn' | 'err'; text: string } {

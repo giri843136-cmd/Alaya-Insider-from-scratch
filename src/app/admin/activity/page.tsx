@@ -1,4 +1,5 @@
 'use client';
+import { istDateTime, istDate } from '@/lib/ist-time';
 import { adminFetch } from '@/lib/admin-auth-context';
 import { useState, useEffect } from 'react';
 
@@ -31,7 +32,7 @@ export default function AdminActivity() {
                 <td className="p-3 text-gray-700">{l.username || 'System'}</td>
                 <td className="p-3"><span className="text-xs px-2 py-0.5 bg-gray-100 text-gray-600 rounded">{l.action}</span></td>
                 <td className="p-3 text-gray-500 hidden sm:table-cell text-xs">{l.details}</td>
-                <td className="p-3 text-gray-400 text-xs hidden md:table-cell">{new Date(l.created_at).toLocaleString()}</td>
+                <td className="p-3 text-gray-400 text-xs hidden md:table-cell">{istDateTime(l.created_at)}</td>
               </tr>
             ))}
           </tbody>
