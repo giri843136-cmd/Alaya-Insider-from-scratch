@@ -370,7 +370,20 @@ export default function SearchSuggest({
         autoCapitalize="none"
         autoCorrect="off"
         spellCheck={false}
-        className="h-10 w-full min-w-0 bg-white px-3 text-[13.5px] text-[#0f1111] outline-none placeholder:text-[#6b6b6b]"
+        // ── WHY `focus-visible:outline-none` AND NOT JUST `outline-none` ──────
+        // globals.css has `*:focus-visible { outline: 2px solid var(--accent) }`
+        // and --accent is #2d2b3d, i.e. black. A text input matches
+        // :focus-visible even on a MOUSE click (browser heuristic), and that rule
+        // is emitted AFTER @tailwind utilities, so `.outline-none` — same
+        // specificity, earlier in the cascade — lost, and clicking the box drew a
+        // black rectangle around it (owner, 2026-11-27).
+        //
+        // The needed specificity comes from the pseudo-class in the utility name
+        // (0,2,0 against the rule's 0,1,0). Nothing is removed globally: the
+        // header's own `focus-within:ring-2 ring-forest/60` still draws a visible
+        // forest ring around the whole search pill for keyboard and mouse, so
+        // keyboard users keep a clear indicator — in brand colour, not black.
+        className="h-10 w-full min-w-0 bg-white px-3 text-[13.5px] text-[#0f1111] outline-none focus-visible:outline-none placeholder:text-[#6b6b6b]"
         role="combobox"
         aria-expanded={open}
         aria-controls={listId}
