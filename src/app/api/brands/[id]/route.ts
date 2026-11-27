@@ -4,7 +4,7 @@ import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
 import slugify from 'slugify';
 import { invalidateSearchIndex } from '@/lib/search-index';
-import { revalidateCatalogue } from '@/lib/revalidate';
+import { invalidateContent } from '@/lib/revalidate';
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   ensureDbReady();
@@ -63,7 +63,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 
     // 2026-11-26: the autocomplete snapshot must not outlive a catalogue write.
     invalidateSearchIndex();
-    revalidateCatalogue();
+    invalidateContent('brand');
     return NextResponse.json({ success: true });
   } catch (e: any) {
     console.error('Brand update error:', e);
