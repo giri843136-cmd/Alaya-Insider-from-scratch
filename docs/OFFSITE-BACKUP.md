@@ -11,7 +11,7 @@ Supabase Storage bucket.
 |---|---|
 | Project | `Alayainsider` (`lkxsekhetjlmwqkkuiyt`), ap-south-1 (Mumbai) |
 | Bucket | `alaya-backups` — **private**, created for this purpose |
-| Layout | `db/<YYYY-MM-DD>/catalogue.db.gz.part-NN`, `…/catalogue-seed.json`, `…/manifest.json` |
+| Layout | `db/<YYYY-MM-DD>T<HHMMSS>-<random>/catalogue.db.gz.part-NN`, `…/catalogue-seed.json`, `…/manifest.json` (legacy `db/<YYYY-MM-DD>/…` folders remain readable) |
 | Retention | 14 days, pruned by the app |
 | Schedule | restore-verification starts immediately after database initialization; a backup upload runs on boot if verification is missing/failed or the last good upload is > 24 h old, then daily |
 
@@ -41,7 +41,7 @@ Log in to the admin panel in the browser, then:
 fetch('/api/admin/backup', { method: 'POST' }).then(r => r.json()).then(console.log)
 ```
 
-`{ ok: true, parts: 1, bytes: …, products: …, manifest: 'db/2026-11-27/manifest.json' }`.
+`{ ok: true, parts: 1, bytes: …, products: …, manifest: 'db/2026-11-27T182445-a1b2c3d4/manifest.json' }`.
 
 ## How it takes the copy
 
@@ -59,18 +59,18 @@ fetch('/api/admin/backup', { method: 'POST' }).then(r => r.json()).then(console.
 Set `URL` and `KEY` in your shell (the same two values), then for a given day:
 
 ```bash
-DAY=2026-11-27
+BACKUP=db/2026-11-27T182445-a1b2c3d4
 mkdir -p restore && cd restore
 
 # every part, in order
 for i in 01 02 03; do
   curl -fsSL -H "Authorization: Bearer $KEY" \
-    "$URL/storage/v1/object/alaya-backups/db/$DAY/catalogue.db.gz.part-$i" \
+    "$URL/storage/v1/object/alaya-backups/$BACKUP/catalogue.db.gz.part-$i" \
     -o "part-$i" || break
 done
 
 curl -fsSL -H "Authorization: Bearer $KEY" \
-  "$URL/storage/v1/object/alaya-backups/db/$DAY/manifest.json" -o manifest.json
+  "$URL/storage/v1/object/alaya-backups/$BACKUP/manifest.json" -o manifest.json
 
 # verify before trusting
 sha256sum part-*        # compare with manifest.json → parts[].sha256
