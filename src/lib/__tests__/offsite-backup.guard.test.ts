@@ -214,6 +214,26 @@ describe('off-site backup', () => {
     expect(createBackup).not.toHaveBeenCalled();
   });
 
+  it('starts the restore-verification pass immediately when the app boots', async () => {
+    process.env.SUPABASE_URL = 'https://example.supabase.co';
+    process.env.SUPABASE_SERVICE_KEY = 'test-key-not-real';
+    const verifyLatestBackup = jest.fn().mockResolvedValue({ ok: true });
+    jest.resetModules();
+    jest.doMock('./backup-verify', () => ({
+      verificationStatus: () => ({ verified: false }),
+      verifyLatestBackup,
+    }));
+
+    const { startOffsiteBackupSchedule, stopOffsiteBackupSchedule } = await import('@/lib/offsite-backup');
+    startOffsiteBackupSchedule();
+    // Allow the dynamic verifier import and its first async continuation to run.
+    await new Promise<void>((resolve) => setImmediate(resolve));
+
+    expect(verifyLatestBackup).toHaveBeenCalledTimes(1);
+    stopOffsiteBackupSchedule();
+    jest.dontMock('./backup-verify');
+  });
+
   it('is scheduled from the boot path, with no button required', () => {
     const init = fs.readFileSync('src/lib/init.ts', 'utf8');
     expect(init).toContain('startOffsiteBackupSchedule()');
