@@ -310,4 +310,21 @@ describe('pre-deployment safety review', () => {
       process.chdir(cwd);
     }
   });
+
+  it('10 · a host that has deployed before but has NO database is a loss, not a first boot', () => {
+    const root = mk();
+    const h = hbuilds(root);
+    // Evidence of a previous deployment, and not a single database to adopt.
+    fs.mkdirSync(path.join(h.base, 'last-source'), { recursive: true });
+    fs.writeFileSync(path.join(h.base, 'last-source', 'package.json'), '{"name":"alaya"}');
+    process.env.ALAYA_DATA_DIR = path.join(root, 'persist');
+
+    const { resolveDbLocation } = loadDbPath();
+    const loc = resolveDbLocation(h.nodejs);
+
+    expect(loc.recovery).toBe('failed');
+    expect(loc.reason).toMatch(/deployed before/);
+    expect(loc.reason).toMatch(/refusing to seed a fresh catalogue/);
+    expect(fs.existsSync(path.join(root, 'persist', 'alaya.db'))).toBe(false);
+  });
 });

@@ -194,6 +194,35 @@ export function listPreviousDatabases(cwd: string = process.cwd()): { file: stri
 }
 
 /**
+ * Has this host deployed before?
+ *
+ * This is the difference between "a brand-new deployment with nothing to lose"
+ * and "the previous build — and possibly its database — is already gone". The
+ * host keeps `hbuilds/last-source` and a `versions/` directory from the moment a
+ * first deploy lands, so their presence is proof that a catalogue has existed
+ * here. Without this check, a host that has deployed before but whose database
+ * cannot be found would look exactly like a first boot and would be seeded —
+ * the silent loss the owner forbade.
+ */
+export function deploymentHistory(cwd: string = process.cwd()): { seen: boolean; evidence: string[] } {
+  const at = cwd.indexOf(MARKER);
+  if (at === -1) return { seen: false, evidence: [] };
+  const hbuilds = cwd.slice(0, at + MARKER.length - 1);
+  const evidence: string[] = [];
+
+  if (fs.existsSync(path.join(hbuilds, 'last-source'))) evidence.push('hbuilds/last-source');
+  try {
+    const versions = fs.readdirSync(path.join(hbuilds, 'versions')).filter((e) => e !== 'current');
+    if (versions.length) evidence.push(`hbuilds/versions (${versions.length})`);
+  } catch {
+    /* none */
+  }
+  if (fs.existsSync(path.join(hbuilds, 'config'))) evidence.push('hbuilds/config');
+
+  return { seen: evidence.length > 0, evidence };
+}
+
+/**
  * The policy. Returns 'failed' when a database exists and none can be adopted —
  * the caller must then refuse to open a database at all.
  */
@@ -221,6 +250,21 @@ export function adoptPreviousDatabase(target: string, cwd: string = process.cwd(
   const preserved = sources.map((s) => s.file);
 
   if (sources.length === 0) {
+    const history = deploymentHistory(cwd);
+    if (history.seen) {
+      // Deployed before, and no database anywhere: that is a lost catalogue, not
+      // a first boot. Refuse, so seeding cannot manufacture a false "everything
+      // is fine" site over the top of it.
+      return {
+        status: 'failed',
+        path: null,
+        reason:
+          `this host has deployed before (${history.evidence.join(', ')}) but no database was found anywhere; ` +
+          'refusing to seed a fresh catalogue in place of the missing one',
+        attempts: [],
+        preserved: [],
+      };
+    }
     return {
       status: 'fresh',
       path: target,
