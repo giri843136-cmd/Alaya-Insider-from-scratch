@@ -43,8 +43,9 @@ export const VERIFY_TIMEOUT_MS = 120_000;
 const LEASE_KEY = 'backup_verification_lease';
 const LEASE_MS = 10 * 60 * 1000;
 
-const MANIFEST_RE = /^db\/(\d{4}-\d{2}-\d{2})\/manifest\.json$/;
-const PART_RE = /^db\/(\d{4}-\d{2}-\d{2})\/catalogue\.db\.gz\.part-(\d{2})$/;
+const BACKUP_FOLDER_RE = /^\d{4}-\d{2}-\d{2}(?:T\d{6}-[a-f0-9]{8})?$/;
+const MANIFEST_RE = /^db\/(\d{4}-\d{2}-\d{2}(?:T\d{6}-[a-f0-9]{8})?)\/manifest\.json$/;
+const PART_RE = /^db\/(\d{4}-\d{2}-\d{2}(?:T\d{6}-[a-f0-9]{8})?)\/catalogue\.db\.gz\.part-(\d{2})$/;
 const GENUINE_SLUG = 'kenhao-67w-3-port-car-charger-dual-usb-c-and-usb-a';
 
 export interface BackupManifest {
@@ -102,10 +103,10 @@ export function validateManifest(raw: unknown): { ok: true; manifest: BackupMani
   for (const part of m.parts) {
     const match = typeof part?.name === 'string' ? PART_RE.exec(part.name) : null;
     if (!match) return { ok: false, reason: 'part name is not a backup part path' };
-    const [, day, index] = match;
+    const [, folder, index] = match;
     const n = Number(index);
-    if (prefix === null) prefix = `db/${day}`;
-    if (`db/${day}` !== prefix) return { ok: false, reason: 'parts come from different backups' };
+    if (prefix === null) prefix = `db/${folder}`;
+    if (`db/${folder}` !== prefix) return { ok: false, reason: 'parts come from different backups' };
     if (n !== ++sequence) return { ok: false, reason: 'parts are not a gap-free sequence' };
     if (!Number.isFinite(part.bytes) || part.bytes <= 0 || part.bytes > MAX_PART_BYTES) {
       return { ok: false, reason: 'part size out of bounds' };
@@ -144,15 +145,17 @@ async function latestManifestName(
   });
   if (!response.ok) throw new Error(`listing failed (${response.status})`);
   const entries = (await response.json()) as { name?: string }[];
-  const days = entries
+  const folders = entries
     .map((e) => (typeof e?.name === 'string' ? e.name.replace(/\/$/, '') : ''))
-    .filter((n) => /^\d{4}-\d{2}-\d{2}$/.test(n))
+    .filter((name) => BACKUP_FOLDER_RE.test(name))
     .sort()
     .reverse();
-  if (!days.length) throw new Error('no dated backup folder exists');
-  // Walk back until a day actually has a manifest.
-  for (const day of days.slice(0, 14)) {
-    const name = `db/${day}/manifest.json`;
+  if (!folders.length) throw new Error('no dated backup folder exists');
+  // New runs have immutable timestamped folders; legacy daily folders remain
+  // readable. Sort newest-first and stop at the first complete manifest.
+  for (const folder of folders.slice(0, 100)) {
+    const name = `db/${folder}/manifest.json`;
+    if (!MANIFEST_RE.test(name)) continue;
     const head = await fetchImpl(`${url}/storage/v1/object/${bucket}/${name}`, { method: 'HEAD', headers, signal });
     if (head.ok) return name;
   }
