@@ -27,7 +27,13 @@ export async function GET() {
   const totalArticles = (db.prepare("SELECT COUNT(*) as cnt FROM articles WHERE deleted_at IS NULL").get() as any).cnt;
   const publishedArticles = (db.prepare("SELECT COUNT(*) as cnt FROM articles WHERE status = 'published' AND deleted_at IS NULL").get() as any).cnt;
   const totalClicks = (db.prepare("SELECT COUNT(*) as cnt FROM affiliate_clicks").get() as any).cnt;
-  const clicksToday = (db.prepare("SELECT COUNT(*) as cnt FROM affiliate_clicks WHERE date(clicked_at) = date('now')").get() as any).cnt;
+  // IST DAYS, NOT UTC DAYS (owner, 2026-11-27: "time is showing wrong. it should
+  // show only in indian standard time"). A day boundary at 05:30 IST meant work
+  // done in the morning was counted as yesterday, and the "today" figure reset at
+  // 5:30 am. +5:30 is applied in SQL so the grouping is Indian time, not the
+  // server's or the reader's.
+  const IST_OFFSET = "'+5 hours', '+30 minutes'";
+  const clicksToday = (db.prepare(`SELECT COUNT(*) as cnt FROM affiliate_clicks WHERE date(clicked_at, ${IST_OFFSET}) = date('now', ${IST_OFFSET})`).get() as any).cnt;
   const clicksWeek = (db.prepare("SELECT COUNT(*) as cnt FROM affiliate_clicks WHERE clicked_at >= datetime('now', '-7 days')").get() as any).cnt;
   const clicksMonth = (db.prepare("SELECT COUNT(*) as cnt FROM affiliate_clicks WHERE clicked_at >= datetime('now', '-30 days')").get() as any).cnt;
   const subscribers = (db.prepare("SELECT COUNT(*) as cnt FROM newsletter_subscribers WHERE is_active = 1").get() as any).cnt;
@@ -44,11 +50,11 @@ export async function GET() {
 
   const recentActivity = db.prepare(`SELECT al.*, u.username FROM activity_logs al LEFT JOIN users u ON al.user_id = u.id ORDER BY al.created_at DESC LIMIT 10`).all();
 
-  const clicksByDay = db.prepare(`SELECT date(clicked_at) as date, COUNT(*) as clicks,
+  const clicksByDay = db.prepare(`SELECT date(clicked_at, ${IST_OFFSET}) as date, COUNT(*) as clicks,
     SUM(CASE WHEN destination_type = 'global' THEN 1 ELSE 0 END) as global_clicks,
     SUM(CASE WHEN destination_type = 'india' THEN 1 ELSE 0 END) as india_clicks
     FROM affiliate_clicks WHERE clicked_at >= datetime('now', '-30 days')
-    GROUP BY date(clicked_at) ORDER BY date ASC`).all();
+    GROUP BY date(clicked_at, ${IST_OFFSET}) ORDER BY date ASC`).all();
 
   const topSearches = db.prepare(`SELECT query, COUNT(*) as count FROM search_logs
     WHERE created_at >= datetime('now', '-30 days') GROUP BY query ORDER BY count DESC LIMIT 10`).all();
@@ -70,7 +76,13 @@ export async function GET() {
   const bySourcePage = db.prepare(`SELECT source_page, COUNT(*) as clicks FROM affiliate_clicks
     WHERE clicked_at >= datetime('now', '-30 days')
     GROUP BY source_page ORDER BY clicks DESC LIMIT 10`).all();
+  // Kept under its original name for the pinned earnings contract (the shape of
+  // this payload is guarded), still in UTC…
   const byHourUtc = db.prepare(`SELECT CAST(strftime('%H', clicked_at) AS INTEGER) as hour, COUNT(*) as clicks
+    FROM affiliate_clicks WHERE clicked_at >= datetime('now', '-30 days')
+    GROUP BY hour ORDER BY hour`).all();
+  // …and the same picture in IST, which is what the panel displays now.
+  const byHourIst = db.prepare(`SELECT CAST(strftime('%H', clicked_at, ${IST_OFFSET}) AS INTEGER) as hour, COUNT(*) as clicks
     FROM affiliate_clicks WHERE clicked_at >= datetime('now', '-30 days')
     GROUP BY hour ORDER BY hour`).all();
   const byStore = db.prepare(`SELECT store, COUNT(*) as clicks FROM amazon_clicks
@@ -83,6 +95,6 @@ export async function GET() {
   return NextResponse.json({
     stats: { totalProducts, activeProducts, totalArticles, publishedArticles, totalClicks, clicksToday, clicksWeek, clicksMonth, subscribers, globalClicks, indiaClicks },
     topProducts, topCategories, recentActivity, clicksByDay, topSearches,
-    earning: { topProducts30d, bySourcePage, byHourUtc, byStore, byDevice },
+    earning: { topProducts30d, bySourcePage, byHourUtc, byHourIst, byStore, byDevice },
   });
 }

@@ -1,4 +1,5 @@
 'use client';
+import { istDateTime, istDate } from '@/lib/ist-time';
 import { adminFetch } from '@/lib/admin-auth-context';
 
 import { useState, useEffect } from 'react';
@@ -92,7 +93,7 @@ export default function AdminDashboard() {
               {data.recentActivity.slice(0, 5).map((a: any, i: number) => (
                 <div key={i} className="text-sm">
                   <p className="text-gray-700">{a.details || `${a.action} ${a.entity_type}`}</p>
-                  <p className="text-xs text-gray-400">{a.username} · {new Date(a.created_at).toLocaleString()}</p>
+                  <p className="text-xs text-gray-400">{a.username} · {istDateTime(a.created_at)}</p>
                 </div>
               ))}
             </div>

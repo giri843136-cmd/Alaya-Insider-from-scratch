@@ -1,4 +1,5 @@
 'use client';
+import { istDateTime, istDate } from '@/lib/ist-time';
 import { adminFetch, writeAdmin, AdminWriteError } from '@/lib/admin-auth-context';
 import { useToast } from '@/components/admin/ToastProvider';
 import { useState, useEffect } from 'react';
@@ -102,7 +103,7 @@ export default function AdminUsers() {
                 <td className="p-3 hidden md:table-cell">
                   <span className="text-xs px-2 py-0.5 bg-gray-100 text-gray-600 rounded-full">{u.role_name}</span>
                 </td>
-                <td className="p-3 text-gray-400 text-xs hidden lg:table-cell">{u.last_login ? new Date(u.last_login).toLocaleString() : 'Never'}</td>
+                <td className="p-3 text-gray-400 text-xs hidden lg:table-cell">{u.last_login ? istDateTime(u.last_login) : 'Never'}</td>
                 <td className="p-3">
                   {u.id !== users[0]?.id && (
                     <button onClick={() => handleDelete(u.id)} className="text-red-500 hover:text-red-700 text-xs">Delete</button>

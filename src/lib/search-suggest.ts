@@ -294,7 +294,22 @@ export function buildSuggestions(
   }
 
   const ranked = dedupe(candidates).sort((a, b) => b.score - a.score || a.label.localeCompare(b.label));
-  const top = ranked.slice(0, limit);
+  // ── MIXED, LIKE A STOREFRONT (owner, 2026-11-27) ─────────────────────────
+  //
+  // "if user press B on search it should give some suggestions like beauty and
+  // catagery name or sub catagery name … like a amazon but its not working."
+  //
+  // They were right: a bare `slice(0, limit)` on score handed all eight rows to
+  // products — every product whose name starts with "b" scores 86, a department
+  // scores 78 — so typing "B" showed eight Bang & Olufsen items and never
+  // "Beauty & Personal Care". The ranking was fine; the LIST was the defect. A
+  // single type could monopolise the whole dropdown.
+  //
+  // So the list is now mixed by construction: departments/categories and brands
+  // are guaranteed slots, no type may fill every row, and on a one- or two-letter
+  // query the groups are ordered the way a shopper reads them (department →
+  // category → brand → product) instead of strictly by score.
+  const top = mixSuggestions(ranked, limit, needle.length <= 2);
 
   // ── 10 fuzzy spelling, only when nothing better exists ───────────────────
   let didYouMean: string | null = null;
@@ -339,6 +354,67 @@ function dedupe(rows: Suggestion[]): Suggestion[] {
     out.push(row);
   }
   return out;
+}
+
+/**
+ * GUARANTEED SLOTS PER TYPE, and a storefront reading order on short queries.
+ *
+ * Without this, one product prefix ("b") consumed the entire dropdown and the
+ * department the visitor was actually looking for never appeared.
+ */
+const TYPE_QUOTA: Record<Suggestion['type'], number> = {
+  category: 3,
+  brand: 2,
+  product: 4,
+  collection: 1,
+  article: 1,
+  comparison: 1,
+  phrase: 1,
+  query: 1,
+};
+
+/** How a shopper reads a list: the shelf, then the brand, then the item. */
+const TYPE_ORDER: Record<Suggestion['type'], number> = {
+  category: 0,
+  brand: 1,
+  product: 2,
+  collection: 3,
+  article: 4,
+  comparison: 5,
+  phrase: 6,
+  query: 7,
+};
+
+export function mixSuggestions(ranked: Suggestion[], limit: number, shortQuery: boolean): Suggestion[] {
+  const queue = shortQuery
+    ? [...ranked].sort(
+        (a, b) => TYPE_ORDER[a.type] - TYPE_ORDER[b.type] || b.score - a.score || a.label.localeCompare(b.label),
+      )
+    : ranked;
+
+  const picked: Suggestion[] = [];
+  const counts = new Map<Suggestion['type'], number>();
+  const deferred: Suggestion[] = [];
+
+  for (const row of queue) {
+    const cap = TYPE_QUOTA[row.type] ?? 1;
+    const used = counts.get(row.type) ?? 0;
+    if (picked.length < limit && used < cap) {
+      picked.push(row);
+      counts.set(row.type, used + 1);
+    } else {
+      deferred.push(row);
+    }
+  }
+  // Spare slots go to the best remaining rows, whatever their type.
+  for (const row of deferred) {
+    if (picked.length >= limit) break;
+    picked.push(row);
+  }
+
+  return shortQuery
+    ? picked.sort((a, b) => TYPE_ORDER[a.type] - TYPE_ORDER[b.type] || b.score - a.score || a.label.localeCompare(b.label))
+    : picked.sort((a, b) => b.score - a.score || a.label.localeCompare(b.label));
 }
 
 /** Typo tolerance over the same catalogue, reusing the shared matcher. */

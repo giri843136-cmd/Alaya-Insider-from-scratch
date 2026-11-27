@@ -132,14 +132,14 @@ export default function AdminAnalytics() {
         </div>
 
         <div className="bg-white rounded-lg border border-gray-100 p-5">
-          <h3 className="text-sm font-semibold text-gray-700 mb-4">Clicks by hour (UTC)</h3>
-          {data?.earning?.byHourUtc?.length ? (
+          <h3 className="text-sm font-semibold text-gray-700 mb-4">Clicks by hour (IST)</h3>
+          {(data?.earning?.byHourIst ?? data?.earning?.byHourUtc)?.length ? (
             <div className="space-y-1">
-              {data.earning.byHourUtc.map((r: any, i: number) => (
+              {(data.earning.byHourIst ?? data.earning.byHourUtc).map((r: any, i: number) => (
                 <div key={i} className="flex items-center gap-3 text-sm">
                   <span className="w-16 text-gray-400 text-xs">{String(r.hour).padStart(2, '0')}:00</span>
                   <div className="flex-1 bg-gray-100 rounded-full h-3 overflow-hidden">
-                    <div className="bg-accent h-full rounded-full" style={{ width: `${Math.min(100, (r.clicks / Math.max(...data.earning.byHourUtc.map((x: any) => x.clicks))) * 100)}%` }} />
+                    <div className="bg-accent h-full rounded-full" style={{ width: `${Math.min(100, (r.clicks / Math.max(...(data.earning.byHourIst ?? data.earning.byHourUtc).map((x: any) => x.clicks))) * 100)}%` }} />
                   </div>
                   <span className="text-xs text-gray-500 w-8 text-right">{r.clicks}</span>
                 </div>

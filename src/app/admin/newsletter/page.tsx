@@ -1,4 +1,5 @@
 'use client';
+import { istDateTime, istDate } from '@/lib/ist-time';
 import { adminFetch } from '@/lib/admin-auth-context';
 import { useState, useEffect } from 'react';
 
@@ -51,7 +52,7 @@ export default function AdminNewsletter() {
                 <td className="p-3 text-gray-800">{s.email}</td>
                 <td className="p-3 text-gray-500 hidden sm:table-cell">{s.first_name || '—'}</td>
                 <td className="p-3 text-gray-500 hidden md:table-cell">{s.source}</td>
-                <td className="p-3 text-gray-400 hidden lg:table-cell">{new Date(s.subscribed_at).toLocaleDateString()}</td>
+                <td className="p-3 text-gray-400 hidden lg:table-cell">{istDate(s.subscribed_at)}</td>
                 <td className="p-3">
                   <span className={`text-xs px-2 py-0.5 rounded-full ${s.is_active ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-500'}`}>
                     {s.is_active ? 'Active' : 'Unsubscribed'}
