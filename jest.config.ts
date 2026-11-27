@@ -5,6 +5,8 @@ const config: Config = {
   testEnvironment: 'node',
   roots: ['<rootDir>/src'],
   testMatch: ['**/__tests__/**/*.ts', '**/*.test.ts'],
+  // The persistent-root resolver treats $HOME as a candidate; keep it in a temp dir.
+  setupFiles: ['<rootDir>/testing/jest-home-sandbox.js'],
   moduleNameMapper: {
     // '~/testing/*' is deliberately unmatchable by '^@/(.*)$' (different prefix)
     '^~/testing/(.*)$': '<rootDir>/testing/$1',

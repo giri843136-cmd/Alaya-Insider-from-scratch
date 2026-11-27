@@ -84,6 +84,28 @@ export function offsiteBackupConfig(): OffsiteBackupConfig | null {
   return { url, key, bucket: (process.env.BACKUP_BUCKET || BACKUP_BUCKET_DEFAULT).trim() };
 }
 
+/**
+ * AUTH HEADERS FOR SUPABASE STORAGE — two key generations, two mechanisms.
+ *
+ * Owner incident, 2026-11-27: a newly generated Supabase secret key is an API
+ * key (`sb_secret_…`), not a JWT. Sending it as `Authorization: Bearer` hands
+ * the gateway a token it cannot parse, and the upload is refused. Supabase wants
+ * new-format keys in the `apikey` header.
+ *
+ * The legacy `service_role` key is a JWT and is accepted both ways, and every
+ * Supabase client sends it in both headers, so the rule is:
+ *
+ *   JWT (`eyJ…`, three dot-separated segments) → apikey + Authorization: Bearer
+ *   anything else (`sb_secret_…`)              → apikey only
+ *
+ * Neither branch ever logs, echoes or returns the key.
+ */
+export function supabaseAuthHeaders(key: string): Record<string, string> {
+  const value = key.trim();
+  const isJwt = /^eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(value);
+  return isJwt ? { apikey: value, Authorization: `Bearer ${value}` } : { apikey: value };
+}
+
 export function offsiteBackupConfigured(): boolean {
   return offsiteBackupConfig() !== null;
 }
@@ -192,7 +214,7 @@ export async function runOffsiteBackupNow(): Promise<OffsiteBackupResult> {
         const response = await put(
           `${config.url}/storage/v1/object/${config.bucket}/${name}`,
           {
-            Authorization: `Bearer ${config.key}`,
+            ...supabaseAuthHeaders(config.key),
             'Content-Type': 'application/gzip',
             'x-upsert': 'true',
             'cache-control': 'no-store',
@@ -215,7 +237,7 @@ export async function runOffsiteBackupNow(): Promise<OffsiteBackupResult> {
       const seedUrl = `${config.url}/storage/v1/object/${config.bucket}/${prefix}/catalogue-seed.json`;
       const seedResponse = await put(
         seedUrl,
-        { Authorization: `Bearer ${config.key}`, 'Content-Type': 'application/json', 'x-upsert': 'true' },
+        { ...supabaseAuthHeaders(config.key), 'Content-Type': 'application/json', 'x-upsert': 'true' },
         seed as unknown as BodyInit,
       );
       if (!seedResponse.ok) {
@@ -245,7 +267,7 @@ export async function runOffsiteBackupNow(): Promise<OffsiteBackupResult> {
     const manifestName = `${prefix}/manifest.json`;
     const manifestResponse = await put(
       `${config.url}/storage/v1/object/${config.bucket}/${manifestName}`,
-      { Authorization: `Bearer ${config.key}`, 'Content-Type': 'application/json', 'x-upsert': 'true' },
+      { ...supabaseAuthHeaders(config.key), 'Content-Type': 'application/json', 'x-upsert': 'true' },
       Buffer.from(JSON.stringify(manifest, null, 2)) as unknown as BodyInit,
     );
     if (!manifestResponse.ok) {
@@ -293,7 +315,7 @@ export async function pruneOldBackups(config: OffsiteBackupConfig, now = Date.no
   try {
     const listResponse = await fetch(`${config.url}/storage/v1/object/list/${config.bucket}`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${config.key}`, 'Content-Type': 'application/json' },
+      headers: { ...supabaseAuthHeaders(config.key), 'Content-Type': 'application/json' },
       body: JSON.stringify({ prefix: 'db/', limit: 1000, sortBy: { column: 'name', order: 'asc' } }),
     });
     if (!listResponse.ok) return 0;
@@ -309,7 +331,7 @@ export async function pruneOldBackups(config: OffsiteBackupConfig, now = Date.no
     for (const prefix of stale) {
       const deleteResponse = await fetch(`${config.url}/storage/v1/object/${config.bucket}`, {
         method: 'DELETE',
-        headers: { Authorization: `Bearer ${config.key}`, 'Content-Type': 'application/json' },
+        headers: { ...supabaseAuthHeaders(config.key), 'Content-Type': 'application/json' },
         body: JSON.stringify({ prefixes: [prefix] }),
       });
       if (deleteResponse.ok) removed += 1;

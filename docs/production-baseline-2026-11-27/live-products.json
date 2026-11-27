@@ -1,0 +1,39 @@
+{
+  "capturedAt": "2026-11-27T13:24:00.000Z",
+  "capturedVia": "https://alayainsider.com/api/products?limit=200 (public API, read-only)",
+  "servedSha": "2642d48d098f2ccee71ec9ca3a43272e80476a68",
+  "productCount": 21,
+  "genuineProduct": {
+    "slug": "kenhao-67w-3-port-car-charger-dual-usb-c-and-usb-a",
+    "name": "KENHAO 67W 3-Port Car Charger (Dual USB-C & USB-A)",
+    "brand": "KENHAO",
+    "category": "GPS & Roadside Electronics",
+    "publishedAt": "2026-11-26T12:28:20.245Z",
+    "primaryImage": "/images/products/kenhao-67w-3-port-car-charger/kenhao-67w-car-charger-angle.jpg",
+    "note": "The only row with full owner-authored copy (short_description / seo_title / image_alt). It must survive every step of this recovery."
+  },
+  "slugs": [
+    "kenhao-67w-3-port-car-charger-dual-usb-c-and-usb-a",
+    "bang-olufsen-beoplay-h95",
+    "aesop-resurrection-hand-wash",
+    "away-carry-on",
+    "le-creuset-skillet",
+    "away-everywhere-bag",
+    "aesop-geranium-body-cleanser",
+    "away-toiletry-bag",
+    "bang-olufsen-beosound-a1",
+    "muji-ultrasonic-humidifier",
+    "bang-olufsen-beoplay-ex",
+    "muji-cotton-bed-sheets",
+    "le-creuset-salt-pepper-mills",
+    "muji-led-desk-lamp",
+    "muji-aroma-diffuser",
+    "aesop-reverence-hand-balm",
+    "le-creuset-dutch-oven",
+    "le-creuset-stoneware-mug",
+    "muji-stainless-steel-tumbler",
+    "aesop-parsley-seed-cleanser",
+    "muji-travel-organizer-set"
+  ],
+  "purpose": "Baseline for comparing the production database backup once it is downloaded. The verifier's --live mode reproduces this comparison automatically; this file keeps the baseline on disk so the comparison can still be made after the catalogue changes."
+}

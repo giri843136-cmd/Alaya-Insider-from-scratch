@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build --webpack && node scripts/write-build-marker.mjs",
+    "prebuild": "node scripts/predeploy-backup.mjs",
     "start": "next start",
     "lint": "eslint .",
     "test": "jest",

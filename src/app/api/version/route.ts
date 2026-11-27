@@ -256,9 +256,31 @@ export async function GET(request: Request) {
       // One sentence, not a code to look up: a zero-product catalogue is the
       // single most confusing state a host can be in, because every page still
       // renders perfectly.
-      warning: products === 0
-        ? 'This server has NO products in its database. Every page renders and nothing appears because the catalogue is empty here — check seed.lastRun below, and see docs/IMPORT-DEPLOY-RUNBOOK.md ("the catalogue that ships with the build").'
-        : null,
+      // ── the two states that silently undo an administrator (2026-11-27) ────
+      // A deleted product that comes back twenty minutes later is not a mystery
+      // once the database's location is on screen: when it sits INSIDE the
+      // deployment, every deploy replaces it, the products table comes up empty,
+      // and the boot loader re-imports the build-time catalogue — including the
+      // rows the owner just deleted. `database.external` was already published,
+      // but a boolean nobody is told to read is not a warning.
+      warnings: [
+        ...(products === 0
+          ? [
+              'This server has NO products in its database. Every page renders and nothing appears because the catalogue is empty here — check seed.lastRun below, and see docs/IMPORT-DEPLOY-RUNBOOK.md ("the catalogue that ships with the build").',
+            ]
+          : []),
+        ...(describeDbLocation().external === false
+          ? [
+              'This database lives INSIDE the deployment directory. A deploy replaces that directory, so it erases everything the admin panel saved — deleted products reappear and new products vanish. Fix: point DATABASE_PATH at a folder next to the deployment (outside the app root), or configure the off-host backup so a fresh boot can restore instead of re-seeding.',
+            ]
+          : []),
+      ],
+      warning:
+        products === 0
+          ? 'This server has NO products in its database. Every page renders and nothing appears because the catalogue is empty here — check seed.lastRun below, and see docs/IMPORT-DEPLOY-RUNBOOK.md ("the catalogue that ships with the build").'
+          : describeDbLocation().external === false
+            ? 'This database lives INSIDE the deployment directory — a deploy erases what the admin panel saved (deleted products return). See warnings below.'
+            : null,
       serverTime: new Date().toISOString(),
     },
     { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate', Pragma: 'no-cache' } },

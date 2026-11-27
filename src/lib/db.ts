@@ -37,6 +37,16 @@ export function getDb(): Database.Database {
   }
   if (!db) {
     const located = resolveDbLocation();
+    if (located.recovery === 'failed') {
+      // FAIL CLOSED. A database exists but could not be adopted or verified, so
+      // opening (and therefore seeding) one would silently replace the owner's
+      // catalogue with build-time seed data. Refuse, and say why.
+      throw new Error(
+        `database recovery failed: ${located.reason || 'the previous database could not be verified'}. ` +
+          'Refusing to initialize a fresh catalogue so no production data is lost. ' +
+          'The original files have been left untouched.',
+      );
+    }
     const dbPath = located.path;
     // Ensure the data directory exists
     const dir = path.dirname(dbPath);

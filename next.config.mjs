@@ -12,28 +12,21 @@
 // `env` values are compiled into the server bundle at build time, so this copy
 // travels with the code. Computed once here, from git when this is a checkout
 // and from the marker when the marker already exists.
-import { execSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { resolveSourceIdentity } from './scripts/lib/source-identity.mjs';
 
-function buildIdentity() {
-  const markerPath = new URL('./.next/build-marker.json', import.meta.url);
-  try {
-    const m = JSON.parse(readFileSync(markerPath, 'utf8'));
-    if (m && typeof m.sha === 'string' && m.sha) {
-      return { sha: m.sha, time: typeof m.builtAt === 'string' ? m.builtAt : new Date().toISOString() };
-    }
-  } catch {
-    /* no marker yet — normal on a first build */
-  }
-  try {
-    const sha = execSync('git rev-parse HEAD', { encoding: 'utf8' }).trim();
-    return { sha, time: new Date().toISOString() };
-  } catch {
+// Identity is resolved by the SAME module the postbuild writer uses, so the two
+// can never disagree: git → verified baked identity → explicit BUILD_SHA → none.
+// A baked identity is re-hashed against this source tree, so a tree edited after
+// the bake compiles NO sha at all rather than a false one (the writer then fails
+// the build, which is the correct direction).
+const identity = (() => {
+  const resolved = resolveSourceIdentity({ cwd: process.cwd() });
+  if (!resolved.sha) {
+    console.warn(`[next.config] build identity unknown: ${resolved.reason}`);
     return { sha: '', time: new Date().toISOString() };
   }
-}
-
-const identity = buildIdentity();
+  return { sha: resolved.sha, time: resolved.committedAt || new Date().toISOString() };
+})();
 
 const nextConfig = {
   env: {

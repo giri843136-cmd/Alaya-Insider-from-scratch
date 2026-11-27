@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ensureDbReady } from '@/lib/init';
 import { getAuthUser } from '@/lib/auth';
-import { listSnapshots } from '@/lib/snapshot-policy';
+import { listSnapshots, resolveSnapshotDir } from '@/lib/snapshot-policy';
 import { runSnapshotUnderPolicy } from '@/lib/snapshot';
 
 export const dynamic = 'force-dynamic';
@@ -33,7 +33,8 @@ export async function GET(req: NextRequest) {
   // same path policy as the writer and flags anything under public/ (or the
   // app root) with exposed: true — a backup in a web-served path must be
   // LOUD in this response, never merely unlisted.
-  const { check, snapshots } = listSnapshots(process.env.SNAPSHOT_DIR, process.cwd(), {
+  const resolved = resolveSnapshotDir(process.env.SNAPSHOT_DIR);
+  const { check, snapshots } = listSnapshots(resolved.dir ?? undefined, process.cwd(), {
     nameRe: NAME_RE,
   });
   const exposedCount = snapshots.filter((s) => s.exposed).length;
@@ -41,6 +42,9 @@ export async function GET(req: NextRequest) {
   return NextResponse.json(
     {
       configured: check.ok,
+      // 'env' or 'persistent-root': an answer that was configured by hand, or one
+      // the application bootstrapped for itself. Never a silent guess.
+      source: resolved.source,
       reason: check.code,
       message: check.message,
       envVarNames: ['SNAPSHOT_DIR', 'SNAPSHOT_KEEP'],
@@ -58,9 +62,10 @@ export async function POST(req: NextRequest) {
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   ensureDbReady();
 
+  const resolved = resolveSnapshotDir(process.env.SNAPSHOT_DIR);
   const result = await runSnapshotUnderPolicy(
     {
-      SNAPSHOT_DIR: process.env.SNAPSHOT_DIR,
+      SNAPSHOT_DIR: resolved.dir ?? undefined,
       SNAPSHOT_KEEP: process.env.SNAPSHOT_KEEP,
       DATABASE_PATH: process.env.DATABASE_PATH,
     },

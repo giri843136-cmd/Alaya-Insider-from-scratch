@@ -34,7 +34,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
     const { id } = await params;
     const db = getDb();
 
-    const row = db.prepare('SELECT id, name, status, deleted_at FROM products WHERE id = ?').get(id) as any;
+    const row = db.prepare('SELECT id, name, slug, status, deleted_at FROM products WHERE id = ?').get(id) as any;
     if (!row) return NextResponse.json({ error: 'Product not found' }, { status: 404 });
     if (!row.deleted_at) {
       return NextResponse.json(
@@ -54,6 +54,15 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
 
     db.prepare('INSERT INTO activity_logs (id, user_id, action, entity_type, entity_id, details) VALUES (?, ?, ?, ?, ?, ?)')
       .run(uuid(), user.id, 'restored', 'product', id, `Product "${row.name}" restored from archived-deleted state`);
+
+    // An explicit restore overrides the administrator's own delete, so the
+    // deletion tombstone goes with it — otherwise a rebuilt database would keep
+    // suppressing a product they deliberately brought back.
+    try {
+      db.prepare('DELETE FROM product_deletions WHERE slug = ?').run(row.slug);
+    } catch {
+      /* older schema on a live host */
+    }
 
     invalidateSearchIndex();
     invalidateContent('product');

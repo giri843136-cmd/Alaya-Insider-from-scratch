@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ensureDbReady } from '@/lib/init';
+import { resolveSnapshotDir } from '@/lib/snapshot-policy';
 import { runSnapshotUnderPolicy } from '@/lib/snapshot';
 
 export const dynamic = 'force-dynamic';
@@ -26,9 +27,10 @@ export async function POST(req: NextRequest) {
   }
 
   ensureDbReady();
+  const resolved = resolveSnapshotDir(process.env.SNAPSHOT_DIR);
   const result = await runSnapshotUnderPolicy(
     {
-      SNAPSHOT_DIR: process.env.SNAPSHOT_DIR,
+      SNAPSHOT_DIR: resolved.dir ?? undefined,
       SNAPSHOT_KEEP: process.env.SNAPSHOT_KEEP,
       DATABASE_PATH: process.env.DATABASE_PATH,
     },

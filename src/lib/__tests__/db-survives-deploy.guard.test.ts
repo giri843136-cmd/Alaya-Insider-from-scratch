@@ -70,7 +70,10 @@ describe('database location survives a deployment', () => {
     try {
       // An existing database inside the deploy, as the owner's host has today.
       const localDb = path.join(site, 'data', 'alaya.db');
-      fs.writeFileSync(localDb, 'pretend-this-is-a-database');
+      const Database = require('better-sqlite3');
+      const seeded = new Database(localDb);
+      seeded.exec("CREATE TABLE products (id TEXT PRIMARY KEY, slug TEXT); INSERT INTO products VALUES ('p1','kenhao-67w-3-port-car-charger-dual-usb-c-and-usb-a')");
+      seeded.close();
 
       delete process.env.DATABASE_PATH;
       process.chdir(site);
@@ -82,8 +85,15 @@ describe('database location survives a deployment', () => {
       expect(loc.external).toBe(true);
       expect(loc.migrated).toBe(true);
       expect(loc.path).toBe(path.join(root, 'alaya-data', 'alaya.db'));
-      // The data travelled with it, and the original was left alone.
-      expect(fs.readFileSync(loc.path, 'utf8')).toBe('pretend-this-is-a-database');
+      // The data travelled with it, verified, and the original was left alone.
+      expect(loc.recovery).toBe('ok');
+      const moved = new Database(loc.path, { readonly: true });
+      expect(moved.prepare('SELECT slug FROM products').get().slug).toBe(
+        'kenhao-67w-3-port-car-charger-dual-usb-c-and-usb-a',
+      );
+      expect(moved.pragma('integrity_check', { simple: true })).toBe('ok');
+      moved.close();
+      expect(loc.counts?.products).toBe(1);
       expect(fs.existsSync(localDb)).toBe(true);
     } finally {
       cleanup();

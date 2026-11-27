@@ -71,3 +71,6 @@ alaya-deploy.tar.gz
 Alaya-Insider-from-scratch-*.zip
 *.bak
 *.expected
+
+# deploy identity baked at archive time (generated, never committed)
+.build-identity.json

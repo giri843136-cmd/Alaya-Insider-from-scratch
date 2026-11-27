@@ -274,10 +274,21 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     const { id } = await params;
     const db = getDb();
 
-    const product = db.prepare('SELECT name FROM products WHERE id = ? AND deleted_at IS NULL').get(id) as any;
+    const product = db.prepare('SELECT name, slug FROM products WHERE id = ? AND deleted_at IS NULL').get(id) as any;
     if (!product) return NextResponse.json({ error: 'Product not found' }, { status: 404 });
 
     db.prepare("UPDATE products SET deleted_at = datetime('now'), status = 'archived' WHERE id = ?").run(id);
+    // The deletion must outlive the row it applies to. A soft delete leaves the
+    // slug in the shipped catalogue, so without this tombstone a rebuilt
+    // database re-imports the product and the owner sees it come back
+    // (2026-11-27 incident). Cleared by restore, or by an explicit re-create.
+    try {
+      db.prepare(
+        "INSERT INTO product_deletions (slug, deleted_at, deleted_by) VALUES (?, datetime('now'), ?) ON CONFLICT(slug) DO UPDATE SET deleted_at = datetime('now'), deleted_by = excluded.deleted_by",
+      ).run(product.slug, user.id);
+    } catch {
+      /* older schema: the row is still deleted, only the out-of-database guard is missing */
+    }
 
     db.prepare('INSERT INTO activity_logs (id, user_id, action, entity_type, entity_id, details) VALUES (?, ?, ?, ?, ?, ?)')
       .run(uuid(), user.id, 'deleted', 'product', id, `Product "${product.name}" archived`);

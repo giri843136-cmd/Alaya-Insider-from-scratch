@@ -1,6 +1,9 @@
 import fs from 'fs';
 import path from 'path';
 
+import { adoptPreviousDatabase, consistentCopy } from './db-adopt';
+import { ensureBootstrap, insideDeploymentTree, resolvePersistRoot } from './persist-root';
+
 /**
  * WHERE THE DATABASE LIVES — and why it must not live inside the deploy.
  *
@@ -49,6 +52,21 @@ export type DbLocation = {
   migrated: boolean;
   /** Why the external location was refused, when it was. */
   reason?: string;
+  /**
+   * What happened to the data this process serves:
+   *   ok      — an existing database was adopted/verified (or already in place)
+   *   fresh   — no database has ever existed here; this is a first boot
+   *   in-place— the real database is being served from inside the deployment
+   *             because no persistent directory is writable (data intact, but
+   *             a deploy can still replace it)
+   *   failed  — a database exists and could NOT be adopted; opening one is
+   *             refused so nothing is silently re-seeded
+   */
+  recovery?: 'ok' | 'fresh' | 'in-place' | 'failed';
+  /** Per-table row counts of the adopted database. Never any path. */
+  counts?: Record<string, number>;
+  /** Candidate sources that were rejected, by file name only. */
+  attempts?: { file: string; error?: string }[];
 };
 
 let cached: DbLocation | null = null;
@@ -78,91 +96,199 @@ function exists(p: string): boolean {
   }
 }
 
+/** Copy the database and its WAL sidecars; a missing sidecar is not fatal. */
+function copyDatabaseSet(from: string, to: string): boolean {
+  try {
+    fs.copyFileSync(from, to);
+  } catch {
+    return false;
+  }
+  for (const suffix of ['-wal', '-shm']) {
+    if (exists(from + suffix)) {
+      try {
+        fs.copyFileSync(from + suffix, to + suffix);
+      } catch {
+        /* a missing sidecar is not fatal */
+      }
+    }
+  }
+  return true;
+}
+
 export function resolveDbLocation(cwd: string = process.cwd()): DbLocation {
   if (cached) return cached;
 
+  const deployment = insideDeploymentTree(cwd);
   const fromEnv = (process.env.DATABASE_PATH || '').trim();
-  if (fromEnv) {
-    const abs = path.resolve(cwd, fromEnv);
-    const external = !abs.startsWith(path.resolve(cwd) + path.sep);
-    cached = { path: abs, source: 'env', external, migrated: false };
-    return cached;
-  }
-
   const localPath = path.resolve(cwd, LOCAL_DB);
-  const externalDir = path.resolve(cwd, '..', EXTERNAL_DIR);
-  const externalPath = path.join(externalDir, 'alaya.db');
 
-  if (exists(externalPath)) {
-    // Already migrated on a previous boot: it wins, always. A stale copy inside
-    // the deploy must never take over just because a deploy recreated it.
-    cached = { path: externalPath, source: 'external', external: true, migrated: false };
+  // ── 1. An explicit DATABASE_PATH OUTSIDE the deployment is used verbatim ────
+  if (fromEnv && !path.resolve(cwd, fromEnv).startsWith(path.resolve(cwd) + path.sep)) {
+    cached = { path: path.resolve(cwd, fromEnv), source: 'env', external: true, migrated: false, recovery: 'ok' };
     return cached;
   }
 
-  const writable = canWriteDir(externalDir);
-  if (!writable) {
+  // A path INSIDE the deployment is the bug this whole file exists for: a deploy
+  // replaces that directory. It is redirected — but only on a host that really
+  // deploys this way, so a test or a checkout keeps its explicit path verbatim.
+  const envInside = fromEnv ? path.resolve(cwd, fromEnv) : null;
+  if (envInside && !deployment) {
+    cached = { path: envInside, source: 'env', external: false, migrated: false, recovery: 'ok' };
+    return cached;
+  }
+
+  const root = resolvePersistRoot({ cwd });
+  const target = root.dir ? path.join(root.dir, 'alaya.db') : null;
+
+  // ── 2. No writable persistent directory ────────────────────────────────────
+  if (!target) {
+    const inPlace = envInside && exists(envInside) ? envInside : exists(localPath) ? localPath : null;
+    if (inPlace) {
+      // The data is intact and is being served; it is simply not protected yet.
+      // Serving it is strictly better than refusing to start, and nothing is lost.
+      let counts: Record<string, number> | undefined;
+      try {
+        counts = verifySafely(inPlace);
+      } catch {
+        counts = undefined;
+      }
+      cached = {
+        path: inPlace,
+        source: envInside && envInside === inPlace ? 'env' : 'deploy-dir',
+        external: false,
+        migrated: false,
+        recovery: 'in-place',
+        counts,
+        reason:
+          'no writable directory outside the deployment was found; the database is served in place and is NOT protected from the next deploy',
+      };
+      return cached;
+    }
+    const sources = listPreviousDatabasesSafely(cwd);
     cached = {
       path: localPath,
       source: 'deploy-dir',
       external: false,
       migrated: false,
-      reason: 'the directory next to the deployment is not writable on this host',
+      recovery: sources.length ? 'failed' : 'fresh',
+      attempts: sources.map((f) => ({ file: path.basename(f), error: 'no writable persistent directory' })),
+      reason: sources.length
+        ? 'a previous database exists but there is nowhere writable to adopt it; refusing to start a fresh catalogue'
+        : 'no writable persistent directory and no previous database; starting from scratch',
     };
     return cached;
   }
 
-  // First boot with the external location available: carry the current
-  // database across so nothing the owner already did is lost.
-  let migrated = false;
-  if (exists(localPath)) {
+  // ── 3. Adopt, verify, publish. Never invent data. ──────────────────────────
+  let adoption = adoptPreviousDatabase(target, cwd);
+
+  // A non-deployment host (checkout, CI, a plain VPS) with a local database and
+  // no hbuilds history: carry it out consistently, exactly as before.
+  if (adoption.status === 'fresh' && !deployment && exists(localPath)) {
     try {
-      fs.copyFileSync(localPath, externalPath);
-      // WAL sidecars must travel with it or the copy can be behind.
-      for (const suffix of ['-wal', '-shm']) {
-        if (exists(localPath + suffix)) {
-          try {
-            fs.copyFileSync(localPath + suffix, externalPath + suffix);
-          } catch {
-            /* a missing sidecar is not fatal */
-          }
-        }
-      }
-      migrated = true;
-    } catch (e: any) {
-      cached = {
-        path: localPath,
-        source: 'deploy-dir',
-        external: false,
-        migrated: false,
-        reason: `could not copy the database out of the deployment (${e?.message || 'unknown error'})`,
+      const copied = consistentCopy(localPath, target);
+      adoption = {
+        status: 'adopted',
+        path: target,
+        from: localPath,
+        reason: 'carried the in-deployment database out to the persistent root',
+        ...copied,
+        attempts: [],
+        preserved: [localPath],
       };
-      return cached;
+    } catch (err) {
+      adoption = {
+        status: 'failed',
+        path: null,
+        reason: 'the in-deployment database could not be copied consistently; refusing to start a fresh catalogue',
+        attempts: [{ file: localPath, ok: false, error: err instanceof Error ? err.message : String(err) }],
+        preserved: [localPath],
+      };
     }
   }
 
-  cached = { path: externalPath, source: 'external', external: true, migrated };
+  if (adoption.status === 'failed') {
+    cached = {
+      path: target,
+      source: 'external',
+      external: true,
+      migrated: false,
+      recovery: 'failed',
+      reason: adoption.reason,
+      attempts: adoption.attempts.map((a) => ({ file: path.basename(a.file), error: a.error })),
+    };
+    return cached;
+  }
+
+  ensureBootstrap(root.dir, { cwd, source: root.source });
+  cached = {
+    path: target,
+    source: 'external',
+    external: true,
+    migrated: adoption.status === 'adopted',
+    recovery: adoption.status === 'fresh' ? 'fresh' : 'ok',
+    counts: adoption.counts,
+    reason: adoption.reason,
+    attempts: adoption.attempts.filter((a) => !a.ok).map((a) => ({ file: path.basename(a.file), error: a.error })),
+  };
   return cached;
+}
+
+/** Counts only — used when the file is served in place. Never throws outward. */
+function verifySafely(file: string): Record<string, number> | undefined {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const { verifyDatabase } = require('./db-adopt');
+  return verifyDatabase(file).counts;
+}
+
+function listPreviousDatabasesSafely(cwd: string): string[] {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const { listPreviousDatabases } = require('./db-adopt');
+  return listPreviousDatabases(cwd).map((s: { file: string }) => s.file);
 }
 
 /**
  * Safe description for /api/version and the panel — booleans only, never a
  * filesystem path (an endpoint reachable without a session must not leak one).
  */
-export function describeDbLocation(): Omit<DbLocation, 'path'> & { backend: string } {
+function describePersistRoot(): { source: string; chosen: boolean } {
+  try {
+    const root = resolvePersistRoot();
+    // Source name only ('env' | 'home' | 'sibling' | 'none'). The directory
+    // itself is never exposed: this endpoint needs no session.
+    return { source: root.source, chosen: Boolean(root.dir) };
+  } catch {
+    return { source: 'none', chosen: false };
+  }
+}
+
+export function describeDbLocation(): Omit<DbLocation, 'path'> & {
+  backend: string;
+  persistRoot: { source: string; chosen: boolean };
+} {
   const backend = (process.env.DB_BACKEND || 'sqlite').toLowerCase();
   if (backend === 'postgres') {
-    return { source: 'env', external: true, migrated: false, backend };
+    return { source: 'env', external: true, migrated: false, backend, persistRoot: { source: 'none', chosen: false } };
   }
   let loc: DbLocation;
   try {
     loc = resolveDbLocation();
   } catch {
-    return { source: 'deploy-dir', external: false, migrated: false, backend, reason: 'could not resolve a location' };
+    return {
+      source: 'deploy-dir',
+      external: false,
+      migrated: false,
+      backend,
+      reason: 'could not resolve a location',
+      persistRoot: { source: 'none', chosen: false },
+    };
   }
   const { path: _omit, ...rest } = loc;
   void _omit;
-  return { ...rest, backend };
+  // Reasons can name directories; the description must not (this endpoint is
+  // reachable without a session and must never leak a filesystem path).
+  const safe = rest.reason ? { ...rest, reason: 'see server logs' } : rest;
+  return { ...safe, persistRoot: describePersistRoot(), backend };
 }
 
 /**
