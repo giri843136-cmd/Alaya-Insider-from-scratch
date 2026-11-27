@@ -6,12 +6,12 @@
  * uploaded, checking every byte, decompressing, restoring into an isolated
  * SQLite file, and running the checks that matter — then recording the answer.
  *
- * FORMAT COMPATIBILITY (deliberately unchanged)
- *   db/<YYYY-MM-DD>/manifest.json                { format:1, created_at, products,
- *                                                   database_bytes, gzip_bytes,
- *                                                   parts:[{name,bytes,sha256}] }
- *   db/<YYYY-MM-DD>/catalogue.db.gz.part-NN      gzip stream, split into parts
- *   db/<YYYY-MM-DD>/catalogue-seed.json          the shipped JSON snapshot
+ * FORMAT COMPATIBILITY
+ *   db/<YYYY-MM-DD>T<HHMMSS>-<random>/manifest.json  new immutable run folder
+ *   db/<YYYY-MM-DD>T<HHMMSS>-<random>/catalogue.db.gz.part-NN
+ *   db/<YYYY-MM-DD>T<HHMMSS>-<random>/catalogue-seed.json
+ *   Legacy db/<YYYY-MM-DD>/... folders remain readable.
+ *   Every manifest remains format 1 with parts:[{name,bytes,sha256}].
  *
  * SAFETY RULES, all enforced here:
  *   • Only the configured private bucket; every object name is validated against
