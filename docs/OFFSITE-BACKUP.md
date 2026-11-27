@@ -13,7 +13,7 @@ Supabase Storage bucket.
 | Bucket | `alaya-backups` — **private**, created for this purpose |
 | Layout | `db/<YYYY-MM-DD>/catalogue.db.gz.part-NN`, `…/catalogue-seed.json`, `…/manifest.json` |
 | Retention | 14 days, pruned by the app |
-| Schedule | once a day from the boot path; runs at boot if the last good copy is > 24 h old |
+| Schedule | restore-verification starts immediately after database initialization; a backup upload runs on boot if verification is missing/failed or the last good upload is > 24 h old, then daily |
 
 ## Turning it on
 
@@ -30,8 +30,8 @@ SUPABASE_SECRET_KEY=<secret key from Supabase → Project Settings → API>
 curl https://alayainsider.com/api/version     →  backup: { configured: true, lastRun: … }
 ```
 
-Nothing else is required: the timer starts on the next boot and the first copy is taken within a
-minute of it.
+Nothing else is required: restore-verification starts immediately after database initialization on
+the next boot. If the existing copy cannot be restored, a fresh copy is uploaded and verified.
 
 ### Prove it now instead of waiting for tomorrow
 
