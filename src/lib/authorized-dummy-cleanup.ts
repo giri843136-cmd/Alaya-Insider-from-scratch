@@ -190,7 +190,12 @@ function tryReconcileCompletedPurge(db: ReturnType<typeof getDb>): boolean {
     counts.collections !== EXPECTED_TABLE_COUNTS.collections
   ) return false;
   const backup = readBackupVerification(db);
-  if (!backup.ok || !backup.manifest) return false;
+  if (
+    !backup.ok ||
+    !backup.manifest ||
+    backup.comparedCounts !== 'ok' ||
+    backup.comparedProducts !== 'ok'
+  ) return false;
   writeState(db, {
     state: 'completed',
     attemptedAt: new Date().toISOString(),
