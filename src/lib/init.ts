@@ -6,12 +6,24 @@ import { populateProductContent } from './populate-product-content';
 import { seedChrome } from './chrome';
 import getDb from './db';
 import { startOffsiteBackupSchedule } from './offsite-backup';
+import fs from 'fs';
+import { resolveDbLocation } from './db-path';
 
 let initialized = false;
 
 export function ensureDbReady() {
   if (initialized) return;
   try {
+    // Did a database already exist before this process opened it? Asked BEFORE
+    // initializeDatabase(), because that call creates the file. The answer is
+    // what stops an empty (or wiped) database from being quietly repopulated
+    // with the build-time catalogue — owner brief 2026-11-27, §8.
+    let dbFileExisted = false;
+    try {
+      dbFileExisted = fs.existsSync(resolveDbLocation().path);
+    } catch {
+      /* unresolvable location: fall through with the conservative answer */
+    }
     initializeDatabase();
     seedRoles();
     seedAdmin();
@@ -27,7 +39,7 @@ export function ensureDbReady() {
     // loads once, only on a production boot whose products table is empty, so
     // the storefront and the autocomplete have products to show. Runs BEFORE
     // seedDemoData, which then sees a catalogue and stands down.
-    seedShippedCatalogue();
+    seedShippedCatalogue(getDb(), { dbFileExisted });
     seedDemoData();
     populateCategoryContent();
     populateProductContent();

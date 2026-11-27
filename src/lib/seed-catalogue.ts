@@ -44,7 +44,7 @@ export const CATALOGUE_SEED_FILE = path.join('data', 'seed', 'catalogue.json');
 
 export type SeedReport = {
   seeded: boolean;
-  reason: 'not-production' | 'marker-set' | 'catalogue-present' | 'no-seed-file' | 'loaded' | 'empty-file';
+  reason: 'not-production' | 'marker-set' | 'catalogue-present' | 'no-seed-file' | 'loaded' | 'empty-file' | 'existing-database';
   counts?: Record<string, number>;
   /**
    * Where the rows came from: `persisted` (the owner's own snapshot, kept
@@ -247,17 +247,36 @@ function idBySlug(db: any, table: string, slug: unknown): string | null {
  * boot: it returns a report and writes nothing once the marker is set or the
  * catalogue has products.
  */
-export function seedShippedCatalogue(db: any = getDb()): SeedReport {
-  const report = seedShippedCatalogueInner(db);
+/**
+ * Options supplied by the boot sequence (`ensureDbReady`).
+ *
+ * `dbFileExisted` answers one question and nothing else: was there already a
+ * database file on disk before this process started? Owner brief 2026-11-27,
+ * §8: "An empty or temporarily unavailable database never triggers uncontrolled
+ * catalogue reimport." A brand-new install has no file and may be seeded; a
+ * database that already exists is somebody's data, and an empty products table
+ * inside it is a decision (or a fault) for a human — never an invitation to
+ * import the build-time catalogue.
+ */
+export type SeedOptions = { dbFileExisted?: boolean };
+
+export function seedShippedCatalogue(db: any = getDb(), options: SeedOptions = {}): SeedReport {
+  const report = seedShippedCatalogueInner(db, options);
   lastReport = report;
   return report;
 }
 
-function seedShippedCatalogueInner(db: any): SeedReport {
+function seedShippedCatalogueInner(db: any, options: SeedOptions = {}): SeedReport {
   if (process.env.NODE_ENV !== 'production' && process.env.SEED_CATALOGUE !== '1') {
     return { seeded: false, reason: 'not-production' };
   }
   if (hasMarker(db)) return { seeded: false, reason: 'marker-set' };
+  // See SeedOptions: the file being there already means this is not a first
+  // install. `SEED_CATALOGUE=1` remains the explicit way to ask for a load in
+  // that state, so an operator decision still beats the rule.
+  if (options.dbFileExisted === true && process.env.SEED_CATALOGUE !== '1') {
+    return { seeded: false, reason: 'existing-database' };
+  }
 
   let existing = 0;
   try {
