@@ -19,7 +19,7 @@
  *   4. a database missing the genuine product FAILS that specific check,
  *   5. the restore test proves the canonical file opens on its own.
  */
-import { execFileSync, spawnSync } from 'child_process';
+import { spawn, spawnSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -99,6 +99,30 @@ function download(dir: string, dbPath: string) {
     if (fs.existsSync(abs)) fs.copyFileSync(abs, path.join(dest, `alaya.db${suffix}`));
   }
   return dest;
+}
+
+/**
+ * The async twin is REQUIRED whenever the test itself serves HTTP. spawnSync
+ * blocks this process's event loop, so an in-process server could never answer
+ * the child — the run would deadlock instead of failing. (Learned the hard way.)
+ */
+function runVerifierAsync(dir: string, extra: string[] = []) {
+  const jsonOut = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'alaya-manifest-')), 'manifest.json');
+  return new Promise<{ code: number; out: string; manifest: any }>((resolve) => {
+    const child = spawn(process.execPath, [VERIFIER, '--dir', dir, '--json', jsonOut, ...extra], { encoding: 'utf8' } as any);
+    let out = '';
+    child.stdout?.on('data', (d) => (out += String(d)));
+    child.stderr?.on('data', (d) => (out += String(d)));
+    child.on('close', (code) => {
+      let manifest: any = null;
+      try {
+        manifest = JSON.parse(fs.readFileSync(jsonOut, 'utf8'));
+      } catch {
+        manifest = null;
+      }
+      resolve({ code: code ?? 1, out, manifest });
+    });
+  });
 }
 
 function runVerifier(dir: string, extra: string[] = []) {
@@ -188,12 +212,15 @@ describe('verify-db-backup', () => {
       fs.rmSync(dir, { recursive: true, force: true });
     });
 
-    // Flip bytes well inside the file — a transport error, as a real download
-    // can suffer. Not the header: this must be caught by integrity_check.
+    // Wipe a whole, page-aligned PAGE in the middle of the file — a transport or
+    // storage error, as a real download can suffer. Not the header: this must be
+    // caught by integrity_check itself, not by the "is this SQLite?" check.
     const target = path.join(dir, 'alaya.db');
     const buf = fs.readFileSync(target);
-    const at = Math.floor(buf.length / 2);
-    for (let i = 0; i < 512 && at + i < buf.length; i++) buf[at + i] = buf[at + i] ^ 0xff;
+    const pageSize = buf.readUInt16BE(16) || 4096;
+    const pages = Math.floor(buf.length / pageSize);
+    const page = Math.max(1, Math.floor(pages / 2)); // never page 0 (the schema root)
+    buf.fill(0, page * pageSize, (page + 1) * pageSize);
     fs.writeFileSync(target, buf);
 
     const { code, out, manifest } = runVerifier(dir);
@@ -217,5 +244,77 @@ describe('verify-db-backup', () => {
     const genuineCheck = manifest.checks.find((c: any) => c.check === 'genuine product present');
     expect(genuineCheck.status).toBe('FAIL');
     expect(genuineCheck.detail).toMatch(/NOT in this database/);
+  });
+
+  /**
+   * A real HTTP server, not a mocked fetch: the verifier is a CHILD PROCESS, so
+   * a mock in this process would never be consulted — and a test that silently
+   * exercises nothing is worse than no test. This serves the two endpoints the
+   * verifier calls.
+   */
+  async function fakeSite(liveSlugs: string[]) {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const http = require('http');
+    const server = http.createServer((req: any, res: any) => {
+      res.setHeader('content-type', 'application/json');
+      if (String(req.url).startsWith('/api/version')) {
+        res.end(JSON.stringify({ sha: 'a'.repeat(40), products: liveSlugs.length, content: { fingerprint: 'fp' } }));
+        return;
+      }
+      if (String(req.url).startsWith('/api/products')) {
+        res.end(JSON.stringify({ products: liveSlugs.map((slug) => ({ slug })), pagination: {} }));
+        return;
+      }
+      res.statusCode = 404;
+      res.end('{}');
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
+    const port = (server.address() as any).port;
+    return { url: `http://127.0.0.1:${port}`, close: () => new Promise<void>((r) => server.close(() => r())) };
+  }
+
+  it('5: --live PASSES when the snapshot matches the running site', async () => {
+    const live = liveDatabase();
+    const dir = download(live.dir, live.dbPath);
+    cleanups.push(() => {
+      live.close();
+      fs.rmSync(live.dir, { recursive: true, force: true });
+      fs.rmSync(dir, { recursive: true, force: true });
+    });
+
+    const site = await fakeSite(['a-live-product', GENUINE]);
+    try {
+      const { code, manifest } = await runVerifierAsync(dir, ['--live', site.url]);
+      const check = manifest.checks.find((c: any) => c.check === 'snapshot agrees with the live site');
+      expect(check.status).toBe('PASS');
+      expect(check.detail).toMatch(/0 live slug\(s\) absent/);
+      expect(manifest.live.liveListed).toBe(2);
+      expect(code).toBe(0);
+    } finally {
+      await site.close();
+    }
+  });
+
+  it('6: --live FAILS on a consistent-but-STALE copy (the dangerous kind)', async () => {
+    const live = liveDatabase();
+    const dir = download(live.dir, live.dbPath);
+    cleanups.push(() => {
+      live.close();
+      fs.rmSync(live.dir, { recursive: true, force: true });
+      fs.rmSync(dir, { recursive: true, force: true });
+    });
+
+    // The site lists a product the snapshot does not have: the copy was taken
+    // before the owner's last save. integrity_check would never catch this.
+    const site = await fakeSite(['a-live-product', GENUINE, 'saved-after-the-backup']);
+    try {
+      const { code, manifest } = await runVerifierAsync(dir, ['--live', site.url]);
+      const check = manifest.checks.find((c: any) => c.check === 'snapshot agrees with the live site');
+      expect(check.status).toBe('FAIL');
+      expect(manifest.live.missingFromSnapshot).toContain('saved-after-the-backup');
+      expect(code).not.toBe(0);
+    } finally {
+      await site.close();
+    }
   });
 });
