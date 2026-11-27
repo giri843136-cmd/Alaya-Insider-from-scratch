@@ -3,6 +3,7 @@ import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
 import { v4 as uuid } from 'uuid';
+import { invalidateContent } from '@/lib/revalidate';
 
 export async function GET(req: NextRequest) {
   ensureDbReady();
@@ -75,7 +76,8 @@ export async function PUT(req: NextRequest) {
   if (data.settings) {
     const stmt = db.prepare('INSERT OR REPLACE INTO hero_settings (key, value) VALUES (?, ?)');
     for (const [k, v] of Object.entries(data.settings)) stmt.run(k, v as string);
-    return NextResponse.json({ success: true });
+    invalidateContent('homepage');
+  return NextResponse.json({ success: true });
   }
 
   // Update slide — P1 MERGE-OVER-EXISTING (owner ruling 2026-09-22).

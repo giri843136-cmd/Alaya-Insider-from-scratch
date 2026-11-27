@@ -3,6 +3,7 @@ import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
 import { v4 as uuid } from 'uuid';
+import { invalidateContent } from '@/lib/revalidate';
 
 export async function GET() {
   ensureDbReady();
@@ -31,5 +32,6 @@ export async function POST(req: NextRequest) {
   db.prepare(`INSERT INTO affiliate_links (id, product_id, slug, destination_url, marketplace, affiliate_network, tracking_id, utm_source, utm_medium, utm_campaign, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
     .run(id, data.product_id||null, data.slug, data.destination_url, data.marketplace||'', data.affiliate_network||'', data.tracking_id||'', data.utm_source||'', data.utm_medium||'', data.utm_campaign||'', data.is_active!==false?1:0);
 
+  invalidateContent('product');
   return NextResponse.json({ id }, { status: 201 });
 }

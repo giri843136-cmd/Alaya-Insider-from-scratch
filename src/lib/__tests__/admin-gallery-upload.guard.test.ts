@@ -53,7 +53,10 @@ describe('admin gallery: several images at once', () => {
 
   it('saves the gallery with the product (the body carries the whole form)', () => {
     expect(src).toMatch(/gallery_images: \[\] as string\[\]/); // present in the form model
-    expect(src).toMatch(/const body = \{ \.\.\.form,/);
+    // The save body still spreads the whole form (it now also carries the
+    // stale-tab token, so match the spread rather than the exact line).
+    expect(src).toMatch(/const body = \{\s*\n\s*\.\.\.form,/);
+    expect(src).toMatch(/expected_updated_at:/);
   });
 
   it('hydrates an existing gallery, accepting both array and JSON-string rows', () => {

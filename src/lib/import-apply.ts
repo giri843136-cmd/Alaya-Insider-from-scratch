@@ -272,6 +272,13 @@ export function insertProduct(db: Database.Database, row: ImportRow, userId: str
       ['us_affiliate_url', usUrl],
       ['seo_title', keep(sup.seo_title, row.seo_title || '', existing.seo_title)],
       ['seo_description', keep(sup.seo_description, row.seo_description || '', existing.seo_description)],
+      // 2026-11-26 parity: everything the panel can set, a file can set.
+      ['gallery_images', keep(sup.gallery_images, JSON.stringify(row.gallery_images || []), existing.gallery_images)],
+      ['thumbnail', keep(sup.thumbnail, row.thumbnail || '', (existing as any).thumbnail ?? '')],
+      ['image_alt', keep(sup.image_alt, row.image_alt || row.name, keep(sup.primary_image, row.name, existing.image_alt))],
+      ['previous_price', keep(sup.previous_price, row.previous_price, (existing as any).previous_price ?? null)],
+      ['canonical_url', keep(sup.canonical_url, row.canonical_url || '', (existing as any).canonical_url ?? '')],
+      ['focus_keyword', keep(sup.focus_keyword, row.focus_keyword || '', (existing as any).focus_keyword ?? '')],
       ['updated_by', userId],
     ];
     // The slug is NEVER changed by an import update — the URL stays stable.
@@ -353,12 +360,14 @@ export function insertProduct(db: Database.Database, row: ImportRow, userId: str
     ['sku', ''],
     // TASK 4: commercial fields default to NULL (never fabricated 0/priceless
     // defaults) — the columns are only populated when the CSV supplies a value.
-    ['current_price', row.current_price], ['previous_price', null],
+    ['current_price', row.current_price], ['previous_price', row.previous_price],
     ['currency', row.currency], ['rating', row.rating], ['review_count', row.review_count],
-    ['primary_image', row.primary_image || ''], ['gallery_images', '[]'], ['thumbnail', ''],
+    ['primary_image', row.primary_image || ''],
+    // The file said so, or it is empty — never a fabricated gallery.
+    ['gallery_images', JSON.stringify(row.gallery_images || [])], ['thumbnail', row.thumbnail || ''],
     // UNIT J: provenance rides with the image ('' = UNVERIFIED, flagged).
     ['image_source', row.image_source || ''],
-    ['image_alt', row.name], ['short_description', row.short_description || ''],
+    ['image_alt', row.image_alt || row.name], ['short_description', row.short_description || ''],
     ['full_description', row.full_description || ''], ['why_we_recommend', row.why_we_recommend || ''], ['best_for', row.best_for || ''],
     ['benefits', JSON.stringify(row.benefits || [])], ['pros', JSON.stringify(row.pros)], ['cons', JSON.stringify(row.cons)],
     ['buying_advice', row.buying_advice || ''], ['specifications', JSON.stringify(row.specifications || {})], ['tags', JSON.stringify(row.tags)],
@@ -371,7 +380,7 @@ export function insertProduct(db: Database.Database, row: ImportRow, userId: str
     ['india_tracking_id', 'alayainsider-21'], ['india_cta_label', 'Explore India'],
     ['india_active', inUrl ? 1 : 0], ['us_affiliate_url', usUrl], ['additional_retailers', '[]'],
     ['seo_title', row.seo_title || ''], ['seo_description', row.seo_description || ''],
-    ['canonical_url', ''], ['focus_keyword', ''], ['created_by', userId],
+    ['canonical_url', row.canonical_url || ''], ['focus_keyword', row.focus_keyword || ''], ['created_by', userId],
     ['published_at', status === 'published' ? new Date().toISOString() : null],
   ];
   // Identical SQL for every create row (values differ) — compiled once.

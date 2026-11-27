@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
+import { invalidateContent } from '@/lib/revalidate';
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   ensureDbReady();
@@ -40,6 +41,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     data.product_ids.forEach((pid: string, i: number) => stmt.run(id, pid, i));
   }
 
+  invalidateContent('collection');
   return NextResponse.json({ success: true });
 }
 

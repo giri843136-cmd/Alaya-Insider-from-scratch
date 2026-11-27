@@ -3,6 +3,7 @@ import { ensureDbReady } from '@/lib/init';
 import { getAuthUser } from '@/lib/auth';
 import { purgeProducts, requireExplicitIds, publishedArticlesReferencing } from '@/lib/product-purge';
 import getDb from '@/lib/db';
+import { invalidateContent } from '@/lib/revalidate';
 
 /**
  * OWNER RULING 2026-09-24 — the PERMANENT delete endpoint.
@@ -58,6 +59,9 @@ export async function POST(req: NextRequest) {
       env: process.env,
       appRoot: process.cwd(),
     });
+    // A purge removes a published URL — the tombstone and every listing that
+    // named it must reflect that on the very next request.
+    invalidateContent('product');
     return NextResponse.json({
       ok: true,
       purged: report.purged,

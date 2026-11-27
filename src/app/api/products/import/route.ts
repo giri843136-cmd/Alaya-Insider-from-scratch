@@ -5,6 +5,8 @@ import { getAuthUser } from '@/lib/auth';
 import { parseImportCsv, columnReport, applyColumnMapping } from '@/lib/product-import';
 import { buildIdentityMaps, applyRowLoop, summarizePreview, estimateImportMiB, safeChunkSize, findCategoryId, type RowOutcome } from '@/lib/import-apply';
 import { resolveImportBudget } from '@/lib/import-budget';
+import { invalidateSearchIndex } from '@/lib/search-index';
+import { revalidateCatalogue } from '@/lib/revalidate';
 
 /**
  * Canonical product import entry point. The admin-namespaced route
@@ -327,6 +329,14 @@ export async function POST(req: NextRequest) {
         });
         sliceTx();
         const sliceImported = sliceResults.filter(r => r.ok).length;
+        // An import IS a catalogue write. Until 2026-11-26 this path invalidated
+        // nothing, so autocomplete kept serving the pre-import index and any
+        // cached page kept the old listing until its own window expired — the
+        // owner's "I imported it and it is not everywhere".
+        if (sliceImported > 0) {
+          invalidateSearchIndex();
+          revalidateCatalogue();
+        }
         chunks.push({
           index: chunkIndex,
           rows: slice.length,
@@ -362,6 +372,12 @@ export async function POST(req: NextRequest) {
     tx();
 
     const imported = results.filter(r => r.ok).length;
+    // Same rule as the sliced path: a committed import must be visible to
+    // search and to every page immediately, exactly like an admin save.
+    if (imported > 0) {
+      invalidateSearchIndex();
+      revalidateCatalogue();
+    }
     return NextResponse.json({
       ok: true,
       imported,

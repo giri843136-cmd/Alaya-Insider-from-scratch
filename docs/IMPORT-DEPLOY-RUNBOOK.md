@@ -268,3 +268,158 @@ If `content.fingerprint` differs between two devices, the host is running **more
 ### What "sync at once" can and cannot mean
 
 A save is visible to the next request any server serves — that is now guaranteed, with no cache floor and a purge on write. It cannot reach a page that is **already open** on another device without that device reloading or navigating; no origin can push into an open tab. If the owner wants push, the honest answer is a reload, not a hidden refresh.
+
+---
+
+## "products: 0" — the live host has no catalogue at all
+
+A live host answered this on 2026-11-26:
+
+```json
+{"sha":null,"builtAt":null,"node":null,"environment":"production","servedBy":null,
+ "products":0,"images":{"ok":true,"checked":0,"missingCount":0},"productImageFiles":110,
+ "content":{"fingerprint":"64d025348216","products":0,"published":0,
+            "categories":452,"brands":0,"latestWrite":"2026-11-26T18:59:35Z"},
+ "instance":{"startedAt":"2026-11-26T18:59:34.977Z","pid":3748499}}
+```
+
+Read it in this order:
+
+| Field | Value | Meaning |
+|---|---|---|
+| `products` | `0` | **the whole story** — the database on this host has no products, so no page can show one |
+| `categories` | `452` | the taxonomy is compiled into `src/`, so it comes back every boot regardless |
+| `latestWrite` | boot + 1s | the only write this database has ever had is its own boot seeding |
+| `productImageFiles` | `110` | the images **are** deployed — this was never an image bug |
+| `sha` | `null` | the build marker was not in the artifact, so the host could not name itself |
+
+### Why
+
+`data/alaya.db` is gitignored (correct — it is a database, not source). The
+catalogue that *does* ship is `data/seed/catalogue.json`, and the boot loader
+read it **from disk**. A deploy that carries `.next` + `public` + `node_modules`
+has no `data/` at all, so the loader returned `reason: 'no-seed-file'` and the
+host booted empty while every page rendered perfectly.
+
+### Fixed in the build
+
+- `src/lib/seed-catalogue.ts` imports the same tracked JSON **statically**, so
+  webpack inlines it into the server bundle. Disk first (an operator can still
+  drop in a file), bundle as the fallback that always ships.
+- `/api/version` now reports **why**:
+
+  ```json
+  "seed": { "fileOnDisk": false, "bundled": true,
+            "lastRun": { "seeded": true, "reason": "loaded", "source": "bundled",
+                         "counts": { "brands": 6, "products": 21, "collections": 3 } } }
+  ```
+
+  and a plain-English `warning` when `products` is `0`.
+- `sha` is no longer allowed to be `null` on a normal build: `next.config.mjs`
+  compiles `BUILD_SHA` / `BUILD_TIME` into the bundle at build time, so even a
+  host that runs `next build` itself — or ships a partial `.next` — can still
+  say which build it is. `buildSource` says whether the value came from
+  `marker`, `bundle`, or `none`.
+
+Verified by removing `data/` entirely and booting a fresh database: 21 products,
+6 brands, 3 collections, 3 articles, 2 comparisons, 40 affiliate links — served
+`source: "bundled"`, storefront rendering.
+
+### Still true, and still the owner's decision
+
+A host whose filesystem is **ephemeral** (serverless, container without a volume)
+loses `data/alaya.db` on every restart. The seed makes it *look* right after a
+boot, but anything typed into the admin disappears with the next restart, and
+two instances will disagree — that is what `content.fingerprint` in
+`/api/version` detects. For durable edits the host needs a real volume, or the
+Postgres backend the repo already supports:
+
+```
+DB_BACKEND=postgres DATABASE_URL=postgres://…   # schema: db/postgres/schema.sql
+```
+
+---
+
+## "I import, and then I have to ask for a change" — the loop, closed
+
+Owner (2026-11-26): *"make sure i cant request you to make changes for every time when i will import products. what ever i will do on admin that should be the final everywhere same should run."*
+
+### What a CSV can now carry
+
+The import contract used to stop at `seo_description`. Every field below was
+editable in the panel and **impossible to import**, so a product had to be
+finished by hand — or by asking for a code change. All are optional columns:
+
+| Column | Format | Notes |
+|---|---|---|
+| `gallery_images` | `url1\|url2\|url3` | stored as the gallery array |
+| `thumbnail` | one URL | card image |
+| `image_alt` | text | falls back to the product name |
+| `previous_price` | number | the struck-through price |
+| `canonical_url` | absolute `http(s)` URL | a value that is not usable is **refused**, not stored |
+| `focus_keyword` | text | the SEO target |
+
+An old 26-column file still imports unchanged: absent cells keep the stored
+value on update and stay empty on create, exactly like the panel.
+
+### What an import now does
+
+An import is a catalogue write like any other. Both paths — one transaction and
+the sliced batch — invalidate the search index and the route cache, so
+autocomplete and every page see the new rows on the next request. The same is
+true of restore, bulk-restore, Amazon link fixes and category writes.
+
+### Making the panel the shipped catalogue (no script, no developer)
+
+**Products → Download snapshot** gives you the exact seed file.
+**Products → Save snapshot on server** writes `data/seed/catalogue.json` on the
+host that is serving you — the file the boot loader reads *first*, before the
+copy bundled into the build. It re-reads what it wrote and refuses to report
+success if the file does not parse.
+
+Verified end to end: save the snapshot from the panel, boot a **fresh empty
+database**, and it comes up with 21 products, 6 brands, 3 collections, 3
+articles, 2 comparisons and 40 affiliate links — `seed.lastRun.source: "disk"`.
+
+If the host wipes its filesystem on restart, the server-side save lasts until
+then; **download** the file and commit it as `data/seed/catalogue.json` instead,
+and the bundle carries it forever.
+
+---
+
+## The data-flow map (admin save → public page) and every place it can break
+
+```
+Admin panel (ProductEditor / any editor)
+   │  writeAdmin() — sends the whole form + expected_updated_at
+   ▼
+API route  (middleware: /api/admin/* → no-store, admin session required)
+   │  validation → 400 / 403 / 409 (stale tab) / 422 (publish blockers)
+   ▼
+SQLite (data/alaya.db, or Postgres when DB_BACKEND=postgres)
+   │  one statement per write; the row is read back after it
+   ▼
+invalidateContent(area) + invalidateSearchIndex()
+   │  revalidatePath('/', 'layout') + the area's paths
+   ▼
+Public page — every (public) page is force-dynamic, so it re-renders per request
+```
+
+Where it used to break, in the order the owner would notice:
+
+| # | Break | Symptom | Fixed |
+|---|---|---|---|
+| 1 | Shared caches allowed to hold HTML (s-maxage=300 + SWR=86400) | product appears on one device, not another | middleware: `private, no-cache` + CDN/Surrogate `no-store` |
+| 2 | Most write routes invalidated nothing | "I changed it, the site still shows the old value" | `invalidateContent(area)` on all 16 content routes |
+| 3 | Import invalidated nothing | new products missing from autocomplete | import calls both invalidators |
+| 4 | A stale tab's save overwrote a newer one | "my change reverted itself", no error | 409 conflict token, ms-resolution `updated_at` |
+| 5 | Boot re-populated hard-coded SEO copy | edited titles revert on restart | fill-only `CASE WHEN … = ''` |
+| 6 | Deploys shipped no `data/` | `products: 0` on the live host | seed inlined into the bundle |
+| 7 | Only a developer script could ship the catalogue | every re-import needed a code change | panel snapshot export / save-on-server |
+
+### Using the conflict guard
+
+The editor sends `expected_updated_at` automatically. A 409 means somebody saved
+this record after you opened it: **reload, then re-apply your change**. Nothing
+was overwritten. A payload without the token is never checked, so scripts and
+imports keep working exactly as before.

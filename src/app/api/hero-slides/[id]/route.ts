@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
+import { invalidateContent } from '@/lib/revalidate';
 
 /**
  * P3 (owner ruling 2026-09-22): the REST shape the docs advertise.
@@ -97,6 +98,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     next.start_date, next.end_date, id,
   );
 
+  invalidateContent('homepage');
   return NextResponse.json({ success: true });
 }
 

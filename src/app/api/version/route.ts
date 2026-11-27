@@ -5,6 +5,7 @@ import getDb from '@/lib/db';
 import { ensureDbReady } from '@/lib/init';
 import { checkImageIntegrity } from '@/lib/image-integrity';
 import { contentSnapshot, type ContentSnapshot } from '@/lib/content-revision';
+import { lastSeedReport, seedFileOnDisk, bundledSeedAvailable } from '@/lib/seed-catalogue';
 
 /**
  * Which build is THIS device actually talking to? (owner report, 2026-11-26)
@@ -53,17 +54,33 @@ function countProductImageFiles(): number {
   return n;
 }
 
-function readBuildMarker(): { sha: string | null; builtAt: string | null; node: string | null } {
+/**
+ * Which build is this? Marker first, then the value compiled into the bundle.
+ *
+ * The marker file (`.next/build-marker.json`) is written by the postbuild step
+ * in `npm run build`. A platform that runs `next build` itself, or a deploy that
+ * copies only parts of `.next`, arrives WITHOUT it — a live host answered
+ * `sha: null` on 2026-11-26, which is exactly the "cannot date this runtime"
+ * state the marker exists to make impossible. `next.config.mjs` therefore also
+ * compiles BUILD_SHA / BUILD_TIME in at build time, and that copy travels
+ * inside the server bundle where nothing can fail to ship it.
+ */
+function readBuildMarker(): { sha: string | null; builtAt: string | null; node: string | null; source: string } {
+  const fromEnv = {
+    sha: (process.env.BUILD_SHA || '').trim() || null,
+    builtAt: (process.env.BUILD_TIME || '').trim() || null,
+  };
   try {
     const raw = fs.readFileSync(path.resolve(process.cwd(), '.next', 'build-marker.json'), 'utf8');
     const parsed = JSON.parse(raw);
     return {
-      sha: typeof parsed.sha === 'string' ? parsed.sha : null,
-      builtAt: typeof parsed.builtAt === 'string' ? parsed.builtAt : null,
+      sha: typeof parsed.sha === 'string' ? parsed.sha : fromEnv.sha,
+      builtAt: typeof parsed.builtAt === 'string' ? parsed.builtAt : fromEnv.builtAt,
       node: typeof parsed.node === 'string' ? parsed.node : null,
+      source: 'marker',
     };
   } catch {
-    return { sha: null, builtAt: null, node: null };
+    return { sha: fromEnv.sha, builtAt: fromEnv.builtAt, node: null, source: fromEnv.sha ? 'bundle' : 'none' };
   }
 }
 
@@ -95,6 +112,9 @@ export async function GET() {
       sha: build.sha,
       builtAt: build.builtAt,
       node: build.node,
+      // 'marker' | 'bundle' | 'none' — where the sha above came from, so a
+      // null is never mistaken for "no build information exists".
+      buildSource: build.source,
       environment: process.env.NODE_ENV || 'unknown',
       // Which hostname answered — on a multi-host or CDN setup this is the
       // field that shows a device landing somewhere else.
@@ -105,6 +125,16 @@ export async function GET() {
       // deploy never carried public/images. (233 MB of category art lives in
       // that tree — a deploy pipeline with an upload cap drops it silently.)
       productImageFiles: countProductImageFiles(),
+      // ── why the catalogue is (or is not) here ────────────────────────────
+      // A live host answered `products: 0` with 452 categories on 2026-11-26:
+      // the deploy shipped no `data/` folder, so the seed file was missing and
+      // the boot loader had nothing to load. These three fields make that
+      // self-explaining instead of a mystery zero.
+      seed: {
+        fileOnDisk: seedFileOnDisk(),
+        bundled: bundledSeedAvailable(),
+        lastRun: lastSeedReport(),
+      },
       // The catalogue as this process sees it. Same on two devices → one store,
       // one truth (any remaining difference is a page they have not reloaded).
       // Different → two databases: the admin wrote to one of them.
@@ -115,6 +145,12 @@ export async function GET() {
         startedAt: new Date(Math.round(Date.now() - process.uptime() * 1000)).toISOString(),
         pid: process.pid,
       },
+      // One sentence, not a code to look up: a zero-product catalogue is the
+      // single most confusing state a host can be in, because every page still
+      // renders perfectly.
+      warning: products === 0
+        ? 'This server has NO products in its database. Every page renders and nothing appears because the catalogue is empty here — check seed.lastRun below, and see docs/IMPORT-DEPLOY-RUNBOOK.md ("the catalogue that ships with the build").'
+        : null,
       serverTime: new Date().toISOString(),
     },
     { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate', Pragma: 'no-cache' } },

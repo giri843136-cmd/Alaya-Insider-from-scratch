@@ -11,7 +11,8 @@ import {
   validateReferences,
 } from '@/lib/product-write-validation';
 import { invalidateSearchIndex } from '@/lib/search-index';
-import { revalidateCatalogue } from '@/lib/revalidate';
+import { invalidateContent } from '@/lib/revalidate';
+import { checkVersionConflict, versionTokenFrom } from '@/lib/concurrency';
 
 /**
  * WAVE 0.5: authenticated product read/edit/archive for the admin editor.
@@ -82,6 +83,23 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 
     const existing = db.prepare('SELECT * FROM products WHERE id = ? AND deleted_at IS NULL').get(id) as any;
     if (!existing) return NextResponse.json({ error: 'Product not found' }, { status: 404 });
+
+    // STALE-TAB GUARD (2026-11-26). Opt-in: only a payload that echoes back the
+    // `updated_at` it loaded is checked, so every existing caller behaves as
+    // before. A mismatch is refused rather than silently overwriting a newer
+    // save — "my change reverted itself" is this race, and it must be loud.
+    const conflict = checkVersionConflict(existing.updated_at, versionTokenFrom(data));
+    if (conflict.conflict) {
+      return NextResponse.json(
+        {
+          error: 'conflict',
+          message: conflict.message,
+          conflict: true,
+          current: { updated_at: existing.updated_at },
+        },
+        { status: 409, headers: { 'Cache-Control': 'no-store' } },
+      );
+    }
 
     // Draft-safety validation with per-field, human-readable messages.
     const draft = validateProductDraft(data);
@@ -200,8 +218,12 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 
     const setClauses = Object.keys(fields).map(k => `${k} = ?`).join(', ');
     const status = fields.status;
+    // Millisecond resolution (2026-11-26): with second-resolution
+    // `datetime('now')` two saves inside the same second were indistinguishable,
+    // so the stale-tab guard could not see them and a fast second save silently
+    // won. The format is otherwise unchanged (`YYYY-MM-DD HH:MM:SS.SSS`).
     const sql = `UPDATE products SET ${setClauses},
-      updated_at = datetime('now'),
+      updated_at = strftime('%Y-%m-%d %H:%M:%f','now'),
       published_at = CASE WHEN '${status}' = 'published' AND published_at IS NULL THEN datetime('now') ELSE published_at END,
       archived_at = CASE WHEN '${status}' = 'archived' THEN datetime('now') ELSE archived_at END
       WHERE id = ?`;
@@ -225,8 +247,18 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 
     // 2026-11-26: the autocomplete snapshot must not outlive a catalogue write.
     invalidateSearchIndex();
-    revalidateCatalogue();
-    return NextResponse.json({ success: true, claimFlags });
+    invalidateContent('product');
+    // Read back what was actually persisted, in the same request: the editor
+    // shows "saved" only for this object, and its next save carries this
+    // updated_at as its conflict token.
+    const saved = db.prepare('SELECT updated_at, status, slug FROM products WHERE id = ?').get(id) as any;
+    return NextResponse.json({
+      success: true,
+      claimFlags,
+      updated_at: saved?.updated_at ?? null,
+      status: saved?.status ?? newStatus,
+      slug: saved?.slug ?? slug,
+    });
   } catch (e: any) {
     console.error('Product update error:', e);
     return NextResponse.json({ error: 'Failed to update product' }, { status: 500 });
@@ -252,7 +284,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
 
     // 2026-11-26: the autocomplete snapshot must not outlive a catalogue write.
     invalidateSearchIndex();
-    revalidateCatalogue();
+    invalidateContent('product');
     return NextResponse.json({ success: true });
   } catch (e: any) {
     console.error('Product delete error:', e);

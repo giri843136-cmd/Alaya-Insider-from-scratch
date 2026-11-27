@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import bundledCatalogueSeed from '../../data/seed/catalogue.json';
 import { v4 as uuid } from 'uuid';
 import getDb from './db';
 
@@ -44,7 +45,18 @@ export type SeedReport = {
   seeded: boolean;
   reason: 'not-production' | 'marker-set' | 'catalogue-present' | 'no-seed-file' | 'loaded' | 'empty-file';
   counts?: Record<string, number>;
+  /** Where the rows came from: the file on disk, or the copy in the bundle. */
+  source?: 'disk' | 'bundled';
 };
+
+/**
+ * The last report this process produced. `/api/version` publishes it, so an
+ * empty catalogue on a live host says WHY instead of just saying zero.
+ */
+let lastReport: SeedReport | null = null;
+export function lastSeedReport(): SeedReport | null {
+  return lastReport;
+}
 
 type Row = Record<string, unknown>;
 
@@ -59,13 +71,68 @@ export type CatalogueSeed = {
   affiliate_links: Row[];
 };
 
+/**
+ * Resolve the shipped catalogue.
+ *
+ * ORDER MATTERS, and the reason is a live-host failure (2026-11-26). The first
+ * version only read `data/seed/catalogue.json` from disk. That file is tracked
+ * in git, but a deploy that ships only the build output — `.next`, `public`,
+ * `node_modules` — never carries it, and `data/alaya.db` is gitignored anyway.
+ * The host therefore booted with an EMPTY products table, no seed file, and no
+ * complaint: 452 categories (those come from the bundled taxonomy) and 0
+ * products. The storefront had nothing to render and nothing said why.
+ *
+ *   disk first   — an owner or an operator can fix the catalogue without a
+ *                  rebuild, which is the friendlier failure mode;
+ *   bundle next  — `data/seed/catalogue.json` is imported statically, so webpack
+ *                  inlines it into the server bundle. A deploy that forgets
+ *                  `data/` still seeds.
+ *
+ * The bundle copy is a plain JSON import of the same tracked file; there is no
+ * second source of truth and nothing is generated at runtime.
+ */
 export function loadCatalogueSeed(file = CATALOGUE_SEED_FILE): CatalogueSeed | null {
   try {
     const full = path.resolve(/* turbopackIgnore: true */ process.cwd(), file);
-    if (!fs.existsSync(full)) return null;
-    return JSON.parse(fs.readFileSync(full, 'utf8')) as CatalogueSeed;
+    if (fs.existsSync(full)) {
+      const parsed = JSON.parse(fs.readFileSync(full, 'utf8')) as CatalogueSeed;
+      if (isUsableSeed(parsed)) {
+        lastSeedSource = 'disk';
+        return parsed;
+      }
+    }
   } catch {
-    return null;
+    /* fall through to the bundled copy */
+  }
+  const bundled = bundledCatalogueSeed as unknown as CatalogueSeed;
+  if (isUsableSeed(bundled)) {
+    lastSeedSource = 'bundled';
+    return bundled;
+  }
+  return null;
+}
+
+let lastSeedSource: 'disk' | 'bundled' | undefined;
+
+function isUsableSeed(seed: unknown): seed is CatalogueSeed {
+  const s = seed as CatalogueSeed | null;
+  return !!s && typeof s === 'object' && Array.isArray(s.products) && s.products.length > 0;
+}
+
+/** True when the bundled copy is present in this build (it always should be). */
+export function bundledSeedAvailable(): boolean {
+  return isUsableSeed(bundledCatalogueSeed as unknown as CatalogueSeed);
+}
+
+/**
+ * True when `data/seed/catalogue.json` is readable on this host. A deploy that
+ * ships only the build output answers false — that was the live failure.
+ */
+export function seedFileOnDisk(file = CATALOGUE_SEED_FILE): boolean {
+  try {
+    return fs.existsSync(path.resolve(/* turbopackIgnore: true */ process.cwd(), file));
+  } catch {
+    return false;
   }
 }
 
@@ -156,6 +223,12 @@ function idBySlug(db: any, table: string, slug: unknown): string | null {
  * catalogue has products.
  */
 export function seedShippedCatalogue(db: any = getDb()): SeedReport {
+  const report = seedShippedCatalogueInner(db);
+  lastReport = report;
+  return report;
+}
+
+function seedShippedCatalogueInner(db: any): SeedReport {
   if (process.env.NODE_ENV !== 'production' && process.env.SEED_CATALOGUE !== '1') {
     return { seeded: false, reason: 'not-production' };
   }
@@ -236,5 +309,5 @@ export function seedShippedCatalogue(db: any = getDb()): SeedReport {
 
   setMarker(db);
   console.log(`[catalogue-seed] shipped catalogue loaded: ${Object.entries(counts).map(([k, v]) => `${k}=${v}`).join(' ')}`);
-  return { seeded: true, reason: 'loaded', counts };
+  return { seeded: true, reason: 'loaded', counts, source: lastSeedSource };
 }

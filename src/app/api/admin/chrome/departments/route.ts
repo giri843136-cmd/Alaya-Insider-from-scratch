@@ -4,6 +4,7 @@ import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
 import { getDepartmentsWithVisibility } from '@/lib/category-promotion';
+import { invalidateContent } from '@/lib/revalidate';
 
 /**
  * JOB B (owner, 2026-11-20): the per-department navigation switch.
@@ -92,6 +93,7 @@ export async function PUT(req: NextRequest) {
       changed.length > 0 ? `Department nav visibility: ${changed.join(', ')}` : 'Department nav visibility saved (no change)',
     );
 
+    invalidateContent('navigation');
     return NextResponse.json(
       { success: true, departments: getDepartmentsWithVisibility() },
       { headers: { 'Cache-Control': 'no-store' } },

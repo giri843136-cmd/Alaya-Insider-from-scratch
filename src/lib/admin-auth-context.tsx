@@ -110,10 +110,13 @@ export async function writeAdmin(url: string, options: RequestInit = {}): Promis
     data = null; // plain-text / HTML failure body — handled below
   }
   if (!res.ok) {
-    const message =
-      (data && typeof data === 'object' && typeof data.error === 'string' && data.error) ||
-      (typeof data === 'string' && data.trim() ? `Request failed (HTTP ${res.status})` : `Request failed (HTTP ${res.status})`);
-    throw new AdminWriteError(res.status, message, data);
+    // A handler may separate a short code (`error: 'conflict'`) from the
+    // sentence a human should read (`message`). Prefer the sentence, fall back
+    // to the code, and never surface a raw HTML body as if it were a message.
+    const fromMessage = data && typeof data === 'object' && typeof data.message === 'string' && data.message.trim();
+    const fromError = data && typeof data === 'object' && typeof data.error === 'string' && data.error.trim();
+    const message = fromMessage || fromError || `Request failed (HTTP ${res.status})`;
+    throw new AdminWriteError(res.status, String(message), data);
   }
   return data;
 }

@@ -33,6 +33,12 @@ const defaultProduct = {
 
 export default function ProductEditor({ productId }: Props) {
   const [form, setForm] = useState(defaultProduct);
+  /**
+   * STALE-TAB TOKEN — the `updated_at` this form was loaded from or last saved
+   * with. Sent with every save, so the server can refuse an overwrite of a
+   * newer version instead of silently reverting it (src/lib/concurrency.ts).
+   */
+  const [versionToken, setVersionToken] = useState<string | null>(null);
   const [categories, setCategories] = useState<any[]>([]);
   const [brands, setBrands] = useState<any[]>([]);
   const [loading, setLoading] = useState(!!productId);
@@ -55,6 +61,9 @@ export default function ProductEditor({ productId }: Props) {
         .then(d => {
           if (d.product) {
             const p = d.product;
+            // The version this form was built from — echoed on save so a
+            // second tab cannot silently overwrite a newer save.
+            setVersionToken(p.updated_at || null);
             setForm({
               name: p.name || '', slug: p.slug || '',
               brand_id: p.brand_id || '', category_id: p.category_id || '',
@@ -114,7 +123,15 @@ export default function ProductEditor({ productId }: Props) {
     const specifications = Object.fromEntries(
       Object.entries(form.specifications || {}).filter(([k, v]) => String(k).trim() !== '' && String(v).trim() !== '')
     );
-    const body = { ...form, slug, status, specifications, previous_price: form.previous_price || null };
+    const body = {
+      ...form,
+      slug,
+      status,
+      specifications,
+      previous_price: form.previous_price || null,
+      // Stale-tab token: the version this form was loaded from (or last saved).
+      expected_updated_at: versionToken,
+    };
 
     try {
       const url = productId ? `/api/admin/products/${productId}` : '/api/admin/products';
@@ -123,6 +140,12 @@ export default function ProductEditor({ productId }: Props) {
 
       // UNIT AC3: capture the advisory flags (save already succeeded — the
       // banner is informational and never gates this flow).
+      // Reconcile with what the server actually persisted — never with what we
+      // hoped it persisted. The returned version becomes the next token, so
+      // repeated saves from this tab stay valid while a stale tab does not.
+      if (typeof data?.updated_at === 'string' && data.updated_at) {
+        setVersionToken(data.updated_at);
+      }
       setClaimFlags(Array.isArray(data?.claimFlags) ? data.claimFlags : []);
       setForm(f => ({ ...f, status }));
       if (status === 'published' && form.status !== 'published') {

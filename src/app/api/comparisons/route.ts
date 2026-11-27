@@ -4,6 +4,7 @@ import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
 import { v4 as uuid } from 'uuid';
 import slugify from 'slugify';
+import { invalidateContent } from '@/lib/revalidate';
 
 /**
  * Public allow-list for comparison rows (owner-mandated, 2026-09-19).
@@ -52,5 +53,6 @@ export async function POST(req: NextRequest) {
     .run(id, data.title, slug, data.description||'', JSON.stringify(data.product_ids||[]),
       JSON.stringify(data.comparison_fields||[]), data.status||'draft', data.seo_title||'', data.seo_description||'');
 
+  invalidateContent('comparison');
   return NextResponse.json({ id, slug }, { status: 201 });
 }

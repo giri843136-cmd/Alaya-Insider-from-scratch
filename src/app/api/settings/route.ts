@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
+import { invalidateContent } from '@/lib/revalidate';
 
 /**
  * WAVE 0.5b: the full site_settings table (incl. contact_email and every
@@ -52,6 +53,7 @@ export async function PUT(req: NextRequest) {
       stmt.run(key, String(value), 'general');
     }
 
+    invalidateContent('settings');
     return NextResponse.json({ success: true });
   } catch (e: any) {
     console.error('Settings update error:', e);

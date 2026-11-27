@@ -9,6 +9,8 @@ import {
   IN_FIXES, US_FIXES, US_NEUTRALIZE, ARCHIVE_NO_LISTING, DRAFT_COM_ONLY,
   STATUS_VALUE, inUrl, usUrl,
 } from '@/lib/amazon-link-fixes';
+import { invalidateSearchIndex } from '@/lib/search-index';
+import { invalidateContent } from '@/lib/revalidate';
 
 /**
  * Applies the verified amazon.in / amazon.com link fixes + the no-listing
@@ -137,6 +139,8 @@ export async function POST(req: NextRequest) {
       console.error('apply-amazon-fixes activity_log insert failed (non-fatal):', e);
     }
 
+    invalidateSearchIndex();
+    invalidateContent('product');
     return NextResponse.json({ ok: true, changed: plan.length, backup: path.basename(backupFile), outcomes });
   } catch (e: any) {
     console.error('apply-amazon-fixes error:', e);

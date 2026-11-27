@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
+import { invalidateContent } from '@/lib/revalidate';
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   // GATE FIRST (WAVE 0.5b convention): this handler serves COMPLETE rows —
@@ -46,6 +47,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   db.prepare(`UPDATE comparisons SET title=?, slug=?, description=?, product_ids=?, comparison_fields=?, status=?, seo_title=?, seo_description=?, updated_at=datetime('now') WHERE id=?`)
     .run(data.title, data.slug, data.description||'', JSON.stringify(data.product_ids||[]),
       JSON.stringify(data.comparison_fields||[]), data.status||'draft', data.seo_title||'', data.seo_description||'', id);
+  invalidateContent('comparison');
   return NextResponse.json({ success: true });
 }
 

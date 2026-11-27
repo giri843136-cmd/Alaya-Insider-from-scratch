@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
+import { invalidateContent } from '@/lib/revalidate';
 
 export async function GET() {
   ensureDbReady();
@@ -32,5 +33,6 @@ export async function PUT(req: NextRequest) {
     stmt.run(s.title || '', s.subtitle || '', JSON.stringify(s.content || {}), s.sort_order || 0, s.is_visible ? 1 : 0, s.id);
   }
 
+  invalidateContent('homepage');
   return NextResponse.json({ success: true });
 }

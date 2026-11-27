@@ -7,6 +7,7 @@ import slugify from 'slugify';
 import { validateArticleReferences } from '@/lib/article-product-references';
 import { validateArticleClaims } from '@/lib/seo';
 import { scanStoredClaims } from '@/lib/claim-flag';
+import { invalidateContent } from '@/lib/revalidate';
 
 export async function GET(req: NextRequest) {
   ensureDbReady();
@@ -120,5 +121,6 @@ export async function POST(req: NextRequest) {
   // UNIT AC3 (V3c, owner ruling 2026-09-28): the SOFT-FLAG scan on stored
   // article text — answered (201 + claimFlags), never blocked, never rewritten.
   const claimFlags = scanStoredClaims(data, { kind: 'article' });
+  invalidateContent('article');
   return NextResponse.json({ id, slug, claimFlags }, { status: 201 });
 }
