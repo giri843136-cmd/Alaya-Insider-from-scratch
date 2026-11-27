@@ -75,11 +75,17 @@ export type OffsiteBackupResult = {
 /** Read the configuration from the environment. Never logs the key. */
 export function offsiteBackupConfig(): OffsiteBackupConfig | null {
   const url = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
-  const key =
-    (process.env.SUPABASE_SERVICE_KEY ||
-      process.env.SUPABASE_SERVICE_ROLE_KEY ||
-      process.env.SUPABASE_SECRET_KEY ||
-      '').trim();
+  const configuredKey = (
+    process.env.SUPABASE_SERVICE_KEY ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.SUPABASE_SECRET_KEY ||
+    ''
+  ).trim();
+  // Older Hostinger settings used SUPABASE_API_KEY for the new Supabase
+  // secret-key format. Accept that alias only for sb_secret_ keys; a public
+  // publishable key must never be treated as a privileged backup credential.
+  const legacyApiKey = (process.env.SUPABASE_API_KEY || '').trim();
+  const key = configuredKey || (legacyApiKey.startsWith('sb_secret_') ? legacyApiKey : '');
   if (!url || !key) return null;
   return { url, key, bucket: (process.env.BACKUP_BUCKET || BACKUP_BUCKET_DEFAULT).trim() };
 }
