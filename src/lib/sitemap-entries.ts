@@ -22,6 +22,7 @@ import getDb from '@/lib/db';
 import { getPromotableCategorySlugs, hasLiveProduct, getLiveCategoryIndex } from '@/lib/category-promotion';
 import { PARKED_ANCHOR } from '@/lib/taxonomy-v1';
 import { isoDateTime } from '@/lib/structured-data';
+import { getCatalogueRevision } from './catalogue-revision';
 
 
 // UNIT Y2 (owner-authorized hotfix, 2026-09-28): this file READS THE
@@ -40,7 +41,7 @@ import { isoDateTime } from '@/lib/structured-data';
  * behind an admin save is exactly what the old 5-minute `revalidate` promised.
  */
 const CACHE_TTL_MS = 60_000;
-let cached: { at: number; entries: SitemapEntry[] } | null = null;
+let cached: { at: number; entries: SitemapEntry[]; revision: number | null } | null = null;
 
 /** Tests (and any caller that needs the truth right now) can drop the cache. */
 export function clearSitemapCache(): void {
@@ -48,18 +49,19 @@ export function clearSitemapCache(): void {
 }
 
 export function buildSitemapEntries(): SitemapEntry[] {
+  ensureDbReady();
+  const db = getDb();
   // Production only: the guard tests rewrite the catalogue directly and expect
   // the sitemap to follow immediately, and a dev server is small anyway.
   const cacheable = process.env.NODE_ENV === 'production';
-  if (cacheable && cached && Date.now() - cached.at < CACHE_TTL_MS) return cached.entries;
-  const entries = buildUncached();
-  if (cacheable) cached = { at: Date.now(), entries };
+  const revision = getCatalogueRevision(db);
+  if (cacheable && cached && cached.revision === revision && Date.now() - cached.at < CACHE_TTL_MS) return cached.entries;
+  const entries = buildUncached(db);
+  if (cacheable) cached = { at: Date.now(), entries, revision: getCatalogueRevision(db) };
   return entries;
 }
 
-function buildUncached(): SitemapEntry[] {
-  ensureDbReady();
-  const db = getDb();
+function buildUncached(db: ReturnType<typeof getDb>): SitemapEntry[] {
   const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://alayainsider.com';
 
   const entries: SitemapEntry[] = [
