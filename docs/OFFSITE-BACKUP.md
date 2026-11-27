@@ -64,12 +64,12 @@ mkdir -p restore && cd restore
 
 # every part, in order
 for i in 01 02 03; do
-  curl -fsSL -H "Authorization: Bearer $KEY" \
+  curl -fsSL -H "apikey: $KEY" \
     "$URL/storage/v1/object/alaya-backups/$BACKUP/catalogue.db.gz.part-$i" \
     -o "part-$i" || break
 done
 
-curl -fsSL -H "Authorization: Bearer $KEY" \
+curl -fsSL -H "apikey: $KEY" \
   "$URL/storage/v1/object/alaya-backups/$BACKUP/manifest.json" -o manifest.json
 
 # verify before trusting
