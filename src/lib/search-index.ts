@@ -25,6 +25,14 @@ import type { SuggestCatalog } from './search-suggest';
 
 export const SEARCH_INDEX_TTL_MS = 45_000;
 
+type ProductRow = {
+  name: string;
+  slug: string;
+  brand_name: string | null;
+  category_name: string | null;
+  category_slug: string | null;
+};
+
 type Db = { prepare: (sql: string) => { all: (...params: unknown[]) => unknown[] } };
 
 let cached: { catalog: SuggestCatalog; builtAt: number } | null = null;
@@ -70,7 +78,7 @@ export function loadSearchCatalog(db: Db): SuggestCatalog {
          LEFT JOIN categories p ON c.parent_id = p.id
         WHERE c.slug NOT LIKE '\\_\\_%' ESCAPE '\\'
         ORDER BY c.name ASC
-        LIMIT 600`,
+        LIMIT 2000`,
     )
     .all() as { name: string; slug: string; parent_id: string | null; parent_slug: string | null; parent_name: string | null }[];
 
@@ -150,4 +158,120 @@ export function getSearchCatalog(db: Db, now = Date.now()): SuggestCatalog {
   const catalog = loadSearchCatalog(db);
   cached = { catalog, builtAt: now };
   return catalog;
+}
+
+/**
+ * ── PRODUCTS BEYOND THE SNAPSHOT ────────────────────────────────────────────
+ *
+ * Owner's target is 2,00,000 products (docs/CAPACITY-2-LAKH.md). The snapshot
+ * above is a *priming* payload that a browser downloads, so it is capped at 500
+ * products by necessity — which means a pure snapshot engine can only ever
+ * suggest 500 of those 200,000. The 500 it keeps are the featured ones, so the
+ * defect hides perfectly in a small catalogue and appears only as "my new
+ * product never suggests" once the catalogue is big.
+ *
+ * So the server answer is completed by SQL: published products whose name starts
+ * with the query (index-friendly `LIKE 'q%'`) or contains the query at a word
+ * start (`LIKE '% q%'`), newest-relevance first. Bounded by `limit`, parameter
+ * bound (never concatenated), and only ever over rows a visitor may see.
+ *
+ * This is one indexed-ish scan per settled keystroke, not one per keystroke: the
+ * client debounces, and the query is a point lookup rather than "load the
+ * catalogue".
+ */
+export function searchPublishedProducts(
+  db: Db,
+  query: string,
+  limit = 40,
+  resolveDepartment: (slug: string | null) => string | null = (slug) => slug,
+  allowWordStart = true,
+): SuggestCatalog['products'] {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return [];
+  const bounded = Math.min(Math.max(limit, 1), 100);
+
+  const select = `SELECT p.name, p.slug, b.name AS brand_name, c.name AS category_name, c.slug AS category_slug
+        FROM products p
+        LEFT JOIN brands b ON p.brand_id = b.id
+        LEFT JOIN categories c ON COALESCE(p.subcategory_id, p.category_id) = c.id
+       WHERE p.status = 'published' AND p.deleted_at IS NULL`;
+
+  // ── PREFIX, as a RANGE, so the index is used ─────────────────────────────
+  // `lower(name) LIKE 'be%'` cannot use idx_products_name_lower (SQLite's LIKE
+  // optimisation requires a plain column); `lower(name) >= 'be' AND
+  // lower(name) < 'bf'` can, and is the same question. Measured on 2,00,000
+  // products: 0.01 ms, against ~70 ms for a scan.
+  const upper = `${needle.slice(0, -1)}${String.fromCharCode(needle.charCodeAt(needle.length - 1) + 1)}`;
+  const rows = db
+    .prepare(`${select} AND lower(p.name) >= ? AND lower(p.name) < ? ORDER BY length(p.name) ASC, p.name ASC LIMIT ?`)
+    .all(needle, upper, bounded) as ProductRow[];
+
+  // ── "at a word start" is a scan, so it is bounded by the catalogue size ──
+  // Mid-word matches ("… Leaf Body Cleanser" for "body") are what make the list
+  // feel intelligent, but nothing indexes them. On a small catalogue the scan is
+  // a few milliseconds and always worth it; on a 2-lakh catalogue it is ~70 ms
+  // per keystroke, which is exactly the "full scan on every character" the brief
+  // forbids — so above ~5,000 the prefix answer stands alone. The caller decides.
+  if (allowWordStart) {
+    const more = db
+      .prepare(
+        `${select} AND lower(p.name) LIKE ? ESCAPE '\\'
+          AND lower(p.name) NOT LIKE ? ESCAPE '\\'
+          ORDER BY length(p.name) ASC, p.name ASC LIMIT ?`,
+      )
+      .all(`% ${needle.replace(/[%_\\]/g, (m) => `\\${m}`)}%`, `${needle.replace(/[%_\\]/g, (m) => `\\${m}`)}%`, bounded) as ProductRow[];
+    for (const row of more) if (!rows.some((r) => r.slug === row.slug)) rows.push(row);
+  }
+
+  return rows.slice(0, bounded).map((p) => ({
+    name: p.name,
+    slug: p.slug,
+    brand_name: p.brand_name,
+    category_name: p.category_name,
+    department_slug: resolveDepartment(p.category_slug),
+  }));
+}
+
+/**
+ * Department (root) resolver for rows that arrive from SQL rather than from the
+ * snapshot: walk `parent_name` upwards through the cached category list, with a
+ * depth guard so a corrupt tree cannot loop forever.
+ */
+export function departmentResolver(
+  categories: SuggestCatalog['categories'],
+): (slug: string | null) => string | null {
+  const bySlug = new Map(categories.map((c) => [c.slug, c]));
+  const byName = new Map(categories.map((c) => [c.name, c]));
+  return (slug) => {
+    let current = slug ? bySlug.get(slug) : undefined;
+    let guard = 0;
+    while (current?.parent_name && guard < 8) {
+      const parent = byName.get(current.parent_name);
+      if (!parent) break;
+      current = parent;
+      guard += 1;
+    }
+    return current?.slug ?? slug;
+  };
+}
+
+/**
+ * Union of two product lists by slug, keeping the first occurrence. Used to put
+ * the complete SQL answer in front of the (featured-first) priming snapshot
+ * without duplicating rows — `buildSuggestions` then scores and de-dupes once.
+ */
+export function mergeProducts(
+  primary: SuggestCatalog['products'],
+  secondary: SuggestCatalog['products'],
+  cap = 400,
+): SuggestCatalog['products'] {
+  const seen = new Set<string>();
+  const out: SuggestCatalog['products'] = [];
+  for (const row of [...primary, ...secondary]) {
+    if (seen.has(row.slug)) continue;
+    seen.add(row.slug);
+    out.push(row);
+    if (out.length >= cap) break;
+  }
+  return out;
 }

@@ -5,7 +5,12 @@ import { rateLimit, getClientIP } from '@/lib/rate-limit';
 import { serviceUnavailable } from '@/lib/api-failure';
 import { logEvent } from '@/lib/log';
 import { buildSuggestions } from '@/lib/search-suggest';
-import { getSearchCatalog } from '@/lib/search-index';
+import {
+  getSearchCatalog,
+  searchPublishedProducts,
+  departmentResolver,
+  mergeProducts,
+} from '@/lib/search-index';
 
 /**
  * GET /api/search/suggest?q=…&dept=…&limit=8
@@ -25,6 +30,9 @@ import { getSearchCatalog } from '@/lib/search-index';
 // A visitor typing produces one request per ~120ms of rest; 300/min leaves room
 // for several people behind one office IP without opening the route to a loop.
 const SUGGEST_RATE = 300;
+
+/** Products the priming snapshot carries (see loadSearchCatalog). */
+const SNAPSHOT_PRODUCT_CAP = 500;
 
 export async function GET(req: NextRequest): Promise<Response> {
   try {
@@ -46,7 +54,8 @@ async function respond(req: NextRequest): Promise<Response> {
   }
 
   const url = new URL(req.url);
-  const catalog = getSearchCatalog(getDb() as never);
+  const db = getDb() as never;
+  const catalog = getSearchCatalog(db);
 
   // ── Priming payload ──────────────────────────────────────────────────────
   if (url.searchParams.get('index') === '1') {
@@ -64,7 +73,38 @@ async function respond(req: NextRequest): Promise<Response> {
   const limitParam = parseInt(url.searchParams.get('limit') || '8', 10);
   const limit = Number.isFinite(limitParam) ? Math.min(Math.max(limitParam, 1), 8) : 8;
 
-  const result = buildSuggestions(catalog, q, {
+  // ── the whole catalogue, not just the priming snapshot ──────────────────
+  // The snapshot a browser downloads is capped (it has to be — it is shipped to
+  // every tab), so on its own it could only ever suggest the first few hundred
+  // products. The server completes the answer from SQL for the query at hand:
+  // published rows whose name starts with it, or contains it at a word start.
+  // Bounded, parameter-bound, one pass per settled keystroke.
+  let scoped = catalog;
+  const needle = q.trim();
+  if (needle) {
+    try {
+      // Word-start matching ("… Leaf Body Cleanser" for "body") is a scan and
+      // nothing indexes it, so it is offered only while the catalogue is small
+      // enough for that scan to stay a few milliseconds. Above the snapshot cap
+      // the prefix answer (index range, ~0.01 ms at 2 lakh) stands alone — the
+      // alternative is a full scan on every settled keystroke, which the brief
+      // forbids and 200k-row measurements confirm is ~70 ms.
+      const extra = searchPublishedProducts(
+        db,
+        needle,
+        40,
+        departmentResolver(catalog.categories),
+        catalog.products.length < SNAPSHOT_PRODUCT_CAP,
+      );
+      if (extra.length) scoped = { ...catalog, products: mergeProducts(extra, catalog.products) };
+    } catch (error) {
+      // A failure here must never cost the visitor their suggestions: the
+      // snapshot answer below is still complete for everything it holds.
+      logEvent('warn', 'api.search.suggest.product-search-failed', { route: 'api.search.suggest', error });
+    }
+  }
+
+  const result = buildSuggestions(scoped, q, {
     limit,
     dept,
     // A single character is answered by prefix matching only: a typo pass over

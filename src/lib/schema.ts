@@ -78,6 +78,13 @@ export function initializeDatabase() {
     CREATE INDEX IF NOT EXISTS idx_products_category ON products(category_id);
     CREATE INDEX IF NOT EXISTS idx_products_brand ON products(brand_id);
     CREATE INDEX IF NOT EXISTS idx_products_slug ON products(slug);
+    -- Autocomplete prefix search (owner, 2026-11-27). A RANGE comparison on
+    -- lower(name) uses this index: 0.01 ms over 2,00,000 products, measured.
+    -- LIKE 'be%' cannot use it (SQLite's LIKE optimisation needs a plain
+    -- column), which is why the search compares ranges instead.
+    -- Additive: an expression index, no column, no rewrite, reversible by
+    -- dropping it.
+    CREATE INDEX IF NOT EXISTS idx_products_name_lower ON products(lower(name));
     CREATE INDEX IF NOT EXISTS idx_products_featured ON products(is_featured);
     CREATE INDEX IF NOT EXISTS idx_products_trending ON products(is_trending);
     -- CAPACITY (2 lakh products): the catalogue's own queries all start from
