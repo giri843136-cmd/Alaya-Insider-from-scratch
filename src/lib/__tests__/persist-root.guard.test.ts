@@ -269,4 +269,50 @@ describe('persist-root', () => {
     const check = resolvePersistRoot({ cwd: nodejs, env: { ALAYA_DATA_DIR: persist } });
     expect(check.dir).toBe(persist);
   });
+
+  it('9: the first boot AFTER a deploy adopts the previous deployment database', () => {
+    const root = mk();
+    const hbuilds = path.join(root, 'domains', 'alayainsider.com', 'hbuilds');
+    const oldVersion = path.join(hbuilds, 'versions', '1111111111111111', 'nodejs');
+    const newNodejs = path.join(hbuilds, 'current', 'nodejs');
+    fs.mkdirSync(path.join(oldVersion, 'data'), { recursive: true });
+    fs.mkdirSync(newNodejs, { recursive: true });
+    const persist = path.join(root, 'persist');
+    const Database = require('better-sqlite3');
+
+    // The previous build is still serving the real catalogue.
+    const oldDb = new Database(path.join(oldVersion, 'data', 'alaya.db'));
+    oldDb.exec("CREATE TABLE products (id TEXT PRIMARY KEY, slug TEXT); INSERT INTO products VALUES ('1','kenhao-67w-3-port-car-charger-dual-usb-c-and-usb-a')");
+    oldDb.close();
+
+    // A decoy: corrupt, newer, and it must not win.
+    fs.writeFileSync(path.join(hbuilds, 'versions', 'zzz-corrupt', '..', 'junk.db').replace('/../', '/'), '');
+    fs.mkdirSync(path.join(hbuilds, 'versions', '9999999999999999', 'nodejs', 'data'), { recursive: true });
+    fs.writeFileSync(path.join(hbuilds, 'versions', '9999999999999999', 'nodejs', 'data', 'alaya.db'), 'not a database at all');
+
+    const env = { ...process.env };
+    try {
+      delete process.env.DATABASE_PATH;
+      process.env.ALAYA_DATA_DIR = persist;
+      jest.resetModules();
+      const { resolveDbLocation, resetDbLocationCache } = require('@/lib/db-path');
+      resetDbLocationCache();
+
+      const loc = resolveDbLocation(newNodejs);
+      expect(loc.source).toBe('external');
+      expect(loc.path).toBe(path.join(persist, 'alaya.db'));
+      expect(loc.reason).toMatch(/previous deployment/);
+
+      // The adopted file is the genuine catalogue, not the corrupt newer decoy.
+      const adopted = new Database(loc.path, { readonly: true });
+      expect(adopted.prepare('SELECT slug FROM products').get().slug).toBe(
+        'kenhao-67w-3-port-car-charger-dual-usb-c-and-usb-a',
+      );
+      adopted.close();
+      // And the old build's file is untouched.
+      expect(fs.statSync(path.join(oldVersion, 'data', 'alaya.db')).size).toBeGreaterThan(0);
+    } finally {
+      process.env = env;
+    }
+  });
 });

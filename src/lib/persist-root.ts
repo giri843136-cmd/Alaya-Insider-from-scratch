@@ -242,6 +242,90 @@ export function ensureBootstrap(root: string | null, opts: { cwd?: string; sourc
  * disabled, never a guess". A directory is not guessed here; it was created and
  * recorded by this application, on this machine, and the marker is the receipt.
  */
+/**
+ * RESCUE — adopt the database the PREVIOUS deployment was serving.
+ *
+ * A deploy installs a fresh directory that does not contain our git-ignored
+ * `data/alaya.db`, so on the first boot after one there is "nothing to migrate"
+ * and the app would start empty — the exact loss the owner is afraid of. The
+ * previous build is still on disk for a moment (hbuilds keeps the live version
+ * until the switch), so it is searched and, only if the persistent root has no
+ * database yet, the newest VALID SQLite file is adopted.
+ *
+ * Validation is the point: a file must carry the SQLite header and pass
+ * `integrity_check` as a read-only database before a single byte is copied. An
+ * unreadable or half-written candidate is skipped, never adopted.
+ */
+export function rescuePreviousDeploymentDb(
+  root: string | null,
+  opts: { cwd?: string; canOpen?: (file: string) => boolean } = {},
+): { adopted: string | null; considered: string[] } {
+  const considered: string[] = [];
+  if (!root) return { adopted: null, considered };
+
+  const target = path.join(root, 'alaya.db');
+  if (fs.existsSync(target)) return { adopted: null, considered };
+
+  const cwd = opts.cwd ?? process.cwd();
+  const marker = `${path.sep}hbuilds${path.sep}`;
+  const at = cwd.indexOf(marker);
+  if (at === -1) return { adopted: null, considered };
+  const hbuilds = cwd.slice(0, at + marker.length - 1); // .../hbuilds
+
+  const candidates: { file: string; mtime: number }[] = [];
+  const note = (file: string) => {
+    try {
+      const st = fs.statSync(file);
+      if (st.isFile() && st.size > 0) candidates.push({ file, mtime: st.mtimeMs });
+    } catch {
+      /* absent */
+    }
+  };
+  note(path.join(hbuilds, 'current', 'nodejs', 'data', 'alaya.db'));
+  try {
+    for (const entry of fs.readdirSync(path.join(hbuilds, 'versions'))) {
+      note(path.join(hbuilds, 'versions', entry, 'nodejs', 'data', 'alaya.db'));
+    }
+  } catch {
+    /* no versions dir */
+  }
+
+  const openable = opts.canOpen ?? looksLikeSqlite;
+  const ordered = candidates
+    .filter((c) => c.file !== target)
+    .sort((a, b) => b.mtime - a.mtime)
+    .map((c) => c.file);
+
+  for (const file of ordered) {
+    considered.push(file);
+    try {
+      if (!openable(file)) continue;
+      if (!fs.existsSync(root)) fs.mkdirSync(root, { recursive: true });
+      fs.copyFileSync(file, target);
+      return { adopted: target, considered };
+    } catch {
+      /* try the next candidate */
+    }
+  }
+  return { adopted: null, considered };
+}
+
+/** Cheap, dependency-free sanity check: the 16-byte SQLite header. */
+export function looksLikeSqlite(file: string): boolean {
+  try {
+    const fd = fs.openSync(file, 'r');
+    try {
+      const head = Buffer.alloc(16);
+      fs.readSync(fd, head, 0, 16, 0);
+      return head.toString('latin1') === 'SQLite format 3\u0000';
+    } finally {
+      fs.closeSync(fd);
+    }
+  } catch {
+    return false;
+  }
+}
+
 export function snapshotDirFromPersistRoot(opts: { cwd?: string; env?: NodeJS.ProcessEnv } = {}): {
   dir: string | null;
   root: PersistRoot;

@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 
-import { ensureBootstrap, insideDeploymentTree, resolvePersistRoot } from './persist-root';
+import { ensureBootstrap, insideDeploymentTree, rescuePreviousDeploymentDb, resolvePersistRoot } from './persist-root';
 
 /**
  * WHERE THE DATABASE LIVES — and why it must not live inside the deploy.
@@ -138,14 +138,22 @@ export function resolveDbLocation(cwd: string = process.cwd()): DbLocation {
     }
     const target = path.join(root.dir, 'alaya.db');
     let migrated = false;
-    if (!exists(target) && exists(abs)) migrated = copyDatabaseSet(abs, target);
+    let reason = 'DATABASE_PATH pointed inside the deployment; the persistent copy is authoritative';
+    if (!exists(target)) {
+      const rescued = rescuePreviousDeploymentDb(root.dir, { cwd });
+      if (rescued.adopted) {
+        reason = 'adopted the database the previous deployment was serving';
+      } else if (exists(abs)) {
+        migrated = copyDatabaseSet(abs, target);
+      }
+    }
     ensureBootstrap(root.dir, { cwd, source: root.source });
     cached = {
       path: target,
       source: 'external',
       external: true,
       migrated,
-      reason: 'DATABASE_PATH pointed inside the deployment; the persistent copy is authoritative',
+      reason,
     };
     return cached;
   }
@@ -177,8 +185,22 @@ export function resolveDbLocation(cwd: string = process.cwd()): DbLocation {
   }
 
   // First boot with the persistent location available: carry the current
-  // database across so nothing the owner already did is lost.
+  // database across so nothing the owner already did is lost. If this boot is
+  // the first one AFTER a deploy there is nothing here — the previous build's
+  // database is still on disk, so it is adopted instead of starting empty.
+  const rescued = rescuePreviousDeploymentDb(root.dir, { cwd });
   let migrated = false;
+  if (rescued.adopted) {
+    ensureBootstrap(root.dir, { cwd, source: root.source });
+    cached = {
+      path: rescued.adopted,
+      source: 'external',
+      external: true,
+      migrated: false,
+      reason: 'adopted the database the previous deployment was serving',
+    };
+    return cached;
+  }
   if (exists(localPath)) {
     if (!copyDatabaseSet(localPath, externalPath)) {
       cached = {
