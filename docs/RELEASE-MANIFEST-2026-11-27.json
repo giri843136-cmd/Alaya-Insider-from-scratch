@@ -1,0 +1,39 @@
+{
+  "preparedAt": "2026-11-27T16:38:00Z",
+  "frozen": true,
+  "pr": 116,
+  "prState": "OPEN",
+  "commit": "bb27ecf391fc59916ac4a4d623bd8baf7f09e6fc",
+  "branch": "arena/05a46346-alaya-insider-from-scratch",
+  "productionServing": "2642d48d098f2ccee71ec9ca3a43272e80476a68",
+  "archive": {
+    "path": "/tmp/release/alaya-insider-bb27ecf.tar.gz",
+    "sha256": "612632dbf30e99210f4d7b3635d012ab12a5c3dc64874fd40de23924186b824b",
+    "bytes": 257625668,
+    "trackedFiles": 1831,
+    "treeDigest": "39e8bb03e13487f2",
+    "builtWith": "node scripts/make-deploy-archive.mjs --out /tmp/release/alaya-insider-bb27ecf.tar.gz",
+    "containsDatabase": false,
+    "containsNodeModules": false,
+    "containsGitDir": false,
+    "rebuildRequiredAfterMerge": true
+  },
+  "git": {
+    "ref": "origin/arena/05a46346-alaya-insider-from-scratch",
+    "commit": "bb27ecf391fc59916ac4a4d623bd8baf7f09e6fc"
+  },
+  "expectedAfterDeploy": {
+    "database.external": true,
+    "database.source": "external",
+    "database.recovery": "ok",
+    "database.persistRoot.source": "home",
+    "database.counts.products": 21,
+    "content.categories": 452,
+    "content.brands": 6
+  },
+  "protectedUntil": [
+    "database.external === true in production",
+    "counts verified against the original catalogue",
+    "an independently recoverable off-site backup object exists"
+  ]
+}
