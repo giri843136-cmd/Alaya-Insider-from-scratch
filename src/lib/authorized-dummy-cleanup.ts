@@ -257,6 +257,9 @@ export async function runAuthorizedDummyCleanup(): Promise<void> {
       setBlocked(db, attemptedAt, initialPlan.reason);
       return;
     }
+    const genuineRowBefore = JSON.stringify(
+      db.prepare('SELECT * FROM products WHERE id = ?').get(initialPlan.genuine.id),
+    );
 
     // Refuse existing deletion history for these exact slugs. It would make
     // the new permanent tombstone ambiguous and must be reviewed, not guessed.
@@ -329,7 +332,14 @@ export async function runAuthorizedDummyCleanup(): Promise<void> {
       brands: tableCount(db, 'brands'),
       collections: tableCount(db, 'collections'),
     };
-    const afterPlan = remaining.length === 1 && remaining[0].slug === GENUINE_PRODUCT_SLUG;
+    const genuineRowAfter = JSON.stringify(
+      db.prepare('SELECT * FROM products WHERE id = ?').get(initialPlan.genuine.id),
+    );
+    const afterPlan =
+      remaining.length === 1 &&
+      remaining[0].id === initialPlan.genuine.id &&
+      remaining[0].slug === GENUINE_PRODUCT_SLUG &&
+      genuineRowAfter === genuineRowBefore;
     const tombstones = db.prepare(
       `SELECT product_id AS id, slug FROM purged_products WHERE slug IN (${placeholders}) ORDER BY slug`,
     ).all(...DUMMY_PRODUCT_SLUGS) as CleanupPair[];
