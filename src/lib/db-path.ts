@@ -1,6 +1,8 @@
 import fs from 'fs';
 import path from 'path';
 
+import { ensureBootstrap, insideDeploymentTree, resolvePersistRoot } from './persist-root';
+
 /**
  * WHERE THE DATABASE LIVES — and why it must not live inside the deploy.
  *
@@ -78,6 +80,25 @@ function exists(p: string): boolean {
   }
 }
 
+/** Copy the database and its WAL sidecars; a missing sidecar is not fatal. */
+function copyDatabaseSet(from: string, to: string): boolean {
+  try {
+    fs.copyFileSync(from, to);
+  } catch {
+    return false;
+  }
+  for (const suffix of ['-wal', '-shm']) {
+    if (exists(from + suffix)) {
+      try {
+        fs.copyFileSync(from + suffix, to + suffix);
+      } catch {
+        /* a missing sidecar is not fatal */
+      }
+    }
+  }
+  return true;
+}
+
 export function resolveDbLocation(cwd: string = process.cwd()): DbLocation {
   if (cached) return cached;
 
@@ -85,62 +106,94 @@ export function resolveDbLocation(cwd: string = process.cwd()): DbLocation {
   if (fromEnv) {
     const abs = path.resolve(cwd, fromEnv);
     const external = !abs.startsWith(path.resolve(cwd) + path.sep);
-    cached = { path: abs, source: 'env', external, migrated: false };
+
+    // An operator path OUTSIDE the deployment is used verbatim, as always.
+    if (external) {
+      cached = { path: abs, source: 'env', external: true, migrated: false };
+      return cached;
+    }
+
+    // ── A path INSIDE the deployment is not where the database can live ────
+    // Hostinger replaces the deployment directory on every deploy, so this path
+    // is destroyed by the next one. Rather than second-guess the operator
+    // silently, the file is CARRIED ACROSS to the persistent root first, and the
+    // move is reported (`migrated`, `reason`) so /api/version tells the truth.
+    //
+    // Only inside a deployment tree: on an ordinary checkout or a test, an
+    // explicit DATABASE_PATH stays verbatim, exactly as the owner's rule says.
+    if (!insideDeploymentTree(cwd)) {
+      cached = { path: abs, source: 'env', external: false, migrated: false };
+      return cached;
+    }
+    const root = resolvePersistRoot({ cwd });
+    if (!root.dir) {
+      cached = {
+        path: abs,
+        source: 'env',
+        external: false,
+        migrated: false,
+        reason: 'DATABASE_PATH points inside the deployment and no persistent directory is available',
+      };
+      return cached;
+    }
+    const target = path.join(root.dir, 'alaya.db');
+    let migrated = false;
+    if (!exists(target) && exists(abs)) migrated = copyDatabaseSet(abs, target);
+    ensureBootstrap(root.dir, { cwd, source: root.source });
+    cached = {
+      path: target,
+      source: 'external',
+      external: true,
+      migrated,
+      reason: 'DATABASE_PATH pointed inside the deployment; the persistent copy is authoritative',
+    };
     return cached;
   }
 
   const localPath = path.resolve(cwd, LOCAL_DB);
-  const externalDir = path.resolve(cwd, '..', EXTERNAL_DIR);
-  const externalPath = path.join(externalDir, 'alaya.db');
+  const root = resolvePersistRoot({ cwd });
 
-  if (exists(externalPath)) {
-    // Already migrated on a previous boot: it wins, always. A stale copy inside
-    // the deploy must never take over just because a deploy recreated it.
-    cached = { path: externalPath, source: 'external', external: true, migrated: false };
-    return cached;
-  }
-
-  const writable = canWriteDir(externalDir);
-  if (!writable) {
+  if (!root.dir) {
     cached = {
       path: localPath,
       source: 'deploy-dir',
       external: false,
       migrated: false,
-      reason: 'the directory next to the deployment is not writable on this host',
+      reason: root.reasons.length
+        ? 'no writable persistent directory was found outside the deployment'
+        : 'the directory next to the deployment is not writable on this host',
     };
     return cached;
   }
 
-  // First boot with the external location available: carry the current
+  const externalPath = path.join(root.dir, 'alaya.db');
+
+  if (exists(externalPath)) {
+    // Already migrated on a previous boot: it wins, always. A stale copy inside
+    // the deploy must never take over just because a deploy recreated it.
+    ensureBootstrap(root.dir, { cwd, source: root.source });
+    cached = { path: externalPath, source: 'external', external: true, migrated: false };
+    return cached;
+  }
+
+  // First boot with the persistent location available: carry the current
   // database across so nothing the owner already did is lost.
   let migrated = false;
   if (exists(localPath)) {
-    try {
-      fs.copyFileSync(localPath, externalPath);
-      // WAL sidecars must travel with it or the copy can be behind.
-      for (const suffix of ['-wal', '-shm']) {
-        if (exists(localPath + suffix)) {
-          try {
-            fs.copyFileSync(localPath + suffix, externalPath + suffix);
-          } catch {
-            /* a missing sidecar is not fatal */
-          }
-        }
-      }
-      migrated = true;
-    } catch (e: any) {
+    if (!copyDatabaseSet(localPath, externalPath)) {
       cached = {
         path: localPath,
         source: 'deploy-dir',
         external: false,
         migrated: false,
-        reason: `could not copy the database out of the deployment (${e?.message || 'unknown error'})`,
+        reason: 'could not copy the database out of the deployment',
       };
       return cached;
     }
+    migrated = true;
   }
 
+  ensureBootstrap(root.dir, { cwd, source: root.source });
   cached = { path: externalPath, source: 'external', external: true, migrated };
   return cached;
 }
@@ -162,7 +215,10 @@ export function describeDbLocation(): Omit<DbLocation, 'path'> & { backend: stri
   }
   const { path: _omit, ...rest } = loc;
   void _omit;
-  return { ...rest, backend };
+  // Reasons can name directories; the description must not (this endpoint is
+  // reachable without a session and must never leak a filesystem path).
+  const safe = rest.reason ? { ...rest, reason: 'see server logs' } : rest;
+  return { ...safe, backend };
 }
 
 /**

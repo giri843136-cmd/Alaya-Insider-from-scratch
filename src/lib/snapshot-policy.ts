@@ -17,6 +17,8 @@
 import fs from 'fs';
 import path from 'path';
 
+import { snapshotDirFromPersistRoot } from './persist-root';
+
 export interface SnapshotDirCheck {
   ok: boolean;
   code: 'OK' | 'UNSET' | 'INSIDE_APP_ROOT' | 'INSIDE_PUBLIC';
@@ -78,6 +80,25 @@ export interface SnapshotListingEntry {
  * policy the writer uses, so a mis-configured SNAPSHOT_DIR shows up here with
  * `configured: false`-style codes instead of a silent empty list.
  */
+/**
+ * WHICH DIRECTORY SNAPSHOTS GO IN — one answer for both triggers and the listing.
+ *
+ *   SNAPSHOT_DIR set   → that, verbatim (an operator choice is never overridden)
+ *   otherwise          → `<persistent root>/snapshots`, but ONLY when this
+ *                        application has already bootstrapped it (the marker
+ *                        file is the receipt). No marker → the owner's original
+ *                        rule holds: unset means disabled, never a guess.
+ */
+export function resolveSnapshotDir(
+  envDir: string | undefined,
+  opts: { cwd?: string; env?: NodeJS.ProcessEnv } = {},
+): { dir: string | null; source: 'env' | 'persistent-root' | 'unset' } {
+  const trimmed = String(envDir || '').trim();
+  if (trimmed) return { dir: trimmed, source: 'env' };
+  const { dir } = snapshotDirFromPersistRoot(opts);
+  return dir ? { dir, source: 'persistent-root' } : { dir: null, source: 'unset' };
+}
+
 export function listSnapshots(
   dir: string | undefined,
   appRoot: string,
