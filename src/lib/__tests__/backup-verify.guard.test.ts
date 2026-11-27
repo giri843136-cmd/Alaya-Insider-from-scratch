@@ -204,6 +204,21 @@ describe('backup verification', () => {
     expect(report.reason).toMatch(/genuine product is missing/);
   });
 
+  it('accepts an immutable timestamped run folder while retaining legacy daily-folder compatibility', () => {
+    const { manifest } = bucket(Buffer.from('not-used-for-path-check'));
+    const timestamped = {
+      ...manifest,
+      parts: manifest.parts.map((part) => ({
+        ...part,
+        name: part.name.replace('db/2026-11-27/', 'db/2026-11-27T182445-a1b2c3d4/'),
+      })),
+    };
+    const result = validateManifest(timestamped);
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.prefix).toBe('db/2026-11-27T182445-a1b2c3d4');
+    expect(validateManifest(manifest).ok).toBe(true);
+  });
+
   it('9 · duplicate or out-of-order parts are rejected by the manifest validator', () => {
     const base = {
       format: 1,
