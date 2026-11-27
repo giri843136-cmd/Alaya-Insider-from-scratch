@@ -56,8 +56,15 @@ export function buildSitemapEntries(): SitemapEntry[] {
   const cacheable = process.env.NODE_ENV === 'production';
   const revision = getCatalogueRevision(db);
   if (cacheable && cached && cached.revision === revision && Date.now() - cached.at < CACHE_TTL_MS) return cached.entries;
-  const entries = buildUncached(db);
-  if (cacheable) cached = { at: Date.now(), entries, revision: getCatalogueRevision(db) };
+  let entries = buildUncached(db);
+  let settledRevision = getCatalogueRevision(db);
+  // If an admin write lands while the sitemap is being assembled, rebuild once
+  // against the newer committed state rather than caching a mixed list.
+  if (settledRevision !== revision) {
+    entries = buildUncached(db);
+    settledRevision = getCatalogueRevision(db);
+  }
+  if (cacheable) cached = { at: Date.now(), entries, revision: settledRevision };
   return entries;
 }
 
