@@ -124,7 +124,7 @@ export function verifyBakedIdentity(cwd = process.cwd()) {
   const mismatched = [];
   let checked = 0;
   for (const entry of raw.files) {
-    if (!entry || typeof entry.p !== 'string' || entry.p.includes('..') || path.isAbsolute(entry.p)) {
+    if (!entry || typeof entry.p !== 'string' || path.isAbsolute(entry.p) || entry.p.split(/[\\/]/).includes('..')) {
       return { ok: false, reason: `${IDENTITY_FILE} contains an unsafe path entry` };
     }
     const abs = path.join(cwd, entry.p);
