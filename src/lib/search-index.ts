@@ -22,6 +22,7 @@
  * cheaper and cannot leak a subscription to the browser.
  */
 import type { SuggestCatalog } from './search-suggest';
+import { getCatalogueRevision } from './catalogue-revision';
 
 export const SEARCH_INDEX_TTL_MS = 45_000;
 
@@ -33,9 +34,9 @@ type ProductRow = {
   category_slug: string | null;
 };
 
-type Db = { prepare: (sql: string) => { all: (...params: unknown[]) => unknown[] } };
+type Db = { prepare: (sql: string) => { all: (...params: unknown[]) => unknown[]; get: (...params: unknown[]) => unknown } };
 
-let cached: { catalog: SuggestCatalog; builtAt: number } | null = null;
+let cached: { catalog: SuggestCatalog; builtAt: number; revision: number | null } | null = null;
 
 /** Drop the snapshot. Call after any write that changes public discoverability. */
 export function invalidateSearchIndex(): void {
@@ -154,9 +155,18 @@ export function loadSearchCatalog(db: Db): SuggestCatalog {
 
 /** Cached snapshot: the one call the route makes. */
 export function getSearchCatalog(db: Db, now = Date.now()): SuggestCatalog {
-  if (cached && now - cached.builtAt < SEARCH_INDEX_TTL_MS) return cached.catalog;
-  const catalog = loadSearchCatalog(db);
-  cached = { catalog, builtAt: now };
+  // Read the shared DB clock before using a process-local cache. A save on a
+  // different Node worker changes this value and forces a rebuild immediately.
+  const before = getCatalogueRevision(db);
+  if (cached && cached.revision === before && now - cached.builtAt < SEARCH_INDEX_TTL_MS) return cached.catalog;
+  let catalog = loadSearchCatalog(db);
+  let revision = getCatalogueRevision(db);
+  // Do not cache a mixed snapshot if another admin save commits during loading.
+  if (revision !== before) {
+    catalog = loadSearchCatalog(db);
+    revision = getCatalogueRevision(db);
+  }
+  cached = { catalog, builtAt: now, revision };
   return catalog;
 }
 

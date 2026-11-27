@@ -6,7 +6,7 @@ import { publicProduct } from '@/lib/public-product';
 import { normalizeImageSource } from '@/lib/image-provenance';
 import { v4 as uuid } from 'uuid';
 import slugify from 'slugify';
-import { revalidateCatalogue } from '@/lib/revalidate';
+import { invalidateContent } from '@/lib/revalidate';
 import { invalidateSearchIndex } from '@/lib/search-index';
 
 // TASK 26: public allow-list — NO internal id, NO parent_id, NO sort_order.
@@ -149,7 +149,7 @@ export async function POST(req: NextRequest) {
       normalizeImageSource(data.image_source));
 
     invalidateSearchIndex();
-    revalidateCatalogue(['/categories', '/products']);
+    invalidateContent('category', { extra: ['/categories', '/products'] });
     return NextResponse.json({ id, slug }, { status: 201 });
   } catch (e: any) {
     console.error('Category create error:', e);

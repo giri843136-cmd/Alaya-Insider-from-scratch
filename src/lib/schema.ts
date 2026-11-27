@@ -200,6 +200,11 @@ export function initializeDatabase() {
       key TEXT PRIMARY KEY, value TEXT DEFAULT '', group_name TEXT DEFAULT 'general',
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
+    CREATE TABLE IF NOT EXISTS catalogue_revision (
+      singleton INTEGER PRIMARY KEY CHECK(singleton = 1),
+      revision INTEGER NOT NULL DEFAULT 0
+    );
+    INSERT OR IGNORE INTO catalogue_revision (singleton, revision) VALUES (1, 0);
     -- Amazon Creators API price cache — dual-store (composite key store+asin).
     -- ok=1 payload cached 1h (Amazon hourly-refresh policy), ok=0 failures 60s.
     CREATE TABLE IF NOT EXISTS amazon_price_cache (

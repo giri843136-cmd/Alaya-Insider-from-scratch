@@ -143,9 +143,20 @@ describe('2. every route that writes the catalogue invalidates it', () => {
 
   it.each(routes)('%s invalidates the search index and the route cache', (file) => {
     const src = fs.readFileSync(path.join(ROOT, file), 'utf8');
-    // One of the two names is fine: `invalidateContent` (the area map) for
-    // content routes, `invalidateSearchIndex` where autocomplete is affected.
-    expect(src).toMatch(/invalidateContent\(|revalidateCatalogue\(|invalidateSearchIndex\(\)/);
+    // Every persisted content write must pass through the shared revision
+    // bump as well as local route/search invalidation. A local-only cache drop
+    // cannot notify a different Hostinger worker.
+    expect(src).toMatch(/invalidateContent\(|revalidateCatalogue\(/);
+  });
+
+  it.each([
+    ['src/app/api/products/import/route.ts', "invalidateContent('product'"],
+    ['src/app/api/categories/route.ts', "invalidateContent('category'"],
+    ['src/app/api/categories/[id]/route.ts', "invalidateContent('category'"],
+    ['src/app/api/brands/[id]/route.ts', "invalidateContent('brand'"],
+  ])('%s refreshes the durable recovery snapshot for its content area', (file, expected) => {
+    const src = fs.readFileSync(path.join(ROOT, file), 'utf8');
+    expect(src).toContain(expected);
   });
 
   it('click counters are NOT treated as catalogue writes (no invalidate per click)', () => {

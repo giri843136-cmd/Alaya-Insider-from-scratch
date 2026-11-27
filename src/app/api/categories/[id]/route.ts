@@ -4,7 +4,7 @@ import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
 import { normalizeImageSource } from '@/lib/image-provenance';
 import { invalidateSearchIndex } from '@/lib/search-index';
-import { revalidateCatalogue } from '@/lib/revalidate';
+import { invalidateContent } from '@/lib/revalidate';
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   ensureDbReady();
@@ -108,7 +108,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 
     // 2026-11-26: the autocomplete snapshot must not outlive a catalogue write.
     invalidateSearchIndex();
-    revalidateCatalogue();
+    invalidateContent('category');
     return NextResponse.json({ success: true });
   } catch (e: any) {
     console.error('Category update error:', e);
@@ -141,7 +141,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
 
     // 2026-11-26: the autocomplete snapshot must not outlive a catalogue write.
     invalidateSearchIndex();
-    revalidateCatalogue();
+    invalidateContent('category');
     return NextResponse.json({ success: true });
   } catch (e: any) {
     console.error('Category delete error:', e);

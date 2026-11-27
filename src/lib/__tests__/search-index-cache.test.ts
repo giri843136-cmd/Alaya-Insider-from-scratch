@@ -13,6 +13,10 @@
  * Plus the more important half: what the loader is allowed to include at all.
  */
 import Database from 'better-sqlite3';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import { bumpCatalogueRevision } from '@/lib/catalogue-revision';
 import {
   SEARCH_INDEX_TTL_MS,
   getSearchCatalog,
@@ -21,8 +25,8 @@ import {
   searchIndexAge,
 } from '@/lib/search-index';
 
-function makeDb() {
-  const db = new Database(':memory:');
+function makeDb(file = ':memory:') {
+  const db = new Database(file);
   db.exec(`
     CREATE TABLE brands (id TEXT PRIMARY KEY, name TEXT, slug TEXT);
     CREATE TABLE categories (id TEXT PRIMARY KEY, name TEXT, slug TEXT, parent_id TEXT);
@@ -33,6 +37,8 @@ function makeDb() {
     CREATE TABLE collections (id TEXT PRIMARY KEY, name TEXT, slug TEXT, is_active INTEGER, sort_order INTEGER DEFAULT 0);
     CREATE TABLE articles (id TEXT PRIMARY KEY, title TEXT, slug TEXT, status TEXT, published_at TEXT, deleted_at TEXT);
     CREATE TABLE comparisons (id TEXT PRIMARY KEY, title TEXT, slug TEXT, status TEXT);
+    CREATE TABLE catalogue_revision (singleton INTEGER PRIMARY KEY CHECK(singleton = 1), revision INTEGER NOT NULL DEFAULT 0);
+    INSERT INTO catalogue_revision (singleton, revision) VALUES (1, 0);
   `);
   db.prepare("INSERT INTO brands VALUES ('b1','Muji','muji')").run();
   db.prepare("INSERT INTO brands VALUES ('b2','Ghost','ghost')").run();
@@ -126,6 +132,26 @@ describe('freshness', () => {
     db.prepare("UPDATE products SET status = 'published', name = 'Muji Ultrasonic Diffuser' WHERE slug = 'muji-aroma-diffuser'").run();
     invalidateSearchIndex();
     expect(getSearchCatalog(db).products.map((p) => p.name)).toEqual(['Muji Ultrasonic Diffuser']);
+  });
+
+  it('refreshes immediately after a different database connection commits a content revision', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'search-revision-'));
+    const file = path.join(dir, 'catalogue.db');
+    const writer = makeDb(file) as any;
+    const reader = new Database(file) as any;
+    try {
+      const first = getSearchCatalog(reader);
+      expect(first.products.map((p: any) => p.name)).not.toContain('Muji Air Purifier');
+      writer.prepare("INSERT INTO products VALUES ('p99','Muji Air Purifier','muji-air-purifier','b1','c2',NULL,'published',NULL,0)").run();
+      bumpCatalogueRevision(writer);
+      const next = getSearchCatalog(reader);
+      expect(next).not.toBe(first);
+      expect(next.products.map((p: any) => p.name)).toContain('Muji Air Purifier');
+    } finally {
+      reader.close();
+      writer.close();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('rebuilds by itself once the TTL expires (edits made directly in the database)', () => {
