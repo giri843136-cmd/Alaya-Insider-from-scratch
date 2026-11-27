@@ -430,10 +430,13 @@ export function startOffsiteBackupSchedule(): void {
     }
   };
 
-  // A little after boot, so the catalogue and the seed are settled.
-  setTimeout(() => void run(), 60_000);
+  // ensureDbReady calls this only after schema + catalogue initialization has
+  // completed. Start the first verification pass now: delaying it by a minute
+  // leaves a just-deployed process reporting "unverified" even though the
+  // configured backup is already available to restore-test.
   timer = setInterval(() => void run(), DAY_MS);
   if (typeof (timer as any)?.unref === 'function') (timer as any).unref();
+  void run();
 }
 
 /**
