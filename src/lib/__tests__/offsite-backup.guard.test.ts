@@ -50,6 +50,9 @@ beforeEach(() => {
   failNext = false;
   delete process.env.SUPABASE_URL;
   delete process.env.SUPABASE_SERVICE_KEY;
+  delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+  delete process.env.SUPABASE_SECRET_KEY;
+  delete process.env.SUPABASE_API_KEY;
   jest.resetModules();
   (global as any).fetch = makeFetch();
 });
@@ -61,6 +64,28 @@ describe('off-site backup', () => {
     expect(result.skipped).toBe(true);
     expect(result.reason).toMatch(/not configured/);
     expect(calls).toHaveLength(0); // no network call, ever
+    expect(offsiteBackupStatus()).toEqual(expect.objectContaining({ configured: false, bucket: null }));
+  });
+
+  it('accepts the legacy Hostinger SUPABASE_API_KEY name only for a new-format Supabase secret', async () => {
+    process.env.SUPABASE_URL = 'https://example.supabase.co';
+    process.env.SUPABASE_API_KEY = 'sb_secret_test-only-credential';
+
+    const { offsiteBackupConfig, offsiteBackupStatus } = await import('@/lib/offsite-backup');
+    expect(offsiteBackupConfig()).toEqual({
+      url: 'https://example.supabase.co',
+      key: 'sb_secret_test-only-credential',
+      bucket: 'alaya-backups',
+    });
+    expect(offsiteBackupStatus()).toEqual(expect.objectContaining({ configured: true, bucket: 'alaya-backups' }));
+  });
+
+  it('does not accept a public/publishable key from SUPABASE_API_KEY as a backup credential', async () => {
+    process.env.SUPABASE_URL = 'https://example.supabase.co';
+    process.env.SUPABASE_API_KEY = 'sb_publishable_public-only-key';
+
+    const { offsiteBackupConfig, offsiteBackupStatus } = await import('@/lib/offsite-backup');
+    expect(offsiteBackupConfig()).toBeNull();
     expect(offsiteBackupStatus()).toEqual(expect.objectContaining({ configured: false, bucket: null }));
   });
 
