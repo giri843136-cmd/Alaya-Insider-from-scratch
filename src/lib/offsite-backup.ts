@@ -206,7 +206,10 @@ export async function runOffsiteBackupNow(): Promise<OffsiteBackupResult> {
 
     // 3. Split into parts and upload each one.
     const day = at.slice(0, 10);
-    const prefix = `db/${day}`;
+    // Every upload gets its own immutable folder. A failed retry must never
+    // overwrite the parts referenced by an already-verified same-day manifest.
+    const runId = `${at.slice(11, 19).replace(/:/g, '')}-${crypto.randomBytes(4).toString('hex')}`;
+    const prefix = `db/${day}T${runId}`;
     const parts: Array<{ name: string; bytes: number; sha256: string }> = [];
     const totalParts = Math.max(1, Math.ceil(gzBytes / PART_BYTES));
     const fd = fs.openSync(gz, 'r');
@@ -363,9 +366,11 @@ export async function pruneOldBackups(config: OffsiteBackupConfig, now = Date.no
     const stale = new Set<string>();
     for (const entry of Array.isArray(listing) ? listing : []) {
       const name = String(entry?.name || '');
-      const match = /^(db\/\d{4}-\d{2}-\d{2})\//.exec(name) || /^(db\/\d{4}-\d{2}-\d{2})$/.exec(name);
-      const day = match?.[1]?.slice(3);
-      if (day && day < cutoff) stale.add(match![1]);
+      const relative = name.replace(/^db\//, '').replace(/\/$/, '');
+      const folder = relative.split('/')[0];
+      const match = /^(\d{4}-\d{2}-\d{2})(?:T\d{6}-[a-f0-9]{8})?$/.exec(folder);
+      const day = match?.[1];
+      if (day && day < cutoff) stale.add(`db/${folder}`);
     }
     let removed = 0;
     for (const prefix of stale) {
