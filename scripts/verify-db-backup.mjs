@@ -332,6 +332,23 @@ if (LIVE) {
     const snapSlugs = new Set(live.map((p) => p.slug));
     const missingFromSnapshot = [...liveSlugs].filter((s) => !snapSlugs.has(s));
     const extraInSnapshot = [...snapSlugs].filter((s) => !liveSlugs.has(s));
+    // Counts the live site publishes. /api/version reports the catalogue's own
+    // figures, so a count that differs here is a snapshot taken at a different
+    // moment (or from a different database) — the stale-copy signal.
+    const liveCounts = {
+      products: typeof version.products === 'number' ? version.products : null,
+      categories: typeof version.content?.categories === 'number' ? version.content.categories : null,
+      brands: typeof version.content?.brands === 'number' ? version.content.brands : null,
+    };
+    const snapshotCounts = {
+      products: live.length,
+      categories: typeof counts.categories === 'number' ? counts.categories : null,
+      brands: typeof counts.brands === 'number' ? counts.brands : null,
+    };
+    const countMismatches = Object.keys(liveCounts)
+      .filter((k) => liveCounts[k] !== null && snapshotCounts[k] !== null && liveCounts[k] !== snapshotCounts[k])
+      .map((k) => `${k}: live ${liveCounts[k]} vs snapshot ${snapshotCounts[k]}`);
+    const totalMismatches = countMismatches.length + missingFromSnapshot.length;
     liveComparison = {
       liveSha: version.sha,
       liveProducts: version.products,
@@ -339,13 +356,18 @@ if (LIVE) {
       liveListed: liveSlugs.size,
       missingFromSnapshot,
       extraInSnapshot,
+      liveCounts,
+      snapshotCounts,
+      countMismatches,
       contentFingerprint: version.content?.fingerprint ?? null,
     };
     record(
       'snapshot agrees with the live site',
-      missingFromSnapshot.length === 0 || liveSlugs.size === 0,
+      totalMismatches === 0,
       `live ${liveSlugs.size} listed / ${version.products} counted, snapshot ${live.length}; ` +
-        `${missingFromSnapshot.length} live slug(s) absent from the snapshot, ${extraInSnapshot.length} extra`,
+        `${missingFromSnapshot.length} live slug(s) absent, ${extraInSnapshot.length} extra, ` +
+        `${countMismatches.length} count mismatch(es)` +
+        (countMismatches.length ? ` — ${countMismatches.join('; ')}` : ''),
       { extra: { live: liveComparison } },
     );
   } catch (err) {

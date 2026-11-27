@@ -252,13 +252,23 @@ describe('verify-db-backup', () => {
    * exercises nothing is worse than no test. This serves the two endpoints the
    * verifier calls.
    */
-  async function fakeSite(liveSlugs: string[]) {
+  async function fakeSite(liveSlugs: string[], counts: { products?: number; categories?: number; brands?: number } = {}) {
     // eslint-disable-next-line @typescript-eslint/no-var-requires
     const http = require('http');
     const server = http.createServer((req: any, res: any) => {
       res.setHeader('content-type', 'application/json');
       if (String(req.url).startsWith('/api/version')) {
-        res.end(JSON.stringify({ sha: 'a'.repeat(40), products: liveSlugs.length, content: { fingerprint: 'fp' } }));
+        res.end(
+          JSON.stringify({
+            sha: 'a'.repeat(40),
+            products: counts.products ?? liveSlugs.length,
+            content: {
+              fingerprint: 'fp',
+              ...(counts.categories !== undefined ? { categories: counts.categories } : {}),
+              ...(counts.brands !== undefined ? { brands: counts.brands } : {}),
+            },
+          }),
+        );
         return;
       }
       if (String(req.url).startsWith('/api/products')) {
@@ -312,6 +322,30 @@ describe('verify-db-backup', () => {
       const check = manifest.checks.find((c: any) => c.check === 'snapshot agrees with the live site');
       expect(check.status).toBe('FAIL');
       expect(manifest.live.missingFromSnapshot).toContain('saved-after-the-backup');
+      expect(code).not.toBe(0);
+    } finally {
+      await site.close();
+    }
+  });
+
+  it('7: --live FAILS when a TABLE COUNT disagrees, even with identical slugs', async () => {
+    const live = liveDatabase();
+    const dir = download(live.dir, live.dbPath);
+    cleanups.push(() => {
+      live.close();
+      fs.rmSync(live.dir, { recursive: true, force: true });
+      fs.rmSync(dir, { recursive: true, force: true });
+    });
+
+    // Same slug set, but the live catalogue holds 999 categories while this copy
+    // has fewer: a copy from a different database, or an older one.
+    const site = await fakeSite(['a-live-product', GENUINE], { categories: 999 });
+    try {
+      const { code, manifest } = await runVerifierAsync(dir, ['--live', site.url]);
+      const check = manifest.checks.find((c: any) => c.check === 'snapshot agrees with the live site');
+      expect(check.status).toBe('FAIL');
+      expect(check.detail).toMatch(/categories: live 999/);
+      expect(manifest.live.countMismatches.length).toBeGreaterThan(0);
       expect(code).not.toBe(0);
     } finally {
       await site.close();
