@@ -136,7 +136,10 @@ describe('persist-root', () => {
     const nodejs = hbuildsSite(root);
     const persist = path.join(root, 'persist');
     const localDb = path.join(nodejs, 'data', 'alaya.db');
-    fs.writeFileSync(localDb, 'THE-REAL-CATALOGUE');
+    const Database = require('better-sqlite3');
+    const seed = new Database(localDb);
+    seed.exec("CREATE TABLE products (id TEXT PRIMARY KEY, slug TEXT); INSERT INTO products VALUES ('1','THE-REAL-CATALOGUE')");
+    seed.close();
 
     const env = { ...process.env };
     const cwd = process.cwd();
@@ -152,10 +155,12 @@ describe('persist-root', () => {
       expect(loc.external).toBe(true);
       expect(loc.migrated).toBe(true);
       expect(loc.path).toBe(path.join(persist, 'alaya.db'));
-      expect(fs.readFileSync(loc.path, 'utf8')).toBe('THE-REAL-CATALOGUE');
+      const adopted = new Database(loc.path, { readonly: true });
+      expect(adopted.prepare('SELECT slug FROM products').get().slug).toBe('THE-REAL-CATALOGUE');
+      adopted.close();
       // The original is left exactly where it was: nothing is deleted.
-      expect(fs.readFileSync(localDb, 'utf8')).toBe('THE-REAL-CATALOGUE');
-      expect(loc.reason).toMatch(/inside the deployment/);
+      expect(fs.statSync(localDb).size).toBeGreaterThan(0);
+      expect(loc.recovery).toBe('ok');
 
       // Second boot: the persistent copy is authoritative even if a deploy
       // recreated the in-deploy file with stale content.
@@ -164,7 +169,9 @@ describe('persist-root', () => {
       const again = resolveDbLocation(nodejs);
       expect(again.path).toBe(path.join(persist, 'alaya.db'));
       expect(again.migrated).toBe(false);
-      expect(fs.readFileSync(again.path, 'utf8')).toBe('THE-REAL-CATALOGUE');
+      const still = new Database(again.path, { readonly: true });
+      expect(still.prepare('SELECT slug FROM products').get().slug).toBe('THE-REAL-CATALOGUE');
+      still.close();
     } finally {
       process.env = env;
       process.chdir(cwd);

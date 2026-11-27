@@ -1,7 +1,8 @@
 import fs from 'fs';
 import path from 'path';
 
-import { ensureBootstrap, insideDeploymentTree, rescuePreviousDeploymentDb, resolvePersistRoot } from './persist-root';
+import { adoptPreviousDatabase, consistentCopy } from './db-adopt';
+import { ensureBootstrap, insideDeploymentTree, resolvePersistRoot } from './persist-root';
 
 /**
  * WHERE THE DATABASE LIVES — and why it must not live inside the deploy.
@@ -51,6 +52,21 @@ export type DbLocation = {
   migrated: boolean;
   /** Why the external location was refused, when it was. */
   reason?: string;
+  /**
+   * What happened to the data this process serves:
+   *   ok      — an existing database was adopted/verified (or already in place)
+   *   fresh   — no database has ever existed here; this is a first boot
+   *   in-place— the real database is being served from inside the deployment
+   *             because no persistent directory is writable (data intact, but
+   *             a deploy can still replace it)
+   *   failed  — a database exists and could NOT be adopted; opening one is
+   *             refused so nothing is silently re-seeded
+   */
+  recovery?: 'ok' | 'fresh' | 'in-place' | 'failed';
+  /** Per-table row counts of the adopted database. Never any path. */
+  counts?: Record<string, number>;
+  /** Candidate sources that were rejected, by file name only. */
+  attempts?: { file: string; error?: string }[];
 };
 
 let cached: DbLocation | null = null;
@@ -102,122 +118,133 @@ function copyDatabaseSet(from: string, to: string): boolean {
 export function resolveDbLocation(cwd: string = process.cwd()): DbLocation {
   if (cached) return cached;
 
+  const deployment = insideDeploymentTree(cwd);
   const fromEnv = (process.env.DATABASE_PATH || '').trim();
-  if (fromEnv) {
-    const abs = path.resolve(cwd, fromEnv);
-    const external = !abs.startsWith(path.resolve(cwd) + path.sep);
+  const localPath = path.resolve(cwd, LOCAL_DB);
 
-    // An operator path OUTSIDE the deployment is used verbatim, as always.
-    if (external) {
-      cached = { path: abs, source: 'env', external: true, migrated: false };
-      return cached;
-    }
-
-    // ── A path INSIDE the deployment is not where the database can live ────
-    // Hostinger replaces the deployment directory on every deploy, so this path
-    // is destroyed by the next one. Rather than second-guess the operator
-    // silently, the file is CARRIED ACROSS to the persistent root first, and the
-    // move is reported (`migrated`, `reason`) so /api/version tells the truth.
-    //
-    // Only inside a deployment tree: on an ordinary checkout or a test, an
-    // explicit DATABASE_PATH stays verbatim, exactly as the owner's rule says.
-    if (!insideDeploymentTree(cwd)) {
-      cached = { path: abs, source: 'env', external: false, migrated: false };
-      return cached;
-    }
-    const root = resolvePersistRoot({ cwd });
-    if (!root.dir) {
-      cached = {
-        path: abs,
-        source: 'env',
-        external: false,
-        migrated: false,
-        reason: 'DATABASE_PATH points inside the deployment and no persistent directory is available',
-      };
-      return cached;
-    }
-    const target = path.join(root.dir, 'alaya.db');
-    let migrated = false;
-    let reason = 'DATABASE_PATH pointed inside the deployment; the persistent copy is authoritative';
-    if (!exists(target)) {
-      const rescued = rescuePreviousDeploymentDb(root.dir, { cwd });
-      if (rescued.adopted) {
-        reason = 'adopted the database the previous deployment was serving';
-      } else if (exists(abs)) {
-        migrated = copyDatabaseSet(abs, target);
-      }
-    }
-    ensureBootstrap(root.dir, { cwd, source: root.source });
-    cached = {
-      path: target,
-      source: 'external',
-      external: true,
-      migrated,
-      reason,
-    };
+  // ── 1. An explicit DATABASE_PATH OUTSIDE the deployment is used verbatim ────
+  if (fromEnv && !path.resolve(cwd, fromEnv).startsWith(path.resolve(cwd) + path.sep)) {
+    cached = { path: path.resolve(cwd, fromEnv), source: 'env', external: true, migrated: false, recovery: 'ok' };
     return cached;
   }
 
-  const localPath = path.resolve(cwd, LOCAL_DB);
-  const root = resolvePersistRoot({ cwd });
+  // A path INSIDE the deployment is the bug this whole file exists for: a deploy
+  // replaces that directory. It is redirected — but only on a host that really
+  // deploys this way, so a test or a checkout keeps its explicit path verbatim.
+  const envInside = fromEnv ? path.resolve(cwd, fromEnv) : null;
+  if (envInside && !deployment) {
+    cached = { path: envInside, source: 'env', external: false, migrated: false, recovery: 'ok' };
+    return cached;
+  }
 
-  if (!root.dir) {
+  const root = resolvePersistRoot({ cwd });
+  const target = root.dir ? path.join(root.dir, 'alaya.db') : null;
+
+  // ── 2. No writable persistent directory ────────────────────────────────────
+  if (!target) {
+    const inPlace = envInside && exists(envInside) ? envInside : exists(localPath) ? localPath : null;
+    if (inPlace) {
+      // The data is intact and is being served; it is simply not protected yet.
+      // Serving it is strictly better than refusing to start, and nothing is lost.
+      let counts: Record<string, number> | undefined;
+      try {
+        counts = verifySafely(inPlace);
+      } catch {
+        counts = undefined;
+      }
+      cached = {
+        path: inPlace,
+        source: envInside && envInside === inPlace ? 'env' : 'deploy-dir',
+        external: false,
+        migrated: false,
+        recovery: 'in-place',
+        counts,
+        reason:
+          'no writable directory outside the deployment was found; the database is served in place and is NOT protected from the next deploy',
+      };
+      return cached;
+    }
+    const sources = listPreviousDatabasesSafely(cwd);
     cached = {
       path: localPath,
       source: 'deploy-dir',
       external: false,
       migrated: false,
-      reason: root.reasons.length
-        ? 'no writable persistent directory was found outside the deployment'
-        : 'the directory next to the deployment is not writable on this host',
+      recovery: sources.length ? 'failed' : 'fresh',
+      attempts: sources.map((f) => ({ file: path.basename(f), error: 'no writable persistent directory' })),
+      reason: sources.length
+        ? 'a previous database exists but there is nowhere writable to adopt it; refusing to start a fresh catalogue'
+        : 'no writable persistent directory and no previous database; starting from scratch',
     };
     return cached;
   }
 
-  const externalPath = path.join(root.dir, 'alaya.db');
+  // ── 3. Adopt, verify, publish. Never invent data. ──────────────────────────
+  let adoption = adoptPreviousDatabase(target, cwd);
 
-  if (exists(externalPath)) {
-    // Already migrated on a previous boot: it wins, always. A stale copy inside
-    // the deploy must never take over just because a deploy recreated it.
-    ensureBootstrap(root.dir, { cwd, source: root.source });
-    cached = { path: externalPath, source: 'external', external: true, migrated: false };
-    return cached;
+  // A non-deployment host (checkout, CI, a plain VPS) with a local database and
+  // no hbuilds history: carry it out consistently, exactly as before.
+  if (adoption.status === 'fresh' && !deployment && exists(localPath)) {
+    try {
+      const copied = consistentCopy(localPath, target);
+      adoption = {
+        status: 'adopted',
+        path: target,
+        from: localPath,
+        reason: 'carried the in-deployment database out to the persistent root',
+        ...copied,
+        attempts: [],
+        preserved: [localPath],
+      };
+    } catch (err) {
+      adoption = {
+        status: 'failed',
+        path: null,
+        reason: 'the in-deployment database could not be copied consistently; refusing to start a fresh catalogue',
+        attempts: [{ file: localPath, ok: false, error: err instanceof Error ? err.message : String(err) }],
+        preserved: [localPath],
+      };
+    }
   }
 
-  // First boot with the persistent location available: carry the current
-  // database across so nothing the owner already did is lost. If this boot is
-  // the first one AFTER a deploy there is nothing here — the previous build's
-  // database is still on disk, so it is adopted instead of starting empty.
-  const rescued = rescuePreviousDeploymentDb(root.dir, { cwd });
-  let migrated = false;
-  if (rescued.adopted) {
-    ensureBootstrap(root.dir, { cwd, source: root.source });
+  if (adoption.status === 'failed') {
     cached = {
-      path: rescued.adopted,
+      path: target,
       source: 'external',
       external: true,
       migrated: false,
-      reason: 'adopted the database the previous deployment was serving',
+      recovery: 'failed',
+      reason: adoption.reason,
+      attempts: adoption.attempts.map((a) => ({ file: path.basename(a.file), error: a.error })),
     };
     return cached;
   }
-  if (exists(localPath)) {
-    if (!copyDatabaseSet(localPath, externalPath)) {
-      cached = {
-        path: localPath,
-        source: 'deploy-dir',
-        external: false,
-        migrated: false,
-        reason: 'could not copy the database out of the deployment',
-      };
-      return cached;
-    }
-    migrated = true;
-  }
 
   ensureBootstrap(root.dir, { cwd, source: root.source });
-  cached = { path: externalPath, source: 'external', external: true, migrated };
+  cached = {
+    path: target,
+    source: 'external',
+    external: true,
+    migrated: adoption.status === 'adopted',
+    recovery: adoption.status === 'fresh' ? 'fresh' : 'ok',
+    counts: adoption.counts,
+    reason: adoption.reason,
+    attempts: adoption.attempts.filter((a) => !a.ok).map((a) => ({ file: path.basename(a.file), error: a.error })),
+  };
   return cached;
+}
+
+/** Counts only — used when the file is served in place. Never throws outward. */
+function verifySafely(file: string): Record<string, number> | undefined {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const { verifyDatabase } = require('./db-adopt');
+  return verifyDatabase(file).counts;
+}
+
+function listPreviousDatabasesSafely(cwd: string): string[] {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const { listPreviousDatabases } = require('./db-adopt');
+  return listPreviousDatabases(cwd).map((s: { file: string }) => s.file);
 }
 
 /**
