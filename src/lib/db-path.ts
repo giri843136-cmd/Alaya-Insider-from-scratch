@@ -164,3 +164,25 @@ export function describeDbLocation(): Omit<DbLocation, 'path'> & { backend: stri
   void _omit;
   return { ...rest, backend };
 }
+
+/**
+ * Where a catalogue snapshot can be kept so that a DEPLOY cannot lose it.
+ *
+ * "Save snapshot on server" used to write into `data/seed/`, which lives inside
+ * the deployment — the very directory a deploy replaces. So the snapshot the
+ * owner took to make their catalogue final was thrown away by the next deploy,
+ * and that deploy re-seeded from the build-time copy instead.
+ *
+ * When the database itself lives outside the deployment, the snapshot is written
+ * beside it and read first at boot. Returns null when the database is inside the
+ * deployment (nothing outside exists to write to).
+ */
+export function persistentSeedPath(): string | null {
+  try {
+    const loc = resolveDbLocation();
+    if (!loc.external) return null;
+    return path.join(path.dirname(loc.path), 'catalogue-seed.json');
+  } catch {
+    return null;
+  }
+}

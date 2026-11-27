@@ -23,6 +23,9 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 
+// seed-catalogue pulls in `uuid`, which ships ESM this transform cannot parse.
+jest.mock('uuid', () => ({ v4: () => `u-${Math.random().toString(36).slice(2)}` }));
+
 function makeSite(): { root: string; site: string; cleanup: () => void } {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'deploy-'));
   const site = path.join(root, 'public_html');
@@ -164,6 +167,61 @@ describe('database location survives a deployment', () => {
       );
     } finally {
       cleanup();
+    }
+  });
+});
+
+describe("the owner's snapshot lives where a deploy cannot reach it", () => {
+  const originalCwd = process.cwd();
+  afterEach(() => {
+    process.chdir(originalCwd);
+    jest.resetModules();
+  });
+
+  it('a snapshot beside the database is preferred over the tracked seed and the bundle', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'seed-'));
+    const site = path.join(root, 'public_html');
+    fs.mkdirSync(path.join(site, 'data', 'seed'), { recursive: true });
+    try {
+      // The build-time copy inside the deploy still lists 21 products.
+      fs.writeFileSync(
+        path.join(site, 'data', 'seed', 'catalogue.json'),
+        JSON.stringify({ version: 1, brands: [], products: [{ slug: 'stale-one' }], collections: [], collection_products: [], articles: [], comparisons: [], affiliate_links: [] }),
+      );
+      // The owner's snapshot, outside the deploy, lists the truth.
+      fs.mkdirSync(path.join(root, 'alaya-data'), { recursive: true });
+      fs.writeFileSync(
+        path.join(root, 'alaya-data', 'catalogue-seed.json'),
+        JSON.stringify({ version: 1, brands: [], products: [{ slug: 'current-truth' }], collections: [], collection_products: [], articles: [], comparisons: [], affiliate_links: [] }),
+      );
+
+      delete process.env.DATABASE_PATH;
+      process.chdir(site);
+      jest.resetModules();
+      const { loadCatalogueSeed } = require('@/lib/seed-catalogue');
+      const seed = loadCatalogueSeed();
+      expect(seed!.products.map((p: any) => p.slug)).toEqual(['current-truth']);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('falls back to the tracked seed when no snapshot exists outside', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'seed2-'));
+    const site = path.join(root, 'public_html');
+    fs.mkdirSync(path.join(site, 'data', 'seed'), { recursive: true });
+    try {
+      fs.writeFileSync(
+        path.join(site, 'data', 'seed', 'catalogue.json'),
+        JSON.stringify({ version: 1, brands: [], products: [{ slug: 'tracked-one' }], collections: [], collection_products: [], articles: [], comparisons: [], affiliate_links: [] }),
+      );
+      delete process.env.DATABASE_PATH;
+      process.chdir(site);
+      jest.resetModules();
+      const { loadCatalogueSeed } = require('@/lib/seed-catalogue');
+      expect(loadCatalogueSeed()!.products.map((p: any) => p.slug)).toEqual(['tracked-one']);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
     }
   });
 });
