@@ -20,6 +20,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ slug
   const data = await req.json();
   getDb().prepare("UPDATE pages SET title=?, content=?, seo_title=?, seo_description=?, updated_at=datetime('now') WHERE slug=?")
     .run(data.title, data.content, data.seo_title||'', data.seo_description||'', slug);
-  invalidateContent('page', { slug: `/p/${slug}` });
+  // Legal pages are served by the catch-all at `/<slug>`, not `/p/<slug>`.
+  invalidateContent('page', { slug: `/${slug}` });
   return NextResponse.json({ success: true });
 }
