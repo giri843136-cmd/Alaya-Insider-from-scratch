@@ -66,6 +66,14 @@ export async function POST(_req: NextRequest) {
         if (res.changes === 0) continue; // raced row — never counted, never fabricated
         statuses[restoredStatus] = (statuses[restoredStatus] || 0) + 1;
         rows.push({ id: r.id, name: r.name, slug: r.slug, restored_status: restoredStatus });
+        // Bulk restore is the same explicit decision as a single restore: the
+        // deletion tombstone for this slug is lifted inside the same transaction,
+        // so a rebuilt database cannot keep suppressing it.
+        try {
+          db.prepare('DELETE FROM product_deletions WHERE slug = ?').run(r.slug);
+        } catch {
+          /* older schema on a live host */
+        }
         log.run(
           uuid(), user.id, 'restored', 'product', r.id,
           `Product "${r.name}" bulk-restored from archived-deleted state as ${restoredStatus}`,

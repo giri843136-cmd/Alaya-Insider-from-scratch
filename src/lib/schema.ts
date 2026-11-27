@@ -226,6 +226,24 @@ export function initializeDatabase() {
     -- gathered (the only reason to keep anything). No title, no copy, no
     -- price, no images, no Amazon identifiers. Raw click rows are aggregated
     -- into this table and then deleted, not retained.
+    -- ── ADMIN DELETIONS THE SEEDER MUST OBEY (owner incident, 2026-11-27) ──
+    -- The owner deleted 20 products in the panel; twenty-odd minutes later they
+    -- were back. They were SOFT-deleted (deleted_at + archived), which left no
+    -- tombstone, and the host's database lives INSIDE the deployment
+    -- (database.external:false), so the next deploy replaced it, the products
+    -- table came up empty, and the boot loader re-imported the build-time
+    -- catalogue — including everything the owner had just deleted.
+    --
+    -- purged_products only covers permanent purges, where the slug may never
+    -- be reused. This table covers ordinary deletes: the slug is remembered so
+    -- the shipped-catalogue loader skips it, and an explicit admin RESTORE (or a
+    -- deliberate re-create with the same slug) removes the row again. Authority
+    -- stays with the administrator in both directions.
+    CREATE TABLE IF NOT EXISTS product_deletions (
+      slug TEXT PRIMARY KEY,
+      deleted_at TEXT NOT NULL DEFAULT (datetime('now')),
+      deleted_by TEXT
+    );
     CREATE TABLE IF NOT EXISTS purged_products (
       product_id TEXT PRIMARY KEY,
       slug TEXT NOT NULL UNIQUE,

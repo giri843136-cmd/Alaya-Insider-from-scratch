@@ -100,6 +100,15 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // An admin re-creating a slug they once deleted is an explicit decision, and
+    // explicit beats the tombstone: otherwise a rebuilt database would keep
+    // suppressing the product they just re-added on purpose.
+    try {
+      db.prepare('DELETE FROM product_deletions WHERE slug = ?').run(slug);
+    } catch {
+      /* older schema on a live host */
+    }
+
     const cols = [
       'id','name','slug','brand_id','category_id','subcategory_id','sku',
       'current_price','previous_price','currency','rating','review_count',

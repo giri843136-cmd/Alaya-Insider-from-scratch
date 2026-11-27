@@ -302,6 +302,19 @@ function seedShippedCatalogueInner(db: any): SeedReport {
   } catch {
     /* no tombstone table yet — nothing has been purged on this host */
   }
+  // ── ORDINARY ADMIN DELETES COUNT TOO (owner incident, 2026-11-27) ────────
+  // `purged_products` only records permanent purges. A plain delete is a soft
+  // delete, which used to leave the shipped seed free to bring the product back
+  // the moment the database was rebuilt — exactly what the owner saw twenty
+  // minutes after deleting twenty products. `product_deletions` is that
+  // missing record: written by the delete route, cleared by restore/re-create.
+  try {
+    for (const row of db.prepare('SELECT slug FROM product_deletions').all() as { slug: string }[]) {
+      if (row?.slug) purgedSlugs.add(row.slug);
+    }
+  } catch {
+    /* older schema on a live host — the purge tombstone alone still applies */
+  }
   const seededProductRows = (seed.products ?? []).filter(
     (row) => !(typeof row.slug === 'string' && purgedSlugs.has(row.slug)),
   );
