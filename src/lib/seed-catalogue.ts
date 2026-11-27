@@ -254,6 +254,34 @@ function seedShippedCatalogueInner(db: any): SeedReport {
 
   const counts: Record<string, number> = {};
 
+  /**
+   * A PURGED PRODUCT NEVER COMES BACK (owner report, 2026-11-27).
+   *
+   * The owner deleted a product in the panel; that boot's `marker-set` proves the
+   * database kept the deletion. But the SHIPPED SEED still listed the product —
+   * it is a build-time snapshot, and the panel cannot rewrite a committed file.
+   * So a host that ever lost its database, or a fresh deployment built before
+   * the deletion, would resurrect a product the owner deliberately destroyed,
+   * together with a link to an image the purge had deleted.
+   *
+   * `purged_products` is the tombstone the purge writes ("this slug is gone
+   * forever"), so the loader now consults it: tombstoned slugs are skipped even
+   * when the file still lists them. The file stays a useful starting catalogue;
+   * the tombstone stays authoritative about what must never return.
+   */
+  const purgedSlugs = new Set<string>();
+  try {
+    for (const row of db.prepare('SELECT slug FROM purged_products').all() as { slug: string }[]) {
+      if (row?.slug) purgedSlugs.add(row.slug);
+    }
+  } catch {
+    /* no tombstone table yet — nothing has been purged on this host */
+  }
+  const seededProductRows = (seed.products ?? []).filter(
+    (row) => !(typeof row.slug === 'string' && purgedSlugs.has(row.slug)),
+  );
+  counts.skipped_purged = (seed.products ?? []).length - seededProductRows.length;
+
   // Brands first: products reference them, and their titles are what the
   // autocomplete shows as the secondary line.
   counts.brands = insertRows(db, 'brands', seed.brands ?? []);
@@ -261,7 +289,7 @@ function seedShippedCatalogueInner(db: any): SeedReport {
   counts.products = insertRows(
     db,
     'products',
-    seed.products.map((row) => {
+    seededProductRows.map((row) => {
       const { brand_slug, category_slug, subcategory_slug, ...rest } = row as Row & {
         brand_slug?: string | null;
         category_slug?: string | null;
@@ -281,7 +309,9 @@ function seedShippedCatalogueInner(db: any): SeedReport {
   counts.collection_products = insertRows(
     db,
     'collection_products',
-    (seed.collection_products ?? []).map((row) => ({
+    (seed.collection_products ?? []).filter(
+      (row) => !(typeof row.product_slug === 'string' && purgedSlugs.has(row.product_slug)),
+    ).map((row) => ({
       collection_id: idBySlug(db, 'collections', row.collection_slug),
       product_id: idBySlug(db, 'products', row.product_slug),
     })),

@@ -279,6 +279,58 @@ describe('3b. a boot never reverts what the panel wrote', () => {
   });
 });
 
+describe('3c. a purged product never comes back from the shipped seed', () => {
+  // Owner, 2026-11-27: "yes i deleted the product." The panel kept the deletion
+  // (the host's boot reported marker-set, not a re-seed) — but the tracked seed
+  // still lists that product, and a build made before the purge would restore it
+  // in a host that ever lost its database. The tombstone must win.
+  it('skips a tombstoned slug and seeds the rest', () => {
+    withTempDb(() => {
+      const { initializeDatabase } = require('@/lib/schema');
+      initializeDatabase();
+      const db = new Database(process.env.DATABASE_PATH);
+      db.prepare("INSERT INTO purged_products (product_id, slug, clicks) VALUES ('gone-id','gone-product',0)").run();
+
+      // A seed that still lists the purged product, plus one that is fine.
+      const seedPath = path.join(process.cwd(), 'data', 'seed', 'catalogue.json');
+      fs.mkdirSync(path.dirname(seedPath), { recursive: true });
+      fs.writeFileSync(
+        seedPath,
+        JSON.stringify({
+          version: 1,
+          brands: [],
+          products: [
+            { slug: 'gone-product', name: 'Deleted By Owner', current_price: 1, status: 'published' },
+            { slug: 'keeper-product', name: 'Still Here', current_price: 2, status: 'published' },
+          ],
+          collections: [],
+          collection_products: [],
+          articles: [],
+          comparisons: [],
+          affiliate_links: [],
+        }),
+      );
+
+      const { seedShippedCatalogue } = require('@/lib/seed-catalogue');
+      const report = seedShippedCatalogue(db);
+      expect(report.seeded).toBe(true);
+      expect(report.counts?.skipped_purged).toBe(1);
+
+      const slugs = (db.prepare('SELECT slug FROM products ORDER BY slug').all() as any[]).map((r) => r.slug);
+      expect(slugs).toEqual(['keeper-product']);
+      // The tombstone itself is untouched — the 410 must keep working.
+      expect(db.prepare("SELECT 1 FROM purged_products WHERE slug='gone-product'").get()).toBeTruthy();
+      db.close();
+    });
+  });
+
+  it('the shipped seed is filtered against tombstones, not trusted blindly', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'src/lib/seed-catalogue.ts'), 'utf8');
+    expect(src).toMatch(/SELECT slug FROM purged_products/);
+    expect(src).toMatch(/skipped_purged/);
+  });
+});
+
 describe('4. the shipped seed still loads on a host that has no data/ folder', () => {
   it('the bundled copy is the same tracked JSON', () => {
     const seed = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/seed/catalogue.json'), 'utf8'));
