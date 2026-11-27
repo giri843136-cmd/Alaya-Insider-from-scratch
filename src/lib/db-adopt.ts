@@ -172,10 +172,21 @@ export function listPreviousDatabases(cwd: string = process.cwd()): { file: stri
   const hbuilds = cwd.slice(0, at + MARKER.length - 1);
 
   const out: { file: string; mtime: number; live: boolean }[] = [];
+  const seen = new Set<string>();
   const add = (file: string, live: boolean) => {
     try {
-      const st = fs.statSync(file);
-      if (st.isFile() && st.size > 0) out.push({ file, mtime: st.mtimeMs, live });
+      const real = fs.realpathSync(file); // `current` is a symlink into versions/
+      if (seen.has(real)) {
+        // Same file reached twice: keep the "live" flag if either path had it.
+        const existing = out.find((c) => fs.realpathSync(c.file) === real);
+        if (existing && live) existing.live = true;
+        return;
+      }
+      const st = fs.statSync(real);
+      if (st.isFile() && st.size > 0) {
+        seen.add(real);
+        out.push({ file: real, mtime: st.mtimeMs, live });
+      }
     } catch {
       /* not there */
     }
@@ -190,7 +201,30 @@ export function listPreviousDatabases(cwd: string = process.cwd()): { file: stri
     /* no versions directory */
   }
 
-  return out.sort((a, b) => (a.live === b.live ? b.mtime - a.mtime : a.live ? -1 : 1));
+  // Arbitrary but bounded: whatever layout the host actually uses, any database
+  // sitting in a `data` directory under hbuilds is found before the platform
+  // deletes the previous version. Never follows into node_modules.
+  const walk = (dir: string, depth: number) => {
+    if (depth > 4) return;
+    let entries: fs.Dirent[];
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      if (entry.name === 'node_modules' || entry.name === '.git') continue;
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full, depth + 1);
+      else if (entry.isFile() && entry.name === 'alaya.db' && path.basename(dir) === 'data') add(full, false);
+    }
+  };
+  walk(hbuilds, 0);
+
+  // Newest first: the database that was actually being written to is the one
+  // with the most recent mtime, and a stale copy shipped inside an archive can
+  // never outrank it. `current` only breaks ties.
+  return out.sort((a, b) => (b.mtime === a.mtime ? (a.live === b.live ? 0 : a.live ? -1 : 1) : b.mtime - a.mtime));
 }
 
 /**
@@ -275,21 +309,52 @@ export function adoptPreviousDatabase(target: string, cwd: string = process.cwd(
   }
 
   const attempts: SourceAttempt[] = [];
+  // A verified but EMPTY database is not an answer while a populated one exists:
+  // an archive can carry a seeded-but-unused file, and adopting it would
+  // resurrect exactly what the owner deleted. Empty is a last resort.
+  let emptyFallback: string | null = null;
+
   for (const source of sources) {
     try {
       const copied = consistentCopy(source.file, target);
       attempts.push({ file: source.file, ok: true });
+      const populated = (copied.counts.products ?? 0) > 0;
+      if (populated || sources.length === 1) {
+        return {
+          status: 'adopted',
+          path: target,
+          from: source.file,
+          reason: 'adopted the database the previous deployment was serving',
+          ...copied,
+          attempts,
+          preserved,
+        };
+      }
+      emptyFallback = source.file;
+      try {
+        fs.unlinkSync(target); // nothing has opened it yet; keep looking
+      } catch {
+        /* ignore */
+      }
+    } catch (err) {
+      attempts.push({ file: source.file, ok: false, error: message(err) });
+    }
+  }
+
+  if (emptyFallback) {
+    try {
+      const copied = consistentCopy(emptyFallback, target);
       return {
         status: 'adopted',
         path: target,
-        from: source.file,
-        reason: 'adopted the database the previous deployment was serving',
+        from: emptyFallback,
+        reason: 'adopted a verified but empty previous database (no populated candidate existed)',
         ...copied,
         attempts,
         preserved,
       };
     } catch (err) {
-      attempts.push({ file: source.file, ok: false, error: message(err) });
+      attempts.push({ file: emptyFallback, ok: false, error: message(err) });
     }
   }
 

@@ -251,23 +251,44 @@ function listPreviousDatabasesSafely(cwd: string): string[] {
  * Safe description for /api/version and the panel — booleans only, never a
  * filesystem path (an endpoint reachable without a session must not leak one).
  */
-export function describeDbLocation(): Omit<DbLocation, 'path'> & { backend: string } {
+function describePersistRoot(): { source: string; chosen: boolean } {
+  try {
+    const root = resolvePersistRoot();
+    // Source name only ('env' | 'home' | 'sibling' | 'none'). The directory
+    // itself is never exposed: this endpoint needs no session.
+    return { source: root.source, chosen: Boolean(root.dir) };
+  } catch {
+    return { source: 'none', chosen: false };
+  }
+}
+
+export function describeDbLocation(): Omit<DbLocation, 'path'> & {
+  backend: string;
+  persistRoot: { source: string; chosen: boolean };
+} {
   const backend = (process.env.DB_BACKEND || 'sqlite').toLowerCase();
   if (backend === 'postgres') {
-    return { source: 'env', external: true, migrated: false, backend };
+    return { source: 'env', external: true, migrated: false, backend, persistRoot: { source: 'none', chosen: false } };
   }
   let loc: DbLocation;
   try {
     loc = resolveDbLocation();
   } catch {
-    return { source: 'deploy-dir', external: false, migrated: false, backend, reason: 'could not resolve a location' };
+    return {
+      source: 'deploy-dir',
+      external: false,
+      migrated: false,
+      backend,
+      reason: 'could not resolve a location',
+      persistRoot: { source: 'none', chosen: false },
+    };
   }
   const { path: _omit, ...rest } = loc;
   void _omit;
   // Reasons can name directories; the description must not (this endpoint is
   // reachable without a session and must never leak a filesystem path).
   const safe = rest.reason ? { ...rest, reason: 'see server logs' } : rest;
-  return { ...safe, backend };
+  return { ...safe, persistRoot: describePersistRoot(), backend };
 }
 
 /**

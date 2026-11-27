@@ -327,4 +327,41 @@ describe('pre-deployment safety review', () => {
     expect(loc.reason).toMatch(/refusing to seed a fresh catalogue/);
     expect(fs.existsSync(path.join(root, 'persist', 'alaya.db'))).toBe(false);
   });
+
+  it('11 · a stale EMPTY copy in the new build never beats a populated older database', () => {
+    const root = mk();
+    const h = hbuilds(root);
+    // The new build shipped an empty (seeded, unused) database…
+    fs.mkdirSync(path.join(h.nodejs, 'data'), { recursive: true });
+    const empty = new Database(path.join(h.nodejs, 'data', 'alaya.db'));
+    empty.exec('CREATE TABLE products (id TEXT PRIMARY KEY, slug TEXT)');
+    empty.close();
+    // …while the previous version holds the real catalogue.
+    const old = h.version('eeeeeeeeeeeeeeee');
+    makeDb(path.join(old, 'data', 'alaya.db'), GENUINE, { products: 21 }).close();
+    process.env.ALAYA_DATA_DIR = path.join(root, 'persist');
+
+    const { resolveDbLocation } = loadDbPath();
+    const loc = resolveDbLocation(h.nodejs);
+
+    expect(loc.recovery).toBe('ok');
+    expect(loc.counts?.products).toBe(21);
+    const adopted = new Database(loc.path, { readonly: true });
+    expect(adopted.prepare('SELECT slug FROM products WHERE id = ?').get('1').slug).toBe(GENUINE);
+    adopted.close();
+  });
+
+  it('12 · a database in an unexpected location under hbuilds is still found', () => {
+    const root = mk();
+    const h = hbuilds(root);
+    fs.rmSync(path.join(h.nodejs, 'data'), { recursive: true, force: true });
+    // Not versions/<id>/nodejs/data — a layout the code must not have to guess.
+    makeDb(path.join(h.base, 'versions', 'ffffffffffffffff', 'data', 'alaya.db'), GENUINE, { products: 21 }).close();
+    process.env.ALAYA_DATA_DIR = path.join(root, 'persist');
+
+    const { resolveDbLocation } = loadDbPath();
+    const loc = resolveDbLocation(h.nodejs);
+    expect(loc.recovery).toBe('ok');
+    expect(loc.counts?.products).toBe(21);
+  });
 });
