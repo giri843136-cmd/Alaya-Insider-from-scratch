@@ -284,7 +284,7 @@ describe('UNIT AC', () => {
       const navSrc = fs.readFileSync('src/lib/category-promotion.ts', 'utf8');
       const navFn = navSrc.slice(navSrc.indexOf('export function getPromotedNavCategories'));
       expect(navFn).not.toMatch(/is_featured/);
-      const sitemapSrc = fs.readFileSync('src/app/sitemap.ts', 'utf8');
+      const sitemapSrc = fs.readFileSync('src/lib/sitemap-entries.ts', 'utf8');
       expect(sitemapSrc).not.toMatch(/is_featured/);
     });
   });

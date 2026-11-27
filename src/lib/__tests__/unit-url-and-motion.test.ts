@@ -66,7 +66,7 @@ describe('motion never hides content it cannot reveal', () => {
 });
 
 describe('the sitemap only advertises what answers 200', () => {
-  const sitemap = read('src/app/sitemap.ts');
+  const sitemap = read('src/lib/sitemap-entries.ts');
 
   it('is built from published rows and excludes private surfaces', () => {
     expect(sitemap).toMatch(/published/);

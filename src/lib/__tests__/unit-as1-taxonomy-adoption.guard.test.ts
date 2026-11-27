@@ -677,8 +677,8 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
     });
 
     test('sitemap: anchor + parked subtree out; dept membership follows the ONE predicate', async () => {
-      const sitemap = await import('@/app/sitemap');
-      const entries = (await sitemap.default()) as any[];
+      const sitemap = await import('@/lib/sitemap-entries');
+      const entries = sitemap.buildSitemapEntries() as any[];
       const locs = entries.map((e) => e.urlPath ?? e.url ?? '').join(' ');
       expect(locs).not.toContain(PARKED);
       for (const slug of ['men', 'women', 'dresses', 'headphones', 'kitchen', 'lifestyle', 'travel-bags']) {

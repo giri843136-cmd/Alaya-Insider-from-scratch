@@ -109,8 +109,11 @@ describe('UNIT Y2 — the reconciliation never writes during the build phase', (
 });
 
 describe('UNIT Y2 — the DB-reading sitemap is never prerendered at build time', () => {
-  test('sitemap.ts carries force-dynamic (source pin) and the built manifest excludes /sitemap.xml', async () => {
-    const src = fs.readFileSync('src/app/sitemap.ts', 'utf8');
+  test('the sitemap route carries force-dynamic (source pin) and the built manifest excludes /sitemap.xml', async () => {
+    // 2026-11-27: the list moved to src/lib/sitemap-entries.ts so it can be
+    // SHARDED (2 lakh products), and the runtime file became a route handler.
+    // The pin follows the file that the build can actually execute.
+    const src = fs.readFileSync('src/app/sitemap.xml/route.ts', 'utf8');
     expect(src).toMatch(/export const dynamic = 'force-dynamic'/);
     // behavioural pin against the REAL build output (exists after any build):
     if (fs.existsSync('.next/prerender-manifest.json')) {

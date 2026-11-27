@@ -161,7 +161,7 @@ describe('UNIT X', () => {
   const categoryMeta = async (slug: string[]) =>
     await CategoryMetadata({ params: Promise.resolve({ slug }) } as any);
   const sitemapPaths = async (): Promise<string[]> =>
-    ((await import('@/app/sitemap')).default() as any[]).map((e: any) => new URL(e.url).pathname);
+    ((await import('@/lib/sitemap-entries')).buildSitemapEntries() as any[]).map((e: any) => new URL(e.url).pathname);
 
   beforeAll(async () => {
     const schema = await import('@/lib/schema');

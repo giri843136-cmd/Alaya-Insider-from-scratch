@@ -1,11 +1,28 @@
-import { MetadataRoute } from 'next';
+/**
+ * THE ONE SITEMAP LIST.
+ *
+ * Every promoted surface is a consumer of the same predicates: the promotion
+ * gate (category-promotion.ts), the product visibility rule (published, not
+ * deleted, named) and the collection/comparison liveness checks below. This file
+ * is that list; `src/app/sitemap.xml/route.ts` decides how to SHIP it and
+ * `src/app/sitemap/[id]/route.ts` ships the later pages.
+ *
+ * WHY IT IS A LIST AND NOT A PAGE (owner, 2026-11-27: "in future we will add
+ * products upto 2L it should handle everything perfectly"):
+ *
+ * A sitemap file may hold 50,000 URLs and Google ignores everything past that.
+ * Two lakh products in one response was a 34 MB file with 200,013 <url> entries —
+ * silently invalid, so the catalogue would stop being indexed exactly when it
+ * started to matter. Next's metadata route cannot split a sitemap, so the list
+ * moved here and the route handlers do the splitting.
+ */
+import type { SitemapEntry } from './sitemap-xml';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
-import { getPromotableCategorySlugs, hasLiveProduct } from '@/lib/category-promotion';
+import { getPromotableCategorySlugs, hasLiveProduct, getLiveCategoryIndex } from '@/lib/category-promotion';
 import { PARKED_ANCHOR } from '@/lib/taxonomy-v1';
 import { isoDateTime } from '@/lib/structured-data';
 
-export const revalidate = 300; // Regenerate sitemap every 5 minutes
 
 // UNIT Y2 (owner-authorized hotfix, 2026-09-28): this file READS THE
 // DATABASE, and Next prerendered it at BUILD time — the build process then
@@ -14,14 +31,38 @@ export const revalidate = 300; // Regenerate sitemap every 5 minutes
 // live prod DB. force-dynamic keeps next build from ever executing it; the
 // sitemap regenerates per request (revalidate governs the framework cache;
 // the hcdn edge no-stores everything regardless — TASK 11 verdict).
-export const dynamic = 'force-dynamic';
 
-export default function sitemap(): MetadataRoute.Sitemap {
+/**
+ * A crawler asks for the index, then every shard — five full catalogue reads in a
+ * row at two lakh products (9.5 s each, measured). The list is identical for all
+ * of them, so it is held for SIXTY SECONDS in this process. Nothing about "what is
+ * published" changes within a minute of itself, and a sitemap that lags a minute
+ * behind an admin save is exactly what the old 5-minute `revalidate` promised.
+ */
+const CACHE_TTL_MS = 60_000;
+let cached: { at: number; entries: SitemapEntry[] } | null = null;
+
+/** Tests (and any caller that needs the truth right now) can drop the cache. */
+export function clearSitemapCache(): void {
+  cached = null;
+}
+
+export function buildSitemapEntries(): SitemapEntry[] {
+  // Production only: the guard tests rewrite the catalogue directly and expect
+  // the sitemap to follow immediately, and a dev server is small anyway.
+  const cacheable = process.env.NODE_ENV === 'production';
+  if (cacheable && cached && Date.now() - cached.at < CACHE_TTL_MS) return cached.entries;
+  const entries = buildUncached();
+  if (cacheable) cached = { at: Date.now(), entries };
+  return entries;
+}
+
+function buildUncached(): SitemapEntry[] {
   ensureDbReady();
   const db = getDb();
   const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://alayainsider.com';
 
-  const entries: MetadataRoute.Sitemap = [
+  const entries: SitemapEntry[] = [
     { url: baseUrl, changeFrequency: 'daily', priority: 1 },
     { url: `${baseUrl}/products`, changeFrequency: 'daily', priority: 0.9 },
     { url: `${baseUrl}/categories`, changeFrequency: 'weekly', priority: 0.8 },
@@ -69,7 +110,11 @@ export default function sitemap(): MetadataRoute.Sitemap {
   // sanity clause (no entry resolves to a noindex page) is a property of the
   // code shape, not a filter bolted on. Legacy URLs and redirect-enders
   // cannot appear: only real main/sub/sub… chains are walked.
-  const promotable = getPromotableCategorySlugs();
+  // ONE index for the whole walk: hasLiveProduct() per subcategory used to build
+  // it again for every row (452 categories x 27 ms at 200,000 products = the
+  // sitemap's 9.5 seconds).
+  const liveIndex = getLiveCategoryIndex();
+  const promotable = getPromotableCategorySlugs(liveIndex);
   const levelQuery = (parentId: string | null) =>
     parentId === null
       ? db.prepare('SELECT c.id, c.slug, c.updated_at FROM categories c WHERE c.parent_id IS NULL ORDER BY c.sort_order').all() as any[]
@@ -82,7 +127,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
       // whole subtree rides this skip (children are only reached via roots).
       if (parentId === null && c.slug === PARKED_ANCHOR) continue;
       const isMain = parentId === null;
-      const live = isMain ? promotable.has(c.slug) : hasLiveProduct(c.slug);
+      const live = isMain ? promotable.has(c.slug) : hasLiveProduct(c.slug, liveIndex);
       const segs = [...segsSoFar, c.slug];
       if (live) {
         entries.push({

@@ -110,7 +110,7 @@ describe('UNIT AH — X6 sitemap depth emission', () => {
   });
 
   const categoryPaths = async (): Promise<string[]> => {
-    const sitemap = (await import('@/app/sitemap')).default;
+    const sitemap = (await import('@/lib/sitemap-entries')).buildSitemapEntries;
     return (sitemap() as any[])
       .map((e: any) => new URL(e.url).pathname)
       .filter((p: string) => p.startsWith('/category/'));

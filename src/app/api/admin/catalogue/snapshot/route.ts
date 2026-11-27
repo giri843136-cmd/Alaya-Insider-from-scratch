@@ -6,6 +6,7 @@ import { ensureDbReady } from '@/lib/init';
 import { getAuthUser } from '@/lib/auth';
 import { buildCatalogueSnapshot, summarizeSnapshot } from '@/lib/catalogue-snapshot';
 import { CATALOGUE_SEED_FILE, loadCatalogueSeed } from '@/lib/seed-catalogue';
+import { persistentSeedPath } from '@/lib/db-path';
 
 /**
  * THE CATALOGUE AS A FILE, FROM THE PANEL.
@@ -74,6 +75,22 @@ export async function POST() {
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.writeFileSync(target, `${JSON.stringify(snapshot, null, 1)}\n`);
 
+    // AND beside the database, outside the deployment, where a deploy cannot
+    // reach it. That copy is read FIRST at boot (src/lib/seed-catalogue.ts), so
+    // a snapshot taken here survives the next deploy instead of dying with the
+    // directory it was written into.
+    let persistedTo: string | null = null;
+    try {
+      const beside = persistentSeedPath();
+      if (beside) {
+        fs.mkdirSync(path.dirname(beside), { recursive: true });
+        fs.writeFileSync(beside, `${JSON.stringify(snapshot, null, 1)}\n`);
+        persistedTo = path.basename(beside);
+      }
+    } catch {
+      /* the in-deploy copy is still valid for this deployment */
+    }
+
     // Prove the write is readable and parses as a seed — otherwise the next
     // boot finds a file it cannot use and the owner is told nothing.
     const written = loadCatalogueSeed();
@@ -86,6 +103,8 @@ export async function POST() {
         bytes: fs.statSync(target).size,
         summary: summarizeSnapshot(snapshot),
         loadsOnNextBoot: usable,
+        // Named, not pathed: this copy is outside the deployment and survives it.
+        persistedBesideDatabase: persistedTo,
         // The honest part: this wrote to THIS host's disk. A host that wipes
         // its filesystem on restart (serverless, an un-mounted container) keeps
         // the file until the next deploy, not forever. The download is the copy

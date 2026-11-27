@@ -400,7 +400,7 @@ describe('BEHAVIOURAL: archive pages render their own rows as server HTML links'
  */
 describe('SITEMAP: emitted archive routes correspond to rendered pages', () => {
   it('emits products, categories, journal, collections — and no dead rows', async () => {
-    const sitemap = (await import('@/app/sitemap')).default;
+    const sitemap = (await import('@/lib/sitemap-entries')).buildSitemapEntries;
     const entries = sitemap() as any[];
     const paths = entries.map((e) => new URL(e.url).pathname);
     const mustHave = [
@@ -419,7 +419,7 @@ describe('SITEMAP: emitted archive routes correspond to rendered pages', () => {
   });
 
   it('P8 both directions: every non-empty brand/compare page is IN the sitemap, no empty page is', async () => {
-    const sitemap = (await import('@/app/sitemap')).default;
+    const sitemap = (await import('@/lib/sitemap-entries')).buildSitemapEntries;
     const paths = (sitemap() as any[]).map((e) => new URL(e.url).pathname);
 
     // DIRECTION 1 — non-empty pages MUST be emitted:

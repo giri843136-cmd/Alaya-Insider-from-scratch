@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import bundledCatalogueSeed from '../../data/seed/catalogue.json';
+import { persistentSeedPath } from './db-path';
 import { v4 as uuid } from 'uuid';
 import getDb from './db';
 
@@ -45,8 +46,12 @@ export type SeedReport = {
   seeded: boolean;
   reason: 'not-production' | 'marker-set' | 'catalogue-present' | 'no-seed-file' | 'loaded' | 'empty-file';
   counts?: Record<string, number>;
-  /** Where the rows came from: the file on disk, or the copy in the bundle. */
-  source?: 'disk' | 'bundled';
+  /**
+   * Where the rows came from: `persisted` (the owner's own snapshot, kept
+   * outside the deployment), `disk` (`data/seed/catalogue.json`), or `bundled`
+   * (compiled into the build).
+   */
+  source?: 'persisted' | 'disk' | 'bundled';
 };
 
 /**
@@ -92,6 +97,22 @@ export type CatalogueSeed = {
  * second source of truth and nothing is generated at runtime.
  */
 export function loadCatalogueSeed(file = CATALOGUE_SEED_FILE): CatalogueSeed | null {
+  // THE OWNER'S OWN SNAPSHOT, KEPT OUTSIDE THE DEPLOYMENT, WINS.
+  // "Save snapshot on server" writes it there (src/lib/db-path.ts), so it is the
+  // one copy a deploy cannot replace — and therefore the truest statement of
+  // what the catalogue is. Anything else is a build-time fallback.
+  try {
+    const persisted = persistentSeedPath();
+    if (persisted && fs.existsSync(persisted)) {
+      const parsed = JSON.parse(fs.readFileSync(persisted, 'utf8')) as CatalogueSeed;
+      if (isUsableSeed(parsed)) {
+        lastSeedSource = 'persisted';
+        return parsed;
+      }
+    }
+  } catch {
+    /* fall through to the tracked copy */
+  }
   try {
     const full = path.resolve(/* turbopackIgnore: true */ process.cwd(), file);
     if (fs.existsSync(full)) {
@@ -112,7 +133,7 @@ export function loadCatalogueSeed(file = CATALOGUE_SEED_FILE): CatalogueSeed | n
   return null;
 }
 
-let lastSeedSource: 'disk' | 'bundled' | undefined;
+let lastSeedSource: 'persisted' | 'disk' | 'bundled' | undefined;
 
 function isUsableSeed(seed: unknown): seed is CatalogueSeed {
   const s = seed as CatalogueSeed | null;

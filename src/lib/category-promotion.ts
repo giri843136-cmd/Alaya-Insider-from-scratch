@@ -33,24 +33,96 @@ import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { PARKED_ANCHOR } from '@/lib/taxonomy-v1';
 
-export function getPromotableCategorySlugs(): Set<string> {
+/**
+ * CAPACITY (owner, 2026-11-27): "in future we will add products upto 2L it should
+ * handle everything perfectly."
+ *
+ * The predicate used to be asked as a CORRELATED EXISTS per category — 452 roots
+ * x a 200,000-row product scan, with an OR across category_id/subcategory_id that
+ * no index can serve. Measured on a 200,000-product database: 2.65 s for ONE
+ * call, and the layout calls it on every public page. The homepage called it
+ * once per hero slide: 20.8 s.
+ *
+ * The predicate itself is unchanged — only how it is evaluated. One pass over the
+ * live products gives every category that holds one; promoting a root is then a
+ * set lookup on its id or its children's ids, which is what the EXISTS said.
+ * Same answers, 2.65 s -> ~0.1 s, and it stays per request (auto-reveal intact).
+ */
+export type LiveCategoryIndex = {
+  /** Category ids that hold at least one live published product (as category or subcategory). */
+  ids: Set<string>;
+  /** Slugs of those ids. */
+  slugs: Set<string>;
+  /** parent id -> child ids (one level, as the predicate's IN (SELECT … parent_id = c.id) meant). */
+  children: Map<string, string[]>;
+  /** id -> slug and slug -> id, for translating between the two. */
+  slugById: Map<string, string>;
+  idBySlug: Map<string, string>;
+  /** Parentless categories, read in the order the nav/footer/sitemap show them. */
+  roots: Array<{ id: string; slug: string }>;
+};
+
+/** Build the index once per request and pass it down; every helper accepts one. */
+export function getLiveCategoryIndex(): LiveCategoryIndex {
   ensureDbReady();
   const db = getDb();
-  const rows = db
+
+  // ONE pass, served by the partial indexes added in schema.ts
+  // (idx_products_live_category / idx_products_live_subcategory).
+  const liveIds = db
     .prepare(
-      `SELECT c.slug FROM categories c
-       WHERE c.parent_id IS NULL
-         AND c.slug != ?
-         AND EXISTS (
-           SELECT 1 FROM products p
-           WHERE (p.category_id = c.id OR p.subcategory_id = c.id
-                  OR p.category_id IN (SELECT id FROM categories WHERE parent_id = c.id))
-             AND p.status = 'published' AND p.deleted_at IS NULL
-         )
-       ORDER BY c.sort_order`,
+      `SELECT DISTINCT cid FROM (
+         SELECT category_id AS cid FROM products
+          WHERE status = 'published' AND deleted_at IS NULL AND category_id IS NOT NULL
+         UNION
+         SELECT subcategory_id AS cid FROM products
+          WHERE status = 'published' AND deleted_at IS NULL AND subcategory_id IS NOT NULL
+       )`,
     )
-    .all(PARKED_ANCHOR) as Array<{ slug: string }>;
-  return new Set(rows.map((r) => r.slug));
+    .all() as Array<{ cid: string }>;
+
+  const cats = db
+    .prepare(
+      // Every category, exactly as the old EXISTS read them: only the parked
+      // anchor itself was ever excluded from the promotable set, and children of
+      // live departments still count whatever their parent's status.
+      'SELECT id, slug, parent_id FROM categories ORDER BY sort_order, name',
+    )
+    .all() as Array<{ id: string; slug: string; parent_id: string | null }>;
+
+  const ids = new Set(liveIds.map((r) => r.cid));
+  const slugById = new Map<string, string>();
+  const idBySlug = new Map<string, string>();
+  const children = new Map<string, string[]>();
+  const roots: Array<{ id: string; slug: string }> = [];
+  const slugs = new Set<string>();
+
+  for (const c of cats) {
+    slugById.set(c.id, c.slug);
+    idBySlug.set(c.slug, c.id);
+    if (ids.has(c.id)) slugs.add(c.slug);
+    if (c.parent_id) {
+      const list = children.get(c.parent_id) || [];
+      list.push(c.id);
+      children.set(c.parent_id, list);
+    } else if (c.slug !== PARKED_ANCHOR) {
+      roots.push({ id: c.id, slug: c.slug });
+    }
+  }
+
+  return { ids, slugs, children, slugById, idBySlug, roots };
+}
+
+/** The one promotion predicate, answered from an index. */
+export function getPromotableCategorySlugs(index?: LiveCategoryIndex): Set<string> {
+  const idx = index || getLiveCategoryIndex();
+  const out = new Set<string>();
+  for (const root of idx.roots) {
+    const holdsDirectly = idx.ids.has(root.id);
+    const holdsInChild = (idx.children.get(root.id) || []).some((childId) => idx.ids.has(childId));
+    if (holdsDirectly || holdsInChild) out.add(root.slug);
+  }
+  return out;
 }
 
 /**
@@ -61,30 +133,23 @@ export function getPromotableCategorySlugs(): Set<string> {
  */
 export function attachPromotable<
   T extends { id: string; slug: string; children?: Array<{ slug: string }> },
->(featuredCats: T[]): T[] {
-  const promotable = getPromotableCategorySlugs();
+>(featuredCats: T[], index?: LiveCategoryIndex): T[] {
+  const idx = index || getLiveCategoryIndex();
+  const promotable = getPromotableCategorySlugs(idx);
   return featuredCats
     .filter((c) => promotable.has(c.slug))
     .map((c) => ({
       ...c,
-      children: (c.children || []).filter((s) => hasLiveProduct(s.slug)),
+      // Same predicate as before, now a set lookup instead of one query per
+      // child (a 40-child department meant 40 scans of the whole catalogue).
+      children: (c.children || []).filter((s) => hasLiveProduct(s.slug, idx)),
     }));
 }
 
 /** Subcategory-level gate: at least one live published product in the sub itself. */
-export function hasLiveProduct(slug: string): boolean {
-  const db = getDb();
-  const row = db
-    .prepare(
-      `SELECT 1 FROM categories s
-       WHERE s.slug = ?
-         AND (
-           EXISTS (SELECT 1 FROM products p WHERE (p.category_id = s.id OR p.subcategory_id = s.id)
-                   AND p.status = 'published' AND p.deleted_at IS NULL)
-         )`,
-    )
-    .get(slug);
-  return !!row;
+export function hasLiveProduct(slug: string, index?: LiveCategoryIndex): boolean {
+  const idx = index || getLiveCategoryIndex();
+  return idx.slugs.has(slug);
 }
 
 /**
@@ -121,7 +186,8 @@ export function getDepartmentsWithVisibility(): Array<{
 }> {
   ensureDbReady();
   const db = getDb();
-  const promotable = getPromotableCategorySlugs();
+  const index = getLiveCategoryIndex();
+  const promotable = getPromotableCategorySlugs(index);
   const rows = db
     .prepare(
       `SELECT slug, name, sort_order, show_in_nav FROM categories
@@ -166,14 +232,17 @@ export function getPromotedNavCategories(): Array<{ slug: string; name: string }
  * main is promotable; /category/<main>/<sub> passes iff the sub itself
  * holds a live published product.
  */
-export function isCategoryUrlPromotable(url: string | null | undefined): boolean {
+export function isCategoryUrlPromotable(
+  url: string | null | undefined,
+  index?: LiveCategoryIndex,
+): boolean {
   if (!url) return true;
   const path = url.split('?')[0].split('#')[0].replace(/\/+$/, '') || '/';
   if (!path.startsWith('/category/')) return true;
   const parts = path.split('/').filter(Boolean); // ['category', main, sub?]
   if (parts.length < 2) return true; // bare /category — the categories index
-  if (parts.length >= 3) return hasLiveProduct(parts[2]);
-  return getPromotableCategorySlugs().has(parts[1]);
+  if (parts.length >= 3) return hasLiveProduct(parts[2], index);
+  return getPromotableCategorySlugs(index).has(parts[1]);
 }
 
 /**
@@ -183,11 +252,17 @@ export function isCategoryUrlPromotable(url: string | null | undefined): boolean
  * at all; a SECONDARY CTA targeting one is stripped while the slide stays.
  * Slide COPY is never changed — only whether it renders.
  */
-export function gateHeroSlides<T extends Record<string, any>>(slides: T[]): T[] {
+export function gateHeroSlides<T extends Record<string, any>>(
+  slides: T[],
+  index?: LiveCategoryIndex,
+): T[] {
+  // One index for every slide: this used to rebuild the predicate per slide,
+  // and at 200,000 products that was the homepage's 20 seconds.
+  const idx = index || getLiveCategoryIndex();
   return slides
-    .filter((s) => isCategoryUrlPromotable(s.primary_cta_url))
+    .filter((s) => isCategoryUrlPromotable(s.primary_cta_url, idx))
     .map((s) =>
-      s.secondary_cta_url && !isCategoryUrlPromotable(s.secondary_cta_url)
+      s.secondary_cta_url && !isCategoryUrlPromotable(s.secondary_cta_url, idx)
         ? { ...s, secondary_cta_url: '', secondary_cta_label: '' }
         : s,
     );

@@ -1,4 +1,5 @@
 import { revalidatePath } from 'next/cache';
+import { clearSitemapCache } from '@/lib/sitemap-entries';
 
 /**
  * "Make an admin edit show up everywhere, at once." (owner, 2026-11-26)
@@ -78,6 +79,16 @@ export type ContentArea = keyof typeof CONTENT_AREAS;
  * a pre-edit price, which is the bug this exists to prevent.
  */
 export function invalidateContent(area: ContentArea, opts: { slug?: string | null; extra?: string[] } = {}): void {
+  // The sitemap list is held for a minute in production (2 lakh capacity: a
+  // crawler asks for the index and then five shards, and rebuilding the list five
+  // times is 45 seconds). A save must not wait for that minute — dropping the
+  // cache here keeps "the panel is the truth" exact.
+  try {
+    clearSitemapCache();
+  } catch {
+    /* the cache is best-effort; never fail a write over it */
+  }
+
   const paths = new Set<string>([...(CONTENT_AREAS[area] || [])]);
   if (opts.slug) {
     const s = opts.slug.startsWith('/') ? opts.slug : `/${opts.slug}`;

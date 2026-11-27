@@ -2,8 +2,16 @@ import Database from 'better-sqlite3';
 import path from 'path';
 import fs from 'fs';
 import { createPgDatabase, type PgDatabase } from './pg/db-shim';
+import { resolveDbLocation, describeDbLocation, resetDbLocationCache } from './db-path';
 
-const DB_PATH = process.env.DATABASE_PATH || './data/alaya.db';
+/**
+ * Where the file lives is decided by src/lib/db-path.ts — an explicit
+ * DATABASE_PATH wins, otherwise a directory NEXT TO the deployment is used so a
+ * git deploy cannot replace the catalogue, and `./data/alaya.db` is the
+ * fallback for hosts that cannot be helped. See that module for the owner
+ * report this exists to fix.
+ */
+export { describeDbLocation, resetDbLocationCache };
 
 /**
  * Postgres is opt-in, one environment variable at a time:
@@ -28,7 +36,8 @@ export function getDb(): Database.Database {
     return pgDb as unknown as Database.Database;
   }
   if (!db) {
-    const dbPath = path.resolve(/* turbopackIgnore: true */ process.cwd(), DB_PATH);
+    const located = resolveDbLocation();
+    const dbPath = located.path;
     // Ensure the data directory exists
     const dir = path.dirname(dbPath);
     if (!fs.existsSync(dir)) {

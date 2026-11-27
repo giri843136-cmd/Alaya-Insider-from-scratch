@@ -12,7 +12,7 @@ import CategoryShowcase from '@/components/public/CategoryShowcase';
 import ProductRail from '@/components/public/ProductRail';
 import { canonicalMeta, ogMeta } from '@/lib/seo';
 import { getChrome } from '@/lib/chrome';
-import { attachPromotable, gateHeroSlides } from '@/lib/category-promotion';
+import { attachPromotable, gateHeroSlides, getLiveCategoryIndex } from '@/lib/category-promotion';
 import { PARKED_ANCHOR } from '@/lib/taxonomy-v1';
 import { trendingSubtitle } from '@/lib/trending-subtitle';
 
@@ -94,8 +94,12 @@ async function getHomeData() {
   // children with the full treatment and empty ones with the sanctioned
   // empty cell (state marker only, AE/AF extended one level down).
   // Level-3 pages never surface: direct children only. Nav/footer untouched.
-  const { getPromotableCategorySlugs, hasLiveProduct } = await import('@/lib/category-promotion');
-  const promotableSet = getPromotableCategorySlugs();
+  const { getPromotableCategorySlugs, hasLiveProduct, getLiveCategoryIndex } = await import('@/lib/category-promotion');
+  // ONE index for the whole showcase (2 lakh capacity): hasLiveProduct() per
+  // child used to rebuild the predicate for every subcategory — 452 x 27 ms at
+  // 200,000 products, which was 2.3 s of this page.
+  const showcaseIndex = getLiveCategoryIndex();
+  const promotableSet = getPromotableCategorySlugs(showcaseIndex);
   const withAllChildren = (c: any) => ({
     ...c,
     isEmpty: !promotableSet.has(c.slug) || undefined,
@@ -104,7 +108,7 @@ async function getHomeData() {
     // component's contract).
     children: (subsByParent.get(c.id) || []).map((s: any) => ({
       ...s,
-      childPopulated: hasLiveProduct(s.slug),
+      childPopulated: hasLiveProduct(s.slug, showcaseIndex),
     })),
   });
   const populatedCats = mainCats.filter((c: any) => promotableSet.has(c.slug)).map(withAllChildren);
@@ -129,10 +133,13 @@ async function getHomeData() {
   // UNIT O item 2: the hero is the FIFTH promotion surface. A slide whose
   // primary CTA targets a non-promotable category cannot render; a secondary
   // CTA targeting one is stripped (the slide stays). Copy is never changed.
+  // ONE index for the whole page (2 lakh capacity): the showcase and the hero
+  // gate used to build the promotion predicate separately per surface.
+  const liveIndex = getLiveCategoryIndex();
   const heroSlides = gateHeroSlides(db.prepare(`SELECT * FROM hero_slides WHERE status = 'published'
     AND (start_date IS NULL OR start_date <= datetime('now'))
     AND (end_date IS NULL OR end_date >= datetime('now'))
-    ORDER BY sort_order ASC`).all() as any[]);
+    ORDER BY sort_order ASC`).all() as any[], liveIndex);
   const heroSettings: Record<string, string> = {};
   (db.prepare('SELECT key, value FROM hero_settings').all() as any[]).forEach((s: any) => { heroSettings[s.key] = s.value; });
 
