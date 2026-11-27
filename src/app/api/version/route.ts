@@ -12,6 +12,7 @@ import { verificationStatus } from '@/lib/backup-verify';
 import { authorizedDummyCleanupStatus } from '@/lib/authorized-dummy-cleanup';
 import { describeDbLocation } from '@/lib/db-path';
 import { assessRuntimeFreshness } from '@/lib/build-marker';
+import { getCatalogueRevision } from '@/lib/catalogue-revision';
 
 /**
  * Which build is THIS device actually talking to? (owner report, 2026-11-26)
@@ -220,6 +221,7 @@ export async function GET(request: Request) {
       // an empty database and the shipped seed refills it. Booleans + a source
       // label only — never a filesystem path.
       database: describeDbLocation(),
+      catalogueRevision: getCatalogueRevision(getDb()),
       // The off-host copy: configured or not, and what it last did. A backup
       // nobody can see the state of is a backup nobody can trust.
       backup: { ...offsiteBackupStatus(), verification: verificationStatus() },
