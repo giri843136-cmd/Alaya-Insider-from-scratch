@@ -139,14 +139,23 @@ export default function Header({
         toolname: 'search_alaya_catalogue',
         tooldescription: 'Search Alaya Insider products, brands, departments and buying guides by keyword.',
       } as Record<string, string>)}
-      className="flex min-w-0 flex-1 items-stretch overflow-hidden rounded-md bg-white focus-within:ring-2 focus-within:ring-forest/60"
+      // ── NO `overflow-hidden` HERE. EVER. (owner, 2026-11-27) ─────────────
+      // It was here to round the three children into one pill, and it silently
+      // deleted the entire autocomplete: the suggestion panel is `absolute`
+      // inside a wrapper INSIDE this form, so the form's overflow clipped it to
+      // its own 40-pixel band. The list was rendered, the live region announced
+      // "8 suggestions for B", the API answered, the DOM tests passed — and the
+      // visitor saw nothing, because it was painted nowhere. jsdom cannot see
+      // clipping; a browser can. The rounding is done on the first and last
+      // child instead, which cannot clip anything.
+      className="flex min-w-0 flex-1 items-stretch rounded-md bg-white focus-within:ring-2 focus-within:ring-forest/60"
     >
       <label htmlFor={`${idPrefix}-dept`} className="sr-only">Search department</label>
       <select
         id={`${idPrefix}-dept`}
         name="dept"
         defaultValue=""
-        className="hidden max-w-[128px] shrink-0 cursor-pointer border-r border-[#d5d5d5] bg-[#f3f3f3] px-2.5 text-[12px] text-[#0f1111] outline-none sm:block"
+        className="hidden max-w-[128px] shrink-0 cursor-pointer rounded-l-md border-r border-[#d5d5d5] bg-[#f3f3f3] px-2.5 text-[12px] text-[#0f1111] outline-none sm:block"
       >
         <option value="">All</option>
         {navDepartments.map((c) => (
@@ -161,7 +170,7 @@ export default function Header({
       <button
         type="submit"
         aria-label="Search"
-        className="flex w-11 shrink-0 items-center justify-center bg-forest text-white transition-colors hover:bg-forest-deep"
+        className="flex w-11 shrink-0 items-center justify-center rounded-r-md bg-forest text-white transition-colors hover:bg-forest-deep"
       >
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden="true">
           <circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" />

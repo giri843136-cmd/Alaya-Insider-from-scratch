@@ -29,7 +29,20 @@ Three defects, in the order they bit:
    new sha from disk. *Fixed earlier today: `assessRuntimeFreshness()` — the
    endpoint now compares the sha compiled into the running bundle with the marker
    on disk and answers `stale: true` with a verdict.*
-3. **Only the first 500 products could ever be suggested.** The snapshot is a
+3. **The dropdown was painted into a 40-pixel band and thrown away.**
+   `Header.tsx` wrapped the search form in `overflow-hidden` (to round the
+   select + input + button into one pill). The suggestion panel is `absolute`
+   inside a wrapper *inside* that form, and overflow clips any absolutely
+   positioned descendant whose containing block sits inside the clipping box —
+   so the entire list was clipped away. The API answered, the engine ranked, the
+   live region announced "8 suggestions for B", the DOM tests passed, and the
+   visitor saw **nothing**. jsdom has no layout, so no DOM-level assertion could
+   ever have caught it; the clipping was a CSS class, and checking the class list
+   of the panel's ancestors is exactly what `search-suggest-clipping.guard.test.ts`
+   now does. Fix: `overflow-hidden` removed from the form, `rounded-l-md` /
+   `rounded-r-md` moved onto the first and last child, so the pill looks identical
+   and nothing can clip. *Fixed in this change.*
+4. **Only the first 500 products could ever be suggested.** The snapshot is a
    browser payload and is capped at 500 products; the server answered from the
    same capped snapshot. At 21 products invisible, at 2,00,000 fatal — "my new
    product never suggests" forever. *Fixed in this change.*
@@ -60,6 +73,25 @@ index=1   0.005 s   137,908 bytes   (priming payload, unchanged shape)
 Query cost alone, isolated: prefix range on the expression index **0.01 ms**;
 the word-start scan it replaced **~70–95 ms** (which is why it is bounded by
 catalogue size). Index build: 283 ms, once.
+
+## 3b. The clipping guard, and proof it catches the bug
+
+`search-suggest-clipping.guard.test.ts` renders the **real `Header`**, types `b`,
+then walks every ancestor of the dropdown and fails if any carries an overflow
+class. Re-introducing `overflow-hidden` on the form makes it fail with the exact
+element named:
+
+```
+✕ no ancestor of the dropdown clips it — checked on the REAL header
+  + "<form class=\"flex min-w-0 flex-1 items-stretch overflow-hidden rounded-md bg-white …\">"
+```
+
+With the fix it passes. The same check on the built HTML:
+
+```
+form class: flex min-w-0 flex-1 items-stretch rounded-md bg-white focus-within:ring-2 …
+  clips the dropdown? False        (both the desktop and the mobile form)
+```
 
 ## 4. End-to-end evidence from the running site
 
