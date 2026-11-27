@@ -74,11 +74,19 @@ describe('write-build-marker', () => {
     expect(result.marker.buildSource).toBe('git');
   });
 
-  it('with NO git and no env sha it does not fail the build — it records the truth', () => {
+  it("the owner's rule is intact: with no identity and no opt-in the build FAILS", () => {
     const dir = tmp();                       // a plain directory: not a repository
     const result = runWriter(dir);
 
-    expect(result.code).toBe(0);             // ← this is the whole point
+    expect(result.code).not.toBe(0);         // GUARANTEE 4a, unchanged
+    expect(result.marker).toBeNull();
+  });
+
+  it('with ALLOW_UNDATED_BUILD=1 it records the truth instead of failing the publish', () => {
+    const dir = tmp();
+    const result = runWriter(dir, { ALLOW_UNDATED_BUILD: '1' });
+
+    expect(result.code).toBe(0);             // the escape hatch, explicit only
     expect(result.marker.sha).toBeNull();
     expect(result.marker.buildSource).toBe('no-git');
     expect(String(result.marker.reason)).toMatch(/git/i);
@@ -100,9 +108,8 @@ describe('write-build-marker', () => {
     const dir = tmp();
     const result = runWriter(dir, { BUILD_SHA: 'not-a-sha' });
 
-    expect(result.code).toBe(0);
-    expect(result.marker.sha).toBeNull();    // never stamps something false
-    expect(result.marker.buildSource).toBe('no-git');
+    expect(result.marker).toBeNull();        // never stamps something false — it fails instead
+    expect(result.code).not.toBe(0);
   });
 
   it('a detached HEAD does not abort the deploy either', () => {
@@ -116,9 +123,14 @@ describe('write-build-marker', () => {
     const sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: dir, encoding: 'utf8' }).trim();
     execFileSync('git', ['checkout', '-q', sha], { cwd: dir });   // detached
 
-    const result = runWriter(dir);
-    expect(result.code).toBe(0);
-    // Either it still resolves the commit, or it records "unknown" — never a false sha.
-    if (result.marker.sha !== null) expect(result.marker.sha).toBe(sha);
+    // A detached HEAD must never produce a *false* sha. Either it resolves the real
+    // commit, or — with no opt-in — it refuses, exactly as before.
+    const strict = runWriter(dir);
+    if (strict.marker) expect(strict.marker.sha).toBe(sha);
+    else expect(strict.code).not.toBe(0);
+
+    const opted = runWriter(dir, { ALLOW_UNDATED_BUILD: '1' });
+    if (opted.marker) expect([sha, null]).toContain(opted.marker.sha);
+    expect(opted.code).toBe(0);
   });
 });

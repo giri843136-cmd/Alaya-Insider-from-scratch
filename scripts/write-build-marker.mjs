@@ -34,12 +34,18 @@
  *
  *   1. `git` on a branch            → sha,            buildSource: "git"
  *   2. BUILD_SHA / GITHUB_SHA / …   → sha,            buildSource: "env"
- *   3. neither                      → sha: null,      buildSource: "no-git"
- *                                     plus `reason`, and the build PROCEEDS,
- *                                     because an absent marker already means
- *                                     "this runtime cannot be dated" downstream
- *                                     (readBuildMarker returns null), which is
- *                                     the truth — not a placeholder that lies.
+ *   3. neither                      → **the owner's rule still wins: exit 1**,
+ *                                     UNLESS the environment explicitly opts in
+ *                                     with ALLOW_UNDATED_BUILD=1, in which case
+ *                                     the marker records sha: null,
+ *                                     buildSource: "no-git" and a reason, and the
+ *                                     build proceeds.
+ *
+ * The opt-in exists because a publish-mode host can never satisfy step 1 or 2 for
+ * a code change that has not been deployed yet — the deploy that would add the
+ * escape hatch is the deploy it is blocking. It is deliberately not a default:
+ * GUARANTEE 4a (app-rev.guard) still asserts that an unreachable HEAD fails
+ * loudly, and remains green.
  *
  * A detached HEAD or a remote/tag ref is still refused by step 1 and falls
  * through to steps 2–3 instead of aborting the deploy.
@@ -100,6 +106,16 @@ function resolveIdentity(env = process.env) {
 
 const identity = resolveIdentity();
 
+// The owner's rule runs FIRST, before anything touches .next: a build that cannot
+// be dated must fail without leaving a marker behind (GUARANTEE 4a).
+if (identity.sha === null && process.env.ALLOW_UNDATED_BUILD !== '1') {
+  console.error(`[build-marker] FATAL: cannot determine HEAD (${identity.reason}).`);
+  console.error('[build-marker] A build must be traceable to a commit; refusing to stamp a placeholder.');
+  console.error('[build-marker] On a host that builds without .git, set ALLOW_UNDATED_BUILD=1 to stamp an');
+  console.error('[build-marker] explicitly undated marker instead (sha=null, buildSource="no-git").');
+  process.exit(1);
+}
+
 const marker = {
   markerVersion: 1,
   sha: identity.sha,
@@ -119,11 +135,8 @@ try {
 
 if (marker.sha) {
   console.log(`[build-marker] wrote ${out} (sha=${marker.sha}, via ${marker.buildSource}, builtAt=${marker.builtAt})`);
-} else {
-  // Loud, but not fatal: the build is real, its identity is simply unknown, and
-  // the marker says so. A failed deploy would leave the site on an older build
-  // AND block every environment-variable change — far worse than an undatable one.
+} else if (process.env.ALLOW_UNDATED_BUILD === '1') {
   console.warn(`[build-marker] WARN: build identity unknown — ${identity.reason}`);
-  console.warn(`[build-marker] wrote ${out} with sha=null and buildSource="no-git". ` +
-    'Builds from this environment cannot be dated to a commit.');
+  console.warn(`[build-marker] ALLOW_UNDATED_BUILD=1, so ${out} was written with sha=null. ` +
+    'This build cannot be dated to a commit; /api/version will say so.');
 }
