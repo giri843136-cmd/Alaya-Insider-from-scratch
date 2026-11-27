@@ -6,7 +6,7 @@ import { parseImportCsv, columnReport, applyColumnMapping } from '@/lib/product-
 import { buildIdentityMaps, applyRowLoop, summarizePreview, estimateImportMiB, safeChunkSize, findCategoryId, type RowOutcome } from '@/lib/import-apply';
 import { resolveImportBudget } from '@/lib/import-budget';
 import { invalidateSearchIndex } from '@/lib/search-index';
-import { revalidateCatalogue } from '@/lib/revalidate';
+import { invalidateContent } from '@/lib/revalidate';
 
 /**
  * Canonical product import entry point. The admin-namespaced route
@@ -335,7 +335,7 @@ export async function POST(req: NextRequest) {
         // owner's "I imported it and it is not everywhere".
         if (sliceImported > 0) {
           invalidateSearchIndex();
-          revalidateCatalogue();
+          invalidateContent('product');
         }
         chunks.push({
           index: chunkIndex,
