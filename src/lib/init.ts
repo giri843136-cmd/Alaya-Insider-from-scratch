@@ -6,6 +6,7 @@ import { populateProductContent } from './populate-product-content';
 import { seedChrome } from './chrome';
 import getDb from './db';
 import { startOffsiteBackupSchedule } from './offsite-backup';
+import { startAuthorizedDummyCleanup } from './authorized-dummy-cleanup';
 import fs from 'fs';
 import { resolveDbLocation } from './db-path';
 
@@ -50,6 +51,11 @@ export function ensureDbReady() {
       startOffsiteBackupSchedule();
     } catch {
       /* a backup scheduler must never prevent the site from booting */
+    }
+    try {
+      startAuthorizedDummyCleanup();
+    } catch {
+      /* a guarded one-time catalogue cleanup must never prevent the site from booting */
     }
   } catch (e) {
     console.error('Database initialization error:', e);

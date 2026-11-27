@@ -81,12 +81,12 @@ function bucket(dbBytes: Buffer, opts: { parts?: number; omit?: string; corruptP
   return { objects, manifest };
 }
 
-function fakeFetch(objects: Map<string, Obj>) {
+function fakeFetch(objects: Map<string, Obj>, folder = '2026-11-27/') {
   return (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     const method = (init?.method || 'GET').toUpperCase();
     if (url.endsWith('/storage/v1/object/list/alaya-backups')) {
-      return new Response(JSON.stringify([{ name: '2026-11-27/' }]), { status: 200 });
+      return new Response(JSON.stringify([{ name: folder }]), { status: 200 });
     }
     const marker = '/storage/v1/object/alaya-backups/';
     const name = url.slice(url.indexOf(marker) + marker.length);
@@ -202,6 +202,38 @@ describe('backup verification', () => {
     expect(report.ok).toBe(false);
     expect(report.checks?.genuineProduct).toBe(false);
     expect(report.reason).toMatch(/genuine product is missing/);
+  });
+
+  it('finds and restores a timestamped immutable run folder from the bucket listing', async () => {
+    const { objects } = bucket(makeDb());
+    const folder = '2026-11-27T182445-a1b2c3d4';
+    const timestampedObjects = new Map<string, Obj>();
+    for (const [name, bytes] of objects) {
+      timestampedObjects.set(name.replace('db/2026-11-27/', `db/${folder}/`), bytes);
+    }
+
+    const report = await verifyLatestBackup({
+      fetchImpl: fakeFetch(timestampedObjects, `${folder}/`),
+      record: false,
+      lease: false,
+    });
+    expect(report.ok).toBe(true);
+    expect(report.backup?.manifest).toBe(`db/${folder}/manifest.json`);
+  });
+
+  it('accepts an immutable timestamped run folder while retaining legacy daily-folder compatibility', () => {
+    const { manifest } = bucket(Buffer.from('not-used-for-path-check'));
+    const timestamped = {
+      ...manifest,
+      parts: manifest.parts.map((part) => ({
+        ...part,
+        name: part.name.replace('db/2026-11-27/', 'db/2026-11-27T182445-a1b2c3d4/'),
+      })),
+    };
+    const result = validateManifest(timestamped);
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.prefix).toBe('db/2026-11-27T182445-a1b2c3d4');
+    expect(validateManifest(manifest).ok).toBe(true);
   });
 
   it('9 · duplicate or out-of-order parts are rejected by the manifest validator', () => {

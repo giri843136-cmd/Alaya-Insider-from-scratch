@@ -9,6 +9,7 @@ import { lastSeedReport, seedFileOnDisk, bundledSeedAvailable } from '@/lib/seed
 import { lastSeedRefresh, seedRefreshFailures } from '@/lib/persisted-seed';
 import { offsiteBackupStatus } from '@/lib/offsite-backup';
 import { verificationStatus } from '@/lib/backup-verify';
+import { authorizedDummyCleanupStatus } from '@/lib/authorized-dummy-cleanup';
 import { describeDbLocation } from '@/lib/db-path';
 import { assessRuntimeFreshness } from '@/lib/build-marker';
 
@@ -222,6 +223,7 @@ export async function GET(request: Request) {
       // The off-host copy: configured or not, and what it last did. A backup
       // nobody can see the state of is a backup nobody can trust.
       backup: { ...offsiteBackupStatus(), verification: verificationStatus() },
+      authorizedDummyCleanup: authorizedDummyCleanupStatus(),
       seed: {
         // The shipped copy maintains itself after every catalogue write; this is
         // the last time it did, so "the fallback is stale" is a fact, not a hunch.

@@ -125,6 +125,27 @@ describe('off-site backup', () => {
     expect(manifest.restore).toMatch(/alaya-data/);
   });
 
+  it('uses a unique same-day folder for each backup so a failed retry cannot overwrite a verified copy', async () => {
+    process.env.SUPABASE_URL = 'https://example.supabase.co';
+    process.env.SUPABASE_SERVICE_KEY = 'test-key-not-real';
+    const { runOffsiteBackupNow } = await import('@/lib/offsite-backup');
+
+    const first = await runOffsiteBackupNow();
+    const second = await runOffsiteBackupNow();
+
+    expect(first.ok).toBe(true);
+    expect(second.ok).toBe(true);
+    const manifests = calls.filter((call) => call.method === 'PUT' && call.url.endsWith('/manifest.json'));
+    expect(manifests).toHaveLength(2);
+    const folders = manifests.map((call) => {
+      const match = /\/(db\/\d{4}-\d{2}-\d{2}T\d{6}-[a-f0-9]{8})\/manifest\.json$/.exec(call.url);
+      return match?.[1];
+    });
+    expect(folders[0]).toBeTruthy();
+    expect(folders[1]).toBeTruthy();
+    expect(folders[0]).not.toBe(folders[1]);
+  });
+
   it('records a failure instead of throwing, so a bad key cannot break the site', async () => {
     process.env.SUPABASE_URL = 'https://example.supabase.co';
     process.env.SUPABASE_SERVICE_KEY = 'wrong';
