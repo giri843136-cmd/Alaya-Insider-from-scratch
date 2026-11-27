@@ -1,10 +1,10 @@
 import getDb from './db';
 
 // better-sqlite3 infers a different bind-parameter tuple for each SQL string.
- // These two fixed revision statements bind no values, so expose the driver's
- // statement methods as variadic at this narrow adapter boundary. Using
- // unknown[] here is not assignable to better-sqlite3's inferred tuple union
- // under strictFunctionTypes.
+// These two fixed revision statements bind no values, so expose the driver's
+// statement methods as variadic at this narrow adapter boundary. Using
+// unknown[] here is not assignable to better-sqlite3's inferred tuple union
+// under strictFunctionTypes.
 type RevisionReader = {
   prepare: (sql: string) => { get: (...params: any[]) => unknown };
 };
