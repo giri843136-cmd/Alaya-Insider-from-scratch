@@ -21,10 +21,10 @@ Two variables in the host's environment — **never in the repository**:
 
 ```
 SUPABASE_URL=https://lkxsekhetjlmwqkkuiyt.supabase.co
-SUPABASE_SERVICE_KEY=<service_role key from Supabase → Project Settings → API>
+SUPABASE_SECRET_KEY=<secret key from Supabase → Project Settings → API>
 ```
 
-`BACKUP_BUCKET` is optional (defaults to `alaya-backups`). Restart, then:
+`BACKUP_BUCKET` is optional (defaults to `alaya-backups`). The app also accepts `SUPABASE_SERVICE_KEY` or `SUPABASE_SERVICE_ROLE_KEY`; for compatibility with an existing Hostinger variable, `SUPABASE_API_KEY` is accepted only when its value starts with `sb_secret_` (publishable keys are rejected). Restart, then:
 
 ```
 curl https://alayainsider.com/api/version     →  backup: { configured: true, lastRun: … }
