@@ -253,10 +253,33 @@ export async function runOffsiteBackupNow(): Promise<OffsiteBackupResult> {
     const products = Number(
       (getDb().prepare('SELECT COUNT(*) AS n FROM products WHERE deleted_at IS NULL').get() as any)?.n ?? 0,
     );
+    // Snapshot-time metadata. Additive and optional by design: older manifests
+    // do not have it, and the verifier reports those comparisons as
+    // 'unavailable' rather than pretending they passed.
+    const counts: Record<string, number> = {};
+    try {
+      const tables = getDb()
+        .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")
+        .all() as { name: string }[];
+      for (const table of tables) {
+        counts[table.name] = (getDb().prepare(`SELECT COUNT(*) AS n FROM "${table.name.replace(/"/g, '""')}"`).get() as { n: number }).n;
+      }
+    } catch {
+      /* counts are a bonus; the backup itself is not at risk */
+    }
+    let schemaVersion: number | null = null;
+    try {
+      schemaVersion = Number((getDb().pragma('user_version', { simple: true }) as number) || 0);
+    } catch {
+      /* optional */
+    }
+
     const manifest = {
       format: 1,
       created_at: at,
       products,
+      counts,
+      schema_version: schemaVersion,
       database_bytes: rawBytes,
       gzip_bytes: gzBytes,
       parts,
@@ -287,6 +310,17 @@ export async function runOffsiteBackupNow(): Promise<OffsiteBackupResult> {
       pruned,
     };
     writeLastRun({ at, ok: true, parts: parts.length, bytes: gzBytes, products });
+
+    // An upload is not a backup until it has been restored. Verification runs
+    // here, after the manifest (the last object), and its verdict is recorded
+    // separately — it never turns a good upload into a failure, and a failed
+    // verification never claims success.
+    try {
+      const { verifyLatestBackup } = await import('./backup-verify');
+      await verifyLatestBackup();
+    } catch {
+      /* recorded by the verifier itself when it can; never masks the upload */
+    }
     return result;
   } catch (error: any) {
     const reason = String(error?.message || error || 'unknown error').slice(0, 500);
