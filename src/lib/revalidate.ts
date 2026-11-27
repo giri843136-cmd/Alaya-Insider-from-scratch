@@ -1,5 +1,6 @@
 import { revalidatePath } from 'next/cache';
 import { clearSitemapCache } from '@/lib/sitemap-entries';
+import { queueSeedRefresh } from '@/lib/persisted-seed';
 
 /**
  * "Make an admin edit show up everywhere, at once." (owner, 2026-11-26)
@@ -78,6 +79,9 @@ export type ContentArea = keyof typeof CONTENT_AREAS;
  * carry a `revalidate` window. A partial purge would leave an open tab serving
  * a pre-edit price, which is the bug this exists to prevent.
  */
+/** Areas whose rows are in the shipped catalogue snapshot. */
+const SEED_AREAS = new Set<ContentArea>(['product', 'category', 'brand', 'collection', 'article', 'comparison']);
+
 export function invalidateContent(area: ContentArea, opts: { slug?: string | null; extra?: string[] } = {}): void {
   // The sitemap list is held for a minute in production (2 lakh capacity: a
   // crawler asks for the index and then five shards, and rebuilding the list five
@@ -87,6 +91,18 @@ export function invalidateContent(area: ContentArea, opts: { slug?: string | nul
     clearSitemapCache();
   } catch {
     /* the cache is best-effort; never fail a write over it */
+  }
+  // AND THE FALLBACK COPY FOLLOWS THE SAVE (owner: "when i delete it should
+  // delete from everywhere … when i add it should add everywhere").
+  // The shipped seed is what a deploy boots from when it replaces the database;
+  // until now only a manual button refreshed it, so a delete could come back on
+  // the next deploy. Every catalogue area now schedules the rewrite itself.
+  if (SEED_AREAS.has(area)) {
+    try {
+      queueSeedRefresh(area);
+    } catch {
+      /* never fail a committed save over the fallback copy */
+    }
   }
 
   const paths = new Set<string>([...(CONTENT_AREAS[area] || [])]);

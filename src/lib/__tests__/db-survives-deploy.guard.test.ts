@@ -197,10 +197,19 @@ describe("the owner's snapshot lives where a deploy cannot reach it", () => {
 
       delete process.env.DATABASE_PATH;
       process.chdir(site);
+      // The persisted copy is a PRODUCTION preference (guard tests build
+      // throwaway databases in a shared temp dir), so this case asks for the
+      // production reading explicitly.
+      const nodeEnv = process.env.NODE_ENV;
+      process.env.NODE_ENV = 'production';
       jest.resetModules();
-      const { loadCatalogueSeed } = require('@/lib/seed-catalogue');
-      const seed = loadCatalogueSeed();
-      expect(seed!.products.map((p: any) => p.slug)).toEqual(['current-truth']);
+      try {
+        const { loadCatalogueSeed } = require('@/lib/seed-catalogue');
+        const seed = loadCatalogueSeed();
+        expect(seed!.products.map((p: any) => p.slug)).toEqual(['current-truth']);
+      } finally {
+        process.env.NODE_ENV = nodeEnv;
+      }
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }
@@ -217,9 +226,15 @@ describe("the owner's snapshot lives where a deploy cannot reach it", () => {
       );
       delete process.env.DATABASE_PATH;
       process.chdir(site);
+      const nodeEnv2 = process.env.NODE_ENV;
+      process.env.NODE_ENV = 'production';
       jest.resetModules();
-      const { loadCatalogueSeed } = require('@/lib/seed-catalogue');
-      expect(loadCatalogueSeed()!.products.map((p: any) => p.slug)).toEqual(['tracked-one']);
+      try {
+        const { loadCatalogueSeed } = require('@/lib/seed-catalogue');
+        expect(loadCatalogueSeed()!.products.map((p: any) => p.slug)).toEqual(['tracked-one']);
+      } finally {
+        process.env.NODE_ENV = nodeEnv2;
+      }
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }

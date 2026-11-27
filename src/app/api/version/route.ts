@@ -6,6 +6,7 @@ import { ensureDbReady } from '@/lib/init';
 import { checkImageIntegrity } from '@/lib/image-integrity';
 import { contentSnapshot, type ContentSnapshot } from '@/lib/content-revision';
 import { lastSeedReport, seedFileOnDisk, bundledSeedAvailable } from '@/lib/seed-catalogue';
+import { lastSeedRefresh, seedRefreshFailures } from '@/lib/persisted-seed';
 import { describeDbLocation } from '@/lib/db-path';
 
 /**
@@ -215,6 +216,10 @@ export async function GET(request: Request) {
       // label only — never a filesystem path.
       database: describeDbLocation(),
       seed: {
+        // The shipped copy maintains itself after every catalogue write; this is
+        // the last time it did, so "the fallback is stale" is a fact, not a hunch.
+        lastAutoRefresh: lastSeedRefresh(),
+        autoRefreshFailures: seedRefreshFailures(),
         fileOnDisk: seedFileOnDisk(),
         bundled: bundledSeedAvailable(),
         lastRun: lastSeedReport(),
