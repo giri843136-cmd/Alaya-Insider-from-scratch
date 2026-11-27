@@ -174,8 +174,10 @@ function tryReconcileCompletedPurge(db: ReturnType<typeof getDb>): boolean {
   const tombstones = db.prepare(
     `SELECT product_id AS id, slug FROM purged_products WHERE slug IN (${placeholders}) ORDER BY slug`,
   ).all(...DUMMY_PRODUCT_SLUGS) as CleanupPair[];
+  const totalTombstones = Number((db.prepare('SELECT COUNT(*) AS n FROM purged_products').get() as { n: number }).n);
   const expected = new Set<string>(DUMMY_PRODUCT_SLUGS);
   if (
+    totalTombstones !== 20 ||
     tombstones.length !== 20 ||
     new Set(tombstones.map((p) => p.slug)).size !== 20 ||
     tombstones.some((p) => !expected.has(p.slug) || !p.id)
@@ -265,8 +267,10 @@ export async function runAuthorizedDummyCleanup(): Promise<void> {
     const oldSoftDeletes = db.prepare(
       `SELECT slug FROM product_deletions WHERE slug IN (${placeholders})`,
     ).all(...DUMMY_PRODUCT_SLUGS) as { slug: string }[];
-    if (oldTombstones.length || oldSoftDeletes.length) {
-      setBlocked(db, attemptedAt, 'one or more approved dummy slugs already have deletion tombstones');
+    const totalOldTombstones = Number((db.prepare('SELECT COUNT(*) AS n FROM purged_products').get() as { n: number }).n);
+    const totalOldSoftDeletes = Number((db.prepare('SELECT COUNT(*) AS n FROM product_deletions').get() as { n: number }).n);
+    if (oldTombstones.length || oldSoftDeletes.length || totalOldTombstones !== 0 || totalOldSoftDeletes !== 0) {
+      setBlocked(db, attemptedAt, 'the production database already contains deletion tombstones; cleanup refused');
       return;
     }
 
@@ -329,9 +333,11 @@ export async function runAuthorizedDummyCleanup(): Promise<void> {
     const tombstones = db.prepare(
       `SELECT product_id AS id, slug FROM purged_products WHERE slug IN (${placeholders}) ORDER BY slug`,
     ).all(...DUMMY_PRODUCT_SLUGS) as CleanupPair[];
+    const totalTombstones = Number((db.prepare('SELECT COUNT(*) AS n FROM purged_products').get() as { n: number }).n);
     const tombstonePairs = tombstones.map((p) => `${p.id}:${p.slug}`).sort();
     if (
       !afterPlan ||
+      totalTombstones !== 20 ||
       tombstones.length !== 20 ||
       JSON.stringify(tombstonePairs) !== JSON.stringify(originalPairs) ||
       afterCounts.categories !== initialCounts.categories ||
