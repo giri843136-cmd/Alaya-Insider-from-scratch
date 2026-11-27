@@ -351,7 +351,29 @@ function seedShippedCatalogueInner(db: any): SeedReport {
     }),
   );
 
-  counts.comparisons = insertRows(db, 'comparisons', seed.comparisons ?? []);
+  // Comparisons travel as product SLUGS (catalogue-snapshot.ts): the ids in a
+  // snapshot belong to the database that wrote it, and the receiving database
+  // mints its own. Mapping here is what makes a comparison survive a rebuild
+  // instead of rendering an empty table.
+  counts.comparisons = insertRows(
+    db,
+    'comparisons',
+    (seed.comparisons ?? []).map((row) => {
+      const { product_slugs, product_ids, ...rest } = row as Row & {
+        product_slugs?: string[] | null;
+        product_ids?: string | null;
+      };
+      if (Array.isArray(product_slugs)) {
+        const idsInOrder = product_slugs
+          .map((slug) => idBySlug(db, 'products', slug))
+          .filter((id): id is string => Boolean(id));
+        return { ...rest, product_ids: JSON.stringify(idsInOrder) };
+      }
+      // An older snapshot (or the tracked seed) still carries ids: leave them
+      // exactly as they were rather than inventing a mapping.
+      return { ...rest, ...(product_ids !== undefined ? { product_ids } : {}) };
+    }),
+  );
 
   counts.affiliate_links = insertRows(
     db,

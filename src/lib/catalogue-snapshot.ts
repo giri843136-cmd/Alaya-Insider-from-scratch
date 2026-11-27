@@ -110,9 +110,37 @@ export function buildCatalogueSnapshot(db: Database.Database): CatalogueSnapshot
         return [];
       }
     })(),
+    /**
+     * COMPARISONS TRAVEL AS SLUGS (owner: "go ahead", 2026-11-27).
+     *
+     * `product_ids` is a JSON list of THIS database's ids. Every other reference
+     * in this file is a slug for one reason: the receiving database mints its own
+     * ids on boot. Comparisons were the exception, so after any rebuild they
+     * pointed at ids that did not exist — a comparison page rendered an empty
+     * table and the sitemap dropped it, silently.
+     *
+     * `product_slugs` carries the members in the author's order, and the ids of
+     * rows that no longer exist are simply not carried (a member that is gone is
+     * gone). `product_ids` is left out entirely: nothing from another database's
+     * id space may travel.
+     */
     comparisons: (() => {
       try {
-        return (db.prepare('SELECT * FROM comparisons ORDER BY id').all() as Row[]).map((row) => pick(row, ['id']));
+        return (db.prepare('SELECT * FROM comparisons ORDER BY id').all() as Row[]).map((row) => {
+          const { id: _id, product_ids, ...rest } = pick(row, ['id']);
+          void _id;
+          let members: string[] = [];
+          try {
+            const parsed = JSON.parse(String(product_ids ?? '[]'));
+            if (Array.isArray(parsed)) members = parsed.map(String);
+          } catch {
+            members = [];
+          }
+          const product_slugs = members
+            .map((memberId) => products.get(memberId) ?? null)
+            .filter((slug): slug is string => Boolean(slug));
+          return { ...rest, product_slugs };
+        });
       } catch {
         return [];
       }
