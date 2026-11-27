@@ -403,11 +403,28 @@ export function startOffsiteBackupSchedule(): void {
     if (running) return;
     running = true;
     try {
-      const last = readLastRun();
-      const due = !last?.ok || Date.now() - Date.parse(last.at) >= DAY_MS;
-      if (due) await runOffsiteBackupNow();
+      // A previous successful upload is not enough: a backup must also have
+      // a recorded restore-verification verdict. On the first boot after this
+      // verifier ships, check the existing dated manifest even when the last
+      // upload was less than 24 hours ago. If that old copy fails verification,
+      // immediately make a fresh snapshot; runOffsiteBackupNow verifies it
+      // after writing the manifest.
+      const { verificationStatus, verifyLatestBackup } = await import('./backup-verify');
+      const recoveryAttempted = await ensureBackupVerifiedBeforeSchedule({
+        verificationStatus,
+        verifyLatestBackup,
+        createBackup: runOffsiteBackupNow,
+      });
+
+      // Do not double-upload in the same pass if the recovery path already
+      // attempted a fresh copy. Normal daily cadence applies otherwise.
+      if (!recoveryAttempted) {
+        const last = readLastRun();
+        const due = !last?.ok || Date.now() - Date.parse(last.at) >= DAY_MS;
+        if (due) await runOffsiteBackupNow();
+      }
     } catch {
-      /* runOffsiteBackupNow already reports */
+      /* backup maintenance must never prevent the site from running */
     } finally {
       running = false;
     }
@@ -417,6 +434,25 @@ export function startOffsiteBackupSchedule(): void {
   setTimeout(() => void run(), 60_000);
   timer = setInterval(() => void run(), DAY_MS);
   if (typeof (timer as any)?.unref === 'function') (timer as any).unref();
+}
+
+/**
+ * At boot, restore-test the newest existing backup if no verification verdict
+ * has been recorded. A failed restore triggers a new upload (which verifies
+ * itself); a skipped concurrent check does not cause duplicate work.
+ *
+ * Returns true only when the recovery path attempted a new backup.
+ */
+export async function ensureBackupVerifiedBeforeSchedule(opts: {
+  verificationStatus: () => { verified: boolean };
+  verifyLatestBackup: () => Promise<{ ok: boolean; skipped?: boolean }>;
+  createBackup: () => Promise<unknown>;
+}): Promise<boolean> {
+  if (opts.verificationStatus().verified) return false;
+  const report = await opts.verifyLatestBackup();
+  if (report.ok || report.skipped) return false;
+  await opts.createBackup();
+  return true;
 }
 
 /** Test seam. */

@@ -161,6 +161,59 @@ describe('off-site backup', () => {
     expect(route).not.toContain('SUPABASE_SERVICE_KEY');
   });
 
+  it('verifies the existing backup at startup even when the daily upload is not due', async () => {
+    const verifyLatestBackup = jest.fn().mockResolvedValue({ ok: true });
+    const createBackup = jest.fn().mockResolvedValue({ ok: true });
+    const { ensureBackupVerifiedBeforeSchedule } = await import('@/lib/offsite-backup');
+
+    const attempted = await ensureBackupVerifiedBeforeSchedule({
+      verificationStatus: () => ({ verified: false }),
+      verifyLatestBackup,
+      createBackup,
+    });
+
+    expect(verifyLatestBackup).toHaveBeenCalledTimes(1);
+    expect(createBackup).not.toHaveBeenCalled();
+    expect(attempted).toBe(false);
+  });
+
+  it('takes a fresh backup when the existing unverified copy fails restore verification', async () => {
+    const verifyLatestBackup = jest.fn().mockResolvedValue({ ok: false, reason: 'bad restore' });
+    const createBackup = jest.fn().mockResolvedValue({ ok: true });
+    const { ensureBackupVerifiedBeforeSchedule } = await import('@/lib/offsite-backup');
+
+    const attempted = await ensureBackupVerifiedBeforeSchedule({
+      verificationStatus: () => ({ verified: false }),
+      verifyLatestBackup,
+      createBackup,
+    });
+
+    expect(createBackup).toHaveBeenCalledTimes(1);
+    expect(attempted).toBe(true);
+  });
+
+  it('does not repeat a successful verification or race a skipped concurrent verification', async () => {
+    const verifyLatestBackup = jest.fn().mockResolvedValue({ ok: false, skipped: true });
+    const createBackup = jest.fn().mockResolvedValue({ ok: true });
+    const { ensureBackupVerifiedBeforeSchedule } = await import('@/lib/offsite-backup');
+
+    const alreadyVerified = await ensureBackupVerifiedBeforeSchedule({
+      verificationStatus: () => ({ verified: true }),
+      verifyLatestBackup,
+      createBackup,
+    });
+    expect(alreadyVerified).toBe(false);
+    expect(verifyLatestBackup).not.toHaveBeenCalled();
+
+    const concurrent = await ensureBackupVerifiedBeforeSchedule({
+      verificationStatus: () => ({ verified: false }),
+      verifyLatestBackup,
+      createBackup,
+    });
+    expect(concurrent).toBe(false);
+    expect(createBackup).not.toHaveBeenCalled();
+  });
+
   it('is scheduled from the boot path, with no button required', () => {
     const init = fs.readFileSync('src/lib/init.ts', 'utf8');
     expect(init).toContain('startOffsiteBackupSchedule()');
