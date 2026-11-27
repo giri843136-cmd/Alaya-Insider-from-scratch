@@ -1,6 +1,7 @@
 import { revalidatePath } from 'next/cache';
 import { clearSitemapCache } from '@/lib/sitemap-entries';
 import { queueSeedRefresh } from '@/lib/persisted-seed';
+import { bumpCatalogueRevision } from '@/lib/catalogue-revision';
 
 /**
  * "Make an admin edit show up everywhere, at once." (owner, 2026-11-26)
@@ -26,6 +27,13 @@ import { queueSeedRefresh } from '@/lib/persisted-seed';
  * and the next request re-renders anyway (the catalogue pages are dynamic).
  */
 export function revalidateCatalogue(paths: string[] = []): void {
+  // Persist the invalidation in the shared DB so every Node worker sees admin
+  // changes made by another process on its next request.
+  try {
+    bumpCatalogueRevision();
+  } catch {
+    /* never turn an already-committed admin save into a failed response */
+  }
   try {
     revalidatePath('/', 'layout');
   } catch {
