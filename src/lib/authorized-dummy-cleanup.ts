@@ -2,6 +2,7 @@ import getDb from './db';
 import { offsiteBackupConfig, runOffsiteBackupNow } from './offsite-backup';
 import { purgeProducts } from './product-purge';
 import { invalidateContent } from './revalidate';
+import { contentSnapshot } from './content-revision';
 
 export const GENUINE_PRODUCT_SLUG = 'kenhao-67w-3-port-car-charger-dual-usb-c-and-usb-a';
 export const DUMMY_PRODUCT_SLUGS = [
@@ -248,6 +249,7 @@ export async function runAuthorizedDummyCleanup(): Promise<void> {
       brands: tableCount(db, 'brands'),
       collections: tableCount(db, 'collections'),
     };
+    const initialFingerprint = contentSnapshot(db).fingerprint;
     const initialPlan = planAuthorizedDummyPurge(initialRows, initialCounts);
     if (!initialPlan.ok) {
       setBlocked(db, attemptedAt, initialPlan.reason);
@@ -298,6 +300,11 @@ export async function runAuthorizedDummyCleanup(): Promise<void> {
     const currentPlan = planAuthorizedDummyPurge(currentRows, currentCounts);
     if (!currentPlan.ok) {
       setBlocked(db, attemptedAt, `inventory changed after backup: ${currentPlan.reason}`, backup.manifest);
+      return;
+    }
+    const currentFingerprint = contentSnapshot(db).fingerprint;
+    if (currentFingerprint !== initialFingerprint) {
+      setBlocked(db, attemptedAt, 'catalogue content changed while the fresh backup was being created', backup.manifest);
       return;
     }
     const originalPairs = initialPlan.targets.map((p) => `${p.id}:${p.slug}`).sort();
