@@ -147,13 +147,80 @@ function setBlocked(db: ReturnType<typeof getDb>, attemptedAt: string, reason: s
  * executes the 20 explicit IDs in one transaction and preserves the genuine
  * product.
  */
+function claimRun(db: ReturnType<typeof getDb>, attemptedAt: string): boolean {
+  // SQLite serializes this IMMEDIATE transaction across Node workers, so two
+  // app processes cannot both begin the destructive phase at the same time.
+  return db.transaction(() => {
+    const previous = readState(db);
+    if (previous?.state === 'completed') return false;
+    if (previous?.state === 'running') {
+      const age = Date.now() - Date.parse(previous.attemptedAt);
+      if (Number.isFinite(age) && age >= 0 && age < 30 * 60 * 1000) return false;
+    }
+    writeState(db, { state: 'running', attemptedAt });
+    return true;
+  }).immediate();
+}
+
+function tryReconcileCompletedPurge(db: ReturnType<typeof getDb>): boolean {
+  const rows = db.prepare(
+    'SELECT id, slug, status, deleted_at FROM products ORDER BY slug',
+  ).all() as ProductRow[];
+  if (rows.length !== 1 || rows[0].slug !== GENUINE_PRODUCT_SLUG || rows[0].deleted_at !== null || rows[0].status !== 'published') {
+    return false;
+  }
+  const placeholders = DUMMY_PRODUCT_SLUGS.map(() => '?').join(',');
+  const tombstones = db.prepare(
+    `SELECT product_id AS id, slug FROM purged_products WHERE slug IN (${placeholders}) ORDER BY slug`,
+  ).all(...DUMMY_PRODUCT_SLUGS) as CleanupPair[];
+  const expected = new Set<string>(DUMMY_PRODUCT_SLUGS);
+  if (
+    tombstones.length !== 20 ||
+    new Set(tombstones.map((p) => p.slug)).size !== 20 ||
+    tombstones.some((p) => !expected.has(p.slug) || !p.id)
+  ) return false;
+  const counts = {
+    categories: tableCount(db, 'categories'),
+    brands: tableCount(db, 'brands'),
+    collections: tableCount(db, 'collections'),
+  };
+  if (
+    counts.categories !== EXPECTED_TABLE_COUNTS.categories ||
+    counts.brands !== EXPECTED_TABLE_COUNTS.brands ||
+    counts.collections !== EXPECTED_TABLE_COUNTS.collections
+  ) return false;
+  const backup = readBackupVerification(db);
+  if (!backup.ok || !backup.manifest) return false;
+  writeState(db, {
+    state: 'completed',
+    attemptedAt: new Date().toISOString(),
+    completedAt: new Date().toISOString(),
+    backupManifest: backup.manifest,
+    purged: tombstones.sort((a, b) => a.slug.localeCompare(b.slug)),
+    counts: { products: 1, ...counts, tombstones: 20 },
+  });
+  return true;
+}
+
+/**
+ * Runs once per process after DB initialization. It creates a fresh, fully
+ * compared backup before purging; all checks are fail-closed. The purge core
+ * executes the 20 explicit IDs in one transaction and preserves the genuine
+ * product.
+ */
 export async function runAuthorizedDummyCleanup(): Promise<void> {
+  if (process.env.NODE_ENV !== 'production') return;
   const db = getDb();
   const previous = readState(db);
   if (previous?.state === 'completed') return;
 
+  // Recover the narrow crash window after the purge transaction committed but
+  // before its completion report was persisted. The 20 exact tombstones and
+  // the single remaining genuine row are the proof; no second purge is issued.
+  if (tryReconcileCompletedPurge(db)) return;
+
   const attemptedAt = new Date().toISOString();
-  writeState(db, { state: 'running', attemptedAt });
+  if (!claimRun(db, attemptedAt)) return;
 
   try {
     if (!offsiteBackupConfig()) {
