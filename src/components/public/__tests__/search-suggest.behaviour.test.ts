@@ -174,9 +174,9 @@ describe('one character is enough — in the DOM, not just the engine', () => {
     // "muji" is an exact brand, so the brand row leads.
     expect(optionLabels()[0]).toContain('Muji');
 
-    // ...and the server was asked for a fresh answer, 120ms after the last key.
+    // ...and the server was asked for a fresh answer, 180ms after the last key.
     await act(async () => {
-      jest.advanceTimersByTime(120);
+      jest.advanceTimersByTime(180);
       await Promise.resolve();
     });
     expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('q=muji'), expect.anything());
@@ -380,11 +380,11 @@ describe('async safety', () => {
 
     type(input, 'le');
     await act(async () => {
-      jest.advanceTimersByTime(120);
+      jest.advanceTimersByTime(180);
     });
     type(input, 'le c');
     await act(async () => {
-      jest.advanceTimersByTime(120);
+      jest.advanceTimersByTime(180);
     });
 
     expect(pending.map((p) => p.q)).toEqual(['le', 'le c']);
@@ -419,7 +419,7 @@ describe('async safety', () => {
     );
 
     await act(async () => {
-      jest.advanceTimersByTime(120);
+      jest.advanceTimersByTime(180);
       await Promise.resolve();
       await Promise.resolve();
     });
@@ -443,7 +443,7 @@ describe('async safety', () => {
     type(input, 'muj');
     type(input, 'muji');
     await act(async () => {
-      jest.advanceTimersByTime(120);
+      jest.advanceTimersByTime(180);
       await Promise.resolve();
     });
 

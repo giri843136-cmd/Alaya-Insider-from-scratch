@@ -22,7 +22,7 @@ import {
  *      focus), suggestions are computed in this component with the same pure
  *      engine the server uses. One character is enough; there is no network
  *      wait before the first list appears.
- *   2. SETTLED — 120ms after typing stops, the server is asked for the same
+ *   2. SETTLED — 180ms after typing stops, the server is asked for the same
  *      query against FRESH data. That request is aborted the moment the input
  *      changes again, and every response carries the sequence number of the
  *      query that asked for it: a late answer to `m` can never overwrite the
@@ -39,7 +39,11 @@ import {
 
 type Status = 'idle' | 'local' | 'loading' | 'ready' | 'error';
 
-const DEBOUNCE_MS = 120;
+// 180ms: inside the 150–250ms window the brief specifies. Long enough that a
+// fast typist sends one request instead of six, short enough that the refined
+// list lands before the eye has finished the word. The FIRST list never waits
+// for it — that one is computed locally from the snapshot.
+const DEBOUNCE_MS = 180;
 const ROW_ID_PREFIX = 'search-suggestion';
 
 /** Shared between the desktop and mobile inputs: one snapshot per page. */
