@@ -204,6 +204,7 @@ function tryReconcileCompletedPurge(db: ReturnType<typeof getDb>): boolean {
     purged: tombstones.sort((a, b) => a.slug.localeCompare(b.slug)),
     counts: { products: 1, ...counts, tombstones: 20 },
   });
+  invalidateContent('product');
   return true;
 }
 
@@ -225,7 +226,12 @@ export async function runAuthorizedDummyCleanup(): Promise<void> {
   if (tryReconcileCompletedPurge(db)) return;
 
   const attemptedAt = new Date().toISOString();
-  if (!claimRun(db, attemptedAt)) return;
+  try {
+    if (!claimRun(db, attemptedAt)) return;
+  } catch (error) {
+    setBlocked(db, attemptedAt, error instanceof Error ? error.message : String(error));
+    return;
+  }
 
   try {
     if (!offsiteBackupConfig()) {
@@ -372,7 +378,7 @@ export function authorizedDummyCleanupStatus(): {
   counts?: CleanupState['counts'];
 } {
   const state = readState(getDb());
-  if (!state) return { state: 'pending' };
+  if (!state || !['running', 'blocked', 'completed'].includes(state.state)) return { state: 'pending' };
   return {
     state: state.state,
     attemptedAt: state.attemptedAt,
