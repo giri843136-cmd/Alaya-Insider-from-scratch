@@ -34,8 +34,16 @@ import { describeDbLocation } from '@/lib/db-path';
 
 export const dynamic = 'force-dynamic';
 
-/** How many product image FILES are actually on this host (depth 2). */
-function countProductImageFiles(): number {
+/**
+ * How many product image FILES are actually on this host (depth 2).
+ *
+ * CAPACITY (owner, 2026-11-27): at 2 lakh products with a few images each this
+ * walk is hundreds of thousands of directory entries on a health endpoint a
+ * phone polls. Counting stops at CAP and says so (`atLeast`), which answers the
+ * only question this number is asked: did the files arrive at all?
+ */
+const FILE_COUNT_CAP = 5000;
+function countProductImageFiles(): { count: number; capped: boolean } {
   const base = path.resolve(process.cwd(), 'public', 'images', 'products');
   let n = 0;
   const walk = (dir: string, depth: number) => {
@@ -47,12 +55,13 @@ function countProductImageFiles(): number {
       return;
     }
     for (const e of entries) {
+      if (n >= FILE_COUNT_CAP) return;
       if (e.isDirectory()) walk(path.join(dir, e.name), depth + 1);
       else if (/\.(jpe?g|png|webp|avif|svg)$/i.test(e.name)) n += 1;
     }
   };
   walk(base, 0);
-  return n;
+  return { count: n, capped: n >= FILE_COUNT_CAP };
 }
 
 /**
@@ -85,27 +94,93 @@ function readBuildMarker(): { sha: string | null; builtAt: string | null; node: 
   }
 }
 
-export async function GET() {
+/**
+ * HOW MUCH OF THE CATALOGUE THE HEALTH ANSWER LOOKS AT.
+ *
+ * The check has to stay honest AND stay cheap at 2 lakh products. A sample of
+ * rows spread across the whole table (first / middle / last, not the first N,
+ * which would only ever look at the oldest imports) finds a missing image with
+ * the same certainty per row, and says `sampled: true` so nobody mistakes it for
+ * an exhaustive pass. `?full=1` runs the complete check for a one-off audit.
+ */
+const IMAGE_SAMPLE = 400;
+
+function sampleRows<T>(rows: T[], size: number): { rows: T[]; sampled: boolean } {
+  if (rows.length <= size) return { rows, sampled: false };
+  const step = rows.length / size;
+  const picked: T[] = [];
+  for (let i = 0; i < size; i += 1) picked.push(rows[Math.floor(i * step)]);
+  return { rows: picked, sampled: true };
+}
+
+export async function GET(request: Request) {
   ensureDbReady();
+  // Optional: the guard tests call GET() with no request at all.
+  let full = false;
+  try {
+    full = new URL(request?.url || 'http://localhost/api/version').searchParams.get('full') === '1';
+  } catch {
+    full = false;
+  }
   const build = readBuildMarker();
 
   let products = 0;
-  let images: { ok: boolean; checked: number; missingCount: number } = { ok: false, checked: 0, missingCount: 0 };
+  let images: { ok: boolean; checked: number; missingCount: number; sampled?: boolean } = { ok: false, checked: 0, missingCount: 0 };
+  let imageFiles: { count: number; capped: boolean } = { count: 0, capped: false };
   // What THIS server's database actually contains, hashed. Two devices that
   // disagree here are talking to two stores — no amount of cache-busting will
   // ever reconcile them, and the edit is landing in only one file.
   let content: ContentSnapshot | null = null;
   try {
     const db = getDb();
-    const rows = db
-      .prepare('SELECT slug, primary_image, gallery_images FROM products WHERE deleted_at IS NULL')
-      .all() as any[];
-    products = rows.length;
-    const report = checkImageIntegrity(rows);
-    images = { ok: report.ok, checked: report.checked, missingCount: report.missing.length };
+    // Count in SQL, then look at a bounded sample of the rows — never load the
+    // whole catalogue to answer "how many products are there".
+    products = Number(
+      (db.prepare('SELECT COUNT(*) AS n FROM products WHERE deleted_at IS NULL').get() as any)?.n ?? 0,
+    );
+    const withImages = Number(
+      (db
+        .prepare(
+          `SELECT COUNT(*) AS n FROM products
+            WHERE deleted_at IS NULL AND (primary_image IS NOT NULL OR gallery_images IS NOT NULL)`,
+        )
+        .get() as any)?.n ?? 0,
+    );
+    // Evenly spaced rows, not the first N: the oldest imports would otherwise be
+    // the only ones ever checked.
+    const step = Math.max(1, Math.ceil(withImages / IMAGE_SAMPLE));
+    const rows = full
+      ? (db
+          .prepare(
+            'SELECT slug, primary_image, gallery_images FROM products WHERE deleted_at IS NULL ORDER BY slug',
+          )
+          .all() as any[])
+      : (db
+          .prepare(
+            `SELECT slug, primary_image, gallery_images FROM (
+               SELECT slug, primary_image, gallery_images,
+                      ROW_NUMBER() OVER (ORDER BY slug) AS rn
+                 FROM products
+                WHERE deleted_at IS NULL AND (primary_image IS NOT NULL OR gallery_images IS NOT NULL)
+             ) WHERE (rn - 1) % ? = 0 LIMIT ?`,
+          )
+          .all(step, IMAGE_SAMPLE) as any[]);
+    const sample = full ? { rows, sampled: false } : sampleRows(rows, IMAGE_SAMPLE);
+    const report = checkImageIntegrity(sample.rows);
+    images = {
+      ok: report.ok,
+      checked: report.checked,
+      missingCount: report.missing.length,
+      ...(sample.sampled ? { sampled: true } : {}),
+    };
     content = contentSnapshot(db);
   } catch {
     // A database that cannot be read is itself the answer — report it below.
+  }
+  try {
+    imageFiles = countProductImageFiles();
+  } catch {
+    imageFiles = { count: 0, capped: false };
   }
 
   return NextResponse.json(
@@ -125,7 +200,9 @@ export async function GET() {
       // A zero here on a host that expects images is the whole story: the
       // deploy never carried public/images. (233 MB of category art lives in
       // that tree — a deploy pipeline with an upload cap drops it silently.)
-      productImageFiles: countProductImageFiles(),
+      productImageFiles: imageFiles.count,
+      // A capped count says so: 5000+ files is the answer "they are here".
+      ...(imageFiles.capped ? { productImageFilesAtLeast: imageFiles.count } : {}),
       // ── why the catalogue is (or is not) here ────────────────────────────
       // A live host answered `products: 0` with 452 categories on 2026-11-26:
       // the deploy shipped no `data/` folder, so the seed file was missing and

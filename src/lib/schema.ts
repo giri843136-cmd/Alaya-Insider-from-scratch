@@ -80,6 +80,17 @@ export function initializeDatabase() {
     CREATE INDEX IF NOT EXISTS idx_products_slug ON products(slug);
     CREATE INDEX IF NOT EXISTS idx_products_featured ON products(is_featured);
     CREATE INDEX IF NOT EXISTS idx_products_trending ON products(is_trending);
+    -- CAPACITY (2 lakh products): the catalogue's own queries all start from
+    -- "live published row" and then group/sort by one column. Ordinary indexes
+    -- on the bare column cannot serve that, so every facet, count and listing
+    -- sorted 200,000 rows through a temporary B-tree. These partial indexes carry
+    -- only live rows — smaller than the table, index-only for the predicates the
+    -- site actually uses.
+    CREATE INDEX IF NOT EXISTS idx_products_live_category ON products(category_id)  WHERE status = 'published' AND deleted_at IS NULL;
+    CREATE INDEX IF NOT EXISTS idx_products_live_subcategory ON products(subcategory_id) WHERE status = 'published' AND deleted_at IS NULL;
+    CREATE INDEX IF NOT EXISTS idx_products_live_brand ON products(brand_id)    WHERE status = 'published' AND deleted_at IS NULL;
+    CREATE INDEX IF NOT EXISTS idx_products_live_created ON products(created_at, id) WHERE status = 'published' AND deleted_at IS NULL;
+    CREATE INDEX IF NOT EXISTS idx_products_live_updated ON products(updated_at) WHERE deleted_at IS NULL;
 
     CREATE TABLE IF NOT EXISTS product_images (
       id TEXT PRIMARY KEY, product_id TEXT NOT NULL, url TEXT NOT NULL,

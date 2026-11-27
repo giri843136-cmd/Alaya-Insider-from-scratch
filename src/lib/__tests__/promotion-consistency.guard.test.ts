@@ -207,7 +207,7 @@ describe('UNIT L: one promotion predicate across homepage, header, footer, sitem
     const promo = await promotableSlugs();
     const { getNavDepartments } = await import('@/lib/category-promotion');
     const navSet = new Set(getNavDepartments().map((d: { slug: string }) => d.slug));
-    const sitemap = (await import('@/app/sitemap')).default;
+    const sitemap = (await import('@/lib/sitemap-entries')).buildSitemapEntries;
     const paths = (sitemap() as any[]).map((e: any) => new URL(e.url).pathname);
     const mismatches: string[] = [];
     for (const slug of ['fashion', 'lifestyle', 'home', 'beauty', 'travel', 'electronics']) {
@@ -287,7 +287,7 @@ describe('UNIT L: one promotion predicate across homepage, header, footer, sitem
   });
 
   it('sitemap excludes empty categories (P8, already correct — kept as the reference surface)', async () => {
-    const sitemap = (await import('@/app/sitemap')).default;
+    const sitemap = (await import('@/lib/sitemap-entries')).buildSitemapEntries;
     const paths = (sitemap() as any[]).map((e: any) => new URL(e.url).pathname);
     // AS-1 RE-POINT BY NAME (supersedes the UNIT W pins above in place):
     // the 15 plan depts are the mains now. travel is a LIVE plan dept and
@@ -335,7 +335,7 @@ describe('UNIT L: one promotion predicate across homepage, header, footer, sitem
     const layout2 = renderToStaticMarkup(await (PublicLayout as any)({ children: null }));
     const nav2 = layout2.slice(0, layout2.indexOf('<main'));
     const foot2 = layout2.slice(layout2.indexOf('<footer'));
-    const paths2 = ((await import('@/app/sitemap')).default() as any[]).map((e: any) => new URL(e.url).pathname);
+    const paths2 = ((await import('@/lib/sitemap-entries')).buildSitemapEntries() as any[]).map((e: any) => new URL(e.url).pathname);
 
     // SUPERSEDED 2026-11-20 (JOB A, owner): the footer is a BOUNDED column
     // (lead links + the first 8 departments + "All departments"), so its atom

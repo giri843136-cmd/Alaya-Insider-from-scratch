@@ -66,7 +66,7 @@ describe('the article graph uses it', () => {
 });
 
 describe('the sitemap uses it', () => {
-  const sitemap = read('src/app/sitemap.ts');
+  const sitemap = read('src/lib/sitemap-entries.ts');
 
   it('formats every lastModified through isoDateTime', () => {
     const raw = sitemap.match(/lastModified:\s*(\w+)\.updated_at/g) || [];

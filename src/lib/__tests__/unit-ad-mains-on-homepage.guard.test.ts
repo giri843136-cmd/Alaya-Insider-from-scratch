@@ -417,7 +417,7 @@ describe('UNIT AD', () => {
       publishAll();
     });
     test('base state: no empty main in the sitemap; populated mains + live subs present (one 200 per populated plan node, no anchor path covers)', async () => {
-      const paths = ((await import('@/app/sitemap')).default() as any[]).map((e: any) => new URL(e.url).pathname).filter((p) => p.startsWith('/category/'));
+      const paths = ((await import('@/lib/sitemap-entries')).buildSitemapEntries() as any[]).map((e: any) => new URL(e.url).pathname).filter((p) => p.startsWith('/category/'));
       const EMITTED = new Set(paths);
       // AS-1 GREEN FIXTURE CORRECTION (named): the W-era baseline probe asked
       // for a negative carve on every W-era empty main (luggage-bags, etc. -
@@ -457,10 +457,10 @@ describe('UNIT AD', () => {
       // flip; the probe confirms the empty→populated→empty round-trip on a real
       // category slug.
       populate('health-wellness', 'AD Probe Health');
-      let paths = ((await import('@/app/sitemap')).default() as any[]).map((e: any) => new URL(e.url).pathname).filter((p) => p.startsWith('/category/'));
+      let paths = ((await import('@/lib/sitemap-entries')).buildSitemapEntries() as any[]).map((e: any) => new URL(e.url).pathname).filter((p) => p.startsWith('/category/'));
       expect(paths).toContain('/category/health-wellness');
       db.prepare(`UPDATE products SET status='draft' WHERE slug = 'ad-probe-health-wellness'`).run();
-      paths = ((await import('@/app/sitemap')).default() as any[]).map((e: any) => new URL(e.url).pathname).filter((p) => p.startsWith('/category/'));
+      paths = ((await import('@/lib/sitemap-entries')).buildSitemapEntries() as any[]).map((e: any) => new URL(e.url).pathname).filter((p) => p.startsWith('/category/'));
       expect(paths).not.toContain('/category/health-wellness');
       db.prepare(`DELETE FROM products WHERE slug = 'ad-probe-health-wellness'`).run();
     });

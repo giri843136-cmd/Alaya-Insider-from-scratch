@@ -111,7 +111,7 @@ describe.skip('UNIT AE — the home-kitchen subcategory grid (owner-approved, 20
   const categoryMeta = async (slug: string[]) =>
     (await CategoryModule.generateMetadata({ params: Promise.resolve({ slug }) } as any)) as any;
   const sitemapPaths = async (): Promise<string[]> =>
-    (((await import('@/app/sitemap')).default() as any[]).map((e: any) => new URL(e.url).pathname));
+    (((await import('@/lib/sitemap-entries')).buildSitemapEntries() as any[]).map((e: any) => new URL(e.url).pathname));
 
   beforeAll(async () => {
     const schema = await import('@/lib/schema');
