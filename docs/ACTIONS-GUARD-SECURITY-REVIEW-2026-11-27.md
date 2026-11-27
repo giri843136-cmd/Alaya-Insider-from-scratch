@@ -2,6 +2,13 @@
 
 **Reviewed:** 2026-11-27 · **Branch:** `arena/05a46346-alaya-insider-from-scratch` · **Status:** passes review, with two deviations disclosed below (items 3 and 12).
 
+> **Addendum, same day.** After this review the channel itself was tested and does not
+> currently exist: `gh workflow run` returns **404** because `.github/workflows/` is
+> absent from `main` (GitHub registers no workflows at all), and the repository's own
+> `DEPLOYS.md` / `RUNBOOK.md` record **no SSH on the Hostinger plan**. The workflow below
+> is correct and ready if SSH is available; the host-appropriate path is in
+> `docs/PLATFORM-NATIVE-MIGRATION-2026-11-27.md`.
+
 The workflow is the only path from this workspace to your server. Nothing is
 configured yet: no secrets exist, and the workflow cannot run until you create the
 Environment and add the four values.
