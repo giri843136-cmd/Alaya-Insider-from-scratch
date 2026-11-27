@@ -4,7 +4,7 @@ import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
 import { v4 as uuid } from 'uuid';
 import { invalidateSearchIndex } from '@/lib/search-index';
-import { revalidateCatalogue } from '@/lib/revalidate';
+import { invalidateContent } from '@/lib/revalidate';
 
 /**
  * P0 (owner ruling 2026-09-22): restore a soft-deleted product.
@@ -56,7 +56,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
       .run(uuid(), user.id, 'restored', 'product', id, `Product "${row.name}" restored from archived-deleted state`);
 
     invalidateSearchIndex();
-    revalidateCatalogue();
+    invalidateContent('product');
     return NextResponse.json({ success: true, status: restoredStatus });
   } catch (e: any) {
     console.error('Product restore error:', e);

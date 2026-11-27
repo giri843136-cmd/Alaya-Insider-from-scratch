@@ -41,6 +41,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
 import { validateArticleReferences } from '@/lib/article-product-references';
 import { invalidateSearchIndex } from '@/lib/search-index';
+import { invalidateContent } from '@/lib/revalidate';
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   ensureDbReady();
@@ -117,6 +118,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   const claimFlags = scanStoredClaims(data, { kind: 'article' });
   // 2026-11-26: the autocomplete snapshot must not outlive a catalogue write.
   invalidateSearchIndex();
+  invalidateContent('article');
   return NextResponse.json({ success: true, claimFlags });
 }
 
@@ -128,5 +130,6 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   getDb().prepare("UPDATE articles SET deleted_at = datetime('now') WHERE id = ?").run(id);
   // 2026-11-26: the autocomplete snapshot must not outlive a catalogue write.
   invalidateSearchIndex();
+  invalidateContent('article');
   return NextResponse.json({ success: true });
 }

@@ -5,6 +5,7 @@ import { getAuthUser } from '@/lib/auth';
 import { publicProduct } from '@/lib/public-product';
 import { v4 as uuid } from 'uuid';
 import slugify from 'slugify';
+import { invalidateContent } from '@/lib/revalidate';
 
 // Public allow-list for brand rows (same policy as products: seo fields only,
 // no internal ids or audit columns).
@@ -48,6 +49,7 @@ export async function POST(req: NextRequest) {
     db.prepare(`INSERT INTO brands (id, name, slug, logo, description, website_url, is_featured, seo_title, seo_description) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
       .run(id, data.name.trim(), slug, data.logo || '', data.description || '', data.website_url || '', data.is_featured ? 1 : 0, data.seo_title || '', data.seo_description || '');
 
+    invalidateContent('brand');
     return NextResponse.json({ id, slug }, { status: 201 });
   } catch (e: any) {
     console.error('Brand create error:', e);

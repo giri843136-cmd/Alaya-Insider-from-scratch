@@ -4,7 +4,7 @@ import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
 import { v4 as uuid } from 'uuid';
 import { invalidateSearchIndex } from '@/lib/search-index';
-import { revalidateCatalogue } from '@/lib/revalidate';
+import { invalidateContent } from '@/lib/revalidate';
 
 /**
  * INCIDENT 2026-09-24 — bulk restore for soft-deleted (archived) products.
@@ -75,7 +75,7 @@ export async function POST(_req: NextRequest) {
     tx();
 
     invalidateSearchIndex();
-    revalidateCatalogue();
+    invalidateContent('product');
     return NextResponse.json({
       ok: true,
       restored: rows.length,
@@ -89,7 +89,7 @@ export async function POST(_req: NextRequest) {
   } catch (e: any) {
     console.error('Bulk restore error:', e);
     invalidateSearchIndex();
-    revalidateCatalogue();
+    invalidateContent('product');
     return NextResponse.json({ error: 'Failed to bulk-restore products' }, { status: 500 });
   }
 }

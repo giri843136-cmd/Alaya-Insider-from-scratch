@@ -4,6 +4,7 @@ import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
 import { v4 as uuid } from 'uuid';
 import slugify from 'slugify';
+import { invalidateContent } from '@/lib/revalidate';
 
 export async function GET() {
   ensureDbReady();
@@ -37,5 +38,6 @@ export async function POST(req: NextRequest) {
     data.product_ids.forEach((pid: string, i: number) => stmt.run(id, pid, i));
   }
 
+  invalidateContent('collection');
   return NextResponse.json({ id, slug }, { status: 201 });
 }

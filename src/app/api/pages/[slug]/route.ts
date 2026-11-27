@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
+import { invalidateContent } from '@/lib/revalidate';
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
   ensureDbReady();
@@ -19,5 +20,6 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ slug
   const data = await req.json();
   getDb().prepare("UPDATE pages SET title=?, content=?, seo_title=?, seo_description=?, updated_at=datetime('now') WHERE slug=?")
     .run(data.title, data.content, data.seo_title||'', data.seo_description||'', slug);
+  invalidateContent('page', { slug: `/p/${slug}` });
   return NextResponse.json({ success: true });
 }

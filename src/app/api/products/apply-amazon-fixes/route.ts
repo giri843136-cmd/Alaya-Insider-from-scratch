@@ -10,7 +10,7 @@ import {
   STATUS_VALUE, inUrl, usUrl,
 } from '@/lib/amazon-link-fixes';
 import { invalidateSearchIndex } from '@/lib/search-index';
-import { revalidateCatalogue } from '@/lib/revalidate';
+import { invalidateContent } from '@/lib/revalidate';
 
 /**
  * Applies the verified amazon.in / amazon.com link fixes + the no-listing
@@ -140,7 +140,7 @@ export async function POST(req: NextRequest) {
     }
 
     invalidateSearchIndex();
-    revalidateCatalogue();
+    invalidateContent('product');
     return NextResponse.json({ ok: true, changed: plan.length, backup: path.basename(backupFile), outcomes });
   } catch (e: any) {
     console.error('apply-amazon-fixes error:', e);

@@ -11,6 +11,7 @@ import {
   type MenuLocation,
 } from '@/lib/chrome-defaults';
 import { readMenu } from '@/lib/chrome';
+import { invalidateContent } from '@/lib/revalidate';
 
 /**
  * JOB B (owner, 2026-11-20): the Storefront Chrome write path.
@@ -149,6 +150,7 @@ export async function PUT(req: NextRequest) {
       `Chrome ${location} saved: [${summarise(before.items)}] → [${summarise(validated.items)}]`,
     );
 
+    invalidateContent('navigation');
     return NextResponse.json(
       { success: true, menu: readMenu(db, location) },
       { headers: { 'Cache-Control': 'no-store' } },

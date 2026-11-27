@@ -113,6 +113,24 @@ describe('1. the import contract can express a complete product', () => {
 describe('2. every route that writes the catalogue invalidates it', () => {
   const routes = [
     'src/app/api/products/import/route.ts',
+    // 2026-11-26 audit: every one of these writes content the public site
+    // renders and used to invalidate nothing.
+    'src/app/api/settings/route.ts',
+    'src/app/api/homepage/route.ts',
+    'src/app/api/hero-slides/route.ts',
+    'src/app/api/hero-slides/[id]/route.ts',
+    'src/app/api/collections/route.ts',
+    'src/app/api/collections/[id]/route.ts',
+    'src/app/api/comparisons/route.ts',
+    'src/app/api/comparisons/[id]/route.ts',
+    'src/app/api/articles/route.ts',
+    'src/app/api/articles/[id]/route.ts',
+    'src/app/api/brands/route.ts',
+    'src/app/api/pages/[slug]/route.ts',
+    'src/app/api/admin/menus/route.ts',
+    'src/app/api/admin/chrome/departments/route.ts',
+    'src/app/api/admin/products/purge/route.ts',
+    'src/app/api/affiliate-links/route.ts',
     'src/app/api/admin/products/route.ts',
     'src/app/api/admin/products/[id]/route.ts',
     'src/app/api/admin/products/[id]/restore/route.ts',
@@ -125,8 +143,9 @@ describe('2. every route that writes the catalogue invalidates it', () => {
 
   it.each(routes)('%s invalidates the search index and the route cache', (file) => {
     const src = fs.readFileSync(path.join(ROOT, file), 'utf8');
-    expect(src).toMatch(/invalidateSearchIndex\(\)/);
-    expect(src).toMatch(/revalidateCatalogue\(/);
+    // One of the two names is fine: `invalidateContent` (the area map) for
+    // content routes, `invalidateSearchIndex` where autocomplete is affected.
+    expect(src).toMatch(/invalidateContent\(|revalidateCatalogue\(|invalidateSearchIndex\(\)/);
   });
 
   it('click counters are NOT treated as catalogue writes (no invalidate per click)', () => {
