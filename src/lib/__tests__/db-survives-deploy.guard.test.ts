@@ -1,0 +1,169 @@
+/**
+ * GUARD — a deploy must not be able to reset the catalogue.
+ *
+ * Owner, 2026-11-27: "again its showing … products: 21 … what is going on".
+ * They had deleted a product. It stayed deleted across restarts and then a
+ * DEPLOY brought it back, with its image file. The cause was not the delete:
+ *
+ *   `data/alaya.db` lives inside the deployment directory, so a git deploy
+ *   replaces it with an empty database. The boot loader then refills it from
+ *   `data/seed/catalogue.json` — a build-time snapshot that still lists the
+ *   deleted product — and the purge tombstones died with the file they were in.
+ *
+ * The repair keeps the database in `../alaya-data/alaya.db`, a sibling of the
+ * deployment that a deploy does not touch, and migrates an existing database
+ * into it once. These tests pin the precedence and the two failure modes:
+ *
+ *   - an explicit DATABASE_PATH always wins (tests, CI, any sane host);
+ *   - an existing external database always beats a fresh in-deploy one;
+ *   - a host where the sibling directory cannot be written falls back to the old
+ *     behaviour rather than failing to boot.
+ */
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+
+function makeSite(): { root: string; site: string; cleanup: () => void } {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'deploy-'));
+  const site = path.join(root, 'public_html');
+  fs.mkdirSync(path.join(site, 'data'), { recursive: true });
+  return {
+    root,
+    site,
+    cleanup: () => fs.rmSync(root, { recursive: true, force: true }),
+  };
+}
+
+describe('database location survives a deployment', () => {
+  const originalCwd = process.cwd();
+  let env: NodeJS.ProcessEnv;
+
+  beforeEach(() => {
+    env = { ...process.env };
+    jest.resetModules();
+  });
+
+  afterEach(() => {
+    process.chdir(originalCwd);
+    process.env = env;
+  });
+
+  const load = () => {
+    jest.resetModules();
+    return require('@/lib/db-path') as typeof import('@/lib/db-path');
+  };
+
+  it('an explicit DATABASE_PATH always wins, verbatim', () => {
+    process.env.DATABASE_PATH = '/tmp/somewhere/explicit.db';
+    const { resolveDbLocation, resetDbLocationCache } = load();
+    resetDbLocationCache();
+    const loc = resolveDbLocation('/home/user/app');
+    expect(loc.source).toBe('env');
+    expect(loc.path).toBe('/tmp/somewhere/explicit.db');
+  });
+
+  it('moves the database out of the deployment on the first boot, carrying the existing rows', () => {
+    const { site, root, cleanup } = makeSite();
+    try {
+      // An existing database inside the deploy, as the owner's host has today.
+      const localDb = path.join(site, 'data', 'alaya.db');
+      fs.writeFileSync(localDb, 'pretend-this-is-a-database');
+
+      delete process.env.DATABASE_PATH;
+      process.chdir(site);
+      const { resolveDbLocation, resetDbLocationCache } = load();
+      resetDbLocationCache();
+
+      const loc = resolveDbLocation(site);
+      expect(loc.source).toBe('external');
+      expect(loc.external).toBe(true);
+      expect(loc.migrated).toBe(true);
+      expect(loc.path).toBe(path.join(root, 'alaya-data', 'alaya.db'));
+      // The data travelled with it, and the original was left alone.
+      expect(fs.readFileSync(loc.path, 'utf8')).toBe('pretend-this-is-a-database');
+      expect(fs.existsSync(localDb)).toBe(true);
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('a fresh in-deploy database never overrides an existing external one (the "deleted product came back" case)', () => {
+    const { site, root, cleanup } = makeSite();
+    try {
+      // Deploy just recreated an in-deploy database from the shipped seed…
+      const localDb = path.join(site, 'data', 'alaya.db');
+      fs.writeFileSync(localDb, 'RESURRECTED-EVERYTHING');
+      // …while the real one sits outside, in the sibling directory.
+      fs.mkdirSync(path.join(root, 'alaya-data'), { recursive: true });
+      fs.writeFileSync(path.join(root, 'alaya-data', 'alaya.db'), 'THE-REAL-CATALOGUE');
+
+      delete process.env.DATABASE_PATH;
+      process.chdir(site);
+      const { resolveDbLocation, resetDbLocationCache } = load();
+      resetDbLocationCache();
+
+      const loc = resolveDbLocation(site);
+      expect(loc.path).toBe(path.join(root, 'alaya-data', 'alaya.db'));
+      expect(loc.migrated).toBe(false);
+      expect(fs.readFileSync(loc.path, 'utf8')).toBe('THE-REAL-CATALOGUE');
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('falls back to the old location when the sibling directory cannot be written', () => {
+    const { site, root, cleanup } = makeSite();
+    try {
+      // Something unwritable occupies the name the app would like to use.
+      fs.writeFileSync(path.join(root, 'alaya-data'), 'not a directory');
+      fs.writeFileSync(path.join(site, 'data', 'alaya.db'), 'local');
+
+      delete process.env.DATABASE_PATH;
+      process.chdir(site);
+      const { resolveDbLocation, resetDbLocationCache } = load();
+      resetDbLocationCache();
+
+      const loc = resolveDbLocation(site);
+      expect(loc.source).toBe('deploy-dir');
+      expect(loc.external).toBe(false);
+      expect(loc.reason).toBeTruthy();
+      expect(loc.path).toBe(path.join(site, 'data', 'alaya.db'));
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('starts a brand-new external database when there is nothing to migrate', () => {
+    const { site, root, cleanup } = makeSite();
+    try {
+      fs.rmSync(path.join(site, 'data'), { recursive: true, force: true });
+      delete process.env.DATABASE_PATH;
+      process.chdir(site);
+      const { resolveDbLocation, resetDbLocationCache } = load();
+      resetDbLocationCache();
+      const loc = resolveDbLocation(site);
+      expect(loc.source).toBe('external');
+      expect(loc.migrated).toBe(false);
+      expect(loc.path).toBe(path.join(root, 'alaya-data', 'alaya.db'));
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('describes itself without leaking a filesystem path', () => {
+    const { site, cleanup } = makeSite();
+    try {
+      delete process.env.DATABASE_PATH;
+      process.chdir(site);
+      const { describeDbLocation, resetDbLocationCache } = load();
+      resetDbLocationCache();
+      const description = JSON.stringify(describeDbLocation());
+      expect(description).not.toMatch(/\/tmp\/|alaya\.db|public_html/);
+      expect(JSON.parse(description)).toEqual(
+        expect.objectContaining({ source: expect.any(String), external: expect.any(Boolean), backend: expect.any(String) }),
+      );
+    } finally {
+      cleanup();
+    }
+  });
+});

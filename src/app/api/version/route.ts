@@ -6,6 +6,7 @@ import { ensureDbReady } from '@/lib/init';
 import { checkImageIntegrity } from '@/lib/image-integrity';
 import { contentSnapshot, type ContentSnapshot } from '@/lib/content-revision';
 import { lastSeedReport, seedFileOnDisk, bundledSeedAvailable } from '@/lib/seed-catalogue';
+import { describeDbLocation } from '@/lib/db-path';
 
 /**
  * Which build is THIS device actually talking to? (owner report, 2026-11-26)
@@ -130,6 +131,12 @@ export async function GET() {
       // the deploy shipped no `data/` folder, so the seed file was missing and
       // the boot loader had nothing to load. These three fields make that
       // self-explaining instead of a mystery zero.
+      // WHERE the database lives, and whether a deploy can replace it.
+      // `source: 'deploy-dir'` is the answer to "my deleted product came back":
+      // the file sits inside the deployment, so the next git deploy starts from
+      // an empty database and the shipped seed refills it. Booleans + a source
+      // label only — never a filesystem path.
+      database: describeDbLocation(),
       seed: {
         fileOnDisk: seedFileOnDisk(),
         bundled: bundledSeedAvailable(),
