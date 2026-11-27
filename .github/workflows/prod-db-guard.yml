@@ -1,0 +1,122 @@
+name: Production database guard (manual, read-only by default)
+
+# WHY THIS EXISTS
+# The agent workspace cannot reach alayainsider.com (egress allowlist) and holds
+# no host credentials, so it cannot inspect or back up the production database
+# itself. This workflow gives it an authorised, auditable channel: the owner adds
+# three repository secrets ONCE, and afterwards every command runs inside GitHub
+# Actions — visible in the run log, attributable to the owner who dispatched it.
+#
+# Safety properties, deliberate:
+#   - manual dispatch only (`workflow_dispatch`), never on push or schedule;
+#   - the `inspect` and `backup` jobs are READ-ONLY against production: inspect
+#     runs a read-only SQLite connection, backup writes only a NEW file;
+#   - nothing here drops, truncates, deletes, re-seeds or changes DATABASE_PATH;
+#   - the host key is pinned from a secret, not trusted blindly.
+#
+# Required repository secrets (Settings → Secrets and variables → Actions):
+#   PROD_SSH_HOST   e.g. 191.96.144.178
+#   PROD_SSH_USER   e.g. u131951911
+#   PROD_SSH_KEY    an ed25519 private key whose public half is in
+#                   ~/.ssh/authorized_keys on the host
+#   PROD_SSH_KNOWN_HOSTS  output of `ssh-keyscan -t ed25519 <host>`
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'What to run on the host'
+        required: true
+        default: inspect
+        type: choice
+        options:
+          - inspect        # read-only inventory of the live database
+          - backup         # WAL-consistent copy to the external directory
+          - probe          # write/read a persistence probe file
+          - probe-check    # re-read the probe after a deploy or reboot
+          - app-version    # curl the live /api/version
+      db_path:
+        description: 'Database path on the host'
+        required: false
+        default: '/home/u131951911/alaya-insider/data/alaya.db'
+      external_dir:
+        description: 'Persistent directory outside the app root'
+        required: false
+        default: '/home/u131951911/alaya-data'
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Refuse to run for anyone but the repository owner
+        run: |
+          if [ "${{ github.actor }}" != "${{ github.repository_owner }}" ]; then
+            echo "Dispatch by ${{ github.actor }} refused — owner only." >&2
+            exit 1
+          fi
+
+      - name: Check secrets are present (names only, never values)
+        env:
+          HOST: ${{ secrets.PROD_SSH_HOST }}
+          USER: ${{ secrets.PROD_SSH_USER }}
+          KEY: ${{ secrets.PROD_SSH_KEY }}
+          KNOWN: ${{ secrets.PROD_SSH_KNOWN_HOSTS }}
+        run: |
+          missing=""
+          [ -z "$HOST" ]  && missing="$missing PROD_SSH_HOST"
+          [ -z "$USER" ]  && missing="$missing PROD_SSH_USER"
+          [ -z "$KEY" ]   && missing="$missing PROD_SSH_KEY"
+          [ -z "$KNOWN" ] && missing="$missing PROD_SSH_KNOWN_HOSTS"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets:$missing"
+            exit 1
+          fi
+          echo "All four secrets present."
+
+      - name: Install SSH key
+        env:
+          KEY: ${{ secrets.PROD_SSH_KEY }}
+          KNOWN: ${{ secrets.PROD_SSH_KNOWN_HOSTS }}
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+
+      - name: Run the requested action on the host
+        env:
+          HOST: ${{ secrets.PROD_SSH_HOST }}
+          USER: ${{ secrets.PROD_SSH_USER }}
+          ACTION: ${{ inputs.action }}
+          DB_PATH: ${{ inputs.db_path }}
+          EXT: ${{ inputs.external_dir }}
+        run: |
+          set -euo pipefail
+          SSH="ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 ${USER}@${HOST}"
+
+          case "$ACTION" in
+            inspect)
+              $SSH "cd /home/u131951911/alaya-insider && ls -l '${DB_PATH}' '${DB_PATH}-wal' '${DB_PATH}-shm' 2>/dev/null; node scripts/db-externalise.mjs inspect --db '${DB_PATH}' --json"
+              ;;
+            backup)
+              $SSH "cd /home/u131951911/alaya-insider && mkdir -p '${EXT}/backups' && node scripts/db-externalise.mjs backup --db '${DB_PATH}' --to '${EXT}/backups/alaya-$(date -u +%Y%m%dT%H%M%SZ).db' && node scripts/db-externalise.mjs verify --file \$(ls -t '${EXT}'/backups/alaya-*.db | head -1) --against '${DB_PATH}'"
+              ;;
+            probe)
+              $SSH "mkdir -p '${EXT}' && ls -ld '${EXT}' && df -hT '${EXT}' && echo \"probe \$(date -u)\" > '${EXT}/probe.txt' && cat '${EXT}/probe.txt'"
+              ;;
+            probe-check)
+              $SSH "ls -ld '${EXT}' && cat '${EXT}/probe.txt' && stat -c '%y %s %n' '${EXT}/probe.txt'"
+              ;;
+            app-version)
+              curl -sS --max-time 30 https://alayainsider.com/api/version
+              ;;
+            *)
+              echo "Unknown action: $ACTION" >&2
+              exit 2
+              ;;
+          esac
