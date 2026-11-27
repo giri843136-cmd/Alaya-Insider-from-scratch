@@ -5,6 +5,7 @@ import { populateCategoryContent } from './populate-category-content';
 import { populateProductContent } from './populate-product-content';
 import { seedChrome } from './chrome';
 import getDb from './db';
+import { startOffsiteBackupSchedule } from './offsite-backup';
 
 let initialized = false;
 
@@ -31,6 +32,13 @@ export function ensureDbReady() {
     populateCategoryContent();
     populateProductContent();
     initialized = true;
+    // The off-host copy of the catalogue starts itself. A no-op unless the host
+    // has SUPABASE_URL and a service key, so an unconfigured install is silent.
+    try {
+      startOffsiteBackupSchedule();
+    } catch {
+      /* a backup scheduler must never prevent the site from booting */
+    }
   } catch (e) {
     console.error('Database initialization error:', e);
     throw e;

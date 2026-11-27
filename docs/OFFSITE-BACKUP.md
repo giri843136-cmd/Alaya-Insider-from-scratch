@@ -1,0 +1,99 @@
+# The off-host copy of the catalogue
+
+The database lives outside the deployment (`../alaya-data/alaya.db`), so a deploy can no longer
+replace it. This covers the other failure: the **host** — a disk, a snapshot restore, a billing
+lapse, a bad `rm`.
+
+Once a day, by itself, the site puts a dated, verifiable copy of the catalogue in a private
+Supabase Storage bucket.
+
+| | |
+|---|---|
+| Project | `Alayainsider` (`lkxsekhetjlmwqkkuiyt`), ap-south-1 (Mumbai) |
+| Bucket | `alaya-backups` — **private**, created for this purpose |
+| Layout | `db/<YYYY-MM-DD>/catalogue.db.gz.part-NN`, `…/catalogue-seed.json`, `…/manifest.json` |
+| Retention | 14 days, pruned by the app |
+| Schedule | once a day from the boot path; runs at boot if the last good copy is > 24 h old |
+
+## Turning it on
+
+Two variables in the host's environment — **never in the repository**:
+
+```
+SUPABASE_URL=https://lkxsekhetjlmwqkkuiyt.supabase.co
+SUPABASE_SERVICE_KEY=<service_role key from Supabase → Project Settings → API>
+```
+
+`BACKUP_BUCKET` is optional (defaults to `alaya-backups`). Restart, then:
+
+```
+curl https://alayainsider.com/api/version     →  backup: { configured: true, lastRun: … }
+```
+
+Nothing else is required: the timer starts on the next boot and the first copy is taken within a
+minute of it.
+
+### Prove it now instead of waiting for tomorrow
+
+Log in to the admin panel in the browser, then:
+
+```js
+fetch('/api/admin/backup', { method: 'POST' }).then(r => r.json()).then(console.log)
+```
+
+`{ ok: true, parts: 1, bytes: …, products: …, manifest: 'db/2026-11-27/manifest.json' }`.
+
+## How it takes the copy
+
+1. `VACUUM INTO` — SQLite's own consistent snapshot of a live database (WAL included). A plain
+   file copy of a busy SQLite database can capture a half-written WAL; this cannot.
+2. gzip as a **stream** — memory stays flat however large the catalogue is (200,000 products ≈
+   125 MB → a few tens of MB gzipped).
+3. split into **32 MiB parts** — under every provider's per-file default, and one failing part
+   never corrupts the rest.
+4. write a **manifest** — every part with its byte size and SHA-256, plus the product count and
+   the restore instructions. This is what makes a restore provable instead of hopeful.
+
+## Restoring (the only part that is manual, and only when you need it)
+
+Set `URL` and `KEY` in your shell (the same two values), then for a given day:
+
+```bash
+DAY=2026-11-27
+mkdir -p restore && cd restore
+
+# every part, in order
+for i in 01 02 03; do
+  curl -fsSL -H "Authorization: Bearer $KEY" \
+    "$URL/storage/v1/object/alaya-backups/db/$DAY/catalogue.db.gz.part-$i" \
+    -o "part-$i" || break
+done
+
+curl -fsSL -H "Authorization: Bearer $KEY" \
+  "$URL/storage/v1/object/alaya-backups/db/$DAY/manifest.json" -o manifest.json
+
+# verify before trusting
+sha256sum part-*        # compare with manifest.json → parts[].sha256
+
+cat part-* > catalogue.db.gz && gunzip -f catalogue.db.gz
+```
+
+Then, on the host:
+
+```bash
+mv catalogue.db ../alaya-data/alaya.db      # the path the app actually uses
+rm -f ../alaya-data/alaya.db-wal ../alaya-data/alaya.db-shm
+# restart the app
+```
+
+The optional `catalogue-seed.json` next to it is the fallback copy a boot uses when the database
+is missing — restoring both means a rebuilt host starts from the same catalogue.
+
+## What it does not do
+
+- **It does not back up images.** They are files in `public/images` and `uploads/`; at scale they
+  belong in object storage, which is a separate decision.
+- **It does not run on the Postgres backend** (`DB_BACKEND=postgres`): a database server has its
+  own backup tooling, and copying a file would be pretending.
+- **It never logs or returns the key.** `/api/version` reports `configured`, the bucket name and
+  the outcome of the last run — nothing that could be replayed.

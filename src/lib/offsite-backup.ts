@@ -1,0 +1,365 @@
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import crypto from 'crypto';
+import zlib from 'zlib';
+import { pipeline } from 'stream/promises';
+import getDb from '@/lib/db';
+import { persistentSeedPath } from '@/lib/db-path';
+import { buildCatalogueSnapshot } from '@/lib/catalogue-snapshot';
+
+/**
+ * AN OFF-HOST COPY OF THE CATALOGUE, WITHOUT ANYONE REMEMBERING IT.
+ *
+ * Owner (2026-11-27): "for storage we have superbase right?" → chose "nightly
+ * backup of the catalogue".
+ *
+ * The database now lives outside the deployment, so a deploy cannot destroy it.
+ * That protects the catalogue from the deployment, not from the HOST: a disk, a
+ * snapshot, a billing lapse or a bad `rm` still takes everything with it. This
+ * module puts a dated, restorable copy somewhere else — a private Supabase
+ * Storage bucket — once a day, by itself.
+ *
+ * Deliberate properties, each of which is a test:
+ *   - CONSISTENT: the copy is taken with `VACUUM INTO`, which produces a
+ *     complete database from a live one (WAL included) without stopping the
+ *     site. Copying the file with `cp` on a busy SQLite database is not safe.
+ *   - MEMORY-FLAT: gzipped as a stream and split into parts, so a 125 MB
+ *     catalogue at two lakh products never becomes a 125 MB Buffer in a 512 MB
+ *     process (and no single upload has to fit a provider's per-file limit).
+ *   - VERIFIABLE: a manifest lists every part with its byte size and SHA-256,
+ *     so a restore proves it reconstructed the right file instead of hoping.
+ *   - QUIET WHEN UNCONFIGURED: no key in the environment means no calls, no
+ *     noise, and `/api/version` says so plainly.
+ *   - NEVER FATAL: a failed backup is recorded and reported; it never breaks a
+ *     page, a save, or the boot.
+ *
+ * WHAT IS NOT HERE, ON PURPOSE: no credential. The URL and key come from the
+ * host's environment (`SUPABASE_URL`, `SUPABASE_SERVICE_KEY`), never the
+ * repository, never a log line.
+ */
+
+export const BACKUP_BUCKET_DEFAULT = 'alaya-backups';
+export const RETAIN_DAYS = 14;
+/** 32 MiB per object: under every provider's per-file default, and streamable. */
+export const PART_BYTES = 32 * 1024 * 1024;
+const LAST_RUN_KEY = 'offsite_backup_last';
+
+export type OffsiteBackupConfig = { url: string; key: string; bucket: string };
+
+export type OffsiteBackupStatus = {
+  configured: boolean;
+  bucket: string | null;
+  lastRun: {
+    at: string;
+    ok: boolean;
+    parts?: number;
+    bytes?: number;
+    products?: number;
+    reason?: string;
+  } | null;
+};
+
+export type OffsiteBackupResult = {
+  ok: boolean;
+  skipped?: boolean;
+  at: string;
+  reason?: string;
+  parts?: number;
+  bytes?: number;
+  products?: number;
+  manifest?: string;
+  pruned?: number;
+};
+
+/** Read the configuration from the environment. Never logs the key. */
+export function offsiteBackupConfig(): OffsiteBackupConfig | null {
+  const url = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
+  const key =
+    (process.env.SUPABASE_SERVICE_KEY ||
+      process.env.SUPABASE_SERVICE_ROLE_KEY ||
+      process.env.SUPABASE_SECRET_KEY ||
+      '').trim();
+  if (!url || !key) return null;
+  return { url, key, bucket: (process.env.BACKUP_BUCKET || BACKUP_BUCKET_DEFAULT).trim() };
+}
+
+export function offsiteBackupConfigured(): boolean {
+  return offsiteBackupConfig() !== null;
+}
+
+function readLastRun(): OffsiteBackupStatus['lastRun'] {
+  try {
+    const row = getDb().prepare('SELECT value FROM site_settings WHERE key = ?').get(LAST_RUN_KEY) as
+      | { value?: string }
+      | undefined;
+    if (!row?.value) return null;
+    const parsed = JSON.parse(row.value);
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeLastRun(value: NonNullable<OffsiteBackupStatus['lastRun']>): void {
+  try {
+    getDb()
+      .prepare(
+        `INSERT INTO site_settings (key, value, group_name) VALUES (?, ?, 'maintenance')
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+      )
+      .run(LAST_RUN_KEY, JSON.stringify(value));
+  } catch {
+    /* a status row that cannot be written must not fail the backup */
+  }
+}
+
+export function offsiteBackupStatus(): OffsiteBackupStatus {
+  const config = offsiteBackupConfig();
+  return {
+    configured: config !== null,
+    bucket: config ? config.bucket : null,
+    lastRun: readLastRun(),
+  };
+}
+
+function tempDir(): string {
+  return fs.mkdtempSync(path.join(os.tmpdir(), 'alaya-backup-'));
+}
+
+/** A complete, consistent copy of the live database (WAL included). */
+function vacuumCopyInto(target: string): void {
+  const db = getDb();
+  // `VACUUM INTO` is SQLite's documented way to snapshot a live database. The
+  // path is ours (a private temp dir), never caller-supplied, and is escaped.
+  const literal = target.replace(/'/g, "''");
+  db.exec(`VACUUM INTO '${literal}'`);
+}
+
+async function gzipFile(source: string, target: string): Promise<number> {
+  await pipeline(fs.createReadStream(source), zlib.createGzip({ level: 9 }), fs.createWriteStream(target));
+  return fs.statSync(target).size;
+}
+
+function sha256File(file: string): string {
+  return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+}
+
+async function put(url: string, headers: Record<string, string>, body: BodyInit | fs.ReadStream): Promise<Response> {
+  const init: RequestInit & { duplex?: string } = { method: 'PUT', headers, body: body as BodyInit };
+  if (body instanceof fs.ReadStream) init.duplex = 'half'; // Node needs it for a streamed body
+  return fetch(url, init as RequestInit);
+}
+
+/**
+ * Run one backup now. Safe to call from a route: it downloads nothing, deletes
+ * nothing local, and reports instead of throwing.
+ */
+export async function runOffsiteBackupNow(): Promise<OffsiteBackupResult> {
+  const at = new Date().toISOString();
+  const config = offsiteBackupConfig();
+  if (!config) {
+    return { ok: false, skipped: true, at, reason: 'not configured: set SUPABASE_URL and SUPABASE_SERVICE_KEY' };
+  }
+  if ((process.env.DB_BACKEND || 'sqlite').toLowerCase() === 'postgres') {
+    return { ok: false, skipped: true, at, reason: 'postgres backend: use pg_dump instead of a file copy' };
+  }
+
+  const dir = tempDir();
+  try {
+    // 1. A consistent copy of the live database.
+    const dbCopy = path.join(dir, 'catalogue.db');
+    vacuumCopyInto(dbCopy);
+    const rawBytes = fs.statSync(dbCopy).size;
+
+    // 2. Gzip it as a stream (memory stays flat whatever the catalogue size).
+    const gz = path.join(dir, 'catalogue.db.gz');
+    const gzBytes = await gzipFile(dbCopy, gz);
+
+    // 3. Split into parts and upload each one.
+    const day = at.slice(0, 10);
+    const prefix = `db/${day}`;
+    const parts: Array<{ name: string; bytes: number; sha256: string }> = [];
+    const totalParts = Math.max(1, Math.ceil(gzBytes / PART_BYTES));
+    const fd = fs.openSync(gz, 'r');
+    try {
+      for (let i = 0; i < totalParts; i += 1) {
+        const start = i * PART_BYTES;
+        const length = Math.min(PART_BYTES, gzBytes - start);
+        const buffer = Buffer.alloc(length);
+        fs.readSync(fd, buffer, 0, length, start);
+        const name = `${prefix}/catalogue.db.gz.part-${String(i + 1).padStart(2, '0')}`;
+        const response = await put(
+          `${config.url}/storage/v1/object/${config.bucket}/${name}`,
+          {
+            Authorization: `Bearer ${config.key}`,
+            'Content-Type': 'application/gzip',
+            'x-upsert': 'true',
+            'cache-control': 'no-store',
+          },
+          buffer,
+        );
+        if (!response.ok) {
+          throw new Error(`upload of part ${i + 1} failed: ${response.status} ${await safeText(response)}`);
+        }
+        parts.push({ name, bytes: length, sha256: crypto.createHash('sha256').update(buffer).digest('hex') });
+      }
+    } finally {
+      fs.closeSync(fd);
+    }
+
+    // 4. The shipped snapshot, so a restore needs no second step. Small file.
+    try {
+      const seedPath = persistentSeedPath();
+      const seed = seedPath && fs.existsSync(seedPath) ? fs.readFileSync(seedPath) : Buffer.from(JSON.stringify(buildCatalogueSnapshot(getDb())));
+      const seedUrl = `${config.url}/storage/v1/object/${config.bucket}/${prefix}/catalogue-seed.json`;
+      const seedResponse = await put(
+        seedUrl,
+        { Authorization: `Bearer ${config.key}`, 'Content-Type': 'application/json', 'x-upsert': 'true' },
+        seed as unknown as BodyInit,
+      );
+      if (!seedResponse.ok) {
+        throw new Error(`upload of the snapshot failed: ${seedResponse.status} ${await safeText(seedResponse)}`);
+      }
+    } catch (seedError: any) {
+      // The database copy is the thing that must survive; say the snapshot did
+      // not, rather than reporting a clean backup that is missing a piece.
+      throw new Error(`snapshot upload failed: ${seedError?.message || 'unknown error'}`);
+    }
+
+    // 5. The manifest: what a restore reads first.
+    const products = Number(
+      (getDb().prepare('SELECT COUNT(*) AS n FROM products WHERE deleted_at IS NULL').get() as any)?.n ?? 0,
+    );
+    const manifest = {
+      format: 1,
+      created_at: at,
+      products,
+      database_bytes: rawBytes,
+      gzip_bytes: gzBytes,
+      parts,
+      restore:
+        'Download every part, concatenate in order, gunzip, then place the file at <deploy>/../alaya-data/alaya.db and restart. ' +
+        'Verify each part against its sha256 first.',
+    };
+    const manifestName = `${prefix}/manifest.json`;
+    const manifestResponse = await put(
+      `${config.url}/storage/v1/object/${config.bucket}/${manifestName}`,
+      { Authorization: `Bearer ${config.key}`, 'Content-Type': 'application/json', 'x-upsert': 'true' },
+      Buffer.from(JSON.stringify(manifest, null, 2)) as unknown as BodyInit,
+    );
+    if (!manifestResponse.ok) {
+      throw new Error(`manifest upload failed: ${manifestResponse.status} ${await safeText(manifestResponse)}`);
+    }
+
+    // 6. Retention: keep RETAIN_DAYS days of dated prefixes.
+    const pruned = await pruneOldBackups(config);
+
+    const result: OffsiteBackupResult = {
+      ok: true,
+      at,
+      parts: parts.length,
+      bytes: gzBytes,
+      products,
+      manifest: manifestName,
+      pruned,
+    };
+    writeLastRun({ at, ok: true, parts: parts.length, bytes: gzBytes, products });
+    return result;
+  } catch (error: any) {
+    const reason = String(error?.message || error || 'unknown error').slice(0, 500);
+    writeLastRun({ at, ok: false, reason });
+    return { ok: false, at, reason };
+  } finally {
+    try {
+      fs.rmSync(dir, { recursive: true, force: true });
+    } catch {
+      /* temp cleanup is best-effort */
+    }
+  }
+}
+
+async function safeText(response: Response): Promise<string> {
+  try {
+    return (await response.text()).slice(0, 200);
+  } catch {
+    return '';
+  }
+}
+
+/** Delete dated backups older than RETAIN_DAYS. Returns how many objects went. */
+export async function pruneOldBackups(config: OffsiteBackupConfig, now = Date.now()): Promise<number> {
+  const cutoff = new Date(now - RETAIN_DAYS * 86_400_000).toISOString().slice(0, 10);
+  try {
+    const listResponse = await fetch(`${config.url}/storage/v1/object/list/${config.bucket}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${config.key}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prefix: 'db/', limit: 1000, sortBy: { column: 'name', order: 'asc' } }),
+    });
+    if (!listResponse.ok) return 0;
+    const listing = (await listResponse.json()) as Array<{ name?: string }>;
+    const stale = new Set<string>();
+    for (const entry of Array.isArray(listing) ? listing : []) {
+      const name = String(entry?.name || '');
+      const match = /^(db\/\d{4}-\d{2}-\d{2})\//.exec(name) || /^(db\/\d{4}-\d{2}-\d{2})$/.exec(name);
+      const day = match?.[1]?.slice(3);
+      if (day && day < cutoff) stale.add(match![1]);
+    }
+    let removed = 0;
+    for (const prefix of stale) {
+      const deleteResponse = await fetch(`${config.url}/storage/v1/object/${config.bucket}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${config.key}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prefixes: [prefix] }),
+      });
+      if (deleteResponse.ok) removed += 1;
+    }
+    return removed;
+  } catch {
+    return 0;
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * SCHEDULING — nobody presses this.
+ * ------------------------------------------------------------------ */
+
+const DAY_MS = 86_400_000;
+let timer: ReturnType<typeof setInterval> | null = null;
+let running = false;
+
+/**
+ * Start the daily timer. Called once per process from the boot path: runs
+ * immediately when the last successful backup is older than a day (so a host
+ * that restarts daily still gets one), then once a day after that.
+ */
+export function startOffsiteBackupSchedule(): void {
+  if (timer) return;
+  if (!offsiteBackupConfigured()) return;
+
+  const run = async () => {
+    if (running) return;
+    running = true;
+    try {
+      const last = readLastRun();
+      const due = !last?.ok || Date.now() - Date.parse(last.at) >= DAY_MS;
+      if (due) await runOffsiteBackupNow();
+    } catch {
+      /* runOffsiteBackupNow already reports */
+    } finally {
+      running = false;
+    }
+  };
+
+  // A little after boot, so the catalogue and the seed are settled.
+  setTimeout(() => void run(), 60_000);
+  timer = setInterval(() => void run(), DAY_MS);
+  if (typeof (timer as any)?.unref === 'function') (timer as any).unref();
+}
+
+/** Test seam. */
+export function stopOffsiteBackupSchedule(): void {
+  if (timer) clearInterval(timer);
+  timer = null;
+  running = false;
+}

@@ -7,6 +7,7 @@ import { checkImageIntegrity } from '@/lib/image-integrity';
 import { contentSnapshot, type ContentSnapshot } from '@/lib/content-revision';
 import { lastSeedReport, seedFileOnDisk, bundledSeedAvailable } from '@/lib/seed-catalogue';
 import { lastSeedRefresh, seedRefreshFailures } from '@/lib/persisted-seed';
+import { offsiteBackupStatus } from '@/lib/offsite-backup';
 import { describeDbLocation } from '@/lib/db-path';
 
 /**
@@ -215,6 +216,9 @@ export async function GET(request: Request) {
       // an empty database and the shipped seed refills it. Booleans + a source
       // label only — never a filesystem path.
       database: describeDbLocation(),
+      // The off-host copy: configured or not, and what it last did. A backup
+      // nobody can see the state of is a backup nobody can trust.
+      backup: offsiteBackupStatus(),
       seed: {
         // The shipped copy maintains itself after every catalogue write; this is
         // the last time it did, so "the fallback is stale" is a fact, not a hunch.

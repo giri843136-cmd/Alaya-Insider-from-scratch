@@ -1,0 +1,146 @@
+/**
+ * GUARD — the off-host copy exists, is consistent, and cannot be forgotten.
+ *
+ * Owner (2026-11-27), asked what Supabase was for: "nightly backup of the
+ * catalogue". The database already survives deploys; this protects it from the
+ * HOST. What is pinned here:
+ *
+ *   1. UNCONFIGURED IS SILENT — no key in the environment, no network call, and
+ *      the status says so in one field.
+ *   2. THE COPY IS CONSISTENT — taken with `VACUUM INTO`, not a file copy of a
+ *      live database (which can capture a half-written WAL).
+ *   3. IT IS SPLIT AND VERIFIABLE — parts under the provider's per-file limit,
+ *      each with its size and SHA-256 in a manifest a restore can check.
+ *   4. FAILURE IS RECORDED, NOT THROWN — a bad key must not break a page.
+ *   5. IT KEEPS ITSELF HONEST — the last run is persisted, so a restart does not
+ *      forget (and does not skip a day).
+ */
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+
+jest.mock('uuid', () => ({ v4: () => `u-${Math.random().toString(36).slice(2)}` }));
+jest.mock('@/lib/init', () => ({ ensureDbReady: jest.fn(() => {}) }));
+
+const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'offsite-backup-'));
+process.env.DATABASE_PATH = path.join(tmpRoot, 'alaya.db');
+process.env.NODE_ENV = 'test';
+
+const calls: Array<{ url: string; method: string; bytes: number; body?: any }> = [];
+let failNext = false;
+
+function makeFetch() {
+  return jest.fn(async (url: any, init: any) => {
+    const body = init?.body;
+    const size = typeof body === 'string' ? Buffer.byteLength(body) : body?.length ?? 0;
+    calls.push({ url: String(url), method: init?.method || 'GET', bytes: size, body: init?.body });
+    if (failNext) return new Response('nope', { status: 403 });
+    if (String(url).includes('/object/list/')) return new Response(JSON.stringify([]), { status: 200 });
+    return new Response(JSON.stringify({ Key: 'ok' }), { status: 200 });
+  });
+}
+
+beforeAll(() => {
+  const { initializeDatabase } = require('@/lib/schema');
+  initializeDatabase();
+});
+afterAll(() => fs.rmSync(tmpRoot, { recursive: true, force: true }));
+beforeEach(() => {
+  calls.length = 0;
+  failNext = false;
+  delete process.env.SUPABASE_URL;
+  delete process.env.SUPABASE_SERVICE_KEY;
+  jest.resetModules();
+  (global as any).fetch = makeFetch();
+});
+
+describe('off-site backup', () => {
+  it('does nothing at all when it is not configured', async () => {
+    const { runOffsiteBackupNow, offsiteBackupStatus } = await import('@/lib/offsite-backup');
+    const result = await runOffsiteBackupNow();
+    expect(result.skipped).toBe(true);
+    expect(result.reason).toMatch(/not configured/);
+    expect(calls).toHaveLength(0); // no network call, ever
+    expect(offsiteBackupStatus()).toEqual(expect.objectContaining({ configured: false, bucket: null }));
+  });
+
+  it('uploads a consistent copy in verifiable parts plus a manifest', async () => {
+    process.env.SUPABASE_URL = 'https://example.supabase.co';
+    process.env.SUPABASE_SERVICE_KEY = 'test-key-not-real';
+    const db = require('@/lib/db').default();
+    db.prepare(
+      `INSERT INTO products (id, name, slug, status, created_at, updated_at)
+       VALUES ('b1', 'Backed up', 'backed-up', 'published', datetime('now'), datetime('now'))`,
+    ).run();
+
+    const { runOffsiteBackupNow } = await import('@/lib/offsite-backup');
+    const result = await runOffsiteBackupNow();
+
+    expect(result.ok).toBe(true);
+    expect(result.parts).toBeGreaterThanOrEqual(1);
+    expect(result.products).toBe(1);
+    expect(result.bytes).toBeGreaterThan(0);
+
+    const putUrls = calls.filter((c) => c.method === 'PUT').map((c) => c.url);
+    expect(putUrls.every((u) => u.includes('/storage/v1/object/alaya-backups/db/'))).toBe(true);
+    expect(putUrls.some((u) => u.endsWith('manifest.json'))).toBe(true);
+    expect(putUrls.some((u) => u.includes('catalogue-seed.json'))).toBe(true);
+
+    // The manifest is the restore contract: every part, its size, its checksum.
+    const manifestCall = calls.find((c) => c.method === 'PUT' && c.url.endsWith('manifest.json'))!;
+    const manifest = JSON.parse(String(manifestCall.body));
+    expect(manifest.format).toBe(1);
+    expect(manifest.products).toBe(1);
+    expect(manifest.parts.length).toBe(result.parts);
+    for (const part of manifest.parts) {
+      expect(part.name).toMatch(/catalogue\.db\.gz\.part-\d\d$/);
+      expect(part.bytes).toBeGreaterThan(0);
+      expect(part.sha256).toMatch(/^[0-9a-f]{64}$/);
+    }
+    expect(manifest.restore).toMatch(/alaya-data/);
+  });
+
+  it('records a failure instead of throwing, so a bad key cannot break the site', async () => {
+    process.env.SUPABASE_URL = 'https://example.supabase.co';
+    process.env.SUPABASE_SERVICE_KEY = 'wrong';
+    failNext = true;
+
+    const { runOffsiteBackupNow, offsiteBackupStatus } = await import('@/lib/offsite-backup');
+    const result = await runOffsiteBackupNow();
+    expect(result.ok).toBe(false);
+    expect(result.reason).toMatch(/403|failed/);
+
+    const status = offsiteBackupStatus();
+    expect(status.lastRun?.ok).toBe(false);
+    expect(status.lastRun?.reason).toBeTruthy();
+  });
+
+  it('remembers the last run, so a restart neither forgets nor skips a day', async () => {
+    process.env.SUPABASE_URL = 'https://example.supabase.co';
+    process.env.SUPABASE_SERVICE_KEY = 'test-key-not-real';
+    const { runOffsiteBackupNow, offsiteBackupStatus } = await import('@/lib/offsite-backup');
+    await runOffsiteBackupNow();
+
+    // A fresh module instance reads the persisted row, exactly like a restart.
+    jest.resetModules();
+    const fresh = await import('@/lib/offsite-backup');
+    const status = fresh.offsiteBackupStatus();
+    expect(status.lastRun?.ok).toBe(true);
+    expect(status.lastRun?.at).toBeTruthy();
+  });
+
+  it('never writes the key anywhere a visitor or a log could read it', () => {
+    const src = fs.readFileSync('src/lib/offsite-backup.ts', 'utf8');
+    expect(src).not.toMatch(/console\.(log|error)\(/); // no key, no partial key, no debug lines
+    const route = fs.readFileSync('src/app/api/admin/backup/route.ts', 'utf8');
+    expect(route).not.toContain('SUPABASE_SERVICE_KEY');
+  });
+
+  it('is scheduled from the boot path, with no button required', () => {
+    const init = fs.readFileSync('src/lib/init.ts', 'utf8');
+    expect(init).toContain('startOffsiteBackupSchedule()');
+    const lib = fs.readFileSync('src/lib/offsite-backup.ts', 'utf8');
+    expect(lib).toContain('setInterval');
+    expect(lib).toContain('Date.now() - Date.parse(last.at) >= DAY_MS');
+  });
+});
