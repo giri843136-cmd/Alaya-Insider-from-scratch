@@ -169,8 +169,13 @@ function cmdInspect() {
 async function cmdBackup() {
   const file = path.resolve(flag('db', process.env.DATABASE_PATH || './data/alaya.db'));
   const to = path.resolve(flag('to', '') || die('backup needs --to <newfile.db>', 2));
-  if (fs.existsSync(to) && !has('force')) die(`${to} already exists — refusing to overwrite a backup (use --force if you truly mean it)`);
-  if (fs.existsSync(to)) fs.unlinkSync(to);
+  // Never overwrite, never delete — not even with a flag. A backup path that
+  // already holds a file is either a previous backup (valuable) or something the
+  // operator put there on purpose. Both deserve a human decision, so the script
+  // stops and names the file the operator should move aside themselves.
+  if (fs.existsSync(to)) {
+    die(`${to} already exists — refusing to overwrite or delete an existing backup. Choose a new name, or move that file aside yourself.`);
+  }
 
   fs.mkdirSync(path.dirname(to), { recursive: true });
   const src = openReadOnly(file);

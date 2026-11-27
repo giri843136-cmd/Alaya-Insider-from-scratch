@@ -1,122 +1,301 @@
-name: Production database guard (manual, read-only by default)
+name: Production database guard
 
-# WHY THIS EXISTS
-# The agent workspace cannot reach alayainsider.com (egress allowlist) and holds
-# no host credentials, so it cannot inspect or back up the production database
-# itself. This workflow gives it an authorised, auditable channel: the owner adds
-# three repository secrets ONCE, and afterwards every command runs inside GitHub
-# Actions — visible in the run log, attributable to the owner who dispatched it.
+# ─────────────────────────────────────────────────────────────────────────────
+# A manual, owner-only, read-only-by-default channel to the production host.
 #
-# Safety properties, deliberate:
-#   - manual dispatch only (`workflow_dispatch`), never on push or schedule;
-#   - the `inspect` and `backup` jobs are READ-ONLY against production: inspect
-#     runs a read-only SQLite connection, backup writes only a NEW file;
-#   - nothing here drops, truncates, deletes, re-seeds or changes DATABASE_PATH;
-#   - the host key is pinned from a secret, not trusted blindly.
+# Why it exists: the agent workspace cannot reach alayainsider.com (egress is an
+# allowlist) and holds no host credentials. This workflow runs *inside GitHub
+# Actions*, where the owner's own secrets are the only credentials and every
+# command is visible in a run log.
 #
-# Required repository secrets (Settings → Secrets and variables → Actions):
-#   PROD_SSH_HOST   e.g. 191.96.144.178
-#   PROD_SSH_USER   e.g. u131951911
-#   PROD_SSH_KEY    an ed25519 private key whose public half is in
-#                   ~/.ssh/authorized_keys on the host
-#   PROD_SSH_KNOWN_HOSTS  output of `ssh-keyscan -t ed25519 <host>`
+# Design rules (owner review, 2026-11-27, items 1–12):
+#   1. Trigger: `workflow_dispatch` only. No push, no schedule, no PR event.
+#   2. Actor: the repository owner, checked at job level. Anyone else is skipped
+#      before the runner touches a secret.
+#   3. Ref: allowlisted below. See the note on `main` — merging to main deploys,
+#      and a deploy is the one event that can replace the live database, so the
+#      workflow refuses to run from any ref the owner has not approved.
+#   4. Credentials: scoped to the protected Environment `production-db-guard`,
+#      never repository-wide, and never echoed (GitHub masks them; we also never
+#      print them, and `set -x` is never enabled).
+#   5. Permissions: `permissions: {}` — no token scope at all is needed to ssh.
+#   6. Inputs: a fixed choice list and a 40-hex commit SHA. No free-text field
+#      reaches a shell: paths come from repository *variables* and are validated
+#      against a strict character class before use.
+#   7. Host identity: pinned `known_hosts` from a secret, `StrictHostKeyChecking=yes`,
+#      `BatchMode=yes`, no password auth.
+#   8. Logs: no secret is printed, and no command is run with xtrace.
+#   9. Code executed on the host: the ONE script is uploaded by SHA-verified
+#      transfer and re-hashed on the host before it runs. Nothing from the host's
+#      checkout is executed, so a stale or unreviewed deploy cannot be levered.
+#  10. `inspect` opens the database read-only; it cannot delete, truncate, reset,
+#      re-seed or migrate — the script has no such operation.
+#  11. `backup` refuses to overwrite an existing file, and produces a new
+#      timestamped one through SQLite's online backup API.
+#  12. Every run prints an audit header (actor, ref, SHA, action, UTC time) plus a
+#      step summary, so the log itself is the record.
+#
+# NOTE ON `main` (item 3, deliberate and disclosed): `main` is allowlisted, and so
+# is the review branch `arena/05a46346-alaya-insider-from-scratch`, because the
+# workflow must be usable BEFORE this branch merges. Merging to `main` triggers a
+# deploy, and a deploy is what replaces the live database — so requiring `main`
+# today would mean the only way to take a safety backup is the event that makes
+# one necessary. The branch entry is removed once the database lives outside the
+# deployment; until then the Environment approval step stands in front of both.
+# ─────────────────────────────────────────────────────────────────────────────
 
 on:
   workflow_dispatch:
     inputs:
       action:
-        description: 'What to run on the host'
+        description: 'Read-only by default. backup writes a NEW file; nothing changes production data.'
         required: true
         default: inspect
         type: choice
         options:
           - inspect        # read-only inventory of the live database
-          - backup         # WAL-consistent copy to the external directory
-          - probe          # write/read a persistence probe file
-          - probe-check    # re-read the probe after a deploy or reboot
-          - app-version    # curl the live /api/version
-      db_path:
-        description: 'Database path on the host'
-        required: false
-        default: '/home/u131951911/alaya-insider/data/alaya.db'
-      external_dir:
-        description: 'Persistent directory outside the app root'
-        required: false
-        default: '/home/u131951911/alaya-data'
+          - backup         # new timestamped copy + verification against the source
+          - probe          # write/read a persistence probe file outside the app root
+          - probe-check    # re-read the probe after a deploy or restart
+          - app-version    # fetch the live /api/version from the public site
+      expected_sha:
+        description: 'Full 40-character commit SHA of this dispatch (must equal the run SHA)'
+        required: true
+        type: string
 
-permissions:
-  contents: read
+permissions: {}
+
+concurrency:
+  group: prod-db-guard
+  cancel-in-progress: false
 
 jobs:
-  run:
+  guard:
+    name: ${{ inputs.action }} (production)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    environment: production-db-guard          # protected: required reviewers
+    if: >-
+      github.actor == github.repository_owner &&
+      (github.ref == 'refs/heads/main' ||
+       github.ref == 'refs/heads/arena/05a46346-alaya-insider-from-scratch')
+    env:
+      # Paths are repository VARIABLES, never free-text inputs. Defaults are the
+      # values from this repository's own scripts/backup-db.sh; the owner can
+      # override them in Settings → Variables without editing this file.
+      PROD_APP_DIR: ${{ vars.PROD_APP_DIR || '/home/u131951911/alaya-insider' }}
+      PROD_DB_PATH: ${{ vars.PROD_DB_PATH || '/home/u131951911/alaya-insider/data/alaya.db' }}
+      PROD_EXTERNAL_DIR: ${{ vars.PROD_EXTERNAL_DIR || '/home/u131951911/alaya-data' }}
+      ACTION: ${{ inputs.action }}
+      EXPECTED_SHA: ${{ inputs.expected_sha }}
     steps:
-      - name: Refuse to run for anyone but the repository owner
-        run: |
-          if [ "${{ github.actor }}" != "${{ github.repository_owner }}" ]; then
-            echo "Dispatch by ${{ github.actor }} refused — owner only." >&2
-            exit 1
-          fi
-
-      - name: Check secrets are present (names only, never values)
-        env:
-          HOST: ${{ secrets.PROD_SSH_HOST }}
-          USER: ${{ secrets.PROD_SSH_USER }}
-          KEY: ${{ secrets.PROD_SSH_KEY }}
-          KNOWN: ${{ secrets.PROD_SSH_KNOWN_HOSTS }}
-        run: |
-          missing=""
-          [ -z "$HOST" ]  && missing="$missing PROD_SSH_HOST"
-          [ -z "$USER" ]  && missing="$missing PROD_SSH_USER"
-          [ -z "$KEY" ]   && missing="$missing PROD_SSH_KEY"
-          [ -z "$KNOWN" ] && missing="$missing PROD_SSH_KNOWN_HOSTS"
-          if [ -n "$missing" ]; then
-            echo "::error::Missing repository secrets:$missing"
-            exit 1
-          fi
-          echo "All four secrets present."
-
-      - name: Install SSH key
-        env:
-          KEY: ${{ secrets.PROD_SSH_KEY }}
-          KNOWN: ${{ secrets.PROD_SSH_KNOWN_HOSTS }}
-        run: |
-          mkdir -p ~/.ssh && chmod 700 ~/.ssh
-          printf '%s\n' "$KEY" > ~/.ssh/id_ed25519
-          chmod 600 ~/.ssh/id_ed25519
-          printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
-          chmod 644 ~/.ssh/known_hosts
-
-      - name: Run the requested action on the host
-        env:
-          HOST: ${{ secrets.PROD_SSH_HOST }}
-          USER: ${{ secrets.PROD_SSH_USER }}
-          ACTION: ${{ inputs.action }}
-          DB_PATH: ${{ inputs.db_path }}
-          EXT: ${{ inputs.external_dir }}
+      - name: Audit header
         run: |
           set -euo pipefail
-          SSH="ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 ${USER}@${HOST}"
+          {
+            echo "### Production database guard — audit record"
+            echo ""
+            echo "| field | value |"
+            echo "|---|---|"
+            echo "| actor | \`${GITHUB_ACTOR}\` |"
+            echo "| ref | \`${GITHUB_REF}\` |"
+            echo "| commit | \`${GITHUB_SHA}\` |"
+            echo "| action | \`${ACTION}\` |"
+            echo "| app dir | \`${PROD_APP_DIR}\` |"
+            echo "| database | \`${PROD_DB_PATH}\` |"
+            echo "| external dir | \`${PROD_EXTERNAL_DIR}\` |"
+            echo "| started (UTC) | $(date -u +%Y-%m-%dT%H:%M:%SZ) |"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # Inputs are validated BEFORE any secret is read. A bad value ends the run
+      # here, not inside a shell string.
+      - name: Validate inputs and ref
+        run: |
+          set -euo pipefail
 
           case "$ACTION" in
-            inspect)
-              $SSH "cd /home/u131951911/alaya-insider && ls -l '${DB_PATH}' '${DB_PATH}-wal' '${DB_PATH}-shm' 2>/dev/null; node scripts/db-externalise.mjs inspect --db '${DB_PATH}' --json"
-              ;;
-            backup)
-              $SSH "cd /home/u131951911/alaya-insider && mkdir -p '${EXT}/backups' && node scripts/db-externalise.mjs backup --db '${DB_PATH}' --to '${EXT}/backups/alaya-$(date -u +%Y%m%dT%H%M%SZ).db' && node scripts/db-externalise.mjs verify --file \$(ls -t '${EXT}'/backups/alaya-*.db | head -1) --against '${DB_PATH}'"
-              ;;
-            probe)
-              $SSH "mkdir -p '${EXT}' && ls -ld '${EXT}' && df -hT '${EXT}' && echo \"probe \$(date -u)\" > '${EXT}/probe.txt' && cat '${EXT}/probe.txt'"
-              ;;
-            probe-check)
-              $SSH "ls -ld '${EXT}' && cat '${EXT}/probe.txt' && stat -c '%y %s %n' '${EXT}/probe.txt'"
-              ;;
+            inspect|backup|probe|probe-check|app-version) ;;
+            *) echo "::error::unknown action '$ACTION'"; exit 2 ;;
+          esac
+
+          if ! printf '%s' "$EXPECTED_SHA" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "::error::expected_sha must be a full 40-character lowercase hex commit SHA"; exit 2
+          fi
+          if [ "$EXPECTED_SHA" != "$GITHUB_SHA" ]; then
+            echo "::error::expected_sha does not match the commit this run is executing ($GITHUB_SHA). Re-dispatch with the correct SHA."
+            exit 2
+          fi
+
+          for p in "$PROD_APP_DIR" "$PROD_DB_PATH" "$PROD_EXTERNAL_DIR"; do
+            if ! printf '%s' "$p" | grep -Eq '^/[A-Za-z0-9._/-]+$'; then
+              echo "::error::path '$p' contains characters outside /A-Za-z0-9._- — refusing to use it"; exit 2
+            fi
+            case "$p" in
+              */../*|*/..|../*) echo "::error::path '$p' contains '..'"; exit 2 ;;
+            esac
+          done
+
+          case "$PROD_EXTERNAL_DIR" in
+            "$PROD_APP_DIR"|"$PROD_APP_DIR"/*)
+              echo "::error::external dir is inside the app dir — that is the bug this workflow exists to fix"; exit 2 ;;
+          esac
+
+          echo "Inputs valid."
+
+      - name: Check environment secrets are present (names only)
+        env:
+          HOST: ${{ secrets.PROD_SSH_HOST }}
+          USER_NAME: ${{ secrets.PROD_SSH_USER }}
+          KEY: ${{ secrets.PROD_SSH_KEY }}
+          KNOWN: ${{ secrets.PROD_SSH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          missing=""
+          [ -z "$HOST" ]      && missing="$missing PROD_SSH_HOST"
+          [ -z "$USER_NAME" ] && missing="$missing PROD_SSH_USER"
+          [ -z "$KEY" ]       && missing="$missing PROD_SSH_KEY"
+          [ -z "$KNOWN" ]     && missing="$missing PROD_SSH_KNOWN_HOSTS"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing secrets in the production-db-guard environment:$missing"
+            exit 1
+          fi
+          echo "All four environment secrets present (values never printed)."
+
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false      # no token left behind for later steps
+          fetch-depth: 1
+
+      - name: Install SSH identity (pinned host key, no password auth)
+        env:
+          KEY: ${{ secrets.PROD_SSH_KEY }}
+          KNOWN: ${{ secrets.PROD_SSH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          install -d -m 700 ~/.ssh
+          umask 077
+          printf '%s\n' "$KEY" | sed -e 's/\r$//' > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN" | sed -e 's/\r$//' > ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+          # Fail early and loudly if the key is not usable — without printing it.
+          if ! ssh-keygen -y -f ~/.ssh/id_ed25519 </dev/null > /dev/null 2>&1; then
+            echo "::error::PROD_SSH_KEY is not a usable private key (wrong format, or it has a passphrase — use a passphrase-free deploy key)."
+            exit 1
+          fi
+          echo "SSH identity installed."
+
+      - name: Run '${{ inputs.action }}' on the host
+        env:
+          HOST: ${{ secrets.PROD_SSH_HOST }}
+          USER_NAME: ${{ secrets.PROD_SSH_USER }}
+        run: |
+          set -euo pipefail
+          set +x                                   # never echo, ever
+
+          SSH_OPTS=(-o BatchMode=yes -o StrictHostKeyChecking=yes \
+                    -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
+                    -o PasswordAuthentication=no -o ConnectTimeout=20 \
+                    -i "$HOME/.ssh/id_ed25519")
+          TARGET="${USER_NAME}@${HOST}"
+
+          # Upload the ONE reviewed script into a temp dir INSIDE the app root so
+          # Node resolves the app's own node_modules, then verify its hash on the
+          # far side before executing anything.
+          SCRIPT_SHA=$(sha256sum scripts/db-externalise.mjs | cut -d' ' -f1)
+          REMOTE_DIR="${PROD_APP_DIR}/.db-guard-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+
+          cleanup() {
+            ssh "${SSH_OPTS[@]}" "$TARGET" "rm -rf '$REMOTE_DIR'" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+
+          echo "Uploading db-externalise.mjs (sha256 ${SCRIPT_SHA}) to ${REMOTE_DIR}"
+          ssh "${SSH_OPTS[@]}" "$TARGET" "mkdir -p '$REMOTE_DIR' && chmod 700 '$REMOTE_DIR'"
+          ssh "${SSH_OPTS[@]}" "$TARGET" "cat > '$REMOTE_DIR/db-externalise.mjs'" < scripts/db-externalise.mjs
+
+          REMOTE_SHA=$(ssh "${SSH_OPTS[@]}" "$TARGET" "sha256sum '$REMOTE_DIR/db-externalise.mjs' | cut -d' ' -f1")
+          if [ "$REMOTE_SHA" != "$SCRIPT_SHA" ]; then
+            echo "::error::uploaded script hash mismatch (local ${SCRIPT_SHA}, remote ${REMOTE_SHA}) — refusing to execute."
+            exit 1
+          fi
+          echo "Uploaded script verified byte-for-byte."
+
+          # A login shell is used deliberately: on Hostinger, `node` arrives via
+          # the user's profile (nvm/volta), which a non-interactive ssh session
+          # does not load. `printf %q` quotes the whole command, so nothing in it
+          # can escape into the remote shell.
+          run_remote() {
+            ssh "${SSH_OPTS[@]}" "$TARGET" "bash -lc $(printf '%q' "cd '${PROD_APP_DIR}' && $1")"
+          }
+
+          if [ "$ACTION" != "app-version" ]; then
+            if ! run_remote "command -v node >/dev/null && node --version"; then
+              echo "::error::node is not on PATH for this SSH account in a login shell. Report this rather than installing anything."
+              exit 1
+            fi
+          fi
+
+          case "$ACTION" in
             app-version)
-              curl -sS --max-time 30 https://alayainsider.com/api/version
+              # Runs on the GitHub runner: proof of what the public site reports,
+              # independent of anything on disk.
+              curl -sS --max-time 30 https://alayainsider.com/api/version | tee version.json
+              echo "" >> "$GITHUB_STEP_SUMMARY"
+              echo "<details><summary>/api/version</summary>" >> "$GITHUB_STEP_SUMMARY"
+              echo "" >> "$GITHUB_STEP_SUMMARY"
+              echo '```json' >> "$GITHUB_STEP_SUMMARY"
+              cat version.json >> "$GITHUB_STEP_SUMMARY"
+              echo '```' >> "$GITHUB_STEP_SUMMARY"
+              echo "</details>" >> "$GITHUB_STEP_SUMMARY"
               ;;
-            *)
-              echo "Unknown action: $ACTION" >&2
-              exit 2
+
+            inspect)
+              run_remote "ls -l '${PROD_DB_PATH}' '${PROD_DB_PATH}-wal' '${PROD_DB_PATH}-shm' 2>/dev/null || true"
+              run_remote "sha256sum '${PROD_DB_PATH}'"
+              run_remote "node '${REMOTE_DIR}/db-externalise.mjs' inspect --db '${PROD_DB_PATH}' --json" | tee inspect.json
+              run_remote "sha256sum '${PROD_DB_PATH}'"
+              {
+                echo ""
+                echo "<details><summary>inspect --json</summary>"
+                echo ""
+                echo '```json'
+                cat inspect.json
+                echo '```'
+                echo "</details>"
+              } >> "$GITHUB_STEP_SUMMARY"
+              ;;
+
+            backup)
+              STAMP=$(date -u +%Y%m%dT%H%M%SZ)
+              NEW_BACKUP="${PROD_EXTERNAL_DIR}/backups/alaya-${STAMP}.db"
+              run_remote "mkdir -p '${PROD_EXTERNAL_DIR}/backups' && ls -l '${PROD_EXTERNAL_DIR}/backups' | tail -5 || true"
+              run_remote "node '${REMOTE_DIR}/db-externalise.mjs' backup --db '${PROD_DB_PATH}' --to '${NEW_BACKUP}'"
+              run_remote "node '${REMOTE_DIR}/db-externalise.mjs' verify --file '${NEW_BACKUP}' --against '${PROD_DB_PATH}'"
+              run_remote "sha256sum '${NEW_BACKUP}' && ls -l '${NEW_BACKUP}'"
+              {
+                echo ""
+                echo "Backup created: \`${NEW_BACKUP}\` (never overwritten; timestamped)."
+              } >> "$GITHUB_STEP_SUMMARY"
+              ;;
+
+            probe)
+              run_remote "mkdir -p '${PROD_EXTERNAL_DIR}' && ls -ld '${PROD_EXTERNAL_DIR}' && df -hT '${PROD_EXTERNAL_DIR}' && stat -f -c 'filesystem type: %T' '${PROD_EXTERNAL_DIR}' && echo \"probe $(date -u +%Y-%m-%dT%H:%M:%SZ) run=${GITHUB_RUN_ID} commit=${EXPECTED_SHA}\" > '${PROD_EXTERNAL_DIR}/probe.txt' && cat '${PROD_EXTERNAL_DIR}/probe.txt' && stat -c '%y %s %n' '${PROD_EXTERNAL_DIR}/probe.txt'"
+              ;;
+
+            probe-check)
+              run_remote "ls -ld '${PROD_EXTERNAL_DIR}' && cat '${PROD_EXTERNAL_DIR}/probe.txt' && stat -c '%y %s %n' '${PROD_EXTERNAL_DIR}/probe.txt' && echo 'if the timestamp above is older than the last deploy or restart, the directory survived it'"
               ;;
           esac
+
+      - name: Close the audit record
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}   # enum from GitHub, not operator input
+        run: |
+          {
+            echo ""
+            echo "| finished (UTC) | $(date -u +%Y-%m-%dT%H:%M:%SZ) |"
+            echo "| run | ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID} |"
+            echo "| result | ${JOB_STATUS} |"
+          } >> "$GITHUB_STEP_SUMMARY"
