@@ -149,6 +149,16 @@ describe('2. every route that writes the catalogue invalidates it', () => {
     expect(src).toMatch(/invalidateContent\(|revalidateCatalogue\(/);
   });
 
+  it.each([
+    ['src/app/api/products/import/route.ts', "invalidateContent('product'"],
+    ['src/app/api/categories/route.ts', "invalidateContent('category'"],
+    ['src/app/api/categories/[id]/route.ts', "invalidateContent('category'"],
+    ['src/app/api/brands/[id]/route.ts', "invalidateContent('brand'"],
+  ])('%s refreshes the durable recovery snapshot for its content area', (file, expected) => {
+    const src = fs.readFileSync(path.join(ROOT, file), 'utf8');
+    expect(src).toContain(expected);
+  });
+
   it('click counters are NOT treated as catalogue writes (no invalidate per click)', () => {
     const src = fs.readFileSync(path.join(ROOT, 'src/app/api/clicks/route.ts'), 'utf8');
     expect(src).not.toMatch(/revalidateCatalogue/);
