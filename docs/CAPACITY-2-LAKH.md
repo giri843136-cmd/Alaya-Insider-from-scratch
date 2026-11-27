@@ -85,3 +85,10 @@ repairs in this change.
 
 Nothing above requires a per-product code edit. Adding 200,000 products is an import and a
 deploy; the site scales by shape, not by patch.
+
+
+## Admin changes are authoritative across workers
+
+The persistent database is the source of truth. Product creation, edits, publishing, unpublishing, disabling, archiving and deletion are normal database writes; none requires a code edit or redeploy per product. The shared `catalogue_revision` value is incremented by the common revalidation path after an admin content write. Each worker checks that value before reusing its local autocomplete or sitemap snapshot, so a save made by another worker invalidates those caches on the next request instead of waiting for a process-local TTL. The `/api/version` response exposes the revision for operational checks.
+
+The documented and measured capacity baseline is **200,000 products**. The 500,000-product target is not yet independently benchmarked on the live Hostinger memory/CPU plan. It must be validated with a production-shaped 500,000-row database and concurrent traffic before calling it proven capacity; the import memory budget must be set from the real host limit, never guessed.
