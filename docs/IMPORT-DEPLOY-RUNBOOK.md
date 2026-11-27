@@ -384,3 +384,42 @@ articles, 2 comparisons and 40 affiliate links — `seed.lastRun.source: "disk"`
 If the host wipes its filesystem on restart, the server-side save lasts until
 then; **download** the file and commit it as `data/seed/catalogue.json` instead,
 and the bundle carries it forever.
+
+---
+
+## The data-flow map (admin save → public page) and every place it can break
+
+```
+Admin panel (ProductEditor / any editor)
+   │  writeAdmin() — sends the whole form + expected_updated_at
+   ▼
+API route  (middleware: /api/admin/* → no-store, admin session required)
+   │  validation → 400 / 403 / 409 (stale tab) / 422 (publish blockers)
+   ▼
+SQLite (data/alaya.db, or Postgres when DB_BACKEND=postgres)
+   │  one statement per write; the row is read back after it
+   ▼
+invalidateContent(area) + invalidateSearchIndex()
+   │  revalidatePath('/', 'layout') + the area's paths
+   ▼
+Public page — every (public) page is force-dynamic, so it re-renders per request
+```
+
+Where it used to break, in the order the owner would notice:
+
+| # | Break | Symptom | Fixed |
+|---|---|---|---|
+| 1 | Shared caches allowed to hold HTML (s-maxage=300 + SWR=86400) | product appears on one device, not another | middleware: `private, no-cache` + CDN/Surrogate `no-store` |
+| 2 | Most write routes invalidated nothing | "I changed it, the site still shows the old value" | `invalidateContent(area)` on all 16 content routes |
+| 3 | Import invalidated nothing | new products missing from autocomplete | import calls both invalidators |
+| 4 | A stale tab's save overwrote a newer one | "my change reverted itself", no error | 409 conflict token, ms-resolution `updated_at` |
+| 5 | Boot re-populated hard-coded SEO copy | edited titles revert on restart | fill-only `CASE WHEN … = ''` |
+| 6 | Deploys shipped no `data/` | `products: 0` on the live host | seed inlined into the bundle |
+| 7 | Only a developer script could ship the catalogue | every re-import needed a code change | panel snapshot export / save-on-server |
+
+### Using the conflict guard
+
+The editor sends `expected_updated_at` automatically. A 409 means somebody saved
+this record after you opened it: **reload, then re-apply your change**. Nothing
+was overwritten. A payload without the token is never checked, so scripts and
+imports keep working exactly as before.
