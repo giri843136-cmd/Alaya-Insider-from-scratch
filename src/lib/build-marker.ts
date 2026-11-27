@@ -83,6 +83,79 @@ export function readBuildMarker(dir: string = path.join(process.cwd(), '.next'))
 }
 
 /**
+ * IS THIS PROCESS SERVING THE BUILD THAT IS ON DISK?
+ *
+ * Owner, 2026-11-27 — the hours this cost: "i cant see any changes". The app was
+ * correct, the merge was correct, and the answer was still "no". A `next start`
+ * that booted BEFORE `next build` keeps the previous build's server manifest in
+ * memory, so it serves old pages and old client chunks indefinitely — while
+ * `/api/version` cheerfully reported the NEW sha, because the marker is read from
+ * DISK at request time. A stale server was therefore indistinguishable from a
+ * stale browser, and both were indistinguishable from "the fix never worked".
+ *
+ * Two independent witnesses, so the answer cannot be one file's opinion:
+ *
+ *   - the BUILD the process actually loaded — BUILD_SHA / BUILD_TIME compiled
+ *     into the bundle by next.config.mjs at build time, so nothing can rewrite
+ *     them after the fact;
+ *   - the BUILD the disk now holds — .next/build-marker.json, written by the
+ *     same `next build`.
+ *
+ * A process started before that marker was written, or a bundle stamped with a
+ * different sha, is serving code nobody is looking at. Pure and injectable so the
+ * guard test can pin every combination without a build.
+ */
+export interface RuntimeFreshness {
+  /** What this process loaded (from the bundle), null when unstamped. */
+  servedSha: string | null;
+  /** What is on disk right now, null when there is no marker. */
+  diskSha: string | null;
+  startedAt: string;
+  /** True when a newer build exists on disk than the one being served. */
+  stale: boolean;
+  /** 'process-predates-build' | 'bundle-differs-from-disk' | null */
+  reason: 'process-predates-build' | 'bundle-differs-from-disk' | null;
+  /** One plain sentence — the endpoint's answer to "is my deploy live?". */
+  verdict: string;
+}
+
+export function assessRuntimeFreshness(input: {
+  startedAtMs: number;
+  servedSha: string | null;
+  diskSha: string | null;
+  diskBuiltAt: string | null;
+  /** Clock skew between boot and the build finishing, tolerated. */
+  graceMs?: number;
+}): RuntimeFreshness {
+  const graceMs = input.graceMs ?? 5_000;
+  const builtMs = input.diskBuiltAt ? Date.parse(input.diskBuiltAt) : Number.NaN;
+  const startedAt = new Date(Math.round(input.startedAtMs)).toISOString();
+
+  const sameBundle = Boolean(input.servedSha && input.diskSha && input.servedSha === input.diskSha);
+  const predates = Number.isFinite(builtMs) && input.startedAtMs + graceMs < builtMs;
+
+  let reason: RuntimeFreshness['reason'] = null;
+  if (predates) reason = 'process-predates-build';
+  else if (input.servedSha && input.diskSha && !sameBundle) reason = 'bundle-differs-from-disk';
+
+  const stale = reason !== null;
+  const verdict = stale
+    ? reason === 'process-predates-build'
+      ? `This process started at ${startedAt}, before the build on disk (${input.diskBuiltAt}) — restart it, or it will keep serving the previous build.`
+      : `This process is serving ${input.servedSha}, but the build on disk is ${input.diskSha} — restart it to serve the current build.`
+    : 'This process started from the build that is on disk.';
+
+  return {
+    servedSha: input.servedSha,
+    diskSha: input.diskSha,
+    startedAt,
+    stale,
+    reason,
+    verdict,
+  };
+}
+
+/**
  * x-app-rev, PRIMARY source (owner redesign, 2026-09-21): the SHORT sha of
  * the commit this build was produced from, derived from the build marker —
  * never hand-edited.
