@@ -346,6 +346,29 @@ export function insertProduct(db: Database.Database, row: ImportRow, userId: str
 
   // ── Create path: the slug is the name's slugify unless the operator
   // supplied a matching one.
+  // ── a slug an administrator deleted stays deleted (owner brief §7) ────────
+  // Without this, `uniqueSlug` would quietly mint `<slug>-2` and the deleted
+  // product would reappear under a new URL — a silent override of the panel.
+  // Refused instead: the operator either restores the product or picks a name
+  // that genuinely differs.
+  const tombstoned = (() => {
+    try {
+      if (db.prepare('SELECT 1 FROM product_deletions WHERE slug = ?').get(baseSlug)) return 'deleted in the admin panel';
+      if (db.prepare('SELECT 1 FROM purged_products WHERE slug = ?').get(baseSlug)) return 'permanently purged';
+    } catch {
+      /* older schema: no tombstone tables yet */
+    }
+    return null;
+  })();
+  if (tombstoned) {
+    return {
+      ...base,
+      error:
+        `slug "${baseSlug}" was ${tombstoned} — refusing to import it under a different slug. ` +
+        `Restore the product in the admin panel (Archived → Restore) if it should return, or rename this row.`,
+    };
+  }
+
   const slug = uniqueSlug(db, baseSlug);
   if (!slug) return { ...base, error: 'could not slugify name' };
   if (slug !== baseSlug) {
