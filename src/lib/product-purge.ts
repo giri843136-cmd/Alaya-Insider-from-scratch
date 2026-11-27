@@ -377,6 +377,63 @@ export async function purgeProducts(opts: PurgeOptions): Promise<PurgeReport> {
       injectFailureAt('tombstone');
       // Other affiliate_links rows pointing at this product are dead pointers.
       db.prepare('DELETE FROM affiliate_links WHERE product_id = ?').run(id);
+
+      // "WHEN I DELETE IT SHOULD DELETE FROM EVERYWHERE" (owner, 2026-11-27).
+      //
+      // The row, its clicks and its files were only part of the footprint. These
+      // references survived a purge and kept the dead product visible or counted:
+      //   product_images      — its gallery rows (orphans nothing rendered);
+      //   collection_products — the collection kept a slot and its product count,
+      //                         so a curated list showed 6 items and rendered 5;
+      //   comparisons.product_ids (JSON) — a comparison page kept comparing a
+      //                         product that no longer exists;
+      //   articles.related_products (JSON of slugs) — "related" chips 410'd.
+      // A purge removes the product from every one of them, in the same
+      // transaction as the row, so none of them can survive a crash.
+      for (const sql of [
+        'DELETE FROM product_images WHERE product_id = ?',
+        'DELETE FROM collection_products WHERE product_id = ?',
+      ]) {
+        try {
+          db.prepare(sql).run(id);
+        } catch {
+          /* an older database without the table still purges the product */
+        }
+      }
+      try {
+        const comparisons = db.prepare('SELECT id, product_ids FROM comparisons').all() as any[];
+        const strip = db.prepare('UPDATE comparisons SET product_ids = ?, updated_at = datetime(\'now\') WHERE id = ?');
+        for (const cmp of comparisons) {
+          let list: unknown = null;
+          try {
+            list = JSON.parse(cmp.product_ids || '[]');
+          } catch {
+            continue; // malformed list: leave it rather than rewrite it blind
+          }
+          if (!Array.isArray(list) || !list.includes(id)) continue;
+          strip.run(JSON.stringify(list.filter((x) => x !== id)), cmp.id);
+        }
+      } catch {
+        /* no comparisons table */
+      }
+      try {
+        const articles = db.prepare('SELECT id, related_products FROM articles').all() as any[];
+        const strip = db.prepare('UPDATE articles SET related_products = ?, updated_at = datetime(\'now\') WHERE id = ?');
+        for (const a of articles) {
+          let list: unknown = null;
+          try {
+            list = JSON.parse(a.related_products || '[]');
+          } catch {
+            continue;
+          }
+          if (!Array.isArray(list)) continue;
+          const next = list.filter((x) => String(x).toLowerCase() !== String(slug).toLowerCase());
+          if (next.length !== list.length) strip.run(JSON.stringify(next), a.id);
+        }
+      } catch {
+        /* no articles table */
+      }
+
       // The row itself.
       db.prepare('DELETE FROM products WHERE id = ?').run(id);
       // RULING 3b: failure injection point AFTER the row delete. The

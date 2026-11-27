@@ -102,7 +102,11 @@ export function loadCatalogueSeed(file = CATALOGUE_SEED_FILE): CatalogueSeed | n
   // one copy a deploy cannot replace — and therefore the truest statement of
   // what the catalogue is. Anything else is a build-time fallback.
   try {
-    const persisted = persistentSeedPath();
+    // Production only, for the same reason the sitemap cache is: the guard tests
+    // build throwaway databases in a shared temp directory and must load the
+    // catalogue they asked for, not a file another test happened to leave beside
+    // it. A production boot always prefers the owner's own copy.
+    const persisted = process.env.NODE_ENV === 'test' ? null : persistentSeedPath();
     if (persisted && fs.existsSync(persisted)) {
       const parsed = JSON.parse(fs.readFileSync(persisted, 'utf8')) as CatalogueSeed;
       if (isUsableSeed(parsed)) {
