@@ -9,6 +9,7 @@ import { lastSeedReport, seedFileOnDisk, bundledSeedAvailable } from '@/lib/seed
 import { lastSeedRefresh, seedRefreshFailures } from '@/lib/persisted-seed';
 import { offsiteBackupStatus } from '@/lib/offsite-backup';
 import { describeDbLocation } from '@/lib/db-path';
+import { assessRuntimeFreshness } from '@/lib/build-marker';
 
 /**
  * Which build is THIS device actually talking to? (owner report, 2026-11-26)
@@ -125,6 +126,7 @@ export async function GET(request: Request) {
     full = false;
   }
   const build = readBuildMarker();
+  const instanceStartedAt = new Date(Math.round(Date.now() - process.uptime() * 1000));
 
   let products = 0;
   let images: { ok: boolean; checked: number; missingCount: number; sampled?: boolean } = { ok: false, checked: 0, missingCount: 0 };
@@ -235,8 +237,21 @@ export async function GET(request: Request) {
       // Which process answered. A rolling deploy puts two of these behind one
       // hostname for a few minutes; the pid/start pair makes that visible.
       instance: {
-        startedAt: new Date(Math.round(Date.now() - process.uptime() * 1000)).toISOString(),
+        startedAt: instanceStartedAt.toISOString(),
         pid: process.pid,
+        // ── is the code this process loaded the code on disk? ──────────────
+        // Owner, 2026-11-27: "i cant see any changes" — because a `next start`
+        // that booted before the last `next build` serves the PREVIOUS build
+        // while `sha` (read from the marker file at request time) reports the
+        // new one. Stale server and stale browser looked identical. `runtime`
+        // names the difference, and `stale: true` says it in one word.
+        runtime: assessRuntimeFreshness({
+          startedAtMs: instanceStartedAt.getTime(),
+          // Compiled into this bundle by next.config.mjs: what we truly run.
+          servedSha: (process.env.BUILD_SHA || '').trim() || null,
+          diskSha: build.sha,
+          diskBuiltAt: build.builtAt,
+        }),
       },
       // One sentence, not a code to look up: a zero-product catalogue is the
       // single most confusing state a host can be in, because every page still
