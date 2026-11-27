@@ -1,6 +1,9 @@
 import getDb from './db';
 
-type RevisionDb = {
+type RevisionReader = {
+  prepare: (sql: string) => { get: (...params: unknown[]) => unknown };
+};
+type RevisionWriter = {
   prepare: (sql: string) => {
     get: (...params: unknown[]) => unknown;
     run: (...params: unknown[]) => unknown;
@@ -8,7 +11,7 @@ type RevisionDb = {
 };
 
 /** Read the shared, monotonic content revision from the persistent database. */
-export function getCatalogueRevision(db: RevisionDb = getDb()): number | null {
+export function getCatalogueRevision(db: RevisionReader = getDb()): number | null {
   try {
     const row = db.prepare('SELECT revision FROM catalogue_revision WHERE singleton = 1').get() as { revision?: number | string } | undefined;
     const value = Number(row?.revision);
@@ -20,7 +23,7 @@ export function getCatalogueRevision(db: RevisionDb = getDb()): number | null {
 }
 
 /** Called after a successful content write, never before the data commit. */
-export function bumpCatalogueRevision(db: RevisionDb = getDb()): number | null {
+export function bumpCatalogueRevision(db: RevisionWriter = getDb()): number | null {
   try {
     db.prepare('UPDATE catalogue_revision SET revision = revision + 1 WHERE singleton = 1').run();
     return getCatalogueRevision(db);
