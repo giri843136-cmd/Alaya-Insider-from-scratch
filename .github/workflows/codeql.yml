@@ -20,6 +20,9 @@ concurrency:
 
 jobs:
   analyze:
+    # Code scanning on a private repository requires GitHub Code Security.
+    # Enable it in repository Settings, then set this variable to true.
+    if: ${{ github.event.repository.private == false || vars.ENABLE_PRIVATE_CODE_SECURITY == 'true' }}
     name: Analyze (${{ matrix.language }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
