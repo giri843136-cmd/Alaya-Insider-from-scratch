@@ -15,7 +15,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
   ensureDbReady();
   const user = await getAuthUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!user || !(user.permissions.all || user.permissions.articles || user.permissions.settings)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const { slug } = await params;
   const data = await req.json();
   getDb().prepare("UPDATE pages SET title=?, content=?, seo_title=?, seo_description=?, updated_at=datetime('now') WHERE slug=?")
