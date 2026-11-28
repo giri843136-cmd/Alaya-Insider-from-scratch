@@ -187,6 +187,7 @@ describe('persist-root', () => {
     const persist = path.join(root, 'persist');
     const Database = require('better-sqlite3');
 
+    fs.mkdirSync(path.dirname(oldDbPath), { recursive: true });
     const oldDb = new Database(oldDbPath);
     oldDb.exec("CREATE TABLE products (id TEXT PRIMARY KEY, slug TEXT); INSERT INTO products VALUES ('1','old-release-catalogue')");
     oldDb.close();
