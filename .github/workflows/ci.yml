@@ -25,16 +25,18 @@ jobs:
       DATABASE_PATH: /tmp/alaya-ci.db
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           persist-credentials: false
       - name: Set up Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: npm
       - name: Install locked dependencies
         run: npm ci
+      - name: Audit dependency tree for high and critical vulnerabilities
+        run: npm audit --audit-level=high
       - name: Lint
         run: npm run lint
       - name: Type check
