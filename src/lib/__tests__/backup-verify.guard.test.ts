@@ -15,7 +15,7 @@ import zlib from 'zlib';
 import { validateManifest, verifyLatestBackup, MAX_PARTS } from '../backup-verify';
 
 const Database = require('better-sqlite3');
-const GENUINE = 'kenhao-67w-3-port-car-charger-dual-usb-c-and-usb-a';
+const PRODUCT_SLUG = 'everyday-catalogue-item';
 
 type Obj = Buffer;
 
@@ -31,7 +31,7 @@ function makeDb(): Buffer {
     CREATE TABLE brands (id TEXT PRIMARY KEY);
     CREATE TABLE site_settings (key TEXT PRIMARY KEY, value TEXT);
   `);
-  db.prepare('INSERT INTO products (id, slug) VALUES (?,?)').run('p-genuine', GENUINE);
+  db.prepare('INSERT INTO products (id, slug) VALUES (?,?)').run('p-1', PRODUCT_SLUG);
   db.prepare("INSERT INTO products (id, slug) VALUES ('p-2','muji-led-desk-lamp')").run();
   db.prepare('INSERT INTO product_tombstones VALUES (?)').run('deleted-thing');
   db.prepare('INSERT INTO categories VALUES (?)').run('c1');
@@ -44,7 +44,7 @@ function makeDb(): Buffer {
 }
 
 /** A bucket where objects are exactly what the manifest claims. */
-function bucket(dbBytes: Buffer, opts: { parts?: number; omit?: string; corruptPart?: number; truncateGz?: boolean } = {}) {
+function bucket(dbBytes: Buffer, opts: { parts?: number; omit?: string; corruptPart?: number; truncateGz?: boolean; manifestProducts?: number } = {}) {
   const at = '2026-11-27T17:13:53.325Z';
   let gz = zlib.gzipSync(dbBytes);
   if (opts.truncateGz) gz = gz.subarray(0, Math.max(4, gz.length - 40));
@@ -70,8 +70,8 @@ function bucket(dbBytes: Buffer, opts: { parts?: number; omit?: string; corruptP
   const manifest = {
     format: 1,
     created_at: at,
-    products: 2,
-    counts: { products: 2, categories: 1, brands: 1, product_tombstones: 1 },
+    products: opts.manifestProducts ?? 2,
+    counts: { products: opts.manifestProducts ?? 2, categories: 1, brands: 1, product_tombstones: 1 },
     schema_version: 7,
     database_bytes: dbBytes.length,
     gzip_bytes: parts.reduce((s, p) => s + p.bytes, 0),
@@ -122,7 +122,7 @@ describe('backup verification', () => {
     expect(report.backup?.parts).toBe(3);
     expect(report.checks?.integrity).toBe('ok');
     expect(report.checks?.foreignKeys).toBe('ok');
-    expect(report.checks?.genuineProduct).toBe(true);
+    expect(report.checks?.hasLiveProducts).toBe(true);
     expect(report.checks?.counts.products).toBe(2);
     expect(report.compared?.counts).toBe('ok');
     expect(report.compared?.products).toBe('ok');
@@ -189,7 +189,7 @@ describe('backup verification', () => {
       CREATE TABLE brands (id TEXT PRIMARY KEY);
       CREATE TABLE products (id TEXT PRIMARY KEY, slug TEXT, brand_id TEXT REFERENCES brands(id));
     `);
-    db.prepare('INSERT INTO products VALUES (?,?,?)').run('x', GENUINE, 'missing-brand');
+    db.prepare('INSERT INTO products VALUES (?,?,?)').run('x', PRODUCT_SLUG, 'missing-brand');
     db.close();
     const bytes = fs.readFileSync(file);
     fs.rmSync(dir, { recursive: true, force: true });
@@ -200,21 +200,28 @@ describe('backup verification', () => {
     expect(report.checks?.foreignKeys).not.toBe('ok');
   });
 
-  it('8 · a missing genuine product fails the restore verdict', async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'alaya-nogenuine-'));
+  it('8 · a valid owner product does not need a hardcoded demo slug', async () => {
+    const { objects } = bucket(makeDb());
+    const report = await run(objects);
+
+    expect(report.ok).toBe(true);
+    expect(report.checks?.hasLiveProducts).toBe(true);
+  });
+
+  it('9 · an empty active catalogue fails the restore verdict', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'alaya-empty-catalogue-'));
     const file = path.join(dir, 'n.db');
     const db = new Database(file);
-    db.exec('CREATE TABLE products (id TEXT PRIMARY KEY, slug TEXT)');
-    db.prepare('INSERT INTO products VALUES (?,?)').run('1', 'muji-led-desk-lamp');
+    db.exec('CREATE TABLE products (id TEXT PRIMARY KEY, slug TEXT, deleted_at TEXT)');
     db.close();
     const bytes = fs.readFileSync(file);
     fs.rmSync(dir, { recursive: true, force: true });
 
-    const { objects } = bucket(bytes);
+    const { objects } = bucket(bytes, { manifestProducts: 0 });
     const report = await run(objects);
     expect(report.ok).toBe(false);
-    expect(report.checks?.genuineProduct).toBe(false);
-    expect(report.reason).toMatch(/genuine product is missing/);
+    expect(report.checks?.hasLiveProducts).toBe(false);
+    expect(report.reason).toMatch(/no active products/);
   });
 
   it('finds and restores a timestamped immutable run folder from the bucket listing', async () => {
