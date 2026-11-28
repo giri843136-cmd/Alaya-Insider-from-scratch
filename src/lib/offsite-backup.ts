@@ -56,6 +56,7 @@ export type OffsiteBackupStatus = {
     parts?: number;
     bytes?: number;
     products?: number;
+    manifest?: string;
     reason?: string;
   } | null;
 };
@@ -340,7 +341,7 @@ export async function runOffsiteBackupNow(): Promise<OffsiteBackupResult> {
       manifest: manifestName,
       pruned,
     };
-    writeLastRun({ at, ok: true, parts: parts.length, bytes: gzBytes, products });
+    writeLastRun({ at, ok: true, parts: parts.length, bytes: gzBytes, products, manifest: manifestName });
 
     // An upload is not a backup until it has been restored. Verification runs
     // here, after the manifest (the last object), and its verdict is recorded
@@ -439,8 +440,11 @@ export function startOffsiteBackupSchedule(): void {
       // immediately make a fresh snapshot; runOffsiteBackupNow verifies it
       // after writing the manifest.
       const { verificationStatus, verifyLatestBackup } = await import('./backup-verify');
+      const last = readLastRun();
       const recoveryAttempted = await ensureBackupVerifiedBeforeSchedule({
         verificationStatus,
+        latestBackupManifest: last?.manifest ?? null,
+        lastRunAt: last?.at ?? null,
         verifyLatestBackup,
         createBackup: runOffsiteBackupNow,
       });
@@ -476,13 +480,32 @@ export function startOffsiteBackupSchedule(): void {
  * Returns true only when the recovery path attempted a new backup.
  */
 export async function ensureBackupVerifiedBeforeSchedule(opts: {
-  verificationStatus: () => { verified: boolean };
+  verificationStatus: () => { verified: boolean; backup?: string | null };
+  latestBackupManifest?: string | null;
+  lastRunAt?: string | null;
   verifyLatestBackup: () => Promise<{ ok: boolean; skipped?: boolean }>;
   createBackup: () => Promise<unknown>;
 }): Promise<boolean> {
-  if (opts.verificationStatus().verified) return false;
+  const verification = opts.verificationStatus();
+  // A green verdict belongs to one exact immutable manifest. A later upload
+  // must not inherit the previous run's "verified" flag.
+  const coversLatestUpload =
+    verification.verified &&
+    typeof opts.latestBackupManifest === 'string' &&
+    opts.latestBackupManifest.length > 0 &&
+    verification.backup === opts.latestBackupManifest;
+  if (coversLatestUpload) return false;
+
   const report = await opts.verifyLatestBackup();
   if (report.ok || report.skipped) return false;
+
+  // Do not create another archive every time a recent upload fails restore
+  // verification. The daily cadence will retry once that attempt is a day old;
+  // otherwise a boot loop could fill the bucket with identical bad copies.
+  const lastRunMs = typeof opts.lastRunAt === 'string' ? Date.parse(opts.lastRunAt) : Number.NaN;
+  const recentAttempt = Number.isFinite(lastRunMs) && Date.now() - lastRunMs < DAY_MS;
+  if (recentAttempt) return false;
+
   await opts.createBackup();
   return true;
 }
