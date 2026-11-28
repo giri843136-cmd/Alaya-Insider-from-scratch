@@ -154,7 +154,7 @@ describeIfReady('GET /api/search/suggest on a real server', () => {
       expect(Array.isArray(data.catalog[key])).toBe(true);
     }
     expect(data.catalog.products.length).toBeGreaterThan(0);
-    // The route asks for `private, max-age=45`, but src/middleware.ts applies
+    // The route asks for `private, max-age=45`, but src/proxy.ts applies
     // the app-wide API policy (`no-store`) to every /api response deliberate-
     // ly. What must hold either way is that no shared proxy can cache this:
     // the snapshot lives in-process (45s TTL) and in the tab, not in a CDN.
