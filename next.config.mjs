@@ -117,12 +117,16 @@ const nextConfig = {
           // Content Security Policy - blocks inline scripts from unknown sources
           { key: 'Content-Security-Policy', value: [
             "default-src 'self'",
-            "script-src 'self' 'unsafe-eval' 'unsafe-inline' https://www.googletagmanager.com https://www.google-analytics.com",
+            process.env.NODE_ENV === 'development'
+              ? "script-src 'self' 'unsafe-eval' 'unsafe-inline' https://www.googletagmanager.com https://www.google-analytics.com"
+              : "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://www.google-analytics.com",
             "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
             "font-src 'self' https://fonts.gstatic.com",
             "img-src 'self' data: blob: https:",
             "connect-src 'self' https://www.google-analytics.com https://www.googletagmanager.com https://alaya-insider-api-production.up.railway.app https://www.google.com https://region1.google-analytics.com",
             "frame-ancestors 'self'",
+            "object-src 'none'",
+            "manifest-src 'self'",
             "form-action 'self'",
             "base-uri 'self'",
           ].join('; ') },
