@@ -37,6 +37,13 @@ describe('API role boundaries are enforced in route handlers', () => {
     ['src/app/api/admin/import-budget/route.ts', 'POST', 'user.permissions.products'],
     ['src/app/api/admin/import-budget/route.ts', 'DELETE', 'user.permissions.products'],
     ['src/app/api/activity/route.ts', 'GET', 'user.permissions.analytics'],
+    ['src/app/api/admin/menus/route.ts', 'GET', 'user.permissions.settings'],
+    ['src/app/api/admin/menus/route.ts', 'PUT', 'user.permissions.settings'],
+    ['src/app/api/admin/chrome/departments/route.ts', 'GET', 'user.permissions.settings'],
+    ['src/app/api/admin/chrome/departments/route.ts', 'PUT', 'user.permissions.settings'],
+    ['src/app/api/pages/[slug]/route.ts', 'PUT', 'user.permissions.articles'],
+    ['src/app/api/creators/cache/route.ts', 'POST', 'user.permissions.products'],
+    ['src/app/api/admin/brands/route.ts', 'GET', 'user.permissions.products'],
     ['src/app/api/brands/[id]/route.ts', 'GET', 'user.permissions.products'],
     ['src/app/api/brands/[id]/route.ts', 'PUT', 'user.permissions.products'],
     ['src/app/api/brands/[id]/route.ts', 'DELETE', 'user.permissions.products'],
@@ -62,6 +69,25 @@ describe('API role boundaries are enforced in route handlers', () => {
     expect(block).toContain('user.permissions.all');
   });
 
+
+
+  it('limits catalogue seed snapshots to product readers and full-admin writers', () => {
+    const source = read('src/app/api/admin/catalogue/snapshot/route.ts');
+    const getBlock = methodSource(source, 'GET');
+    const postBlock = methodSource(source, 'POST');
+    expect(getBlock).toContain('user.permissions.all || user.permissions.products');
+    expect(postBlock).toContain('user.permissions.all');
+    expect(postBlock).not.toContain('user.permissions.products)');
+  });
+
+  it('validates legal page edits and limits writes to known public legal slugs', () => {
+    const source = read('src/app/api/pages/[slug]/route.ts');
+    expect(source).toContain('EDITABLE_PAGE_SLUGS');
+    expect(source).toContain('if (!EDITABLE_PAGE_SLUGS.has(slug))');
+    expect(source).toContain('content.length > 1_000_000');
+    expect(source).toContain('title.length > 200');
+    expect(source).toContain('seoTitle.length > 300 || seoDescription.length > 500');
+  });
 
   it('returns private product detail only to catalogue/content roles', () => {
     const source = read('src/app/api/products/[id]/route.ts');
