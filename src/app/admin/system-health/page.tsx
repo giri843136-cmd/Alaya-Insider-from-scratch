@@ -92,7 +92,7 @@ export default function AdminSystemHealth() {
         {h.images?.ok ? (
           <p className="text-xs text-gray-500">
             {h.images?.sampled
-              ? <>No missing references were found in the <span className="text-gray-700">{h.images?.sampleSize ?? 0}</span>-product sample from {h.images?.productsConsidered ?? 0} products with image data. This is a sample, not a full catalogue scan.</>
+              ? <>No missing references were found in the <span className="text-gray-700">{h.images?.sampleSize ?? 0}</span>-product sample from {h.images?.productsConsidered ?? 0} products with image data. This is a sample, not a full catalogue scan. <a className="underline text-gray-700" href="/api/version?full=1" target="_blank" rel="noopener noreferrer">Run full catalogue image audit</a>.</>
               : <>All <span className="text-gray-700">{h.images?.checked ?? 0}</span> file references resolve on this deployment ({h.images?.productsWithImages ?? 0} products with images).</>}
           </p>
         ) : (
@@ -103,7 +103,7 @@ export default function AdminSystemHealth() {
             </p>
             {h.images?.sampled && (
               <p className="text-[11px] text-red-600/90 mb-2">
-                Sampled {h.images?.sampleSize ?? 0} of {h.images?.productsConsidered ?? 0} products with image data; a full scan has not run.
+                Sampled {h.images?.sampleSize ?? 0} of {h.images?.productsConsidered ?? 0} products with image data; a full scan has not run. <a className="underline" href="/api/version?full=1" target="_blank" rel="noopener noreferrer">Run full catalogue image audit</a>.
               </p>
             )}
             <ul className="text-[11px] text-red-700 space-y-0.5 font-mono">
