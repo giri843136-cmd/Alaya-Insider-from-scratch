@@ -158,10 +158,15 @@ describe('predeploy backup', () => {
     expect(line.sourceHasProductsTable).toBe(false);
     expect(line.sourceTables).toContain('unrelated_settings');
     expect(line.alternatives).toContainEqual(expect.objectContaining({
+      candidateNumber: 2,
       source: 'hbuilds-current',
       readable: true,
       hasProductsTable: true,
+      productsCount: 1,
       tableCount: 3,
+    }));
+    expect(line.alternatives[0].modifiedAt).toEqual(expect.any(String));
+    expect(line.alternatives[0]).not.toHaveProperty('file');
     }));
     expect(line.hint).toMatch(/not substituted automatically/);
     expect(fs.existsSync(path.join(persistent, 'alaya.db'))).toBe(true);
