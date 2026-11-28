@@ -61,8 +61,8 @@ d('compare page render (FIX I)', () => {
     for (let i = 0; i < 40 && !up; i++) {
       await new Promise(r => setTimeout(r, 500));
       try {
-        // Loopback-only test server bound to 127.0.0.1; this never sends traffic over an external network.
-// nosemgrep: typescript.react.security.react-insecure-request.react-insecure-request
+        // Loopback-only test server bound to 127.0.0.1; no external network traffic.
+        // nosemgrep: react-insecure-request
         const res = await fetch(`${BASE}/admin/login`);
         up = res.status === 200;
       } catch {
@@ -97,8 +97,8 @@ d('compare page render (FIX I)', () => {
     ).run(SLUG, JSON.stringify(prods.map(p => p.id)));
     db.close();
 
-    // Loopback-only test server bound to 127.0.0.1; this never sends traffic over an external network.
-// nosemgrep: typescript.react.security.react-insecure-request.react-insecure-request
+        // Loopback-only test server bound to 127.0.0.1; no external network traffic.
+        // nosemgrep: react-insecure-request
     const res = await fetch(`${BASE}/compare/${SLUG}`);
     const html = await res.text();
     expect(res.status).toBe(200);
@@ -125,8 +125,8 @@ d('compare page render (FIX I)', () => {
     upsertRenderTestProduct(db, { slug: PRODUCT_SLUG, name: 'Render Test Disclosure Product' });
     db.close();
 
-    // Loopback-only test server bound to 127.0.0.1; this never sends traffic over an external network.
-// nosemgrep: typescript.react.security.react-insecure-request.react-insecure-request
+        // Loopback-only test server bound to 127.0.0.1; no external network traffic.
+        // nosemgrep: react-insecure-request
     const res = await fetch(`${BASE}/product/${PRODUCT_SLUG}`);
     const html = await res.text();
     expect(res.status).toBe(200);
