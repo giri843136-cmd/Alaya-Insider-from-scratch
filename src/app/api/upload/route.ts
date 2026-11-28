@@ -8,6 +8,7 @@ import { normalizeImageSource } from '@/lib/image-provenance';
 import { detectSafeImageMime, imageExtension, safeOriginalFilename } from '@/lib/upload-image-validation';
 import path from 'node:path';
 import fs from 'node:fs';
+import { ensureMediaStorage } from '@/lib/media-storage';
 
 export const runtime = 'nodejs';
 
@@ -71,7 +72,15 @@ export async function POST(req: NextRequest) {
 
   const source = normalizeImageSource(formData.get('source'));
   const filename = `${uuid()}${imageExtension(detectedMime)}`;
-  const uploadDir = path.resolve(process.cwd(), 'uploads/images');
+  let uploadDir: string;
+  try {
+    uploadDir = ensureMediaStorage().dir;
+  } catch {
+    return NextResponse.json(
+      { error: 'Persistent image storage is unavailable. The upload was not saved, so it cannot disappear on the next deployment.' },
+      { status: 503 },
+    );
+  }
   const filePath = path.join(uploadDir, filename);
   const originalName = safeOriginalFilename(file.name);
   const id = uuid();
