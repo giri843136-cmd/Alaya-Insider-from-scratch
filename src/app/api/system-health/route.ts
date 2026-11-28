@@ -32,19 +32,25 @@ export async function GET() {
     mediaStoragePersistent = resolvedMedia.persistent;
     mediaStorageReason = resolvedMedia.reason || null;
     const mediaDir = ensureMediaStorage().dir;
-    for (const entry of fs.readdirSync(mediaDir, { withFileTypes: true })) {
-      if (storageFilesChecked >= 10_000) {
-        storageScanCapped = true;
-        break;
+    const directory = fs.opendirSync(mediaDir);
+    try {
+      let entry: import('node:fs').Dirent | null;
+      while ((entry = directory.readSync()) !== null) {
+        if (storageFilesChecked >= 10_000) {
+          storageScanCapped = true;
+          break;
+        }
+        if (!entry.isFile() || entry.isSymbolicLink()) continue;
+        storageFilesChecked += 1;
+        try {
+          const stat = fs.statSync(path.join(mediaDir, entry.name));
+          if (stat.isFile()) storageUsed += stat.size;
+        } catch {
+          // One unreadable file must not blank the health page.
+        }
       }
-      if (!entry.isFile() || entry.isSymbolicLink()) continue;
-      storageFilesChecked += 1;
-      try {
-        const stat = fs.statSync(path.join(mediaDir, entry.name));
-        if (stat.isFile()) storageUsed += stat.size;
-      } catch {
-        // One unreadable file must not blank the health page.
-      }
+    } finally {
+      directory.closeSync();
     }
   } catch {
     mediaStorageReason = 'Media storage could not be read.';
