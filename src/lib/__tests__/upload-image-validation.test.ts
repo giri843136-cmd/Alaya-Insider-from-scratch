@@ -1,6 +1,7 @@
 import {
   detectSafeImageMime,
   imageExtension,
+  isSafeLegacySvg,
   safeOriginalFilename,
 } from '@/lib/upload-image-validation';
 
@@ -19,10 +20,18 @@ describe('uploaded image content validation', () => {
     expect(detectSafeImageMime(Buffer.from([0x00, 0x01, 0x02, 0x03]))).toBeNull();
   });
 
+  it('permits safe vector assets but rejects script-capable SVG features', () => {
+    expect(isSafeLegacySvg(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0"/></svg>'))).toBe(true);
+    expect(isSafeLegacySvg(Buffer.from('<svg onload="alert(1)"></svg>'))).toBe(false);
+    expect(isSafeLegacySvg(Buffer.from('<svg><script>alert(1)</script></svg>'))).toBe(false);
+    expect(isSafeLegacySvg(Buffer.from('<!DOCTYPE svg><svg></svg>'))).toBe(false);
+    expect(isSafeLegacySvg(Buffer.from('<svg><image href="https://attacker.example/x"/></svg>'))).toBe(false);
+  });
+
   it('chooses a canonical extension from detected content type', () => {
     expect(imageExtension('image/jpeg')).toBe('.jpg');
     expect(imageExtension('image/avif')).toBe('.avif');
-    expect(imageExtension('image/svg+xml' as never)).toBeUndefined();
+    expect(imageExtension('image/svg+xml')).toBe('.svg');
   });
 
   it('keeps only a safe leaf name for media metadata', () => {
