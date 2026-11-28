@@ -44,7 +44,7 @@ jobs:
       # production runtime exposure. This separate gate fails on ANY moderate
       # or higher issue in dependencies required by the deployed application.
       - name: Audit production dependencies for moderate and higher vulnerabilities
-        run: npm audit --omit=dev --audit-level=moderate
+        run: npm_config_include=prod npm audit --omit=dev --audit-level=moderate
       - name: Lint
         run: npm run lint
       - name: Type check
