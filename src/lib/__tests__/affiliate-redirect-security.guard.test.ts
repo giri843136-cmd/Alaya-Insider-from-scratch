@@ -44,7 +44,7 @@ describe('affiliate redirect security', () => {
     expect(source).toContain('const slug = slugResult.value.toLowerCase()');
     expect(source).toContain('DESTINATION_TYPES.has(rawDestinationType)');
     expect(source).toContain("SELECT id FROM products WHERE id = ? AND deleted_at IS NULL");
-    expect(source).toContain("field_errors"); // validation is returned as a client error rather than a raw SQL exception
+    expect(source).toContain("Destination URL must be a valid absolute HTTP or HTTPS URL without embedded credentials.");
     expect(source).toContain('Affiliate link could not be saved.');
   });
 });
