@@ -657,6 +657,9 @@ async function liveDeploymentEvidence() {
     const response = await fetch(endpoint, {
       signal: controller.signal,
       headers: { accept: 'application/json' },
+      // A redirected verification URL must not silently change the evidence
+      // source to another host or an internal endpoint.
+      redirect: 'error',
     });
     if (!response.ok) {
       return { consulted: true, reachable: false, accepted: false, reason: `http-${response.status}` };
@@ -666,7 +669,10 @@ async function liveDeploymentEvidence() {
     const verification = body?.backup?.verification ?? {};
     const external = database.external === true;
     const recovery = typeof database.recovery === 'string' ? database.recovery : null;
-    const products = Number(database?.counts?.products ?? database?.products);
+    // /api/version exposes the live SQL count at the top level. Keep
+    // nested fields as backward-compatible fallbacks, but exercise the real
+    // public response shape rather than assuming describeDbLocation carries it.
+    const products = Number(body?.products ?? database?.counts?.products ?? database?.products);
     const verified = verification.verified === true;
     const accepted = external && recovery === 'ok' && Number.isFinite(products) && products >= 1 && verified;
     return {
