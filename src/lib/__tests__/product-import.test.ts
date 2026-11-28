@@ -147,9 +147,10 @@ describe('parseImportCsv', () => {
   });
 
   it('refuses an unterminated quoted CSV cell with a row-level explanation', () => {
-    const { rows } = parseImportCsv(
-      'name,category,asin,full_description\\nBroken HTML Product,Electronics,B0MULTI001,"<p>Never closed',
-    );
+    const { rows } = parseImportCsv([
+      'name,category,asin,full_description',
+      'Broken HTML Product,Electronics,B0MULTI001,"<p>Never closed',
+    ].join('\n'));
     expect(rows).toHaveLength(1);
     expect(rows[0].errors.join(' ')).toMatch(/unterminated quoted cell/i);
   });
