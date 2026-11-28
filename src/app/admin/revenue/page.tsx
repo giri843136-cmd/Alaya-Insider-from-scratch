@@ -27,11 +27,11 @@ function Card({ label, value, hint }: { label: string; value: string; hint?: str
 export default async function AdminRevenuePage({
   searchParams,
 }: {
-  searchParams?: Promise<{ days?: string }> | { days?: string };
+  searchParams?: Promise<{ days?: string }>;
 }) {
-  const params = await Promise.resolve(searchParams ?? {});
-  const summary = revenueSummary(normalizeWindow(params.days));
-  const { totals, byDay, topProducts, byDestination, rejections, purged } = summary;
+  const params = searchParams ? await searchParams : undefined;
+  const summary = revenueSummary(normalizeWindow(params?.days));
+  const { totals, byDay, topProducts, otherProducts, unattributed, byDestination, rejections, purged } = summary;
   const peak = Math.max(1, ...byDay.map((d) => d.total));
   const shownDays = byDay.slice(-30);
 
@@ -39,7 +39,7 @@ export default async function AdminRevenuePage({
     <div>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-gray-800">Revenue</h1>
+          <h1 className="text-xl font-semibold text-gray-800">Affiliate click report</h1>
           <p className="mt-1 text-xs text-gray-400">
             Generated {istDateTime(summary.generatedAt)} IST · window {summary.windowDays} days
           </p>
@@ -164,12 +164,13 @@ export default async function AdminRevenuePage({
       </div>
 
       <div className="rounded-lg border border-gray-100 bg-white p-5">
-        <h2 className="mb-1 text-sm font-semibold text-gray-700">Products by clicks</h2>
+        <h2 className="mb-1 text-sm font-semibold text-gray-700">Product clicks</h2>
         <p className="mb-4 text-xs text-gray-400">
-          Live products only. A purged product&apos;s click records were deleted with it by design, so they cannot be
-          attributed here — see the note below.
+          The 12 most-clicked products are listed individually. Remaining products are grouped together, and clicks
+          recorded without a product ID are shown separately so the breakdown reconciles to the accepted-click total.
+          Unpublished and removed products are labelled and are not linked to a public page.
         </p>
-        {topProducts.length === 0 ? (
+        {topProducts.length === 0 && otherProducts.total === 0 && unattributed.total === 0 ? (
           <p className="text-sm text-gray-400">No product clicks in this window.</p>
         ) : (
           <table className="w-full text-sm">
@@ -186,7 +187,7 @@ export default async function AdminRevenuePage({
                 <tr key={`${p.productId}-${p.slug}`} className="border-b border-gray-50 last:border-0">
                   <td className="py-2 text-gray-700">
                     {p.slug && !p.purged ? (
-                      <Link href={`/products/${p.slug}`} className="hover:text-accent hover:underline">
+                      <Link href={`/product/${p.slug}`} className="hover:text-accent hover:underline">
                         {p.label}
                       </Link>
                     ) : (
@@ -198,6 +199,24 @@ export default async function AdminRevenuePage({
                   <td className="py-2 text-right font-medium tabular-nums text-gray-700">{p.total}</td>
                 </tr>
               ))}
+              {otherProducts.total > 0 ? (
+                <tr className="border-b border-gray-50 last:border-0">
+                  <td className="py-2 text-gray-600">
+                    Other products ({otherProducts.products})
+                  </td>
+                  <td className="py-2 text-right tabular-nums text-gray-500">{otherProducts.affiliate}</td>
+                  <td className="py-2 text-right tabular-nums text-gray-500">{otherProducts.amazon}</td>
+                  <td className="py-2 text-right font-medium tabular-nums text-gray-700">{otherProducts.total}</td>
+                </tr>
+              ) : null}
+              {unattributed.total > 0 ? (
+                <tr className="border-b border-gray-50 last:border-0">
+                  <td className="py-2 text-gray-600">Not linked to a product</td>
+                  <td className="py-2 text-right tabular-nums text-gray-500">{unattributed.affiliate}</td>
+                  <td className="py-2 text-right tabular-nums text-gray-500">{unattributed.amazon}</td>
+                  <td className="py-2 text-right font-medium tabular-nums text-gray-700">{unattributed.total}</td>
+                </tr>
+              ) : null}
             </tbody>
           </table>
         )}
