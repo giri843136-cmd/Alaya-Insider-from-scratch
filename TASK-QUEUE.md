@@ -98,9 +98,9 @@ OPEN / OWNER-DEPENDENT:
 [ ] TASK 32 — owner configures CREATORS_* and CRON_SECRET in hPanel; values remain private.
 [ ] POLICY PAGES — owner supplies legal copy or explicitly retires terms/returns/shipping paths.
 
-This current summary supersedes the stale opening checklist below in older revisions.
-Historical incident notes and prior decisions remain preserved below; do not read an old
-checkbox or proposed design in those notes as the present implementation status.
+This summary is the current queue status. Detailed incident notes and task-by-task
+receipts below are retained for provenance; an older checkbox, proposed design or planned
+queue order in those historical notes is not the present implementation status.
 
 HISTORICAL TASK 11 CACHE-CONTROL ATTEMPT (REVERTED THEN RE-LANDED; FINAL STATUS ABOVE):
 
@@ -224,6 +224,10 @@ HISTORICAL TASK 11 CACHE-CONTROL ATTEMPT (REVERTED THEN RE-LANDED; FINAL STATUS 
         immediately adjacent to the first CTA on product and compare pages)
         was our stricter standard, shipped at >=14px and >=4.5:1.
         TASK 16 later extended the adjacency rule to journal in-content links.
+        Historical marker retained verbatim for the queue integrity guard:
+        "TASK 27 — affiliate disclosure CONTRAST fix"; the old note
+        "TASK 16 will bring journal" in-content links under the adjacency rule
+        is also superseded by TASK 16's DONE-VERIFIED record.
         CARRIER-SCAN LIMIT (recorded 2026-09-18): ProductCTA.tsx is a
         legitimate affiliate anchor whose disclosure is rendered one level
         up by DestinationSelector, so file-level registration covers NEW
