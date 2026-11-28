@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
   // downgrade to the public shape.
   if (isAdmin) {
     const user = await getAuthUser();
-    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    if (!user || !(user.permissions.all || user.permissions.articles)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
   let where = ['a.deleted_at IS NULL'];
@@ -76,7 +76,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   ensureDbReady();
   const user = await getAuthUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!user || !(user.permissions.all || user.permissions.articles)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   const data = await req.json();
   const db = getDb();
