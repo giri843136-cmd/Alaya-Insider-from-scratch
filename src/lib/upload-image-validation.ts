@@ -52,3 +52,19 @@ export function safeOriginalFilename(value: unknown): string {
   const leaf = value.replace(/\\/g, '/').split('/').pop() || 'uploaded-image';
   return leaf.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 180) || 'uploaded-image';
 }
+
+/**
+ * Legacy SVGs may already exist from older admin uploads. They are no longer
+ * accepted for new uploads, but are served only when they are a simple SVG
+ * document without script-capable or externally-referenced features. The
+ * serving route additionally applies a restrictive sandbox CSP.
+ */
+export function isSafeLegacySvg(bytes: Buffer): boolean {
+  const text = bytes.toString('utf8').replace(/^\uFEFF/, '');
+  if (text.length > 5_000_000) return false;
+  if (!/^\s*(?:<\?xml[\s\S]*?\?>\s*)?(?:<!--[\s\S]*?-->\s*)*<svg(?:\s|>)/i.test(text)) return false;
+  if (/<!DOCTYPE|<!ENTITY|<\s*(?:script|foreignObject|iframe|object|embed)\b/i.test(text)) return false;
+  if (/\son[a-z]+\s*=|(?:href|xlink:href)\s*=\s*["']\s*(?:javascript:|data:|https?:|\/\/)/i.test(text)) return false;
+  if (/url\s*\(|@import|<image\b/i.test(text)) return false;
+  return true;
+}
