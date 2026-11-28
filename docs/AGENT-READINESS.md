@@ -1,6 +1,6 @@
-# Agent readiness (2026-11-26)
+# Agent readiness (2026-11-29)
 
-Five findings from an agent-readiness audit of alayainsider.com. This page is the
+Six findings from an agent-readiness audit of alayainsider.com. This page is the
 honest state of each one: what is done, what is deliberately not, and what is
 left for the owner.
 
@@ -11,6 +11,7 @@ left for the owner.
 | 3 | Prices not reachable / not marked up | **Structure live, no data** — Offer is emitted only from a stored price; the catalogue has none (owner decision: leave it that way until real products exist) |
 | 4 | No WebMCP tools on page load | **Done** — three read-only tools, registered on mount, proven in a DOM |
 | 5 | `/.well-known/mcp/server-card.json` 404 | **Done, and the server it advertises is real** — `/api/mcp` answers |
+| 6 | Content Signals absent from the earlier crawl scan | **Done in source; live re-scan pending** — `/robots.txt` declares search and AI-input permission while not granting AI training use |
 
 ## 1. The business node
 
@@ -117,6 +118,33 @@ because everything it serves is already public.
 server uses, so the card cannot advertise a tool the endpoint does not serve —
 a guard test asserts the two lists are identical.
 
+## 6. Content Signals
+
+The route handler at `src/app/robots.txt/route.ts` serves a plain-text root
+`/robots.txt` with the following publisher preferences:
+
+```text
+User-Agent: *
+Allow: /
+Content-Signal: search=yes, ai-input=yes, ai-train=no
+```
+
+- `search=yes` permits search indexing.
+- `ai-input=yes` permits use as source material for AI answers and citations.
+- `ai-train=no` does **not** grant permission for model-training use.
+
+The same response preserves the existing disallows for `/admin/`, `/api/` and
+`/go/`, publishes the sitemap and points agents to `/llms.txt`. The directive
+is a published preference, not technical access control; a crawler may choose
+whether to honour it.
+
+PR #203 adds a route-level regression guard in
+`src/lib/__tests__/agent-readiness.guard.test.ts` for the HTTP response,
+Content-Signal value, disallow rules and `/llms.txt` pointer. The earlier
+user-provided AI visibility scan was dated 2026-11-20 (56/100), before the
+current route implementation. No new score or crawler recognition is claimed:
+re-deploy and re-run the external scan to verify that the live site exposes it.
+
 ## Verifying it
 
 ```bash
@@ -125,7 +153,7 @@ curl -s -X POST https://alayainsider.com/api/mcp -H 'content-type: application/j
   -d '{"jsonrpc":"2.0","id":1,"method":"initialize"}'
 ```
 
-Tests: `src/lib/__tests__/agent-readiness.guard.test.ts` (16 guards, including
-the endpoint and the card),
+Tests: `src/lib/__tests__/agent-readiness.guard.test.ts` (17 guards, including
+the endpoint, card and Content Signals),
 `src/components/public/__tests__/agent-tools.behaviour.test.ts` (5 DOM tests),
 `src/lib/__tests__/product-schema.test.ts` (the Offer contract).
