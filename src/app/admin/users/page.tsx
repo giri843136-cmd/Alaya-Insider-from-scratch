@@ -64,7 +64,7 @@ export default function AdminUsers() {
                 className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm" />
               <input type="text" placeholder="Username" value={newUser.username} onChange={e => setNewUser(u => ({...u, username: e.target.value}))}
                 className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm" />
-              <input type="password" placeholder="Password" value={newUser.password} onChange={e => setNewUser(u => ({...u, password: e.target.value}))}
+              <input type="password" placeholder="Password (min 12 characters)" minLength={12} maxLength={72} value={newUser.password} onChange={e => setNewUser(u => ({...u, password: e.target.value}))}
                 className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm" />
               <select value={newUser.role} onChange={e => setNewUser(u => ({...u, role: e.target.value}))}
                 className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm bg-white">
