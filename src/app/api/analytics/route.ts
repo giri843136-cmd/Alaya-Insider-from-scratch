@@ -8,7 +8,7 @@ import { maybeRunSnapshot } from '@/lib/snapshot-opp';
 export async function GET() {
   ensureDbReady();
   const user = await getAuthUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!user || (!user.permissions.analytics && !user.permissions.all)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const db = getDb();
 
   // TASK 18 unit 4 — opportunistic maintenance (owner ruling: hPanel cron
