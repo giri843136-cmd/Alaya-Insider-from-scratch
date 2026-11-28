@@ -27,6 +27,8 @@ import {
  */
 
 const MCP_RATE = 120;
+const MCP_FIND_PRODUCTS_RATE = 20;
+const MAX_EXPENSIVE_TOOL_CALLS_PER_REQUEST = 1;
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, GET, OPTIONS',
@@ -61,6 +63,24 @@ export async function GET(): Promise<Response> {
       tools: MCP_TOOLS.map((tool) => tool.name),
     },
     200,
+  );
+}
+
+
+/** Find the database-scan tool in one JSON-RPC entry without trusting args. */
+function isFindProductsCall(entry: unknown): boolean {
+  if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return false;
+  const request = entry as Record<string, unknown>;
+  if (request.method !== 'tools/call' || !request.params || typeof request.params !== 'object' || Array.isArray(request.params)) {
+    return false;
+  }
+  return (request.params as Record<string, unknown>).name === 'find_products';
+}
+
+function expensiveToolLimitResponse(): Response {
+  return json(
+    { jsonrpc: '2.0', id: null, error: { code: -32000, message: 'Product search is rate limited. Retry shortly.' } },
+    429,
   );
 }
 
@@ -161,6 +181,23 @@ export async function POST(req: NextRequest): Promise<Response> {
       payload = JSON.parse(rawBody);
     } catch {
       return rpcError(null, -32700, 'Parse error: the body is not JSON');
+    }
+
+    // Bound the substring-search tool separately: it can scan the published
+    // catalogue, unlike the cached autocomplete index or indexed slug lookup.
+    // A JSON-RPC batch may contain at most one such scan, and each scan consumes
+    // one slot from a persistent per-IP quota shared by all app workers.
+    const entries = Array.isArray(payload) ? payload : [payload];
+    const expensiveCalls = entries.filter(isFindProductsCall).length;
+    if (expensiveCalls > MAX_EXPENSIVE_TOOL_CALLS_PER_REQUEST) {
+      return json(
+        { jsonrpc: '2.0', id: null, error: { code: -32600, message: 'A request may contain only one product-search call.' } },
+        413,
+      );
+    }
+    if (expensiveCalls === 1) {
+      const expensiveRl = rateLimit(`mcp-find-products:${getClientIP(req)}`, MCP_FIND_PRODUCTS_RATE, 60_000);
+      if (!expensiveRl.allowed) return expensiveToolLimitResponse();
     }
 
     // Batches are supported but bounded so one public JSON-RPC call cannot

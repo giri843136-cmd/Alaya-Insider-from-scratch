@@ -1,6 +1,7 @@
 import getDb from './db';
 import { getSearchCatalog } from './search-index';
 import { buildSuggestions } from './search-suggest';
+import { normalizeSearchInput } from './search-input';
 import { abs } from './structured-data';
 
 /**
@@ -52,7 +53,7 @@ export const MCP_TOOLS: McpTool[] = [
     inputSchema: {
       type: 'object',
       properties: {
-        query: { type: 'string', description: 'What the shopper typed, e.g. "muji aroma diffuser".' },
+        query: { type: 'string', maxLength: 100, description: 'What the shopper typed, e.g. "muji aroma diffuser" (maximum 100 characters).' },
         limit: { type: 'integer', minimum: 1, maximum: 20, description: 'Rows to return (default 8).' },
       },
       required: ['query'],
@@ -68,7 +69,7 @@ export const MCP_TOOLS: McpTool[] = [
     inputSchema: {
       type: 'object',
       properties: {
-        search: { type: 'string', description: 'Free-text term. Omit to list the newest products.' },
+        search: { type: 'string', maxLength: 100, description: 'Free-text term, maximum 100 characters. Omit to list the newest products.' },
         limit: { type: 'integer', minimum: 1, maximum: 24, description: 'Products to return (default 8).' },
       },
       additionalProperties: false,
@@ -82,7 +83,7 @@ export const MCP_TOOLS: McpTool[] = [
       'Fetch a single published product by slug (the last segment of a /product/… URL): name, brand, category, description, image, price and currency when the catalogue carries them.',
     inputSchema: {
       type: 'object',
-      properties: { slug: { type: 'string', description: 'e.g. "muji-aroma-diffuser"' } },
+      properties: { slug: { type: 'string', maxLength: 120, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$', description: 'Lowercase product slug, maximum 120 characters, e.g. "muji-aroma-diffuser"' } },
       required: ['slug'],
       additionalProperties: false,
     },
@@ -112,7 +113,7 @@ function db() {
 }
 
 function searchCatalogue(args: Row) {
-  const query = String(args.query ?? '').trim();
+  const query = normalizeSearchInput(typeof args.query === 'string' ? args.query : '').query;
   if (!query) return { query, suggestions: [], didYouMean: null };
   const limit = clamp(args.limit, 1, 20, 8);
   const catalog = getSearchCatalog(db() as never);
@@ -132,7 +133,7 @@ function searchCatalogue(args: Row) {
 
 function findProducts(args: Row) {
   const limit = clamp(args.limit, 1, 24, 8);
-  const search = String(args.search ?? '').trim();
+  const search = normalizeSearchInput(typeof args.search === 'string' ? args.search : '').query;
   const where = ["p.deleted_at IS NULL", "p.status = 'published'"];
   const params: unknown[] = [];
   if (search) {
@@ -170,8 +171,11 @@ function findProducts(args: Row) {
 }
 
 function getProduct(args: Row) {
-  const slug = String(args.slug ?? '').trim();
-  if (!slug) throw new Error('A product slug is required.');
+  const rawSlug = typeof args.slug === 'string' ? args.slug.trim() : '';
+  if (!rawSlug || rawSlug.length > 120 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(rawSlug)) {
+    throw new Error('A valid product slug of 1–120 letters, numbers and single hyphens is required.');
+  }
+  const slug = rawSlug.toLowerCase();
   const row = db()
     .prepare(
       `SELECT p.slug, p.name, p.short_description, p.full_description, p.primary_image,
