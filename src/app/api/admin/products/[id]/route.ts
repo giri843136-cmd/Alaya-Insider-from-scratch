@@ -35,7 +35,7 @@ async function requireUser(): Promise<ReturnType<typeof getAuthUser>> {
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   ensureDbReady();
   const user = await requireUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!user || !(user.permissions.all || user.permissions.products || user.permissions.products_content)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   const { id } = await params;
   const db = getDb();
@@ -74,7 +74,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   ensureDbReady();
   const user = await requireUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!user || !(user.permissions.all || user.permissions.products || user.permissions.products_content)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   try {
     const { id } = await params;
@@ -83,6 +83,27 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 
     const existing = db.prepare('SELECT * FROM products WHERE id = ? AND deleted_at IS NULL').get(id) as any;
     if (!existing) return NextResponse.json({ error: 'Product not found' }, { status: 404 });
+
+    // Content managers receive the same editor payload but may only alter
+    // editorial fields. The server restores every commercial/structural value
+    // from the database before validation and persistence, so forged fields
+    // cannot change prices, destinations, taxonomy, or publication state.
+    const canManageProduct = user.permissions.all || user.permissions.products;
+    const contentFields = new Set([
+      'name', 'slug', 'primary_image', 'image_source', 'gallery_images',
+      'thumbnail', 'image_alt', 'short_description', 'full_description',
+      'why_we_recommend', 'best_for', 'benefits', 'pros', 'cons',
+      'buying_advice', 'specifications', 'tags', 'seo_title',
+      'seo_description', 'canonical_url', 'focus_keyword', 'test_period',
+      'test_method', 'reviewer_name', 'reviewer_date', 'verdict',
+      'expected_updated_at',
+    ]);
+    if (!canManageProduct && user.permissions.products_content) {
+      for (const key of Object.keys(data)) {
+        if (!contentFields.has(key)) data[key] = existing[key];
+      }
+      data.status = existing.status;
+    }
 
     // STALE-TAB GUARD (2026-11-26). Opt-in: only a payload that echoes back the
     // `updated_at` it loaded is checked, so every existing caller behaves as
@@ -268,7 +289,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   ensureDbReady();
   const user = await requireUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!user || !(user.permissions.all || user.permissions.products)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   try {
     const { id } = await params;
