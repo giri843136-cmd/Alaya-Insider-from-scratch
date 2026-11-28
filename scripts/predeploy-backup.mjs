@@ -42,6 +42,75 @@ function isInside(candidate, parent) {
   return relative === '' || (relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative));
 }
 
+function realOrLexical(p) {
+  const absolute = path.resolve(p);
+  try {
+    return fs.realpathSync(absolute);
+  } catch {
+    // Resolve the closest existing parent so a not-yet-created directory
+    // reached through a symlink receives the same treatment as its real path.
+    const suffix = [];
+    let current = absolute;
+    while (!fs.existsSync(current)) {
+      const parent = path.dirname(current);
+      if (parent === current) return absolute;
+      suffix.unshift(path.basename(current));
+      current = parent;
+    }
+    try {
+      return path.join(fs.realpathSync(current), ...suffix);
+    } catch {
+      return absolute;
+    }
+  }
+}
+
+function isInsideResolved(candidate, parent) {
+  return isInside(candidate, parent) || isInside(realOrLexical(candidate), realOrLexical(parent));
+}
+
+function isDeploymentPath(candidate, hbuilds) {
+  const lexicalParts = path.resolve(candidate).split(path.sep);
+  const realParts = realOrLexical(candidate).split(path.sep);
+  return lexicalParts.includes('hbuilds') || realParts.includes('hbuilds') ||
+    isInsideResolved(candidate, hbuilds);
+}
+
+function canWritePersistentDir(dir) {
+  const probe = path.join(dir, `.predeploy-write-probe-${process.pid}`);
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(probe, '1', { flag: 'wx' });
+    fs.unlinkSync(probe);
+    return true;
+  } catch {
+    try { fs.unlinkSync(probe); } catch { /* no probe was created */ }
+    return false;
+  }
+}
+
+/**
+ * Mirror persist-root.ts: explicit ALAYA_DATA_DIR first, then account home.
+ * A directory that cannot be written is not the app's persistent database root.
+ */
+function resolvePersistentRoot({ cwd, hbuilds, env, home }) {
+  const explicit = String(env.ALAYA_DATA_DIR || '').trim();
+  const choices = [
+    ...(explicit ? [{ dir: path.resolve(cwd, explicit), source: 'ALAYA_DATA_DIR' }] : []),
+    ...(home ? [{ dir: path.join(home, ROOT_DIR), source: 'account-home' }] : []),
+  ];
+  const seen = new Set();
+  for (const choice of choices) {
+    const dir = path.resolve(choice.dir);
+    if (seen.has(dir)) continue;
+    seen.add(dir);
+    if (isInsideResolved(dir, cwd) || isDeploymentPath(dir, hbuilds)) continue;
+    if (!canWritePersistentDir(dir)) continue;
+    return { dir, source: choice.source };
+  }
+  return null;
+}
+
 function deploymentHistoryExists(hbuilds) {
   if (!hbuilds) return false;
   if (fs.existsSync(path.join(hbuilds, 'last-source'))) return true;
@@ -58,7 +127,7 @@ function deploymentHistoryExists(hbuilds) {
  * as db-path.ts). An in-deployment DATABASE_PATH is deliberately ignored:
  * db-path.ts redirects it to ALAYA_DATA_DIR or the account-home root.
  */
-function candidates({ cwd, hbuilds, env, home }) {
+function candidates({ cwd, hbuilds, env, persistentRoot }) {
   const out = [];
   const seen = new Set();
 
@@ -78,17 +147,13 @@ function candidates({ cwd, hbuilds, env, home }) {
   const envDb = String(env.DATABASE_PATH || '').trim();
   if (envDb) {
     const resolved = path.resolve(cwd, envDb);
-    if (!hbuilds || !isInside(resolved, hbuilds)) {
+    if (!hbuilds || !isDeploymentPath(resolved, hbuilds)) {
       add(resolved, 'DATABASE_PATH', 0);
     }
   }
 
-  const explicitRoot = String(env.ALAYA_DATA_DIR || '').trim();
-  const configuredRoot = explicitRoot ? path.resolve(cwd, explicitRoot) : path.join(home, ROOT_DIR);
-  const rootRejected = isInside(configuredRoot, cwd) || (hbuilds && isInside(configuredRoot, hbuilds));
-  const persistentRoot = rootRejected && explicitRoot ? path.join(home, ROOT_DIR) : configuredRoot;
-  if (!isInside(persistentRoot, cwd) && (!hbuilds || !isInside(persistentRoot, hbuilds))) {
-    add(path.join(persistentRoot, 'alaya.db'), explicitRoot && !rootRejected ? 'ALAYA_DATA_DIR' : 'account-home', 1);
+  if (persistentRoot) {
+    add(path.join(persistentRoot.dir, 'alaya.db'), persistentRoot.source, 1);
   }
 
   if (hbuilds) {
@@ -160,7 +225,16 @@ function main() {
   }
 
   const home = os.homedir();
-  const found = candidates({ cwd, hbuilds, env: process.env, home });
+  const configuredDb = String(process.env.DATABASE_PATH || '').trim();
+  const configuredDbPath = configuredDb ? path.resolve(cwd, configuredDb) : null;
+  const configuredDbIsExternal = Boolean(configuredDbPath && !isDeploymentPath(configuredDbPath, hbuilds));
+  // db-path.ts returns a genuinely external DATABASE_PATH before it probes
+  // ALAYA_DATA_DIR or account home; mirror that precedence without creating an
+  // unused persistent directory as a side effect.
+  const persistentRoot = configuredDbIsExternal
+    ? null
+    : resolvePersistentRoot({ cwd, hbuilds, env: process.env, home });
+  const found = candidates({ cwd, hbuilds, env: process.env, persistentRoot });
   const source = found[0];
   if (!source) {
     const priorDeploy = deploymentHistoryExists(hbuilds);
@@ -176,12 +250,13 @@ function main() {
     return;
   }
 
-  const explicitRoot = String(process.env.ALAYA_DATA_DIR || '').trim();
-  const configuredRoot = explicitRoot ? path.resolve(cwd, explicitRoot) : path.join(home, ROOT_DIR);
-  const rootRejected = isInside(configuredRoot, cwd) || isInside(configuredRoot, hbuilds);
-  const backupRoot = rootRejected ? path.join(home, ROOT_DIR) : configuredRoot;
-  if (isInside(backupRoot, cwd) || isInside(backupRoot, hbuilds)) {
-    throw new Error('no verified snapshot directory exists outside the Hostinger deployment tree');
+  // Prefer the same writable persistent root that db-path.ts resolves.
+  // If DATABASE_PATH is an explicit external file and no ALAYA_DATA_DIR root
+  // was writable, its parent is the only safe same-volume recovery location.
+  const backupRoot = persistentRoot?.dir ??
+    (source.source === 'DATABASE_PATH' ? path.dirname(source.file) : null);
+  if (!backupRoot || isInsideResolved(backupRoot, cwd) || isDeploymentPath(backupRoot, hbuilds)) {
+    throw new Error('no writable snapshot directory exists outside the Hostinger deployment tree');
   }
 
   const targetDir = path.join(backupRoot, SUBS);
@@ -196,7 +271,53 @@ function main() {
     assertHealthy(sourceDb, 'source');
     const before = inventory(sourceDb);
     if (!before.tables.includes('products')) {
-      throw new Error('source database has no products table; refusing an unverified snapshot');
+      // Do not silently back up an older deployment candidate: the selected
+      // source follows the exact active-path precedence used by db-path.ts.
+      // Inspect other candidates read-only only to explain the mismatch.
+      const alternatives = [];
+      for (const [index, candidate] of found.slice(1, 6).entries()) {
+        let candidateDb;
+        const candidateMeta = {
+          candidateNumber: index + 2,
+          source: candidate.source,
+          modifiedAt: Number.isFinite(candidate.mtime) ? new Date(candidate.mtime).toISOString() : null,
+        };
+        try {
+          candidateDb = new Database(candidate.file, { readonly: true, fileMustExist: true });
+          const tables = candidateDb
+            .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
+            .all()
+            .map((row) => row.name);
+          const hasProductsTable = tables.includes('products');
+          const productsCount = hasProductsTable
+            ? Number(candidateDb.prepare('SELECT COUNT(*) AS n FROM products').get()?.n ?? 0)
+            : null;
+          alternatives.push({
+            ...candidateMeta,
+            readable: true,
+            hasProductsTable,
+            productsCount,
+            tableCount: tables.length,
+          });
+        } catch {
+          alternatives.push({ ...candidateMeta, readable: false });
+        } finally {
+          try { candidateDb?.close(); } catch { /* already closed */ }
+        }
+      }
+      emit({
+        ok: false,
+        stage: 'source-validation',
+        source: source.source,
+        sourceHasProductsTable: false,
+        sourceTables: before.tables.slice(0, 40),
+        alternatives,
+        additionalCandidatesNotInspected: Math.max(0, found.length - 6),
+        error: 'the active database candidate has no products table; refusing an unverified snapshot',
+        hint: 'Correct DATABASE_PATH or ALAYA_DATA_DIR so the application and pre-deploy backup resolve the same ALAYA catalogue database. Alternate deployment copies are diagnostic evidence only and are not substituted automatically.',
+      });
+      process.exitCode = 1;
+      return;
     }
 
     sourceDb.pragma('busy_timeout = 5000');

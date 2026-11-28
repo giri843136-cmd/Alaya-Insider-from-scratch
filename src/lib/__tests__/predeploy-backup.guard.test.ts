@@ -68,6 +68,111 @@ describe('predeploy backup', () => {
   });
 
 
+  it('rejects an ALAYA_DATA_DIR symlink into hbuilds and follows the account-home fallback', () => {
+    const { nodejs, home, root } = site(false);
+    const source = path.join(nodejs, 'data', 'alaya.db');
+    const db = new Database(source);
+    db.exec('CREATE TABLE products (id TEXT PRIMARY KEY, slug TEXT); CREATE TABLE categories (id TEXT); CREATE TABLE brands (id TEXT)');
+    db.prepare('INSERT INTO products VALUES (?,?)').run('1', 'deployment-database');
+    db.close();
+
+    const symlinkRoot = path.join(root, 'persistent-link');
+    fs.symlinkSync(path.join(nodejs, 'data'), symlinkRoot, 'dir');
+
+    const out = run(nodejs, home, { ALAYA_DATA_DIR: symlinkRoot });
+    expect(out.status).toBe(0);
+    const line = JSON.parse(out.stdout.split('[predeploy-backup] ')[1]);
+    expect(line.ok).toBe(true);
+    expect(line.source).toBe('hbuilds-current');
+    expect(line.counts.products).toBe(1);
+    expect(line.target).toContain(path.join(home, 'alaya-data', 'predeploy'));
+    expect(fs.existsSync(source)).toBe(true);
+  });
+
+  it('honors an explicit external DATABASE_PATH without creating an unused account-home root', () => {
+    const { nodejs, home, root } = site(false);
+    const external = path.join(root, 'external-store');
+    fs.mkdirSync(external, { recursive: true });
+    const source = path.join(external, 'alaya.db');
+    const db = new Database(source);
+    db.exec('CREATE TABLE products (id TEXT PRIMARY KEY, slug TEXT); CREATE TABLE categories (id TEXT); CREATE TABLE brands (id TEXT)');
+    db.prepare('INSERT INTO products VALUES (?,?)').run('1', 'explicit-database-path');
+    db.close();
+
+    const out = run(nodejs, home, { DATABASE_PATH: source });
+    expect(out.status).toBe(0);
+    const line = JSON.parse(out.stdout.split('[predeploy-backup] ')[1]);
+    expect(line.ok).toBe(true);
+    expect(line.source).toBe('DATABASE_PATH');
+    expect(line.counts.products).toBe(1);
+    expect(fs.existsSync(path.join(home, 'alaya-data'))).toBe(false);
+    expect(fs.existsSync(source)).toBe(true);
+  });
+
+  it('uses the same writable persistent-root fallback as the application', () => {
+    const { nodejs, home } = site(false);
+    const badRoot = path.join(home, 'not-a-directory');
+    fs.writeFileSync(badRoot, 'not a directory');
+
+    // An invalid explicit root is ignored by both runtime and backup resolver.
+    // The account-home root is therefore the authoritative persistent store.
+    const persistent = path.join(home, 'alaya-data');
+    fs.mkdirSync(persistent, { recursive: true });
+    const source = path.join(persistent, 'alaya.db');
+    const db = new Database(source);
+    db.exec('CREATE TABLE products (id TEXT PRIMARY KEY, slug TEXT); CREATE TABLE categories (id TEXT); CREATE TABLE brands (id TEXT)');
+    db.prepare('INSERT INTO products VALUES (?,?)').run('1', 'account-home-catalogue');
+    db.close();
+
+    const out = run(nodejs, home, { ALAYA_DATA_DIR: badRoot });
+    expect(out.status).toBe(0);
+    const line = JSON.parse(out.stdout.split('[predeploy-backup] ')[1]);
+    expect(line.ok).toBe(true);
+    expect(line.source).toBe('account-home');
+    expect(line.counts.products).toBe(1);
+    expect(fs.existsSync(source)).toBe(true);
+  });
+
+  it('reports an invalid active candidate and possible older catalogue without silently switching sources', () => {
+    const { nodejs, home } = site(false);
+
+    // The active account-home path exists but is not an ALAYA database.
+    const persistent = path.join(home, 'alaya-data');
+    fs.mkdirSync(persistent, { recursive: true });
+    const invalid = new Database(path.join(persistent, 'alaya.db'));
+    invalid.exec('CREATE TABLE unrelated_settings (key TEXT PRIMARY KEY, value TEXT)');
+    invalid.close();
+
+    // An older deployment copy looks like ALAYA, but must not be snapshotted
+    // automatically while the active location is unresolved.
+    const older = new Database(path.join(nodejs, 'data', 'alaya.db'));
+    older.exec('CREATE TABLE products (id TEXT PRIMARY KEY, slug TEXT); CREATE TABLE categories (id TEXT); CREATE TABLE brands (id TEXT)');
+    older.prepare('INSERT INTO products VALUES (?,?)').run('1', 'older-catalogue-copy');
+    older.close();
+
+    const out = run(nodejs, home);
+    expect(out.status).toBe(1);
+    const line = JSON.parse(out.stdout.split('[predeploy-backup] ')[1]);
+    expect(line.stage).toBe('source-validation');
+    expect(line.source).toBe('account-home');
+    expect(line.sourceHasProductsTable).toBe(false);
+    expect(line.sourceTables).toContain('unrelated_settings');
+    expect(line.alternatives).toContainEqual(expect.objectContaining({
+      candidateNumber: 2,
+      source: 'hbuilds-current',
+      readable: true,
+      hasProductsTable: true,
+      productsCount: 1,
+      tableCount: 3,
+    }));
+    expect(line.alternatives[0].modifiedAt).toEqual(expect.any(String));
+    expect(line.alternatives[0]).not.toHaveProperty('file');
+    expect(line.hint).toMatch(/not substituted automatically/);
+    expect(fs.existsSync(path.join(persistent, 'alaya.db'))).toBe(true);
+    expect(fs.existsSync(path.join(nodejs, 'data', 'alaya.db'))).toBe(true);
+    expect(fs.readdirSync(path.join(persistent, 'predeploy'))).toEqual([]);
+  });
+
   it('finds the account-home persistent database even when no database exists inside hbuilds', () => {
     const { nodejs, home } = site(false);
     const persistent = path.join(home, 'alaya-data');
