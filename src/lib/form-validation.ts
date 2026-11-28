@@ -171,11 +171,11 @@ export function validateContactSubmissionId(raw: unknown): ValidationResult<stri
   if (typeof raw !== 'string') {
     return { ok: false, status: 400, error: 'A valid message ID is required' };
   }
-  const id = raw.trim();
-  const hasControl = Array.from(id).some((character) => {
+  const hasControl = Array.from(raw).some((character) => {
     const code = character.charCodeAt(0);
     return code <= 0x1f || code === 0x7f;
   });
+  const id = raw.trim();
   if (!id || id.length > 128 || hasControl) {
     return { ok: false, status: 400, error: 'A valid message ID is required' };
   }
