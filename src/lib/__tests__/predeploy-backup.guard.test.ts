@@ -68,6 +68,26 @@ describe('predeploy backup', () => {
   });
 
 
+  it('honors an explicit external DATABASE_PATH without creating an unused account-home root', () => {
+    const { nodejs, home, root } = site(false);
+    const external = path.join(root, 'external-store');
+    fs.mkdirSync(external, { recursive: true });
+    const source = path.join(external, 'alaya.db');
+    const db = new Database(source);
+    db.exec('CREATE TABLE products (id TEXT PRIMARY KEY, slug TEXT); CREATE TABLE categories (id TEXT); CREATE TABLE brands (id TEXT)');
+    db.prepare('INSERT INTO products VALUES (?,?)').run('1', 'explicit-database-path');
+    db.close();
+
+    const out = run(nodejs, home, { DATABASE_PATH: source });
+    expect(out.status).toBe(0);
+    const line = JSON.parse(out.stdout.split('[predeploy-backup] ')[1]);
+    expect(line.ok).toBe(true);
+    expect(line.source).toBe('DATABASE_PATH');
+    expect(line.counts.products).toBe(1);
+    expect(fs.existsSync(path.join(home, 'alaya-data'))).toBe(false);
+    expect(fs.existsSync(source)).toBe(true);
+  });
+
   it('uses the same writable persistent-root fallback as the application', () => {
     const { nodejs, home } = site(false);
     const badRoot = path.join(home, 'not-a-directory');
