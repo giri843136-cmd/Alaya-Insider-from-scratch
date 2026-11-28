@@ -1,35 +1,20 @@
 #!/usr/bin/env node
 /**
- * PRE-DEPLOY BACKUP — protection that happens during the deployment, before the
- * new build can touch anything.
+ * PRE-DEPLOY BACKUP — verify and snapshot the database that the running
+ * application actually uses, before Hostinger publishes a replacement.
  *
- * WHY THIS EXISTS
- * ---------------
- * The owner's rule: "Do not deploy until the existing production data has a
- * verified recovery path." Nobody can create that path beforehand — the only
- * copy of the database lives on the host, inside the deployment that is about to
- * be replaced. But a deploy is not instantaneous: the platform unpacks the new
- * release, runs `npm install`, then `npm run build`, and only afterwards switches
- * `current` and restarts. During that window the OLD application is still
- * running and its database is still in `hbuilds/current/nodejs/data/alaya.db`.
+ * The database may live in DATABASE_PATH, ALAYA_DATA_DIR/alaya.db, the
+ * default account-home alaya-data/alaya.db, or an older Hostinger build.
+ * Searching only hbuilds/current/nodejs misses the account-home store used by
+ * persist-root.ts — the exact omission surfaced in the 2026-11-28 deploy log.
  *
- * So this runs as `prebuild` — automatically, no human step — and takes a
- * CONSISTENT copy (SQLite `VACUUM INTO`, committed WAL included, uncommitted
- * excluded) into the persistent root, verifying `integrity_check` and the table
- * counts before it says it succeeded.
- *
- * GUARANTEES
- *   • Never writes to, moves or deletes the source database.
- *   • Never fails a build: every error is reported and swallowed (exit 0),
- *     because a failed backup must not become a failed deployment that leaves
- *     the site on an old build with no explanation.
- *   • No-op on a machine that is not a Hostinger deployment (dev, CI, tests).
- *   • Prints one JSON line, so the build log is the evidence.
- *
- * WHAT IT CANNOT DO
- *   The copy lands on the same host. That is a local recovery path, not an
- *   off-site backup; the off-site copy still requires Supabase credentials at
- *   runtime.
+ * Safety contract:
+ *   - never modify, move, or delete the source database;
+ *   - make a consistent SQLite VACUUM INTO copy;
+ *   - verify source and copy integrity, foreign keys, and every table count;
+ *   - keep the copy outside the hbuilds tree;
+ *   - on a previously deployed Hostinger app, fail the build when no database
+ *     or verified snapshot can be found. Never publish over an unknown store.
  */
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
@@ -37,9 +22,9 @@ import os from 'node:os';
 import path from 'node:path';
 
 const require = createRequire(import.meta.url);
-
 const ROOT_DIR = 'alaya-data';
 const SUBS = 'predeploy';
+const MAX_SCAN_DEPTH = 6;
 
 function emit(obj) {
   console.log(`[predeploy-backup] ${JSON.stringify(obj)}`);
@@ -52,26 +37,123 @@ function hbuildsRootOf(cwd) {
   return cwd.slice(0, at + marker.length - 1);
 }
 
-function candidates(hbuilds) {
+function isInside(candidate, parent) {
+  const relative = path.relative(path.resolve(parent), path.resolve(candidate));
+  return relative === '' || (relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative));
+}
+
+function deploymentHistoryExists(hbuilds) {
+  if (!hbuilds) return false;
+  if (fs.existsSync(path.join(hbuilds, 'last-source'))) return true;
+  try {
+    return fs.readdirSync(path.join(hbuilds, 'versions')).some((entry) => entry !== 'current');
+  } catch {
+    return fs.existsSync(path.join(hbuilds, 'current'));
+  }
+}
+
+/**
+ * Resolve likely active storage first, then look through previous Hostinger
+ * builds. DATABASE_PATH wins when it points outside hbuilds (the same precedence
+ * as db-path.ts). An in-deployment DATABASE_PATH is deliberately ignored:
+ * db-path.ts redirects it to ALAYA_DATA_DIR or the account-home root.
+ */
+function candidates({ cwd, hbuilds, env, home }) {
   const out = [];
-  const add = (file) => {
+  const seen = new Set();
+
+  const add = (file, source, priority) => {
     try {
-      const st = fs.statSync(file);
-      if (st.isFile() && st.size > 0) out.push({ file, mtime: st.mtimeMs });
+      const absolute = path.resolve(file);
+      if (hbuilds && isInside(absolute, hbuilds)) {
+        // This is a deployment-owned location, not a persistent snapshot target.
+        // It is still a valid SOURCE candidate for adoption/back-up, so only
+        // reject it for external candidates at the call site.
+      }
+      const real = fs.realpathSync(absolute);
+      const stat = fs.statSync(real);
+      if (!stat.isFile() || stat.size <= 0 || seen.has(real)) return;
+      seen.add(real);
+      out.push({ file: real, source, priority, mtime: stat.mtimeMs });
     } catch {
-      /* absent */
+      /* absent or inaccessible */
     }
   };
-  // The live build FIRST: during `prebuild` the switch has not happened yet.
-  add(path.join(hbuilds, 'current', 'nodejs', 'data', 'alaya.db'));
-  try {
-    for (const entry of fs.readdirSync(path.join(hbuilds, 'versions'))) {
-      add(path.join(hbuilds, 'versions', entry, 'nodejs', 'data', 'alaya.db'));
+
+  const envDb = String(env.DATABASE_PATH || '').trim();
+  if (envDb) {
+    const resolved = path.resolve(cwd, envDb);
+    if (!hbuilds || !isInside(resolved, hbuilds)) {
+      add(resolved, 'DATABASE_PATH', 0);
     }
-  } catch {
-    /* no versions dir */
   }
-  return out.sort((a, b) => b.mtime - a.mtime);
+
+  const explicitRoot = String(env.ALAYA_DATA_DIR || '').trim();
+  const configuredRoot = explicitRoot ? path.resolve(cwd, explicitRoot) : path.join(home, ROOT_DIR);
+  const rootRejected = isInside(configuredRoot, cwd) || (hbuilds && isInside(configuredRoot, hbuilds));
+  const persistentRoot = rootRejected && explicitRoot ? path.join(home, ROOT_DIR) : configuredRoot;
+  if (!isInside(persistentRoot, cwd) && (!hbuilds || !isInside(persistentRoot, hbuilds))) {
+    add(path.join(persistentRoot, 'alaya.db'), explicitRoot && !rootRejected ? 'ALAYA_DATA_DIR' : 'account-home', 1);
+  }
+
+  if (hbuilds) {
+    add(path.join(hbuilds, 'current', 'nodejs', 'data', 'alaya.db'), 'hbuilds-current', 2);
+    try {
+      const versions = fs.readdirSync(path.join(hbuilds, 'versions'));
+      for (const entry of versions) {
+        add(path.join(hbuilds, 'versions', entry, 'nodejs', 'data', 'alaya.db'), 'hbuilds-version', 3);
+      }
+    } catch {
+      /* no versions directory */
+    }
+
+    // Hostinger has used more than one release layout. A bounded scan finds a
+    // data/alaya.db under hbuilds without descending into dependencies or build
+    // caches. This is a recovery fallback, after configured persistent paths.
+    const walk = (dir, depth) => {
+      if (depth > MAX_SCAN_DEPTH) return;
+      let entries;
+      try {
+        entries = fs.readdirSync(dir, { withFileTypes: true });
+      } catch {
+        return;
+      }
+      for (const entry of entries) {
+        if (entry.name === 'node_modules' || entry.name === '.git' || entry.name === '.next' || entry.name === 'cache') continue;
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          walk(full, depth + 1);
+        } else if (entry.isFile() && entry.name === 'alaya.db' && path.basename(dir) === 'data') {
+          add(full, 'hbuilds-scan', 4);
+        }
+      }
+    };
+    walk(hbuilds, 0);
+  }
+
+  return out.sort((a, b) => a.priority - b.priority || b.mtime - a.mtime);
+}
+
+function inventory(db) {
+  const tables = db
+    .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
+    .all()
+    .map((row) => row.name);
+  const counts = {};
+  for (const table of tables) {
+    counts[table] = db.prepare(`SELECT COUNT(*) AS n FROM "${table.replace(/"/g, '""')}"`).get().n;
+  }
+  return { tables, counts };
+}
+
+function assertHealthy(db, label) {
+  const integrity = String(db.pragma('integrity_check', { simple: true }));
+  if (integrity !== 'ok') throw new Error(`${label} integrity_check: ${integrity}`);
+  const foreignKeys = db.pragma('foreign_key_check');
+  if (Array.isArray(foreignKeys) && foreignKeys.length) {
+    throw new Error(`${label} foreign_key_check: ${foreignKeys.length} violation(s)`);
+  }
+  return { integrity, foreignKeys: 'ok' };
 }
 
 function main() {
@@ -82,60 +164,96 @@ function main() {
     return;
   }
 
-  const source = candidates(hbuilds)[0];
+  const home = os.homedir();
+  const found = candidates({ cwd, hbuilds, env: process.env, home });
+  const source = found[0];
   if (!source) {
-    emit({ skipped: true, reason: 'no existing database found under hbuilds' });
+    const priorDeploy = deploymentHistoryExists(hbuilds);
+    emit({
+      ok: !priorDeploy,
+      skipped: !priorDeploy,
+      reason: priorDeploy
+        ? 'previous Hostinger deployments exist but no database was found in configured persistent storage or the deployment history; refusing to publish'
+        : 'no existing database found on a first deployment',
+      candidatesChecked: found.length,
+    });
+    if (priorDeploy) process.exitCode = 1;
     return;
   }
 
-  const root = path.join(os.homedir(), ROOT_DIR);
-  fs.mkdirSync(path.join(root, SUBS), { recursive: true });
-  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
-  const target = path.join(root, SUBS, `predeploy-${stamp}.db`);
-
-  const Database = require('better-sqlite3');
-  const src = new Database(source.file, { readonly: true, fileMustExist: true });
-  try {
-    src.pragma('busy_timeout = 5000');
-    src.exec(`VACUUM INTO '${target.replace(/'/g, "''")}'`);
-  } finally {
-    src.close();
+  const explicitRoot = String(process.env.ALAYA_DATA_DIR || '').trim();
+  const configuredRoot = explicitRoot ? path.resolve(cwd, explicitRoot) : path.join(home, ROOT_DIR);
+  const rootRejected = isInside(configuredRoot, cwd) || isInside(configuredRoot, hbuilds);
+  const backupRoot = rootRejected ? path.join(home, ROOT_DIR) : configuredRoot;
+  if (isInside(backupRoot, cwd) || isInside(backupRoot, hbuilds)) {
+    throw new Error('no verified snapshot directory exists outside the Hostinger deployment tree');
   }
 
-  const copy = new Database(target, { readonly: true, fileMustExist: true });
+  const targetDir = path.join(backupRoot, SUBS);
+  fs.mkdirSync(targetDir, { recursive: true });
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
+  const target = path.join(targetDir, `predeploy-${stamp}-${process.pid}.db`);
+  const Database = require('better-sqlite3');
+
+  let sourceDb;
   try {
-    const integrity = String(copy.pragma('integrity_check', { simple: true }));
-    if (integrity !== 'ok') throw new Error(`integrity_check: ${integrity}`);
-    const fk = copy.pragma('foreign_key_check');
-    if (Array.isArray(fk) && fk.length) throw new Error(`foreign_key_check: ${fk.length} violation(s)`);
-    const count = (t) => {
-      try {
-        return copy.prepare(`SELECT COUNT(*) AS n FROM "${t}"`).get().n;
-      } catch {
-        return null;
+    sourceDb = new Database(source.file, { readonly: true, fileMustExist: true });
+    const sourceHealth = assertHealthy(sourceDb, 'source');
+    const before = inventory(sourceDb);
+    if (!before.tables.includes('products')) {
+      throw new Error('source database has no products table; refusing an unverified snapshot');
+    }
+
+    sourceDb.pragma('busy_timeout = 5000');
+    sourceDb.exec(`VACUUM INTO '${target.replace(/'/g, "''")}'`);
+    sourceDb.close();
+    sourceDb = null;
+
+    const copy = new Database(target, { readonly: true, fileMustExist: true });
+    try {
+      const copyHealth = assertHealthy(copy, 'snapshot');
+      const after = inventory(copy);
+      const differences = before.tables
+        .filter((table) => after.counts[table] !== before.counts[table])
+        .map((table) => `${table}: ${before.counts[table]} → ${after.counts[table] ?? 'missing'}`);
+      if (after.tables.length !== before.tables.length) {
+        differences.push(`table count: ${before.tables.length} → ${after.tables.length}`);
       }
-    };
-    const bytes = fs.statSync(target).size;
-    emit({
-      ok: true,
-      source: path.relative(hbuilds, source.file),
-      target,
-      bytes,
-      integrity,
-      foreignKeys: 'ok',
-      counts: { products: count('products'), categories: count('categories'), brands: count('brands') },
-      note: 'local recovery copy; the source database was not modified',
-    });
+      if (differences.length) throw new Error(`snapshot row counts differ: ${differences.join(', ')}`);
+      const bytes = fs.statSync(target).size;
+      emit({
+        ok: true,
+        source: source.source,
+        sourceFile: path.relative(hbuilds, source.file).startsWith('..') ? 'external-persistent-database' : path.relative(hbuilds, source.file),
+        target,
+        bytes,
+        integrity: copyHealth.integrity,
+        foreignKeys: copyHealth.foreignKeys,
+        tableCount: after.tables.length,
+        counts: {
+          products: after.counts.products,
+          categories: after.counts.categories,
+          brands: after.counts.brands,
+        },
+        verifiedTableCounts: true,
+        note: 'consistent local recovery copy; source database was not modified',
+      });
+    } finally {
+      copy.close();
+    }
+  } catch (error) {
+    try { fs.unlinkSync(target); } catch { /* remove only an incomplete copy created by this run */ }
+    throw error;
   } finally {
-    copy.close();
+    try { sourceDb?.close(); } catch { /* already closed */ }
   }
 }
 
 try {
   main();
 } catch (err) {
-  // Never break the build. The reason is logged, and the deploy proceeds to the
-  // fail-closed adoption path, which still refuses to start a fresh catalogue.
   emit({ ok: false, error: err instanceof Error ? err.message : String(err) });
+  // A Hostinger build must not publish when the live database cannot be
+  // snapshotted and verified. The previous version remains the serving build.
+  process.exitCode = 1;
 }
-process.exitCode = 0;
