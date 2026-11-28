@@ -189,6 +189,33 @@ function candidates({ cwd, hbuilds, env, persistentRoot }) {
       }
     };
     walk(hbuilds, 0);
+
+    // A prior Hostinger app version may have stored the catalogue under the
+    // domain root (for example public_html/data/alaya.db) rather than in the
+    // hbuilds release tree. Inspect only this domain's non-deployment area.
+    // This is diagnostic evidence only: it is never promoted over the active
+    // persistent root without an explicit operator path change.
+    const domainRoot = path.dirname(hbuilds);
+    const skippedDirs = new Set(['node_modules', '.git', '.next', '.cache', 'cache', 'tmp', 'temp', 'logs', 'uploads']);
+    const walkDomain = (dir, depth) => {
+      if (depth > MAX_SCAN_DEPTH || isDeploymentPath(dir, hbuilds)) return;
+      let entries;
+      try {
+        entries = fs.readdirSync(dir, { withFileTypes: true });
+      } catch {
+        return;
+      }
+      for (const entry of entries) {
+        if (skippedDirs.has(entry.name)) continue;
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          walkDomain(full, depth + 1);
+        } else if (entry.isFile() && entry.name === 'alaya.db' && path.basename(dir) === 'data') {
+          add(full, 'domain-storage', 5);
+        }
+      }
+    };
+    walkDomain(domainRoot, 0);
   }
 
   return out.sort((a, b) => a.priority - b.priority || b.mtime - a.mtime);
