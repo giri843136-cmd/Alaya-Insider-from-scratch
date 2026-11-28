@@ -4,7 +4,7 @@
  * npm runs `prebuild` before `npm run build`, so on the host this script runs
  * while the OLD build is still serving and its database is still on disk. These
  * tests pin: a consistent copy is made and verified, the source is untouched,
- * the script never fails a build, and it is a no-op off a deployment host.
+ * the script blocks deployment when a required backup cannot be verified, and it is a no-op off a deployment host.
  */
 import { spawnSync } from 'child_process';
 import fs from 'fs';
@@ -48,7 +48,7 @@ describe('predeploy backup', () => {
     expect(line.integrity).toBe('ok');
     expect(line.counts.products).toBe(1);
     const file = fs.readdirSync(path.join(home, 'alaya-data', 'predeploy'))[0];
-    expect(file).toMatch(/^predeploy-\d{8}T\d{6}Z\.db$/);
+    expect(file).toMatch(/^predeploy-\d{8}T\d{6}Z-\d+\.db$/);
 
     // The copy is a real database with the genuine product…
     const copy = new Database(path.join(home, 'alaya-data', 'predeploy', file), { readonly: true });
