@@ -166,6 +166,8 @@ describe('predeploy backup', () => {
       tableCount: 3,
     }));
     expect(line.alternatives[0].modifiedAt).toEqual(expect.any(String));
+    expect(line.alternatives[0].candidateLocation).toMatch(/^(?:current|versions\/[^/]+)\/nodejs\/data\/alaya\.db$/);
+    expect(line.alternatives[0].candidateLocation).not.toMatch(/^\\//);
     expect(line.alternatives[0]).not.toHaveProperty('file');
     expect(line.hint).toMatch(/not substituted automatically/);
     expect(fs.existsSync(path.join(persistent, 'alaya.db'))).toBe(true);
