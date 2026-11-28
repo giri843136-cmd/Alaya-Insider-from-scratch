@@ -38,26 +38,45 @@ export async function POST(req: NextRequest) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) {
     return NextResponse.json({ error: 'Request body must be a JSON object of user fields' }, { status: 400 });
   }
+  const email = typeof data.email === 'string' ? data.email.trim().toLowerCase() : '';
+  const username = typeof data.username === 'string' ? data.username.trim() : '';
+  const password = typeof data.password === 'string' ? data.password : '';
+  const firstName = typeof data.first_name === 'string' ? data.first_name.trim() : '';
+  const lastName = typeof data.last_name === 'string' ? data.last_name.trim() : '';
   const missing: string[] = [];
-  if (!data.email || !String(data.email).trim()) missing.push('email');
-  if (!data.username || !String(data.username).trim()) missing.push('username');
+  if (!email) missing.push('email');
+  if (!username) missing.push('username');
+  if (!password) missing.push('password');
   if (missing.length > 0) {
     return NextResponse.json(
-      { error: `User ${missing.join(' and ')} ${missing.length === 1 ? 'is' : 'are'} required`, field_errors: Object.fromEntries(missing.map(m => [m, `${m} is required`])) },
+      { error: `User ${missing.join(', ')} ${missing.length === 1 ? 'is' : 'are'} required`, field_errors: Object.fromEntries(missing.map(m => [m, `${m} is required`])) },
       { status: 400 },
     );
+  }
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return NextResponse.json({ error: 'Enter a valid email address (maximum 254 characters).' }, { status: 400 });
+  }
+  if (!/^[A-Za-z0-9._-]{3,32}$/.test(username)) {
+    return NextResponse.json({ error: 'Username must be 3–32 characters using letters, numbers, dots, underscores or hyphens.' }, { status: 400 });
+  }
+  if (password.length < 12 || Buffer.byteLength(password, 'utf8') > 72) {
+    return NextResponse.json({ error: 'Password must be at least 12 characters and no more than 72 UTF-8 bytes.' }, { status: 400 });
+  }
+  if (firstName.length > 80 || lastName.length > 80) {
+    return NextResponse.json({ error: 'First and last names must be 80 characters or fewer.' }, { status: 400 });
   }
 
   const db = getDb();
 
-  const existing = db.prepare('SELECT id FROM users WHERE email = ? OR username = ?').get(data.email, data.username);
+  const existing = db.prepare('SELECT id FROM users WHERE LOWER(email) = ? OR username = ?').get(email, username);
   if (existing) return NextResponse.json({ error: 'Email or username already exists' }, { status: 400 });
 
-  const role = db.prepare('SELECT id FROM roles WHERE name = ?').get(data.role || 'editor') as any;
+  const roleName = typeof data.role === 'string' ? data.role : 'editor';
+  const role = db.prepare('SELECT id FROM roles WHERE name = ?').get(roleName) as any;
   if (!role) return NextResponse.json({ error: 'Invalid role' }, { status: 400 });
 
   db.prepare('INSERT INTO users (id, email, username, password_hash, first_name, last_name, role_id) VALUES (?, ?, ?, ?, ?, ?, ?)')
-    .run(uuid(), data.email, data.username, hashPassword(data.password || 'changeme123'), data.first_name || '', data.last_name || '', role.id);
+    .run(uuid(), email, username, hashPassword(password), firstName, lastName, role.id);
 
   return NextResponse.json({ success: true }, { status: 201 });
 }
