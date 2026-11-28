@@ -46,6 +46,12 @@ describe('editorial HTML sanitization', () => {
     expect(clean).toBe('<p>safe</p>');
   });
 
+  it('preserves only approved product-marker link styling', () => {
+    const clean = sanitizeEditorialHtml('<a href="/product/muji" class="text-accent underline underline-offset-2 font-medium fixed inset-0" onclick="alert(1)">MUJI</a>');
+    expect(clean).toBe('<a href="/product/muji" class="text-accent underline underline-offset-2 font-medium">MUJI</a>');
+    expect(clean).not.toContain('fixed');
+  });
+
   it('closes malformed allowed markup without leaving an open element', () => {
     expect(sanitizeEditorialHtml('<p><strong>unfinished')).toBe('<p><strong>unfinished</strong></p>');
     expect(sanitizeEditorialHtml('<a href="https://example.com"><strong>one<a href="/two">two</a>'))
