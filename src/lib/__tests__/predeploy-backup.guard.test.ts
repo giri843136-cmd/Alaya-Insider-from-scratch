@@ -96,7 +96,7 @@ describe('predeploy backup', () => {
       source: 'hbuilds-current',
       readable: true,
       hasProductsTable: true,
-      productRows: 1,
+      tableCount: 3,
     }));
     expect(line.hint).toMatch(/not substituted automatically/);
     expect(fs.existsSync(path.join(persistent, 'alaya.db'))).toBe(true);
