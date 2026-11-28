@@ -127,7 +127,7 @@ function deploymentHistoryExists(hbuilds) {
  * as db-path.ts). An in-deployment DATABASE_PATH is deliberately ignored:
  * db-path.ts redirects it to ALAYA_DATA_DIR or the account-home root.
  */
-function candidates({ cwd, hbuilds, env, persistentRoot }) {
+function candidates({ cwd, hbuilds, env, persistentRoot, home }) {
   const out = [];
   const seen = new Set();
 
@@ -190,13 +190,21 @@ function candidates({ cwd, hbuilds, env, persistentRoot }) {
     };
     walk(hbuilds, 0);
 
+    // The repository's historical Hostinger runbook and backup script recorded
+    // the former app root as $HOME/alaya-insider, with its SQLite catalogue in
+    // data/alaya.db. This is outside hbuilds on the current layout and would be
+    // missed by release-only scans. Inspect it read-only as diagnostic evidence.
+    if (home) {
+      add(path.join(home, 'alaya-insider', 'data', 'alaya.db'), 'legacy-app-root', 5);
+    }
+
     // A prior Hostinger app version may have stored the catalogue under the
     // domain root (for example public_html/data/alaya.db) rather than in the
     // hbuilds release tree. Inspect only this domain's non-deployment area.
     // This is diagnostic evidence only: it is never promoted over the active
     // persistent root without an explicit operator path change.
     const domainRoot = path.dirname(hbuilds);
-    const skippedDirs = new Set(['node_modules', '.git', '.next', '.cache', 'cache', 'tmp', 'temp', 'logs', 'uploads']);
+    const skippedDirs = new Set(['node_modules', '.git', '.next', '.cache', 'cache', 'tmp', 'temp', 'logs', 'uploads', 'images', 'media', 'assets', 'static', 'backups']);
     const walkDomain = (dir, depth) => {
       if (depth > MAX_SCAN_DEPTH || isDeploymentPath(dir, hbuilds)) return;
       let entries;
@@ -211,7 +219,7 @@ function candidates({ cwd, hbuilds, env, persistentRoot }) {
         if (entry.isDirectory()) {
           walkDomain(full, depth + 1);
         } else if (entry.isFile() && entry.name === 'alaya.db' && path.basename(dir) === 'data') {
-          add(full, 'domain-storage', 5);
+          add(full, 'domain-storage', 6);
         }
       }
     };
@@ -261,7 +269,7 @@ function main() {
   const persistentRoot = configuredDbIsExternal
     ? null
     : resolvePersistentRoot({ cwd, hbuilds, env: process.env, home });
-  const found = candidates({ cwd, hbuilds, env: process.env, persistentRoot });
+  const found = candidates({ cwd, hbuilds, env: process.env, persistentRoot, home });
   const source = found[0];
   if (!source) {
     const priorDeploy = deploymentHistoryExists(hbuilds);
@@ -302,7 +310,7 @@ function main() {
       // source follows the exact active-path precedence used by db-path.ts.
       // Inspect other candidates read-only only to explain the mismatch.
       const alternatives = [];
-      for (const [index, candidate] of found.slice(1, 6).entries()) {
+      for (const [index, candidate] of found.slice(1, 11).entries()) {
         let candidateDb;
         const candidateMeta = {
           candidateNumber: index + 2,
@@ -339,7 +347,7 @@ function main() {
         sourceHasProductsTable: false,
         sourceTables: before.tables.slice(0, 40),
         alternatives,
-        additionalCandidatesNotInspected: Math.max(0, found.length - 6),
+        additionalCandidatesNotInspected: Math.max(0, found.length - 11),
         error: 'the active database candidate has no products table; refusing an unverified snapshot',
         hint: 'Correct DATABASE_PATH or ALAYA_DATA_DIR so the application and pre-deploy backup resolve the same ALAYA catalogue database. Alternate deployment copies are diagnostic evidence only and are not substituted automatically.',
       });
