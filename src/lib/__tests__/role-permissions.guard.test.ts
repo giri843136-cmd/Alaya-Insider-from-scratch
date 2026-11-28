@@ -32,6 +32,11 @@ describe('API role boundaries are enforced in route handlers', () => {
     ['src/app/api/admin/products/[id]/route.ts', 'GET', 'user.permissions.products_content'],
     ['src/app/api/admin/products/[id]/route.ts', 'PUT', 'user.permissions.products_content'],
     ['src/app/api/admin/products/[id]/route.ts', 'DELETE', 'user.permissions.products'],
+    ['src/app/api/products/apply-amazon-fixes/route.ts', 'POST', 'user.permissions.products'],
+    ['src/app/api/admin/import-budget/route.ts', 'GET', 'user.permissions.products'],
+    ['src/app/api/admin/import-budget/route.ts', 'POST', 'user.permissions.products'],
+    ['src/app/api/admin/import-budget/route.ts', 'DELETE', 'user.permissions.products'],
+    ['src/app/api/activity/route.ts', 'GET', 'user.permissions.analytics'],
     ['src/app/api/brands/[id]/route.ts', 'GET', 'user.permissions.products'],
     ['src/app/api/brands/[id]/route.ts', 'PUT', 'user.permissions.products'],
     ['src/app/api/brands/[id]/route.ts', 'DELETE', 'user.permissions.products'],
@@ -96,6 +101,14 @@ describe('API role boundaries are enforced in route handlers', () => {
     expect(geolite).toContain('return !!user && (user.permissions.all || user.permissions.settings);');
     expect(prices).toContain('headerSecret.trim() === secret');
     expect(geolite).toContain('headerSecret.trim() === secret');
+  });
+
+
+  it('does not return private product fields to unrelated authenticated roles', () => {
+    const source = read('src/app/api/products/[id]/route.ts');
+    expect(source).toContain('const canReadAdminProduct = !!user && (');
+    expect(source).toContain('user.permissions.all || user.permissions.products || user.permissions.products_content');
+    expect(source).toContain('if (canReadAdminProduct)');
   });
 
   it('content-only product editors cannot change commercial or structural fields', () => {
