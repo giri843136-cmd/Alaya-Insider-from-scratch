@@ -6,8 +6,10 @@ import { enrichProductsWithLivePrice } from '@/lib/amazon-price';
 import { resolveVisitorStore } from '@/lib/geo';
 import { publicProducts } from '@/lib/public-product';
 import { stripTitleClaims, stripExcerptClaims, hasArticleTestBasis, hasComparativeBasis, yearTitleIsRefreshed } from '@/lib/seo';
-import { rankByFuzzy, suggestQuery, foldWords } from '@/lib/fuzzy-match';
+import { rankByFuzzy, suggestQuery, foldWords, parseQuery } from '@/lib/fuzzy-match';
+import { FUZZY_POOL_LIMIT, candidatePredicate, needsPrefilter } from '@/lib/search-candidates';
 import { normalizeSearchInput } from '@/lib/search-input';
+import { expandSearchAliases } from '@/lib/search-aliases';
 import { rateLimit, getClientIP } from '@/lib/rate-limit';
 import { recordSearchLog } from '@/lib/search-logging';
 import { serviceUnavailable } from '@/lib/api-failure';
@@ -45,7 +47,9 @@ async function handleSearch(req: NextRequest) {
   // One normalization door (see src/lib/search-input.ts): trims the spaces a
   // phone keyboard or a paste adds, collapses runs, drops control characters
   // and caps the length. The visitor's spelling is never rewritten here.
-  const q = normalizeSearchInput(url.searchParams.get('q')).query;
+  // Shorthand the visitor typed ("b&o") is expanded to the words the catalogue
+  // actually holds, before the LIKE pass, so both search and suggest agree.
+  const q = expandSearchAliases(normalizeSearchInput(url.searchParams.get('q')).query);
   // JOB A (owner, 2026-11-20): the search-scope dropdown names a department
   // slug; the filter must cover that department's WHOLE subtree, so it walks
   // categories.parent_id recursively rather than matching one id.
@@ -104,14 +108,40 @@ async function handleSearch(req: NextRequest) {
   // working search (1 exact hit → also show 3 near ones) would dilute the
   // answer and make the UI's sentence untrue.
   if (rawProducts.length === 0 && foldWords(q).length > 0) {
-    const candidates = db.prepare(`
-      ${deptCte}
-      SELECT ${PRODUCT_COLUMNS}
-      FROM products p
-      LEFT JOIN brands b ON p.brand_id = b.id
-      WHERE p.status = 'published' AND p.deleted_at IS NULL${deptFilter}
-      LIMIT 500
-    `).all(...(dept ? [dept] : []));
+    /**
+     * SCALE FIX (2026-11-19 audit): this used to be `LIMIT 500` with no
+     * ordering — at 200k products an arbitrary slice, so a product past the
+     * first 500 rows could never be found by a typo. Now the pool is either the
+     * whole catalogue (when it is small enough to be) or a relevance-filtered
+     * slice; see src/lib/search-candidates.ts for the measurements.
+     */
+    const publishedRows = (db.prepare(
+      `SELECT COUNT(*) AS n FROM products WHERE status = 'published' AND deleted_at IS NULL`,
+    ).get() as { n: number }).n;
+    const poolQuery = (predicate: { sql: string; params: string[] } | null) =>
+      db.prepare(`
+        ${deptCte}
+        SELECT ${PRODUCT_COLUMNS}
+        FROM products p
+        LEFT JOIN brands b ON p.brand_id = b.id
+        WHERE p.status = 'published' AND p.deleted_at IS NULL${deptFilter}
+          ${predicate ? `AND ${predicate.sql}` : ''}
+        LIMIT ${FUZZY_POOL_LIMIT}
+      `).all(...(dept ? [dept] : []), ...(predicate ? predicate.params : []));
+
+    const words = parseQuery(q).content;
+    let candidates: unknown[] = [];
+    if (needsPrefilter(publishedRows)) {
+      // Attempt 0: prefix of each word. Attempt 1 (only if empty): head typos.
+      for (const attempt of [0, 1] as const) {
+        const predicate = candidatePredicate(words, attempt);
+        if (!predicate) break;
+        candidates = poolQuery(predicate);
+        if (candidates.length) break;
+      }
+    } else {
+      candidates = poolQuery(null);
+    }
 
     const searchable = (row: any) => `${row.name} ${row.brand_name || ''} ${row.tags || ''} ${row.short_description || ''}`;
     // Strict pass first: every meaningful word must land. Only if that finds

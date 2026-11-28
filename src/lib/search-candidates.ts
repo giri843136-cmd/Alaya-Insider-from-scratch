@@ -1,0 +1,84 @@
+/**
+ * WHICH ROWS THE TYPO-TOLERANT PASS IS ALLOWED TO SEE.
+ *
+ * MEASURED DEFECT (2026-11-19 deep search audit, 200,000 synthetic products):
+ * the fuzzy fallback loaded `LIMIT 500` published rows with NO ordering and
+ * ranked them in JavaScript. On a small catalogue that is fine — 500 is more
+ * rows than exist. At scale it is not: SQLite returned the first 500 by rowid,
+ * an arbitrary slice, and a product ranked at row 150,000 was invisible to the
+ * typo pass. Measured: `needle=false` — the query could not reach the product at
+ * all, while a full scan of 200,002 rows found it (90 ms) and a 3-character
+ * prefilter found it in 61 ms.
+ *
+ * So the pool is chosen by RELEVANCE instead of row order:
+ *
+ *   - a catalogue small enough that the cap covers it (≤ 1,000 published rows)
+ *     scans everything — exactly today's behaviour, and cheapest;
+ *   - a larger catalogue is filtered by a 3-character prefix of each meaningful
+ *     query word. A typo in the tail of a word ("creusett") still shares its
+ *     first three letters; a typo in the head is caught by the retry pass
+ *     instead (drop the first letter, swap the first two).
+ *
+ * The LIKE prefilter is a scan, but a cheap one on an indexed-by-nothing reader:
+ * measured 58–75 ms at 200k rows, against 90 ms for the full scan it replaces and
+ * the certainty of hiding real products for 1 ms. Cheap and wrong is still wrong.
+ */
+
+/** Most rows the JavaScript ranker will ever see in one request. */
+export const FUZZY_POOL_LIMIT = 500;
+
+/** At or below this many published rows, scan everything — the pool covers it. */
+export const SMALL_CATALOGUE_ROWS = 1_000;
+
+/** Columns a typo pass ranks on. Kept in one place so SQL and ranker agree. */
+export const FUZZY_COLUMNS = ['p.name', 'b.name', 'p.tags', 'p.short_description'] as const;
+
+const MIN_PREFIX = 3;
+
+/**
+ * Prefixes to try, in order. Attempt 0 is the cheap common case; attempt 1 is
+ * the retry used only when attempt 0 found nothing, for head typos and adjacent
+ * transpositions in the first three characters.
+ */
+export function prefixVariants(word: string): string[] {
+  const w = String(word || '').toLowerCase();
+  if (w.length < MIN_PREFIX) return [];
+  const primary = w.slice(0, MIN_PREFIX);
+  const tail = w.slice(1, MIN_PREFIX + 1);
+  const swapped = w.length >= 2 ? `${w[1]}${w[0]}${w.slice(2, MIN_PREFIX)}` : primary;
+  return [primary, tail, swapped];
+}
+
+/**
+ * The SQL predicate for one attempt, plus the parameters to bind with it.
+ * Returns null when no word is long enough to constrain anything.
+ */
+export function candidatePredicate(
+  words: string[],
+  attempt: 0 | 1,
+): { sql: string; params: string[] } | null {
+  const variants = words
+    .flatMap((word) => {
+      const all = prefixVariants(word);
+      if (!all.length) return [];
+      return attempt === 0 ? [all[0]] : all.slice(1).filter(Boolean);
+    })
+    .filter((value, index, list) => value && list.indexOf(value) === index);
+
+  if (!variants.length) return null;
+
+  const clauses: string[] = [];
+  const params: string[] = [];
+  for (const variant of variants) {
+    for (const column of FUZZY_COLUMNS) {
+      clauses.push(`${column} LIKE ?`);
+      params.push(`%${variant}%`);
+    }
+  }
+  return { sql: `(${clauses.join(' OR ')})`, params };
+}
+
+/** Does this catalogue need a prefilter, or does the pool already cover it? */
+export function needsPrefilter(publishedRows: number): boolean {
+  return Number.isFinite(publishedRows) ? publishedRows > SMALL_CATALOGUE_ROWS : true;
+}

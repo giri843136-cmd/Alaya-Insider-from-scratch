@@ -83,6 +83,25 @@ export function wordMatches(queryWord: string, candidateWord: string): boolean {
   // just because it is one deletion away — owner rule: never show a product
   // because it shares a character.
   if (queryWord.length < 4) return false;
+  /**
+   * A TYPO IS A SLIP, NOT A TRUNCATION.
+   *
+   * MEASURED DEFECT (2026-11-19 deep search audit): searching `levi's` also
+   * returned Le Creuset Stoneware Mug. The query word is "levi" (4 letters, so a
+   * 2-edit budget when the first letter agrees); the candidate word "Le" is two
+   * letters DELETED from it, which costs exactly 2 — so a two-letter brand
+   * fragment scored as a near-match for a four-letter one and dragged an
+   * unrelated brand into the results. The same hole let "ninja" reach "in",
+   * "aesop" reach "ae", and any four-letter word reach its first two letters.
+   *
+   * Two guards, both obvious to a shopper:
+   *   - a candidate must have at least 3 letters to be a typo of anything
+   *     (two-letter candidates still match exactly or by plural, above);
+   *   - a candidate may not lose more than a third of the query's letters —
+   *     beyond that it is a different word, not a misspelling.
+   */
+  if (candidateWord.length < 3) return false;
+  if (candidateWord.length * 3 < queryWord.length * 2) return false;
   const budget = matchBudget(queryWord, candidateWord);
   return boundedDamerauLevenshtein(queryWord, candidateWord, budget) <= budget;
 }
