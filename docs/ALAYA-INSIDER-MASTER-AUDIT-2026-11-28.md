@@ -8,6 +8,7 @@
 
 - Shared SQLite-backed rate-limit counters, visible across Node workers connected to the same persistent database. Bucket identifiers are SHA-256 digests; raw IPs and route keys are not stored in clear text.
 - Fail-closed behaviour for SQLite-backed rate-limited routes when the shared limiter cannot be reached.
+- Verify raster-image magic bytes on upload and again before serving; derive stored extensions from detected content, not the user-supplied filename. Reject active SVG uploads and sanitise the original filename stored as metadata.
 - Header-only cron authentication for Amazon-price and GeoLite2 jobs; query-string secrets are rejected to keep credentials out of URL logs.
 - Same-origin checks for cookie-authenticated POST, PUT, PATCH and DELETE requests, with Fetch Metadata as fallback when Origin is absent. Explicit Bearer API clients retain their non-cookie flow.
 - Stronger production CSP: `unsafe-eval` is development-only; `object-src 'none'` and `manifest-src 'self'` are added.
@@ -37,6 +38,8 @@
 10. Run keyboard-only, screen-reader, reduced-motion and contrast checks across public pages and admin.
 11. Verify legal consent and analytics loading with the owner's actual analytics configuration.
 12. Test backup recovery on a separate copy before any production restore.
+13. Verify that runtime media is stored outside Hostinger's replaceable deployment tree; the current upload directory is inside the app root, so uploaded images need a persistent media migration before redeploy-proof media storage can be certified.
+14. The admin's Hostinger cron configuration must move any `?secret=` credential for Amazon price or GeoLite2 jobs into the `x-cron-secret` header.
 
 ## Motion placement decisions
 
