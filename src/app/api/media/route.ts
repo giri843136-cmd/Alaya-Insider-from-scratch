@@ -3,7 +3,8 @@ import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
 import fs from 'fs';
-import path from 'path';
+import path from 'node:path';
+import { ensureMediaStorage } from '@/lib/media-storage';
 
 /**
  * Every place an uploaded file can be referenced by URL.
@@ -79,9 +80,38 @@ export async function DELETE(req: NextRequest) {
   const item = db.prepare('SELECT * FROM media WHERE id = ?').get(id) as any;
   if (!item) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
-  // Delete file
-  const filePath = path.resolve(process.cwd(), 'uploads/images', item.filename);
-  if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+  // Delete from the same persistent directory used by the upload route.
+  // A database filename is data, not a path: accept only a single leaf name
+  // and re-check symlink resolution before unlinking it.
+  const filename = String(item.filename || '');
+  if (!filename || path.basename(filename) !== filename || filename.includes('..') || filename.includes('/') || filename.includes('\\')) {
+    return NextResponse.json({ error: 'Invalid media filename.' }, { status: 400 });
+  }
+
+  let mediaDir: string;
+  try {
+    mediaDir = fs.realpathSync(ensureMediaStorage().dir);
+  } catch {
+    return NextResponse.json({ error: 'Persistent media storage is unavailable.' }, { status: 503 });
+  }
+
+  const filePath = path.join(mediaDir, filename);
+  if (fs.existsSync(filePath)) {
+    let realFile: string;
+    try {
+      realFile = fs.realpathSync(filePath);
+    } catch {
+      return NextResponse.json({ error: 'Media file could not be verified.' }, { status: 409 });
+    }
+    if (!realFile.startsWith(mediaDir + path.sep)) {
+      return NextResponse.json({ error: 'Media file is outside the media library.' }, { status: 409 });
+    }
+    try {
+      fs.unlinkSync(realFile);
+    } catch {
+      return NextResponse.json({ error: 'Media file could not be removed. The library record was kept.' }, { status: 500 });
+    }
+  }
 
   db.prepare('DELETE FROM media WHERE id = ?').run(id);
   return NextResponse.json({ success: true });
