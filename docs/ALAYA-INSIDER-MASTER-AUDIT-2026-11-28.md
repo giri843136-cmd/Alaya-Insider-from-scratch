@@ -36,21 +36,19 @@
 ## Required verification — not claimed complete by this source change
 
 1. Confirm Hostinger serves this exact commit and all Node workers share the same external database file.
-2. The GitHub Actions workflow runs currently conclude as failure while creating zero jobs/check-runs. Enable/repair the repository runner before treating lint, test, typecheck or build as verified.
+2. Repair/enable GitHub Actions: current workflow runs conclude as failure while creating zero jobs/check-runs. No lint, Jest, TypeScript or production-build result has been produced.
 3. Run the full authenticated/unauthenticated API matrix, including role and permission escalation attempts.
-3. Verify Hostinger overwrites `X-Forwarded-For` at the trusted edge. Without that, per-IP limits fall back to the untrusted bucket.
-4. Perform end-to-end upload tests on Hostinger for signatures, extension/MIME mismatch, SVG safe/unsafe cases, directory persistence and redeploy retention.
-5. Perform controlled XSS, SQL injection, CSRF, SSRF, path traversal and request-smuggling tests in a non-production environment.
-6. Verify every server-side fetch destination and redirect policy against private, loopback, link-local and metadata IP ranges.
-7. Measure Core Web Vitals on real mobile devices and a representative slow connection.
-8. Re-run the 200,000-product workload on Hostinger and benchmark 500,000 products before claiming that capacity. Existing evidence measures 200,000; it does not certify 500,000.
-9. Inspect route families for metadata, canonical URL, structured data, sitemap inclusion and crawlable HTML.
-10. Run keyboard-only, screen-reader, reduced-motion and contrast checks across public pages and admin.
-11. Verify legal consent and analytics loading with the owner's actual analytics configuration.
-12. Test backup recovery on a separate copy before any production restore.
-13. Confirm `/api/version` reports `mediaStorage.persistent: true` on Hostinger and verify existing media files were copied to the external folder. New uploads, public serving, admin deletion, image integrity checks and storage diagnostics now use the same path.
-14. The Hostinger cron configuration must move any `?secret=` credential for Amazon price or GeoLite2 jobs into the `x-cron-secret` header. Query-string authentication has been removed.
-15. Enable/repair GitHub Actions so the new CI workflow receives a runner and can produce real lint/test/type/build results. The current runs have zero jobs and a failed conclusion, so none of those checks has passed.
+4. Verify Hostinger overwrites `X-Forwarded-For` at the trusted edge. Without that, per-IP limits fall back to the untrusted bucket.
+5. Perform end-to-end upload tests on Hostinger for signatures, extension/MIME mismatch, safe/unsafe SVG cases, directory persistence and redeploy retention.
+6. Perform controlled XSS, SQL injection, CSRF, SSRF, path traversal and request-smuggling tests in a non-production environment.
+7. Verify every server-side fetch destination and redirect policy against private, loopback, link-local and metadata IP ranges.
+8. Measure Core Web Vitals on real mobile devices and a representative slow connection.
+9. Re-run the 200,000-product workload on Hostinger and benchmark 500,000 products before claiming that capacity. Existing evidence measures 200,000; it does not certify 500,000.
+10. Inspect route families for metadata, canonical URL, structured data, sitemap inclusion and crawlable HTML.
+11. Run keyboard-only, screen-reader, reduced-motion and contrast checks across public pages and admin.
+12. Verify legal consent and analytics loading with the owner's actual analytics configuration.
+13. Confirm `/api/version` reports `mediaStorage.persistent: true` on Hostinger, verify existing media migration completed, and move any Hostinger cron `?secret=` credentials to the `x-cron-secret` header.
+14. Test backup recovery on a separate copy before any production restore.
 
 ## Motion placement decisions
 
