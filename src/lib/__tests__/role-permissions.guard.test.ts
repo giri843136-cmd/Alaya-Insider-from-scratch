@@ -1,0 +1,84 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
+const read = (file: string) => fs.readFileSync(path.join(process.cwd(), file), 'utf8');
+
+function methodSource(source: string, method: string): string {
+  const start = source.indexOf(`export async function ${method}(`);
+  if (start < 0) return '';
+  const remainder = source.slice(start);
+  const nextMethod = remainder.slice(1).search(/\nexport async function (GET|POST|PUT|PATCH|DELETE)\(/);
+  return nextMethod < 0 ? remainder : remainder.slice(0, nextMethod + 1);
+}
+
+describe('API role boundaries are enforced in route handlers', () => {
+  it.each([
+    ['src/app/api/settings/route.ts', 'GET', 'user.permissions.settings'],
+    ['src/app/api/settings/route.ts', 'PUT', 'user.permissions.settings'],
+    ['src/app/api/homepage/route.ts', 'PUT', 'user.permissions.content'],
+    ['src/app/api/hero-slides/route.ts', 'POST', 'user.permissions.content'],
+    ['src/app/api/hero-slides/route.ts', 'PUT', 'user.permissions.content'],
+    ['src/app/api/hero-slides/route.ts', 'DELETE', 'user.permissions.content'],
+    ['src/app/api/categories/route.ts', 'POST', 'user.permissions.products'],
+    ['src/app/api/brands/route.ts', 'POST', 'user.permissions.products'],
+    ['src/app/api/collections/route.ts', 'POST', 'user.permissions.collections'],
+    ['src/app/api/articles/route.ts', 'POST', 'user.permissions.articles'],
+    ['src/app/api/comparisons/route.ts', 'POST', 'user.permissions.collections'],
+    ['src/app/api/affiliate-links/route.ts', 'GET', 'user.permissions.products'],
+    ['src/app/api/affiliate-links/route.ts', 'POST', 'user.permissions.products'],
+    ['src/app/api/upload/route.ts', 'POST', 'user.permissions.articles'],
+    ['src/app/api/admin/products/route.ts', 'POST', 'user.permissions.products'],
+    ['src/app/api/admin/products/route.ts', 'GET', 'user.permissions.products_content'],
+    ['src/app/api/admin/products/[id]/route.ts', 'GET', 'user.permissions.products_content'],
+    ['src/app/api/admin/products/[id]/route.ts', 'PUT', 'user.permissions.products_content'],
+    ['src/app/api/admin/products/[id]/route.ts', 'DELETE', 'user.permissions.products'],
+  ])('%s %s checks its relevant role permission', (file, method, permission) => {
+    const block = methodSource(read(file), method);
+    expect(block).toContain(permission);
+    expect(block).toContain('user.permissions.all');
+  });
+
+  it('requires full-admin for permanent purge and snapshot operations', () => {
+    for (const [file, method] of [
+      ['src/app/api/admin/products/purge/route.ts', 'POST'],
+      ['src/app/api/admin/products/purge/route.ts', 'GET'],
+      ['src/app/api/admin/snapshots/route.ts', 'GET'],
+      ['src/app/api/admin/snapshots/route.ts', 'POST'],
+    ]) {
+      const block = methodSource(read(file), method);
+      expect(block).toContain('!user.permissions.all');
+    }
+  });
+
+  it('restricts Amazon settings and OneLink to settings-capable administrators', () => {
+    for (const [file, method] of [
+      ['src/app/api/creators/onelink/route.ts', 'GET'],
+      ['src/app/api/creators/onelink/route.ts', 'PUT'],
+      ['src/app/api/creators/settings/route.ts', 'GET'],
+      ['src/app/api/creators/settings/route.ts', 'PUT'],
+      ['src/app/api/creators/test/route.ts', 'POST'],
+    ]) {
+      expect(methodSource(read(file), method)).toContain('user.permissions.settings');
+    }
+  });
+
+  it('limits cron-triggered work to a cron secret or the matching administrator permission', () => {
+    const prices = read('src/app/api/cron/amazon-prices/route.ts');
+    const geolite = read('src/app/api/cron/geolite2/route.ts');
+    expect(prices).toContain('return !!user && (user.permissions.all || user.permissions.products);');
+    expect(geolite).toContain('return !!user && (user.permissions.all || user.permissions.settings);');
+    expect(prices).toContain('headerSecret.trim() === secret');
+    expect(geolite).toContain('headerSecret.trim() === secret');
+  });
+
+  it('content-only product editors cannot change commercial or structural fields', () => {
+    const source = read('src/app/api/admin/products/[id]/route.ts');
+    expect(source).toContain('const canManageProduct = user.permissions.all || user.permissions.products;');
+    expect(source).toContain('if (!canManageProduct && user.permissions.products_content)');
+    expect(source).toContain('if (!contentFields.has(key)) data[key] = existing[key];');
+    expect(source).toContain('data.status = existing.status;');
+    for (const field of ['current_price', 'affiliate_url', 'category_id', 'brand_id', 'status']) {
+      expect(source).toContain(`${field}:`);
+    }
+  });
+});
