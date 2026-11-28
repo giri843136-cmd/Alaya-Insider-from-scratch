@@ -1,0 +1,32 @@
+# Security policy
+
+ALAYA INSIDER is a Next.js application with server-side data access. Security reports are welcome; please do not publish exploit details, credentials, personal data, or working attack payloads in public issues.
+
+## Reporting a vulnerability
+
+1. Use **Security → Advisories → Report a vulnerability** in this repository when private vulnerability reporting is enabled.
+2. If that option is not available, contact the repository owner through the GitHub profile and ask for a private reporting channel. Do not open a public issue containing exploit details.
+3. Include the affected route or component, impact, reproducible steps, and any safe proof of concept. Remove real customer data and secrets.
+
+The maintainer will aim to acknowledge a report within five business days and will coordinate validation, remediation, and disclosure with the reporter. This is a response goal, not a guarantee.
+
+## Supported version
+
+Security fixes target the latest code on `main` and the currently deployed production release. Older commits and unmaintained branches may not receive fixes.
+
+## Repository security settings
+
+The repository owner should enable the following controls in GitHub Settings. These are account/repository controls and cannot be enabled by a source-code commit:
+
+- Protect `main`: require pull requests, require the CI and CodeQL checks to pass, require branches to be up to date, block force pushes and branch deletion, and apply the rules to administrators. For a single-maintainer project, do not require an unavailable second approval; add a trusted reviewer before enforcing one.
+- Enable Dependabot alerts and Dependabot security updates.
+- Enable secret scanning and push protection where the repository plan supports them.
+- Enable private vulnerability reporting.
+- Keep production secrets in Hostinger's environment configuration, not in Git, build logs, or issue comments.
+
+## Operational notes
+
+- Keep `AUTH_SECRET`, administrator credentials, cron secrets, affiliate/API credentials, database connection strings, and SSH material out of the repository.
+- Rotate a credential immediately if it may have been exposed. Review related sessions and logs as part of the response.
+- Treat admin-authored HTML, CSV imports, uploaded images, affiliate destinations, and all request headers as untrusted input. Keep their existing validation and allowlist boundaries.
+- Never assume that an application can be made impossible to hack. Defense in depth, timely updates, monitoring, backups, and a tested recovery path reduce risk but do not eliminate it.
