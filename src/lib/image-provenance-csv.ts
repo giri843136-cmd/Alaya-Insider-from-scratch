@@ -72,7 +72,8 @@ export const PROVENANCE_HEADERS = [
  */
 export function csvCell(value: string): string {
   let v = value ?? '';
-  if (/^[=+\-@\t\r]/.test(v)) v = `'${v}`;
+  // Spreadsheet applications may ignore leading whitespace before a formula.
+  if (/^[\u0000-\u0020\uFEFF]*[=+\\-@]/.test(v)) v = `'${v}`;
   if (/[",\n\r]/.test(v)) return `"${v.replace(/"/g, '""')}"`;
   return v;
 }
@@ -117,13 +118,44 @@ function parseGallery(raw: unknown): string[] {
   }
 }
 
-function fileState(image: string): 'yes' | 'no' | 'remote' {
-  if (/^https?:\/\//i.test(image) || image.startsWith('data:')) return 'remote';
-  const rel = image.replace(/^\//, '');
-  for (const root of [path.join(process.cwd(), 'public'), path.join(process.cwd(), 'storage')]) {
+function pathIsInside(candidate: string, root: string): boolean {
+  const relative = path.relative(root, candidate);
+  return relative === '' || (
+    relative !== '..' &&
+    !relative.startsWith(`..${path.sep}`) &&
+    !path.isAbsolute(relative)
+  );
+}
+
+/**
+ * Check only site-local files beneath the configured roots. Resolve both the
+ * root and candidate so traversal and symlinks cannot make this export probe
+ * arbitrary files elsewhere on the host.
+ */
+export function fileState(
+  image: string,
+  roots: string[] = [path.join(process.cwd(), 'public'), path.join(process.cwd(), 'storage')],
+): 'yes' | 'no' | 'remote' {
+  if (/^(?:https?:)?\/\//i.test(image) || /^data:/i.test(image) || /^[a-z][a-z0-9+.-]*:/i.test(image)) {
+    return 'remote';
+  }
+  if (!image || image.includes(String.fromCharCode(92)) || image.includes(String.fromCharCode(0))) return 'no';
+
+  const relativePath = image.replace(/^\/+/, '');
+  if (!relativePath) return 'no';
+
+  for (const root of roots) {
     try {
-      if (fs.existsSync(path.join(root, rel))) return 'yes';
-    } catch { /* unreadable root — fall through */ }
+      const realRoot = fs.realpathSync(root);
+      const candidate = path.resolve(realRoot, relativePath);
+      if (!pathIsInside(candidate, realRoot)) continue;
+
+      const realCandidate = fs.realpathSync(candidate);
+      if (!pathIsInside(realCandidate, realRoot)) continue;
+      if (fs.statSync(realCandidate).isFile()) return 'yes';
+    } catch {
+      // Missing, inaccessible, or external symlink target: never probe further.
+    }
   }
   return 'no';
 }
