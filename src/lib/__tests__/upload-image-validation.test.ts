@@ -27,6 +27,9 @@ describe('uploaded image content validation', () => {
     expect(isSafeLegacySvg(Buffer.from('<svg><animate attributeName="href" to="javascript:alert(1)"/></svg>'))).toBe(false);
     expect(isSafeLegacySvg(Buffer.from('<!DOCTYPE svg><svg></svg>'))).toBe(false);
     expect(isSafeLegacySvg(Buffer.from('<svg><image href="https://attacker.example/x"/></svg>'))).toBe(false);
+    expect(isSafeLegacySvg(Buffer.from('<svg><use href="&#x23;icon"/></svg>'))).toBe(false);
+    expect(isSafeLegacySvg(Buffer.from('<svg><use href="#icon"/></svg>'))).toBe(true);
+    expect(isSafeLegacySvg(Buffer.from('<svg><style>@import url(https://evil.example/x)</style></svg>'))).toBe(false);
   });
 
   it('chooses a canonical extension from detected content type', () => {
