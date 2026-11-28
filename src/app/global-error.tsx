@@ -1,5 +1,7 @@
 'use client';
 
+import { useEffect } from 'react';
+
 /**
  * The last boundary: this file replaces the root layout when the layout itself
  * fails, so it renders its own <html>/<body> and cannot rely on the Tailwind
@@ -14,6 +16,25 @@ export default function GlobalError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  // The root layout itself failed, so this is the only code that runs on the
+  // page. Record it server-side for the same reason error.tsx does.
+  useEffect(() => {
+    try {
+      void fetch('/api/client-error', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: error?.message || 'unknown error',
+          digest: error?.digest || '',
+          path: typeof window === 'undefined' ? '' : window.location.pathname,
+        }),
+        keepalive: true,
+      }).catch(() => {});
+    } catch {
+      /* never a second failure */
+    }
+  }, [error]);
+
   return (
     <html lang="en">
       <body

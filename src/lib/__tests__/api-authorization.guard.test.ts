@@ -51,6 +51,8 @@ const PUBLIC_ROUTES: Record<string, string> = {
     'Public catalogue search. Published rows only, rate limited.',
   '/api/search/suggest':
     'Public autocomplete. Published rows only, rate limited.',
+  '/api/client-error':
+    'Error-boundary beacon from a visitor whose page crashed — by definition anonymous. Accepts three short strings, rejects non-same-origin paths, rate limited; writes only operator records.',
   '/api/uploads/[filename]':
     'Public image serving for product media. Filename is basename-checked, realpath-contained, extension allowlisted and the bytes are verified at the serving boundary.',
 };
@@ -59,6 +61,7 @@ const PUBLIC_ROUTES: Record<string, string> = {
 const PUBLIC_MUTATING: Record<string, string> = {
   '/api/auth/login': 'POST establishes a session — that is its whole purpose.',
   '/api/clicks': 'POST records an outbound click for an anonymous shopper.',
+  '/api/client-error': 'POST records a page crash for the anonymous visitor it happened to.',
   '/api/mcp': 'POST is the JSON-RPC transport; the server exposes no writing tools.',
   '/api/products':
     'POST/PUT/PATCH/DELETE are `writeNotAllowed` 401 stubs with no handler logic and no DB access.',

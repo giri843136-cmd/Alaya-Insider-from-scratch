@@ -18,6 +18,27 @@ export default function Error({
 }) {
   useEffect(() => {
     console.error('Application error:', error);
+    /**
+     * Also tell the server. Until now this failure existed only in the visitor's
+     * own console, so a broken page could persist with no record the operator
+     * would ever see. Fire-and-forget: keepalive lets the request outlive a
+     * navigation, and nothing here may throw into the boundary — the visitor is
+     * already having a bad time. No stack, no query string, no identifiers.
+     */
+    try {
+      void fetch('/api/client-error', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: error?.message || 'unknown error',
+          digest: error?.digest || '',
+          path: typeof window === 'undefined' ? '' : window.location.pathname,
+        }),
+        keepalive: true,
+      }).catch(() => {});
+    } catch {
+      /* reporting must never be the second failure */
+    }
   }, [error]);
 
   return (
