@@ -250,6 +250,51 @@ describe('predeploy backup', () => {
     expect(fs.readdirSync(path.join(persistent, 'predeploy'))).toEqual([]);
   });
 
+  it('reports a verified compressed historical backup without activating or modifying it', () => {
+    const { nodejs, home } = site(false);
+
+    const persistent = path.join(home, 'alaya-data');
+    fs.mkdirSync(persistent, { recursive: true });
+    const invalid = new Database(path.join(persistent, 'alaya.db'));
+    invalid.exec('CREATE TABLE unrelated_settings (key TEXT PRIMARY KEY, value TEXT)');
+    invalid.close();
+
+    const backupDir = path.join(home, 'alaya-insider', 'backups');
+    fs.mkdirSync(backupDir, { recursive: true });
+    const plain = path.join(backupDir, 'source.db');
+    const db = new Database(plain);
+    db.exec('CREATE TABLE products (id TEXT PRIMARY KEY, slug TEXT); CREATE TABLE categories (id TEXT); CREATE TABLE brands (id TEXT)');
+    db.prepare('INSERT INTO products VALUES (?,?)').run('1', 'compressed-legacy-catalogue');
+    db.close();
+    const archive = path.join(backupDir, 'alaya-2026-11-28_12-00-00.db.gz');
+    const gzipBytes = require('zlib').gzipSync(fs.readFileSync(plain));
+    fs.writeFileSync(archive, gzipBytes);
+    fs.unlinkSync(plain);
+    const before = fs.readFileSync(archive);
+
+    const out = run(nodejs, home);
+    expect(out.status).toBe(1);
+    const line = JSON.parse(out.stdout.split('[predeploy-backup] ')[1]);
+    expect(line.stage).toBe('source-validation');
+    expect(line.source).toBe('account-home');
+    expect(line.alternatives).toContainEqual(expect.objectContaining({
+      source: 'legacy-backup-archive',
+      readable: true,
+      integrity: 'ok',
+      foreignKeys: 'ok',
+      hasProductsTable: true,
+      productsCount: 1,
+      tableCount: 3,
+    }));
+
+    // The archive and active database are unchanged; no snapshot or temp file is retained.
+    expect(fs.readFileSync(archive)).toEqual(before);
+    expect(fs.existsSync(path.join(persistent, 'alaya.db'))).toBe(true);
+    expect(fs.readdirSync(path.join(persistent, 'predeploy'))).toEqual([]);
+    const leftovers = fs.readdirSync(os.tmpdir()).filter((name) => name.startsWith('alaya-backup-diagnostic-'));
+    expect(leftovers).toEqual([]);
+  });
+
   it('finds the account-home persistent database even when no database exists inside hbuilds', () => {
     const { nodejs, home } = site(false);
     const persistent = path.join(home, 'alaya-data');
