@@ -13,6 +13,10 @@ concurrency:
 
 jobs:
   review:
+    # Dependency review is available on public repositories and on private
+    # repositories with GitHub Code Security enabled. Set the repository
+    # variable ENABLE_PRIVATE_CODE_SECURITY=true only after enabling it.
+    if: ${{ github.event.repository.private == false || vars.ENABLE_PRIVATE_CODE_SECURITY == 'true' }}
     name: Review dependency changes
     runs-on: ubuntu-latest
     timeout-minutes: 15
