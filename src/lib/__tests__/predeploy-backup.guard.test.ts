@@ -502,10 +502,13 @@ describe('predeploy backup', () => {
     return { dir, file };
   }
 
+  // Mirrors GET /api/version: product count is top-level; database
+  // location and recovery details are a separate object.
   const liveBody = (overrides: any = {}) => ({
     sha: '3dfca7a7b78a7c38caa41c9747632fe20ddcf1b2',
     builtAt: '2026-11-28T09:18:06.887Z',
-    database: { external: true, recovery: 'ok', counts: { products: 1 } },
+    products: 1,
+    database: { external: true, recovery: 'ok' },
     backup: { verification: { verified: true, at: '2026-11-27T18:42:02.370Z', backup: 'db/x/manifest.json' } },
     ...overrides,
   });
