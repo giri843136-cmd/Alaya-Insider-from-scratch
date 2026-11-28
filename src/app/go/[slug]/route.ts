@@ -2,83 +2,106 @@ import { NextRequest, NextResponse } from 'next/server';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { v4 as uuid } from 'uuid';
+import { safeOutboundUrl } from '@/lib/outbound-url';
+import { rateLimit, getClientIP } from '@/lib/rate-limit';
+
+function safeReferrerPath(req: NextRequest): string {
+  const raw = req.headers.get('referer');
+  if (!raw) return '';
+  try {
+    const referrer = new URL(raw);
+    return referrer.origin === req.nextUrl.origin
+      ? referrer.pathname.slice(0, 500)
+      : '';
+  } catch {
+    return '';
+  }
+}
+
+function redirectResponse(destination: string): NextResponse {
+  const response = NextResponse.redirect(destination, 302);
+  response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  response.headers.set('Pragma', 'no-cache');
+  response.headers.set('Expires', '0');
+  response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  return response;
+}
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
   ensureDbReady();
+
+  // Public redirect endpoint writes attribution rows and counters. Bound it
+  // independently of the UI so bots cannot inflate commissions/click metrics
+  // without using the site. The SQLite limiter is shared by Hostinger workers.
+  const rl = rateLimit(`affiliate-redirect:${getClientIP(req)}`, 120, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: 'Too many redirects. Please try again shortly.' },
+      { status: 429, headers: { 'Retry-After': '60', 'Cache-Control': 'no-store' } },
+    );
+  }
+
   const { slug } = await params;
-  const destination = new URL(req.url).searchParams.get('destination') || 'global';
+  const query = new URL(req.url).searchParams;
+  const destinationType = query.get('destination') === 'india' ? 'india' : 'global';
   const db = getDb();
+  const ua = (req.headers.get('user-agent') || '').slice(0, 200);
+  const device = /mobile/i.test(ua) ? 'mobile' : /tablet/i.test(ua) ? 'tablet' : 'desktop';
+  const sourcePage = safeReferrerPath(req);
 
-  // Try product slug — only published products may generate affiliate traffic
-  const product = db.prepare("SELECT * FROM products WHERE slug = ? AND status = 'published' AND deleted_at IS NULL").get(slug) as any;
+  // Try product slug — only published products may generate affiliate traffic.
+  const product = db.prepare(
+    "SELECT * FROM products WHERE slug = ? AND status = 'published' AND deleted_at IS NULL"
+  ).get(slug) as any;
+
   if (product) {
-    const ua = req.headers.get('user-agent') || '';
-    const device = /mobile/i.test(ua) ? 'mobile' : /tablet/i.test(ua) ? 'tablet' : 'desktop';
-    const referer = req.headers.get('referer') || '';
+    const candidates = destinationType === 'india'
+      ? [product.india_affiliate_url, product.global_affiliate_url, product.affiliate_url]
+      : [product.global_affiliate_url, product.affiliate_url];
+    const redirectUrl = candidates.map(safeOutboundUrl).find(Boolean) || '';
 
-    // Determine the redirect URL FIRST, then record.
-    //
-    // 2026-11-22 — the order used to be the other way round: every request
-    // incremented click_count and wrote an affiliate_clicks row, including the
-    // ones with no affiliate URL anywhere, which then fell through to the
-    // affiliate_links table and finally to the home page. Those were not
-    // outbound clicks at all, so the owner's click/revenue figures were
-    // inflated by traffic that never left the site.
-    let redirectUrl = '';
-    if (destination === 'india' && product.india_affiliate_url) {
-      redirectUrl = product.india_affiliate_url;
-    } else if (product.global_affiliate_url) {
-      redirectUrl = product.global_affiliate_url;
-    } else if (product.affiliate_url) {
-      redirectUrl = product.affiliate_url;
-    }
-
+    // Validate first. Invalid or legacy-dangerous rows never generate a click.
     if (redirectUrl) {
-      // Track click with destination type — only when we really send them away.
-      db.prepare(`INSERT INTO affiliate_clicks (id, product_id, destination_type, source_page, device, user_agent, referrer, clicked_at)
+      db.prepare(`INSERT INTO affiliate_clicks
+        (id, product_id, destination_type, source_page, device, user_agent, referrer, clicked_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now'))`)
-        .run(uuid(), product.id, destination, referer, device, ua.substring(0, 200), referer);
+        .run(uuid(), product.id, destinationType, sourcePage, device, ua, sourcePage);
 
-      // Update counters
       db.prepare('UPDATE products SET click_count = click_count + 1 WHERE id = ?').run(product.id);
-      if (destination === 'india') {
+      if (destinationType === 'india') {
         db.prepare('UPDATE products SET india_click_count = india_click_count + 1 WHERE id = ?').run(product.id);
       } else {
         db.prepare('UPDATE products SET global_click_count = global_click_count + 1 WHERE id = ?').run(product.id);
       }
 
-      const response = NextResponse.redirect(redirectUrl, 302);
-      response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-      response.headers.set('Pragma', 'no-cache');
-      response.headers.set('Expires', '0');
-      return response;
+      return redirectResponse(redirectUrl);
     }
   }
 
-  // Try affiliate_links table
+  // Try a separately managed affiliate link. A stored URL is untrusted data:
+  // older rows may predate the API validator, so validate it again here.
   const link = db.prepare('SELECT * FROM affiliate_links WHERE slug = ? AND is_active = 1').get(slug) as any;
   if (link) {
-    const ua = req.headers.get('user-agent') || '';
-    const device = /mobile/i.test(ua) ? 'mobile' : /tablet/i.test(ua) ? 'tablet' : 'desktop';
-    db.prepare(`INSERT INTO affiliate_clicks (id, link_id, product_id, destination_type, source_page, device, clicked_at)
-      VALUES (?, ?, ?, ?, ?, ?, datetime('now'))`)
-      .run(uuid(), link.id, link.product_id, link.destination_type || destination, req.headers.get('referer') || '', device);
-    db.prepare('UPDATE affiliate_links SET click_count = click_count + 1 WHERE id = ?').run(link.id);
+    const parsed = safeOutboundUrl(link.destination_url);
+    if (parsed) {
+      const url = new URL(parsed);
+      for (const [key, value] of [
+        ['utm_source', link.utm_source],
+        ['utm_medium', link.utm_medium],
+        ['utm_campaign', link.utm_campaign],
+      ] as const) {
+        if (typeof value === 'string' && value.trim()) url.searchParams.set(key, value.trim().slice(0, 160));
+      }
 
-    let dest = link.destination_url;
-    const utms: string[] = [];
-    if (link.utm_source) utms.push(`utm_source=${encodeURIComponent(link.utm_source)}`);
-    if (link.utm_medium) utms.push(`utm_medium=${encodeURIComponent(link.utm_medium)}`);
-    if (link.utm_campaign) utms.push(`utm_campaign=${encodeURIComponent(link.utm_campaign)}`);
-    if (utms.length) dest += (dest.includes('?') ? '&' : '?') + utms.join('&');
-    const response = NextResponse.redirect(dest, 302);
-    response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-    response.headers.set('Pragma', 'no-cache');
-    response.headers.set('Expires', '0');
-    return response;
+      db.prepare(`INSERT INTO affiliate_clicks
+        (id, link_id, product_id, destination_type, source_page, device, clicked_at)
+        VALUES (?, ?, ?, ?, ?, ?, datetime('now'))`)
+        .run(uuid(), link.id, link.product_id, link.destination_type || destinationType, sourcePage, device);
+      db.prepare('UPDATE affiliate_links SET click_count = click_count + 1 WHERE id = ?').run(link.id);
+
+      return redirectResponse(url.toString());
+    }
   }
 
-  const fallback = NextResponse.redirect(new URL('/', req.url));
-  fallback.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-  return fallback;
+  return redirectResponse(new URL('/', req.nextUrl.origin).toString());
 }
