@@ -65,7 +65,11 @@ export interface RevenueSummary {
     rejectionRate: number | null;
   };
   byDay: RevenueDay[];
+  /** Individually show the 12 highest-click products; remainder is reconciled below. */
   topProducts: RevenueProduct[];
+  otherProducts: { products: number; affiliate: number; amazon: number; total: number };
+  /** Accepted clicks whose click row has no product_id. */
+  unattributed: { affiliate: number; amazon: number; total: number };
   byDestination: Array<{ dest: string; clicks: number }>;
   rejections: Array<{ reason: string; count: number }>;
   /**
@@ -95,7 +99,7 @@ export const REVENUE_WINDOWS = [7, 30, 90] as const;
 export type RevenueWindow = (typeof REVENUE_WINDOWS)[number];
 
 export function normalizeWindow(raw: string | number | null | undefined): RevenueWindow {
-  const n = typeof raw === 'number' ? raw : Number.parseInt(String(raw ?? ''), 10);
+  const n = typeof raw === 'number' ? raw : Number(String(raw ?? '').trim());
   return (REVENUE_WINDOWS as readonly number[]).includes(n) ? (n as RevenueWindow) : 30;
 }
 
@@ -114,6 +118,8 @@ function emptySummary(windowDays: RevenueWindow, error?: string): RevenueSummary
     totals: { affiliate: 0, amazon: 0, all: 0, rejected: 0, rejectionRate: null },
     byDay: [],
     topProducts: [],
+    otherProducts: { products: 0, affiliate: 0, amazon: 0, total: 0 },
+    unattributed: { affiliate: 0, amazon: 0, total: 0 },
     byDestination: [],
     rejections: [],
     purged: { products: 0, clicks: 0, note: PURGED_CLICKS_NOTE },
@@ -172,26 +178,30 @@ export function revenueSummary(rawWindow: string | number | null | undefined = 3
       )
       .all() as Array<{ product_id: string; affiliate: number; amazon: number }>;
 
-    const productInfo = db.prepare('SELECT id, name, slug FROM products WHERE id = ?');
-    const topProducts: RevenueProduct[] = productRows
+    const productInfo = db.prepare('SELECT id, name, slug, status, deleted_at FROM products WHERE id = ?');
+    const allProducts: RevenueProduct[] = productRows
       .map((row) => {
-        const live = productInfo.get(row.product_id) as { name?: string; slug?: string } | undefined;
+        const product = productInfo.get(row.product_id) as
+          | { name?: string; slug?: string; status?: string; deleted_at?: string | null }
+          | undefined;
         const affiliate = Number(row.affiliate);
         const amazonClicks = Number(row.amazon);
-        if (live) {
+        if (product) {
+          const isPublic = product.status === 'published' && !product.deleted_at;
+          const name = String(product.name ?? '(unnamed product)');
           return {
             productId: row.product_id,
-            label: String(live.name ?? '(unnamed product)'),
-            slug: live.slug ? String(live.slug) : null,
+            label: isPublic ? name : `(unpublished product: ${name})`,
+            slug: isPublic && product.slug ? String(product.slug) : null,
             purged: false,
             affiliate,
             amazon: amazonClicks,
             total: affiliate + amazonClicks,
           };
         }
-        // No live row: the FK is ON DELETE SET NULL, so this only happens on a
-        // database that predates it or had enforcement off. Label it honestly
-        // rather than dropping the clicks and breaking the totals.
+        // A legacy database may contain click rows whose product row is gone
+        // despite the current ON DELETE SET NULL rule. Keep them visible and
+        // non-linkable rather than dropping their clicks.
         return {
           productId: row.product_id,
           label: `(removed product ${row.product_id.slice(0, 8)}…)`,
@@ -202,15 +212,46 @@ export function revenueSummary(rawWindow: string | number | null | undefined = 3
           total: affiliate + amazonClicks,
         };
       })
-      .sort((a, b) => b.total - a.total)
-      .slice(0, TOP_PRODUCTS);
+      .sort((a, b) => b.total - a.total || a.label.localeCompare(b.label));
 
+    const topProducts = allProducts.slice(0, TOP_PRODUCTS);
+    const remainingRows = allProducts.slice(TOP_PRODUCTS);
+    const otherProducts = remainingRows.reduce(
+      (sum, product) => ({
+        products: sum.products + 1,
+        affiliate: sum.affiliate + product.affiliate,
+        amazon: sum.amazon + product.amazon,
+        total: sum.total + product.total,
+      }),
+      { products: 0, affiliate: 0, amazon: 0, total: 0 },
+    );
+
+    const unattributedRow = db.prepare(
+      `SELECT SUM(affiliate) AS affiliate, SUM(amazon) AS amazon FROM (
+         SELECT 1 AS affiliate, 0 AS amazon
+           FROM affiliate_clicks WHERE clicked_at >= ${since} AND product_id IS NULL
+         UNION ALL
+         SELECT 0 AS affiliate, 1 AS amazon
+           FROM amazon_clicks WHERE created_at >= ${since} AND product_id IS NULL
+       )`,
+    ).get() as { affiliate: number | null; amazon: number | null } | undefined;
+    const unattributed = {
+      affiliate: Number(unattributedRow?.affiliate ?? 0),
+      amazon: Number(unattributedRow?.amazon ?? 0),
+      total: Number(unattributedRow?.affiliate ?? 0) + Number(unattributedRow?.amazon ?? 0),
+    };
+
+    // Destination reporting includes both click streams, not only affiliate links.
     const byDestination = (
       db
         .prepare(
-          `SELECT COALESCE(NULLIF(destination_type, ''), 'global') AS dest, COUNT(*) AS clicks
-             FROM affiliate_clicks WHERE clicked_at >= ${since}
-            GROUP BY dest ORDER BY clicks DESC`,
+          `SELECT dest, COUNT(*) AS clicks FROM (
+             SELECT 'Affiliate · ' || COALESCE(NULLIF(destination_type, ''), 'global') AS dest
+               FROM affiliate_clicks WHERE clicked_at >= ${since}
+             UNION ALL
+             SELECT 'Amazon · ' || COALESCE(NULLIF(store, ''), 'unknown store') AS dest
+               FROM amazon_clicks WHERE created_at >= ${since}
+           ) GROUP BY dest ORDER BY clicks DESC, dest`,
         )
         .all() as Array<{ dest: string; clicks: number }>
     ).map((r) => ({ dest: String(r.dest), clicks: Number(r.clicks) }));
@@ -246,6 +287,8 @@ export function revenueSummary(rawWindow: string | number | null | undefined = 3
       },
       byDay,
       topProducts,
+      otherProducts,
+      unattributed,
       byDestination,
       rejections,
       purged,
