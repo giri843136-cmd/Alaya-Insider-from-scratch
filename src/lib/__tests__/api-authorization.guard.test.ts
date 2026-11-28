@@ -134,6 +134,26 @@ function isGuarded(route: Route): boolean {
   return handlersOf(route.file).some((handler) => AUTH_CALL.test(fs.readFileSync(handler, 'utf8')));
 }
 
+/**
+ * Return only the implementation block for one exported HTTP method. We
+ * intentionally stop at the next exported method rather than treating a
+ * neighbouring method's auth call as protection for this one.
+ */
+function handlerMethodBlocks(source: string): { method: string; block: string }[] {
+  const declaration = /\\bexport\\s+(?:(?:async\\s+)?function\\s+|const\\s+)(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\\b/g;
+  const matches = [...source.matchAll(declaration)];
+  return matches.map((match, index) => ({
+    method: match[1],
+    block: source.slice(match.index!, matches[index + 1]?.index ?? source.length),
+  }));
+}
+
+function routeMethodBlocks(route: Route): { method: string; block: string }[] {
+  return handlersOf(route.file).flatMap((handler) =>
+    handlerMethodBlocks(fs.readFileSync(handler, 'utf8')),
+  );
+}
+
 describe('API authorization invariants', () => {
   it('finds the whole API surface, so an empty walk cannot pass silently', () => {
     expect(ALL_ROUTES.length).toBeGreaterThanOrEqual(90);
@@ -150,6 +170,24 @@ describe('API authorization invariants', () => {
     // a written justification. Gate the handler, or add it to PUBLIC_ROUTES
     // with the reason it is safe.
     expect(unguarded).toEqual([]);
+  });
+
+  it('each non-public HTTP method has its own authorization call', () => {
+    const missing = ALL_ROUTES.flatMap((route) => {
+      const blocks = routeMethodBlocks(route);
+      return blocks
+        .filter(({ method }) => {
+          if (!(route.route in PUBLIC_ROUTES)) return true;
+          if (['GET', 'HEAD', 'OPTIONS'].includes(method)) return false;
+          return !(route.route in PUBLIC_MUTATING);
+        })
+        .filter(({ block }) => !AUTH_CALL.test(block))
+        .map(({ method }) => `${route.route} ${method}`);
+    });
+
+    // Route-level protection is not enough: GET having a user check must not
+    // make an unguarded POST/DELETE in the same file appear protected.
+    expect(missing).toEqual([]);
   });
 
   it('admin and cron namespaces are never public', () => {
