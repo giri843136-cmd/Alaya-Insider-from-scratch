@@ -32,10 +32,16 @@ function stampIn(repoDir: string): { status: number; marker: any | null } {
   let status = 0;
   let marker: any | null = null;
   try {
+    const env = { ...process.env };
+    // The runner injects GITHUB_SHA into every job. This helper exercises the
+    // real no-git fallback and must not inherit a CI commit identity.
+    for (const key of ['BUILD_SHA', 'GITHUB_SHA', 'COMMIT_SHA', 'SOURCE_COMMIT', 'VERCEL_GIT_COMMIT_SHA', 'ALLOW_UNDATED_BUILD']) {
+      delete env[key];
+    }
     execSync('node ' + JSON.stringify(WRITER), {
       cwd: repoDir,
       stdio: ['ignore', 'pipe', 'pipe'],
-      env: { ...process.env },
+      env,
     });
   } catch (err: any) {
     status = err?.status ?? 1;
