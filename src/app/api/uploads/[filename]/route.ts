@@ -1,16 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
 import path from 'node:path';
 import fs from 'node:fs';
-import { detectSafeImageMime, type SafeImageMime } from '@/lib/upload-image-validation';
+import { detectSafeImageMime, isSafeLegacySvg, type SafeImageMime } from '@/lib/upload-image-validation';
 import { ensureMediaStorage } from '@/lib/media-storage';
 
-const MIME_BY_EXTENSION: Record<string, SafeImageMime> = {
+const MIME_BY_EXTENSION: Record<string, SafeImageMime | 'image/svg+xml'> = {
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
   '.png': 'image/png',
   '.webp': 'image/webp',
   '.gif': 'image/gif',
   '.avif': 'image/avif',
+  '.svg': 'image/svg+xml',
 };
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ filename: string }> }) {
@@ -50,9 +51,10 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ fil
   const buffer = fs.readFileSync(real);
   // The extension is not trusted either: verify bytes at the public serving
   // boundary so a renamed HTML/script payload cannot be served as an image.
-  if (detectSafeImageMime(buffer) !== expectedMime && !(ext === '.jpeg' && detectSafeImageMime(buffer) === 'image/jpeg')) {
-    return new NextResponse(null, { status: 404 });
-  }
+  const validContent = expectedMime === 'image/svg+xml'
+    ? isSafeLegacySvg(buffer)
+    : detectSafeImageMime(buffer) === expectedMime;
+  if (!validContent) return new NextResponse(null, { status: 404 });
 
   return new NextResponse(buffer, {
     headers: {
