@@ -1,7 +1,7 @@
 /**
  * GUARD — protection must exist DURING the deploy, before the switch.
  *
- * npm runs `prebuild` before `npm run build`, so on the host this script runs
+ * package.json invokes this script explicitly at the start of `npm run build`,
  * while the OLD build is still serving and its database is still on disk. These
  * tests pin: a consistent copy is made and verified, the source is untouched,
  * the script blocks deployment when a required backup cannot be verified, and it is a no-op off a deployment host.
