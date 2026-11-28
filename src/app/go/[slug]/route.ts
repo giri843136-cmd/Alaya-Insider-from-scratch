@@ -3,19 +3,47 @@ import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { v4 as uuid } from 'uuid';
 import { safeOutboundUrl } from '@/lib/outbound-url';
+import { getClientIP, rateLimit } from '@/lib/rate-limit';
+
+
+function safeReferrerPath(req: NextRequest): string {
+  const raw = req.headers.get('referer');
+  if (!raw) return '';
+  try {
+    const referrer = new URL(raw);
+    // Persist only an on-site path. Never store arbitrary external referrers,
+    // query parameters, fragments or credential-bearing URLs in click rows.
+    return referrer.origin === req.nextUrl.origin
+      ? referrer.pathname.slice(0, 500)
+      : '';
+  } catch {
+    return '';
+  }
+}
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
   ensureDbReady();
+
+  // This endpoint writes click attribution and counters. Enforce a persistent
+  // per-IP quota across Node workers, independently of any page/UI controls.
+  const limit = rateLimit(`affiliate-redirect:${getClientIP(req)}`, 120, 60_000);
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { error: 'Too many redirects. Please try again shortly.' },
+      { status: 429, headers: { 'Retry-After': '60', 'Cache-Control': 'no-store' } },
+    );
+  }
+
   const { slug } = await params;
+  const ua = (req.headers.get('user-agent') || '').slice(0, 200);
+  const sourcePage = safeReferrerPath(req);
   const destination = new URL(req.url).searchParams.get('destination') === 'india' ? 'india' : 'global';
   const db = getDb();
 
   // Try product slug — only published products may generate affiliate traffic
   const product = db.prepare("SELECT * FROM products WHERE slug = ? AND status = 'published' AND deleted_at IS NULL").get(slug) as any;
   if (product) {
-    const ua = req.headers.get('user-agent') || '';
     const device = /mobile/i.test(ua) ? 'mobile' : /tablet/i.test(ua) ? 'tablet' : 'desktop';
-    const referer = req.headers.get('referer') || '';
 
     // Determine the redirect URL FIRST, then record.
     //
@@ -38,7 +66,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
       // Track click with destination type — only when we really send them away.
       db.prepare(`INSERT INTO affiliate_clicks (id, product_id, destination_type, source_page, device, user_agent, referrer, clicked_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now'))`)
-        .run(uuid(), product.id, destination, referer, device, ua.substring(0, 200), referer);
+        .run(uuid(), product.id, destination, sourcePage, device, ua, sourcePage);
 
       // Update counters
       db.prepare('UPDATE products SET click_count = click_count + 1 WHERE id = ?').run(product.id);
@@ -73,11 +101,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
         }
       }
 
-      const ua = req.headers.get('user-agent') || '';
       const device = /mobile/i.test(ua) ? 'mobile' : /tablet/i.test(ua) ? 'tablet' : 'desktop';
       db.prepare(`INSERT INTO affiliate_clicks (id, link_id, product_id, destination_type, source_page, device, clicked_at)
         VALUES (?, ?, ?, ?, ?, ?, datetime('now'))`)
-        .run(uuid(), link.id, link.product_id, link.destination_type || destination, req.headers.get('referer') || '', device);
+        .run(uuid(), link.id, link.product_id, link.destination_type || destination, sourcePage, device);
       db.prepare('UPDATE affiliate_links SET click_count = click_count + 1 WHERE id = ?').run(link.id);
 
       const response = NextResponse.redirect(dest.toString(), 302);
