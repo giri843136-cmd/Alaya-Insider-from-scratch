@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import ProductPlaceholder from './ProductPlaceholder';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { CSSProperties } from 'react';
 import { FALLBACK_STEP, railKeyAction, railScrollTarget } from '@/lib/rail-keys';
 import Image from 'next/image';
 
@@ -169,8 +170,13 @@ export default function ProductRail({
             aria-label={`${title} — product rail, use the arrow keys to browse`}
             onKeyDown={onKeyDown}
           >
-            {products.map((p) => (
-              <div key={p.id} className="rail-item w-[152px] sm:w-[210px] lg:w-[228px]">
+            {products.map((p, index) => (
+              <div
+                key={p.id}
+                className="rail-item w-[152px] sm:w-[210px] lg:w-[228px]"
+                data-reveal
+                style={{ '--reveal-delay': `${Math.min(index, 7) * 45}ms` } as CSSProperties}
+              >
                 <article className="rail-card group">
                   <Link href={`/product/${p.slug}`} className="block" tabIndex={-1} aria-hidden="true">
                     <span className="relative block aspect-square overflow-hidden rounded-md bg-[#f6f1e9]">
