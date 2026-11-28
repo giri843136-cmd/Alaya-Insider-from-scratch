@@ -96,7 +96,14 @@ export function migrateLegacyMedia(
   let copied = 0;
   let skipped = 0;
   try {
-    if (fs.existsSync(legacyDir)) {
+    let legacyIsRealDirectory = false;
+    try {
+      const legacyStat = fs.lstatSync(legacyDir);
+      legacyIsRealDirectory = legacyStat.isDirectory() && !legacyStat.isSymbolicLink();
+    } catch {
+      legacyIsRealDirectory = false;
+    }
+    if (legacyIsRealDirectory) {
       for (const entry of fs.readdirSync(legacyDir, { withFileTypes: true })) {
         // Never follow symlinks or copy nested directories from the old upload
         // area into a public-serving directory.
