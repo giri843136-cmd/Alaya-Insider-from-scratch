@@ -204,8 +204,8 @@ describe('title fallback: explicit, never silent (no asin in the row)', () => {
   });
 
   it('an unmatched title still inserts as before — the fallback must not block new work', async () => {
-    // Carries an asin: a create without any ASIN is refused by the standing
-    // UNIT 2 security ruling (needs india_asin and/or us_asin).
+    // Carries an ASIN: a create without an ASIN or affiliate destination
+    // is refused by the current product-link requirement.
     const csv = 'name,category,brand,asin,status\nUntitled New Probe,Incident Beauty,Incident Brand,B0UNMATCH1,draft\n';
     const r = await callImport(csv);
     expect(r.status).toBe(200);
