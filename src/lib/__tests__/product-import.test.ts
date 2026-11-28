@@ -1,4 +1,4 @@
-import { parseImportCsv, amazonUrl, splitCsvLine, IMPORT_COLUMNS } from '@/lib/product-import';
+import { parseImportCsv, amazonUrl, splitCsvLine, IMPORT_COLUMNS, SAMPLE_CSV } from '@/lib/product-import';
 
 describe('splitCsvLine', () => {
   it('handles quoted fields with commas', () => {
@@ -155,9 +155,26 @@ describe('parseImportCsv', () => {
     expect(rows[0].pros).toEqual([]);
   });
 
+  it('sample download header exactly matches every parser column and its fake row is refused', () => {
+    const lines = SAMPLE_CSV.trim().split('\n');
+    const headerLine = splitCsvLine(lines[0]).map((value) => value.toLowerCase());
+    expect(headerLine).toEqual([...IMPORT_COLUMNS]);
+    const { rows, unknownColumns } = parseImportCsv(SAMPLE_CSV);
+    expect(unknownColumns).toEqual([]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].errors).toContain(
+      'SAMPLE ROW REFUSED — this is the downloadable example. Replace every cell with real product data.',
+    );
+  });
+
   it('exposes the documented column set', () => {
     expect(IMPORT_COLUMNS).toContain('name');
     expect(IMPORT_COLUMNS).toContain('category');
     expect(IMPORT_COLUMNS).toContain('us_asin');
+    expect(IMPORT_COLUMNS).toContain('sku');
+    expect(IMPORT_COLUMNS).toContain('test_method');
+    expect(IMPORT_COLUMNS).toContain('global_affiliate_url');
+    expect(IMPORT_COLUMNS).toContain('india_affiliate_url');
+    expect(IMPORT_COLUMNS).toContain('us_affiliate_url');
   });
 });
