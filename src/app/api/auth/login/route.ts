@@ -3,6 +3,7 @@ import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { verifyPassword, generateToken } from '@/lib/auth';
 import { rateLimit, getClientIP, IP_UNTRUSTABLE } from '@/lib/rate-limit';
+import { encryptTotpSecret, readTotpSecret } from '@/lib/totp-secret';
 import { isLockedOut, recordFailure, recordSuccess, getLockStatus, MAX_FAILURES, UNTRUSTABLE_BUCKET } from '@/lib/login-lockout';
 
 /**
@@ -87,17 +88,22 @@ export async function POST(req: NextRequest) {
       }
 
       const OTPAuth = await import('otpauth');
+      const resolvedSecret = readTotpSecret(user.two_factor_secret);
       const totp = new OTPAuth.TOTP({
         issuer: 'Alaya Insider',
         label: user.email,
         algorithm: 'SHA1',
         digits: 6,
         period: 30,
-        secret: OTPAuth.Secret.fromBase32(user.two_factor_secret),
+        secret: OTPAuth.Secret.fromBase32(resolvedSecret.secret),
       });
       const delta = totp.validate({ token: twoFactorCode.trim(), window: 1 });
       if (delta === null) {
         return NextResponse.json({ error: 'Invalid 2FA code' }, { status: 401 });
+      }
+      if (resolvedSecret.legacyPlaintext) {
+        db.prepare('UPDATE users SET two_factor_secret = ? WHERE id = ? AND two_factor_secret = ?')
+          .run(encryptTotpSecret(resolvedSecret.secret), user.id, user.two_factor_secret);
       }
     }
 
