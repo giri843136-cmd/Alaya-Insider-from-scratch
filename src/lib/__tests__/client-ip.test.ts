@@ -1,57 +1,51 @@
 /**
- * TASK 2 FIX D — getClientIP must reject client-injected X-Forwarded-For
- * chains. With the new nginx config (`proxy_set_header X-Forwarded-For
- * $remote_addr`), a conforming request carries EXACTLY ONE element; any
- * multi-element header means the client's spoofed chain survived to the app.
+ * Hostinger Node.js visitor IP handling:
+ * - X-Real-IP is the preferred Hostinger CDN-provided client address.
+ * - A single X-Forwarded-For value remains a compatibility fallback.
+ * - Never trust the left-most entry of a multi-hop chain.
  */
-
 import { getClientIP, IP_UNTRUSTABLE } from '../rate-limit';
 
 function reqWithHeaders(headers: Record<string, string>): Request {
-  return new Request('https://alayainsider.com/api/auth/login', {
-    method: 'POST',
-    headers,
-  });
+  return new Request('https://alayainsider.com/api/auth/login', { method: 'POST', headers });
 }
 
-describe('getClientIP (FIX D multi-element rejection)', () => {
-  it('X-Forwarded-For: 8.8.8.8,1.2.3.4  → IP_UNTRUSTABLE (spoofed chain rejected)', () => {
-    const req = reqWithHeaders({ 'x-forwarded-for': '8.8.8.8,1.2.3.4' });
-    expect(getClientIP(req)).toBe(IP_UNTRUSTABLE);
-  });
-
-  it('X-Forwarded-For: 8.8.8.8, 1.2.3.4 (spaces) → IP_UNTRUSTABLE too', () => {
-    const req = reqWithHeaders({ 'x-forwarded-for': '8.8.8.8, 1.2.3.4' });
-    expect(getClientIP(req)).toBe(IP_UNTRUSTABLE);
-  });
-
-  it('X-Forwarded-For: 8.8.8.8,1.2.3.4,10.0.0.1 (3 hops) → IP_UNTRUSTABLE', () => {
-    const req = reqWithHeaders({ 'x-forwarded-for': '8.8.8.8,1.2.3.4,10.0.0.1' });
-    expect(getClientIP(req)).toBe(IP_UNTRUSTABLE);
-  });
-
-  it('X-Forwarded-For: <single real client IP> → that IP (nginx-overwritten header)', () => {
-    const req = reqWithHeaders({ 'x-forwarded-for': '198.51.100.7' });
+describe('getClientIP (Hostinger proxy-aware resolution)', () => {
+  it('prefers X-Real-IP from Hostinger even when XFF contains an attacker-controlled prefix', () => {
+    const req = reqWithHeaders({
+      'x-real-ip': '198.51.100.7',
+      'x-forwarded-for': '8.8.8.8, 1.2.3.4, 198.51.100.7',
+    });
     expect(getClientIP(req)).toBe('198.51.100.7');
   });
 
-  it('single valid IPv6 element is accepted', () => {
-    const req = reqWithHeaders({ 'x-forwarded-for': '2001:db8::1' });
-    expect(getClientIP(req)).toBe('2001:db8::1');
+  it('accepts a valid X-Real-IP even when no XFF header is present', () => {
+    expect(getClientIP(reqWithHeaders({ 'x-real-ip': '203.0.113.42' }))).toBe('203.0.113.42');
   });
 
-  it('single garbage element → IP_UNTRUSTABLE (not parsed, not trusted)', () => {
-    const req = reqWithHeaders({ 'x-forwarded-for': 'not-an-ip' });
-    expect(getClientIP(req)).toBe(IP_UNTRUSTABLE);
+  it('rejects a malformed X-Real-IP rather than falling back to an attacker-controlled XFF', () => {
+    expect(getClientIP(reqWithHeaders({
+      'x-real-ip': 'not-an-ip',
+      'x-forwarded-for': '203.0.113.42',
+    }))).toBe(IP_UNTRUSTABLE);
   });
 
-  it('missing header → IP_UNTRUSTABLE', () => {
-    const req = reqWithHeaders({});
-    expect(getClientIP(req)).toBe(IP_UNTRUSTABLE);
+  it('rejects multi-element XFF if the Hostinger real-IP header is absent', () => {
+    expect(getClientIP(reqWithHeaders({ 'x-forwarded-for': '8.8.8.8,1.2.3.4' }))).toBe(IP_UNTRUSTABLE);
+    expect(getClientIP(reqWithHeaders({ 'x-forwarded-for': '8.8.8.8, 1.2.3.4,10.0.0.1' }))).toBe(IP_UNTRUSTABLE);
   });
 
-  it('X-Real-IP is never trusted, even alone (FIX B regression guard)', () => {
-    const req = reqWithHeaders({ 'x-real-ip': '6.6.6.6' });
-    expect(getClientIP(req)).toBe(IP_UNTRUSTABLE);
+  it('accepts a single XFF value as a compatibility fallback', () => {
+    expect(getClientIP(reqWithHeaders({ 'x-forwarded-for': '198.51.100.7' }))).toBe('198.51.100.7');
+  });
+
+  it('accepts a valid IPv6 address from X-Real-IP', () => {
+    expect(getClientIP(reqWithHeaders({ 'x-real-ip': '2001:db8::1' }))).toBe('2001:db8::1');
+  });
+
+  it('rejects malformed, missing and out-of-range addresses', () => {
+    expect(getClientIP(reqWithHeaders({ 'x-real-ip': 'not-an-ip' }))).toBe(IP_UNTRUSTABLE);
+    expect(getClientIP(reqWithHeaders({ 'x-real-ip': '999.1.1.1' }))).toBe(IP_UNTRUSTABLE);
+    expect(getClientIP(reqWithHeaders({}))).toBe(IP_UNTRUSTABLE);
   });
 });
