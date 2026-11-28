@@ -29,6 +29,7 @@ import fs from 'fs';
 import path from 'path';
 import getDb from './db';
 import { normalizeImageSource } from './image-provenance';
+import { resolveMediaStorage } from './media-storage';
 
 export interface ProvenanceRow {
   section: 'products' | 'product_images' | 'media';
@@ -135,11 +136,33 @@ function pathIsInside(candidate: string, root: string): boolean {
 export function fileState(
   image: string,
   roots: string[] = [path.join(process.cwd(), 'public'), path.join(process.cwd(), 'storage')],
+  uploadRoot?: string,
 ): 'yes' | 'no' | 'remote' {
   if (/^(?:https?:)?\/\//i.test(image) || /^data:/i.test(image) || /^[a-z][a-z0-9+.-]*:/i.test(image)) {
     return 'remote';
   }
   if (!image || image.includes(String.fromCharCode(92)) || image.includes(String.fromCharCode(0))) return 'no';
+
+  // Uploaded media is served as /api/uploads/<leaf> from the same persistent
+  // directory used by the upload route, not from public/ or storage/.
+  if (image.startsWith('/api/uploads/')) {
+    const match = image.match(/^\/api\/uploads\/([A-Za-z0-9._-]+)$/);
+    if (!match) return 'no';
+    let root: string;
+    try {
+      root = fs.realpathSync(uploadRoot ?? resolveMediaStorage().dir);
+    } catch {
+      return 'no';
+    }
+    const candidate = path.resolve(root, match[1]);
+    if (!pathIsInside(candidate, root)) return 'no';
+    try {
+      const realCandidate = fs.realpathSync(candidate);
+      return pathIsInside(realCandidate, root) && fs.statSync(realCandidate).isFile() ? 'yes' : 'no';
+    } catch {
+      return 'no';
+    }
+  }
 
   const relativePath = image.replace(/^\/+/, '');
   if (!relativePath) return 'no';
