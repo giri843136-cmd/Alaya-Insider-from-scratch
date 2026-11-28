@@ -272,7 +272,8 @@ describe('off-site backup', () => {
     const attempted = await ensureBackupVerifiedBeforeSchedule({
       verificationStatus: () => ({ verified: true, backup: 'db/2026-11-27T184200-a1b2c3d4/manifest.json' }),
       latestBackupManifest: 'db/2026-11-28T072257-b2c3d4e5/manifest.json',
-      lastRunAt: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
+      currentProducts: 1,
+      lastRunProducts: 1,
       verifyLatestBackup,
       createBackup,
     });
@@ -290,7 +291,8 @@ describe('off-site backup', () => {
     const attempted = await ensureBackupVerifiedBeforeSchedule({
       verificationStatus: () => ({ verified: false }),
       latestBackupManifest: 'db/2026-11-28T072257-b2c3d4e5/manifest.json',
-      lastRunAt: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
+      currentProducts: 1,
+      lastRunProducts: 1,
       verifyLatestBackup,
       createBackup,
     });
@@ -298,6 +300,25 @@ describe('off-site backup', () => {
     expect(attempted).toBe(false);
     expect(verifyLatestBackup).toHaveBeenCalledTimes(1);
     expect(createBackup).not.toHaveBeenCalled();
+  });
+
+  it('creates a fresh backup when the active catalogue count differs from the last upload', async () => {
+    const verifyLatestBackup = jest.fn().mockResolvedValue({ ok: false, reason: 'snapshot product count differs' });
+    const createBackup = jest.fn().mockResolvedValue({ ok: true });
+    const { ensureBackupVerifiedBeforeSchedule } = await import('@/lib/offsite-backup');
+
+    const attempted = await ensureBackupVerifiedBeforeSchedule({
+      verificationStatus: () => ({ verified: false }),
+      latestBackupManifest: 'db/2026-11-28T072257-b2c3d4e5/manifest.json',
+      currentProducts: 1,
+      lastRunProducts: 0,
+      verifyLatestBackup,
+      createBackup,
+    });
+
+    expect(attempted).toBe(true);
+    expect(verifyLatestBackup).toHaveBeenCalledTimes(1);
+    expect(createBackup).toHaveBeenCalledTimes(1);
   });
 
   it('starts the restore-verification pass immediately when the app boots', async () => {
