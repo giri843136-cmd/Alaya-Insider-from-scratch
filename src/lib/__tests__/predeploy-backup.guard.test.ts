@@ -58,7 +58,7 @@ describe('predeploy backup', () => {
     const file = fs.readdirSync(path.join(home, 'alaya-data', 'predeploy'))[0];
     expect(file).toMatch(/^predeploy-\d{8}T\d{6}Z-\d+\.db$/);
 
-    // The copy is a real database with the genuine product…
+    // The copy is a real database with the owner-selected product…
     const copy = new Database(path.join(home, 'alaya-data', 'predeploy', file), { readonly: true });
     expect(copy.prepare('SELECT slug FROM products').get().slug).toBe('owner-selected-product-slug');
     copy.close();
