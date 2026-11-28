@@ -11,7 +11,7 @@ import { invalidateContent } from '@/lib/revalidate';
  */
 export async function GET() {
   const user = await getAuthUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!user || !(user.permissions.all || user.permissions.settings)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   ensureDbReady();
   const db = getDb();
   const settings = db.prepare('SELECT * FROM site_settings').all() as any[];
@@ -23,7 +23,7 @@ export async function GET() {
 export async function PUT(req: NextRequest) {
   ensureDbReady();
   const user = await getAuthUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!user || !(user.permissions.all || user.permissions.settings)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   // P3 (owner ruling 2026-09-22): wrong-shape input is a CLIENT error —
   // a flat body (or empty object) must be 400 naming the expected shape,
