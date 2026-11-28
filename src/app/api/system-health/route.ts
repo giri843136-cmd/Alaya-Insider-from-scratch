@@ -85,10 +85,30 @@ export async function GET() {
   // not on other devices). The catalogue travels by database; the FILES travel
   // with the build. This reports the difference instead of leaving it to a
   // customer's broken <img>.
-  const imageRows = db
-    .prepare("SELECT slug, primary_image, gallery_images FROM products WHERE deleted_at IS NULL")
-    .all() as any[];
+  // Keep routine diagnostics bounded as the catalogue grows. Select an
+  // evenly-spaced sample by slug rather than the first N rows, which would
+  // otherwise keep checking only one part of the catalogue. The exhaustive
+  // audit remains available via GET /api/version?full=1 for an operator.
+  const IMAGE_SAMPLE_SIZE = 400;
+  const imageRowCount = Number(
+    (db.prepare(
+      "SELECT COUNT(*) AS n FROM products WHERE deleted_at IS NULL AND (primary_image IS NOT NULL OR gallery_images IS NOT NULL)"
+    ).get() as any)?.n ?? 0,
+  );
+  const imageStep = Math.max(1, Math.ceil(imageRowCount / IMAGE_SAMPLE_SIZE));
+  const imageRows = db.prepare(`
+    SELECT slug, primary_image, gallery_images
+    FROM (
+      SELECT slug, primary_image, gallery_images,
+             ROW_NUMBER() OVER (ORDER BY slug) AS rn
+      FROM products
+      WHERE deleted_at IS NULL AND (primary_image IS NOT NULL OR gallery_images IS NOT NULL)
+    )
+    WHERE (rn - 1) % ? = 0
+    LIMIT ?
+  `).all(imageStep, IMAGE_SAMPLE_SIZE) as any[];
   const images = checkImageIntegrity(imageRows);
+  const imagesSampled = imageRowCount > imageRows.length;
 
   // Errors
   const errorCount = (db.prepare("SELECT COUNT(*) as cnt FROM activity_logs WHERE action LIKE '%error%' AND created_at >= datetime('now','-7 days')").get() as any).cnt;
@@ -117,6 +137,9 @@ export async function GET() {
       missing: images.missing.slice(0, 20),
       missingCount: images.missing.length,
       ok: images.ok,
+      sampled: imagesSampled,
+      sampleSize: imageRows.length,
+      productsConsidered: imageRowCount,
     },
     import: {
       budgetMiB: importBudget,
