@@ -504,14 +504,13 @@ export function applyRowLoop(
   let updatedCount = 0;
   for (const row of rows) {
     if (row.errors.length) {
-      // INCIDENT UNIT 2: the parser's asin-ceiling error is blunt — when the
-      // row carries NO asin and the normalized title matches an alive
-      // product, the honest refusal is the identity one (update by asin, or
-      // rename), not a demand for an ASIN the operator may not have.
-      const onlyAsinCeiling =
-        row.errors.length === 1 && row.errors[0] === 'needs india_asin and/or us_asin';
+      // When a row has neither a stable ASIN nor an affiliate destination and
+      // its normalized title already exists, report the identity conflict
+      // rather than only the missing-link error.
+      const onlyAffiliateCeiling =
+        row.errors.length === 1 && row.errors[0] === 'needs at least one ASIN or affiliate URL (Global, India, or US)';
       const titleKey = normalizeTitleKey(row.name);
-      const titleMatch = onlyAsinCeiling && titleKey ? identity.aliveByTitle.get(titleKey) : null;
+      const titleMatch = onlyAffiliateCeiling && titleKey ? identity.aliveByTitle.get(titleKey) : null;
       if (titleMatch) {
         results.push({
           line: row.line, name: row.name, ok: false,
@@ -553,7 +552,7 @@ export function buildRowOutcomes(
       const onlyAsinCeiling =
         row.errors.length === 1 && row.errors[0] === 'needs india_asin and/or us_asin';
       const titleKey = normalizeTitleKey(row.name);
-      const titleMatch = onlyAsinCeiling && titleKey ? identity.aliveByTitle.get(titleKey) : null;
+      const titleMatch = onlyAffiliateCeiling && titleKey ? identity.aliveByTitle.get(titleKey) : null;
       if (titleMatch) {
         results.push({
           line: row.line, name: row.name, ok: false,
