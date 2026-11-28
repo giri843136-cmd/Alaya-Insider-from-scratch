@@ -259,6 +259,10 @@ describe('TASK 18 unit 4: the snapshot twin — marker-gated persistent-root fal
   });
 
   test('with SNAPSHOT_DIR set, the first run of a day produces a snapshot file; the second does nothing', async () => {
+    // A previous test exercises the persistent-root fallback and stamps the
+    // shared daily marker. Reset it so this explicit-directory case proves its
+    // own first-run behavior rather than inheriting another fixture's run.
+    db().prepare("DELETE FROM click_maintenance WHERE key = 'snapshot_daily'").run();
     const fs = require('fs');
     const os = require('os');
     const path = require('path');
