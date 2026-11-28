@@ -46,7 +46,14 @@ describe('cookie-authenticated mutation origin guard', () => {
     expect(middleware(request('GET', { origin: 'https://attacker.example' })).status).toBe(200);
   });
 
-  it('keeps explicit Bearer clients independent of ambient-cookie CSRF checks', () => {
-    expect(middleware(request('POST', { authorization: 'Bearer explicit-api-token' })).status).toBe(200);
+  it('does not exempt mixed cookie and Bearer requests from CSRF checks', () => {
+    expect(middleware(request('POST', {
+      authorization: 'Bearer explicit-api-token',
+      origin: 'https://attacker.example',
+    })).status).toBe(403);
+  });
+
+  it('keeps Bearer-only API clients independent of ambient-cookie CSRF checks', () => {
+    expect(middleware(request('POST', { authorization: 'Bearer explicit-api-token' }, '')).status).toBe(200);
   });
 });
