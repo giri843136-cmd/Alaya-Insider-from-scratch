@@ -1,7 +1,7 @@
 /**
  * Build-derived deploy canary (owner-mandated redesign, 2026-09-21).
  *
- * The old x-app-rev was a hand-edited APP_REV counter in middleware.ts —
+ * The old x-app-rev was a hand-edited APP_REV counter in proxy.ts —
  * one forgotten bump and the canary proves nothing (rev "6" dated nothing
  * about the seven security commits that shipped after f339c33). The value
  * is now DERIVED: scripts/write-build-marker.mjs stamps the build commit's
@@ -176,7 +176,7 @@ describe('x-app-rev is build-derived (no hand counter)', () => {
     jest.mock('@/lib/init', () => ({ ensureDbReady: () => {} }));
     const { middleware } = require('@/middleware') as { middleware: (r: any) => { headers: { get: (k: string) => string | null } } };
     const mk = (p: string) => ({ nextUrl: new URL('http://localhost' + p), url: 'http://localhost' + p, cookies: { get: () => undefined }, headers: new Headers() });
-    const withMarker = middleware(mk('/'));
+    const withMarker = proxy(mk('/'));
     expect(withMarker.headers.get('x-app-rev')).toMatch(/^[0-9a-f]{7,40}$/);
   });
 });
