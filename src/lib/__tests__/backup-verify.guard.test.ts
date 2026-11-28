@@ -209,7 +209,17 @@ describe('backup verification', () => {
     const folder = '2026-11-27T182445-a1b2c3d4';
     const timestampedObjects = new Map<string, Obj>();
     for (const [name, bytes] of objects) {
-      timestampedObjects.set(name.replace('db/2026-11-27/', `db/${folder}/`), bytes);
+      const renamed = name.replace('db/2026-11-27/', `db/${folder}/`);
+      if (name === 'db/2026-11-27/manifest.json') {
+        const manifest = JSON.parse(bytes.toString('utf8'));
+        manifest.parts = manifest.parts.map((part: { name: string }) => ({
+          ...part,
+          name: part.name.replace('db/2026-11-27/', `db/${folder}/`),
+        }));
+        timestampedObjects.set(renamed, Buffer.from(JSON.stringify(manifest)));
+      } else {
+        timestampedObjects.set(renamed, bytes);
+      }
     }
 
     const report = await run(timestampedObjects, `${folder}/`);
