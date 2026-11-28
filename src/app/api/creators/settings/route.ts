@@ -4,7 +4,7 @@ import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
 import {
   encryptSecret, clearStoredCredentials, clearTokenCache,
-  getAllDiagnostics, getDiagnostics, validatePartnerTag,
+  getAllDiagnostics, getDiagnostics, validatePartnerTag, isAllowedTokenEndpoint,
   storedSecretHealth,
   STORES, type Store,
 } from '@/lib/creators-api';
@@ -108,7 +108,15 @@ export async function PUT(req: NextRequest) {
     const version = (body.version || '').trim();
     const partnerTag = (body.partnerTag || '').trim();
     const marketplace = (body.marketplace || '').trim() || cfg.marketplace;
-    const tokenEndpoint = (body.tokenEndpoint || '').trim();
+    if (body.tokenEndpoint !== undefined && body.tokenEndpoint !== null && typeof body.tokenEndpoint !== 'string') {
+      return NextResponse.json({ error: 'Token endpoint must be a text URL or left blank for automatic selection' }, { status: 400 });
+    }
+    const tokenEndpoint = typeof body.tokenEndpoint === 'string' ? body.tokenEndpoint.trim() : '';
+    if (tokenEndpoint && !isAllowedTokenEndpoint(tokenEndpoint)) {
+      return NextResponse.json({
+        error: 'Only official Amazon OAuth endpoints are allowed: api.amazon.com, api.amazon.co.uk or api.amazon.co.jp. Leave this blank to select automatically.',
+      }, { status: 400 });
+    }
 
     if (!clientId) return NextResponse.json({ error: 'Credential ID is required' }, { status: 400 });
     if (!version) return NextResponse.json({ error: 'Credential version is required (e.g. 3.2)' }, { status: 400 });
