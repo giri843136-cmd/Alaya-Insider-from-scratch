@@ -72,6 +72,12 @@ export async function POST(req: NextRequest) {
   if (existing) return NextResponse.json({ error: 'Email or username already exists' }, { status: 400 });
 
   const roleName = typeof data.role === 'string' ? data.role : 'editor';
+  // "all" is the root privilege in this permission model. Keep the privilege
+  // boundary explicit here so future roles or a broader permission map cannot
+  // let a non-super-admin mint another super-admin account.
+  if (roleName === 'super_admin' && authUser.role_name !== 'super_admin') {
+    return NextResponse.json({ error: 'Only an existing super admin can create another super admin.' }, { status: 403 });
+  }
   const role = db.prepare('SELECT id FROM roles WHERE name = ?').get(roleName) as any;
   if (!role) return NextResponse.json({ error: 'Invalid role' }, { status: 400 });
 
