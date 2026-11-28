@@ -27,4 +27,4 @@ export const EXPERIENTIAL_RE = new RegExp(
 );
 
 // Judgment claims: stripped only when the row lacks the required opinion basis.
-export const JUDGMENT_RE = /(worth\\s+it\\??|buy-it-for-life|\\bbest\\b|\\bultimate\\b|top\\s+pick|editor'?s\\s+choice)/i;
+export const JUDGMENT_RE = /(worth\s+it\??|buy-it-for-life|\bbest\b|\bultimate\b|top\s+pick|editor'?s\s+choice)/i;
