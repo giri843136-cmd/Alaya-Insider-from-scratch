@@ -16,7 +16,7 @@
  * A backed claim is a lawful claim — the flag exists to surface UNSUPPORTED
  * stored language, never to police supported language.
  */
-import { EXPERIENTIAL_RE, JUDGMENT_RE } from '@/lib/seo';
+import { EXPERIENTIAL_RE, JUDGMENT_RE } from '@/lib/seo-claims';
 
 export interface ClaimFlag {
   field: string;
