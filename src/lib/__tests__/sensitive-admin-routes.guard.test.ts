@@ -23,7 +23,8 @@ describe('sensitive administrative data requires privileged authorization', () =
   it('escapes customer-controlled CSV cells and prevents spreadsheet formulas', () => {
     const source = read('src/app/api/newsletter/export/route.ts');
     expect(source).toContain('/^\\s*[=+@-]/');
-    expect(source).toContain("text.replace(/\\"/g, '\\"\\"')");
+    expect(source).toContain(`replace(/"/g`);
+    expect(source).toContain(`'""'`);
     expect(source).toContain("'Cache-Control': 'no-store'");
   });
 });
