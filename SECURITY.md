@@ -24,7 +24,7 @@ The repository owner should enable the following controls in GitHub Settings. Th
 - Enable private vulnerability reporting.
 - This repository is private. GitHub currently requires GitHub Code Security for CodeQL/code scanning and dependency review on private repositories. Once the required entitlement is active and Code Security is enabled, add the repository variable `ENABLE_PRIVATE_CODE_SECURITY=true` to activate those two workflows. Until then, the CI `npm audit --audit-level=high` job is the dependency vulnerability gate.
 - Keep production secrets in Hostinger's environment configuration, not in Git, build logs, or issue comments.
-- Keep privileged outbound integrations pinned to their provider endpoints. Amazon OAuth credentials are sent only to the exact official Amazon token endpoints; Supabase Storage is restricted to a root HTTPS `*.supabase.co` project URL. Requests carrying OAuth or Supabase credentials must not follow redirects.
+- Keep privileged outbound integrations pinned to their provider endpoints. Amazon OAuth credentials are sent only to the exact official Amazon token endpoints; Supabase Storage is restricted to a root HTTPS `*.supabase.co` project URL; MaxMind license-key downloads use the fixed MaxMind endpoint. Requests carrying OAuth, Supabase or MaxMind credentials must not follow redirects.
 
 ## Operational notes
 
