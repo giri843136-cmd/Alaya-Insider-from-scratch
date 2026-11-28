@@ -14,6 +14,7 @@ import { describeDbLocation } from '@/lib/db-path';
 import { assessRuntimeFreshness } from '@/lib/build-marker';
 import { getCatalogueRevision } from '@/lib/catalogue-revision';
 import { resolveMediaStorage } from '@/lib/media-storage';
+import { getAuthUser } from '@/lib/auth';
 
 /**
  * Which build is THIS device actually talking to? (owner report, 2026-11-26)
@@ -128,6 +129,15 @@ export async function GET(request: Request) {
     full = new URL(request?.url || 'http://localhost/api/version').searchParams.get('full') === '1';
   } catch {
     full = false;
+  }
+  // The standard build identity remains public for cross-device diagnostics.
+  // The exhaustive catalogue/media walk is expensive and requires an
+  // explicitly privileged operator session.
+  if (full) {
+    const user = await getAuthUser();
+    if (!user || !user.permissions.all) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
+    }
   }
   const build = readBuildMarker();
   const instanceStartedAt = new Date(Math.round(Date.now() - process.uptime() * 1000));
