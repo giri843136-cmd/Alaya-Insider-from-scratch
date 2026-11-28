@@ -72,6 +72,22 @@ describe('per-request nonce Content Security Policy', () => {
     expect(analytics.match(/nonce=\{nonce\}/g) || []).toHaveLength(2);
   });
 
+  it('nonce-authorizes every page-level JSON-LD script surface', () => {
+    const pages = [
+      'src/app/(public)/about/page.tsx',
+      'src/app/(public)/contact/page.tsx',
+      'src/app/(public)/page.tsx',
+      'src/app/(public)/journal/[slug]/page.tsx',
+      'src/app/(public)/product/[slug]/page.tsx',
+      'src/app/(public)/category/[...slug]/page.tsx',
+    ];
+    for (const file of pages) {
+      const source = read(file);
+      expect(source).toContain("from '@/lib/csp-nonce'");
+      expect(source).toMatch(/<script[^>]*nonce=\{nonce\}/s);
+    }
+  });
+
   it('does not leave a static unsafe-inline script policy in next.config', () => {
     const config = read('next.config.mjs');
     expect(config).not.toContain('Content-Security-Policy');
