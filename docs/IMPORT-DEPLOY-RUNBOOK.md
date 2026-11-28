@@ -44,11 +44,17 @@ HTTP(S) URLs; the US Shopping field accepts Amazon.com links only. The
 `current_price` value remains internal and is not rendered publicly.
 
 **Existing product updates:** an ASIN match updates the existing product.
-Columns absent from an older CSV leave their stored values unchanged; a column
-present with an empty cell explicitly clears that field. Existing `asin`,
-`india_asin` and `us_asin` columns remain supported. New rows default to
-`draft`; the status column also accepts `in_review`, `ready`, `published`,
-`archived`, `out_of_stock` and `expired`.
+Columns absent from a CSV leave their stored values unchanged; a column
+present with an empty cell explicitly clears that field. A supplied slug may be
+custom, but it must be lowercase letters/numbers separated by single hyphens
+and unique; it updates the product URL only when the slug cell is nonblank.
+An omitted or blank slug preserves the existing URL. Existing `asin`,
+`india_asin` and `us_asin` columns remain supported. Older ASIN-only files
+still derive Amazon destinations; files containing the dedicated Global,
+India or US URL columns only change the destinations explicitly supplied.
+New non-Amazon affiliate URLs can be imported without an ASIN. New rows default
+to `draft`; the status column also accepts `in_review`, `ready`,
+`published`, `archived`, `out_of_stock` and `expired`.
 
 ---
 
