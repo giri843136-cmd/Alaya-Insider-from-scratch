@@ -6,7 +6,7 @@ import { isDuplicateNewsletterEmailError } from '@/lib/newsletter-errors';
 const read = (file: string) => fs.readFileSync(path.join(process.cwd(), file), 'utf8');
 
 describe('admin contact mutation validation', () => {
-  it.each([null, undefined, 12, {}, '', '   ', 'x'.repeat(129), 'message\\nforged'])(
+  it.each([null, undefined, 12, {}, '', '   ', 'x'.repeat(129), 'message' + String.fromCharCode(10) + 'forged'])(
     'rejects an invalid message identifier: %s',
     (id) => {
       expect(validateContactSubmissionId(id).ok).toBe(false);
