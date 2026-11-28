@@ -54,7 +54,7 @@ export async function PATCH(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   const user = await getAuthUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!user || !user.permissions.all) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   ensureDbReady();
   const { id } = await req.json();
   if (!id) return NextResponse.json({ error: 'id is required' }, { status: 400 });
@@ -65,7 +65,7 @@ export async function DELETE(req: NextRequest) {
 
 export async function GET() {
   const user = await getAuthUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!user || !user.permissions.all) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   ensureDbReady();
   const submissions = getDb().prepare('SELECT * FROM contact_submissions ORDER BY created_at DESC').all();
   return NextResponse.json({ submissions });
