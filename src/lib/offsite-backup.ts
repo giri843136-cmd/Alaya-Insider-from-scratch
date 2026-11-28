@@ -87,7 +87,7 @@ export function normalizeSupabaseProjectUrl(value: unknown): string | null {
       !/^[a-z0-9][a-z0-9-]*\.supabase\.co$/i.test(parsed.hostname) ||
       (parsed.pathname !== '' && parsed.pathname !== '/') || parsed.search || parsed.hash
     ) return null;
-    return \`https://\${parsed.hostname.toLowerCase()}\`;
+    return `https://${parsed.hostname.toLowerCase()}`;
   } catch {
     return null;
   }
