@@ -12,7 +12,8 @@
 type Attribute = { name: string; value: string };
 type Token =
   | { type: 'text'; value: string; next: number }
-  | { type: 'start' | 'end'; name: string; attrs: Attribute[]; selfClosing: boolean; next: number }
+  | { type: 'start'; name: string; attrs: Attribute[]; selfClosing: boolean; next: number }
+  | { type: 'end'; name: string; attrs: Attribute[]; selfClosing: boolean; next: number }
   | { type: 'skip'; next: number };
 
 const ALLOWED_TAGS = new Set([
