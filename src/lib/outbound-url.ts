@@ -24,7 +24,7 @@ export function safeOutboundUrl(value: unknown): string {
   try {
     const url = new URL(raw);
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return '';
-    if (!url.hostname) return '';
+    if (!url.hostname || url.username || url.password) return '';
     return url.toString();
   } catch {
     return '';
