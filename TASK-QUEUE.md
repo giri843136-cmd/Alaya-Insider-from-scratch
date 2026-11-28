@@ -48,42 +48,62 @@ DONE:
         recovery docs (d578eb3), client-IP trust + AUTH_SECRET serving guard
         (535afa2).
 
-NOT STARTED (work in this order):
-[x] TASK 6  — link liveness              (DONE-VERIFIED 2026-11-28 via internal-links.guard)
-[ ] TASK 11 — cache-control   (RUN EARLY: TASK 2's middleware stamps no-store
-        on every public page)
-[x] TASK 7  — canonical + meta            (DONE-VERIFIED 2026-11-28 — see CLOSING LEDGER row; this box was stale)
-[x] TASK 8  — og + og:image               (DONE-VERIFIED 2026-11-28 — see CLOSING LEDGER row; this box was stale)
-[x] TASK 9  — image provenance CSV + alt     (DONE-VERIFIED 2026-11-28 — /api/admin/image-provenance)
-[ ] TASK 10 — breadcrumb + sitemap
-[ ] TASK 12 — internal links
-[ ] TASK 13 — thin-content guard
-[ ] TASK 14 — product template v2
-[ ] TASK 15 — remove "Honest Review"/testing overclaims
-[ ] TASK 16 — journal depth + affiliate links
-[ ] TASK 17 — slug year fix
-[ ] TASK 17b — repo-file exposure check (UPDATED WAVE 0, 2026-09-19):
-        scripts/price-workflow.md REMOVED FROM HEAD (WAVE 0.2) — it carried
-        the infrastructure host address, SSH port and username at a public
-        raw URL; a full-tree token sweep proved it was the ONLY tracked file
-        carrying that address and that no private key material or key file
-        was ever tracked. HISTORY still holds it (repo public since
-        68a016b, 2026-08-24) — the chosen remedy is ROTATION of that host's
-        credentials by the owner, not history rewriting; the host belongs to
-        the cancelled VPS path (TASK 28). ASK_ME: rotate or formally
-        decommission those credentials.
-        (was: purge scripts/price-workflow.md from history; rotate
-        credentials for that host)
-[x] TASK 18 — click tracking via sendBeacon on the existing /api/clicks (DONE-VERIFIED 2026-09-24: units bf2fc2c + b0e6782, canary-proven; see TASK 18 row below)
-[ ] TASK 19 — static + ISR
-[ ] TASK 20 — performance
-[ ] TASK 21 — 50k headroom test
-[ ] TASK 22 — harden the EXISTING src/lib/creators-api.ts (do not rebuild;
-        keep PRICE_ENRICHMENT_ENABLED off)
-[~] TASK 23 — GSC/Bing runbook           (doc shipped 2026-11-28; owner verification/submission remain)
-[x] TASK 24 — revenue report             (DONE-VERIFIED 2026-11-28 — /admin/revenue; see CLOSING LEDGER row)
-[ ] TASK 25 — deploy docs
-[ ] TASK 11 — cache-control (REVERTED 2026-09-19 per the owner's rule 2:
+CURRENT IMPLEMENTATION STATUS (reconciled 2026-11-29)
+Repository tip reviewed: `0633ea2` (PR #207; documentation-only).
+Last recorded production canary: `dcf727f` (`/api/version`: full SHA matched disk SHA,
+`stale:false`, `warnings:[]`). The newer documentation-only tip is NOT claimed
+as live until Hostinger's deployed identity confirms it.
+
+COMPLETED / GUARD-VERIFIED:
+[x] TASK 6  — internal-link liveness (43 literal links, 0 dead; internal-links.guard)
+[x] TASK 7  — canonical metadata (canonical-meta.guard; public route metadata coverage)
+[x] TASK 8  — Open Graph metadata and image provenance (og-meta.guard)
+[x] TASK 9  — image provenance + alt-text CSV (admin-gated /api/admin/image-provenance)
+[x] TASK 10 — breadcrumb + scalable sitemap (Breadcrumbs.tsx; sitemap index + 45,000-URL shards)
+[x] TASK 11 — cache policy CLOSED: APIs/admin/cookie-bearing requests no-store; anonymous
+         HTML is intentionally private/no-cache with CDN + surrogate no-store so admin
+         edits appear consistently across devices; public static assets retain their
+         separate cache policy. See src/proxy.ts and middleware.cache-policy tests.
+[x] TASK 12 — internal links and orphan-link census (20/20 linked; 0 orphans)
+[x] TASK 13 — thin-content / archive rendering guard (archive-server-render + sitemap + P9)
+[~] TASK 15 — claim-safety implementation is in place for product/article title and
+         description emission (TASK 15, P2, U and V records below). Owner editorial
+         decisions remain for the year/superlative report (P3/P4); stored copy was not
+         silently rewritten. This is not an open implementation defect.
+[x] TASK 16 — journal affiliate linking, related-product references and publish gate
+[x] TASK 18 — durable outbound-click tracking and reporting
+[x] TASK 24 — honest revenue/click report (earnings remain unavailable without a commission feed)
+[x] TASK 25 — Hostinger deployment documentation and platform-truth runbook
+[x] TASK 26 — public category API projection excludes internal ids
+[x] TASK 27 — affiliate disclosure contrast and CTA adjacency
+[x] TASK 28 / 28b / 28d — cancelled VPS deployment path; retained only as a guarded historical record
+[~] TASK 23 — GSC/Bing runbook shipped; owner must verify properties, submit sitemap and
+         inspect index coverage.
+[~] TASK 31 — snapshot policy, routes and tests shipped; owner must configure SNAPSHOT_DIR
+         outside the application root/public in hPanel, then verify a fresh snapshot and
+         a restore against a separate copy.
+
+OPEN / OWNER-DEPENDENT:
+[ ] TASK 14 — product template v2 (backlog; no implementation brief or acceptance criteria recorded)
+[ ] TASK 17 — live slug/year decision; preserve existing URLs unless owner explicitly authorizes
+         a rename and its redirect plan.
+[ ] TASK 17b — owner to rotate or formally decommission credentials for the retired VPS host;
+         never paste secret values into chat.
+[ ] TASK 19 — static/ISR remains deferred while public HTML is deliberately non-shared-cache
+         under the owner’s cross-device freshness policy; requires a policy/Hostinger-cache decision.
+[ ] TASK 20 — real-device performance verification; hPanel heap ceiling and field measurements
+         are still required before changing runtime budgets.
+[ ] TASK 21 — 50k headroom test; depends on the import-ceiling and Hostinger capacity evidence.
+[ ] TASK 22 — harden the existing creators-api only after TASK 32; keep price enrichment disabled.
+[ ] TASK 32 — owner configures CREATORS_* and CRON_SECRET in hPanel; values remain private.
+[ ] POLICY PAGES — owner supplies legal copy or explicitly retires terms/returns/shipping paths.
+
+This current summary supersedes the stale opening checklist below in older revisions.
+Historical incident notes and prior decisions remain preserved below; do not read an old
+checkbox or proposed design in those notes as the present implementation status.
+
+HISTORICAL TASK 11 CACHE-CONTROL ATTEMPT (REVERTED THEN RE-LANDED; FINAL STATUS ABOVE):
+
         production verification failed, fix-forward exhausted, so main must
         match what prod serves. Commit 0bd766d preserved on wip/task-11-cache
         (pushed). Final evidence — even after the owner's hPanel unblock AND
@@ -1044,17 +1064,17 @@ assume AUTH_SECRET rotation or the admin password change happened — both stay 
 | TASK 7 canonical + meta | queue | DONE-VERIFIED (2026-11-28, re-measured) | Row was stale (written before the work landed). `src/lib/seo.ts` → `canonicalFor`/`canonicalMeta` emit `alternates.canonical`; **20 public files** call it and **18/18** public `page.tsx` files carry metadata; query strings are never canonical by rule. `canonical-meta.guard` in suite. Evidence: `grep -rl canonicalMeta "src/app/(public)" | wc -l` → 20. |
 | TASK 8 og + og:image | queue | DONE-VERIFIED (2026-11-28, re-measured) | Row was stale. `ogMeta()` in `src/lib/seo.ts` is wired into **18/18** public pages; og:image follows the data (row image when present, site default only on opt-in index pages, never invented for a row without one) and becomes absolute. `og-meta.guard` in suite. Evidence: `grep -rl ogMeta "src/app/(public)"/*/page.tsx` → every page. |
 | TASK 9 image provenance + alt CSV | queue | DONE-VERIFIED (2026-11-28) | `/admin/media` → "Download image provenance + alt text (CSV)" → `GET /api/admin/image-provenance?download=1` (admin-gated, `no-store`, counts in `X-Rows`/`X-Unverified`/`X-Alt-Fallbacks`/`X-Missing-Files`). One row per emitted image (products, gallery entries, product_images, media) with: `provenance` computed by the SAME `normalizeImageSource` the write paths use (junk such as "scraped-from-the-listing" lands UNVERIFIED, raw claim preserved beside it), `alt_origin` = authored / product-name fallback / empty (the fallback is what the page emits, and 18 rows sharing a name is exactly the pattern worth seeing), `file_present` yes/no/remote. CSV-injection defused (formula markers even after leading whitespace are prefixed with an apostrophe) and fields quoted. The export is super-admin-only; local file checks resolve real paths under public/storage or the same persistent upload root used by `ensureMediaStorage()`, and refuse traversal or symlinks outside those roots. 10 guards, including formula injection, permission ordering and external-symlink path refusal. |
-| TASK 10 breadcrumb + sitemap | queue | DONE-VERIFIED | sitemap 56 entries, guard-enforced (P8, 24bc36e); breadcrumbs render on product/category. SCALE BOUNDARY (Unit I 2026-09-25, ledger-only — NOT built): src/app/sitemap.ts returns ONE MetadataRoute.Sitemap array and the platform serialises it to a single sitemap.xml — this stops working when the array exceeds Google's 50,000-URL / 50 MB (decompressed) per-file ceiling, whichever lands first. At the current ~56 entries per ~20 products + the fixed catalogue/brand/category surfaces, that is roughly 55,000–65,000 published products (the fixed + derived surfaces scale sub-linearly). PROPOSED, as one unit: a sitemap index (app/sitemap.xml/route.ts emitting <sitemapindex> over sharded children, e.g. /sitemaps/products-[page].xml at 10,000 URLs per shard) — sitemaps.py-style chunking; robots.txt then points at the index. Deliberately NOT built now: at any plausible catalogue for this host the current path works, and the index adds cache/graph complexity to every deploy for a ceiling that is two orders of magnitude away. Revisit trigger: published+alive count crossing ~40,000 (80% of a shard). |
-| TASK 11 cache-control | queue | DONE-VERIFIED (closed) | Unit 3 (406e116): edge injects no-store; origin proven correct; FINDINGS §1253 |
+| TASK 10 breadcrumb + sitemap | queue | DONE-VERIFIED (sharding implemented) | Breadcrumbs render through `src/components/public/Breadcrumbs.tsx` with BreadcrumbList structured data. The old single-file sitemap scale proposal is superseded: `src/app/sitemap.xml/route.ts` now emits a URLset or sitemap index, and `src/app/sitemap/[id]/route.ts` serves 45,000-URL shards; sitemap entries are generated from the live catalogue and depth-3 category emission is covered by `unit-ah-x6-sitemap-depth.guard.test.ts`. `robots.txt` continues to name `/sitemap.xml`. |
+| TASK 11 cache-control | queue | DONE-VERIFIED (closed; current owner policy) | `src/proxy.ts` is the single response-policy source: admin/API and cookie-bearing requests remain no-store; anonymous public HTML is deliberately `private, no-cache, max-age=0, must-revalidate` with CDN/Surrogate `no-store`, preserving the owner's cross-device admin-edit freshness requirement; public static assets keep a separate bounded asset-cache policy. Covered by `middleware.cache-policy.test.ts`. Earlier cache proposals in the incident history below are superseded. |
 | TASK 12 internal links | queue | DONE-VERIFIED | A1 closed by P5 d071c94 + orphan census (20/20 linked, 0 orphans) |
 | TASK 13 thin-content guard | queue | DONE-VERIFIED | archive-server-render.guard + P8 sitemap guard + P9 render net |
 | TASK 14 product template v2 | queue | OPEN | no owner action; queue order |
-| TASK 15 Honest Review overclaims | queue | OPEN (prod residue) | prod article title still "Honest Review: Aesop Skincare Range" (seeded copy); repo grep: only seed/populate scripts + seo_title literal remain in code paths. Owner: edit the article (editor) or rule on reseed |
+| TASK 15 claim-safety | queue | PARTIAL — implementation complete; owner editorial decisions remain | Product/article output gates now cover title and description emission (see TASK 15, P2, U and V receipts below); unsupported claims are not emitted merely because legacy stored copy remains. P3/P4 are report-only owner decisions for the kitchen article year/superlative wording and broader stored-copy inventory. No article/product row or URL was silently rewritten. |
 | TASK 16 journal affiliate depth | queue | DONE-VERIFIED | P9 (403af03): picker, markers, related block, publish gate; 3 grandfathered |
 | TASK 17 slug year fix | queue | OPEN | data-dependent (slugs in prod); owner ruling on renaming live URLs |
 | TASK 17b credential rotation (price-workflow host) | queue | OPEN | owner: rotate/decommission that host's creds (ASK_ME on record) |
 | TASK 18 sendBeacon click tracking | queue | DONE-VERIFIED | bf2fc2c (durable transport + GET writer) + b0e6782 (read path); canaries bf2fc2c (poll 5) and b0e6782 (poll 5); guards task18-click-durability 9/9 + task18-earnings-readpath 5/5, both red-first |
-| TASK 19 static + ISR | queue | OPEN | NOTE: TASK 11 verdict shows edge forces no-store — ISR value is capped until owner flips the hPanel cache toggle; sequence AFTER that toggle |
+| TASK 19 static + ISR | queue | DEFERRED / OPEN | Public HTML is intentionally non-shared-cache under the owner's cross-device freshness ruling (TASK 11); do not enable ISR/shared HTML caching until the owner changes that consistency policy and Hostinger edge behavior is verified. |
 | TASK 20 performance | queue | OPEN | heap ceiling input still missing (owner hPanel read) |
 | TASK 21 50k headroom test | queue | OPEN | depends on import ceilings measured Unit 1 (100k = chunked protocol needed) |
 | TASK 22 creators-api hardening | queue | OPEN | stays PRICE_ENRICHMENT_ENABLED off; TASK 32 first |
