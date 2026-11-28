@@ -1,5 +1,4 @@
-import type { Config } from "tailwindcss";
-const config: Config = {
+const config = {
   content: ["./src/**/*.{js,ts,jsx,tsx,mdx}"],
   future: {
     // Touch devices: `hover:` no longer sticks after a tap. The card lift and
