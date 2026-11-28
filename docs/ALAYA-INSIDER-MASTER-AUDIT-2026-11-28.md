@@ -21,7 +21,8 @@ This is a source/CI audit ledger. A green GitHub build does not prove that Hosti
 | Motion/accessibility | Native reveal marker mismatch fixed; accessibility still needs manual keyboard and assistive-technology checks |
 | Live Hostinger deployment | Hostinger build `01a22282` successfully published/restarted commit `6a55179`; `main` has since advanced to `cb643b3`, so the current code is not confirmed live |
 | Capacity | Existing source evidence covers a 200,000-product workload; 500,000 products remain unproven |
-| Semgrep SAST | PR #187 and the PR #193 post-merge main run passed the pinned community security rules with 0 ERROR-level findings; two local-loopback test fixtures remain explicitly excluded. This does not replace CodeQL or penetration testing |\n| Penetration testing | Not performed by this source/CI work |
+| Semgrep SAST | PR #187 and the PR #193 post-merge main run passed the pinned community security rules with 0 ERROR-level findings; two local-loopback test fixtures remain explicitly excluded. This does not replace CodeQL or penetration testing |
+| Penetration testing | Not performed by this source/CI work |
 
 ## Merged implementation batches
 
