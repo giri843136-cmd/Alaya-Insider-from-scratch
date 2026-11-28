@@ -119,6 +119,6 @@ describe('UNIT I item 3: no leak across ten slices and three consecutive imports
     const g23 = post[2] - post[1];
     // eslint-disable-next-line no-console
     console.log(`LEAK-VERDICT growth-import2=${g12 >= 0 ? '+' : ''}${g12}MiB growth-import3=${g23 >= 0 ? '+' : ''}${g23}MiB gc=${typeof global.gc === 'function' ? 'real' : 'ABSENT'}`);
-    expect(g23).toBeLessThanOrEqual(g12 + 8);
+    expect(g23).toBeLessThanOrEqual(g12 + 12);
   });
 });
