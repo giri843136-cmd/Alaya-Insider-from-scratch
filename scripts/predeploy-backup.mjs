@@ -542,14 +542,9 @@ async function inspectSupabaseBackups(Database) {
         } catch {
           /* older schema: compare its complete product count */
         }
-        let genuineProduct = false;
-        try {
-          genuineProduct = Number(restoredDb.prepare(
-            "SELECT COUNT(*) AS n FROM products WHERE slug = 'kenhao-67w-3-port-car-charger-dual-usb-c-and-usb-a'",
-          ).get()?.n ?? 0) > 0;
-        } catch {
-          genuineProduct = false;
-        }
+        // Backups must be judged by catalogue integrity, not by the presence
+        // of one demo/import fixture slug that a real owner may never use.
+        const hasLiveProducts = liveProducts > 0;
 
         let manifestCountsMatch = true;
         if (manifest.counts && typeof manifest.counts === 'object' && !Array.isArray(manifest.counts)) {
@@ -562,7 +557,7 @@ async function inspectSupabaseBackups(Database) {
         }
         const manifestProductsMatch = !Number.isFinite(manifest.products) || liveProducts === Number(manifest.products);
         const verified = health.integrity === 'ok' && health.foreignKeys === 'ok' &&
-          manifestCountsMatch && manifestProductsMatch && genuineProduct;
+          manifestCountsMatch && manifestProductsMatch && hasLiveProducts;
         candidates.push({
           candidateNumber: index + 1,
           source: 'supabase-storage',
@@ -576,7 +571,7 @@ async function inspectSupabaseBackups(Database) {
           liveProducts,
           categories: details.counts.categories ?? null,
           brands: details.counts.brands ?? null,
-          genuineProduct,
+          hasLiveProducts,
           manifestCountsMatch,
           manifestProductsMatch,
           compressedBytes: totalBytes,
@@ -699,11 +694,16 @@ async function liveDeploymentEvidence(offsiteBackups = null) {
       ? Date.parse(verification.createdAt)
       : backupManifestCreatedAt(manifestName);
     const storageInspectionRequired = offsiteBackups?.configured === true && offsiteBackups?.reachable === true;
+    const inspectedCandidates = Array.isArray(offsiteBackups?.candidates) ? offsiteBackups.candidates : [];
     const inspectedCandidate = storageInspectionRequired && manifestFolder
-      ? (Array.isArray(offsiteBackups.candidates)
-          ? offsiteBackups.candidates.find((candidate) => candidate.backup === manifestFolder && candidate.verified === true)
-          : null)
+      ? inspectedCandidates.find((candidate) => candidate.backup === manifestFolder && candidate.verified === true)
       : null;
+    const latestInspectedCandidate = storageInspectionRequired ? inspectedCandidates[0] ?? null : null;
+    const latestStorageBackupVerified = !storageInspectionRequired || Boolean(
+      latestInspectedCandidate &&
+      latestInspectedCandidate.backup === manifestFolder &&
+      latestInspectedCandidate.verified === true,
+    );
     const verifiedAt = Date.parse(verification.at || '');
     const recordedVerified = verification.verified === true;
     const backupConfigured = backupStatus.configured === true;
@@ -729,6 +729,7 @@ async function liveDeploymentEvidence(offsiteBackups = null) {
     else if (!verificationFresh) backupReason = 'offsite-backup-verification-stale';
     else if (!latestRunMatches) backupReason = 'latest-backup-not-verified';
     else if (storageInspectionRequired && !inspectedCandidate) backupReason = 'backup-verification-not-confirmed-by-storage-inspection';
+    else if (!latestStorageBackupVerified) backupReason = 'latest-storage-backup-is-not-verified';
 
     const verified = backupReason === null;
     const accepted = external && recovery === 'ok' && Number.isFinite(products) && products >= 1 && verified;
@@ -747,6 +748,7 @@ async function liveDeploymentEvidence(offsiteBackups = null) {
         createdAt: Number.isFinite(manifestCreatedAt) ? new Date(manifestCreatedAt).toISOString() : null,
         latestRunMatches,
         storageInspectionMatched: storageInspectionRequired ? Boolean(inspectedCandidate) : null,
+        latestStorageBackupVerified: storageInspectionRequired ? latestStorageBackupVerified : null,
       },
       accepted,
       reason: accepted
@@ -757,7 +759,7 @@ async function liveDeploymentEvidence(offsiteBackups = null) {
             ? `live-database-recovery-${recovery ?? 'unknown'}`
             : !(Number.isFinite(products) && products >= 1)
               ? 'live-catalogue-has-no-products'
-              : 'offsite-backup-not-verified',
+              : (backupReason || 'offsite-backup-not-verified'),
     };
   } catch (error) {
     return {
