@@ -2,7 +2,7 @@
 
 **Reviewed:** 2026-11-28  
 **Repository:** `giri843136-cmd/Alaya-Insider-from-scratch`  
-**Main commit reviewed:** `623973f437daf620819276196026389ef8c98473`  
+**Main commit reviewed:** `6ed23fcf514494aabf4b6c8f6fb57f5fbf25d7bd`  
 **Scope:** security, database integrity, administration, performance, search, customer experience, motion, SEO, accessibility and production verification.
 
 This is a source/CI audit ledger. A green GitHub build does not prove that Hostinger is serving the same commit, that the live database is backed up, or that the site has passed an external penetration test.
@@ -11,17 +11,17 @@ This is a source/CI audit ledger. A green GitHub build does not prove that Hosti
 
 | Area | Evidence-based status |
 |---|---|
-| Build, lint, TypeScript and regression CI | Passing on the latest merged change; see the CI evidence below |
-| Production dependency audit | Moderate-and-higher production dependency gate passes |
-| Full dependency-tree audit | No high/critical findings; moderate test-tool dependency finding remains |
+| Build, lint, TypeScript and regression CI | Passing on PR #187 head (`af58a986`); the merge commit `6ed23fc` has a main-branch CI rerun in progress at the time of this ledger update |
+| Production dependency audit | Moderate-and-higher production dependency gate passes; latest PR #187 CI run passed |
+| Full dependency-tree audit | No high/critical findings; a moderate development/test-tooling `minimatch` advisory remains |
 | API security | Several source-level authorization, validation and abuse-control fixes merged; external security testing still required |
-| Backup/recovery | Cross-worker verification lease and fail-closed pre-deploy snapshot logic are in source; live Hostinger path and restore still need verification |
+| Backup/recovery | PR #185 now binds verification to an exact manifest and schedules a fresh backup when active product counts differ; PR #186 reports freshness separately from integrity. Post-restart live snapshot and separate-copy restore still need verification |
 | Search/autocomplete | Query inputs bounded before SQL; large-catalogue lookup and autocomplete logic have regression coverage |
 | MCP/agent interface | Read-only endpoint remains public; expensive product search has a separate limit and bounded inputs |
 | Motion/accessibility | Native reveal marker mismatch fixed; accessibility still needs manual keyboard and assistive-technology checks |
-| Live Hostinger deployment | Not confirmed for this main commit by a current Hostinger build log or live `/api/version` response |
+| Live Hostinger deployment | Hostinger build `01a22282` successfully published/restarted commit `6a55179`; `main` has since advanced to `6ed23fc`, so the latest commit is not yet confirmed live |
 | Capacity | Existing source evidence covers a 200,000-product workload; 500,000 products remain unproven |
-| Penetration testing | Not performed by this source/CI work |
+| Semgrep SAST | PR #187 passed 25 community security rules across 630 tracked files with 0 ERROR-level findings; two local-loopback test fixtures were explicitly excluded. This does not replace CodeQL or penetration testing |\n| Penetration testing | Not performed by this source/CI work |
 
 ## Merged implementation batches
 
@@ -38,6 +38,11 @@ The following fixes are merged into `main` and have passed the repository's full
 - [PR #171 — bounded autocomplete SQL input](https://github.com/giri843136-cmd/Alaya-Insider-from-scratch/pull/171): the shared 100-character normalization is applied before the product-prefix SQL lookup, and the department scope is bounded.
 - [PR #172 — MCP tool cost and input limits](https://github.com/giri843136-cmd/Alaya-Insider-from-scratch/pull/172): the MCP search inputs are normalized before ranking/SQL; product slugs are bounded and validated; the full-catalogue `find_products` tool is limited to 20 calls per IP per minute and to one such scan per JSON-RPC request/batch.
 - [PR #174 — Hostinger pre-deploy database diagnostics and path alignment](https://github.com/giri843136-cmd/Alaya-Insider-from-scratch/pull/174): the pre-deploy snapshot resolver now mirrors the runtime persistent-root order, honors genuinely external `DATABASE_PATH`, rejects symlinks into `hbuilds`, and emits a bounded schema/count summary of up to five alternate database candidates when the selected database lacks the ALAYA `products` table. It does not silently substitute an older candidate or modify source files. CI passed (229 suites, 2,120 tests). The next Hostinger build log is still needed to identify the actual active database path and prove a verified snapshot succeeds.
+- [PR #180 — pre-deploy backup stream-size guard](https://github.com/giri843136-cmd/Alaya-Insider-from-scratch/pull/180): aborts an off-site archive download as soon as its streamed byte count exceeds the manifest size, then requires exact size and SHA-256 equality before the archive is accepted. An oversized mock-storage regression test verifies cleanup.
+- [PR #181 — live external-database evidence for Hostinger builds](https://github.com/giri843136-cmd/Alaya-Insider-from-scratch/pull/181): when build-time storage is not the runtime catalogue, the pre-deploy gate consults the live `/api/version` response and requires an external, healthy database, at least one product, and a verified off-site backup. It does not copy or restore a database.
+- [PR #185 — bind backup verification to the catalogue snapshot](https://github.com/giri843136-cmd/Alaya-Insider-from-scratch/pull/185): persists the exact successful manifest pointer; verifies active products instead of a hardcoded demo SKU; compares manifest product counts with active rows while preserving soft-deleted rows; and creates a fresh snapshot on startup when the live active-product count differs from the last successful backup.
+- [PR #186 — report backup freshness and guard content invalidation](https://github.com/giri843136-cmd/Alaya-Insider-from-scratch/pull/186): backup verification now distinguishes integrity/recoverability from freshness (VERIFIED / UNPROVEN / NOT-CHECKED). A repository guard walks API write routes and requires content-namespace mutations to invalidate the shared content revision or carry a documented exemption; regression tests prove missing invalidation is caught.
+- [PR #187 — independent Semgrep static analysis](https://github.com/giri843136-cmd/Alaya-Insider-from-scratch/pull/187): adds a pinned, read-only, token-free Semgrep workflow on pull requests, pushes to `main`, weekly and manual runs; scans the community security-audit rules and retains SARIF for 14 days. The verified PR-head run found zero ERROR-level findings across 630 tracked files and 25 rules, with two explicitly documented local-loopback test files excluded.
 
 Older overlapping pull requests #161 and #163 were closed as superseded by merged PRs #166/#167 and #165 respectively.
 
@@ -57,19 +62,21 @@ The latest merged batch, PR #172, completed the following workflow successfully:
 
 The latest pre-deploy database diagnostic batch, PR #174, reported **229 passing suites and 2,120 passing tests**, **11 skipped suites and 132 skipped tests**, and **one todo**. Skipped tests are not counted as passing coverage; their conditions should be reviewed before claiming every integration path was exercised.
 
+PR #185's full regression suite passed **229 suites and 2,139 tests**. PR #186 added the backup-freshness and content-invalidation contracts; its CI reported **2,177 passing tests**. PR #187's final PR-head CI passed lint, TypeScript, both dependency-audit gates, CSV regressions, production build and the full regression suite: **233 passing suites, 2,173 passing tests, 132 skipped tests and one todo**. Semgrep 1.187.0 separately ran **25 rules over 630 tracked files** with **zero ERROR-level findings**.
+
 The earlier Hostinger build log supplied for PR #155 showed two module-resolution warnings for `nodemailer` and Node's `fs`. These warnings were not reproduced in the later successful GitHub production build logs after the dependency and browser-safe SEO module changes. This is CI evidence, not proof of Hostinger's current running bundle.
 
-The latest Hostinger install log also reports non-fatal `ERESOLVE overriding peer dependency` warnings: the project installs ESLint `10.15.0`, while `eslint-plugin-import`, `eslint-plugin-jsx-a11y` and `eslint-plugin-react` nested under `eslint-config-next` declare peer ranges only through ESLint 9. npm completed installation, and this was not the build-stopping error. The root ESLint/plugin peer mismatch should be resolved by pinning a compatible major or upgrading to compatible plugin versions; no forced dependency change has been made because GitHub CI currently passes lint on the existing tree.
+The latest Hostinger install log reports non-fatal `ERESOLVE overriding peer dependency` warnings: the project installs ESLint `10.15.0`, while `eslint-plugin-import`, `eslint-plugin-jsx-a11y` and `eslint-plugin-react` nested under `eslint-config-next` still declare peer ranges only through ESLint 9. npm completed installation and the GitHub lint gate passed. No downgrade to ESLint 9 was made: it is the older, end-of-support major, while the installed Next.js configuration accepts ESLint 10; these are upstream plugin peer-range warnings, not a build failure.
 
 ### Remaining dependency finding
 
-The full dependency-tree audit continues to report **17 moderate entries** associated with a nested `minimatch` advisory in the Jest/test-exclusion dependency chain (GHSA: [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249)). The separate production-only moderate audit passes. No blanket `minimatch@11` override or forced Jest downgrade has been applied; compatibility must be verified before changing the test-tool chain.
+The full dependency-tree audit continues to report **17 moderate entries** associated with the `minimatch` advisory GHSA [g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249) (CVE-2026-118764). The lockfile shows the affected `minimatch@10.2.6` nested under development-only `test-exclude@7.0.2`; the root `minimatch@11.0.9` is patched, and the production-only moderate audit passes. The latest published `test-exclude@8.0.0` still depends on the `^10.2.2` line, while patched minimatch 11 is a major-version change, so a blanket override could break tooling. No forced override or test-runner downgrade has been applied; monitor for a compatible upstream release and re-audit before updating.
 
 The CI job temporarily sets `npm_config_include=prod` for the production-only audit because the repository's `.npmrc` includes development dependencies for Hostinger's build. This environment override applies only to the audit command; it does not alter the install/build dependency set.
 
 ### Checks skipped by GitHub
 
-CodeQL and Dependency Review jobs are reported as **skipped**, not passed. The repository is private and requires the appropriate GitHub Code Security entitlement/setting for those workflows. Once the entitlement is active and Code Security is enabled, set `ENABLE_PRIVATE_CODE_SECURITY=true` as described in `SECURITY.md`.
+CodeQL and Dependency Review jobs are reported as **skipped**, not passed. The repository is private and requires the appropriate GitHub Code Security entitlement/setting for those workflows. Once the entitlement is active and Code Security is enabled, set `ENABLE_PRIVATE_CODE_SECURITY=true` as described in `SECURITY.md`. The Semgrep workflow added by PR #187 is an independent fallback SAST layer only; it does not publish results to GitHub's Code Security dashboard and does not replace CodeQL or Dependency Review.
 
 The GitHub integration could not read classic branch-protection settings, and the rulesets endpoint returned a plan-restriction response. Therefore this ledger does not claim that `main` protection or rulesets are configured; the repository owner must verify the required settings directly in GitHub.
 
@@ -90,7 +97,11 @@ The GitHub integration could not read classic branch-protection settings, and th
 
 These items are **not claimed complete** by source changes or GitHub CI:
 
-1. **Hostinger deployment identity and database gate:** the latest Hostinger log supplied in this conversation is build `01a22218-fab3-7307-8869-a3ef8a46332b`. It checked out `68d27d7` (PR #170) but failed before `next build` at `predeploy-backup.mjs`: `source database has no products table; refusing an unverified snapshot`. That build did not publish. Main subsequently advanced through PR #174 to `623973f437daf620819276196026389ef8c98473`. PR #174 now logs a bounded, path-free summary of the active database candidate and up to five alternatives while preserving the fail-closed backup guard. **No Hostinger success log for commit `623973f4` or later has been supplied**, so the production data-path issue remains open until the next build produces a verified snapshot result.
+1. **Hostinger deployment identity and database gate:** the latest supplied Hostinger log is build `01a22282-9056-701c-9a0b-f71b02206e42`. It checked out `6a55179` (PR #185) and successfully completed `npm run build`, TypeScript, generation of all 77 pages/routes, publishing and Node process restart. Its build marker was `6a5517959efecd9ea0915577945afaf7f6f0d80d`.
+   - Build-time source validation found only the unrelated `account-home` SQLite path and no `products` table; the log correctly consulted the live application instead of copying or substituting a database.
+   - The live application reported an external database, recovery `ok` and **1 active product**. The newest off-site archive (`2026-11-28T072257-6de1c849`) contained zero products and was not verified. The prior verified archive (`2026-11-27T184200-e9902875`) contained 21 live products; its verification record matched the stored manifest and off-site storage inspection.
+   - PR #185's startup reconciliation should generate a fresh snapshot when the active-product count differs from the last successful backup. **The supplied build log is pre-restart evidence and does not prove that this post-restart snapshot completed.** A later live `/api/version` response should confirm `backup.lastRun`, `backup.verification`, and the current product count.
+   - Main has since advanced through PR #186 and PR #187 to `6ed23fcf514494aabf4b6c8f6fb57f5fbf25d7bd`. **The supplied Hostinger log confirms commit `6a55179`, not the current main commit.** No Hostinger success log or live build identity for `6ed23fc` has been supplied.
 2. **Database path and backups:** confirm the live app's `DATABASE_PATH` / `ALAYA_DATA_DIR` resolves outside the deployment tree, confirm every Node worker uses the same persistent database, inspect the pre-deploy backup result and perform a restore test against a separate copy.
 3. **Media persistence:** verify `/api/version` and admin system health report persistent media storage, complete migration checks and confirm uploaded files survive a redeploy.
 4. **Trusted client IP:** verify Hostinger's trusted edge overwrites `X-Real-IP`/appends the expected `X-Forwarded-For` hop and that direct-origin access cannot spoof the limiter identity. Use the protected peer-IP diagnostic only for a short, controlled test window.
@@ -106,7 +117,7 @@ These items are **not claimed complete** by source changes or GitHub CI:
 14. **Trust/legal:** verify contact delivery to a managed inbox, affiliate disclosure, privacy/cookie consent, newsletter consent, product recommendation basis and price presentation on the live site.
 15. **Repository controls:** verify `main` pull-request requirements, required CI status checks, force-push/deletion restrictions, secret scanning, push protection and private vulnerability reporting directly in GitHub settings.
 
-The current external verification connection could not retrieve the live site's `/api/version` response. This is a verification limitation, not evidence that the site itself is down. Do not treat a merge or a GitHub Actions pass as a Hostinger deployment confirmation.
+The current external verification connection could not resolve `alayainsider.com` or retrieve the live site's `/api/version` response. This is a verification limitation in the current tool connection, not evidence that the site itself is down. Do not treat a merge or a GitHub Actions pass as a Hostinger deployment confirmation.
 
 ## Motion placement decisions
 
