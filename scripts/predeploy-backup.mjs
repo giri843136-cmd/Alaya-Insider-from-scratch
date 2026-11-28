@@ -475,12 +475,29 @@ async function inspectSupabaseBackups(Database) {
           });
           if (!partResponse.ok || !partResponse.body) throw new Error(`part-download-failed-${partIndex + 1}`);
           const partFile = path.join(tempDir, `part-${String(partIndex + 1).padStart(2, '0')}`);
+          // Enforce the manifest's per-part ceiling while streaming, not
+          // after writing an untrusted response to disk. The manifest was
+          // already bounded to 64 MiB per part above.
+          const expectedPartBytes = Number(part.bytes);
+          let receivedPartBytes = 0;
+          const partSizeGuard = new Transform({
+            transform(chunk, encoding, callback) {
+              receivedPartBytes += chunk.length;
+              if (receivedPartBytes > expectedPartBytes) {
+                callback(new Error(`part-exceeds-manifest-size-${partIndex + 1}`));
+                return;
+              }
+              callback(null, chunk);
+            },
+          });
           await pipeline(
             Readable.fromWeb(partResponse.body),
+            partSizeGuard,
             fs.createWriteStream(partFile, { flags: 'wx', mode: 0o600 }),
           );
           const stat = fs.statSync(partFile);
-          if (stat.size !== Number(part.bytes) || await sha256File(partFile) !== part.sha256) {
+          if (receivedPartBytes !== expectedPartBytes || stat.size !== expectedPartBytes ||
+              await sha256File(partFile) !== part.sha256) {
             throw new Error(`part-verification-failed-${partIndex + 1}`);
           }
           await pipeline(
