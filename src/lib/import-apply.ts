@@ -275,8 +275,15 @@ export function insertProduct(db: Database.Database, row: ImportRow, userId: str
     const keep = (supplied: boolean | undefined, incoming: unknown, stored: unknown): unknown =>
       supplied === true ? incoming : stored;
     const hasAsinInput = Boolean(row.india_asin || row.us_asin);
+    const hasDedicatedDestinationColumns = Boolean(
+      sup.global_affiliate_url || sup.india_affiliate_url || sup.us_affiliate_url,
+    );
+    // Old ASIN-only sheets still get their Amazon URL derived. A newer CSV
+    // that carries dedicated destination columns must not rewrite unrelated
+    // destinations just because one ASIN is present.
+    const legacyAsinImport = hasAsinInput && !hasDedicatedDestinationColumns;
     const keepOrDerived = (field: string, incoming: unknown, derived: unknown, stored: unknown): unknown =>
-      sup[field] === true ? incoming : (hasAsinInput ? derived : stored);
+      sup[field] === true ? incoming : (legacyAsinImport && derived ? derived : stored);
     const globalNetwork = row.global_affiliate_network || (row.us_asin ? 'Amazon Associates' : '');
     const indiaNetwork = row.india_affiliate_network || (row.india_asin ? 'Amazon Associates' : '');
     const cols: [string, unknown][] = [
