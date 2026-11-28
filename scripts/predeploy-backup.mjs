@@ -42,6 +42,41 @@ function isInside(candidate, parent) {
   return relative === '' || (relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative));
 }
 
+function canWritePersistentDir(dir) {
+  const probe = path.join(dir, `.predeploy-write-probe-${process.pid}`);
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(probe, '1', { flag: 'wx' });
+    fs.unlinkSync(probe);
+    return true;
+  } catch {
+    try { fs.unlinkSync(probe); } catch { /* no probe was created */ }
+    return false;
+  }
+}
+
+/**
+ * Mirror persist-root.ts: explicit ALAYA_DATA_DIR first, then account home.
+ * A directory that cannot be written is not the app's persistent database root.
+ */
+function resolvePersistentRoot({ cwd, hbuilds, env, home }) {
+  const explicit = String(env.ALAYA_DATA_DIR || '').trim();
+  const choices = [
+    ...(explicit ? [{ dir: path.resolve(cwd, explicit), source: 'ALAYA_DATA_DIR' }] : []),
+    ...(home ? [{ dir: path.join(home, ROOT_DIR), source: 'account-home' }] : []),
+  ];
+  const seen = new Set();
+  for (const choice of choices) {
+    const dir = path.resolve(choice.dir);
+    if (seen.has(dir)) continue;
+    seen.add(dir);
+    if (isInside(dir, cwd) || isInside(dir, hbuilds)) continue;
+    if (!canWritePersistentDir(dir)) continue;
+    return { dir, source: choice.source };
+  }
+  return null;
+}
+
 function deploymentHistoryExists(hbuilds) {
   if (!hbuilds) return false;
   if (fs.existsSync(path.join(hbuilds, 'last-source'))) return true;
@@ -58,7 +93,7 @@ function deploymentHistoryExists(hbuilds) {
  * as db-path.ts). An in-deployment DATABASE_PATH is deliberately ignored:
  * db-path.ts redirects it to ALAYA_DATA_DIR or the account-home root.
  */
-function candidates({ cwd, hbuilds, env, home }) {
+function candidates({ cwd, hbuilds, env, persistentRoot }) {
   const out = [];
   const seen = new Set();
 
@@ -83,12 +118,8 @@ function candidates({ cwd, hbuilds, env, home }) {
     }
   }
 
-  const explicitRoot = String(env.ALAYA_DATA_DIR || '').trim();
-  const configuredRoot = explicitRoot ? path.resolve(cwd, explicitRoot) : path.join(home, ROOT_DIR);
-  const rootRejected = isInside(configuredRoot, cwd) || (hbuilds && isInside(configuredRoot, hbuilds));
-  const persistentRoot = rootRejected && explicitRoot ? path.join(home, ROOT_DIR) : configuredRoot;
-  if (!isInside(persistentRoot, cwd) && (!hbuilds || !isInside(persistentRoot, hbuilds))) {
-    add(path.join(persistentRoot, 'alaya.db'), explicitRoot && !rootRejected ? 'ALAYA_DATA_DIR' : 'account-home', 1);
+  if (persistentRoot) {
+    add(path.join(persistentRoot.dir, 'alaya.db'), persistentRoot.source, 1);
   }
 
   if (hbuilds) {
@@ -160,7 +191,8 @@ function main() {
   }
 
   const home = os.homedir();
-  const found = candidates({ cwd, hbuilds, env: process.env, home });
+  const persistentRoot = resolvePersistentRoot({ cwd, hbuilds, env: process.env, home });
+  const found = candidates({ cwd, hbuilds, env: process.env, persistentRoot });
   const source = found[0];
   if (!source) {
     const priorDeploy = deploymentHistoryExists(hbuilds);
@@ -176,12 +208,13 @@ function main() {
     return;
   }
 
-  const explicitRoot = String(process.env.ALAYA_DATA_DIR || '').trim();
-  const configuredRoot = explicitRoot ? path.resolve(cwd, explicitRoot) : path.join(home, ROOT_DIR);
-  const rootRejected = isInside(configuredRoot, cwd) || isInside(configuredRoot, hbuilds);
-  const backupRoot = rootRejected ? path.join(home, ROOT_DIR) : configuredRoot;
-  if (isInside(backupRoot, cwd) || isInside(backupRoot, hbuilds)) {
-    throw new Error('no verified snapshot directory exists outside the Hostinger deployment tree');
+  // Prefer the same writable persistent root that db-path.ts resolves.
+  // If DATABASE_PATH is an explicit external file and no ALAYA_DATA_DIR root
+  // was writable, its parent is the only safe same-volume recovery location.
+  const backupRoot = persistentRoot?.dir ??
+    (source.source === 'DATABASE_PATH' ? path.dirname(source.file) : null);
+  if (!backupRoot || isInside(backupRoot, cwd) || isInside(backupRoot, hbuilds)) {
+    throw new Error('no writable snapshot directory exists outside the Hostinger deployment tree');
   }
 
   const targetDir = path.join(backupRoot, SUBS);
