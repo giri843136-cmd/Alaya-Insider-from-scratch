@@ -58,6 +58,8 @@ The latest full regression summary reported **227 passing suites and 2,110 passi
 
 The earlier Hostinger build log supplied for PR #155 showed two module-resolution warnings for `nodemailer` and Node's `fs`. These warnings were not reproduced in the later successful GitHub production build logs after the dependency and browser-safe SEO module changes. This is CI evidence, not proof of Hostinger's current running bundle.
 
+The latest Hostinger install log also reports non-fatal `ERESOLVE overriding peer dependency` warnings: the project installs ESLint `10.15.0`, while `eslint-plugin-import`, `eslint-plugin-jsx-a11y` and `eslint-plugin-react` nested under `eslint-config-next` declare peer ranges only through ESLint 9. npm completed installation, and this was not the build-stopping error. The root ESLint/plugin peer mismatch should be resolved by pinning a compatible major or upgrading to compatible plugin versions; no forced dependency change has been made because GitHub CI currently passes lint on the existing tree.
+
 ### Remaining dependency finding
 
 The full dependency-tree audit continues to report **17 moderate entries** associated with a nested `minimatch` advisory in the Jest/test-exclusion dependency chain (GHSA: [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249)). The separate production-only moderate audit passes. No blanket `minimatch@11` override or forced Jest downgrade has been applied; compatibility must be verified before changing the test-tool chain.
