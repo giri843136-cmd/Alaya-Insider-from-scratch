@@ -6,6 +6,7 @@ import { serviceUnavailable } from '@/lib/api-failure';
 import { logEvent } from '@/lib/log';
 import { buildSuggestions } from '@/lib/search-suggest';
 import { normalizeSearchInput } from '@/lib/search-input';
+import { expandSearchAliases } from '@/lib/search-aliases';
 import {
   getSearchCatalog,
   searchPublishedProducts,
@@ -73,7 +74,9 @@ async function respond(req: NextRequest): Promise<Response> {
   // Otherwise the final payload is capped but an arbitrarily long raw URL
   // parameter still reaches the database prefix lookup.
   const normalized = normalizeSearchInput(url.searchParams.get('q'));
-  const q = normalized.query;
+  // Same alias expansion as /api/search — the two surfaces must never disagree
+  // about what a query means.
+  const q = expandSearchAliases(normalized.query);
   const dept = (url.searchParams.get('dept') || '').trim().slice(0, 100);
   const limitParam = parseInt(url.searchParams.get('limit') || '8', 10);
   const limit = Number.isFinite(limitParam) ? Math.min(Math.max(limitParam, 1), 8) : 8;
