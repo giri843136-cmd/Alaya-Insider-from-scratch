@@ -4,6 +4,7 @@ import { v4 as uuid } from 'uuid';
 import slugify from 'slugify';
 import { amazonUrl, slugifyName, normalizeTitleKey, type ImportRow } from '@/lib/product-import';
 import type Database from 'better-sqlite3';
+import { validateProductPublish } from '@/lib/product-write-validation';
 
 /**
  * UNIT B (owner, 2026-09-25): the import DECISION CORE, shared by the apply
@@ -344,10 +345,15 @@ export function insertProduct(db: Database.Database, row: ImportRow, userId: str
       ['focus_keyword', keep(sup.focus_keyword, row.focus_keyword || '', existing.focus_keyword ?? '')],
       ['updated_by', userId],
     ];
-    // The slug is NEVER changed by an import update — the URL stays stable.
-    // The SQL string is identical across rows (only the VALUES differ), so
-    // the cache compiles it once for the whole import.
+    // A nonblank supplied slug was checked for syntax and collision above.
+    // The SQL shape stays stable across rows; only parameter values differ.
     const updatedStatus = row.statusSupplied ? row.status : existing.status;
+    if (updatedStatus === 'published' && existing.status !== 'published') {
+      const blockers = validateProductPublish(Object.fromEntries(cols), existing);
+      if (blockers.length > 0) {
+        return { ...base, error: `Cannot publish: ${blockers.join('; ')}` };
+      }
+    }
     prepareCached(
       db,
       `UPDATE products SET ${cols.map(c => `${c[0]} = ?`).join(', ')},
@@ -367,6 +373,16 @@ export function insertProduct(db: Database.Database, row: ImportRow, userId: str
           value.name = row.name;
           value.status = updatedStatus;
         }
+      }
+    }
+    const updatedTitleKey = normalizeTitleKey(row.name);
+    for (const [key, value] of identity.aliveByTitle.entries()) {
+      if (value.id === asinMatch.id && key !== updatedTitleKey) identity.aliveByTitle.delete(key);
+    }
+    if (updatedTitleKey) {
+      const titleOwner = identity.aliveByTitle.get(updatedTitleKey);
+      if (!titleOwner || titleOwner.id === asinMatch.id) {
+        identity.aliveByTitle.set(updatedTitleKey, { id: asinMatch.id, slug: requestedSlug, name: row.name, status: updatedStatus });
       }
     }
 
@@ -490,6 +506,12 @@ export function insertProduct(db: Database.Database, row: ImportRow, userId: str
     ['reviewer_name', row.reviewer_name || ''], ['reviewer_date', row.reviewer_date || ''], ['verdict', row.verdict || ''],
     ['created_by', userId], ['published_at', status === 'published' ? new Date().toISOString() : null],
   ];
+  if (status === 'published') {
+    const blockers = validateProductPublish(Object.fromEntries(cols), null);
+    if (blockers.length > 0) {
+      return { ...base, error: `Cannot publish: ${blockers.join('; ')}` };
+    }
+  }
   // Identical SQL for every create row (values differ) — compiled once.
   prepareCached(
     db,
