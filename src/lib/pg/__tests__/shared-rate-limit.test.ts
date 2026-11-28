@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { createPersistentRateLimiter } from '@/lib/rate-limit';
 import { createPgDatabase } from '../db-shim';
 import { closeBridge } from '../sync-bridge';
@@ -24,6 +26,24 @@ describe('PostgreSQL rate limits are shared between worker instances', () => {
   beforeEach(() => {
     workerA.exec('DROP TABLE IF EXISTS api_rate_limits');
     now = 1_000_000;
+  });
+
+  it('uses one database-backed limiter for every backend and keeps buckets server-only', () => {
+    const source = fs.readFileSync(path.join(process.cwd(), 'src/lib/rate-limit.ts'), 'utf8');
+    const pgSchema = fs.readFileSync(path.join(process.cwd(), 'db/postgres/schema.sql'), 'utf8');
+    const migration = fs.readFileSync(
+      path.join(process.cwd(), 'supabase/migrations/20261128120000_shared_api_rate_limits.sql'),
+      'utf8',
+    );
+    expect(source).toContain('const db = getDb()');
+    expect(source).toContain('createPersistentRateLimiter(db)');
+    expect(source).toContain('Fail closed');
+    expect(source).not.toContain('localStore');
+    expect(source).not.toContain("DB_BACKEND || 'sqlite'");
+    expect(pgSchema).toMatch(/create table if not exists "api_rate_limits"[\\s\\S]*?"reset_at" bigint not null/);
+    expect(pgSchema).toContain('idx_api_rate_limits_reset_at');
+    expect(migration).toContain('alter table public.api_rate_limits enable row level security');
+    expect(migration).toContain('revoke all on table public.api_rate_limits from anon, authenticated');
   });
 
   it('shares an atomic fixed-window counter across independent database wrappers', () => {
