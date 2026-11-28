@@ -68,9 +68,16 @@ function initRepo(): string {
 describe('x-app-rev is build-derived (no hand counter)', () => {
   it('writer exists and chains after every build', () => {
     const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-    // UNIT Z2b (2026-09-28): --webpack appended (host spawn-death bypass);
-    // the pin's intent — marker chained after EVERY build — is unchanged.
-    expect(pkg.scripts.build).toBe('next build --webpack && node scripts/write-build-marker.mjs');
+    // Hostinger sets NODE_ENV=production and project .npmrc keeps install
+    // hooks disabled, so the safety steps must be explicit in the build
+    // command. Keep the sequence pinned: identity, pre-deploy snapshot,
+    // production build, then the build-derived marker.
+    expect(pkg.scripts.build.split(' && ')).toEqual([
+      'node scripts/bake-committed-identity.mjs',
+      'node scripts/predeploy-backup.mjs',
+      'next build --webpack',
+      'node scripts/write-build-marker.mjs',
+    ]);
     expect(fs.existsSync(WRITER)).toBe(true);
   });
 
