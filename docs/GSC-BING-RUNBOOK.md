@@ -16,7 +16,7 @@ Verified in the repo, not assumed:
 
 | Fact | Evidence |
 |---|---|
-| `robots.txt` allows crawling and points at the sitemap | `src/app/robots.ts` |
+| `robots.txt` allows crawling and points at the sitemap | `src/app/robots.txt/route.ts` |
 | `/sitemap.xml` returns **200** with the live URL set (56 entries at last count: catalogue, brands, categories, articles; products/brands/compare gated to live rows) | `src/app/sitemap.ts` + admin-sitemap guards |
 | Every indexable public page self-canonicalizes, query strings never | `src/lib/seo.ts` (`canonicalMeta`), 18/18 public pages, `canonical-meta.guard` |
 | Every public page emits Open Graph (title/description/url/type, image only when the row has one) | `ogMeta` + `og-meta.guard` |
