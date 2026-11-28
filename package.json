@@ -12,7 +12,7 @@
     "pg:export-schema": "node scripts/export-pg-schema.mjs > db/postgres/schema.sql",
     "pg:verify": "node scripts/pg-verify.mjs",
     "pg:audit-sql": "node scripts/audit-sql-dialect.mjs",
-    "pg:audit-statements": "node scripts/pg-statement-audit.mjs",
+    "pg:audit-statements": "tsx scripts/pg-statement-audit.mjs",
     "pg:migration": "node scripts/build-supabase-migration.mjs",
     "pg:push": "node scripts/push-to-postgres.mjs"
   },
