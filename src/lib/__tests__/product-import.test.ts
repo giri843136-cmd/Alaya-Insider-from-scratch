@@ -121,6 +121,19 @@ describe('parseImportCsv', () => {
     expect(row.image_alt).toBe('Front view of the product');
   });
 
+  it('allows a valid non-Amazon affiliate destination without inventing an ASIN', () => {
+    const { rows } = parseImportCsv([
+      'name,category,global_affiliate_url,global_affiliate_network',
+      'Network Only Product,Electronics,https://partner.example/products/item-42,Impact',
+    ].join('\n'));
+    expect(rows).toHaveLength(1);
+    expect(rows[0].errors).toEqual([]);
+    expect(rows[0].global_affiliate_url).toBe('https://partner.example/products/item-42');
+    expect(rows[0].global_affiliate_network).toBe('Impact');
+    expect(rows[0].india_asin).toBeNull();
+    expect(rows[0].us_asin).toBeNull();
+  });
+
   it('refuses untrusted product image URLs and non-Amazon US destination URLs', () => {
     const csv = [
       'name,category,primary_image,image_source,us_affiliate_url,global_affiliate_url',
