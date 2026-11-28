@@ -1,4 +1,5 @@
 import Breadcrumbs from '@/components/public/Breadcrumbs';
+import { getCspNonce } from '@/lib/csp-nonce';
 import ContactForm from '@/components/public/ContactForm';
 import { canonicalMeta, ogMeta } from '@/lib/seo';
 import { breadcrumbNode, getSiteIdentity, jsonLdGraph, safeJsonLd, webPageNode } from '@/lib/structured-data';
@@ -9,7 +10,8 @@ export const metadata = {
   ...ogMeta({ path: '/contact', title: 'Contact — Alaya Insider', description: 'Have a question or suggestion? We would love to hear from you.', allowSiteDefault: true }),
 };
 
-export default function ContactPage() {
+export default async function ContactPage() {
+  const nonce = await getCspNonce();
   // The address is the one the site already keeps in its own settings row
   // (`contact_email`) — the same value the admin panel edits. If the owner
   // clears it, the entity simply carries no email; nothing is invented.
@@ -20,6 +22,7 @@ export default function ContactPage() {
           "how do I reach this business" from the markup, not from a form it
           cannot submit. */}
       <script
+        nonce={nonce}
         type="application/ld+json"
         dangerouslySetInnerHTML={{
           __html: safeJsonLd(
