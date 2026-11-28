@@ -176,16 +176,93 @@ describe('TASK 18 unit 4: the opportunist — retention expiry self-triggers, at
   });
 });
 
-describe('TASK 18 unit 4: the snapshot twin — same marker, no-op when SNAPSHOT_DIR is unset', () => {
-  test('with SNAPSHOT_DIR UNSET the opportunistic snapshot is a logged NO-OP (never an error)', async () => {
+describe('TASK 18 unit 4: the snapshot twin — marker-gated persistent-root fallback', () => {
+  test('without SNAPSHOT_DIR or a bootstrap marker the opportunistic snapshot remains disabled', async () => {
+    const previousSnapshotDir = process.env.SNAPSHOT_DIR;
+    const previousDataDir = process.env.ALAYA_DATA_DIR;
     delete process.env.SNAPSHOT_DIR;
-    const mod = require('@/lib/snapshot-opp');
-    const out = await mod.maybeRunSnapshot({ env: { SNAPSHOT_DIR: undefined }, appRoot: process.cwd(), db: db() });
-    expect(out.ran).toBe(false);
-    expect(out.reason).toBe('disabled'); // unset env = no-op, not a failure
+    delete process.env.ALAYA_DATA_DIR;
+    try {
+      const mod = require('@/lib/snapshot-opp');
+      const out = await mod.maybeRunSnapshot({ env: { SNAPSHOT_DIR: undefined }, appRoot: process.cwd(), db: db() });
+      expect(out.ran).toBe(false);
+      expect(out.reason).toBe('disabled'); // no marker means no guessed path
+    } finally {
+      if (previousSnapshotDir === undefined) delete process.env.SNAPSHOT_DIR;
+      else process.env.SNAPSHOT_DIR = previousSnapshotDir;
+      if (previousDataDir === undefined) delete process.env.ALAYA_DATA_DIR;
+      else process.env.ALAYA_DATA_DIR = previousDataDir;
+    }
+  });
+
+  test('with SNAPSHOT_DIR unset but persistent-root marker present, the daily opportunist creates a real snapshot', async () => {
+    const fs = require('fs');
+    const os = require('os');
+    const path = require('path');
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'task18-bootstrap-snapshot-'));
+    const appRoot = path.join(root, 'domains', 'alayainsider.com', 'hbuilds', 'current', 'nodejs');
+    const persist = path.join(root, 'home', 'alaya-data');
+    fs.mkdirSync(appRoot, { recursive: true });
+
+    const previousSnapshotDir = process.env.SNAPSHOT_DIR;
+    const previousDataDir = process.env.ALAYA_DATA_DIR;
+    delete process.env.SNAPSHOT_DIR;
+    process.env.ALAYA_DATA_DIR = persist;
+    try {
+      const { ensureBootstrap } = require('@/lib/persist-root');
+      const boot = ensureBootstrap(persist, { cwd: appRoot, source: 'env' });
+      expect(boot.ok).toBe(true);
+      expect(boot.snapshotsDir).toBe(path.join(persist, 'snapshots'));
+
+      // This fixture must exercise the daily path, not inherit a marker from
+      // another test run in the same hermetic database.
+      require('@/lib/click-integrity').ensureMaintenanceSchema(db());
+      db().prepare("DELETE FROM click_maintenance WHERE key = 'snapshot_daily'").run();
+      const mod = require('@/lib/snapshot-opp');
+      const out = await mod.maybeRunSnapshot({
+        env: { SNAPSHOT_DIR: undefined, SNAPSHOT_KEEP: '7', DATABASE_PATH: tmpDbPath },
+        appRoot,
+        db: db(),
+      });
+
+      expect(out.ran).toBe(true);
+      expect(out.result?.ok).toBe(true);
+      expect(out.result?.integrity).toBe('ok');
+      const files = fs.readdirSync(path.join(persist, 'snapshots')).filter((name: string) => name.endsWith('.db'));
+      expect(files).toHaveLength(1);
+      expect(files[0]).toMatch(/^alaya-\d{8}T\d{6}Z\.db$/);
+
+      const copy = new Database(path.join(persist, 'snapshots', files[0]), { readonly: true });
+      expect(copy.pragma('integrity_check', { simple: true })).toBe('ok');
+      expect(copy.prepare("SELECT COUNT(*) AS n FROM products WHERE id = 'op-1'").get().n).toBe(1);
+      copy.close();
+
+      const again = await mod.maybeRunSnapshot({
+        env: { SNAPSHOT_DIR: undefined, SNAPSHOT_KEEP: '7', DATABASE_PATH: tmpDbPath },
+        appRoot,
+        db: db(),
+      });
+      expect(again.ran).toBe(false);
+      expect(again.reason).toBe('already-ran-today');
+      expect(fs.readdirSync(path.join(persist, 'snapshots')).filter((name: string) => name.endsWith('.db'))).toHaveLength(1);
+    } finally {
+      // Do not let this fixture's daily marker suppress the explicit-path
+      // test that follows in the same Jest process.
+      require('@/lib/click-integrity').ensureMaintenanceSchema(db());
+      db().prepare("DELETE FROM click_maintenance WHERE key = 'snapshot_daily'").run();
+      if (previousSnapshotDir === undefined) delete process.env.SNAPSHOT_DIR;
+      else process.env.SNAPSHOT_DIR = previousSnapshotDir;
+      if (previousDataDir === undefined) delete process.env.ALAYA_DATA_DIR;
+      else process.env.ALAYA_DATA_DIR = previousDataDir;
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 
   test('with SNAPSHOT_DIR set, the first run of a day produces a snapshot file; the second does nothing', async () => {
+    // A previous test exercises the persistent-root fallback and stamps the
+    // shared daily marker. Reset it so this explicit-directory case proves its
+    // own first-run behavior rather than inheriting another fixture's run.
+    db().prepare("DELETE FROM click_maintenance WHERE key = 'snapshot_daily'").run();
     const fs = require('fs');
     const os = require('os');
     const path = require('path');
