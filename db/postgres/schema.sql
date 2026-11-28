@@ -146,6 +146,12 @@ create table if not exists "api_rate_limits" (
   "reset_at" bigint not null
 );
 
+create table if not exists "backup_verification_leases" (
+  "singleton" integer primary key check ("singleton" = 1),
+  "lease_token" text not null,
+  "lease_until" bigint not null
+);
+
 create table if not exists "click_rate_limits" (
   "client_hash" text primary key,
   "window_start" text not null,
