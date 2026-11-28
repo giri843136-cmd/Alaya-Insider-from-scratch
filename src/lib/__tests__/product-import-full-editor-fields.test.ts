@@ -90,7 +90,6 @@ describe('full product editor CSV import', () => {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ csv }),
     });
-    console.log('[full-editor-import] before POST', JSON.stringify({ requestUrl: request.url, bodyBytes: Buffer.byteLength(JSON.stringify({ csv }), 'utf8'), authHeaderPresent: Boolean(holder.auth) }));
     let response: Response;
     try {
       response = await importRoute.POST(request as any);
@@ -103,7 +102,6 @@ describe('full product editor CSV import', () => {
     } catch (error) {
       throw new Error(`[full-editor-import] response JSON parse failed (status ${response.status}): ${error instanceof Error ? error.message : String(error)}`);
     }
-    console.log('[full-editor-import] first response', JSON.stringify({ status: response.status, result }));
     if (response.status !== 200) throw new Error(JSON.stringify({ status: response.status, result }, null, 2));
     if (result.imported !== 1) throw new Error(JSON.stringify({ status: response.status, imported: result.imported, rows: result.rows, error: result.error }, null, 2));
     expect(result.rows[0].ok).toBe(true);
@@ -111,7 +109,6 @@ describe('full product editor CSV import', () => {
     const db = new Database(dbPath, { readonly: true });
     try {
       const product = db.prepare("SELECT * FROM products WHERE slug = 'full-editor-csv-product'").get() as any;
-      console.log('[full-editor-import] persisted first row', JSON.stringify(product));
       expect(product).toBeTruthy();
       expect(product.brand_id).toBe('brand-full-csv');
       expect(product.category_id).toBe('category-full-csv');
@@ -177,7 +174,6 @@ describe('full product editor CSV import', () => {
     });
     const updateResponse = await importRoute.POST(updateRequest as any);
     const updateResult = await updateResponse.json();
-    console.log('[full-editor-import] update response', JSON.stringify({ status: updateResponse.status, result: updateResult }));
     if (updateResponse.status !== 200) throw new Error(JSON.stringify({ status: updateResponse.status, result: updateResult }, null, 2));
     if (updateResult.updated !== 1) throw new Error(JSON.stringify({ status: updateResponse.status, updated: updateResult.updated, rows: updateResult.rows, error: updateResult.error }, null, 2));
     expect(updateResult.rows[0].slug).toBe('full-editor-csv-product');
@@ -185,7 +181,6 @@ describe('full product editor CSV import', () => {
     const after = new Database(dbPath, { readonly: true });
     try {
       const product = after.prepare("SELECT * FROM products WHERE slug = 'full-editor-csv-product'").get() as any;
-      console.log('[full-editor-import] persisted updated row', JSON.stringify(product));
       expect(product.status).toBe('published');
       expect(product.published_at).toBeTruthy();
       expect(product.global_affiliate_network).toBe('Impact');
