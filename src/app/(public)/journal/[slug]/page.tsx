@@ -5,6 +5,7 @@ import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { renderArticleMarkers, parseRelatedProducts } from '@/lib/article-product-references';
 import ReadingProgress from '@/components/public/ReadingProgress';
+import { sanitizeEditorialHtml } from '@/lib/sanitize-editorial-html';
 import type { CSSProperties } from 'react';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
 import { getSiteIdentity, isoDateTime } from '@/lib/structured-data';
@@ -143,7 +144,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
       <div
         className="article-content"
         data-reading-range
-        dangerouslySetInnerHTML={{ __html: renderArticleMarkers(article.content).html }}
+        dangerouslySetInnerHTML={{ __html: sanitizeEditorialHtml(renderArticleMarkers(article.content).html) }}
       />
 
       {(() => {
