@@ -165,8 +165,8 @@ describe('UNIT A: slash + tombstone URL contract (real server, real config)', ()
   });
 
   async function raw(url: string) {
-    // Loopback-only test server bound to 127.0.0.1; this never sends traffic over an external network.
-// nosemgrep: typescript.react.security.react-insecure-request.react-insecure-request
+    // Loopback-only test server bound to 127.0.0.1; no external network traffic.
+    // nosemgrep: react-insecure-request
     const res = await fetch(url, { redirect: 'manual' });
     return {
       status: res.status,
