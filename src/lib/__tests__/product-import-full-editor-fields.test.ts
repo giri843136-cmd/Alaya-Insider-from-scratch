@@ -150,5 +150,37 @@ describe('full product editor CSV import', () => {
     } finally {
       db.close();
     }
+
+    // A smaller modern CSV may update status while omitting other product
+    // columns. Those omitted fields must remain exactly as previously saved.
+    const updateCsv = [
+      'name,category,asin,status,global_affiliate_url,india_affiliate_url,us_affiliate_url',
+      'Full Editor CSV Product,Electronics,B0INASIN01,published,https://partner.example/global/full-editor-csv-product,https://www.amazon.in/dp/B0INASIN01?tag=sample-21,https://www.amazon.com/dp/B0USASIN01?tag=sample-20',
+    ].join('\n');
+    const updateRequest = new Request('http://localhost/api/admin/products/import', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ csv: updateCsv }),
+    });
+    const updateResponse = await importRoute.POST(updateRequest as any);
+    const updateResult = await updateResponse.json();
+    expect(updateResponse.status).toBe(200);
+    expect(updateResult.updated).toBe(1);
+    expect(updateResult.rows[0].slug).toBe('full-editor-csv-product');
+
+    const after = new Database(dbPath, { readonly: true });
+    try {
+      const product = after.prepare("SELECT * FROM products WHERE slug = 'full-editor-csv-product'").get() as any;
+      expect(product.status).toBe('published');
+      expect(product.published_at).toBeTruthy();
+      expect(product.global_affiliate_network).toBe('Impact');
+      expect(product.global_tracking_id).toBe('global-track-001');
+      expect(product.india_tracking_id).toBe('india-track-001');
+      expect(product.test_method).toContain('charging output');
+      expect(product.sku).toBe('CSV-001');
+      expect(product.current_price).toBe(79.95);
+    } finally {
+      after.close();
+    }
   });
 });
