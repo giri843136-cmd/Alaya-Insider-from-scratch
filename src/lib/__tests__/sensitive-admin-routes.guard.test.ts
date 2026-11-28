@@ -69,7 +69,7 @@ describe('sensitive administrative data requires privileged authorization', () =
     const source = read(file);
     expect(source).toContain(`return !!user && (user.permissions.all || ${permission});`);
     // The independent cron-secret header remains a supported machine credential.
-    expect(source).toContain("headerSecret.trim() === secret");
+    expect(source).toContain('verifyCronSecret(req.headers)');
   });
 
   it('bounds newsletter listing pagination', () => {

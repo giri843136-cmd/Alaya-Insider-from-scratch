@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
+import { verifyCronSecret } from '@/lib/cron-auth';
 import { getLivePrices, productIndiaAsin, productUsAsin } from '@/lib/amazon-price';
 import { recordCronRun, configuredStores, getAllDiagnostics, type Store } from '@/lib/creators-api';
 
@@ -28,10 +29,8 @@ export const revalidate = 0;
 const MAX_ASINS_PER_RUN = 300;
 
 async function isAuthorized(req: NextRequest): Promise<boolean> {
-  const secret = (process.env.CRON_SECRET || '').trim();
-  const headerSecret = req.headers.get('x-cron-secret') || req.headers.get('x-api-key') || '';
   // Secrets belong in headers, never query strings that may enter access logs.
-  if (secret && headerSecret.trim() === secret) return true;
+  if (verifyCronSecret(req.headers)) return true;
   const user = await getAuthUser();
   return !!user && (user.permissions.all || user.permissions.products);
 }
