@@ -165,7 +165,7 @@ function start(config: BridgeOptions = {}): BridgeState {
     if (message.fatal) created.fatal = message.fatal;
   });
   worker.on('error', (error) => {
-    created.fatal = error.message;
+    created.fatal = error instanceof Error ? error.message : String(error);
   });
 
   return created;
