@@ -8,7 +8,7 @@
  *   4. curl every URL variant of the purged slug + never-existed controls.
  *   5. Print RAW status lines + headers. Teardown in finally.
  */
-const { execSync, spawn } = require('child_process');
+const { execFileSync, spawn } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -37,7 +37,7 @@ function assertPortFree(port) {
 function killTree(pid) {
   if (process.platform === 'win32') {
     // Windows: server.kill() only kills the shell, the node child survives.
-    try { execSync(`taskkill /PID ${pid} /T /F`, { stdio: 'ignore' }); } catch { /* already gone */ }
+    try { execFileSync('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true }); } catch { /* already gone */ }
   } else {
     try { process.kill(-pid, 'SIGKILL'); } catch { try { server.kill('SIGKILL'); } catch { /* already gone */ } }
   }
@@ -143,7 +143,6 @@ async function main() {
     ['/product/never-existed-410-control', 'never-existed control'],
     ['/product/never-existed-410-control/', 'never-existed control, trailing slash'],
   ];
-  const { execFileSync } = require('child_process');
   for (const [v, label] of variants) {
     const url = `${BASE}${v}`;
     let out = '';
@@ -183,5 +182,5 @@ main()
     try { if (server && server.pid) killTree(server.pid); } catch { /* already down */ }
     // Kill tree BEFORE rm: on Windows the open DB handle blocks deletion.
     try { fs.rmSync(SCRATCH_DIR, { recursive: true, force: true }); } catch { /* windows lock; tmp cleans itself */ }
-    try { execSync('npx tsc --noEmit', { cwd: ROOT, stdio: 'ignore' }); } catch { /* type noise only */ }
+    try { execFileSync('npx', ['tsc', '--noEmit'], { cwd: ROOT, stdio: 'ignore' }); } catch { /* type noise only */ }
   });
