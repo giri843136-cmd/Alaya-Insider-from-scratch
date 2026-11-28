@@ -75,7 +75,7 @@ describe('write-build-marker', () => {
     if (result.marker.buildSource === 'baked-identity') {
       expect(result.marker.treeVerified).toBe(true);
       expect(result.marker.filesChecked).toBeGreaterThan(0);
-      expect(result.marker.digest).toMatch(/^[a-f0-9]{64}$/);
+      expect(result.marker.treeDigest).toMatch(/^[a-f0-9]{64}$/);
     }
   });
 
