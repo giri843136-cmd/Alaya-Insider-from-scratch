@@ -14,6 +14,7 @@ interface Diagnostics {
   partnerTag: string;
   marketplace: string;
   tokenEndpoint: string;
+  tokenEndpointOverrideInvalid?: boolean;
   secretStored: boolean;
   lastError: { code: string; message: string; httpStatus?: number | null } | null;
   lastErrorAt: string | null;
@@ -434,6 +435,7 @@ export default function AdminAmazon() {
             <label className="text-xs font-medium text-gray-600 mb-1 block">Token endpoint override (optional)</label>
             <input className={inputCls} value={current.tokenEndpoint} onChange={e => setTabState({ tokenEndpoint: e.target.value })}
               placeholder={`Auto from version — e.g. ${tab === 'us' ? 'https://api.amazon.com/auth/o2/token' : 'https://api.amazon.co.uk/auth/o2/token'}`} />
+            {current.diag.tokenEndpointOverrideInvalid && <p className="text-[11px] text-amber-600 mt-1">An unsupported saved endpoint was ignored for safety. Leave this field blank to use the official Amazon endpoint for this version.</p>}
           </div>
         </div>
         <div className="flex flex-wrap gap-2 mt-5">
