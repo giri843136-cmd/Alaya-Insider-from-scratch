@@ -3,6 +3,7 @@ import { getAuthUser, verifyPassword } from '@/lib/auth';
 import getDb from '@/lib/db';
 import { ensureDbReady } from '@/lib/init';
 import { rateLimit } from '@/lib/rate-limit';
+import { encryptTotpSecret } from '@/lib/totp-secret';
 import * as OTPAuth from 'otpauth';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -55,7 +56,7 @@ export async function POST(req: NextRequest) {
 
   // Save a pending secret only after the password step-up succeeded. It is
   // not enabled until /verify validates a current TOTP code.
-  db.prepare('UPDATE users SET two_factor_secret = ?, two_factor_enabled = 0 WHERE id = ?').run(secret, authUser.id);
+  db.prepare('UPDATE users SET two_factor_secret = ?, two_factor_enabled = 0 WHERE id = ?').run(encryptTotpSecret(secret), authUser.id);
 
-  return NextResponse.json({ secret, uri, qr: qrDataUrl });
+  return NextResponse.json({ secret, uri, qr: qrDataUrl }, { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate', Pragma: 'no-cache' } });
 }
