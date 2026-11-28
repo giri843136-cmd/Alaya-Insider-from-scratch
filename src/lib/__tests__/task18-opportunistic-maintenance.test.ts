@@ -246,6 +246,10 @@ describe('TASK 18 unit 4: the snapshot twin — marker-gated persistent-root fal
       expect(again.reason).toBe('already-ran-today');
       expect(fs.readdirSync(path.join(persist, 'snapshots')).filter((name: string) => name.endsWith('.db'))).toHaveLength(1);
     } finally {
+      // Do not let this fixture's daily marker suppress the explicit-path
+      // test that follows in the same Jest process.
+      require('@/lib/click-integrity').ensureMaintenanceSchema(db());
+      db().prepare("DELETE FROM click_maintenance WHERE key = 'snapshot_daily'").run();
       if (previousSnapshotDir === undefined) delete process.env.SNAPSHOT_DIR;
       else process.env.SNAPSHOT_DIR = previousSnapshotDir;
       if (previousDataDir === undefined) delete process.env.ALAYA_DATA_DIR;
