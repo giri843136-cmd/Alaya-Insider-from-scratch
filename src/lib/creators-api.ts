@@ -229,6 +229,20 @@ export function defaultTokenEndpoint(version: string): string {
   return TOKEN_ENDPOINTS_BY_VERSION[version] || TOKEN_ENDPOINTS_BY_VERSION['3.2'];
 }
 
+// OAuth client credentials must only ever be sent to the three official
+// Amazon OAuth endpoints. Exact matching rejects userinfo, alternate ports,
+// path tricks, lookalike domains and attacker-controlled hosts.
+const ALLOWED_TOKEN_ENDPOINTS = new Set(Object.values(TOKEN_ENDPOINTS_BY_VERSION));
+export function isAllowedTokenEndpoint(value: unknown): value is string {
+  return typeof value === 'string' && ALLOWED_TOKEN_ENDPOINTS.has(value);
+}
+
+function resolvedTokenEndpoint(override: string, version: string): string {
+  // Old/tampered DB rows and environment values fail closed to the canonical
+  // Amazon endpoint for the configured credential version.
+  return isAllowedTokenEndpoint(override) ? override : defaultTokenEndpoint(version);
+}
+
 // ─── Credential resolution (per store) ─────────────────────────────────────
 
 /**
@@ -263,7 +277,7 @@ export function getCredentials(store: Store = DEFAULT_STORE): CreatorsCredential
           version: dbVersion,
           partnerTag: dbPartnerTag,
           marketplace: dbMarketplace || cfg.marketplace,
-          tokenEndpoint: dbTokenEndpoint || defaultTokenEndpoint(dbVersion),
+          tokenEndpoint: resolvedTokenEndpoint(dbTokenEndpoint, dbVersion),
           source: 'db' as const,
           store,
         }
@@ -283,7 +297,7 @@ export function getCredentials(store: Store = DEFAULT_STORE): CreatorsCredential
       version: envVersion,
       partnerTag: envPartnerTag,
       marketplace: env(`${p}MARKETPLACE`) || cfg.marketplace,
-      tokenEndpoint: env(`${p}TOKEN_ENDPOINT`) || defaultTokenEndpoint(envVersion),
+      tokenEndpoint: resolvedTokenEndpoint(env(`${p}TOKEN_ENDPOINT`), envVersion),
       source: 'env' as const,
       store,
     };
@@ -327,6 +341,17 @@ export function validatePartnerTag(tag: string, store: Store): { ok: boolean; wa
 
 export async function fetchAccessToken(creds: CreatorsCredentials): Promise<string | null> {
   const store = creds.store || DEFAULT_STORE;
+  if (!isAllowedTokenEndpoint(creds.tokenEndpoint)) {
+    const error = {
+      code: 'INVALID_TOKEN_ENDPOINT',
+      message: 'Configured Amazon OAuth endpoint is not an approved Amazon endpoint.',
+      httpStatus: null,
+    };
+    recordFailure(store, error);
+    setSetting(keyFor(store, 'token'), '');
+    setSetting(keyFor(store, 'tokenExpiresAt'), '');
+    return null;
+  }
   const body = JSON.stringify({
     grant_type: 'client_credentials',
     client_id: creds.clientId,
@@ -340,6 +365,7 @@ export async function fetchAccessToken(creds: CreatorsCredentials): Promise<stri
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body,
+      redirect: 'error', // Never forward client credentials through an HTTP redirect.
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
   } catch (e: any) {
@@ -397,6 +423,8 @@ export function getDiagnostics(store: Store = DEFAULT_STORE) {
   const cfg = STORES[store];
   const p = cfg.envPrefix;
   const creds = getCredentials(store);
+  const configuredEndpoint = getSetting(keyFor(store, 'tokenEndpoint')) || env(`${p}TOKEN_ENDPOINT`);
+  const configuredVersion = getSetting(keyFor(store, 'version')) || env(`${p}VERSION`) || cfg.version;
   return {
     store,
     configured: !!creds,
@@ -405,7 +433,8 @@ export function getDiagnostics(store: Store = DEFAULT_STORE) {
     version: getSetting(keyFor(store, 'version')) || env(`${p}VERSION`) || cfg.version,
     partnerTag: getSetting(keyFor(store, 'partnerTag')) || env(`${p}PARTNER_TAG`) || '',
     marketplace: getSetting(keyFor(store, 'marketplace')) || env(`${p}MARKETPLACE`) || cfg.marketplace,
-    tokenEndpoint: getSetting(keyFor(store, 'tokenEndpoint')) || env(`${p}TOKEN_ENDPOINT`) || '',
+    tokenEndpoint: resolvedTokenEndpoint(configuredEndpoint, configuredVersion),
+    tokenEndpointOverrideInvalid: Boolean(configuredEndpoint && !isAllowedTokenEndpoint(configuredEndpoint)),
     secretStored: !!getSetting(keyFor(store, 'secretEnc')) || !!env(`${p}CLIENT_SECRET`),
     lastError: parseJson(getSetting(keyFor(store, 'lastError'))),
     lastErrorAt: getSetting(keyFor(store, 'lastErrorAt')) || null,
@@ -540,6 +569,7 @@ export async function creatorsGetItems(asins: string[], store: Store = DEFAULT_S
         'x-marketplace': creds.marketplace,
       },
       body: JSON.stringify(payload),
+      redirect: 'error', // Do not forward the bearer token to a redirect target.
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
   } catch (e: any) {
@@ -567,6 +597,7 @@ export async function creatorsGetItems(asins: string[], store: Store = DEFAULT_S
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${fresh}`, 'x-marketplace': creds.marketplace },
         body: JSON.stringify(payload),
+        redirect: 'error', // Do not forward the refreshed bearer token to a redirect target.
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
       const retryText = await retry.text().catch(() => '');
