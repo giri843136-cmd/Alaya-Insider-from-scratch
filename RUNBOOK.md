@@ -453,8 +453,11 @@ any script in this repo.
    then remove `DEBUG_IP` and redeploy again:
 
    ```bash
-   curl -s -H 'X-Forwarded-For: 8.8.8.8' https://alayainsider.com/api/debug/peer-ip; echo
-   curl -s https://alayainsider.com/api/debug/peer-ip; echo
+   # Enter the existing CRON_SECRET from hPanel without putting it in shell history.
+   read -rsp "CRON_SECRET: " CRON_SECRET; echo
+   curl -s -H "X-Cron-Secret: $CRON_SECRET" -H 'X-Forwarded-For: 8.8.8.8' https://alayainsider.com/api/debug/peer-ip; echo
+   curl -s -H "X-Cron-Secret: $CRON_SECRET" https://alayainsider.com/api/debug/peer-ip; echo
+   unset CRON_SECRET
    ```
 
    Read the `resolved` / `headers.x-forwarded-for` / `verdict` fields:
