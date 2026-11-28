@@ -101,6 +101,69 @@ function hasValidSession(req: NextRequest, allowBearer = false): boolean {
   }
 }
 
+/**
+ * Hosts this deployment answers for, as the BROWSER sees them.
+ *
+ * OWNER REPORT 2026-11-29: "when i try to Enable 2FA its getting an error
+ * message called Cross-origin request rejected." Measured cause, on a real
+ * production build behind a proxy-shaped request:
+ *
+ *   Origin header          https://alayainsider.com
+ *   request.nextUrl.origin https://0.0.0.0:3000      ← the server's BIND ADDRESS
+ *
+ * The old check compared those two strings, so it rejected every
+ * cookie-authenticated write on this deployment — 2FA enable, and any other
+ * admin save made from the browser. It only passed in the test suite because
+ * the test double set nextUrl.origin to the public origin, which the real
+ * server never does when it is bound to 0.0.0.0 behind a proxy.
+ *
+ * The correct comparison is against the identity the BROWSER addressed:
+ *
+ *   - `Host`             — what the browser put in the request line. In a
+ *                          cross-site forgery this is OUR host while `Origin`
+ *                          is the attacker's, so the comparison still fails
+ *                          for the attack it exists to stop.
+ *   - `X-Forwarded-Host` — the edge's own record of the public host.
+ *   - the configured site host (and its www variant), so a proxy that rewrites
+ *     Host still cannot lock the owner out of their own panel.
+ *   - `nextUrl.host`     — keeps direct/local access (dev, smoke tests) working.
+ *
+ * Comparing HOSTS (not full origins) is deliberate: TLS terminates at the edge,
+ * so the scheme the middleware sees is not a reliable fact. Cookie scoping does
+ * the scheme work — a cookie for alayainsider.com is never sent to another host.
+ */
+function trustedCookieMutationHosts(request: NextRequest): Set<string> {
+  const hosts = new Set<string>();
+  const add = (value: string | null | undefined) => {
+    const raw = (value || '').trim();
+    if (!raw) return;
+    // Forwarded headers may carry a list; only the first entry is meaningful.
+    const first = raw.split(',')[0].trim().toLowerCase();
+    if (first) hosts.add(first);
+  };
+
+  add(request.headers.get('host'));
+  add(request.headers.get('x-forwarded-host'));
+
+  const configured = process.env.NEXT_PUBLIC_SITE_URL || 'https://alayainsider.com';
+  try {
+    const site = new URL(configured);
+    hosts.add(site.host.toLowerCase());
+    if (!site.host.toLowerCase().startsWith('www.')) hosts.add(`www.${site.host}`.toLowerCase());
+  } catch {
+    /* a malformed NEXT_PUBLIC_SITE_URL must not disable the guard; the other
+       sources still apply and a bad value simply contributes nothing */
+  }
+
+  try {
+    add(request.nextUrl.host);
+  } catch {
+    /* minimal request doubles may omit nextUrl.host */
+  }
+
+  return hosts;
+}
+
 function hasSameOriginForCookieMutation(request: NextRequest): boolean {
   const method = String(request.method || 'GET').toUpperCase();
   if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) return true;
@@ -112,9 +175,10 @@ function hasSameOriginForCookieMutation(request: NextRequest): boolean {
   const origin = request.headers.get('origin');
   if (origin) {
     try {
-      return new URL(origin).origin === request.nextUrl.origin;
+      const originHost = new URL(origin).host.toLowerCase();
+      return trustedCookieMutationHosts(request).has(originHost);
     } catch {
-      return false;
+      return false; // unparseable Origin (e.g. "null") — refuse, as before
     }
   }
   // Fail closed when a cookie-authenticated browser write has no Origin and
