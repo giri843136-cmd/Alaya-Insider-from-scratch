@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthUser } from '@/lib/auth';
+import { verifyCronSecret } from '@/lib/cron-auth';
 import { refreshGeoLite2 } from '@/lib/geolite2';
 
 export const dynamic = 'force-dynamic';
@@ -25,10 +26,8 @@ export const revalidate = 0;
  */
 
 async function isAuthorized(req: NextRequest): Promise<boolean> {
-  const secret = (process.env.CRON_SECRET || '').trim();
-  const headerSecret = req.headers.get('x-cron-secret') || req.headers.get('x-api-key') || '';
   // Secrets belong in headers, never query strings that may enter access logs.
-  if (secret && headerSecret.trim() === secret) return true;
+  if (verifyCronSecret(req.headers)) return true;
   const user = await getAuthUser();
   return !!user && (user.permissions.all || user.permissions.settings);
 }

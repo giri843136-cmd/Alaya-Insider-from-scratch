@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getClientIP, IP_UNTRUSTABLE } from '@/lib/rate-limit';
+import { verifyCronSecret } from '@/lib/cron-auth';
 
 /**
  * DEBUG-ONLY peer-IP diagnostic for confirming Hostinger's CDN headers.
@@ -21,9 +22,7 @@ import { getClientIP, IP_UNTRUSTABLE } from '@/lib/rate-limit';
 export const dynamic = 'force-dynamic';
 
 function hasDebugAuthorization(req: NextRequest): boolean {
-  const expected = String(process.env.CRON_SECRET || '').trim();
-  const supplied = String(req.headers.get('x-cron-secret') || '').trim();
-  return Boolean(expected && supplied && supplied === expected);
+  return verifyCronSecret(req.headers);
 }
 
 export function GET(req: NextRequest) {

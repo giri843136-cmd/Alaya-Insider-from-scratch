@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ensureDbReady } from '@/lib/init';
+import { verifyCronSecret } from '@/lib/cron-auth';
 import { resolveSnapshotDir } from '@/lib/snapshot-policy';
 import { runSnapshotUnderPolicy } from '@/lib/snapshot';
 
@@ -19,10 +20,7 @@ export const dynamic = 'force-dynamic';
  * path OUTSIDE the app root — ASK_ME recorded in TASK-QUEUE.md.
  */
 export async function POST(req: NextRequest) {
-  const secret = (process.env.CRON_SECRET || '').trim();
-  const headerSecret =
-    req.headers.get('x-cron-secret') || req.headers.get('x-api-key') || '';
-  if (!secret || !headerSecret || headerSecret.trim() !== secret) {
+  if (!verifyCronSecret(req.headers)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 

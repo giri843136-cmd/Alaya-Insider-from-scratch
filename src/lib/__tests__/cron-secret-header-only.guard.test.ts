@@ -9,8 +9,11 @@ describe('cron secrets are header-only', () => {
     'src/app/api/cron/geolite2/route.ts',
   ])('%s never accepts a query-string secret', (file) => {
     const source = read(file);
-    expect(source).toContain("req.headers.get('x-cron-secret')");
-    expect(source).toContain('headerSecret.trim() === secret');
+    // The header-only comparison lives in ONE audited helper (cron-auth.ts) so
+    // four routes cannot drift apart. The helper reads headers only; its own
+    // suite proves a query-string secret cannot authorize anything.
+    expect(source).toContain('verifyCronSecret(');
+    expect(source).not.toMatch(/searchParams\.get\(['"]secret['"]\)/);
     expect(source).not.toContain("searchParams.get('secret')");
   });
 });

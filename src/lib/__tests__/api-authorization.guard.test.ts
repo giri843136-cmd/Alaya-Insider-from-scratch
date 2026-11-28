@@ -1,0 +1,201 @@
+/**
+ * GUARD — every API route is independently protected, or explicitly public.
+ *
+ * OWASP's Next.js guidance is blunt about this: route handlers must check
+ * authorization themselves. Middleware (here `src/proxy.ts`) is a second layer,
+ * never the only one — a hidden admin page has never protected an API, and a
+ * matcher typo has silently un-gated whole namespaces on real projects.
+ *
+ * The repository already gated its handlers individually, and the admin routes
+ * are deliberately thin re-exports of one canonical handler (one implementation,
+ * two entry points). That is good, but nothing enforced it: a new route could
+ * ship unguarded and no test would notice.
+ *
+ * This suite makes the property mechanical. It walks `src/app/api`, follows
+ * re-exports to the handler that actually runs, and requires either:
+ *
+ *   - a real authorization CALL (`getAuthUser()`, `requireAdmin()`, …) in the
+ *     executing handler, or
+ *   - an entry in PUBLIC_ROUTES with a written reason.
+ *
+ * It also fails when an allowlist entry goes stale, and when a public route
+ * grows a mutating method that nobody classified.
+ */
+import fs from 'fs';
+import path from 'path';
+
+const API_ROOT = path.join(process.cwd(), 'src', 'app', 'api');
+
+/** Authorization helpers that actually run inside a handler. Must be CALLED. */
+const AUTH_CALL = /\b(getAuthUser|requireAdmin|requireUser|requirePermission|getUserFromRequest|assertAdmin|verifyCronSecret|checkCronAuth|verifyCronRequest)\s*\(/;
+
+/**
+ * The complete set of routes that answer without a session, each with the
+ * reason it is safe. Adding a route to this list is a security decision, so the
+ * reason is deliberately part of the record.
+ */
+const PUBLIC_ROUTES: Record<string, string> = {
+  '/api/auth/login':
+    'Sign-in itself. Authenticates credentials, then grants a session; lockout + rate limit guard it.',
+  '/api/clicks':
+    'Affiliate click beacon written by anonymous shoppers. Validated and rate limited; never returns data.',
+  '/api/mcp':
+    'Published read-only MCP catalogue server (initialize/tools/list/tools/call/ping). No writes, rate limited, expensive tool capped per request.',
+  '/api/products':
+    'Published catalogue JSON for crawlers and the filters UI — the same query the server-rendered /products page uses. Mutating methods are 401 stubs with no handler logic.',
+  '/api/products/available':
+    'Public stock/availability lookup used by product pages for anonymous visitors.',
+  '/api/products/sample-csv':
+    'Public download of the import template — a static sample, no catalogue data.',
+  '/api/search':
+    'Public catalogue search. Published rows only, rate limited.',
+  '/api/search/suggest':
+    'Public autocomplete. Published rows only, rate limited.',
+  '/api/uploads/[filename]':
+    'Public image serving for product media. Filename is basename-checked, realpath-contained, extension allowlisted and the bytes are verified at the serving boundary.',
+};
+
+/** Public routes allowed to accept a mutating method, and why. */
+const PUBLIC_MUTATING: Record<string, string> = {
+  '/api/auth/login': 'POST establishes a session — that is its whole purpose.',
+  '/api/clicks': 'POST records an outbound click for an anonymous shopper.',
+  '/api/mcp': 'POST is the JSON-RPC transport; the server exposes no writing tools.',
+  '/api/products':
+    'POST/PUT/PATCH/DELETE are `writeNotAllowed` 401 stubs with no handler logic and no DB access.',
+};
+
+type Route = { route: string; file: string; methods: string[] };
+
+function walk(dir: string, out: string[] = []): string[] {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) walk(full, out);
+    else if (entry.name === 'route.ts') out.push(full);
+  }
+  return out;
+}
+
+const METHODS = /\bexport\s+(?:(?:async\s+)?function\s+|const\s+)(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\b/g;
+
+function methodsOf(source: string): string[] {
+  const found = new Set<string>();
+  for (const match of source.matchAll(METHODS)) found.add(match[1]);
+  // `export { writeNotAllowed as POST }` and re-exported methods.
+  for (const match of source.matchAll(/export\s*\{[^}]*\bas\s+(GET|POST|PUT|PATCH|DELETE)\b/g)) {
+    found.add(match[1]);
+  }
+  return [...found].sort();
+}
+
+/**
+ * Follow `export { … } from '…'` to the file whose code actually executes.
+ * Admin routes use this pattern so there is exactly one implementation.
+ */
+function handlersOf(file: string, depth = 0): string[] {
+  const source = fs.readFileSync(file, 'utf8');
+  if (depth > 4) return [file];
+  const specs = [...source.matchAll(/export\s*\{[^}]*\}\s*from\s*'([^']+)'/g)].map((m) => m[1]);
+  const isThin = source.split('\n').length <= 40;
+  if (!specs.length || !isThin) return [file];
+
+  const resolved: string[] = [];
+  for (const spec of specs) {
+    let target = path.resolve(path.dirname(file), spec);
+    if (fs.existsSync(target) && fs.statSync(target).isDirectory()) target = path.join(target, 'route.ts');
+    if (!target.endsWith('.ts')) target += '.ts';
+    if (fs.existsSync(target)) resolved.push(...handlersOf(target, depth + 1));
+    else resolved.push(file);
+  }
+  return resolved.length ? resolved : [file];
+}
+
+function routes(): Route[] {
+  return walk(API_ROOT)
+    .map((file) => ({
+      // '/api/...' — the URL a caller actually reaches, not a filesystem path.
+      route: `/api${file.slice(API_ROOT.length).replace(/\/route\.ts$/, '').replace(/\\/g, '/')}`,
+      file,
+    }))
+    .filter((entry) => entry.route !== '')
+    .map((entry) => ({
+      ...entry,
+      // A re-exporting entry point has no methods of its own; read the handler.
+      methods: [...new Set(handlersOf(entry.file).flatMap((f) => methodsOf(fs.readFileSync(f, 'utf8'))))].sort(),
+    }))
+    .sort((a, b) => a.route.localeCompare(b.route));
+}
+
+const ALL_ROUTES = routes();
+
+function isGuarded(route: Route): boolean {
+  return handlersOf(route.file).some((handler) => AUTH_CALL.test(fs.readFileSync(handler, 'utf8')));
+}
+
+describe('API authorization invariants', () => {
+  it('finds the whole API surface, so an empty walk cannot pass silently', () => {
+    expect(ALL_ROUTES.length).toBeGreaterThanOrEqual(90);
+    expect(ALL_ROUTES.map((r) => r.route)).toEqual(expect.arrayContaining(['/api/admin/products', '/api/search', '/api/mcp']));
+  });
+
+  it('every route is independently guarded, or explicitly public with a reason', () => {
+    const unguarded = ALL_ROUTES
+      .filter((route) => !isGuarded(route))
+      .filter((route) => !(route.route in PUBLIC_ROUTES))
+      .map((route) => `${route.route} (${route.methods.join(',') || 'no methods'})`);
+
+    // A failure here means a route answers without a session check and without
+    // a written justification. Gate the handler, or add it to PUBLIC_ROUTES
+    // with the reason it is safe.
+    expect(unguarded).toEqual([]);
+  });
+
+  it('admin and cron namespaces are never public', () => {
+    const namespacePublic = ALL_ROUTES
+      .filter((route) => route.route.startsWith('/api/admin') || route.route.startsWith('/api/cron'))
+      .filter((route) => route.route in PUBLIC_ROUTES)
+      .map((route) => route.route);
+
+    expect(namespacePublic).toEqual([]);
+  });
+
+  it('admin and cron handlers actually call their own authorization', () => {
+    // Defence in depth: the proxy 401 and the handler check must both exist.
+    const ungated = ALL_ROUTES
+      .filter((route) => route.route.startsWith('/api/admin') || route.route.startsWith('/api/cron'))
+      .filter((route) => !isGuarded(route))
+      .map((route) => route.route);
+
+    expect(ungated).toEqual([]);
+  });
+
+  it('a public route cannot grow an unclassified mutating method', () => {
+    const offenders = ALL_ROUTES
+      .filter((route) => route.route in PUBLIC_ROUTES)
+      .filter((route) => route.methods.some((method) => ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)))
+      .filter((route) => !(route.route in PUBLIC_MUTATING))
+      .map((route) => `${route.route} (${route.methods.join(',')})`);
+
+    expect(offenders).toEqual([]);
+  });
+
+  it('the public allowlist has no stale entries', () => {
+    const known = new Set(ALL_ROUTES.map((route) => route.route));
+    const stale = [...Object.keys(PUBLIC_ROUTES), ...Object.keys(PUBLIC_MUTATING)].filter((route) => !known.has(route));
+    expect(stale).toEqual([]);
+  });
+
+  it('every allowlist entry carries a written reason', () => {
+    for (const [route, reason] of Object.entries({ ...PUBLIC_ROUTES, ...PUBLIC_MUTATING })) {
+      expect(`${route}: ${reason.trim().length > 20}`).toBe(`${route}: true`);
+    }
+  });
+
+  it('the public write stubs on /api/products stay stubs', () => {
+    // The only reason a public collection route may export POST is that the
+    // method answers 401 without touching the database.
+    const source = fs.readFileSync(path.join(API_ROOT, 'products', 'route.ts'), 'utf8');
+    expect(source).toMatch(/writeNotAllowed/);
+    expect(source).toMatch(/status:\s*401/);
+    expect(source).not.toMatch(/INSERT INTO|UPDATE products|DELETE FROM products/);
+  });
+});

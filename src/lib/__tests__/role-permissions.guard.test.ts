@@ -133,8 +133,8 @@ describe('API role boundaries are enforced in route handlers', () => {
     const geolite = read('src/app/api/cron/geolite2/route.ts');
     expect(prices).toContain('return !!user && (user.permissions.all || user.permissions.products);');
     expect(geolite).toContain('return !!user && (user.permissions.all || user.permissions.settings);');
-    expect(prices).toContain('headerSecret.trim() === secret');
-    expect(geolite).toContain('headerSecret.trim() === secret');
+    expect(prices).toContain('verifyCronSecret(req.headers)');
+    expect(geolite).toContain('verifyCronSecret(req.headers)');
   });
 
 
