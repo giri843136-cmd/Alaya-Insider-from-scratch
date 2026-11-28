@@ -1,7 +1,9 @@
-# Enabling production SQLite snapshots — findings and the one blocker
+# Enabling production SQLite snapshots — historical findings and current code update
 
-Date: 2026-11-27 · Live build `2642d48…` · `GET /api/admin/snapshots` →
+Historical findings: 2026-11-27 · Live build then: `2642d48…` · `GET /api/admin/snapshots` →
 `{"configured":false,"reason":"UNSET"}`
+
+**Code update — 2026-11-28:** PR #197 is now merged. The current source no longer requires a manually supplied `SNAPSHOT_DIR` when the application has bootstrapped its persistent root: the bootstrap creates `<persistent-root>/snapshots` and a `snapshots-enabled` marker; the admin/cron routes and the daily opportunist resolve that marked directory through the shared policy. This source behavior is covered by a real, isolated SQLite integration test (239 passing suites / 2,223 passing tests on the PR head). It is **not yet production-verified**: the supplied Hostinger build predates PR #197, and this environment still cannot read the live `/api/version` response.
 
 ---
 
@@ -9,7 +11,7 @@ Date: 2026-11-27 · Live build `2642d48…` · `GET /api/admin/snapshots` →
 
 Read from the deployed commit `2642d48` (`src/lib/snapshot.ts`,
 `src/lib/snapshot-policy.ts`, `src/app/api/admin/snapshots/route.ts`,
-`src/app/api/cron/snapshot/route.ts`).
+`src/app/api/cron/snapshot/route.ts`). The table below describes that older deployed version; the 2026-11-28 update at the top records the new marker-backed fallback in current `main`.
 
 | Question | Answer (from the code) |
 |---|---|
@@ -24,7 +26,7 @@ Read from the deployed commit `2642d48` (`src/lib/snapshot.ts`,
 | How does retention work? | Files matching `/^alaya-\d{8}T\d{6}Z\.db$/` are listed, sorted by name (= by UTC timestamp), and everything beyond `SNAPSHOT_KEEP` (default 7, floored at 1, parsed from the env var) is deleted oldest-first. **The file just written is never deleted.** |
 | How does an administrator retrieve a snapshot? | **There is no download endpoint anywhere in the app** (verified: no route reads `SNAPSHOT_DIR` except the two triggers and the listing). `GET /api/admin/snapshots` lists `file`, `size` (bytes), `mtime` (UTC ISO), `exposed` and `resolvedPath` for an authenticated admin only. The file itself is retrieved with hPanel **File Manager**. |
 | What triggers a snapshot? | (a) `POST /api/admin/snapshots` — admin session; (b) `POST`/`GET /api/cron/snapshot` — requires header `x-cron-secret: $CRON_SECRET` (alias `x-api-key`); fails closed (401) when `CRON_SECRET` is unset or mismatched. |
-| Does anything run unattended? | Yes: `maybeRunSnapshot()` is attached to the analytics/clicks write path and runs **at most once per day**, marker-guarded in `click_maintenance` (`snapshot_daily`). Unset `SNAPSHOT_DIR` is a quiet no-op (`reason:'disabled'`), never an error. So once enabled, expect one automatic snapshot per day plus any manual ones. |
+| Does anything run unattended? | In the code on this historical build, `maybeRunSnapshot()` is attached to the analytics/clicks path and runs at most once per day, marker-guarded in `click_maintenance` (`snapshot_daily`); with `SNAPSHOT_DIR` unset it is disabled. **Current source behavior changed in PR #197:** when the explicit variable is unset, it uses `<persistent-root>/snapshots` only if the application bootstrap marker exists; with no marker, it remains disabled. |
 | Path policy | `checkSnapshotDir()` refuses `UNSET`, anything inside the app root (`INSIDE_APP_ROOT`), and anything inside `<appRoot>/public` (`INSIDE_PUBLIC`). Refusals are `409` on both triggers, and the listing reports `exposed:true` for anything that resolves into `public/` or the app root. `path.resolve` does **not** dereference symlinks — a symlinked directory is judged by its lexical path. |
 
 ---
@@ -64,6 +66,8 @@ env vars: `backup.configured` has been `false` on every measurement
 successful build — and applying it that way would trigger a deployment, which is
 forbidden before a verified backup.** That is a genuine deadlock, not a
 preference.
+
+**Status after PR #197 (2026-11-28):** this section records the workaround that applied to the older `2642d48` build. Do not treat the manual `.env.local` procedure below as the current source-code requirement. Once a deployment containing PR #197 is running and its persistent-root bootstrap marker exists, the app resolves the marker-backed snapshot directory without `SNAPSHOT_DIR`. A manual `.env.local` file is not needed for that path. If the marker is absent (for example, the persistent root could not be bootstrapped), the daily opportunist remains disabled rather than guessing a path.
 
 ### The one non-deploy way that actually works (proven here)
 
@@ -159,3 +163,20 @@ Two things worth knowing: `GET /api/admin/snapshots` returns each entry's
 `resolvedPath` (fine for an authenticated admin, but it is a filesystem path),
 and `x-cron-secret` must not be enabled unless `CRON_SECRET` is a real random
 value.
+
+---
+
+## Current source behavior after PR #197 (2026-11-28)
+
+This is the current implementation contract; it supersedes the older “unset means disabled” description above only when a deployment bootstrap marker exists.
+
+1. **Directory selection:** an explicit non-empty `SNAPSHOT_DIR` always wins. Otherwise `resolveSnapshotDir()` calls `snapshotDirFromPersistRoot()`, which returns `<persistent-root>/snapshots` only when the `snapshots-enabled` marker is present and the persistent root is outside the app and Hostinger `hbuilds` tree.
+2. **No guessing:** no explicit variable and no marker returns `source:'unset'` / `dir:null`. Listing is read-only and does not create directories.
+3. **Bootstrap:** on a deployment layout, database initialization runs `ensureBootstrap()` for the selected persistent root. It creates the root record, the `snapshots/` directory and the `snapshots-enabled` receipt. It does not auto-enable this behavior for an ordinary local checkout.
+4. **Triggers:** the authenticated admin snapshot endpoints and header-secret cron endpoint use the shared directory resolver. The daily opportunist now uses the same resolver too; it runs at most once per day after its analytics/click trigger, and the `click_maintenance` marker prevents duplicate snapshots.
+5. **Integrity and containment:** the resolved path still passes `checkSnapshotDir()`; it must be outside the application tree and `public/`. The snapshot is created by `VACUUM INTO` and reopened read-only for `integrity_check`. A failed snapshot is not recorded as a successful daily run.
+6. **Different protection layers:** these local SQLite snapshots are not the same as the private Supabase off-site archive. A local snapshot on the same hosting account helps with database recovery but is not an independent off-site copy.
+
+**What CI proved:** PR #197's Hostinger-shaped fixture created a bootstrap marker, ran a real isolated `VACUUM INTO`, checked integrity and a product row, and confirmed a second run was skipped by the daily marker. PR-head checks passed lint, TypeScript, dependency audits, CSV tests, production build and the full suite (**239 suites / 2,223 tests**, 132 skipped and one todo); Semgrep passed.
+
+**What is still open:** no supplied Hostinger build log confirms that PR #197 or newer is deployed, and no live `/api/admin/snapshots` or `/api/version` response confirms the persistent root, marker, first successful snapshot filename, or off-site backup freshness. Do not report a production snapshot as completed until those are observed.
