@@ -1,4 +1,4 @@
-export type SafeImageMime = 'image/jpeg' | 'image/png' | 'image/webp' | 'image/gif' | 'image/avif';
+export type SafeImageMime = 'image/jpeg' | 'image/png' | 'image/webp' | 'image/gif' | 'image/avif' | 'image/svg+xml';
 
 const EXTENSION_BY_MIME: Record<SafeImageMime, string> = {
   'image/jpeg': '.jpg',
@@ -6,6 +6,7 @@ const EXTENSION_BY_MIME: Record<SafeImageMime, string> = {
   'image/webp': '.webp',
   'image/gif': '.gif',
   'image/avif': '.avif',
+  'image/svg+xml': '.svg',
 };
 
 /**
