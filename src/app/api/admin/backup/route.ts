@@ -19,7 +19,7 @@ import { offsiteBackupStatus, runOffsiteBackupNow } from '@/lib/offsite-backup';
 export async function GET() {
   ensureDbReady();
   const user = await getAuthUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!user || !user.permissions.all) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   return NextResponse.json({ success: true, backup: offsiteBackupStatus() });
 }
 

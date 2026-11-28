@@ -137,12 +137,18 @@ export default function AdminSettings() {
   };
 
   const handle2FADisable = async () => {
-    if (!confirm('Disable 2FA? This makes your account less secure.')) return;
+    if (!confirm('Disable 2FA? You must confirm your current password, and all active sessions will be signed out.')) return;
+    const currentPassword = window.prompt('Enter your current admin password to disable 2FA:');
+    if (!currentPassword) return;
     setTwoFaLoading(true);
     try {
-      await writeAdmin('/api/auth/2fa/disable', { method: 'POST' });
+      await writeAdmin('/api/auth/2fa/disable', {
+        method: 'POST',
+        body: JSON.stringify({ current_password: currentPassword }),
+      });
       setTwoFaEnabled(false);
-      showToast('2FA disabled');
+      showToast('2FA disabled. Please sign in again.');
+      window.location.assign('/admin/login');
     } catch (e: any) {
       const msg = e instanceof AdminWriteError ? e.error : (e?.message || 'Failed to disable 2FA — it is still active');
       showToastError(msg);

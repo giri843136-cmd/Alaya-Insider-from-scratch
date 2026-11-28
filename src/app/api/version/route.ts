@@ -13,6 +13,8 @@ import { authorizedDummyCleanupStatus } from '@/lib/authorized-dummy-cleanup';
 import { describeDbLocation } from '@/lib/db-path';
 import { assessRuntimeFreshness } from '@/lib/build-marker';
 import { getCatalogueRevision } from '@/lib/catalogue-revision';
+import { resolveMediaStorage } from '@/lib/media-storage';
+import { getAuthUser } from '@/lib/auth';
 
 /**
  * Which build is THIS device actually talking to? (owner report, 2026-11-26)
@@ -128,6 +130,15 @@ export async function GET(request: Request) {
   } catch {
     full = false;
   }
+  // The standard build identity remains public for cross-device diagnostics.
+  // The exhaustive catalogue/media walk is expensive and requires an
+  // explicitly privileged operator session.
+  if (full) {
+    const user = await getAuthUser();
+    if (!user || !user.permissions.all) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
+    }
+  }
   const build = readBuildMarker();
   const instanceStartedAt = new Date(Math.round(Date.now() - process.uptime() * 1000));
 
@@ -221,6 +232,10 @@ export async function GET(request: Request) {
       // an empty database and the shipped seed refills it. Booleans + a source
       // label only — never a filesystem path.
       database: describeDbLocation(),
+      mediaStorage: {
+        persistent: resolveMediaStorage().persistent,
+        ...(resolveMediaStorage().reason ? { reason: resolveMediaStorage().reason } : {}),
+      },
       catalogueRevision: getCatalogueRevision(getDb()),
       // The off-host copy: configured or not, and what it last did. A backup
       // nobody can see the state of is a backup nobody can trust.
@@ -272,6 +287,11 @@ export async function GET(request: Request) {
         ...(products === 0
           ? [
               'This server has NO products in its database. Every page renders and nothing appears because the catalogue is empty here — check seed.lastRun below, and see docs/IMPORT-DEPLOY-RUNBOOK.md ("the catalogue that ships with the build").',
+            ]
+          : []),
+        ...(!resolveMediaStorage().persistent && process.env.NODE_ENV === 'production'
+          ? [
+              'Uploaded media is not in a verified deployment-external directory. Admin image uploads are disabled until persistent media storage is writable, to prevent images disappearing after a deployment.',
             ]
           : []),
         ...(describeDbLocation().external === false

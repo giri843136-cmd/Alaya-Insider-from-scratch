@@ -30,8 +30,8 @@ const MAX_ASINS_PER_RUN = 300;
 async function isAuthorized(req: NextRequest): Promise<boolean> {
   const secret = (process.env.CRON_SECRET || '').trim();
   const headerSecret = req.headers.get('x-cron-secret') || req.headers.get('x-api-key') || '';
-  const url = new URL(req.url);
-  if (secret && (headerSecret === secret || url.searchParams.get('secret') === secret)) return true;
+  // Secrets belong in headers, never query strings that may enter access logs.
+  if (secret && headerSecret.trim() === secret) return true;
   const user = await getAuthUser();
   return !!user;
 }

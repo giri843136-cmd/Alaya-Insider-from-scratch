@@ -64,6 +64,17 @@ describe('changeOwnPassword (TASK 30)', () => {
     expect(after).toBe(before);
   });
 
+  it('rejects passwords that exceed bcrypt\'s 72-byte UTF-8 limit', () => {
+    const db = makeDb();
+    const before = (db.prepare('SELECT password_hash FROM users WHERE id = ?').get('u1') as any).password_hash;
+    const tooLong = 'é'.repeat(37); // 74 UTF-8 bytes, fewer than 72 characters would be misleading here.
+    const res = changeOwnPassword(db, 'u1', CURRENT, tooLong);
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.error).toContain('72 UTF-8 bytes');
+    const after = (db.prepare('SELECT password_hash FROM users WHERE id = ?').get('u1') as any).password_hash;
+    expect(after).toBe(before);
+  });
+
   it('rejects a new password identical to the current one', () => {
     const db = makeDb();
     const res = changeOwnPassword(db, 'u1', CURRENT, CURRENT);

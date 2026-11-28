@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getClientIP, IP_UNTRUSTABLE } from '@/lib/rate-limit';
 
 /**
- * FIX G (b) — DEBUG-ONLY peer/XFF echo for proving what the edge chain does.
+ * DEBUG-ONLY peer-IP diagnostic for confirming Hostinger's CDN headers.
  *
  * Returns 404 unless DEBUG_IP=1 is set in the environment (it must never be
  * enabled in normal production; it echoes only header/connection metadata,
@@ -40,11 +40,13 @@ export function GET(req: NextRequest) {
         via: req.headers.get('via'),
         'cf-ipcountry': req.headers.get('cf-ipcountry'),
       },
-      verdict: xff
-        ? xff.includes(',')
-          ? 'XFF header arrived with MULTIPLE elements — the edge did NOT overwrite it (append/pass-through); per-IP values are attacker-influenceable.'
-          : 'XFF header arrived as a single element — consistent with the edge overwriting it (or the chain being stripped); verify against the spoofed-XFF curl.'
-        : 'No XFF header arrived — the edge stripped/overwrote it away entirely; per-IP lockout cannot key on the real client IP from headers.',
+      verdict: req.headers.get('x-real-ip')
+        ? 'X-Real-IP is present; getClientIP prefers this Hostinger CDN-provided address over any client-supplied XFF prefix. Confirm CDN traffic cannot bypass the CDN.'
+        : xff
+          ? xff.includes(',')
+            ? 'X-Real-IP is absent and XFF is multi-hop; the resolver safely rejects this chain. Verify Hostinger CDN configuration.'
+            : 'X-Real-IP is absent; resolver uses the single XFF address as a compatibility fallback.'
+          : 'Neither X-Real-IP nor XFF is present; the resolver uses the shared untrusted bucket.',
       note: 'Debug route (DEBUG_IP=1). Disable on the VPS after use: remove DEBUG_IP and restart.',
     },
     { headers: { 'Cache-Control': 'no-store' } },

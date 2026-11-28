@@ -139,16 +139,37 @@ export async function POST(req: NextRequest): Promise<Response> {
       return json({ jsonrpc: '2.0', id: null, error: { code: -32000, message: 'Rate limited. Retry shortly.' } }, 429);
     }
 
+    const MAX_BODY_BYTES = 64 * 1024;
+    const MAX_BATCH_ITEMS = 20;
+    const contentLength = Number(req.headers.get('content-length') || 0);
+    if (Number.isFinite(contentLength) && contentLength > MAX_BODY_BYTES) {
+      return json({ jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Request body is too large.' } }, 413);
+    }
+
+    let rawBody: string;
+    try {
+      rawBody = await req.text();
+    } catch {
+      return rpcError(null, -32700, 'Parse error: the body could not be read');
+    }
+    if (Buffer.byteLength(rawBody, 'utf8') > MAX_BODY_BYTES) {
+      return json({ jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Request body is too large.' } }, 413);
+    }
+
     let payload: unknown;
     try {
-      payload = await req.json();
+      payload = JSON.parse(rawBody);
     } catch {
       return rpcError(null, -32700, 'Parse error: the body is not JSON');
     }
 
-    // Batches are part of JSON-RPC 2.0 and cheap to support.
+    // Batches are supported but bounded so one public JSON-RPC call cannot
+    // fan out into an unbounded number of synchronous catalogue queries.
     if (Array.isArray(payload)) {
       if (!payload.length) return rpcError(null, -32600, 'Invalid Request: empty batch');
+      if (payload.length > MAX_BATCH_ITEMS) {
+        return json({ jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Batch is too large.' } }, 413);
+      }
       const responses = payload.map((entry) => {
         const response = handle(entry as JsonRpcRequest);
         return response;

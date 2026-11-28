@@ -25,21 +25,41 @@ const SEARCH_FAILURE_MESSAGE = "We're having trouble loading search results. Ple
  * validated responses, an error state with retry, and live regions on the
  * results container.
  */
-export default function SearchClient() {
+type SearchClientProps = {
+  initialResults?: unknown;
+  initialQuery?: string;
+  initialDept?: string;
+  initialAttempted?: boolean;
+  initialError?: boolean;
+};
+
+export default function SearchClient({
+  initialResults,
+  initialAttempted = false,
+  initialError = false,
+}: SearchClientProps) {
   const searchParams = useSearchParams();
   const dept = searchParams.get('dept') || '';
   const query = searchParams.get('q') || '';
   const normalizedQuery = normalizeSearchInput(query).query;
-  const [results, setResults] = useState<any>(null);
+  const [results, setResults] = useState<any>(() => isSearchResponse(initialResults) ? initialResults : null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(() => initialError ? SEARCH_FAILURE_MESSAGE : null);
   const [retryCount, setRetryCount] = useState(0);
   // Latest-request gate: a slow early query must not overwrite a newer one.
   const gate = useRef(createRequestGate());
+  const skipInitialFetch = useRef(initialAttempted);
   const active = normalizedQuery.length >= 2;
 
   useEffect(() => {
     if (!active) return;
+    // The page component supplied the first result set from the server. Skip
+    // exactly that initial client request; retries and later URL changes still
+    // use the API below.
+    if (skipInitialFetch.current) {
+      skipInitialFetch.current = false;
+      return;
+    }
 
     const timer = setTimeout(() => {
       setLoading(true);
@@ -216,10 +236,12 @@ export default function SearchClient() {
   );
 }
 
-export function SearchShell() {
+export function SearchShell(props: SearchClientProps) {
+  // A new URL query receives fresh server props and a clean client state.
+  const clientKey = `${props.initialQuery || ''}::${props.initialDept || ''}`;
   return (
     <Suspense fallback={<div className="container-page py-10"><div className="skeleton h-40 w-full rounded-[18px]" /></div>}>
-      <SearchClient />
+      <SearchClient key={clientKey} {...props} />
     </Suspense>
   );
 }

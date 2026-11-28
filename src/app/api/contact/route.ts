@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
  */
 export async function PATCH(req: NextRequest) {
   const user = await getAuthUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!user || !user.permissions.all) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   ensureDbReady();
   const { id, is_read } = await req.json();
   if (!id) return NextResponse.json({ error: 'id is required' }, { status: 400 });

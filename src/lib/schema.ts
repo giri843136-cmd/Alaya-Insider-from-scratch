@@ -20,7 +20,13 @@ export function initializeDatabase() {
       updated_at TEXT NOT NULL DEFAULT (datetime('now')),
       FOREIGN KEY (role_id) REFERENCES roles(id)
     );
-    CREATE TABLE IF NOT EXISTS categories (
+    CREATE TABLE IF NOT EXISTS api_rate_limits (
+      bucket_hash TEXT PRIMARY KEY,
+      request_count INTEGER NOT NULL DEFAULT 0,
+      reset_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_api_rate_limits_reset_at ON api_rate_limits(reset_at);
+        CREATE TABLE IF NOT EXISTS categories (
       id TEXT PRIMARY KEY, name TEXT NOT NULL, slug TEXT NOT NULL UNIQUE,
       description TEXT DEFAULT '', image TEXT DEFAULT '', parent_id TEXT,
       sort_order INTEGER DEFAULT 0, is_featured INTEGER DEFAULT 0,
@@ -311,6 +317,7 @@ export function initializeDatabase() {
       id TEXT PRIMARY KEY, query TEXT NOT NULL, results_count INTEGER DEFAULT 0,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
+    CREATE INDEX IF NOT EXISTS idx_search_logs_created_at ON search_logs(created_at);
 
     -- Hero Carousel Slides
     CREATE TABLE IF NOT EXISTS hero_slides (
@@ -487,8 +494,8 @@ export function seedAdmin() {
     console.warn('Set ADMIN_SEED_PASSWORD in .env to create the initial admin account.');
     return;
   }
-  if (seedPassword.length < 8) {
-    console.warn('ADMIN_SEED_PASSWORD must be at least 8 characters. Skipping admin creation.');
+  if (seedPassword.length < 12 || Buffer.byteLength(seedPassword, 'utf8') > 72) {
+    console.warn('ADMIN_SEED_PASSWORD must be at least 12 characters and no more than 72 UTF-8 bytes. Skipping admin creation.');
     return;
   }
 
