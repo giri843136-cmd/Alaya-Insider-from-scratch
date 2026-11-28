@@ -38,9 +38,97 @@ describe('parseImportCsv', () => {
     expect(rows[0].errors.some(e => e.includes('india_asin'))).toBe(true);
   });
 
-  it('requires at least one ASIN', () => {
+  it('requires at least one ASIN or affiliate destination', () => {
     const { rows } = parseImportCsv(`${header}\nKurti,Women,,\n`);
-    expect(rows[0].errors).toContain('needs india_asin and/or us_asin');
+    expect(rows[0].errors).toContain('needs at least one ASIN or affiliate URL (Global, India, or US)');
+  });
+
+  it('parses the complete product editor contract, extracting marketplace ASINs from URLs', () => {
+    const columns = [
+      'name','slug','brand','category','subcategory','sku',
+      'current_price','previous_price','currency','rating','review_count',
+      'is_featured','is_trending','is_editors_pick','status',
+      'short_description','why_we_recommend','best_for','benefits','specifications',
+      'pros','cons','buying_advice','full_description',
+      'test_period','reviewer_name','reviewer_date','test_method','verdict',
+      'global_active','global_affiliate_url','global_affiliate_network','global_tracking_id','global_cta_label',
+      'us_affiliate_url',
+      'india_active','india_affiliate_url','india_affiliate_network','india_tracking_id','india_cta_label',
+      'seo_title','seo_description','canonical_url','focus_keyword',
+      'primary_image','image_source','gallery_images','thumbnail','image_alt',
+    ];
+    const values = [
+      'Full Editor Product','full-editor-product','Test Brand','Electronics','Audio','CSV-001',
+      '79.95','99.95','INR','4.7','123',
+      'yes','no','true','ready',
+      'Short description','Why we recommend it','Best for commuters','Fast charging;Compact body',
+      'Material: Aluminum|Warranty: 2 years','Reliable|Compact','No wall charger included',
+      'Use a 30W adapter','<p>Full <strong>HTML</strong> description.</p>',
+      '4 weeks','Actual Reviewer','2026-11-20','Measured charging speed on two devices','A useful compact charger',
+      'yes','https://partner.example/global/full-editor-product','Impact','global-123','Shop Globally',
+      'https://www.amazon.com/dp/B0USASIN01?tag=sample-20',
+      'yes','https://www.amazon.in/dp/B0INASIN01?tag=sample-21','Amazon Associates','india-123','Shop in India',
+      'Full Editor Product review','Detailed product meta description','https://alayainsider.com/product/full-editor-product',
+      'full editor product','/images/products/full-editor-product/main.webp','owner-generated',
+      '/images/products/full-editor-product/side.webp|/images/products/full-editor-product/detail.webp',
+      '/images/products/full-editor-product/thumb.webp','Front view of the product',
+    ];
+    const csvCell = (v: string) => /[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+    const { rows, unknownColumns } = parseImportCsv(
+      columns.map(csvCell).join(',') + '\n' + values.map(csvCell).join(',') + '\n',
+    );
+    expect(unknownColumns).toEqual([]);
+    expect(rows).toHaveLength(1);
+    const row = rows[0];
+    expect(row.errors).toEqual([]);
+    expect(row.slug).toBe('full-editor-product');
+    expect(row.subcategory).toBe('Audio');
+    expect(row.sku).toBe('CSV-001');
+    expect(row.current_price).toBe(79.95);
+    expect(row.previous_price).toBe(99.95);
+    expect(row.currency).toBe('INR');
+    expect(row.rating).toBe(4.7);
+    expect(row.review_count).toBe(123);
+    expect(row.is_featured).toBe(true);
+    expect(row.is_trending).toBe(false);
+    expect(row.is_editors_pick).toBe(true);
+    expect(row.status).toBe('ready');
+    expect(row.benefits).toEqual(['Fast charging', 'Compact body']);
+    expect(row.specifications).toEqual({ Material: 'Aluminum', Warranty: '2 years' });
+    expect(row.pros).toEqual(['Reliable', 'Compact']);
+    expect(row.cons).toEqual(['No wall charger included']);
+    expect(row.full_description).toContain('<strong>HTML</strong>');
+    expect(row.test_period).toBe('4 weeks');
+    expect(row.reviewer_name).toBe('Actual Reviewer');
+    expect(row.reviewer_date).toBe('2026-11-20');
+    expect(row.test_method).toContain('Measured charging speed');
+    expect(row.verdict).toBe('A useful compact charger');
+    expect(row.global_active).toBe(true);
+    expect(row.global_affiliate_url).toBe('https://partner.example/global/full-editor-product');
+    expect(row.global_affiliate_network).toBe('Impact');
+    expect(row.global_tracking_id).toBe('global-123');
+    expect(row.global_cta_label).toBe('Shop Globally');
+    expect(row.us_affiliate_url).toContain('amazon.com/dp/B0USASIN01');
+    expect(row.india_affiliate_url).toContain('amazon.in/dp/B0INASIN01');
+    expect(row.india_asin).toBe('B0INASIN01');
+    expect(row.us_asin).toBe('B0USASIN01');
+    expect(row.seo_title).toBe('Full Editor Product review');
+    expect(row.canonical_url).toBe('https://alayainsider.com/product/full-editor-product');
+    expect(row.focus_keyword).toBe('full editor product');
+    expect(row.image_source).toBe('owner-generated');
+    expect(row.gallery_images).toHaveLength(2);
+    expect(row.thumbnail).toContain('/thumb.webp');
+    expect(row.image_alt).toBe('Front view of the product');
+  });
+
+  it('refuses untrusted product image URLs and non-Amazon US destination URLs', () => {
+    const csv = [
+      'name,category,primary_image,image_source,us_affiliate_url,global_affiliate_url',
+      'Invalid Image Product,Electronics,https://images.example/listing.jpg,owner-generated,https://shop.example/product,https://partner.example/click',
+    ].join('\n');
+    const { rows } = parseImportCsv(csv);
+    expect(rows[0].errors.join(' ')).toMatch(/primary_image.*external absolute URL/i);
+    expect(rows[0].errors.join(' ')).toMatch(/us_affiliate_url must be an Amazon.com URL/i);
   });
 
   it('normalises ASINs to upper case and skips blank lines', () => {
