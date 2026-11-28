@@ -8,7 +8,7 @@ import { invalidateContent } from '@/lib/revalidate';
 export async function GET() {
   ensureDbReady();
   const user = await getAuthUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!user || !(user.permissions.all || user.permissions.products)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   const links = getDb().prepare(`
     SELECT al.*, p.name as product_name, p.slug as product_slug
@@ -23,7 +23,7 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   ensureDbReady();
   const user = await getAuthUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!user || !(user.permissions.all || user.permissions.products)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   const data = await req.json();
   const db = getDb();
