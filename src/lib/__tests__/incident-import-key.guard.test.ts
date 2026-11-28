@@ -230,7 +230,7 @@ describe('operator-supplied slug column', () => {
   });
 
   it('refuses a slug that is not URL-safe', async () => {
-    const csv = 'name,category,brand,slug,asin\nUnsafe Slug Prod,Incident Beauty,Incident Brand,Not A Slug!,B0UNSAFE001\n';
+    const csv = 'name,category,brand,slug,asin\nUnsafe Slug Prod,Incident Beauty,Incident Brand,Not A Slug!,B0UNSAFE01\n';
     const r = await callImport(csv);
     expect(r.status).toBe(200);
     expect(r.body.imported).toBe(0);
@@ -242,7 +242,7 @@ describe('operator-supplied slug column', () => {
     const csv = [
       'name,category,brand,slug,asin,status',
       'Muji Aroma Diffuser,Incident Beauty,Incident Brand,muji-diffuser-custom,B0OLDDIFF1,published',
-    ].join('\\n');
+    ].join('\n');
     const r = await callImport(csv);
     expect(r.status).toBe(200);
     expect(r.body.imported).toBe(1);
