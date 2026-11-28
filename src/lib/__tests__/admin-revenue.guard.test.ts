@@ -39,10 +39,11 @@ function insertAffiliate(db: any, id: string, when: string, productId: string | 
   ).run(id, productId, dest, when);
 }
 
-function insertAmazon(db: any, id: string, when: string, productId: string | null = null) {
-  db.prepare(`INSERT INTO amazon_clicks (id, product_id, store, created_at) VALUES (?, ?, 'amazon', ?)`).run(
+function insertAmazon(db: any, id: string, when: string, productId: string | null = null, store = 'amazon') {
+  db.prepare('INSERT INTO amazon_clicks (id, product_id, store, created_at) VALUES (?, ?, ?, ?)').run(
     id,
     productId,
+    store,
     when,
   );
 }
@@ -112,12 +113,52 @@ describe('admin revenue report', () => {
     expect(row).toMatchObject({ label: 'Kenhao 67W Charger', slug: 'kenhao-67w', purged: false, amazon: 1, total: 1 });
   });
 
+  it('reconciles every accepted click across top products, remaining products and unattributed rows', () => {
+    const { db, lib } = setup();
+    for (let i = 1; i <= 13; i += 1) {
+      const id = `p${i}`;
+      db.prepare('INSERT INTO products (id, name, slug, status) VALUES (?, ?, ?, ?)').run(
+        id, `Product ${i}`, `product-${i}`, 'published',
+      );
+      insertAffiliate(db, `affiliate-${i}`, '2026-11-20 10:00:00', id);
+    }
+    insertAmazon(db, 'amazon-product-1', '2026-11-20 12:00:00', 'p1', 'amazon-in');
+    insertAffiliate(db, 'unattributed-affiliate', '2026-11-20 13:00:00', null);
+    insertAmazon(db, 'unattributed-amazon', '2026-11-20 14:00:00', null, 'amazon-in');
+
+    const summary = lib.revenueSummary(90);
+    expect(summary.totals).toMatchObject({ affiliate: 14, amazon: 2, all: 16 });
+    expect(summary.topProducts).toHaveLength(12);
+    expect(summary.otherProducts).toEqual({ products: 1, affiliate: 1, amazon: 0, total: 1 });
+    expect(summary.unattributed).toEqual({ affiliate: 1, amazon: 1, total: 2 });
+    const detailed = summary.topProducts.reduce((sum: number, row: any) => sum + row.total, 0);
+    expect(detailed + summary.otherProducts.total + summary.unattributed.total).toBe(summary.totals.all);
+    expect(summary.byDestination).toContainEqual({ dest: 'Amazon · amazon-in', clicks: 2 });
+  });
+
+  it('does not link unpublished products from the admin click report', () => {
+    const { db, lib } = setup();
+    db.prepare('INSERT INTO products (id, name, slug, status) VALUES (?, ?, ?, ?)').run(
+      'draft-1', 'Private Draft', 'private-draft', 'draft',
+    );
+    insertAffiliate(db, 'draft-click', '2026-11-20 10:00:00', 'draft-1');
+
+    const row = lib.revenueSummary(30).topProducts[0];
+    expect(row).toMatchObject({
+      label: '(unpublished product: Private Draft)',
+      slug: null,
+      purged: false,
+      total: 1,
+    });
+  });
+
   it('treats a junk window as the default 30 days instead of clamping silently', () => {
     const { lib } = setup();
     expect(lib.normalizeWindow('7')).toBe(7);
     expect(lib.normalizeWindow('90')).toBe(90);
     expect(lib.normalizeWindow('3650')).toBe(30);
     expect(lib.normalizeWindow('abc')).toBe(30);
+    expect(lib.normalizeWindow('7days')).toBe(30);
     expect(lib.normalizeWindow(null)).toBe(30);
     expect(lib.REVENUE_WINDOWS).toEqual([7, 30, 90]);
   });
@@ -138,6 +179,8 @@ describe('admin revenue report', () => {
     expect(page.indexOf('Earnings are not measurable')).toBeLessThan(page.indexOf('Outbound clicks'));
     expect(page).toContain('summary.earnings.reason');
     expect(page).toContain('Bucketed in India Standard Time');
+    expect(page).toContain('href={`/product/${p.slug}`}');
+    expect(page).not.toContain('href={`/products/${p.slug}`}');
     expect(page).toMatch(/India Standard Time/);
     // No fabricated currency formatting anywhere in the report.
     expect(page).not.toMatch(/₹\s*\{/);
@@ -168,6 +211,11 @@ describe('admin revenue page renders (real React, not a string check)', () => {
     const { db } = setup();
     insertAffiliate(db, 'c1', '2026-11-20 18:00:00', null, 'amazon-in');
     insertAffiliate(db, 'c2', '2026-11-20 20:00:00', null, 'amazon-in');
+    db.prepare('INSERT INTO products (id, name, slug, status) VALUES (?, ?, ?, ?)').run(
+      'p-report', 'Report Test Product', 'report-test-product', 'published',
+    );
+    insertAffiliate(db, 'product-click', '2026-11-20 21:00:00', 'p-report', 'global');
+    insertAmazon(db, 'amazon-store-click', '2026-11-20 21:30:00', 'p-report', 'amazon-in');
     db.prepare(`INSERT INTO click_rejections (id, reason, client_hash) VALUES ('r1','rate-limited','h')`).run();
 
     // Same module registry as the page (setup() reset it), and the page already
@@ -186,6 +234,8 @@ describe('admin revenue page renders (real React, not a string check)', () => {
     expect(html).toContain('2026-11-21');
     expect(html).toContain('rate-limited');
     expect(html).toContain('amazon-in');
+    expect(html).toContain('Report Test Product');
+    expect(html).toContain('href="/product/report-test-product"');
     // No currency glyph anywhere: the report has no money in it to show.
     expect(html).not.toContain('₹');
   });
