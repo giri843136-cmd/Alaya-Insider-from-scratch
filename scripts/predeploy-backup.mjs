@@ -20,7 +20,8 @@ import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { Transform } from 'node:stream';
+import { Readable, Transform } from 'node:stream';
+import { createHash } from 'node:crypto';
 import { pipeline } from 'node:stream/promises';
 import { createGunzip } from 'node:zlib';
 
@@ -30,6 +31,11 @@ const SUBS = 'predeploy';
 const MAX_SCAN_DEPTH = 6;
 const MAX_LEGACY_BACKUPS = 5;
 const MAX_UNCOMPRESSED_BACKUP_BYTES = 512 * 1024 * 1024;
+const MAX_SUPABASE_BACKUPS = 3;
+const MAX_SUPABASE_GZIP_BYTES = 512 * 1024 * 1024;
+const MAX_SUPABASE_DB_BYTES = 1024 * 1024 * 1024;
+const SUPABASE_BACKUP_FOLDER_RE = /^\\d{4}-\\d{2}-\\d{2}(?:T\\d{6}-[a-f0-9]{8})?$/;
+const SUPABASE_PART_RE = /^db\\/(\\d{4}-\\d{2}-\\d{2}(?:T\\d{6}-[a-f0-9]{8})?)\\/catalogue\\.db\\.gz\\.part-(\\d{2})$/;
 
 function emit(obj) {
   console.log(`[predeploy-backup] ${JSON.stringify(obj)}`);
@@ -337,6 +343,265 @@ async function inspectLegacyBackupArchives(home, Database) {
   return { results, additionalNotInspected: Math.max(0, archives.length - selected.length) };
 }
 
+function supabaseBackupConfig(env) {
+  let parsed;
+  try {
+    parsed = new URL(String(env.SUPABASE_URL || '').trim());
+  } catch {
+    return null;
+  }
+  if (
+    parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.port ||
+    !/^[a-z0-9][a-z0-9-]*\\.supabase\\.co$/i.test(parsed.hostname) ||
+    (parsed.pathname !== '' && parsed.pathname !== '/') || parsed.search || parsed.hash
+  ) return null;
+
+  const configuredKey = String(
+    env.SUPABASE_SERVICE_KEY || env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SECRET_KEY || '',
+  ).trim();
+  const legacyApiKey = String(env.SUPABASE_API_KEY || '').trim();
+  const key = configuredKey || (legacyApiKey.startsWith('sb_secret_') ? legacyApiKey : '');
+  const bucket = String(env.BACKUP_BUCKET || 'alaya-backups').trim();
+  if (!key || !/^[a-z0-9][a-z0-9._-]{0,99}$/i.test(bucket) || bucket === '.' || bucket === '..') return null;
+  return { url: `https://${parsed.hostname.toLowerCase()}`, key, bucket };
+}
+
+function supabaseHeaders(key) {
+  const value = key.trim();
+  const isJwt = /^eyJ[A-Za-z0-9_-]*\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$/.test(value);
+  return isJwt ? { apikey: value, Authorization: `Bearer ${value}` } : { apikey: value };
+}
+
+async function sha256File(file) {
+  const hash = createHash('sha256');
+  for await (const chunk of fs.createReadStream(file)) hash.update(chunk);
+  return hash.digest('hex');
+}
+
+/**
+ * Verify the configured private Supabase backup without changing storage or
+ * the active database. Parts are streamed to a private temp directory, checked
+ * against manifest sizes/SHA-256, decompressed under a hard size cap, and
+ * opened read-only with SQLite integrity + foreign-key + catalogue checks.
+ */
+async function inspectSupabaseBackups(Database) {
+  const config = supabaseBackupConfig(process.env);
+  if (!config) {
+    return { configured: false, candidates: [], additionalNotInspected: 0, reason: 'not-configured' };
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 45_000);
+  const headers = supabaseHeaders(config.key);
+  const candidates = [];
+  try {
+    const listing = await fetch(`${config.url}/storage/v1/object/list/${config.bucket}`, {
+      method: 'POST',
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prefix: 'db/', limit: 100, sortBy: { column: 'name', order: 'desc' } }),
+      signal: controller.signal,
+      redirect: 'error',
+    });
+    if (!listing.ok) {
+      return { configured: true, reachable: true, candidates, additionalNotInspected: 0, reason: `listing-failed-${listing.status}` };
+    }
+    const entries = await listing.json();
+    const folders = [...new Set((Array.isArray(entries) ? entries : [])
+      .map((entry) => String(entry?.name || '').replace(/\\/$/, ''))
+      .filter((name) => SUPABASE_BACKUP_FOLDER_RE.test(name)))]
+      .sort()
+      .reverse();
+    const selected = folders.slice(0, MAX_SUPABASE_BACKUPS);
+
+    for (const [index, folder] of selected.entries()) {
+      const manifestName = `db/${folder}/manifest.json`;
+      let tempDir;
+      let restoredDb;
+      try {
+        const head = await fetch(`${config.url}/storage/v1/object/${config.bucket}/${manifestName}`, {
+          method: 'HEAD', headers, signal: controller.signal, redirect: 'error',
+        });
+        if (!head.ok) {
+          candidates.push({ candidateNumber: index + 1, source: 'supabase-storage', backup: folder, verified: false, reason: 'manifest-missing' });
+          continue;
+        }
+        const manifestResponse = await fetch(`${config.url}/storage/v1/object/${config.bucket}/${manifestName}`, {
+          method: 'GET', headers, signal: controller.signal, redirect: 'error',
+        });
+        if (!manifestResponse.ok) {
+          candidates.push({ candidateNumber: index + 1, source: 'supabase-storage', backup: folder, verified: false, reason: `manifest-download-failed-${manifestResponse.status}` });
+          continue;
+        }
+        const manifest = await manifestResponse.json();
+        if (
+          !manifest || typeof manifest !== 'object' || manifest.format !== 1 ||
+          !Array.isArray(manifest.parts) || manifest.parts.length === 0 || manifest.parts.length > 64
+        ) {
+          candidates.push({ candidateNumber: index + 1, source: 'supabase-storage', backup: folder, verified: false, reason: 'invalid-manifest' });
+          continue;
+        }
+
+        let totalBytes = 0;
+        let validParts = true;
+        for (const [partIndex, part] of manifest.parts.entries()) {
+          const match = typeof part?.name === 'string' ? SUPABASE_PART_RE.exec(part.name) : null;
+          const expectedPrefix = `db/${folder}`;
+          const bytes = Number(part?.bytes);
+          if (
+            !match || `db/${match?.[1]}` !== expectedPrefix ||
+            Number(match?.[2]) !== partIndex + 1 ||
+            !Number.isSafeInteger(bytes) || bytes <= 0 || bytes > 64 * 1024 * 1024 ||
+            typeof part.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(part.sha256)
+          ) {
+            validParts = false;
+            break;
+          }
+          totalBytes += bytes;
+        }
+        if (!validParts || totalBytes > MAX_SUPABASE_GZIP_BYTES ||
+            (Number.isFinite(manifest.gzip_bytes) && Number(manifest.gzip_bytes) !== totalBytes) ||
+            (Number.isFinite(manifest.database_bytes) &&
+              (Number(manifest.database_bytes) <= 0 || Number(manifest.database_bytes) > MAX_SUPABASE_DB_BYTES))) {
+          candidates.push({ candidateNumber: index + 1, source: 'supabase-storage', backup: folder, verified: false, reason: 'manifest-limits-or-part-validation-failed' });
+          continue;
+        }
+
+        tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'alaya-supabase-diagnostic-'));
+        fs.chmodSync(tempDir, 0o700);
+        const gzipFile = path.join(tempDir, 'catalogue.db.gz');
+        for (const [partIndex, part] of manifest.parts.entries()) {
+          const partResponse = await fetch(`${config.url}/storage/v1/object/${config.bucket}/${part.name}`, {
+            method: 'GET', headers, signal: controller.signal, redirect: 'error',
+          });
+          if (!partResponse.ok || !partResponse.body) throw new Error(`part-download-failed-${partIndex + 1}`);
+          const partFile = path.join(tempDir, `part-${String(partIndex + 1).padStart(2, '0')}`);
+          await pipeline(
+            Readable.fromWeb(partResponse.body),
+            fs.createWriteStream(partFile, { flags: 'wx', mode: 0o600 }),
+          );
+          const stat = fs.statSync(partFile);
+          if (stat.size !== Number(part.bytes) || await sha256File(partFile) !== part.sha256) {
+            throw new Error(`part-verification-failed-${partIndex + 1}`);
+          }
+          await pipeline(
+            fs.createReadStream(partFile),
+            fs.createWriteStream(gzipFile, { flags: partIndex === 0 ? 'wx' : 'a', mode: 0o600 }),
+          );
+          fs.unlinkSync(partFile);
+        }
+        if (fs.statSync(gzipFile).size !== totalBytes) throw new Error('archive-size-mismatch');
+
+        const dbFile = path.join(tempDir, 'catalogue.db');
+        let expandedBytes = 0;
+        const limiter = new Transform({
+          transform(chunk, encoding, callback) {
+            expandedBytes += chunk.length;
+            if (expandedBytes > MAX_SUPABASE_DB_BYTES) {
+              callback(new Error('restored-database-exceeds-diagnostic-limit'));
+              return;
+            }
+            callback(null, chunk);
+          },
+        });
+        await pipeline(
+          fs.createReadStream(gzipFile),
+          createGunzip(),
+          limiter,
+          fs.createWriteStream(dbFile, { flags: 'wx', mode: 0o600 }),
+        );
+        if (Number.isFinite(manifest.database_bytes) && expandedBytes !== Number(manifest.database_bytes)) {
+          throw new Error('restored-database-size-mismatch');
+        }
+
+        restoredDb = new Database(dbFile, { readonly: true, fileMustExist: true });
+        const health = assertHealthy(restoredDb, 'offsite backup');
+        const details = inventory(restoredDb);
+        const hasProductsTable = details.tables.includes('products');
+        if (!hasProductsTable) throw new Error('products-table-missing');
+        const productsTotal = Number(details.counts.products || 0);
+        let liveProducts = productsTotal;
+        try {
+          liveProducts = Number(restoredDb.prepare('SELECT COUNT(*) AS n FROM products WHERE deleted_at IS NULL').get()?.n ?? productsTotal);
+        } catch {
+          /* older schema: compare its complete product count */
+        }
+        let genuineProduct = false;
+        try {
+          genuineProduct = Number(restoredDb.prepare(
+            "SELECT COUNT(*) AS n FROM products WHERE slug = 'kenhao-67w-3-port-car-charger-dual-usb-c-and-usb-a'",
+          ).get()?.n ?? 0) > 0;
+        } catch {
+          genuineProduct = false;
+        }
+
+        let manifestCountsMatch = true;
+        if (manifest.counts && typeof manifest.counts === 'object' && !Array.isArray(manifest.counts)) {
+          for (const [table, expected] of Object.entries(manifest.counts)) {
+            if (!Number.isSafeInteger(Number(expected)) || details.counts[table] !== Number(expected)) {
+              manifestCountsMatch = false;
+              break;
+            }
+          }
+        }
+        const manifestProductsMatch = !Number.isFinite(manifest.products) || liveProducts === Number(manifest.products);
+        const verified = health.integrity === 'ok' && health.foreignKeys === 'ok' &&
+          manifestCountsMatch && manifestProductsMatch && genuineProduct;
+        candidates.push({
+          candidateNumber: index + 1,
+          source: 'supabase-storage',
+          backup: folder,
+          createdAt: typeof manifest.created_at === 'string' ? manifest.created_at : null,
+          verified,
+          integrity: health.integrity,
+          foreignKeys: health.foreignKeys,
+          tableCount: details.tables.length,
+          productsTotal,
+          liveProducts,
+          categories: details.counts.categories ?? null,
+          brands: details.counts.brands ?? null,
+          genuineProduct,
+          manifestCountsMatch,
+          manifestProductsMatch,
+          compressedBytes: totalBytes,
+          databaseBytes: expandedBytes,
+        });
+      } catch (error) {
+        candidates.push({
+          candidateNumber: index + 1,
+          source: 'supabase-storage',
+          backup: folder,
+          verified: false,
+          reason: String(error?.message || 'inspection-failed').slice(0, 120),
+        });
+      } finally {
+        try { restoredDb?.close(); } catch { /* already closed */ }
+        if (tempDir) {
+          try { fs.rmSync(tempDir, { recursive: true, force: true }); } catch { /* best-effort temp cleanup */ }
+        }
+      }
+    }
+
+    return {
+      configured: true,
+      reachable: true,
+      candidates,
+      verifiedCandidateFound: candidates.some((candidate) => candidate.verified),
+      additionalNotInspected: Math.max(0, folders.length - selected.length),
+      reason: folders.length ? undefined : 'no-dated-backup-folders',
+    };
+  } catch (error) {
+    return {
+      configured: true,
+      reachable: false,
+      candidates,
+      additionalNotInspected: 0,
+      reason: controller.signal.aborted ? 'diagnostic-timeout' : 'storage-inspection-failed',
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function main() {
   const cwd = process.cwd();
   const hbuilds = hbuildsRootOf(cwd);
@@ -361,6 +626,7 @@ async function main() {
   if (!source) {
     const priorDeploy = deploymentHistoryExists(hbuilds);
     const legacyBackups = priorDeploy ? await inspectLegacyBackupArchives(home, Database) : { results: [], additionalNotInspected: 0 };
+    const offsiteBackups = priorDeploy ? await inspectSupabaseBackups(Database) : { configured: false, candidates: [], additionalNotInspected: 0, reason: 'not-checked-first-deployment' };
     emit({
       ok: !priorDeploy,
       skipped: !priorDeploy,
@@ -370,6 +636,7 @@ async function main() {
       candidatesChecked: found.length,
       legacyBackups: legacyBackups.results,
       additionalLegacyBackupsNotInspected: legacyBackups.additionalNotInspected,
+      offsiteBackups,
     });
     if (priorDeploy) process.exitCode = 1;
     return;
@@ -429,6 +696,7 @@ async function main() {
         }
       }
       const legacyBackups = await inspectLegacyBackupArchives(home, Database);
+      const offsiteBackups = await inspectSupabaseBackups(Database);
       alternatives.push(...legacyBackups.results);
       emit({
         ok: false,
@@ -439,6 +707,7 @@ async function main() {
         alternatives,
         additionalCandidatesNotInspected: Math.max(0, found.length - 11),
         additionalLegacyBackupsNotInspected: legacyBackups.additionalNotInspected,
+        offsiteBackups,
         error: 'the active database candidate has no products table; refusing an unverified snapshot',
         hint: 'Correct DATABASE_PATH or ALAYA_DATA_DIR so the application and pre-deploy backup resolve the same ALAYA catalogue database. Alternate deployment copies are diagnostic evidence only and are not substituted automatically.',
       });
