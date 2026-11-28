@@ -39,7 +39,7 @@ export default async function AdminRevenuePage({
     <div>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-gray-800">Affiliate click report</h1>
+          <h1 className="text-xl font-semibold text-gray-800">Outbound click report</h1>
           <p className="mt-1 text-xs text-gray-400">
             Generated {istDateTime(summary.generatedAt)} IST · window {summary.windowDays} days
           </p>
