@@ -31,7 +31,7 @@ jest.mock('@/lib/auth-secret', () => ({
 }));
 
 const jwt = require('jsonwebtoken');
-const middleware = require('@/middleware').middleware as (
+const proxy = require('@/proxy').proxy as (
   req: Partial<import('next/server').NextRequest>,
 ) => Response & { headers: Headers };
 
@@ -51,7 +51,7 @@ function makeReq(pathname: string, token?: string) {
 }
 
 const rejected = (token?: string) =>
-  middleware(makeReq('/admin/products', token)).status === 302;
+  proxy(makeReq('/admin/products', token)).status === 302;
 
 describe('middleware token-claims enforcement', () => {
   test('correctly-signed token with valid claims (real active user + exp) is ACCEPTED', () => {
@@ -111,7 +111,7 @@ describe('middleware admin-API gate — Bearer parity', () => {
     } as unknown as Partial<import('next/server').NextRequest>;
   }
 
-  const status = (r: any) => middleware(r).status;
+  const status = (r: any) => proxy(r).status;
 
   test('a valid Bearer token opens an admin API route', () => {
     const t = jwt.sign({ id: '1', email: 'a@b.c', role: 'super_admin', exp: FUTURE }, SECRET);
