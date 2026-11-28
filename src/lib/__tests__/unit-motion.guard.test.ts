@@ -52,6 +52,16 @@ describe('motion — no new dependency, no hidden content', () => {
     expect(/\.reveal-ready \[data-reveal\]/.test(css)).toBe(false);
   });
 
+  it('native scroll timelines target the same data-reveal marker authored by the public pages', () => {
+    const css = read('src/app/globals.css');
+    const native = css.slice(css.indexOf('@supports (animation-timeline: view())'), css.indexOf('/* ---------------------------------------------------------------------------\n   ENTRANCE MOTION'));
+    expect(native).toContain('[data-reveal] {');
+    expect(native).toContain('animation-timeline: view()');
+    expect(native).not.toContain('.reveal {');
+    const observer = read('src/components/motion/RevealObserver.tsx');
+    expect(observer).toContain("querySelectorAll<HTMLElement>('[data-reveal]')");
+  });
+
   it('reduced motion overrides the registered nodes, not just the container', () => {
     const css = read('src/app/globals.css');
     const block = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'));
