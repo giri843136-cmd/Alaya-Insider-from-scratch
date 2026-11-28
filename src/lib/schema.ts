@@ -494,8 +494,8 @@ export function seedAdmin() {
     console.warn('Set ADMIN_SEED_PASSWORD in .env to create the initial admin account.');
     return;
   }
-  if (seedPassword.length < 8) {
-    console.warn('ADMIN_SEED_PASSWORD must be at least 8 characters. Skipping admin creation.');
+  if (seedPassword.length < 12 || Buffer.byteLength(seedPassword, 'utf8') > 72) {
+    console.warn('ADMIN_SEED_PASSWORD must be at least 12 characters and no more than 72 UTF-8 bytes. Skipping admin creation.');
     return;
   }
 
