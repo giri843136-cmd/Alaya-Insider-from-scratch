@@ -55,7 +55,7 @@ const readSrc = (rel: string): string =>
 describe('UNIT AG — admin category provenance (API)', () => {
   let db: Database.Database;
   let fixtureId: string;
-  const admin = { id: 'ag-admin', role_id: 'r' };
+  const admin = { id: 'ag-admin', role_id: 'r', permissions: { all: true } };
 
   beforeAll(async () => {
     const schema = await import('@/lib/schema');

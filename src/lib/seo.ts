@@ -13,6 +13,12 @@
  * Same base-URL rule as src/app/sitemap.ts:
  *   NEXT_PUBLIC_SITE_URL || 'https://alayainsider.com'
  */
+
+// Shared with the admin advisory banner through a Node-free module.
+// Keep these exports stable for existing title-policy callers.
+import { EXPERIENTIAL_RE, JUDGMENT_RE } from './seo-claims';
+export { EXPERIENTIAL_RE, JUDGMENT_RE } from './seo-claims';
+
 export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://alayainsider.com';
 
 /**
@@ -147,45 +153,6 @@ export function hasJudgmentBasis(row: {
  * today (TASK 15 content plan is the path; until schema+data exist, the app
  * never emits them).
  */
-// UNIT AC3 (owner ruling, 2026-09-28): exported for the V3c soft-flag scan
-// (src/lib/claim-flag.ts) — SAME patterns, no second regex list anywhere.
-export const EXPERIENTIAL_RE = new RegExp(
-  [
-    'honest\\s+review',
-    'honest\\s+verdict',
-    'our\\s+verdict',
-    'we\\s+recommend',
-    'our\\s+recommendation',
-    'we\\s+tested',
-    'after\\s+\\d+\\s*(days?|weeks?|months?|years?)\\s+(of\\s+)?testing',
-    // UNIT P: the noun form and duration phrases — "a three-month test",
-    // "six week trial", "3 months of testing" are the same experiential
-    // claim class as "tested". One shared pattern list, both surfaces.
-    '\\btest(?:s|ed|ing)?\\b',
-    '(?:two|three|four|five|six|seven|eight|nine|ten|\\d+)[\\s-]*(?:weeks?|months?|years?)[\\s-]*(?:long[\\s-]*)?(?:of[\\s-]+)?(?:test|trial|review|use)',
-    '\\breview\\b',
-    // UNIT R (owner-ruled, 2026-09-26): the two remaining prod meta-description
-    // shapes — "Our honest take on whether ... is worth the price" and
-    // "See our honest recommendation ...". Same honest-experience claim class,
-    // so they join the SHARED list (the P2 precedent: patterns are extended,
-    // never duplicated per-surface).
-    'honest\\s+take',
-    'our\\s+honest\\s+recommendation',
-    // UNIT U2 (owner ruling, 2026-09-26): possessive + modifier forms of the
-    // recommendation class — "Our full recommendation.", "Our final
-    // recommendation." strip like their siblings. The pattern requires the
-    // possessive + a modifier + "recommendation", so factual strings ("Full
-    // specifications and the current price are on Amazon.") are untouched —
-    // pinned by test.
-    'our\\s+(?:\\w+\\s+)?recommendation',
-  ].join('|'),
-  'i',
-);
-
-/** Judgment claims: stripped ONLY when the row lacks opinion basis. */
-// UNIT AC3: exported for the V3c soft-flag scan (same shared list rule).
-export const JUDGMENT_RE = /(worth\s+it\??|buy-it-for-life|\bbest\b|\bultimate\b|top\s+pick|editor'?s\s+choice)/i;
-
 /**
  * UNIT V1 (owner ruling, 2026-09-26): titles follow the basis rule — the
  * superlative class and the BUY-IT-FOR-LIFE durability claim NEVER emit in a

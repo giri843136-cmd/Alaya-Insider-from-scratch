@@ -33,14 +33,19 @@ import { persistentSeedPath } from '@/lib/db-path';
 
 export const dynamic = 'force-dynamic';
 
-function adminOnly(user: Awaited<ReturnType<typeof getAuthUser>>) {
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
+function denyUnless(user: Awaited<ReturnType<typeof getAuthUser>>, allowed: boolean) {
+  if (!user || !allowed) {
+    return NextResponse.json(
+      { error: 'Unauthorized' },
+      { status: 401, headers: { 'Cache-Control': 'no-store' } },
+    );
+  }
   return null;
 }
 
 export async function GET() {
   const user = await getAuthUser();
-  const denied = adminOnly(user);
+  const denied = denyUnless(user, !!user && (user.permissions.all || user.permissions.products));
   if (denied) return denied;
 
   ensureDbReady();
@@ -65,7 +70,9 @@ export async function GET() {
 
 export async function POST() {
   const user = await getAuthUser();
-  const denied = adminOnly(user);
+  // Writing the seed snapshot changes what a future first boot will publish.
+  // Keep this host-level recovery operation full-admin only.
+  const denied = denyUnless(user, !!user && user.permissions.all);
   if (denied) return denied;
 
   ensureDbReady();

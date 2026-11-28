@@ -15,7 +15,7 @@ import { validateOneLinkSnippet, ONELINK_SETTING_KEY } from '@/lib/onelink';
 export async function GET() {
   ensureDbReady();
   const user = await getAuthUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!user || !(user.permissions.all || user.permissions.settings)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const raw = (getDb().prepare('SELECT value FROM site_settings WHERE key = ?').get(ONELINK_SETTING_KEY) as any)?.value || '';
   const v = validateOneLinkSnippet(raw);
   return NextResponse.json({
@@ -28,7 +28,7 @@ export async function GET() {
 export async function PUT(req: NextRequest) {
   ensureDbReady();
   const user = await getAuthUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!user || !(user.permissions.all || user.permissions.settings)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   try {
     const body = await req.json().catch(() => ({}));

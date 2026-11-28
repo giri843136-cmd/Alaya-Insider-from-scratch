@@ -36,7 +36,7 @@ import { invalidateContent } from '@/lib/revalidate';
  */
 export async function POST(req: NextRequest) {
   const user = await getAuthUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!user || !(user.permissions.all || user.permissions.products)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   try {
     await ensureDbReady();

@@ -38,7 +38,7 @@ const readSrc = (rel: string): string => fs.readFileSync(path.join(process.cwd()
 describe('ART STUDIO — banner slots', () => {
   let db: Database.Database;
   const fixtureId = 'as-fix';
-  const admin = { id: 'as-admin', role_id: 'r' };
+  const admin = { id: 'as-admin', role_id: 'r', permissions: { all: true } };
   const NextRequestCtor = () => (require('next/server')).NextRequest;
 
   const withAuth = async <T,>(fn: () => Promise<T>): Promise<T> => {

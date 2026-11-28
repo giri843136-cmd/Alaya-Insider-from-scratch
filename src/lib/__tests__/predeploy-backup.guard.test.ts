@@ -1,10 +1,10 @@
 /**
  * GUARD — protection must exist DURING the deploy, before the switch.
  *
- * npm runs `prebuild` before `npm run build`, so on the host this script runs
+ * package.json invokes this script explicitly at the start of `npm run build`,
  * while the OLD build is still serving and its database is still on disk. These
  * tests pin: a consistent copy is made and verified, the source is untouched,
- * the script never fails a build, and it is a no-op off a deployment host.
+ * the script blocks deployment when a required backup cannot be verified, and it is a no-op off a deployment host.
  */
 import { spawnSync } from 'child_process';
 import fs from 'fs';
@@ -27,8 +27,12 @@ function site(withDb: boolean) {
   return { root, nodejs, home: fs.mkdtempSync(path.join(os.tmpdir(), 'alaya-home-')) };
 }
 
-function run(cwd: string, home: string) {
-  return spawnSync(process.execPath, [SCRIPT], { cwd, env: { ...process.env, HOME: home }, encoding: 'utf8' });
+function run(cwd: string, home: string, extra: NodeJS.ProcessEnv = {}) {
+  const env = { ...process.env, HOME: home };
+  delete env.DATABASE_PATH;
+  delete env.ALAYA_DATA_DIR;
+  Object.assign(env, extra);
+  return spawnSync(process.execPath, [SCRIPT], { cwd, env, encoding: 'utf8' });
 }
 
 describe('predeploy backup', () => {
@@ -44,7 +48,7 @@ describe('predeploy backup', () => {
     expect(line.integrity).toBe('ok');
     expect(line.counts.products).toBe(1);
     const file = fs.readdirSync(path.join(home, 'alaya-data', 'predeploy'))[0];
-    expect(file).toMatch(/^predeploy-\d{8}T\d{6}Z\.db$/);
+    expect(file).toMatch(/^predeploy-\d{8}T\d{6}Z-\d+\.db$/);
 
     // The copy is a real database with the genuine product…
     const copy = new Database(path.join(home, 'alaya-data', 'predeploy', file), { readonly: true });
@@ -54,13 +58,50 @@ describe('predeploy backup', () => {
     expect(fs.statSync(path.join(nodejs, 'data', 'alaya.db')).mtimeMs).toBe(before);
   });
 
-  it('never fails a build: a corrupt source reports the error and exits 0', () => {
+  it('blocks a deployment when the authoritative source database is corrupt', () => {
     const { nodejs, home } = site(false);
     fs.writeFileSync(path.join(nodejs, 'data', 'alaya.db'), 'corrupt');
     const out = run(nodejs, home);
-    expect(out.status).toBe(0);
+    expect(out.status).toBe(1);
     expect(out.stdout).toMatch(/"ok":false/);
     expect(fs.existsSync(path.join(nodejs, 'data', 'alaya.db'))).toBe(true);
+  });
+
+
+  it('finds the account-home persistent database even when no database exists inside hbuilds', () => {
+    const { nodejs, home } = site(false);
+    const persistent = path.join(home, 'alaya-data');
+    fs.mkdirSync(persistent, { recursive: true });
+    const source = path.join(persistent, 'alaya.db');
+    const db = new Database(source);
+    db.exec('CREATE TABLE products (id TEXT PRIMARY KEY, slug TEXT); CREATE TABLE categories (id TEXT); CREATE TABLE brands (id TEXT)');
+    db.prepare('INSERT INTO products VALUES (?,?)').run('1', 'persistent-home-product');
+    db.close();
+
+    const out = run(nodejs, home);
+    expect(out.status).toBe(0);
+    const line = JSON.parse(out.stdout.split('[predeploy-backup] ')[1]);
+    expect(line.ok).toBe(true);
+    expect(line.source).toBe('account-home');
+    expect(line.counts.products).toBe(1);
+
+    const copy = new Database(line.target, { readonly: true });
+    expect(copy.prepare('SELECT slug FROM products').get().slug).toBe('persistent-home-product');
+    expect(copy.pragma('integrity_check', { simple: true })).toBe('ok');
+    copy.close();
+    expect(fs.existsSync(source)).toBe(true);
+  });
+
+  it('fails closed when deployment history exists but no database can be found', () => {
+    const { nodejs, home } = site(false);
+    const hbuilds = path.resolve(nodejs, '..', '..');
+    const history = path.join(hbuilds, 'last-source');
+    fs.mkdirSync(history, { recursive: true });
+    fs.writeFileSync(path.join(history, 'package.json'), '{"name":"previous-deployment"}');
+
+    const out = run(nodejs, home);
+    expect(out.status).toBe(1);
+    expect(out.stdout).toMatch(/previous Hostinger deployments exist but no database was found/);
   });
 
   it('is a no-op on a machine that is not a Hostinger deployment', () => {

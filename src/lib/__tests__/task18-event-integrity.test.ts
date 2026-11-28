@@ -207,6 +207,34 @@ describe('TASK 18 unit 3: the bound — rate limit, retention, no PII', () => {
     expect(rejected).toBe(500 - landed); // every dropped event is accounted for
   });
 
+  test('CLIENT ID: click throttling ignores spoofed XFF chains and prefers the trusted X-Real-IP', () => {
+    const { clientKey } = require('@/lib/click-integrity');
+    const key = (realIp: string | null, forwarded: string, ua = 'header-check/1.0') =>
+      clientKey({
+        headers: {
+          get: (name: string) => {
+            const header = name.toLowerCase();
+            if (header === 'x-real-ip') return realIp;
+            if (header === 'x-forwarded-for') return forwarded;
+            if (header === 'user-agent') return ua;
+            return null;
+          },
+        },
+      });
+
+    // The edge-derived address is authoritative even when the forwarded
+    // chain contains a caller-controlled first entry.
+    expect(key('203.0.113.10', '198.51.100.99, 203.0.113.10')).toBe(
+      key('203.0.113.10', '192.0.2.77, 203.0.113.10'),
+    );
+
+    // Without X-Real-IP, a multi-hop chain is not attributed to its left-most
+    // value. All such requests share the fail-safe untrusted-IP bucket.
+    expect(key(null, '198.51.100.99, 203.0.113.10')).toBe(
+      key(null, '192.0.2.77, 203.0.113.10'),
+    );
+  });
+
   test('RATE LIMIT: a DIFFERENT client is not throttled by the first one', async () => {
     const res = await route.GET(getReq(qs({ product_id: 'int-1', destination_type: 'global', store: 'us', source_page: '/product/integrity-product' }), '198.51.100.99', 'other-client/2.0'));
     expect(res.status).toBe(204);

@@ -105,9 +105,14 @@ export default function AdminSettings() {
   };
 
   const handle2FASetup = async () => {
+    const currentPassword = window.prompt('Enter your current admin password to start 2FA setup:');
+    if (!currentPassword) return;
     setTwoFaLoading(true);
     try {
-      const data = await writeAdmin('/api/auth/2fa/setup', { method: 'POST' });
+      const data = await writeAdmin('/api/auth/2fa/setup', {
+        method: 'POST',
+        body: JSON.stringify({ current_password: currentPassword }),
+      });
       if (data.uri) {
         setTwoFaSetup(data);
       } else {

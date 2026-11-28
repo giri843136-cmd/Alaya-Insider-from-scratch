@@ -30,7 +30,7 @@ async function isAuthorized(req: NextRequest): Promise<boolean> {
   // Secrets belong in headers, never query strings that may enter access logs.
   if (secret && headerSecret.trim() === secret) return true;
   const user = await getAuthUser();
-  return !!user;
+  return !!user && (user.permissions.all || user.permissions.settings);
 }
 
 async function run(req: NextRequest) {

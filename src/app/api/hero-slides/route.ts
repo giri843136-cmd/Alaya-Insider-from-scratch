@@ -14,7 +14,7 @@ export async function GET(req: NextRequest) {
   // — admin-only data, fail CLOSED (401) for unauthenticated callers.
   if (isAdmin) {
     const user = await getAuthUser();
-    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    if (!user || !(user.permissions.all || user.permissions.content || user.permissions.settings)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
   let slides;
@@ -37,7 +37,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   ensureDbReady();
   const user = await getAuthUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!user || !(user.permissions.all || user.permissions.content || user.permissions.settings)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   const data = await req.json();
   const db = getDb();
@@ -62,7 +62,7 @@ export async function POST(req: NextRequest) {
 export async function PUT(req: NextRequest) {
   ensureDbReady();
   const user = await getAuthUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!user || !(user.permissions.all || user.permissions.content || user.permissions.settings)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   let data: any;
   try {
@@ -167,7 +167,7 @@ export async function PUT(req: NextRequest) {
 export async function DELETE(req: NextRequest) {
   ensureDbReady();
   const user = await getAuthUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!user || !(user.permissions.all || user.permissions.content || user.permissions.settings)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   const { id } = await req.json();
   getDb().prepare('DELETE FROM hero_slides WHERE id = ?').run(id);

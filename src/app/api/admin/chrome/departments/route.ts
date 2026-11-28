@@ -16,7 +16,7 @@ import { invalidateContent } from '@/lib/revalidate';
 
 export async function GET() {
   const user = await getAuthUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!user || !(user.permissions.all || user.permissions.settings)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   return NextResponse.json(
     { departments: getDepartmentsWithVisibility() },
     { headers: { 'Cache-Control': 'no-store' } },
@@ -25,7 +25,7 @@ export async function GET() {
 
 export async function PUT(req: NextRequest) {
   const user = await getAuthUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!user || !(user.permissions.all || user.permissions.settings)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   ensureDbReady();
 
   let payload: any;

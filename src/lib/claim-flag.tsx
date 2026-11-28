@@ -6,7 +6,7 @@
  * the editor renders an amber flag naming the field and the sentence.
  * NOTHING is blocked, NOTHING is rewritten, nothing is auto-cleared.
  *
- * SAME SCAN ENGINE, SAME SHARED PATTERNS: the claim regexes live in seo.ts
+ * SAME SCAN ENGINE, SAME SHARED PATTERNS: the claim regexes live in the browser-safe seo-claims.ts
  * and are imported below — this module defines NO pattern of its own
  * (pinned by test: no RegExp construction, no inline claim literals).
  *
@@ -16,7 +16,7 @@
  * A backed claim is a lawful claim — the flag exists to surface UNSUPPORTED
  * stored language, never to police supported language.
  */
-import { EXPERIENTIAL_RE, JUDGMENT_RE } from '@/lib/seo';
+import { EXPERIENTIAL_RE, JUDGMENT_RE } from '@/lib/seo-claims';
 
 export interface ClaimFlag {
   field: string;

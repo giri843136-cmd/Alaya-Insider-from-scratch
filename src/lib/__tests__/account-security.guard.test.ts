@@ -34,6 +34,27 @@ describe('account security regression guards', () => {
     expect(route).toContain("response.cookies.set('auth_token'");
   });
 
+  it('requires password re-authentication and throttles 2FA setup', () => {
+    const route = source('src/app/api/auth/2fa/setup/route.ts');
+    expect(route).toContain("rateLimit(`2fa-setup:${authUser.id}`, 5, 10 * 60_000)");
+    expect(route).toContain('verifyPassword(body.current_password, user.password_hash)');
+    expect(route).toContain('two_factor_enabled = 0');
+  });
+
+  it('throttles 2FA verification and accepts only six-digit authenticator codes', () => {
+    const route = source('src/app/api/auth/2fa/verify/route.ts');
+    expect(route).toContain("rateLimit(`2fa-verify:${authUser.id}`, 5, 10 * 60_000)");
+    expect(route).toContain("/^\\d{6}$/.test(body.code.trim())");
+    expect(route).toContain("totp.validate({ token: cleanCode, window: 1 })");
+  });
+
+  it('uses a separate persistent limiter for login-time TOTP guesses', () => {
+    const route = source('src/app/api/auth/login/route.ts');
+    expect(route).toContain("rateLimit(`login-2fa:${accountKey}:${ip}`, 5, 10 * 60_000)");
+    expect(route).toContain("headers: { 'Retry-After': '600' }");
+    expect(route).toContain("/^\\d{6}$/.test(twoFactorCode.trim())");
+  });
+
   it('stores administrator-uploaded images in the deployment-external directory', () => {
     const route = source('src/app/api/upload/route.ts');
     expect(route).toContain('ensureMediaStorage().dir');

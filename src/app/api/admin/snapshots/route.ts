@@ -26,7 +26,7 @@ const NAME_RE = /^alaya-\d{8}T\d{6}Z\.db$/;
 
 export async function GET(req: NextRequest) {
   const user = await getAuthUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!user || !user.permissions.all) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   ensureDbReady();
 
   // READ-TIME GUARD: the shared listSnapshots runs every entry through the
@@ -59,7 +59,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   const user = await getAuthUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!user || !user.permissions.all) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   ensureDbReady();
 
   const resolved = resolveSnapshotDir(process.env.SNAPSHOT_DIR);

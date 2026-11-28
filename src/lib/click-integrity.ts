@@ -30,6 +30,7 @@
 
 import crypto from 'crypto';
 import { getAuthSecret } from './auth-secret';
+import { getClientIP } from './rate-limit';
 
 export const CLICK_RATE_LIMIT = 5; // events per client per window that land
 export const CLICK_RATE_WINDOW_SECONDS = 60; // 5/min ≈ 7,200/day per client — far above any human click rate
@@ -38,8 +39,11 @@ export const CLICK_RETENTION_DAYS = 180;
 const STATIC_SOURCE_PAGES = ['/', '/products', '/journal', '/brands', '/collections', '/categories', '/about', '/contact'];
 
 /** Salted, non-reversible client key: IP+UA through SHA-256 with the server secret as salt. */
-export function clientKey(req: { headers: { get(k: string): string | null } }): string {
-  const ip = (req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || 'unknown').split(',')[0].trim();
+export function clientKey(req: { headers: { get(name: string): string | null } }): string {
+  // Use the same edge-trusted address policy as every other public endpoint:
+  // prefer Hostinger's single X-Real-IP, accept only a single-value XFF fallback,
+  // and never let the caller choose the left-most value of a proxy chain.
+  const ip = getClientIP(req as Request);
   const ua = req.headers.get('user-agent') || '';
   return crypto.createHash('sha256').update(`${ip}|${ua}|${getAuthSecret()}`).digest('hex');
 }

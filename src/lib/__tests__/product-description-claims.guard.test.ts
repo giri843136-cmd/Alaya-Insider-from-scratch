@@ -237,7 +237,7 @@ describe('UNIT R: product descriptions are gated on the shared basis fields', ()
     const token = jwt.sign({ id: 'u-r' }, process.env.AUTH_SECRET!, { expiresIn: '1h' });
     const original = authMod.getAuthUser;
     // @ts-expect-error test hook
-    authMod.getAuthUser = async () => ({ id: 'u-r', role_id: roles.id });
+    authMod.getAuthUser = async () => ({ id: 'u-r', role_id: roles.id, permissions: { all: true, products: true } });
     try {
       const { NextRequest } = require('next/server');
       const claimDesc = 'A beautifully minimal diffuser. See our honest recommendation and where to buy.';

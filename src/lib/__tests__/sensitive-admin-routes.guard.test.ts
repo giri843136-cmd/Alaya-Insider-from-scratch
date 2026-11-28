@@ -45,6 +45,33 @@ describe('sensitive administrative data requires privileged authorization', () =
     expect(block).toContain('!user || !user.permissions.all');
   });
 
+
+  it.each([
+    ['src/app/api/admin/products/purge/route.ts', 'POST', '!user || !user.permissions.all'],
+    ['src/app/api/admin/products/purge/route.ts', 'GET', '!user || !user.permissions.all'],
+    ['src/app/api/admin/snapshots/route.ts', 'GET', '!user || !user.permissions.all'],
+    ['src/app/api/admin/snapshots/route.ts', 'POST', '!user || !user.permissions.all'],
+    ['src/app/api/creators/onelink/route.ts', 'GET', '!user || !(user.permissions.all || user.permissions.settings)'],
+    ['src/app/api/creators/onelink/route.ts', 'PUT', '!user || !(user.permissions.all || user.permissions.settings)'],
+    ['src/app/api/creators/settings/route.ts', 'GET', '!user || !(user.permissions.all || user.permissions.settings)'],
+    ['src/app/api/creators/settings/route.ts', 'PUT', '!user || !(user.permissions.all || user.permissions.settings)'],
+    ['src/app/api/creators/test/route.ts', 'POST', '!user || !(user.permissions.all || user.permissions.settings)'],
+    ['src/app/api/products/import/route.ts', 'POST', '!user || !(user.permissions.all || user.permissions.products)'],
+  ])('%s %s enforces its specific authorization boundary', (file, method, guard) => {
+    const block = methodSource(read(file), method);
+    expect(block).toContain(guard);
+  });
+
+  it.each([
+    ['src/app/api/cron/amazon-prices/route.ts', 'user.permissions.products'],
+    ['src/app/api/cron/geolite2/route.ts', 'user.permissions.settings'],
+  ])('%s limits session-triggered cron work to the required permission', (file, permission) => {
+    const source = read(file);
+    expect(source).toContain(`return !!user && (user.permissions.all || ${permission});`);
+    // The independent cron-secret header remains a supported machine credential.
+    expect(source).toContain("headerSecret.trim() === secret");
+  });
+
   it('bounds newsletter listing pagination', () => {
     const source = read('src/app/api/newsletter/route.ts');
     expect(source).toContain('Math.min(200, Math.max(1, requestedLimit))');

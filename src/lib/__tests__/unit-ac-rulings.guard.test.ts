@@ -330,9 +330,9 @@ describe('UNIT AC', () => {
       expect(backed).toEqual([]);
     });
 
-    test('SAME SHARED PATTERNS: the scan module imports from seo.ts (no second regex list)', async () => {
+    test('SAME SHARED PATTERNS: the scan module imports from seo-claims.ts (no second regex list)', async () => {
       const src = fs.readFileSync('src/lib/claim-flag.tsx', 'utf8'); // .tsx: the banner is JSX (Unit J precedent)
-      expect(src).toMatch(/from '@\/lib\/seo'/);
+      expect(src).toMatch(/from '@\/lib\/seo-claims'/);
       expect(src).not.toMatch(/new RegExp\(/); // no local pattern definitions
       expect(src).not.toMatch(/\/\\bbest\\b\//); // no inline regex literals of claim words
     });
