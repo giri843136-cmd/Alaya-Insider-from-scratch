@@ -38,7 +38,7 @@ export async function POST(req: NextRequest) {
   }
 
   // Changing a security factor invalidates all existing sessions.
-  db.prepare("UPDATE users SET two_factor_enabled = 0, two_factor_secret = '', updated_at = datetime('now') WHERE id = ?")
+  db.prepare("UPDATE users SET two_factor_enabled = 0, two_factor_secret = '', updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = ?")
     .run(authUser.id);
 
   const response = NextResponse.json({ success: true, signedOut: true });
