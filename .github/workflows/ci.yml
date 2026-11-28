@@ -39,11 +39,11 @@ jobs:
         run: npm run lint
       - name: Type check
         run: npx tsc --noEmit
+      - name: Run CSV import regression tests first
+        run: npm test -- --runInBand --runTestsByPath src/lib/__tests__/import-security.test.ts src/lib/__tests__/product-import-full-editor-fields.test.ts
       - name: Build production application
         run: npm run build
       - name: Bake git-less source identity for integration tests
         run: node scripts/bake-committed-identity.mjs && test -s .build-identity.json
-      - name: Run CSV import regression tests first
-        run: npm test -- --runInBand --runTestsByPath src/lib/__tests__/import-security.test.ts src/lib/__tests__/product-import-full-editor-fields.test.ts
       - name: Run full regression suite
         run: npm test -- --runInBand
