@@ -4,8 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build --webpack && node scripts/write-build-marker.mjs",
-    "prebuild": "node scripts/bake-committed-identity.mjs && node scripts/predeploy-backup.mjs",
+    "build": "node scripts/bake-committed-identity.mjs && node scripts/predeploy-backup.mjs && next build --webpack && node scripts/write-build-marker.mjs",
     "start": "next start",
     "lint": "eslint .",
     "test": "jest",
