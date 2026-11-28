@@ -1,6 +1,7 @@
 name: Continuous integration
 
 on:
+  workflow_dispatch:
   pull_request:
     branches: [main]
   push:
@@ -21,7 +22,7 @@ jobs:
     env:
       AUTH_SECRET: ci-only-secret-never-used-in-production-0123456789
       ADMIN_SEED_PASSWORD: ci-only-password-never-used-in-production
-      DATABASE_PATH: ${{ runner.temp }}/alaya-ci.db
+      DATABASE_PATH: /tmp/alaya-ci.db
     steps:
       - name: Check out source
         uses: actions/checkout@v4
