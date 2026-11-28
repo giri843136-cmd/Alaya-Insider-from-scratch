@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHmac } from 'node:crypto';
 import getDb from './db';
 
 type RateLimitDb = { exec(sql: string): unknown; prepare(sql: string): any };
@@ -7,7 +7,16 @@ const WINDOW_DEFAULT = 60_000;
 const CLEANUP_INTERVAL = 60_000;
 
 function digestKey(key: string): string {
-  return createHash('sha256').update(String(key)).digest('hex');
+  // AUTH_SECRET is already mandatory in a serving production process. HMAC
+  // prevents a database reader from enumerating IPv4 addresses and matching
+  // stored limiter buckets back to visitor IPs.
+  const secret = process.env.AUTH_SECRET?.trim();
+  if (!secret && process.env.NODE_ENV === 'production') {
+    throw new Error('AUTH_SECRET is required to hash rate-limit bucket identifiers.');
+  }
+  return createHmac('sha256', secret || 'alaya-local-rate-limit-test-only')
+    .update(String(key))
+    .digest('hex');
 }
 
 /** Exported for regression tests using two independent connections to one DB. */
