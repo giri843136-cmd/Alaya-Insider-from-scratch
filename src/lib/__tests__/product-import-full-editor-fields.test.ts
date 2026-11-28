@@ -92,7 +92,7 @@ describe('full product editor CSV import', () => {
     });
     const response = await importRoute.POST(request as any);
     const result = await response.json();
-    expect(response.status).toBe(200);
+    expect(response.status).toBe(200, JSON.stringify(result));
     expect(result.imported).toBe(1);
     expect(result.rows[0].ok).toBe(true);
 
