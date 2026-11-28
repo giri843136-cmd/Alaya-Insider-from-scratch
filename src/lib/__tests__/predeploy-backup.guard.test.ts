@@ -168,12 +168,15 @@ describe('predeploy backup', () => {
     expect(line.alternatives).toContainEqual(expect.objectContaining({
       candidateNumber: 2,
       source: 'hbuilds-current',
+      candidateLocation: expect.stringMatching(/^(?:current|versions\/[^/]+)\/nodejs\/data\/alaya\.db$/),
       readable: true,
       hasProductsTable: true,
       productsCount: 1,
       tableCount: 3,
     }));
     expect(line.alternatives[0].modifiedAt).toEqual(expect.any(String));
+    expect(line.alternatives[0].candidateLocation).not.toMatch(/^[/\\]|^[A-Za-z]:/);
+    expect(line.alternatives[0].candidateLocation).not.toContain(home);
     expect(line.alternatives[0]).not.toHaveProperty('file');
     expect(line.hint).toMatch(/not substituted automatically/);
     expect(fs.existsSync(path.join(persistent, 'alaya.db'))).toBe(true);
@@ -208,6 +211,7 @@ describe('predeploy backup', () => {
     expect(line.source).toBe('account-home');
     expect(line.alternatives).toContainEqual(expect.objectContaining({
       source: 'domain-storage',
+      candidateLocation: null,
       readable: true,
       hasProductsTable: true,
       productsCount: 1,

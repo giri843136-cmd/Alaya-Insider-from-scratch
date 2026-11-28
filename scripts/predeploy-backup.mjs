@@ -80,6 +80,19 @@ function isInsideResolved(candidate, parent) {
   return isInside(candidate, parent) || isInside(realOrLexical(candidate), realOrLexical(parent));
 }
 
+/**
+ * Expose only a path relative to hbuilds when the candidate resolves physically
+ * inside that deployment tree. Symlink targets outside hbuilds stay redacted.
+ */
+function deploymentRelativeLocation(candidate, hbuilds) {
+  if (!hbuilds) return null;
+  const realRoot = realOrLexical(hbuilds);
+  const realCandidate = realOrLexical(candidate);
+  if (!isInside(realCandidate, realRoot)) return null;
+  const relative = path.relative(realRoot, realCandidate);
+  return relative && relative !== '.' ? relative.split(path.sep).join('/') : null;
+}
+
 function isDeploymentPath(candidate, hbuilds) {
   const lexicalParts = path.resolve(candidate).split(path.sep);
   const realParts = realOrLexical(candidate).split(path.sep);
@@ -860,6 +873,9 @@ async function main() {
         const candidateMeta = {
           candidateNumber: index + 2,
           source: candidate.source,
+          // Give operators a useful deployment-relative hint without exposing
+          // the hosting account's absolute filesystem path.
+          candidateLocation: deploymentRelativeLocation(candidate.file, hbuilds),
           modifiedAt: Number.isFinite(candidate.mtime) ? new Date(candidate.mtime).toISOString() : null,
         };
         try {
