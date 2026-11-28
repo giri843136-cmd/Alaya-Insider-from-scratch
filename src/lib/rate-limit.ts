@@ -1,4 +1,5 @@
 import { createHmac } from 'node:crypto';
+import { isIP } from 'node:net';
 import getDb from './db';
 
 type RateLimitDb = { exec(sql: string): unknown; prepare(sql: string): any };
@@ -108,9 +109,6 @@ export const IP_UNTRUSTABLE = 'ip-untrustable';
 export function loginIpRateLimitKey(ip: string): string | null {
   return ip === IP_UNTRUSTABLE ? null : `login:${ip}`;
 }
-const IPV4_RE = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
-const IPV6_RE = /^[0-9a-f:]{2,45}$/i;
-
 export function getClientIP(req: Request): string {
   const realIp = req.headers.get('x-real-ip');
   if (realIp !== null) {
@@ -128,8 +126,8 @@ export function getClientIP(req: Request): string {
 }
 
 function isPlausibleIP(value: string): boolean {
-  if (!value) return false;
-  const v4 = value.match(IPV4_RE);
-  if (v4) return v4.slice(1).every((octet) => Number.parseInt(octet, 10) <= 255);
-  return value.includes(':') && IPV6_RE.test(value);
+  // Node's parser validates the full IPv4/IPv6 grammar. A character-class
+  // regex accepts malformed values such as ":::::", which must never become
+  // rate-limit identities.
+  return isIP(value) !== 0;
 }

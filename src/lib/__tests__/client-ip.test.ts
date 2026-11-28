@@ -48,4 +48,11 @@ describe('getClientIP (Hostinger proxy-aware resolution)', () => {
     expect(getClientIP(reqWithHeaders({ 'x-real-ip': '999.1.1.1' }))).toBe(IP_UNTRUSTABLE);
     expect(getClientIP(reqWithHeaders({}))).toBe(IP_UNTRUSTABLE);
   });
+
+  it('rejects malformed IPv6 strings instead of treating them as rate-limit identities', () => {
+    for (const value of [':::::', '2001:db8:::1', '1:2:3:4:5:6:7:8:9', '[2001:db8::1]']) {
+      expect(getClientIP(reqWithHeaders({ 'x-real-ip': value }))).toBe(IP_UNTRUSTABLE);
+      expect(getClientIP(reqWithHeaders({ 'x-forwarded-for': value }))).toBe(IP_UNTRUSTABLE);
+    }
+  });
 });
