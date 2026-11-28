@@ -275,22 +275,32 @@ function main() {
       // source follows the exact active-path precedence used by db-path.ts.
       // Inspect other candidates read-only only to explain the mismatch.
       const alternatives = [];
-      for (const candidate of found.slice(1, 6)) {
+      for (const [index, candidate] of found.slice(1, 6).entries()) {
         let candidateDb;
+        const candidateMeta = {
+          candidateNumber: index + 2,
+          source: candidate.source,
+          modifiedAt: Number.isFinite(candidate.mtime) ? new Date(candidate.mtime).toISOString() : null,
+        };
         try {
           candidateDb = new Database(candidate.file, { readonly: true, fileMustExist: true });
           const tables = candidateDb
             .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
             .all()
             .map((row) => row.name);
+          const hasProductsTable = tables.includes('products');
+          const productsCount = hasProductsTable
+            ? Number(candidateDb.prepare('SELECT COUNT(*) AS n FROM products').get()?.n ?? 0)
+            : null;
           alternatives.push({
-            source: candidate.source,
+            ...candidateMeta,
             readable: true,
-            hasProductsTable: tables.includes('products'),
+            hasProductsTable,
+            productsCount,
             tableCount: tables.length,
           });
         } catch {
-          alternatives.push({ source: candidate.source, readable: false });
+          alternatives.push({ ...candidateMeta, readable: false });
         } finally {
           try { candidateDb?.close(); } catch { /* already closed */ }
         }
