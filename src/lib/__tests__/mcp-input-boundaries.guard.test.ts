@@ -32,7 +32,7 @@ describe('MCP public tool cost and input boundaries', () => {
     expect(source).toContain("rateLimit(`mcp-find-products:${getClientIP(req)}`, MCP_FIND_PRODUCTS_RATE, 60_000)");
     expect(source).toContain("entries.filter(isFindProductsCall).length");
     expect(source).toContain('if (expensiveCalls > MAX_EXPENSIVE_TOOL_CALLS_PER_REQUEST)');
-    expect(source).toContain('status: 429');
+    expect(source).toContain('    429,');
     expect(source).toContain('Retry shortly.');
   });
 });
