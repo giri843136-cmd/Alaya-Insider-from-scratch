@@ -580,7 +580,8 @@ describe('predeploy backup', () => {
     expect(JSON.parse(internal.stdout.split('[predeploy-backup] ')[1]).liveApp.reason).toBe('live-database-is-not-external');
 
     const empty = runWithLiveApp(root, nodejs, home, liveBody({
-      database: { external: true, recovery: 'ok', counts: { products: 0 } },
+      products: 0,
+      database: { external: true, recovery: 'ok' },
     }));
     expect(empty.status).toBe(1);
     expect(JSON.parse(empty.stdout.split('[predeploy-backup] ')[1]).liveApp.reason).toBe('live-catalogue-has-no-products');
