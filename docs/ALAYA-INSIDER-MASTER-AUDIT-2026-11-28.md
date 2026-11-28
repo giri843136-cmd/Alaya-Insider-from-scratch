@@ -2,7 +2,7 @@
 
 **Reviewed:** 2026-11-28  
 **Repository:** `giri843136-cmd/Alaya-Insider-from-scratch`  
-**Main commit reviewed:** `a7bb544d9c19c27b0e66905fe077f08b7c08e3eb`  
+**Main commit reviewed:** `cb643b34a7cd546cce34ed0055c11224b8e8ec71`  
 **Scope:** security, database integrity, administration, performance, search, customer experience, motion, SEO, accessibility and production verification.
 
 This is a source/CI audit ledger. A green GitHub build does not prove that Hostinger is serving the same commit, that the live database is backed up, or that the site has passed an external penetration test.
@@ -11,17 +11,17 @@ This is a source/CI audit ledger. A green GitHub build does not prove that Hosti
 
 | Area | Evidence-based status |
 |---|---|
-| Build, lint, TypeScript and regression CI | Passing on PR #187 head (`af58a986`); the merge commit `6ed23fc` has a main-branch CI rerun in progress at the time of this ledger update |
-| Production dependency audit | Moderate-and-higher production dependency gate passes; latest PR #187 CI run passed |
+| Build, lint, TypeScript and regression CI | PR #193 head passed all checks (238 suites / 2,218 tests); post-merge main CI for `cb643b3` is still running at the time of this ledger update |
+| Production dependency audit | Moderate-and-higher production dependency gate passes; confirmed on PR #193 CI |
 | Full dependency-tree audit | No high/critical findings; a moderate development/test-tooling `minimatch` advisory remains |
-| API security | Per-route and per-method authorization guards, exact public-method allowlists, role-specific handler checks, input bounds and shared rate limits are in source/CI; external role-matrix and penetration testing still required |
+| API security | Per-route and per-method authorization guards, exact public-method allowlists, role-specific handler checks, bounded inputs and shared rate limits are in source/CI. Login no longer uses a shared 10/minute IP bucket when the edge address is untrusted; per-account lockout and 2FA throttling remain. External role-matrix and penetration testing are still required |
 | Backup/recovery | PR #185 now binds verification to an exact manifest and schedules a fresh backup when active product counts differ; PR #186 reports freshness separately from integrity. Post-restart live snapshot and separate-copy restore still need verification |
 | Search/autocomplete | Query inputs bounded before SQL; large-catalogue lookup and autocomplete logic have regression coverage |
 | MCP/agent interface | Read-only endpoint remains public; expensive product search has a separate limit and bounded inputs |
 | Motion/accessibility | Native reveal marker mismatch fixed; accessibility still needs manual keyboard and assistive-technology checks |
-| Live Hostinger deployment | Hostinger build `01a22282` successfully published/restarted commit `6a55179`; `main` has since advanced to `6ed23fc`, so the latest commit is not yet confirmed live |
+| Live Hostinger deployment | Hostinger build `01a22282` successfully published/restarted commit `6a55179`; `main` has since advanced to `cb643b3`, so the current code is not confirmed live |
 | Capacity | Existing source evidence covers a 200,000-product workload; 500,000 products remain unproven |
-| Semgrep SAST | PR #187 passed 25 community security rules across 630 tracked files with 0 ERROR-level findings; two local-loopback test fixtures were explicitly excluded. This does not replace CodeQL or penetration testing |\n| Penetration testing | Not performed by this source/CI work |
+| Semgrep SAST | PR #187 and the PR #193 post-merge main run passed the pinned community security rules with 0 ERROR-level findings; two local-loopback test fixtures remain explicitly excluded. This does not replace CodeQL or penetration testing |\n| Penetration testing | Not performed by this source/CI work |
 
 ## Merged implementation batches
 
@@ -44,6 +44,7 @@ The following fixes are merged into `main` and have passed the repository's full
 - [PR #186 — report backup freshness and guard content invalidation](https://github.com/giri843136-cmd/Alaya-Insider-from-scratch/pull/186): backup verification now distinguishes integrity/recoverability from freshness (VERIFIED / UNPROVEN / NOT-CHECKED). A repository guard walks API write routes and requires content-namespace mutations to invalidate the shared content revision or carry a documented exemption; regression tests prove missing invalidation is caught.
 - [PR #187 — independent Semgrep static analysis](https://github.com/giri843136-cmd/Alaya-Insider-from-scratch/pull/187): adds a pinned, read-only, token-free Semgrep workflow on pull requests, pushes to `main`, weekly and manual runs; scans the community security-audit rules and retains SARIF for 14 days. The verified PR-head run found zero ERROR-level findings across 630 tracked files and 25 rules, with two explicitly documented local-loopback test files excluded.
 - [PR #190 — per-method API authorization contract](https://github.com/giri843136-cmd/Alaya-Insider-from-scratch/pull/190): extends the route inventory so every non-public HTTP method must contain its own authorization call; a neighboring GET no longer satisfies a POST or DELETE. Public mutating verbs are allowlisted per route and per method, so adding a new verb to a public route fails CI unless it is explicitly classified. The full suite passed **236 suites and 2,211 tests** (132 skipped, one todo).
+- [PR #193 — untrusted-IP login availability](https://github.com/giri843136-cmd/Alaya-Insider-from-scratch/pull/193): removes the shared 10-requests-per-minute login quota when Hostinger does not provide a trustworthy client IP. That shared sentinel previously meant a small burst could rate-limit every administrator at once, despite the separate account-lockout design intending to avoid shared lockout. Trusted IPs keep their per-IP limiter; untrusted-IP requests use the existing per-account five-failure lockout and per-account 2FA limiter. Unknown emails are not persisted as separate lockout identifiers when the source IP is also untrusted. PR-head CI passed **238 suites and 2,218 tests** (132 skipped, one todo), with Semgrep, lint, TypeScript, dependency audits and production build green.
 
 Older overlapping pull requests #161 and #163 were closed as superseded by merged PRs #166/#167 and #165 respectively.
 
@@ -63,7 +64,7 @@ The latest merged batch, PR #172, completed the following workflow successfully:
 
 The latest pre-deploy database diagnostic batch, PR #174, reported **229 passing suites and 2,120 passing tests**, **11 skipped suites and 132 skipped tests**, and **one todo**. Skipped tests are not counted as passing coverage; their conditions should be reviewed before claiming every integration path was exercised.
 
-PR #185's full regression suite passed **229 suites and 2,139 tests**. PR #186 added the backup-freshness and content-invalidation contracts; its CI reported **2,177 passing tests**. PR #187's final PR-head CI passed lint, TypeScript, both dependency-audit gates, CSV regressions, production build and the full regression suite: **233 passing suites, 2,173 passing tests, 132 skipped tests and one todo**. Semgrep 1.187.0 separately ran **25 rules over 630 tracked files** with **zero ERROR-level findings**. PR #190's final PR-head CI passed the same gates and reported **236 passing suites, 2,211 passing tests, 132 skipped tests and one todo**; its post-merge Semgrep rerun on `main` also passed.
+PR #185's full regression suite passed **229 suites and 2,139 tests**. PR #186 added the backup-freshness and content-invalidation contracts; its CI reported **2,177 passing tests**. PR #187's final PR-head CI passed lint, TypeScript, both dependency-audit gates, CSV regressions, production build and the full regression suite: **233 passing suites, 2,173 passing tests, 132 skipped tests and one todo**. Semgrep 1.187.0 separately ran **25 rules over 630 tracked files** with **zero ERROR-level findings**. PR #190's final PR-head CI passed the same gates and reported **236 passing suites, 2,211 passing tests, 132 skipped tests and one todo**; its post-merge Semgrep rerun on `main` also passed. PR #193's final PR-head CI passed the same gates and reported **238 passing suites, 2,218 passing tests, 132 skipped tests and one todo**; its post-merge Semgrep rerun on `main` also passed. Main-branch CI for the merge commit `cb643b3` is still running.
 
 The earlier Hostinger build log supplied for PR #155 showed two module-resolution warnings for `nodemailer` and Node's `fs`. These warnings were not reproduced in the later successful GitHub production build logs after the dependency and browser-safe SEO module changes. This is CI evidence, not proof of Hostinger's current running bundle.
 
@@ -102,7 +103,7 @@ These items are **not claimed complete** by source changes or GitHub CI:
    - Build-time source validation found only the unrelated `account-home` SQLite path and no `products` table; the log correctly consulted the live application instead of copying or substituting a database.
    - The live application reported an external database, recovery `ok` and **1 active product**. The newest off-site archive (`2026-11-28T072257-6de1c849`) contained zero products and was not verified. The prior verified archive (`2026-11-27T184200-e9902875`) contained 21 live products; its verification record matched the stored manifest and off-site storage inspection.
    - PR #185's startup reconciliation should generate a fresh snapshot when the active-product count differs from the last successful backup. **The supplied build log is pre-restart evidence and does not prove that this post-restart snapshot completed.** A later live `/api/version` response should confirm `backup.lastRun`, `backup.verification`, and the current product count.
-   - Main has since advanced through PRs #186, #187, #189 and #190 to `a7bb544d9c19c27b0e66905fe077f08b7c08e3eb`. **The supplied Hostinger log confirms commit `6a55179`, not the current main commit.** No Hostinger success log or live build identity for `a7bb544` has been supplied.
+   - Main has since advanced through PRs #186, #187, #189, #190, #192 and #193 to `cb643b34a7cd546cce34ed0055c11224b8e8ec71`. **The supplied Hostinger log confirms commit `6a55179`, not the current main commit.** No Hostinger success log or live build identity for `cb643b3` has been supplied.
 2. **Database path and backups:** confirm the live app's `DATABASE_PATH` / `ALAYA_DATA_DIR` resolves outside the deployment tree, confirm every Node worker uses the same persistent database, inspect the pre-deploy backup result and perform a restore test against a separate copy.
 3. **Media persistence:** verify `/api/version` and admin system health report persistent media storage, complete migration checks and confirm uploaded files survive a redeploy.
 4. **Trusted client IP:** verify Hostinger's trusted edge overwrites `X-Real-IP`/appends the expected `X-Forwarded-For` hop and that direct-origin access cannot spoof the limiter identity. Use the protected peer-IP diagnostic only for a short, controlled test window.
