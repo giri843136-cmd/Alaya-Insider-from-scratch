@@ -15,6 +15,11 @@ describe('account security regression guards', () => {
     expect(route).not.toContain('changeme123');
   });
 
+  it('restricts the user directory to privileged administrators', () => {
+    const route = source('src/app/api/users/route.ts');
+    expect(route).toContain('if (!user || !user.permissions.all)');
+  });
+
   it('requires the current password and throttles 2FA disable', () => {
     const route = source('src/app/api/auth/2fa/disable/route.ts');
     expect(route).toContain('verifyPassword(body.current_password, user.password_hash)');
