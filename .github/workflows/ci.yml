@@ -33,6 +33,9 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: Verify npm includes build-time dev dependencies
+        run: |
+          npm config get include | tr ',' '\\n' | grep -Fxq dev
       - name: Install locked dependencies
         run: npm ci
       - name: Audit dependency tree for high and critical vulnerabilities
