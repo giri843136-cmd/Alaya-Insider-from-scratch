@@ -37,7 +37,7 @@ const archive = path.join(tmpDir, 'GeoLite2-Country.tar.gz');
 
 (async () => {
   console.log('Downloading GeoLite2-Country from MaxMind…');
-  const res = await fetch(url, { redirect: 'follow' });
+  const res = await fetch(url, { redirect: 'error' });
   if (!res.ok) {
     const text = await res.text().catch(() => '');
     console.error(`Download failed (HTTP ${res.status}).`);
