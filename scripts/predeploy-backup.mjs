@@ -692,9 +692,18 @@ async function liveDeploymentEvidence(offsiteBackups = null) {
 
     const now = Date.now();
     const manifestName = typeof verification.backup === 'string' ? verification.backup : null;
+    const manifestFolder = typeof manifestName === 'string'
+      ? /^db\/(\d{4}-\d{2}-\d{2}(?:T\d{6}-[a-f0-9]{8})?)\/manifest\.json$/.exec(manifestName)?.[1] ?? null
+      : null;
     const manifestCreatedAt = Number.isFinite(Date.parse(verification.createdAt || ''))
       ? Date.parse(verification.createdAt)
       : backupManifestCreatedAt(manifestName);
+    const storageInspectionRequired = offsiteBackups?.configured === true && offsiteBackups?.reachable === true;
+    const inspectedCandidate = storageInspectionRequired && manifestFolder
+      ? (Array.isArray(offsiteBackups.candidates)
+          ? offsiteBackups.candidates.find((candidate) => candidate.backup === manifestFolder && candidate.verified === true)
+          : null)
+      : null;
     const verifiedAt = Date.parse(verification.at || '');
     const recordedVerified = verification.verified === true;
     const backupConfigured = backupStatus.configured === true;
@@ -719,6 +728,7 @@ async function liveDeploymentEvidence(offsiteBackups = null) {
     else if (!backupFresh) backupReason = 'offsite-backup-is-stale';
     else if (!verificationFresh) backupReason = 'offsite-backup-verification-stale';
     else if (!latestRunMatches) backupReason = 'latest-backup-not-verified';
+    else if (storageInspectionRequired && !inspectedCandidate) backupReason = 'backup-verification-not-confirmed-by-storage-inspection';
 
     const verified = backupReason === null;
     const accepted = external && recovery === 'ok' && Number.isFinite(products) && products >= 1 && verified;
@@ -736,6 +746,7 @@ async function liveDeploymentEvidence(offsiteBackups = null) {
         backup: manifestName,
         createdAt: Number.isFinite(manifestCreatedAt) ? new Date(manifestCreatedAt).toISOString() : null,
         latestRunMatches,
+        storageInspectionMatched: storageInspectionRequired ? Boolean(inspectedCandidate) : null,
       },
       accepted,
       reason: accepted
