@@ -212,6 +212,44 @@ describe('predeploy backup', () => {
     expect(fs.readdirSync(path.join(persistent, 'predeploy'))).toEqual([]);
   });
 
+  it('diagnoses the historical $HOME/alaya-insider database without silently switching to it', () => {
+    const { nodejs, home } = site(false);
+
+    // The active persistent file exists but is not an ALAYA catalogue.
+    const persistent = path.join(home, 'alaya-data');
+    fs.mkdirSync(persistent, { recursive: true });
+    const invalid = new Database(path.join(persistent, 'alaya.db'));
+    invalid.exec('CREATE TABLE unrelated_settings (key TEXT PRIMARY KEY, value TEXT)');
+    invalid.close();
+
+    // The repository's prior Hostinger runbook recorded this legacy location.
+    const legacy = path.join(home, 'alaya-insider', 'data', 'alaya.db');
+    fs.mkdirSync(path.dirname(legacy), { recursive: true });
+    const db = new Database(legacy);
+    db.exec('CREATE TABLE products (id TEXT PRIMARY KEY, slug TEXT); CREATE TABLE categories (id TEXT); CREATE TABLE brands (id TEXT)');
+    db.prepare('INSERT INTO products VALUES (?,?)').run('1', 'legacy-home-catalogue');
+    db.close();
+    const before = fs.readFileSync(legacy);
+
+    const out = run(nodejs, home);
+    expect(out.status).toBe(1);
+    const line = JSON.parse(out.stdout.split('[predeploy-backup] ')[1]);
+    expect(line.stage).toBe('source-validation');
+    expect(line.source).toBe('account-home');
+    expect(line.alternatives).toContainEqual(expect.objectContaining({
+      source: 'legacy-app-root',
+      readable: true,
+      hasProductsTable: true,
+      productsCount: 1,
+      tableCount: 3,
+    }));
+
+    // Finding the old catalogue is not permission to activate or alter it.
+    expect(fs.readFileSync(legacy)).toEqual(before);
+    expect(fs.existsSync(path.join(persistent, 'alaya.db'))).toBe(true);
+    expect(fs.readdirSync(path.join(persistent, 'predeploy'))).toEqual([]);
+  });
+
   it('finds the account-home persistent database even when no database exists inside hbuilds', () => {
     const { nodejs, home } = site(false);
     const persistent = path.join(home, 'alaya-data');
