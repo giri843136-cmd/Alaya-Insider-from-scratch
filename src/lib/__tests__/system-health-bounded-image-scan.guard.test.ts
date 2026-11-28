@@ -27,5 +27,6 @@ describe('system health catalogue checks stay bounded and label samples honestly
     expect(source).toContain('This is a sample, not a full catalogue scan.');
     expect(source).toContain('Sampled {h.images?.sampleSize ?? 0} of {h.images?.productsConsidered ?? 0}');
     expect(source).toContain('All <span className="text-gray-700">{h.images?.checked ?? 0}</span> file references resolve');
+    expect(source).toContain('href="/api/version?full=1"');
   });
 });
