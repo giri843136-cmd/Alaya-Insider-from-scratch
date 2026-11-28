@@ -30,7 +30,7 @@ describe('affiliate redirect destination validation', () => {
     expect(source).toContain("import { safeOutboundUrl } from '@/lib/outbound-url'");
     expect(source).toContain('const destinationUrl = safeOutboundUrl(body.destination_url)');
     expect(source).toContain('if (!destinationUrl || destinationUrl.length > 2048)');
-    expect(source).toContain('if (!/^[a-z0-9][a-z0-9-]{1,99}$/.test(slug))');
+    expect(source).toContain('!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)');
     expect(source).toContain('if (productId && !getDb().prepare');
     expect(source).toContain('if (body.is_active !== undefined && typeof body.is_active !== \'boolean\')');
     expect(source.indexOf('const destinationUrl = safeOutboundUrl')).toBeLessThan(
@@ -48,6 +48,37 @@ describe('affiliate redirect destination validation', () => {
     expect(source).toContain('referrer.origin === req.nextUrl.origin');
     expect(source).toContain('referrer.pathname.slice(0, 500)');
     expect(source).not.toContain("req.headers.get('referer') || ''");
+  });
+
+  it('normalizes slugs and rejects repeated, leading or trailing hyphens', () => {
+    const source = read('src/app/api/affiliate-links/route.ts');
+    expect(source).toContain('body.slug.trim().toLowerCase()');
+    expect(source).toContain("!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)");
+    expect(source).toContain('slug.length < 2 || slug.length > 100');
+  });
+
+  it('rejects control characters in affiliate metadata and product identifiers', () => {
+    const source = read('src/app/api/affiliate-links/route.ts');
+    expect(source).toContain('character.charCodeAt(0)');
+    expect(source).toContain('code <= 0x1f || code === 0x7f');
+    expect(source).toContain('optionalText(body.product_id, 128)');
+    expect(source).toContain('contain no control characters');
+  });
+
+  it('validates and persists the standalone destination type', () => {
+    const source = read('src/app/api/affiliate-links/route.ts');
+    expect(source).toContain("['global', 'india', 'us'].includes(destinationType)");
+    expect(source).toContain('destination_type, marketplace, affiliate_network');
+    expect(source).toContain('destinationUrl,');
+    expect(source).toContain('destinationType,');
+  });
+
+  it('turns a duplicate slug into a safe conflict response', () => {
+    const source = read('src/app/api/affiliate-links/route.ts');
+    expect(source).toContain('That affiliate slug is already in use.');
+    expect(source).toContain('detailLower.includes(\'unique constraint failed: affiliate_links.slug\')');
+    expect(source).toContain('status: 409');
+    expect(source).toContain("console.error('Affiliate link create failed:'");
   });
 
   it('revalidates product and custom affiliate destinations at the final redirect boundary', () => {
