@@ -148,7 +148,7 @@ describe('UNIT P2: article claims are gated on the five basis fields', () => {
     const token = jwt.sign({ id: 'u-p' }, process.env.AUTH_SECRET!, { expiresIn: '1h' });
     const original = authMod.getAuthUser;
     // @ts-expect-error test hook
-    authMod.getAuthUser = async () => ({ id: 'u-p', role_id: roles.id });
+    authMod.getAuthUser = async () => ({ id: 'u-p', role_id: roles.id, permissions: { all: true, articles: true } });
     try {
       const mk = (over: any = {}) => new (require('next/server')).NextRequest('http://localhost/api/articles', {
         method: 'POST',
