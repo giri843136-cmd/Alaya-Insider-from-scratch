@@ -103,11 +103,12 @@ export async function DELETE(req: NextRequest) {
     } catch {
       return NextResponse.json({ error: 'Media file could not be verified.' }, { status: 409 });
     }
-    if (!realFile.startsWith(mediaDir + path.sep)) {
-      return NextResponse.json({ error: 'Media file is outside the media library.' }, { status: 409 });
+    if (fs.lstatSync(filePath).isSymbolicLink() || !realFile.startsWith(mediaDir + path.sep) || !fs.statSync(realFile).isFile()) {
+      return NextResponse.json({ error: 'Media file is outside the media library or is not a regular file.' }, { status: 409 });
     }
     try {
-      fs.unlinkSync(realFile);
+      // Unlink the validated leaf itself, never a symlink target resolved by realpath.
+      fs.unlinkSync(filePath);
     } catch {
       return NextResponse.json({ error: 'Media file could not be removed. The library record was kept.' }, { status: 500 });
     }
