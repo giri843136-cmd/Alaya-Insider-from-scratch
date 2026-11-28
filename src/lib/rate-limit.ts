@@ -1,97 +1,116 @@
-// Simple in-memory rate limiter for sensitive endpoints.
-// For production with multiple instances, use Redis-backed limiter.
+import { createHash } from 'node:crypto';
+import getDb from './db';
 
-const store = new Map<string, { count: number; resetAt: number }>();
+type RateLimitDb = { exec(sql: string): unknown; prepare(sql: string): any };
+type RateLimitResult = { allowed: boolean; remaining: number };
+const WINDOW_DEFAULT = 60_000;
+const CLEANUP_INTERVAL = 60_000;
 
-// Clean expired entries periodically. The timer is unref'd so importing this
-// module never keeps a Node process (jest worker, script) alive; under jest
-// the clock is faked/absent, so we skip the interval entirely there.
-const canSweep =
-  typeof setTimeout === 'function' &&
-  typeof (setTimeout as unknown as { ___promisify__?: unknown }).___promisify__ === 'undefined' &&
-  !process.env.JEST_WORKER_ID;
-
-if (canSweep) {
-  const sweep = setInterval(() => {
-    const now = Date.now();
-    const keys = Array.from(store.keys());
-    keys.forEach(key => {
-      const val = store.get(key);
-      if (val && val.resetAt < now) store.delete(key);
-    });
-  }, 60000);
-  (sweep as unknown as { unref?: () => void }).unref?.();
+function digestKey(key: string): string {
+  return createHash('sha256').update(String(key)).digest('hex');
 }
 
-export function rateLimit(
-  key: string,
-  maxRequests: number = 10,
-  windowMs: number = 60000
-): { allowed: boolean; remaining: number } {
+/** Exported for regression tests using two independent connections to one DB. */
+export function createPersistentRateLimiter(
+  db: RateLimitDb,
+  clock: () => number = Date.now,
+): (key: string, maxRequests?: number, windowMs?: number) => RateLimitResult {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS api_rate_limits (
+      bucket_hash TEXT PRIMARY KEY,
+      request_count INTEGER NOT NULL DEFAULT 0,
+      reset_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_api_rate_limits_reset_at ON api_rate_limits(reset_at);
+  `);
+  const consume = db.prepare(`
+    INSERT INTO api_rate_limits (bucket_hash, request_count, reset_at)
+    VALUES (?, 1, ?)
+    ON CONFLICT(bucket_hash) DO UPDATE SET
+      request_count = CASE WHEN api_rate_limits.reset_at <= ? THEN 1
+        ELSE api_rate_limits.request_count + 1 END,
+      reset_at = CASE WHEN api_rate_limits.reset_at <= ? THEN excluded.reset_at
+        ELSE api_rate_limits.reset_at END
+    RETURNING request_count, reset_at
+  `);
+  const cleanExpired = db.prepare('DELETE FROM api_rate_limits WHERE reset_at <= ?');
+  let lastCleanupAt = 0;
+  return (key, maxRequests = 10, windowMs = WINDOW_DEFAULT) => {
+    const now = clock();
+    const maximum = Math.max(1, Math.floor(Number.isFinite(maxRequests) ? maxRequests : 10));
+    const duration = Math.max(1, Math.floor(Number.isFinite(windowMs) ? windowMs : WINDOW_DEFAULT));
+    if (now - lastCleanupAt >= CLEANUP_INTERVAL) {
+      cleanExpired.run(now);
+      lastCleanupAt = now;
+    }
+    const row = consume.get(digestKey(key), now + duration, now, now) as
+      | { request_count: number; reset_at: number }
+      | undefined;
+    if (!row || !Number.isFinite(row.request_count)) return { allowed: false, remaining: 0 };
+    const count = Number(row.request_count);
+    return { allowed: count <= maximum, remaining: Math.max(0, maximum - count) };
+  };
+}
+
+// Bounded fallback only for the opt-in Postgres compatibility path until its
+// migration includes api_rate_limits. Keys remain hashed, not stored raw.
+const localStore = new Map<string, { count: number; resetAt: number }>();
+let lastLocalCleanup = 0;
+function localRateLimit(key: string, maxRequests = 10, windowMs = WINDOW_DEFAULT): RateLimitResult {
   const now = Date.now();
-  const entry = store.get(key);
-
-  if (!entry || entry.resetAt < now) {
-    store.set(key, { count: 1, resetAt: now + windowMs });
-    return { allowed: true, remaining: maxRequests - 1 };
+  if (now - lastLocalCleanup >= CLEANUP_INTERVAL) {
+    for (const [bucket, value] of localStore) if (value.resetAt <= now) localStore.delete(bucket);
+    lastLocalCleanup = now;
   }
+  const digest = digestKey(key);
+  const maximum = Math.max(1, Math.floor(Number.isFinite(maxRequests) ? maxRequests : 10));
+  const duration = Math.max(1, Math.floor(Number.isFinite(windowMs) ? windowMs : WINDOW_DEFAULT));
+  const entry = localStore.get(digest);
+  if (!entry || entry.resetAt <= now) {
+    localStore.set(digest, { count: 1, resetAt: now + duration });
+    return { allowed: true, remaining: maximum - 1 };
+  }
+  entry.count += 1;
+  return { allowed: entry.count <= maximum, remaining: Math.max(0, maximum - entry.count) };
+}
 
-  entry.count++;
-  if (entry.count > maxRequests) {
+let limiterDatabase: RateLimitDb | null = null;
+let persistentLimiter: ReturnType<typeof createPersistentRateLimiter> | null = null;
+export function rateLimit(key: string, maxRequests = 10, windowMs = WINDOW_DEFAULT): RateLimitResult {
+  if ((process.env.DB_BACKEND || 'sqlite').toLowerCase() === 'postgres') {
+    return localRateLimit(key, maxRequests, windowMs);
+  }
+  try {
+    const db = getDb() as unknown as RateLimitDb;
+    if (db !== limiterDatabase || !persistentLimiter) {
+      limiterDatabase = db;
+      persistentLimiter = createPersistentRateLimiter(db);
+    }
+    return persistentLimiter(key, maxRequests, windowMs);
+  } catch {
+    // Fail closed: security-sensitive endpoints must not become unthrottled
+    // when their shared rate-limit store cannot be reached.
     return { allowed: false, remaining: 0 };
   }
-
-  return { allowed: true, remaining: maxRequests - entry.count };
 }
 
 /**
- * Client IP for rate-limiting and per-IP login lockout (TASK 2 FIX B + FIX D).
- *
- * Deployment chain: client → hcdn (Hostinger CDN) → Node (hPanel Node.js
- * runtime). There is no nginx layer we control; the edge is configured in
- * hPanel and must OVERWRITE X-Forwarded-For, not append.
- *
- * FIX D: a correctly-configured edge overwrites X-Forwarded-For with the
- * single address it saw, so a well-formed header has ONE element. A header
- * with MORE than one comma-separated element therefore cannot have come from
- * a compliant edge (client-injected at the last hop, or an appending proxy
- * in front of us) — it is treated as spoofed and the request is marked
- * IP_UNTRUSTABLE even if the leftmost value parses as a valid IP.
- *
- *  - X-Real-IP is deliberately NOT trusted: it is trivially settable by the
- *    client, and the edge overwrites it anyway.
- *  - X-Forwarded-Host / Forwarded (RFC 7239) are not set anywhere in this
- *    stack, so they are not read.
- *
- * A missing, multi-element, or unparseable value returns IP_UNTRUSTABLE —
- * callers MUST treat that as "we do not know who is asking" and apply their
- * explicit fallback policy (the login route buckets those requests together;
- * see src/app/api/auth/login/route.ts).
+ * The trusted edge must overwrite X-Forwarded-For with the address it saw.
+ * Multiple, missing or malformed values are rejected; X-Real-IP is ignored.
  */
 export const IP_UNTRUSTABLE = 'ip-untrustable';
-
 const IPV4_RE = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
 const IPV6_RE = /^[0-9a-f:]{2,45}$/i;
 
 export function getClientIP(req: Request): string {
   const xff = req.headers.get('x-forwarded-for');
-  if (xff) {
-    // FIX D: our nginx OVERWRITES this header, so a conforming request has
-    // exactly ONE element. More than one element ⇒ a client-injected chain
-    // survived to the app ⇒ the leftmost value is attacker-chosen: reject.
-    if (xff.includes(',')) return IP_UNTRUSTABLE;
-    const value = xff.trim();
-    if (isPlausibleIP(value)) return value;
-    return IP_UNTRUSTABLE;
-  }
-  return IP_UNTRUSTABLE;
+  if (!xff || xff.includes(',')) return IP_UNTRUSTABLE;
+  const value = xff.trim();
+  return isPlausibleIP(value) ? value : IP_UNTRUSTABLE;
 }
-
 function isPlausibleIP(value: string): boolean {
   if (!value) return false;
   const v4 = value.match(IPV4_RE);
-  if (v4) return v4.slice(1).every(o => parseInt(o, 10) <= 255);
-  // Accept IPv6 literals only in their plain form (no zone id, no brackets —
-  // the edge chain always sends bare addresses).
+  if (v4) return v4.slice(1).every((octet) => Number.parseInt(octet, 10) <= 255);
   return value.includes(':') && IPV6_RE.test(value);
 }
