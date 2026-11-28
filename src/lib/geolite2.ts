@@ -130,7 +130,7 @@ export async function refreshGeoLite2(): Promise<RefreshResult> {
 
   const tmp = path.join(path.dirname(target), `.GeoLite2-Country.mmdb.tmp-${process.pid}-${Date.now()}`);
   try {
-    const res = await fetch(url, { redirect: 'follow' });
+    const res = await fetch(url, { redirect: 'error' });
     if (!res.ok) {
       const body = await res.text().catch(() => '');
       const reason = /license/i.test(body)
