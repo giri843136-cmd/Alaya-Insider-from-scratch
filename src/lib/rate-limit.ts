@@ -28,7 +28,7 @@ export function createPersistentRateLimiter(
     CREATE TABLE IF NOT EXISTS api_rate_limits (
       bucket_hash TEXT PRIMARY KEY,
       request_count INTEGER NOT NULL DEFAULT 0,
-      reset_at INTEGER NOT NULL
+      reset_at BIGINT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_api_rate_limits_reset_at ON api_rate_limits(reset_at);
   `);
@@ -61,34 +61,16 @@ export function createPersistentRateLimiter(
   };
 }
 
-// Bounded fallback only for the opt-in Postgres compatibility path until its
-// migration includes api_rate_limits. Keys remain hashed, not stored raw.
-const localStore = new Map<string, { count: number; resetAt: number }>();
-let lastLocalCleanup = 0;
-function localRateLimit(key: string, maxRequests = 10, windowMs = WINDOW_DEFAULT): RateLimitResult {
-  const now = Date.now();
-  if (now - lastLocalCleanup >= CLEANUP_INTERVAL) {
-    for (const [bucket, value] of localStore) if (value.resetAt <= now) localStore.delete(bucket);
-    lastLocalCleanup = now;
-  }
-  const digest = digestKey(key);
-  const maximum = Math.max(1, Math.floor(Number.isFinite(maxRequests) ? maxRequests : 10));
-  const duration = Math.max(1, Math.floor(Number.isFinite(windowMs) ? windowMs : WINDOW_DEFAULT));
-  const entry = localStore.get(digest);
-  if (!entry || entry.resetAt <= now) {
-    localStore.set(digest, { count: 1, resetAt: now + duration });
-    return { allowed: true, remaining: maximum - 1 };
-  }
-  entry.count += 1;
-  return { allowed: entry.count <= maximum, remaining: Math.max(0, maximum - entry.count) };
-}
-
 let limiterDatabase: RateLimitDb | null = null;
 let persistentLimiter: ReturnType<typeof createPersistentRateLimiter> | null = null;
+
+/**
+ * One atomic SQL limiter for every supported backend. SQLite stores the
+ * counters in the shared file; the Postgres compatibility backend stores them
+ * in the shared api_rate_limits table. A process-local Map would let an
+ * attacker multiply the quota by distributing requests across Node workers.
+ */
 export function rateLimit(key: string, maxRequests = 10, windowMs = WINDOW_DEFAULT): RateLimitResult {
-  if ((process.env.DB_BACKEND || 'sqlite').toLowerCase() === 'postgres') {
-    return localRateLimit(key, maxRequests, windowMs);
-  }
   try {
     const db = getDb() as unknown as RateLimitDb;
     if (db !== limiterDatabase || !persistentLimiter) {
@@ -98,7 +80,7 @@ export function rateLimit(key: string, maxRequests = 10, windowMs = WINDOW_DEFAU
     return persistentLimiter(key, maxRequests, windowMs);
   } catch {
     // Fail closed: security-sensitive endpoints must not become unthrottled
-    // when their shared rate-limit store cannot be reached.
+    // when their shared rate-limit store cannot be reached or initialized.
     return { allowed: false, remaining: 0 };
   }
 }

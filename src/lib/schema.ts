@@ -23,7 +23,7 @@ export function initializeDatabase() {
     CREATE TABLE IF NOT EXISTS api_rate_limits (
       bucket_hash TEXT PRIMARY KEY,
       request_count INTEGER NOT NULL DEFAULT 0,
-      reset_at INTEGER NOT NULL
+      reset_at BIGINT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_api_rate_limits_reset_at ON api_rate_limits(reset_at);
         CREATE TABLE IF NOT EXISTS categories (

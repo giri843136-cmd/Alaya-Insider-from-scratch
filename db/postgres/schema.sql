@@ -140,6 +140,12 @@ create table if not exists "categories" (
   "banner_focus" text default null
 );
 
+create table if not exists "api_rate_limits" (
+  "bucket_hash" text primary key,
+  "request_count" integer not null default 0,
+  "reset_at" bigint not null
+);
+
 create table if not exists "click_rate_limits" (
   "client_hash" text primary key,
   "window_start" text not null,
@@ -530,6 +536,8 @@ do $$ begin
   end if;
 end $$;
 
+-- api_rate_limits: CREATE INDEX idx_api_rate_limits_reset_at ON api_rate_limits(reset_at)
+create index if not exists idx_api_rate_limits_reset_at ON api_rate_limits(reset_at);
 -- activity_logs: CREATE INDEX idx_activity_date ON activity_logs(created_at)
 create index if not exists idx_activity_date ON activity_logs(created_at);
 -- affiliate_clicks: CREATE INDEX idx_clicks_date ON affiliate_clicks(clicked_at)
