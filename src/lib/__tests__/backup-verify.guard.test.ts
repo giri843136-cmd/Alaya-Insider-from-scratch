@@ -212,9 +212,17 @@ describe('backup verification', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'alaya-soft-deleted-'));
     const file = path.join(dir, 'soft.db');
     const db = new Database(file);
-    db.exec('CREATE TABLE products (id TEXT PRIMARY KEY, slug TEXT, deleted_at TEXT)');
+    db.exec(`
+      CREATE TABLE products (id TEXT PRIMARY KEY, slug TEXT, deleted_at TEXT);
+      CREATE TABLE product_tombstones (slug TEXT PRIMARY KEY);
+      CREATE TABLE categories (id TEXT PRIMARY KEY);
+      CREATE TABLE brands (id TEXT PRIMARY KEY);
+    `);
     db.prepare('INSERT INTO products VALUES (?,?,?)').run('active', 'owner-active-item', null);
     db.prepare('INSERT INTO products VALUES (?,?,?)').run('deleted', 'owner-deleted-item', '2026-11-27T10:00:00.000Z');
+    db.prepare('INSERT INTO product_tombstones VALUES (?)').run('deleted-thing');
+    db.prepare('INSERT INTO categories VALUES (?)').run('c1');
+    db.prepare('INSERT INTO brands VALUES (?)').run('b1');
     db.close();
     const bytes = fs.readFileSync(file);
     fs.rmSync(dir, { recursive: true, force: true });
