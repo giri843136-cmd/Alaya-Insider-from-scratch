@@ -284,7 +284,7 @@ describe('off-site backup', () => {
   });
 
   it('does not create repeated bad backups when a recent upload fails verification', async () => {
-    const verifyLatestBackup = jest.fn().mockResolvedValue({ ok: false, reason: 'genuine product missing' });
+    const verifyLatestBackup = jest.fn().mockResolvedValue({ ok: false, reason: 'restored catalogue has no active products' });
     const createBackup = jest.fn().mockResolvedValue({ ok: true });
     const { ensureBackupVerifiedBeforeSchedule } = await import('@/lib/offsite-backup');
 
