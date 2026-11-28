@@ -224,7 +224,7 @@ export async function runAuthorizedDummyCleanup(): Promise<void> {
   if (previous?.state === 'completed') return;
 
   // Recover the narrow crash window after the purge transaction committed but
-  // before its completion report was persisted. The 20 exact tombstones and
+  // before its final report was persisted. The 20 exact tombstones and
   // the single remaining genuine row are the proof; no second purge is issued.
   if (tryReconcileCompletedPurge(db)) return;
 
