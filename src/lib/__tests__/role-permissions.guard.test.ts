@@ -43,6 +43,7 @@ describe('API role boundaries are enforced in route handlers', () => {
     ['src/app/api/admin/chrome/departments/route.ts', 'PUT', 'user.permissions.settings'],
     ['src/app/api/pages/[slug]/route.ts', 'PUT', 'user.permissions.articles'],
     ['src/app/api/creators/cache/route.ts', 'POST', 'user.permissions.products'],
+    ['src/app/api/creators/logs/route.ts', 'GET', 'user.permissions.settings'],
     ['src/app/api/admin/brands/route.ts', 'GET', 'user.permissions.products'],
     ['src/app/api/brands/[id]/route.ts', 'GET', 'user.permissions.products'],
     ['src/app/api/brands/[id]/route.ts', 'PUT', 'user.permissions.products'],
