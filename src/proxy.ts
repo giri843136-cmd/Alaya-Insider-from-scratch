@@ -385,7 +385,15 @@ function contentSecurityPolicy(nonce: string): string {
     "'strict-dynamic'",
     'https://www.googletagmanager.com',
     'https://www.google-analytics.com',
-    'https://z-na.amazon-adsystem.com',
+    // The admin validator only accepts OneLink scripts from these Amazon-owned
+    // domains. Host sources are legacy-browser fallbacks; modern CSP3 browsers
+    // trust only nonce-bearing root scripts because of strict-dynamic.
+    'https://amazon-adsystem.com',
+    'https://*.amazon-adsystem.com',
+    'https://amazon.com',
+    'https://*.amazon.com',
+    'https://amazon.co.uk',
+    'https://*.amazon.co.uk',
     ...(isDev ? ["'unsafe-eval'"] : []),
   ];
   return [
@@ -394,7 +402,7 @@ function contentSecurityPolicy(nonce: string): string {
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com",
     "img-src 'self' data: blob: https:",
-    "connect-src 'self' https://www.google-analytics.com https://www.googletagmanager.com https://alaya-insider-api-production.up.railway.app https://www.google.com https://region1.google-analytics.com",
+    "connect-src 'self' https://www.google-analytics.com https://www.googletagmanager.com https://*.amazon-adsystem.com https://*.amazon.com https://*.amazon.co.uk https://alaya-insider-api-production.up.railway.app https://www.google.com https://region1.google-analytics.com",
     "frame-ancestors 'self'",
     "object-src 'none'",
     "manifest-src 'self'",
