@@ -122,16 +122,24 @@ export function resolveDbLocation(cwd: string = process.cwd()): DbLocation {
   const fromEnv = (process.env.DATABASE_PATH || '').trim();
   const localPath = path.resolve(cwd, LOCAL_DB);
 
-  // ── 1. An explicit DATABASE_PATH OUTSIDE the deployment is used verbatim ────
-  if (fromEnv && !path.resolve(cwd, fromEnv).startsWith(path.resolve(cwd) + path.sep)) {
-    cached = { path: path.resolve(cwd, fromEnv), source: 'env', external: true, migrated: false, recovery: 'ok' };
+  const envPath = fromEnv ? path.resolve(cwd, fromEnv) : null;
+  const envInsideApp = !!envPath && (envPath === path.resolve(cwd) || envPath.startsWith(path.resolve(cwd) + path.sep));
+  const envInsideDeploymentTree = !!envPath && insideDeploymentTree(envPath);
+
+  // An explicit DATABASE_PATH is persistent ONLY when it is outside every
+  // Hostinger hbuilds tree. Being outside the current version's cwd is not
+  // enough: an absolute path into hbuilds/versions/<old-id> is still removed
+  // when Hostinger prunes releases. This is the same policy used by
+  // persist-root.ts and the pre-deploy snapshot guard.
+  if (fromEnv && envPath && !envInsideDeploymentTree && !envInsideApp) {
+    cached = { path: envPath, source: 'env', external: true, migrated: false, recovery: 'ok' };
     return cached;
   }
 
-  // A path INSIDE the deployment is the bug this whole file exists for: a deploy
-  // replaces that directory. It is redirected — but only on a host that really
-  // deploys this way, so a test or a checkout keeps its explicit path verbatim.
-  const envInside = fromEnv ? path.resolve(cwd, fromEnv) : null;
+  // On ordinary hosts, preserve the historical explicit path behavior even
+  // when it is under the current working directory. On Hostinger, any hbuilds
+  // path is deployment-owned and is redirected to persistent storage.
+  const envInside = envPath && !envInsideDeploymentTree ? envPath : null;
   if (envInside && !deployment) {
     cached = { path: envInside, source: 'env', external: false, migrated: false, recovery: 'ok' };
     return cached;
@@ -142,7 +150,12 @@ export function resolveDbLocation(cwd: string = process.cwd()): DbLocation {
 
   // ── 2. No writable persistent directory ────────────────────────────────────
   if (!target) {
-    const inPlace = envInside && exists(envInside) ? envInside : exists(localPath) ? localPath : null;
+    // Only serve an explicitly configured in-place DB when it is inside
+    // this exact release directory. A stale DATABASE_PATH into another
+    // hbuilds version is a recovery candidate, not the active database.
+    const inPlace = envInside && (envInside === path.resolve(cwd) || envInside.startsWith(path.resolve(cwd) + path.sep)) && exists(envInside)
+      ? envInside
+      : exists(localPath) ? localPath : null;
     if (inPlace) {
       // The data is intact and is being served; it is simply not protected yet.
       // Serving it is strictly better than refusing to start, and nothing is lost.
