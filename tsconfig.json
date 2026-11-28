@@ -33,7 +33,8 @@
     "types": [
       "node",
       "jest"
-    ]
+    ],
+    "rootDir": "."
   },
   "include": [
     "next-env.d.ts",
