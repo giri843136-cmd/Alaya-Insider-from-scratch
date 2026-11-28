@@ -5,6 +5,7 @@ import { rateLimit, getClientIP } from "@/lib/rate-limit";
 import { getAuthUser } from '@/lib/auth';
 import { v4 as uuid } from 'uuid';
 import { readJsonBody, validateNewsletter } from '@/lib/form-validation';
+import { isDuplicateNewsletterEmailError } from '@/lib/newsletter-errors';
 
 export async function GET(req: NextRequest) {
   ensureDbReady();
@@ -57,10 +58,20 @@ export async function POST(req: NextRequest) {
   try {
     db.prepare('INSERT INTO newsletter_subscribers (id, email, first_name, source) VALUES (?, ?, ?, ?)')
       .run(uuid(), email, firstName, source);
-  } catch {
+  } catch (error) {
     // A concurrent double-submit can lose the race against UNIQUE(email).
-    // The visitor's intent is already satisfied — say so, do not 500.
-    return NextResponse.json({ message: 'You are already subscribed!' });
+    // Only that known conflict is success-equivalent; storage failures must
+    // remain visible as a retryable error rather than a false subscription.
+    if (isDuplicateNewsletterEmailError(error)) {
+      return NextResponse.json({ message: 'You are already subscribed!' });
+    }
+    const metadata = error && typeof error === 'object' ? error as Record<string, unknown> : {};
+    const code = typeof metadata.code === 'string' ? metadata.code : '';
+    console.error('Newsletter subscribe failed:', code || (error instanceof Error ? error.name : 'unknown'));
+    return NextResponse.json(
+      { error: 'We could not save your subscription. Please try again.' },
+      { status: 503 },
+    );
   }
 
   return NextResponse.json({ message: 'Thank you for subscribing!' }, { status: 201 });
