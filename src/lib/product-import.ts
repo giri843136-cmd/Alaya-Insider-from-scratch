@@ -32,18 +32,28 @@ import { normalizeImageSource } from '@/lib/image-provenance';
  */
 
 export const IMPORT_COLUMNS = [
-  'name', 'category', 'brand', 'short_description', 'full_description',
-  'why_we_recommend', 'best_for', 'benefits', 'pros', 'cons', 'tags', 'buying_advice',
-  'specifications', 'primary_image',
-  'image_source', 'india_asin', 'us_asin', 'asin', 'slug', 'current_price', 'currency', 'rating',
-  'review_count', 'status', 'seo_title', 'seo_description',
-  // ── 2026-11-26: the fields an import could not express ──────────────────
-  // Owner: "whatever i will do on admin that should be the final everywhere"
-  // and "i cant request you to make changes for every time when i will import
-  // products". Every one of these was editable in the panel and silently
-  // unimportable, so a complete product could only be finished by hand — or by
-  // asking for a code change. Optional: an old 26-column file still imports.
-  'gallery_images', 'thumbnail', 'image_alt', 'previous_price', 'canonical_url', 'focus_keyword',
+  // Identity and catalogue placement
+  'name', 'slug', 'brand', 'category', 'subcategory', 'sku',
+  // Internal catalogue metrics — current_price is never rendered publicly
+  'current_price', 'previous_price', 'currency', 'rating', 'review_count',
+  // Merchandising and publication
+  'is_featured', 'is_trending', 'is_editors_pick', 'status',
+  // Editorial content
+  'short_description', 'why_we_recommend', 'best_for', 'benefits', 'specifications',
+  'pros', 'cons', 'buying_advice', 'full_description',
+  // Review / experience-claim evidence
+  'test_period', 'reviewer_name', 'reviewer_date', 'test_method', 'verdict',
+  // Destination configuration
+  'global_active', 'global_affiliate_url', 'global_affiliate_network', 'global_tracking_id', 'global_cta_label',
+  'us_affiliate_url',
+  'india_active', 'india_affiliate_url', 'india_affiliate_network', 'india_tracking_id', 'india_cta_label',
+  // SEO
+  'seo_title', 'seo_description', 'canonical_url', 'focus_keyword',
+  // Images and provenance
+  'primary_image', 'image_source', 'gallery_images', 'thumbnail', 'image_alt',
+  // Supporting and legacy compatibility fields
+  'tags', 'affiliate_url', 'marketplace', 'affiliate_network', 'tracking_id', 'cta_text',
+  'india_asin', 'us_asin', 'asin',
 ] as const;
 
 const REQUIRED = ['name', 'category'] as const;
@@ -53,8 +63,8 @@ export const ASIN_RE = /^[A-Z0-9]{10}$/;
 /**
  * INCIDENT UNIT 2: the normalized TITLE KEY — case-, whitespace- and
  * punctuation-insensitive — is the fallback identity when a CSV row carries
- * no ASIN. It must never be the primary key (ASIN is), and a key collision
- * is always REPORTED to the operator, never silently re-suffixed.
+ * no ASIN. ASIN remains the preferred key, but an explicitly supplied
+ * affiliate URL may identify a non-Amazon network product without an ASIN.
  */
 export function normalizeTitleKey(name: string): string {
   return (name || '')
@@ -82,48 +92,79 @@ export function slugifyName(name: string): string {
  */
 const SAMPLE_VALUES: Record<(typeof IMPORT_COLUMNS)[number], string> = {
   name: 'Sample Product — Delete Me',
-  category: 'Sample Category',
+  slug: 'sample-product-delete-me',
   brand: 'Sample Brand',
+  category: 'Sample Category',
+  subcategory: 'Sample Subcategory',
+  current_price: '999',
+  previous_price: '1299',
+  currency: 'INR',
+  sku: 'SAMPLE-SKU-001',
+  rating: '4.5',
+  review_count: '120',
+  is_featured: 'yes',
+  is_trending: 'no',
+  is_editors_pick: 'no',
+  status: 'draft',
   short_description: 'Sample short description — replace every cell before importing',
   why_we_recommend: 'Sample reason — replace every cell before importing',
   best_for: 'Sample best-for — replace every cell',
-  pros: 'Sample pro|Sample pro two',
-  cons: 'Sample con|Sample con two',
-  tags: 'sample|never-import',
-  buying_advice: 'Sample buying advice — replace every cell',
-  specifications: 'Material: sample|Warranty: sample',
-  full_description: 'Sample long description — replace every cell',
   benefits: 'Sample benefit one; Sample benefit two',
-  primary_image: 'https://example.com/sample.jpg',
-  image_source: 'owner-photographed',
-  india_asin: '',
-  us_asin: '',
-  asin: 'B0SAMPLE01',
-  slug: 'sample-product-delete-me',
-  current_price: '999',
-  currency: 'INR',
-  rating: '4.2',
-  review_count: '17',
-  status: 'draft',
+  specifications: 'Material: sample|Warranty: sample',
+  pros: 'Sample pro one|Sample pro two',
+  cons: 'Sample con one|Sample con two',
+  buying_advice: 'Sample buying advice — replace every cell',
+  full_description: '<p>Sample long description in HTML — replace every cell.</p>',
+  test_period: 'Example: 30 days',
+  reviewer_name: 'Example reviewer — replace with the actual reviewer',
+  reviewer_date: '2026-01-15',
+  test_method: 'Example method — describe what was actually done',
+  verdict: 'Example verdict — replace with a supportable conclusion',
+  global_active: 'yes',
+  global_affiliate_url: 'https://partner.example/global/sample-product',
+  global_affiliate_network: 'Example Network',
+  global_tracking_id: 'sample-global-tracking-id',
+  global_cta_label: 'Shop Globally',
+  us_affiliate_url: 'https://www.amazon.com/dp/B0SAMPLE02?tag=sample-20',
+  india_active: 'yes',
+  india_affiliate_url: 'https://www.amazon.in/dp/B0SAMPLE01?tag=sample-21',
+  india_affiliate_network: 'Amazon Associates',
+  india_tracking_id: 'sample-india-tracking-id',
+  india_cta_label: 'Shop in India',
   seo_title: 'Sample SEO title — never import this',
   seo_description: 'Sample SEO description — never import this',
-  gallery_images: '',
-  thumbnail: '',
-  image_alt: '',
-  previous_price: '',
-  canonical_url: '',
-  focus_keyword: '',
+  canonical_url: 'https://alayainsider.com/product/sample-product-delete-me',
+  focus_keyword: 'sample product',
+  primary_image: '/images/products/sample-product/main.webp',
+  image_source: 'owner-generated',
+  gallery_images: '/images/products/sample-product/side.webp|/images/products/sample-product/detail.webp',
+  thumbnail: '/images/products/sample-product/thumbnail.webp',
+  image_alt: 'Sample product shown from the front',
+  tags: 'sample|never-import',
+  affiliate_url: '',
+  marketplace: '',
+  affiliate_network: '',
+  tracking_id: '',
+  cta_text: 'Check Price',
+  india_asin: '',
+  us_asin: '',
+  asin: '',
 };
+function csvCell(value: string): string {
+  return /[\",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+}
 export const SAMPLE_CSV: string =
-  IMPORT_COLUMNS.join(',') + '\n' +
-  IMPORT_COLUMNS.map((c) => SAMPLE_VALUES[c]).join(',') + '\n';
+  IMPORT_COLUMNS.map(csvCell).join(',') + '\n' +
+  IMPORT_COLUMNS.map((c) => csvCell(SAMPLE_VALUES[c])).join(',') + '\n';
 
 
 export interface ImportRow {
   line: number;
   name: string;
   category: string;
+  subcategory: string;
   brand: string;
+  sku: string;
   /** Operator-supplied slug — REFUSED unless it matches the name's slugify. */
   slug: string;
   short_description: string;
@@ -143,23 +184,47 @@ export interface ImportRow {
   india_asin: string | null;
   us_asin: string | null;
   current_price: number | null;
-  currency: string | null; // UNIT 1: null when the column is absent — never an invented default
+  currency: string | null;
   rating: number | null;
   review_count: number | null;
+  previous_price: number | null;
   status: 'draft' | 'published';
+  is_featured: boolean;
+  is_trending: boolean;
+  is_editors_pick: boolean;
+  global_active: boolean;
+  global_affiliate_url: string;
+  global_affiliate_network: string;
+  global_tracking_id: string;
+  global_cta_label: string;
+  us_affiliate_url: string;
+  india_active: boolean;
+  india_affiliate_url: string;
+  india_affiliate_network: string;
+  india_tracking_id: string;
+  india_cta_label: string;
+  affiliate_url: string;
+  marketplace: string;
+  affiliate_network: string;
+  tracking_id: string;
+  cta_text: string;
+  test_period: string;
+  test_method: string;
+  reviewer_name: string;
+  reviewer_date: string;
+  verdict: string;
   seo_title: string;
   seo_description: string;
   /** pipe-separated in the cell, stored as a JSON array of URLs. */
   gallery_images: string[];
   thumbnail: string;
   image_alt: string;
-  previous_price: number | null;
   /** Absolute http(s) URL or '' — a canonical that cannot be used is refused. */
   canonical_url: string;
   focus_keyword: string;
   errors: string[];
   warnings: string[];
-  /** True only when the CSV actually carried a status cell (updates must not unpublish rows whose status the file omitted). */
+  /** True only when the CSV actually carried a nonblank status cell. */
   statusSupplied: boolean;
   /** Which optional content cells the row ACTUALLY supplied (absent ⇒ updates keep the stored value). */
   supplied?: Record<string, boolean>;
@@ -263,26 +328,19 @@ function splitList(v: string): string[] {
 
 /** Per-field length caps — oversized input is a named row error. */
 export const FIELD_LENGTH_CAPS: Record<string, number> = {
-  name: 200,
-  category: 120,
-  brand: 120,
-  short_description: 500,
-  why_we_recommend: 1000,
-  best_for: 500,
-  buying_advice: 2000,
-  specifications: 2000,
-  full_description: 8000,
-  benefits: 3000,
-  seo_title: 200,
-  seo_description: 320,
-  primary_image: 300,
-  india_asin: 10,
-  us_asin: 10,
-  status: 20,
-  currency: 8,
-  current_price: 12,
-  rating: 8,
-  review_count: 9,
+  name: 200, slug: 220, category: 120, subcategory: 120, brand: 120, sku: 100,
+  short_description: 500, why_we_recommend: 1000, best_for: 500,
+  buying_advice: 2000, specifications: 2000, full_description: 8000, benefits: 3000,
+  pros: 2000, cons: 2000, tags: 1000,
+  seo_title: 200, seo_description: 320, canonical_url: 1000, focus_keyword: 200,
+  primary_image: 1000, gallery_images: 5000, thumbnail: 1000, image_alt: 500,
+  india_asin: 10, us_asin: 10, asin: 10, status: 20, currency: 8,
+  current_price: 12, previous_price: 12, rating: 8, review_count: 9,
+  global_affiliate_url: 2000, us_affiliate_url: 2000, india_affiliate_url: 2000, affiliate_url: 2000,
+  global_affiliate_network: 120, india_affiliate_network: 120, affiliate_network: 120,
+  global_tracking_id: 200, india_tracking_id: 200, tracking_id: 200,
+  global_cta_label: 100, india_cta_label: 100, cta_text: 100, marketplace: 100,
+  test_period: 200, reviewer_name: 160, reviewer_date: 40, test_method: 1000, verdict: 1000,
 };
 const ROW_TOTAL_CAP = 20000; // bytes across all cells of one row
 
@@ -317,18 +375,57 @@ function sanitizeForJsonLd(v: string): { value: string; changed: boolean } {
   return { value: stripped, changed: stripped !== v };
 }
 
-function imageCellPolicy(v: string): string[] {
+function imageCellPolicy(field: string, v: string): string[] {
   const errors: string[] = [];
   if (!v) return errors;
-  if (/^https?:\/\//i.test(v)) {
-    // Off-site absolute URLs are REFUSED (not warned): an imported product
-    // page must never embed an un-vetted third-party host.
-    errors.push(`primary_image "${v}" is an off-site absolute URL — refused; upload the image or use a site-local /… path`);
+  if (/^https?:\/\//i.test(v) || v.startsWith('//')) {
+    // Listing/CDN images are Program Content: product images must be local
+    // uploads or site-local files with recorded lawful provenance.
+    errors.push(`${field} "${v}" is an external absolute URL — refused; upload the image or use a site-local /… path`);
   }
-  if (/(^|\/)%2e%2e(\/|$)/i.test(v) || /(^|\/)\.\.(\/|$)/.test(v) || /[\u0000]/.test(v)) {
-    errors.push(`primary_image "${v}" contains a path traversal sequence — refused`);
+  if (/(^|\/) %2e%2e(\/|$)/i.test(v) || /(^|\/)\.\.(\/|$)/.test(v) || /[\u0000]/.test(v)) {
+    errors.push(`${field} "${v}" contains a path traversal sequence — refused`);
   }
   return errors;
+}
+
+function affiliateUrlCell(value: string, field: string, errors: string[]): string {
+  const raw = value.trim();
+  if (!raw) return '';
+  try {
+    const parsed = new URL(raw);
+    if (!['http:', 'https:'].includes(parsed.protocol) || !parsed.hostname || parsed.username || parsed.password) {
+      errors.push(`${field} must be a valid http(s) affiliate URL`);
+      return '';
+    }
+    return parsed.toString();
+  } catch {
+    errors.push(`${field} must be a complete http(s) affiliate URL`);
+    return '';
+  }
+}
+
+function asinFromAmazonUrl(value: string, store: 'in' | 'com'): string | null {
+  if (!value) return null;
+  try {
+    const parsed = new URL(value);
+    const host = parsed.hostname.toLowerCase();
+    const domain = `amazon.${store}`;
+    if (host !== domain && !host.endsWith(`.${domain}`)) return null;
+    const match = parsed.pathname.match(/\/(?:dp|gp\/product)\/([A-Z0-9]{10})(?:\/|$)/i);
+    return match ? match[1].toUpperCase() : null;
+  } catch {
+    return null;
+  }
+}
+
+function parseBooleanCell(value: string, field: string, fallback: boolean, errors: string[]): boolean {
+  const v = value.trim().toLowerCase();
+  if (!v) return fallback;
+  if (['1', 'true', 'yes', 'y', 'on', 'active', 'enabled'].includes(v)) return true;
+  if (['0', 'false', 'no', 'n', 'off', 'inactive', 'disabled'].includes(v)) return false;
+  errors.push(`${field} must be yes/no, true/false, or 1/0`);
+  return fallback;
 }
 
 
