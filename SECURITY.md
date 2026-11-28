@@ -22,6 +22,7 @@ The repository owner should enable the following controls in GitHub Settings. Th
 - Enable Dependabot alerts and Dependabot security updates.
 - Enable secret scanning and push protection where the repository plan supports them.
 - Enable private vulnerability reporting.
+- This repository is private. GitHub currently requires GitHub Code Security for CodeQL/code scanning and dependency review on private repositories. Once the required entitlement is active and Code Security is enabled, add the repository variable `ENABLE_PRIVATE_CODE_SECURITY=true` to activate those two workflows. Until then, the CI `npm audit --audit-level=high` job is the dependency vulnerability gate.
 - Keep production secrets in Hostinger's environment configuration, not in Git, build logs, or issue comments.
 
 ## Operational notes
