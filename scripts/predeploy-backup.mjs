@@ -196,7 +196,41 @@ function main() {
     assertHealthy(sourceDb, 'source');
     const before = inventory(sourceDb);
     if (!before.tables.includes('products')) {
-      throw new Error('source database has no products table; refusing an unverified snapshot');
+      // Do not silently back up an older deployment candidate: the selected
+      // source follows the exact active-path precedence used by db-path.ts.
+      // Inspect other candidates read-only only to explain the mismatch.
+      const alternatives = [];
+      for (const candidate of found.slice(1)) {
+        let candidateDb;
+        try {
+          candidateDb = new Database(candidate.file, { readonly: true, fileMustExist: true });
+          assertHealthy(candidateDb, 'candidate');
+          const summary = inventory(candidateDb);
+          alternatives.push({
+            source: candidate.source,
+            readable: true,
+            hasProductsTable: summary.tables.includes('products'),
+            productRows: summary.counts.products ?? null,
+            tableCount: summary.tables.length,
+          });
+        } catch {
+          alternatives.push({ source: candidate.source, readable: false });
+        } finally {
+          try { candidateDb?.close(); } catch { /* already closed */ }
+        }
+      }
+      emit({
+        ok: false,
+        stage: 'source-validation',
+        source: source.source,
+        sourceHasProductsTable: false,
+        sourceTables: before.tables.slice(0, 40),
+        alternatives,
+        error: 'the active database candidate has no products table; refusing an unverified snapshot',
+        hint: 'Correct DATABASE_PATH or ALAYA_DATA_DIR so the application and pre-deploy backup resolve the same ALAYA catalogue database. Alternate deployment copies are diagnostic evidence only and are not substituted automatically.',
+      });
+      process.exitCode = 1;
+      return;
     }
 
     sourceDb.pragma('busy_timeout = 5000');
