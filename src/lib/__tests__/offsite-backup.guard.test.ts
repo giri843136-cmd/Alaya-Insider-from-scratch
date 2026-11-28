@@ -240,7 +240,7 @@ describe('off-site backup', () => {
     process.env.SUPABASE_SERVICE_KEY = 'test-key-not-real';
     const verifyLatestBackup = jest.fn().mockResolvedValue({ ok: true });
     jest.resetModules();
-    jest.doMock('./backup-verify', () => ({
+    jest.doMock('../backup-verify', () => ({
       verificationStatus: () => ({ verified: false }),
       verifyLatestBackup,
     }));
@@ -252,7 +252,7 @@ describe('off-site backup', () => {
 
     expect(verifyLatestBackup).toHaveBeenCalledTimes(1);
     stopOffsiteBackupSchedule();
-    jest.dontMock('./backup-verify');
+    jest.dontMock('../backup-verify');
   });
 
   it('is scheduled from the boot path, with no button required', () => {
