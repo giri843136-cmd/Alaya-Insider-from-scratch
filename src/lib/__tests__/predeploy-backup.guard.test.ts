@@ -68,6 +68,27 @@ describe('predeploy backup', () => {
   });
 
 
+  it('rejects an ALAYA_DATA_DIR symlink into hbuilds and follows the account-home fallback', () => {
+    const { nodejs, home, root } = site(false);
+    const source = path.join(nodejs, 'data', 'alaya.db');
+    const db = new Database(source);
+    db.exec('CREATE TABLE products (id TEXT PRIMARY KEY, slug TEXT); CREATE TABLE categories (id TEXT); CREATE TABLE brands (id TEXT)');
+    db.prepare('INSERT INTO products VALUES (?,?)').run('1', 'deployment-database');
+    db.close();
+
+    const symlinkRoot = path.join(root, 'persistent-link');
+    fs.symlinkSync(path.join(nodejs, 'data'), symlinkRoot, 'dir');
+
+    const out = run(nodejs, home, { ALAYA_DATA_DIR: symlinkRoot });
+    expect(out.status).toBe(0);
+    const line = JSON.parse(out.stdout.split('[predeploy-backup] ')[1]);
+    expect(line.ok).toBe(true);
+    expect(line.source).toBe('hbuilds-current');
+    expect(line.counts.products).toBe(1);
+    expect(line.target).toContain(path.join(home, 'alaya-data', 'predeploy'));
+    expect(fs.existsSync(source)).toBe(true);
+  });
+
   it('honors an explicit external DATABASE_PATH without creating an unused account-home root', () => {
     const { nodejs, home, root } = site(false);
     const external = path.join(root, 'external-store');
