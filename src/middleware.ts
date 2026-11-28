@@ -106,9 +106,9 @@ function hasSameOriginForCookieMutation(request: NextRequest): boolean {
   if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) return true;
   if (!request.cookies.get('auth_token')?.value) return true;
 
-  const authorization = request.headers.get('authorization') || '';
-  if (authorization.toLowerCase().startsWith('bearer ')) return true;
-
+  // If a browser sends the ambient session cookie, Origin validation still
+  // applies even when an Authorization header is also present. API clients
+  // using Bearer credentials without cookies are unaffected.
   const origin = request.headers.get('origin');
   if (origin) {
     try {
