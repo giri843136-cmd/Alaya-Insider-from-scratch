@@ -39,8 +39,8 @@ beforeAll(async () => {
   db.prepare("UPDATE users SET updated_at = '2026-01-01 00:00:00' WHERE username = 'admin'").run();
   const admin = db.prepare("SELECT id, email FROM users WHERE username = 'admin'").get() as any;
   db.prepare("INSERT INTO brands (id, name, slug) VALUES ('brand-full-csv', 'Test Brand', 'test-brand')").run();
-  db.prepare("INSERT INTO categories (id, name, slug, parent_id) VALUES ('category-full-csv', 'Electronics', 'electronics', NULL)").run();
-  db.prepare("INSERT INTO categories (id, name, slug, parent_id) VALUES ('subcategory-full-csv', 'Audio', 'audio', 'category-full-csv')").run();
+  db.prepare("INSERT INTO categories (id, name, slug, parent_id) VALUES ('category-full-csv', 'Test Electronics', 'test-electronics', NULL)").run();
+  db.prepare("INSERT INTO categories (id, name, slug, parent_id) VALUES ('subcategory-full-csv', 'Test Audio', 'test-audio', 'category-full-csv')").run();
   db.close();
 
   holder.auth = `Bearer ${require('jsonwebtoken').sign(
@@ -67,7 +67,7 @@ describe('full product editor CSV import', () => {
       'primary_image','image_source','gallery_images','thumbnail','image_alt',
     ];
     const values = [
-      'Full Editor CSV Product','full-editor-csv-product','Test Brand','Electronics','Audio','CSV-001',
+      'Full Editor CSV Product','full-editor-csv-product','Test Brand','Test Electronics','Test Audio','CSV-001',
       '79.95','99.95','INR','4.7','123',
       'yes','no','yes','ready',
       'Compact charging hub','We recommend it for reliable travel charging','Commuters and travelers',
@@ -90,10 +90,20 @@ describe('full product editor CSV import', () => {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ csv }),
     });
-    const response = await importRoute.POST(request as any);
-    const result = await response.json();
-    expect(response.status).toBe(200, JSON.stringify(result));
-    expect(result.imported).toBe(1);
+    let response: Response;
+    try {
+      response = await importRoute.POST(request as any);
+    } catch (error) {
+      throw new Error(`[full-editor-import] POST threw: ${error instanceof Error ? error.stack || error.message : String(error)}`);
+    }
+    let result: any;
+    try {
+      result = await response.json();
+    } catch (error) {
+      throw new Error(`[full-editor-import] response JSON parse failed (status ${response.status}): ${error instanceof Error ? error.message : String(error)}`);
+    }
+    if (response.status !== 200) throw new Error(JSON.stringify({ status: response.status, result }, null, 2));
+    if (result.imported !== 1) throw new Error(JSON.stringify({ status: response.status, imported: result.imported, rows: result.rows, error: result.error }, null, 2));
     expect(result.rows[0].ok).toBe(true);
 
     const db = new Database(dbPath, { readonly: true });
@@ -155,7 +165,7 @@ describe('full product editor CSV import', () => {
     // columns. Those omitted fields must remain exactly as previously saved.
     const updateCsv = [
       'name,category,asin,status,global_affiliate_url,india_affiliate_url,us_affiliate_url',
-      'Full Editor CSV Product,Electronics,B0INASIN01,published,https://partner.example/global/full-editor-csv-product,https://www.amazon.in/dp/B0INASIN01?tag=alayainsider-21,https://www.amazon.com/dp/B0USASIN01?tag=alayainsider-20',
+      'Full Editor CSV Product,Test Electronics,B0INASIN01,published,https://partner.example/global/full-editor-csv-product,https://www.amazon.in/dp/B0INASIN01?tag=alayainsider-21,https://www.amazon.com/dp/B0USASIN01?tag=alayainsider-20',
     ].join('\n');
     const updateRequest = new Request('http://localhost/api/admin/products/import', {
       method: 'POST',
@@ -164,8 +174,8 @@ describe('full product editor CSV import', () => {
     });
     const updateResponse = await importRoute.POST(updateRequest as any);
     const updateResult = await updateResponse.json();
-    expect(updateResponse.status).toBe(200);
-    expect(updateResult.updated).toBe(1);
+    if (updateResponse.status !== 200) throw new Error(JSON.stringify({ status: updateResponse.status, result: updateResult }, null, 2));
+    if (updateResult.updated !== 1) throw new Error(JSON.stringify({ status: updateResponse.status, updated: updateResult.updated, rows: updateResult.rows, error: updateResult.error }, null, 2));
     expect(updateResult.rows[0].slug).toBe('full-editor-csv-product');
 
     const after = new Database(dbPath, { readonly: true });

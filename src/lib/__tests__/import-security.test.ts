@@ -82,15 +82,15 @@ describe('UNIT 2: hostile text fields cannot break out of the page (JSON-LD + Re
       '/images/products/guard-fixture.webp', HOSTILE,
       'A product entry used to validate safe storefront rendering.',
       'Guard Hostile test fixture',
-      'A test fixture for safe rendering of imported catalogue fields.',
+      'A catalogue entry description for clear and safe page rendering.',
       'yes', 'https://www.amazon.in/dp/B0HOSTILE1?tag=alayainsider-21', 'published',
     ].join(','),
   ].join('\n');
 
   it('imports the hostile row, then the rendered page carries ZERO extra script tags vs a benign row', async () => {
     const r = await callImport(HOSTILE_CSV);
-    expect(r.status).toBe(200);
-    expect(r.body.imported).toBe(1);
+    if (r.status !== 200) throw new Error(JSON.stringify({ status: r.status, body: r.body }, null, 2));
+    if (r.body.imported !== 1) throw new Error(JSON.stringify({ status: r.status, imported: r.body.imported, rows: r.body.rows, error: r.body.error }, null, 2));
     const hostileSlug = r.body.rows[0].slug;
     const hostileWarnings: string[] = r.body.rows[0].warnings || [];
 
@@ -105,11 +105,11 @@ describe('UNIT 2: hostile text fields cannot break out of the page (JSON-LD + Re
         '/images/products/guard-fixture.webp', 'Benign description',
         'A product entry used to validate storefront rendering.',
         'Guard Benign test fixture',
-        'A test fixture for safe rendering of imported catalogue fields.',
+        'A catalogue entry description for clear and safe page rendering.',
         'yes', 'https://www.amazon.in/dp/B0BENIGN01?tag=alayainsider-21', 'published',
       ].join(','),
     ].join('\n'));
-    expect(benign.body.imported).toBe(1);
+    if (benign.body.imported !== 1) throw new Error(JSON.stringify({ imported: benign.body.imported, rows: benign.body.rows }, null, 2));
     const benignSlug = benign.body.rows[0].slug;
 
     const { default: Page } = await import('@/app/(public)/product/[slug]/page');
@@ -185,7 +185,7 @@ describe('UNIT 2: affiliate-link policy — amazon only, /dp|/gp/product paths, 
         '/images/products/guard-fixture.webp', 'A catalogue fixture.',
         'A product entry used for safe link rendering tests.',
         'Guard Hijack test fixture',
-        'A test fixture for safe rendering of imported catalogue fields.',
+        'A catalogue entry description for clear and safe page rendering.',
         'yes', 'https://www.amazon.in/dp/B0HIJACK11?tag=alayainsider-21',
         'Buy now https://evil.example/dp/B0X?tag=other-21', 'published',
       ].join(','),
@@ -250,14 +250,14 @@ describe('UNIT 2: formula injection — neutered on every import and export path
         '/images/products/guard-fixture.webp', '=HYPERLINK(evil.example)',
         'A product entry used for safe import-boundary testing.',
         'Guard Formula test fixture',
-        'A test fixture for safe rendering of imported catalogue fields.',
+        'A catalogue entry description for clear and safe page rendering.',
         'yes', 'https://www.amazon.in/dp/B0FORMULA1?tag=alayainsider-21',
         'published',
       ].join(','),
     ].join('\n');
     const r = await callImport(csv);
     expect(r.status).toBe(200);
-    expect(r.body.imported).toBe(1);
+    if (r.body.imported !== 1) throw new Error(JSON.stringify({ status: r.status, imported: r.body.imported, rows: r.body.rows, error: r.body.error }, null, 2));
     const db = dbh();
     const row = db.prepare("SELECT short_description FROM products WHERE slug = 'guard-formula'").get() as any;
     db.close();
