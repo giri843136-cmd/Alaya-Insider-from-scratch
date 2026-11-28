@@ -205,6 +205,34 @@ describe('pre-deployment safety review', () => {
     jest.resetModules();
   });
 
+  it('4b · an unrelated in-place SQLite file fails closed when no persistent root is writable', () => {
+    const root = mk();
+    const h = hbuilds(root);
+    const file = path.join(h.nodejs, 'data', 'alaya.db');
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    const unrelated = new Database(file);
+    unrelated.exec('CREATE TABLE unrelated_settings (key TEXT PRIMARY KEY, value TEXT)');
+    unrelated.prepare('INSERT INTO unrelated_settings VALUES (?, ?)').run('keep', 'original');
+    unrelated.close();
+    const before = fs.readFileSync(file);
+
+    jest.doMock('@/lib/persist-root', () => {
+      const actual = jest.requireActual('@/lib/persist-root');
+      return { ...actual, resolvePersistRoot: () => ({ dir: null, source: 'none', reasons: ['not writable'] }) };
+    });
+
+    const { resolveDbLocation } = loadDbPath();
+    const loc = resolveDbLocation(h.nodejs);
+    expect(loc.recovery).toBe('failed');
+    expect(loc.reason).toMatch(/required products table is missing/);
+    expect(loc.reason).toMatch(/preserving the original file/);
+    expect(loc.attempts?.[0]).toMatchObject({ file: 'alaya.db', error: 'required products table is missing' });
+    expect(fs.readFileSync(file)).toEqual(before);
+
+    jest.dontMock('@/lib/persist-root');
+    jest.resetModules();
+  });
+
   it('5 · an interrupted copy leaves the target absent, no debris, and the source intact', () => {
     const root = mk();
     const h = hbuilds(root);
