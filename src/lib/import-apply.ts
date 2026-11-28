@@ -251,6 +251,17 @@ export function insertProduct(db: Database.Database, row: ImportRow, userId: str
     null;
   if (asinMatch) {
     const existing = prepareCached(db, 'SELECT * FROM products WHERE id = ?').get(asinMatch.id) as any;
+    const sup = row.supplied ?? {};
+    // A supplied slug mirrors ProductEditor: validate at parse time, then
+    // refuse a collision here. An absent/blank slug leaves an existing URL
+    // unchanged rather than deriving a new one from the title.
+    const requestedSlug = sup.slug && row.slug ? row.slug : existing.slug;
+    if (requestedSlug !== existing.slug) {
+      const collision = prepareCached(db, 'SELECT id FROM products WHERE slug = ? AND id != ?').get(requestedSlug, asinMatch.id);
+      if (collision) {
+        return { ...base, error: `Slug "${requestedSlug}" is already used by another product — choose a unique slug in the CSV` };
+      }
+    }
     const imgWarn = imageWarning(row.primary_image);
     if (imgWarn) warnings.push(imgWarn);
     const matchAsin = row.india_asin || row.us_asin;
@@ -263,7 +274,6 @@ export function insertProduct(db: Database.Database, row: ImportRow, userId: str
     // empty cell clears — matching the admin PUT semantics.
     const keep = (supplied: boolean | undefined, incoming: unknown, stored: unknown): unknown =>
       supplied === true ? incoming : stored;
-    const sup = row.supplied ?? {};
     const hasAsinInput = Boolean(row.india_asin || row.us_asin);
     const keepOrDerived = (field: string, incoming: unknown, derived: unknown, stored: unknown): unknown =>
       sup[field] === true ? incoming : (hasAsinInput ? derived : stored);
@@ -271,6 +281,7 @@ export function insertProduct(db: Database.Database, row: ImportRow, userId: str
     const indiaNetwork = row.india_affiliate_network || (row.india_asin ? 'Amazon Associates' : '');
     const cols: [string, unknown][] = [
       ['name', row.name],
+      ['slug', requestedSlug],
       ['brand_id', keep(sup.brand, brandId, existing.brand_id)],
       ['category_id', categoryId],
       ['subcategory_id', sup.subcategory ? subcategoryId : (categoryId !== existing.category_id ? null : existing.subcategory_id)],
@@ -334,9 +345,22 @@ export function insertProduct(db: Database.Database, row: ImportRow, userId: str
       `UPDATE products SET ${cols.map(c => `${c[0]} = ?`).join(', ')}, updated_at = datetime('now') WHERE id = ?`,
     ).run(...cols.map(c => c[1]), asinMatch.id);
 
+    const previousSlug = asinMatch.slug;
+    // Keep all in-memory identity maps truthful if the operator intentionally
+    // changes a slug or product name in the same CSV import.
+    for (const map of [identity.aliveByIndiaAsin, identity.aliveByUsAsin, identity.aliveByTitle]) {
+      for (const value of map.values()) {
+        if (value.id === asinMatch.id) {
+          value.slug = requestedSlug;
+          value.name = row.name;
+          value.status = row.statusSupplied ? row.status : existing.status;
+        }
+      }
+    }
+
     prepareCached(db, 'INSERT INTO activity_logs (id, user_id, action, entity_type, entity_id, details) VALUES (?, ?, ?, ?, ?, ?)')
       .run(uuid(), userId, 'imported', 'product', asinMatch.id,
-        `Product "${asinMatch.slug}" updated in place from CSV (asin ${matchAsin} match)`);
+        `Product "${previousSlug}" updated in place from CSV (asin ${matchAsin} match)`);
 
     // Future rows must match the UPDATED row (same map instance).
     if (row.india_asin && !identity.aliveByIndiaAsin.has(row.india_asin)) {
@@ -346,7 +370,7 @@ export function insertProduct(db: Database.Database, row: ImportRow, userId: str
       identity.aliveByUsAsin.set(row.us_asin, asinMatch);
     }
 
-    return { line: row.line, name: row.name, ok: true, slug: asinMatch.slug, warnings, updated: true };
+    return { line: row.line, name: row.name, ok: true, slug: requestedSlug, warnings, updated: true };
   }
 
   const deletedMatch =
