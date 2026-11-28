@@ -3,6 +3,7 @@ import { getAuthUser } from '@/lib/auth';
 import getDb from '@/lib/db';
 import { ensureDbReady } from '@/lib/init';
 import { rateLimit } from '@/lib/rate-limit';
+import { encryptTotpSecret, readTotpSecret } from '@/lib/totp-secret';
 import * as OTPAuth from 'otpauth';
 
 export async function POST(req: NextRequest) {
@@ -41,14 +42,24 @@ export async function POST(req: NextRequest) {
     algorithm: 'SHA1',
     digits: 6,
     period: 30,
-    secret: OTPAuth.Secret.fromBase32(user.two_factor_secret),
+    secret: OTPAuth.Secret.fromBase32(readTotpSecret(user.two_factor_secret).secret),
   });
 
+  const resolvedSecret = readTotpSecret(user.two_factor_secret);
   const delta = totp.validate({ token: cleanCode, window: 1 });
   if (delta === null) {
     return NextResponse.json({ error: 'Invalid code. Try again.' }, { status: 400 });
   }
 
-  db.prepare('UPDATE users SET two_factor_enabled = 1 WHERE id = ?').run(authUser.id);
-  return NextResponse.json({ success: true, message: '2FA enabled successfully' });
+  // Successful verification is the safe point to upgrade an older plaintext
+  // seed. Compare-and-swap avoids overwriting a concurrent settings change.
+  const storedSecret = resolvedSecret.legacyPlaintext
+    ? encryptTotpSecret(resolvedSecret.secret)
+    : user.two_factor_secret;
+  db.prepare('UPDATE users SET two_factor_secret = ?, two_factor_enabled = 1 WHERE id = ? AND two_factor_secret = ?')
+    .run(storedSecret, authUser.id, user.two_factor_secret);
+  return NextResponse.json(
+    { success: true, message: '2FA enabled successfully' },
+    { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate', Pragma: 'no-cache' } },
+  );
 }
