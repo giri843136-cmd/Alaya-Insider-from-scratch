@@ -19,8 +19,8 @@ export function sanitizeSearchLogQuery(input: unknown): string {
   if (!bounded) return '';
   return bounded
     .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[redacted]')
-    .replace(/\+?\d[\d\s().-]{7,}\d/g, '[redacted]')
     .replace(/\b[A-Za-z0-9_-]{32,}\b/g, '[redacted]')
+    .replace(/\+?\d[\d\s().-]{7,}\d/g, '[redacted]')
     .trim();
 }
 
