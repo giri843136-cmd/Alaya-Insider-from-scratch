@@ -184,6 +184,49 @@ describe('predeploy backup', () => {
     expect(fs.readdirSync(path.join(persistent, 'predeploy'))).toEqual([]);
   });
 
+  it('redacts a Hostinger version candidate whose database symlink resolves outside hbuilds', () => {
+    const { nodejs, home, root } = site(false);
+
+    // The selected account-home database is unrelated and must not be replaced.
+    const persistent = path.join(home, 'alaya-data');
+    fs.mkdirSync(persistent, { recursive: true });
+    const invalid = new Database(path.join(persistent, 'alaya.db'));
+    invalid.exec('CREATE TABLE unrelated_settings (key TEXT PRIMARY KEY, value TEXT)');
+    invalid.close();
+
+    // A release path inside hbuilds points at a real catalogue outside that tree.
+    const externalRoot = path.join(root, 'external-catalogue');
+    fs.mkdirSync(externalRoot, { recursive: true });
+    const externalFile = path.join(externalRoot, 'alaya.db');
+    const external = new Database(externalFile);
+    external.exec('CREATE TABLE products (id TEXT PRIMARY KEY, slug TEXT); CREATE TABLE categories (id TEXT); CREATE TABLE brands (id TEXT)');
+    external.prepare('INSERT INTO products VALUES (?,?)').run('1', 'external-symlink-target');
+    external.close();
+    const before = fs.readFileSync(externalFile);
+
+    const versionData = path.join(root, 'domains', 's', 'hbuilds', 'versions', 'old-2026', 'nodejs', 'data');
+    fs.mkdirSync(versionData, { recursive: true });
+    fs.symlinkSync(externalFile, path.join(versionData, 'alaya.db'), 'file');
+
+    const out = run(nodejs, home);
+    expect(out.status).toBe(1);
+    const line = JSON.parse(out.stdout.split('[predeploy-backup] ')[1]);
+    expect(line.stage).toBe('source-validation');
+    expect(line.source).toBe('account-home');
+    expect(line.alternatives).toContainEqual(expect.objectContaining({
+      candidateNumber: 2,
+      source: 'hbuilds-version',
+      candidateLocation: null,
+      readable: true,
+      hasProductsTable: true,
+      productsCount: 1,
+      tableCount: 3,
+    }));
+    expect(JSON.stringify(line.alternatives)).not.toContain(externalRoot);
+    expect(fs.readFileSync(externalFile)).toEqual(before);
+    expect(fs.readdirSync(path.join(persistent, 'predeploy'))).toEqual([]);
+  });
+
   it('diagnoses a catalogue in the domain storage area without silently switching to it', () => {
     const { nodejs, home, root } = site(false);
 
