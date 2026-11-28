@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { resolveMediaStorage } from './media-storage';
 
 /**
  * Does every image the catalogue references actually exist on THIS deployment?
@@ -53,7 +54,8 @@ function exists(ref: string, root: string): boolean | null {
     if (c.kind === 'static') return fs.existsSync(path.join(root, 'public', c.rel));
     // Same containment rule the serving route uses: a bare filename only.
     if (path.basename(c.rel) !== c.rel) return false;
-    return fs.existsSync(path.join(root, 'uploads', 'images', c.rel));
+    const uploadDir = root === process.cwd() ? resolveMediaStorage().dir : path.join(root, 'uploads', 'images');
+    return fs.existsSync(path.join(uploadDir, c.rel));
   } catch {
     return false;
   }
