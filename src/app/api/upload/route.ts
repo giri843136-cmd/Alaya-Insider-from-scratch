@@ -15,7 +15,7 @@ export const runtime = 'nodejs';
 export async function POST(req: NextRequest) {
   ensureDbReady();
   const user = await getAuthUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!user || !(user.permissions.all || user.permissions.products || user.permissions.articles || user.permissions.products_content)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   const rl = rateLimit(`upload:${getClientIP(req)}`, 20, 60_000);
   if (!rl.allowed) {
