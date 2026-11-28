@@ -61,7 +61,7 @@ d('compare page render (FIX I)', () => {
     for (let i = 0; i < 40 && !up; i++) {
       await new Promise(r => setTimeout(r, 500));
       try {
-        // nosemgrep: typescript.react.security.react-insecure-request.react-insecure-request -- BASE is a loopback-only local Next.js test server (127.0.0.1).
+        // nosemgrep: react-insecure-request -- BASE is a loopback-only local Next.js test server (127.0.0.1).
         const res = await fetch(`${BASE}/admin/login`);
         up = res.status === 200;
       } catch {
@@ -96,7 +96,7 @@ d('compare page render (FIX I)', () => {
     ).run(SLUG, JSON.stringify(prods.map(p => p.id)));
     db.close();
 
-    // nosemgrep: typescript.react.security.react-insecure-request.react-insecure-request -- BASE is a loopback-only local Next.js test server (127.0.0.1).
+    // nosemgrep: react-insecure-request -- BASE is a loopback-only local Next.js test server (127.0.0.1).
     const res = await fetch(`${BASE}/compare/${SLUG}`);
     const html = await res.text();
     expect(res.status).toBe(200);
@@ -123,7 +123,7 @@ d('compare page render (FIX I)', () => {
     upsertRenderTestProduct(db, { slug: PRODUCT_SLUG, name: 'Render Test Disclosure Product' });
     db.close();
 
-    // nosemgrep: typescript.react.security.react-insecure-request.react-insecure-request -- BASE is a loopback-only local Next.js test server (127.0.0.1).
+    // nosemgrep: react-insecure-request -- BASE is a loopback-only local Next.js test server (127.0.0.1).
     const res = await fetch(`${BASE}/product/${PRODUCT_SLUG}`);
     const html = await res.text();
     expect(res.status).toBe(200);
