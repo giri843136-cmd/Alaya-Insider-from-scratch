@@ -174,7 +174,7 @@ describe('x-app-rev is build-derived (no hand counter)', () => {
     }));
     jest.mock('@/lib/db', () => ({ __esModule: true, default: () => ({ prepare: () => ({ get: () => undefined }) }) }));
     jest.mock('@/lib/init', () => ({ ensureDbReady: () => {} }));
-    const { middleware } = require('@/middleware') as { middleware: (r: any) => { headers: { get: (k: string) => string | null } } };
+    const { proxy } = require('@/proxy') as { proxy: (r: any) => { headers: { get: (k: string) => string | null } } };
     const mk = (p: string) => ({ nextUrl: new URL('http://localhost' + p), url: 'http://localhost' + p, cookies: { get: () => undefined }, headers: new Headers() });
     const withMarker = proxy(mk('/'));
     expect(withMarker.headers.get('x-app-rev')).toMatch(/^[0-9a-f]{7,40}$/);
