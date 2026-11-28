@@ -384,6 +384,33 @@ const failed = results.filter((r) => r.status === 'FAIL');
 const passed = results.filter((r) => r.status === 'PASS');
 const notTested = results.filter((r) => r.status === 'NOT TESTED');
 
+/**
+ * INTEGRITY IS NOT FRESHNESS.
+ *
+ * `verdict` answers one question: can this file be opened and does it contain
+ * the catalogue? A consistent-but-STALE copy answers yes — it is a perfect
+ * database, taken before the last admin save. The live comparison above is the
+ * only check that catches that, and it degrades to NOT TESTED whenever the site
+ * is unreachable … which used to leave a bare "VERDICT: PASS" on screen.
+ *
+ * The owner's rule is that a backup is not verified until recovery is proven;
+ * the same standard applies to staleness. So the verdict stays binary (machine
+ * consumers and tests depend on 'PASS'/'FAIL') and freshness is reported as its
+ * own explicit fact, including when it was never checked.
+ */
+const freshnessCheck = results.find((r) => r.check === 'snapshot agrees with the live site');
+const freshness = !LIVE
+  ? {
+      state: 'not-checked',
+      detail: 'no --live given: this copy is verified recoverable, not proven current',
+    }
+  : freshnessCheck && freshnessCheck.status === 'PASS'
+    ? { state: 'verified', detail: `counts and slug set match ${LIVE}` }
+    : {
+        state: 'unproven',
+        detail: `could not compare with ${LIVE}: ${freshnessCheck ? freshnessCheck.detail : 'no result'}`,
+      };
+
 const manifest = {
   verifiedAt: new Date().toISOString(),
   input: { dir: INPUT_DIR, files: inputFiles },
@@ -408,6 +435,7 @@ const manifest = {
   settingKeys,
   orphans,
   live: liveComparison,
+  freshness,
   checks: results,
   verdict: failed.length === 0 ? 'PASS' : 'FAIL',
 };
@@ -416,6 +444,12 @@ console.log('\n' + '='.repeat(72));
 console.log(`  ${passed.length} PASS, ${failed.length} FAIL, ${notTested.length} NOT TESTED`);
 console.log(`  VERDICT: ${manifest.verdict}`);
 if (failed.length) for (const f of failed) console.log(`   FAILED: ${f.check} — ${f.detail}`);
+console.log(`  FRESHNESS: ${freshness.state.toUpperCase()} — ${freshness.detail}`);
+if (failed.length === 0 && freshness.state !== 'verified') {
+  console.log('   This PASS covers integrity and recoverability ONLY. It does not prove the copy');
+  console.log('   is current; re-run with --live while the site is reachable to rule out a');
+  console.log('   consistent-but-stale snapshot.');
+}
 
 if (JSON_OUT) {
   const out = path.resolve(JSON_OUT);
