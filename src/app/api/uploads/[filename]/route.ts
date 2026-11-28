@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import path from 'node:path';
 import fs from 'node:fs';
 import { detectSafeImageMime, isSafeLegacySvg, type SafeImageMime } from '@/lib/upload-image-validation';
-import { ensureMediaStorage } from '@/lib/media-storage';
+import { ensureMediaStorage, resolveMediaStorage } from '@/lib/media-storage';
 
 const MIME_BY_EXTENSION: Record<string, SafeImageMime | 'image/svg+xml'> = {
   '.jpg': 'image/jpeg',
@@ -28,7 +28,9 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ fil
 
   let uploadsReal: string;
   try {
-    uploadsReal = fs.realpathSync(ensureMediaStorage().dir);
+    const storage = resolveMediaStorage();
+    const mediaDir = storage.persistent ? ensureMediaStorage().dir : storage.dir;
+    uploadsReal = fs.realpathSync(mediaDir);
   } catch {
     return new NextResponse(null, { status: 404 });
   }
