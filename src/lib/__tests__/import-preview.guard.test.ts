@@ -65,7 +65,7 @@ const dbh = () => new Database(tmpDbPath);
  */
 const FIXTURE_CSV = [
   'name,category,brand,asin,current_price,status',
-  'Fresh One,Incident Beauty,Incident Brand,B0PREV0011,,published',        // 2 would-insert
+  'Fresh One,Incident Beauty,Incident Brand,B0PREV0011,,draft',        // 2 would-insert
   'Fresh Two,Incident Beauty,Incident Brand,B0PREV0012,,draft',            // 3 would-insert
   'Muji Aroma Diffuser,Incident Beauty,Incident Brand,B0OLDDIFF1,,draft',  // 4 would-update (alive ASIN)
   'Archived Twin,Incident Beauty,Incident Brand,B0BEDSHEE1,,draft',        // 5 refused-archived
@@ -187,7 +187,7 @@ describe('UNIT B: import preview — see the future, write nothing', () => {
   it('4. NO INVENTION: rows without price/rating/image store NULL/"" — never a fabricated fact', async () => {
     const csv = [
       'name,category,brand,asin,status',
-      'Bare Import Row,Incident Beauty,Incident Brand,B0BARE0001,published',
+      'Bare Import Row,Incident Beauty,Incident Brand,B0BARE0001,draft',
     ].join('\n') + '\n';
     const applied = await call(csv, false);
     expect(applied.status).toBe(200);
