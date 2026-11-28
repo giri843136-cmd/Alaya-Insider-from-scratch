@@ -68,6 +68,30 @@ describe('predeploy backup', () => {
   });
 
 
+  it('uses the same writable persistent-root fallback as the application', () => {
+    const { nodejs, home } = site(false);
+    const badRoot = path.join(home, 'not-a-directory');
+    fs.writeFileSync(badRoot, 'not a directory');
+
+    // An invalid explicit root is ignored by both runtime and backup resolver.
+    // The account-home root is therefore the authoritative persistent store.
+    const persistent = path.join(home, 'alaya-data');
+    fs.mkdirSync(persistent, { recursive: true });
+    const source = path.join(persistent, 'alaya.db');
+    const db = new Database(source);
+    db.exec('CREATE TABLE products (id TEXT PRIMARY KEY, slug TEXT); CREATE TABLE categories (id TEXT); CREATE TABLE brands (id TEXT)');
+    db.prepare('INSERT INTO products VALUES (?,?)').run('1', 'account-home-catalogue');
+    db.close();
+
+    const out = run(nodejs, home, { ALAYA_DATA_DIR: badRoot });
+    expect(out.status).toBe(0);
+    const line = JSON.parse(out.stdout.split('[predeploy-backup] ')[1]);
+    expect(line.ok).toBe(true);
+    expect(line.source).toBe('account-home');
+    expect(line.counts.products).toBe(1);
+    expect(fs.existsSync(source)).toBe(true);
+  });
+
   it('reports an invalid active candidate and possible older catalogue without silently switching sources', () => {
     const { nodejs, home } = site(false);
 
