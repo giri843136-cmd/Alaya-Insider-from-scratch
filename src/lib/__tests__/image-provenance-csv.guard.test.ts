@@ -103,20 +103,27 @@ describe('image provenance CSV (TASK 9)', () => {
   it('never probes outside configured roots through traversal or symlinks', () => {
     const { lib } = setup();
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'alaya-provenance-root-'));
+    const mediaRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'alaya-provenance-media-'));
     const outsideRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'alaya-provenance-outside-'));
     try {
       fs.mkdirSync(path.join(root, 'uploads'), { recursive: true });
       fs.writeFileSync(path.join(root, 'uploads', 'owned.jpg'), 'inside');
+      fs.writeFileSync(path.join(mediaRoot, 'owned.jpg'), 'persistent upload');
       const outside = path.join(outsideRoot, 'outside.jpg');
       fs.writeFileSync(outside, 'outside');
       fs.symlinkSync(outside, path.join(root, 'uploads', 'linked.jpg'), 'file');
+      fs.symlinkSync(outside, path.join(mediaRoot, 'linked.jpg'), 'file');
 
       expect(lib.fileState('/uploads/owned.jpg', [root])).toBe('yes');
       expect(lib.fileState('/../../etc/passwd', [root])).toBe('no');
       expect(lib.fileState('/uploads/linked.jpg', [root])).toBe('no');
+      expect(lib.fileState('/api/uploads/owned.jpg', [root], mediaRoot)).toBe('yes');
+      expect(lib.fileState('/api/uploads/linked.jpg', [root], mediaRoot)).toBe('no');
+      expect(lib.fileState('/api/uploads/../../etc/passwd', [root], mediaRoot)).toBe('no');
       expect(lib.fileState('https://example.com/photo.jpg', [root])).toBe('remote');
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
+      fs.rmSync(mediaRoot, { recursive: true, force: true });
       fs.rmSync(outsideRoot, { recursive: true, force: true });
     }
   });
