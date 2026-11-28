@@ -200,10 +200,11 @@ HISTORICAL TASK 11 CACHE-CONTROL ATTEMPT (REVERTED THEN RE-LANDED; FINAL STATUS 
         Surrogate-Control at origin — if the LIVE /admin 302 STILL carries
         them, the host is not running this build (stale runtime); if they
         disappear but anonymous / stays no-store, the edge is the rewriter.
-[ ] TASK 26 — drop `id` from public /api/categories (NOTE 2026-09-19:
-        the /api/comparisons allow-list fix ships first — same leak class,
-        id/status/product_ids were still exposed there; TASK 26 owns the
-        ?flat=true category surface next)
+[x] TASK 26 — DONE-VERIFIED (2026-09-24; see closing ledger row): public
+        /api/categories projections omit internal id/parent_id/sort_order;
+        admin-only projection retains the fields needed by the category editor.
+        HISTORICAL PRE-FIX NOTE (superseded): the 2026-09-19 plan below this
+        checkbox described the then-open ?flat=true category surface.
 [ ] POLICY PAGES — owner decision (enumerated 2026-09-19, chrome-links
         guard test): /terms-of-service, /returns-policy,
         /shipping-information are linked from NOWHERE (Header nav and
@@ -215,18 +216,16 @@ HISTORICAL TASK 11 CACHE-CONTROL ATTEMPT (REVERTED THEN RE-LANDED; FINAL STATUS 
         WAS built this day from published comparison rows, and the
         chrome-links guard now fails the suite if any chrome link points at
         a missing route.
-[ ] TASK 27 — affiliate disclosure CONTRAST fix (implemented on
-        wip/task-27-disclosure, awaiting merge). Accurate statement: the
-        pre-merge VIOLATION was contrast — the footer rendered the sentence
-        at text-white/25 (~1.4:1, effectively invisible). Amazon requires
-        the sentence to be present and legible, NOT per-CTA placement, so
-        the footer alone satisfied placement; per-template adjacency
-        (disclosure immediately adjacent to the first CTA on product and
-        compare pages) is OUR OWN stricter standard, also implemented there
-        (>=14px, >=4.5:1, render-tested). TASK 16 will bring journal
-        in-content affiliate links under the adjacency rule.
-        CARRIER-SCAN LIMIT (recorded verbatim 2026-09-18): ProductCTA.tsx is
-        a legitimate affiliate anchor whose disclosure is rendered one level
+[x] TASK 27 — DONE-VERIFIED (contrast + CTA adjacency; see closing ledger row).
+        The following is the retained PRE-MERGE record, not a pending task:
+        the original defect was contrast — the footer rendered the sentence
+        at text-white/25 (~1.4:1, effectively invisible). The footer satisfied
+        Amazon's placement requirement; per-template adjacency (disclosure
+        immediately adjacent to the first CTA on product and compare pages)
+        was our stricter standard, shipped at >=14px and >=4.5:1.
+        TASK 16 later extended the adjacency rule to journal in-content links.
+        CARRIER-SCAN LIMIT (recorded 2026-09-18): ProductCTA.tsx is a
+        legitimate affiliate anchor whose disclosure is rendered one level
         up by DestinationSelector, so file-level registration covers NEW
         carriers only and cannot detect a refactor that moves the sentence
         away from an existing one. The served-bytes assertion on the product
@@ -348,29 +347,26 @@ HISTORICAL TASK 11 CACHE-CONTROL ATTEMPT (REVERTED THEN RE-LANDED; FINAL STATUS 
         to a writable path OUTSIDE the app dir (and outside public/) —
         until then every snapshot surface answers 409 UNSET / disabled by
         design; nothing is guessed.
-[ ] TASK 32 — hourly price-refresh wiring (BLOCKED on user): needs env
-        var NAMES CREATORS_* (client id/secret) + CRON_SECRET set in
-        hPanel — values are the user's to paste, never the agent's to
-        print or read. Stays inert until the Creators API is configured in
-        Admin -> Amazon API. CONFIRMED (2026-09-18):
-        /api/cron/amazon-prices accepts header `x-cron-secret` (alias
-        `x-api-key`, or ?secret=) — the SAME header name the admin page
-        documents (src/app/admin/amazon/page.tsx:532-536); accepts POST
-        and GET. Sub-item (security): query-string secrets land in access
-        logs — prefer HEADER-ONLY auth for cron calls; the user verified a
-        bogus secret -> 401. If GET stays supported, document that the URL
-        with ?secret= must NEVER be pasted into a public place (the admin
-        page renders a Copy-able block for this endpoint). Doc fix needed
-        when wiring: the admin page still says CRON_SECRET "lives in
-        .env" — on hPanel it is an env var.
+[ ] TASK 32 — hourly price-refresh wiring (BLOCKED on owner configuration):
+        CREATORS_* and CRON_SECRET must be configured privately in hPanel;
+        secret values are never pasted into chat. Price refresh stays inert
+        until the Creators API credentials are configured in Admin -> Amazon API.
+        CRON AUTH IMPLEMENTATION (current source, supersedes the 2026-09-18
+        note below): /api/cron/amazon-prices accepts POST and GET, but the cron
+        secret is HEADER-ONLY (`x-cron-secret` or `x-api-key`); query-string
+        secrets are rejected. `src/lib/cron-auth.ts` centralizes a constant-time
+        comparison and fails closed when CRON_SECRET is unset;
+        `cron-secret-header-only.guard.test.ts` protects this contract.
+        HISTORICAL NOTE (superseded): the 2026-09-18 version of this queue
+        documented a then-existing query-string `?secret=` path.
 
 ## §5 NEXT-ROW INJECTION
 - §5 completes (receipts above). §5's module-scope cross-suite isolation fix is in unit-y-redirects + unit-ar suites only. The stale-W-era AR structural assertions (item 3) remain a trial value: unit-ad 15-main canon proves the AS-1 schema; ARLegacy probe green would require rebuilding applyCategoryTaxonomy's fork (out of scope of §5 — owner directs per-task return). Push at b7936af.
 
-QUEUE ORDER AFTER 31/32: resume TASK 27 (disclosure placement + contrast —
-        1x per page today, footer-only at text-white/25), then TASK 11
-        (cache-control — TASK 2's middleware no-ops every public page;
-        critical now that hcdn sits in front), then the original order.
+HISTORICAL QUEUE ORDER (2026-09-19; superseded by the status block above):
+        TASK 27 (disclosure contrast/adjacency) and TASK 11 (cache policy)
+        were then next in line. Both are now DONE-VERIFIED in the closing
+        ledger. Continue only from the current OPEN / OWNER-DEPENDENT section.
 
 [x] TASK 30 — admin self-service password change (DONE; merged to main
         4bb7620 with the merge-review fixes below, LIVE in production):
