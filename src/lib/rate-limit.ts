@@ -97,6 +97,17 @@ export function rateLimit(key: string, maxRequests = 10, windowMs = WINDOW_DEFAU
  * for security-sensitive throttling.
  */
 export const IP_UNTRUSTABLE = 'ip-untrustable';
+
+/**
+ * An unavailable/untrusted proxy address is a shared sentinel, not a client
+ * identity. Never apply a small per-IP login quota to it: one anonymous caller
+ * could exhaust that shared bucket and deny every administrator a login.
+ * In that case the login route relies on the durable per-account lockout and
+ * the per-account 2FA limiter instead.
+ */
+export function loginIpRateLimitKey(ip: string): string | null {
+  return ip === IP_UNTRUSTABLE ? null : `login:${ip}`;
+}
 const IPV4_RE = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
 const IPV6_RE = /^[0-9a-f:]{2,45}$/i;
 
