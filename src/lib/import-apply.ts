@@ -549,8 +549,8 @@ export function buildRowOutcomes(
   const results: RowOutcome[] = [];
   for (const row of rows) {
     if (row.errors.length) {
-      const onlyAsinCeiling =
-        row.errors.length === 1 && row.errors[0] === 'needs india_asin and/or us_asin';
+      const onlyAffiliateCeiling =
+        row.errors.length === 1 && row.errors[0] === 'needs at least one ASIN or affiliate URL (Global, India, or US)';
       const titleKey = normalizeTitleKey(row.name);
       const titleMatch = onlyAffiliateCeiling && titleKey ? identity.aliveByTitle.get(titleKey) : null;
       if (titleMatch) {
