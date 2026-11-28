@@ -66,7 +66,7 @@ export async function maybeRunSnapshot(opts: {
     // An explicit SNAPSHOT_DIR always wins. When it is unset, use only the
     // deployment-external snapshots directory created and marked by the
     // persistent-root bootstrap. No marker means disabled — never guess.
-    const resolved = resolveSnapshotDir(env.SNAPSHOT_DIR, { cwd: appRoot });
+    const resolved = resolveSnapshotDir(env.SNAPSHOT_DIR, { cwd: appRoot, env: process.env });
     if (!resolved.dir) {
       return { ran: false, reason: 'disabled' };
     }
