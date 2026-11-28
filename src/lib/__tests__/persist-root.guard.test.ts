@@ -178,6 +178,52 @@ describe('persist-root', () => {
     }
   });
 
+  it('rejects DATABASE_PATH anywhere under hbuilds, even when it points outside the current release', () => {
+    const root = mk();
+    const nodejs = hbuildsSite(root);
+    const hbuilds = path.join(root, 'domains', 'alayainsider.com', 'hbuilds');
+    const oldDbPath = path.join(hbuilds, 'versions', 'old-release', 'nodejs', 'data', 'alaya.db');
+    const currentDbPath = path.join(nodejs, 'data', 'alaya.db');
+    const persist = path.join(root, 'persist');
+    const Database = require('better-sqlite3');
+
+    const oldDb = new Database(oldDbPath);
+    oldDb.exec("CREATE TABLE products (id TEXT PRIMARY KEY, slug TEXT); INSERT INTO products VALUES ('1','old-release-catalogue')");
+    oldDb.close();
+
+    // Make the current live release newer so it is the recovery source if the
+    // explicit env path is correctly rejected as deployment-owned.
+    const currentDb = new Database(currentDbPath);
+    currentDb.exec("CREATE TABLE products (id TEXT PRIMARY KEY, slug TEXT); INSERT INTO products VALUES ('1','current-live-catalogue')");
+    currentDb.close();
+
+    const previousEnv = { ...process.env };
+    try {
+      process.env.DATABASE_PATH = oldDbPath; // outside cwd, but still under hbuilds
+      process.env.ALAYA_DATA_DIR = persist;
+      jest.resetModules();
+      const { resolveDbLocation, resetDbLocationCache } = require('@/lib/db-path');
+      resetDbLocationCache();
+
+      const loc = resolveDbLocation(nodejs);
+      expect(loc.source).toBe('external');
+      expect(loc.external).toBe(true);
+      expect(loc.path).toBe(path.join(persist, 'alaya.db'));
+      expect(loc.migrated).toBe(true);
+
+      const adopted = new Database(loc.path, { readonly: true });
+      expect(adopted.prepare('SELECT slug FROM products').get().slug).toBe('current-live-catalogue');
+      adopted.close();
+
+      // Neither release database is changed or removed by the redirect.
+      expect(fs.existsSync(oldDbPath)).toBe(true);
+      expect(fs.existsSync(currentDbPath)).toBe(true);
+    } finally {
+      process.env = previousEnv;
+      jest.resetModules();
+    }
+  });
+
   it('6: bootstrap creates snapshots/ + the marker once, and listing creates nothing', () => {
     const root = mk();
     const nodejs = hbuildsSite(root);
