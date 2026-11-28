@@ -39,11 +39,11 @@ export const CLICK_RETENTION_DAYS = 180;
 const STATIC_SOURCE_PAGES = ['/', '/products', '/journal', '/brands', '/collections', '/categories', '/about', '/contact'];
 
 /** Salted, non-reversible client key: IP+UA through SHA-256 with the server secret as salt. */
-export function clientKey(req: Request): string {
+export function clientKey(req: { headers: { get(name: string): string | null } }): string {
   // Use the same edge-trusted address policy as every other public endpoint:
   // prefer Hostinger's single X-Real-IP, accept only a single-value XFF fallback,
   // and never let the caller choose the left-most value of a proxy chain.
-  const ip = getClientIP(req);
+  const ip = getClientIP(req as Request);
   const ua = req.headers.get('user-agent') || '';
   return crypto.createHash('sha256').update(`${ip}|${ua}|${getAuthSecret()}`).digest('hex');
 }
