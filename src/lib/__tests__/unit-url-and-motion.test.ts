@@ -22,20 +22,20 @@ import path from 'path';
 const read = (p: string) => fs.readFileSync(path.join(process.cwd(), p), 'utf8');
 
 describe('410 tombstones are never cacheable', () => {
-  const middleware = read('src/middleware.ts');
+  const proxy = read('src/proxy.ts');
 
   it('carves the /gone surface out of the CDN-cacheable branch', () => {
-    expect(middleware).toMatch(/\\\/product\\\/\[\^\/\]\+\\\/gone/);
-    const carve = middleware.indexOf('410 TOMBSTONE surface: never cacheable');
-    const cdn = middleware.indexOf('anonymous public traffic becomes CDN-cacheable');
+    expect(proxy).toMatch(/\\\/product\\\/\[\^\/\]\+\\\/gone/);
+    const carve = proxy.indexOf('410 TOMBSTONE surface: never cacheable');
+    const cdn = proxy.indexOf('anonymous public traffic becomes CDN-cacheable');
     expect(carve).toBeGreaterThan(-1);
     expect(carve).toBeLessThan(cdn);
   });
 
   it('sets no-store on that branch', () => {
-    const block = middleware.slice(
-      middleware.indexOf('410 TOMBSTONE surface: never cacheable'),
-      middleware.indexOf('anonymous public traffic becomes CDN-cacheable'),
+    const block = proxy.slice(
+      proxy.indexOf('410 TOMBSTONE surface: never cacheable'),
+      proxy.indexOf('anonymous public traffic becomes CDN-cacheable'),
     );
     expect(block).toContain("'Cache-Control', 'no-store, no-cache, must-revalidate'");
     expect(block).toContain("'Surrogate-Control', 'no-store'");
