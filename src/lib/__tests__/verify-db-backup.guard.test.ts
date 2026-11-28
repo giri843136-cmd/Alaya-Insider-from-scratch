@@ -305,6 +305,67 @@ describe('verify-db-backup', () => {
     }
   });
 
+  it('5b: a PASS states whether freshness was checked at all', () => {
+    const live = liveDatabase();
+    const dir = download(live.dir, live.dbPath);
+    cleanups.push(() => {
+      live.close();
+      fs.rmSync(live.dir, { recursive: true, force: true });
+      fs.rmSync(dir, { recursive: true, force: true });
+    });
+
+    // Without --live the copy is recoverable but its currency is unknown. The
+    // verdict may stay PASS (integrity is genuinely proven) but it must not be
+    // presented as if the copy had been checked against the running site.
+    const { code, out, manifest } = runVerifier(dir);
+    expect(code).toBe(0);
+    expect(manifest.verdict).toBe('PASS');
+    expect(manifest.freshness.state).toBe('not-checked');
+    expect(out).toMatch(/FRESHNESS: NOT-CHECKED/);
+    expect(out).toMatch(/does not prove the copy/i);
+    expect(out).toMatch(/\n\s+is current/);
+  });
+
+  it('5c: --live on an unreachable site downgrades freshness to UNPROVEN, not PASS', async () => {
+    const live = liveDatabase();
+    const dir = download(live.dir, live.dbPath);
+    cleanups.push(() => {
+      live.close();
+      fs.rmSync(live.dir, { recursive: true, force: true });
+      fs.rmSync(dir, { recursive: true, force: true });
+    });
+
+    // Port 9 (discard) on loopback: nothing listens, so the fetch fails the way
+    // an unreachable host fails.
+    const { code, out, manifest } = await runVerifierAsync(dir, ['--live', 'http://127.0.0.1:9']);
+    expect(manifest.verdict).toBe('PASS');
+    expect(manifest.freshness.state).toBe('unproven');
+    expect(out).toMatch(/FRESHNESS: UNPROVEN/);
+    // Exit code is unchanged: a backup that cannot be compared is still a
+    // usable backup, and the deploy chain depends on that staying 0.
+    expect(code).toBe(0);
+  });
+
+  it('5d: --live on a matching site reports freshness VERIFIED', async () => {
+    const live = liveDatabase();
+    const dir = download(live.dir, live.dbPath);
+    cleanups.push(() => {
+      live.close();
+      fs.rmSync(live.dir, { recursive: true, force: true });
+      fs.rmSync(dir, { recursive: true, force: true });
+    });
+
+    const site = await fakeSite(['a-live-product', GENUINE]);
+    try {
+      const { out, manifest } = await runVerifierAsync(dir, ['--live', site.url]);
+      expect(manifest.freshness.state).toBe('verified');
+      expect(out).toMatch(/FRESHNESS: VERIFIED/);
+      expect(out).not.toMatch(/does not prove the copy/i);
+    } finally {
+      await site.close();
+    }
+  });
+
   it('6: --live FAILS on a consistent-but-STALE copy (the dangerous kind)', async () => {
     const live = liveDatabase();
     const dir = download(live.dir, live.dbPath);
