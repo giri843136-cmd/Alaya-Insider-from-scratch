@@ -82,7 +82,7 @@ export async function GET(req: NextRequest) {
   const wantsAdmin = url.searchParams.get('admin') === 'true' || url.searchParams.get('admin') === '1';
   if (wantsAdmin) {
     const user = await getAuthUser();
-    if (!user) {
+    if (!user || !(user.permissions.all || user.permissions.products || user.permissions.products_content)) {
       return NextResponse.json(
         { error: 'Unauthorized' },
         { status: 401, headers: { 'Cache-Control': 'no-store' } },
@@ -125,7 +125,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   ensureDbReady();
   const user = await getAuthUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!user || !(user.permissions.all || user.permissions.products)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   try {
     const data = await req.json();
