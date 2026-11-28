@@ -156,6 +156,11 @@ function cleanAttributes(name: string, attrs: Attribute[]): string {
 
     if (key === 'id' && /^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(value)) {
       out.set('id', value);
+    } else if (key === 'class' && name === 'a') {
+      // Preserve only known product-marker styling emitted by the renderer.
+      const safeClasses = new Set(['text-accent', 'underline', 'underline-offset-2', 'font-medium']);
+      const classes = value.split(/\s+/).filter((token) => safeClasses.has(token));
+      if (classes.length) out.set('class', [...new Set(classes)].join(' '));
     } else if (key === 'title' && value.length <= 200 && ['a', 'abbr', 'dfn', 'img'].includes(name)) {
       out.set('title', value);
     } else if (key === 'href' && name === 'a') {
