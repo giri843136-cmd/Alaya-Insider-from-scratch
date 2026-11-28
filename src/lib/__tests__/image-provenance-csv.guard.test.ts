@@ -97,6 +97,28 @@ describe('image provenance CSV (TASK 9)', () => {
     expect(csv).toContain("'=SUM(A1:A9)");
     expect(csv).toContain("'@danger");
     expect(csv).toContain("'=cmd|x");
+    expect(lib.csvCell('  =1+1')).toBe("'  =1+1");
+  });
+
+  it('never probes outside configured roots through traversal or symlinks', () => {
+    const { lib } = setup();
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'alaya-provenance-root-'));
+    const outsideRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'alaya-provenance-outside-'));
+    try {
+      fs.mkdirSync(path.join(root, 'uploads'), { recursive: true });
+      fs.writeFileSync(path.join(root, 'uploads', 'owned.jpg'), 'inside');
+      const outside = path.join(outsideRoot, 'outside.jpg');
+      fs.writeFileSync(outside, 'outside');
+      fs.symlinkSync(outside, path.join(root, 'uploads', 'linked.jpg'), 'file');
+
+      expect(lib.fileState('/uploads/owned.jpg', [root])).toBe('yes');
+      expect(lib.fileState('/../../etc/passwd', [root])).toBe('no');
+      expect(lib.fileState('/uploads/linked.jpg', [root])).toBe('no');
+      expect(lib.fileState('https://example.com/photo.jpg', [root])).toBe('remote');
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+      fs.rmSync(outsideRoot, { recursive: true, force: true });
+    }
   });
 
   it('quotes and escapes commas and quotes', () => {
@@ -148,6 +170,7 @@ describe('image provenance CSV (TASK 9)', () => {
   it('the route is admin-gated and sets a download filename', () => {
     const route = fs.readFileSync(path.join(process.cwd(), 'src/app/api/admin/image-provenance/route.ts'), 'utf8');
     expect(route).toContain('getAuthUser');
+    expect(route).toContain('!user.permissions.all');
     // The gate runs before any row is built.
     expect(route.indexOf('getAuthUser')).toBeLessThan(route.indexOf('buildProvenanceCsv'));
     expect(route).toContain('401');
