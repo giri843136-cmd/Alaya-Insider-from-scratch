@@ -384,7 +384,9 @@ describe('pre-deployment safety review', () => {
     // SQLite may create zero-length -wal/-shm coordination sidecars when a
     // read-only connection verifies a WAL-mode file. They are not a snapshot
     // or a replacement; no temporary copy may be left behind.
-    expect(fs.readdirSync(persistent).filter((name) => name.includes('.incoming-'))).toEqual([]);
+    expect(
+      fs.readdirSync(persistent).filter((name) => !['alaya.db', 'alaya.db-wal', 'alaya.db-shm'].includes(name)),
+    ).toEqual([]);
   });
 
   it('14 · a corrupt existing persistent SQLite file blocks initialization and remains byte-for-byte intact', () => {
