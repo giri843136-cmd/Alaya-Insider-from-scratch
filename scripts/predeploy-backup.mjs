@@ -20,11 +20,16 @@ import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { Transform } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import { createGunzip } from 'node:zlib';
 
 const require = createRequire(import.meta.url);
 const ROOT_DIR = 'alaya-data';
 const SUBS = 'predeploy';
 const MAX_SCAN_DEPTH = 6;
+const MAX_LEGACY_BACKUPS = 5;
+const MAX_UNCOMPRESSED_BACKUP_BYTES = 512 * 1024 * 1024;
 
 function emit(obj) {
   console.log(`[predeploy-backup] ${JSON.stringify(obj)}`);
@@ -127,7 +132,7 @@ function deploymentHistoryExists(hbuilds) {
  * as db-path.ts). An in-deployment DATABASE_PATH is deliberately ignored:
  * db-path.ts redirects it to ALAYA_DATA_DIR or the account-home root.
  */
-function candidates({ cwd, hbuilds, env, persistentRoot }) {
+function candidates({ cwd, hbuilds, env, persistentRoot, home }) {
   const out = [];
   const seen = new Set();
 
@@ -189,6 +194,41 @@ function candidates({ cwd, hbuilds, env, persistentRoot }) {
       }
     };
     walk(hbuilds, 0);
+
+    // The repository's historical Hostinger runbook and backup script recorded
+    // the former app root as $HOME/alaya-insider, with its SQLite catalogue in
+    // data/alaya.db. This is outside hbuilds on the current layout and would be
+    // missed by release-only scans. Inspect it read-only as diagnostic evidence.
+    if (home) {
+      add(path.join(home, 'alaya-insider', 'data', 'alaya.db'), 'legacy-app-root', 5);
+    }
+
+    // A prior Hostinger app version may have stored the catalogue under the
+    // domain root (for example public_html/data/alaya.db) rather than in the
+    // hbuilds release tree. Inspect only this domain's non-deployment area.
+    // This is diagnostic evidence only: it is never promoted over the active
+    // persistent root without an explicit operator path change.
+    const domainRoot = path.dirname(hbuilds);
+    const skippedDirs = new Set(['node_modules', '.git', '.next', '.cache', 'cache', 'tmp', 'temp', 'logs', 'uploads', 'images', 'media', 'assets', 'static', 'backups']);
+    const walkDomain = (dir, depth) => {
+      if (depth > MAX_SCAN_DEPTH || isDeploymentPath(dir, hbuilds)) return;
+      let entries;
+      try {
+        entries = fs.readdirSync(dir, { withFileTypes: true });
+      } catch {
+        return;
+      }
+      for (const entry of entries) {
+        if (skippedDirs.has(entry.name)) continue;
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          walkDomain(full, depth + 1);
+        } else if (entry.isFile() && entry.name === 'alaya.db' && path.basename(dir) === 'data') {
+          add(full, 'domain-storage', 6);
+        }
+      }
+    };
+    walkDomain(domainRoot, 0);
   }
 
   return out.sort((a, b) => a.priority - b.priority || b.mtime - a.mtime);
@@ -216,7 +256,88 @@ function assertHealthy(db, label) {
   return { integrity, foreignKeys: 'ok' };
 }
 
-function main() {
+/**
+ * Read-only inspection of the historical cron backup archive format
+ * ($HOME/alaya-insider/backups/alaya-*.db.gz). The archive is streamed into a
+ * private temp directory, capped against oversized/compression-bomb input,
+ * opened read-only, and removed in finally. The original gzip is never changed.
+ */
+async function inspectLegacyBackupArchives(home, Database) {
+  const dir = path.join(home, 'alaya-insider', 'backups');
+  let archives = [];
+  try {
+    archives = fs.readdirSync(dir, { withFileTypes: true })
+      .filter((entry) => entry.isFile() && /^alaya-.+\.db\.gz$/i.test(entry.name))
+      .map((entry) => {
+        const file = path.join(dir, entry.name);
+        const stat = fs.statSync(file);
+        return { file, mtime: stat.mtimeMs, bytes: stat.size };
+      })
+      .sort((a, b) => b.mtime - a.mtime);
+  } catch {
+    return { results: [], additionalNotInspected: 0 };
+  }
+
+  const selected = archives.slice(0, MAX_LEGACY_BACKUPS);
+  const results = [];
+  for (const [index, archive] of selected.entries()) {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'alaya-backup-diagnostic-'));
+    const extracted = path.join(tempDir, 'catalogue.db');
+    let db;
+    let expandedBytes = 0;
+    try {
+      const limiter = new Transform({
+        transform(chunk, encoding, callback) {
+          expandedBytes += chunk.length;
+          if (expandedBytes > MAX_UNCOMPRESSED_BACKUP_BYTES) {
+            callback(new Error('decompressed backup exceeds the diagnostic size limit'));
+            return;
+          }
+          callback(null, chunk);
+        },
+      });
+      await pipeline(
+        fs.createReadStream(archive.file),
+        createGunzip(),
+        limiter,
+        fs.createWriteStream(extracted, { flags: 'wx', mode: 0o600 }),
+      );
+      db = new Database(extracted, { readonly: true, fileMustExist: true });
+      const health = assertHealthy(db, 'legacy backup');
+      const details = inventory(db);
+      const hasProductsTable = details.tables.includes('products');
+      const productsCount = hasProductsTable
+        ? Number(db.prepare('SELECT COUNT(*) AS n FROM products').get()?.n ?? 0)
+        : null;
+      results.push({
+        candidateNumber: index + 1,
+        source: 'legacy-backup-archive',
+        modifiedAt: Number.isFinite(archive.mtime) ? new Date(archive.mtime).toISOString() : null,
+        compressedBytes: archive.bytes,
+        readable: true,
+        integrity: health.integrity,
+        foreignKeys: health.foreignKeys,
+        hasProductsTable,
+        productsCount,
+        tableCount: details.tables.length,
+      });
+    } catch {
+      results.push({
+        candidateNumber: index + 1,
+        source: 'legacy-backup-archive',
+        modifiedAt: Number.isFinite(archive.mtime) ? new Date(archive.mtime).toISOString() : null,
+        compressedBytes: archive.bytes,
+        readable: false,
+      });
+    } finally {
+      try { db?.close(); } catch { /* already closed */ }
+      try { fs.rmSync(tempDir, { recursive: true, force: true }); } catch { /* best-effort temp cleanup */ }
+    }
+  }
+  return { results, additionalNotInspected: Math.max(0, archives.length - selected.length) };
+}
+
+async function main() {
   const cwd = process.cwd();
   const hbuilds = hbuildsRootOf(cwd);
   if (!hbuilds) {
@@ -225,6 +346,7 @@ function main() {
   }
 
   const home = os.homedir();
+  const Database = require('better-sqlite3');
   const configuredDb = String(process.env.DATABASE_PATH || '').trim();
   const configuredDbPath = configuredDb ? path.resolve(cwd, configuredDb) : null;
   const configuredDbIsExternal = Boolean(configuredDbPath && !isDeploymentPath(configuredDbPath, hbuilds));
@@ -234,10 +356,11 @@ function main() {
   const persistentRoot = configuredDbIsExternal
     ? null
     : resolvePersistentRoot({ cwd, hbuilds, env: process.env, home });
-  const found = candidates({ cwd, hbuilds, env: process.env, persistentRoot });
+  const found = candidates({ cwd, hbuilds, env: process.env, persistentRoot, home });
   const source = found[0];
   if (!source) {
     const priorDeploy = deploymentHistoryExists(hbuilds);
+    const legacyBackups = priorDeploy ? await inspectLegacyBackupArchives(home, Database) : { results: [], additionalNotInspected: 0 };
     emit({
       ok: !priorDeploy,
       skipped: !priorDeploy,
@@ -245,6 +368,8 @@ function main() {
         ? 'previous Hostinger deployments exist but no database was found in configured persistent storage or the deployment history; refusing to publish'
         : 'no existing database found on a first deployment',
       candidatesChecked: found.length,
+      legacyBackups: legacyBackups.results,
+      additionalLegacyBackupsNotInspected: legacyBackups.additionalNotInspected,
     });
     if (priorDeploy) process.exitCode = 1;
     return;
@@ -263,8 +388,6 @@ function main() {
   fs.mkdirSync(targetDir, { recursive: true });
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
   const target = path.join(targetDir, `predeploy-${stamp}-${process.pid}.db`);
-  const Database = require('better-sqlite3');
-
   let sourceDb;
   try {
     sourceDb = new Database(source.file, { readonly: true, fileMustExist: true });
@@ -275,7 +398,7 @@ function main() {
       // source follows the exact active-path precedence used by db-path.ts.
       // Inspect other candidates read-only only to explain the mismatch.
       const alternatives = [];
-      for (const [index, candidate] of found.slice(1, 6).entries()) {
+      for (const [index, candidate] of found.slice(1, 11).entries()) {
         let candidateDb;
         const candidateMeta = {
           candidateNumber: index + 2,
@@ -305,6 +428,8 @@ function main() {
           try { candidateDb?.close(); } catch { /* already closed */ }
         }
       }
+      const legacyBackups = await inspectLegacyBackupArchives(home, Database);
+      alternatives.push(...legacyBackups.results);
       emit({
         ok: false,
         stage: 'source-validation',
@@ -312,7 +437,8 @@ function main() {
         sourceHasProductsTable: false,
         sourceTables: before.tables.slice(0, 40),
         alternatives,
-        additionalCandidatesNotInspected: Math.max(0, found.length - 6),
+        additionalCandidatesNotInspected: Math.max(0, found.length - 11),
+        additionalLegacyBackupsNotInspected: legacyBackups.additionalNotInspected,
         error: 'the active database candidate has no products table; refusing an unverified snapshot',
         hint: 'Correct DATABASE_PATH or ALAYA_DATA_DIR so the application and pre-deploy backup resolve the same ALAYA catalogue database. Alternate deployment copies are diagnostic evidence only and are not substituted automatically.',
       });
@@ -365,11 +491,9 @@ function main() {
   }
 }
 
-try {
-  main();
-} catch (err) {
+main().catch((err) => {
   emit({ ok: false, error: err instanceof Error ? err.message : String(err) });
   // A Hostinger build must not publish when the live database cannot be
   // snapshotted and verified. The previous version remains the serving build.
   process.exitCode = 1;
-}
+});
