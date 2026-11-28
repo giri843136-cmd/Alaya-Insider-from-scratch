@@ -8,7 +8,9 @@ export function isDuplicateNewsletterEmailError(error: unknown): boolean {
   const metadata = error as Record<string, unknown>;
   const code = typeof metadata.code === 'string' ? metadata.code : '';
   const constraint = typeof metadata.constraint === 'string' ? metadata.constraint.toLowerCase() : '';
-  const detail = error instanceof Error ? error.message.toLowerCase() : '';
+  const detail = typeof metadata.message === 'string'
+    ? metadata.message.toLowerCase()
+    : error instanceof Error ? error.message.toLowerCase() : '';
   const uniqueViolation = code === 'SQLITE_CONSTRAINT_UNIQUE' || code === '23505';
   return (
     (uniqueViolation && (
