@@ -413,8 +413,8 @@ export function insertProduct(db: Database.Database, row: ImportRow, userId: str
   const imgWarn = imageWarning(row.primary_image);
   if (imgWarn) warnings.push(imgWarn);
 
-  // ── Create path: the slug is the name's slugify unless the operator
-  // supplied a matching one.
+  // ── Create path: use a supplied URL-safe custom slug, or derive it
+  // from the product name when the CSV slug cell is blank.
   // ── a slug an administrator deleted stays deleted (owner brief §7) ────────
   // Without this, `uniqueSlug` would quietly mint `<slug>-2` and the deleted
   // product would reappear under a new URL — a silent override of the panel.
