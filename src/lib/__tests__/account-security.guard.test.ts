@@ -15,6 +15,12 @@ describe('account security regression guards', () => {
     expect(route).not.toContain('changeme123');
   });
 
+  it('requires a strong bootstrap password before creating the first admin', () => {
+    const schema = source('src/lib/schema.ts');
+    expect(schema).toContain('seedPassword.length < 12');
+    expect(schema).toContain("Buffer.byteLength(seedPassword, 'utf8') > 72");
+  });
+
   it('restricts the user directory to privileged administrators', () => {
     const route = source('src/app/api/users/route.ts');
     expect(route).toContain('if (!user || !user.permissions.all)');
