@@ -5,7 +5,7 @@ import { getAuthUser } from '@/lib/auth';
 import { v4 as uuid } from 'uuid';
 import { rateLimit, getClientIP } from '@/lib/rate-limit';
 import { normalizeImageSource } from '@/lib/image-provenance';
-import { detectSafeImageMime, imageExtension, safeOriginalFilename } from '@/lib/upload-image-validation';
+import { detectSafeImageMime, imageExtension, isSafeLegacySvg, safeOriginalFilename, type SafeImageMime } from '@/lib/upload-image-validation';
 import path from 'node:path';
 import fs from 'node:fs';
 import { ensureMediaStorage } from '@/lib/media-storage';
@@ -56,10 +56,11 @@ export async function POST(req: NextRequest) {
   // Buffer first, then identify the actual format. Never trust File.type or the
   // suffix from the original filename as proof of content.
   const buffer = Buffer.from(await file.arrayBuffer());
-  const detectedMime = detectSafeImageMime(buffer);
+  const detectedMime: SafeImageMime | null = detectSafeImageMime(buffer)
+    || (file.type === 'image/svg+xml' && isSafeLegacySvg(buffer) ? 'image/svg+xml' : null);
   if (!detectedMime) {
     return NextResponse.json(
-      { error: 'Unsupported image content. Upload a genuine JPEG, PNG, WebP, GIF or AVIF image. SVG uploads are disabled for security.' },
+      { error: 'Unsupported image content. Upload a genuine JPEG, PNG, WebP, GIF, AVIF or safe SVG image.' },
       { status: 415 },
     );
   }
