@@ -498,21 +498,9 @@ export async function ensureBackupVerifiedBeforeSchedule(opts: {
   createBackup: () => Promise<unknown>;
 }): Promise<boolean> {
   const verification = opts.verificationStatus();
-  // A green verdict belongs to one exact immutable manifest. A later upload
-  // must not inherit the previous run's "verified" flag.
-  const coversLatestUpload =
-    verification.verified &&
-    typeof opts.latestBackupManifest === 'string' &&
-    opts.latestBackupManifest.length > 0 &&
-    verification.backup === opts.latestBackupManifest;
-  if (coversLatestUpload) return false;
 
-  const report = await opts.verifyLatestBackup();
-  if (report.ok || report.skipped) return false;
-
-  // If the active catalogue has changed since the last snapshot, take one new
-  // copy now. This repairs a zero-product or otherwise stale snapshot without
-  // repeatedly uploading identical failures on every process restart.
+  // Compare the active catalogue with the snapshot BEFORE trusting its green
+  // verdict. A backup can be perfectly restorable and still be out of date.
   const activeCount = opts.currentProducts;
   const previousCount = opts.lastRunProducts;
   const catalogueChanged = Number.isFinite(activeCount) &&
@@ -522,11 +510,24 @@ export async function ensureBackupVerifiedBeforeSchedule(opts: {
   const previousCountUnknown = Number.isFinite(activeCount) &&
     Number(activeCount) > 0 &&
     !Number.isFinite(previousCount);
-  const activeCountUnknown = !Number.isFinite(activeCount);
-  if (!catalogueChanged && !previousCountUnknown && !activeCountUnknown) return false;
+  if (catalogueChanged || previousCountUnknown) {
+    await opts.createBackup();
+    return true;
+  }
 
-  await opts.createBackup();
-  return true;
+  // A green verdict belongs to one exact immutable manifest. A later upload
+  // must not inherit the previous run's "verified" flag.
+  const coversLatestUpload =
+    verification.verified &&
+    typeof opts.latestBackupManifest === 'string' &&
+    opts.latestBackupManifest.length > 0 &&
+    verification.backup === opts.latestBackupManifest;
+  if (coversLatestUpload) return false;
+
+  // No product-count change is known. Re-verify the newest archive, but do not
+  // upload the same failed snapshot on every process restart.
+  await opts.verifyLatestBackup();
+  return false;
 }
 
 /** Test seam. */
