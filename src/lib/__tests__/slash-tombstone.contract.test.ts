@@ -165,7 +165,7 @@ describe('UNIT A: slash + tombstone URL contract (real server, real config)', ()
   });
 
   async function raw(url: string) {
-    // nosemgrep: typescript.react.security.react-insecure-request.react-insecure-request -- BASE is a loopback-only local Next.js test server (127.0.0.1), not an external cleartext request.
+    // nosemgrep: react-insecure-request -- BASE is a loopback-only local Next.js test server (127.0.0.1), not an external cleartext request.
     const res = await fetch(url, { redirect: 'manual' });
     return {
       status: res.status,
