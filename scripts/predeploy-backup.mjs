@@ -619,6 +619,94 @@ async function inspectSupabaseBackups(Database) {
   }
 }
 
+/**
+ * LIVE DEPLOYMENT EVIDENCE — why a Hostinger build may proceed without a
+ * local snapshot, and only when this is proved.
+ *
+ * The 2026-11-28 Hostinger builds stop in this script because the build
+ * container cannot see the catalogue: hPanel injects DATABASE_PATH at run
+ * time only, so the build resolves the account-home persistent root and finds
+ * a file that is not an ALAYA catalogue (`source: account-home`, no `products`
+ * table). The running deployment, meanwhile, serves a healthy catalogue from a
+ * database that lives OUTSIDE the deployment tree (`database.external: true`,
+ * `recovery: ok`) and holds a verified off-site backup.
+ *
+ * A build cannot snapshot a database it cannot see, and this script must never
+ * substitute a different file (PR #174). What it can do is refuse to treat an
+ * unreadable build-time path as evidence that the catalogue is unprotected:
+ * publishing a new build does not copy, move or delete a database that lives
+ * outside that build, and the runtime already fails closed on an unverified
+ * persistent database (PR #175).
+ *
+ * So the build continues ONLY when the deployment's own /api/version proves all
+ * four properties — external database, recovery ok, at least one live product,
+ * verified off-site backup — and stays blocked on any other answer, including
+ * unreachable, timeout, non-200 or a strict-mode override. Nothing is written,
+ * copied or activated here.
+ */
+const LIVE_APP_TIMEOUT_MS = 15_000;
+
+async function liveDeploymentEvidence() {
+  if (String(process.env.ALAYA_PREDEPLOY_STRICT || '') === '1') {
+    return { consulted: false, accepted: false, reason: 'strict-mode-requested' };
+  }
+  const endpoint = String(process.env.ALAYA_VERIFY_URL || 'https://alayainsider.com/api/version').trim();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), LIVE_APP_TIMEOUT_MS);
+  try {
+    const response = await fetch(endpoint, {
+      signal: controller.signal,
+      headers: { accept: 'application/json' },
+      // A redirected verification URL must not silently change the evidence
+      // source to another host or an internal endpoint.
+      redirect: 'error',
+    });
+    if (!response.ok) {
+      return { consulted: true, reachable: false, accepted: false, reason: `http-${response.status}` };
+    }
+    const body = await response.json();
+    const database = body?.database ?? {};
+    const verification = body?.backup?.verification ?? {};
+    const external = database.external === true;
+    const recovery = typeof database.recovery === 'string' ? database.recovery : null;
+    // /api/version exposes the live SQL count at the top level. Keep
+    // nested fields as backward-compatible fallbacks, but exercise the real
+    // public response shape rather than assuming describeDbLocation carries it.
+    const products = Number(body?.products ?? database?.counts?.products ?? database?.products);
+    const verified = verification.verified === true;
+    const accepted = external && recovery === 'ok' && Number.isFinite(products) && products >= 1 && verified;
+    return {
+      consulted: true,
+      reachable: true,
+      endpoint: 'live-deployment-version',
+      servedSha: typeof body?.sha === 'string' ? body.sha.slice(0, 40) : null,
+      builtAt: typeof body?.builtAt === 'string' ? body.builtAt : null,
+      database: { external, recovery, products: Number.isFinite(products) ? products : null },
+      backupVerification: { verified, at: verification.at ?? null, backup: verification.backup ?? null },
+      accepted,
+      reason: accepted
+        ? 'external-database-healthy-and-offsite-backup-verified'
+        : !external
+          ? 'live-database-is-not-external'
+          : recovery !== 'ok'
+            ? `live-database-recovery-${recovery ?? 'unknown'}`
+            : !(Number.isFinite(products) && products >= 1)
+              ? 'live-catalogue-has-no-products'
+              : 'offsite-backup-not-verified',
+    };
+  } catch (error) {
+    return {
+      consulted: true,
+      reachable: false,
+      accepted: false,
+      reason: controller.signal.aborted ? 'diagnostic-timeout' : 'unreachable',
+      error: error instanceof Error ? error.message.slice(0, 120) : String(error).slice(0, 120),
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function main() {
   const cwd = process.cwd();
   const hbuilds = hbuildsRootOf(cwd);
@@ -644,18 +732,40 @@ async function main() {
     const priorDeploy = deploymentHistoryExists(hbuilds);
     const legacyBackups = priorDeploy ? await inspectLegacyBackupArchives(home, Database) : { results: [], additionalNotInspected: 0 };
     const offsiteBackups = priorDeploy ? await inspectSupabaseBackups(Database) : { configured: false, candidates: [], additionalNotInspected: 0, reason: 'not-checked-first-deployment' };
+    if (!priorDeploy) {
+      emit({ ok: true, skipped: true, reason: 'no existing database found on a first deployment', candidatesChecked: found.length });
+      return;
+    }
+    const liveApp = await liveDeploymentEvidence();
+    if (liveApp.accepted) {
+      emit({
+        ok: true,
+        mode: 'external-database-served-by-live-deployment',
+        stage: 'source-discovery',
+        skipped: false,
+        snapshot: 'none',
+        reason: 'no database is visible inside the build tree; the live deployment serves a healthy external catalogue with a verified off-site backup',
+        candidatesChecked: found.length,
+        legacyBackups: legacyBackups.results,
+        additionalLegacyBackupsNotInspected: legacyBackups.additionalNotInspected,
+        offsiteBackups,
+        liveApp,
+        note: 'nothing was copied, substituted, moved, overwritten or deleted; the database lives outside this deployment tree',
+      });
+      return;
+    }
     emit({
-      ok: !priorDeploy,
-      skipped: !priorDeploy,
-      reason: priorDeploy
-        ? 'previous Hostinger deployments exist but no database was found in configured persistent storage or the deployment history; refusing to publish'
-        : 'no existing database found on a first deployment',
+      ok: false,
+      skipped: false,
+      reason: 'previous Hostinger deployments exist but no database was found in configured persistent storage or the deployment history; refusing to publish',
       candidatesChecked: found.length,
       legacyBackups: legacyBackups.results,
       additionalLegacyBackupsNotInspected: legacyBackups.additionalNotInspected,
       offsiteBackups,
+      liveApp,
+      hint: 'Point DATABASE_PATH or ALAYA_DATA_DIR at the verified catalogue, or set ALAYA_PREDEPLOY_STRICT=0 only when the live deployment proves an external, healthy, off-site-verified catalogue.',
     });
-    if (priorDeploy) process.exitCode = 1;
+    process.exitCode = 1;
     return;
   }
 
@@ -669,8 +779,8 @@ async function main() {
   }
 
   const targetDir = path.join(backupRoot, SUBS);
-  fs.mkdirSync(targetDir, { recursive: true });
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
+  fs.mkdirSync(targetDir, { recursive: true });
   const target = path.join(targetDir, `predeploy-${stamp}-${process.pid}.db`);
   let sourceDb;
   try {
@@ -715,6 +825,27 @@ async function main() {
       const legacyBackups = await inspectLegacyBackupArchives(home, Database);
       const offsiteBackups = await inspectSupabaseBackups(Database);
       alternatives.push(...legacyBackups.results);
+      // Select nothing, copy nothing: either the live deployment proves the real
+      // catalogue is external and protected, or the build stays blocked.
+      const liveApp = await liveDeploymentEvidence();
+      if (liveApp.accepted) {
+        emit({
+          ok: true,
+          mode: 'external-database-served-by-live-deployment',
+          stage: 'source-validation',
+          source: source.source,
+          sourceHasProductsTable: false,
+          sourceTables: before.tables.slice(0, 40),
+          alternatives,
+          additionalCandidatesNotInspected: Math.max(0, found.length - 11),
+          additionalLegacyBackupsNotInspected: legacyBackups.additionalNotInspected,
+          offsiteBackups,
+          liveApp,
+          snapshot: 'none',
+          note: 'the build-time path is not the catalogue (hPanel injects DATABASE_PATH at run time only); the live deployment serves a healthy external catalogue with a verified off-site backup, and nothing was copied, substituted, moved, overwritten or deleted',
+        });
+        return;
+      }
       emit({
         ok: false,
         stage: 'source-validation',
@@ -725,6 +856,7 @@ async function main() {
         additionalCandidatesNotInspected: Math.max(0, found.length - 11),
         additionalLegacyBackupsNotInspected: legacyBackups.additionalNotInspected,
         offsiteBackups,
+        liveApp,
         error: 'the active database candidate has no products table; refusing an unverified snapshot',
         hint: 'Correct DATABASE_PATH or ALAYA_DATA_DIR so the application and pre-deploy backup resolve the same ALAYA catalogue database. Alternate deployment copies are diagnostic evidence only and are not substituted automatically.',
       });

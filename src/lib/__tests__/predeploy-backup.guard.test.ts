@@ -31,6 +31,11 @@ function run(cwd: string, home: string, extra: NodeJS.ProcessEnv = {}) {
   const env = { ...process.env, HOME: home };
   delete env.DATABASE_PATH;
   delete env.ALAYA_DATA_DIR;
+  delete env.ALAYA_PREDEPLOY_STRICT;
+  // Offline by default: a real deployment host consults the live app, but a
+  // unit test must never depend on the network. An unroutable endpoint keeps
+  // every pre-existing case deterministic (evidence unavailable => fail closed).
+  env.ALAYA_VERIFY_URL = 'http://127.0.0.1:1/api/version';
   for (const key of ['SUPABASE_URL', 'SUPABASE_SERVICE_KEY', 'SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_SECRET_KEY', 'SUPABASE_API_KEY', 'BACKUP_BUCKET']) {
     delete env[key];
   }
@@ -476,6 +481,119 @@ describe('predeploy backup', () => {
     const out = run(nodejs, home);
     expect(out.status).toBe(1);
     expect(out.stdout).toMatch(/previous Hostinger deployments exist but no database was found/);
+  });
+
+  /**
+   * The Hostinger build container cannot see the catalogue at all (hPanel
+   * injects DATABASE_PATH at run time only), so the account-home candidate is a
+   * healthy SQLite file with no `products` table. The build must not publish on
+   * the strength of that file alone — but it also must not be blocked forever by
+   * a path it cannot read, when the live deployment proves the real catalogue is
+   * external, healthy and covered by a verified off-site backup.
+   */
+  function strayPersistentRoot(home: string) {
+    const dir = path.join(home, 'alaya-data');
+    fs.mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, 'alaya.db');
+    const db = new Database(file);
+    db.exec('CREATE TABLE media (id TEXT PRIMARY KEY, name TEXT)');
+    db.prepare('INSERT INTO media VALUES (?,?)').run('m1', 'unrelated.sqlite');
+    db.close();
+    return { dir, file };
+  }
+
+  // Mirrors GET /api/version: product count is top-level; database
+  // location and recovery details are a separate object.
+  const liveBody = (overrides: any = {}) => ({
+    sha: '3dfca7a7b78a7c38caa41c9747632fe20ddcf1b2',
+    builtAt: '2026-11-28T09:18:06.887Z',
+    products: 1,
+    database: { external: true, recovery: 'ok' },
+    backup: { verification: { verified: true, at: '2026-11-27T18:42:02.370Z', backup: 'db/x/manifest.json' } },
+    ...overrides,
+  });
+
+  function runWithLiveApp(root: string, nodejs: string, home: string, body: any, extra: NodeJS.ProcessEnv = {}) {
+    const preloader = path.join(root, `mock-live-version-${Math.random().toString(16).slice(2)}.cjs`);
+    fs.writeFileSync(
+      preloader,
+      `global.fetch = async (input, init = {}) => {
+         const url = String(input);
+         if (url.includes('/api/version')) {
+           return new Response(${JSON.stringify(JSON.stringify(body))}, { status: 200, headers: { 'Content-Type': 'application/json' } });
+         }
+         return new Response('not found', { status: 404 });
+       };`,
+    );
+    const nodeOptions = [process.env.NODE_OPTIONS, `--require=${preloader}`].filter(Boolean).join(' ');
+    return run(nodejs, home, { NODE_OPTIONS: nodeOptions, ...extra });
+  }
+
+  it('proceeds when the build cannot see the catalogue but the live app proves an external, verified one', () => {
+    const { root, nodejs, home } = site(false);
+    const stray = strayPersistentRoot(home);
+    const strayBefore = fs.readFileSync(stray.file);
+
+    const out = runWithLiveApp(root, nodejs, home, liveBody());
+    expect(out.status).toBe(0);
+    const line = JSON.parse(out.stdout.split('[predeploy-backup] ')[1]);
+    expect(line.ok).toBe(true);
+    expect(line.mode).toBe('external-database-served-by-live-deployment');
+    expect(line.snapshot).toBe('none');
+    expect(line.sourceHasProductsTable).toBe(false);
+    expect(line.liveApp).toMatchObject({
+      consulted: true,
+      reachable: true,
+      accepted: true,
+      database: { external: true, recovery: 'ok', products: 1 },
+      backupVerification: { verified: true },
+    });
+    // Nothing was copied, nothing was substituted, nothing was touched: the
+    // snapshot directory may exist (created before the source is read) but it
+    // must stay empty.
+    expect(fs.readdirSync(path.join(home, 'alaya-data', 'predeploy'))).toEqual([]);
+    expect(fs.readFileSync(stray.file).equals(strayBefore)).toBe(true);
+  });
+
+  it('still fails closed when the live deployment has no verified off-site backup', () => {
+    const { root, nodejs, home } = site(false);
+    strayPersistentRoot(home);
+
+    const out = runWithLiveApp(root, nodejs, home, liveBody({
+      backup: { verification: { verified: false, at: null, backup: null } },
+    }));
+    expect(out.status).toBe(1);
+    const line = JSON.parse(out.stdout.split('[predeploy-backup] ')[1]);
+    expect(line.ok).toBe(false);
+    expect(line.stage).toBe('source-validation');
+    expect(line.liveApp.reason).toBe('offsite-backup-not-verified');
+  });
+
+  it('fails closed when the live deployment reports an in-deploy or empty catalogue', () => {
+    const { root, nodejs, home } = site(false);
+    strayPersistentRoot(home);
+
+    const internal = runWithLiveApp(root, nodejs, home, liveBody({
+      database: { external: false, recovery: 'in-place', counts: { products: 1 } },
+    }));
+    expect(internal.status).toBe(1);
+    expect(JSON.parse(internal.stdout.split('[predeploy-backup] ')[1]).liveApp.reason).toBe('live-database-is-not-external');
+
+    const empty = runWithLiveApp(root, nodejs, home, liveBody({
+      database: { external: true, recovery: 'ok', counts: { products: 0 } },
+    }));
+    expect(empty.status).toBe(1);
+    expect(JSON.parse(empty.stdout.split('[predeploy-backup] ')[1]).liveApp.reason).toBe('live-catalogue-has-no-products');
+  });
+
+  it('honours strict mode: live evidence is never consulted when ALAYA_PREDEPLOY_STRICT=1', () => {
+    const { root, nodejs, home } = site(false);
+    strayPersistentRoot(home);
+
+    const out = runWithLiveApp(root, nodejs, home, liveBody(), { ALAYA_PREDEPLOY_STRICT: '1' });
+    expect(out.status).toBe(1);
+    const line = JSON.parse(out.stdout.split('[predeploy-backup] ')[1]);
+    expect(line.liveApp).toMatchObject({ consulted: false, accepted: false, reason: 'strict-mode-requested' });
   });
 
   it('is a no-op on a machine that is not a Hostinger deployment', () => {
