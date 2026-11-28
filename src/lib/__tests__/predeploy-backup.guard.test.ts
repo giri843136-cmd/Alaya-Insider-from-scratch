@@ -31,6 +31,9 @@ function run(cwd: string, home: string, extra: NodeJS.ProcessEnv = {}) {
   const env = { ...process.env, HOME: home };
   delete env.DATABASE_PATH;
   delete env.ALAYA_DATA_DIR;
+  for (const key of ['SUPABASE_URL', 'SUPABASE_SERVICE_KEY', 'SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_SECRET_KEY', 'SUPABASE_API_KEY', 'BACKUP_BUCKET']) {
+    delete env[key];
+  }
   Object.assign(env, extra);
   return spawnSync(process.execPath, [SCRIPT], { cwd, env, encoding: 'utf8' });
 }
@@ -292,6 +295,119 @@ describe('predeploy backup', () => {
     expect(fs.existsSync(path.join(persistent, 'alaya.db'))).toBe(true);
     expect(fs.readdirSync(path.join(persistent, 'predeploy'))).toEqual([]);
     const leftovers = fs.readdirSync(os.tmpdir()).filter((name) => name.startsWith('alaya-backup-diagnostic-'));
+    expect(leftovers).toEqual([]);
+  });
+
+  it('verifies a configured private Supabase backup without changing the active database or remote objects', () => {
+    const { nodejs, home, root } = site(false);
+
+    // The active account-home file is an unrelated SQLite database.
+    const persistent = path.join(home, 'alaya-data');
+    fs.mkdirSync(persistent, { recursive: true });
+    const invalid = new Database(path.join(persistent, 'alaya.db'));
+    invalid.exec('CREATE TABLE unrelated_settings (key TEXT PRIMARY KEY, value TEXT)');
+    invalid.close();
+
+    // Build a real, integrity-checked catalogue image and the same manifest
+    // shape written by src/lib/offsite-backup.ts.
+    const source = path.join(root, 'offsite-catalogue.db');
+    const catalogue = new Database(source);
+    catalogue.exec(
+      'CREATE TABLE products (id TEXT PRIMARY KEY, slug TEXT);' +
+      'CREATE TABLE categories (id TEXT);' +
+      'CREATE TABLE brands (id TEXT);'
+    );
+    catalogue.prepare('INSERT INTO products VALUES (?,?)').run(
+      'p1',
+      'kenhao-67w-3-port-car-charger-dual-usb-c-and-usb-a',
+    );
+    catalogue.close();
+
+    const gzipBytes = require('zlib').gzipSync(fs.readFileSync(source));
+    const folder = '2026-11-28T120000-a1b2c3d4';
+    const partName = `db/${folder}/catalogue.db.gz.part-01`;
+    const manifest = {
+      format: 1,
+      created_at: '2026-11-28T12:00:00.000Z',
+      products: 1,
+      counts: { products: 1, categories: 0, brands: 0 },
+      database_bytes: fs.statSync(source).size,
+      gzip_bytes: gzipBytes.length,
+      parts: [{
+        name: partName,
+        bytes: gzipBytes.length,
+        sha256: require('crypto').createHash('sha256').update(gzipBytes).digest('hex'),
+      }],
+    };
+    const fixtureManifest = path.join(root, 'supabase-manifest.json');
+    const fixturePart = path.join(root, 'supabase-part.gz');
+    fs.writeFileSync(fixtureManifest, JSON.stringify(manifest));
+    fs.writeFileSync(fixturePart, gzipBytes);
+    const fixturePartBefore = fs.readFileSync(fixturePart);
+
+    // Replace fetch only inside the spawned diagnostic process. No real
+    // Supabase endpoint or credential is contacted.
+    const preloader = path.join(root, 'mock-supabase-fetch.cjs');
+    fs.writeFileSync(preloader, `
+      const fs = require('fs');
+      global.fetch = async (input, init = {}) => {
+        const url = String(input);
+        const folder = '2026-11-28T120000-a1b2c3d4';
+        if (url.includes('/storage/v1/object/list/')) {
+          return new Response(JSON.stringify([{ name: folder }]), { status: 200 });
+        }
+        if (init.method === 'HEAD') return new Response(null, { status: 200 });
+        if (url.endsWith('/manifest.json')) {
+          return new Response(fs.readFileSync(process.env.ALAYA_TEST_SUPABASE_MANIFEST), {
+            status: 200, headers: { 'Content-Type': 'application/json' }
+          });
+        }
+        if (url.includes('catalogue.db.gz.part-01')) {
+          return new Response(fs.readFileSync(process.env.ALAYA_TEST_SUPABASE_PART), {
+            status: 200, headers: { 'Content-Type': 'application/gzip' }
+          });
+        }
+        return new Response('not found', { status: 404 });
+      };
+    `);
+
+    const nodeOptions = [process.env.NODE_OPTIONS, `--require=${preloader}`].filter(Boolean).join(' ');
+    const out = run(nodejs, home, {
+      SUPABASE_URL: 'https://test-project.supabase.co',
+      SUPABASE_SERVICE_KEY: 'sb_secret_test-only',
+      BACKUP_BUCKET: 'alaya-backups',
+      ALAYA_TEST_SUPABASE_MANIFEST: fixtureManifest,
+      ALAYA_TEST_SUPABASE_PART: fixturePart,
+      NODE_OPTIONS: nodeOptions,
+    });
+
+    expect(out.status).toBe(1);
+    const line = JSON.parse(out.stdout.split('[predeploy-backup] ')[1]);
+    expect(line.stage).toBe('source-validation');
+    expect(line.source).toBe('account-home');
+    expect(line.offsiteBackups).toMatchObject({
+      configured: true,
+      reachable: true,
+      verifiedCandidateFound: true,
+    });
+    expect(line.offsiteBackups.candidates).toContainEqual(expect.objectContaining({
+      source: 'supabase-storage',
+      backup: folder,
+      verified: true,
+      integrity: 'ok',
+      foreignKeys: 'ok',
+      productsTotal: 1,
+      liveProducts: 1,
+      tableCount: 3,
+      genuineProduct: true,
+      manifestCountsMatch: true,
+      manifestProductsMatch: true,
+    }));
+
+    // The active database, local fixture and simulated remote part are unchanged.
+    expect(fs.existsSync(path.join(persistent, 'alaya.db'))).toBe(true);
+    expect(fs.readFileSync(fixturePart)).toEqual(fixturePartBefore);
+    const leftovers = fs.readdirSync(os.tmpdir()).filter((name) => name.startsWith('alaya-supabase-diagnostic-'));
     expect(leftovers).toEqual([]);
   });
 
