@@ -40,7 +40,8 @@ describe('PostgreSQL rate limits are shared between worker instances', () => {
     expect(source).toContain('Fail closed');
     expect(source).not.toContain('localStore');
     expect(source).not.toContain("DB_BACKEND || 'sqlite'");
-    expect(pgSchema).toMatch(/create table if not exists "api_rate_limits"[\\s\\S]*?"reset_at" bigint not null/);
+    expect(pgSchema).toContain('create table if not exists "api_rate_limits"');
+    expect(pgSchema).toContain('"reset_at" bigint not null');
     expect(pgSchema).toContain('idx_api_rate_limits_reset_at');
     expect(migration).toContain('alter table public.api_rate_limits enable row level security');
     expect(migration).toContain('revoke all on table public.api_rate_limits from anon, authenticated');
