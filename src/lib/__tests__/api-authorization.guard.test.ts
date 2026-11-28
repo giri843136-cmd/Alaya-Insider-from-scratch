@@ -67,6 +67,15 @@ const PUBLIC_MUTATING: Record<string, string> = {
     'POST/PUT/PATCH/DELETE are `writeNotAllowed` 401 stubs with no handler logic and no DB access.',
 };
 
+/** Exact public mutating methods — a route-level exemption must not bless a new verb. */
+const PUBLIC_MUTATING_METHODS: Record<string, string[]> = {
+  '/api/auth/login': ['POST'],
+  '/api/clicks': ['POST'],
+  '/api/client-error': ['POST'],
+  '/api/mcp': ['POST'],
+  '/api/products': ['POST', 'PUT', 'PATCH', 'DELETE'],
+};
+
 type Route = { route: string; file: string; methods: string[] };
 
 function walk(dir: string, out: string[] = []): string[] {
@@ -179,7 +188,7 @@ describe('API authorization invariants', () => {
         .filter(({ method }) => {
           if (!(route.route in PUBLIC_ROUTES)) return true;
           if (['GET', 'HEAD', 'OPTIONS'].includes(method)) return false;
-          return !(route.route in PUBLIC_MUTATING);
+          return !PUBLIC_MUTATING_METHODS[route.route]?.includes(method);
         })
         .filter(({ block }) => !AUTH_CALL.test(block))
         .map(({ method }) => `${route.route} ${method}`);
@@ -210,11 +219,12 @@ describe('API authorization invariants', () => {
   });
 
   it('a public route cannot grow an unclassified mutating method', () => {
-    const offenders = ALL_ROUTES
-      .filter((route) => route.route in PUBLIC_ROUTES)
-      .filter((route) => route.methods.some((method) => ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)))
-      .filter((route) => !(route.route in PUBLIC_MUTATING))
-      .map((route) => `${route.route} (${route.methods.join(',')})`);
+    const offenders = ALL_ROUTES.flatMap((route) =>
+      route.methods
+        .filter((method) => ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method))
+        .filter((method) => !(PUBLIC_MUTATING_METHODS[route.route] ?? []).includes(method))
+        .map((method) => `${route.route} ${method}`),
+    );
 
     expect(offenders).toEqual([]);
   });
