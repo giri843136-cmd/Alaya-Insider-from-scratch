@@ -39,7 +39,7 @@ describe('per-request nonce Content Security Policy', () => {
     expect(nonce1).not.toBe(nonce2);
     expect(csp1).toContain("'strict-dynamic'");
     expect(csp1).toContain('https://www.googletagmanager.com');
-    expect(csp1).toContain('https://z-na.amazon-adsystem.com');
+    expect(csp1).toContain('https://*.amazon-adsystem.com');
     expect(csp1.split(';').find(part => part.trim().startsWith('script-src'))).not.toContain("'unsafe-inline'");
     expect(first.headers.get('cache-control')).toContain('private');
     expect(first.headers.get('cache-control')).toContain('must-revalidate');
