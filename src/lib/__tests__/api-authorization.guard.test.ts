@@ -67,6 +67,15 @@ const PUBLIC_MUTATING: Record<string, string> = {
     'POST/PUT/PATCH/DELETE are `writeNotAllowed` 401 stubs with no handler logic and no DB access.',
 };
 
+/** Exact public mutating methods — a route-level exemption must not bless a new verb. */
+const PUBLIC_MUTATING_METHODS: Record<string, string[]> = {
+  '/api/auth/login': ['POST'],
+  '/api/clicks': ['POST'],
+  '/api/client-error': ['POST'],
+  '/api/mcp': ['POST'],
+  '/api/products': ['POST', 'PUT', 'PATCH', 'DELETE'],
+};
+
 type Route = { route: string; file: string; methods: string[] };
 
 function walk(dir: string, out: string[] = []): string[] {
@@ -134,6 +143,26 @@ function isGuarded(route: Route): boolean {
   return handlersOf(route.file).some((handler) => AUTH_CALL.test(fs.readFileSync(handler, 'utf8')));
 }
 
+/**
+ * Return only the implementation block for one exported HTTP method. We
+ * intentionally stop at the next exported method rather than treating a
+ * neighbouring method's auth call as protection for this one.
+ */
+function handlerMethodBlocks(source: string): { method: string; block: string }[] {
+  const declaration = /\\bexport\\s+(?:(?:async\\s+)?function\\s+|const\\s+)(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\\b/g;
+  const matches = [...source.matchAll(declaration)];
+  return matches.map((match, index) => ({
+    method: match[1],
+    block: source.slice(match.index!, matches[index + 1]?.index ?? source.length),
+  }));
+}
+
+function routeMethodBlocks(route: Route): { method: string; block: string }[] {
+  return handlersOf(route.file).flatMap((handler) =>
+    handlerMethodBlocks(fs.readFileSync(handler, 'utf8')),
+  );
+}
+
 describe('API authorization invariants', () => {
   it('finds the whole API surface, so an empty walk cannot pass silently', () => {
     expect(ALL_ROUTES.length).toBeGreaterThanOrEqual(90);
@@ -150,6 +179,24 @@ describe('API authorization invariants', () => {
     // a written justification. Gate the handler, or add it to PUBLIC_ROUTES
     // with the reason it is safe.
     expect(unguarded).toEqual([]);
+  });
+
+  it('each non-public HTTP method has its own authorization call', () => {
+    const missing = ALL_ROUTES.flatMap((route) => {
+      const blocks = routeMethodBlocks(route);
+      return blocks
+        .filter(({ method }) => {
+          if (!(route.route in PUBLIC_ROUTES)) return true;
+          if (['GET', 'HEAD', 'OPTIONS'].includes(method)) return false;
+          return !PUBLIC_MUTATING_METHODS[route.route]?.includes(method);
+        })
+        .filter(({ block }) => !AUTH_CALL.test(block))
+        .map(({ method }) => `${route.route} ${method}`);
+    });
+
+    // Route-level protection is not enough: GET having a user check must not
+    // make an unguarded POST/DELETE in the same file appear protected.
+    expect(missing).toEqual([]);
   });
 
   it('admin and cron namespaces are never public', () => {
@@ -174,9 +221,12 @@ describe('API authorization invariants', () => {
   it('a public route cannot grow an unclassified mutating method', () => {
     const offenders = ALL_ROUTES
       .filter((route) => route.route in PUBLIC_ROUTES)
-      .filter((route) => route.methods.some((method) => ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)))
-      .filter((route) => !(route.route in PUBLIC_MUTATING))
-      .map((route) => `${route.route} (${route.methods.join(',')})`);
+      .flatMap((route) =>
+        route.methods
+          .filter((method) => ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method))
+          .filter((method) => !(PUBLIC_MUTATING_METHODS[route.route] ?? []).includes(method))
+          .map((method) => `${route.route} ${method}`),
+      );
 
     expect(offenders).toEqual([]);
   });
