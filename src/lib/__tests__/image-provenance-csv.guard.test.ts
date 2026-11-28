@@ -171,8 +171,8 @@ describe('image provenance CSV (TASK 9)', () => {
     const route = fs.readFileSync(path.join(process.cwd(), 'src/app/api/admin/image-provenance/route.ts'), 'utf8');
     expect(route).toContain('getAuthUser');
     expect(route).toContain('!user.permissions.all');
-    // The gate runs before any row is built.
-    expect(route.indexOf('getAuthUser')).toBeLessThan(route.indexOf('buildProvenanceCsv'));
+    // The actual authentication call, not merely its import, must run before data is read.
+    expect(route.indexOf('await getAuthUser()')).toBeLessThan(route.indexOf('const result = buildProvenanceCsv()'));
     expect(route).toContain('401');
     expect(route).toContain('Content-Disposition');
     expect(route).toContain('no-store');
