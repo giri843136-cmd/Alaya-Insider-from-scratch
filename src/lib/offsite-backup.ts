@@ -510,7 +510,7 @@ export async function ensureBackupVerifiedBeforeSchedule(opts: {
   const previousCountUnknown = Number.isFinite(activeCount) &&
     Number(activeCount) > 0 &&
     !Number.isFinite(previousCount);
-  if (catalogueChanged || previousCountUnknown) {
+  if (catalogueChanged) {
     await opts.createBackup();
     return true;
   }
@@ -525,8 +525,14 @@ export async function ensureBackupVerifiedBeforeSchedule(opts: {
   if (coversLatestUpload) return false;
 
   // No product-count change is known. Re-verify the newest archive, but do not
-  // upload the same failed snapshot on every process restart.
-  await opts.verifyLatestBackup();
+  // upload the same failed snapshot on every process restart. A missing legacy
+  // count triggers one replacement only when the existing archive fails its test.
+  const report = await opts.verifyLatestBackup();
+  if (report.ok || report.skipped) return false;
+  if (previousCountUnknown) {
+    await opts.createBackup();
+    return true;
+  }
   return false;
 }
 
