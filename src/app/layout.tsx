@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Script from "next/script";
+import { headers } from "next/headers";
 import localFont from "next/font/local";
 import "./globals.css";
 import { getOneLinkSrcs } from '@/lib/onelink-server';
@@ -45,11 +46,12 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const nonce = (await headers()).get('x-nonce') || undefined;
   // Amazon OneLink — rewrites Amazon product anchors for visitors in the 9
   // secondary markets to their local store (with the -20 tag). Read per
   // request (not module scope) so an admin save applies immediately.
@@ -74,6 +76,7 @@ export default function RootLayout({
             `safeJsonLd` escapes `<`, `>` and `&` so no description can break
             out of the script element. */}
         <script
+          nonce={nonce}
           type="application/ld+json"
           dangerouslySetInnerHTML={{
             __html: safeJsonLd(
@@ -89,10 +92,10 @@ export default function RootLayout({
             script was emitted to every visitor with no consent step at all.
             With no analytics ID configured this renders nothing, so the
             storefront markup is unchanged. */}
-        {GA_ID && <ConsentAnalytics gaId={GA_ID} />}
+        {GA_ID && <ConsentAnalytics gaId={GA_ID} nonce={nonce} />}
         {/* Amazon OneLink — validated external script(s) injected once */}
         {ONELINK_SRCS.map(src => (
-          <Script key={src} src={src} strategy="afterInteractive" />
+          <Script key={src} src={src} nonce={nonce} strategy="afterInteractive" />
         ))}
         {/* WebMCP (2026-11-26): registers read-only catalogue tools with
             navigator.modelContext so an in-browser agent can search the
