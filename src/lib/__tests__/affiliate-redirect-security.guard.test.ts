@@ -20,7 +20,7 @@ describe('affiliate redirect security', () => {
     '/relative/path',
     'https://trusted.example@evil.example/path',
     'https://user:password@retailer.example/path',
-    'https://retailer.example\\\n.evil.example/path',
+    String.raw`https://retailer.example\\.evil.example/path`,
     '',
     null,
     42,
