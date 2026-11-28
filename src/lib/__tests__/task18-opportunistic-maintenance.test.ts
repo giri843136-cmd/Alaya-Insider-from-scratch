@@ -216,6 +216,7 @@ describe('TASK 18 unit 4: the snapshot twin — marker-gated persistent-root fal
 
       // This fixture must exercise the daily path, not inherit a marker from
       // another test run in the same hermetic database.
+      require('@/lib/click-integrity').ensureMaintenanceSchema(db());
       db().prepare("DELETE FROM click_maintenance WHERE key = 'snapshot_daily'").run();
       const mod = require('@/lib/snapshot-opp');
       const out = await mod.maybeRunSnapshot({
@@ -229,7 +230,7 @@ describe('TASK 18 unit 4: the snapshot twin — marker-gated persistent-root fal
       expect(out.result?.integrity).toBe('ok');
       const files = fs.readdirSync(path.join(persist, 'snapshots')).filter((name: string) => name.endsWith('.db'));
       expect(files).toHaveLength(1);
-      expect(files[0]).toMatch(/^alaya-\\d{8}T\\d{6}Z\\.db$/);
+      expect(files[0]).toMatch(/^alaya-\d{8}T\d{6}Z\.db$/);
 
       const copy = new Database(path.join(persist, 'snapshots', files[0]), { readonly: true });
       expect(copy.pragma('integrity_check', { simple: true })).toBe('ok');
