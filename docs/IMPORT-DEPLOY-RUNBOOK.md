@@ -8,6 +8,54 @@ Owner report these fixes answer: *"its not importing"* / *"still i cant able to
 import products"*, on an Admin → Products → Import page that rendered normally
 and answered with a red error toast.
 
+## Product CSV template — complete editor field coverage
+
+The downloadable sample is generated from the same `IMPORT_COLUMNS` contract
+used by the parser. It includes the editable product fields, not a separate
+reduced example:
+
+- **Identity and placement:** name, slug, brand, category, subcategory, SKU.
+- **Internal catalogue values:** current price (internal only; not rendered
+  publicly), previous price, currency, rating and review count.
+- **Merchandising:** Featured, Trending, Editor's Pick and product status.
+- **Editorial:** short description, Why We Recommend, Best For, benefits,
+  specifications, pros, cons, buying advice and Full Description (HTML).
+- **Review basis:** test period, reviewer name, reviewer date, test method and
+  verdict.
+- **Shopping links:** Global and India active/link/network/tracking ID/CTA
+  label, plus the US Amazon.com affiliate URL. The US ASIN is extracted from
+  its Amazon.com product URL automatically. Global and India Amazon URLs also
+  populate the matching ASIN identity when recognizable.
+- **SEO and media:** SEO title, meta description, canonical URL, focus keyword,
+  primary image, image source, gallery images, thumbnail and image alt text.
+
+**Cell formats:** use `|` between pros, cons, tags and gallery image paths;
+use `;` (or newlines inside a quoted CSV cell) between benefits; use
+`Label: Value|Label 2: Value` for specifications. A Full Description cell may
+contain HTML and line breaks when the spreadsheet exports it as a quoted CSV
+cell. Commas and quotation marks inside cells must be CSV-escaped by Excel or
+Google Sheets.
+
+**Image and link rules:** product image paths must be local to the site (for
+example `/images/products/example/main.webp`), not copied from a product
+listing. Record image source as `owner-photographed`, `owner-generated` or
+`supplier-permissioned`. Global and India affiliate links must be absolute
+HTTP(S) URLs; the US Shopping field accepts Amazon.com links only. The
+`current_price` value remains internal and is not rendered publicly.
+
+**Existing product updates:** an ASIN match updates the existing product.
+Columns absent from a CSV leave their stored values unchanged; a column
+present with an empty cell explicitly clears that field. A supplied slug may be
+custom, but it must be lowercase letters/numbers separated by single hyphens
+and unique; it updates the product URL only when the slug cell is nonblank.
+An omitted or blank slug preserves the existing URL. Existing `asin`,
+`india_asin` and `us_asin` columns remain supported. Older ASIN-only files
+still derive Amazon destinations; files containing the dedicated Global,
+India or US URL columns only change the destinations explicitly supplied.
+New non-Amazon affiliate URLs can be imported without an ASIN. New rows default
+to `draft`; the status column also accepts `in_review`, `ready`,
+`published`, `archived`, `out_of_stock` and `expired`.
+
 ---
 
 ## 1. Deploy, then restart the app

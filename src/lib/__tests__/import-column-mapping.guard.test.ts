@@ -170,9 +170,9 @@ describe('UNIT E: pre-parse column check + explicit mappings', () => {
   });
 
   it('5. no ASIN column at all: still parsed — ASIN absence is a ROW-LEVEL rule (title fallback exists), not a file-level one', async () => {
-    // INCIDENT UNIT 2 ruling: a file with no ASIN column parses; rows without
-    // an ASIN hit the per-row "needs india_asin and/or us_asin" error (or the
-    // title-fallback refusals). The file-level check guards name/category —
+    // INCIDENT UNIT 2 ruling: a file with no ASIN column parses; rows with
+    // neither an ASIN nor an affiliate destination receive a named row error
+    // (or a title-fallback refusal). The file-level check guards name/category —
     // the columns whose absence makes EVERY row useless.
     const { status, body } = await call(NO_ASIN_FILE, { preview: true });
     expect(status).toBe(200);
