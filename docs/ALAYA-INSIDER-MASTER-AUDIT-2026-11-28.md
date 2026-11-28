@@ -20,6 +20,7 @@
 - A GitHub Actions CI workflow definition for lint, Jest, TypeScript and production build. The repository currently records failed workflow runs with zero jobs exposed, so it has not yet executed these checks and is not counted as a pass.
 - Regression tests for shared limiter behaviour, cookie-authenticated cross-origin writes, cron-secret handling, CSP directives, account security, admin PII access, media persistence, upload validation, HTML sanitization and search server rendering.
 - The `/search` page now obtains the initial result set from the same server API handler and includes those results in its first HTML render; the client avoids a duplicate first request and continues to fetch on retry or a new query.
+- Uploaded SVG support now uses a static element-and-attribute allowlist (geometry and definitions only), no namespace aliases, scripting, CSS, animation, embedded document or external href. Permitted SVGs are served with a sandbox CSP.
 - The product page now uses `safeJsonLd` rather than plain `JSON.stringify` for product data inside the JSON-LD script element.
 - Contact submissions, subscriber lists/exports, media management, system health and backup operations now require `permissions.all`; newsletter pagination is capped at 200. CSV exports quote cells, neutralise spreadsheet formula prefixes and are marked `no-store`.
 - The initial-admin seed password, admin-created passwords and self-service password changes require at least 12 characters and no more than 72 UTF-8 bytes (bcrypt's input limit).
@@ -35,7 +36,8 @@
 ## Required verification — not claimed complete by this source change
 
 1. Confirm Hostinger serves this exact commit and all Node workers share the same external database file.
-2. Run the full authenticated/unauthenticated API matrix, including role and permission escalation attempts.
+2. The GitHub Actions workflow runs currently conclude as failure while creating zero jobs/check-runs. Enable/repair the repository runner before treating lint, test, typecheck or build as verified.
+3. Run the full authenticated/unauthenticated API matrix, including role and permission escalation attempts.
 3. Verify Hostinger overwrites `X-Forwarded-For` at the trusted edge. Without that, per-IP limits fall back to the untrusted bucket.
 4. Perform end-to-end upload tests on Hostinger for signatures, extension/MIME mismatch, SVG safe/unsafe cases, directory persistence and redeploy retention.
 5. Perform controlled XSS, SQL injection, CSRF, SSRF, path traversal and request-smuggling tests in a non-production environment.
