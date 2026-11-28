@@ -351,6 +351,59 @@ describe('pre-deployment safety review', () => {
     adopted.close();
   });
 
+  it('13 · an existing unrelated SQLite file is preserved and blocks fresh catalogue initialization', () => {
+    const root = mk();
+    const h = hbuilds(root);
+    const persistent = path.join(root, 'persist');
+    fs.mkdirSync(persistent, { recursive: true });
+    const target = path.join(persistent, 'alaya.db');
+    const unrelated = makeDb(target, GENUINE, { products: 0 });
+    unrelated.exec('DROP TABLE products');
+    unrelated.exec('CREATE TABLE unrelated_settings (key TEXT PRIMARY KEY, value TEXT)');
+    unrelated.prepare('INSERT INTO unrelated_settings VALUES (?, ?)').run('keep', 'original');
+    unrelated.close();
+
+    // A plausible previous catalogue exists in Hostinger history, but an
+    // existing persistent target is not silently replaced by that candidate.
+    const previous = path.join(h.nodejs, 'data', 'alaya.db');
+    const old = makeDb(previous, GENUINE, { products: 3 });
+    old.close();
+    const beforeTarget = fs.readFileSync(target);
+    const beforePrevious = fs.readFileSync(previous);
+    process.env.ALAYA_DATA_DIR = persistent;
+
+    const { resolveDbLocation } = loadDbPath();
+    const loc = resolveDbLocation(h.nodejs);
+
+    expect(loc.recovery).toBe('failed');
+    expect(loc.reason).toMatch(/required products table is missing/);
+    expect(loc.reason).toMatch(/preserving the original file/);
+    expect(loc.attempts?.[0]).toMatchObject({ file: 'alaya.db', error: 'required products table is missing' });
+    expect(fs.readFileSync(target)).toEqual(beforeTarget);
+    expect(fs.readFileSync(previous)).toEqual(beforePrevious);
+    expect(fs.readdirSync(persistent)).toEqual(['alaya.db']);
+  });
+
+  it('14 · a corrupt existing persistent SQLite file blocks initialization and remains byte-for-byte intact', () => {
+    const root = mk();
+    const h = hbuilds(root);
+    const persistent = path.join(root, 'persist');
+    fs.mkdirSync(persistent, { recursive: true });
+    const target = path.join(persistent, 'alaya.db');
+    const original = Buffer.from('not a SQLite database');
+    fs.writeFileSync(target, original);
+    process.env.ALAYA_DATA_DIR = persistent;
+
+    const { resolveDbLocation } = loadDbPath();
+    const loc = resolveDbLocation(h.nodejs);
+
+    expect(loc.recovery).toBe('failed');
+    expect(loc.reason).toMatch(/could not be verified/);
+    expect(loc.reason).toMatch(/preserving the original file/);
+    expect(fs.readFileSync(target)).toEqual(original);
+    expect(fs.readdirSync(persistent)).toEqual(['alaya.db']);
+  });
+
   it('12 · a database in an unexpected location under hbuilds is still found', () => {
     const root = mk();
     const h = hbuilds(root);
