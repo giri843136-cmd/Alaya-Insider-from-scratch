@@ -177,7 +177,7 @@ export interface ImportRow {
   subcategory: string;
   brand: string;
   sku: string;
-  /** Operator-supplied slug — REFUSED unless it matches the name's slugify. */
+  /** Optional custom slug — validated as URL-safe and checked for uniqueness on apply. */
   slug: string;
   short_description: string;
   why_we_recommend: string;
@@ -619,12 +619,12 @@ export function parseImportCsv(text: string): ImportResult {
       errors.push('needs at least one ASIN or affiliate URL (Global, India, or US)');
     }
 
-    // INCIDENT UNIT 2: an operator-supplied slug must MATCH the name's
-    // slugify — a mismatched slug mints two URLs for one product.
+    // Match ProductEditor: custom slugs are allowed, but they must be a
+    // lowercase URL-safe path segment. The apply step checks catalogue
+    // uniqueness; blank slugs derive from the product name on create.
     const slugCell = safeCol(cells, 'slug');
-    const slugifiedName = slugify(name, { lower: true, strict: true });
-    if (slugCell && slugCell !== slugifiedName) {
-      errors.push(`slug "${slugCell}" does not match the name's slug "${slugifiedName}" — leave the cell empty (the slug follows the name)`);
+    if (slugCell && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slugCell)) {
+      errors.push('slug must use lowercase letters, numbers and single hyphens only');
     }
 
     const statusCell = safeCol(cells, 'status');
