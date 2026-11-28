@@ -244,6 +244,23 @@ describe('off-site backup', () => {
     expect(attempted).toBe(true);
   });
 
+  it('creates one replacement when legacy backup metadata has no product count and verification fails', async () => {
+    const verifyLatestBackup = jest.fn().mockResolvedValue({ ok: false, reason: 'restore verification failed' });
+    const createBackup = jest.fn().mockResolvedValue({ ok: true });
+    const { ensureBackupVerifiedBeforeSchedule } = await import('@/lib/offsite-backup');
+
+    const attempted = await ensureBackupVerifiedBeforeSchedule({
+      verificationStatus: () => ({ verified: false }),
+      currentProducts: 1,
+      verifyLatestBackup,
+      createBackup,
+    });
+
+    expect(verifyLatestBackup).toHaveBeenCalledTimes(1);
+    expect(createBackup).toHaveBeenCalledTimes(1);
+    expect(attempted).toBe(true);
+  });
+
   it('does not repeat a successful verification or race a skipped concurrent verification', async () => {
     const verifyLatestBackup = jest.fn().mockResolvedValue({ ok: false, skipped: true });
     const createBackup = jest.fn().mockResolvedValue({ ok: true });
