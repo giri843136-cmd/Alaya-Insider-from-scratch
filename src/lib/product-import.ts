@@ -78,9 +78,8 @@ export function normalizeTitleKey(name: string): string {
 }
 
 /**
- * The ONE slugify used for identity decisions (the `slug` column check in
- * the parser and the import's slug derivation) — the importer may never
- * diverge from the site's own slug rules.
+ * The ONE slugify used when a CSV omits its slug. A supplied custom slug is
+ * validated against the same URL-safe character rule as ProductEditor.
  */
 export function slugifyName(name: string): string {
   return slugify(name || '', { lower: true, strict: true });
