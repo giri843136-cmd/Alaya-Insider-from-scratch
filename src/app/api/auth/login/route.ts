@@ -72,7 +72,20 @@ export async function POST(req: NextRequest) {
         // Password correct but need 2FA code
         return NextResponse.json({ requires2FA: true, message: 'Enter your 2FA code' }, { status: 200 });
       }
-      // Verify TOTP code
+
+      // Password and OTP are separate factors. A valid password must not allow
+      // unlimited online guessing of the six-digit authenticator code.
+      const otpLimit = rateLimit(`login-2fa:${accountKey}:${ip}`, 5, 10 * 60_000);
+      if (!otpLimit.allowed) {
+        return NextResponse.json(
+          { error: 'Too many 2FA attempts. Please wait before trying again.' },
+          { status: 429, headers: { 'Retry-After': '600' } },
+        );
+      }
+      if (typeof twoFactorCode !== 'string' || !/^\d{6}$/.test(twoFactorCode.trim())) {
+        return NextResponse.json({ error: 'Invalid 2FA code' }, { status: 401 });
+      }
+
       const OTPAuth = await import('otpauth');
       const totp = new OTPAuth.TOTP({
         issuer: 'Alaya Insider',
@@ -82,7 +95,7 @@ export async function POST(req: NextRequest) {
         period: 30,
         secret: OTPAuth.Secret.fromBase32(user.two_factor_secret),
       });
-      const delta = totp.validate({ token: twoFactorCode, window: 2 });
+      const delta = totp.validate({ token: twoFactorCode.trim(), window: 1 });
       if (delta === null) {
         return NextResponse.json({ error: 'Invalid 2FA code' }, { status: 401 });
       }
