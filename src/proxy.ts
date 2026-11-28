@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import jwt from 'jsonwebtoken';
+import { randomBytes } from 'node:crypto';
 import { getAuthSecret, assertUsableSessionSecret } from '@/lib/auth-secret';
 import getDb from '@/lib/db';
 import { readAppRev } from '@/lib/build-marker';
@@ -18,9 +19,8 @@ import { isMarkdownNegotiable } from '@/lib/markdown-negotiation';
  * This replaces the old client-side-only "Loading… shell → login form"
  * behaviour, which served 200 + the admin HTML to anyone.
  *
- * The Node.js runtime (`runtime: 'nodejs'` in the config below — stable in
- * Next 15.5+/16, no experimental flag needed) is required for jwt
- * verification, since jsonwebtoken is not edge-compatible.
+ * Next.js 16 Proxy runs in the Node.js runtime, which is required for JWT
+ * verification because jsonwebtoken is not Edge-compatible.
  * Read-only here: no DB access, no cookie mutation.
  *
  * FIX A (TASK 2): no insecure secret fallback. getAuthSecret() throws at
@@ -122,7 +122,19 @@ function hasSameOriginForCookieMutation(request: NextRequest): boolean {
   return request.headers.get('sec-fetch-site') === 'same-origin';
 }
 
-function gateway(request: NextRequest) {
+function continueRequest(forwardedHeaders?: Headers) {
+  return forwardedHeaders
+    ? NextResponse.next({ request: { headers: forwardedHeaders } })
+    : NextResponse.next();
+}
+
+function rewriteRequest(url: URL, forwardedHeaders?: Headers) {
+  return forwardedHeaders
+    ? NextResponse.rewrite(url, { request: { headers: forwardedHeaders } })
+    : NextResponse.rewrite(url);
+}
+
+function gateway(request: NextRequest, forwardedHeaders?: Headers) {
   let { pathname } = request.nextUrl;
 
   // ── Agent negotiation: `Accept: text/markdown` (2026-11-24) ─────────────
@@ -139,7 +151,7 @@ function gateway(request: NextRequest) {
     if (/\btext\/markdown\b/i.test(accept) && isMarkdownNegotiable(pathname)) {
       const url = request.nextUrl.clone();
       url.pathname = `/md${pathname.replace(/\/+$/, '')}`;
-      const res = NextResponse.rewrite(url);
+      const res = rewriteRequest(url, forwardedHeaders);
       res.headers.set('Vary', 'Accept');
       res.headers.set('X-Robots-Tag', 'noindex, follow');
       return res;
@@ -188,7 +200,7 @@ function gateway(request: NextRequest) {
       // tracking params may colour the tombstone response). Slash already
       // normalized above; case folded here.
       const canonical = pathname.toLowerCase();
-      const res = NextResponse.rewrite(new URL(`${canonical}/gone`, request.nextUrl));
+      const res = rewriteRequest(new URL(`${canonical}/gone`, request.nextUrl), forwardedHeaders);
       res.headers.set('X-Robots-Tag', 'noindex, nofollow');
       res.headers.set('Cache-Control', 'no-store');
       return res;
@@ -215,14 +227,14 @@ function gateway(request: NextRequest) {
       }
       // Authenticated admin page: never cache, so one user's HTML can never
       // be served to another from the CDN.
-      const res = NextResponse.next();
+      const res = continueRequest(forwardedHeaders);
       res.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate');
       res.headers.set('Pragma', 'no-cache');
       res.headers.set('Surrogate-Control', 'no-store');
       return res;
     }
     // /admin/login: the login page itself must stay public and uncacheable.
-    const res = NextResponse.next();
+    const res = continueRequest(forwardedHeaders);
     res.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate');
     res.headers.set('Pragma', 'no-cache');
     return res;
@@ -238,7 +250,7 @@ function gateway(request: NextRequest) {
         { status: 401, headers: { 'Cache-Control': 'no-store' } },
       );
     }
-    const res = NextResponse.next();
+    const res = continueRequest(forwardedHeaders);
     res.headers.set('Cache-Control', 'no-store');
     return res;
   }
@@ -248,7 +260,7 @@ function gateway(request: NextRequest) {
   // one user's error/empty state to another. Explicit no-store keeps the
   // pre-TASK-11 guarantee for APIs while public HTML becomes cacheable below.
   if (pathname === '/api' || pathname.startsWith('/api/')) {
-    const res = NextResponse.next();
+    const res = continueRequest(forwardedHeaders);
     res.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate');
     res.headers.set('Pragma', 'no-cache');
     return res;
@@ -259,7 +271,7 @@ function gateway(request: NextRequest) {
   // shared cache — defence in depth even though public pages are identical
   // for anonymous and logged-in visitors.
   if (request.cookies.get('auth_token')?.value) {
-    const res = NextResponse.next();
+    const res = continueRequest(forwardedHeaders);
     res.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate');
     res.headers.set('Pragma', 'no-cache');
     return res;
@@ -273,7 +285,7 @@ function gateway(request: NextRequest) {
   // own intent lost to the middleware. A Gone is permanent by design here, so
   // a day of stale-while-revalidate is exactly what must not happen.
   if (/^\/product\/[^/]+\/gone\/?$/.test(pathname)) {
-    const res = NextResponse.next();
+    const res = continueRequest(forwardedHeaders);
     res.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate');
     res.headers.set('Pragma', 'no-cache');
     res.headers.set('Surrogate-Control', 'no-store');
@@ -284,7 +296,7 @@ function gateway(request: NextRequest) {
   // Deliberately NO `Vary` on cookies (must-not-vary-on-cookie): the cached
   // object is the anonymous render, identical for every visitor.
   const IMAGE_RE = /\.(png|jpe?g|webp|avif|gif|svg|ico|woff2?|ttf|otf)$/i;
-  const response = NextResponse.next();
+  const response = continueRequest(forwardedHeaders);
   if (IMAGE_RE.test(pathname)) {
     // Static-ish assets: long CDN life, short browser life.
     response.headers.set(
@@ -346,16 +358,80 @@ function gateway(request: NextRequest) {
  * readable source) emits NO header rather than a falsified one — the
  * absence is itself the "cannot date this runtime" signal.
  */
-export function middleware(request: NextRequest) {
-  const res = gateway(request);
+/**
+ * Generate one unpredictable nonce per HTML page request. Next.js 16 reads
+ * the CSP from the forwarded request headers and applies the nonce to its
+ * framework scripts. The response policy is also sent to the browser.
+ *
+ * Static assets, API responses and machine-readable documents do not need a
+ * script nonce, so they keep their existing fast paths.
+ */
+function needsPageCsp(request: NextRequest): boolean {
+  const method = String(request.method || 'GET').toUpperCase();
+  if (method !== 'GET' && method !== 'HEAD') return false;
+  const pathname = request.nextUrl.pathname;
+  if (pathname === '/api' || pathname.startsWith('/api/')) return false;
+  if (/^\/_next\//.test(pathname)) return false;
+  if (/\.(?:avif|css|gif|ico|jpe?g|js|json|map|png|svg|txt|webmanifest|webp|woff2?|xml)$/i.test(pathname)) return false;
+  if (/\btext\/markdown\b/i.test(request.headers?.get?.('accept') || '')) return false;
+  return true;
+}
+
+function contentSecurityPolicy(nonce: string): string {
+  const isDev = process.env.NODE_ENV === 'development';
+  const scriptSources = [
+    "'self'",
+    `'nonce-${nonce}'`,
+    "'strict-dynamic'",
+    'https://www.googletagmanager.com',
+    'https://www.google-analytics.com',
+    // The admin validator only accepts OneLink scripts from these Amazon-owned
+    // domains. Host sources are legacy-browser fallbacks; modern CSP3 browsers
+    // trust only nonce-bearing root scripts because of strict-dynamic.
+    'https://amazon-adsystem.com',
+    'https://*.amazon-adsystem.com',
+    'https://amazon.com',
+    'https://*.amazon.com',
+    'https://amazon.co.uk',
+    'https://*.amazon.co.uk',
+    ...(isDev ? ["'unsafe-eval'"] : []),
+  ];
+  return [
+    "default-src 'self'",
+    `script-src ${scriptSources.join(' ')}`,
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com",
+    "img-src 'self' data: blob: https:",
+    "connect-src 'self' https://www.google-analytics.com https://www.googletagmanager.com https://*.amazon-adsystem.com https://*.amazon.com https://*.amazon.co.uk https://alaya-insider-api-production.up.railway.app https://www.google.com https://region1.google-analytics.com",
+    "frame-ancestors 'self'",
+    "object-src 'none'",
+    "manifest-src 'self'",
+    "form-action 'self'",
+    "base-uri 'self'",
+  ].join('; ');
+}
+
+export function proxy(request: NextRequest) {
+  let res: NextResponse;
+  if (needsPageCsp(request)) {
+    // 192 bits from the Node CSPRNG; unique for every response and never stored.
+    const nonce = randomBytes(24).toString('base64');
+    const csp = contentSecurityPolicy(nonce);
+    const forwardedHeaders = new Headers(request.headers);
+    forwardedHeaders.set('x-nonce', nonce);
+    forwardedHeaders.set('Content-Security-Policy', csp);
+    res = gateway(request, forwardedHeaders);
+    res.headers.set('Content-Security-Policy', csp);
+  } else {
+    res = gateway(request);
+  }
+
   const rev = readAppRev();
   if (rev !== null) res.headers.set('x-app-rev', rev);
   return res;
 }
 
 export const config = {
-  // Node.js runtime — jsonwebtoken is not edge-compatible.
-  runtime: 'nodejs',
   matcher: [
     // Everything except Next.js internals and static assets.
     '/((?!_next/static|_next/image|favicon.ico).*)',

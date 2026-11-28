@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { getCspNonce } from '@/lib/csp-nonce';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
 
 import { canonicalMeta, ogMeta } from '@/lib/seo';
@@ -6,12 +7,14 @@ import { breadcrumbNode, getSiteIdentity, jsonLdGraph, safeJsonLd, webPageNode }
 
 export const metadata = { title: 'About — Alaya Insider', ...canonicalMeta('/about'), ...ogMeta({ path: '/about', title: 'About — Alaya Insider', description: 'What Alaya Insider is and how it earns.', allowSiteDefault: true }) };
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  const nonce = await getCspNonce();
   return (
     <div className="container-page py-6 sm:py-10">
       {/* 2026-11-24: AboutPage entity + trail, so an assistant reading this page
           can tell what it is without inferring it from prose. */}
       <script
+        nonce={nonce}
         type="application/ld+json"
         dangerouslySetInnerHTML={{
           __html: safeJsonLd(

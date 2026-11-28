@@ -266,8 +266,8 @@ describe('P3 invariant: no admin-reachable API route can emit a non-JSON body', 
     expect(out.trim()).toBe('');
   });
 
-  it('middleware keeps the cookie-less /api/admin/* 401 as a JSON object', () => {
-    const mw = readFileSync(join(process.cwd(), 'src', 'middleware.ts'), 'utf8');
+  it('proxy keeps the cookie-less /api/admin/* 401 as a JSON object', () => {
+    const mw = readFileSync(join(process.cwd(), 'src', 'proxy.ts'), 'utf8');
     expect(mw).toMatch(/pathname\.startsWith\('\/api\/admin\/'\)/);
     expect(mw).toMatch(/NextResponse\.json\(\s*\{\s*error:\s*'Unauthorized'\s*\},\s*\{\s*status:\s*401/);
   });

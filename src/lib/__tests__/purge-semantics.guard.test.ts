@@ -471,12 +471,12 @@ describe('7. THE PURGE ROUTE: admin-only, id-named, gated, reports', () => {
 describe('8. 410 AT THE ORIGINAL URL: middleware intercepts /product/<purged-slug>', () => {
   it('the middleware rewrites a purged slug to the tombstone with 410, noindex, no-store — never 302, never 404', async () => {
     holder.auth = null;
-    const middleware = require('@/middleware').middleware as (req: any) => Promise<any>;
+    const proxy = require('@/proxy').proxy as (req: any) => Promise<any>;
     const req = {
       nextUrl: new URL('http://localhost/product/purge-soft-row'),
       cookies: new Map(),
     } as any;
-    const res: any = await middleware(req);
+    const res: any = await proxy(req);
     // The intercept is a REWRITE, never a redirect — the 410 itself is
     // rendered by the /gone route at the ORIGINAL url.
     expect([301, 302, 307, 308]).not.toContain(res.status);
@@ -487,12 +487,12 @@ describe('8. 410 AT THE ORIGINAL URL: middleware intercepts /product/<purged-slu
 
   it('a URL with no row and no tombstone passes through untouched', async () => {
     holder.auth = null;
-    const middleware = require('@/middleware').middleware as (req: any) => Promise<any>;
+    const proxy = require('@/proxy').proxy as (req: any) => Promise<any>;
     const req = {
       nextUrl: new URL('http://localhost/product/never-existed-slug'),
       cookies: new Map(),
     } as any;
-    const res: any = await middleware(req);
+    const res: any = await proxy(req);
     expect(res.headers.get('x-middleware-rewrite')).toBeNull();
     expect(res.status).not.toBe(410);
   });

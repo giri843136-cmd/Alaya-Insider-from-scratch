@@ -64,8 +64,8 @@ describe('markdown negotiation — which paths', () => {
   });
 });
 
-describe('markdown negotiation — the middleware branch', () => {
-  const mw = read('src/middleware.ts');
+describe('markdown negotiation — the proxy branch', () => {
+  const mw = read('src/proxy.ts');
 
   test('rewrites to the md route only when the client asks for markdown', () => {
     expect(mw).toContain('text\\/markdown');
@@ -78,14 +78,14 @@ describe('markdown negotiation — the middleware branch', () => {
     expect(mw).toMatch(/res\.headers\.set\('X-Robots-Tag', 'noindex, follow'\)/);
   });
 
-  test('the middleware never carries its own copy of the agent index', () => {
+  test('the proxy never carries its own copy of the agent index', () => {
     // 2026-11-24: a parallel branch answered /llms.txt from middleware with a
     // hardcoded list of department links, on the theory that the route handler
     // 404'd in dev. It did not (measured: 200 text/plain in `next dev` and in
     // `next start`), and the copy would have drifted from the database on the
-    // first rename. The route handler owns this URL; the middleware does not
+    // first rename. The route handler owns this URL; the proxy does not
     // mention it at all.
-    expect(read('src/middleware.ts')).not.toMatch(/llms/i);
+    expect(read('src/proxy.ts')).not.toMatch(/llms/i);
     expect(fs.existsSync(path.join(process.cwd(), 'src/app/llms.txt/route.ts'))).toBe(true);
   });
 

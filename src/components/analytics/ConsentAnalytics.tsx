@@ -52,7 +52,7 @@ const subscribe = (onChange: () => void) => {
   };
 };
 
-export default function ConsentAnalytics({ gaId }: { gaId: string }) {
+export default function ConsentAnalytics({ gaId, nonce }: { gaId: string; nonce?: string }) {
   const choice = useSyncExternalStore<Choice>(subscribe, read, () => 'unknown');
 
   const decide = useCallback((next: Exclude<Choice, 'unknown'>) => {
@@ -69,8 +69,8 @@ export default function ConsentAnalytics({ gaId }: { gaId: string }) {
     <>
       {choice === 'granted' && (
         <>
-          <Script src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`} strategy="afterInteractive" />
-          <Script id="ga4-init" strategy="afterInteractive">
+          <Script src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`} nonce={nonce} strategy="afterInteractive" />
+          <Script id="ga4-init" nonce={nonce} strategy="afterInteractive">
             {`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${gaId}',{send_page_view:true});`}
           </Script>
         </>

@@ -20,7 +20,7 @@ jest.mock('@/lib/auth-secret', () => ({
   assertUsableSessionSecret: () => {},
 }));
 
-const middleware = require('@/middleware').middleware as (
+const proxy = require('@/proxy').proxy as (
   req: Partial<NextRequest>,
 ) => Response & { headers: Headers };
 
@@ -43,33 +43,33 @@ function cc(res: Response): string {
 describe('TASK 11 middleware cache policy', () => {
   // ── must stay no-store ──────────────────────────────────────────────────
   it('/admin/* authed page -> no-store', () => {
-    const res = middleware(makeReq('/admin/products', 'tok'));
+    const res = proxy(makeReq('/admin/products', 'tok'));
     expect(cc(res)).toContain('no-store');
   });
 
   it('/admin/* unauthenticated -> redirect with no-store', () => {
-    const res = middleware(makeReq('/admin/products'));
+    const res = proxy(makeReq('/admin/products'));
     expect(res.status).toBe(302);
     expect(cc(res)).toContain('no-store');
   });
 
   it('/admin/login -> no-store', () => {
-    expect(cc(middleware(makeReq('/admin/login')))).toContain('no-store');
+    expect(cc(proxy(makeReq('/admin/login')))).toContain('no-store');
   });
 
   it('/api/admin/* -> no-store', () => {
-    expect(cc(middleware(makeReq('/api/admin/products')))).toContain('no-store');
-    expect(cc(middleware(makeReq('/api/admin/snapshots')))).toContain('no-store');
+    expect(cc(proxy(makeReq('/api/admin/products')))).toContain('no-store');
+    expect(cc(proxy(makeReq('/api/admin/snapshots')))).toContain('no-store');
   });
 
   it('public /api/* -> no-store (dynamic data)', () => {
-    expect(cc(middleware(makeReq('/api/products?limit=1')))).toContain('no-store');
-    expect(cc(middleware(makeReq('/api/contact')))).toContain('no-store');
+    expect(cc(proxy(makeReq('/api/products?limit=1')))).toContain('no-store');
+    expect(cc(proxy(makeReq('/api/contact')))).toContain('no-store');
   });
 
   it('authed request to a public page -> no-store (defence in depth)', () => {
-    expect(cc(middleware(makeReq('/products/some-slug', 'tok')))).toContain('no-store');
-    expect(cc(middleware(makeReq('/', 'tok')))).toContain('no-store');
+    expect(cc(proxy(makeReq('/products/some-slug', 'tok')))).toContain('no-store');
+    expect(cc(proxy(makeReq('/', 'tok')))).toContain('no-store');
   });
 
   // ── anonymous public: cacheable ─────────────────────────────────────────
@@ -85,7 +85,7 @@ describe('TASK 11 middleware cache policy', () => {
   // is not, on other devices".
   it('anonymous public HTML -> never share-cached (private, no-cache, must-revalidate)', () => {
     for (const p of ['/', '/products/some-slug', '/product/kenhao-67w-3-port-car-charger', '/collections/x', '/journal', '/robots.txt', '/sitemap.xml']) {
-      const res = middleware(makeReq(p));
+      const res = proxy(makeReq(p));
       const h = cc(res);
       expect(h).toContain('private');            // never a CDN/proxy/carrier
       expect(h).toContain('no-cache');           // browser revalidates every use
@@ -108,7 +108,7 @@ describe('TASK 11 middleware cache policy', () => {
       url: 'https://alayainsider.com/products/some-slug/',
       cookies: { get: () => undefined },
     } as unknown as Partial<NextRequest>;
-    const res = middleware(req);
+    const res = proxy(req);
     expect(res.status).toBe(308);
     const h = cc(res);
     expect(h).toContain('private');
@@ -118,7 +118,7 @@ describe('TASK 11 middleware cache policy', () => {
 
   it('anonymous public images -> long CDN life (s-maxage=86400 + SWR)', () => {
     for (const p of ['/images/hero.webp', '/favicon.ico', '/logo.png']) {
-      const h = cc(middleware(makeReq(p)));
+      const h = cc(proxy(makeReq(p)));
       expect(h).toContain('public');
       expect(h).toContain('s-maxage=86400');
       expect(h).toContain('stale-while-revalidate');
@@ -128,7 +128,7 @@ describe('TASK 11 middleware cache policy', () => {
 
   it('no Set-Cookie added and NO Vary on cookies for anonymous public responses', () => {
     for (const p of ['/', '/products/some-slug', '/images/hero.webp']) {
-      const res = middleware(makeReq(p));
+      const res = proxy(makeReq(p));
       expect(res.headers.get('set-cookie')).toBeNull();
       const vary = res.headers.get('vary') || '';
       expect(vary.toLowerCase()).not.toContain('cookie');
@@ -137,7 +137,7 @@ describe('TASK 11 middleware cache policy', () => {
 
   it('deploy canary: every response carries x-app-rev as a build-derived sha (no hand counter)', () => {
     for (const p of ['/', '/api/products?limit=1', '/admin/products', '/admin/login', '/images/hero.webp']) {
-      const res = middleware(makeReq(p));
+      const res = proxy(makeReq(p));
       const rev = res.headers.get('x-app-rev');
       // Value derives from .next/build-marker.json (see app-rev.guard.test.ts);
       // a marker-less runtime emits NO header rather than a falsified one.

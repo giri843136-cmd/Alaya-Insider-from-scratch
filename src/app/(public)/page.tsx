@@ -24,6 +24,7 @@ import { enrichProductsWithLivePrice } from '@/lib/amazon-price';
 import { resolveVisitorStore } from '@/lib/geo';
 import { breadcrumbNode, getSiteIdentity, jsonLdGraph, safeJsonLd, webPageNode } from '@/lib/structured-data';
 import { parseContentObject } from '@/lib/json-lists';
+import { getCspNonce } from '@/lib/csp-nonce';
 
 // Slot law (owner, 2026-11-23): a department's pictures live in the BANNER
 // slot — departments have no tile/card art. The opening band is a banner band
@@ -202,6 +203,7 @@ function BandHead({
 }
 
 export default async function HomePage() {
+  const nonce = await getCspNonce();
   const { sMap, featuredCats, trending, trendingSubtitleText, editorsPicks, popular, articles, collections, disclosure, heroSlides } = await getHomeData();
   // JOB B (owner, 2026-11-20): the announcement strip is owned by the admin
   // (site_settings), with the homepage section row as the fallback so an
@@ -232,6 +234,7 @@ export default async function HomePage() {
             "this URL is a WebPage, it is part of that site, it is published by
             that organization, and this is its trail". One graph, safe-escaped. */}
         <script
+          nonce={nonce}
           type="application/ld+json"
           dangerouslySetInnerHTML={{
             __html: safeJsonLd(

@@ -17,6 +17,7 @@ import { breadcrumbNode, collectionPageNode, getSiteIdentity, jsonLdGraph, safeJ
 import { focusToCss } from '@/lib/image-crop';
 import type { Metadata } from 'next';
 import Image from 'next/image';
+import { getCspNonce } from '@/lib/csp-nonce';
 
 // Geo-aware rendering (visitor store) requires per-request evaluation.
 export const dynamic = 'force-dynamic';
@@ -156,6 +157,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 }
 
 export default async function CategoryPage({ params }: { params: Promise<{ slug: string[] }> }) {
+  const nonce = await getCspNonce();
   ensureDbReady();
   const { slug } = await params;
   // UNIT Y: legacy URLs answer with the permanent redirect before anything else.
@@ -245,7 +247,7 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
 
   return (
     <div className="container-page py-8 sm:py-10">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }} />
+      <script nonce={nonce} type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }} />
 
       <Breadcrumbs items={[
         { label: 'Categories', href: '/categories' },

@@ -16,11 +16,15 @@ describe('cron secrets are header-only', () => {
 });
 
 describe('production Content Security Policy hardening', () => {
-  it('removes unsafe-eval from production and blocks object embeds', () => {
-    const source = read('next.config.mjs');
-    expect(source).toContain("process.env.NODE_ENV === 'development'");
+  it('uses nonce scripts without unsafe-inline and allows unsafe-eval only in development', () => {
+    const source = read('src/proxy.ts');
+    const config = read('next.config.mjs');
+    const policy = source.split('function contentSecurityPolicy')[1].split('return [')[0];
+    expect(source).toContain("const isDev = process.env.NODE_ENV === 'development'");
+    expect(source).toContain("...(isDev ? [\"'unsafe-eval'\"] : [])");
+    expect(policy).not.toContain("'unsafe-inline'");
     expect(source).toContain("object-src 'none'");
     expect(source).toContain("manifest-src 'self'");
-    expect(source).toContain(": \"script-src 'self' 'unsafe-inline'");
+    expect(config).not.toContain('Content-Security-Policy');
   });
 });

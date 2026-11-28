@@ -18,6 +18,7 @@ import { resolveVisitorStore } from '@/lib/geo';
 import { buildProductSchema } from '@/lib/product-schema';
 import type { Metadata } from 'next';
 import { safeJsonLd } from '@/lib/structured-data';
+import { getCspNonce } from '@/lib/csp-nonce';
 
 // Geo-aware rendering (visitor store) requires per-request evaluation.
 export const dynamic = 'force-dynamic';
@@ -135,6 +136,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 }
 
 export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
+  const nonce = await getCspNonce();
   const { slug } = await params;
   const data = await getProduct(slug);
   if (!data) notFound();
@@ -413,7 +415,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       </div>
 
       <MobileBuyBar product={{ slug: product.slug, name: product.name, brand: product.brand_name, image: product.primary_image }} />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(buildProductSchema(product)) }} />
+      <script nonce={nonce} type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(buildProductSchema(product)) }} />
     </div>
   );
 }

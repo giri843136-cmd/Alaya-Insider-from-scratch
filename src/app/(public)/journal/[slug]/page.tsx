@@ -12,6 +12,7 @@ import { getSiteIdentity, isoDateTime } from '@/lib/structured-data';
 import NewsletterBox from '@/components/public/NewsletterBox';
 import type { Metadata } from 'next';
 import Image from 'next/image';
+import { getCspNonce } from '@/lib/csp-nonce';
 
 export const revalidate = 300; // Cache articles 5 minutes
 
@@ -61,6 +62,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 }
 
 export default async function ArticlePage({ params }: { params: Promise<{ slug: string }> }) {
+  const nonce = await getCspNonce();
   ensureDbReady();
   const { slug } = await params;
   const db = getDb();
@@ -214,7 +216,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
           of their own, and pointing at another page's picture would be a claim
           the row cannot support. Dates go out as ISO 8601 via `isoDateTime`
           (`datePublished` in SQLite's spaced form is not valid schema.org). */}
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({
+      <script nonce={nonce} type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({
         "@context": "https://schema.org",
         "@type": "Article",
         ...(() => {
