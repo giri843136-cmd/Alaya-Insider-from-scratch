@@ -193,7 +193,7 @@ function main() {
   let sourceDb;
   try {
     sourceDb = new Database(source.file, { readonly: true, fileMustExist: true });
-    const sourceHealth = assertHealthy(sourceDb, 'source');
+    assertHealthy(sourceDb, 'source');
     const before = inventory(sourceDb);
     if (!before.tables.includes('products')) {
       throw new Error('source database has no products table; refusing an unverified snapshot');
