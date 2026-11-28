@@ -221,21 +221,38 @@ describe('title fallback: explicit, never silent (no asin in the row)', () => {
 });
 
 describe('operator-supplied slug column', () => {
-  it('a slug that diverges from the name is a named error — two URLs for one product is how catalogues rot', async () => {
+  it('accepts a valid custom slug that differs from the product name', async () => {
     const csv = 'name,category,brand,slug,asin\nSome Prod,Incident Beauty,Incident Brand,totally-different,B0SLUGDIVE\n';
+    const r = await callImport(csv);
+    expect(r.status).toBe(200);
+    expect(r.body.imported).toBe(1);
+    expect(r.body.rows[0].slug).toBe('totally-different');
+  });
+
+  it('refuses a slug that is not URL-safe', async () => {
+    const csv = 'name,category,brand,slug,asin\nUnsafe Slug Prod,Incident Beauty,Incident Brand,Not A Slug!,B0UNSAFE001\n';
     const r = await callImport(csv);
     expect(r.status).toBe(200);
     expect(r.body.imported).toBe(0);
     const msg = r.body.rows[0].error || (r.body.rows[0].errors || []).join('; ');
-    expect(msg).toMatch(/slug/i);
-    expect(msg).toMatch(/some-prod|name/i);
+    expect(msg).toMatch(/slug must use lowercase letters, numbers and single hyphens/i);
   });
 
-  it('a slug matching the name slugifies cleanly and imports', async () => {
-    const csv = 'name,category,brand,slug,asin\nClean Slug Prod,Incident Beauty,Incident Brand,clean-slug-prod,B0CLEANSL1\n';
+  it('applies an explicitly supplied unique custom slug to an ASIN-matched product', async () => {
+    const csv = [
+      'name,category,brand,slug,asin,status',
+      'Muji Aroma Diffuser,Incident Beauty,Incident Brand,muji-diffuser-custom,B0OLDDIFF1,published',
+    ].join('\\n');
     const r = await callImport(csv);
     expect(r.status).toBe(200);
     expect(r.body.imported).toBe(1);
-    expect(r.body.rows[0].slug).toBe('clean-slug-prod');
+    expect(r.body.rows[0].slug).toBe('muji-diffuser-custom');
+
+    const db = dbh();
+    const changed = db.prepare("SELECT id FROM products WHERE slug = 'muji-diffuser-custom'").get() as any;
+    const old = db.prepare("SELECT id FROM products WHERE slug = 'muji-aroma-diffuser'").get() as any;
+    db.close();
+    expect(changed.id).toBe('p-live');
+    expect(old).toBeUndefined();
   });
 });
