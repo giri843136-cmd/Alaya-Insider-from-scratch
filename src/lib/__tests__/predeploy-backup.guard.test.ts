@@ -173,6 +173,45 @@ describe('predeploy backup', () => {
     expect(fs.readdirSync(path.join(persistent, 'predeploy'))).toEqual([]);
   });
 
+  it('diagnoses a catalogue in the domain storage area without silently switching to it', () => {
+    const { nodejs, home, root } = site(false);
+
+    // The active persistent file is an unrelated SQLite database.
+    const persistent = path.join(home, 'alaya-data');
+    fs.mkdirSync(persistent, { recursive: true });
+    const invalid = new Database(path.join(persistent, 'alaya.db'));
+    invalid.exec('CREATE TABLE unrelated_settings (key TEXT PRIMARY KEY, value TEXT)');
+    invalid.close();
+
+    // A prior app layout may have kept the real catalogue outside hbuilds,
+    // under the domain's public_html tree.
+    const legacy = path.join(root, 'domains', 's', 'public_html', 'data', 'alaya.db');
+    fs.mkdirSync(path.dirname(legacy), { recursive: true });
+    const db = new Database(legacy);
+    db.exec('CREATE TABLE products (id TEXT PRIMARY KEY, slug TEXT); CREATE TABLE categories (id TEXT); CREATE TABLE brands (id TEXT)');
+    db.prepare('INSERT INTO products VALUES (?,?)').run('1', 'legacy-domain-catalogue');
+    db.close();
+    const before = fs.readFileSync(legacy);
+
+    const out = run(nodejs, home);
+    expect(out.status).toBe(1);
+    const line = JSON.parse(out.stdout.split('[predeploy-backup] ')[1]);
+    expect(line.stage).toBe('source-validation');
+    expect(line.source).toBe('account-home');
+    expect(line.alternatives).toContainEqual(expect.objectContaining({
+      source: 'domain-storage',
+      readable: true,
+      hasProductsTable: true,
+      productsCount: 1,
+      tableCount: 3,
+    }));
+
+    // Diagnostic only: neither source is changed and no snapshot is produced.
+    expect(fs.readFileSync(legacy)).toEqual(before);
+    expect(fs.existsSync(path.join(persistent, 'alaya.db'))).toBe(true);
+    expect(fs.readdirSync(path.join(persistent, 'predeploy'))).toEqual([]);
+  });
+
   it('finds the account-home persistent database even when no database exists inside hbuilds', () => {
     const { nodejs, home } = site(false);
     const persistent = path.join(home, 'alaya-data');
