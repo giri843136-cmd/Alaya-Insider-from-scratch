@@ -72,6 +72,11 @@ export async function POST(req: NextRequest) {
   if (existing) return NextResponse.json({ error: 'Email or username already exists' }, { status: 400 });
 
   const roleName = typeof data.role === 'string' ? data.role : 'editor';
+  // The root role must be granted explicitly, not merely because another role
+  // happens to carry the broad "all" permission bit.
+  if (roleName === 'super_admin' && authUser.role_name !== 'super_admin') {
+    return NextResponse.json({ error: 'Only an existing super admin can create another super admin.' }, { status: 403 });
+  }
   const role = db.prepare('SELECT id FROM roles WHERE name = ?').get(roleName) as any;
   if (!role) return NextResponse.json({ error: 'Invalid role' }, { status: 400 });
 
