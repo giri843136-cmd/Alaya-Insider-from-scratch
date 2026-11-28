@@ -65,9 +65,9 @@ export const ASIN_RE = /^[A-Z0-9]{10}$/;
 
 /**
  * INCIDENT UNIT 2: the normalized TITLE KEY — case-, whitespace- and
- * punctuation-insensitive — is the fallback identity when a CSV row carries
- * no ASIN. ASIN remains the preferred key, but an explicitly supplied
- * affiliate URL may identify a non-Amazon network product without an ASIN.
+ * punctuation-insensitive — is the duplicate guard when a CSV row carries
+ * no ASIN. ASIN remains the stable update key; an affiliate URL can satisfy the
+ * buy-link requirement without an ASIN, but does not replace catalogue identity.
  */
 export function normalizeTitleKey(name: string): string {
   return (name || '')
