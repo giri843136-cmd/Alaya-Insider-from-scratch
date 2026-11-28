@@ -166,8 +166,7 @@ describe('UNIT A: slash + tombstone URL contract (real server, real config)', ()
 
   async function raw(url: string) {
     // Loopback-only test server bound to 127.0.0.1; no external network traffic.
-    // nosemgrep: react-insecure-request
-    const res = await fetch(url, { redirect: 'manual' }); // nosemgrep
+    const res = await fetch(url, { redirect: 'manual' });
     return {
       status: res.status,
       location: res.headers.get('location'),
