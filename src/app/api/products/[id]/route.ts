@@ -55,8 +55,13 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const parsed = parseProduct(product);
   const parsedRelated = related.map(parseProduct);
 
-  if (user) {
-    // Authenticated: full row + related, as the admin editor expects.
+  const canReadAdminProduct = !!user && (
+    user.permissions.all || user.permissions.products || user.permissions.products_content
+  );
+  if (canReadAdminProduct) {
+    // Only catalogue/content roles receive the private editor shape. A signed-in
+    // analyst or other role receives the same public projection as an anonymous
+    // visitor and cannot use a session to enumerate draft rows or affiliate data.
     const res = NextResponse.json({ product: parsed, related: parsedRelated });
     res.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate');
     res.headers.set('Pragma', 'no-cache');
