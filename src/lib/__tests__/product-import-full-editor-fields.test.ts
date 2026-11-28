@@ -93,7 +93,7 @@ describe('full product editor CSV import', () => {
     const response = await importRoute.POST(request as any);
     const result = await response.json();
     expect(response.status).toBe(200, JSON.stringify(result));
-    expect(result.imported).toBe(1);
+    expect(result.imported).toBe(1, JSON.stringify({ imported: result.imported, rows: result.rows }, null, 2));
     expect(result.rows[0].ok).toBe(true);
 
     const db = new Database(dbPath, { readonly: true });
@@ -165,7 +165,7 @@ describe('full product editor CSV import', () => {
     const updateResponse = await importRoute.POST(updateRequest as any);
     const updateResult = await updateResponse.json();
     expect(updateResponse.status).toBe(200);
-    expect(updateResult.updated).toBe(1);
+    expect(updateResult.updated).toBe(1, JSON.stringify({ updated: updateResult.updated, rows: updateResult.rows }, null, 2));
     expect(updateResult.rows[0].slug).toBe('full-editor-csv-product');
 
     const after = new Database(dbPath, { readonly: true });
