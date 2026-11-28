@@ -65,11 +65,6 @@ function candidates({ cwd, hbuilds, env, home }) {
   const add = (file, source, priority) => {
     try {
       const absolute = path.resolve(file);
-      if (hbuilds && isInside(absolute, hbuilds)) {
-        // This is a deployment-owned location, not a persistent snapshot target.
-        // It is still a valid SOURCE candidate for adoption/back-up, so only
-        // reject it for external candidates at the call site.
-      }
       const real = fs.realpathSync(absolute);
       const stat = fs.statSync(real);
       if (!stat.isFile() || stat.size <= 0 || seen.has(real)) return;
