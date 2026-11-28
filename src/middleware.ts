@@ -101,6 +101,27 @@ function hasValidSession(req: NextRequest, allowBearer = false): boolean {
   }
 }
 
+function hasSameOriginForCookieMutation(request: NextRequest): boolean {
+  const method = String(request.method || 'GET').toUpperCase();
+  if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) return true;
+  if (!request.cookies.get('auth_token')?.value) return true;
+
+  const authorization = request.headers.get('authorization') || '';
+  if (/^Bearer\\s+\\S+/i.test(authorization)) return true;
+
+  const origin = request.headers.get('origin');
+  if (origin) {
+    try {
+      return new URL(origin).origin === request.nextUrl.origin;
+    } catch {
+      return false;
+    }
+  }
+  // Fail closed when a cookie-authenticated browser write has no Origin and
+  // modern Fetch Metadata does not affirm same-origin.
+  return request.headers.get('sec-fetch-site') === 'same-origin';
+}
+
 function gateway(request: NextRequest) {
   let { pathname } = request.nextUrl;
 
@@ -172,6 +193,14 @@ function gateway(request: NextRequest) {
       res.headers.set('Cache-Control', 'no-store');
       return res;
     }
+  }
+
+  // CSRF defence in depth for every cookie-authenticated state change.
+  if (!hasSameOriginForCookieMutation(request)) {
+    return NextResponse.json(
+      { error: 'Cross-origin request rejected.' },
+      { status: 403, headers: { 'Cache-Control': 'no-store' } },
+    );
   }
 
   // ── Admin gate ──────────────────────────────────────────────────────────
