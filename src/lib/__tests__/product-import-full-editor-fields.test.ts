@@ -90,8 +90,19 @@ describe('full product editor CSV import', () => {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ csv }),
     });
-    const response = await importRoute.POST(request as any);
-    const result = await response.json();
+    console.log('[full-editor-import] before POST', JSON.stringify({ requestUrl: request.url, bodyBytes: Buffer.byteLength(JSON.stringify({ csv }), 'utf8'), authHeaderPresent: Boolean(holder.auth) }));
+    let response: Response;
+    try {
+      response = await importRoute.POST(request as any);
+    } catch (error) {
+      throw new Error(`[full-editor-import] POST threw: ${error instanceof Error ? error.stack || error.message : String(error)}`);
+    }
+    let result: any;
+    try {
+      result = await response.json();
+    } catch (error) {
+      throw new Error(`[full-editor-import] response JSON parse failed (status ${response.status}): ${error instanceof Error ? error.message : String(error)}`);
+    }
     console.log('[full-editor-import] first response', JSON.stringify({ status: response.status, result }));
     if (response.status !== 200) throw new Error(JSON.stringify({ status: response.status, result }, null, 2));
     if (result.imported !== 1) throw new Error(JSON.stringify({ status: response.status, imported: result.imported, rows: result.rows, error: result.error }, null, 2));
