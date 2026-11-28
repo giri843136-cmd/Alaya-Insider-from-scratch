@@ -97,10 +97,10 @@ function fakeFetch(objects: Map<string, Obj>, folder = '2026-11-27/') {
   }) as unknown as typeof fetch;
 }
 
-function run(objects: Map<string, Obj>) {
+function run(objects: Map<string, Obj>, folder = '2026-11-27/') {
   process.env.SUPABASE_URL = 'https://example.supabase.co';
   process.env.SUPABASE_SECRET_KEY = 'sb_secret_test';
-  return verifyLatestBackup({ fetchImpl: fakeFetch(objects), record: false, lease: false });
+  return verifyLatestBackup({ fetchImpl: fakeFetch(objects, folder), record: false, lease: false });
 }
 
 afterAll(() => {
@@ -212,11 +212,7 @@ describe('backup verification', () => {
       timestampedObjects.set(name.replace('db/2026-11-27/', `db/${folder}/`), bytes);
     }
 
-    const report = await verifyLatestBackup({
-      fetchImpl: fakeFetch(timestampedObjects, `${folder}/`),
-      record: false,
-      lease: false,
-    });
+    const report = await run(timestampedObjects, `${folder}/`);
     expect(report.ok).toBe(true);
     expect(report.backup?.manifest).toBe(`db/${folder}/manifest.json`);
   });
