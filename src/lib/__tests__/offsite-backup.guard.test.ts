@@ -192,7 +192,7 @@ describe('off-site backup', () => {
     process.env.SUPABASE_URL = 'https://example.supabase.co';
     process.env.SUPABASE_SERVICE_KEY = 'test-key-not-real';
     const { runOffsiteBackupNow, offsiteBackupStatus } = await import('@/lib/offsite-backup');
-    await runOffsiteBackupNow();
+    const result = await runOffsiteBackupNow();
 
     // A fresh module instance reads the persisted row, exactly like a restart.
     jest.resetModules();
@@ -200,6 +200,7 @@ describe('off-site backup', () => {
     const status = fresh.offsiteBackupStatus();
     expect(status.lastRun?.ok).toBe(true);
     expect(status.lastRun?.at).toBeTruthy();
+    expect(status.lastRun?.manifest).toBe(result.manifest);
   });
 
   it('never writes the key anywhere a visitor or a log could read it', () => {
@@ -246,7 +247,8 @@ describe('off-site backup', () => {
     const { ensureBackupVerifiedBeforeSchedule } = await import('@/lib/offsite-backup');
 
     const alreadyVerified = await ensureBackupVerifiedBeforeSchedule({
-      verificationStatus: () => ({ verified: true }),
+      verificationStatus: () => ({ verified: true, backup: 'db/2026-11-27/manifest.json' }),
+      latestBackupManifest: 'db/2026-11-27/manifest.json',
       verifyLatestBackup,
       createBackup,
     });
@@ -259,6 +261,42 @@ describe('off-site backup', () => {
       createBackup,
     });
     expect(concurrent).toBe(false);
+    expect(createBackup).not.toHaveBeenCalled();
+  });
+
+  it('re-verifies when a newer backup exists than the one previously verified', async () => {
+    const verifyLatestBackup = jest.fn().mockResolvedValue({ ok: false, skipped: true });
+    const createBackup = jest.fn().mockResolvedValue({ ok: true });
+    const { ensureBackupVerifiedBeforeSchedule } = await import('@/lib/offsite-backup');
+
+    const attempted = await ensureBackupVerifiedBeforeSchedule({
+      verificationStatus: () => ({ verified: true, backup: 'db/2026-11-27T184200-a1b2c3d4/manifest.json' }),
+      latestBackupManifest: 'db/2026-11-28T072257-b2c3d4e5/manifest.json',
+      lastRunAt: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
+      verifyLatestBackup,
+      createBackup,
+    });
+
+    expect(attempted).toBe(false);
+    expect(verifyLatestBackup).toHaveBeenCalledTimes(1);
+    expect(createBackup).not.toHaveBeenCalled();
+  });
+
+  it('does not create repeated bad backups when a recent upload fails verification', async () => {
+    const verifyLatestBackup = jest.fn().mockResolvedValue({ ok: false, reason: 'genuine product missing' });
+    const createBackup = jest.fn().mockResolvedValue({ ok: true });
+    const { ensureBackupVerifiedBeforeSchedule } = await import('@/lib/offsite-backup');
+
+    const attempted = await ensureBackupVerifiedBeforeSchedule({
+      verificationStatus: () => ({ verified: false }),
+      latestBackupManifest: 'db/2026-11-28T072257-b2c3d4e5/manifest.json',
+      lastRunAt: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
+      verifyLatestBackup,
+      createBackup,
+    });
+
+    expect(attempted).toBe(false);
+    expect(verifyLatestBackup).toHaveBeenCalledTimes(1);
     expect(createBackup).not.toHaveBeenCalled();
   });
 
