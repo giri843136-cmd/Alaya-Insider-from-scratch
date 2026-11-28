@@ -104,19 +104,36 @@ export function rateLimit(key: string, maxRequests = 10, windowMs = WINDOW_DEFAU
 }
 
 /**
- * The trusted edge must overwrite X-Forwarded-For with the address it saw.
- * Multiple, missing or malformed values are rejected; X-Real-IP is ignored.
+ * Hostinger Node.js hosting passes the visitor address in X-Real-IP when its
+ * CDN is enabled. Prefer that single edge-derived address. The CDN also
+ * appends its trusted last hop to X-Forwarded-For; only accept a single-entry
+ * XFF as a compatibility fallback. Never select the leftmost/client-supplied
+ * entry from a multi-hop chain.
+ *
+ * Hostinger documents direct-origin requests as bypassing its CDN; the origin
+ * must not be exposed as an alternate public path if these headers are used
+ * for security-sensitive throttling.
  */
 export const IP_UNTRUSTABLE = 'ip-untrustable';
 const IPV4_RE = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
 const IPV6_RE = /^[0-9a-f:]{2,45}$/i;
 
 export function getClientIP(req: Request): string {
+  const realIp = req.headers.get('x-real-ip');
+  if (realIp !== null) {
+    const value = realIp.trim();
+    return isPlausibleIP(value) ? value : IP_UNTRUSTABLE;
+  }
+
   const xff = req.headers.get('x-forwarded-for');
-  if (!xff || xff.includes(',')) return IP_UNTRUSTABLE;
-  const value = xff.trim();
-  return isPlausibleIP(value) ? value : IP_UNTRUSTABLE;
+  if (!xff) return IP_UNTRUSTABLE;
+  const values = xff.split(',').map((value) => value.trim()).filter(Boolean);
+  // With no X-Real-IP, a multi-element chain cannot be safely attributed to
+  // the visitor. Do not trust the left-most value supplied by a client.
+  if (values.length !== 1) return IP_UNTRUSTABLE;
+  return isPlausibleIP(values[0]) ? values[0] : IP_UNTRUSTABLE;
 }
+
 function isPlausibleIP(value: string): boolean {
   if (!value) return false;
   const v4 = value.match(IPV4_RE);
