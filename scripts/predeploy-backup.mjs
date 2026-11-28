@@ -280,6 +280,11 @@ function main() {
         const candidateMeta = {
           candidateNumber: index + 2,
           source: candidate.source,
+          // Give operators a useful location for deployment-tree candidates
+          // without exposing the hosting account's absolute filesystem path.
+          candidateLocation: isInside(candidate.file, hbuilds)
+            ? path.relative(hbuilds, candidate.file).split(path.sep).join('/')
+            : null,
           modifiedAt: Number.isFinite(candidate.mtime) ? new Date(candidate.mtime).toISOString() : null,
         };
         try {
