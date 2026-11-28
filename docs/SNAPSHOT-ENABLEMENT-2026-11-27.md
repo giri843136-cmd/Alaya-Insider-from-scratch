@@ -49,7 +49,7 @@ the same volume with the same ownership.
 
 ---
 
-## TASK 3 — The blocker: hPanel env save cannot be used today
+## TASK 3 — Historical blocker on live build `2642d48` (superseded in current source)
 
 Hostinger's own documentation (Environment Variables, updated 2026-07-22):
 
@@ -69,7 +69,7 @@ preference.
 
 **Status after PR #197 (2026-11-28):** this section records the workaround that applied to the older `2642d48` build. Do not treat the manual `.env.local` procedure below as the current source-code requirement. Once a deployment containing PR #197 is running and its persistent-root bootstrap marker exists, the app resolves the marker-backed snapshot directory without `SNAPSHOT_DIR`. A manual `.env.local` file is not needed for that path. If the marker is absent (for example, the persistent root could not be bootstrapped), the daily opportunist remains disabled rather than guessing a path.
 
-### The one non-deploy way that actually works (proven here)
+### Historical non-deploy workaround for build `2642d48` only
 
 `next start` loads env files from the app directory at start-up. Verified in
 this workspace against the installed Next 16.3.2:
