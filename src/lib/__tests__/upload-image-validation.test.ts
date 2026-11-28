@@ -24,6 +24,7 @@ describe('uploaded image content validation', () => {
     expect(isSafeLegacySvg(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0"/></svg>'))).toBe(true);
     expect(isSafeLegacySvg(Buffer.from('<svg onload="alert(1)"></svg>'))).toBe(false);
     expect(isSafeLegacySvg(Buffer.from('<svg><script>alert(1)</script></svg>'))).toBe(false);
+    expect(isSafeLegacySvg(Buffer.from('<svg><animate attributeName="href" to="javascript:alert(1)"/></svg>'))).toBe(false);
     expect(isSafeLegacySvg(Buffer.from('<!DOCTYPE svg><svg></svg>'))).toBe(false);
     expect(isSafeLegacySvg(Buffer.from('<svg><image href="https://attacker.example/x"/></svg>'))).toBe(false);
   });
