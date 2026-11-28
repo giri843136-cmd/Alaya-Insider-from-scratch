@@ -2,11 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { v4 as uuid } from 'uuid';
+import { safeOutboundUrl } from '@/lib/outbound-url';
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
   ensureDbReady();
   const { slug } = await params;
-  const destination = new URL(req.url).searchParams.get('destination') || 'global';
+  const destination = new URL(req.url).searchParams.get('destination') === 'india' ? 'india' : 'global';
   const db = getDb();
 
   // Try product slug — only published products may generate affiliate traffic
@@ -24,14 +25,14 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
     // affiliate_links table and finally to the home page. Those were not
     // outbound clicks at all, so the owner's click/revenue figures were
     // inflated by traffic that never left the site.
-    let redirectUrl = '';
-    if (destination === 'india' && product.india_affiliate_url) {
-      redirectUrl = product.india_affiliate_url;
-    } else if (product.global_affiliate_url) {
-      redirectUrl = product.global_affiliate_url;
-    } else if (product.affiliate_url) {
-      redirectUrl = product.affiliate_url;
-    }
+    // Validate the destination at the final redirect boundary as well as
+    // during admin writes/imports. Legacy or manually modified database rows
+    // must never turn /go/<slug> into a javascript:, data:, credential-bearing,
+    // or malformed redirect.
+    const candidates = destination === 'india'
+      ? [product.india_affiliate_url, product.global_affiliate_url, product.affiliate_url]
+      : [product.global_affiliate_url, product.affiliate_url];
+    const redirectUrl = candidates.map(safeOutboundUrl).find(Boolean) || '';
 
     if (redirectUrl) {
       // Track click with destination type — only when we really send them away.
@@ -58,24 +59,35 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
   // Try affiliate_links table
   const link = db.prepare('SELECT * FROM affiliate_links WHERE slug = ? AND is_active = 1').get(slug) as any;
   if (link) {
-    const ua = req.headers.get('user-agent') || '';
-    const device = /mobile/i.test(ua) ? 'mobile' : /tablet/i.test(ua) ? 'tablet' : 'desktop';
-    db.prepare(`INSERT INTO affiliate_clicks (id, link_id, product_id, destination_type, source_page, device, clicked_at)
-      VALUES (?, ?, ?, ?, ?, ?, datetime('now'))`)
-      .run(uuid(), link.id, link.product_id, link.destination_type || destination, req.headers.get('referer') || '', device);
-    db.prepare('UPDATE affiliate_links SET click_count = click_count + 1 WHERE id = ?').run(link.id);
+    const safeDestination = safeOutboundUrl(link.destination_url);
+    if (safeDestination) {
+      const dest = new URL(safeDestination);
+      const trackingValues: Array<[string, unknown, number]> = [
+        ['utm_source', link.utm_source, 100],
+        ['utm_medium', link.utm_medium, 100],
+        ['utm_campaign', link.utm_campaign, 150],
+      ];
+      for (const [key, value, max] of trackingValues) {
+        if (typeof value === 'string' && value.trim() && value.length <= max) {
+          dest.searchParams.set(key, value.trim());
+        }
+      }
 
-    let dest = link.destination_url;
-    const utms: string[] = [];
-    if (link.utm_source) utms.push(`utm_source=${encodeURIComponent(link.utm_source)}`);
-    if (link.utm_medium) utms.push(`utm_medium=${encodeURIComponent(link.utm_medium)}`);
-    if (link.utm_campaign) utms.push(`utm_campaign=${encodeURIComponent(link.utm_campaign)}`);
-    if (utms.length) dest += (dest.includes('?') ? '&' : '?') + utms.join('&');
-    const response = NextResponse.redirect(dest, 302);
-    response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-    response.headers.set('Pragma', 'no-cache');
-    response.headers.set('Expires', '0');
-    return response;
+      const ua = req.headers.get('user-agent') || '';
+      const device = /mobile/i.test(ua) ? 'mobile' : /tablet/i.test(ua) ? 'tablet' : 'desktop';
+      db.prepare(`INSERT INTO affiliate_clicks (id, link_id, product_id, destination_type, source_page, device, clicked_at)
+        VALUES (?, ?, ?, ?, ?, ?, datetime('now'))`)
+        .run(uuid(), link.id, link.product_id, link.destination_type || destination, req.headers.get('referer') || '', device);
+      db.prepare('UPDATE affiliate_links SET click_count = click_count + 1 WHERE id = ?').run(link.id);
+
+      const response = NextResponse.redirect(dest.toString(), 302);
+      response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+      response.headers.set('Pragma', 'no-cache');
+      response.headers.set('Expires', '0');
+      return response;
+    }
+    // Keep the redirect endpoint fail-safe: an invalid stored destination
+    // behaves like a missing link and is not counted as an outbound click.
   }
 
   const fallback = NextResponse.redirect(new URL('/', req.url));
