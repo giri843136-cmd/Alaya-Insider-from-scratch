@@ -90,7 +90,7 @@ describe('UNIT 2: hostile text fields cannot break out of the page (JSON-LD + Re
   it('imports the hostile row, then the rendered page carries ZERO extra script tags vs a benign row', async () => {
     const r = await callImport(HOSTILE_CSV);
     expect(r.status).toBe(200);
-    expect(r.body.imported).toBe(1, JSON.stringify({ imported: r.body.imported, rows: r.body.rows }, null, 2));
+    if (r.body.imported !== 1) throw new Error(JSON.stringify({ imported: r.body.imported, rows: r.body.rows }, null, 2));
     const hostileSlug = r.body.rows[0].slug;
     const hostileWarnings: string[] = r.body.rows[0].warnings || [];
 
@@ -109,7 +109,7 @@ describe('UNIT 2: hostile text fields cannot break out of the page (JSON-LD + Re
         'yes', 'https://www.amazon.in/dp/B0BENIGN01?tag=alayainsider-21', 'published',
       ].join(','),
     ].join('\n'));
-    expect(benign.body.imported).toBe(1, JSON.stringify({ imported: benign.body.imported, rows: benign.body.rows }, null, 2));
+    if (benign.body.imported !== 1) throw new Error(JSON.stringify({ imported: benign.body.imported, rows: benign.body.rows }, null, 2));
     const benignSlug = benign.body.rows[0].slug;
 
     const { default: Page } = await import('@/app/(public)/product/[slug]/page');
