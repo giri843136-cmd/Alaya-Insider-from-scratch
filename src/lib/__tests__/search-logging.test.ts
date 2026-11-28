@@ -31,7 +31,7 @@ describe('privacy-aware search analytics', () => {
 
   it('caps and normalizes query length and whitespace', () => {
     expect(sanitizeSearchLogQuery('  coffee   machine  ')).toBe('coffee machine');
-    expect(sanitizeSearchLogQuery('x'.repeat(500))).toHaveLength(120);
+    expect(sanitizeSearchLogQuery('coffee '.repeat(50))).toHaveLength(120);
   });
 
   it('prunes at most the configured batch of entries older than 90 days', () => {
