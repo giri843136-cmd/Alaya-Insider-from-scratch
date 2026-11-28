@@ -161,7 +161,7 @@ jobs:
           fi
           echo "All four environment secrets present (values never printed)."
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false      # no token left behind for later steps
           fetch-depth: 1

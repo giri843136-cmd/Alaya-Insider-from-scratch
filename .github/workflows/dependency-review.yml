@@ -1,0 +1,28 @@
+name: Dependency review
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    # Dependency review is available on public repositories and on private
+    # repositories with GitHub Code Security enabled. Set the repository
+    # variable ENABLE_PRIVATE_CODE_SECURITY=true only after enabling it.
+    if: ${{ github.event.repository.private == false || vars.ENABLE_PRIVATE_CODE_SECURITY == 'true' }}
+    name: Review dependency changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Review dependency changes
+        uses: actions/dependency-review-action@v5
+        with:
+          fail-on-severity: high
+          show-patched-versions: true
