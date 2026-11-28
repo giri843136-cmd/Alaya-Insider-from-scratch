@@ -46,10 +46,15 @@ describe('motion — no new dependency, no hidden content', () => {
     const css = read('src/app/globals.css').replace(/\/\*[\s\S]*?\*\//g, '');
     expect(css).toContain('.reveal-pending {');
     expect(css).toContain('.reveal-pending.is-visible {');
-    // a bare [data-reveal] or a descendant-of-html rule would hide nodes the
-    // observer never registered — the exact bug this replaced
-    expect(/(^|\n)\[data-reveal\]\s*\{/.test(css)).toBe(false);
-    expect(/\.reveal-ready \[data-reveal\]/.test(css)).toBe(false);
+    // The native view-timeline block is a separate animation engine; keep
+    // the observer fallback from introducing global hidden states.
+    const nativeStart = css.indexOf('@supports (animation-timeline: view())');
+    const nativeEnd = css.indexOf('/* ---------------------------------------------------------------------------\n   ENTRANCE MOTION', nativeStart);
+    const observerCss = nativeStart >= 0 && nativeEnd > nativeStart
+      ? css.slice(0, nativeStart) + css.slice(nativeEnd)
+      : css;
+    expect(/(^|\n)\[data-reveal\]\s*\{/.test(observerCss)).toBe(false);
+    expect(/\.reveal-ready \[data-reveal\]/.test(observerCss)).toBe(false);
   });
 
   it('reduced motion overrides the registered nodes, not just the container', () => {
@@ -85,6 +90,17 @@ describe('motion — the observer', () => {
 
   it('defers to the browser’s own scroll-driven timeline when it exists', () => {
     expect(src).toContain("CSS.supports('animation-timeline: view()')");
+  });
+
+  it('native scroll timelines target the data-reveal marker authored by public pages', () => {
+    const css = read('src/app/globals.css');
+    const nativeStart = css.indexOf('@supports (animation-timeline: view())');
+    const nativeEnd = css.indexOf('/* ---------------------------------------------------------------------------\\n   ENTRANCE MOTION', nativeStart);
+    const native = css.slice(nativeStart, nativeEnd);
+    expect(native).toContain('[data-reveal] {');
+    expect(native).toContain('animation-timeline: view()');
+    expect(native).not.toContain('.reveal {');
+    expect(native).toContain('prefers-reduced-motion: no-preference');
   });
 
   it('unobserves after a one-shot reveal and disconnects on unmount', () => {
