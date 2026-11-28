@@ -32,7 +32,7 @@
  * data/alaya.db; cleaned and re-verified). The jest-registry import is the
  * only graph the suite drives.
  */
-import { spawn, execSync, type ChildProcess } from 'child_process';
+import { spawn, execFileSync, type ChildProcess } from 'child_process';
 import fs from 'fs';
 import net from 'net';
 import os from 'os';
@@ -82,7 +82,7 @@ function killTree(pid: number) {
     // Windows: child.kill() only reaches the shell wrapper; the node server
     // survives — the exact mechanism behind the orphaned-server false green.
     try {
-      execSync(`taskkill /PID ${pid} /T /F`, { stdio: 'ignore' });
+      execFileSync('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
     } catch {
       /* already gone */
     }
@@ -165,6 +165,7 @@ describe('UNIT A: slash + tombstone URL contract (real server, real config)', ()
   });
 
   async function raw(url: string) {
+    // Loopback-only test server bound to 127.0.0.1; no external network traffic.
     const res = await fetch(url, { redirect: 'manual' });
     return {
       status: res.status,

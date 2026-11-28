@@ -21,7 +21,7 @@
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
-import { execSync } from 'child_process';
+import { execFileSync } from 'child_process';
 
 const ROOT = process.cwd();
 const WRITER = path.join(ROOT, 'scripts', 'write-build-marker.mjs');
@@ -38,7 +38,7 @@ function stampIn(repoDir: string): { status: number; marker: any | null } {
     for (const key of ['BUILD_SHA', 'GITHUB_SHA', 'COMMIT_SHA', 'SOURCE_COMMIT', 'VERCEL_GIT_COMMIT_SHA', 'ALLOW_UNDATED_BUILD']) {
       delete env[key];
     }
-    execSync('node ' + JSON.stringify(WRITER), {
+    execFileSync(process.execPath, [WRITER], {
       cwd: repoDir,
       stdio: ['ignore', 'pipe', 'pipe'],
       env,
@@ -54,14 +54,14 @@ function stampIn(repoDir: string): { status: number; marker: any | null } {
 function initRepo(): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'alaya-apprev-'));
   fs.mkdirSync(path.join(dir, '.next'), { recursive: true });
-  const git = (args: string) =>
-    execSync('git ' + args, { cwd: dir, stdio: ['ignore', 'pipe', 'ignore'] }).toString();
-  git('init -q');
-  git('config user.email t@example.com');
-  git('config user.name t');
+  const git = (args: string[]) =>
+    execFileSync('git', args, { cwd: dir, stdio: ['ignore', 'pipe', 'ignore'] }).toString();
+  git(['init', '-q']);
+  git(['config', 'user.email', 't@example.com']);
+  git(['config', 'user.name', 't']);
   fs.writeFileSync(path.join(dir, 'f.txt'), 'one\n');
-  git('add -A');
-  git('commit -qm one');
+  git(['add', '-A']);
+  git(['commit', '-qm', 'one']);
   return dir;
 }
 
@@ -99,7 +99,7 @@ describe('x-app-rev is build-derived (no hand counter)', () => {
     try {
       const { status, marker } = stampIn(dir);
       expect(status).toBe(0);
-      const head = execSync('git rev-parse HEAD', { cwd: dir })
+      const head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: dir })
         .toString()
         .trim();
       expect(marker.sha).toBe(head);
@@ -113,16 +113,16 @@ describe('x-app-rev is build-derived (no hand counter)', () => {
     try {
       const first = stampIn(dir);
       expect(first.status).toBe(0);
-      const git = (args: string) =>
-        execSync('git ' + args, { cwd: dir, stdio: ['ignore', 'pipe', 'ignore'] });
+      const git = (args: string[]) =>
+        execFileSync('git', args, { cwd: dir, stdio: ['ignore', 'pipe', 'ignore'] });
       // Advance HEAD ONLY — no source file is touched.
       fs.writeFileSync(path.join(dir, 'untracked-note.txt'), 'timestamp marker\n');
-      git('add -A');
-      git('commit -qm two');
+      git(['add', '-A']);
+      git(['commit', '-qm', 'two']);
       const second = stampIn(dir);
       expect(second.status).toBe(0);
       expect(second.marker.sha).not.toBe(first.marker!.sha);
-      const newHead = execSync('git rev-parse HEAD', { cwd: dir }).toString().trim();
+      const newHead = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: dir }).toString().trim();
       expect(second.marker.sha).toBe(newHead);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
@@ -152,7 +152,7 @@ describe('x-app-rev is build-derived (no hand counter)', () => {
     }
     const marker = JSON.parse(fs.readFileSync(MARKER_PATH, 'utf8'));
     expect(marker.sha).toMatch(/^[0-9a-f]{40}$/);
-    const head = execSync('git rev-parse HEAD', { cwd: ROOT }).toString().trim();
+    const head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT }).toString().trim();
     // A build stamped from a different commit than HEAD is itself the
     // stale-artifact signal this redesign exists to eliminate.
     if (marker.sha !== head) {
@@ -191,14 +191,14 @@ describe('x-app-rev runtime git-HEAD fallback (owner ruling, 2026-09-21)', () =>
 
   function makeRepo(): { dir: string; git: (args: string) => string } {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'alaya-headrev-'));
-    const git = (args: string) =>
-      execSync('git ' + args, { cwd: dir, stdio: ['ignore', 'pipe', 'ignore'] }).toString();
-    git('init -q');
-    git('config user.email t@example.com');
-    git('config user.name t');
+    const git = (args: string[]) =>
+      execFileSync('git', args, { cwd: dir, stdio: ['ignore', 'pipe', 'ignore'] }).toString();
+    git(['init', '-q']);
+    git(['config', 'user.email', 't@example.com']);
+    git(['config', 'user.name', 't']);
     fs.writeFileSync(path.join(dir, 'f.txt'), 'x\n');
-    git('add -A');
-    git('commit -qm init');
+    git(['add', '-A']);
+    git(['commit', '-qm', 'init']);
     return { dir, git };
   }
 
@@ -207,12 +207,12 @@ describe('x-app-rev runtime git-HEAD fallback (owner ruling, 2026-09-21)', () =>
     try {
       const first = runtimeHeadRev(dir);
       expect(first).toMatch(/^[0-9a-f]{40}$/);
-      expect(first).toBe(git('rev-parse HEAD').trim());
+      expect(first).toBe(git(['rev-parse', 'HEAD']).trim());
       // Cache contract: advancing HEAD must NOT change the answer — one
       // resolve per process, exactly like the marker reader.
       fs.writeFileSync(path.join(dir, 'f.txt'), 'y\n');
-      execSync('git add -A', { cwd: dir, stdio: 'ignore' });
-      execSync('git commit -qm second', { cwd: dir, stdio: 'ignore' });
+      execFileSync('git', ['add', '-A'], { cwd: dir, stdio: 'ignore' });
+      execFileSync('git', ['commit', '-qm', 'second'], { cwd: dir, stdio: 'ignore' });
       expect(runtimeHeadRev(dir)).toBe(first);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
@@ -222,8 +222,8 @@ describe('x-app-rev runtime git-HEAD fallback (owner ruling, 2026-09-21)', () =>
   it('reads packed-refs when no loose branch ref exists (host deploy shape)', () => {
     const { dir, git } = makeRepo();
     try {
-      const headSha = git('rev-parse HEAD').trim();
-      git('pack-refs --all');
+      const headSha = git(['rev-parse', 'HEAD']).trim();
+      git(['pack-refs', '--all']);
       const loose = path.join(dir, '.git', 'refs', 'heads', 'main');
       if (fs.existsSync(loose)) fs.rmSync(loose);
       expect(runtimeHeadRev(dir)).toBe(headSha);
@@ -245,7 +245,7 @@ describe('x-app-rev runtime git-HEAD fallback (owner ruling, 2026-09-21)', () =>
   it('resolves a detached HEAD from the direct sha in the HEAD file', () => {
     const { dir, git } = makeRepo();
     try {
-      const headSha = git('rev-parse HEAD').trim();
+      const headSha = git(['rev-parse', 'HEAD']).trim();
       fs.writeFileSync(path.join(dir, '.git', 'HEAD'), headSha + '\n');
       expect(runtimeHeadRev(dir)).toBe(headSha);
     } finally {
@@ -256,7 +256,7 @@ describe('x-app-rev runtime git-HEAD fallback (owner ruling, 2026-09-21)', () =>
   it('precedence: well-formed marker beats git HEAD; malformed marker defers to it', () => {
     const { dir } = makeRepo();
     try {
-      const realHead = execSync('git rev-parse HEAD', { cwd: dir }).toString().trim();
+      const realHead = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: dir }).toString().trim();
       fs.mkdirSync(path.join(dir, '.next'), { recursive: true });
       fs.writeFileSync(
         path.join(dir, '.next', 'build-marker.json'),
