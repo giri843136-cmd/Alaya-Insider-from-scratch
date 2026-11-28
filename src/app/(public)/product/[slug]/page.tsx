@@ -17,6 +17,7 @@ import { enrichProductsWithLivePrice } from '@/lib/amazon-price';
 import { resolveVisitorStore } from '@/lib/geo';
 import { buildProductSchema } from '@/lib/product-schema';
 import type { Metadata } from 'next';
+import { safeJsonLd } from '@/lib/structured-data';
 
 // Geo-aware rendering (visitor store) requires per-request evaluation.
 export const dynamic = 'force-dynamic';
@@ -412,7 +413,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       </div>
 
       <MobileBuyBar product={{ slug: product.slug, name: product.name, brand: product.brand_name, image: product.primary_image }} />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(buildProductSchema(product)) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(buildProductSchema(product)) }} />
     </div>
   );
 }
