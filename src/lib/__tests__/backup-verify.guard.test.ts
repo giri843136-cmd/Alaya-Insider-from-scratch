@@ -82,7 +82,9 @@ function bucket(dbBytes: Buffer, opts: { parts?: number; omit?: string; corruptP
 }
 
 function fakeFetch(objects: Map<string, Obj>, folder = '2026-11-27/') {
-  return (async (input: RequestInfo | URL, init?: RequestInit) => {
+  const calls: Array<{ url: string; method: string; redirect?: string }> = [];
+  const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    calls.push({ url: String(input), method: (init?.method || 'GET').toUpperCase(), redirect: init?.redirect });
     const url = String(input);
     const method = (init?.method || 'GET').toUpperCase();
     if (url.endsWith('/storage/v1/object/list/alaya-backups')) {
@@ -94,7 +96,9 @@ function fakeFetch(objects: Map<string, Obj>, folder = '2026-11-27/') {
     if (!body) return new Response('not found', { status: 404 });
     if (method === 'HEAD') return new Response(null, { status: 200 });
     return new Response(body, { status: 200 });
-  }) as unknown as typeof fetch;
+  }) as unknown as typeof fetch & { calls: Array<{ url: string; method: string; redirect?: string }> };
+  (fetchImpl as any).calls = calls;
+  return fetchImpl;
 }
 
 function run(objects: Map<string, Obj>, folder = '2026-11-27/') {
@@ -123,6 +127,15 @@ describe('backup verification', () => {
     expect(report.compared?.counts).toBe('ok');
     expect(report.compared?.products).toBe('ok');
     expect(report.backup?.manifest).toBe('db/2026-11-27/manifest.json');
+  });
+
+  it('refuses redirects for listing, manifest and backup-part requests', async () => {
+    const { objects } = bucket(makeDb());
+    const fetchImpl = fakeFetch(objects);
+    const report = await verifyLatestBackup({ fetchImpl, record: false, lease: false });
+    expect(report.ok).toBe(true);
+    expect(fetchImpl.calls.length).toBeGreaterThan(1);
+    expect(fetchImpl.calls.every((call) => call.redirect === 'error')).toBe(true);
   });
 
   it('2 · a missing manifest is a failure, not an empty success', async () => {
