@@ -4,7 +4,7 @@ import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
 import { v4 as uuid } from 'uuid';
 import { rateLimit, getClientIP } from "@/lib/rate-limit";
-import { readJsonBody, validateContact } from '@/lib/form-validation';
+import { readJsonBody, validateContact, validateContactReadState, validateContactSubmissionId } from '@/lib/form-validation';
 
 export async function POST(req: NextRequest) {
   ensureDbReady();
@@ -43,11 +43,19 @@ export async function POST(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   const user = await getAuthUser();
   if (!user || !user.permissions.all) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const parsed = await readJsonBody(req);
+  if (!parsed.ok || !parsed.body || typeof parsed.body !== 'object' || Array.isArray(parsed.body)) {
+    return NextResponse.json({ error: 'We could not read that message update. Please try again.' }, { status: 400 });
+  }
+  const body = parsed.body as Record<string, unknown>;
+  const id = validateContactSubmissionId(body.id);
+  if (!id.ok) return NextResponse.json({ error: id.error }, { status: id.status });
+  const isRead = validateContactReadState(body.is_read);
+  if (!isRead.ok) return NextResponse.json({ error: isRead.error }, { status: isRead.status });
+
   ensureDbReady();
-  const { id, is_read } = await req.json();
-  if (!id) return NextResponse.json({ error: 'id is required' }, { status: 400 });
-  const read = is_read === false ? 0 : 1;
-  const info = getDb().prepare('UPDATE contact_submissions SET is_read = ? WHERE id = ?').run(read, id);
+  const read = isRead.value ? 1 : 0;
+  const info = getDb().prepare('UPDATE contact_submissions SET is_read = ? WHERE id = ?').run(read, id.value);
   if (info.changes === 0) return NextResponse.json({ error: 'Not found' }, { status: 404 });
   return NextResponse.json({ success: true, is_read: read });
 }
@@ -55,10 +63,16 @@ export async function PATCH(req: NextRequest) {
 export async function DELETE(req: NextRequest) {
   const user = await getAuthUser();
   if (!user || !user.permissions.all) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const parsed = await readJsonBody(req);
+  if (!parsed.ok || !parsed.body || typeof parsed.body !== 'object' || Array.isArray(parsed.body)) {
+    return NextResponse.json({ error: 'We could not read that message deletion. Please try again.' }, { status: 400 });
+  }
+  const body = parsed.body as Record<string, unknown>;
+  const id = validateContactSubmissionId(body.id);
+  if (!id.ok) return NextResponse.json({ error: id.error }, { status: id.status });
+
   ensureDbReady();
-  const { id } = await req.json();
-  if (!id) return NextResponse.json({ error: 'id is required' }, { status: 400 });
-  const info = getDb().prepare('DELETE FROM contact_submissions WHERE id = ?').run(id);
+  const info = getDb().prepare('DELETE FROM contact_submissions WHERE id = ?').run(id.value);
   if (info.changes === 0) return NextResponse.json({ error: 'Not found' }, { status: 404 });
   return NextResponse.json({ success: true });
 }

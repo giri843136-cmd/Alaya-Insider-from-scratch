@@ -164,3 +164,28 @@ export async function readJsonBody(req: { json: () => Promise<unknown> }): Promi
     return { ok: false };
   }
 }
+
+
+/** Validate an admin inbox identifier without silently rewriting it. */
+export function validateContactSubmissionId(raw: unknown): ValidationResult<string> {
+  if (typeof raw !== 'string') {
+    return { ok: false, status: 400, error: 'A valid message ID is required' };
+  }
+  const hasControl = Array.from(raw).some((character) => {
+    const code = character.charCodeAt(0);
+    return code <= 0x1f || code === 0x7f;
+  });
+  const id = raw.trim();
+  if (!id || id.length > 128 || hasControl) {
+    return { ok: false, status: 400, error: 'A valid message ID is required' };
+  }
+  return { ok: true, value: id };
+}
+
+/** Only explicit booleans may change the admin inbox read state. */
+export function validateContactReadState(raw: unknown): ValidationResult<boolean> {
+  if (typeof raw !== 'boolean') {
+    return { ok: false, status: 400, error: 'is_read must be true or false' };
+  }
+  return { ok: true, value: raw };
+}
