@@ -65,6 +65,16 @@ export function findBrandId(db: Database.Database, name: string): string | null 
   return row?.id ?? null;
 }
 
+/** Resolve a subcategory only when it is a child of the selected category. */
+export function findSubcategoryId(db: Database.Database, name: string, parentId: string): string | null {
+  const slug = slugify(name, { lower: true, strict: true });
+  const row = prepareCached(
+    db,
+    'SELECT id FROM categories WHERE (name = ? OR slug = ?) AND parent_id = ?',
+  ).get(name, slug, parentId) as any;
+  return row?.id ?? null;
+}
+
 /** P4: local paths are checked against the real image library; external URLs say so. */
 export function imageWarning(primaryImage: string): string | null {
   if (!primaryImage) return null;
@@ -219,10 +229,20 @@ export function insertProduct(db: Database.Database, row: ImportRow, userId: str
       return { ...base, error: `Unknown brand "${row.brand}" — create it in the admin first (importers never auto-create brands)` };
     }
   }
+  let subcategoryId: string | null = null;
+  if (row.subcategory) {
+    subcategoryId = findSubcategoryId(db, row.subcategory, categoryId);
+    if (!subcategoryId) {
+      return { ...base, error: `Unknown subcategory "${row.subcategory}" under category "${row.category}" — choose an existing child category` };
+    }
+  }
 
-  const inUrl = row.india_asin ? amazonUrl('in', row.india_asin) : '';
-  const usUrl = row.us_asin ? amazonUrl('com', row.us_asin) : '';
-  const legacyUrl = usUrl || inUrl;
+  const generatedIndiaUrl = row.india_asin ? amazonUrl('in', row.india_asin) : '';
+  const generatedUsUrl = row.us_asin ? amazonUrl('com', row.us_asin) : '';
+  const inUrl = row.india_affiliate_url || generatedIndiaUrl;
+  const usUrl = row.us_affiliate_url || generatedUsUrl;
+  const globalUrl = row.global_affiliate_url || usUrl || inUrl;
+  const legacyUrl = row.affiliate_url || usUrl || inUrl || globalUrl;
 
   // ── ASIN identity: match alive → update in place; match deleted → refuse ──
   const asinMatch =
@@ -244,41 +264,69 @@ export function insertProduct(db: Database.Database, row: ImportRow, userId: str
     const keep = (supplied: boolean | undefined, incoming: unknown, stored: unknown): unknown =>
       supplied === true ? incoming : stored;
     const sup = row.supplied ?? {};
+    const hasAsinInput = Boolean(
+      sup.asin || sup.india_asin || sup.us_asin ||
+      sup.global_affiliate_url || sup.india_affiliate_url || sup.us_affiliate_url,
+    );
+    const keepOrDerived = (field: string, incoming: unknown, derived: unknown, stored: unknown): unknown =>
+      sup[field] === true ? incoming : (hasAsinInput ? derived : stored);
+    const globalNetwork = row.global_affiliate_network || (row.us_asin ? 'Amazon Associates' : '');
+    const indiaNetwork = row.india_affiliate_network || (row.india_asin ? 'Amazon Associates' : '');
     const cols: [string, unknown][] = [
-      ['name', row.name], ['brand_id', brandId], ['category_id', categoryId],
+      ['name', row.name],
+      ['brand_id', keep(sup.brand, brandId, existing.brand_id)],
+      ['category_id', categoryId],
+      ['subcategory_id', sup.subcategory ? subcategoryId : (categoryId !== existing.category_id ? null : existing.subcategory_id)],
+      ['sku', keep(sup.sku, row.sku, existing.sku ?? '')],
       ['current_price', keep(sup.current_price, row.current_price, existing.current_price)],
+      ['previous_price', keep(sup.previous_price, row.previous_price, existing.previous_price)],
       ['currency', keep(sup.currency, row.currency, existing.currency)],
       ['rating', keep(sup.rating, row.rating, existing.rating)],
       ['review_count', keep(sup.review_count, row.review_count, existing.review_count)],
       ['primary_image', keep(sup.primary_image, row.primary_image || '', existing.primary_image)],
-      // UNIT J: provenance — the file's claim when supplied (already
-      // normalized by the parser); absent cell keeps the stored source.
-      ['image_source', keep(sup.image_source, row.image_source || '', (existing as any).image_source ?? '')],
-      ['image_alt', keep(sup.primary_image, row.name, existing.image_alt)],
+      ['image_source', keep(sup.image_source, row.image_source || '', existing.image_source ?? '')],
+      ['gallery_images', keep(sup.gallery_images, JSON.stringify(row.gallery_images || []), existing.gallery_images)],
+      ['thumbnail', keep(sup.thumbnail, row.thumbnail || '', existing.thumbnail ?? '')],
+      ['image_alt', keep(sup.image_alt, row.image_alt || '', existing.image_alt)],
       ['short_description', keep(sup.short_description, row.short_description || '', existing.short_description)],
+      ['full_description', keep(sup.full_description, row.full_description || '', existing.full_description)],
       ['why_we_recommend', keep(sup.why_we_recommend, row.why_we_recommend || '', existing.why_we_recommend)],
       ['best_for', keep(sup.best_for, row.best_for || '', existing.best_for)],
+      ['benefits', keep(sup.benefits, JSON.stringify(row.benefits || []), existing.benefits)],
       ['pros', keep(sup.pros, JSON.stringify(row.pros), existing.pros)],
       ['cons', keep(sup.cons, JSON.stringify(row.cons), existing.cons)],
       ['buying_advice', keep(sup.buying_advice, row.buying_advice || '', existing.buying_advice)],
       ['specifications', keep(sup.specifications, JSON.stringify(row.specifications || {}), existing.specifications)],
-      ['full_description', keep(sup.full_description, row.full_description || '', existing.full_description)],
-      ['benefits', keep(sup.benefits, JSON.stringify(row.benefits || []), existing.benefits)],
       ['tags', keep(sup.tags, JSON.stringify(row.tags), existing.tags)],
       ['status', row.statusSupplied ? (row.status === 'published' ? 'published' : 'draft') : existing.status],
-      ['affiliate_url', legacyUrl], ['global_affiliate_url', usUrl],
-      ['global_active', inUrl ? 1 : 0],
-      ['india_affiliate_url', inUrl], ['india_active', inUrl ? 1 : 0],
-      ['us_affiliate_url', usUrl],
+      ['is_featured', keep(sup.is_featured, row.is_featured ? 1 : 0, existing.is_featured)],
+      ['is_trending', keep(sup.is_trending, row.is_trending ? 1 : 0, existing.is_trending)],
+      ['is_editors_pick', keep(sup.is_editors_pick, row.is_editors_pick ? 1 : 0, existing.is_editors_pick)],
+      ['affiliate_url', keepOrDerived('affiliate_url', row.affiliate_url, legacyUrl, existing.affiliate_url)],
+      ['marketplace', keep(sup.marketplace, row.marketplace, existing.marketplace)],
+      ['affiliate_network', keep(sup.affiliate_network, row.affiliate_network || (row.india_asin || row.us_asin ? 'Amazon Associates' : ''), existing.affiliate_network)],
+      ['tracking_id', keep(sup.tracking_id, row.tracking_id || '', existing.tracking_id)],
+      ['cta_text', keep(sup.cta_text, row.cta_text || 'Check Price', existing.cta_text)],
+      ['global_affiliate_url', keepOrDerived('global_affiliate_url', row.global_affiliate_url, globalUrl, existing.global_affiliate_url)],
+      ['global_affiliate_network', keepOrDerived('global_affiliate_network', row.global_affiliate_network, globalNetwork, existing.global_affiliate_network)],
+      ['global_tracking_id', keepOrDerived('global_tracking_id', row.global_tracking_id, row.us_asin ? 'alayainsider-20' : '', existing.global_tracking_id)],
+      ['global_cta_label', keep(sup.global_cta_label, row.global_cta_label || 'Explore Global Options', existing.global_cta_label)],
+      ['global_active', keep(sup.global_active, row.global_active ? 1 : 0, existing.global_active)],
+      ['india_affiliate_url', keepOrDerived('india_affiliate_url', row.india_affiliate_url, inUrl, existing.india_affiliate_url)],
+      ['india_affiliate_network', keepOrDerived('india_affiliate_network', row.india_affiliate_network, indiaNetwork, existing.india_affiliate_network)],
+      ['india_tracking_id', keepOrDerived('india_tracking_id', row.india_tracking_id, row.india_asin ? 'alayainsider-21' : '', existing.india_tracking_id)],
+      ['india_cta_label', keep(sup.india_cta_label, row.india_cta_label || 'Explore India', existing.india_cta_label)],
+      ['india_active', keep(sup.india_active, row.india_active ? 1 : 0, existing.india_active)],
+      ['us_affiliate_url', keepOrDerived('us_affiliate_url', row.us_affiliate_url, usUrl, existing.us_affiliate_url ?? '')],
+      ['test_period', keep(sup.test_period, row.test_period, existing.test_period ?? '')],
+      ['test_method', keep(sup.test_method, row.test_method, existing.test_method ?? '')],
+      ['reviewer_name', keep(sup.reviewer_name, row.reviewer_name, existing.reviewer_name ?? '')],
+      ['reviewer_date', keep(sup.reviewer_date, row.reviewer_date, existing.reviewer_date ?? '')],
+      ['verdict', keep(sup.verdict, row.verdict, existing.verdict ?? '')],
       ['seo_title', keep(sup.seo_title, row.seo_title || '', existing.seo_title)],
       ['seo_description', keep(sup.seo_description, row.seo_description || '', existing.seo_description)],
-      // 2026-11-26 parity: everything the panel can set, a file can set.
-      ['gallery_images', keep(sup.gallery_images, JSON.stringify(row.gallery_images || []), existing.gallery_images)],
-      ['thumbnail', keep(sup.thumbnail, row.thumbnail || '', (existing as any).thumbnail ?? '')],
-      ['image_alt', keep(sup.image_alt, row.image_alt || row.name, keep(sup.primary_image, row.name, existing.image_alt))],
-      ['previous_price', keep(sup.previous_price, row.previous_price, (existing as any).previous_price ?? null)],
-      ['canonical_url', keep(sup.canonical_url, row.canonical_url || '', (existing as any).canonical_url ?? '')],
-      ['focus_keyword', keep(sup.focus_keyword, row.focus_keyword || '', (existing as any).focus_keyword ?? '')],
+      ['canonical_url', keep(sup.canonical_url, row.canonical_url || '', existing.canonical_url ?? '')],
+      ['focus_keyword', keep(sup.focus_keyword, row.focus_keyword || '', existing.focus_keyword ?? '')],
       ['updated_by', userId],
     ];
     // The slug is NEVER changed by an import update — the URL stays stable.
@@ -377,34 +425,37 @@ export function insertProduct(db: Database.Database, row: ImportRow, userId: str
 
   const id = uuid();
   const status = row.status === 'published' ? 'published' : 'draft';
+  const globalNetwork = row.global_affiliate_network || (row.us_asin ? 'Amazon Associates' : '');
+  const indiaNetwork = row.india_affiliate_network || (row.india_asin ? 'Amazon Associates' : '');
   // Column/value pairs — literal-safe, no hand-counted placeholder lists.
   const cols: [string, unknown][] = [
     ['id', id], ['name', row.name], ['slug', slug], ['brand_id', brandId], ['category_id', categoryId],
-    ['sku', ''],
-    // TASK 4: commercial fields default to NULL (never fabricated 0/priceless
-    // defaults) — the columns are only populated when the CSV supplies a value.
+    ['subcategory_id', subcategoryId], ['sku', row.sku || ''],
     ['current_price', row.current_price], ['previous_price', row.previous_price],
     ['currency', row.currency], ['rating', row.rating], ['review_count', row.review_count],
     ['primary_image', row.primary_image || ''],
-    // The file said so, or it is empty — never a fabricated gallery.
     ['gallery_images', JSON.stringify(row.gallery_images || [])], ['thumbnail', row.thumbnail || ''],
-    // UNIT J: provenance rides with the image ('' = UNVERIFIED, flagged).
-    ['image_source', row.image_source || ''],
-    ['image_alt', row.image_alt || row.name], ['short_description', row.short_description || ''],
-    ['full_description', row.full_description || ''], ['why_we_recommend', row.why_we_recommend || ''], ['best_for', row.best_for || ''],
+    ['image_source', row.image_source || ''], ['image_alt', row.image_alt || row.name],
+    ['short_description', row.short_description || ''], ['full_description', row.full_description || ''],
+    ['why_we_recommend', row.why_we_recommend || ''], ['best_for', row.best_for || ''],
     ['benefits', JSON.stringify(row.benefits || [])], ['pros', JSON.stringify(row.pros)], ['cons', JSON.stringify(row.cons)],
     ['buying_advice', row.buying_advice || ''], ['specifications', JSON.stringify(row.specifications || {})], ['tags', JSON.stringify(row.tags)],
-    ['status', status], ['is_featured', 0], ['is_trending', 0], ['is_editors_pick', 0],
-    ['affiliate_url', legacyUrl], ['marketplace', ''], ['affiliate_network', 'Amazon Associates'],
-    ['tracking_id', ''], ['cta_text', 'Check Price'], ['global_affiliate_url', usUrl],
-    ['global_affiliate_network', 'Amazon Associates'], ['global_tracking_id', 'alayainsider-20'],
-    ['global_cta_label', 'Explore Global Options'], ['global_active', inUrl ? 1 : 0],
-    ['india_affiliate_url', inUrl], ['india_affiliate_network', 'Amazon Associates'],
-    ['india_tracking_id', 'alayainsider-21'], ['india_cta_label', 'Explore India'],
-    ['india_active', inUrl ? 1 : 0], ['us_affiliate_url', usUrl], ['additional_retailers', '[]'],
+    ['status', status], ['is_featured', row.is_featured ? 1 : 0], ['is_trending', row.is_trending ? 1 : 0], ['is_editors_pick', row.is_editors_pick ? 1 : 0],
+    ['affiliate_url', legacyUrl], ['marketplace', row.marketplace || ''],
+    ['affiliate_network', row.affiliate_network || (row.india_asin || row.us_asin ? 'Amazon Associates' : '')],
+    ['tracking_id', row.tracking_id || ''], ['cta_text', row.cta_text || 'Check Price'],
+    ['global_affiliate_url', globalUrl], ['global_affiliate_network', globalNetwork],
+    ['global_tracking_id', row.global_tracking_id || (row.us_asin ? 'alayainsider-20' : '')],
+    ['global_cta_label', row.global_cta_label || 'Explore Global Options'], ['global_active', row.global_active ? 1 : 0],
+    ['india_affiliate_url', inUrl], ['india_affiliate_network', indiaNetwork],
+    ['india_tracking_id', row.india_tracking_id || (row.india_asin ? 'alayainsider-21' : '')],
+    ['india_cta_label', row.india_cta_label || 'Explore India'], ['india_active', row.india_active ? 1 : 0],
+    ['us_affiliate_url', usUrl], ['additional_retailers', '[]'],
     ['seo_title', row.seo_title || ''], ['seo_description', row.seo_description || ''],
-    ['canonical_url', row.canonical_url || ''], ['focus_keyword', row.focus_keyword || ''], ['created_by', userId],
-    ['published_at', status === 'published' ? new Date().toISOString() : null],
+    ['canonical_url', row.canonical_url || ''], ['focus_keyword', row.focus_keyword || ''],
+    ['test_period', row.test_period || ''], ['test_method', row.test_method || ''],
+    ['reviewer_name', row.reviewer_name || ''], ['reviewer_date', row.reviewer_date || ''], ['verdict', row.verdict || ''],
+    ['created_by', userId], ['published_at', status === 'published' ? new Date().toISOString() : null],
   ];
   // Identical SQL for every create row (values differ) — compiled once.
   prepareCached(
