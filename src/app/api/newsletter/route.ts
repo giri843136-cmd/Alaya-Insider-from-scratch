@@ -9,12 +9,13 @@ import { readJsonBody, validateNewsletter } from '@/lib/form-validation';
 export async function GET(req: NextRequest) {
   ensureDbReady();
   const user = await getAuthUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!user || !user.permissions.all) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   const db = getDb();
   const url = new URL(req.url);
-  const page = Math.max(1, parseInt(url.searchParams.get('page') || '1'));
-  const limit = parseInt(url.searchParams.get('limit') || '50');
+  const page = Math.max(1, Number.parseInt(url.searchParams.get('page') || '1', 10) || 1);
+  const requestedLimit = Number.parseInt(url.searchParams.get('limit') || '50', 10) || 50;
+  const limit = Math.min(200, Math.max(1, requestedLimit));
   const offset = (page - 1) * limit;
 
   const total = (db.prepare('SELECT COUNT(*) as cnt FROM newsletter_subscribers').get() as any).cnt;
