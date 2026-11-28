@@ -118,6 +118,6 @@ export async function POST(req: NextRequest) {
  */
 export async function GET() {
   const user = await getAuthUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!user || !user.permissions.all) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   return NextResponse.json({ error: 'Method not allowed' }, { status: 405 });
 }
