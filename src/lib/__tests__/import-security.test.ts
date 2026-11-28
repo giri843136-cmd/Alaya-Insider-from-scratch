@@ -89,8 +89,8 @@ describe('UNIT 2: hostile text fields cannot break out of the page (JSON-LD + Re
 
   it('imports the hostile row, then the rendered page carries ZERO extra script tags vs a benign row', async () => {
     const r = await callImport(HOSTILE_CSV);
-    expect(r.status).toBe(200);
-    if (r.body.imported !== 1) throw new Error(JSON.stringify({ imported: r.body.imported, rows: r.body.rows }, null, 2));
+    if (r.status !== 200) throw new Error(JSON.stringify({ status: r.status, body: r.body }, null, 2));
+    if (r.body.imported !== 1) throw new Error(JSON.stringify({ status: r.status, imported: r.body.imported, rows: r.body.rows, error: r.body.error }, null, 2));
     const hostileSlug = r.body.rows[0].slug;
     const hostileWarnings: string[] = r.body.rows[0].warnings || [];
 
