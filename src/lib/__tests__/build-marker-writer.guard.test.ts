@@ -65,13 +65,18 @@ describe('write-build-marker', () => {
     }
   });
 
-  it('inside the repo it still stamps the real branch commit', () => {
+  it('inside the repo it stamps the real commit via Git or a verified baked identity', () => {
     const result = runWriter(process.cwd());
     const head = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 
     expect(result.code).toBe(0);
     expect(result.marker.sha).toBe(head);
-    expect(result.marker.buildSource).toBe('git');
+    expect(['git', 'baked-identity']).toContain(result.marker.buildSource);
+    if (result.marker.buildSource === 'baked-identity') {
+      expect(result.marker.treeVerified).toBe(true);
+      expect(result.marker.filesChecked).toBeGreaterThan(0);
+      expect(result.marker.digest).toMatch(/^[a-f0-9]{64}$/);
+    }
   });
 
   it("the owner's rule is intact: with no identity and no opt-in the build FAILS", () => {
