@@ -56,7 +56,7 @@ function buildUsageMap(db: ReturnType<typeof getDb>): Map<string, number> {
 export async function GET() {
   ensureDbReady();
   const user = await getAuthUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!user || !user.permissions.all) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   const db = getDb();
   const refs = buildUsageMap(db);
