@@ -131,6 +131,29 @@ describe('parseImportCsv', () => {
     expect(rows[0].errors.join(' ')).toMatch(/us_affiliate_url must be an Amazon.com URL/i);
   });
 
+  it('keeps quoted multiline Full Description HTML inside one product row', () => {
+    const csv = [
+      'name,category,asin,full_description',
+      'Multiline HTML Product,Electronics,B0MULTI001,"<p>First paragraph.</p>',
+      '<p>Second paragraph with <strong>markup</strong>.</p>"',
+    ].join('\n');
+    const { rows } = parseImportCsv(csv);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].line).toBe(2);
+    expect(rows[0].errors).toEqual([]);
+    expect(rows[0].full_description).toBe(
+      '<p>First paragraph.</p>\n<p>Second paragraph with <strong>markup</strong>.</p>',
+    );
+  });
+
+  it('refuses an unterminated quoted CSV cell with a row-level explanation', () => {
+    const { rows } = parseImportCsv(
+      'name,category,asin,full_description\\nBroken HTML Product,Electronics,B0MULTI001,"<p>Never closed',
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0].errors.join(' ')).toMatch(/unterminated quoted cell/i);
+  });
+
   it('normalises ASINs to upper case and skips blank lines', () => {
     const { rows } = parseImportCsv(`${header}\nLower Kurti,Women,,b0aaaa1111,,,,\n\n\nUpper Kurti,Men,,B0BBBB2222,,,,\n`);
     expect(rows).toHaveLength(2);
