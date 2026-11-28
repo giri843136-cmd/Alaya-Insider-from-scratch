@@ -7,7 +7,7 @@ import { v4 as uuid } from 'uuid';
 export async function GET() {
   ensureDbReady();
   const user = await getAuthUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!user || !user.permissions.all) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   const users = getDb().prepare(`
     SELECT u.id, u.email, u.username, u.first_name, u.last_name, u.is_active,
