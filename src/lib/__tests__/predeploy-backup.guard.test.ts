@@ -363,7 +363,11 @@ describe('predeploy backup', () => {
           });
         }
         if (url.includes('catalogue.db.gz.part-01')) {
-          return new Response(fs.readFileSync(process.env.ALAYA_TEST_SUPABASE_PART), {
+          const part = fs.readFileSync(process.env.ALAYA_TEST_SUPABASE_PART);
+          const body = process.env.ALAYA_TEST_SUPABASE_OVERSIZE === '1'
+            ? Buffer.concat([part, Buffer.alloc(1024, 0x61)])
+            : part;
+          return new Response(body, {
             status: 200, headers: { 'Content-Type': 'application/gzip' }
           });
         }
@@ -409,6 +413,33 @@ describe('predeploy backup', () => {
     expect(fs.readFileSync(fixturePart)).toEqual(fixturePartBefore);
     const leftovers = fs.readdirSync(os.tmpdir()).filter((name) => name.startsWith('alaya-supabase-diagnostic-'));
     expect(leftovers).toEqual([]);
+
+    // An object that exceeds its manifest size is stopped during streaming;
+    // it must never be fully written to the temporary part file.
+    const oversized = run(nodejs, home, {
+      SUPABASE_URL: 'https://test-project.supabase.co',
+      SUPABASE_SERVICE_KEY: 'sb_secret_test-only',
+      BACKUP_BUCKET: 'alaya-backups',
+      ALAYA_TEST_SUPABASE_MANIFEST: fixtureManifest,
+      ALAYA_TEST_SUPABASE_PART: fixturePart,
+      ALAYA_TEST_SUPABASE_OVERSIZE: '1',
+      NODE_OPTIONS: nodeOptions,
+    });
+    expect(oversized.status).toBe(1);
+    const oversizedLine = JSON.parse(oversized.stdout.split('[predeploy-backup] ')[1]);
+    expect(oversizedLine.offsiteBackups).toMatchObject({
+      configured: true,
+      reachable: true,
+      verifiedCandidateFound: false,
+    });
+    expect(oversizedLine.offsiteBackups.candidates).toContainEqual(expect.objectContaining({
+      source: 'supabase-storage',
+      verified: false,
+      reason: 'part-exceeds-manifest-size-1',
+    }));
+    expect(fs.readFileSync(fixturePart)).toEqual(fixturePartBefore);
+    const oversizedLeftovers = fs.readdirSync(os.tmpdir()).filter((name) => name.startsWith('alaya-supabase-diagnostic-'));
+    expect(oversizedLeftovers).toEqual([]);
   });
 
   it('finds the account-home persistent database even when no database exists inside hbuilds', () => {
