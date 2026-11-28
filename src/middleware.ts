@@ -107,7 +107,7 @@ function hasSameOriginForCookieMutation(request: NextRequest): boolean {
   if (!request.cookies.get('auth_token')?.value) return true;
 
   const authorization = request.headers.get('authorization') || '';
-  if (/^Bearer\\s+\\S+/i.test(authorization)) return true;
+  if (authorization.toLowerCase().startsWith('bearer ')) return true;
 
   const origin = request.headers.get('origin');
   if (origin) {
