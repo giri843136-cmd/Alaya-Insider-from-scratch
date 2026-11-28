@@ -100,7 +100,7 @@ describe('credentials resolution', () => {
     process.env.CREATORS_TOKEN_ENDPOINT = 'http://127.0.0.1:8080/steal';
     try {
       expect(api.getCredentials().tokenEndpoint).toBe(TOKEN_URL);
-      expect(api.getDiagnostics().tokenEndpoint).toBe(TOKEN_URL);
+      expect(api.getDiagnostics().tokenEndpoint).toBe(''); // unsafe override is never echoed to the admin UI
       expect(api.getDiagnostics().tokenEndpointOverrideInvalid).toBe(true);
     } finally {
       if (previous === undefined) delete process.env.CREATORS_TOKEN_ENDPOINT;
