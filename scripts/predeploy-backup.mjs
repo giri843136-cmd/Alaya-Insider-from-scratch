@@ -698,12 +698,10 @@ async function liveDeploymentEvidence(offsiteBackups = null) {
     const inspectedCandidate = storageInspectionRequired && manifestFolder
       ? inspectedCandidates.find((candidate) => candidate.backup === manifestFolder && candidate.verified === true)
       : null;
-    const latestInspectedCandidate = storageInspectionRequired ? inspectedCandidates[0] ?? null : null;
-    const latestStorageBackupVerified = !storageInspectionRequired || Boolean(
-      latestInspectedCandidate &&
-      latestInspectedCandidate.backup === manifestFolder &&
-      latestInspectedCandidate.verified === true,
-    );
+    // A recent, independently restored archive may be an older immutable
+    // candidate while the newest upload is still being repaired by the boot
+    // scheduler. Require the exact archive named by the live verification, not
+    // merely "some backup" and not necessarily the newest failed upload.
     const verifiedAt = Date.parse(verification.at || '');
     const recordedVerified = verification.verified === true;
     const backupConfigured = backupStatus.configured === true;
@@ -729,7 +727,6 @@ async function liveDeploymentEvidence(offsiteBackups = null) {
     else if (!verificationFresh) backupReason = 'offsite-backup-verification-stale';
     else if (!latestRunMatches) backupReason = 'latest-backup-not-verified';
     else if (storageInspectionRequired && !inspectedCandidate) backupReason = 'backup-verification-not-confirmed-by-storage-inspection';
-    else if (!latestStorageBackupVerified) backupReason = 'latest-storage-backup-is-not-verified';
 
     const verified = backupReason === null;
     const accepted = external && recovery === 'ok' && Number.isFinite(products) && products >= 1 && verified;
@@ -748,7 +745,6 @@ async function liveDeploymentEvidence(offsiteBackups = null) {
         createdAt: Number.isFinite(manifestCreatedAt) ? new Date(manifestCreatedAt).toISOString() : null,
         latestRunMatches,
         storageInspectionMatched: storageInspectionRequired ? Boolean(inspectedCandidate) : null,
-        latestStorageBackupVerified: storageInspectionRequired ? latestStorageBackupVerified : null,
       },
       accepted,
       reason: accepted
