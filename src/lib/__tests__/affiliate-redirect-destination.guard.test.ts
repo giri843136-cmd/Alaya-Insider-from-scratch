@@ -30,7 +30,7 @@ describe('affiliate redirect destination validation', () => {
     expect(source).toContain("import { safeOutboundUrl } from '@/lib/outbound-url'");
     expect(source).toContain('const destinationUrl = safeOutboundUrl(body.destination_url)');
     expect(source).toContain('if (!destinationUrl || destinationUrl.length > 2048)');
-    expect(source).toContain('if (!/^[a-z0-9][a-z0-9-]{1,99}$/.test(slug))');
+    expect(source).toContain('!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)');
     expect(source).toContain('if (productId && !getDb().prepare');
     expect(source).toContain('if (body.is_active !== undefined && typeof body.is_active !== \'boolean\')');
     expect(source.indexOf('const destinationUrl = safeOutboundUrl')).toBeLessThan(
@@ -47,7 +47,8 @@ describe('affiliate redirect destination validation', () => {
 
   it('rejects control characters in affiliate metadata and product identifiers', () => {
     const source = read('src/app/api/affiliate-links/route.ts');
-    expect(source).toContain('/[\\\\u0000-\\\\u001f\\\\u007f]/.test(value)');
+    expect(source).toContain('character.charCodeAt(0)');
+    expect(source).toContain('code <= 0x1f || code === 0x7f');
     expect(source).toContain('optionalText(body.product_id, 128)');
     expect(source).toContain('contain no control characters');
   });
@@ -65,6 +66,8 @@ describe('affiliate redirect destination validation', () => {
     expect(source).toContain('That affiliate slug is already in use.');
     expect(source).toContain('status: 409');
     expect(source).toContain("console.error('Affiliate link create failed:'");
+    expect(source).toContain("status: 409");
+    expect(source).toContain("detailLower.includes('unique constraint failed: affiliate_links.slug')");
   });
 
   it('revalidates product and custom affiliate destinations at the final redirect boundary', () => {
