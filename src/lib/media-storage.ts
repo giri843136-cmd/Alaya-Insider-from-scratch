@@ -139,7 +139,7 @@ export function ensureMediaStorage(): MediaStorageInfo {
   if (info.persistent) {
     const legacy = path.resolve(process.cwd(), 'uploads/images');
     const root = path.dirname(path.dirname(info.dir));
-    const marker = path.join(root, '.media-migrated-v1.json');
+    const marker = path.join(info.dir, '.media-migrated-v1.json');
     migrateLegacyMedia(legacy, info.dir, marker);
     migrationComplete = true;
   }
