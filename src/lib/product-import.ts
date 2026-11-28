@@ -247,7 +247,7 @@ export interface ImportResult {
   unknownColumns: string[];
 }
 
-/** Minimal RFC-4180-ish line splitter that respects quoted fields. */
+/** Minimal RFC-4180-ish line splitter retained for single-line headers. */
 export function splitCsvLine(line: string): string[] {
   const out: string[] = [];
   let cur = '';
@@ -265,6 +265,71 @@ export function splitCsvLine(line: string): string[] {
   }
   out.push(cur);
   return out;
+}
+
+export interface CsvRecord {
+  cells: string[];
+  /** Physical source line on which this CSV record begins (1-based). */
+  line: number;
+  malformed?: string;
+}
+
+/**
+ * Parse logical CSV records, not physical lines. Newlines inside a quoted
+ * description/HTML cell remain part of that cell; CRLF and LF files both work.
+ */
+export function splitCsvRecords(text: string): CsvRecord[] {
+  const source = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+  const records: CsvRecord[] = [];
+  let cells: string[] = [];
+  let field = '';
+  let inQuotes = false;
+  let line = 1;
+  let recordLine = 1;
+
+  for (let i = 0; i < source.length; i++) {
+    const ch = source[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (source[i + 1] === '"') {
+          field += '"';
+          i += 1;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        field += ch;
+        if (ch === '\n') line += 1;
+      }
+      continue;
+    }
+
+    if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ',') {
+      cells.push(field);
+      field = '';
+    } else if (ch === '\n') {
+      cells.push(field);
+      records.push({ cells, line: recordLine });
+      cells = [];
+      field = '';
+      line += 1;
+      recordLine = line;
+    } else {
+      field += ch;
+    }
+  }
+
+  if (field.length > 0 || cells.length > 0 || (source.length > 0 && source[source.length - 1] !== '\n')) {
+    cells.push(field);
+    records.push({
+      cells,
+      line: recordLine,
+      ...(inQuotes ? { malformed: 'unterminated quoted cell — close the quote before importing' } : {}),
+    });
+  }
+  return records;
 }
 
 
@@ -440,27 +505,17 @@ function parseBooleanCell(value: string, field: string, fallback: boolean, error
 
 
 export function parseImportCsv(text: string): ImportResult {
-  // UNIT 1: tolerate a UTF-8 BOM (Excel on Windows) — strip it before any
-  // other processing so the first header cell never carries it.
-  const lines = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n');
+  const records = splitCsvRecords(text);
   const unknownColumns: string[] = [];
   const rows: ImportRow[] = [];
   const seenSlugs: string[] = [];
   const known = new Set(IMPORT_COLUMNS.map(c => c.toLowerCase()));
 
-  // Find the header (first non-empty line).
-  let headerIdx = -1;
-  let header: string[] = [];
-  for (let i = 0; i < lines.length; i++) {
-    if (lines[i].trim()) {
-      header = splitCsvLine(lines[i]).map(h => h.trim().toLowerCase());
-      headerIdx = i;
-      break;
-    }
-  }
-  if (headerIdx === -1 || !header.length) {
-    return { rows, unknownColumns };
-  }
+  // Find the first logical non-empty record. Quoted multiline values in all
+  // later records are retained as one cell instead of becoming fake rows.
+  const headerIdx = records.findIndex((record) => record.cells.some((cell) => cell.trim() !== ''));
+  if (headerIdx === -1) return { rows, unknownColumns };
+  const header = records[headerIdx].cells.map((h) => h.trim().toLowerCase());
 
   for (const h of header) {
     if (!known.has(h)) unknownColumns.push(h);
@@ -470,11 +525,10 @@ export function parseImportCsv(text: string): ImportResult {
     return idx >= 0 ? (row[idx] ?? '').trim() : '';
   };
 
-  for (let i = headerIdx + 1; i < lines.length; i++) {
-    const raw = lines[i].trim();
-    if (!raw) continue;
-    const cells = splitCsvLine(raw);
-    if (cells.length === 1 && cells[0] === '') continue;
+  for (let i = headerIdx + 1; i < records.length; i++) {
+    const record = records[i];
+    const cells = record.cells;
+    if (cells.length === 1 && cells[0].trim() === '') continue;
 
     const warnings: string[] = [];
 
@@ -486,6 +540,7 @@ export function parseImportCsv(text: string): ImportResult {
     const errors: string[] = [];
     if (!name) errors.push('missing name');
     if (!category) errors.push('missing category');
+    if (record.malformed) errors.push(record.malformed);
     if (rowBytes > ROW_TOTAL_CAP) {
       errors.push(`row exceeds the ${ROW_TOTAL_CAP}-byte limit (${rowBytes} bytes) — shorten the row`);
     }
@@ -655,7 +710,7 @@ export function parseImportCsv(text: string): ImportResult {
     }
 
     rows.push({
-      line: i + 1,
+      line: record.line,
       name: safeCol(cells, 'name') || name,
       category: safeCol(cells, 'category') || category,
       subcategory: safeCol(cells, 'subcategory'),
