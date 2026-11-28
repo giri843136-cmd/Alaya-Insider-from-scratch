@@ -24,7 +24,8 @@ describe('peer-IP diagnostic route access', () => {
   it('documents the secret-protected diagnostic curl and safe input handling', () => {
     const runbook = read('RUNBOOK.md');
     expect(runbook).toContain('read -rsp "CRON_SECRET: " CRON_SECRET');
-    expect(runbook).toContain('"X-Cron-Secret: $CRON_SECRET"');
+    expect(runbook).toContain('curl -s --config - <<EOF');
+    expect(runbook).toContain('X-Cron-Secret: ${CRON_SECRET}');
     expect(runbook).toContain("unset CRON_SECRET");
   });
 });
