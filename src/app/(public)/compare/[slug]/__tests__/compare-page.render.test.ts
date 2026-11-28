@@ -62,8 +62,7 @@ d('compare page render (FIX I)', () => {
       await new Promise(r => setTimeout(r, 500));
       try {
         // Loopback-only test server bound to 127.0.0.1; no external network traffic.
-        // nosemgrep: react-insecure-request
-        const res = await fetch(`${BASE}/admin/login`); // nosemgrep
+        const res = await fetch(`${BASE}/admin/login`);
         up = res.status === 200;
       } catch {
         /* not up yet */
@@ -98,8 +97,7 @@ d('compare page render (FIX I)', () => {
     db.close();
 
         // Loopback-only test server bound to 127.0.0.1; no external network traffic.
-        // nosemgrep: react-insecure-request
-    const res = await fetch(`${BASE}/compare/${SLUG}`); // nosemgrep
+    const res = await fetch(`${BASE}/compare/${SLUG}`);
     const html = await res.text();
     expect(res.status).toBe(200);
     expect(html).toContain('Render Test Comparison');
@@ -126,8 +124,7 @@ d('compare page render (FIX I)', () => {
     db.close();
 
         // Loopback-only test server bound to 127.0.0.1; no external network traffic.
-        // nosemgrep: react-insecure-request
-    const res = await fetch(`${BASE}/product/${PRODUCT_SLUG}`); // nosemgrep
+    const res = await fetch(`${BASE}/product/${PRODUCT_SLUG}`);
     const html = await res.text();
     expect(res.status).toBe(200);
     // Real page render (no vacuous pass on a 404/error shell):
