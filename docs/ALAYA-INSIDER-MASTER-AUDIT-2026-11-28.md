@@ -2,7 +2,7 @@
 
 **Reviewed:** 2026-11-28  
 **Repository:** `giri843136-cmd/Alaya-Insider-from-scratch`  
-**Main commit reviewed:** `3081f124d2f31464636208f9b950a6df5b9acffa`  
+**Main commit reviewed:** `623973f437daf620819276196026389ef8c98473`  
 **Scope:** security, database integrity, administration, performance, search, customer experience, motion, SEO, accessibility and production verification.
 
 This is a source/CI audit ledger. A green GitHub build does not prove that Hostinger is serving the same commit, that the live database is backed up, or that the site has passed an external penetration test.
@@ -37,6 +37,7 @@ The following fixes are merged into `main` and have passed the repository's full
 - [PR #170 — peer-IP diagnostic protection](https://github.com/giri843136-cmd/Alaya-Insider-from-scratch/pull/170): the diagnostic requires both explicit `DEBUG_IP=1` and the existing `CRON_SECRET` header. Missing/incorrect credentials get the same 404 response. The runbook passes the secret to curl via standard input rather than shell history or process arguments.
 - [PR #171 — bounded autocomplete SQL input](https://github.com/giri843136-cmd/Alaya-Insider-from-scratch/pull/171): the shared 100-character normalization is applied before the product-prefix SQL lookup, and the department scope is bounded.
 - [PR #172 — MCP tool cost and input limits](https://github.com/giri843136-cmd/Alaya-Insider-from-scratch/pull/172): the MCP search inputs are normalized before ranking/SQL; product slugs are bounded and validated; the full-catalogue `find_products` tool is limited to 20 calls per IP per minute and to one such scan per JSON-RPC request/batch.
+- [PR #174 — Hostinger pre-deploy database diagnostics and path alignment](https://github.com/giri843136-cmd/Alaya-Insider-from-scratch/pull/174): the pre-deploy snapshot resolver now mirrors the runtime persistent-root order, honors genuinely external `DATABASE_PATH`, rejects symlinks into `hbuilds`, and emits a bounded schema/count summary of up to five alternate database candidates when the selected database lacks the ALAYA `products` table. It does not silently substitute an older candidate or modify source files. CI passed (229 suites, 2,120 tests). The next Hostinger build log is still needed to identify the actual active database path and prove a verified snapshot succeeds.
 
 Older overlapping pull requests #161 and #163 were closed as superseded by merged PRs #166/#167 and #165 respectively.
 
@@ -54,7 +55,7 @@ The latest merged batch, PR #172, completed the following workflow successfully:
 - build-identity generation;
 - full Jest regression suite.
 
-The latest full regression summary reported **227 passing suites and 2,110 passing tests**, **11 skipped suites and 132 skipped tests**, and **one todo**. Skipped tests are not counted as passing coverage; their conditions should be reviewed before claiming every integration path was exercised.
+The latest pre-deploy database diagnostic batch, PR #174, reported **229 passing suites and 2,120 passing tests**, **11 skipped suites and 132 skipped tests**, and **one todo**. Skipped tests are not counted as passing coverage; their conditions should be reviewed before claiming every integration path was exercised.
 
 The earlier Hostinger build log supplied for PR #155 showed two module-resolution warnings for `nodemailer` and Node's `fs`. These warnings were not reproduced in the later successful GitHub production build logs after the dependency and browser-safe SEO module changes. This is CI evidence, not proof of Hostinger's current running bundle.
 
@@ -89,7 +90,7 @@ The GitHub integration could not read classic branch-protection settings, and th
 
 These items are **not claimed complete** by source changes or GitHub CI:
 
-1. **Hostinger deployment identity and database gate:** the latest Hostinger log supplied in this conversation is build `01a22218-fab3-7307-8869-a3ef8a46332b`. It checked out `68d27d7` (PR #170) but failed before `next build` at `predeploy-backup.mjs`: `source database has no products table; refusing an unverified snapshot`. That build did not publish. Main subsequently advanced through PR #171 and PR #172 to `3081f124d2f31464636208f9b950a6df5b9acffa`; no Hostinger success log for that newer main commit has yet been supplied. PR #174 adds read-only candidate diagnostics without bypassing the backup guard.
+1. **Hostinger deployment identity and database gate:** the latest Hostinger log supplied in this conversation is build `01a22218-fab3-7307-8869-a3ef8a46332b`. It checked out `68d27d7` (PR #170) but failed before `next build` at `predeploy-backup.mjs`: `source database has no products table; refusing an unverified snapshot`. That build did not publish. Main subsequently advanced through PR #174 to `623973f437daf620819276196026389ef8c98473`. PR #174 now logs a bounded, path-free summary of the active database candidate and up to five alternatives while preserving the fail-closed backup guard. **No Hostinger success log for commit `623973f4` or later has been supplied**, so the production data-path issue remains open until the next build produces a verified snapshot result.
 2. **Database path and backups:** confirm the live app's `DATABASE_PATH` / `ALAYA_DATA_DIR` resolves outside the deployment tree, confirm every Node worker uses the same persistent database, inspect the pre-deploy backup result and perform a restore test against a separate copy.
 3. **Media persistence:** verify `/api/version` and admin system health report persistent media storage, complete migration checks and confirm uploaded files survive a redeploy.
 4. **Trusted client IP:** verify Hostinger's trusted edge overwrites `X-Real-IP`/appends the expected `X-Forwarded-For` hop and that direct-origin access cannot spoof the limiter identity. Use the protected peer-IP diagnostic only for a short, controlled test window.
