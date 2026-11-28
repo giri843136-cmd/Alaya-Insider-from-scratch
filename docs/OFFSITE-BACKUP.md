@@ -30,6 +30,18 @@ SUPABASE_SECRET_KEY=<secret key from Supabase → Project Settings → API>
 curl https://alayainsider.com/api/version     →  backup: { configured: true, lastRun: … }
 ```
 
+Backup verification is bound to the exact immutable manifest path. A successful verification
+of yesterday's archive cannot silently bless a newer upload. The boot scheduler checks whether
+the latest successful upload is the one recorded as restored; if not, it re-verifies the latest
+manifest. A failed recent upload is not retried into a pile of identical archives; the normal
+daily cadence gets the next attempt.
+
+For deployment safety, a verified archive must be no more than **30 hours old** (the daily
+schedule plus a six-hour grace window), and the verification timestamp must be at or after that
+archive's creation time. The build also checks that a newer successful upload does not exist
+without its own verification. If these checks fail, the build stops instead of treating an old
+green verification as current.
+
 Nothing else is required: restore-verification starts immediately after database initialization on
 the next boot. If the existing copy cannot be restored, a fresh copy is uploaded and verified.
 
