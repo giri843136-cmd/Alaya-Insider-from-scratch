@@ -96,7 +96,7 @@ const nextConfig = {
       // headers (Cache-Control/Pragma/Expires/Surrogate-Control) are owned by
       // src/proxy.ts, which branches per-request (admin/API/cookie/
       // anonymous/images). This config previously ALSO set a no-store family
-      // on /admin/:path* — layered duplication that could never win (middleware
+      // on /admin/:path* — layered duplication that could never win (proxy
       // runs closer to the response) and only muddied header forensics.
       // This headers() block now carries SECURITY headers ONLY.
       {
