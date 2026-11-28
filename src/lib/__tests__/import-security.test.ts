@@ -85,7 +85,7 @@ describe('UNIT 2: hostile text fields cannot break out of the page (JSON-LD + Re
       'A test fixture for safe rendering of imported catalogue fields.',
       'yes', 'https://www.amazon.in/dp/B0HOSTILE1?tag=alayainsider-21', 'published',
     ].join(','),
-  ].join('\\n');
+  ].join('\n');
 
   it('imports the hostile row, then the rendered page carries ZERO extra script tags vs a benign row', async () => {
     const r = await callImport(HOSTILE_CSV);
@@ -148,7 +148,7 @@ describe('UNIT 2: hostile text fields cannot break out of the page (JSON-LD + Re
         ...[hostile, hostile, hostile, hostile, hostile, hostile],
         'yes', 'https://www.amazon.in/dp/B0FIELD001?tag=alayainsider-21', 'published',
       ].join(','),
-    ].join('\\n');
+    ].join('\n');
     const r = await callImport(csv);
     expect(r.body.imported).toBe(1);
     const slug = r.body.rows[0].slug;
@@ -189,7 +189,7 @@ describe('UNIT 2: affiliate-link policy — amazon only, /dp|/gp/product paths, 
         'yes', 'https://www.amazon.in/dp/B0HIJACK11?tag=alayainsider-21',
         'Buy now https://evil.example/dp/B0X?tag=other-21', 'published',
       ].join(','),
-    ].join('\\n');
+    ].join('\n');
     const r = await callImport(csv);
     expect(r.status).toBe(200);
     const slug = r.body.rows[0].slug;
@@ -254,7 +254,7 @@ describe('UNIT 2: formula injection — neutered on every import and export path
         'yes', 'https://www.amazon.in/dp/B0FORMULA1?tag=alayainsider-21',
         'published',
       ].join(','),
-    ].join('\\n');
+    ].join('\n');
     const r = await callImport(csv);
     expect(r.status).toBe(200);
     expect(r.body.imported).toBe(1);
