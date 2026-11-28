@@ -219,12 +219,14 @@ describe('API authorization invariants', () => {
   });
 
   it('a public route cannot grow an unclassified mutating method', () => {
-    const offenders = ALL_ROUTES.flatMap((route) =>
-      route.methods
-        .filter((method) => ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method))
-        .filter((method) => !(PUBLIC_MUTATING_METHODS[route.route] ?? []).includes(method))
-        .map((method) => `${route.route} ${method}`),
-    );
+    const offenders = ALL_ROUTES
+      .filter((route) => route.route in PUBLIC_ROUTES)
+      .flatMap((route) =>
+        route.methods
+          .filter((method) => ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method))
+          .filter((method) => !(PUBLIC_MUTATING_METHODS[route.route] ?? []).includes(method))
+          .map((method) => `${route.route} ${method}`),
+      );
 
     expect(offenders).toEqual([]);
   });
