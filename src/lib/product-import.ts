@@ -29,8 +29,9 @@ import { normalizeImageSource } from '@/lib/image-provenance';
  * Amazon.com-only and its ASIN is extracted from the URL automatically.
  * Legacy asin / india_asin / us_asin columns remain supported.
  *
- * Products are imported as drafts unless status=published. Every imported row
- * gets draft-safe defaults so nothing appears live before review.
+ * Products are imported as drafts unless a valid status is supplied. Optional
+ * status values match the product editor: draft, in_review, ready, published,
+ * archived, out_of_stock and expired.
  */
 
 export const IMPORT_COLUMNS = [
