@@ -66,7 +66,9 @@ export async function POST(req: NextRequest) {
       // A trusted source IP is still counted/locked; for an untrusted address,
       // there is no safe IP identity and the shared bucket must never block
       // unrelated users.
-      recordFailure(user ? accountKey : UNTRUSTABLE_BUCKET, ipKey);
+      if (user || ip !== IP_UNTRUSTABLE) {
+        recordFailure(user ? accountKey : UNTRUSTABLE_BUCKET, ipKey);
+      }
       const left = MAX_FAILURES - getLockStatus(accountKey).failures;
       return NextResponse.json(
         { error: left > 0 ? `Invalid credentials` : 'Too many failed attempts. Account locked for 15 minutes.' },
