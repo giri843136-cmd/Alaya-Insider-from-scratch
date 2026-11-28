@@ -108,18 +108,49 @@ describe('refreshGeoLite2 — atomic swap + keep-old-on-failure', () => {
     const target = path.join(tmpDir, 'GeoLite2-Country.mmdb');
     process.env.GEOIP_DB_PATH = target;
     process.env.MAXMIND_LICENSE_KEY = 'test-key';
-    fetchMock = jest.fn(async (_input: any, _init?: RequestInit) => new Response(goodArchive())) as any;
+    fetchMock = jest.fn(async (input: any, init?: RequestInit) => {
+      if (String(input).includes('download.maxmind.com')) {
+        return new Response(null, {
+          status: 302,
+          headers: { location: 'https://mm-prod-geoip-databases.a2649acb697e2c09b632799562c076f2.r2.cloudflarestorage.com/signed/archive?X-Amz-Signature=test' },
+        });
+      }
+      return new Response(goodArchive());
+    }) as any;
     (global as any).fetch = fetchMock;
 
     const r = await mod.refreshGeoLite2();
     expect(r.ok).toBe(true);
     expect(r.archiveDate).toBe('20991231');
     expect(r.bytes).toBe(DB_CONTENT().length);
-    expect(fetchMock.mock.calls[0][1]?.redirect).toBe('error');
+    expect(fetchMock.mock.calls).toHaveLength(2);
+    expect(fetchMock.mock.calls[0][1]?.redirect).toBe('manual');
+    expect(String(fetchMock.mock.calls[0][0])).toContain('license_key=test-key');
+    expect(String(fetchMock.mock.calls[1][0])).toContain('mm-prod-geoip-databases.a2649acb697e2c09b632799562c076f2.r2.cloudflarestorage.com');
+    expect(String(fetchMock.mock.calls[1][0])).not.toContain('test-key');
+    expect(fetchMock.mock.calls[1][1]).toEqual({ redirect: 'error' });
     expect(fs.existsSync(target)).toBe(true);
     expect(fs.readFileSync(target).subarray(0, MMDB_MAGIC.length).equals(MMDB_MAGIC)).toBe(true);
     // No temp files left behind.
     expect(fs.readdirSync(tmpDir).filter(f => f.includes('.tmp-'))).toHaveLength(0);
+  });
+
+  it('rejects an unapproved MaxMind redirect host and preserves the previous database', async () => {
+    const target = path.join(tmpDir, 'GeoLite2-Country.mmdb');
+    fs.writeFileSync(target, 'OLD-DB-CONTENT');
+    process.env.GEOIP_DB_PATH = target;
+    process.env.MAXMIND_LICENSE_KEY = 'test-key';
+    fetchMock = jest.fn(async () => new Response(null, {
+      status: 302,
+      headers: { location: 'https://attacker.example/collect?license_key=test-key' },
+    })) as any;
+    (global as any).fetch = fetchMock;
+
+    const result = await mod.refreshGeoLite2();
+    expect(result.ok).toBe(false);
+    expect(result.reason).toMatch(/redirect destination/i);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fs.readFileSync(target, 'utf8')).toBe('OLD-DB-CONTENT');
   });
 
   it('keeps the previous DB when the download fails (HTTP error)', async () => {
