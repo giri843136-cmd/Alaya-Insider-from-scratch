@@ -42,6 +42,40 @@ function isInside(candidate, parent) {
   return relative === '' || (relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative));
 }
 
+function realOrLexical(p) {
+  const absolute = path.resolve(p);
+  try {
+    return fs.realpathSync(absolute);
+  } catch {
+    // Resolve the closest existing parent so a not-yet-created directory
+    // reached through a symlink receives the same treatment as its real path.
+    const suffix = [];
+    let current = absolute;
+    while (!fs.existsSync(current)) {
+      const parent = path.dirname(current);
+      if (parent === current) return absolute;
+      suffix.unshift(path.basename(current));
+      current = parent;
+    }
+    try {
+      return path.join(fs.realpathSync(current), ...suffix);
+    } catch {
+      return absolute;
+    }
+  }
+}
+
+function isInsideResolved(candidate, parent) {
+  return isInside(candidate, parent) || isInside(realOrLexical(candidate), realOrLexical(parent));
+}
+
+function isDeploymentPath(candidate, hbuilds) {
+  const lexicalParts = path.resolve(candidate).split(path.sep);
+  const realParts = realOrLexical(candidate).split(path.sep);
+  return lexicalParts.includes('hbuilds') || realParts.includes('hbuilds') ||
+    isInsideResolved(candidate, hbuilds);
+}
+
 function canWritePersistentDir(dir) {
   const probe = path.join(dir, `.predeploy-write-probe-${process.pid}`);
   try {
@@ -70,7 +104,7 @@ function resolvePersistentRoot({ cwd, hbuilds, env, home }) {
     const dir = path.resolve(choice.dir);
     if (seen.has(dir)) continue;
     seen.add(dir);
-    if (isInside(dir, cwd) || isInside(dir, hbuilds)) continue;
+    if (isInsideResolved(dir, cwd) || isDeploymentPath(dir, hbuilds)) continue;
     if (!canWritePersistentDir(dir)) continue;
     return { dir, source: choice.source };
   }
@@ -113,7 +147,7 @@ function candidates({ cwd, hbuilds, env, persistentRoot }) {
   const envDb = String(env.DATABASE_PATH || '').trim();
   if (envDb) {
     const resolved = path.resolve(cwd, envDb);
-    if (!hbuilds || !isInside(resolved, hbuilds)) {
+    if (!hbuilds || !isDeploymentPath(resolved, hbuilds)) {
       add(resolved, 'DATABASE_PATH', 0);
     }
   }
@@ -193,7 +227,7 @@ function main() {
   const home = os.homedir();
   const configuredDb = String(process.env.DATABASE_PATH || '').trim();
   const configuredDbPath = configuredDb ? path.resolve(cwd, configuredDb) : null;
-  const configuredDbIsExternal = Boolean(configuredDbPath && !isInside(configuredDbPath, hbuilds));
+  const configuredDbIsExternal = Boolean(configuredDbPath && !isDeploymentPath(configuredDbPath, hbuilds));
   // db-path.ts returns a genuinely external DATABASE_PATH before it probes
   // ALAYA_DATA_DIR or account home; mirror that precedence without creating an
   // unused persistent directory as a side effect.
@@ -221,7 +255,7 @@ function main() {
   // was writable, its parent is the only safe same-volume recovery location.
   const backupRoot = persistentRoot?.dir ??
     (source.source === 'DATABASE_PATH' ? path.dirname(source.file) : null);
-  if (!backupRoot || isInside(backupRoot, cwd) || isInside(backupRoot, hbuilds)) {
+  if (!backupRoot || isInsideResolved(backupRoot, cwd) || isDeploymentPath(backupRoot, hbuilds)) {
     throw new Error('no writable snapshot directory exists outside the Hostinger deployment tree');
   }
 
