@@ -82,3 +82,27 @@ export function candidatePredicate(
 export function needsPrefilter(publishedRows: number): boolean {
   return Number.isFinite(publishedRows) ? publishedRows > SMALL_CATALOGUE_ROWS : true;
 }
+
+/**
+ * WHY NOT FTS5 (measured 2026-11-19, 200,000 rows, better-sqlite3 with FTS5)
+ *
+ * A `tokenize='trigram'` virtual table is available in this build and is fast:
+ * index build 1,186 ms, `MATCH` queries 0–5 ms. It is nonetheless the wrong tool
+ * here, because a trigram index matches SUBSTRINGS and this pass exists to match
+ * MISSPELLINGS:
+ *
+ *   MATCH "creusett"  → 0 rows      (the product is "Le Creuset Stoneware Mug")
+ *   MATCH "chargr"    → 0 rows      (the product is a charger)
+ *   MATCH "stoneware" → 1 row, 1 ms
+ *
+ * So FTS5 could only accelerate the exact pass, while the typo pass would still
+ * need this prefix prefilter (58–75 ms at 200k) — in exchange for a schema
+ * migration on the live external database, triggers to keep the index in sync,
+ * a rebuild at boot that grows with the catalogue, and a new way for the index to
+ * drift out of step with the rows. Measured total search latency at 200k is
+ * ~200 ms end to end; the migration would risk correctness to save part of that.
+ *
+ * Revisit if: the catalogue passes ~500k AND a profile shows the exact pass is
+ * the bottleneck AND the fuzzy path has been replaced by something that also
+ * benefits from an index.
+ */
