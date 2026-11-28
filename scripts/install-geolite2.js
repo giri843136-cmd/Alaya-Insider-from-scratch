@@ -35,9 +35,37 @@ const url = 'https://download.maxmind.com/app/geoip_download'
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'geolite2-'));
 const archive = path.join(tmpDir, 'GeoLite2-Country.tar.gz');
 
+const MAXMIND_R2_DOWNLOAD_HOST = 'mm-prod-geoip-databases.a2649acb697e2c09b632799562c076f2.r2.cloudflarestorage.com';
+
+async function fetchMaxMindDatabaseDownload(sourceUrl) {
+  const source = new URL(sourceUrl);
+  if (source.protocol !== 'https:' || source.hostname !== 'download.maxmind.com' ||
+      source.username || source.password || source.port || source.pathname !== '/app/geoip_download') {
+    throw new Error('MaxMind download URL is not an approved endpoint.');
+  }
+
+  const initial = await fetch(source.href, { redirect: 'manual' });
+  if (![301, 302, 303, 307, 308].includes(initial.status)) return initial;
+
+  const location = initial.headers.get('location');
+  if (!location) throw new Error('MaxMind redirect did not include a destination.');
+  const destination = new URL(location, source);
+  const licenseKeyInSource = source.searchParams.get('license_key');
+  if (destination.protocol !== 'https:' ||
+      destination.hostname !== MAXMIND_R2_DOWNLOAD_HOST ||
+      destination.username || destination.password || destination.port ||
+      destination.hash ||
+      (licenseKeyInSource && destination.href.includes(licenseKeyInSource))) {
+    throw new Error('MaxMind redirect destination is not an approved credential-free R2 URL.');
+  }
+
+  // Do not copy the first request's URL, headers, or credentials to R2.
+  return fetch(destination.href, { redirect: 'error' });
+}
+
 (async () => {
   console.log('Downloading GeoLite2-Country from MaxMind…');
-  const res = await fetch(url, { redirect: 'follow' });
+  const res = await fetchMaxMindDatabaseDownload(url);
   if (!res.ok) {
     const text = await res.text().catch(() => '');
     console.error(`Download failed (HTTP ${res.status}).`);

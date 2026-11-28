@@ -84,6 +84,7 @@ async function diagnoseStore(storeKey) {
         client_secret: clientSecret,
         scope: 'creatorsapi::default',
       }),
+      redirect: 'error', // Never forward OAuth credentials through a redirect.
       signal: AbortSignal.timeout(15000),
     });
   } catch (e) {
@@ -118,6 +119,7 @@ async function diagnoseStore(storeKey) {
           partnerTag,
           resources: ['images.primary.large', 'itemInfo.title', 'offersV2.listings.price'],
         }),
+        redirect: 'error', // Never forward the bearer token through a redirect.
         signal: AbortSignal.timeout(15000),
       });
       const apiBody = await apiRes.text().catch(() => '');

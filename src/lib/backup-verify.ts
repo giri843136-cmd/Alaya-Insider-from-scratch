@@ -124,7 +124,7 @@ export function validateManifest(raw: unknown): { ok: true; manifest: BackupMani
 }
 
 async function get(url: string, headers: Record<string, string>, fetchImpl: FetchImpl, signal: AbortSignal): Promise<Buffer> {
-  const response = await fetchImpl(url, { method: 'GET', headers, signal });
+  const response = await fetchImpl(url, { method: 'GET', headers, signal, redirect: 'error' });
   if (!response.ok) throw new Error(`download failed (${response.status})`);
   return Buffer.from(await response.arrayBuffer());
 }
@@ -142,6 +142,7 @@ async function latestManifestName(
     headers: { ...headers, 'Content-Type': 'application/json' },
     body: JSON.stringify({ prefix: 'db/', limit: 100, sortBy: { column: 'name', order: 'desc' } }),
     signal,
+    redirect: 'error',
   });
   if (!response.ok) throw new Error(`listing failed (${response.status})`);
   const entries = (await response.json()) as { name?: string }[];
@@ -156,7 +157,7 @@ async function latestManifestName(
   for (const folder of folders.slice(0, 100)) {
     const name = `db/${folder}/manifest.json`;
     if (!MANIFEST_RE.test(name)) continue;
-    const head = await fetchImpl(`${url}/storage/v1/object/${bucket}/${name}`, { method: 'HEAD', headers, signal });
+    const head = await fetchImpl(`${url}/storage/v1/object/${bucket}/${name}`, { method: 'HEAD', headers, signal, redirect: 'error' });
     if (head.ok) return name;
   }
   throw new Error('no manifest found in the most recent backup folders');

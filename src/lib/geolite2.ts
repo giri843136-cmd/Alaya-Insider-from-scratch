@@ -30,6 +30,63 @@ export function maxmindLicenseKey(): string {
   return (process.env.MAXMIND_LICENSE_KEY || '').trim();
 }
 
+/** Only redirect target published by MaxMind for GeoLite database downloads. */
+export const MAXMIND_R2_DOWNLOAD_HOST =
+  'mm-prod-geoip-databases.a2649acb697e2c09b632799562c076f2.r2.cloudflarestorage.com';
+
+const MAXMIND_DOWNLOAD_HOST = 'download.maxmind.com';
+
+/**
+ * MaxMind's official database permalink redirects to a short-lived R2 URL.
+ * Follow exactly one redirect, and only to MaxMind's documented HTTPS host.
+ * The second request has no license-key header or copied request headers.
+ */
+export async function fetchMaxMindDatabaseDownload(
+  sourceUrl: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<Response> {
+  let source: URL;
+  try {
+    source = new URL(sourceUrl);
+  } catch {
+    throw new Error('Invalid MaxMind download URL');
+  }
+  if (
+    source.protocol !== 'https:' ||
+    source.hostname !== MAXMIND_DOWNLOAD_HOST ||
+    source.username || source.password || source.port ||
+    source.pathname !== '/app/geoip_download'
+  ) {
+    throw new Error('MaxMind download URL is not an approved endpoint');
+  }
+
+  const initial = await fetchImpl(source.href, { redirect: 'manual' });
+  if (![301, 302, 303, 307, 308].includes(initial.status)) return initial;
+
+  const location = initial.headers.get('location');
+  if (!location) throw new Error('MaxMind redirect did not include a destination');
+  let destination: URL;
+  try {
+    destination = new URL(location, source);
+  } catch {
+    throw new Error('MaxMind returned an invalid redirect destination');
+  }
+  const sourceLicenseKey = source.searchParams.get('license_key');
+  if (
+    destination.protocol !== 'https:' ||
+    destination.hostname !== MAXMIND_R2_DOWNLOAD_HOST ||
+    destination.username || destination.password || destination.port ||
+    destination.hash ||
+    (sourceLicenseKey && destination.href.includes(sourceLicenseKey))
+  ) {
+    throw new Error('MaxMind redirect destination is not an approved credential-free R2 URL');
+  }
+
+  // Deliberately supply no headers from the credential-bearing first request.
+  // Refuse a second redirect rather than opening a new forwarding opportunity.
+  return fetchImpl(destination.href, { redirect: 'error' });
+}
+
 /** MaxMind .mmdb files start with 0xAB 0xCD 0xEF "MaxMind.com". */
 const MMDB_MAGIC = Buffer.concat([Buffer.from([0xab, 0xcd, 0xef]), Buffer.from('MaxMind.com')]);
 
@@ -130,7 +187,7 @@ export async function refreshGeoLite2(): Promise<RefreshResult> {
 
   const tmp = path.join(path.dirname(target), `.GeoLite2-Country.mmdb.tmp-${process.pid}-${Date.now()}`);
   try {
-    const res = await fetch(url, { redirect: 'follow' });
+    const res = await fetchMaxMindDatabaseDownload(url);
     if (!res.ok) {
       const body = await res.text().catch(() => '');
       const reason = /license/i.test(body)

@@ -1592,3 +1592,9 @@ NOT a rename, NOT a scope change, NOT a y2-build-phase entry: no suite was
 renamed or dropped (y and x still run, holding their kept atoms), no test
 count changed in any other suite between the two runs, unit-y2-build-phase is
 untouched by this branch (absent from the diff entirely). -70 + 3 + 1 = -66.
+
+## OUTBOUND CREDENTIAL EGRESS BOUNDARY — 2026-11-28
+
+- [x] Implemented on `wip/creators-api-ssrf-boundary-2026-11-28` (awaiting owner review/merge): exact allowlist for the three official Amazon OAuth token endpoints; admin settings reject all other overrides; DB/environment overrides fail closed; runtime token fetch revalidates; OAuth and Catalog API requests refuse redirects. Supabase backup configuration accepts only a root HTTPS `*.supabase.co` URL and a single safe bucket name; backup upload, retention, listing, HEAD, and restore downloads all refuse redirects while privileged keys are attached. MaxMind GeoLite2 refresh/install now follow exactly one manually validated redirect to MaxMind's documented R2 hostname, without forwarding the license key; the Amazon diagnostic script refuses redirects for OAuth and bearer-token requests.
+- Regression coverage added for localhost, link-local/cloud metadata, lookalike domains, URL credentials, nonstandard ports, path/query/fragment injection, invalid bucket values, direct forged token-endpoint calls, and redirect refusal.
+- Validation remains pending CI on the WIP pull request. No production secrets or database values were read or changed.

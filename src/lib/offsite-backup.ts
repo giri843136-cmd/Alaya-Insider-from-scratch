@@ -72,9 +72,30 @@ export type OffsiteBackupResult = {
   pruned?: number;
 };
 
+/**
+ * Accept only a root HTTPS URL for a standard Supabase project. The project
+ * host is configuration, not request input; pinning its provider domain keeps
+ * a bad environment value from turning privileged Storage calls into SSRF.
+ */
+export function normalizeSupabaseProjectUrl(value: unknown): string | null {
+  if (typeof value !== 'string' || !value.trim()) return null;
+  try {
+    const parsed = new URL(value.trim());
+    if (
+      parsed.protocol !== 'https:' ||
+      parsed.username || parsed.password || parsed.port ||
+      !/^[a-z0-9][a-z0-9-]*\.supabase\.co$/i.test(parsed.hostname) ||
+      (parsed.pathname !== '' && parsed.pathname !== '/') || parsed.search || parsed.hash
+    ) return null;
+    return `https://${parsed.hostname.toLowerCase()}`;
+  } catch {
+    return null;
+  }
+}
+
 /** Read the configuration from the environment. Never logs the key. */
 export function offsiteBackupConfig(): OffsiteBackupConfig | null {
-  const url = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
+  const url = normalizeSupabaseProjectUrl(process.env.SUPABASE_URL);
   const configuredKey = (
     process.env.SUPABASE_SERVICE_KEY ||
     process.env.SUPABASE_SERVICE_ROLE_KEY ||
@@ -86,8 +107,9 @@ export function offsiteBackupConfig(): OffsiteBackupConfig | null {
   // publishable key must never be treated as a privileged backup credential.
   const legacyApiKey = (process.env.SUPABASE_API_KEY || '').trim();
   const key = configuredKey || (legacyApiKey.startsWith('sb_secret_') ? legacyApiKey : '');
-  if (!url || !key) return null;
-  return { url, key, bucket: (process.env.BACKUP_BUCKET || BACKUP_BUCKET_DEFAULT).trim() };
+  const bucket = (process.env.BACKUP_BUCKET || BACKUP_BUCKET_DEFAULT).trim();
+  if (!url || !key || !/^[a-z0-9][a-z0-9._-]{0,99}$/i.test(bucket) || bucket === '.' || bucket === '..') return null;
+  return { url, key, bucket };
 }
 
 /**
@@ -174,7 +196,7 @@ function sha256File(file: string): string {
 }
 
 async function put(url: string, headers: Record<string, string>, body: BodyInit | fs.ReadStream): Promise<Response> {
-  const init: RequestInit & { duplex?: string } = { method: 'PUT', headers, body: body as BodyInit };
+  const init: RequestInit & { duplex?: string } = { method: 'PUT', headers, body: body as BodyInit, redirect: 'error' };
   if (body instanceof fs.ReadStream) init.duplex = 'half'; // Node needs it for a streamed body
   return fetch(url, init as RequestInit);
 }
@@ -360,6 +382,7 @@ export async function pruneOldBackups(config: OffsiteBackupConfig, now = Date.no
       method: 'POST',
       headers: { ...supabaseAuthHeaders(config.key), 'Content-Type': 'application/json' },
       body: JSON.stringify({ prefix: 'db/', limit: 1000, sortBy: { column: 'name', order: 'asc' } }),
+      redirect: 'error',
     });
     if (!listResponse.ok) return 0;
     const listing = (await listResponse.json()) as Array<{ name?: string }>;
@@ -378,6 +401,7 @@ export async function pruneOldBackups(config: OffsiteBackupConfig, now = Date.no
         method: 'DELETE',
         headers: { ...supabaseAuthHeaders(config.key), 'Content-Type': 'application/json' },
         body: JSON.stringify({ prefixes: [prefix] }),
+        redirect: 'error',
       });
       if (deleteResponse.ok) removed += 1;
     }

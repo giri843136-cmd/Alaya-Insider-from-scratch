@@ -26,14 +26,14 @@ const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'offsite-backup-'));
 process.env.DATABASE_PATH = path.join(tmpRoot, 'alaya.db');
 process.env.NODE_ENV = 'test';
 
-const calls: Array<{ url: string; method: string; bytes: number; body?: any }> = [];
+const calls: Array<{ url: string; method: string; bytes: number; body?: any; redirect?: string }> = [];
 let failNext = false;
 
 function makeFetch() {
   return jest.fn(async (url: any, init: any) => {
     const body = init?.body;
     const size = typeof body === 'string' ? Buffer.byteLength(body) : body?.length ?? 0;
-    calls.push({ url: String(url), method: init?.method || 'GET', bytes: size, body: init?.body });
+    calls.push({ url: String(url), method: init?.method || 'GET', bytes: size, body: init?.body, redirect: init?.redirect });
     if (failNext) return new Response('nope', { status: 403 });
     if (String(url).includes('/object/list/')) return new Response(JSON.stringify([]), { status: 200 });
     return new Response(JSON.stringify({ Key: 'ok' }), { status: 200 });
@@ -53,6 +53,7 @@ beforeEach(() => {
   delete process.env.SUPABASE_SERVICE_ROLE_KEY;
   delete process.env.SUPABASE_SECRET_KEY;
   delete process.env.SUPABASE_API_KEY;
+  delete process.env.BACKUP_BUCKET;
   jest.resetModules();
   (global as any).fetch = makeFetch();
 });
@@ -89,6 +90,30 @@ describe('off-site backup', () => {
     expect(offsiteBackupStatus()).toEqual(expect.objectContaining({ configured: false, bucket: null }));
   });
 
+  it('rejects non-Supabase, non-HTTPS, credentialed and path-bearing storage URLs', async () => {
+    process.env.SUPABASE_SERVICE_KEY = 'test-key-not-real';
+    const { offsiteBackupConfig } = await import('@/lib/offsite-backup');
+    for (const url of [
+      'http://127.0.0.1:8080',
+      'https://127.0.0.1',
+      'https://169.254.169.254/latest/meta-data/',
+      'https://metadata.google.internal',
+      'https://example.supabase.co.evil.example',
+      'https://user:password@example.supabase.co',
+      'https://example.supabase.co:8443',
+      'https://example.supabase.co/storage',
+      'https://example.supabase.co/?next=https://attacker.example',
+      'https://[::1]',
+    ]) {
+      process.env.SUPABASE_URL = url;
+      expect(offsiteBackupConfig()).toBeNull();
+    }
+    process.env.SUPABASE_URL = 'https://example.supabase.co/';
+    expect(offsiteBackupConfig()?.url).toBe('https://example.supabase.co');
+    process.env.BACKUP_BUCKET = '../../private';
+    expect(offsiteBackupConfig()).toBeNull();
+  });
+
   it('uploads a consistent copy in verifiable parts plus a manifest', async () => {
     process.env.SUPABASE_URL = 'https://example.supabase.co';
     process.env.SUPABASE_SERVICE_KEY = 'test-key-not-real';
@@ -105,6 +130,8 @@ describe('off-site backup', () => {
     expect(result.parts).toBeGreaterThanOrEqual(1);
     expect(result.products).toBe(1);
     expect(result.bytes).toBeGreaterThan(0);
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls.every((call) => call.redirect === 'error')).toBe(true);
 
     const putUrls = calls.filter((c) => c.method === 'PUT').map((c) => c.url);
     expect(putUrls.every((u) => u.includes('/storage/v1/object/alaya-backups/db/'))).toBe(true);

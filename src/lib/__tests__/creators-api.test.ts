@@ -22,7 +22,7 @@ function jsonResponse(body: any, status = 200): Response {
 }
 
 function installFetch(handler: (url: string) => { status: number; body: any } | { throw: Error }) {
-  fetchMock = jest.fn(async (input: any) => {
+  fetchMock = jest.fn(async (input: any, _init?: RequestInit) => {
     const url = String(input);
     const r = handler(url);
     if ('throw' in (r as any)) throw (r as any).throw;
@@ -71,6 +71,41 @@ describe('credentials resolution', () => {
     expect(creds.marketplace).toBe('www.amazon.in');
     expect(creds.tokenEndpoint).toBe(TOKEN_URL); // 3.2 → api.amazon.co.uk
     expect(creds.source).toBe('env');
+  });
+
+  it('allows only the exact official Amazon OAuth token endpoints', () => {
+    const allowed = [
+      'https://api.amazon.com/auth/o2/token',
+      'https://api.amazon.co.uk/auth/o2/token',
+      'https://api.amazon.co.jp/auth/o2/token',
+    ];
+    for (const endpoint of allowed) expect(api.isAllowedTokenEndpoint(endpoint)).toBe(true);
+    for (const endpoint of [
+      'http://127.0.0.1:8080/token',
+      'https://169.254.169.254/latest/meta-data/',
+      'https://metadata.google.internal/',
+      'https://api.amazon.co.uk.attacker.example/auth/o2/token',
+      'https://user:pass@api.amazon.co.uk/auth/o2/token',
+      'https://api.amazon.co.uk:8443/auth/o2/token',
+      'https://api.amazon.co.uk/other/path',
+      'https://api.amazon.co.uk/auth/o2/token?next=https://attacker.example',
+      'https://api.amazon.co.uk/auth/o2/token#fragment',
+    ]) expect(api.isAllowedTokenEndpoint(endpoint)).toBe(false);
+    expect(api.isAllowedTokenEndpoint(' https://api.amazon.co.uk/auth/o2/token ')).toBe(false);
+    expect(api.isAllowedTokenEndpoint(null)).toBe(false);
+  });
+
+  it('ignores an untrusted environment override and resolves to the official endpoint', () => {
+    const previous = process.env.CREATORS_TOKEN_ENDPOINT;
+    process.env.CREATORS_TOKEN_ENDPOINT = 'http://127.0.0.1:8080/steal';
+    try {
+      expect(api.getCredentials().tokenEndpoint).toBe(TOKEN_URL);
+      expect(api.getDiagnostics().tokenEndpoint).toBe(''); // unsafe override is never echoed to the admin UI
+      expect(api.getDiagnostics().tokenEndpointOverrideInvalid).toBe(true);
+    } finally {
+      if (previous === undefined) delete process.env.CREATORS_TOKEN_ENDPOINT;
+      else process.env.CREATORS_TOKEN_ENDPOINT = previous;
+    }
   });
 
   it('returns null when nothing is configured', () => {
@@ -162,6 +197,15 @@ describe('secret encryption at rest', () => {
 });
 
 describe('token + GetItems happy path', () => {
+  it('refuses a forged endpoint before sending OAuth credentials to the network', async () => {
+    installFetch(() => ({ status: 200, body: goodToken }));
+    const creds = api.getCredentials();
+    const token = await api.fetchAccessToken({ ...creds, tokenEndpoint: 'http://127.0.0.1:8080/collect' });
+    expect(token).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(api.getDiagnostics().lastError.code).toBe('INVALID_TOKEN_ENDPOINT');
+  });
+
   it('fetches a token, calls GetItems and normalizes the item', async () => {
     installFetch((url) => {
       if (url.includes('/auth/o2/token')) return { status: 200, body: goodToken };
@@ -203,6 +247,7 @@ describe('token + GetItems happy path', () => {
     expect(item.currency).toBe('INR');
     expect(item.priceDisplay).toBe('₹12,999.00');
     expect(item.availabilityType).toBe('IN_STOCK');
+    expect(fetchMock.mock.calls.map((call) => call[1]?.redirect)).toEqual(['error', 'error']);
   });
 
   it('caches the access token in the DB (second call reuses it)', async () => {
@@ -264,6 +309,7 @@ describe('retry + resilience', () => {
     expect(result.httpStatus).toBe(200);
     expect(result.items[0].asin).toBe('B0ABCDEFGH');
     expect(tokenCalls).toBe(2); // initial + refresh
+    expect(fetchMock.mock.calls.every((call) => call[1]?.redirect === 'error')).toBe(true);
   });
 
   it('API timeout/network failure → NETWORK_ERROR result instead of throwing', async () => {
