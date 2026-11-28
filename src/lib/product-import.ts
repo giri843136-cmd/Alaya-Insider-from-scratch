@@ -383,7 +383,7 @@ function imageCellPolicy(field: string, v: string): string[] {
     // uploads or site-local files with recorded lawful provenance.
     errors.push(`${field} "${v}" is an external absolute URL — refused; upload the image or use a site-local /… path`);
   }
-  if (/(^|\/) %2e%2e(\/|$)/i.test(v) || /(^|\/)\.\.(\/|$)/.test(v) || /[\u0000]/.test(v)) {
+  if (/(^|\/)%2e%2e(\/|$)/i.test(v) || /(^|\/)\.\.(\/|$)/.test(v) || /[\u0000]/.test(v)) {
     errors.push(`${field} "${v}" contains a path traversal sequence — refused`);
   }
   return errors;
@@ -488,11 +488,8 @@ export function parseImportCsv(text: string): ImportResult {
       }
     }
 
-    // UNIT 2: image cells — refuse off-site absolute URLs and traversal.
-    const primaryImageRaw = col(cells, 'primary_image');
-    for (const e of imageCellPolicy(primaryImageRaw)) errors.push(e);
-
     // UNIT 2: formula cells are NEUTERED before storage (named, not silent).
+    //    // UNIT 2: formula cells are NEUTERED before storage (named, not silent).
     const formulaFlags: string[] = [];
     const safeCells = new Map<string, string>();
     for (const h of header) {
@@ -510,21 +507,53 @@ export function parseImportCsv(text: string): ImportResult {
     const safeCol = (row: string[], field: string): string =>
       safeCells.has(field) ? safeCells.get(field)! : col(row, field);
 
+    // Images are site-local only. Listing/CDN URLs are Program Content and
+    // cannot be stored; provenance is separately normalized to the three
+    // allowed owner/supplier sources.
+    const primaryImageRaw = safeCol(cells, 'primary_image');
+    const galleryImages = splitList(safeCol(cells, 'gallery_images')).filter(Boolean);
+    const thumbnailRaw = safeCol(cells, 'thumbnail');
+    for (const e of imageCellPolicy('primary_image', primaryImageRaw)) errors.push(e);
+    for (const image of galleryImages) {
+      for (const e of imageCellPolicy('gallery_images', image)) errors.push(e);
+    }
+    for (const e of imageCellPolicy('thumbnail', thumbnailRaw)) errors.push(e);
+
+    // Affiliate destinations accept only absolute http(s) URLs. The US field
+    // is deliberately Amazon.com-only; its ASIN is derived from the URL so
+    // the operator does not need a second ASIN column.
+    const globalAffiliateUrl = affiliateUrlCell(safeCol(cells, 'global_affiliate_url'), 'global_affiliate_url', errors);
+    const indiaAffiliateUrl = affiliateUrlCell(safeCol(cells, 'india_affiliate_url'), 'india_affiliate_url', errors);
+    const usAffiliateUrl = affiliateUrlCell(safeCol(cells, 'us_affiliate_url'), 'us_affiliate_url', errors);
+    if (usAffiliateUrl) {
+      const host = new URL(usAffiliateUrl).hostname.toLowerCase();
+      if (host !== 'amazon.com' && !host.endsWith('.amazon.com')) {
+        errors.push('us_affiliate_url must be an Amazon.com URL');
+      }
+    }
+
     const indiaAsinRaw = safeCol(cells, 'india_asin');
     const asinRaw = safeCol(cells, 'asin');
     if (indiaAsinRaw && asinRaw) {
       errors.push('both "asin" and "india_asin" are present — use asin alone (it is the stable external key); india_asin is the legacy alias');
     }
-    const effectiveIndiaRaw = indiaAsinRaw || asinRaw;
-    const indiaAsin = effectiveIndiaRaw.toUpperCase() || null;
-    const usAsin = safeCol(cells, 'us_asin').toUpperCase() || null;
+    const explicitIndiaAsin = (indiaAsinRaw || asinRaw).toUpperCase() || null;
+    const explicitUsAsin = safeCol(cells, 'us_asin').toUpperCase() || null;
+    const extractedIndiaAsin = asinFromAmazonUrl(indiaAffiliateUrl, 'in') || asinFromAmazonUrl(globalAffiliateUrl, 'in');
+    const extractedUsAsin = asinFromAmazonUrl(usAffiliateUrl, 'com') || asinFromAmazonUrl(globalAffiliateUrl, 'com');
+    if (explicitIndiaAsin && extractedIndiaAsin && explicitIndiaAsin !== extractedIndiaAsin) {
+      errors.push('india_asin does not match the ASIN in india_affiliate_url');
+    }
+    if (explicitUsAsin && extractedUsAsin && explicitUsAsin !== extractedUsAsin) {
+      errors.push('us_asin does not match the ASIN in us_affiliate_url');
+    }
+    const indiaAsin = explicitIndiaAsin || extractedIndiaAsin;
+    const usAsin = explicitUsAsin || extractedUsAsin;
     if (indiaAsin && !ASIN_RE.test(indiaAsin)) errors.push(`invalid india_asin "${indiaAsin}"`);
     if (usAsin && !ASIN_RE.test(usAsin)) errors.push(`invalid us_asin "${usAsin}"`);
-    if (!indiaAsin && !usAsin) errors.push('needs india_asin and/or us_asin');
-
-    // INCIDENT UNIT 2: two rows claiming the same ASIN = named error on BOTH
-    // rows — an import can never decide identity by file order. Detected in
-    // a post-pass below, once every row has been parsed.
+    if (!indiaAsin && !usAsin && !globalAffiliateUrl && !indiaAffiliateUrl && !usAffiliateUrl) {
+      errors.push('needs at least one ASIN or affiliate URL (Global, India, or US)');
+    }
 
     // INCIDENT UNIT 2: an operator-supplied slug must MATCH the name's
     // slugify — a mismatched slug mints two URLs for one product.
@@ -534,26 +563,35 @@ export function parseImportCsv(text: string): ImportResult {
       errors.push(`slug "${slugCell}" does not match the name's slug "${slugifiedName}" — leave the cell empty (the slug follows the name)`);
     }
 
-    const statusCell = col(cells, 'status');
+    const statusCell = safeCol(cells, 'status');
     const status = statusCell.toLowerCase();
     if (status && status !== 'draft' && status !== 'published') {
       errors.push(`invalid status "${status}"`);
     }
     const num = (v: string): number | null => {
-      const n = parseFloat(v);
-      return Number.isFinite(n) ? n : null;
+      const n = Number(v);
+      return v.trim() !== '' && Number.isFinite(n) ? n : null;
     };
-    const price = col(cells, 'current_price');
-    const rating = col(cells, 'rating');
-    const reviews = col(cells, 'review_count');
-    // P4 (owner ruling): refuse non-numeric prices rather than importing
-    // NULL — the row the user wrote must not silently become a different
-    // row on disk.
-    if (price && num(price) === null) {
-      errors.push(`current_price "${price}" is not a number — fix it or leave the cell empty`);
-    }
+    const price = safeCol(cells, 'current_price');
+    const previousPrice = safeCol(cells, 'previous_price');
+    const rating = safeCol(cells, 'rating');
+    const reviews = safeCol(cells, 'review_count');
+    if (price && num(price) === null) errors.push(`current_price "${price}" is not a number — fix it or leave the cell empty`);
+    if (num(price) !== null && Number(num(price)) < 0) errors.push('current_price cannot be negative');
+    if (previousPrice && num(previousPrice) === null) errors.push(`previous_price "${previousPrice}" is not a number — fix it or leave the cell empty`);
+    if (num(previousPrice) !== null && Number(num(previousPrice)) < 0) errors.push('previous_price cannot be negative');
     if (rating && num(rating) === null) warnings.push('rating not numeric');
+    if (num(rating) !== null && (Number(num(rating)) < 0 || Number(num(rating)) > 5)) errors.push('rating must be between 0 and 5');
     if (reviews && num(reviews) === null) warnings.push('review_count not numeric');
+    if (num(reviews) !== null && (!Number.isInteger(Number(num(reviews))) || Number(num(reviews)) < 0)) errors.push('review_count must be a whole number of 0 or more');
+
+    const isFeatured = parseBooleanCell(safeCol(cells, 'is_featured'), 'is_featured', false, errors);
+    const isTrending = parseBooleanCell(safeCol(cells, 'is_trending'), 'is_trending', false, errors);
+    const isEditorsPick = parseBooleanCell(safeCol(cells, 'is_editors_pick'), 'is_editors_pick', false, errors);
+    const globalActive = parseBooleanCell(safeCol(cells, 'global_active'), 'global_active', true, errors);
+    const indiaActive = parseBooleanCell(safeCol(cells, 'india_active'), 'india_active', true, errors);
+    const currency = safeCol(cells, 'currency');
+    if (currency && !/^[A-Za-z]{3}$/.test(currency)) errors.push('currency must be a three-letter code such as INR or USD');
 
     // UNIT 1: unknown columns are a NAMED warning on every row that has
     // them — never an error, never a silent drop.
@@ -589,88 +627,82 @@ export function parseImportCsv(text: string): ImportResult {
       return value;
     };
 
+    const canonicalRaw = safeCol(cells, 'canonical_url').trim();
+    let canonicalUrl = '';
+    if (canonicalRaw) {
+      try {
+        const u = new URL(canonicalRaw);
+        if ((u.protocol === 'http:' || u.protocol === 'https:') && u.hostname) {
+          canonicalUrl = u.toString().replace(/\/+$/, '');
+        } else {
+          errors.push('canonical_url must be a complete http(s) URL');
+        }
+      } catch {
+        errors.push('canonical_url must be a complete http(s) URL');
+      }
+    }
+
     rows.push({
       line: i + 1,
       name: safeCol(cells, 'name') || name,
       category: safeCol(cells, 'category') || category,
+      subcategory: safeCol(cells, 'subcategory'),
       brand: safeCol(cells, 'brand'),
-      slug: slugCell,
-      supplied: {
-        current_price: header.includes('current_price'),
-        currency: header.includes('currency'),
-        rating: header.includes('rating'),
-        review_count: header.includes('review_count'),
-        primary_image: header.includes('primary_image'),
-        image_source: header.includes('image_source'),
-        short_description: header.includes('short_description'),
-        why_we_recommend: header.includes('why_we_recommend'),
-        best_for: header.includes('best_for'),
-        pros: header.includes('pros'),
-        cons: header.includes('cons'),
-        tags: header.includes('tags'),
-        buying_advice: header.includes('buying_advice'),
-      specifications: header.includes('specifications'),
-      full_description: header.includes('full_description'),
-      benefits: header.includes('benefits'),
-        seo_title: header.includes('seo_title'),
-        seo_description: header.includes('seo_description'),
-        gallery_images: header.includes('gallery_images'),
-        thumbnail: header.includes('thumbnail'),
-        image_alt: header.includes('image_alt'),
-        previous_price: header.includes('previous_price'),
-        canonical_url: header.includes('canonical_url'),
-        focus_keyword: header.includes('focus_keyword'),
-      },
+      sku: safeCol(cells, 'sku'),
+      slug: safeCol(cells, 'slug'),
+      supplied: Object.fromEntries(IMPORT_COLUMNS.map((field) => [field, header.includes(field)])),
       short_description: jsonLdSafe('short_description'),
-      why_we_recommend: safeCol(cells, 'why_we_recommend'),
-      best_for: safeCol(cells, 'best_for'),
+      why_we_recommend: jsonLdSafe('why_we_recommend'),
+      best_for: jsonLdSafe('best_for'),
       pros: splitList(safeCol(cells, 'pros')),
       cons: splitList(safeCol(cells, 'cons')),
       tags: splitList(safeCol(cells, 'tags')),
-      buying_advice: safeCol(cells, 'buying_advice'),
+      buying_advice: jsonLdSafe('buying_advice'),
       specifications: parseSpecifications(safeCol(cells, 'specifications')),
-      // Long copy is stored as plain text; nothing on the public site injects it
-      // as HTML, and the admin textarea round-trips it verbatim.
       full_description: safeCol(cells, 'full_description'),
       benefits: splitLines(safeCol(cells, 'benefits')),
       primary_image: primaryImageRaw,
-      // UNIT J: '' = UNVERIFIED — junk claims normalize away at the door.
-      image_source: normalizeImageSource(col(cells, 'image_source')),
+      image_source: normalizeImageSource(safeCol(cells, 'image_source')),
+      gallery_images: galleryImages,
+      thumbnail: thumbnailRaw,
+      image_alt: safeCol(cells, 'image_alt'),
       india_asin: indiaAsin,
       us_asin: usAsin,
-      // UNIT 1: absent column means absent field — never an invented
-      // default (the pre-fix importer silently chose a currency from the
-      // ASIN; that was a value the user never wrote).
       current_price: price && num(price) !== null ? num(price) : null,
-      currency: col(cells, 'currency') || null,
+      previous_price: previousPrice && num(previousPrice) !== null ? num(previousPrice) : null,
+      currency: currency || null,
       rating: rating && num(rating) !== null ? num(rating) : null,
       review_count: reviews && num(reviews) !== null ? num(reviews) : null,
       status: status === 'published' ? 'published' : 'draft',
-      statusSupplied: statusCell.trim() !== '',
+      statusSupplied: header.includes('status') && statusCell.trim() !== '',
+      is_featured: isFeatured,
+      is_trending: isTrending,
+      is_editors_pick: isEditorsPick,
+      global_active: globalActive,
+      global_affiliate_url: globalAffiliateUrl,
+      global_affiliate_network: safeCol(cells, 'global_affiliate_network'),
+      global_tracking_id: safeCol(cells, 'global_tracking_id'),
+      global_cta_label: safeCol(cells, 'global_cta_label'),
+      us_affiliate_url: usAffiliateUrl,
+      india_active: indiaActive,
+      india_affiliate_url: indiaAffiliateUrl,
+      india_affiliate_network: safeCol(cells, 'india_affiliate_network'),
+      india_tracking_id: safeCol(cells, 'india_tracking_id'),
+      india_cta_label: safeCol(cells, 'india_cta_label'),
+      affiliate_url: affiliateUrlCell(safeCol(cells, 'affiliate_url'), 'affiliate_url', errors),
+      marketplace: safeCol(cells, 'marketplace'),
+      affiliate_network: safeCol(cells, 'affiliate_network'),
+      tracking_id: safeCol(cells, 'tracking_id'),
+      cta_text: safeCol(cells, 'cta_text'),
+      test_period: safeCol(cells, 'test_period'),
+      test_method: safeCol(cells, 'test_method'),
+      reviewer_name: safeCol(cells, 'reviewer_name'),
+      reviewer_date: safeCol(cells, 'reviewer_date'),
+      verdict: jsonLdSafe('verdict'),
       seo_title: jsonLdSafe('seo_title'),
       seo_description: jsonLdSafe('seo_description'),
-      gallery_images: splitList(col(cells, 'gallery_images')).filter(Boolean),
-      thumbnail: col(cells, 'thumbnail'),
-      image_alt: col(cells, 'image_alt'),
-      previous_price: (() => {
-        const raw = col(cells, 'previous_price');
-        return raw && num(raw) !== null ? num(raw) : null;
-      })(),
-      // A canonical has to be a usable absolute http(s) URL or nothing at all:
-      // a wrong canonical tells Google to credit a page that does not exist.
-      canonical_url: (() => {
-        const raw = col(cells, 'canonical_url').trim();
-        if (!raw) return '';
-        try {
-          const u = new URL(raw);
-          return (u.protocol === 'http:' || u.protocol === 'https:') && u.hostname
-            ? u.toString().replace(/\/+$/, '')
-            : '';
-        } catch {
-          return '';
-        }
-      })(),
-      focus_keyword: col(cells, 'focus_keyword'),
+      canonical_url: canonicalUrl,
+      focus_keyword: safeCol(cells, 'focus_keyword'),
       errors,
       warnings,
     });
@@ -681,7 +713,7 @@ export function parseImportCsv(text: string): ImportResult {
   // so the operator fixes the file rather than the importer picking a winner.
   const byAsin = new Map<string, ImportRow[]>();
   for (const r of rows) {
-    for (const a of [r.india_asin, r.us_asin]) {
+    for (const a of new Set([r.india_asin, r.us_asin])) {
       if (!a) continue;
       const list = byAsin.get(a) || [];
       list.push(r);
