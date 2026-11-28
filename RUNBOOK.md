@@ -455,8 +455,15 @@ any script in this repo.
    ```bash
    # Enter the existing CRON_SECRET from hPanel without putting it in shell history.
    read -rsp "CRON_SECRET: " CRON_SECRET; echo
-   curl -s -H "X-Cron-Secret: $CRON_SECRET" -H 'X-Forwarded-For: 8.8.8.8' https://alayainsider.com/api/debug/peer-ip; echo
-   curl -s -H "X-Cron-Secret: $CRON_SECRET" https://alayainsider.com/api/debug/peer-ip; echo
+   curl -s --config - <<EOF
+   header = "X-Cron-Secret: ${CRON_SECRET}"
+   header = "X-Forwarded-For: 8.8.8.8"
+   url = "https://alayainsider.com/api/debug/peer-ip"
+   EOF
+   curl -s --config - <<EOF
+   header = "X-Cron-Secret: ${CRON_SECRET}"
+   url = "https://alayainsider.com/api/debug/peer-ip"
+   EOF
    unset CRON_SECRET
    ```
 
