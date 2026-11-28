@@ -64,8 +64,10 @@ export function isSafeLegacySvg(bytes: Buffer): boolean {
   const text = bytes.toString('utf8').replace(/^\uFEFF/, '');
   if (text.length > 5_000_000) return false;
   if (!/^\s*(?:<\?xml[\s\S]*?\?>\s*)?(?:<!--[\s\S]*?-->\s*)*<svg(?:\s|>)/i.test(text)) return false;
-  if (/<!DOCTYPE|<!ENTITY|xml-stylesheet|<\s*(?:script|foreignObject|iframe|object|embed|animate|animateTransform|animateMotion|set)\b/i.test(text)) return false;
-  if (/\son[a-z]+\s*=|(?:href|xlink:href)\s*=\s*["']\s*(?:javascript:|data:|https?:|\/\/)/i.test(text)) return false;
-  if (/url\s*\(|@import|<image\b/i.test(text)) return false;
+  if (/<!DOCTYPE|<!ENTITY|xml-stylesheet|<\s*(?:script|style|foreignObject|iframe|object|embed|animate|animateTransform|animateMotion|set)\b/i.test(text)) return false;  if (/\son[a-z]+\s*=/i.test(text)) return false;
+  // SVG links are limited to local fragment references. Any other href,
+  // including entity-encoded schemes or remote URLs, is rejected.
+  const hrefValues = Array.from(text.matchAll(/\b(?:xlink:)?href\s*=\s*(?:"([^"]*)"|'([^']*)')/gi));
+  if (hrefValues.some((match) => !/^#[A-Za-z_][A-Za-z0-9_.:-]{0,127}$/.test(match[1] ?? match[2] ?? ''))) return false;  if (/url\s*\(|@import|<image\b/i.test(text)) return false;
   return true;
 }
