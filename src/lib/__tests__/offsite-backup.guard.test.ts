@@ -226,18 +226,21 @@ describe('off-site backup', () => {
     expect(attempted).toBe(false);
   });
 
-  it('takes a fresh backup when the existing unverified copy fails restore verification', async () => {
+  it('repairs an unverified snapshot when the live catalogue has since gained products', async () => {
     const verifyLatestBackup = jest.fn().mockResolvedValue({ ok: false, reason: 'bad restore' });
     const createBackup = jest.fn().mockResolvedValue({ ok: true });
     const { ensureBackupVerifiedBeforeSchedule } = await import('@/lib/offsite-backup');
 
     const attempted = await ensureBackupVerifiedBeforeSchedule({
       verificationStatus: () => ({ verified: false }),
+      currentProducts: 1,
+      lastRunProducts: 0,
       verifyLatestBackup,
       createBackup,
     });
 
     expect(createBackup).toHaveBeenCalledTimes(1);
+    expect(verifyLatestBackup).not.toHaveBeenCalled();
     expect(attempted).toBe(true);
   });
 
@@ -307,9 +310,10 @@ describe('off-site backup', () => {
     const createBackup = jest.fn().mockResolvedValue({ ok: true });
     const { ensureBackupVerifiedBeforeSchedule } = await import('@/lib/offsite-backup');
 
+    const latest = 'db/2026-11-28T072257-b2c3d4e5/manifest.json';
     const attempted = await ensureBackupVerifiedBeforeSchedule({
-      verificationStatus: () => ({ verified: false }),
-      latestBackupManifest: 'db/2026-11-28T072257-b2c3d4e5/manifest.json',
+      verificationStatus: () => ({ verified: true, backup: latest }),
+      latestBackupManifest: latest,
       currentProducts: 1,
       lastRunProducts: 0,
       verifyLatestBackup,
@@ -317,7 +321,7 @@ describe('off-site backup', () => {
     });
 
     expect(attempted).toBe(true);
-    expect(verifyLatestBackup).toHaveBeenCalledTimes(1);
+    expect(verifyLatestBackup).not.toHaveBeenCalled();
     expect(createBackup).toHaveBeenCalledTimes(1);
   });
 
