@@ -1,61 +1,114 @@
-# ALAYA INSIDER — master implementation audit
+# ALAYA INSIDER — master implementation and verification ledger
 
-**Date:** 2026-11-28  
-**Repository baseline:** `8e3b15d87679631601b8e3caf682e01908bf2f5b`  
-**Scope:** security baseline, admin/data consistency, performance, search, motion, SEO, accessibility and deployment verification.
+**Reviewed:** 2026-11-28  
+**Repository:** `giri843136-cmd/Alaya-Insider-from-scratch`  
+**Main commit reviewed:** `3081f124d2f31464636208f9b950a6df5b9acffa`  
+**Scope:** security, database integrity, administration, performance, search, customer experience, motion, SEO, accessibility and production verification.
 
-## Implemented in this change
+This is a source/CI audit ledger. A green GitHub build does not prove that Hostinger is serving the same commit, that the live database is backed up, or that the site has passed an external penetration test.
 
-- Shared SQLite-backed rate-limit counters, visible across Node workers connected to the same persistent database. Bucket identifiers are HMAC-SHA-256 digests keyed from the required production auth secret; raw IPs and route keys are not stored.
-- Fail-closed behaviour for SQLite-backed rate-limited routes when the shared limiter cannot be reached.
-- Verify raster-image magic bytes on upload and again before serving; derive stored extensions from detected content, not the user-supplied filename. Permit SVG only after rejecting script-capable, external-resource and animation features; serve it with a sandbox CSP. Sanitise the original filename stored as metadata.
-- Header-only cron authentication for Amazon-price and GeoLite2 jobs; query-string secrets are rejected to keep credentials out of URL logs.
-- Same-origin checks for cookie-authenticated POST, PUT, PATCH and DELETE requests, with Fetch Metadata as fallback when Origin is absent. Explicit Bearer API clients retain their non-cookie flow.
-- Stronger production CSP: `unsafe-eval` is development-only; `object-src 'none'` and `manifest-src 'self'` are added.
-- A restrained stagger reveal for existing homepage product rails, reusing the one-shot, reduced-motion-aware observer already present.
-- A dependency-free HTML allowlist sanitizer applied before article and legal-page HTML is inserted into the public DOM; strips script-capable tags, event handlers, inline styles, SVG/MathML and unsafe URL schemes while keeping semantic article formatting and the approved product-marker link styling.
-- Admin user creation no longer assigns a predictable fallback password; server requires 12–72 UTF-8 bytes and validates email, username and display-name lengths. User-directory reads now require the privileged user-management permission.
-- Disabling 2FA requires the current password, is throttled, invalidates every session with a millisecond timestamp, and clears the session cookie.
-- Search analytics redacts emails, phone-like sequences and long opaque tokens; a bounded cleanup removes up to 5,000 rows older than 90 days during daily search traffic.
-- A GitHub Actions CI workflow definition for lint, Jest, TypeScript and production build. The repository currently records failed workflow runs with zero jobs exposed, so it has not yet executed these checks and is not counted as a pass.
-- Regression tests for shared limiter behaviour, cookie-authenticated cross-origin writes, cron-secret handling, CSP directives, account security, admin PII access, media persistence, upload validation, HTML sanitization and search server rendering.
-- The `/search` page now obtains the initial result set from the same server API handler and includes those results in its first HTML render; the client avoids a duplicate first request and continues to fetch on retry or a new query.
-- Uploaded SVG support now uses a static element-and-attribute allowlist (geometry and definitions only), no namespace aliases, scripting, CSS, animation, embedded document or external href. Permitted SVGs are served with a sandbox CSP.
-- The product page now uses `safeJsonLd` rather than plain `JSON.stringify` for product data inside the JSON-LD script element.
-- Contact submissions, subscriber lists/exports, media management, system health and backup operations now require `permissions.all`; newsletter pagination is capped at 200. CSV exports quote cells, neutralise spreadsheet formula prefixes and are marked `no-store`.
-- The initial-admin seed password, admin-created passwords and self-service password changes require at least 12 characters and no more than 72 UTF-8 bytes (bcrypt's input limit).
+## Current status
+
+| Area | Evidence-based status |
+|---|---|
+| Build, lint, TypeScript and regression CI | Passing on the latest merged change; see the CI evidence below |
+| Production dependency audit | Moderate-and-higher production dependency gate passes |
+| Full dependency-tree audit | No high/critical findings; moderate test-tool dependency finding remains |
+| API security | Several source-level authorization, validation and abuse-control fixes merged; external security testing still required |
+| Backup/recovery | Cross-worker verification lease and fail-closed pre-deploy snapshot logic are in source; live Hostinger path and restore still need verification |
+| Search/autocomplete | Query inputs bounded before SQL; large-catalogue lookup and autocomplete logic have regression coverage |
+| MCP/agent interface | Read-only endpoint remains public; expensive product search has a separate limit and bounded inputs |
+| Motion/accessibility | Native reveal marker mismatch fixed; accessibility still needs manual keyboard and assistive-technology checks |
+| Live Hostinger deployment | Not confirmed for this main commit by a current Hostinger build log or live `/api/version` response |
+| Capacity | Existing source evidence covers a 200,000-product workload; 500,000 products remain unproven |
+| Penetration testing | Not performed by this source/CI work |
+
+## Merged implementation batches
+
+The following fixes are merged into `main` and have passed the repository's full CI workflow on their respective pull-request heads:
+
+- [PR #162 — atomic backup-verification leases](https://github.com/giri843136-cmd/Alaya-Insider-from-scratch/pull/162): cross-worker lease acquisition uses an atomic conditional upsert and a unique lease token. A stale worker cannot release a newer worker's lease. SQLite and PostgreSQL paths and migration coverage were updated.
+- [PR #164 — transparent editorial methodology](https://github.com/giri843136-cmd/Alaya-Insider-from-scratch/pull/164): the About page now describes product discovery and editorial curation accurately, does not imply that every item was physically tested, and requires any first-hand testing statement to identify its reviewer, period and method.
+- [PR #165 — native scroll reveal selector](https://github.com/giri843136-cmd/Alaya-Insider-from-scratch/pull/165): browsers using native view timelines now target the `[data-reveal]` marker actually authored by public pages. Reduced-motion and JavaScript fallback behavior remain intact.
+- [PR #166 — affiliate redirect and privilege boundaries](https://github.com/giri843136-cmd/Alaya-Insider-from-scratch/pull/166): public redirects have a persistent per-IP quota; click attribution stores only a same-site path rather than arbitrary referrer URLs; another super-admin account can be provisioned only by an existing super-admin.
+- [PR #167 — affiliate-link validation](https://github.com/giri843136-cmd/Alaya-Insider-from-scratch/pull/167): validates URL, slug, destination type, metadata lengths and control characters; duplicate slugs return a safe conflict response.
+- [PR #168 — contact inbox and newsletter failure handling](https://github.com/giri843136-cmd/Alaya-Insider-from-scratch/pull/168): admin message update/delete payloads are safely parsed and validated; only the known duplicate-email race is reported as already subscribed, while unrelated storage failures return a retryable error.
+- [PR #169 — production dependency audit](https://github.com/giri843136-cmd/Alaya-Insider-from-scratch/pull/169): the CI workflow now audits the full tree for high/critical findings and separately fails on moderate-or-higher vulnerabilities in production dependencies.
+- [PR #170 — peer-IP diagnostic protection](https://github.com/giri843136-cmd/Alaya-Insider-from-scratch/pull/170): the diagnostic requires both explicit `DEBUG_IP=1` and the existing `CRON_SECRET` header. Missing/incorrect credentials get the same 404 response. The runbook passes the secret to curl via standard input rather than shell history or process arguments.
+- [PR #171 — bounded autocomplete SQL input](https://github.com/giri843136-cmd/Alaya-Insider-from-scratch/pull/171): the shared 100-character normalization is applied before the product-prefix SQL lookup, and the department scope is bounded.
+- [PR #172 — MCP tool cost and input limits](https://github.com/giri843136-cmd/Alaya-Insider-from-scratch/pull/172): the MCP search inputs are normalized before ranking/SQL; product slugs are bounded and validated; the full-catalogue `find_products` tool is limited to 20 calls per IP per minute and to one such scan per JSON-RPC request/batch.
+
+Older overlapping pull requests #161 and #163 were closed as superseded by merged PRs #166/#167 and #165 respectively.
+
+## CI evidence
+
+The latest merged batch, PR #172, completed the following workflow successfully:
+
+- npm install and build-time dependency checks;
+- full-tree `npm audit --audit-level=high`;
+- production-only `npm audit --omit=dev --audit-level=moderate` with `npm_config_include=prod` set for that audit command;
+- ESLint;
+- TypeScript;
+- CSV-import regression tests;
+- production Next.js build;
+- build-identity generation;
+- full Jest regression suite.
+
+The latest full regression summary reported **227 passing suites and 2,110 passing tests**, **11 skipped suites and 132 skipped tests**, and **one todo**. Skipped tests are not counted as passing coverage; their conditions should be reviewed before claiming every integration path was exercised.
+
+The earlier Hostinger build log supplied for PR #155 showed two module-resolution warnings for `nodemailer` and Node's `fs`. These warnings were not reproduced in the later successful GitHub production build logs after the dependency and browser-safe SEO module changes. This is CI evidence, not proof of Hostinger's current running bundle.
+
+### Remaining dependency finding
+
+The full dependency-tree audit continues to report **17 moderate entries** associated with a nested `minimatch` advisory in the Jest/test-exclusion dependency chain (GHSA: [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249)). The separate production-only moderate audit passes. No blanket `minimatch@11` override or forced Jest downgrade has been applied; compatibility must be verified before changing the test-tool chain.
+
+The CI job temporarily sets `npm_config_include=prod` for the production-only audit because the repository's `.npmrc` includes development dependencies for Hostinger's build. This environment override applies only to the audit command; it does not alter the install/build dependency set.
+
+### Checks skipped by GitHub
+
+CodeQL and Dependency Review jobs are reported as **skipped**, not passed. The repository is private and requires the appropriate GitHub Code Security entitlement/setting for those workflows. Once the entitlement is active and Code Security is enabled, set `ENABLE_PRIVATE_CODE_SECURITY=true` as described in `SECURITY.md`.
+
+The GitHub integration could not read classic branch-protection settings, and the rulesets endpoint returned a plan-restriction response. Therefore this ledger does not claim that `main` protection or rulesets are configured; the repository owner must verify the required settings directly in GitHub.
 
 ## Existing foundations retained
 
-- Server-side admin authentication and per-handler authorization checks.
-- JWT expiry, active-user lookup, password hashing, login lockout and optional TOTP 2FA; 2FA disable now requires current-password confirmation.
-- External persistent SQLite database, revision-based cache coordination and tombstones for permanently deleted products.
-- Off-site backup verification and production build identity diagnostics.
-- Existing reduced-motion-aware reveal observer, editorial hero motion, reading progress, image zoom, responsive product rails and keyboard-accessible horizontal rails.
+- Per-handler server-side authentication and permission checks; JWT expiry, active-user checks, password hashing, login lockout and optional TOTP 2FA.
+- Persistent shared rate limiting across application workers, with hashed bucket identifiers and fail-closed behavior when the shared store is unavailable.
+- Same-origin checks for cookie-authenticated state-changing requests, with Fetch Metadata fallback when Origin is absent.
+- Content Security Policy and security headers; script-capable markup is restricted and sanitized before public rendering.
+- Upload validation by file content, path containment, safe SVG allowlists and sandboxed SVG serving.
+- External persistent database selection, database recovery protections, cache revision coordination and tombstones for permanently deleted products.
+- Pre-deploy backup logic that searches configured persistent storage and deployment history, creates an integrity-checked SQLite snapshot outside the deployment tree, and refuses a repeat Hostinger deployment when a prior database cannot be found or verified.
+- Off-site backup verification, deployment identity diagnostics, public sitemap/robots/llms routes and JSON-LD safety helpers.
+- Search input normalization, a bounded autocomplete result set, shared catalogue revision invalidation and indexed product-prefix search.
+- Reduced-motion-aware reveal observer, editorial hero motion, reading progress, image zoom, responsive product rails and keyboard-accessible horizontal rails.
 
-## Required verification — not claimed complete by this source change
+## Required production and manual verification
 
-1. Confirm Hostinger serves this exact commit and all Node workers share the same external database file.
-2. Repair/enable GitHub Actions: current workflow runs conclude as failure while creating zero jobs/check-runs. No lint, Jest, TypeScript or production-build result has been produced.
-3. Run the full authenticated/unauthenticated API matrix, including role and permission escalation attempts.
-4. Verify Hostinger overwrites `X-Forwarded-For` at the trusted edge. Without that, per-IP limits fall back to the untrusted bucket.
-5. Perform end-to-end upload tests on Hostinger for signatures, extension/MIME mismatch, safe/unsafe SVG cases, directory persistence and redeploy retention.
-6. Perform controlled XSS, SQL injection, CSRF, SSRF, path traversal and request-smuggling tests in a non-production environment.
-7. Verify every server-side fetch destination and redirect policy against private, loopback, link-local and metadata IP ranges.
-8. Measure Core Web Vitals on real mobile devices and a representative slow connection.
-9. Re-run the 200,000-product workload on Hostinger and benchmark 500,000 products before claiming that capacity. Existing evidence measures 200,000; it does not certify 500,000.
-10. Inspect route families for metadata, canonical URL, structured data, sitemap inclusion and crawlable HTML.
-11. Run keyboard-only, screen-reader, reduced-motion and contrast checks across public pages and admin.
-12. Verify legal consent and analytics loading with the owner's actual analytics configuration.
-13. Confirm `/api/version` reports `mediaStorage.persistent: true` on Hostinger, verify existing media migration completed, and move any Hostinger cron `?secret=` credentials to the `x-cron-secret` header.
-14. Test backup recovery on a separate copy before any production restore.
+These items are **not claimed complete** by source changes or GitHub CI:
+
+1. **Hostinger deployment identity:** obtain the latest Hostinger build log and confirm that the live server serves this exact `main` commit. The newest Hostinger log supplied in this conversation was for the older PR #155 commit `3dfca7a`; it is not evidence for the current main commit.
+2. **Database path and backups:** confirm the live app's `DATABASE_PATH` / `ALAYA_DATA_DIR` resolves outside the deployment tree, confirm every Node worker uses the same persistent database, inspect the pre-deploy backup result and perform a restore test against a separate copy.
+3. **Media persistence:** verify `/api/version` and admin system health report persistent media storage, complete migration checks and confirm uploaded files survive a redeploy.
+4. **Trusted client IP:** verify Hostinger's trusted edge overwrites `X-Real-IP`/appends the expected `X-Forwarded-For` hop and that direct-origin access cannot spoof the limiter identity. Use the protected peer-IP diagnostic only for a short, controlled test window.
+5. **Authentication/authorization matrix:** test unauthenticated, ordinary editor, product editor, analytics user and super-admin requests against every API family, including role escalation and direct API access that bypasses the UI.
+6. **Controlled security testing:** in a non-production environment, test XSS, SQL injection, CSRF, SSRF, path traversal, malicious upload contents, redirect validation and request-size abuse. Source review is not a penetration test.
+7. **Server-side outbound requests:** verify destinations and redirects against loopback, private, link-local and cloud metadata IP ranges on the actual Hostinger network.
+8. **Performance:** measure real mobile LCP, CLS, INP and TTFB on representative devices and slow connections; review image payloads, font loading, CDN caching, worker memory and database query latency.
+9. **Capacity:** rerun the 200,000-product workload on Hostinger and benchmark 500,000 products before making a capacity claim. Existing 200,000-product measurements do not certify 500,000.
+10. **Search/customer experience:** test misspellings, spacing, hyphens, apostrophes, alias names, zero results, pagination, combined filters, sorting, stale cache invalidation and mobile autocomplete using the deployed database.
+11. **Admin/data integrity:** exercise product create/edit/publish/unpublish/delete/restore, CSV preview/apply/rollback, category/brand edits, cache invalidation, backup restore and persistence after a real redeploy.
+12. **SEO/AI discovery:** inspect every route family for title/description, canonical URLs, structured data, sitemap inclusion, internal links, crawlable HTML and robots/AI crawler behavior. Re-run the external AI visibility scan; the last user-provided score was 56/100 and the scan still reported missing content-signal declarations.
+13. **Accessibility:** run keyboard-only, screen-reader, reduced-motion, focus visibility, contrast, modal and touch-target checks across public pages and admin.
+14. **Trust/legal:** verify contact delivery to a managed inbox, affiliate disclosure, privacy/cookie consent, newsletter consent, product recommendation basis and price presentation on the live site.
+15. **Repository controls:** verify `main` pull-request requirements, required CI status checks, force-push/deletion restrictions, secret scanning, push protection and private vulnerability reporting directly in GitHub settings.
+
+The current external verification connection could not retrieve the live site's `/api/version` response. This is a verification limitation, not evidence that the site itself is down. Do not treat a merge or a GitHub Actions pass as a Hostinger deployment confirmation.
 
 ## Motion placement decisions
 
-The site already has an IntersectionObserver reveal layer, editorial hero motion, reading progress, image zoom, product rails and reduced-motion handling. This change adds a restrained stagger to product rail cards. The existing horizontal product rails are the appropriate low-cost home for Clothes Rail / Shelf patterns; journal and campaign pages are suited to Runway Lookbook; category pages can use Shelf Hero. The first set of product rail cards now uses the existing observer. No heavy 3D engine or autoplay has been added.
-
-MotionSites-inspired patterns fit as follows: Clothes Rail / product shelf for homepage merch rails; Outfit Carousel for featured-product rails; Runway Lookbook for journal and campaign pages; Shelf Hero for category landing pages. A full 3D scene, autoplay video or virtual fitting feature is not introduced: verified assets, runtime budget and true fitting functionality are not yet established.
+The existing low-cost motion system remains the preferred implementation: restrained reveal/stagger on product rails, native scroll timelines where supported, JavaScript observer fallback, and reduced-motion behavior. Clothes Rail / Shelf patterns fit homepage merch rails; Outfit Carousel fits selected featured-product rows; Runway Lookbook suits journal/editorial campaigns; Shelf Hero fits category landings. Avoid introducing heavy 3D, autoplay video or a decorative virtual-fitting interface without verified assets, a real feature requirement and a measured runtime budget.
 
 ## Security statement
 
-No software change can guarantee that a public website is impossible to hack. This change closes specific gaps found in source review; it is not a penetration test or certification. Security claims require successful automated checks, live configuration verification and controlled external testing.
+No software change can guarantee that a public website is impossible to hack. The merged work closes specific source-level gaps and adds regression controls; it is not a penetration test, live-host certification or guarantee against unknown vulnerabilities. Security claims require current production verification, controlled external testing, monitoring and a tested recovery path.
