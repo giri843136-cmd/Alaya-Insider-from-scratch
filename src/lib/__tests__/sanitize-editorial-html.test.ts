@@ -62,5 +62,8 @@ describe('editorial HTML sanitization', () => {
     const read = (file: string) => fs.readFileSync(path.join(process.cwd(), file), 'utf8');
     expect(read('src/app/(public)/[slug]/page.tsx')).toContain('sanitizeEditorialHtml(contentHtml)');
     expect(read('src/app/(public)/journal/[slug]/page.tsx')).toContain('sanitizeEditorialHtml(renderArticleMarkers(article.content).html)');
+    const product = read('src/app/(public)/product/[slug]/page.tsx');
+    expect(product).toContain('safeJsonLd(buildProductSchema(product))');
+    expect(product).not.toContain('JSON.stringify(buildProductSchema(product))');
   });
 });
