@@ -26,6 +26,11 @@ export function initializeDatabase() {
       reset_at BIGINT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_api_rate_limits_reset_at ON api_rate_limits(reset_at);
+    CREATE TABLE IF NOT EXISTS backup_verification_leases (
+      singleton INTEGER PRIMARY KEY CHECK(singleton = 1),
+      lease_token TEXT NOT NULL,
+      lease_until BIGINT NOT NULL
+    );
         CREATE TABLE IF NOT EXISTS categories (
       id TEXT PRIMARY KEY, name TEXT NOT NULL, slug TEXT NOT NULL UNIQUE,
       description TEXT DEFAULT '', image TEXT DEFAULT '', parent_id TEXT,
