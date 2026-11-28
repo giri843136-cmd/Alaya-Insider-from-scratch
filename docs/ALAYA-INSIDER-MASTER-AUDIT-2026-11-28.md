@@ -13,6 +13,10 @@
 - Same-origin checks for cookie-authenticated POST, PUT, PATCH and DELETE requests, with Fetch Metadata as fallback when Origin is absent. Explicit Bearer API clients retain their non-cookie flow.
 - Stronger production CSP: `unsafe-eval` is development-only; `object-src 'none'` and `manifest-src 'self'` are added.
 - A restrained stagger reveal for existing homepage product rails, reusing the one-shot, reduced-motion-aware observer already present.
+- A dependency-free HTML allowlist sanitizer applied before article and legal-page HTML is inserted into the public DOM; strips script-capable tags, event handlers, inline styles, SVG/MathML and unsafe URL schemes while keeping semantic article formatting.
+- Admin user creation no longer assigns a predictable fallback password; server requires 12–72 UTF-8 bytes and validates email, username and display-name lengths. User-directory reads now require the privileged user-management permission.
+- Disabling 2FA requires the current password, is throttled, invalidates every session with a millisecond timestamp, and clears the session cookie.
+- Search analytics redacts emails, phone-like sequences and long opaque tokens; a bounded cleanup removes up to 5,000 rows older than 90 days during daily search traffic.
 - Automated CI on pull requests and pushes to main: lint, Jest, TypeScript and production build.
 - Regression tests for shared limiter behaviour, cookie-authenticated cross-origin writes, cron-secret handling and CSP directives.
 
