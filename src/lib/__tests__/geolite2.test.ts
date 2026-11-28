@@ -108,13 +108,14 @@ describe('refreshGeoLite2 — atomic swap + keep-old-on-failure', () => {
     const target = path.join(tmpDir, 'GeoLite2-Country.mmdb');
     process.env.GEOIP_DB_PATH = target;
     process.env.MAXMIND_LICENSE_KEY = 'test-key';
-    fetchMock = jest.fn(async () => new Response(goodArchive())) as any;
+    fetchMock = jest.fn(async (_input: any, _init?: RequestInit) => new Response(goodArchive())) as any;
     (global as any).fetch = fetchMock;
 
     const r = await mod.refreshGeoLite2();
     expect(r.ok).toBe(true);
     expect(r.archiveDate).toBe('20991231');
     expect(r.bytes).toBe(DB_CONTENT().length);
+    expect(fetchMock.mock.calls[0][1]?.redirect).toBe('error');
     expect(fs.existsSync(target)).toBe(true);
     expect(fs.readFileSync(target).subarray(0, MMDB_MAGIC.length).equals(MMDB_MAGIC)).toBe(true);
     // No temp files left behind.
