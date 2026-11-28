@@ -262,19 +262,50 @@ export function deploymentHistory(cwd: string = process.cwd()): { seen: boolean;
  */
 export function adoptPreviousDatabase(target: string, cwd: string = process.cwd()): AdoptionResult {
   if (exists(target)) {
-    let verified: ReturnType<typeof verifyDatabase> | null = null;
+    let verified: ReturnType<typeof verifyDatabase>;
     try {
       verified = verifyDatabase(target);
-    } catch {
-      verified = null;
+    } catch (err) {
+      const detail = message(err);
+      return {
+        status: 'failed',
+        path: null,
+        reason: 'the persistent database exists but could not be verified; refusing to initialise a new catalogue and preserving the original file',
+        attempts: [{ file: target, ok: false, error: detail }],
+        preserved: [target],
+      };
     }
+
+    // An existing file is authoritative only when it is a healthy ALAYA
+    // catalogue database. A different SQLite file in the configured path
+    // must never be silently extended with an empty products table or seeded.
+    // The deployment backup gate applies the same requirement before publish.
+    const problems = [
+      ...(verified.integrity === 'ok' ? [] : [`integrity_check: ${verified.integrity}`]),
+      ...(verified.foreignKeys === 'ok' ? [] : [`foreign_key_check: ${verified.foreignKeys}`]),
+      ...(verified.tables.includes('products') ? [] : ['required products table is missing']),
+    ];
+    if (problems.length > 0) {
+      const detail = problems.join('; ');
+      return {
+        status: 'failed',
+        path: null,
+        reason: `the persistent database exists but is not a verified ALAYA catalogue (${detail}); refusing to initialise or seed a replacement and preserving the original file`,
+        integrity: verified.integrity,
+        foreignKeys: verified.foreignKeys,
+        counts: verified.counts,
+        attempts: [{ file: target, ok: false, error: detail }],
+        preserved: [target],
+      };
+    }
+
     return {
       status: 'existing',
       path: target,
-      reason: 'the persistent database is already in place and is authoritative',
-      integrity: verified?.integrity,
-      foreignKeys: verified?.foreignKeys,
-      counts: verified?.counts,
+      reason: 'the persistent ALAYA catalogue database is healthy and authoritative',
+      integrity: verified.integrity,
+      foreignKeys: verified.foreignKeys,
+      counts: verified.counts,
       attempts: [],
       preserved: [],
     };
