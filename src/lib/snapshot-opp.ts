@@ -6,11 +6,11 @@
  * retention sweep: self-triggering, at most once per day, marker-guarded
  * against thrash.
  *
- * Owner ruling, verbatim semantics: "let the unset variable keep it a
- * no-op until I set it, rather than failing." So an unset SNAPSHOT_DIR is a
- * quiet `ran: false, reason: 'disabled'` — never an error, never a log
- * storm. When the owner sets SNAPSHOT_DIR, the FIRST opportunistic trigger
- * of each day takes the snapshot; the rest of the day is one indexed SELECT.
+ * An explicit SNAPSHOT_DIR always wins. When unset, the bootstrap marker in
+ * the persistent root is the operator-independent enablement receipt; without
+ * that marker the opportunist remains a quiet no-op (never a guessed path).
+ * When a directory is enabled, the FIRST opportunistic trigger of each day
+ * takes the snapshot; the rest of the day is one indexed SELECT.
  *
  * The marker lives in the same click_maintenance table (key
  * 'snapshot_daily'), created on demand. The admin/cron snapshot endpoints
@@ -24,6 +24,7 @@
  */
 import { runSnapshotUnderPolicy, type SnapshotResult } from './snapshot';
 import { ensureMaintenanceSchema } from './click-integrity';
+import { resolveSnapshotDir } from './snapshot-policy';
 
 export const SNAPSHOT_OPP_TAG = 'snapshot_daily';
 
@@ -62,14 +63,20 @@ export async function maybeRunSnapshot(opts: {
   const { env, appRoot, db } = opts;
   try {
     ensureMaintenanceSchema(db);
-    // Unset env = DISABLED: a no-op by design, never an error (owner ruling).
-    if (!env.SNAPSHOT_DIR || !String(env.SNAPSHOT_DIR).trim()) {
+    // An explicit SNAPSHOT_DIR always wins. When it is unset, use only the
+    // deployment-external snapshots directory created and marked by the
+    // persistent-root bootstrap. No marker means disabled — never guess.
+    const resolved = resolveSnapshotDir(env.SNAPSHOT_DIR, { cwd: appRoot });
+    if (!resolved.dir) {
       return { ran: false, reason: 'disabled' };
     }
     if (ranToday(db)) {
       return { ran: false, reason: 'already-ran-today' };
     }
-    const result = await runSnapshotUnderPolicy(env, appRoot);
+    const result = await runSnapshotUnderPolicy(
+      { ...env, SNAPSHOT_DIR: resolved.dir },
+      appRoot,
+    );
     if (result.ok) {
       stampToday(db);
       return { ran: true, result };
