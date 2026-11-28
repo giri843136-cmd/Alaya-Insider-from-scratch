@@ -4,6 +4,7 @@ import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
 import type { Metadata } from 'next';
+import { sanitizeEditorialHtml } from '@/lib/sanitize-editorial-html';
 
 export const revalidate = 3600; // Legal pages rarely change — cache 1 hour
 
@@ -47,7 +48,7 @@ export default async function LegalPage({ params }: { params: Promise<{ slug: st
       <header className="mb-8 max-w-2xl border-b border-line pb-6">
         <h1 className="shop-h1">{page.title}</h1>
       </header>
-      <div className="article-content max-w-[78ch]" dangerouslySetInnerHTML={{ __html: contentHtml }} />
+      <div className="article-content max-w-[78ch]" dangerouslySetInnerHTML={{ __html: sanitizeEditorialHtml(contentHtml) }} />
       <p className="mt-8 text-xs text-ink-muted/70">Last updated: {new Date(page.updated_at).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</p>
     </div>
   );
