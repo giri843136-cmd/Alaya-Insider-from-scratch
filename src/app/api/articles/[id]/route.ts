@@ -16,7 +16,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   // enforces published-only itself. The gate sits BEFORE the lookup so
   // unauthenticated callers cannot use 404-vs-200 as an existence oracle.
   const user = await getAuthUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!user || !(user.permissions.all || user.permissions.articles)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   const article = db.prepare(`
     SELECT a.*, ac.name as category_name, ac.slug as category_slug,
@@ -46,7 +46,7 @@ import { invalidateContent } from '@/lib/revalidate';
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   ensureDbReady();
   const user = await getAuthUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!user || !(user.permissions.all || user.permissions.articles)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const { id } = await params;
 
   // P3 (owner ruling 2026-09-22): unknown id is a named 404 BEFORE any write
@@ -125,7 +125,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   ensureDbReady();
   const user = await getAuthUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!user || !(user.permissions.all || user.permissions.articles)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const { id } = await params;
   getDb().prepare("UPDATE articles SET deleted_at = datetime('now') WHERE id = ?").run(id);
   // 2026-11-26: the autocomplete snapshot must not outlive a catalogue write.
