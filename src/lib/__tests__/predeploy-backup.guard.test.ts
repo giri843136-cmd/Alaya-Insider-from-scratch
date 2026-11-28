@@ -21,7 +21,7 @@ function site(withDb: boolean) {
   if (withDb) {
     const db = new Database(path.join(nodejs, 'data', 'alaya.db'));
     db.exec('CREATE TABLE products (id TEXT PRIMARY KEY, slug TEXT); CREATE TABLE categories (id TEXT); CREATE TABLE brands (id TEXT)');
-    db.prepare('INSERT INTO products VALUES (?,?)').run('1', 'kenhao-67w-3-port-car-charger-dual-usb-c-and-usb-a');
+    db.prepare('INSERT INTO products VALUES (?,?)').run('1', 'owner-selected-product-slug');
     db.close();
   }
   return { root, nodejs, home: fs.mkdtempSync(path.join(os.tmpdir(), 'alaya-home-')) };
@@ -60,7 +60,7 @@ describe('predeploy backup', () => {
 
     // The copy is a real database with the genuine product…
     const copy = new Database(path.join(home, 'alaya-data', 'predeploy', file), { readonly: true });
-    expect(copy.prepare('SELECT slug FROM products').get().slug).toBe('kenhao-67w-3-port-car-charger-dual-usb-c-and-usb-a');
+    expect(copy.prepare('SELECT slug FROM products').get().slug).toBe('owner-selected-product-slug');
     copy.close();
     // …and the source was not touched.
     expect(fs.statSync(path.join(nodejs, 'data', 'alaya.db')).mtimeMs).toBe(before);
@@ -324,7 +324,7 @@ describe('predeploy backup', () => {
     );
     catalogue.prepare('INSERT INTO products VALUES (?,?)').run(
       'p1',
-      'kenhao-67w-3-port-car-charger-dual-usb-c-and-usb-a',
+      'owner-selected-product-slug',
     );
     catalogue.close();
 
@@ -408,7 +408,7 @@ describe('predeploy backup', () => {
       productsTotal: 1,
       liveProducts: 1,
       tableCount: 3,
-      genuineProduct: true,
+      hasLiveProducts: true,
       manifestCountsMatch: true,
       manifestProductsMatch: true,
     }));
