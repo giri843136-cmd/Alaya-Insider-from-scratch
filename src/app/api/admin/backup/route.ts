@@ -26,7 +26,7 @@ export async function GET() {
 export async function POST() {
   ensureDbReady();
   const user = await getAuthUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!user || !user.permissions.all) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   const result = await runOffsiteBackupNow();
   // A configuration gap is not a server error — it is an answer.
