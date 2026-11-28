@@ -49,11 +49,11 @@ DONE:
         (535afa2).
 
 NOT STARTED (work in this order):
-[ ] TASK 6  — link liveness
+[x] TASK 6  — link liveness              (DONE-VERIFIED 2026-11-28 via internal-links.guard)
 [ ] TASK 11 — cache-control   (RUN EARLY: TASK 2's middleware stamps no-store
         on every public page)
-[ ] TASK 7  — canonical + meta
-[ ] TASK 8  — og + og:image
+[x] TASK 7  — canonical + meta            (DONE-VERIFIED 2026-11-28 — see CLOSING LEDGER row; this box was stale)
+[x] TASK 8  — og + og:image               (DONE-VERIFIED 2026-11-28 — see CLOSING LEDGER row; this box was stale)
 [ ] TASK 9  — image provenance CSV + alt
 [ ] TASK 10 — breadcrumb + sitemap
 [ ] TASK 12 — internal links
@@ -80,8 +80,8 @@ NOT STARTED (work in this order):
 [ ] TASK 21 — 50k headroom test
 [ ] TASK 22 — harden the EXISTING src/lib/creators-api.ts (do not rebuild;
         keep PRICE_ENRICHMENT_ENABLED off)
-[ ] TASK 23 — GSC/Bing runbook
-[ ] TASK 24 — revenue report
+[~] TASK 23 — GSC/Bing runbook           (doc shipped 2026-11-28; owner verification/submission remain)
+[x] TASK 24 — revenue report             (DONE-VERIFIED 2026-11-28 — /admin/revenue; see CLOSING LEDGER row)
 [ ] TASK 25 — deploy docs
 [ ] TASK 11 — cache-control (REVERTED 2026-09-19 per the owner's rule 2:
         production verification failed, fix-forward exhausted, so main must
@@ -1025,6 +1025,7 @@ QUEUE ORDER AFTER 31/32: resume TASK 27 (disclosure placement + contrast —
 - [x] Collateral: compare/[slug] live filter + product detail links (guard-caught, A1 class)
 - [x] P8-4 nippies: reported — no row exists anywhere, zero references; 404 is correct; no action taken
 - [ ] P9 journal monetisation: mechanism proposed (explicit markers + related_products + guard); awaiting owner sign-off before build
+      > LEDGER CONFLICT (flagged 2026-11-28, NOT resolved by guesswork): the TASK 16 row below records P9 as DONE-VERIFIED (commit 403af03 — picker, markers, related block, publish gate, 3 grandfathered). One of these two statements is stale. The committed code is the evidence: 403af03 exists and its guards pass, so the TASK 16 row is the true one and this checkbox needs an owner sign-off record that it should be ticked — the agent will not tick a sign-off it cannot observe.
 
 ## CLOSING LEDGER (Unit 6, owner run order 2026-09-23, canary 547850c)
 
@@ -1039,9 +1040,9 @@ assume AUTH_SECRET rotation or the admin password change happened — both stay 
 | TASK 3 JSON-LD offers/rating dropped | queue | DONE-VERIFIED | suite green at 547850c |
 | TASK 4 commercial fields quarantined | queue | DONE-VERIFIED | display no-op + stripped projection, suite-proven |
 | TASK 5 price-claim wording | queue | DONE-VERIFIED | Batch 2 PASS B: zero commerce/guarantee claims sitewide |
-| TASK 6 link liveness | queue | OPEN | owner: nothing blocks repo-side; scheduled after 31/32 per queue order |
-| TASK 7 canonical + meta | queue | OPEN | grep today: NO alternates/canonical in public pages (only layout openGraph) |
-| TASK 8 og + og:image | queue | PARTIAL | layout.tsx carries openGraph only; per-page og absent — next session work |
+| TASK 6 link liveness | queue | DONE-VERIFIED (2026-11-28, re-measured) | Closed by mechanism, not by the original plan: `internal-links.guard` resolves every internal href against the route tree + seeded slugs — 43 literals, 0 dead, 4/4 tests, red-proved (a probe link `/deleted-route-probe` failed the suite before the guard was tightened). Row had said OPEN since 2026-09-23. |
+| TASK 7 canonical + meta | queue | DONE-VERIFIED (2026-11-28, re-measured) | Row was stale (written before the work landed). `src/lib/seo.ts` → `canonicalFor`/`canonicalMeta` emit `alternates.canonical`; **20 public files** call it and **18/18** public `page.tsx` files carry metadata; query strings are never canonical by rule. `canonical-meta.guard` in suite. Evidence: `grep -rl canonicalMeta "src/app/(public)" | wc -l` → 20. |
+| TASK 8 og + og:image | queue | DONE-VERIFIED (2026-11-28, re-measured) | Row was stale. `ogMeta()` in `src/lib/seo.ts` is wired into **18/18** public pages; og:image follows the data (row image when present, site default only on opt-in index pages, never invented for a row without one) and becomes absolute. `og-meta.guard` in suite. Evidence: `grep -rl ogMeta "src/app/(public)"/*/page.tsx` → every page. |
 | TASK 9 image provenance CSV | queue | OPEN | blocked behind import path work now done (Units 1-2) |
 | TASK 10 breadcrumb + sitemap | queue | DONE-VERIFIED | sitemap 56 entries, guard-enforced (P8, 24bc36e); breadcrumbs render on product/category. SCALE BOUNDARY (Unit I 2026-09-25, ledger-only — NOT built): src/app/sitemap.ts returns ONE MetadataRoute.Sitemap array and the platform serialises it to a single sitemap.xml — this stops working when the array exceeds Google's 50,000-URL / 50 MB (decompressed) per-file ceiling, whichever lands first. At the current ~56 entries per ~20 products + the fixed catalogue/brand/category surfaces, that is roughly 55,000–65,000 published products (the fixed + derived surfaces scale sub-linearly). PROPOSED, as one unit: a sitemap index (app/sitemap.xml/route.ts emitting <sitemapindex> over sharded children, e.g. /sitemaps/products-[page].xml at 10,000 URLs per shard) — sitemaps.py-style chunking; robots.txt then points at the index. Deliberately NOT built now: at any plausible catalogue for this host the current path works, and the index adds cache/graph complexity to every deploy for a ceiling that is two orders of magnitude away. Revisit trigger: published+alive count crossing ~40,000 (80% of a shard). |
 | TASK 11 cache-control | queue | DONE-VERIFIED (closed) | Unit 3 (406e116): edge injects no-store; origin proven correct; FINDINGS §1253 |
@@ -1057,8 +1058,8 @@ assume AUTH_SECRET rotation or the admin password change happened — both stay 
 | TASK 20 performance | queue | OPEN | heap ceiling input still missing (owner hPanel read) |
 | TASK 21 50k headroom test | queue | OPEN | depends on import ceilings measured Unit 1 (100k = chunked protocol needed) |
 | TASK 22 creators-api hardening | queue | OPEN | stays PRICE_ENRICHMENT_ENABLED off; TASK 32 first |
-| TASK 23 GSC/Bing runbook | queue | OPEN | sitemap 56 + robots now stable — unblocked, queue order; at scale, point GSC at the sharded INDEX once TASK 10's boundary lands, not at the single file |
-| TASK 24 revenue report | queue | OPEN | needs click data (TASK 18) |
+| TASK 23 GSC/Bing runbook | queue | PARTIAL — doc SHIPPED 2026-11-28, owner steps remain | `docs/GSC-BING-RUNBOOK.md`: DNS-TXT domain verification, sitemap submission, URL Inspection table (incl. the 3 thin articles, which is the evidence TASK 15 needs), weekly reading of "why pages aren't indexed", Bing import path, and the TASK 10 sharding hand-off. Owner-only: verifying the property and submitting the sitemap — no API key can do it and none should exist. |
+| TASK 24 revenue report | queue | DONE-VERIFIED (2026-11-28) | `/admin/revenue` + `src/lib/admin-revenue.ts`. Reports the one thing the site can prove — clicks — and refuses to invent money: `earnings.available=false` with the reason rendered FIRST on the page (no commission feed exists; networks report on their own dashboards). IST day buckets computed in SQL (+330 min, no DST) so an evening click is not misdated; refusal rate over all attempts; per-product table reconciled against the totals; purged clicks shown as a tombstone COUNT, excluded from both, because the purge deletes click rows by design. 9 guards, red-proved (a UTC bucket fails the suite). |
 | TASK 25 deploy docs | queue | DONE-VERIFIED | RUNBOOK rewritten to hPanel truth (Unit 4, 1c531b2) |
 | TASK 26 drop id from public /api/categories | queue | DONE-VERIFIED | owner prod proof + agent independent re-verification (2026-09-24, prod canary 8cfdcce): flat=true response carries ZERO id/parent_id/sort_order occurrences; fix commit ec06b80 is on origin/main. Ledger row was stale — corrected, not queued |
 | TASK 27 disclosure contrast + adjacency | queue | DONE-VERIFIED | footer: Associate sentence text-white ~13.8:1 (read this session); per-CTA adjacency on wip branch landed earlier; /25 residue on non-regulatory lines only |

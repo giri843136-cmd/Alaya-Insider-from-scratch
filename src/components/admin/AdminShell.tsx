@@ -27,6 +27,7 @@ const navItems = [
   { href: '/admin/messages', icon: '✉', label: 'Messages' },
   { href: '/admin/newsletter', icon: '✉', label: 'Newsletter' },
   { href: '/admin/analytics', icon: '▤', label: 'Analytics' },
+  { href: '/admin/revenue', icon: '₹', label: 'Revenue' },
   { href: '/admin/hero', icon: '▶', label: 'Hero Carousel' },
   { href: '/admin/homepage', icon: '⌂', label: 'Homepage' },
   { href: '/admin/chrome', icon: '☰', label: 'Storefront Chrome' },
