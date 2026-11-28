@@ -76,8 +76,8 @@ describe('full product editor CSV import', () => {
       '<p>Full <strong>editorial</strong> description.</p>',
       'Four weeks','Actual Reviewer','2026-11-20','Compared charging output across two devices','A compact and practical charger',
       'yes','https://partner.example/global/full-editor-csv-product','Impact','global-track-001','Shop Globally',
-      'https://www.amazon.com/dp/B0USASIN01?tag=sample-20',
-      'yes','https://www.amazon.in/dp/B0INASIN01?tag=sample-21','Amazon Associates','india-track-001','Shop in India',
+      'https://www.amazon.com/dp/B0USASIN01?tag=alayainsider-20',
+      'yes','https://www.amazon.in/dp/B0INASIN01?tag=alayainsider-21','Amazon Associates','india-track-001','Shop in India',
       'Full Editor CSV Product review','Detailed SEO meta description',
       'https://alayainsider.com/product/full-editor-csv-product','full editor csv product',
       '/images/products/full-editor-csv-product/main.webp','owner-generated',
@@ -155,7 +155,7 @@ describe('full product editor CSV import', () => {
     // columns. Those omitted fields must remain exactly as previously saved.
     const updateCsv = [
       'name,category,asin,status,global_affiliate_url,india_affiliate_url,us_affiliate_url',
-      'Full Editor CSV Product,Electronics,B0INASIN01,published,https://partner.example/global/full-editor-csv-product,https://www.amazon.in/dp/B0INASIN01?tag=sample-21,https://www.amazon.com/dp/B0USASIN01?tag=sample-20',
+      'Full Editor CSV Product,Electronics,B0INASIN01,published,https://partner.example/global/full-editor-csv-product,https://www.amazon.in/dp/B0INASIN01?tag=alayainsider-21,https://www.amazon.com/dp/B0USASIN01?tag=alayainsider-20',
     ].join('\n');
     const updateRequest = new Request('http://localhost/api/admin/products/import', {
       method: 'POST',
