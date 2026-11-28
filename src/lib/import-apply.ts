@@ -241,7 +241,7 @@ export function insertProduct(db: Database.Database, row: ImportRow, userId: str
   const generatedUsUrl = row.us_asin ? amazonUrl('com', row.us_asin) : '';
   const inUrl = row.india_affiliate_url || generatedIndiaUrl;
   const usUrl = row.us_affiliate_url || generatedUsUrl;
-  const globalUrl = row.global_affiliate_url || usUrl || inUrl;
+  const globalUrl = row.global_affiliate_url || usUrl;
   const legacyUrl = row.affiliate_url || usUrl || inUrl || globalUrl;
 
   // ── ASIN identity: match alive → update in place; match deleted → refuse ──
@@ -264,10 +264,7 @@ export function insertProduct(db: Database.Database, row: ImportRow, userId: str
     const keep = (supplied: boolean | undefined, incoming: unknown, stored: unknown): unknown =>
       supplied === true ? incoming : stored;
     const sup = row.supplied ?? {};
-    const hasAsinInput = Boolean(
-      sup.asin || sup.india_asin || sup.us_asin ||
-      sup.global_affiliate_url || sup.india_affiliate_url || sup.us_affiliate_url,
-    );
+    const hasAsinInput = Boolean(row.india_asin || row.us_asin);
     const keepOrDerived = (field: string, incoming: unknown, derived: unknown, stored: unknown): unknown =>
       sup[field] === true ? incoming : (hasAsinInput ? derived : stored);
     const globalNetwork = row.global_affiliate_network || (row.us_asin ? 'Amazon Associates' : '');
@@ -298,7 +295,7 @@ export function insertProduct(db: Database.Database, row: ImportRow, userId: str
       ['buying_advice', keep(sup.buying_advice, row.buying_advice || '', existing.buying_advice)],
       ['specifications', keep(sup.specifications, JSON.stringify(row.specifications || {}), existing.specifications)],
       ['tags', keep(sup.tags, JSON.stringify(row.tags), existing.tags)],
-      ['status', row.statusSupplied ? (row.status === 'published' ? 'published' : 'draft') : existing.status],
+      ['status', row.statusSupplied ? row.status : existing.status],
       ['is_featured', keep(sup.is_featured, row.is_featured ? 1 : 0, existing.is_featured)],
       ['is_trending', keep(sup.is_trending, row.is_trending ? 1 : 0, existing.is_trending)],
       ['is_editors_pick', keep(sup.is_editors_pick, row.is_editors_pick ? 1 : 0, existing.is_editors_pick)],
@@ -424,7 +421,7 @@ export function insertProduct(db: Database.Database, row: ImportRow, userId: str
   }
 
   const id = uuid();
-  const status = row.status === 'published' ? 'published' : 'draft';
+  const status = row.status;
   const globalNetwork = row.global_affiliate_network || (row.us_asin ? 'Amazon Associates' : '');
   const indiaNetwork = row.india_affiliate_network || (row.india_asin ? 'Amazon Associates' : '');
   // Column/value pairs — literal-safe, no hand-counted placeholder lists.
