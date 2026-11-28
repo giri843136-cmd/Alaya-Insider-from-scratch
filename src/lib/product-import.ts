@@ -15,17 +15,19 @@ import { normalizeImageSource } from '@/lib/image-provenance';
  *   brand            EXISTING brand name — P4: unknown brands are REFUSED,
  *                    never auto-created (a page anchored on a name nobody
  *                    chose is a thin page under Amazon policy)
- *   short_description, why_we_recommend, best_for, buying_advice
- *   pros, cons, tags — pipe (|) separated lists
- *   primary_image    image path/URL — P4: a local path that does not exist
- *                    in public/, or an unverifiable external URL, produces
- *                    a per-row WARNING on the outcome
- *   india_asin       amazon.in ASIN (10 chars) — builds the amazon.in link
- *   us_asin          amazon.com ASIN (10 chars) — builds the amazon.com link
- *   current_price    P4: a non-numeric price is a ROW ERROR — refused rather
- *                    than imported as NULL
- *   currency, rating, review_count, status (draft|published)
- *   seo_title, seo_description
+ *   All editable product fields are represented in IMPORT_COLUMNS below:
+ *   catalogue identity, internal-only price, merchandising flags, editorial
+ *   content, review-basis evidence, global/US/India destinations, SEO and
+ *   image metadata. Optional cells preserve existing values on ASIN updates;
+ *   a supplied empty cell clears the field.
+ *
+ * Lists: benefits use semicolons/newlines; pros, cons, tags and gallery_images
+ * use pipes; specifications use "Label: Value|Label 2: Value".
+ * Product images must be site-local paths (never scraped listing URLs), and
+ * image_source must be one of the three recorded lawful provenance values.
+ * Affiliate destinations accept absolute http(s) URLs; US Shopping is
+ * Amazon.com-only and its ASIN is extracted from the URL automatically.
+ * Legacy asin / india_asin / us_asin columns remain supported.
  *
  * Products are imported as drafts unless status=published. Every imported row
  * gets draft-safe defaults so nothing appears live before review.
@@ -158,6 +160,15 @@ export const SAMPLE_CSV: string =
   IMPORT_COLUMNS.map((c) => csvCell(SAMPLE_VALUES[c])).join(',') + '\n';
 
 
+export type ImportProductStatus =
+  | 'draft'
+  | 'in_review'
+  | 'ready'
+  | 'published'
+  | 'archived'
+  | 'out_of_stock'
+  | 'expired';
+
 export interface ImportRow {
   line: number;
   name: string;
@@ -188,7 +199,7 @@ export interface ImportRow {
   rating: number | null;
   review_count: number | null;
   previous_price: number | null;
-  status: 'draft' | 'published';
+  status: ImportProductStatus;
   is_featured: boolean;
   is_trending: boolean;
   is_editors_pick: boolean;
@@ -310,13 +321,11 @@ function splitList(v: string): string[] {
  *   schema field broke out — buildProductSchema now neutralises control
  *   sequences and "</script"-prefixed sequences inside JSON strings (named
  *   row warning below).
- * LINKS/ASINs → REFUSE the row (named): the importer builds affiliate links
- *   ONLY via amazonUrl(host+path+own tag) from validated ASINs; no URL cell
- *   exists, so no foreign host, arbitrary href, javascript: or data: can
- *   enter a rendered link. india_asin enforces the SAME 10-char alphanumeric
- *   rule as us_asin (comment on the column contract in IMPORT docs: neither
- *   may ever be widened to "accept anything" — a blank ASIN row is refused,
- *   never silently imported without a buy link).
+ * AFFILIATE DESTINATIONS → validate absolute http(s) URLs, reject credentials
+ *   and non-http schemes, and restrict us_affiliate_url to Amazon.com.
+ *   Amazon ASIN identity is extracted only from recognized Amazon product
+ *   paths; explicit ASIN cells must agree with an ASIN found in the URL.
+ *   A non-Amazon affiliate destination is valid without an ASIN.
  * IMAGE CELLS → REFUSE off-site absolute URLs and traversal (named);
  *   local-missing stays a P4 WARNING.
  * FORMULA CELLS → NEUTERED before storage (prefix ') on every field: values
@@ -489,7 +498,6 @@ export function parseImportCsv(text: string): ImportResult {
     }
 
     // UNIT 2: formula cells are NEUTERED before storage (named, not silent).
-    //    // UNIT 2: formula cells are NEUTERED before storage (named, not silent).
     const formulaFlags: string[] = [];
     const safeCells = new Map<string, string>();
     for (const h of header) {
@@ -565,8 +573,11 @@ export function parseImportCsv(text: string): ImportResult {
 
     const statusCell = safeCol(cells, 'status');
     const status = statusCell.toLowerCase();
-    if (status && status !== 'draft' && status !== 'published') {
-      errors.push(`invalid status "${status}"`);
+    const allowedStatuses: readonly ImportProductStatus[] = [
+      'draft', 'in_review', 'ready', 'published', 'archived', 'out_of_stock', 'expired',
+    ];
+    if (status && !allowedStatuses.includes(status as ImportProductStatus)) {
+      errors.push(`invalid status "${status}" — use one of: ${allowedStatuses.join(', ')}`);
     }
     const num = (v: string): number | null => {
       const n = Number(v);
@@ -673,7 +684,7 @@ export function parseImportCsv(text: string): ImportResult {
       currency: currency || null,
       rating: rating && num(rating) !== null ? num(rating) : null,
       review_count: reviews && num(reviews) !== null ? num(reviews) : null,
-      status: status === 'published' ? 'published' : 'draft',
+      status: status ? (status as ImportProductStatus) : 'draft',
       statusSupplied: header.includes('status') && statusCell.trim() !== '',
       is_featured: isFeatured,
       is_trending: isTrending,
