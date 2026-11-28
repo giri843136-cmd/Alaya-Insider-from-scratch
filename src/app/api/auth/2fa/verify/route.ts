@@ -56,8 +56,12 @@ export async function POST(req: NextRequest) {
   const storedSecret = resolvedSecret.legacyPlaintext
     ? encryptTotpSecret(resolvedSecret.secret)
     : user.two_factor_secret;
-  db.prepare('UPDATE users SET two_factor_secret = ?, two_factor_enabled = 1 WHERE id = ? AND two_factor_secret = ?')
-    .run(storedSecret, authUser.id, user.two_factor_secret);
+  const activated = db.prepare(
+    'UPDATE users SET two_factor_secret = ?, two_factor_enabled = 1 WHERE id = ? AND two_factor_secret = ?'
+  ).run(storedSecret, authUser.id, user.two_factor_secret);
+  if (activated.changes !== 1) {
+    return NextResponse.json({ error: 'The pending 2FA setup changed. Start setup again.' }, { status: 409 });
+  }
   return NextResponse.json(
     { success: true, message: '2FA enabled successfully' },
     { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate', Pragma: 'no-cache' } },
