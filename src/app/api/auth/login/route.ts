@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { verifyPassword, generateToken } from '@/lib/auth';
-import { rateLimit, getClientIP, IP_UNTRUSTABLE } from '@/lib/rate-limit';
+import { rateLimit, getClientIP, IP_UNTRUSTABLE, loginIpRateLimitKey } from '@/lib/rate-limit';
 import { encryptTotpSecret, readTotpSecret } from '@/lib/totp-secret';
 import { isLockedOut, recordFailure, recordSuccess, getLockStatus, MAX_FAILURES, UNTRUSTABLE_BUCKET } from '@/lib/login-lockout';
 
@@ -24,9 +24,12 @@ export async function POST(req: NextRequest) {
   ensureDbReady();
 
   const ip = getClientIP(req);
-  const rl = rateLimit(`login:${ip}`, 10, 60000);
-  if (!rl.allowed) {
-    return NextResponse.json({ error: 'Too many login attempts. Please wait a moment.' }, { status: 429 });
+  const ipLimitKey = loginIpRateLimitKey(ip);
+  if (ipLimitKey) {
+    const rl = rateLimit(ipLimitKey, 10, 60000);
+    if (!rl.allowed) {
+      return NextResponse.json({ error: 'Too many login attempts. Please wait a moment.' }, { status: 429 });
+    }
   }
 
   try {
@@ -59,7 +62,13 @@ export async function POST(req: NextRequest) {
     `).get(email, email) as any;
 
     if (!user || !verifyPassword(password, user.password_hash)) {
-      recordFailure(accountKey, ipKey);
+      // Do not create lockout rows for arbitrary unknown email addresses.
+      // A trusted source IP is still counted/locked; for an untrusted address,
+      // there is no safe IP identity and the shared bucket must never block
+      // unrelated users.
+      if (user || ip !== IP_UNTRUSTABLE) {
+        recordFailure(user ? accountKey : UNTRUSTABLE_BUCKET, ipKey);
+      }
       const left = MAX_FAILURES - getLockStatus(accountKey).failures;
       return NextResponse.json(
         { error: left > 0 ? `Invalid credentials` : 'Too many failed attempts. Account locked for 15 minutes.' },
