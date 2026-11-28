@@ -433,7 +433,7 @@ export function getDiagnostics(store: Store = DEFAULT_STORE) {
     version: getSetting(keyFor(store, 'version')) || env(`${p}VERSION`) || cfg.version,
     partnerTag: getSetting(keyFor(store, 'partnerTag')) || env(`${p}PARTNER_TAG`) || '',
     marketplace: getSetting(keyFor(store, 'marketplace')) || env(`${p}MARKETPLACE`) || cfg.marketplace,
-    tokenEndpoint: resolvedTokenEndpoint(configuredEndpoint, configuredVersion),
+    tokenEndpoint: isAllowedTokenEndpoint(configuredEndpoint) ? configuredEndpoint : '',
     tokenEndpointOverrideInvalid: Boolean(configuredEndpoint && !isAllowedTokenEndpoint(configuredEndpoint)),
     secretStored: !!getSetting(keyFor(store, 'secretEnc')) || !!env(`${p}CLIENT_SECRET`),
     lastError: parseJson(getSetting(keyFor(store, 'lastError'))),
