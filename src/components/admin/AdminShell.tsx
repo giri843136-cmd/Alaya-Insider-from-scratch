@@ -37,7 +37,14 @@ const navItems = [
   { href: '/admin/system-health', icon: '♥', label: 'System Health' },
 ];
 
-export default function AdminShell({ children }: { children: React.ReactNode }) {
+export default function AdminShell({
+  children,
+  unreadMessages = 0,
+}: {
+  children: React.ReactNode;
+  /** Server-counted unread contact messages; see src/lib/admin-inbox.ts. */
+  unreadMessages?: number;
+}) {
   const [view, setView] = useState<'checking' | 'login' | 'ready'>('checking');
   const [user, setUser] = useState<AuthUser | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -176,6 +183,17 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
                     ${isActive ? 'bg-accent text-white' : 'text-gray-600 hover:bg-gray-50 hover:text-accent'}`}>
                   <span className="text-xs w-4 text-center">{item.icon}</span>
                   {item.label}
+                  {item.href === '/admin/messages' && unreadMessages > 0 && (
+                    /* A visitor wrote to us. Say so without making the operator
+                       open the inbox to find out. Capped so a spam wave cannot
+                       stretch the sidebar, and announced for screen readers. */
+                    <span
+                      className="ml-auto min-w-5 rounded-full bg-accent px-1.5 text-center text-[10px] font-semibold leading-5 text-white"
+                      aria-label={`${unreadMessages} unread message${unreadMessages === 1 ? '' : 's'}`}
+                    >
+                      {unreadMessages > 99 ? '99+' : unreadMessages}
+                    </span>
+                  )}
                 </Link>
               );
             })}
