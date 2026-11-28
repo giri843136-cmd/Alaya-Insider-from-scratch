@@ -41,5 +41,7 @@ jobs:
         run: npx tsc --noEmit
       - name: Build production application
         run: npm run build
+      - name: Bake git-less source identity for integration tests
+        run: node scripts/bake-committed-identity.mjs && test -s .build-identity.json
       - name: Run regression suite
         run: npm test -- --runInBand
