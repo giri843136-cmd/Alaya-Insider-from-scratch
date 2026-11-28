@@ -386,6 +386,7 @@ export async function verifyLatestBackup(opts: { fetchImpl?: FetchImpl; record?:
     let foreignKeys = '';
     let counts: Record<string, number> = {};
     let tables: string[] = [];
+    let activeProducts = 0;
     let hasLiveProducts = false;
     let tombstones = 0;
     try {
@@ -404,7 +405,7 @@ export async function verifyLatestBackup(opts: { fetchImpl?: FetchImpl; record?:
       }
       // A valid customer catalogue need not contain any particular demo or
       // imported fixture product. Require at least one active product instead.
-      let activeProducts = counts.products ?? 0;
+      activeProducts = counts.products ?? 0;
       try {
         activeProducts = Number(
           (restored.prepare('SELECT COUNT(*) AS n FROM products WHERE deleted_at IS NULL').get() as { n: number }).n ?? activeProducts,
@@ -430,11 +431,10 @@ export async function verifyLatestBackup(opts: { fetchImpl?: FetchImpl; record?:
     const mismatches: string[] = [];
     let productsCheck: 'ok' | 'mismatch' | 'unavailable' = 'unavailable';
     if (Number.isFinite(manifest.products)) {
-      const live = counts.products ?? 0;
-      if (live === manifest.products) productsCheck = 'ok';
+      if (activeProducts === manifest.products) productsCheck = 'ok';
       else {
         productsCheck = 'mismatch';
-        mismatches.push(`products: restored ${live}, manifest ${manifest.products}`);
+        mismatches.push(`active products: restored ${activeProducts}, manifest ${manifest.products}`);
       }
     }
     const declaredCounts = (manifest as unknown as { counts?: Record<string, number> }).counts;
