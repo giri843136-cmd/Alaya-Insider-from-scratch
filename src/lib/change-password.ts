@@ -41,11 +41,11 @@ export function changeOwnPassword(
   if (typeof currentPassword !== 'string' || currentPassword.length === 0) {
     return { ok: false, status: 400, error: 'Current password is required.', reason: 'validation' };
   }
-  if (typeof newPassword !== 'string' || newPassword.length < MIN_PASSWORD_LENGTH) {
+  if (typeof newPassword !== 'string' || newPassword.length < MIN_PASSWORD_LENGTH || Buffer.byteLength(newPassword, 'utf8') > 72) {
     return {
       ok: false,
       status: 400,
-      error: `New password must be at least ${MIN_PASSWORD_LENGTH} characters.`,
+      error: `New password must be at least ${MIN_PASSWORD_LENGTH} characters and no more than 72 UTF-8 bytes.`,
       reason: 'validation',
     };
   }
