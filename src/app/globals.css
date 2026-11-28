@@ -367,6 +367,11 @@ body {
   text-decoration: none;
   transition: border-color var(--dur-fast) ease, color var(--dur-fast) ease, background-color var(--dur-fast) ease;
 }
+.chip {
+  /* Colour-only transition: the chip changes state on the same frame it is
+     clicked, and a snapping fill reads as a page reload rather than a filter. */
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+}
 .chip:hover { border-color: var(--line-strong); color: var(--accent); }
 .chip[data-active='true'] { background: var(--accent); border-color: var(--accent); color: #fff; }
 
@@ -552,6 +557,60 @@ body {
   to { opacity: 1; transform: none; }
 }
 .fade-in-up { animation: fade-in-up 260ms var(--ease-out-expo) both; }
+
+/* ============================================
+   SECOND-WAVE MOTION (2026-11-19)
+   --------------------------------------------
+   Three places that used to CHANGE INSTANTLY and now change visibly. Every rule
+   here is gated on `prefers-reduced-motion: no-preference`, animates only
+   transform/opacity, and never animates an element on its first paint — the LCP
+   image and the server-rendered results keep their instant appearance, because a
+   fade that starts before first paint is a slower LCP by definition.
+   ============================================ */
+
+/* The department mega-panel is mounted on open, so this animation replays each
+   time by construction. 4px, 160ms: enough to read as "opened", not enough to
+   wait for. */
+@keyframes panel-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Gallery frame swap. Deliberately starts at 0.35, never 0: a frame that is
+   briefly faint still reads as an image, and if the animation is ever dropped
+   mid-flight the picture is on screen rather than missing. Applied only after the
+   visitor has chosen a frame (see ProductGallery), so the LCP is untouched. */
+@keyframes frame-in {
+  from { opacity: 0.35; }
+  to { opacity: 1; }
+}
+
+/* The mobile drawer is mounted on open, like the mega-panel. The scrim fades and
+   the sheet slides 12px - both compositor-only, both over before a thumb lands. */
+@keyframes scrim-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes drawer-in {
+  from { opacity: 0; transform: translateX(-12px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* The mobile buy bar appears when the gallery scrolls out of view. It rises from
+   the bottom edge instead of materialising: the same information, one gesture of
+   continuity, and it is the only motion on that bar. */
+@keyframes bar-in {
+  from { opacity: 0; transform: translateY(100%); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .bar-in { animation: bar-in 220ms var(--ease-out-expo) both; }
+  .panel-in { animation: panel-in 160ms var(--ease-out-expo) both; }
+  .frame-in { animation: frame-in 220ms var(--ease-out-expo) both; }
+  .scrim-in { animation: scrim-in 180ms linear both; }
+  .drawer-in { animation: drawer-in 200ms var(--ease-out-expo) both; }
+}
 
 /* comparison columns: the second one follows the first by 80ms */
 @media (prefers-reduced-motion: no-preference) {

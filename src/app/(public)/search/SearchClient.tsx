@@ -46,6 +46,13 @@ export default function SearchClient({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(() => initialError ? SEARCH_FAILURE_MESSAGE : null);
   const [retryCount, setRetryCount] = useState(0);
+  /**
+   * MOTION GATE: the server already rendered the first result set into the HTML.
+   * Animating that paint would move content the visitor is reading, and on a slow
+   * connection the fade would be the first thing they see. So the entrance is
+   * switched on only after a CLIENT fetch has replaced the results.
+   */
+  const [resultsVersion, setResultsVersion] = useState(0);
   // Latest-request gate: a slow early query must not overwrite a newer one.
   const gate = useRef(createRequestGate());
   const skipInitialFetch = useRef(initialAttempted);
@@ -78,6 +85,7 @@ export default function SearchClient({
         .then((payload) => {
           if (!gate.current.isCurrent(token)) return;
           setResults(payload);
+          setResultsVersion((version) => version + 1);
           setLoading(false);
         })
         .catch(() => {
@@ -154,7 +162,7 @@ export default function SearchClient({
         )}
 
         {!loading && !error && active && results && (
-          <div>
+          <div key={resultsVersion} className={resultsVersion > 0 ? 'fade-in-up' : undefined}>
             {/* Typo tolerance is stated, never silent: a visitor who typed
                 "difusor" is told these are close matches, not exact ones. */}
             {results.fuzzy && hasResults && (

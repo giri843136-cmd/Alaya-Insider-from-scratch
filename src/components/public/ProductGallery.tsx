@@ -65,6 +65,14 @@ export default function ProductGallery({
   const list = useMemo(() => images.filter(Boolean).slice(0, 6), [images]);
   const [active, setActive] = useState(0);
   const [open, setOpen] = useState(false);
+  /**
+   * MOTION GATE: the first frame is the product page's LCP element. Chromium can
+   * defer an LCP candidate while it is mid-fade, so the swap animation must not
+   * exist on first paint. It is switched on only once the visitor has actually
+   * picked a frame — by which time the page is painted and the image is no longer
+   * a candidate.
+   */
+  const [hasBrowsed, setHasBrowsed] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -80,6 +88,7 @@ export default function ProductGallery({
   const show = useCallback(
     (index: number) => {
       if (list.length === 0) return;
+      setHasBrowsed(true);
       setActive(((index % list.length) + list.length) % list.length);
     },
     [list, setActive],
@@ -180,8 +189,8 @@ export default function ProductGallery({
                   sizes="(max-width: 640px) 92vw, (max-width: 1024px) 60vw, 560px"
                   alt={alt}
                   decoding="async"
-                  fetchPriority="high"
-                  className="mx-auto block h-auto max-h-[clamp(240px,42vw,560px)] w-auto max-w-full object-contain motion-safe:transition-transform motion-safe:duration-700 ease-out-expo group-hover:scale-[1.02] motion-reduce:transform-none"
+                  fetchPriority={hasBrowsed ? 'auto' : 'high'}
+                  className={`mx-auto block h-auto max-h-[clamp(240px,42vw,560px)] w-auto max-w-full object-contain motion-safe:transition-transform motion-safe:duration-700 ease-out-expo group-hover:scale-[1.02] motion-reduce:transform-none ${hasBrowsed ? 'frame-in' : ''}`}
                 />
               </button>
             ) : (
@@ -191,8 +200,8 @@ export default function ProductGallery({
                 sizes="(max-width: 640px) 92vw, (max-width: 1024px) 60vw, 560px"
                 alt={alt}
                 decoding="async"
-                fetchPriority="high"
-                className="mx-auto block h-auto max-h-[clamp(240px,42vw,560px)] w-auto max-w-full object-contain motion-safe:transition-transform motion-safe:duration-700 ease-out-expo group-hover:scale-[1.02] motion-reduce:transform-none"
+                fetchPriority={hasBrowsed ? 'auto' : 'high'}
+                className={`mx-auto block h-auto max-h-[clamp(240px,42vw,560px)] w-auto max-w-full object-contain motion-safe:transition-transform motion-safe:duration-700 ease-out-expo group-hover:scale-[1.02] motion-reduce:transform-none ${hasBrowsed ? 'frame-in' : ''}`}
               />
             )}
           </div>

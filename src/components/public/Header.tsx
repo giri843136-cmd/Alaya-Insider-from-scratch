@@ -180,7 +180,7 @@ export default function Header({
   );
 
   return (
-    <header className={`sticky top-0 z-50 ${scrolled ? 'shadow-[0_10px_24px_-18px_rgba(15,17,17,0.7)]' : ''}`}>
+    <header className={`sticky top-0 z-50 transition-shadow duration-200 ease-out ${scrolled ? 'shadow-[0_10px_24px_-18px_rgba(15,17,17,0.7)]' : ''}`}>
       {/* ── Row 1 — the orange commerce bar ─────────────────────────────── */}
       <div className="chrome-bar">
         <div className="container-page flex h-[58px] items-center gap-1.5 sm:gap-3">
@@ -276,7 +276,7 @@ export default function Header({
           id="department-panel"
           onMouseEnter={openMenu}
           onMouseLeave={scheduleClose}
-          className="absolute left-0 right-0 top-full z-40 hidden max-h-[calc(100vh-104px)] overflow-y-auto border-b border-cardline bg-white shadow-[0_40px_60px_-40px_rgba(15,17,17,0.5)] lg:block"
+          className="panel-in absolute left-0 right-0 top-full z-40 hidden max-h-[calc(100vh-104px)] overflow-y-auto border-b border-cardline bg-white shadow-[0_40px_60px_-40px_rgba(15,17,17,0.5)] lg:block"
         >
           <div className="container-page grid grid-cols-[1.7fr_1fr] gap-12 py-8">
             <div>
@@ -325,9 +325,9 @@ export default function Header({
             type="button"
             aria-label="Close menu"
             onClick={() => setMobileOpen(false)}
-            className="absolute inset-0 bg-ink/50"
+            className="scrim-in absolute inset-0 bg-ink/50"
           />
-          <div className="absolute inset-y-0 left-0 flex w-[86%] max-w-sm flex-col bg-white shadow-float">
+          <div className="drawer-in absolute inset-y-0 left-0 flex w-[86%] max-w-sm flex-col bg-white shadow-float">
             <div className="flex items-center justify-between bg-forest px-5 py-4 text-white">
               <p className="text-[15px] font-bold">All</p>
               <button type="button" onClick={() => setMobileOpen(false)} aria-label="Close menu" className="flex h-9 w-9 items-center justify-center rounded text-white hover:bg-white/15">
