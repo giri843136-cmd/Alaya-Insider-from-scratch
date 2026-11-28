@@ -163,24 +163,92 @@ async function latestManifestName(
   throw new Error('no manifest found in the most recent backup folders');
 }
 
-function takeLease(): boolean {
+export const BACKUP_VERIFY_LEASE_MS = 10 * 60 * 1000;
+
+type BackupLeaseDb = {
+  exec(sql: string): unknown;
+  prepare(sql: string): { get: (...params: unknown[]) => unknown; run: (...params: unknown[]) => unknown };
+};
+
+/**
+ * Build a cross-worker lease backed by one atomic conditional upsert.
+ *
+ * The returned owner token ensures a verifier that outlived its lease cannot
+ * release a newer worker's lease when it eventually exits.
+ */
+export function createBackupVerificationLease(
+  db: BackupLeaseDb,
+  clock: () => number = Date.now,
+  tokenFactory: () => string = () => crypto.randomUUID(),
+): { acquire: () => string | null; release: (token: string) => void } {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS backup_verification_leases (
+      singleton INTEGER PRIMARY KEY CHECK(singleton = 1),
+      lease_token TEXT NOT NULL,
+      lease_until BIGINT NOT NULL
+    )
+  `);
+
+  const acquireStatement = db.prepare(`
+    INSERT INTO backup_verification_leases (singleton, lease_token, lease_until)
+    VALUES (1, ?, ?)
+    ON CONFLICT(singleton) DO UPDATE SET
+      lease_token = excluded.lease_token,
+      lease_until = excluded.lease_until
+    WHERE backup_verification_leases.lease_until <= ?
+    RETURNING lease_token
+  `);
+  const releaseStatement = db.prepare(
+    'DELETE FROM backup_verification_leases WHERE singleton = 1 AND lease_token = ?',
+  );
+
+  return {
+    acquire() {
+      try {
+        const now = clock();
+        const token = tokenFactory();
+        const row = acquireStatement.get(token, now + BACKUP_VERIFY_LEASE_MS, now) as
+          | { lease_token?: string }
+          | undefined;
+        return row?.lease_token === token ? token : null;
+      } catch {
+        // If the shared lease cannot be acquired, do not run two restore tests.
+        return null;
+      }
+    },
+    release(token: string) {
+      try {
+        releaseStatement.run(token);
+      } catch {
+        /* the lease expires on its own */
+      }
+    },
+  };
+}
+
+let backupLeaseDatabase: BackupLeaseDb | null = null;
+let backupLease: ReturnType<typeof createBackupVerificationLease> | null = null;
+
+function leaseForCurrentDatabase(): ReturnType<typeof createBackupVerificationLease> {
+  const db = getDb() as unknown as BackupLeaseDb;
+  if (db !== backupLeaseDatabase || !backupLease) {
+    backupLeaseDatabase = db;
+    backupLease = createBackupVerificationLease(db);
+  }
+  return backupLease;
+}
+
+function takeLease(): string | null {
   try {
-    const db = getDb();
-    const row = db.prepare('SELECT value FROM site_settings WHERE key = ?').get(LEASE_KEY) as { value?: string } | undefined;
-    const since = row?.value ? Number(JSON.parse(row.value).at || 0) : 0;
-    if (since && Date.now() - since < LEASE_MS) return false;
-    db.prepare(
-      'INSERT INTO site_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
-    ).run(LEASE_KEY, JSON.stringify({ at: Date.now(), pid: process.pid }));
-    return true;
+    return leaseForCurrentDatabase().acquire();
   } catch {
-    return false; // no lease, no verification: better silent than concurrent
+    return null; // no lease, no verification: better silent than concurrent
   }
 }
 
-function releaseLease(): void {
+function releaseLease(token: string): void {
   try {
-    getDb().prepare('DELETE FROM site_settings WHERE key = ?').run(LEASE_KEY);
+    leaseForCurrentDatabase().release(token);
   } catch {
     /* the lease expires on its own */
   }
@@ -227,8 +295,12 @@ export async function verifyLatestBackup(opts: { fetchImpl?: FetchImpl; record?:
   if (!config) {
     return { ok: false, skipped: true, at, reason: 'not configured: set SUPABASE_URL and SUPABASE_SERVICE_KEY' };
   }
-  if (opts.lease !== false && !takeLease()) {
-    return { ok: false, skipped: true, at, reason: 'another verification is already running' };
+  let leaseToken: string | null = null;
+  if (opts.lease !== false) {
+    leaseToken = takeLease();
+    if (!leaseToken) {
+      return { ok: false, skipped: true, at, reason: 'another verification is already running' };
+    }
   }
 
   const controller = new AbortController();
@@ -401,7 +473,7 @@ export async function verifyLatestBackup(opts: { fetchImpl?: FetchImpl; record?:
     return finish({ ok: false, at, reason: message.slice(0, 200) });
   } finally {
     clearTimeout(timer);
-    if (opts.lease !== false) releaseLease();
+    if (leaseToken) releaseLease(leaseToken);
     if (dir) {
       try {
         fs.rmSync(dir, { recursive: true, force: true });
