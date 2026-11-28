@@ -1,8 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+const read = (file: string) => fs.readFileSync(path.join(process.cwd(), file), 'utf8');
+
 describe('cron secrets are header-only', () => {
-  const read = (file: string) => fs.readFileSync(path.join(process.cwd(), file), 'utf8');
   it.each([
     'src/app/api/cron/amazon-prices/route.ts',
     'src/app/api/cron/geolite2/route.ts',
