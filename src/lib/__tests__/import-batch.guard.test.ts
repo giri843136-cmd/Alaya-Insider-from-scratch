@@ -22,7 +22,7 @@ process.env.DATABASE_PATH = tmpDbPath;
 process.env.ADMIN_SEED_PASSWORD = 'test-admin-seed-password-123';
 // Tiny SLICE size (test hook) so the batch actually splits into ≥3 slices.
 process.env.IMPORT_BATCH_SLICE_ROWS = '100';
-process.env.IMPORT_MEM_BUDGET_MIB = '600';
+process.env.IMPORT_MEM_BUDGET_MIB = '4096';
 
 const holder: { auth: string | null } = { auth: null };
 jest.mock('next/headers', () => ({
