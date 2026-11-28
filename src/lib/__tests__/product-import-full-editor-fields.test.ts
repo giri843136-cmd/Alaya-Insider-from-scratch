@@ -39,8 +39,8 @@ beforeAll(async () => {
   db.prepare("UPDATE users SET updated_at = '2026-01-01 00:00:00' WHERE username = 'admin'").run();
   const admin = db.prepare("SELECT id, email FROM users WHERE username = 'admin'").get() as any;
   db.prepare("INSERT INTO brands (id, name, slug) VALUES ('brand-full-csv', 'Test Brand', 'test-brand')").run();
-  db.prepare("INSERT INTO categories (id, name, slug, parent_id) VALUES ('category-full-csv', 'Electronics', 'electronics', NULL)").run();
-  db.prepare("INSERT INTO categories (id, name, slug, parent_id) VALUES ('subcategory-full-csv', 'Audio', 'audio', 'category-full-csv')").run();
+  db.prepare("INSERT INTO categories (id, name, slug, parent_id) VALUES ('category-full-csv', 'Test Electronics', 'test-electronics', NULL)").run();
+  db.prepare("INSERT INTO categories (id, name, slug, parent_id) VALUES ('subcategory-full-csv', 'Test Audio', 'test-audio', 'category-full-csv')").run();
   db.close();
 
   holder.auth = `Bearer ${require('jsonwebtoken').sign(
@@ -67,7 +67,7 @@ describe('full product editor CSV import', () => {
       'primary_image','image_source','gallery_images','thumbnail','image_alt',
     ];
     const values = [
-      'Full Editor CSV Product','full-editor-csv-product','Test Brand','Electronics','Audio','CSV-001',
+      'Full Editor CSV Product','full-editor-csv-product','Test Brand','Test Electronics','Test Audio','CSV-001',
       '79.95','99.95','INR','4.7','123',
       'yes','no','yes','ready',
       'Compact charging hub','We recommend it for reliable travel charging','Commuters and travelers',
@@ -168,7 +168,7 @@ describe('full product editor CSV import', () => {
     // columns. Those omitted fields must remain exactly as previously saved.
     const updateCsv = [
       'name,category,asin,status,global_affiliate_url,india_affiliate_url,us_affiliate_url',
-      'Full Editor CSV Product,Electronics,B0INASIN01,published,https://partner.example/global/full-editor-csv-product,https://www.amazon.in/dp/B0INASIN01?tag=alayainsider-21,https://www.amazon.com/dp/B0USASIN01?tag=alayainsider-20',
+      'Full Editor CSV Product,Test Electronics,B0INASIN01,published,https://partner.example/global/full-editor-csv-product,https://www.amazon.in/dp/B0INASIN01?tag=alayainsider-21,https://www.amazon.com/dp/B0USASIN01?tag=alayainsider-20',
     ].join('\n');
     const updateRequest = new Request('http://localhost/api/admin/products/import', {
       method: 'POST',
