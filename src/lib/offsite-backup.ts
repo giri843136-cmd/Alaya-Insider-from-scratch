@@ -56,6 +56,7 @@ export type OffsiteBackupStatus = {
     parts?: number;
     bytes?: number;
     products?: number;
+    manifest?: string;
     reason?: string;
   } | null;
 };
@@ -340,7 +341,7 @@ export async function runOffsiteBackupNow(): Promise<OffsiteBackupResult> {
       manifest: manifestName,
       pruned,
     };
-    writeLastRun({ at, ok: true, parts: parts.length, bytes: gzBytes, products });
+    writeLastRun({ at, ok: true, parts: parts.length, bytes: gzBytes, products, manifest: manifestName });
 
     // An upload is not a backup until it has been restored. Verification runs
     // here, after the manifest (the last object), and its verdict is recorded
@@ -439,8 +440,21 @@ export function startOffsiteBackupSchedule(): void {
       // immediately make a fresh snapshot; runOffsiteBackupNow verifies it
       // after writing the manifest.
       const { verificationStatus, verifyLatestBackup } = await import('./backup-verify');
+      const last = readLastRun();
+      let currentProducts: number | null = null;
+      try {
+        currentProducts = Number(
+          (getDb().prepare('SELECT COUNT(*) AS n FROM products WHERE deleted_at IS NULL').get() as any)?.n ?? 0,
+        );
+        if (!Number.isFinite(currentProducts)) currentProducts = null;
+      } catch {
+        currentProducts = null;
+      }
       const recoveryAttempted = await ensureBackupVerifiedBeforeSchedule({
         verificationStatus,
+        latestBackupManifest: last?.manifest ?? null,
+        currentProducts,
+        lastRunProducts: last?.products,
         verifyLatestBackup,
         createBackup: runOffsiteBackupNow,
       });
@@ -476,15 +490,50 @@ export function startOffsiteBackupSchedule(): void {
  * Returns true only when the recovery path attempted a new backup.
  */
 export async function ensureBackupVerifiedBeforeSchedule(opts: {
-  verificationStatus: () => { verified: boolean };
+  verificationStatus: () => { verified: boolean; backup?: string | null };
+  latestBackupManifest?: string | null;
+  currentProducts?: number | null;
+  lastRunProducts?: number;
   verifyLatestBackup: () => Promise<{ ok: boolean; skipped?: boolean }>;
   createBackup: () => Promise<unknown>;
 }): Promise<boolean> {
-  if (opts.verificationStatus().verified) return false;
+  const verification = opts.verificationStatus();
+
+  // Compare the active catalogue with the snapshot BEFORE trusting its green
+  // verdict. A backup can be perfectly restorable and still be out of date.
+  const activeCount = opts.currentProducts;
+  const previousCount = opts.lastRunProducts;
+  const catalogueChanged = Number.isFinite(activeCount) &&
+    Number.isFinite(previousCount) &&
+    Number(activeCount) > 0 &&
+    Number(activeCount) !== Number(previousCount);
+  const previousCountUnknown = Number.isFinite(activeCount) &&
+    Number(activeCount) > 0 &&
+    !Number.isFinite(previousCount);
+  if (catalogueChanged) {
+    await opts.createBackup();
+    return true;
+  }
+
+  // A green verdict belongs to one exact immutable manifest. A later upload
+  // must not inherit the previous run's "verified" flag.
+  const coversLatestUpload =
+    verification.verified &&
+    typeof opts.latestBackupManifest === 'string' &&
+    opts.latestBackupManifest.length > 0 &&
+    verification.backup === opts.latestBackupManifest;
+  if (coversLatestUpload) return false;
+
+  // No product-count change is known. Re-verify the newest archive, but do not
+  // upload the same failed snapshot on every process restart. A missing legacy
+  // count triggers one replacement only when the existing archive fails its test.
   const report = await opts.verifyLatestBackup();
   if (report.ok || report.skipped) return false;
-  await opts.createBackup();
-  return true;
+  if (previousCountUnknown) {
+    await opts.createBackup();
+    return true;
+  }
+  return false;
 }
 
 /** Test seam. */

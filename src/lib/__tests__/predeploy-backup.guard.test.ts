@@ -21,7 +21,7 @@ function site(withDb: boolean) {
   if (withDb) {
     const db = new Database(path.join(nodejs, 'data', 'alaya.db'));
     db.exec('CREATE TABLE products (id TEXT PRIMARY KEY, slug TEXT); CREATE TABLE categories (id TEXT); CREATE TABLE brands (id TEXT)');
-    db.prepare('INSERT INTO products VALUES (?,?)').run('1', 'kenhao-67w-3-port-car-charger-dual-usb-c-and-usb-a');
+    db.prepare('INSERT INTO products VALUES (?,?)').run('1', 'owner-selected-product-slug');
     db.close();
   }
   return { root, nodejs, home: fs.mkdtempSync(path.join(os.tmpdir(), 'alaya-home-')) };
@@ -58,9 +58,9 @@ describe('predeploy backup', () => {
     const file = fs.readdirSync(path.join(home, 'alaya-data', 'predeploy'))[0];
     expect(file).toMatch(/^predeploy-\d{8}T\d{6}Z-\d+\.db$/);
 
-    // The copy is a real database with the genuine product…
+    // The copy is a real database with the owner-selected product…
     const copy = new Database(path.join(home, 'alaya-data', 'predeploy', file), { readonly: true });
-    expect(copy.prepare('SELECT slug FROM products').get().slug).toBe('kenhao-67w-3-port-car-charger-dual-usb-c-and-usb-a');
+    expect(copy.prepare('SELECT slug FROM products').get().slug).toBe('owner-selected-product-slug');
     copy.close();
     // …and the source was not touched.
     expect(fs.statSync(path.join(nodejs, 'data', 'alaya.db')).mtimeMs).toBe(before);
@@ -324,7 +324,7 @@ describe('predeploy backup', () => {
     );
     catalogue.prepare('INSERT INTO products VALUES (?,?)').run(
       'p1',
-      'kenhao-67w-3-port-car-charger-dual-usb-c-and-usb-a',
+      'owner-selected-product-slug',
     );
     catalogue.close();
 
@@ -408,7 +408,7 @@ describe('predeploy backup', () => {
       productsTotal: 1,
       liveProducts: 1,
       tableCount: 3,
-      genuineProduct: true,
+      hasLiveProducts: true,
       manifestCountsMatch: true,
       manifestProductsMatch: true,
     }));
@@ -502,6 +502,29 @@ describe('predeploy backup', () => {
     return { dir, file };
   }
 
+  function backupManifestFor(atMs: number) {
+    const iso = new Date(atMs).toISOString();
+    const day = iso.slice(0, 10);
+    const time = iso.slice(11, 19).replace(/:/g, '');
+    return `db/${day}T${time}-a1b2c3d4/manifest.json`;
+  }
+
+  function backupEvidence(ageHours = 1) {
+    const createdAtMs = Date.now() - ageHours * 60 * 60 * 1000;
+    const createdAt = new Date(createdAtMs).toISOString();
+    const manifest = backupManifestFor(createdAtMs);
+    return {
+      configured: true,
+      lastRun: { at: createdAt, ok: true, manifest },
+      verification: {
+        verified: true,
+        at: new Date(createdAtMs + 5_000).toISOString(),
+        backup: manifest,
+        createdAt,
+      },
+    };
+  }
+
   // Mirrors GET /api/version: product count is top-level; database
   // location and recovery details are a separate object.
   const liveBody = (overrides: any = {}) => ({
@@ -509,7 +532,7 @@ describe('predeploy backup', () => {
     builtAt: '2026-11-28T09:18:06.887Z',
     products: 1,
     database: { external: true, recovery: 'ok' },
-    backup: { verification: { verified: true, at: '2026-11-27T18:42:02.370Z', backup: 'db/x/manifest.json' } },
+    backup: backupEvidence(),
     ...overrides,
   });
 
@@ -559,14 +582,44 @@ describe('predeploy backup', () => {
     const { root, nodejs, home } = site(false);
     strayPersistentRoot(home);
 
-    const out = runWithLiveApp(root, nodejs, home, liveBody({
-      backup: { verification: { verified: false, at: null, backup: null } },
-    }));
+    const backup = backupEvidence();
+    backup.verification.verified = false;
+    backup.verification.at = null;
+    const out = runWithLiveApp(root, nodejs, home, liveBody({ backup }));
     expect(out.status).toBe(1);
     const line = JSON.parse(out.stdout.split('[predeploy-backup] ')[1]);
     expect(line.ok).toBe(false);
     expect(line.stage).toBe('source-validation');
     expect(line.liveApp.reason).toBe('offsite-backup-not-verified');
+  });
+
+  it('rejects a previously verified backup that is outside the freshness window', () => {
+    const { root, nodejs, home } = site(false);
+    strayPersistentRoot(home);
+
+    const out = runWithLiveApp(root, nodejs, home, liveBody({ backup: backupEvidence(40) }));
+    expect(out.status).toBe(1);
+    const line = JSON.parse(out.stdout.split('[predeploy-backup] ')[1]);
+    expect(line.liveApp.accepted).toBe(false);
+    expect(line.liveApp.reason).toBe('offsite-backup-is-stale');
+  });
+
+  it('does not reuse an older verified result after a newer successful upload', () => {
+    const { root, nodejs, home } = site(false);
+    strayPersistentRoot(home);
+
+    const backup = backupEvidence(1);
+    const newerAt = Date.now() - 30 * 60 * 1000;
+    backup.lastRun = {
+      at: new Date(newerAt).toISOString(),
+      ok: true,
+      manifest: backupManifestFor(newerAt),
+    };
+    const out = runWithLiveApp(root, nodejs, home, liveBody({ backup }));
+    expect(out.status).toBe(1);
+    const line = JSON.parse(out.stdout.split('[predeploy-backup] ')[1]);
+    expect(line.liveApp.accepted).toBe(false);
+    expect(line.liveApp.reason).toBe('latest-backup-not-verified');
   });
 
   it('fails closed when the live deployment reports an in-deploy or empty catalogue', () => {

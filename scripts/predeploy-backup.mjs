@@ -542,14 +542,9 @@ async function inspectSupabaseBackups(Database) {
         } catch {
           /* older schema: compare its complete product count */
         }
-        let genuineProduct = false;
-        try {
-          genuineProduct = Number(restoredDb.prepare(
-            "SELECT COUNT(*) AS n FROM products WHERE slug = 'kenhao-67w-3-port-car-charger-dual-usb-c-and-usb-a'",
-          ).get()?.n ?? 0) > 0;
-        } catch {
-          genuineProduct = false;
-        }
+        // Backups must be judged by catalogue integrity, not by the presence
+        // of one demo/import fixture slug that a real owner may never use.
+        const hasLiveProducts = liveProducts > 0;
 
         let manifestCountsMatch = true;
         if (manifest.counts && typeof manifest.counts === 'object' && !Array.isArray(manifest.counts)) {
@@ -562,7 +557,7 @@ async function inspectSupabaseBackups(Database) {
         }
         const manifestProductsMatch = !Number.isFinite(manifest.products) || liveProducts === Number(manifest.products);
         const verified = health.integrity === 'ok' && health.foreignKeys === 'ok' &&
-          manifestCountsMatch && manifestProductsMatch && genuineProduct;
+          manifestCountsMatch && manifestProductsMatch && hasLiveProducts;
         candidates.push({
           candidateNumber: index + 1,
           source: 'supabase-storage',
@@ -576,7 +571,7 @@ async function inspectSupabaseBackups(Database) {
           liveProducts,
           categories: details.counts.categories ?? null,
           brands: details.counts.brands ?? null,
-          genuineProduct,
+          hasLiveProducts,
           manifestCountsMatch,
           manifestProductsMatch,
           compressedBytes: totalBytes,
@@ -645,8 +640,22 @@ async function inspectSupabaseBackups(Database) {
  * copied or activated here.
  */
 const LIVE_APP_TIMEOUT_MS = 15_000;
+// The backup job runs daily; allow a six-hour operational grace window but do
+// not let an old "verified" flag satisfy a new deployment indefinitely.
+const VERIFIED_BACKUP_MAX_AGE_MS = 30 * 60 * 60 * 1000;
+const BACKUP_CLOCK_SKEW_MS = 5 * 60 * 1000;
 
-async function liveDeploymentEvidence() {
+function backupManifestCreatedAt(manifestName) {
+  if (typeof manifestName !== 'string') return null;
+  const match = /^db\/(\d{4}-\d{2}-\d{2})(?:T(\d{2})(\d{2})(\d{2})-[a-f0-9]{8})?\/manifest\.json$/.exec(manifestName);
+  if (!match) return null;
+  const [, day, hh, mm, ss] = match;
+  const value = day + 'T' + (hh || '00') + ':' + (mm || '00') + ':' + (ss || '00') + 'Z';
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+async function liveDeploymentEvidence(offsiteBackups = null) {
   if (String(process.env.ALAYA_PREDEPLOY_STRICT || '') === '1') {
     return { consulted: false, accepted: false, reason: 'strict-mode-requested' };
   }
@@ -666,14 +675,60 @@ async function liveDeploymentEvidence() {
     }
     const body = await response.json();
     const database = body?.database ?? {};
-    const verification = body?.backup?.verification ?? {};
+    const backupStatus = body?.backup ?? {};
+    const verification = backupStatus?.verification ?? {};
+    const lastRun = backupStatus?.lastRun ?? {};
     const external = database.external === true;
     const recovery = typeof database.recovery === 'string' ? database.recovery : null;
     // /api/version exposes the live SQL count at the top level. Keep
     // nested fields as backward-compatible fallbacks, but exercise the real
     // public response shape rather than assuming describeDbLocation carries it.
     const products = Number(body?.products ?? database?.counts?.products ?? database?.products);
-    const verified = verification.verified === true;
+
+    const now = Date.now();
+    const manifestName = typeof verification.backup === 'string' ? verification.backup : null;
+    const manifestFolder = typeof manifestName === 'string'
+      ? /^db\/(\d{4}-\d{2}-\d{2}(?:T\d{6}-[a-f0-9]{8})?)\/manifest\.json$/.exec(manifestName)?.[1] ?? null
+      : null;
+    const manifestCreatedAt = Number.isFinite(Date.parse(verification.createdAt || ''))
+      ? Date.parse(verification.createdAt)
+      : backupManifestCreatedAt(manifestName);
+    const storageInspectionRequired = offsiteBackups?.configured === true && offsiteBackups?.reachable === true;
+    const inspectedCandidates = Array.isArray(offsiteBackups?.candidates) ? offsiteBackups.candidates : [];
+    const inspectedCandidate = storageInspectionRequired && manifestFolder
+      ? inspectedCandidates.find((candidate) => candidate.backup === manifestFolder && candidate.verified === true)
+      : null;
+    // A recent, independently restored archive may be an older immutable
+    // candidate while the newest upload is still being repaired by the boot
+    // scheduler. Require the exact archive named by the live verification, not
+    // merely "some backup" and not necessarily the newest failed upload.
+    const verifiedAt = Date.parse(verification.at || '');
+    const recordedVerified = verification.verified === true;
+    const backupConfigured = backupStatus.configured === true;
+    const backupFresh = Number.isFinite(manifestCreatedAt) &&
+      manifestCreatedAt <= now + BACKUP_CLOCK_SKEW_MS &&
+      now - manifestCreatedAt <= VERIFIED_BACKUP_MAX_AGE_MS;
+    const verificationFresh = Number.isFinite(verifiedAt) &&
+      verifiedAt <= now + BACKUP_CLOCK_SKEW_MS &&
+      now - verifiedAt <= VERIFIED_BACKUP_MAX_AGE_MS &&
+      (!Number.isFinite(manifestCreatedAt) || verifiedAt + BACKUP_CLOCK_SKEW_MS >= manifestCreatedAt);
+    // Once the uploader records the immutable manifest path in lastRun, the
+    // previous run's green verdict cannot be reused for a newer successful upload.
+    const latestRunMatches = lastRun.ok !== true ||
+      typeof lastRun.manifest !== 'string' ||
+      lastRun.manifest === manifestName;
+
+    let backupReason = null;
+    if (!backupConfigured) backupReason = 'offsite-backup-not-configured';
+    else if (!recordedVerified) backupReason = 'offsite-backup-not-verified';
+    else if (!manifestName) backupReason = 'offsite-backup-reference-missing';
+    else if (!Number.isFinite(manifestCreatedAt)) backupReason = 'offsite-backup-created-at-unknown';
+    else if (!backupFresh) backupReason = 'offsite-backup-is-stale';
+    else if (!verificationFresh) backupReason = 'offsite-backup-verification-stale';
+    else if (!latestRunMatches) backupReason = 'latest-backup-not-verified';
+    else if (storageInspectionRequired && !inspectedCandidate) backupReason = 'backup-verification-not-confirmed-by-storage-inspection';
+
+    const verified = backupReason === null;
     const accepted = external && recovery === 'ok' && Number.isFinite(products) && products >= 1 && verified;
     return {
       consulted: true,
@@ -682,7 +737,15 @@ async function liveDeploymentEvidence() {
       servedSha: typeof body?.sha === 'string' ? body.sha.slice(0, 40) : null,
       builtAt: typeof body?.builtAt === 'string' ? body.builtAt : null,
       database: { external, recovery, products: Number.isFinite(products) ? products : null },
-      backupVerification: { verified, at: verification.at ?? null, backup: verification.backup ?? null },
+      backupVerification: {
+        verified,
+        recordedVerified,
+        at: verification.at ?? null,
+        backup: manifestName,
+        createdAt: Number.isFinite(manifestCreatedAt) ? new Date(manifestCreatedAt).toISOString() : null,
+        latestRunMatches,
+        storageInspectionMatched: storageInspectionRequired ? Boolean(inspectedCandidate) : null,
+      },
       accepted,
       reason: accepted
         ? 'external-database-healthy-and-offsite-backup-verified'
@@ -692,7 +755,7 @@ async function liveDeploymentEvidence() {
             ? `live-database-recovery-${recovery ?? 'unknown'}`
             : !(Number.isFinite(products) && products >= 1)
               ? 'live-catalogue-has-no-products'
-              : 'offsite-backup-not-verified',
+              : (backupReason || 'offsite-backup-not-verified'),
     };
   } catch (error) {
     return {
@@ -736,7 +799,7 @@ async function main() {
       emit({ ok: true, skipped: true, reason: 'no existing database found on a first deployment', candidatesChecked: found.length });
       return;
     }
-    const liveApp = await liveDeploymentEvidence();
+    const liveApp = await liveDeploymentEvidence(offsiteBackups);
     if (liveApp.accepted) {
       emit({
         ok: true,
@@ -827,7 +890,7 @@ async function main() {
       alternatives.push(...legacyBackups.results);
       // Select nothing, copy nothing: either the live deployment proves the real
       // catalogue is external and protected, or the build stays blocked.
-      const liveApp = await liveDeploymentEvidence();
+      const liveApp = await liveDeploymentEvidence(offsiteBackups);
       if (liveApp.accepted) {
         emit({
           ok: true,

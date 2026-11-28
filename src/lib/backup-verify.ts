@@ -46,7 +46,6 @@ const LEASE_MS = 10 * 60 * 1000;
 const BACKUP_FOLDER_RE = /^\d{4}-\d{2}-\d{2}(?:T\d{6}-[a-f0-9]{8})?$/;
 const MANIFEST_RE = /^db\/(\d{4}-\d{2}-\d{2}(?:T\d{6}-[a-f0-9]{8})?)\/manifest\.json$/;
 const PART_RE = /^db\/(\d{4}-\d{2}-\d{2}(?:T\d{6}-[a-f0-9]{8})?)\/catalogue\.db\.gz\.part-(\d{2})$/;
-const GENUINE_SLUG = 'kenhao-67w-3-port-car-charger-dual-usb-c-and-usb-a';
 
 export interface BackupManifest {
   format: number;
@@ -69,7 +68,7 @@ export interface VerifyReport {
     foreignKeys: string;
     tables: number;
     counts: Record<string, number>;
-    genuineProduct: boolean;
+    hasLiveProducts: boolean;
     tombstones: number;
   };
   /** Which manifest-vs-restored comparisons were possible. */
@@ -387,7 +386,8 @@ export async function verifyLatestBackup(opts: { fetchImpl?: FetchImpl; record?:
     let foreignKeys = '';
     let counts: Record<string, number> = {};
     let tables: string[] = [];
-    let genuine = false;
+    let activeProducts = 0;
+    let hasLiveProducts = false;
     let tombstones = 0;
     try {
       integrity = String(restored.pragma('integrity_check', { simple: true }));
@@ -403,8 +403,17 @@ export async function verifyLatestBackup(opts: { fetchImpl?: FetchImpl; record?:
           restored.prepare(`SELECT COUNT(*) AS n FROM "${table.replace(/"/g, '""')}"`).get() as { n: number }
         ).n;
       }
-      genuine =
-        (restored.prepare('SELECT COUNT(*) AS n FROM products WHERE slug = ?').get(GENUINE_SLUG) as { n: number }).n > 0;
+      // A valid customer catalogue need not contain any particular demo or
+      // imported fixture product. Require at least one active product instead.
+      activeProducts = counts.products ?? 0;
+      try {
+        activeProducts = Number(
+          (restored.prepare('SELECT COUNT(*) AS n FROM products WHERE deleted_at IS NULL').get() as { n: number }).n ?? activeProducts,
+        );
+      } catch {
+        /* older schema: fall back to the complete products-table count */
+      }
+      hasLiveProducts = activeProducts > 0;
       tombstones =
         counts.product_tombstones ??
         (tables.includes('purged_products')
@@ -422,11 +431,10 @@ export async function verifyLatestBackup(opts: { fetchImpl?: FetchImpl; record?:
     const mismatches: string[] = [];
     let productsCheck: 'ok' | 'mismatch' | 'unavailable' = 'unavailable';
     if (Number.isFinite(manifest.products)) {
-      const live = counts.products ?? 0;
-      if (live === manifest.products) productsCheck = 'ok';
+      if (activeProducts === manifest.products) productsCheck = 'ok';
       else {
         productsCheck = 'mismatch';
-        mismatches.push(`products: restored ${live}, manifest ${manifest.products}`);
+        mismatches.push(`active products: restored ${activeProducts}, manifest ${manifest.products}`);
       }
     }
     const declaredCounts = (manifest as unknown as { counts?: Record<string, number> }).counts;
@@ -441,7 +449,7 @@ export async function verifyLatestBackup(opts: { fetchImpl?: FetchImpl; record?:
       }
     }
 
-    const ok = integrity === 'ok' && foreignKeys === 'ok' && productsCheck !== 'mismatch' && countsCheck !== 'mismatch' && genuine;
+    const ok = integrity === 'ok' && foreignKeys === 'ok' && productsCheck !== 'mismatch' && countsCheck !== 'mismatch' && hasLiveProducts;
     const report: VerifyReport = {
       ok,
       at,
@@ -460,12 +468,12 @@ export async function verifyLatestBackup(opts: { fetchImpl?: FetchImpl; record?:
         foreignKeys,
         tables: tables.length,
         counts,
-        genuineProduct: genuine,
+        hasLiveProducts,
         tombstones,
       },
       compared: { counts: countsCheck, products: productsCheck },
       mismatches: mismatches.length ? mismatches : undefined,
-      reason: ok ? undefined : !genuine ? 'the genuine product is missing from the restored database' : 'verification checks failed',
+      reason: ok ? undefined : !hasLiveProducts ? 'the restored catalogue has no active products' : 'verification checks failed',
     };
     return finish(report);
   } catch (err) {
