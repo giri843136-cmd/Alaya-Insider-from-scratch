@@ -9,10 +9,16 @@ const proxy = require('@/proxy').proxy as (
   req: Partial<NextRequest>,
 ) => Response & { headers: Headers };
 
-function request(method: string, headers: Record<string, string> = {}, cookie = 'test-session') {
+function request(
+  method: string,
+  headers: Record<string, string> = {},
+  cookie = 'test-session',
+  /** What the SERVER thinks it is — a bind address behind a proxy, in prod. */
+  nextOrigin = 'https://alayainsider.com',
+) {
   const origin = 'https://alayainsider.com';
   return {
-    nextUrl: { pathname: '/api/contact', origin, search: '' },
+    nextUrl: { pathname: '/api/contact', origin: nextOrigin, search: '' },
     url: origin + '/api/contact',
     method,
     headers: new Headers(headers),
@@ -55,5 +61,64 @@ describe('cookie-authenticated mutation origin guard', () => {
 
   it('keeps Bearer-only API clients independent of ambient-cookie CSRF checks', () => {
     expect(proxy(request('POST', { authorization: 'Bearer explicit-api-token' }, '')).status).toBe(200);
+  });
+
+  // ── OWNER REPORT 2026-11-29: "Enable 2FA → Cross-origin request rejected" ──
+  // Behind Hostinger's proxy the middleware's nextUrl.origin is the BIND
+  // ADDRESS (0.0.0.0 / internal port), never the public origin. Comparing the
+  // browser's Origin to it rejected every cookie-authenticated write. These
+  // pin the real production shape, which the old suite never exercised.
+  describe('behind a proxy (nextUrl.origin is the bind address)', () => {
+    const BIND = 'http://0.0.0.0:3000';
+
+    it('accepts the browser Origin that matches the Host header', () => {
+      const response = proxy(
+        request('POST', { origin: 'https://alayainsider.com', host: 'alayainsider.com' }, 'test-session', BIND),
+      );
+      expect(response.status).toBe(200);
+    });
+
+    it('accepts the configured site origin even when Host was rewritten', () => {
+      const response = proxy(
+        request('POST', { origin: 'https://alayainsider.com', host: '10.0.0.7:3000' }, 'test-session', BIND),
+      );
+      expect(response.status).toBe(200);
+    });
+
+    it('accepts the edge-reported public host', () => {
+      const response = proxy(
+        request(
+          'POST',
+          {
+            origin: 'https://alayainsider.com',
+            host: '10.0.0.7:3000',
+            'x-forwarded-host': 'alayainsider.com',
+            'x-forwarded-proto': 'https',
+          },
+          'test-session',
+          BIND,
+        ),
+      );
+      expect(response.status).toBe(200);
+    });
+
+    it('still rejects a foreign Origin — the attack this guard exists for', () => {
+      const response = proxy(
+        request('POST', { origin: 'https://attacker.example', host: 'alayainsider.com' }, 'test-session', BIND),
+      );
+      expect(response.status).toBe(403);
+    });
+
+    it('rejects a host that merely CONTAINS the site name', () => {
+      for (const evil of ['https://alayainsider.com.evil.example', 'https://alayainsider.com@evil.example']) {
+        expect(proxy(request('POST', { origin: evil, host: 'alayainsider.com' }, 'test-session', BIND)).status).toBe(403);
+      }
+    });
+
+    it('rejects a subdomain of the site unless it is www', () => {
+      expect(
+        proxy(request('POST', { origin: 'https://admin.alayainsider.com', host: 'alayainsider.com' }, 'test-session', BIND)).status,
+      ).toBe(403);
+    });
   });
 });
