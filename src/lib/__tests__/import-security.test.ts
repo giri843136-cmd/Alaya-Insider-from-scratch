@@ -94,7 +94,21 @@ describe('UNIT 2: hostile text fields cannot break out of the page (JSON-LD + Re
     const hostileSlug = r.body.rows[0].slug;
     const hostileWarnings: string[] = r.body.rows[0].warnings || [];
 
-    const benign = await callImport('name,category,brand,india_asin,short_description,status\nGuard Benign,Guard Beauty,Guard Brand,B0BENIGN01,Benign description,published\n');
+    const benign = await callImport([
+      [
+        'name', 'category', 'brand', 'india_asin', 'primary_image',
+        'short_description', 'why_we_recommend', 'seo_title', 'seo_description',
+        'india_active', 'india_affiliate_url', 'status',
+      ].join(','),
+      [
+        'Guard Benign', 'Guard Beauty', 'Guard Brand', 'B0BENIGN01',
+        '/images/products/guard-fixture.webp', 'Benign description',
+        'A product entry used to validate storefront rendering.',
+        'Guard Benign test fixture',
+        'A test fixture for safe rendering of imported catalogue fields.',
+        'yes', 'https://www.amazon.in/dp/B0BENIGN01?tag=alayainsider-21', 'published',
+      ].join(','),
+    ].join('\n'));
     expect(benign.body.imported).toBe(1);
     const benignSlug = benign.body.rows[0].slug;
 
@@ -126,17 +140,13 @@ describe('UNIT 2: hostile text fields cannot break out of the page (JSON-LD + Re
     const csv = [
       [
         'name', 'category', 'brand', 'india_asin', 'primary_image',
-        'why_we_recommend', 'seo_title', 'seo_description', 'india_active',
-        'india_affiliate_url', ...fields.split(','), 'status',
+        ...fields.split(','), 'india_active', 'india_affiliate_url', 'status',
       ].join(','),
       [
         'Guard Fields', 'Guard Beauty', 'Guard Brand', 'B0FIELD001',
         '/images/products/guard-fixture.webp',
-        'A product entry used for safe rendering tests.',
-        'Guard Fields test fixture',
-        'A test fixture for safe rendering of imported catalogue fields.',
-        'yes', 'https://www.amazon.in/dp/B0FIELD001?tag=alayainsider-21',
-        ...[hostile, hostile, hostile, hostile, hostile, hostile], 'published',
+        ...[hostile, hostile, hostile, hostile, hostile, hostile],
+        'yes', 'https://www.amazon.in/dp/B0FIELD001?tag=alayainsider-21', 'published',
       ].join(','),
     ].join('\\n');
     const r = await callImport(csv);
