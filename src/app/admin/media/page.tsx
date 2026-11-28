@@ -93,6 +93,14 @@ export default function AdminMedia() {
             {media.length} file{media.length === 1 ? '' : 's'}
             {media.length > 0 ? ` · ${unused.length} not used anywhere` : ''}
           </p>
+          {/* TASK 9: the whole-catalogue provenance view. A spreadsheet sorts by
+              UNVERIFIED; this page only ever shows the media library. */}
+          <a
+            href="/api/admin/image-provenance?download=1"
+            className="mt-2 inline-flex text-xs font-medium text-accent underline decoration-line underline-offset-4 hover:decoration-accent"
+          >
+            Download image provenance + alt text (CSV)
+          </a>
         </div>
         <div className="flex items-center gap-3">
           {media.length > 0 && (
