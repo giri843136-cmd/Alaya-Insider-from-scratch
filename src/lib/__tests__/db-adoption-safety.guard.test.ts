@@ -381,7 +381,10 @@ describe('pre-deployment safety review', () => {
     expect(loc.attempts?.[0]).toMatchObject({ file: 'alaya.db', error: 'required products table is missing' });
     expect(fs.readFileSync(target)).toEqual(beforeTarget);
     expect(fs.readFileSync(previous)).toEqual(beforePrevious);
-    expect(fs.readdirSync(persistent)).toEqual(['alaya.db']);
+    // SQLite may create zero-length -wal/-shm coordination sidecars when a
+    // read-only connection verifies a WAL-mode file. They are not a snapshot
+    // or a replacement; no temporary copy may be left behind.
+    expect(fs.readdirSync(persistent).filter((name) => name.includes('.incoming-'))).toEqual([]);
   });
 
   it('14 · a corrupt existing persistent SQLite file blocks initialization and remains byte-for-byte intact', () => {
