@@ -5,6 +5,7 @@ import { rateLimit, getClientIP } from '@/lib/rate-limit';
 import { serviceUnavailable } from '@/lib/api-failure';
 import { logEvent } from '@/lib/log';
 import { buildSuggestions } from '@/lib/search-suggest';
+import { normalizeSearchInput } from '@/lib/search-input';
 import {
   getSearchCatalog,
   searchPublishedProducts,
@@ -68,8 +69,12 @@ async function respond(req: NextRequest): Promise<Response> {
     );
   }
 
-  const q = url.searchParams.get('q') || '';
-  const dept = url.searchParams.get('dept') || '';
+  // Normalize before the SQL enrichment, not only inside buildSuggestions.
+  // Otherwise the final payload is capped but an arbitrarily long raw URL
+  // parameter still reaches the database prefix lookup.
+  const normalized = normalizeSearchInput(url.searchParams.get('q'));
+  const q = normalized.query;
+  const dept = (url.searchParams.get('dept') || '').trim().slice(0, 100);
   const limitParam = parseInt(url.searchParams.get('limit') || '8', 10);
   const limit = Number.isFinite(limitParam) ? Math.min(Math.max(limitParam, 1), 8) : 8;
 
@@ -80,7 +85,7 @@ async function respond(req: NextRequest): Promise<Response> {
   // published rows whose name starts with it, or contains it at a word start.
   // Bounded, parameter-bound, one pass per settled keystroke.
   let scoped = catalog;
-  const needle = q.trim();
+  const needle = q;
   if (needle) {
     try {
       // Word-start matching ("… Leaf Body Cleanser" for "body") is a scan and
@@ -109,7 +114,7 @@ async function respond(req: NextRequest): Promise<Response> {
     dept,
     // A single character is answered by prefix matching only: a typo pass over
     // one letter is meaningless and would cost CPU on the busiest path.
-    fuzzy: q.trim().length >= 4,
+    fuzzy: q.length >= 4,
   });
 
   return NextResponse.json(
