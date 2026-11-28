@@ -55,7 +55,7 @@ describe('editorial HTML sanitization', () => {
   it('closes malformed allowed markup without leaving an open element', () => {
     expect(sanitizeEditorialHtml('<p><strong>unfinished')).toBe('<p><strong>unfinished</strong></p>');
     expect(sanitizeEditorialHtml('<a href="https://example.com"><strong>one<a href="/two">two</a>'))
-      .toBe('<a href="https://example.com"><strong>one</strong></a><a href="/two">two</a>');
+      .toBe('<a href="https://example.com/"><strong>one</strong></a><a href="/two">two</a>');
   });
 
   it('is applied at both public HTML trust boundaries', () => {
