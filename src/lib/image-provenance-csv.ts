@@ -73,7 +73,7 @@ export const PROVENANCE_HEADERS = [
 export function csvCell(value: string): string {
   let v = value ?? '';
   // Spreadsheet applications may ignore leading whitespace before a formula.
-  if (/^[\u0000-\u0020\uFEFF]*[=+\\-@]/.test(v)) v = `'${v}`;
+  if (/^[\u0000-\u0020\uFEFF]*[=+\-@]/.test(v)) v = `'${v}`;
   if (/[",\n\r]/.test(v)) return `"${v.replace(/"/g, '""')}"`;
   return v;
 }
