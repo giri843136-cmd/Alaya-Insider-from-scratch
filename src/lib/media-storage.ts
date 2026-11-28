@@ -10,6 +10,7 @@ export interface MediaStorageInfo {
 }
 
 let cachedInfo: MediaStorageInfo | null = null;
+let cachedResolvedDefault: MediaStorageInfo | null = null;
 let migrationComplete = false;
 
 export function resolveMediaStorage(
@@ -17,31 +18,37 @@ export function resolveMediaStorage(
   env: NodeJS.ProcessEnv = process.env,
   home = os.homedir(),
 ): MediaStorageInfo {
+  const isDefault = cwd === process.cwd() && env === process.env && home === os.homedir();
+  if (isDefault && cachedResolvedDefault) return cachedResolvedDefault;
+  const finish = (info: MediaStorageInfo): MediaStorageInfo => {
+    if (isDefault) cachedResolvedDefault = info;
+    return info;
+  };
   const localDir = path.resolve(cwd, 'uploads/images');
   const explicitMediaDir = String(env.ALAYA_MEDIA_DIR || '').trim();
 
   if (explicitMediaDir) {
     const dir = path.resolve(cwd, explicitMediaDir);
     if (insideDeploymentTree(dir) || dir === path.resolve(cwd) || dir.startsWith(path.resolve(cwd) + path.sep)) {
-      return { dir: localDir, persistent: false, reason: 'ALAYA_MEDIA_DIR must point outside the application and deployment tree' };
+      return finish({ dir: localDir, persistent: false, reason: 'ALAYA_MEDIA_DIR must point outside the application and deployment tree' });
     }
-    return { dir, persistent: true };
+    return finish({ dir, persistent: true });
   }
 
   if (!insideDeploymentTree(cwd)) {
     // Keep local development and isolated tests self-contained.
-    return { dir: localDir, persistent: false };
+    return finish({ dir: localDir, persistent: false });
   }
 
   const persist = resolvePersistRoot({ cwd, env, home });
   if (!persist.dir) {
-    return {
+    return finish({
       dir: localDir,
       persistent: false,
       reason: persist.reasons.join('; ') || 'no writable deployment-external data directory',
-    };
+    });
   }
-  return { dir: path.join(persist.dir, 'uploads', 'images'), persistent: true };
+  return finish({ dir: path.join(persist.dir, 'uploads', 'images'), persistent: true });
 }
 
 /**
@@ -138,7 +145,6 @@ export function ensureMediaStorage(): MediaStorageInfo {
   fs.mkdirSync(info.dir, { recursive: true });
   if (info.persistent) {
     const legacy = path.resolve(process.cwd(), 'uploads/images');
-    const root = path.dirname(path.dirname(info.dir));
     const marker = path.join(info.dir, '.media-migrated-v1.json');
     migrateLegacyMedia(legacy, info.dir, marker);
     migrationComplete = true;
