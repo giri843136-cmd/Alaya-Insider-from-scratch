@@ -340,10 +340,15 @@ export function insertProduct(db: Database.Database, row: ImportRow, userId: str
     // The slug is NEVER changed by an import update — the URL stays stable.
     // The SQL string is identical across rows (only the VALUES differ), so
     // the cache compiles it once for the whole import.
+    const updatedStatus = row.statusSupplied ? row.status : existing.status;
     prepareCached(
       db,
-      `UPDATE products SET ${cols.map(c => `${c[0]} = ?`).join(', ')}, updated_at = datetime('now') WHERE id = ?`,
-    ).run(...cols.map(c => c[1]), asinMatch.id);
+      `UPDATE products SET ${cols.map(c => `${c[0]} = ?`).join(', ')},
+        updated_at = datetime('now'),
+        published_at = CASE WHEN ? = 'published' AND published_at IS NULL THEN datetime('now') ELSE published_at END,
+        archived_at = CASE WHEN ? = 'archived' THEN datetime('now') ELSE archived_at END
+        WHERE id = ?`,
+    ).run(...cols.map(c => c[1]), updatedStatus, updatedStatus, asinMatch.id);
 
     const previousSlug = asinMatch.slug;
     // Keep all in-memory identity maps truthful if the operator intentionally
@@ -353,7 +358,7 @@ export function insertProduct(db: Database.Database, row: ImportRow, userId: str
         if (value.id === asinMatch.id) {
           value.slug = requestedSlug;
           value.name = row.name;
-          value.status = row.statusSupplied ? row.status : existing.status;
+          value.status = updatedStatus;
         }
       }
     }
