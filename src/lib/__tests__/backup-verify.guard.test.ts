@@ -44,7 +44,7 @@ function makeDb(): Buffer {
 }
 
 /** A bucket where objects are exactly what the manifest claims. */
-function bucket(dbBytes: Buffer, opts: { parts?: number; omit?: string; corruptPart?: number; truncateGz?: boolean; manifestProducts?: number } = {}) {
+function bucket(dbBytes: Buffer, opts: { parts?: number; omit?: string; corruptPart?: number; truncateGz?: boolean; manifestProducts?: number; tableProducts?: number } = {}) {
   const at = '2026-11-27T17:13:53.325Z';
   let gz = zlib.gzipSync(dbBytes);
   if (opts.truncateGz) gz = gz.subarray(0, Math.max(4, gz.length - 40));
@@ -71,7 +71,7 @@ function bucket(dbBytes: Buffer, opts: { parts?: number; omit?: string; corruptP
     format: 1,
     created_at: at,
     products: opts.manifestProducts ?? 2,
-    counts: { products: opts.manifestProducts ?? 2, categories: 1, brands: 1, product_tombstones: 1 },
+    counts: { products: opts.tableProducts ?? 2, categories: 1, brands: 1, product_tombstones: 1 },
     schema_version: 7,
     database_bytes: dbBytes.length,
     gzip_bytes: parts.reduce((s, p) => s + p.bytes, 0),
@@ -208,6 +208,26 @@ describe('backup verification', () => {
     expect(report.checks?.hasLiveProducts).toBe(true);
   });
 
+  it('compares manifest product totals to active rows while preserving soft-deleted rows', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'alaya-soft-deleted-'));
+    const file = path.join(dir, 'soft.db');
+    const db = new Database(file);
+    db.exec('CREATE TABLE products (id TEXT PRIMARY KEY, slug TEXT, deleted_at TEXT)');
+    db.prepare('INSERT INTO products VALUES (?,?,?)').run('active', 'owner-active-item', null);
+    db.prepare('INSERT INTO products VALUES (?,?,?)').run('deleted', 'owner-deleted-item', '2026-11-27T10:00:00.000Z');
+    db.close();
+    const bytes = fs.readFileSync(file);
+    fs.rmSync(dir, { recursive: true, force: true });
+
+    const { objects } = bucket(bytes, { manifestProducts: 1, tableProducts: 2 });
+    const report = await run(objects);
+
+    expect(report.ok).toBe(true);
+    expect(report.checks?.hasLiveProducts).toBe(true);
+    expect(report.checks?.counts.products).toBe(2);
+    expect(report.compared?.products).toBe('ok');
+  });
+
   it('9 · an empty active catalogue fails the restore verdict', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'alaya-empty-catalogue-'));
     const file = path.join(dir, 'n.db');
@@ -217,7 +237,7 @@ describe('backup verification', () => {
     const bytes = fs.readFileSync(file);
     fs.rmSync(dir, { recursive: true, force: true });
 
-    const { objects } = bucket(bytes, { manifestProducts: 0 });
+    const { objects } = bucket(bytes, { manifestProducts: 0, tableProducts: 0 });
     const report = await run(objects);
     expect(report.ok).toBe(false);
     expect(report.checks?.hasLiveProducts).toBe(false);
