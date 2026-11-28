@@ -1,4 +1,4 @@
-import { v4 as uuid } from 'uuid';
+import { randomUUID } from 'node:crypto';
 
 const RETENTION_DAYS = 90;
 const MAX_PRUNE_ROWS_PER_RUN = 5_000;
@@ -55,7 +55,7 @@ export function recordSearchLog(db: SearchLogDb, query: unknown, resultsCount: n
   if (!safeQuery || safeQuery === '[redacted]') return;
   try {
     db.prepare('INSERT INTO search_logs (id, query, results_count) VALUES (?, ?, ?)')
-      .run(uuid(), safeQuery, Math.max(0, Math.floor(Number(resultsCount) || 0)));
+      .run(randomUUID(), safeQuery, Math.max(0, Math.floor(Number(resultsCount) || 0)));
   } catch {
     // Analytics is best-effort; a logging failure must not fail search.
   }
