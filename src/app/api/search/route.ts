@@ -9,6 +9,7 @@ import { stripTitleClaims, stripExcerptClaims, hasArticleTestBasis, hasComparati
 import { rankByFuzzy, suggestQuery, foldWords } from '@/lib/fuzzy-match';
 import { normalizeSearchInput } from '@/lib/search-input';
 import { rateLimit, getClientIP } from '@/lib/rate-limit';
+import { recordSearchLog } from '@/lib/search-logging';
 import { serviceUnavailable } from '@/lib/api-failure';
 import { logEvent } from '@/lib/log';
 
@@ -192,9 +193,9 @@ async function handleSearch(req: NextRequest) {
     if ((categories as any[]).length) secondaryFuzzy = true;
   }
 
-  // Log search
-  db.prepare('INSERT INTO search_logs (id, query, results_count) VALUES (?, ?, ?)')
-    .run(uuid(), q, products.length + gatedArticles.length + categories.length);
+  // Search analytics is privacy-filtered and best-effort; cleanup is bounded
+  // and never makes the customer-facing search response fail.
+  recordSearchLog(db, q, products.length + gatedArticles.length + categories.length);
 
   // `fuzzy` tells the UI to say "no exact match — showing close matches".
   // It is derived from the response, never from the client's guess, so the
