@@ -191,7 +191,15 @@ function main() {
   }
 
   const home = os.homedir();
-  const persistentRoot = resolvePersistentRoot({ cwd, hbuilds, env: process.env, home });
+  const configuredDb = String(process.env.DATABASE_PATH || '').trim();
+  const configuredDbPath = configuredDb ? path.resolve(cwd, configuredDb) : null;
+  const configuredDbIsExternal = Boolean(configuredDbPath && !isInside(configuredDbPath, hbuilds));
+  // db-path.ts returns a genuinely external DATABASE_PATH before it probes
+  // ALAYA_DATA_DIR or account home; mirror that precedence without creating an
+  // unused persistent directory as a side effect.
+  const persistentRoot = configuredDbIsExternal
+    ? null
+    : resolvePersistentRoot({ cwd, hbuilds, env: process.env, home });
   const found = candidates({ cwd, hbuilds, env: process.env, persistentRoot });
   const source = found[0];
   if (!source) {
