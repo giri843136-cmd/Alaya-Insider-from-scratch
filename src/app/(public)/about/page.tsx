@@ -5,7 +5,7 @@ import Breadcrumbs from '@/components/public/Breadcrumbs';
 import { canonicalMeta, ogMeta } from '@/lib/seo';
 import { breadcrumbNode, getSiteIdentity, jsonLdGraph, safeJsonLd, webPageNode } from '@/lib/structured-data';
 
-export const metadata = { title: 'About — Alaya Insider', ...canonicalMeta('/about'), ...ogMeta({ path: '/about', title: 'About — Alaya Insider', description: 'An overview of Alaya Insider's product-discovery approach, editorial standards and affiliate disclosures.', allowSiteDefault: true }) };
+export const metadata = { title: 'About — Alaya Insider', ...canonicalMeta('/about'), ...ogMeta({ path: '/about', title: 'About — Alaya Insider', description: "An overview of Alaya Insider’s product-discovery approach, editorial standards and affiliate disclosures.", allowSiteDefault: true }) };
 
 export default async function AboutPage() {
   const nonce = await getCspNonce();
@@ -22,7 +22,7 @@ export default async function AboutPage() {
               webPageNode(getSiteIdentity(), {
                 path: '/about',
                 name: 'About Alaya Insider',
-                description: 'An overview of Alaya Insider's product-discovery approach, editorial standards and affiliate disclosures.',
+                description: "An overview of Alaya Insider’s product-discovery approach, editorial standards and affiliate disclosures.",
                 type: 'AboutPage',
                 breadcrumbs: [{ label: 'About' }],
               }),
