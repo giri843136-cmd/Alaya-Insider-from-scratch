@@ -20,6 +20,7 @@ const EDITABLE_PAGE_SLUGS = new Set([
 ]);
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
+  ensureDbReady();
   const user = await getAuthUser();
   if (!user || !(user.permissions.all || user.permissions.articles || user.permissions.settings)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
