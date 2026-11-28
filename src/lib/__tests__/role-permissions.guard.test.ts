@@ -97,6 +97,13 @@ describe('API role boundaries are enforced in route handlers', () => {
     expect(source).toContain('if (canReadAdminProduct)');
   });
 
+
+  it('prevents a non-super-admin from creating a super-admin account', () => {
+    const source = read('src/app/api/users/route.ts');
+    expect(source).toContain("if (roleName === 'super_admin' && authUser.role_name !== 'super_admin')");
+    expect(source).toContain('Only an existing super admin can create another super admin.');
+  });
+
   it('requires full-admin for permanent purge and snapshot operations', () => {
     for (const [file, method] of [
       ['src/app/api/admin/products/purge/route.ts', 'POST'],
