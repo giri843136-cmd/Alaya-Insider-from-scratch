@@ -422,7 +422,8 @@ body {
 }
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
-    .reveal {
+    /* Match the marker authored by public pages and RevealObserver. */
+    [data-reveal] {
       animation: reveal-rise both;
       animation-timeline: view();
       animation-range: entry 0% entry 80%;
