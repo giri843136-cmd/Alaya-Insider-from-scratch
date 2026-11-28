@@ -72,8 +72,8 @@ const dbh = () => new Database(tmpDbPath, { readonly: true });
 describe('UNIT 2: hostile text fields cannot break out of the page (JSON-LD + React)', () => {
   const HOSTILE = '</script><script>alert(1)</script>';
   const HOSTILE_CSV = [
-    'name,category,brand,india_asin,short_description,status',
-    `Guard Hostile,Guard Beauty,Guard Brand,B0HOSTILE1,${HOSTILE},published`,
+    'name,category,brand,india_asin,primary_image,short_description,why_we_recommend,seo_title,seo_description,india_active,india_affiliate_url,status',
+    \`Guard Hostile,Guard Beauty,Guard Brand,B0HOSTILE1,/images/products/guard-fixture.webp,\${HOSTILE},A product entry used to validate safe storefront rendering.,Guard Hostile test fixture,A test fixture for safe rendering of imported catalogue fields.,yes,https://www.amazon.in/dp/B0HOSTILE1?tag=alayainsider-21,published\`,
   ].join('\n');
 
   it('imports the hostile row, then the rendered page carries ZERO extra script tags vs a benign row', async () => {
@@ -112,7 +112,8 @@ describe('UNIT 2: hostile text fields cannot break out of the page (JSON-LD + Re
   it('every imported text field renders escaped, never as markup', async () => {
     const fields = 'short_description,why_we_recommend,best_for,buying_advice,seo_title,seo_description';
     const hostile = '<img src=x onerror=alert(2)>';
-    const csv = `name,category,brand,india_asin,${fields},status\nGuard Fields,Guard Beauty,Guard Brand,B0FIELD001,${[hostile, hostile, hostile, hostile, hostile, hostile].join(',')},published\n`;
+    const csv = \`name,category,brand,india_asin,primary_image,why_we_recommend,seo_title,seo_description,india_active,india_affiliate_url,\${fields},status
+Guard Fields,Guard Beauty,Guard Brand,B0FIELD001,/images/products/guard-fixture.webp,A product entry used for safe rendering tests.,Guard Fields test fixture,A test fixture for safe rendering of imported catalogue fields.,yes,https://www.amazon.in/dp/B0FIELD001?tag=alayainsider-21,\${[hostile, hostile, hostile, hostile, hostile, hostile].join(',')},published\n\`;
     const r = await callImport(csv);
     expect(r.body.imported).toBe(1);
     const slug = r.body.rows[0].slug;
@@ -138,7 +139,8 @@ describe('UNIT 2: affiliate-link policy — amazon only, /dp|/gp/product paths, 
     // CtaLink hrefs are built only from amazonUrl(ASIN) — but a smuggled
     // "https://evil.example/dp/B0X?tag=other-21" in best_for must still not
     // become a link the page emits.
-    const csv = 'name,category,brand,india_asin,best_for,status\nGuard Hijack,Guard Beauty,Guard Brand,B0HIJACK11,Buy now https://evil.example/dp/B0X?tag=other-21,published\n';
+    const csv = 'name,category,brand,india_asin,primary_image,short_description,why_we_recommend,seo_title,seo_description,india_active,india_affiliate_url,best_for,status
+Guard Hijack,Guard Beauty,Guard Brand,B0HIJACK11,/images/products/guard-fixture.webp,A catalogue fixture.,A product entry used for safe link rendering tests.,Guard Hijack test fixture,A test fixture for safe rendering of imported catalogue fields.,yes,https://www.amazon.in/dp/B0HIJACK11?tag=alayainsider-21,Buy now https://evil.example/dp/B0X?tag=other-21,published\n';
     const r = await callImport(csv);
     expect(r.status).toBe(200);
     const slug = r.body.rows[0].slug;
@@ -188,7 +190,8 @@ describe('UNIT 2: image cells — no off-site absolute URLs, no traversal', () =
 
 describe('UNIT 2: formula injection — neutered on every import and export path', () => {
   it('a cell whose value begins = + - @ TAB or CR is neutered before storage (never rendered/executed)', async () => {
-    const csv = 'name,category,brand,india_asin,short_description,status\nGuard Formula,Guard Beauty,Guard Brand,B0FORMULA1,=HYPERLINK(evil.example),published\n';
+    const csv = 'name,category,brand,india_asin,primary_image,short_description,why_we_recommend,seo_title,seo_description,india_active,india_affiliate_url,status
+Guard Formula,Guard Beauty,Guard Brand,B0FORMULA1,/images/products/guard-fixture.webp,=HYPERLINK(evil.example),A product entry used for safe import-boundary testing.,Guard Formula test fixture,A test fixture for safe rendering of imported catalogue fields.,yes,https://www.amazon.in/dp/B0FORMULA1?tag=alayainsider-21,published\n';
     const r = await callImport(csv);
     expect(r.status).toBe(200);
     expect(r.body.imported).toBe(1);
