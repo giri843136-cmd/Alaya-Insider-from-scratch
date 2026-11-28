@@ -38,6 +38,18 @@ describe('affiliate redirect destination validation', () => {
     );
   });
 
+  it('rate-limits redirect writes across workers and stores only same-site referrer paths', () => {
+    const source = read('src/app/go/[slug]/route.ts');
+    expect(source).toContain("import { getClientIP, rateLimit } from '@/lib/rate-limit'");
+    expect(source).toContain("rateLimit(`affiliate-redirect:${getClientIP(req)}`, 120, 60_000)");
+    expect(source).toContain("status: 429");
+    expect(source).toContain("Retry-After': '60'");
+    expect(source).toContain('function safeReferrerPath(req: NextRequest)');
+    expect(source).toContain('referrer.origin === req.nextUrl.origin');
+    expect(source).toContain('referrer.pathname.slice(0, 500)');
+    expect(source).not.toContain("req.headers.get('referer') || ''");
+  });
+
   it('revalidates product and custom affiliate destinations at the final redirect boundary', () => {
     const source = read('src/app/go/[slug]/route.ts');
     expect(source).toContain("import { safeOutboundUrl } from '@/lib/outbound-url'");
