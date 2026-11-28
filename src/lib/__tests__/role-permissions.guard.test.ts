@@ -32,10 +32,38 @@ describe('API role boundaries are enforced in route handlers', () => {
     ['src/app/api/admin/products/[id]/route.ts', 'GET', 'user.permissions.products_content'],
     ['src/app/api/admin/products/[id]/route.ts', 'PUT', 'user.permissions.products_content'],
     ['src/app/api/admin/products/[id]/route.ts', 'DELETE', 'user.permissions.products'],
+    ['src/app/api/brands/[id]/route.ts', 'GET', 'user.permissions.products'],
+    ['src/app/api/brands/[id]/route.ts', 'PUT', 'user.permissions.products'],
+    ['src/app/api/brands/[id]/route.ts', 'DELETE', 'user.permissions.products'],
+    ['src/app/api/categories/[id]/route.ts', 'GET', 'user.permissions.products'],
+    ['src/app/api/categories/[id]/route.ts', 'PUT', 'user.permissions.products'],
+    ['src/app/api/categories/[id]/route.ts', 'DELETE', 'user.permissions.products'],
+    ['src/app/api/collections/[id]/route.ts', 'GET', 'user.permissions.collections'],
+    ['src/app/api/collections/[id]/route.ts', 'PUT', 'user.permissions.collections'],
+    ['src/app/api/collections/[id]/route.ts', 'DELETE', 'user.permissions.collections'],
+    ['src/app/api/articles/[id]/route.ts', 'GET', 'user.permissions.articles'],
+    ['src/app/api/articles/[id]/route.ts', 'PUT', 'user.permissions.articles'],
+    ['src/app/api/articles/[id]/route.ts', 'DELETE', 'user.permissions.articles'],
+    ['src/app/api/comparisons/[id]/route.ts', 'GET', 'user.permissions.collections'],
+    ['src/app/api/comparisons/[id]/route.ts', 'PUT', 'user.permissions.collections'],
+    ['src/app/api/comparisons/[id]/route.ts', 'DELETE', 'user.permissions.collections'],
+    ['src/app/api/hero-slides/[id]/route.ts', 'GET', 'user.permissions.content'],
+    ['src/app/api/hero-slides/[id]/route.ts', 'PUT', 'user.permissions.content'],
+    ['src/app/api/hero-slides/[id]/route.ts', 'DELETE', 'user.permissions.content'],
+    ['src/app/api/admin/products/[id]/restore/route.ts', 'POST', 'user.permissions.products'],
+    ['src/app/api/admin/products/bulk-restore/route.ts', 'POST', 'user.permissions.products'],
   ])('%s %s checks its relevant role permission', (file, method, permission) => {
     const block = methodSource(read(file), method);
     expect(block).toContain(permission);
     expect(block).toContain('user.permissions.all');
+  });
+
+
+  it('returns private product detail only to catalogue/content roles', () => {
+    const source = read('src/app/api/products/[id]/route.ts');
+    expect(source).toContain('const canReadAdminProduct = !!user && (');
+    expect(source).toContain('user.permissions.all || user.permissions.products || user.permissions.products_content');
+    expect(source).toContain('if (canReadAdminProduct)');
   });
 
   it('requires full-admin for permanent purge and snapshot operations', () => {
