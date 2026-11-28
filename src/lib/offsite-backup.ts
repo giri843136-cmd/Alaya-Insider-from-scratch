@@ -441,10 +441,20 @@ export function startOffsiteBackupSchedule(): void {
       // after writing the manifest.
       const { verificationStatus, verifyLatestBackup } = await import('./backup-verify');
       const last = readLastRun();
+      let currentProducts: number | null = null;
+      try {
+        currentProducts = Number(
+          (getDb().prepare('SELECT COUNT(*) AS n FROM products WHERE deleted_at IS NULL').get() as any)?.n ?? 0,
+        );
+        if (!Number.isFinite(currentProducts)) currentProducts = null;
+      } catch {
+        currentProducts = null;
+      }
       const recoveryAttempted = await ensureBackupVerifiedBeforeSchedule({
         verificationStatus,
         latestBackupManifest: last?.manifest ?? null,
-        lastRunAt: last?.at ?? null,
+        currentProducts,
+        lastRunProducts: last?.products,
         verifyLatestBackup,
         createBackup: runOffsiteBackupNow,
       });
@@ -482,7 +492,8 @@ export function startOffsiteBackupSchedule(): void {
 export async function ensureBackupVerifiedBeforeSchedule(opts: {
   verificationStatus: () => { verified: boolean; backup?: string | null };
   latestBackupManifest?: string | null;
-  lastRunAt?: string | null;
+  currentProducts?: number | null;
+  lastRunProducts?: number;
   verifyLatestBackup: () => Promise<{ ok: boolean; skipped?: boolean }>;
   createBackup: () => Promise<unknown>;
 }): Promise<boolean> {
@@ -499,12 +510,20 @@ export async function ensureBackupVerifiedBeforeSchedule(opts: {
   const report = await opts.verifyLatestBackup();
   if (report.ok || report.skipped) return false;
 
-  // Do not create another archive every time a recent upload fails restore
-  // verification. The daily cadence will retry once that attempt is a day old;
-  // otherwise a boot loop could fill the bucket with identical bad copies.
-  const lastRunMs = typeof opts.lastRunAt === 'string' ? Date.parse(opts.lastRunAt) : Number.NaN;
-  const recentAttempt = Number.isFinite(lastRunMs) && Date.now() - lastRunMs < DAY_MS;
-  if (recentAttempt) return false;
+  // If the active catalogue has changed since the last snapshot, take one new
+  // copy now. This repairs a zero-product or otherwise stale snapshot without
+  // repeatedly uploading identical failures on every process restart.
+  const activeCount = opts.currentProducts;
+  const previousCount = opts.lastRunProducts;
+  const catalogueChanged = Number.isFinite(activeCount) &&
+    Number.isFinite(previousCount) &&
+    Number(activeCount) > 0 &&
+    Number(activeCount) !== Number(previousCount);
+  const previousCountUnknown = Number.isFinite(activeCount) &&
+    Number(activeCount) > 0 &&
+    !Number.isFinite(previousCount);
+  const activeCountUnknown = !Number.isFinite(activeCount);
+  if (!catalogueChanged && !previousCountUnknown && !activeCountUnknown) return false;
 
   await opts.createBackup();
   return true;
