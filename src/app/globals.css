@@ -422,7 +422,11 @@ body {
 }
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
-    .reveal {
+    /* The public page marks existing layout elements with data-reveal.
+       Target that marker directly: RevealObserver intentionally steps aside
+       when the browser supports view() timelines, so a class that is never
+       authored ("reveal") would leave those surfaces without any entrance. */
+    [data-reveal] {
       animation: reveal-rise both;
       animation-timeline: view();
       animation-range: entry 0% entry 80%;
