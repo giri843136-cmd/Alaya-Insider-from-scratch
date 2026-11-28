@@ -19,9 +19,8 @@ import { isMarkdownNegotiable } from '@/lib/markdown-negotiation';
  * This replaces the old client-side-only "Loading… shell → login form"
  * behaviour, which served 200 + the admin HTML to anyone.
  *
- * The Node.js runtime (`runtime: 'nodejs'` in the config below — stable in
- * Next 15.5+/16, no experimental flag needed) is required for jwt
- * verification, since jsonwebtoken is not edge-compatible.
+ * Next.js 16 Proxy runs in the Node.js runtime, which is required for JWT
+ * verification because jsonwebtoken is not Edge-compatible.
  * Read-only here: no DB access, no cookie mutation.
  *
  * FIX A (TASK 2): no insecure secret fallback. getAuthSecret() throws at
@@ -372,9 +371,9 @@ function needsPageCsp(request: NextRequest): boolean {
   if (method !== 'GET' && method !== 'HEAD') return false;
   const pathname = request.nextUrl.pathname;
   if (pathname === '/api' || pathname.startsWith('/api/')) return false;
-  if (/^\\/_next\\//.test(pathname)) return false;
-  if (/\\.(?:avif|css|gif|ico|jpe?g|js|json|map|png|svg|txt|webmanifest|webp|woff2?|xml)$/i.test(pathname)) return false;
-  if (/\\btext\\/markdown\\b/i.test(request.headers?.get?.('accept') || '')) return false;
+  if (/^\/_next\//.test(pathname)) return false;
+  if (/\.(?:avif|css|gif|ico|jpe?g|js|json|map|png|svg|txt|webmanifest|webp|woff2?|xml)$/i.test(pathname)) return false;
+  if (/\btext\/markdown\b/i.test(request.headers?.get?.('accept') || '')) return false;
   return true;
 }
 
