@@ -293,3 +293,21 @@ describe('5 — the MCP Server Card and the server it describes', () => {
     expect(notification.status).toBe(202);
   });
 });
+
+describe('Content Signals — robots.txt contract', () => {
+  it('publishes the intended search, AI-input and training-use signals', async () => {
+    const { GET } = await import('@/app/robots.txt/route');
+    const response = GET();
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toContain('text/plain');
+
+    const body = await response.text();
+    expect(body).toContain('User-Agent: *');
+    expect(body).toContain('Allow: /');
+    expect(body).toContain('Disallow: /admin/');
+    expect(body).toContain('Disallow: /api/');
+    expect(body).toContain('Disallow: /go/');
+    expect(body).toContain('Content-Signal: search=yes, ai-input=yes, ai-train=no');
+    expect(body).toContain('/llms.txt');
+  });
+});
