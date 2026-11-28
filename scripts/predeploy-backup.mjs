@@ -200,18 +200,19 @@ function main() {
       // source follows the exact active-path precedence used by db-path.ts.
       // Inspect other candidates read-only only to explain the mismatch.
       const alternatives = [];
-      for (const candidate of found.slice(1)) {
+      for (const candidate of found.slice(1, 6)) {
         let candidateDb;
         try {
           candidateDb = new Database(candidate.file, { readonly: true, fileMustExist: true });
-          assertHealthy(candidateDb, 'candidate');
-          const summary = inventory(candidateDb);
+          const tables = candidateDb
+            .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
+            .all()
+            .map((row) => row.name);
           alternatives.push({
             source: candidate.source,
             readable: true,
-            hasProductsTable: summary.tables.includes('products'),
-            productRows: summary.counts.products ?? null,
-            tableCount: summary.tables.length,
+            hasProductsTable: tables.includes('products'),
+            tableCount: tables.length,
           });
         } catch {
           alternatives.push({ source: candidate.source, readable: false });
@@ -226,6 +227,7 @@ function main() {
         sourceHasProductsTable: false,
         sourceTables: before.tables.slice(0, 40),
         alternatives,
+        additionalCandidatesNotInspected: Math.max(0, found.length - 6),
         error: 'the active database candidate has no products table; refusing an unverified snapshot',
         hint: 'Correct DATABASE_PATH or ALAYA_DATA_DIR so the application and pre-deploy backup resolve the same ALAYA catalogue database. Alternate deployment copies are diagnostic evidence only and are not substituted automatically.',
       });
