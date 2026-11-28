@@ -6,7 +6,8 @@ import { isEmailConfigured, testSmtpConnection } from '@/lib/email';
 import { resolveImportBudget, hostMemoryLimitMiB, suggestedBudgetMiB } from '@/lib/import-budget';
 import { checkImageIntegrity } from '@/lib/image-integrity';
 import fs from 'fs';
-import path from 'path';
+import path from 'node:path';
+import { ensureMediaStorage, resolveMediaStorage } from '@/lib/media-storage';
 
 export async function GET() {
   ensureDbReady();
@@ -19,17 +20,35 @@ export async function GET() {
   let dbStatus = 'healthy';
   try { db.prepare('SELECT 1').get(); } catch { dbStatus = 'error'; }
 
-  // Storage
-  const uploadsDir = path.resolve(process.cwd(), 'uploads');
+  // Storage: inspect the same persistent directory used by uploads.
+  // Cap the scan so this admin health check remains bounded.
   let storageUsed = 0;
+  let storageFilesChecked = 0;
+  let storageScanCapped = false;
+  let mediaStoragePersistent = false;
+  let mediaStorageReason: string | null = null;
   try {
-    const imgDir = path.join(uploadsDir, 'images');
-    if (fs.existsSync(imgDir)) {
-      fs.readdirSync(imgDir).forEach(f => {
-        try { storageUsed += fs.statSync(path.join(imgDir, f)).size; } catch {}
-      });
+    const resolvedMedia = resolveMediaStorage();
+    mediaStoragePersistent = resolvedMedia.persistent;
+    mediaStorageReason = resolvedMedia.reason || null;
+    const mediaDir = ensureMediaStorage().dir;
+    for (const entry of fs.readdirSync(mediaDir, { withFileTypes: true })) {
+      if (storageFilesChecked >= 10_000) {
+        storageScanCapped = true;
+        break;
+      }
+      if (!entry.isFile() || entry.isSymbolicLink()) continue;
+      storageFilesChecked += 1;
+      try {
+        const stat = fs.statSync(path.join(mediaDir, entry.name));
+        if (stat.isFile()) storageUsed += stat.size;
+      } catch {
+        // One unreadable file must not blank the health page.
+      }
     }
-  } catch {}
+  } catch {
+    mediaStorageReason = 'Media storage could not be read.';
+  }
 
   // Email
   const emailConfigured = isEmailConfigured();
@@ -74,7 +93,7 @@ export async function GET() {
 
   return NextResponse.json({
     database: dbStatus,
-    storage: { used: storageUsed, formatted: `${(storageUsed / 1024 / 1024).toFixed(2)} MB` },
+    storage: { used: storageUsed, formatted: `${(storageUsed / 1024 / 1024).toFixed(2)} MB`, filesChecked: storageFilesChecked, scanCapped: storageScanCapped, persistent: mediaStoragePersistent, reason: mediaStorageReason },
     application: 'running',
     email: emailStatus,
     analytics: analyticsConfigured ? 'configured' : 'not_configured',
