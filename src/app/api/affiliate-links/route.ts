@@ -47,10 +47,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Destination must be an absolute HTTP or HTTPS URL without embedded credentials (max 2048 characters).' }, { status: 400 });
   }
 
+  const hasControlCharacters = (value: string): boolean =>
+    Array.from(value).some((character) => {
+      const code = character.charCodeAt(0);
+      return code <= 0x1f || code === 0x7f;
+    });
   const optionalText = (value: unknown, max: number): string | null => {
     if (value === undefined || value === null) return '';
-    if (typeof value !== 'string') return null;
-    if (/[\\u0000-\\u001f\\u007f]/.test(value)) return null;
+    if (typeof value !== 'string' || hasControlCharacters(value)) return null;
     const clean = value.trim();
     if (clean.length > max) return null;
     return clean;
@@ -110,10 +114,16 @@ export async function POST(req: NextRequest) {
     const metadata = error && typeof error === 'object' ? error as Record<string, unknown> : {};
     const code = typeof metadata.code === 'string' ? metadata.code : '';
     const constraint = typeof metadata.constraint === 'string' ? metadata.constraint : '';
+    const detailLower = detail.toLowerCase();
+    const constraintLower = constraint.toLowerCase();
+    const uniqueViolation = code === 'SQLITE_CONSTRAINT_UNIQUE' || code === '23505';
     const duplicateSlug =
-      ((code === 'SQLITE_CONSTRAINT_UNIQUE' || code === '23505') &&
-        (/affiliate_links.*slug/i.test(constraint) || /affiliate_links\\.slug/i.test(detail) || /Key \\(slug\\)=/i.test(detail))) ||
-      /UNIQUE constraint failed:\\s*affiliate_links\\.slug/i.test(detail);
+      (uniqueViolation && (
+        constraintLower.includes('affiliate_links_slug') ||
+        detailLower.includes('affiliate_links.slug') ||
+        detailLower.includes('key (slug)=')
+      )) ||
+      detailLower.includes('unique constraint failed: affiliate_links.slug');
     if (duplicateSlug) {
       return NextResponse.json({ error: 'That affiliate slug is already in use.' }, { status: 409 });
     }
