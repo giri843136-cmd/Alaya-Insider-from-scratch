@@ -157,23 +157,41 @@ export function resolveDbLocation(cwd: string = process.cwd()): DbLocation {
       ? envInside
       : exists(localPath) ? localPath : null;
     if (inPlace) {
-      // The data is intact and is being served; it is simply not protected yet.
-      // Serving it is strictly better than refusing to start, and nothing is lost.
-      let counts: Record<string, number> | undefined;
-      try {
-        counts = verifySafely(inPlace);
-      } catch {
-        counts = undefined;
+      // Even when persistence is unavailable, an existing file must still be a
+      // healthy ALAYA catalogue. Never extend an unrelated/corrupt SQLite file
+      // with an empty schema merely because it is the only file we can reach.
+      const verification = verifySafely(inPlace);
+      const problems = verification
+        ? [
+            ...(verification.integrity === 'ok' ? [] : [`integrity_check: ${verification.integrity}`]),
+            ...(verification.foreignKeys === 'ok' ? [] : [`foreign_key_check: ${verification.foreignKeys}`]),
+            ...(verification.tables.includes('products') ? [] : ['required products table is missing']),
+          ]
+        : ['database could not be opened and verified'];
+      const source = envInside && envInside === inPlace ? 'env' : 'deploy-dir';
+      if (problems.length > 0) {
+        const detail = problems.join('; ');
+        cached = {
+          path: inPlace,
+          source,
+          external: false,
+          migrated: false,
+          recovery: 'failed',
+          reason: `the in-place database is not a verified ALAYA catalogue (${detail}); refusing to initialise or seed a replacement and preserving the original file`,
+          ...(verification ? { counts: verification.counts } : {}),
+          attempts: [{ file: path.basename(inPlace), error: detail }],
+        };
+        return cached;
       }
       cached = {
         path: inPlace,
-        source: envInside && envInside === inPlace ? 'env' : 'deploy-dir',
+        source,
         external: false,
         migrated: false,
         recovery: 'in-place',
-        counts,
+        counts: verification?.counts,
         reason:
-          'no writable directory outside the deployment was found; the database is served in place and is NOT protected from the next deploy',
+          'no writable directory outside the deployment was found; the verified ALAYA database is served in place and is NOT protected from the next deploy',
       };
       return cached;
     }
@@ -247,11 +265,20 @@ export function resolveDbLocation(cwd: string = process.cwd()): DbLocation {
   return cached;
 }
 
-/** Counts only — used when the file is served in place. Never throws outward. */
-function verifySafely(file: string): Record<string, number> | undefined {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const { verifyDatabase } = require('./db-adopt');
-  return verifyDatabase(file).counts;
+/** Full read-only verification for an existing in-place database. Never throws outward. */
+function verifySafely(file: string): {
+  integrity: string;
+  foreignKeys: string;
+  counts: Record<string, number>;
+  tables: string[];
+} | null {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const { verifyDatabase } = require('./db-adopt');
+    return verifyDatabase(file);
+  } catch {
+    return null;
+  }
 }
 
 function listPreviousDatabasesSafely(cwd: string): string[] {
