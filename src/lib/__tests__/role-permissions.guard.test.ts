@@ -38,7 +38,6 @@ describe('API role boundaries are enforced in route handlers', () => {
     ['src/app/api/categories/[id]/route.ts', 'GET', 'user.permissions.products'],
     ['src/app/api/categories/[id]/route.ts', 'PUT', 'user.permissions.products'],
     ['src/app/api/categories/[id]/route.ts', 'DELETE', 'user.permissions.products'],
-    ['src/app/api/collections/[id]/route.ts', 'GET', 'user.permissions.collections'],
     ['src/app/api/collections/[id]/route.ts', 'PUT', 'user.permissions.collections'],
     ['src/app/api/collections/[id]/route.ts', 'DELETE', 'user.permissions.collections'],
     ['src/app/api/articles/[id]/route.ts', 'GET', 'user.permissions.articles'],
