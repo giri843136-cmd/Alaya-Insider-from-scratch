@@ -421,8 +421,8 @@ describe('410 PATH: every URL variant of a purged slug is Gone, permanently', ()
 
   async function middlewareFor(pathname: string): Promise<any> {
     holder.auth = null;
-    const middleware = require('@/middleware').middleware as (req: any) => Promise<any>;
-    return middleware({
+    const proxy = require('@/proxy').proxy as (req: any) => Promise<any>;
+    return proxy({
       nextUrl: new URL(`http://localhost${pathname}`),
       cookies: new Map(),
     } as any);
