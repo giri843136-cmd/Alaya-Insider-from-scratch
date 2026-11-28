@@ -4,10 +4,12 @@ import { getClientIP, IP_UNTRUSTABLE } from '@/lib/rate-limit';
 /**
  * DEBUG-ONLY peer-IP diagnostic for confirming Hostinger's CDN headers.
  *
- * Returns 404 unless DEBUG_IP=1 is set in the environment (it must never be
- * enabled in normal production; it echoes only header/connection metadata,
- * never cookies, auth state or any secret). Also disabled during `next build`
- * pre-renders so it can never be statically baked.
+ * Returns 404 unless DEBUG_IP=1 is set AND the caller supplies the configured
+ * CRON_SECRET in the x-cron-secret header. The same shared secret is already
+ * used for scheduled jobs; no second debug credential is introduced. The
+ * diagnostic must never be openly readable while enabled. It echoes only
+ * header/connection metadata, never cookies, auth state or any secret.
+ * Also disabled during `next build` pre-renders so it can never be baked.
  *
  * Purpose: run the two RUNBOOK curls against https://alayainsider.com —
  *   1) with a spoofed X-Forwarded-For header, 2) without one — and compare:
@@ -18,8 +20,18 @@ import { getClientIP, IP_UNTRUSTABLE } from '@/lib/rate-limit';
  */
 export const dynamic = 'force-dynamic';
 
+function hasDebugAuthorization(req: NextRequest): boolean {
+  const expected = String(process.env.CRON_SECRET || '').trim();
+  const supplied = String(req.headers.get('x-cron-secret') || '').trim();
+  return Boolean(expected && supplied && supplied === expected);
+}
+
 export function GET(req: NextRequest) {
-  if (process.env.DEBUG_IP !== '1' || process.env.NEXT_PHASE === 'phase-production-build') {
+  if (
+    process.env.DEBUG_IP !== '1' ||
+    process.env.NEXT_PHASE === 'phase-production-build' ||
+    !hasDebugAuthorization(req)
+  ) {
     return NextResponse.json({ error: 'Not found' }, { status: 404 });
   }
 
