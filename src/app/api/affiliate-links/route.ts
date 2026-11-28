@@ -47,17 +47,17 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Destination must be an absolute HTTP or HTTPS URL without embedded credentials (max 2048 characters).' }, { status: 400 });
   }
 
-  const optionalText = (value: unknown, max: number, field: string): string | null => {
+  const optionalText = (value: unknown, max: number): string | null => {
     if (value === undefined || value === null || value === '') return '';
     if (typeof value !== 'string' || value.trim().length > max) return null;
     return value.trim();
   };
-  const marketplace = optionalText(body.marketplace, 100, 'marketplace');
-  const affiliateNetwork = optionalText(body.affiliate_network, 100, 'affiliate_network');
-  const trackingId = optionalText(body.tracking_id, 150, 'tracking_id');
-  const utmSource = optionalText(body.utm_source, 100, 'utm_source');
-  const utmMedium = optionalText(body.utm_medium, 100, 'utm_medium');
-  const utmCampaign = optionalText(body.utm_campaign, 150, 'utm_campaign');
+  const marketplace = optionalText(body.marketplace, 100);
+  const affiliateNetwork = optionalText(body.affiliate_network, 100);
+  const trackingId = optionalText(body.tracking_id, 150);
+  const utmSource = optionalText(body.utm_source, 100);
+  const utmMedium = optionalText(body.utm_medium, 100);
+  const utmCampaign = optionalText(body.utm_campaign, 150);
   if ([marketplace, affiliateNetwork, trackingId, utmSource, utmMedium, utmCampaign].includes(null)) {
     return NextResponse.json({ error: 'Marketplace, network, tracking and UTM fields must be text within their length limits.' }, { status: 400 });
   }
