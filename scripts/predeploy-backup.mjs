@@ -34,8 +34,8 @@ const MAX_UNCOMPRESSED_BACKUP_BYTES = 512 * 1024 * 1024;
 const MAX_SUPABASE_BACKUPS = 3;
 const MAX_SUPABASE_GZIP_BYTES = 512 * 1024 * 1024;
 const MAX_SUPABASE_DB_BYTES = 1024 * 1024 * 1024;
-const SUPABASE_BACKUP_FOLDER_RE = /^\\d{4}-\\d{2}-\\d{2}(?:T\\d{6}-[a-f0-9]{8})?$/;
-const SUPABASE_PART_RE = /^db\\/(\\d{4}-\\d{2}-\\d{2}(?:T\\d{6}-[a-f0-9]{8})?)\\/catalogue\\.db\\.gz\\.part-(\\d{2})$/;
+const SUPABASE_BACKUP_FOLDER_RE = /^\d{4}-\d{2}-\d{2}(?:T\d{6}-[a-f0-9]{8})?$/;
+const SUPABASE_PART_RE = /^db\/(\d{4}-\d{2}-\d{2}(?:T\d{6}-[a-f0-9]{8})?)\/catalogue\.db\.gz\.part-(\d{2})$/;
 
 function emit(obj) {
   console.log(`[predeploy-backup] ${JSON.stringify(obj)}`);
@@ -352,7 +352,7 @@ function supabaseBackupConfig(env) {
   }
   if (
     parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.port ||
-    !/^[a-z0-9][a-z0-9-]*\\.supabase\\.co$/i.test(parsed.hostname) ||
+    !/^[a-z0-9][a-z0-9-]*\.supabase\.co$/i.test(parsed.hostname) ||
     (parsed.pathname !== '' && parsed.pathname !== '/') || parsed.search || parsed.hash
   ) return null;
 
@@ -368,7 +368,7 @@ function supabaseBackupConfig(env) {
 
 function supabaseHeaders(key) {
   const value = key.trim();
-  const isJwt = /^eyJ[A-Za-z0-9_-]*\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$/.test(value);
+  const isJwt = /^eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(value);
   return isJwt ? { apikey: value, Authorization: `Bearer ${value}` } : { apikey: value };
 }
 
@@ -407,7 +407,7 @@ async function inspectSupabaseBackups(Database) {
     }
     const entries = await listing.json();
     const folders = [...new Set((Array.isArray(entries) ? entries : [])
-      .map((entry) => String(entry?.name || '').replace(/\\/$/, ''))
+      .map((entry) => String(entry?.name || '').replace(/\/$/, ''))
       .filter((name) => SUPABASE_BACKUP_FOLDER_RE.test(name)))]
       .sort()
       .reverse();
