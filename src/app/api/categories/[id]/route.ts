@@ -44,7 +44,13 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   // P3 (owner ruling 2026-09-22): unknown id is a named 404 BEFORE any write.
   // UNIT AG: image_source rides the select — the keep-if-absent branch below
   // reads the stored provenance.
-  const existing = db.prepare('SELECT id, slug, image_source, banner_image, banner_image_mobile, banner_focus FROM categories WHERE id = ?').get(id) as any;
+  // `name`, `parent_id` and `sort_order` ride the select because the write below
+  // has to know whether THIS save moved one of them — that is the moment the row
+  // becomes the owner's (owner ruling 2026-11-29) and the boot-time taxonomy
+  // pass must stop treating the plan's label and order as authoritative.
+  const existing = db.prepare(
+    'SELECT id, name, slug, parent_id, sort_order, owner_edited, image_source, banner_image, banner_image_mobile, banner_focus FROM categories WHERE id = ?',
+  ).get(id) as any;
   if (!existing) return NextResponse.json({ error: 'Category not found' }, { status: 404 });
 
   // P3: wrong-shape input is a CLIENT error. slug is written into a NOT NULL
@@ -89,10 +95,22 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     // editor (which knows nothing about banners) must not blank them.
     const keep = (key: string) => (data[key] !== undefined ? (data[key] || null) : ((existing as any)[key] ?? null));
 
+    // The owner's rename/reorder/re-parent is FINAL (2026-11-29). Sticky: once
+    // set it is never cleared by a later save, so a plain copy edit cannot hand
+    // the row back to the taxonomy pass. Kept value-guarded — a save that
+    // touches none of these fields leaves the flag as it was.
+    const identityMoved =
+      data.name.trim() !== existing.name ||
+      String(data.slug).trim() !== existing.slug ||
+      (data.parent_id || null) !== (existing.parent_id ?? null) ||
+      Number(data.sort_order ?? 0) !== Number(existing.sort_order ?? 0);
+    const ownerEdited = identityMoved || Number(existing.owner_edited) === 1 ? 1 : 0;
+
     db.prepare(`
       UPDATE categories SET name = ?, slug = ?, description = ?, image = ?,
         parent_id = ?, sort_order = ?, is_featured = ?, seo_title = ?, seo_description = ?,
         image_source = ?, banner_image = ?, banner_image_mobile = ?, banner_focus = ?,
+        owner_edited = ?,
         updated_at = datetime('now')
       WHERE id = ?
     `).run(data.name.trim(), data.slug, data.description || '', data.image || '',
@@ -104,6 +122,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       // silently clear provenance (the products PUT semantics, copied).
       data.image_source !== undefined ? normalizeImageSource(data.image_source) : ((existing as any).image_source ?? ''),
       keep('banner_image'), keep('banner_image_mobile'), keep('banner_focus'),
+      ownerEdited,
       id);
 
     // 2026-11-26: the autocomplete snapshot must not outlive a catalogue write.

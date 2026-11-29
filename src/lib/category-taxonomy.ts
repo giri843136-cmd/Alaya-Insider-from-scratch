@@ -118,6 +118,15 @@ export function applyCategoryTaxonomy(db: any): void {
   // Self-sufficient provenance column (the boot chain's schema migration
   // normally provides it; same try/catch ALTER pattern as every boot migration).
   try { db.exec(`ALTER TABLE categories ADD COLUMN image_source TEXT DEFAULT ''`); } catch {}
+  // OWNER OWNERSHIP (owner ruling 2026-11-29: "it should not change untill i
+  // make any any changes in only admin pannel"). `owner_edited` is set by the
+  // categories PUT route the moment the owner renames, re-slugs, re-parents or
+  // re-orders a node. From then on this pass treats the row as HIS: it adopts
+  // it (children still resolve) but never renames, re-homes or re-orders it.
+  // Without this, the master-plan label and sort below reverted a panel rename
+  // on the very next restart — the same class of bug as the product/category
+  // copy overrides fixed on 2026-11-26.
+  try { db.exec(`ALTER TABLE categories ADD COLUMN owner_edited INTEGER NOT NULL DEFAULT 0`); } catch {}
 
   const rowStmt = db.prepare('SELECT * FROM categories WHERE slug = ?');
   const insNode = db.prepare(
@@ -161,6 +170,14 @@ export function applyCategoryTaxonomy(db: any): void {
         created++;
       } else {
         planIdBySlug.set(n.slug, existing.id);
+        // The owner's row wins (see the `owner_edited` note above): the plan's
+        // label, placement and order are DEFAULTS applied at adoption, never a
+        // boot-time override of a row the panel has since changed.
+        const owned = Number(existing.owner_edited) === 1;
+        if (owned) {
+          adopted++;
+          continue;
+        }
         if (existing.name !== n.name) { setName.run(n.name, existing.id, n.name); relabelled++; }
         if (existing.parent_id !== parentId) { setParent.run(parentId, existing.id, parentId); rehomed++; }
         if (existing.sort_order !== n.sort) setSort.run(n.sort, existing.id, n.sort);
@@ -178,11 +195,14 @@ export function applyCategoryTaxonomy(db: any): void {
   // One parent-pointer edit per subtree ROOT; chains under non-plan parents
   // ride along untouched (zero leaf re-parenting). Nothing is deleted.
   const planIds = new Set(planIdBySlug.values());
-  const allRows = db.prepare('SELECT id, slug, parent_id FROM categories').all() as any[];
+  const allRows = db.prepare('SELECT id, slug, parent_id, owner_edited FROM categories').all() as any[];
   const moved: string[] = [];
   for (const r of allRows) {
     if (r.slug === PARKED_ANCHOR) continue;
     if (planIdBySlug.has(r.slug)) continue;
+    // A row the owner placed himself is exactly where he put it. Parking it
+    // under the legacy anchor would be a boot-time re-parent of an admin edit.
+    if (Number(r.owner_edited) === 1) continue;
     if (r.parent_id === null || planIds.has(r.parent_id)) {
       if (r.parent_id !== anchor.id) {
         setParent.run(anchor.id, r.id, anchor.id);

@@ -660,6 +660,36 @@ push-driven):
 Deploys are push-driven (hPanel auto-deploys `main`); keep the row committed
 by hand before the next push.
 
+## What survives a restart, a redeploy and a re-seed
+
+Owner ruling (2026-11-29): *"it should not change until I make any changes in the
+only admin panel."* Pinned by `src/lib/__tests__/owner-edits-survive-boot.guard.test.ts`,
+which boots the real `ensureDbReady()` twice against one database with panel
+edits written in between and compares every row field for field.
+
+**Guaranteed — no boot ever overwrites these:**
+
+| Surface | Why |
+|---|---|
+| Products (name, price, SEO copy, images, status, links) | the shipped catalogue loads only into an EMPTY table, and only on a first install |
+| Category name, order, parent | `owner_edited` — set by the categories PUT the moment a save moves name/slug/parent/order; the taxonomy pass then treats the row as the owner's |
+| Category descriptions / SEO copy | filled only while the column is empty |
+| Site settings, pages, homepage sections, hero slides, menus | `INSERT OR IGNORE` on the natural key — an existing row is never updated |
+| Articles, brands, collections | seeded only into an empty table |
+| Deleted products | `purged_products` + `product_deletions` tombstones outrank the shipped seed |
+
+**Deliberately NOT guaranteed (know these):**
+
+- Emptying an ENTIRE table re-fills it at the next boot: delete all homepage
+  sections (or all site settings) and the defaults return. Deleting *some* is
+  permanent. The exception exists so a brand-new install cannot boot blank.
+- An existing database whose products table is empty is **never** re-imported
+  (`existing-database`), so "I emptied the catalogue on purpose" stays empty.
+  `SEED_CATALOGUE=1` re-runs the loader, which still only INSERT-OR-IGNOREs.
+- A fabricated build (new deploy) does not carry panel changes that live only in
+  the database — that is what the catalogue snapshot is for.
+
+
 ## Is my merge actually serving? (`deploy-status`)
 
 `/api/version`'s `stale` field compares the RUNNING process with the build **on
