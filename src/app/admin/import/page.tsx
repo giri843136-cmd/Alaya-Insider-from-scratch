@@ -24,6 +24,11 @@ interface PreviewResult {
   unknownColumns: string[];
   notice?: string;
   safeChunk?: number | null;
+  /** Grouped refusals: one line per CAUSE instead of one paragraph per row. */
+  blockers?: { count: number; title: string; fix: string; scope: 'file' | 'rows' }[];
+  /** Column-level notes about the file (resolved once, not per row). */
+  fileWarnings?: string[];
+  workbook?: { sheetName: string; rows: number; columns: number };
 }
 
 interface BatchChunk {
@@ -44,6 +49,11 @@ interface ApplyResult {
   defaultCategory?: string;
   unknownColumns: string[];
   rows: RowResult[];
+  /** Grouped refusals: one line per CAUSE instead of one paragraph per row. */
+  blockers?: { count: number; title: string; fix: string; scope: 'file' | 'rows' }[];
+  /** Column-level notes about the file (resolved once, not per row). */
+  fileWarnings?: string[];
+  workbook?: { sheetName: string; rows: number; columns: number };
   notice?: string;
   batch?: boolean;
   chunks?: BatchChunk[];
@@ -509,6 +519,38 @@ export default function AdminImport() {
             </p>
           )}
           {preview.notice && <p className="text-xs text-amber-700">{preview.notice}</p>}
+          {preview.workbook && (
+            <p className="text-xs text-emerald-700">
+              Read sheet “{preview.workbook.sheetName}” — {preview.workbook.rows} rows × {preview.workbook.columns} columns.
+            </p>
+          )}
+          {preview.fileWarnings?.map((w) => (
+            <p key={w} className="text-xs text-amber-700 border-l-2 border-amber-300 pl-2">{w}</p>
+          ))}
+          {/* WHY IT IS BLOCKED, GROUPED. The owner's 51-row file failed on five
+              rules at once; the previous 51-paragraph list made the fix — "change
+              these three things" — impossible to see. */}
+          {(preview.blockers || []).length > 0 && (
+            <div className="border border-red-200 bg-red-50/60 rounded-md p-3 space-y-2">
+              <div className="flex items-baseline justify-between gap-2">
+                <h3 className="text-xs font-semibold text-red-800">
+                  Why rows were refused — {(preview.blockers || []).reduce((n, b) => n + b.count, 0)} of {preview.counts.total}
+                </h3>
+                <span className="text-[11px] text-red-600/80">grouped by cause; fix one line, clear every row under it</span>
+              </div>
+              <ul className="space-y-2">
+                {(preview.blockers || []).map((b) => (
+                  <li key={b.title} className="text-xs text-red-800">
+                    <span className="inline-flex items-baseline gap-2">
+                      <span className="font-semibold tabular-nums">{b.count}{b.scope === 'file' ? ' (all rows)' : ''}</span>
+                      <span className="font-medium">{b.title}</span>
+                    </span>
+                    <span className="block text-red-700/90 mt-0.5 pl-1">{b.fix}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             {BUCKETS.map(({ key, label, tone }) => (
               <div key={key} className="border border-gray-100 rounded-md p-2">
