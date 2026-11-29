@@ -46,6 +46,16 @@ describe('normalizeNumericText', () => {
     expect(normalizeNumericText('INR 1,299.00')).toEqual({ kind: 'value', value: '1299.00' });
   });
 
+  it('finds the number behind the owner\'s label', () => {
+    // The exact cell from the 2026-11-29 report that was refused as 18 characters:
+    expect(normalizeNumericText('Rated 4.5 out of 5')).toEqual({ kind: 'value', value: '4.5' });
+    expect(normalizeNumericText('Cost: $1,299.00 (approx.)')).toEqual({ kind: 'value', value: '1299.00' });
+    expect(normalizeNumericText('Size 10, $49.99')).toEqual({ kind: 'value', value: '49.99' });
+    expect(normalizeNumericText('Price 1,299.00 USD')).toEqual({ kind: 'value', value: '1299.00' });
+    // A SKU-like token is not a number: B0ABC123 must not read as 0.
+    expect(normalizeNumericText('B0ABC123')).toEqual({ kind: 'value', value: 'B0ABC123' });
+  });
+
   it('two currency marks is a range, even without a dash', () => {
     expect(normalizeNumericText('$18.99 / $24.99').kind).toBe('range');
     expect(normalizeNumericText('$18.99 or $24.99').kind).toBe('range');

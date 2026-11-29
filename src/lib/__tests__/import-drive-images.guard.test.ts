@@ -47,6 +47,41 @@ afterAll(() => {
   fs.rmSync(mediaDir, { recursive: true, force: true });
 });
 
+describe('the parser resolves an image at the moment it judges it', () => {
+  // THE GUARANTEE THAT MATTERS: it must be impossible for a row to be refused
+  // for an external image link whose file is already on this site. The parser is
+  // given the resolver, so the decision is made on the exact text it validates —
+  // no earlier rewriting step can silently disagree with it (that is exactly how
+  // 51 rows were refused twice with the images already stored).
+  it('a Drive link with a stored file is accepted, and the row keeps the local path', async () => {
+    const { parseImportCsv } = await import('@/lib/product-import');
+    const url = `https://drive.google.com/uc?export=view&amp;id=${IDS[0]}`;
+    const csv = `name,category,brand,asin,primary_image,gallery_images\nGuard Lamp,Shape Home,Shape Brand,B07K2SWBB6,${url},"${url}, ${url}"\n`;
+
+    const refused = parseImportCsv(csv);
+    expect(refused.rows[0].errors.join(' ')).toMatch(/external absolute URL/);
+
+    const stored = new Map([[IDS[0], `/api/uploads/drive-${IDS[0]}.jpg`]]);
+    const accepted = parseImportCsv(csv, {
+      resolveImageUrl: (u: string) => {
+        const m = /id=([\w-]+)/.exec(u.replace(/&amp;/g, '&'));
+        return (m && stored.get(m[1])) || null;
+      },
+    });
+    expect(accepted.rows[0].errors).toEqual([]);
+    expect(accepted.rows[0].primary_image).toBe(`/api/uploads/drive-${IDS[0]}.jpg`);
+    // The row stores each image once (a repeated link is not a repeated image).
+    expect(accepted.rows[0].gallery_images).toEqual([`/api/uploads/drive-${IDS[0]}.jpg`]);
+  });
+
+  it('an unresolved link is still refused, with its URL — the rule is intact', async () => {
+    const { parseImportCsv } = await import('@/lib/product-import');
+    const csv = `name,category,brand,asin,primary_image\nGuard Lamp,Shape Home,Shape Brand,B07K2SWBB6,https://example.com/a.jpg\n`;
+    const r = parseImportCsv(csv, { resolveImageUrl: () => null });
+    expect(r.rows[0].errors.join(' ')).toMatch(/https:\/\/example\.com\/a\.jpg/);
+  });
+});
+
 describe('POST /api/products/import — Drive images are copied into the media library', () => {
   let route: any;
 
