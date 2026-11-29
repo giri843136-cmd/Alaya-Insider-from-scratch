@@ -1,4 +1,15 @@
-# Import mapping guide — the AS-1 master plan (updated 2026-11-19)
+# Import mapping guide — the AS-1 master plan (updated 2026-11-29)
+
+## What you can upload
+
+A **.csv** file, or an **Excel workbook (.xlsx)** — the importer reads the
+workbook's **first sheet** directly, no conversion needed. Cell values are read
+exactly as Excel shows them: a formula contributes its last computed value, an
+error cell (`#N/A`, `#REF!`) contributes nothing, and a blank cell stays blank
+(never a default). The first row of the sheet is the header row, exactly as it
+would be in the CSV. Legacy `.xls` (Excel 97-2003) is not readable — Save As
+`.xlsx` or `.csv`.
+
 
 Every CSV row's `category` cell must name an EXISTING category. Unknown
 categories are REFUSED at import (never auto-created) — the P4 owner ruling.

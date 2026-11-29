@@ -5,7 +5,8 @@ import { getAuthUser } from '@/lib/auth';
 import { parseImportCsv, columnReport, applyColumnMapping } from '@/lib/product-import';
 import { buildIdentityMaps, applyRowLoop, summarizePreview, estimateImportMiB, safeChunkSize, findCategoryId, type RowOutcome } from '@/lib/import-apply';
 import { resolveImportBudget } from '@/lib/import-budget';
-import { shapeRefusal } from '@/lib/import-file-shape';
+import { detectFileFormat, shapeRefusal } from '@/lib/import-file-shape';
+import { xlsxToCsv, XlsxError } from '@/lib/xlsx-to-csv';
 import { invalidateSearchIndex } from '@/lib/search-index';
 import { invalidateContent } from '@/lib/revalidate';
 
@@ -47,6 +48,7 @@ export async function POST(req: NextRequest) {
     // as text — UTF-8, BOM stripped inside the parser.
     const contentType = req.headers.get('content-type') || '';
     let csv = '';
+    let workbook: { sheetName: string; rows: number; columns: number } | null = null;
     if (contentType.includes('multipart/form-data')) {
       const form = await req.formData();
       const f = form.get('file');
@@ -58,23 +60,47 @@ export async function POST(req: NextRequest) {
       // made the column check blame the operator's headers for a file that has
       // no columns at all. The extension is not evidence; these four bytes are.
       const bytes = new Uint8Array(await f.arrayBuffer());
-      const refusal = shapeRefusal(bytes);
-      if (refusal) {
-        return NextResponse.json(
-          {
-            // The fix travels INSIDE `error` as well: several surfaces (the
-            // toast, the copy button, an API client) render only that field,
-            // and "this is an Excel workbook" without "save it as CSV" is a
-            // dead end. `howTo` is kept separate for the panel's hint line.
-            error: `${refusal.error}\n\n${refusal.howTo}`,
-            code: refusal.code,
-            howTo: refusal.howTo,
-            detected: 'not text',
-          },
-          { status: 422 },
-        );
+
+      // AN EXCEL WORKBOOK IS A FIRST-CLASS UPLOAD (owner report, 2026-11-29).
+      // The owner imports from Excel; telling him to re-save as CSV costs him a
+      // step every time and cost him a day when he saved it wrong. An .xlsx is
+      // read here, into exactly the CSV text the rest of this route understands,
+      // so preview/apply/ceilings all behave identically.
+      if (detectFileFormat(bytes) === 'xlsx') {
+        try {
+          const book = xlsxToCsv(bytes);
+          csv = book.csv;
+          workbook = { sheetName: book.sheetName, rows: book.rows, columns: book.columns };
+        } catch (e) {
+          const err = e as XlsxError;
+          const code = err?.code || 'XLSX_CORRUPT';
+          const known = code.startsWith('XLSX_');
+          return NextResponse.json(
+            {
+              error: known
+                ? `${err.message} Nothing was parsed or written.`
+                : 'That workbook could not be read. Nothing was parsed or written.',
+              code: known ? code : 'XLSX_CORRUPT',
+              howTo:
+                code === 'XLSX_TOO_LARGE'
+                  ? 'Split the sheet, or export it as CSV UTF-8 and upload that file.'
+                  : 'In Excel: File → Save As → "CSV UTF-8 (Comma delimited) (.csv)", then upload that file.',
+            },
+            { status: 422 },
+          );
+        }
+      } else {
+        const refusal = shapeRefusal(bytes);
+        if (refusal) {
+          // `error` describes; `howTo` instructs. They are kept apart so the
+          // panel can render the instruction once, as its hint line.
+          return NextResponse.json(
+            { error: refusal.error, code: refusal.code, howTo: refusal.howTo, detected: 'not text' },
+            { status: 422 },
+          );
+        }
+        csv = new TextDecoder('utf-8').decode(bytes);
       }
-      csv = new TextDecoder('utf-8').decode(bytes);
     } else {
       const body = await req.json();
       csv = typeof body?.csv === 'string' ? body.csv : '';
@@ -395,6 +421,7 @@ export async function POST(req: NextRequest) {
         created: totalImported - chunks.reduce((n, c) => n + c.updated, 0),
         failed: chunks.reduce((n, c) => n + c.failed, 0),
         unknownColumns: parsed.unknownColumns,
+        ...(workbook ? { workbook } : {}),
       }, { status: 200 });
     }
 
@@ -420,6 +447,7 @@ export async function POST(req: NextRequest) {
       failed: results.length - imported,
       ...(nameMapping ? { columnMapping: nameMapping } : {}),
       ...(defaultCategory ? { defaultCategory } : {}),
+      ...(workbook ? { workbook } : {}),
       unknownColumns: parsed.unknownColumns,
       rows: results,
       ...(parsed.rows.length > OVERFLOW_WARN

@@ -148,7 +148,7 @@ export default function AdminImport() {
   };
 
   const handlePreview = async () => {
-    if (!file) { showToastError('Choose a .csv file first'); return; }
+    if (!file) { showToastError('Choose a .csv or .xlsx file first'); return; }
     if (file.size > BYTE_CEILING) {
       showToastError(`That file is ${(file.size / 1024 / 1024).toFixed(1)} MB — the per-submission limit is 2 MB. Split it and upload the parts in order.`);
       return;
@@ -168,20 +168,21 @@ export default function AdminImport() {
       setPreview(null);
       setPreviewFileStamp(null);
       const msg = e instanceof AdminWriteError ? e.error : (e?.message || 'Preview failed');
+      const remedy = e instanceof AdminWriteError ? (e.data?.howTo as string | undefined) : undefined;
       setLastFailure(
         describeImportFailure(e instanceof AdminWriteError ? e.status : 0, msg, {
           code: e instanceof AdminWriteError ? e.data?.code : undefined,
-          howTo: e instanceof AdminWriteError ? e.data?.howTo : undefined,
+          howTo: remedy,
         }),
       );
-      showToastError(msg);
+      showToastError(remedy ? `${msg}\n\n${remedy}` : msg);
     } finally {
       setBusy(false);
     }
   };
 
   const handleImport = async () => {
-    if (!file) { showToastError('Choose a .csv file first'); return; }
+    if (!file) { showToastError('Choose a .csv or .xlsx file first'); return; }
     if (!window.confirm('Apply this import now? Run the Preview first if you have not — it writes nothing and shows every refusal.')) return;
     setBusy(true);
     try {
@@ -196,13 +197,14 @@ export default function AdminImport() {
       else showToast(`Imported ${data.imported} product${data.imported === 1 ? '' : 's'}${data.failed ? `, ${data.failed} failed` : ''}`);
     } catch (e: any) {
       const msg = e instanceof AdminWriteError ? e.error : (e?.message || 'Import failed');
+      const remedy = e instanceof AdminWriteError ? (e.data?.howTo as string | undefined) : undefined;
       setLastFailure(
         describeImportFailure(e instanceof AdminWriteError ? e.status : 0, msg, {
           code: e instanceof AdminWriteError ? e.data?.code : undefined,
-          howTo: e instanceof AdminWriteError ? e.data?.howTo : undefined,
+          howTo: remedy,
         }),
       );
-      showToastError(msg);
+      showToastError(remedy ? `${msg}\n\n${remedy}` : msg);
     } finally {
       setBusy(false);
     }
@@ -388,13 +390,21 @@ export default function AdminImport() {
 
       <div className="bg-white border border-gray-100 rounded-lg p-6 space-y-4">
         <div>
-          <label className="text-sm font-medium text-gray-700 mb-1 block">CSV file</label>
+          <label className="text-sm font-medium text-gray-700 mb-1 block">CSV or Excel workbook</label>
           <input
             type="file"
-            accept=".csv,text/csv"
+            accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             onChange={e => { setFile(e.target.files?.[0] ?? null); setPreview(null); setPreviewFileStamp(null); setResult(null); }}
             className="text-sm"
           />
+          <p className="mt-1 text-xs text-gray-500">
+            .csv or .xlsx — an Excel workbook is read directly (its first sheet). No conversion needed.
+          </p>
+          {file && /\.xlsx$/i.test(file.name) && (
+            <p className="mt-1 text-xs text-emerald-700">
+              “{file.name}” is an Excel workbook — Preview reads its first sheet.
+            </p>
+          )}
         </div>
 
         {/* UNIT E controls: explicit, visible remedies for the Octoparse shape. */}
