@@ -4,7 +4,7 @@
 owner. There is no API key, no service account and no credential in this repository,
 and none should be added: a search-engine property is an ownership claim, not a secret.
 
-**Status when written (2026-11-28):** not yet done. Nothing below has been performed;
+**Status when refreshed (2026-11-29):** not yet done. Nothing below has been performed;
 this file is the procedure, not a record of it. When each step is completed, tick it and
 put the date next to it — the value of this document is the "done" column being true.
 
@@ -17,7 +17,7 @@ Verified in the repo, not assumed:
 | Fact | Evidence |
 |---|---|
 | `robots.txt` allows crawling and points at the sitemap | `src/app/robots.txt/route.ts` |
-| `/sitemap.xml` returns **200** with the live URL set (56 entries at last count: catalogue, brands, categories, articles; products/brands/compare gated to live rows) | `src/app/sitemap.ts` + admin-sitemap guards |
+| `/sitemap.xml` is the stable entrypoint (56 entries at last recorded small-catalogue count: catalogue, brands, categories, articles; products/brands/compare gated to live rows). It emits a URLset below the shard threshold or a sitemap index above it. | `src/app/sitemap.xml/route.ts`, `src/app/sitemap/[id]/route.ts`, `src/lib/sitemap-entries.ts`, sitemap guards |
 | Every indexable public page self-canonicalizes, query strings never | `src/lib/seo.ts` (`canonicalMeta`), 18/18 public pages, `canonical-meta.guard` |
 | Every public page emits Open Graph (title/description/url/type, image only when the row has one) | `ogMeta` + `og-meta.guard` |
 | Thin categories are `noindex` per the archive guard | thin-content guard |
@@ -52,10 +52,11 @@ Two things the site **cannot** tell you, and this runbook exists to resolve:
    from `/sitemap.xml`. If it says *Couldn't fetch*, open `https://alayainsider.com/sitemap.xml`
    in a browser first: it must return XML, not a redirect or an HTML error page.
 
-> **Scale note (TASK 10 boundary).** Point Search Console at the **single file** today.
-> If the catalogue ever crosses ~40,000 published products, the sitemap must be sharded
-> first (`docs`/`TASK-QUEUE.md`, TASK 10); at that point submit the **index**
-> (`/sitemap.xml` emitting `<sitemapindex>`), never a hand-maintained list of shards.
+> **Scale note (TASK 10 is already implemented).** Submit `sitemap.xml` once and keep
+> that same stable entrypoint in Search Console. Below the configured 45,000-URL shard
+> threshold, `/sitemap.xml` returns a URLset. Above it, the route returns a sitemap index
+> and `/sitemap/<n>.xml` serves generated child shards of up to 45,000 URLs. The switch is
+> automatic; no owner-maintained shard list or manual migration is required.
 
 ### 1.3 Inspect the pages you care about first
 Use **URL Inspection** (top search bar) on each, and read *what Google says*, not what

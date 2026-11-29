@@ -49,10 +49,13 @@ DONE:
         (535afa2).
 
 CURRENT IMPLEMENTATION STATUS (reconciled 2026-11-29)
-Repository tip reviewed: `0633ea2` (PR #207; documentation-only).
-Last recorded production canary: `dcf727f` (`/api/version`: full SHA matched disk SHA,
-`stale:false`, `warnings:[]`). The newer documentation-only tip is NOT claimed
-as live until Hostinger's deployed identity confirms it.
+Repository tip reviewed: `5af5b36` (PR #215; documentation-only deploy-log update; latest runtime canary remains `65164f5`).
+Latest recorded Hostinger production canary: `65164f5` (build completed 07:30:04Z;
+serving process started 07:31:38Z on 2026-11-29). The additive `categories.owner_edited`
+migration left row counts unchanged (categories 452, products 1, homepage_sections 10,
+site_settings 40, pages 4, articles 3) and `content.latestWrite` unchanged at
+`2026-11-27T19:01:14Z`. This is deployment/non-destructive-migration evidence, not a
+separate-copy backup restore proof.
 
 COMPLETED / GUARD-VERIFIED:
 [x] TASK 6  — internal-link liveness (43 literal links, 0 dead; internal-links.guard)
@@ -75,6 +78,8 @@ COMPLETED / GUARD-VERIFIED:
 [x] TASK 24 — honest revenue/click report (earnings remain unavailable without a commission feed)
 [x] TASK 25 — Hostinger deployment documentation and platform-truth runbook
 [x] TASK 26 — public category API projection excludes internal ids
+[x] PR #209 — proxy-aware CSRF Origin validation fixes Hostinger 2FA setup; 13/13 proxy guard tests and live canary `6643a851`.
+[x] PR #214 — category admin edits (name, slug, parent and order) survive database boot; additive `owner_edited` flag, 7/7 boot-contract tests; live canary `65164f5`.
 [x] TASK 27 — affiliate disclosure contrast and CTA adjacency
 [x] TASK 28 / 28b / 28d — cancelled VPS deployment path; retained only as a guarded historical record
 [~] TASK 23 — GSC/Bing runbook shipped; owner must verify properties, submit sitemap and
