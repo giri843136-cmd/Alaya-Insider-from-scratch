@@ -168,7 +168,12 @@ export default function AdminImport() {
       setPreview(null);
       setPreviewFileStamp(null);
       const msg = e instanceof AdminWriteError ? e.error : (e?.message || 'Preview failed');
-      setLastFailure(describeImportFailure(e instanceof AdminWriteError ? e.status : 0, msg));
+      setLastFailure(
+        describeImportFailure(e instanceof AdminWriteError ? e.status : 0, msg, {
+          code: e instanceof AdminWriteError ? e.data?.code : undefined,
+          howTo: e instanceof AdminWriteError ? e.data?.howTo : undefined,
+        }),
+      );
       showToastError(msg);
     } finally {
       setBusy(false);
@@ -191,7 +196,12 @@ export default function AdminImport() {
       else showToast(`Imported ${data.imported} product${data.imported === 1 ? '' : 's'}${data.failed ? `, ${data.failed} failed` : ''}`);
     } catch (e: any) {
       const msg = e instanceof AdminWriteError ? e.error : (e?.message || 'Import failed');
-      setLastFailure(describeImportFailure(e instanceof AdminWriteError ? e.status : 0, msg));
+      setLastFailure(
+        describeImportFailure(e instanceof AdminWriteError ? e.status : 0, msg, {
+          code: e instanceof AdminWriteError ? e.data?.code : undefined,
+          howTo: e instanceof AdminWriteError ? e.data?.howTo : undefined,
+        }),
+      );
       showToastError(msg);
     } finally {
       setBusy(false);
@@ -224,7 +234,12 @@ export default function AdminImport() {
       await refreshHostImport();
     } catch (e: any) {
       const msg = e instanceof AdminWriteError ? e.error : (e?.message || 'Could not record the budget');
-      setLastFailure(describeImportFailure(e instanceof AdminWriteError ? e.status : 0, msg));
+      setLastFailure(
+        describeImportFailure(e instanceof AdminWriteError ? e.status : 0, msg, {
+          code: e instanceof AdminWriteError ? e.data?.code : undefined,
+          howTo: e instanceof AdminWriteError ? e.data?.howTo : undefined,
+        }),
+      );
       showToastError(msg);
     } finally {
       setBudgetBusy(false);

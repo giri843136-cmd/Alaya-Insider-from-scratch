@@ -34,7 +34,21 @@ const COLUMNS_HINT =
   'Compare the header row against Admin → Import → “Download sample”. Required columns are name, category and ' +
   'brand; a file whose headers carry a prefix (e.g. “identity.product_name”) has no “name” column at all.';
 
-export function describeImportFailure(status: number, message: string): ImportFailure {
+/** The codes src/lib/import-file-shape.ts returns when the upload is not text. */
+const FILE_SHAPE_CODES = new Set([
+  'EXCEL_NOT_CSV',
+  'EXCEL_97_NOT_CSV',
+  'ZIP_NOT_CSV',
+  'PDF_NOT_CSV',
+  'GZIP_NOT_CSV',
+  'BINARY_NOT_CSV',
+]);
+
+export function describeImportFailure(
+  status: number,
+  message: string,
+  shape?: { code?: string | null; howTo?: string | null },
+): ImportFailure {
   const detail = (message || '').trim() || `The server returned HTTP ${status} with no message.`;
 
   if (status === 401 || status === 403) {
@@ -56,6 +70,17 @@ export function describeImportFailure(status: number, message: string): ImportFa
     };
   }
   if (status === 422) {
+    // A 422 is not always about columns (owner report, 2026-11-29). An Excel
+    // workbook named .csv was refused here and the headline said "column
+    // shape", which sent him looking for a fault in headers that were fine.
+    // The server names the container it found; the headline follows that.
+    if (shape?.code && FILE_SHAPE_CODES.has(shape.code)) {
+      return {
+        title: 'That file is not a CSV — nothing was read (HTTP 422).',
+        detail,
+        hint: shape.howTo || 'Save the spreadsheet as “CSV UTF-8 (Comma delimited)” and upload that file.',
+      };
+    }
     return { title: 'The file was refused on its column shape (HTTP 422) — no rows were parsed.', detail, hint: COLUMNS_HINT };
   }
   if (status === 400) {
