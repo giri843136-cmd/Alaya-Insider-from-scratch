@@ -39,14 +39,31 @@ import { invalidateContent } from '@/lib/revalidate';
  * is a named refusal, never a silent re-suffix.
  */
 
+
+/**
+ * The image refusal keeps its rule; its REMEDY changes once copying is on. With
+ * intake enabled a Drive link that still appears here is one that could not be
+ * downloaded — the reason is printed above — not a chore to do by hand.
+ */
+const IMAGE_FIX_WITH_COPY =
+  'Google Drive links are copied into your media library automatically on every run. A link still listed here could not be downloaded — the reason for each is above. Re-share the file as “Anyone with the link”, or upload it in Admin → Media and paste the /… path.';
+
+function withImageFix(blockers: ReturnType<typeof summarizeImportBlockers>, copying: boolean) {
+  if (!copying) return blockers;
+  return blockers.map((b) => (/outside the site/i.test(b.title) ? { ...b, fix: IMAGE_FIX_WITH_COPY } : b));
+}
+
 /** Small payload: counts plus the first few failures with their reasons. */
 function imageIntakeSummary(report: ImageIntakeReport | null) {
   if (!report) return undefined;
   return {
+    found: report.found,
     stored: report.stored,
     reused: report.reused,
     failed: report.failed,
     deferred: report.deferred,
+    unregistered: report.unregistered,
+    ...(report.unregisteredReason ? { unregisteredReason: report.unregisteredReason } : {}),
     failures: report.outcomes
       .filter((o) => o.status === 'failed')
       .slice(0, 10)
@@ -225,7 +242,11 @@ export async function POST(req: NextRequest) {
     // twice. `?fetchImages=0` turns this off.
     let imageIntake: ImageIntakeReport | null = null;
     if (url.searchParams.get('fetchImages') !== '0' && findDriveImageUrls(csv).length) {
-      imageIntake = await intakeImages(csv, { uploadedBy: user.id, maxImages: 30 });
+      const cap = Number(url.searchParams.get('imageCap'));
+      imageIntake = await intakeImages(csv, {
+        uploadedBy: user.id,
+        maxImages: Number.isFinite(cap) && cap > 0 ? Math.min(cap, 200) : undefined,
+      });
       csv = imageIntake.csv;
     }
 
@@ -351,7 +372,7 @@ export async function POST(req: NextRequest) {
           rows: report.rows,
           // Grouped by CAUSE: "51 rows: image links point outside the site" is
           // actionable; the same sentence repeated 51 times is not.
-          blockers: summarizeImportBlockers(report.rows as any),
+          blockers: withImageFix(summarizeImportBlockers(report.rows as any), imageIntake !== null),
           ...(imageIntakeSummary(imageIntake) ? { images: imageIntakeSummary(imageIntake) } : {}),
           ...(parsed.fileWarnings?.length ? { fileWarnings: parsed.fileWarnings } : {}),
           safeChunk,
@@ -487,7 +508,9 @@ export async function POST(req: NextRequest) {
       ...(defaultCategory ? { defaultCategory } : {}),
       ...(workbook ? { workbook } : {}),
       ...(parsed.fileWarnings?.length ? { fileWarnings: parsed.fileWarnings } : {}),
-      ...(summarizeImportBlockers(results as any).length ? { blockers: summarizeImportBlockers(results as any) } : {}),
+      ...(summarizeImportBlockers(results as any).length
+        ? { blockers: withImageFix(summarizeImportBlockers(results as any), imageIntake !== null) }
+        : {}),
       ...(imageIntakeSummary(imageIntake) ? { images: imageIntakeSummary(imageIntake) } : {}),
       unknownColumns: parsed.unknownColumns,
       rows: results,

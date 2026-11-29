@@ -284,9 +284,16 @@ describe('UNIT 2: length caps — oversized input is a named row error', () => {
     const { parseImportCsv } = await import('@/lib/product-import');
     const { rows } = parseImportCsv(`name,category,brand,india_asin,seo_title,status\nGuard Long1,Guard Beauty,Guard Brand,B0LONG0003,${longSeo},draft\nGuard ${long},Guard Beauty,Guard Brand,B0LONG0004,x,draft\n`);
     const seoRow = rows[0], nameRow = rows[1];
-    expect(seoRow.errors.join(' ')).toMatch(/seo_title/i);
+    // Contract change (owner decision 2026-11-29): an over-long EDITABLE field
+    // (seo_title) is left out and named, so the product still imports — its text
+    // is never cut. An over-long IDENTITY field (name) is still a refusal: a
+    // truncated or dropped name means the product is not that product.
+    expect(seoRow.errors.join(' ')).not.toMatch(/seo_title/i);
+    expect(seoRow.warnings.join(' ')).toMatch(/seo_title is 3000 characters/);
+    expect(seoRow.seo_title).toBe('');
     expect(nameRow.errors.join(' ')).toMatch(/name/i);
-    expect(r.body.imported).toBe(1); // the bad-asin-less first API row import above is independent
+    // Both API rows now import: the over-long seo_title is dropped, not fatal.
+    expect(r.body.imported).toBe(2);
   });
 });
 

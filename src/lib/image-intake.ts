@@ -48,17 +48,25 @@ export type ImageIntakeOutcome = {
   localPath?: string;
   status: 'stored' | 'reused' | 'failed' | 'skipped';
   reason?: string;
+  /** False when the file was saved but the media-library row could not be written. */
+  registered?: boolean;
 };
 
 export type ImageIntakeReport = {
   /** Rewritten CSV: source URLs replaced by local paths where they succeeded. */
   csv: string;
+  /** Image links the file actually contains (the denominator). */
+  found: number;
   outcomes: ImageIntakeOutcome[];
   stored: number;
   reused: number;
   failed: number;
   /** Links found but not attempted because the per-run cap was reached. */
   deferred: number;
+  /** Files saved on disk whose media-library row could not be written. */
+  unregistered: number;
+  /** The first such failure, short — so the cause is visible from the panel. */
+  unregisteredReason?: string;
 };
 
 /** Google Drive file id out of any of the link shapes Drive hands out. */
@@ -206,7 +214,7 @@ export function storeImageLocally(
   mime: string,
   driveId: string,
   opts: { uploadedBy?: string | null; originalName?: string } = {},
-): { localPath: string; reused: boolean } {
+): { localPath: string; reused: boolean; registered: boolean; error?: string } {
   const dir = ensureMediaStorage().dir;
   const filename = `drive-${driveId}${imageExtension(mime as any)}`;
   const filePath = path.join(dir, filename);
@@ -216,7 +224,7 @@ export function storeImageLocally(
   const existing = db.prepare('SELECT id FROM media WHERE filename = ?').get(filename) as { id?: string } | undefined;
 
   if (fs.existsSync(filePath) && existing?.id) {
-    return { localPath, reused: true };
+    return { localPath, reused: true, registered: true };
   }
 
   fs.mkdirSync(dir, { recursive: true });
@@ -237,12 +245,15 @@ export function storeImageLocally(
         localPath,
         opts.uploadedBy ?? null,
       );
-    } catch {
-      // A media row that already exists under this name is not a failure; the
-      // FILE is what the product points at.
+    } catch (error: any) {
+      // The FILE is what the product points at, and it is on the site — that is
+      // the rule that matters. A media-library row that could not be written is
+      // reported upward by name (a silent catch here once left the library empty
+      // while the panel said "stored"), never used to sink the row.
+      return { localPath, reused: false, registered: false, error: String(error?.message ?? error).slice(0, 160) };
     }
   }
-  return { localPath, reused: false };
+  return { localPath, reused: false, registered: true };
 }
 export function findDriveImageUrls(csv: string): string[] {
   const found = new Set<string>();
@@ -262,9 +273,12 @@ export type IntakeOptions = {
   fetchImpl?: FetchLike;
   uploadedBy?: string | null;
   timeoutMs?: number;
+  timeBudgetMs?: number;
 };
 
-const DEFAULT_MAX_DOWNLOADS = 30;
+const DEFAULT_MAX_DOWNLOADS = 120;
+/** Wall-clock ceiling for one request: the operator's host must answer it. */
+const DEFAULT_TIME_BUDGET_MS = 45000;
 
 /**
  * Replace fetchable image links in the CSV with site-local paths.
@@ -276,13 +290,14 @@ const DEFAULT_MAX_DOWNLOADS = 30;
 export async function intakeImages(csv: string, opts: IntakeOptions = {}): Promise<ImageIntakeReport> {
   const urls = findDriveImageUrls(csv);
   const maxImages = opts.maxImages ?? DEFAULT_MAX_DOWNLOADS;
-  const concurrency = Math.max(1, opts.concurrency ?? 4);
+  const concurrency = Math.max(1, opts.concurrency ?? 6);
 
   // What is ALREADY stored is never re-downloaded and never counts against the
   // per-run ceiling — otherwise a file larger than one run could never finish:
   // every run would spend its budget on the first N links again.
   const alreadyStored = existingDriveFiles();
   const outcomes: ImageIntakeOutcome[] = [];
+  const unregistered: string[] = [];
   const pending: string[] = [];
   let deferred = 0;
   let downloads = 0;
@@ -307,8 +322,16 @@ export async function intakeImages(csv: string, opts: IntakeOptions = {}): Promi
   }
 
   let cursor = 0;
+  const deadline = Date.now() + (opts.timeBudgetMs ?? DEFAULT_TIME_BUDGET_MS);
   const worker = async () => {
     while (cursor < pending.length) {
+      // Out of time: stop STARTING downloads and say how many are left, rather
+      // than being cut off mid-request with nothing to report.
+      if (Date.now() > deadline) {
+        deferred += pending.length - cursor + 1;
+        cursor = pending.length;
+        break;
+      }
       const sourceUrl = pending[cursor++];
       const id = driveImageId(sourceUrl)!;
       const fetched = await fetchRemoteImage(sourceUrl, { fetchImpl: opts.fetchImpl, timeoutMs: opts.timeoutMs });
@@ -318,7 +341,13 @@ export async function intakeImages(csv: string, opts: IntakeOptions = {}): Promi
       }
       try {
         const stored = storeImageLocally(fetched.bytes, fetched.mime, id, { uploadedBy: opts.uploadedBy });
-        outcomes.push({ sourceUrl, localPath: stored.localPath, status: stored.reused ? 'reused' : 'stored' });
+        if (!stored.registered) unregistered.push(stored.error || 'unknown error');
+        outcomes.push({
+          sourceUrl,
+          localPath: stored.localPath,
+          status: stored.reused ? 'reused' : 'stored',
+          registered: stored.registered,
+        });
       } catch (e: any) {
         outcomes.push({
           sourceUrl,
@@ -333,20 +362,34 @@ export async function intakeImages(csv: string, opts: IntakeOptions = {}): Promi
   };
   await Promise.all(Array.from({ length: Math.min(concurrency, pending.length || 1) }, worker));
 
-  let rewritten = csv;
+  // REWRITE BY FILE ID, NOT BY MATCHED TEXT. Matching the exact string that was
+  // found is brittle: the same file is linked as `…&id=` in one cell and
+  // `…&amp;id=` in another, and a single character of difference left the cell
+  // refused even though the image was already stored. Every URL in the CSV that
+  // resolves to a stored Drive id is replaced, whatever shape it was written in.
+  const byId = new Map<string, string>();
   for (const outcome of outcomes) {
     if (!outcome.localPath) continue;
-    // Exact-text replacement: the URL appears verbatim in the cell.
-    rewritten = rewritten.split(outcome.sourceUrl).join(outcome.localPath);
+    const id = driveImageId(outcome.sourceUrl);
+    if (id) byId.set(id, outcome.localPath);
   }
+  const rewritten = byId.size
+    ? csv.replace(/(?:https?:)?\/\/[^\s"'<>,\]]+/g, (raw) => {
+        const id = driveImageId(raw);
+        return (id && byId.get(id)) || raw;
+      })
+    : csv;
 
   return {
     csv: rewritten,
+    found: urls.length,
     outcomes,
     stored: outcomes.filter((o) => o.status === 'stored').length,
     reused: outcomes.filter((o) => o.status === 'reused').length,
     failed: outcomes.filter((o) => o.status === 'failed').length,
     deferred,
+    unregistered: unregistered.length,
+    ...(unregistered.length ? { unregisteredReason: unregistered[0] } : {}),
   };
 }
 

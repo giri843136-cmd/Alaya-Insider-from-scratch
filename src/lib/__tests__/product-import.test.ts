@@ -134,14 +134,40 @@ describe('parseImportCsv', () => {
     expect(rows[0].us_asin).toBeNull();
   });
 
-  it('refuses untrusted product image URLs and non-Amazon US destination URLs', () => {
+  it('refuses untrusted product image URLs, and DROPS a non-Amazon US link instead of the row', () => {
+    // Contract change, owner decision 2026-11-29: one wrong marketplace cell is
+    // not a reason to lose the product. The field is left out and named; the row
+    // imports on its other links. The image rule is unchanged — a listing CDN is
+    // still a refusal, because the product would carry someone else's image.
     const csv = [
       'name,category,primary_image,image_source,us_affiliate_url,global_affiliate_url',
       'Invalid Image Product,Electronics,https://images.example/listing.jpg,owner-generated,https://shop.example/product,https://partner.example/click',
     ].join('\n');
     const { rows } = parseImportCsv(csv);
     expect(rows[0].errors.join(' ')).toMatch(/primary_image.*external absolute URL/i);
-    expect(rows[0].errors.join(' ')).toMatch(/us_affiliate_url must be an Amazon.com URL/i);
+    expect(rows[0].errors.join(' ')).not.toMatch(/us_affiliate_url must be an Amazon\.com URL/i);
+    expect(rows[0].warnings.join(' ')).toMatch(/us_affiliate_url .* is not an Amazon\.com URL/i);
+    expect(rows[0].us_affiliate_url).toBe('');
+  });
+
+  it('keeps a valid Amazon.com US link untouched (no warning)', () => {
+    const csv = [
+      'name,category,asin,us_affiliate_url',
+      'Fine Product,Electronics,B07K2SWBB6,https://www.amazon.com/dp/B07K2SWBB6?tag=alaya-20',
+    ].join('\n');
+    const { rows } = parseImportCsv(csv);
+    expect(rows[0].errors).toEqual([]);
+    expect(rows[0].us_affiliate_url).toContain('amazon.com/dp/B07K2SWBB6');
+    expect(rows[0].warnings.join(' ')).not.toMatch(/us_affiliate_url/);
+  });
+
+  it('drops an over-long prose field but keeps the product, naming the field', () => {
+    const long = 'a'.repeat(1897);
+    const csv = ['name,category,asin,why_we_recommend', `Long Copy Product,Electronics,B07K2SWBB7,${long}`].join('\n');
+    const { rows } = parseImportCsv(csv);
+    expect(rows[0].errors).toEqual([]);
+    expect(rows[0].why_we_recommend).toBe('');
+    expect(rows[0].warnings.join(' ')).toMatch(/why_we_recommend is 1897 characters \(limit 1000\) — it was left out/);
   });
 
   it('keeps quoted multiline Full Description HTML inside one product row', () => {

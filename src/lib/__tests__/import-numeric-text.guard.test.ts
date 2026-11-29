@@ -38,6 +38,19 @@ describe('normalizeNumericText', () => {
     expect(normalizeNumericText('1,299.00 to 1,599.00').kind).toBe('range');
   });
 
+  it('takes the number the cell LEADS with, and ignores the note after it', () => {
+    // The owner's notes are not part of the number.
+    expect(normalizeNumericText('$1,299.00 (approx.)')).toEqual({ kind: 'value', value: '1299.00' });
+    expect(normalizeNumericText('1,299.00 USD only')).toEqual({ kind: 'value', value: '1299.00' });
+    expect(normalizeNumericText('4.5 (2,481 ratings)')).toEqual({ kind: 'value', value: '4.5' });
+    expect(normalizeNumericText('INR 1,299.00')).toEqual({ kind: 'value', value: '1299.00' });
+  });
+
+  it('two currency marks is a range, even without a dash', () => {
+    expect(normalizeNumericText('$18.99 / $24.99').kind).toBe('range');
+    expect(normalizeNumericText('$18.99 or $24.99').kind).toBe('range');
+  });
+
   it('leaves real prose alone (it will fail the number check, with its own words)', () => {
     expect(normalizeNumericText('about forty')).toEqual({ kind: 'value', value: 'about forty' });
     expect(normalizeNumericText('')).toEqual({ kind: 'empty' });
