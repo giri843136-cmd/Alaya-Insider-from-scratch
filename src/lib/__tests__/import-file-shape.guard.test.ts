@@ -25,6 +25,8 @@ import jwt from 'jsonwebtoken';
 import { detectFileFormat, shapeRefusal, printableCell } from '@/lib/import-file-shape';
 import { columnReport } from '@/lib/product-import';
 import { describeImportFailure } from '@/lib/import-diagnostics';
+import { xlsxToCsv, XlsxError } from '@/lib/xlsx-to-csv';
+import { makeXlsx, makeZip } from '~/testing/xlsx-writer';
 
 const SECRET = 'test-secret-value-0123456789abcdef';
 
@@ -46,6 +48,7 @@ describe('file shape is decided by the first bytes', () => {
   it('names an Excel workbook as xlsx, not as CSV columns', () => {
     expect(detectFileFormat(xlsxBytes())).toBe('xlsx');
 
+    // Callers that cannot read a workbook still get the old explanation…
     const refusal = shapeRefusal(xlsxBytes());
     expect(refusal).not.toBeNull();
     expect(refusal!.code).toBe('EXCEL_NOT_CSV');
@@ -130,6 +133,60 @@ describe('the refusal message can no longer print binary', () => {
   });
 });
 
+describe('the importer reads an Excel workbook itself', () => {
+  const grid = [
+    ['name', 'category', 'brand', 'current_price', 'short_description'],
+    ['Muji Aroma Diffuser', 'Beauty & Personal Care', 'Muji', 42.5, 'Quiet, minimal'],
+    ['Jarro 500ml, glass', 'Kitchen', 'Generic', 19, 'Brews clean'],
+  ];
+
+  it('turns the first sheet into the CSV the rest of the pipeline understands', () => {
+    const r = xlsxToCsv(new Uint8Array(makeXlsx({ sheetName: 'Products', rows: grid })));
+    expect(r.sheetName).toBe('Products');
+    expect(r.rows).toBe(3);
+    expect(r.columns).toBe(5);
+    const lines = r.csv.split('\n');
+    expect(lines[0]).toBe('name,category,brand,current_price,short_description');
+    // A comma inside a value is quoted, not split — the CSV contract holds.
+    expect(lines[2]).toBe('"Jarro 500ml, glass",Kitchen,Generic,19,Brews clean');
+  });
+
+  it('is the same output whether Excel used shared strings, inline strings or no compression', () => {
+    const a = xlsxToCsv(new Uint8Array(makeXlsx({ rows: grid }))).csv;
+    const b = xlsxToCsv(new Uint8Array(makeXlsx({ rows: grid, inlineStrings: true }))).csv;
+    const c = xlsxToCsv(new Uint8Array(makeXlsx({ rows: grid, stored: true }))).csv;
+    expect(b).toBe(a);
+    expect(c).toBe(a);
+  });
+
+  it('keeps what a spreadsheet can hold: accents, quotes, ampersands, blank cells', () => {
+    const rows = [
+      ['name', 'category', 'brand', 'notes'],
+      ['Café crème mug', 'Kitchen', 'Ünïcode & Co', 'says "hi" & <ok>'],
+      ['', '', '', ''], // a blank line inside the sheet
+      ['Second', 'Kitchen', 'Ünïcode & Co', ''],
+    ];
+    const r = xlsxToCsv(new Uint8Array(makeXlsx({ rows })));
+    const lines = r.csv.split('\n').filter(Boolean);
+    expect(lines[1]).toBe('Café crème mug,Kitchen,Ünïcode & Co,"says ""hi"" & <ok>"');
+    expect(lines[2]).toBe('Second,Kitchen,Ünïcode & Co');
+  });
+
+  it('refuses junk with a code and a sentence, never a stack trace', () => {
+    const notAZip = new Uint8Array(Buffer.from('name,category\nA,B\n'));
+    expect(() => xlsxToCsv(notAZip)).toThrow(XlsxError);
+
+    // A real ZIP that is not a workbook.
+    const zipNotBook = new Uint8Array(makeZip([{ name: 'readme.txt', data: Buffer.from('hi') }]));
+    expect(() => xlsxToCsv(zipNotBook)).toThrow(/ZIP, but not an Excel workbook|no xl\/ parts/i);
+  });
+
+  it('refuses an empty first sheet by name instead of importing nothing', () => {
+    const blank = new Uint8Array(makeXlsx({ sheetName: 'Empty', rows: [] }));
+    expect(() => xlsxToCsv(blank)).toThrow(/empty/i);
+  });
+});
+
 // ── Through the route, the way the panel calls it ────────────────────────────
 const tmpDbPath = path.join(os.tmpdir(), `alaya-shape-${Date.now()}-${Math.random().toString(36).slice(2)}.db`);
 process.env.AUTH_SECRET = SECRET;
@@ -182,18 +239,44 @@ describe('POST /api/admin/products/import with a real upload', () => {
     route = await import('@/app/api/products/import/route');
   });
 
-  it('an .xlsx named .csv is refused with the Excel explanation, not column noise', async () => {
-    const { status, body } = await upload('products.csv', xlsxBytes());
+  it('an .xlsx is now READ — no conversion, no refusal', async () => {
+    const book = makeXlsx({
+      sheetName: 'My Products',
+      rows: [
+        ['name', 'category', 'brand', 'current_price', 'india_asin'],
+        // An ASIN is required by the import rulings (no invented commercial
+        // keys), so a workbook that imports must carry one like any CSV.
+        ['Workbook Lamp', 'Shape Home', 'Shape Brand', 34, 'B07K2SWBB6'],
+      ],
+    });
+    const { status, body } = await upload('my-products.xlsx', new Uint8Array(book));
+    expect(status).toBe(200);
+    expect(body.workbook).toEqual({ sheetName: 'My Products', rows: 2, columns: 5 });
+    expect(body.imported).toBe(1);
+  });
+
+  it('a truncated workbook is refused with a code, never a crash', async () => {
+    // Cut the central directory off a real workbook: the bytes still LOOK like
+    // a ZIP and still name xl/workbook.xml, but nothing can be opened.
+    const full = makeXlsx({ rows: [['name', 'category', 'brand', 'india_asin'], ['X', 'Shape Home', 'Shape Brand', 'B07K2SWBB6']] });
+    const broken = Buffer.concat([full.subarray(0, 120), Buffer.from('xl/workbook.xml')]);
+    const { status, body } = await upload('broken.xlsx', new Uint8Array(broken));
+    expect([422]).toContain(status);
+    expect(String(body.code)).toMatch(/^XLSX_/);
+    expect(body.error).toMatch(/Nothing was parsed or written/i);
+    // And it tells him what to do instead of dead-ending.
+    expect(body.howTo).toBeTruthy();
+  });
+
+  it('a ZIP that is not a workbook is named as a ZIP — never as column noise', async () => {
+    const zip = new Uint8Array(makeZip([{ name: 'readme.txt', data: Buffer.from('not a workbook') }]));
+    const { status, body } = await upload('products.csv', zip);
     expect(status).toBe(422);
-    expect(body.code).toBe('EXCEL_NOT_CSV');
-    expect(body.howTo).toMatch(/CSV UTF-8/);
+    expect(body.code).toBe('ZIP_NOT_CSV');
     // The message the owner actually saw must be impossible now.
     expect(JSON.stringify(body)).not.toMatch(/content_types/i);
-    expect(JSON.stringify(body)).not.toMatch(/pk\u0003/);
     expect(JSON.stringify(body)).not.toMatch(/missing required column/i);
-    // The remedy is inside `error` too, because the toast and the copy button
-    // render only that field.
-    expect(body.error).toMatch(/Save As/);
+    expect(body.howTo).toMatch(/Extract/i);
   });
 
   it('the very same upload as real CSV still parses (the gate is not a wall)', async () => {

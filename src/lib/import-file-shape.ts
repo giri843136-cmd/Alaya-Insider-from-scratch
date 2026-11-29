@@ -92,12 +92,16 @@ const SAVE_AS_CSV =
  * why it cannot be read, and the one step that fixes it. No byte junk, no
  * column talk.
  */
-export function shapeRefusal(bytes: Uint8Array): ShapeRefusal | null {
+export function shapeRefusal(bytes: Uint8Array, opts: { xlsxReadable?: boolean } = {}): ShapeRefusal | null {
   const format = detectFileFormat(bytes);
   switch (format) {
     case 'csv':
       return null;
     case 'xlsx':
+      // The importer reads .xlsx itself now (src/lib/xlsx-to-csv.ts), so an
+      // Excel workbook is normally an ACCEPTED upload. This branch still
+      // answers for callers that cannot read one.
+      if (opts.xlsxReadable) return null;
       return {
         code: 'EXCEL_NOT_CSV',
         error:
@@ -109,9 +113,10 @@ export function shapeRefusal(bytes: Uint8Array): ShapeRefusal | null {
       return {
         code: 'EXCEL_97_NOT_CSV',
         error:
-          'This file is an Excel 97-2003 workbook (.xls), not a CSV. It is a binary spreadsheet format and cannot be read as text. ' +
+          'This file is an Excel 97-2003 workbook (.xls), not a CSV or a modern .xlsx. That binary format cannot be read. ' +
           'Nothing was parsed or written.',
-        howTo: SAVE_AS_CSV,
+        howTo:
+          'Open it in Excel and use File → Save As: either "Excel Workbook (.xlsx)" — which this importer reads directly — or "CSV UTF-8 (Comma delimited) (.csv)".',
       };
     case 'zip':
       return {
