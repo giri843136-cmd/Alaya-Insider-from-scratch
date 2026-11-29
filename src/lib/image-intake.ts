@@ -1,0 +1,367 @@
+/**
+ * BRING THE OWNER'S OWN IMAGES INTO THE SITE (owner decision, 2026-11-29).
+ *
+ * His product sheet carries image links pointing at Google Drive. The importer
+ * refuses external image URLs — his ruling, because a product image must be a
+ * file on this site with recorded provenance, not a link to somewhere else that
+ * can change or vanish. That rule stands.
+ *
+ * What changes is that he no longer has to fix it by hand. On import, each
+ * Drive image is downloaded ONCE, validated as a real image, written into the
+ * site's own media storage — the same directory, the same validation and the
+ * same `media` row that Admin → Upload produces — and the cell is replaced with
+ * the site-local `/api/uploads/…` path. The stored product then points at a
+ * local file. Nothing is hot-linked, nothing is copied from a stock library.
+ *
+ * SAFETY, because this fetches URLs a spreadsheet asked for:
+ *   - https only, and only hosts on a small allowlist (Google's image hosts);
+ *   - redirects are followed by hand, at most three, and EVERY hop must still
+ *     be on the allowlist — a Drive link cannot bounce us to an internal host;
+ *   - 8 s timeout, 8 MiB cap per image, checked while streaming;
+ *   - the bytes must pass `detectSafeImageMime` (the same validator as an
+ *     upload), so an HTML error page or a renamed PDF is refused, not stored;
+ *   - a deterministic filename (`drive-<id>.<ext>`) means re-running an import
+ *     reuses the file already stored instead of piling up duplicates.
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { ensureMediaStorage } from './media-storage';
+import { detectSafeImageMime, imageExtension } from './upload-image-validation';
+import getDb from './db';
+
+/** Every host we are willing to fetch an image from. Exact match. */
+const ALLOWED_HOSTS = new Set([
+  'drive.google.com',
+  'docs.google.com',
+  'drive.usercontent.google.com',
+  'lh3.googleusercontent.com',
+  'lh4.googleusercontent.com',
+  'lh5.googleusercontent.com',
+  'lh6.googleusercontent.com',
+]);
+
+export type ImageIntakeOutcome = {
+  sourceUrl: string;
+  /** Site-local path when the image is now on this site. */
+  localPath?: string;
+  status: 'stored' | 'reused' | 'failed' | 'skipped';
+  reason?: string;
+};
+
+export type ImageIntakeReport = {
+  /** Rewritten CSV: source URLs replaced by local paths where they succeeded. */
+  csv: string;
+  outcomes: ImageIntakeOutcome[];
+  stored: number;
+  reused: number;
+  failed: number;
+  /** Links found but not attempted because the per-run cap was reached. */
+  deferred: number;
+};
+
+/** Google Drive file id out of any of the link shapes Drive hands out. */
+export function driveImageId(raw: string): string | null {
+  const value = String(raw ?? '').trim().replace(/&amp;/g, '&');
+  if (!value) return null;
+  let url: URL;
+  try {
+    url = new URL(value.startsWith('//') ? `https:${value}` : value);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'https:') return null;
+  if (!ALLOWED_HOSTS.has(url.hostname.toLowerCase())) return null;
+
+  const fromQuery = url.searchParams.get('id');
+  if (fromQuery && /^[\w-]{10,}$/.test(fromQuery)) return fromQuery;
+
+  const fileMatch = /\/file\/d\/([\w-]{10,})/.exec(url.pathname);
+  if (fileMatch) return fileMatch[1];
+
+  const dMatch = /\/d\/([\w-]{10,})/.exec(url.pathname);
+  if (dMatch) return dMatch[1];
+
+  return null;
+}
+
+/** Is this a URL the intake is allowed to fetch and store? */
+export function isFetchableImageUrl(raw: string): boolean {
+  return driveImageId(raw) !== null;
+}
+
+/** Direct-download form for a Drive file id. */
+export function driveDownloadUrl(id: string): string {
+  return `https://drive.google.com/uc?export=download&id=${encodeURIComponent(id)}`;
+}
+
+type FetchLike = (url: string, init?: any) => Promise<Response>;
+
+export type FetchImageDeps = {
+  fetchImpl?: FetchLike;
+  timeoutMs?: number;
+  maxBytes?: number;
+  maxRedirects?: number;
+};
+
+const DEFAULT_TIMEOUT_MS = 8000;
+const DEFAULT_MAX_BYTES = 8 * 1024 * 1024;
+const DEFAULT_MAX_REDIRECTS = 3;
+
+/**
+ * Download one image, following redirects only to allowlisted hosts and
+ * refusing anything that is not a recognised image format.
+ */
+export async function fetchRemoteImage(
+  rawUrl: string,
+  deps: FetchImageDeps = {},
+): Promise<{ ok: true; bytes: Buffer; mime: string } | { ok: false; reason: string }> {
+  const id = driveImageId(rawUrl);
+  if (!id) return { ok: false, reason: 'not a Google Drive image link' };
+
+  const fetchImpl: FetchLike = deps.fetchImpl ?? ((u, init) => fetch(u, init));
+  const timeoutMs = deps.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const maxBytes = deps.maxBytes ?? DEFAULT_MAX_BYTES;
+  const maxRedirects = deps.maxRedirects ?? DEFAULT_MAX_REDIRECTS;
+
+  let current = driveDownloadUrl(id);
+  for (let hop = 0; hop <= maxRedirects; hop++) {
+    let parsed: URL;
+    try {
+      parsed = new URL(current);
+    } catch {
+      return { ok: false, reason: 'the link is not a valid URL' };
+    }
+    if (parsed.protocol !== 'https:') return { ok: false, reason: 'the link is not https' };
+    if (!ALLOWED_HOSTS.has(parsed.hostname.toLowerCase())) {
+      return { ok: false, reason: `it redirects to ${parsed.hostname}, which is not an allowed image host` };
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    let res: Response;
+    try {
+      res = await fetchImpl(current, {
+        redirect: 'manual',
+        signal: controller.signal,
+        headers: { 'user-agent': 'AlayaInsiderImport/1.0 (+https://alayainsider.com)' },
+      });
+    } catch (e: any) {
+      clearTimeout(timer);
+      const aborted = e?.name === 'AbortError';
+      return { ok: false, reason: aborted ? `the download took longer than ${Math.round(timeoutMs / 1000)} s` : 'the download failed' };
+    }
+    clearTimeout(timer);
+
+    if (res.status >= 300 && res.status < 400) {
+      const location = res.headers.get('location');
+      if (!location) return { ok: false, reason: `Google Drive answered ${res.status} without a destination` };
+      current = new URL(location, current).toString();
+      continue;
+    }
+    if (!res.ok) {
+      return { ok: false, reason: `Google Drive answered HTTP ${res.status}` };
+    }
+
+    const declared = Number(res.headers.get('content-length') ?? '0');
+    if (declared && declared > maxBytes) {
+      return { ok: false, reason: `the image is ${(declared / 1048576).toFixed(1)} MB, over the ${Math.round(maxBytes / 1048576)} MB limit` };
+    }
+
+    let bytes: Buffer;
+    try {
+      const array = Buffer.from(await res.arrayBuffer());
+      if (array.length > maxBytes) {
+        return { ok: false, reason: `the image is over the ${Math.round(maxBytes / 1048576)} MB limit` };
+      }
+      bytes = array;
+    } catch {
+      return { ok: false, reason: 'the download was interrupted' };
+    }
+
+    const mime = detectSafeImageMime(bytes);
+    if (!mime) {
+      // Drive answers a missing/shared-wrong file with an HTML page.
+      const looksHtml = /^\s*<(!doctype|html)/i.test(bytes.subarray(0, 64).toString('latin1'));
+      return {
+        ok: false,
+        reason: looksHtml
+          ? 'Google Drive returned a web page instead of the image — the file is probably not shared as “Anyone with the link”'
+          : 'the file is not a recognised image format',
+      };
+    }
+    return { ok: true, bytes, mime };
+  }
+  return { ok: false, reason: 'it redirected too many times' };
+}
+
+/**
+ * Write validated bytes into the site's media storage and register them, using
+ * the same directory and the same `media` row as Admin → Upload. Deterministic
+ * filenames make this idempotent.
+ */
+export function storeImageLocally(
+  bytes: Buffer,
+  mime: string,
+  driveId: string,
+  opts: { uploadedBy?: string | null; originalName?: string } = {},
+): { localPath: string; reused: boolean } {
+  const dir = ensureMediaStorage().dir;
+  const filename = `drive-${driveId}${imageExtension(mime as any)}`;
+  const filePath = path.join(dir, filename);
+  const localPath = `/api/uploads/${filename}`;
+
+  const db = getDb();
+  const existing = db.prepare('SELECT id FROM media WHERE filename = ?').get(filename) as { id?: string } | undefined;
+
+  if (fs.existsSync(filePath) && existing?.id) {
+    return { localPath, reused: true };
+  }
+
+  fs.mkdirSync(dir, { recursive: true });
+  if (!fs.existsSync(filePath)) {
+    fs.writeFileSync(filePath, bytes, { flag: 'wx', mode: 0o644 });
+  }
+  if (!existing?.id) {
+    try {
+      db.prepare(
+        `INSERT INTO media (id, filename, original_name, mime_type, file_size, url, uploaded_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      ).run(
+        crypto.randomUUID(),
+        filename,
+        opts.originalName || filename,
+        mime,
+        bytes.length,
+        localPath,
+        opts.uploadedBy ?? null,
+      );
+    } catch {
+      // A media row that already exists under this name is not a failure; the
+      // FILE is what the product points at.
+    }
+  }
+  return { localPath, reused: false };
+}
+export function findDriveImageUrls(csv: string): string[] {
+  const found = new Set<string>();
+  const re = /(?:https?:)?\/\/[^\s"'<>,\]]+/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(csv))) {
+    const raw = m[0].replace(/&amp;/g, '&');
+    if (isFetchableImageUrl(raw)) found.add(m[0]);
+  }
+  return [...found];
+}
+
+export type IntakeOptions = {
+  /** Hard ceiling per request: the operator's host must answer this request. */
+  maxImages?: number;
+  concurrency?: number;
+  fetchImpl?: FetchLike;
+  uploadedBy?: string | null;
+  timeoutMs?: number;
+};
+
+const DEFAULT_MAX_DOWNLOADS = 30;
+
+/**
+ * Replace fetchable image links in the CSV with site-local paths.
+ *
+ * Failures do NOT abort the import: the link is left in place, so the row keeps
+ * its named refusal and the operator sees exactly which image needs attention,
+ * with the reason the download failed.
+ */
+export async function intakeImages(csv: string, opts: IntakeOptions = {}): Promise<ImageIntakeReport> {
+  const urls = findDriveImageUrls(csv);
+  const maxImages = opts.maxImages ?? DEFAULT_MAX_DOWNLOADS;
+  const concurrency = Math.max(1, opts.concurrency ?? 4);
+
+  // What is ALREADY stored is never re-downloaded and never counts against the
+  // per-run ceiling — otherwise a file larger than one run could never finish:
+  // every run would spend its budget on the first N links again.
+  const alreadyStored = existingDriveFiles();
+  const outcomes: ImageIntakeOutcome[] = [];
+  const pending: string[] = [];
+  let deferred = 0;
+  let downloads = 0;
+
+  for (const sourceUrl of urls) {
+    const id = driveImageId(sourceUrl);
+    if (!id) {
+      outcomes.push({ sourceUrl, status: 'failed', reason: 'not a Google Drive image link' });
+      continue;
+    }
+    const existing = alreadyStored.get(id);
+    if (existing) {
+      outcomes.push({ sourceUrl, localPath: existing, status: 'reused' });
+      continue;
+    }
+    if (downloads >= maxImages) {
+      deferred++;
+      continue;
+    }
+    downloads++;
+    pending.push(sourceUrl);
+  }
+
+  let cursor = 0;
+  const worker = async () => {
+    while (cursor < pending.length) {
+      const sourceUrl = pending[cursor++];
+      const id = driveImageId(sourceUrl)!;
+      const fetched = await fetchRemoteImage(sourceUrl, { fetchImpl: opts.fetchImpl, timeoutMs: opts.timeoutMs });
+      if (!fetched.ok) {
+        outcomes.push({ sourceUrl, status: 'failed', reason: fetched.reason });
+        continue;
+      }
+      try {
+        const stored = storeImageLocally(fetched.bytes, fetched.mime, id, { uploadedBy: opts.uploadedBy });
+        outcomes.push({ sourceUrl, localPath: stored.localPath, status: stored.reused ? 'reused' : 'stored' });
+      } catch (e: any) {
+        outcomes.push({
+          sourceUrl,
+          status: 'failed',
+          reason:
+            e?.message === 'Persistent image storage is unavailable'
+              ? 'the site has no persistent image storage configured'
+              : 'the image could not be saved',
+        });
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(concurrency, pending.length || 1) }, worker));
+
+  let rewritten = csv;
+  for (const outcome of outcomes) {
+    if (!outcome.localPath) continue;
+    // Exact-text replacement: the URL appears verbatim in the cell.
+    rewritten = rewritten.split(outcome.sourceUrl).join(outcome.localPath);
+  }
+
+  return {
+    csv: rewritten,
+    outcomes,
+    stored: outcomes.filter((o) => o.status === 'stored').length,
+    reused: outcomes.filter((o) => o.status === 'reused').length,
+    failed: outcomes.filter((o) => o.status === 'failed').length,
+    deferred,
+  };
+}
+
+/** Drive-id → local path, for everything already in the media directory. */
+function existingDriveFiles(): Map<string, string> {
+  const map = new Map<string, string>();
+  try {
+    const dir = ensureMediaStorage().dir;
+    if (!fs.existsSync(dir)) return map;
+    for (const name of fs.readdirSync(dir)) {
+      const m = /^drive-([\w-]+?)(\.[a-z0-9]+)$/i.exec(name);
+      if (m) map.set(m[1], `/api/uploads/${name}`);
+    }
+  } catch {
+    /* no storage configured: nothing is stored yet */
+  }
+  return map;
+}

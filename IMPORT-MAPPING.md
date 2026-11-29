@@ -78,6 +78,48 @@ slugified form**. Two rules follow, pinned by the AG suite:
 - A row that could sit in two subs gets ONE home — the importer refuses to
   create a second category and the guide (not the CSV) decides which.
 
+## Numbers written the way a person writes them (2026-11-29)
+
+`current_price`, `previous_price`, `rating` and `review_count` are read through
+the formatting: `$1,299.00` → `1299.00`, `₹1,299` → `1299`,
+`4.5 out of 5 stars` → `4.5`, `2,481` → `2481`. Each conversion is **stated on
+its row** ("current_price read as 1299.00 (from "$1,299.00")") — nothing is
+changed quietly.
+
+A **range** is not a number and is still refused: `$18.99 - $24.99` names two
+prices, and picking one would be inventing a price. The row's error says so and
+quotes the cell; put a single number in the cell.
+
+## Images from your own Google Drive (2026-11-29)
+
+A product image must be a file **on this site**. Product images pointing at any
+other website are refused — that rule has not changed.
+
+What changed is that you no longer have to upload them by hand. When a cell
+holds a Google Drive link
+(`drive.google.com/uc?export=view&id=…`, `…/file/d/<id>/view`,
+`…/thumbnail?id=…&sz=w600`), the importer:
+
+1. downloads the file once (8 s timeout, 8 MB cap, https and Google image hosts
+   only, redirects followed only to those hosts);
+2. checks the bytes are a real image (JPEG / PNG / GIF / WebP) — an HTML "sign
+   in" page is refused and named as such;
+3. stores it in the site's media library exactly like Admin → Upload, with a
+   `media` row, so it also appears there;
+4. rewrites the cell to `/api/uploads/…` — the product points at a local file.
+
+Names are derived from the Drive file id, so re-running an import **reuses** what
+is already stored instead of downloading it again, and a failed link can be fixed
+and retried without duplicating anything.
+
+Limits and honesty: 30 new images per run (already-stored ones don't count);
+a link that fails leaves its cell untouched, so the row keeps a refusal naming
+the field, the URL and the reason (`not shared as "Anyone with the link"`, HTTP
+error, too large, not an image). `?fetchImages=0` turns the whole step off.
+
+Files must be shared **"Anyone with the link"** — the importer has no Google
+account and never will.
+
 ## Refusals you will see (never silent)
 
 - Unknown category: `Unknown category "<cell>" — create it in the admin first
