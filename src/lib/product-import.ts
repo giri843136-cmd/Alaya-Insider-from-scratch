@@ -455,6 +455,56 @@ function sanitizeForJsonLd(v: string): { value: string; changed: boolean } {
   return { value: stripped, changed: stripped !== v };
 }
 
+/**
+ * NUMERIC COLUMNS WRITTEN THE WAY A HUMAN WRITES THEM (owner decision,
+ * 2026-11-29).
+ *
+ * The sheet's `current_price` said `$1,299.00` and its `rating` said
+ * `4.5 out of 5 stars`. Both are unambiguous statements of one number, and both
+ * were refused for being longer than the column ("18 characters"). Asking the
+ * operator to retype 51 rows is not a fix; reading what he wrote is.
+ *
+ * WHAT IS NEVER DONE: choosing a number the operator did not write. A price that
+ * is a RANGE (`$18.99 - $24.99`) names two prices, so it is refused with a
+ * sentence that says exactly that. "About 40" is not a price either.
+ *
+ * Everything else — currency symbols and codes, thousands separators, the
+ * "out of 5 stars" tail, a trailing "USD" — is formatting, and formatting is
+ * removed rather than guessed at.
+ */
+export function normalizeNumericText(raw: string): { kind: 'empty' } | { kind: 'range' } | { kind: 'value'; value: string } {
+  const text = String(raw ?? '').replace(/\u00a0/g, ' ').trim();
+  if (!text) return { kind: 'empty' };
+
+  // A range names two numbers. Refuse before any stripping hides that.
+  if (/\d[\d.,]*\s*(?:-|–|—|~|\bto\b)\s*[$€£₹¥]?\s*\d/.test(text)) return { kind: 'range' };
+
+  let t = text
+    // currency symbols anywhere
+    .replace(/[$€£₹¥]/g, ' ')
+    // currency codes and abbreviations
+    .replace(/\b(?:usd|inr|eur|gbp|aud|cad|jpy|rs\.?|dollars?|rupees?)\b/gi, ' ')
+    // thousands separators inside a number: 1,299.00 -> 1299.00
+    .replace(/(\d),(?=\d{3}\b)/g, '$1')
+    .replace(/(\d),(?=\d{3}(?:\D|$))/g, '$1')
+    // "4.5 out of 5 stars" / "4.5/5" / "4.5 stars"
+    .replace(/\bout\s+of\s+\d+(?:\.\d+)?\b/i, ' ')
+    .replace(/\bstars?\b/gi, ' ')
+    .replace(/\bratings?\b/gi, ' ')
+    .replace(/\//g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  // Anything still carrying letters is not a number we can trust.
+  if (!t || /[a-z]/i.test(t)) return { kind: 'value', value: text };
+  const m = /^-?\d+(?:\.\d+)?/.exec(t);
+  if (!m) return { kind: 'value', value: text };
+  return { kind: 'value', value: m[0] };
+}
+
+/** Columns whose cells are read as a single number. */
+export const NUMERIC_TEXT_FIELDS = ['current_price', 'previous_price', 'rating', 'review_count'] as const;
+
 function imageCellPolicy(field: string, v: string): string[] {
   const errors: string[] = [];
   if (!v) return errors;
@@ -548,7 +598,9 @@ export function parseImportCsv(text: string): ImportResult {
 
   for (let i = headerIdx + 1; i < records.length; i++) {
     const record = records[i];
-    const cells = record.cells;
+    // A local copy: numeric cells are normalised in place (see below) and the
+    // original record is never mutated.
+    const cells = record.cells.slice();
     if (cells.length === 1 && cells[0].trim() === '') continue;
 
     const warnings: string[] = [];
@@ -559,6 +611,25 @@ export function parseImportCsv(text: string): ImportResult {
     const name = col(cells, 'name');
     const category = col(cells, 'category');
     const errors: string[] = [];
+
+    // Read the numeric columns the way they were written (see
+    // normalizeNumericText): a currency symbol and an "out of 5 stars" tail are
+    // formatting, a RANGE is two prices and stays refused.
+    for (const field of NUMERIC_TEXT_FIELDS) {
+      const idx = header.indexOf(field);
+      if (idx < 0) continue;
+      const rawCell = (cells[idx] ?? '').trim();
+      if (!rawCell) continue;
+      const parsed = normalizeNumericText(rawCell);
+      if (parsed.kind === 'range') {
+        errors.push(
+          `${field} "${rawCell}" is a range — the importer will not pick one end of it; put a single number in the cell`,
+        );
+      } else if (parsed.kind === 'value' && parsed.value !== rawCell) {
+        cells[idx] = parsed.value;
+        warnings.push(`${field} read as ${parsed.value} (from "${rawCell}")`);
+      }
+    }
     if (!name) errors.push('missing name');
     if (!category) errors.push('missing category');
     if (record.malformed) errors.push(record.malformed);

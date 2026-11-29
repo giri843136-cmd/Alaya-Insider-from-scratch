@@ -6,6 +6,7 @@ import { parseImportCsv, columnReport, applyColumnMapping } from '@/lib/product-
 import { buildIdentityMaps, applyRowLoop, summarizePreview, estimateImportMiB, safeChunkSize, findCategoryId, type RowOutcome } from '@/lib/import-apply';
 import { resolveImportBudget } from '@/lib/import-budget';
 import { summarizeImportBlockers } from '@/lib/import-blockers';
+import { intakeImages, findDriveImageUrls, type ImageIntakeReport } from '@/lib/image-intake';
 import { detectFileFormat, shapeRefusal } from '@/lib/import-file-shape';
 import { xlsxToCsv, XlsxError } from '@/lib/xlsx-to-csv';
 import { invalidateSearchIndex } from '@/lib/search-index';
@@ -37,6 +38,22 @@ import { invalidateContent } from '@/lib/revalidate';
  * match refused, same-ASIN-in-file refused on both rows); the title fallback
  * is a named refusal, never a silent re-suffix.
  */
+
+/** Small payload: counts plus the first few failures with their reasons. */
+function imageIntakeSummary(report: ImageIntakeReport | null) {
+  if (!report) return undefined;
+  return {
+    stored: report.stored,
+    reused: report.reused,
+    failed: report.failed,
+    deferred: report.deferred,
+    failures: report.outcomes
+      .filter((o) => o.status === 'failed')
+      .slice(0, 10)
+      .map((o) => ({ url: o.sourceUrl, reason: o.reason })),
+  };
+}
+
 export async function POST(req: NextRequest) {
   const user = await getAuthUser();
   if (!user || !(user.permissions.all || user.permissions.products)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -198,6 +215,20 @@ export async function POST(req: NextRequest) {
         { status: 413 },
       );
     }
+    // ── IMAGES FROM THE OWNER'S OWN DRIVE (owner decision, 2026-11-29) ──────
+    // External image URLs stay refused — a product image must be a file on this
+    // site. Rather than sending him off to upload 300 files by hand, each Drive
+    // link is fetched ONCE, validated as a real image, and stored in the same
+    // media directory Admin → Upload uses; the cell is then rewritten to the
+    // site-local /api/uploads/… path. Filenames are derived from the Drive id,
+    // so Preview and Apply reuse what is already stored instead of downloading
+    // twice. `?fetchImages=0` turns this off.
+    let imageIntake: ImageIntakeReport | null = null;
+    if (url.searchParams.get('fetchImages') !== '0' && findDriveImageUrls(csv).length) {
+      imageIntake = await intakeImages(csv, { uploadedBy: user.id, maxImages: 30 });
+      csv = imageIntake.csv;
+    }
+
     const parsed = parseImportCsv(csv);
     if (!parsed.rows.length) {
       return NextResponse.json({ error: 'No data rows found — check the header row' }, { status: 400 });
@@ -321,6 +352,7 @@ export async function POST(req: NextRequest) {
           // Grouped by CAUSE: "51 rows: image links point outside the site" is
           // actionable; the same sentence repeated 51 times is not.
           blockers: summarizeImportBlockers(report.rows as any),
+          ...(imageIntakeSummary(imageIntake) ? { images: imageIntakeSummary(imageIntake) } : {}),
           ...(parsed.fileWarnings?.length ? { fileWarnings: parsed.fileWarnings } : {}),
           safeChunk,
           ...(nameMapping ? { columnMapping: nameMapping } : {}),
@@ -427,6 +459,7 @@ export async function POST(req: NextRequest) {
         failed: chunks.reduce((n, c) => n + c.failed, 0),
         unknownColumns: parsed.unknownColumns,
         ...(workbook ? { workbook } : {}),
+        ...(imageIntakeSummary(imageIntake) ? { images: imageIntakeSummary(imageIntake) } : {}),
       }, { status: 200 });
     }
 
@@ -455,6 +488,7 @@ export async function POST(req: NextRequest) {
       ...(workbook ? { workbook } : {}),
       ...(parsed.fileWarnings?.length ? { fileWarnings: parsed.fileWarnings } : {}),
       ...(summarizeImportBlockers(results as any).length ? { blockers: summarizeImportBlockers(results as any) } : {}),
+      ...(imageIntakeSummary(imageIntake) ? { images: imageIntakeSummary(imageIntake) } : {}),
       unknownColumns: parsed.unknownColumns,
       rows: results,
       ...(parsed.rows.length > OVERFLOW_WARN

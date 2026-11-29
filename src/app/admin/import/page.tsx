@@ -29,6 +29,16 @@ interface PreviewResult {
   /** Column-level notes about the file (resolved once, not per row). */
   fileWarnings?: string[];
   workbook?: { sheetName: string; rows: number; columns: number };
+  /** Drive images copied into the site's own media library during this run. */
+  images?: ImageIntakeNote;
+}
+
+interface ImageIntakeNote {
+  stored: number;
+  reused: number;
+  failed: number;
+  deferred: number;
+  failures: { url: string; reason: string }[];
 }
 
 interface BatchChunk {
@@ -54,6 +64,7 @@ interface ApplyResult {
   /** Column-level notes about the file (resolved once, not per row). */
   fileWarnings?: string[];
   workbook?: { sheetName: string; rows: number; columns: number };
+  images?: ImageIntakeNote;
   notice?: string;
   batch?: boolean;
   chunks?: BatchChunk[];
@@ -527,6 +538,28 @@ export default function AdminImport() {
           {preview.fileWarnings?.map((w) => (
             <p key={w} className="text-xs text-amber-700 border-l-2 border-amber-300 pl-2">{w}</p>
           ))}
+          {/* IMAGES FROM DRIVE, COPIED IN. They are files on this site now, not
+              links to someone else's — which is the rule the import enforces. */}
+          {preview.images && (preview.images.stored > 0 || preview.images.reused > 0 || preview.images.failed > 0) && (
+            <div className="border border-emerald-200 bg-emerald-50/50 rounded-md p-3 space-y-1">
+              <p className="text-xs text-emerald-800">
+                Images copied into your media library: {preview.images.stored} new
+                {preview.images.reused ? `, ${preview.images.reused} already stored` : ''}
+                {preview.images.deferred ? ` — ${preview.images.deferred} left for the next run (per-run limit)` : ''}
+                . Each product now points at a file on this site.
+              </p>
+              {preview.images.failed > 0 && (
+                <div className="text-xs text-red-700 space-y-0.5">
+                  <p>{preview.images.failed} image link(s) could not be copied — the row keeps its refusal until they are fixed:</p>
+                  {preview.images.failures.map((f) => (
+                    <p key={f.url} className="pl-2 break-all">
+                      {f.url} — {f.reason}
+                    </p>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
           {/* WHY IT IS BLOCKED, GROUPED. The owner's 51-row file failed on five
               rules at once; the previous 51-paragraph list made the fix — "change
               these three things" — impossible to see. */}
