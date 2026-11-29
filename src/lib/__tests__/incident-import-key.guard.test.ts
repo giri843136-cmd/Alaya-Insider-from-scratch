@@ -93,17 +93,36 @@ beforeAll(async () => {
 });
 
 describe('parser contract: asin column + back-compat aliases', () => {
-  it('`asin` is a known column and lands in india_asin; explicit india_asin wins when both are present', () => {
+  it('`asin` is a known column and lands in india_asin', () => {
     const { rows } = parseImportCsv(
       'name,category,asin\nKey Prod,Incident Beauty,B0ASIN0001\n',
     );
     expect(rows[0].errors).toEqual([]);
     expect(rows[0].india_asin).toBe('B0ASIN0001');
+  });
 
-    const { rows: rows2 } = parseImportCsv(
+  /**
+   * CONTRACT CHANGE (owner report, 2026-11-29).
+   *
+   * A file carrying BOTH columns used to refuse EVERY row with one sentence
+   * ("use asin alone — india_asin is the legacy alias"). A 51-row workbook
+   * therefore produced 51 identical failures and could never import, even
+   * though the remedy was a single spreadsheet edit. The conflict is about the
+   * file's SHAPE, so it is now resolved once: `asin` is the key, the legacy
+   * column is ignored, and the operator is told so exactly once.
+   *
+   * The invariant that still holds — and that this keeps pinning — is that the
+   * two columns are never BOTH used as a key, and the value used is `asin`.
+   */
+  it('both columns present: asin is the key, india_asin is ignored, and one file warning says so', () => {
+    const parsed = parseImportCsv(
       'name,category,asin,india_asin\nKey Prod,Incident Beauty,B0ASIN0001,B0OTHER9999\n',
     );
-    expect(rows2[0].errors.join(' ')).toMatch(/both/i);
+    expect(parsed.rows[0].errors).toEqual([]);
+    expect(parsed.rows[0].india_asin).toBe('B0ASIN0001');
+    expect(parsed.fileWarnings?.join(' ')).toMatch(/both "asin" and "india_asin"/);
+    expect(parsed.fileWarnings?.join(' ')).toMatch(/ignored for every row/);
+    expect(parsed.fileWarnings?.join(' ')).not.toMatch(/B0OTHER9999/);
   });
 
   it('every pre-existing CSV shape still parses (aliases intact, sample header unchanged)', () => {

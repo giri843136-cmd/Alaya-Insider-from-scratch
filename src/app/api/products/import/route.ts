@@ -5,6 +5,7 @@ import { getAuthUser } from '@/lib/auth';
 import { parseImportCsv, columnReport, applyColumnMapping } from '@/lib/product-import';
 import { buildIdentityMaps, applyRowLoop, summarizePreview, estimateImportMiB, safeChunkSize, findCategoryId, type RowOutcome } from '@/lib/import-apply';
 import { resolveImportBudget } from '@/lib/import-budget';
+import { summarizeImportBlockers } from '@/lib/import-blockers';
 import { detectFileFormat, shapeRefusal } from '@/lib/import-file-shape';
 import { xlsxToCsv, XlsxError } from '@/lib/xlsx-to-csv';
 import { invalidateSearchIndex } from '@/lib/search-index';
@@ -317,6 +318,10 @@ export async function POST(req: NextRequest) {
           counts: report.counts,
           rowNumbers: report.rowNumbers,
           rows: report.rows,
+          // Grouped by CAUSE: "51 rows: image links point outside the site" is
+          // actionable; the same sentence repeated 51 times is not.
+          blockers: summarizeImportBlockers(report.rows as any),
+          ...(parsed.fileWarnings?.length ? { fileWarnings: parsed.fileWarnings } : {}),
           safeChunk,
           ...(nameMapping ? { columnMapping: nameMapping } : {}),
           ...(defaultCategory ? { defaultCategory } : {}),
@@ -448,6 +453,8 @@ export async function POST(req: NextRequest) {
       ...(nameMapping ? { columnMapping: nameMapping } : {}),
       ...(defaultCategory ? { defaultCategory } : {}),
       ...(workbook ? { workbook } : {}),
+      ...(parsed.fileWarnings?.length ? { fileWarnings: parsed.fileWarnings } : {}),
+      ...(summarizeImportBlockers(results as any).length ? { blockers: summarizeImportBlockers(results as any) } : {}),
       unknownColumns: parsed.unknownColumns,
       rows: results,
       ...(parsed.rows.length > OVERFLOW_WARN

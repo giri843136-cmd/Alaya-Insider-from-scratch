@@ -245,6 +245,11 @@ export interface ImportRow {
 export interface ImportResult {
   rows: ImportRow[];
   unknownColumns: string[];
+  /**
+   * Column-level notes about the FILE (not a row): things the importer resolved
+   * once so the operator is not told the same sentence 51 times.
+   */
+  fileWarnings?: string[];
 }
 
 /** Minimal RFC-4180-ish line splitter retained for single-line headers. */
@@ -514,13 +519,29 @@ export function parseImportCsv(text: string): ImportResult {
   // Find the first logical non-empty record. Quoted multiline values in all
   // later records are retained as one cell instead of becoming fake rows.
   const headerIdx = records.findIndex((record) => record.cells.some((cell) => cell.trim() !== ''));
-  if (headerIdx === -1) return { rows, unknownColumns };
+  if (headerIdx === -1) return { rows, unknownColumns, fileWarnings: [] };
   const header = records[headerIdx].cells.map((h) => h.trim().toLowerCase());
+  const fileWarnings: string[] = [];
+
+  // ── ONE COLUMN CONFLICT, ONE MESSAGE (owner report, 2026-11-29) ──────────
+  // A spreadsheet carrying BOTH "asin" and "india_asin" columns used to refuse
+  // every single row with the same sentence: the rule is about the file's
+  // shape, but it was being reported per row, so a 51-row file produced 51
+  // identical failures and nothing could be imported. The remedy the sentence
+  // itself names ("use asin alone") is exactly what happens here, once, loudly.
+  let indiaAsinIgnored = false;
+  if (header.includes('asin') && header.includes('india_asin')) {
+    indiaAsinIgnored = true;
+    fileWarnings.push(
+      'This file has both "asin" and "india_asin" columns. "asin" is the stable external key, so the "india_asin" column is being ignored for every row — delete it from the spreadsheet when convenient. Nothing was dropped silently.',
+    );
+  }
 
   for (const h of header) {
     if (!known.has(h)) unknownColumns.push(h);
   }
   const col = (row: string[], name: string): string => {
+    if (indiaAsinIgnored && name === 'india_asin') return '';
     const idx = header.indexOf(name);
     return idx >= 0 ? (row[idx] ?? '').trim() : '';
   };
@@ -795,7 +816,7 @@ export function parseImportCsv(text: string): ImportResult {
     }
   }
 
-  return { rows, unknownColumns };
+  return { rows, unknownColumns, fileWarnings };
 }
 
 /** amazon URLs with the store partner tag — same shape the site renders. */
