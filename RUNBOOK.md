@@ -659,3 +659,31 @@ push-driven):
 
 Deploys are push-driven (hPanel auto-deploys `main`); keep the row committed
 by hand before the next push.
+
+## Is my merge actually serving? (`deploy-status`)
+
+`/api/version`'s `stale` field compares the RUNNING process with the build **on
+disk**. It says nothing about whether that build is behind `main` — on
+2026-11-29 the site reported `stale: false` while two merges had never deployed.
+
+```bash
+node scripts/deploy-status.mjs                  # against https://alayainsider.com
+node scripts/deploy-status.mjs --json           # machine-readable
+node scripts/deploy-status.mjs --url http://localhost:3000
+```
+
+Exit codes: `0` current, `1` behind, `2` could not check. Read-only.
+
+| Verdict | Meaning | Action |
+|---|---|---|
+| `CURRENT` | served == disk == HEAD == origin/main | none |
+| `SERVING-STALE` | the process predates its own build | restart the app |
+| `BUILD-STALE` | the build predates the checkout | rebuild |
+| `DEPLOY-BEHIND` | the build predates `origin/main` | the deploy is stuck — open hPanel → the Node app → deployment/build log |
+
+If `DEPLOY-BEHIND` persists: the host is not building what you merged. Check the
+build log for a failed step (`bake-committed-identity` → `predeploy-backup` →
+`next build`). The predeploy gate refuses to build over a deployment it cannot
+verify, and it requires a verified backup younger than **30 hours** — a stalled
+nightly backup will block every deploy, so check that too.
+
