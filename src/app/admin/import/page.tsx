@@ -42,6 +42,8 @@ interface ImageIntakeNote {
   deferred: number;
   unregistered: number;
   unregisteredReason?: string;
+  /** Drive links still in the file that have no stored image behind them. */
+  leftover: number;
   failures: { url: string; reason: string }[];
 }
 
@@ -552,6 +554,7 @@ export default function AdminImport() {
                 {preview.images.reused ? `, ${preview.images.reused} already there` : ''}
                 {preview.images.failed ? `, ${preview.images.failed} failed` : ''}
                 {preview.images.deferred ? `, ${preview.images.deferred} waiting for the next run (per-run limit — press Preview again)` : ''}
+                {preview.images.leftover ? `, ${preview.images.leftover} still unresolved` : ''}
                 .
               </p>
               {preview.images.unregistered > 0 && (

@@ -86,6 +86,11 @@ the formatting: `$1,299.00` → `1299.00`, `₹1,299` → `1299`,
 its row** ("current_price read as 1299.00 (from "$1,299.00")") — nothing is
 changed quietly.
 
+The value is any number the cell states — the owner's own label in front of it
+does not hide it: `Rated 4.5 out of 5` → `4.5`, `Cost: $1,299.00 (approx.)` →
+`1299.00`, `Size 10, $49.99` → `49.99`. A cell with no number at all is left as
+written and fails the number check in its own words.
+
 A **range** is not a number and is still refused: `$18.99 - $24.99` names two
 prices, and picking one would be inventing a price. The row's error says so and
 quotes the cell; put a single number in the cell.
@@ -119,6 +124,11 @@ many are waiting — pressing Preview again continues where it stopped;
 a link that fails leaves its cell untouched, so the row keeps a refusal naming
 the field, the URL and the reason (`not shared as "Anyone with the link"`, HTTP
 error, too large, not an image). `?fetchImages=0` turns the whole step off.
+
+A link is judged at the moment it is used: the importer resolves it to the file
+already on the site by **file id**, and if the link was mangled on its way
+through a spreadsheet (double-escaped ampersands, a wrapped line) the id is still
+found. A stored image is never refused for the spelling of its link.
 
 Files must be shared **"Anyone with the link"** — the importer has no Google
 account and never will.

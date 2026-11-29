@@ -67,6 +67,8 @@ export type ImageIntakeReport = {
   unregistered: number;
   /** The first such failure, short — so the cause is visible from the panel. */
   unregisteredReason?: string;
+  /** Drive file id → site-local path, for everything on the site after this run. */
+  byId: Record<string, string>;
 };
 
 /** Google Drive file id out of any of the link shapes Drive hands out. */
@@ -90,6 +92,13 @@ export function driveImageId(raw: string): string | null {
 
   const dMatch = /\/d\/([\w-]{10,})/.exec(url.pathname);
   if (dMatch) return dMatch[1];
+
+  // LAST RESORT: a Google image host with a long opaque token in it. Links get
+  // mangled on the way through a spreadsheet — double-escaped ampersands, a
+  // wrapped line, a stray character — and refusing the owner's own image because
+  // of the SPELLING of the link is the failure this whole path exists to end.
+  const token = /[A-Za-z0-9_-]{20,}/.exec(value);
+  if (token) return token[0];
 
   return null;
 }
@@ -367,7 +376,7 @@ export async function intakeImages(csv: string, opts: IntakeOptions = {}): Promi
   // `…&amp;id=` in another, and a single character of difference left the cell
   // refused even though the image was already stored. Every URL in the CSV that
   // resolves to a stored Drive id is replaced, whatever shape it was written in.
-  const byId = new Map<string, string>();
+  const byId = new Map<string, string>(alreadyStored);
   for (const outcome of outcomes) {
     if (!outcome.localPath) continue;
     const id = driveImageId(outcome.sourceUrl);
@@ -390,6 +399,7 @@ export async function intakeImages(csv: string, opts: IntakeOptions = {}): Promi
     deferred,
     unregistered: unregistered.length,
     ...(unregistered.length ? { unregisteredReason: unregistered[0] } : {}),
+    byId: Object.fromEntries(byId),
   };
 }
 

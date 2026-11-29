@@ -506,17 +506,28 @@ export function normalizeNumericText(raw: string): { kind: 'empty' } | { kind: '
   if (currencyMarks >= 2) return { kind: 'range' };
   if (/\d[\d.,]*\s*(?:-|–|—|~|\bto\b|\bor\b)\s*[$€£₹¥]?\s*\d/.test(text)) return { kind: 'range' };
 
-  // THE VALUE IS THE NUMBER THE CELL LEADS WITH. Everything after it is the
-  // owner's own note — "out of 5 stars", "USD", "(approx.)", "(2,481 ratings)" —
-  // and notes are not part of the number. A cell that does not lead with a
-  // number is left exactly as written, to fail the number check in its own words.
-  const withoutCurrency = text
-    .replace(/^[$€£₹¥]\s*/, '')
-    .replace(/^(?:usd|inr|eur|gbp|aud|cad|jpy|rs\.?)\s*/i, '');
-  const leading = /^(-?\d[\d,]*(?:\.\d+)?)/.exec(withoutCurrency);
-  if (!leading) return { kind: 'value', value: text };
-  const value = leading[1].replace(/,/g, '');
-  return { kind: 'value', value };
+  // THE VALUE IS A NUMBER THE CELL CONTAINS — not necessarily the first token.
+  // "Rated 4.5 out of 5", "Cost: $1,299.00 (approx.)", "INR 1,299.00" and
+  // "Size 10, $49.99" all state one number plainly. The owner's labels are not
+  // part of it, so they are not allowed to hide it.
+  //   - a number glued to a currency sign or code wins when exactly one is;
+  //   - otherwise the first number in the cell is the value;
+  //   - a cell with no number at all is left exactly as written.
+  const numberRe = /-?\d[\d,]*(?:\.\d+)?/g;
+  const found: { value: string; index: number; money: boolean }[] = [];
+  let m: RegExpExecArray | null;
+  while ((m = numberRe.exec(text))) {
+    const before = text.slice(Math.max(0, m.index - 4), m.index);
+    // Not a number when it is glued to letters ("B0ABC123" is a SKU, not 0).
+    if (/[A-Za-z0-9._]$/.test(before)) continue;
+    const money =
+      /[$€£₹¥]\s*$/.test(before) || /\b(?:usd|inr|eur|gbp|aud|cad|jpy|rs\.?)\s*$/i.test(before);
+    found.push({ value: m[0].replace(/,/g, ''), index: m.index, money });
+  }
+  if (!found.length) return { kind: 'value', value: text };
+  const money = found.filter((f) => f.money);
+  const chosen = (money.length === 1 ? money[0] : found[0]).value;
+  return { kind: 'value', value: chosen };
 }
 
 /** Columns whose cells are read as a single number. */
@@ -576,7 +587,17 @@ function parseBooleanCell(value: string, field: string, fallback: boolean, error
 }
 
 
-export function parseImportCsv(text: string): ImportResult {
+export type ParseOptions = {
+  /**
+   * Give the site-local path for an external image URL, or null when there is
+   * none. Called for the EXACT text being validated, on every image cell, so a
+   * link whose file is already on the site can never be refused because some
+   * earlier step failed to rewrite it. One place decides; the rule is unchanged.
+   */
+  resolveImageUrl?: (url: string) => string | null;
+};
+
+export function parseImportCsv(text: string, options: ParseOptions = {}): ImportResult {
   const records = splitCsvRecords(text);
   const unknownColumns: string[] = [];
   const rows: ImportRow[] = [];
@@ -693,9 +714,17 @@ export function parseImportCsv(text: string): ImportResult {
     // Images are site-local only. Listing/CDN URLs are Program Content and
     // cannot be stored; provenance is separately normalized to the three
     // allowed owner/supplier sources.
-    const primaryImageRaw = safeCol(cells, 'primary_image');
-    const galleryImages = splitList(safeCol(cells, 'gallery_images')).filter(Boolean);
-    const thumbnailRaw = safeCol(cells, 'thumbnail');
+    // An external image link is resolved to the file on this site BEFORE the
+    // policy runs, so "the image is already stored" and "the image is refused"
+    // can never disagree. Unresolvable links keep their refusal, with the URL.
+    const siteLocal = (v: string): string => {
+      if (!v || !options.resolveImageUrl) return v;
+      if (!/^https?:\/\//i.test(v) && !v.startsWith('//')) return v;
+      return options.resolveImageUrl(v) || v;
+    };
+    const primaryImageRaw = siteLocal(safeCol(cells, 'primary_image'));
+    const galleryImages = splitList(safeCol(cells, 'gallery_images')).map(siteLocal).filter(Boolean);
+    const thumbnailRaw = siteLocal(safeCol(cells, 'thumbnail'));
     for (const e of imageCellPolicy('primary_image', primaryImageRaw)) errors.push(e);
     for (const image of galleryImages) {
       for (const e of imageCellPolicy('gallery_images', image)) errors.push(e);

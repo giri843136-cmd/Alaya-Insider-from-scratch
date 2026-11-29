@@ -6,7 +6,7 @@ import { parseImportCsv, columnReport, applyColumnMapping } from '@/lib/product-
 import { buildIdentityMaps, applyRowLoop, summarizePreview, estimateImportMiB, safeChunkSize, findCategoryId, type RowOutcome } from '@/lib/import-apply';
 import { resolveImportBudget } from '@/lib/import-budget';
 import { summarizeImportBlockers } from '@/lib/import-blockers';
-import { intakeImages, findDriveImageUrls, type ImageIntakeReport } from '@/lib/image-intake';
+import { intakeImages, findDriveImageUrls, driveImageId, type ImageIntakeReport } from '@/lib/image-intake';
 import { detectFileFormat, shapeRefusal } from '@/lib/import-file-shape';
 import { xlsxToCsv, XlsxError } from '@/lib/xlsx-to-csv';
 import { invalidateSearchIndex } from '@/lib/search-index';
@@ -54,7 +54,7 @@ function withImageFix(blockers: ReturnType<typeof summarizeImportBlockers>, copy
 }
 
 /** Small payload: counts plus the first few failures with their reasons. */
-function imageIntakeSummary(report: ImageIntakeReport | null) {
+function imageIntakeSummary(report: ImageIntakeReport | null, leftover = 0) {
   if (!report) return undefined;
   return {
     found: report.found,
@@ -63,6 +63,7 @@ function imageIntakeSummary(report: ImageIntakeReport | null) {
     failed: report.failed,
     deferred: report.deferred,
     unregistered: report.unregistered,
+    leftover,
     ...(report.unregisteredReason ? { unregisteredReason: report.unregisteredReason } : {}),
     failures: report.outcomes
       .filter((o) => o.status === 'failed')
@@ -250,7 +251,28 @@ export async function POST(req: NextRequest) {
       csv = imageIntake.csv;
     }
 
-    const parsed = parseImportCsv(csv);
+    // One place decides whether an external image is already on the site: the
+    // parser, on the exact text it is about to refuse. That is why a link whose
+    // file is stored can never be reported as "outside the site" again.
+    const resolveImageUrl = imageIntake
+      ? (u: string) => {
+          const byId = imageIntake!.byId;
+          // Normal path: the link is a Drive URL and its file id is stored.
+          const id = driveImageId(u);
+          if (id && byId[id]) return byId[id];
+          // Fallback for a link this importer cannot parse as a Drive URL — an
+          // odd escape, a wrapped line, a stray character. If the cell contains
+          // ANY file id whose image is already stored, that is the image; a
+          // stored file is proof enough, and refusing it would be the same
+          // mistake twice.
+          for (const token of u.match(/[A-Za-z0-9_-]{20,}/g) || []) {
+            if (byId[token]) return byId[token];
+          }
+          return null;
+        }
+      : undefined;
+    const parsed = parseImportCsv(csv, { resolveImageUrl });
+    const leftoverImageLinks = imageIntake ? findDriveImageUrls(csv).length : 0;
     if (!parsed.rows.length) {
       return NextResponse.json({ error: 'No data rows found — check the header row' }, { status: 400 });
     }
@@ -373,7 +395,7 @@ export async function POST(req: NextRequest) {
           // Grouped by CAUSE: "51 rows: image links point outside the site" is
           // actionable; the same sentence repeated 51 times is not.
           blockers: withImageFix(summarizeImportBlockers(report.rows as any), imageIntake !== null),
-          ...(imageIntakeSummary(imageIntake) ? { images: imageIntakeSummary(imageIntake) } : {}),
+          ...(imageIntakeSummary(imageIntake, leftoverImageLinks) ? { images: imageIntakeSummary(imageIntake, leftoverImageLinks) } : {}),
           ...(parsed.fileWarnings?.length ? { fileWarnings: parsed.fileWarnings } : {}),
           safeChunk,
           ...(nameMapping ? { columnMapping: nameMapping } : {}),
@@ -480,7 +502,7 @@ export async function POST(req: NextRequest) {
         failed: chunks.reduce((n, c) => n + c.failed, 0),
         unknownColumns: parsed.unknownColumns,
         ...(workbook ? { workbook } : {}),
-        ...(imageIntakeSummary(imageIntake) ? { images: imageIntakeSummary(imageIntake) } : {}),
+        ...(imageIntakeSummary(imageIntake, leftoverImageLinks) ? { images: imageIntakeSummary(imageIntake, leftoverImageLinks) } : {}),
       }, { status: 200 });
     }
 
@@ -511,7 +533,7 @@ export async function POST(req: NextRequest) {
       ...(summarizeImportBlockers(results as any).length
         ? { blockers: withImageFix(summarizeImportBlockers(results as any), imageIntake !== null) }
         : {}),
-      ...(imageIntakeSummary(imageIntake) ? { images: imageIntakeSummary(imageIntake) } : {}),
+      ...(imageIntakeSummary(imageIntake, leftoverImageLinks) ? { images: imageIntakeSummary(imageIntake, leftoverImageLinks) } : {}),
       unknownColumns: parsed.unknownColumns,
       rows: results,
       ...(parsed.rows.length > OVERFLOW_WARN

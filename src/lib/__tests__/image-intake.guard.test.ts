@@ -48,6 +48,12 @@ describe('recognising an image link', () => {
     expect(driveImageId(`https://drive.google.com/uc?export=view&amp;id=${ID}`)).toBe(ID);
   });
 
+  it('still finds the id through a mangled link (double-escaped ampersands)', () => {
+    // Spreadsheets mangle links; the file behind them does not change.
+    expect(driveImageId(`https://drive.google.com/uc?export=view&amp;amp;id=${ID}`)).toBe(ID);
+    expect(driveImageId(`https://drive.google.com/uc?export=view&id=${ID}&amp;usp=sharing`)).toBe(ID);
+  });
+
   it('refuses every other host, and plain http', () => {
     expect(driveImageId(`https://evil.example/uc?id=${ID}`)).toBeNull();
     expect(driveImageId(`https://drive.google.com.evil.example/uc?id=${ID}`)).toBeNull();
