@@ -1,3 +1,4 @@
+import { printableCell } from './import-file-shape';
 import slugify from 'slugify';
 import { normalizeImageSource } from '@/lib/image-provenance';
 
@@ -825,7 +826,12 @@ export const REQUIRED_COLUMNS = ['name', 'category'] as const;
  * when the header satisfies the contract (after any requested mapping).
  */
 export function columnReport(header: string[], nameColumn?: string): { ok: false; error: string; missingRequired: string[]; detected: string[] } | { ok: true; missingRequired: [] ; detected: string[] } {
-  const detected = header.filter(Boolean);
+  // Printable first: this list is printed straight onto the refusal the
+  // operator reads. A binary upload used to reach this line (see
+  // src/lib/import-file-shape.ts for the gate that now stops it earlier), and
+  // the message painted raw ZIP bytes on screen. Defence in depth: whatever
+  // arrives here, what leaves is short and printable.
+  const detected = header.filter(Boolean).map((c) => printableCell(c)).filter(Boolean);
   const effective = new Set(detected);
   if (nameColumn && detected.includes(nameColumn)) effective.add('name');
   const missingRequired = REQUIRED_COLUMNS.filter((c) => !effective.has(c));

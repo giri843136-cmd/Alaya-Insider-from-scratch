@@ -5,6 +5,7 @@ import { getAuthUser } from '@/lib/auth';
 import { parseImportCsv, columnReport, applyColumnMapping } from '@/lib/product-import';
 import { buildIdentityMaps, applyRowLoop, summarizePreview, estimateImportMiB, safeChunkSize, findCategoryId, type RowOutcome } from '@/lib/import-apply';
 import { resolveImportBudget } from '@/lib/import-budget';
+import { shapeRefusal } from '@/lib/import-file-shape';
 import { invalidateSearchIndex } from '@/lib/search-index';
 import { invalidateContent } from '@/lib/revalidate';
 
@@ -52,10 +53,43 @@ export async function POST(req: NextRequest) {
       if (!(f instanceof File)) {
         return NextResponse.json({ error: 'Attach a .csv file in the "file" field' }, { status: 400 });
       }
-      csv = await f.text();
+      // BYTES BEFORE TEXT (owner report, 2026-11-29). `f.text()` decodes an
+      // .xlsx as if it were UTF-8, which turns a ZIP archive into mojibake and
+      // made the column check blame the operator's headers for a file that has
+      // no columns at all. The extension is not evidence; these four bytes are.
+      const bytes = new Uint8Array(await f.arrayBuffer());
+      const refusal = shapeRefusal(bytes);
+      if (refusal) {
+        return NextResponse.json(
+          {
+            // The fix travels INSIDE `error` as well: several surfaces (the
+            // toast, the copy button, an API client) render only that field,
+            // and "this is an Excel workbook" without "save it as CSV" is a
+            // dead end. `howTo` is kept separate for the panel's hint line.
+            error: `${refusal.error}\n\n${refusal.howTo}`,
+            code: refusal.code,
+            howTo: refusal.howTo,
+            detected: 'not text',
+          },
+          { status: 422 },
+        );
+      }
+      csv = new TextDecoder('utf-8').decode(bytes);
     } else {
       const body = await req.json();
       csv = typeof body?.csv === 'string' ? body.csv : '';
+      // The JSON path can carry the same bytes base64'd or pasted. NUL never
+      // appears in a real CSV, so its presence is the cheap proof of binary.
+      if (csv.includes('\u0000')) {
+        return NextResponse.json(
+          {
+            error: 'This content is binary, not CSV text, so there are no columns to read. Nothing was parsed or written.',
+            code: 'BINARY_NOT_CSV',
+            howTo: 'Open it in a spreadsheet and re-export as CSV.',
+          },
+          { status: 422 },
+        );
+      }
     }
     if (!csv.trim()) {
       return NextResponse.json({ error: 'csv is required' }, { status: 400 });
