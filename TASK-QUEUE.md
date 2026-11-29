@@ -49,10 +49,8 @@ DONE:
         (535afa2).
 
 CURRENT IMPLEMENTATION STATUS (reconciled 2026-11-29)
-Repository tip reviewed: `0633ea2` (PR #207; documentation-only).
-Last recorded production canary: `dcf727f` (`/api/version`: full SHA matched disk SHA,
-`stale:false`, `warnings:[]`). The newer documentation-only tip is NOT claimed
-as live until Hostinger's deployed identity confirms it.
+Repository tip reviewed: `c7a142e` (PR #212; documentation-only; post-merge CI + Semgrep passed).
+Latest recorded Hostinger live canary: `6643a851` (PR #209 proxy-aware CSRF/2FA fix and PR #210 task-queue reconciliation included; Hostinger build completed 07:05:39Z and process started 07:07:04Z on 2026-11-29). PR #212 only updates deploy documentation after that runtime canary; no runtime code changed in #212.
 
 COMPLETED / GUARD-VERIFIED:
 [x] TASK 6  — internal-link liveness (43 literal links, 0 dead; internal-links.guard)
@@ -77,6 +75,7 @@ COMPLETED / GUARD-VERIFIED:
 [x] TASK 26 — public category API projection excludes internal ids
 [x] TASK 27 — affiliate disclosure contrast and CTA adjacency
 [x] TASK 28 / 28b / 28d — cancelled VPS deployment path; retained only as a guarded historical record
+[x] PR #209 — proxy-aware CSRF Origin validation for Hostinger; 2FA setup fixed (13/13 guard tests) and live in canary `6643a851`.
 [~] TASK 23 — GSC/Bing runbook shipped; owner must verify properties, submit sitemap and
          inspect index coverage.
 [~] TASK 31 — snapshot policy, routes and tests shipped; owner must configure SNAPSHOT_DIR
