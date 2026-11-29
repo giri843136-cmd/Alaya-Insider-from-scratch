@@ -34,10 +34,14 @@ interface PreviewResult {
 }
 
 interface ImageIntakeNote {
+  /** How many image links the file actually contains. */
+  found: number;
   stored: number;
   reused: number;
   failed: number;
   deferred: number;
+  unregistered: number;
+  unregisteredReason?: string;
   failures: { url: string; reason: string }[];
 }
 
@@ -543,11 +547,19 @@ export default function AdminImport() {
           {preview.images && (preview.images.stored > 0 || preview.images.reused > 0 || preview.images.failed > 0) && (
             <div className="border border-emerald-200 bg-emerald-50/50 rounded-md p-3 space-y-1">
               <p className="text-xs text-emerald-800">
-                Images copied into your media library: {preview.images.stored} new
-                {preview.images.reused ? `, ${preview.images.reused} already stored` : ''}
-                {preview.images.deferred ? ` — ${preview.images.deferred} left for the next run (per-run limit)` : ''}
-                . Each product now points at a file on this site.
+                Image links found in this file: <strong>{preview.images.found}</strong>. Copied into your media
+                library: {preview.images.stored} new
+                {preview.images.reused ? `, ${preview.images.reused} already there` : ''}
+                {preview.images.failed ? `, ${preview.images.failed} failed` : ''}
+                {preview.images.deferred ? `, ${preview.images.deferred} waiting for the next run (per-run limit — press Preview again)` : ''}
+                .
               </p>
+              {preview.images.unregistered > 0 && (
+                <p className="text-xs text-amber-800">
+                  {preview.images.unregistered} image(s) were saved on the site and are attached to their products,
+                  but could not be listed in the media library{preview.images.unregisteredReason ? ` (${preview.images.unregisteredReason})` : ''}.
+                </p>
+              )}
               {preview.images.failed > 0 && (
                 <div className="text-xs text-red-700 space-y-0.5">
                   <p>{preview.images.failed} image link(s) could not be copied — the row keeps its refusal until they are fixed:</p>

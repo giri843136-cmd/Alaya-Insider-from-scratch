@@ -112,13 +112,32 @@ Names are derived from the Drive file id, so re-running an import **reuses** wha
 is already stored instead of downloading it again, and a failed link can be fixed
 and retried without duplicating anything.
 
-Limits and honesty: 30 new images per run (already-stored ones don't count);
+Limits and honesty: up to 120 new images per run, and at most ~45 seconds of
+downloading (already-stored ones don't count and are never re-downloaded). The
+panel states how many links the file contained, how many were copied, and how
+many are waiting — pressing Preview again continues where it stopped;
 a link that fails leaves its cell untouched, so the row keeps a refusal naming
 the field, the URL and the reason (`not shared as "Anyone with the link"`, HTTP
 error, too large, not an image). `?fetchImages=0` turns the whole step off.
 
 Files must be shared **"Anyone with the link"** — the importer has no Google
 account and never will.
+
+## One wrong cell no longer loses the product (2026-11-29)
+
+Two fields used to take an entire row down. They no longer do — they are **left
+out and named on the row**, and the product imports:
+
+- `us_affiliate_url` that is not an Amazon.com link. If it looks like an
+  Amazon.in / .co.uk / .de link the warning says so, so it can be moved to
+  `india_affiliate_url` or `global_affiliate_url` if that is what it was.
+- Any **editable text** longer than its limit (`why_we_recommend` 1,000,
+  `full_description` 8,000, `short_description` 500, …). The text is not cut —
+  it is left out whole, and the row says so. Shorten it in the sheet and
+  re-import that row to bring it in.
+
+Identity fields are not on that list: a row with no name, category, brand or
+ASIN is still refused, because no warning makes it that product.
 
 ## Refusals you will see (never silent)
 

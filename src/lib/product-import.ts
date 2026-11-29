@@ -407,6 +407,29 @@ function splitList(v: string): string[] {
  * ──────────────────────────────────────────────────────────────────────── */
 
 /** Per-field length caps — oversized input is a named row error. */
+/**
+ * WHICH FIELDS MAY BE DROPPED TO SAVE A ROW (owner decision, 2026-11-29).
+ *
+ * "It should import all products without an error." A 1,897-character
+ * `why_we_recommend` is the owner's own copy — the importer has no business
+ * deleting half of it, and no business refusing the product either. For the
+ * fields below, an over-long cell is LEFT OUT and named: the product imports,
+ * nothing is truncated, and the editor still has the full text in the sheet.
+ *
+ * Identity fields are NOT on this list. A product with no name, no category, no
+ * brand or no ASIN is not that product, and no warning makes it one.
+ */
+export const DROPPABLE_FIELDS = new Set([
+  'short_description', 'why_we_recommend', 'best_for', 'buying_advice',
+  'specifications', 'full_description', 'benefits', 'pros', 'cons', 'tags',
+  'seo_title', 'seo_description', 'canonical_url', 'focus_keyword',
+  'gallery_images', 'thumbnail', 'image_alt',
+  'global_affiliate_network', 'india_affiliate_network', 'affiliate_network',
+  'global_tracking_id', 'india_tracking_id', 'tracking_id',
+  'global_cta_label', 'india_cta_label', 'cta_text', 'marketplace',
+  'test_period', 'reviewer_name', 'reviewer_date', 'test_method', 'verdict',
+]);
+
 export const FIELD_LENGTH_CAPS: Record<string, number> = {
   name: 200, slug: 220, category: 120, subcategory: 120, brand: 120, sku: 100,
   short_description: 500, why_we_recommend: 1000, best_for: 500,
@@ -476,30 +499,24 @@ export function normalizeNumericText(raw: string): { kind: 'empty' } | { kind: '
   const text = String(raw ?? '').replace(/\u00a0/g, ' ').trim();
   if (!text) return { kind: 'empty' };
 
-  // A range names two numbers. Refuse before any stripping hides that.
-  if (/\d[\d.,]*\s*(?:-|–|—|~|\bto\b)\s*[$€£₹¥]?\s*\d/.test(text)) return { kind: 'range' };
+  // A RANGE names two prices. Two currency marks, or two numbers joined by a
+  // range word/dash, is a range whatever else the cell says — and the importer
+  // will not pick an end of it.
+  const currencyMarks = (text.match(/[$€£₹¥]/g) || []).length;
+  if (currencyMarks >= 2) return { kind: 'range' };
+  if (/\d[\d.,]*\s*(?:-|–|—|~|\bto\b|\bor\b)\s*[$€£₹¥]?\s*\d/.test(text)) return { kind: 'range' };
 
-  let t = text
-    // currency symbols anywhere
-    .replace(/[$€£₹¥]/g, ' ')
-    // currency codes and abbreviations
-    .replace(/\b(?:usd|inr|eur|gbp|aud|cad|jpy|rs\.?|dollars?|rupees?)\b/gi, ' ')
-    // thousands separators inside a number: 1,299.00 -> 1299.00
-    .replace(/(\d),(?=\d{3}\b)/g, '$1')
-    .replace(/(\d),(?=\d{3}(?:\D|$))/g, '$1')
-    // "4.5 out of 5 stars" / "4.5/5" / "4.5 stars"
-    .replace(/\bout\s+of\s+\d+(?:\.\d+)?\b/i, ' ')
-    .replace(/\bstars?\b/gi, ' ')
-    .replace(/\bratings?\b/gi, ' ')
-    .replace(/\//g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-
-  // Anything still carrying letters is not a number we can trust.
-  if (!t || /[a-z]/i.test(t)) return { kind: 'value', value: text };
-  const m = /^-?\d+(?:\.\d+)?/.exec(t);
-  if (!m) return { kind: 'value', value: text };
-  return { kind: 'value', value: m[0] };
+  // THE VALUE IS THE NUMBER THE CELL LEADS WITH. Everything after it is the
+  // owner's own note — "out of 5 stars", "USD", "(approx.)", "(2,481 ratings)" —
+  // and notes are not part of the number. A cell that does not lead with a
+  // number is left exactly as written, to fail the number check in its own words.
+  const withoutCurrency = text
+    .replace(/^[$€£₹¥]\s*/, '')
+    .replace(/^(?:usd|inr|eur|gbp|aud|cad|jpy|rs\.?)\s*/i, '');
+  const leading = /^(-?\d[\d,]*(?:\.\d+)?)/.exec(withoutCurrency);
+  if (!leading) return { kind: 'value', value: text };
+  const value = leading[1].replace(/,/g, '');
+  return { kind: 'value', value };
 }
 
 /** Columns whose cells are read as a single number. */
@@ -637,12 +654,22 @@ export function parseImportCsv(text: string): ImportResult {
       errors.push(`row exceeds the ${ROW_TOTAL_CAP}-byte limit (${rowBytes} bytes) — shorten the row`);
     }
 
-    // UNIT 2: length caps per field, naming the field and the limit.
+    // UNIT 2: length caps per field, naming the field and the limit. An
+    // over-long EDITABLE field is dropped with a warning rather than taking the
+    // whole product down with it (see DROPPABLE_FIELDS); an over-long identity
+    // field is still a refusal.
     for (const [field, cap] of Object.entries(FIELD_LENGTH_CAPS)) {
       const raw = col(cells, field);
-      if (raw && raw.length > cap) {
-        errors.push(`${field} exceeds its ${cap}-character limit (${raw.length} characters)`);
+      if (!raw || raw.length <= cap) continue;
+      if (DROPPABLE_FIELDS.has(field)) {
+        const idx = header.indexOf(field);
+        if (idx >= 0) cells[idx] = '';
+        warnings.push(
+          `${field} is ${raw.length} characters (limit ${cap}) — it was left out so the product could still import; shorten it in the spreadsheet and re-import that row`,
+        );
+        continue;
       }
+      errors.push(`${field} exceeds its ${cap}-character limit (${raw.length} characters)`);
     }
 
     // UNIT 2: formula cells are NEUTERED before storage (named, not silent).
@@ -681,10 +708,22 @@ export function parseImportCsv(text: string): ImportResult {
     const globalAffiliateUrl = affiliateUrlCell(safeCol(cells, 'global_affiliate_url'), 'global_affiliate_url', errors);
     const indiaAffiliateUrl = affiliateUrlCell(safeCol(cells, 'india_affiliate_url'), 'india_affiliate_url', errors);
     const usAffiliateUrl = affiliateUrlCell(safeCol(cells, 'us_affiliate_url'), 'us_affiliate_url', errors);
+    // The US destination must be Amazon.com — that rule stands. But one wrong
+    // cell is not a reason to lose the product: the field is left out and named,
+    // and the row imports on its ASIN and its other links.
+    let usAffiliateKept = usAffiliateUrl;
     if (usAffiliateUrl) {
-      const host = new URL(usAffiliateUrl).hostname.toLowerCase();
+      const parsedUs = new URL(usAffiliateUrl);
+      const host = parsedUs.hostname.toLowerCase();
       if (host !== 'amazon.com' && !host.endsWith('.amazon.com')) {
-        errors.push('us_affiliate_url must be an Amazon.com URL');
+        usAffiliateKept = '';
+        const guess =
+          /amazon\.(in|co\.uk|de|fr|ca|ae|com\.au|co\.jp|it|es|com\.mx|com\.br|sg|nl|se|pl|sa|eg|com\.tr)$/.test(
+            host.replace(/^www\./, ''),
+          )
+            ? ` — it looks like an Amazon ${host.split('.').pop()?.toUpperCase()} link; put it in india_affiliate_url or global_affiliate_url if that is what it is`
+            : ' — put the Amazon.com link there, or leave the cell empty and let the ASIN stand alone';
+        warnings.push(`us_affiliate_url "${usAffiliateUrl}" is not an Amazon.com URL, so it was left out${guess}`);
       }
     }
 
@@ -696,7 +735,7 @@ export function parseImportCsv(text: string): ImportResult {
     const explicitIndiaAsin = (indiaAsinRaw || asinRaw).toUpperCase() || null;
     const explicitUsAsin = safeCol(cells, 'us_asin').toUpperCase() || null;
     const extractedIndiaAsin = asinFromAmazonUrl(indiaAffiliateUrl, 'in') || asinFromAmazonUrl(globalAffiliateUrl, 'in');
-    const extractedUsAsin = asinFromAmazonUrl(usAffiliateUrl, 'com') || asinFromAmazonUrl(globalAffiliateUrl, 'com');
+    const extractedUsAsin = asinFromAmazonUrl(usAffiliateKept, 'com') || asinFromAmazonUrl(globalAffiliateUrl, 'com');
     if (explicitIndiaAsin && extractedIndiaAsin && explicitIndiaAsin !== extractedIndiaAsin) {
       errors.push('india_asin does not match the ASIN in india_affiliate_url');
     }
@@ -707,7 +746,7 @@ export function parseImportCsv(text: string): ImportResult {
     const usAsin = explicitUsAsin || extractedUsAsin;
     if (indiaAsin && !ASIN_RE.test(indiaAsin)) errors.push(`invalid india_asin "${indiaAsin}"`);
     if (usAsin && !ASIN_RE.test(usAsin)) errors.push(`invalid us_asin "${usAsin}"`);
-    if (!indiaAsin && !usAsin && !globalAffiliateUrl && !indiaAffiliateUrl && !usAffiliateUrl) {
+    if (!indiaAsin && !usAsin && !globalAffiliateUrl && !indiaAffiliateUrl && !usAffiliateKept) {
       errors.push('needs at least one ASIN or affiliate URL (Global, India, or US)');
     }
 
@@ -842,7 +881,7 @@ export function parseImportCsv(text: string): ImportResult {
       global_affiliate_network: safeCol(cells, 'global_affiliate_network'),
       global_tracking_id: safeCol(cells, 'global_tracking_id'),
       global_cta_label: safeCol(cells, 'global_cta_label'),
-      us_affiliate_url: usAffiliateUrl,
+      us_affiliate_url: usAffiliateKept,
       india_active: indiaActive,
       india_affiliate_url: indiaAffiliateUrl,
       india_affiliate_network: safeCol(cells, 'india_affiliate_network'),

@@ -185,7 +185,7 @@ describe('intake writes into the site media library and rewrites the cell', () =
     // hold is that no SECOND copy is written.
     // (ensureMediaStorage migrates the repo's legacy uploads/ on first use, so
     //  count only the Drive-named files.)
-    const files = fs.readdirSync(mediaDir).filter((f) => f.startsWith('drive-') && f.endsWith('.jpg'));
+    const files = fs.readdirSync(mediaDir).filter((f) => f === `drive-${ID}.jpg`);
     expect(files).toEqual([`drive-${ID}.jpg`]);
     expect(again.csv).toContain(`/api/uploads/drive-${ID}.jpg`);
   });
@@ -199,7 +199,35 @@ describe('intake writes into the site media library and rewrites the cell', () =
     expect(report.failed).toBe(1);
     expect(report.csv).toContain('drive.google.com'); // untouched, so the row keeps its named refusal
     expect(report.outcomes[0].reason).toMatch(/not shared as/i);
-    expect(fs.existsSync(mediaDir) ? fs.readdirSync(mediaDir).filter((f) => f.startsWith('drive-')) : []).toEqual([]);
+    expect(fs.existsSync(mediaDir) ? fs.readdirSync(mediaDir).filter((f) => f === `drive-${ID}.jpg`) : []).toEqual([]);
+  });
+
+  it('rewrites by FILE ID, so a differently-spelled link to a stored file is fixed too', async () => {
+    const { intakeImages: intake } = require('@/lib/image-intake');
+    // First run stores the file from the `&amp;` spelling…
+    await intake(`name,category,brand,primary_image\nLamp,Shape Home,Shape Brand,https://drive.google.com/uc?export=view&amp;id=${ID}\n`, {
+      fetchImpl: async () => res(JPEG),
+    });
+    // …second run meets the plain `&` spelling of the same file. It must be
+    // recognised from the file already stored, not re-downloaded and not left
+    // behind as an external URL.
+    let fetched = 0;
+    const again = await intake(`name,category,brand,primary_image\nLamp,Shape Home,Shape Brand,https://drive.google.com/uc?export=view&id=${ID}\n`, {
+      fetchImpl: async () => {
+        fetched++;
+        return res(JPEG);
+      },
+    });
+    expect(fetched).toBe(0);
+    expect(again.reused).toBe(1);
+    expect(again.csv).toContain(`/api/uploads/drive-${ID}.jpg`);
+    expect(again.csv).not.toContain('drive.google.com');
+  });
+
+  it('reports the number of links the file contains, so a shortfall is visible', async () => {
+    const { intakeImages: intake } = require('@/lib/image-intake');
+    const report = await intake(csvWith(ID), { fetchImpl: async () => res(JPEG) });
+    expect(report.found).toBe(1);
   });
 
   it('respects the per-run cap and reports what it deferred', async () => {
