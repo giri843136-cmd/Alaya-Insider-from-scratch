@@ -32,6 +32,17 @@ export interface ImageIntegrityReport {
   productsWithImages: number;
   missing: MissingImage[];
   ok: boolean;
+  /**
+   * HOW MANY IMAGES EACH PRODUCT ACTUALLY HOLDS (owner, 2026-11-30: "images are
+   * stored in media but its not appearing in product details"). A file can be on
+   * disk and still be attached to nobody — the two facts are different questions
+   * and the panel could only answer the first. These two numbers answer the
+   * second: how many products hold more than one image, and the most any one
+   * holds. A catalogue where every product holds one image is a DATA problem,
+   * not a file problem, and it must not look like a healthy one.
+   */
+  withMultipleImages: number;
+  maxImagesOnOneProduct: number;
 }
 
 function classify(ref: string): { kind: 'static' | 'upload'; rel: string } | null {
@@ -72,6 +83,8 @@ export function checkImageIntegrity(
   const missing: MissingImage[] = [];
   let checked = 0;
   let productsWithImages = 0;
+  let withMultipleImages = 0;
+  let maxImagesOnOneProduct = 0;
 
   for (const row of rows) {
     const refs: string[] = [];
@@ -91,6 +104,8 @@ export function checkImageIntegrity(
 
     const ours = refs.filter((r) => classify(r) !== null);
     if (ours.length) productsWithImages += 1;
+    if (ours.length > 1) withMultipleImages += 1;
+    if (ours.length > maxImagesOnOneProduct) maxImagesOnOneProduct = ours.length;
 
     for (const ref of ours) {
       checked += 1;
@@ -101,5 +116,5 @@ export function checkImageIntegrity(
     }
   }
 
-  return { checked, productsWithImages, missing, ok: missing.length === 0 };
+  return { checked, productsWithImages, missing, ok: missing.length === 0, withMultipleImages, maxImagesOnOneProduct };
 }

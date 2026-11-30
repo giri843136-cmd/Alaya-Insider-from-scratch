@@ -506,11 +506,8 @@ export function insertProduct(
    * is claiming an identity the catalogue does not know, and guessing which of
    * the two is right would be inventing data.
    */
-  const hasOwnDestination = Boolean(
-    row.india_affiliate_url || row.us_affiliate_url || row.global_affiliate_url || row.affiliate_url,
-  );
   const earlyTitleKey = normalizeTitleKey(row.name);
-  const titleOwner = !asinMatch && !binned && !rowAsin(row) && !hasOwnDestination && earlyTitleKey
+  const titleOwner = !asinMatch && !binned && !rowAsin(row) && earlyTitleKey
     ? identity.aliveByTitle.get(earlyTitleKey) ?? null
     : null;
   const match: { id: string; slug: string; name: string; status?: string } | null = asinMatch || binned || titleOwner;

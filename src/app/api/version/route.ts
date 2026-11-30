@@ -4,6 +4,7 @@ import path from 'path';
 import getDb from '@/lib/db';
 import { ensureDbReady } from '@/lib/init';
 import { checkImageIntegrity } from '@/lib/image-integrity';
+import { openServedMedia } from '@/lib/media-serve';
 import { contentSnapshot, type ContentSnapshot } from '@/lib/content-revision';
 import { lastSeedReport, seedFileOnDisk, bundledSeedAvailable } from '@/lib/seed-catalogue';
 import { lastSeedRefresh, seedRefreshFailures } from '@/lib/persisted-seed';
@@ -143,8 +144,16 @@ export async function GET(request: Request) {
   const instanceStartedAt = new Date(Math.round(Date.now() - process.uptime() * 1000));
 
   let products = 0;
-  let images: { ok: boolean; checked: number; missingCount: number; sampled?: boolean } = { ok: false, checked: 0, missingCount: 0 };
+  let images: {
+    ok: boolean;
+    checked: number;
+    missingCount: number;
+    sampled?: boolean;
+    withMultipleImages?: number;
+    maxImagesOnOneProduct?: number;
+  } = { ok: false, checked: 0, missingCount: 0 };
   let imageFiles: { count: number; capped: boolean } = { count: 0, capped: false };
+  let serveCheck: { file: string; ok: boolean; status?: number; reason?: string } | null = null;
   // What THIS server's database actually contains, hashed. Two devices that
   // disagree here are talking to two stores — no amount of cache-busting will
   // ever reconcile them, and the edit is landing in only one file.
@@ -189,9 +198,26 @@ export async function GET(request: Request) {
       ok: report.ok,
       checked: report.checked,
       missingCount: report.missing.length,
+      // Do the PRODUCTS hold their images, not just the disk? See
+      // ImageIntegrityReport.withMultipleImages.
+      withMultipleImages: report.withMultipleImages,
+      maxImagesOnOneProduct: report.maxImagesOnOneProduct,
       ...(sample.sampled ? { sampled: true } : {}),
     };
     content = contentSnapshot(db);
+    // CAN AN UPLOAD ACTUALLY BE FETCHED? The exact decision the serving route
+    // makes, run against a file the catalogue really references. `missingCount`
+    // only proves a file exists on disk; this proves the browser can have it.
+    const firstUpload = sample.rows
+      .flatMap((r: any) => [r.primary_image, ...(typeof r.gallery_images === 'string' ? [r.gallery_images] : [])])
+      .find((v: any) => typeof v === 'string' && v.startsWith('/api/uploads/'));
+    if (firstUpload) {
+      const file = String(firstUpload).slice('/api/uploads/'.length);
+      const served = openServedMedia(file);
+      serveCheck = served.ok
+        ? { file, ok: true }
+        : { file, ok: false, status: served.status, reason: served.reason };
+    }
   } catch {
     // A database that cannot be read is itself the answer — report it below.
   }
@@ -235,6 +261,10 @@ export async function GET(request: Request) {
       mediaStorage: {
         persistent: resolveMediaStorage().persistent,
         ...(resolveMediaStorage().reason ? { reason: resolveMediaStorage().reason } : {}),
+        // One referenced upload, fetched through the same validation the
+        // /api/uploads route applies. `ok: false` here means every imported
+        // image is invisible in the browser even though it is on disk.
+        ...(serveCheck ? { serveCheck } : {}),
       },
       catalogueRevision: getCatalogueRevision(getDb()),
       // The off-host copy: configured or not, and what it last did. A backup
