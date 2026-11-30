@@ -268,6 +268,24 @@ answer that will not change — `403`, `404`, an HTML page instead of an image, 
 file over the size limit, a host that is not allowed — is reported on the first
 attempt, with the same sentence as before.
 
+## "Stored in media" and "on the page" are two different questions (2026-11-30)
+
+`GET /api/version` now reports both, because the owner hit exactly the gap:
+
+- `images.missingCount` — files the catalogue names that are not on disk;
+- `images.withMultipleImages` / `images.maxImagesOnOneProduct` — how many
+  products hold **more than one** image, and the most any one holds. A
+  catalogue where every product holds one image is a data problem, not a file
+  problem, and it must not look healthy;
+- `mediaStorage.serveCheck` — one image the catalogue really references, run
+  through the *same* decision the `/api/uploads/[filename]` route makes
+  (containment, extension, and a byte-level check that the file is the image its
+  name claims). `ok: false` there means every imported image is invisible in a
+  browser even though it is on disk.
+
+The serving decision moved out of the route into `src/lib/media-serve.ts` so the
+route, the panel and the guard tests cannot disagree about it.
+
 ## Refusals you will see (never silent)
 
 - Unknown category: `Unknown category "<cell>" — create it in the admin first

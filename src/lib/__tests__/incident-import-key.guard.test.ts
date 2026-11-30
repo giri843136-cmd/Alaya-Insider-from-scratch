@@ -265,19 +265,45 @@ describe('title fallback: explicit, never silent (no asin in the row)', () => {
   });
 
   /**
-   * The other half of the ruling: a row that DOES bring its own destination can
-   * stand on its own, so a shared title means two listings and the importer
-   * still refuses rather than choosing which one to overwrite.
+   * The line is the ASIN, not the buy link (owner, 2026-11-30 — his two
+   * remaining rows: no asin, title already here, their own Amazon URL). No asin
+   * means the row has no stable external key at all, so the shared title is the
+   * only identity on either side; it is adopted, and the row's own link becomes
+   * the product's link because the row supplied it.
    */
-  it('a title match on a row that brings its own affiliate URL is still refused — two listings, not a guess', async () => {
+  it('a row with no asin but its OWN affiliate URL is adopted by title too', async () => {
     const csv = [
       'name,category,brand,affiliate_url,status',
       'Muji Aroma Diffuser,Incident Beauty,Incident Brand,https://www.amazon.in/dp/B0NEWLIST1?tag=x,draft',
     ].join('\n');
     const r = await callImport(csv);
+    expect(r.body.imported).toBe(1);
+    expect(r.body.rows[0].updated).toBe(true);
+    expect(r.body.rows[0].slug).toBe('muji-aroma-diffuser');
+    const db = dbh();
+    const row = db.prepare('SELECT id, affiliate_url FROM products WHERE slug = ?').get('muji-aroma-diffuser') as any;
+    const count = (db.prepare('SELECT COUNT(*) as n FROM products WHERE slug LIKE ?').get('muji-aroma-diffuser%') as any).n;
+    db.close();
+    expect(count).toBe(1);
+    expect(row.id).toBe('p-live');
+    expect(row.affiliate_url).toContain('B0NEWLIST1');
+  });
+
+  /**
+   * The half that must still refuse: the row claims an ASIN the catalogue does
+   * not know, and the title belongs to another product. Two identities, one
+   * title — importing either one would invent an identity, so the row waits for
+   * the operator to say which product it is.
+   */
+  it('a title match on a row with an UNKNOWN asin is still refused — two identities, one title', async () => {
+    const csv = [
+      'name,category,brand,asin,status',
+      'Muji Aroma Diffuser,Incident Beauty,Incident Brand,B0STRANGER,draft',
+    ].join('\n');
+    const r = await callImport(csv);
     expect(r.body.imported).toBe(0);
     const msg = r.body.rows[0].error || (r.body.rows[0].errors || []).join('; ');
-    expect(msg).toMatch(/already exists/i);
+    expect(msg).toMatch(/ambiguity/i);
     expect(msg).toMatch(/muji-aroma-diffuser/);
   });
 
