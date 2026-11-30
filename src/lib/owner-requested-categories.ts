@@ -42,7 +42,28 @@ const DEPARTMENT = {
   seo_description:
     'Baby and nursery products at Alaya Insider: clothes, sleep and feeding essentials, chosen for ' +
     'quality, thoughtful design and everyday use.',
+  /**
+   * The 3:1 banner (owner, 2026-11-30: "generate a banner image for baby and
+   * nursing department"), committed with the build and served from this path.
+   * Slot law: a banner lives in `banner_image` and never in the tile slot.
+   */
+  banner_image: '/images/categories/fashion/baby-nursery-banner.webp',
 };
+
+/**
+ * Put the committed banner in the slot — but only while the slot is empty, or
+ * already holds exactly this file. An upload the owner makes in Art Studio is
+ * his, and this never overwrites it.
+ */
+function wireBanner(db: any, id: string): void {
+  const row = db.prepare('SELECT banner_image FROM categories WHERE id = ?').get(id) as
+    | { banner_image?: string | null }
+    | undefined;
+  const current = row?.banner_image || '';
+  if (current && current !== DEPARTMENT.banner_image) return;
+  if (current === DEPARTMENT.banner_image) return; // already wired
+  db.prepare('UPDATE categories SET banner_image = ? WHERE id = ?').run(DEPARTMENT.banner_image, id);
+}
 
 export interface EnsuredCategory {
   slug: string;
@@ -87,6 +108,7 @@ export function ensureOwnerRequestedCategories(db: any): EnsuredCategory[] {
         return [{ slug: SLUG, created: false }];
       }
     }
+    wireBanner(db, row.id);
     return [{ slug: SLUG, created: false }];
   }
 
@@ -116,6 +138,8 @@ export function ensureOwnerRequestedCategories(db: any): EnsuredCategory[] {
     DEPARTMENT.seo_title,
     DEPARTMENT.seo_description,
   );
+  const created = db.prepare('SELECT id FROM categories WHERE slug = ?').get(SLUG) as { id: string };
+  wireBanner(db, created.id);
   return [{ slug: SLUG, created: true }];
 }
 

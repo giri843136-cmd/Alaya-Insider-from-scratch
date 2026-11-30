@@ -119,6 +119,24 @@ describe('Baby & Nursery — created once, owned by the owner, never undone', ()
     db.prepare("UPDATE categories SET parent_id = (SELECT id FROM categories WHERE slug = 'fashion') WHERE slug = 'baby-nursery'").run();
   });
 
+  it('carries its banner in the banner slot, and an owner upload is never overwritten', () => {
+    const fs = require('fs');
+    const path = require('path');
+    // the committed art exists at the path the row stores (a dead ref is a 404 box)
+    const r = row();
+    expect(r.banner_image).toBe('/images/categories/fashion/baby-nursery-banner.webp');
+    expect(fs.existsSync(path.join(process.cwd(), 'public', r.banner_image.replace(/^\//, '')))).toBe(true);
+    // slot law: the banner is never copied into the 4:3 tile slot
+    expect(r.image || '').not.toContain('banner');
+
+    // an upload the owner makes in Art Studio keeps the slot
+    db.prepare("UPDATE categories SET banner_image = '/api/uploads/owner-banner.jpg' WHERE slug = 'baby-nursery'").run();
+    ensure(db);
+    expect(row().banner_image).toBe('/api/uploads/owner-banner.jpg');
+    // restore
+    db.prepare("UPDATE categories SET banner_image = ? WHERE slug = 'baby-nursery'").run('/images/categories/fashion/baby-nursery-banner.webp');
+  });
+
   it('makes no experience claim — no review basis exists for a category', () => {
     const text = `${copy.description} ${copy.seo_description} ${copy.seo_title}`;
     expect(text).not.toMatch(/\bwe tested\b|\bour review\b|\bwe tried\b|\bhands[- ]on\b|\bwe wore\b/i);
