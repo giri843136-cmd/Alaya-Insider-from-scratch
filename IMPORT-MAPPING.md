@@ -15,14 +15,34 @@ Every CSV row's `category` cell must name an EXISTING category. Unknown
 categories are REFUSED at import (never auto-created) — the P4 owner ruling,
 because a category row rewrites the nav tree.
 
+The live tree is the owner's 451-node master plan (`seeds/alaya-taxonomy-v1.csv`,
+loaded by `applyCategoryTaxonomy`): 15 departments, their children, and the
+parked legacy rows that are never routed.
+
 The `brand` cell is different: a brand named in your file is **created on
 import** (owner ruling 2026-11-29 — the product is worth more than the missing
 catalogue row). The preview lists every brand it will create before you press
 Apply, and the result reports them as `brandsCreated`; nothing is added
 silently.
-The live tree is the owner's 451-node master plan (`seeds/alaya-taxonomy-v1.csv`,
-loaded by `applyCategoryTaxonomy`): 15 departments, their children, and the
-parked legacy rows that are never routed.
+
+## Which way round is the row? (category vs subcategory)
+
+The site's tree is **Department → Category → Subcategory**. A file can name the
+row either way round, and the importer resolves the pair by relationship rather
+than by column position:
+
+- `category` = a branch, `subcategory` = one of its children → used as written
+  (the usual export).
+- `category` = the most specific node, `subcategory` = the branch it sits in
+  (`Fashion & Apparel > Women's Wardrobe`) → the product is filed under the
+  branch with the specific node as its subcategory, and the row says so.
+- `subcategory` names nothing on this site, or a node in another branch → the
+  cell is left out with a warning; the product still imports under `category`.
+
+A `category` that names nothing is still a refusal — a product has to live
+somewhere real. HTML entities are decoded first, because a scraped sheet writes
+`Fashion &amp; Apparel &gt; Women's Wardrobe` and `Liu &amp; Qu`: both are read as
+the text they are, not the escaping.
 
 ## Departments (the main tier)
 
@@ -154,6 +174,10 @@ out and named on the row**, and the product imports:
   `full_description` 8,000, `short_description` 500, …). The text is not cut —
   it is left out whole, and the row says so. Shorten it in the sheet and
   re-import that row to bring it in.
+- A **number stored at spreadsheet precision** (`4.5000000000000000`,
+  `1299.000000000000`). It is compacted to the number it is (`4.5`, `1299`);
+  a number too long for its column is left out and named. A numeric cell never
+  refuses a product.
 - A **number cell holding text with no number in it** (`rating` =
   "Rated four and a half out of five", `current_price` = "free"). The cell is
   left out and named on the row; the product still imports, with that column

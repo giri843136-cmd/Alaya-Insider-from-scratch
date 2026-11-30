@@ -98,6 +98,110 @@ export function findSubcategoryId(db: Database.Database, name: string, parentId:
   return row?.id ?? null;
 }
 
+type CategoryNode = { id: string; name: string; parent_id: string | null };
+
+function categoryNode(db: Database.Database, id: string): CategoryNode | null {
+  const row = prepareCached(db, 'SELECT id, name, parent_id FROM categories WHERE id = ?').get(id) as any;
+  return row ? { id: row.id, name: row.name, parent_id: row.parent_id ?? null } : null;
+}
+
+/** Walk a `Department > Category > …` path from the root; null when any step is unknown. */
+function findCategoryByPath(db: Database.Database, segments: string[]): string | null {
+  let parentId: string | null = null;
+  for (const seg of segments) {
+    const slug = slugify(seg, { lower: true, strict: true });
+    const row = (
+      parentId === null
+        ? prepareCached(db, 'SELECT id FROM categories WHERE (name = ? OR slug = ?) AND parent_id IS NULL').get(seg, slug)
+        : prepareCached(db, 'SELECT id FROM categories WHERE (name = ? OR slug = ?) AND parent_id = ?').get(seg, slug, parentId)
+    ) as any;
+    if (!row) return null;
+    parentId = row.id;
+  }
+  return parentId;
+}
+
+/** Split a cell that names a branch (`A > B`) instead of a single category. */
+function pathSegments(cell: string): string[] {
+  return cell
+    .split(/\s*(?:>|\u203a|\u00bb|\u2192)\s*/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+/**
+ * WHICH WAY ROUND IS THE FILE? (owner's workbook, 2026-11-30)
+ *
+ * The site's tree is Department → Category → Subcategory. The owner's sheet
+ * writes the row the other way round: `category` holds the most specific node
+ * ("Denim, Trousers & Skirts") and `subcategory` holds the branch it sits in
+ * ("Fashion & Apparel > Women's Wardrobe"). Read literally, the importer asked
+ * for a CHILD of the leaf and refused all 27 rows that had a subcategory at
+ * all — while the row itself already told us exactly where it belongs.
+ *
+ * So the pair is resolved by relationship, not by column position:
+ *   - subcategory is a CHILD of category  → use as written (the usual export);
+ *   - subcategory is an ANCESTOR of category → the sheet is leaf-first: file
+ *     under the ancestor, with the leaf as its subcategory (named on the row);
+ *   - subcategory names nothing on this site, or a node in another branch →
+ *     leave it out with a named warning; the product still imports under the
+ *     category cell, which is the precise, existing node.
+ *
+ * Nothing is invented and nothing is dropped silently. An unknown CATEGORY is
+ * still a refusal: a product has to live somewhere real.
+ */
+export function resolveCategoryPlacement(
+  db: Database.Database,
+  categoryCell: string,
+  subcategoryCell: string | undefined,
+): { categoryId: string | null; subcategoryId: string | null; warnings: string[] } {
+  const warnings: string[] = [];
+  const categoryId = findCategoryId(db, categoryCell);
+  if (!categoryId) return { categoryId: null, subcategoryId: null, warnings };
+  const cell = (subcategoryCell || '').trim();
+  if (!cell) return { categoryId, subcategoryId: null, warnings };
+
+  const segments = pathSegments(cell);
+  const resolved =
+    (segments.length > 1 ? findCategoryByPath(db, segments) ?? findCategoryId(db, segments[segments.length - 1]) : null) ??
+    findCategoryId(db, cell) ??
+    (segments.length ? findCategoryId(db, segments[segments.length - 1]) : null);
+
+  if (!resolved) {
+    warnings.push(
+      `subcategory "${cell}" is not a category on this site — it was left out so the product could still import; the product is filed under "${categoryCell}"`,
+    );
+    return { categoryId, subcategoryId: null, warnings };
+  }
+  if (resolved === categoryId) return { categoryId, subcategoryId: null, warnings };
+
+  const child = categoryNode(db, resolved);
+  if (child && child.parent_id === categoryId) {
+    return { categoryId, subcategoryId: resolved, warnings };
+  }
+
+  // Is `resolved` an ancestor of the category cell? Walk up from the category.
+  let node = categoryNode(db, categoryId);
+  let guardian: CategoryNode | null = null;
+  for (let i = 0; node && node.parent_id && i < 12; i++) {
+    const parent = categoryNode(db, node.parent_id);
+    if (!parent) break;
+    if (parent.id === resolved) { guardian = parent; break; }
+    node = parent;
+  }
+  if (guardian) {
+    warnings.push(
+      `subcategory "${cell}" names the branch this product sits in — filed under "${guardian.name}" with "${categoryCell}" as its subcategory`,
+    );
+    return { categoryId: guardian.id, subcategoryId: categoryId, warnings };
+  }
+
+  warnings.push(
+    `subcategory "${cell}" is not under category "${categoryCell}" — it was left out so the product could still import`,
+  );
+  return { categoryId, subcategoryId: null, warnings };
+}
+
 /** P4: local paths are checked against the real image library; external URLs say so. */
 export function imageWarning(primaryImage: string): string | null {
   if (!primaryImage) return null;
@@ -247,22 +351,21 @@ export function insertProduct(
   const base: RowOutcome = { line: row.line, name: row.name, ok: false, warnings: [] };
 
   const baseSlug = row.slug || slugifyName(row.name);
-  const categoryId = findCategoryId(db, row.category);
-  if (!categoryId) {
+  // WHERE THE PRODUCT LIVES. The pair is resolved together because the owner's
+  // sheet writes the leaf first and its branch second (see
+  // resolveCategoryPlacement) — the placement decides BOTH ids or refuses.
+  const placed = resolveCategoryPlacement(db, row.category, row.subcategory);
+  if (!placed.categoryId) {
     return { ...base, error: `Unknown category "${row.category}" — create it in the admin first (importers never auto-create categories)` };
   }
+  const categoryId: string = placed.categoryId;
+  const subcategoryId: string | null = placed.subcategoryId;
+  warnings.push(...placed.warnings);
   let brandId: string | null = null;
   if (row.brand) {
     const brand = ensureBrand(db, row.brand);
     brandId = brand.id;
     if (brand.created) createdBrands?.add(row.brand);
-  }
-  let subcategoryId: string | null = null;
-  if (row.subcategory) {
-    subcategoryId = findSubcategoryId(db, row.subcategory, categoryId);
-    if (!subcategoryId) {
-      return { ...base, error: `Unknown subcategory "${row.subcategory}" under category "${row.category}" — choose an existing child category` };
-    }
   }
 
   const generatedIndiaUrl = row.india_asin ? amazonUrl('in', row.india_asin) : '';
