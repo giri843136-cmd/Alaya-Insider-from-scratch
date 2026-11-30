@@ -215,11 +215,16 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       global_affiliate_network: data.global_affiliate_network ?? existing.global_affiliate_network,
       global_tracking_id: data.global_tracking_id ?? existing.global_tracking_id,
       global_cta_label: data.global_cta_label ?? existing.global_cta_label,
+      // STORE NAME (owner, 2026-11-30): what the buy panel calls this shop.
+      // '' = derive it (marketplace the URL names, else the storefront this
+      // column serves). Bounded like every other label field.
+      global_store_label: String(data.global_store_label ?? existing.global_store_label ?? '').trim().slice(0, 40),
       global_active: data.global_active !== undefined ? (data.global_active ? 1 : 0) : existing.global_active,
       india_affiliate_url: data.india_affiliate_url ?? existing.india_affiliate_url,
       india_affiliate_network: data.india_affiliate_network ?? existing.india_affiliate_network,
       india_tracking_id: data.india_tracking_id ?? existing.india_tracking_id,
       india_cta_label: data.india_cta_label ?? existing.india_cta_label,
+      india_store_label: String(data.india_store_label ?? existing.india_store_label ?? '').trim().slice(0, 40),
       india_active: data.india_active !== undefined ? (data.india_active ? 1 : 0) : existing.india_active,
       us_affiliate_url: data.us_affiliate_url ?? existing.us_affiliate_url ?? '',
       // Other

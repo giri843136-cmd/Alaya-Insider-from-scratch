@@ -28,8 +28,8 @@ const defaultProduct = {
   buying_advice: '', tags: [] as string[], status: 'draft',
   is_featured: false, is_trending: false, is_editors_pick: false,
   affiliate_url: '', marketplace: '', affiliate_network: '', tracking_id: '', cta_text: 'Check Price',
-  global_affiliate_url: '', global_affiliate_network: '', global_tracking_id: '', global_cta_label: 'Explore Global Options', global_active: true,
-  india_affiliate_url: '', india_affiliate_network: '', india_tracking_id: '', india_cta_label: 'Explore India', india_active: true,
+  global_affiliate_url: '', global_affiliate_network: '', global_tracking_id: '', global_cta_label: 'Explore Global Options', global_store_label: '', global_active: true,
+  india_affiliate_url: '', india_affiliate_network: '', india_tracking_id: '', india_cta_label: 'Explore India', india_store_label: '', india_active: true,
   us_affiliate_url: '',
   seo_title: '', seo_description: '', canonical_url: '', focus_keyword: '',
   test_period: '', test_method: '', reviewer_name: '', reviewer_date: '', verdict: '',
@@ -92,9 +92,9 @@ export default function ProductEditor({ productId }: Props) {
               is_trending: !!p.is_trending, is_editors_pick: !!p.is_editors_pick,
               affiliate_url: p.affiliate_url || '', marketplace: p.marketplace || '',
               global_affiliate_url: p.global_affiliate_url || '', global_affiliate_network: p.global_affiliate_network || '',
-              global_tracking_id: p.global_tracking_id || '', global_cta_label: p.global_cta_label || 'Explore Global Options', global_active: !!p.global_active,
+              global_tracking_id: p.global_tracking_id || '', global_cta_label: p.global_cta_label || 'Explore Global Options', global_store_label: p.global_store_label || '', global_active: !!p.global_active,
               india_affiliate_url: p.india_affiliate_url || '', india_affiliate_network: p.india_affiliate_network || '',
-              india_tracking_id: p.india_tracking_id || '', india_cta_label: p.india_cta_label || 'Explore India', india_active: !!p.india_active,
+              india_tracking_id: p.india_tracking_id || '', india_cta_label: p.india_cta_label || 'Explore India', india_store_label: p.india_store_label || '', india_active: !!p.india_active,
               us_affiliate_url: p.us_affiliate_url || '',
               affiliate_network: p.affiliate_network || '', tracking_id: p.tracking_id || '',
               cta_text: p.cta_text || 'Check Price',
@@ -762,6 +762,15 @@ export default function ProductEditor({ productId }: Props) {
                   <div><label className="text-xs font-medium text-gray-500 mb-1 block">Tracking ID</label>
                     <input type="text" value={form.global_tracking_id || ''} onChange={e => setForm(f => ({ ...f, global_tracking_id: e.target.value }))} className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm" /></div>
                 </div>
+                <div>
+                  <label className="text-xs font-medium text-gray-500 mb-1 block">Store name (shown on the buy button)</label>
+                  <input type="text" value={form.global_store_label || ''} onChange={e => setForm(f => ({ ...f, global_store_label: e.target.value }))} className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm" placeholder="amazon.com" />
+                  <p className="text-[11px] text-gray-400 mt-1">
+                    Leave empty and the panel names the shop itself: the marketplace the URL points at, or
+                    <strong> amazon.com</strong> when you use an Amazon short link (link.amazon / amzn.to), which does not say which store it opens.
+                    Type a name only when this link goes somewhere else — it is shown to shoppers exactly as written.
+                  </p>
+                </div>
                 <div><label className="text-xs font-medium text-gray-500 mb-1 block">CTA Label</label>
                   <input type="text" value={form.global_cta_label || ''} onChange={e => setForm(f => ({ ...f, global_cta_label: e.target.value }))} className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm" placeholder="Explore Global Options" /></div>
               </div>
@@ -796,6 +805,14 @@ export default function ProductEditor({ productId }: Props) {
                     <input type="text" value={form.india_affiliate_network || ''} onChange={e => setForm(f => ({ ...f, india_affiliate_network: e.target.value }))} className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm" placeholder="Amazon Associates" /></div>
                   <div><label className="text-xs font-medium text-gray-500 mb-1 block">Tracking ID</label>
                     <input type="text" value={form.india_tracking_id || ''} onChange={e => setForm(f => ({ ...f, india_tracking_id: e.target.value }))} className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm" /></div>
+                </div>
+                <div>
+                  <label className="text-xs font-medium text-gray-500 mb-1 block">Store name (shown on the buy button)</label>
+                  <input type="text" value={form.india_store_label || ''} onChange={e => setForm(f => ({ ...f, india_store_label: e.target.value }))} className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm" placeholder="amazon.in" />
+                  <p className="text-[11px] text-gray-400 mt-1">
+                    Leave empty and the panel names the shop itself — here that is <strong>amazon.in</strong>, including for an
+                    Amazon short link. Type a name only when this link goes somewhere else.
+                  </p>
                 </div>
                 <div><label className="text-xs font-medium text-gray-500 mb-1 block">CTA Label</label>
                   <input type="text" value={form.india_cta_label || ''} onChange={e => setForm(f => ({ ...f, india_cta_label: e.target.value }))} className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm" placeholder="Explore India" /></div>

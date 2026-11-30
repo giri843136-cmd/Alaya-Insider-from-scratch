@@ -64,9 +64,11 @@ export function initializeDatabase() {
       -- DUAL DESTINATION SYSTEM
       global_affiliate_url TEXT DEFAULT '', global_affiliate_network TEXT DEFAULT '',
       global_tracking_id TEXT DEFAULT '', global_cta_label TEXT DEFAULT 'Explore Global Options',
+      global_store_label TEXT DEFAULT '',
       global_active INTEGER DEFAULT 1,
       india_affiliate_url TEXT DEFAULT '', india_affiliate_network TEXT DEFAULT '',
       india_tracking_id TEXT DEFAULT '', india_cta_label TEXT DEFAULT 'Explore India',
+      india_store_label TEXT DEFAULT '',
       india_active INTEGER DEFAULT 1,
       -- Legacy single-link fields kept for backward compat
       affiliate_url TEXT DEFAULT '', marketplace TEXT DEFAULT '',
@@ -365,6 +367,12 @@ export function initializeDatabase() {
   // Migration: add the US affiliate URL column for the dual-store system
   // (amazon.com listing alongside the existing amazon.in one).
   try { db.exec(`ALTER TABLE products ADD COLUMN us_affiliate_url TEXT DEFAULT ''`); } catch {}
+  // STORE NAME (owner, 2026-11-30): what the buy panel calls the shop behind
+  // each destination. '' = derive it (the marketplace the URL names, or the
+  // storefront the column serves for an opaque Amazon short link) — never
+  // "Retailer", never the short-link host. See src/lib/store-labels.ts.
+  try { db.exec(`ALTER TABLE products ADD COLUMN global_store_label TEXT DEFAULT ''`); } catch {}
+  try { db.exec(`ALTER TABLE products ADD COLUMN india_store_label TEXT DEFAULT ''`); } catch {}
 
   // UNIT J (owner, 2026-09-26): recorded image provenance. '' = UNVERIFIED —
   // flagged in the admin, never blocked. One of owner-photographed /

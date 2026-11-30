@@ -316,3 +316,25 @@ compared.
 - `image_source` junk (anything not one of `owner-photographed`,
   `owner-generated`, `supplier-permissioned`) normalizes to empty =
   UNVERIFIED — the row still imports, flagged for review.
+
+## What the buy button calls the shop (owner ruling, 2026-11-30)
+
+The panel on a product page used to print the link, not the shop:
+
+    RETAILER
+    Shop at link.amazon
+
+"Retailer" is gone, and an Amazon short link (`link.amazon/…`, `amzn.to/…`,
+`a.co/…`) is now named by the storefront its column stands for — the India
+column says **amazon.in**, the global column says **amazon.com** — with a line
+saying it opens Amazon's shortened link. A URL that names its marketplace keeps
+its own name (`amazon.co.uk` stays `amazon.co.uk`), and a link to a different
+shop still reads as that shop.
+
+To overrule the wording, use **Products → [product] → Affiliate → Store name**
+(one per destination: Global and India). Leave it empty and the panel derives
+the name. Whatever you type is shown to shoppers exactly as written, so type
+`amazon.com`, not a sentence.
+
+The spreadsheet has no column for this on purpose: a re-import never changes it.
+Set it in the admin once and it stays.

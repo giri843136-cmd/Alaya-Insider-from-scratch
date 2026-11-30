@@ -2,7 +2,8 @@
 
 import PaidLinkTag from './PaidLinkTag';
 import { sendClickBeacon } from '@/lib/click-beacon';
-import { isAmazonHost, safeOutboundUrl } from '@/lib/outbound-url';
+import { safeOutboundUrl } from '@/lib/outbound-url';
+import { resolveStore, storeRegionLabel, type StoreSlot } from '@/lib/store-labels';
 
 interface Props { product: any; compact?: boolean; }
 
@@ -11,9 +12,15 @@ interface Destination {
   href: string;
   /** Host without `www.` — what the visitor is actually being sent to. */
   host: string;
-  /** 'Amazon.in', 'Amazon.com', … or the retailer's own host. */
+  /**
+   * What the shopper reads as the shop: "amazon.com", "amazon.in", the
+   * admin's "Store name" override, or a real retailer's host. Never "Retailer"
+   * and never the opaque short link itself (owner, 2026-11-30).
+   */
   provider: string;
   isAmazon: boolean;
+  /** True when the href is an Amazon short link we labelled by its column. */
+  viaShortLink: boolean;
   countryLabel: string;
   flag: string;
 }
@@ -61,15 +68,23 @@ export default function DestinationSelector({ product, compact = false }: Props)
     const resolved = resolve(raw);
     if (!resolved) return null;
     const { href, host } = resolved;
-    const amazon = isAmazonHost(host);
-    const provider = amazon ? `Amazon.${host.replace(/^amazon\./, '')}` : host;
-    const countryLabel = !amazon
-      ? 'Retailer'
-      : host === 'amazon.in' ? 'India'
-      : host === 'amazon.com' ? 'United States'
-      : 'International';
-    const flag = !amazon ? '🛍️' : host === 'amazon.in' ? '🇮🇳' : host === 'amazon.com' ? '🇺🇸' : '🌍';
-    return { key, href, host, provider, isAmazon: amazon, countryLabel, flag };
+    // THE STORE THE SHOPPER THINKS IN (owner, 2026-11-30). "Shop at
+    // link.amazon" named the link, not the shop; the admin's Store name field
+    // now wins, then the marketplace the URL names, then the storefront this
+    // column serves (India → amazon.in, global → amazon.com).
+    const slot: StoreSlot = key === 'in' ? 'india' : 'global';
+    const identity = resolveStore(host, slot, key === 'in' ? p.india_store_label : p.global_store_label);
+    const provider = identity.store;
+    const amazon = identity.isAmazon;
+    // Never "Retailer": a shopper reads a region, and for an opaque short link
+    // the honest region is the one this column stands for.
+    const countryLabel = storeRegionLabel(identity, slot);
+    const flag = !amazon
+      ? (slot === 'india' ? '🇮🇳' : '🌍')
+      : provider === 'amazon.in' ? '🇮🇳'
+      : provider === 'amazon.com' ? '🇺🇸'
+      : '🌍';
+    return { key, href, host, provider, isAmazon: amazon, viaShortLink: identity.viaShortLink, countryLabel, flag };
   };
 
   const indiaDest = p.india_active
@@ -151,6 +166,11 @@ export default function DestinationSelector({ product, compact = false }: Props)
           <h3 className="text-[15px] font-semibold text-accent mt-0.5 leading-snug">
             {d.isAmazon ? `Shop on ${d.provider}` : `Shop at ${d.provider}`}
           </h3>
+          {d.viaShortLink && (
+            <p className="text-[11px] text-gray-400 mt-0.5">
+              Opens Amazon&apos;s shortened link — it takes you to the {d.provider} store.
+            </p>
+          )}
           <p className="text-[12px] text-gray-400 mt-1 leading-relaxed">{honestPriceNote}</p>
           <div
             className={
