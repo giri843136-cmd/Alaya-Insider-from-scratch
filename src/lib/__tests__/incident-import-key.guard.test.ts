@@ -361,3 +361,52 @@ describe('operator-supplied slug column', () => {
     expect(old).toBeUndefined();
   });
 });
+
+/**
+ * OWNER REPORT, 2026-11-30 — "my published product went back to draft".
+ *
+ * He publishes in the admin; the spreadsheet still says `draft`, because
+ * publishing never writes back to a sheet. The importer read that stale cell as
+ * an instruction and took a live page down — the same erasure as an empty cell
+ * wiping a stored ASIN, except this one hides the product from the public.
+ *
+ * A stored "published" now survives a sheet that says anything else, and the row
+ * says so. Demoting a live product stays a deliberate admin action.
+ */
+describe('status: the sheet may promote, never demote a live page', () => {
+  const csvWithStatus = (status: string) =>
+    `name,category,brand,status\nMuji Aroma Diffuser,Incident Beauty,Incident Brand,${status}\n`;
+
+  const statusOfPLive = () => {
+    const db = dbh();
+    const row = db.prepare("SELECT status FROM products WHERE id = 'p-live'").get() as any;
+    db.close();
+    return row?.status;
+  };
+
+  it('a stale "draft" in the sheet does not unpublish a live product — and says so', async () => {
+    expect(statusOfPLive()).toBe('published');
+    const r = await callImport(csvWithStatus('draft'));
+    expect(r.status).toBe(200);
+    expect(r.body.imported).toBe(1);
+    expect(r.body.rows[0].ok).toBe(true);
+    expect(statusOfPLive()).toBe('published');
+    const warning = (r.body.rows[0].warnings || []).join(' ');
+    expect(warning).toMatch(/kept published/i);
+    expect(warning).toMatch(/Unpublish it in the admin/i);
+  });
+
+  it('the same holds for any other status the sheet still carries', async () => {
+    const r = await callImport(csvWithStatus('in_review'));
+    expect(r.status).toBe(200);
+    expect(statusOfPLive()).toBe('published');
+    expect((r.body.rows[0].warnings || []).join(' ')).toMatch(/kept published/i);
+  });
+
+  it('an already-published sheet cell is a no-op, with no warning about status', async () => {
+    const r = await callImport(csvWithStatus('published'));
+    expect(r.status).toBe(200);
+    expect(statusOfPLive()).toBe('published');
+    expect((r.body.rows[0].warnings || []).join(' ')).not.toMatch(/kept published/i);
+  });
+});

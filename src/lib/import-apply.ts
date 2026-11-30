@@ -554,6 +554,31 @@ export function insertProduct(
       sup[field] === true ? incoming : (legacyAsinImport && derived ? derived : stored);
     const globalNetwork = row.global_affiliate_network || (row.us_asin ? 'Amazon Associates' : '');
     const indiaNetwork = row.india_affiliate_network || (row.india_asin ? 'Amazon Associates' : '');
+    /**
+     * STATUS — the sheet may PROMOTE, never demote a live page (owner report,
+     * 2026-11-30: a published product went back to draft by itself).
+     *
+     * He publishes in the admin, and the spreadsheet keeps saying "draft"
+     * because publishing never writes back to it. Re-importing the workbook
+     * (or re-running that row) therefore read a stale cell as an instruction and
+     * took a live page down — the same class of erasure as an empty cell wiping
+     * a stored ASIN, except this one hides the product from the public.
+     *
+     * So: a stored "published" survives a sheet that says anything else, and the
+     * row SAYS SO. Demoting a live product stays a deliberate admin action,
+     * where it is one named click and cannot be a side effect of a re-import.
+     * Promotion still runs the full publish gate below.
+     */
+    const sheetStatus = row.statusSupplied ? row.status : existing.status;
+    const staleDraft = existing.status === 'published' && sheetStatus !== 'published';
+    const updatedStatus = staleDraft ? 'published' : sheetStatus;
+    if (staleDraft) {
+      warnings.push(
+        `kept published — your sheet says "${sheetStatus}", but this product is live; ` +
+        `the spreadsheet is not updated when you publish in the admin, so a re-import cannot take it down. ` +
+        `Unpublish it in the admin if that is what you mean`,
+      );
+    }
     const cols: [string, unknown][] = [
       ['name', row.name],
       ['slug', requestedSlug],
@@ -581,7 +606,7 @@ export function insertProduct(
       ['buying_advice', keep(sup.buying_advice, row.buying_advice || '', existing.buying_advice)],
       ['specifications', keep(sup.specifications, JSON.stringify(row.specifications || {}), existing.specifications)],
       ['tags', keep(sup.tags, JSON.stringify(row.tags), existing.tags)],
-      ['status', row.statusSupplied ? row.status : existing.status],
+      ['status', updatedStatus],
       ['is_featured', keep(sup.is_featured, row.is_featured ? 1 : 0, existing.is_featured)],
       ['is_trending', keep(sup.is_trending, row.is_trending ? 1 : 0, existing.is_trending)],
       ['is_editors_pick', keep(sup.is_editors_pick, row.is_editors_pick ? 1 : 0, existing.is_editors_pick)],
@@ -614,7 +639,6 @@ export function insertProduct(
     ];
     // A nonblank supplied slug was checked for syntax and collision above.
     // The SQL shape stays stable across rows; only parameter values differ.
-    const updatedStatus = row.statusSupplied ? row.status : existing.status;
     if (updatedStatus === 'published' && existing.status !== 'published') {
       const blockers = validateProductPublish(Object.fromEntries(cols), existing);
       if (blockers.length > 0) {
