@@ -125,7 +125,9 @@ a link that fails leaves its cell untouched, so the row keeps a refusal naming
 the field, the URL and the reason (`not shared as "Anyone with the link"`, HTTP
 error, too large, not an image). `?fetchImages=0` turns the whole step off.
 
-A link is judged at the moment it is used: the importer resolves it to the file
+A link is read in every spelling a spreadsheet produces — `&` or `&amp;`, `https`
+or `http` (the download itself is always https), and a link wrapped across a line
+inside the cell. A link is judged at the moment it is used: the importer resolves it to the file
 already on the site by **file id**, and if the link was mangled on its way
 through a spreadsheet (double-escaped ampersands, a wrapped line) the id is still
 found. A stored image is never refused for the spelling of its link.

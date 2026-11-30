@@ -272,7 +272,15 @@ export async function POST(req: NextRequest) {
         }
       : undefined;
     const parsed = parseImportCsv(csv, { resolveImageUrl });
-    const leftoverImageLinks = imageIntake ? findDriveImageUrls(csv).length : 0;
+    // "Leftover" means a link with NO stored image behind it — not a link whose
+    // text shape the string rewriter could not match. The panel must not report
+    // a problem the rows do not have.
+    const leftoverImageLinks = imageIntake
+      ? findDriveImageUrls(csv).filter((u) => {
+          const id = driveImageId(u);
+          return !id || !imageIntake!.byId[id];
+        }).length
+      : 0;
     if (!parsed.rows.length) {
       return NextResponse.json({ error: 'No data rows found — check the header row' }, { status: 400 });
     }
