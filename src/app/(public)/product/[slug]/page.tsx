@@ -19,6 +19,7 @@ import { buildProductSchema } from '@/lib/product-schema';
 import type { Metadata } from 'next';
 import { safeJsonLd } from '@/lib/structured-data';
 import { getCspNonce } from '@/lib/csp-nonce';
+import { productGalleryImages } from '@/lib/product-gallery';
 
 // Geo-aware rendering (visitor store) requires per-request evaluation.
 export const dynamic = 'force-dynamic';
@@ -164,23 +165,13 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       ? [['Where to buy', String(product.marketplace)] as [string, string]] : []),
   ];
 
-  // Defensive: gallery_images arrives as an array in fresh rows and as a JSON
-  // string (occasionally double-encoded) in imported ones.
-  const galleryImages = (() => {
-    const raw: any = (product as any).gallery_images;
-    let arr: string[] = [];
-    if (Array.isArray(raw)) arr = raw.filter((x) => typeof x === 'string');
-    else if (typeof raw === 'string' && raw.trim()) {
-      try {
-        const once = JSON.parse(raw);
-        const twice = typeof once === 'string' ? JSON.parse(once) : once;
-        if (Array.isArray(twice)) arr = twice.filter((x) => typeof x === 'string');
-      } catch {
-        arr = [];
-      }
-    }
-    return [product.primary_image, ...arr].filter(Boolean) as string[];
-  })();
+  // ONE list of images, read the same way everywhere: the primary photograph
+  // first, then the gallery in its stored order, de-duplicated, at most six.
+  // `productGalleryImages` also expands an older row whose gallery was stored
+  // as one separator-joined string (the "4 images, 2 shown" defect,
+  // 2026-11-30) — those products show every image they stored without being
+  // re-imported.
+  const galleryImages = productGalleryImages(product.primary_image, (product as any).gallery_images);
 
   return (
     <div className="container-page py-6 sm:py-10">

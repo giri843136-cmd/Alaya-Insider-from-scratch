@@ -59,8 +59,11 @@ describe('admin gallery: several images at once', () => {
     expect(src).toMatch(/expected_updated_at:/);
   });
 
-  it('hydrates an existing gallery, accepting both array and JSON-string rows', () => {
-    expect(src).toMatch(/Array\.isArray\(p\.gallery_images\)/);
-    expect(src).toMatch(/JSON\.parse\(p\.gallery_images/);
+  it('hydrates an existing gallery through the one list reader (array, JSON string, or a string holding several links)', () => {
+    // 2026-11-30: the ad-hoc parse was replaced by expandImageList, which reads
+    // every shape a stored gallery can have — including the legacy one-string
+    // row that made "4 images" show as 2.
+    expect(src).toMatch(/expandImageList\(p\.gallery_images\)/);
+    expect(src).not.toMatch(/JSON\.parse\(p\.gallery_images/);
   });
 });

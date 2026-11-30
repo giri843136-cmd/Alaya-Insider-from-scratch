@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { productGalleryImages } from '@/lib/product-gallery';
 import ProductPlaceholder from './ProductPlaceholder';
 import type { CSSProperties } from 'react';
 import PaidLinkTag from './PaidLinkTag';
@@ -26,21 +27,12 @@ export default function ProductCard({ product, index = 0 }: Props) {
   const p = product;
   const hasAffiliate = (p.global_active && p.global_affiliate_url) || (p.india_active && p.india_affiliate_url);
   const href = `/product/${p.slug}`;
-  // Second shot on hover: the row's gallery, parsed defensively (it can arrive
-  // as an array, a JSON string or a double-encoded string).
-  const gallery = (() => {
-    let g: any = p.gallery_images;
-    if (typeof g === 'string') {
-      try {
-        g = JSON.parse(g);
-        if (typeof g === 'string') g = JSON.parse(g);
-      } catch {
-        g = [];
-      }
-    }
-    const list = Array.isArray(g) ? g.filter((x: any) => typeof x === 'string' && x.trim()) : [];
-    return list.find((x: string) => x !== p.primary_image) || '';
-  })();
+  // Second shot on hover: the row's gallery, read by the same one helper the
+  // product page uses — so a gallery stored as one separator-joined string, or
+  // as an array, or as JSON, all resolve to a real address.
+  const gallery = productGalleryImages(p.primary_image, (p as any).gallery_images).find(
+    (src) => src !== p.primary_image,
+  ) || '';
 
   return (
     <article

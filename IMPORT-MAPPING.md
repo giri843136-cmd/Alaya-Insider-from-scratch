@@ -162,6 +162,21 @@ found. A stored image is never refused for the spelling of its link.
 Files must be shared **"Anyone with the link"** — the importer has no Google
 account and never will.
 
+## How many images a product shows (2026-11-30)
+
+`gallery_images` is a **list**, and the separator is yours to choose: a pipe
+(`a|b`), a comma (`a,b`), a semicolon (`a;b`), or one link per **line** inside
+the cell. Every address is read. The primary image is a separate column and
+counts as the first image.
+
+A product shows **at most six images** (primary + five gallery). A row naming
+more is imported with the first six and the row says how many were left out —
+never silently.
+
+Rows imported before this rule are still fixed on the page: a gallery stored as
+one string holding several addresses is expanded when the product is rendered,
+so no re-import is needed to see them.
+
 ## One wrong cell no longer loses the product (2026-11-29)
 
 Two fields used to take an entire row down. They no longer do — they are **left
