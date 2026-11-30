@@ -55,17 +55,36 @@ export interface EnsuredCategory {
  * the taxonomy pass, so the parent department exists.
  */
 export function ensureOwnerRequestedCategories(db: any): EnsuredCategory[] {
-  const row = db.prepare('SELECT id, owner_edited FROM categories WHERE slug = ?').get(SLUG) as
-    | { id: string; owner_edited?: number }
+  const row = db.prepare('SELECT id, name, parent_id, owner_edited FROM categories WHERE slug = ?').get(SLUG) as
+    | { id: string; name: string; parent_id: string | null; owner_edited?: number }
     | undefined;
   if (row) {
-    // Exists. If it was born here it is already owner-owned; if the owner has
-    // since edited it, the row is his twice over. Either way: hands off.
     if (Number(row.owner_edited) !== 1) {
       try {
         db.prepare('UPDATE categories SET owner_edited = 1 WHERE id = ?').run(row.id);
       } catch {
         /* pre-migration host: the adoption pass will adopt-or-create next boot */
+      }
+    }
+    // FIRST CUT, 2026-11-30: this row was briefly created as a top-level
+    // department, before the owner placed it under Fashion. A host that ran that
+    // build still holds it parentless. Re-home it exactly once — only while it
+    // is still ours by name AND still has no parent. Once it sits under a
+    // parent, any move he makes in the panel is his and is never touched again.
+    if (!row.parent_id && row.name === DEPARTMENT.name) {
+      const parentRow = db.prepare('SELECT id FROM categories WHERE slug = ?').get(PARENT_SLUG) as
+        | { id: string }
+        | undefined;
+      if (parentRow) {
+        const last = db
+          .prepare('SELECT COALESCE(MAX(sort_order), 0) AS maxSort FROM categories WHERE parent_id = ?')
+          .get(parentRow.id) as { maxSort: number };
+        db.prepare('UPDATE categories SET parent_id = ?, sort_order = ? WHERE id = ?').run(
+          parentRow.id,
+          Number(last?.maxSort || 0) + 1,
+          row.id,
+        );
+        return [{ slug: SLUG, created: false }];
       }
     }
     return [{ slug: SLUG, created: false }];
