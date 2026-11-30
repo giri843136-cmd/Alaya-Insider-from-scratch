@@ -340,6 +340,83 @@ export function buildIdentityMaps(db: Database.Database): IdentityMaps {
   return maps;
 }
 
+/** A row's stable identity: its ASIN, from either column. */
+function rowAsin(row: ImportRow): string {
+  return String(row.india_asin || row.us_asin || '').toUpperCase();
+}
+
+/**
+ * THE PRODUCT THE ROW IS ASKING FOR, IF IT IS IN THE BIN (owner, 2026-11-30).
+ *
+ * He deleted the imported products in the panel, then re-imported the same
+ * workbook — and every row was refused because "a slug an administrator
+ * deleted stays deleted". That rule exists so the IMPORTER cannot quietly mint
+ * `<slug>-2` and bring a deleted page back under a new URL. It was never meant
+ * to stop the administrator from asking for the same product again in the same
+ * panel: the DELETE was a soft delete, so the row — its id, its media, its
+ * history — is still there, waiting for "Restore" in the archive.
+ *
+ * So a row that names a binned product (same slug, or same ASIN) restores it
+ * and updates it in place, exactly as the Restore button would, and says so on
+ * the row. Nothing about the refusal's original purpose changes: no deleted
+ * product ever returns under a DIFFERENT URL.
+ */
+function findBinnedProduct(
+  db: Database.Database,
+  row: ImportRow,
+  baseSlug: string,
+): { id: string; slug: string; name: string; status: string } | null {
+  const bySlug = db
+    .prepare('SELECT id, slug, name, status FROM products WHERE slug = ? AND deleted_at IS NOT NULL')
+    .get(baseSlug) as any;
+  if (bySlug) return bySlug;
+  const asin = rowAsin(row);
+  if (!asin) return null;
+  const like = `%${asin}%`;
+  const byAsin = db
+    .prepare(
+      `SELECT id, slug, name, status FROM products
+        WHERE deleted_at IS NOT NULL
+          AND (india_affiliate_url LIKE ? OR us_affiliate_url LIKE ?
+               OR global_affiliate_url LIKE ? OR affiliate_url LIKE ?)
+        LIMIT 1`,
+    )
+    .get(like, like, like, like) as any;
+  return byAsin || null;
+}
+
+/** Put a binned product back, and clear the tombstones that outlived it. */
+function restoreFromBin(
+  db: Database.Database,
+  product: { id: string; slug: string; name: string },
+  row: ImportRow,
+  userId: string,
+  warnings: string[],
+): void {
+  db.prepare(
+    "UPDATE products SET deleted_at = NULL, archived_at = NULL, status = ?, updated_at = datetime('now') WHERE id = ?",
+  ).run(row.status || 'draft', product.id);
+  // A restore is the administrator overruling their own delete, so the records
+  // that stop a rebuild from re-creating the page go with it (same rule as
+  // POST /products/:id/restore and the shipped-seed loader).
+  try {
+    db.prepare('DELETE FROM product_deletions WHERE slug = ?').run(product.slug);
+  } catch {
+    /* older schema on a live host */
+  }
+  try {
+    db.prepare('DELETE FROM purged_products WHERE slug = ?').run(product.slug);
+  } catch {
+    /* older schema on a live host */
+  }
+  db.prepare(
+    'INSERT INTO activity_logs (id, user_id, action, entity_type, entity_id, details) VALUES (?, ?, ?, ?, ?, ?)',
+  ).run(uuid(), userId, 'restored', 'product', product.id, `Product "${product.name}" restored by import`);
+  warnings.push(
+    `restored "${product.slug}" — it was in the deleted bin; this file names it again, so it is back under the same URL and updated in place`,
+  );
+}
+
 export function insertProduct(
   db: Database.Database,
   row: ImportRow,
@@ -380,7 +457,16 @@ export function insertProduct(
     (row.india_asin && identity.aliveByIndiaAsin.get(row.india_asin)) ||
     (row.us_asin && identity.aliveByUsAsin.get(row.us_asin)) ||
     null;
-  if (asinMatch) {
+  // A row for a product the panel deleted restores it (see findBinnedProduct).
+  let restored = false;
+  const binned = asinMatch ? null : findBinnedProduct(db, row, baseSlug);
+  if (binned) {
+    restoreFromBin(db, binned, row, userId, warnings);
+    restored = true;
+  }
+  const match: { id: string; slug: string; name: string; status?: string } | null = asinMatch || binned;
+  if (match) {
+    const asinMatch = match;
     const existing = prepareCached(db, 'SELECT * FROM products WHERE id = ?').get(asinMatch.id) as any;
     const sup = row.supplied ?? {};
     // A supplied slug mirrors ProductEditor: validate at parse time, then
@@ -396,9 +482,11 @@ export function insertProduct(
     const imgWarn = imageWarning(row.primary_image);
     if (imgWarn) warnings.push(imgWarn);
     const matchAsin = row.india_asin || row.us_asin;
-    warnings.push(
-      `matched existing product "${asinMatch.slug}" by asin ${matchAsin} — updated in place, no new row created`,
-    );
+    if (!restored) {
+      warnings.push(
+        `matched existing product "${asinMatch.slug}" by asin ${matchAsin} — updated in place, no new row created`,
+      );
+    }
 
     // Absent-in-CSV keeps the stored value (the row the operator wrote is
     // not silently rewritten by cells they did not supply). An EXPLICIT
@@ -521,11 +609,12 @@ export function insertProduct(
         `Product "${previousSlug}" updated in place from CSV (asin ${matchAsin} match)`);
 
     // Future rows must match the UPDATED row (same map instance).
+    const nowAlive = { id: asinMatch.id, slug: asinMatch.slug, name: asinMatch.name, status: asinMatch.status ?? '' };
     if (row.india_asin && !identity.aliveByIndiaAsin.has(row.india_asin)) {
-      identity.aliveByIndiaAsin.set(row.india_asin, asinMatch);
+      identity.aliveByIndiaAsin.set(row.india_asin, nowAlive);
     }
     if (row.us_asin && !identity.aliveByUsAsin.has(row.us_asin)) {
-      identity.aliveByUsAsin.set(row.us_asin, asinMatch);
+      identity.aliveByUsAsin.set(row.us_asin, nowAlive);
     }
 
     return { line: row.line, name: row.name, ok: true, slug: requestedSlug, warnings, updated: true };
@@ -588,12 +677,25 @@ export function insertProduct(
     return null;
   })();
   if (tombstoned) {
-    return {
-      ...base,
-      error:
-        `slug "${baseSlug}" was ${tombstoned} — refusing to import it under a different slug. ` +
-        `Restore the product in the admin panel (Archived → Restore) if it should return, or rename this row.`,
-    };
+    // The binned row (if any) was already restored above with its own id. This
+    // is the case where nothing is left to restore — the slug was purged, or an
+    // older tombstone outlived its row — and the file asks for the product
+    // again. An import row IS an explicit instruction from the administrator, so
+    // the record is cleared and the product is created under the SAME URL, never
+    // a `<slug>-2`. The row says so.
+    try {
+      db.prepare('DELETE FROM product_deletions WHERE slug = ?').run(baseSlug);
+    } catch {
+      /* older schema */
+    }
+    try {
+      db.prepare('DELETE FROM purged_products WHERE slug = ?').run(baseSlug);
+    } catch {
+      /* older schema */
+    }
+    warnings.push(
+      `slug "${baseSlug}" was ${tombstoned} earlier — this file asks for it again, so it is imported under the same URL and the deletion record is cleared`,
+    );
   }
 
   const slug = uniqueSlug(db, baseSlug);

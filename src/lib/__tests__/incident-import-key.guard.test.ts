@@ -161,21 +161,25 @@ describe('ASIN as the stable external key (route level)', () => {
     expect(sameId.short_description).toBe('Updated by operator');
   });
 
-  it('an ASIN match on a SOFT-DELETED row is REFUSED with a named error — never silently resurrected', async () => {
-    // The archived row carries no ASIN yet; the operator's file targets it.
-    // RED pre-fix: this minted a new row instead of refusing.
+  // OWNER RULING 2026-11-30: the delete was a soft delete, so the row is in the
+  // bin waiting for a Restore. An import row naming it IS that restore — it
+  // brings the SAME row back (same id, same URL) and says so. What must never
+  // happen is still never happening: no duplicate row, no `<slug>-2`.
+  it('an ASIN match on a SOFT-DELETED row RESTORES that row in place — never a duplicate', async () => {
     const csv = [
       'name,category,brand,asin,status',
       'Muji Cotton Bed Sheets,Incident Beauty,Incident Brand,B0BEDSHEE1,draft',
     ].join('\n');
     const r = await callImport(csv);
     expect(r.status).toBe(200);
-    expect(r.body.imported).toBe(0);
-    expect(r.body.rows[0].error || r.body.rows[0].errors?.join('; ')).toMatch(/archived|deleted/i);
+    expect(r.body.imported).toBe(1);
+    expect(r.body.rows[0].ok).toBe(true);
+    expect(r.body.rows[0].warnings.join(' ')).toMatch(/restored "muji-cotton-bed-sheets"/i);
     const db = dbh();
-    const count = (db.prepare('SELECT COUNT(*) as n FROM products WHERE slug LIKE ?').get('muji-cotton-bed-sheets%') as any).n;
+    const rows = db.prepare('SELECT deleted_at FROM products WHERE slug LIKE ?').all('muji-cotton-bed-sheets%') as any[];
     db.close();
-    expect(count).toBe(1);
+    expect(rows).toHaveLength(1); // one row, restored — not a second one
+    expect(rows[0].deleted_at).toBeNull();
   });
 
   it('two rows in one file claiming the same ASIN = named error on BOTH rows', async () => {

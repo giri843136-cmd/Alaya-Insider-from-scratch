@@ -275,8 +275,11 @@ Code paths verified in this workspace:
 
 - `src/lib/seed-catalogue.ts` skips slugs found in **`purged_products`** *and*
   **`product_deletions`** when loading the shipped catalogue.
-- `src/lib/import-apply.ts` refuses a row whose slug is in `product_deletions`
-  (“deleted in the admin panel”), so an import cannot resurrect it.
+- `src/lib/import-apply.ts` never lets an import resurrect it under a
+  *different* URL. **Amended 2026-11-30:** a row naming a product that is still
+  in the bin now RESTORES that row (same id, same URL) and says so; a purged
+  slug is re-created under the same URL with its record cleared. The owner hit
+  the old blanket refusal as 51 dead rows after deleting his own import.
 - An explicit Restore in the panel (or a deliberate re-create) clears the
   tombstone — authority stays with the administrator in both directions.
 - Guard suites: `deleted-products-stay-deleted`, `import-respects-deletions`,

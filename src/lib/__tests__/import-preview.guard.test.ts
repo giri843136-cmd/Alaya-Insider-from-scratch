@@ -69,7 +69,7 @@ const FIXTURE_CSV = [
   'Fresh One,Incident Beauty,Incident Brand,B0PREV0011,,draft',        // 2 would-insert
   'Fresh Two,Incident Beauty,Incident Brand,B0PREV0012,,draft',            // 3 would-insert
   'Muji Aroma Diffuser,Incident Beauty,Incident Brand,B0OLDDIFF1,,draft',  // 4 would-update (alive ASIN)
-  'Archived Twin,Incident Beauty,Incident Brand,B0BEDSHEE1,,draft',        // 5 refused-archived
+  'Archived Twin,Incident Beauty,Incident Brand,B0BEDSHEE1,,draft',        // 5 would-update (binned row restored)
   'Same Asin One,Incident Beauty,Incident Brand,B0DUPASIN1,,draft',        // 6 refused-duplicate-asin
   'Same Asin Two,Incident Beauty,Incident Brand,B0DUPASIN1,,draft',        // 7 refused-duplicate-asin
   'Ambiguous Title,Incident Beauty,Incident Brand,B0AMBIGUO1,,draft',      // 8 title-ambiguity (ASIN unknown, title alive)
@@ -141,8 +141,8 @@ describe('UNIT B: import preview — see the future, write nothing', () => {
     const { body } = await call(FIXTURE_CSV, true);
     const c = body.counts;
     expect(c['would-insert']).toBe(3);
-    expect(c['would-update']).toBe(1);
-    expect(c['refused-archived']).toBe(1);
+    expect(c['would-update']).toBe(2); // the live ASIN, plus the binned row restored
+    expect(c['refused-archived']).toBe(0); // a binned row is restored, never refused
     expect(c['refused-duplicate-asin']).toBe(2);
     expect(c['title-ambiguity']).toBe(2);
     expect(c['unknown-category']).toBe(1);
@@ -151,8 +151,8 @@ describe('UNIT B: import preview — see the future, write nothing', () => {
     expect(c.total).toBe(11);
     // Row numbers behind each bucket — the owner can open the file at the line.
     expect(body.rowNumbers['would-insert']).toEqual([2, 3, 10]);
-    expect(body.rowNumbers['would-update']).toEqual([4]);
-    expect(body.rowNumbers['refused-archived']).toEqual([5]);
+    expect(body.rowNumbers['would-update']).toEqual([4, 5]);
+    expect(body.rowNumbers['refused-archived'] ?? []).toEqual([]);
     expect(body.rowNumbers['refused-duplicate-asin']).toEqual([6, 7]);
     expect(body.rowNumbers['title-ambiguity']).toEqual([8, 12]);
     expect(body.rowNumbers['unknown-category']).toEqual([9]);
