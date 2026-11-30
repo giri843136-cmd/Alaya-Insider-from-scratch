@@ -717,14 +717,17 @@ export function parseImportCsv(text: string, options: ParseOptions = {}): Import
     // An external image link is resolved to the file on this site BEFORE the
     // policy runs, so "the image is already stored" and "the image is refused"
     // can never disagree. Unresolvable links keep their refusal, with the URL.
+    // A link wrapped across two lines inside one cell (spreadsheets do this)
+    // is still one link: rejoin the query string before splitting or judging.
+    const joinWrappedLink = (v: string): string => v.replace(/[ \t]*\r?\n[ \t]*(?=[&?#])/g, '');
     const siteLocal = (v: string): string => {
       if (!v || !options.resolveImageUrl) return v;
       if (!/^https?:\/\//i.test(v) && !v.startsWith('//')) return v;
       return options.resolveImageUrl(v) || v;
     };
-    const primaryImageRaw = siteLocal(safeCol(cells, 'primary_image'));
-    const galleryImages = splitList(safeCol(cells, 'gallery_images')).map(siteLocal).filter(Boolean);
-    const thumbnailRaw = siteLocal(safeCol(cells, 'thumbnail'));
+    const primaryImageRaw = siteLocal(joinWrappedLink(safeCol(cells, 'primary_image')));
+    const galleryImages = splitList(joinWrappedLink(safeCol(cells, 'gallery_images'))).map(siteLocal).filter(Boolean);
+    const thumbnailRaw = siteLocal(joinWrappedLink(safeCol(cells, 'thumbnail')));
     for (const e of imageCellPolicy('primary_image', primaryImageRaw)) errors.push(e);
     for (const image of galleryImages) {
       for (const e of imageCellPolicy('gallery_images', image)) errors.push(e);

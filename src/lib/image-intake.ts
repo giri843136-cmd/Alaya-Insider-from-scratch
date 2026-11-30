@@ -81,7 +81,11 @@ export function driveImageId(raw: string): string | null {
   } catch {
     return null;
   }
-  if (url.protocol !== 'https:') return null;
+  // http:// IS a Google Drive link. A spreadsheet that stored the link as
+  // `http://drive.google.com/...` is still pointing at the owner's own image, and
+  // refusing it for the scheme is the same mistake as refusing it for the
+  // spelling. We never FETCH over http: the download is built as https below.
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
   if (!ALLOWED_HOSTS.has(url.hostname.toLowerCase())) return null;
 
   const fromQuery = url.searchParams.get('id');
@@ -266,9 +270,14 @@ export function storeImageLocally(
 }
 export function findDriveImageUrls(csv: string): string[] {
   const found = new Set<string>();
+  // A link wrapped across a line inside one cell is ONE link. Join it before
+  // scanning, or the `&id=` half is invisible and the image is never fetched —
+  // the exact reason some of the owner's links were "found" and others never
+  // were.
+  const flat = csv.replace(/[ \t]*\r?\n[ \t]*(?=[&?#])/g, '');
   const re = /(?:https?:)?\/\/[^\s"'<>,\]]+/gi;
   let m: RegExpExecArray | null;
-  while ((m = re.exec(csv))) {
+  while ((m = re.exec(flat))) {
     const raw = m[0].replace(/&amp;/g, '&');
     if (isFetchableImageUrl(raw)) found.add(m[0]);
   }

@@ -54,12 +54,19 @@ describe('recognising an image link', () => {
     expect(driveImageId(`https://drive.google.com/uc?export=view&id=${ID}&amp;usp=sharing`)).toBe(ID);
   });
 
-  it('refuses every other host, and plain http', () => {
+  it('accepts an http Drive link (a spreadsheet does that) but still fetches https', () => {
+    // Spreadsheets rewrite links; the file behind them is the same file.
+    expect(driveImageId(`http://drive.google.com/uc?id=${ID}`)).toBe(ID);
+    expect(isFetchableImageUrl('http://drive.google.com/uc?id=' + ID)).toBe(true);
+    expect(driveDownloadUrl(ID).startsWith('https://')).toBe(true);
+  });
+
+  it('refuses every other host, and anything that is not a web URL', () => {
     expect(driveImageId(`https://evil.example/uc?id=${ID}`)).toBeNull();
     expect(driveImageId(`https://drive.google.com.evil.example/uc?id=${ID}`)).toBeNull();
     expect(driveImageId('https://example.com/photo.jpg')).toBeNull();
-    expect(isFetchableImageUrl('http://drive.google.com/uc?id=' + ID)).toBe(false);
     expect(isFetchableImageUrl('javascript:alert(1)')).toBe(false);
+    expect(isFetchableImageUrl('ftp://drive.google.com/uc?id=' + ID)).toBe(false);
   });
 
   it('finds the links inside a CSV without touching ws, store-local paths', () => {
