@@ -154,20 +154,25 @@ describe('P4: the importer never invents pages and never lies about a row', () =
   // slug-2 WITH a warning, which still minted a near-duplicate page. The
   // re-suffix is now a named REFUSAL (see incident-import-key.guard.test.ts:
   // "a title match is a NAMED DUPLICATE REFUSAL").
-  it('a duplicate title is REFUSED with the existing slug named (was: silent re-suffix, then warned re-suffix)', async () => {
+  it('a duplicate title with no key of its own UPDATES the existing row, named (was: silent re-suffix)', async () => {
     const base = 'P4 Dup Slug Widget';
     const first = await runImport(`${HEADER}\n${csvRow({ name: base, india_asin: 'B0P4DUP001' })}`);
     expect(first.body.imported).toBe(1);
-    // Second submission WITHOUT the asin: the title now matches the row the
-    // first import created — refused, naming the existing slug.
+    // Second submission WITHOUT the asin (and with no affiliate URL either):
+    // the title matches the row the first import created. The row carries no
+    // identity, so it is an UPDATE of that product — named on the row, one
+    // page, never `-2`.
     const second = await runImport(
       `name,category,brand,primary_image,current_price,status\n${[base, 'Seed Category', 'Seed Brand', '', '999', 'draft'].join(',')}`,
     );
-    expect(second.body.imported).toBe(0);
+    expect(second.body.imported).toBe(1);
     const row = second.body.rows[0];
-    expect(row.ok).toBe(false);
-    expect(row.error).toMatch(/already exists/i);
-    expect(row.error).toMatch(/p4-dup-slug-widget/);
+    expect(row.ok).toBe(true);
+    expect(row.updated).toBe(true);
+    expect(row.slug).toBe('p4-dup-slug-widget');
+    expect((row.warnings || []).join(' ')).toMatch(/matched the existing product "p4-dup-slug-widget" by title/i);
+    const dupes = await runImport(`${HEADER}\n${csvRow({ name: base, india_asin: 'B0P4DUP001' })}`);
+    expect(dupes.body.imported).toBe(1);
     // ...and WITH the asin (this fixture's stable key) it UPDATES in place.
     const third = await runImport(
       `${HEADER}\n${csvRow({ name: base, india_asin: 'B0P4DUP001', short_description: undefined })}`,

@@ -124,6 +124,10 @@ export type FetchImageDeps = {
   timeoutMs?: number;
   maxBytes?: number;
   maxRedirects?: number;
+  /** Total attempts for a transient failure (default 3). */
+  attempts?: number;
+  /** Base backoff between attempts, multiplied by the attempt number. */
+  retryDelayMs?: number;
 };
 
 const DEFAULT_TIMEOUT_MS = 8000;
@@ -133,8 +137,40 @@ const DEFAULT_MAX_REDIRECTS = 3;
 /**
  * Download one image, following redirects only to allowlisted hosts and
  * refusing anything that is not a recognised image format.
+ *
+ * TRANSIENT FAILURES ARE RETRIED (owner's import, 2026-11-30). One gallery
+ * link came back "Google Drive answered HTTP 503"; because the link stayed
+ * unfetched, the row was refused as "external absolute URL" and he was told to
+ * fix an image that Google had simply been too busy to serve. A 503 is not a
+ * decision, it is a moment: ask again. Statuses that mean "the file itself is
+ * wrong" (403, 404, an HTML page, a non-image) are never retried — retrying
+ * them only delays the honest answer.
  */
 export async function fetchRemoteImage(
+  rawUrl: string,
+  deps: FetchImageDeps = {},
+): Promise<{ ok: true; bytes: Buffer; mime: string } | { ok: false; reason: string }> {
+  const attempts = Math.max(1, deps.attempts ?? 3);
+  let last: { ok: true; bytes: Buffer; mime: string } | { ok: false; reason: string } = {
+    ok: false,
+    reason: 'the download failed',
+  };
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    last = await fetchRemoteImageOnce(rawUrl, deps);
+    if (last.ok) return last;
+    if (attempt === attempts || !isTransientImageFailure(last.reason)) return last;
+    await new Promise((resolve) => setTimeout(resolve, deps.retryDelayMs ?? 300 * attempt));
+  }
+  return last;
+}
+
+/** A failure worth asking again about — a moment, not a verdict. */
+export function isTransientImageFailure(reason: string): boolean {
+  if (/HTTP (408|425|429|5\d\d)\b/.test(reason)) return true;
+  return /the download (failed|was interrupted|took longer than)/.test(reason);
+}
+
+async function fetchRemoteImageOnce(
   rawUrl: string,
   deps: FetchImageDeps = {},
 ): Promise<{ ok: true; bytes: Buffer; mime: string } | { ok: false; reason: string }> {
@@ -335,6 +371,9 @@ export type IntakeOptions = {
   uploadedBy?: string | null;
   timeoutMs?: number;
   timeBudgetMs?: number;
+  /** Attempts per image for a transient failure (see fetchRemoteImage). */
+  attempts?: number;
+  retryDelayMs?: number;
 };
 
 /**
@@ -406,7 +445,12 @@ export async function intakeImages(csv: string, opts: IntakeOptions = {}): Promi
       }
       const sourceUrl = pending[cursor++];
       const id = driveImageId(sourceUrl)!;
-      const fetched = await fetchRemoteImage(sourceUrl, { fetchImpl: opts.fetchImpl, timeoutMs: opts.timeoutMs });
+      const fetched = await fetchRemoteImage(sourceUrl, {
+        fetchImpl: opts.fetchImpl,
+        timeoutMs: opts.timeoutMs,
+        attempts: opts.attempts,
+        retryDelayMs: opts.retryDelayMs,
+      });
       if (!fetched.ok) {
         outcomes.push({ sourceUrl, status: 'failed', reason: fetched.reason });
         continue;

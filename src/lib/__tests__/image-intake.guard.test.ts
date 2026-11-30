@@ -215,6 +215,44 @@ describe('intake writes into the site media library and rewrites the cell', () =
     expect(fs.existsSync(mediaDir) ? fs.readdirSync(mediaDir).filter((f) => f === `drive-${ID}.jpg`) : []).toEqual([]);
   });
 
+  /**
+   * Owner's import, 2026-11-30: one gallery link came back "Google Drive
+   * answered HTTP 503". The link stayed unfetched, so a row full of good data
+   * was refused for "an external absolute URL" — he was asked to fix an image
+   * Google had simply been too busy to serve. A 5xx is a moment, not a verdict:
+   * ask again, and only report a failure when the answer stays the same.
+   */
+  it('retries a transient 503 instead of turning it into a refused row', async () => {
+    const { intakeImages: intake } = require('@/lib/image-intake');
+    let calls = 0;
+    const report = await intake(csvWith(ID), {
+      retryDelayMs: 1,
+      fetchImpl: async () => {
+        calls++;
+        return calls === 1 ? res('busy', { status: 503 }) : res(JPEG);
+      },
+    });
+    expect(calls).toBe(2);
+    expect(report.stored).toBe(1);
+    expect(report.failed).toBe(0);
+    expect(report.csv).toContain(`/api/uploads/drive-${ID}.jpg`);
+  });
+
+  it('does not retry a 404 — the file really is not there, and the reason stands', async () => {
+    const { intakeImages: intake } = require('@/lib/image-intake');
+    let calls = 0;
+    const report = await intake(csvWith(ID), {
+      retryDelayMs: 1,
+      fetchImpl: async () => {
+        calls++;
+        return res('missing', { status: 404 });
+      },
+    });
+    expect(calls).toBe(1);
+    expect(report.failed).toBe(1);
+    expect(report.outcomes[0].reason).toMatch(/HTTP 404/);
+  });
+
   it('rewrites by FILE ID, so a differently-spelled link to a stored file is fixed too', async () => {
     const { intakeImages: intake } = require('@/lib/image-intake');
     // First run stores the file from the `&amp;` spelling…

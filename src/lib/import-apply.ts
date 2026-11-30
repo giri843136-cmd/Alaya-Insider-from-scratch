@@ -491,7 +491,29 @@ export function insertProduct(
     restoreFromBin(db, binned, row, userId, warnings);
     restored = true;
   }
-  const match: { id: string; slug: string; name: string; status?: string } | null = asinMatch || binned;
+  /**
+   * TITLE IS AN IDENTITY TOO, WHEN IT IS THE ONLY ONE THE ROW HAS (owner,
+   * 2026-11-30). His file carries two rows with no asin and no affiliate URL
+   * whose titles are already in the catalogue. Refusing them was "correct" and
+   * useless: he re-imported his own sheet and got two red rows telling him to
+   * add a column his spreadsheet does not have for those products.
+   *
+   * The row names a product that is already here, supplies new prices, copy
+   * and images, and supplies no buy link — so it is an UPDATE of that product,
+   * not a new page. It is adopted in place, the stored ASIN and affiliate URL
+   * are kept (an absent cell never erases them), and the row says exactly what
+   * happened. A row WITH an asin still refuses on a title clash: there the file
+   * is claiming an identity the catalogue does not know, and guessing which of
+   * the two is right would be inventing data.
+   */
+  const hasOwnDestination = Boolean(
+    row.india_affiliate_url || row.us_affiliate_url || row.global_affiliate_url || row.affiliate_url,
+  );
+  const earlyTitleKey = normalizeTitleKey(row.name);
+  const titleOwner = !asinMatch && !binned && !rowAsin(row) && !hasOwnDestination && earlyTitleKey
+    ? identity.aliveByTitle.get(earlyTitleKey) ?? null
+    : null;
+  const match: { id: string; slug: string; name: string; status?: string } | null = asinMatch || binned || titleOwner;
   if (match) {
     const asinMatch = match;
     const existing = prepareCached(db, 'SELECT * FROM products WHERE id = ?').get(asinMatch.id) as any;
@@ -511,7 +533,10 @@ export function insertProduct(
     const matchAsin = row.india_asin || row.us_asin;
     if (!restored) {
       warnings.push(
-        `matched existing product "${asinMatch.slug}" by asin ${matchAsin} — updated in place, no new row created`,
+        !matchAsin
+          ? `this row has no asin, so it was matched to the existing product "${asinMatch.slug}" by title — ` +
+            `updated in place, no duplicate page created; its stored asin and affiliate URL were kept`
+          : `matched existing product "${asinMatch.slug}" by asin ${matchAsin} — updated in place, no new row created`,
       );
     }
 
@@ -807,6 +832,26 @@ function classify(row: ImportRow, outcome: RowOutcome): NonNullable<RowOutcome['
 }
 
 /**
+ * A row whose only defect is a missing asin/affiliate URL, naming a product that
+ * already exists: turn it into an UPDATE of that product instead of a refusal.
+ * The row states the trade plainly — nothing is invented, and the stored buy
+ * link is the one the product already had.
+ */
+function rescueByTitle(
+  row: ImportRow,
+  titleMatch: { id: string; slug: string; name: string; status?: string },
+): ImportRow {
+  return {
+    ...row,
+    errors: [],
+    warnings: [
+      ...row.warnings,
+      `no asin or affiliate URL in this row — matched the existing product "${titleMatch.slug}" by title and updated it in place`,
+    ],
+  };
+}
+
+/**
  * Apply driver: the route's per-row loop. Parser-error rows short-circuit
  * (with the identity-aware title message); everything else goes through the
  * ONE insertProduct above. Must run inside the caller's transaction.
@@ -821,6 +866,7 @@ export function applyRowLoop(
 ): number {
   let updatedCount = 0;
   for (const row of rows) {
+    let rescued: ImportRow | null = null;
     if (row.errors.length) {
       // When a row has neither a stable ASIN nor an affiliate destination and
       // its normalized title already exists, report the identity conflict
@@ -830,19 +876,17 @@ export function applyRowLoop(
       const titleKey = normalizeTitleKey(row.name);
       const titleMatch = onlyAffiliateCeiling && titleKey ? identity.aliveByTitle.get(titleKey) : null;
       if (titleMatch) {
-        results.push({
-          line: row.line, name: row.name, ok: false,
-          error:
-            `a product with this title already exists (slug "${titleMatch.slug}", status ${titleMatch.status}) — import refused. ` +
-            `Give the row an asin column to update the existing product by its stable key, or rename this row.`,
-        });
+        // The row's ONLY defect is that it carries no stable key — and the
+        // product it names is already here. That is an update, not a refusal
+        // (see the title-identity note in insertProduct).
+        rescued = rescueByTitle(row, titleMatch);
+      } else {
+        results.push({ line: row.line, name: row.name, ok: false, error: row.errors.join('; ') });
         continue;
       }
-      results.push({ line: row.line, name: row.name, ok: false, error: row.errors.join('; ') });
-      continue;
     }
     try {
-      const outcome = insertProduct(db, row, userId, identity, createdBrands);
+      const outcome = insertProduct(db, rescued ?? row, userId, identity, createdBrands);
       if (outcome.ok && outcome.updated) updatedCount++;
       results.push(outcome);
     } catch (e: any) {
@@ -872,12 +916,7 @@ export function buildRowOutcomes(
       const titleKey = normalizeTitleKey(row.name);
       const titleMatch = onlyAffiliateCeiling && titleKey ? identity.aliveByTitle.get(titleKey) : null;
       if (titleMatch) {
-        results.push({
-          line: row.line, name: row.name, ok: false,
-          error:
-            `a product with this title already exists (slug "${titleMatch.slug}", status ${titleMatch.status}) — import refused. ` +
-            `Give the row an asin column to update the existing product by its stable key, or rename this row.`,
-        });
+        results.push(run(rescueByTitle(row, titleMatch)));
         continue;
       }
       results.push({ line: row.line, name: row.name, ok: false, error: row.errors.join('; ') });

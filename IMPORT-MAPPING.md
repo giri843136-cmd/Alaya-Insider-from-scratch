@@ -234,6 +234,40 @@ Two spellings are handled because spreadsheets produce both:
 `&id=` and the HTML-escaped `&amp;id=`. The `;` in `&amp;` is part of the link,
 never a separator.
 
+## A row with no key, naming a product that is already here (2026-11-30)
+
+Two of the owner's rows carry no `asin`, no `us_asin`/`india_asin`, and no
+affiliate URL of their own — but their titles are already in the catalogue. The
+importer used to refuse them ("a product with this title already exists … give
+the row an asin"), which asked him to add a column his spreadsheet does not
+have for those two products, every time he re-imported.
+
+Such a row is now an **update of the product it names**:
+
+- one page, the same URL — never a `-2` duplicate;
+- only the cells the row actually supplies are written; the product's stored
+  **ASIN and affiliate URL are kept** (an absent cell never erases them);
+- the row says what happened: *"this row has no asin, so it was matched to the
+  existing product "…" by title — updated in place, no duplicate page
+  created; its stored asin and affiliate URL were kept"*.
+
+The protection still holds where it matters: a row that brings **its own**
+identity — an asin the catalogue does not know, or an affiliate URL of its own —
+can stand alone, so a shared title still refuses. There, picking one of the two
+listings to overwrite would be inventing data.
+
+## A busy Google is not a broken file (2026-11-30)
+
+One of his gallery links came back `HTTP 503`. The link stayed unfetched, so a
+perfectly good row was refused for "an external absolute URL" — the panel asked
+him to fix an image Google had simply been too busy to serve.
+
+Transient answers (`408`, `425`, `429`, any `5xx`, a dropped connection, a
+timeout) are now asked again, up to three attempts with a short backoff. An
+answer that will not change — `403`, `404`, an HTML page instead of an image, a
+file over the size limit, a host that is not allowed — is reported on the first
+attempt, with the same sentence as before.
+
 ## Refusals you will see (never silent)
 
 - Unknown category: `Unknown category "<cell>" — create it in the admin first
