@@ -7,6 +7,9 @@ import { useRouter } from 'next/navigation';
 import slugify from 'slugify';
 import { ProvenanceBanner, IMAGE_SOURCES, IMAGE_SOURCE_LABELS } from '@/lib/image-provenance';
 import { expandImageList, MAX_GALLERY_IMAGES } from '@/lib/product-gallery';
+// The publish gate refuses a claim it cannot back; this is the one-click way
+// to obey it without inventing a review (owner, 2026-11-30).
+import { removeClaimsFromText } from '@/lib/seo-claims';
 // UNIT AC3 (owner ruling, 2026-09-28): the soft-flag banner. The save always
 // succeeds; the API answers claimFlags (stored claim sentences lacking basis)
 // and the editor surfaces them as an amber advisory — naming field + sentence,
@@ -182,6 +185,52 @@ export default function ProductEditor({ productId }: Props) {
       }
     }
     setSaving(false);
+  };
+
+  /**
+   * "Remove the claim from that field", as a button (owner, 2026-11-30).
+   *
+   * The publish gate's remedy used to be "fill test_period, test_method,
+   * reviewer_name, reviewer_date" — i.e. invent a review, or hand-edit the
+   * cell. His meta description said "…pyjama set review: 95% rayon…": the claim
+   * is a section label, and what it needs is to stop being one. A claim word
+   * before a colon becomes "details"; a sentence that claims our experience goes
+   * whole. Nothing is invented, the result stays in the form for him to read,
+   * and the product is NOT saved or published by this button — he presses
+   * Publish himself.
+   */
+  const claimFields = [
+    { key: 'short_description', label: 'Description', tab: 'editorial' },
+    { key: 'seo_description', label: 'Meta description', tab: 'seo' },
+    { key: 'why_we_recommend', label: 'Why we recommend it', tab: 'editorial' },
+  ] as const;
+
+  const handleRemoveClaim = () => {
+    const next: any = { ...form };
+    const changed: string[] = [];
+    const emptied: string[] = [];
+    for (const field of claimFields) {
+      const result = removeClaimsFromText(String(next[field.key] || ''));
+      if (result.removed.length === 0) continue;
+      if (!result.text.trim()) {
+        emptied.push(field.label);
+        continue;
+      }
+      next[field.key] = result.text;
+      changed.push(`${field.label}: removed "${result.removed.join('", "').slice(0, 160)}"`);
+    }
+    if (changed.length > 0) {
+      setForm(next);
+      setPublishErrors([]);
+      setShowPublishModal(false);
+      setActiveTab('editorial');
+      showSuccess(`Claim removed — read it, then press Publish. ${changed.join(' · ')}`);
+    }
+    if (emptied.length > 0) {
+      showToastError(
+        `${emptied.join(', ')} is nothing but a claim — write what the product IS in that field, then publish.`,
+      );
+    }
   };
 
   const handlePublishClick = () => {
@@ -438,9 +487,22 @@ export default function ProductEditor({ productId }: Props) {
                     </div>
                   ))}
                 </div>
-                <div className="flex justify-end gap-2">
+                <div className="flex flex-wrap justify-end gap-2">
                   <button onClick={() => setShowPublishModal(false)} className="px-4 py-2 text-sm text-gray-500 hover:text-gray-700">Close</button>
-                  <button onClick={() => { setShowPublishModal(false); setActiveTab('basic'); }}
+                  {/claim/i.test(publishErrors.join(' ')) && (
+                    <button onClick={handleRemoveClaim}
+                      className="px-4 py-2 border border-accent text-accent text-sm rounded-md hover:bg-accent/5 transition-colors">
+                      Remove the claim for me
+                    </button>
+                  )}
+                  <button onClick={() => {
+                    // Land on the tab that owns the problem instead of "Basic",
+                    // which holds none of the fields a claim is ever found in.
+                    const saysMeta = publishErrors.some((e) => e.includes('seo_description'));
+                    const saysDescription = publishErrors.some((e) => e.includes('short_description') || e.includes('why_we_recommend'));
+                    setShowPublishModal(false);
+                    setActiveTab(saysMeta && !saysDescription ? 'seo' : 'editorial');
+                  }}
                     className="px-4 py-2 bg-accent text-white text-sm rounded-md hover:bg-accent-light transition-colors">
                     Fix Now
                   </button>

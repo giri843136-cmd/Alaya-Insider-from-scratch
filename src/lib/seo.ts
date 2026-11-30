@@ -790,13 +790,43 @@ export function validateProductClaims(row: {
     ['verdict', 'verdict'],
   ];
   const missing = basisLabels.filter(([col]) => !String((row as any)[col] || '').trim()).map(([, label]) => label);
-  const fieldName = desc ? 'short_description (and the meta description)' : 'seo_description';
+  /**
+   * NAME THE FIELD THAT ACTUALLY CARRIES THE CLAIM (owner publish attempt,
+   * 2026-11-30). The refusal used to say "the short_description (and the meta
+   * description)" whenever the short description was non-empty — even when the
+   * short description was clean and the claim sat in the meta description. It
+   * also quoted the first 80 characters of that field instead of the sentence
+   * that tripped the gate, so the owner was shown "A two-piece sleep set with a
+   * short-sleeve button-down top and boxer shorts in a " and left to guess what
+   * was wrong with it. A refusal has to point at the thing it is refusing.
+   */
+  const offences: Array<{ field: string; sentence: string; phrase: string | null }> = [];
+  const note = (field: string, text: string) => {
+    for (const sentence of stripProductDescriptionClaims(text, tiers).stripped) {
+      offences.push({ field, sentence: sentence.trim(), phrase: claimPhrase(sentence) });
+    }
+  };
+  if (desc) note('short_description', desc);
+  if (seoDesc) note('seo_description', seoDesc);
+  const described = offences
+    .map((o) => `${o.field}${o.phrase ? ` (the word \"${o.phrase}\")` : ''}: \"${o.sentence.slice(0, 160)}\"`)
+    .join(' ; ');
   return {
     ok: false,
     error:
-      `The ${fieldName} makes an experience claim ("${(desc || seoDesc).slice(0, 80)}") but the product has no testing basis — fill the five review-basis fields before publishing: ${missing.join(', ')}. ` +
-      `Or remove the claim from the description. The claim is not published without a basis (UNIT R).`,
+      `An experience claim with no basis stops publication. Claim found in ${described}. ` +
+      `Either fill the review-basis fields — ${missing.join(', ')} — or remove the claim from that field ` +
+      `(the editor offers one-click removal). The claim is not published without a basis (UNIT R).`,
   };
+}
+
+/** The exact wording that tripped the gate — so the refusal can quote it. */
+function claimPhrase(sentence: string): string | null {
+  for (const pattern of [EXPERIENTIAL_RE, TOP_AS_CLAIM_RE, TITLE_SUPERLATIVE_RE, JUDGMENT_RE]) {
+    const match = pattern.exec(sentence);
+    if (match) return match[0];
+  }
+  return null;
 }
 
 /**
