@@ -93,6 +93,30 @@ describe('Baby & Nursery — created once, owned by the owner, never undone', ()
     const after = row();
     expect(after.name).toBe('Baby, Toddler & Nursery');
     expect(after.sort_order).toBe(3);
+    // restore the seeded name so the next test starts from the shipped shape
+    db.prepare("UPDATE categories SET name = ?, sort_order = (SELECT COALESCE(MAX(sort_order),0)+1 FROM categories WHERE parent_id = (SELECT id FROM categories WHERE slug='fashion')) WHERE slug = 'baby-nursery'")
+      .run('Baby & Nursery');
+  });
+
+  it('a host that still holds the first-cut parentless row gets it re-homed once, under fashion', () => {
+    // The 2026-11-30 first cut created it as a top-level department for a few
+    // hours before the owner placed it under Fashion; production ran that build.
+    // The seed re-homes exactly that shape — no parent, still its own name — and
+    // never touches a row anyone has since moved.
+    db.prepare("UPDATE categories SET parent_id = NULL WHERE slug = 'baby-nursery'").run();
+    ensure(db);
+    const r = row();
+    const parent = db.prepare('SELECT slug FROM categories WHERE id = ?').get(r.parent_id) as any;
+    expect(parent?.slug).toBe('fashion');
+
+    // a row the owner has since moved somewhere else is left exactly there
+    db.prepare("UPDATE categories SET parent_id = (SELECT id FROM categories WHERE slug = 'toys-games') WHERE slug = 'baby-nursery'").run();
+    ensure(db);
+    const moved = db.prepare("SELECT parent_id FROM categories WHERE slug = 'baby-nursery'").get() as any;
+    const toys = db.prepare("SELECT id FROM categories WHERE slug = 'toys-games'").get() as any;
+    expect(moved.parent_id).toBe(toys.id);
+    // restore
+    db.prepare("UPDATE categories SET parent_id = (SELECT id FROM categories WHERE slug = 'fashion') WHERE slug = 'baby-nursery'").run();
   });
 
   it('makes no experience claim — no review basis exists for a category', () => {
