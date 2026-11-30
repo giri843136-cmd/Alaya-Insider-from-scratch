@@ -1,6 +1,7 @@
 import { existsSync } from 'fs';
 import { join } from 'path';
 import { v4 as uuid } from 'uuid';
+import { ensureMediaStorage } from './media-storage';
 import slugify from 'slugify';
 import { amazonUrl, slugifyName, normalizeTitleKey, type ImportRow } from '@/lib/product-import';
 import type Database from 'better-sqlite3';
@@ -202,17 +203,43 @@ export function resolveCategoryPlacement(
   return { categoryId, subcategoryId: null, warnings };
 }
 
-/** P4: local paths are checked against the real image library; external URLs say so. */
+/**
+ * P4: local paths are checked against the real image library; external URLs say so.
+ *
+ * TWO LIBRARIES, NOT ONE (2026-11-30). A photograph the owner supplied lives in
+ * MEDIA STORAGE and is served at `/api/uploads/…`; only the site's own shipped
+ * artwork lives under `public/`. Checking every path against `public/` alone
+ * told him, on every single imported row, that his own uploaded image "does not
+ * exist … the page will show no image" — while the page was showing it. A
+ * warning that fires on correct data is noise, and noise teaches an operator to
+ * ignore the panel.
+ */
 export function imageWarning(primaryImage: string): string | null {
   if (!primaryImage) return null;
   if (/^https?:\/\//i.test(primaryImage)) {
     return `primary_image "${primaryImage}" is an external URL — it could not be verified against this site's image library`;
   }
-  const rel = primaryImage.startsWith('/') ? primaryImage.slice(1) : primaryImage;
-  if (!existsSync(join(process.cwd(), 'public', rel))) {
-    return `primary_image "${primaryImage}" does not exist in the site's image library (public/) — the page will show no image until it is uploaded`;
+  if (localImageExists(primaryImage)) return null;
+  return `primary_image "${primaryImage}" does not exist in the site's image library (public/ or media storage) — the page will show no image until it is uploaded`;
+}
+
+/** Is this site-local image path a file we actually hold? */
+function localImageExists(imagePath: string): boolean {
+  const rel = imagePath.replace(/^\/+/, '').split(/[?#]/)[0];
+  if (!rel) return false;
+  if (existsSync(join(process.cwd(), 'public', rel))) return true;
+  // `/api/uploads/<file>` is served from media storage, not from `public/`.
+  const upload = /^api\/uploads\/(.+)$/.exec(rel);
+  if (upload) {
+    try {
+      const { dir } = ensureMediaStorage();
+      const file = upload[1].split('/').pop() || '';
+      return !!file && existsSync(join(dir, file));
+    } catch {
+      return false;
+    }
   }
-  return null;
+  return false;
 }
 
 export function uniqueSlug(db: Database.Database, base: string): string {

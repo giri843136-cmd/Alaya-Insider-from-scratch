@@ -268,6 +268,44 @@ export function storeImageLocally(
   }
   return { localPath, reused: false, registered: true };
 }
+/**
+ * A LINK ENDS WHERE THE CELL'S NEXT LINK BEGINS (owner, 2026-11-30).
+ *
+ * His gallery cell names four Drive images separated by `|`. The first scan of
+ * this file treated EVERYTHING from `https://` to the next space as one URL —
+ * `…id=A|https://…id=B|https://…id=C` — so it saw one "link" per cell, took the
+ * first file id out of it, and then rewrote the WHOLE cell to that single local
+ * path. Four images in the sheet, one on the product: the primary and nothing
+ * else.
+ *
+ * `|` is therefore a terminator. `;` is NOT, because a spreadsheet escapes the
+ * ampersand as `&amp;` and that semicolon is part of the link — cutting there
+ * makes a perfectly good Drive URL invisible (the file id never parses, the
+ * image is never fetched, and the row is refused for an "external" link). A
+ * semicolon-separated LIST is handled by `splitLinkRun` below, which only splits
+ * when the next thing after the `;` is another link.
+ */
+export const DRIVE_LINK_RE = /(?:https?:)?\/\/[^\s"'<>,\]|]+/gi;
+
+/**
+ * One regex match can still be a run of links joined by `;`. Split it only where
+ * a new link genuinely starts, so `…view&amp;id=…` (one link, HTML-escaped)
+ * survives intact while `url1;url2` becomes two.
+ */
+export function splitLinkRun(matched: string): string[] {
+  return matched.split(/;(?=(?:https?:)?\/\/)/i).filter((part) => part.trim() !== '');
+}
+
+/** Replace every link inside one regex match, keeping the run's separators. */
+function mapLinkRun(matched: string, replace: (link: string) => string): string {
+  return splitLinkRun(matched)
+    .map((part) => {
+      const at = matched.indexOf(part);
+      return at >= 0 ? replace(part) : part;
+    })
+    .join(';');
+}
+
 export function findDriveImageUrls(csv: string): string[] {
   const found = new Set<string>();
   // A link wrapped across a line inside one cell is ONE link. Join it before
@@ -275,11 +313,16 @@ export function findDriveImageUrls(csv: string): string[] {
   // the exact reason some of the owner's links were "found" and others never
   // were.
   const flat = csv.replace(/[ \t]*\r?\n[ \t]*(?=[&?#])/g, '');
-  const re = /(?:https?:)?\/\/[^\s"'<>,\]]+/gi;
+  // A fresh matcher per call: a shared /g regex keeps `lastIndex` between
+  // callers, which is exactly the kind of shared state that makes one import
+  // see every link and the next one skip half of them.
+  const re = new RegExp(DRIVE_LINK_RE.source, 'gi');
   let m: RegExpExecArray | null;
   while ((m = re.exec(flat))) {
-    const raw = m[0].replace(/&amp;/g, '&');
-    if (isFetchableImageUrl(raw)) found.add(m[0]);
+    for (const part of splitLinkRun(m[0])) {
+      const raw = part.replace(/&amp;/g, '&');
+      if (isFetchableImageUrl(raw)) found.add(part);
+    }
   }
   return [...found];
 }
@@ -392,10 +435,12 @@ export async function intakeImages(csv: string, opts: IntakeOptions = {}): Promi
     if (id) byId.set(id, outcome.localPath);
   }
   const rewritten = byId.size
-    ? csv.replace(/(?:https?:)?\/\/[^\s"'<>,\]]+/g, (raw) => {
-        const id = driveImageId(raw);
-        return (id && byId.get(id)) || raw;
-      })
+    ? csv.replace(DRIVE_LINK_RE, (raw) =>
+        mapLinkRun(raw, (link) => {
+          const id = driveImageId(link);
+          return (id && byId.get(id)) || link;
+        }),
+      )
     : csv;
 
   return {

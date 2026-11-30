@@ -218,6 +218,22 @@ row.
 What the old refusal protected against still holds: the importer never brings a
 deleted page back under a *different* address.
 
+## Every link in a gallery cell is its own image (2026-11-30)
+
+`gallery_images` may name several images in one cell — pipe, comma, semicolon,
+newline or space. The importer reads **each link separately**, downloads each
+one, and stores each one.
+
+The failure this replaces: the download scanner read from `https://` to the next
+space as a single "link", so a cell of four pipe-joined links looked like *one*
+link. It took the first file id, rewrote the whole cell to that one local path,
+and the product ended up with a single image while the sheet held four — with no
+warning, because from the importer's point of view nothing had been refused.
+
+Two spellings are handled because spreadsheets produce both:
+`&id=` and the HTML-escaped `&amp;id=`. The `;` in `&amp;` is part of the link,
+never a separator.
+
 ## Refusals you will see (never silent)
 
 - Unknown category: `Unknown category "<cell>" — create it in the admin first
