@@ -17,9 +17,12 @@
  *      ("matched existing product …"). An ASIN match against a SOFT-DELETED
  *      row is REFUSED (red line: never silently resurrect a live page).
  *   3. Two rows in one file claiming the same ASIN = named error, both rows.
- *   4. Title fallback (NO asin in the row): if a normalized-title match
- *      exists, the row is a named DUPLICATE REFUSAL — never a silent
- *      re-suffix into a near-duplicate page. No match → INSERT as before.
+ *   4. Title fallback (NO asin AND no affiliate URL of its own in the row):
+ *      if a normalized-title match exists the row is an UPDATE of that product
+ *      — named on the row, never a silent re-suffix into a near-duplicate page
+ *      and never a silent overwrite (absent cells keep the stored values).
+ *      A row that brings its own destination still refuses on a title clash.
+ *      No match → INSERT as before.
  *   5. `slug` column: an operator-supplied slug must never diverge from the
  *      name's slugify — that mismatch mints two URLs for one product.
  */
@@ -76,6 +79,12 @@ beforeAll(async () => {
      VALUES ('p-live', 'Muji Aroma Diffuser', 'muji-aroma-diffuser', 'published', 'b-inc', 'c-inc',
              'https://www.amazon.in/dp/B0OLDDIFF1?tag=alayainsider-21', datetime('now'), datetime('now'))`,
   ).run();
+  // Adoption (below) UPDATES this row, so its pre-test shape is pinned here and
+  // restored after every test: one test's update must not decide another's
+  // publish check.
+  const pinnedDb = new Database(tmpDbPath);
+  pinnedProduct = pinnedDb.prepare('SELECT * FROM products WHERE id = ?').get('p-live') as any;
+  pinnedDb.close();
   // The archived twin: same ASIN on a soft-deleted row (archived rows keep
   // their affiliate URLs, so their ASINs remain discoverable — that is how
   // the operator's scraped file would find them).
@@ -90,6 +99,19 @@ beforeAll(async () => {
     { id: adminUser.id, email: adminUser.email, role: 'super_admin' }, SECRET, { expiresIn: '1h' },
   )}`;
   importRoute = await import('@/app/api/admin/products/import/route');
+});
+
+let pinnedProduct: Record<string, any> | null = null;
+
+afterEach(() => {
+  if (!pinnedProduct) return;
+  const db = new Database(tmpDbPath);
+  const cols = Object.keys(pinnedProduct).filter((c) => c !== 'id');
+  db.prepare(`UPDATE products SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`).run(
+    ...cols.map((c) => pinnedProduct![c]),
+    'p-live',
+  );
+  db.close();
 });
 
 describe('parser contract: asin column + back-compat aliases', () => {
@@ -209,21 +231,54 @@ describe('ASIN as the stable external key (route level)', () => {
 });
 
 describe('title fallback: explicit, never silent (no asin in the row)', () => {
-  it('a title match is a NAMED DUPLICATE REFUSAL — not a -2 re-suffix, not a silent overwrite', async () => {
+  /**
+   * CONTRACT CHANGE (owner, 2026-11-30). The ruling this replaces was written
+   * against a DOUBLE failure: the importer used to mint `muji-aroma-diffuser-2`
+   * silently, and the fix refused instead. Refusing is not the only honest
+   * answer. A row with NO identity of its own — no asin, no affiliate URL —
+   * that names a product already in the catalogue cannot become a new product
+   * (there is nothing to buy it through); it is an UPDATE of the product it
+   * names, cell by cell, and the row says so. What must never happen is what
+   * started this: a second page under a `-2` URL, or a silent overwrite.
+   */
+  it('a title match with no identity of its own UPDATES that product — named on the row, never a -2 duplicate', async () => {
     const csv = [
       'name,category,brand,status',
       'Muji Aroma Diffuser,Incident Beauty,Incident Brand,published',
     ].join('\n');
     const r = await callImport(csv);
     expect(r.status).toBe(200);
+    expect(r.body.imported).toBe(1);
+    const row = r.body.rows[0];
+    expect(row.ok).toBe(true);
+    expect(row.updated).toBe(true);
+    expect(row.slug).toBe('muji-aroma-diffuser');
+    expect((row.warnings || []).join(' ')).toMatch(/matched the existing product "muji-aroma-diffuser" by title/i);
+    const db = dbh();
+    const count = (db.prepare('SELECT COUNT(*) as n FROM products WHERE slug LIKE ?').get('muji-aroma-diffuser%') as any).n;
+    const row2 = db.prepare('SELECT id, india_affiliate_url, status FROM products WHERE slug = ?').get('muji-aroma-diffuser') as any;
+    db.close();
+    expect(count).toBe(1);
+    expect(row2.id).toBe('p-live');
+    // The stored buy link is kept: an absent cell never erases it.
+    expect(row2.india_affiliate_url).toContain('B0OLDDIFF1');
+  });
+
+  /**
+   * The other half of the ruling: a row that DOES bring its own destination can
+   * stand on its own, so a shared title means two listings and the importer
+   * still refuses rather than choosing which one to overwrite.
+   */
+  it('a title match on a row that brings its own affiliate URL is still refused — two listings, not a guess', async () => {
+    const csv = [
+      'name,category,brand,affiliate_url,status',
+      'Muji Aroma Diffuser,Incident Beauty,Incident Brand,https://www.amazon.in/dp/B0NEWLIST1?tag=x,draft',
+    ].join('\n');
+    const r = await callImport(csv);
     expect(r.body.imported).toBe(0);
     const msg = r.body.rows[0].error || (r.body.rows[0].errors || []).join('; ');
     expect(msg).toMatch(/already exists/i);
-    expect(msg).toMatch(/slug "?muji-aroma-diffuser"?/i);
-    const db = dbh();
-    const count = (db.prepare('SELECT COUNT(*) as n FROM products WHERE slug LIKE ?').get('muji-aroma-diffuser%') as any).n;
-    db.close();
-    expect(count).toBe(1);
+    expect(msg).toMatch(/muji-aroma-diffuser/);
   });
 
   it('an unmatched title still inserts as before — the fallback must not block new work', async () => {
@@ -238,8 +293,9 @@ describe('title fallback: explicit, never silent (no asin in the row)', () => {
   it('title matching is case/punctuation-normalized — "MUJI  Aroma Diffuser!" hits the same row', async () => {
     const csv = 'name,category,brand,status\nMUJI  Aroma Diffuser!,Incident Beauty,Incident Brand,draft\n';
     const r = await callImport(csv);
-    expect(r.body.imported).toBe(0);
-    expect((r.body.rows[0].error || r.body.rows[0].errors?.join('; '))).toMatch(/already exists/i);
+    expect(r.body.imported).toBe(1);
+    expect(r.body.rows[0].updated).toBe(true);
+    expect((r.body.rows[0].warnings || []).join(' ')).toMatch(/matched the existing product "muji-aroma-diffuser" by title/i);
   });
 });
 
