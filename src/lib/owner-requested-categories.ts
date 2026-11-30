@@ -43,26 +43,45 @@ const DEPARTMENT = {
     'Baby and nursery products at Alaya Insider: clothes, sleep and feeding essentials, chosen for ' +
     'quality, thoughtful design and everyday use.',
   /**
-   * The 3:1 banner (owner, 2026-11-30: "generate a banner image for baby and
-   * nursing department"), committed with the build and served from this path.
-   * Slot law: a banner lives in `banner_image` and never in the tile slot.
+   * Two slots, two files, no crossing (owner, 2026-11-30: "use this image for
+   * banner and earlier image as thumbnail"). Both are his pictures, cropped to
+   * the department README's shapes and committed with the build.
+   *   banner_image — 3:1, 2400 x 800, the wide band
+   *   image        — 4:3, 1200 x 900, the card/tile
    */
   banner_image: '/images/categories/fashion/baby-nursery-banner.webp',
+  image: '/images/categories/fashion/baby-nursery-tile.webp',
 };
 
 /**
- * Put the committed banner in the slot — but only while the slot is empty, or
+ * Put the committed art in its slot — but only while the slot is empty, or
  * already holds exactly this file. An upload the owner makes in Art Studio is
  * his, and this never overwrites it.
+ *
+ * One slot per call, by column name: the banner column takes the 3:1 file and
+ * the image column takes the 4:3 tile, so a banner can never end up in a card.
  */
-function wireBanner(db: any, id: string): void {
-  const row = db.prepare('SELECT banner_image FROM categories WHERE id = ?').get(id) as
-    | { banner_image?: string | null }
+function wireSlot(db: any, id: string, column: 'banner_image' | 'image', file: string): boolean {
+  const row = db.prepare(`SELECT ${column} AS v FROM categories WHERE id = ?`).get(id) as
+    | { v?: string | null }
     | undefined;
-  const current = row?.banner_image || '';
-  if (current && current !== DEPARTMENT.banner_image) return;
-  if (current === DEPARTMENT.banner_image) return; // already wired
-  db.prepare('UPDATE categories SET banner_image = ? WHERE id = ?').run(DEPARTMENT.banner_image, id);
+  const current = row?.v || '';
+  if (current && current !== file) return false; // owner-managed: held
+  if (current === file) return false; // already wired
+  db.prepare(`UPDATE categories SET ${column} = ? WHERE id = ?`).run(file, id);
+  return true;
+}
+
+function wireArt(db: any, id: string): void {
+  wireSlot(db, id, 'banner_image', DEPARTMENT.banner_image);
+  // The tile is art the owner commissioned and supplied, which is what the
+  // taxonomies' `owner-generated` record means; a bare '' would be the
+  // provenance gap the guard suite fails on. A source he set himself is kept.
+  if (wireSlot(db, id, 'image', DEPARTMENT.image)) {
+    db.prepare(
+      "UPDATE categories SET image_source = 'owner-generated' WHERE id = ? AND (image_source IS NULL OR image_source = '')",
+    ).run(id);
+  }
 }
 
 export interface EnsuredCategory {
@@ -105,10 +124,11 @@ export function ensureOwnerRequestedCategories(db: any): EnsuredCategory[] {
           Number(last?.maxSort || 0) + 1,
           row.id,
         );
+        wireArt(db, row.id);
         return [{ slug: SLUG, created: false }];
       }
     }
-    wireBanner(db, row.id);
+    wireArt(db, row.id);
     return [{ slug: SLUG, created: false }];
   }
 
@@ -139,7 +159,7 @@ export function ensureOwnerRequestedCategories(db: any): EnsuredCategory[] {
     DEPARTMENT.seo_description,
   );
   const created = db.prepare('SELECT id FROM categories WHERE slug = ?').get(SLUG) as { id: string };
-  wireBanner(db, created.id);
+  wireArt(db, created.id);
   return [{ slug: SLUG, created: true }];
 }
 
