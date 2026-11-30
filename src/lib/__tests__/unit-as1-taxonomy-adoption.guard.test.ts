@@ -294,21 +294,23 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
       // The 4 cohort rows are LEGACY LIVE-DB MIGRATION SOURCES; they are NOT fabricated by first boot.
       // Therefore 456/4-cohort is INVALID at this snapshot.
       // OWNER REQUEST (2026-11-30): "Baby & Nursery" is created on every boot
-      // by src/lib/owner-requested-categories.ts and is owner_edited = 1, so it
-      // is his row, not a plan node and not drift: 451 plan + anchor + his one.
+      // by src/lib/owner-requested-categories.ts as a CATEGORY under Fashion
+      // ("add Baby & Nursery as catagery under fashion department"), owner_edited
+      // = 1. It is a child, so the parentless set is still the plan + anchor;
+      // the row count carries his one extra row.
       expect(fresh.rows).toBe(453); // 451 plan nodes + the anchor + Baby & Nursery
-      expect(fresh.parentless).toEqual([...DEPT_SLUGS, 'baby-nursery', PARKED]);
+      expect(fresh.parentless).toEqual([...DEPT_SLUGS, PARKED]);
       // anchor census = 0: no parked rows exist on a fresh empty host (snapshot AT FIRST BOOT)
       expect(fresh.anchorCensus).toBe(0);
       // cohort rows absent on fresh boot (they arrive only via legacy-host migration)
       expect(fresh.cohortPresent).toEqual([]);
     });
 
-    test('parentless after the full prod-shaped chain is exactly the 15 plan depts + the owner department + anchor', () => {
+    test('parentless after the full prod-shaped chain is still exactly 15 depts + anchor', () => {
       const parentless = (db.prepare('SELECT slug FROM categories WHERE parent_id IS NULL ORDER BY sort_order').all() as any[]).map((r) => r.slug);
-      // 'baby-nursery' is the owner's own department (owner_edited = 1, sort 16);
-      // the anchor sits behind it at 17 so the parentless order is never a tie.
-      expect(parentless).toEqual([...DEPT_SLUGS, 'baby-nursery', PARKED]);
+      // 'baby-nursery' (owner request 2026-11-30) is a CATEGORY under fashion,
+      // so it never appears here — the department set is unchanged.
+      expect(parentless).toEqual([...DEPT_SLUGS, PARKED]);
       // depts carry CSV labels/sorts 1..15 (label updates FROM CSV happen);
       // the owner-owned row is excluded — it is not a plan node.
       const depts = db.prepare('SELECT slug, name, sort_order FROM categories WHERE parent_id IS NULL AND slug != ? AND COALESCE(owner_edited, 0) = 0 ORDER BY sort_order').all(PARKED) as any[];
@@ -346,7 +348,9 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
     });
 
     test('per-parent child counts: plan counts EXACTLY (baby-fold 21 named; fashion +1 extension named)', () => {
-      const extras: Record<string, number> = { fashion: 1, [BABY_L2]: 21 }; // THE named extras
+      // OWNER REQUEST (2026-11-30): fashion also carries his "Baby & Nursery"
+      // category (owner_edited = 1) — a second named extra on the same parent.
+      const extras: Record<string, number> = { fashion: 2, [BABY_L2]: 21 }; // THE named extras
       let checked = 0;
       for (const n of TAXONOMY_V1) {
         if (n.level === 3) {
@@ -371,7 +375,8 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
       // jewellery, accessories, extension at sort 8); the red-phase line
       // compared against a pure alpha array (and rows against strings).
       expect(kidsOf('fashion').map((k) => k.slug).sort()).toEqual(
-        TAXONOMY_V1.filter((n) => n.level === 2 && n.dept === 'Fashion & Apparel').map((n) => n.slug).concat([BABY_L2]).sort()
+        TAXONOMY_V1.filter((n) => n.level === 2 && n.dept === 'Fashion & Apparel').map((n) => n.slug)
+          .concat([BABY_L2, 'baby-nursery']).sort() // + the owner's category (2026-11-30)
       );
       // total structure: NOTHING outside the plan lives in the LIVE tree —
       // every other row hangs under the anchor (parked), chains intact.
@@ -476,8 +481,8 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
       expect(rowOf('party-essentials')!.parent_id).toBe(idOf('party-seasonal-gifts'));
       expect(rowOf('air-climate')!.parent_id).toBe(idOf('home-appliances'));
       expect(rowOf('decor-styling')!.parent_id).toBe(idOf('home-decor'));
-      // fashion's own shape: 7 CSV L2s + the extension
-      expect(kidsOf('fashion').length).toBe(8);
+      // fashion's own shape: 7 CSV L2s + the extension + the owner's Baby & Nursery
+      expect(kidsOf('fashion').length).toBe(9);
       // the drift rows are never resurrected (plan-consistent absence)
       expect(rowOf('luxury-beauty')).toBeUndefined();
       expect(rowOf('luggage-bags')).toBeUndefined();
@@ -632,9 +637,11 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
       // empty CHILD tiles and is asserted on the fashion page below.
     });
 
-    test('the fashion page renders its 8 children (7 CSV L2s + extension); cohort L2 pages carry ZERO parked tiles', async () => {
+    test('the fashion page renders its 9 children (7 CSV L2s + extension + the owner category); cohort L2 pages carry ZERO parked tiles', async () => {
       const fashion = await renderCategory(CategoryModule, ['fashion']);
-      expect(count(fashion, 'data-state=')).toBe(8);
+      // OWNER REQUEST (2026-11-30): fashion carries "Baby & Nursery" too, so the
+      // department's own page shows 9 child tiles, not 8.
+      expect(count(fashion, 'data-state=')).toBe(9);
       expect(fashion).toContain('href="/category/fashion/women-s-wardrobe"');
       // AS-1 GREEN FIXTURE CORRECTION (named): the badge shows on every empty
       // child tile, and the HTML escapes the ampersand (&amp;) — the
@@ -643,7 +650,7 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
       // retired from every public tile. The empty state is the data-state
       // marker — one per empty child — and no such sentence renders.
       expect(fashion).not.toContain('Coming soon');
-      expect(fashion.split('data-state="empty"').length - 1).toBe(8);
+      expect(fashion.split('data-state="empty"').length - 1).toBe(9);
       expect(fashion).toContain('Baby &amp; Little Ones');
       const women = await renderCategory(CategoryModule, ['fashion', 'women-s-wardrobe']);
       const expectedTiles = TAXONOMY_V1.filter((n) => n.level === 2 && n.slug === 'women-s-wardrobe')[0].childCount;
@@ -827,7 +834,7 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
       // fresh is taken AFTER initializeDatabase() but BEFORE seedDemoData() / AP-1 planting,
       // so this is the true fresh-boot contract (all values captured AT THAT SNAPSHOT).
       expect(fresh.rows).toBe(453); // + the owner's Baby & Nursery (2026-11-30)
-      expect(fresh.parentless).toEqual([...DEPT_SLUGS, 'baby-nursery', PARKED]);
+      expect(fresh.parentless).toEqual([...DEPT_SLUGS, PARKED]);
       // walkUnderPlanLeaf = 0 AT THE FRESH SNAPSHOT: no non-plan (orphan) leaves
       // under fashion's plan L2s on a fresh host.
       expect(fresh.walkUnderPlanLeaf).toBe(0);

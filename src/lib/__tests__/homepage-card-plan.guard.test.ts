@@ -64,15 +64,9 @@ describe('HOMEPAGE CARD GRID — the current plan', () => {
     const secEnd = scope.indexOf('</section>', start);
     return scope.slice(secStart, secEnd);
   };
-  // OWNER-REQUESTED DEPARTMENT (2026-11-30): "Baby & Nursery" is a real
-  // parentless category, created empty on purpose so products can be filed
-  // under it. It is not one of the plan's 15 and it earns a homepage card only
-  // once it holds a live product (src/app/(public)/page.tsx), so the plan's
-  // grid stays exactly 15 here. The owner-created row is excluded by the
-  // ownership column the panel itself sets (owner ruling 2026-11-29).
   const mains = () =>
     db.prepare(
-      "SELECT slug, name, image FROM categories WHERE parent_id IS NULL AND slug != '__parked-legacy__' AND COALESCE(owner_edited, 0) = 0 ORDER BY sort_order",
+      "SELECT slug, name, image FROM categories WHERE parent_id IS NULL AND slug != '__parked-legacy__' ORDER BY sort_order",
     ).all() as Array<{ slug: string; name: string; image: string }>;
   const childCount = (slug: string) =>
     (db.prepare(
