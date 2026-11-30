@@ -25,8 +25,8 @@ They are not the same thing as `publish/`:
   (`amazon-compliance.guard.test.ts`). The numbers captured while reading the
   listing live in `internal/verification-us.csv`, marked not for publication.
 * ~~`brand`~~ — done: `KENHAO` was created (2026-11-26) and the cell now carries
-  it. P4 still applies to the next brand: unknown names are refused, never
-  auto-created.
+  it. Since the 2026-11-29 owner ruling a brand named in the file is created on
+  import and reported (`brandsCreated`); the refusal no longer exists.
 * **`primary_image` / `image_source`** — no owner photograph exists, so the card
   shows the site's own generated artwork. An Amazon CDN URL is never uploaded.
 * **`india_asin`** — no amazon.in listing for this ASIN was seen, so the .com link
@@ -62,7 +62,7 @@ the CSV — the importer is refusing on purpose, and each refusal says why.
 | What the panel says | What it means | Fix |
 |---|---|---|
 | `Import refused: the host memory limit is unknown — IMPORT_MEM_BUDGET_MIB is not set` (HTTP 413, Preview blocked, Apply disabled) | The importer will not write into a database whose memory ceiling nobody measured. It is an **hPanel environment variable**, not a file. | hPanel → Advanced → Environment Variables → add `IMPORT_MEM_BUDGET_MIB` (MiB of total process RSS, **below** the host's real limit, e.g. `512`), then restart the app. This is a one-time host setting; every import needs it. |
-| `Unknown brand "KENHAO" — create it in the admin first (importers never auto-create brands)` (1 row, `unknown-brand`) | P4 owner ruling: a brand page anchored on a name nobody chose is a thin page, so unknown brands are refused. Your host's catalogue came from the seed snapshot and never had KENHAO created. | Either **Admin → Brands → add `KENHAO`** (slug `kenhao`), then re-import the original file; **or** import `kenhao-67w-3-port-car-charger-no-brand.csv`, which leaves `brand` empty and imports cleanly anywhere. Create the brand afterwards and re-import the original — the ASIN match attaches it without a duplicate. |
+| ~~`Unknown brand …`~~ — **retired 2026-11-29.** A brand named in the file is now created on import and listed in the preview as `brandsCreated`; the row imports. The `no-brand` variant of a file is no longer needed for this reason. |
 
 Verified on a fresh catalogue with zero brands: the no-brand file returns
 `imported=1, failed=0`, stores the product as `published` with

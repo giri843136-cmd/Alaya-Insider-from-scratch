@@ -31,6 +31,8 @@ interface PreviewResult {
   workbook?: { sheetName: string; rows: number; columns: number };
   /** Drive images copied into the site's own media library during this run. */
   images?: ImageIntakeNote;
+  /** Brands the file names that do not exist yet — created on Apply. */
+  brandsCreated?: string[];
 }
 
 interface ImageIntakeNote {
@@ -71,6 +73,7 @@ interface ApplyResult {
   fileWarnings?: string[];
   workbook?: { sheetName: string; rows: number; columns: number };
   images?: ImageIntakeNote;
+  brandsCreated?: string[];
   notice?: string;
   batch?: boolean;
   chunks?: BatchChunk[];
@@ -544,6 +547,17 @@ export default function AdminImport() {
           {preview.fileWarnings?.map((w) => (
             <p key={w} className="text-xs text-amber-700 border-l-2 border-amber-300 pl-2">{w}</p>
           ))}
+          {/* BRANDS FROM THE FILE. Named, never silent: the owner sees exactly
+              which brands the import will add before he presses Apply. */}
+          {(preview.brandsCreated || []).length > 0 && (
+            <div className="border border-sky-200 bg-sky-50/50 rounded-md p-3">
+              <p className="text-xs text-sky-900">
+                {preview.brandsCreated!.length} brand(s) named in this file do not exist yet and will be created
+                on Apply, so the products can be imported:
+              </p>
+              <p className="text-xs text-sky-800 mt-1">{preview.brandsCreated!.join(', ')}</p>
+            </div>
+          )}
           {/* IMAGES FROM DRIVE, COPIED IN. They are files on this site now, not
               links to someone else's — which is the rule the import enforces. */}
           {preview.images && (preview.images.stored > 0 || preview.images.reused > 0 || preview.images.failed > 0) && (

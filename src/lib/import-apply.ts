@@ -60,6 +60,28 @@ export function findCategoryId(db: Database.Database, name: string): string | nu
   return row?.id ?? null;
 }
 
+/**
+ * A brand named in the owner's own file is not an invented brand.
+ *
+ * The rule "importers never auto-create" exists for the CATEGORY TAXONOMY — a
+ * wrong category silently reshapes the catalogue. A brand is a property of the
+ * product in front of us: refusing the row (and telling the owner to type 27
+ * brand names into another screen) protects nothing and loses the product. It is
+ * created here, and every created name is reported back so it is never a
+ * surprise. Preview rolls the transaction back, so a preview still writes nothing.
+ */
+export function ensureBrand(db: Database.Database, name: string): { id: string; created: boolean } {
+  const existing = findBrandId(db, name);
+  if (existing) return { id: existing, created: false };
+  const base = slugify(name, { lower: true, strict: true }) || 'brand';
+  let slug = base;
+  let n = 2;
+  while (db.prepare('SELECT 1 FROM brands WHERE slug = ?').get(slug)) slug = `${base}-${n++}`;
+  const id = uuid();
+  db.prepare('INSERT INTO brands (id, name, slug) VALUES (?, ?, ?)').run(id, name, slug);
+  return { id, created: true };
+}
+
 export function findBrandId(db: Database.Database, name: string): string | null {
   const slug = slugify(name, { lower: true, strict: true });
   const row = prepareCached(db, 'SELECT id FROM brands WHERE name = ? OR slug = ?').get(name, slug) as any;
@@ -214,7 +236,13 @@ export function buildIdentityMaps(db: Database.Database): IdentityMaps {
   return maps;
 }
 
-export function insertProduct(db: Database.Database, row: ImportRow, userId: string, identity: IdentityMaps): RowOutcome {
+export function insertProduct(
+  db: Database.Database,
+  row: ImportRow,
+  userId: string,
+  identity: IdentityMaps,
+  createdBrands?: Set<string>,
+): RowOutcome {
   const warnings = [...row.warnings];
   const base: RowOutcome = { line: row.line, name: row.name, ok: false, warnings: [] };
 
@@ -225,10 +253,9 @@ export function insertProduct(db: Database.Database, row: ImportRow, userId: str
   }
   let brandId: string | null = null;
   if (row.brand) {
-    brandId = findBrandId(db, row.brand);
-    if (!brandId) {
-      return { ...base, error: `Unknown brand "${row.brand}" — create it in the admin first (importers never auto-create brands)` };
-    }
+    const brand = ensureBrand(db, row.brand);
+    brandId = brand.id;
+    if (brand.created) createdBrands?.add(row.brand);
   }
   let subcategoryId: string | null = null;
   if (row.subcategory) {
@@ -558,6 +585,7 @@ export function applyRowLoop(
   userId: string,
   identity: IdentityMaps,
   results: RowOutcome[],
+  createdBrands?: Set<string>,
 ): number {
   let updatedCount = 0;
   for (const row of rows) {
@@ -582,7 +610,7 @@ export function applyRowLoop(
       continue;
     }
     try {
-      const outcome = insertProduct(db, row, userId, identity);
+      const outcome = insertProduct(db, row, userId, identity, createdBrands);
       if (outcome.ok && outcome.updated) updatedCount++;
       results.push(outcome);
     } catch (e: any) {

@@ -1,18 +1,22 @@
 /**
  * P4 — importer honesty rulings (owner ruling + amendment, 2026-09-22).
  *
- * THE DEFECTS (reproduced in the Part-D experiment, FINDINGS-BATCH2.md):
- *   - a CSV row naming an unknown BRAND was silently auto-created — a page
- *     anchored on a name nobody chose is a thin page under Amazon policy;
- *   - the identical argument applies to unknown CATEGORIES (owner
- *     amendment): a category with zero products ALSO rewrites the nav tree,
- *     so the importer must never invent one either — same message shape;
- *   - a non-numeric price was imported as NULL with only a warning — refused
- *     now ("refuse non-numeric prices rather than importing NULL");
- *   - a duplicate slug was silently re-suffixed (-2) with no word to the
- *     user — now a per-row WARNING;
- *   - a primary_image path that does not exist on disk was stored verbatim —
- *     now a per-row WARNING ("the row they wrote is not the row stored").
+ * AMENDED 2026-11-29 (owner: "it should import all products without an
+ * error"). Two of the old refusals are gone:
+ *   - an unknown BRAND is CREATED and the row imports (a brand named on a
+ *     product row is a property of the product, not a taxonomy decision; every
+ *     created name is reported as `brandsCreated`). The "never auto-create"
+ *     rule now applies to CATEGORIES only;
+ *   - a numeric cell holding TEXT is left out with a per-row warning instead of
+ *     refusing the whole product (a RANGE still refuses — see
+ *     import-owner-closed-refusals.guard.test.ts).
+ *
+ * STILL TRUE FROM P4:
+ *   - an unknown CATEGORY is refused — a category with zero products ALSO
+ *     rewrites the nav tree, so the importer must never invent one;
+ *   - a duplicate title is a named refusal, not a silent re-suffix;
+ *   - a primary_image path that does not exist on disk is a per-row WARNING
+ *     ("the row they wrote is not the row stored").
  *
  * THE FIXTURE (owner amendment): an import whose rows name a category that
  * does not exist must leave ZERO new category rows and ZERO product rows
@@ -118,26 +122,31 @@ describe('P4: the importer never invents pages and never lies about a row', () =
     expect(after.products).toBe(before.products);     // no half-row stored
   });
 
-  it('an unknown brand is REFUSED with the SAME message shape — no brand row', async () => {
+  // OWNER RULING 2026-11-29: the brand is created (and named), not refused.
+  it('an unknown brand is CREATED and the row imports — the created name is reported', async () => {
     const before = counts();
     const { body } = await runImport(
-      `${HEADER}\n${csvRow({ name: 'P4 Ghost Brand Widget', brand: 'Ghost Brand' })}`,
+      `${HEADER}\n${csvRow({ name: 'P4 Ghost Brand Widget', brand: 'Ghost Brand', india_asin: 'B0P4GHOST1' })}`,
     );
-    expect(body.imported).toBe(0);
-    expect(body.rows[0].ok).toBe(false);
-    expect(body.rows[0].error).toMatch(/^Unknown brand "Ghost Brand" — create it in the admin first/);
-    expect(counts().brands).toBe(before.brands);
+    expect(body.imported).toBe(1);
+    expect(body.failed).toBe(0);
+    expect(body.rows[0].ok).toBe(true);
+    expect(body.brandsCreated).toEqual(['Ghost Brand']);
+    expect(counts().brands).toBe(before.brands + 1);
   });
 
-  it('a non-numeric price is REFUSED, not imported as NULL', async () => {
+  // OWNER RULING 2026-11-29: text where a number belongs is left out with a
+  // warning; the product imports. A price RANGE still refuses.
+  it('a non-numeric price is LEFT OUT with a warning, and the product imports', async () => {
     const before = counts();
     const { body } = await runImport(
-      `${HEADER}\n${csvRow({ name: 'P4 Free Widget', current_price: 'free' })}`,
+      `${HEADER}\n${csvRow({ name: 'P4 Free Widget', current_price: 'free', india_asin: 'B0P4FREE01' })}`,
     );
-    expect(body.imported).toBe(0);
-    expect(body.rows[0].ok).toBe(false);
-    expect(body.rows[0].error).toMatch(/current_price "free" is not a number/);
-    expect(counts().products).toBe(before.products);
+    expect(body.imported).toBe(1);
+    const row = body.rows[0];
+    expect(row.ok).toBe(true);
+    expect(row.warnings.join(' ')).toMatch(/current_price "free" holds text, not a number — it was left out/);
+    expect(counts().products).toBe(before.products + 1);
   });
 
   // SUPERSEDED by the INCIDENT 2026-09-24 import-key unit (owner ruling:
@@ -147,7 +156,7 @@ describe('P4: the importer never invents pages and never lies about a row', () =
   // "a title match is a NAMED DUPLICATE REFUSAL").
   it('a duplicate title is REFUSED with the existing slug named (was: silent re-suffix, then warned re-suffix)', async () => {
     const base = 'P4 Dup Slug Widget';
-    const first = await runImport(`${HEADER}\n${csvRow({ name: base })}`);
+    const first = await runImport(`${HEADER}\n${csvRow({ name: base, india_asin: 'B0P4DUP001' })}`);
     expect(first.body.imported).toBe(1);
     // Second submission WITHOUT the asin: the title now matches the row the
     // first import created — refused, naming the existing slug.
@@ -160,7 +169,9 @@ describe('P4: the importer never invents pages and never lies about a row', () =
     expect(row.error).toMatch(/already exists/i);
     expect(row.error).toMatch(/p4-dup-slug-widget/);
     // ...and WITH the asin (this fixture's stable key) it UPDATES in place.
-    const third = await runImport(`${HEADER}\n${csvRow({ name: base, short_description: undefined })}`);
+    const third = await runImport(
+      `${HEADER}\n${csvRow({ name: base, india_asin: 'B0P4DUP001', short_description: undefined })}`,
+    );
     expect(third.body.imported).toBe(1);
     expect(third.body.rows[0].slug).toBe('p4-dup-slug-widget');
     expect(third.body.updated || 0).toBe(1);

@@ -10,7 +10,8 @@
  *     drift (test 5 induces a leak to prove that refusal is real).
  *  2. THE COUNTS: would-insert / would-update / refused-archived /
  *     refused-duplicate-asin / title-ambiguity / unknown-category /
- *     unknown-brand / malformed-row — with the ROW NUMBERS behind each.
+ *     unknown-brand (now always 0: brands named in a file are created) /
+ *     malformed-row — with the ROW NUMBERS behind each.
  *  3. ONE DECISION CORE: for the same file and starting catalogue, the
  *     preview row outcomes equal the APPLY row outcomes (same ok/error/
  *     updated), so the owner's preview is what apply will do.
@@ -73,7 +74,7 @@ const FIXTURE_CSV = [
   'Same Asin Two,Incident Beauty,Incident Brand,B0DUPASIN1,,draft',        // 7 refused-duplicate-asin
   'Ambiguous Title,Incident Beauty,Incident Brand,B0AMBIGUO1,,draft',      // 8 title-ambiguity (ASIN unknown, title alive)
   'Ghost Category Row,Phantom Category,Incident Brand,B0PREV0013,,draft',  // 9 unknown-category
-  'Brandless Ghost,Incident Beauty,Phantom Brand,B0PREV0014,,draft',       // 10 unknown-brand
+  'Branded Ghost,Incident Beauty,Phantom Brand,B0PREV0014,,draft',         // 10 would-insert (brand created)
   'Bad Price,Incident Beauty,Incident Brand,B0PREV0015,not-a-price,published', // 11 malformed-row
   'Ambiguous Title,Incident Beauty,Incident Brand,B0AMBIGUO0,,draft',      // 12 title-ambiguity (second ASIN, same title)
 ].join('\n') + '\n';
@@ -139,23 +140,23 @@ describe('UNIT B: import preview — see the future, write nothing', () => {
   it('2. the counts summary carries every bucket with its row numbers', async () => {
     const { body } = await call(FIXTURE_CSV, true);
     const c = body.counts;
-    expect(c['would-insert']).toBe(2);
+    expect(c['would-insert']).toBe(3);
     expect(c['would-update']).toBe(1);
     expect(c['refused-archived']).toBe(1);
     expect(c['refused-duplicate-asin']).toBe(2);
     expect(c['title-ambiguity']).toBe(2);
     expect(c['unknown-category']).toBe(1);
-    expect(c['unknown-brand']).toBe(1);
+    expect(c['unknown-brand']).toBe(0);
     expect(c['malformed-row']).toBe(1);
     expect(c.total).toBe(11);
     // Row numbers behind each bucket — the owner can open the file at the line.
-    expect(body.rowNumbers['would-insert']).toEqual([2, 3]);
+    expect(body.rowNumbers['would-insert']).toEqual([2, 3, 10]);
     expect(body.rowNumbers['would-update']).toEqual([4]);
     expect(body.rowNumbers['refused-archived']).toEqual([5]);
     expect(body.rowNumbers['refused-duplicate-asin']).toEqual([6, 7]);
     expect(body.rowNumbers['title-ambiguity']).toEqual([8, 12]);
     expect(body.rowNumbers['unknown-category']).toEqual([9]);
-    expect(body.rowNumbers['unknown-brand']).toEqual([10]);
+    expect(body.rowNumbers['unknown-brand'] ?? []).toEqual([]);
     expect(body.rowNumbers['malformed-row']).toEqual([11]);
   });
 
@@ -178,9 +179,9 @@ describe('UNIT B: import preview — see the future, write nothing', () => {
     expect(previewRows).toEqual(applyRows);
 
     // The catalogue actually moved (apply is not a silent no-op): 3 fixture
-    // rows + the 2 creates (Fresh One/Two) = 5.
+    // rows + the 3 creates (Fresh One/Two + the Phantom Brand row) = 6.
     const db = dbh();
-    expect(counts(db).products).toBe(5);
+    expect(counts(db).products).toBe(6);
     db.close();
   });
 

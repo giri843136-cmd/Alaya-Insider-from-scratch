@@ -63,7 +63,7 @@ Remaining, and deliberately so:
 | Limit | Why |
 |---|---|
 | `primary_image` must be site-local | Amazon CDN images cannot be imported — Amazon's licence, not just our rule. Generated tiles ship instead. |
-| `brand` must already exist | Unknown brands are refused, never auto-created. 66 brands still need creating before the master CSV imports. |
+| `brand` need not exist beforehand | Since the 2026-11-29 owner ruling a brand named in the file is created on import and reported (`brandsCreated`) — the master CSV no longer waits on 66 manual brand rows. Unknown **categories** are still refused. |
 | `benefits` is **empty for all 86 rows** | No grounded benefit claims exist for these listings yet. A benefit is a claim; inventing one would break the no-fabrication rule. The column is there, the editor is there — the operator fills it per product. |
 | `specifications` in the master are **row-derived only** | `Brand`, pack size parsed from the product name, `Category`. No spec was guessed. Richer sheets come from the listing or the editor. |
 

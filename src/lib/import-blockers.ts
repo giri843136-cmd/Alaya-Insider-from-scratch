@@ -88,13 +88,10 @@ function classify(message: string): { title: string; fix: string; scope: 'file' 
       scope: 'rows',
     };
   }
-  if (/unknown brand/i.test(message)) {
-    return {
-      title: 'A brand does not exist yet',
-      fix: 'Create the brand in Admin → Brands first — the importer never invents one.',
-      scope: 'rows',
-    };
-  }
+  // No unknown-brand branch: since the 2026-11-29 owner ruling a brand named in
+  // the file is CREATED on import (and named in `brandsCreated`), so this
+  // message can no longer be produced. The "never auto-create" rule covers
+  // CATEGORIES only.
   if (/needs at least one ASIN or affiliate URL/i.test(message)) {
     return {
       title: 'Rows carry no ASIN and no affiliate link',
