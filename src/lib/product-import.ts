@@ -530,6 +530,36 @@ export function normalizeNumericText(raw: string): { kind: 'empty' } | { kind: '
   return { kind: 'value', value: chosen };
 }
 
+/**
+ * HTML entities, decoded once for every cell (owner report, 2026-11-30).
+ *
+ * The owner's workbook comes out of a page scraper, so its cells carry the
+ * escapement of the page it came from: `Fashion &amp; Apparel &gt; Women's
+ * Wardrobe`, and even product names like `Liu &amp; Qu`. Stored as written,
+ * every `&amp;` would show on the site and every `&gt;` path would fail to
+ * match a category that plainly exists. Decoding is reading the cell, not
+ * changing it — no word is added, dropped or reordered.
+ *
+ * `&amp;` is decoded LAST so a double escape (`&amp;gt;`) becomes the literal
+ * text `&gt;` the author wrote, never a bracket they did not.
+ */
+export function decodeHtmlEntities(v: string): string {
+  if (!v || v.indexOf('&') === -1) return v;
+  return v
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#0*39;|&apos;/gi, "'")
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&rsquo;/gi, '\u2019')
+    .replace(/&lsquo;/gi, '\u2018')
+    .replace(/&ldquo;/gi, '\u201c')
+    .replace(/&rdquo;/gi, '\u201d')
+    .replace(/&mdash;/gi, '\u2014')
+    .replace(/&ndash;/gi, '\u2013')
+    .replace(/&amp;/gi, '&');
+}
+
 /** Columns whose cells are read as a single number. */
 export const NUMERIC_TEXT_FIELDS = ['current_price', 'previous_price', 'rating', 'review_count'] as const;
 
@@ -637,8 +667,10 @@ export function parseImportCsv(text: string, options: ParseOptions = {}): Import
   for (let i = headerIdx + 1; i < records.length; i++) {
     const record = records[i];
     // A local copy: numeric cells are normalised in place (see below) and the
-    // original record is never mutated.
-    const cells = record.cells.slice();
+    // original record is never mutated. HTML entities are decoded first, so a
+    // path out of a scraped page (`Fashion &amp; Apparel &gt; Women's Wardrobe`)
+    // is read as the catalogue names it.
+    const cells = record.cells.map(decodeHtmlEntities);
     if (cells.length === 1 && cells[0].trim() === '') continue;
 
     const warnings: string[] = [];
@@ -669,9 +701,29 @@ export function parseImportCsv(text: string, options: ParseOptions = {}): Import
         // same cell from also reporting "is not a number" — one cause, one line.
         cells[idx] = '';
       } else if (parsed.kind === 'value' && /^-?\d+(?:\.\d+)?$/.test(parsed.value)) {
-        if (parsed.value !== rawCell) {
-          cells[idx] = parsed.value;
-          warnings.push(`${field} read as ${parsed.value} (from "${rawCell}")`);
+        // A NUMBER THAT IS THE WHOLE CELL: `parsed.value === rawCell`, so there
+        // is nothing to rewrite — but a spreadsheet that stored full float
+        // precision ("4.5000000000000000", "1299.000000000000") is still the
+        // number it says. Compaction below is arithmetic on that number, never
+        // a guess; if it cannot fit, the cell is left out and named.
+        let value = parsed.value;
+        const cap = FIELD_LENGTH_CAPS[field];
+        if (cap && value.length > cap) {
+          const compact = String(Number(value));
+          if (compact !== value && /^-?\d+(?:\.\d+)?$/.test(compact) && compact.length <= cap) {
+            cells[idx] = compact;
+            warnings.push(`${field} read as ${compact} (from "${rawCell}")`);
+            continue;
+          }
+          cells[idx] = '';
+          warnings.push(
+            `${field} "${rawCell}" is a number too long for the column (limit ${cap}) — it was left out so the product could still import; put a single number in the cell`,
+          );
+          continue;
+        }
+        if (value !== rawCell) {
+          cells[idx] = value;
+          warnings.push(`${field} read as ${value} (from "${rawCell}")`);
         }
       } else if (parsed.kind === 'value') {
         // Text where a number belongs, with no number in it. The product is
@@ -697,6 +749,18 @@ export function parseImportCsv(text: string, options: ParseOptions = {}): Import
     for (const [field, cap] of Object.entries(FIELD_LENGTH_CAPS)) {
       const raw = col(cells, field);
       if (!raw || raw.length <= cap) continue;
+      // A NUMBER IS NEVER AN IDENTITY FIELD. Whatever shape the cell arrived in
+      // (a range above, a value the rewrite above could not compact), it can
+      // only make the PRODUCT less right — it can never make it another
+      // product — so it is left out and named instead of refusing the row.
+      if ((NUMERIC_TEXT_FIELDS as readonly string[]).includes(field)) {
+        const idx = header.indexOf(field);
+        if (idx >= 0) cells[idx] = '';
+        warnings.push(
+          `${field} is ${raw.length} characters (limit ${cap}) — it was left out so the product could still import; put a single number in the cell`,
+        );
+        continue;
+      }
       if (DROPPABLE_FIELDS.has(field)) {
         const idx = header.indexOf(field);
         if (idx >= 0) cells[idx] = '';
