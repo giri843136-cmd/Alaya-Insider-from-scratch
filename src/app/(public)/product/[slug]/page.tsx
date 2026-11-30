@@ -1,3 +1,4 @@
+import { toBulletList } from '@/lib/bullets';
 import Link from 'next/link';
 import type { CSSProperties } from 'react';
 import { notFound } from 'next/navigation';
@@ -74,10 +75,12 @@ async function getProduct(slug: string) {
       // no consumer can ever render a non-http href and the unsafe string never
       // ships to the browser.
       ...withSafeAffiliateUrls(product),
-      benefits: safeParse(product.benefits),
-      pros: safeParse(product.pros),
-      cons: safeParse(product.cons),
-      tags: safeParse(product.tags),
+      // Bullet cells: split each element too, so a row written before the pipe
+      // rule ("a|b|c" in one cell) still reads as a list, not one run-on line.
+      benefits: toBulletList(safeParse(product.benefits)),
+      pros: toBulletList(safeParse(product.pros)),
+      cons: toBulletList(safeParse(product.cons)),
+      tags: toBulletList(safeParse(product.tags)),
       specifications: safeParse(product.specifications, {}),
       // TASK 4: no live_* fields are passed to the page — the enricher is a
       // no-op until an official price source is approved for display.
