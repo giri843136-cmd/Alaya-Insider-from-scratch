@@ -202,6 +202,22 @@ out and named on the row**, and the product imports:
 Identity fields are not on that list: a row with no name, category or ASIN is
 still refused, because no warning makes it that product.
 
+## A product you deleted comes back when the file asks for it (2026-11-30)
+
+The panel's delete is a **soft** delete: the product leaves the catalogue but its
+row — the id, the media, the history — stays in the bin. If a file names that
+product again (same slug, or same ASIN), the import **restores it in place**:
+the same URL, the same id, updated with the row's data, and the row says
+`restored "…" — it was in the deleted bin`. Preview shows this as
+*Would update in place* and writes nothing until Apply.
+
+A **permanently purged** product has no row left; the file re-creates it under
+the **same URL** (never `slug-2`) and clears the purge record, again named on the
+row.
+
+What the old refusal protected against still holds: the importer never brings a
+deleted page back under a *different* address.
+
 ## Refusals you will see (never silent)
 
 - Unknown category: `Unknown category "<cell>" — create it in the admin first

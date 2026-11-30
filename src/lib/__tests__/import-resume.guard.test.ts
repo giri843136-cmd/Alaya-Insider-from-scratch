@@ -50,9 +50,16 @@ const dbh = () => new Database(tmpDbPath);
 
 function csvOf(from: number, to: number): string {
   // ASIN tag 'B0RES' (5 chars) + 5 digits = 10-char ASINs.
+  //
+  // Slice 1's rows name a category that does not exist. That is a per-row
+  // refusal that persists on every attempt and writes nothing — the
+  // deterministic mid-batch failure this test injects. (It used to be an
+  // archived-ASIN conflict; since the 2026-11-30 owner ruling a row for a
+  // binned product RESTORES it, so that is no longer a failure at all.)
   const lines = ['name,category,brand,asin,status'];
   for (let i = from; i < to; i++) {
-    lines.push(`Resume Row ${i},Resume Cat,Test Brand,B0RES${String(i).padStart(5, '0')},draft`);
+    const category = i >= 50 && i < 100 ? 'Missing Cat' : 'Resume Cat';
+    lines.push(`Resume Row ${i},${category},Test Brand,B0RES${String(i).padStart(5, '0')},draft`);
   }
   return lines.join('\n') + '\n';
 }
@@ -79,22 +86,8 @@ describe('UNIT I item 5: partial resume after an injected mid-batch failure', ()
     // The full file: 150 rows → slices [0:50, 1:50, 2:50].
     const csv = csvOf(0, 150);
 
-    // First attempt: slice 1 will FAIL (injected below via an ASIN conflict
-    // that persists — we pre-insert ASINs of slice 1's rows as ARCHIVED rows,
-    // which the importer refuses on every attempt: a deterministic failure).
-    const db0 = dbh();
-    for (let i = 50; i < 100; i++) {
-      db0.prepare(
-        `INSERT INTO products (id, name, slug, status, brand_id, category_id, india_affiliate_url, deleted_at, created_at, updated_at)
-         VALUES (?, ?, ?, 'archived', 'b-r', 'c-r', ?, datetime('now'), datetime('now'), datetime('now'))`,
-      ).run(
-        `p-arch-${i}`,
-        `Pre Archived ${i}`,
-        `pre-archived-${i}`,
-        `https://www.amazon.in/dp/B0RES${String(i).padStart(5, '0')}?tag=alayainsider-21`,
-      );
-    }
-    db0.close();
+    // First attempt: slice 1's rows fail on their own missing category (see
+    // csvOf) — a deterministic per-row refusal that persists on every attempt.
 
     const first = await call(csv, { batch: '1' });
     expect(first.status).toBe(200); // the batch completes with a failed slice
@@ -108,7 +101,7 @@ describe('UNIT I item 5: partial resume after an injected mid-batch failure', ()
     expect(slice0.index).toBe(0);
     expect(slice0.imported).toBe(50);
     expect(slice1.index).toBe(1);
-    expect(slice1.failed).toBe(50); // injected: archived-ASIN refusals
+    expect(slice1.failed).toBe(50); // injected: unknown-category refusals
     expect(slice2.imported).toBe(50);
 
     // The DB census: slice 0 + slice 2 landed (100), slice 1 refused (0).
@@ -120,7 +113,7 @@ describe('UNIT I item 5: partial resume after an injected mid-batch failure', ()
     db.close();
 
     // RESUME from slice 1 — the honest operator action after fixing nothing
-    // (the archived conflict persists): slice 1 refuses again, slice 2 was
+    // (the missing category persists): slice 1 refuses again, slice 2 was
     // already imported → its ASINs now match ALIVE rows → updated in place.
     // The critical pins: NO duplicate rows are created, NO row is skipped.
     const resumed = await call(csv, { batch: '1', resumeFrom: '1' });
@@ -133,7 +126,7 @@ describe('UNIT I item 5: partial resume after an injected mid-batch failure', ()
     db = dbh();
     expect(productN(db)).toBe(100); // +0: nothing new can land (by injection)
     // No row was duplicated: ASIN census is exactly the file's distinct set
-    // minus the archived-refused ones, present exactly once.
+    // minus the refused ones, present exactly once.
     const asins = db.prepare(
       "SELECT india_affiliate_url FROM products WHERE deleted_at IS NULL AND india_affiliate_url LIKE '%B0RESU%'",
     ).all() as any[];

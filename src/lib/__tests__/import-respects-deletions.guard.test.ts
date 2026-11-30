@@ -1,14 +1,17 @@
 /**
- * GUARD — a CSV import cannot undo an administrator's deletion.
+ * GUARD — how an import treats a product the administrator deleted.
  *
- * Owner brief, 2026-11-27 §7: "Imports respect deletion markers."
+ * Owner brief, 2026-11-27 §7: "Imports respect deletion markers." — the rule
+ * that matters is the one about the URL: an import may never bring a deleted
+ * page back under a DIFFERENT address (`<slug>-2`), which would be a silent
+ * override dressed up as a new product.
  *
- * The importer already refused to touch a *deleted* product it matched by ASIN.
- * The gap was the create path: `uniqueSlug` would happily mint `<slug>-2` for a
- * row whose own slug had been deleted in the panel, so the "deleted" product
- * reappeared at a different URL with the same content — a silent override dressed
- * up as a new product. An import is an explicit act, but it is not the
- * administrator saying "bring this back"; only Restore in the panel is that.
+ * AMENDED 2026-11-30 (owner: "now its imported" → deleted them → re-imported
+ * the same workbook and got 51 refusals). A row that names a binned product IS
+ * the administrator asking for it again: the importer RESTORES that row (same
+ * id, same URL) and says so. Where nothing is left to restore (a purge), it
+ * re-creates the product under the SAME url and clears the deletion record.
+ * Both are named on the row; neither ever mints a near-duplicate.
  */
 import fs from 'fs';
 import os from 'os';
@@ -92,25 +95,43 @@ function row(overrides: Record<string, unknown> = {}) {
   };
 }
 
-describe('an import cannot resurrect a deleted product', () => {
-  it('refuses a row whose slug the administrator deleted, instead of minting a near-duplicate', () => {
+describe('an import never resurrects a deleted product under a DIFFERENT url', () => {
+  it('a binned product (still in the panel bin) is RESTORED in place — same id, same slug', () => {
+    db.prepare(
+      `INSERT INTO products (id, name, slug, status, brand_id, category_id, deleted_at, created_at, updated_at)
+       VALUES ('p-binned', 'Deleted Thing', 'deleted-thing', 'archived', NULL, NULL, datetime('now'), datetime('now'), datetime('now'))`,
+    ).run();
     db.prepare("INSERT INTO product_deletions (slug, deleted_at, deleted_by) VALUES (?, datetime('now'), 'guard')")
       .run('deleted-thing');
 
     const outcome = insertProduct(db, row(), userId, buildIdentityMaps(db));
 
-    expect(outcome.ok).toBe(false);
-    expect(outcome.error).toContain('deleted in the admin panel');
-    expect(outcome.error).toContain('Restore the product in the admin panel');
-    // nothing was created under any slug
-    expect(db.prepare("SELECT COUNT(*) AS n FROM products WHERE slug LIKE 'deleted-thing%'").get().n).toBe(0);
+    expect(outcome.ok).toBe(true);
+    expect(outcome.warnings.join(' ')).toMatch(/restored "deleted-thing"/);
+    const rows = db.prepare("SELECT id, deleted_at FROM products WHERE slug LIKE 'deleted-thing%'").all();
+    expect(rows).toHaveLength(1); // the same row — never a `-2`
+    expect(rows[0].id).toBe('p-binned');
+    expect(rows[0].deleted_at).toBeNull();
+    expect(db.prepare('SELECT 1 FROM product_deletions WHERE slug = ?').get('deleted-thing')).toBeUndefined();
   });
 
-  it('refuses a permanently purged slug too', () => {
+  it('a purged slug comes back under the SAME url, and the deletion record is cleared — never `<slug>-2`', () => {
     db.prepare("INSERT INTO purged_products (product_id, slug, clicks) VALUES ('p-1', 'purged-thing', 0)").run();
     const outcome = insertProduct(db, row({ name: 'Purged Thing', slug: 'purged-thing' }), userId, buildIdentityMaps(db));
-    expect(outcome.ok).toBe(false);
-    expect(outcome.error).toContain('permanently purged');
+    expect(outcome.ok).toBe(true);
+    expect(outcome.slug).toBe('purged-thing');
+    expect(outcome.warnings.join(' ')).toMatch(/permanently purged earlier/);
+    expect(db.prepare("SELECT COUNT(*) AS n FROM products WHERE slug LIKE 'purged-thing%'").get().n).toBe(1);
+    expect(db.prepare('SELECT 1 FROM purged_products WHERE slug = ?').get('purged-thing')).toBeUndefined();
+  });
+
+  it('a tombstone that outlived its row is cleared, and the product is created at the same url', () => {
+    db.prepare("INSERT INTO product_deletions (slug, deleted_at, deleted_by) VALUES ('orphan-thing', datetime('now'), 'guard')").run();
+    const outcome = insertProduct(db, row({ name: 'Orphan Thing', slug: 'orphan-thing' }), userId, buildIdentityMaps(db));
+    expect(outcome.ok).toBe(true);
+    expect(outcome.slug).toBe('orphan-thing');
+    expect(db.prepare("SELECT COUNT(*) AS n FROM products WHERE slug LIKE 'orphan-thing%'").get().n).toBe(1);
+    expect(db.prepare('SELECT 1 FROM product_deletions WHERE slug = ?').get('orphan-thing')).toBeUndefined();
   });
 
   it('still imports an unrelated row (the guard is surgical, not a blanket refusal)', () => {
