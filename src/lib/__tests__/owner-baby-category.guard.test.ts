@@ -126,15 +126,25 @@ describe('Baby & Nursery — created once, owned by the owner, never undone', ()
     const r = row();
     expect(r.banner_image).toBe('/images/categories/fashion/baby-nursery-banner.webp');
     expect(fs.existsSync(path.join(process.cwd(), 'public', r.banner_image.replace(/^\//, '')))).toBe(true);
-    // slot law: the banner is never copied into the 4:3 tile slot
+    // slot law: the banner is never used as the 4:3 tile, and the tile is a file
+    expect(r.image).toBe('/images/categories/fashion/baby-nursery-tile.webp');
     expect(r.image || '').not.toContain('banner');
+    expect(fs.existsSync(path.join(process.cwd(), 'public', r.image.replace(/^\//, '')))).toBe(true);
+    // a wired slot carries a lawful provenance record — never the bare gap
+    expect(['owner-generated', 'supplier-permissioned']).toContain(r.image_source);
 
     // an upload the owner makes in Art Studio keeps the slot
     db.prepare("UPDATE categories SET banner_image = '/api/uploads/owner-banner.jpg' WHERE slug = 'baby-nursery'").run();
     ensure(db);
     expect(row().banner_image).toBe('/api/uploads/owner-banner.jpg');
+    // and the same for the tile slot
+    db.prepare("UPDATE categories SET image = '/api/uploads/owner-tile.jpg' WHERE slug = 'baby-nursery'").run();
+    ensure(db);
+    expect(row().image).toBe('/api/uploads/owner-tile.jpg');
     // restore
     db.prepare("UPDATE categories SET banner_image = ? WHERE slug = 'baby-nursery'").run('/images/categories/fashion/baby-nursery-banner.webp');
+    db.prepare("UPDATE categories SET image = ? WHERE slug = 'baby-nursery'").run('/images/categories/fashion/baby-nursery-tile.webp');
+    db.prepare("UPDATE categories SET image_source = 'owner-generated' WHERE slug = 'baby-nursery'").run();
   });
 
   it('makes no experience claim — no review basis exists for a category', () => {
