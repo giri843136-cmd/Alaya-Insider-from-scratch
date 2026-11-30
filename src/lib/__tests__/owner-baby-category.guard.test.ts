@@ -10,8 +10,10 @@
  *   1. it is IDEMPOTENT — a second boot creates nothing and touches nothing;
  *   2. it is HIS — the taxonomy adoption pass never renames, re-homes, parks or
  *      deletes it, and an edit he makes in the panel survives the next boot;
- *   3. it is a real department — parentless, in the nav, with copy that makes no
- *      experience claim (nobody tested anything, so nothing may say so).
+ *   3. it is a real category in the right place — a child of Fashion & Apparel
+ *      (his placement: "add Baby & Nursery as catagery under fashion
+ *      department"), in the nav, with copy that makes no experience claim
+ *      (nobody tested anything, so nothing may say so).
  */
 import Database from 'better-sqlite3';
 import fs from 'fs';
@@ -47,11 +49,13 @@ describe('Baby & Nursery — created once, owned by the owner, never undone', ()
 
   const row = () => db.prepare('SELECT * FROM categories WHERE slug = ?').get('baby-nursery') as any;
 
-  it('exists after a normal boot, as a top-level department with its details filled', () => {
+  it('exists after a normal boot, under Fashion & Apparel, with its details filled', () => {
     const r = row();
     expect(r).toBeTruthy();
     expect(r.name).toBe('Baby & Nursery');
-    expect(r.parent_id).toBeNull();
+    const parent = db.prepare('SELECT slug FROM categories WHERE id = ?').get(r.parent_id) as any;
+    expect(parent?.slug).toBe('fashion'); // his placement, not a 16th department
+    expect(r.parent_id).not.toBeNull();
     expect(r.description).toBe(copy.description);
     expect(r.seo_title).toBe('Baby & Nursery | Alaya Insider');
     expect(r.seo_description).toMatch(/Baby and nursery products/);
@@ -75,7 +79,9 @@ describe('Baby & Nursery — created once, owned by the owner, never undone', ()
     expect(after).toBeTruthy(); // never deleted
     expect(after.id).toBe(before.id);
     expect(after.name).toBe(before.name);
-    expect(after.parent_id).toBeNull(); // not parked under __parked-legacy__
+    // never moved to __parked-legacy__ and never re-homed away from fashion
+    const parent = db.prepare('SELECT slug FROM categories WHERE id = ?').get(after.parent_id) as any;
+    expect(parent?.slug).toBe('fashion');
     expect(after.sort_order).toBe(before.sort_order);
   });
 
@@ -87,9 +93,6 @@ describe('Baby & Nursery — created once, owned by the owner, never undone', ()
     const after = row();
     expect(after.name).toBe('Baby, Toddler & Nursery');
     expect(after.sort_order).toBe(3);
-    // put the seeded name back for any later assertion
-    db.prepare("UPDATE categories SET name = ?, sort_order = 16 WHERE slug = 'baby-nursery'")
-      .run('Baby & Nursery');
   });
 
   it('makes no experience claim — no review basis exists for a category', () => {

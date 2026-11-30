@@ -13,7 +13,7 @@ import ProductRail from '@/components/public/ProductRail';
 import { canonicalMeta, ogMeta } from '@/lib/seo';
 import { getChrome } from '@/lib/chrome';
 import { attachPromotable, gateHeroSlides, getLiveCategoryIndex } from '@/lib/category-promotion';
-import { PARKED_ANCHOR, TAXONOMY_V1 } from '@/lib/taxonomy-v1';
+import { PARKED_ANCHOR } from '@/lib/taxonomy-v1';
 import { trendingSubtitle } from '@/lib/trending-subtitle';
 
 // TASK 7+8: home self-canonicalizes; og.url mirrors it and og.title is the full
@@ -69,27 +69,10 @@ async function getHomeData() {
   // remains THE visibility rule for populated tiles — display is ADDED
   // beside the predicate, never a second one: an empty main's tile is a
   // empty-state fact (state marker + muted name), never inventory.
-  const { getPromotableCategorySlugs, hasLiveProduct, getLiveCategoryIndex } = await import('@/lib/category-promotion');
-  // ONE index for the whole showcase (2 lakh capacity): hasLiveProduct() per
-  // child used to rebuild the predicate for every subcategory — 452 x 27 ms at
-  // 200,000 products, which was 2.3 s of this page.
-  const showcaseIndex = getLiveCategoryIndex();
-  const promotableSet = getPromotableCategorySlugs(showcaseIndex);
   const allCats = db.prepare(`SELECT c.id, c.name, c.slug, c.description, c.image, c.banner_image, c.parent_id, c.is_featured, c.sort_order FROM categories c ORDER BY c.sort_order, c.id`).all() as any[];
   // UNIT AS-1: the parked anchor is parentless storage — never a card.
-  // OWNER-REQUESTED DEPARTMENT (2026-11-30): "Baby & Nursery" exists from the
-  // first boot so he can file products under it, but a department that is NOT
-  // one of the plan's 15 earns its homepage tile the moment it holds a live
-  // product — not before. Otherwise the new, empty main would sit beside 15
-  // stocked departments as a bare tile the day it was created. The plan's own
-  // 15 keep the AD2 treatment exactly as ruled (empty tile sanctioned).
-  const planMainSlugs = new Set(TAXONOMY_V1.filter((n) => n.level === 1).map((n) => n.slug));
-  const showableMain = (c: any) =>
-    !c.parent_id &&
-    c.slug !== PARKED_ANCHOR &&
-    (planMainSlugs.has(c.slug) || promotableSet.has(c.slug));
   const mainCats = allCats
-    .filter(showableMain)
+    .filter((c: any) => !c.parent_id && c.slug !== PARKED_ANCHOR)
     .sort((a: any, b: any) => (b.is_featured || 0) - (a.is_featured || 0) || a.sort_order - b.sort_order);
   const subsByParent = new Map<string, any[]>();
   allCats.filter(c => c.parent_id).forEach((s: any) => {
@@ -112,6 +95,12 @@ async function getHomeData() {
   // children with the full treatment and empty ones with the sanctioned
   // empty cell (state marker only, AE/AF extended one level down).
   // Level-3 pages never surface: direct children only. Nav/footer untouched.
+  const { getPromotableCategorySlugs, hasLiveProduct, getLiveCategoryIndex } = await import('@/lib/category-promotion');
+  // ONE index for the whole showcase (2 lakh capacity): hasLiveProduct() per
+  // child used to rebuild the predicate for every subcategory — 452 x 27 ms at
+  // 200,000 products, which was 2.3 s of this page.
+  const showcaseIndex = getLiveCategoryIndex();
+  const promotableSet = getPromotableCategorySlugs(showcaseIndex);
   const withAllChildren = (c: any) => ({
     ...c,
     isEmpty: !promotableSet.has(c.slug) || undefined,

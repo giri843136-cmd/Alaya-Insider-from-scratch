@@ -395,13 +395,49 @@ Each row returns to its pre-archive status: a row that was published comes back 
                       <input type="checkbox" checked={selected.has(p.id)} onChange={() => toggleOne(p.id)} className="rounded" />
                     </td>
                     <td className="p-3">
-                      <Link href={`/admin/products/${p.id}`} className="font-medium text-gray-800 hover:text-accent">
-                        {p.name}
-                      </Link>
-                      {/* UNIT J: imageless provenance flagged at a glance; the row is never hidden. */}
-                      {!p.image_source && p.primary_image && (
-                        <span className="ml-2 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-red-50 text-red-700 border border-red-200 align-middle">IMG UNVERIFIED</span>
-                      )}
+                      {/*
+                        PRODUCT IMAGE (owner, 2026-11-30): "under products section
+                        add small banner for product image in left side ... only
+                        admin panel", at "the same size as in admin pannel
+                        department size" — the categories list runs its
+                        department tile at w-12 h-10 (48 × 40, rounded), so the
+                        row uses exactly that: same weight, same rhythm, and the
+                        name sits beside it. No image = the same box, dashed,
+                        so names stay aligned down the column. Admin only: the
+                        storefront's product cards are untouched.
+                      */}
+                      <div className="flex items-center gap-3">
+                        {p.primary_image ? (
+                          <img
+                            src={p.primary_image}
+                            alt=""
+                            loading="lazy"
+                            className="w-12 h-10 flex-shrink-0 rounded object-cover bg-gray-50"
+                            data-testid="admin-product-row-image"
+                          />
+                        ) : (
+                          <span
+                            className="w-12 h-10 flex-shrink-0 rounded border border-dashed border-gray-200 bg-gray-50 flex items-center justify-center"
+                            data-testid="admin-product-row-no-image"
+                            title="No product image yet"
+                            aria-hidden="true"
+                          >
+                            <svg width="15" height="13" viewBox="0 0 24 20" fill="none" stroke="#c7cbd1" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                              <rect x="2" y="3" width="20" height="15" rx="2.5" />
+                              <path d="M3.5 15.5 9 10l4 3.6 2.7-2.6 4.8 4.5" />
+                            </svg>
+                          </span>
+                        )}
+                        <div className="min-w-0">
+                          <Link href={`/admin/products/${p.id}`} className="font-medium text-gray-800 hover:text-accent">
+                            {p.name}
+                          </Link>
+                          {/* UNIT J: imageless provenance flagged at a glance; the row is never hidden. */}
+                          {!p.image_source && p.primary_image && (
+                            <span className="ml-2 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-red-50 text-red-700 border border-red-200 align-middle">IMG UNVERIFIED</span>
+                          )}
+                        </div>
+                      </div>
                     </td>
                     <td className="p-3 text-gray-500 hidden sm:table-cell">{p.brand_name || '—'}</td>
                     <td className="p-3 text-gray-500 hidden md:table-cell">{p.category_name || '—'}</td>
