@@ -2,6 +2,7 @@ import getDb from './db';
 import bcryptjs from 'bcryptjs';
 import { v4 as uuid } from 'uuid';
 import { applyCategoryTaxonomy } from './category-taxonomy';
+import { ensureOwnerRequestedCategories } from './owner-requested-categories';
 import { refreshHeroSlideCtas } from './hero-slide-ctas';
 
 export function initializeDatabase() {
@@ -431,6 +432,12 @@ export function initializeDatabase() {
   // never renames a slug, deletes a row or touches a product. The ONE
   // implementation lives in category-taxonomy.ts.
   applyCategoryTaxonomy(db);
+
+  // OWNER REQUEST (2026-11-30): the "Baby & Nursery" department he asked for.
+  // Runs AFTER the taxonomy pass so the row is born owner-owned (owner_edited=1)
+  // and every later boot leaves it alone — see owner-requested-categories.ts.
+  // Idempotent by slug; a row he has since edited is never touched.
+  try { ensureOwnerRequestedCategories(db); } catch (e) { console.error('[owner-categories]', e); }
 
   // UNIT AC1 (owner ruling 2026-09-28): the hero CTA repoint, target-only,
   // value-guarded — prod rows predate the ruled targets and INSERT OR

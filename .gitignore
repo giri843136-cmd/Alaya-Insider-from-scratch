@@ -74,3 +74,6 @@ Alaya-Insider-from-scratch-*.zip
 
 # deploy identity baked at archive time (generated, never committed)
 .build-identity.json
+
+# design previews rendered locally for owner approval (not shipped)
+previews/
