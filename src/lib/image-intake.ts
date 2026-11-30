@@ -337,9 +337,20 @@ export type IntakeOptions = {
   timeBudgetMs?: number;
 };
 
-const DEFAULT_MAX_DOWNLOADS = 120;
+/**
+ * Per-request ceilings (owner's workbook, 2026-11-30).
+ *
+ * His sheet names ~200 distinct images (51 products × a primary plus a gallery
+ * of four). At 120 downloads a run, a third of the file was left over, and a
+ * row whose image was still "waiting" reads to the parser as an unresolved
+ * external link — refused, which is exactly the message he asked never to see
+ * again. Stored files never count against either ceiling, so a bigger sheet
+ * still finishes over successive runs; the ceiling only has to be big enough
+ * that a normal workbook is one run.
+ */
+const DEFAULT_MAX_DOWNLOADS = 400;
 /** Wall-clock ceiling for one request: the operator's host must answer it. */
-const DEFAULT_TIME_BUDGET_MS = 45000;
+const DEFAULT_TIME_BUDGET_MS = 120000;
 
 /**
  * Replace fetchable image links in the CSV with site-local paths.

@@ -252,7 +252,7 @@ export async function POST(req: NextRequest) {
       const cap = Number(url.searchParams.get('imageCap'));
       imageIntake = await intakeImages(csv, {
         uploadedBy: user.id,
-        maxImages: Number.isFinite(cap) && cap > 0 ? Math.min(cap, 200) : undefined,
+        maxImages: Number.isFinite(cap) && cap > 0 ? Math.min(cap, 400) : undefined,
       });
       csv = imageIntake.csv;
     }
