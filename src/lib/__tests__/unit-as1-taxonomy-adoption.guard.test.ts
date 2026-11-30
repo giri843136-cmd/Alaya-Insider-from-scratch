@@ -293,19 +293,25 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
       // GUARD A — ruler split: a fresh first boot is the plan tree + an EMPTY anchor (no parked migration artifacts).
       // The 4 cohort rows are LEGACY LIVE-DB MIGRATION SOURCES; they are NOT fabricated by first boot.
       // Therefore 456/4-cohort is INVALID at this snapshot.
-      expect(fresh.rows).toBe(452); // 451 plan nodes + the __parked-legacy__ anchor
-      expect(fresh.parentless).toEqual([...DEPT_SLUGS, PARKED]);
+      // OWNER REQUEST (2026-11-30): "Baby & Nursery" is created on every boot
+      // by src/lib/owner-requested-categories.ts and is owner_edited = 1, so it
+      // is his row, not a plan node and not drift: 451 plan + anchor + his one.
+      expect(fresh.rows).toBe(453); // 451 plan nodes + the anchor + Baby & Nursery
+      expect(fresh.parentless).toEqual([...DEPT_SLUGS, 'baby-nursery', PARKED]);
       // anchor census = 0: no parked rows exist on a fresh empty host (snapshot AT FIRST BOOT)
       expect(fresh.anchorCensus).toBe(0);
       // cohort rows absent on fresh boot (they arrive only via legacy-host migration)
       expect(fresh.cohortPresent).toEqual([]);
     });
 
-    test('parentless after the full prod-shaped chain is still exactly 15 depts + anchor', () => {
+    test('parentless after the full prod-shaped chain is exactly the 15 plan depts + the owner department + anchor', () => {
       const parentless = (db.prepare('SELECT slug FROM categories WHERE parent_id IS NULL ORDER BY sort_order').all() as any[]).map((r) => r.slug);
-      expect(parentless).toEqual([...DEPT_SLUGS, PARKED]);
-      // depts carry CSV labels/sorts 1..15 (label updates FROM CSV happen)
-      const depts = db.prepare('SELECT slug, name, sort_order FROM categories WHERE parent_id IS NULL AND slug != ? ORDER BY sort_order').all(PARKED) as any[];
+      // 'baby-nursery' is the owner's own department (owner_edited = 1, sort 16);
+      // the anchor sits behind it at 17 so the parentless order is never a tie.
+      expect(parentless).toEqual([...DEPT_SLUGS, 'baby-nursery', PARKED]);
+      // depts carry CSV labels/sorts 1..15 (label updates FROM CSV happen);
+      // the owner-owned row is excluded — it is not a plan node.
+      const depts = db.prepare('SELECT slug, name, sort_order FROM categories WHERE parent_id IS NULL AND slug != ? AND COALESCE(owner_edited, 0) = 0 ORDER BY sort_order').all(PARKED) as any[];
       expect(depts.map((d) => d.slug)).toEqual(DEPT_SLUGS);
       expect(depts.map((d) => d.sort_order)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
       expect(depts.find((d) => d.slug === 'home-kitchen')!.name).toBe('Home, Furniture & Kitchen');
@@ -373,10 +379,14 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
       // GLOBAL slug absence, which contradicts C (parked rows exist by
       // ruling); the law is live-tree purity — walk each non-plan row up.
       const babySlugs = new Set(require('@/lib/fashion-taxonomy').FASHION_CHILDREN.filter((c: any) => c.parent === 'baby').map((c: any) => c.slug));
-      const allRowsById = new Map((db.prepare('SELECT id, slug, parent_id FROM categories').all() as any[]).map((r: any) => [r.id, r]));
+      const allRowsById = new Map((db.prepare('SELECT id, slug, parent_id, owner_edited FROM categories').all() as any[]).map((r: any) => [r.id, r]));
+      const ownerOwned = new Set((db.prepare('SELECT slug FROM categories WHERE owner_edited = 1').all() as any[]).map((r: any) => r.slug));
       const liveStrays: string[] = [];
       for (const r of allRowsById.values() as any[]) {
-        if (r.slug === PARKED || planSlugs.has(r.slug) || r.slug === BABY_L2 || babySlugs.has(r.slug)) continue;
+        // OWNER REQUEST (2026-11-30): a row he created in the panel's name
+        // (owner_edited = 1) is HIS, not a reconcile stray — the park pass
+        // skips it by the same column (owner ruling 2026-11-29).
+        if (r.slug === PARKED || planSlugs.has(r.slug) || r.slug === BABY_L2 || babySlugs.has(r.slug) || ownerOwned.has(r.slug)) continue;
         let cur = r;
         while (cur.parent_id) cur = allRowsById.get(cur.parent_id);
         if (cur.slug !== PARKED) liveStrays.push(r.slug);
@@ -816,8 +826,8 @@ describe('UNIT AS-1 — SITE-WIDE TAXONOMY ADOPTION (owner master plan)', () => 
       // FIX-2 PROBE ordered at the GUARD A snapshot point:
       // fresh is taken AFTER initializeDatabase() but BEFORE seedDemoData() / AP-1 planting,
       // so this is the true fresh-boot contract (all values captured AT THAT SNAPSHOT).
-      expect(fresh.rows).toBe(452);
-      expect(fresh.parentless).toEqual([...DEPT_SLUGS, PARKED]);
+      expect(fresh.rows).toBe(453); // + the owner's Baby & Nursery (2026-11-30)
+      expect(fresh.parentless).toEqual([...DEPT_SLUGS, 'baby-nursery', PARKED]);
       // walkUnderPlanLeaf = 0 AT THE FRESH SNAPSHOT: no non-plan (orphan) leaves
       // under fashion's plan L2s on a fresh host.
       expect(fresh.walkUnderPlanLeaf).toBe(0);

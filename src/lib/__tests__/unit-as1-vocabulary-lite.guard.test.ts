@@ -83,8 +83,13 @@ describe('VOCABULARY-LITE — the 15 department labels + baby-little-ones (CLASS
   afterAll(() => { try { db.close(); } catch {} });
 
   test('the 15 department labels exist exactly, in plan order (parentless, anchor excluded)', () => {
+    // OWNER-REQUESTED DEPARTMENT (2026-11-30): "Baby & Nursery" is parentless
+    // and deliberate — the owner asked for it. This test polices the PLAN's 15
+    // labels and the drift class (a 16th main minted by a reconcile), so it
+    // reads the un-owned rows: owner_edited = 1 is the panel's own marker
+    // (owner ruling 2026-11-29, "changes only in the admin panel").
     const rows = db
-      .prepare(`SELECT name, slug FROM categories WHERE parent_id IS NULL AND slug != ? ORDER BY sort_order`)
+      .prepare(`SELECT name, slug FROM categories WHERE parent_id IS NULL AND slug != ? AND COALESCE(owner_edited, 0) = 0 ORDER BY sort_order`)
       .all(PARKED) as Array<{ name: string; slug: string }>;
     expect(rows.map((r) => [r.name, r.slug])).toEqual(DEPT_VOCAB);
   });
@@ -103,8 +108,12 @@ describe('VOCABULARY-LITE — the 15 department labels + baby-little-ones (CLASS
     const parent = db.prepare('SELECT slug FROM categories WHERE id = ?').get(row.parent_id) as any;
     expect(parent.slug).toBe('fashion');
     // the parentless set stays exactly 15 depts + the anchor — the extension is L2
-    const parentless = (db.prepare('SELECT slug FROM categories WHERE parent_id IS NULL ORDER BY sort_order').all() as any[])
+    const parentless = (db.prepare('SELECT slug FROM categories WHERE parent_id IS NULL AND COALESCE(owner_edited, 0) = 0 ORDER BY sort_order').all() as any[])
       .map((r) => r.slug);
     expect(parentless).toEqual([...DEPT_VOCAB.map(([, s]) => s), PARKED]);
+    // The owner's own department is the ONLY parentless row outside the plan.
+    const owned = (db.prepare('SELECT slug FROM categories WHERE parent_id IS NULL AND owner_edited = 1').all() as any[])
+      .map((r) => r.slug);
+    expect(owned).toEqual(['baby-nursery']);
   });
 });
