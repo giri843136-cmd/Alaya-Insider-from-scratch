@@ -1,4 +1,5 @@
 import { printableCell } from './import-file-shape';
+import { galleryForStorage, splitImageCell, MAX_PRODUCT_IMAGES } from './product-gallery';
 import slugify from 'slugify';
 import { normalizeImageSource } from '@/lib/image-provenance';
 
@@ -805,7 +806,18 @@ export function parseImportCsv(text: string, options: ParseOptions = {}): Import
       return options.resolveImageUrl(v) || v;
     };
     const primaryImageRaw = siteLocal(joinWrappedLink(safeCol(cells, 'primary_image')));
-    const galleryImages = splitList(joinWrappedLink(safeCol(cells, 'gallery_images'))).map(siteLocal).filter(Boolean);
+    // A gallery cell is a LIST, and the separator is the spreadsheet's
+    // business: pipe, comma, semicolon, newline — all of them are read. The
+    // product keeps at most six images in total (owner ruling 2026-11-30), so
+    // the gallery holds at most five beside the primary image.
+    const galleryCellRaw = joinWrappedLink(safeCol(cells, 'gallery_images'));
+    const galleryImagesRaw = splitImageCell(galleryCellRaw).map(siteLocal).filter(Boolean);
+    const galleryImages = galleryForStorage(primaryImageRaw, galleryImagesRaw);
+    if (galleryImagesRaw.length + 1 > MAX_PRODUCT_IMAGES) {
+      warnings.push(
+        `gallery_images names ${galleryImagesRaw.length} images — a product shows at most ${MAX_PRODUCT_IMAGES} (primary + ${MAX_PRODUCT_IMAGES - 1} gallery); the extra ones were left out`,
+      );
+    }
     const thumbnailRaw = siteLocal(joinWrappedLink(safeCol(cells, 'thumbnail')));
     for (const e of imageCellPolicy('primary_image', primaryImageRaw)) errors.push(e);
     for (const image of galleryImages) {

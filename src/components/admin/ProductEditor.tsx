@@ -6,6 +6,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import slugify from 'slugify';
 import { ProvenanceBanner, IMAGE_SOURCES, IMAGE_SOURCE_LABELS } from '@/lib/image-provenance';
+import { expandImageList, MAX_GALLERY_IMAGES } from '@/lib/product-gallery';
 // UNIT AC3 (owner ruling, 2026-09-28): the soft-flag banner. The save always
 // succeeds; the API answers claimFlags (stored claim sentences lacking basis)
 // and the editor surfaces them as an amber advisory — naming field + sentence,
@@ -72,10 +73,11 @@ export default function ProductEditor({ productId }: Props) {
               currency: p.currency || 'USD', rating: p.rating || 0, review_count: p.review_count || 0,
               primary_image: p.primary_image || '',
               // GET parses gallery_images to an array; older rows may still
-              // carry a JSON string, so accept both and drop junk.
-              gallery_images: Array.isArray(p.gallery_images)
-                ? p.gallery_images.filter(Boolean)
-                : (() => { try { const g = JSON.parse(p.gallery_images || '[]'); return Array.isArray(g) ? g.filter(Boolean) : []; } catch { return []; } })(),
+              // carry a JSON string, or one string holding several addresses
+              // (the "4 images, 2 shown" defect). expandImageList reads every
+              // one of those shapes, so the editor counts the images the page
+              // actually shows.
+              gallery_images: expandImageList(p.gallery_images).slice(0, MAX_GALLERY_IMAGES),
               image_alt: p.image_alt || '',
               image_source: p.image_source || '',
               short_description: p.short_description || '', full_description: p.full_description || '',
