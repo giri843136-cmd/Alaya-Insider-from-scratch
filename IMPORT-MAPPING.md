@@ -286,6 +286,25 @@ attempt, with the same sentence as before.
 The serving decision moved out of the route into `src/lib/media-serve.ts` so the
 route, the panel and the guard tests cannot disagree about it.
 
+## Publishing: "top" is a garment before it is a claim (2026-11-30)
+
+A pyjama set could not be published:
+
+> ❌ A description makes a superlative claim ("A two-piece sleep set with a
+> short-sleeve button-down top and boxer shorts in a …")
+
+Nothing in that sentence claims to be the best — "top" is the top half of the
+pyjamas. The publish gate matched the bare word, so **every garment row with a
+top in it** (tops, tank tops, crop tops, tops in a two-pack) was refused
+publication, and the display gate would also have deleted the sentence from the
+page and the word from a generated title.
+
+"Top" now counts as a superlative only when it is used as one: `top-rated`,
+`top-tier`, `top-of-the-line`, `top pick`, `top choice`, `top seller`, `top 10`.
+"Best", "best-sounding", "ultimate" and "number one" are unchanged — they still
+refuse publication without a comparative `test_method` that names the products
+compared.
+
 ## Refusals you will see (never silent)
 
 - Unknown category: `Unknown category "<cell>" — create it in the admin first

@@ -160,7 +160,39 @@ export function hasJudgmentBasis(row: {
  * test_method naming the products compared) — evidence decides, never prose
  * that restates the claim.
  */
-const TITLE_SUPERLATIVE_RE = /\b(?:best-sounding|best|ultimate|top|number\s*(?:one|1)|buy-it-for-life)\b/i;
+const TITLE_SUPERLATIVE_RE = /\b(?:best-sounding|best|ultimate|number\s*(?:one|1)|buy-it-for-life)\b/i;
+
+/**
+ * "TOP" IS USUALLY A GARMENT, NOT A CLAIM (owner publish attempt, 2026-11-30).
+ *
+ * The owner could not publish a pyjama set. The gate answered:
+ *
+ *   A description makes a superlative claim ("A two-piece sleep set with a
+ *   short-sleeve button-down top and boxer shorts in a …")
+ *
+ * There is no superlative in that sentence. The word "top" is the top of a
+ * pyjama. The pattern matched the bare word, so EVERY garment row — tops,
+ * tank tops, crop tops, button-down tops, tops in a twin pack — was refused
+ * publication for a claim nobody made, and the display gate would have deleted
+ * that sentence from the page as well.
+ *
+ * "Top" is a claim only when it is used as one: top-rated, top-tier,
+ * top-of-the-line, top pick/choice, top seller, top 10. Everything else is
+ * clothing. (The same distinction stops generated titles losing the word from
+ * "Women's Button-Down Top".)
+ */
+const TOP_AS_CLAIM_RE =
+  /\btop[-\s](?:rated|tier|notch|of[-\s]the[-\s](?:line|range)|pick|picks|choice|chosen|seller|sellers|selling|ranked|quality|performing|\d+|ten|five|three)\b/i;
+
+/** One answer to "does this text claim to be the best?" — titles and body alike. */
+function hasSuperlativeClaim(text: string): boolean {
+  return TITLE_SUPERLATIVE_RE.test(text) || TOP_AS_CLAIM_RE.test(text);
+}
+
+/** The title class adds the durability claim, which descriptions do not carry. */
+function hasTitleSuperlativeClaim(seg: string): boolean {
+  return hasSuperlativeClaim(seg);
+}
 
 /**
  * UNIT V1 (the year class, P3 ruled into the gate by V): a title advertising
@@ -197,7 +229,7 @@ function titleSegmentHasUnbackedClaim(seg: string, basis: TitleBasis): boolean {
   const comparativeBasis = basis.comparativeBasis ?? false;
   const judgmentBasis = basis.judgmentBasis ?? false;
   if (EXPERIENTIAL_RE.test(seg) && !testBasis) return true;
-  if (TITLE_SUPERLATIVE_RE.test(seg) && !comparativeBasis) return true;
+  if (hasTitleSuperlativeClaim(seg) && !comparativeBasis) return true;
   if (JUDGMENT_RE.test(seg) && !(judgmentBasis || testBasis)) return true;
   if (YEAR_RE.test(seg) && !basis.editorialRefresh) return true;
   return false;
@@ -211,7 +243,9 @@ function titleSegmentHasUnbackedClaim(seg: string, basis: TitleBasis): boolean {
 function stripUnbackedTitlePhrases(seg: string, basis: TitleBasis): string {
   let out = seg;
   if (EXPERIENTIAL_RE.test(seg) && !(basis.testBasis ?? false)) out = out.replace(EXPERIENTIAL_RE, ' ');
-  if (TITLE_SUPERLATIVE_RE.test(seg) && !(basis.comparativeBasis ?? false)) out = out.replace(TITLE_SUPERLATIVE_RE, ' ');
+  if (hasTitleSuperlativeClaim(seg) && !(basis.comparativeBasis ?? false)) {
+    out = out.replace(TITLE_SUPERLATIVE_RE, ' ').replace(TOP_AS_CLAIM_RE, ' ');
+  }
   if (JUDGMENT_RE.test(seg) && !(basis.judgmentBasis || basis.testBasis)) out = out.replace(JUDGMENT_RE, ' ');
   if (YEAR_RE.test(seg) && !basis.editorialRefresh) out = out.replace(YEAR_RE, ' ');
   return out;
@@ -256,7 +290,7 @@ function segmentResidueIsGeneric(inner: string): boolean {
  * never prose that restates the claim. (Descriptions only; the TITLE path is
  * the owner's separate U3 ruling.)
  */
-const SUPERLATIVE_RE = /\b(?:best-sounding|best|ultimate|top|number\s*(?:one|1))\b/i;
+const SUPERLATIVE_RE = /\b(?:best-sounding|best|ultimate|number\s*(?:one|1))\b/i;
 
 /**
  * U1: does a test_method name the products compared? The comparative path is
@@ -298,7 +332,7 @@ export function descriptionOpinionBasis(
   return candidates.some((t) => {
     const text = t.trim();
     if (!text) return false;
-    return !EXPERIENTIAL_RE.test(text) && !SUPERLATIVE_RE.test(text) && !JUDGMENT_RE.test(text);
+    return !EXPERIENTIAL_RE.test(text) && !hasSuperlativeClaim(text) && !JUDGMENT_RE.test(text);
   });
 }
 
@@ -638,7 +672,7 @@ export function stripProductDescriptionClaims(
       stripped.push(s);
       return false;
     }
-    if (SUPERLATIVE_RE.test(s)) {
+    if (hasSuperlativeClaim(s)) {
       // U1: superlatives NEVER emit on opinion prose. The ONE path back is a
       // genuinely comparative basis (test_method naming the products
       // compared) — evidence decides, never prose that restates the claim.
@@ -739,12 +773,12 @@ export function validateProductClaims(row: {
   if (strippedAll.length === 0) return { ok: true };
   // Class-aware refusal: a superlative names test_method (the comparative
   // requirement); an experiential claim names the five basis fields.
-  const superlativeBlocked = strippedAll.some((s) => SUPERLATIVE_RE.test(s));
+  const superlativeBlocked = strippedAll.some((s) => hasSuperlativeClaim(s));
   if (superlativeBlocked && !comparativeBasis) {
     return {
       ok: false,
       error:
-        `A description makes a superlative claim ("${(strippedAll.find((s) => SUPERLATIVE_RE.test(s)) || '').slice(0, 80)}") — opinion prose cannot back it. The only basis that publishes a superlative is a comparative test_method that names the products compared. Fill test_method with the comparison (UNIT U1), or remove the superlative.`,
+        `A description makes a superlative claim ("${(strippedAll.find((s) => hasSuperlativeClaim(s)) || '').slice(0, 80)}") — opinion prose cannot back it. The only basis that publishes a superlative is a comparative test_method that names the products compared. Fill test_method with the comparison (UNIT U1), or remove the superlative.`,
     };
   }
   if (testBasis) return { ok: true };
@@ -791,7 +825,7 @@ export function validateArticleClaims(row: {
   // comparative path (the five fields alone do not restore it, V2b); every
   // other claim class is satisfied by the five fields.
   const titleSuperlative =
-    !!row.title && segments(row.title).some((seg) => TITLE_SUPERLATIVE_RE.test(seg) && !/alaya\s+insider/i.test(seg));
+    !!row.title && segments(row.title).some((seg) => hasTitleSuperlativeClaim(seg) && !/alaya\s+insider/i.test(seg));
   if (titleSuperlative && comparativeBasis && hasArticleTestBasis(row)) return { ok: true };
   if (!titleSuperlative && hasArticleTestBasis(row)) return { ok: true };
   const basisLabels: Array<[string, string]> = [
