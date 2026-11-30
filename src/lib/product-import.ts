@@ -1,3 +1,4 @@
+import { splitBullets } from '@/lib/bullets';
 import { printableCell } from './import-file-shape';
 import { galleryForStorage, splitImageCell, MAX_PRODUCT_IMAGES } from './product-gallery';
 import slugify from 'slugify';
@@ -367,14 +368,16 @@ export function parseSpecifications(cell: string): Record<string, string> {
 
 
 /**
- * `benefits` cell — one benefit per line, or on one line separated by `;`.
+ * `benefits` cell — one benefit per line, or on one line separated by `;` or `|`.
  *
  * Benefits render as a bulleted list of short claims, so a cell that happens to
- * use either convention should behave the same way. Blank fragments drop out.
+ * use any of those conventions should behave the same way. The pipe case was
+ * found on the live pyjama page (owner, 2026-11-30): the sheet separated four
+ * benefits with `|`, the whole cell became ONE run-on bullet. Blank fragments
+ * drop out, as do the dashes people use as list markers.
  */
 function splitLines(v: string): string[] {
-  if (!v) return [];
-  return v.split(/[\n;]+/).map(x => x.trim()).filter(Boolean);
+  return splitBullets(v);
 }
 
 function splitList(v: string): string[] {
