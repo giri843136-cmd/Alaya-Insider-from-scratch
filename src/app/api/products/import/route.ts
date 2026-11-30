@@ -241,6 +241,12 @@ export async function POST(req: NextRequest) {
     // site-local /api/uploads/… path. Filenames are derived from the Drive id,
     // so Preview and Apply reuse what is already stored instead of downloading
     // twice. `?fetchImages=0` turns this off.
+    // Brands named in the file are created by the import (see ensureBrand) and
+    // every created name is reported — never a silent addition to the catalogue.
+    // In preview this happens inside the rolled-back transaction, so preview
+    // still writes nothing.
+    const previewBrands = new Set<string>();
+
     let imageIntake: ImageIntakeReport | null = null;
     if (url.searchParams.get('fetchImages') !== '0' && findDriveImageUrls(csv).length) {
       const cap = Number(url.searchParams.get('imageCap'));
@@ -371,7 +377,7 @@ export async function POST(req: NextRequest) {
       const results: RowOutcome[] = [];
       const ROLLBACK = Symbol('preview-rollback');
       const tx = db.transaction(() => {
-        applyRowLoop(db, parsed.rows, user.id, identity, results);
+        applyRowLoop(db, parsed.rows, user.id, identity, results, previewBrands);
         throw ROLLBACK;
       });
       try {
@@ -403,6 +409,7 @@ export async function POST(req: NextRequest) {
           // Grouped by CAUSE: "51 rows: image links point outside the site" is
           // actionable; the same sentence repeated 51 times is not.
           blockers: withImageFix(summarizeImportBlockers(report.rows as any), imageIntake !== null),
+          ...(previewBrands.size ? { brandsCreated: [...previewBrands].sort() } : {}),
           ...(imageIntakeSummary(imageIntake, leftoverImageLinks) ? { images: imageIntakeSummary(imageIntake, leftoverImageLinks) } : {}),
           ...(parsed.fileWarnings?.length ? { fileWarnings: parsed.fileWarnings } : {}),
           safeChunk,
@@ -473,7 +480,7 @@ export async function POST(req: NextRequest) {
         const sliceResults: RowOutcome[] = [];
         let sliceUpdated = 0;
         const sliceTx = db.transaction(() => {
-          sliceUpdated = applyRowLoop(db, slice, user.id, identity, sliceResults);
+          sliceUpdated = applyRowLoop(db, slice, user.id, identity, sliceResults, previewBrands);
         });
         sliceTx();
         const sliceImported = sliceResults.filter(r => r.ok).length;
@@ -517,7 +524,7 @@ export async function POST(req: NextRequest) {
     const results: RowOutcome[] = [];
     let updatedCount = 0;
     const tx = db.transaction(() => {
-      updatedCount = applyRowLoop(db, parsed.rows, user.id, identity, results);
+      updatedCount = applyRowLoop(db, parsed.rows, user.id, identity, results, previewBrands);
     });
     tx();
 
@@ -541,6 +548,7 @@ export async function POST(req: NextRequest) {
       ...(summarizeImportBlockers(results as any).length
         ? { blockers: withImageFix(summarizeImportBlockers(results as any), imageIntake !== null) }
         : {}),
+      ...(previewBrands.size ? { brandsCreated: [...previewBrands].sort() } : {}),
       ...(imageIntakeSummary(imageIntake, leftoverImageLinks) ? { images: imageIntakeSummary(imageIntake, leftoverImageLinks) } : {}),
       unknownColumns: parsed.unknownColumns,
       rows: results,

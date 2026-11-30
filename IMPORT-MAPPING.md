@@ -12,7 +12,14 @@ would be in the CSV. Legacy `.xls` (Excel 97-2003) is not readable — Save As
 
 
 Every CSV row's `category` cell must name an EXISTING category. Unknown
-categories are REFUSED at import (never auto-created) — the P4 owner ruling.
+categories are REFUSED at import (never auto-created) — the P4 owner ruling,
+because a category row rewrites the nav tree.
+
+The `brand` cell is different: a brand named in your file is **created on
+import** (owner ruling 2026-11-29 — the product is worth more than the missing
+catalogue row). The preview lists every brand it will create before you press
+Apply, and the result reports them as `brandsCreated`; nothing is added
+silently.
 The live tree is the owner's 451-node master plan (`seeds/alaya-taxonomy-v1.csv`,
 loaded by `applyCategoryTaxonomy`): 15 departments, their children, and the
 parked legacy rows that are never routed.
@@ -147,15 +154,22 @@ out and named on the row**, and the product imports:
   `full_description` 8,000, `short_description` 500, …). The text is not cut —
   it is left out whole, and the row says so. Shorten it in the sheet and
   re-import that row to bring it in.
+- A **number cell holding text with no number in it** (`rating` =
+  "Rated four and a half out of five", `current_price` = "free"). The cell is
+  left out and named on the row; the product still imports, with that column
+  honestly empty. A cell holding ONE number plus labels ("Rated 4.5 out of 5",
+  "$1,299.00 (approx.)") is read as that number.
 
-Identity fields are not on that list: a row with no name, category, brand or
-ASIN is still refused, because no warning makes it that product.
+Identity fields are not on that list: a row with no name, category or ASIN is
+still refused, because no warning makes it that product.
 
 ## Refusals you will see (never silent)
 
 - Unknown category: `Unknown category "<cell>" — create it in the admin first
   (importers never auto-create categories)` — fix the cell to an exact Name
   from this guide; do NOT create a new category to absorb it.
+- A price **range** (`^₹999 – ₹1,999`): the importer will not pick one end
+  of two prices — put the single price you want in the cell.
 - Sample rows (`Sample Product` / `Sample Category`) are refused outright.
 - `image_source` junk (anything not one of `owner-photographed`,
   `owner-generated`, `supplier-permissioned`) normalizes to empty =

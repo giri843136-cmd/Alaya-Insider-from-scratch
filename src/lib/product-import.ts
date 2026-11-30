@@ -660,12 +660,27 @@ export function parseImportCsv(text: string, options: ParseOptions = {}): Import
       if (!rawCell) continue;
       const parsed = normalizeNumericText(rawCell);
       if (parsed.kind === 'range') {
+        // Two prices are two prices. Choosing one would be inventing a price,
+        // so this one stays a refusal (owner ruling, 2026-11-29).
         errors.push(
           `${field} "${rawCell}" is a range — the importer will not pick one end of it; put a single number in the cell`,
         );
-      } else if (parsed.kind === 'value' && parsed.value !== rawCell) {
-        cells[idx] = parsed.value;
-        warnings.push(`${field} read as ${parsed.value} (from "${rawCell}")`);
+        // The refusal already names the exact text. Emptying the cell keeps the
+        // same cell from also reporting "is not a number" — one cause, one line.
+        cells[idx] = '';
+      } else if (parsed.kind === 'value' && /^-?\d+(?:\.\d+)?$/.test(parsed.value)) {
+        if (parsed.value !== rawCell) {
+          cells[idx] = parsed.value;
+          warnings.push(`${field} read as ${parsed.value} (from "${rawCell}")`);
+        }
+      } else if (parsed.kind === 'value') {
+        // Text where a number belongs, with no number in it. The product is
+        // worth more than the cell: leave the cell out and name it, rather than
+        // refusing the row (owner: "import all products").
+        cells[idx] = '';
+        warnings.push(
+          `${field} "${rawCell}" holds text, not a number — it was left out so the product could still import; put a single number in the cell`,
+        );
       }
     }
     if (!name) errors.push('missing name');
