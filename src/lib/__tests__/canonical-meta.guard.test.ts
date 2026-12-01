@@ -101,7 +101,12 @@ beforeAll(async () => {
 
 const meta = async (rel: string, props: any): Promise<any> => {
   const mod = await import(`@/app/(public)/${rel}`);
-  if (typeof mod.generateMetadata === 'function') return mod.generateMetadata(props);
+  if (typeof mod.generateMetadata === 'function') {
+    // Index pages may build their metadata from searchParams (the compare board
+    // became one on 2026-12-01). When this helper is asking an index page with
+    // no props, give it an empty, already-resolved searchParams.
+    return mod.generateMetadata(props === undefined ? { searchParams: Promise.resolve({}) } : props);
+  }
   if (mod.metadata) return mod.metadata;
   return undefined;
 };

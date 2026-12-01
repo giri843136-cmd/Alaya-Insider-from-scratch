@@ -9,7 +9,10 @@ export const revalidate = 300; // Cache categories listing 5 minutes
 import { canonicalMeta, ogMeta } from '@/lib/seo';
 import Image from 'next/image';
 
-export const metadata = { title: 'Categories — Alaya Insider', ...canonicalMeta('/categories'), ...ogMeta({ path: '/categories', title: 'Categories — Alaya Insider', description: 'Browse the Alaya Insider departments.', allowSiteDefault: true }) };
+// OWNER, 2026-12-01 — "the same in everywhere": this page lists LEVEL 1, which
+// the panel, the editor and the import sheet all call a Department. The URL
+// stays /categories (it is linked, indexed and in the sitemap); the words do not.
+export const metadata = { title: 'Departments — Alaya Insider', ...canonicalMeta('/categories'), ...ogMeta({ path: '/categories', title: 'Departments — Alaya Insider', description: 'Browse the Alaya Insider departments.', allowSiteDefault: true }) };
 
 /**
  * UNIT ACP-INDEX (owner ruling 2026-11-19): /categories is a DEPARTMENT
@@ -28,10 +31,10 @@ export default function CategoriesPage() {
 
   return (
     <div className="container-page py-8 sm:py-10">
-      <Breadcrumbs items={[{ label: 'Categories' }]} />
+      <Breadcrumbs items={[{ label: 'Departments' }]} />
       <header className="mb-10 max-w-2xl border-b border-line pb-8">
         <span className="section-eyebrow">Shop by department</span>
-        <h1 className="shop-h1">Categories</h1>
+        <h1 className="shop-h1">Departments</h1>
         <p className="section-subtitle">Every department, in one place — each opens onto its own curated edit.</p>
       </header>
 

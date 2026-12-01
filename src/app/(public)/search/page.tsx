@@ -14,6 +14,10 @@ export const metadata: Metadata = {
   description: 'Search the Alaya Insider catalogue, brands and guides.',
   ...canonicalMeta('/search'),
   ...ogMeta({ path: '/search', title: 'Search — Alaya Insider', allowSiteDefault: true }),
+  // A results page is a query echo: infinite URLs, thin content, nothing a
+  // crawler should keep. follow stays on so the products it links are still
+  // discovered from here. (Owner question, 2026-12-01: "is every page sane?")
+  robots: { index: false, follow: true },
 };
 
 // Geo-aware rendering and URL-driven search require per-request evaluation.

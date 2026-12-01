@@ -8,6 +8,7 @@ import { v4 as uuid } from 'uuid';
 import slugify from 'slugify';
 import { invalidateContent } from '@/lib/revalidate';
 import { invalidateSearchIndex } from '@/lib/search-index';
+import { withoutParkedSubtree } from '@/lib/parked-subtree';
 
 // TASK 26: public allow-list — NO internal id, NO parent_id, NO sort_order.
 // Consumers key and filter by slug; the /api/products?category= filter is
@@ -107,17 +108,27 @@ export async function GET(req: NextRequest) {
     LEFT JOIN categories pc ON c.parent_id = pc.id
     ${where}
     ORDER BY c.sort_order ASC, c.name ASC
-  `).all(...params);
+  `).all(...params) as any[];
+
+  // OWNER QUESTION, answered 2026-12-01 ("does every page pass?"): the parked
+  // anchor is STORAGE, not a department — the storefront never links it and
+  // /category/__parked-legacy__ correctly 404s — but this public projection was
+  // still handing it (and its 25 legacy children) to anyone who asked, so any
+  // client reading /api/categories could see internal bookkeeping labelled
+  // "Legacy Storage (Parked)". The admin projection keeps it (the tree editor
+  // needs the truth); the public one drops the subtree, exactly as the
+  // storefront does.
+  const visible = wantsAdmin ? categories : withoutParkedSubtree(categories);
 
   if (flat) {
     return NextResponse.json(
-      { categories: categories.map((c: any) => publicProduct(c, fields)) },
+      { categories: visible.map((c: any) => publicProduct(c, fields)) },
       { headers: { 'Cache-Control': wantsAdmin ? 'no-store' : 'public, max-age=0, must-revalidate' } },
     );
   }
 
   return NextResponse.json(
-    { categories: buildProjectedTree(categories, fields) },
+    { categories: buildProjectedTree(visible, fields) },
     { headers: { 'Cache-Control': wantsAdmin ? 'no-store' : 'public, max-age=0, must-revalidate' } },
   );
 }

@@ -12,12 +12,32 @@ import type { Metadata } from 'next';
 // request without waiting for an ISR window.
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = {
-  title: 'Compare products — Alaya Insider',
-  description: 'Compare any products side by side, or read the comparisons we have already published.',
-  ...canonicalMeta('/compare'),
-  ...ogMeta({ path: '/compare', title: 'Comparisons — Alaya Insider', description: 'Every side-by-side product comparison published on Alaya Insider.', allowSiteDefault: true }),
-};
+/**
+ * TWO PAGES LIVE AT /compare (owner question, 2026-12-01):
+ *
+ *   /compare                 — the published comparisons. Real content, index it.
+ *   /compare?slugs=a,b,c…    — the shopper's own board. A query echo with a
+ *                              combinatorial URL space; nothing to index. It
+ *                              stays reachable, followable and shareable — the
+ *                              robots tag is the only thing that changes.
+ */
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}): Promise<Metadata> {
+  // Next requires the props argument. The guard tests call this through the
+  // helper in og-meta.guard.test.ts, which supplies an empty searchParams.
+  const sp = (await searchParams) || {};
+  const board = typeof sp.slugs === 'string' ? sp.slugs.trim() : Array.isArray(sp.slugs) ? sp.slugs.join(',') : '';
+  return {
+    title: 'Compare products — Alaya Insider',
+    description: 'Compare any products side by side, or read the comparisons we have already published.',
+    ...(board ? { robots: { index: false, follow: true } } : {}),
+    ...canonicalMeta('/compare'),
+    ...ogMeta({ path: '/compare', title: 'Comparisons — Alaya Insider', description: 'Every side-by-side product comparison published on Alaya Insider.', allowSiteDefault: true }),
+  };
+}
 
 export default function CompareIndexPage() {
   ensureDbReady();
