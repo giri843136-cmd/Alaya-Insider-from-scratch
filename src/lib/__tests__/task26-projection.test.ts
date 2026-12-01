@@ -105,12 +105,21 @@ describe('TASK 26 / RULE 12 projections', () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     // UNIT W (2026-09-28): the fixture DB carries the owner's 15 target mains
-    // PLUS this fixture's two rows — count against the live table (the
-    // projection must cover EVERY row) instead of pinning a taxonomy count.
+    // PLUS this fixture's two rows — count against the live table instead of
+    // pinning a taxonomy count.
+    //
+    // 2026-12-01 (logical audit): the public projection now DROPS the parked
+    // anchor and its legacy subtree — internal storage is not a department. So
+    // "every row" means every row a shopper may see: the table count minus the
+    // anchor and its descendants.
     const dbCount = new Database(process.env.DATABASE_PATH);
     const expectedTotal = (dbCount.prepare('SELECT COUNT(*) c FROM categories').get() as any).c;
+    const parkedRows = (dbCount.prepare(
+      `SELECT COUNT(*) c FROM categories WHERE slug = '__parked-legacy__' OR parent_id = (SELECT id FROM categories WHERE slug = '__parked-legacy__')`,
+    ).get() as any).c;
     dbCount.close();
-    expect(body.categories.length).toBe(expectedTotal);
+    expect(body.categories.length).toBe(expectedTotal - parkedRows);
+    expect(body.categories.some((c: any) => c.slug === '__parked-legacy__')).toBe(false);
     for (const c of body.categories) {
       expect(c).not.toHaveProperty('id');
       expect(c).not.toHaveProperty('parent_id');
@@ -134,10 +143,12 @@ describe('TASK 26 / RULE 12 projections', () => {
     holder.auth = null;
     const res = await categoriesRoute.GET(makeReq('/api/categories'));
     const body = await res.json();
-    // UNIT W: top-level length tracks the live table's parentless count —
-    // the projection must mirror the tree shape whatever the taxonomy.
+    // UNIT W: top-level length tracks the live table's parentless count — the
+    // projection must mirror the tree shape whatever the taxonomy. The parked
+    // anchor is a parentless row that is NOT a department (2026-12-01), so it is
+    // excluded from the expectation exactly as the API excludes it.
     const dbCount = new Database(process.env.DATABASE_PATH);
-    const expectedRoots = (dbCount.prepare('SELECT COUNT(*) c FROM categories WHERE parent_id IS NULL').get() as any).c;
+    const expectedRoots = (dbCount.prepare("SELECT COUNT(*) c FROM categories WHERE parent_id IS NULL AND slug <> '__parked-legacy__'").get() as any).c;
     dbCount.close();
     expect(body.categories).toHaveLength(expectedRoots);
     const root = body.categories.find((c: any) => c.slug === 'root-cat');

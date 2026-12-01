@@ -53,6 +53,8 @@ next-env.d.ts
 
 # logs
 *.log
+# the logical audit writes its machine-readable report here
+/data/logs/
 
 # temporary
 *.tmp

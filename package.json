@@ -14,7 +14,8 @@
     "pg:audit-sql": "node scripts/audit-sql-dialect.mjs",
     "pg:audit-statements": "tsx scripts/pg-statement-audit.mjs",
     "pg:migration": "node scripts/build-supabase-migration.mjs",
-    "pg:push": "node scripts/push-to-postgres.mjs"
+    "pg:push": "node scripts/push-to-postgres.mjs",
+    "audit:logical": "node scripts/logical-audit.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.4",
