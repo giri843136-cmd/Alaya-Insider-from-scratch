@@ -181,15 +181,34 @@ await ask('A5', 'an unknown path is a real 404 and tells crawlers not to index i
   return { ok: r.status === 404 && noindex, detail: `status ${r.status}, noindex ${noindex ? 'yes' : 'NO'}` };
 });
 
-await ask('A6', 'a 404 carries readable HTML for a visitor without JavaScript', async () => {
-  const r = await get('/this-path-does-not-exist-9f2a');
-  const bodyText = stripHtml((/<body[^>]*>([\s\S]*)<\/body>/i.exec(r.text) || [, ''])[1].replace(/<script[\s\S]*?<\/script>/gi, ''));
-  if (bodyText.length > 40) return { ok: true, detail: `${bodyText.length} characters of server HTML` };
+await ask('A6', 'every 404 on a public detail URL carries a readable page (no JavaScript needed)', async () => {
+  // The rule (2026-12-01): if a public URL certainly names nothing, the proxy
+  // answers it before Next renders — because notFound() from a page ships an
+  // empty <body> in Next 16.4.6 (upstream #99793 / #100596 / #99287).
+  const shapes = [
+    '/this-path-does-not-exist-9f2a', // a top-level page slug
+    '/product/definitely-not-a-product-8f21',
+    '/brand/definitely-not-a-brand-8f21',
+    '/journal/definitely-not-an-article-8f21',
+    '/collections/definitely-not-a-collection-8f21',
+    '/compare/definitely-not-a-comparison-8f21',
+    '/category/definitely-not-a-category-8f21',
+  ];
+  const bad = [];
+  let checked = 0;
+  for (const path of shapes) {
+    const r = await get(path);
+    const bodyText = stripHtml((/<body[^>]*>([\s\S]*)<\/body>/i.exec(r.text) || [, ''])[1].replace(/<script[\s\S]*?<\/script>/gi, ''));
+    checked += 1;
+    if (r.status !== 404) bad.push(`${path} → ${r.status}`);
+    else if (bodyText.length < 60) bad.push(`${path} → empty body (${bodyText.length} chars)`);
+    else if (!/noindex/i.test(r.text)) bad.push(`${path} → no noindex`);
+  }
   return {
-    known: true,
-    detail: 'empty <body>: upstream Next.js bug (vercel/next.js #99793, #100596, #99287) — status 404 and noindex are correct, and the styled 404 renders after hydration; a no-JS client sees a blank page. Not fixable in app code on 16.4.6 (the framework discards the shell when notFound() throws).',
+    ok: bad.length === 0,
+    detail: bad.length ? bad.slice(0, 4).join('; ') : `${checked}/${checked} shapes: 404, noindex, ${'>'}60 chars of server HTML`,
   };
-});
+}, { slow: true });
 
 await ask('A7', 'an unknown product slug is 404, not 500', async () => {
   const r = await get('/product/no-such-product-9f2a');
@@ -987,6 +1006,43 @@ await ask('N5', 'a script payload sent to the contact form is not echoed back', 
 await ask('N6', 'the image optimizer refuses a remote URL it was not configured for', async () => {
   const r = await get(`/_next/image?url=${encodeURIComponent('https://evil.example/x.png')}&w=640&q=75`, { headers: { accept: 'image/*' } });
   return { ok: r.status >= 400 && r.status < 500, detail: `status ${r.status}` };
+});
+
+/* ================================================================== */
+/*  O. things that are not published yet                               */
+/* ================================================================== */
+await ask('O1', 'a draft article cannot be read by whoever knows its slug', async () => {
+  if (!db) return { skip: true, detail: 'no database' };
+  const draft = q1(`SELECT slug, status FROM articles WHERE status <> 'published' LIMIT 1`);
+  if (!draft) {
+    // No draft exists, so the rule is checked at the source instead: the page
+    // must filter on status, or the first draft ever written is world-readable.
+    const src = fs.readFileSync('src/app/(public)/journal/[slug]/page.tsx', 'utf8');
+    const gated = /a\.status = 'published'/.test(src);
+    return { ok: gated, detail: gated ? 'no drafts to probe; the page filters status = published' : 'no drafts to probe, and the page has NO status filter' };
+  }
+  const r = (await status(`/journal/${draft.slug}`)).status;
+  return { ok: r === 404, detail: `draft "${draft.slug}" → ${r}` };
+});
+
+await ask('O2', 'a draft comparison cannot be read by whoever knows its slug', async () => {
+  if (!db) return { skip: true, detail: 'no database' };
+  const draft = q1(`SELECT slug FROM comparisons WHERE status <> 'published' LIMIT 1`);
+  if (!draft) {
+    const src = fs.readFileSync('src/app/(public)/compare/[slug]/page.tsx', 'utf8');
+    const gated = /status = 'published'/.test(src);
+    return { ok: gated, detail: gated ? 'no drafts to probe; the page filters status = published' : 'no drafts to probe, and the page has NO status filter' };
+  }
+  const r = (await status(`/compare/${draft.slug}`)).status;
+  return { ok: r === 404, detail: `draft "${draft.slug}" → ${r}` };
+});
+
+await ask('O3', 'an unpublished or deleted product cannot be read', async () => {
+  if (!db) return { skip: true, detail: 'no database' };
+  const row = q1(`SELECT slug FROM products WHERE status <> 'published' OR deleted_at IS NOT NULL LIMIT 1`);
+  if (!row) return { skip: true, detail: 'every product is published' };
+  const r = (await status(`/product/${row.slug}`)).status;
+  return { ok: r === 404, detail: `"${row.slug}" → ${r}` };
 });
 
 /* ================================================================== */

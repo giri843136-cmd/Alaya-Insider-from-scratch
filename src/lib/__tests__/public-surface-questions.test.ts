@@ -77,6 +77,26 @@ describe('level 1 is called a Department wherever a shopper can read it', () => 
   });
 });
 
+describe('unpublished things cannot be read by their slug', () => {
+  // The audit probe inserts a draft and asks; these hold the same line at the
+  // source, so a revert is caught before it can be deployed.
+  test('a draft article is not a page', () => {
+    const page = read('src/app/(public)/journal/[slug]/page.tsx');
+    expect(page).toMatch(/a\.status = 'published'/);
+    expect(page).toContain('a.deleted_at IS NULL');
+  });
+
+  test('a draft comparison is not a page', () => {
+    const page = read('src/app/(public)/compare/[slug]/page.tsx');
+    expect(page).toMatch(/comparisons WHERE slug = \? AND status = 'published'/);
+  });
+
+  test('the categories index uses the same publication rule', () => {
+    const page = read('src/app/(public)/journal/(index)/page.tsx');
+    expect(page).toMatch(/a\.status = 'published'/);
+  });
+});
+
 describe('query-echo pages do not ask to be indexed', () => {
   test('search results are noindex, follow', () => {
     const page = read('src/app/(public)/search/page.tsx');

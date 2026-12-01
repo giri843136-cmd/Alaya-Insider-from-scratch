@@ -63,7 +63,9 @@ export default async function ComparisonPage({ params }: { params: Promise<{ slu
   const { slug } = await params;
   const db = getDb();
 
-  const comparison = db.prepare('SELECT * FROM comparisons WHERE slug = ?').get(slug) as any;
+  // A draft comparison is not a page (audit 2026-12-01): the index listed only
+  // published ones, while a draft stayed readable by its slug.
+  const comparison = db.prepare("SELECT * FROM comparisons WHERE slug = ? AND status = 'published'").get(slug) as any;
   if (!comparison) notFound();
 
   const productIds = parseIdList(comparison.product_ids, MAX_COMPARISON_PRODUCTS);
