@@ -73,9 +73,13 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
     FROM articles a
     LEFT JOIN article_categories ac ON a.category_id = ac.id
     LEFT JOIN users u ON a.author_id = u.id
-    WHERE a.slug = ? AND a.deleted_at IS NULL
+    WHERE a.slug = ? AND a.status = 'published' AND a.deleted_at IS NULL
   `).get(slug) as any;
 
+  // A draft is not a page (audit 2026-12-01). The index already filtered on
+  // status, so an unpublished guide was invisible in the list while being
+  // readable by anyone who knew — or guessed — its slug. Same rule as products:
+  // published and not deleted, or 404.
   if (!article) notFound();
 
   // UNIT P2: the display-side gate — h1, breadcrumb and JSON-LD headline

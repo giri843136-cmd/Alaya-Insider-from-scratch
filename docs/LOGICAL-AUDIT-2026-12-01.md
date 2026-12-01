@@ -22,10 +22,10 @@ Exit code 0 = every question passed. `SKIP` is never counted as a pass, and
 | --- | --- |
 | Build | production build of `130ccaf` (+ this PR), `next start` on port 3400 |
 | Database | a copy of the live catalogue (`data/alaya.db`): 21 published products, 453 categories, 47 brands, 6 menus |
-| Sites | 84 questions in 14 groups, plus the repository's 2,500+ unit tests |
+| Sites | 87 questions in 15 groups, plus the repository's 2,500+ unit tests |
 | Not used | nothing is inferred from a screenshot; every verdict below is an HTTP status, a header, a byte in the HTML, or a row in SQLite |
 
-**Result: 84 questions · 83 pass · 0 fail · 1 known upstream · 0 skip.**
+**Result: 87 questions · 87 pass · 0 fail · 0 known upstream · 0 skip.**
 
 ---
 
@@ -39,7 +39,7 @@ Exit code 0 = every question passed. `SKIP` is never counted as a pass, and
 | A3 | No “undefined”, “NaN” or “[object Object]” on 8 page types | clean |
 | A4 | Trailing slashes do not 404/500 | 3/3 redirect or serve |
 | A5 | An unknown path is a real 404 **and** noindex | 404 + noindex |
-| A6 | A 404 carries readable HTML without JavaScript | **upstream Next bug** — see §4 |
+| A6 | Every 404 shape carries readable HTML without JavaScript | 7/7 shapes: 404, noindex, real page — see §4 |
 | A7 | An unknown product slug is 404, not 500 | 404 |
 
 ### B. Product pages (all 21 published)
@@ -155,6 +155,13 @@ Exit code 0 = every question passed. `SKIP` is never counted as a pass, and
 | M3 | Every sampled page has a meta description | 10/10 |
 | M4 | Every image on a product page has `alt` | 16/16 |
 
+### O. Things that are not published yet
+| # | Question | Answer |
+| --- | --- | --- |
+| O1 | A draft article cannot be read by whoever knows its slug | 404 — **fixed in this PR** |
+| O2 | A draft comparison cannot be read by whoever knows its slug | 404 — **fixed in this PR** |
+| O3 | An unpublished or deleted product cannot be read | 404 |
+
 ### N. Doors that must stay shut
 | # | Question | Answer |
 | --- | --- | --- |
@@ -169,7 +176,8 @@ Exit code 0 = every question passed. `SKIP` is never counted as a pass, and
 
 ## 3. What the audit found, and what this PR changes
 
-Four defects, all on public surfaces, all fixed here.
+Seven defects, all on public surfaces, all fixed. Four were found by the first
+run; three more by finishing it (the 404 page and the draft gates).
 
 1. **`/api/categories` was serving the parked anchor.** The public projection
    returned `__parked-legacy__` — “Legacy Storage (Parked)” — and its 25 legacy
@@ -191,36 +199,63 @@ Four defects, all on public surfaces, all fixed here.
    combinatorial set and is now `noindex, follow`. It remains shareable and
    reachable — only the robots tag changed.
 
-Tests: `src/lib/__tests__/public-surface-questions.test.ts` (12) pins all four,
-`scripts/logical-audit.mjs` asks all 84 again on demand.
+5. **A 404 was a blank page without JavaScript.** `notFound()` from a page
+   component ships an empty `<body>` in Next 16.4.6 — right status, right
+   `noindex`, nothing to read. For a public detail URL that *certainly* names
+   nothing, the proxy now answers the request itself: one indexed lookup, then a
+   real 404 page with the same copy, the same links and the same status
+   (`src/lib/not-found-page.ts`, `src/lib/public-404.ts`,
+   `src/lib/public-path-exists.ts`). Seven URL shapes are covered: product,
+   brand, journal, collection, comparison, category and the legal-page catch-all.
+   Anything that might still resolve — a redirect, a case variant, a flat legacy
+   category URL — is left to the page, because a false 404 would break a working
+   link. Legitimate redirects were re-tested after the change
+   (`/category/home-kitchen/fashion` → 308, `/category/dresses` → 308).
+6. **A draft article was world-readable** at its slug. The Journal index filtered
+   on `status = 'published'`; the article page did not. Now it does.
+7. **A draft comparison was world-readable** the same way. Now gated the same way
+   the comparisons index already was.
+
+Tests: `src/lib/__tests__/public-404.test.ts` (52 — most of them about what the
+rule must *not* touch) and `src/lib/__tests__/public-surface-questions.test.ts`
+(15) pin all seven; `scripts/logical-audit.mjs` asks all 87 again on demand.
 
 ---
 
-## 4. The one thing I could not fix, and why
+## 4. The 404 that used to be blank
 
-**A6 — a 404 has an empty `<body>` for a visitor without JavaScript.**
+**A6 — every 404 now carries a real page, with no JavaScript.**
 
-- Status is **404**, `noindex` is present, and a browser renders the styled 404
-  correctly after hydration. A crawler gets the right signal.
-- But the *server HTML* for any thrown `notFound()` is
-  `<html id="__next_error__">…<body><div hidden></div></body>`, so a client that
-  does not run JavaScript sees a blank page.
-- This is an open upstream Next.js defect, reproduced here on 16.4.6 with a
-  four-line route: [vercel/next.js#99793](https://github.com/vercel/next.js/issues/99793),
-  [#100596](https://github.com/vercel/next.js/issues/100596),
-  [#99287](https://github.com/vercel/next.js/issues/99287). A reproduction was
-  re-filed on 2026-11-27 and closed by the bot for want of a repo, not fixed.
-- 16.4.6 is the newest stable; the only builds that may carry a fix are 16.5
-  release candidates. Moving production onto an RC to fix a no-JS 404 body is a
-  worse trade than waiting, so the audit records it and moves on.
-- The same upstream behaviour is also why an unmatched URL (`/foo/bar`) renders
-  the 404 page fully while a page-level `notFound()` does not: the first never
-  throws.
+When a page component calls `notFound()`, Next 16.4.6 answers status 404 but ships
+`<html id="__next_error__">…<body><div hidden></div></body>`: right status, right
+`noindex`, and nothing for a client that never runs the bundle. Unmatched URLs
+(ones that match no route at all) rendered the 404 correctly, which is why this
+looked like "some 404s work and some don't".
 
-**A6 is reported as `KNOW`, not as a pass.** When Next ships the fix, the
-question flips to PASS with no change on our side.
+The framework defect is open upstream — [vercel/next.js#99793](https://github.com/vercel/next.js/issues/99793),
+[#100596](https://github.com/vercel/next.js/issues/100596),
+[#99287](https://github.com/vercel/next.js/issues/99287), reproduced here on
+16.4.6 with a four-line route. 16.5 exists only as a release candidate.
 
----
+**So the proxy answers instead.** Before Next renders, a public detail URL that
+*certainly* names nothing is resolved against the database — the same publication
+predicates the pages use (published, not deleted, `is_active`) — and answered
+with a real 404 page: same status, same `noindex`, same copy and links as
+`src/app/not-found.tsx`, self-contained (no stylesheet, no script, no font
+request), never cached, and it never echoes the requested URL.
+
+Measured on a production build, all seven shapes (product, brand, journal,
+collection, comparison, category, legal-page catch-all): **404 + noindex + ~360
+characters of readable server HTML**, while every live page in the same run still
+answers 200.
+
+The rule is deliberately conservative: it fires only where a resource is
+*provably* absent. A flat legacy category URL, a case variant, or a path the fate
+table rewrites is left to the page — a wrong 404 there would break a link that
+works today. That limit is what most of `public-404.test.ts` tests.
+
+When Next ships the fix, this branch simply stops being reached: the page renders,
+and the proxy's answer only ever replaces a blank one.
 
 ## 5. Checked, and deliberately left alone
 
@@ -230,7 +265,7 @@ question flips to PASS with no change on our side.
 | `/products?page=999` renders the last page instead of an empty grid | deliberate contract in `products-page-data.ts`; the audit now asserts *that* |
 | Some category pages are `noindex` | they have no live product in their subtree — the promotion predicate is the same one the nav and sitemap use |
 | 7 products carry a legacy pair (department + a leaf whose parent is the parked anchor) | the editor preserves untouched legacy pairs verbatim; they render as `Department › Leaf`, which is the truth |
-| `/admin/<unknown>` answers 200 “Loading…” to a *signed-in* user | anonymous callers are redirected to login first; the spinner is the admin shell, and the upstream A6 bug is what stops the 404 page completing |
+| `/admin/<unknown>` answers 200 “Loading…” to a *signed-in* user | anonymous callers are redirected to login first; the spinner is the admin shell. The 404 surface is the storefront, not the panel |
 | `warnings: 1` in a local audit run | the local upload directory is not deployment-external; production reports `[]` (F8) |
 
 ---

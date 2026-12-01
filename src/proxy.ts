@@ -7,6 +7,9 @@ import getDb from '@/lib/db';
 import { readAppRev } from '@/lib/build-marker';
 import { getPurgedSlug } from '@/lib/product-purge';
 import { isMarkdownNegotiable } from '@/lib/markdown-negotiation';
+import { isCertainlyMissing } from '@/lib/public-404';
+import { publicResourceExists } from '@/lib/public-path-exists';
+import { notFoundHtml, notFoundHeaders } from '@/lib/not-found-page';
 
 /**
  * Server-side gate for the admin panel.
@@ -48,6 +51,23 @@ function isProductPath(pathname: string): boolean {
   // The trailing slash is part of the variant surface: /product/slug/ is the
   // same resource as /product/slug and must hit the same tombstone.
   return /^\/product\/[^/]+\/?$/.test(pathname);
+}
+
+/**
+ * Cheap prefilter for the 404 branch: only the public detail shapes are worth a
+ * database question. Anything else — assets, admin, APIs, bare sections —
+ * returns false here and costs nothing.
+ */
+function mightNamePublicResource(pathname: string): boolean {
+  return (
+    /^\/product\/[^/]+\/?$/.test(pathname) ||
+    /^\/brand\/[^/]+\/?$/.test(pathname) ||
+    /^\/journal\/[^/]+\/?$/.test(pathname) ||
+    /^\/collections\/[^/]+\/?$/.test(pathname) ||
+    /^\/compare\/[^/]+\/?$/.test(pathname) ||
+    /^\/category\/[^/]+(\/[^/]+){0,2}\/?$/.test(pathname) ||
+    /^\/[^/]+\/?$/.test(pathname)
+  );
 }
 
 function isPurgedSlugLookup(pathname: string): boolean {
@@ -268,6 +288,21 @@ function gateway(request: NextRequest, forwardedHeaders?: Headers) {
       res.headers.set('X-Robots-Tag', 'noindex, nofollow');
       res.headers.set('Cache-Control', 'no-store');
       return res;
+    }
+  }
+
+  // ── A 404 THE VISITOR CAN READ, WITHOUT JAVASCRIPT (owner ask, 2026-12-01) ──
+  // `notFound()` from a page component leaves Next 16.4.6 answering an empty
+  // <body> (upstream #99793 / #100596 / #99287): right status, right noindex,
+  // blank page for any client that never runs the bundle. For a public detail
+  // URL that CERTAINLY names nothing, we answer here instead — one indexed
+  // lookup, the same status, a real page. Anything that might still resolve
+  // (redirects, case variants, flat legacy slugs) is left to the page, because
+  // a wrong 404 would break a link that works.
+  if ((request.method === 'GET' || request.method === 'HEAD') && mightNamePublicResource(pathname)) {
+    const missing = isCertainlyMissing(pathname, publicResourceExists);
+    if (missing) {
+      return new NextResponse(notFoundHtml(), { status: 404, headers: notFoundHeaders() });
     }
   }
 
