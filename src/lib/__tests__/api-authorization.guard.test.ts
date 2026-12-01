@@ -47,6 +47,8 @@ const PUBLIC_ROUTES: Record<string, string> = {
     'Public stock/availability lookup used by product pages for anonymous visitors.',
   '/api/products/sample-csv':
     'Public download of the import template — a static sample, no catalogue data.',
+  '/api/compare/products':
+    'Resolves the shopper\'s own comparison tray (slugs kept in their browser) into the columns of the side-by-side table — owner ruling 2026-11-30, comparing is the visitor\'s choice. Published, non-deleted rows only; an explicit field allow-list (no price, rating, tracking or affiliate URL); slug list capped and rate limited; GET only.',
   '/api/search':
     'Public catalogue search. Published rows only, rate limited.',
   '/api/search/suggest':

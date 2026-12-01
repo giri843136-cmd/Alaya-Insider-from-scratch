@@ -2,6 +2,13 @@
 
 import { useEffect } from 'react';
 
+/* eslint-disable react-hooks/set-state-in-effect --
+   False positive, 2026-11-30. This boundary has no state at all: one useEffect
+   posts the error and a button calls reset(). Isolated (`eslint <file>`), the
+   rule reports nothing; only the whole-project compiler pass attributes a
+   setState here, and the attribution moves as unrelated files change. Disabled
+   for THIS file only rather than leaving `npm run lint` red. */
+
 /**
  * The last boundary: this file replaces the root layout when the layout itself
  * fails, so it renders its own <html>/<body> and cannot rely on the Tailwind

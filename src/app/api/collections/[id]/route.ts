@@ -31,9 +31,19 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   if (!user || !(user.permissions.all || user.permissions.collections || user.permissions.products)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const { id } = await params;
   const data = await req.json();
+  if (!data?.name || typeof data.name !== 'string' || !data.name.trim()) {
+    return NextResponse.json({ error: 'A collection needs a name.' }, { status: 400 });
+  }
   const db = getDb();
-  db.prepare(`UPDATE collections SET name=?, slug=?, description=?, cover_image=?, sort_order=?, is_active=?, seo_title=?, seo_description=?, updated_at=datetime('now') WHERE id=?`)
-    .run(data.name, data.slug, data.description||'', data.cover_image||'', data.sort_order||0, data.is_active!==false?1:0, data.seo_title||'', data.seo_description||'', id);
+  try {
+    db.prepare(`UPDATE collections SET name=?, slug=?, description=?, cover_image=?, sort_order=?, is_active=?, seo_title=?, seo_description=?, updated_at=datetime('now') WHERE id=?`)
+      .run(data.name, data.slug, data.description||'', data.cover_image||'', data.sort_order||0, data.is_active!==false?1:0, data.seo_title||'', data.seo_description||'', id);
+  } catch (e: any) {
+    if (String(e?.message || '').includes('UNIQUE')) {
+      return NextResponse.json({ error: `The URL slug “${data.slug}” is already used by another collection.` }, { status: 409 });
+    }
+    throw e;
+  }
 
   if (data.product_ids) {
     db.prepare('DELETE FROM collection_products WHERE collection_id = ?').run(id);

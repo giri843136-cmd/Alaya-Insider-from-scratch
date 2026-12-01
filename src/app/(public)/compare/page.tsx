@@ -2,6 +2,7 @@ import { ensureDbReady } from '@/lib/init';
 import type { CSSProperties } from 'react';
 import getDb from '@/lib/db';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
+import CompareBoard from '@/components/public/CompareBoard';
 import Link from 'next/link';
 import { canonicalMeta, ogMeta } from '@/lib/seo';
 import type { Metadata } from 'next';
@@ -12,8 +13,8 @@ import type { Metadata } from 'next';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Comparisons — Alaya Insider',
-  description: 'Every side-by-side product comparison published on Alaya Insider.',
+  title: 'Compare products — Alaya Insider',
+  description: 'Compare any products side by side, or read the comparisons we have already published.',
   ...canonicalMeta('/compare'),
   ...ogMeta({ path: '/compare', title: 'Comparisons — Alaya Insider', description: 'Every side-by-side product comparison published on Alaya Insider.', allowSiteDefault: true }),
 };
@@ -32,9 +33,25 @@ export default function CompareIndexPage() {
       <Breadcrumbs items={[{ label: 'Comparisons' }]} />
 
       <header className="mb-8 max-w-2xl border-b border-line pb-6">
-        <h1 className="shop-h1">Comparisons</h1>
-        <p className="section-subtitle">Side-by-side looks at the products worth weighing against each other.</p>
+        <h1 className="shop-h1">Compare</h1>
+        <p className="section-subtitle">
+          Put any products side by side yourself — or read the comparisons we have already published.
+        </p>
       </header>
+
+      {/* Owner, 2026-11-30: "comparison that should be completely user choice."
+          The board is the shopper's own tray; the published comparisons below are
+          the editorial ones and keep their own pages. */}
+      <CompareBoard />
+
+      <div className="mb-5 border-b border-line pb-4">
+        <h2 className="font-display text-[clamp(1.35rem,2.2vw,1.9rem)] leading-tight tracking-[-0.02em] text-ink">
+          Published comparisons
+        </h2>
+        <p className="mt-1.5 text-[13px] leading-relaxed text-ink-muted">
+          The ones written up, with the reasoning behind each pick.
+        </p>
+      </div>
 
       {comparisons.length === 0 ? (
         <p className="text-ink-muted">No comparisons published yet.</p>
