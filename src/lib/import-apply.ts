@@ -62,6 +62,68 @@ export function findCategoryId(db: Database.Database, name: string): string | nu
 }
 
 /**
+ * THE THREE COLUMNS, WHEN THE FILE HAS THREE (owner, 2026-12-01).
+ *
+ * "buddy update the same in everywhere like CSV." The product editor now says
+ * Department → Category → Subcategory, so the sheet says it too: a `department`
+ * column may name level 1, `category` level 2 and `subcategory` level 3.
+ *
+ * When `department` is present the placement is resolved DOWN the tree — the
+ * category must be a child of that department and the subcategory a child of
+ * that category. Nothing is guessed sideways, and a cell that names the wrong
+ * branch is refused with the branch named, because with a department column the
+ * file has told us where the row belongs and a mismatch is a typo, not a shape.
+ *
+ * When `department` is absent the old behaviour is unchanged, deliberately:
+ * files already in circulation use `category` for the most specific node and
+ * `subcategory` for its branch (the leaf-first shape resolveCategoryPlacement
+ * documents). Sleeping sheets keep importing exactly as they did.
+ */
+export function resolveTaxonomyPlacement(
+  db: Database.Database,
+  departmentCell: string | undefined,
+  categoryCell: string,
+  subcategoryCell: string | undefined,
+): { categoryId: string | null; subcategoryId: string | null; warnings: string[]; error?: string } {
+  const department = (departmentCell || '').trim();
+  if (!department) return resolveCategoryPlacement(db, categoryCell, subcategoryCell);
+
+  const warnings: string[] = [];
+  const departmentId = findCategoryId(db, department);
+  if (!departmentId) {
+    return {
+      categoryId: null,
+      subcategoryId: null,
+      warnings,
+      error: `Unknown department "${department}" — create it in the admin first (importers never auto-create categories)`,
+    };
+  }
+
+  const categoryId = findSubcategoryId(db, categoryCell, departmentId);
+  if (!categoryId) {
+    return {
+      categoryId: null,
+      subcategoryId: null,
+      warnings,
+      error: `"${categoryCell}" is not a category under "${department}" — check the department column, or move that category under it first`,
+    };
+  }
+
+  const subCell = (subcategoryCell || '').trim();
+  if (!subCell) return { categoryId, subcategoryId: null, warnings };
+
+  const subcategoryId = findSubcategoryId(db, subCell, categoryId);
+  if (!subcategoryId) {
+    warnings.push(
+      `subcategory "${subCell}" is not under category "${categoryCell}" — it was left out so the product could still import; the product is filed under "${categoryCell}"`,
+    );
+    return { categoryId, subcategoryId: null, warnings };
+  }
+
+  return { categoryId, subcategoryId, warnings };
+}
+
+/**
  * A brand named in the owner's own file is not an invented brand.
  *
  * The rule "importers never auto-create" exists for the CATEGORY TAXONOMY — a
@@ -458,9 +520,14 @@ export function insertProduct(
   // WHERE THE PRODUCT LIVES. The pair is resolved together because the owner's
   // sheet writes the leaf first and its branch second (see
   // resolveCategoryPlacement) — the placement decides BOTH ids or refuses.
-  const placed = resolveCategoryPlacement(db, row.category, row.subcategory);
+  const placed = resolveTaxonomyPlacement(db, row.department, row.category, row.subcategory);
   if (!placed.categoryId) {
-    return { ...base, error: `Unknown category "${row.category}" — create it in the admin first (importers never auto-create categories)` };
+    return {
+      ...base,
+      error:
+        placed.error ||
+        `Unknown category "${row.category}" — create it in the admin first (importers never auto-create categories)`,
+    };
   }
   const categoryId: string = placed.categoryId;
   const subcategoryId: string | null = placed.subcategoryId;

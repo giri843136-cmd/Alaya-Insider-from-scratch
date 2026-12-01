@@ -22,6 +22,7 @@ export async function GET(req: NextRequest) {
 </style></head><body>
 <h1>Sample Products Import CSV</h1>
 <p>Copy this content and paste into Excel or Google Sheets. Edit with your products, save as .csv, and upload in the admin panel.</p>
+<p><strong>Placement:</strong> <code>department</code> &rarr; <code>category</code> &rarr; <code>subcategory</code> &mdash; the same three levels, in the same order, as the product editor. Leave <code>department</code> blank and the sheet is read exactly as it always was: <code>category</code> is the most specific node and <code>subcategory</code> the branch it sits in. Every name must already exist; the importer never creates categories. A <code>subcategory</code> in the wrong branch is dropped with a warning; a <code>category</code> outside the named department is refused.</p>
 <div style="margin: 16px 0;">
   <button class="btn" onclick="copyCSV()">Copy All to Clipboard</button>
   <button class="btn btn-outline" onclick="selectAll()">Select All</button>

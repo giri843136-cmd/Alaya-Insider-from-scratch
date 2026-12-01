@@ -430,6 +430,14 @@ export default function AdminImport() {
           <p className="mt-1 text-xs text-gray-500">
             .csv or .xlsx — an Excel workbook is read directly (its first sheet). No conversion needed.
           </p>
+          {/* Owner, 2026-12-01: "update the same in everywhere like CSV." The sheet
+              now names the same three levels, in the same order, as the product
+              editor — department, category, subcategory. */}
+          <p className="mt-1 text-xs text-gray-500">
+            Placement columns: <span className="font-medium text-gray-700">department → category → subcategory</span>{' '}
+            (the same three levels as the product editor). A file with only <span className="font-medium text-gray-700">category</span>{' '}
+            and <span className="font-medium text-gray-700">subcategory</span> still imports exactly as it did.
+          </p>
           {file && /\.xlsx$/i.test(file.name) && (
             <p className="mt-1 text-xs text-emerald-700">
               “{file.name}” is an Excel workbook — Preview reads its first sheet.
@@ -441,7 +449,7 @@ export default function AdminImport() {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label className="text-xs font-medium text-gray-500 mb-1 block">
-              Default category <span className="text-gray-400">(optional — used only when the file has no category column; must already exist)</span>
+              Default category <span className="text-gray-400">(optional — level 2, used only when the file has no category column; must already exist)</span>
             </label>
             <input
               type="text"
@@ -535,7 +543,7 @@ export default function AdminImport() {
           )}
           {preview.defaultCategory && (
             <p className="text-xs text-amber-700">
-              Category default: every row without a category column uses “{preview.defaultCategory}” (it already exists — nothing was created).
+              Category default: every row without a category column is filed under “{preview.defaultCategory}” (it already exists — nothing was created).
             </p>
           )}
           {preview.notice && <p className="text-xs text-amber-700">{preview.notice}</p>}

@@ -15,6 +15,7 @@ import {
 import { scanStoredClaims } from '@/lib/claim-flag';
 import { invalidateSearchIndex } from '@/lib/search-index';
 import { invalidateContent } from '@/lib/revalidate';
+import { splitTaxonomy, type TaxonomyNode } from '@/lib/admin-product-taxonomy';
 
 /**
  * WAVE 0.5 (2026-09-19): authenticated product CREATE for the admin editor.
@@ -286,8 +287,25 @@ export async function GET(req: NextRequest) {
     LIMIT ? OFFSET ?
   `).all(...params, limit, offset);
 
+  // WHERE EACH ROW ACTUALLY SITS (owner, 2026-12-01). The list used to print the
+  // raw `category_name` under the word "Category" — and for every row written
+  // before today that column holds the DEPARTMENT, so the panel was mislabelling
+  // the catalogue exactly as the editor was. The three levels are read with the
+  // same helper the editor uses, so the list and the form can never disagree.
+  const taxonomyNodes = db
+    .prepare('SELECT id, name, parent_id, slug FROM categories')
+    .all() as TaxonomyNode[];
   const parsed = products.map((p: any) => ({
     ...p,
+    taxonomy: (() => {
+      const triple = splitTaxonomy(p.category_id, p.subcategory_id, taxonomyNodes);
+      const nameOf = (id: string) => taxonomyNodes.find((n) => n.id === id)?.name || '';
+      return {
+        department: nameOf(triple.department),
+        category: nameOf(triple.category),
+        subcategory: nameOf(triple.subcategory),
+      };
+    })(),
     benefits: JSON.parse(p.benefits || '[]'),
     pros: JSON.parse(p.pros || '[]'),
     cons: JSON.parse(p.cons || '[]'),
