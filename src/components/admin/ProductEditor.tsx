@@ -15,6 +15,16 @@ import { removeClaimsFromText } from '@/lib/seo-claims';
 // and the editor surfaces them as an amber advisory — naming field + sentence,
 // nothing blocked, nothing rewritten.
 import { ClaimFlagBanner, type ClaimFlag } from '@/lib/claim-flag';
+// Department → category → subcategory (owner, 2026-12-01): the editor shows all
+// three levels, and the reading/writing rules for the two stored columns live in
+// that module, where they are tested.
+import {
+  childrenOf,
+  composeTaxonomy,
+  departments,
+  splitTaxonomy,
+  type TaxonomyTriple,
+} from '@/lib/admin-product-taxonomy';
 
 interface Props {
   productId?: string;
@@ -44,6 +54,13 @@ export default function ProductEditor({ productId }: Props) {
    */
   const [versionToken, setVersionToken] = useState<string | null>(null);
   const [categories, setCategories] = useState<any[]>([]);
+  /**
+   * The three dropdowns. `null` until he changes one: while it is null the
+   * selects follow whatever the row already stores, so a product loaded from the
+   * database always shows its own department / category / subcategory without a
+   * second round trip.
+   */
+  const [taxonomyDraft, setTaxonomyDraft] = useState<TaxonomyTriple | null>(null);
   const [brands, setBrands] = useState<any[]>([]);
   const [loading, setLoading] = useState(!!productId);
   const [saving, setSaving] = useState(false);
@@ -68,6 +85,7 @@ export default function ProductEditor({ productId }: Props) {
             // The version this form was built from — echoed on save so a
             // second tab cannot silently overwrite a newer save.
             setVersionToken(p.updated_at || null);
+            setTaxonomyDraft(null); // the selects follow the row that was just loaded
             setForm({
               name: p.name || '', slug: p.slug || '',
               brand_id: p.brand_id || '', category_id: p.category_id || '',
@@ -111,6 +129,42 @@ export default function ProductEditor({ productId }: Props) {
     }
   }, [productId]);
 
+  // ── Taxonomy: three levels, three dropdowns ──────────────────────────────
+  // What the row stores, read back into the three dropdowns; overridden by his
+  // own choices once he touches one.
+  const storedTriple: TaxonomyTriple = splitTaxonomy(form.category_id, form.subcategory_id, categories);
+  const triple: TaxonomyTriple = taxonomyDraft ?? storedTriple;
+  // Level 1 as the plan lists it, plus whatever this row already stores — a
+  // legacy row can sit under a node that was later parked, and its department
+  // must still show as chosen rather than as a blank select.
+  const departmentOptions = departments(categories);
+  const nodeName = (id: string) => categories.find((c: any) => c.id === id)?.name || '';
+  /** Keep a value that is not among the children (a legacy row) selectable. */
+  const withCurrent = (options: any[], currentId: string, fallbackName: string) => {
+    if (!currentId || options.some((o: any) => o.id === currentId)) return options;
+    return [{ id: currentId, name: fallbackName || 'Current selection' }, ...options];
+  };
+  const departmentChoices = withCurrent(departmentOptions, triple.department, nodeName(triple.department));
+  const categoryOptions = withCurrent(
+    childrenOf(categories, triple.department),
+    triple.category,
+    nodeName(triple.category),
+  );
+  const subcategoryOptions = withCurrent(
+    childrenOf(categories, triple.category),
+    triple.subcategory,
+    nodeName(triple.subcategory),
+  );
+  const setLevel = (level: keyof TaxonomyTriple, value: string) => {
+    setTaxonomyDraft(() => {
+      // Choosing a higher level clears the levels under it: a subcategory from
+      // the old branch must never survive a department change.
+      if (level === 'department') return { department: value, category: '', subcategory: '' };
+      if (level === 'category') return { department: triple.department, category: value, subcategory: '' };
+      return { department: triple.department, category: triple.category, subcategory: value };
+    });
+  };
+
   // Failure surfaces — persistent until dismissed (step 4 ruling):
   const showToastError = (msg: string) => showError(msg);
   // UNIT AC3: advisory flags from the last save (null until the first save).
@@ -128,11 +182,20 @@ export default function ProductEditor({ productId }: Props) {
     const specifications = Object.fromEntries(
       Object.entries(form.specifications || {}).filter(([k, v]) => String(k).trim() !== '' && String(v).trim() !== '')
     );
+    // The two stored columns are computed from the three dropdowns. An untouched
+    // pair is written back verbatim (composeTaxonomy), so opening an old product
+    // and saving it cannot re-home it by accident.
+    const taxonomy = composeTaxonomy(triple, categories, {
+      category_id: form.category_id,
+      subcategory_id: form.subcategory_id,
+    });
     const body = {
       ...form,
       slug,
       status,
       specifications,
+      category_id: taxonomy.category_id,
+      subcategory_id: taxonomy.subcategory_id,
       previous_price: form.previous_price || null,
       // Stale-tab token: the version this form was loaded from (or last saved).
       expected_updated_at: versionToken,
@@ -152,7 +215,13 @@ export default function ProductEditor({ productId }: Props) {
         setVersionToken(data.updated_at);
       }
       setClaimFlags(Array.isArray(data?.claimFlags) ? data.claimFlags : []);
-      setForm(f => ({ ...f, status }));
+      setForm(f => ({
+        ...f,
+        status,
+        category_id: taxonomy.category_id,
+        subcategory_id: taxonomy.subcategory_id,
+      }));
+      setTaxonomyDraft(null);
       if (status === 'published' && form.status !== 'published') {
         showSuccess('Product published ✓');
       } else {
@@ -238,7 +307,8 @@ export default function ProductEditor({ productId }: Props) {
     const blockers: string[] = [];
     if (!form.name?.trim()) blockers.push('Product name is required');
     if (!form.primary_image) blockers.push('Primary image is required');
-    if (!form.category_id) blockers.push('Category is required');
+    if (!triple.department) blockers.push('Department is required');
+    if (!triple.category) blockers.push('Category is required');
     if (!form.brand_id) blockers.push('Brand is required');
     if (!form.short_description) blockers.push('Description is required');
     if (!form.why_we_recommend) blockers.push('Why We Recommend It is required');
@@ -366,7 +436,8 @@ export default function ProductEditor({ productId }: Props) {
   const missingFields: string[] = [];
   if (!form.name) missingFields.push('Product name');
   if (!form.short_description) missingFields.push('Description');
-  if (!form.category_id) missingFields.push('Category');
+  if (!triple.department) missingFields.push('Department');
+  if (!triple.category) missingFields.push('Category');
   if (!form.seo_title) missingFields.push('SEO title');
   if (!form.seo_description) missingFields.push('Meta description');
 
@@ -454,7 +525,8 @@ export default function ProductEditor({ productId }: Props) {
                   {[
                     ['Product information', !!form.name],
                     ['Brand', !!form.brand_id],
-                    ['Category', !!form.category_id],
+                    ['Department', !!triple.department],
+                    ['Category', !!triple.category],
                     ['Primary image', !!form.primary_image],
                     ['Affiliate destination', !!(form.global_active && form.global_affiliate_url) || !!(form.india_active && form.india_affiliate_url)],
                     ['Description', !!form.short_description],
@@ -549,26 +621,55 @@ export default function ProductEditor({ productId }: Props) {
                   {brands.map((b: any) => <option key={b.id} value={b.id}>{b.name}</option>)}
                 </select>
               </div>
-              <div>
-                <label className="text-sm font-medium text-gray-700 mb-1 block">Category</label>
-                <select value={form.category_id} onChange={e => setForm(f => ({ ...f, category_id: e.target.value }))}
-                  className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm bg-white">
-                  <option value="">Select category</option>
-                  {categories.filter((c: any) => !c.parent_id).map((c: any) => (
-                    <option key={c.id} value={c.id}>{c.name}</option>
-                  ))}
-                </select>
+              <div className="col-span-2 rounded-md border border-gray-100 bg-gray-50/60 p-3">
+                {/* OWNER FIX, 2026-12-01: "i cant see the word department instead
+                    its showing as Category ... i cant see orginal Subcategory."
+                    Three levels, three dropdowns, each labelled with its own
+                    level and listing only what sits under the level above it. */}
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <div>
+                    <label htmlFor="product-department" className="text-sm font-medium text-gray-700 mb-1 block">Department</label>
+                    <select id="product-department" value={triple.department} onChange={e => setLevel('department', e.target.value)}
+                      className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm bg-white">
+                      <option value="">Select department</option>
+                      {departmentChoices.map((c: any) => (
+                        <option key={c.id} value={c.id}>{c.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="product-category" className="text-sm font-medium text-gray-700 mb-1 block">Category</label>
+                    <select id="product-category" value={triple.category} onChange={e => setLevel('category', e.target.value)}
+                      disabled={!triple.department}
+                      className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm bg-white disabled:bg-gray-100 disabled:text-gray-400">
+                      <option value="">{triple.department ? 'Select category' : 'Pick a department first'}</option>
+                      {categoryOptions.map((c: any) => (
+                        <option key={c.id} value={c.id}>{c.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="product-subcategory" className="text-sm font-medium text-gray-700 mb-1 block">
+                      Subcategory <span className="text-xs font-normal text-gray-400">(optional)</span>
+                    </label>
+                    <select id="product-subcategory" value={triple.subcategory} onChange={e => setLevel('subcategory', e.target.value)}
+                      disabled={!triple.category}
+                      className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm bg-white disabled:bg-gray-100 disabled:text-gray-400">
+                      <option value="">{triple.category ? 'Select subcategory' : 'Pick a category first'}</option>
+                      {subcategoryOptions.map((c: any) => (
+                        <option key={c.id} value={c.id}>{c.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+                <p className="mt-2 text-[11px] leading-relaxed text-gray-400">
+                  {triple.subcategory
+                    ? `Lists on all three pages: ${nodeName(triple.department)} › ${nodeName(triple.category)} › ${nodeName(triple.subcategory)}`
+                    : triple.category
+                      ? `Lists on the department and category pages: ${nodeName(triple.department)} › ${nodeName(triple.category)}`
+                      : 'A product lists on its department page and its category page. The subcategory is the leaf level under the category.'}
+                </p>
               </div>
-            </div>
-            <div>
-              <label className="text-sm font-medium text-gray-700 mb-1 block">Subcategory</label>
-              <select value={form.subcategory_id} onChange={e => setForm(f => ({ ...f, subcategory_id: e.target.value }))}
-                className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm bg-white">
-                <option value="">Select subcategory</option>
-                {categories.filter((c: any) => c.parent_id === form.category_id).map((c: any) => (
-                  <option key={c.id} value={c.id}>{c.name}</option>
-                ))}
-              </select>
             </div>
             <div className="grid grid-cols-3 gap-4">
               <div>
