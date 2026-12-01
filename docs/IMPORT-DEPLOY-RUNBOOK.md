@@ -14,7 +14,9 @@ The downloadable sample is generated from the same `IMPORT_COLUMNS` contract
 used by the parser. It includes the editable product fields, not a separate
 reduced example:
 
-- **Identity and placement:** name, slug, brand, category, subcategory, SKU.
+- **Identity and placement:** name, slug, brand, department, category,
+  subcategory, SKU — the same three levels, in the same order, as the product
+  editor (a sheet without `department` imports exactly as before).
 - **Internal catalogue values:** current price (internal only; not rendered
   publicly), previous price, currency, rating and review count.
 - **Merchandising:** Featured, Trending, Editor's Pick and product status.

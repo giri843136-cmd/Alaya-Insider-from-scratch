@@ -11,7 +11,11 @@ import { normalizeImageSource } from '@/lib/image-provenance';
  * warning, missing required columns are row errors):
  *
  *   name*            product name (required)
- *   category*        EXISTING category name (required) — P4 (owner amendment
+ *   department       EXISTING level-1 department name (optional). When supplied,
+ *                    `category` must be one of its children and `subcategory`
+ *                    one of the category's — the same three levels, in the same
+ *                    order, as the product editor (owner, 2026-12-01)
+ *   category*        EXISTING level-2 category name (required) — P4 (owner amendment
  *                    2026-09-22): unknown categories are REFUSED, never
  *                    auto-created (a zero-product category rewrites the nav
  *                    tree and is a thin page)
@@ -39,7 +43,7 @@ import { normalizeImageSource } from '@/lib/image-provenance';
 
 export const IMPORT_COLUMNS = [
   // Identity and catalogue placement
-  'name', 'slug', 'brand', 'category', 'subcategory', 'sku',
+  'name', 'slug', 'brand', 'department', 'category', 'subcategory', 'sku',
   // Internal catalogue metrics — current_price is never rendered publicly
   'current_price', 'previous_price', 'currency', 'rating', 'review_count',
   // Merchandising and publication
@@ -99,6 +103,7 @@ const SAMPLE_VALUES: Record<(typeof IMPORT_COLUMNS)[number], string> = {
   name: 'Sample Product — Delete Me',
   slug: 'sample-product-delete-me',
   brand: 'Sample Brand',
+  department: 'Sample Department',
   category: 'Sample Category',
   subcategory: 'Sample Subcategory',
   current_price: '999',
@@ -175,6 +180,7 @@ export type ImportProductStatus =
 export interface ImportRow {
   line: number;
   name: string;
+  department: string;
   category: string;
   subcategory: string;
   brand: string;
@@ -969,6 +975,7 @@ export function parseImportCsv(text: string, options: ParseOptions = {}): Import
     rows.push({
       line: record.line,
       name: safeCol(cells, 'name') || name,
+      department: safeCol(cells, 'department'),
       category: safeCol(cells, 'category') || category,
       subcategory: safeCol(cells, 'subcategory'),
       brand: safeCol(cells, 'brand'),

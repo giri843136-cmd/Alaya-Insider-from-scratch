@@ -1,4 +1,4 @@
-# Import mapping guide — the AS-1 master plan (updated 2026-11-29)
+# Import mapping guide — the AS-1 master plan (updated 2026-12-01)
 
 ## What you can upload
 
@@ -25,11 +25,40 @@ catalogue row). The preview lists every brand it will create before you press
 Apply, and the result reports them as `brandsCreated`; nothing is added
 silently.
 
-## Which way round is the row? (category vs subcategory)
+## The three columns: department → category → subcategory
 
-The site's tree is **Department → Category → Subcategory**. A file can name the
-row either way round, and the importer resolves the pair by relationship rather
-than by column position:
+The site's tree is **Department → Category → Subcategory**, the same three words
+the product editor uses, and the sheet uses the same three words in the same
+order:
+
+| column | level | rule |
+| --- | --- | --- |
+| `department` | 1 | optional. Names an EXISTING department. |
+| `category` | 2 | required. With a `department` cell, must be that department's child. |
+| `subcategory` | 3 | optional. Must be a child of the named `category`. |
+
+With a `department` cell the row is placed **down** the tree and nothing is
+guessed sideways. A `category` that is not under the named department is
+refused, with both names in the sentence — the file has said where the row
+belongs, so a mismatch is a typo, not a shape:
+
+```
+"Personal Tech & Mobile" is not a category under "Fashion & Apparel" — check the
+department column, or move that category under it first
+```
+
+A `subcategory` from another branch is dropped with a warning instead; the
+product still imports under its category. An unknown `department` is refused,
+never created.
+
+**Sheets without a `department` column keep working, unchanged.** Every file
+already in circulation is read exactly as it was before this column existed —
+the two-column shape below.
+
+## Which way round is the row? (sheets without a department column)
+
+A file can name the row either way round, and the importer resolves the pair by
+relationship rather than by column position:
 
 - `category` = a branch, `subcategory` = one of its children → used as written
   (the usual export).
