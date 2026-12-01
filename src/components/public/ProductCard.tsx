@@ -4,6 +4,7 @@ import ProductPlaceholder from './ProductPlaceholder';
 import type { CSSProperties } from 'react';
 import PaidLinkTag from './PaidLinkTag';
 import WishlistButton from './WishlistButton';
+import CompareButton from './CompareButton';
 import Image from 'next/image';
 
 interface Props {
@@ -94,6 +95,14 @@ export default function ProductCard({ product, index = 0 }: Props) {
 
       <WishlistButton
         className="absolute right-2.5 top-2.5 z-10"
+        product={{ slug: p.slug, name: p.name, brand: p.brand_name, image: p.primary_image }}
+      />
+
+      {/* The shopper's own comparison (owner, 2026-11-30): any product can be
+          put in the tray from the card, and the tray lines them up at /compare.
+          Sits under the heart, same size, same float, same local-only store. */}
+      <CompareButton
+        className="absolute right-2.5 top-[3.25rem] z-10"
         product={{ slug: p.slug, name: p.name, brand: p.brand_name, image: p.primary_image }}
       />
 

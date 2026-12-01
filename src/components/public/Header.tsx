@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useState, useEffect, useRef } from 'react';
 import SavedBadge from './SavedBadge';
+import CompareBadge from './CompareBadge';
 import { HEADER_RAIL_SEED, visibleLinks, type ChromeLink } from '@/lib/chrome-defaults';
 import SearchSuggest from './SearchSuggest';
 
@@ -219,9 +220,9 @@ export default function Header({
             <Link href="/saved" className="hidden items-center rounded border border-transparent px-2 py-1.5 text-[12.5px] font-semibold leading-none text-[#1a1206] hover:border-[#1a1206]/40 lg:inline-flex">
               Saved items
             </Link>
-            <Link href="/compare" className="hidden items-center rounded border border-transparent px-2 py-1.5 text-[12.5px] font-semibold leading-none text-[#1a1206] hover:border-[#1a1206]/40 lg:inline-flex">
-              Compare
-            </Link>
+            {/* Owner, 2026-11-30: comparing is the shopper's own choice, so the
+                chrome carries the count of what is already in their tray. */}
+            <CompareBadge className="hidden lg:inline-flex" />
             <SavedBadge />
           </div>
         </div>

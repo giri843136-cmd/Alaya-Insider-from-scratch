@@ -14,6 +14,7 @@ import { withSafeAffiliateUrls } from '@/lib/outbound-url';
 import NewsletterBox from '@/components/public/NewsletterBox';
 import ProductCTA from './ProductCTA';
 import PaidLinkTag from '@/components/public/PaidLinkTag';
+import CompareButton from '@/components/public/CompareButton';
 import { enrichProductsWithLivePrice } from '@/lib/amazon-price';
 import { resolveVisitorStore } from '@/lib/geo';
 import { buildProductSchema } from '@/lib/product-schema';
@@ -286,6 +287,20 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               </div>
             </div>
           )}
+
+          {/* The shopper's own comparison (owner, 2026-11-30): the product page
+              can put this product into the tray too, not just the cards. */}
+          <div className="mt-6">
+            <CompareButton
+              variant="plain"
+              product={{
+                slug: product.slug,
+                name: product.name,
+                brand: product.brand_name,
+                image: product.primary_image,
+              }}
+            />
+          </div>
 
           <ul className="mt-6 grid grid-cols-1 gap-2 text-[11.5px] text-ink-muted/80 sm:grid-cols-3">
             <li className="flex items-center gap-2">
