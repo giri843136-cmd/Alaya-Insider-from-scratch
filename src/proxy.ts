@@ -517,7 +517,10 @@ function contentSecurityPolicy(nonce: string): string {
     // policy had no frame-src at all, so `default-src 'self'` applied and every
     // ad frame would have been refused.
     "frame-src 'self' https://*.googlesyndication.com https://*.doubleclick.net https://*.googleadservices.com https://*.google.com https://*.google.co.in https://*.adtrafficquality.google https://fundingchoicesmessages.google.com",
-    "frame-ancestors 'self'",
+    // Preview builds are shown to the owner inside a hosted iframe, which
+    // `'self'` would refuse. Opt-in by env var only — production never sets it,
+    // so the shipped policy keeps clickjacking protection.
+    `frame-ancestors ${process.env.ADS_PREVIEW_FRAME === '1' ? '*' : "'self'"}`,
     "object-src 'none'",
     "manifest-src 'self'",
     "form-action 'self'",

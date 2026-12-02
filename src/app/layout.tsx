@@ -13,6 +13,7 @@ import {
   jsonLdGraph,
 } from '@/lib/structured-data';
 import AgentTools from '@/components/public/AgentTools';
+import { ADSENSE_CLIENT } from '@/lib/adsense';
 
 // Both faces are vendored in src/app/fonts (SIL OFL, licence next to the file)
 // and emitted from /_next/static/media at build time. No Google origin, no
@@ -51,7 +52,8 @@ const GA_ID = process.env.NEXT_PUBLIC_ANALYTICS_ID;
  * The pathname arrives as a header set by the proxy (the layout cannot see the
  * URL otherwise).
  */
-const ADSENSE_CLIENT = process.env.NEXT_PUBLIC_ADSENSE_CLIENT ?? 'ca-pub-7090503841398350';
+// (The client id, the two rail slot ids and the preview flag all live in
+// src/lib/adsense.ts — one place, read by both layouts.)
 
 export const metadata: Metadata = {
   // TASK 7: metadataBase lets Next resolve every relative og/canonical URL on

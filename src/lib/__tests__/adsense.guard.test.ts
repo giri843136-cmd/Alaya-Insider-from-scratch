@@ -54,8 +54,8 @@ describe('ADSENSE — the tag itself', () => {
   const layout = read('src/app/layout.tsx');
 
   test('the root layout emits the publisher tag in <head>', () => {
-    expect(layout).toContain('adsbygoogle.js?client=');
-    expect(layout).toContain(PUBLISHER);
+    expect(layout).toContain('adsbygoogle.js?client=${ADSENSE_CLIENT}');
+    expect(layout).toContain("from '@/lib/adsense'");
     // Same element, not merely somewhere in the file.
     const at = layout.indexOf('adsbygoogle.js');
     const block = layout.slice(Math.max(0, at - 400), at + 200);
@@ -67,7 +67,9 @@ describe('ADSENSE — the tag itself', () => {
   });
 
   test('the publisher id is overridable, never required, from the environment', () => {
-    expect(layout).toContain('process.env.NEXT_PUBLIC_ADSENSE_CLIENT');
+    const config = read('src/lib/adsense.ts');
+    expect(config).toContain('process.env.NEXT_PUBLIC_ADSENSE_CLIENT');
+    expect(config).toContain(PUBLISHER);
   });
 
   test('no ads on the admin screens', () => {
