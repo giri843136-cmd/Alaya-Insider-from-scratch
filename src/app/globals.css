@@ -196,6 +196,83 @@ body {
   padding-inline: var(--gutter);
 }
 
+/* ------------------------------------------------------------------
+   GUTTER ADS (owner, 2026-12-02)
+
+   The shell above is full-bleed by an earlier ruling ("no cream gutters down
+   either side"). The owner has now asked for ads in exactly those gutters —
+   left and right, nothing inside the content — which needs both a capped
+   content column and reserved space outside it.
+
+   So the full-bleed shell stays the default, and `.ad-shell--rails` is applied
+   only when an ad can actually appear there (slot ids configured, or a preview
+   build). The layout is otherwise untouched.
+
+   Geometry, chosen so a 160×600 skyscraper sits still with no shift:
+     172px slot column (160 unit + 12 breathing room) · 24px gap · content
+     Content column caps at 1200px and is centred; at 1440px the page reads
+     172 | 1048 | 172, at 1920px 172 | 1200 | 172 with white either side.
+   Below 1440px the rails are display:none and the page is exactly as before —
+   there is no honest way to fit two columns of ad beside a phone.
+
+   Rails are sticky: they ride with the reader, they do not hold the page open.
+   ------------------------------------------------------------------ */
+.ad-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.ad-main { min-width: 0; }
+.ad-rail { display: none; }
+
+@media (min-width: 1440px) {
+  .ad-shell--rails {
+    grid-template-columns: 172px minmax(0, 1200px) 172px;
+    column-gap: 24px;
+    justify-content: center;
+    align-items: start;
+  }
+  .ad-shell--rails .ad-rail { display: block; }
+  .ad-rail__sticky {
+    position: sticky;
+    top: calc(var(--header-h) + 20px);
+    padding-block: 4px;
+  }
+  .ad-rail__unit,
+  .ad-rail__placeholder {
+    display: block;
+    width: 160px;
+    height: 600px;
+    margin-inline: auto;
+    border: 0;
+  }
+  /* Preview only (NEXT_PUBLIC_ADS_RAIL_PREVIEW=1): the reserved box, drawn. */
+  .ad-rail__placeholder {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    border: 1px dashed var(--line-strong);
+    border-radius: var(--radius-md);
+    background: repeating-linear-gradient(
+      45deg,
+      transparent 0 10px,
+      rgba(0, 0, 0, 0.012) 10px 20px
+    );
+    color: var(--text-muted);
+    text-align: center;
+  }
+  .ad-rail__label {
+    font-size: 10px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+  }
+  .ad-rail__size {
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
 /* A horizontal scroller that starts at the glass on phones but keeps its first
    card aligned with the rest of the page. Gutter-aware, so it survives the
    full-bleed shell changing the padding. */
@@ -1066,3 +1143,20 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
   border: 1px solid transparent;
 }
 .chrome-link:hover { border-color: rgba(255, 255, 255, 0.35); }
+
+/* Shown only in an approval build (see the RAIL_PREVIEW block in the public
+   layout): states the real breakpoint so a narrow preview pane cannot mislead. */
+.ad-preview-ribbon {
+  position: fixed;
+  inset-inline-start: 12px;
+  bottom: 12px;
+  z-index: 90;
+  max-width: min(92vw, 520px);
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius-md);
+  background: var(--ink);
+  color: #fff;
+  font-size: 12px;
+  line-height: 1.35;
+  box-shadow: var(--shadow-lg);
+}

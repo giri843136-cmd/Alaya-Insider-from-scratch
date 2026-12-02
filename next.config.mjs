@@ -104,8 +104,12 @@ const nextConfig = {
         headers: [
           // Prevent MIME type sniffing
           { key: 'X-Content-Type-Options', value: 'nosniff' },
-          // Prevent clickjacking
-          { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+          // Prevent clickjacking. The hosted preview build (owner approval of a
+          // layout change) is shown inside an iframe, which SAMEORIGIN would
+          // refuse; that opt-in is an env var set only on a preview server.
+          ...(process.env.ADS_PREVIEW_FRAME === '1'
+            ? []
+            : [{ key: 'X-Frame-Options', value: 'SAMEORIGIN' }]),
           // Control referrer info
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           // Restrict browser features
