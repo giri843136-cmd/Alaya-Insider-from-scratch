@@ -105,6 +105,13 @@ export default async function RootLayout({
             Next.js metadata API. The spread-as-any bypasses React's type
             check for `value`, which is not a standard <meta> attribute. */}
         <meta {...({ name: "impact-site-verification", value: "31825b63-f89d-4965-bce6-6cf30eb82fcd" } as any)} />
+        {/* Mitgo ad-space ownership check (owner pasted the tag, 2026-12-02).
+            Standard name/content, so it is ordinary HTML — but it sits here
+            rather than in the `metadata` export so the two verification tags
+            are in one place and a reader can see both claims at once.
+            The root layout is the whole site, which is a superset of the home
+            page the instructions name: any page they check will carry it. */}
+        <meta name="mitgo-verification" content="93594d24-5cbe-457a-99d4-e8c2201dc927" />
         {/* JSON-LD structured data — one graph, built from this site's own
             settings (src/lib/structured-data.ts).
             2026-11-24: the three `sameAs` profiles that used to be hardcoded
