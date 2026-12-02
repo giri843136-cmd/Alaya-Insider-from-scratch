@@ -493,6 +493,17 @@ function contentSecurityPolicy(nonce: string): string {
     'https://*.amazon.com',
     'https://amazon.co.uk',
     'https://*.amazon.co.uk',
+    // Google AdSense (2026-12-02). The loader tag itself carries the page
+    // nonce, so `strict-dynamic` already trusts it and everything it injects.
+    // These hosts are the CSP2 fallback for a browser that ignores
+    // strict-dynamic, and the frame/connection hosts below are what the
+    // loader needs once it is running — without them the script would load
+    // and then silently fail to draw an ad.
+    'https://pagead2.googlesyndication.com',
+    'https://*.googlesyndication.com',
+    'https://*.googleadservices.com',
+    'https://adservice.google.com',
+    'https://*.doubleclick.net',
     ...(isDev ? ["'unsafe-eval'"] : []),
   ];
   return [
@@ -501,7 +512,11 @@ function contentSecurityPolicy(nonce: string): string {
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com",
     "img-src 'self' data: blob: https:",
-    "connect-src 'self' https://www.google-analytics.com https://www.googletagmanager.com https://*.amazon-adsystem.com https://*.amazon.com https://*.amazon.co.uk https://alaya-insider-api-production.up.railway.app https://www.google.com https://region1.google-analytics.com",
+    "connect-src 'self' https://www.google-analytics.com https://www.googletagmanager.com https://*.amazon-adsystem.com https://*.amazon.com https://*.amazon.co.uk https://alaya-insider-api-production.up.railway.app https://www.google.com https://region1.google-analytics.com https://pagead2.googlesyndication.com https://*.googlesyndication.com https://*.doubleclick.net https://*.googleadservices.com https://*.adtrafficquality.google https://fundingchoicesmessages.google.com",
+    // AdSense draws every ad inside its own iframe, from these hosts. The old
+    // policy had no frame-src at all, so `default-src 'self'` applied and every
+    // ad frame would have been refused.
+    "frame-src 'self' https://*.googlesyndication.com https://*.doubleclick.net https://*.googleadservices.com https://*.google.com https://*.google.co.in https://*.adtrafficquality.google https://fundingchoicesmessages.google.com",
     "frame-ancestors 'self'",
     "object-src 'none'",
     "manifest-src 'self'",
@@ -518,6 +533,12 @@ export function proxy(request: NextRequest) {
     const csp = contentSecurityPolicy(nonce);
     const forwardedHeaders = new Headers(request.headers);
     forwardedHeaders.set('x-nonce', nonce);
+    // The root layout cannot see the URL, and it must be able to tell a public
+    // page from an admin screen: AdSense belongs on pages a visitor reads, not
+    // on the owner's own controls (Google's policy also frowns on ads on
+    // screens with no editorial content). Set here, never read from the client
+    // — the proxy always overwrites whatever the request carried.
+    forwardedHeaders.set('x-pathname', request.nextUrl.pathname);
     forwardedHeaders.set('Content-Security-Policy', csp);
     res = gateway(request, forwardedHeaders);
     res.headers.set('Content-Security-Policy', csp);

@@ -33,6 +33,26 @@ const display = localFont({
 
 const GA_ID = process.env.NEXT_PUBLIC_ANALYTICS_ID;
 
+/**
+ * Google AdSense (owner, 2026-12-02).
+ *
+ * The publisher tag has to be in <head> on every page — that is the whole
+ * trigger for Auto ads, which then chooses the placements. Two things about
+ * this site make the pasted snippet insufficient on its own:
+ *
+ *  - the page carries a per-request nonce CSP, so a bare <script src> would be
+ *    refused. The tag therefore takes the nonce like every other script here
+ *    (and `strict-dynamic` lets it load the scripts it injects);
+ *  - the CSP had no frame-src, and ads render in iframes — see the ad hosts in
+ *    src/proxy.ts, added in the same commit.
+ *
+ * It is skipped on /admin: the publisher's own screens are not places to show
+ * ads, and AdSense policy discourages ads on pages without publisher content.
+ * The pathname arrives as a header set by the proxy (the layout cannot see the
+ * URL otherwise).
+ */
+const ADSENSE_CLIENT = process.env.NEXT_PUBLIC_ADSENSE_CLIENT ?? 'ca-pub-7090503841398350';
+
 export const metadata: Metadata = {
   // TASK 7: metadataBase lets Next resolve every relative og/canonical URL on
   // every page — without it, alternates.canonical paths cannot be absolutized.
@@ -52,6 +72,11 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const nonce = (await headers()).get('x-nonce') || undefined;
+  // Set by the proxy for every HTML page request; absent only when the page
+  // was rendered outside that path (e.g. a build-time render), where showing
+  // the tag is the safe default.
+  const pathname = (await headers()).get('x-pathname') || '';
+  const showAds = Boolean(ADSENSE_CLIENT) && !pathname.startsWith('/admin');
   // Amazon OneLink — rewrites Amazon product anchors for visitors in the 9
   // secondary markets to their local store (with the -20 tag). Read per
   // request (not module scope) so an admin save applies immediately.
@@ -61,6 +86,18 @@ export default async function RootLayout({
     <html lang="en" className={`${sans.variable} ${display.variable}`}>
       <head>
         <link rel="icon" href="/favicon.ico" />
+        {/* Google AdSense — the publisher snippet, in <head> on every page.
+            `async` because it must never hold up the first paint; `nonce` so
+            the site's CSP accepts it; `crossOrigin` as Google specifies, so a
+            CORS error cannot silence the tag. */}
+        {showAds && (
+          <script
+            async
+            nonce={nonce}
+            crossOrigin="anonymous"
+            src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_CLIENT}`}
+          />
+        )}
         {/* Impact.com site verification — uses non-standard `value` attribute
             (not `content`), so it must stay as raw HTML here, not via the
             Next.js metadata API. The spread-as-any bypasses React's type

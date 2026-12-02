@@ -34,10 +34,21 @@ describe("package.json overrides compliance", () => {
     expect(pkg.overrides?.glob).toBe("14.0.2");
   });
 
-  it("@typescript-eslint/typescript-estree minimatch is overridden to 11.0.1", () => {
+  // 2026-12-02: minimatch 7.0.0–11.0.7 carries three advisories, one of them
+  // high (GHSA-g3hv-75wg-m249, GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4) — the
+  // `npm audit --audit-level=high` gate in CI failed on dev-only paths with no
+  // dependency change in the PR. Both nested copies are pinned to the patched
+  // release instead; production dependencies were never affected (0 findings).
+  it("@typescript-eslint/typescript-estree minimatch is overridden to a patched 11.0.x", () => {
     const raw = fs.readFileSync(PACKAGE_PATH, "utf-8");
     const pkg = JSON.parse(raw);
     const actual = pkg.overrides?.[`@typescript-eslint/typescript-estree`]?.minimatch;
-    expect(actual).toBe("11.0.1");
+    expect(actual).toBe("11.0.10");
+  });
+
+  it("test-exclude minimatch is overridden to a patched 11.0.x", () => {
+    const raw = fs.readFileSync(PACKAGE_PATH, "utf-8");
+    const pkg = JSON.parse(raw);
+    expect(pkg.overrides?.["test-exclude"]?.minimatch).toBe("11.0.10");
   });
 });
