@@ -4,6 +4,8 @@ Owner's position, 2026-12-02: approved for **AliExpress WW** in Admitad. This is
 how products get from that programme onto the site — and the three places where
 the site's own rules, not Admitad, decide.
 
+> Plain-language walkthrough for the owner: **docs/ALIEXPRESS-IMPORT-GUIDE.md**.
+
 ## Step 1 — get the feed out of Admitad
 
 Admitad gives publishers product data as a **feed**, not as a file shaped for
@@ -114,7 +116,7 @@ reports, before you import:
 Admitad hands you one affiliate link per ad space:
 
 ```
-https://rzekl.com/g/1e8d11449455b15ccae616525dc3e8/
+https://rzekl.com/g/gf807z8tar55b15ccae6312b8f391a/
 ```
 
 On its own that opens the campaign landing page. To point it at a **specific
@@ -124,7 +126,7 @@ store page:
 
 ```
 npm run import:admitad -- feed.csv --category "Storage" \
-  --deeplink-template "https://rzekl.com/g/1e8d11449455b15ccae616525dc3e8/"
+  --deeplink-template "https://rzekl.com/g/gf807z8tar55b15ccae6312b8f391a/"
 ```
 
 - a row already carrying a network deeplink is left **exactly** as it is;
