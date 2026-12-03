@@ -702,6 +702,7 @@ export function stripProductDescriptionClaims(
  */
 export function safeProductDescription(row: {
   short_description?: string | null;
+  full_description?: string | null;
   seo_description?: string | null;
   why_we_recommend?: string | null;
   buying_advice?: string | null;
@@ -713,7 +714,7 @@ export function safeProductDescription(row: {
   reviewer_name?: string | null;
   reviewer_date?: string | null;
   verdict?: string | null;
-}): { description: string; metaDescription: string; whyWeRecommend: string } {
+}): { description: string; fullDescription: string; metaDescription: string; whyWeRecommend: string } {
   const testBasis = hasArticleTestBasis(row);
   const comparativeBasis = hasComparativeBasis(row.test_method);
   // U1b: the gated field itself (and any field) never certifies its own
@@ -731,10 +732,17 @@ export function safeProductDescription(row: {
     judgmentBasis: opinionBasis(String(row.seo_description || '') ? 'seo_description' : 'short_description'),
     testBasis, comparativeBasis,
   }).description;
+  // The long description is operator/supplier copy, not a recommendation, and
+  // it passes the SAME gate as every other emitted string: a supplier sheet that
+  // says "our best-selling dress" must lose that sentence just as the short
+  // description would. Emptying it emits nothing (the unspecified state).
+  const fullDescription = stripProductDescriptionClaims(String(row.full_description || ''), {
+    judgmentBasis: opinionBasis('short_description'), testBasis, comparativeBasis,
+  }).description;
   const whyWeRecommend = stripProductDescriptionClaims(String(row.why_we_recommend || ''), {
     judgmentBasis: opinionBasis('why_we_recommend'), testBasis, comparativeBasis,
   }).description;
-  return { description, metaDescription, whyWeRecommend };
+  return { description, fullDescription, metaDescription, whyWeRecommend };
 }
 
 /**
