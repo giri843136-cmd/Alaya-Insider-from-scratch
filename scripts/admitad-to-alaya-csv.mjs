@@ -79,11 +79,14 @@ Usage: npm run import:admitad -- <feed.csv|feed.xml> [options]
   process.exit(2);
 }
 
-const category = flags.get('category');
-if (!category || category === true) {
+const categoryFlag = flags.get('category');
+const hasMap = flags.get('map') && flags.get('map') !== true;
+if ((!categoryFlag || categoryFlag === true) && !hasMap) {
   console.error('Missing --category. Every imported product needs an existing category (the importer never creates one).');
+  console.error('Either pass --category, or pass --map with a path for every category the feed uses.');
   process.exit(2);
 }
+const category = categoryFlag && categoryFlag !== true ? String(categoryFlag) : '';
 
 let deeplinkTemplate = '';
 if (flags.get('deeplink-template') && flags.get('deeplink-template') !== true) {
@@ -119,7 +122,7 @@ if (missing.length > 0) {
 
 const result = convertFeed(feed, {
   department: flags.get('department') && flags.get('department') !== true ? String(flags.get('department')) : '',
-  category: String(category),
+  category,
   subcategory: flags.get('subcategory') && flags.get('subcategory') !== true ? String(flags.get('subcategory')) : '',
   categoryMap,
   network: flags.get('network') && flags.get('network') !== true ? String(flags.get('network')) : 'Admitad',
