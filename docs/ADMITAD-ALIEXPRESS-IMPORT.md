@@ -113,7 +113,10 @@ reports, before you import:
   the second; the colour from the feed's own `Color` param is appended to keep
   both, and a row with no distinguishing colour is skipped as a duplicate
   listing rather than imported as a refusal;
-- **images to review** — every supplier image URL, in a side sheet.
+- **images to review** — every supplier image URL, in a side sheet;
+- **images included, on permission** — with `--supplier-images`, `primary_image`
+  and `image_source=supplier-permissioned` are emitted per row and the site's
+  import copies each file once into its own media library (see below).
 
 ### Your deeplink base (owner, 2026-12-02)
 
@@ -286,6 +289,38 @@ an existing site path). Two things this run proved about the tool:
   it blanks the column rather than letting the importer refuse 1,540 rows.
 
 `imports/` is git-ignored: these files are rebuilt on demand and are not source.
+
+### Supplier images, with permission (owner, 2026-12-03)
+
+The owner confirmed the brand permits use of its product images. The rule that
+matters is unchanged — **the stored product points at a file on this site** —
+so the feed URL is treated as a SOURCE, never as the stored value:
+
+```
+npm run import:admitad -- chicme.xml --map … --supplier-images …
+```
+
+Each row then carries `primary_image = https://cdn.shopify.com/…` and
+`image_source = supplier-permissioned`. At import, `src/lib/image-intake.ts`
+downloads the file ONCE, validates it as a real image, writes it into the media
+library as `supplier-<key>.<ext>`, and replaces the cell with the local
+`/api/uploads/…` path. The provenance value stays on the row.
+
+Guard rails, because this fetches URLs a spreadsheet asked for:
+
+- the supplier allowlist is **exact and tiny** (`cdn.shopify.com`), and a
+  supplier link keeps its own allowlist — it can never be bounced into Google's
+  hosts, or anywhere else;
+- https only, 8 s timeout, 8 MiB cap, and the bytes must pass the same
+  `detectSafeImageMime` validator as an upload;
+- the key is a hash of the URL, so re-running reuses the stored file instead of
+  downloading it again;
+- at most **400 images per run** and at most 2 MB per submission, so the 1,539
+  product file finishes over a few runs (each run re-imports the same rows and
+  stores the next 400 images).
+
+`?fetchImages=0` turns intake off; with the image columns present and intake
+off, the rows are correctly refused as external images.
 
 ## Still open
 

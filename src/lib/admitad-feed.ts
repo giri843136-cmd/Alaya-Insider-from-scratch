@@ -11,12 +11,15 @@
  *   1. PLACEMENT — Admitad's category ids mean nothing here. Every product is
  *      placed by the operator (`--department/--category/--subcategory`) or by a
  *      mapping file, and the categories must already exist on the site.
- *   2. IMAGES — a listing image is Program Content and must not be stored, so
- *      no image URL from the feed is ever written into `primary_image`. The
- *      URLs are collected into a review sheet instead: download, clear the
- *      permission question, upload, then fill the column by hand (or with a
- *      later pass). A feed row therefore imports with an empty image, which is
- *      honest, rather than with a hotlink, which the importer would refuse.
+ *   2. IMAGES — a listing image is Program Content and must not be stored
+ *      WITHOUT PERMISSION. By default no image URL from the feed is written
+ *      anywhere near `primary_image`; the URLs go into a review sheet instead.
+ *      When the brand has said yes in writing (owner, 2026-12-03: "you can use
+ *      real images we have permission from this brand"), `supplierImages` emits
+ *      the URL as a SOURCE plus `image_source=supplier-permissioned`, and the
+ *      site's import copies the file into its own media library and stores the
+ *      local path — so the recorded product still points at a file on this
+ *      site, never at a CDN that can change or vanish.
  *   3. EDITORIAL — nothing here invents `why_we_recommend`, `pros`, `cons` or
  *      a verdict. Rows import as drafts and stay drafts until a human writes
  *      them.
@@ -63,6 +66,16 @@ export type ConvertOptions = {
   limit?: number;
   /** Keep rows whose `url` is missing. Off by default: no link, no product. */
   allowNoLink?: boolean;
+  /**
+   * The supplier has granted permission to use its listing images (owner,
+   * 2026-12-03: "you can use real images we have permission from this brand").
+   * With this set, each row carries `primary_image` = the supplier URL and
+   * `image_source` = 'supplier-permissioned'; the site's import then downloads
+   * the file ONCE into its own media library and rewrites the cell to a local
+   * path (src/lib/image-intake.ts). Without it no image column is emitted at
+   * all — the default stays "no supplier image is ever stored".
+   */
+  supplierImages?: boolean;
   /**
    * The publisher's deeplink base, e.g.
    *   https://rzekl.com/g/1e8d11449455b15ccae616525dc3e8/
@@ -627,6 +640,20 @@ export function colourOf(params: string): string {
  * Conversion
  * ------------------------------------------------------------------ */
 
+/**
+ * The same template plus the two image columns. Only used when the supplier has
+ * permitted use of its images: the URL is a SOURCE the importer copies from,
+ * never something the stored product points at.
+ */
+export const SITE_COLUMNS_WITH_IMAGES = [
+  'name', 'slug', 'brand', 'department', 'category', 'subcategory',
+  'current_price', 'currency', 'rating', 'review_count', 'status',
+  'short_description', 'specifications',
+  'primary_image', 'image_source',
+  'global_active', 'global_affiliate_url', 'global_affiliate_network',
+  'global_tracking_id', 'global_cta_label', 'global_store_label',
+] as const;
+
 export const SITE_COLUMNS = [
   'name', 'slug', 'brand', 'department', 'category', 'subcategory',
   'current_price', 'currency', 'rating', 'review_count', 'status',
@@ -771,6 +798,13 @@ export function convertFeed(feed: Feed, options: ConvertOptions): ConvertResult 
       .filter((p) => /^https?:\/\//i.test(p));
     if (pictureUrls.length > 0) {
       imagesToReview.push({ slug, name, urls: pictureUrls });
+      if (options.supplierImages) {
+        // A SOURCE URL, not the stored value: the importer downloads it into
+        // the media library and replaces the cell with a local path. Provenance
+        // is recorded on the same row.
+        out.primary_image = pictureUrls[0];
+        out.image_source = 'supplier-permissioned';
+      }
     }
 
     rows.push(out);
