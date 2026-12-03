@@ -36,6 +36,13 @@ export type Feed = {
   delimiter: string;
   header: string[];
   rows: FeedRow[];
+  /**
+   * YML/Yandex-market feeds put category NAMES in a shop-level dictionary and
+   * only a hash ID on each offer (`<categoryId>152406fa2d</categoryId>`). The
+   * converter resolves the id to the name, and keeps the dictionary here so
+   * the operator can map names instead of hashes.
+   */
+  categories?: { id: string; name: string }[];
 };
 
 /** What the bridge needs to know that the feed cannot tell it. */
@@ -47,6 +54,8 @@ export type ConvertOptions = {
   /** Their category text/ID → "Department>Category>Subcategory". */
   categoryMap?: Record<string, string>;
   network?: string;
+  /** Force one brand for every row (single-brand campaigns like ChicMe). */
+  brand?: string;
   storeLabel?: string;
   ctaLabel?: string;
   trackingId?: string;
@@ -376,12 +385,12 @@ function flattenNodes(nodes: XmlNode[], row: FeedRow, params: string[]): void {
 export function parseXmlFeed(text: string): Feed {
   const clean = String(text || '').replace(/^\uFEFF/, '');
   const roots = readXmlNodes(clean);
-  const blocks: string[] = [];
+  const blocks: { inner: string; attrs: Record<string, string> }[] = [];
   const walk = (nodes: XmlNode[]): void => {
     for (const node of nodes) {
       const tag = node.tag.toLowerCase();
       if (['product', 'item', 'offer', 'entry'].includes(tag)) {
-        blocks.push(node.inner);
+        blocks.push({ inner: node.inner, attrs: node.attrs });
         continue;
       }
       walk(readXmlNodes(node.inner));
@@ -389,18 +398,48 @@ export function parseXmlFeed(text: string): Feed {
   };
   walk(roots);
 
+  // The shop-level dictionary: <categories><category id="hash">Jeans</category>
+  const categories: { id: string; name: string }[] = [];
+  const collectCategories = (nodes: XmlNode[]): void => {
+    for (const node of nodes) {
+      const tag = node.tag.toLowerCase();
+      if (tag === 'categories' || tag === 'offers') {
+        const kids = readXmlNodes(node.inner);
+        if (tag === 'categories') {
+          for (const kid of kids) {
+            const id = kid.attrs.id || kid.attrs.categoryid || '';
+            const name = xmlText(kid.inner);
+            if (name) categories.push({ id, name });
+          }
+        } else {
+          continue; // offers are read below, one block at a time
+        }
+        continue;
+      }
+      collectCategories(readXmlNodes(node.inner));
+    }
+  };
+  collectCategories(roots);
+  const nameById = new Map(categories.filter((c) => c.id).map((c) => [c.id, c.name]));
+
   const rows: FeedRow[] = [];
   const header: string[] = [];
   for (const block of blocks) {
-    const nodes = readXmlNodes(block);
+    const nodes = readXmlNodes(block.inner);
+    const available = (block.attrs.available || '').toLowerCase();
     const row: FeedRow = {};
     const params: string[] = [];
     flattenNodes(nodes, row, params);
     if (params.length > 0) appendValue(row, 'param', params.join(' | '));
+    // YML states availability on the <offer available="true"> attribute.
+    if (row.available === undefined && available) row.available = available;
+    // A hash id means nothing to a human or to --map: resolve it to the name.
+    const catId = row.categoryid || row.category_id || '';
+    if (catId && nameById.has(catId)) row.category = nameById.get(catId) as string;
     for (const key of Object.keys(row)) if (!header.includes(key)) header.push(key);
     rows.push(row);
   }
-  return { delimiter: 'xml', header, rows };
+  return { delimiter: 'xml', header, rows, categories };
 }
 
 export function parseFeed(text: string, delimiter?: string): Feed {
@@ -591,13 +630,17 @@ export function convertFeed(feed: Feed, options: ConvertOptions): ConvertResult 
   feed.rows.forEach((row, index) => {
     if (rows.length >= limit) return;
     const line = index + 2; // header is line 1
+    if (String(row.available || '').toLowerCase() === 'false') {
+      skipped.push({ line, name: clampName(pick(row, 'name')), reason: 'unavailable at the source' });
+      return;
+    }
     const name = clampName(pick(row, 'name'));
     if (!name) {
       skipped.push({ line, name: '', reason: 'no product name' });
       return;
     }
 
-    const brand = pick(row, 'brand');
+    const brand = String(options.brand || '').trim() || pick(row, 'brand');
     if (brand) brands.add(brand);
 
     const url = buildDeeplink(pick(row, 'url'), options.deeplinkTemplate);
