@@ -18,10 +18,12 @@ https://rzekl.com/g/gf807z8tar55b15ccae6312b8f391a/
 | The **feed file** (CSV) for AliExpress WW | Admitad → Tools → **Product feeds** |
 | Your **deeplink base** (above) | the screen you already have |
 | A **destination category** that already exists | Admin → Categories |
-| The **brands** you want to keep | Admin → Brands |
+| Nothing for brands | a brand named in your file is created and reported |
 
-The importer never creates a category, and it refuses a brand that does not
-exist. Everything else is optional.
+The importer never creates a **category** — a row pointing at one that does not
+exist is refused, and that is the only hard stop. A **brand** named in your file
+is created on import and listed in the run report, so you do not have to create
+it first. Everything else is optional.
 
 ---
 

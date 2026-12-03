@@ -86,6 +86,12 @@ export type ConvertResult = {
   /** Rows that imported fine but carry a link that will not earn anything. */
   linkWarnings: { line: number; name: string; url: string }[];
   /**
+   * Feed titles that collided and had to be distinguished (the importer
+   * refuses a second product whose normalised title already exists). Never
+   * silent: every rename is here, and the CLI prints them.
+   */
+  renamedTitles: { line: number; from: string; to: string; why: string }[];
+  /**
    * Brands the feed named. The importer REFUSES an unknown brand rather than
    * creating one, so the operator has to see this list before importing.
    */
@@ -597,6 +603,26 @@ export function buildDeeplink(rawUrl: string, template?: string): string {
   return `${base}${joiner}ulp=${encoded}`;
 }
 
+/**
+ * The importer's own rule (src/lib/product-import.ts normalizeTitleKey):
+ * lower-case, punctuation and symbols to spaces, collapse. Mirrored here rather
+ * than imported so this module stays dependency-free — if that rule ever
+ * changes, admitad-feed's duplicate guard test fails first.
+ */
+export function titleKey(name: string): string {
+  return String(name || '')
+    .toLowerCase()
+    .replace(/[\p{P}\p{S}]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** The `Color:` value out of the specification pairs, for disambiguation. */
+export function colourOf(params: string): string {
+  const m = String(params || '').match(/(?:^|\|)\s*colou?r\s*:\s*([^|]+)/i);
+  return m ? m[1].trim() : '';
+}
+
 /* ------------------------------------------------------------------ *
  * Conversion
  * ------------------------------------------------------------------ */
@@ -623,7 +649,10 @@ export function convertFeed(feed: Feed, options: ConvertOptions): ConvertResult 
   const skipped: SkippedRow[] = [];
   const imagesToReview: ConvertResult['imagesToReview'] = [];
   const linkWarnings: ConvertResult['linkWarnings'] = [];
+  const renamedTitles: ConvertResult['renamedTitles'] = [];
   const usedSlugs = new Set<string>();
+  /** normalised title → { colour } of the row that owns it */
+  const titleOwners = new Map<string, { colour: string }>();
   const brands = new Set<string>();
   const limit = options.limit && options.limit > 0 ? options.limit : Number.POSITIVE_INFINITY;
 
@@ -668,7 +697,34 @@ export function convertFeed(feed: Feed, options: ConvertOptions): ConvertResult 
       return;
     }
 
-    const baseSlug = slugifyName(name) || `product-${line}`;
+    const specs = parseSpecPairs(pick(row, 'params'));
+    const colour = colourOf(specs);
+
+    // Two feed rows can legitimately carry the same title (colourways of one
+    // garment, or two Shopify listings the merchant named identically). The
+    // importer refuses the second one, so the collision is resolved here —
+    // out loud, and only with a fact the feed itself supplied.
+    let finalName = name;
+    let key = titleKey(finalName);
+    const owner = titleOwners.get(key);
+    if (owner) {
+      if (colour && owner.colour && titleKey(colour) !== titleKey(owner.colour)) {
+        const suffix = colour.charAt(0).toUpperCase() + colour.slice(1);
+        finalName = clampName(`${name} — ${suffix}`);
+        renamedTitles.push({ line, from: name, to: finalName, why: `colour ${suffix}` });
+        key = titleKey(finalName);
+      } else {
+        skipped.push({
+          line,
+          name,
+          reason: 'duplicate listing — same title, colour and sizes as an earlier row',
+        });
+        return;
+      }
+    }
+    titleOwners.set(key, { colour });
+
+    const baseSlug = slugifyName(finalName) || `product-${line}`;
     let slug = baseSlug;
     let n = 2;
     while (usedSlugs.has(slug)) {
@@ -683,7 +739,7 @@ export function convertFeed(feed: Feed, options: ConvertOptions): ConvertResult 
     const reviews = Number(pick(row, 'reviews'));
 
     const out: SiteImportRow = {
-      name,
+      name: finalName,
       slug,
       brand,
       department: placement.department,
@@ -697,7 +753,7 @@ export function convertFeed(feed: Feed, options: ConvertOptions): ConvertResult 
       review_count: Number.isFinite(reviews) && reviews > 0 ? String(Math.round(reviews)) : '',
       status: 'draft',
       short_description: shorten(description, 300),
-      specifications: parseSpecPairs(pick(row, 'params')),
+      specifications: specs,
       global_active: 'yes',
       global_affiliate_url: url,
       global_affiliate_network: options.network || 'Admitad',
@@ -725,6 +781,7 @@ export function convertFeed(feed: Feed, options: ConvertOptions): ConvertResult 
     skipped,
     imagesToReview,
     linkWarnings,
+    renamedTitles,
     brands: [...brands].sort(),
     stats: { read: feed.rows.length, written: rows.length, skipped: skipped.length },
   };

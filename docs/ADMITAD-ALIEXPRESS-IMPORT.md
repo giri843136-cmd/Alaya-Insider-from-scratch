@@ -107,8 +107,12 @@ reports, before you import:
 - **rows skipped, by reason** — no name, no affiliate link, no placement;
 - **links that earn nothing** — a row whose `url` is a raw store page rather
   than a deeplink (imported, but named);
-- **brands named by the feed** — the importer refuses unknown brands, so these
-  have to exist first (or the column must be blanked);
+- **brands named by the feed** — created on import if the site does not have
+  them (a category never is), listed so nothing appears by accident;
+- **renamed titles** — two rows can share a title, and the importer refuses
+  the second; the colour from the feed's own `Color` param is appended to keep
+  both, and a row with no distinguishing colour is skipped as a duplicate
+  listing rather than imported as a refusal;
 - **images to review** — every supplier image URL, in a side sheet.
 
 ### Your deeplink base (owner, 2026-12-02)
@@ -243,7 +247,8 @@ Four facts follow from that, and the converter now handles all four:
 3. **`available="false"` means sold out.** Those offers are skipped with
    `unavailable at the source` rather than imported as live products.
 4. **`vendor` is `chicme`.** `--brand "ChicMe"` overrides it per run, so the
-   rows match the brand the site actually has (or will have).
+   rows match the brand the site actually has (or will have). The importer
+   creates that brand on the first run and reports it.
 
 Prices are **EUR**, and the pictures are Shopify CDN URLs — still never
 imported, still listed in the image sheet for a permission check.
