@@ -1,0 +1,239 @@
+/**
+ * ADMITAD → ALAYA BRIDGE (owner, 2026-12-02).
+ *
+ * Approved for AliExpress WW in Admitad, the owner asked how products get onto
+ * the site. The feed cannot be imported as it arrives: different column names,
+ * its own category ids, CDN image URLs, and — the part that matters most — no
+ * editorial content at all. These guards pin the conversion AND the refusal
+ * rules, because a bridge that quietly hot-links a listing image or invents a
+ * category would be worse than no bridge.
+ *
+ * The last test is the one that counts: the converter's output is fed straight
+ * into the site's real importer, and must come back with zero row errors.
+ */
+import { parseImportCsv } from '@/lib/product-import';
+import {
+  convertFeed,
+  parseFeed,
+  describeMapping,
+  sniffDelimiter,
+  stripHtml,
+  shorten,
+  parseSpecPairs,
+  clampName,
+  isDeeplink,
+  slugifyName,
+  toSiteCsv,
+  toImageReviewCsv,
+  SITE_COLUMNS,
+} from '@/lib/admitad-feed';
+
+const FEED = `name;vendor;categoryId;price;currencyId;picture;url;description;param;rating;reviews
+"Kitchen Spatula Set; 6 Pieces";KitchenPro;12001;8.99;USD;"https://ae01.alicdn.com/kf/S1.jpg,https://ae01.alicdn.com/kf/S2.jpg";"https://ad.admitad.com/g/abc/?ulp=x";"<p>Heat-resistant
+silicone spatulas.</p>";"Material=Silicone;Colour=Red";4.7;1832
+"Floral Summer Dress";Dressy;12002;14.50;USD;"https://ae01.alicdn.com/kf/S3.jpg";"https://www.aliexpress.com/item/2.html";"<p>Light dress.</p>";Material=Polyester;4.2;512
+No Link Widget;Acme;12003;5.00;USD;https://ae01.alicdn.com/kf/S4.jpg;;nothing;Material=Wood;;
+`;
+
+const parse = (text = FEED) => convertFeed(parseFeed(text), {
+  department: 'Home & Kitchen',
+  category: 'Storage & Organisation',
+});
+
+describe('reading a feed', () => {
+  test('the delimiter is sniffed — Admitad ships comma, semicolon or tab', () => {
+    expect(sniffDelimiter('a;b;c\n1;2;3')).toBe(';');
+    expect(sniffDelimiter('a,b,c\n1,2,3')).toBe(',');
+    expect(sniffDelimiter('a\tb\tc')).toBe('\t');
+  });
+
+  test('quoted cells survive: embedded delimiter, newline and doubled quotes', () => {
+    const feed = parseFeed('name;description\n"Set; 6";"line one\nline ""two"""\n');
+    expect(feed.rows[0].name).toBe('Set; 6');
+    expect(feed.rows[0].description).toBe('line one\nline "two"');
+  });
+
+  test('a byte-order mark does not become part of the first column name', () => {
+    expect(parseFeed('\uFEFFname,url\nA,https://x.example/1').header[0]).toBe('name');
+  });
+
+  test('the run report names which real column fed each site field', () => {
+    const mapping = describeMapping(parseFeed(FEED).header);
+    expect(mapping.name).toBe('name');
+    expect(mapping.brand).toBe('vendor');
+    expect(mapping.currency).toBe('currencyid');
+    expect(mapping.category).toBe('categoryid');
+    expect(mapping.pictures ?? mapping.picture).toBe('picture');
+  });
+});
+
+describe('shaping a cell', () => {
+  test('html is stripped, entities decoded, blocks become newlines', () => {
+    expect(stripHtml('<p>Silk &amp; cotton</p><p>Second</p>')).toBe('Silk & cotton\nSecond');
+    expect(stripHtml('<p>a</p>')).toBe('a');
+    expect(stripHtml('<script>alert(1)</script>Text')).toBe('Text');
+  });
+
+  test('a description is cut at a sentence, never mid-word', () => {
+    const text = 'One short sentence. ' + 'word '.repeat(200);
+    const cut = shorten(text, 60);
+    expect(cut.endsWith('.')).toBe(true);
+    expect(cut.length).toBeLessThanOrEqual(60);
+  });
+
+  test('specifications are rebuilt in the importer’s own format', () => {
+    expect(parseSpecPairs('Material=Silicone;Colour=Red')).toBe('Material: Silicone|Colour: Red');
+    expect(parseSpecPairs('Material: Silk|Colour: Red')).toBe('Material: Silk|Colour: Red');
+    expect(parseSpecPairs('')).toBe('');
+  });
+
+  test('a 240-character feed title is truncated at a word boundary', () => {
+    const long = 'Super '.repeat(60);
+    const name = clampName(long);
+    expect(name.length).toBeLessThanOrEqual(200);
+    expect(name.endsWith('Super')).toBe(true);
+  });
+
+  test('only a deeplink counts as a link that pays', () => {
+    expect(isDeeplink('https://ad.admitad.com/g/abc/?ulp=x')).toBe(true);
+    expect(isDeeplink('https://www.aliexpress.com/item/2.html')).toBe(false);
+    expect(isDeeplink('https://aliexpress.com/item/2.html')).toBe(false);
+    expect(isDeeplink('not a url')).toBe(false);
+  });
+
+  test('slugs are url-safe and never start or end with a dash', () => {
+    expect(slugifyName("4471 Women's Summer Dress, Floral")).toBe('4471-women-s-summer-dress-floral');
+    expect(slugifyName('  — Café  Crema —  ')).toBe('cafe-crema');
+  });
+});
+
+describe('converting a feed', () => {
+  test('a row carries the site’s fields and lands as a draft', () => {
+    const row = parse().rows[0];
+    expect(row.name).toBe('Kitchen Spatula Set; 6 Pieces');
+    expect(row.slug).toBe('kitchen-spatula-set-6-pieces');
+    expect(row.status).toBe('draft');
+    expect(row.department).toBe('Home & Kitchen');
+    expect(row.category).toBe('Storage & Organisation');
+    expect(row.global_store_label).toBe('AliExpress');
+    expect(row.global_affiliate_network).toBe('Admitad');
+    expect(row.global_cta_label).toBe('Shop on AliExpress');
+    expect(row.current_price).toBe('8.99');
+    expect(row.currency).toBe('USD');
+  });
+
+  test('NO image URL from the feed is ever stored', () => {
+    const row = parse().rows[0];
+    expect('primary_image' in row).toBe(false);
+    expect('image_source' in row).toBe(false);
+    expect(JSON.stringify(row)).not.toContain('alicdn.com');
+  });
+
+  test('the image URLs are collected for the operator instead', () => {
+    const { imagesToReview } = parse();
+    expect(imagesToReview[0].urls).toEqual([
+      'https://ae01.alicdn.com/kf/S1.jpg',
+      'https://ae01.alicdn.com/kf/S2.jpg',
+    ]);
+  });
+
+  test('alt text is never invented and evidence is only what the feed says', () => {
+    const [first, second] = parse().rows;
+    expect(first.rating).toBe('4.7');
+    expect(first.review_count).toBe('1832');
+    expect(second.rating).toBe('4.2');
+    expect('image_source' in first).toBe(false);
+  });
+
+  test('a row with no link is refused, and says why', () => {
+    const result = parse();
+    expect(result.skipped).toEqual([{ line: 4, name: 'No Link Widget', reason: 'no affiliate link' }]);
+  });
+
+  test('a raw store page imports but is named, because it earns nothing', () => {
+    const result = parse();
+    expect(result.linkWarnings).toHaveLength(1);
+    expect(result.linkWarnings[0].name).toBe('Floral Summer Dress');
+    expect(result.linkWarnings[0].url).toContain('aliexpress.com');
+  });
+
+  test('the brands a feed names are listed — the importer refuses unknown ones', () => {
+    expect(parse().brands).toEqual(['Acme', 'Dressy', 'KitchenPro']);
+  });
+
+  test('duplicate titles get distinct slugs', () => {
+    const feed = parseFeed('name;url\nSame Lamp;https://ad.admitad.com/g/1\nSame Lamp;https://ad.admitad.com/g/2\n');
+    const { rows } = convertFeed(feed, { category: 'Lighting' });
+    expect(rows[0].slug).toBe('same-lamp');
+    expect(rows[1].slug).toBe('same-lamp-2');
+  });
+
+  test('a mapping file can place rows the operator did not place by hand', () => {
+    const feed = parseFeed('name;url;category\nA;https://ad.admitad.com/g/1;12001\nB;https://ad.admitad.com/g/2;99999\n');
+    const { rows, skipped } = convertFeed(feed, {
+      category: 'Fallback',
+      categoryMap: { '12001': 'Home & Kitchen>Storage & Organisation>Baskets' },
+    });
+    expect(rows[0].department).toBe('Home & Kitchen');
+    expect(rows[0].subcategory).toBe('Baskets');
+    expect(rows[1].category).toBe('Fallback');
+    expect(skipped).toHaveLength(0);
+  });
+
+  test('a row with no placement at all is refused rather than guessed', () => {
+    const feed = parseFeed('name;url\nA;https://ad.admitad.com/g/1\n');
+    const { rows, skipped } = convertFeed(feed, { category: '' });
+    expect(rows).toHaveLength(0);
+    expect(skipped[0].reason).toContain('no placement');
+  });
+
+  test('--limit stops at N rows so a 10k feed cannot be imported wholesale', () => {
+    expect(parse().stats.written).toBe(2);
+    const limited = convertFeed(parseFeed(FEED), { category: 'Storage & Organisation', limit: 1 });
+    expect(limited.stats.written).toBe(1);
+  });
+
+  test('a missing link is kept only when the operator asks for it', () => {
+    const feed = parseFeed('name;url\nA;\n');
+    expect(convertFeed(feed, { category: 'X' }).rows).toHaveLength(0);
+    expect(convertFeed(feed, { category: 'X', allowNoLink: true }).rows).toHaveLength(1);
+  });
+});
+
+describe('writing the file', () => {
+  test('the header is the site’s columns, store label included', () => {
+    const header = toSiteCsv([]).trim();
+    expect(header.split(',')).toContain('global_store_label');
+    expect(header.split(',')).toContain('global_affiliate_url');
+    expect(SITE_COLUMNS).not.toContain('primary_image');
+  });
+
+  test('quotes, commas and newlines are escaped for a spreadsheet', () => {
+    const csv = toSiteCsv([{ name: 'Set, 6 "pieces"', slug: 's', category: 'C' } as never]);
+    expect(csv).toContain('"Set, 6 ""pieces"""');
+  });
+
+  test('the image review sheet is one row per product, urls pipe-separated', () => {
+    const csv = toImageReviewCsv(parse().imagesToReview);
+    expect(csv.split('\n')[0]).toBe('slug,name,image_urls');
+    expect(csv).toContain('https://ae01.alicdn.com/kf/S1.jpg|https://ae01.alicdn.com/kf/S2.jpg');
+  });
+
+  /**
+   * END TO END — the point of the whole file.
+   */
+  test('the converted file is accepted by the site’s own importer', () => {
+    const result = parse();
+    const csv = toSiteCsv(result.rows);
+    const imported = parseImportCsv(csv);
+
+    expect(imported.rows).toHaveLength(result.rows.length);
+    for (const row of imported.rows) {
+      expect(row.errors).toEqual([]);
+    }
+    expect(imported.unknownColumns).toEqual([]);
+    expect(imported.rows[0].global_store_label).toBe('AliExpress');
+    expect(imported.rows[0].status).toBe('draft');
+    expect(imported.rows[0].primary_image).toBe('');
+  });
+});

@@ -84,11 +84,53 @@ deeplink host is the shape of the link, not the shop. With the column set to
 `AliExpress`, the panel reads "SHOP ALIEXPRESS / Worldwide" — the same fix the
 owner made by hand for Amazon short links on 2026-11-30.
 
-## Not built yet
+## The converter (built 2026-12-02)
 
-- **The feed → CSV converter.** It needs three real rows from the owner's feed
-  (or the feed URL): Admitad's exact column set differs per campaign, and a
-  converter written against a guessed schema would silently drop fields.
-- Scheduled sync. Today an import is a file the owner uploads, and that is
-  deliberate: an unattended feed would publish supplier copy without the
-  editorial work above.
+```
+npm run import:admitad -- ali-express-feed.csv \
+  --department "Home & Kitchen" \
+  --category "Storage & Organisation" \
+  --out alaya-import.csv \
+  --images images-to-review.csv \
+  --limit 200
+```
+
+It reads a comma-, semicolon- or tab-separated feed (Admitad exports all
+three), finds the columns by alias (`vendor`/`brand`, `currencyId`/`currency`,
+`picture`/`image`, `url`/`deeplink`, …), and writes the site's template. It
+reports, before you import:
+
+- **columns used** — which real column fed each site field, so a renamed feed
+  is visible rather than silent;
+- **rows skipped, by reason** — no name, no affiliate link, no placement;
+- **links that earn nothing** — a row whose `url` is a raw store page rather
+  than a deeplink (imported, but named);
+- **brands named by the feed** — the importer refuses unknown brands, so these
+  have to exist first (or the column must be blanked);
+- **images to review** — every supplier image URL, in a side sheet.
+
+Options: `--map categories.json` (`{"12001": "Dept>Category>Sub"}`) to place
+rows by the feed's own category id, `--subcategory`, `--tracking-id`,
+`--store-label`, `--cta-label`, `--network`, `--allow-no-link`, `--delimiter`.
+
+The conversion rules live in `src/lib/admitad-feed.ts` and are tested there
+(26 guards), including one end-to-end test that runs the converter's output
+through the site's real importer and asserts **zero row errors**.
+
+What it deliberately cannot do:
+
+- **storage images.** It never writes an image URL into `primary_image` — the
+  URLs go to the review sheet instead. Upload the ones you have permission for,
+  then fill the column.
+- **write editorial copy.** Rows land as `draft` with no `why_we_recommend`,
+  `pros`, `cons` or verdict.
+- **sync on a schedule.** An unattended feed would publish supplier copy
+  without the writing above.
+
+## Still open
+
+- Scheduled sync, if the owner ever wants it — with the same refusal rules.
+- The feed's own schema: the converter's aliases cover the common Admitad
+  field names. If the real export uses something else, the run report prints
+  `— (not in feed)` next to the field it could not find, and adding an alias is
+  a one-line change.
