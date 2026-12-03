@@ -422,3 +422,126 @@ describe('Admitad XML feeds', () => {
     expect(parseFeed('<products></products>').rows).toHaveLength(0);
   });
 });
+
+/**
+ * YML / YANDEX-MARKET FEEDS (owner's real ChicMe file, 2026-12-03).
+ *
+ * The owner uploaded the actual export: `main-es_products_20261203_191747.xml`,
+ * 3.1 MB, root `<yml_catalog>`, offers under `<offers>`, a shop-level category
+ * dictionary and only a hash id on each offer. These guards pin the three
+ * things that shape depends on, because getting any of them wrong would import
+ * 2,000 products into the wrong place:
+ *
+ *   1. a hash `categoryId` must become the dictionary's NAME, or `--map` keys
+ *      are unreadable and placement is a guess;
+ *   2. `<offer available="false">` must not be imported as a live product;
+ *   3. the feed's own `url` is already a deeplink carrying `f_id=25178`, so it
+ *      must pass through untouched and need no `--deeplink-template`.
+ */
+describe('ChicMe YML feed (yml_catalog / offers)', () => {
+  const YML = `<?xml version="1.0" encoding="utf-8"?><!DOCTYPE yml_catalog SYSTEM "shops.dtd">
+<yml_catalog date="03 Dec 2026 11:32:51">
+  <shop>
+    <categories>
+      <category id="347cf3d17a">Jeans</category>
+      <category id="152406fa2d">T-shirt &amp; Tees</category>
+    </categories>
+    <currencies><currency id="EUR" rate="1"/></currencies>
+    <offers>
+      <offer id="10314925047865" available="true">
+        <categoryId>152406fa2d</categoryId>
+        <currencyId>EUR</currencyId>
+        <description>FABRIC - Soft Stretch Knit: 90% polyester, 10% elastane.</description>
+        <name>Women's Floral Print Long Sleeve Top</name>
+        <param name="Color">Multicolor</param>
+        <param name="Size">S,XL,L,XXL,M</param>
+        <picture>https://cdn.shopify.com/s/files/1/0748/9457/3625/files/tee.jpg?v=1</picture>
+        <price>18.0</price>
+        <url>https://rzekl.com/g/gf807z8tar55b15ccae6312b8f391a/?f_id=25178&amp;ulp=https%3A%2F%2Fwww.chicme.com%2Fproducts%2Ftee</url>
+        <vendor>chicme</vendor>
+      </offer>
+      <offer id="10314929963065" available="false">
+        <categoryId>347cf3d17a</categoryId>
+        <currencyId>EUR</currencyId>
+        <name>Sold out jeans</name>
+        <price>30.0</price>
+        <url>https://rzekl.com/g/gf807z8tar55b15ccae6312b8f391a/?f_id=25178&amp;ulp=https%3A%2F%2Fwww.chicme.com%2Fproducts%2Fjeans</url>
+        <vendor>chicme</vendor>
+      </offer>
+    </offers>
+  </shop>
+</yml_catalog>`;
+
+  test('yml_catalog is recognised, and the category dictionary is kept', () => {
+    expect(looksLikeXml(YML)).toBe(true);
+    const feed = parseFeed(YML);
+    expect(feed.delimiter).toBe('xml');
+    expect(feed.rows).toHaveLength(2);
+    expect(feed.categories).toEqual([
+      { id: '347cf3d17a', name: 'Jeans' },
+      { id: '152406fa2d', name: 'T-shirt & Tees' },
+    ]);
+  });
+
+  test('a hash categoryId is resolved to the dictionary name', () => {
+    const feed = parseFeed(YML);
+    expect(feed.rows[0].category).toBe('T-shirt & Tees');
+    expect(feed.rows[0].categoryid).toBe('152406fa2d');
+    expect(feed.rows[1].category).toBe('Jeans');
+  });
+
+  test('the feed\'s own deeplink is passed through, f_id and all', () => {
+    const feed = parseFeed(YML);
+    const url = feed.rows[0].url;
+    expect(url.startsWith('https://rzekl.com/g/gf807z8tar')).toBe(true);
+    expect(url).toContain('f_id=25178');
+    expect(buildDeeplink(url, undefined)).toBe(url);
+    expect(buildDeeplink(url, 'https://rzekl.com/g/other/')).toBe(url);
+  });
+
+  test('available="false" is skipped, not imported as a live product', () => {
+    const result = convertFeed(parseFeed(YML), {
+      department: 'Fashion',
+      category: 'Dresses',
+      brand: 'ChicMe',
+      storeLabel: 'ChicMe',
+      ctaLabel: 'Shop on ChicMe',
+    });
+    expect(result.rows).toHaveLength(1);
+    expect(result.rows[0].name).toBe("Women's Floral Print Long Sleeve Top");
+    expect(result.skipped).toEqual([
+      { line: 3, name: 'Sold out jeans', reason: 'unavailable at the source' },
+    ]);
+    expect(result.linkWarnings).toEqual([]);
+  });
+
+  test('--brand overrides the feed\'s lower-case vendor, and EUR survives', () => {
+    const result = convertFeed(parseFeed(YML), {
+      department: 'Fashion',
+      category: 'Dresses',
+      brand: 'ChicMe',
+      storeLabel: 'ChicMe',
+    });
+    expect(result.rows[0].brand).toBe('ChicMe');
+    expect(result.brands).toEqual(['ChicMe']);
+    expect(result.rows[0].currency).toBe('EUR');
+    expect(result.rows[0].status).toBe('draft');
+    expect(result.rows[0].specifications).toBe('Color: Multicolor|Size: S,XL,L,XXL,M');
+    expect(result.imagesToReview[0].urls[0]).toContain('cdn.shopify.com');
+  });
+
+  test('a YML feed produces a file the site\'s importer accepts', () => {
+    const result = convertFeed(parseFeed(YML), {
+      department: 'Fashion',
+      category: 'Dresses',
+      brand: 'ChicMe',
+      storeLabel: 'ChicMe',
+      ctaLabel: 'Shop on ChicMe',
+    });
+    const imported = parseImportCsv(toSiteCsv(result.rows));
+    expect(imported.rows).toHaveLength(1);
+    expect(imported.rows[0].errors).toEqual([]);
+    expect(imported.rows[0].global_store_label).toBe('ChicMe');
+    expect(imported.rows[0].primary_image).toBe('');
+  });
+});

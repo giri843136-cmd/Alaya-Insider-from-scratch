@@ -123,6 +123,7 @@ const result = convertFeed(feed, {
   subcategory: flags.get('subcategory') && flags.get('subcategory') !== true ? String(flags.get('subcategory')) : '',
   categoryMap,
   network: flags.get('network') && flags.get('network') !== true ? String(flags.get('network')) : 'Admitad',
+  brand: flags.get('brand') && flags.get('brand') !== true ? String(flags.get('brand')) : '',
   storeLabel: flags.get('store-label') && flags.get('store-label') !== true ? String(flags.get('store-label')) : 'AliExpress',
   ctaLabel: flags.get('cta-label') && flags.get('cta-label') !== true ? String(flags.get('cta-label')) : 'Shop on AliExpress',
   trackingId: flags.get('tracking-id') && flags.get('tracking-id') !== true ? String(flags.get('tracking-id')) : '',
@@ -141,6 +142,31 @@ console.log('  columns used');
 for (const [field, column] of Object.entries(mapping)) {
   line(field, column || '— (not in feed)');
 }
+const rowCategories = new Map();
+for (const row of feed.rows) {
+  const name = row.category || row.categoryid || '— none —';
+  rowCategories.set(name, (rowCategories.get(name) || 0) + 1);
+}
+if (rowCategories.size > 0) {
+  console.log('\n  categories in this feed (their name → rows)');
+  const sorted = [...rowCategories.entries()].sort((a, b) => b[1] - a[1]);
+  for (const [name, count] of sorted.slice(0, 15)) {
+    console.log(`    ${String(count).padStart(5)}  ${name}`);
+  }
+  if (sorted.length > 15) console.log(`    …and ${sorted.length - 15} more`);
+}
+
+const dumpPath = flags.get('dump-categories') && flags.get('dump-categories') !== true
+  ? String(flags.get('dump-categories'))
+  : '';
+if (dumpPath) {
+  const starter = {};
+  for (const name of [...rowCategories.keys()].sort()) starter[name] = '';
+  writeFileSync(dumpPath, `${JSON.stringify(starter, null, 2)}\n`, 'utf8');
+  console.log(`\n  wrote ${dumpPath} — fill each value with "Department>Category>Subcategory"`);
+  console.log('  (an existing path on the site), then re-run with --map ' + dumpPath);
+}
+
 console.log('\n  result');
 line('rows read', result.stats.read);
 line('rows written', result.stats.written);

@@ -206,6 +206,48 @@ npm run import:admitad -- chicme-feed.xml \
 > `links that earn nothing 0` with no template at all and nothing needs
 > wrapping.
 
+### What the real ChicMe file looks like (2026-12-03)
+
+`main-es_products_20261203_191747.xml`, 3.1 MB, served as YML:
+
+```xml
+<yml_catalog date="03 Dec 2026 11:32:51">
+  <shop>
+    <categories><category id="152406fa2d">T-shirt &amp; Tees</category>…</categories>
+    <currencies><currency id="EUR" rate="1"/></currencies>
+    <offers>
+      <offer id="10314925047865" available="true">
+        <categoryId>152406fa2d</categoryId>
+        <currencyId>EUR</currencyId>
+        <name>…</name><description>…</description>
+        <param name="Color">Multicolor</param>
+        <picture>https://cdn.shopify.com/…jpg</picture>
+        <price>18.0</price>
+        <url>https://rzekl.com/g/gf807z8tar…/?f_id=25178&amp;ulp=…chicme.com…</url>
+        <vendor>chicme</vendor>
+      </offer>
+```
+
+Four facts follow from that, and the converter now handles all four:
+
+1. **The category is a hash id.** `<categoryId>152406fa2d</categoryId>` is
+   meaningless to a human and to `--map`. The shop-level dictionary is read
+   first and the id is resolved to `T-shirt & Tees`; the raw id is kept as
+   `categoryid`. `--dump-categories map.json` writes every category the feed
+   uses as a starter map file.
+2. **The links already pay.** Every `<url>` is a `rzekl.com` deeplink carrying
+   `?f_id=25178` — the feed id selects ChicMe inside that base. So no
+   `--deeplink-template` is needed here, and the report reads
+   `links that earn nothing 0`. (This also settles the earlier doubt: the base
+   is not AliExpress-only; `f_id` is what picks the campaign.)
+3. **`available="false"` means sold out.** Those offers are skipped with
+   `unavailable at the source` rather than imported as live products.
+4. **`vendor` is `chicme`.** `--brand "ChicMe"` overrides it per run, so the
+   rows match the brand the site actually has (or will have).
+
+Prices are **EUR**, and the pictures are Shopify CDN URLs — still never
+imported, still listed in the image sheet for a permission check.
+
 ## Still open
 
 - Scheduled sync, if the owner ever wants it — with the same refusal rules.
