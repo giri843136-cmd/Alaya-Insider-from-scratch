@@ -103,19 +103,20 @@ Nothing is imported yet, so you can take your time.
 
 ## Step 6 — images (the rule that decides this step)
 
-A listing image is Program Content and **must not be stored**. So the converter
-imports products **without** images and lists the URLs in
-`images-to-review.csv`.
+A listing image is Program Content and **must not be stored without
+permission**. Two honest options, and the converter has a switch for each:
 
-Two honest options:
+- **The brand has permitted it** (ChicMe: yes, as of 2026-12-03) → add
+  `--supplier-images`. Each row then carries `primary_image` (the supplier URL)
+  and `image_source = supplier-permissioned`, and the site's import downloads
+  each photo ONCE into its own media library and stores the local
+  `/api/uploads/…` path. Nothing stays hot-linked; the permission is recorded.
+  It copies at most 400 images per run, so a big file takes a few runs.
+- **No permission** → leave the switch off. Products import with no image and
+  the URLs are listed in `images-to-review.csv` for you to sort out later.
 
-- **You have the supplier's permission** → download those images, upload them
-  in Admin → **Media**, then set `primary_image` and `image_source =
-  supplier-permissioned` on each product.
-- **No permission** → leave the image empty, or generate your own.
-
-A product with a placeholder-free, imageless card looks unfinished — so for the
-first batch, keep it small and give each one a real image.
+Do not pass `?fetchImages=0` when importing a permissioned file, or every row
+is (correctly) refused for carrying an external image.
 
 ---
 

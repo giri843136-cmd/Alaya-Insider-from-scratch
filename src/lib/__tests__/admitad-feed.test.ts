@@ -27,6 +27,7 @@ import {
   toSiteCsv,
   toImageReviewCsv,
   SITE_COLUMNS,
+  SITE_COLUMNS_WITH_IMAGES,
   looksLikeXml,
   parseXmlFeed,
   decodeEntities,
@@ -571,5 +572,42 @@ describe('ChicMe YML feed (yml_catalog / offers)', () => {
     expect(imported.rows[0].errors).toEqual([]);
     expect(imported.rows[0].global_store_label).toBe('ChicMe');
     expect(imported.rows[0].primary_image).toBe('');
+  });
+});
+
+/**
+ * SUPPLIER IMAGES ON PERMISSION (owner, 2026-12-03).
+ *
+ * "you can use real images we have permission from this brand." The rule that a
+ * product image is a file on this site does not move — what changes is that the
+ * feed URL becomes a SOURCE the importer copies from, with the permission
+ * recorded on the same row. Without the explicit option, nothing changes: no
+ * image column is emitted at all.
+ */
+describe('supplier images, with the brand’s permission', () => {
+  const FEED = parseFeed(
+    'name;url;vendor;picture;param\n'
+    + 'Striped Tee;https://ad.admitad.com/g/1;ChicMe;https://cdn.shopify.com/x/tee.jpg;Color=white|Size=S,M\n',
+  );
+
+  test('by default no image column exists, so nothing can be hot-linked', () => {
+    const row = convertFeed(FEED, { category: 'Tops' }).rows[0];
+    expect(row).not.toHaveProperty('primary_image');
+    expect(row).not.toHaveProperty('image_source');
+    expect(SITE_COLUMNS).not.toContain('primary_image');
+  });
+
+  test('with supplierImages the row carries the source URL and the permission', () => {
+    const row = convertFeed(FEED, { category: 'Tops', supplierImages: true }).rows[0];
+    expect(row.primary_image).toBe('https://cdn.shopify.com/x/tee.jpg');
+    expect(row.image_source).toBe('supplier-permissioned');
+    expect(SITE_COLUMNS_WITH_IMAGES).toContain('primary_image');
+    expect(toSiteCsv([row], SITE_COLUMNS_WITH_IMAGES).split('\n')[0]).toContain('primary_image,image_source');
+  });
+
+  test('the supplier URL is only a source: the image sheet still lists it', () => {
+    const result = convertFeed(FEED, { category: 'Tops', supplierImages: true });
+    expect(result.imagesToReview).toHaveLength(1);
+    expect(result.imagesToReview[0].urls).toEqual(['https://cdn.shopify.com/x/tee.jpg']);
   });
 });

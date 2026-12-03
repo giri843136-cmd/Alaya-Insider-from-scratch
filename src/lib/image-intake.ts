@@ -31,6 +31,20 @@ import { ensureMediaStorage } from './media-storage';
 import { detectSafeImageMime, imageExtension } from './upload-image-validation';
 import getDb from './db';
 
+/**
+ * SUPPLIER-PERMISSIONED IMAGES (owner, 2026-12-03).
+ *
+ * "you can use real images we have permission from this brand" — so the same
+ * intake that copies the owner's Drive files now copies a supplier's own CDN
+ * images, under the same rules and the same provenance value
+ * (`supplier-permissioned`). The host list is EXACT and deliberately tiny: a
+ * feed can only make us fetch from a shop that has said yes in writing, never
+ * from anywhere else, and never from an internal address.
+ */
+const SUPPLIER_HOSTS = new Set([
+  'cdn.shopify.com',
+]);
+
 /** Every host we are willing to fetch an image from. Exact match. */
 const ALLOWED_HOSTS = new Set([
   'drive.google.com',
@@ -107,9 +121,40 @@ export function driveImageId(raw: string): string | null {
   return null;
 }
 
+/**
+ * A supplier CDN image → a stable 16-hex key derived from the URL itself.
+ *
+ * Deterministic on purpose: re-running the import finds the file already stored
+ * and reuses it instead of downloading the same photo again, exactly as a Drive
+ * file id does.
+ */
+export function supplierImageKey(raw: string): string | null {
+  const value = String(raw ?? '').trim().replace(/&amp;/g, '&');
+  if (!value) return null;
+  let url: URL;
+  try {
+    url = new URL(value.startsWith('//') ? `https:${value}` : value);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'https:') return null;
+  if (!SUPPLIER_HOSTS.has(url.hostname.toLowerCase())) return null;
+  return crypto.createHash('sha256').update(`${url.pathname}${url.search}`).digest('hex').slice(0, 16);
+}
+
+/** Drive file id, or the supplier key for an allowlisted CDN image. */
+export function imageSourceId(raw: string): string | null {
+  return driveImageId(raw) ?? supplierImageKey(raw);
+}
+
+/** True for a supplier CDN image rather than the owner's own Drive file. */
+export function isSupplierImageUrl(raw: string): boolean {
+  return supplierImageKey(raw) !== null;
+}
+
 /** Is this a URL the intake is allowed to fetch and store? */
 export function isFetchableImageUrl(raw: string): boolean {
-  return driveImageId(raw) !== null;
+  return imageSourceId(raw) !== null;
 }
 
 /** Direct-download form for a Drive file id. */
@@ -174,15 +219,23 @@ async function fetchRemoteImageOnce(
   rawUrl: string,
   deps: FetchImageDeps = {},
 ): Promise<{ ok: true; bytes: Buffer; mime: string } | { ok: false; reason: string }> {
-  const id = driveImageId(rawUrl);
-  if (!id) return { ok: false, reason: 'not a Google Drive image link' };
+  // Two permitted sources, one downloader: the owner's Drive file (fetched via
+  // Drive's direct-download form) and a supplier CDN image the brand has
+  // permitted (fetched as given). Each keeps its OWN allowlist, so a supplier
+  // link can never be bounced into Google's hosts or anywhere else.
+  const driveId = driveImageId(rawUrl);
+  const supplierKey = driveId ? null : supplierImageKey(rawUrl);
+  if (!driveId && !supplierKey) {
+    return { ok: false, reason: 'not a fetchable image link (the owner\'s Drive, or a supplier CDN host we are permitted to use)' };
+  }
+  const allowed = driveId ? ALLOWED_HOSTS : SUPPLIER_HOSTS;
 
   const fetchImpl: FetchLike = deps.fetchImpl ?? ((u, init) => fetch(u, init));
   const timeoutMs = deps.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const maxBytes = deps.maxBytes ?? DEFAULT_MAX_BYTES;
   const maxRedirects = deps.maxRedirects ?? DEFAULT_MAX_REDIRECTS;
 
-  let current = driveDownloadUrl(id);
+  let current = driveId ? driveDownloadUrl(driveId) : String(rawUrl).trim().replace(/&amp;/g, '&');
   for (let hop = 0; hop <= maxRedirects; hop++) {
     let parsed: URL;
     try {
@@ -191,7 +244,7 @@ async function fetchRemoteImageOnce(
       return { ok: false, reason: 'the link is not a valid URL' };
     }
     if (parsed.protocol !== 'https:') return { ok: false, reason: 'the link is not https' };
-    if (!ALLOWED_HOSTS.has(parsed.hostname.toLowerCase())) {
+    if (!allowed.has(parsed.hostname.toLowerCase())) {
       return { ok: false, reason: `it redirects to ${parsed.hostname}, which is not an allowed image host` };
     }
 
@@ -262,10 +315,11 @@ export function storeImageLocally(
   bytes: Buffer,
   mime: string,
   driveId: string,
-  opts: { uploadedBy?: string | null; originalName?: string } = {},
+  opts: { uploadedBy?: string | null; originalName?: string; kind?: 'drive' | 'supplier' } = {},
 ): { localPath: string; reused: boolean; registered: boolean; error?: string } {
   const dir = ensureMediaStorage().dir;
-  const filename = `drive-${driveId}${imageExtension(mime as any)}`;
+  const prefix = opts.kind === 'supplier' ? 'supplier' : 'drive';
+  const filename = `${prefix}-${driveId}${imageExtension(mime as any)}`;
   const filePath = path.join(dir, filename);
   const localPath = `/api/uploads/${filename}`;
 
@@ -414,9 +468,13 @@ export async function intakeImages(csv: string, opts: IntakeOptions = {}): Promi
   let downloads = 0;
 
   for (const sourceUrl of urls) {
-    const id = driveImageId(sourceUrl);
+    const id = imageSourceId(sourceUrl);
     if (!id) {
-      outcomes.push({ sourceUrl, status: 'failed', reason: 'not a Google Drive image link' });
+      outcomes.push({
+        sourceUrl,
+        status: 'failed',
+        reason: 'not a fetchable image link (the owner\'s Drive, or a supplier CDN host we are permitted to use)',
+      });
       continue;
     }
     const existing = alreadyStored.get(id);
@@ -444,7 +502,7 @@ export async function intakeImages(csv: string, opts: IntakeOptions = {}): Promi
         break;
       }
       const sourceUrl = pending[cursor++];
-      const id = driveImageId(sourceUrl)!;
+      const id = imageSourceId(sourceUrl)!;
       const fetched = await fetchRemoteImage(sourceUrl, {
         fetchImpl: opts.fetchImpl,
         timeoutMs: opts.timeoutMs,
@@ -456,7 +514,10 @@ export async function intakeImages(csv: string, opts: IntakeOptions = {}): Promi
         continue;
       }
       try {
-        const stored = storeImageLocally(fetched.bytes, fetched.mime, id, { uploadedBy: opts.uploadedBy });
+        const stored = storeImageLocally(fetched.bytes, fetched.mime, id, {
+          uploadedBy: opts.uploadedBy,
+          kind: isSupplierImageUrl(sourceUrl) ? 'supplier' : 'drive',
+        });
         if (!stored.registered) unregistered.push(stored.error || 'unknown error');
         outcomes.push({
           sourceUrl,
@@ -486,13 +547,13 @@ export async function intakeImages(csv: string, opts: IntakeOptions = {}): Promi
   const byId = new Map<string, string>(alreadyStored);
   for (const outcome of outcomes) {
     if (!outcome.localPath) continue;
-    const id = driveImageId(outcome.sourceUrl);
+    const id = imageSourceId(outcome.sourceUrl);
     if (id) byId.set(id, outcome.localPath);
   }
   const rewritten = byId.size
     ? csv.replace(DRIVE_LINK_RE, (raw) =>
         mapLinkRun(raw, (link) => {
-          const id = driveImageId(link);
+          const id = imageSourceId(link);
           return (id && byId.get(id)) || link;
         }),
       )
@@ -519,7 +580,7 @@ function existingDriveFiles(): Map<string, string> {
     const dir = ensureMediaStorage().dir;
     if (!fs.existsSync(dir)) return map;
     for (const name of fs.readdirSync(dir)) {
-      const m = /^drive-([\w-]+?)(\.[a-z0-9]+)$/i.exec(name);
+      const m = /^(?:drive|supplier)-([\w-]+?)(\.[a-z0-9]+)$/i.exec(name);
       if (m) map.set(m[1], `/api/uploads/${name}`);
     }
   } catch {

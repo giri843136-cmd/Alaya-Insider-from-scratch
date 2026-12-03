@@ -22,6 +22,9 @@ import {
   fetchRemoteImage,
   intakeImages,
   findDriveImageUrls,
+  supplierImageKey,
+  imageSourceId,
+  isSupplierImageUrl,
 } from '@/lib/image-intake';
 
 /** Smallest thing `detectSafeImageMime` accepts, plus padding. */
@@ -292,5 +295,109 @@ describe('intake writes into the site media library and rewrites the cell', () =
     });
     expect(report.stored).toBe(2);
     expect(report.deferred).toBe(1);
+  });
+});
+
+/**
+ * SUPPLIER-PERMISSIONED IMAGES (owner, 2026-12-03).
+ *
+ * "buddy you can use real images we have permission from this brand." ChicMe's
+ * feed carries one cdn.shopify.com URL per product. The owner's rule is
+ * unchanged — a product image is a FILE ON THIS SITE — so these URLs are copied
+ * exactly like his Drive ones: fetched once, validated, stored under
+ * `supplier-<key>`, and the cell rewritten to the local path. The permission is
+ * what is recorded, not a hot-link.
+ */
+describe('supplier CDN images (permissioned)', () => {
+  const SHOPIFY = 'https://cdn.shopify.com/s/files/1/0748/9457/3625/files/tee.jpg?v=1793845188';
+
+  it('keys a supplier image deterministically, and only on a permitted host', () => {
+    const key = supplierImageKey(SHOPIFY);
+    expect(key).toMatch(/^[0-9a-f]{16}$/);
+    expect(supplierImageKey(SHOPIFY)).toBe(key); // stable across runs
+    expect(supplierImageKey('https://cdn.shopify.com/s/files/other.jpg')).not.toBe(key);
+    // NOT permissioned, so not fetchable: the allowlist is the permission.
+    expect(supplierImageKey('https://images.example.com/tee.jpg')).toBeNull();
+    expect(supplierImageKey('https://www.chicme.com/tee.jpg')).toBeNull();
+    expect(supplierImageKey('http://cdn.shopify.com/s/files/tee.jpg')).toBeNull(); // https only
+    expect(supplierImageKey('not a url')).toBeNull();
+  });
+
+  it('a Drive id still wins, so the two sources never collide', () => {
+    expect(isSupplierImageUrl(SHOPIFY)).toBe(true);
+    expect(isSupplierImageUrl(`https://drive.google.com/uc?export=view&id=${ID}`)).toBe(false);
+    expect(isFetchableImageUrl(SHOPIFY)).toBe(true);
+    expect(imageSourceId(SHOPIFY)).toBe(supplierImageKey(SHOPIFY));
+    expect(findDriveImageUrls(`a,b\n1,${SHOPIFY}\n`)).toEqual([SHOPIFY]);
+    expect(findDriveImageUrls('a,b\n1,https://images.example.com/x.jpg\n')).toEqual([]);
+  });
+});
+
+describe('intake stores a permissioned supplier image on this site', () => {
+  let tmp: string;
+  let mediaDir: string;
+  let dbPath: string;
+  const SHOPIFY = 'https://cdn.shopify.com/s/files/1/0748/9457/3625/files/tee.jpg?v=1793845188';
+  const KEY = supplierImageKey(SHOPIFY) as string;
+
+  beforeEach(() => {
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'intake-supplier-'));
+    mediaDir = path.join(tmp, 'media');
+    dbPath = path.join(tmp, 'intake.db');
+    process.env.ALAYA_MEDIA_DIR = mediaDir;
+    process.env.DATABASE_PATH = dbPath;
+    process.env.NODE_ENV = 'test';
+    const db = new Database(dbPath);
+    db.exec(`CREATE TABLE media (id TEXT PRIMARY KEY, filename TEXT NOT NULL, original_name TEXT NOT NULL,
+      mime_type TEXT NOT NULL, file_size INTEGER DEFAULT 0, url TEXT NOT NULL, uploaded_by TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')))`);
+    db.close();
+    jest.resetModules();
+  });
+
+  afterEach(() => {
+    fs.rmSync(tmp, { recursive: true, force: true });
+    delete process.env.ALAYA_MEDIA_DIR;
+    delete process.env.DATABASE_PATH;
+  });
+
+  const row = (image: string) =>
+    `name,slug,brand,primary_image,image_source\nTee,tee,ChicMe,${image},supplier-permissioned\n`;
+
+  it('fetches once, stores supplier-<key>, and rewrites the cell to a local path', async () => {
+    const { intakeImages: intake } = require('@/lib/image-intake');
+    const report = await intake(row(SHOPIFY), { fetchImpl: async () => res(JPEG) });
+
+    expect(report.found).toBe(1);
+    expect(report.stored).toBe(1);
+    expect(report.failed).toBe(0);
+    expect(report.csv).toContain(`/api/uploads/supplier-${KEY}.jpg`);
+    expect(report.csv).not.toContain('cdn.shopify.com');
+    // provenance stays on the row
+    expect(report.csv).toContain('supplier-permissioned');
+
+    expect(fs.existsSync(path.join(mediaDir, `supplier-${KEY}.jpg`))).toBe(true);
+    const db = new Database(dbPath);
+    const media = db.prepare('SELECT url FROM media WHERE filename = ?').get(`supplier-${KEY}.jpg`) as any;
+    db.close();
+    expect(media.url).toBe(`/api/uploads/supplier-${KEY}.jpg`);
+  });
+
+  it('a second run reuses the stored file, so 1,539 rows finish over several runs', async () => {
+    const { intakeImages: intake } = require('@/lib/image-intake');
+    await intake(row(SHOPIFY), { fetchImpl: async () => res(JPEG) });
+    const again = await intake(row(SHOPIFY), { fetchImpl: async () => res(JPEG) });
+    expect(again.reused).toBe(1);
+    expect(again.stored).toBe(0);
+    expect(fs.readdirSync(mediaDir).filter((f) => f === `supplier-${KEY}.jpg`)).toHaveLength(1);
+    expect(again.csv).toContain(`/api/uploads/supplier-${KEY}.jpg`);
+  });
+
+  it('an unpermitted host is left alone: the row keeps its named refusal', async () => {
+    const { intakeImages: intake } = require('@/lib/image-intake');
+    const other = 'https://images.example.com/tee.jpg';
+    const report = await intake(row(other), { fetchImpl: async () => res(JPEG) });
+    expect(report.found).toBe(0);
+    expect(report.csv).toContain(other);
   });
 });

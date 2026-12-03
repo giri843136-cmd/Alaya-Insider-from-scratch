@@ -25,6 +25,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 // correctness, and `npm run import:admitad` silences exactly that code.
 const {
   parseFeed, convertFeed, describeMapping, toSiteCsv, toImageReviewCsv,
+  SITE_COLUMNS, SITE_COLUMNS_WITH_IMAGES,
 } = await import('../src/lib/admitad-feed.ts');
 
 const argv = process.argv.slice(2);
@@ -73,6 +74,11 @@ Usage: npm run import:admitad -- <feed.csv|feed.xml> [options]
   --store-label "AliExpress"        what the buy button calls the shop
   --cta-label "Shop on AliExpress"
   --network "Admitad"
+  --supplier-images                 the supplier has PERMITTED use of its
+                                    listing images: emit primary_image +
+                                    image_source=supplier-permissioned, and the
+                                    site's import copies each file into its own
+                                    media library (allowlisted hosts only)
   --allow-no-link                   keep rows with no affiliate link
   --delimiter ";"                   override delimiter sniffing
 `);
@@ -133,9 +139,11 @@ const result = convertFeed(feed, {
   limit: flags.get('limit') && flags.get('limit') !== true ? Number(flags.get('limit')) : undefined,
   allowNoLink: flags.get('allow-no-link') === true,
   deeplinkTemplate,
+  supplierImages: flags.get('supplier-images') === true,
 });
 
-writeFileSync(outPath, toSiteCsv(result.rows), 'utf8');
+const columns = flags.get('supplier-images') === true ? SITE_COLUMNS_WITH_IMAGES : SITE_COLUMNS;
+writeFileSync(outPath, toSiteCsv(result.rows, columns), 'utf8');
 if (imagesPath) writeFileSync(imagesPath, toImageReviewCsv(result.imagesToReview), 'utf8');
 
 const line = (label, value) => console.log(`  ${label.padEnd(22)} ${value}`);
@@ -206,7 +214,16 @@ if (result.brands.length > 0) {
   if (result.brands.length > 12) console.log(`    …and ${result.brands.length - 12} more`);
 }
 
-if (result.imagesToReview.length > 0) {
+if (flags.get('supplier-images') === true && result.imagesToReview.length > 0) {
+  console.log(`
+  IMAGES INCLUDED, on the brand's permission: ${result.imagesToReview.length} rows carry
+  primary_image = the supplier URL and image_source=supplier-permissioned.
+  The site's import downloads each file ONCE into its own media library and
+  stores the local path, so nothing stays hot-linked. It does at most 400 images
+  per run and reuses what is already stored, so this file takes a few runs to
+  finish; do not pass ?fetchImages=0.
+`);
+} else if (result.imagesToReview.length > 0) {
   console.log(`
   Next, and not optional: ${result.imagesToReview.length} products came with supplier image URLs.
   A listing image is Program Content and must not be stored, so none of them was
