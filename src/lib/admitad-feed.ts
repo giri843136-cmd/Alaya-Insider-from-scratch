@@ -54,6 +54,15 @@ export type ConvertOptions = {
   limit?: number;
   /** Keep rows whose `url` is missing. Off by default: no link, no product. */
   allowNoLink?: boolean;
+  /**
+   * The publisher's deeplink base, e.g.
+   *   https://rzekl.com/g/1e8d11449455b15ccae616525dc3e8/
+   * Many feeds carry the store page in `url` and expect the publisher to wrap
+   * it. With a template, every raw store URL becomes a link that pays:
+   *   {url}  substituted if the template has a placeholder, otherwise
+   *   ?ulp=<encoded url> (or &ulp= when the base already has a query).
+   */
+  deeplinkTemplate?: string;
 };
 
 export type SiteImportRow = Record<string, string>;
@@ -279,6 +288,19 @@ export function isDeeplink(url: string): boolean {
   return true;
 }
 
+/** Make a feed URL payable. Already-deeplink URLs are returned untouched. */
+export function buildDeeplink(rawUrl: string, template?: string): string {
+  const url = String(rawUrl || '').trim();
+  if (!url) return '';
+  if (isDeeplink(url)) return url;
+  const base = String(template || '').trim();
+  if (!/^https?:\/\//i.test(base)) return url;
+  const encoded = encodeURIComponent(url);
+  if (/\{(url|URL|target)\}/.test(base)) return base.replace(/\{(url|URL|target)\}/g, encoded);
+  const joiner = base.includes('?') ? '&' : '?';
+  return `${base}${joiner}ulp=${encoded}`;
+}
+
 /* ------------------------------------------------------------------ *
  * Conversion
  * ------------------------------------------------------------------ */
@@ -321,7 +343,7 @@ export function convertFeed(feed: Feed, options: ConvertOptions): ConvertResult 
     const brand = pick(row, 'brand');
     if (brand) brands.add(brand);
 
-    const url = pick(row, 'url');
+    const url = buildDeeplink(pick(row, 'url'), options.deeplinkTemplate);
     if (!url) {
       if (!options.allowNoLink) {
         skipped.push({ line, name, reason: 'no affiliate link' });

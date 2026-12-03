@@ -60,6 +60,9 @@ Usage: npm run import:admitad -- <feed.csv> [options]
   --out alaya-import.csv            default: alaya-import.csv
   --images images-to-review.csv     where the image URLs are listed
   --limit 200                       stop after N rows (a feed is 10k+)
+  --deeplink-template <url>         your deeplink base, e.g.
+                                    https://rzekl.com/g/1e8d11449455b15ccae616525dc3e8/
+                                    raw store URLs are wrapped into it
   --tracking-id <id>                Admitad tracking id, if you use one
   --store-label "AliExpress"        what the buy button calls the shop
   --cta-label "Shop on AliExpress"
@@ -74,6 +77,15 @@ const category = flags.get('category');
 if (!category || category === true) {
   console.error('Missing --category. Every imported product needs an existing category (the importer never creates one).');
   process.exit(2);
+}
+
+let deeplinkTemplate = '';
+if (flags.get('deeplink-template') && flags.get('deeplink-template') !== true) {
+  deeplinkTemplate = String(flags.get('deeplink-template')).trim();
+  if (!/^https?:\/\//i.test(deeplinkTemplate)) {
+    console.error('--deeplink-template must be an absolute http(s) URL — copy the "affiliate link" from Admitad.');
+    process.exit(2);
+  }
 }
 
 const outPath = flags.get('out') && flags.get('out') !== true ? String(flags.get('out')) : 'alaya-import.csv';
@@ -110,6 +122,7 @@ const result = convertFeed(feed, {
   trackingId: flags.get('tracking-id') && flags.get('tracking-id') !== true ? String(flags.get('tracking-id')) : '',
   limit: flags.get('limit') && flags.get('limit') !== true ? Number(flags.get('limit')) : undefined,
   allowNoLink: flags.get('allow-no-link') === true,
+  deeplinkTemplate,
 });
 
 writeFileSync(outPath, toSiteCsv(result.rows), 'utf8');
@@ -128,6 +141,7 @@ line('rows written', result.stats.written);
 line('rows skipped', result.stats.skipped);
 line('images to review', result.imagesToReview.length);
 line('links that earn nothing', result.linkWarnings.length);
+if (deeplinkTemplate) line('deeplink base', deeplinkTemplate);
 console.log(`\n  wrote ${outPath}${imagesPath ? ` and ${imagesPath}` : ''}`);
 
 if (result.linkWarnings.length > 0) {

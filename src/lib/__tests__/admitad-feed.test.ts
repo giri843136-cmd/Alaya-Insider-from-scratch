@@ -23,6 +23,7 @@ import {
   clampName,
   isDeeplink,
   slugifyName,
+  buildDeeplink,
   toSiteCsv,
   toImageReviewCsv,
   SITE_COLUMNS,
@@ -104,6 +105,52 @@ describe('shaping a cell', () => {
   test('slugs are url-safe and never start or end with a dash', () => {
     expect(slugifyName("4471 Women's Summer Dress, Floral")).toBe('4471-women-s-summer-dress-floral');
     expect(slugifyName('  — Café  Crema —  ')).toBe('cafe-crema');
+  });
+});
+
+describe('making a feed link pay (the owner’s deeplink base)', () => {
+  const BASE = 'https://rzekl.com/g/1e8d11449455b15ccae616525dc3e8/';
+  const RAW = 'https://www.aliexpress.com/item/1005006.html';
+
+  test('a raw store page is wrapped into the deeplink base', () => {
+    const out = buildDeeplink(RAW, BASE);
+    expect(out).toBe(`${BASE}?ulp=${encodeURIComponent(RAW)}`);
+    expect(out).toContain('%3A%2F%2F');
+  });
+
+  test('a placeholder template is substituted instead of appended', () => {
+    const out = buildDeeplink(RAW, 'https://rzekl.com/g/abc/?subid=site&ulp={url}');
+    expect(out).toBe(`https://rzekl.com/g/abc/?subid=site&ulp=${encodeURIComponent(RAW)}`);
+  });
+
+  test('a base that already has a query gets an ampersand, not a second question mark', () => {
+    expect(buildDeeplink(RAW, 'https://rzekl.com/g/abc/?sub=1')).toContain('&ulp=');
+  });
+
+  test('a link that is already a network deeplink is left exactly as it is', () => {
+    const already = 'https://ad.admitad.com/g/abc123/?ulp=x';
+    expect(buildDeeplink(already, BASE)).toBe(already);
+  });
+
+  test('a template that is not an absolute http(s) URL is ignored, never guessed', () => {
+    expect(buildDeeplink(RAW, 'rzekl.com/g/abc')).toBe(RAW);
+    expect(buildDeeplink(RAW, '')).toBe(RAW);
+    expect(buildDeeplink('', BASE)).toBe('');
+  });
+
+  test('converting with the template leaves NO link that earns nothing', () => {
+    const result = convertFeed(parseFeed(FEED), {
+      category: 'Storage & Organisation',
+      deeplinkTemplate: BASE,
+    });
+    expect(result.linkWarnings).toHaveLength(0);
+    // Every destination is now a paying link — the one that was already a
+    // network deeplink is untouched, the raw store page is wrapped.
+    for (const row of result.rows) {
+      expect(isDeeplink(row.global_affiliate_url)).toBe(true);
+    }
+    const wrapped = result.rows.find((r) => r.name === 'Floral Summer Dress');
+    expect(wrapped?.global_affiliate_url.startsWith(BASE)).toBe(true);
   });
 });
 

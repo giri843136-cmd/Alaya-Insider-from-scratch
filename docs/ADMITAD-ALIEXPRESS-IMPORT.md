@@ -109,6 +109,35 @@ reports, before you import:
   have to exist first (or the column must be blanked);
 - **images to review** — every supplier image URL, in a side sheet.
 
+### Your deeplink base (owner, 2026-12-02)
+
+Admitad hands you one affiliate link per ad space:
+
+```
+https://rzekl.com/g/1e8d11449455b15ccae616525dc3e8/
+```
+
+On its own that opens the campaign landing page. To point it at a **specific
+product** you append `?ulp=` with the product URL percent-encoded — which is
+exactly what `--deeplink-template` does to every row whose `url` is still a raw
+store page:
+
+```
+npm run import:admitad -- feed.csv --category "Storage" \
+  --deeplink-template "https://rzekl.com/g/1e8d11449455b15ccae616525dc3e8/"
+```
+
+- a row already carrying a network deeplink is left **exactly** as it is;
+- a raw `aliexpress.com/item/...` page becomes
+  `https://rzekl.com/g/1e8d…/?ulp=https%3A%2F%2Fwww.aliexpress.com%2Fitem%2F…`;
+- `{url}` / `{URL}` / `{target}` in the template is substituted instead of
+  appended, for a template that already has a query string;
+- a template that is not absolute `http(s)` is ignored, never guessed.
+
+After a run with a template, "links that earn nothing" should be **0**.
+
+### Other options
+
 Options: `--map categories.json` (`{"12001": "Dept>Category>Sub"}`) to place
 rows by the feed's own category id, `--subcategory`, `--tracking-id`,
 `--store-label`, `--cta-label`, `--network`, `--allow-no-link`, `--delimiter`.
