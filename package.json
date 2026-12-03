@@ -16,7 +16,8 @@
     "pg:migration": "node scripts/build-supabase-migration.mjs",
     "pg:push": "node scripts/push-to-postgres.mjs",
     "audit:logical": "node scripts/logical-audit.mjs",
-    "import:admitad": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/admitad-to-alaya-csv.mjs"
+    "import:admitad": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/admitad-to-alaya-csv.mjs",
+    "import:enrich": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/enrich-product-copy.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.4",
