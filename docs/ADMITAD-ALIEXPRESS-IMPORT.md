@@ -158,9 +158,58 @@ What it deliberately cannot do:
 - **sync on a schedule.** An unattended feed would publish supplier copy
   without the writing above.
 
+## Second campaign: ChicMe WW (XML, 2026-12-03)
+
+The owner's ChicMe WW export link is the same Admitad builder with a different
+format flag:
+
+```
+https://export.admitad.com/…/export_adv_products/?user=PID…&code=…&format=xml&feed_id=25178
+```
+
+Two things had to change, and both are pinned by tests.
+
+**1. The converter reads XML.** `parseFeed` sniffs the file: if it opens with
+`<products>`/`<items>`/`<offers>` it is parsed as Admitad marketplace XML,
+otherwise as a delimited table. There is no new flag and no second script. The
+XML reader is dependency-free, decodes CDATA and entities, flattens
+`<categories><category><name>` into the `category` alias, turns repeated
+`<picture>` tags into one pipe-separated list, and turns
+`<param name="Color">Red</param>` into the `specifications` pairs the site
+expects. Everything downstream — links, images, brands, placement, drafts — is
+the same code path as CSV, so the two formats cannot drift.
+
+**2. "Is this a deeplink?" became a positive test.** It used to be "anything
+that is not `aliexpress.com`", which quietly left `https://www.chicme.com/…`
+pages unwrapped and unflagged — products that earn nothing, reported as fine.
+Now a link pays if its host is a recognised affiliate redirect (`admitad.com`,
+`rzekl.com`, `ali.pub`, `epn.bz`, `awin1.com`, `prf.hn`, …) and a known
+merchant host (`aliexpress.com`, `chicme.com`, `amazon.com`, `amazon.in`)
+never does. An unknown host is not assumed to pay: it is wrapped when a
+template is supplied, and named in the report when it is not.
+
+ChicMe is a different campaign on a different shop, so it needs its own line:
+
+```
+npm run import:admitad -- chicme-feed.xml \
+  --department "Fashion" --category "<an existing Fashion category>" \
+  --store-label "ChicMe" --cta-label "Shop on ChicMe" \
+  --deeplink-template "<the affiliate link from the ChicMe ad space>" \
+  --out alaya-chicme.csv --images chicme-images-to-review.csv --limit 200
+```
+
+> **Check one link before importing 200.** The `rzekl.com/g/…` link in this
+> file belongs to the AliExpress ad space; a deeplink base is per ad space, so
+> reusing it can send a ChicMe click to the wrong shop. Copy the affiliate link
+> from the ChicMe ad space, or confirm by clicking one output link once. If the
+> ChicMe feed already puts deeplinks in `<url>`, the report reads
+> `links that earn nothing 0` with no template at all and nothing needs
+> wrapping.
+
 ## Still open
 
 - Scheduled sync, if the owner ever wants it — with the same refusal rules.
+- A deeplink base per campaign, not per account (see ChicMe above).
 - The feed's own schema: the converter's aliases cover the common Admitad
   field names. If the real export uses something else, the run report prints
   `— (not in feed)` next to the field it could not find, and adding an alias is

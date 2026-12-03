@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 /**
- * Admitad / AliExpress WW feed → the site's product-import CSV.
+ * Admitad feed (CSV or XML) → the site's product-import CSV.
  *
- *   node scripts/admitad-to-alaya-csv.mjs feed.csv \
+ *   node scripts/admitad-to-alaya-csv.mjs feed.xml \
+ *     --department "Fashion" --category "Dresses" \
+ *     --deeplink-template "https://rzekl.com/g/gf807z8tar55b15ccae6312b8f391a/" \
  *     --department "Home & Kitchen" --category "Storage & Organisation" \
  *     --out alaya-import.csv --images images-to-review.csv --limit 200
  *
@@ -48,10 +50,13 @@ for (let i = 0; i < argv.length; i += 1) {
 const input = flags.get('in') || positional[0];
 if (!input || input === true) {
   console.error(`
-Usage: npm run import:admitad -- <feed.csv> [options]
+Usage: npm run import:admitad -- <feed.csv|feed.xml> [options]
 
        (or: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \
-              scripts/admitad-to-alaya-csv.mjs <feed.csv> [options])
+              scripts/admitad-to-alaya-csv.mjs <feed.csv|feed.xml> [options])
+
+  Both formats are read: Admitad's export link ends "&format=xml" or
+  "&format=csv", and the file decides — no flag needed.
 
   --department "Home & Kitchen"     existing level-1 department
   --category "Storage"              existing level-2 category (required)
@@ -61,8 +66,9 @@ Usage: npm run import:admitad -- <feed.csv> [options]
   --images images-to-review.csv     where the image URLs are listed
   --limit 200                       stop after N rows (a feed is 10k+)
   --deeplink-template <url>         your deeplink base, e.g.
-                                    https://rzekl.com/g/1e8d11449455b15ccae616525dc3e8/
-                                    raw store URLs are wrapped into it
+                                    https://rzekl.com/g/gf807z8tar55b15ccae6312b8f391a/
+                                    raw store URLs (aliexpress/chicme pages) are
+                                    wrapped into it, so every row can pay
   --tracking-id <id>                Admitad tracking id, if you use one
   --store-label "AliExpress"        what the buy button calls the shop
   --cta-label "Shop on AliExpress"
@@ -130,7 +136,7 @@ if (imagesPath) writeFileSync(imagesPath, toImageReviewCsv(result.imagesToReview
 
 const line = (label, value) => console.log(`  ${label.padEnd(22)} ${value}`);
 console.log('\nAdmitad → Alaya import\n');
-console.log(`  feed delimiter          ${feed.delimiter === '\t' ? 'tab' : feed.delimiter}`);
+console.log(`  feed format             ${feed.delimiter === '\t' ? 'tab-separated' : feed.delimiter === 'xml' ? 'xml' : `${feed.delimiter === ';' ? 'semicolon' : 'comma'}-separated`}`);
 console.log('  columns used');
 for (const [field, column] of Object.entries(mapping)) {
   line(field, column || '— (not in feed)');
@@ -145,7 +151,8 @@ if (deeplinkTemplate) line('deeplink base', deeplinkTemplate);
 console.log(`\n  wrote ${outPath}${imagesPath ? ` and ${imagesPath}` : ''}`);
 
 if (result.linkWarnings.length > 0) {
-  console.log('\n  These rows carry a store page, not a deeplink — they would earn nothing:');
+  console.log('\n  These rows carry a link that is not a recognised affiliate redirect —');
+  console.log('  as written they would earn nothing:');
   for (const w of result.linkWarnings.slice(0, 5)) console.log(`    line ${w.line}: ${w.name} → ${w.url}`);
   if (result.linkWarnings.length > 5) console.log(`    …and ${result.linkWarnings.length - 5} more`);
 }
