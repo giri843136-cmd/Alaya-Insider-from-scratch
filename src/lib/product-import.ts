@@ -55,8 +55,10 @@ export const IMPORT_COLUMNS = [
   'test_period', 'reviewer_name', 'reviewer_date', 'test_method', 'verdict',
   // Destination configuration
   'global_active', 'global_affiliate_url', 'global_affiliate_network', 'global_tracking_id', 'global_cta_label',
+  'global_store_label',
   'us_affiliate_url',
   'india_active', 'india_affiliate_url', 'india_affiliate_network', 'india_tracking_id', 'india_cta_label',
+  'india_store_label',
   // SEO
   'seo_title', 'seo_description', 'canonical_url', 'focus_keyword',
   // Images and provenance
@@ -135,12 +137,14 @@ const SAMPLE_VALUES: Record<(typeof IMPORT_COLUMNS)[number], string> = {
   global_affiliate_network: 'Example Network',
   global_tracking_id: 'sample-global-tracking-id',
   global_cta_label: 'Shop Globally',
+  global_store_label: '',
   us_affiliate_url: 'https://www.amazon.com/dp/B0SAMPLE02?tag=sample-20',
   india_active: 'yes',
   india_affiliate_url: 'https://www.amazon.in/dp/B0SAMPLE01?tag=sample-21',
   india_affiliate_network: 'Amazon Associates',
   india_tracking_id: 'sample-india-tracking-id',
   india_cta_label: 'Shop in India',
+  india_store_label: '',
   seo_title: 'Sample SEO title — never import this',
   seo_description: 'Sample SEO description — never import this',
   canonical_url: 'https://alayainsider.com/product/sample-product-delete-me',
@@ -217,12 +221,21 @@ export interface ImportRow {
   global_affiliate_network: string;
   global_tracking_id: string;
   global_cta_label: string;
+  /**
+   * The shop the buy button names (schema: global_store_label). NOT cosmetic:
+   * an affiliate network's deeplink host (ad.admitad.com, go.redirectingat.com)
+   * is the shape of the link, not the shop, so without this an AliExpress
+   * product would read "Shop at ad.admitad.com". Empty ⇒ the storefront label
+   * rule in src/lib/store-labels.ts decides (owner, 2026-11-30).
+   */
+  global_store_label: string;
   us_affiliate_url: string;
   india_active: boolean;
   india_affiliate_url: string;
   india_affiliate_network: string;
   india_tracking_id: string;
   india_cta_label: string;
+  india_store_label: string;
   affiliate_url: string;
   marketplace: string;
   affiliate_network: string;
@@ -437,6 +450,7 @@ export const DROPPABLE_FIELDS = new Set([
   'global_affiliate_network', 'india_affiliate_network', 'affiliate_network',
   'global_tracking_id', 'india_tracking_id', 'tracking_id',
   'global_cta_label', 'india_cta_label', 'cta_text', 'marketplace',
+  'global_store_label', 'india_store_label',
   'test_period', 'reviewer_name', 'reviewer_date', 'test_method', 'verdict',
 ]);
 
@@ -453,6 +467,7 @@ export const FIELD_LENGTH_CAPS: Record<string, number> = {
   global_affiliate_network: 120, india_affiliate_network: 120, affiliate_network: 120,
   global_tracking_id: 200, india_tracking_id: 200, tracking_id: 200,
   global_cta_label: 100, india_cta_label: 100, cta_text: 100, marketplace: 100,
+  global_store_label: 80, india_store_label: 80,
   test_period: 200, reviewer_name: 160, reviewer_date: 40, test_method: 1000, verdict: 1000,
 };
 const ROW_TOTAL_CAP = 20000; // bytes across all cells of one row
@@ -1014,12 +1029,14 @@ export function parseImportCsv(text: string, options: ParseOptions = {}): Import
       global_affiliate_network: safeCol(cells, 'global_affiliate_network'),
       global_tracking_id: safeCol(cells, 'global_tracking_id'),
       global_cta_label: safeCol(cells, 'global_cta_label'),
+      global_store_label: safeCol(cells, 'global_store_label'),
       us_affiliate_url: usAffiliateKept,
       india_active: indiaActive,
       india_affiliate_url: indiaAffiliateUrl,
       india_affiliate_network: safeCol(cells, 'india_affiliate_network'),
       india_tracking_id: safeCol(cells, 'india_tracking_id'),
       india_cta_label: safeCol(cells, 'india_cta_label'),
+      india_store_label: safeCol(cells, 'india_store_label'),
       affiliate_url: affiliateUrlCell(safeCol(cells, 'affiliate_url'), 'affiliate_url', errors),
       marketplace: safeCol(cells, 'marketplace'),
       affiliate_network: safeCol(cells, 'affiliate_network'),
