@@ -27,6 +27,9 @@ import {
   toSiteCsv,
   toImageReviewCsv,
   SITE_COLUMNS,
+  looksLikeXml,
+  parseXmlFeed,
+  decodeEntities,
 } from '@/lib/admitad-feed';
 
 const FEED = `name;vendor;categoryId;price;currencyId;picture;url;description;param;rating;reviews
@@ -282,5 +285,140 @@ describe('writing the file', () => {
     expect(imported.rows[0].global_store_label).toBe('AliExpress');
     expect(imported.rows[0].status).toBe('draft');
     expect(imported.rows[0].primary_image).toBe('');
+  });
+});
+
+/**
+ * XML FEEDS (owner, 2026-12-03).
+ *
+ * The owner's ChicMe WW export link ends `&format=xml&feed_id=25178`, so the
+ * converter has to read Admitad's marketplace XML as well as CSV. These guards
+ * pin that the XML path lands in exactly the same Record<string,string> the CSV
+ * path produces — same aliases, same link rule, same image rule — because two
+ * parsers that drift would mean two sets of promises.
+ */
+describe('Admitad XML feeds', () => {
+  const CHICME_XML = `<?xml version="1.0" encoding="UTF-8"?>
+<products>
+  <product>
+    <id>900123</id>
+    <name>ChicMe <![CDATA[Floral Wrap Midi Dress & Belt]]></name>
+    <vendor>ChicMe</vendor>
+    <description><![CDATA[<p>Soft floral wrap dress.</p><ul><li>V-neck</li></ul>]]></description>
+    <price>24.99</price>
+    <oldprice>39.99</oldprice>
+    <currencyId>USD</currencyId>
+    <url>https://www.chicme.com/product/900123</url>
+    <picture>https://cdn.chicme.com/900123-1.jpg</picture>
+    <picture>https://cdn.chicme.com/900123-2.jpg</picture>
+    <categories>
+      <category><name>Women > Dresses</name></category>
+    </categories>
+    <param name="Color">Floral</param>
+    <param name="Size">M, L, XL</param>
+  </product>
+  <product>
+    <id>900124</id>
+    <name>Ribbed Knit Bodycon Dress</name>
+    <vendor>ChicMe</vendor>
+    <price>19.5</price>
+    <currencyId>USD</currencyId>
+    <url>https://www.chicme.com/product/900124</url>
+  </product>
+</products>`;
+
+  test('an XML feed is detected, a CSV is not', () => {
+    expect(looksLikeXml(CHICME_XML)).toBe(true);
+    expect(looksLikeXml('name,url\nDress,https://x')).toBe(false);
+    expect(looksLikeXml('')).toBe(false);
+  });
+
+  test('parseFeed routes XML to the XML reader without a delimiter hint', () => {
+    const feed = parseFeed(CHICME_XML);
+    expect(feed.delimiter).toBe('xml');
+    expect(feed.rows).toHaveLength(2);
+    expect(feed.header).toContain('name');
+    expect(feed.header).toContain('url');
+  });
+
+  test('CDATA, entities and nested tags are decoded, not leaked', () => {
+    expect(decodeEntities('A &amp; B &lt;c&gt; &#8217; &#x27;s')).toBe("A & B <c> ’ 's");
+    const feed = parseFeed(CHICME_XML);
+    const row = feed.rows[0];
+    expect(row.name).toBe('ChicMe Floral Wrap Midi Dress & Belt');
+    // The raw value keeps the supplier's HTML, exactly as the CSV path does;
+    // stripping it is convertFeed's job (stripHtml → short_description).
+    expect(row.description).toContain('Soft floral wrap dress.');
+    expect(row.description).toContain('V-neck');
+    const converted = convertFeed(feed, { category: 'Dresses', limit: 1 });
+    expect(converted.rows[0].short_description).not.toContain('<');
+  });
+
+  test('repeated <picture> tags become one pipe-separated list', () => {
+    const feed = parseFeed(CHICME_XML);
+    expect(feed.rows[0].picture).toBe(
+      'https://cdn.chicme.com/900123-1.jpg|https://cdn.chicme.com/900123-2.jpg',
+    );
+  });
+
+  test('nested <categories><category> feeds the site’s `category` alias', () => {
+    const feed = parseFeed(CHICME_XML);
+    expect(feed.rows[0].category).toBe('Women > Dresses');
+    const mapping = describeMapping(feed.header);
+    expect(mapping.category).toBe('category');
+  });
+
+  test('<param name> becomes the specification pairs the site expects', () => {
+    const feed = parseFeed(CHICME_XML);
+    expect(feed.rows[0].param).toBe('Color: Floral | Size: M, L, XL');
+    expect(parseSpecPairs(feed.rows[0].param)).toBe('Color: Floral|Size: M, L, XL');
+  });
+
+  test('the XML path obeys the same link, image and draft rules', () => {
+    const feed = parseFeed(CHICME_XML);
+    const result = convertFeed(feed, {
+      department: 'Fashion',
+      category: 'Dresses',
+      storeLabel: 'ChicMe',
+      ctaLabel: 'Shop on ChicMe',
+      deeplinkTemplate: 'https://rzekl.com/g/gf807z8tar55b15ccae6312b8f391a/',
+      limit: 10,
+    });
+
+    expect(result.rows).toHaveLength(2);
+    expect(result.skipped).toHaveLength(0);
+    expect(result.linkWarnings).toHaveLength(0);
+    for (const row of result.rows) {
+      expect(isDeeplink(row.global_affiliate_url)).toBe(true);
+      expect(row.global_affiliate_url.startsWith('https://rzekl.com/g/gf807z8tar')).toBe(true);
+      expect(row.global_affiliate_url).toContain('ulp=');
+      expect(row.global_store_label).toBe('ChicMe');
+      expect(row.global_cta_label).toBe('Shop on ChicMe');
+      expect(row.status).toBe('draft');
+      expect(row).not.toHaveProperty('primary_image');
+    }
+    expect(result.brands).toEqual(['ChicMe']);
+    expect(result.imagesToReview[0].urls).toHaveLength(2);
+  });
+
+  test('the XML path’s output is accepted by the site’s own importer', () => {
+    const result = convertFeed(parseFeed(CHICME_XML), {
+      department: 'Fashion',
+      category: 'Dresses',
+      storeLabel: 'ChicMe',
+      deeplinkTemplate: 'https://rzekl.com/g/gf807z8tar55b15ccae6312b8f391a/',
+    });
+    const imported = parseImportCsv(toSiteCsv(result.rows));
+    expect(imported.rows).toHaveLength(2);
+    for (const row of imported.rows) expect(row.errors).toEqual([]);
+    expect(imported.rows[0].primary_image).toBe('');
+    expect(imported.rows[0].global_store_label).toBe('ChicMe');
+  });
+
+  test('malformed or empty XML yields no rows instead of throwing', () => {
+    expect(() => parseFeed('<products>')).not.toThrow();
+    expect(parseFeed('<products>').rows).toHaveLength(0);
+    expect(parseFeed('<products><product><name>Half a row').rows).toHaveLength(0);
+    expect(parseFeed('<products></products>').rows).toHaveLength(0);
   });
 });

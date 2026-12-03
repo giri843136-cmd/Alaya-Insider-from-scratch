@@ -185,8 +185,227 @@ export function splitRecords(text: string, delimiter: string): string[][] {
   return records.filter((r) => r.some((c) => c.trim() !== ''));
 }
 
+/* ------------------------------------------------------------------ *
+ * XML feeds
+ *
+ * Admitad's feed builder can export the same catalogue as CSV or as XML
+ * (`…&format=xml&feed_id=…`). The XML shape is the usual marketplace one:
+ *
+ *   <products><product>
+ *     <id/><name/><vendor/><description/>
+ *     <price/><oldprice/><currencyId/>
+ *     <url/><picture/>
+ *     <categories><category><name>Women > Dresses</name></category></categories>
+ *     <param name="Color">Red</param>
+ *   </product></products>
+ *
+ * A publisher copying the export link gets whichever format the feed was
+ * built with, so the converter reads both. This parser is deliberately
+ * dependency-free and tolerant: unknown tags are ignored, CDATA and entities
+ * are decoded, and nesting is flattened into the same Record<string,string>
+ * that the CSV path produces, so every rule below (links, images, brands,
+ * placement) is written once.
+ * ------------------------------------------------------------------ */
+
+/** True when the text is an XML product feed rather than a delimited table. */
+export function looksLikeXml(text: string): boolean {
+  const head = String(text || '').replace(/^\uFEFF/, '').trimStart().slice(0, 4096);
+  if (!head.startsWith('<')) return false;
+  return /<(products?|items?|offers?|catalog|yml_catalog)[\s>/]/i.test(head);
+}
+
+const XML_ENTITIES: Record<string, string> = {
+  lt: '<', gt: '>', amp: '&', quot: '"', apos: "'", nbsp: ' ',
+};
+
+/** CDATA, numeric character references and the five named entities. */
+export function decodeEntities(value: string): string {
+  return String(value ?? '')
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/&#x([0-9a-fA-F]+);/g, (m, hex) => {
+      const code = Number.parseInt(hex, 16);
+      return Number.isFinite(code) && code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : m;
+    })
+    .replace(/&#(\d+);/g, (m, dec) => {
+      const code = Number(dec);
+      return Number.isFinite(code) && code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : m;
+    })
+    .replace(/&([a-zA-Z]+);/g, (m, name) => XML_ENTITIES[name.toLowerCase()] ?? m);
+}
+
+type XmlNode = { tag: string; attrs: Record<string, string>; inner: string };
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function parseAttrs(raw: string): Record<string, string> {
+  const attrs: Record<string, string> = {};
+  const re = /([A-Za-z_:][\w:.\-]*)\s*=\s*("([^"]*)"|'([^']*)')/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(raw))) attrs[m[1].toLowerCase()] = decodeEntities(m[3] ?? m[4] ?? '');
+  return attrs;
+}
+
+/**
+ * CDATA is text, not markup: `<description><![CDATA[<p>…</p>]]></description>`
+ * must be one value, not a `<p>` element. Escaping the block first means the
+ * lexer cannot wander into the HTML a description legitimately contains, and
+ * `xmlText` turns the escapes back into the original characters.
+ */
+function protectCdata(xml: string): string {
+  return xml.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, (m, value) => (
+    value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  ));
+}
+
+/** Direct children of an XML fragment, with their inner text. Never throws. */
+export function readXmlNodes(xml: string): XmlNode[] {
+  const nodes: XmlNode[] = [];
+  const source = protectCdata(String(xml || '').replace(/<!--[\s\S]*?-->/g, ''));
+  const open = /<([A-Za-z][\w:.\-]*)((?:[^>"']|"[^"]*"|'[^']*')*)>/g;
+  let m: RegExpExecArray | null;
+  while ((m = open.exec(source))) {
+    const tag = m[1];
+    const rawAttrs = m[2] || '';
+    const innerStart = open.lastIndex;
+    if (/\/\s*$/.test(rawAttrs)) {
+      nodes.push({ tag, attrs: parseAttrs(rawAttrs.replace(/\/\s*$/, '')), inner: '' });
+      continue;
+    }
+    const closeRe = new RegExp(`<(/?)${escapeRegExp(tag)}((?:[^>"']|"[^"]*"|'[^']*')*)>`, 'g');
+    closeRe.lastIndex = innerStart;
+    let depth = 0;
+    let end = -1;
+    let cm: RegExpExecArray | null;
+    while ((cm = closeRe.exec(source))) {
+      const attrs = cm[2] || '';
+      if (/\/\s*$/.test(attrs)) continue; // <tag/> nested inside
+      if (cm[1] === '/') {
+        if (depth === 0) {
+          end = cm.index;
+          open.lastIndex = closeRe.lastIndex;
+          break;
+        }
+        depth -= 1;
+      } else {
+        depth += 1;
+      }
+    }
+    if (end === -1) break; // unclosed: stop rather than loop forever
+    nodes.push({ tag, attrs: parseAttrs(rawAttrs), inner: source.slice(innerStart, end) });
+  }
+  return nodes;
+}
+
+/** Text content of a fragment: tags dropped, entities decoded, space collapsed. */
+export function xmlText(fragment: string): string {
+  return decodeEntities(protectCdata(String(fragment || '')).replace(/<[^>]*>/g, ' '))
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const PARAM_CONTAINERS = new Set(['params', 'parameters', 'attributes', 'options', 'properties']);
+const PARAM_TAGS = new Set(['param', 'attribute', 'option', 'property']);
+
+function appendValue(row: FeedRow, key: string, value: string): void {
+  const v = value.trim();
+  if (!v) return;
+  const existing = row[key];
+  if (!existing) {
+    row[key] = v;
+    return;
+  }
+  // Repeated tags: pictures and categories both arrive this way. Never
+  // duplicate the same value, and keep the order the feed wrote them in.
+  const parts = existing.split(/\s*[|>]\s*/);
+  if (parts.includes(v)) return;
+  row[key] = `${existing}${key === 'picture' || key === 'image' ? '|' : ' > '}${v}`;
+}
+
+function flattenNodes(nodes: XmlNode[], row: FeedRow, params: string[]): void {
+  for (const node of nodes) {
+    const tag = node.tag.toLowerCase();
+    const kids = readXmlNodes(node.inner);
+
+    if (PARAM_TAGS.has(tag)) {
+      const label = node.attrs.name || node.attrs.field || node.attrs.key || '';
+      const childName = kids.find((k) => k.tag.toLowerCase() === 'name');
+      const childValue = kids.find((k) => k.tag.toLowerCase() === 'value');
+      const value = childValue
+        ? xmlText(childValue.inner)
+        : xmlText(node.inner);
+      const name = label || (childName ? xmlText(childName.inner) : '');
+      if (value) params.push(name ? `${name}: ${value}` : value);
+      continue;
+    }
+
+    if (PARAM_CONTAINERS.has(tag)) {
+      const bare = kids.filter((k) => !PARAM_TAGS.has(k.tag.toLowerCase())).length === 0;
+      if (bare) {
+        flattenNodes(kids, row, params);
+        continue;
+      }
+    }
+
+    if (kids.length === 0) {
+      appendValue(row, tag, xmlText(node.inner));
+      continue;
+    }
+
+    // A container: <categories><category>Women</category></categories>,
+    // <pictures><picture>…</picture></pictures>, <images><image>…</image></images>.
+    const named = kids.find((k) => ['name', 'value', 'title'].includes(k.tag.toLowerCase()));
+    appendValue(row, tag, named ? xmlText(named.inner) : xmlText(node.inner));
+    // Nested items are also addressable by their own tag name, so
+    // <categories><category>…</category></categories> feeds `category`.
+    for (const kid of kids) {
+      const key = kid.tag.toLowerCase();
+      if (['name', 'value', 'title'].includes(key)) continue;
+      const grandKids = readXmlNodes(kid.inner);
+      const grandNamed = grandKids.find((g) => ['name', 'value', 'title'].includes(g.tag.toLowerCase()));
+      appendValue(row, key, grandNamed && grandKids.length ? xmlText(grandNamed.inner) : xmlText(kid.inner));
+    }
+  }
+}
+
+/**
+ * `…/export_adv_products/?…&format=xml&feed_id=…` → the same Feed shape the CSV
+ * reader returns, so conversion is format-agnostic.
+ */
+export function parseXmlFeed(text: string): Feed {
+  const clean = String(text || '').replace(/^\uFEFF/, '');
+  const roots = readXmlNodes(clean);
+  const blocks: string[] = [];
+  const walk = (nodes: XmlNode[]): void => {
+    for (const node of nodes) {
+      const tag = node.tag.toLowerCase();
+      if (['product', 'item', 'offer', 'entry'].includes(tag)) {
+        blocks.push(node.inner);
+        continue;
+      }
+      walk(readXmlNodes(node.inner));
+    }
+  };
+  walk(roots);
+
+  const rows: FeedRow[] = [];
+  const header: string[] = [];
+  for (const block of blocks) {
+    const nodes = readXmlNodes(block);
+    const row: FeedRow = {};
+    const params: string[] = [];
+    flattenNodes(nodes, row, params);
+    if (params.length > 0) appendValue(row, 'param', params.join(' | '));
+    for (const key of Object.keys(row)) if (!header.includes(key)) header.push(key);
+    rows.push(row);
+  }
+  return { delimiter: 'xml', header, rows };
+}
+
 export function parseFeed(text: string, delimiter?: string): Feed {
   const clean = text.replace(/^\uFEFF/, '');
+  if (!delimiter && looksLikeXml(clean)) return parseXmlFeed(clean);
   const actual = delimiter || sniffDelimiter(clean);
   const records = splitRecords(clean, actual);
   if (records.length === 0) return { delimiter: actual, header: [], rows: [] };
@@ -281,18 +500,56 @@ export function clampName(value: string, max = 200): string {
 }
 
 /** A link that actually pays: the network's deeplink, never the raw store page. */
+/**
+ * A link only pays when it is an affiliate redirect. The first version of this
+ * function said "anything that is not aliexpress.com is a deeplink", which was
+ * wrong the moment a second campaign arrived: a ChicMe WW feed carries
+ * `https://www.chicme.com/product/…` pages, and that rule left them unwrapped
+ * and unpoliced. So the test is now positive: a link pays if its host is a
+ * redirector we recognise, and a known merchant page never does.
+ *
+ * An unknown host is treated as "not proven to pay": it gets wrapped when a
+ * template is supplied, and named in the report when it is not.
+ */
+const AFFILIATE_REDIRECT_HOSTS = [
+  'admitad.com', 'rzekl.com', 'ali.pub', 'ali.ski', 'alipub.com', 'epn.bz',
+  'gdefl.com', 'pboost.me', 'adtraction.com', 'linksynergy.com', 'viglink.com',
+  'redirectingat.com', 'skimresources.com', 'awin1.com', 'prf.hn', 'tidd.ly',
+  'shareasale.com', 'impact.com', 'pjtra.com', 'pxf.io', 's.click.aliexpress.com',
+];
+
+/** Merchant storefronts: a page here is the product itself, never a deeplink. */
+const MERCHANT_HOSTS = [
+  'aliexpress.com', 'aliexpress.us', 'chicme.com', 'amazon.com', 'amazon.in',
+];
+
+export function hostOf(url: string): string {
+  const m = String(url || '').trim().toLowerCase().match(/^https?:\/\/([^/?#]+)/);
+  if (!m) return '';
+  return m[1].replace(/^[^@]*@/, '').replace(/:\d+$/, '');
+}
+
+function hostMatches(host: string, list: string[]): boolean {
+  return list.some((known) => host === known || host.endsWith(`.${known}`));
+}
+
 export function isDeeplink(url: string): boolean {
-  const u = String(url || '').trim().toLowerCase();
-  if (!/^https?:\/\//.test(u)) return false;
-  if (/^(https?:\/\/)?([a-z0-9-]+\.)?aliexpress\./.test(u.replace(/^https?:\/\//, ''))) return false;
-  return true;
+  const host = hostOf(url);
+  if (!host) return false;
+  if (hostMatches(host, MERCHANT_HOSTS)) return false;
+  return hostMatches(host, AFFILIATE_REDIRECT_HOSTS);
+}
+
+/** True for any http(s) link that is not a recognised affiliate redirect. */
+export function needsWrapping(url: string): boolean {
+  return /^https?:\/\//i.test(String(url || '').trim()) && !isDeeplink(url);
 }
 
 /** Make a feed URL payable. Already-deeplink URLs are returned untouched. */
 export function buildDeeplink(rawUrl: string, template?: string): string {
   const url = String(rawUrl || '').trim();
   if (!url) return '';
-  if (isDeeplink(url)) return url;
+  if (!needsWrapping(url)) return url;
   const base = String(template || '').trim();
   if (!/^https?:\/\//i.test(base)) return url;
   const encoded = encodeURIComponent(url);

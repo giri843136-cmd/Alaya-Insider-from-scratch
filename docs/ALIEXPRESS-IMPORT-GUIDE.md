@@ -32,7 +32,8 @@ exist. Everything else is optional.
 3. Create a feed: format **CSV**, fields — at minimum `name`, `url`, `price`,
    `currencyId`, `vendor`, `picture`, `description`, `param`.
 4. Copy the feed URL or download the file. It is often a `.zip`: **unzip it
-   first**, the converter takes a `.csv`.
+   first**. Both `.csv` and `.xml` are read — the export link's `&format=`
+   decides which you get, and the converter works it out from the file.
 
 > If the feed's `url` column holds `aliexpress.com/item/...` pages rather than
 > deeplinks, that is normal — step 3 fixes it.
@@ -141,6 +142,21 @@ If it says `ad.admitad.com` or `rzekl.com` instead, the **Store name** field is
 empty — set it to `AliExpress`.
 
 ---
+
+## A second shop (ChicMe, or any other Admitad campaign)
+
+Same nine steps, three differences: the export link (`&feed_id=` differs), the
+store label, and the deeplink base — **one base per ad space**, so copy the
+affiliate link from that campaign's ad space rather than reusing the AliExpress
+one.
+
+```
+npm run import:admitad -- chicme-feed.xml \
+  --department "Fashion" --category "<existing Fashion category>" \
+  --store-label "ChicMe" --cta-label "Shop on ChicMe" \
+  --deeplink-template "<ChicMe ad-space affiliate link>" \
+  --out alaya-chicme.csv --images chicme-images-to-review.csv --limit 200
+```
 
 ## Step 9 — spot-check one product live
 
