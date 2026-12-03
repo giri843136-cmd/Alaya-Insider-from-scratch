@@ -79,3 +79,7 @@ Alaya-Insider-from-scratch-*.zip
 
 # design previews rendered locally for owner approval (not shipped)
 previews/
+
+# Generated import artefacts (feed conversions): keep out of git, they are
+# rebuilt by `npm run import:admitad` and can be megabytes.
+/imports/

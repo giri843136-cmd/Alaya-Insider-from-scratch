@@ -248,6 +248,40 @@ Four facts follow from that, and the converter now handles all four:
 Prices are **EUR**, and the pictures are Shopify CDN URLs — still never
 imported, still listed in the image sheet for a permission check.
 
+### The ChicMe run, 2026-12-03
+
+Input: the owner's upload `main-es_products_20261203_191641.xml` (3,150,747 B,
+1,540 offers, 54 categories, EUR).
+
+```
+npm run import:admitad -- chicme.xml \
+  --map imports/chicme/chicme-category-map.json \
+  --brand "ChicMe" --store-label "ChicMe" --cta-label "Shop on ChicMe" \
+  --out alaya-chicme-1540.csv --images chicme-images-to-review.csv
+```
+
+```
+rows read 1540 · written 1540 · skipped 0
+images to review 1540 · links that earn nothing 0
+```
+
+Placement was built from the live tree (`categories` in Supabase), not guessed:
+Fashion & Apparel>Women's Wardrobe>Dresses & One-Pieces 496, Tops, Shirts &
+Blouses 330, Co-ords & Matching Sets 283, Knitwear & Everyday Layers 160,
+Activewear, Swim & Intimates 96, Occasion & Tailored Style 88, Denim, Trousers
+& Skirts 72; Footwear>Women's Shoes & Sandals 11; Accessories & Eyewear>Belts,
+Scarves & Hats 2; Jewellery & Watches>Fashion Jewellery & Curated Sets 2.
+
+The map is `imports/chicme/chicme-category-map.json` (all 54 feed categories →
+an existing site path). Two things this run proved about the tool:
+
+- `--category` is now optional when `--map` places every row; unmapped rows are
+  skipped with `no placement`, never defaulted anywhere.
+- `--brand ""` is how a file is produced for a brand that does not exist yet —
+  it blanks the column rather than letting the importer refuse 1,540 rows.
+
+`imports/` is git-ignored: these files are rebuilt on demand and are not source.
+
 ## Still open
 
 - Scheduled sync, if the owner ever wants it — with the same refusal rules.
