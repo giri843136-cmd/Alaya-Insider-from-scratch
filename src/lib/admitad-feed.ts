@@ -648,7 +648,7 @@ export function colourOf(params: string): string {
 export const SITE_COLUMNS_WITH_IMAGES = [
   'name', 'slug', 'brand', 'department', 'category', 'subcategory',
   'current_price', 'currency', 'rating', 'review_count', 'status',
-  'short_description', 'specifications',
+  'short_description', 'full_description', 'specifications', 'image_alt',
   'primary_image', 'image_source',
   'global_active', 'global_affiliate_url', 'global_affiliate_network',
   'global_tracking_id', 'global_cta_label', 'global_store_label',
@@ -657,7 +657,7 @@ export const SITE_COLUMNS_WITH_IMAGES = [
 export const SITE_COLUMNS = [
   'name', 'slug', 'brand', 'department', 'category', 'subcategory',
   'current_price', 'currency', 'rating', 'review_count', 'status',
-  'short_description', 'specifications',
+  'short_description', 'full_description', 'specifications', 'image_alt',
   'global_active', 'global_affiliate_url', 'global_affiliate_network',
   'global_tracking_id', 'global_cta_label', 'global_store_label',
 ] as const;
@@ -780,7 +780,14 @@ export function convertFeed(feed: Feed, options: ConvertOptions): ConvertResult 
       review_count: Number.isFinite(reviews) && reviews > 0 ? String(Math.round(reviews)) : '',
       status: 'draft',
       short_description: shorten(description, 300),
+      // The whole description, not the 300-character teaser above. It is the
+      // supplier's own product copy (or the operator's), verbatim apart from
+      // HTML, and it is what the page's "Product details" section renders.
+      full_description: description,
       specifications: specs,
+      // Alt text is the product name — a fact the row already carries, never a
+      // description of a photo nobody has looked at.
+      image_alt: finalName,
       global_active: 'yes',
       global_affiliate_url: url,
       global_affiliate_network: options.network || 'Admitad',

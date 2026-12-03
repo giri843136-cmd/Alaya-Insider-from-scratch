@@ -22,6 +22,7 @@ import type { Metadata } from 'next';
 import { safeJsonLd } from '@/lib/structured-data';
 import { getCspNonce } from '@/lib/csp-nonce';
 import { productGalleryImages } from '@/lib/product-gallery';
+import { productDetailParagraphs } from '@/lib/product-details';
 
 // Geo-aware rendering (visitor store) requires per-request evaluation.
 export const dynamic = 'force-dynamic';
@@ -365,6 +366,23 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             </div>
           )}
         </div>
+      )}
+
+      {/* The feed's own long copy. Every importer writes it to
+          full_description and, until now, no public page read it — so a
+          product carried 1,000+ characters the shopper never saw and the
+          panel showed a field the site ignored. Rendered as paragraphs
+          (blank line = paragraph), through the same claim gate as the short
+          description. */}
+      {safeDescription.fullDescription && (
+        <section className="mt-14 max-w-narrow" data-reveal>
+          <h2 className="text-h2 text-accent">Product details</h2>
+          <div className="mt-4 space-y-3">
+            {productDetailParagraphs(safeDescription.fullDescription).map((paragraph: string, i: number) => (
+              <p key={i} className="text-[13.5px] leading-relaxed text-ink-muted">{paragraph}</p>
+            ))}
+          </div>
+        </section>
       )}
 
       {/* At a glance */}
