@@ -207,15 +207,43 @@ describe('converting a feed', () => {
     expect(result.linkWarnings[0].url).toContain('aliexpress.com');
   });
 
-  test('the brands a feed names are listed — the importer refuses unknown ones', () => {
+  test('the brands a feed names are listed, so a new one is never a surprise', () => {
+    // The importer creates a missing brand from the owner's own file and
+    // reports it back (src/lib/import-apply.ts ensureBrand); it never creates
+    // a category. Listing them here keeps the two rules distinct.
     expect(parse().brands).toEqual(['Acme', 'Dressy', 'KitchenPro']);
   });
 
-  test('duplicate titles get distinct slugs', () => {
+  /**
+   * Two rows with the same title are a refusal waiting to happen: the importer
+   * refuses the second product whose normalised title already exists. The
+   * converter resolves it with a fact the feed supplied — the colour — and
+   * otherwise drops the later row as a duplicate listing. Both outcomes are
+   * reported; neither is silent.
+   */
+  test('identical titles with no distinguishing colour: the later row is skipped', () => {
     const feed = parseFeed('name;url\nSame Lamp;https://ad.admitad.com/g/1\nSame Lamp;https://ad.admitad.com/g/2\n');
-    const { rows } = convertFeed(feed, { category: 'Lighting' });
+    const { rows, skipped, renamedTitles } = convertFeed(feed, { category: 'Lighting' });
+    expect(rows).toHaveLength(1);
     expect(rows[0].slug).toBe('same-lamp');
-    expect(rows[1].slug).toBe('same-lamp-2');
+    expect(renamedTitles).toEqual([]);
+    expect(skipped).toEqual([
+      { line: 3, name: 'Same Lamp', reason: 'duplicate listing — same title, colour and sizes as an earlier row' },
+    ]);
+  });
+
+  test('identical titles that differ by colour are kept, and the name says which', () => {
+    const feed = parseFeed(
+      'name;url;param\nRibbed Tee;https://ad.admitad.com/g/1;Color=white|Size=S,M\n'
+      + 'Ribbed Tee;https://ad.admitad.com/g/2;Color=blue|Size=S,M\n',
+    );
+    const { rows, skipped, renamedTitles } = convertFeed(feed, { category: 'Tops' });
+    expect(skipped).toEqual([]);
+    expect(rows.map((r) => r.name)).toEqual(['Ribbed Tee', 'Ribbed Tee — Blue']);
+    expect(rows.map((r) => r.slug)).toEqual(['ribbed-tee', 'ribbed-tee-blue']);
+    expect(renamedTitles).toEqual([{ line: 3, from: 'Ribbed Tee', to: 'Ribbed Tee — Blue', why: 'colour Blue' }]);
+    // the colour is still in the specification pairs, unchanged
+    expect(rows[1].specifications).toBe('Color: blue|Size: S,M');
   });
 
   test('a mapping file can place rows the operator did not place by hand', () => {

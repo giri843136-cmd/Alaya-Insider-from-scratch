@@ -193,9 +193,15 @@ if (result.skipped.length > 0) {
   for (const [reason, count] of byReason) console.log(`    ${count.toString().padStart(5)}  ${reason}`);
 }
 
+if (result.renamedTitles.length > 0) {
+  console.log(`\n  ${result.renamedTitles.length} title(s) collided and now carry their colour:`);
+  for (const r of result.renamedTitles.slice(0, 5)) console.log(`    line ${r.line}: ${r.from}\n              → ${r.to}`);
+  if (result.renamedTitles.length > 5) console.log(`    …and ${result.renamedTitles.length - 5} more`);
+}
+
 if (result.brands.length > 0) {
-  console.log('\n  Brands named by this feed (the importer refuses unknown brands —');
-  console.log('  create them in Admin → Brands first, or blank the brand column):');
+  console.log('\n  Brands named by this feed. A brand the site does not have is created');
+  console.log('  from your own file and reported back — a CATEGORY never is:');
   for (const b of result.brands.slice(0, 12)) console.log(`    ${b}`);
   if (result.brands.length > 12) console.log(`    …and ${result.brands.length - 12} more`);
 }
