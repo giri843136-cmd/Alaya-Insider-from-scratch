@@ -1,0 +1,163 @@
+#!/usr/bin/env node
+/**
+ * Admitad / AliExpress WW feed → the site's product-import CSV.
+ *
+ *   node scripts/admitad-to-alaya-csv.mjs feed.csv \
+ *     --department "Home & Kitchen" --category "Storage & Organisation" \
+ *     --out alaya-import.csv --images images-to-review.csv --limit 200
+ *
+ * Why a script and not an automatic sync: the site's importer refuses unknown
+ * categories and refuses images that are not already on the site, and every
+ * product it creates must be written up by a human before it can be published.
+ * An unattended feed would produce thin, imageless pages. This produces a file
+ * a person reviews and imports — the honest half of the pipeline.
+ *
+ * The conversion rules live in src/lib/admitad-feed.ts (tested there); this
+ * file is only arguments, files and the run report.
+ */
+import { readFileSync, writeFileSync } from 'node:fs';
+
+// The conversion rules are TypeScript (src/lib/admitad-feed.ts) so jest can
+// test them directly; Node runs them through its type stripping. That pairing
+// makes Node print one MODULE_TYPELESS notice — it says nothing about
+// correctness, and `npm run import:admitad` silences exactly that code.
+const {
+  parseFeed, convertFeed, describeMapping, toSiteCsv, toImageReviewCsv,
+} = await import('../src/lib/admitad-feed.ts');
+
+const argv = process.argv.slice(2);
+const flags = new Map();
+const positional = [];
+
+for (let i = 0; i < argv.length; i += 1) {
+  const arg = argv[i];
+  if (arg.startsWith('--')) {
+    const key = arg.slice(2);
+    const next = argv[i + 1];
+    if (next === undefined || next.startsWith('--')) {
+      flags.set(key, true);
+    } else {
+      flags.set(key, next);
+      i += 1;
+    }
+  } else {
+    positional.push(arg);
+  }
+}
+
+const input = flags.get('in') || positional[0];
+if (!input || input === true) {
+  console.error(`
+Usage: npm run import:admitad -- <feed.csv> [options]
+
+       (or: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \
+              scripts/admitad-to-alaya-csv.mjs <feed.csv> [options])
+
+  --department "Home & Kitchen"     existing level-1 department
+  --category "Storage"              existing level-2 category (required)
+  --subcategory "Baskets"           existing level-3 subcategory (optional)
+  --map categories.json             {"<their category text>": "Dept>Category>Sub"}
+  --out alaya-import.csv            default: alaya-import.csv
+  --images images-to-review.csv     where the image URLs are listed
+  --limit 200                       stop after N rows (a feed is 10k+)
+  --tracking-id <id>                Admitad tracking id, if you use one
+  --store-label "AliExpress"        what the buy button calls the shop
+  --cta-label "Shop on AliExpress"
+  --network "Admitad"
+  --allow-no-link                   keep rows with no affiliate link
+  --delimiter ";"                   override delimiter sniffing
+`);
+  process.exit(2);
+}
+
+const category = flags.get('category');
+if (!category || category === true) {
+  console.error('Missing --category. Every imported product needs an existing category (the importer never creates one).');
+  process.exit(2);
+}
+
+const outPath = flags.get('out') && flags.get('out') !== true ? String(flags.get('out')) : 'alaya-import.csv';
+const imagesPath = flags.get('images') && flags.get('images') !== true ? String(flags.get('images')) : '';
+
+let categoryMap;
+if (flags.get('map') && flags.get('map') !== true) {
+  categoryMap = JSON.parse(readFileSync(String(flags.get('map')), 'utf8'));
+}
+
+const text = readFileSync(String(input), 'utf8');
+const feed = parseFeed(text, flags.get('delimiter') && flags.get('delimiter') !== true ? String(flags.get('delimiter')) : undefined);
+
+if (feed.header.length === 0) {
+  console.error('The file has no header row — nothing to convert.');
+  process.exit(1);
+}
+
+const mapping = describeMapping(feed.header);
+const missing = ['name', 'url'].filter((f) => !mapping[f]);
+if (missing.length > 0) {
+  console.error(`No column found for: ${missing.join(', ')}. Header was:\n  ${feed.header.join(', ')}`);
+  process.exit(1);
+}
+
+const result = convertFeed(feed, {
+  department: flags.get('department') && flags.get('department') !== true ? String(flags.get('department')) : '',
+  category: String(category),
+  subcategory: flags.get('subcategory') && flags.get('subcategory') !== true ? String(flags.get('subcategory')) : '',
+  categoryMap,
+  network: flags.get('network') && flags.get('network') !== true ? String(flags.get('network')) : 'Admitad',
+  storeLabel: flags.get('store-label') && flags.get('store-label') !== true ? String(flags.get('store-label')) : 'AliExpress',
+  ctaLabel: flags.get('cta-label') && flags.get('cta-label') !== true ? String(flags.get('cta-label')) : 'Shop on AliExpress',
+  trackingId: flags.get('tracking-id') && flags.get('tracking-id') !== true ? String(flags.get('tracking-id')) : '',
+  limit: flags.get('limit') && flags.get('limit') !== true ? Number(flags.get('limit')) : undefined,
+  allowNoLink: flags.get('allow-no-link') === true,
+});
+
+writeFileSync(outPath, toSiteCsv(result.rows), 'utf8');
+if (imagesPath) writeFileSync(imagesPath, toImageReviewCsv(result.imagesToReview), 'utf8');
+
+const line = (label, value) => console.log(`  ${label.padEnd(22)} ${value}`);
+console.log('\nAdmitad → Alaya import\n');
+console.log(`  feed delimiter          ${feed.delimiter === '\t' ? 'tab' : feed.delimiter}`);
+console.log('  columns used');
+for (const [field, column] of Object.entries(mapping)) {
+  line(field, column || '— (not in feed)');
+}
+console.log('\n  result');
+line('rows read', result.stats.read);
+line('rows written', result.stats.written);
+line('rows skipped', result.stats.skipped);
+line('images to review', result.imagesToReview.length);
+line('links that earn nothing', result.linkWarnings.length);
+console.log(`\n  wrote ${outPath}${imagesPath ? ` and ${imagesPath}` : ''}`);
+
+if (result.linkWarnings.length > 0) {
+  console.log('\n  These rows carry a store page, not a deeplink — they would earn nothing:');
+  for (const w of result.linkWarnings.slice(0, 5)) console.log(`    line ${w.line}: ${w.name} → ${w.url}`);
+  if (result.linkWarnings.length > 5) console.log(`    …and ${result.linkWarnings.length - 5} more`);
+}
+
+if (result.skipped.length > 0) {
+  const byReason = new Map();
+  for (const s of result.skipped) byReason.set(s.reason, (byReason.get(s.reason) || 0) + 1);
+  console.log('\n  Skipped, by reason:');
+  for (const [reason, count] of byReason) console.log(`    ${count.toString().padStart(5)}  ${reason}`);
+}
+
+if (result.brands.length > 0) {
+  console.log('\n  Brands named by this feed (the importer refuses unknown brands —');
+  console.log('  create them in Admin → Brands first, or blank the brand column):');
+  for (const b of result.brands.slice(0, 12)) console.log(`    ${b}`);
+  if (result.brands.length > 12) console.log(`    …and ${result.brands.length - 12} more`);
+}
+
+if (result.imagesToReview.length > 0) {
+  console.log(`
+  Next, and not optional: ${result.imagesToReview.length} products came with supplier image URLs.
+  A listing image is Program Content and must not be stored, so none of them was
+  imported. With the supplier's permission: download, upload to the media library,
+  and fill primary_image + image_source=supplier-permissioned. Without it, leave
+  the image empty or make your own.
+`);
+}
+
+console.log(`  Then: Admin → Import → upload ${outPath} → review the dry run → import as drafts.\n`);

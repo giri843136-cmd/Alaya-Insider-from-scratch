@@ -1,0 +1,432 @@
+/**
+ * ADMITAD / ALIEXPRESS FEED → THE SITE'S IMPORT TEMPLATE (owner, 2026-12-02).
+ *
+ * The owner is approved for AliExpress WW in Admitad. Admitad hands out a feed
+ * of tens of thousands of rows with its own column names, its own category ids
+ * and CDN image URLs; this site's importer takes one strict schema, refuses
+ * unknown categories, and refuses images that are not already on the site.
+ * This module is the bridge, and it is deliberately blunt about the four
+ * things a feed cannot give us:
+ *
+ *   1. PLACEMENT — Admitad's category ids mean nothing here. Every product is
+ *      placed by the operator (`--department/--category/--subcategory`) or by a
+ *      mapping file, and the categories must already exist on the site.
+ *   2. IMAGES — a listing image is Program Content and must not be stored, so
+ *      no image URL from the feed is ever written into `primary_image`. The
+ *      URLs are collected into a review sheet instead: download, clear the
+ *      permission question, upload, then fill the column by hand (or with a
+ *      later pass). A feed row therefore imports with an empty image, which is
+ *      honest, rather than with a hotlink, which the importer would refuse.
+ *   3. EDITORIAL — nothing here invents `why_we_recommend`, `pros`, `cons` or
+ *      a verdict. Rows import as drafts and stay drafts until a human writes
+ *      them.
+ *   4. LINKS — only a deeplink pays. A row whose `url` is a raw
+ *      aliexpress.com page is kept but named in the report, because importing
+ *      it would create a product that earns nothing.
+ *
+ * Pure and dependency-free on purpose: the CLI (scripts/admitad-to-alaya-csv.mjs)
+ * reads it through Node's type stripping, jest tests it directly, and nothing
+ * in it reaches for the database.
+ */
+
+/** One row of the feed, keyed by the header cell as written (lower-cased). */
+export type FeedRow = Record<string, string>;
+
+export type Feed = {
+  delimiter: string;
+  header: string[];
+  rows: FeedRow[];
+};
+
+/** What the bridge needs to know that the feed cannot tell it. */
+export type ConvertOptions = {
+  /** Placement for every row without a mapping entry. Must already exist. */
+  department?: string;
+  category: string;
+  subcategory?: string;
+  /** Their category text/ID → "Department>Category>Subcategory". */
+  categoryMap?: Record<string, string>;
+  network?: string;
+  storeLabel?: string;
+  ctaLabel?: string;
+  trackingId?: string;
+  /** Stop after N written rows (a feed is 10k+ rows; curation is the point). */
+  limit?: number;
+  /** Keep rows whose `url` is missing. Off by default: no link, no product. */
+  allowNoLink?: boolean;
+};
+
+export type SiteImportRow = Record<string, string>;
+
+export type SkippedRow = { line: number; name: string; reason: string };
+
+export type ConvertResult = {
+  rows: SiteImportRow[];
+  skipped: SkippedRow[];
+  /** Image URLs that must be downloaded, permission-checked and uploaded. */
+  imagesToReview: { slug: string; name: string; urls: string[] }[];
+  /** Rows that imported fine but carry a link that will not earn anything. */
+  linkWarnings: { line: number; name: string; url: string }[];
+  /**
+   * Brands the feed named. The importer REFUSES an unknown brand rather than
+   * creating one, so the operator has to see this list before importing.
+   */
+  brands: string[];
+  stats: { read: number; written: number; skipped: number };
+};
+
+/* ------------------------------------------------------------------ *
+ * Column names
+ * ------------------------------------------------------------------ */
+
+/**
+ * Admitad does not publish one fixed schema — the AliExpress WW campaign's
+ * export has changed shape more than once, and CSV vs XML feeds name the same
+ * field differently. Each site field therefore accepts a set of aliases, in
+ * priority order; the first alias present in the header wins.
+ */
+export const FEED_ALIASES: Record<string, string[]> = {
+  name: ['name', 'title', 'product_name', 'productname', 'product'],
+  url: ['url', 'deeplink', 'product_url', 'goto', 'link', 'affiliate_url'],
+  brand: ['vendor', 'brand', 'manufacturer'],
+  picture: ['picture', 'image', 'image_url', 'picture_url', 'image_link', 'images'],
+  description: ['description', 'desc', 'product_description', 'short_description'],
+  price: ['price', 'search_price', 'sale_price'],
+  oldPrice: ['oldprice', 'old_price', 'price_old', 'list_price'],
+  currency: ['currencyid', 'currency_id', 'currency'],
+  category: ['category', 'categorypath', 'category_path', 'categoryid', 'category_id'],
+  params: ['param', 'params', 'attributes', 'properties', 'property'],
+  rating: ['rating', 'rating_rate', 'stars'],
+  reviews: ['reviews', 'review_count', 'rating_count', 'reviewcount'],
+};
+
+function firstPresent(header: string[], aliases: string[]): string | null {
+  for (const alias of aliases) {
+    if (header.includes(alias)) return alias;
+  }
+  return null;
+}
+
+/** Which feed column feeds each site field, for the run report. */
+export function describeMapping(header: string[]): Record<string, string | null> {
+  const out: Record<string, string | null> = {};
+  for (const [field, aliases] of Object.entries(FEED_ALIASES)) {
+    out[field] = firstPresent(header, aliases);
+  }
+  return out;
+}
+
+/* ------------------------------------------------------------------ *
+ * Parsing
+ * ------------------------------------------------------------------ */
+
+/** Admitad exports are comma, semicolon or tab separated depending on the feed. */
+export function sniffDelimiter(text: string): string {
+  const headerLine = text.slice(0, text.indexOf('\n') === -1 ? text.length : text.indexOf('\n'));
+  const counts: Record<string, number> = { ',': 0, ';': 0, '\t': 0 };
+  let inQuotes = false;
+  for (const ch of headerLine) {
+    if (ch === '"') inQuotes = !inQuotes;
+    else if (!inQuotes && ch in counts) counts[ch] += 1;
+  }
+  return Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0];
+}
+
+/** RFC-4180-ish reader: quoted cells, doubled quotes, embedded newlines. */
+export function splitRecords(text: string, delimiter: string): string[][] {
+  const records: string[][] = [];
+  let cell = '';
+  let row: string[] = [];
+  let inQuotes = false;
+
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') {
+          cell += '"';
+          i += 1;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        cell += ch;
+      }
+      continue;
+    }
+    if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === delimiter) {
+      row.push(cell);
+      cell = '';
+    } else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && text[i + 1] === '\n') i += 1;
+      row.push(cell);
+      records.push(row);
+      row = [];
+      cell = '';
+    } else {
+      cell += ch;
+    }
+  }
+  if (cell !== '' || row.length > 0) {
+    row.push(cell);
+    records.push(row);
+  }
+  return records.filter((r) => r.some((c) => c.trim() !== ''));
+}
+
+export function parseFeed(text: string, delimiter?: string): Feed {
+  const clean = text.replace(/^\uFEFF/, '');
+  const actual = delimiter || sniffDelimiter(clean);
+  const records = splitRecords(clean, actual);
+  if (records.length === 0) return { delimiter: actual, header: [], rows: [] };
+  const header = records[0].map((h) => h.trim().toLowerCase());
+  const rows = records.slice(1).map((cells) => {
+    const row: FeedRow = {};
+    header.forEach((key, idx) => {
+      row[key] = (cells[idx] ?? '').trim();
+    });
+    return row;
+  });
+  return { delimiter: actual, header, rows };
+}
+
+/* ------------------------------------------------------------------ *
+ * Cell shaping
+ * ------------------------------------------------------------------ */
+
+export function pick(row: FeedRow, field: keyof typeof FEED_ALIASES): string {
+  for (const alias of FEED_ALIASES[field] || []) {
+    const v = row[alias];
+    if (v && v.trim() !== '') return v.trim();
+  }
+  return '';
+}
+
+export function stripHtml(value: string): string {
+  return String(value || '')
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|li|h[1-6])>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/[ \t]+/g, ' ')
+    .replace(/[ \t]*\n[ \t]*/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+/** One or two sentences, cut at a word boundary — never mid-word. */
+export function shorten(value: string, max: number): string {
+  const text = String(value || '').trim();
+  if (text.length <= max) return text;
+  const sentence = text.slice(0, max);
+  const stop = Math.max(sentence.lastIndexOf('. '), sentence.lastIndexOf('! '), sentence.lastIndexOf('? '));
+  if (stop > 0) return sentence.slice(0, stop + 1).trim();
+  const space = sentence.lastIndexOf(' ');
+  return (space > 0 ? sentence.slice(0, space) : sentence).trim();
+}
+
+/** `Material: Silk|Colour: Red` — the importer's own specification format. */
+export function parseSpecPairs(raw: string): string {
+  const text = String(raw || '').trim();
+  if (!text) return '';
+  // Admitad usually sends `key=value;key2=value2` or `key:value|key2:value2`.
+  const parts = text.split(/[|;]|\s{2,}/).map((p) => p.trim()).filter(Boolean);
+  const pairs: string[] = [];
+  for (const part of parts) {
+    const m = part.match(/^([^:=]{1,60})\s*[:=]\s*(.{1,200})$/);
+    if (m) {
+      const key = m[1].trim();
+      const value = m[2].trim();
+      if (key && value) pairs.push(`${key}: ${value}`);
+    }
+  }
+  return pairs.slice(0, 20).join('|');
+}
+
+export function slugifyName(value: string): string {
+  return String(value || '')
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 200);
+}
+
+/** Truncate a title at a word boundary so a 240-char feed name still imports. */
+export function clampName(value: string, max = 200): string {
+  const text = String(value || '').replace(/\s+/g, ' ').trim();
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max);
+  const space = cut.lastIndexOf(' ');
+  return (space > max * 0.6 ? cut.slice(0, space) : cut).trim();
+}
+
+/** A link that actually pays: the network's deeplink, never the raw store page. */
+export function isDeeplink(url: string): boolean {
+  const u = String(url || '').trim().toLowerCase();
+  if (!/^https?:\/\//.test(u)) return false;
+  if (/^(https?:\/\/)?([a-z0-9-]+\.)?aliexpress\./.test(u.replace(/^https?:\/\//, ''))) return false;
+  return true;
+}
+
+/* ------------------------------------------------------------------ *
+ * Conversion
+ * ------------------------------------------------------------------ */
+
+export const SITE_COLUMNS = [
+  'name', 'slug', 'brand', 'department', 'category', 'subcategory',
+  'current_price', 'currency', 'rating', 'review_count', 'status',
+  'short_description', 'specifications',
+  'global_active', 'global_affiliate_url', 'global_affiliate_network',
+  'global_tracking_id', 'global_cta_label', 'global_store_label',
+] as const;
+
+function splitPlacement(value: string | undefined): { department: string; category: string; subcategory: string } {
+  const parts = String(value || '').split('>').map((p) => p.trim()).filter(Boolean);
+  return {
+    department: parts[0] || '',
+    category: parts[1] || '',
+    subcategory: parts[2] || '',
+  };
+}
+
+export function convertFeed(feed: Feed, options: ConvertOptions): ConvertResult {
+  const rows: SiteImportRow[] = [];
+  const skipped: SkippedRow[] = [];
+  const imagesToReview: ConvertResult['imagesToReview'] = [];
+  const linkWarnings: ConvertResult['linkWarnings'] = [];
+  const usedSlugs = new Set<string>();
+  const brands = new Set<string>();
+  const limit = options.limit && options.limit > 0 ? options.limit : Number.POSITIVE_INFINITY;
+
+  feed.rows.forEach((row, index) => {
+    if (rows.length >= limit) return;
+    const line = index + 2; // header is line 1
+    const name = clampName(pick(row, 'name'));
+    if (!name) {
+      skipped.push({ line, name: '', reason: 'no product name' });
+      return;
+    }
+
+    const brand = pick(row, 'brand');
+    if (brand) brands.add(brand);
+
+    const url = pick(row, 'url');
+    if (!url) {
+      if (!options.allowNoLink) {
+        skipped.push({ line, name, reason: 'no affiliate link' });
+        return;
+      }
+    } else if (!isDeeplink(url)) {
+      // Kept, but named: a raw store page earns nothing.
+      linkWarnings.push({ line, name, url });
+    }
+
+    const theirCategory = pick(row, 'category');
+    const mapped = options.categoryMap ? options.categoryMap[theirCategory] : undefined;
+    const placement = mapped
+      ? splitPlacement(mapped)
+      : {
+        department: options.department || '',
+        category: options.category,
+        subcategory: options.subcategory || '',
+      };
+    if (!placement.category) {
+      skipped.push({ line, name, reason: 'no placement — no category mapping for this row' });
+      return;
+    }
+
+    const baseSlug = slugifyName(name) || `product-${line}`;
+    let slug = baseSlug;
+    let n = 2;
+    while (usedSlugs.has(slug)) {
+      slug = `${baseSlug}-${n}`;
+      n += 1;
+    }
+    usedSlugs.add(slug);
+
+    const description = stripHtml(pick(row, 'description'));
+    const price = Number(pick(row, 'price'));
+    const rating = Number(pick(row, 'rating'));
+    const reviews = Number(pick(row, 'reviews'));
+
+    const out: SiteImportRow = {
+      name,
+      slug,
+      brand,
+      department: placement.department,
+      category: placement.category,
+      subcategory: placement.subcategory,
+      // Internal only — the site never renders a price publicly.
+      current_price: Number.isFinite(price) && price > 0 ? String(Math.round(price * 100) / 100) : '',
+      currency: pick(row, 'currency').toUpperCase().slice(0, 3),
+      // Evidence only when the feed actually carries it. Never invented.
+      rating: Number.isFinite(rating) && rating > 0 ? String(rating) : '',
+      review_count: Number.isFinite(reviews) && reviews > 0 ? String(Math.round(reviews)) : '',
+      status: 'draft',
+      short_description: shorten(description, 300),
+      specifications: parseSpecPairs(pick(row, 'params')),
+      global_active: 'yes',
+      global_affiliate_url: url,
+      global_affiliate_network: options.network || 'Admitad',
+      global_tracking_id: options.trackingId || '',
+      global_cta_label: options.ctaLabel || 'Shop on AliExpress',
+      global_store_label: options.storeLabel || 'AliExpress',
+      // No image keys at all: rule 2 at the top of this file. The columns are
+      // absent from the file, so an import can neither hot-link a listing image
+      // nor clear one that was already set.
+    };
+
+    const pictureUrls = pick(row, 'picture')
+      .split(/[|,]/)
+      .map((p) => p.trim())
+      .filter((p) => /^https?:\/\//i.test(p));
+    if (pictureUrls.length > 0) {
+      imagesToReview.push({ slug, name, urls: pictureUrls });
+    }
+
+    rows.push(out);
+  });
+
+  return {
+    rows,
+    skipped,
+    imagesToReview,
+    linkWarnings,
+    brands: [...brands].sort(),
+    stats: { read: feed.rows.length, written: rows.length, skipped: skipped.length },
+  };
+}
+
+/* ------------------------------------------------------------------ *
+ * Output
+ * ------------------------------------------------------------------ */
+
+export function csvCell(value: string): string {
+  const v = String(value ?? '');
+  return /[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+}
+
+export function toSiteCsv(rows: SiteImportRow[], columns: readonly string[] = SITE_COLUMNS): string {
+  const header = columns.join(',');
+  const body = rows.map((row) => columns.map((c) => csvCell(row[c] ?? '')).join(',')).join('\n');
+  return `${header}\n${body}${body ? '\n' : ''}`;
+}
+
+export function toImageReviewCsv(items: ConvertResult['imagesToReview']): string {
+  const lines = ['slug,name,image_urls'];
+  for (const item of items) {
+    lines.push([item.slug, item.name, item.urls.join('|')].map(csvCell).join(','));
+  }
+  return `${lines.join('\n')}\n`;
+}
