@@ -243,6 +243,27 @@ describe('gallery intake writes local files, once', () => {
     expect(seen[0]?.headers?.['User-Agent']).toMatch(/Mozilla\/5\.0/);
   });
 
+  it('stops a batch before the host kills it, and says the batch was cut short', async () => {
+    const { fillGalleryBatch: batch } = require('@/lib/gallery-intake');
+    const db = new Database(process.env.DATABASE_PATH as string);
+    const add = db.prepare(
+      'INSERT INTO products (id, slug, name, primary_image, gallery_images, global_affiliate_url) VALUES (?,?,?,?,?,?)',
+    );
+    for (const id of ['a', 'b', 'c', 'd']) add.run(id, `slug-${id}`, id, CDN('primary'), null, DEEPLINK);
+
+    const slow = async (url: string) => {
+      await new Promise((resolve) => setTimeout(resolve, 120));
+      if (url.endsWith('.js')) return res(JSON.stringify(PRODUCT_JSON));
+      return res(JPEG, { headers: { 'content-type': 'image/jpeg' } });
+    };
+
+    const report = await batch({ limit: 10, fetchImpl: slow, pauseMs: 0, timeBudgetMs: 400 });
+    expect(report.partial).toBe(true);
+    expect(report.scanned).toBeLessThan(4); // it did not start what it could not finish
+    expect(report.filled).toBeGreaterThan(0); // and it kept what it did download
+    db.close();
+  });
+
   it('hands back the ids it failed on, so one dead listing cannot block the queue', async () => {
     const { fillGalleryBatch: batch } = require('@/lib/gallery-intake');
     const db = new Database(process.env.DATABASE_PATH as string);
@@ -349,10 +370,29 @@ describe('the panel can tell a blocked supplier from an empty one', () => {
     expect(mixed).toMatchObject({ ok: false, status: 403, tried: 2 });
   });
 
+  it('checks a photo, not just the page — the two fail differently', async () => {
+    const refused = await probeSupplierPage(row, {
+      fetchImpl: async (url: string) =>
+        url.endsWith('.js') ? res(JSON.stringify(PRODUCT_JSON)) : res('no', { status: 403 }),
+    });
+    expect(refused.ok).toBe(true); // the page is fine…
+    expect(refused.photo).toMatchObject({ ok: false, status: 403 }); // …the photo is not
+
+    const good = await probeSupplierPage(row, {
+      fetchImpl: async (url: string) =>
+        url.endsWith('.js')
+          ? res(JSON.stringify(PRODUCT_JSON))
+          : res(JPEG, { headers: { 'content-type': 'image/jpeg' } }),
+    });
+    expect(good.photo?.ok).toBe(true);
+    expect(good.photo?.type).toBe('image/jpeg');
+  });
+
   it('the button shows the probe result before any run', () => {
     const src = fs.readFileSync(path.join(__dirname, '..', '..', 'components/admin/GalleryIntakeButton.tsx'), 'utf8');
     expect(src).toContain('probe=1');
     expect(src).toContain('supplier page:');
+    expect(src).toContain('photos:');
   });
 });
 
@@ -372,6 +412,12 @@ describe('the admin surface is gated and wired', () => {
     expect(route).toContain('body.skip.filter');
     expect(button).toContain('skip: [...skip]');
     expect(button).toContain('skip.add(failure.id)');
+  });
+
+  it('reports a crashed batch as a sentence, not a bare 500', () => {
+    expect(route).toContain('the gallery run failed');
+    expect(route).toMatch(/catch \(error/);
+    expect(button).toContain('ran out of time before filling anything');
   });
 
   it('clamps the batch size so one click cannot run forever', () => {

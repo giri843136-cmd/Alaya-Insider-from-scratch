@@ -38,6 +38,17 @@ export const GALLERY_PER_PRODUCT = 3;
 
 export const DEFAULT_TIMEOUT_MS = 8000;
 
+/** One photo. Short on purpose: a batch is many of these in a row. */
+const IMAGE_TIMEOUT_MS = 6000;
+
+/**
+ * How long one batch may spend before it returns what it has. The host kills a
+ * request that outlives its limit, and a killed request is a bare HTTP 500 with
+ * nothing learned; a batch that stops early still reports, still saves what it
+ * downloaded, and the button simply asks for the next one.
+ */
+const BATCH_BUDGET_MS = 20000;
+
 type FetchLike = (url: string, init?: any) => Promise<Response>;
 
 /**
@@ -187,7 +198,15 @@ export type GalleryOutcome = {
  */
 export async function galleryImagesForProduct(
   row: GalleryProductRow,
-  deps: { fetchImpl?: FetchLike; timeoutMs?: number; limit?: number; uploadedBy?: string | null; attempts?: number } = {},
+  deps: {
+    fetchImpl?: FetchLike;
+    timeoutMs?: number;
+    limit?: number;
+    uploadedBy?: string | null;
+    attempts?: number;
+    /** Wall-clock stop for this batch. A photo not started before it is not tried. */
+    deadline?: number;
+  } = {},
 ): Promise<GalleryOutcome> {
   const productUrl = supplierProductUrl(row.global_affiliate_url);
   if (!productUrl) return { slug: row.slug, added: 0, images: [], reason: 'no supplier product page in the link' };
@@ -195,12 +214,23 @@ export async function galleryImagesForProduct(
   const jsonUrl = `https://${productUrl.hostname}${productUrl.pathname}.js`;
   const fetchImpl: FetchLike = deps.fetchImpl ?? ((u, init) => fetch(u, init));
 
+  // Everything this product does has to fit inside the batch's clock: a fetch
+  // that outlives it is a request the host kills, and a killed request reports
+  // nothing at all.
+  const left = () => (deps.deadline ? deps.deadline - Date.now() : Number.POSITIVE_INFINITY);
+  const within = (base: number) => {
+    const room = left();
+    return Number.isFinite(room) ? Math.min(base, Math.max(1000, room)) : base;
+  };
+  const outOfTime = 'the batch ran out of time before this product was asked for';
+
   let json: unknown;
   let lastReason = '';
   const attempts = Math.max(1, deps.attempts ?? 3);
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    if (left() <= 0) return { slug: row.slug, added: 0, images: [], reason: outOfTime };
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), deps.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+    const timer = setTimeout(() => controller.abort(), within(deps.timeoutMs ?? DEFAULT_TIMEOUT_MS));
     try {
       const response = await fetchImpl(jsonUrl, {
         redirect: 'follow',
@@ -247,11 +277,21 @@ export async function galleryImagesForProduct(
   const stored: string[] = [];
   const why: string[] = [];
   for (const source of candidates) {
+    // The request that carries this batch has a hard deadline (the host kills it
+    // and the panel shows a bare HTTP 500). Starting a download we know cannot
+    // finish turns a partial success into no report at all.
+    if (left() <= 0) {
+      why.push('the batch ran out of time before this photo was asked for');
+      break;
+    }
     const key = supplierImageKey(source);
     if (!key) continue;
     const fetched = await fetchRemoteImage(source, {
       fetchImpl: deps.fetchImpl,
-      timeoutMs: deps.timeoutMs,
+      timeoutMs: within(Math.min(deps.timeoutMs ?? IMAGE_TIMEOUT_MS, IMAGE_TIMEOUT_MS)),
+      // Two, not three: a CDN that is slow or silent costs 2×6 s per photo, and
+      // twelve products of that would already outlast the request.
+      attempts: 2,
       headers: SUPPLIER_IMAGE_HEADERS,
     });
     // Every attempt's own words are kept: "could not be downloaded" told the
@@ -286,6 +326,8 @@ export type GalleryBatchReport = {
   remaining: number;
   /** `id` is what the button hands back as `skip` on the next batch. */
   failures: Array<{ id: string; slug: string; reason: string }>;
+  /** True when the batch stopped early on its own clock, not because it was done. */
+  partial?: boolean;
 };
 
 /**
@@ -344,6 +386,8 @@ export async function fillGalleryBatch(
     skip?: string[];
     /** Gap between products, so a long run does not look like a flood. */
     pauseMs?: number;
+    /** Wall clock this batch may use before returning what it has. */
+    timeBudgetMs?: number;
   } = {},
 ): Promise<GalleryBatchReport> {
   const limit = Math.min(Math.max(1, opts.limit ?? 12), 40);
@@ -358,12 +402,19 @@ export async function fillGalleryBatch(
   );
 
   const pauseMs = Math.max(0, opts.pauseMs ?? 150);
+  const deadline = Date.now() + Math.max(1000, opts.timeBudgetMs ?? BATCH_BUDGET_MS);
   for (const [index, row] of rows.entries()) {
     if (index > 0 && pauseMs) await sleep(pauseMs);
+    if (Date.now() > deadline) {
+      report.partial = true;
+      report.scanned = index; // not attempted, so not "scanned"
+      break;
+    }
     const outcome = await galleryImagesForProduct(row, {
       fetchImpl: opts.fetchImpl,
-      uploadedBy: opts.uploadedBy ?? null,
+      uploadedBy: opts.uploadedBy,
       limit: opts.perProduct ?? GALLERY_PER_PRODUCT,
+      deadline,
     });
     if (!outcome.images.length) {
       if (outcome.reason) report.failures.push({ id: row.id, slug: row.slug, reason: outcome.reason });
@@ -388,14 +439,17 @@ export async function fillGalleryBatch(
  * ambiguous: either the supplier answers, or the panel says what it answered
  * BEFORE anything is written.
  */
+export type PhotoProbe = { ok: boolean; status?: number; ms?: number; type?: string; reason?: string };
+
 export async function probeSupplierPage(
   row: GalleryProductRow,
-  deps: { fetchImpl?: FetchLike; timeoutMs?: number } = {},
-): Promise<{ ok: boolean; url?: string; status?: number; reason?: string }> {
+  deps: { fetchImpl?: FetchLike; timeoutMs?: number; photo?: boolean } = {},
+): Promise<{ ok: boolean; url?: string; status?: number; reason?: string; photo?: PhotoProbe }> {
   const productUrl = supplierProductUrl(row.global_affiliate_url);
   if (!productUrl) return { ok: false, reason: 'no supplier product page in the link' };
   const jsonUrl = `https://${productUrl.hostname}${productUrl.pathname}.js`;
   const fetchImpl: FetchLike = deps.fetchImpl ?? ((u, init) => fetch(u, init));
+
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), deps.timeoutMs ?? DEFAULT_TIMEOUT_MS);
   try {
@@ -405,7 +459,47 @@ export async function probeSupplierPage(
       headers: { ...BROWSERISH_HEADERS, Referer: `${productUrl.origin}/` },
     });
     if (!response.ok) return { ok: false, url: jsonUrl, status: response.status, reason: `HTTP ${response.status}` };
-    return { ok: true, url: jsonUrl, status: response.status };
+
+    // The page answering is not the same as a PHOTO being fetchable, and the
+    // difference is the whole of today's failure. Ask for the first gallery
+    // photo itself (a kilobyte of it) and report what came back and how fast.
+    let photo: PhotoProbe | undefined;
+    if (deps.photo !== false) {
+      let candidates: string[] = [];
+      try {
+        candidates = galleryImageUrls(JSON.parse(await response.text()), { exclude: [row.primary_image], limit: 1 });
+      } catch {
+        candidates = [];
+      }
+      if (candidates.length) {
+        const started = Date.now();
+        const photoController = new AbortController();
+        const photoTimer = setTimeout(() => photoController.abort(), Math.min(deps.timeoutMs ?? DEFAULT_TIMEOUT_MS, IMAGE_TIMEOUT_MS));
+        try {
+          const head = await fetchImpl(candidates[0], {
+            redirect: 'follow',
+            signal: photoController.signal,
+            headers: { ...SUPPLIER_IMAGE_HEADERS, Range: 'bytes=0-1023' },
+          });
+          photo = {
+            ok: head.ok,
+            status: head.status,
+            ms: Date.now() - started,
+            type: head.headers?.get?.('content-type') ?? undefined,
+            reason: head.ok ? undefined : `HTTP ${head.status}`,
+          };
+        } catch (error: any) {
+          photo = {
+            ms: Date.now() - started,
+            ok: false,
+            reason: error?.name === 'AbortError' ? `no answer in ${Math.round(IMAGE_TIMEOUT_MS / 1000)} s` : String(error?.message ?? error).slice(0, 80),
+          };
+        } finally {
+          clearTimeout(photoTimer);
+        }
+      }
+    }
+    return { ok: true, url: jsonUrl, status: response.status, photo };
   } catch (error: any) {
     return {
       ok: false,
@@ -428,7 +522,7 @@ export async function probeSupplierPage(
 export async function probeSupplierPages(
   rows: GalleryProductRow[],
   deps: { fetchImpl?: FetchLike; timeoutMs?: number; samples?: number } = {},
-): Promise<{ ok: boolean; url?: string; status?: number; reason?: string; tried: number }> {
+): Promise<{ ok: boolean; url?: string; status?: number; reason?: string; tried: number; photo?: PhotoProbe }> {
   const samples = rows.slice(0, Math.min(Math.max(1, deps.samples ?? 3), 5));
   const weight = (r: { url?: string; status?: number; reason?: string }) => {
     if (r.status === 403 || r.status === 429) return 3;
@@ -437,7 +531,7 @@ export async function probeSupplierPages(
     if (r.url) return 1; // a 404: this listing is gone, the supplier is not
     return 0;
   };
-  let worst: { ok: boolean; url?: string; status?: number; reason?: string } | null = null;
+  let worst: { ok: boolean; url?: string; status?: number; reason?: string; photo?: PhotoProbe } | null = null;
   for (let i = 0; i < samples.length; i += 1) {
     const result = await probeSupplierPage(samples[i], deps);
     if (result.ok) return { ...result, tried: i + 1 };

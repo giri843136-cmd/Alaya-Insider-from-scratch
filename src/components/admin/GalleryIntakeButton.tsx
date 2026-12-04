@@ -18,8 +18,17 @@ type Report = {
   images: number;
   remaining: number;
   failures: Array<{ id: string; slug: string; reason: string }>;
+  partial?: boolean;
 };
-type Probe = { ok: boolean; url?: string; status?: number; reason?: string; tried?: number } | null;
+type PhotoProbe = { ok: boolean; status?: number; ms?: number; type?: string; reason?: string };
+type Probe = {
+  ok: boolean;
+  url?: string;
+  status?: number;
+  reason?: string;
+  tried?: number;
+  photo?: PhotoProbe;
+} | null;
 
 export default function GalleryIntakeButton() {
   const toast = useToast();
@@ -93,7 +102,9 @@ export default function GalleryIntakeButton() {
         const first = report.failures[0];
         const why = first
           ? `${report.failures.length} product(s) could not be filled — first: ${first.slug} (${first.reason})`
-          : 'no products were filled in the last batch';
+          : report.partial
+            ? 'the batch ran out of time before filling anything — try again'
+            : 'no products were filled in the last batch';
         setStopped(why);
         toast.error(`Gallery images stopped: ${why}`);
         break;
@@ -131,6 +142,13 @@ export default function GalleryIntakeButton() {
           {probe.ok
             ? 'supplier page reachable'
             : `supplier page: ${probe.reason || 'unreachable'}${probe.tried && probe.tried > 1 ? ` (${probe.tried} checked)` : ''}`}
+        </span>
+      )}
+      {probe?.photo && !running && (
+        <span className={`text-[11px] max-w-xs text-right ${probe.photo.ok ? 'text-gray-400' : 'text-red-600'}`}>
+          {probe.photo.ok
+            ? `photos: OK (${((probe.photo.ms ?? 0) / 1000).toFixed(1)} s)`
+            : `photos: ${probe.photo.reason || `HTTP ${probe.photo.status}`}`}
         </span>
       )}
       {stopped && <span className="text-[11px] text-amber-600 max-w-xs text-right">{stopped}</span>}
