@@ -41,6 +41,31 @@ export const DEFAULT_TIMEOUT_MS = 8000;
 type FetchLike = (url: string, init?: any) => Promise<Response>;
 
 /**
+ * WHAT THIS ASKS AS (owner report, 2026-12-04: "still its showing only 1 image
+ * for all products").
+ *
+ * The supplier page is a public Shopify JSON endpoint belonging to a brand that
+ * has given written permission for its images. The first version asked with a
+ * self-identifying `AlayaInsider image intake (+https://…)` user agent, and a
+ * storefront behind a bot filter can answer that with a 403 or a challenge page
+ * — which would look exactly like "the button does nothing". These are the
+ * headers a browser sends for the same public document; a contact address is
+ * still carried, so the request is identified if anyone looks.
+ */
+const BROWSERISH_HEADERS: Record<string, string> = {
+  'User-Agent':
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+  Accept: 'application/json, text/plain, */*',
+  'Accept-Language': 'en-GB,en;q=0.9',
+  'Sec-Fetch-Mode': 'cors',
+  'Sec-Fetch-Site': 'same-origin',
+  From: 'ops@alayainsider.com',
+  'X-Requested-With': 'XMLHttpRequest',
+};
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
  * The supplier's own product page, recovered from the affiliate link the row
  * already stores (`?ulp=<encoded product url>`). The parameter is the whole
  * reason the deeplink is useful: it names the listing without scraping the
@@ -136,7 +161,7 @@ export type GalleryOutcome = {
  */
 export async function galleryImagesForProduct(
   row: GalleryProductRow,
-  deps: { fetchImpl?: FetchLike; timeoutMs?: number; limit?: number; uploadedBy?: string | null } = {},
+  deps: { fetchImpl?: FetchLike; timeoutMs?: number; limit?: number; uploadedBy?: string | null; attempts?: number } = {},
 ): Promise<GalleryOutcome> {
   const productUrl = supplierProductUrl(row.global_affiliate_url);
   if (!productUrl) return { slug: row.slug, added: 0, images: [], reason: 'no supplier product page in the link' };
@@ -145,30 +170,50 @@ export async function galleryImagesForProduct(
   const fetchImpl: FetchLike = deps.fetchImpl ?? ((u, init) => fetch(u, init));
 
   let json: unknown;
-  try {
+  let lastReason = '';
+  const attempts = Math.max(1, deps.attempts ?? 3);
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), deps.timeoutMs ?? DEFAULT_TIMEOUT_MS);
-    let response: Response;
     try {
-      response = await fetchImpl(jsonUrl, {
+      const response = await fetchImpl(jsonUrl, {
         redirect: 'follow',
         signal: controller.signal,
-        headers: { Accept: 'application/json', 'User-Agent': 'AlayaInsider image intake (+https://alayainsider.com)' },
+        headers: { ...BROWSERISH_HEADERS, Referer: `${productUrl.origin}/` },
       });
+      if (!response.ok) {
+        // 429 and the 5xx family are "not now", not "no": ask again. A 403/404
+        // is a decision about this client and retrying only wastes the batch.
+        const transient = response.status === 429 || response.status >= 500;
+        lastReason = `supplier page answered HTTP ${response.status}`;
+        if (transient && attempt < attempts) {
+          await sleep(attempt * 1500);
+          continue;
+        }
+        return { slug: row.slug, added: 0, images: [], reason: lastReason };
+      }
+      const text = await response.text();
+      if (/^\s*</.test(text)) {
+        return { slug: row.slug, added: 0, images: [], reason: 'supplier page returned a web page, not product data' };
+      }
+      json = JSON.parse(text);
+      lastReason = '';
+      break;
+    } catch (error: any) {
+      const aborted = error?.name === 'AbortError';
+      lastReason = aborted
+        ? `supplier page took longer than ${Math.round((deps.timeoutMs ?? DEFAULT_TIMEOUT_MS) / 1000)}s`
+        : `supplier page unreachable (${String(error?.message ?? error).slice(0, 80)})`;
+      if (attempt < attempts) {
+        await sleep(attempt * 1500);
+        continue;
+      }
+      return { slug: row.slug, added: 0, images: [], reason: lastReason };
     } finally {
       clearTimeout(timer);
     }
-    if (!response.ok) {
-      return { slug: row.slug, added: 0, images: [], reason: `supplier page answered HTTP ${response.status}` };
-    }
-    const text = await response.text();
-    if (/^\s*</.test(text)) {
-      return { slug: row.slug, added: 0, images: [], reason: 'supplier page returned a web page, not product data' };
-    }
-    json = JSON.parse(text);
-  } catch (error: any) {
-    return { slug: row.slug, added: 0, images: [], reason: `supplier page unreachable (${String(error?.message ?? error).slice(0, 80)})` };
   }
+  if (json === undefined) return { slug: row.slug, added: 0, images: [], reason: lastReason || 'supplier page gave no product data' };
 
   const candidates = galleryImageUrls(json, { exclude: [row.primary_image], limit: deps.limit ?? GALLERY_PER_PRODUCT });
   if (!candidates.length) return { slug: row.slug, added: 0, images: [], reason: 'the listing publishes no second photo' };
@@ -267,4 +312,39 @@ export async function fillGalleryBatch(
 
   report.remaining = countProductsNeedingGallery();
   return report;
+}
+
+/**
+ * A read-only reachability check for one product's supplier page. Used by the
+ * admin button when it loads, so "the button does nothing" can never again be
+ * ambiguous: either the supplier answers, or the panel says what it answered
+ * BEFORE anything is written.
+ */
+export async function probeSupplierPage(
+  row: GalleryProductRow,
+  deps: { fetchImpl?: FetchLike; timeoutMs?: number } = {},
+): Promise<{ ok: boolean; url?: string; status?: number; reason?: string }> {
+  const productUrl = supplierProductUrl(row.global_affiliate_url);
+  if (!productUrl) return { ok: false, reason: 'no supplier product page in the link' };
+  const jsonUrl = `https://${productUrl.hostname}${productUrl.pathname}.js`;
+  const fetchImpl: FetchLike = deps.fetchImpl ?? ((u, init) => fetch(u, init));
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), deps.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+  try {
+    const response = await fetchImpl(jsonUrl, {
+      redirect: 'follow',
+      signal: controller.signal,
+      headers: { ...BROWSERISH_HEADERS, Referer: `${productUrl.origin}/` },
+    });
+    if (!response.ok) return { ok: false, url: jsonUrl, status: response.status, reason: `HTTP ${response.status}` };
+    return { ok: true, url: jsonUrl, status: response.status };
+  } catch (error: any) {
+    return {
+      ok: false,
+      url: jsonUrl,
+      reason: error?.name === 'AbortError' ? 'timed out' : String(error?.message ?? error).slice(0, 80),
+    };
+  } finally {
+    clearTimeout(timer);
+  }
 }

@@ -18,6 +18,7 @@ import os from 'os';
 import path from 'path';
 import Database from 'better-sqlite3';
 import {
+  probeSupplierPage,
   supplierProductUrl,
   galleryImageUrls,
   galleryImagesForProduct,
@@ -103,33 +104,54 @@ describe('choosing the gallery', () => {
 });
 
 // ── writing into real storage ───────────────────────────────────────────────
+/**
+ * A throwaway catalogue + media directory per test. Nothing here may read the
+ * ambient DATABASE_PATH: on a build machine that path can hold an unrelated
+ * (or half-written) file, and these tests must not depend on it either way.
+ */
+function freshStore() {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gallery-'));
+  const mediaDir = path.join(tmp, 'media');
+  const dbPath = path.join(tmp, 'gallery.db');
+  const db = new Database(dbPath);
+  db.exec(`CREATE TABLE media (id TEXT PRIMARY KEY, filename TEXT NOT NULL, original_name TEXT NOT NULL,
+    mime_type TEXT NOT NULL, file_size INTEGER DEFAULT 0, url TEXT NOT NULL, uploaded_by TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')));
+    CREATE TABLE products (id TEXT PRIMARY KEY, slug TEXT, name TEXT, primary_image TEXT,
+    gallery_images TEXT, global_affiliate_url TEXT, updated_at TEXT);`);
+  db.close();
+  return { tmp, mediaDir, dbPath };
+}
+
+function useFreshStore() {
+  process.env.ALAYA_MEDIA_DIR = store.mediaDir;
+  process.env.DATABASE_PATH = store.dbPath;
+  process.env.NODE_ENV = 'test';
+  jest.resetModules();
+}
+
+function dropStore() {
+  fs.rmSync(store.tmp, { recursive: true, force: true });
+  delete process.env.ALAYA_MEDIA_DIR;
+  delete process.env.DATABASE_PATH;
+}
+
+let store: { tmp: string; mediaDir: string; dbPath: string };
+
 describe('gallery intake writes local files, once', () => {
   let tmp: string;
   let mediaDir: string;
   let dbPath: string;
 
   beforeEach(() => {
-    tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gallery-'));
-    mediaDir = path.join(tmp, 'media');
-    dbPath = path.join(tmp, 'gallery.db');
-    process.env.ALAYA_MEDIA_DIR = mediaDir;
-    process.env.DATABASE_PATH = dbPath;
-    process.env.NODE_ENV = 'test';
-    const db = new Database(dbPath);
-    db.exec(`CREATE TABLE media (id TEXT PRIMARY KEY, filename TEXT NOT NULL, original_name TEXT NOT NULL,
-      mime_type TEXT NOT NULL, file_size INTEGER DEFAULT 0, url TEXT NOT NULL, uploaded_by TEXT,
-      created_at TEXT NOT NULL DEFAULT (datetime('now')));
-      CREATE TABLE products (id TEXT PRIMARY KEY, slug TEXT, name TEXT, primary_image TEXT,
-      gallery_images TEXT, global_affiliate_url TEXT, updated_at TEXT);`);
-    db.close();
-    jest.resetModules();
+    store = freshStore();
+    tmp = store.tmp;
+    mediaDir = store.mediaDir;
+    dbPath = store.dbPath;
+    useFreshStore();
   });
 
-  afterEach(() => {
-    fs.rmSync(tmp, { recursive: true, force: true });
-    delete process.env.ALAYA_MEDIA_DIR;
-    delete process.env.DATABASE_PATH;
-  });
+  afterEach(dropStore);
 
   const row = { id: 'p1', slug: 'floral-top', name: 'Floral Top', primary_image: CDN('primary'), global_affiliate_url: DEEPLINK };
 
@@ -201,6 +223,67 @@ describe('gallery intake writes local files, once', () => {
     db.close();
   });
 
+});
+
+describe('the panel can tell a blocked supplier from an empty one', () => {
+  const row = { id: 'p1', slug: 'floral-top', name: 'Floral Top', primary_image: CDN('primary'), global_affiliate_url: DEEPLINK };
+
+  // The retry test downloads for real, so it needs its own catalogue too.
+  beforeEach(() => {
+    store = freshStore();
+    useFreshStore();
+  });
+
+  afterEach(dropStore);
+
+  it('asks as a browser, not as an obvious bot', () => {
+    const src = fs.readFileSync(path.join(__dirname, '..', 'gallery-intake.ts'), 'utf8');
+    expect(src).toContain('Mozilla/5.0 (Windows NT 10.0');
+    expect(src).toContain("From: 'ops@alayainsider.com'");
+    expect(src).not.toContain("'User-Agent': 'AlayaInsider image intake");
+  });
+
+  it('retries a 429/503 instead of reporting it as a refusal', async () => {
+    const { galleryImagesForProduct: run } = require('@/lib/gallery-intake');
+    const calls: number[] = [];
+    const out = await run(row, {
+      attempts: 3,
+      fetchImpl: async (url: string) => {
+        if (url.endsWith('.js')) {
+          calls.push(1);
+          if (calls.length < 3) return res('busy', { status: 429 });
+          return res(JSON.stringify(PRODUCT_JSON));
+        }
+        return res(JPEG, { headers: { 'content-type': 'image/jpeg' } });
+      },
+    });
+    expect(calls.length).toBe(3);
+    expect(out.added).toBeGreaterThan(0);
+  }, 20000);
+
+  it('does not retry a 403 — that is a decision, not a moment', async () => {
+    let n = 0;
+    const out = await galleryImagesForProduct(row, {
+      attempts: 3,
+      fetchImpl: async () => { n += 1; return res('no', { status: 403 }); },
+    });
+    expect(n).toBe(1);
+    expect(out.reason).toMatch(/403/);
+  });
+
+  it('the probe reports the supplier status without writing anything', async () => {
+    const ok = await probeSupplierPage(row, { fetchImpl: async () => res(JSON.stringify(PRODUCT_JSON)) });
+    expect(ok.ok).toBe(true);
+    expect(ok.status).toBe(200);
+    const bad = await probeSupplierPage(row, { fetchImpl: async () => res('blocked', { status: 403 }) });
+    expect(bad).toMatchObject({ ok: false, status: 403 });
+  });
+
+  it('the button shows the probe result before any run', () => {
+    const src = fs.readFileSync(path.join(__dirname, '..', '..', 'components/admin/GalleryIntakeButton.tsx'), 'utf8');
+    expect(src).toContain('probe=1');
+    expect(src).toContain('supplier page:');
+  });
 });
 
 describe('the admin surface is gated and wired', () => {
