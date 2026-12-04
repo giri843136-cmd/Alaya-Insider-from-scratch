@@ -9,23 +9,54 @@
  *
  * This test runs the real catalogue and fails if any published product cannot
  * be attributed to a department — i.e. if scoping would have to fall back to
- * "show everything" for it. Skips on a clone without a seeded database.
+ * "show everything" for it. Skips when there is no readable catalogue — a fresh
+ * clone, or a build machine where DATABASE_PATH points at an empty file.
  */
 import fs from 'fs';
 import path from 'path';
+import Database from 'better-sqlite3';
 import getDb from '@/lib/db';
 import { loadSearchCatalog } from '@/lib/search-index';
 import { foldWords } from '@/lib/fuzzy-match';
 import { buildSuggestions } from '@/lib/search-suggest';
 
-const HAS_DB = fs.existsSync(path.join(process.cwd(), 'data', 'alaya.db'));
-const describeIfSeeded = HAS_DB ? describe : describe.skip;
+/**
+ * Is there a catalogue to check? Not "does a file exist" — a build can leave an
+ * empty SQLite file behind (CI sets DATABASE_PATH to one), and reading that used
+ * to crash the suite with "no such table: products" instead of skipping. Ask the
+ * file the process will actually read, and ask it for the table we need.
+ */
+function hasReadableCatalogue(): boolean {
+  const configured = (process.env.DATABASE_PATH || '').trim();
+  const file = configured ? path.resolve(configured) : path.join(process.cwd(), 'data', 'alaya.db');
+  if (!fs.existsSync(file)) return false;
+  try {
+    const db = new Database(file, { readonly: true });
+    const found = db
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'products'")
+      .get();
+    db.close();
+    return Boolean(found);
+  } catch {
+    return false;
+  }
+}
+
+const describeIfSeeded = hasReadableCatalogue() ? describe : describe.skip;
 
 const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 describeIfSeeded('department scoping on the real catalogue', () => {
-  const catalog = loadSearchCatalog(getDb() as never);
-  const departments = catalog.categories.filter((c) => c.is_department);
+  // Read inside beforeAll, never at describe scope: jest still executes a
+  // skipped describe's callback, so a load here would throw "no such table"
+  // on a machine that has no catalogue and defeat the skip.
+  let catalog: ReturnType<typeof loadSearchCatalog>;
+  let departments: ReturnType<typeof loadSearchCatalog>['categories'];
+
+  beforeAll(() => {
+    catalog = loadSearchCatalog(getDb() as never);
+    departments = catalog.categories.filter((c) => c.is_department);
+  });
 
   /** The departments a product can legitimately appear under. */
   function departmentsFor(product: (typeof catalog.products)[number]): string[] {
