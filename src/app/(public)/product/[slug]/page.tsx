@@ -13,7 +13,7 @@ import MobileBuyBar from '@/components/public/MobileBuyBar';
 import { withSafeAffiliateUrls } from '@/lib/outbound-url';
 import NewsletterBox from '@/components/public/NewsletterBox';
 import ProductCTA from './ProductCTA';
-import PaidLinkTag from '@/components/public/PaidLinkTag';
+
 import CompareButton from '@/components/public/CompareButton';
 import { enrichProductsWithLivePrice } from '@/lib/amazon-price';
 import { resolveVisitorStore } from '@/lib/geo';
@@ -307,7 +307,9 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                   amazon_url: product.amazon_url,
                   live_store: product.live_store,
                 }} compact />
-                <PaidLinkTag className="mt-1" />
+                {/* The "(paid link)" tag now lives inside the panel, on the
+                    button itself; printing it again here showed it twice
+                    (owner, 2026-12-04). */}
               </div>
             </div>
           )}
