@@ -65,11 +65,22 @@ export async function POST(req: NextRequest) {
   // `skip` is the button's memory of what already failed in THIS run, so one
   // unreachable listing cannot hold up the queue. Strings only, bounded.
   const skip = Array.isArray(body?.skip) ? body.skip.filter((id: unknown) => typeof id === 'string' && id) : [];
-  const report = await fillGalleryBatch({
-    limit: Number.isFinite(limit) ? limit : 12,
-    uploadedBy: user!.id,
-    skip,
-  });
+  let report: Awaited<ReturnType<typeof fillGalleryBatch>>;
+  try {
+    report = await fillGalleryBatch({
+      limit: Number.isFinite(limit) ? limit : 12,
+      uploadedBy: user!.id,
+      skip,
+    });
+  } catch (error: any) {
+    // An exception here used to reach the panel as a bare "HTTP 500", which is
+    // the one thing the owner cannot act on. Say what broke instead.
+    console.error('[gallery-intake] batch failed', error);
+    return NextResponse.json(
+      { error: `the gallery run failed: ${String(error?.message ?? error).slice(0, 200)}` },
+      { status: 500, headers: { 'Cache-Control': 'no-store' } },
+    );
+  }
 
   // A product page that gained photos is stale the moment the files land.
   if (report.filled > 0) invalidateContent('product');
