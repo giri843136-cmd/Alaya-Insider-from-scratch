@@ -94,6 +94,29 @@ const SUPPLIER_IMAGE_HEADERS: Record<string, string> = {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/**
+ * The storefront sometimes publishes a photo as a PROTOCOL-RELATIVE URL —
+ * `//cdn.shopify.com/s/files/...` — which a browser resolves against the page
+ * and `fetch` refuses outright ("Failed to parse URL"). One to two in three
+ * listings came back that way, and every one of them reported "the photos could
+ * not be downloaded". Absolute, always, before anything else touches it.
+ */
+export function absoluteImageUrl(raw: unknown): string | null {
+  const value = String(raw ?? '').trim().replace(/&amp;/g, '&');
+  if (!value) return null;
+  if (value.startsWith('//')) return `https:${value}`;
+  if (/^https:\/\//i.test(value)) return value;
+  return null;
+}
+
+function hostOf(raw: string): string {
+  try {
+    return new URL(raw).hostname;
+  } catch {
+    return 'the image host';
+  }
+}
+
 /** The fewest words that say what actually went wrong, for the panel. */
 function explain(reasons: string[], host: string): string {
   const unique = [...new Set(reasons.map((r) => r.trim()).filter(Boolean))];
@@ -152,7 +175,7 @@ export function galleryImageUrls(
   const out: string[] = [];
   const push = (value: unknown) => {
     if (out.length >= limit) return;
-    const src = typeof value === 'string' ? value.trim() : '';
+    const src = absoluteImageUrl(value);
     if (!src) return;
     const key = supplierImageKey(src);
     if (!key || seen.has(key)) return;
@@ -315,7 +338,7 @@ export async function galleryImagesForProduct(
     images: stored,
     reason: stored.length
       ? undefined
-      : `the listing photos could not be downloaded — ${explain(why, new URL(candidates[0]).hostname)}`,
+      : `the listing photos could not be downloaded — ${explain(why, hostOf(candidates[0]))}`,
   };
 }
 

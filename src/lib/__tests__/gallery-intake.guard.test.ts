@@ -18,6 +18,7 @@ import os from 'os';
 import path from 'path';
 import Database from 'better-sqlite3';
 import {
+  absoluteImageUrl,
   probeSupplierPage,
   probeSupplierPages,
   supplierProductUrl,
@@ -91,6 +92,18 @@ describe('choosing the gallery', () => {
       { limit: 3 },
     );
     expect(out).toEqual([CDN('ok')]);
+  });
+
+  it('makes a protocol-relative photo absolute before anyone fetches it', () => {
+    // Exactly what the storefront publishes — and what fetch() refuses.
+    const out = galleryImageUrls(
+      { images: [{ src: '//cdn.shopify.com/s/files/1/0748/9457/3625/files/one.jpg?v=1' }, { src: CDN('two') }] },
+      { limit: 3 },
+    );
+    expect(out).toEqual([CDN('one'), CDN('two')]);
+    expect(absoluteImageUrl('//cdn.shopify.com/s/files/x.jpg')).toBe('https://cdn.shopify.com/s/files/x.jpg');
+    expect(absoluteImageUrl('https://cdn.shopify.com/s/files/x.jpg')).toBe('https://cdn.shopify.com/s/files/x.jpg');
+    expect(absoluteImageUrl('http://cdn.shopify.com/s/files/x.jpg')).toBeNull();
   });
 
   it('deduplicates variants that reuse an image', () => {
@@ -222,6 +235,26 @@ describe('gallery intake writes local files, once', () => {
     expect(JSON.parse(rows[0].gallery_images)).toHaveLength(3);
     expect(JSON.parse(rows[1].gallery_images)).toEqual(['/api/uploads/operator.jpg']); // untouched
     db.close();
+  });
+
+  it('downloads a protocol-relative photo instead of failing the whole product', async () => {
+    const { galleryImagesForProduct: run } = require('@/lib/gallery-intake');
+    const calls: string[] = [];
+    const json = {
+      images: [
+        { src: '//cdn.shopify.com/s/files/1/0748/9457/3625/files/proto-a.jpg?v=1' },
+        { src: '//cdn.shopify.com/s/files/1/0748/9457/3625/files/proto-b.jpg?v=1' },
+      ],
+    };
+    const out = await run(row, {
+      fetchImpl: async (url: string) => {
+        calls.push(url);
+        if (url.endsWith('.js')) return res(JSON.stringify(json));
+        return res(JPEG, { headers: { 'content-type': 'image/jpeg' } });
+      },
+    });
+    expect(calls.filter((u) => u.includes('proto-')).every((u) => u.startsWith('https://'))).toBe(true);
+    expect(out.added).toBe(2);
   });
 
   it('asks for the photos as a browser does, and repeats the refusal it got', async () => {
