@@ -243,7 +243,10 @@ async function fetchRemoteImageOnce(
   const maxBytes = deps.maxBytes ?? DEFAULT_MAX_BYTES;
   const maxRedirects = deps.maxRedirects ?? DEFAULT_MAX_REDIRECTS;
 
-  let current = driveId ? driveDownloadUrl(driveId) : String(rawUrl).trim().replace(/&amp;/g, '&');
+  const rawLink = String(rawUrl).trim().replace(/&amp;/g, '&');
+  // `//cdn.shopify.com/…` is what a storefront publishes for a photo and what
+  // `fetch` refuses outright; the scheme is implied by the page it came from.
+  let current = driveId ? driveDownloadUrl(driveId) : rawLink.startsWith('//') ? `https:${rawLink}` : rawLink;
   for (let hop = 0; hop <= maxRedirects; hop++) {
     let parsed: URL;
     try {
