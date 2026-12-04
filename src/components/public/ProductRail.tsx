@@ -17,7 +17,7 @@ import Image from 'next/image';
  *
  * HONESTY RULES (unchanged, and they are why this card has no price line):
  * the catalogue carries no live price, so the only price copy is the honest
- * "See live price on Amazon" note — never an invented number, never a
+ * "See today's price" note — never an invented number, never a
  * discount badge, never a strike-through.
  */
 export default function ProductRail({
@@ -203,7 +203,7 @@ export default function ProductRail({
                     <Link href={`/product/${p.slug}`} className="break-words hover:underline">{p.name}</Link>
                   </h3>
                   {p.brand_name && <p className="mt-0.5 truncate text-[11px] text-ink-muted">{p.brand_name}</p>}
-                  <p className="mt-auto pt-1.5 text-[11px] italic text-ink-muted/80">See live price on Amazon</p>
+                  <p className="mt-auto pt-1.5 text-[11px] italic text-ink-muted/80">See today&apos;s price</p>
                 </article>
               </div>
             ))}

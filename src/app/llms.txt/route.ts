@@ -55,7 +55,7 @@ export function GET() {
     `> ${DESCRIPTION}`,
     '',
     'Prices: this site does not store or republish retailer prices as if they were offers. A ' +
-      'product page says "See live price on Amazon" and the live price is fetched at request ' +
+      'product page says "See today\'s price" and the live price is fetched at request ' +
       'time, so treat any figure as a snapshot and the retailer as the source of truth. ' +
       'Affiliate links are marked as such on every page that carries them.',
     '',

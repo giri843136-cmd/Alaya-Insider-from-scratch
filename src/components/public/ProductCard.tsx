@@ -121,7 +121,7 @@ export default function ProductCard({ product, index = 0 }: Props) {
 
         <div className="mt-auto flex items-end justify-between gap-3 pt-3">
           <div className="min-w-0">
-            <p className="truncate text-[11.5px] text-ink-muted">See live price on Amazon</p>
+            <p className="truncate text-[11.5px] text-ink-muted">See today&apos;s price</p>
             {hasAffiliate && <PaidLinkTag className="mt-0.5" />}
           </div>
           <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded text-ink-muted/70 transition-all duration-300 group-hover:bg-forest group-hover:text-white">

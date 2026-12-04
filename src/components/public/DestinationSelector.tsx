@@ -3,7 +3,7 @@
 import PaidLinkTag from './PaidLinkTag';
 import { sendClickBeacon } from '@/lib/click-beacon';
 import { safeOutboundUrl } from '@/lib/outbound-url';
-import { resolveStore, storeRegionLabel, type StoreSlot } from '@/lib/store-labels';
+import { resolveDestination, storeRegionLabel, type ResolvedDestination, type StoreSlot } from '@/lib/store-labels';
 
 interface Props { product: any; compact?: boolean; }
 
@@ -19,6 +19,8 @@ interface Destination {
    */
   provider: string;
   isAmazon: boolean;
+  /** 'amazon' | 'brand' (ChicMe …) | 'retailer' — drives the disclosure line. */
+  program: ResolvedDestination['program'];
   /** True when the href is an Amazon short link we labelled by its column. */
   viaShortLink: boolean;
   countryLabel: string;
@@ -54,26 +56,22 @@ interface Destination {
 export default function DestinationSelector({ product, compact = false }: Props) {
   const p = product;
 
-  const resolve = (raw: unknown): { href: string; host: string } | null => {
+  const toDestination = (key: 'in' | 'us', raw: unknown): Destination | null => {
     const href = safeOutboundUrl(raw);
     if (!href) return null;
-    try {
-      return { href, host: new URL(href).hostname.toLowerCase().replace(/^www\./, '') };
-    } catch {
-      return null;
-    }
-  };
-
-  const toDestination = (key: 'in' | 'us', raw: unknown): Destination | null => {
-    const resolved = resolve(raw);
-    if (!resolved) return null;
-    const { href, host } = resolved;
-    // THE STORE THE SHOPPER THINKS IN (owner, 2026-11-30). "Shop at
-    // link.amazon" named the link, not the shop; the admin's Store name field
-    // now wins, then the marketplace the URL names, then the storefront this
-    // column serves (India → amazon.in, global → amazon.com).
+    // THE STORE THE SHOPPER THINKS IN (owner, 2026-11-30, extended 2026-12-04).
+    // "Shop at link.amazon" named the link, not the shop. A network deeplink
+    // (rzekl.com → chicme.com) had the same defect one layer further out: the
+    // panel named the middleman. The resolver unwraps the hop first, then the
+    // admin's Store name wins, then the marketplace the URL names, then the
+    // storefront this column serves, then the brand we are promoting.
     const slot: StoreSlot = key === 'in' ? 'india' : 'global';
-    const identity = resolveStore(host, slot, key === 'in' ? p.india_store_label : p.global_store_label);
+    const identity = resolveDestination(
+      href,
+      slot,
+      key === 'in' ? p.india_store_label : p.global_store_label,
+      p.brand_name,
+    );
     const provider = identity.store;
     const amazon = identity.isAmazon;
     // Never "Retailer": a shopper reads a region, and for an opaque short link
@@ -84,7 +82,17 @@ export default function DestinationSelector({ product, compact = false }: Props)
       : provider === 'amazon.in' ? '🇮🇳'
       : provider === 'amazon.com' ? '🇺🇸'
       : '🌍';
-    return { key, href, host, provider, isAmazon: amazon, viaShortLink: identity.viaShortLink, countryLabel, flag };
+    return {
+      key,
+      href,
+      host: identity.host,
+      provider,
+      isAmazon: amazon,
+      program: identity.program,
+      viaShortLink: identity.viaShortLink,
+      countryLabel,
+      flag,
+    };
   };
 
   const indiaDest = p.india_active
@@ -127,11 +135,18 @@ export default function DestinationSelector({ product, compact = false }: Props)
   // copy anywhere in this component.
   const honestPriceNote =
     "We don't publish prices here — the price changes constantly. Tap to see today's price and availability.";
-  // Exact FTC/Amazon Associates disclosure sentence, adjacent to every CTA.
-  const associateDisclosure = 'As an Amazon Associate I earn from qualifying purchases.';
+  // The disclosure has to match the link it sits beside (owner, 2026-12-04).
+  // "As an Amazon Associate…" is Amazon's sentence for Amazon links; printed
+  // under a ChicMe link it claimed a program that link does not use.
+  const companyDisclosure = 'We may earn a commission from qualifying purchases made through this link.';
 
   const primary = destinations[0];
   const secondary = destinations.slice(1);
+  /** Amazon's own sentence only where an Amazon link is actually rendered. */
+  const disclosureFor = (d: Destination) =>
+    d.isAmazon ? 'As an Amazon Associate I earn from qualifying purchases.' : companyDisclosure;
+  const anyAmazon = destinations.some((d) => d.isAmazon);
+  const allAmazon = destinations.every((d) => d.isAmazon);
 
   const card = (d: Destination, isPrimary: boolean) => (
     <a
@@ -183,6 +198,9 @@ export default function DestinationSelector({ product, compact = false }: Props)
             <span className="sr-only"> (opens in a new tab)</span>
           </div>
           <PaidLinkTag className="mt-1.5" />
+          {/* TASK 27: disclosure must be >=14px and >=4.5:1 against its
+              background. text-[14px] font-medium on white is ~7.0:1. */}
+          <p className="text-[14px] font-medium text-gray-600 mt-1">{disclosureFor(d)}</p>
         </div>
       </div>
     </a>
@@ -192,12 +210,12 @@ export default function DestinationSelector({ product, compact = false }: Props)
     <div className={compact ? '' : 'my-10'}>
       <div className={compact ? 'mb-4' : 'mb-6'}>
         <h2 className={`font-semibold text-accent ${compact ? 'text-base' : 'text-[17px]'}`}>
-          {primary.isAmazon ? 'Buy on Amazon' : 'Where to buy'}
+          {allAmazon ? 'Buy on Amazon' : 'Where to buy'}
         </h2>
         <p className="text-[13px] text-gray-400 mt-1">
           {primary.isAmazon
             ? `Opens ${primary.provider} in a new tab — the price and availability you see there are Amazon's.`
-            : `Opens ${primary.provider} in a new tab.`}
+            : `Opens ${primary.provider} in a new tab — the price and availability you see there are ${primary.provider}'s.`}
         </p>
       </div>
 
@@ -206,11 +224,9 @@ export default function DestinationSelector({ product, compact = false }: Props)
         {secondary.map((d) => card(d, false))}
       </div>
 
-      <p className="text-[14px] text-gray-400 mt-4">{honestPriceNote}</p>
-      {/* TASK 27: disclosure must be >=14px and >=4.5:1 against its background
-          (was text-[11px] text-gray-400). text-[14px] font-medium on white is
-          ~7.0:1. Compliance tests assert these classes. */}
-      <p className="text-[14px] font-medium text-gray-600 mt-1">{associateDisclosure}</p>
+      {/* The price sentence and the disclosure live ON each card, beside the
+          button they describe — repeating them underneath duplicated the copy
+          the owner saw twice on the live page (2026-12-04). */}
     </div>
   );
 }
