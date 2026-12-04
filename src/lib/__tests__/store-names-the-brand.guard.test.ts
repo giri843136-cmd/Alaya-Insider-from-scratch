@@ -142,6 +142,18 @@ describe('the live panel on a ChicMe product', () => {
     expect(page).toMatch(/shown on \$\{storeName\}/);
   });
 
+  it('the product page hands the panel the brand and the Store name fields', () => {
+    // It used to pass only ids and URLs — so the panel could not name the brand
+    // (it printed chicme.com) and the admin Store name field was ignored here.
+    const page = require('fs').readFileSync(
+      require('path').join(process.cwd(), 'src/app/(public)/product/[slug]/page.tsx'),
+      'utf8',
+    );
+    expect(page).toMatch(/brand_name: product\.brand_name/);
+    expect(page).toMatch(/global_store_label: product\.global_store_label/);
+    expect(page).toMatch(/india_store_label: product\.india_store_label/);
+  });
+
   it('cards no longer promise an Amazon price', () => {
     const fs = require('fs');
     const path = require('path');
