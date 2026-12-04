@@ -1,0 +1,105 @@
+'use client';
+/**
+ * "Add gallery images" — the owner's 2-3 photos per product, in one click.
+ *
+ * The button loops the bounded admin route (12 products per request, each
+ * fetching the supplier's product JSON and up to three photos) until nothing is
+ * left, showing progress as it goes. A batch failure stops the loop and prints
+ * the reason, so a supplier that starts refusing is visible immediately rather
+ * than looking like a button that does nothing.
+ */
+import { useCallback, useEffect, useState } from 'react';
+import { useToast } from '@/components/admin/ToastProvider';
+import { writeAdmin, AdminWriteError } from '@/lib/admin-auth-context';
+
+type Report = { scanned: number; filled: number; images: number; remaining: number; failures: Array<{ slug: string; reason: string }> };
+
+export default function GalleryIntakeButton() {
+  const toast = useToast();
+  const [remaining, setRemaining] = useState<number | null>(null);
+  const [running, setRunning] = useState(false);
+  const [progress, setProgress] = useState({ filled: 0, images: 0 });
+  const [stopped, setStopped] = useState<string | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    fetch('/api/admin/products/gallery-intake', { headers: { Accept: 'application/json' } })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (alive && d && typeof d.remaining === 'number') setRemaining(d.remaining); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, []);
+
+  const run = useCallback(async () => {
+    setRunning(true);
+    setStopped(null);
+    setProgress({ filled: 0, images: 0 });
+    let filled = 0;
+    let images = 0;
+    for (let i = 0; i < 200; i += 1) {
+      let payload: Report | null = null;
+      try {
+        // Every admin write goes through the writeAdmin choke point (the
+        // guard in admin-write-chokepoint.guard.test.ts enforces it), so a
+        // session that expired mid-run surfaces as a named error, never as a
+        // button that silently stops.
+        payload = (await writeAdmin('/api/admin/products/gallery-intake', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ limit: 12 }),
+        })) as Report;
+      } catch (error: any) {
+        const why = error instanceof AdminWriteError ? error.message : String(error?.message || 'the request failed');
+        setStopped(why);
+        toast.error(`Gallery images stopped: ${why}`);
+        break;
+      }
+      const report = payload;
+      if (!report) break;
+      filled += report.filled;
+      images += report.images;
+      setProgress({ filled, images });
+      setRemaining(report.remaining);
+      if (report.remaining === 0) break;
+      // Nothing moved and the supplier gave reasons: report and stop rather
+      // than hammering the same failures 200 times.
+      if (report.filled === 0) {
+        const first = report.failures[0];
+        const why = first
+          ? `${report.failures.length} product(s) could not be filled — first: ${first.slug} (${first.reason})`
+          : 'no products were filled in the last batch';
+        setStopped(why);
+        toast.error(`Gallery images stopped: ${why}`);
+        break;
+      }
+    }
+    setRunning(false);
+    if (filled > 0) {
+      // Success may be quiet; failure may not.
+      toast.success(`Added ${images} photos to ${filled} products.`);
+    }
+  }, [toast]);
+
+  return (
+    <div className="flex flex-col items-end gap-1">
+      <button
+        type="button"
+        disabled={running || remaining === 0}
+        onClick={run}
+        title="Fetch the supplier's own gallery photos for products that have only a primary image"
+        className="px-4 py-2 border border-gray-200 text-gray-600 text-sm rounded-md hover:border-accent transition-colors disabled:opacity-50"
+      >
+        {running ? `Adding photos… ${progress.images}` : 'Add gallery images'}
+      </button>
+      <span className="text-[11px] text-gray-400">
+        {remaining === null
+          ? 'checking…'
+          : remaining === 0
+            ? 'every product has a gallery'
+            : `${remaining} product(s) have one photo`}
+        {running ? ` · ${progress.filled} done` : ''}
+      </span>
+      {stopped && <span className="text-[11px] text-amber-600 max-w-xs text-right">{stopped}</span>}
+    </div>
+  );
+}
