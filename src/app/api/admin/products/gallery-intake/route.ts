@@ -5,7 +5,7 @@ import {
   fillGalleryBatch,
   countProductsNeedingGallery,
   productsNeedingGallery,
-  probeSupplierPage,
+  probeSupplierPages,
   GALLERY_PER_PRODUCT,
 } from '@/lib/gallery-intake';
 import { invalidateContent } from '@/lib/revalidate';
@@ -37,10 +37,11 @@ export async function GET(req: NextRequest) {
   // ?probe=1 answers "can this server reach the supplier at all?" with the
   // supplier's own status code, before a single image is requested. The panel
   // shows it while the button is still idle.
-  let probe: Awaited<ReturnType<typeof probeSupplierPage>> | null = null;
+  let probe: Awaited<ReturnType<typeof probeSupplierPages>> | null = null;
   if (req.nextUrl.searchParams.get('probe') === '1' && remaining > 0) {
-    const [first] = productsNeedingGallery(1);
-    if (first) probe = await probeSupplierPage(first);
+    // Three samples, not one: a dead listing must not be read as a blocked supplier.
+    const samples = productsNeedingGallery(3);
+    if (samples.length) probe = await probeSupplierPages(samples, { samples: 3 });
   }
 
   return NextResponse.json(
@@ -61,9 +62,13 @@ export async function POST(req: NextRequest) {
     body = {};
   }
   const limit = Number(body?.limit);
+  // `skip` is the button's memory of what already failed in THIS run, so one
+  // unreachable listing cannot hold up the queue. Strings only, bounded.
+  const skip = Array.isArray(body?.skip) ? body.skip.filter((id: unknown) => typeof id === 'string' && id) : [];
   const report = await fillGalleryBatch({
     limit: Number.isFinite(limit) ? limit : 12,
     uploadedBy: user!.id,
+    skip,
   });
 
   // A product page that gained photos is stale the moment the files land.
