@@ -1,7 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ensureDbReady } from '@/lib/init';
 import { getAuthUser } from '@/lib/auth';
-import { fillGalleryBatch, countProductsNeedingGallery, GALLERY_PER_PRODUCT } from '@/lib/gallery-intake';
+import {
+  fillGalleryBatch,
+  countProductsNeedingGallery,
+  productsNeedingGallery,
+  probeSupplierPage,
+  GALLERY_PER_PRODUCT,
+} from '@/lib/gallery-intake';
 import { invalidateContent } from '@/lib/revalidate';
 
 /**
@@ -22,12 +28,23 @@ function authorized(user: Awaited<ReturnType<typeof getAuthUser>>) {
   return Boolean(user && (user.permissions.all || user.permissions.products));
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   ensureDbReady();
   const user = await getAuthUser();
   if (!authorized(user)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+
+  const remaining = countProductsNeedingGallery();
+  // ?probe=1 answers "can this server reach the supplier at all?" with the
+  // supplier's own status code, before a single image is requested. The panel
+  // shows it while the button is still idle.
+  let probe: Awaited<ReturnType<typeof probeSupplierPage>> | null = null;
+  if (req.nextUrl.searchParams.get('probe') === '1' && remaining > 0) {
+    const [first] = productsNeedingGallery(1);
+    if (first) probe = await probeSupplierPage(first);
+  }
+
   return NextResponse.json(
-    { remaining: countProductsNeedingGallery(), perProduct: GALLERY_PER_PRODUCT },
+    { remaining, perProduct: GALLERY_PER_PRODUCT, probe },
     { status: 200, headers: { 'Cache-Control': 'no-store' } },
   );
 }

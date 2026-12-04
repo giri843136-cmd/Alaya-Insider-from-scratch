@@ -13,6 +13,7 @@ import { useToast } from '@/components/admin/ToastProvider';
 import { writeAdmin, AdminWriteError } from '@/lib/admin-auth-context';
 
 type Report = { scanned: number; filled: number; images: number; remaining: number; failures: Array<{ slug: string; reason: string }> };
+type Probe = { ok: boolean; url?: string; status?: number; reason?: string } | null;
 
 export default function GalleryIntakeButton() {
   const toast = useToast();
@@ -20,12 +21,19 @@ export default function GalleryIntakeButton() {
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState({ filled: 0, images: 0 });
   const [stopped, setStopped] = useState<string | null>(null);
+  const [probe, setProbe] = useState<Probe>(null);
 
   useEffect(() => {
     let alive = true;
-    fetch('/api/admin/products/gallery-intake', { headers: { Accept: 'application/json' } })
+    // ?probe=1 also answers "can the server reach ChicMe at all?" with the
+    // supplier's own status code, so a blocked fetch is visible BEFORE the run.
+    fetch('/api/admin/products/gallery-intake?probe=1', { headers: { Accept: 'application/json' } })
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => { if (alive && d && typeof d.remaining === 'number') setRemaining(d.remaining); })
+      .then((d) => {
+        if (!alive || !d) return;
+        if (typeof d.remaining === 'number') setRemaining(d.remaining);
+        if (d.probe) setProbe(d.probe as Probe);
+      })
       .catch(() => {});
     return () => { alive = false; };
   }, []);
@@ -99,6 +107,11 @@ export default function GalleryIntakeButton() {
             : `${remaining} product(s) have one photo`}
         {running ? ` · ${progress.filled} done` : ''}
       </span>
+      {probe && !running && (
+        <span className={`text-[11px] max-w-xs text-right ${probe.ok ? 'text-gray-400' : 'text-red-600'}`}>
+          {probe.ok ? 'supplier page reachable' : `supplier page: ${probe.reason || 'unreachable'}`}
+        </span>
+      )}
       {stopped && <span className="text-[11px] text-amber-600 max-w-xs text-right">{stopped}</span>}
     </div>
   );

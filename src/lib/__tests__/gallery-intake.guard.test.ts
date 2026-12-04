@@ -18,6 +18,7 @@ import os from 'os';
 import path from 'path';
 import Database from 'better-sqlite3';
 import {
+  probeSupplierPage,
   supplierProductUrl,
   galleryImageUrls,
   galleryImagesForProduct,
@@ -201,6 +202,58 @@ describe('gallery intake writes local files, once', () => {
     db.close();
   });
 
+});
+
+describe('the panel can tell a blocked supplier from an empty one', () => {
+  const row = { id: 'p1', slug: 'floral-top', name: 'Floral Top', primary_image: CDN('primary'), global_affiliate_url: DEEPLINK };
+
+  it('asks as a browser, not as an obvious bot', () => {
+    const src = fs.readFileSync(path.join(__dirname, '..', 'gallery-intake.ts'), 'utf8');
+    expect(src).toContain('Mozilla/5.0 (Windows NT 10.0');
+    expect(src).toContain("From: 'ops@alayainsider.com'");
+    expect(src).not.toContain("'User-Agent': 'AlayaInsider image intake");
+  });
+
+  it('retries a 429/503 instead of reporting it as a refusal', async () => {
+    const calls: number[] = [];
+    const out = await galleryImagesForProduct(row, {
+      attempts: 3,
+      fetchImpl: async (url: string) => {
+        if (url.endsWith('.js')) {
+          calls.push(1);
+          if (calls.length < 3) return res('busy', { status: 429 });
+          return res(JSON.stringify(PRODUCT_JSON));
+        }
+        return res(JPEG, { headers: { 'content-type': 'image/jpeg' } });
+      },
+    });
+    expect(calls.length).toBe(3);
+    expect(out.added).toBeGreaterThan(0);
+  }, 20000);
+
+  it('does not retry a 403 — that is a decision, not a moment', async () => {
+    let n = 0;
+    const out = await galleryImagesForProduct(row, {
+      attempts: 3,
+      fetchImpl: async () => { n += 1; return res('no', { status: 403 }); },
+    });
+    expect(n).toBe(1);
+    expect(out.reason).toMatch(/403/);
+  });
+
+  it('the probe reports the supplier status without writing anything', async () => {
+    const ok = await probeSupplierPage(row, { fetchImpl: async () => res(JSON.stringify(PRODUCT_JSON)) });
+    expect(ok.ok).toBe(true);
+    expect(ok.status).toBe(200);
+    const bad = await probeSupplierPage(row, { fetchImpl: async () => res('blocked', { status: 403 }) });
+    expect(bad).toMatchObject({ ok: false, status: 403 });
+  });
+
+  it('the button shows the probe result before any run', () => {
+    const src = fs.readFileSync(path.join(__dirname, '..', '..', 'components/admin/GalleryIntakeButton.tsx'), 'utf8');
+    expect(src).toContain('probe=1');
+    expect(src).toContain('supplier page:');
+  });
 });
 
 describe('the admin surface is gated and wired', () => {
