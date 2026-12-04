@@ -1,0 +1,298 @@
+/**
+ * AFFILIATE LINK HEALTH (owner, 2026-12-04).
+ *
+ * "Make sure the generated affiliate links operate correctly and target actions
+ * for them will be counted in future reports."
+ *
+ * The owner pasted one of his own product pages into Admitad's Link Checker and
+ * got "Error in URL": that tool only accepts AFFILIATE-NETWORK links, and a
+ * product page on alayainsider.com is not one. Rather than explain it once and
+ * wait for the next time, the same three questions are answered here, for one
+ * pasted link or for the whole catalogue:
+ *
+ *   1. Is this actually an affiliate link? (network, program, destination)
+ *   2. Will the click be ATTRIBUTED? An Admitad deeplink without a `subid`
+ *      still credits the account, but the report cannot say which page or
+ *      product earned it — so this is reported as a tracking gap, not a pass.
+ *   3. Does it still work? Redirect chains are followed by hand, every hop
+ *      checked, and the final answer is the supplier's own status code.
+ *
+ * Nothing here writes. It reads a stored link, or a pasted one, and says what
+ * it is, what it will record, and what it answered.
+ */
+
+const ADMITAD_HOSTS = new Set(['ad.admitad.com', 'rzekl.com', 'www.rzekl.com']);
+
+/** Link shorteners the owner listed; they are resolved, not guessed at. */
+export const SHORTENERS: Record<string, string> = {
+  'bit.ly': 'bit.ly',
+  'goo.gl': 'goo.gl',
+  'vk.cc': 'vk.cc',
+  'eb.by': 'eb.by',
+  'tinyurl.com': 'tinyurl.com',
+  'is.gd': 'is.gd',
+  'clck.ru': 'clck.ru',
+  'tr.im': 'tr.im',
+  'snipurl.com': 'snipurl.com',
+  'u.to': 'u.to',
+  'tiny.cc': 'tiny.cc',
+};
+
+export type LinkFacts = {
+  url: string;
+  kind: 'affiliate' | 'shortener' | 'own-site' | 'other' | 'invalid';
+  network: 'admitad' | 'amazon' | 'chicme' | 'none';
+  programId: string;
+  destination: string;
+  destinationOk: boolean;
+  tracked: boolean;
+  issues: string[];
+};
+
+export type LinkCheck = LinkFacts & {
+  reachable: boolean;
+  status?: number;
+  finalUrl?: string;
+  ms: number;
+  hops: number;
+};
+
+function hostOf(url: URL): string {
+  return url.hostname.toLowerCase().replace(/^www\./, '');
+}
+
+/** What this link is, and whether its click will be attributable. Read-only. */
+export function inspectAffiliateUrl(raw: string): LinkFacts {
+  const base: LinkFacts = {
+    url: String(raw || '').trim(),
+    kind: 'invalid',
+    network: 'none',
+    programId: '',
+    destination: '',
+    destinationOk: false,
+    tracked: false,
+    issues: [],
+  };
+  if (!base.url) return { ...base, issues: ['no link given'] };
+
+  let url: URL;
+  try {
+    url = new URL(base.url);
+  } catch {
+    return { ...base, issues: ['that is not a URL — it needs the whole thing, starting with https://'] };
+  }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') {
+    return { ...base, issues: ['the link is not http(s)'] };
+  }
+  if (url.protocol === 'http:') base.issues.push('the link is http, not https');
+
+  const host = hostOf(url);
+
+  // The mistake that started this: our own product page pasted into a checker
+  // that only understands affiliate-network links.
+  if (host === 'alayainsider.com' || host.endsWith('.alayainsider.com')) {
+    return {
+      ...base,
+      kind: 'own-site',
+      issues: [
+        ...base.issues,
+        'this is your own product page, not an affiliate link — a checker (or a click) cannot earn from it. Use the link the Buy button points at.',
+      ],
+    };
+  }
+
+  if (SHORTENERS[host]) {
+    return {
+      ...base,
+      kind: 'shortener',
+      issues: [...base.issues, `shortened by ${SHORTENERS[host]} — the destination is only known after following it`],
+    };
+  }
+
+  if (ADMITAD_HOSTS.has(host)) {
+    const ulp = url.searchParams.get('ulp') || '';
+    const programId = url.searchParams.get('f_id') || url.searchParams.get('campaign_id') || '';
+    let destinationOk = false;
+    let destinationHost = '';
+    if (ulp) {
+      try {
+        const target = new URL(ulp);
+        destinationHost = hostOf(target);
+        destinationOk = target.protocol === 'https:';
+      } catch {
+        destinationOk = false;
+      }
+    }
+    const tracked = Boolean(url.searchParams.get('subid') || url.searchParams.get('subid1'));
+    return {
+      ...base,
+      kind: 'affiliate',
+      network: 'admitad',
+      programId,
+      destination: ulp,
+      destinationOk,
+      tracked,
+      issues: [
+        ...base.issues,
+        ...(programId ? [] : ['no program id (f_id) — the click would not be credited to a campaign']),
+        ...(ulp ? [] : ['no destination (ulp) — the click has nowhere to land']),
+        ...(ulp && !destinationOk ? ['the destination is not a valid https product page'] : []),
+        ...(tracked
+          ? []
+          : ['no subid — the click is credited to the account but your reports cannot say which product earned it']),
+      ],
+    };
+  }
+
+  if (host.endsWith('amazon.com') || host.endsWith('amazon.in') || host.endsWith('amzn.to')) {
+    const tag = url.searchParams.get('tag') || '';
+    return {
+      ...base,
+      kind: 'affiliate',
+      network: 'amazon',
+      programId: tag,
+      destination: url.toString(),
+      destinationOk: true,
+      tracked: Boolean(tag),
+      issues: [...base.issues, ...(tag ? [] : ['no Associates tag — this link pays nobody'])],
+    };
+  }
+
+  if (host.endsWith('chicme.com')) {
+    return {
+      ...base,
+      kind: 'other',
+      network: 'chicme',
+      destination: url.toString(),
+      destinationOk: true,
+      issues: [...base.issues, 'this is the supplier page itself, not an affiliate link — a click here pays nothing'],
+    };
+  }
+
+  return {
+    ...base,
+    kind: 'other',
+    issues: [...base.issues, `the host ${host} is not a known affiliate network, shortener or supplier`],
+  };
+}
+
+/**
+ * Follow a link to its answer, by hand, at most four hops, checking every hop.
+ * A shortener is resolved this way too, and the resolved link is inspected so
+ * "bit.ly → Admitad → supplier" is reported as what it actually is.
+ */
+export async function checkAffiliateUrl(
+  raw: string,
+  deps: { fetchImpl?: (url: string, init?: any) => Promise<Response>; timeoutMs?: number } = {},
+): Promise<LinkCheck> {
+  const started = Date.now();
+  const fetchImpl = deps.fetchImpl ?? ((u, init) => fetch(u, init));
+  const timeoutMs = deps.timeoutMs ?? 8000;
+  const facts = inspectAffiliateUrl(raw);
+  if (facts.kind === 'invalid') {
+    return { ...facts, reachable: false, ms: Date.now() - started, hops: 0 };
+  }
+
+  let current = facts.url;
+  let hops = 0;
+  let resolved: LinkFacts | null = null;
+
+  for (let hop = 0; hop < 4; hop += 1) {
+    hops = hop + 1;
+    let response: Response;
+    try {
+      response = await fetchImpl(current, {
+        redirect: 'manual',
+        headers: {
+          'User-Agent':
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+          Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+          'Accept-Language': 'en-GB,en;q=0.9',
+        },
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+    } catch (error: any) {
+      return {
+        ...facts,
+        reachable: false,
+        ms: Date.now() - started,
+        hops,
+        issues: [
+          ...facts.issues,
+          error?.name === 'TimeoutError' || error?.name === 'AbortError'
+            ? `no answer in ${Math.round(timeoutMs / 1000)} s`
+            : `the request failed (${String(error?.message ?? error).slice(0, 80)})`,
+        ],
+      };
+    }
+
+    if (response.status >= 300 && response.status < 400) {
+      const location = response.headers.get('location');
+      if (!location) {
+        return {
+          ...facts,
+          reachable: false,
+          status: response.status,
+          ms: Date.now() - started,
+          hops,
+          issues: [...facts.issues, `answered ${response.status} with no destination`],
+        };
+      }
+      current = new URL(location, current).toString();
+      // A shortener's real destination is the interesting one: inspect it.
+      if (facts.kind === 'shortener' && !resolved) resolved = inspectAffiliateUrl(current);
+      continue;
+    }
+
+    const finalFacts = resolved ?? facts;
+    return {
+      ...finalFacts,
+      reachable: response.ok,
+      status: response.status,
+      finalUrl: current,
+      ms: Date.now() - started,
+      hops,
+      issues: [
+        ...finalFacts.issues,
+        ...(response.ok ? [] : [`the destination answered HTTP ${response.status}`]),
+        ...(finalFacts.kind !== 'affiliate' && facts.kind !== 'shortener'
+          ? []
+          : resolved && resolved.kind !== 'affiliate'
+            ? [`it resolves to ${resolved.kind === 'own-site' ? 'your own site' : resolved.network}, not an affiliate link — clicks there pay nothing`]
+            : []),
+      ],
+    };
+  }
+
+  return {
+    ...(resolved ?? facts),
+    reachable: false,
+    ms: Date.now() - started,
+    hops,
+    issues: [...(resolved ?? facts).issues, 'it redirected more than four times'],
+  };
+}
+
+/**
+ * THE CLICK THAT MUST BE COUNTED.
+ *
+ * Admitad credits an account from the deeplink alone, but a report can only say
+ * WHICH product earned a click if the link carries a `subid`. Added at the
+ * redirect boundary, never stored: the catalogue keeps the link the feed sent,
+ * and only links on a known affiliate host are touched at all.
+ */
+export function withAffiliateTracking(raw: string, slug: string): string {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return raw;
+  }
+  if (!ADMITAD_HOSTS.has(url.hostname.toLowerCase())) return raw;
+  if (!url.searchParams.get('subid')) url.searchParams.set('subid', 'alayainsider');
+  if (!url.searchParams.get('subid1')) {
+    const value = String(slug || '').trim().slice(0, 64);
+    if (value) url.searchParams.set('subid1', value);
+  }
+  return url.toString();
+}

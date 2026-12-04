@@ -80,6 +80,20 @@ describe('the draft keeps only what the supplier backs', () => {
     expect(report.summary).toMatchObject({ total: 2, keep: 2, drop: 0, ranked: 2, unranked: 0 });
   });
 
+  it('never drops a marketplace it cannot rank — the same rules, applied safely', () => {
+    // A future Amazon import: no rail exists for it, so absence of a ranking is
+    // not evidence, and the row is kept with that said plainly.
+    const amazon = ROW({
+      id: 'az1',
+      name: 'Stainless Steel Insulated Water Bottle',
+      price: 24,
+      global_affiliate_url: 'https://www.amazon.in/dp/B0ABCDE?tag=alaya-21',
+    });
+    const report = buildCuration([amazon], []);
+    expect(report.decisions[0].decision).toBe('keep');
+    expect(report.decisions[0].reason).toMatch(/no ranking source for www\.amazon\.in yet/i);
+  });
+
   it('counts by category so the owner can see the shape of the shop', () => {
     const report = buildCuration(
       [ROW({ id: 'a', category: 'Dresses' }), ROW({ id: 'b', category: 'Tops', name: 'Ribbed Knit Tee With Thumb Holes' })],
