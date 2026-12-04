@@ -64,6 +64,8 @@ const EXEMPT_WRITES: Record<string, string> = {
     'resets or deletes import-quota counters; the catalogue itself is not modified',
   '/api/admin/snapshots':
     'lists and creates database snapshots on disk; published rows untouched',
+  '/api/admin/products/supplier-rank':
+    'writes only supplier_signals (what the supplier ranks in its own collections); no product, price, status or published row changes',
 };
 
 const MUTATING_METHOD = /export\s+(?:async\s+)?function\s+(POST|PUT|PATCH|DELETE)\b/g;
