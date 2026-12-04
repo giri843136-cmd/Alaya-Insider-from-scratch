@@ -66,6 +66,8 @@ const EXEMPT_WRITES: Record<string, string> = {
     'lists and creates database snapshots on disk; published rows untouched',
   '/api/admin/products/link-health':
     'reads and follows affiliate links (pasted or stored) and reports their health; it writes nothing at all',
+  '/api/admin/products/purge/preview':
+    'counts what a delete would remove — rows, image files, bytes, shared photos; it reads the database and the media folder and writes neither',
   '/api/admin/products/supplier-rank':
     'writes only supplier_signals (what the supplier ranks in its own collections); no product, price, status or published row changes',
 };

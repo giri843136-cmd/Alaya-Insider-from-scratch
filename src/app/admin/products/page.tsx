@@ -8,6 +8,7 @@ import Link from 'next/link';
 import GalleryIntakeButton from '@/components/admin/GalleryIntakeButton';
 import CurationButton from '@/components/admin/CurationButton';
 import LinkHealthPanel from '@/components/admin/LinkHealthPanel';
+import PurgeDropsPanel from '@/components/admin/PurgeDropsPanel';
 
 export default function AdminProducts() {
   const [products, setProducts] = useState<any[]>([]);
@@ -330,6 +331,10 @@ Each row returns to its pre-archive status: a row that was published comes back 
 
       <div className="mb-4">
         <LinkHealthPanel />
+      </div>
+
+      <div className="mb-4">
+        <PurgeDropsPanel />
       </div>
 
       {/* INCIDENT guard: zero-published alarm — persistent, not dismissible. */}

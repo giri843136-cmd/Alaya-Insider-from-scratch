@@ -183,10 +183,22 @@ export function requireExplicitIds(input: { ids?: unknown; all?: unknown }): str
   return [...new Set(cleaned)];
 }
 
-/** Image-ish columns of the row, as site-local /… URLs worth removing from disk. */
+/** Site-local image URLs: the legacy /images/ tree and the media library. */
+const UPLOAD_PREFIX = '/api/uploads/';
+
+/**
+ * Image-ish columns of the row, as site-local /… URLs worth removing from disk.
+ *
+ * 2026-12-04: supplier galleries live in the media library as
+ * `/api/uploads/supplier-<hash>.jpg`, not under `/images/`. The earlier
+ * `/images/`-only test meant "delete the product" left ~4 photos per row behind
+ * — thousands of orphaned files and library rows. Both trees count now.
+ */
 function collectMediaPaths(row: Record<string, unknown>): string[] {
   const out: string[] = [];
-  const push = (v: unknown) => { if (typeof v === 'string' && v.startsWith('/images/')) out.push(v); };
+  const push = (v: unknown) => {
+    if (typeof v === 'string' && (v.startsWith('/images/') || v.startsWith(UPLOAD_PREFIX))) out.push(v);
+  };
   push(row.primary_image);
   push(row.thumbnail);
   try {
@@ -226,11 +238,126 @@ function retainSharedMedia(db: any, paths: string[], purgedIds: string[]): { rem
       brandHit.get(rel) ||
       categoryHit.get(rel) ||
       collectionHit.get(rel) ||
-      mediaHit.get(rel, rel);
+      // A media-library row naming this very file is its OWN registration, not
+      // another user of it: counting it would make every uploaded image
+      // "shared" and nothing would ever be removed. For legacy /images/ paths
+      // the library entry is still treated as a reference, as before.
+      (rel.startsWith(UPLOAD_PREFIX) ? false : mediaHit.get(rel, rel));
     if (shared) retained.push(rel);
     else removable.push(rel);
   }
   return { removable, retained };
+}
+
+/** Which tree each removable path lives in. */
+function splitMediaPaths(paths: string[]): { legacy: string[]; uploads: string[] } {
+  const legacy: string[] = [];
+  const uploads: string[] = [];
+  for (const rel of paths) (rel.startsWith(UPLOAD_PREFIX) ? uploads : legacy).push(rel);
+  return { legacy, uploads };
+}
+
+/**
+ * Remove library images: the FILE from the media storage directory and the
+ * `media` row that registered it, so Admin → Media cannot keep listing a photo
+ * whose product no longer exists. Only called for paths nothing else names.
+ */
+export function removeUploadedMedia(db: any, paths: string[]): string[] {
+  if (!paths.length) return [];
+  // Tests point PURGE_MEDIA_ROOT at a scratch directory; honour it first so a
+  // unit test can never touch the real library.
+  let dir = String(process.env.PURGE_MEDIA_ROOT || '').trim();
+  if (!dir) {
+    try {
+      dir = require('./media-storage').ensureMediaStorage().dir;
+    } catch {
+      dir = '';
+    }
+  }
+  const removed: string[] = [];
+  for (const rel of paths) {
+    const filename = rel.slice(UPLOAD_PREFIX.length).split('?')[0];
+    if (!filename || filename.includes('/') || filename.includes('..')) continue;
+    try {
+      if (dir) {
+        const abs = path.resolve(dir, filename);
+        if (abs.startsWith(path.resolve(dir)) && fs.existsSync(abs) && fs.statSync(abs).isFile()) {
+          fs.unlinkSync(abs);
+        }
+      }
+      db.prepare('DELETE FROM media WHERE url = ? OR filename = ?').run(rel, filename);
+      removed.push(rel);
+    } catch {
+      /* an unreadable file or a locked library row must never break a purge */
+    }
+  }
+  return removed;
+}
+
+/**
+ * WHAT A PURGE WOULD DO, WITHOUT DOING IT (owner, 2026-12-04).
+ *
+ * The owner reviews a draft of 1,591 rows and asks for the drop list to be
+ * deleted permanently, images included. "Permanently" deserves a number before
+ * the click, not after: how many products, how many are still published (they
+ * vanish from the shop), how many image files go with them, and how much disk
+ * that is.
+ */
+export type PurgePreview = {
+  ids: string[];
+  slugs: string[];
+  found: number;
+  missing: string[];
+  published: number;
+  mediaFiles: number;
+  mediaBytes: number;
+  sharedFiles: number;
+};
+
+export function previewPurgeBySlugs(slugs: string[]): PurgePreview {
+  const db = require('./db').default();
+  const wanted = [...new Set(slugs.map((s) => String(s || '').trim()).filter(Boolean))];
+  const rows = wanted
+    .map((slug) => db.prepare('SELECT * FROM products WHERE slug = ?').get(slug) as Record<string, unknown> | undefined)
+    .filter(Boolean) as Array<Record<string, unknown>>;
+  const ids = rows.map((r) => String(r.id));
+  const paths: string[] = [];
+  for (const row of rows) paths.push(...collectMediaPaths(row));
+  const { removable, retained } = ids.length ? retainSharedMedia(db, [...new Set(paths)], ids) : { removable: [], retained: [] };
+
+  let mediaBytes = 0;
+  let dir = String(process.env.PURGE_MEDIA_ROOT || '').trim();
+  if (!dir) {
+    try {
+      dir = require('./media-storage').ensureMediaStorage().dir;
+    } catch {
+      dir = '';
+    }
+  }
+  for (const rel of removable) {
+    try {
+      if (dir && rel.startsWith(UPLOAD_PREFIX)) {
+        const abs = path.resolve(dir, rel.slice(UPLOAD_PREFIX.length));
+        if (fs.existsSync(abs)) mediaBytes += fs.statSync(abs).size;
+      } else {
+        const abs = path.resolve(process.env.PURGE_MEDIA_ROOT || path.resolve(process.cwd(), 'public'), '.' + rel);
+        if (fs.existsSync(abs)) mediaBytes += fs.statSync(abs).size;
+      }
+    } catch {
+      /* unreadable: counted as zero bytes, still removable */
+    }
+  }
+  const missing = wanted.filter((slug) => !rows.some((r) => String(r.slug) === slug));
+  return {
+    ids,
+    slugs: rows.map((r) => String(r.slug)),
+    found: rows.length,
+    missing,
+    published: rows.filter((r) => String(r.status) === 'published').length,
+    mediaFiles: removable.length,
+    mediaBytes,
+    sharedFiles: retained.length,
+  };
 }
 
 /**
@@ -297,7 +424,6 @@ export async function purgeProducts(opts: PurgeOptions): Promise<PurgeReport> {
     }
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
   const getDb = require('./db').default;
   const db = getDb();
 
@@ -448,7 +574,8 @@ export async function purgeProducts(opts: PurgeOptions): Promise<PurgeReport> {
   tx();
 
   // Media removal after commit — a failed unlink must not roll back the purge.
-  const mediaRemoved = removeMediaFiles(removable);
+  const { legacy, uploads } = splitMediaPaths(removable);
+  const mediaRemoved = [...removeMediaFiles(legacy), ...removeUploadedMedia(db, uploads)];
 
   lastReport = { purged: ids, tombstones, mediaRemoved, mediaRetained: retained, articles };
   return lastReport;
