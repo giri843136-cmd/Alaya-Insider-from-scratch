@@ -1,0 +1,233 @@
+/**
+ * GUARD — more than one photo per product (owner, 2026-12-03).
+ *
+ * "for every product there is only 1 image focus on atleast 2-3 images apart
+ * from primary image. so that i can get maximum conversions."
+ *
+ * The feed gives one picture; the supplier's own storefront publishes the rest.
+ * This module reads the supplier's PUBLIC product JSON, keeps only images on the
+ * already-allowlisted CDN host, downloads each once into the site's media
+ * library and writes the local paths into `gallery_images`.
+ *
+ * The tests are mostly about what it refuses and what it never overwrites: a
+ * foreign host, a web page instead of product data, an operator's own gallery,
+ * a product that already has photos.
+ */
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import Database from 'better-sqlite3';
+import {
+  supplierProductUrl,
+  galleryImageUrls,
+  galleryImagesForProduct,
+  fillGalleryBatch,
+  GALLERY_PER_PRODUCT,
+} from '@/lib/gallery-intake';
+
+const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(64, 7)]);
+const CDN = (name: string) => `https://cdn.shopify.com/s/files/1/0748/9457/3625/files/${name}.jpg?v=1`;
+
+const PRODUCT_URL = 'https://www.chicme.com/products/womens-floral-print-top';
+const DEEPLINK =
+  'https://rzekl.com/g/gf807z8tar55b15ccae6312b8f391a/?f_id=25178&ulp=' + encodeURIComponent(`${PRODUCT_URL}?utm_source=admitad`);
+
+const PRODUCT_JSON = {
+  id: 10314925047865,
+  title: "Women's Floral Print Top",
+  images: [
+    { id: 1, src: CDN('primary') },
+    { id: 2, src: CDN('second') },
+    { id: 3, src: CDN('third') },
+    { id: 4, src: CDN('fourth') },
+  ],
+  variants: [{ featured_image: { src: CDN('second') } }],
+};
+
+function res(body: Buffer | string, init: { status?: number; headers?: Record<string, string> } = {}) {
+  const buf = typeof body === 'string' ? Buffer.from(body) : body;
+  return new Response(new Uint8Array(buf), {
+    status: init.status ?? 200,
+    headers: { 'content-length': String(buf.length), ...(init.headers ?? {}) },
+  });
+}
+
+/** fetch that answers the product JSON with PRODUCT_JSON and every image with JPEG bytes. */
+function fakeFetch(record: string[] = [], overrides: { json?: Response } = {}) {
+  return async (url: string) => {
+    record.push(url);
+    if (url.endsWith('.js')) return overrides.json ?? res(JSON.stringify(PRODUCT_JSON), { headers: { 'content-type': 'application/json' } });
+    if (/cdn\.shopify\.com/.test(url)) return res(JPEG, { headers: { 'content-type': 'image/jpeg' } });
+    return res('not found', { status: 404 });
+  };
+}
+
+describe('finding the supplier page the row already links to', () => {
+  it('reads the product URL out of the deeplink', () => {
+    expect(supplierProductUrl(DEEPLINK)?.href).toBe(`${PRODUCT_URL}?utm_source=admitad`);
+  });
+
+  it('refuses anything that is not a supplier product page', () => {
+    const wrap = (inner: string) => `https://rzekl.com/g/abc/?ulp=${encodeURIComponent(inner)}`;
+    expect(supplierProductUrl(wrap('https://evil.example.com/products/x'))).toBeNull();
+    expect(supplierProductUrl(wrap('https://www.chicme.com/collections/dresses'))).toBeNull();
+    expect(supplierProductUrl(wrap('http://www.chicme.com/products/x'))).toBeNull();
+    expect(supplierProductUrl('https://rzekl.com/g/abc/?f_id=1')).toBeNull();
+    expect(supplierProductUrl('')).toBeNull();
+  });
+});
+
+describe('choosing the gallery', () => {
+  it('skips the primary photo and takes the next three, in the listing’s order', () => {
+    const out = galleryImageUrls(PRODUCT_JSON, { exclude: [CDN('primary')], limit: 3 });
+    expect(out).toEqual([CDN('second'), CDN('third'), CDN('fourth')]);
+  });
+
+  it('never returns a host that is not on the allowlist', () => {
+    const out = galleryImageUrls(
+      { images: [{ src: 'https://images.other-shop.com/a.jpg' }, { src: CDN('ok') }, { src: 'http://cdn.shopify.com/insecure.jpg' }] },
+      { limit: 3 },
+    );
+    expect(out).toEqual([CDN('ok')]);
+  });
+
+  it('deduplicates variants that reuse an image', () => {
+    const out = galleryImageUrls(PRODUCT_JSON, { exclude: [CDN('primary')], limit: 9 });
+    expect(new Set(out).size).toBe(out.length);
+    expect(out.length).toBe(3);
+  });
+
+  it('defaults to three photos per product', () => {
+    expect(GALLERY_PER_PRODUCT).toBe(3);
+  });
+});
+
+// ── writing into real storage ───────────────────────────────────────────────
+describe('gallery intake writes local files, once', () => {
+  let tmp: string;
+  let mediaDir: string;
+  let dbPath: string;
+
+  beforeEach(() => {
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gallery-'));
+    mediaDir = path.join(tmp, 'media');
+    dbPath = path.join(tmp, 'gallery.db');
+    process.env.ALAYA_MEDIA_DIR = mediaDir;
+    process.env.DATABASE_PATH = dbPath;
+    process.env.NODE_ENV = 'test';
+    const db = new Database(dbPath);
+    db.exec(`CREATE TABLE media (id TEXT PRIMARY KEY, filename TEXT NOT NULL, original_name TEXT NOT NULL,
+      mime_type TEXT NOT NULL, file_size INTEGER DEFAULT 0, url TEXT NOT NULL, uploaded_by TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')));
+      CREATE TABLE products (id TEXT PRIMARY KEY, slug TEXT, name TEXT, primary_image TEXT,
+      gallery_images TEXT, global_affiliate_url TEXT, updated_at TEXT);`);
+    db.close();
+    jest.resetModules();
+  });
+
+  afterEach(() => {
+    fs.rmSync(tmp, { recursive: true, force: true });
+    delete process.env.ALAYA_MEDIA_DIR;
+    delete process.env.DATABASE_PATH;
+  });
+
+  const row = { id: 'p1', slug: 'floral-top', name: 'Floral Top', primary_image: CDN('primary'), global_affiliate_url: DEEPLINK };
+
+  it('stores three photos and returns their site-local paths', async () => {
+    const { galleryImagesForProduct: run } = require('@/lib/gallery-intake');
+    const calls: string[] = [];
+    const out = await run(row, { fetchImpl: fakeFetch(calls) });
+
+    expect(out.added).toBe(3);
+    expect(out.images.length).toBe(3);
+    for (const local of out.images) {
+      expect(local).toMatch(/^\/api\/uploads\/supplier-[0-9a-f]{16}\.jpg$/);
+      expect(fs.existsSync(path.join(mediaDir, path.basename(local)))).toBe(true);
+    }
+    // It asked the supplier's page once, then only the three images it kept.
+    expect(calls.filter((u) => u.endsWith('.js'))).toHaveLength(1);
+    expect(calls.filter((u) => /cdn\.shopify\.com/.test(u))).toHaveLength(3);
+  });
+
+  it('is idempotent — a second run downloads nothing new', async () => {
+    const { galleryImagesForProduct: run } = require('@/lib/gallery-intake');
+    const first = await run(row, { fetchImpl: fakeFetch() });
+    const filesBefore = fs.readdirSync(mediaDir).sort();
+
+    const second = await run(row, { fetchImpl: fakeFetch() });
+    expect(second.images).toEqual(first.images);
+    expect(fs.readdirSync(mediaDir).sort()).toEqual(filesBefore);
+  });
+
+  it('reports a refused page instead of pretending it worked', async () => {
+    const { galleryImagesForProduct: run } = require('@/lib/gallery-intake');
+    const out = await run(row, { fetchImpl: fakeFetch([], { json: res('forbidden', { status: 403 }) }) });
+    expect(out.added).toBe(0);
+    expect(out.reason).toMatch(/HTTP 403/);
+    expect(fs.existsSync(mediaDir) ? fs.readdirSync(mediaDir) : []).toEqual([]);
+  });
+
+  it('reports an HTML answer (bot wall / error page) instead of parsing it', async () => {
+    const { galleryImagesForProduct: run } = require('@/lib/gallery-intake');
+    const out = await run(row, { fetchImpl: fakeFetch([], { json: res('<!doctype html><html></html>') }) });
+    expect(out.added).toBe(0);
+    expect(out.reason).toMatch(/web page/i);
+  });
+
+  it('reports a product whose listing publishes no second photo', async () => {
+    const { galleryImagesForProduct: run } = require('@/lib/gallery-intake');
+    const single = { images: [{ src: CDN('primary') }] };
+    const out = await run(row, {
+      fetchImpl: async (url: string) => (url.endsWith('.js') ? res(JSON.stringify(single)) : res(JPEG)),
+    });
+    expect(out.added).toBe(0);
+    expect(out.reason).toMatch(/no second photo/i);
+  });
+  it('fills only products whose gallery is empty, and says what is left', async () => {
+    const { fillGalleryBatch: batch } = require('@/lib/gallery-intake');
+    const db = new Database(process.env.DATABASE_PATH as string);
+    db.prepare('INSERT INTO products (id, slug, name, primary_image, gallery_images, global_affiliate_url) VALUES (?,?,?,?,?,?)')
+      .run('p1', 'one', 'One', CDN('primary'), null, DEEPLINK);
+    db.prepare('INSERT INTO products (id, slug, name, primary_image, gallery_images, global_affiliate_url) VALUES (?,?,?,?,?,?)')
+      .run('p2', 'two', 'Two', CDN('primary'), JSON.stringify(['/api/uploads/operator.jpg']), DEEPLINK);
+    const report = await batch({ limit: 10, fetchImpl: fakeFetch() });
+    expect(report.filled).toBe(1);
+    expect(report.images).toBe(3);
+    expect(report.remaining).toBe(0);
+
+    const rows = db.prepare('SELECT id, gallery_images FROM products ORDER BY id').all() as any[];
+    expect(JSON.parse(rows[0].gallery_images)).toHaveLength(3);
+    expect(JSON.parse(rows[1].gallery_images)).toEqual(['/api/uploads/operator.jpg']); // untouched
+    db.close();
+  });
+
+});
+
+describe('the admin surface is gated and wired', () => {
+  const ROOT = path.join(__dirname, '..', '..', '..');
+  const route = fs.readFileSync(path.join(ROOT, 'src/app/api/admin/products/gallery-intake/route.ts'), 'utf8');
+  const page = fs.readFileSync(path.join(ROOT, 'src/app/admin/products/page.tsx'), 'utf8');
+  const button = fs.readFileSync(path.join(ROOT, 'src/components/admin/GalleryIntakeButton.tsx'), 'utf8');
+
+  it('the route is double-gated like every /api/admin route', () => {
+    expect(route).toContain('getAuthUser');
+    expect(route).toContain("user.permissions.all || user.permissions.products");
+    expect(route).toContain('Unauthorized');
+  });
+
+  it('clamps the batch size so one click cannot run forever', () => {
+    const lib = fs.readFileSync(path.join(ROOT, 'src/lib/gallery-intake.ts'), 'utf8');
+    expect(lib).toContain('Math.min(Math.max(1, opts.limit ?? 12), 40)');
+  });
+
+  it('the button is on Admin → Products and loops until nothing is left', () => {
+    expect(page).toContain('<GalleryIntakeButton />');
+    expect(button).toContain('/api/admin/products/gallery-intake');
+    expect(button).toContain('report.remaining === 0');
+  });
+
+  it('a failure is loud, not silent (toast.error + inline reason)', () => {
+    expect(button).toContain('toast.error');
+    expect(button).toContain('setStopped');
+  });
+});
