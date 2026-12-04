@@ -263,6 +263,17 @@ export function initializeDatabase() {
       deleted_at TEXT NOT NULL DEFAULT (datetime('now')),
       deleted_by TEXT
     );
+    -- SUPPLIER DEMAND SIGNALS (owner, 2026-12-04). ChicMe publishes ranked
+    -- collections ("Best Sellers", "Best seller-Trending", seasonal sets); this
+    -- remembers where each of our rows sits in them, so the catalogue can be
+    -- curated on evidence instead of a guess. Rewritten wholesale on every sync.
+    CREATE TABLE IF NOT EXISTS supplier_signals (
+      product_id TEXT NOT NULL,
+      rail TEXT NOT NULL,
+      rank INTEGER NOT NULL,
+      synced_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (product_id, rail)
+    );
     CREATE TABLE IF NOT EXISTS purged_products (
       product_id TEXT PRIMARY KEY,
       slug TEXT NOT NULL UNIQUE,

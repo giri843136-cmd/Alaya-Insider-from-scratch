@@ -6,6 +6,7 @@ import { formatPriceCell, confirmBulkArchiveMessage, bulkConfirmState, recycleDa
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import GalleryIntakeButton from '@/components/admin/GalleryIntakeButton';
+import CurationButton from '@/components/admin/CurationButton';
 
 export default function AdminProducts() {
   const [products, setProducts] = useState<any[]>([]);
@@ -321,6 +322,7 @@ Each row returns to its pre-archive status: a row that was published comes back 
             className="px-4 py-2 border border-gray-200 text-gray-600 text-sm rounded-md hover:border-accent transition-colors">
             Import
           </Link>
+          <CurationButton />
           <GalleryIntakeButton />
         </div>
       </div>
