@@ -102,3 +102,146 @@ export function storeRegionLabel(store: StoreIdentity, slot: StoreSlot): string 
   if (store.store === 'amazon.com') return 'United States';
   return 'International';
 }
+
+/* ───────────────────────────────────────────────────────────────────────────
+ * THE NETWORK IS NOT THE SHOP (owner, 2026-12-04).
+ *
+ * He sent the live buy panel of a ChicMe dress:
+ *
+ *   Worldwide
+ *   Shop at rzekl.com
+ *   Check price at rzekl.com (opens in a new tab)
+ *
+ * rzekl.com is the affiliate network's redirect hop (Admitad). The visitor is
+ * being sent to ChicMe, and the panel named the middleman — the same defect as
+ * "Shop at link.amazon", one layer further out. He ruled: "we are promoting
+ * ChicMe brand products, not rzekl.com".
+ *
+ * Rule, applied after the admin override and the Amazon cases above:
+ *   1. Unwrap the hop — a network deeplink carries its real destination in a
+ *      query parameter (`ulp=` on Admitad, `url=`, `dl=`, `to=` …). The host
+ *      that matters is the one the shopper lands on.
+ *   2. Name that destination by the brand we already know it is: a link landing
+ *      on chicme.com for a product whose brand is ChicMe reads "ChicMe".
+ *   3. When a hop cannot be unwrapped but the brand is known, name the brand —
+ *      never the middleman.
+ *   4. Otherwise the destination's own host, exactly as before.
+ * ────────────────────────────────────────────────────────────────────────── */
+
+/** Hosts that exist only to forward a click to a merchant. */
+const AFFILIATE_HOP_HOSTS = new Set([
+  'rzekl.com',
+  'ad.admitad.com',
+  'admitad.com',
+  'prf.hn',
+  'awin1.com',
+  'tidd.ly',
+  'go.skimresources.com',
+  'sjv.io',
+  'howl.me',
+  'redirectingat.com',
+  'shareasale.com',
+  'dpbolvw.net',
+  'linksynergy.com',
+  'click.linksynergy.com',
+  'anrdoezrs.net',
+  'jdoqocy.com',
+  'kqzyfj.com',
+  'tkqlhce.com',
+  'impactradius.link',
+  'px.a8.net',
+  'c.ketou.com',
+]);
+
+/** Query parameters that carry the real destination of a deeplink. */
+const TARGET_PARAMS = ['ulp', 'ul', 'url', 'u', 'dl', 'to', 'target', 'dest', 'redirect', 'r', 'u1', 'deeplink'];
+
+export function isAffiliateHopHost(hostname: string): boolean {
+  const host = normalizeHost(hostname);
+  return AFFILIATE_HOP_HOSTS.has(host) || /(^|\.)admitad\.com$/.test(host);
+}
+
+/** The http(s) URL inside a query parameter, or null. */
+function targetInQuery(url: URL): URL | null {
+  for (const key of TARGET_PARAMS) {
+    for (const value of url.searchParams.getAll(key)) {
+      if (!value) continue;
+      try {
+        const inner = new URL(value);
+        if (inner.protocol === 'http:' || inner.protocol === 'https:') return inner;
+      } catch {
+        /* not a URL — try the next parameter */
+      }
+    }
+  }
+  return null;
+}
+
+export interface PromotedTarget {
+  /** Host the shopper actually lands on (hop already unwrapped). */
+  host: string;
+  /** The forwarding host, when the raw link went through one. */
+  hopHost: string | null;
+}
+
+/**
+ * Where does this link really send the shopper? Unwraps one layer of an
+ * affiliate deeplink. Anything unparseable is returned as-is, host-normalised.
+ */
+export function promotedTarget(href: string): PromotedTarget {
+  let raw: URL;
+  try {
+    raw = new URL(String(href || '').trim());
+  } catch {
+    return { host: normalizeHost(href), hopHost: null };
+  }
+  const hopHost = normalizeHost(raw.hostname);
+  const inner = targetInQuery(raw);
+  if (inner) return { host: normalizeHost(inner.hostname), hopHost };
+  if (isAffiliateHopHost(hopHost)) return { host: hopHost, hopHost };
+  return { host: hopHost, hopHost: null };
+}
+
+/** `ChicMe` matches `chicme.com`, `shop.chicme.com`, `chic-me.com`. */
+export function brandMatchesHost(hostname: string, brand?: string | null): boolean {
+  const b = String(brand || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (b.length < 3) return false;
+  const label = normalizeHost(hostname).split('.')[0].replace(/[^a-z0-9]/g, '');
+  if (!label) return false;
+  return label === b || label.startsWith(b) || label.endsWith(b);
+}
+
+export interface ResolvedDestination extends StoreIdentity {
+  /** Host after unwrapping a hop. */
+  host: string;
+  /** True when the raw href was a network deeplink. */
+  viaHop: boolean;
+  /** 'amazon' | 'brand' (we know the brand) | 'retailer' (its own shop). */
+  program: 'amazon' | 'brand' | 'retailer';
+}
+
+/**
+ * The buy panel's whole resolution for one link: unwrap the hop, then apply the
+ * store rules (override → Amazon → brand → host).
+ */
+export function resolveDestination(
+  href: string,
+  slot: StoreSlot,
+  override?: string | null,
+  brand?: string | null,
+): ResolvedDestination {
+  const { host, hopHost } = promotedTarget(href);
+  const viaHop = hopHost !== null;
+  const named = String(override || '').trim();
+  if (named) {
+    const identity = resolveStore(host, slot, named);
+    return { ...identity, host, viaHop, program: identity.isAmazon ? 'amazon' : 'brand' };
+  }
+  const identity = resolveStore(host, slot);
+  if (identity.isAmazon) return { ...identity, host, viaHop, program: 'amazon' };
+  // The brand we are promoting, when the destination is (or must be) its shop.
+  if (brand && (brandMatchesHost(host, brand) || viaHop)) {
+    return { store: String(brand).trim(), isAmazon: false, viaShortLink: false, host, viaHop, program: 'brand' };
+  }
+  return { ...identity, host, viaHop, program: 'retailer' };
+}

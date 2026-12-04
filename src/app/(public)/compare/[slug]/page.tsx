@@ -12,6 +12,7 @@ import { enrichProductsWithLivePrice } from '@/lib/amazon-price';
 import { resolveVisitorStore } from '@/lib/geo';
 import { safeOutboundUrl } from '@/lib/outbound-url';
 import { parseIdList, parseStringList } from '@/lib/json-lists';
+import { resolveDestination } from '@/lib/store-labels';
 
 // Geo-aware rendering (visitor store) requires per-request evaluation.
 export const dynamic = 'force-dynamic';
@@ -57,6 +58,26 @@ const MAX_COMPARISON_PRODUCTS = 8;
 
 const ctaUrl = (p: any) =>
   safeOutboundUrl(p.amazon_url) || safeOutboundUrl(p.india_affiliate_url) || '';
+
+/**
+ * THE DISCLOSURE FOLLOWS THE LINK (owner, 2026-12-04). Every CTA on this page
+ * printed "As an Amazon Associate I earn from qualifying purchases." — true for
+ * an Amazon link, false for a ChicMe deeplink that never touches Amazon.
+ */
+const COMPANY_DISCLOSURE = 'We may earn a commission from qualifying purchases made through this link.';
+function disclosureFor(p: any): string {
+  const href = ctaUrl(p);
+  if (!href) return COMPANY_DISCLOSURE;
+  const destination = resolveDestination(
+    href,
+    p.live_store === 'us' ? 'global' : 'india',
+    p.global_store_label || p.india_store_label,
+    p.brand_name,
+  );
+  return destination.program === 'amazon'
+    ? 'As an Amazon Associate I earn from qualifying purchases.'
+    : COMPANY_DISCLOSURE;
+}
 
 export default async function ComparisonPage({ params }: { params: Promise<{ slug: string }> }) {
   ensureDbReady();
@@ -138,7 +159,7 @@ export default async function ComparisonPage({ params }: { params: Promise<{ slu
                 </CtaLink>
                 <PaidLinkTag className="mt-1" />
                 {/* TASK 27: >=14px, >=4.5:1 (was text-[10px] text-gray-400). */}
-                <p className="text-[14px] font-medium text-gray-600 mt-1">As an Amazon Associate I earn from qualifying purchases.</p>
+                <p className="text-[14px] font-medium text-gray-600 mt-1">{disclosureFor(p)}</p>
               </div>
             ))}
           </div>
@@ -184,7 +205,7 @@ export default async function ComparisonPage({ params }: { params: Promise<{ slu
                       </CtaLink>
                       <PaidLinkTag className="mt-1" />
                       {/* TASK 27: >=14px, >=4.5:1 (was text-[10px] text-gray-400). */}
-                      <p className="text-[14px] font-medium text-gray-600 mt-1">As an Amazon Associate I earn from qualifying purchases.</p>
+                      <p className="text-[14px] font-medium text-gray-600 mt-1">{disclosureFor(p)}</p>
                     </td>
                   ))}
                 </tr>

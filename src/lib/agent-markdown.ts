@@ -11,7 +11,7 @@
  *   - REAL DATA ONLY. Every line comes from the database on this request. No
  *     invented prices, availability, ratings or URLs.
  *   - NO PRICE. Prices are fetched live from the retailer per request and the
- *     visible CTA says "See live price on Amazon"; a markdown snapshot would
+ *     visible CTA says "See today's price"; a markdown snapshot would
  *     be a stale claim, so the canonical HTML page is linked instead.
  *   - CANONICAL FIRST. Line three of every document is the canonical HTML URL,
  *     so an agent that re-publishes the text knows which page it belongs to.
@@ -110,7 +110,7 @@ export function homeMarkdown(): MarkdownDoc {
     '## Prices',
     '',
     `This site does not publish retailer prices as if they were offers: a product page says ` +
-      `"See live price on Amazon" and the live price is fetched at request time. Treat the retailer ` +
+      `"See today's price" and the live price is fetched at request time. Treat the retailer ` +
       `as the source of truth. Affiliate links are marked as such on the HTML pages.`,
   );
   return { body: lines.join('\n') + '\n', canonical: ROOT_CANONICAL };

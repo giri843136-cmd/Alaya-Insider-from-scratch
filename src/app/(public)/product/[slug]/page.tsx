@@ -23,6 +23,7 @@ import { safeJsonLd } from '@/lib/structured-data';
 import { getCspNonce } from '@/lib/csp-nonce';
 import { productGalleryImages } from '@/lib/product-gallery';
 import { productDetailParagraphs } from '@/lib/product-details';
+import { resolveDestination } from '@/lib/store-labels';
 
 // Geo-aware rendering (visitor store) requires per-request evaluation.
 export const dynamic = 'force-dynamic';
@@ -170,6 +171,20 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       ? [['Where to buy', String(product.marketplace)] as [string, string]] : []),
   ];
 
+  // WHOSE SHOP IS THIS? (owner, 2026-12-04). The page used to say "shown on
+  // Amazon" and "Direct Amazon listing" on every product, including the ChicMe
+  // ones whose buy link is an Admitad deeplink to chicme.com. The store is read
+  // from the link the button actually opens — the hop is unwrapped first — and
+  // the copy follows it.
+  const buyHref = String(
+    product.global_affiliate_url || product.us_affiliate_url || product.amazon_us_url ||
+    product.india_affiliate_url || product.amazon_in_url || '',
+  ).trim();
+  const merchant = buyHref
+    ? resolveDestination(buyHref, 'global', product.global_store_label || product.india_store_label, product.brand_name)
+    : null;
+  const storeName = merchant?.store || (product.brand_name ? String(product.brand_name) : '');
+
   // ONE list of images, read the same way everywhere: the primary photograph
   // first, then the gallery in its stored order, de-duplicated, at most six.
   // `productGalleryImages` also expands an older row whose gallery was stored
@@ -204,7 +219,9 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             }
           />
           <p className="mt-3 text-center text-[11px] text-ink-muted/60">
-            Listing images and availability are shown on Amazon, where the product is sold.
+            {storeName
+              ? `Listing images and availability are shown on ${storeName}, where the product is sold.`
+              : 'Listing images and availability are shown by the retailer, where the product is sold.'}
           </p>
         </div>
 
@@ -306,11 +323,11 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           <ul className="mt-6 grid grid-cols-1 gap-2 text-[11.5px] text-ink-muted/80 sm:grid-cols-3">
             <li className="flex items-center gap-2">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" className="text-sage" aria-hidden="true"><path d="M20.6 13.4L11 3.8H4v7l9.6 9.6a2 2 0 002.8 0l4.2-4.2a2 2 0 000-2.8zM7.5 7.5h.01" /></svg>
-              Direct Amazon listing
+              {storeName ? `Direct from ${storeName}` : 'Direct from the retailer'}
             </li>
             <li className="flex items-center gap-2">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" className="text-sage" aria-hidden="true"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6" /></svg>
-              Price shown on Amazon
+              {storeName ? `Price shown on ${storeName}` : 'Price shown by the retailer'}
             </li>
             <li className="flex items-center gap-2">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" className="text-sage" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>
