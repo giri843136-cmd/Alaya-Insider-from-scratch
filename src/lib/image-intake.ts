@@ -173,6 +173,13 @@ export type FetchImageDeps = {
   attempts?: number;
   /** Base backoff between attempts, multiplied by the attempt number. */
   retryDelayMs?: number;
+  /**
+   * Headers for the request. Drive keeps the identifying UA below; a supplier
+   * CDN is asked the way a browser asks for the same public photo, because a
+   * hotlink filter reads `AlayaInsiderImport/1.0` as a scraper and answers an
+   * HTML block page, which then looks identical to "no images".
+   */
+  headers?: Record<string, string>;
 };
 
 const DEFAULT_TIMEOUT_MS = 8000;
@@ -229,6 +236,7 @@ async function fetchRemoteImageOnce(
     return { ok: false, reason: 'not a fetchable image link (the owner\'s Drive, or a supplier CDN host we are permitted to use)' };
   }
   const allowed = driveId ? ALLOWED_HOSTS : SUPPLIER_HOSTS;
+  const hostLabel = driveId ? 'Google Drive' : 'the image host';
 
   const fetchImpl: FetchLike = deps.fetchImpl ?? ((u, init) => fetch(u, init));
   const timeoutMs = deps.timeoutMs ?? DEFAULT_TIMEOUT_MS;
@@ -255,7 +263,7 @@ async function fetchRemoteImageOnce(
       res = await fetchImpl(current, {
         redirect: 'manual',
         signal: controller.signal,
-        headers: { 'user-agent': 'AlayaInsiderImport/1.0 (+https://alayainsider.com)' },
+        headers: deps.headers ?? { 'user-agent': 'AlayaInsiderImport/1.0 (+https://alayainsider.com)' },
       });
     } catch (e: any) {
       clearTimeout(timer);
@@ -266,12 +274,12 @@ async function fetchRemoteImageOnce(
 
     if (res.status >= 300 && res.status < 400) {
       const location = res.headers.get('location');
-      if (!location) return { ok: false, reason: `Google Drive answered ${res.status} without a destination` };
+      if (!location) return { ok: false, reason: `${hostLabel} answered ${res.status} without a destination` };
       current = new URL(location, current).toString();
       continue;
     }
     if (!res.ok) {
-      return { ok: false, reason: `Google Drive answered HTTP ${res.status}` };
+      return { ok: false, reason: `${hostLabel} answered HTTP ${res.status}` };
     }
 
     const declared = Number(res.headers.get('content-length') ?? '0');
@@ -297,7 +305,9 @@ async function fetchRemoteImageOnce(
       return {
         ok: false,
         reason: looksHtml
-          ? 'Google Drive returned a web page instead of the image — the file is probably not shared as “Anyone with the link”'
+          ? driveId
+            ? 'Google Drive returned a web page instead of the image — the file is probably not shared as “Anyone with the link”'
+            : 'the image host returned a web page instead of the photo (a hotlink block)'
           : 'the file is not a recognised image format',
       };
     }

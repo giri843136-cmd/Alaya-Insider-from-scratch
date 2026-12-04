@@ -224,6 +224,25 @@ describe('gallery intake writes local files, once', () => {
     db.close();
   });
 
+  it('asks for the photos as a browser does, and repeats the refusal it got', async () => {
+    const { galleryImagesForProduct: run } = require('@/lib/gallery-intake');
+    const seen: any[] = [];
+    const out = await run(row, {
+      fetchImpl: async (url: string, init?: any) => {
+        if (url.endsWith('.js')) return res(JSON.stringify(PRODUCT_JSON));
+        seen.push(init);
+        return res('<html>hotlink denied</html>', { status: 403 });
+      },
+    });
+    expect(out.added).toBe(0);
+    // "could not be downloaded" on its own told the owner nothing.
+    expect(out.reason).toMatch(/403/);
+    expect(out.reason).toMatch(/cdn\.shopify\.com/);
+    // A hotlink filter reads a self-identifying bot UA as a scraper.
+    expect(seen[0]?.headers?.Referer).toBe('https://www.chicme.com/');
+    expect(seen[0]?.headers?.['User-Agent']).toMatch(/Mozilla\/5\.0/);
+  });
+
   it('hands back the ids it failed on, so one dead listing cannot block the queue', async () => {
     const { fillGalleryBatch: batch } = require('@/lib/gallery-intake');
     const db = new Database(process.env.DATABASE_PATH as string);
