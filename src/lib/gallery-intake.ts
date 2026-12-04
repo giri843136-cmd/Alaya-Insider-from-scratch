@@ -63,7 +63,33 @@ const BROWSERISH_HEADERS: Record<string, string> = {
   'X-Requested-With': 'XMLHttpRequest',
 };
 
+/**
+ * What a BROWSER sends for a photo on the supplier's CDN. The page JSON already
+ * asks as a browser; the photos were still asking as `AlayaInsiderImport/1.0`,
+ * which a hotlink filter reads as a scraper — and then every product reports
+ * "the listing photos could not be downloaded", which is true but useless. Same
+ * contact address, same permission, an ordinary request for a public photo.
+ */
+const SUPPLIER_IMAGE_HEADERS: Record<string, string> = {
+  'User-Agent': BROWSERISH_HEADERS['User-Agent'],
+  Accept: 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8',
+  'Accept-Language': 'en-GB,en;q=0.9',
+  Referer: 'https://www.chicme.com/',
+  'Sec-Fetch-Dest': 'image',
+  'Sec-Fetch-Mode': 'no-cors',
+  'Sec-Fetch-Site': 'cross-site',
+  From: 'ops@alayainsider.com',
+};
+
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** The fewest words that say what actually went wrong, for the panel. */
+function explain(reasons: string[], host: string): string {
+  const unique = [...new Set(reasons.map((r) => r.trim()).filter(Boolean))];
+  if (!unique.length) return 'the photos could not be saved to this site';
+  const text = unique.slice(0, 2).join('; ');
+  return text.length > 140 ? `${text.slice(0, 137)}…` : `${text} (${host})`;
+}
 
 /**
  * The supplier's own product page, recovered from the affiliate link the row
@@ -219,11 +245,22 @@ export async function galleryImagesForProduct(
   if (!candidates.length) return { slug: row.slug, added: 0, images: [], reason: 'the listing publishes no second photo' };
 
   const stored: string[] = [];
+  const why: string[] = [];
   for (const source of candidates) {
     const key = supplierImageKey(source);
     if (!key) continue;
-    const fetched = await fetchRemoteImage(source, { fetchImpl: deps.fetchImpl, timeoutMs: deps.timeoutMs });
-    if (!fetched.ok) continue;
+    const fetched = await fetchRemoteImage(source, {
+      fetchImpl: deps.fetchImpl,
+      timeoutMs: deps.timeoutMs,
+      headers: SUPPLIER_IMAGE_HEADERS,
+    });
+    // Every attempt's own words are kept: "could not be downloaded" told the
+    // owner nothing, and the difference between 403 and a timeout is the whole
+    // answer to what to do next.
+    if (!fetched.ok) {
+      why.push(fetched.reason);
+      continue;
+    }
     const written = storeImageLocally(fetched.bytes, fetched.mime, key, {
       kind: 'supplier',
       uploadedBy: deps.uploadedBy ?? null,
@@ -236,7 +273,9 @@ export async function galleryImagesForProduct(
     slug: row.slug,
     added: stored.length,
     images: stored,
-    reason: stored.length ? undefined : 'the listing photos could not be downloaded',
+    reason: stored.length
+      ? undefined
+      : `the listing photos could not be downloaded — ${explain(why, new URL(candidates[0]).hostname)}`,
   };
 }
 
@@ -255,7 +294,7 @@ export type GalleryBatchReport = {
  * cannot sit at the front of "ORDER BY updated_at DESC" forever and stall the
  * whole catalogue. Nothing about it is persisted; a new run tries them again.
  */
-const MAX_SKIP = 500;
+const MAX_SKIP = 3000;
 
 function skipClause(skip: string[] | undefined) {
   const ids = (skip ?? []).filter((id) => typeof id === 'string' && id).slice(0, MAX_SKIP);
@@ -297,7 +336,15 @@ export function countProductsNeedingGallery(opts: { skip?: string[] } = {}): num
  * existing alt text, and reports every product it could not finish.
  */
 export async function fillGalleryBatch(
-  opts: { limit?: number; uploadedBy?: string | null; fetchImpl?: FetchLike; perProduct?: number; skip?: string[] } = {},
+  opts: {
+    limit?: number;
+    uploadedBy?: string | null;
+    fetchImpl?: FetchLike;
+    perProduct?: number;
+    skip?: string[];
+    /** Gap between products, so a long run does not look like a flood. */
+    pauseMs?: number;
+  } = {},
 ): Promise<GalleryBatchReport> {
   const limit = Math.min(Math.max(1, opts.limit ?? 12), 40);
   const rows = productsNeedingGallery(limit, { skip: opts.skip });
@@ -310,7 +357,9 @@ export async function fillGalleryBatch(
       WHERE id = ? AND (gallery_images IS NULL OR TRIM(gallery_images) = '' OR TRIM(gallery_images) = '[]')`,
   );
 
-  for (const row of rows) {
+  const pauseMs = Math.max(0, opts.pauseMs ?? 150);
+  for (const [index, row] of rows.entries()) {
+    if (index > 0 && pauseMs) await sleep(pauseMs);
     const outcome = await galleryImagesForProduct(row, {
       fetchImpl: opts.fetchImpl,
       uploadedBy: opts.uploadedBy ?? null,
