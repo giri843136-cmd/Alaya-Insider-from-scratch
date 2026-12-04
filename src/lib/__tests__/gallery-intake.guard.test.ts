@@ -19,6 +19,7 @@ import path from 'path';
 import Database from 'better-sqlite3';
 import {
   probeSupplierPage,
+  probeSupplierPages,
   supplierProductUrl,
   galleryImageUrls,
   galleryImagesForProduct,
@@ -223,6 +224,35 @@ describe('gallery intake writes local files, once', () => {
     db.close();
   });
 
+  it('hands back the ids it failed on, so one dead listing cannot block the queue', async () => {
+    const { fillGalleryBatch: batch } = require('@/lib/gallery-intake');
+    const db = new Database(process.env.DATABASE_PATH as string);
+    const add = db.prepare(
+      'INSERT INTO products (id, slug, name, primary_image, gallery_images, global_affiliate_url) VALUES (?,?,?,?,?,?)',
+    );
+    const dead = DEEPLINK.replace('womens-floral-print-top', 'delisted-top');
+    add.run('dead', 'delisted-top', 'Delisted', CDN('primary'), null, dead);
+    add.run('live', 'floral-top-2', 'Floral Top 2', CDN('primary'), null, DEEPLINK);
+
+    const fetchImpl = async (url: string) => {
+      if (url.endsWith('.js')) {
+        return url.includes('delisted-top') ? res('gone', { status: 404 }) : res(JSON.stringify(PRODUCT_JSON));
+      }
+      return res(JPEG, { headers: { 'content-type': 'image/jpeg' } });
+    };
+
+    const first = await batch({ limit: 10, fetchImpl });
+    expect(first.filled).toBe(1);
+    expect(first.failures).toEqual([
+      { id: 'dead', slug: 'delisted-top', reason: expect.stringContaining('404') },
+    ]);
+    expect(first.remaining).toBe(1); // the one it failed on is still waiting
+
+    const second = await batch({ limit: 10, fetchImpl, skip: ['dead'] });
+    expect(second.scanned).toBe(0);
+    expect(second.remaining).toBe(0);
+    db.close();
+  });
 });
 
 describe('the panel can tell a blocked supplier from an empty one', () => {
@@ -279,6 +309,27 @@ describe('the panel can tell a blocked supplier from an empty one', () => {
     expect(bad).toMatchObject({ ok: false, status: 403 });
   });
 
+  it('reads a few pages before calling the supplier blocked', async () => {
+    const gone = { ...row, global_affiliate_url: DEEPLINK.replace('womens-floral-print-top', 'delisted-top') };
+    const alive = await probeSupplierPages([gone, row], {
+      fetchImpl: async (url: string) =>
+        url.includes('delisted-top') ? res('gone', { status: 404 }) : res(JSON.stringify(PRODUCT_JSON)),
+    });
+    expect(alive).toMatchObject({ ok: true, tried: 2 });
+
+    const dead = await probeSupplierPages([gone, gone, gone], {
+      fetchImpl: async () => res('gone', { status: 404 }),
+    });
+    expect(dead).toMatchObject({ ok: false, status: 404, tried: 3 });
+
+    // A 403 outranks a 404: the supplier said no, one listing is merely gone.
+    const mixed = await probeSupplierPages([gone, row], {
+      fetchImpl: async (url: string) =>
+        url.includes('delisted-top') ? res('gone', { status: 404 }) : res('no', { status: 403 }),
+    });
+    expect(mixed).toMatchObject({ ok: false, status: 403, tried: 2 });
+  });
+
   it('the button shows the probe result before any run', () => {
     const src = fs.readFileSync(path.join(__dirname, '..', '..', 'components/admin/GalleryIntakeButton.tsx'), 'utf8');
     expect(src).toContain('probe=1');
@@ -296,6 +347,12 @@ describe('the admin surface is gated and wired', () => {
     expect(route).toContain('getAuthUser');
     expect(route).toContain("user.permissions.all || user.permissions.products");
     expect(route).toContain('Unauthorized');
+  });
+
+  it('passes the failed ids back so the queue keeps moving', () => {
+    expect(route).toContain('body.skip.filter');
+    expect(button).toContain('skip: [...skip]');
+    expect(button).toContain('skip.add(failure.id)');
   });
 
   it('clamps the batch size so one click cannot run forever', () => {

@@ -245,33 +245,50 @@ export type GalleryBatchReport = {
   filled: number;
   images: number;
   remaining: number;
-  failures: Array<{ slug: string; reason: string }>;
+  /** `id` is what the button hands back as `skip` on the next batch. */
+  failures: Array<{ id: string; slug: string; reason: string }>;
 };
 
+/**
+ * The skip list is a browser-session thing, not a stored one: products that
+ * failed in this run are left out of the next batch so one delisted listing
+ * cannot sit at the front of "ORDER BY updated_at DESC" forever and stall the
+ * whole catalogue. Nothing about it is persisted; a new run tries them again.
+ */
+const MAX_SKIP = 500;
+
+function skipClause(skip: string[] | undefined) {
+  const ids = (skip ?? []).filter((id) => typeof id === 'string' && id).slice(0, MAX_SKIP);
+  if (!ids.length) return { sql: '', ids };
+  return { sql: ` AND id NOT IN (${ids.map(() => '?').join(',')})`, ids };
+}
+
 /** Products still missing a gallery, newest catalogue first. */
-export function productsNeedingGallery(limit: number): GalleryProductRow[] {
+export function productsNeedingGallery(limit: number, opts: { skip?: string[] } = {}): GalleryProductRow[] {
   const db = getDb();
+  const { sql, ids } = skipClause(opts.skip);
   return db
     .prepare(
       `SELECT id, slug, name, primary_image, global_affiliate_url
          FROM products
         WHERE (gallery_images IS NULL OR TRIM(gallery_images) = '' OR TRIM(gallery_images) = '[]')
-          AND global_affiliate_url LIKE '%chicme.com%'
+          AND global_affiliate_url LIKE '%chicme.com%'${sql}
         ORDER BY updated_at DESC
         LIMIT ?`,
     )
-    .all(limit) as GalleryProductRow[];
+    .all(...ids, limit) as GalleryProductRow[];
 }
 
-export function countProductsNeedingGallery(): number {
+export function countProductsNeedingGallery(opts: { skip?: string[] } = {}): number {
   const db = getDb();
+  const { sql, ids } = skipClause(opts.skip);
   const row = db
     .prepare(
       `SELECT COUNT(*) AS n FROM products
         WHERE (gallery_images IS NULL OR TRIM(gallery_images) = '' OR TRIM(gallery_images) = '[]')
-          AND global_affiliate_url LIKE '%chicme.com%'`,
+          AND global_affiliate_url LIKE '%chicme.com%'${sql}`,
     )
-    .get() as { n: number };
+    .get(...ids) as { n: number };
   return Number(row?.n || 0);
 }
 
@@ -280,10 +297,10 @@ export function countProductsNeedingGallery(): number {
  * existing alt text, and reports every product it could not finish.
  */
 export async function fillGalleryBatch(
-  opts: { limit?: number; uploadedBy?: string | null; fetchImpl?: FetchLike; perProduct?: number } = {},
+  opts: { limit?: number; uploadedBy?: string | null; fetchImpl?: FetchLike; perProduct?: number; skip?: string[] } = {},
 ): Promise<GalleryBatchReport> {
   const limit = Math.min(Math.max(1, opts.limit ?? 12), 40);
-  const rows = productsNeedingGallery(limit);
+  const rows = productsNeedingGallery(limit, { skip: opts.skip });
   const db = getDb();
   const report: GalleryBatchReport = { scanned: rows.length, filled: 0, images: 0, remaining: 0, failures: [] };
 
@@ -300,7 +317,7 @@ export async function fillGalleryBatch(
       limit: opts.perProduct ?? GALLERY_PER_PRODUCT,
     });
     if (!outcome.images.length) {
-      if (outcome.reason) report.failures.push({ slug: row.slug, reason: outcome.reason });
+      if (outcome.reason) report.failures.push({ id: row.id, slug: row.slug, reason: outcome.reason });
       continue;
     }
     const result = update.run(JSON.stringify(outcome.images), row.id);
@@ -310,7 +327,9 @@ export async function fillGalleryBatch(
     report.images += outcome.images.length;
   }
 
-  report.remaining = countProductsNeedingGallery();
+  // "Remaining" is what this run can still reach — the skipped ones are counted
+  // in `failures` instead, so the button's loop has a way to finish.
+  report.remaining = countProductsNeedingGallery({ skip: opts.skip });
   return report;
 }
 
@@ -347,4 +366,33 @@ export async function probeSupplierPage(
   } finally {
     clearTimeout(timer);
   }
+}
+
+/**
+ * Probe a few pending products, not just one.
+ *
+ * A single delisted listing answers 404 while the supplier is perfectly
+ * reachable; reporting "the supplier is blocked" because of it would send the
+ * owner looking in the wrong place. Reachable if ANY sample answers, and when
+ * none does, the refusal worth believing (403, 429, a timeout) outranks a 404.
+ */
+export async function probeSupplierPages(
+  rows: GalleryProductRow[],
+  deps: { fetchImpl?: FetchLike; timeoutMs?: number; samples?: number } = {},
+): Promise<{ ok: boolean; url?: string; status?: number; reason?: string; tried: number }> {
+  const samples = rows.slice(0, Math.min(Math.max(1, deps.samples ?? 3), 5));
+  const weight = (r: { url?: string; status?: number; reason?: string }) => {
+    if (r.status === 403 || r.status === 429) return 3;
+    if (/timed out/i.test(r.reason || '')) return 3;
+    if (r.status && r.status >= 500) return 2;
+    if (r.url) return 1; // a 404: this listing is gone, the supplier is not
+    return 0;
+  };
+  let worst: { ok: boolean; url?: string; status?: number; reason?: string } | null = null;
+  for (let i = 0; i < samples.length; i += 1) {
+    const result = await probeSupplierPage(samples[i], deps);
+    if (result.ok) return { ...result, tried: i + 1 };
+    if (!worst || weight(result) > weight(worst)) worst = result;
+  }
+  return { ...(worst ?? { ok: false, reason: 'nothing left to check' }), ok: false, tried: samples.length };
 }

@@ -12,8 +12,14 @@ import { useCallback, useEffect, useState } from 'react';
 import { useToast } from '@/components/admin/ToastProvider';
 import { writeAdmin, AdminWriteError } from '@/lib/admin-auth-context';
 
-type Report = { scanned: number; filled: number; images: number; remaining: number; failures: Array<{ slug: string; reason: string }> };
-type Probe = { ok: boolean; url?: string; status?: number; reason?: string } | null;
+type Report = {
+  scanned: number;
+  filled: number;
+  images: number;
+  remaining: number;
+  failures: Array<{ id: string; slug: string; reason: string }>;
+};
+type Probe = { ok: boolean; url?: string; status?: number; reason?: string; tried?: number } | null;
 
 export default function GalleryIntakeButton() {
   const toast = useToast();
@@ -21,6 +27,9 @@ export default function GalleryIntakeButton() {
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState({ filled: 0, images: 0 });
   const [stopped, setStopped] = useState<string | null>(null);
+  // Products this run already failed on. They are passed back as `skip` so the
+  // queue keeps moving; they are NOT marked anywhere, so the next run retries them.
+  const [skipped, setSkipped] = useState(0);
   const [probe, setProbe] = useState<Probe>(null);
 
   useEffect(() => {
@@ -42,8 +51,10 @@ export default function GalleryIntakeButton() {
     setRunning(true);
     setStopped(null);
     setProgress({ filled: 0, images: 0 });
+    setSkipped(0);
     let filled = 0;
     let images = 0;
+    const skip = new Set<string>();
     for (let i = 0; i < 200; i += 1) {
       let payload: Report | null = null;
       try {
@@ -54,7 +65,7 @@ export default function GalleryIntakeButton() {
         payload = (await writeAdmin('/api/admin/products/gallery-intake', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ limit: 12 }),
+          body: JSON.stringify({ limit: 12, skip: [...skip] }),
         })) as Report;
       } catch (error: any) {
         const why = error instanceof AdminWriteError ? error.message : String(error?.message || 'the request failed');
@@ -69,9 +80,16 @@ export default function GalleryIntakeButton() {
       setProgress({ filled, images });
       setRemaining(report.remaining);
       if (report.remaining === 0) break;
-      // Nothing moved and the supplier gave reasons: report and stop rather
-      // than hammering the same failures 200 times.
+      // Nothing moved: step over the products that just failed and carry on, so
+      // one delisted listing cannot stop the catalogue. Only stop when there is
+      // nothing new to step over — then the reasons are the real answer.
       if (report.filled === 0) {
+        const fresh = report.failures.filter((f) => f.id && !skip.has(f.id));
+        if (fresh.length) {
+          for (const failure of fresh) skip.add(failure.id);
+          setSkipped(skip.size);
+          continue;
+        }
         const first = report.failures[0];
         const why = first
           ? `${report.failures.length} product(s) could not be filled — first: ${first.slug} (${first.reason})`
@@ -106,10 +124,13 @@ export default function GalleryIntakeButton() {
             ? 'every product has a gallery'
             : `${remaining} product(s) have one photo`}
         {running ? ` · ${progress.filled} done` : ''}
+        {skipped > 0 ? ` · ${skipped} skipped` : ''}
       </span>
       {probe && !running && (
         <span className={`text-[11px] max-w-xs text-right ${probe.ok ? 'text-gray-400' : 'text-red-600'}`}>
-          {probe.ok ? 'supplier page reachable' : `supplier page: ${probe.reason || 'unreachable'}`}
+          {probe.ok
+            ? 'supplier page reachable'
+            : `supplier page: ${probe.reason || 'unreachable'}${probe.tried && probe.tried > 1 ? ` (${probe.tried} checked)` : ''}`}
         </span>
       )}
       {stopped && <span className="text-[11px] text-amber-600 max-w-xs text-right">{stopped}</span>}
