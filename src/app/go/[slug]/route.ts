@@ -3,6 +3,7 @@ import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { v4 as uuid } from 'uuid';
 import { safeOutboundUrl } from '@/lib/outbound-url';
+import { withAffiliateTracking } from '@/lib/affiliate-health';
 import { getClientIP, rateLimit } from '@/lib/rate-limit';
 
 
@@ -76,7 +77,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
         db.prepare('UPDATE products SET global_click_count = global_click_count + 1 WHERE id = ?').run(product.id);
       }
 
-      const response = NextResponse.redirect(redirectUrl, 302);
+      // The click is recorded above; the LINK also has to record it. An Admitad
+      // deeplink without a subid credits the account but leaves the report
+      // unable to say which product earned the click (owner, 2026-12-04).
+      const trackedUrl = withAffiliateTracking(redirectUrl, product.slug);
+      const response = NextResponse.redirect(safeOutboundUrl(trackedUrl) || redirectUrl, 302);
       response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
       response.headers.set('Pragma', 'no-cache');
       response.headers.set('Expires', '0');

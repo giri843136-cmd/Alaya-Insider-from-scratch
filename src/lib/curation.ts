@@ -36,6 +36,31 @@ export type CurationRow = {
 
 export type SignalRow = { product_id: string; rail: string; rank: number };
 
+/**
+ * Marketplaces whose demand signals we can actually read (supplier-rank.ts).
+ *
+ * STANDING RULE (owner, 2026-12-04: "for all upcoming products, brands,
+ * marketplaces you have to do the same thing"): the same curation runs on
+ * everything that arrives. But a marketplace with NO readable ranking is a
+ * marketplace we know nothing about — and "we know nothing" is not evidence of
+ * a bad product. Those rows are KEPT and labelled, never deleted, until a
+ * ranking source exists for them. Deleting on absence of data would quietly
+ * wipe every future brand on its first import.
+ */
+export const RANKED_MARKET_HOSTS = new Set(['www.chicme.com', 'chicme.com']);
+
+/** The supplier behind a row, from the deeplink it stores. */
+export function supplierHostOf(affiliateUrl: string | null): string {
+  try {
+    const url = new URL(String(affiliateUrl || ''));
+    const ulp = url.searchParams.get('ulp');
+    const target = new URL(ulp || url.toString());
+    return target.hostname.toLowerCase();
+  } catch {
+    return '';
+  }
+}
+
 export type Decision = {
   id: string;
   slug: string;
@@ -139,9 +164,16 @@ export function buildCuration(rows: CurationRow[], signals: SignalRow[]): Curati
       (String(row.why_we_recommend || '').trim() ? 4 : 0) +
       Math.min(6, Math.max(0, own.length - 1) * 2); // more rails = more evidence
 
+    const host = supplierHostOf(row.global_affiliate_url);
+    const marketKnown = RANKED_MARKET_HOSTS.has(host);
     const reasons: string[] = [];
-    if (!best) reasons.push('no evidence of demand — the supplier ranks it in no best-seller or trending list');
-    else reasons.push(`ranked #${best.rank} in "${best.rail}" (${Math.round(percentile * 100)}th pct)`);
+    if (best) reasons.push(`ranked #${best.rank} in "${best.rail}" (${Math.round(percentile * 100)}th pct)`);
+    else if (marketKnown) reasons.push('no evidence of demand — the supplier ranks it in no best-seller or trending list');
+    else {
+      reasons.push(
+        `kept: no ranking source for ${host || 'this marketplace'} yet — not dropped without evidence (the same curation runs once one exists)`,
+      );
+    }
     if (price === null) reasons.push('no price');
     else if (price < 10) reasons.push(`€${price.toFixed(2)} — too small a basket to earn from`);
     if (images <= 1) reasons.push('one photo');
@@ -155,6 +187,7 @@ export function buildCuration(rows: CurationRow[], signals: SignalRow[]): Curati
       score,
       price,
       images,
+      marketKnown,
       reason: reasons.join('; '),
       styleKey: styleKey(row.name),
     };
@@ -172,7 +205,10 @@ export function buildCuration(rows: CurationRow[], signals: SignalRow[]): Curati
   const decisions: Decision[] = scored.map((item) => {
     const champion = keepByStyle.get(item.styleKey);
     const duplicate = champion && champion.row.id !== item.row.id;
-    const eligible = Boolean(item.best) && item.price !== null && item.price >= 10 && !duplicate;
+    // An unrankable marketplace is kept whole: see RANKED_MARKET_HOSTS.
+    const eligible = item.marketKnown
+      ? Boolean(item.best) && item.price !== null && item.price >= 10 && !duplicate
+      : !duplicate && item.price !== null && item.price >= 10;
     return {
       id: item.row.id,
       slug: item.row.slug,
