@@ -154,6 +154,33 @@ describe('import → store → page', () => {
     expect(productGalleryImages(row.primary, row.gallery)).toEqual(['/api/uploads/drive-p1.jpg', A, B, C]);
   });
 
+  it('imports numbered gallery columns alongside the gallery cell without duplicates', async () => {
+    const csv = [
+      'name,category,brand,asin,primary_image,gallery_images,gallery_image_1,gallery_image_2,gallery_image_3,status',
+      `Numbered Tee,Gallery Category,Gallery Brand,B0GALLERY4,/api/uploads/drive-p4.jpg,${A},${A},${B},${C},draft`,
+    ].join('\n');
+    const body = await runImport(csv);
+    expect(body.failed).toBe(0);
+    expect(body.unknownColumns).toEqual([]);
+    const row = stored('Numbered Tee');
+    expect(row.gallery).toEqual([A, B, C]);
+    expect(productGalleryImages(row.primary, row.gallery)).toEqual(['/api/uploads/drive-p4.jpg', A, B, C]);
+  });
+
+  it('numbered-only gallery columns update an existing product', async () => {
+    const first = [
+      'name,category,brand,asin,primary_image,gallery_images,status',
+      `Numbered Update,Gallery Category,Gallery Brand,B0GALLERY5,/api/uploads/drive-p5.jpg,${A},draft`,
+    ].join('\n');
+    expect((await runImport(first)).failed).toBe(0);
+    const second = [
+      'name,category,brand,asin,gallery_image_1,gallery_image_2',
+      `Numbered Update,Gallery Category,Gallery Brand,B0GALLERY5,${A},${B}`,
+    ].join('\n');
+    expect((await runImport(second)).failed).toBe(0);
+    expect(stored('Numbered Update').gallery).toEqual([A, B]);
+  });
+
   it('commas and semicolons separate links just as well', async () => {
     const csv = [
       'name,category,brand,asin,primary_image,gallery_images,status',
