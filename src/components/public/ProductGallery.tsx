@@ -16,13 +16,13 @@ import Image from 'next/image';
  * a ~20 KB AVIF at the width it is actually drawn. Widths are the configured
  * device sizes, so every candidate is one the optimiser will serve.
  *
- * Only local `/images/…` paths are rewritten: anything else (a future CDN URL)
- * falls through to the raw src exactly as before.
+ * Local `/images/…` and served `/api/uploads/<filename>` paths are rewritten;
+ * other URLs continue to use their original source.
  */
 const GALLERY_WIDTHS = [640, 828, 1080, 1200, 1920] as const;
 
 function optimizedArt(src: string, fallbackWidth = 1080): { src: string; srcSet?: string } {
-  if (!src.startsWith('/images/')) return { src };
+  if (!src.startsWith('/images/') && !/^\/api\/uploads\/[^/?#]+$/.test(src)) return { src };
   const at = (w: number) => `/_next/image?url=${encodeURIComponent(src)}&w=${w}&q=75`;
   return { src: at(fallbackWidth), srcSet: GALLERY_WIDTHS.map((w) => `${at(w)} ${w}w`).join(', ') };
 }
@@ -84,6 +84,14 @@ export default function ProductGallery({
   // and for the lightbox copy, which is allowed a larger candidate.
   const art = optimizedArt(current);
   const artLarge = optimizedArt(current, 1920);
+  // If the host's image optimizer is unavailable, retain the original photo.
+  const useOriginalOnError = (event: React.SyntheticEvent<HTMLImageElement>) => {
+    const image = event.currentTarget;
+    if (art.src !== current && image.getAttribute('src') !== current) {
+      image.removeAttribute('srcset');
+      image.src = current;
+    }
+  };
 
   const show = useCallback(
     (index: number) => {
@@ -202,6 +210,7 @@ export default function ProductGallery({
                   key={current}
                   src={art.src}
                   srcSet={art.srcSet}
+                  onError={useOriginalOnError}
                   sizes="(max-width: 640px) 92vw, (max-width: 1024px) 60vw, 560px"
                   alt={alt}
                   decoding="async"
@@ -211,8 +220,10 @@ export default function ProductGallery({
               </button>
             ) : (
               <img
+                key={current}
                 src={art.src}
                 srcSet={art.srcSet}
+                onError={useOriginalOnError}
                 sizes="(max-width: 640px) 92vw, (max-width: 1024px) 60vw, 560px"
                 alt={alt}
                 decoding="async"
@@ -301,6 +312,7 @@ export default function ProductGallery({
               key={current}
               src={artLarge.src}
               srcSet={artLarge.srcSet}
+              onError={useOriginalOnError}
               sizes="(max-width: 1024px) 92vw, 1024px"
               alt={alt}
               decoding="async"

@@ -4,7 +4,7 @@
  * Policy under test:
  *   /admin/*            -> no-store (authed pages, redirects, /admin/login)
  *   /api/admin/*        -> no-store (401s and authed responses)
- *   /api/* (public)     -> no-store (dynamic data)
+ *   /api/* (public)     -> no-store (dynamic data), except public media GET/HEAD
  *   authed request to a public path -> no-store (defence in depth)
  *   anonymous public image -> public + s-maxage=86400 + SWR
  *   anonymous public HTML  -> private, no-cache, must-revalidate; CDN-Cache-Control
@@ -65,6 +65,15 @@ describe('TASK 11 middleware cache policy', () => {
   it('public /api/* -> no-store (dynamic data)', () => {
     expect(cc(proxy(makeReq('/api/products?limit=1')))).toContain('no-store');
     expect(cc(proxy(makeReq('/api/contact')))).toContain('no-store');
+  });
+
+  it('lets the upload serving route set success and error caching only for GET/HEAD', () => {
+    for (const method of ['GET', 'HEAD']) {
+      const req = { ...makeReq('/api/uploads/photo.jpg'), method, headers: new Headers() };
+      expect(cc(proxy(req))).toBe('');
+    }
+    expect(cc(proxy({ ...makeReq('/api/uploads/photo.jpg'), method: 'POST', headers: new Headers() }))).toContain('no-store');
+    expect(cc(proxy({ ...makeReq('/api/uploads/photo.jpg/extra'), method: 'GET', headers: new Headers() }))).toContain('no-store');
   });
 
   it('authed request to a public page -> no-store (defence in depth)', () => {

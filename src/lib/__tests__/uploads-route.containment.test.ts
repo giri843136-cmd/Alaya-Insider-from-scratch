@@ -74,6 +74,7 @@ describe('TASK 31 step 1: /api/uploads/[filename] realpath containment', () => {
     fs.writeFileSync(path.join(IMAGES_DIR, 'real.png'), IMG_BYTES);
     const res = await callRoute('real.png');
     expect(res.status).toBe(200);
+    expect(res.headers.get('Cache-Control')).toBe('public, max-age=300, s-maxage=300');
     const body = Buffer.from(await res.arrayBuffer());
     expect(body.equals(IMG_BYTES)).toBe(true);
   });
@@ -83,6 +84,7 @@ describe('TASK 31 step 1: /api/uploads/[filename] realpath containment', () => {
     try {
       const res = await callRoute('..%2F..%2Fdata%2Falaya.db');
       expect(res.status).toBe(400);
+      expect(res.headers.get('Cache-Control')).toBe('no-store');
       expect((await res.text()).length).toBeGreaterThan(0); // JSON error; the empty-404 contract is for escapes
       expect(readSpy).not.toHaveBeenCalled();
     } finally {
