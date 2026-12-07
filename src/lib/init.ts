@@ -7,6 +7,7 @@ import { seedChrome } from './chrome';
 import getDb from './db';
 import { startOffsiteBackupSchedule } from './offsite-backup';
 import { startAuthorizedDummyCleanup } from './authorized-dummy-cleanup';
+import { startApprovedGalleryBackfill } from './approved-gallery-backfill';
 import fs from 'fs';
 import { resolveDbLocation } from './db-path';
 
@@ -56,6 +57,11 @@ export function ensureDbReady() {
       startAuthorizedDummyCleanup();
     } catch {
       /* a guarded one-time catalogue cleanup must never prevent the site from booting */
+    }
+    try {
+      startApprovedGalleryBackfill();
+    } catch {
+      /* a guarded gallery repair must never prevent the site from booting */
     }
   } catch (e) {
     console.error('Database initialization error:', e);
