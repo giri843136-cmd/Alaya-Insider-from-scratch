@@ -1,6 +1,6 @@
 import { splitBullets } from '@/lib/bullets';
 import { printableCell } from './import-file-shape';
-import { galleryForStorage, splitImageCell, MAX_PRODUCT_IMAGES } from './product-gallery';
+import { galleryForStorage, splitImageCell, uniqueImages, MAX_PRODUCT_IMAGES } from './product-gallery';
 import slugify from 'slugify';
 import { normalizeImageSource } from '@/lib/image-provenance';
 
@@ -62,7 +62,8 @@ export const IMPORT_COLUMNS = [
   // SEO
   'seo_title', 'seo_description', 'canonical_url', 'focus_keyword',
   // Images and provenance
-  'primary_image', 'image_source', 'gallery_images', 'thumbnail', 'image_alt',
+  'primary_image', 'image_source', 'gallery_images', 'gallery_image_1', 'gallery_image_2',
+  'gallery_image_3', 'gallery_image_4', 'gallery_image_5', 'thumbnail', 'image_alt',
   // Supporting and legacy compatibility fields
   'tags', 'affiliate_url', 'marketplace', 'affiliate_network', 'tracking_id', 'cta_text',
   'india_asin', 'us_asin', 'asin',
@@ -152,6 +153,7 @@ const SAMPLE_VALUES: Record<(typeof IMPORT_COLUMNS)[number], string> = {
   primary_image: '/images/products/sample-product/main.webp',
   image_source: 'owner-generated',
   gallery_images: '/images/products/sample-product/side.webp|/images/products/sample-product/detail.webp',
+  gallery_image_1: '', gallery_image_2: '', gallery_image_3: '', gallery_image_4: '', gallery_image_5: '',
   thumbnail: '/images/products/sample-product/thumbnail.webp',
   image_alt: 'Sample product shown from the front',
   tags: 'sample|never-import',
@@ -446,7 +448,7 @@ export const DROPPABLE_FIELDS = new Set([
   'short_description', 'why_we_recommend', 'best_for', 'buying_advice',
   'specifications', 'full_description', 'benefits', 'pros', 'cons', 'tags',
   'seo_title', 'seo_description', 'canonical_url', 'focus_keyword',
-  'gallery_images', 'thumbnail', 'image_alt',
+  'gallery_images', 'gallery_image_1', 'gallery_image_2', 'gallery_image_3', 'gallery_image_4', 'gallery_image_5', 'thumbnail', 'image_alt',
   'global_affiliate_network', 'india_affiliate_network', 'affiliate_network',
   'global_tracking_id', 'india_tracking_id', 'tracking_id',
   'global_cta_label', 'india_cta_label', 'cta_text', 'marketplace',
@@ -460,7 +462,9 @@ export const FIELD_LENGTH_CAPS: Record<string, number> = {
   buying_advice: 2000, specifications: 2000, full_description: 8000, benefits: 3000,
   pros: 2000, cons: 2000, tags: 1000,
   seo_title: 200, seo_description: 320, canonical_url: 1000, focus_keyword: 200,
-  primary_image: 1000, gallery_images: 5000, thumbnail: 1000, image_alt: 500,
+  primary_image: 1000, gallery_images: 5000,
+  gallery_image_1: 1000, gallery_image_2: 1000, gallery_image_3: 1000, gallery_image_4: 1000, gallery_image_5: 1000,
+  thumbnail: 1000, image_alt: 500,
   india_asin: 10, us_asin: 10, asin: 10, status: 20, currency: 8,
   current_price: 12, previous_price: 12, rating: 8, review_count: 9,
   global_affiliate_url: 2000, us_affiliate_url: 2000, india_affiliate_url: 2000, affiliate_url: 2000,
@@ -834,8 +838,12 @@ export function parseImportCsv(text: string, options: ParseOptions = {}): Import
     // business: pipe, comma, semicolon, newline — all of them are read. The
     // product keeps at most six images in total (owner ruling 2026-11-30), so
     // the gallery holds at most five beside the primary image.
-    const galleryCellRaw = joinWrappedLink(safeCol(cells, 'gallery_images'));
-    const galleryImagesRaw = splitImageCell(galleryCellRaw).map(siteLocal).filter(Boolean);
+    const galleryFields = ['gallery_images', 'gallery_image_1', 'gallery_image_2', 'gallery_image_3', 'gallery_image_4', 'gallery_image_5'];
+    // Many owner sheets list some images in gallery_images and the rest in
+    // numbered columns. Read both, keeping order and removing repetitions.
+    const galleryImagesRaw = uniqueImages(galleryFields.flatMap((field) =>
+      splitImageCell(joinWrappedLink(safeCol(cells, field))).map(siteLocal).filter(Boolean),
+    ));
     const galleryImages = galleryForStorage(primaryImageRaw, galleryImagesRaw);
     if (galleryImagesRaw.length + 1 > MAX_PRODUCT_IMAGES) {
       warnings.push(
@@ -996,7 +1004,10 @@ export function parseImportCsv(text: string, options: ParseOptions = {}): Import
       brand: safeCol(cells, 'brand'),
       sku: safeCol(cells, 'sku'),
       slug: safeCol(cells, 'slug'),
-      supplied: Object.fromEntries(IMPORT_COLUMNS.map((field) => [field, header.includes(field)])),
+      supplied: {
+        ...Object.fromEntries(IMPORT_COLUMNS.map((field) => [field, header.includes(field)])),
+        gallery_images: galleryFields.some((field) => header.includes(field)),
+      },
       short_description: jsonLdSafe('short_description'),
       why_we_recommend: jsonLdSafe('why_we_recommend'),
       best_for: jsonLdSafe('best_for'),

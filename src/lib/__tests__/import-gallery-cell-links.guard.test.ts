@@ -121,6 +121,33 @@ describe('a gallery cell naming four images', () => {
     }
   });
 
+  it('intakes numbered Drive columns and includes them in the rendered gallery', async () => {
+    const csv = [
+      'name,category,brand,asin,status,primary_image,gallery_images,gallery_image_1,gallery_image_2,gallery_image_3',
+      `Numbered Fabric,Fabric,Craft Brand,B0FUR00002,draft,${link(IDS[0])},${link(IDS[1])},${link(IDS[1])},${link(IDS[2])},${link(IDS[3])}`,
+    ].join('\n');
+    const originalFetch = global.fetch;
+    (global as any).fetch = async () =>
+      new Response(new Uint8Array(JPEG), { status: 200, headers: { 'content-length': String(JPEG.length) } });
+    try {
+      const route = await import('@/app/api/products/import/route');
+      const req = new Request('http://localhost/api/products/import', {
+        method: 'POST', headers: { 'content-type': 'application/json', authorization: holder.auth! },
+        body: JSON.stringify({ csv }),
+      });
+      const result = await (await (route as any).POST(req)).json();
+      expect(result.imported).toBe(1);
+      expect(result.unknownColumns).toEqual([]);
+      const db = new Database(tmpDbPath);
+      const row = db.prepare("SELECT primary_image, gallery_images FROM products WHERE name = 'Numbered Fabric'").get() as any;
+      db.close();
+      const { productGalleryImages } = await import('@/lib/product-gallery');
+      expect(productGalleryImages(row.primary_image, row.gallery_images)).toEqual(IDS.map(local));
+    } finally {
+      global.fetch = originalFetch;
+    }
+  }, 60000);
+
   it('end to end: the product stores all four and the page renders all four', async () => {
     const csv = [
       'name,category,brand,asin,status,primary_image,image_source,gallery_images,image_alt',
