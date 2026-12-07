@@ -3,10 +3,8 @@
 /**
  * Saved items ("wishlist") — a purely local, account-free feature.
  *
- * The storefront is an affiliate catalogue: there is no cart, no checkout and
- * no customer account. Saving is therefore the one meaningful piece of shopper
- * state we can own without a backend, and it must stay local. Nothing here
- * talks to the network; the browser's localStorage is the whole store.
+ * This account-free shopping list stays in the browser. This module makes no
+ * network requests, and the list is not shared across devices.
  *
  * Kept deliberately tiny: one key, one event, one shape. Every consumer reads
  * through these helpers so the header badge, the card hearts and /saved can
@@ -86,4 +84,17 @@ export function subscribeSaved(handler: () => void): () => void {
     window.removeEventListener(SAVED_EVENT, handler);
     window.removeEventListener('storage', onStorage);
   };
+}
+
+/** Add a selection without silently removing existing items. */
+export function mergeSaved(products: Array<Omit<SavedProduct, 'savedAt'>>): number {
+  const existing = read();
+  const seen = new Set(existing.map(item => item.slug));
+  const fresh = products.filter(item => {
+    if (!item || !/^[a-z0-9-]{1,120}$/.test(item.slug) || typeof item.name !== 'string' || seen.has(item.slug)) return false;
+    seen.add(item.slug); return true;
+  }).map(item => ({ ...item, savedAt: Date.now() }));
+  const result = [...existing, ...fresh].slice(0, 200);
+  write(result);
+  return result.length;
 }

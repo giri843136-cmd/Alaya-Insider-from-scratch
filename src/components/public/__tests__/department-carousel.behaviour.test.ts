@@ -25,3 +25,16 @@ test('browses real department links without displaying inactive slides', async (
   await act(async () => root.unmount());
   container.remove();
 });
+
+test('auto rotates and can be paused without changing its links', async () => {
+  jest.useFakeTimers();
+  const container = document.createElement('div'); document.body.appendChild(container); const root = createRoot(container);
+  await act(async () => root.render(createElement(DepartmentBannerCarousel, {}, [createElement('a', {href:'/category/a',key:'a'}, 'A'), createElement('a', {href:'/category/b',key:'b'}, 'B')])));
+  const slides = container.querySelectorAll<HTMLElement>('[aria-roledescription="slide"]');
+  await act(async () => { jest.advanceTimersByTime(7000); });
+  expect(slides[1].hidden).toBe(false);
+  await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Pause automatic rotation"]')!.click());
+  await act(async () => { jest.advanceTimersByTime(14000); });
+  expect(slides[1].hidden).toBe(false);
+  await act(async () => root.unmount()); container.remove(); jest.useRealTimers();
+});

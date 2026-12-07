@@ -8,7 +8,9 @@ import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
 import ProductGallery from '@/components/public/ProductGallery';
+import { RecordProductView } from '@/components/public/RecentlyViewed';
 import ProductCard from '@/components/public/ProductCard';
+import ExploreTogether from '@/components/public/ExploreTogether';
 import MobileBuyBar from '@/components/public/MobileBuyBar';
 import { withSafeAffiliateUrls } from '@/lib/outbound-url';
 import NewsletterBox from '@/components/public/NewsletterBox';
@@ -196,6 +198,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
   return (
     <div className="container-page product-detail py-6 sm:py-10">
+      {isAvailable && <RecordProductView product={{ slug: product.slug, name: product.name, brand: product.brand_name || undefined, image: product.primary_image || undefined }} />}
       <Breadcrumbs items={[
         { label: 'Products', href: '/products' },
         ...(product.category_name ? [{ label: product.category_name, href: `/category/${product.category_slug}` }] : []),
@@ -441,6 +444,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           <p className="mt-3 text-[14px] leading-relaxed text-ink-muted">{product.buying_advice}</p>
         </section>
       )}
+
+      {related.length > 0 && <ExploreTogether items={[product, ...related.slice(0, 2)].map((item: any) => ({ slug: item.slug, name: item.name, brand: item.brand_name || undefined, image: item.primary_image || undefined }))} />}
 
       {related.length > 0 && (
         <section className="mt-16">

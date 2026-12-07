@@ -45,6 +45,8 @@ const PUBLIC_ROUTES: Record<string, string> = {
     'Published catalogue JSON for crawlers and the filters UI — the same query the server-rendered /products page uses. Mutating methods are 401 stubs with no handler logic.',
   '/api/products/available':
     'Public stock/availability lookup used by product pages for anonymous visitors.',
+  '/api/products/recommendations':
+    'Anonymous category suggestions, GET only; published products and an explicit public field list, bounded slugs, rate limited.',
   '/api/products/sample-csv':
     'Public download of the import template — a static sample, no catalogue data.',
   '/api/compare/products':
