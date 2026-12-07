@@ -1253,3 +1253,34 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .storefront .discovery-links strong { font-size: 13px; }
 .storefront .discovery-links span { color: #706872; font-size: 11px; }
 @media (min-width: 900px) { .storefront .discovery-links { grid-template-columns: repeat(4,minmax(0,1fr)); } }
+
+
+/* Mobile storefront only: retain the desktop composition and original artwork. */
+@media (max-width: 639px) {
+  /* The source banners are 3:1; don't crop them into an almost square phone slot. */
+  .storefront .department-hero-link { height: auto; aspect-ratio: 3 / 1; touch-action: pan-y; }
+  .storefront .department-carousel-arrow { top: auto; bottom: calc(40px + (100% - 40px) / 2); transform: translateY(50%); width: 40px; height: 44px; font-size: 28px; }
+  .storefront .department-carousel-dots { position: static; max-width: none; justify-content: flex-start; flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-inline: contain; background: #f7f4f3; gap: 0; scrollbar-width: thin; }
+  .storefront .department-carousel-dots button { flex: 0 0 24px; width: 24px; height: 40px; }
+  .storefront .department-carousel-dots button::after { background: #b4aab5; box-shadow: none; }
+  .storefront .department-carousel-dots button[aria-pressed='true']::after { background: #51435a; }
+  .storefront .home-shopping-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .storefront .home-shopping-tools a { min-width: 0; padding: 12px; }
+  .storefront .product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .storefront .product-grid > * { min-width: 0; }
+  .storefront .shop-card { min-width: 0; }
+  .storefront .product-grid .shop-card h3 a { -webkit-line-clamp: 3; }
+  .storefront .shop-card .product-save-button,
+  .storefront .shop-card .product-compare-button { width: 44px; height: 44px; }
+  .storefront .shop-card .product-compare-button { top: 58px; }
+  .storefront .chrome-bar button[aria-label='Open menu'] { min-width: 44px; min-height: 44px; justify-content: center; }
+  .storefront .gallery-thumbnails { overscroll-behavior-inline: contain; }
+  /* Prevent iOS zooming on focus, without changing desktop controls. */
+  .storefront input:not([type='checkbox']):not([type='radio']),
+  .storefront select, .storefront textarea { font-size: 16px; }
+  .storefront .product-detail h1 { font-size: clamp(1.35rem, 5.5vw, 1.75rem); }
+}
+@media (max-width: 1023px) {
+  .storefront .product-detail { padding-bottom: calc(6rem + env(safe-area-inset-bottom)); }
+  .storefront .product-detail #buy { scroll-margin-top: 170px; }
+}

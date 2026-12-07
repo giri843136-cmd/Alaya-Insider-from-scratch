@@ -475,7 +475,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         <NewsletterBox source="product_page" compact />
       </div>
 
-      <MobileBuyBar product={{ slug: product.slug, name: product.name, brand: product.brand_name, image: product.primary_image }} />
+      {isAvailable && <MobileBuyBar product={{ slug: product.slug, name: product.name, brand: product.brand_name, image: product.primary_image }} />}
       <script nonce={nonce} type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(buildProductSchema(product)) }} />
     </div>
   );

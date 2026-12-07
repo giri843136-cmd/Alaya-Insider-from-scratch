@@ -143,7 +143,7 @@ export default function SearchClient({
 
       <div id="search-results" aria-live="polite" aria-busy={loading}>
         {loading && (
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4" aria-label="Loading search results">
+          <div className="grid grid-cols-1 gap-5 product-grid sm:grid-cols-2 lg:grid-cols-4" aria-label="Loading search results">
             {[0, 1, 2, 3].map((i) => <div key={i} className="skeleton aspect-[4/3] w-full rounded-[18px]" aria-hidden="true" />)}
           </div>
         )}
@@ -185,7 +185,7 @@ export default function SearchClient({
                   <h2 className="font-display text-2xl tracking-[-0.015em] text-accent">Products</h2>
                   <p className="text-[11.5px] text-ink-muted/70">{products.length} {products.length === 1 ? 'match' : 'matches'}</p>
                 </div>
-                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
+                <div className="grid grid-cols-1 gap-5 product-grid sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
                   {products.map((p: any) => (
                     <ProductCard key={p.id ?? p.slug} product={p} />
                   ))}

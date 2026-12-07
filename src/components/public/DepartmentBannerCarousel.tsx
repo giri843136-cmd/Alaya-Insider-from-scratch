@@ -7,6 +7,8 @@ export default function DepartmentBannerCarousel({ children }: { children?: Reac
   const slides = Children.toArray(children);
   const [active, setActive] = useState(0);
   const carouselRef = useRef<HTMLDivElement>(null);
+  const dotsRef = useRef<HTMLDivElement>(null);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
   const preloaded = useRef(new Map<string, HTMLImageElement>());
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -56,12 +58,36 @@ export default function DepartmentBannerCarousel({ children }: { children?: Reac
       if (timer) clearTimeout(timer);
     };
   }, [active, slides.length]);
+  // Keep the selected dot visible inside the mobile-only scrolling dot strip.
+  useEffect(() => {
+    const dots = dotsRef.current;
+    const selected = dots?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!dots || !selected || dots.scrollWidth <= dots.clientWidth) return;
+    const start = selected.offsetLeft - dots.offsetLeft;
+    if (start < dots.scrollLeft) dots.scrollLeft = start;
+    else if (start + selected.offsetWidth > dots.scrollLeft + dots.clientWidth) {
+      dots.scrollLeft = start + selected.offsetWidth - dots.clientWidth;
+    }
+  }, [active]);
   if (!slides.length) return null;
   const current = Math.min(active, slides.length - 1);
   const move = (delta: number) => { setInteracted(true); setActive((current + delta + slides.length) % slides.length); };
+  const startSwipe = (event: React.TouchEvent<HTMLDivElement>) => {
+    touchStart.current = null;
+    if (event.touches.length !== 1 || (event.target as Element).closest('button')) return;
+    touchStart.current = { x: event.touches[0].clientX, y: event.touches[0].clientY };
+  };
+  const endSwipe = (event: React.TouchEvent<HTMLDivElement>) => {
+    const start = touchStart.current;
+    touchStart.current = null;
+    if (!start || event.changedTouches.length !== 1) return;
+    const x = event.changedTouches[0].clientX - start.x;
+    const y = event.changedTouches[0].clientY - start.y;
+    if (Math.abs(x) >= 50 && Math.abs(x) > Math.abs(y) * 1.5) move(x < 0 ? 1 : -1);
+  };
 
   return (
-    <div ref={carouselRef} className="department-carousel" role="region" aria-label="Featured departments" aria-roledescription="carousel" onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)} onFocus={() => setFocused(true)} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false); }}>
+    <div ref={carouselRef} className="department-carousel" role="region" aria-label="Featured departments" aria-roledescription="carousel" onTouchStart={startSwipe} onTouchEnd={endSwipe} onTouchCancel={() => { touchStart.current = null; }} onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)} onFocus={() => setFocused(true)} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false); }}>
       {slides.map((slide, index) => (
         <div key={index} className="department-carousel-slide" hidden={index !== current} role="group" aria-roledescription="slide" aria-label={`${index + 1} of ${slides.length}`}>
           {slide}
@@ -71,7 +97,7 @@ export default function DepartmentBannerCarousel({ children }: { children?: Reac
         <>
           <button type="button" className="department-carousel-arrow previous" onClick={() => move(-1)} aria-label="Previous department">‹</button>
           <button type="button" className="department-carousel-arrow next" onClick={() => move(1)} aria-label="Next department">›</button>
-          <div className="department-carousel-dots" aria-label="Choose department">
+          <div ref={dotsRef} className="department-carousel-dots" aria-label="Choose department">
             {slides.map((_, index) => (
               <button key={index} type="button" onClick={() => { setInteracted(true); setActive(index); }} aria-label={`Show department ${index + 1}`} aria-pressed={index === current} />
             ))}

@@ -384,7 +384,7 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
             </h2>
             <p className="hidden text-[12px] text-ink-muted sm:block">Prices and availability on Amazon</p>
           </div>
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
+          <div className="grid grid-cols-1 gap-5 product-grid sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
             {enrichedProducts.map((p: any, prodIndex: number) => (
               <ProductCard key={p.id} product={p} index={prodIndex} />
             ))}

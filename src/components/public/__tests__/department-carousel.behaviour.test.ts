@@ -78,3 +78,29 @@ test('preloads only adjacent responsive images after the current image loads', a
     await act(async () => root.unmount()); container.remove(); window.Image = OriginalImage; jest.useRealTimers();
   }
 });
+
+
+test('swipes horizontally without treating vertical scrolling or button touches as swipes', async () => {
+  const container = document.createElement('div'); document.body.appendChild(container); const root = createRoot(container);
+  try {
+    await act(async () => root.render(createElement(DepartmentBannerCarousel, {}, [
+      createElement('a', {href:'/category/a',key:'a'}, 'A'), createElement('a', {href:'/category/b',key:'b'}, 'B'),
+    ])));
+    const slides = container.querySelectorAll<HTMLElement>('[aria-roledescription="slide"]');
+    const swipe = async (target: Element, x: number, y: number) => {
+      const start = new Event('touchstart', {bubbles: true});
+      Object.defineProperty(start, 'touches', {value: [{clientX: 200, clientY: 100}]});
+      const end = new Event('touchend', {bubbles: true});
+      Object.defineProperty(end, 'changedTouches', {value: [{clientX: x, clientY: y}]});
+      await act(async () => { target.dispatchEvent(start); target.dispatchEvent(end); });
+    };
+    await swipe(slides[0].querySelector('a')!, 190, 220);
+    expect(slides[0].hidden).toBe(false);
+    await swipe(container.querySelector('[aria-label="Next department"]')!, 80, 100);
+    expect(slides[0].hidden).toBe(false);
+    await swipe(slides[0].querySelector('a')!, 80, 100);
+    expect(slides[1].hidden).toBe(false);
+    await swipe(slides[1].querySelector('a')!, 290, 100);
+    expect(slides[0].hidden).toBe(false);
+  } finally { await act(async () => root.unmount()); container.remove(); }
+});
