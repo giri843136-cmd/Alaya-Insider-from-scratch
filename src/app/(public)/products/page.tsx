@@ -254,7 +254,7 @@ export default async function ProductsPage({ searchParams }: Props) {
                   instead of a jump, and it costs one composited layer. It is
                   the whole grid, not one animation per card — the per-card
                   stagger is already handled by the reveal observer. */}
-              <div className="fade-in-up grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 xl:gap-6">
+              <div className="fade-in-up grid grid-cols-1 gap-5 product-grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 xl:gap-6">
                 {data.products.map((p: any, i: number) => (
                   <ProductCard key={p.slug} product={p} index={i} />
                 ))}

@@ -94,7 +94,7 @@ export default function ProductCard({ product, index = 0 }: Props) {
       </Link>
 
       <WishlistButton
-        className="absolute right-2.5 top-2.5 z-10"
+        className="product-save-button absolute right-2.5 top-2.5 z-10"
         product={{ slug: p.slug, name: p.name, brand: p.brand_name, image: p.primary_image }}
       />
 
@@ -102,7 +102,7 @@ export default function ProductCard({ product, index = 0 }: Props) {
           put in the tray from the card, and the tray lines them up at /compare.
           Sits under the heart, same size, same float, same local-only store. */}
       <CompareButton
-        className="absolute right-2.5 top-[3.25rem] z-10"
+        className="product-compare-button absolute right-2.5 top-[3.25rem] z-10"
         product={{ slug: p.slug, name: p.name, brand: p.brand_name, image: p.primary_image }}
       />
 

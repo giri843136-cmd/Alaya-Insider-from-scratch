@@ -314,7 +314,7 @@ export default async function HomePage() {
           <Link href="/saved"><strong>Your saved items</strong><span>Keep favourites close</span></Link>
         </nav>
 
-        <section className="container-page grid gap-3 pt-5 sm:grid-cols-2 lg:grid-cols-4" aria-label="Shopping tools">
+        <section className="home-shopping-tools container-page grid gap-3 pt-5 sm:grid-cols-2 lg:grid-cols-4" aria-label="Shopping tools">
           <Link href="/categories" className="rounded-xl border border-line bg-white p-4 hover:border-plum"><strong className="block">Shop by department</strong><span className="mt-1 block text-xs text-ink-muted">Explore categories you love</span></Link>
           <Link href="/products?editors_pick=true" className="rounded-xl border border-line bg-white p-4 hover:border-plum"><strong className="block">Editor&apos;s picks</strong><span className="mt-1 block text-xs text-ink-muted">Browse our curated selection</span></Link>
           <Link href="/saved" className="rounded-xl border border-line bg-white p-4 hover:border-plum"><strong className="block">Your shopping list</strong><span className="mt-1 block text-xs text-ink-muted">Save and share your finds</span></Link>
