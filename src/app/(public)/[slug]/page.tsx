@@ -48,6 +48,10 @@ export default async function LegalPage({ params }: { params: Promise<{ slug: st
       <header className="mb-8 max-w-2xl border-b border-line pb-6">
         <h1 className="shop-h1">{page.title}</h1>
       </header>
+      {(slug === 'privacy-policy' || slug === 'cookie-policy') && <section className="mb-8 max-w-[78ch] rounded-xl border border-line bg-paper p-5 text-sm leading-relaxed text-ink">
+        <h2 className="font-semibold">Shopping tools</h2>
+        <p className="mt-2">This notice applies to the shopping features and takes precedence over any statement below that visitors never use cookies or local storage. Saved items, comparison choices, quantities and recently viewed products are kept in your browser. Recent product identifiers are sent to this site to request category-based suggestions.</p>
+      </section>}
       <div className="article-content max-w-[78ch]" dangerouslySetInnerHTML={{ __html: sanitizeEditorialHtml(contentHtml) }} />
       <p className="mt-8 text-xs text-ink-muted/70">Last updated: {new Date(page.updated_at).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</p>
     </div>

@@ -9,6 +9,7 @@ import EditorialCover from '@/components/public/EditorialCover';
 import NewsletterBox from '@/components/public/NewsletterBox';
 import EditorialHero from '@/components/public/EditorialHero';
 import DepartmentBannerCarousel from '@/components/public/DepartmentBannerCarousel';
+import RecentlyViewed from '@/components/public/RecentlyViewed';
 import CategoryShowcase from '@/components/public/CategoryShowcase';
 import ProductRail from '@/components/public/ProductRail';
 import { canonicalMeta, ogMeta } from '@/lib/seo';
@@ -122,6 +123,7 @@ async function getHomeData() {
   const featuredCats = [...populatedCats, ...emptyCats];
   const trending = db.prepare(`SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id WHERE p.is_trending = 1 AND p.status = 'published' AND p.deleted_at IS NULL ORDER BY p.created_at DESC, p.id ASC LIMIT 8`).all();
   const editorsPicks = db.prepare(`SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id WHERE p.is_editors_pick = 1 AND p.status = 'published' AND p.deleted_at IS NULL ORDER BY p.created_at DESC, p.id ASC LIMIT 4`).all();
+  const mostClicked = db.prepare(`SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id WHERE p.status = 'published' AND p.deleted_at IS NULL AND p.click_count > 0 ORDER BY p.click_count DESC, p.id ASC LIMIT 8`).all();
   const popular = db.prepare(`SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id WHERE p.status = 'published' AND p.deleted_at IS NULL ORDER BY p.click_count DESC, p.id ASC LIMIT 1`).all();
   const articles = db.prepare(`SELECT a.*, ac.name as category_name, u.first_name || ' ' || u.last_name as author_name FROM articles a LEFT JOIN article_categories ac ON a.category_id = ac.id LEFT JOIN users u ON a.author_id = u.id WHERE a.status = 'published' AND a.deleted_at IS NULL ORDER BY a.published_at DESC, a.id ASC LIMIT 3`).all();
   const collections = db.prepare(`SELECT c.*, (SELECT COUNT(*) FROM collection_products cp WHERE cp.collection_id = c.id) as product_count,
@@ -151,10 +153,11 @@ async function getHomeData() {
   const geo = resolveVisitorStore(hdrs);
   const enrichWithPrices = (items: any[]) => enrichProductsWithLivePrice(items, geo.store);
 
-  const [enrichedTrending, enrichedEditorsPicks, enrichedPopular] = await Promise.all([
+  const [enrichedTrending, enrichedEditorsPicks, enrichedPopular, enrichedMostClicked] = await Promise.all([
     enrichWithPrices(trending as any[]),
     enrichWithPrices(editorsPicks as any[]),
     enrichWithPrices(popular as any[]),
+    enrichWithPrices(mostClicked as any[]),
   ]);
 
   // UNIT M + UNIT O (owner rulings, 2026-09-26): the popularity subtitle is
@@ -165,7 +168,7 @@ async function getHomeData() {
   const trendingCopy = sMap['trending']?.content || {};
   const trendingSubtitleText = trendingSubtitle(trendingClickTotal, trendingCopy);
 
-  return { sMap, featuredCats, trending: enrichedTrending, trendingSubtitleText, editorsPicks: enrichedEditorsPicks, popular: enrichedPopular, articles, collections, disclosure, heroSlides, heroSettings };
+  return { sMap, featuredCats, trending: enrichedTrending, trendingSubtitleText, editorsPicks: enrichedEditorsPicks, popular: enrichedPopular, mostClicked: enrichedMostClicked, articles, collections, disclosure, heroSlides, heroSettings };
 }
 
 /** Bold band heading: the storefront's own title + the chevron that opens it. */
@@ -205,7 +208,7 @@ function BandHead({
 
 export default async function HomePage() {
   const nonce = await getCspNonce();
-  const { sMap, featuredCats, trending, trendingSubtitleText, editorsPicks, popular, articles, collections, disclosure, heroSlides } = await getHomeData();
+  const { sMap, featuredCats, trending, trendingSubtitleText, editorsPicks, popular, mostClicked, articles, collections, disclosure, heroSlides } = await getHomeData();
   // JOB B (owner, 2026-11-20): the announcement strip is owned by the admin
   // (site_settings), with the homepage section row as the fallback so an
   // existing database renders exactly what it rendered before.
@@ -319,6 +322,16 @@ export default async function HomePage() {
           <Link href="/saved"><strong>Your saved items</strong><span>Keep favourites close</span></Link>
         </nav>
 
+        {(featuredCats as any[]).some(c => !c.isEmpty) && <nav className="container-page flex flex-wrap gap-2 pt-5" aria-label="Browse departments">{(featuredCats as any[]).filter(c => !c.isEmpty).map(c => <Link key={c.id} href={`/category/${c.slug}`} className="rounded-full border border-line bg-white px-4 py-2 text-xs font-semibold hover:border-plum">{c.name}</Link>)}</nav>}
+        <section className="container-page grid gap-3 pt-5 sm:grid-cols-2 lg:grid-cols-4" aria-label="Shopping tools">
+          <Link href="/categories" className="rounded-xl border border-line bg-white p-4 hover:border-plum"><strong className="block">Shop by department</strong><span className="mt-1 block text-xs text-ink-muted">Explore categories you love</span></Link>
+          <Link href="/products?editors_pick=true" className="rounded-xl border border-line bg-white p-4 hover:border-plum"><strong className="block">Editor&apos;s picks</strong><span className="mt-1 block text-xs text-ink-muted">Browse our curated selection</span></Link>
+          <Link href="/saved" className="rounded-xl border border-line bg-white p-4 hover:border-plum"><strong className="block">Your shopping list</strong><span className="mt-1 block text-xs text-ink-muted">Save and share your finds</span></Link>
+          <Link href="/compare" className="rounded-xl border border-line bg-white p-4 hover:border-plum"><strong className="block">Compare products</strong><span className="mt-1 block text-xs text-ink-muted">Choose products to compare</span></Link>
+        </section>
+
+        <RecentlyViewed />
+
         {/* 02 — Trending: the curated product rail. */}
         {sMap['trending']?.is_visible === 1 && (trending as any[]).length > 0 && (
           <div className="mt-4" data-reveal>
@@ -331,6 +344,8 @@ export default async function HomePage() {
             />
           </div>
         )}
+
+        {(mostClicked as any[]).length > 0 && <div className="mt-4"><ProductRail title="Most clicked" subtitle="Products visitors have clicked through to retailers." href="/products?sort=popular" linkLabel="Browse popular products" products={mostClicked as any[]} /></div>}
 
         {/* 01 — Departments: the 3-up card grid. */}
         {sMap['featured_categories']?.is_visible === 1 && (featuredCats as any[]).length > 0 && (
@@ -392,7 +407,7 @@ export default async function HomePage() {
                       </Link>
                     </div>
                     <p className="mt-3 text-[11.5px] text-ink-muted">
-                      Prices and availability are shown on Amazon — they change daily.
+                      Prices and availability are set by the retailer and may change.
                     </p>
                   </div>
                 </div>

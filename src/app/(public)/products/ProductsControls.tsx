@@ -23,6 +23,8 @@ interface CurrentFilters {
   minPrice: string;
   maxPrice: string;
   minRating: string;
+  editorsPick?: boolean;
+  trending?: boolean;
 }
 
 export function SortSelect({ current, hasPrice = false, hasRating = false }: {
@@ -138,6 +140,7 @@ function FilterForm({
           {categories.filter((c: any) => !c.parent_name).map((c: any) => (
             <option key={c.slug} value={c.slug}>{c.name}</option>
           ))}
+          {categories.some((c: any) => c.parent_name) && <optgroup label="Categories">{categories.filter((c: any) => c.parent_name).map((c: any) => <option key={c.slug} value={c.slug}>{c.parent_name} · {c.name}</option>)}</optgroup>}
         </select>
       </div>
 
@@ -159,6 +162,10 @@ function FilterForm({
         </select>
       </div>
 
+      <fieldset><legend className="mb-2 block text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-muted/70">Curated collections</legend>
+        <label className="flex items-center gap-2 py-1 text-sm"><input type="checkbox" checked={!!current.editorsPick} onChange={e => pushWith(p => { if (e.target.checked) p.set('editors_pick', 'true'); else p.delete('editors_pick'); })} /> Editor&apos;s picks</label>
+        <label className="flex items-center gap-2 py-1 text-sm"><input type="checkbox" checked={!!current.trending} onChange={e => pushWith(p => { if (e.target.checked) p.set('trending', 'true'); else p.delete('trending'); })} /> Trending</label>
+      </fieldset>
       {hasPrice && (
       <div>
         <span className="mb-2 block text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-muted/70">Price band</span>
@@ -227,7 +234,7 @@ function FilterForm({
 }
 
 function activeCount(current: CurrentFilters): number {
-  return [current.search, current.category, current.brand, current.minPrice, current.maxPrice, current.minRating]
+  return [current.search, current.category, current.brand, current.minPrice, current.maxPrice, current.minRating, current.editorsPick, current.trending]
     .filter(Boolean).length;
 }
 

@@ -67,6 +67,7 @@ export default async function ProductsPage({ searchParams }: Props) {
     // query has always understood it — the page simply never passed it on, so
     // the link landed on the unfiltered catalogue. It rides through here now.
     editors_pick: first(sp.editors_pick),
+    trending: first(sp.trending),
   };
 
   const data = await getProductsPageData(query);
@@ -76,7 +77,7 @@ export default async function ProductsPage({ searchParams }: Props) {
   const hasFilters = Boolean(
     query.search || query.category || query.brand || query.minPrice ||
     query.maxPrice || query.minRating || query.sort !== 'newest' ||
-    query.editors_pick === 'true',
+    query.editors_pick === 'true' || query.trending === 'true',
   );
 
   // Pagination/filter URLs: state lives in the URL, so filtered views are
@@ -91,6 +92,8 @@ export default async function ProductsPage({ searchParams }: Props) {
       min_price: query.minPrice,
       max_price: query.maxPrice,
       min_rating: query.minRating,
+      editors_pick: query.editors_pick === 'true' ? 'true' : '',
+      trending: query.trending === 'true' ? 'true' : '',
     };
     for (const [k, v] of Object.entries(pairs)) if (v) params.set(k, v);
     if (p > 1) params.set('page', String(p));
@@ -108,6 +111,8 @@ export default async function ProductsPage({ searchParams }: Props) {
       min_price: query.minPrice,
       max_price: query.maxPrice,
       min_rating: query.minRating,
+      editors_pick: query.editors_pick === 'true' ? 'true' : '',
+      trending: query.trending === 'true' ? 'true' : '',
     };
     for (const [k, v] of Object.entries(pairs)) if (v && !keys.includes(k)) params.set(k, v);
     const qs = params.toString();
@@ -128,6 +133,8 @@ export default async function ProductsPage({ searchParams }: Props) {
     const label = [`${query.minPrice || '0'}`, `${query.maxPrice || '∞'}`].join(' – ');
     activeChips.push({ label, keys: ['min_price', 'max_price'] });
   }
+  if (query.editors_pick === 'true') activeChips.push({ label: "Editor's picks", keys: ['editors_pick'] });
+  if (query.trending === 'true') activeChips.push({ label: 'Trending', keys: ['trending'] });
   if (query.minRating) activeChips.push({ label: `${query.minRating}★ and up`, keys: ['min_rating'] });
 
   const currentFilters = {
@@ -137,6 +144,8 @@ export default async function ProductsPage({ searchParams }: Props) {
     minPrice: query.minPrice,
     maxPrice: query.maxPrice,
     minRating: query.minRating,
+    editorsPick: query.editors_pick === 'true',
+    trending: query.trending === 'true',
   };
 
   // A windowed page run: first, last, and a sliding pair around the current
