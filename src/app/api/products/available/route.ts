@@ -11,11 +11,11 @@ import getDb from '@/lib/db';
  * read-only, no product data returned, only the slugs that are still live.
  *
  * Contract: GET /api/products/available?slugs=a,b,c  → { slugs: [...live] }
- * Bounded (200 slugs, 120 chars each) so it can never be used as a bulk dump.
+ * Bounded (200 slugs, 220 chars each) so it can never be used as a bulk dump.
  * Only published, non-deleted rows count; a draft is not "available".
  */
 const MAX_SLUGS = 200;
-const MAX_SLUG_LENGTH = 120;
+const MAX_SLUG_LENGTH = 220;
 
 export async function GET(req: NextRequest) {
   ensureDbReady();

@@ -6,7 +6,7 @@ import { rateLimit, getClientIP } from '@/lib/rate-limit';
 /** Category-based suggestions from recently viewed live products, never purchase claims. */
 export async function GET(req: NextRequest) {
   if (!rateLimit(`recommendations:${getClientIP(req)}`, 60, 60000).allowed) return NextResponse.json({ products: [] }, { status: 429 });
-  const slugs = Array.from(new Set((new URL(req.url).searchParams.get('slugs') || '').split(',').filter(s => /^[a-z0-9-]{1,120}$/.test(s)))).slice(0, 12);
+  const slugs = Array.from(new Set((new URL(req.url).searchParams.get('slugs') || '').split(',').filter(s => /^[a-z0-9-]{1,220}$/.test(s)))).slice(0, 12);
   if (!slugs.length) return NextResponse.json({ products: [] });
   ensureDbReady();
   const db = getDb();

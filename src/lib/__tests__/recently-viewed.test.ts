@@ -19,3 +19,10 @@ describe('local browsing history', () => {
     expect(getRecent()).toEqual([{ slug: 'good', name: 'Good' }]);
   });
 });
+
+test('supports product slugs up to the importer limit', () => {
+  localStorage.clear();
+  const slug = 'long-product-name-'.repeat(8);
+  recordRecent({slug, name: 'Long product name'});
+  expect(getRecent()[0]?.slug).toBe(slug);
+});

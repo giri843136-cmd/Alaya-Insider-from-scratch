@@ -91,7 +91,7 @@ export function mergeSaved(products: Array<Omit<SavedProduct, 'savedAt'>>): numb
   const existing = read();
   const seen = new Set(existing.map(item => item.slug));
   const fresh = products.filter(item => {
-    if (!item || !/^[a-z0-9-]{1,120}$/.test(item.slug) || typeof item.name !== 'string' || seen.has(item.slug)) return false;
+    if (!item || !/^[a-z0-9-]{1,220}$/.test(item.slug) || typeof item.name !== 'string' || seen.has(item.slug)) return false;
     seen.add(item.slug); return true;
   }).map(item => ({ ...item, savedAt: Date.now() }));
   const result = [...existing, ...fresh].slice(0, 200);
