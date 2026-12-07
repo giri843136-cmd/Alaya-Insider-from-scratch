@@ -11,6 +11,7 @@ import { lastSeedRefresh, seedRefreshFailures } from '@/lib/persisted-seed';
 import { offsiteBackupStatus } from '@/lib/offsite-backup';
 import { verificationStatus } from '@/lib/backup-verify';
 import { authorizedDummyCleanupStatus } from '@/lib/authorized-dummy-cleanup';
+import { approvedGalleryBackfillStatus } from '@/lib/approved-gallery-backfill';
 import { describeDbLocation } from '@/lib/db-path';
 import { assessRuntimeFreshness } from '@/lib/build-marker';
 import { getCatalogueRevision } from '@/lib/catalogue-revision';
@@ -271,6 +272,7 @@ export async function GET(request: Request) {
       // nobody can see the state of is a backup nobody can trust.
       backup: { ...offsiteBackupStatus(), verification: verificationStatus() },
       authorizedDummyCleanup: authorizedDummyCleanupStatus(),
+      approvedGalleryBackfill: approvedGalleryBackfillStatus(),
       seed: {
         // The shipped copy maintains itself after every catalogue write; this is
         // the last time it did, so "the fallback is stale" is a fact, not a hunch.
