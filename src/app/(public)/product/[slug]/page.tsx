@@ -15,6 +15,7 @@ import NewsletterBox from '@/components/public/NewsletterBox';
 import ProductCTA from './ProductCTA';
 
 import CompareButton from '@/components/public/CompareButton';
+import WishlistButton from '@/components/public/WishlistButton';
 import { enrichProductsWithLivePrice } from '@/lib/amazon-price';
 import { resolveVisitorStore } from '@/lib/geo';
 import { buildProductSchema } from '@/lib/product-schema';
@@ -201,7 +202,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         { label: product.name },
       ]} />
 
-      <div className="grid grid-cols-1 gap-10 lg:grid-cols-[1.02fr_0.98fr] lg:gap-14">
+      <div className="product-overview grid grid-cols-1 gap-8 lg:grid-cols-[1.02fr_0.98fr] lg:gap-8">
         {/* Media — sticky while the details scroll on desktop. */}
         <div className="lg:sticky lg:top-[96px] lg:self-start">
           <ProductGallery
@@ -283,40 +284,10 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             </div>
           )}
 
-          {/* Destination Selector — client boundary gets an explicit allow-list:
-              the raw DB row (current_price, rating, review_count, …) must never
-              be serialized into the RSC flight payload (TASK 4). */}
-          {isAvailable && (
-            <div id="buy" className="mt-8 scroll-mt-24 overflow-hidden rounded-[18px] border border-line bg-white">
-              <div className="p-4 sm:p-5">
-                <ProductCTA product={{
-                  id: product.id,
-                  // The panel cannot name a shop it was never told about: the
-                  // brand is what makes a deeplink read "Shop at ChicMe", and
-                  // the Store name fields are the owner's own override.
-                  brand_name: product.brand_name,
-                  india_store_label: product.india_store_label,
-                  global_store_label: product.global_store_label,
-                  india_active: product.india_active,
-                  global_active: product.global_active,
-                  india_affiliate_url: product.india_affiliate_url,
-                  us_affiliate_url: product.us_affiliate_url,
-                  global_affiliate_url: product.global_affiliate_url,
-                  amazon_in_url: product.amazon_in_url,
-                  amazon_us_url: product.amazon_us_url,
-                  amazon_url: product.amazon_url,
-                  live_store: product.live_store,
-                }} compact />
-                {/* The "(paid link)" tag now lives inside the panel, on the
-                    button itself; printing it again here showed it twice
-                    (owner, 2026-12-04). */}
-              </div>
-            </div>
-          )}
-
           {/* The shopper's own comparison (owner, 2026-11-30): the product page
               can put this product into the tray too, not just the cards. */}
-          <div className="mt-6">
+          <div className="mt-6 flex items-center gap-2">
+            <WishlistButton variant="plain" product={{ slug: product.slug, name: product.name, brand: product.brand_name, image: product.primary_image }} />
             <CompareButton
               variant="plain"
               product={{
@@ -343,6 +314,39 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             </li>
           </ul>
         </div>
+        <aside className="product-buy-panel" aria-label="Shopping options">
+          {/* Destination Selector — client boundary gets an explicit allow-list:
+              the raw DB row (current_price, rating, review_count, …) must never
+              be serialized into the RSC flight payload (TASK 4). */}
+          {isAvailable && (
+            <div id="buy" className="scroll-mt-24 overflow-hidden rounded-[12px] border border-line bg-white">
+              <div className="p-4 sm:p-5">
+                <ProductCTA product={{
+                  id: product.id,
+                  // The panel cannot name a shop it was never told about: the
+                  // brand is what makes a deeplink read "Shop at ChicMe", and
+                  // the Store name fields are the owner's own override.
+                  brand_name: product.brand_name,
+                  india_store_label: product.india_store_label,
+                  global_store_label: product.global_store_label,
+                  india_active: product.india_active,
+                  global_active: product.global_active,
+                  india_affiliate_url: product.india_affiliate_url,
+                  us_affiliate_url: product.us_affiliate_url,
+                  global_affiliate_url: product.global_affiliate_url,
+                  amazon_in_url: product.amazon_in_url,
+                  amazon_us_url: product.amazon_us_url,
+                  amazon_url: product.amazon_url,
+                  live_store: product.live_store,
+                }} compact />
+                {/* The "(paid link)" tag now lives inside the panel, on the
+                    button itself; printing it again here showed it twice
+                    (owner, 2026-12-04). */}
+              </div>
+            </div>
+          )}
+
+        </aside>
       </div>
 
       {/* Pros / Cons */}

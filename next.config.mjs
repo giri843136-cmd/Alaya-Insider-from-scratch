@@ -29,6 +29,8 @@ const identity = (() => {
 })();
 
 const nextConfig = {
+  // Allow Arena's proxied preview origin only during development.
+  ...(process.env.NODE_ENV === 'development' ? { allowedDevOrigins: ['*.e2b.app'] } : {}),
   env: {
     BUILD_SHA: identity.sha,
     BUILD_TIME: identity.time,

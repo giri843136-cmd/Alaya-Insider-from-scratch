@@ -8,6 +8,7 @@ import ProductCard from '@/components/public/ProductCard';
 import EditorialCover from '@/components/public/EditorialCover';
 import NewsletterBox from '@/components/public/NewsletterBox';
 import EditorialHero from '@/components/public/EditorialHero';
+import DepartmentBannerCarousel from '@/components/public/DepartmentBannerCarousel';
 import CategoryShowcase from '@/components/public/CategoryShowcase';
 import ProductRail from '@/components/public/ProductRail';
 import { canonicalMeta, ogMeta } from '@/lib/seo';
@@ -273,14 +274,14 @@ export default async function HomePage() {
             no rail — the photograph, the department's real name, a chevron. */}
         {bandArtOf(featuredCats as any[]).length > 0 && (
           <section className="container-page pt-3" aria-label="Departments">
-            <div className="no-scrollbar bleed-x flex snap-x snap-mandatory gap-3 overflow-x-auto sm:mx-0 sm:grid sm:h-[340px] sm:grid-cols-[1.55fr_1fr] sm:grid-rows-2 sm:gap-3 sm:overflow-visible sm:px-0 md:h-[390px] lg:h-[430px]">
+            <DepartmentBannerCarousel>
               {bandArtOf(featuredCats as any[]).slice(0, 3).map((c: any, i: number) => (
                 <Link
                   key={c.id}
                   href={`/category/${c.slug}`}
-                  className={`group relative isolate block w-[86%] shrink-0 snap-start overflow-hidden rounded-xl bg-forest sm:w-auto sm:shrink ${i === 0 ? 'sm:row-span-2' : ''}`}
+                  className="department-hero-link group relative isolate block overflow-hidden bg-forest"
                 >
-                  <span className="relative block aspect-[16/9] sm:aspect-auto sm:h-full">
+                  <span className="relative block h-full">
                     {/*
                       PERF 2026-11-26: this is the homepage's LCP element (the
                       lead department banner). The file on disk is 461 KB; the
@@ -293,23 +294,30 @@ export default async function HomePage() {
                       src={bandArt(c)}
                       alt={c.name}
                       fill
-                      sizes="(max-width: 639px) 86vw, (max-width: 768px) 58vw, 40vw"
+                      sizes="100vw"
                       className="absolute inset-0 h-full w-full object-cover transition-transform duration-[900ms] ease-out-expo group-hover:scale-[1.04]"
                       {...(i === 0 ? { priority: true } : { loading: 'lazy' as const })}
                     />
                   </span>
                   <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-[#0c2a21]/85 via-[#0c2a21]/10 to-transparent" />
-                  <span className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-4">
-                    <span className={`font-semibold leading-tight text-white ${i === 0 ? 'text-[16px] sm:text-[21px]' : 'text-[15px] sm:text-[16px]'}`}>{c.name}</span>
+                  <span className="department-hero-copy absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-4">
+                    <span><span className="department-hero-eyebrow">Discover the Alaya edit</span><span className="department-hero-title">{c.name}</span><span className="department-hero-cta">Explore department <span aria-hidden="true">→</span></span></span>
                     <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/90 text-[#0f1111]">
                       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6" /></svg>
                     </span>
                   </span>
                 </Link>
               ))}
-            </div>
+            </DepartmentBannerCarousel>
           </section>
         )}
+
+        <nav className="container-page discovery-links" aria-label="Explore Alaya Insider">
+          <Link href="/categories"><strong>Browse departments</strong><span>Find your next discovery</span></Link>
+          <Link href="/products"><strong>Shop the catalogue</strong><span>Explore curated products</span></Link>
+          <Link href="/compare"><strong>Compare your picks</strong><span>Make a considered choice</span></Link>
+          <Link href="/saved"><strong>Your saved items</strong><span>Keep favourites close</span></Link>
+        </nav>
 
         {/* 02 — Trending: the curated product rail. */}
         {sMap['trending']?.is_visible === 1 && (trending as any[]).length > 0 && (

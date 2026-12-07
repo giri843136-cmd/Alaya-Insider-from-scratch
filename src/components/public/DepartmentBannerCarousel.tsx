@@ -1,0 +1,33 @@
+'use client';
+
+import { Children, useState, type ReactNode } from 'react';
+
+/** Browse the real department banners without replacing their links or artwork. */
+export default function DepartmentBannerCarousel({ children }: { children?: ReactNode }) {
+  const slides = Children.toArray(children);
+  const [active, setActive] = useState(0);
+  if (!slides.length) return null;
+  const current = Math.min(active, slides.length - 1);
+  const move = (delta: number) => setActive((current + delta + slides.length) % slides.length);
+
+  return (
+    <div className="department-carousel" role="region" aria-label="Featured departments" aria-roledescription="carousel">
+      {slides.map((slide, index) => (
+        <div key={index} className="department-carousel-slide" hidden={index !== current} role="group" aria-roledescription="slide" aria-label={`${index + 1} of ${slides.length}`}>
+          {slide}
+        </div>
+      ))}
+      {slides.length > 1 && (
+        <>
+          <button type="button" className="department-carousel-arrow previous" onClick={() => move(-1)} aria-label="Previous department">‹</button>
+          <button type="button" className="department-carousel-arrow next" onClick={() => move(1)} aria-label="Next department">›</button>
+          <div className="department-carousel-dots" aria-label="Choose department">
+            {slides.map((_, index) => (
+              <button key={index} type="button" onClick={() => setActive(index)} aria-label={`Show department ${index + 1}`} aria-pressed={index === current} />
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

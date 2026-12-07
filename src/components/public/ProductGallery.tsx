@@ -74,7 +74,7 @@ export default function ProductGallery({
    */
   const [hasBrowsed, setHasBrowsed] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
+  const openerRef = useRef<HTMLButtonElement | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
 
   const multi = list.length > 1;
@@ -94,6 +94,17 @@ export default function ProductGallery({
     [list, setActive],
   );
 
+  const openViewer = (event: React.MouseEvent<HTMLButtonElement>) => {
+    openerRef.current = event.currentTarget;
+    setOpen(true);
+  };
+
+  const showRelative = useCallback((step: number) => {
+    if (!list.length) return;
+    setHasBrowsed(true);
+    setActive(previous => (previous + step + list.length) % list.length);
+  }, [list.length]);
+
   // Lightbox lifecycle: scroll lock (padded by the scrollbar so the page does
   // not shift), initial focus on the close button, key handling and a focus
   // trap. Restoring the opener's focus on close is part of the contract.
@@ -103,7 +114,7 @@ export default function ProductGallery({
     const previousOverflow = body.style.overflow;
     const previousPaddingRight = body.style.paddingRight;
     const scrollbar = window.innerWidth - document.documentElement.clientWidth;
-    const triggerNode = triggerRef.current;
+    const triggerNode = openerRef.current;
 
     body.style.overflow = 'hidden';
     if (scrollbar > 0) body.style.paddingRight = `${scrollbar}px`;
@@ -117,12 +128,12 @@ export default function ProductGallery({
       }
       if (event.key === 'ArrowRight') {
         event.preventDefault();
-        show(safeActive + 1);
+        showRelative(1);
         return;
       }
       if (event.key === 'ArrowLeft') {
         event.preventDefault();
-        show(safeActive - 1);
+        showRelative(-1);
         return;
       }
       if (event.key === 'Home') {
@@ -159,7 +170,7 @@ export default function ProductGallery({
       body.style.paddingRight = previousPaddingRight;
       triggerNode?.focus();
     };
-  }, [open, safeActive, show, list.length]);
+  }, [open, show, showRelative, list.length]);
 
   // The buy bar listens for this instead of sharing state with the gallery.
   useEffect(() => {
@@ -167,8 +178,8 @@ export default function ProductGallery({
   }, [open]);
 
   return (
-    <div data-gallery>
-      <div className="group relative overflow-hidden rounded-[28px] border border-line bg-white">
+    <div data-gallery className="product-gallery">
+      <div className="gallery-frame group relative overflow-hidden rounded-[28px] border border-line bg-white">
         {current ? (
           /* 2026-11-20: the frame hugs the photograph instead of forcing a
              ratio — a fixed 4:3 box pillarboxed every landscape listing shot
@@ -176,11 +187,16 @@ export default function ProductGallery({
           <div className="flex w-full items-center justify-center p-3 sm:p-4">
             {multi ? (
               <button
-                ref={triggerRef}
                 type="button"
-                onClick={() => setOpen(true)}
+                onClick={openViewer}
+                onPointerMove={(event) => {
+                  if (event.pointerType !== 'mouse') return;
+                  const rect = event.currentTarget.getBoundingClientRect();
+                  event.currentTarget.style.setProperty('--zoom-x', `${(event.clientX - rect.left) / rect.width * 100}%`);
+                  event.currentTarget.style.setProperty('--zoom-y', `${(event.clientY - rect.top) / rect.height * 100}%`);
+                }}
                 aria-label={`Open image ${safeActive + 1} of ${list.length} for ${alt}`}
-                className="flex w-full cursor-zoom-in items-center justify-center"
+                className="gallery-image-trigger flex w-full cursor-zoom-in items-center justify-center"
               >
                 <img
                   key={current}
@@ -219,7 +235,7 @@ export default function ProductGallery({
         {multi && (
           <button
             type="button"
-            onClick={() => setOpen(true)}
+            onClick={openViewer}
             aria-label="Zoom image"
             className="absolute bottom-3 right-3 flex h-9 w-9 items-center justify-center rounded-full border border-white/70 bg-white/90 text-accent shadow-hair backdrop-blur transition hover:bg-white focus-visible:outline-offset-2"
           >
@@ -232,14 +248,15 @@ export default function ProductGallery({
       </div>
 
       {multi && (
-        <ul className="mt-3 flex gap-2.5" aria-label="Product images">
+        <ul className="gallery-thumbnails mt-3 flex gap-2.5" aria-label="Product images">
           {list.map((src, i) => (
             <li key={`${src}-${i}`}>
               <button
-                ref={i === safeActive ? triggerRef : undefined}
                 type="button"
-                onClick={() => setActive(i)}
-                onDoubleClick={() => setOpen(true)}
+                onMouseEnter={() => show(i)}
+                onFocus={() => show(i)}
+                onClick={() => show(i)}
+                onDoubleClick={openViewer}
                 aria-label={`Show image ${i + 1} of ${list.length}`}
                 aria-pressed={i === safeActive}
                 className={`block h-16 w-16 overflow-hidden rounded-[14px] border bg-white p-1 transition-colors ${
