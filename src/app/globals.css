@@ -1238,19 +1238,14 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .storefront .department-carousel { position: relative; overflow: hidden; border-radius: 8px; background: #30243b; }
 .storefront .department-carousel-slide[hidden] { display: none; }
 .storefront .department-hero-link { height: clamp(280px, 34vw, 490px); }
-.storefront .department-hero-copy { justify-content: flex-start; padding: clamp(26px, 4vw, 64px); }
-.storefront .department-hero-copy > span:first-child { display: flex; flex-direction: column; align-items: flex-start; }
-.storefront .department-hero-eyebrow { color: #f2d4c4; font-size: 11px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; }
-.storefront .department-hero-title { color: white; font-family: var(--font-display), Georgia, serif; font-size: clamp(28px, 4vw, 52px); line-height: 1.08; margin-top: 10px; max-width: 16ch; }
-.storefront .department-hero-cta { display: inline-flex; margin-top: 18px; padding: 10px 15px; background: #e3c4b5; color: #30243b; border-radius: 6px; font-size: 13px; font-weight: 700; gap: 14px; }
-.storefront .department-hero-copy > span:last-child { display: none; }
 .storefront .department-carousel-arrow { position: absolute; z-index: 3; top: 42%; width: 38px; height: 72px; background: rgba(48,36,59,.58); color: white; font-size: 34px; line-height: 1; border-radius: 4px; }
 .storefront .department-carousel-arrow:hover { background: #30243b; }
 .storefront .department-carousel-arrow.previous { left: 8px; }
 .storefront .department-carousel-arrow.next { right: 8px; }
-.storefront .department-carousel-dots { position: absolute; z-index: 3; right: 20px; bottom: 20px; display: flex; gap: 9px; }
-.storefront .department-carousel-dots button { height: 11px; width: 11px; border-radius: 100%; background: rgba(255,255,255,.5); box-shadow: 0 0 0 1px rgba(48,36,59,.4); }
-.storefront .department-carousel-dots button[aria-pressed='true'] { background: #fff; }
+.storefront .department-carousel-dots { position: absolute; z-index: 3; right: 12px; bottom: 8px; max-width: calc(100% - 24px); display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px; }
+.storefront .department-carousel-dots button { display: grid; place-items: center; width: 16px; height: 24px; background: transparent; }
+.storefront .department-carousel-dots button::after { content: ''; height: 10px; width: 10px; border-radius: 100%; background: rgba(255,255,255,.55); box-shadow: 0 0 0 1px rgba(48,36,59,.45); }
+.storefront .department-carousel-dots button[aria-pressed='true']::after { background: #fff; }
 .storefront .department-carousel button:focus-visible { outline: 3px solid #f2d4c4; outline-offset: 3px; }
 .storefront .discovery-links { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1px; margin-top: 14px; }
 .storefront .discovery-links a { display: flex; flex-direction: column; gap: 3px; background: #fff; padding: 16px; color: #30243b; }

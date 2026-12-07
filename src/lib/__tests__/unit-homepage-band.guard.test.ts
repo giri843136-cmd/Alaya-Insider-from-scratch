@@ -29,7 +29,8 @@ describe('homepage — the department band reads the BANNER slot', () => {
 
   test('both the gate and the panel list are built from that helper', () => {
     expect(page).toMatch(/bandArtOf\(featuredCats as any\[\]\)\.length > 0/);
-    expect(page).toMatch(/bandArtOf\(featuredCats as any\[\]\)\.slice\(0, 3\)/);
+    expect(page).toMatch(/bandArtOf\(featuredCats as any\[\]\)\.map/);
+    expect(page).not.toMatch(/bandArtOf\(featuredCats as any\[\]\)\.slice/);
     expect(page).toMatch(/src=\{bandArt\(c\)\}/);
   });
 
