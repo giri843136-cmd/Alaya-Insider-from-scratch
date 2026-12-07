@@ -1160,3 +1160,52 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
   line-height: 1.35;
   box-shadow: var(--shadow-lg);
 }
+
+/* Alaya storefront — reference-inspired commerce layout, scoped away from admin.
+   Catalogue content, images and destinations still come from the existing data layer. */
+.storefront {
+  --cream: #f1eeeb;
+  --card-line: #e7e0df;
+  --forest: #355e5a;
+  --brand: #d2b1a0;
+  background: #f1eeeb;
+}
+.store-disclosure {
+  background: #211a2a;
+  color: #f4e9e4;
+  padding: 6px 16px;
+  text-align: center;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.store-disclosure a { color: #e8c9b7; text-decoration: underline; text-underline-offset: 2px; }
+.storefront .chrome-bar { background: #30243b; }
+.storefront .chrome-nav { background: #51435a; }
+.storefront .chrome-link:hover { background: rgba(255,255,255,.09); }
+.storefront .shop-canvas { background: #f1eeeb; padding-bottom: 1px; }
+.storefront .shop-card { border-radius: 8px; border-color: #e7e0df; }
+.storefront .storefront-rail { background: #fff; color: #26202a; margin: 0 var(--gutter); border: 1px solid #e7e0df; border-radius: 8px; }
+.storefront .storefront-rail .container-page { padding: 20px; }
+.storefront .storefront-rail .shop-band-head { color: #26202a; }
+.storefront .storefront-rail .text-white\/70,
+.storefront .storefront-rail .text-white\/85 { color: #625963; }
+.storefront .rail-card { border: 1px solid #eee9e8; border-radius: 6px; }
+.storefront .section-eyebrow { color: #805d6f; }
+.storefront .btn-primary { background: #355e5a; border-color: #355e5a; }
+@media (max-width: 639px) {
+  .storefront .storefront-rail { margin-inline: var(--gutter); }
+  .storefront .storefront-rail .container-page { padding: 15px; }
+}
+.storefront #main { background: #fff; }
+.storefront footer { background: #30243b; }
+.storefront .product-detail h1 { font-family: var(--font-sans), sans-serif; font-weight: 700; letter-spacing: -0.025em; }
+.storefront .product-detail #buy { border-color: #d9cece; box-shadow: 0 4px 20px rgba(48,36,59,.06); }
+.storefront .catalogue-page > header { border-color: #e7e0df; }
+.storefront .shop-card a:focus-visible, .storefront .chrome-link:focus-visible,
+.storefront .store-disclosure a:focus-visible { outline: 3px solid #b57452; outline-offset: 3px; }
+/* Keep the accent treatment consistent on catalogue, category and product pages. */
+.storefront .bg-brand { background-color: #d2b1a0; }
+.storefront .bg-forest { background-color: #355e5a; }
+.storefront .bg-forest-deep { background-color: #294943; }
+.storefront .text-forest { color: #355e5a; }
+.storefront .border-forest { border-color: #355e5a; }

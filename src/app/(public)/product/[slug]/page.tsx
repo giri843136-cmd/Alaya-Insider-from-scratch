@@ -194,7 +194,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const galleryImages = productGalleryImages(product.primary_image, (product as any).gallery_images);
 
   return (
-    <div className="container-page py-6 sm:py-10">
+    <div className="container-page product-detail py-6 sm:py-10">
       <Breadcrumbs items={[
         { label: 'Products', href: '/products' },
         ...(product.category_name ? [{ label: product.category_name, href: `/category/${product.category_slug}` }] : []),

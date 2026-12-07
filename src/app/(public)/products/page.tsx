@@ -158,7 +158,7 @@ export default async function ProductsPage({ searchParams }: Props) {
   })();
 
   return (
-    <div className="container-page py-8 sm:py-10">
+    <div className="container-page catalogue-page py-8 sm:py-10">
       <Breadcrumbs items={[{ label: 'Products' }]} />
 
       <header className="mb-8 flex flex-col gap-5 border-b border-line pb-7 sm:flex-row sm:items-end sm:justify-between">

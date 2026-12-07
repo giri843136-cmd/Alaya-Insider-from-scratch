@@ -311,6 +311,19 @@ export default async function HomePage() {
           </section>
         )}
 
+        {/* 02 — Trending: the curated product rail. */}
+        {sMap['trending']?.is_visible === 1 && (trending as any[]).length > 0 && (
+          <div className="mt-4" data-reveal>
+            <ProductRail
+              title={sMap['trending'].title}
+              subtitle={trendingSubtitleText || undefined}
+              href="/products?sort=popular"
+              linkLabel="Shop trending"
+              products={trending as any[]}
+            />
+          </div>
+        )}
+
         {/* 01 — Departments: the 3-up card grid. */}
         {sMap['featured_categories']?.is_visible === 1 && (featuredCats as any[]).length > 0 && (
           <section className="container-page pt-4 pb-2 sm:pt-6" data-home-section="departments">
@@ -322,19 +335,6 @@ export default async function HomePage() {
             />
             <CategoryShowcase categories={featuredCats as any[]} sectionTitle={undefined} sectionSubtitle={undefined} />
           </section>
-        )}
-
-        {/* 02 — Trending: the dark merch rail. */}
-        {sMap['trending']?.is_visible === 1 && (trending as any[]).length > 0 && (
-          <div className="mt-4" data-reveal>
-            <ProductRail
-              title={sMap['trending'].title}
-              subtitle={trendingSubtitleText || undefined}
-              href="/products?sort=popular"
-              linkLabel="Shop trending"
-              products={trending as any[]}
-            />
-          </div>
         )}
 
         {/* 03 — The handpicked feature: one product, one card. */}

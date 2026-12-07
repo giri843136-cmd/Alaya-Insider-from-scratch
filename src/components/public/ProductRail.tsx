@@ -110,7 +110,7 @@ export default function ProductRail({
   const dark = tone === 'forest';
 
   return (
-    <section className={dark ? 'shop-band' : 'bg-cream'} aria-label={title} data-home-rail={title}>
+    <section className={dark ? 'shop-band storefront-rail' : 'bg-cream storefront-rail'} aria-label={title} data-home-rail={title}>
       <div className="container-page py-6 sm:py-7">
         <div className="mb-4 flex items-end justify-between gap-4">
           <div className="min-w-0">

@@ -59,8 +59,8 @@
    a squeezed column, so the third column waits until there is room for it. */
 @media (min-width: 1200px) {
   .cardGrid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 20px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
   }
 }
 
@@ -71,8 +71,8 @@
   min-width: 0;
   background: #fff;
   border: 1px solid var(--card-line, #e6e0d6);
-  border-radius: 14px;
-  padding: 16px;
+  border-radius: 8px;
+  padding: 18px;
   transition: box-shadow var(--dur-base, 260ms) var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1));
 }
 
