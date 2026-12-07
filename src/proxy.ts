@@ -354,6 +354,13 @@ function gateway(request: NextRequest, forwardedHeaders?: Headers) {
     return res;
   }
 
+  // Public media has its own success/error cache policy in the serving route.
+  // Keep this narrowly scoped: all other API responses remain no-store, and
+  // missing/invalid uploads retain their route's no-store response.
+  if ((request.method === 'GET' || request.method === 'HEAD') && /^\/api\/uploads\/[^/]+$/.test(pathname)) {
+    return continueRequest(forwardedHeaders);
+  }
+
   // ── Non-admin APIs: dynamic, never CDN-cached ───────────────────────────
   // Route handlers own their data freshness; caching JSON here risks serving
   // one user's error/empty state to another. Explicit no-store keeps the

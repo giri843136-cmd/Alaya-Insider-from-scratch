@@ -54,3 +54,27 @@ test('all fifteen department banners can be selected and wrap around', async () 
   expect(slides[0].hidden).toBe(false);
   await act(async () => root.unmount()); container.remove();
 });
+
+
+test('preloads only adjacent responsive images after the current image loads', async () => {
+  jest.useFakeTimers();
+  const OriginalImage = window.Image;
+  const warmed: Array<{src: string; srcset: string; sizes: string; fetchPriority: string}> = [];
+  window.Image = jest.fn().mockImplementation(() => {
+    const item = {src: '', srcset: '', sizes: '', fetchPriority: ''}; warmed.push(item); return item;
+  }) as unknown as typeof Image;
+  const container = document.createElement('div'); document.body.appendChild(container); const root = createRoot(container);
+  try {
+    const slides = Array.from({length: 4}, (_, i) => createElement('a', {key: i},
+      createElement('img', {src: `/banner-${i}.webp`, srcSet: `/banner-${i}-640.webp 640w`, sizes: '100vw', alt: ''})));
+    await act(async () => root.render(createElement(DepartmentBannerCarousel, {}, slides)));
+    await act(async () => { jest.advanceTimersByTime(1500); });
+    expect(warmed).toHaveLength(0);
+    await act(async () => container.querySelector('img')!.dispatchEvent(new Event('load')));
+    await act(async () => { jest.advanceTimersByTime(1000); });
+    expect(warmed.map(item => item.src)).toEqual(['/banner-1.webp', '/banner-3.webp']);
+    expect(warmed[0]).toEqual({ src: '/banner-1.webp', srcset: '/banner-1-640.webp 640w', sizes: '100vw', fetchPriority: 'low' });
+  } finally {
+    await act(async () => root.unmount()); container.remove(); window.Image = OriginalImage; jest.useRealTimers();
+  }
+});

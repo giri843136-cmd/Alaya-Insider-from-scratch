@@ -18,17 +18,31 @@ afterEach(async () => { await act(async () => root.unmount()); container.remove(
 
 const thumbnail = (n: number) => container.querySelector<HTMLButtonElement>(`button[aria-label="Show image ${n} of 3"]`)!;
 const image = () => container.querySelector<HTMLImageElement>('.gallery-frame img')!;
+const source = () => new URL(image().getAttribute('src')!, 'http://localhost').searchParams.get('url');
 
 describe('product gallery interaction', () => {
   it('previews the real image on hover, keyboard focus, and click', async () => {
-    expect(image().getAttribute('src')).toBe(images[0]);
+    expect(source()).toBe(images[0]);
     await act(async () => thumbnail(2).dispatchEvent(new MouseEvent('mouseover', { bubbles: true })));
-    expect(image().getAttribute('src')).toBe(images[1]);
+    expect(source()).toBe(images[1]);
     expect(thumbnail(2).getAttribute('aria-pressed')).toBe('true');
     await act(async () => thumbnail(3).focus());
-    expect(image().getAttribute('src')).toBe(images[2]);
+    expect(source()).toBe(images[2]);
     await act(async () => thumbnail(1).click());
+    expect(source()).toBe(images[0]);
+  });
+
+  it('serves uploaded photos at responsive widths', () => {
+    expect(image().getAttribute('srcset')).toContain('w=640');
+    expect(source()).toBe(images[0]);
+  });
+
+  it('falls back to the original upload if the optimizer fails', async () => {
+    await act(async () => image().dispatchEvent(new Event('error')));
     expect(image().getAttribute('src')).toBe(images[0]);
+    expect(image().hasAttribute('srcset')).toBe(false);
+    await act(async () => thumbnail(2).click());
+    expect(source()).toBe(images[1]);
   });
 
   it('keeps focus in the viewer while navigating and restores its opener', async () => {
