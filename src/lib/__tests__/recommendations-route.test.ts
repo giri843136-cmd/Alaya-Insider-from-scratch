@@ -20,3 +20,9 @@ it('returns only live related catalogue data and omits prices', async () => {
   expect(products[0]).not.toHaveProperty('current_price');
   expect(res.headers.get('cache-control')).toContain('no-store');
 });
+it('accepts a real-world long slug', async () => {
+  const slug = 'long-product-name-'.repeat(8);
+  holder.db!.prepare('UPDATE products SET slug = ? WHERE id = ?').run(slug, '1');
+  const res = await GET(new NextRequest(`http://localhost/api/products/recommendations?slugs=${slug}`));
+  expect((await res.json()).products.map((item: any) => item.slug)).toEqual(['related']);
+});

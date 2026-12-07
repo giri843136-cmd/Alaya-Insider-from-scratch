@@ -10,7 +10,7 @@ export function getRecent(): RecentProduct[] {
   try {
     const value = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
     return Array.isArray(value) ? value.filter((p): p is RecentProduct =>
-      p && typeof p.slug === 'string' && /^[a-z0-9-]{1,120}$/.test(p.slug) && typeof p.name === 'string').slice(0, LIMIT) : [];
+      p && typeof p.slug === 'string' && /^[a-z0-9-]{1,220}$/.test(p.slug) && typeof p.name === 'string').slice(0, LIMIT) : [];
   } catch { return []; }
 }
 export function recordRecent(product: RecentProduct) {

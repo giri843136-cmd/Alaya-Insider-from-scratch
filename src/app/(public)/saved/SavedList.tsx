@@ -38,13 +38,15 @@ export default function SavedList() {
     if (!ready || items.length === 0) return;
     const controller = new AbortController();
     const slugs = items.map((i) => i.slug).slice(0, 200);
-    fetch(`/api/products/available?slugs=${encodeURIComponent(slugs.join(','))}`, {
+    // Chunk long lists to keep the URL below common proxy limits. Only hide
+    // items if every batch succeeded; a partial outage must not erase a list.
+    const chunks = Array.from({ length: Math.ceil(slugs.length / 20) }, (_, i) => slugs.slice(i * 20, (i + 1) * 20));
+    Promise.all(chunks.map((chunk) => fetch(`/api/products/available?slugs=${encodeURIComponent(chunk.join(','))}`, {
       signal: controller.signal,
-    })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!data || !Array.isArray(data.slugs)) return;
-        const live = new Set<string>(data.slugs);
+    }).then((res) => res.ok ? res.json() : null)))
+      .then((batches) => {
+        if (batches.some((data) => !data || !Array.isArray(data.slugs))) return;
+        const live = new Set<string>(batches.flatMap((data) => data.slugs));
         setGone(slugs.filter((slug) => !live.has(slug)));
       })
       .catch(() => {});

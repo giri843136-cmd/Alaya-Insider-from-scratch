@@ -9,7 +9,7 @@ function readQuantities(): Quantities {
   try {
     const data = JSON.parse(localStorage.getItem(KEY) || '{}');
     if (!data || typeof data !== 'object' || Array.isArray(data)) return {};
-    return Object.fromEntries(Object.entries(data).filter(([slug, n]) => /^[a-z0-9-]{1,120}$/.test(slug) && Number.isInteger(n) && Number(n) >= 1 && Number(n) <= 99)) as Quantities;
+    return Object.fromEntries(Object.entries(data).filter(([slug, n]) => /^[a-z0-9-]{1,220}$/.test(slug) && Number.isInteger(n) && Number(n) >= 1 && Number(n) <= 99)) as Quantities;
   } catch { return {}; }
 }
 export default function ShoppingListTools({ items }: { items: SavedProduct[] }) {
