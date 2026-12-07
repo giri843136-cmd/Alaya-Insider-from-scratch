@@ -1209,3 +1209,52 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .storefront .bg-forest-deep { background-color: #294943; }
 .storefront .text-forest { color: #355e5a; }
 .storefront .border-forest { border-color: #355e5a; }
+
+/* Reference-style gallery: thumb preview on hover/focus, touch-friendly row on small screens. */
+.storefront .product-gallery { display: flex; flex-direction: column; gap: 12px; }
+.storefront .gallery-frame { order: 1; border-radius: 8px; background: #f8f6f5; }
+.storefront .gallery-thumbnails { order: 2; margin: 0; overflow-x: auto; padding: 3px; }
+.storefront .gallery-thumbnails button { border-radius: 6px; }
+.storefront .gallery-thumbnails button[aria-pressed='true'] { border-color: #7d4c69; box-shadow: 0 0 0 2px #dbc2d0; }
+@media (min-width: 640px) {
+  .storefront .product-gallery { flex-direction: row; align-items: flex-start; }
+  .storefront .gallery-frame { order: 2; flex: 1; min-width: 0; }
+  .storefront .gallery-thumbnails { order: 1; flex-direction: column; flex-shrink: 0; overflow: visible; }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .storefront .gallery-image-trigger { overflow: hidden; }
+  .storefront .gallery-image-trigger:hover img { transform: scale(1.6); transform-origin: var(--zoom-x, 50%) var(--zoom-y, 50%); transition: transform .16s ease-out; }
+}
+/* A real retailer panel beside the product, not a simulated cart or price. */
+.storefront .product-buy-panel { min-width: 0; }
+@media (min-width: 1200px) {
+  .storefront .product-overview { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(220px, .58fr); gap: 24px; align-items: start; }
+  .storefront .product-buy-panel { position: sticky; top: 112px; }
+}
+@media (min-width: 1024px) and (max-width: 1199px) {
+  .storefront .product-buy-panel { grid-column: 2; }
+}
+/* Department hero keeps the owner's own banner images and destinations. */
+.storefront .department-carousel { position: relative; overflow: hidden; border-radius: 8px; background: #30243b; }
+.storefront .department-carousel-slide[hidden] { display: none; }
+.storefront .department-hero-link { height: clamp(280px, 34vw, 490px); }
+.storefront .department-hero-copy { justify-content: flex-start; padding: clamp(26px, 4vw, 64px); }
+.storefront .department-hero-copy > span:first-child { display: flex; flex-direction: column; align-items: flex-start; }
+.storefront .department-hero-eyebrow { color: #f2d4c4; font-size: 11px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; }
+.storefront .department-hero-title { color: white; font-family: var(--font-display), Georgia, serif; font-size: clamp(28px, 4vw, 52px); line-height: 1.08; margin-top: 10px; max-width: 16ch; }
+.storefront .department-hero-cta { display: inline-flex; margin-top: 18px; padding: 10px 15px; background: #e3c4b5; color: #30243b; border-radius: 6px; font-size: 13px; font-weight: 700; gap: 14px; }
+.storefront .department-hero-copy > span:last-child { display: none; }
+.storefront .department-carousel-arrow { position: absolute; z-index: 3; top: 42%; width: 38px; height: 72px; background: rgba(48,36,59,.58); color: white; font-size: 34px; line-height: 1; border-radius: 4px; }
+.storefront .department-carousel-arrow:hover { background: #30243b; }
+.storefront .department-carousel-arrow.previous { left: 8px; }
+.storefront .department-carousel-arrow.next { right: 8px; }
+.storefront .department-carousel-dots { position: absolute; z-index: 3; right: 20px; bottom: 20px; display: flex; gap: 9px; }
+.storefront .department-carousel-dots button { height: 11px; width: 11px; border-radius: 100%; background: rgba(255,255,255,.5); box-shadow: 0 0 0 1px rgba(48,36,59,.4); }
+.storefront .department-carousel-dots button[aria-pressed='true'] { background: #fff; }
+.storefront .department-carousel button:focus-visible { outline: 3px solid #f2d4c4; outline-offset: 3px; }
+.storefront .discovery-links { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1px; margin-top: 14px; }
+.storefront .discovery-links a { display: flex; flex-direction: column; gap: 3px; background: #fff; padding: 16px; color: #30243b; }
+.storefront .discovery-links a:hover strong { color: #6f405c; text-decoration: underline; }
+.storefront .discovery-links strong { font-size: 13px; }
+.storefront .discovery-links span { color: #706872; font-size: 11px; }
+@media (min-width: 900px) { .storefront .discovery-links { grid-template-columns: repeat(4,minmax(0,1fr)); } }

@@ -74,9 +74,11 @@ export default function Header({
   // Body scroll lock for the mobile drawer.
   useEffect(() => {
     if (!mobileOpen) return;
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setMobileOpen(false); };
+    window.addEventListener('keydown', onKey);
     const previous = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    return () => { document.body.style.overflow = previous; };
+    return () => { document.body.style.overflow = previous; window.removeEventListener('keydown', onKey); };
   }, [mobileOpen]);
 
   // ⌘K / Ctrl+K puts the cursor in the header search bar from anywhere. It is a
@@ -237,11 +239,14 @@ export default function Header({
           <button
             type="button"
             id="department-trigger"
-            onClick={() => setMenuOpen((v) => !v)}
+            onClick={() => {
+              if (window.matchMedia('(min-width: 1024px)').matches) setMenuOpen((v) => !v);
+              else setMobileOpen(true);
+            }}
             onMouseEnter={openMenu}
             onMouseLeave={scheduleClose}
             onFocus={openMenu}
-            aria-expanded={menuOpen}
+            aria-expanded={menuOpen || mobileOpen}
             aria-controls="department-panel"
             className="chrome-link shrink-0 font-semibold"
           >
