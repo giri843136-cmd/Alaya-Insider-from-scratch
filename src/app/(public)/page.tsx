@@ -271,17 +271,16 @@ export default async function HomePage() {
             at the departments. No eyebrow, no lede, no secondary CTA, no rail. */}
         <EditorialHero slide={(heroSlides as any[])[0]} />
 
-        {/* The opening merch band — the departments' own banner art, three
-            panels wide, exactly what the reference page opens on. It is not
-            the retired editorial block: no eyebrow, no lede, no second CTA,
-            no rail — the photograph, the department's real name, a chevron. */}
+        {/* Every department with existing banner art gets a slide; images and
+            destination links remain the department's own. */}
         {bandArtOf(featuredCats as any[]).length > 0 && (
           <section className="container-page pt-3" aria-label="Departments">
             <DepartmentBannerCarousel>
-              {bandArtOf(featuredCats as any[]).slice(0, 3).map((c: any, i: number) => (
+              {bandArtOf(featuredCats as any[]).map((c: any, i: number) => (
                 <Link
                   key={c.id}
                   href={`/category/${c.slug}`}
+                  aria-label={`Explore ${c.name} department`}
                   className="department-hero-link group relative isolate block overflow-hidden bg-forest"
                 >
                   <span className="relative block h-full">
@@ -302,13 +301,6 @@ export default async function HomePage() {
                       {...(i === 0 ? { priority: true } : { loading: 'lazy' as const })}
                     />
                   </span>
-                  <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-[#0c2a21]/85 via-[#0c2a21]/10 to-transparent" />
-                  <span className="department-hero-copy absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-4">
-                    <span><span className="department-hero-eyebrow">Discover the Alaya edit</span><span className="department-hero-title">{c.name}</span><span className="department-hero-cta">Explore department <span aria-hidden="true">→</span></span></span>
-                    <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/90 text-[#0f1111]">
-                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6" /></svg>
-                    </span>
-                  </span>
                 </Link>
               ))}
             </DepartmentBannerCarousel>
@@ -322,7 +314,6 @@ export default async function HomePage() {
           <Link href="/saved"><strong>Your saved items</strong><span>Keep favourites close</span></Link>
         </nav>
 
-        {(featuredCats as any[]).some(c => !c.isEmpty) && <nav className="container-page flex flex-wrap gap-2 pt-5" aria-label="Browse departments">{(featuredCats as any[]).filter(c => !c.isEmpty).map(c => <Link key={c.id} href={`/category/${c.slug}`} className="rounded-full border border-line bg-white px-4 py-2 text-xs font-semibold hover:border-plum">{c.name}</Link>)}</nav>}
         <section className="container-page grid gap-3 pt-5 sm:grid-cols-2 lg:grid-cols-4" aria-label="Shopping tools">
           <Link href="/categories" className="rounded-xl border border-line bg-white p-4 hover:border-plum"><strong className="block">Shop by department</strong><span className="mt-1 block text-xs text-ink-muted">Explore categories you love</span></Link>
           <Link href="/products?editors_pick=true" className="rounded-xl border border-line bg-white p-4 hover:border-plum"><strong className="block">Editor&apos;s picks</strong><span className="mt-1 block text-xs text-ink-muted">Browse our curated selection</span></Link>
