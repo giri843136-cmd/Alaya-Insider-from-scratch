@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import AdRail from '@/components/public/AdRail';
 import Header from '@/components/public/Header';
 import Footer from '@/components/public/Footer';
@@ -34,13 +35,16 @@ export default async function PublicLayout({ children }: { children: React.React
         <AdRail side="left" client={ADSENSE_CLIENT} slot={RAIL_LEFT_SLOT} preview={RAIL_PREVIEW} />
       )}
       <div className="ad-main">
+        <div className="storefront">
         {/* One observer for the whole page: marks `[data-reveal]` elements visible
             as they enter the viewport. Renders nothing; no box, no layout. */}
         <RevealObserver />
         <a href="#main" className="skip-link">Skip to content</a>
+        <div className="store-disclosure">Reader-supported. We may earn a commission when you buy through our links, at no extra cost to you. <Link href="/affiliate-disclosure">Learn more</Link></div>
         <Header navDepartments={navDepartments} railLinks={chrome.headerRail} />
         <main id="main" className="min-h-[60vh]">{children}</main>
         <Footer navDepartments={navDepartments} chrome={chrome} />
+        </div>
       </div>
       {RAILS_ENABLED && (
         <AdRail side="right" client={ADSENSE_CLIENT} slot={RAIL_RIGHT_SLOT} preview={RAIL_PREVIEW} />
