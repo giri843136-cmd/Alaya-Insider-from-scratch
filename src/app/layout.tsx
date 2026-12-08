@@ -112,6 +112,8 @@ export default async function RootLayout({
             The root layout is the whole site, which is a superset of the home
             page the instructions name: any page they check will carry it. */}
         <meta name="mitgo-verification" content="93594d24-5cbe-457a-99d4-e8c2201dc927" />
+        {/* Cuelinks website ownership verification. */}
+        <meta name="cuelinks-verification" content="VERIFY-CL-AUJXDV7J" />
         {/* JSON-LD structured data — one graph, built from this site's own
             settings (src/lib/structured-data.ts).
             2026-11-24: the three `sameAs` profiles that used to be hardcoded
