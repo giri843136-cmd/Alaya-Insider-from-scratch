@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { adminFetch, writeAdmin, AdminWriteError } from '@/lib/admin-auth-context';
 import { useToast } from '@/components/admin/ToastProvider';
 import { buildFailuresCsv } from '@/lib/failures-csv';
+import TrackierCampaignCheck from '@/components/admin/TrackierCampaignCheck';
 import { describeImportFailure, importReadinessBanner, type ImportFailure } from '@/lib/import-diagnostics';
 
 interface RowResult {
@@ -339,6 +340,7 @@ export default function AdminImport() {
   return (
     <div className="max-w-4xl space-y-6">
       <h1 className="text-xl font-semibold text-gray-800">Bulk import products (CSV)</h1>
+      <TrackierCampaignCheck />
 
       {readiness && (
         <div className="bg-amber-50 border border-amber-200 rounded-lg p-4">
