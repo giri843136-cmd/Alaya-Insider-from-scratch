@@ -2,7 +2,7 @@
 import { adminFetch, writeAdmin, AdminWriteError } from '@/lib/admin-auth-context';
 import { useToast } from '@/components/admin/ToastProvider';
 import { useState, useEffect, useRef } from 'react';
-import { uploadMediaFiles, type MediaUploadFailure, type MediaUploadProgress } from '@/lib/admin-media-upload';
+import { MAX_MEDIA_UPLOAD_BATCH, uploadMediaFiles, type MediaUploadFailure, type MediaUploadProgress } from '@/lib/admin-media-upload';
 
 export default function AdminMedia() {
   const [media, setMedia] = useState<any[]>([]);
@@ -13,6 +13,7 @@ export default function AdminMedia() {
   const [dragging, setDragging] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<MediaUploadProgress | null>(null);
   const [uploadFailures, setUploadFailures] = useState<MediaUploadFailure[]>([]);
+  const [batchError, setBatchError] = useState('');
   // 2026-11-22 — "which of these files is still used?" The API answers it;
   // this page shows it and offers a PREVIEW-then-delete sweep. Deleting the
   // whole unused set without showing what goes is not a thing this panel does.
@@ -40,6 +41,11 @@ export default function AdminMedia() {
 
   const uploadFiles = async (files: File[]) => {
     if (!files.length || uploadInProgress.current) return;
+    if (files.length > MAX_MEDIA_UPLOAD_BATCH) {
+      setBatchError(`Select at most ${MAX_MEDIA_UPLOAD_BATCH} images per batch. You selected ${files.length}; none were uploaded.`);
+      return;
+    }
+    setBatchError('');
     uploadInProgress.current = true;
     setUploading(true);
     setUploadFailures([]);
@@ -152,7 +158,7 @@ export default function AdminMedia() {
           )}
           <label className={`px-4 py-2 bg-accent text-white text-sm rounded-md focus-within:ring-2 focus-within:ring-accent focus-within:ring-offset-2 ${uploading ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer hover:bg-accent-light'}`}>
             {uploading ? 'Uploading…' : 'Choose images'}
-            <input type="file" accept="image/*" multiple disabled={uploading} onChange={handleUpload} className="sr-only" />
+            <input type="file" accept="image/*" multiple disabled={uploading} onChange={handleUpload} aria-describedby="media-upload-instructions" className="sr-only" />
           </label>
         </div>
       </div>
@@ -177,7 +183,7 @@ export default function AdminMedia() {
         className={`mb-6 rounded-lg border-2 border-dashed p-5 text-center transition-colors ${dragging ? 'border-accent bg-accent/10' : 'border-gray-300 bg-gray-50'}`}
       >
         <p className="text-sm font-medium text-gray-700">Drag and drop images here</p>
-        <p className="mt-1 text-xs text-gray-500">Or use Choose images to select one or more files.</p>
+        <p id="media-upload-instructions" className="mt-1 text-xs text-gray-500">Or use Choose images to select up to {MAX_MEDIA_UPLOAD_BATCH} files per batch. Large batches may pause for the upload limit; keep this page open until finished.</p>
         {uploadProgress && (
           <p role="status" aria-live="polite" className="mt-3 text-sm text-gray-700">
             {uploadProgress.waiting
@@ -186,6 +192,8 @@ export default function AdminMedia() {
           </p>
         )}
       </div>
+
+      {batchError && <p role="alert" className="mb-6 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{batchError}</p>}
 
       {uploadFailures.length > 0 && (
         <div role="alert" className="mb-6 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">

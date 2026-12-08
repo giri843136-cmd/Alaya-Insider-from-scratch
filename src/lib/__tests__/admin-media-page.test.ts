@@ -49,6 +49,29 @@ describe('admin media upload controls', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it('rejects more than 500 selected or dropped files without uploading, and allows a new selection', async () => {
+    const input = container.querySelector('input[type=file]') as HTMLInputElement;
+    expect(input.getAttribute('aria-describedby')).toBe('media-upload-instructions');
+    expect(container.textContent).toContain('up to 500 files per batch');
+    const files = Array.from({ length: 501 }, (_, i) => file(`${i}.png`));
+    Object.defineProperty(input, 'files', { configurable: true, value: files });
+    await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
+    expect(container.querySelector('[role=alert]')?.textContent).toContain('You selected 501; none were uploaded.');
+    expect(input.value).toBe('');
+    expect(writeMock).not.toHaveBeenCalled();
+    const zone = Array.from(container.querySelectorAll('div')).find(el => el.textContent?.startsWith('Drag and drop images here'))!;
+    const event = new Event('drop', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'dataTransfer', { value: { files } });
+    await act(async () => { zone.dispatchEvent(event); });
+    expect(event.defaultPrevented).toBe(true);
+    expect(writeMock).not.toHaveBeenCalled();
+    writeMock.mockResolvedValueOnce({});
+    Object.defineProperty(input, 'files', { configurable: true, value: [file('ok.png')] });
+    await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
+    expect(writeMock).toHaveBeenCalledTimes(1);
+    expect(container.querySelector('[role=alert]')).toBeNull();
+  });
+
   it('accepts dropped files and blocks another batch while uploading', async () => {
     let finish!: (result: object) => void;
     writeMock.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
