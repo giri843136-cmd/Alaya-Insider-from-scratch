@@ -1,12 +1,18 @@
 'use client';
 import { adminFetch, writeAdmin, AdminWriteError } from '@/lib/admin-auth-context';
 import { useToast } from '@/components/admin/ToastProvider';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { uploadMediaFiles, type MediaUploadFailure, type MediaUploadProgress } from '@/lib/admin-media-upload';
 
 export default function AdminMedia() {
   const [media, setMedia] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
+  const uploadInProgress = useRef(false);
+  const dragDepth = useRef(0);
+  const [dragging, setDragging] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<MediaUploadProgress | null>(null);
+  const [uploadFailures, setUploadFailures] = useState<MediaUploadFailure[]>([]);
   // 2026-11-22 — "which of these files is still used?" The API answers it;
   // this page shows it and offers a PREVIEW-then-delete sweep. Deleting the
   // whole unused set without showing what goes is not a thing this panel does.
@@ -14,36 +20,62 @@ export default function AdminMedia() {
   const [showSweep, setShowSweep] = useState(false);
   const [sweeping, setSweeping] = useState(false);
 
-  const fetchMedia = async () => {
+  const fetchMedia = async (checkStatus = false) => {
     const res = await adminFetch('/api/admin/media');
+    if (checkStatus && !res.ok) throw new Error('Could not load the media library');
     const data = await res.json();
     setMedia(data.media || []);
     setLoading(false);
   };
 
   useEffect(() => {
-    const run = async () => { await fetchMedia(); };
+    const run = async () => {
+      try { await fetchMedia(); } catch { setLoading(false); }
+    };
     void run();
   }, []);
 
   // Step 4: quiet auto-dismissing success; persistent-until-dismissed failure.
   const { success: showSuccess, error: showToastError } = useToast();
 
-  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const uploadFiles = async (files: File[]) => {
+    if (!files.length || uploadInProgress.current) return;
+    uploadInProgress.current = true;
     setUploading(true);
-    const fd = new FormData();
-    fd.append('file', file);
+    setUploadFailures([]);
     try {
-      await writeAdmin('/api/admin/upload', { method: 'POST', body: fd });
-      showSuccess('File uploaded');
-      fetchMedia();
-    } catch (e: any) {
-      const msg = e instanceof AdminWriteError ? e.error : (e?.message || 'Upload failed');
-      showToastError(msg);
+      const result = await uploadMediaFiles(files, setUploadProgress);
+      setUploadFailures(result.failures);
+      if (result.failures.length) {
+        showToastError(`${result.uploaded} uploaded; ${result.failures.length} failed. See details below.`);
+      } else {
+        showSuccess(`${result.uploaded} file${result.uploaded === 1 ? '' : 's'} uploaded`);
+      }
+      try {
+        // Also refresh after uncertain network failures: a file may have been saved.
+        await fetchMedia(true);
+      } catch {
+        showToastError('The media library could not refresh. Reload the page to check the upload results.');
+      }
+    } finally {
+      uploadInProgress.current = false;
+      setUploading(false);
+      setUploadProgress(null);
     }
-    setUploading(false);
+  };
+
+  const handleUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.currentTarget.files || []);
+    // Allow selecting the same file again after a failure.
+    e.currentTarget.value = '';
+    void uploadFiles(files);
+  };
+
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    dragDepth.current = 0;
+    setDragging(false);
+    if (!uploadInProgress.current) void uploadFiles(Array.from(e.dataTransfer.files));
   };
 
   const handleDelete = async (id: string) => {
@@ -118,12 +150,52 @@ export default function AdminMedia() {
               Review unused ({unused.length})
             </button>
           )}
-          <label className="px-4 py-2 bg-accent text-white text-sm rounded-md cursor-pointer hover:bg-accent-light">
-            {uploading ? 'Uploading...' : 'Upload'}
-            <input type="file" accept="image/*" onChange={handleUpload} className="hidden" />
+          <label className={`px-4 py-2 bg-accent text-white text-sm rounded-md focus-within:ring-2 focus-within:ring-accent focus-within:ring-offset-2 ${uploading ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer hover:bg-accent-light'}`}>
+            {uploading ? 'Uploading…' : 'Choose images'}
+            <input type="file" accept="image/*" multiple disabled={uploading} onChange={handleUpload} className="sr-only" />
           </label>
         </div>
       </div>
+
+      <div
+        onDragEnter={(e) => {
+          e.preventDefault();
+          if (!Array.from(e.dataTransfer.types).includes('Files')) return;
+          dragDepth.current += 1;
+          if (!uploadInProgress.current) setDragging(true);
+        }}
+        onDragOver={(e) => {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = uploadInProgress.current ? 'none' : 'copy';
+        }}
+        onDragLeave={(e) => {
+          e.preventDefault();
+          dragDepth.current = Math.max(0, dragDepth.current - 1);
+          if (dragDepth.current === 0) setDragging(false);
+        }}
+        onDrop={handleDrop}
+        className={`mb-6 rounded-lg border-2 border-dashed p-5 text-center transition-colors ${dragging ? 'border-accent bg-accent/10' : 'border-gray-300 bg-gray-50'}`}
+      >
+        <p className="text-sm font-medium text-gray-700">Drag and drop images here</p>
+        <p className="mt-1 text-xs text-gray-500">Or use Choose images to select one or more files.</p>
+        {uploadProgress && (
+          <p role="status" aria-live="polite" className="mt-3 text-sm text-gray-700">
+            {uploadProgress.waiting
+              ? `Upload limit reached. Waiting before continuing (${uploadProgress.completed} of ${uploadProgress.total} processed).`
+              : `${uploadProgress.completed} of ${uploadProgress.total} processed${uploadProgress.completed < uploadProgress.total ? ` · Uploading: ${uploadProgress.current}` : ''}`}
+          </p>
+        )}
+      </div>
+
+      {uploadFailures.length > 0 && (
+        <div role="alert" className="mb-6 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+          <p className="font-medium">These files could not be uploaded:</p>
+          <ul className="mt-2 list-disc space-y-1 pl-5">
+            {uploadFailures.map((failure, index) => <li key={`${failure.name}-${index}`}>{failure.name}: {failure.message}</li>)}
+          </ul>
+          <p className="mt-2">Check the library before retrying any file with an uncertain result; select only files you still need.</p>
+        </div>
+      )}
 
       {showSweep && unused.length > 0 && (
         <div className="mb-6 rounded-lg border border-red-200 bg-red-50 p-3">
