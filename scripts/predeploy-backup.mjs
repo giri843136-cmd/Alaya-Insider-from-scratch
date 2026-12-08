@@ -653,6 +653,11 @@ async function inspectSupabaseBackups(Database) {
  * copied or activated here.
  */
 const LIVE_APP_TIMEOUT_MS = 15_000;
+// Some hosting edge filters reject Node's default `undici` user agent even
+// though the public version endpoint is reachable in a browser. Retry a 403
+// once with ordinary browser request headers. This is only a transport retry:
+// a 200 response still has to pass every database and backup evidence check.
+const LIVE_APP_BROWSER_UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 // The backup job runs daily; allow a six-hour operational grace window but do
 // not let an old "verified" flag satisfy a new deployment indefinitely.
 const VERIFIED_BACKUP_MAX_AGE_MS = 30 * 60 * 60 * 1000;
@@ -676,15 +681,23 @@ async function liveDeploymentEvidence(offsiteBackups = null) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), LIVE_APP_TIMEOUT_MS);
   try {
-    const response = await fetch(endpoint, {
+    const request = (headers) => fetch(endpoint, {
       signal: controller.signal,
-      headers: { accept: 'application/json' },
+      headers,
       // A redirected verification URL must not silently change the evidence
       // source to another host or an internal endpoint.
       redirect: 'error',
     });
+    let response = await request({ accept: 'application/json' });
+    const browserRetry = response.status === 403;
+    if (browserRetry) {
+      // Release the first response before retrying; no cookies, credentials or
+      // secrets are sent, and both attempts share the original timeout.
+      await response.body?.cancel();
+      response = await request({ accept: 'application/json', 'user-agent': LIVE_APP_BROWSER_UA });
+    }
     if (!response.ok) {
-      return { consulted: true, reachable: false, accepted: false, reason: `http-${response.status}` };
+      return { consulted: true, reachable: false, accepted: false, reason: `http-${response.status}`, browserRetry };
     }
     const body = await response.json();
     const database = body?.database ?? {};
@@ -746,6 +759,7 @@ async function liveDeploymentEvidence(offsiteBackups = null) {
     return {
       consulted: true,
       reachable: true,
+      browserRetry,
       endpoint: 'live-deployment-version',
       servedSha: typeof body?.sha === 'string' ? body.sha.slice(0, 40) : null,
       builtAt: typeof body?.builtAt === 'string' ? body.builtAt : null,

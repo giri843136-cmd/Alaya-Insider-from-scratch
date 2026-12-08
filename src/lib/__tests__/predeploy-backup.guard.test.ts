@@ -625,6 +625,61 @@ describe('predeploy backup', () => {
     expect(fs.readFileSync(stray.file).equals(strayBefore)).toBe(true);
   });
 
+  function runWithForbiddenFirst(root: string, nodejs: string, home: string, body: any, retryStatus = 200) {
+    const preloader = path.join(root, 'mock-forbidden-version.cjs');
+    const requests = path.join(root, 'requests.jsonl');
+    fs.writeFileSync(preloader, `
+      const fs = require('fs');
+      let calls = 0;
+      global.fetch = async (input, init = {}) => {
+        calls++;
+        fs.appendFileSync(${JSON.stringify(requests)}, JSON.stringify({ url: String(input), headers: init.headers, redirect: init.redirect }) + '\\n');
+        if (calls === 1) return new Response('forbidden', { status: 403 });
+        return new Response(${JSON.stringify(JSON.stringify(body))}, { status: ${retryStatus}, headers: { 'Content-Type': 'application/json' } });
+      };
+    `);
+    const nodeOptions = [process.env.NODE_OPTIONS, `--require=${preloader}`].filter(Boolean).join(' ');
+    const out = run(nodejs, home, { NODE_OPTIONS: nodeOptions });
+    const calls = fs.readFileSync(requests, 'utf8').trim().split('\n').map(line => JSON.parse(line));
+    return { out, calls };
+  }
+
+  it('retries a 403 using browser headers and still requires valid live evidence', () => {
+    const { root, nodejs, home } = site(false);
+    const stray = strayPersistentRoot(home);
+    const before = fs.readFileSync(stray.file);
+    const { out, calls } = runWithForbiddenFirst(root, nodejs, home, liveBody());
+    expect(out.status).toBe(0);
+    expect(calls).toHaveLength(2);
+    expect(calls[0].headers).toEqual({ accept: 'application/json' });
+    expect(calls[1].headers['user-agent']).toMatch(/^Mozilla\/5\.0/);
+    expect(calls[1].url).toBe(calls[0].url);
+    expect(calls.every(call => call.redirect === 'error')).toBe(true);
+    const line = JSON.parse(out.stdout.split('[predeploy-backup] ')[1]);
+    expect(line.liveApp).toMatchObject({ accepted: true, browserRetry: true });
+    expect(fs.readFileSync(stray.file).equals(before)).toBe(true);
+  });
+
+  it('does not bypass validation if the browser-header retry reports an unsafe catalogue', () => {
+    const { root, nodejs, home } = site(false);
+    strayPersistentRoot(home);
+    const { out, calls } = runWithForbiddenFirst(root, nodejs, home, liveBody({ database: { external: false, recovery: 'ok' } }));
+    expect(calls).toHaveLength(2);
+    expect(out.status).toBe(1);
+    const line = JSON.parse(out.stdout.split('[predeploy-backup] ')[1]);
+    expect(line.liveApp).toMatchObject({ accepted: false, browserRetry: true, reason: 'live-database-is-not-external' });
+  });
+
+  it('fails closed when the browser-header retry is also forbidden', () => {
+    const { root, nodejs, home } = site(false);
+    strayPersistentRoot(home);
+    const { out, calls } = runWithForbiddenFirst(root, nodejs, home, liveBody(), 403);
+    expect(calls).toHaveLength(2);
+    expect(out.status).toBe(1);
+    const line = JSON.parse(out.stdout.split('[predeploy-backup] ')[1]);
+    expect(line.liveApp).toMatchObject({ accepted: false, browserRetry: true, reason: 'http-403' });
+  });
+
   it('still fails closed when the live deployment has no verified off-site backup', () => {
     const { root, nodejs, home } = site(false);
     strayPersistentRoot(home);
