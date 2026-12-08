@@ -1,5 +1,6 @@
 import { AdminWriteError, writeAdmin } from '@/lib/admin-auth-context';
 
+export const MAX_MEDIA_UPLOAD_BATCH = 500;
 export type MediaUploadFailure = { name: string; message: string };
 export type MediaUploadProgress = { completed: number; total: number; current: string; waiting: boolean };
 export type MediaUploadResult = { uploaded: number; failures: MediaUploadFailure[] };
@@ -17,6 +18,9 @@ export async function uploadMediaFiles(
     wait?: (ms: number) => Promise<void>;
   } = {},
 ): Promise<MediaUploadResult> {
+  if (files.length > MAX_MEDIA_UPLOAD_BATCH) {
+    throw new RangeError(`Select at most ${MAX_MEDIA_UPLOAD_BATCH} images per batch.`);
+  }
   const upload = deps.upload ?? ((file: File) => {
     const body = new FormData();
     body.append('file', file);

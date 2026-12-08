@@ -1,10 +1,20 @@
 /** @jest-environment jsdom */
 import { AdminWriteError } from '@/lib/admin-auth-context';
-import { uploadMediaFiles } from '@/lib/admin-media-upload';
+import { MAX_MEDIA_UPLOAD_BATCH, uploadMediaFiles } from '@/lib/admin-media-upload';
 
 const file = (name: string) => new File(['image'], name, { type: 'image/png' });
 
 describe('media upload queue', () => {
+  it('accepts exactly 500 files and rejects 501 before any upload', async () => {
+    const files = Array.from({ length: MAX_MEDIA_UPLOAD_BATCH + 1 }, (_, index) => file(`${index}.png`));
+    const upload = jest.fn().mockResolvedValue({});
+    await expect(uploadMediaFiles(files, () => {}, { upload })).rejects.toThrow('Select at most 500 images per batch.');
+    expect(upload).not.toHaveBeenCalled();
+    const result = await uploadMediaFiles(files.slice(0, MAX_MEDIA_UPLOAD_BATCH), () => {}, { upload });
+    expect(upload).toHaveBeenCalledTimes(500);
+    expect(result).toEqual({ uploaded: 500, failures: [] });
+  });
+
   it('uploads each selected file in order and reports progress', async () => {
     const upload = jest.fn().mockResolvedValue({});
     const progress: any[] = [];
