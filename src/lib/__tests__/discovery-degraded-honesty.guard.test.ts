@@ -1,0 +1,143 @@
+/**
+ * GUARD — a degraded embedder must never present an empty index as an AI one.
+ *
+ * Observed in production on 2026-12-09 with a working Gemini key: a real
+ * product photo returned "Nothing close enough / Compared 0 of 103 products ·
+ * AI embeddings (gemini-embedding-2)" and told the customer the catalogue had
+ * not been indexed, while the text index was fully indexed.
+ *
+ * Two defects combined to produce that:
+ *
+ *   1. The image backfill ran while Gemini was failing, so it stored LOCAL
+ *      colour-grid vectors. The index is looked up keyed by the CONFIGURED
+ *      model (`gemini-embedding-2`), so those rows could never be found:
+ *      every query saw an empty image index.
+ *   2. The response then labelled that empty image index with the configured
+ *      model and `remote: true`, claiming AI embeddings that had not been used
+ *      for the comparison at all.
+ *
+ * A missing index is honest. An empty index wearing an AI label is not.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+
+const read = (p: string) => fs.readFileSync(path.join(process.cwd(), p), 'utf8');
+
+/** Comments removed: the reasoning necessarily names the tokens asserted on. */
+const code = (p: string) =>
+  read(p).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+
+const SEARCH = 'src/lib/discovery/search.ts';
+const INDEX = 'src/lib/discovery/vector-index.ts';
+const ROUTE = 'src/app/api/admin/discovery/route.ts';
+const PROVIDER = 'src/lib/discovery/provider.ts';
+
+describe('discovery degraded-mode honesty', () => {
+  it('never labels the compared index with the configured model when the embedder fell back', () => {
+    const src = code(SEARCH);
+    // engineOf must take the index it will actually rank against, so the model
+    // reported is the model that produced the vectors.
+    expect(
+      /function engineOf\(\s*result: EmbeddingResult,\s*index:/.test(src)
+        ? ''
+        : 'engineOf no longer receives the index that will actually be ranked against',
+    ).toBe('');
+    // The reported model must come from the index (the vectors), not from the
+    // embedder's configured identity.
+    const body = /function engineOf[\s\S]*?\n\}/.exec(src)?.[0] ?? '';
+    expect(body.length > 0 ? '' : 'engineOf not found').toBe('');
+    // The reported model must be derived from the index (the compared vectors),
+    // not solely from the embedder's configured identity.
+    const modelLine = /model:\s*([^\n]+)/.exec(body)?.[1] ?? '';
+    expect(modelLine.length > 0 ? '' : 'engineOf no longer reports a model').toBe('');
+    expect(
+      /index\.model/.test(modelLine) ? '' : 'engineOf reports a model that may not be the one in the index',
+    ).toBe('');
+    // `remote` must be derived from the index as well as the embedder, so an
+    // empty index can never still advertise "AI embeddings".
+    const remoteLine = /(?:const\s+remote\s*=\s*|remote:\s*)([^\n]+)/.exec(body)?.[1] ?? '';
+    expect(remoteLine.length > 0 ? '' : 'engineOf no longer computes remote').toBe('');
+    expect(
+      /index\./.test(remoteLine) ? '' : 'engineOf can claim remote AI while the compared index holds local vectors',
+    ).toBe('');
+  });
+
+  it('the image search reports the index it ranked against, not the configured model', () => {
+    const src = code(SEARCH);
+    const fn = /export async function discoverByImage[\s\S]*?\n\}/.exec(src)?.[0] ?? '';
+    expect(fn.length > 0 ? '' : 'discoverByImage not found').toBe('');
+    expect(
+      /engineOf\(result,\s*index\)/.test(fn) ? '' : 'discoverByImage does not pass its real image index to engineOf',
+    ).toBe('');
+  });
+
+  it('the image backfill never stores vectors under a model that differs from their producer', () => {
+    const src = code(INDEX);
+    // cachePut must be keyed on r.provider/r.model — the producer identity.
+    expect(
+      /cachePut\('image',\s*row\.slug,\s*r\.provider,\s*r\.model,/.test(src)
+        ? ''
+        : 'image backfill writes vectors under a model other than the one that produced them',
+    ).toBe('');
+    // A fallback result must be visible to the operator, not silently cached as
+    // if the configured model had produced it.
+    expect(
+      /degraded/.test(src) ? '' : 'the image backfill does not report that it ran on the fallback embedder',
+    ).toBe('');
+  });
+
+  it('coverage separates "configured for" from "actually indexed" for images', () => {
+    const src = code(ROUTE);
+    // The operator must be able to see that the image index a photo compares
+    // against is empty even when a key is configured.
+    expect(
+      /imagesIndexed/.test(src) ? '' : 'coverage no longer reports the image index size',
+    ).toBe('');
+    expect(
+      /imageIndex\.total > 0/.test(src) || /imagesMissing/.test(src)
+        ? ''
+        : 'coverage cannot distinguish an unbuilt image index from a complete one',
+    ).toBe('');
+  });
+});
+
+describe('image index is keyed by the image embedder, not the text one', () => {
+  /**
+   * The root cause of "Compared 0 of 103": text and image share a provider but
+   * not a model. Local text uses `local-hash-256`, local image uses
+   * `local-colour-grid-99`. Reading the image index with the TEXT config looks
+   * up a model no image vector was ever stored under, so a fully populated
+   * image index reads as empty — and the customer is told the catalogue has no
+   * image index at all.
+   */
+  it('exposes a separate image provider config', () => {
+    const src = code(PROVIDER);
+    expect(
+      /export function imageProviderConfig\(/.test(src) ? '' : 'there is no imageProviderConfig(); image and text models cannot be distinguished',
+    ).toBe('');
+    const fn = /export function imageProviderConfig\([\s\S]*?\n\}/.exec(src)?.[0] ?? '';
+    expect(
+      /GEMINI_IMAGE_MODEL/.test(fn) ? '' : 'the image config does not use the image-specific model',
+    ).toBe('');
+  });
+
+  it('the admin panel reads and backfills the image index with the image model', () => {
+    const src = code(ROUTE);
+    expect(
+      /getImageIndex\(imageCfg\.name,\s*imageCfg\.model\)/.test(src)
+        ? ''
+        : 'the admin panel reads the image index with a non-image config (it will always be empty)',
+    ).toBe('');
+    expect(
+      /backfillImageIndex\(imageCfg\.name,\s*imageCfg\.model,/.test(src)
+        ? ''
+        : 'the image backfill is keyed on a non-image config, so written vectors are unreachable',
+    ).toBe('');
+    // The text config must not be used for either image operation.
+    expect(
+      /getImageIndex\(cfg\.name/.test(src) || /backfillImageIndex\(cfg\.name/.test(src)
+        ? 'the image index is still keyed on the text config'
+        : '',
+    ).toBe('');
+  });
+});

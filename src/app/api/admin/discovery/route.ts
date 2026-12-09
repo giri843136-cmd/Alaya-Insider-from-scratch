@@ -4,7 +4,7 @@ import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
 import { invalidateContent } from '@/lib/revalidate';
 import { encryptSecret } from '@/lib/creators-api';
-import { providerConfig, geminiApiKey, cacheCount, embedText, embedImage } from '@/lib/discovery/provider';
+import { providerConfig, imageProviderConfig, geminiApiKey, cacheCount, embedText, embedImage } from '@/lib/discovery/provider';
 import { backfillIndex, backfillImageIndex, getIndex, getImageIndex, invalidateIndex, invalidateImageIndex } from '@/lib/discovery/vector-index';
 
 /**
@@ -29,7 +29,11 @@ export async function GET() {
   const cfg = providerConfig();
   const { key, source } = geminiApiKey();
   const index = getIndex(cfg.name, cfg.model);
-  const imageIndex = getImageIndex(cfg.name, cfg.model);
+  // The image index is keyed by the IMAGE embedder, whose model differs from
+  // the text one — reading it with `cfg` (text) reports a permanently empty
+  // index even when image vectors exist.
+  const imageCfg = imageProviderConfig();
+  const imageIndex = getImageIndex(imageCfg.name, imageCfg.model);
 
   let published = 0;
   let cacheRows = 0;
@@ -66,6 +70,18 @@ export async function GET() {
       missing: Math.max(0, published - index.products.length),
       imagesIndexed: imageIndex.products.length,
       imagesMissing: Math.max(0, published - imageIndex.products.length),
+      // Which provider/model the image vectors are ACTUALLY stored under. When a
+      // key is configured but Gemini image embedding is failing, the backfill
+      // writes local colour-grid rows, so this differs from `engine.model` and
+      // the image index then reads as empty. Surfaced so the gap is visible
+      // instead of appearing as a mysterious "0 of N compared".
+      imageIndexProvider: imageIndex.provider,
+      imageIndexModel: imageIndex.model,
+      // Compares the image index against the TEXT engine, which is what the old
+      // code wrongly keyed it on. False here is the signal that the two
+      // modalities use different models (always true locally: local-hash-256
+      // vs local-colour-grid-99).
+      imageIndexMatchesEngine: imageIndex.provider === cfg.name && imageIndex.model === cfg.model,
       truncated: index.truncated,
       cacheRows,
     },
@@ -140,18 +156,26 @@ export async function POST(req: NextRequest) {
   }
 
   if (action === 'backfill-images') {
-    const cfg = providerConfig();
+    const imageCfg = imageProviderConfig();
     const limit = Math.max(1, Math.min(Number(body?.limit) || 40, 200));
     const started = Date.now();
-    const result = await backfillImageIndex(cfg.name, cfg.model, async (bytes, mime) => embedImage(bytes, mime), { limit });
-    return NextResponse.json({
-      ok: true,
-      ...result,
-      engine: { provider: cfg.name, model: cfg.model, remote: cfg.name === 'gemini' },
-      elapsedMs: Date.now() - started,
-      message: result.remaining > 0
+    const result = await backfillImageIndex(imageCfg.name, imageCfg.model, async (bytes, mime) => embedImage(bytes, mime), { limit });
+    // A fallback embedder means these vectors are stored under a DIFFERENT
+    // model than the index is read with, so they cannot be searched. Saying
+    // "complete" there would be a false report of success.
+    const message = result.degraded
+      ? `Embedded ${result.embedded} images with ${result.fallbackModel} — NOT ${imageCfg.model}. `
+        + 'The AI embedder is failing, so these vectors will not be used by AI search. '
+        + 'Check the provider test, then re-run once it succeeds.'
+      : result.remaining > 0
         ? `Embedded ${result.embedded} images. ${result.remaining} still to go — run again.`
-        : `Image index complete: ${result.embedded} embedded, ${result.skipped} cached, ${result.missingImage} without a servable image.`,
+        : `Image index complete: ${result.embedded} embedded, ${result.skipped} cached, ${result.missingImage} without a servable image.`;
+    return NextResponse.json({
+      ok: !result.degraded,
+      ...result,
+      engine: { provider: imageCfg.name, model: imageCfg.model, remote: imageCfg.name === 'gemini' },
+      elapsedMs: Date.now() - started,
+      message,
     });
   }
 

@@ -66,10 +66,16 @@ export function toPublicMatch(hit: RankedHit, extra: readonly string[] = []): Re
 }
 
 function engineOf(result: EmbeddingResult, index: ReturnType<typeof getIndex>): DiscoveryEngine {
+  // Report the engine that ACTUALLY produced the compared vectors, which is the
+  // index's identity — not the embedder's configured identity. When an image
+  // call falls back to the local colour grid, `result` still says
+  // `gemini-embedding-2`; labelling an empty gemini-keyed index that way tells
+  // the customer the AI compared their photo when nothing was compared at all.
+  const remote = result.remote && index.provider === result.provider && index.model === result.model;
   return {
-    provider: result.provider,
-    model: result.model,
-    remote: result.remote,
+    provider: index.products.length > 0 ? index.provider : result.provider,
+    model: index.products.length > 0 ? index.model : result.model,
+    remote,
     note: result.note,
     indexed: index.products.length,
     published: Math.max(index.total, index.products.length),
@@ -164,6 +170,9 @@ export async function discoverByImage(
   // An uploaded photo is compared against PRODUCT IMAGES. Matching it against
   // the text index would compare two different vector spaces and produce a
   // number with no meaning — see vector-index.ts.
+  // Keyed on the model that ACTUALLY produced this query vector (the embedder
+  // reports it), so a fallback query looks up fallback vectors instead of an
+  // empty index under the configured model.
   const imageIndex = getImageIndex(result.provider, result.model);
   const index: IndexResult = {
     products: imageIndex.products,
