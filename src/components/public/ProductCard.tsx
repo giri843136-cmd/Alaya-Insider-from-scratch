@@ -49,7 +49,7 @@ export default function ProductCard({ product, index = 0 }: Props) {
           one radius, no border, no lift; the text sits under the art and the
           name is the only thing that changes colour on hover. */}
       <Link href={href} className="block" tabIndex={-1} aria-hidden="true">
-        <div className="media-zoom relative aspect-square overflow-hidden rounded-lg bg-[#f6f1e9]">
+        <div className="media-zoom relative aspect-square overflow-hidden rounded-lg bg-[#eae4da]">
           {p.primary_image ? (
             /* PERF 2026-11-26: served through the optimizer at the card's own
                width. Same photograph, same object-cover crop, same classes. */

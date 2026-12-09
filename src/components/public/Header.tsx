@@ -173,7 +173,7 @@ export default function Header({
       <button
         type="submit"
         aria-label="Search"
-        className="flex w-11 shrink-0 items-center justify-center rounded-r-md bg-[#d2b1a0] text-[#30243b] transition-colors hover:bg-[#e4c9bb]"
+        className="flex w-11 shrink-0 items-center justify-center rounded-r-md bg-[#1f2b33] text-[#f6f2ec] transition-colors hover:bg-[#2c3b45]"
       >
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden="true">
           <circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" />
@@ -202,7 +202,7 @@ export default function Header({
 
           {/* Wordmark */}
           <Link href="/" aria-label="Alaya Insider — home" className="group flex shrink-0 items-center gap-2 rounded px-1 py-1 hover:ring-1 hover:ring-white/30">
-            <span aria-hidden="true" className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#d2b1a0] font-display text-[20px] leading-none text-[#30243b]">A</span>
+            <span aria-hidden="true" className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#1f2b33] font-display text-[20px] leading-none text-[#f6f2ec]">A</span>
             <span className="flex flex-col leading-none">
               <span className="font-display text-[20px] tracking-[-0.02em] text-white">Alaya</span>
               <span className="mt-[3px] text-[7.5px] font-semibold uppercase tracking-[0.34em] text-white/75">Insider</span>

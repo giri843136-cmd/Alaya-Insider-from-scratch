@@ -30,7 +30,7 @@ export default function CompareBadge({ className = '' }: { className?: string })
           <path d="M8 4v16M16 4v16M3 8h5M16 8h5M3 16h5M16 16h5" />
         </svg>
         {count > 0 && (
-          <span className="absolute -right-2 -top-2 flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-[#d2b1a0] px-1 text-[10px] font-bold leading-none text-[#30243b]">
+          <span className="absolute -right-2 -top-2 flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-[#1f2b33] px-1 text-[10px] font-bold leading-none text-[#f6f2ec]">
             {count}
           </span>
         )}

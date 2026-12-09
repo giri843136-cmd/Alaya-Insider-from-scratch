@@ -52,3 +52,12 @@ Tracked tables: products, categories, brands, product_images, affiliate_links. T
 - Three focused Jest suites: 29 tests passed (search normalization, upload validation, Amazon destinations).
 - Development preview with isolated `.tmp/preview.db`: homepage and search returned HTTP 200. This is not a production-data or visual acceptance test.
 - Full build, full test suite, browser/mobile QA, production baseline, live affiliate/AI tests and staging release: not performed.
+
+## Update 2026-12-09 (2) — design refinement implemented
+
+The "Premium Editorial Commerce" refinement is implemented in the existing Next.js app and
+verified in an isolated preview: 220 internal routes crawled with zero failures, build and
+typecheck clean, 2833 tests passing. Full record, evidence and the exact deploy blocker are in
+`docs/DESIGN-REFINEMENT-2026-12-09.md`. This is **not deployed**: the production host deploys by
+pushing `main`, which is forbidden from this branch, and the preservation gate remains
+NOT VERIFIED (0 of 7 gates measured).

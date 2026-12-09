@@ -715,7 +715,7 @@ body {
   aspect-ratio: 3 / 2;
   overflow: hidden;
   border-radius: 14px;
-  background: #f6f1e9;
+  background: #eae4da;
 }
 .lookbook-media img {
   transition: transform 900ms var(--ease-out-expo);
@@ -1002,44 +1002,61 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
    ============================================ */
 
 :root {
-  --brand: #f4a63c;
-  --brand-deep: #e08b1c;
-  --brand-dark: #c9761a;
-  --forest: #123a2e;
-  --forest-deep: #0c2a21;
-  --cream: #fbf5ec;
-  --card-line: #e6e0d6;
-  --gold: #cfa25c;
+  /* ============================================
+     PREMIUM EDITORIAL COMMERCE — 2026-12-09
+     Warm ivory, soft stone, deep ink. These are the SAME token names the
+     catalogue surfaces already consume; only their values were refined, so no
+     component, layout, product record or URL changes. The previous amber
+     "brand" and saturated forest green read as a deals site; they are replaced
+     by ink and stone so the photography carries the page.
+     ============================================ */
+  --brand: #1f2b33;        /* ink — replaces the old amber top bar */
+  --brand-deep: #16202a;
+  --brand-dark: #101820;
+  --forest: #1b2a26;       /* was #123a2e — deep warm slate-green */
+  --forest-deep: #131f1c;
+  --cream: #f6f2ec;        /* warm ivory ground */
+  --card-line: #e5dfd6;    /* soft stone hairline */
+  --gold: #b08a52;         /* antique brass, restrained */
+  --stone: #eae4da;
+  --stone-deep: #d8d0c4;
+  --ivory-paper: #fbf9f6;
   --chrome-h: 104px;
 }
 
-/* Page canvas — the pale ground the white cards sit on. */
+/* Page canvas — the warm ivory ground the cards sit on. */
 .shop-canvas { background: var(--cream); }
 
-/* White merch card: the unit Amazon repeats down the whole front page. */
+/* The catalogue card: a quiet object on ivory. Almost no chrome — a stone
+   hairline and a whisper of lift on hover, so the photograph is the interface. */
 .shop-card {
   display: flex;
   flex-direction: column;
-  background: #fff;
+  background: var(--ivory-paper);
   border: 1px solid var(--card-line);
-  border-radius: 14px;
-  padding: 1rem;
+  border-radius: 4px;
+  padding: 0.75rem;
   height: 100%;
-  transition: box-shadow var(--dur-base) var(--ease-out-expo);
+  transition: border-color var(--dur-base) var(--ease-out-expo),
+              box-shadow var(--dur-base) var(--ease-out-expo);
 }
-.shop-card:hover { box-shadow: 0 2px 6px rgba(27, 25, 38, 0.06), 0 14px 28px -22px rgba(27, 25, 38, 0.45); }
+.shop-card:hover {
+  border-color: var(--stone-deep);
+  box-shadow: 0 1px 2px rgba(27, 25, 38, 0.04), 0 18px 34px -26px rgba(27, 25, 38, 0.35);
+}
 
-/* Card head: bold commerce title + chevron, never a serif display line. */
+/* Card head: the article name set as an editorial line, ink on ivory. */
 .shop-card-title {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 0.5rem;
+  font-family: var(--font-display), 'Fraunces', 'Iowan Old Style', Georgia, serif;
   font-size: 1.0625rem;
-  font-weight: 700;
-  line-height: 1.25;
-  letter-spacing: -0.01em;
-  color: #0f1111;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: -0.005em;
+  color: var(--ink);
 }
 
 /* The 2x2 tile grid every card is built from. */
@@ -1054,8 +1071,8 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
   display: block;
   aspect-ratio: 1 / 1;
   overflow: hidden;
-  border-radius: 10px;
-  background: #f6f1e9;
+  border-radius: 3px;
+  background: var(--stone);
 }
 .shop-tile-art img { width: 100%; height: 100%; object-fit: cover; transition: transform 600ms var(--ease-out-expo); }
 .shop-tile:hover .shop-tile-art img { transform: scale(1.04); }
@@ -1063,7 +1080,7 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
   margin-top: 0.4rem;
   font-size: 0.78rem;
   line-height: 1.3;
-  color: #0f1111;
+  color: var(--ink-muted);
   overflow: hidden;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -1122,8 +1139,8 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
   display: flex;
   flex-direction: column;
   background: #fff;
-  color: #0f1111;
-  border-radius: 10px;
+  color: var(--ink);
+  border-radius: 3px;
   padding: 0.65rem;
   height: 100%;
 }
@@ -1164,51 +1181,54 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 /* Alaya storefront — reference-inspired commerce layout, scoped away from admin.
    Catalogue content, images and destinations still come from the existing data layer. */
 .storefront {
-  --cream: #f1eeeb;
-  --card-line: #e7e0df;
-  --forest: #355e5a;
-  --brand: #d2b1a0;
-  background: #f1eeeb;
+  --cream: #f6f2ec;
+  --card-line: #e5dfd6;
+  --forest: #1b2a26;
+  --brand: #1f2b33;
+  --ivory-paper: #fbf9f6;
+  --stone: #eae4da;
+  --stone-deep: #d8d0c4;
+  background: #f6f2ec;
 }
 .store-disclosure {
-  background: #211a2a;
+  background: #16202a;
   color: #f4e9e4;
   padding: 6px 16px;
   text-align: center;
   font-size: 11px;
   line-height: 1.5;
 }
-.store-disclosure a { color: #e8c9b7; text-decoration: underline; text-underline-offset: 2px; }
-.storefront .chrome-bar { background: #30243b; }
-.storefront .chrome-nav { background: #51435a; }
+.store-disclosure a { color: #d8c3a5; text-decoration: underline; text-underline-offset: 2px; }
+.storefront .chrome-bar { background: var(--ink); }
+.storefront .chrome-nav { background: var(--forest); }
 .storefront .chrome-link:hover { background: rgba(255,255,255,.09); }
-.storefront .shop-canvas { background: #f1eeeb; padding-bottom: 1px; }
-.storefront .shop-card { border-radius: 8px; border-color: #e7e0df; }
-.storefront .storefront-rail { background: #fff; color: #26202a; margin: 0 var(--gutter); border: 1px solid #e7e0df; border-radius: 8px; }
+.storefront .shop-canvas { background: var(--cream); padding-bottom: 1px; }
+.storefront .shop-card { border-radius: 4px; border-color: var(--card-line); }
+.storefront .storefront-rail { background: var(--ivory-paper); color: var(--ink); margin: 0 var(--gutter); border: 1px solid var(--card-line); border-radius: 4px; }
 .storefront .storefront-rail .container-page { padding: 20px; }
-.storefront .storefront-rail .shop-band-head { color: #26202a; }
+.storefront .storefront-rail .shop-band-head { color: var(--ink); }
 .storefront .storefront-rail .text-white\/70,
-.storefront .storefront-rail .text-white\/85 { color: #625963; }
-.storefront .rail-card { border: 1px solid #eee9e8; border-radius: 6px; }
-.storefront .section-eyebrow { color: #805d6f; }
-.storefront .btn-primary { background: #355e5a; border-color: #355e5a; }
+.storefront .storefront-rail .text-white\/85 { color: var(--ink-muted); }
+.storefront .rail-card { border: 1px solid var(--card-line); border-radius: 3px; }
+.storefront .section-eyebrow { color: var(--gold); }
+.storefront .btn-primary { background: var(--ink); border-color: var(--ink); }
 @media (max-width: 639px) {
   .storefront .storefront-rail { margin-inline: var(--gutter); }
   .storefront .storefront-rail .container-page { padding: 15px; }
 }
-.storefront #main { background: #fff; }
-.storefront footer { background: #30243b; }
+.storefront #main { background: var(--ivory-paper); }
+.storefront footer { background: var(--forest-deep); }
 .storefront .product-detail h1 { font-family: var(--font-sans), sans-serif; font-weight: 700; letter-spacing: -0.025em; }
-.storefront .product-detail #buy { border-color: #d9cece; box-shadow: 0 4px 20px rgba(48,36,59,.06); }
-.storefront .catalogue-page > header { border-color: #e7e0df; }
+.storefront .product-detail #buy { border-color: #d8d0c4; box-shadow: 0 4px 20px rgba(22,32,42,.06); }
+.storefront .catalogue-page > header { border-color: #e5dfd6; }
 .storefront .shop-card a:focus-visible, .storefront .chrome-link:focus-visible,
 .storefront .store-disclosure a:focus-visible { outline: 3px solid #b57452; outline-offset: 3px; }
 /* Keep the accent treatment consistent on catalogue, category and product pages. */
-.storefront .bg-brand { background-color: #d2b1a0; }
-.storefront .bg-forest { background-color: #355e5a; }
-.storefront .bg-forest-deep { background-color: #294943; }
-.storefront .text-forest { color: #355e5a; }
-.storefront .border-forest { border-color: #355e5a; }
+.storefront .bg-brand { background-color: #1f2b33; }
+.storefront .bg-forest { background-color: #1b2a26; }
+.storefront .bg-forest-deep { background-color: #131f1c; }
+.storefront .text-forest { color: #1b2a26; }
+.storefront .border-forest { border-color: #1b2a26; }
 
 /* Reference-style gallery: thumb preview on hover/focus, touch-friendly row on small screens. */
 .storefront .product-gallery { display: flex; flex-direction: column; gap: 12px; }
@@ -1235,20 +1255,20 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
   .storefront .product-buy-panel { grid-column: 2; }
 }
 /* Department hero keeps the owner's own banner images and destinations. */
-.storefront .department-carousel { position: relative; overflow: hidden; border-radius: 8px; background: #30243b; }
+.storefront .department-carousel { position: relative; overflow: hidden; border-radius: 8px; background: #16202a; }
 .storefront .department-carousel-slide[hidden] { display: none; }
 .storefront .department-hero-link { height: clamp(280px, 34vw, 490px); }
-.storefront .department-carousel-arrow { position: absolute; z-index: 3; top: 42%; width: 38px; height: 72px; background: rgba(48,36,59,.58); color: white; font-size: 34px; line-height: 1; border-radius: 4px; }
-.storefront .department-carousel-arrow:hover { background: #30243b; }
+.storefront .department-carousel-arrow { position: absolute; z-index: 3; top: 42%; width: 38px; height: 72px; background: rgba(22,32,42,.58); color: white; font-size: 34px; line-height: 1; border-radius: 4px; }
+.storefront .department-carousel-arrow:hover { background: #16202a; }
 .storefront .department-carousel-arrow.previous { left: 8px; }
 .storefront .department-carousel-arrow.next { right: 8px; }
 .storefront .department-carousel-dots { position: absolute; z-index: 3; right: 12px; bottom: 8px; max-width: calc(100% - 24px); display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px; }
 .storefront .department-carousel-dots button { display: grid; place-items: center; width: 16px; height: 24px; background: transparent; }
-.storefront .department-carousel-dots button::after { content: ''; height: 10px; width: 10px; border-radius: 100%; background: rgba(255,255,255,.55); box-shadow: 0 0 0 1px rgba(48,36,59,.45); }
+.storefront .department-carousel-dots button::after { content: ''; height: 10px; width: 10px; border-radius: 100%; background: rgba(255,255,255,.55); box-shadow: 0 0 0 1px rgba(22,32,42,.45); }
 .storefront .department-carousel-dots button[aria-pressed='true']::after { background: #fff; }
 .storefront .department-carousel button:focus-visible { outline: 3px solid #f2d4c4; outline-offset: 3px; }
 .storefront .discovery-links { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1px; margin-top: 14px; }
-.storefront .discovery-links a { display: flex; flex-direction: column; gap: 3px; background: #fff; padding: 16px; color: #30243b; }
+.storefront .discovery-links a { display: flex; flex-direction: column; gap: 3px; background: #fff; padding: 16px; color: #16202a; }
 .storefront .discovery-links a:hover strong { color: #6f405c; text-decoration: underline; }
 .storefront .discovery-links strong { font-size: 13px; }
 .storefront .discovery-links span { color: #706872; font-size: 11px; }
@@ -1263,7 +1283,7 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
   .storefront .department-carousel-dots { position: static; max-width: none; justify-content: flex-start; flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-inline: contain; background: #f7f4f3; gap: 0; scrollbar-width: thin; }
   .storefront .department-carousel-dots button { flex: 0 0 24px; width: 24px; height: 40px; }
   .storefront .department-carousel-dots button::after { background: #b4aab5; box-shadow: none; }
-  .storefront .department-carousel-dots button[aria-pressed='true']::after { background: #51435a; }
+  .storefront .department-carousel-dots button[aria-pressed='true']::after { background: #131f1c; }
   .storefront .home-shopping-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .storefront .home-shopping-tools a { min-width: 0; padding: 12px; }
   .storefront .product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -1283,4 +1303,34 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 @media (max-width: 1023px) {
   .storefront .product-detail { padding-bottom: calc(6rem + env(safe-area-inset-bottom)); }
   .storefront .product-detail #buy { scroll-margin-top: 170px; }
+}
+
+/* ============================================
+   EDITORIAL RHYTHM — 2026-12-09
+   Typographic refinement only: same classes, same markup, same data. Larger
+   display sizes, more air above a section, a quieter eyebrow in brass.
+   ============================================ */
+.section-eyebrow {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.section-title {
+  font-family: var(--font-display), 'Fraunces', 'Iowan Old Style', Georgia, serif;
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  line-height: 1.12;
+  color: var(--ink);
+}
+.section-subtitle { color: var(--ink-muted); line-height: 1.65; }
+@media (min-width: 768px) {
+  .section-title { font-size: clamp(1.6rem, 2.6vw, 2.4rem); }
+  .section-subtitle { font-size: 0.95rem; }
+}
+/* The card grid breathes like a magazine page, not a marketplace. */
+.storefront .product-grid { row-gap: 2.25rem; }
+@media (min-width: 1024px) {
+  .storefront .product-grid { column-gap: 1.5rem; }
 }
