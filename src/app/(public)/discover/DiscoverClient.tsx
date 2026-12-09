@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ProductCard from '@/components/public/ProductCard';
 
 /**
@@ -38,7 +38,6 @@ type Mode = 'image' | 'text';
 export default function DiscoverClient() {
   const [mode, setMode] = useState<Mode>('image');
   const [file, setFile] = useState<File | null>(null);
-  const [preview, setPreview] = useState<string>('');
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<DiscoverResponse | null>(null);
@@ -46,16 +45,21 @@ export default function DiscoverClient() {
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
-  // Object URLs must be released or the blob is pinned for the tab's lifetime.
+  // The preview URL is DERIVED during render, not stored in state.
+  //
+  // The first version kept it in `useState` and set it from this effect, which
+  // the react-hooks lint rule correctly rejects: `setState` synchronously inside
+  // an effect queues a second render on every file change. Deriving it removes
+  // the extra render entirely — and the effect is left owning only cleanup,
+  // which is the part that cannot be derived.
+  const preview = useMemo(() => (file ? URL.createObjectURL(file) : ''), [file]);
+
   useEffect(() => {
-    if (!file) {
-      setPreview('');
-      return;
-    }
-    const url = URL.createObjectURL(file);
-    setPreview(url);
-    return () => URL.revokeObjectURL(url);
-  }, [file]);
+    if (!preview) return;
+    // Revoking is the whole point: an un-released object URL pins the blob for
+    // the lifetime of the tab.
+    return () => URL.revokeObjectURL(preview);
+  }, [preview]);
 
   const accept = useCallback((f: File | null | undefined) => {
     setError('');

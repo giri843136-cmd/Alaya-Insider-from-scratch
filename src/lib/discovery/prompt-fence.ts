@@ -88,7 +88,6 @@ export function defang(text: string): FenceResult {
   }
 
   // Collapse control characters (except newline and tab) and runs of whitespace.
-  // eslint-disable-next-line no-control-regex
   const cleaned = out.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, ' ');
 
   let truncated = false;
