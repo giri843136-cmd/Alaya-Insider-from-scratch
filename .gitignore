@@ -83,3 +83,6 @@ previews/
 # Generated import artefacts (feed conversions): keep out of git, they are
 # rebuilt by `npm run import:admitad` and can be megabytes.
 /imports/
+
+# Python bytecode from preservation tooling
+__pycache__/

@@ -43,4 +43,7 @@ class PreservationTests(unittest.TestCase):
     def test_missing_source_is_not_created(self):
         with self.assertRaises(FileNotFoundError): p.manifest(Path(self.tmp.name) / 'absent.db')
 
+    def test_backup_destination_cannot_be_in_checkout(self):
+        with self.assertRaises(ValueError): p.backup(self.source, p.REPOSITORY / '.tmp' / 'backup.db')
+
 if __name__ == '__main__': unittest.main()

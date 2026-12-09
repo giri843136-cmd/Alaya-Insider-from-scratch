@@ -13,6 +13,14 @@ import sys
 from pathlib import Path
 
 TABLES = ('products', 'categories', 'brands', 'product_images', 'affiliate_links')
+REPOSITORY = Path(__file__).resolve().parents[1]
+
+
+def external_destination(destination):
+    target = Path(destination).resolve()
+    if target == REPOSITORY or REPOSITORY in target.parents:
+        raise ValueError('Destination must be outside the application working directory')
+    return target
 
 
 def digest(value):
@@ -26,7 +34,7 @@ def connect_readonly(path):
 
 
 def backup(source, target):
-    target = Path(target).resolve()
+    target = external_destination(target)
     if target.exists():
         raise ValueError('Backup destination already exists; refusing to overwrite')
     if not target.parent.is_dir():
@@ -109,7 +117,8 @@ def main():
     elif args.action == 'snapshot':
         data = manifest(args.database)
         # Never overwrite a baseline. Manifests contain IDs and should be kept private.
-        fd = os.open(args.destination, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        destination = external_destination(args.destination)
+        fd = os.open(destination, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
         with os.fdopen(fd, 'w', encoding='utf-8') as output:
             json.dump(data, output, indent=2, ensure_ascii=False)
             output.write('\n')
