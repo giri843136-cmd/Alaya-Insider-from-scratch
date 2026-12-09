@@ -104,8 +104,12 @@ describe('image index: the cache key names the model that wrote it', () => {
     const src = read('src/lib/discovery/provider.ts');
     expect(src).toContain('local-colour-grid-99');
     // A vision descriptor must not be cached under the text descriptor's name.
+    // The name now lives in one constant (LOCAL_IMAGE_MODEL) so the admin panel
+    // and the embedder cannot drift apart; assert both the constant's value and
+    // that the image path is the thing using it.
+    expect(src).toMatch(/const LOCAL_IMAGE_MODEL = 'local-colour-grid-99'/);
     const imageFn = src.slice(src.indexOf('export async function embedImage'));
-    expect(imageFn).toContain('local-colour-grid-99');
+    expect(imageFn).toContain('LOCAL_IMAGE_MODEL');
     expect(imageFn).not.toContain('local-hash-');
   });
 });

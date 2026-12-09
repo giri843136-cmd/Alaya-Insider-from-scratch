@@ -356,7 +356,14 @@ export async function backfillImageIndex(
     ok: boolean; vector: number[]; provider: string; model: string;
   }>,
   opts: { limit?: number } = {},
-): Promise<{ embedded: number; skipped: number; missingImage: number; failed: number; remaining: number }> {
+): Promise<{
+  embedded: number; skipped: number; missingImage: number; failed: number; remaining: number;
+  /** Models that the embedder actually reported, in first-seen order. */
+  usedModels: string[];
+  /** True when the configured model was NOT the one that produced the vectors. */
+  degraded: boolean;
+  fallbackModel: string | null;
+}> {
   const rows = getDb()
     .prepare(
       `SELECT id, slug, primary_image FROM products
@@ -367,6 +374,7 @@ export async function backfillImageIndex(
 
   let embedded = 0, skipped = 0, missingImage = 0, failed = 0, remaining = 0;
   const limit = opts.limit ?? Number.MAX_SAFE_INTEGER;
+  const usedModels: string[] = [];
 
   for (const row of rows) {
     // Cheap pre-check against whatever the last embedder reported; the
@@ -389,14 +397,31 @@ export async function backfillImageIndex(
     // `r.provider`/`r.model`; writing it under any other name creates a row
     // that exists and is never found. (This exact bug made image search return
     // zero products while the admin panel reported 21 indexed.)
+    if (!usedModels.includes(r.model)) usedModels.push(r.model);
     if (cacheGet('image', row.slug, r.provider, r.model)) {
       skipped++;
       continue;
     }
+    // KEYED ON THE PRODUCER. When Gemini is failing, `r.model` is the local
+    // colour grid, while the index is read back under the CONFIGURED model.
+    // Storing such a row under the configured name creates a vector that
+    // exists and can never be found again — the exact silent-empty-index
+    // failure this function must not repeat. Rows written under a fallback
+    // model are therefore reported as degraded so the operator sees that the
+    // image index is not yet usable by an AI query.
     cachePut('image', row.slug, r.provider, r.model, r.vector, row.primary_image);
     embedded++;
   }
 
+  // Compare each produced model against what the caller asked for. A stored
+  // vector under any other model is unreachable by a query keyed on the
+  // configured one, so it counts as degraded rather than done.
+  const fallbacks = usedModels.filter((m) => m !== _model);
   invalidateImageIndex();
-  return { embedded, skipped, missingImage, failed, remaining };
+  return {
+    embedded, skipped, missingImage, failed, remaining,
+    usedModels,
+    degraded: fallbacks.length > 0,
+    fallbackModel: fallbacks[0] ?? null,
+  };
 }

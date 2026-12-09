@@ -52,6 +52,9 @@ type Status = {
     missing?: number;
     imagesIndexed?: number;
     imagesMissing?: number;
+    imageIndexProvider?: string;
+    imageIndexModel?: string;
+    imageIndexMatchesEngine?: boolean;
     truncated?: boolean;
     cacheRows?: number;
   };
@@ -148,6 +151,11 @@ export default function AdminDiscovery() {
   const published = cov.published ?? 0;
   const textIndexed = cov.indexed ?? 0;
   const imageIndexed = cov.imagesIndexed ?? 0;
+  // The image index is keyed by the IMAGE embedder's model, which differs from
+  // the text one. When these disagree the photo search is comparing against an
+  // index built by a different model, which is worth saying out loud.
+  const imageModel = cov.imageIndexModel;
+  const modelsDiffer = cov.imageIndexMatchesEngine === false && imageIndexed > 0;
   const keyPresent = status?.key?.configured === true;
 
   const pct = (n: number) => (published > 0 ? Math.min(100, Math.round((n / published) * 100)) : 0);
@@ -236,6 +244,15 @@ export default function AdminDiscovery() {
           <p className="mt-4 text-xs text-gray-600">
             An incomplete index does not break the page — discovery simply has fewer products to
             match against. Backfill below until both bars read 100%.
+          </p>
+        )}
+
+        {modelsDiffer && (
+          <p className="mt-4 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded px-3 py-2">
+            The image index is stored under <span className="font-mono">{imageModel}</span>, which is
+            not the text model. That is expected when no AI key is configured: photo search compares
+            colour and layout, not meaning. Once the AI key works, run the image backfill again so
+            photos are compared in the AI embedding space.
           </p>
         )}
       </section>

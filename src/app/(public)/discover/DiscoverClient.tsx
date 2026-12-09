@@ -44,6 +44,19 @@ export default function DiscoverClient() {
   const [error, setError] = useState('');
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  // "Upload a photo" both selects the photo tab AND opens the chooser. When it
+  // is clicked from the text tab the file input has not mounted yet, so the
+  // click is deferred to the commit that renders the photo panel. A ref, not
+  // state: opening a picker is a side effect, not a render input.
+  const pickAfterMount = useRef(false);
+
+  useEffect(() => {
+    if (mode !== 'image' || !pickAfterMount.current) return;
+    pickAfterMount.current = false;
+    // Runs in a mount-effect after the panel committed, so the input exists.
+    // Calling .click() still counts as the user's gesture.
+    inputRef.current?.click();
+  }, [mode]);
 
   // The preview URL is DERIVED during render, not stored in state.
   //
@@ -139,7 +152,15 @@ export default function DiscoverClient() {
               type="button"
               role="tab"
               aria-selected={mode === m}
-              onClick={() => setMode(m)}
+              onClick={() => {
+                if (m === 'image') {
+                  // The photo tab's label is an action ("Upload a photo"), so it
+                  // must behave like one: switch tabs and open the picker.
+                  pickAfterMount.current = mode !== 'image';
+                  inputRef.current?.click();
+                }
+                setMode(m);
+              }}
               className={`rounded-full border px-4 py-2 text-[13px] tracking-wide transition ${
                 mode === m
                   ? 'border-[#1f2b33] bg-[#1f2b33] text-[#f6f2ec]'

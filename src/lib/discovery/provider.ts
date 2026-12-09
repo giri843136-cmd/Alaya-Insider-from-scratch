@@ -86,6 +86,8 @@ const GEMINI_ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models
  * above it. 256 is the knee: the smallest width that stops collisions paying.
  */
 const LOCAL_DIM = 256;
+/** The local image descriptor's model name. Never the text model's. */
+const LOCAL_IMAGE_MODEL = 'local-colour-grid-99';
 
 const STOPWORDS = new Set([
   'the', 'and', 'for', 'with', 'from', 'this', 'that', 'you', 'your', 'our',
@@ -281,6 +283,25 @@ export function geminiApiKey(): { key: string | null; source: 'db' | 'env' | 'no
   return { key: env || null, source: env ? 'env' : 'none' };
 }
 
+/**
+ * The IMAGE embedder's identity — which is NOT providerConfig()'s.
+ *
+ * Text and image share a provider name but not a model: without a key the text
+ * path uses `local-hash-256` while the image path uses `local-colour-grid-99`,
+ * and with a key they can be pinned to different Gemini models
+ * (GEMINI_IMAGE_EMBEDDING_MODEL). Reading or writing the image index with the
+ * text model therefore looks up a name no image vector was ever stored under,
+ * and the index silently reads as empty. Everything touching image vectors must
+ * go through this function.
+ */
+export function imageProviderConfig(): ProviderConfig {
+  const { key, source } = geminiApiKey();
+  if (key) {
+    return { name: 'gemini', model: GEMINI_IMAGE_MODEL, source, configured: true };
+  }
+  return { name: 'local', model: LOCAL_IMAGE_MODEL, source: 'none', configured: false };
+}
+
 export function providerConfig(): ProviderConfig {
   const { key, source } = geminiApiKey();
   if (key) {
@@ -384,7 +405,7 @@ export async function embedImage(
     } catch (e) {
       return {
         ok: true, vector: await localImageVector(bytes), dim: 99, provider: 'local',
-        model: 'local-colour-grid-99', remote: false,
+        model: LOCAL_IMAGE_MODEL, remote: false,
         note: 'Gemini unavailable — matched on colour and layout, not meaning',
         latencyMs: Date.now() - started, error: String((e as Error).message || e),
       };
@@ -392,7 +413,7 @@ export async function embedImage(
   }
   return {
     ok: true, vector: await localImageVector(bytes), dim: 99, provider: 'local',
-    model: 'local-colour-grid-99', remote: false,
+    model: LOCAL_IMAGE_MODEL, remote: false,
     note: 'No AI key configured — matched on colour and layout, not meaning',
     latencyMs: Date.now() - started,
   };
