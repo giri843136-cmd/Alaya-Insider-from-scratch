@@ -14,3 +14,11 @@
 - Added offline tooling: asset export/verify (`scripts/export-assets.py`), record baseline with asset reconciliation (`scripts/catalogue-baseline.py`), historical baseline comparison (`scripts/compare-historical-baseline.py`), public observation capture (`scripts/public-observation.py`); backup destinations inside the checkout are now refused. 17 fixture tests pass.
 - Wrote `docs/PRODUCTION-PRESERVATION-FOUNDATION-2026-12-09.md`: verified-vs-reported table, exact missing host metadata, backup/export/restore procedures, honest deliverable status, staging plan and next-phase design-integration mapping.
 - No production record, asset, bucket object, schema, deployment or configuration changed. Preservation is **not** verified; the gate stays closed until an authorized snapshot is restored and compared.
+
+## 2026-12-09 — restore verification attempt and historical investigation
+
+- Checked every authorized route to the backup bytes: Drive backup folder empty, Dropbox empty, Supabase metadata only (no object download), sandbox egress to the site blocked. Restore, gunzip and PRAGMA checks were therefore **not** performed; preservation remains unverified.
+- Added `scripts/verify-backup-restore.py` (manifest → part hashes → concatenate+gunzip → isolated restore → integrity/foreign-key → manifest counts → 21 historical slugs → Kenhao detail → media → public divergence) and `scripts/compare-catalogue-export.py`; 13 new fixture tests, 28 total. Fixed a real defect found by those tests: the archive is one gzip stream split into byte ranges, so per-part gunzip misreported a good backup as corrupt.
+- Investigated the 21 historical products without relying on search: 20 were permanently purged by the documented authorized cleanup at 2026-11-27T18:42Z with tombstones; Kenhao's absence remains unexplained at row level, though its four original JPEGs are intact in the build.
+- Found a second historical record, the 2026-12-01 admin-panel export (52 products), and established it was effectively replaced: 0 of 52 slugs survive, one product survives under a changed slug, 45 of 47 brands publish nothing, and there are no redirects.
+- No production record, asset, bucket object, schema or deployment changed.
