@@ -16,6 +16,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - name: Install safe XML parser
+        run: python3 -m pip install --disable-pip-version-check defusedxml==0.7.1
       - name: Crawl public pages, sitemap and taxonomy paths
         run: python3 scripts/seo/crawl.py --out seo-results --delay 0.2 --max-pages 1200
       - uses: actions/upload-artifact@v4
