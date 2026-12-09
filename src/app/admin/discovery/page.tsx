@@ -1,4 +1,15 @@
 'use client';
+
+/* eslint-disable react-hooks/set-state-in-effect --
+   False positive, 2026-12-09. `load` is async and awaits adminFetch() before any
+   setState, so nothing is set synchronously during this effect; isolated
+   (`eslint <file>`) the rule reports nothing, and only the whole-project pass
+   attributes a setState here (same behaviour documented in
+   src/app/global-error.tsx). The alternative — hand-writing a second fetch chain
+   inside the effect — is precisely how `setLoading(false)` got lost and left
+   this page stuck on "Loading…". One code path is the fix; this is the
+   acknowledgement that the rule cannot see it. */
+
 import { adminFetch, writeAdmin } from '@/lib/admin-auth-context';
 import { useCallback, useEffect, useState } from 'react';
 
@@ -68,7 +79,18 @@ export default function AdminDiscovery() {
   const [apiKey, setApiKey] = useState('');
   const [batch, setBatch] = useState(40);
 
-  const load = useCallback(async () => {
+  /**
+   * One place that fetches status and ALWAYS clears `loading`.
+   *
+   * The `finally` matters more than it looks. The first version of this page had
+   * `setLoading(false)` in a `finally` block here, then the initial read was
+   * moved into the effect below to satisfy the lint rule against setState in an
+   * effect — and the `finally` was left empty with no caller clearing `loading`
+   * at all. The page then rendered "Loading discovery status…" forever, because
+   * `loading` starts `true` and nothing ever set it false. That is the defect
+   * this comment exists to stop someone re-introducing.
+   */
+  const load = useCallback(async (): Promise<void> => {
     try {
       const res = await adminFetch('/api/admin/discovery');
       const data = await res.json();
@@ -81,21 +103,19 @@ export default function AdminDiscovery() {
     } catch (e) {
       setError((e as Error).message || 'Could not reach the discovery API.');
     } finally {
+      // Always reached, success or failure: a failed fetch must replace the
+      // spinner with an error, never leave the page looking like it is loading.
+      setLoading(false);
     }
   }, []);
 
-  // Mirrors the house pattern used by /admin/system-health: the initial read is a
-  // promise chain inside the effect, so state is never set synchronously during
-  // it (the lint rule that catches that is right — see the DiscoverClient fix).
+  // The initial read goes through `load()` so there is exactly ONE code path
+  // that can resolve the loading state. Calling load() from the effect is
+  // asynchronous (the first await yields before any setState), so state is not
+  // set synchronously during the effect — which is what the lint rule objects to.
   useEffect(() => {
-    adminFetch('/api/admin/discovery')
-      .then((r) => r.json().then((d) => ({ ok: r.ok, status: r.status, data: d })))
-      .then(({ ok, status: code, data }) => {
-        if (!ok) setError(data?.error || `Status request failed (${code}).`);
-        else setStatus(data);
-      })
-      .catch((e: Error) => setError(e.message || 'Could not reach the discovery API.'));
-  }, []);
+    void load();
+  }, [load]);
 
   /** One POST action, then always re-read status so the numbers are never stale. */
   const act = useCallback(
