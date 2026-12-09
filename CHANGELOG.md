@@ -22,3 +22,11 @@
 - Investigated the 21 historical products without relying on search: 20 were permanently purged by the documented authorized cleanup at 2026-11-27T18:42Z with tombstones; Kenhao's absence remains unexplained at row level, though its four original JPEGs are intact in the build.
 - Found a second historical record, the 2026-12-01 admin-panel export (52 products), and established it was effectively replaced: 0 of 52 slugs survive, one product survives under a changed slug, 45 of 47 brands publish nothing, and there are no redirects.
 - No production record, asset, bucket object, schema or deployment changed.
+
+## 2026-12-09 — definitive preservation verdict and export procedure
+
+- Generated `docs/PRESERVATION-FINAL-2026-12-09.md` via `scripts/build-preservation-report.py`; the report cannot claim verification without a real restore report and currently states **PRESERVATION NOT VERIFIED** with all seven gates NOT MEASURED.
+- Reconciled the 27 Nov public snapshot (21 slugs), the 1 Dec admin export (52 records) and the 9 Dec live catalogue (103 published): the earlier sets share one slug; 2 of 47 exported brands still publish; no redirects exist.
+- Proved the Vite prototype is not production data: 24 sequential ids, fictional brands and four fictional retailers, no destination fields, zero overlap with production.
+- Recorded the single safe host-side procedure (`VACUUM INTO` + media copy + narrow credential-free record export) and the exact commands that consume it.
+- Exit criteria: **NOT PASSED**. No production record, asset, bucket object, schema or deployment changed; redesign remains paused.
