@@ -72,7 +72,7 @@ def request(url):
         body=response.read(5_000_001)
         return response.status, dict(response.headers.items()), body, len(body)>5_000_000
 
-def safe_redirect(url):
+def safe_redirect(url, robots):
     chain=[]; current=url
     for _ in range(6):
         status, headers, body, too_large=request(current)
@@ -81,6 +81,9 @@ def safe_redirect(url):
         if status not in (301,302,303,307,308) or not loc:return current,status,headers,body,too_large,chain
         nxt=public_url(loc,current)
         if not nxt or any(h['url']==nxt for h in chain):return current,status,headers,body,too_large,chain
+        if not robots.can_fetch(AGENT,nxt):
+            chain[-1]['blocked_by_robots'] = nxt
+            return current,status,headers,body,too_large,chain
         current=nxt
     return current,status,headers,body,too_large,chain
 
@@ -128,7 +131,7 @@ def main():
         if not rp.can_fetch(AGENT,url):blocked.append(url);continue
         record={'url':url,'in_sitemap':url in sitemap_urls}
         try:
-            final,status,headers,body,too_large,chain=safe_redirect(url)
+            final,status,headers,body,too_large,chain=safe_redirect(url,rp)
             record.update(status=status,final_url=final,redirect_chain=json.dumps(chain,ensure_ascii=False),content_type=headers.get('Content-Type',''),x_robots=headers.get('X-Robots-Tag',''),bytes=len(body),truncated=too_large)
             if status==200 and 'text/html' in record['content_type'].lower():
                 doc=Parser();doc.feed(body.decode('utf-8',errors='replace')); words=clean(' '.join(doc.text))
