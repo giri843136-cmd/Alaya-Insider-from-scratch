@@ -84,6 +84,12 @@ describe('paragraph splitting changes no words', () => {
     expect(flatten(productDetailParagraphs(text).join(' '))).toBe(flatten(text));
   });
 
+  it('renders legacy HTML as safe readable text without literal tags', () => {
+    const paragraphs = productDetailParagraphs('<p>One &amp; two.</p><script>alert(1)</script><p>Three.</p>');
+    expect(paragraphs).toEqual(['One & two.', 'Three.']);
+    expect(paragraphs.join(' ')).not.toContain('alert');
+  });
+
   it('never invents a paragraph out of nothing', () => {
     expect(productDetailParagraphs('')).toEqual([]);
     expect(productDetailParagraphs(null)).toEqual([]);

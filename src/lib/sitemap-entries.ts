@@ -17,6 +17,7 @@
  * moved here and the route handlers do the splitting.
  */
 import type { SitemapEntry } from './sitemap-xml';
+import { countLiveComparisonProducts } from './comparison-liveness';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { getPromotableCategorySlugs, hasLiveProduct, getLiveCategoryIndex } from '@/lib/category-promotion';
@@ -211,9 +212,7 @@ function buildUncached(db: ReturnType<typeof getDb>): SitemapEntry[] {
   const comparisons = db.prepare("SELECT slug, product_ids, updated_at FROM comparisons WHERE status = 'published'").all() as any[];
   const liveCount = db.prepare("SELECT COUNT(*) AS cnt FROM products WHERE id = ? AND status = 'published' AND deleted_at IS NULL");
   comparisons.forEach(cmp => {
-    let ids: string[] = [];
-    try { ids = JSON.parse(cmp.product_ids || '[]'); } catch { ids = []; }
-    const live = ids.reduce((n, id) => n + ((liveCount.get(id) as any)?.cnt ?? 0), 0);
+    const live = countLiveComparisonProducts(cmp.product_ids, id => ((liveCount.get(id) as any)?.cnt ?? 0) > 0);
     if (live >= 2) {
       entries.push({
         url: `${baseUrl}/compare/${cmp.slug}`,

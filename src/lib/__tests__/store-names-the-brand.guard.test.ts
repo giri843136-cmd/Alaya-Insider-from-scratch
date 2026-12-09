@@ -139,7 +139,8 @@ describe('the live panel on a ChicMe product', () => {
     expect(rendered).not.toContain('shown on Amazon');
     expect(rendered).not.toContain('Direct Amazon listing');
     expect(rendered).not.toContain('Price shown on Amazon');
-    expect(page).toMatch(/shown on \$\{storeName\}/);
+    expect(page).toContain('Check the retailer listing for product images, details and availability.');
+    expect(rendered).not.toContain('Direct from');
   });
 
   it('the product page hands the panel the brand and the Store name fields', () => {
