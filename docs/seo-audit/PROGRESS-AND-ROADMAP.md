@@ -1,10 +1,10 @@
 # ALAYA INSIDER — SEO audit and implementation, partial
 
-**Status: in progress, not a completed site audit.** This is a sampled live-site and source review, not a complete crawl. The changes below are local branch changes, not deployed. The accompanying workbook is a taxonomy worklist plus 26 sourced US/India marketplace-language samples, not a completed researched keyword map. No search volumes, ranking or performance improvements are asserted.
+**Status: in progress, not a completed site audit.** This includes a bounded public HTTP crawl and sampled source review, not a complete site or browser audit. The changes below are local branch changes, not deployed. The accompanying workbook is a taxonomy worklist plus 26 sourced US/India marketplace-language samples, not a completed researched keyword map. No search volumes, ranking or performance improvements are asserted.
 
 ## Evidence and coverage
 
-Live pages sampled via the page-fetching tool: homepage, robots.txt, sitemap.xml, /products, /category/fashion, /category/electronics, /category/fashion/women-s-wardrobe/dresses-one-pieces, /collections, /collections/quiet-luxury, /brand/klosia, the KLOSIA product, /journal, /journal/best-kitchen-essentials-2024, /journal/aesop-skincare-review, /about and /affiliate-disclosure. This is not a representative or exhaustive per-URL crawl. The page-fetching tool returns extracted content, not a full record of raw response headers or browser behaviour; apparent HTML/encoding defects require source/served-byte confirmation. Sitemap size, status codes, canonicals, headings, links, image errors, schema validity and redirect chains across the site have not been enumerated.
+Live pages sampled via the page-fetching tool: homepage, robots.txt, sitemap.xml, /products, /category/fashion, /category/electronics, /category/fashion/women-s-wardrobe/dresses-one-pieces, /collections, /collections/quiet-luxury, /brand/klosia, the KLOSIA product, /journal, /journal/best-kitchen-essentials-2024, /journal/aesop-skincare-review, /about and /affiliate-disclosure. This is not a representative or exhaustive per-URL crawl. The page-fetching tool returns extracted content, not a full record of raw response headers or browser behaviour; apparent HTML/encoding defects require source/served-byte confirmation. The later bounded crawl results below supersede the initial lack of per-URL HTTP data. Image loading, schema eligibility and browser behavior remain unverified.
 
 The live version endpoint reported 786 total products, 103 published products, 453 categories, three collections and zero collection-product associations; those are endpoint counts, not crawl counts. It reported deployed SHA `5f501aebe6b040cdbc3021af3879684861e58c5a`, external SQLite with recovery OK and a verified off-host DB snapshot. It reported a server timestamp of 2026-12-09 even though the session date is 2026-11-19: reconcile host clock before relying on snapshot freshness or dates. The verified backup was reported before the latest content write; it is not proof of a current full backup and does not include media. A fresh production backup was attempted using the protected production-db-guard workflow (run 48229312365), but failed at the environment-secrets-present check before host access. The particular missing names could not be retrieved because GitHub log download failed. No production database or media changes were made.
 
@@ -36,7 +36,7 @@ Local checks: TypeScript `npx tsc --noEmit` passed; targeted ESLint on changed f
 
 ## Additional local verification
 
-`npx jest --runInBand seo-comparison-liveness compare-user-choice product-details store-names-the-brand affiliate-analytics task18-click-durability unit-ah-x6-sitemap-depth unit-json-lists --silent`: 8 suites and 74 tests passed. TypeScript and targeted ESLint passed for changed source and tests. A read-only sitemap and public-page crawler is running in GitHub Actions; until its artifact is obtained and analyzed, full-crawl coverage and counts remain unknown.
+`npx jest --runInBand seo-comparison-liveness compare-user-choice product-details store-names-the-brand affiliate-analytics task18-click-durability unit-ah-x6-sitemap-depth unit-json-lists --silent`: 8 suites and 74 tests passed. TypeScript and targeted ESLint passed for changed source and tests. A read-only sitemap and public-page crawler completed; aggregate results are documented below. The workspace could not download GitHub artifact storage directly, so a GitHub Actions summary job analyzed the artifact in place. Detailed CSVs remain attached to the crawl run.
 
 ## Performance, accessibility, indexing and analytics
 
@@ -81,7 +81,7 @@ The first Semgrep run flagged the crawl script's use of Python's standard XML pa
 
 ### Current outstanding work / access gates
 
-- Full public URL crawl: GitHub Actions read-only crawl is running; output not yet available when this update was written. It must be reviewed for URL coverage, status codes, redirects, canonical, robots, metadata, internal links, images and replacement characters. This is a source-level/HTTP crawl, not full browser accessibility or mobile rendering.
+- Public URL crawl: see the bounded HTTP crawl results below. Further URL-by-URL triage, internal-link review, real image loading, schema eligibility and browser/mobile accessibility remain open.
 - Production backup gate: the backup workflow failed before attempting SSH because required environment secrets were not configured/present. Do not bypass this. Owner/maintainer must restore the proper secrets and verify database plus media backups/restore path.
 - Search Console: no property access or exports; indexing coverage, queries, impressions, clicks, country/device split and CrUX report remain unverified.
 - GA4: outbound event code is on the PR branch and unit-tested for consent handling; actual DebugView/Realtime receipt and conversion configuration are not verified.
@@ -91,4 +91,19 @@ The first Semgrep run flagged the crawl script's use of Python's standard XML pa
 
 ### Recommended release gate
 
-Do not merge PR #297 until: (1) current CI and Semgrep checks pass, (2) read-only crawl artifact is reviewed, (3) exact URL/canonical/indexability behaviour is tested against a production-like build, (4) the production database/media backup gate is green and a restore path is verified, and (5) the owner explicitly approves the production release. Then verify live meta robots, category copy, breadcrumbs, collection counts, schema, affiliate click behaviour and untouched catalogue totals.
+Do not merge PR #297 until: (1) current CI and Semgrep checks pass, (2) remaining crawl findings and URL-level artifact are reviewed, (3) exact URL/canonical/indexability behaviour is tested against a production-like build, (4) the production database/media backup gate is green and a restore path is verified, and (5) the owner explicitly approves the production release. Then verify live meta robots, category copy, breadcrumbs, collection counts, schema, affiliate click behaviour and untouched catalogue totals.
+
+## Bounded public crawl — completed; URL-level follow-up remains
+
+Read-only GitHub Actions [crawl 48229826779](https://github.com/giri843136-cmd/Alaya-Insider-from-scratch/actions/runs/48229826779), on crawler commit `f25456a`, completed in 511 seconds. [Summary job 48231128618](https://github.com/giri843136-cmd/Alaya-Insider-from-scratch/actions/runs/48231128618) read its artifact on a GitHub runner because the sandbox could not reach GitHub's artifact storage. The full `pages.csv`, `internal-links.csv`, `summary.json` and robots-blocked list remain in that crawl's time-limited artifact.
+
+- One sitemap read, 158 sitemap URLs, 599 initial sitemap/taxonomy seeds; 790 URLs attempted, queue exhausted below the 1,200 cap; 789 final HTTP 200 responses, one 404, no request errors or body truncations. The 404 was a suggested taxonomy seed (`/category/toys-games/soft-toys-collectible-play/collectible-figures-miniatures`), not proof it is an existing broken internal link.
+- All 158 sitemap URLs were attempted and finished at HTTP 200; none redirected or carried a detected noindex directive. Across all attempted URLs, 103 followed at least one redirect.
+- Among 789 final HTML 200 responses: zero missing titles, zero missing or multiple canonicals, zero missing or multiple H1s, zero JSON-LD parse errors, and zero image tags with a missing alt attribute. These are parser checks, not quality, accessibility, crawlability or rich-result eligibility validation. Empty/decorative alt values were not assessed as failures.
+- Five responses lacked a meta description: affiliate disclosure, Aesop journal review, privacy policy, terms and cookie policy; four of these were in the sitemap (all except cookie policy). Editorial evidence is still required before creating a description for the review.
+- 542 of the 789 HTML responses contained a noindex directive; 247 did not. Counts are per attempted URL, not unique final page; 208 shared a title with another response, and four of the non-noindex responses had a duplicate title. Redirected aliases may inflate counts, so inspect actual canonical targets before deciding this is a defect.
+- 41 HTML responses contained at least one Unicode replacement character in extracted text; none had one in the HTML title. Shared navigation and repeated cards can spread the same corrupt product across many pages. These are page-response counts, **not** 41 unique corrupt products. Investigate source bytes and exact product provenance before changing data.
+
+Scope excludes query URLs, admin, APIs, outbound and image downloads. Robots was checked for seeds and redirect hops; the crawler does not execute JavaScript, authenticate, test external links, access Search Console or validate image rights, speed, accessibility or schema semantics. Empty queue covers only this seed/link scope, not every possible site URL. The GitHub run's timestamp disagrees with the session date and should not establish content or backup freshness.
+
+Full CI on code SHA `9f3a2367279f660ab6180ce3d3b62fef056725ff` passed, as did its Semgrep check. Subsequent changes to the crawl summary tooling and this report require checks on the current PR head; do not infer that those newer checks passed. Production safety gates remain outstanding.

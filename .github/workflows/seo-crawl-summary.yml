@@ -1,8 +1,5 @@
 name: Summarize public SEO crawl
 on:
-  push:
-    branches: [arena/05a46346-alaya-insider-from-scratch]
-    paths: ['.github/workflows/seo-crawl-summary.yml', 'scripts/seo/analyze.py']
   workflow_dispatch:
     inputs:
       run_id:
@@ -23,7 +20,7 @@ jobs:
       - name: Validate run ID
         id: run
         env:
-          RUN_ID: ${{ inputs.run_id || '48229826779' }}
+          RUN_ID: ${{ inputs.run_id }}
         run: |
           [[ "$RUN_ID" =~ ^[0-9]+$ ]]
           echo "id=$RUN_ID" >> "$GITHUB_OUTPUT"
