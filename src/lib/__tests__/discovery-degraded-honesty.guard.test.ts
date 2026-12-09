@@ -141,3 +141,51 @@ describe('image index is keyed by the image embedder, not the text one', () => {
     ).toBe('');
   });
 });
+
+describe('image similarity floor belongs to the embedder', () => {
+  /**
+   * Observed in production 2026-12-09: image index at 103/103 (real Gemini
+   * vectors, 206 cache rows = 103 text + 103 image) and /discover still
+   * returned "nothing close enough" for every photo, because the floor was
+   * 0.9 — above Gemini's entire useful range.
+   *
+   * These two spaces are not comparable:
+   *   local colour grid - same product re-encoded ~0.999, different ~0.70-0.76
+   *   Gemini Embedding 2 - multimodal band ~0.15-0.55, ~0.5 is a strong match
+   */
+  it('does not apply the local colour-grid floor to Gemini vectors', () => {
+    const src = code(SEARCH);
+    const fn = /export function imageFloor\([\s\S]*?\n\}/.exec(src)?.[0] ?? '';
+    expect(fn.length > 0 ? '' : 'there is no per-provider image floor; one band is applied to both spaces').toBe('');
+    expect(/gemini/.test(fn) ? '' : 'imageFloor does not distinguish Gemini').toBe('');
+  });
+
+  it('the Gemini floor sits inside its real relevance band, not above it', () => {
+    const src = code(SEARCH);
+    const value = Number(/IMAGE_FLOOR_GEMINI\s*=\s*([0-9.]+)/.exec(src)?.[1]);
+    expect(Number.isFinite(value) ? '' : 'IMAGE_FLOOR_GEMINI is not a literal number').toBe('');
+    // Published guidance: ~0.5 very strong, < ~0.22 little/no match.
+    // A floor at or above 0.55 excludes even the strongest real match.
+    expect(value <= 0.55 ? '' : `Gemini floor ${value} is above its useful 0.15-0.55 band`).toBe('');
+    expect(value >= 0.22 ? '' : `Gemini floor ${value} would admit "little/no match" noise`).toBe('');
+  });
+
+  it('the local colour grid keeps its measured floor', () => {
+    const src = code(SEARCH);
+    const value = Number(/IMAGE_FLOOR_LOCAL\s*=\s*([0-9.]+)/.exec(src)?.[1]);
+    // Different products measured at 0.70-0.76 locally; anything below that
+    // would start returning unrelated catalogue items as matches.
+    expect(value >= 0.8 ? '' : `local floor ${value} is below the measured 0.70-0.76 noise band`).toBe('');
+  });
+
+  it('discoverByImage uses the per-provider floor rather than a hardcoded constant', () => {
+    const src = code(SEARCH);
+    const fn = /export async function discoverByImage[\s\S]*?\n\}/.exec(src)?.[0] ?? '';
+    expect(
+      /minSimilarity:\s*opts\.minSimilarity \?\? imageFloor\(result\.provider\)/.test(fn)
+        ? ''
+        : 'discoverByImage does not derive its floor from the embedder that produced the vector',
+    ).toBe('');
+    expect(/minSimilarity:\s*opts\.minSimilarity \?\? 0\.9/.test(fn) ? 'the hardcoded 0.9 floor is back' : '').toBe('');
+  });
+});
