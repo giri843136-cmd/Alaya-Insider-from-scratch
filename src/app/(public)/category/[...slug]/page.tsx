@@ -170,6 +170,7 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
   if (resolved.type === 'redirect') redirect(resolved.redirect);
 
   const { category, parent: parentCategory } = resolved;
+  const parentPath = `/category/${slug.slice(0, -1).join('/')}`;
 
   // Slot law (owner, 2026-11-23): the band renders BANNER art and nothing
   // else. It used to fall back to the row's tile image, which put a 4:3 card
@@ -223,7 +224,7 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
   const breadcrumbItems = [
     { label: 'Home', href: '/' },
     { label: 'Categories', href: '/categories' },
-    ...(parentCategory ? [{ label: parentCategory.name, href: `/category/${parentCategory.slug}` }] : []),
+    ...(parentCategory ? [{ label: parentCategory.name, href: parentPath }] : []),
     { label: category.name },
   ];
 
@@ -251,7 +252,7 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
 
       <Breadcrumbs items={[
         { label: 'Categories', href: '/categories' },
-        ...(parentCategory ? [{ label: parentCategory.name, href: `/category/${parentCategory.slug}` }] : []),
+        ...(parentCategory ? [{ label: parentCategory.name, href: parentPath }] : []),
         { label: category.name },
       ]} />
 
@@ -368,7 +369,7 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
           <p className="mt-2 text-sm text-ink-muted">We&apos;re curating the best finds for this collection.</p>
           <div className="mt-6">
             {parentCategory ? (
-              <Link href={`/category/${parentCategory.slug}`} className="btn btn-primary">
+              <Link href={parentPath} className="btn btn-primary">
                 Explore the wider {parentCategory.name} edit
               </Link>
             ) : (
@@ -382,7 +383,7 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
             <h2 className="font-display text-2xl tracking-[-0.015em] text-accent">
               {subcategories.length > 0 ? 'All Products' : `${category.name} Products`}
             </h2>
-            <p className="hidden text-[12px] text-ink-muted sm:block">Prices and availability on Amazon</p>
+            <p className="hidden text-[12px] text-ink-muted sm:block">Check price and availability at the retailer</p>
           </div>
           <div className="grid grid-cols-1 gap-5 product-grid sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
             {enrichedProducts.map((p: any, prodIndex: number) => (

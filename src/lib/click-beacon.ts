@@ -26,6 +26,8 @@
  * a second direct fetch anywhere would silently bypass durability.
  */
 
+import { trackAffiliateOutboundClick } from './affiliate-analytics';
+
 export interface ClickBeaconPayload {
   product_id: string | null;
   destination_type: 'global' | 'india';
@@ -52,6 +54,7 @@ function buildQuery(payload: ClickBeaconPayload): string {
 }
 
 export function sendClickBeacon(payload: ClickBeaconPayload, deps: ClickBeaconDeps = {}): 'beacon' | 'ping' | 'none' {
+  trackAffiliateOutboundClick(payload);
   const body = JSON.stringify(payload);
   const nav = typeof navigator !== 'undefined' ? navigator : undefined;
 

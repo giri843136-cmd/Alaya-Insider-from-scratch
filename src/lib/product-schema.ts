@@ -1,18 +1,8 @@
 /**
- * schema.org Product JSON-LD builder.
- *
- * TASK 3 (Amazon compliance) still governs everything EXCEPT one owner ruling:
- *
- *   - 2026-11-26 (agent-readiness audit): "mark products up with Offer schema
- *     including price and currency". An `Offer` is therefore emitted — but only
- *     from the catalogue's own `current_price`, and only when that value is a
- *     positive number. Nothing is fetched, estimated or defaulted, and
- *     `availability` stays absent because this catalogue tracks no stock.
- *     A product with no price emits no `offers` at all, which is every product
- *     in the catalogue today.
- *   - Everything else is unchanged: no `aggregateRating`, no `Review`, no
- *     live-price fields, and images stay local. Rating/review inputs remain
- *     accepted-and-ignored on purpose.
+ * Product JSON-LD for an affiliate publisher. Stored prices are not an
+ * approved, current public price feed and are not displayed on these pages.
+ * Do not assert an Offer, availability or reviews until supported, matching
+ * information is visible to visitors and sourced reliably.
  */
 
 import { stripProductDescriptionClaims, hasArticleTestBasis, hasComparativeBasis, descriptionOpinionBasis } from '@/lib/seo';
@@ -129,28 +119,8 @@ export function buildProductSchema(p: SchemaProductInput): Record<string, any> {
   const site = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, '');
   if (p.slug && site) schema.url = `${site}/product/${p.slug}`;
 
-  // Offer — owner request 2026-11-26 ("mark products up with Offer schema
-  // including price and currency").
-  //
-  // The rule that has not moved: NOTHING IS INVENTED. An Offer is emitted only
-  // when the catalogue itself carries a positive price for this product; the
-  // number is the stored price, in the stored currency, for the product's own
-  // page. No price is fetched, derived, rounded up from a range, or defaulted,
-  // and `availability` is still absent because the catalogue does not track
-  // stock. A product with no price emits no offers at all — which is every
-  // product today.
-  const stored = Number(p.current_price);
-  const price = Number.isFinite(stored) && stored > 0 ? stored : null;
-  if (price !== null && p.slug) {
-    schema.offers = {
-      '@type': 'Offer',
-      url: `${site || SITE_URL}/product/${p.slug}`,
-      price: price.toFixed(2),
-      priceCurrency: String(p.currency || 'USD').toUpperCase(),
-    };
-  }
+  // No current, visible, verified offer or review is available here. Stored
+  // catalogue numbers can be stale and this page is not the seller's checkout.
 
-  // Still deliberately absent: aggregateRating (ratingValue/reviewCount) and
-  // Review — no verified review source exists.
   return schema;
 }

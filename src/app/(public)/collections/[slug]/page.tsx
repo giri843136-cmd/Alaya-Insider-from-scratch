@@ -19,7 +19,13 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     .prepare('SELECT * FROM collections WHERE slug = ? AND is_active = 1')
     .get(slug) as any;
   if (!collection) return { title: 'Collection Not Found' };
+  // Match the sitemap and visible collection grid: only live members count.
+  const liveProduct = getDb().prepare(`
+    SELECT 1 FROM collection_products cp JOIN products p ON p.id = cp.product_id
+    WHERE cp.collection_id = ? AND p.status = 'published' AND p.deleted_at IS NULL LIMIT 1
+  `).get(collection.id);
   return {
+    ...(!liveProduct ? { robots: { index: false, follow: true } } : {}),
     title: `${collection.name} — Alaya Insider`,
     description: collection.description || `Curated ${collection.name} picks on Alaya Insider.`,
     ...canonicalMeta(`/collections/${slug}`),
