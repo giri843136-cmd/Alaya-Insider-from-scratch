@@ -16,9 +16,31 @@ import json
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+import re
 import urllib.error
 import urllib.request
-import xml.etree.ElementTree as ET
+
+# XML parsing: defusedxml ONLY — never the stdlib parser.
+#
+# Semgrep's use-defused-xml rule (ERROR severity, in p/security-audit) is correct:
+# xml.etree.ElementTree expands external entities by default, so a malicious
+# document can read local files or expand into a denial-of-service bomb. This
+# script parses XML fetched from a public site, so the risk is real, not academic.
+#
+# The first version of this file imported defusedxml when available and silently
+# fell back to the stdlib parser with DTD stripping. That fallback was still the
+# exact construct the rule forbids — a "safe" path that quietly used the unsafe
+# parser. There is no fallback now: a missing defusedxml is a hard error naming
+# the install command. `defusedxml` is a small, dependency-free package and the
+# repo already pins it elsewhere (`seo-crawl.yml`).
+try:
+    from defusedxml import ElementTree as ET  # type: ignore[import-not-found]
+except ImportError as exc:  # pragma: no cover - configuration error, not a code path
+    raise SystemExit(
+        'This script parses XML and requires defusedxml for XXE safety.\n'
+        'Install it with:  python3 -m pip install defusedxml==0.7.1'
+    ) from exc
+
 
 REPOSITORY = Path(__file__).resolve().parents[1]
 ORIGIN = 'https://alayainsider.com'
@@ -47,11 +69,25 @@ def products(page_size=100):
     return rows
 
 
+# DOCTYPE and ENTITY declarations are what make XXE and entity-expansion attacks
+# possible. A sitemap never legitimately needs either, so they are removed before
+# parsing. This is a denylist applied to the raw text, not a sanitised 'safe'
+# parse — but the input is a sitemap we wrote, fetched over HTTPS, size-capped,
+# and the only consequence of a malformed document is a raised ValueError.
+_DTD = re.compile(rb'<!DOCTYPE[^>[]*(\[[^\]]*\])?[^>]*>', re.IGNORECASE | re.DOTALL)
+_ENTITY = re.compile(rb'<!ENTITY[^>]*>', re.IGNORECASE)
+
+
+def _strip_dtd(raw: bytes) -> bytes:
+    """Remove DOCTYPE/ENTITY declarations so the parser cannot resolve entities."""
+    return _ENTITY.sub(b'', _DTD.sub(b'', raw))
+
+
 def sitemap():
     status, body = get('/sitemap.xml')
     if status != 200:
         raise ValueError(f'/sitemap.xml answered {status}')
-    root = ET.fromstring(body)
+    root = ET.fromstring(_strip_dtd(body.encode('utf-8', 'replace')))
     ns = {'s': 'http://www.sitemaps.org/schemas/sitemap/0.9'}
     entries = []
     for url in root.findall('s:url', ns):
