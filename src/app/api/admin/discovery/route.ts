@@ -1,0 +1,175 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { ensureDbReady } from '@/lib/init';
+import getDb from '@/lib/db';
+import { getAuthUser } from '@/lib/auth';
+import { invalidateContent } from '@/lib/revalidate';
+import { encryptSecret } from '@/lib/creators-api';
+import { providerConfig, geminiApiKey, cacheCount, embedText, embedImage } from '@/lib/discovery/provider';
+import { backfillIndex, backfillImageIndex, getIndex, getImageIndex, invalidateIndex, invalidateImageIndex } from '@/lib/discovery/vector-index';
+
+/**
+ * ADMIN — discovery configuration and index management.
+ *
+ * GET  : status without secrets. The key is NEVER returned, only whether one
+ *        is present and where it came from, plus real coverage counts.
+ * POST : actions { action: 'save-key' | 'clear-key' | 'backfill' | 'test' }.
+ *
+ * The API key is encrypted at rest with the same AES-256-GCM helper the Amazon
+ * Creators credentials use (keyed by AUTH_SECRET), so the storage rule is
+ * identical to the one already accepted for the site's other paid integration.
+ */
+
+export async function GET() {
+  ensureDbReady();
+  const user = await getAuthUser();
+  if (!user || !(user.permissions.all || user.permissions.settings)) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  const cfg = providerConfig();
+  const { key, source } = geminiApiKey();
+  const index = getIndex(cfg.name, cfg.model);
+  const imageIndex = getImageIndex(cfg.name, cfg.model);
+
+  let published = 0;
+  let cacheRows = 0;
+  let recent: any[] = [];
+  try {
+    const db = getDb();
+    published =
+      (db.prepare("SELECT COUNT(*) c FROM products WHERE status='published' AND deleted_at IS NULL").get() as { c: number })?.c || 0;
+    cacheRows = cacheCount();
+    recent = db
+      .prepare('SELECT mode, provider, status, results, latency_ms, created_at FROM discovery_events ORDER BY id DESC LIMIT 20')
+      .all();
+  } catch {
+    /* tables may not exist on a very old DB — report zeros instead of failing */
+  }
+
+  return NextResponse.json({
+    // Never the key itself — presence and provenance only.
+    key: { configured: !!key, source },
+    engine: {
+      provider: cfg.name,
+      model: cfg.model,
+      remote: cfg.name === 'gemini',
+      note: cfg.name === 'gemini'
+        ? `Real embeddings via Gemini ${cfg.model}.`
+        : 'No AI key: matching runs on a local word/colour descriptor, which is not semantic AI.',
+    },
+    coverage: {
+      published,
+      // Text and image indexes are reported separately because a photo can only
+      // be matched against product images. A single "indexed" number would hide
+      // the case that makes image search silently return nothing.
+      indexed: index.products.length,
+      missing: Math.max(0, published - index.products.length),
+      imagesIndexed: imageIndex.products.length,
+      imagesMissing: Math.max(0, published - imageIndex.products.length),
+      truncated: index.truncated,
+      cacheRows,
+    },
+    recent,
+  });
+}
+
+export async function POST(req: NextRequest) {
+  ensureDbReady();
+  const user = await getAuthUser();
+  if (!user || !(user.permissions.all || user.permissions.settings)) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  let body: any;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: 'Body must be JSON: { "action": "…" }' }, { status: 400 });
+  }
+  const action = String(body?.action || '');
+  const db = getDb();
+
+  if (action === 'save-key') {
+    const apiKey = String(body?.apiKey || '').trim();
+    // Shape check only — we do not call Google to validate on save, because a
+    // transient network error must not look like a bad key.
+    if (apiKey.length < 20) {
+      return NextResponse.json({ error: 'That does not look like a Google API key.' }, { status: 400 });
+    }
+    let enc: string;
+    try {
+      enc = encryptSecret(apiKey);
+    } catch (e) {
+      return NextResponse.json(
+        { error: `Cannot encrypt without AUTH_SECRET: ${(e as Error).message}` },
+        { status: 500 },
+      );
+    }
+    db.prepare(
+      `INSERT INTO site_settings (key, value, group_name, updated_at) VALUES (?, ?, 'integrations', datetime('now'))
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+    ).run('discovery_gemini_api_key', enc);
+    invalidateIndex();
+    // site_settings is published-content-adjacent and the guard is right to
+    // demand it: saving a key is a settings write, so it revalidates like any
+    // other settings change rather than claiming an exemption.
+    invalidateContent('settings');
+    return NextResponse.json({ ok: true, message: 'Key stored encrypted. Run a test, then backfill the index.' });
+  }
+
+  if (action === 'clear-key') {
+    db.prepare("DELETE FROM site_settings WHERE key = 'discovery_gemini_api_key'").run();
+    invalidateIndex();
+    invalidateContent('settings');
+    return NextResponse.json({ ok: true, message: 'Key removed. Discovery falls back to local matching.' });
+  }
+
+  if (action === 'test') {
+    // One real call, reported honestly. If it falls back to local, say so.
+    const r = await embedText('wireless noise cancelling headphones');
+    return NextResponse.json({
+      ok: r.remote,
+      provider: r.provider,
+      model: r.model,
+      remote: r.remote,
+      dim: r.dim,
+      latencyMs: r.latencyMs,
+      note: r.note,
+      error: r.error || null,
+    });
+  }
+
+  if (action === 'backfill-images') {
+    const cfg = providerConfig();
+    const limit = Math.max(1, Math.min(Number(body?.limit) || 40, 200));
+    const started = Date.now();
+    const result = await backfillImageIndex(cfg.name, cfg.model, async (bytes, mime) => embedImage(bytes, mime), { limit });
+    return NextResponse.json({
+      ok: true,
+      ...result,
+      engine: { provider: cfg.name, model: cfg.model, remote: cfg.name === 'gemini' },
+      elapsedMs: Date.now() - started,
+      message: result.remaining > 0
+        ? `Embedded ${result.embedded} images. ${result.remaining} still to go — run again.`
+        : `Image index complete: ${result.embedded} embedded, ${result.skipped} cached, ${result.missingImage} without a servable image.`,
+    });
+  }
+
+  if (action === 'backfill') {
+    const cfg = providerConfig();
+    const limit = Math.max(1, Math.min(Number(body?.limit) || 40, 200));
+    const started = Date.now();
+    const result = await backfillIndex(cfg.name, cfg.model, async (text) => embedText(text), { limit });
+    return NextResponse.json({
+      ok: true,
+      ...result,
+      engine: { provider: cfg.name, model: cfg.model, remote: cfg.name === 'gemini' },
+      elapsedMs: Date.now() - started,
+      message: result.remaining > 0
+        ? `Embedded ${result.embedded}. ${result.remaining} still to go — run again, or lower the batch size.`
+        : `Index complete: ${result.embedded} embedded, ${result.skipped} already cached.`,
+    });
+  }
+
+  return NextResponse.json({ error: `Unknown action "${action}".` }, { status: 400 });
+}

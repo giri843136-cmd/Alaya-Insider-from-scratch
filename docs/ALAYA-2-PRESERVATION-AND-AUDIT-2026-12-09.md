@@ -61,3 +61,22 @@ typecheck clean, 2833 tests passing. Full record, evidence and the exact deploy 
 `docs/DESIGN-REFINEMENT-2026-12-09.md`. This is **not deployed**: the production host deploys by
 pushing `main`, which is forbidden from this branch, and the preservation gate remains
 NOT VERIFIED (0 of 7 gates measured).
+
+## Update 2026-12-09 (3) — discovery by image implemented
+
+Workstream 5 is implemented and verified end-to-end against the real catalogue in an
+isolated preview: upload a photo → the correct published product → PDP → retailer offer →
+302 to the affiliate destination. Full record in `docs/DISCOVERY-2026-12-09.md`.
+
+Two things there deserve your attention specifically:
+
+1. **There is no AI key, and I did not pretend otherwise.** The feature runs on a local
+   word/colour descriptor that says so in every response and in the UI. Real
+   `gemini-embedding-2` activates from `/admin/discovery` once a key exists; the cache
+   self-invalidates because the model name is part of the key.
+2. **The repository's "no field reaches a model" security invariant no longer held**, and
+   I replaced it with a stronger one rather than renaming `gemini` to dodge the check.
+   `src/lib/discovery/prompt-fence.ts` is the single boundary, and the guard now fails the
+   build if any other module reaches a model.
+
+Still not deployed; still not preservation-verified (0 of 7 gates).
