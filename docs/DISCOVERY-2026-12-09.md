@@ -228,3 +228,94 @@ Unchanged and still blocked, twice over: `main`-push is the Hostinger deploy pat
 forbidden from this branch, and the preservation gate is **NOT VERIFIED (0 of 7 gates)**.
 So this ships behind the same wall as the design work — committed, reviewed, verified
 locally, not live.
+
+---
+
+## Addendum — CI closure (2026-12-09, after the PR was opened)
+
+Both required checks now pass on the branch head: **Lint, tests, types and production
+build** and **Semgrep community security rules**. Reaching that state corrected two
+claims made earlier in this document.
+
+### 1. Semgrep *was* reproducible — the finding was real
+
+This document and the PR originally said Semgrep could not be reproduced here. That was
+true of the *method* tried (`semgrep.dev` is unreachable over TLS from this sandbox, and
+CI's logs and SARIF redirect to blob storage outside the allowed hosts), but wrong as a
+conclusion: the rule bundle is public. Fetching `semgrep/semgrep-rules` from
+`codeload.github.com` and scanning locally reproduced it in one run:
+
+```
+scripts/public-observation.py — python.lang.security.use-defused-xml (ERROR, blocking)
+```
+
+The script parsed a network-fetched sitemap with `xml.etree.ElementTree`, which expands
+external entities by default. **The repo had hit this exact finding before** —
+`docs/seo-audit/PROGRESS-AND-ROADMAP.md` records the SEO crawler being flagged
+identically and fixed with `defusedxml==0.7.1`. Same remedy applied.
+
+The first attempt was wrong and was thrown away: `defusedxml` imported opportunistically
+with a stdlib fallback plus DTD stripping. The fallback still contained the construct the
+rule forbids, so a missing dependency would silently revert to the unsafe parser — a
+"safe" path that quietly isn't. `defusedxml` is now required; absent means a hard exit
+naming the install command.
+
+### 2. Two adjacent weaknesses, fixed on their own merits
+
+- The prompt-fence nonce came from `Math.random()`. That nonce is the only thing making
+  the closing marker unforgeable, so it now comes from `randomBytes(9)`.
+- `readProductImage()` joined a database string onto the public root and then checked
+  containment — correct, but a single guard on attacker-influenced path data. It now
+  rejects traversal shapes before the path is built *and* re-resolves symlinks, then
+  re-checks containment. Two independent guards.
+
+### 3. The "order-dependent" test failure was a defective test, now fixed
+
+`verify-db-backup › 3` was previously noted as order-dependent and worked around. It
+failed intermittently and passed on re-run. The cause was not timing:
+
+`download()` copies `alaya.db`, `-wal` and `-shm` together; the test then zeroes a page
+in the **main** file. While the WAL is valid, SQLite **recovers that page from it**, the
+database is genuinely intact, and `integrity_check` correctly reports ok. Whether the page
+was still recoverable depended on when the last checkpoint ran. The test now removes the
+journalling files before verifying.
+
+Second cause: the `uuid` mock used `Math.random().toString(36).slice(2)`, which yields
+variable-length ids, so every run produced a different page layout and the "middle page"
+could land on zeroed free space. It is now a fixed-width counter, and the test walks
+outward to the nearest non-blank page and asserts the damage actually landed.
+
+A corruption test that can pass against an intact database is worse than no test, so this
+was fixed rather than tolerated.
+
+### 4. `AGENTS.md` committed
+
+It was the sole untracked artifact and the only reason `committed-identity.guard` failed:
+`scripts/bake-committed-identity.mjs` refuses to bake while the tree is dirty. The file
+documents that it is written by `next dev`/`next build` and that *"committing it with your
+work keeps the tree clean"* — so committing it is the fix, not a workaround. Moving it
+aside made the guard green but left the tree in a state the next build immediately undoes.
+
+### Re-verified after all of the above
+
+- `npx jest --runInBand` on a clean tree after a clean `next build`: **2875 passed,
+  0 failed** (304 suites, 133 skipped, 1 todo).
+- `npx tsc --noEmit` clean; `npx eslint .` **0 errors** (56 pre-existing warnings).
+- `verify-db-backup.guard` 10/10 on three consecutive runs.
+- Live server: `/discover` 200, and the 60%-cropped humidifier photo still resolves to
+  `muji-ultrasonic-humidifier`, engine `local`, `indexed 21 / 21`, with no score,
+  similarity or confidence field in the response.
+
+### Preservation — unchanged, and re-checked
+
+Re-queried the connected storage to be sure nothing had arrived since the earlier audit.
+Dropbox recursive listing: **empty**. Google Drive: a folder named "Alaya production
+database backups" exists — created 2026-11-27, owned by the account owner — but contains
+**0 files**, including trashed (`trashed=true` also returned 0). Drive-wide searches for
+`backup` / `sqlite` / `.db` / `archive` / `restore` / `snapshot` and for zips in the
+2026-11-20 → 2026-12-01 window found only banner and product-image archives.
+
+This reproduces the finding already recorded in
+`docs/PRESERVATION-RESTORE-VERIFICATION-2026-12-09.md` §1 (Drive folder "exists, 0 files";
+Dropbox "empty"). The gate therefore remains **NOT VERIFIED, 0 of 7**, and is not marked
+otherwise.
