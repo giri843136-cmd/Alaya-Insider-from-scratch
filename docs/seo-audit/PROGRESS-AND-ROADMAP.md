@@ -53,3 +53,47 @@ No field Core Web Vitals, Lighthouse lab runs, actual image byte/viewport measur
 **Days 31–60:** Weeks 5–6: complete US and India keyword research for populated departments and actual landing pages, recording sources and intent; fill workbook without invented volume. Weeks 7–8: implement researched metadata and useful category copy, audit marketplace link destinations, measure lab accessibility and performance, re-test schema and indexing.
 
 **Days 61–90:** Weeks 9–10: expand only evidenced editorial guides and internal links for live inventory; review conversion paths and data quality. Weeks 11–12: re-crawl and compare like-for-like performance, Search Console coverage and GA4 event quality; prioritize unresolved defects, refresh documented findings and run a rollback/restore drill in isolation. Results are not guaranteed.
+
+
+## Audit completion update — 2026-12-09
+
+This section corrects/extends the earlier partial report after reviewing the existing repository performance audit, the draft workbook, current PR checks and the read-only crawl workflow.
+
+### Existing performance evidence found
+
+The earlier statement that no historical performance measurements were available was incomplete. `docs/PERF-AUDIT.md` records an owner-provided PageSpeed Insights mobile run dated 2026-11-26 17:02:19:
+
+- Performance score: 74
+- LCP: 5.8 s (above the 2.5 s good threshold)
+- FCP: 1.7 s
+- CLS: 0
+- TBT: 60 ms
+
+The same document records local production-build image delivery results, not a fresh live-site measurement: homepage referenced image bytes 12,896,929 B to 1,145,278 B; homepage banner 472,310 B to 16,682 B; and sampled PDP hero images from 32,602–180,287 B to 11,685–33,694 B. The report describes three-run local build medians/modelled 390 px viewport candidate selection. No live post-change PSI or CrUX result is available in this session. Re-run PSI on the production homepage, listing, category and product pages after release; report field and lab data separately.
+
+### Keyword research workpack
+
+The owner taxonomy worklist contains 451 nodes (15 departments, 103 categories, 333 subcategories). The completed workpack adds:
+- Candidate US and India query wording for all 451 nodes, explicitly marked as unvalidated hypotheses.
+- 26 qualitative SERP opportunities sampled on 2026-12-09, with dated competitor examples, query intent hypotheses, format notes and source URLs.
+- Separate source index, technical issue register, access blockers and 12-week execution plan.
+- No invented monthly search volume, keyword difficulty, ranking, traffic or demand data. Those remain dependent on Search Console and/or a documented keyword data export.
+- Suggested taxonomy URLs remain unverified. They must not be published/indexed or treated as canonical until the live crawl confirms the route and actual inventory.
+
+### Security and checks
+
+The first Semgrep run flagged the crawl script's use of Python's standard XML parser. The crawler now uses `defusedxml==0.7.1` for sitemap parsing, installed as a pinned workflow dependency. Semgrep passed on commit `857d6fb86a1e8464df30677098db25a452aa9482`. A later branch head is under CI; at the last recorded check, lint, type check, dependency audits, CSV import regression tests and production build had passed, while the full Jest regression suite was still running. The latest full CI result must be checked before any merge.
+
+### Current outstanding work / access gates
+
+- Full public URL crawl: GitHub Actions read-only crawl is running; output not yet available when this update was written. It must be reviewed for URL coverage, status codes, redirects, canonical, robots, metadata, internal links, images and replacement characters. This is a source-level/HTTP crawl, not full browser accessibility or mobile rendering.
+- Production backup gate: the backup workflow failed before attempting SSH because required environment secrets were not configured/present. Do not bypass this. Owner/maintainer must restore the proper secrets and verify database plus media backups/restore path.
+- Search Console: no property access or exports; indexing coverage, queries, impressions, clicks, country/device split and CrUX report remain unverified.
+- GA4: outbound event code is on the PR branch and unit-tested for consent handling; actual DebugView/Realtime receipt and conversion configuration are not verified.
+- KLOSIA and encoding corruption: exact market-specific ASIN/SKU, variant and authoritative product data/image source are still required. Do not edit product facts or destination links until reconciled.
+- Legal: prior AdSense audit reports policy wording that may conflict with the AdSense/analytics implementation; owner/legal approval is required before changing pinned legal policy copy.
+- Production: PR #297 remains open. No merge, deployment, production database write, affiliate URL change or product content change was performed.
+
+### Recommended release gate
+
+Do not merge PR #297 until: (1) current CI and Semgrep checks pass, (2) read-only crawl artifact is reviewed, (3) exact URL/canonical/indexability behaviour is tested against a production-like build, (4) the production database/media backup gate is green and a restore path is verified, and (5) the owner explicitly approves the production release. Then verify live meta robots, category copy, breadcrumbs, collection counts, schema, affiliate click behaviour and untouched catalogue totals.
