@@ -1,13 +1,13 @@
 import { AdminWriteError, writeAdmin } from '@/lib/admin-auth-context';
-
-export const MAX_MEDIA_UPLOAD_BATCH = 500;
+import { MAX_MEDIA_UPLOAD_BATCH } from '@/lib/media-upload-limits';
+export { MAX_MEDIA_UPLOAD_BATCH } from '@/lib/media-upload-limits';
 export type MediaUploadFailure = { name: string; message: string };
 export type MediaUploadProgress = { completed: number; total: number; current: string; waiting: boolean };
 export type MediaUploadResult = { uploaded: number; failures: MediaUploadFailure[] };
 
 /**
  * The existing endpoint validates and stores one image at a time. Queue rather
- * than fan out requests, and respect its 20-per-minute rate limit. A network
+ * than fan out requests, and respect the endpoint's per-minute limit. A network
  * error is not retried: the server may already have saved the image.
  */
 export async function uploadMediaFiles(
