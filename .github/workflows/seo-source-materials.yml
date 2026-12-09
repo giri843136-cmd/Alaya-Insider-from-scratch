@@ -1,0 +1,29 @@
+name: SEO source materials
+on:
+  push:
+    branches: [arena/05a46346-alaya-insider-from-scratch]
+    paths:
+      - '.github/workflows/seo-source-materials.yml'
+workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Package SEO audit inputs
+        run: |
+          mkdir -p seo-source-materials
+          cp docs/seo-audit/PROGRESS-AND-ROADMAP.md seo-source-materials/
+          cp docs/seo-audit/keyword-worklist-DRAFT.xlsx seo-source-materials/
+          cp seeds/alaya-taxonomy-v1.csv seo-source-materials/
+          cp docs/PERF-AUDIT.md seo-source-materials/
+          cp docs/GSC-BING-RUNBOOK.md seo-source-materials/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alaya-seo-source-materials
+          path: seo-source-materials/
+          retention-days: 14
