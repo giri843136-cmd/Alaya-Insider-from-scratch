@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Bounded, read-only crawl of Alaya's public HTML and sitemap. Python stdlib only.
+"""Bounded, read-only crawl of Alaya's public HTML and sitemap. Python standard library plus pinned defusedxml for safe sitemap parsing.
 
 Run: python3 scripts/seo/crawl.py --out seo-results [--delay 0.2] [--max-pages 1200]
 Follows only same-origin public pages; no affiliate, admin, API, query, or image
 fetches. Static source taxonomy paths are seeds, not a claim that they are live.
 Respects robots.txt for the declared user agent. Run during a quiet period.
 """
-import argparse, csv, html, json, re, sys, time, urllib.error, urllib.parse, urllib.request, urllib.robotparser, xml.etree.ElementTree as ET
+import argparse, csv, html, json, re, sys, time, urllib.error, urllib.parse, urllib.request, urllib.robotparser
+from defusedxml.ElementTree import fromstring
 from collections import Counter, deque
 from html.parser import HTMLParser
 from pathlib import Path
@@ -109,7 +110,7 @@ def main():
         try:
             status,_,body,large=request(url)
             if status!=200 or large:raise ValueError(f'HTTP {status} or oversized')
-            root=ET.fromstring(body)
+            root=fromstring(body)
             locations=[x.text.strip() for x in root.iter() if x.tag.split('}')[-1]=='loc' and x.text]
             if root.tag.split('}')[-1]=='sitemapindex':
                 sitemaps.extend(x for x in locations if x.startswith(BASE+'/sitemap/'))
