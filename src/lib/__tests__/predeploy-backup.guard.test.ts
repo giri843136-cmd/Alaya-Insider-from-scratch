@@ -678,6 +678,90 @@ describe('predeploy backup', () => {
     expect(out.status).toBe(1);
     const line = JSON.parse(out.stdout.split('[predeploy-backup] ')[1]);
     expect(line.liveApp).toMatchObject({ accepted: false, browserRetry: true, reason: 'http-403' });
+    // The actionable blocker is the refused endpoint, not the build-time DB path.
+    expect(line.hint).toContain('ALAYA_VERIFY_URL');
+    expect(line.hint).toContain('will not fix a 403');
+    expect(line.liveAppHint).toContain('will not fix a 403');
+  });
+
+  // A hosting edge can refuse one hostname for this build's egress while the
+  // site's canonical sibling serves the same deployment. Probing the sibling is
+  // allowed only because the accepted body must still satisfy every condition.
+  function runApexForbidden(root: string, nodejs: string, home: string, body: any, wwwStatus = 200) {
+    const preloader = path.join(root, 'mock-apex-forbidden.cjs');
+    const requests = path.join(root, 'requests.jsonl');
+    fs.writeFileSync(preloader, `
+      const fs = require('fs');
+      global.fetch = async (input, init = {}) => {
+        const url = String(input);
+        fs.appendFileSync(${JSON.stringify(requests)}, JSON.stringify({ url, headers: init.headers, redirect: init.redirect }) + '\\n');
+        if (new URL(url).hostname === 'www.alayainsider.com') {
+          return new Response(${JSON.stringify(JSON.stringify(body))}, { status: ${wwwStatus}, headers: { 'Content-Type': 'application/json' } });
+        }
+        return new Response('forbidden', { status: 403 });
+      };
+    `);
+    const nodeOptions = [process.env.NODE_OPTIONS, `--require=${preloader}`].filter(Boolean).join(' ');
+    const out = run(nodejs, home, {
+      NODE_OPTIONS: nodeOptions,
+      ALAYA_VERIFY_URL: 'https://alayainsider.com/api/version',
+    });
+    const calls = fs.existsSync(requests)
+      ? fs.readFileSync(requests, 'utf8').trim().split('\n').filter(Boolean).map(line => JSON.parse(line))
+      : [];
+    return { out, calls };
+  }
+
+  it('falls back to the same site alternate hostname when the edge refuses the apex', () => {
+    const { root, nodejs, home } = site(false);
+    const stray = strayPersistentRoot(home);
+    const before = fs.readFileSync(stray.file);
+    const { out, calls } = runApexForbidden(root, nodejs, home, liveBody());
+    expect(out.status).toBe(0);
+    // apex plain, apex with browser UA, then the canonical sibling.
+    expect(calls.map(call => new URL(call.url).hostname)).toEqual([
+      'alayainsider.com',
+      'alayainsider.com',
+      'www.alayainsider.com',
+    ]);
+    expect(calls.every(call => call.redirect === 'error')).toBe(true);
+    // No cookies or credentials ever leave the build host.
+    expect(calls.every(call => !call.headers.cookie && !call.headers.authorization)).toBe(true);
+    const line = JSON.parse(out.stdout.split('[predeploy-backup] ')[1]);
+    expect(line.liveApp).toMatchObject({ accepted: true, browserRetry: true, probedEndpoint: 'https://www.alayainsider.com/api/version' });
+    expect(fs.readFileSync(stray.file).equals(before)).toBe(true);
+  });
+
+  it('still fails closed when the alternate hostname serves an unsafe catalogue', () => {
+    const { root, nodejs, home } = site(false);
+    strayPersistentRoot(home);
+    const { out, calls } = runApexForbidden(root, nodejs, home, liveBody({ database: { external: false, recovery: 'ok' } }));
+    expect(calls).toHaveLength(3);
+    expect(out.status).toBe(1);
+    const line = JSON.parse(out.stdout.split('[predeploy-backup] ')[1]);
+    // Reachable but refused: the sibling does not widen acceptance.
+    expect(line.liveApp).toMatchObject({ accepted: false, reason: 'live-database-is-not-external' });
+  });
+
+  it('fails closed when the alternate hostname is refused too, without looping', () => {
+    const { root, nodejs, home } = site(false);
+    strayPersistentRoot(home);
+    const { out, calls } = runApexForbidden(root, nodejs, home, liveBody(), 403);
+    expect(calls).toHaveLength(3);
+    expect(out.status).toBe(1);
+    const line = JSON.parse(out.stdout.split('[predeploy-backup] ')[1]);
+    expect(line.liveApp).toMatchObject({ accepted: false, reason: 'http-403' });
+    expect(line.hint).toContain('ALAYA_VERIFY_URL');
+  });
+
+  it('never downgrades to http or leaves the site when choosing an alternate', () => {
+    const { root, nodejs, home } = site(false);
+    strayPersistentRoot(home);
+    // Plain http has no trustworthy canonical sibling, so no third probe runs.
+    const { out, calls } = runWithForbiddenFirst(root, nodejs, home, liveBody(), 403);
+    expect(calls).toHaveLength(2);
+    expect(out.status).toBe(1);
+    expect(calls.every(call => call.url.startsWith('http://'))).toBe(true);
   });
 
   it('still fails closed when the live deployment has no verified off-site backup', () => {

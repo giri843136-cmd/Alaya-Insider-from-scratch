@@ -673,6 +673,33 @@ function backupManifestCreatedAt(manifestName) {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
+// A hosting edge can refuse an individual hostname (typically the apex, or a
+// datacenter egress range) while the site's canonical alternate hostname serves
+// the very same deployment. Probing that sibling is not a bypass: it must be the
+// same site, over HTTPS, and the response still has to satisfy every acceptance
+// condition. Anything else keeps the build blocked.
+function sameSiteAlternateEndpoint(endpoint, attempt) {
+  let url;
+  try {
+    url = new URL(endpoint);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'https:') return null;
+  const host = url.hostname.toLowerCase();
+  const alternate = host.startsWith('www.') ? host.slice(4) : `www.${host}`;
+  // Only single-label apex <-> www siblings; a bare IP or a deep subdomain is
+  // not a canonical alternate of itself.
+  const labels = alternate.replace(/^www\./, '').split('.');
+  if (labels.length < 2) return null;
+  const candidate = new URL(url.toString());
+  candidate.hostname = alternate;
+  if (candidate.toString() === endpoint) return null;
+  // Loop protection: never revisit an endpoint already probed this run.
+  if (attempt.probed?.has(candidate.toString())) return null;
+  return candidate.toString();
+}
+
 async function liveDeploymentEvidence(offsiteBackups = null) {
   if (String(process.env.ALAYA_PREDEPLOY_STRICT || '') === '1') {
     return { consulted: false, accepted: false, reason: 'strict-mode-requested' };
@@ -681,23 +708,57 @@ async function liveDeploymentEvidence(offsiteBackups = null) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), LIVE_APP_TIMEOUT_MS);
   try {
-    const request = (headers) => fetch(endpoint, {
+    const request = (url, headers) => fetch(url, {
       signal: controller.signal,
       headers,
       // A redirected verification URL must not silently change the evidence
       // source to another host or an internal endpoint.
       redirect: 'error',
     });
-    let response = await request({ accept: 'application/json' });
+    const attempts = [];
+    const probed = new Set([endpoint]);
+    const plainHeaders = { accept: 'application/json' };
+    // No cookies and no credentials: the browser UA is the only difference.
+    const browserHeaders = { accept: 'application/json', 'user-agent': LIVE_APP_BROWSER_UA };
+    let target = endpoint;
+    let response = await request(target, plainHeaders);
+    attempts.push({ target: 'primary', status: response.status, browserHeaders: false });
     const browserRetry = response.status === 403;
     if (browserRetry) {
       // Release the first response before retrying; no cookies, credentials or
-      // secrets are sent, and both attempts share the original timeout.
+      // secrets are sent, and every attempt shares the original timeout.
       await response.body?.cancel();
-      response = await request({ accept: 'application/json', 'user-agent': LIVE_APP_BROWSER_UA });
+      response = await request(target, browserHeaders);
+      attempts.push({ target: 'primary', status: response.status, browserHeaders: true });
+      if (response.status === 403) {
+        // An edge rule may refuse this build's egress for one hostname while the
+        // site's canonical sibling serves the same deployment. Any body is still
+        // subject to every acceptance condition below.
+        const alternate = sameSiteAlternateEndpoint(target, { probed });
+        if (alternate) {
+          await response.body?.cancel();
+          target = alternate;
+          probed.add(target);
+          response = await request(target, browserHeaders);
+          attempts.push({ target: 'same-site-alternate', status: response.status, browserHeaders: true });
+        }
+      }
     }
     if (!response.ok) {
-      return { consulted: true, reachable: false, accepted: false, reason: `http-${response.status}`, browserRetry };
+      return {
+        consulted: true,
+        reachable: false,
+        accepted: false,
+        reason: `http-${response.status}`,
+        browserRetry,
+        attempts,
+        // Name the real blocker. The build-time database path above is the
+        // documented steady state of this deployment, not the cause.
+        hint: 'this build host was refused by the public verification endpoint'
+          + ' (and its same-site alternate). Allow this build hostname at the edge,'
+          + ' or set ALAYA_VERIFY_URL to a reachable HTTPS URL serving this same'
+          + ' deployment. Changing DATABASE_PATH or ALAYA_DATA_DIR will not fix a 403.',
+      };
     }
     const body = await response.json();
     const database = body?.database ?? {};
@@ -760,7 +821,9 @@ async function liveDeploymentEvidence(offsiteBackups = null) {
       consulted: true,
       reachable: true,
       browserRetry,
+      attempts,
       endpoint: 'live-deployment-version',
+      probedEndpoint: target,
       servedSha: typeof body?.sha === 'string' ? body.sha.slice(0, 40) : null,
       builtAt: typeof body?.builtAt === 'string' ? body.builtAt : null,
       database: { external, recovery, products: Number.isFinite(products) ? products : null },
@@ -951,7 +1014,16 @@ async function main() {
         offsiteBackups,
         liveApp,
         error: 'the active database candidate has no products table; refusing an unverified snapshot',
-        hint: 'Correct DATABASE_PATH or ALAYA_DATA_DIR so the application and pre-deploy backup resolve the same ALAYA catalogue database. Alternate deployment copies are diagnostic evidence only and are not substituted automatically.',
+        // The build-time database path is expected to be an empty account-home
+        // file (hPanel injects DATABASE_PATH at run time only). Name the actual
+        // blocker when the live deployment could not be consulted, but never
+        // drop the standing promise that alternates are diagnostic only.
+        hint: (liveApp.reachable === false
+          ? `${liveApp.hint || 'the live deployment verification endpoint was not reachable.'}`
+            + ' The build-time database path is the documented steady state here, so it is not the cause. '
+          : 'Correct DATABASE_PATH or ALAYA_DATA_DIR so the application and pre-deploy backup resolve the same ALAYA catalogue database. ')
+          + 'Alternate deployment copies are diagnostic evidence only and are not substituted automatically.',
+        liveAppHint: liveApp.reachable === false ? liveApp.hint ?? null : null,
       });
       process.exitCode = 1;
       return;
