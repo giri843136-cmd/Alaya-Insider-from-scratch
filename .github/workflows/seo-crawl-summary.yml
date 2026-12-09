@@ -1,5 +1,8 @@
 name: Summarize public SEO crawl
 on:
+  push:
+    branches: [arena/05a46346-alaya-insider-from-scratch]
+    paths: ['.github/workflows/seo-crawl-summary.yml']
   workflow_dispatch:
     inputs:
       run_id:
@@ -18,14 +21,17 @@ jobs:
         with:
           persist-credentials: false
       - name: Validate run ID
+        id: run
         env:
-          RUN_ID: ${{ inputs.run_id }}
-        run: '[[ "$RUN_ID" =~ ^[0-9]+$ ]]'
+          RUN_ID: ${{ inputs.run_id || '48229826779' }}
+        run: |
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          echo "id=$RUN_ID" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
         with:
           name: public-seo-crawl
           path: seo-results
-          run-id: ${{ inputs.run_id }}
+          run-id: ${{ steps.run.outputs.id }}
           github-token: ${{ github.token }}
       - name: Summarize artifact
         run: python3 scripts/seo/analyze.py seo-results
