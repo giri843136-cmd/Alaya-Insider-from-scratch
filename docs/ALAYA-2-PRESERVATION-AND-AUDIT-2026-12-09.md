@@ -4,7 +4,7 @@ Status: **partial audit, not release approval**. Branch: `arena/cc60ef82-alaya-i
 
 ## Update 2026-12-09
 
-A dedicated restore-verification and historical-investigation report now exists: `docs/PRESERVATION-RESTORE-VERIFICATION-2026-12-09.md`. It supersedes the preservation details below where they differ, and it records that restore verification is still blocked for want of an authorized copy of the archive.
+The definitive, machine-generated status is `docs/PRESERVATION-FINAL-2026-12-09.md` (`scripts/build-preservation-report.py`), with the supporting investigation in `docs/PRESERVATION-RESTORE-VERIFICATION-2026-12-09.md`. Both supersede the preservation details below where they differ. Preservation remains **NOT VERIFIED**: seven explicit gates, none measurable until the database or the December 8 archive is supplied.
 
 ## Design reference
 
