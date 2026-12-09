@@ -86,3 +86,6 @@ previews/
 
 # Python bytecode from preservation tooling
 __pycache__/
+
+# connector downloads (may contain production catalogue data; never commit)
+/google_drive/
