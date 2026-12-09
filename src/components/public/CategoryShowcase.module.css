@@ -117,7 +117,7 @@
 }
 
 .cardChevron:hover {
-  background: #f6f1e9;
+  background: #eae4da;
   transform: translateX(2px);
 }
 
@@ -144,7 +144,7 @@
   aspect-ratio: 4 / 3;
   border-radius: 10px;
   overflow: hidden;
-  background: #f6f1e9;
+  background: #eae4da;
 }
 
 .miniTileImage img {
@@ -165,7 +165,7 @@
   height: 100%;
   background:
     repeating-linear-gradient(135deg, rgba(45, 43, 61, 0.035) 0 1px, transparent 1px 9px),
-    #f6f1e9;
+    #eae4da;
 }
 
 .miniTileName {

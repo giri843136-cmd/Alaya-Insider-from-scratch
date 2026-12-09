@@ -456,7 +456,61 @@ export function initializeDatabase() {
   // primary_cta_url where eyebrow AND the exact legacy URL both match.
   refreshHeroSlideCtas(db);
 
+  // FIND-1 (2026-12-09): the discovery cache. TWO NEW TABLES ONLY — no
+  // existing table is altered, no row is touched. Purely additive, so the
+  // migration is reversible by dropping these two tables and nothing else.
+  applyDiscoverySchema(db);
+
   return db;
+}
+
+/**
+ * FIND-1 schema — image/text discovery.
+ *
+ * `discovery_cache` holds one row per (provider, model, mode) so the monthly
+ * free tier is spent once per distinct piece of work rather than once per
+ * visitor. It is a CACHE: deleting the whole table costs money, never
+ * correctness — every miss recomputes from the product row.
+ *
+ * Deliberately NOT a vector store. The embedding matrix is rebuilt from this
+ * table into a Float32Array at runtime (see discovery/vector-index.ts); for a
+ * catalogue in the thousands that is far cheaper than a per-query scan and
+ * keeps the schema free of provider-specific column types, which is what lets
+ * the provider be swapped without a migration.
+ */
+function applyDiscoverySchema(db: ReturnType<typeof getDb>): void {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS discovery_cache (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      -- 'text' (product embedding) | 'image' (product image embedding) | 'query'
+      kind TEXT NOT NULL,
+      subject TEXT NOT NULL,
+      provider TEXT NOT NULL,
+      model TEXT NOT NULL,
+      dim INTEGER NOT NULL,
+      vector BLOB NOT NULL,
+      inputs TEXT,
+      created_at TEXT DEFAULT (datetime('now')),
+      UNIQUE (kind, subject, provider, model)
+    );
+  `);
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS discovery_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      created_at TEXT DEFAULT (datetime('now')),
+      mode TEXT NOT NULL,
+      provider TEXT,
+      model TEXT,
+      status TEXT NOT NULL,
+      failure_reason TEXT,
+      candidates INTEGER,
+      results INTEGER,
+      latency_ms INTEGER
+    );
+  `);
+  // Cheap lookups: "is this product cached for this model" runs per row.
+  db.exec('CREATE INDEX IF NOT EXISTS idx_discovery_cache_lookup ON discovery_cache (kind, provider, model)');
+  db.exec('CREATE INDEX IF NOT EXISTS idx_discovery_events_created ON discovery_events (created_at)');
 }
 
 /**

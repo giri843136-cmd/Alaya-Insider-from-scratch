@@ -170,10 +170,26 @@ export default function Header({
           untouched — SearchSuggest renders the same <input name="q"> inside
           them and only adds the suggestion list underneath. */}
       <SearchSuggest idPrefix={idPrefix} name="q" placeholder="Search products, brands, guides" />
+      {/* Discovery entry point (2026-12-09). Deliberately a LINK, not a second
+          text field: the owner ruling is that this site has exactly ONE search
+          box, and this is not one — it navigates to the photo/description
+          surface, which owns its own input. Sits before the submit button so
+          the input keeps its rounded-right join with the search button. */}
+      <Link
+        href="/discover"
+        aria-label="Find a product from a photo"
+        title="Find a product from a photo"
+        className="flex w-10 shrink-0 items-center justify-center border-l border-[#d5d5d5] bg-white text-[#1f2b33] transition-colors hover:bg-[#f3f3f3]"
+      >
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+          <circle cx="12" cy="13" r="4" />
+        </svg>
+      </Link>
       <button
         type="submit"
         aria-label="Search"
-        className="flex w-11 shrink-0 items-center justify-center rounded-r-md bg-[#d2b1a0] text-[#30243b] transition-colors hover:bg-[#e4c9bb]"
+        className="flex w-11 shrink-0 items-center justify-center rounded-r-md bg-[#1f2b33] text-[#f6f2ec] transition-colors hover:bg-[#2c3b45]"
       >
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden="true">
           <circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" />
@@ -202,7 +218,7 @@ export default function Header({
 
           {/* Wordmark */}
           <Link href="/" aria-label="Alaya Insider — home" className="group flex shrink-0 items-center gap-2 rounded px-1 py-1 hover:ring-1 hover:ring-white/30">
-            <span aria-hidden="true" className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#d2b1a0] font-display text-[20px] leading-none text-[#30243b]">A</span>
+            <span aria-hidden="true" className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#1f2b33] font-display text-[20px] leading-none text-[#f6f2ec]">A</span>
             <span className="flex flex-col leading-none">
               <span className="font-display text-[20px] tracking-[-0.02em] text-white">Alaya</span>
               <span className="mt-[3px] text-[7.5px] font-semibold uppercase tracking-[0.34em] text-white/75">Insider</span>

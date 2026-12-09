@@ -179,7 +179,7 @@ export default function ProductRail({
               >
                 <article className="rail-card group">
                   <Link href={`/product/${p.slug}`} className="block" tabIndex={-1} aria-hidden="true">
-                    <span className="relative block aspect-square overflow-hidden rounded-md bg-[#f6f1e9]">
+                    <span className="relative block aspect-square overflow-hidden rounded-md bg-[#eae4da]">
                       {p.primary_image ? (
                         <Image
                           src={p.primary_image}

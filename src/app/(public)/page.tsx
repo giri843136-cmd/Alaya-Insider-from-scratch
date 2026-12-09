@@ -356,7 +356,7 @@ export default async function HomePage() {
           <section className="container-page pt-5 sm:pt-7" data-reveal>
             <div className="shop-card !p-0 overflow-hidden">
               <div className="w-full sm:flex sm:items-stretch">
-                <Link href={`/product/${featuredPick.slug}`} className="group relative block bg-[#f6f1e9] sm:w-[46%] sm:shrink-0">
+                <Link href={`/product/${featuredPick.slug}`} className="group relative block bg-[#eae4da] sm:w-[46%] sm:shrink-0">
                   {/* The same index pill the collection plates carry, so the
                       editorial section reads as part of one system rather than
                       a one-off band. */}
@@ -451,7 +451,7 @@ export default async function HomePage() {
                   data-reveal
                   style={{ '--reveal-delay': `${Math.min(i, 5) * 60}ms` } as React.CSSProperties}
                 >
-                  <div className="media-zoom relative aspect-[16/10] overflow-hidden rounded-lg bg-[#f6f1e9]">
+                  <div className="media-zoom relative aspect-[16/10] overflow-hidden rounded-lg bg-[#eae4da]">
                     {a.featured_image
                       ? <Image src={a.featured_image} alt={a.title} fill sizes="(max-width: 768px) 100vw, 33vw" className="h-full w-full object-cover" loading="lazy" />
                       : <EditorialCover label={a.category_name || 'The Journal'} index={i + 1} />}

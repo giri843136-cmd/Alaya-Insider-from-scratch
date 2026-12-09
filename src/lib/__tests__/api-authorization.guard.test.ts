@@ -55,6 +55,10 @@ const PUBLIC_ROUTES: Record<string, string> = {
     'Public catalogue search. Published rows only, rate limited.',
   '/api/search/suggest':
     'Public autocomplete. Published rows only, rate limited.',
+  '/api/discover':
+    'Public product discovery by image or description — the point of it is that an anonymous shopper can use it without signing in. PUBLISHED, NON-DELETED rows only, re-checked at hydration; results carry no numeric score; the response never includes price, rating, tracking or affiliate URLs (publicProduct allow-list). POST reads the body and writes nothing to the catalogue; the only writes are a rate-limit counter and discovery_events telemetry. Rate limited to 12/min per IP, image capped at 6 MB and 4 MIME types, and every outbound model payload passes prompt-fence.ts.',
+  '/api/discover/similar':
+    'Public "more like this" for a published product slug. Same allow-list, same published-only rule, excludes the product itself, GET only, 60/min per IP, no writes beyond telemetry.',
   '/api/client-error':
     'Error-boundary beacon from a visitor whose page crashed — by definition anonymous. Accepts three short strings, rejects non-same-origin paths, rate limited; writes only operator records.',
   '/api/uploads/[filename]':
@@ -69,6 +73,8 @@ const PUBLIC_MUTATING: Record<string, string> = {
   '/api/mcp': 'POST is the JSON-RPC transport; the server exposes no writing tools.',
   '/api/products':
     'POST/PUT/PATCH/DELETE are `writeNotAllowed` 401 stubs with no handler logic and no DB access.',
+  '/api/discover':
+    'POST is how a shopper submits a photo or a description. It runs no privileged operation: it reads published products, writes only a rate-limit counter and a telemetry row, and returns the same public projection the anonymous GET /api/products already serves.',
 };
 
 /** Exact public mutating methods — a route-level exemption must not bless a new verb. */
@@ -78,6 +84,7 @@ const PUBLIC_MUTATING_METHODS: Record<string, string[]> = {
   '/api/client-error': ['POST'],
   '/api/mcp': ['POST'],
   '/api/products': ['POST', 'PUT', 'PATCH', 'DELETE'],
+  '/api/discover': ['POST'],
 };
 
 type Route = { route: string; file: string; methods: string[] };
