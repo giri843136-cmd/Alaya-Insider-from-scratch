@@ -1,17 +1,4 @@
-/**
- * Product JSON-LD tests — TASK 3 (Amazon compliance) as amended 2026-11-26.
- *
- * The owner asked for Offer schema with price and currency during the
- * agent-readiness audit, so one commercial field is now allowed, under a
- * narrower rule than the one it replaces:
- *
- *   an Offer is emitted ONLY from the catalogue's own `current_price`, and only
- *   when it is a positive number. Nothing is fetched, estimated, defaulted or
- *   borrowed from live-price inputs. `availability` is never asserted (no stock
- *   tracking), `aggregateRating` and `Review` are never emitted (no verified
- *   review source), and every other commercial input is still accepted and
- *   ignored.
- */
+/** Product schema must not claim unverified or invisible commercial data. */
 
 import { buildProductSchema } from '../product-schema';
 
@@ -38,32 +25,12 @@ describe('buildProductSchema — no commercial claims (TASK 3)', () => {
     process.env = { ...ORIGINAL_ENV };
   });
 
-  it('emits an Offer built from the stored catalogue price and currency', () => {
-    const s = buildProductSchema(FULL_COMMERCIAL_ROW);
-    expect(s.offers).toEqual({
-      '@type': 'Offer',
-      url: 'https://alayainsider.com/product/muji-aroma-diffuser',
-      price: '199.95',
-      priceCurrency: 'INR',
-    });
-  });
-
-  it('never asserts availability, a rating or a review', () => {
-    const s = buildProductSchema(FULL_COMMERCIAL_ROW);
-    expect(s.aggregateRating).toBeUndefined();
-    expect('aggregateRating' in s).toBe(false);
-    expect(s.offers.availability).toBeUndefined();
-    const json = JSON.stringify(s);
-    expect(json).not.toMatch(/availability|ratingValue|reviewCount|aggregateRating|Review/);
-  });
-
-  it('emits no Offer at all when the catalogue carries no price', () => {
-    // The important half of the rule: a missing price must produce silence, not
-    // a guess. This is every product in the shipped catalogue today.
-    for (const empty of [undefined, null, '', 0, -5, 'n/a']) {
-      const s = buildProductSchema({ ...FULL_COMMERCIAL_ROW, current_price: empty as never });
+  it('omits stored and live prices, availability and ratings without a verified visible offer', () => {
+    for (const price of [199.95, undefined, null, '', 0, -5, 'n/a']) {
+      const s = buildProductSchema({ ...FULL_COMMERCIAL_ROW, current_price: price as never });
       expect(s.offers).toBeUndefined();
-      expect('offers' in s).toBe(false);
+      expect(s.aggregateRating).toBeUndefined();
+      expect(JSON.stringify(s)).not.toMatch(/availability|ratingValue|reviewCount|aggregateRating|Review|priceCurrency/);
     }
   });
 

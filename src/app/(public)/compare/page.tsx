@@ -1,3 +1,4 @@
+import { countLiveComparisonProducts } from '@/lib/comparison-liveness';
 import { ensureDbReady } from '@/lib/init';
 import type { CSSProperties } from 'react';
 import getDb from '@/lib/db';
@@ -42,11 +43,14 @@ export async function generateMetadata({
 export default function CompareIndexPage() {
   ensureDbReady();
   // Explicit column list (allow-list habit): only public-safe fields are read.
-  const comparisons = getDb()
+  const db = getDb();
+  const comparisons = db
     .prepare(
-      `SELECT title, slug, description FROM comparisons WHERE status = 'published' ORDER BY created_at DESC`,
+      `SELECT title, slug, description, product_ids FROM comparisons WHERE status = 'published' ORDER BY created_at DESC`,
     )
-    .all() as { title: string; slug: string; description: string }[];
+    .all() as { title: string; slug: string; description: string; product_ids: string }[];
+  const live = db.prepare("SELECT 1 FROM products WHERE id = ? AND status = 'published' AND deleted_at IS NULL");
+  const availableComparisons = comparisons.filter(c => countLiveComparisonProducts(c.product_ids, id => Boolean(live.get(id))) >= 2);
 
   return (
     <div className="container-page py-6 sm:py-10">
@@ -73,14 +77,14 @@ export default function CompareIndexPage() {
         </p>
       </div>
 
-      {comparisons.length === 0 ? (
+      {availableComparisons.length === 0 ? (
         <p className="text-ink-muted">No comparisons published yet.</p>
       ) : (
         /* Same white card grammar as the catalogue: the index had been left on
            the pre-redesign skin (grey hairlines, purple links) while every
            surface around it moved. */
         <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {comparisons.map((c, cmpIndex) => (
+          {availableComparisons.map((c, cmpIndex) => (
             <li
               key={c.slug}
               className="shop-card group flex flex-col !p-5"

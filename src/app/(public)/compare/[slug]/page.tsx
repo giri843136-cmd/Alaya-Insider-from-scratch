@@ -12,6 +12,7 @@ import { enrichProductsWithLivePrice } from '@/lib/amazon-price';
 import { resolveVisitorStore } from '@/lib/geo';
 import { safeOutboundUrl } from '@/lib/outbound-url';
 import { parseIdList, parseStringList } from '@/lib/json-lists';
+import { countLiveComparisonProducts } from '@/lib/comparison-liveness';
 import { resolveDestination } from '@/lib/store-labels';
 
 // Geo-aware rendering (visitor store) requires per-request evaluation.
@@ -22,7 +23,7 @@ export const dynamic = 'force-dynamic';
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   ensureDbReady();
   const { slug } = await params;
-  const comparison = getDb().prepare('SELECT * FROM comparisons WHERE slug = ?').get(slug) as any;
+  const comparison = getDb().prepare("SELECT * FROM comparisons WHERE slug = ? AND status = 'published'").get(slug) as any;
   if (!comparison) return { title: 'Comparison Not Found' };
   // og:image = first LIVE member's primary_image (parsed from product_ids JSON;
   // dead/draft members never supply the share image).
@@ -36,7 +37,10 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       if (row && row.primary_image) { cmpImage = row.primary_image; break; }
     }
   } catch { /* malformed product_ids -> no image, never invented */ }
+  const live = getDb().prepare("SELECT 1 FROM products WHERE id = ? AND status = 'published' AND deleted_at IS NULL");
+  const liveCount = countLiveComparisonProducts(comparison.product_ids, id => Boolean(live.get(id)));
   return {
+    ...(liveCount < 2 ? { robots: { index: false, follow: true } } : {}),
     title: `${comparison.title} — Alaya Insider`,
     description: comparison.description || `Side-by-side: ${comparison.title}.`,
     ...canonicalMeta(`/compare/${slug}`),
@@ -127,6 +131,9 @@ export default async function ComparisonPage({ params }: { params: Promise<{ slu
       {comparison.description && <p className="section-subtitle">{comparison.description}</p>}
       </header>
 
+      {products.length < 2 && (
+        <p className="text-sm text-ink-muted">This comparison is currently unavailable because fewer than two products are published. <Link className="underline" href="/products">Browse products</Link>.</p>
+      )}
       {products.length >= 2 && (
         <>
           {/* Mobile: Cards */}

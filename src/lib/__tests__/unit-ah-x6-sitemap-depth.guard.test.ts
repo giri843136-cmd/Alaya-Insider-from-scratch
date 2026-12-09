@@ -200,6 +200,14 @@ describe('UNIT AH — X6 sitemap depth emission', () => {
     expect(offenders.length === 0 ? '' : `SITEMAP SANITY VIOLATIONS: ${offenders.join('; ')}`).toBe('');
   });
 
+  test('depth-three breadcrumbs and empty-state links use the canonical parent path', async () => {
+    const html = await renders(['ah-main3', 'ah-hollow-mid', 'ah-live-leaf']);
+    expect(html).toContain('href="/category/ah-main3/ah-hollow-mid"');
+    expect(html).not.toContain('href="/category/ah-hollow-mid"');
+    expect(html).toContain('Check price and availability at the retailer');
+    expect(html).not.toContain('Prices and availability on Amazon');
+  });
+
   test('THE DIFF IS THE RULE: entered = live depth-3 set, left = empty set', async () => {
     const paths = await categoryPaths();
     const entered = [

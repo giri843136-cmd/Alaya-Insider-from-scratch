@@ -17,6 +17,9 @@
  * seams at all still comes back as ONE paragraph, verbatim.
  */
 
+import { htmlToText } from '@/lib/html-to-text';
+import { sanitizeEditorialHtml } from '@/lib/sanitize-editorial-html';
+
 /** A leading section label: "FABRIC - ", "DESIGN -", "Care & Fit:" … */
 const LABEL_AT_START = /^(?:[A-Z][A-Z0-9 &/+'-]{2,28}\s?[-–]\s?|[A-Z][A-Za-z0-9 &/+'-]{2,40}:\s)/;
 
@@ -29,7 +32,12 @@ function splitSentences(paragraph: string): string[] {
 }
 
 export function productDetailParagraphs(text: string | null | undefined, maxParagraphs = 12): string[] {
-  const raw = String(text ?? '').replace(/\r\n?/g, '\n').trim();
+  const input = String(text ?? '').replace(/\r\n?/g, '\n').trim();
+  // Some legacy descriptions contain actual HTML; render its sanitized text,
+  // not literal <p> tags. Plain-text supplier descriptions remain untouched.
+  const raw = /<\/?(?:p|div|br|ul|ol|li|h[1-6])(?:\s[^>]*)?\s*\/?>/i.test(input)
+    ? htmlToText(sanitizeEditorialHtml(input)).replace(/\n/g, '\n\n')
+    : input;
   if (!raw) return [];
 
   const out: string[] = [];
