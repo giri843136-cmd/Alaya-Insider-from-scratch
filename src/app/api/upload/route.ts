@@ -4,6 +4,7 @@ import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
 import { v4 as uuid } from 'uuid';
 import { rateLimit, getClientIP } from '@/lib/rate-limit';
+import { MEDIA_UPLOAD_RATE_LIMIT, MEDIA_UPLOAD_RATE_WINDOW_MS } from '@/lib/media-upload-limits';
 import { normalizeImageSource } from '@/lib/image-provenance';
 import { detectSafeImageMime, imageExtension, isSafeLegacySvg, safeOriginalFilename, type SafeImageMime } from '@/lib/upload-image-validation';
 import path from 'node:path';
@@ -17,8 +18,12 @@ export async function POST(req: NextRequest) {
   const user = await getAuthUser();
   if (!user || !(user.permissions.all || user.permissions.products || user.permissions.articles || user.permissions.products_content)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const rl = rateLimit(`upload:${getClientIP(req)}`, 20, 60_000);
-  if (!rl.allowed) {
+  // One 500-image batch should not pause every 20 files. Keep durable limits
+  // both per IP and per authenticated account, and process each file through
+  // the existing single-file validation and storage path.
+  const ipLimit = rateLimit(`upload:${getClientIP(req)}`, MEDIA_UPLOAD_RATE_LIMIT, MEDIA_UPLOAD_RATE_WINDOW_MS);
+  const userLimit = rateLimit(`upload-user:${user.id}`, MEDIA_UPLOAD_RATE_LIMIT, MEDIA_UPLOAD_RATE_WINDOW_MS);
+  if (!ipLimit.allowed || !userLimit.allowed) {
     return NextResponse.json(
       { error: 'Too many uploads. Please wait.' },
       { status: 429, headers: { 'Retry-After': '60' } },

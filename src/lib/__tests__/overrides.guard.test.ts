@@ -28,10 +28,14 @@ describe("package.json overrides compliance", () => {
     expect(pkg.overrides?.["postcss-selector-parser"]).toBe("6.1.5");
   });
 
-  it("glob is overridden to 14.0.2", () => {
+  it("glob and affected transitive dependencies are overridden to patched versions", () => {
     const raw = fs.readFileSync(PACKAGE_PATH, "utf-8");
     const pkg = JSON.parse(raw);
-    expect(pkg.overrides?.glob).toBe("14.0.2");
+    expect(pkg.overrides?.glob).toBe("14.0.6");
+    expect(pkg.overrides?.flatted).toBe("3.5.0");
+    expect(pkg.overrides?.["js-yaml@^3"]).toBe("3.15.3");
+    expect(pkg.overrides?.["minimatch@^11"]).toBe("11.0.10");
+    expect(pkg.dependencies?.nodemailer).toBe("^10.6.5");
   });
 
   // 2026-12-02: minimatch 7.0.0–11.0.7 carries three advisories, one of them
