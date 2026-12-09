@@ -104,7 +104,7 @@ export default async function RootLayout({
             (not `content`), so it must stay as raw HTML here, not via the
             Next.js metadata API. The spread-as-any bypasses React's type
             check for `value`, which is not a standard <meta> attribute. */}
-        <meta {...({ name: "impact-site-verification", value: "31825b63-f89d-4965-bce6-6cf30eb82fcd" } as any)} />
+        <meta {...({ name: "impact-site-verification", value: "9caad47c-ed44-46c6-b89e-90669417d4a2" } as any)} />
         {/* Mitgo ad-space ownership check (owner pasted the tag, 2026-12-02).
             Standard name/content, so it is ordinary HTML — but it sits here
             rather than in the `metadata` export so the two verification tags
