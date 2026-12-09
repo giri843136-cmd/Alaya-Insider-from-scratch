@@ -73,12 +73,7 @@ The same document records local production-build image delivery results, not a f
 
 ### Keyword research workpack
 
-The owner taxonomy worklist contains 451 nodes (15 departments, 103 categories, 333 subcategories). The completed workpack adds:
-- Candidate US and India query wording for all 451 nodes, explicitly marked as unvalidated hypotheses.
-- 26 qualitative SERP opportunities sampled on 2026-12-09, with dated competitor examples, query intent hypotheses, format notes and source URLs.
-- Separate source index, technical issue register, access blockers and 12-week execution plan.
-- No invented monthly search volume, keyword difficulty, ranking, traffic or demand data. Those remain dependent on Search Console and/or a documented keyword data export.
-- Suggested taxonomy URLs remain unverified. They must not be published/indexed or treated as canonical until the live crawl confirms the route and actual inventory.
+The draft workbook contains 451 owner-taxonomy nodes (15 departments, 103 categories and 333 subcategories), including the seed's existing keyword ideas and URLs. A separate sheet holds 26 qualitative US/India marketplace-language examples with sources and candidate URLs. These examples are not a complete 451-node keyword map, measured search demand, or a confirmed SERP opportunity analysis. The US/India keyword and intent columns in the taxonomy sheet remain blank. Suggested URLs are unverified, and must not be treated as live or canonical without checking inventory and routes. The issue register and 12-week plan are in this report; no separate source index or completed keyword workpack has been produced. No volumes, difficulty, rankings or traffic estimates are claimed.
 
 ### Security and checks
 
