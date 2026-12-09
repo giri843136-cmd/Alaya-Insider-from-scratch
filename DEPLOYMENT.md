@@ -177,11 +177,35 @@ pm2 logs alayainsider
 ```### Update Code
 
 ```bash
-# On your workstation — pushing IS the deploy on hPanel:
+# On your workstation — merging to main DOES NOT deploy on hPanel.
 npm test && npx tsc --noEmit && npm run build
-git push origin main
-# Rollback: git revert --no-edit <sha> && git push origin main
+git push origin main   # (via a merged PR — never push main directly)
 ```
+
+**After the merge you must start a deployment in hPanel.** Nothing in GitHub
+Actions builds or deploys this app: `ci.yml` only lints/tests/builds for
+verification, and `prod-db-guard.yml` is a manual read-only channel. The host
+previously restarted onto a stale build and kept serving the old sha, so always
+confirm the deployment landed:
+
+```bash
+curl -s https://alayainsider.com/api/version | head -c 200
+```
+
+Compare `sha` with the merge commit, and confirm `instance.runtime.stale` is
+`false` with `diskSha` equal to `sha`. If `diskSha` is unchanged after a
+restart, the build did not run — the process only restarted on the old
+artifact.
+
+If the build fails in `scripts/predeploy-backup.mjs`, read the emitted
+`hint`. A `liveApp.reason` of `http-403` means the build host was refused by
+the public verification endpoint; allow the build hostname at the edge or set
+`ALAYA_VERIFY_URL` to a reachable HTTPS URL serving this same deployment.
+Changing `DATABASE_PATH`/`ALAYA_DATA_DIR` does **not** fix a 403 — an empty
+`products` table at build time is this deployment's normal steady state
+(hPanel injects `DATABASE_PATH` at run time only).
+
+# Rollback: git revert --no-edit <sha> && push via a PR, then deploy in hPanel
 
 ## LiteSpeed 503 Error Page (Hostinger)
 
