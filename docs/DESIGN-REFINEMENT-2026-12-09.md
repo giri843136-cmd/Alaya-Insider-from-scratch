@@ -81,9 +81,15 @@ artwork sources.
   `/search`, `/journal`, `/about`, `/contact`.
 - **Crawl: 220 internal routes visited, 0 failures** (`/tmp/crawl.mjs`, follows every internal
   `href` from `/`, skipping `/api`, `/go`, `/md`, `/_next` and static assets).
-- Built CSS chunk contains the new tokens (`--brand:#1f2b33`, `--ivory-paper:#fbf9f6`,
-  `--stone-deep:#d8d0c4`) and **zero** occurrences of `d2b1a0`, `355e5a`, `51435a`, `f1eeeb`,
-  `e7e0df`, `e4c9bb`, `d9cece`, `30243b`.
+- All three stylesheets linked by `/` (`/_next/static/css/*.css`, 108,538 bytes concatenated —
+  note the **webpack** build serves CSS from `static/css/`, Turbopack from `static/chunks/`)
+  contain `--brand:#1f2b33`, `--stone:#eae4da`, `--ivory-paper:#fbf9f6` and **zero**
+  occurrences of `d2b1a0`, `355e5a`, `51435a`, `f1eeeb`, `e7e0df`, `e4c9bb`, `d9cece`,
+  `30243b`.
+- The preview server must be **restarted after a rebuild**. A `next start` that booted before
+  `next build` keeps serving the previous build's CSS (`static/chunks/...` while the new one
+  emits `static/css/...`). This was observed and corrected here; it is the exact failure
+  `src/lib/build-marker.ts` documents at length.
 
 
 
