@@ -23,6 +23,7 @@ const navItems = [
   { href: '/admin/articles', icon: '✎', label: 'Articles' },
   { href: '/admin/comparisons', icon: '⇄', label: 'Comparisons' },
   { href: '/admin/media', icon: '▣', label: 'Media' },
+  { href: '/admin/discovery', icon: '⌕', label: 'Discovery' },
   { href: '/admin/affiliate-links', icon: '↗', label: 'Affiliate Links' },
   { href: '/admin/messages', icon: '✉', label: 'Messages' },
   { href: '/admin/newsletter', icon: '✉', label: 'Newsletter' },
