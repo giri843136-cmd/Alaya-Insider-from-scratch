@@ -2,7 +2,7 @@ name: Summarize public SEO crawl
 on:
   push:
     branches: [arena/05a46346-alaya-insider-from-scratch]
-    paths: ['.github/workflows/seo-crawl-summary.yml']
+    paths: ['.github/workflows/seo-crawl-summary.yml', 'scripts/seo/analyze.py']
   workflow_dispatch:
     inputs:
       run_id:
