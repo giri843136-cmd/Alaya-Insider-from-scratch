@@ -5,3 +5,12 @@
 - Inspected the supplied prototype archive and existing Next.js repository; documented architecture differences, blockers and next steps in `docs/ALAYA-2-PRESERVATION-AND-AUDIT-2026-12-09.md`.
 - Added a read-only SQLite backup and hashed record comparison utility with fixture tests. It does not connect to or alter production.
 - No catalogue, product images, taxonomy, affiliate links, authentication, schema or production deployment changed. Production backup/inventory and redesign remain blocked pending a consistent copy of production data and assets.
+
+## 2026-12-09 — production preservation foundation (verification only)
+
+- Confirmed the responding production instance reports SQLite with an external database file and persistent media; no host path is exposed, so the file location remains to be confirmed on the host.
+- Independently confirmed the private `alaya-backups` bucket is current: 20 dated prefixes, newest `db/2026-12-08T181510-0c7bd94d/` holding one gzip part (2,559,649 B), `catalogue-seed.json` and `manifest.json`. Object metadata only; no bytes downloaded or altered.
+- Captured a read-only public observation of production (103 published products, 103 sitemap product URLs, 11 category and 30 brand URLs, `/api/uploads/…` image paths). All 21 slugs from the 2026-11-27 historical production baseline are absent from it; 20 are explained by the authorized dummy cleanup, and Kenhao's absence is unexplained and flagged as a possible loss to be resolved from a snapshot.
+- Added offline tooling: asset export/verify (`scripts/export-assets.py`), record baseline with asset reconciliation (`scripts/catalogue-baseline.py`), historical baseline comparison (`scripts/compare-historical-baseline.py`), public observation capture (`scripts/public-observation.py`); backup destinations inside the checkout are now refused. 17 fixture tests pass.
+- Wrote `docs/PRODUCTION-PRESERVATION-FOUNDATION-2026-12-09.md`: verified-vs-reported table, exact missing host metadata, backup/export/restore procedures, honest deliverable status, staging plan and next-phase design-integration mapping.
+- No production record, asset, bucket object, schema, deployment or configuration changed. Preservation is **not** verified; the gate stays closed until an authorized snapshot is restored and compared.
