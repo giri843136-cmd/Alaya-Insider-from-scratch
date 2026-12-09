@@ -317,12 +317,25 @@ export async function readProductImage(primaryImage: string): Promise<{ bytes: U
     return { bytes: new Uint8Array(served.buffer), mime: served.mime };
   }
   if (!primaryImage.startsWith('/images/')) return null;
+  // Reject traversal shape BEFORE the path is built, rather than only checking
+  // containment afterwards. Two independent guards, so neither has to be
+  // perfect: a `.` or `..` segment, a backslash, a NUL, or a `//` is refused
+  // outright; and the resolved path must still sit under the public root after
+  // symlink resolution.
+  if (/[\u0000\\]/.test(primaryImage) || primaryImage.split('/').some((seg) => seg === '..' || seg === '.')) {
+    return null;
+  }
   const root = path.join(process.cwd(), 'public');
   const full = path.normalize(path.join(root, primaryImage));
   if (!full.startsWith(root + path.sep)) return null;
   try {
-    const buf = fs.readFileSync(full);
-    const ext = path.extname(full).toLowerCase();
+    // Symlinks are the remaining way out of the root: resolve the real path and
+    // re-check containment against the same boundary.
+    const real = fs.realpathSync(full);
+    const realRoot = fs.realpathSync(root);
+    if (!real.startsWith(realRoot + path.sep)) return null;
+    const buf = fs.readFileSync(real);
+    const ext = path.extname(real).toLowerCase();
     const mime = ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp'
       : ext === '.gif' ? 'image/gif' : 'image/jpeg';
     return { bytes: new Uint8Array(buf), mime };

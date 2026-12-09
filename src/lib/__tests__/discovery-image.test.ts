@@ -135,3 +135,37 @@ describe('image search: right index, right space', () => {
     expect(src).toContain("startsWith('/api/uploads/')");
   });
 });
+
+describe('catalogue image reading is confined to the public root', () => {
+  const root = `${process.cwd()}/public`;
+
+  it('refuses traversal shapes before the path is even built', async () => {
+    const { readProductImage } = await import('../discovery/vector-index');
+    for (const bad of [
+      '/images/../../etc/passwd',
+      '/images/./secret.jpg',
+      '/images/a/../../b.jpg',
+      '/images\\..\\..\\etc\\passwd',
+      '/images/a\u0000.jpg',
+    ]) {
+      await expect(readProductImage(bad)).resolves.toBeNull();
+    }
+  });
+
+  it('refuses any prefix other than the two real storage shapes', async () => {
+    const { readProductImage } = await import('../discovery/vector-index');
+    for (const bad of ['/etc/passwd', 'public/images/a.jpg', '/../public/images/a.jpg']) {
+      await expect(readProductImage(bad)).resolves.toBeNull();
+    }
+  });
+
+  it('still reads a genuine catalogue image', async () => {
+    const { readProductImage } = await import('../discovery/vector-index');
+    const got = await readProductImage('/images/products/bo-beosound-a1.jpg');
+    expect(got).not.toBeNull();
+    expect(got!.bytes.length).toBeGreaterThan(1000);
+    expect(got!.mime).toBe('image/jpeg');
+    // And the bytes really came from inside the public root.
+    expect(fs.existsSync(`${root}/images/products/bo-beosound-a1.jpg`)).toBe(true);
+  });
+});
