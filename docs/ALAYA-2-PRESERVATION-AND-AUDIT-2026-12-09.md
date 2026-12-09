@@ -2,6 +2,10 @@
 
 Status: **partial audit, not release approval**. Branch: `arena/cc60ef82-alaya-insider-from-scratch`, base `02fa644aa1c3e3f5372e3edc1c37949ee64f0099`. No production deployment or migration was performed.
 
+## Update 2026-12-09
+
+A dedicated restore-verification and historical-investigation report now exists: `docs/PRESERVATION-RESTORE-VERIFICATION-2026-12-09.md`. It supersedes the preservation details below where they differ, and it records that restore verification is still blocked for want of an authorized copy of the archive.
+
 ## Design reference
 
 The supplied Drive archive `agon-agent_1-f2426965.zip` is a Vite/React prototype, not this Next.js application. Its homepage uses an asymmetric editorial hero, warm ivory, dark ink and gold/green accents, image-led collections, and a search box. Its `src/data.ts` contains sample products and departments; its own preservation report explicitly says no production database is connected and links are demonstrations. Do not import its sample catalogue, images, taxonomy or claims into production. Translate the presentation against existing database-backed components after the production preservation gate is satisfied. Screenshot-level and mobile fidelity have not yet been verified.
