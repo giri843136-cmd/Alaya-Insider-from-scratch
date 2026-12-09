@@ -24,7 +24,14 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 
-jest.mock('uuid', () => ({ v4: () => `u-${Math.random().toString(36).slice(2)}` }));
+// Deterministic and FIXED-LENGTH. This was `Math.random().toString(36).slice(2)`,
+// which yields ids of varying length: every run built a database with different
+// row widths, a different page count and different free space. That made test 3
+// flaky — the "middle page" it corrupts could land on a page of zeroed free
+// space, where zeroing it again changes nothing and the damage goes undetected.
+// A counter with a fixed width makes the layout identical on every run.
+let mockSeq = 0;
+jest.mock('uuid', () => ({ v4: () => `u-${String((mockSeq += 1)).padStart(12, '0')}` }));
 
 const ROOT = process.cwd();
 const VERIFIER = path.join(ROOT, 'scripts', 'verify-db-backup.mjs');
@@ -219,9 +226,47 @@ describe('verify-db-backup', () => {
     const buf = fs.readFileSync(target);
     const pageSize = buf.readUInt16BE(16) || 4096;
     const pages = Math.floor(buf.length / pageSize);
-    const page = Math.max(1, Math.floor(pages / 2)); // never page 0 (the schema root)
+
+    // Never page 0 (the schema root), and never a page that is already all
+    // zeros: SQLite leaves zeroed free-space pages inside a valid file, so
+    // zeroing one damages nothing and the test would assert against a database
+    // that is still perfectly intact. Walk outwards from the middle to the
+    // nearest page that actually holds bytes.
+    const isBlank = (n: number) =>
+      buf.subarray(n * pageSize, (n + 1) * pageSize).every((b) => b === 0);
+    const middle = Math.max(1, Math.floor(pages / 2));
+    let page = -1;
+    for (let off = 0; off < pages; off += 1) {
+      for (const candidate of [middle + off, middle - off]) {
+        if (candidate >= 1 && candidate < pages && !isBlank(candidate)) {
+          page = candidate;
+          break;
+        }
+      }
+      if (page !== -1) break;
+    }
+    expect(page).toBeGreaterThan(0);
+
+    const before = Buffer.from(buf.subarray(page * pageSize, (page + 1) * pageSize));
     buf.fill(0, page * pageSize, (page + 1) * pageSize);
     fs.writeFileSync(target, buf);
+
+    // The download carries the -wal alongside the main file. While that WAL is
+    // valid, SQLite RECOVERS the page we just destroyed from it — so the
+    // database is correctly found to be intact and this test could never be
+    // deterministic. That is genuine recovery behaviour, not corruption: a
+    // snapshot damaged in transit would not arrive with a pristine WAL that
+    // silently repairs it. Drop the journalling files so the damage is real.
+    // (This is what made the test order-dependent before: whether the page was
+    // still in the WAL depended on when the last checkpoint ran.)
+    for (const suffix of ['-wal', '-shm']) {
+      fs.rmSync(path.join(dir, `alaya.db${suffix}`), { force: true });
+    }
+    // Prove the damage landed, so a future layout change fails here with a clear
+    // message instead of silently weakening the assertion below.
+    const after = fs.readFileSync(target).subarray(page * pageSize, (page + 1) * pageSize);
+    expect(before.some((b) => b !== 0)).toBe(true);
+    expect(after.every((b) => b === 0)).toBe(true);
 
     const { code, out, manifest } = runVerifier(dir);
     expect(code).not.toBe(0);
