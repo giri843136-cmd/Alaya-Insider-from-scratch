@@ -72,6 +72,25 @@ function imageIntakeSummary(report: ImageIntakeReport | null, leftover = 0) {
   };
 }
 
+/** The archive's own tally — kept apart from the link intake so neither can hide the other. */
+function archiveSummary(report: { outcomes: Array<{ sourceUrl: string; status: string; reason?: string }> } | null, error: string | null) {
+  if (!report) return error ? { error } : undefined;
+  const counts = { stored: 0, reused: 0, failed: 0 };
+  for (const o of report.outcomes) {
+    if (o.status === 'stored') counts.stored += 1;
+    else if (o.status === 'reused') counts.reused += 1;
+    else counts.failed += 1;
+  }
+  return {
+    ...counts,
+    supplied: report.outcomes.length,
+    failures: report.outcomes
+      .filter((o) => o.status === 'failed')
+      .slice(0, 10)
+      .map((o) => ({ url: o.sourceUrl, reason: o.reason })),
+  };
+}
+
 export async function POST(req: NextRequest) {
   const user = await getAuthUser();
   if (!user || !(user.permissions.all || user.permissions.products)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -84,12 +103,20 @@ export async function POST(req: NextRequest) {
     // as text — UTF-8, BOM stripped inside the parser.
     const contentType = req.headers.get('content-type') || '';
     let csv = '';
+    let imageArchiveBytes: { bytes: Uint8Array } | null = null;
     let workbook: { sheetName: string; rows: number; columns: number } | null = null;
     if (contentType.includes('multipart/form-data')) {
       const form = await req.formData();
       const f = form.get('file');
       if (!(f instanceof File)) {
         return NextResponse.json({ error: 'Attach a .csv file in the "file" field' }, { status: 400 });
+      }
+      // The image archive is a SECOND, optional part of the same submission:
+      // the file being imported stays the one in "file", and the pictures the
+      // owner already has arrive beside it.
+      const archive = form.get('images');
+      if (archive instanceof File && archive.size > 0) {
+        imageArchiveBytes = { bytes: new Uint8Array(await archive.arrayBuffer()) };
       }
       // BYTES BEFORE TEXT (owner report, 2026-11-29). `f.text()` decodes an
       // .xlsx as if it were UTF-8, which turns a ZIP archive into mojibake and
@@ -246,6 +273,29 @@ export async function POST(req: NextRequest) {
     // In preview this happens inside the rolled-back transaction, so preview
     // still writes nothing.
     const previewBrands = new Set<string>();
+
+    // ── IMAGES THAT ALREADY ARRIVED AS FILES (owner, 2026-12-11) ───────────
+    // A supplier CDN can answer this server with 403 while serving the same
+    // file to a browser (hotlink protection: the browser sends a Referer, this
+    // server cannot). Rather than leave 83 products image-less, the owner's
+    // browser-downloaded archive is accepted as the transport. It is read
+    // FIRST, and a picture it supplies is already on disk before the download
+    // pass runs — so a link that can still be fetched is REUSED, not duplicated.
+    let archiveReport: Awaited<ReturnType<typeof import('@/lib/supplier-image-archive').storeArchiveImages>> | null = null;
+    let archiveError: string | null = null;
+    if (imageArchiveBytes) {
+      try {
+        const { readZip, readArchiveManifest, storeArchiveImages, applyArchiveImages } = await import('@/lib/supplier-image-archive');
+        const entries = readZip(Buffer.from(imageArchiveBytes.bytes));
+        const manifest = readArchiveManifest(entries);
+        archiveReport = storeArchiveImages(entries, manifest, { uploadedBy: user.id });
+        csv = applyArchiveImages(csv, archiveReport.byUrl);
+      } catch (e: any) {
+        // A refused archive must not silently become a link-only import: the
+        // operator is told why, and the rows keep their honest refusal.
+        archiveError = e?.message || 'the image archive could not be read';
+      }
+    }
 
     let imageIntake: ImageIntakeReport | null = null;
     if (url.searchParams.get('fetchImages') !== '0' && findDriveImageUrls(csv).length) {
@@ -411,6 +461,7 @@ export async function POST(req: NextRequest) {
           blockers: withImageFix(summarizeImportBlockers(report.rows as any), imageIntake !== null),
           ...(previewBrands.size ? { brandsCreated: [...previewBrands].sort() } : {}),
           ...(imageIntakeSummary(imageIntake, leftoverImageLinks) ? { images: imageIntakeSummary(imageIntake, leftoverImageLinks) } : {}),
+          ...(archiveSummary(archiveReport, archiveError) ? { imageArchive: archiveSummary(archiveReport, archiveError) } : {}),
           ...(parsed.fileWarnings?.length ? { fileWarnings: parsed.fileWarnings } : {}),
           safeChunk,
           ...(nameMapping ? { columnMapping: nameMapping } : {}),

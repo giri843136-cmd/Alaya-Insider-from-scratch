@@ -34,6 +34,18 @@ interface PreviewResult {
   images?: ImageIntakeNote;
   /** Brands the file names that do not exist yet — created on Apply. */
   brandsCreated?: string[];
+  /** Pictures the operator supplied as a zip, read before the download pass. */
+  imageArchive?: ImageArchiveNote;
+}
+
+interface ImageArchiveNote {
+  /** Files the archive's manifest named. */
+  supplied: number;
+  stored: number;
+  reused: number;
+  failed: number;
+  error?: string;
+  failures: { url: string; reason?: string }[];
 }
 
 interface ImageIntakeNote {
@@ -110,6 +122,9 @@ const BUCKETS: { key: string; label: string; tone: string }[] = [
  */
 export default function AdminImport() {
   const [file, setFile] = useState<File | null>(null);
+  // Pictures the operator already has, when the supplier's CDN refuses this
+  // server (hotlink protection). Bound to products by the archive's manifest.
+  const [imageArchive, setImageArchive] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [defaultCategory, setDefaultCategory] = useState('');
   const [nameColumn, setNameColumn] = useState('');
@@ -190,6 +205,7 @@ export default function AdminImport() {
     try {
       const form = new FormData();
       form.append('file', file);
+      if (imageArchive) form.append('images', imageArchive);
       const data = await writeAdmin(query({ preview: '1' }), { method: 'POST', body: form });
       setPreview(data);
       setPreviewFileStamp(file.lastModified);
@@ -219,6 +235,7 @@ export default function AdminImport() {
     try {
       const form = new FormData();
       form.append('file', file);
+      if (imageArchive) form.append('images', imageArchive);
       const params: Record<string, string> = {};
       if (resumeFrom > 0) params.resumeFrom = String(resumeFrom);
       // Resume re-enters batch mode; a plain apply stays on the single-shot path.
@@ -447,6 +464,27 @@ export default function AdminImport() {
           )}
         </div>
 
+        <div>
+          <label className="text-sm font-medium text-gray-700 mb-1 block">Product images (optional .zip)</label>
+          <input
+            type="file"
+            accept=".zip,application/zip"
+            onChange={e => { setImageArchive(e.target.files?.[0] ?? null); setPreview(null); setPreviewFileStamp(null); setResult(null); }}
+            className="text-sm"
+          />
+          <p className="mt-1 text-xs text-gray-500">
+            Use this when the image host refuses this server (&ldquo;the image host answered HTTP 403&rdquo;) but the
+            pictures open in your browser. Download them once in the browser, zip them with a
+            <span className="font-medium text-gray-700"> manifest.csv</span> listing each file beside its source URL,
+            and attach it here — every picture is checked as a real image and stored, and the manifest is what binds a
+            file to its product. Files supplied this way are recorded as{' '}
+            <span className="font-medium text-gray-700">owner-supplied-archive</span>, not as a supplier permission.
+          </p>
+          {imageArchive && (
+            <p className="mt-1 text-xs text-emerald-700">“{imageArchive.name}” will be read with this submission.</p>
+          )}
+        </div>
+
         {/* UNIT E controls: explicit, visible remedies for the Octoparse shape. */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
@@ -566,6 +604,37 @@ export default function AdminImport() {
                 on Apply, so the products can be imported:
               </p>
               <p className="text-xs text-sky-800 mt-1">{preview.brandsCreated!.join(', ')}</p>
+            </div>
+          )}
+          {/* PICTURES THE OPERATOR SUPPLIED AS FILES. Read before the download
+              pass, so a link that can still be fetched reuses this file rather
+              than writing a second copy. */}
+          {preview.imageArchive && (
+            <div className={`border rounded-md p-3 space-y-1 ${preview.imageArchive.error ? 'border-red-200 bg-red-50/60' : 'border-sky-200 bg-sky-50/60'}`}>
+              {preview.imageArchive.error ? (
+                <p className="text-xs text-red-800">
+                  The image archive could not be used: {preview.imageArchive.error}. The rows it would have
+                  covered keep their refusal.
+                </p>
+              ) : (
+                <>
+                  <p className="text-xs text-sky-900">
+                    Pictures supplied as files: <strong>{preview.imageArchive.supplied}</strong> in the archive —
+                    {' '}{preview.imageArchive.stored} newly stored
+                    {preview.imageArchive.reused ? `, ${preview.imageArchive.reused} already on the site` : ''}
+                    {preview.imageArchive.failed ? `, ${preview.imageArchive.failed} refused` : ''}.
+                  </p>
+                  {preview.imageArchive.failed > 0 && (
+                    <ul className="text-xs text-sky-800 mt-1 space-y-0.5">
+                      {preview.imageArchive.failures.map((f: { url: string; reason?: string }) => (
+                        <li key={f.url} className="break-all">
+                          <span className="font-mono">{f.url}</span> — {f.reason}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </>
+              )}
             </div>
           )}
           {/* IMAGES FROM DRIVE, COPIED IN. They are files on this site now, not
