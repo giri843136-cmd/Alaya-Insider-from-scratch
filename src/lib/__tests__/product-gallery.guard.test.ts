@@ -74,8 +74,16 @@ describe('one list of images, whoever wrote the cell', () => {
   it('stores at most five gallery addresses beside the primary image', () => {
     const many = [A, B, C, D, '/api/uploads/drive-eee.jpg', '/api/uploads/drive-fff.jpg'];
     expect(galleryForStorage('/api/uploads/drive-primary.jpg', many)).toHaveLength(MAX_GALLERY_IMAGES);
-    expect(galleryForStorage(A, [A, B, C])).toEqual([A, B, C]); // written is kept
-    expect(productGalleryImages(A, [A, B, C])).toEqual([A, B, C]); // …and shown once
+    // Five slots are spent on FIVE DIFFERENT views: the primary's repetition no
+    // longer consumes one (2026-12-11 — a six-image listing used to store five).
+    expect(galleryForStorage(A, [A, B, C])).toEqual([B, C]);
+    // What the page RENDERS is unchanged: the primary, then every other view, once.
+    expect(productGalleryImages(A, [B, C])).toEqual([A, B, C]);
+    // A six-image row now keeps all six: primary + five distinct gallery views.
+    expect(galleryForStorage(A, [A, B, C, D, '/api/uploads/drive-eee.jpg', '/api/uploads/drive-fff.jpg']))
+      .toHaveLength(MAX_GALLERY_IMAGES);
+    expect(productGalleryImages(A, [B, C, D, '/api/uploads/drive-eee.jpg', '/api/uploads/drive-fff.jpg']))
+      .toHaveLength(MAX_PRODUCT_IMAGES);
   });
 });
 

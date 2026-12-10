@@ -94,7 +94,26 @@ export function productGalleryImages(primaryImage: unknown, galleryImages: unkno
  * order, de-duplicated, at most five so the product never exceeds six. A cell
  * that repeats the primary image keeps that repetition: nothing the row wrote
  * is dropped, and the page de-duplicates when it renders.
+ *
+ * WHAT THE PRIMARY COSTS (fixed 2026-12-11). This took the first five entries of
+ * the cell as-is, so when the cell's first entry WAS the primary — which is how
+ * a normal product feed writes its gallery, primary first — one of the five
+ * gallery slots was spent repeating a photograph already on the page, and the
+ * row's LAST real view was silently dropped. A six-image listing stored five.
+ *
+ * So the primary is skipped before the cap is applied: the gallery holds five
+ * views that are NOT the primary when the row offers them, and still falls back
+ * to the primary-first order when nothing else is left (a one-image product
+ * keeps its single address, which the page renders as the primary anyway).
  */
-export function galleryForStorage(_primaryImage: string, galleryCell: unknown): string[] {
-  return uniqueImages(expandImageList(galleryCell)).slice(0, MAX_GALLERY_IMAGES);
+export function galleryForStorage(primaryImage: string, galleryCell: unknown): string[] {
+  const all = uniqueImages(expandImageList(galleryCell));
+  const primary = typeof primaryImage === 'string' ? primaryImage.trim() : '';
+  if (!primary) return all.slice(0, MAX_GALLERY_IMAGES);
+
+  const others = all.filter((image) => image !== primary);
+  // Nothing but the primary: keep the row's own first address so the stored
+  // gallery is never empty for a product that has a photograph.
+  if (others.length === 0) return all.slice(0, MAX_GALLERY_IMAGES);
+  return others.slice(0, MAX_GALLERY_IMAGES);
 }
