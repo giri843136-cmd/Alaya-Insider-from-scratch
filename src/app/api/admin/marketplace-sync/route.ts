@@ -40,13 +40,32 @@ type SourceHealth = {
 
 function health(source: string): SourceHealth {
   const db = getDb();
+  /**
+   * `tracked` means "products this source can act on", NOT "rows already in the
+   * ledger".
+   *
+   * BUG THIS FIXES (owner, 2026-12-10): the page said "0 products are linked to
+   * a marketplace source" over a catalogue whose Ajio rows were imported,
+   * published and live. `tracked` was counting rows in `product_market_sync`,
+   * which only gains a row when a SYNC RUN matches a product — and the run
+   * refuses to start while tracked is 0. A circular gate: the table could only
+   * fill after the first sync, and the first sync could only run after the table
+   * filled. It could never start, no matter how many times the CSV was imported.
+   *
+   * Membership is `products.sync_source`, which the IMPORT writes. That is the
+   * same predicate the scheduler's own `tracked()` uses, so the page and the
+   * tick can no longer disagree about whether there is work to do.
+   */
   const counts = db.prepare(`
     SELECT COUNT(*) AS tracked,
-           SUM(CASE WHEN last_result = 'ok' THEN 1 ELSE 0 END) AS ok,
-           SUM(CASE WHEN last_result = 'failed' THEN 1 ELSE 0 END) AS failed,
-           MAX(checked_at) AS last_checked
-      FROM product_market_sync WHERE source = ?
-  `).get(source) as Record<string, unknown> | undefined;
+           SUM(CASE WHEN m.last_result = 'ok' THEN 1 ELSE 0 END) AS ok,
+           SUM(CASE WHEN m.last_result = 'failed' THEN 1 ELSE 0 END) AS failed,
+           MAX(m.checked_at) AS last_checked
+      FROM products p
+      LEFT JOIN product_market_sync m ON m.product_id = p.id AND m.source = ?
+     WHERE p.deleted_at IS NULL
+       AND COALESCE(p.sync_source, '') = ?
+  `).get(source, source) as Record<string, unknown> | undefined;
 
   const outOfStock = db.prepare(
     "SELECT COUNT(*) AS n FROM products WHERE COALESCE(availability,'') = 'out_of_stock' AND deleted_at IS NULL AND status = 'published'",
