@@ -11,6 +11,16 @@ interface Props {
   product: any;
   /** Position in its grid — used only to stagger the entrance, never to style. */
   index?: number;
+  /**
+   * Marks the single top result of a similarity search as the best match.
+   *
+   * Only discovery passes this, and only for the first card. It is NOT a claim
+   * that this product is right for the shopper — the ranking is a distance in
+   * an embedding space, and the UI is deliberately forbidden from printing a
+   * similarity number. The badge says "closest of the results we found",
+   * and the disclosure beside the grid says what that means.
+   */
+  bestMatch?: boolean;
 }
 
 /**
@@ -24,7 +34,7 @@ interface Props {
  * price on Amazon" note — no price, rating or review claim is ever invented
  * on a card.
  */
-export default function ProductCard({ product, index = 0 }: Props) {
+export default function ProductCard({ product, index = 0, bestMatch = false }: Props) {
   const p = product;
   const hasAffiliate = (p.global_active && p.global_affiliate_url) || (p.india_active && p.india_affiliate_url);
   const href = `/product/${p.slug}`;
@@ -50,6 +60,14 @@ export default function ProductCard({ product, index = 0 }: Props) {
           name is the only thing that changes colour on hover. */}
       <Link href={href} className="block" tabIndex={-1} aria-hidden="true">
         <div className="media-zoom relative aspect-square overflow-hidden rounded-lg bg-[#eae4da]">
+          {bestMatch && (
+            /* Deliberately not a percentage, a score or a "match" count: the
+               ranking is an embedding distance and the UI must not present it
+               as a confidence. This says only what is true — it ranked first. */
+            <span className="absolute left-2 top-2 z-10 rounded-full bg-[#1f2b33] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#f6f2ec] shadow-sm">
+              Closest match
+            </span>
+          )}
           {p.primary_image ? (
             /* PERF 2026-11-26: served through the optimizer at the card's own
                width. Same photograph, same object-cover crop, same classes. */

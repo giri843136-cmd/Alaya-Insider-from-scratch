@@ -1,6 +1,8 @@
 'use client';
 
+import { useState } from 'react';
 import PaidLinkTag from './PaidLinkTag';
+import HandoffNotice from './HandoffNotice';
 import { sendClickBeacon } from '@/lib/click-beacon';
 import { safeOutboundUrl } from '@/lib/outbound-url';
 import { resolveDestination, storeRegionLabel, type ResolvedDestination, type StoreSlot } from '@/lib/store-labels';
@@ -25,6 +27,8 @@ interface Destination {
   viaShortLink: boolean;
   countryLabel: string;
   flag: string;
+  /** True when the raw href forwarded through an affiliate/network host. */
+  viaHop: boolean;
 }
 
 /**
@@ -55,6 +59,10 @@ interface Destination {
  */
 export default function DestinationSelector({ product, compact = false }: Props) {
   const p = product;
+  // Which destination the shopper just committed to. Rendered as a polite
+  // status line; nothing is asked of the network, because the beacon must stay
+  // fire-and-forget and the browser is about to hand the page over.
+  const [handoff, setHandoff] = useState<{ store: string; viaHop: boolean } | null>(null);
 
   const toDestination = (key: 'in' | 'us', raw: unknown): Destination | null => {
     const href = safeOutboundUrl(raw);
@@ -92,6 +100,7 @@ export default function DestinationSelector({ product, compact = false }: Props)
       viaShortLink: identity.viaShortLink,
       countryLabel,
       flag,
+      viaHop: identity.viaHop,
     };
   };
 
@@ -116,7 +125,8 @@ export default function DestinationSelector({ product, compact = false }: Props)
     );
   }
 
-  const handleClick = (destination: string, store: string) => {
+  const handleClick = (destination: string, store: string, d: Destination) => {
+    setHandoff({ store: d.provider, viaHop: d.viaHop });
     // TASK 18: durable transport (sendBeacon, image-ping fallback) — replaces
     // bare fetch(), which the browser cancels when the tab unloads mid-request.
     try {
@@ -151,10 +161,14 @@ export default function DestinationSelector({ product, compact = false }: Props)
   const card = (d: Destination, isPrimary: boolean) => (
     <a
       key={d.key}
+      /* Stable hook for tests and analytics; also the anchor the handoff
+         notice is announced beside. */
+      id={`buy-${d.key}`}
+      data-store={d.provider}
       href={d.href}
       target="_blank"
       rel="noopener noreferrer nofollow sponsored"
-      onClick={() => handleClick(d.key === 'in' ? 'india' : 'global', d.key)}
+      onClick={() => handleClick(d.key === 'in' ? 'india' : 'global', d.key, d)}
       className={
         isPrimary
           ? 'group block rounded-xl border p-5 transition-all duration-200 hover:shadow-md border-accent/15 bg-accent/[0.015] hover:border-accent/30'
@@ -218,6 +232,16 @@ export default function DestinationSelector({ product, compact = false }: Props)
             : `Opens ${primary.provider} in a new tab — the price and availability you see there are ${primary.provider}'s.`}
         </p>
       </div>
+
+      {handoff && (
+        <div className="mb-3">
+          <HandoffNotice
+            store={handoff.store}
+            viaHop={handoff.viaHop}
+            className="rounded-lg border border-accent/15 bg-accent/[0.015] px-4 py-3"
+          />
+        </div>
+      )}
 
       <div className={`grid gap-3 ${secondary.length > 0 ? 'grid-cols-1' : 'grid-cols-1 max-w-md'}`}>
         {card(primary, true)}
