@@ -4,8 +4,8 @@ You asked: *"either i need to upload ready to publish file or chunks for 150
 times"*. Neither. One command, on the server, does the whole file.
 
 ```bash
-npm run import:feed data/imports/tatacliq-feed-01-full/READY-TO-PUBLISH.csv --dry-run
-npm run import:feed data/imports/tatacliq-feed-01-full/READY-TO-PUBLISH.csv --yes
+npm run import:feed data/imports/tatacliq-feed-01-full/PUBLISH-READY.csv --dry-run
+npm run import:feed data/imports/tatacliq-feed-01-full/PUBLISH-READY.csv -- --yes
 ```
 
 ---
@@ -35,10 +35,10 @@ gave them.
 npm run import:feed <file.csv> --dry-run
 
 # 2. Pilot: 50 real products, including their images.
-npm run import:feed <file.csv> --limit 50 --yes
+npm run import:feed <file.csv> --limit 50 -- --yes
 
 # 3. The whole feed. Safe to interrupt; re-run to continue.
-npm run import:feed <file.csv> --yes
+npm run import:feed <file.csv> -- --yes
 ```
 
 ## Why it is safe to interrupt
@@ -75,7 +75,7 @@ succeeding, the wall-clock is dominated by image transfer.
 not stop it, and re-run the same command if it ever does.
 
 ```bash
-nohup npm run import:feed data/imports/tatacliq-feed-01-full/READY-TO-PUBLISH.csv --yes \
+nohup npm run import:feed data/imports/tatacliq-feed-01-full/PUBLISH-READY.csv -- --yes \
   > /tmp/feed-import.log 2>&1 &
 ```
 

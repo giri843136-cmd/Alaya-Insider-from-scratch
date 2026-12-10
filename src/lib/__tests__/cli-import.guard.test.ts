@@ -63,6 +63,31 @@ describe('one-command feed import', () => {
     expect(src).toMatch(/FROM users/);
   });
 
+  it('reads --yes even when npm eats it (the silent no-op bug)', () => {
+    // `npm run import:feed <file> --yes` does NOT pass --yes to the script: npm
+    // claims it as its own flag and exports npm_config_yes instead. The
+    // documented command therefore printed a plan and imported nothing, and the
+    // owner would have believed 56,769 products were in the catalogue. The flag
+    // reader must fall back to npm's translation.
+    const src = read();
+    expect(src).toMatch(/npm_config_/);
+    expect(src).toMatch(/envFlag\(/);
+    // and --no-images / --no-resume survive as npm_config_images=false
+    expect(src).toMatch(/slice\(3\)/);
+  });
+
+  it('binds the resume journal to the target catalogue, not just the file', () => {
+    // A journal left by a half-finished run against another database used to
+    // "resume" past rows that were never written here, finishing with a
+    // success message and a third of the catalogue missing.
+    const src = read();
+    expect(src).toMatch(/catalogueKey\(\)/);
+    expect(src).toMatch(/resolveDbLocation/);
+    const fp = src.match(/const fingerprint = `([^`]+)`/);
+    expect(fp).toBeTruthy();
+    expect(fp![1]).toMatch(/catalogueKey\(\)/);
+  });
+
   it('batches under the image ceiling', () => {
     const src = read();
     const m = src.match(/const BATCH = (\d+)/);

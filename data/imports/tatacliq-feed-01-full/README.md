@@ -115,9 +115,27 @@ Three images per product cannot come from this feed without inventing URLs.
 
 ```bash
 npm run import:feed data/imports/tatacliq-feed-01-full/PUBLISH-READY.csv --dry-run
-npm run import:feed data/imports/tatacliq-feed-01-full/PUBLISH-READY.csv --limit 5 --yes
-npm run import:feed data/imports/tatacliq-feed-01-full/PUBLISH-READY.csv --yes
+npm run import:feed data/imports/tatacliq-feed-01-full/PUBLISH-READY.csv --limit 5 -- --yes
+npm run import:feed data/imports/tatacliq-feed-01-full/PUBLISH-READY.csv -- --yes
 ```
+
+**Use one file. Do not upload the 150 chunks.**
+
+The browser import panel cannot take this file: it enforces a **2 MB and 5,000
+row** ceiling per submission, and `PUBLISH-READY.csv` is 188 MB — roughly 94
+submissions even at the byte cap. The chunks exist only for that panel. The CLI
+importer reads the single file directly, streams it in batches, and resumes
+where it stopped if the run dies, so one command covers all 56,769 rows.
+
+Note the bare `--` before `--yes`: npm claims `--yes` as its own flag and never
+passes it to the script, which is why the command would otherwise print a plan
+and import nothing. The script now also reads npm's `npm_config_yes` translation,
+so both forms work.
+
+Image fetching is live work: the CSV carries one real Tata CLiQ URL per row and
+the run downloads and stores them, so expect it to take a while and to need
+network access to `img.tatacliq.com`. `--no-images` refuses every row in this
+file, by design.
 
 `status=ready` means they go live through the panel's normal publish step.
 To go straight to live instead, set the `status` column to `published` — the
