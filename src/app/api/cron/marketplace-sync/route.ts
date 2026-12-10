@@ -26,25 +26,25 @@ import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
 import { verifyCronSecret } from '@/lib/cron-auth';
 import { revalidateCatalogue } from '@/lib/revalidate';
-import { promotableDrops, reconcileFeed } from '@/lib/marketplace-sync/writer';
+import { promotableDrops } from '@/lib/marketplace-sync/writer';
 import { AMAZON_SOURCE, reconcileAmazonAvailability } from '@/lib/marketplace-sync/amazon';
-import {
-  describeFeed, fetchVcommissionFeed, parseFeedText, SYNC_CADENCE, VCOMMISSION_SOURCE, vcommissionFeedUrl,
-} from '@/lib/marketplace-sync/vcommission-adapter';
-import { chooseSnapshot, latestSnapshot } from '@/lib/marketplace-sync/snapshot';
+import { runSourceSync } from '@/lib/marketplace-sync/run';
+import { feedSources, knownSourceSlugs } from '@/lib/marketplace-sync/sources';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 export const maxDuration = 300;
 
 /**
- * Sources with a wired adapter.
+ * Every source with an adapter, read from the registry (`marketplace-sync/sources`)
+ * — never a second hand-maintained list.
  *
- * `ajio` pulls a feed and diffs it. `amazon` reads the cache the Creators API
- * refresh loop (`/api/cron/amazon-prices`) already maintains — no second network
- * call, and one vocabulary for "out of stock" across both.
+ * `ajio` and `tatacliq` pull a vCommission feed and diff it. `amazon` reads the
+ * cache the Creators API refresh loop (`/api/cron/amazon-prices`) already
+ * maintains — no second network call, and one vocabulary for "out of stock"
+ * across all of them.
  */
-const KNOWN_SOURCES = [VCOMMISSION_SOURCE, AMAZON_SOURCE] as const;
+const KNOWN_SOURCES = knownSourceSlugs();
 
 async function isAuthorized(req: NextRequest): Promise<boolean> {
   if (verifyCronSecret(req.headers)) return true;
@@ -59,12 +59,18 @@ async function runSync(req: NextRequest) {
   }
 
   const url = new URL(req.url);
-  const source = (url.searchParams.get('source') || VCOMMISSION_SOURCE).toLowerCase();
+  const source = (url.searchParams.get('source') || '').toLowerCase();
   const dryRun = url.searchParams.get('dry') === '1' || url.searchParams.get('dryRun') === 'true';
+  const force = url.searchParams.get('refresh') === '1';
 
-  if (!KNOWN_SOURCES.includes(source as (typeof KNOWN_SOURCES)[number])) {
+  // NO `source` MEANS EVERY SOURCE. The old default was campaign 10364, which
+  // silently treated "sync" as "sync Ajio" — the reason a second campaign could
+  // be imported and never updated.
+  const wanted = source ? [source] : KNOWN_SOURCES;
+  const unknown = wanted.filter((s) => !KNOWN_SOURCES.includes(s));
+  if (unknown.length) {
     return NextResponse.json(
-      { error: `Unknown source "${source}". Wired: ${KNOWN_SOURCES.join(', ')}.` },
+      { error: `Unknown source "${unknown[0]}". Wired: ${KNOWN_SOURCES.join(', ')}.` },
       { status: 400 },
     );
   }
@@ -85,80 +91,46 @@ async function runSync(req: NextRequest) {
   }
 
   /**
-   * CADENCE. vCommission regenerates campaign 10364's feed every 24 hours
-   * (dashboard, 2026-12-10), so downloading it on every hour of the cron would
-   * be 24 identical fetches and a false impression of freshness. The feed is
-   * pulled once per `pullEveryHours`; the runs in between replay the stored
-   * snapshot, which costs nothing and is exactly as current as the file it came
-   * from — the report always states the snapshot's age.
-   *
-   * `?refresh=1` forces a pull (the operator's "Run now" uses this).
+   * ONE PASS PER SOURCE, through the SAME runner the tick and the admin button
+   * use. Cadence lives inside the runner (a fresh snapshot is replayed rather
+   * than re-downloaded); `?refresh=1` forces a live pull.
    */
-  const force = url.searchParams.get('refresh') === '1';
-  let feed: Awaited<ReturnType<typeof fetchVcommissionFeed>> | null = null;
-
-  if (force) {
-    feed = await fetchVcommissionFeed({ url: vcommissionFeedUrl() });
-  } else {
-    // Cheap check: is the stored snapshot still inside the pull window?
-    const stored = latestSnapshot(source);
-    const due = !stored || stored.ageHours >= SYNC_CADENCE.pullEveryHours;
-    if (due) feed = await fetchVcommissionFeed({ url: vcommissionFeedUrl() });
+  const results = [];
+  for (const slug of wanted.filter((s) => s !== AMAZON_SOURCE)) {
+    results.push(await runSourceSync({ source: slug, dryRun, refresh: force }));
   }
 
-  const decision = chooseSnapshot(
-    source,
-    feed && feed.ok
-      ? { body: feed.body, rowCount: feed.rows.length, complete: feed.complete, origin: feed.origin }
-      : null,
-  );
-
-  if (!decision.usable) {
-    // NOTHING is a reported outcome, never a wipe and never a stale price shown
-    // as current. The site keeps the values it had and the run says why.
-    return NextResponse.json(
-      {
-        ok: false, source, changed: 0, dryRun,
-        error: feed && !feed.ok ? feed.error : decision.reason,
-        snapshot: decision.reason,
-        hint: 'The feed address defaults to the campaign 10364 download URL; if that fails, set VCOMMISSION_FEED_URL (Environment) to the current link and run with ?refresh=1.',
-      },
-      { status: 503 },
-    );
-  }
-
-  const snapshot = decision.snapshot;
-  // Parse the SNAPSHOT's bytes, not a second live copy: what is replayed and
-  // what is audited are the same file.
-  const rows = parseFeedText(snapshot.body.toString('utf8'));
-  if (!rows.length) {
-    return NextResponse.json(
-      { ok: false, source, changed: 0, dryRun, error: 'The snapshot parsed to zero rows — nothing written.' },
-      { status: 503 },
-    );
-  }
-
-  const report = reconcileFeed(rows, { source, idColumn: 'sku', dryRun, limit: 2000 });
   if (!dryRun) revalidateCatalogue();
   const db = getDb();
 
-  return NextResponse.json({
-    ok: report.errors.length === 0,
-    source,
-    dryRun,
-    feed: {
-      origin: snapshot.origin,
-      bytes: snapshot.bytes,
-      summary: describeFeed(rows),
-      // The age is the honest part of the report: "we checked" means "we looked
-      // at a file this old".
-      snapshotAgeHours: snapshot.ageHours,
-      fromSnapshot: decision.stale,
-      note: decision.note,
+  const first = results[0];
+  return NextResponse.json(
+    {
+      ok: results.every((r) => r.ok) && results.length > 0,
+      source: source || 'all',
+      dryRun,
+      // Every source that ran, including the ones that refused and why. A single
+      // object here would have been the old bug wearing a new shape.
+      sources: results.map((r) => ({
+        source: r.source,
+        ok: r.ok,
+        ran: r.ran,
+        reason: r.reason,
+        changed: r.changed,
+        tracked: r.tracked,
+        error: r.error,
+        report: r.report,
+        feed: r.feed,
+      })),
+      // Kept for the existing consumers that read the single-source shape.
+      changed: results.reduce((n, r) => n + r.changed, 0),
+      report: first?.report,
+      error: first?.error,
+      feed: first?.feed,
+      hint: 'A source with no feed address configured refuses WITHOUT a network call and names the environment variable to set.',
     },
-    report,
-    promote: dryRun ? [] : promotableDrops(db, source).slice(0, 12),
-  });
+    { status: results.length && results.every((r) => r.ok) ? 200 : 503 },
+  );
 }
 
 export async function GET(req: NextRequest) {

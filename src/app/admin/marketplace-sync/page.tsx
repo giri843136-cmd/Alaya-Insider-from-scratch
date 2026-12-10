@@ -19,6 +19,8 @@ import { adminFetch, writeAdmin, AdminWriteError } from '@/lib/admin-auth-contex
 
 interface SourceHealth {
   source: string;
+  /** The shop's name, from the registry — the table shows "Tata CLiQ", not a slug. */
+  label?: string;
   tracked: number;
   ok: number;
   failed: number;
@@ -48,6 +50,8 @@ interface Overview {
     trackedRows?: number;
     willDoWork?: boolean;
     idleReason?: string | null;
+    /** Per source: tracked, whether the tick would sync it, and why not. */
+    bySource?: Array<{ source: string; label: string; tracked: number; willSync: boolean; blockedReason: string | null }>;
   };
   promote: Drop[];
   outOfStock: OutRow[];
@@ -56,6 +60,11 @@ interface Overview {
 interface RunResult {
   ok: boolean;
   error?: string;
+  /** Why the run did or did not happen — e.g. "no feed address is configured…". */
+  reason?: string;
+  tracked?: number;
+  changed?: number;
+  source?: string;
   dryRun?: boolean;
   feed?: { origin: string; summary: string; snapshotAgeHours?: number; fromSnapshot?: boolean; note?: string };
   report?: {
@@ -75,6 +84,16 @@ export default function MarketplaceSyncPage() {
   const [running, setRunning] = useState<'live' | 'dry' | null>(null);
   const [result, setResult] = useState<RunResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /**
+   * WHICH SOURCE the buttons act on.
+   *
+   * Both buttons used to hardcode `source: 'ajio'`. With two campaigns imported,
+   * that meant the page could only ever sync one of them — the UI half of the same
+   * blind spot the API had. Defaults to the first FEED source (not Amazon, which
+   * reads a cache and has its own leg).
+   */
+  const [active, setActive] = useState<string>('ajio');
+  const feedSourceList = (data?.sources || []).filter((s) => s.source !== 'amazon');
 
   /**
    * ONE SOURCE OF TRUTH FOR "IS ANYTHING TRACKED".
@@ -130,7 +149,7 @@ export default function MarketplaceSyncPage() {
       const body = await writeAdmin('/api/admin/marketplace-sync', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ source: 'ajio', feedCsv: text, feedName: file.name }),
+        body: JSON.stringify({ source: active, feedCsv: text, feedName: file.name }),
       });
       setResult(body);
       await load();
@@ -153,7 +172,7 @@ export default function MarketplaceSyncPage() {
       const body = await writeAdmin('/api/admin/marketplace-sync', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ source: 'ajio', dryRun }),
+        body: JSON.stringify({ source: active, dryRun }),
       });
       setResult(body);
       if (!dryRun) await load();
@@ -187,7 +206,24 @@ export default function MarketplaceSyncPage() {
             product — publication stays your decision.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-end gap-2">
+          {feedSourceList.length > 1 && (
+            <label className="text-xs text-ink-muted">
+              <span className="mb-1 block font-medium">Source</span>
+              <select
+                value={active}
+                onChange={(e) => { setActive(e.target.value); setResult(null); }}
+                disabled={running !== null}
+                className="rounded-lg border border-line-strong bg-paper px-2 py-2 text-sm text-ink"
+              >
+                {feedSourceList.map((s) => (
+                  <option key={s.source} value={s.source}>
+                    {s.label || s.source} — {s.tracked} tracked
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <button
             type="button"
             onClick={() => void run(true)}
@@ -240,6 +276,29 @@ export default function MarketplaceSyncPage() {
       )}
 
       {/*
+        A SOURCE THAT IS TRACKED AND CANNOT SYNC.
+
+        This is the state that has no error anywhere: rows carry `sync_source`,
+        the timer is healthy, and the source has no feed address — so it is
+        counted as ours and never updated. It must be visible on the page, and it
+        must say exactly which environment variable turns it on.
+      */}
+      {(data?.scheduler?.bySource || [])
+        .filter((s) => s.tracked > 0 && s.blockedReason)
+        .map((s) => (
+          <section key={s.source} className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            <p className="font-semibold">
+              {s.label || s.source}: {s.tracked} product(s) tracked, but this source cannot sync yet.
+            </p>
+            <p className="mt-1">{s.blockedReason}</p>
+            <p className="mt-1 text-xs">
+              Until then those products keep the price and stock they were imported with — the run refuses
+              rather than applying another campaign&apos;s feed to them.
+            </p>
+          </section>
+        ))}
+
+      {/*
         THE WAY IN WHEN THE URL CANNOT WORK.
 
         The network's feed download has answered a server-side fetch with an
@@ -275,7 +334,15 @@ export default function MarketplaceSyncPage() {
           <h2 className="text-sm font-semibold">
             {result.dryRun ? 'Preview (nothing written)' : 'Run result'}
           </h2>
-          {result.error && <p className="mt-2 text-sm text-amber-700">{result.error}</p>}
+          {result.reason && (
+            <p className="mt-2 text-sm text-ink-muted">
+              {result.source ? <><strong>{result.source}</strong>: </> : null}
+              {result.reason}
+            </p>
+          )}
+          {result.error && result.error !== result.reason && (
+            <p className="mt-2 text-sm text-amber-700">{result.error}</p>
+          )}
           {result.feed && (
             <p className="mt-1 text-xs text-ink-muted">
               Feed: {result.feed.summary}

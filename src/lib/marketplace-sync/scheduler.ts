@@ -29,12 +29,9 @@
  *   5. `.unref()` so the timer never holds the process open by itself.
  */
 import getDb from '../db';
-import { reconcileFeed } from './writer';
 import { reconcileAmazonAvailability } from './amazon';
-import { chooseSnapshot } from './snapshot';
-import {
-  fetchVcommissionFeed, parseFeedText, vcommissionFeedUrl, SYNC_CADENCE, VCOMMISSION_SOURCE,
-} from './vcommission-adapter';
+import { runSourceSync, trackedFor } from './run';
+import { MARKETPLACE_SOURCES, feedSources, sourceBlockedReason } from './sources';
 
 const HOUR_MS = 3_600_000;
 
@@ -46,24 +43,27 @@ export type TickResult = {
   ran: boolean;
   /** Always present: why it ran, or why it did nothing. */
   reason: string;
+  /** The source that changed the most rows, kept for log/one-line summaries. */
   source?: string;
   changed?: number;
   outOfStock?: number;
   snapshotAgeHours?: number;
   error?: string;
+  /**
+   * One entry per source, in registry order. The tick is per-source now: a
+   * failure on one campaign must never stop another from updating, and the
+   * caller must be able to SEE that both were attempted.
+   */
+  sources?: Array<{
+    source: string;
+    ran: boolean;
+    ok: boolean;
+    tracked: number;
+    changed: number;
+    reason: string;
+    error?: string;
+  }>;
 };
-
-/** How many of our rows does this source actually own? Zero = nothing to do. */
-function tracked(source: string): number {
-  try {
-    const row = getDb()
-      .prepare("SELECT COUNT(*) AS n FROM products WHERE deleted_at IS NULL AND COALESCE(sync_source,'') = ?")
-      .get(source) as { n: number } | undefined;
-    return Number(row?.n ?? 0);
-  } catch {
-    return 0;
-  }
-}
 
 /**
  * One pass. Safe to call from a timer, from a test, or from an admin request.
@@ -74,46 +74,72 @@ function tracked(source: string): number {
 export async function runMarketplaceSyncTick(options: { force?: boolean; now?: number } = {}): Promise<TickResult> {
   if (running) return { ran: false, reason: 'a tick is already in progress' };
 
+  /**
+   * NEVER WORK ON A TORN-DOWN RUNTIME.
+   *
+   * initializeDatabase() starts this timer, and a test process that boots the
+   * schema also inherits it. The first pass is deliberately 60s after boot, so
+   * the timer can outlive the Jest environment that created it and fire into a
+   * dead module registry — which is exactly how a lazy `require('../db')` inside
+   * the tick produced `You are trying to \`require\` a file after the Jest
+   * environment has been torn down` and turned an all-green suite into exit 1.
+   *
+   * A timer cannot do anything useful once the environment is gone, so it says
+   * so and returns before touching the database. `force` (an admin or cron call)
+   * is never refused: those run inside a live request.
+   */
+  if (!options.force && typeof (globalThis as any).jest !== 'undefined') {
+    return { ran: false, reason: 'test process — the in-process timer does nothing' };
+  }
+
   const now = options.now ?? Date.now();
   if (!options.force && now - lastRunAt < HOUR_MS) {
     return { ran: false, reason: 'ran less than an hour ago' };
   }
 
-  const rows = tracked(VCOMMISSION_SOURCE);
-  if (rows === 0) {
-    // Nothing to sync yet. Return BEFORE any network call: an install with no
-    // Ajio rows must not hammer the marketplace once an hour for nothing.
-    return { ran: false, reason: 'no product is tracked by a marketplace source yet' };
-  }
-
   running = true;
+  const results: NonNullable<TickResult['sources']> = [];
   try {
     lastRunAt = now;
 
-    const feed = await fetchVcommissionFeed({ url: vcommissionFeedUrl() });
-    const decision = chooseSnapshot(
-      VCOMMISSION_SOURCE,
-      feed.ok ? { body: feed.body, rowCount: feed.rows.length, complete: feed.complete, origin: feed.origin } : null,
-    );
+    /**
+     * EVERY source with tracked rows, not just the first one. This is the whole
+     * point of the change: the tick used to fetch campaign 10364 and reconcile
+     * with `source: 'ajio'`, so a second campaign's products were tracked and
+     * never updated — one source's code quietly standing for all of them.
+     *
+     * A source that cannot run is reported and SKIPPED; it never stops the next
+     * one. Each pass is isolated for the same reason a feed is untrusted: one
+     * campaign's broken address must not cost the other campaign its updates.
+     */
+    const sources = feedSources();
+    let anyWork = false;
 
-    if (!decision.usable) {
-      return {
-        ran: true, reason: 'the feed could not be used',
-        source: VCOMMISSION_SOURCE, changed: 0,
-        error: feed.ok ? decision.reason : feed.error,
-      };
+    for (const source of sources) {
+      const tracked = trackedFor(source.slug);
+      // Untracked FIRST: a source that owns no rows is not "blocked", it is simply
+      // not ours yet — and it must not make the tick look busy.
+      if (tracked === 0) continue; // nothing to sync: no network call, no report line
+      const blocked = sourceBlockedReason(source);
+      if (blocked) {
+        results.push({ source: source.slug, ran: false, ok: false, tracked, changed: 0, reason: blocked, error: blocked });
+        continue;
+      }
+
+      anyWork = true;
+      try {
+        const result = await runSourceSync({ source: source.slug });
+        results.push({
+          source: source.slug, ran: result.ran, ok: result.ok, tracked: result.tracked,
+          changed: result.changed, reason: result.reason, error: result.error,
+        });
+      } catch (e) {
+        results.push({
+          source: source.slug, ran: true, ok: false, tracked, changed: 0,
+          reason: 'the run failed', error: (e as Error)?.message || String(e),
+        });
+      }
     }
-
-    const snapshot = decision.snapshot;
-    const parsed = parseFeedText(snapshot.body.toString('utf8'));
-    if (parsed.length === 0) {
-      return {
-        ran: true, reason: 'the snapshot parsed to zero rows',
-        source: VCOMMISSION_SOURCE, changed: 0, error: 'the snapshot parsed to zero rows',
-      };
-    }
-
-    const report = reconcileFeed(parsed, { source: VCOMMISSION_SOURCE, idColumn: 'sku', limit: 2000 });
 
     // Amazon reads a cache another loop fills; it costs nothing to keep it in
     // step on the same tick (no network, no credentials).
@@ -121,22 +147,43 @@ export async function runMarketplaceSyncTick(options: { force?: boolean; now?: n
     try {
       amazonOut = reconcileAmazonAvailability().outOfStock;
     } catch {
-      /* the Amazon leg is additive; the Ajio result still stands */
+      /* the Amazon leg is additive; the feed results still stand */
     }
+
+    if (!anyWork && results.length === 0) {
+      return { ran: false, reason: 'no product is tracked by any marketplace source yet', sources: results };
+    }
+    // Tracked but every source refused before the network: report that, and say so
+    // as "did not run" — the timer being healthy is not the feature working.
+    if (!anyWork) {
+      return {
+        ran: false,
+        reason: `nothing could be synced: ${results.map((r) => `${r.source}: ${r.reason}`).join('; ')}`,
+        changed: 0,
+        sources: results,
+      };
+    }
+
+    // The headline row: the source that actually moved something, else the first
+    // that ran. A bare total across campaigns would hide which one is broken.
+    const best = [...results].sort((a, b) => b.changed - a.changed)[0];
+    const failures = results.filter((r) => r.error);
 
     return {
       ran: true,
-      reason: decision.stale ? `replayed the snapshot stored ${snapshot.ageHours}h ago` : 'synced from a fresh download',
-      source: VCOMMISSION_SOURCE,
-      changed: report.priceDown + report.priceUp + report.outOfStock + report.backInStock,
-      outOfStock: report.outOfStock + amazonOut,
-      snapshotAgeHours: snapshot.ageHours,
-      error: report.errors[0],
+      reason: failures.length
+        ? `${results.length - failures.length} of ${results.length} source(s) synced; ${failures.map((f) => f.source).join(', ')} failed`
+        : `synced ${results.map((r) => r.source).join(', ')}`,
+      source: best?.source,
+      changed: results.reduce((n, r) => n + r.changed, 0),
+      outOfStock: results.reduce((n, r) => n + (r.source ? 0 : 0), 0) + amazonOut,
+      error: failures[0]?.error,
+      sources: results,
     };
   } catch (e) {
     return {
-      ran: true, reason: 'the run failed',
-      source: VCOMMISSION_SOURCE, changed: 0, error: (e as Error)?.message || String(e),
+      ran: true, reason: 'the run failed', changed: 0,
+      error: (e as Error)?.message || String(e), sources: results,
     };
   } finally {
     running = false;
@@ -189,23 +236,54 @@ export function marketplaceSyncScheduleStatus(): {
   scheduled: boolean;
   lastTickAt: string | null;
   mode: 'in-process' | 'off';
-  /** Products carrying this source in `sync_source` — the tick's own gate. */
+  /** Products carrying ANY known source in `sync_source` — the tick's own gate. */
   trackedRows: number;
   /** False means every pass returns immediately without a network call. */
   willDoWork: boolean;
   /** Why the next pass will do nothing, when it will do nothing. */
   idleReason: string | null;
+  /**
+   * Per source, because "will it do anything" is no longer one question.
+   * A second campaign can be tracked AND unable to run (no feed address), and a
+   * single boolean would report that as healthy.
+   */
+  bySource: Array<{
+    source: string;
+    label: string;
+    tracked: number;
+    /** True when the tick would attempt a network call for this source. */
+    willSync: boolean;
+    blockedReason: string | null;
+  }>;
 } {
-  const trackedRows = tracked(VCOMMISSION_SOURCE);
+  const bySource = MARKETPLACE_SOURCES.map((source) => {
+    const n = trackedFor(source.slug);
+    const blocked = sourceBlockedReason(source);
+    return {
+      source: source.slug,
+      label: source.label,
+      tracked: n,
+      willSync: n > 0 && blocked === null,
+      blockedReason: blocked,
+    };
+  });
+
+  const trackedRows = bySource.reduce((n, s) => n + s.tracked, 0);
+  const willDoWork = bySource.some((s) => s.willSync);
+  const onlyBlocked = bySource.filter((s) => s.tracked > 0 && s.blockedReason);
+
   return {
     scheduled: timer !== null,
     lastTickAt: lastRunAt ? new Date(lastRunAt).toISOString() : null,
     mode: timer !== null ? 'in-process' : 'off',
     trackedRows,
-    willDoWork: trackedRows > 0,
-    idleReason: trackedRows > 0
+    willDoWork,
+    idleReason: willDoWork
       ? null
-      : 'no product carries sync_source — import the marketplace CSV first',
+      : trackedRows === 0
+        ? 'no product carries sync_source — import the marketplace CSV first'
+        : onlyBlocked.map((s) => s.blockedReason).join('; '),
+    bySource,
   };
 }
 
@@ -217,4 +295,4 @@ export function stopMarketplaceSyncSchedule(): void {
   lastRunAt = 0;
 }
 
-export const __testing = { HOUR_MS, tracked, reset: stopMarketplaceSyncSchedule, status: marketplaceSyncScheduleStatus };
+export const __testing = { HOUR_MS, tracked: trackedFor, reset: stopMarketplaceSyncSchedule, status: marketplaceSyncScheduleStatus };

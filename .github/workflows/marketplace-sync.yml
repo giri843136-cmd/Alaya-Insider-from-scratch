@@ -2,10 +2,14 @@ name: Marketplace sync
 
 # Keeps the catalogue in step with every marketplace (owner, 2026-12-10).
 #
-# Hourly. Each run pulls the campaign product feed, diffs it against the rows we
-# hold, and writes only what changed — price, availability, the reference price
-# that makes a drop provable. It never touches `status`: publication stays the
-# owner's decision.
+# Hourly. Each run walks EVERY source that has tracked rows, pulls that source's
+# product feed, diffs it against the rows we hold, and writes only what changed —
+# price, availability, the reference price that makes a drop provable. It never
+# touches `status`: publication stays the owner's decision.
+#
+# The source list is the app's registry (src/lib/marketplace-sync/sources.ts), not
+# this file: calling the endpoint with no `source` means "every source". A source
+# with no feed address configured refuses by name and does not fail the others.
 #
 # Requires ONE repository secret:
 #   CRON_SECRET    the same value hPanel holds as CRON_SECRET
@@ -26,9 +30,9 @@ on:
   workflow_dispatch:
     inputs:
       source:
-        description: 'Marketplace source (ajio)'
+        description: 'One source (ajio, tatacliq), or blank for every source'
         required: false
-        default: 'ajio'
+        default: ''
       dry_run:
         description: 'Report only, write nothing'
         type: boolean
@@ -51,7 +55,9 @@ jobs:
           # Defaulted, not required: the public site URL is published anyway.
           SITE_URL: ${{ secrets.SITE_URL || 'https://alayainsider.com' }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
-          SOURCE: ${{ inputs.source || 'ajio' }}
+          # Blank means EVERY source — the endpoint's own default. Hardcoding a
+          # campaign here is how a second source ended up imported and never synced.
+          SOURCE: ${{ inputs.source || '' }}
           DRY: ${{ inputs.dry_run }}
         run: |
           set -euo pipefail
@@ -85,8 +91,11 @@ jobs:
             exit 0
           fi
 
-          query="source=${SOURCE}"
-          if [ "${DRY:-false}" = "true" ]; then query="${query}&dry=1"; fi
+          query=""
+          if [ -n "${SOURCE:-}" ]; then query="source=${SOURCE}"; fi
+          if [ "${DRY:-false}" = "true" ]; then
+            if [ -n "$query" ]; then query="${query}&dry=1"; else query="dry=1"; fi
+          fi
 
           # The secret rides in a header, never in the URL (it would land in
           # access logs). --fail-with-body keeps the JSON body in the log on a
@@ -94,7 +103,7 @@ jobs:
           code=$(curl --silent --show-error --max-time 300 \
             --output /tmp/sync.json --write-out '%{http_code}' \
             --header "x-cron-secret: ${CRON_SECRET}" \
-            --request POST "${SITE_URL}/api/cron/marketplace-sync?${query}")
+            --request POST "${SITE_URL}/api/cron/marketplace-sync${query:+?${query}}")
 
           echo "HTTP ${code}"
           cat /tmp/sync.json || true
@@ -111,7 +120,7 @@ jobs:
       # a database pass, not a second API call — and it runs whatever the feed
       # run's outcome was, because the two marketplaces are independent.
       - name: Sync Amazon availability
-        if: always() && (inputs.source == '' || inputs.source == 'ajio')
+        if: always() && (inputs.source == '' || inputs.source == 'amazon')
         env:
           SITE_URL: ${{ secrets.SITE_URL || 'https://alayainsider.com' }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
@@ -134,20 +143,38 @@ jobs:
               d = json.load(open('/tmp/sync.json'))
           except Exception:
               print('No JSON body to summarise.'); raise SystemExit
-          r = d.get('report') or {}
-          print(f"## Marketplace sync — {d.get('source','?')}\n")
-          if d.get('error'):
-              print(f"**Error:** {d['error']}\n")
-          f = d.get('feed') or {}
-          age = f.get('snapshotAgeHours')
-          print(f"- Feed: {f.get('summary','n/a')}")
-          if age is not None:
-              print(f"- Snapshot age: {age}h" + (" _(replayed from the stored feed — the live pull did not complete)_" if f.get('fromSnapshot') else ""))
-          print(f"- Matched {r.get('matched',0)} row(s); {r.get('untouched',0)} untouched")
-          print(f"- Price down {r.get('priceDown',0)} · up {r.get('priceUp',0)} · out of stock {r.get('outOfStock',0)} · back {r.get('backInStock',0)} · unchanged {r.get('unchanged',0)}")
+
+          # One block PER SOURCE: a run where Ajio moved 40 prices and Tata CLiQ
+          # refused for a missing feed address is not "a sync" — and a summary that
+          # printed only the first source would report it as one.
+          rows = d.get('sources') or [{
+              'source': d.get('source', '?'), 'ok': d.get('ok'), 'reason': d.get('error') or d.get('reason'),
+              'report': d.get('report'), 'feed': d.get('feed'), 'tracked': d.get('tracked'),
+          }]
+          for src in rows:
+              name = src.get('source', '?')
+              print(f"## Marketplace sync — {name}\n")
+              if src.get('error'):
+                  print(f"**Error:** {src['error']}\n")
+              elif src.get('reason'):
+                  print(f"- {src['reason']}")
+              if src.get('tracked') is not None:
+                  print(f"- Tracked: {src['tracked']} product(s)")
+              r = src.get('report') or {}
+              f = src.get('feed') or {}
+              age = f.get('snapshotAgeHours')
+              if f.get('summary'):
+                  print(f"- Feed: {f.get('summary')}")
+              if age is not None:
+                  print(f"- Snapshot age: {age}h" + (" _(replayed from the stored feed — the live pull did not complete)_" if f.get('fromSnapshot') else ""))
+              if r:
+                  print(f"- Matched {r.get('matched',0)} row(s); {r.get('untouched',0)} untouched")
+                  print(f"- Price down {r.get('priceDown',0)} · up {r.get('priceUp',0)} · out of stock {r.get('outOfStock',0)} · back {r.get('backInStock',0)} · unchanged {r.get('unchanged',0)}")
+              print()
+
           drops = (d.get('promote') or [])[:8]
           if drops:
-              print('\n### Deals worth promoting\n')
+              print('### Deals worth promoting\n')
               for x in drops:
                   print(f"- {x['name']} — {x['pct']}% below our last recorded price (was {x['was']}, now {x['now']}; {x['daysAgo']}d ago)")
           print('\n_Prices are never printed on the site; these figures are internal._')
