@@ -1,0 +1,14 @@
+{
+ "rows": 56769,
+ "why_we_recommend_filled": 56769,
+ "short_descriptions_rebuilt": 12,
+ "claim_sentences_dropped": 7547,
+ "status_before": {
+  "ready": 56769
+ },
+ "basis_fields_left_empty_deliberately": [
+  "test_period",
+  "reviewer_name",
+  "reviewer_date"
+ ]
+}

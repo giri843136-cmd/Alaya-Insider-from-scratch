@@ -478,6 +478,81 @@ NAME_RULES = [
 ]
 
 GENDER_BY_PRODUCT_TYPE = {"female": W, "male": M, "unisex": None}
+
+# WHOSE PRODUCT IS THIS, AND FOR WHAT AGE?
+# The feed's category cell cannot answer either question. It files an adult Libas
+# silk kurta set under "Baby & Toddler Clothing" (MP000000032495853) and a
+# children's set under Women's Wardrobe — 2,068 adult garments sat in the kids'
+# branch and 2,385 kid garments sat in the adult one. Publishing 56,769 pages at
+# once would put all of that on the live site at once, so age and gender are
+# decided from the product NAME, which does say ("Kids", "Boys", "Women's").
+KID_NAME_RE = re.compile(r"\bkids?\b|\bboys?\b|\bgirls?\b|\bbaby\b|\binfant\b|\btoddler\b|\bjunior\b|\bchild\b|\bnewborn\b", re.I)
+MALE_NAME_RE = re.compile(r"\bboys?\b|\bmen'?s?\b|\bmens\b|\bmale\b|\bfather\b", re.I)
+FEMALE_NAME_RE = re.compile(r"\bgirls?\b|\bwomen'?s?\b|\bwomens\b|\bladies\b|\bfemale\b|\bher\b", re.I)
+
+# What a "kid" product becomes, per level-2 category. Names taken from
+# src/lib/taxonomy-v1.ts.
+KID_SUBCATEGORY = {
+    "Women's Wardrobe": "Kids’ Everyday Sets & Basics",
+    "Men's Wardrobe": "Kids’ Everyday Sets & Basics",
+    "Jewellery & Watches": "Fine & Everyday Jewellery",
+    "Footwear": "Kids' Shoes",
+}
+KID_CATEGORY = "Girls' & Boys' Clothing"
+
+
+def name_from_slug(url):
+    """The product's name, recovered from its own canonical URL.
+
+    "https://www.tatacliq.com/the-hemming-bird-blue-kurta-set/p-mp0000…"
+        -> "The Hemming Bird Blue Kurta Set"
+    Returns "" when the URL carries nothing usable. The supplier wrote this text
+    for this product; it is read, never invented.
+    """
+    m = re.search(r"tatacliq\.com/(.+?)/p-", url or "", re.I)
+    if not m:
+        return ""
+    words = [w for w in re.split(r"-+", m.group(1)) if w]
+    words = [w for w in words if w.lower() not in {"p", "mp"}]
+    if len(words) < 2:
+        return ""
+    text = " ".join(words)
+    text = " ".join(w.capitalize() if w.islower() else w for w in text.split())
+    return text[:200]
+
+
+def subject_name(row):
+    """The name to reason about: the cell, or the one recovered from the URL.
+
+    597 products have an empty name cell. Their real name lives in their own
+    canonical URL, and deciding age or gender from the EMPTY cell labelled
+    children's dresses as adult attire.
+    """
+    name = (row.get("name") or "").strip()
+    if name:
+        return name
+    return name_from_slug(row.get("url", "") or "")
+
+
+def age_of(row):
+    """'kid' or 'adult', decided by the product's name."""
+    return "kid" if KID_NAME_RE.search(subject_name(row)) else "adult"
+
+
+def gender_of_name(row):
+    """The gender the name states, or None when it says nothing."""
+    name = subject_name(row)
+    if KID_NAME_RE.search(name):
+        if MALE_NAME_RE.search(name):
+            return M
+        if FEMALE_NAME_RE.search(name):
+            return W
+        return None
+    if MALE_NAME_RE.search(name):
+        return M
+    if FEMALE_NAME_RE.search(name):
+        return W
+    return None
 RATING_COLUMNS = ("rating", "rating_count", "average_rating", "reviews")
 
 
@@ -509,7 +584,9 @@ def gender_of(row):
 def map_category(row):
     """(department, category, subcategory) or (None, None, None) when unknown."""
     key = _norm(row.get("google_product_category", ""))
-    g = gender_of(row)
+    # The name outranks the feed's product_type for APPAREL, because that column
+    # is unisex on thousands of garments that are plainly women's or men's.
+    g = gender_of_name(row) or gender_of(row)
     entry = CATEGORY_MAP.get(key)
     if isinstance(entry, dict):
         return entry.get(g) or entry.get(None) or next(iter(entry.values()))
@@ -531,24 +608,40 @@ def map_category(row):
     return (None, None, None)
 
 
-def name_from_slug(url):
-    """The product's name, recovered from its own canonical URL.
+def correct_age(row, placement):
+    """Move an APPAREL product to the right side of the site for its age.
 
-    "https://www.tatacliq.com/the-hemming-bird-blue-kurta-set/p-mp0000…"
-        -> "The Hemming Bird Blue Kurta Set"
-    Returns "" when the URL carries nothing usable.
+    A children's garment must not sit in Women's Wardrobe, and an adult kurta set
+    must not sit in Girls' & Boys' Clothing — the feed's own category does both.
+
+    APPAREL ONLY. The first version of this also moved a "Junior Towel", a "Baby
+    Spoon" and a "Kids Cushion Cover" into the kids' CLOTHING branch, because
+    their names contain "baby" or "kids". A towel is not a garment: those rows
+    belong where their category put them (Bath Rituals, The Kitchen Table,
+    Home & Décor) and are left alone.
     """
-    m = re.search(r"tatacliq\.com/(.+?)/p-", url or "", re.I)
-    if not m:
-        return ""
-    words = [w for w in re.split(r"-+", m.group(1)) if w]
-    words = [w for w in words if w.lower() not in {"p", "mp"}]
-    if len(words) < 2:
-        return ""
-    text = " ".join(words)
-    # Capitalise only words that arrive fully lower-case; keep brand casing.
-    text = " ".join(w.capitalize() if w.islower() else w for w in text.split())
-    return text[:200]
+    dept, cat, sub = placement
+    if not cat:
+        return placement
+    if dept != FASH and cat != KID_CATEGORY:
+        return placement  # not apparel: age does not move it between departments
+
+    kid = age_of(row) == "kid"
+    in_kids_branch = cat == KID_CATEGORY
+
+    if kid and not in_kids_branch:
+        target = KID_SUBCATEGORY.get(cat)
+        if target:
+            return (FASH, KID_CATEGORY, target)
+        return (FASH, KID_CATEGORY, "Kids’ Everyday Sets & Basics")
+    if not kid and in_kids_branch:
+        # An adult garment filed as kids: send it to the wardrobe its name implies.
+        g = gender_of_name(row) or gender_of(row)
+        if g == M:
+            return (FASH, "Men's Wardrobe", "Shirts & Button-Ups")
+        ethnic = re.search(r"kurta|saree|sari|lehenga|suit|ethnic", subject_name(row), re.I)
+        return (FASH, "Women's Wardrobe", "Occasion & Tailored Style" if ethnic else "Tops, Shirts & Blouses")
+    return placement
 
 
 def slugify(s):
@@ -644,6 +737,8 @@ def build_rows(products):
         if not cat:
             yield None, (pid, f"no category on this site matches \"{(row.get('google_product_category') or '').strip()}\"")
             continue
+
+        dept, cat, sub = correct_age(row, (dept, cat, sub))
 
         price = money(row.get("sale_price")) or money(row.get("price"))
         if not price or float(price) <= 0:
