@@ -1,0 +1,1740 @@
+{
+ "feed": {
+  "file": "6b1ad9f76ed5b.csv",
+  "campaignId": "10240",
+  "campaignTitle": "Tatacliq.com Ecommerce CPS - India",
+  "publisherId": "134252",
+  "bytes": 93812994
+ },
+ "stats": {
+  "rows": 79639,
+  "structurallyBroken": 1087,
+  "inStock": 78552,
+  "outOfStock": 0,
+  "distinctProducts": 56771,
+  "withOwnImage": 15608,
+  "siblingImage": 41163,
+  "linkImageMismatch": 0,
+  "unmappedCategory": 23974,
+  "priceRange": [
+   349,
+   175319
+  ]
+ },
+ "byCategory": [
+  [
+   "UNMAPPED",
+   23974
+  ],
+  [
+   "Fashion & Apparel \u203a Men's Wardrobe",
+   23388
+  ],
+  [
+   "Fashion & Apparel \u203a Footwear",
+   8856
+  ],
+  [
+   "Fashion & Apparel \u203a Girls' & Boys' Clothing",
+   7951
+  ],
+  [
+   "Fashion & Apparel \u203a Jewellery & Watches",
+   7217
+  ],
+  [
+   "Fashion & Apparel \u203a Women's Wardrobe",
+   3970
+  ],
+  [
+   "Fashion & Apparel \u203a Accessories & Eyewear",
+   1757
+  ],
+  [
+   "Fashion & Apparel \u203a Handbags & Leather Goods",
+   1439
+  ]
+ ],
+ "shortlist": [
+  {
+   "productId": "MP000000009617804",
+   "name": "Delize Women's Black Casual Booties",
+   "brand": "Delize",
+   "price": 3549,
+   "mrp": 7099,
+   "category": "Apparel & Accessories > Shoes",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Footwear",
+    "subcategory": null
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 50% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/delize-womens-black-casual-booties/p-mp000000009617804",
+   "image": "https://img.tatacliq.com/images/i7/437Wx649H/MP000000009617804_437Wx649H_202105251837361.jpeg",
+   "supplierCode": "6661115967981"
+  },
+  {
+   "productId": "MP000000010810278",
+   "name": "Hidesign Ecom Nude Solid Medium Hobo Shoulder Handbag",
+   "brand": "Hidesign",
+   "price": 5241,
+   "mrp": 10695,
+   "category": "Apparel & Accessories > Handbags, Wallets & Cases > Handbags",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Handbags & Leather Goods",
+    "subcategory": null
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 51% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/hidesign-ecom-nude-solid-medium-hobo-shoulder-handbag/p-mp000000010810278?cid=sm:dpa:facebook:remarketing:20261124",
+   "image": "https://img.tatacliq.com/images/i7/437Wx649H/MP000000010810278_437Wx649H_202110052351561.jpeg",
+   "supplierCode": "8903439797843"
+  },
+  {
+   "productId": "MP000000013652536",
+   "name": "Delize Women's Black Oxford Shoes",
+   "brand": "Delize",
+   "price": 3099,
+   "mrp": 7599,
+   "category": "Apparel & Accessories > Shoes",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Footwear",
+    "subcategory": null
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 59% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/delize-womens-black-oxford-shoes/p-mp000000013652536",
+   "image": "https://img.tatacliq.com/images/i8/437Wx649H/MP000000013652536_437Wx649H_202207011250461.jpeg",
+   "supplierCode": "6661119477356"
+  },
+  {
+   "productId": "MP000000015191714",
+   "name": "U.S. Polo Assn. Sky Blue Regular Fit Shirt",
+   "brand": "U.S. Polo Assn.",
+   "price": 1439,
+   "mrp": 2399,
+   "category": "Apparel & Accessories > Clothing > Shirts & Tops",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Men's Wardrobe",
+    "subcategory": "Shirts & Button-Ups"
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 40% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/us-polo-assn-sky-blue-regular-fit-shirt/p-mp000000015191714?cid=sm:dpa:facebook:remarketing:20261124",
+   "image": "https://img.tatacliq.com/images/i27//437Wx649H/MP000000015191714_437Wx649H_202509201820111.jpeg",
+   "supplierCode": "8905706493434"
+  },
+  {
+   "productId": "MP000000015818014",
+   "name": "U.S. Polo Assn. White Regular Fit Striped Shirt",
+   "brand": "U.S. Polo Assn.",
+   "price": 1679,
+   "mrp": 2799,
+   "category": "Apparel & Accessories > Clothing > Shirts & Tops",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Men's Wardrobe",
+    "subcategory": "Shirts & Button-Ups"
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 40% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/us-polo-assn-white-regular-fit-striped-shirt/p-mp000000015818014?cid=sm:dpa:facebook:remarketing:20261124",
+   "image": "https://img.tatacliq.com/images/i27//437Wx649H/MP000000015818014_437Wx649H_202509201820111.jpeg",
+   "supplierCode": "8905706494097"
+  },
+  {
+   "productId": "MP000000015818018",
+   "name": "U.S. Polo Assn. White Regular Fit Striped Shirt",
+   "brand": "U.S. Polo Assn.",
+   "price": 1679,
+   "mrp": 2799,
+   "category": "Apparel & Accessories > Clothing > Shirts & Tops",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Men's Wardrobe",
+    "subcategory": "Shirts & Button-Ups"
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 40% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/us-polo-assn-white-regular-fit-striped-shirt/p-mp000000015818018?cid=sm:dpa:facebook:remarketing:20261124",
+   "image": "https://img.tatacliq.com/images/i27//437Wx649H/MP000000015818018_437Wx649H_202509191423381.jpeg",
+   "supplierCode": "8905706494271"
+  },
+  {
+   "productId": "MP000000016803183",
+   "name": "London Rag Women's Walkin Taupe Casual Loafers",
+   "brand": "London Rag",
+   "price": 1764,
+   "mrp": 3599,
+   "category": "Apparel & Accessories > Shoes",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Footwear",
+    "subcategory": null
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 51% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/london-rag-womens-walkin-taupe-casual-loafers/p-mp000000016803183",
+   "image": "https://img.tatacliq.com/images/i10/437Wx649H/MP000000016803183_437Wx649H_202303100214261.jpeg",
+   "supplierCode": "0888872794261"
+  },
+  {
+   "productId": "MP000000017363476",
+   "name": "Asics Men's GEL - EASE Peacoat Running Shoes",
+   "brand": "Asics",
+   "price": 3499,
+   "mrp": 6999,
+   "category": "Apparel & Accessories > Shoes",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Footwear",
+    "subcategory": null
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 50% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/asics-mens-gel---ease-peacoat-running-shoes/p-mp000000017363476",
+   "image": "https://img.tatacliq.com/images/i11/437Wx649H/MP000000017363476_437Wx649H_202306082344511.jpeg",
+   "supplierCode": "4550456943728"
+  },
+  {
+   "productId": "MP000000017674458",
+   "name": "Monte Carlo Sky Blue Printed Shirt Dress",
+   "brand": "Monte Carlo",
+   "price": 1424,
+   "mrp": 2590,
+   "category": "Apparel & Accessories > Clothing > Dresses",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Women's Wardrobe",
+    "subcategory": "Dresses & One-Pieces"
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 45% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/monte-carlo-sky-blue-printed-shirt-dress/p-mp000000017674458?cid=sm:dpa:facebook:remarketing:20261124",
+   "image": "https://img.tatacliq.com/images/i11/437Wx649H/MP000000017674458_437Wx649H_202305250201291.jpeg",
+   "supplierCode": "8905676874738"
+  },
+  {
+   "productId": "MP000000019976016",
+   "name": "Fausto Men's Tan Biker Boots",
+   "brand": "Fausto",
+   "price": 3599,
+   "mrp": 6999,
+   "category": "Apparel & Accessories > Shoes",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Footwear",
+    "subcategory": null
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 49% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/fausto-mens-tan-biker-boots/p-mp000000019976016",
+   "image": "https://img.tatacliq.com/images/i14/437Wx649H/MP000000019976016_437Wx649H_202311080257121.jpeg",
+   "supplierCode": "FST FOLMCB-3007 TAN-44"
+  },
+  {
+   "productId": "MP000000020113395",
+   "name": "Tommy Hilfiger Hampshire Navy Leather Solid Messenger Bag",
+   "brand": "Tommy Hilfiger",
+   "price": 8999,
+   "mrp": 14999,
+   "category": "Apparel & Accessories > Handbags, Wallets & Cases",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Handbags & Leather Goods",
+    "subcategory": null
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 40% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/tommy-hilfiger-hampshire-navy-leather-solid-messenger-bag/p-mp000000020113395?cid=sm:dpa:facebook:remarketing:20261124",
+   "image": "https://img.tatacliq.com/images/i14/437Wx649H/MP000000020113395_437Wx649H_202311171449261.jpeg",
+   "supplierCode": "8903496185799"
+  },
+  {
+   "productId": "MP000000020682883",
+   "name": "Raymond Black Regular Fit Shirt",
+   "brand": "Raymond",
+   "price": 1416,
+   "mrp": 2399,
+   "category": "Apparel & Accessories > Clothing > Shirts & Tops",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Men's Wardrobe",
+    "subcategory": "Shirts & Button-Ups"
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 41% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/raymond-black-regular-fit-shirt/p-mp000000020682883?cid=sm:dpa:facebook:remarketing:20261124",
+   "image": "https://img.tatacliq.com/images/i22//437Wx649H/MP000000020682883_437Wx649H_202501282113581.jpeg",
+   "supplierCode": "8905725324047"
+  },
+  {
+   "productId": "MP000000022388915",
+   "name": "SASSORA FRIDA Brown Leather Textured RFID Bi-Fold Wallet",
+   "brand": "SASSORA",
+   "price": 1299,
+   "mrp": 2399,
+   "category": "Apparel & Accessories > Handbags, Wallets & Cases",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Handbags & Leather Goods",
+    "subcategory": null
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 46% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/sassora-frida-brown-leather-textured-rfid-bi-fold-wallet/p-mp000000022388915?cid=sm:dpa:facebook:remarketing:20261124",
+   "image": "https://img.tatacliq.com/images/i18//437Wx649H/MP000000022388915_437Wx649H_202406080319451.jpeg",
+   "supplierCode": "0734038801901"
+  },
+  {
+   "productId": "MP000000022391253",
+   "name": "SASSORA IRIS Black Leather Wallet",
+   "brand": "SASSORA",
+   "price": 2099,
+   "mrp": 3799,
+   "category": "Apparel & Accessories > Handbags, Wallets & Cases",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Handbags & Leather Goods",
+    "subcategory": null
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 45% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/sassora-iris-black-leather-wallet/p-mp000000022391253?cid=sm:dpa:facebook:remarketing:20261124",
+   "image": "https://img.tatacliq.com/images/i18//437Wx649H/MP000000022391253_437Wx649H_202406080408501.jpeg",
+   "supplierCode": "0734038803325"
+  },
+  {
+   "productId": "MP000000022391282",
+   "name": "SASSORA NEO Grey Leather Textured Wallet",
+   "brand": "SASSORA",
+   "price": 1999,
+   "mrp": 4199,
+   "category": "Apparel & Accessories > Handbags, Wallets & Cases",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Handbags & Leather Goods",
+    "subcategory": null
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 52% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/sassora-neo-grey-leather-textured-wallet/p-mp000000022391282?cid=sm:dpa:facebook:remarketing:20261124",
+   "image": "https://img.tatacliq.com/images/i18//437Wx649H/MP000000022391282_437Wx649H_202406080409511.jpeg",
+   "supplierCode": "0734038805350"
+  },
+  {
+   "productId": "MP000000022409310",
+   "name": "SASSORA HIRO Black Leather Medium Hobo Bag",
+   "brand": "SASSORA",
+   "price": 5599,
+   "mrp": 9899,
+   "category": "Apparel & Accessories > Handbags, Wallets & Cases",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Handbags & Leather Goods",
+    "subcategory": null
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 43% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/sassora-hiro-black-leather-medium-hobo-bag/p-mp000000022409310?cid=sm:dpa:facebook:remarketing:20261124",
+   "image": "https://img.tatacliq.com/images/i18//437Wx649H/MP000000022409310_437Wx649H_202405271829111.jpeg",
+   "supplierCode": "0734038802816"
+  },
+  {
+   "productId": "MP000000022409355",
+   "name": "SASSORA ARLO Tan Leather Tri-Fold Wallet",
+   "brand": "SASSORA",
+   "price": 1299,
+   "mrp": 2749,
+   "category": "Apparel & Accessories > Handbags, Wallets & Cases",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Handbags & Leather Goods",
+    "subcategory": null
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 53% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/sassora-arlo-tan-leather-tri-fold-wallet/p-mp000000022409355?cid=sm:dpa:facebook:remarketing:20261124",
+   "image": "https://img.tatacliq.com/images/i18//437Wx649H/MP000000022409355_437Wx649H_202405271842161.jpeg",
+   "supplierCode": "0734038803301"
+  },
+  {
+   "productId": "MP000000023318181",
+   "name": "Saint G Pink Textured Medium Handbag",
+   "brand": "Saint G",
+   "price": 10140,
+   "mrp": 16900,
+   "category": "Apparel & Accessories > Handbags, Wallets & Cases > Handbags",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Handbags & Leather Goods",
+    "subcategory": null
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 40% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/saint-g-pink-textured-medium-handbag/p-mp000000023318181?cid=sm:dpa:facebook:remarketing:20261124",
+   "image": "https://img.tatacliq.com/images/i19//437Wx649H/MP000000023318181_437Wx649H_202408152045021.jpeg",
+   "supplierCode": "SG/B/105/CORAL"
+  },
+  {
+   "productId": "MP000000023598120",
+   "name": "Sassora Black Small Leather Bi-fold Wallet With Keychain & Pen Case Gift Set (Pack Of 3)",
+   "brand": "SASSORA",
+   "price": 2249,
+   "mrp": 4199,
+   "category": "Apparel & Accessories > Handbags, Wallets & Cases",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Handbags & Leather Goods",
+    "subcategory": null
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 46% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/sassora-black-small-leather-bi-fold-wallet-with-keychain-pen-case-gift-set-pack-of-3/p-mp000000023598120?cid=sm:dpa:facebook:remarketing:20261124",
+   "image": "https://img.tatacliq.com/images/i19//437Wx649H/MP000000023598120_437Wx649H_202409102018001.jpeg",
+   "supplierCode": "0734038808238"
+  },
+  {
+   "productId": "MP000000023914551",
+   "name": "Carlo Romano Men's Tan Casual Loafers",
+   "brand": "Carlo Romano",
+   "price": 2299,
+   "mrp": 4200,
+   "category": "Apparel & Accessories > Shoes",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Footwear",
+    "subcategory": null
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 45% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/carlo-romano-mens-tan-casual-loafers/p-mp000000023914551",
+   "image": "https://img.tatacliq.com/images/i20//437Wx649H/MP000000023914551_437Wx649H_202409301619521.jpeg",
+   "supplierCode": "6661139845739"
+  },
+  {
+   "productId": "MP000000024083500",
+   "name": "Anne Klein Blue Solid Bi-Fold Wallet For Women",
+   "brand": "Anne Klein",
+   "price": 1790,
+   "mrp": 4499,
+   "category": "Apparel & Accessories > Handbags, Wallets & Cases",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Handbags & Leather Goods",
+    "subcategory": null
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 60% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/anne-klein-blue-solid-bi-fold-wallet-for-women/p-mp000000024083500?cid=sm:dpa:facebook:remarketing:20261124",
+   "image": "https://img.tatacliq.com/images/i20//437Wx649H/MP000000024083500_437Wx649H_202410170021421.jpeg",
+   "supplierCode": "192815045014"
+  },
+  {
+   "productId": "MP000000024440019",
+   "name": "Florsheim Men's Ray Tan Loafers",
+   "brand": "Florsheim",
+   "price": 3498,
+   "mrp": 6995,
+   "category": "Apparel & Accessories > Shoes",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Footwear",
+    "subcategory": null
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 50% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/florsheim-mens-ray-tan-loafers/p-mp000000024440019",
+   "image": "https://img.tatacliq.com/images/i21//437Wx649H/MP000000024440019_437Wx649H_202411190258181.jpeg",
+   "supplierCode": "8909147000763"
+  },
+  {
+   "productId": "MP000000024766832",
+   "name": "Woodland Beige Regular fit Solid Shirt",
+   "brand": "Woodland",
+   "price": 2523,
+   "mrp": 4205,
+   "category": "Apparel & Accessories > Clothing > Shirts & Tops",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Men's Wardrobe",
+    "subcategory": "Shirts & Button-Ups"
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 40% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/woodland-beige-regular-fit-solid-shirt/p-mp000000024766832?cid=sm:dpa:facebook:remarketing:20261124",
+   "image": "https://img.tatacliq.com/images/i21//437Wx649H/MP000000024766832_437Wx649H_202412201715201.jpeg",
+   "supplierCode": "8905927355801"
+  },
+  {
+   "productId": "MP000000024779436",
+   "name": "Allen Solly Black Cotton Regular Fit Printed Polo T-Shirt",
+   "brand": "Allen Solly",
+   "price": 1356,
+   "mrp": 2299,
+   "category": "Apparel & Accessories > Clothing > Shirts & Tops",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Men's Wardrobe",
+    "subcategory": "Shirts & Button-Ups"
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 41% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/allen-solly-black-cotton-regular-fit-printed-polo-t-shirt/p-mp000000024779436?cid=sm:dpa:facebook:remarketing:20261124",
+   "image": "https://img.tatacliq.com/images/i21//437Wx649H/MP000000024779436_437Wx649H_202412211237191.jpeg",
+   "supplierCode": "8909068708953"
+  },
+  {
+   "productId": "MP000000024809623",
+   "name": "Teakwood Leathers Red Leather Structured Handheld Bag",
+   "brand": "Teakwood Leathers",
+   "price": 3999.6,
+   "mrp": 9999,
+   "category": "Apparel & Accessories > Handbags, Wallets & Cases > Handbags",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Handbags & Leather Goods",
+    "subcategory": null
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 60% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/teakwood-leathers-red-leather-structured-handheld-bag/p-mp000000024809623?cid=sm:dpa:facebook:remarketing:20261124",
+   "image": "https://img.tatacliq.com/images/i21//437Wx649H/MP000000024809623_437Wx649H_202412241815121.jpeg",
+   "supplierCode": "T_HB_W_RC_068_RD"
+  },
+  {
+   "productId": "MP000000024809703",
+   "name": "Teakwood Leathers Red Texture Leather Shoulder Handbag",
+   "brand": "Teakwood Leathers",
+   "price": 4027.6,
+   "mrp": 10069,
+   "category": "Apparel & Accessories > Handbags, Wallets & Cases",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Handbags & Leather Goods",
+    "subcategory": null
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 60% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/teakwood-leathers-red-texture-leather-shoulder-handbag/p-mp000000024809703?cid=sm:dpa:facebook:remarketing:20261124",
+   "image": "https://img.tatacliq.com/images/i21//437Wx649H/MP000000024809703_437Wx649H_202412241817391.jpeg",
+   "supplierCode": "T_HB_W_RC_19B_RD"
+  },
+  {
+   "productId": "MP000000024825356",
+   "name": "SASSORA Iris Casual Leather Bi-Fold Wallet for Women",
+   "brand": "SASSORA",
+   "price": 1989,
+   "mrp": 3899,
+   "category": "Apparel & Accessories > Handbags, Wallets & Cases",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Handbags & Leather Goods",
+    "subcategory": null
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 49% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/sassora-iris-casual-leather-bi-fold-wallet-for-women/p-mp000000024825356?cid=sm:dpa:facebook:remarketing:20261124",
+   "image": "https://img.tatacliq.com/images/i21//437Wx649H/MP000000024825356_437Wx649H_202412251707571.jpeg",
+   "supplierCode": "0734038805435"
+  },
+  {
+   "productId": "MP000000025065698",
+   "name": "Anne Klein Black Casual Faux Leather Bi-Fold Wallet for Women",
+   "brand": "Anne Klein",
+   "price": 1390,
+   "mrp": 3499,
+   "category": "Apparel & Accessories > Handbags, Wallets & Cases",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Handbags & Leather Goods",
+    "subcategory": null
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 60% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/anne-klein-black-casual-faux-leather-bi-fold-wallet-for-women/p-mp000000025065698?cid=sm:dpa:facebook:remarketing:20261124",
+   "image": "https://img.tatacliq.com/images/i22//437Wx649H/MP000000025065698_437Wx649H_202501172213421.jpeg",
+   "supplierCode": "192815067153"
+  },
+  {
+   "productId": "MP000000025342435",
+   "name": "Guess Grey Cotton Slim Fit Graphic T-shirt",
+   "brand": "Guess",
+   "price": 2250,
+   "mrp": 4500,
+   "category": "Apparel & Accessories > Clothing > Shirts & Tops",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Men's Wardrobe",
+    "subcategory": "Shirts & Button-Ups"
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 50% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/guess-grey-cotton-slim-fit-graphic-t-shirt/p-mp000000025342435?cid=sm:dpa:facebook:remarketing:20261124",
+   "image": "https://img.tatacliq.com/images/i22//437Wx649H/MP000000025342435_437Wx649H_202502120825261.jpeg",
+   "supplierCode": "7624926567398"
+  },
+  {
+   "productId": "MP000000025386851",
+   "name": "MaheTri 15.5 Brown Medium Laptop Backpack",
+   "brand": "MaheTri",
+   "price": 4200,
+   "mrp": 7000,
+   "category": "Luggage & Bags > Backpacks",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Handbags & Leather Goods",
+    "subcategory": null
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 40% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/mahetri-155-brown-medium-laptop-backpack/p-mp000000025386851?cid=sm:dpa:facebook:remarketing:20261124",
+   "image": "https://img.tatacliq.com/images/i22//437Wx649H/MP000000025386851_437Wx649H_202502142054441.jpeg",
+   "supplierCode": "MTBP0000038"
+  },
+  {
+   "productId": "MP000000025386984",
+   "name": "MaheTri Brown Solid Medium Tote Handbag",
+   "brand": "MaheTri",
+   "price": 4500,
+   "mrp": 7500,
+   "category": "Apparel & Accessories > Handbags, Wallets & Cases",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Handbags & Leather Goods",
+    "subcategory": null
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 40% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/mahetri-brown-solid-medium-tote-handbag/p-mp000000025386984?cid=sm:dpa:facebook:remarketing:20261124",
+   "image": "https://img.tatacliq.com/images/i22//437Wx649H/MP000000025386984_437Wx649H_202502142058201.jpeg",
+   "supplierCode": "MTWB0000101"
+  },
+  {
+   "productId": "MP000000025411038",
+   "name": "Spykar Men Blue Slim Fit Printed Half Sleeve Casual Shirt",
+   "brand": "Spykar",
+   "price": 1250,
+   "mrp": 2499,
+   "category": "Apparel & Accessories > Clothing > Shirts & Tops",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Men's Wardrobe",
+    "subcategory": "Shirts & Button-Ups"
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 50% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/spykar-men-blue-slim-fit-printed-half-sleeve-casual-shirt/p-mp000000025411038?cid=sm:dpa:facebook:remarketing:20261124",
+   "image": "https://img.tatacliq.com/images/i22//437Wx649H/MP000000025411038_437Wx649H_202502161533161.jpeg",
+   "supplierCode": "8905566774032"
+  },
+  {
+   "productId": "MP000000025433935",
+   "name": "SASSORA Arlo Brown Formal Leather Bi-Fold Wallet for Men",
+   "brand": "SASSORA",
+   "price": 1219,
+   "mrp": 2699,
+   "category": "Apparel & Accessories > Handbags, Wallets & Cases",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Handbags & Leather Goods",
+    "subcategory": null
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 55% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/sassora-arlo-brown-formal-leather-bi-fold-wallet-for-men/p-mp000000025433935?cid=sm:dpa:facebook:remarketing:20261124",
+   "image": "https://img.tatacliq.com/images/i22//437Wx649H/MP000000025433935_437Wx649H_202502191058071.jpeg",
+   "supplierCode": "0734038808085"
+  },
+  {
+   "productId": "MP000000025466925",
+   "name": "Louis Stitch Tan Textured Leather Medium Laptop Messenger Bag",
+   "brand": "Louis Stitch",
+   "price": 12999,
+   "mrp": 24999,
+   "category": "Apparel & Accessories > Handbags, Wallets & Cases",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Handbags & Leather Goods",
+    "subcategory": null
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 48% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/louis-stitch-tan-textured-leather-medium-laptop-messenger-bag/p-mp000000025466925?cid=sm:dpa:facebook:remarketing:20261124",
+   "image": "https://img.tatacliq.com/images/i22//437Wx649H/MP000000025466925_437Wx649H_202502211815151.jpeg",
+   "supplierCode": "LS-LB-CC-SLFCTN"
+  },
+  {
+   "productId": "MP000000025655167",
+   "name": "Only White Cotton Embroidery Shirt",
+   "brand": "Only",
+   "price": 1320,
+   "mrp": 3299,
+   "category": "Apparel & Accessories > Clothing > Shirts & Tops",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Men's Wardrobe",
+    "subcategory": "Shirts & Button-Ups"
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 60% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/only-white-cotton-embroidery-shirt/p-mp000000025655167?cid=sm:dpa:facebook:remarketing:20261124",
+   "image": "https://img.tatacliq.com/images/i22//437Wx649H/MP000000025655167_437Wx649H_202503121718511.jpeg",
+   "supplierCode": "8905943347675"
+  },
+  {
+   "productId": "MP000000025752085",
+   "name": "Reid & Taylor Beige Cotton Slim fit Checks Shirt",
+   "brand": "Reid & Taylor",
+   "price": 1250,
+   "mrp": 2499,
+   "category": "Apparel & Accessories > Clothing > Shirts & Tops",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Men's Wardrobe",
+    "subcategory": "Shirts & Button-Ups"
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 50% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/reid-taylor-beige-cotton-slim-fit-checks-shirt/p-mp000000025752085?cid=sm:dpa:facebook:remarketing:20261124",
+   "image": "https://img.tatacliq.com/images/i23//437Wx649H/MP000000025752085_437Wx649H_202503201449281.jpeg",
+   "supplierCode": "8909105018243"
+  },
+  {
+   "productId": "MP000000025756096",
+   "name": "Strokes by Namrata Mehta Taupe Medium Satchel",
+   "brand": "Strokes by Namrata Mehta",
+   "price": 1831,
+   "mrp": 3329,
+   "category": "Apparel & Accessories > Handbags, Wallets & Cases",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Handbags & Leather Goods",
+    "subcategory": null
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 45% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/strokes-by-namrata-mehta-taupe-medium-satchel/p-mp000000025756096?cid=sm:dpa:facebook:remarketing:20261124",
+   "image": "https://img.tatacliq.com/images/i23//437Wx649H/MP000000025756096_437Wx649H_202503201741351.jpeg",
+   "supplierCode": "HB0099"
+  },
+  {
+   "productId": "MP000000025812440",
+   "name": "Aldo Men's ELIOA White Overflow Sneakers",
+   "brand": "Aldo",
+   "price": 6990,
+   "mrp": 13999,
+   "category": "Apparel & Accessories > Shoes",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Footwear",
+    "subcategory": null
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 50% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/aldo-mens-elioa-white-overflow-sneakers/p-mp000000025812440",
+   "image": "https://img.tatacliq.com/images/i23//437Wx649H/MP000000025812440_437Wx649H_202503250040551.jpeg",
+   "supplierCode": "056474388267"
+  },
+  {
+   "productId": "MP000000025932940",
+   "name": "Adidas Black Motorsport Pouch",
+   "brand": "adidas",
+   "price": 1520,
+   "mrp": 3999,
+   "category": "Apparel & Accessories > Handbags, Wallets & Cases",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Handbags & Leather Goods",
+    "subcategory": null
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 62% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/adidas-black-motorsport-pouch/p-mp000000025932940?cid=sm:dpa:facebook:remarketing:20261124",
+   "image": "https://img.tatacliq.com/images/i23//437Wx649H/MP000000025932940_437Wx649H_202503301944031.jpeg",
+   "supplierCode": "4068801774922"
+  },
+  {
+   "productId": "MP000000025964444",
+   "name": "Nasher Miles Oslo Hard Check-in Luggage 66cm 8 Wheels Medium Trolley Bag for Travel Neon Green Grey",
+   "brand": "Nasher Miles",
+   "price": 10999,
+   "mrp": 19999,
+   "category": "Apparel & Accessories > Handbags, Wallets & Cases",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Handbags & Leather Goods",
+    "subcategory": null
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 45% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/nasher-miles-oslo-hard-check-in-luggage-66cm-8-wheels-medium-trolley-bag-for-travel-neon-green-grey/p-mp000000025964444?cid=sm:dpa:facebook:remarketing:20261124",
+   "image": "https://img.tatacliq.com/images/i23//437Wx649H/MP000000025964444_437Wx649H_202504011919181.jpeg",
+   "supplierCode": "8904334064351"
+  },
+  {
+   "productId": "MP000000026125704",
+   "name": "Mochi Black Textured Medium Satchel",
+   "brand": "Mochi",
+   "price": 1919,
+   "mrp": 3490,
+   "category": "Apparel & Accessories > Handbags, Wallets & Cases",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Handbags & Leather Goods",
+    "subcategory": null
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 45% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/mochi-black-textured-medium-satchel/p-mp000000026125704?cid=sm:dpa:facebook:remarketing:20261124",
+   "image": "https://img.tatacliq.com/images/i23//437Wx649H/MP000000026125704_437Wx649H_202504161242161.jpeg",
+   "supplierCode": "66-504-11-10"
+  },
+  {
+   "productId": "MP000000026125753",
+   "name": "Metro Green Large Satchel",
+   "brand": "Metro",
+   "price": 2214,
+   "mrp": 3690,
+   "category": "Apparel & Accessories > Handbags, Wallets & Cases",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Handbags & Leather Goods",
+    "subcategory": null
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 40% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/metro-green-large-satchel/p-mp000000026125753?cid=sm:dpa:facebook:remarketing:20261124",
+   "image": "https://img.tatacliq.com/images/i23//437Wx649H/MP000000026125753_437Wx649H_202504161243131.jpeg",
+   "supplierCode": "66-526-21-10"
+  },
+  {
+   "productId": "MP000000026831391",
+   "name": "BAGATT Off White Siena Textured Leather Clutch",
+   "brand": "BAGATT",
+   "price": 5394,
+   "mrp": 8990,
+   "category": "Apparel & Accessories > Handbags, Wallets & Cases",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Handbags & Leather Goods",
+    "subcategory": null
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 40% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/bagatt-off-white-siena-textured-leather-clutch/p-mp000000026831391?cid=sm:dpa:facebook:remarketing:20261124",
+   "image": "https://img.tatacliq.com/images/i25//437Wx649H/MP000000026831391_437Wx649H_202507081720471.jpeg",
+   "supplierCode": "DH1-CLH01-1900-2100"
+  },
+  {
+   "productId": "MP000000026831738",
+   "name": "BAGATT Nash Black & Brown Leather Casual Belt",
+   "brand": "BAGATT",
+   "price": 2394,
+   "mrp": 3990,
+   "category": "Apparel & Accessories > Clothing Accessories > Belts",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Accessories & Eyewear",
+    "subcategory": null
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 40% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/bagatt-nash-black-brown-leather-casual-belt/p-mp000000026831738?cid=sm:dpa:facebook:remarketing:20261124",
+   "image": "https://img.tatacliq.com/images/i25//437Wx649H/MP000000026831738_437Wx649H_202507081705511.jpeg",
+   "supplierCode": "8904502400103"
+  },
+  {
+   "productId": "MP000000026874613",
+   "name": "Lotto Men's Leggenda Hoop Star OG White Sneakers",
+   "brand": "Lotto",
+   "price": 3224,
+   "mrp": 5999,
+   "category": "Apparel & Accessories > Shoes",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Footwear",
+    "subcategory": null
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 46% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/lotto-mens-leggenda-hoop-star-og-white-sneakers/p-mp000000026874613",
+   "image": "https://img.tatacliq.com/images/i32/437Wx649H/MP000000026874613_437Wx649H_202607141643501.jpeg",
+   "supplierCode": "8909324002146"
+  },
+  {
+   "productId": "MP000000026883737",
+   "name": "GANT Pink Regular Fit Stripes Shirt",
+   "brand": "Gant",
+   "price": 4199,
+   "mrp": 8399,
+   "category": "Apparel & Accessories > Clothing > Shirts & Tops",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Men's Wardrobe",
+    "subcategory": "Shirts & Button-Ups"
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 50% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/gant-pink-regular-fit-stripes-shirt/p-mp000000026883737?cid=sm:dpa:facebook:remarketing:20261124",
+   "image": "https://img.tatacliq.com/images/i32/437Wx649H/MP000000026883737_437Wx649H_202607101910381.jpeg",
+   "supplierCode": "8905241381418HK"
+  },
+  {
+   "productId": "MP000000027014832",
+   "name": "Lotto Men's Leggenda Autograph OG Black & Red Sneakers",
+   "brand": "Lotto",
+   "price": 3244,
+   "mrp": 4999,
+   "category": "Apparel & Accessories > Shoes",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Footwear",
+    "subcategory": null
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 35% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/lotto-mens-leggenda-autograph-og-black-red-sneakers/p-mp000000027014832",
+   "image": "https://img.tatacliq.com/images/i32/437Wx649H/MP000000027014832_437Wx649H_202607141822091.jpeg",
+   "supplierCode": "8909324006557"
+  },
+  {
+   "productId": "MP000000027033401",
+   "name": "Van Heusen Brown Woven Tote",
+   "brand": "Van Heusen",
+   "price": 3834,
+   "mrp": 6499,
+   "category": "Apparel & Accessories > Handbags, Wallets & Cases",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Handbags & Leather Goods",
+    "subcategory": null
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 41% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/van-heusen-brown-woven-tote/p-mp000000027033401?cid=sm:dpa:facebook:remarketing:20261124",
+   "image": "https://img.tatacliq.com/images/i25//437Wx649H/MP000000027033401_437Wx649H_202506191715031.jpeg",
+   "supplierCode": "8909203347863"
+  },
+  {
+   "productId": "MP000000027323771",
+   "name": "VIP VOGUE Beige Laptop Backpack",
+   "brand": "VIP",
+   "price": 4450,
+   "mrp": 7250,
+   "category": "Luggage & Bags > Backpacks",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Handbags & Leather Goods",
+    "subcategory": null
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 39% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/vip-vogue-beige-laptop-backpack/p-mp000000027323771?cid=sm:dpa:facebook:remarketing:20261124",
+   "image": "https://img.tatacliq.com/images/i25//437Wx649H/MP000000027323771_437Wx649H_202507191957381.jpeg",
+   "supplierCode": "8901188250350"
+  },
+  {
+   "productId": "MP000000027337276",
+   "name": "TOMMY HILFIGER Optic White Oversized Fit Cotton Shirt",
+   "brand": "Tommy Hilfiger",
+   "price": 2653,
+   "mrp": 5895,
+   "category": "Apparel & Accessories > Clothing > Shirts & Tops",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Men's Wardrobe",
+    "subcategory": "Shirts & Button-Ups"
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 55% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/tommy-hilfiger-optic-white-oversized-fit-cotton-shirt/p-mp000000027337276?cid=sm:dpa:facebook:remarketing:20261124",
+   "image": "https://img.tatacliq.com/images/i25//437Wx649H/MP000000027337276_437Wx649H_202507111154551.jpeg",
+   "supplierCode": "8909059629588D"
+  },
+  {
+   "productId": "MP000000027485246",
+   "name": "Teakwood Leathers Red Geometric Medium Hard Sided Checked Luggage",
+   "brand": "Teakwood Leathers",
+   "price": 3999.6,
+   "mrp": 9999,
+   "category": "Apparel & Accessories > Handbags, Wallets & Cases",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Handbags & Leather Goods",
+    "subcategory": null
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 60% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/teakwood-leathers-red-geometric-medium-hard-sided-checked-luggage/p-mp000000027485246?cid=sm:dpa:facebook:remarketing:20261124",
+   "image": "https://img.tatacliq.com/images/i25//437Wx649H/MP000000027485246_437Wx649H_202507232158121.jpeg",
+   "supplierCode": "T_TR_HEXA_RD_02"
+  },
+  {
+   "productId": "MP000000027485258",
+   "name": "Teakwood Leathers Lime Green Geometric Small Hard Sided Cabin Trolley",
+   "brand": "Teakwood Leathers",
+   "price": 3279.6,
+   "mrp": 8199,
+   "category": "Apparel & Accessories > Handbags, Wallets & Cases",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Handbags & Leather Goods",
+    "subcategory": null
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 60% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/teakwood-leathers-lime-green-geometric-small-hard-sided-cabin-trolley/p-mp000000027485258?cid=sm:dpa:facebook:remarketing:20261124",
+   "image": "https://img.tatacliq.com/images/i25//437Wx649H/MP000000027485258_437Wx649H_202507232159181.jpeg",
+   "supplierCode": "T_TR_LADAKH_B1_LG_01"
+  },
+  {
+   "productId": "MP000000027489875",
+   "name": "Rare Rabbit Brown Cotton Flared Fit Striped Shirt",
+   "brand": "Rare Rabbit",
+   "price": 1889,
+   "mrp": 4199,
+   "category": "Apparel & Accessories > Clothing > Shirts & Tops",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Men's Wardrobe",
+    "subcategory": "Shirts & Button-Ups"
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 55% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/rare-rabbit-brown-cotton-flared-fit-striped-shirt/p-mp000000027489875?cid=sm:dpa:facebook:remarketing:20261124",
+   "image": "https://img.tatacliq.com/images/i25//437Wx649H/MP000000027489875_437Wx649H_202507240425591.jpeg",
+   "supplierCode": "8909196226022"
+  },
+  {
+   "productId": "MP000000027504745",
+   "name": "Rare Rabbit Red Cotton Flared Fit Printed T-Shirt",
+   "brand": "Rare Rabbit",
+   "price": 2399,
+   "mrp": 3999,
+   "category": "Apparel & Accessories > Clothing > Shirts & Tops",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Men's Wardrobe",
+    "subcategory": "Shirts & Button-Ups"
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 40% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/rare-rabbit-red-cotton-flared-fit-printed-t-shirt/p-mp000000027504745?cid=sm:dpa:facebook:remarketing:20261124",
+   "image": "https://img.tatacliq.com/images/i25//437Wx649H/MP000000027504745_437Wx649H_202507242051481.jpeg",
+   "supplierCode": "8909196293482"
+  },
+  {
+   "productId": "MP000000027504798",
+   "name": "Rare Rabbit Blue Cotton Flared Fit Printed T-Shirt",
+   "brand": "Rare Rabbit",
+   "price": 2399,
+   "mrp": 3999,
+   "category": "Apparel & Accessories > Clothing > Shirts & Tops",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Men's Wardrobe",
+    "subcategory": "Shirts & Button-Ups"
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 40% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/rare-rabbit-blue-cotton-flared-fit-printed-t-shirt/p-mp000000027504798?cid=sm:dpa:facebook:remarketing:20261124",
+   "image": "https://img.tatacliq.com/images/i25//437Wx649H/MP000000027504798_437Wx649H_202507242053491.jpeg",
+   "supplierCode": "8909196293345"
+  },
+  {
+   "productId": "MP000000027652294",
+   "name": "Van Heusen Beige Cross Body Bag",
+   "brand": "Van Heusen",
+   "price": 2536,
+   "mrp": 4299,
+   "category": "Apparel & Accessories > Handbags, Wallets & Cases",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Handbags & Leather Goods",
+    "subcategory": null
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 41% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/van-heusen-beige-cross-body-bag/p-mp000000027652294?cid=sm:dpa:facebook:remarketing:20261124",
+   "image": "https://img.tatacliq.com/images/i26//437Wx649H/MP000000027652294_437Wx649H_202508031216081.jpeg",
+   "supplierCode": "8909203349348"
+  },
+  {
+   "productId": "MP000000027652522",
+   "name": "Van Heusen Navy Shoulder Bag",
+   "brand": "Van Heusen",
+   "price": 2772,
+   "mrp": 4699,
+   "category": "Apparel & Accessories > Handbags, Wallets & Cases",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Handbags & Leather Goods",
+    "subcategory": null
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 41% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/van-heusen-navy-shoulder-bag/p-mp000000027652522?cid=sm:dpa:facebook:remarketing:20261124",
+   "image": "https://img.tatacliq.com/images/i26//437Wx649H/MP000000027652522_437Wx649H_202508031242561.jpeg",
+   "supplierCode": "8909203384530"
+  },
+  {
+   "productId": "MP000000027652666",
+   "name": "Van Heusen Beige Tote",
+   "brand": "Van Heusen",
+   "price": 1949,
+   "mrp": 3899,
+   "category": "Apparel & Accessories > Handbags, Wallets & Cases",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Handbags & Leather Goods",
+    "subcategory": null
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 50% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/van-heusen-beige-tote/p-mp000000027652666?cid=sm:dpa:facebook:remarketing:20261124",
+   "image": "https://img.tatacliq.com/images/i26//437Wx649H/MP000000027652666_437Wx649H_202508031249181.jpeg",
+   "supplierCode": "8909203317354"
+  },
+  {
+   "productId": "MP000000027703597",
+   "name": "Calvin Klein Jeans Brilliant White Slim Fit Shirt",
+   "brand": "CALVIN KLEIN JEANS",
+   "price": 4569,
+   "mrp": 7369,
+   "category": "Apparel & Accessories > Clothing > Shirts & Tops",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Men's Wardrobe",
+    "subcategory": "Shirts & Button-Ups"
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 38% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/calvin-klein-jeans-brilliant-white-slim-fit-shirt/p-mp000000027703597?cid=sm:dpa:facebook:remarketing:20261124",
+   "image": "https://img.tatacliq.com/images/i32/437Wx649H/MP000000027703597_437Wx649H_202606081941011.jpeg",
+   "supplierCode": "8907503079842LUX"
+  },
+  {
+   "productId": "MP000000027708391",
+   "name": "Calvin Klein Jeans Fossil Checked Regular Fit Shirt",
+   "brand": "CALVIN KLEIN JEANS",
+   "price": 5399,
+   "mrp": 8999,
+   "category": "Apparel & Accessories > Clothing > Shirts & Tops",
+   "map": {
+    "match": {},
+    "department": "Fashion & Apparel",
+    "category": "Men's Wardrobe",
+    "subcategory": "Shirts & Button-Ups"
+   },
+   "score": 11,
+   "reasons": [
+    "description 400+ chars (real copy, not a stub)",
+    "discounted 40% off its own MRP",
+    "discount is material but plausible (not a 90% junk clear-out)",
+    "price needs a real review, not a throwaway pick",
+    "description names a material/construction detail worth checking",
+    "feed image filename matches this product id"
+   ],
+   "imageBelongsToProduct": true,
+   "linkMatches": true,
+   "url": "https://www.tatacliq.com/calvin-klein-jeans-fossil-checked-regular-fit-shirt/p-mp000000027708391?cid=sm:dpa:facebook:remarketing:20261124",
+   "image": "https://img.tatacliq.com/images/i26//437Wx649H/MP000000027708391_437Wx649H_202508091530551.jpeg",
+   "supplierCode": "8721107461793"
+  }
+ ]
+}
