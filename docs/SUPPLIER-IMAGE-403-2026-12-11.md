@@ -77,3 +77,20 @@ works.
   the archive supplies all 408; the archive is read before the ceiling applies.
 - Multi-source sync is still not built: the hourly pass fetches only the Ajio
   feed.
+
+## A trap worth remembering: `*.zip` is Git LFS here
+
+`.gitattributes` sends every `*.zip` to Git LFS, and CI checks out with
+`lfs: false`. So a committed `.zip` fixture arrives in CI as a **pointer file**,
+which changes its bytes and makes the source-identity bake read the tree as
+dirty:
+
+```
+[build-identity] tree is dirty: leaving the committed identity alone
+source identity INVALID: .build-identity.json was baked from a DIRTY tree
+```
+
+That failed run 48556481428 on a change that had nothing to do with identity.
+The guard fixture is therefore committed as `tatacliq-archive-sample.zip.b64`
+(base64, plain text, never intercepted) and decoded in the test. If you ever
+need a binary fixture, use that form unless LFS is turned on for CI.
