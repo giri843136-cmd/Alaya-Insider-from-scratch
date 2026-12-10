@@ -17,7 +17,9 @@ name: vCommission import
 # Design rules (same class as prod-db-guard):
 #   1. workflow_dispatch only. No push, no schedule, no PR trigger.
 #   2. Owner-checked at job level, before a secret is touched.
-#   3. `permissions: {}` — no token scope is needed to make one HTTPS call.
+#   3. `permissions: contents: read` — enough for the checkout, nothing more.
+#      (It was `permissions: {}`, which reads as "maximally locked down" and
+#      actually denied actions/checkout the token it needs to clone.)
 #   4. The key lives in a protected Environment secret, never a repository
 #      variable, and is never echoed: scripts/vcommission-report.mjs prints the
 #      endpoint PATH and the HTTP status, never the request URL (the key rides
@@ -38,7 +40,20 @@ on:
           - campaigns      # read-only: advertisers/campaigns visible to this key
           - diagnose       # same call, plus the raw envelope when unmapped
 
-permissions: {}
+# `contents: read` is REQUIRED, and was missing until 2026-12-10.
+#
+# The intent of the original rule was "this job needs no token scope to make one
+# HTTPS call" — true of the CALL, but not of the job: actions/checkout clones the
+# repository, and with `permissions: {}` there is no token to clone with. The
+# run died at checkout with
+#
+#   repository 'https://github.com/…/' not found   (exit 128)
+#
+# which looks exactly like a permissions problem on the repository and is
+# actually the workflow denying itself the token it needs. The key was never
+# reached, so a harness bug looked like an API failure. Read-only.
+permissions:
+  contents: read
 
 jobs:
   campaigns:

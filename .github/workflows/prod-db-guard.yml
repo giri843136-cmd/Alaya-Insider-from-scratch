@@ -18,7 +18,7 @@ name: Production database guard
 #   4. Credentials: scoped to the protected Environment `production-db-guard`,
 #      never repository-wide, and never echoed (GitHub masks them; we also never
 #      print them, and `set -x` is never enabled).
-#   5. Permissions: `permissions: {}` — no token scope at all is needed to ssh.
+#   5. Permissions: `contents: read` only — enough for the checkout, nothing more.
 #   6. Inputs: a fixed choice list and a 40-hex commit SHA. No free-text field
 #      reaches a shell: paths come from repository *variables* and are validated
 #      against a strict character class before use.
@@ -63,7 +63,14 @@ on:
         required: true
         type: string
 
-permissions: {}
+# `contents: read` is REQUIRED for actions/checkout (line ~164). `permissions: {}`
+# was right about the SSH call needing no GitHub token, but a job that checks the
+# repository out needs the clone token — with none, checkout dies with
+# "repository … not found" (exit 128), which misreads as a repository permission
+# problem. Same defect fixed in vcommission-import.yml on 2026-12-10; a guard
+# test now refuses `permissions: {}` in any workflow that checks out.
+permissions:
+  contents: read
 
 concurrency:
   group: prod-db-guard
