@@ -29,7 +29,7 @@ import { revalidateCatalogue } from '@/lib/revalidate';
 import { promotableDrops, reconcileFeed } from '@/lib/marketplace-sync/writer';
 import { AMAZON_SOURCE, reconcileAmazonAvailability } from '@/lib/marketplace-sync/amazon';
 import {
-  describeFeed, fetchVcommissionFeed, parseFeedText, SYNC_CADENCE, VCOMMISSION_SOURCE,
+  describeFeed, fetchVcommissionFeed, parseFeedText, SYNC_CADENCE, VCOMMISSION_SOURCE, vcommissionFeedUrl,
 } from '@/lib/marketplace-sync/vcommission-adapter';
 import { chooseSnapshot, latestSnapshot } from '@/lib/marketplace-sync/snapshot';
 
@@ -98,12 +98,12 @@ async function runSync(req: NextRequest) {
   let feed: Awaited<ReturnType<typeof fetchVcommissionFeed>> | null = null;
 
   if (force) {
-    feed = await fetchVcommissionFeed({ url: process.env.VCOMMISSION_FEED_URL });
+    feed = await fetchVcommissionFeed({ url: vcommissionFeedUrl() });
   } else {
     // Cheap check: is the stored snapshot still inside the pull window?
     const stored = latestSnapshot(source);
     const due = !stored || stored.ageHours >= SYNC_CADENCE.pullEveryHours;
-    if (due) feed = await fetchVcommissionFeed({ url: process.env.VCOMMISSION_FEED_URL });
+    if (due) feed = await fetchVcommissionFeed({ url: vcommissionFeedUrl() });
   }
 
   const decision = chooseSnapshot(
@@ -121,7 +121,7 @@ async function runSync(req: NextRequest) {
         ok: false, source, changed: 0, dryRun,
         error: feed && !feed.ok ? feed.error : decision.reason,
         snapshot: decision.reason,
-        hint: 'Set VCOMMISSION_FEED_URL to the campaign 10364 feed download link (Environment secret), then run with ?refresh=1.',
+        hint: 'The feed address defaults to the campaign 10364 download URL; if that fails, set VCOMMISSION_FEED_URL (Environment) to the current link and run with ?refresh=1.',
       },
       { status: 503 },
     );

@@ -206,14 +206,14 @@ export default function MarketplaceSyncPage() {
                 downloaded {istDateTime(data.snapshot.fetchedAt)} ({data.snapshot.ageHours}h ago) ·{' '}
                 {data.snapshot.rowCount} rows · {(data.snapshot.bytes / 1024 / 1024).toFixed(1)} MB.
                 {data.snapshot.stale
-                  ? ' It is older than a day — the marketplace regenerates it every 24h, so the pull is failing. Set VCOMMISSION_FEED_URL and press Run now.'
+                  ? ' It is older than a day — the marketplace regenerates it every 24h, so the pull is failing. Press Run now to retry; if it keeps failing, check the download link on the vCommission feed row.'
                   : ' The marketplace regenerates it every 24 hours; the site is re-checked against it twice a day.'}
               </p>
             ) : (
               <p>
                 <strong className="font-semibold">No feed file yet.</strong>{' '}
-                Set <code>VCOMMISSION_FEED_URL</code> to the campaign 10364 feed <em>download</em> link in Environment,
-                then press Run now.
+                The first pull has not run yet. Press <strong>Run now</strong> — the feed address defaults to the
+                campaign 10364 download URL.
               </p>
             )}
           </section>
@@ -249,7 +249,7 @@ export default function MarketplaceSyncPage() {
             </div>
             {data.sources.every((s) => s.tracked === 0) && (
               <p className="mt-2 text-xs text-ink-muted">
-                Nothing tracked yet. Set <code>VCOMMISSION_FEED_URL</code> in Environment, then run a preview —
+                Nothing tracked yet. Run a preview —
                 rows are attached to a source the first time a feed matches them.
               </p>
             )}

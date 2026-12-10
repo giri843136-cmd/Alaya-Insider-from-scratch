@@ -20,7 +20,7 @@ import { revalidateCatalogue } from '@/lib/revalidate';
 import { promotableDrops, reconcileFeed } from '@/lib/marketplace-sync/writer';
 import { AMAZON_SOURCE, reconcileAmazonAvailability } from '@/lib/marketplace-sync/amazon';
 import {
-  describeFeed, fetchVcommissionFeed, parseFeedText, VCOMMISSION_SOURCE,
+  describeFeed, fetchVcommissionFeed, parseFeedText, VCOMMISSION_SOURCE, vcommissionFeedUrl,
 } from '@/lib/marketplace-sync/vcommission-adapter';
 import { chooseSnapshot, latestSnapshot } from '@/lib/marketplace-sync/snapshot';
 
@@ -121,7 +121,7 @@ export async function POST(req: NextRequest) {
    * whole point of pressing it. `body.useSnapshot` lets them ask for the stored
    * copy deliberately (to reproduce a run without touching the network).
    */
-  const feed = body.useSnapshot ? null : await fetchVcommissionFeed({ url: process.env.VCOMMISSION_FEED_URL });
+  const feed = body.useSnapshot ? null : await fetchVcommissionFeed({ url: vcommissionFeedUrl() });
 
   const decision = chooseSnapshot(
     source,

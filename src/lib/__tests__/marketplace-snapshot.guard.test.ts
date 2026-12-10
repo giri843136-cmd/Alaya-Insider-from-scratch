@@ -25,7 +25,10 @@ jest.mock('@/lib/init', () => ({ ensureDbReady: () => {} }));
 
 import { initializeDatabase } from '@/lib/schema';
 import { chooseSnapshot, latestSnapshot, saveSnapshot } from '@/lib/marketplace-sync/snapshot';
-import { fetchVcommissionFeed, parseFeedText, SYNC_CADENCE } from '@/lib/marketplace-sync/vcommission-adapter';
+import {
+  fetchVcommissionFeed, parseFeedText, SYNC_CADENCE, VCOMMISSION_CAMPAIGN_ID,
+  VCOMMISSION_FEED_ID, VCOMMISSION_FEED_URL_DEFAULT, vcommissionFeedUrl,
+} from '@/lib/marketplace-sync/vcommission-adapter';
 
 const FEED = 'product_id,name,sale_price,availability\nAJ1,Kurti,1190,in stock\nAJ2,Dress,2499,out of stock\n';
 
@@ -160,5 +163,42 @@ describe('the snapshot a run works from', () => {
     expect(body[0]).toBe(0x1f); // gzip magic
     expect(body[1]).toBe(0x8b);
     expect(gunzipSync(body).toString('utf8')).toContain('product_id');
+  });
+});
+
+describe('the feed address needs no configuration', () => {
+  it('defaults to the dashboard download URL for feed 6a72d8e8… / campaign 10364', () => {
+    // The exact address the vCommission feed row links to (seen 2026-12-10).
+    expect(VCOMMISSION_FEED_ID).toBe('6a72d8e89dbc0b703c55df37');
+    expect(VCOMMISSION_CAMPAIGN_ID).toBe('10364');
+    expect(VCOMMISSION_FEED_URL_DEFAULT).toBe(
+      'https://network.vcommission.com/publisher/downloadProductFeed/6a72d8e89dbc0b703c55df37/10364?download=true',
+    );
+  });
+
+  it('carries no credential, so it belongs in code and not in a secret', () => {
+    // If this ever fails, the address has become a secret and the default must
+    // be removed rather than kept.
+    expect(VCOMMISSION_FEED_URL_DEFAULT).not.toMatch(/apiKey|token|secret|key=/i);
+  });
+
+  it('lets the environment override it, for a signed link', () => {
+    expect(vcommissionFeedUrl({ VCOMMISSION_FEED_URL: 'https://example.invalid/signed' }))
+      .toBe('https://example.invalid/signed');
+  });
+
+  it('falls back to the default when the variable is empty or blank', () => {
+    expect(vcommissionFeedUrl({})).toBe(VCOMMISSION_FEED_URL_DEFAULT);
+    expect(vcommissionFeedUrl({ VCOMMISSION_FEED_URL: '   ' })).toBe(VCOMMISSION_FEED_URL_DEFAULT);
+  });
+
+  it('never prints the address in a failure — only an origin label', async () => {
+    const result = await fetchVcommissionFeed({
+      url: 'https://example.invalid/signed-token-abc123',
+      fetchImpl: async () => new Response('nope', { status: 502 }),
+    });
+    expect(result.ok).toBe(false);
+    expect(result.error).not.toContain('signed-token-abc123');
+    expect(result.origin).toBe('VCOMMISSION_FEED_URL');
   });
 });
