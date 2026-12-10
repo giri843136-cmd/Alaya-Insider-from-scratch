@@ -53,6 +53,10 @@ import getDb from './db';
  * (campaign 10364, pub_id 134252), owner confirmed in writing 2026-12-10. The
  * feed's listing photographs may be stored and shown as
  * `supplier-permissioned`.
+ *
+ * Tata CLiQ: same publisher account, Tata CLiQ Ecommerce CPS campaign, owner
+ * confirmed in writing 2026-12-11 ("i have all permissions"). Only the listing
+ * CDN is granted — www.tatacliq.com is a shop page host, not an image host.
  */
 export const SUPPLIER_PERMISSIONS: ReadonlyArray<{
   /** Exact hostname. Subdomains are NOT implied. */
@@ -71,6 +75,12 @@ export const SUPPLIER_PERMISSIONS: ReadonlyArray<{
     supplier: 'Ajio',
     permission:
       'Granted through the vCommission publisher account, campaign 10364 / pub_id 134252; owner confirmed 2026-12-10.',
+  },
+  {
+    host: 'img.tatacliq.com',
+    supplier: 'Tata CLiQ',
+    permission:
+      'Granted through the vCommission publisher account, Tata CLiQ Ecommerce CPS campaign (linksredirect.com cid 340004); owner confirmed 2026-12-11.',
   },
 ];
 
