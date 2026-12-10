@@ -54,7 +54,12 @@ describe('what the dashboard actually gives us', () => {
       fetchImpl: async () => new Response(html, { status: 200, headers: { 'content-type': 'text/html' } }),
     });
     expect(result.ok).toBe(false);
-    expect(result.error).toMatch(/web page, not a feed file/i);
+    // Wording relaxed deliberately: a web page is now refused in the ONE
+    // decoder (so uploads hit the same rule), and the message names the CAUSE
+    // from the page it got rather than one fixed sentence. What must hold is
+    // that it is called what it is, and never reported as zero rows.
+    expect(result.error).toMatch(/not a feed/i);
+    expect(result.error).not.toMatch(/zero rows/i);
     expect(result.rows).toEqual([]); // never "an empty catalogue"
   });
 });

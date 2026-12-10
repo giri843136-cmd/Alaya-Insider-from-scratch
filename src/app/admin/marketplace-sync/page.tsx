@@ -112,6 +112,36 @@ export default function MarketplaceSyncPage() {
     void run();
   }, [load]);
 
+  /**
+   * UPLOAD A FEED FILE.
+   *
+   * When the network's download control answers a server-side fetch with an
+   * HTML page (a dashboard or a sign-in wall), no amount of retrying makes the
+   * URL work. The operator can still download the file in a browser, so this is
+   * the way in: the file is stored as a real snapshot and every later run — and
+   * the hourly pass — works from it.
+   */
+  const uploadFeed = async (file: File) => {
+    setRunning('live');
+    setResult(null);
+    setError(null);
+    try {
+      const text = await file.text();
+      const body = await writeAdmin('/api/admin/marketplace-sync', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ source: 'ajio', feedCsv: text, feedName: file.name }),
+      });
+      setResult(body);
+      await load();
+    } catch (e) {
+      if (e instanceof AdminWriteError) setResult({ ok: false, error: e.error });
+      else setError((e as Error).message);
+    } finally {
+      setRunning(null);
+    }
+  };
+
   const run = async (dryRun: boolean) => {
     setRunning(dryRun ? 'dry' : 'live');
     setResult(null);
@@ -208,6 +238,37 @@ export default function MarketplaceSyncPage() {
       {error && (
         <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">{error}</p>
       )}
+
+      {/*
+        THE WAY IN WHEN THE URL CANNOT WORK.
+
+        The network's feed download has answered a server-side fetch with an
+        HTML page (dashboard or sign-in wall). Retrying the same address cannot
+        fix that, and the owner can see the file perfectly well in a browser —
+        so the page has to offer the file as an input, not just a URL.
+      */}
+      <section className="mt-4 rounded-xl border border-line bg-paper px-4 py-3">
+        <label className="text-sm font-semibold" htmlFor="feed-upload">
+          Or upload the feed file
+        </label>
+        <p className="mt-1 text-xs text-ink-muted">
+          In the vCommission dashboard, open the feed row for campaign 10364 and use its{' '}
+          <strong>Download</strong> action. Drop the downloaded <code>.csv</code> / <code>.gz</code> here. It is
+          stored as the snapshot the hourly pass works from, so this is needed once, not every hour.
+        </p>
+        <input
+          id="feed-upload"
+          type="file"
+          accept=".csv,.tsv,.txt,.gz,text/csv"
+          disabled={running !== null}
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) void uploadFeed(file);
+            e.target.value = '';
+          }}
+          className="mt-2 block w-full text-sm"
+        />
+      </section>
 
       {result && (
         <section className="mt-6 rounded-xl border border-line bg-paper p-5">

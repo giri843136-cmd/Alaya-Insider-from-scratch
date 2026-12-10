@@ -22,7 +22,7 @@ import { AMAZON_SOURCE, reconcileAmazonAvailability } from '@/lib/marketplace-sy
 import {
   describeFeed, fetchVcommissionFeed, parseFeedText, VCOMMISSION_SOURCE, vcommissionFeedUrl,
 } from '@/lib/marketplace-sync/vcommission-adapter';
-import { chooseSnapshot, latestSnapshot } from '@/lib/marketplace-sync/snapshot';
+import { chooseSnapshot, latestSnapshot, saveSnapshot } from '@/lib/marketplace-sync/snapshot';
 import { marketplaceSyncScheduleStatus } from '@/lib/marketplace-sync/scheduler';
 
 export const dynamic = 'force-dynamic';
@@ -127,7 +127,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  let body: { source?: string; dryRun?: boolean; useSnapshot?: boolean } = {};
+  let body: { source?: string; dryRun?: boolean; useSnapshot?: boolean; feedCsv?: string; feedName?: string } = {};
   try { body = await req.json(); } catch { /* body optional */ }
 
   const source = String(body.source || VCOMMISSION_SOURCE).toLowerCase();
@@ -141,11 +141,24 @@ export async function POST(req: NextRequest) {
   }
 
   /**
-   * An operator pressing "Run now" wants a real pull, not a replay: that is the
-   * whole point of pressing it. `body.useSnapshot` lets them ask for the stored
-   * copy deliberately (to reproduce a run without touching the network).
+   * TWO WAYS IN, and the second one is not a convenience.
+   *
+   * 1. A live pull — what "Run now" means by default.
+   * 2. `body.feedCsv`: a feed file the operator downloaded in a browser and
+   *    pasted/uploaded. This exists because the network's download control has
+   *    been answering with an HTML page (dashboard or sign-in wall) to a
+   *    server-side fetch, and without an upload path the whole feature is dead
+   *    the moment that happens — the owner can see the file in a browser and
+   *    still be unable to use it. An upload is stored as a REAL snapshot, so
+   *    every later run and every cron tick can work from it.
    */
-  const feed = body.useSnapshot ? null : await fetchVcommissionFeed({ url: vcommissionFeedUrl() });
+  const uploadedCsv = typeof body.feedCsv === 'string' && body.feedCsv.trim() !== '' ? body.feedCsv : null;
+  let feed: Awaited<ReturnType<typeof fetchVcommissionFeed>> | null = null;
+  if (uploadedCsv) {
+    feed = await fetchVcommissionFeed({ body: Buffer.from(uploadedCsv, 'utf8') });
+  } else if (!body.useSnapshot) {
+    feed = await fetchVcommissionFeed({ url: vcommissionFeedUrl() });
+  }
 
   const decision = chooseSnapshot(
     source,
