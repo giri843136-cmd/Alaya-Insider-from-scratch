@@ -108,10 +108,26 @@ jobs:
           # environment, so a red suite said only "exit code 1". A workflow
           # annotation is visible through the check-runs API, so the failing
           # suite names and their assertion lines are echoed as ::error:: here.
+          #
+          # GitHub keeps at most TEN annotations per step and silently drops the
+          # rest, so what is emitted first is what survives. A first version
+          # grepped `^(FAIL|  ● )` and filled all ten slots with "● Console"
+          # headers — the generic "Test suite failed to run / console banner"
+          # entry that names no test at all — so the red run still named nothing.
+          # Console headers are therefore dropped, and a `●` block is reduced to
+          # its test title (the block's first line) rather than its stack.
           if [ "$status" -ne 0 ]; then
             echo "::error::Full regression suite failed — failing suites follow."
-            grep -E '^(FAIL|  ● )' artifacts/jest-full.log | head -40 | while IFS= read -r line; do
+            {
+              grep -E '^FAIL ' artifacts/jest-full.log
+              grep -E '^  ● ' artifacts/jest-full.log | grep -vE '^  ● Console' | sed -E 's/^  ● //; s/^(.*) › .*$/\1/' | sort -u | sed 's/^/FAILED: /'
+            } | head -9 | while IFS= read -r line; do
               echo "::error::${line}"
+            done
+            # The tail carries "Tests: N failed" — the count the annotation
+            # can never show on its own.
+            grep -E '^(Test Suites|Tests):' artifacts/jest-full.log | while IFS= read -r line; do
+              echo "::warning::${line}"
             done
             exit "$status"
           fi

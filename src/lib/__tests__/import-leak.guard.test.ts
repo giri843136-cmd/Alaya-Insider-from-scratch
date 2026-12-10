@@ -86,6 +86,9 @@ beforeAll(async () => {
   importRoute = await import('@/app/api/admin/products/import/route');
 });
 
+// Generous ceiling for a CPU-shared CI runner; see the note on the assertion.
+const LEAK_TIMEOUT_MS = 120_000;
+
 describe('UNIT I item 3: no leak across ten slices and three consecutive imports', () => {
   it('RSS plateaus — pasted after each import, growth never accelerates per import', async () => {
     const rssMiB = () => +(process.memoryUsage().rss / (1024 * 1024)).toFixed(1);
@@ -120,5 +123,22 @@ describe('UNIT I item 3: no leak across ten slices and three consecutive imports
     // eslint-disable-next-line no-console
     console.log(`LEAK-VERDICT growth-import2=${g12 >= 0 ? '+' : ''}${g12}MiB growth-import3=${g23 >= 0 ? '+' : ''}${g23}MiB gc=${typeof global.gc === 'function' ? 'real' : 'ABSENT'}`);
     expect(g23).toBeLessThanOrEqual(g12 + 12);
-  });
+
+  // WHY AN EXPLICIT TIMEOUT — this is not a slow-test exemption, it is the
+  // removal of a false signal.
+  //
+  // The assertion asks whether RSS growth COMPOUNDS across imports; it says
+  // nothing about how fast 3,000 rows below 100-row slices can be written. The
+  // default 5,000 ms is a speed budget, and it is the wrong budget for a
+  // workload whose cost scales with row count. On 2026-12-10 it took the `main`
+  // run red on its own: the identical tree passed on the PR (3,039 tests) and
+  // failed after merge on a loaded runner with
+  //
+  //   thrown: "Exceeded timeout of 5000 ms for a test."
+  //
+  // — a red `main` that named no defect. Locally the same test runs in ~1.96 s,
+  // so this is headroom for a loaded shared runner, not slack for a real leak: a
+  // leak still fails on the growth assertion above, at any speed. If this test
+  // ever needs more than a few seconds of real time, that is worth looking at.
+  }, LEAK_TIMEOUT_MS);
 });
