@@ -67,6 +67,12 @@ export const IMPORT_COLUMNS = [
   // Supporting and legacy compatibility fields
   'tags', 'affiliate_url', 'marketplace', 'affiliate_network', 'tracking_id', 'cta_text',
   'india_asin', 'us_asin', 'asin',
+  /**
+   * The supplier's own category path, carried by a converted feed so a later
+   * editorial pass can recognise the label the supplier types again at the end
+   * of its description. Accepted — not written anywhere, not rendered.
+   */
+  'supplier_category',
 ] as const;
 
 const REQUIRED = ['name', 'category'] as const;

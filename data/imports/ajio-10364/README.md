@@ -1,80 +1,94 @@
-# Ajio / vCommission campaign 10364 — the first conversion
+# Ajio / vCommission campaign 10364 — ready to publish
 
-Files here are the output of one reviewed run, kept so the curation is
-reproducible and reviewable rather than sitting in a scratch directory.
+89 products, converted from Ajio's own product feed, placed on real taxonomy
+nodes, carrying permissioned images, and finished so each one passes the same
+publish gate the admin's Publish button runs.
+
+## Upload this file
+
+`READY-TO-PUBLISH.csv` — 89 rows, `status=published`.
+
+Leave **image fetching ON** when you upload it. Each row carries its Ajio photo
+as a SOURCE plus `image_source=supplier-permissioned`; the importer downloads
+each one once, checks it is a real image, stores it in the media library and
+rewrites the cell to `/api/uploads/…`. Nothing is hot-linked.
 
 | File | What it is |
 | --- | --- |
-| `source-feed-ajio.csv` | The supplier's product feed, unmodified (92 rows, 26 columns) |
-| `alaya-import-89-with-images.csv` | **Upload this one.** 89 rows, each carrying its Ajio photo as a SOURCE plus `image_source=supplier-permissioned` |
-| `alaya-import-89.csv` | The same rows with no image cells, if you would rather supply your own photographs |
+| `READY-TO-PUBLISH.csv` | **Upload this.** 89 rows, finished copy, `status=published` |
+| `alaya-import-89-with-images.csv` | The same rows before the editorial pass (drafts) |
+| `alaya-import-89.csv` | The same rows with no image cells |
+| `source-feed-ajio.csv` | The supplier's feed, unmodified (92 rows) |
 | `images-to-review.csv` | The 89 supplier image URLs, for the record |
 
-## Images: permission granted
-
-Ajio's permission came through the vCommission publisher account (campaign
-10364 / `pub_id` 134252) and the owner confirmed it on 2026-12-10. So
-`assets.ajio.com` is now an entry in `SUPPLIER_PERMISSIONS`
-(`src/lib/image-intake.ts`) with the grant written next to it.
-
-The rule that has not changed: **the stored product points at a file on this
-site.** At import, `image-intake.ts` fetches each photo once, checks the magic
-bytes are a real JPEG/PNG/WebP (a 200 with an HTML body is refused, not stored),
-writes it to the media library as `supplier-<hash>.<ext>`, and rewrites the cell
-to `/api/uploads/…`. Provenance stays on the row as `supplier-permissioned`.
-
-Regenerate both files with:
+## Regenerate
 
 ```bash
+# 1. Convert: place every row, keep the paying link, carry the image source.
 npm run import:admitad -- data/imports/ajio-10364/source-feed-ajio.csv \
   --map scripts/vcommission-maps/ajio-10364.json \
   --network vCommission --store-label Ajio --cta-label "Shop on Ajio" \
   --tracking-id 134252 --supplier-images \
-  --out data/imports/ajio-10364/alaya-import-89-with-images.csv \
-  --images data/imports/ajio-10364/images-to-review.csv
+  --out /tmp/base.csv --images data/imports/ajio-10364/images-to-review.csv
+
+# 2. Finish the copy: descriptions, Why We Recommend, benefits, specs, SEO.
+node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/enrich-product-copy.mjs \
+  --in /tmp/base.csv \
+  --out data/imports/ajio-10364/READY-TO-PUBLISH.csv \
+  --status published
 ```
 
-`ajio-import-images.guard.test.ts` runs the real intake over this real file with
-the network stubbed: 89 fetched, 89 stored, 89 cells rewritten, and a second run
-downloads nothing.
+`ajio-publish-ready.guard.test.ts` runs the committed file through the whole
+pipeline with the network stubbed — image intake, parse, then `applyRowLoop` at
+`status=published`, which runs `validateProductPublish` on every row — and fails
+if a single one is refused. Current result: **89 images stored, 0 parse errors,
+0 refusals, 89 published.**
 
-## What this run did
+## What was actually wrong, and what fixed it
 
-- 92 rows read, **89 written**, 3 skipped as duplicate listings (same title,
-  colour and sizes as an earlier row — the importer would refuse them).
-- **0 rows with an unpayoutable link.** Every row carries
-  `track.vcommission.com/click?campaign_id=10364&pub_id=134252&…`, which pays
-  the existing-user rate (4.2%; 8.4% for a new user; jewellery 0%).
-- Rows are placed across **22 plan nodes**, not one fallback category. The
-  report in the run output names the rule behind each placement.
+The feed gave each product one sentence and a pile of columns:
 
-## One thing still stands between these and live
+```
+Yellow, Women Floral Print Straight Kurta & Palazzos Set Kurta Suit Sets
+perfect for Occasion occasion.  Suggested care is to Machine wash.
+```
 
-**A written-up description per product.** The importer's `full_description` is
-the supplier's marketing copy. It imports, but it is not a review. All 89 rows
-import as `draft` and stay there until each one is written up.
+Converted as-is it produced publishable-looking rows that the gate refused or
+that read like a spreadsheet. Four separate defects:
 
-## The category map is a judgement, and it is written down
+| Defect | Fix |
+| --- | --- |
+| Colour and size were in the feed's own columns and never read — so specs, buying advice and meta descriptions lost them | The converter reads `color`/`size` and folds them into the specification cell |
+| `perfect for Casual occasion.` and `Suggested care is to …` are the supplier's template, printed verbatim on the page | Stripped; the care fact is kept as `Care: Machine wash.` |
+| The supplier's category is typed again at the end of its own description | Removed — segment by segment, from the end only, so a label that is also part of the name is never mangled |
+| With all that gone, the description was the product's title again — a thin page | A description is composed from the row's stated facts (colour, sizes, audience, care, usage). Nothing is described that the row does not state |
 
-`scripts/vcommission-maps/ajio-10364.json` maps Ajio's tree to existing nodes in
-`seeds/alaya-taxonomy-v1.csv`. Where a supplier bucket held different kinds of
-product, it carries ordered title rules with a one-line `why`. Examples:
+Also: "Profusion … Palette **Ultimate Collection**" could not publish, because the
+bare word "ultimate" was read as a superlative and the remedy on offer was a
+comparative test_method nobody can produce for a supplier's product name. The
+gate now treats "Ultimate Collection/Edition/Pack" as a bin label and still
+refuses "the ultimate palette" — the same distinction "top" already taught it.
 
-| Supplier bucket | Row | Filed under | Why |
-| --- | --- | --- | --- |
-| Women > Personal Care > Face Care | Dr.sheth's Haldi Sunscreen | Skincare > Sun Care & SPF | an SPF has its own node |
-| Women > Personal Care > Face Care | Mancode Day Cream SPF 15+ | Skincare > Moisturisers | a day cream is not a sunscreen |
-| Women > Personal Care > Face Care | Tnw Kumkumadi Toner | Skincare > Serums & Targeted Treatments | a toner is leave-on; the site has no toner node |
-| Women > Makeup > Makeup Sets & Kits | Profusion 9-Shade Eyeshadow Palette | Makeup > Eye & Brow | an eye product in a kit |
-| Women > Hair Care > Hair Care Accessories | MAJESTIQUE Hand Comb | Haircare > Hair Styling Tools | a tool |
-| Men > Fragrances > Fragrance Sets | WILD STONE Body Spray Travel Pack | Body Care > Deodorant & Freshness | a deo pack, not a fragrance set |
+## The honest limit
 
-Two placements are worth a second look by the owner, because the site has no
-exact node:
+Every word on these pages comes from the row: the supplier's name, colour,
+sizes, audience, care, and its own usage instruction where it wrote one. There
+is **no hands-on verdict, no pros and cons, and no "we tested"** — nobody has
+held these products. The copy says what the product is, not what we thought of
+it, and the claim gate would refuse the difference.
 
-- **Kurta suit sets → Co-ords & Matching Sets.** Ajio sells these as a matched
-  two-piece. A kurta on its own is filed under Tops, Shirts & Blouses.
-- **Women's jumpsuit → Dresses & One-Pieces.** There is no jumpsuit node.
+If you want the pages to carry a verdict, that needs a person and the five
+review-basis fields (`test_period`, `test_method`, `reviewer_name`,
+`reviewer_date`, `verdict`). The importer accepts them in the file today.
 
-If either deserves its own branch, add it to the taxonomy first — a category is
-never created by an importer.
+## Categories — two judgement calls to confirm
+
+The map refuses to invent a category, so two placements use the nearest real
+node:
+
+- **Kurta suit sets → Co-ords & Matching Sets** (a matched two-piece; a kurta on
+  its own would be Tops, Shirts & Blouses)
+- **Women's jumpsuit → Dresses & One-Pieces** (there is no jumpsuit node)
+
+If either deserves its own branch, add it to `seeds/alaya-taxonomy-v1.csv`
+first — an importer never creates a category.

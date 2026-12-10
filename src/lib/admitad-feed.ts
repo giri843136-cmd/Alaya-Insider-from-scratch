@@ -185,6 +185,17 @@ export const FEED_ALIASES: Record<string, string[]> = {
     'category', 'categorypath', 'category_path', 'categoryid', 'category_id',
     'product_type', 'producttype', 'product_type_path',
   ],
+  /**
+   * The feed's own size and colour columns.
+   *
+   * The converter only ever read `params` (Admitad's "Color=white|Size=S,M"
+   * cell). The Ajio/vCommission feed states them as real columns, so size and
+   * colour were absent from all 89 converted rows — and then absent from every
+   * specification, buying-advice line and meta description built out of them.
+   * A fact the feed states in its own column is not something to lose.
+   */
+  sizes: ['size', 'sizes', 'size_list', 'available_sizes'],
+  colour: ['color', 'colour', 'color_name', 'colour_name'],
   params: ['param', 'params', 'attributes', 'properties', 'property'],
   rating: ['rating', 'rating_rate', 'stars'],
   reviews: ['reviews', 'review_count', 'rating_count', 'reviewcount'],
@@ -574,6 +585,35 @@ export function shorten(value: string, max: number): string {
 }
 
 /** `Material: Silk|Colour: Red` — the importer's own specification format. */
+
+/**
+ * Fold the feed's own colour/size COLUMNS into the specification cell.
+ *
+ * `params` stays the source when it has them (Admitad's shape); a feed that
+ * states them in columns keeps them too. Values already present under either
+ * spelling are not repeated, so a feed with both never produces
+ * "Colour: Red|Color: Red".
+ */
+export function withFeedFacts(
+  specs: string,
+  facts: { colour?: string; sizes?: string },
+): string {
+  const pairs = specs ? specs.split('|') : [];
+  const keys = new Set(pairs.map((p) => p.split(':')[0].trim().toLowerCase()));
+  const push = (key: string, value: string | undefined) => {
+    const v = String(value || '').trim();
+    if (!v) return;
+    const lowered = key.toLowerCase();
+    const known = keys.has(lowered) || (lowered === 'color' && keys.has('colour')) || (lowered === 'colour' && keys.has('color'));
+    if (known) return;
+    keys.add(lowered);
+    pairs.push(`${key}: ${v}`);
+  };
+  push('Colour', facts.colour);
+  push('Sizes', facts.sizes);
+  return pairs.join('|');
+}
+
 export function parseSpecPairs(raw: string): string {
   const text = String(raw || '').trim();
   if (!text) return '';
@@ -710,6 +750,7 @@ export const SITE_COLUMNS_WITH_IMAGES = [
   'primary_image', 'image_source',
   'global_active', 'global_affiliate_url', 'global_affiliate_network',
   'global_tracking_id', 'global_cta_label', 'global_store_label',
+  'supplier_category',
 ] as const;
 
 export const SITE_COLUMNS = [
@@ -718,6 +759,9 @@ export const SITE_COLUMNS = [
   'short_description', 'full_description', 'specifications', 'image_alt',
   'global_active', 'global_affiliate_url', 'global_affiliate_network',
   'global_tracking_id', 'global_cta_label', 'global_store_label',
+  // Kept for the editorial pass (see supplier_category). The importer ignores
+  // a column it does not know and says so; it is never stored or rendered.
+  'supplier_category',
 ] as const;
 
 /**
@@ -823,7 +867,11 @@ export function convertFeed(feed: Feed, options: ConvertOptions): ConvertResult 
       why: hit ? hit.why : 'operator default',
     });
 
-    const specs = parseSpecPairs(pick(row, 'params'));
+    const baseSpecs = parseSpecPairs(pick(row, 'params'));
+    const specs = withFeedFacts(baseSpecs, {
+      colour: pick(row, 'colour') || colourOf(baseSpecs),
+      sizes: pick(row, 'sizes'),
+    });
     const colour = colourOf(specs);
 
     // Two feed rows can legitimately carry the same title (colourways of one
@@ -884,6 +932,11 @@ export function convertFeed(feed: Feed, options: ConvertOptions): ConvertResult 
       // HTML, and it is what the page's "Product details" section renders.
       full_description: description,
       specifications: specs,
+      // The supplier's own category text, kept so a later editorial pass can
+      // recognise the label the supplier types again at the end of its
+      // description. Ignored by the importer (an unknown column is a warning,
+      // never an error) and never rendered.
+      supplier_category: theirCategory,
       // Alt text is the product name — a fact the row already carries, never a
       // description of a photo nobody has looked at.
       image_alt: finalName,
