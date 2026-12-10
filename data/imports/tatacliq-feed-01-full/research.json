@@ -30,31 +30,31 @@
  "by_category": [
   [
    "Women's Wardrobe",
-   19911
+   20597
   ],
   [
    "Men's Wardrobe",
-   14952
+   15052
   ],
   [
    "Footwear",
-   6416
+   6356
   ],
   [
    "Girls' & Boys' Clothing",
-   5695
+   5108
   ],
   [
    "Jewellery & Watches",
-   5206
+   5090
   ],
   [
    "Accessories & Eyewear",
-   1141
+   1121
   ],
   [
    "Handbags & Leather Goods",
-   892
+   889
   ],
   [
    "Home & Décor",
@@ -189,67 +189,62 @@
   {
    "category": "Men's Wardrobe",
    "subcategory": "Shirts & Button-Ups",
-   "count": 9179
+   "count": 9185
   },
   {
    "category": "Women's Wardrobe",
    "subcategory": "Tops, Shirts & Blouses",
-   "count": 7844
+   "count": 6747
   },
   {
    "category": "Girls' & Boys' Clothing",
    "subcategory": "Kids’ Everyday Sets & Basics",
-   "count": 5695
-  },
-  {
-   "category": "Jewellery & Watches",
-   "subcategory": "Fine & Everyday Jewellery",
-   "count": 4290
-  },
-  {
-   "category": "Footwear",
-   "subcategory": "Women's Shoes & Sandals",
-   "count": 3257
-  },
-  {
-   "category": "Women's Wardrobe",
-   "subcategory": "Dresses & One-Pieces",
-   "count": 3161
-  },
-  {
-   "category": "Footwear",
-   "subcategory": "Men's Shoes & Boots",
-   "count": 3155
+   "count": 4932
   },
   {
    "category": "Women's Wardrobe",
    "subcategory": "Occasion & Tailored Style",
-   "count": 2830
+   "count": 4874
+  },
+  {
+   "category": "Jewellery & Watches",
+   "subcategory": "Fine & Everyday Jewellery",
+   "count": 4184
+  },
+  {
+   "category": "Footwear",
+   "subcategory": "Women's Shoes & Sandals",
+   "count": 3240
+  },
+  {
+   "category": "Women's Wardrobe",
+   "subcategory": "Dresses & One-Pieces",
+   "count": 3159
+  },
+  {
+   "category": "Footwear",
+   "subcategory": "Men's Shoes & Boots",
+   "count": 3115
   },
   {
    "category": "Women's Wardrobe",
    "subcategory": "Denim, Trousers & Skirts",
-   "count": 2788
+   "count": 2779
   },
   {
    "category": "Men's Wardrobe",
    "subcategory": "Denim, Trousers & Shorts",
-   "count": 2685
+   "count": 2693
   },
   {
    "category": "Women's Wardrobe",
    "subcategory": "Knitwear & Everyday Layers",
-   "count": 2166
+   "count": 2033
   },
   {
    "category": "Men's Wardrobe",
    "subcategory": "Jackets & Coats",
-   "count": 1364
-  },
-  {
-   "category": "Women's Wardrobe",
-   "subcategory": "Activewear, Swim & Intimates",
-   "count": 1122
+   "count": 1445
   },
   {
    "category": "Men's Wardrobe",
@@ -257,29 +252,34 @@
    "count": 1043
   },
   {
+   "category": "Women's Wardrobe",
+   "subcategory": "Activewear, Swim & Intimates",
+   "count": 1005
+  },
+  {
    "category": "Handbags & Leather Goods",
    "subcategory": "Handbags & Shoulder Bags",
-   "count": 875
+   "count": 872
   },
   {
    "category": "Jewellery & Watches",
    "subcategory": "Watches & Wristwear",
-   "count": 870
+   "count": 865
   },
   {
    "category": "Accessories & Eyewear",
    "subcategory": "Sunglasses & Optical Frames",
-   "count": 654
+   "count": 640
   },
   {
    "category": "Accessories & Eyewear",
    "subcategory": "Belts, Scarves & Hats",
-   "count": 486
+   "count": 480
   },
   {
    "category": "Men's Wardrobe",
    "subcategory": "Hoodies, Knitwear & Layers",
-   "count": 384
+   "count": 389
   },
   {
    "category": "Home & Décor",
@@ -332,6 +332,11 @@
    "count": 129
   },
   {
+   "category": "Girls' & Boys' Clothing",
+   "subcategory": "Fine & Everyday Jewellery",
+   "count": 116
+  },
+  {
    "category": "Home & Décor",
    "subcategory": "Wall Art & Mirrors",
    "count": 83
@@ -362,6 +367,11 @@
    "count": 68
   },
   {
+   "category": "Girls' & Boys' Clothing",
+   "subcategory": "Kids' Shoes",
+   "count": 60
+  },
+  {
    "category": "Makeup",
    "subcategory": "Complexion & Base Makeup",
    "count": 52
@@ -377,11 +387,6 @@
    "count": 47
   },
   {
-   "category": "Jewellery & Watches",
-   "subcategory": "Fashion Jewellery & Curated Sets",
-   "count": 46
-  },
-  {
    "category": "Home & Décor",
    "subcategory": "Home Fragrance & Atmosphere",
    "count": 42
@@ -390,6 +395,11 @@
    "category": "Gathering & Tabletop",
    "subcategory": "Dinner Parties & Seasonal Hosting",
    "count": 42
+  },
+  {
+   "category": "Jewellery & Watches",
+   "subcategory": "Fashion Jewellery & Curated Sets",
+   "count": 41
   },
   {
    "category": "Skincare",
@@ -497,11 +507,6 @@
    "count": 5
   },
   {
-   "category": "Footwear",
-   "subcategory": "Trainers & Everyday Sneakers",
-   "count": 4
-  },
-  {
    "category": "Makeup",
    "subcategory": "Nail Colour & Manicure",
    "count": 3
@@ -540,6 +545,11 @@
    "category": "Kitchen Appliances",
    "subcategory": "Food Preparation Appliances",
    "count": 2
+  },
+  {
+   "category": "Footwear",
+   "subcategory": "Trainers & Everyday Sneakers",
+   "count": 1
   },
   {
    "category": "Kitchen Appliances",
