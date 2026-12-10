@@ -404,6 +404,21 @@ export function initializeDatabase() {
   // price_updated_at already exists on fresh databases (schema above); older
   // hosts may lack it.
   try { db.exec(`ALTER TABLE products ADD COLUMN price_updated_at TEXT`); } catch {}
+  /*
+   * THE FEED SNAPSHOT.
+   *
+   * vCommission regenerates the campaign feed every 24 hours (dashboard, feed
+   * 6a72d8e8…, 2026-12-10). If the download fails at 03:17 the right answer is
+   * NOT to skip the day and NOT to keep writing from an arbitrarily old file —
+   * it is to run from the last complete download and SAY how old it is, then
+   * refuse once it is older than SYNC_CADENCE.maxSnapshotAgeHours.
+   *
+   * The file is stored gzip-compressed (a campaign feed is tens of megabytes of
+   * text; compressed it is a few), so one kept download is cheap and the audit
+   * trail is real rather than a promise. `complete` exists because a truncated
+   * download parses as a smaller catalogue, which would otherwise look exactly
+   * like a mass delisting.
+   */
   db.exec(`
     CREATE TABLE IF NOT EXISTS product_market_sync (
       product_id TEXT NOT NULL,
@@ -423,6 +438,20 @@ export function initializeDatabase() {
       PRIMARY KEY (product_id, source)
     );
     CREATE INDEX IF NOT EXISTS idx_market_sync_source ON product_market_sync(source, last_result);
+
+    CREATE TABLE IF NOT EXISTS marketplace_feed_snapshot (
+      id TEXT PRIMARY KEY,
+      source TEXT NOT NULL,
+      origin TEXT DEFAULT '',
+      bytes INTEGER NOT NULL DEFAULT 0,
+      row_count INTEGER NOT NULL DEFAULT 0,
+      /** gzip of the exact bytes that were parsed — never a re-serialisation. */
+      body BLOB,
+      complete INTEGER NOT NULL DEFAULT 1,
+      fetched_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_feed_snapshot_source
+      ON marketplace_feed_snapshot(source, fetched_at DESC);
     CREATE INDEX IF NOT EXISTS idx_products_availability ON products(availability) WHERE deleted_at IS NULL;
   `);
 

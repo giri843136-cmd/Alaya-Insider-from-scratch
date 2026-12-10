@@ -29,8 +29,9 @@ import { revalidateCatalogue } from '@/lib/revalidate';
 import { promotableDrops, reconcileFeed } from '@/lib/marketplace-sync/writer';
 import { AMAZON_SOURCE, reconcileAmazonAvailability } from '@/lib/marketplace-sync/amazon';
 import {
-  describeFeed, fetchVcommissionFeed, VCOMMISSION_SOURCE,
+  describeFeed, fetchVcommissionFeed, parseFeedText, SYNC_CADENCE, VCOMMISSION_SOURCE,
 } from '@/lib/marketplace-sync/vcommission-adapter';
+import { chooseSnapshot, latestSnapshot } from '@/lib/marketplace-sync/snapshot';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -83,20 +84,61 @@ async function runSync(req: NextRequest) {
     });
   }
 
-  const feed = await fetchVcommissionFeed({ url: process.env.VCOMMISSION_FEED_URL });
-  if (!feed.ok) {
-    // "No feed" is a reported outcome, never a wipe. The site keeps the prices
-    // it had and the run says, in one line, why it changed nothing.
+  /**
+   * CADENCE. vCommission regenerates campaign 10364's feed every 24 hours
+   * (dashboard, 2026-12-10), so downloading it on every hour of the cron would
+   * be 24 identical fetches and a false impression of freshness. The feed is
+   * pulled once per `pullEveryHours`; the runs in between replay the stored
+   * snapshot, which costs nothing and is exactly as current as the file it came
+   * from — the report always states the snapshot's age.
+   *
+   * `?refresh=1` forces a pull (the operator's "Run now" uses this).
+   */
+  const force = url.searchParams.get('refresh') === '1';
+  let feed: Awaited<ReturnType<typeof fetchVcommissionFeed>> | null = null;
+
+  if (force) {
+    feed = await fetchVcommissionFeed({ url: process.env.VCOMMISSION_FEED_URL });
+  } else {
+    // Cheap check: is the stored snapshot still inside the pull window?
+    const stored = latestSnapshot(source);
+    const due = !stored || stored.ageHours >= SYNC_CADENCE.pullEveryHours;
+    if (due) feed = await fetchVcommissionFeed({ url: process.env.VCOMMISSION_FEED_URL });
+  }
+
+  const decision = chooseSnapshot(
+    source,
+    feed && feed.ok
+      ? { body: feed.body, rowCount: feed.rows.length, complete: feed.complete, origin: feed.origin }
+      : null,
+  );
+
+  if (!decision.usable) {
+    // NOTHING is a reported outcome, never a wipe and never a stale price shown
+    // as current. The site keeps the values it had and the run says why.
     return NextResponse.json(
       {
-        ok: false, source, changed: 0, dryRun, error: feed.error,
-        hint: 'Set VCOMMISSION_FEED_URL to the campaign product-feed link (Environment secret), or run the import with a downloaded feed.',
+        ok: false, source, changed: 0, dryRun,
+        error: feed && !feed.ok ? feed.error : decision.reason,
+        snapshot: decision.reason,
+        hint: 'Set VCOMMISSION_FEED_URL to the campaign 10364 feed download link (Environment secret), then run with ?refresh=1.',
       },
       { status: 503 },
     );
   }
 
-  const report = reconcileFeed(feed.rows, { source, idColumn: 'sku', dryRun, limit: 2000 });
+  const snapshot = decision.snapshot;
+  // Parse the SNAPSHOT's bytes, not a second live copy: what is replayed and
+  // what is audited are the same file.
+  const rows = parseFeedText(snapshot.body.toString('utf8'));
+  if (!rows.length) {
+    return NextResponse.json(
+      { ok: false, source, changed: 0, dryRun, error: 'The snapshot parsed to zero rows — nothing written.' },
+      { status: 503 },
+    );
+  }
+
+  const report = reconcileFeed(rows, { source, idColumn: 'sku', dryRun, limit: 2000 });
   if (!dryRun) revalidateCatalogue();
   const db = getDb();
 
@@ -104,7 +146,16 @@ async function runSync(req: NextRequest) {
     ok: report.errors.length === 0,
     source,
     dryRun,
-    feed: { origin: feed.origin, bytes: feed.bytes, summary: describeFeed(feed.rows) },
+    feed: {
+      origin: snapshot.origin,
+      bytes: snapshot.bytes,
+      summary: describeFeed(rows),
+      // The age is the honest part of the report: "we checked" means "we looked
+      // at a file this old".
+      snapshotAgeHours: snapshot.ageHours,
+      fromSnapshot: decision.stale,
+      note: decision.note,
+    },
     report,
     promote: dryRun ? [] : promotableDrops(db, source).slice(0, 12),
   });

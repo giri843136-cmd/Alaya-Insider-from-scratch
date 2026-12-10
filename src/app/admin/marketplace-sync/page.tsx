@@ -29,8 +29,17 @@ interface SourceHealth {
 interface Drop { slug: string; name: string; was: number; now: number; pct: number; daysAgo: number }
 interface OutRow { slug: string; name: string; price_updated_at: string | null }
 
+interface SnapshotInfo {
+  fetchedAt: string;
+  ageHours: number;
+  rowCount: number;
+  bytes: number;
+  stale: boolean;
+}
+
 interface Overview {
   sources: SourceHealth[];
+  snapshot: SnapshotInfo | null;
   promote: Drop[];
   outOfStock: OutRow[];
 }
@@ -39,7 +48,7 @@ interface RunResult {
   ok: boolean;
   error?: string;
   dryRun?: boolean;
-  feed?: { origin: string; summary: string };
+  feed?: { origin: string; summary: string; snapshotAgeHours?: number; fromSnapshot?: boolean; note?: string };
   report?: {
     read: number; matched: number; untouched: number;
     priceDown: number; priceUp: number; outOfStock: number; backInStock: number; unchanged: number;
@@ -146,7 +155,13 @@ export default function MarketplaceSyncPage() {
             {result.dryRun ? 'Preview (nothing written)' : 'Run result'}
           </h2>
           {result.error && <p className="mt-2 text-sm text-amber-700">{result.error}</p>}
-          {result.feed && <p className="mt-1 text-xs text-ink-muted">Feed: {result.feed.summary}</p>}
+          {result.feed && (
+            <p className="mt-1 text-xs text-ink-muted">
+              Feed: {result.feed.summary}
+              {typeof result.feed.snapshotAgeHours === 'number' && ` · file age ${result.feed.snapshotAgeHours}h`}
+              {result.feed.note ? ` · ${result.feed.note}` : ''}
+            </p>
+          )}
           {result.report && (
             <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
               {([
@@ -178,6 +193,31 @@ export default function MarketplaceSyncPage() {
 
       {data && (
         <>
+          {/*
+            THE HONEST QUESTION. "Is it updated?" is really "how old is the file
+            we are working from?". vCommission regenerates this feed daily, so
+            ~0–12h is normal, and anything past a day means the pull is failing
+            and the site is running on yesterday's shop.
+          */}
+          <section className={`mt-6 rounded-xl border px-4 py-3 text-sm ${data.snapshot?.stale ? 'border-amber-200 bg-amber-50 text-amber-800' : 'border-line bg-paper text-ink-muted'}`}>
+            {data.snapshot ? (
+              <p>
+                <strong className="font-semibold">Feed file:</strong>{' '}
+                downloaded {istDateTime(data.snapshot.fetchedAt)} ({data.snapshot.ageHours}h ago) ·{' '}
+                {data.snapshot.rowCount} rows · {(data.snapshot.bytes / 1024 / 1024).toFixed(1)} MB.
+                {data.snapshot.stale
+                  ? ' It is older than a day — the marketplace regenerates it every 24h, so the pull is failing. Set VCOMMISSION_FEED_URL and press Run now.'
+                  : ' The marketplace regenerates it every 24 hours; the site is re-checked against it twice a day.'}
+              </p>
+            ) : (
+              <p>
+                <strong className="font-semibold">No feed file yet.</strong>{' '}
+                Set <code>VCOMMISSION_FEED_URL</code> to the campaign 10364 feed <em>download</em> link in Environment,
+                then press Run now.
+              </p>
+            )}
+          </section>
+
           <section className="mt-8">
             <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-warm">Sources</h2>
             <div className="mt-3 overflow-x-auto rounded-xl border border-line">

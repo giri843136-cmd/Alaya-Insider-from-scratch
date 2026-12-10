@@ -34,8 +34,45 @@ marketplace ──► adapter ──► FeedFact ──► planner ──► wri
 | Schedule | `.github/workflows/marketplace-sync.yml` | Hourly at :17 — offset from `amazon-prices` so the two never overlap. |
 | Operator surface | `/admin/marketplace-sync` + `/api/admin/marketplace-sync` | Is it running? What changed? What sold out? What is worth promoting? |
 
-**Cadence.** Hourly. Marketplace prices move at most daily, but a run that never
-fires is a site that drifts; hourly means one failed run costs an hour, not a week.
+**Cadence — measured, not guessed.** The vCommission dashboard says feed
+`6a72d8e89dbc0b703c55df37` (campaign 10364) is **regenerated every 24 hours**
+(seen 2026-12-10). So:
+
+| What | How often | Why |
+|---|---|---|
+| Download the feed file | every 12 h | a failed pull is retried inside the marketplace's own 24 h window |
+| Reconcile the site | hourly (:17) | cheap; replays the stored file |
+| Refuse to write | from a file older than 30 h | a stale price presented as current is the defect this feature exists to prevent |
+
+Pulling 24 times a day would make us *look* fresher without being fresher, and
+the report would claim a freshness the marketplace never issued.
+
+### The feed snapshot
+
+Every download is stored, gzip-compressed, byte-for-byte, before it is used
+(`marketplace_feed_snapshot`). That buys three things:
+
+- a failed pull **replays the last complete file** instead of skipping the day —
+  and the report states the file's age in hours;
+- a **truncated** pull is detected (content-length short, or the file ending
+  inside a quoted field) and is never stored as the copy to replay — a truncated
+  feed parses perfectly into a smaller catalogue, which is indistinguishable from
+  a mass delisting;
+- "what did the marketplace say on 9 December" is answerable months later.
+
+### What the dashboard's link actually is
+
+The feed row shows
+`track.vcommission.com/t/MTM0MjUyXzEwMzY0/?url_id=undefined&prl=undefined&url=null`.
+That is the **tracking/redirect link with a null placeholder**, not the file's
+address. Fetched as a feed it returns an HTML page — which parses to zero rows and
+looks like an empty catalogue, so the adapter now refuses it by name:
+
+> "VCOMMISSION_FEED_URL returned a web page, not a feed file — that is the
+> dashboard or a tracking link, not the feed download address."
+
+The real address is the **download** control on that row. It carries a token, so it
+lives in `VCOMMISSION_FEED_URL` and nowhere else.
 
 ---
 
@@ -140,7 +177,10 @@ Failure modes, all reported rather than guessed:
 
 | Situation | What happens |
 |---|---|
-| No feed URL / download fails | HTTP 503, workflow fails, site unchanged |
+| No feed URL / download fails | Replays the last complete snapshot, **reported with its age**; HTTP 503 only if that is past 30 h |
+| Downloaded body is an HTML page | Refused by name (`…returned a web page, not a feed file`), snapshot replayed |
+| Download cut short | Detected against content-length; the partial file is journalled but never replayed |
+| File ends mid-record | Marked incomplete; never chosen for replay |
 | Feed is empty / unparseable | `Feed parsed to zero rows`, site unchanged |
 | Product absent from the feed | Row untouched, counted as `untouched` |
 | Price blank or zero | Row untouched, counted as `untouched` |

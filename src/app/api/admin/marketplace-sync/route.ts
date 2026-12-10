@@ -20,8 +20,9 @@ import { revalidateCatalogue } from '@/lib/revalidate';
 import { promotableDrops, reconcileFeed } from '@/lib/marketplace-sync/writer';
 import { AMAZON_SOURCE, reconcileAmazonAvailability } from '@/lib/marketplace-sync/amazon';
 import {
-  describeFeed, fetchVcommissionFeed, VCOMMISSION_SOURCE,
+  describeFeed, fetchVcommissionFeed, parseFeedText, VCOMMISSION_SOURCE,
 } from '@/lib/marketplace-sync/vcommission-adapter';
+import { chooseSnapshot, latestSnapshot } from '@/lib/marketplace-sync/snapshot';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -72,8 +73,16 @@ export async function GET() {
 
   const db = getDb();
   const sources = [VCOMMISSION_SOURCE, AMAZON_SOURCE].map(health);
+  // When the feed file we are working from was downloaded, and how old it is.
+  // The dashboard regenerates it daily, so "age 6h" is normal and "age 40h" is a
+  // broken pull — the difference must be visible without reading a log.
+  const stored = latestSnapshot(VCOMMISSION_SOURCE);
+  const snapshot = stored
+    ? { fetchedAt: stored.fetchedAt, ageHours: stored.ageHours, rowCount: stored.rowCount, bytes: stored.bytes, stale: stored.ageHours > 30 }
+    : null;
   return NextResponse.json({
     sources,
+    snapshot,
     promote: promotableDrops(db, VCOMMISSION_SOURCE),
     // A drop list is only half the story: what sold out is the other half, and
     // it is what a shopper would otherwise hit cold.
@@ -94,7 +103,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  let body: { source?: string; dryRun?: boolean } = {};
+  let body: { source?: string; dryRun?: boolean; useSnapshot?: boolean } = {};
   try { body = await req.json(); } catch { /* body optional */ }
 
   const source = String(body.source || VCOMMISSION_SOURCE).toLowerCase();
@@ -107,12 +116,30 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: `Unknown source "${source}".` }, { status: 400 });
   }
 
-  const feed = await fetchVcommissionFeed({ url: process.env.VCOMMISSION_FEED_URL });
-  if (!feed.ok) {
-    return NextResponse.json({ ok: false, source, error: feed.error }, { status: 503 });
+  /**
+   * An operator pressing "Run now" wants a real pull, not a replay: that is the
+   * whole point of pressing it. `body.useSnapshot` lets them ask for the stored
+   * copy deliberately (to reproduce a run without touching the network).
+   */
+  const feed = body.useSnapshot ? null : await fetchVcommissionFeed({ url: process.env.VCOMMISSION_FEED_URL });
+
+  const decision = chooseSnapshot(
+    source,
+    feed && feed.ok
+      ? { body: feed.body, rowCount: feed.rows.length, complete: feed.complete, origin: feed.origin }
+      : null,
+  );
+
+  if (!decision.usable) {
+    return NextResponse.json(
+      { ok: false, source, error: feed && !feed.ok ? feed.error : decision.reason },
+      { status: 503 },
+    );
   }
 
-  const report = reconcileFeed(feed.rows, {
+  const snapshot = decision.snapshot;
+  const rows = parseFeedText(snapshot.body.toString('utf8'));
+  const report = reconcileFeed(rows, {
     source, idColumn: 'sku', dryRun: body.dryRun === true, limit: 2000,
   });
 
@@ -125,7 +152,13 @@ export async function POST(req: NextRequest) {
     ok: report.errors.length === 0,
     source,
     dryRun: body.dryRun === true,
-    feed: { origin: feed.origin, summary: describeFeed(feed.rows) },
+    feed: {
+      origin: snapshot.origin,
+      summary: describeFeed(rows),
+      snapshotAgeHours: snapshot.ageHours,
+      fromSnapshot: decision.stale,
+      note: decision.note,
+    },
     report,
   });
 }

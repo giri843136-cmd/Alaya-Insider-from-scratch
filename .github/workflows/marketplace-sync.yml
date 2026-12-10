@@ -108,7 +108,11 @@ jobs:
           print(f"## Marketplace sync — {d.get('source','?')}\n")
           if d.get('error'):
               print(f"**Error:** {d['error']}\n")
-          print(f"- Feed: {(d.get('feed') or {}).get('summary','n/a')}")
+          f = d.get('feed') or {}
+          age = f.get('snapshotAgeHours')
+          print(f"- Feed: {f.get('summary','n/a')}")
+          if age is not None:
+              print(f"- Snapshot age: {age}h" + (" _(replayed from the stored feed — the live pull did not complete)_" if f.get('fromSnapshot') else ""))
           print(f"- Matched {r.get('matched',0)} row(s); {r.get('untouched',0)} untouched")
           print(f"- Price down {r.get('priceDown',0)} · up {r.get('priceUp',0)} · out of stock {r.get('outOfStock',0)} · back {r.get('backInStock',0)} · unchanged {r.get('unchanged',0)}")
           drops = (d.get('promote') or [])[:8]

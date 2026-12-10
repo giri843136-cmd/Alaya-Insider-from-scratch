@@ -26,11 +26,52 @@
 import { gunzipSync } from 'node:zlib';
 import { parseMoney, readAvailability } from './plan';
 
+/** vCommission's own feed identifier, from the dashboard's feed list. */
+export const VCOMMISSION_FEED_ID = '6a72d8e89dbc0b703c55df37';
+export const VCOMMISSION_CAMPAIGN_ID = '10364';
+export const VCOMMISSION_PUB_ID = '134252';
 export const VCOMMISSION_SOURCE = 'ajio';
 
+/**
+ * WHAT THE DASHBOARD ACTUALLY GIVES YOU, and why the adapter expects a file.
+ *
+ * The feed list (2026-12-10) reports feed `6a72d8e8…` for campaign 10364 as
+ * **active, 24 hr** — so vCommission regenerates a real product file once a day.
+ * What it shows next to that row is the *tracking* link
+ * (`track.vcommission.com/t/…?url=null`), NOT the download address of that file:
+ * `url=null` is a placeholder, not our feed. Fetching it as a "feed" would return
+ * an HTML redirector, which is why a non-feed response is refused by name below
+ * rather than parsed into zero products.
+ *
+ * The file's address is the download control on that row. It carries a token, so
+ * it belongs in `VCOMMISSION_FEED_URL` (Environment secret) and nowhere else.
+ *
+ * The 24-hour regeneration also sets the floor for our cadence: there is no point
+ * pulling four times an hour, and there is real harm in pretending we did. See
+ * SYNC_CADENCE below.
+ */
+export const SYNC_CADENCE = {
+  /** vCommission regenerates this feed every 24 hours. */
+  feedRegeneratesEveryHours: 24,
+  /** How often we download it — twice a day, so a failed pull is retried inside the window. */
+  pullEveryHours: 12,
+  /** Freshness of the stored snapshot before the sync refuses to write from it. */
+  maxSnapshotAgeHours: 30,
+  /** Extra pulls kept for the journal, not for the site. */
+  keepSnapshots: 5,
+} as const;
+
 export type FeedResult =
-  | { ok: true; rows: Array<Record<string, string>>; origin: string; bytes: number }
-  | { ok: false; error: string; rows: []; origin: string };
+  | {
+    ok: true; rows: Array<Record<string, string>>; origin: string; bytes: number;
+    /** The exact bytes that were parsed, for the snapshot store. */
+    body: Buffer;
+    /** False when the transport ended early — a truncated feed is not a catalogue. */
+    complete: boolean;
+    /** Why it was judged incomplete, when it was. */
+    incompleteness?: string;
+  }
+  | { ok: false; error: string; rows: []; origin: string; body?: Buffer; incomplete?: boolean };
 
 /** Split one CSV/TSV line, honouring quotes and doubled quotes. */
 export function splitDelimited(line: string, delimiter: string): string[] {
@@ -148,6 +189,32 @@ export async function fetchVcommissionFeed(
       return { ok: false, rows: [], origin, error: `Feed download returned HTTP ${res.status}.` };
     }
     const buf = Buffer.from(await res.arrayBuffer());
+
+    /**
+     * TRUNCATION. A cut-off download still parses: you get a smaller file with no
+     * error anywhere. The transport tells us why it might be short — a
+     * `content-length` we did not receive in full, or a body that ends
+     * mid-record — and either is fatal rather than a quiet delisting.
+     */
+    const declared = Number(res.headers.get('content-length') || 0);
+    if (declared > 0 && buf.length < declared) {
+      return {
+        ok: false, rows: [], origin, body: buf, incomplete: true,
+        error: `Feed download was cut short (${buf.length} of ${declared} bytes).`,
+      };
+    }
+
+    // A shopping-network "download" that answers with a page is the common
+    // failure, and the tempting one: it parses to zero rows and looks like an
+    // empty catalogue. Name it instead.
+    const head = buf.subarray(0, 512).toString('utf8').trimStart().toLowerCase();
+    if (head.startsWith('<!doctype') || head.startsWith('<html')) {
+      return {
+        ok: false, rows: [], origin,
+        error: 'VCOMMISSION_FEED_URL returned a web page, not a feed file — that is the dashboard or a tracking link, '
+          + 'not the feed download address. Copy the download link from the feed row for campaign 10364.',
+      };
+    }
     return decodeBody(buf, origin);
   } catch (e) {
     const aborted = controller.signal.aborted;
@@ -163,6 +230,7 @@ export async function fetchVcommissionFeed(
 
 function decodeBody(body: Buffer | string, origin: string): FeedResult {
   let buf: Buffer = typeof body === 'string' ? Buffer.from(body, 'utf8') : body;
+  const raw = buf;
   // gzip magic bytes; the dashboard export is usually compressed with no
   // filename to tell us.
   if (buf.length > 2 && buf[0] === 0x1f && buf[1] === 0x8b) {
@@ -174,10 +242,29 @@ function decodeBody(body: Buffer | string, origin: string): FeedResult {
   }
   const text = buf.toString('utf8');
   const rows = parseFeedText(text);
+
+  /**
+   * A FEED THAT ENDS MID-RECORD. Delimited text ends with a newline; a file that
+   * stops in the middle of a quoted field does not, and that last half-row must
+   * not become a product with a truncated price. It is dropped (named) and the
+   * snapshot is marked incomplete, so the run can fall back rather than write
+   * from a partial catalogue.
+   */
+  let complete = true;
+  let incompleteness: string | undefined;
+  if (!/\n$/.test(text)) {
+    // Count quotes: an odd number means a quoted field never closed.
+    const quotes = (text.match(/"/g) || []).length;
+    if (quotes % 2 === 1) {
+      complete = false;
+      incompleteness = 'the file ends inside a quoted field — the download was truncated';
+    }
+  }
+
   if (!rows.length) {
     return { ok: false, rows: [], origin, error: `Feed parsed to zero rows (${buf.length} bytes, ${text.slice(0, 40).replace(/[^\x20-\x7e]/g, '?')}…).` };
   }
-  return { ok: true, rows, origin, bytes: buf.length };
+  return { ok: true, rows, origin, bytes: raw.length, body: raw, complete, incompleteness };
 }
 
 /**
