@@ -1,0 +1,610 @@
+{
+ "feed": "6b1ad9f76ed5b.csv",
+ "products": 56771,
+ "corrupt_rows": 1087,
+ "extra_rows": 21781,
+ "written": 56769,
+ "refused": 2,
+ "refused_reasons": [
+  [
+   "no category on this site matches \"\"",
+   1
+  ],
+  [
+   "the feed lists this product twice — same name and code as MP000000025261657",
+   1
+  ]
+ ],
+ "refused_sample": [
+  {
+   "product_id": "MP000000025271832",
+   "reason": "no category on this site matches \"\""
+  },
+  {
+   "product_id": "MP000000024800838",
+   "reason": "the feed lists this product twice — same name and code as MP000000025261657"
+  }
+ ],
+ "products_without_an_image": 0,
+ "images_per_product": 1,
+ "by_category": [
+  [
+   "Women's Wardrobe",
+   19911
+  ],
+  [
+   "Men's Wardrobe",
+   14952
+  ],
+  [
+   "Footwear",
+   6416
+  ],
+  [
+   "Girls' & Boys' Clothing",
+   5695
+  ],
+  [
+   "Jewellery & Watches",
+   5206
+  ],
+  [
+   "Accessories & Eyewear",
+   1141
+  ],
+  [
+   "Handbags & Leather Goods",
+   892
+  ],
+  [
+   "Home & Décor",
+   601
+  ],
+  [
+   "The Kitchen Table",
+   338
+  ],
+  [
+   "Dreamland Essentials",
+   285
+  ],
+  [
+   "Light & Ventilation",
+   159
+  ],
+  [
+   "Furniture by Room",
+   156
+  ],
+  [
+   "Bath Rituals",
+   150
+  ],
+  [
+   "Travel Bags & Backpacks",
+   139
+  ],
+  [
+   "Makeup",
+   135
+  ],
+  [
+   "Fragrance",
+   129
+  ],
+  [
+   "Skincare",
+   92
+  ],
+  [
+   "Gathering & Tabletop",
+   91
+  ],
+  [
+   "Organised Living",
+   82
+  ],
+  [
+   "Haircare",
+   67
+  ],
+  [
+   "Body Care & Bath",
+   44
+  ],
+  [
+   "Audio & Listening",
+   17
+  ],
+  [
+   "Gifts & Gift Wrap",
+   13
+  ],
+  [
+   "Beauty Tools",
+   11
+  ],
+  [
+   "Kitchen Appliances",
+   10
+  ],
+  [
+   "Daily Grooming & Oral Care",
+   7
+  ],
+  [
+   "Home Care & Cleaning",
+   6
+  ],
+  [
+   "Games & Puzzles",
+   5
+  ],
+  [
+   "Team & Racket Sports",
+   3
+  ],
+  [
+   "Yoga & Mindful Movement",
+   3
+  ],
+  [
+   "Power Tools & Tool Sets",
+   3
+  ],
+  [
+   "Garden Décor & Lighting",
+   2
+  ],
+  [
+   "Computers & Work",
+   2
+  ],
+  [
+   "Major Home Appliances",
+   1
+  ],
+  [
+   "Wearables & Personal Tech",
+   1
+  ],
+  [
+   "Movement Recovery & Support",
+   1
+  ],
+  [
+   "Fitness & Training",
+   1
+  ],
+  [
+   "Air & Climate",
+   1
+  ],
+  [
+   "Imaginative & Role Play",
+   1
+  ]
+ ],
+ "by_subcategory": [
+  {
+   "category": "Men's Wardrobe",
+   "subcategory": "Shirts & Button-Ups",
+   "count": 9179
+  },
+  {
+   "category": "Women's Wardrobe",
+   "subcategory": "Tops, Shirts & Blouses",
+   "count": 7844
+  },
+  {
+   "category": "Girls' & Boys' Clothing",
+   "subcategory": "Kids’ Everyday Sets & Basics",
+   "count": 5695
+  },
+  {
+   "category": "Jewellery & Watches",
+   "subcategory": "Fine & Everyday Jewellery",
+   "count": 4290
+  },
+  {
+   "category": "Footwear",
+   "subcategory": "Women's Shoes & Sandals",
+   "count": 3257
+  },
+  {
+   "category": "Women's Wardrobe",
+   "subcategory": "Dresses & One-Pieces",
+   "count": 3161
+  },
+  {
+   "category": "Footwear",
+   "subcategory": "Men's Shoes & Boots",
+   "count": 3155
+  },
+  {
+   "category": "Women's Wardrobe",
+   "subcategory": "Occasion & Tailored Style",
+   "count": 2830
+  },
+  {
+   "category": "Women's Wardrobe",
+   "subcategory": "Denim, Trousers & Skirts",
+   "count": 2788
+  },
+  {
+   "category": "Men's Wardrobe",
+   "subcategory": "Denim, Trousers & Shorts",
+   "count": 2685
+  },
+  {
+   "category": "Women's Wardrobe",
+   "subcategory": "Knitwear & Everyday Layers",
+   "count": 2166
+  },
+  {
+   "category": "Men's Wardrobe",
+   "subcategory": "Jackets & Coats",
+   "count": 1364
+  },
+  {
+   "category": "Women's Wardrobe",
+   "subcategory": "Activewear, Swim & Intimates",
+   "count": 1122
+  },
+  {
+   "category": "Men's Wardrobe",
+   "subcategory": "Gym, Track & Swim",
+   "count": 1043
+  },
+  {
+   "category": "Handbags & Leather Goods",
+   "subcategory": "Handbags & Shoulder Bags",
+   "count": 875
+  },
+  {
+   "category": "Jewellery & Watches",
+   "subcategory": "Watches & Wristwear",
+   "count": 870
+  },
+  {
+   "category": "Accessories & Eyewear",
+   "subcategory": "Sunglasses & Optical Frames",
+   "count": 654
+  },
+  {
+   "category": "Accessories & Eyewear",
+   "subcategory": "Belts, Scarves & Hats",
+   "count": 486
+  },
+  {
+   "category": "Men's Wardrobe",
+   "subcategory": "Hoodies, Knitwear & Layers",
+   "count": 384
+  },
+  {
+   "category": "Home & Décor",
+   "subcategory": "Décor & Styling",
+   "count": 343
+  },
+  {
+   "category": "Men's Wardrobe",
+   "subcategory": "Underwear, Socks & Sleepwear",
+   "count": 297
+  },
+  {
+   "category": "Dreamland Essentials",
+   "subcategory": "Bed Linen & Sheet Sets",
+   "count": 212
+  },
+  {
+   "category": "The Kitchen Table",
+   "subcategory": "Dinnerware & Drinkware",
+   "count": 160
+  },
+  {
+   "category": "Light & Ventilation",
+   "subcategory": "Indoor Lighting",
+   "count": 159
+  },
+  {
+   "category": "Furniture by Room",
+   "subcategory": "Living Room Furniture",
+   "count": 150
+  },
+  {
+   "category": "The Kitchen Table",
+   "subcategory": "Kitchen Tools & Utensils",
+   "count": 144
+  },
+  {
+   "category": "Travel Bags & Backpacks",
+   "subcategory": "Travel Backpacks & Daypacks",
+   "count": 139
+  },
+  {
+   "category": "Home & Décor",
+   "subcategory": "Rugs & Soft Flooring",
+   "count": 133
+  },
+  {
+   "category": "Fragrance",
+   "subcategory": "Perfume & Eau de Parfum",
+   "count": 129
+  },
+  {
+   "category": "Home & Décor",
+   "subcategory": "Wall Art & Mirrors",
+   "count": 83
+  },
+  {
+   "category": "Bath Rituals",
+   "subcategory": "Towels & Bath Linen",
+   "count": 82
+  },
+  {
+   "category": "Organised Living",
+   "subcategory": "Baskets, Bins & Containers",
+   "count": 82
+  },
+  {
+   "category": "Dreamland Essentials",
+   "subcategory": "Pillows, Duvets & Blankets",
+   "count": 72
+  },
+  {
+   "category": "Bath Rituals",
+   "subcategory": "Shower & Bath Accessories",
+   "count": 68
+  },
+  {
+   "category": "Makeup",
+   "subcategory": "Lip Colour & Lip Care",
+   "count": 68
+  },
+  {
+   "category": "Makeup",
+   "subcategory": "Complexion & Base Makeup",
+   "count": 52
+  },
+  {
+   "category": "Gathering & Tabletop",
+   "subcategory": "Serving & Hosting Accessories",
+   "count": 49
+  },
+  {
+   "category": "Haircare",
+   "subcategory": "Shampoo & Conditioner",
+   "count": 47
+  },
+  {
+   "category": "Jewellery & Watches",
+   "subcategory": "Fashion Jewellery & Curated Sets",
+   "count": 46
+  },
+  {
+   "category": "Home & Décor",
+   "subcategory": "Home Fragrance & Atmosphere",
+   "count": 42
+  },
+  {
+   "category": "Gathering & Tabletop",
+   "subcategory": "Dinner Parties & Seasonal Hosting",
+   "count": 42
+  },
+  {
+   "category": "Skincare",
+   "subcategory": "Moisturisers & Skin Comfort",
+   "count": 38
+  },
+  {
+   "category": "Body Care & Bath",
+   "subcategory": "Body Wash & Cleansing",
+   "count": 36
+  },
+  {
+   "category": "The Kitchen Table",
+   "subcategory": "Food Storage & Kitchen Organisation",
+   "count": 24
+  },
+  {
+   "category": "Skincare",
+   "subcategory": "Cleansers & Makeup Removal",
+   "count": 24
+  },
+  {
+   "category": "Handbags & Leather Goods",
+   "subcategory": "Bag Charms & Care",
+   "count": 17
+  },
+  {
+   "category": "Skincare",
+   "subcategory": "Sun Care & SPF",
+   "count": 16
+  },
+  {
+   "category": "Gifts & Gift Wrap",
+   "subcategory": "Gift Boxes, Bags & Wrapping",
+   "count": 13
+  },
+  {
+   "category": "Makeup",
+   "subcategory": "Eye & Brow Makeup",
+   "count": 12
+  },
+  {
+   "category": "Audio & Listening",
+   "subcategory": "Headphones & Earbuds",
+   "count": 11
+  },
+  {
+   "category": "Haircare",
+   "subcategory": "Styling & Finishing",
+   "count": 11
+  },
+  {
+   "category": "Beauty Tools",
+   "subcategory": "Makeup Brushes & Applicators",
+   "count": 11
+  },
+  {
+   "category": "Skincare",
+   "subcategory": "Masks, Exfoliants & Skincare Tools",
+   "count": 11
+  },
+  {
+   "category": "The Kitchen Table",
+   "subcategory": "Coffee & Tea Rituals",
+   "count": 10
+  },
+  {
+   "category": "Body Care & Bath",
+   "subcategory": "Deodorant & Freshness",
+   "count": 8
+  },
+  {
+   "category": "Haircare",
+   "subcategory": "Scalp & Hair Treatments",
+   "count": 7
+  },
+  {
+   "category": "Daily Grooming & Oral Care",
+   "subcategory": "Shaving & Beard Care",
+   "count": 7
+  },
+  {
+   "category": "Audio & Listening",
+   "subcategory": "Speakers & Soundbars",
+   "count": 6
+  },
+  {
+   "category": "Home Care & Cleaning",
+   "subcategory": "Fabric Care",
+   "count": 6
+  },
+  {
+   "category": "Furniture by Room",
+   "subcategory": "Bedroom Furniture",
+   "count": 6
+  },
+  {
+   "category": "Kitchen Appliances",
+   "subcategory": "Countertop Cooking",
+   "count": 5
+  },
+  {
+   "category": "Games & Puzzles",
+   "subcategory": "",
+   "count": 5
+  },
+  {
+   "category": "Footwear",
+   "subcategory": "Trainers & Everyday Sneakers",
+   "count": 4
+  },
+  {
+   "category": "Makeup",
+   "subcategory": "Nail Colour & Manicure",
+   "count": 3
+  },
+  {
+   "category": "Team & Racket Sports",
+   "subcategory": "Racket & Court Sports",
+   "count": 3
+  },
+  {
+   "category": "Yoga & Mindful Movement",
+   "subcategory": "Yoga & Pilates Equipment",
+   "count": 3
+  },
+  {
+   "category": "Power Tools & Tool Sets",
+   "subcategory": "",
+   "count": 3
+  },
+  {
+   "category": "Skincare",
+   "subcategory": "Serums & Targeted Treatments",
+   "count": 3
+  },
+  {
+   "category": "Garden Décor & Lighting",
+   "subcategory": "",
+   "count": 2
+  },
+  {
+   "category": "Haircare",
+   "subcategory": "Hair Styling Tools",
+   "count": 2
+  },
+  {
+   "category": "Kitchen Appliances",
+   "subcategory": "Food Preparation Appliances",
+   "count": 2
+  },
+  {
+   "category": "Kitchen Appliances",
+   "subcategory": "Coffee, Tea & Beverage Makers",
+   "count": 1
+  },
+  {
+   "category": "Kitchen Appliances",
+   "subcategory": "Water Purifiers & Dispensers",
+   "count": 1
+  },
+  {
+   "category": "Major Home Appliances",
+   "subcategory": "",
+   "count": 1
+  },
+  {
+   "category": "Accessories & Eyewear",
+   "subcategory": "Hair Accessories",
+   "count": 1
+  },
+  {
+   "category": "Wearables & Personal Tech",
+   "subcategory": "Smart Eyewear & Personal Devices",
+   "count": 1
+  },
+  {
+   "category": "Computers & Work",
+   "subcategory": "Storage, Printing & Networking",
+   "count": 1
+  },
+  {
+   "category": "Movement Recovery & Support",
+   "subcategory": "Massage & Recovery Tools",
+   "count": 1
+  },
+  {
+   "category": "Fitness & Training",
+   "subcategory": "Cardio & Home Training",
+   "count": 1
+  },
+  {
+   "category": "Dreamland Essentials",
+   "subcategory": "Mattress Comfort & Protection",
+   "count": 1
+  },
+  {
+   "category": "Air & Climate",
+   "subcategory": "",
+   "count": 1
+  },
+  {
+   "category": "Kitchen Appliances",
+   "subcategory": "",
+   "count": 1
+  },
+  {
+   "category": "Computers & Work",
+   "subcategory": "Monitors & Everyday Peripherals",
+   "count": 1
+  },
+  {
+   "category": "Imaginative & Role Play",
+   "subcategory": "",
+   "count": 1
+  }
+ ]
+}
