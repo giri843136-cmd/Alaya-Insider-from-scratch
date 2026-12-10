@@ -50,9 +50,37 @@ jobs:
           DRY: ${{ inputs.dry_run }}
         run: |
           set -euo pipefail
+
+          # NOT YET CONFIGURED is not the same as BROKEN.
+          #
+          # This job fires every hour. Until the two secrets exist there is
+          # nothing to call and nothing to fix on this side, so a red run every
+          # hour would train everyone to ignore the colour — and then the run
+          # that matters is ignored too. Instead it succeeds with a NOTICE and a
+          # readable summary that says what to set. It fails only when it has a
+          # configured target that actually failed.
+          #
+          # Once both secrets are set, this branch is never taken again.
           if [ -z "${SITE_URL:-}" ] || [ -z "${CRON_SECRET:-}" ]; then
-            echo "::error::SITE_URL and CRON_SECRET must be set as repository secrets."
-            exit 1
+            echo "::notice title=Marketplace sync is not configured::Set the repository secrets SITE_URL and CRON_SECRET, then re-run this workflow. The site is unchanged until then — no price or stock has been written."
+            cat >> "$GITHUB_STEP_SUMMARY" <<'MD'
+          ## Marketplace sync — not configured yet
+
+          Nothing was synced, and **nothing on the site changed**.
+
+          Set these two repository secrets (Settings → Secrets and variables → Actions):
+
+          | Secret | Value |
+          |---|---|
+          | `SITE_URL` | `https://alayainsider.com` |
+          | `CRON_SECRET` | the same value as `CRON_SECRET` in hPanel's environment |
+
+          Then run this workflow manually. The app also needs `VCOMMISSION_FEED_URL`
+          (the campaign 10364 feed download link) in hPanel.
+
+          This job stops announcing this the moment both secrets exist.
+          MD
+            exit 0
           fi
 
           query="source=${SOURCE}"
