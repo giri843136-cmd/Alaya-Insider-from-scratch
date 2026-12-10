@@ -47,6 +47,7 @@ import { intakeImages, driveImageId } from '../src/lib/image-intake.ts';
 // database the site does, including the user every audit entry is attributed to.
 import { ensureDbReady } from '../src/lib/init.ts';
 import { getDb } from '../src/lib/db.ts';
+import { resolveDbLocation } from '../src/lib/db-path.ts';
 
 const BATCH = 380; // under the 400-image ceiling per intake run, and a sane tx size
 
@@ -69,6 +70,24 @@ function journalPath(file) {
     return candidate;
   } catch {
     return path.join(os.tmpdir(), `alaya-import-${path.basename(file)}.state.json`);
+  }
+}
+
+/**
+ * The journal must belong to the CATALOGUE, not just to the file.
+ *
+ * Before this, the fingerprint was the file alone, so a half-finished run
+ * against one database left a journal that the next run against a FRESH
+ * database trusted: it "resumed" past rows that were never written there and
+ * reported success with a third of the catalogue silently missing. Folding the
+ * database path into the fingerprint makes a different target a different
+ * import — resume still works for the run it was written for, and nothing else.
+ */
+function catalogueKey() {
+  try {
+    return resolveDbLocation().path;
+  } catch {
+    return 'unknown-catalogue';
   }
 }
 
@@ -132,19 +151,53 @@ Import a whole feed CSV into the catalogue, in one command.
   --no-images      do not fetch images at all (rows with external images will be refused)
 
 Examples
-  node scripts/import-feed.mjs data/imports/tatacliq-feed-01-full/READY-TO-PUBLISH.csv --dry-run
-  node scripts/import-feed.mjs data/imports/tatacliq-feed-01-full/READY-TO-PUBLISH.csv --limit 50 --yes
-  node scripts/import-feed.mjs data/imports/tatacliq-feed-01-full/READY-TO-PUBLISH.csv --yes
+  node scripts/import-feed.mjs data/imports/tatacliq-feed-01-full/PUBLISH-READY.csv --dry-run
+  node scripts/import-feed.mjs data/imports/tatacliq-feed-01-full/PUBLISH-READY.csv --limit 50 --yes
+  node scripts/import-feed.mjs data/imports/tatacliq-feed-01-full/PUBLISH-READY.csv --yes
+
+Via npm, put a bare -- before the flags or npm will eat --yes itself:
+  npm run import:feed data/imports/tatacliq-feed-01-full/PUBLISH-READY.csv -- --yes
 `);
 }
 
+/**
+ * npm run import:feed <file> --yes
+ *
+ * npm treats anything after the script name that looks like a flag as ITS OWN
+ * flag: `--yes` becomes npm_config_yes and never reaches this process, so the
+ * documented one-line command used to print the plan and silently import
+ * nothing. `--dry-run` only appeared to work for the same reason (npm set
+ * npm_config_dry_run). Read both forms: real argv first, then npm's env
+ * translation, so `npm run import:feed … --yes` and a direct
+ * `npx tsx scripts/import-feed.mjs … --yes` both do what they say.
+ *
+ * Note npm's `--no-x` becomes npm_config_x=false, which is how --no-images and
+ * --no-resume survive the same trip.
+ */
+const envFlag = (name) => {
+  const key = `npm_config_${name.replace(/-/g, '_')}`;
+  const v = process.env[key];
+  return v === 'true' || v === '1' ? true : v === 'false' || v === '0' ? false : undefined;
+};
+
 function arg(name, fallback) {
   const at = process.argv.indexOf(`--${name}`);
-  if (at === -1) return fallback;
-  const v = process.argv[at + 1];
-  return v && !v.startsWith('--') ? v : fallback;
+  if (at !== -1) {
+    const v = process.argv[at + 1];
+    if (v && !v.startsWith('--')) return v;
+  }
+  const fromEnv = process.env[`npm_config_${name.replace(/-/g, '_')}`];
+  return fromEnv && !fromEnv.startsWith('--') ? fromEnv : fallback;
 }
-const has = (name) => process.argv.includes(`--${name}`);
+
+function has(name) {
+  if (process.argv.includes(`--${name}`)) return true;
+  if (name.startsWith('no-')) {
+    // --no-images: npm strips it to npm_config_images=false
+    return envFlag(name.slice(3)) === false;
+  }
+  return envFlag(name) === true;
+}
 
 async function main() {
   const file = process.argv[2];
@@ -181,7 +234,8 @@ async function main() {
   // Identity of this exact file: size + row count + mtime. A journal for a
   // different file is ignored.
   const stat = fs.statSync(file);
-  const fingerprint = `${stat.size}:${allLines.length}:${Math.floor(stat.mtimeMs)}`;
+  // File identity AND target catalogue: see catalogueKey().
+  const fingerprint = `${stat.size}:${allLines.length}:${Math.floor(stat.mtimeMs)}:${catalogueKey()}`;
 
   // ---- the plan, before anything is written -------------------------------
   ensureDbReady();
