@@ -142,6 +142,21 @@ const result = convertFeed(feed, {
   supplierImages: flags.get('supplier-images') === true,
 });
 
+// A supplier bucket with no mapping entry converts under the default category —
+// which is how 89 lipsticks and sunscreens were once filed as "Dresses". With a
+// map supplied, an uncovered bucket means the map is incomplete: say so and write
+// nothing, so a plausible-looking file never reaches the importer.
+if (categoryMap && result.unmappedBuckets.length > 0) {
+  console.error('\n  REFUSED — the map does not cover every category in this feed:\n');
+  for (const { bucket, rows } of result.unmappedBuckets) {
+    console.error(`    ${String(rows).padStart(5)} row(s)  ${bucket}`);
+  }
+  console.error(`\n  Nothing was written. Add these to ${flags.get('map')} as "Supplier bucket": "Department>Category>Subcategory",`);
+  console.error('  or as an ordered rule list when the bucket holds different kinds of product.');
+  console.error('  Run with --dump-categories to get the list as a JSON skeleton.');
+  process.exit(1);
+}
+
 const columns = flags.get('supplier-images') === true ? SITE_COLUMNS_WITH_IMAGES : SITE_COLUMNS;
 writeFileSync(outPath, toSiteCsv(result.rows, columns), 'utf8');
 if (imagesPath) writeFileSync(imagesPath, toImageReviewCsv(result.imagesToReview), 'utf8');
@@ -176,6 +191,24 @@ if (dumpPath) {
   writeFileSync(dumpPath, `${JSON.stringify(starter, null, 2)}\n`, 'utf8');
   console.log(`\n  wrote ${dumpPath} — fill each value with "Department>Category>Subcategory"`);
   console.log('  (an existing path on the site), then re-run with --map ' + dumpPath);
+}
+
+if (result.placements.length > 0) {
+  const byCategory = new Map();
+  for (const p of result.placements) byCategory.set(p.category, (byCategory.get(p.category) || 0) + 1);
+  console.log('\n  where each row lands');
+  for (const [category, count] of [...byCategory.entries()].sort((a, b) => b[1] - a[1])) {
+    console.log(`    ${String(count).padStart(5)}  ${category}`);
+  }
+  const byRule = new Map();
+  for (const p of result.placements) byRule.set(p.why, (byRule.get(p.why) || 0) + 1);
+  const specific = [...byRule.entries()].filter(([why]) => why !== 'bucket' && why !== 'operator default');
+  if (specific.length > 0) {
+    console.log('\n  rows placed by a title rule (the rest follow their supplier category)');
+    for (const [why, count] of specific.sort((a, b) => b[1] - a[1])) {
+      console.log(`    ${String(count).padStart(5)}  ${why}`);
+    }
+  }
 }
 
 console.log('\n  result');
