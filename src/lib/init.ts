@@ -53,6 +53,17 @@ export function ensureDbReady() {
     } catch {
       /* a backup scheduler must never prevent the site from booting */
     }
+    // MARKETPLACE SYNC (owner, 2026-12-10): the catalogue follows the
+    // marketplace from inside the running process, so it does not depend on a
+    // GitHub secret being copied between dashboards. Same class as the backup
+    // scheduler above: hourly, unref'd, does nothing when no row is tracked, and
+    // never prevents boot.
+    try {
+      const { startMarketplaceSyncSchedule } = require('./marketplace-sync/scheduler');
+      startMarketplaceSyncSchedule();
+    } catch {
+      /* a sync scheduler must never prevent the site from booting */
+    }
     try {
       startAuthorizedDummyCleanup();
     } catch {

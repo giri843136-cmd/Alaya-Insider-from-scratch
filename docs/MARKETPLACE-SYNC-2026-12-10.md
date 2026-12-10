@@ -157,36 +157,38 @@ existed.
 
 ## 5. Operating it
 
-### Configuration: one secret
+### Configuration: none required
 
-| Where | Name | Needed? |
-|---|---|---|
-| hPanel → Environment | `CRON_SECRET` | **already set** (the other cron jobs use it) |
-| GitHub → Actions secrets | `CRON_SECRET` | **yes — the only thing missing.** Same value as hPanel |
-| hPanel → Environment | `VCOMMISSION_FEED_URL` | **no** — defaults to the campaign 10364 download URL |
-| GitHub → Actions secrets | `SITE_URL` | **no** — defaults to `https://alayainsider.com` |
+The sync runs **inside the site process** (`src/lib/marketplace-sync/scheduler.ts`,
+started from `initializeDatabase()` beside the offsite-backup scheduler). No
+secret, no second dashboard, no chance of a green build hiding an idle feature.
 
-The feed address needs no configuration because the dashboard's download link for
-feed `6a72d8e89dbc0b703c55df37` / campaign `10364` carries **no credential** — it is
-the feed id and the campaign id, both printed on the dashboard:
+| Piece | Needs |
+|---|---|
+| Hourly tick inside the app | nothing — it is part of the deploy |
+| Feed download | nothing — `VCOMMISSION_FEED_URL_DEFAULT` carries no credential |
+| `CRON_SECRET` | only for the **optional** GitHub workflow and the admin button |
+| `VCOMMISSION_API_KEY` | not used by the sync at all (only the campaign-listing workflow) |
 
-```
-https://network.vcommission.com/publisher/downloadProductFeed/6a72d8e89dbc0b703c55df37/10364?download=true
-```
+Why the in-process tick rather than relying on the workflow: the workflow needs a
+repository secret, and a scheduler that depends on a value being copied between
+two dashboards is a scheduler that can be silently off. The host runs this app as
+a long-lived Node process, so the app can simply do the work itself.
 
-That is `VCOMMISSION_FEED_URL_DEFAULT` in the adapter, and a guard test pins it and
-asserts it contains no token — if the network ever starts issuing signed links,
-that test fails and the default is removed rather than kept. `VCOMMISSION_FEED_URL`
-still overrides it. The address is never logged: the run report prints an origin
-**label**, not a URL.
+The GitHub workflow (`marketplace-sync.yml`) remains, unchanged, as a second
+trigger and a public record of each run. If its secret is absent it says so and
+does nothing; the site keeps updating either way.
 
-Then:
+### First run and what to expect
 
-1. Open **Admin → Marketplace Sync**, press **Preview only** — this is a genuine
-   dry run: the numbers are real, the writes are not.
-2. If the report looks right, press **Run now**.
-3. The hourly workflow takes over. A run that cannot get a feed returns 503 and
-   **fails the workflow** — a configuration gap must be visible, not silent.
+1. Deploy. The tick starts with the app; its first pass is a minute after boot.
+2. Open **Admin → Marketplace Sync**. The header says whether the automatic tick
+   is alive and when it last ran — that is the difference between "deployed" and
+   "working".
+3. Press **Preview only** for a genuine dry run (real diff, no writes), then
+   **Run now** to force a live pull.
+4. The page then shows the feed file's age, how many rows it held, what changed,
+   what sold out, and what is worth promoting.
 
 Failure modes, all reported rather than guessed:
 
