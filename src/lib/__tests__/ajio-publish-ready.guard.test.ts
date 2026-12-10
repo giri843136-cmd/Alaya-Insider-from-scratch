@@ -97,6 +97,21 @@ it('every committed row passes the admin publish gate and lands as published', a
   expect(sample.global_store_label).toBe('Ajio');
   expect(sample.category_id).toBeTruthy();
   expect(sample.subcategory_id).toBeTruthy();
+
+  // 5. Every row is TRACKED (owner, 2026-12-10): a row that is not attached to
+  //    a marketplace source can never receive a price or stock update, which is
+  //    the drift this whole feature exists to end. All 89 carry the supplier's
+  //    own product id and the source slug, and no id is shared between rows.
+  const tracked = db
+    .prepare(
+      `SELECT COUNT(*) AS total,
+              SUM(CASE WHEN COALESCE(sync_source,'') = 'ajio' THEN 1 ELSE 0 END) AS sourced,
+              SUM(CASE WHEN TRIM(COALESCE(sku,'')) <> '' THEN 1 ELSE 0 END) AS with_id,
+              COUNT(DISTINCT sku) AS distinct_ids
+         FROM products WHERE status = 'published'`,
+    )
+    .get() as any;
+  expect(tracked).toEqual({ total: 89, sourced: 89, with_id: 89, distinct_ids: 89 });
   db.close();
   fs.rmSync(tmp, { recursive: true, force: true });
 });

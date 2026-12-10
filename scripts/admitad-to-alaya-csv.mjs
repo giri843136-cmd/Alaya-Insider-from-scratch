@@ -79,6 +79,9 @@ Usage: npm run import:admitad -- <feed.csv|feed.xml> [options]
                                     image_source=supplier-permissioned, and the
                                     site's import copies each file into its own
                                     media library (allowlisted hosts only)
+  --sync-source ajio                mark every converted row as tracked by the
+                                    hourly marketplace sync for that source, so
+                                    price and stock keep updating after import
   --allow-no-link                   keep rows with no affiliate link
   --delimiter ";"                   override delimiter sniffing
 `);
@@ -140,6 +143,10 @@ const result = convertFeed(feed, {
   allowNoLink: flags.get('allow-no-link') === true,
   deeplinkTemplate,
   supplierImages: flags.get('supplier-images') === true,
+  // Marketplace sync membership: --sync-source ajio makes every converted row
+  // eligible for the hourly price/stock sync. Left off, rows are imported once
+  // and never updated — the drift the owner ruled out on 2026-12-10.
+  syncSource: flags.get('sync-source') && flags.get('sync-source') !== true ? String(flags.get('sync-source')) : '',
 });
 
 // A supplier bucket with no mapping entry converts under the default category —

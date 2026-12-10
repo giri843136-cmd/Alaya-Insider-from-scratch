@@ -109,6 +109,14 @@ export type ConvertOptions = {
    *   ?ulp=<encoded url> (or &ulp= when the base already has a query).
    */
   deeplinkTemplate?: string;
+  /**
+   * MARKETPLACE SYNC (owner, 2026-12-10): the marketplace slug the hourly sync
+   * tracks every converted row against ('ajio'). Emitted as `sync_source`, so a
+   * row converted from a campaign feed keeps receiving that campaign's price and
+   * stock. Omitted = '' = never touched by a sync, which is the safe default for
+   * a feed whose marketplace has no adapter yet.
+   */
+  syncSource?: string;
 };
 
 export type SiteImportRow = Record<string, string>;
@@ -751,6 +759,10 @@ export const SITE_COLUMNS_WITH_IMAGES = [
   'global_active', 'global_affiliate_url', 'global_affiliate_network',
   'global_tracking_id', 'global_cta_label', 'global_store_label',
   'supplier_category',
+  // The marketplace the hourly sync tracks this row against ('ajio'). Without
+  // it a converted row is written once and then drifts, which is exactly the
+  // state the owner ruled out on 2026-12-10.
+  'sync_source',
 ] as const;
 
 export const SITE_COLUMNS = [
@@ -762,6 +774,10 @@ export const SITE_COLUMNS = [
   // Kept for the editorial pass (see supplier_category). The importer ignores
   // a column it does not know and says so; it is never stored or rendered.
   'supplier_category',
+  // Marketplace sync membership (see SITE_COLUMNS_WITH_IMAGES). Carried so a
+  // row converted from a marketplace feed keeps receiving that marketplace's
+  // price and stock updates.
+  'sync_source',
 ] as const;
 
 /**
@@ -937,6 +953,11 @@ export function convertFeed(feed: Feed, options: ConvertOptions): ConvertResult 
       // description. Ignored by the importer (an unknown column is a warning,
       // never an error) and never rendered.
       supplier_category: theirCategory,
+      // MARKETPLACE SYNC: the slug the hourly job tracks this row against.
+      // `options.source` when the caller named one (the Ajio/vCommission
+      // converter does), otherwise empty — an untracked row, never a guessed
+      // marketplace.
+      sync_source: options.syncSource || '',
       // Alt text is the product name — a fact the row already carries, never a
       // description of a photo nobody has looked at.
       image_alt: finalName,

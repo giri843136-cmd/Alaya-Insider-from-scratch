@@ -152,6 +152,39 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const { product, related, geo } = data;
   void geo;
   const isAvailable = product.status === 'published';
+  /**
+   * AVAILABILITY (owner, 2026-12-10: "if any item is out of stock it should show
+   * out of stock").
+   *
+   * `availability` is a fact about somebody else's shop, refreshed hourly by
+   * /api/cron/marketplace-sync; `status` is our publication decision. A row can
+   * be published AND sold out — and then the page must say so instead of
+   * sending a reader to a dead listing. Empty (the honest default, and every
+   * row before the first sync) means "we have not been told", which renders
+   * nothing rather than claiming either state.
+   */
+  const availability = String((product as any).availability || '');
+  const soldOut = availability === 'out_of_stock';
+  const inStock = availability === 'in_stock';
+  /**
+   * PRICE DROP (owner, 2026-12-10: "if any price is dropped it should try to
+   * promote").
+   *
+   * This site publishes NO prices — that is a policy, not an oversight
+   * (`src/lib/public-product.ts`, DestinationSelector's notice, the curation
+   * policy). A number printed here would be stale within the hour and would make
+   * the storefront a worse price check than the shop it links to.
+   *
+   * A drop can still be promoted without quoting it: `previous_price` is only
+   * ever set by the sync to the price WE RECORDED, so `previous_price >
+   * current_price` is a fact about this listing's own history, not a marketing
+   * claim and not the retailer's inflated MRP. The reader gets "recently
+   * reduced, check today's price" — which is true, useful, and still sends them
+   * to the shop for the number.
+   */
+  const priceDropped = Number(product.current_price) > 0
+    && Number(product.previous_price) > 0
+    && Number(product.previous_price) > Number(product.current_price);
   // UNIT R: the visible strings pass the SAME shared display gate as the head
   // (one decision for every emitted product description). An emptied field
   // renders nothing — the unspecified state, exactly as the article path does.
@@ -236,6 +269,33 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               <p className="text-sm font-medium text-amber-800">Currently unavailable</p>
               <p className="mt-1 text-sm text-amber-600">Check back later or view similar products below.</p>
             </div>
+          )}
+
+          {/* Sold out at the marketplace. This is a state, not an error: the
+              page keeps its place, the link stays honest, and the reader is
+              given somewhere to go rather than a dead tap. No price is
+              printed — the no-price policy holds even here. */}
+          {isAvailable && soldOut && (
+            <div className="mt-6 rounded-xl border border-line-strong bg-paper p-4" role="status">
+              <p className="text-sm font-medium text-ink">Out of stock at the retailer</p>
+              <p className="mt-1 text-sm text-ink-muted">
+                Our last check of the retailer showed this size sold out. Sizes come back — check the listing,
+                or browse the similar picks below.
+              </p>
+            </div>
+          )}
+          {isAvailable && priceDropped && !soldOut && (
+            <p className="mt-6 flex items-start gap-2 rounded-xl border border-line bg-paper px-4 py-3 text-[12.5px] leading-relaxed text-ink-muted">
+              <span aria-hidden="true" className="mt-0.5 shrink-0 rounded-full bg-sage/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-sage">Reduced</span>
+              <span>The price dropped at the retailer since we last checked. We don&apos;t print prices here because they move —
+                tap through for today&apos;s price.</span>
+            </p>
+          )}
+          {isAvailable && inStock && (
+            <p className="mt-6 flex items-center gap-2 text-[12px] font-medium text-sage">
+              <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-sage" />
+              In stock at the retailer when we last checked
+            </p>
           )}
 
           {safeDescription.description && (

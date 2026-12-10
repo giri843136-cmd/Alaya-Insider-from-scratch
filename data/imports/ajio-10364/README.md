@@ -92,3 +92,37 @@ node:
 
 If either deserves its own branch, add it to `seeds/alaya-taxonomy-v1.csv`
 first — an importer never creates a category.
+
+## Kept up to date automatically (2026-12-10)
+
+Importing a file once leaves the site frozen on import day. So every row in
+`READY-TO-PUBLISH.csv` now carries two more columns:
+
+| column | value | why |
+|---|---|---|
+| `sku` | the campaign's `product_id` (e.g. `466776843_blue`) | the key the hourly sync matches on |
+| `sync_source` | `ajio` | which marketplace's feed may update this row |
+
+All 89 rows are tracked, each with a distinct id. They were attached by
+`scripts/attach-sync-ids.mjs`, which matches the store page inside each row's
+tracking link against the feed's own `url` column — the supplier's identity, not
+a title guess (89/89 matched that way; titles were only a fallback). A row that
+cannot be matched, or whose title and link disagree, is left **untracked** and
+printed rather than guessed.
+
+From then on, hourly:
+
+- a price change updates the row, and a **drop** records the old price as
+  `previous_price` so the page can say "reduced" without printing a number;
+- a sold-out product shows **"Out of stock at the retailer"** on its page and a
+  **"Sold out"** badge on its card — it is never unpublished, because the review
+  is ours and the shelf is theirs;
+- a product that disappears from the feed is **left exactly as it was** (a
+  missing row is not a price of zero).
+
+Nothing here is ever approved, published or rewritten by the sync. See
+`docs/MARKETPLACE-SYNC-2026-12-10.md` for the full design, what it refuses to do,
+and the Environment secrets it needs (`VCOMMISSION_FEED_URL`, `CRON_SECRET`).
+
+**Operator check:** Admin → Marketplace Sync → *Preview only* runs a real diff and
+writes nothing. If the numbers look right, *Run now*.

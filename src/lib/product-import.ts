@@ -73,6 +73,13 @@ export const IMPORT_COLUMNS = [
    * of its description. Accepted — not written anywhere, not rendered.
    */
   'supplier_category',
+  /**
+   * MARKETPLACE SYNC (owner, 2026-12-10): the marketplace slug the row is
+   * tracked against ('ajio'). The hourly sync only touches rows that name a
+   * source, so an import can never be rewritten by a feed it has nothing to do
+   * with — the empty default keeps every existing row out of the sync's reach.
+   */
+  'sync_source',
 ] as const;
 
 const REQUIRED = ['name', 'category'] as const;
@@ -172,6 +179,7 @@ const SAMPLE_VALUES: Record<(typeof IMPORT_COLUMNS)[number], string> = {
   us_asin: '',
   asin: '',
   supplier_category: '',
+  sync_source: '',
 };
 function csvCell(value: string): string {
   return /[\",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
@@ -255,6 +263,13 @@ export interface ImportRow {
   reviewer_name: string;
   reviewer_date: string;
   verdict: string;
+  /**
+   * MARKETPLACE SYNC (owner, 2026-12-10): the marketplace this row is tracked
+   * against ('ajio'). Written to products.sync_source on create; empty means the
+   * hourly sync never touches the row, which is the right default for a feed
+   * whose marketplace has no adapter.
+   */
+  sync_source: string;
   seo_title: string;
   seo_description: string;
   /** pipe-separated in the cell, stored as a JSON array of URLs. */
@@ -652,6 +667,26 @@ function parseBooleanCell(value: string, field: string, fallback: boolean, error
   return fallback;
 }
 
+
+/**
+ * MARKETPLACE SYNC: the `sync_source` cell, validated rather than trusted.
+ *
+ * The value decides which feed may rewrite a row's price and stock, so it is an
+ * identifier, not free text: lower-case letters, digits and hyphens, at most 32
+ * characters. Anything else is dropped with a named warning — a typo must
+ * produce an untracked row, never a row that a different marketplace's feed can
+ * silently edit.
+ */
+export const SYNC_SOURCE_RE = /^[a-z0-9][a-z0-9-]{0,31}$/;
+export function normalizedSyncSource(raw: string, warnings: string[]): string {
+  const value = String(raw ?? '').trim().toLowerCase();
+  if (!value) return '';
+  if (!SYNC_SOURCE_RE.test(value)) {
+    warnings.push(`sync_source "${raw}" is not a marketplace slug (lower-case letters, digits, hyphens) — this row will not be tracked by any sync`);
+    return '';
+  }
+  return value;
+}
 
 export type ParseOptions = {
   /**
@@ -1065,6 +1100,7 @@ export function parseImportCsv(text: string, options: ParseOptions = {}): Import
       reviewer_name: safeCol(cells, 'reviewer_name'),
       reviewer_date: safeCol(cells, 'reviewer_date'),
       verdict: jsonLdSafe('verdict'),
+      sync_source: normalizedSyncSource(safeCol(cells, 'sync_source'), warnings),
       seo_title: jsonLdSafe('seo_title'),
       seo_description: jsonLdSafe('seo_description'),
       canonical_url: canonicalUrl,

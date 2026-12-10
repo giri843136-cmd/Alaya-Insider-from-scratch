@@ -91,6 +91,15 @@ export default function ProductCard({ product, index = 0, bestMatch = false }: P
             />
           )}
 
+          {/* SOLD OUT (owner, 2026-12-10): the card is where most readers meet a
+              product, so the state has to be legible here too — otherwise the
+              grid promises something the detail page contradicts one tap later.
+              Empty availability renders nothing (we have not been told). */}
+          {p.availability === 'out_of_stock' && (
+            <span className="absolute bottom-2 left-2 z-10 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-ink shadow-sm">
+              Sold out
+            </span>
+          )}
           {gallery && (
             <Image
               src={gallery}

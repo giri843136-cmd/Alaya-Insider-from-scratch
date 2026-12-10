@@ -1,0 +1,131 @@
+/**
+ * /api/admin/marketplace-sync — the operator's view of the sync loop.
+ *
+ * The cron route does the writing; this one answers the two questions an owner
+ * actually asks: "is it working?" and "what should I promote today?".
+ *
+ *   GET  → the promotion queue (real price drops, still in stock, still
+ *          published) + the health of each source (last check, last error,
+ *          how many rows are out of stock).
+ *   POST → run a sync now for one source ({ source, dryRun }).
+ *
+ * Admin session required. No secrets are returned, ever — the feed URL and the
+ * cron secret never leave the server.
+ */
+import { NextRequest, NextResponse } from 'next/server';
+import { ensureDbReady } from '@/lib/init';
+import getDb from '@/lib/db';
+import { getAuthUser } from '@/lib/auth';
+import { revalidateCatalogue } from '@/lib/revalidate';
+import { promotableDrops, reconcileFeed } from '@/lib/marketplace-sync/writer';
+import { AMAZON_SOURCE, reconcileAmazonAvailability } from '@/lib/marketplace-sync/amazon';
+import {
+  describeFeed, fetchVcommissionFeed, VCOMMISSION_SOURCE,
+} from '@/lib/marketplace-sync/vcommission-adapter';
+
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
+type SourceHealth = {
+  source: string;
+  tracked: number;
+  ok: number;
+  failed: number;
+  outOfStock: number;
+  lastChecked: string | null;
+  lastError: string | null;
+};
+
+function health(source: string): SourceHealth {
+  const db = getDb();
+  const counts = db.prepare(`
+    SELECT COUNT(*) AS tracked,
+           SUM(CASE WHEN last_result = 'ok' THEN 1 ELSE 0 END) AS ok,
+           SUM(CASE WHEN last_result = 'failed' THEN 1 ELSE 0 END) AS failed,
+           MAX(checked_at) AS last_checked
+      FROM product_market_sync WHERE source = ?
+  `).get(source) as Record<string, unknown> | undefined;
+
+  const outOfStock = db.prepare(
+    "SELECT COUNT(*) AS n FROM products WHERE COALESCE(availability,'') = 'out_of_stock' AND deleted_at IS NULL AND status = 'published'",
+  ).get() as { n: number } | undefined;
+
+  const lastError = db.prepare(
+    "SELECT last_error FROM product_market_sync WHERE source = ? AND last_result = 'failed' AND COALESCE(last_error,'') <> '' ORDER BY checked_at DESC LIMIT 1",
+  ).get(source) as { last_error: string } | undefined;
+
+  return {
+    source,
+    tracked: Number(counts?.tracked ?? 0),
+    ok: Number(counts?.ok ?? 0),
+    failed: Number(counts?.failed ?? 0),
+    outOfStock: Number(outOfStock?.n ?? 0),
+    lastChecked: counts?.last_checked ? String(counts.last_checked) : null,
+    lastError: lastError?.last_error ?? null,
+  };
+}
+
+export async function GET() {
+  ensureDbReady();
+  const user = await getAuthUser();
+  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+
+  const db = getDb();
+  const sources = [VCOMMISSION_SOURCE, AMAZON_SOURCE].map(health);
+  return NextResponse.json({
+    sources,
+    promote: promotableDrops(db, VCOMMISSION_SOURCE),
+    // A drop list is only half the story: what sold out is the other half, and
+    // it is what a shopper would otherwise hit cold.
+    outOfStock: db.prepare(`
+      SELECT p.slug, p.name, p.price_updated_at
+        FROM products p
+       WHERE COALESCE(p.availability,'') = 'out_of_stock'
+         AND p.status = 'published' AND p.deleted_at IS NULL
+       ORDER BY p.price_updated_at DESC LIMIT 50
+    `).all(),
+  });
+}
+
+export async function POST(req: NextRequest) {
+  ensureDbReady();
+  const user = await getAuthUser();
+  if (!user || !(user.permissions.all || user.permissions.products)) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  let body: { source?: string; dryRun?: boolean } = {};
+  try { body = await req.json(); } catch { /* body optional */ }
+
+  const source = String(body.source || VCOMMISSION_SOURCE).toLowerCase();
+  if (source === AMAZON_SOURCE) {
+    const report = reconcileAmazonAvailability({ dryRun: body.dryRun === true });
+    if (body.dryRun !== true) revalidateCatalogue();
+    return NextResponse.json({ ok: report.errors.length === 0, source, dryRun: body.dryRun === true, report });
+  }
+  if (source !== VCOMMISSION_SOURCE) {
+    return NextResponse.json({ error: `Unknown source "${source}".` }, { status: 400 });
+  }
+
+  const feed = await fetchVcommissionFeed({ url: process.env.VCOMMISSION_FEED_URL });
+  if (!feed.ok) {
+    return NextResponse.json({ ok: false, source, error: feed.error }, { status: 503 });
+  }
+
+  const report = reconcileFeed(feed.rows, {
+    source, idColumn: 'sku', dryRun: body.dryRun === true, limit: 2000,
+  });
+
+  // The pages that changed are already-rendered ones; purge them the same way
+  // every other catalogue write does (one shared helper, never a bespoke
+  // revalidatePath). A dry run changed nothing, so it purges nothing.
+  if (body.dryRun !== true) revalidateCatalogue();
+
+  return NextResponse.json({
+    ok: report.errors.length === 0,
+    source,
+    dryRun: body.dryRun === true,
+    feed: { origin: feed.origin, summary: describeFeed(feed.rows) },
+    report,
+  });
+}
