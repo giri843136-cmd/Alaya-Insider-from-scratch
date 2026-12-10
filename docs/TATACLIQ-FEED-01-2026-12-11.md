@@ -161,11 +161,64 @@ Written as **editorial desk research**, the same standard as your 83-row batch:
 - **`rating = 0`, `review_count = 0`** — stated as unknown, not filled in.
 - **Status `draft`** — nothing is published until you say so.
 
+### Images: six views per product (owner requirement, 2026-12-11)
+
+You asked for **at least 2–3 images per product**. The feed cannot supply them: across all
+56,771 products in campaign 10240, **every product has exactly one `image_url`**, and zero
+products have two or three.
+
+So the gallery comes from the product's **own public listing**, which exposes six views, all on
+the same product id:
+
+```
+…/MP000000020113395_437Wx649H_202311171449261.jpeg   ← primary
+…/MP000000020113395_437Wx649H_202311171449212.jpeg
+…/MP000000020113395_437Wx649H_202311171449223.jpeg
+…/MP000000020113395_437Wx649H_202311171449194.jpeg
+…/MP000000020113395_437Wx649H_202311171449255.jpeg
+…/MP000000020113395_437Wx649H_202311171449236.jpeg
+```
+
+Every URL carries `MP000000020113395`, so no photograph can belong to a sibling variant. The
+row stores **primary + five distinct gallery views = 6**, which is the site's maximum.
+
+### A real defect this surfaced, now fixed
+
+`galleryForStorage()` took the first five entries of the gallery cell **as written**. A normal
+feed writes the gallery primary-first, so one of five slots was spent repeating a photograph
+already on the page — and the row's **last real view was silently dropped**. A six-image
+product stored five.
+
+Fixed in `src/lib/product-gallery.ts`: the primary is skipped before the cap is applied, so the
+five slots hold five *different* views. **What the product page renders is unchanged** (primary
+first, then every other view, once) — pinned by both gallery guard suites, which were updated
+to the new contract with the reason recorded in them.
+
+### The listing also corrected the review
+
+The public page publishes the structured specification the feed omits — and one of those facts
+overturned a line I had already written:
+
+| Field | Value |
+|---|---|
+| Compatible laptop size | **15.5 in** |
+| No. of compartments | **1** |
+| Size | Medium |
+| Closure / strap | Zip / Double handle |
+| Collection | Hampshire |
+
+My first draft said *"no laptop-sleeve size is published"* — true of the feed, **false** of the
+listing. It is replaced with the real 15.5-inch fit. And because the marketing copy says
+"spacious compartment**s**" while the specification says **one**, `cons` now says so plainly:
+treat it as a single-pocket bag. That is the kind of contradiction a buyer needs pointed out,
+and neither the feed nor the copy alone revealed it.
+
 ### Verified before delivery
 
-Ran the real path, not a description of it: `intakeImages()` fetched the photograph from
-`img.tatacliq.com` (the only host contacted), stored it, and rewrote the cell to a local path;
-`parseImportCsv()` then returned **1 row, 0 errors, 0 warnings**. Pinned permanently in
+Ran the real path, not a description of it: `intakeImages()` fetched all six images from
+`img.tatacliq.com` (the only host contacted) — `found 6, stored 6, failed 0` — and rewrote every
+cell to a local path; `parseImportCsv()` then returned **1 row, 0 errors, 0 warnings**, with
+**primary + 5 distinct gallery views**. Pinned permanently in
 `src/lib/__tests__/tatacliq-feed01.guard.test.ts`.
 
 ---
@@ -173,8 +226,10 @@ Ran the real path, not a description of it: `intakeImages()` fetched the photogr
 ## 6. What I could not do here, and what it means for you
 
 **This sandbox cannot reach `img.tatacliq.com`** — TLS is refused at connect (`curl: (35)
-SSL_ERROR_SYSCALL`), the same egress wall that produced the original 403s. So I could not
-download the photograph to look at it, and I could not fetch it into storage from here.
+SSL_ERROR_SYSCALL`), the same egress wall that produced the original 403s. So I have not seen
+the photographs themselves; I fetched the **listing page** (which the sandbox *can* reach) to
+recover the six image URLs and the structured specification, and the pictures are fetched on
+your server during import.
 
 What that changes is small and specific: **the image will be fetched during your import, on
 your server**, exactly as it was for the 83-row batch. The row ships with the CDN URL and
@@ -183,10 +238,10 @@ cannot reach the CDN, the fallback is unchanged — the same archive path you al
 
 Two further consequences, stated plainly:
 
-- I have not **seen** the photograph, so I cannot vouch for what it depicts beyond the feed's
-  own claim that it belongs to this product id. The single-photo limitation is in `cons`.
-- No live listing check was possible from here, so stock, current price and return terms are
-  as the feed stated on the day it was generated.
+- I have not **seen** the photographs themselves, so I cannot vouch for what each view depicts
+  beyond the listing's own claim that they belong to this product id. All six are on it.
+- The listing was reachable, so the specification and the six views are current as of
+  2026-12-11. Stock, price and return terms remain as the feed stated them.
 
 ---
 

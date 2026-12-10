@@ -176,11 +176,16 @@ describe('a gallery cell naming four images', () => {
       const row = db.prepare("SELECT primary_image, gallery_images FROM products WHERE name = 'Faux Fur Fabric'").get() as any;
       db.close();
       expect(row.primary_image).toBe(local(IDS[0]));
-      expect(JSON.parse(row.gallery_images)).toEqual(IDS.map(local));
+      // The cell lists the primary first, so the stored gallery holds the OTHER
+      // three views — five slots are never spent repeating the primary.
+      // (2026-12-11: this used to store all four, wasting a slot on a duplicate
+      // the page already renders, and dropping a real 6th view when there was one.)
+      expect(JSON.parse(row.gallery_images)).toEqual(IDS.slice(1).map(local));
 
       const { productGalleryImages } = await import('@/lib/product-gallery');
       const shown = productGalleryImages(row.primary_image, row.gallery_images);
-      expect(shown).toEqual([local(IDS[0]), local(IDS[1]), local(IDS[2]), local(IDS[3])]);
+      // THE PRODUCT PAGE IS UNCHANGED: all four views, primary first, each once.
+      expect(shown).toEqual(IDS.map(local));
 
       // A row damaged BEFORE this fix (gallery collapsed to the primary alone)
       // is repaired by importing the same file again.
@@ -193,7 +198,7 @@ describe('a gallery cell naming four images', () => {
       const fixed = after.prepare("SELECT gallery_images FROM products WHERE name = 'Faux Fur Fabric'").get() as any;
       const count = (after.prepare('SELECT COUNT(*) AS n FROM products WHERE name = ?').get('Faux Fur Fabric') as any).n;
       after.close();
-      expect(JSON.parse(fixed.gallery_images)).toHaveLength(4); // every image back, no duplicate row
+      expect(JSON.parse(fixed.gallery_images)).toHaveLength(3); // every view back (primary excluded), no duplicate row
       expect(count).toBe(1);
     } finally {
       global.fetch = originalFetch;

@@ -89,3 +89,6 @@ __pycache__/
 
 # connector downloads (may contain production catalogue data; never commit)
 /google_drive/
+
+# Feed import packs are delivered through Drive, not Git (*.zip is Git LFS here).
+data/imports/**/*-import-pack.zip
