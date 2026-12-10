@@ -98,3 +98,6 @@ data/imports/**/*-import-pack.zip
 # 256 MB of CSV (raw + 150 chunks) does not belong in a repository.
 data/imports/tatacliq-feed-01-full/*.csv
 data/imports/tatacliq-feed-01-full/chunks/
+
+# The CLI importer writes its resume journal beside the CSV it is importing.
+data/imports/**/*.import-state.json
