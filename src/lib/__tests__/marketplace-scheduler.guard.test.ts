@@ -104,3 +104,39 @@ describe('boot safety', () => {
     expect(src).toMatch(/setInterval\(run, HOUR_MS\)/);
   });
 });
+
+describe('two triggers, one result', () => {
+  it('the writer is idempotent: applying the same feed twice changes nothing the second time', async () => {
+    const db = getDb();
+    db.prepare(`INSERT INTO products (id, name, slug, status, current_price, previous_price, availability, sync_source, sku)
+                VALUES ('p3','Twice Kurti','twice-kurti','published',1190,NULL,'in_stock','ajio','AJ3')`).run();
+
+    const { reconcileFeed } = require('@/lib/marketplace-sync/writer');
+    const feed = [{ sku: 'AJ3', sale_price: '833', availability: 'in stock' }];
+
+    const first = reconcileFeed(feed, { source: 'ajio', idColumn: 'sku' });
+    expect(first.priceDown).toBe(1); // 1190 → 833
+
+    const afterFirst = db.prepare('SELECT current_price, previous_price FROM products WHERE id = ?').get('p3') as any;
+    expect(afterFirst).toEqual({ current_price: 833, previous_price: 1190 });
+
+    // The SECOND trigger sees the same feed. It must be a no-op: the price has
+    // not moved again, and 1190 must not be re-recorded as a fresh "was".
+    const second = reconcileFeed(feed, { source: 'ajio', idColumn: 'sku' });
+    expect(second.priceDown).toBe(0);
+    expect(second.unchanged).toBeGreaterThanOrEqual(1);
+
+    const afterSecond = db.prepare('SELECT current_price, previous_price FROM products WHERE id = ?').get('p3') as any;
+    expect(afterSecond).toEqual(afterFirst);
+  });
+
+  it('a tick refuses to overlap itself', async () => {
+    // Fire two ticks without awaiting the first: the second must decline rather
+    // than start a parallel write.
+    const a = runMarketplaceSyncTick({ force: true });
+    const b = runMarketplaceSyncTick({ force: true });
+    const [ra, rb] = await Promise.all([a, b]);
+    const declined = [ra, rb].filter((r) => !r.ran && /already in progress|less than an hour/i.test(r.reason));
+    expect(declined.length).toBeGreaterThanOrEqual(1);
+  });
+});

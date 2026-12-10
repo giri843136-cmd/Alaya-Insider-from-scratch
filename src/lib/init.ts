@@ -53,11 +53,24 @@ export function ensureDbReady() {
     } catch {
       /* a backup scheduler must never prevent the site from booting */
     }
-    // MARKETPLACE SYNC (owner, 2026-12-10): the catalogue follows the
-    // marketplace from inside the running process, so it does not depend on a
-    // GitHub secret being copied between dashboards. Same class as the backup
+    // MARKETPLACE SYNC (owner, 2026-12-10: "Automatic").
+    //
+    // TWO independent triggers, because "automatic" must survive either of them
+    // being unavailable:
+    //
+    //   1. an in-process hourly timer (this call) — works with no secret, no
+    //      second dashboard, nothing to configure;
+    //   2. the host cron hitting /api/cron/marketplace-sync, and the GitHub
+    //      workflow that exists as a public run record.
+    //
+    // Both paths call the SAME writer, and the writer keeps its own timestamps,
+    // so two triggers cannot double-write a price. Same class as the backup
     // scheduler above: hourly, unref'd, does nothing when no row is tracked, and
     // never prevents boot.
+    //
+    // The boot pass runs on a timer rather than inline: initializeDatabase() is
+    // on the critical path of the first request, and downloading a 3 MB feed
+    // there would slow the site's first paint for a maintenance task.
     try {
       const { startMarketplaceSyncSchedule } = require('./marketplace-sync/scheduler');
       startMarketplaceSyncSchedule();
