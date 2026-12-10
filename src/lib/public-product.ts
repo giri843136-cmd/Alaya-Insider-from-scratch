@@ -24,6 +24,16 @@ export const PUBLIC_PRODUCT_FIELDS = [
   'amazon_in_url',
   'amazon_us_url',
   'published_at',
+  /**
+   * AVAILABILITY (owner, 2026-12-10: "if any item out of stock it should show out
+   * of stock"). This is the ONE commercial-adjacent field that belongs on the
+   * public list: it is a fact about the retailer's shelf that a shopper needs
+   * BEFORE tapping through, and it reveals nothing about our margin, our
+   * commission or our recorded prices. It is three-valued — 'in_stock',
+   * 'out_of_stock', or '' for "we have not been told" — and an empty value
+   * renders nothing rather than claiming a state.
+   */
+  'availability',
 ] as const;
 
 /**

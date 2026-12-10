@@ -376,6 +376,85 @@ export function initializeDatabase() {
   try { db.exec(`ALTER TABLE users ADD COLUMN two_factor_enabled INTEGER NOT NULL DEFAULT 0`); } catch {}
   try { db.exec(`ALTER TABLE users ADD COLUMN two_factor_secret TEXT DEFAULT ''`); } catch {}
 
+  /**
+   * MARKETPLACE SYNC (owner, 2026-12-10: "whatever changes happens in any
+   * marketplaces it should automatically updated in my website").
+   *
+   * Three columns on the row, one ledger beside it.
+   *
+   *   availability    what the marketplace last told us: 'in_stock',
+   *                   'out_of_stock', or '' (unknown — the honest default, and
+   *                   what every existing row keeps). NOT the same thing as
+   *                   `status`: status is the owner's publication decision,
+   *                   availability is a FACT about somebody else's shop, and
+   *                   the two must never overwrite each other. A product that
+   *                   runs out is still published — it just says so.
+   *   price_updated_at  when the price we hold was last confirmed (not when the
+   *                   row was edited). NULL until a sync confirms it.
+   *   sync_source       the marketplace slug the facts came from ('ajio').
+   *
+   * The ledger, `product_market_sync`, holds one row per product per source:
+   * the supplier's own product id, the last price seen, the previous price, the
+   * timestamp, and the last error. It is what makes a price DROP provable —
+   * "was 4,999, now 1,190" is a fact only if you kept the 4,999 — and what lets
+   * a run resume after a partial failure without inventing state.
+   */
+  try { db.exec(`ALTER TABLE products ADD COLUMN availability TEXT DEFAULT ''`); } catch {}
+  try { db.exec(`ALTER TABLE products ADD COLUMN sync_source TEXT DEFAULT ''`); } catch {}
+  // price_updated_at already exists on fresh databases (schema above); older
+  // hosts may lack it.
+  try { db.exec(`ALTER TABLE products ADD COLUMN price_updated_at TEXT`); } catch {}
+  /*
+   * THE FEED SNAPSHOT.
+   *
+   * vCommission regenerates the campaign feed every 24 hours (dashboard, feed
+   * 6a72d8e8…, 2026-12-10). If the download fails at 03:17 the right answer is
+   * NOT to skip the day and NOT to keep writing from an arbitrarily old file —
+   * it is to run from the last complete download and SAY how old it is, then
+   * refuse once it is older than SYNC_CADENCE.maxSnapshotAgeHours.
+   *
+   * The file is stored gzip-compressed (a campaign feed is tens of megabytes of
+   * text; compressed it is a few), so one kept download is cheap and the audit
+   * trail is real rather than a promise. `complete` exists because a truncated
+   * download parses as a smaller catalogue, which would otherwise look exactly
+   * like a mass delisting.
+   */
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS product_market_sync (
+      product_id TEXT NOT NULL,
+      source TEXT NOT NULL,
+      external_id TEXT DEFAULT '',
+      /** The price we held BEFORE the most recent change. */
+      previous_price REAL,
+      /** What the marketplace said on the last successful check. */
+      last_price REAL,
+      last_availability TEXT DEFAULT '',
+      currency TEXT DEFAULT '',
+      /** Outcome of the most recent attempt: ok | failed | unavailable. */
+      last_result TEXT DEFAULT '',
+      last_error TEXT DEFAULT '',
+      changed_at TEXT,
+      checked_at TEXT,
+      PRIMARY KEY (product_id, source)
+    );
+    CREATE INDEX IF NOT EXISTS idx_market_sync_source ON product_market_sync(source, last_result);
+
+    CREATE TABLE IF NOT EXISTS marketplace_feed_snapshot (
+      id TEXT PRIMARY KEY,
+      source TEXT NOT NULL,
+      origin TEXT DEFAULT '',
+      bytes INTEGER NOT NULL DEFAULT 0,
+      row_count INTEGER NOT NULL DEFAULT 0,
+      /** gzip of the exact bytes that were parsed — never a re-serialisation. */
+      body BLOB,
+      complete INTEGER NOT NULL DEFAULT 1,
+      fetched_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_feed_snapshot_source
+      ON marketplace_feed_snapshot(source, fetched_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_products_availability ON products(availability) WHERE deleted_at IS NULL;
+  `);
+
   // Migration: add the US affiliate URL column for the dual-store system
   // (amazon.com listing alongside the existing amazon.in one).
   try { db.exec(`ALTER TABLE products ADD COLUMN us_affiliate_url TEXT DEFAULT ''`); } catch {}

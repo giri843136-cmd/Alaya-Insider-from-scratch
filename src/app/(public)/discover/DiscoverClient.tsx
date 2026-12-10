@@ -292,6 +292,14 @@ export default function DiscoverClient() {
             </p>
           )}
 
+          {products.length > 0 && (
+            <p className="mb-5 text-[12.5px] leading-relaxed text-[#1f2b33]/60">
+              Ranked by how closely each product looks and reads compared with your image — not by
+              price, popularity or stock. The first item is simply the closest of the ones we found,
+              and every item links to the retailer that actually sells it.
+            </p>
+          )}
+
           {products.length === 0 && !result.coldStart ? (
             <p className="max-w-xl text-[14px] leading-relaxed text-[#1f2b33]/70">
               We did not find anything in the catalogue close enough to show. Try a clearer photo,
@@ -300,7 +308,7 @@ export default function DiscoverClient() {
           ) : (
             <div className="product-grid grid grid-cols-2 gap-x-4 gap-y-9 md:grid-cols-3 lg:grid-cols-4">
               {products.map((p, i) => (
-                <ProductCard key={p.slug || i} product={p} index={i} />
+                <ProductCard key={p.slug || i} product={p} index={i} bestMatch={i === 0} />
               ))}
             </div>
           )}

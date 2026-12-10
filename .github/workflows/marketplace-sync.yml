@@ -1,0 +1,124 @@
+name: Marketplace sync
+
+# Keeps the catalogue in step with every marketplace (owner, 2026-12-10).
+#
+# Hourly. Each run pulls the campaign product feed, diffs it against the rows we
+# hold, and writes only what changed — price, availability, the reference price
+# that makes a drop provable. It never touches `status`: publication stays the
+# owner's decision.
+#
+# Requires these repository secrets:
+#   SITE_URL       e.g. https://alayainsider.com
+#   CRON_SECRET    the same value the app reads as CRON_SECRET
+#
+# The feed URL itself (VCOMMISSION_FEED_URL) stays in the app's Environment —
+# never here, never printed, since it carries a token.
+
+on:
+  schedule:
+    # Every hour at :17 — offset from amazon-prices so the two never overlap and
+    # a slow feed download cannot delay the price refresh.
+    - cron: '17 * * * *'
+  workflow_dispatch:
+    inputs:
+      source:
+        description: 'Marketplace source (ajio)'
+        required: false
+        default: 'ajio'
+      dry_run:
+        description: 'Report only, write nothing'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: marketplace-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Trigger the sync
+        env:
+          SITE_URL: ${{ secrets.SITE_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          SOURCE: ${{ inputs.source || 'ajio' }}
+          DRY: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SITE_URL:-}" ] || [ -z "${CRON_SECRET:-}" ]; then
+            echo "::error::SITE_URL and CRON_SECRET must be set as repository secrets."
+            exit 1
+          fi
+
+          query="source=${SOURCE}"
+          if [ "${DRY:-false}" = "true" ]; then query="${query}&dry=1"; fi
+
+          # The secret rides in a header, never in the URL (it would land in
+          # access logs). --fail-with-body keeps the JSON body in the log on a
+          # non-2xx so a failure is diagnosable without a second run.
+          code=$(curl --silent --show-error --max-time 300 \
+            --output /tmp/sync.json --write-out '%{http_code}' \
+            --header "x-cron-secret: ${CRON_SECRET}" \
+            --request POST "${SITE_URL}/api/cron/marketplace-sync?${query}")
+
+          echo "HTTP ${code}"
+          cat /tmp/sync.json || true
+          echo
+
+          if [ "${code}" -ge 400 ]; then
+            # 503 = no feed configured. That is a real configuration gap, so it
+            # fails the job and shows up in the Actions tab rather than hiding.
+            echo "::error::Marketplace sync returned HTTP ${code}."
+            exit 1
+          fi
+
+      # Amazon's leg reads the cache /api/cron/amazon-prices maintains, so it is
+      # a database pass, not a second API call — and it runs whatever the feed
+      # run's outcome was, because the two marketplaces are independent.
+      - name: Sync Amazon availability
+        if: always() && (inputs.source == '' || inputs.source == 'ajio')
+        env:
+          SITE_URL: ${{ secrets.SITE_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          set -euo pipefail
+          code=$(curl --silent --show-error --max-time 120 \
+            --output /tmp/sync-amazon.json --write-out '%{http_code}' \
+            --header "x-cron-secret: ${CRON_SECRET}" \
+            --request POST "${SITE_URL}/api/cron/marketplace-sync?source=amazon")
+          echo "HTTP ${code}"
+          cat /tmp/sync-amazon.json || true
+          echo
+
+      - name: Summarise
+        if: always()
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY" || true
+          import json
+          try:
+              d = json.load(open('/tmp/sync.json'))
+          except Exception:
+              print('No JSON body to summarise.'); raise SystemExit
+          r = d.get('report') or {}
+          print(f"## Marketplace sync — {d.get('source','?')}\n")
+          if d.get('error'):
+              print(f"**Error:** {d['error']}\n")
+          f = d.get('feed') or {}
+          age = f.get('snapshotAgeHours')
+          print(f"- Feed: {f.get('summary','n/a')}")
+          if age is not None:
+              print(f"- Snapshot age: {age}h" + (" _(replayed from the stored feed — the live pull did not complete)_" if f.get('fromSnapshot') else ""))
+          print(f"- Matched {r.get('matched',0)} row(s); {r.get('untouched',0)} untouched")
+          print(f"- Price down {r.get('priceDown',0)} · up {r.get('priceUp',0)} · out of stock {r.get('outOfStock',0)} · back {r.get('backInStock',0)} · unchanged {r.get('unchanged',0)}")
+          drops = (d.get('promote') or [])[:8]
+          if drops:
+              print('\n### Deals worth promoting\n')
+              for x in drops:
+                  print(f"- {x['name']} — {x['pct']}% below our last recorded price (was {x['was']}, now {x['now']}; {x['daysAgo']}d ago)")
+          print('\n_Prices are never printed on the site; these figures are internal._')
+          PY

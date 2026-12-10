@@ -48,14 +48,38 @@ export type Feed = {
   categories?: { id: string; name: string }[];
 };
 
+/** One title rule inside a bucket mapping (see `ConvertOptions.categoryMap`). */
+export type PlacementRule = {
+  /** Regex source, matched case-insensitively against the product name. */
+  match?: string;
+  /** "Department>Category>Subcategory", exactly as the site spells it. */
+  to: string;
+  /** One line an operator reads in the run report. */
+  why?: string;
+};
+
 /** What the bridge needs to know that the feed cannot tell it. */
 export type ConvertOptions = {
   /** Placement for every row without a mapping entry. Must already exist. */
   department?: string;
   category: string;
   subcategory?: string;
-  /** Their category text/ID → "Department>Category>Subcategory". */
-  categoryMap?: Record<string, string>;
+  /**
+   * Their category text/ID → "Department>Category>Subcategory".
+   *
+   * A single key may also be an ARRAY of rules (see `placeByRule`), which is
+   * how a bucket that holds different things gets different homes:
+   *
+   *   "Women > Personal Care > Face Care": [
+   *     { match: "sunscreen|spf", to: "…>Sun Care & SPF", why: "an SPF is not a cleanser" },
+   *     { to: "…>Cleansers & Makeup Removal" },
+   *   ]
+   *
+   * Every entry carrying `match` is a title rule; at most one entry per bucket
+   * may omit it, and it is the fallback. Written as data rather than code so
+   * the mapping is reviewable in one file next to the campaign it belongs to.
+   */
+  categoryMap?: Record<string, string | PlacementRule[]>;
   network?: string;
   /** Force one brand for every row (single-brand campaigns like ChicMe). */
   brand?: string;
@@ -85,6 +109,14 @@ export type ConvertOptions = {
    *   ?ulp=<encoded url> (or &ulp= when the base already has a query).
    */
   deeplinkTemplate?: string;
+  /**
+   * MARKETPLACE SYNC (owner, 2026-12-10): the marketplace slug the hourly sync
+   * tracks every converted row against ('ajio'). Emitted as `sync_source`, so a
+   * row converted from a campaign feed keeps receiving that campaign's price and
+   * stock. Omitted = '' = never touched by a sync, which is the safe default for
+   * a feed whose marketplace has no adapter yet.
+   */
+  syncSource?: string;
 };
 
 export type SiteImportRow = Record<string, string>;
@@ -109,6 +141,19 @@ export type ConvertResult = {
    * creating one, so the operator has to see this list before importing.
    */
   brands: string[];
+  /**
+   * How each row was placed. A bucket map alone cannot tell a sunscreen from a
+   * face wash, so the report says WHICH rule put a row where it is — the
+   * difference between a reviewed mapping and a plausible-looking one.
+   */
+  placements: { line: number; name: string; category: string; why: string }[];
+  /**
+   * Feed categories that had no mapping entry. They still converted — under the
+   * operator's default category — which is exactly the shape of a silent
+   * misfile, so the caller gets the list and decides. The CLI refuses to write
+   * a file while this is non-empty and a map was supplied.
+   */
+  unmappedBuckets: { bucket: string; rows: number }[];
   stats: { read: number; written: number; skipped: number };
 };
 
@@ -124,14 +169,41 @@ export type ConvertResult = {
  */
 export const FEED_ALIASES: Record<string, string[]> = {
   name: ['name', 'title', 'product_name', 'productname', 'product'],
-  url: ['url', 'deeplink', 'product_url', 'goto', 'link', 'affiliate_url'],
+  // Order matters: a feed that ships a real tracking link must never be
+  // overridden by its own raw merchant URL. (Seen on the Ajio/vCommission feed,
+  // 2026-12-10: 92 rows converted, zero of them payable, because `url` came
+  // first and `tracking_url` was not read at all.)
+  url: [
+    'tracking_url', 'affiliate_url', 'deeplink', 'goto', 'tlink',
+    'product_url', 'link', 'url',
+  ],
   brand: ['vendor', 'brand', 'manufacturer'],
   picture: ['picture', 'image', 'image_url', 'picture_url', 'image_link', 'images'],
   description: ['description', 'desc', 'product_description', 'short_description'],
   price: ['price', 'search_price', 'sale_price'],
   oldPrice: ['oldprice', 'old_price', 'price_old', 'list_price'],
   currency: ['currencyid', 'currency_id', 'currency'],
-  category: ['category', 'categorypath', 'category_path', 'categoryid', 'category_id'],
+  // `product_type` is the Google-shopping convention for the MERCHANT'S OWN
+  // full tree ("Women > Makeup > Lips"). Without it the Ajio/vCommission feed
+  // (2026-12-10) converted 89 rows with no category text at all, so every one
+  // silently landed on the operator's single fallback category — the file
+  // imported and every product was misfiled. It sits after the explicit
+  // `category*` columns so a feed that names its own category still wins.
+  category: [
+    'category', 'categorypath', 'category_path', 'categoryid', 'category_id',
+    'product_type', 'producttype', 'product_type_path',
+  ],
+  /**
+   * The feed's own size and colour columns.
+   *
+   * The converter only ever read `params` (Admitad's "Color=white|Size=S,M"
+   * cell). The Ajio/vCommission feed states them as real columns, so size and
+   * colour were absent from all 89 converted rows — and then absent from every
+   * specification, buying-advice line and meta description built out of them.
+   * A fact the feed states in its own column is not something to lose.
+   */
+  sizes: ['size', 'sizes', 'size_list', 'available_sizes'],
+  colour: ['color', 'colour', 'color_name', 'colour_name'],
   params: ['param', 'params', 'attributes', 'properties', 'property'],
   rating: ['rating', 'rating_rate', 'stars'],
   reviews: ['reviews', 'review_count', 'rating_count', 'reviewcount'],
@@ -521,6 +593,35 @@ export function shorten(value: string, max: number): string {
 }
 
 /** `Material: Silk|Colour: Red` — the importer's own specification format. */
+
+/**
+ * Fold the feed's own colour/size COLUMNS into the specification cell.
+ *
+ * `params` stays the source when it has them (Admitad's shape); a feed that
+ * states them in columns keeps them too. Values already present under either
+ * spelling are not repeated, so a feed with both never produces
+ * "Colour: Red|Color: Red".
+ */
+export function withFeedFacts(
+  specs: string,
+  facts: { colour?: string; sizes?: string },
+): string {
+  const pairs = specs ? specs.split('|') : [];
+  const keys = new Set(pairs.map((p) => p.split(':')[0].trim().toLowerCase()));
+  const push = (key: string, value: string | undefined) => {
+    const v = String(value || '').trim();
+    if (!v) return;
+    const lowered = key.toLowerCase();
+    const known = keys.has(lowered) || (lowered === 'color' && keys.has('colour')) || (lowered === 'colour' && keys.has('color'));
+    if (known) return;
+    keys.add(lowered);
+    pairs.push(`${key}: ${v}`);
+  };
+  push('Colour', facts.colour);
+  push('Sizes', facts.sizes);
+  return pairs.join('|');
+}
+
 export function parseSpecPairs(raw: string): string {
   const text = String(raw || '').trim();
   if (!text) return '';
@@ -574,6 +675,11 @@ const AFFILIATE_REDIRECT_HOSTS = [
   'gdefl.com', 'pboost.me', 'adtraction.com', 'linksynergy.com', 'viglink.com',
   'redirectingat.com', 'skimresources.com', 'awin1.com', 'prf.hn', 'tidd.ly',
   'shareasale.com', 'impact.com', 'pjtra.com', 'pxf.io', 's.click.aliexpress.com',
+  // vCommission (India/APAC network, runs on TUNE/HasOffers). Its click host is
+  // `track.vcommission.com`; the bare domain covers dashboard short links.
+  'vcommission.com', 'vcommission.in',
+  // TUNE's shared tracking domains, used by networks that resell the platform.
+  'hasoffers.com', 'tune.com',
 ];
 
 /** Merchant storefronts: a page here is the product itself, never a deeplink. */
@@ -652,6 +758,11 @@ export const SITE_COLUMNS_WITH_IMAGES = [
   'primary_image', 'image_source',
   'global_active', 'global_affiliate_url', 'global_affiliate_network',
   'global_tracking_id', 'global_cta_label', 'global_store_label',
+  'supplier_category',
+  // The marketplace the hourly sync tracks this row against ('ajio'). Without
+  // it a converted row is written once and then drifts, which is exactly the
+  // state the owner ruled out on 2026-12-10.
+  'sync_source',
 ] as const;
 
 export const SITE_COLUMNS = [
@@ -660,7 +771,46 @@ export const SITE_COLUMNS = [
   'short_description', 'full_description', 'specifications', 'image_alt',
   'global_active', 'global_affiliate_url', 'global_affiliate_network',
   'global_tracking_id', 'global_cta_label', 'global_store_label',
+  // Kept for the editorial pass (see supplier_category). The importer ignores
+  // a column it does not know and says so; it is never stored or rendered.
+  'supplier_category',
+  // Marketplace sync membership (see SITE_COLUMNS_WITH_IMAGES). Carried so a
+  // row converted from a marketplace feed keeps receiving that marketplace's
+  // price and stock updates.
+  'sync_source',
 ] as const;
+
+/**
+ * Read one bucket's mapping: either a plain path, or an ordered rule list.
+ *
+ * Rules are tried in file order, so the narrow reads are written above the
+ * broad one; the entry without a `match` is the bucket's fallback. A rule whose
+ * regex is invalid is ignored rather than thrown — a typo in a mapping file
+ * must not take the whole conversion down.
+ */
+export function placeByRule(
+  mapped: string | PlacementRule[] | undefined,
+  name: string,
+): { path: string; why: string; rule?: string } | null {
+  if (!mapped) return null;
+  if (typeof mapped === 'string') return { path: mapped, why: 'bucket' };
+  let fallback: PlacementRule | undefined;
+  for (const rule of mapped) {
+    if (!rule || typeof rule !== 'object' || !rule.to) continue;
+    if (!rule.match) {
+      fallback = fallback || rule;
+      continue;
+    }
+    let re: RegExp;
+    try {
+      re = new RegExp(rule.match, 'i');
+    } catch {
+      continue;
+    }
+    if (re.test(name)) return { path: rule.to, why: rule.why || `title matches /${rule.match}/i`, rule: rule.match };
+  }
+  return fallback ? { path: fallback.to, why: fallback.why || 'bucket fallback' } : null;
+}
 
 function splitPlacement(value: string | undefined): { department: string; category: string; subcategory: string } {
   const parts = String(value || '').split('>').map((p) => p.trim()).filter(Boolean);
@@ -681,6 +831,8 @@ export function convertFeed(feed: Feed, options: ConvertOptions): ConvertResult 
   /** normalised title → { colour } of the row that owns it */
   const titleOwners = new Map<string, { colour: string }>();
   const brands = new Set<string>();
+  const placements: ConvertResult['placements'] = [];
+  const unmapped = new Map<string, number>();
   const limit = options.limit && options.limit > 0 ? options.limit : Number.POSITIVE_INFINITY;
 
   feed.rows.forEach((row, index) => {
@@ -711,20 +863,31 @@ export function convertFeed(feed: Feed, options: ConvertOptions): ConvertResult 
     }
 
     const theirCategory = pick(row, 'category');
-    const mapped = options.categoryMap ? options.categoryMap[theirCategory] : undefined;
-    const placement = mapped
-      ? splitPlacement(mapped)
+    const hit = placeByRule(options.categoryMap ? options.categoryMap[theirCategory] : undefined, name);
+    const placement = hit
+      ? splitPlacement(hit.path)
       : {
         department: options.department || '',
         category: options.category,
         subcategory: options.subcategory || '',
       };
+    if (!hit && theirCategory) unmapped.set(theirCategory, (unmapped.get(theirCategory) || 0) + 1);
     if (!placement.category) {
       skipped.push({ line, name, reason: 'no placement — no category mapping for this row' });
       return;
     }
+    placements.push({
+      line,
+      name,
+      category: [placement.department, placement.category, placement.subcategory].filter(Boolean).join(' > '),
+      why: hit ? hit.why : 'operator default',
+    });
 
-    const specs = parseSpecPairs(pick(row, 'params'));
+    const baseSpecs = parseSpecPairs(pick(row, 'params'));
+    const specs = withFeedFacts(baseSpecs, {
+      colour: pick(row, 'colour') || colourOf(baseSpecs),
+      sizes: pick(row, 'sizes'),
+    });
     const colour = colourOf(specs);
 
     // Two feed rows can legitimately carry the same title (colourways of one
@@ -785,6 +948,16 @@ export function convertFeed(feed: Feed, options: ConvertOptions): ConvertResult 
       // HTML, and it is what the page's "Product details" section renders.
       full_description: description,
       specifications: specs,
+      // The supplier's own category text, kept so a later editorial pass can
+      // recognise the label the supplier types again at the end of its
+      // description. Ignored by the importer (an unknown column is a warning,
+      // never an error) and never rendered.
+      supplier_category: theirCategory,
+      // MARKETPLACE SYNC: the slug the hourly job tracks this row against.
+      // `options.source` when the caller named one (the Ajio/vCommission
+      // converter does), otherwise empty — an untracked row, never a guessed
+      // marketplace.
+      sync_source: options.syncSource || '',
       // Alt text is the product name — a fact the row already carries, never a
       // description of a photo nobody has looked at.
       image_alt: finalName,
@@ -824,6 +997,8 @@ export function convertFeed(feed: Feed, options: ConvertOptions): ConvertResult 
     linkWarnings,
     renamedTitles,
     brands: [...brands].sort(),
+    placements,
+    unmappedBuckets: [...unmapped.entries()].map(([bucket, n]) => ({ bucket, rows: n })),
     stats: { read: feed.rows.length, written: rows.length, skipped: skipped.length },
   };
 }

@@ -1,0 +1,302 @@
+'use client';
+
+/**
+ * /admin/marketplace-sync — the sync loop's dashboard.
+ *
+ * Answers, in order: is the loop running, what did it change last, what sold out,
+ * and what is worth promoting today. Everything here is internal — the figures
+ * shown never reach the storefront, because the site publishes no prices.
+ *
+ * "Run now" and "Preview only" call the same writer the hourly cron calls; the
+ * preview is a genuine dry run (the report is real, the writes are not), so an
+ * operator can see a feed's effect before trusting it.
+ */
+
+import { useCallback, useEffect, useState } from 'react';
+import { istDateTime } from '@/lib/ist-time';
+import { adminFetch, writeAdmin, AdminWriteError } from '@/lib/admin-auth-context';
+
+interface SourceHealth {
+  source: string;
+  tracked: number;
+  ok: number;
+  failed: number;
+  outOfStock: number;
+  lastChecked: string | null;
+  lastError: string | null;
+}
+
+interface Drop { slug: string; name: string; was: number; now: number; pct: number; daysAgo: number }
+interface OutRow { slug: string; name: string; price_updated_at: string | null }
+
+interface SnapshotInfo {
+  fetchedAt: string;
+  ageHours: number;
+  rowCount: number;
+  bytes: number;
+  stale: boolean;
+}
+
+interface Overview {
+  sources: SourceHealth[];
+  snapshot: SnapshotInfo | null;
+  promote: Drop[];
+  outOfStock: OutRow[];
+}
+
+interface RunResult {
+  ok: boolean;
+  error?: string;
+  dryRun?: boolean;
+  feed?: { origin: string; summary: string; snapshotAgeHours?: number; fromSnapshot?: boolean; note?: string };
+  report?: {
+    read: number; matched: number; untouched: number;
+    priceDown: number; priceUp: number; outOfStock: number; backInStock: number; unchanged: number;
+    errors: string[];
+  };
+}
+
+function money(n: number): string {
+  return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n);
+}
+
+export default function MarketplaceSyncPage() {
+  const [data, setData] = useState<Overview | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [running, setRunning] = useState<'live' | 'dry' | null>(null);
+  const [result, setResult] = useState<RunResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await adminFetch('/api/admin/marketplace-sync');
+      const body = await res.json();
+      if (!res.ok) throw new Error(body?.error || `HTTP ${res.status}`);
+      setData(body);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const run = async () => { await load(); };
+    void run();
+  }, [load]);
+
+  const run = async (dryRun: boolean) => {
+    setRunning(dryRun ? 'dry' : 'live');
+    setResult(null);
+    setError(null);
+    try {
+      // ONE write choke point (P2): writeAdmin throws on any non-2xx and returns
+      // the parsed body on success, so "it said it synced" always means the
+      // server returned 2xx.
+      const body = await writeAdmin('/api/admin/marketplace-sync', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ source: 'ajio', dryRun }),
+      });
+      setResult(body);
+      if (!dryRun) await load();
+    } catch (e) {
+      // 503 is the one non-2xx with a body worth showing verbatim: it is "no
+      // feed configured", which is a configuration answer, not a failure.
+      if (e instanceof AdminWriteError) {
+        setResult({ ok: false, error: e.error, dryRun });
+      } else {
+        setError((e as Error).message);
+      }
+    } finally {
+      setRunning(null);
+    }
+  };
+
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold">Marketplace sync</h1>
+          <p className="mt-1 max-w-2xl text-sm text-ink-muted">
+            Keeps prices and stock on the site in step with the marketplace, hourly. It never publishes a
+            product — publication stays your decision.
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => void run(true)}
+            disabled={running !== null}
+            className="rounded-lg border border-line-strong px-3 py-2 text-sm font-medium disabled:opacity-50"
+          >
+            {running === 'dry' ? 'Previewing…' : 'Preview only'}
+          </button>
+          <button
+            type="button"
+            onClick={() => void run(false)}
+            disabled={running !== null}
+            className="rounded-lg bg-ink px-3 py-2 text-sm font-medium text-white disabled:opacity-50"
+          >
+            {running === 'live' ? 'Syncing…' : 'Run now'}
+          </button>
+        </div>
+      </header>
+
+      {error && (
+        <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">{error}</p>
+      )}
+
+      {result && (
+        <section className="mt-6 rounded-xl border border-line bg-paper p-5">
+          <h2 className="text-sm font-semibold">
+            {result.dryRun ? 'Preview (nothing written)' : 'Run result'}
+          </h2>
+          {result.error && <p className="mt-2 text-sm text-amber-700">{result.error}</p>}
+          {result.feed && (
+            <p className="mt-1 text-xs text-ink-muted">
+              Feed: {result.feed.summary}
+              {typeof result.feed.snapshotAgeHours === 'number' && ` · file age ${result.feed.snapshotAgeHours}h`}
+              {result.feed.note ? ` · ${result.feed.note}` : ''}
+            </p>
+          )}
+          {result.report && (
+            <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+              {([
+                ['Price down', result.report.priceDown],
+                ['Price up', result.report.priceUp],
+                ['Out of stock', result.report.outOfStock],
+                ['Back in stock', result.report.backInStock],
+                ['Unchanged', result.report.unchanged],
+                ['Not in feed', result.report.untouched],
+                ['Matched', result.report.matched],
+                ['Feed rows', result.report.read],
+              ] as Array<[string, number]>).map(([label, value]) => (
+                <div key={label}>
+                  <dt className="text-[11px] uppercase tracking-wide text-ink-muted">{label}</dt>
+                  <dd className="text-lg font-semibold">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          {!!result.report?.errors?.length && (
+            <ul className="mt-3 list-disc pl-5 text-xs text-amber-700">
+              {result.report.errors.map((e, i) => <li key={i}>{e}</li>)}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {loading && !data && <p className="mt-8 text-sm text-ink-muted">Loading…</p>}
+
+      {data && (
+        <>
+          {/*
+            THE HONEST QUESTION. "Is it updated?" is really "how old is the file
+            we are working from?". vCommission regenerates this feed daily, so
+            ~0–12h is normal, and anything past a day means the pull is failing
+            and the site is running on yesterday's shop.
+          */}
+          <section className={`mt-6 rounded-xl border px-4 py-3 text-sm ${data.snapshot?.stale ? 'border-amber-200 bg-amber-50 text-amber-800' : 'border-line bg-paper text-ink-muted'}`}>
+            {data.snapshot ? (
+              <p>
+                <strong className="font-semibold">Feed file:</strong>{' '}
+                downloaded {istDateTime(data.snapshot.fetchedAt)} ({data.snapshot.ageHours}h ago) ·{' '}
+                {data.snapshot.rowCount} rows · {(data.snapshot.bytes / 1024 / 1024).toFixed(1)} MB.
+                {data.snapshot.stale
+                  ? ' It is older than a day — the marketplace regenerates it every 24h, so the pull is failing. Set VCOMMISSION_FEED_URL and press Run now.'
+                  : ' The marketplace regenerates it every 24 hours; the site is re-checked against it twice a day.'}
+              </p>
+            ) : (
+              <p>
+                <strong className="font-semibold">No feed file yet.</strong>{' '}
+                Set <code>VCOMMISSION_FEED_URL</code> to the campaign 10364 feed <em>download</em> link in Environment,
+                then press Run now.
+              </p>
+            )}
+          </section>
+
+          <section className="mt-8">
+            <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-warm">Sources</h2>
+            <div className="mt-3 overflow-x-auto rounded-xl border border-line">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-paper text-[11px] uppercase tracking-wide text-ink-muted">
+                  <tr>
+                    <th className="px-4 py-2">Source</th>
+                    <th className="px-4 py-2">Tracked</th>
+                    <th className="px-4 py-2">Healthy</th>
+                    <th className="px-4 py-2">Sold out</th>
+                    <th className="px-4 py-2">Last check</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.sources.map((s) => (
+                    <tr key={s.source} className="border-t border-line">
+                      <td className="px-4 py-2 font-medium capitalize">{s.source}</td>
+                      <td className="px-4 py-2">{s.tracked}</td>
+                      <td className="px-4 py-2">{s.ok}{s.failed > 0 ? ` · ${s.failed} failed` : ''}</td>
+                      <td className="px-4 py-2">{s.outOfStock}</td>
+                      <td className="px-4 py-2 text-ink-muted">
+                        {s.lastChecked ? istDateTime(s.lastChecked) : 'Never'}
+                        {s.lastError && <span className="block text-[11px] text-amber-700">{s.lastError}</span>}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {data.sources.every((s) => s.tracked === 0) && (
+              <p className="mt-2 text-xs text-ink-muted">
+                Nothing tracked yet. Set <code>VCOMMISSION_FEED_URL</code> in Environment, then run a preview —
+                rows are attached to a source the first time a feed matches them.
+              </p>
+            )}
+          </section>
+
+          <section className="mt-8">
+            <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-warm">
+              Worth promoting ({data.promote.length})
+            </h2>
+            <p className="mt-1 text-xs text-ink-muted">
+              Recorded drops of 15% or more, still in stock, in the last 14 days. The site shows a
+              &ldquo;Reduced&rdquo; note on these pages; it never prints the number.
+            </p>
+            <ul className="mt-3 divide-y divide-line rounded-xl border border-line">
+              {data.promote.length === 0 && <li className="px-4 py-3 text-sm text-ink-muted">No drops recorded yet.</li>}
+              {data.promote.map((d) => (
+                <li key={d.slug} className="flex items-center justify-between gap-4 px-4 py-3 text-sm">
+                  <a href={`/product/${d.slug}`} className="font-medium hover:underline" target="_blank" rel="noreferrer">
+                    {d.name}
+                  </a>
+                  <span className="text-right text-ink-muted">
+                    {money(d.was)} → {money(d.now)} · <strong className="text-sage">{d.pct}%</strong> · {d.daysAgo}d ago
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section className="mt-8">
+            <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-warm">
+              Out of stock ({data.outOfStock.length})
+            </h2>
+            <p className="mt-1 text-xs text-ink-muted">
+              These pages stay live and say so, so a reader is never sent to a dead listing without warning.
+            </p>
+            <ul className="mt-3 divide-y divide-line rounded-xl border border-line">
+              {data.outOfStock.length === 0 && <li className="px-4 py-3 text-sm text-ink-muted">Everything is in stock.</li>}
+              {data.outOfStock.map((p) => (
+                <li key={p.slug} className="flex items-center justify-between px-4 py-2 text-sm">
+                  <a href={`/product/${p.slug}`} className="hover:underline" target="_blank" rel="noreferrer">{p.name}</a>
+                  <span className="text-xs text-ink-muted">{p.price_updated_at ? istDateTime(p.price_updated_at) : ''}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </>
+      )}
+    </div>
+  );
+}

@@ -32,18 +32,54 @@ import { detectSafeImageMime, imageExtension } from './upload-image-validation';
 import getDb from './db';
 
 /**
- * SUPPLIER-PERMISSIONED IMAGES (owner, 2026-12-03).
+ * SUPPLIER-PERMISSIONED IMAGES (owner, 2026-12-03 → 2026-12-10).
  *
  * "you can use real images we have permission from this brand" — so the same
- * intake that copies the owner's Drive files now copies a supplier's own CDN
+ * intake that copies the owner's Drive files also copies a supplier's own CDN
  * images, under the same rules and the same provenance value
- * (`supplier-permissioned`). The host list is EXACT and deliberately tiny: a
- * feed can only make us fetch from a shop that has said yes in writing, never
- * from anywhere else, and never from an internal address.
+ * (`supplier-permissioned`). A feed can only make us fetch from a shop that has
+ * said yes in writing, never from anywhere else, and never from an internal
+ * address.
+ *
+ * WHICH SUPPLIERS HAVE SAID YES, AND WHY IT IS WRITTEN DOWN (2026-12-10).
+ *
+ * The allowlist IS the permission: a host on it can be fetched and stored, and
+ * a host off it cannot, no matter what a spreadsheet asks for. Adding a shop to
+ * this list is therefore a legal act, not a config tweak — so each entry says
+ * who granted what, and the campaign it came from. An entry without a source is
+ * a bug, and the guard suite refuses it.
+ *
+ * Ajio: permission granted through the vCommission publisher account
+ * (campaign 10364, pub_id 134252), owner confirmed in writing 2026-12-10. The
+ * feed's listing photographs may be stored and shown as
+ * `supplier-permissioned`.
  */
-const SUPPLIER_HOSTS = new Set([
-  'cdn.shopify.com',
-]);
+export const SUPPLIER_PERMISSIONS: ReadonlyArray<{
+  /** Exact hostname. Subdomains are NOT implied. */
+  host: string;
+  supplier: string;
+  /** Who granted it, in one line an auditor can follow. */
+  permission: string;
+}> = [
+  {
+    host: 'cdn.shopify.com',
+    supplier: 'ChicMe',
+    permission: 'Owner confirmed the brand permits use of its product images (2026-12-03).',
+  },
+  {
+    host: 'assets.ajio.com',
+    supplier: 'Ajio',
+    permission:
+      'Granted through the vCommission publisher account, campaign 10364 / pub_id 134252; owner confirmed 2026-12-10.',
+  },
+];
+
+/**
+ * Every host we are willing to fetch a SUPPLIER image from. Exact match, and a
+ * supplier link can never be redirected into Google's hosts or an internal
+ * address: each source keeps its own list.
+ */
+const SUPPLIER_HOSTS = new Set(SUPPLIER_PERMISSIONS.map((p) => p.host));
 
 /** Every host we are willing to fetch an image from. Exact match. */
 const ALLOWED_HOSTS = new Set([

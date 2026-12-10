@@ -160,7 +160,23 @@ export function hasJudgmentBasis(row: {
  * test_method naming the products compared) — evidence decides, never prose
  * that restates the claim.
  */
-const TITLE_SUPERLATIVE_RE = /\b(?:best-sounding|best|ultimate|number\s*(?:one|1)|buy-it-for-life)\b/i;
+/**
+ * "ULTIMATE COLLECTION" IS A PRODUCT NAME (Ajio publish attempt, 2026-12-10).
+ *
+ * The same mistake "top" taught, in a different word. A 9-shade eyeshadow
+ * palette called "… Palette Ultimate Collection" could not be published: the
+ * bare word "ultimate" was read as a superlative claim, and the refusal told
+ * the operator to record a comparative test_method — evidence nobody can
+ * produce for a name the supplier shipped.
+ *
+ * So "ultimate" claims only when it is used as one: "the ultimate X", "ultimate
+ * guide/choice/pick", and the bare "ultimate" standing where an adjective of
+ * quality stands in a sentence. "Ultimate Collection" is a bin label and passes.
+ * The alternative — renaming a supplier's product — would be inventing.
+ */
+const ULTIMATE_AS_CLAIM_RE =
+  /\bultimate\b(?!\s*(?:collection|edition|pack|set|kit|bundle|series|range))|\bthe\s+ultimate\b/i;
+const TITLE_SUPERLATIVE_RE = /\b(?:best-sounding|best|number\s*(?:one|1)|buy-it-for-life)\b/i;
 
 /**
  * "TOP" IS USUALLY A GARMENT, NOT A CLAIM (owner publish attempt, 2026-11-30).
@@ -186,7 +202,7 @@ const TOP_AS_CLAIM_RE =
 
 /** One answer to "does this text claim to be the best?" — titles and body alike. */
 function hasSuperlativeClaim(text: string): boolean {
-  return TITLE_SUPERLATIVE_RE.test(text) || TOP_AS_CLAIM_RE.test(text);
+  return TITLE_SUPERLATIVE_RE.test(text) || TOP_AS_CLAIM_RE.test(text) || ULTIMATE_AS_CLAIM_RE.test(text);
 }
 
 /** The title class adds the durability claim, which descriptions do not carry. */

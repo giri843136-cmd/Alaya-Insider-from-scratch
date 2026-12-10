@@ -704,6 +704,11 @@ export function insertProduct(
       ['seo_description', keep(sup.seo_description, row.seo_description || '', existing.seo_description)],
       ['canonical_url', keep(sup.canonical_url, row.canonical_url || '', existing.canonical_url ?? '')],
       ['focus_keyword', keep(sup.focus_keyword, row.focus_keyword || '', existing.focus_keyword ?? '')],
+      // Marketplace sync membership follows a re-import too: a row that gains a
+      // source on its second import (or moves between sources) is tracked from
+      // then on. `keep` means an import WITHOUT the column leaves it as it was —
+      // a re-import must not silently drop a row out of the sync.
+      ['sync_source', keep(sup.sync_source, row.sync_source || '', existing.sync_source ?? '')],
       ['updated_by', userId],
     ];
     // A nonblank supplied slug was checked for syntax and collision above.
@@ -880,6 +885,10 @@ export function insertProduct(
     ['canonical_url', row.canonical_url || ''], ['focus_keyword', row.focus_keyword || ''],
     ['test_period', row.test_period || ''], ['test_method', row.test_method || ''],
     ['reviewer_name', row.reviewer_name || ''], ['reviewer_date', row.reviewer_date || ''], ['verdict', row.verdict || ''],
+    // MARKETPLACE SYNC membership (owner, 2026-12-10): a row imported from a
+    // marketplace feed stays tracked by that marketplace's hourly sync. Empty
+    // for every other row, so nothing enters the sync's reach by accident.
+    ['sync_source', row.sync_source || ''],
     ['created_by', userId], ['published_at', status === 'published' ? new Date().toISOString() : null],
   ];
   if (status === 'published') {

@@ -308,9 +308,13 @@ library as `supplier-<key>.<ext>`, and replaces the cell with the local
 
 Guard rails, because this fetches URLs a spreadsheet asked for:
 
-- the supplier allowlist is **exact and tiny** (`cdn.shopify.com`), and a
+- the supplier allowlist is **exact and tiny**, and every entry carries the
+  supplier and the grant beside it in `SUPPLIER_PERMISSIONS`
+  (`src/lib/image-intake.ts`): `cdn.shopify.com` (ChicMe) and
+  `assets.ajio.com` (Ajio, via the vCommission account, campaign 10364). A
   supplier link keeps its own allowlist — it can never be bounced into Google's
-  hosts, or anywhere else;
+  hosts, or anywhere else; adding a host is a legal act, so it is dated and
+  attributed, and the guard suite refuses an entry without a source;
 - https only, 8 s timeout, 8 MiB cap, and the bytes must pass the same
   `detectSafeImageMime` validator as an upload;
 - the key is a hash of the URL, so re-running reuses the stored file instead of
