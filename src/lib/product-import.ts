@@ -171,6 +171,7 @@ const SAMPLE_VALUES: Record<(typeof IMPORT_COLUMNS)[number], string> = {
   india_asin: '',
   us_asin: '',
   asin: '',
+  supplier_category: '',
 };
 function csvCell(value: string): string {
   return /[\",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
