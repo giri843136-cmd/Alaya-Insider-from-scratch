@@ -13,6 +13,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { istDateTime } from '@/lib/ist-time';
 import { adminFetch, writeAdmin, AdminWriteError } from '@/lib/admin-auth-context';
 
@@ -40,7 +41,14 @@ interface SnapshotInfo {
 interface Overview {
   sources: SourceHealth[];
   snapshot: SnapshotInfo | null;
-  scheduler?: { scheduled: boolean; lastTickAt: string | null; mode: string };
+  scheduler?: {
+    scheduled: boolean;
+    lastTickAt: string | null;
+    mode: string;
+    trackedRows?: number;
+    willDoWork?: boolean;
+    idleReason?: string | null;
+  };
   promote: Drop[];
   outOfStock: OutRow[];
 }
@@ -153,6 +161,34 @@ export default function MarketplaceSyncPage() {
         </div>
       </header>
 
+      {/*
+        THE BANNER THAT WAS MISSING.
+
+        A timer that is running and a timer that will DO NOTHING look identical
+        in a status line, and this page used to show only the former — "running
+        inside the site process, hourly" — above an empty catalogue where every
+        pass returns at the tracked()===0 guard before it ever reaches the
+        network. The owner's question is not "is a timer alive", it is "is my
+        site updating", so when the answer is no the page says which step is
+        missing and where to do it.
+      */}
+      {data?.scheduler?.willDoWork === false && (
+        <section className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <p className="font-semibold">Nothing to sync yet — the hourly pass has no products to check.</p>
+          <p className="mt-1">
+            {data.scheduler.trackedRows ?? 0} products are linked to a marketplace source. Until at least one
+            is, the <strong>hourly automatic pass</strong> returns immediately without contacting the
+            marketplace: no price history, no stock changes, and no feed file stored. Nothing the site shows
+            will ever move on its own.
+          </p>
+          <p className="mt-2">
+            <strong>Fix:</strong> import the marketplace CSV first — it carries the supplier <code>sku</code>{' '}
+            and <code>sync_source</code> on every row, and that pair is what the sync matches a feed against.{' '}
+            <Link href="/admin/products/new" className="font-medium underline">Import products</Link>
+          </p>
+        </section>
+      )}
+
       {error && (
         <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">{error}</p>
       )}
@@ -217,6 +253,13 @@ export default function MarketplaceSyncPage() {
                   ? ' It is older than a day — the marketplace regenerates it every 24h, so the pull is failing. Press Run now to retry; if it keeps failing, check the download link on the vCommission feed row.'
                   : ' The marketplace regenerates it every 24 hours; the site is re-checked against it twice a day.'}
               </p>
+            ) : data.scheduler?.willDoWork === false ? (
+              <p>
+                <strong className="font-semibold">No feed file yet — and the hourly pass will not fetch one.</strong>{' '}
+                Run now <em>will</em> download and store it (the address is configured: campaign 10364), but it
+                will match nothing until products are imported with their <code>sku</code> and{' '}
+                <code>sync_source</code>. The automatic pass stays idle until then.
+              </p>
             ) : (
               <p>
                 <strong className="font-semibold">No feed file yet.</strong>{' '}
@@ -257,8 +300,10 @@ export default function MarketplaceSyncPage() {
             </div>
             {data.sources.every((s) => s.tracked === 0) && (
               <p className="mt-2 text-xs text-ink-muted">
-                Nothing tracked yet. Run a preview —
-                rows are attached to a source the first time a feed matches them.
+                Nothing tracked yet. A row is tracked because its <strong>import</strong> carried{' '}
+                <code>sync_source</code> and the supplier <code>sku</code> — a feed match can only update a row
+                that is already linked, never adopt a new one. Importing without those two columns produces a
+                catalogue this page can never see.
               </p>
             )}
           </section>
