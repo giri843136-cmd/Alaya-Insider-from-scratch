@@ -90,3 +90,49 @@ describe('the sync workflow stays honest about being unconfigured', () => {
     expect(unconfigured).toMatch(/exit 0/);
   });
 });
+
+describe('CI bakes the identity it verifies (the step that was deleted)', () => {
+  /**
+   * THE DEFECT THIS PREVENTS, found on 2026-12-10 by reading the check-run
+   * annotations of a red run instead of the (unreachable) job log:
+   *
+   *   committed-identity.guard.test.ts
+   *     ● the repository ships an identity that verifies against its own tree
+   *       source identity INVALID: no .build-identity.json (ENOENT)
+   *
+   * `.build-identity.json` is GITIGNORED — it is generated at archive time and
+   * at CI time, never committed. A checkout therefore has no manifest unless CI
+   * bakes one, so deleting the bake step does not make verification stricter:
+   * it makes the guard unsatisfiable. The step reads like scaffolding to anyone
+   * tidying the workflow, which is exactly why it is pinned here.
+   */
+  const ci = fs.readFileSync(path.join(WORKFLOWS, 'ci.yml'), 'utf8');
+
+  it('contains the bake step', () => {
+    expect(ci).toMatch(/node scripts\/bake-committed-identity\.mjs/);
+    expect(ci).toMatch(/test -s \.build-identity\.json/);
+  });
+
+  it('bakes, verifies the bake, builds, then runs the suite — in that order', () => {
+    // Anchors are the STEP HEADERS, not bare commands: the explanatory comments
+    // above the steps name `npm run build` too, and a comment must never satisfy
+    // an ordering assertion about what actually runs.
+    const bake = ci.indexOf('- name: Bake git-less source identity');
+    const verify = ci.indexOf('- name: Verify the baked source identity');
+    const build = ci.indexOf('- name: Build production application');
+    const suite = ci.indexOf('npm test -- --runInBand 2>&1');
+    for (const [label, at] of [['bake', bake], ['verify', verify], ['build', build], ['suite', suite]] as const) {
+      expect(`${label}: ${at > -1}`).toBe(`${label}: true`);
+    }
+    expect(bake).toBeLessThan(verify);
+    expect(verify).toBeLessThan(build);
+    expect(build).toBeLessThan(suite);
+  });
+
+  it('the manifest it bakes is genuinely not committed', () => {
+    // If this ever changes, the bake step's justification must be rewritten —
+    // a committed manifest would be verified as shipped and never regenerated.
+    const ignore = fs.readFileSync(path.join(process.cwd(), '.gitignore'), 'utf8');
+    expect(ignore).toMatch(/^\.build-identity\.json$/m);
+  });
+});

@@ -51,10 +51,43 @@ jobs:
         run: npx tsc --noEmit
       - name: Run CSV import regression tests first
         run: npm test -- --runInBand --runTestsByPath src/lib/__tests__/import-security.test.ts src/lib/__tests__/product-import-full-editor-fields.test.ts
-      - name: Build production application
-        run: npm run build
+      # SOURCE IDENTITY IN CI — read this before reordering or deleting it.
+      #
+      # `.build-identity.json` is GITIGNORED: it is generated (baked) at archive
+      # time and at build time, never committed. A fresh checkout therefore has
+      # NO manifest, so the `committed-identity` guard is unsatisfiable unless a
+      # bake has run first. Deleting the bake step does not make CI stricter —
+      # it makes that guard fail every time with
+      #
+      #   source identity INVALID: no .build-identity.json (ENOENT)
+      #   filesChecked: 0
+      #
+      # which is what turned run 48522915666 red on 2026-12-10.
+      #
+      # Order: bake → verify → build. `npm run build` bakes again, which is a
+      # no-op on a clean tree, and then stamps `.next/build-marker.json` from
+      # the same checkout — so the marker, the manifest and HEAD cannot
+      # disagree. Verifying between bake and build means a bake that produced a
+      # manifest not matching its tree is named HERE, by file, instead of as a
+      # vague "stale build output" from two suites downstream.
+      #
+      # Note the honest limit: on a fresh checkout this verifies that the BAKE
+      # is correct, not that a shipped manifest was untampered. That guarantee
+      # is exercised by build-identity-baked.guard.test.ts against the archive
+      # and the restored host tree, where the manifest is the real one.
       - name: Bake git-less source identity for integration tests
         run: node scripts/bake-committed-identity.mjs && test -s .build-identity.json
+      - name: Verify the baked source identity matches its tree
+        run: |
+          node --input-type=module -e "
+            import { verifyBakedIdentity } from './scripts/lib/source-identity.mjs';
+            const r = verifyBakedIdentity(process.cwd());
+            if (!r.ok) { console.error('source identity INVALID: ' + r.reason); process.exit(1); }
+            if (!(r.filesChecked > 1000)) { console.error('only ' + r.filesChecked + ' files checked'); process.exit(1); }
+            console.log('source identity ok: ' + r.filesChecked + ' files, ' + r.sha.slice(0, 7));
+          "
+      - name: Build production application
+        run: npm run build
       - name: Run full regression suite
         # `tee` so the failures survive in a FILE. The job log is served by a
         # separate results-receiver that has been returning EOF for these runs,
@@ -63,7 +96,25 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p artifacts
+          set +e
           npm test -- --runInBand 2>&1 | tee artifacts/jest-full.log
+          status=${PIPESTATUS[0]}
+          set -e
+
+          # Name the failures where a reader can SEE them.
+          #
+          # The job log is served by results-receiver and the artifacts by an
+          # Azure blob host; both have been unreachable from the reviewing
+          # environment, so a red suite said only "exit code 1". A workflow
+          # annotation is visible through the check-runs API, so the failing
+          # suite names and their assertion lines are echoed as ::error:: here.
+          if [ "$status" -ne 0 ]; then
+            echo "::error::Full regression suite failed — failing suites follow."
+            grep -E '^(FAIL|  ● )' artifacts/jest-full.log | head -40 | while IFS= read -r line; do
+              echo "::error::${line}"
+            done
+            exit "$status"
+          fi
 
       - name: Upload test output
         if: always()
