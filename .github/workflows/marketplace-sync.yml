@@ -7,12 +7,16 @@ name: Marketplace sync
 # that makes a drop provable. It never touches `status`: publication stays the
 # owner's decision.
 #
-# Requires these repository secrets:
-#   SITE_URL       e.g. https://alayainsider.com
-#   CRON_SECRET    the same value the app reads as CRON_SECRET
+# Requires ONE repository secret:
+#   CRON_SECRET    the same value hPanel holds as CRON_SECRET
 #
-# The feed URL itself (VCOMMISSION_FEED_URL) stays in the app's Environment —
-# never here, never printed, since it carries a token.
+# The site URL is not a secret (NEXT_PUBLIC_SITE_URL is published in every page),
+# so it defaults below and only needs overriding for a preview deployment.
+#
+# The feed address needs no configuration either: the vCommission download URL
+# for campaign 10364 carries no credential (see VCOMMISSION_FEED_URL_DEFAULT in
+# src/lib/marketplace-sync/vcommission-adapter.ts). VCOMMISSION_FEED_URL still
+# overrides it in the app's Environment for the day a signed link is issued.
 
 on:
   schedule:
@@ -44,7 +48,8 @@ jobs:
     steps:
       - name: Trigger the sync
         env:
-          SITE_URL: ${{ secrets.SITE_URL }}
+          # Defaulted, not required: the public site URL is published anyway.
+          SITE_URL: ${{ secrets.SITE_URL || 'https://alayainsider.com' }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
           SOURCE: ${{ inputs.source || 'ajio' }}
           DRY: ${{ inputs.dry_run }}
@@ -61,24 +66,21 @@ jobs:
           # configured target that actually failed.
           #
           # Once both secrets are set, this branch is never taken again.
-          if [ -z "${SITE_URL:-}" ] || [ -z "${CRON_SECRET:-}" ]; then
-            echo "::notice title=Marketplace sync is not configured::Set the repository secrets SITE_URL and CRON_SECRET, then re-run this workflow. The site is unchanged until then — no price or stock has been written."
+          if [ -z "${CRON_SECRET:-}" ]; then
+            echo "::notice title=Marketplace sync needs one secret::Add the repository secret CRON_SECRET with the same value hPanel already has. Nothing else is required. The site is unchanged until then."
             cat >> "$GITHUB_STEP_SUMMARY" <<'MD'
-          ## Marketplace sync — not configured yet
+          ## Marketplace sync — one secret away
 
           Nothing was synced, and **nothing on the site changed**.
 
-          Set these two repository secrets (Settings → Secrets and variables → Actions):
+          | Needs | Where | Value |
+          |---|---|---|
+          | `CRON_SECRET` | repository secret (Settings → Secrets and variables → Actions) | the same value hPanel already holds under Environment variables |
 
-          | Secret | Value |
-          |---|---|
-          | `SITE_URL` | `https://alayainsider.com` |
-          | `CRON_SECRET` | the same value as `CRON_SECRET` in hPanel's environment |
+          Nothing else is required: the site URL defaults to `https://alayainsider.com`,
+          and the campaign 10364 feed address carries no credential.
 
-          Then run this workflow manually. The app also needs `VCOMMISSION_FEED_URL`
-          (the campaign 10364 feed download link) in hPanel.
-
-          This job stops announcing this the moment both secrets exist.
+          This job stops announcing this the moment the secret exists.
           MD
             exit 0
           fi
@@ -111,7 +113,7 @@ jobs:
       - name: Sync Amazon availability
         if: always() && (inputs.source == '' || inputs.source == 'ajio')
         env:
-          SITE_URL: ${{ secrets.SITE_URL }}
+          SITE_URL: ${{ secrets.SITE_URL || 'https://alayainsider.com' }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
           set -euo pipefail

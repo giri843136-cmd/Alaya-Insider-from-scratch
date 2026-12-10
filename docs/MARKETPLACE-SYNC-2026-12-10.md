@@ -157,13 +157,28 @@ existed.
 
 ## 5. Operating it
 
-Set these in **Environment secrets** (never in a file, never in a log):
+### Configuration: one secret
 
-| Name | What it is |
-|---|---|
-| `VCOMMISSION_FEED_URL` | The campaign 10364 product-feed download link (carries a token — never printed, never logged). |
-| `CRON_SECRET` | Already used by the other cron jobs. |
-| `SITE_URL` (Actions secret) | `https://alayainsider.com`. |
+| Where | Name | Needed? |
+|---|---|---|
+| hPanel → Environment | `CRON_SECRET` | **already set** (the other cron jobs use it) |
+| GitHub → Actions secrets | `CRON_SECRET` | **yes — the only thing missing.** Same value as hPanel |
+| hPanel → Environment | `VCOMMISSION_FEED_URL` | **no** — defaults to the campaign 10364 download URL |
+| GitHub → Actions secrets | `SITE_URL` | **no** — defaults to `https://alayainsider.com` |
+
+The feed address needs no configuration because the dashboard's download link for
+feed `6a72d8e89dbc0b703c55df37` / campaign `10364` carries **no credential** — it is
+the feed id and the campaign id, both printed on the dashboard:
+
+```
+https://network.vcommission.com/publisher/downloadProductFeed/6a72d8e89dbc0b703c55df37/10364?download=true
+```
+
+That is `VCOMMISSION_FEED_URL_DEFAULT` in the adapter, and a guard test pins it and
+asserts it contains no token — if the network ever starts issuing signed links,
+that test fails and the default is removed rather than kept. `VCOMMISSION_FEED_URL`
+still overrides it. The address is never logged: the run report prints an origin
+**label**, not a URL.
 
 Then:
 

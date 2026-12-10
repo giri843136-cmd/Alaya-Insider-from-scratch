@@ -33,6 +33,36 @@ export const VCOMMISSION_PUB_ID = '134252';
 export const VCOMMISSION_SOURCE = 'ajio';
 
 /**
+ * THE FEED'S ADDRESS, and why it is a default rather than a secret.
+ *
+ * The dashboard's feed row (2026-12-10) links its **Download** control to:
+ *
+ *   https://network.vcommission.com/publisher/downloadProductFeed/
+ *     6a72d8e89dbc0b703c55df37/10364?download=true
+ *
+ *   feed id   6a72d8e89dbc0b703c55df37
+ *   campaign  10364
+ *
+ * That address carries NO credential — it is the feed id and the campaign id,
+ * both of which are printed on the dashboard and already in this repository
+ * (they identify a public advertiser's catalogue). So it does not belong in an
+ * Environment secret, and requiring one would leave the sync permanently
+ * unconfigured for no security gain.
+ *
+ * `VCOMMISSION_FEED_URL` still OVERRIDES it, for the day a network starts
+ * issuing a signed link. Neither value is ever logged (see the run report: it
+ * prints the origin LABEL, never the URL).
+ */
+export const VCOMMISSION_FEED_URL_DEFAULT =
+  `https://network.vcommission.com/publisher/downloadProductFeed/${VCOMMISSION_FEED_ID}/${VCOMMISSION_CAMPAIGN_ID}?download=true`;
+
+/** The feed address to use: the environment's, else the published default. */
+export function vcommissionFeedUrl(env: NodeJS.ProcessEnv = process.env): string {
+  const configured = String(env.VCOMMISSION_FEED_URL || '').trim();
+  return configured || VCOMMISSION_FEED_URL_DEFAULT;
+}
+
+/**
  * WHAT THE DASHBOARD ACTUALLY GIVES YOU, and why the adapter expects a file.
  *
  * The feed list (2026-12-10) reports feed `6a72d8e8…` for campaign 10364 as
@@ -162,19 +192,15 @@ export async function fetchVcommissionFeed(
     body?: Buffer | string;
   } = {},
 ): Promise<FeedResult> {
-  const origin = opts.body !== undefined ? 'uploaded-feed' : 'VCOMMISSION_FEED_URL';
+  const origin = opts.body !== undefined
+    ? 'uploaded-feed'
+    : (opts.url && opts.url !== VCOMMISSION_FEED_URL_DEFAULT ? 'VCOMMISSION_FEED_URL' : 'vcommission-default-feed-url');
 
   if (opts.body !== undefined) {
     return decodeBody(opts.body, origin);
   }
 
-  const url = String(opts.url ?? '').trim();
-  if (!url) {
-    return {
-      ok: false, rows: [], origin,
-      error: 'No Ajio feed available: set VCOMMISSION_FEED_URL (the campaign feed download link) or pass an exported feed file.',
-    };
-  }
+  const url = String(opts.url ?? '').trim() || VCOMMISSION_FEED_URL_DEFAULT;
 
   const fetchImpl = opts.fetchImpl ?? fetch;
   const controller = new AbortController();
