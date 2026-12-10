@@ -1,0 +1,88 @@
+name: vCommission import
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Owner-only, manual channel to the vCommission publisher API.
+#
+# Why it exists: the agent workspace has an egress allowlist and cannot reach
+# vcommission.com, and it holds no network credentials. This workflow runs
+# inside GitHub Actions, where the owner's own secret is the only credential.
+#
+# WHAT IT DOES NOT DO — read this before expecting products:
+#   /v2/publisher/campaigns is the CAMPAIGN endpoint. It lists advertisers and
+#   their terms. It is not a product catalogue. vCommission runs on
+#   TUNE/HasOffers; sellable items come from a per-advertiser product feed.
+#   This workflow therefore reports what the key can SEE, and hands the product
+#   path to the existing reviewed-CSV importer. It never invents products.
+#
+# Design rules (same class as prod-db-guard):
+#   1. workflow_dispatch only. No push, no schedule, no PR trigger.
+#   2. Owner-checked at job level, before a secret is touched.
+#   3. `permissions: {}` — no token scope is needed to make one HTTPS call.
+#   4. The key lives in a protected Environment secret, never a repository
+#      variable, and is never echoed: scripts/vcommission-report.mjs prints the
+#      endpoint PATH and the HTTP status, never the request URL (the key rides
+#      in its query string).
+#   5. Uploaded evidence excludes the key by construction; the script redacts
+#      before writing.
+# ─────────────────────────────────────────────────────────────────────────────
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'campaigns = list what this key can see. Nothing is imported or published.'
+        required: true
+        default: campaigns
+        type: choice
+        options:
+          - campaigns      # read-only: advertisers/campaigns visible to this key
+          - diagnose       # same call, plus the raw envelope when unmapped
+
+permissions: {}
+
+jobs:
+  campaigns:
+    name: List vCommission campaigns (read-only)
+    runs-on: ubuntu-latest
+    environment: vcommission-import
+    if: github.actor == github.repository_owner
+    steps:
+      - name: Actor check
+        run: |
+          echo "actor:   ${{ github.actor }}"
+          echo "ref:     ${{ github.ref }}"
+          echo "action:  ${{ inputs.action }}"
+          echo "utc:     $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Fetch campaigns
+        env:
+          # Environment-scoped secret. If it is absent the script says so and
+          # exits non-zero rather than running keyless.
+          VCOMMISSION_API_KEY: ${{ secrets.VCOMMISSION_API_KEY }}
+        run: |
+          mkdir -p artifacts
+          node scripts/vcommission-report.mjs \
+            --action "${{ inputs.action }}" \
+            --out artifacts/vcommission-campaigns.json
+
+      - name: Step summary
+        if: always()
+        run: |
+          if [ -f artifacts/vcommission-summary.md ]; then
+            cat artifacts/vcommission-summary.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No summary produced — see the fetch step above." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vcommission-campaigns
+          path: artifacts/
+          if-no-files-found: warn
