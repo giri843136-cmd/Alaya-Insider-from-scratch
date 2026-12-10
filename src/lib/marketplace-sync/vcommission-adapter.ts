@@ -230,18 +230,10 @@ export async function fetchVcommissionFeed(
       };
     }
 
-    // A shopping-network "download" that answers with a page is the common
-    // failure, and the tempting one: it parses to zero rows and looks like an
-    // empty catalogue. Name it instead.
-    const head = buf.subarray(0, 512).toString('utf8').trimStart().toLowerCase();
-    if (head.startsWith('<!doctype') || head.startsWith('<html')) {
-      return {
-        ok: false, rows: [], origin,
-        error: 'VCOMMISSION_FEED_URL returned a web page, not a feed file — that is the dashboard or a tracking link, '
-          + 'not the feed download address. Copy the download link from the feed row for campaign 10364.',
-      };
-    }
-    return decodeBody(buf, origin);
+    // The HTML rule lives in decodeBody so it covers every input, not just this
+    // one. The response is passed through so the message can name the redirect
+    // destination (host and path only — never the query string).
+    return decodeBody(buf, origin, { url: res.url });
   } catch (e) {
     const aborted = controller.signal.aborted;
     const message = String((e as Error)?.message || e).slice(0, 160);
@@ -254,7 +246,76 @@ export async function fetchVcommissionFeed(
   }
 }
 
-function decodeBody(body: Buffer | string, origin: string): FeedResult {
+/**
+ * WHY THE ADDRESS RETURNED A PAGE — read from the response itself.
+ *
+ * The first version of this error said one thing: "that is the dashboard or a
+ * tracking link". The owner then hit it on the address we SHIP as the default,
+ * and that message could not tell him which of several very different causes it
+ * was — an un-escaped tracking link (`url=null`), a login wall on a tokenless
+ * URL, or a plain 302 to a sign-in page. All three look like "<html>" at the
+ * byte level and need completely different fixes.
+ *
+ * So look: where the request was redirected, whether the page wants a login, and
+ * whether the target was the placeholder `url=null`. Never echo the query string
+ * (it may carry a token) — only the host and path, which are already public.
+ */
+export function explainHtmlResponse(
+  body: Buffer,
+  res: { status?: number; url?: string },
+): { what: string; advice: string } {
+  const text = body.subarray(0, 8000).toString('utf8');
+  const title = (/<title[^>]*>([^<]{0,120})<\/title>/i.exec(text)?.[1] || '').trim();
+  const finalUrl = String(res?.url || '');
+  let host = '';
+  let path = '';
+  try {
+    if (finalUrl) {
+      const u = new URL(finalUrl);
+      host = u.hostname.toLowerCase();
+      path = u.pathname;
+    }
+  } catch { /* keep the generic answer */ }
+
+  // 1. The placeholder tracking link. `url=null` is a bug on THEIR side; fetching
+  //    it as a feed can never work and no token will fix it.
+  if (/[?&]url=null(?:&|$)/i.test(finalUrl)) {
+    return {
+      what: 'a tracking redirect whose target is literally `null`',
+      advice: 'That is the dashboard\'s tracking column, not the feed download control — the `url=null` in it is '
+        + 'a placeholder from vCommission. Use the Download action on the feed row instead.',
+    };
+  }
+
+  // 2. A login/password wall: the download needs a publisher session cookie, so
+  //    a tokenless server-side fetch can never succeed however it is spelled.
+  const wantsLogin = /type=["']?password|name=["']?password|sign\s*in|log\s*in|login/i.test(text);
+  if (wantsLogin || /\/(login|signin|auth|account)(\/|$)/i.test(path)) {
+    return {
+      what: `a sign-in page${host ? ` at ${host}` : ''}, not a feed file`,
+      advice: 'This download needs a logged-in publisher session, which a server-side fetch cannot have. '
+        + 'Download the file from the vCommission dashboard in a browser and upload it here instead '
+        + '(Admin → Marketplace Sync → upload), or ask the network for a tokenised feed URL.',
+    };
+  }
+
+  // 3. A redirect somewhere that is not a file.
+  if (finalUrl) {
+    return {
+      what: `a web page${host ? ` at ${host}` : ''}${title ? ` (“${title}”)` : ''}`,
+      advice: 'The address redirects to a page rather than a file. Open the feed row in the vCommission dashboard, '
+        + 'use its Download action, and paste the address that download actually uses.',
+    };
+  }
+
+  return {
+    what: 'a web page',
+    advice: 'That is the dashboard or a tracking link, not the feed download address. Copy the download link '
+      + 'from the feed row for campaign 10364.',
+  };
+}
+
+function decodeBody(body: Buffer | string, origin: string, page?: { url?: string }): FeedResult {
   let buf: Buffer = typeof body === 'string' ? Buffer.from(body, 'utf8') : body;
   const raw = buf;
   // gzip magic bytes; the dashboard export is usually compressed with no
@@ -266,6 +327,21 @@ function decodeBody(body: Buffer | string, origin: string): FeedResult {
       return { ok: false, rows: [], origin, error: `Feed looked gzip-compressed but would not decompress: ${(e as Error).message}` };
     }
   }
+  /**
+   * A WEB PAGE IS NOT A CATALOGUE — checked HERE, in the one decoder, so it
+   * applies to every input: a live pull, an uploaded file, a replayed snapshot.
+   *
+   * It used to be checked only on the network path, and a test that uploaded an
+   * HTML file caught the gap: the upload parsed to zero rows and reported
+   * "Feed parsed to zero rows", which reads like an empty catalogue rather than
+   * a wrong file. Same wrong conclusion the network path was guarded against.
+   */
+  const sniff = buf.subarray(0, 512).toString('utf8').trimStart().toLowerCase();
+  if (sniff.startsWith('<!doctype') || sniff.startsWith('<html')) {
+    const seen = explainHtmlResponse(buf, page ?? {});
+    return { ok: false, rows: [], origin, error: `The file is ${seen.what}, not a feed. ${seen.advice}` };
+  }
+
   const text = buf.toString('utf8');
   const rows = parseFeedText(text);
 

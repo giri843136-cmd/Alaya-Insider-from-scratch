@@ -168,6 +168,30 @@ secret, no second dashboard, no chance of a green build hiding an idle feature.
 | Hourly tick inside the app | nothing — it is part of the deploy |
 | Feed download | nothing — `VCOMMISSION_FEED_URL_DEFAULT` carries no credential |
 | `CRON_SECRET` | only for the **optional** GitHub workflow and the admin button |
+
+### When the download URL answers with a web page
+
+Observed 2026-12-10 on the **default** address (the campaign 10364 download
+control): a server-side fetch got HTML back, not a file. The dashboard's row
+offers a *tracking* link (`track.vcommission.com/t/…?url=null` — `url=null` is a
+placeholder on the network's side), and the download control itself may sit
+behind a publisher session. Neither can be made to work from a server fetch by
+retrying, and the sync says which one it hit:
+
+| What the page was | What the message says | What fixes it |
+|---|---|---|
+| `url=null` tracking redirect | "a tracking redirect whose target is literally `null`" | use the row's **Download** action |
+| password / sign-in wall | "a sign-in page — a server fetch cannot have a session" | download in a browser, then **upload** |
+| any other redirect | names the host (and the page title) | open the row, copy the address the download uses |
+
+**Upload is the supported path, not a workaround.** `POST
+/api/admin/marketplace-sync` accepts `feedCsv`, and the dashboard shows a file
+input. The upload is stored as a real dated snapshot, so the hourly pass and
+every later run work from it — the file is needed **once**, not every hour.
+
+The one rule that does not bend: a web page is never parsed as a catalogue. That
+check lives in the single decoder (`decodeBody`), so it applies to a live pull, an
+upload and a replayed snapshot alike.
 | `VCOMMISSION_API_KEY` | not used by the sync at all (only the campaign-listing workflow) |
 
 Why the in-process tick rather than relying on the workflow: the workflow needs a
