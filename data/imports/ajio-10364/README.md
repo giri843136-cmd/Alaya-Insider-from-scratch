@@ -6,19 +6,37 @@ reproducible and reviewable rather than sitting in a scratch directory.
 | File | What it is |
 | --- | --- |
 | `source-feed-ajio.csv` | The supplier's product feed, unmodified (92 rows, 26 columns) |
-| `alaya-import-89.csv` | The converted import file — 89 rows, ready for Admin → Import |
-| `images-to-review.csv` | The 89 supplier image URLs, held back pending permission |
+| `alaya-import-89-with-images.csv` | **Upload this one.** 89 rows, each carrying its Ajio photo as a SOURCE plus `image_source=supplier-permissioned` |
+| `alaya-import-89.csv` | The same rows with no image cells, if you would rather supply your own photographs |
+| `images-to-review.csv` | The 89 supplier image URLs, for the record |
 
-Regenerate with:
+## Images: permission granted
+
+Ajio's permission came through the vCommission publisher account (campaign
+10364 / `pub_id` 134252) and the owner confirmed it on 2026-12-10. So
+`assets.ajio.com` is now an entry in `SUPPLIER_PERMISSIONS`
+(`src/lib/image-intake.ts`) with the grant written next to it.
+
+The rule that has not changed: **the stored product points at a file on this
+site.** At import, `image-intake.ts` fetches each photo once, checks the magic
+bytes are a real JPEG/PNG/WebP (a 200 with an HTML body is refused, not stored),
+writes it to the media library as `supplier-<hash>.<ext>`, and rewrites the cell
+to `/api/uploads/…`. Provenance stays on the row as `supplier-permissioned`.
+
+Regenerate both files with:
 
 ```bash
 npm run import:admitad -- data/imports/ajio-10364/source-feed-ajio.csv \
   --map scripts/vcommission-maps/ajio-10364.json \
   --network vCommission --store-label Ajio --cta-label "Shop on Ajio" \
-  --tracking-id 134252 \
-  --out data/imports/ajio-10364/alaya-import-89.csv \
+  --tracking-id 134252 --supplier-images \
+  --out data/imports/ajio-10364/alaya-import-89-with-images.csv \
   --images data/imports/ajio-10364/images-to-review.csv
 ```
+
+`ajio-import-images.guard.test.ts` runs the real intake over this real file with
+the network stubbed: 89 fetched, 89 stored, 89 cells rewritten, and a second run
+downloads nothing.
 
 ## What this run did
 
@@ -30,17 +48,11 @@ npm run import:admitad -- data/imports/ajio-10364/source-feed-ajio.csv \
 - Rows are placed across **22 plan nodes**, not one fallback category. The
   report in the run output names the rule behind each placement.
 
-## Two things must happen before these go live
+## One thing still stands between these and live
 
-1. **Images.** Every row's photograph is an `assets.ajio.com` URL. That is the
-   supplier's Program Content: download and upload it only with Ajio's
-   permission as granted through vCommission. Without that permission, leave
-   `primary_image` empty and use your own photograph, or hold the row as a
-   draft. The URLs are in `images-to-review.csv` so the decision is one file,
-   not 89 rows.
-2. **A written-up description per product.** The importer's `full_description`
-   is the supplier's marketing copy. It imports, but it is not a review. Rows
-   land as `draft` and stay there until each one is written up.
+**A written-up description per product.** The importer's `full_description` is
+the supplier's marketing copy. It imports, but it is not a review. All 89 rows
+import as `draft` and stay there until each one is written up.
 
 ## The category map is a judgement, and it is written down
 

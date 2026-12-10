@@ -401,3 +401,47 @@ describe('intake stores a permissioned supplier image on this site', () => {
     expect(report.csv).toContain(other);
   });
 });
+
+/**
+ * THE PERMISSION IS AN ENTRY WITH A SOURCE (owner, 2026-12-10).
+ *
+ * "we have permission" — granted for Ajio through the vCommission account
+ * (campaign 10364). The allowlist IS the permission, so adding a host is a
+ * legal act: every entry must name the supplier and the grant, and the feed's
+ * own host must be the only Ajio place we fetch from. A typo in a hostname here
+ * would silently turn a permitted image into an unpermitted one, and the row
+ * would then be refused at import with no explanation of why.
+ */
+describe('supplier permissions are recorded, not assumed', () => {
+  it('every permitted host carries a supplier and a grant', async () => {
+    const { SUPPLIER_PERMISSIONS } = await import('@/lib/image-intake');
+    expect(SUPPLIER_PERMISSIONS.length).toBeGreaterThan(0);
+    for (const p of SUPPLIER_PERMISSIONS) {
+      expect(p.host).toMatch(/^[a-z0-9.-]+\.[a-z]{2,}$/); // exact host, no wildcard
+      expect(p.supplier.trim().length).toBeGreaterThan(1);
+      expect(p.permission.trim().length).toBeGreaterThan(20);
+      expect(p.permission).toMatch(/\d{4}-\d{2}-\d{2}/); // dated
+    }
+  });
+
+  it('Ajio images are fetchable, and only from the host the feed uses', async () => {
+    const { supplierImageKey, isSupplierImageUrl } = await import('@/lib/image-intake');
+    const URL_OK =
+      'https://assets.ajio.com/medias/sys_master/root/20240828/RcoJ/66cf50551d763220faa7b1ca/-1117Wx1400H-700343094-yellow-MODEL.jpg';
+    expect(isSupplierImageUrl(URL_OK)).toBe(true);
+    expect(supplierImageKey(URL_OK)).toMatch(/^[0-9a-f]{16}$/);
+    expect(supplierImageKey(URL_OK)).toBe(supplierImageKey(URL_OK)); // stable
+    // The shop's own page host is not a CDN we were granted, and neither is a
+    // lookalike domain that merely ends in the supplier's name.
+    expect(supplierImageKey('https://www.ajio.com/x.jpg')).toBeNull();
+    expect(supplierImageKey('https://assets.ajio.com.evil.test/x.jpg')).toBeNull();
+    expect(supplierImageKey('http://assets.ajio.com/x.jpg')).toBeNull(); // https only
+  });
+
+  it('the Ajio key differs per photograph, so 89 rows never collapse to one image', async () => {
+    const { supplierImageKey } = await import('@/lib/image-intake');
+    const a = 'https://assets.ajio.com/medias/sys_master/root/a/1/-1117Wx1400H-1-red-MODEL.jpg';
+    const b = 'https://assets.ajio.com/medias/sys_master/root/b/2/-1117Wx1400H-2-blue-MODEL.jpg';
+    expect(supplierImageKey(a)).not.toBe(supplierImageKey(b));
+  });
+});
