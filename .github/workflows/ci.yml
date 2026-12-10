@@ -56,4 +56,20 @@ jobs:
       - name: Bake git-less source identity for integration tests
         run: node scripts/bake-committed-identity.mjs && test -s .build-identity.json
       - name: Run full regression suite
-        run: npm test -- --runInBand
+        # `tee` so the failures survive in a FILE. The job log is served by a
+        # separate results-receiver that has been returning EOF for these runs,
+        # so a red suite gave no way to name the failing test — the one thing
+        # needed to fix it. The output is captured, echoed, and uploaded below.
+        run: |
+          set -o pipefail
+          mkdir -p artifacts
+          npm test -- --runInBand 2>&1 | tee artifacts/jest-full.log
+
+      - name: Upload test output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jest-full-log
+          path: artifacts/jest-full.log
+          if-no-files-found: warn
+          retention-days: 7
