@@ -23,6 +23,7 @@ import {
   describeFeed, fetchVcommissionFeed, parseFeedText, VCOMMISSION_SOURCE, vcommissionFeedUrl,
 } from '@/lib/marketplace-sync/vcommission-adapter';
 import { chooseSnapshot, latestSnapshot } from '@/lib/marketplace-sync/snapshot';
+import { marketplaceSyncScheduleStatus } from '@/lib/marketplace-sync/scheduler';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -83,6 +84,10 @@ export async function GET() {
   return NextResponse.json({
     sources,
     snapshot,
+    // The sync runs inside the site process, so it needs no GitHub secret. This
+    // says whether that timer is alive, which is the difference between "the
+    // feature is deployed" and "the feature is working".
+    scheduler: marketplaceSyncScheduleStatus(),
     promote: promotableDrops(db, VCOMMISSION_SOURCE),
     // A drop list is only half the story: what sold out is the other half, and
     // it is what a shopper would otherwise hit cold.

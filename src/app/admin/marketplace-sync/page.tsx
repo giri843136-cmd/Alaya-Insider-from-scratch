@@ -40,6 +40,7 @@ interface SnapshotInfo {
 interface Overview {
   sources: SourceHealth[];
   snapshot: SnapshotInfo | null;
+  scheduler?: { scheduled: boolean; lastTickAt: string | null; mode: string };
   promote: Drop[];
   outOfStock: OutRow[];
 }
@@ -120,6 +121,13 @@ export default function MarketplaceSyncPage() {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold">Marketplace sync</h1>
+          {data?.scheduler && (
+            <p className="mt-1 text-xs text-ink-muted">
+              {data.scheduler.scheduled
+                ? <>Automatic: running inside the site process, hourly. Last pass {data.scheduler.lastTickAt ? istDateTime(data.scheduler.lastTickAt) : 'not yet — first pass is a minute after boot'}.</>
+                : <>Automatic is <strong>off</strong> in this process. Use Run now, or restart the app to start the timer.</>}
+            </p>
+          )}
           <p className="mt-1 max-w-2xl text-sm text-ink-muted">
             Keeps prices and stock on the site in step with the marketplace, hourly. It never publishes a
             product — publication stays your decision.

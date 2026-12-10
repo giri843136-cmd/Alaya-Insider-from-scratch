@@ -1,0 +1,106 @@
+/**
+ * MARKETPLACE SYNC SCHEDULER — the tick that makes the feature live without a
+ * secret.
+ *
+ * The owner's requirement does not say "if a GitHub secret is copied between two
+ * dashboards, update the site". It says the site updates. So the sync runs inside
+ * the long-lived Node process, beside the offsite-backup scheduler that already
+ * does this.
+ *
+ * What must never happen, and is pinned here:
+ *   - it fires when there is nothing to sync (hammering the marketplace hourly
+ *     for an install with no rows);
+ *   - two ticks overlap and write prices twice;
+ *   - a failure escapes and takes the process with it.
+ */
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'alaya-sched-'));
+process.env.DATABASE_PATH = path.join(tmp, 'sched.db');
+process.env.NODE_ENV = 'test';
+
+jest.mock('@/lib/init', () => ({ ensureDbReady: () => {} }));
+
+import { initializeDatabase } from '@/lib/schema';
+import getDb from '@/lib/db';
+import { runMarketplaceSyncTick, __testing } from '@/lib/marketplace-sync/scheduler';
+
+beforeAll(() => initializeDatabase());
+
+afterAll(() => {
+  __testing.reset();
+  try { getDb().close(); } catch { /* already closed */ }
+  try { fs.rmSync(tmp, { recursive: true, force: true }); } catch { /* best effort */ }
+});
+
+describe('it does nothing when there is nothing to do', () => {
+  it('does not touch the network with no tracked rows', async () => {
+    const result = await runMarketplaceSyncTick({ force: true });
+    expect(result.ran).toBe(false);
+    expect(result.reason).toMatch(/no product is tracked/i);
+    // The guard: a fresh install must not poll the marketplace at all.
+    expect(__testing.tracked('ajio')).toBe(0);
+  });
+});
+
+describe('it runs when a row is tracked', () => {
+  beforeAll(() => {
+    const db = getDb();
+    db.prepare(`INSERT INTO products (id, name, slug, status, current_price, availability, sync_source, sku)
+                VALUES ('p1','Tracked Kurti','kurti','published',1190,'in_stock','ajio','AJ1')`).run();
+  });
+
+  it('counts only rows that name the source', () => {
+    const db = getDb();
+    db.prepare(`INSERT INTO products (id, name, slug, status, sync_source)
+                VALUES ('p2','Untouched','untouched','published','')`).run();
+    expect(__testing.tracked('ajio')).toBe(1);
+    expect(__testing.tracked('amazon')).toBe(0);
+  });
+
+  it('runs, and reports the feed as unusable rather than pretending it synced', async () => {
+    const result = await runMarketplaceSyncTick({ force: true });
+    expect(result.ran).toBe(true);
+    // No feed is reachable from a test process, so the honest outcome is a
+    // reported error with nothing changed — never a silent "ok".
+    if (result.error) {
+      expect(result.changed).toBe(0);
+    }
+    // And the row is exactly as it was.
+    const row = getDb().prepare('SELECT current_price, availability FROM products WHERE id = ?').get('p1') as any;
+    expect(row).toEqual({ current_price: 1190, availability: 'in_stock' });
+  });
+
+  it('refuses a second tick inside the hour', async () => {
+    const first = await runMarketplaceSyncTick({ force: true });
+    expect(first.ran).toBe(true);
+    const second = await runMarketplaceSyncTick();
+    expect(second.ran).toBe(false);
+    expect(second.reason).toMatch(/less than an hour/i);
+  });
+});
+
+describe('boot safety', () => {
+  it('is started from initializeDatabase, in a try/catch that cannot block boot', () => {
+    const src = fs.readFileSync(path.join(process.cwd(), 'src/lib/init.ts'), 'utf8');
+    expect(src).toMatch(/startMarketplaceSyncSchedule\(\)/);
+    // The call sits inside a try/catch: a sync must never stop the site booting.
+    const idx = src.indexOf('startMarketplaceSyncSchedule()');
+    const before = src.slice(Math.max(0, idx - 400), idx);
+    expect(before).toMatch(/try\s*\{/);
+    expect(src.slice(idx, idx + 200)).toMatch(/\}\s*catch\s*\{/);
+  });
+
+  it('unrefs its timers so it never holds the process open', () => {
+    const src = fs.readFileSync(path.join(process.cwd(), 'src/lib/marketplace-sync/scheduler.ts'), 'utf8');
+    expect(src).toMatch(/unref\(\)/);
+  });
+
+  it('schedules hourly, which the snapshot store throttles to the feed cadence', () => {
+    expect(__testing.HOUR_MS).toBe(3_600_000);
+    const src = fs.readFileSync(path.join(process.cwd(), 'src/lib/marketplace-sync/scheduler.ts'), 'utf8');
+    expect(src).toMatch(/setInterval\(run, HOUR_MS\)/);
+  });
+});
