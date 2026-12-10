@@ -160,6 +160,33 @@ export async function discoverByText(
 }
 
 /** Image bytes → products. The headline feature of the brief. */
+/**
+ * The image floor belongs to the EMBEDDER, not to this file.
+ *
+ * These two vector spaces have incompatible similarity distributions:
+ *
+ *   - The local 99-value colour grid scores ~0.999 for the same product
+ *     re-encoded and ~0.70-0.76 between different products (measured on the
+ *     bundled catalogue). A 0.9 floor separates those correctly.
+ *   - Gemini Embedding 2 is natively multimodal and its cross-modal and
+ *     image-image scores sit in a compressed 0.15-0.55 band: about 0.5 is a
+ *     very strong match and below ~0.22 is little or no match.
+ *
+ * Applying one band's floor to the other's vectors is a silent empty result
+ * set, not a stricter search: a 0.9 floor over Gemini vectors excludes every
+ * product, so a fully built index answers "there is nothing close enough"
+ * forever. (Observed on production 2026-12-09: 103/103 image coverage and
+ * still zero matches.) The numbers are published best practice for these
+ * models, and they are the reason this is a per-provider function rather than
+ * a constant.
+ */
+const IMAGE_FLOOR_LOCAL = 0.9;
+const IMAGE_FLOOR_GEMINI = 0.3;
+
+export function imageFloor(provider: string): number {
+  return provider === 'gemini' ? IMAGE_FLOOR_GEMINI : IMAGE_FLOOR_LOCAL;
+}
+
 export async function discoverByImage(
   bytes: Uint8Array,
   mime: string,
@@ -186,9 +213,7 @@ export async function discoverByImage(
   void started;
   const out = finish(result.vector, engine, {
     limit: opts.limit,
-    // A colour-grid comparison between two photographs rarely scores as high as
-    // a shared word does, so the floor is deliberately lower than the text path.
-    minSimilarity: opts.minSimilarity ?? 0.9,
+    minSimilarity: opts.minSimilarity ?? imageFloor(result.provider),
     mode: 'image',
     index,
   });
