@@ -17,12 +17,11 @@ import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
 import { revalidateCatalogue } from '@/lib/revalidate';
-import { promotableDrops, reconcileFeed } from '@/lib/marketplace-sync/writer';
+import { promotableDrops } from '@/lib/marketplace-sync/writer';
 import { AMAZON_SOURCE, reconcileAmazonAvailability } from '@/lib/marketplace-sync/amazon';
-import {
-  describeFeed, fetchVcommissionFeed, parseFeedText, VCOMMISSION_SOURCE, vcommissionFeedUrl,
-} from '@/lib/marketplace-sync/vcommission-adapter';
-import { chooseSnapshot, latestSnapshot, saveSnapshot } from '@/lib/marketplace-sync/snapshot';
+import { runSourceSync } from '@/lib/marketplace-sync/run';
+import { MARKETPLACE_SOURCES, feedSources, findSource, knownSourceSlugs } from '@/lib/marketplace-sync/sources';
+import { latestSnapshot } from '@/lib/marketplace-sync/snapshot';
 import { marketplaceSyncScheduleStatus } from '@/lib/marketplace-sync/scheduler';
 
 export const dynamic = 'force-dynamic';
@@ -92,22 +91,42 @@ export async function GET() {
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   const db = getDb();
-  const sources = [VCOMMISSION_SOURCE, AMAZON_SOURCE].map(health);
-  // When the feed file we are working from was downloaded, and how old it is.
-  // The dashboard regenerates it daily, so "age 6h" is normal and "age 40h" is a
-  // broken pull — the difference must be visible without reading a log.
-  const stored = latestSnapshot(VCOMMISSION_SOURCE);
-  const snapshot = stored
-    ? { fetchedAt: stored.fetchedAt, ageHours: stored.ageHours, rowCount: stored.rowCount, bytes: stored.bytes, stale: stored.ageHours > 30 }
-    : null;
+  // EVERY registered source, not a hand-written pair: a campaign that is imported
+  // must appear on this page whether or not someone remembered to add it here.
+  const sources = MARKETPLACE_SOURCES.map((source) => ({ ...health(source.slug), label: source.label }));
+
+  // When the feed file we are working from was downloaded, and how old it is —
+  // PER SOURCE, because two campaigns regenerate on their own schedules and one
+  // shared age would describe neither. The dashboard regenerates daily, so
+  // "age 6h" is normal and "age 40h" is a broken pull.
+  const snapshots = feedSources().map((source) => {
+    const stored = latestSnapshot(source.slug);
+    return {
+      source: source.slug,
+      label: source.label,
+      snapshot: stored
+        ? {
+            fetchedAt: stored.fetchedAt, ageHours: stored.ageHours, rowCount: stored.rowCount,
+            bytes: stored.bytes, stale: stored.ageHours > 30,
+          }
+        : null,
+    };
+  });
+  // Kept for callers that read the single-source shape (the Ajio campaign, which
+  // is the one with a published feed address today).
+  const snapshot = snapshots.find((s) => s.source === 'ajio')?.snapshot ?? null;
+
   return NextResponse.json({
     sources,
     snapshot,
+    snapshots,
     // The sync runs inside the site process, so it needs no GitHub secret. This
     // says whether that timer is alive, which is the difference between "the
     // feature is deployed" and "the feature is working".
     scheduler: marketplaceSyncScheduleStatus(),
-    promote: promotableDrops(db, VCOMMISSION_SOURCE),
+    // Drops from every source, merged: a shopper does not care which campaign a
+    // discount came from, and neither should the promotion queue.
+    promote: feedSources().flatMap((source) => promotableDrops(db, source.slug)),
     // A drop list is only half the story: what sold out is the other half, and
     // it is what a shopper would otherwise hit cold.
     outOfStock: db.prepare(`
@@ -130,72 +149,61 @@ export async function POST(req: NextRequest) {
   let body: { source?: string; dryRun?: boolean; useSnapshot?: boolean; feedCsv?: string; feedName?: string } = {};
   try { body = await req.json(); } catch { /* body optional */ }
 
-  const source = String(body.source || VCOMMISSION_SOURCE).toLowerCase();
+  /**
+   * ONE RUNNER, EVERY SOURCE.
+   *
+   * The three ways in are unchanged in spirit — a live pull, an uploaded feed
+   * file, or a replay of what is stored — but they are now the RUNNER's three
+   * ways, shared with the cron endpoint and the in-process tick. `source` may be
+   * any registered source, and a refusal names which one and why.
+   *
+   * The upload path exists because the network's download control has answered a
+   * server-side fetch with an HTML page (dashboard or sign-in wall). Without it
+   * the whole feature is dead the moment that happens: the owner can see the file
+   * in a browser and still be unable to use it. An upload is stored as a REAL
+   * snapshot, so every later run and every cron tick can work from it.
+   */
+  const source = String(body.source || 'ajio').toLowerCase();
+
   if (source === AMAZON_SOURCE) {
     const report = reconcileAmazonAvailability({ dryRun: body.dryRun === true });
     if (body.dryRun !== true) revalidateCatalogue();
     return NextResponse.json({ ok: report.errors.length === 0, source, dryRun: body.dryRun === true, report });
   }
-  if (source !== VCOMMISSION_SOURCE) {
-    return NextResponse.json({ error: `Unknown source "${source}".` }, { status: 400 });
-  }
 
-  /**
-   * TWO WAYS IN, and the second one is not a convenience.
-   *
-   * 1. A live pull — what "Run now" means by default.
-   * 2. `body.feedCsv`: a feed file the operator downloaded in a browser and
-   *    pasted/uploaded. This exists because the network's download control has
-   *    been answering with an HTML page (dashboard or sign-in wall) to a
-   *    server-side fetch, and without an upload path the whole feature is dead
-   *    the moment that happens — the owner can see the file in a browser and
-   *    still be unable to use it. An upload is stored as a REAL snapshot, so
-   *    every later run and every cron tick can work from it.
-   */
-  const uploadedCsv = typeof body.feedCsv === 'string' && body.feedCsv.trim() !== '' ? body.feedCsv : null;
-  let feed: Awaited<ReturnType<typeof fetchVcommissionFeed>> | null = null;
-  if (uploadedCsv) {
-    feed = await fetchVcommissionFeed({ body: Buffer.from(uploadedCsv, 'utf8') });
-  } else if (!body.useSnapshot) {
-    feed = await fetchVcommissionFeed({ url: vcommissionFeedUrl() });
-  }
-
-  const decision = chooseSnapshot(
-    source,
-    feed && feed.ok
-      ? { body: feed.body, rowCount: feed.rows.length, complete: feed.complete, origin: feed.origin }
-      : null,
-  );
-
-  if (!decision.usable) {
+  if (!findSource(source)) {
     return NextResponse.json(
-      { ok: false, source, error: feed && !feed.ok ? feed.error : decision.reason },
-      { status: 503 },
+      { error: `Unknown source "${source}". Wired: ${knownSourceSlugs().join(', ')}.` },
+      { status: 400 },
     );
   }
 
-  const snapshot = decision.snapshot;
-  const rows = parseFeedText(snapshot.body.toString('utf8'));
-  const report = reconcileFeed(rows, {
-    source, idColumn: 'sku', dryRun: body.dryRun === true, limit: 2000,
+  const uploadedCsv = typeof body.feedCsv === 'string' && body.feedCsv.trim() !== '' ? body.feedCsv : null;
+  const result = await runSourceSync({
+    source,
+    dryRun: body.dryRun === true,
+    refresh: !uploadedCsv && !body.useSnapshot,
+    uploadedBody: uploadedCsv ? Buffer.from(uploadedCsv, 'utf8') : null,
+    useSnapshot: body.useSnapshot === true,
   });
 
   // The pages that changed are already-rendered ones; purge them the same way
   // every other catalogue write does (one shared helper, never a bespoke
   // revalidatePath). A dry run changed nothing, so it purges nothing.
-  if (body.dryRun !== true) revalidateCatalogue();
+  if (result.ran && body.dryRun !== true) revalidateCatalogue();
 
-  return NextResponse.json({
-    ok: report.errors.length === 0,
-    source,
-    dryRun: body.dryRun === true,
-    feed: {
-      origin: snapshot.origin,
-      summary: describeFeed(rows),
-      snapshotAgeHours: snapshot.ageHours,
-      fromSnapshot: decision.stale,
-      note: decision.note,
+  return NextResponse.json(
+    {
+      ok: result.ok,
+      source: result.source,
+      dryRun: body.dryRun === true,
+      reason: result.reason,
+      tracked: result.tracked,
+      changed: result.changed,
+      feed: result.feed,
+      report: result.report,
+      error: result.error,
     },
-    report,
-  });
+    { status: result.ok || body.dryRun === true ? 200 : 503 },
+  );
 }

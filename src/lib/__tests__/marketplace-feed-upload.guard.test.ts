@@ -108,6 +108,13 @@ describe('the route accepts an uploaded feed', () => {
     const route = fs.readFileSync(
       path.join(process.cwd(), 'src', 'app', 'api', 'admin', 'marketplace-sync', 'route.ts'), 'utf8');
     expect(route).toMatch(/feedCsv/);
-    expect(route).toMatch(/fetchVcommissionFeed\(\{ body: Buffer\.from\(uploadedCsv/);
+    // The route hands the upload to the shared runner as BYTES; the runner is what
+    // calls the feed fetcher with them. Asserting the route still called
+    // `fetchVcommissionFeed` itself would pin a duplicate of the fetch path — the
+    // same two-copies-one-fact mistake this refactor removes.
+    expect(route).toMatch(/uploadedBody: uploadedCsv \? Buffer\.from\(uploadedCsv, 'utf8'\) : null/);
+    const runner = fs.readFileSync(
+      path.join(process.cwd(), 'src', 'lib', 'marketplace-sync', 'run.ts'), 'utf8');
+    expect(runner).toMatch(/fetchVcommissionFeed\(\{ body: options\.uploadedBody \}\)/);
   });
 });

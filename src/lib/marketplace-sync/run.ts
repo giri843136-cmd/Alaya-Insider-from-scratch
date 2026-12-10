@@ -1,0 +1,222 @@
+/**
+ * MARKETPLACE SYNC — ONE source, one pass, in ONE place.
+ *
+ * WHY A SHARED RUNNER. Before this file, "sync a source" existed three times:
+ * the cron endpoint, the admin button, and the in-process tick each carried their
+ * own copy of fetch → choose snapshot → parse → reconcile. That is the same
+ * two-places-one-fact mistake that produced the health-page deadlock and the
+ * feed-message bug: every copy is a chance to disagree, and a disagreement here
+ * means a price the shopper sees is not the price the shop charges.
+ *
+ * So all three call `runSourceSync`. What varies per caller is only WHEN and
+ * whether writes are allowed — never HOW.
+ *
+ * THE GUARDS, in the order they refuse:
+ *
+ *   1. a source the registry does not know → refused by name (never defaulted);
+ *   2. a source with no feed address → refused WITHOUT a network call;
+ *   3. zero tracked rows for THAT source → nothing to do, no network call;
+ *   4. the feed was fetched but is unusable (HTML, truncated, zero rows) → the
+ *      site keeps its values and the run says why;
+ *   5. the newest stored snapshot is past its freshness limit → refuse to write
+ *      from it. A stale price presented as current is the defect this whole
+ *      feature exists to prevent.
+ */
+import getDb from '../db';
+import { reconcileFeed } from './writer';
+import {
+  describeFeed, fetchVcommissionFeed, parseFeedText, vcommissionFeedUrl,
+} from './vcommission-adapter';
+import { chooseSnapshot, latestSnapshot } from './snapshot';
+import { SYNC_CADENCE } from './vcommission-adapter';
+import {
+  findSource, sourceBlockedReason, vcommissionCampaign, type MarketplaceSource,
+} from './sources';
+
+export type SourceRunResult = {
+  source: string;
+  /** True when the run reached a decision; false when it refused before fetching. */
+  ran: boolean;
+  ok: boolean;
+  reason: string;
+  changed: number;
+  outOfStock: number;
+  /** Products carrying this source in `sync_source`. */
+  tracked: number;
+  snapshotAgeHours?: number;
+  fromSnapshot?: boolean;
+  error?: string;
+  report?: ReturnType<typeof reconcileFeed>;
+  feed?: {
+    origin: string;
+    summary: ReturnType<typeof describeFeed>;
+    snapshotAgeHours: number;
+    fromSnapshot: boolean;
+    note: string;
+  };
+};
+
+/** How many of our rows this source actually owns. Zero means no network call. */
+export function trackedFor(source: string, db?: { prepare: (sql: string) => { get: (...a: any[]) => any } }): number {
+  try {
+    /**
+     * STATIC import, not `require()` inside the body.
+     *
+     * The lazy require threw `You are trying to \`require\` a file after the Jest
+     * environment has been torn down` when a scheduler timer fired in a test
+     * process — the timer outlived the environment, and the require re-entered
+     * the module registry from a dead context. A static import resolves the DB
+     * once, at load, so a late tick can only ever read a handle that already
+     * exists. (It also keeps this file honest about its dependencies.)
+     */
+    const handle = db ?? getDb();
+    const row = handle
+      .prepare("SELECT COUNT(*) AS n FROM products WHERE deleted_at IS NULL AND COALESCE(sync_source,'') = ?")
+      .get(source) as { n: number } | undefined;
+    return Number(row?.n ?? 0);
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * The feed address for a source, or null when there is none.
+ *
+ * Precedence: the source's own environment override, then the published default
+ * for a campaign whose ids are known. A source with neither returns null and is
+ * refused by `sourceBlockedReason` — never silently pointed at another
+ * campaign's file, which would reconcile one shop's prices onto another shop's
+ * products.
+ */
+export function feedUrlFor(source: MarketplaceSource, env: NodeJS.ProcessEnv = process.env): string | null {
+  if (source.network !== 'vcommission') return null;
+  const configured = source.feedUrlEnvVar ? String(env[source.feedUrlEnvVar] || '').trim() : '';
+  if (configured) return configured;
+  if (!vcommissionCampaign(source)) return null;
+  // Only the sample source has a published default; for any other campaign the
+  // default would be the WRONG campaign's file.
+  return source.slug === 'ajio' ? vcommissionFeedUrl(env) : null;
+}
+
+export type RunOptions = {
+  source: string;
+  dryRun?: boolean;
+  /** Force a live pull instead of replaying a fresh snapshot. */
+  refresh?: boolean;
+  /** Bytes the operator uploaded in a browser (an alternative to the network). */
+  uploadedBody?: Buffer | null;
+  /** Replay whatever is stored, with no network call at all. */
+  useSnapshot?: boolean;
+  limit?: number;
+};
+
+export async function runSourceSync(options: RunOptions): Promise<SourceRunResult> {
+  const source = findSource(options.source);
+  if (!source) {
+    return {
+      source: String(options.source), ran: false, ok: false, changed: 0, outOfStock: 0, tracked: 0,
+      reason: `unknown source "${options.source}"`,
+      error: `Unknown source "${options.source}".`,
+    };
+  }
+
+  const tracked = trackedFor(source.slug);
+
+  /**
+   * ORDER MATTERS, and the test caught it.
+   *
+   * "Nothing is tracked" is checked BEFORE "the source is misconfigured". Both
+   * are refusals, but only the first is the truth when a source owns no rows: an
+   * operator told to set an environment variable for a campaign they have not
+   * imported yet would fix a thing that was never broken, and the real next step
+   * (import the CSV) would go unmentioned.
+   */
+  if (tracked === 0) {
+    return {
+      source: source.slug, ran: false, ok: false, changed: 0, outOfStock: 0, tracked,
+      reason: `no product carries sync_source="${source.slug}" — nothing to sync`,
+    };
+  }
+
+  const blocked = sourceBlockedReason(source);
+  if (blocked) {
+    return {
+      source: source.slug, ran: false, ok: false, changed: 0, outOfStock: 0, tracked,
+      reason: blocked,
+      error: blocked,
+    };
+  }
+
+  // ── FETCH (or replay) ──────────────────────────────────────────────────
+  let feed: Awaited<ReturnType<typeof fetchVcommissionFeed>> | null = null;
+  if (options.uploadedBody && options.uploadedBody.length) {
+    feed = await fetchVcommissionFeed({ body: options.uploadedBody });
+  } else if (!options.useSnapshot) {
+    const stored = latestSnapshot(source.slug);
+    const due = !stored || stored.ageHours >= SYNC_CADENCE.pullEveryHours;
+    if (options.refresh || due) {
+      const url = feedUrlFor(source);
+      if (!url) {
+        // Should be unreachable: sourceBlockedReason already refused this case.
+        const msg = `no feed address is configured for ${source.label}`;
+        return { source: source.slug, ran: false, ok: false, changed: 0, outOfStock: 0, tracked, reason: msg, error: msg };
+      }
+      feed = await fetchVcommissionFeed({ url });
+    }
+  }
+
+  const decision = chooseSnapshot(
+    source.slug,
+    feed && feed.ok
+      ? { body: feed.body, rowCount: feed.rows.length, complete: feed.complete, origin: feed.origin }
+      : null,
+  );
+
+  if (!decision.usable) {
+    return {
+      source: source.slug, ran: true, ok: false, changed: 0, outOfStock: 0, tracked,
+      reason: 'the feed could not be used',
+      error: feed && !feed.ok ? feed.error : decision.reason,
+    };
+  }
+
+  const snapshot = decision.snapshot;
+  const rows = parseFeedText(snapshot.body.toString('utf8'));
+  if (!rows.length) {
+    return {
+      source: source.slug, ran: true, ok: false, changed: 0, outOfStock: 0, tracked,
+      reason: 'the snapshot parsed to zero rows',
+      error: 'The snapshot parsed to zero rows — nothing written.',
+    };
+  }
+
+  const report = reconcileFeed(rows, {
+    source: source.slug,
+    idColumn: source.idColumn,
+    dryRun: options.dryRun === true,
+    limit: options.limit ?? 2000,
+  });
+
+  return {
+    source: source.slug,
+    ran: true,
+    ok: report.errors.length === 0,
+    reason: decision.stale
+      ? `replayed the snapshot stored ${snapshot.ageHours}h ago`
+      : 'synced from a fresh download',
+    changed: report.priceDown + report.priceUp + report.outOfStock + report.backInStock,
+    outOfStock: report.outOfStock,
+    tracked,
+    snapshotAgeHours: snapshot.ageHours,
+    fromSnapshot: decision.stale,
+    error: report.errors[0],
+    report,
+    feed: {
+      origin: snapshot.origin,
+      summary: describeFeed(rows),
+      snapshotAgeHours: snapshot.ageHours,
+      fromSnapshot: decision.stale,
+      note: decision.note,
+    },
+  };
+}

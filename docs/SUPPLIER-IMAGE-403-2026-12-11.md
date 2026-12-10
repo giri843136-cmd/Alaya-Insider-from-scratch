@@ -75,8 +75,10 @@ works.
 
 - The 8 images deferred by the per-run 400-download ceiling are irrelevant when
   the archive supplies all 408; the archive is read before the ceiling applies.
-- Multi-source sync is still not built: the hourly pass fetches only the Ajio
-  feed.
+- Multi-source sync: **now built** (2026-12-11) — see
+  `docs/MARKETPLACE-MULTI-SOURCE-2026-12-11.md`. The hourly pass walks every
+  registered source (Ajio, Tata CLiQ), and a source with no feed address refuses
+  by name instead of being silently skipped.
 
 ## A trap worth remembering: `*.zip` is Git LFS here
 
