@@ -76,6 +76,22 @@ export default function MarketplaceSyncPage() {
   const [result, setResult] = useState<RunResult | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  /**
+   * ONE SOURCE OF TRUTH FOR "IS ANYTHING TRACKED".
+   *
+   * The banner used to key off `scheduler.willDoWork`. The scheduler object is
+   * built per request and a screenshot of the live page showed the amber banner
+   * ABSENT while the Sources table beside it read 0/0 — two numbers that cannot
+   * both be right if they come from the same request. Whatever the cause (a
+   * cached payload, a mixed deploy, a rebuilt object), a page whose own table
+   * says "Tracked: 0" must never read as if work is queued.
+   *
+   * So the table decides. `tracked` is the same column the operator can see, and
+   * `willDoWork` is only consulted when there are no source rows at all.
+   */
+  const trackedRows = data?.sources?.reduce((n, s) => n + (Number(s.tracked) || 0), 0) ?? 0;
+  const idle = data ? (data.sources?.length ? trackedRows === 0 : data.scheduler?.willDoWork === false) : false;
+
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -172,11 +188,11 @@ export default function MarketplaceSyncPage() {
         site updating", so when the answer is no the page says which step is
         missing and where to do it.
       */}
-      {data?.scheduler?.willDoWork === false && (
+      {idle && (
         <section className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           <p className="font-semibold">Nothing to sync yet — the hourly pass has no products to check.</p>
           <p className="mt-1">
-            {data.scheduler.trackedRows ?? 0} products are linked to a marketplace source. Until at least one
+            <strong>{trackedRows}</strong> products are linked to a marketplace source. Until at least one
             is, the <strong>hourly automatic pass</strong> returns immediately without contacting the
             marketplace: no price history, no stock changes, and no feed file stored. Nothing the site shows
             will ever move on its own.
@@ -253,7 +269,7 @@ export default function MarketplaceSyncPage() {
                   ? ' It is older than a day — the marketplace regenerates it every 24h, so the pull is failing. Press Run now to retry; if it keeps failing, check the download link on the vCommission feed row.'
                   : ' The marketplace regenerates it every 24 hours; the site is re-checked against it twice a day.'}
               </p>
-            ) : data.scheduler?.willDoWork === false ? (
+            ) : idle ? (
               <p>
                 <strong className="font-semibold">No feed file yet — and the hourly pass will not fetch one.</strong>{' '}
                 Run now <em>will</em> download and store it (the address is configured: campaign 10364), but it
