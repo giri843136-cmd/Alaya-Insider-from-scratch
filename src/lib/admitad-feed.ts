@@ -124,7 +124,14 @@ export type ConvertResult = {
  */
 export const FEED_ALIASES: Record<string, string[]> = {
   name: ['name', 'title', 'product_name', 'productname', 'product'],
-  url: ['url', 'deeplink', 'product_url', 'goto', 'link', 'affiliate_url'],
+  // Order matters: a feed that ships a real tracking link must never be
+  // overridden by its own raw merchant URL. (Seen on the Ajio/vCommission feed,
+  // 2026-12-10: 92 rows converted, zero of them payable, because `url` came
+  // first and `tracking_url` was not read at all.)
+  url: [
+    'tracking_url', 'affiliate_url', 'deeplink', 'goto', 'tlink',
+    'product_url', 'link', 'url',
+  ],
   brand: ['vendor', 'brand', 'manufacturer'],
   picture: ['picture', 'image', 'image_url', 'picture_url', 'image_link', 'images'],
   description: ['description', 'desc', 'product_description', 'short_description'],
@@ -574,6 +581,11 @@ const AFFILIATE_REDIRECT_HOSTS = [
   'gdefl.com', 'pboost.me', 'adtraction.com', 'linksynergy.com', 'viglink.com',
   'redirectingat.com', 'skimresources.com', 'awin1.com', 'prf.hn', 'tidd.ly',
   'shareasale.com', 'impact.com', 'pjtra.com', 'pxf.io', 's.click.aliexpress.com',
+  // vCommission (India/APAC network, runs on TUNE/HasOffers). Its click host is
+  // `track.vcommission.com`; the bare domain covers dashboard short links.
+  'vcommission.com', 'vcommission.in',
+  // TUNE's shared tracking domains, used by networks that resell the platform.
+  'hasoffers.com', 'tune.com',
 ];
 
 /** Merchant storefronts: a page here is the product itself, never a deeplink. */
