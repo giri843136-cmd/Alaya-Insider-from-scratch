@@ -81,12 +81,25 @@ export const MARKETPLACE_SOURCES: readonly MarketplaceSource[] = [
     label: 'Tata CLiQ',
     store: 'Tata CLiQ',
     network: 'vcommission',
-    // Campaign id is not yet read from a vCommission dashboard row for Tata CLiQ;
-    // the deeplinks carry the publisher account (`cid=340004`) but not the
-    // campaign number. Left null ON PURPOSE: a guessed campaign id would build a
-    // feed URL that looks configured and 404s. Until it is filled in, this source
-    // reports "no feed address configured" instead of fetching the wrong file.
-    campaignId: null,
+    /**
+     * READ FROM THE FEED ITSELF (2026-12-11), not guessed.
+     *
+     * Every row of the delivered Tata CLiQ file carries `campaign_id=10240`,
+     * `campaign_title="Tatacliq.com Ecommerce CPS - India"` and a click URL on
+     * publisher `pub_id=134252` — the same publisher account as the Ajio
+     * campaign. That is the campaign number this row was missing, and it matches
+     * the deeplinks the 83-product batch already used (`cid=340004` is the
+     * Admitad-side account for the same shop).
+     *
+     * `feedId` stays null: campaign 10240's own feed-download id is a different
+     * value from campaign 10364's and is not printed in a product file. Without
+     * it there is no published DEFAULT address to build — so this source still
+     * refuses by name until `VCOMMISSION_TATACLIQ_FEED_URL` (or a feed upload)
+     * supplies one. A guessed feed id would build a URL that looks configured and
+     * fetches the wrong campaign's file, which is the failure this guard exists
+     * to prevent.
+     */
+    campaignId: '10240',
     feedId: null,
     feedUrlEnvVar: 'VCOMMISSION_TATACLIQ_FEED_URL',
     idColumn: 'sku',

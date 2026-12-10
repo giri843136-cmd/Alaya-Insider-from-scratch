@@ -73,6 +73,19 @@ describe('the source registry is the single source of truth', () => {
     expect(slugs).toContain('tatacliq');
   });
 
+  it('records the Tata CLiQ campaign read from the delivered feed, without inventing a feed id', async () => {
+    const { findSource, sourceBlockedReason } = await import('@/lib/marketplace-sync/sources');
+    const tclq = findSource('tatacliq')!;
+    // campaign_id=10240 is printed on every row of the feed delivered 2026-12-11.
+    expect(tclq.campaignId).toBe('10240');
+    // The FEED id is a different value and is NOT in a product file — so it stays
+    // unknown, and the source must still refuse rather than build a wrong URL.
+    expect(tclq.feedId).toBeNull();
+    expect(sourceBlockedReason(tclq, {})).toContain('VCOMMISSION_TATACLIQ_FEED_URL');
+    // The error message can now name the real campaign.
+    expect(sourceBlockedReason(tclq, {})).toContain('10240');
+  });
+
   it('names the environment variable a blocked source needs', async () => {
     const { findSource, sourceBlockedReason } = await import('@/lib/marketplace-sync/sources');
     const tclq = findSource('tatacliq')!;
