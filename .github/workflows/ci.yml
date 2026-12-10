@@ -51,18 +51,33 @@ jobs:
         run: npx tsc --noEmit
       - name: Run CSV import regression tests first
         run: npm test -- --runInBand --runTestsByPath src/lib/__tests__/import-security.test.ts src/lib/__tests__/product-import-full-editor-fields.test.ts
-      # ORDER MATTERS, and the old order was wrong.
+      # SOURCE IDENTITY IN CI — read this before reordering or deleting it.
       #
-      # The build stamps `.next/build-marker.json` from the committed identity,
-      # so building BEFORE verifying means a stale or tampered manifest produces
-      # a build that then fails two suites with "stale build output" — a symptom
-      # that points at the build when the cause is the manifest above it.
+      # `.build-identity.json` is GITIGNORED: it is generated (baked) at archive
+      # time and at build time, never committed. A fresh checkout therefore has
+      # NO manifest, so the `committed-identity` guard is unsatisfiable unless a
+      # bake has run first. Deleting the bake step does not make CI stricter —
+      # it makes that guard fail every time with
       #
-      # The committed manifest is the artefact that ships, so CI verifies it
-      # first (a mismatch fails here, naming the file that drifted) and only
-      # then builds against it. Nothing is re-baked: re-baking would rewrite the
-      # very bytes under test and could never fail.
-      - name: Verify the committed source identity
+      #   source identity INVALID: no .build-identity.json (ENOENT)
+      #   filesChecked: 0
+      #
+      # which is what turned run 48522915666 red on 2026-12-10.
+      #
+      # Order: bake → verify → build. `npm run build` bakes again, which is a
+      # no-op on a clean tree, and then stamps `.next/build-marker.json` from
+      # the same checkout — so the marker, the manifest and HEAD cannot
+      # disagree. Verifying between bake and build means a bake that produced a
+      # manifest not matching its tree is named HERE, by file, instead of as a
+      # vague "stale build output" from two suites downstream.
+      #
+      # Note the honest limit: on a fresh checkout this verifies that the BAKE
+      # is correct, not that a shipped manifest was untampered. That guarantee
+      # is exercised by build-identity-baked.guard.test.ts against the archive
+      # and the restored host tree, where the manifest is the real one.
+      - name: Bake git-less source identity for integration tests
+        run: node scripts/bake-committed-identity.mjs && test -s .build-identity.json
+      - name: Verify the baked source identity matches its tree
         run: |
           node --input-type=module -e "
             import { verifyBakedIdentity } from './scripts/lib/source-identity.mjs';
@@ -71,7 +86,6 @@ jobs:
             if (!(r.filesChecked > 1000)) { console.error('only ' + r.filesChecked + ' files checked'); process.exit(1); }
             console.log('source identity ok: ' + r.filesChecked + ' files, ' + r.sha.slice(0, 7));
           "
-
       - name: Build production application
         run: npm run build
       - name: Run full regression suite
