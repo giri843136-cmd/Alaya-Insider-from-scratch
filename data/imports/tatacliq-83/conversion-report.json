@@ -1,0 +1,47 @@
+{
+  "campaign": "tatacliq",
+  "inputRows": 83,
+  "kept": 83,
+  "dropped": [],
+  "linkCorrected": [
+    {
+      "name": "Puma Women's Smashic Pearl White Sneakers",
+      "linkedProductId": "MP000000016287608",
+      "imageProductId": "MP000000016287602",
+      "corrected": true
+    },
+    {
+      "name": "Puma Women's Carina 2.0 White Sneakers",
+      "linkedProductId": "MP000000022139746",
+      "imageProductId": "MP000000022139738",
+      "corrected": true
+    },
+    {
+      "name": "Fastrack 6269WM01 X Thor Analog Watch for Women",
+      "linkedProductId": "MP000000030641783",
+      "imageProductId": "MP000000026545053",
+      "corrected": true
+    },
+    {
+      "name": "Puma Women's Shuffle KIKCSMA Whisper White Sneakers",
+      "linkedProductId": "MP000000022286091",
+      "imageProductId": "MP000000022286087",
+      "corrected": true
+    },
+    {
+      "name": "Puma Women's x Ray Airflex White Sneakers",
+      "linkedProductId": "MP000000022286022",
+      "imageProductId": "MP000000022286015",
+      "corrected": true
+    },
+    {
+      "name": "Puma Women's Tori Pixie V1 Off White Sneakers",
+      "linkedProductId": "MP000000025324238",
+      "imageProductId": "MP000000025324234",
+      "corrected": true
+    }
+  ],
+  "skuFromImage": 83,
+  "activeSwitchedOn": 83,
+  "notesPreserved": 83
+}
