@@ -166,16 +166,46 @@ export function startMarketplaceSyncSchedule(): void {
   setTimeout(run, 60_000).unref?.();
 }
 
-/** What the admin dashboard shows: is the tick running, and when did it last run. */
+/**
+ * What the admin dashboard shows: is the tick running, when did it last run —
+ * and, just as important, WILL IT DO ANYTHING.
+ *
+ * The last question is the one that was missing, and its absence produced a
+ * dashboard that told the truth and still misled. It read
+ *
+ *   "Automatic: running inside the site process, hourly."
+ *   "No feed file yet. The first pull has not run yet. Press Run now."
+ *
+ * on a catalogue where zero rows carried `sync_source`. Every pass returned at
+ * the `tracked() === 0` guard BEFORE any network call, so there was never going
+ * to be a first pull, no matter how many times Run now was pressed — the timer
+ * was healthy and permanently idle, and the page reported only the health.
+ *
+ * `willDoWork` is computed from the same `tracked()` the tick itself uses, so
+ * this cannot drift from the behaviour it describes: if it says true, the next
+ * pass will reach the network.
+ */
 export function marketplaceSyncScheduleStatus(): {
   scheduled: boolean;
   lastTickAt: string | null;
   mode: 'in-process' | 'off';
+  /** Products carrying this source in `sync_source` — the tick's own gate. */
+  trackedRows: number;
+  /** False means every pass returns immediately without a network call. */
+  willDoWork: boolean;
+  /** Why the next pass will do nothing, when it will do nothing. */
+  idleReason: string | null;
 } {
+  const trackedRows = tracked(VCOMMISSION_SOURCE);
   return {
     scheduled: timer !== null,
     lastTickAt: lastRunAt ? new Date(lastRunAt).toISOString() : null,
     mode: timer !== null ? 'in-process' : 'off',
+    trackedRows,
+    willDoWork: trackedRows > 0,
+    idleReason: trackedRows > 0
+      ? null
+      : 'no product carries sync_source — import the marketplace CSV first',
   };
 }
 
@@ -187,4 +217,4 @@ export function stopMarketplaceSyncSchedule(): void {
   lastRunAt = 0;
 }
 
-export const __testing = { HOUR_MS, tracked, reset: stopMarketplaceSyncSchedule };
+export const __testing = { HOUR_MS, tracked, reset: stopMarketplaceSyncSchedule, status: marketplaceSyncScheduleStatus };

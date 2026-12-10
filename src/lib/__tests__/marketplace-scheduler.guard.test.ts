@@ -140,3 +140,42 @@ describe('two triggers, one result', () => {
     expect(declined.length).toBeGreaterThanOrEqual(1);
   });
 });
+
+/**
+ * THE STATUS MUST NOT CLAIM WORK IT WILL NOT DO.
+ *
+ * Found by reading the owner's live dashboard (2026-12-10): it said
+ *
+ *   "Automatic: running inside the site process, hourly."
+ *   "No feed file yet. The first pull has not run yet. Press Run now."
+ *
+ * over a catalogue with zero `sync_source` rows. The timer was healthy and
+ * every pass returned at the tracked()===0 guard before touching the network,
+ * so there was never going to be a "first pull" — the page reported the health
+ * of the timer and left the reader to infer the work.
+ *
+ * `willDoWork` is derived from the SAME tracked() the tick uses, so a status
+ * that says true is a status whose next pass reaches the network.
+ */
+describe('the status tells the truth about whether work will happen', () => {
+  const status = () => __testing.status();
+
+  it('reports idle, with a reason, when nothing is tracked', () => {
+    const db = getDb();
+    db.prepare("UPDATE products SET sync_source = ''").run();
+    const s = status();
+    expect(s.trackedRows).toBe(0);
+    expect(s.willDoWork).toBe(false);
+    expect(s.idleReason).toMatch(/no product carries sync_source/);
+    // The timer may well be running; that is exactly why the flag is separate.
+    expect(typeof s.scheduled).toBe('boolean');
+  });
+
+  it('reports work as soon as one row is linked, using the tick\'s own gate', () => {
+    getDb().prepare("UPDATE products SET sync_source = 'ajio', sku = 'AJ1' WHERE id = 'p1'").run();
+    const s = status();
+    expect(s.trackedRows).toBe(__testing.tracked('ajio'));
+    expect(s.willDoWork).toBe(true);
+    expect(s.idleReason).toBeNull();
+  });
+});
