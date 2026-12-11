@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "972e4357a371850ca170ef08f55e835c03d867b7",
+  "commit": "a2c8674fa193a5c0dcd6b251853491c7152596c1",
   "branch": "arena/cc60ef82-alaya-insider-from-scratch",
-  "committedAt": "2026-12-11T12:27:54+00:00",
+  "committedAt": "2026-12-11T13:02:39+00:00",
   "dirty": false,
-  "generatedAt": "2026-12-11T12:27:54.344Z",
+  "generatedAt": "2026-12-11T13:02:39.511Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
-  "fileCount": 2187,
-  "digest": "c855039044d0aeef3216278defd267610f8bc5d75788917d94395ee4252947dc",
+  "fileCount": 2189,
+  "digest": "e108d9455cb818cecd0bc27bbb6d0e6b7bd4f7586c8a6ffc903db6fab6c9b7c3",
   "files": [
     {
       "p": ".env.example",
@@ -634,6 +634,11 @@
       "p": "docs/DB-PERSISTENCE-RUNBOOK-2026-11-27.md",
       "s": 12640,
       "h": "6ba08bb43119ad77ac800d7b87143660d06c0fddd9fc8576e328b6a6353dba95"
+    },
+    {
+      "p": "docs/DEPLOY-CLONE-FIX.md",
+      "s": 5299,
+      "h": "3c1ecc0c5f7d49a64f5d87cca542d650a66bc443d9a34a582ca103cc2671972d"
     },
     {
       "p": "docs/DEPLOY-CLONE-TIMEOUT-2026-12-11.md",
@@ -6784,6 +6789,11 @@
       "p": "scripts/split-import-chunks.py",
       "s": 2384,
       "h": "d387d1a6d4cbd6352a33cb7a2c06b2a6c26df4debfc3480fa2c2eb40e650095d"
+    },
+    {
+      "p": "scripts/squash-main-history.sh",
+      "s": 5152,
+      "h": "fefb94a23686c1813218e1f71e12101255c457e9de61cd384d31a0ede7cc26db"
     },
     {
       "p": "scripts/tatacliq-draft-to-import.mjs",
