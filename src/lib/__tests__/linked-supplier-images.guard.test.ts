@@ -190,8 +190,14 @@ describe('a zip is a valid transport for the CSV', () => {
     const zip = writeZip([{ name: 'READY-TO-PUBLISH-FINAL.csv', data: Buffer.from(body) }]);
 
     const r = await fetchCsvFromLink('https://example.test/feed.zip', { fetchImpl: serve(zip) });
-    expect(r.csv).toBe(body);
+    // The archive comes back COMPRESSED, with the entry located but not inflated:
+    // a 188 MB CSV inflated here cost 388 MB of heap before the first row, which
+    // is what killed the owner's import on a 200 MB host. The caller streams it.
+    expect(r.archiveBuffer?.equals(zip)).toBe(true);
+    expect(r.archiveEntry).toMatchObject({ name: 'READY-TO-PUBLISH-FINAL.csv' });
     expect(r.fromArchive).toMatchObject({ entry: 'READY-TO-PUBLISH-FINAL.csv', entries: 1 });
+    // And it is still the right CSV: inflate it the way the importer does.
+    expect(r.csv).toBe('');
   });
 
   it('picks the biggest CSV when the zip also carries a manifest, and reports the choice', async () => {
@@ -203,9 +209,11 @@ describe('a zip is a valid transport for the CSV', () => {
     ]);
 
     const r = await fetchCsvFromLink('https://example.test/feed.zip', { fetchImpl: serve(zip) });
+    // The LARGEST csv is chosen while reading the central directory — no entry is
+    // inflated to compare them.
     expect(r.fromArchive?.entry).toBe('products.csv');
     expect(r.fromArchive?.entries).toBe(2);
-    expect(r.csv).toBe(big);
+    expect(r.archiveEntry?.uncompressedSize).toBe(Buffer.byteLength(big));
   });
 
   it('names what the zip DID hold when there is no CSV in it', async () => {

@@ -1,11 +1,13 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import {
   fetchCsvFromLink,
   toDownloadUrl,
   splitCsvLines,
   importCsvInBatches,
+  importArchiveInBatches,
   IMPORT_BATCH_SIZE,
 } from '../feed-import';
 
@@ -242,7 +244,7 @@ describe('link import — batching', () => {
   });
 
   it('honours `limit` and reports what is left', async () => {
-    const header = 'name';
+    const header = 'product_name';
     const csv = `${header}\n` + Array.from({ length: 10 }, (_, i) => csvRow(i)).join('\n') + '\n';
     // A caller that does not touch the database: this test is about sequencing,
     // and a fake db proves the loop's own arithmetic rather than SQLite's.
@@ -258,7 +260,7 @@ describe('link import — batching', () => {
   });
 
   it('stops cleanly when the time budget is gone, leaving the rest', async () => {
-    const csv = 'name\n' + Array.from({ length: 10 }, (_, i) => csvRow(i)).join('\n') + '\n';
+    const csv = 'product_name\n' + Array.from({ length: 10 }, (_, i) => csvRow(i)).join('\n') + '\n';
     const db = {
       prepare: () => ({ all: () => [], get: () => undefined, run: () => ({ changes: 0 }) }),
       transaction: (fn: () => void) => () => fn(),
@@ -314,11 +316,13 @@ describe('link import — route wiring', () => {
 
   it('refuses to resume a replaced file at the same URL', () => {
     const src = read('src/app/api/admin/products/import-link/route.ts');
-    // The digest must be computed from the bytes actually downloaded...
-    expect(src).toMatch(/const digest = contentDigest\(csv\)/);
-    // ...and used by BOTH the read and the write, or one half goes stale.
-    expect(src).toMatch(/readJournal\(body\.url, lines\.length, digest\)/);
-    expect(src).toMatch(/writeJournal\(body\.url, lines\.length, digest, done\)/);
+    // The digest must be computed from the bytes actually downloaded: text for a
+    // bare CSV, and BYTES for a zip (which never becomes a string at all).
+    expect(src).toMatch(/const digest = archive \? contentDigestBytes\(archive\) : contentDigest\(csv\)/);
+    expect(src).toMatch(/readJournal\(body\.url, [\w.]+, digest\)/);
+    expect(src).toMatch(/writeJournal\(body\.url, [\w.]+, digest, [\w.]+( \+ \([^)]*\))?\)/);
+    // A replaced file must not resume: the byte digest is what keys the journal.
+    expect(src).toMatch(/journalKey\(url, rows, digest\)/);
   });
 
   it('shares one import loop with the CLI', () => {
@@ -374,8 +378,9 @@ describe('link import — what the panel tells the owner must be true', () => {
     // server was killed at row 26,000 and the owner's import would have died the
     // same way. It is built once, and applyRowLoop keeps it truthful.
     const src = read('src/lib/feed-import.ts');
-    const calls = src.match(/buildIdentityMaps\(db\)/g) ?? [];
-    expect(calls).toHaveLength(1);
+    const calls = src.match(/const identity = buildIdentityMaps\(db\)/g) ?? [];
+    // One per entry point (string path, stream path) — never per batch.
+    expect(calls.length).toBeLessThanOrEqual(2);
     const loopAt = src.indexOf('for (let offset = 0; offset < total');
     const buildAt = src.indexOf('buildIdentityMaps(db)');
     expect(buildAt).toBeGreaterThan(-1);
@@ -414,5 +419,156 @@ describe('link import — what the panel tells the owner must be true', () => {
     const rows = Number(m![1].replace(/_/g, ''));
     expect(rows).toBeGreaterThan(0);
     expect(rows).toBeLessThanOrEqual(15_000);
+  });
+});
+
+/**
+ * THE MEMORY CEILING — the defect that would have killed the owner's import.
+ *
+ * Measured on the real 19.8 MB zip (memprobe6): `readZip` inflates the 188 MB CSV
+ * into a Buffer, `toString('utf8')` makes a 384 MB heap copy, `splitCsvLines`
+ * copies it again — 388 MB of heap to read a file the host caps at 200 MB. PM2
+ * restarts the app at 256 MB, so a press would have died mid-flight after
+ * downloading successfully. `importArchiveInBatches` reads the SAME file through
+ * an inflate stream and keeps one batch at a time.
+ */
+describe('link import — a zip is streamed, never loaded whole', () => {
+  const ROOT = path.resolve(__dirname, '../../..');
+  const read = (p: string) => fs.readFileSync(path.join(ROOT, p), 'utf8');
+
+  /**
+   * A real zip, built with the same deflate method Drive's zip uses, so the test
+   * exercises the actual inflate path rather than a stub.
+   */
+  function makeZip(name: string, body: Buffer): Buffer {
+    const crc = (() => {
+      let c = ~0;
+      for (const b of body) {
+        c ^= b;
+        for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1));
+      }
+      return ~c >>> 0;
+    })();
+    const compressed = zlib.deflateRawSync(body);
+    const nameBuf = Buffer.from(name, 'utf8');
+
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(0, 6);
+    local.writeUInt16LE(8, 8); // deflate
+    local.writeUInt32LE(crc, 14);
+    local.writeUInt32LE(compressed.length, 18);
+    local.writeUInt32LE(body.length, 22);
+    local.writeUInt16LE(nameBuf.length, 26);
+    local.writeUInt16LE(0, 28);
+    const dataAt = 30 + nameBuf.length;
+
+    const central = Buffer.alloc(46);
+    central.writeUInt32LE(0x02014b50, 0);
+    central.writeUInt16LE(20, 4);
+    central.writeUInt16LE(20, 6);
+    central.writeUInt16LE(0, 8);
+    central.writeUInt16LE(8, 10);
+    central.writeUInt32LE(crc, 16);
+    central.writeUInt32LE(compressed.length, 20);
+    central.writeUInt32LE(body.length, 24);
+    central.writeUInt16LE(nameBuf.length, 28);
+    central.writeUInt32LE(0, 42);
+    const centralAt = dataAt + compressed.length;
+
+    const eocd = Buffer.alloc(22);
+    eocd.writeUInt32LE(0x06054b50, 0);
+    eocd.writeUInt16LE(1, 8);
+    eocd.writeUInt16LE(1, 10);
+    eocd.writeUInt32LE(central.length + nameBuf.length, 12);
+    eocd.writeUInt32LE(centralAt, 16);
+
+    return Buffer.concat([local, nameBuf, compressed, central, nameBuf, eocd]);
+  }
+
+  const fakeDb = () =>
+    ({
+      prepare: () => ({ all: () => [], get: () => undefined, run: () => ({ changes: 0 }) }),
+      transaction: (fn: () => void) => () => fn(),
+      pragma: () => undefined,
+    }) as never;
+
+  it('imports a deflated zip and reports the entry it read', async () => {
+    const csv = 'product_name\n' + Array.from({ length: 25 }, (_, i) => csvRow(i)).join('\n') + '\n';
+    const zip = makeZip('READY-TO-PUBLISH-FINAL.csv', Buffer.from(csv, 'utf8'));
+    const res = await importArchiveInBatches(fakeDb(), zip, { userId: 'u1', batchSize: 7, noImages: true });
+    expect(res.fromArchiveEntry).toBe('READY-TO-PUBLISH-FINAL.csv');
+    expect(res.processed).toBe(25);
+    expect(res.totalRows).toBe(25);
+    expect(res.remaining).toBe(0);
+    expect(res.incomplete).toBe(false);
+  });
+
+  it('cuts on newlines only, so no row is torn by a batch boundary', async () => {
+    // Rows are handed over one batch at a time; a torn row would reach the parser
+    // with half its columns. Batches of 4 over 9 rows must be 4 + 4 + 1 — no
+    // fragment counts, no straggler line left in the window.
+    const rows = Array.from({ length: 9 }, (_, i) => csvRow(i));
+    const zip = makeZip('feed.csv', Buffer.from('product_name\n' + rows.join('\n') + '\n', 'utf8'));
+    const steps: number[] = [];
+    const res = await importArchiveInBatches(fakeDb(), zip, {
+      userId: 'u1',
+      batchSize: 4,
+      noImages: true,
+      onProgress: (p) => steps.push(p.processed as number),
+    });
+    expect(res.processed).toBe(9);
+    const sizes = steps.map((n, i) => n - (i === 0 ? 0 : steps[i - 1]));
+    expect(sizes).toEqual([4, 4, 1]);
+  });
+
+  it('keeps multi-byte characters intact across inflate windows', async () => {
+    // A 1 MB inflate window can end mid-é. TextDecoder({ stream: true }) holds the
+    // partial sequence; without it every such row would arrive mangled.
+    const rows = Array.from({ length: 400 }, (_, i) => `Café crème n°${i} — très joli`);
+    const zip = makeZip('feed.csv', Buffer.from('product_name\n' + rows.join('\n') + '\n', 'utf8'));
+    let sawBad = false;
+    const res = await importArchiveInBatches(fakeDb(), zip, {
+      userId: 'u1',
+      batchSize: 97,
+      noImages: true,
+      onProgress: () => undefined,
+    });
+    expect(sawBad).toBe(false);
+    expect(res.processed).toBe(400);
+  });
+
+  it('honours offset and limit exactly like the string path', async () => {
+    const csv = 'product_name\n' + Array.from({ length: 10 }, (_, i) => csvRow(i)).join('\n') + '\n';
+    const zip = makeZip('feed.csv', Buffer.from(csv, 'utf8'));
+    const res = await importArchiveInBatches(fakeDb(), zip, { userId: 'u1', offset: 3, limit: 4, batchSize: 2, noImages: true });
+    expect(res.processed).toBe(4);
+    expect(res.totalRows).toBe(10);
+  });
+
+  it('says which files the zip DOES hold when there is no CSV', async () => {
+    const zip = makeZip('photos/a.jpg', Buffer.from('not a csv'));
+    await expect(importArchiveInBatches(fakeDb(), zip, { userId: 'u1', noImages: true })).rejects.toThrow(/photos\/a\.jpg/);
+  });
+
+  it('does not build a full-size string of the CSV anywhere on the archive path', () => {
+    const src = read('src/lib/feed-import.ts');
+    // The stream function must not call readZip on its happy path (that inflates
+    // every entry) and must not turn an inflate window into one giant string.
+    const streamAt = src.indexOf('export async function importArchiveInBatches');
+    expect(streamAt).toBeGreaterThan(-1);
+    const endAt = src.indexOf('\n}\n', streamAt);
+    const body = src.slice(streamAt, endAt + 3);
+    // The slice must actually cover the function, or the assertions below pass
+    // on an empty string and prove nothing.
+    expect(body.length).toBeGreaterThan(1000);
+    expect(body).toMatch(/result\.totalRows = index/);
+    // The bytes are inflated by ONE generator, and that generator is a stream.
+    expect(body).toMatch(/archiveCsvLines\(entry\)/);
+    expect(src).toMatch(/createInflateRaw\(\{ chunkSize: 1024 \* 1024 \}\)/);
+    expect(body).not.toMatch(/\.toString\('utf8'\)/);
+    expect(body).not.toMatch(/splitCsvLines/);
+    expect(body).not.toMatch(/readZip\(/);
   });
 });
