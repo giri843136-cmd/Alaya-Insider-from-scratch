@@ -470,6 +470,17 @@ export function initializeDatabase() {
   // owner-generated / supplier-permissioned when recorded (validated by
   // normalizeImageSource in src/lib/image-provenance.tsx).
   try { db.exec(`ALTER TABLE products ADD COLUMN image_source TEXT DEFAULT ''`); } catch {}
+  // COLLECTION RULES (owner 2026-12-11). A curated collection may be stocked by
+  // hand (`rule_json` empty) or by a rule that selects from the live catalogue.
+  // The rule is stored on the collection so the cron, the panel and a rebuild
+  // all read the same definition — there is no second copy of "quiet luxury"
+  // living in code that a hand-edit could drift from.
+  try { db.exec(`ALTER TABLE collections ADD COLUMN rule_json TEXT DEFAULT ''`); } catch {}
+  // When a rule last filled this collection, and how many it kept. Written on
+  // every run so an empty collection can be told apart from one that has never
+  // been run — those are different problems and used to look identical.
+  try { db.exec(`ALTER TABLE collections ADD COLUMN last_filled_at TEXT`); } catch {}
+  try { db.exec(`ALTER TABLE collections ADD COLUMN last_filled_count INTEGER DEFAULT 0`); } catch {}
   // UNIT P (owner ruling 2026-09-26): articles carry the SAME five basis
   // fields the product path uses — claim governance now extends to article
   // titles and excerpts (validateArticleClaims in src/lib/seo.ts refuses the

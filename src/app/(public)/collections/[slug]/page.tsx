@@ -1,3 +1,4 @@
+import { fillCollection } from '@/lib/collection-fill';
 import { notFound } from 'next/navigation';
 import { headers } from 'next/headers';
 import { canonicalMeta, ogMeta } from '@/lib/seo';
@@ -45,7 +46,7 @@ export default async function CollectionPage({ params }: { params: Promise<{ slu
   const collection = db.prepare('SELECT * FROM collections WHERE slug = ? AND is_active = 1').get(slug) as any;
   if (!collection) notFound();
 
-  const rawProducts = db.prepare(`
+  const membership = () => db.prepare(`
     SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name
     FROM collection_products cp
     JOIN products p ON cp.product_id = p.id
@@ -54,6 +55,28 @@ export default async function CollectionPage({ params }: { params: Promise<{ slu
     WHERE cp.collection_id = ? AND p.status = 'published' AND p.deleted_at IS NULL
     ORDER BY cp.sort_order
   `).all(collection.id);
+
+  let rawProducts = membership();
+
+  // SELF-HEALING, ONCE (owner 2026-12-11). The owner's collections read "0
+  // products" on the live site while the panel said nothing was wrong: they were
+  // stocked from demo rows, and no run had ever refilled them. A reference to a
+  // retired demo product keeps the collection looking empty forever, so an empty
+  // rule-driven collection fills itself on first view.
+  //
+  // Deliberately narrow: ONLY when the collection has no live members AND it
+  // carries a rule. A hand-stocked collection is the owner's and is never touched
+  // by a page render, and a rule that matches nothing leaves it alone (fillCollection
+  // refuses to write an empty selection). It runs at most once per collection
+  // because a successful fill inserts members, so the next view short-circuits here.
+  if (rawProducts.length === 0 && collection.rule_json) {
+    try {
+      const report = fillCollection(collection.slug);
+      if (report.outcome === 'filled') rawProducts = membership();
+    } catch {
+      /* a page render must never fail because stocking did: the empty state shows */
+    }
+  }
 
   // Geo-aware enrichment: India → .in, US → .com (fallback .in), others → .in.
   const hdrs = await headers();

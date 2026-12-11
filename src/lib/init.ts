@@ -1,5 +1,6 @@
 import { initializeDatabase, seedRoles, seedAdmin, seedHomepageSections, seedSettings, seedArticleCategories, seedPages, seedHeroSlides } from './schema';
 import { seedDemoData } from './seed-demo';
+import { publishJournalSeeds } from './journal-publish';
 import { seedShippedCatalogue } from './seed-catalogue';
 import { populateCategoryContent } from './populate-category-content';
 import { populateProductContent } from './populate-product-content';
@@ -43,6 +44,14 @@ export function ensureDbReady() {
     // seedDemoData, which then sees a catalogue and stands down.
     seedShippedCatalogue(getDb(), { dbFileExisted });
     seedDemoData();
+    // SMART SHOPPING GUIDES (owner, 2026-12-11). Idempotent by slug and it never
+    // overwrites an edited article, so this is safe on every boot. Runs after the
+    // article categories exist and through the real claim gate.
+    try {
+      publishJournalSeeds();
+    } catch {
+      /* a journal seed must never prevent the site from booting */
+    }
     populateCategoryContent();
     populateProductContent();
     initialized = true;

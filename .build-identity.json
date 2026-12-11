@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "edecd01ce14ded7d4e14cf3c72444b5216555982",
+  "commit": "eb0b35c3a0b028263d6a69080681dfdb591c3d3d",
   "branch": "arena/cc60ef82-alaya-insider-from-scratch",
-  "committedAt": "2026-12-11T17:27:52+00:00",
+  "committedAt": "2026-12-11T18:03:36+00:00",
   "dirty": false,
-  "generatedAt": "2026-12-11T17:27:52.667Z",
+  "generatedAt": "2026-12-11T18:03:59.447Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
-  "fileCount": 2197,
-  "digest": "0689b2a299a1716198bd165d9b0c505285832ba1519b5d6d9d615cf4b54d5217",
+  "fileCount": 2211,
+  "digest": "4e720772eeb86f29a357537a77fbffacd81be935ee81183c7114f09c08c9c5cd",
   "files": [
     {
       "p": ".env.example",
@@ -6942,8 +6942,8 @@
     },
     {
       "p": "src/app/(public)/collections/[slug]/page.tsx",
-      "s": 4082,
-      "h": "94515908baf20280fe92ae2c3cea3c5b9e93954b92a8e17b72f416c375f5492a"
+      "s": 5273,
+      "h": "f1e4e9f51604b321e1781471a06660e31e8f75fbb790e2781eaf2c9114615dc0"
     },
     {
       "p": "src/app/(public)/compare/[slug]/__tests__/compare-page.render.test.ts",
@@ -7147,8 +7147,8 @@
     },
     {
       "p": "src/app/admin/collections/page.tsx",
-      "s": 19132,
-      "h": "8068e9dd9dd06aca983fb91d251c2d22a1451889331954da3a7d5018bda0d802"
+      "s": 19237,
+      "h": "9efdf6f4c17d17ea028b3b505728464baad197328ce27735119b06dd4718893a"
     },
     {
       "p": "src/app/admin/comparisons/page.tsx",
@@ -7227,8 +7227,8 @@
     },
     {
       "p": "src/app/admin/products/page.tsx",
-      "s": 31943,
-      "h": "ece90e1018fb9fd4320753068776d1491b7dfee2a57967df77de743d627fe3a5"
+      "s": 32080,
+      "h": "54879b73d6cff8e531a92b75ff10e73d827dc2c3d8bb22c77029724dd69e77fb"
     },
     {
       "p": "src/app/admin/revenue/page.tsx",
@@ -7329,6 +7329,11 @@
       "p": "src/app/api/admin/collections/[id]/route.ts",
       "s": 690,
       "h": "fad266a166a12269a455dd18f3015c76787e5d74c3742d464bbc81d4c15bf71e"
+    },
+    {
+      "p": "src/app/api/admin/collections/fill/route.ts",
+      "s": 4626,
+      "h": "042f3837a50a3a8315e1d95c378c8e8d2709999e4c37bea21ff823eb807cfdb4"
     },
     {
       "p": "src/app/api/admin/collections/route.ts",
@@ -7459,6 +7464,11 @@
       "p": "src/app/api/admin/products/curation/route.ts",
       "s": 1711,
       "h": "da06520681e639bd3a05139f64239e1b48bd8ba99cebfde7153e82ec42486d41"
+    },
+    {
+      "p": "src/app/api/admin/products/demo-retire/route.ts",
+      "s": 4746,
+      "h": "ded282058b2d70e031a0406053c597f4bbec7f329c8304784593bc54b4d5cb1d"
     },
     {
       "p": "src/app/api/admin/products/gallery-intake/route.ts",
@@ -7632,8 +7642,8 @@
     },
     {
       "p": "src/app/api/collections/[id]/route.ts",
-      "s": 3253,
-      "h": "f915190e8a01221da96d70f4d8d47ee4b56a2cb6f7fa04b52a5754fcb3141f81"
+      "s": 3756,
+      "h": "dcab888d8f5e0d0a1484b52d2c84bdc789054dd395c29297e63c55bba2b502eb"
     },
     {
       "p": "src/app/api/collections/route.ts",
@@ -7936,9 +7946,19 @@
       "h": "dd0a672a20622edadd74e7efb894771f9746cce745be44e3cd6c4d221720bc9a"
     },
     {
+      "p": "src/components/admin/CollectionFillPanel.tsx",
+      "s": 7712,
+      "h": "b422aefedec6acf955879c11d1f9d5f0757a6a850a9a5a9ad27f343ec14b8d8a"
+    },
+    {
       "p": "src/components/admin/CurationButton.tsx",
       "s": 4032,
       "h": "b3c8e54342dd3b3ab3f2009fb39c6b8ac587e9010ca9fabaa1fd975d40a568b4"
+    },
+    {
+      "p": "src/components/admin/DemoRetirePanel.tsx",
+      "s": 8237,
+      "h": "19fd7f19669452412a8d13b73d96577ca38dcdb87f79b8284f6f3e59e22c6c51"
     },
     {
       "p": "src/components/admin/GalleryIntakeButton.tsx",
@@ -8616,6 +8636,16 @@
       "h": "063aaeac2180869d785f7b8da7803971c25e70780fe13055004e7055b367e622"
     },
     {
+      "p": "src/lib/__tests__/collection-fill.test.ts",
+      "s": 7113,
+      "h": "da01d25e845dec91e606fe099843d30f8d5c8b284baef2e44c16bd24d256aec8"
+    },
+    {
+      "p": "src/lib/__tests__/collection-rules.test.ts",
+      "s": 9486,
+      "h": "31ed6d542c4bca6c1149085461ab84e542f6acd6fc89fc47c34fd04fe734f2b4"
+    },
+    {
       "p": "src/lib/__tests__/committed-identity.guard.test.ts",
       "s": 2269,
       "h": "6f3b9c1a15464f2a64e6bffc45fd37b1219f0b5e85bd1dfdccc060d1fe19b4f2"
@@ -8704,6 +8734,11 @@
       "p": "src/lib/__tests__/deleted-products-stay-deleted.guard.test.ts",
       "s": 5637,
       "h": "4383045f6c7061ca58e9f0c526e78eb16d028a1858186c24ccb0c18dc18bbc06"
+    },
+    {
+      "p": "src/lib/__tests__/demo-products.test.ts",
+      "s": 4921,
+      "h": "86bac541cec71e388399c845a612dd46bd177ed33bca78e0ee63e2ab43a9adc6"
     },
     {
       "p": "src/lib/__tests__/department-coverage.test.ts",
@@ -8974,6 +9009,16 @@
       "p": "src/lib/__tests__/internal-links.guard.test.ts",
       "s": 6680,
       "h": "a659a17aaf4c91cdb6add4880755aef0f1f4481141338f294cbd02038435f579"
+    },
+    {
+      "p": "src/lib/__tests__/journal-publish.test.ts",
+      "s": 4029,
+      "h": "7764ac8e8e788dd4f18800474099a8c15873cccadb881e486587ef02c462c21c"
+    },
+    {
+      "p": "src/lib/__tests__/journal-seed.test.ts",
+      "s": 3875,
+      "h": "d0db94ed1d2584fa0022a609f2cd13e2cc141202abac1a63a1cbd1d6539836c2"
     },
     {
       "p": "src/lib/__tests__/linked-supplier-images.guard.test.ts",
@@ -10141,6 +10186,16 @@
       "h": "030cae55d28f3ff381ea112e3eaf6e470241498eb850f2cb2119ac072283e6da"
     },
     {
+      "p": "src/lib/collection-fill.ts",
+      "s": 6942,
+      "h": "12257852fd4c68fd85937c1cc3efcd524be1ee6b24be3046d90ab04ab68f388d"
+    },
+    {
+      "p": "src/lib/collection-rules.ts",
+      "s": 10241,
+      "h": "f8fc1369dd0ebf69b31ece43ede31419856fc4ba2121ef010f25f438f39bd18d"
+    },
+    {
       "p": "src/lib/compare-basket.ts",
       "s": 4071,
       "h": "034cb2cdb22950d322838fb796b36e96410599bdb26b15f43d7bc192f950701b"
@@ -10199,6 +10254,11 @@
       "p": "src/lib/db.ts",
       "s": 2732,
       "h": "a89ac7308330845215edadd24253ee640d8a63c44f0dfe7d52aefa15a390ad6d"
+    },
+    {
+      "p": "src/lib/demo-products.ts",
+      "s": 6005,
+      "h": "50978bbbb02d8502f9083d94c1cedcdc0ca3f19a7aff8c7caac410436fff4b51"
     },
     {
       "p": "src/lib/deploy-status.ts",
@@ -10367,13 +10427,23 @@
     },
     {
       "p": "src/lib/init.ts",
-      "s": 4038,
-      "h": "17e74cb07676d6f02452f13adc42d06c40a6a4cd3d19fbf4347640f07ce52997"
+      "s": 4452,
+      "h": "b77d5c4c38493d38ca4033799eb85f03b2c160309c66f91ba28f55da43344abb"
     },
     {
       "p": "src/lib/ist-time.ts",
       "s": 4123,
       "h": "1ed6ab2589da3100590747eb8d122dacf66151aeb29075967c43ba8344ed24f5"
+    },
+    {
+      "p": "src/lib/journal-publish.ts",
+      "s": 3407,
+      "h": "258c68a4669d50bf25d61aa62cd52d6a77277d26b0a2cca89921dbe87221fd94"
+    },
+    {
+      "p": "src/lib/journal-seed.ts",
+      "s": 9282,
+      "h": "f69eca5d1a7a52fede80639b2614c6b47a148923eec17c4feb6c29a16f01cafb"
     },
     {
       "p": "src/lib/json-lists.ts",
@@ -10702,8 +10772,8 @@
     },
     {
       "p": "src/lib/schema.ts",
-      "s": 64449,
-      "h": "bd5defcf35812c65b025d54548649be3b63a80f3f51233701f3a588394ad3099"
+      "s": 65339,
+      "h": "550ada7c8e9d6c96a84c446721437a03ef08cf235b7b08cbb48d30a5103763d2"
     },
     {
       "p": "src/lib/search-aliases.ts",
