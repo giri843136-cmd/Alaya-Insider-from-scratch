@@ -85,7 +85,9 @@ const GEMINI_ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models
  * unrelated co-score collapsing to exactly 0.000 at 256, with no further gain
  * above it. 256 is the knee: the smallest width that stops collisions paying.
  */
-const LOCAL_DIM = 256;
+export const LOCAL_DIM = 256;
+/** Model name used whenever a vector came out of {@link localTextVector}. */
+export const LOCAL_TEXT_MODEL = `local-hash-${LOCAL_DIM}`;
 /** The local image descriptor's model name. Never the text model's. */
 const LOCAL_IMAGE_MODEL = 'local-colour-grid-99';
 
@@ -307,7 +309,7 @@ export function providerConfig(): ProviderConfig {
   if (key) {
     return { name: 'gemini', model: GEMINI_TEXT_MODEL, source, configured: true };
   }
-  return { name: 'local', model: `local-hash-${LOCAL_DIM}`, source: 'none', configured: false };
+  return { name: 'local', model: LOCAL_TEXT_MODEL, source: 'none', configured: false };
 }
 
 /**
@@ -369,7 +371,7 @@ export async function embedText(text: string, opts: { apiKey?: string } = {}): P
     } catch (e) {
       return {
         ok: true, vector: localTextVector(text), dim: LOCAL_DIM, provider: 'local',
-        model: `local-hash-${LOCAL_DIM}`, remote: false,
+        model: LOCAL_TEXT_MODEL, remote: false,
         note: 'Gemini unavailable — matched on words, not meaning',
         latencyMs: Date.now() - started, error: String((e as Error).message || e),
       };
@@ -377,7 +379,7 @@ export async function embedText(text: string, opts: { apiKey?: string } = {}): P
   }
   return {
     ok: true, vector: localTextVector(text), dim: LOCAL_DIM, provider: 'local',
-    model: `local-hash-${LOCAL_DIM}`, remote: false,
+    model: LOCAL_TEXT_MODEL, remote: false,
     note: 'No AI key configured — matched on words, not meaning',
     latencyMs: Date.now() - started,
   };

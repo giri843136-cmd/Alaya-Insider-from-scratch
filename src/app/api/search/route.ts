@@ -60,6 +60,16 @@ async function handleSearch(req: NextRequest) {
     return NextResponse.json({ products: [], articles: [], categories: [], fuzzy: false, suggestion: null });
   }
 
+  /**
+   * `?limit=` was accepted by every caller and ignored by this route: the exact
+   * pass hardcoded `LIMIT 8` and the fuzzy merge hardcoded `slice(0, 8)`, so a
+   * request for 3 products returned 6. One clamped value now feeds all three
+   * places. The ceiling matches the other public discovery endpoints (24) so a
+   * single request cannot ask the price enricher for the whole catalogue.
+   */
+  const limitParam = Number.parseInt(url.searchParams.get('limit') || '', 10);
+  const limit = Number.isFinite(limitParam) && limitParam > 0 ? Math.min(limitParam, 24) : 8;
+
   const db = getDb();
   const s = `%${q}%`;
 
@@ -94,7 +104,7 @@ async function handleSearch(req: NextRequest) {
     LEFT JOIN brands b ON p.brand_id = b.id
     WHERE (p.name LIKE ? OR b.name LIKE ? OR p.tags LIKE ? OR p.short_description LIKE ?)
       AND p.status = 'published' AND p.deleted_at IS NULL${deptFilter}
-    LIMIT 8
+    LIMIT ${limit}
   `).all(...productParams);
 
   // The UI's sentence ("No exact match — showing close matches") is about the
@@ -149,13 +159,13 @@ async function handleSearch(req: NextRequest) {
     // alongside three right ones still deserves the four-word product
     // ("away carry on cabin" → Away Carry-On), and relaxed hits score at half
     // weight so they can never outrank a strict match.
-    let hits = rankByFuzzy(q, candidates as any[], searchable, 8);
-    if (!hits.length) hits = rankByFuzzy(q, candidates as any[], searchable, 8, { relax: true });
+    let hits = rankByFuzzy(q, candidates as any[], searchable, limit);
+    if (!hits.length) hits = rankByFuzzy(q, candidates as any[], searchable, limit, { relax: true });
     if (hits.length) {
       const seen = new Set((rawProducts as any[]).map((r) => r.id));
       const merged = [...(rawProducts as any[])];
       for (const hit of hits) if (!seen.has((hit.item as any).id)) merged.push(hit.item);
-      rawProducts = merged.slice(0, 8);
+      rawProducts = merged.slice(0, limit);
       productsFuzzy = true;
       const vocab = (candidates as any[]).flatMap((row) => [
         ...foldWords(row.name),

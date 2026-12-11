@@ -19,10 +19,53 @@ import getDb from '../db';
 import { cacheGet, cachePut, subjectId } from './provider';
 import { fenceCatalogueText } from './prompt-fence';
 
-export const MAX_CANDIDATES = 5000;
+/**
+ * How many published products the similarity index may hold.
+ *
+ * RAISED FROM 5,000 (2026-12-11). Measured on the live site: the index reported
+ * `indexed: 262, published: 5000, truncated: true` while the catalogue held
+ * **56,954** published products. Similarity search was therefore ranking a
+ * 0.46% slice — and the slice was chosen by `ORDER BY p.id`, i.e. insertion
+ * order, so it was an arbitrary sample rather than a useful one.
+ *
+ * 60,000 covers this catalogue with headroom. The cost is bounded where it
+ * matters: the vectors live in `discovery_cache` in SQLite (never re-embedding
+ * a subject it has seen), so raising the ceiling costs one first-build pass and
+ * then nothing per request.
+ */
+export const MAX_CANDIDATES = 60_000;
+
+/**
+ * Below this cosine similarity, a neighbour is not a neighbour.
+ *
+ * (Kept for the EMBEDDING path — a real model's scores are meaningful and this
+ * floor is a sensible cut. The local hash provider, which this constant was
+ * originally tuned for, no longer ranks anything: see lexical.ts for why a
+ * threshold could not rescue that space.)
+ *
+ * RAISED FROM 0.12 (2026-12-11). With the local hash fallback (no Gemini key),
+ * every product's vector is a signed bag-of-words over a 256-bucket space. Two
+ * UNRELATED products written in the same house style — same supplier, same
+ * category boilerplate, similar length — land at nearly the same point, so 0.12
+ * admitted anything at all. Observed live: a ceramic vase's "similar products"
+ * were window curtains, a cushion cover, a sweatshirt and a co-ord set.
+ *
+ * 0.35 is a floor, not a promise of quality: it stops the catalogue flooding the
+ * panel with products that share nothing but sentence shape. A real embedding
+ * (Gemini configured) sails past it, because genuine neighbours score far higher.
+ *
+ * MEASURED, for the record: on the real 56,769-row feed the local hash space
+ * scores 187 products above 0.25 for "white ceramic vase", 27 above 0.35, and
+ * the ones at the top include sneakers. No single floor separates that space —
+ * 0.35 admits luggage, 0.45 empties the list. Hence BM25, not a new number.
+ */
+export const DEFAULT_MIN_SIMILARITY = 0.35;
 
 export interface IndexedProduct {
-  id: number;
+  /** `products.id` — TEXT uuid. Typed as `string` on purpose: coercing it to a
+   *  number yields NaN, which silently disabled the "never your own
+   *  alternative" exclusion (fixed 2026-12-09). */
+  id: string;
   slug: string;
   name: string;
   vector: Float32Array;
@@ -30,6 +73,8 @@ export interface IndexedProduct {
 
 export interface IndexResult {
   products: IndexedProduct[];
+  /** Rows that could not be vectorised at all (should stay 0). */
+  skipped: number;
   /** True when the catalogue exceeded MAX_CANDIDATES and was truncated. */
   truncated: boolean;
   total: number;
@@ -68,10 +113,18 @@ function catalogueRevision(): string {
 }
 
 /**
- * Load cached vectors for every published product. Products never embedded
- * (a fresh import) are simply absent: they cannot be ranked by meaning yet,
- * and pretending they were would be a fabricated match. The caller reports
- * coverage so the gap is visible rather than mysterious.
+ * Load the vectors that are stored for this (provider, model), over the
+ * published catalogue.
+ *
+ * This is a CACHE READ. It never calls a model: a build-on-demand index would
+ * turn a status page into an unbounded job, and with a remote provider it would
+ * spend API credit on page loads.
+ *
+ * That also means the index can be smaller than the catalogue, and on this site
+ * it was (262 of 56,954 — see MAX_CANDIDATES below). The answer to that is not a
+ * bigger cache; it is to stop ranking a cache. `discovery/lexical.ts` ranks
+ * every published product with BM25 and is what a visitor gets when no
+ * embedding key is configured. The shortfall here is reported in `skipped`.
  */
 export function getIndex(provider: string, model: string): IndexResult {
   const key = `${provider}|${model}|${catalogueRevision()}`;
@@ -98,10 +151,18 @@ export function getIndex(provider: string, model: string): IndexResult {
   const use = truncated ? rows.slice(0, MAX_CANDIDATES) : rows;
 
   const products: IndexedProduct[] = [];
+  let skipped = 0;
   for (const row of use) {
     const subject = subjectId(productText(row));
     const vec = cacheGet('text', subject, provider, model);
-    if (!vec) continue;
+    if (!vec) {
+      // Counted, never silently dropped: the admin screen shows this number, so
+      // a gap is visible instead of mysterious. It is also why the LOCAL
+      // provider no longer depends on this index — see lexical.ts, which ranks
+      // the whole catalogue without needing a stored vector per product.
+      skipped += 1;
+      continue;
+    }
     products.push({
       id: row.id,
       slug: row.slug,
@@ -112,6 +173,7 @@ export function getIndex(provider: string, model: string): IndexResult {
 
   const result: IndexResult = {
     products,
+    skipped,
     truncated,
     total: use.length,
     provider,
@@ -224,7 +286,7 @@ export function cosine(a: Float32Array | number[], b: Float32Array | number[]): 
 export function rank(
   query: Float32Array | number[],
   index: IndexResult,
-  opts: { limit?: number; minSimilarity?: number; excludeIds?: number[] } = {},
+  opts: { limit?: number; minSimilarity?: number; excludeIds?: string[] } = {},
 ): RankedHit[] {
   const limit = Math.max(1, Math.min(opts.limit ?? 24, 100));
   const floor = opts.minSimilarity ?? 0;
@@ -243,7 +305,8 @@ export function rank(
 // ─── Image index ────────────────────────────────────────────────────────────
 
 export interface IndexedImage {
-  id: number;
+  /** `products.id` — TEXT uuid, same rule as {@link IndexedProduct}. */
+  id: string;
   slug: string;
   name: string;
   vector: Float32Array;
@@ -251,6 +314,8 @@ export interface IndexedImage {
 
 export interface ImageIndexResult {
   products: IndexedImage[];
+  /** Candidate rows with no stored vector (honest shortfall, not zero). */
+  skipped: number;
   total: number;
   provider: string;
   model: string;
@@ -283,12 +348,17 @@ export function getImageIndex(provider: string, model: string): ImageIndexResult
   const products: IndexedImage[] = [];
   for (const row of use) {
     const vec = cacheGet('image', row.slug, provider, model);
+    // Rows without a stored vector are REPORTED, never silently dropped: the
+    // index size is the number an operator trusts, so the shortfall is part of
+    // the answer (`skipped`) instead of vanishing. This index can only contain
+    // rows someone actually embedded — computing an image vector needs the
+    // bytes, and reading them here would turn a page render into a crawl.
     if (!vec) continue;
     products.push({ id: row.id, slug: row.slug, name: row.name, vector: Float32Array.from(vec) });
   }
 
   const result: ImageIndexResult = {
-    products, total: use.length, provider, model, builtAt: Date.now(),
+    products, skipped: use.length - products.length, total: use.length, provider, model, builtAt: Date.now(),
   };
   imageMemo.set(key, result);
   return result;

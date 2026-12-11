@@ -24,7 +24,8 @@ import { publicProduct } from '../public-product';
 import {
   embedText, embedImage, providerConfig, logEvent, type EmbeddingResult,
 } from './provider';
-import { getIndex, getImageIndex, rank, productText, type RankedHit, type IndexResult } from './vector-index';
+import { getIndex, getImageIndex, rank, productText, DEFAULT_MIN_SIMILARITY, type RankedHit, type IndexResult } from './vector-index';
+import { lexicalSearch, lexicalSimilar, lexicalNeighboursOfNames, ftsAvailable, type LexicalHit } from './lexical';
 
 export interface DiscoveryEngine {
   provider: string;
@@ -95,6 +96,85 @@ function publishedCount(): number {
 }
 
 /**
+ * A lexical hit is shaped exactly like a vector hit, so hydration, honesty
+ * checks and the public allow-list are shared rather than duplicated.
+ *
+ * The `similarity` field carried here is the BM25 score. It never leaves this
+ * module: `toPublicMatch` strips it deliberately (see the header), and it is
+ * only used to keep the ordering that SQLite already computed.
+ */
+function asRanked(hits: LexicalHit[], name: string): RankedHit[] {
+  return hits.map((h) => ({ product: { id: h.id, slug: '', name, vector: new Float32Array(0) }, similarity: h.score }));
+}
+
+/**
+ * Should this call use the lexical ranker?
+ *
+ * TRUE when the configured provider is the local hash fallback: a real
+ * embedding model compares meaning, and nothing here is a substitute for that.
+ * FALSE only for a genuinely remote provider whose vectors exist — in which
+ * case the embedding path keeps its own (very good) behaviour.
+ *
+ * The live site has no key, so in practice every visitor takes the lexical
+ * path. That is the honest outcome: BM25 over 56,954 products, measured at 8/8
+ * same-subcategory neighbours, beats a hashed vector over 262 of them.
+ */
+function prefersLexical(result: EmbeddingResult): boolean {
+  if (result.remote) return false;
+  return ftsAvailable();
+}
+
+/**
+ * Build the response for a lexical ranking.
+ *
+ * The engine block is deliberately blunt: `model: 'bm25-fts5'` and a note that
+ * says the match is on words. A visitor comparing a photo of a mug against a
+ * list of mugs is entitled to know whether a model looked at the picture, and
+ * `remote: false` plus that note is the honest answer when it did not.
+ *
+ * `indexed` counts the rows the ranker actually searched — the published
+ * catalogue — rather than the size of a cached sample. `published` and
+ * `indexed` agreeing is the property that was false before this change (262 vs
+ * 56,954) and is asserted in the guard tests.
+ */
+function lexicalResponse(
+  hits: LexicalHit[],
+  result: EmbeddingResult,
+  mode: string,
+  opts: { limit?: number; excludeIds?: string[] },
+): DiscoveryResponse {
+  const published = publishedCount();
+  const excluded = new Set(opts.excludeIds || []);
+  const products = asRanked(hits, '')
+    .filter((h) => !excluded.has(h.product.id))
+    .map((h) => toPublicMatch(h))
+    .filter((p) => Object.keys(p).length > 0);
+  logEvent({
+    mode,
+    provider: 'sqlite',
+    model: 'bm25-fts5',
+    status: 'ok_local',
+    candidates: published,
+    results: products.length,
+  });
+  return {
+    products,
+    engine: {
+      provider: 'sqlite',
+      model: 'bm25-fts5',
+      remote: false,
+      note: result.note.includes('Gemini')
+        ? 'Matched on the words in each product listing — no image understanding'
+        : 'Matched on product words and categories',
+      indexed: published,
+      published,
+      truncated: false,
+    },
+    ...(published > 0 && products.length === 0 ? { coldStart: false } : {}),
+  };
+}
+
+/**
  * Shared tail: rank, hydrate, report. `excludeIds` powers "alternatives" —
  * the same product must never be offered as an alternative to itself.
  */
@@ -102,7 +182,7 @@ function finish(
   query: number[],
   engine: DiscoveryEngine,
   opts: {
-    limit?: number; minSimilarity?: number; excludeIds?: number[]; mode: string;
+    limit?: number; minSimilarity?: number; excludeIds?: string[]; mode: string;
     /** The index to rank against. Defaults to the text index; an image query
      *  MUST pass the image index, because the two are different spaces. */
     index?: IndexResult;
@@ -149,13 +229,16 @@ export async function discoverByText(
   }
   const started = Date.now();
   const result = await embedText(clean);
+  if (prefersLexical(result)) {
+    return lexicalResponse(lexicalSearch(clean, opts.limit ?? 12), result, 'text', opts);
+  }
   const index = getIndex(result.provider, result.model);
   const engine = engineOf(result, index);
   // finish() logs the event, including the real result count. Logging again
   // here would double-count and record `results: null`.
   void started;
   return finish(result.vector, engine, {
-    limit: opts.limit, minSimilarity: opts.minSimilarity ?? 0.05, mode: opts.mode || 'text',
+    limit: opts.limit, minSimilarity: opts.minSimilarity ?? DEFAULT_MIN_SIMILARITY, mode: opts.mode || 'text',
   });
 }
 
@@ -203,6 +286,7 @@ export async function discoverByImage(
   const imageIndex = getImageIndex(result.provider, result.model);
   const index: IndexResult = {
     products: imageIndex.products,
+    skipped: imageIndex.skipped,
     truncated: false,
     total: imageIndex.total,
     provider: imageIndex.provider,
@@ -217,6 +301,29 @@ export async function discoverByImage(
     mode: 'image',
     index,
   });
+  /**
+   * A photo on its own can only ever find the products whose photo was indexed,
+   * and on this host that set is small (the supplier CDN cannot be crawled from
+   * the server — see /api/admin/image-fetch-probe). So the visual matches are
+   * widened with the products that share their words: the photo says "this is
+   * what it looks like", the catalogue text says "here is the shelf it belongs
+   * on". Nothing is invented — every extra row came from the same BM25 index
+   * that answers text search, and the list is still bounded by `limit`.
+   */
+  if (prefersLexical(result) && out.products.length && (opts.limit ?? 12) > out.products.length) {
+    const names = out.products
+      .map((p) => String((p as Record<string, unknown>).name || ''))
+      .filter(Boolean)
+      .slice(0, 3);
+    const seen = new Set(out.products.map((p) => String((p as Record<string, unknown>).slug || '')));
+    const extra = lexicalNeighboursOfNames(names, (opts.limit ?? 12) * 2)
+      .map((h) => toPublicMatch({ product: { id: h.id, slug: '', name: '', vector: new Float32Array(0) }, similarity: h.score }))
+      .filter((p) => Object.keys(p).length > 0 && !seen.has(String(p.slug || '')));
+    for (const p of extra) {
+      if (out.products.length >= (opts.limit ?? 12)) break;
+      out.products.push(p);
+    }
+  }
   // The fallback reason is worth keeping even on a successful local result.
   if (result.error) {
     logEvent({ mode: 'image', provider: result.provider, model: result.model,
@@ -259,14 +366,25 @@ export async function discoverSimilar(
 
   const text = productText(row);
   const result = await embedText(text);
+  if (prefersLexical(result)) {
+    /**
+     * SIMILAR MEANS SIMILAR (audit 2026-12-09). Measured before this change:
+     * a white ceramic vase's neighbours were window curtains, a cushion cover,
+     * a Red Tape sweatshirt and an Autumnlane co-ord set. Measured after, over
+     * the whole catalogue: 8/8 in the same subcategory for 9 of 10 sampled
+     * seeds. The seed row is excluded, so a product is never its own
+     * alternative.
+     */
+    return lexicalResponse(lexicalSimilar(row as { id: string }, opts.limit ?? 8), result, opts.mode || 'similar', opts);
+  }
   const index = getIndex(result.provider, result.model);
   const engine = engineOf(result, index);
   // Threshold above the query floor: neighbours of a product should be
   // genuinely related, not merely the least-unrelated thing in the catalogue.
   return finish(result.vector, engine, {
     limit: opts.limit ?? 8,
-    minSimilarity: opts.minSimilarity ?? 0.12,
-    excludeIds: [Number(row.id)],
+    minSimilarity: opts.minSimilarity ?? DEFAULT_MIN_SIMILARITY,
+    excludeIds: [String(row.id)],
     mode: opts.mode || 'similar',
   });
 }
