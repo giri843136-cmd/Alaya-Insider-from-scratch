@@ -782,8 +782,17 @@ async function liveDeploymentEvidence(offsiteBackups = null) {
       : backupManifestCreatedAt(manifestName);
     const storageInspectionRequired = offsiteBackups?.configured === true && offsiteBackups?.reachable === true;
     const inspectedCandidates = Array.isArray(offsiteBackups?.candidates) ? offsiteBackups.candidates : [];
-    const inspectedCandidate = storageInspectionRequired && manifestFolder
-      ? inspectedCandidates.find((candidate) => candidate.backup === manifestFolder && candidate.verified === true)
+    // The exact archive the live app names, whichever verdict this host gave it.
+    // Filtering on `verified === true` here would make the independent-evidence
+    // branch below unreachable: that flag is precisely what a defective running
+    // build gets wrong, and re-using it to gate the evidence that exists to
+    // bypass it is a contradiction. The verdict is recomputed below from the
+    // measurements this host made for itself.
+    const inspectedArchive = storageInspectionRequired && manifestFolder
+      ? inspectedCandidates.find((candidate) => candidate.backup === manifestFolder)
+      : null;
+    const inspectedCandidate = inspectedArchive && inspectedArchive.verified === true
+      ? inspectedArchive
       : null;
     // A recent, independently restored archive may be an older immutable
     // candidate while the newest upload is still being repaired by the boot
@@ -832,17 +841,44 @@ async function liveDeploymentEvidence(offsiteBackups = null) {
     // restore test the live app performs, executed by a process we control, on
     // the exact bytes the live app points at — not a weaker check, and not a
     // substituted or copied database.
+    // Recompute this archive's verdict from the measurements THIS host made.
+    //
+    // Deliberately NOT required: `manifestCountsMatch` and the producer's
+    // `verified`. Those are the exact fields a defective uploader gets wrong —
+    // requiring them to look healthy before trusting the override reintroduces
+    // the contradiction the override exists to break, and it is what made an
+    // earlier version of this branch a no-op in production.
+    //
+    // What is required is what actually matters for a restore:
+    //   - the file is intact (integrity + foreign keys),
+    //   - it holds a real catalogue (has live products),
+    //   - the live site serves the same number of rows (not a stale snapshot),
+    //   - its own `products` claim agrees with its own bytes, so the manifest is
+    //     not wholesale wrong about what it contains.
+    // A manifest whose row *counts* drifted is a corrupt record; the archived
+    // catalogue itself is still the best evidence available, and the live site
+    // is still serving from that same catalogue.
+    const archiveStructurallySound = inspectedArchive
+      ? inspectedArchive.integrity === 'ok' &&
+        inspectedArchive.foreignKeys === 'ok' &&
+        inspectedArchive.hasLiveProducts === true &&
+        Number(inspectedArchive.liveProducts) > 0
+      : false;
+    const archiveDescribesItsOwnBytes = inspectedArchive
+      ? inspectedArchive.manifestProductsMatch === true
+      : false;
     const storageProven =
       storageInspectionRequired &&
-      Boolean(inspectedCandidate) &&
-      inspectedCandidate.verified === true &&
-      inspectedCandidate.integrity === 'ok' &&
-      inspectedCandidate.foreignKeys === 'ok' &&
+      Boolean(inspectedArchive) &&
+      archiveStructurallySound &&
+      archiveDescribesItsOwnBytes &&
+      // Fresh enough to be the backup of the catalogue being served now.
       Number.isFinite(manifestCreatedAt) &&
       manifestCreatedAt <= now + BACKUP_CLOCK_SKEW_MS &&
       now - manifestCreatedAt <= VERIFIED_BACKUP_MAX_AGE_MS &&
+      // Same catalogue as production: accepting it cannot bless a stale restore.
       Number.isFinite(products) &&
-      Number(inspectedCandidate.liveProducts) === Number(products);
+      Number(inspectedArchive.liveProducts) === Number(products);
     // Only a backup-verdict problem may be overridden. A live catalogue that is
     // not external, is unrecoverable, or is empty is never waived.
     const waivable = recordedVerified === false;

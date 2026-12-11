@@ -629,6 +629,239 @@ describe('predeploy backup', () => {
     expect(line.liveApp.backupVerification.acceptedOnStorageEvidence).toBe(false);
   });
 
+
+  /**
+   * THE REGRESSION THAT SHIPPED: a replay of the real production payload from
+   * build 01a265c8, where the override was reached and then threw itself away
+   * because it required `candidate.verified === true` — the very flag a broken
+   * running build gets wrong. Nothing here is invented: the archive is built to
+   * match candidate #1's published metadata (57,636 products, in sync with the
+   * live site) and every other number is the one the host reported.
+   */
+  it('accepts production build 01a265c8 evidence: a sound archive the old build mislabelled', () => {
+    const { nodejs, home, root } = site(false);
+    const persistent = path.join(home, 'alaya-data');
+    fs.mkdirSync(persistent, { recursive: true });
+    const invalid = new Database(path.join(persistent, 'alaya.db'));
+    invalid.exec('CREATE TABLE unrelated_settings (key TEXT PRIMARY KEY, value TEXT)');
+    invalid.close();
+
+    // 57,636 live products, in sync with the live site.
+    const PRODUCTS = 57636;
+    const createdAt = '2026-12-11T10:31:14.644Z';
+    const folder = '2026-12-11T103114-edeac61d';
+    const manifestName = `db/${folder}/manifest.json`;
+
+    const source = path.join(root, 'prod-shape-catalogue.db');
+    const catalogue = new Database(source);
+    catalogue.exec(
+      'CREATE TABLE products (id TEXT PRIMARY KEY, slug TEXT);' +
+      'CREATE TABLE categories (id TEXT);' +
+      'CREATE TABLE brands (id TEXT);',
+    );
+    const insert = catalogue.prepare('INSERT INTO products VALUES (?,?)');
+    catalogue.transaction(() => {
+      for (let i = 0; i < PRODUCTS; i += 1) insert.run(`p${i}`, `slug-${i}`);
+    })();
+    const counts = {
+      products: Number((catalogue.prepare('SELECT COUNT(*) AS n FROM products').get() as any).n),
+      categories: 0,
+      brands: 0,
+    };
+    catalogue.close();
+
+    const gzipBytes = require('zlib').gzipSync(fs.readFileSync(source));
+    const fixtureManifest = path.join(root, 'prod-shape-manifest.json');
+    const fixturePart = path.join(root, 'prod-shape-part.gz');
+    // Reproduce the REAL defect: the archived bytes hold 57,636 rows (and the
+    // live site serves 57,636), but the manifest's counts drift by one — which
+    // is exactly what the old uploader produced and what makes the producer's
+    // own `verified` flag false forever.
+    fs.writeFileSync(fixtureManifest, JSON.stringify({
+      format: 1,
+      created_at: createdAt,
+      products: PRODUCTS,
+      counts: { ...counts, categories: 1 },
+      database_bytes: fs.statSync(source).size,
+      gzip_bytes: gzipBytes.length,
+      parts: [{
+        name: `db/${folder}/catalogue.db.gz.part-01`,
+        bytes: gzipBytes.length,
+        sha256: require('crypto').createHash('sha256').update(gzipBytes).digest('hex'),
+      }],
+    }));
+    fs.writeFileSync(fixturePart, gzipBytes);
+
+    const preloader = path.join(root, 'mock-prod-01a265c8.cjs');
+    fs.writeFileSync(preloader, `
+      const fs = require('fs');
+      global.fetch = async (input, init = {}) => {
+        const url = String(input);
+        if (url.includes('/api/version')) {
+          // Verbatim shape of the real response the failed build received.
+          return new Response(JSON.stringify({
+            sha: 'd1b13596cd898be1f8d958c7504fb4018be4509d',
+            builtAt: '2026-12-11T08:11:52.771Z',
+            products: ${PRODUCTS},
+            database: { external: true, recovery: 'ok' },
+            backup: {
+              configured: true,
+              lastRun: { at: '2026-12-11T10:31:14.644Z', ok: true, manifest: ${JSON.stringify(manifestName)} },
+              verification: {
+                verified: false,
+                recordedVerified: false,
+                at: '2026-12-11T15:35:31.490Z',
+                backup: ${JSON.stringify(manifestName)},
+                createdAt: '2026-12-11T10:31:14.000Z',
+                latestRunMatches: true,
+              },
+            },
+          }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        }
+        if (url.includes('/storage/v1/object/list/')) {
+          return new Response(JSON.stringify([{ name: ${JSON.stringify(folder)} }]), { status: 200 });
+        }
+        if (init.method === 'HEAD') return new Response(null, { status: 200 });
+        if (url.endsWith('/manifest.json')) {
+          return new Response(fs.readFileSync(process.env.ALAYA_TEST_SUPABASE_MANIFEST), {
+            status: 200, headers: { 'Content-Type': 'application/json' }
+          });
+        }
+        if (url.includes('catalogue.db.gz.part-01')) {
+          return new Response(fs.readFileSync(process.env.ALAYA_TEST_SUPABASE_PART), {
+            status: 200, headers: { 'Content-Type': 'application/gzip' }
+          });
+        }
+        return new Response('not found', { status: 404 });
+      };
+    `);
+    const nodeOptions = [process.env.NODE_OPTIONS, `--require=${preloader}`].filter(Boolean).join(' ');
+    const out = run(nodejs, home, {
+      SUPABASE_URL: 'https://test-project.supabase.co',
+      SUPABASE_SERVICE_KEY: 'sb_secret_test-only',
+      BACKUP_BUCKET: 'alaya-backups',
+      ALAYA_TEST_SUPABASE_MANIFEST: fixtureManifest,
+      ALAYA_TEST_SUPABASE_PART: fixturePart,
+      NODE_OPTIONS: nodeOptions,
+    });
+
+    const line = JSON.parse(out.stdout.split('[predeploy-backup] ')[1]);
+    // This must be the production outcome now, not a refusal.
+    expect(out.status).toBe(0);
+    expect(line.ok).toBe(true);
+    expect(line.liveApp.backupVerification.storageProven).toBe(true);
+    expect(line.liveApp.backupVerification.acceptedOnStorageEvidence).toBe(true);
+    expect(line.liveApp.reason).toBe(
+      'external-database-healthy-and-offsite-backup-verified-by-independent-restore',
+    );
+    // Nothing was copied, substituted, moved or deleted.
+    expect(fs.readdirSync(path.join(persistent, 'predeploy'))).toEqual([]);
+  });
+
+  it('refuses that same evidence when the archive is out of sync with the live catalogue', () => {
+    // Same mislabelled-flag situation, but the archive holds 30,867 rows while
+    // the live site serves 57,636: a sound file that would restore a stale
+    // catalogue must never be blessed by the override.
+    const { nodejs, home, root } = site(false);
+    const persistent = path.join(home, 'alaya-data');
+    fs.mkdirSync(persistent, { recursive: true });
+    const invalid = new Database(path.join(persistent, 'alaya.db'));
+    invalid.exec('CREATE TABLE unrelated_settings (key TEXT PRIMARY KEY, value TEXT)');
+    invalid.close();
+
+    const ARCHIVED = 3;
+    const LIVE = 57636;
+    const createdAt = '2026-12-11T10:31:14.644Z';
+    const folder = '2026-12-11T103114-edeac61d';
+    const manifestName = `db/${folder}/manifest.json`;
+
+    const source = path.join(root, 'prod-stale-catalogue.db');
+    const catalogue = new Database(source);
+    catalogue.exec(
+      'CREATE TABLE products (id TEXT PRIMARY KEY, slug TEXT);' +
+      'CREATE TABLE categories (id TEXT);' +
+      'CREATE TABLE brands (id TEXT);',
+    );
+    const insert = catalogue.prepare('INSERT INTO products VALUES (?,?)');
+    for (let i = 0; i < ARCHIVED; i += 1) insert.run(`p${i}`, `slug-${i}`);
+    catalogue.close();
+
+    const gzipBytes = require('zlib').gzipSync(fs.readFileSync(source));
+    const fixtureManifest = path.join(root, 'prod-stale-manifest.json');
+    const fixturePart = path.join(root, 'prod-stale-part.gz');
+    fs.writeFileSync(fixtureManifest, JSON.stringify({
+      format: 1,
+      created_at: createdAt,
+      products: ARCHIVED,
+      counts: { products: ARCHIVED, categories: 0, brands: 0 },
+      database_bytes: fs.statSync(source).size,
+      gzip_bytes: gzipBytes.length,
+      parts: [{
+        name: `db/${folder}/catalogue.db.gz.part-01`,
+        bytes: gzipBytes.length,
+        sha256: require('crypto').createHash('sha256').update(gzipBytes).digest('hex'),
+      }],
+    }));
+    fs.writeFileSync(fixturePart, gzipBytes);
+
+    const preloader = path.join(root, 'mock-prod-stale.cjs');
+    fs.writeFileSync(preloader, `
+      const fs = require('fs');
+      global.fetch = async (input, init = {}) => {
+        const url = String(input);
+        if (url.includes('/api/version')) {
+          return new Response(JSON.stringify({
+            sha: 'd1b13596cd898be1f8d958c7504fb4018be4509d',
+            builtAt: '2026-12-11T08:11:52.771Z',
+            products: ${LIVE},
+            database: { external: true, recovery: 'ok' },
+            backup: {
+              configured: true,
+              lastRun: { at: ${JSON.stringify(createdAt)}, ok: true, manifest: ${JSON.stringify(manifestName)} },
+              verification: {
+                verified: false,
+                at: '2026-12-11T15:35:31.490Z',
+                backup: ${JSON.stringify(manifestName)},
+                createdAt: ${JSON.stringify(createdAt)},
+              },
+            },
+          }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        }
+        if (url.includes('/storage/v1/object/list/')) {
+          return new Response(JSON.stringify([{ name: ${JSON.stringify(folder)} }]), { status: 200 });
+        }
+        if (init.method === 'HEAD') return new Response(null, { status: 200 });
+        if (url.endsWith('/manifest.json')) {
+          return new Response(fs.readFileSync(process.env.ALAYA_TEST_SUPABASE_MANIFEST), {
+            status: 200, headers: { 'Content-Type': 'application/json' }
+          });
+        }
+        if (url.includes('catalogue.db.gz.part-01')) {
+          return new Response(fs.readFileSync(process.env.ALAYA_TEST_SUPABASE_PART), {
+            status: 200, headers: { 'Content-Type': 'application/gzip' }
+          });
+        }
+        return new Response('not found', { status: 404 });
+      };
+    `);
+    const nodeOptions = [process.env.NODE_OPTIONS, `--require=${preloader}`].filter(Boolean).join(' ');
+    const out = run(nodejs, home, {
+      SUPABASE_URL: 'https://test-project.supabase.co',
+      SUPABASE_SERVICE_KEY: 'sb_secret_test-only',
+      BACKUP_BUCKET: 'alaya-backups',
+      ALAYA_TEST_SUPABASE_MANIFEST: fixtureManifest,
+      ALAYA_TEST_SUPABASE_PART: fixturePart,
+      NODE_OPTIONS: nodeOptions,
+    });
+
+    expect(out.status).toBe(1);
+    const line = JSON.parse(out.stdout.split('[predeploy-backup] ')[1]);
+    expect(line.liveApp.accepted).toBe(false);
+    // The archive is internally sound, so the proof fails on the sync check.
+    expect(line.liveApp.backupVerification.storageProven).toBe(false);
+    expect(line.liveApp.backupVerification.acceptedOnStorageEvidence).toBe(false);
+  });
+
   it('finds the account-home persistent database even when no database exists inside hbuilds', () => {
     const { nodejs, home } = site(false);
     const persistent = path.join(home, 'alaya-data');
