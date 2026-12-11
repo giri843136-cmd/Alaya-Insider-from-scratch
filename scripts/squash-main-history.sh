@@ -9,128 +9,139 @@
 #
 # The build is not the problem and neither is the current code: a full clone
 # takes 12 seconds from a normal connection. The problem is that the repository
-# is 488 MB, and 462 MB of that is HISTORY — 3,998 past versions of category
-# art. Git keeps every blob ever committed; shrinking the files (233 MB -> 66 MB,
-# PR #345) removed none of the old copies.
+# is 488 MB, and 462 MB of that is HISTORY — thousands of past versions of
+# category art. Git keeps every blob ever committed, so shrinking the files
+# (233 MB -> 66 MB, PR #345) removed none of the copies already in the pack.
 #
 # WHAT THIS DOES. Replaces main with ONE commit that carries the exact tree of
-# the current main: same 2,188 files, same blob SHAs, no parent. Nothing about
-# the site changes. The clone drops to ~80 MB.
+# whatever main is RIGHT NOW: same files, same blob SHAs, no parent. Nothing
+# about the site changes. A clone drops to ~80 MB.
+#
+# NO PINNED SHAS. An earlier version hard-coded the expected commit, which went
+# stale every time a PR merged and forced a pointless re-pin round trip. The
+# squash commit is reproducible — `git commit-tree <tree>` — so it is built here
+# from the tree that is on the remote at run time. There is nothing to go stale.
 #
 # WHAT IT COSTS. Old commit SHAs on main stop resolving on GitHub. The complete
-# old history is in a bundle you can restore from at any time:
+# old history is written to a verified bundle first:
 #
-#     data/backups/alaya-main-history-f2fae1f6.bundle   (493 MB, verified)
+#     data/backups/alaya-main-history-<sha8>.bundle
 #
 # USAGE
-#     bash scripts/squash-main-history.sh                 # dry run, prints checks
-#     bash scripts/squash-main-history.sh --apply         # actually rewrite main
+#     bash scripts/squash-main-history.sh                  # dry run, prints checks
+#     bash scripts/squash-main-history.sh --apply          # rewrite main
+#     bash scripts/squash-main-history.sh --apply --yes    # non-interactive
 #
-# BEFORE RUNNING, collect the invariants that only exist on the live database
-# (see docs/DEPLOY-CLONE-FIX.md): recent activity_logs, the latest backup
-# manifest, and the current /api/version payload. They are written outside the
-# repo, so this rewrite does not touch them — this is a reminder, not a blocker.
+# BEFORE RUNNING: see docs/DEPLOY-CLONE-FIX.md.
 
 set -euo pipefail
 
 APPLY=0
-[[ "${1:-}" == "--apply" ]] && APPLY=1
+ASSUME_YES=0
+for arg in "$@"; do
+  case "$arg" in
+    --apply) APPLY=1 ;;
+    --yes) ASSUME_YES=1 ;;
+    *) echo "unknown argument: $arg"; exit 2 ;;
+  esac
+done
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
 
-NEW_COMMIT="6097a57a8f3e62815bc6683ddd20c3afdf879d21"
-OLD_MAIN="f2fae1f6e53758431e9a1ed3047142e81826bf8a"
-
 echo "== 1. fetch current remote state =="
-git fetch origin --prune
-CURRENT="$(git rev-parse origin/main)"
-echo "   origin/main = $CURRENT"
-
-if [[ "$CURRENT" != "$OLD_MAIN" ]]; then
-  echo
-  echo "STOP: origin/main has moved since this script was written."
-  echo "      expected $OLD_MAIN"
-  echo "      found    $CURRENT"
-  echo
-  echo "Re-run the prep (see docs/DEPLOY-CLONE-FIX.md) to build a new squash"
-  echo "commit for the new tree, then update NEW_COMMIT at the top of this file."
-  exit 1
-fi
+git fetch origin --prune --tags
+OLD_MAIN="$(git rev-parse origin/main)"
+OLD_TREE="$(git rev-parse 'origin/main^{tree}')"
+echo "   origin/main = $OLD_MAIN"
+echo "   its tree    = $OLD_TREE"
 
 echo
-echo "== 2. the squash commit exists locally and carries the SAME tree =="
-if ! git cat-file -e "$NEW_COMMIT^{commit}" 2>/dev/null; then
-  echo "   building it from origin/main's tree (reproducible)…"
-  NEW_COMMIT="$(
-    GIT_AUTHOR_NAME="giri843136-cmd" \
-    GIT_AUTHOR_EMAIL="276510171+giri843136-cmd@users.noreply.github.com" \
-    GIT_COMMITTER_NAME="arena agent" \
-    GIT_COMMITTER_EMAIL="agent@arena.ai" \
-    git commit-tree 'origin/main^{tree}' -m "Squash history: one commit carrying the exact current tree
+echo "== 2. build the squash commit from that tree (reproducible, no pin) =="
+NEW_COMMIT="$(
+  GIT_AUTHOR_NAME="giri843136-cmd" \
+  GIT_AUTHOR_EMAIL="276510171+giri843136-cmd@users.noreply.github.com" \
+  GIT_COMMITTER_NAME="arena agent" \
+  GIT_COMMITTER_EMAIL="agent@arena.ai" \
+  git commit-tree "$OLD_TREE" -m "Squash history: one commit carrying the exact current tree
 
 Every deploy since 2026-12-11 failed with 'Cloning timed out after 14 minutes'.
 The cause is history size, not the build: thousands of past versions of category
-art kept 462 MB reachable, so a clone transferred 488 MB.
+art kept 462 MB reachable, so a clone transferred 488 MB. Git keeps every blob
+ever committed, so no file-level change could remove them.
 
-This commit carries the tree of ${OLD_MAIN} unchanged —
-same files, same blob SHAs — with no parent."
-  )"
-fi
+This commit carries the tree of $OLD_MAIN unchanged — same files, same blob
+SHAs — with no parent. The old history is preserved in
+data/backups/alaya-main-history-${OLD_MAIN:0:8}.bundle"
+)"
+echo "   squash commit = $NEW_COMMIT"
 
-TREE_OLD="$(git rev-parse "origin/main^{tree}")"
-TREE_NEW="$(git rev-parse "$NEW_COMMIT^{tree}")"
-echo "   old tree: $TREE_OLD"
-echo "   new tree: $TREE_NEW"
-
-if [[ "$TREE_OLD" != "$TREE_NEW" ]]; then
+NEW_TREE="$(git rev-parse "$NEW_COMMIT^{tree}")"
+if [[ "$OLD_TREE" != "$NEW_TREE" ]]; then
   echo "STOP: trees differ — this would change the site itself, not just history."
   exit 1
 fi
-echo "   IDENTICAL — the deployed files are unchanged, byte for byte."
+echo "   tree identical — the deployed files are unchanged, byte for byte."
 
 echo
-echo "== 3. the old history is recoverable =="
-BUNDLE="data/backups/alaya-main-history-${OLD_MAIN:0:8}.bundle"
-if [[ -f "$BUNDLE" ]]; then
-  echo "   $BUNDLE"
-  git bundle verify "$BUNDLE" >/dev/null 2>&1 && echo "   bundle verifies." || { echo "   WARNING: bundle does not verify."; }
-else
-  echo "   no bundle found at $BUNDLE"
-  echo "   creating one now…"
-  mkdir -p data/backups
-  git bundle create "$BUNDLE" --all
-  echo "   created $BUNDLE"
+echo "== 3. file count sanity =="
+FILES_OLD="$(git ls-tree -r --name-only origin/main | wc -l | tr -d ' ')"
+FILES_NEW="$(git ls-tree -r --name-only "$NEW_COMMIT" | wc -l | tr -d ' ')"
+echo "   old: $FILES_OLD files    new: $FILES_NEW files"
+if [[ "$FILES_OLD" != "$FILES_NEW" ]]; then
+  echo "STOP: file counts disagree."
+  exit 1
 fi
 
 echo
-echo "== 4. file count sanity =="
-echo "   files in new tree: $(git ls-tree -r --name-only "$NEW_COMMIT" | wc -l | tr -d ' ')"
-echo "   files in old tree: $(git ls-tree -r --name-only origin/main | wc -l | tr -d ' ')"
+echo "== 4. preserve the old history (verified) =="
+mkdir -p data/backups
+BUNDLE="data/backups/alaya-main-history-${OLD_MAIN:0:8}.bundle"
+if [[ -f "$BUNDLE" ]] && git bundle verify "$BUNDLE" >/dev/null 2>&1; then
+  echo "   $BUNDLE (already present, verifies)"
+else
+  echo "   writing $BUNDLE …"
+  git bundle create "$BUNDLE" --all >/dev/null
+  git bundle verify "$BUNDLE" >/dev/null 2>&1 || { echo "STOP: bundle does not verify."; exit 1; }
+  echo "   created and verified."
+fi
+echo "   restore with: git clone $BUNDLE /tmp/old-history"
+
+echo
+echo "== 5. projected clone size for main alone =="
+echo "   current tree: $(git ls-tree -r -l "$NEW_COMMIT" | awk '{t+=$4} END {printf "%.0f MB", t/1048576}')"
+echo "   (today's clone transfers 488 MB because of history)"
 
 if [[ "$APPLY" -ne 1 ]]; then
   echo
   echo "DRY RUN — nothing was pushed."
-  echo
   echo "To apply:  bash scripts/squash-main-history.sh --apply"
   exit 0
 fi
 
 echo
-echo "== 5. pushing the squash to main (force, no lease: main is being replaced) =="
+echo "== 6. THIS REWRITES main =="
+echo "   Old SHAs on main will stop resolving. The bundle above is the undo."
+if [[ "$ASSUME_YES" -ne 1 ]]; then
+  printf "   Type 'squash' to continue: "
+  read -r CONFIRM
+  [[ "$CONFIRM" == "squash" ]] || { echo "aborted."; exit 1; }
+fi
+
+echo
+echo "== 7. pushing =="
 git push --force origin "$NEW_COMMIT:refs/heads/main"
 
 echo
-echo "== 6. verifying the remote now points at the squash =="
+echo "== 8. verifying the remote took it =="
 AFTER="$(git ls-remote origin refs/heads/main | cut -f1)"
 echo "   origin/main = $AFTER"
 if [[ "$AFTER" != "$NEW_COMMIT" ]]; then
-  echo "STOP: remote did not take the push (branch protection?). Nothing is lost:"
-  echo "      main is still $OLD_MAIN, and the bundle restores anything."
+  echo "STOP: remote did not take the push (branch protection?)."
+  echo "      main is still $OLD_MAIN; nothing was lost."
   exit 1
 fi
 echo "   OK."
 echo
-echo "NEXT: in hPanel → Deployments → Redeploy. The clone should now take seconds"
-echo "      instead of timing out. Then confirm with:"
+echo "NEXT: hPanel → Deployments → Redeploy. Then confirm:"
 echo "      curl -s 'https://alayainsider.com/api/version?cb=1' | head -c 200"

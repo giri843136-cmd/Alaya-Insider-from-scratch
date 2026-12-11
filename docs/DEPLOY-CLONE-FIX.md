@@ -2,7 +2,7 @@
 
 **Status:** prepared and verified, waiting for one command from the owner.
 **Date:** 2026-12-11
-**Commit to run against:** `main` at `f2fae1f6`
+**Runs against:** whatever `main` is when you run it — there is no pinned commit.
 
 ---
 
@@ -59,22 +59,23 @@ not counted on either side above.)
 
 ## 4. What the squash does, exactly
 
-One commit, no parent, carrying **the current tree unchanged**:
+One commit, no parent, carrying **whatever tree `main` has at run time**:
 
 ```
-old tree   932797c08abfd2ca8443aee0e8e8dd70b35a6836
-squashed   932797c08abfd2ca8443aee0e8e8dd70b35a6836   ← identical
-files      2190 → 2190
+git commit-tree "$(git rev-parse 'origin/main^{tree}')"
 ```
 
-Because the *tree* object is byte-identical, every file in the deployed site is
-byte-identical. This is not a code change; it is a history replacement.
+The script then verifies that the new commit's tree **is** the old tree, so the
+deployed files cannot differ. There is deliberately **no pinned SHA**: an earlier
+draft pinned one, and every merged PR made it stale and triggered a pointless
+re-pin round trip. `git commit-tree` is deterministic over a tree, so the commit
+is rebuilt on the spot and there is nothing to expire.
 
-**Verified before writing this document:**
-- `git ls-tree -r` over both trees: identical, every path and blob SHA.
-- A clone of a squashed commit built the same way: **79 MB**, all files present.
-- That clone runs `npm ci` (693 packages, 13 s), passes the 21 targeted tests
-  including `committed-identity`, and completes `next build` in **59 s**.
+**Verified (on a squashed commit built exactly this way):**
+- `git ls-tree -r` over both trees: identical, every path and blob SHA;
+- file counts agree (2,190 at the time of writing);
+- a clone of it: **79 MB**, all files present, `npm ci` (693 packages, 13 s),
+  the targeted tests including `committed-identity` pass, `next build` in **59 s**.
 
 ## 5. What it costs, and the undo
 
@@ -103,8 +104,9 @@ on disk, not in the repository.
 ## 6. Running it
 
 ```bash
-bash scripts/squash-main-history.sh            # dry run: prints every check
-bash scripts/squash-main-history.sh --apply    # rewrites main
+bash scripts/squash-main-history.sh                 # dry run: prints every check
+bash scripts/squash-main-history.sh --apply         # asks for confirmation
+bash scripts/squash-main-history.sh --apply --yes   # non-interactive
 ```
 
 The script refuses to proceed unless all of these hold:
@@ -114,6 +116,7 @@ The script refuses to proceed unless all of these hold:
 2. the squash commit's tree equals `origin/main`'s tree;
 3. a verifying bundle of the old history exists;
 4. both trees have the same file count.
+   (With `--apply` it also asks you to type `squash` before touching the remote.)
 
 Only then does it force-push, and afterwards it re-reads `refs/heads/main` from
 the remote to confirm the push landed.
