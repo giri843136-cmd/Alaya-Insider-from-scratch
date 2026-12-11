@@ -211,6 +211,82 @@ describe('off-site backup', () => {
     expect(manifest.parts.every((p: any) => p.sha256.match(/^[0-9a-f]{64}$/))).toBe(true);
   });
 
+
+  it('produces a manifest that a restore actually verifies, with a write landing mid-upload', async () => {
+    // The rehearsal for the whole production failure: upload through the real
+    // uploader while the site takes a write, then hand the exact uploaded bytes
+    // to the real restore verifier and require a pass. This is what a scheduled
+    // repair will do on the host after the redeploy.
+    process.env.SUPABASE_URL = 'https://example.supabase.co';
+    process.env.SUPABASE_SECRET_KEY = 'sb_secret_test-e2e';
+    process.env.BACKUP_BUCKET = 'alaya-backups';
+
+    const db = require('@/lib/db').default();
+    db.prepare(
+      `INSERT INTO products (id, name, slug, status, created_at, updated_at)
+       VALUES ('e2e-stable', 'Present at snapshot', 'e2e-stable', 'published', datetime('now'), datetime('now'))`,
+    ).run();
+
+    // A fake Supabase that REMEMBERS what was uploaded, so the verifier reads
+    // back the real objects instead of a canned fixture.
+    const store = new Map<string, Buffer>();
+    let wroteMidUpload = false;
+    const realFetch = jest.fn(async (input: any, init: any = {}) => {
+      const url = String(input);
+      const method = (init?.method || 'GET').toUpperCase();
+      if (url.includes('/storage/v1/object/list/')) {
+        const folders = [...new Set(
+          [...store.keys()]
+            .map((name) => name.replace(/^db\//, '').replace(/\/.*$/, ''))
+            .map((folder) => folder),
+        )];
+        return new Response(JSON.stringify(folders.map((name) => ({ name }))), { status: 200 });
+      }
+      const marker = '/storage/v1/object/alaya-backups/';
+      const at = url.indexOf(marker);
+      const name = at >= 0 ? url.slice(at + marker.length) : '';
+      if (method === 'PUT') {
+        const body = Buffer.isBuffer(init.body) ? init.body : Buffer.from(String(init.body));
+        store.set(name, body);
+        // A shopper saves something while the parts are uploading.
+        if (!wroteMidUpload && /\.part-\d\d$/.test(name)) {
+          wroteMidUpload = true;
+          db.prepare(
+            `INSERT INTO products (id, name, slug, status, created_at, updated_at)
+             VALUES ('e2e-during-upload', 'Saved mid-upload', 'e2e-during-upload', 'published', datetime('now'), datetime('now'))`,
+          ).run();
+        }
+        return new Response(JSON.stringify({ Key: 'ok' }), { status: 200 });
+      }
+      if (method === 'HEAD') return new Response(null, { status: 200 });
+      const body = store.get(name);
+      if (!body) return new Response('not found', { status: 404 });
+      return new Response(body, { status: 200 });
+    });
+    (global as any).fetch = realFetch;
+
+    const { runOffsiteBackupNow } = await import('@/lib/offsite-backup');
+    const uploaded = await runOffsiteBackupNow();
+    expect(uploaded.ok).toBe(true);
+    expect(wroteMidUpload).toBe(true);
+
+    // Now restore-verify those exact objects, the way the host does.
+    const { verifyLatestBackup } = await import('@/lib/backup-verify');
+    const report = await verifyLatestBackup({
+      fetchImpl: realFetch as any,
+      record: false,
+      lease: false,
+    });
+
+    expect(report.ok).toBe(true);
+    expect(report.compared.counts).toBe('ok');
+    expect(report.compared.products).toBe('ok');
+    expect(report.mismatches).toBeUndefined();
+    expect(String(report.checks.integrity)).toBe('ok');
+    expect(String(report.checks.foreignKeys)).toBe('ok');
+    expect(report.backup.manifest).toBe(uploaded.manifest);
+  });
+
   it('uses a unique same-day folder for each backup so a failed retry cannot overwrite a verified copy', async () => {
     process.env.SUPABASE_URL = 'https://example.supabase.co';
     process.env.SUPABASE_SERVICE_KEY = 'test-key-not-real';
