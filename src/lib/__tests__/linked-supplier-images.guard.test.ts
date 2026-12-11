@@ -168,3 +168,71 @@ describe('both doors offer the choice', () => {
     expect(ui).toContain("images,");
   });
 });
+
+/**
+ * THE LINK A PERSON CAN ACTUALLY SHARE IS A ZIP.
+ *
+ * The owner's reply to the last delivery was a screenshot of the panel saying
+ * "That link returned a web page, not a CSV" — over a link to a perfectly good
+ * zip, which is the ONLY way a 197 MB CSV can travel through a door that stops
+ * at 100 MB. Telling him to unzip and re-upload a file he cannot upload is not a
+ * remedy. The link fetch reads the CSV out of the archive instead.
+ */
+describe('a zip is a valid transport for the CSV', () => {
+  const { writeZip } = require('@/lib/supplier-image-archive-volumes');
+
+  const serve = (zip: Buffer) => async () =>
+    new Response(zip, { status: 200, headers: { 'content-length': String(zip.length) } });
+
+  it('reads the CSV out of a one-file archive, and says which entry it used', async () => {
+    const { fetchCsvFromLink } = require('@/lib/feed-import');
+    const body = 'name,slug\nVase,vase\n';
+    const zip = writeZip([{ name: 'READY-TO-PUBLISH-FINAL.csv', data: Buffer.from(body) }]);
+
+    const r = await fetchCsvFromLink('https://example.test/feed.zip', { fetchImpl: serve(zip) });
+    expect(r.csv).toBe(body);
+    expect(r.fromArchive).toMatchObject({ entry: 'READY-TO-PUBLISH-FINAL.csv', entries: 1 });
+  });
+
+  it('picks the biggest CSV when the zip also carries a manifest, and reports the choice', async () => {
+    const { fetchCsvFromLink } = require('@/lib/feed-import');
+    const big = 'name,slug\n' + 'Vase,vase\n'.repeat(50);
+    const zip = writeZip([
+      { name: 'manifest.csv', data: Buffer.from('file,url\na.jpg,https://x.test/a.jpg\n') },
+      { name: 'products.csv', data: Buffer.from(big) },
+    ]);
+
+    const r = await fetchCsvFromLink('https://example.test/feed.zip', { fetchImpl: serve(zip) });
+    expect(r.fromArchive?.entry).toBe('products.csv');
+    expect(r.fromArchive?.entries).toBe(2);
+    expect(r.csv).toBe(big);
+  });
+
+  it('names what the zip DID hold when there is no CSV in it', async () => {
+    const { fetchCsvFromLink } = require('@/lib/feed-import');
+    const zip = writeZip([{ name: 'notes.txt', data: Buffer.from('hello') }]);
+
+    await expect(fetchCsvFromLink('https://example.test/x.zip', { fetchImpl: serve(zip) })).rejects.toThrow(
+      /no \.csv in it \(it holds: notes\.txt\)/i,
+    );
+  });
+
+  it('still reads a bare CSV exactly as before — no archive, no note', async () => {
+    const { fetchCsvFromLink } = require('@/lib/feed-import');
+    const body = 'name,slug\nVase,vase\n';
+    const r = await fetchCsvFromLink('https://example.test/feed.csv', {
+      fetchImpl: serve(Buffer.from(body)),
+    });
+    expect(r.csv).toBe(body);
+    expect(r.fromArchive).toBeUndefined();
+  });
+
+  it('says the link served a web page when it really did', async () => {
+    const { fetchCsvFromLink } = require('@/lib/feed-import');
+    await expect(
+      fetchCsvFromLink('https://example.test/page', {
+        fetchImpl: serve(Buffer.from('<!doctype html><html><body>Sign in</body></html>')),
+      }),
+    ).rejects.toThrow(/returned a web page, not a CSV/i);
+  });
+});

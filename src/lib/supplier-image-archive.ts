@@ -40,15 +40,34 @@ const MAX_ENTRIES = 5000;
 export type ZipEntry = { name: string; data: Buffer };
 
 /**
+ * The ceilings a caller may raise, and why they exist.
+ *
+ * The defaults are shaped for a 400-image photo archive arriving in a web
+ * request. A CSV inside a zip is a different object: one file, up to the link
+ * importer's own download ceiling. The limits are parameters rather than
+ * constants so that ceiling is stated ONCE at the call site instead of being
+ * re-guessed here — and the defaults stay exactly as they were, so no existing
+ * caller's guarantee moves.
+ */
+export type ZipLimits = {
+  maxArchiveBytes?: number;
+  maxEntryBytes?: number;
+  maxEntries?: number;
+};
+
+/**
  * Read the entries of a zip with no dependencies.
  *
  * Central-directory driven (the only correct way: local headers may carry zero
  * sizes when a stream was written). Supports stored and deflated entries —
  * what every tool produces for images — and refuses anything else by name.
  */
-export function readZip(buffer: Buffer): ZipEntry[] {
-  if (buffer.length > MAX_ARCHIVE_BYTES) {
-    throw new Error(`the archive is larger than ${Math.round(MAX_ARCHIVE_BYTES / 1024 / 1024)} MB`);
+export function readZip(buffer: Buffer, limits: ZipLimits = {}): ZipEntry[] {
+  const maxArchiveBytes = limits.maxArchiveBytes ?? MAX_ARCHIVE_BYTES;
+  const maxEntryBytes = limits.maxEntryBytes ?? MAX_ENTRY_BYTES;
+  const maxEntries = limits.maxEntries ?? MAX_ENTRIES;
+  if (buffer.length > maxArchiveBytes) {
+    throw new Error(`the archive is larger than ${Math.round(maxArchiveBytes / 1024 / 1024)} MB`);
   }
   let eocd = -1;
   const floor = Math.max(0, buffer.length - 22 - 0xffff);
@@ -61,7 +80,7 @@ export function readZip(buffer: Buffer): ZipEntry[] {
   if (eocd === -1) throw new Error('the file is not a zip archive (no central directory)');
 
   const count = buffer.readUInt16LE(eocd + 10);
-  if (count > MAX_ENTRIES) throw new Error(`the archive holds ${count} files — more than one import should carry`);
+  if (count > maxEntries) throw new Error(`the archive holds ${count} files — more than one import should carry`);
   const cdOffset = buffer.readUInt32LE(eocd + 16);
 
   const out: ZipEntry[] = [];
@@ -79,7 +98,7 @@ export function readZip(buffer: Buffer): ZipEntry[] {
     p += 46 + nameLen + extraLen + commentLen;
 
     if (name.endsWith('/')) continue; // directory entry
-    if (uncompressedSize > MAX_ENTRY_BYTES) {
+    if (uncompressedSize > maxEntryBytes) {
       throw new Error(`"${name}" unpacks to ${Math.round(uncompressedSize / 1024 / 1024)} MB — larger than a product image may be`);
     }
     // The local header's own name/extra lengths locate the payload; the central
@@ -91,7 +110,7 @@ export function readZip(buffer: Buffer): ZipEntry[] {
 
     let data: Buffer;
     if (method === 0) data = payload;
-    else if (method === 8) data = zlib.inflateRawSync(payload, { maxOutputLength: MAX_ENTRY_BYTES });
+    else if (method === 8) data = zlib.inflateRawSync(payload, { maxOutputLength: maxEntryBytes });
     else throw new Error(`"${name}" uses compression method ${method}, which this reader does not support`);
     out.push({ name, data });
   }

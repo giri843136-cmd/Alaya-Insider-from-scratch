@@ -24,6 +24,7 @@ import { intakeImages, driveImageId } from './image-intake';
 import { validateProductPublish } from './product-write-validation';
 import { driveDownloadUrl, isGoogleDriveLink } from './image-intake';
 import { countPermittedSupplierLinks } from './linked-supplier-images';
+import { readZip } from './supplier-image-archive';
 import type Database from 'better-sqlite3';
 
 /**
@@ -322,6 +323,15 @@ export type LinkFetchResult = {
   bytes: number;
   /** Where it really came from, after a Drive id was resolved to a download URL. */
   resolvedUrl: string;
+  /**
+   * Set when the link served an ARCHIVE and the CSV was read out of it.
+   *
+   * A 197 MB CSV cannot be uploaded through a door that stops at 100 MB, so the
+   * only link a person can actually share is a zip. Refusing that with "that
+   * link returned a web page" was simply wrong: it returned a zip, and the CSV
+   * inside it is the file the import wants.
+   */
+  fromArchive?: { archive: string; entry: string; entries: number };
 };
 
 /**
@@ -386,12 +396,12 @@ export async function fetchCsvFromLink(
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     let res = await fetchImpl(url, { redirect: 'follow', signal: controller.signal });
-    let text = await readCapped(res, maxBytes);
+    let buf = await readCappedBytes(res, maxBytes);
 
     // Drive answers a big file with a small HTML page containing a confirm
     // token instead of the bytes. Follow it once.
-    if (looksLikeHtml(text) && isGoogleDriveLink(url)) {
-      const token = driveConfirmToken(text);
+    if (looksLikeHtml(buf.toString('utf8')) && isGoogleDriveLink(url)) {
+      const token = driveConfirmToken(buf.toString('utf8'));
       if (token) {
         const again = new URL(url);
         if (/^https?:/i.test(token)) {
@@ -400,7 +410,7 @@ export async function fetchCsvFromLink(
           again.searchParams.set('confirm', token);
           res = await fetchImpl(again.toString(), { redirect: 'follow', signal: controller.signal });
         }
-        text = await readCapped(res, maxBytes);
+        buf = await readCappedBytes(res, maxBytes);
       }
     }
 
@@ -414,6 +424,15 @@ export async function fetchCsvFromLink(
               : 'Try the link in a browser to see what it returns.'),
       );
     }
+    // An ARCHIVE is a perfectly good transport for a CSV that is too big to
+    // upload. Read the CSV out of it rather than sending the owner to unzip and
+    // re-upload a file he cannot upload in the first place.
+    const archive = readCsvFromArchive(buf, maxBytes);
+    if (archive) {
+      return { csv: archive.csv, bytes: archive.bytes, resolvedUrl: url, fromArchive: archive.source };
+    }
+
+    const text = buf.toString('utf8');
     if (looksLikeHtml(text)) {
       throw new Error(
         'That link returned a web page, not a CSV. Use Share → Copy link on the file itself, ' +
@@ -437,7 +456,7 @@ function looksLikeHtml(text: string): boolean {
   return head.startsWith('<!doctype html') || head.startsWith('<html') || head.startsWith('<?xml');
 }
 
-async function readCapped(res: Response, maxBytes: number): Promise<string> {
+async function readCappedBytes(res: Response, maxBytes: number): Promise<Buffer> {
   const declared = Number(res.headers.get('content-length') || 0);
   if (declared && declared > maxBytes) {
     throw new Error(
@@ -448,5 +467,63 @@ async function readCapped(res: Response, maxBytes: number): Promise<string> {
   if (buf.byteLength > maxBytes) {
     throw new Error(`That file is larger than the ${(maxBytes / 1024 / 1024).toFixed(0)} MB limit for a link import.`);
   }
-  return buf.toString('utf8');
+  return buf;
+}
+
+/** The first bytes of a file are `PK\x03\x04` when it is a zip. Signatures, not extensions. */
+function looksLikeZip(buf: Buffer): boolean {
+  return buf.length >= 4 && buf[0] === 0x50 && buf[1] === 0x4b && (buf[2] === 0x03 || buf[2] === 0x05);
+}
+
+/**
+ * A CSV that arrived inside a zip.
+ *
+ * A 197 MB catalogue compresses to ~20 MB and fits where the raw file cannot, so
+ * a zip is the only link a person can actually share. Everything about which
+ * file is "the CSV" is decided here, and every outcome says what it saw:
+ *
+ *   - exactly one .csv → that one;
+ *   - several → the LARGEST, because a zip that also carries a manifest.csv or a
+ *     README has one obvious candidate and several small ones; the choice is
+ *     reported, never silent;
+ *   - none → the entry names, so the next step is obvious.
+ *
+ * The ceilings are the link import's own: this is one file travelling the same
+ * road as a bare CSV, not an image archive for a web request.
+ */
+function readCsvFromArchive(
+  buf: Buffer,
+  maxBytes: number,
+): { csv: string; bytes: number; source: { archive: string; entry: string; entries: number } } | null {
+  if (!looksLikeZip(buf)) return null;
+
+  let entries;
+  try {
+    entries = readZip(buf, { maxArchiveBytes: maxBytes, maxEntryBytes: maxBytes, maxEntries: 200 });
+  } catch (e: unknown) {
+    throw new Error(
+      `That link served a zip this import could not read (${(e as Error).message}). ` +
+        'Zip the CSV alone and share that, or paste the CSV\'s own link.',
+    );
+  }
+
+  const files = entries.filter((e) => !e.name.endsWith('/'));
+  const csvs = files.filter((e) => /\.csv$/i.test(e.name));
+  const archive = files.find((e) => /\.zip$/i.test(e.name)) ? 'nested' : 'zip';
+
+  if (!csvs.length) {
+    const named = files.slice(0, 5).map((f) => f.name).join(', ') || 'nothing';
+    throw new Error(
+      `That zip has no .csv in it (it holds: ${named}). The import reads a CSV — put the CSV in the zip and share it again.`,
+    );
+  }
+
+  // The biggest file is the catalogue; the others (manifest, README, sample) are
+  // smaller by construction. Ties are broken by name so two runs agree.
+  const chosen = csvs.slice().sort((a, b) => b.data.length - a.data.length || a.name.localeCompare(b.name))[0];
+  return {
+    csv: chosen.data.toString('utf8'),
+    bytes: chosen.data.length,
+    source: { archive, entry: chosen.name, entries: csvs.length },
+  };
 }
