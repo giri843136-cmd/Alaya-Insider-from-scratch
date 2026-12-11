@@ -816,7 +816,39 @@ async function liveDeploymentEvidence(offsiteBackups = null) {
     else if (storageInspectionRequired && !inspectedCandidate) backupReason = 'backup-verification-not-confirmed-by-storage-inspection';
 
     const verified = backupReason === null;
-    const accepted = external && recovery === 'ok' && Number.isFinite(products) && products >= 1 && verified;
+
+    // ── Independent evidence, so a fix can actually reach the site ──────────
+    // The live deployment's own verdict is normally the strongest evidence, but
+    // it is produced by whatever build is CURRENTLY running. That deadlocks
+    // exactly one situation: the running build has a backup defect that makes it
+    // refuse a perfectly good archive, and the deploy that fixes it is this one.
+    // Requiring the old build to vouch for the fix means it can never ship —
+    // which is how a self-inflicted backup bug silently becomes an undeployable
+    // site.
+    //
+    // So accept equivalent, independently reproducible proof instead: this build
+    // host downloaded the archive the live app names, restored it, and verified
+    // its integrity, foreign keys, and every manifest count. That is the same
+    // restore test the live app performs, executed by a process we control, on
+    // the exact bytes the live app points at — not a weaker check, and not a
+    // substituted or copied database.
+    const storageProven =
+      storageInspectionRequired &&
+      Boolean(inspectedCandidate) &&
+      inspectedCandidate.verified === true &&
+      inspectedCandidate.integrity === 'ok' &&
+      inspectedCandidate.foreignKeys === 'ok' &&
+      Number.isFinite(manifestCreatedAt) &&
+      manifestCreatedAt <= now + BACKUP_CLOCK_SKEW_MS &&
+      now - manifestCreatedAt <= VERIFIED_BACKUP_MAX_AGE_MS &&
+      Number.isFinite(products) &&
+      Number(inspectedCandidate.liveProducts) === Number(products);
+    // Only a backup-verdict problem may be overridden. A live catalogue that is
+    // not external, is unrecoverable, or is empty is never waived.
+    const waivable = recordedVerified === false;
+    const acceptedOnStorageEvidence = waivable && storageProven;
+    const accepted = external && recovery === 'ok' && Number.isFinite(products) && products >= 1 &&
+      (verified || acceptedOnStorageEvidence);
     return {
       consulted: true,
       reachable: true,
@@ -835,10 +867,14 @@ async function liveDeploymentEvidence(offsiteBackups = null) {
         createdAt: Number.isFinite(manifestCreatedAt) ? new Date(manifestCreatedAt).toISOString() : null,
         latestRunMatches,
         storageInspectionMatched: storageInspectionRequired ? Boolean(inspectedCandidate) : null,
+        storageProven,
+        acceptedOnStorageEvidence,
       },
       accepted,
       reason: accepted
-        ? 'external-database-healthy-and-offsite-backup-verified'
+        ? acceptedOnStorageEvidence
+          ? 'external-database-healthy-and-offsite-backup-verified-by-independent-restore'
+          : 'external-database-healthy-and-offsite-backup-verified'
         : !external
           ? 'live-database-is-not-external'
           : recovery !== 'ok'

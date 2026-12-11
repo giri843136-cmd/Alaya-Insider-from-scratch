@@ -152,6 +152,65 @@ describe('off-site backup', () => {
     expect(manifest.restore).toMatch(/alaya-data/);
   });
 
+  it('describes the archived copy, so writes during the upload cannot make the manifest wrong', async () => {
+    process.env.SUPABASE_URL = 'https://example.supabase.co';
+    process.env.SUPABASE_SERVICE_KEY = 'test-key-not-real';
+    const db = require('@/lib/db').default();
+    db.prepare(
+      `INSERT INTO products (id, name, slug, status, created_at, updated_at)
+       VALUES ('b-stable', 'Stable at snapshot', 'stable-at-snapshot', 'published', datetime('now'), datetime('now'))`,
+    ).run();
+    const productsAtSnapshot = Number(
+      (db.prepare('SELECT COUNT(*) AS n FROM products').get() as { n: number }).n,
+    );
+
+    // The site keeps taking writes while a large catalogue uploads. Simulate a
+    // save landing mid-upload: previously the manifest was built from the LIVE
+    // database after the parts were uploaded, so it described a catalogue that
+    // no longer matched the archived bytes and every such backup failed
+    // verification forever.
+    const baseFetch = makeFetch();
+    let inserted = false;
+    (global as any).fetch = jest.fn(async (url: any, init: any) => {
+      if (!inserted && init?.method === 'PUT') {
+        inserted = true;
+        db.prepare(
+          `INSERT INTO products (id, name, slug, status, created_at, updated_at)
+           VALUES ('b-during-upload', 'Saved mid-upload', 'saved-mid-upload', 'published', datetime('now'), datetime('now'))`,
+        ).run();
+      }
+      return baseFetch(url, init);
+    });
+
+    const { runOffsiteBackupNow } = await import('@/lib/offsite-backup');
+    const result = await runOffsiteBackupNow();
+    expect(result.ok).toBe(true);
+    expect(inserted).toBe(true); // the write really did land mid-upload
+
+    const manifestCall = calls.find((c) => c.method === 'PUT' && c.url.endsWith('manifest.json'))!;
+    const manifest = JSON.parse(String(manifestCall.body));
+    // The manifest must describe the snapshot, not the drifted live database.
+    expect(manifest.products).toBe(productsAtSnapshot);
+    expect(manifest.counts.products).toBe(productsAtSnapshot);
+    expect(result.products).toBe(productsAtSnapshot);
+
+    // And it must agree with the bytes actually archived, which is what a
+    // restore compares against: reconstruct the file from its parts and count.
+    const partCalls = calls.filter((c) => c.method === 'PUT' && /\.part-\d\d$/.test(c.url));
+    const archived = Buffer.concat(partCalls.map((c) => Buffer.from(c.body)));
+    const restoredPath = path.join(tmpRoot, 'restored-from-parts.db');
+    fs.writeFileSync(restoredPath, require('zlib').gunzipSync(archived));
+    const restored = new (require('better-sqlite3'))(restoredPath, { readonly: true });
+    try {
+      expect(Number((restored.prepare('SELECT COUNT(*) AS n FROM products').get() as any).n))
+        .toBe(manifest.counts.products);
+      expect(String(restored.pragma('integrity_check', { simple: true }))).toBe('ok');
+    } finally {
+      restored.close();
+    }
+    expect(manifest.parts.every((p: any) => p.sha256.match(/^[0-9a-f]{64}$/))).toBe(true);
+  });
+
   it('uses a unique same-day folder for each backup so a failed retry cannot overwrite a verified copy', async () => {
     process.env.SUPABASE_URL = 'https://example.supabase.co';
     process.env.SUPABASE_SERVICE_KEY = 'test-key-not-real';

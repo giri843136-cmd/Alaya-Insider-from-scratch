@@ -187,6 +187,64 @@ function vacuumCopyInto(target: string): void {
   db.exec(`VACUUM INTO '${literal}'`);
 }
 
+/**
+ * Describe an archived database copy: the counts and schema version a restore
+ * will actually see. Read-only, and deliberately tolerant — a snapshot whose
+ * metadata cannot be read is still a valid archived file, so a failure here
+ * degrades to "metadata unavailable" (which the verifier reports honestly)
+ * instead of failing the backup.
+ */
+function readSnapshotMeta(file: string): {
+  products: number;
+  counts: Record<string, number>;
+  schemaVersion: number | null;
+} {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const Database = require('better-sqlite3') as typeof import('better-sqlite3');
+  let archive: import('better-sqlite3').Database | null = null;
+  const counts: Record<string, number> = {};
+  let products = 0;
+  let schemaVersion: number | null = null;
+  try {
+    archive = new Database(file, { readonly: true, fileMustExist: true });
+    try {
+      products = Number(
+        (archive.prepare('SELECT COUNT(*) AS n FROM products WHERE deleted_at IS NULL').get() as { n?: number } | undefined)?.n ?? 0,
+      );
+    } catch {
+      products = Number(
+        (archive.prepare('SELECT COUNT(*) AS n FROM products').get() as { n?: number } | undefined)?.n ?? 0,
+      );
+    }
+    try {
+      const tables = archive
+        .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")
+        .all() as { name: string }[];
+      for (const table of tables) {
+        counts[table.name] = (
+          archive.prepare(`SELECT COUNT(*) AS n FROM "${table.name.replace(/"/g, '""')}"`).get() as { n: number }
+        ).n;
+      }
+    } catch {
+      /* counts are a bonus; the backup itself is not at risk */
+    }
+    try {
+      schemaVersion = Number((archive.pragma('user_version', { simple: true }) as number) || 0);
+    } catch {
+      /* optional */
+    }
+  } catch {
+    /* unreadable metadata never blocks the archive */
+  } finally {
+    try {
+      archive?.close();
+    } catch {
+      /* already closed */
+    }
+  }
+  return { products, counts, schemaVersion };
+}
+
 async function gzipFile(source: string, target: string): Promise<number> {
   await pipeline(fs.createReadStream(source), zlib.createGzip({ level: 9 }), fs.createWriteStream(target));
   return fs.statSync(target).size;
@@ -222,6 +280,20 @@ export async function runOffsiteBackupNow(): Promise<OffsiteBackupResult> {
     const dbCopy = path.join(dir, 'catalogue.db');
     vacuumCopyInto(dbCopy);
     const rawBytes = fs.statSync(dbCopy).size;
+
+    // 1b. Read the manifest's snapshot-time metadata FROM THAT COPY, not from
+    // the live database later on. Uploading the parts takes minutes on a large
+    // catalogue, and the site keeps taking writes during it (imports, saves,
+    // sweeps). Counting the live database after the upload therefore describes
+    // whatever the catalogue looks like at the END of the upload while the
+    // archived file is the state at its START — so any single write in that
+    // window makes an otherwise perfect backup fail verification forever
+    // ("products: restored N, manifest N+k"). The verifier would then refuse
+    // the newest archive, `/api/version` would report an unverified backup, and
+    // the pre-deploy gate would refuse to publish. Describing the copy is both
+    // correct and self-consistent: the manifest now always matches the bytes
+    // that were actually uploaded.
+    const snapshotMeta = readSnapshotMeta(dbCopy);
 
     // 2. Gzip it as a stream (memory stays flat whatever the catalogue size).
     const gz = path.join(dir, 'catalogue.db.gz');
@@ -282,29 +354,14 @@ export async function runOffsiteBackupNow(): Promise<OffsiteBackupResult> {
     }
 
     // 5. The manifest: what a restore reads first.
-    const products = Number(
-      (getDb().prepare('SELECT COUNT(*) AS n FROM products WHERE deleted_at IS NULL').get() as any)?.n ?? 0,
-    );
+    const products = snapshotMeta.products;
     // Snapshot-time metadata. Additive and optional by design: older manifests
     // do not have it, and the verifier reports those comparisons as
-    // 'unavailable' rather than pretending they passed.
-    const counts: Record<string, number> = {};
-    try {
-      const tables = getDb()
-        .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")
-        .all() as { name: string }[];
-      for (const table of tables) {
-        counts[table.name] = (getDb().prepare(`SELECT COUNT(*) AS n FROM "${table.name.replace(/"/g, '""')}"`).get() as { n: number }).n;
-      }
-    } catch {
-      /* counts are a bonus; the backup itself is not at risk */
-    }
-    let schemaVersion: number | null = null;
-    try {
-      schemaVersion = Number((getDb().pragma('user_version', { simple: true }) as number) || 0);
-    } catch {
-      /* optional */
-    }
+    // 'unavailable' rather than pretending they passed. These counts describe
+    // the archived copy (see 1b), which is exactly what a restore will compare
+    // against.
+    const counts = snapshotMeta.counts;
+    const schemaVersion = snapshotMeta.schemaVersion;
 
     const manifest = {
       format: 1,
