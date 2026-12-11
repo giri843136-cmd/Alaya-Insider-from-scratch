@@ -23,6 +23,8 @@ export interface RowOutcome {
   ok: boolean;
   error?: string;
   slug?: string;
+  /** The row this outcome wrote, so a caller can check what it PUBLISHES. */
+  productId?: string;
   warnings?: string[];
   updated?: boolean;
   /** Preview-only classification for the counts summary (absent in apply mode). */
@@ -913,7 +915,7 @@ export function insertProduct(
   if (row.us_asin) identity.aliveByUsAsin.set(row.us_asin, { id, slug, name: row.name, status });
   if (titleKey) identity.aliveByTitle.set(titleKey, { id, slug, name: row.name, status });
 
-  return { line: row.line, name: row.name, ok: true, slug, warnings };
+  return { line: row.line, name: row.name, ok: true, slug, warnings, productId: id };
 }
 
 /** Classify a row outcome for the preview counts (malformed = parser errors). */

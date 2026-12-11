@@ -30,7 +30,13 @@ describe('one-command feed import', () => {
     // drift from the panel's rules — the exact class of bug this guards.
     expect(src).toMatch(/from '\.\.\/src\/lib\/product-import\.ts'/);
     expect(src).toMatch(/from '\.\.\/src\/lib\/import-apply\.ts'/);
-    expect(src).toMatch(/from '\.\.\/src\/lib\/image-intake\.ts'/);
+    // The write loop itself moved into src/lib/feed-import.ts so the CLI and the
+    // panel's link import run ONE copy of it. Asserting the loop's home (and that
+    // no second copy is pasted back here) is stronger than asserting three
+    // imports the script may only have needed while it owned the loop.
+    expect(src).toMatch(/from '\.\.\/src\/lib\/feed-import\.ts'/);
+    expect(src).toMatch(/importCsvInBatches/);
+    expect(src).not.toMatch(/applyRowLoop\(/);
     // And the app's own boot path, so it opens the same database the site does.
     expect(src).toMatch(/ensureDbReady/);
   });

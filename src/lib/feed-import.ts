@@ -1,0 +1,391 @@
+/**
+ * ONE IMPORT ENGINE, THREE DOORS.
+ *
+ * The panel's upload box, the CLI (`npm run import:feed`) and the new
+ * "import from a link" box all have to do exactly the same thing to a row:
+ * fetch its image, parse it, and write it through `applyRowLoop`. Before this
+ * module the CLI carried its own copy of that loop, which is the classic way a
+ * second door drifts from the first — one gets a fix, the other keeps the bug.
+ *
+ * So the loop lives here once and everything calls it:
+ *
+ *   - `importCsvInBatches`  — a whole CSV in memory: used when the file came
+ *     from a link, from an archive, or from the CLI.
+ *   - `fetchCsvFromLink`    — download a CSV from the owner's Drive (or any
+ *     `https` link) without going through a browser upload at all.
+ *
+ * WHAT THIS FILE DOES NOT DO: decide policy. Category existence, duplicate
+ * titles, brand creation, publication — all of that is `parseImportCsv` and
+ * `applyRowLoop`, unchanged. This is sequencing, not rules.
+ */
+import { parseImportCsv } from './product-import';
+import { buildIdentityMaps, applyRowLoop } from './import-apply';
+import { intakeImages, driveImageId } from './image-intake';
+import { validateProductPublish } from './product-write-validation';
+import { driveDownloadUrl, isGoogleDriveLink } from './image-intake';
+import type Database from 'better-sqlite3';
+
+/** Rows per transaction. Under the 400-image ceiling of one intake run. */
+export const IMPORT_BATCH_SIZE = 380;
+
+/**
+ * Refuse an absurd download before it eats the host's memory.
+ *
+ * The big feed is ~188 MB; 512 MB leaves room for a larger one without letting
+ * a wrong link (a video, a zip, a Drive folder) pull a gigabyte into a web
+ * request.
+ */
+export const MAX_LINK_CSV_BYTES = 512 * 1024 * 1024;
+
+/** How long a whole link import may spend before it must stop and report. */
+export const LINK_IMPORT_TIME_BUDGET_MS = 15 * 60 * 1000;
+
+export type BatchImportOptions = {
+  userId: string;
+  batchSize?: number;
+  /** Skip image downloading entirely (rows with external images are then refused). */
+  noImages?: boolean;
+  /** Reuse images already stored and only write product rows. */
+  skipImages?: boolean;
+  /** Called after each batch, for a progress line. Never throws. */
+  onProgress?: (p: BatchProgress) => void;
+  /** Stop after this many rows (a pilot run). 0/undefined = all of them. */
+  limit?: number;
+  /** Wall-clock ceiling for the image work; the loop stops cleanly when hit. */
+  timeBudgetMs?: number;
+};
+
+export type BatchProgress = {
+  processed: number;
+  total: number;
+  created: number;
+  updated: number;
+  refused: number;
+  imagesStored: number;
+  imagesFailed: number;
+};
+
+export type BatchImportResult = BatchProgress & {
+  /** First refusals, trimmed — enough to act on, not a 56k-row dump. */
+  refusals: Array<{ name: string; error: string }>;
+  /**
+   * What happened to publication. The feed files carry `status=draft`, so rows
+   * import and then do not appear on the site — the exact gap between "imported"
+   * and "for sale". This is the honest count, not a promise.
+   */
+  publish: {
+    /** Rows the file asked to publish. */
+    requested: number;
+    /** Of those, how many the site's own publish gate accepts. */
+    ready: number;
+    /** Of those, how many it would refuse — with the distinct reasons. */
+    blocked: number;
+    reasons: Array<{ reason: string; count: number }>;
+  };
+  /** True when `limit` or `timeBudgetMs` stopped the run early. */
+  incomplete: boolean;
+  /** Rows left for a follow-up run. */
+  remaining: number;
+};
+
+export type Refusal = { name: string; error: string };
+
+/**
+ * Split a CSV into a header plus data lines.
+ *
+ * Deliberately does NOT split on commas: product names in these files contain
+ * quoted commas, and a naive split silently cuts the wrong cell — which is how
+ * an importer "skips" rows that were never malformed.
+ */
+export function splitCsvLines(csv: string): { header: string; lines: string[]; trailingNewline: boolean } {
+  const normalized = csv.replace(/^\uFEFF/, '');
+  const trailingNewline = /\r?\n$/.test(normalized);
+  const all = normalized.split(/\r?\n/);
+  // A trailing newline produces one empty final element; drop it so a 56,769-row
+  // file reports 56,769 and not 56,770.
+  if (all.length && all[all.length - 1] === '') all.pop();
+  const header = all.shift() ?? '';
+  return { header, lines: all, trailingNewline };
+}
+
+/**
+ * Import rows in batches, through the same functions the panel uses.
+ *
+ * Idempotent by construction: identity is (sku, title), so running the same
+ * file twice updates rather than duplicates. That is what makes a resumed or
+ * repeated link import safe.
+ */
+export async function importCsvInBatches(
+  db: Database.Database,
+  csv: string,
+  opts: BatchImportOptions,
+): Promise<BatchImportResult> {
+  const { header, lines } = splitCsvLines(csv);
+  const total = opts.limit && opts.limit > 0 ? Math.min(opts.limit, lines.length) : lines.length;
+  const batchSize = Math.max(1, opts.batchSize ?? IMPORT_BATCH_SIZE);
+  // `timeBudgetMs: 0` means NO time is available (a caller that must not start
+  // work). Treating 0 as falsy would turn "don't run" into "run forever".
+  const deadline = opts.timeBudgetMs != null ? Date.now() + opts.timeBudgetMs : Infinity;
+
+  const result: BatchImportResult = {
+    processed: 0,
+    total,
+    created: 0,
+    updated: 0,
+    refused: 0,
+    imagesStored: 0,
+    imagesFailed: 0,
+    refusals: [],
+    publish: { requested: 0, ready: 0, blocked: 0, reasons: [] },
+    incomplete: false,
+    remaining: 0,
+  };
+
+  for (let offset = 0; offset < total; offset += batchSize) {
+    // Time budget is checked BETWEEN batches, so a stop never leaves a
+    // half-written transaction behind.
+    if (Date.now() >= deadline) {
+      result.incomplete = true;
+      break;
+    }
+
+    const slice = lines.slice(offset, Math.min(offset + batchSize, total));
+    let chunk = `${header}\n${slice.join('\n')}\n`;
+
+    // 1. images, exactly as the route does it
+    let resolveImageUrl: ((url: string) => string | null) | undefined;
+    if (!opts.noImages) {
+      const intake = await intakeImages(chunk, opts.skipImages ? { maxImages: 0 } : {});
+      chunk = intake.csv;
+      result.imagesStored += intake.stored;
+      result.imagesFailed += intake.failed;
+      resolveImageUrl = (u: string) => {
+        const id = driveImageId(u);
+        if (id && intake.byId[id]) return intake.byId[id];
+        for (const token of u.match(/[A-Za-z0-9_-]{20,}/g) || []) {
+          if (intake.byId[token]) return intake.byId[token];
+        }
+        return null;
+      };
+    }
+
+    // 2. parse, then write, in one transaction per batch — a crash costs one
+    //    batch, and a re-run picks up from the same place.
+    const parsed = parseImportCsv(chunk, { resolveImageUrl });
+    const identity = buildIdentityMaps(db);
+    const outcomes: Array<{ name?: string; error?: unknown; updated?: boolean; productId?: string }> = [];
+    db.transaction(() => {
+      applyRowLoop(db, parsed.rows, opts.userId, identity, outcomes as never);
+    })();
+
+    for (const r of outcomes) {
+      if (r.error) {
+        result.refused++;
+        if (result.refusals.length < 25) {
+          result.refusals.push({ name: String(r.name ?? '(unnamed)'), error: String(r.error) });
+        }
+        continue;
+      }
+      if (r.updated) result.updated++;
+      else result.created++;
+
+      // Ask the SITE's gate whether this row would go live. Judging here, with
+      // the same function the product editor calls, is the difference between
+      // "imported 56,769" and "56,769 are actually for sale".
+      if (r.productId) judgePublication(db, r.productId, result.publish);
+    }
+
+    result.processed += slice.length;
+    result.remaining = total - result.processed;
+
+    try {
+      opts.onProgress?.({ ...result });
+    } catch {
+      /* progress reporting must never break an import */
+    }
+  }
+
+  if (result.processed < lines.length) result.incomplete = true;
+  result.remaining = lines.length - result.processed;
+  return result;
+}
+
+/**
+ * Is this imported row actually publishable? Ask the site's own gate.
+ *
+ * The feed says what happened to the row, not what will happen on the site: a
+ * `draft`, or a `published` row whose copy fails the claim gate, is not live.
+ * Reasons are counted by KIND, not repeated per row, so 4,000 identical failures
+ * read as one line with a number.
+ */
+function judgePublication(
+  db: Database.Database,
+  productId: string,
+  tally: BatchImportResult['publish'],
+): void {
+  try {
+    const row = db
+      .prepare(
+        `SELECT p.*, c.id AS category_id, b.id AS brand_id
+           FROM products p
+           LEFT JOIN categories c ON c.id = p.category_id
+           LEFT JOIN brands b ON b.id = p.brand_id
+          WHERE p.id = ?`,
+      )
+      .get(productId) as Record<string, unknown> | undefined;
+    if (!row) return;
+    if (String(row.status ?? '') !== 'published') return; // the file did not ask
+    tally.requested++;
+    const problems = validateProductPublish(row, row);
+    if (!problems.length) {
+      tally.ready++;
+      return;
+    }
+    tally.blocked++;
+    for (const reason of problems) {
+      const key = reason.replace(/"[^"]*"/g, '"…"').slice(0, 120);
+      const found = tally.reasons.find((x) => x.reason === key);
+      if (found) found.count++;
+      else tally.reasons.push({ reason: key, count: 1 });
+    }
+  } catch {
+    // A publication probe must never fail an import that already wrote its rows.
+  }
+}
+
+/* ── importing straight from a link ──────────────────────────────────────── */
+
+export type LinkFetchResult = {
+  csv: string;
+  /** The bytes, so the caller can store or hash the original. */
+  bytes: number;
+  /** Where it really came from, after a Drive id was resolved to a download URL. */
+  resolvedUrl: string;
+};
+
+/**
+ * Turn any link the owner might paste into a direct download URL.
+ *
+ * Google Drive's share links (`/file/d/<id>/view`) serve an HTML viewer, not
+ * the file, so they must be rewritten to the `uc?export=download` form. A
+ * Drive file large enough to need a virus-scan interstitial is handled by
+ * `fetchCsvFromLink` (it looks for the confirm token).
+ */
+export function toDownloadUrl(raw: string): string {
+  const url = raw.trim();
+  if (!/^https?:\/\//i.test(url)) {
+    throw new Error('That is not a link — paste an https:// address to the CSV');
+  }
+  if (isGoogleDriveLink(url)) {
+    const id = driveImageId(url);
+    if (!id) {
+      throw new Error(
+        'That Google Drive link does not contain a file id. Use Share → Copy link on the FILE itself, not on the folder.',
+      );
+    }
+    return driveDownloadUrl(id);
+  }
+  return url;
+}
+
+/**
+ * Extract the "download anyway" token Drive returns for large files.
+ * Absent for normal files; the caller falls through to a plain second request.
+ */
+function driveConfirmToken(html: string): string | null {
+  const patterns = [
+    /name="confirm"\s+value="([^"]+)"/i,
+    /confirm=([0-9A-Za-z_-]{4,})/,
+    /id="download-form"[^>]*action="([^"]+)"/i,
+  ];
+  for (const p of patterns) {
+    const m = html.match(p);
+    if (m) return m[1];
+  }
+  return null;
+}
+
+/**
+ * Download a CSV from a link.
+ *
+ * Errors are written for the owner, not for a stack trace: every failure says
+ * what to do about it (share the file as "Anyone with the link", paste the file
+ * link not the folder link, and so on).
+ */
+export async function fetchCsvFromLink(
+  raw: string,
+  opts: { fetchImpl?: typeof fetch; timeoutMs?: number; maxBytes?: number } = {},
+): Promise<LinkFetchResult> {
+  const fetchImpl = opts.fetchImpl ?? fetch;
+  const timeoutMs = opts.timeoutMs ?? 120_000;
+  const maxBytes = opts.maxBytes ?? MAX_LINK_CSV_BYTES;
+  const url = toDownloadUrl(raw);
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    let res = await fetchImpl(url, { redirect: 'follow', signal: controller.signal });
+    let text = await readCapped(res, maxBytes);
+
+    // Drive answers a big file with a small HTML page containing a confirm
+    // token instead of the bytes. Follow it once.
+    if (looksLikeHtml(text) && isGoogleDriveLink(url)) {
+      const token = driveConfirmToken(text);
+      if (token) {
+        const again = new URL(url);
+        if (/^https?:/i.test(token)) {
+          res = await fetchImpl(token, { redirect: 'follow', signal: controller.signal });
+        } else {
+          again.searchParams.set('confirm', token);
+          res = await fetchImpl(again.toString(), { redirect: 'follow', signal: controller.signal });
+        }
+        text = await readCapped(res, maxBytes);
+      }
+    }
+
+    if (!res.ok) {
+      throw new Error(
+        `The link answered ${res.status}. ` +
+          (res.status === 404
+            ? 'Check the file still exists and the link is for the file, not a folder.'
+            : res.status === 403
+              ? 'Share the file as "Anyone with the link" and try again.'
+              : 'Try the link in a browser to see what it returns.'),
+      );
+    }
+    if (looksLikeHtml(text)) {
+      throw new Error(
+        'That link returned a web page, not a CSV. Use Share → Copy link on the file itself, ' +
+          'and make sure the file is shared as "Anyone with the link".',
+      );
+    }
+    const bytes = Buffer.byteLength(text, 'utf8');
+    return { csv: text, bytes, resolvedUrl: url };
+  } catch (e: unknown) {
+    if (e instanceof Error && e.name === 'AbortError') {
+      throw new Error(`The download did not finish within ${Math.round(timeoutMs / 1000)}s. Try again, or use the CLI.`);
+    }
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function looksLikeHtml(text: string): boolean {
+  const head = text.slice(0, 400).trimStart().toLowerCase();
+  return head.startsWith('<!doctype html') || head.startsWith('<html') || head.startsWith('<?xml');
+}
+
+async function readCapped(res: Response, maxBytes: number): Promise<string> {
+  const declared = Number(res.headers.get('content-length') || 0);
+  if (declared && declared > maxBytes) {
+    throw new Error(
+      `That file is ${(declared / 1024 / 1024).toFixed(1)} MB — larger than the ${(maxBytes / 1024 / 1024).toFixed(0)} MB limit for a link import.`,
+    );
+  }
+  const buf = Buffer.from(await res.arrayBuffer());
+  if (buf.byteLength > maxBytes) {
+    throw new Error(`That file is larger than the ${(maxBytes / 1024 / 1024).toFixed(0)} MB limit for a link import.`);
+  }
+  return buf.toString('utf8');
+}
