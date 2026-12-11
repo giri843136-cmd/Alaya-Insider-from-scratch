@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ProductPlaceholder from './ProductPlaceholder';
 import Image from 'next/image';
+import { isLinkedSupplierImage } from '@/lib/linked-supplier-images';
 
 /**
  * PERF 2026-11-26 — the frame's photograph is the PDP's LCP element.
@@ -274,7 +275,20 @@ export default function ProductGallery({
                   i === safeActive ? 'border-accent' : 'border-line hover:border-line-strong'
                 }`}
               >
-                <Image src={src} alt="" width={72} height={72} sizes="72px" loading="lazy" className="h-full w-full object-contain" />
+                {isLinkedSupplierImage(src) ? (
+                  /* A permitted supplier CDN link: the visitor's browser fetches
+                     it from the shop. See ProductCard for why not the optimizer. */
+                  <img
+                    src={src}
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                    referrerPolicy="no-referrer"
+                    className="h-full w-full object-contain"
+                  />
+                ) : (
+                  <Image src={src} alt="" width={72} height={72} sizes="72px" loading="lazy" className="h-full w-full object-contain" />
+                )}
               </button>
             </li>
           ))}

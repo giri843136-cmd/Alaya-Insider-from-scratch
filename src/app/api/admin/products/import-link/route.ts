@@ -35,6 +35,7 @@ import {
 } from '@/lib/feed-import';
 import { parseImportCsv } from '@/lib/product-import';
 import { revalidateCatalogue } from '@/lib/revalidate';
+import { isPermittedSupplierImageLink } from '@/lib/linked-supplier-images';
 
 export const runtime = 'nodejs';
 export const maxDuration = 800;
@@ -45,14 +46,28 @@ const SLICE_ROWS = 4000;
 type Body = {
   url?: unknown;
   mode?: unknown;
+  images?: unknown;
 };
 
-function parseBody(raw: unknown): { url: string; mode: 'preview' | 'import' } {
+/**
+ * How a permitted supplier CDN link should be treated.
+ *
+ *   'link'    show the shop's own URL and let the visitor's browser fetch it.
+ *             Nothing is downloaded, so a CDN that answers this server with 403
+ *             is irrelevant — and so is a 53,487-file download.
+ *   'download' (default) the historical behaviour: fetch each picture and store
+ *             a copy. Right when the CDN does serve this host (Ajio), and the
+ *             only way to hold the file.
+ */
+type Images = 'link' | 'download';
+
+function parseBody(raw: unknown): { url: string; mode: 'preview' | 'import'; images: Images } {
   const body = (raw ?? {}) as Body;
   const url = typeof body.url === 'string' ? body.url.trim() : '';
   if (!url) throw new Error('Paste the CSV link first.');
   const mode = body.mode === 'import' ? 'import' : 'preview';
-  return { url, mode };
+  const images: Images = body.images === 'link' ? 'link' : 'download';
+  return { url, mode, images };
 }
 
 /**
@@ -107,7 +122,7 @@ export async function POST(req: NextRequest) {
   const user = await getAuthUser();
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  let body: { url: string; mode: 'preview' | 'import' };
+  let body: { url: string; mode: 'preview' | 'import'; images: 'link' | 'download' };
   try {
     body = parseBody(await req.json().catch(() => ({})));
   } catch (e: unknown) {
@@ -149,16 +164,25 @@ export async function POST(req: NextRequest) {
     const sample = `${header}\n${lines.slice(0, 50).join('\n')}\n`;
     const parsed = parseImportCsv(sample, { resolveImageUrl: () => null });
     const needsImage = parsed.rows.filter((r) => r.errors.length).length;
+    // How many pictures this file would display as a permitted supplier link —
+    // the number that decides whether "download" is even possible.
+    const urls = csv.match(/https?:\/\/[^\s,"|;]+/gi) || [];
+    const permittedLinks = urls.filter((u) => isPermittedSupplierImageLink(u)).length;
     return NextResponse.json({
       mode: 'preview',
       rows: lines.length,
       bytes,
       sampleChecked: parsed.rows.length,
       sampleNeedsImage: needsImage,
+      permittedLinks,
       resumeFrom: readJournal(body.url, lines.length, digest),
       note:
-        'Preview only — nothing was written. Import downloads each row\'s image and ' +
-        'writes in batches; call again with mode "import" to start, and repeat to continue.',
+        'Preview only — nothing was written. ' +
+        (permittedLinks
+          ? `This file carries ${permittedLinks} permitted supplier image link(s). Choose "show the supplier's ` +
+            'pictures" to import with no downloads, or "download copies" to fetch and store each one.'
+          : 'Import downloads each row\'s image and writes in batches; call again with mode "import" to ' +
+            'start, and repeat to continue.'),
     });
   }
 
@@ -182,6 +206,10 @@ export async function POST(req: NextRequest) {
     result = await importCsvInBatches(db, sliceCsv, {
       userId: user.id,
       timeBudgetMs: LINK_IMPORT_TIME_BUDGET_MS,
+      allowSupplierImageLinks: body.images === 'link',
+      // With links there is nothing to fetch; skipping the pass keeps a slice of
+      // 4,000 rows to a few seconds instead of 4,000 refusals.
+      noImages: body.images === 'link',
     });
   } catch (e: unknown) {
     return NextResponse.json(

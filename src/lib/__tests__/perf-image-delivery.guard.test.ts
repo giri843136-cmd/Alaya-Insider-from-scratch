@@ -42,8 +42,27 @@ const PUBLIC_SURFACES = [
   'src/components/public/ProductGallery.tsx',
 ];
 
-/** The one place a raw <img> is allowed, with its reason. */
-const RAW_IMG_ALLOWED = new Map([['src/components/public/ProductGallery.tsx', 'gallery stage: intrinsic ratio varies per upload']]);
+/**
+ * Where a raw <img> is allowed, and WHY — each entry is a case the optimizer
+ * genuinely cannot serve, not a preference.
+ *
+ *  - the gallery stage has no fixed intrinsic ratio;
+ *  - a LINKED supplier photograph (2026-12-09) must not travel through this
+ *    server's optimizer at all: the optimizer's fetch comes from this server's
+ *    address, which is precisely what the supplier's hotlink-protected CDN
+ *    refuses with HTTP 403. The visitor's browser is the client that gets served,
+ *    so those images are plain <img> — and ONLY those: the branch is gated on
+ *    `isLinkedSupplierImage`, which is asserted below so the exception cannot
+ *    silently widen to every picture on the card.
+ */
+const RAW_IMG_ALLOWED = new Map([
+  ['src/components/public/ProductGallery.tsx', 'gallery stage: intrinsic ratio varies per upload'],
+  ['src/components/public/ProductCard.tsx', 'linked supplier CDN image (isLinkedSupplierImage)'],
+  ['src/components/public/ProductRail.tsx', 'linked supplier CDN image (isLinkedSupplierImage)'],
+]);
+
+/** Files whose raw <img> must be gated on the linked-supplier predicate. */
+const RAW_IMG_NEEDS_LINK_GUARD = ['src/components/public/ProductCard.tsx', 'src/components/public/ProductRail.tsx'];
 
 describe('image delivery', () => {
   it('every public surface sends its photographs through next/image', () => {
@@ -58,9 +77,27 @@ describe('image delivery', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('the product gallery exception is still exactly one file', () => {
+  it('the raw <img> exceptions are exactly the two documented kinds', () => {
     const withRaw = PUBLIC_SURFACES.filter((f) => /<img[\s>]/.test(code(f)));
-    expect(withRaw).toEqual(['src/components/public/ProductGallery.tsx']);
+    expect(withRaw.sort()).toEqual(
+      [
+        'src/components/public/ProductGallery.tsx',
+        'src/components/public/ProductCard.tsx',
+        'src/components/public/ProductRail.tsx',
+      ].sort(),
+    );
+  });
+
+  it('a raw <img> on a product card is only the linked-supplier branch', () => {
+    for (const file of RAW_IMG_NEEDS_LINK_GUARD) {
+      const source = read(file);
+      // The predicate must be present, and every raw <img> must sit after the
+      // branch that asks it.
+      expect(source).toContain('isLinkedSupplierImage');
+      const firstImg = code(file).indexOf('<img');
+      expect(firstImg).toBeGreaterThan(-1);
+      expect(code(file).indexOf('isLinkedSupplierImage')).toBeLessThan(firstImg);
+    }
   });
 
   it('the homepage LCP image is prioritised, not lazy', () => {

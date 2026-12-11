@@ -157,6 +157,11 @@ Import a whole feed CSV into the catalogue, in one command.
   --no-images      do not fetch images at all (rows with external images will be refused)
   --images <dir>   store pictures from a multi-volume archive built by
                    scripts/build-image-archive.mjs, before any download is tried
+  --linked-images  show a PERMITTED supplier CDN link as the image instead of
+                   refusing rows whose picture this server cannot download.
+                   Nothing is fetched and nothing is stored; the shop serves the
+                   picture to each visitor's browser. The row must already carry
+                   image_source=supplier-permissioned.
 
 Examples
   node scripts/import-feed.mjs data/imports/tatacliq-feed-01-full/PUBLISH-READY.csv --dry-run
@@ -169,6 +174,11 @@ they CAN be fetched, then import the feed with them in one command:
   node scripts/build-image-archive.mjs <file.csv> --out images --check
   node scripts/build-image-archive.mjs <file.csv> --out images
   node scripts/import-feed.mjs <file.csv> --images images --yes
+
+Or, when the CDN refuses this server and you would rather not download 53,000
+pictures at all, display the permitted links:
+
+  node scripts/import-feed.mjs <file.csv> --linked-images --yes
 
 Via npm, put a bare -- before the flags or npm will eat --yes itself:
   npm run import:feed data/imports/tatacliq-feed-01-full/PUBLISH-READY.csv -- --yes
@@ -232,6 +242,7 @@ async function main() {
   const skipImages = has('skip-images');
   const noImages = has('no-images');
   const imagesDir = arg('images', '');
+  const allowSupplierImageLinks = has('linked-images');
   // Resumable by default: a batch whose products are already in the catalogue is
   // skipped without re-fetching a single image. That is what makes a run that
   // dies at row 40,000 continue from row 40,000 instead of starting over.
@@ -362,6 +373,7 @@ async function main() {
     noImages,
     skipImages,
     imagesFromFiles,
+    allowSupplierImageLinks,
     onProgress: (p) => {
       const done = startAt + p.processed;
       const pct = ((done / total) * 100).toFixed(1);
@@ -377,6 +389,13 @@ async function main() {
   process.stdout.write('\n');
 
   const { created, updated, refused, imagesStored, imagesFailed, refusals } = result;
+  if (result.linkedImages) {
+    console.log(
+      `\n  linked images: ${result.linkedImages} — each row points at the supplier's own CDN and\n` +
+        '  the visitor\'s browser fetches it. Nothing was downloaded or stored. The shop can\n' +
+        '  change that picture; to hold a copy, re-run with --images <dir>.',
+    );
+  }
   const processed = startAt + result.processed;
   const batchesSkipped = resumeFrom > 0 ? Math.ceil(startAt / batchSize) : 0;
   const rowsAlreadyPresent = startAt;

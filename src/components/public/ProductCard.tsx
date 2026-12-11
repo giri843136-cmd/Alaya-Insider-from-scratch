@@ -6,6 +6,9 @@ import PaidLinkTag from './PaidLinkTag';
 import WishlistButton from './WishlistButton';
 import CompareButton from './CompareButton';
 import Image from 'next/image';
+import { isLinkedSupplierImage } from '@/lib/linked-supplier-images';
+
+
 
 interface Props {
   product: any;
@@ -68,7 +71,18 @@ export default function ProductCard({ product, index = 0, bestMatch = false }: P
               Closest match
             </span>
           )}
-          {p.primary_image ? (
+          {p.primary_image && isLinkedSupplierImage(p.primary_image) ? (
+            /* The shop's own CDN, fetched by the visitor's browser (see
+               isLinkedSupplierImage above). Fills the same frame, same crop. */
+            <img
+              src={p.primary_image}
+              alt={p.image_alt || p.name}
+              loading="lazy"
+              decoding="async"
+              referrerPolicy="no-referrer"
+              className="absolute inset-0 h-full w-full object-cover"
+            />
+          ) : p.primary_image ? (
             /* PERF 2026-11-26: served through the optimizer at the card's own
                width. Same photograph, same object-cover crop, same classes. */
             <Image
@@ -100,7 +114,7 @@ export default function ProductCard({ product, index = 0, bestMatch = false }: P
               Sold out
             </span>
           )}
-          {gallery && (
+          {gallery && !isLinkedSupplierImage(gallery) && (
             <Image
               src={gallery}
               alt=""

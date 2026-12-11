@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "11c5c8d9ee9cb729c480c776e27e35c95c301d31",
+  "commit": "a85783e091777f8c1b0d810c504b08375590a12e",
   "branch": "arena/cc60ef82-alaya-insider-from-scratch",
-  "committedAt": "2026-12-11T05:48:02+00:00",
+  "committedAt": "2026-12-11T06:40:06+00:00",
   "dirty": false,
-  "generatedAt": "2026-12-11T05:48:03.101Z",
+  "generatedAt": "2026-12-11T06:40:09.138Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
-  "fileCount": 2173,
-  "digest": "0f4c3c2d0b7c25aab7139226fdfc2d76ba591c9183e91e716f20e6180a2e9dec",
+  "fileCount": 2176,
+  "digest": "6090b6e52ef07aeedfa53fd7763aaec0202533f43162d7021de6e571f277a0ee",
   "files": [
     {
       "p": ".env.example",
@@ -6627,8 +6627,8 @@
     },
     {
       "p": "scripts/import-feed.mjs",
-      "s": 19707,
-      "h": "ffbb423a0f25b672bd9d252e46be0586d4dd1e5640438b81b2c7bb3472737081"
+      "s": 20690,
+      "h": "c3dd82316df431ad97746316827afe10e448ccf8dc23673114e4d4fd55dd7e27"
     },
     {
       "p": "scripts/inspect-jest-bin.mjs",
@@ -7427,8 +7427,8 @@
     },
     {
       "p": "src/app/api/admin/products/import-link/route.ts",
-      "s": 7899,
-      "h": "3507e5d1a297d73fc8511ca5ccd98b34a1086fdc3682cb99916ef38914556ada"
+      "s": 9477,
+      "h": "237dd37ca5ad422f5babcbd7945f236fec99c8d2d127fad0040e995a580781af"
     },
     {
       "p": "src/app/api/admin/products/import/route.ts",
@@ -7907,8 +7907,8 @@
     },
     {
       "p": "src/components/admin/ImportFromLink.tsx",
-      "s": 8757,
-      "h": "a25273d1a6192f35d529a1d8e57edb3f30046c711b6864a7da9d37cc9ddc233c"
+      "s": 11131,
+      "h": "fd1262996360c6ef9526e010f5ed0d18111c777c3a69222f3cee5c52ec1783a0"
     },
     {
       "p": "src/components/admin/LinkHealthPanel.tsx",
@@ -8077,13 +8077,13 @@
     },
     {
       "p": "src/components/public/ProductCard.tsx",
-      "s": 8165,
-      "h": "c7e3b2c6a016b163c97069d814b3c7de6a3027a99f8f6b949922af02d5625187"
+      "s": 8785,
+      "h": "c16f40705d5a7571d013c4dd6f155b7d55b74ede01973c5674eacd33b93c7302"
     },
     {
       "p": "src/components/public/ProductGallery.tsx",
-      "s": 15182,
-      "h": "a7d4d139c213c2612e8773ff164b52704fee24255aa8502cafcfc7db5d218910"
+      "s": 15793,
+      "h": "7bde3591947435fdb306527d2dda27cbe34c3e0d1301ca50a23a3ad6a0f0cf96"
     },
     {
       "p": "src/components/public/ProductPlaceholder.tsx",
@@ -8092,8 +8092,8 @@
     },
     {
       "p": "src/components/public/ProductRail.tsx",
-      "s": 8881,
-      "h": "88431156cf673345ac2a695f42a97e41712fc24111c124b31f316fff9f20735a"
+      "s": 9711,
+      "h": "8dd134fd041c08d26fd12c1669464d3bcbe365a637a72c1e64044fa29ff06de7"
     },
     {
       "p": "src/components/public/ReadingProgress.tsx",
@@ -8911,6 +8911,11 @@
       "h": "a659a17aaf4c91cdb6add4880755aef0f1f4481141338f294cbd02038435f579"
     },
     {
+      "p": "src/lib/__tests__/linked-supplier-images.guard.test.ts",
+      "s": 7522,
+      "h": "1a6ada1202c1055d604123ba61439f577b8543df966c148ae3a0ef02e3edcf9c"
+    },
+    {
       "p": "src/lib/__tests__/login-rate-limit-policy.test.ts",
       "s": 866,
       "h": "cea4e3ce63a45687cc6888f5622340d0265368f79375a5d247d74ed5779c840f"
@@ -9067,8 +9072,8 @@
     },
     {
       "p": "src/lib/__tests__/perf-image-delivery.guard.test.ts",
-      "s": 4585,
-      "h": "16644a289a03a333875e2620e7724647976f3f3d2b1c2c896945d5aadcf5cea7"
+      "s": 6305,
+      "h": "7973cfbed6f833b5d3b63965ac33079dcfa1a9aee149f93bae0531a65c962475"
     },
     {
       "p": "src/lib/__tests__/persist-root.guard.test.ts",
@@ -10162,8 +10167,8 @@
     },
     {
       "p": "src/lib/feed-import.ts",
-      "s": 15601,
-      "h": "0ef9e6a9e5298124924ad0455eab1c0504824cc5eb1c31e9fd801d3abe565f8c"
+      "s": 17569,
+      "h": "d14f0d9732a2bfc01e164f8ae7336cc08af17f07907ef7ca4749318ab3a275fb"
     },
     {
       "p": "src/lib/form-validation.ts",
@@ -10217,8 +10222,8 @@
     },
     {
       "p": "src/lib/image-intake.ts",
-      "s": 27087,
-      "h": "0b4e49df6d6f9fd8bb9f801fe59fb18efba228154e8a523da0334b842c7fb876"
+      "s": 26332,
+      "h": "1646705c2d0bf8b74c29a88e1d0372b6a558ede38cf5851f3fa1974f038395b3"
     },
     {
       "p": "src/lib/image-integrity.ts",
@@ -10289,6 +10294,11 @@
       "p": "src/lib/lawn-garden-review-art.ts",
       "s": 5585,
       "h": "c402a2fa1eeb1b9893be52bc56af83a33b84e7ce1522dc93cff80ff73e0df7cb"
+    },
+    {
+      "p": "src/lib/linked-supplier-images.ts",
+      "s": 5065,
+      "h": "5a6ed12487b760119022804d728a17a70c1a78d7706a9e0071b3ad1c27543cda"
     },
     {
       "p": "src/lib/log.ts",
@@ -10497,8 +10507,8 @@
     },
     {
       "p": "src/lib/product-import.ts",
-      "s": 57547,
-      "h": "83bfa3c63344f4c3a7949c16160a863889941405c5a2d1905ced66fb99a95c7a"
+      "s": 59738,
+      "h": "805acf68dd0067d87a7e3a364071456bbb1373b971453732db99d0ce8979fcdb"
     },
     {
       "p": "src/lib/product-placeholder.ts",
@@ -10699,6 +10709,11 @@
       "p": "src/lib/supplier-image-archive.ts",
       "s": 11042,
       "h": "22d319de8c9a379c747d28ce62dc3a13f7e037d4ee6babd8adc908c2923194fd"
+    },
+    {
+      "p": "src/lib/supplier-permissions.ts",
+      "s": 1855,
+      "h": "58d459857408dd520c3b74a939b03d57757f36cdd99bc1b7ae4b0853dfc99d59"
     },
     {
       "p": "src/lib/supplier-rank.ts",

@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { isLinkedSupplierImage } from '@/lib/linked-supplier-images';
 import ProductPlaceholder from './ProductPlaceholder';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
@@ -180,7 +181,19 @@ export default function ProductRail({
                 <article className="rail-card group">
                   <Link href={`/product/${p.slug}`} className="block" tabIndex={-1} aria-hidden="true">
                     <span className="relative block aspect-square overflow-hidden rounded-md bg-[#eae4da]">
-                      {p.primary_image ? (
+                      {p.primary_image && isLinkedSupplierImage(p.primary_image) ? (
+                        /* A permitted supplier CDN link, fetched by the visitor's
+                           browser — see ProductCard.tsx for why the optimizer
+                           cannot be used for those. */
+                        <img
+                          src={p.primary_image}
+                          alt={p.image_alt || p.name}
+                          loading="lazy"
+                          decoding="async"
+                          referrerPolicy="no-referrer"
+                          className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 ease-out-expo group-hover:scale-[1.04]"
+                        />
+                      ) : p.primary_image ? (
                         <Image
                           src={p.primary_image}
                           alt={p.image_alt || p.name}

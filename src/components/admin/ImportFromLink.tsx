@@ -24,6 +24,7 @@ type Preview = {
   bytes: number;
   sampleChecked: number;
   sampleNeedsImage: number;
+  permittedLinks?: number;
   resumeFrom: number;
   note: string;
 };
@@ -60,6 +61,12 @@ export function ImportFromLink() {
   const [preview, setPreview] = useState<Preview | null>(null);
   const [result, setResult] = useState<ImportResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /**
+   * How to treat a permitted supplier CDN link. 'link' is the default for this
+   * panel because the files it is used for are the ones whose CDN refuses this
+   * server — and a link needs no download at all.
+   */
+  const [images, setImages] = useState<'link' | 'download'>('link');
 
   const post = async (mode: 'preview' | 'import') => {
     if (!url.trim()) { setError('Paste the CSV link first.'); return; }
@@ -69,7 +76,7 @@ export function ImportFromLink() {
       const data = await writeAdmin(ENDPOINT, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url: url.trim(), mode }),
+        body: JSON.stringify({ url: url.trim(), mode, images }),
       });
       if (mode === 'preview') { setPreview(data); setResult(null); }
       else setResult(data);
@@ -92,6 +99,40 @@ export function ImportFromLink() {
           The 2 MB upload box below is not involved.
         </p>
       </div>
+
+      <fieldset className="rounded-md border border-gray-200 p-3">
+        <legend className="px-1 text-xs font-medium text-gray-700">Product pictures</legend>
+        <div className="mt-1 space-y-2">
+          <label className="flex items-start gap-2 text-xs text-gray-700">
+            <input
+              type="radio"
+              name="import-link-images"
+              checked={images === 'link'}
+              onChange={() => setImages('link')}
+              className="mt-0.5"
+            />
+            <span>
+              <strong>Show the supplier&apos;s own pictures</strong> — nothing is downloaded. Each product
+              points at the supplier&apos;s CDN and the visitor&apos;s browser fetches it, which is the one
+              client a hotlink-protected CDN answers. Use this when the image host refuses this server
+              (HTTP 403). The row must carry <code>image_source=supplier-permissioned</code>.
+            </span>
+          </label>
+          <label className="flex items-start gap-2 text-xs text-gray-700">
+            <input
+              type="radio"
+              name="import-link-images"
+              checked={images === 'download'}
+              onChange={() => setImages('download')}
+              className="mt-0.5"
+            />
+            <span>
+              <strong>Download copies into this site</strong> — each picture is fetched and stored, so the
+              site holds the file. Slower, and fails on a CDN that refuses this server.
+            </span>
+          </label>
+        </div>
+      </fieldset>
 
       <div className="flex flex-col sm:flex-row gap-2">
         <input
@@ -132,10 +173,19 @@ export function ImportFromLink() {
             <strong>{(preview.bytes / 1024 / 1024).toFixed(1)} MB</strong>
             {preview.resumeFrom > 0 && <> · already imported up to row <strong>{preview.resumeFrom.toLocaleString()}</strong></>}
           </p>
-          <p className="text-[11px] text-gray-500 leading-relaxed">
-            Of the first {preview.sampleChecked} rows, {preview.sampleNeedsImage} need their image downloaded during
-            the import. That is the slow part — expect a few minutes per slice.
-          </p>
+          {preview.permittedLinks ? (
+            <p className="text-[11px] text-gray-700 leading-relaxed">
+              <strong>{preview.permittedLinks.toLocaleString()}</strong> permitted supplier image link(s) in this
+              file. {images === 'link'
+                ? 'They will be shown from the supplier, with no downloads.'
+                : 'They will be downloaded and stored — that is the slow part.'}
+            </p>
+          ) : (
+            <p className="text-[11px] text-gray-500 leading-relaxed">
+              Of the first {preview.sampleChecked} rows, {preview.sampleNeedsImage} need their image downloaded during
+              the import. That is the slow part — expect a few minutes per slice.
+            </p>
+          )}
           <p className="text-[11px] text-gray-500 leading-relaxed">{preview.note}</p>
           {isDrive(url) && (
             <p className="text-[11px] text-gray-500">

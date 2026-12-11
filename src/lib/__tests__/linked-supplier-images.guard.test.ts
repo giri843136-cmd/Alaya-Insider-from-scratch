@@ -1,0 +1,170 @@
+/**
+ * GUARD — a permitted supplier LINK may stand as the image; nothing else may.
+ *
+ * The problem this pins (owner, 2026-12-09): Tata CLiQ has granted permission for
+ * its listing photographs, but `img.tatacliq.com` answers THIS SERVER with HTTP
+ * 403 while serving the same file to a browser. Every route that stores a copy
+ * therefore needs 53,487 downloads done somewhere else first. The permission is
+ * "show the supplier's photograph", so the CSV can carry the URL and the
+ * visitor's browser fetches it.
+ *
+ * The risk this change carries is obvious and is what most of this file tests:
+ * an exception granted for one allowlisted host must not become "external image
+ * URLs are fine now". So:
+ *
+ *   1. default OFF — the same file that was refused before is still refused;
+ *   2. ON, a host on the permission allowlist is accepted — and only that host;
+ *   3. ON, a supplier link without `image_source=supplier-permissioned` is
+ *      refused, because a linked photograph must record its permission;
+ *   4. ON, an arbitrary external host is STILL refused;
+ *   5. display — a linked supplier image renders as a plain <img>, not through
+ *      the optimizer that the CDN would refuse.
+ */
+import fs from 'node:fs';
+import { parseImportCsv } from '@/lib/product-import';
+import { isLinkedSupplierImage, isPermittedSupplierImageLink } from '@/lib/linked-supplier-images';
+
+const HEADER =
+  'name,slug,brand,category,sku,current_price,currency,status,short_description,' +
+  'why_we_recommend,image_source,primary_image,thumbnail,gallery_images,' +
+  'global_active,global_affiliate_url,seo_title,seo_description';
+
+const TATA = 'https://img.tatacliq.com/images/i11/437Wx649H/MP000000017807786_437Wx649H_202306021613181.jpeg';
+const STRANGER = 'https://images.some-other-shop.test/photo.jpg';
+
+function row(over: Record<string, string> = {}): string {
+  const base: Record<string, string> = {
+    name: 'Tayhaa White Ceramic Vase',
+    slug: 'tayhaa-white-ceramic-vase',
+    brand: 'Tayhaa',
+    category: 'Home & Décor',
+    sku: 'MP000000017807786',
+    current_price: '759.00',
+    currency: 'INR',
+    status: 'published',
+    short_description: 'A white ceramic vase with a waffle design.',
+    why_we_recommend: 'Listed by Tayhaa at ₹759; we have not handled it.',
+    image_source: 'supplier-permissioned',
+    primary_image: TATA,
+    thumbnail: '',
+    gallery_images: '',
+    global_active: 'yes',
+    global_affiliate_url: 'https://linksredirect.com/?cid=340004&url=x',
+    seo_title: 'Tayhaa White Ceramic Vase',
+    seo_description: 'A white ceramic vase by Tayhaa, listed at ₹759 on Tata CLiQ.',
+  };
+  const merged = { ...base, ...over };
+  return HEADER.split(',')
+    .map((h) => {
+      const v = merged[h] ?? '';
+      return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+    })
+    .join(',');
+}
+
+const csv = (body: Record<string, string> = {}) => `${HEADER}\n${row(body)}\n`;
+const errorsOf = (text: string, options = {}) =>
+  parseImportCsv(text, options).rows.flatMap((r) => r.errors.map(String));
+
+describe('default behaviour is unchanged', () => {
+  it('still refuses a supplier CDN link when the option is not asked for', () => {
+    const errors = errorsOf(csv());
+    expect(errors.join(' ')).toMatch(/external absolute URL/i);
+  });
+
+  it('refuses even a permitted host when the caller did not opt in', () => {
+    expect(isPermittedSupplierImageLink(TATA)).toBe(true);
+    expect(errorsOf(csv()).length).toBeGreaterThan(0);
+  });
+});
+
+describe('the one narrow exception', () => {
+  it('accepts a permitted supplier link, with its provenance, when asked', () => {
+    const errors = errorsOf(csv(), { allowSupplierImageLinks: true });
+    expect(errors).toEqual([]);
+  });
+
+  it('accepts it in the gallery and thumbnail cells too', () => {
+    const errors = errorsOf(
+      csv({ thumbnail: TATA, gallery_images: `${TATA}|https://assets.ajio.com/x/y.jpg` }),
+      { allowSupplierImageLinks: true },
+    );
+    expect(errors).toEqual([]);
+  });
+
+  it('STILL refuses any other external host — the allowlist is the permission', () => {
+    const errors = errorsOf(csv({ primary_image: STRANGER }), { allowSupplierImageLinks: true });
+    expect(errors.join(' ')).toMatch(/external absolute URL/i);
+    expect(errors.join(' ')).toContain('some-other-shop.test');
+  });
+
+  it('refuses a supplier link that does not record its permission', () => {
+    const errors = errorsOf(csv({ image_source: '' }), { allowSupplierImageLinks: true });
+    expect(errors.join(' ')).toMatch(/image_source must be "supplier-permissioned"/i);
+  });
+
+  it('refuses a supplier link recording a provenance that is not the permission', () => {
+    const errors = errorsOf(csv({ image_source: 'owner-generated' }), { allowSupplierImageLinks: true });
+    expect(errors.join(' ')).toMatch(/image_source must be "supplier-permissioned"/i);
+  });
+
+  it('does not demand supplier provenance for a row whose image is site-local', () => {
+    const errors = errorsOf(csv({ primary_image: '/images/products/a.jpg', image_source: 'owner-photographed' }), {
+      allowSupplierImageLinks: true,
+    });
+    expect(errors).toEqual([]);
+  });
+});
+
+describe('what the pages render', () => {
+  it('treats a permitted supplier link as a linked image, and nothing else', () => {
+    expect(isLinkedSupplierImage(TATA)).toBe(true);
+    expect(isLinkedSupplierImage('https://assets.ajio.com/x.jpg')).toBe(true);
+    expect(isLinkedSupplierImage('/api/uploads/supplier-abc.jpg')).toBe(false);
+    expect(isLinkedSupplierImage('/images/products/a.jpg')).toBe(false);
+    expect(isLinkedSupplierImage(STRANGER)).toBe(false);
+    expect(isLinkedSupplierImage(null)).toBe(false);
+  });
+
+  it('every surface that shows a product picture handles the linked case', () => {
+    for (const file of [
+      'src/components/public/ProductCard.tsx',
+      'src/components/public/ProductRail.tsx',
+      'src/components/public/ProductGallery.tsx',
+    ]) {
+      const src = fs.readFileSync(file, 'utf8');
+      expect(src).toContain('isLinkedSupplierImage');
+      // The linked branch must render a plain <img>, not next/image.
+      expect(src).toMatch(/<img[\s\S]{0,400}referrerPolicy="no-referrer"/);
+    }
+  });
+
+  it('the optimizer is still used for site-local images', () => {
+    const card = fs.readFileSync('src/components/public/ProductCard.tsx', 'utf8');
+    expect(card).toContain('<Image');
+    expect(card).toContain('src={p.primary_image}');
+  });
+});
+
+describe('both doors offer the choice', () => {
+  it('the CLI exposes --linked-images', () => {
+    const cli = fs.readFileSync('scripts/import-feed.mjs', 'utf8');
+    expect(cli).toContain("has('linked-images')");
+    expect(cli).toContain('allowSupplierImageLinks');
+  });
+
+  it('the panel link-import route accepts images=link and skips the download pass', () => {
+    const route = fs.readFileSync('src/app/api/admin/products/import-link/route.ts', 'utf8');
+    expect(route).toContain("body.images === 'link'");
+    expect(route).toContain('allowSupplierImageLinks');
+    // Nothing to fetch in link mode: the download pass must be off, or a slice of
+    // 4,000 rows becomes 4,000 refusals.
+    expect(route).toMatch(/noImages:\s*body\.images === 'link'/);
+  });
+
+  it('the panel UI defaults to showing the supplier pictures', () => {
+    const ui = fs.readFileSync('src/components/admin/ImportFromLink.tsx', 'utf8');
+    expect(ui).toMatch(/useState<'link' \| 'download'>\('link'\)/);
+    expect(ui).toContain("images,");
+  });
+});

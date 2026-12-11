@@ -23,7 +23,23 @@ import { buildIdentityMaps, applyRowLoop } from './import-apply';
 import { intakeImages, driveImageId } from './image-intake';
 import { validateProductPublish } from './product-write-validation';
 import { driveDownloadUrl, isGoogleDriveLink } from './image-intake';
+import { countPermittedSupplierLinks } from './linked-supplier-images';
 import type Database from 'better-sqlite3';
+
+/**
+ * Count permitted supplier links in one CSV chunk.
+ *
+ * Deliberately a text scan, not a parse: this runs on every batch solely to
+ * report a number, and a second full parse of 197 MB to produce a progress line
+ * would cost more than the import. The URLs it finds are the ones the parser will
+ * accept, because both use `isPermittedSupplierImageLink` — the same allowlist.
+ */
+function countPermittedSupplierLinksInChunk(chunk: string): number {
+  const urls = chunk.match(/https?:\/\/[^\s,"|;]+/gi) || [];
+  return countPermittedSupplierLinks(
+    urls.map((url) => ({ primary_image: url })),
+  );
+}
 
 /** Rows per transaction. Under the 400-image ceiling of one intake run. */
 export const IMPORT_BATCH_SIZE = 380;
@@ -47,6 +63,16 @@ export type BatchImportOptions = {
   noImages?: boolean;
   /** Reuse images already stored and only write product rows. */
   skipImages?: boolean;
+  /**
+   * Show a PERMITTED supplier CDN link as the image instead of refusing the row
+   * because no copy could be downloaded. See `linked-supplier-images.ts`.
+   *
+   * A caller turns this on deliberately for one import. It is NOT implied by
+   * `noImages` or by a failed download: an import that says "download the
+   * pictures" and cannot must still report that honestly, not silently switch to
+   * displaying a link and call it success.
+   */
+  allowSupplierImageLinks?: boolean;
   /**
    * Pictures that arrived as FILES, not links (a multi-volume archive the owner
    * built where the supplier CDN could be reached). Called with each batch's CSV
@@ -97,6 +123,11 @@ export type BatchImportResult = BatchProgress & {
   incomplete: boolean;
   /** Rows left for a follow-up run. */
   remaining: number;
+  /**
+   * Images the import will display as a permitted supplier CDN link rather than
+   * a stored copy. Non-zero only when the caller asked for that explicitly.
+   */
+  linkedImages: number;
 };
 
 export type Refusal = { name: string; error: string };
@@ -150,7 +181,9 @@ export async function importCsvInBatches(
     publish: { requested: 0, ready: 0, blocked: 0, reasons: [] },
     incomplete: false,
     remaining: 0,
+    linkedImages: 0,
   };
+  let linkedImages = 0;
 
   for (let offset = 0; offset < total; offset += batchSize) {
     // Time budget is checked BETWEEN batches, so a stop never leaves a
@@ -170,8 +203,15 @@ export async function importCsvInBatches(
     if (opts.imagesFromFiles) chunk = opts.imagesFromFiles(chunk);
 
     // 1. images, exactly as the route does it
+    //
+    //    SKIPPED when the caller is displaying permitted supplier links: there is
+    //    nothing to download, and asking the CDN 53,487 times to be told 403
+    //    53,487 times is the flail this option exists to end. The count is
+    //    reported as `linkedImages` instead, so the run still says what it did.
     let resolveImageUrl: ((url: string) => string | null) | undefined;
-    if (!opts.noImages) {
+    if (opts.allowSupplierImageLinks) {
+      linkedImages += countPermittedSupplierLinksInChunk(chunk);
+    } else if (!opts.noImages) {
       const intake = await intakeImages(chunk, opts.skipImages ? { maxImages: 0 } : {});
       chunk = intake.csv;
       result.imagesStored += intake.stored;
@@ -188,7 +228,10 @@ export async function importCsvInBatches(
 
     // 2. parse, then write, in one transaction per batch — a crash costs one
     //    batch, and a re-run picks up from the same place.
-    const parsed = parseImportCsv(chunk, { resolveImageUrl });
+    const parsed = parseImportCsv(chunk, {
+      resolveImageUrl,
+      allowSupplierImageLinks: opts.allowSupplierImageLinks === true,
+    });
     const identity = buildIdentityMaps(db);
     const outcomes: Array<{ name?: string; error?: unknown; updated?: boolean; productId?: string }> = [];
     db.transaction(() => {
@@ -224,6 +267,7 @@ export async function importCsvInBatches(
 
   if (result.processed < lines.length) result.incomplete = true;
   result.remaining = lines.length - result.processed;
+  result.linkedImages = linkedImages;
   return result;
 }
 
