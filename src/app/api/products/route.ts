@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { clampInt } from '@/lib/query-int';
 import { getProductsPageData } from '@/lib/products-page-data';
 import { serviceUnavailable } from '@/lib/api-failure';
 import { logEvent } from '@/lib/log';
@@ -43,8 +44,11 @@ export async function GET(req: NextRequest) {
 async function respond(url: URL) {
 
   const data = await getProductsPageData({
-    page: parseInt(url.searchParams.get('page') || '1') || 1,
-    limit: parseInt(url.searchParams.get('limit') || '20') || 20,
+    page: clampInt(url.searchParams.get('page'), 1, 1, 100000),
+    // `parseInt('abc') || 20` survives NaN but not 0 or a negative, and the
+    // data layer clamped those into `1` — so ?limit=-5 silently returned one
+    // product. One clamp, at the edge, with a documented range.
+    limit: clampInt(url.searchParams.get('limit'), 20, 1, 100),
     search: url.searchParams.get('search') || '',
     category: url.searchParams.get('category') || '',
     brand: url.searchParams.get('brand') || '',
