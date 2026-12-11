@@ -285,10 +285,16 @@ export function getFilterFacets(): { categories: any[]; brands: any[]; hasPrice:
   // site cannot keep. The facets therefore report whether ANY published row
   // carries each value, and the UI renders the control only when the data is
   // real. Import priced/rated rows and the controls appear on their own.
+  // `IS NOT NULL` was the wrong question. Both columns are declared
+  // `REAL DEFAULT 0` (src/lib/schema.ts), so an imported row that carries no
+  // price and no rating is 0, not NULL — the probe reported every row as both
+  // priced and rated, switched the price and rating controls on, and sorted the
+  // catalogue with a thousand zero-price rows first. Ask whether a row carries a
+  // USABLE value instead: a positive price, a positive rating.
   const probe = db.prepare(
     `SELECT
-       SUM(CASE WHEN current_price IS NOT NULL THEN 1 ELSE 0 END) AS priced,
-       SUM(CASE WHEN rating IS NOT NULL THEN 1 ELSE 0 END) AS rated
+       SUM(CASE WHEN COALESCE(current_price, 0) > 0 THEN 1 ELSE 0 END) AS priced,
+       SUM(CASE WHEN COALESCE(rating, 0) > 0 THEN 1 ELSE 0 END) AS rated
      FROM products WHERE status = 'published' AND deleted_at IS NULL`,
   ).get() as { priced: number | null; rated: number | null };
   return {

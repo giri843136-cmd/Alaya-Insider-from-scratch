@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "afd9b3c9faca373484b39e6f8df04c1cae9c2724",
+  "commit": "cb55c5257aa31b5a2d215108ce7f5b5a781f8d81",
   "branch": "arena/cc60ef82-alaya-insider-from-scratch",
-  "committedAt": "2026-12-11T16:27:52+00:00",
+  "committedAt": "2026-12-11T16:36:46+00:00",
   "dirty": false,
-  "generatedAt": "2026-12-11T16:27:52.526Z",
+  "generatedAt": "2026-12-11T16:36:46.303Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
   "fileCount": 2192,
-  "digest": "6d4d82214c0b141ca8ad5c19b9f2380e3b86f329877576adc5237c1fb697e128",
+  "digest": "1b0980022b3005dbc79bc3e78f9857741efb864e294bc65ce1af36e6658454cc",
   "files": [
     {
       "p": ".env.example",
@@ -9672,8 +9672,8 @@
     },
     {
       "p": "src/lib/__tests__/unit-facets.guard.test.ts",
-      "s": 5372,
-      "h": "dbe5a0378e44a12b23f8b04db42cd59f9b08d4e23debae40019092fa3a565f72"
+      "s": 6639,
+      "h": "42c481e27f22905667a65ea27534fce30f34adb182956f63bcebfb331b2b26a5"
     },
     {
       "p": "src/lib/__tests__/unit-fashion-p1-review-art.guard.test.ts",
@@ -10607,8 +10607,8 @@
     },
     {
       "p": "src/lib/products-page-data.ts",
-      "s": 12493,
-      "h": "8210da7efe81151d9114b713334749fb2387766146b13f1ee03dc3d80f22c7ff"
+      "s": 12958,
+      "h": "200b307bdab0d7b92726288da01cc97a739d8dc4fbc9a8bdc4eeea671a01bb0e"
     },
     {
       "p": "src/lib/public-404.ts",
