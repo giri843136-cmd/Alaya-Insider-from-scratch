@@ -319,8 +319,17 @@ async function main() {
   let imagesFromFiles;
   if (imagesDir) {
     const abs = path.resolve(imagesDir);
-    if (!fs.existsSync(abs)) {
-      console.error(`\n--images ${imagesDir}: no such folder.`);
+    if (!fs.existsSync(abs) || !fs.statSync(abs).isDirectory()) {
+      // npm treats `--images <dir>` as ITS OWN flag and sets npm_config_images,
+      // exactly as it eats `--yes` — so the value arrives as garbage and the
+      // folder path never reaches this process. Say the cure, not the symptom.
+      const viaNpm = /^true$|^-/.test(imagesDir) || !imagesDir.includes(path.sep);
+      console.error(
+        `\n--images ${imagesDir}: not a folder.` +
+          (viaNpm
+            ? `\n\nIf you ran this through npm, put a bare -- before the flags or npm will eat\n--images itself:\n\n  npm run import:feed ${path.basename(file)} -- --images ${imagesDir === 'true' ? '<dir>' : imagesDir} --yes\n\nDirect invocation needs no such thing:\n\n  npx tsx scripts/import-feed.mjs ${path.basename(file)} --images <dir> --yes`
+            : '\n\nPoint --images at the folder scripts/build-image-archive.mjs wrote (the one holding manifest.csv).'),
+      );
       process.exit(1);
     }
     console.log(`\nImage archive: ${abs}`);
