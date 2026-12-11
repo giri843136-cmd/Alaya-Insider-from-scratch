@@ -20,7 +20,7 @@
 # WHAT IT COSTS. Old commit SHAs on main stop resolving on GitHub. The complete
 # old history is in a bundle you can restore from at any time:
 #
-#     data/backups/alaya-main-history-e3234311.bundle   (493 MB, verified)
+#     data/backups/alaya-main-history-f2fae1f6.bundle   (493 MB, verified)
 #
 # USAGE
 #     bash scripts/squash-main-history.sh                 # dry run, prints checks
@@ -39,8 +39,8 @@ APPLY=0
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
 
-NEW_COMMIT="d0c0e44a483881847b8ccbcf475180bec3872b97"
-OLD_MAIN="e323431180792104578cbc12c3057084a32db7c0"
+NEW_COMMIT="6097a57a8f3e62815bc6683ddd20c3afdf879d21"
+OLD_MAIN="f2fae1f6e53758431e9a1ed3047142e81826bf8a"
 
 echo "== 1. fetch current remote state =="
 git fetch origin --prune
