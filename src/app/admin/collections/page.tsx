@@ -20,6 +20,7 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import CollectionFillPanel from '@/components/admin/CollectionFillPanel';
 import { adminFetch, writeAdmin, AdminWriteError } from '@/lib/admin-auth-context';
 
 type Member = { product_id: string; name: string; slug: string; primary_image?: string };
@@ -230,6 +231,8 @@ export default function AdminCollections() {
 
   return (
     <div>
+      <CollectionFillPanel />
+
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold text-gray-800">Collections</h1>

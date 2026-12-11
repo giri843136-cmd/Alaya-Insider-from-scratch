@@ -49,6 +49,15 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     db.prepare('DELETE FROM collection_products WHERE collection_id = ?').run(id);
     const stmt = db.prepare('INSERT INTO collection_products (collection_id, product_id, sort_order) VALUES (?, ?, ?)');
     data.product_ids.forEach((pid: string, i: number) => stmt.run(id, pid, i));
+    // A HAND-EDIT TAKES OWNERSHIP (owner 2026-12-11). If this collection was
+    // being stocked by a rule, the owner has now chosen its contents himself, and
+    // the next refill must NOT overwrite that choice. Clearing the rule is what
+    // makes his edit final; the panel offers the rule back if he wants it.
+    try {
+      db.prepare("UPDATE collections SET rule_json = '' WHERE id = ?").run(id);
+    } catch {
+      /* older database without the column: the members are still saved */
+    }
   }
 
   invalidateContent('collection');
