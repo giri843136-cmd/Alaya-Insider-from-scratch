@@ -766,7 +766,11 @@ export function insertProduct(
       identity.aliveByUsAsin.set(row.us_asin, nowAlive);
     }
 
-    return { line: row.line, name: row.name, ok: true, slug: requestedSlug, warnings, updated: true };
+    // `productId` is what lets the caller ask the site's publish gate about the
+    // row it just wrote. Without it an UPDATE reports nothing, so re-importing
+    // an already-imported file counted 0 rows as "requested to publish" and the
+    // panel told the owner his live, published catalogue was all drafts.
+    return { line: row.line, name: row.name, ok: true, slug: requestedSlug, warnings, updated: true, productId: asinMatch.id };
   }
 
   const deletedMatch =

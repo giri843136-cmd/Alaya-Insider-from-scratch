@@ -89,6 +89,11 @@ export type BatchImportOptions = {
   onProgress?: (p: BatchProgress) => void;
   /** Stop after this many rows (a pilot run). 0/undefined = all of them. */
   limit?: number;
+  /**
+   * Start at this 0-based row index. Complements `limit`: a caller holding the
+   * whole file can take any window of it without re-slicing the CSV itself.
+   */
+  offset?: number;
   /** Wall-clock ceiling for the image work; the loop stops cleanly when hit. */
   timeBudgetMs?: number;
 };
@@ -122,6 +127,8 @@ export type BatchImportResult = BatchProgress & {
   };
   /** True when `limit` or `timeBudgetMs` stopped the run early. */
   incomplete: boolean;
+  /** Set when a batch could not be written after retries. Nothing after it ran. */
+  lastError?: string;
   /** Rows left for a follow-up run. */
   remaining: number;
   /**
@@ -164,7 +171,16 @@ export async function importCsvInBatches(
   opts: BatchImportOptions,
 ): Promise<BatchImportResult> {
   const { header, lines } = splitCsvLines(csv);
-  const total = opts.limit && opts.limit > 0 ? Math.min(opts.limit, lines.length) : lines.length;
+  /**
+   * The window this call owns: [first, end). `offset` exists so a caller holding
+   * the whole file can take any window WITHOUT cutting a copy of it — cutting a
+   * 30,000-row slice of a 197 MB feed builds a 104 MB string, which is how a
+   * link import ran a dev server out of memory. Only one batch is ever in hand.
+   */
+  const first = Math.max(0, Math.min(opts.offset ?? 0, lines.length));
+  const windowEnd =
+    opts.limit && opts.limit > 0 ? Math.min(first + opts.limit, lines.length) : lines.length;
+  const total = windowEnd - first;
   const batchSize = Math.max(1, opts.batchSize ?? IMPORT_BATCH_SIZE);
   // `timeBudgetMs: 0` means NO time is available (a caller that must not start
   // work). Treating 0 as falsy would turn "don't run" into "run forever".
@@ -185,6 +201,7 @@ export async function importCsvInBatches(
     linkedImages: 0,
   };
   let linkedImages = 0;
+  const identity = buildIdentityMaps(db);
 
   for (let offset = 0; offset < total; offset += batchSize) {
     // Time budget is checked BETWEEN batches, so a stop never leaves a
@@ -194,7 +211,7 @@ export async function importCsvInBatches(
       break;
     }
 
-    const slice = lines.slice(offset, Math.min(offset + batchSize, total));
+    const slice = lines.slice(first + offset, Math.min(first + offset + batchSize, windowEnd));
     let chunk = `${header}\n${slice.join('\n')}\n`;
 
     // 0. pictures that are already FILES. This runs first, exactly as the panel
@@ -233,11 +250,30 @@ export async function importCsvInBatches(
       resolveImageUrl,
       allowSupplierImageLinks: opts.allowSupplierImageLinks === true,
     });
-    const identity = buildIdentityMaps(db);
     const outcomes: Array<{ name?: string; error?: unknown; updated?: boolean; productId?: string }> = [];
-    db.transaction(() => {
-      applyRowLoop(db, parsed.rows, opts.userId, identity, outcomes as never);
-    })();
+    // A write failure (SQLITE_BUSY from a visitor-facing reader, a full disk)
+    // must not read as "every remaining row was refused": retry the batch, then
+    // stop and say so, leaving the watermark at the last good batch so the next
+    // call resumes exactly there.
+    let written = false;
+    let lastError: unknown = null;
+    for (let attempt = 0; attempt < 3 && !written; attempt++) {
+      outcomes.length = 0;
+      try {
+        db.transaction(() => {
+          applyRowLoop(db, parsed.rows, opts.userId, identity, outcomes as never);
+        })();
+        written = true;
+      } catch (e: unknown) {
+        lastError = e;
+        await new Promise((r) => setTimeout(r, 250 * (attempt + 1)));
+      }
+    }
+    if (!written) {
+      result.incomplete = true;
+      result.lastError = lastError instanceof Error ? lastError.message : String(lastError ?? 'write failed');
+      break;
+    }
 
     for (const r of outcomes) {
       if (r.error) {
@@ -257,7 +293,17 @@ export async function importCsvInBatches(
     }
 
     result.processed += slice.length;
-    result.remaining = total - result.processed;
+    // Absolute within the caller's WINDOW, never the whole file: the route adds
+    // its own start row, so a resume point cannot double-count.
+    result.remaining = Math.max(0, total - result.processed);
+
+    // Rows live in the WAL once the batch commits. Handing the pages back keeps
+    // a long import at a flat resident size instead of creeping upward.
+    try {
+      db.pragma('wal_checkpoint(PASSIVE)');
+    } catch {
+      /* a checkpoint that cannot run must not stop an import that worked */
+    }
 
     try {
       opts.onProgress?.({ ...result });

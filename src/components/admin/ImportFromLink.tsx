@@ -67,6 +67,54 @@ export function ImportFromLink() {
    * server — and a link needs no download at all.
    */
   const [images, setImages] = useState<'link' | 'download'>('link');
+  /**
+   * A press that finishes the job, not one slice of it.
+   *
+   * `post('import')` imports one slice and reports the row it reached. The
+   * server keeps that resume point in the database, so calling again continues
+   * — which is why an interrupted press loses nothing. But asking the owner to
+   * press fifteen times for a 56,769-row file is exactly the "Exercise" he
+   * refused, so the button LOOPS until the server says done, a call fails, or
+   * the safety stop is reached. Every iteration is still a normal bounded
+   * request; this is the caller doing the repeating.
+   *
+   * The different-link case is deliberate: if the URL changes mid-run the loop
+   * stops rather than importing a file the owner is no longer looking at.
+   */
+  const MAX_RUNS = 40;
+
+  const runImport = async () => {
+    const target = url.trim();
+    setBusy('import');
+    setError(null);
+    let last: ImportResult | null = null;
+    try {
+      for (let run = 0; run < MAX_RUNS; run++) {
+        if (url.trim() !== target) break;
+        const data: ImportResult = await writeAdmin(ENDPOINT, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url: target, mode: 'import', images }),
+        });
+        last = data;
+        setResult(data);
+        if (data.done) break;
+        // Nothing imported and rows remain: another press would repeat it
+        // forever. Stop and let the server's own note explain why.
+        if (!data.processed) break;
+      }
+      if (last && !last.done) {
+        setError(
+          `Stopped at ${last.processed.toLocaleString()} of ${last.rows.toLocaleString()} rows. ` +
+            'Press "Continue import" to carry on — nothing already imported is repeated.',
+        );
+      }
+    } catch (e) {
+      setError(e instanceof AdminWriteError ? e.error : (e as Error)?.message || 'That did not work.');
+    } finally {
+      setBusy(null);
+    }
+  };
 
   const post = async (mode: 'preview' | 'import') => {
     if (!url.trim()) { setError('Paste the CSV link first.'); return; }
@@ -77,6 +125,7 @@ export function ImportFromLink() {
       );
       return;
     }
+    if (mode === 'import') { await runImport(); return; }
     setBusy(mode);
     setError(null);
     try {
@@ -85,8 +134,8 @@ export function ImportFromLink() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ url: url.trim(), mode, images }),
       });
-      if (mode === 'preview') { setPreview(data); setResult(null); }
-      else setResult(data);
+      setPreview(data);
+      setResult(null);
     } catch (e) {
       setError(e instanceof AdminWriteError ? e.error : (e as Error)?.message || 'That did not work.');
     } finally {
