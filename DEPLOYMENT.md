@@ -1,17 +1,44 @@
 # Alaya Insider — Deployment Guide
 
+> **DEPLOY TRUTH, CORRECTED 2026-12-09 (verified against production):** pushing
+> to `main` does **not** deploy this site. `main` is the source of truth, GitHub
+> Actions builds and tests it, and **production only changes when a release
+> archive is uploaded in hPanel → Deployments → Redeploy → "Upload new files"**.
+> That distinction is why "all my deployments failed" looked like a CI problem
+> when CI was green on every commit: the failing step is the upload, and the
+> archive at `/tmp/alaya-deploy.tar.gz` (built by `node scripts/make-deploy-archive.mjs`)
+> is what gets uploaded.
+>
+> **Confirming a deploy actually landed** — every response carries
+> `x-app-rev`; ask for the version and compare:
+>
+> ```bash
+> curl -s "https://alayainsider.com/api/version?cb=$(date +%s)" | head -c 400
+> ```
+>
+> If `sha` is not the commit you just merged, the upload did not happen (or did
+> not finish). Nothing else about the release can be trusted until it matches.
+>
+> **Node version and the hPanel "vulnerabilities" list.** `npm audit` is 0 in
+> every severity on this repository — there is no dependency CVE to fix. The
+> rows hPanel shows are Node.js **runtime** advisories, because hPanel picks the
+> Node 22 patch itself unless told otherwise. The repository now pins it three
+> ways (`engines.node`, `.nvmrc`, `.node-version`), and hPanel still has the last
+> word: set **Node.js → version 22.22.3** in the app's Advanced settings, then
+> rebuild. A newer 22.x patch is fine; a *different major* is not.
+>
 > **PLATFORM TRUTH (2026-09-19, supersedes the VPS/pm2 instructions below):**
 > production is the Hostinger **hPanel Node.js runtime** — no VPS, no root,
-> no SSH, no pm2, no reverse proxy we control. **Push to `main` IS the
-> deploy**; **revert-and-push IS the rollback**; environment variables live
-> in hPanel, not in a `.env` file. The VPS passages below are legacy from a
+> no SSH, no pm2, no reverse proxy we control. **Revert-and-push IS the
+> rollback** (then rebuild the archive and upload it); environment variables
+> live in hPanel, not in a `.env` file. The VPS passages below are legacy from a
 > platform assumption that turned out to be wrong; the TASK 25 rewrite
 > replaces them. (`ecosystem.config.cjs` is retained only as a record of the
 > memory tuning that hPanel's runtime makes unnecessary.)
 
 ## Requirements
 
-- **Node.js** 18+ (tested with 22.x)
+- **Node.js** 22.12+ within the 22 line (pinned in `package.json` `engines`, `.nvmrc`, `.node-version`; tested on 22.22.3)
 - **npm** 10+
 - **Persistent filesystem** (VPS/dedicated server, NOT ephemeral serverless)
 - **Reverse proxy** (Nginx/Caddy) for HTTPS
