@@ -325,6 +325,26 @@ describe('backup verification', () => {
     expect(after).toEqual(before);
   });
 
+  it('12 · a count mismatch is published WITH the table that moved, not just "failed"', async () => {
+    /**
+     * Production, 2026-12-09: /api/version said `verified: false,
+     * reason: "verification checks failed"` and nothing else, so the owner could
+     * not tell whether the backup was corrupt or the catalogue had simply grown
+     * since it was taken. The verifier always knew (`mismatches`); the public
+     * report dropped it. A failure verdict is only useful if it names its cause.
+     */
+    const db = makeDb();
+    const { objects, manifest } = bucket(db);
+    const drifted = JSON.parse(JSON.stringify(manifest)) as Record<string, any>;
+    drifted.counts = { ...drifted.counts, products: Number(drifted.counts.products) + 5 };
+    objects.set(manifest.object || 'db/2026-11-27/manifest.json', Buffer.from(JSON.stringify(drifted)));
+    const report = await run(objects);
+    expect(report.ok).toBe(false);
+    expect(report.mismatches?.length).toBeGreaterThan(0);
+    expect(report.mismatches?.join(' ')).toMatch(/products/);
+    expect(report.mismatches?.join(' ')).toMatch(/restored \d+, manifest \d+/);
+  });
+
   it('11 · an old manifest without counts reports comparisons as unavailable, never as passed', async () => {
     const db = makeDb();
     const { objects, manifest } = bucket(db);

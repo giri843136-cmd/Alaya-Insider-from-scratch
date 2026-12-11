@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "ca37fe07d8dbbb23503c809e61a9e64beb08b864",
+  "commit": "c1e2a6c911169b689830eda58e269740a7194b85",
   "branch": "arena/cc60ef82-alaya-insider-from-scratch",
-  "committedAt": "2026-12-11T11:46:43+00:00",
+  "committedAt": "2026-12-11T11:52:46+00:00",
   "dirty": false,
-  "generatedAt": "2026-12-11T11:46:43.687Z",
+  "generatedAt": "2026-12-11T11:52:46.750Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
   "fileCount": 2187,
-  "digest": "28e73d16cb0e529499bb28754e6839eb1c1f4214dd634c9985bcb95a3a434b85",
+  "digest": "5c9785b8d9fbe521109a4ea74d3f161afd1a69c755327aae9e60548a2de3b330",
   "files": [
     {
       "p": ".env.example",
@@ -8487,8 +8487,8 @@
     },
     {
       "p": "src/lib/__tests__/backup-verify.guard.test.ts",
-      "s": 14802,
-      "h": "bbded5e1c10bd76bc712661dc62a86683560f3299fd4f2d3b799b7c59e3ecb62"
+      "s": 15941,
+      "h": "294aeb7c844c3e5a762b89c074664c95143e31be9fae984d94ef5a1027f4c988"
     },
     {
       "p": "src/lib/__tests__/build-identity-baked.guard.test.ts",
@@ -10002,8 +10002,8 @@
     },
     {
       "p": "src/lib/backup-verify.ts",
-      "s": 19937,
-      "h": "bd80e61366dd58b1802deaba17ce1d743902fd2d9777b6ba3a6699e28cafcf84"
+      "s": 20611,
+      "h": "5e29a05fd85d60293cb077799c1e425408aebb38aab2d623d5170a0f6c200995"
     },
     {
       "p": "src/lib/beauty-review-art.ts",
