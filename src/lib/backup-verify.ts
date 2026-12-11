@@ -263,17 +263,35 @@ export function recordVerification(report: VerifyReport): void {
   }
 }
 
-export function verificationStatus(): { verified: boolean; at: string | null; backup: string | null; reason?: string } {
+export function verificationStatus(): {
+  verified: boolean;
+  at: string | null;
+  backup: string | null;
+  reason?: string;
+  /** Which table/check disagreed with the manifest — absent when it passed. */
+  mismatches?: string[];
+} {
   try {
     const row = getDb().prepare('SELECT value FROM site_settings WHERE key = ?').get(SETTINGS_KEY) as { value?: string } | undefined;
     if (!row?.value) return { verified: false, at: null, backup: null };
     const parsed = JSON.parse(row.value) as VerifyReport;
-    // Sanitised by construction: only these four fields ever leave here.
+    /**
+     * Sanitised by construction: table names and counts only, never a row.
+     *
+     * `mismatches` is included because without it the API said only
+     * "verification checks failed" — which is unactionable. On production
+     * 2026-12-09 that sentence was backed by a real drift (the live database
+     * held more rows than the manifest that had been uploaded hours earlier),
+     * and there was no way to see which table had moved.
+     */
     return {
       verified: parsed.ok === true,
       at: parsed.at || null,
       backup: parsed.backup?.manifest || null,
       reason: parsed.ok === false ? String(parsed.reason || 'verification failed').slice(0, 200) : undefined,
+      mismatches: parsed.ok === false && Array.isArray(parsed.mismatches)
+        ? parsed.mismatches.slice(0, 10).map((m) => String(m).slice(0, 200))
+        : undefined,
     };
   } catch {
     return { verified: false, at: null, backup: null };
