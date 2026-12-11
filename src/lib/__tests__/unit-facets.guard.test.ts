@@ -110,4 +110,32 @@ describe('getFilterFacets — no dead controls', () => {
     expect(facets.hasPrice).toBe(false);
     expect(facets.hasRating).toBe(false);
   });
+  it('does not switch on price/rating controls for rows that hold 0', async () => {
+    // Both columns are declared `REAL DEFAULT 0`, so an imported row with no
+    // price and no rating stores 0, never NULL. A probe that asks IS NOT NULL
+    // reports every row as priced and rated, which turns on "Price: Low to
+    // High"/"Highest Rated" and then sorts a thousand zero-price rows first.
+    const db = new Database(tmpDbPath);
+    db.prepare('DELETE FROM products').run();
+    const insert = db.prepare(
+      `INSERT INTO products (id, name, status, current_price, rating)
+       VALUES (?,?,'published', ?, ?)`,
+    );
+    for (let i = 0; i < 50; i += 1) insert.run(`z${i}`, `Zero ${i}`, 0, 0);
+    db.close();
+
+    const { getFilterFacets } = await import('@/lib/products-page-data');
+    let facets = getFilterFacets();
+    expect(facets.hasPrice).toBe(false);
+    expect(facets.hasRating).toBe(false);
+
+    // One genuinely priced, rated product is enough to offer the controls.
+    const db2 = new Database(tmpDbPath);
+    db2.prepare("UPDATE products SET current_price = 1499, rating = 4.5 WHERE id = 'z0'").run();
+    db2.close();
+
+    facets = getFilterFacets();
+    expect(facets.hasPrice).toBe(true);
+    expect(facets.hasRating).toBe(true);
+  });
 });
