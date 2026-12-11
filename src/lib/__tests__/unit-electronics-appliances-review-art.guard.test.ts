@@ -60,12 +60,14 @@ const dims = (buf: Buffer) => {
   const b = buf.readUInt32LE(21);
   return { w: (b & 0x3fff) + 1, h: ((b >> 14) & 0x3fff) + 1 };
 };
-// SPEC RE-CUT (owner re-delivery): department banners ship at 4800x1600, not
-// the 2400x800 the first package carried. The huge banner is the owner's own
-// export and stays byte-for-byte; the test pins what is on disk, which is what
-// renders.
+// SPEC RE-CUT twice: 2400x800 -> 4800x1600 (owner re-delivery) -> 1920x640
+// (2026-12-11). The 4800px originals were 233 MB of repository and no visitor
+// ever received more than 1920px (the hero band is sizes="100vw" and
+// deviceSizes top out at 1920), which is why hPanel's clone timed out and every
+// deploy failed. The bytes on disk are still the delivered bytes — re-pinned
+// with scripts/repin-art-manifests.mjs — and the test pins what renders.
 const expectedDims = (file: string) =>
-  /department-banner/.test(file) ? [4800, 1600] : /category-card/.test(file) ? [1200, 900] : [800, 800];
+  /department-banner/.test(file) ? [1920, 640] : /category-card/.test(file) ? [1200, 900] : [800, 800];
 const isBanner = (file: string) => /-department-banner|-banner(-phone)?\.webp$/.test(file);
 /** `aly00029-gaming-play-category-card.webp` → `gaming-play`. */
 const slugOf = (file: string) => file.replace(/^aly\d{5}-/, '').replace(/-department-banner\.webp$|-banner-phone\.webp$|-banner\.webp$|-category-card\.webp$|-subcategory-thumb\.webp$/, '');
