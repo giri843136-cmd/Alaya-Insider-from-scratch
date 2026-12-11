@@ -147,6 +147,7 @@ export async function GET(request: Request) {
   let products = 0;
   let images: {
     ok: boolean;
+    productsWithImages?: number;
     checked: number;
     missingCount: number;
     sampled?: boolean;
@@ -197,6 +198,13 @@ export async function GET(request: Request) {
     const report = checkImageIntegrity(sample.rows);
     images = {
       ok: report.ok,
+      // HOW MANY products carry an image at all, next to how much was checked.
+      // Without this, `checked: 20, missingCount: 0` reads as a healthy
+      // catalogue while saying nothing about the 57,616 products that hold no
+      // photograph. The audit used to count every row as image-bearing
+      // (primary_image is `TEXT DEFAULT ''`, never NULL), so this number was the
+      // one nobody could see.
+      productsWithImages: withImages,
       checked: report.checked,
       missingCount: report.missing.length,
       // Do the PRODUCTS hold their images, not just the disk? See
