@@ -486,6 +486,14 @@ export default function AdminImport() {
             file to its product. Files supplied this way are recorded as{' '}
             <span className="font-medium text-gray-700">owner-supplied-archive</span>, not as a supplier permission.
           </p>
+          <p className="mt-1 text-xs text-gray-500">
+            This box carries <span className="font-medium text-gray-700">one</span> archive, for a shop-sized batch
+            (up to 5,000 files and 64 MB). A whole catalogue — the 56,769-row feed needs 53,487 photographs — is
+            built and imported from the command line instead:{' '}
+            <code className="text-gray-700">node scripts/build-image-archive.mjs</code> then{' '}
+            <code className="text-gray-700">node scripts/import-feed.mjs &lt;file.csv&gt; --images &lt;dir&gt; --yes</code>.
+            Same manifest rule, split into volumes so nothing has to fit in one upload.
+          </p>
           {imageArchive && (
             <p className="mt-1 text-xs text-emerald-700">“{imageArchive.name}” will be read with this submission.</p>
           )}
