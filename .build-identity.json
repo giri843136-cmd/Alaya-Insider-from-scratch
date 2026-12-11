@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "ceab83928376076416eaab0a2fe4acb951bdbf78",
+  "commit": "650e7814de87d91672ad7f1e668400ac5f2837b5",
   "branch": "arena/cc60ef82-alaya-insider-from-scratch",
-  "committedAt": "2026-12-11T10:43:24+00:00",
+  "committedAt": "2026-12-11T10:57:50+00:00",
   "dirty": false,
-  "generatedAt": "2026-12-11T10:43:24.805Z",
+  "generatedAt": "2026-12-11T10:57:50.751Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
-  "fileCount": 2178,
-  "digest": "fbec177b1ebc05095f8ad85a0c842087df867443ca1c470e8d07980fdc3b05d5",
+  "fileCount": 2180,
+  "digest": "7e7074a74d613afce224e527fd4c9637f67880dae604f0aa4309434c6db75abd",
   "files": [
     {
       "p": ".env.example",
@@ -502,8 +502,8 @@
     },
     {
       "p": "data/imports/tatacliq-feed-01-full/README.md",
-      "s": 7854,
-      "h": "51be96ce2e64770c900f0ae06693bdf97a882bcf9bba5f1a25279344a49ba2e8"
+      "s": 8035,
+      "h": "1a3f0e6e409f642b32bb3513b4837d829b8bf213723ee3c51d9fd161e50b9ee7"
     },
     {
       "p": "data/imports/tatacliq-feed-01-full/publish-report.json",
@@ -7366,6 +7366,11 @@
       "h": "13c61e877ef0df1bdd9aef896a53da6e1ef2ea0df2018cbb26b42537501eda00"
     },
     {
+      "p": "src/app/api/admin/image-fetch-probe/route.ts",
+      "s": 6041,
+      "h": "eda7ecaab7aed587bc81f5e6f9b6fefa1b2ae7ccec686a8a29548d0068a08cae"
+    },
+    {
       "p": "src/app/api/admin/image-provenance/route.ts",
       "s": 1627,
       "h": "15d5f660205b322d8cc29ef25eee81a49f4c89f75833455ecdf2f70a64fd3493"
@@ -8597,8 +8602,8 @@
     },
     {
       "p": "src/lib/__tests__/content-invalidation.guard.test.ts",
-      "s": 7494,
-      "h": "053a958b33aaf6fc1b8b64068a2cd6fd6d55b1a259206e67d98c61eb9ba04791"
+      "s": 7655,
+      "h": "d5a81adb665365efdab3902424e1deb0b855debe07a6b9483cc0ffb6a38852ec"
     },
     {
       "p": "src/lib/__tests__/content-revision.guard.test.ts",
@@ -8754,6 +8759,11 @@
       "p": "src/lib/__tests__/image-crop.test.ts",
       "s": 5930,
       "h": "c542396d7e0f14e225601e50a20b1972f8e6f4b862ca2076054079324fb60b3c"
+    },
+    {
+      "p": "src/lib/__tests__/image-fetch-probe.guard.test.ts",
+      "s": 2225,
+      "h": "96236195fbc395c348ee6a0fcb824e56ddf83fc8d112244ff4e20f1c8ee944b5"
     },
     {
       "p": "src/lib/__tests__/image-intake.guard.test.ts",

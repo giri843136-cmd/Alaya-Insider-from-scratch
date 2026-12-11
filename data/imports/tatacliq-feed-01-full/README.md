@@ -108,9 +108,13 @@ feed. Not one has a second. So each row carries its single real photograph and a
 **That is a limit of the feed, not of the supplier.** Corrected 2026-12-11 after
 checking actual listing pages:
 
-- `MP000000032498528` (Libas kurta set) — **9** distinct photographs on its page,
+- `MP000000032498528` (Libas kurta set) — **7** distinct photographs on its page,
   all under the same product id, differing only in the image's own timestamp.
-- `MP000000017807786` (Tayhaa vase) — **4** distinct renditions.
+- `MP000000017807786` (Tayhaa vase) — **3** distinct renditions.
+
+(Counted from the ids actually present in each page's image list; an earlier
+version of this note said 9 and 4, which counted a repeated primary and a
+rendition of the same view.)
 
 Measured over the whole file: `gallery_images` is empty on **56,769 of 56,769**
 rows; `image_source` is `supplier-permissioned` on all of them. So the earlier
