@@ -193,6 +193,26 @@ describe('link import — route wiring', () => {
     expect(linkAt).toBeLessThan(pickerAt);
   });
 
+  it('keys the resume journal on the CONTENT, not just the URL', () => {
+    // He reuses Drive links. If the key were the URL alone, a regenerated feed at
+    // the same address would "resume" past every row of the NEW file and report
+    // success over an untouched catalogue.
+    const src = read('src/app/api/admin/products/import-link/route.ts');
+    expect(src).toMatch(/contentDigest/);
+    const key = src.match(/function journalKey\(([^)]+)\)/);
+    expect(key).toBeTruthy();
+    expect(key![1]).toMatch(/digest/);
+  });
+
+  it('refuses to resume a replaced file at the same URL', () => {
+    const src = read('src/app/api/admin/products/import-link/route.ts');
+    // The digest must be computed from the bytes actually downloaded...
+    expect(src).toMatch(/const digest = contentDigest\(csv\)/);
+    // ...and used by BOTH the read and the write, or one half goes stale.
+    expect(src).toMatch(/readJournal\(body\.url, lines\.length, digest\)/);
+    expect(src).toMatch(/writeJournal\(body\.url, lines\.length, digest, done\)/);
+  });
+
   it('shares one import loop with the CLI', () => {
     // The whole point: a fix in one door reaches the other.
     expect(read('scripts/import-feed.mjs')).toMatch(/from '\.\.\/src\/lib\/feed-import\.ts'/);
