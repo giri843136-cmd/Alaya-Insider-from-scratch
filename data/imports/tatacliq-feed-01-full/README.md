@@ -99,13 +99,31 @@ and the towel is still in Bath Rituals.
 
 ---
 
-## Images: one real photograph per product
+## Images: one photograph in the FEED, but not one on the supplier's site
 
-Every one of the 56,771 products carries exactly one `image_url` in the feed. Not
-one has a second. So each row carries its single real photograph and an **empty
-gallery** rather than a padded one; import fetches and stores it.
+Every one of the 56,771 products carries exactly one `image_url` in the campaign
+feed. Not one has a second. So each row carries its single real photograph and an
+**empty gallery** rather than a padded one.
 
-Three images per product cannot come from this feed without inventing URLs.
+**That is a limit of the feed, not of the supplier.** Corrected 2026-12-11 after
+checking actual listing pages:
+
+- `MP000000032498528` (Libas kurta set) — **9** distinct photographs on its page,
+  all under the same product id, differing only in the image's own timestamp.
+- `MP000000017807786` (Tayhaa vase) — **4** distinct renditions.
+
+Measured over the whole file: `gallery_images` is empty on **56,769 of 56,769**
+rows; `image_source` is `supplier-permissioned` on all of them. So the earlier
+statement that extra views "cannot come from this feed without inventing URLs" is
+right about the FEED and wrong about the SUPPLIER — the views exist, they are on
+`img.tatacliq.com` under the same granted host, and they can be read from each
+row's own `canonical_url`.
+
+Filling them is a separate, deliberate decision (56,769 page fetches against the
+supplier's site, plus dedupe and re-import of `gallery_images`). It is **not**
+needed for a product to be live and correct: `primary_image` is populated on
+1,000 reviewed products, `image_source` records the permission, and the gallery
+is empty rather than padded with an invented URL.
 
 ---
 
