@@ -47,6 +47,17 @@ export type BatchImportOptions = {
   noImages?: boolean;
   /** Reuse images already stored and only write product rows. */
   skipImages?: boolean;
+  /**
+   * Pictures that arrived as FILES, not links (a multi-volume archive the owner
+   * built where the supplier CDN could be reached). Called with each batch's CSV
+   * before any download is attempted, and must return it with the image cells it
+   * can resolve rewritten to site-local paths.
+   *
+   * It is per BATCH on purpose: the whole file is 197 MB, and rewriting it in one
+   * `String.replace` would hold three copies of it in memory on a small server.
+   * A batch is ~1.3 MB, so peak memory does not grow with the catalogue.
+   */
+  imagesFromFiles?: (chunk: string) => string;
   /** Called after each batch, for a progress line. Never throws. */
   onProgress?: (p: BatchProgress) => void;
   /** Stop after this many rows (a pilot run). 0/undefined = all of them. */
@@ -151,6 +162,12 @@ export async function importCsvInBatches(
 
     const slice = lines.slice(offset, Math.min(offset + batchSize, total));
     let chunk = `${header}\n${slice.join('\n')}\n`;
+
+    // 0. pictures that are already FILES. This runs first, exactly as the panel
+    //    does it: a file supplied in the archive is on disk before the download
+    //    pass, so a link that can still be fetched is REUSED rather than
+    //    downloaded a second time, and a link the CDN refuses is already resolved.
+    if (opts.imagesFromFiles) chunk = opts.imagesFromFiles(chunk);
 
     // 1. images, exactly as the route does it
     let resolveImageUrl: ((url: string) => string | null) | undefined;

@@ -50,6 +50,10 @@ import { importCsvInBatches } from '../src/lib/feed-import.ts';
 import { ensureDbReady } from '../src/lib/init.ts';
 import { getDb } from '../src/lib/db.ts';
 import { resolveDbLocation } from '../src/lib/db-path.ts';
+// Images that arrived as FILES rather than links: one folder of part-NNN.zip
+// volumes beside one manifest.csv, written by scripts/build-image-archive.mjs.
+import { storeArchiveVolumes } from '../src/lib/supplier-image-archive-volumes.ts';
+import { applyArchiveImages } from '../src/lib/supplier-image-archive.ts';
 
 const BATCH = 380; // under the 400-image ceiling per intake run, and a sane tx size
 
@@ -151,11 +155,20 @@ Import a whole feed CSV into the catalogue, in one command.
   --skip-images    reuse images already stored and only write product rows
   --no-resume      re-process every batch even if its products are already imported
   --no-images      do not fetch images at all (rows with external images will be refused)
+  --images <dir>   store pictures from a multi-volume archive built by
+                   scripts/build-image-archive.mjs, before any download is tried
 
 Examples
   node scripts/import-feed.mjs data/imports/tatacliq-feed-01-full/PUBLISH-READY.csv --dry-run
   node scripts/import-feed.mjs data/imports/tatacliq-feed-01-full/PUBLISH-READY.csv --limit 50 --yes
   node scripts/import-feed.mjs data/imports/tatacliq-feed-01-full/PUBLISH-READY.csv --yes
+
+When the supplier CDN refuses this server (HTTP 403), build the pictures where
+they CAN be fetched, then import the feed with them in one command:
+
+  node scripts/build-image-archive.mjs <file.csv> --out images --check
+  node scripts/build-image-archive.mjs <file.csv> --out images
+  node scripts/import-feed.mjs <file.csv> --images images --yes
 
 Via npm, put a bare -- before the flags or npm will eat --yes itself:
   npm run import:feed data/imports/tatacliq-feed-01-full/PUBLISH-READY.csv -- --yes
@@ -218,6 +231,7 @@ async function main() {
   const batchSize = Number(arg('batch', String(BATCH))) || BATCH;
   const skipImages = has('skip-images');
   const noImages = has('no-images');
+  const imagesDir = arg('images', '');
   // Resumable by default: a batch whose products are already in the catalogue is
   // skipped without re-fetching a single image. That is what makes a run that
   // dies at row 40,000 continue from row 40,000 instead of starting over.
@@ -297,11 +311,48 @@ async function main() {
   const startAt = Math.min(resumeFrom, total);
   let lastShown = -1;
 
+  // ---- pictures that arrived as FILES ------------------------------------
+  // Read BEFORE the loop and stored ONCE, not per batch: `storeArchiveImages`
+  // reuses a file that is already on disk, so re-reading 27 volumes for every
+  // one of 150 batches would do the same work 150 times. The per-batch hook then
+  // only REWRITES the cells, which is a string operation.
+  let imagesFromFiles;
+  if (imagesDir) {
+    const abs = path.resolve(imagesDir);
+    if (!fs.existsSync(abs)) {
+      console.error(`\n--images ${imagesDir}: no such folder.`);
+      process.exit(1);
+    }
+    console.log(`\nImage archive: ${abs}`);
+    const report = storeArchiveVolumes(abs, {
+      readdir: (d) => fs.readdirSync(d),
+      readFile: (f) => fs.readFileSync(f),
+    }, { uploadedBy: actor.id });
+    console.log(`  volumes read: ${report.volumesRead.length}`);
+    console.log(`  pictures on the site: ${report.stored + report.reused} of ${report.claimed} (${report.stored} new, ${report.reused} already there)`);
+    if (report.failed) {
+      console.log(`  pictures that could NOT be stored: ${report.failed}`);
+      for (const f of report.failures.slice(0, 5)) console.log(`    - ${f.reason}: ${f.sourceUrl.slice(0, 90)}`);
+    }
+    if (!report.byUrl.size) {
+      console.error(
+        '\nThe archive supplied no usable picture, so this run would refuse every row for an\n' +
+          'external image URL. Nothing was imported. Fix the archive (or rebuild it with\n' +
+          'scripts/build-image-archive.mjs) and run again.',
+      );
+      process.exit(1);
+    }
+    const missingInFile = allLines.filter((l) => /https:\/\/img\.tatacliq\.com\//i.test(l)).length;
+    if (missingInFile === 0) console.log('  every image cell in this file already points at the site.');
+    imagesFromFiles = (chunk) => applyArchiveImages(chunk, report.byUrl);
+  }
+
   const result = await importCsvInBatches(db, header + '\n' + allLines.slice(startAt, total).join('\n') + '\n', {
     userId: actor.id,
     batchSize,
     noImages,
     skipImages,
+    imagesFromFiles,
     onProgress: (p) => {
       const done = startAt + p.processed;
       const pct = ((done / total) * 100).toFixed(1);
