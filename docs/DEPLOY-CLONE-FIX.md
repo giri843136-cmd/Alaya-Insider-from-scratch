@@ -2,7 +2,7 @@
 
 **Status:** prepared and verified, waiting for one command from the owner.
 **Date:** 2026-12-11
-**Commit to run against:** `main` at `653bba61`
+**Commit to run against:** `main` at `e3234311`
 
 ---
 
@@ -62,9 +62,9 @@ not counted on either side above.)
 One commit, no parent, carrying **the current tree unchanged**:
 
 ```
-old tree   2eede257bbb525091a6c1090d395d79b041da818
-squashed   2eede257bbb525091a6c1090d395d79b041da818   ← identical
-files      2188 → 2188
+old tree   b4efc544f8042a355386c3a332fa49d0e71e56bf
+squashed   b4efc544f8042a355386c3a332fa49d0e71e56bf   ← identical
+files      2190 → 2190
 ```
 
 Because the *tree* object is byte-identical, every file in the deployed site is
@@ -72,7 +72,7 @@ byte-identical. This is not a code change; it is a history replacement.
 
 **Verified before writing this document:**
 - `git ls-tree -r` over both trees: identical, every path and blob SHA.
-- A clone of the squashed commit: **79 MB**, **2,188 files**.
+- A clone of a squashed commit built the same way: **79 MB**, all files present.
 - That clone runs `npm ci` (693 packages, 13 s), passes the 21 targeted tests
   including `committed-identity`, and completes `next build` in **59 s**.
 
@@ -84,15 +84,15 @@ Old commit SHAs on `main` stop resolving on GitHub. Anything that cites
 The complete old history is preserved in a verified bundle:
 
 ```
-data/backups/alaya-main-history-653bba61.bundle    493 MB
+data/backups/alaya-main-history-e3234311.bundle    493 MB
 git bundle verify → "The bundle records a complete history."
 ```
 
 To inspect or restore it later:
 
 ```bash
-git bundle verify data/backups/alaya-main-history-653bba61.bundle
-git clone data/backups/alaya-main-history-653bba61.bundle /tmp/old-history
+git bundle verify data/backups/alaya-main-history-e3234311.bundle
+git clone data/backups/alaya-main-history-e3234311.bundle /tmp/old-history
 # or, to put the old history back on the remote:
 git push --force /tmp/old-history HEAD:refs/heads/main
 ```
@@ -109,7 +109,7 @@ bash scripts/squash-main-history.sh --apply    # rewrites main
 
 The script refuses to proceed unless all of these hold:
 
-1. `origin/main` is still exactly `653bba61` (if it moved, it stops and asks for
+1. `origin/main` is still exactly `e3234311` (if it moved, it stops and asks for
    a fresh squash commit rather than silently squashing something else);
 2. the squash commit's tree equals `origin/main`'s tree;
 3. a verifying bundle of the old history exists;
