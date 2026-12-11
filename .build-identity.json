@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "1bd480eaac99710d1ad1a205c848d2445cf75469",
+  "commit": "29d0d947f205b3558b9beaec9b7e512d361da9a0",
   "branch": "arena/cc60ef82-alaya-insider-from-scratch",
-  "committedAt": "2026-12-11T11:32:24+00:00",
+  "committedAt": "2026-12-11T11:40:55+00:00",
   "dirty": false,
-  "generatedAt": "2026-12-11T11:32:26.213Z",
+  "generatedAt": "2026-12-11T11:40:55.478Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
-  "fileCount": 2185,
-  "digest": "5ab89bca547a61ea661fc0a5e1ffb5997f21c088078517a39bebf2b4627a2ef2",
+  "fileCount": 2187,
+  "digest": "bab67627a425c9e240838bdbb3a7595f2f30355dca4e019ca2c8cfe3813c7b4b",
   "files": [
     {
       "p": ".env.example",
@@ -7477,8 +7477,8 @@
     },
     {
       "p": "src/app/api/admin/products/route.ts",
-      "s": 18108,
-      "h": "11856d51dd4c8ccee7784254ca322b8cbdcb8613e266aa74be4aa21f983b2d26"
+      "s": 18135,
+      "h": "3a9c46f024a54c90b61889b647f0f1fdd8b31fcd7554e899ba0d304be6a8bb92"
     },
     {
       "p": "src/app/api/admin/products/supplier-rank/route.ts",
@@ -7537,8 +7537,8 @@
     },
     {
       "p": "src/app/api/articles/route.ts",
-      "s": 5298,
-      "h": "5b4e0f24ad5c953431b9afa6a0840ac599ad0fc15290d6dc09e13c51d063f99f"
+      "s": 5638,
+      "h": "ec17ce8d968bd42a8dcbfad80c593527fb0da33657e45159b234d6a7b944bff1"
     },
     {
       "p": "src/app/api/auth/2fa/disable/route.ts",
@@ -7762,8 +7762,8 @@
     },
     {
       "p": "src/app/api/products/route.ts",
-      "s": 3362,
-      "h": "343d4d9d12f8a5839fc3800c8240afd4314f84a5808088dc39c8e3680c285f06"
+      "s": 3628,
+      "h": "5e0c4bd68352bba95b9a67cf6d4f13dddf3bf2c6e15afd9200b327c29662dbbc"
     },
     {
       "p": "src/app/api/products/sample-csv/route.ts",
@@ -9251,6 +9251,11 @@
       "h": "0163fdd87fc355ce07add92e6ca6bf941ec836b64d22286d61ca3f56d441b1fb"
     },
     {
+      "p": "src/lib/__tests__/query-int.guard.test.ts",
+      "s": 1824,
+      "h": "c627e8130a598c335bc5059badf88dbc0216e93867bde6827426ab4e7485aa4b"
+    },
+    {
       "p": "src/lib/__tests__/recently-viewed.test.ts",
       "s": 1251,
       "h": "2e5f1b45bd375a19730500f7ee8463badf381e8cf0274c2c9584cb0e5d70aa3a"
@@ -10599,6 +10604,11 @@
       "p": "src/lib/purge-references.ts",
       "s": 1755,
       "h": "77eb020bbaa73c6ead24204c539a036111454555e601f76bdb164a7253794bb3"
+    },
+    {
+      "p": "src/lib/query-int.ts",
+      "s": 1458,
+      "h": "6733b5c01f2770782e646a8c441489c186b04688441eb546ebe3a4ce65c754b1"
     },
     {
       "p": "src/lib/rail-keys.ts",
