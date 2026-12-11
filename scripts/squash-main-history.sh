@@ -20,7 +20,7 @@
 # WHAT IT COSTS. Old commit SHAs on main stop resolving on GitHub. The complete
 # old history is in a bundle you can restore from at any time:
 #
-#     data/backups/alaya-main-history-653bba61.bundle   (493 MB, verified)
+#     data/backups/alaya-main-history-e3234311.bundle   (493 MB, verified)
 #
 # USAGE
 #     bash scripts/squash-main-history.sh                 # dry run, prints checks
@@ -39,8 +39,8 @@ APPLY=0
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
 
-NEW_COMMIT="d097946d92c920c97d8e5b10e854a7d5131c8760"
-OLD_MAIN="653bba6144afea2c4cdcdf44af6f9a6fa21af848"
+NEW_COMMIT="d0c0e44a483881847b8ccbcf475180bec3872b97"
+OLD_MAIN="e323431180792104578cbc12c3057084a32db7c0"
 
 echo "== 1. fetch current remote state =="
 git fetch origin --prune
@@ -70,11 +70,11 @@ if ! git cat-file -e "$NEW_COMMIT^{commit}" 2>/dev/null; then
     git commit-tree 'origin/main^{tree}' -m "Squash history: one commit carrying the exact current tree
 
 Every deploy since 2026-12-11 failed with 'Cloning timed out after 14 minutes'.
-The cause is history size, not the build: 3,998 past versions of category art
-kept 462 MB reachable, so a clone transferred 488 MB.
+The cause is history size, not the build: thousands of past versions of category
+art kept 462 MB reachable, so a clone transferred 488 MB.
 
 This commit carries the tree of ${OLD_MAIN} unchanged —
-same 2,188 files, same blob SHAs — with no parent."
+same files, same blob SHAs — with no parent."
   )"
 fi
 
