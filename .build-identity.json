@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "12ece25ec6b449df3e6f3aa2a53e7e3e87dc6703",
+  "commit": "afd9b3c9faca373484b39e6f8df04c1cae9c2724",
   "branch": "arena/cc60ef82-alaya-insider-from-scratch",
-  "committedAt": "2026-12-11T16:07:38+00:00",
+  "committedAt": "2026-12-11T16:27:52+00:00",
   "dirty": false,
-  "generatedAt": "2026-12-11T16:07:38.602Z",
+  "generatedAt": "2026-12-11T16:27:52.526Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
-  "fileCount": 2191,
-  "digest": "adc1acf58146ef2613a0d92f704f712b3cbc79a9590ac9315c802003485dfaa0",
+  "fileCount": 2192,
+  "digest": "6d4d82214c0b141ca8ad5c19b9f2380e3b86f329877576adc5237c1fb697e128",
   "files": [
     {
       "p": ".env.example",
@@ -7807,8 +7807,8 @@
     },
     {
       "p": "src/app/api/system-health/route.ts",
-      "s": 6969,
-      "h": "7400f9e287542d27259c706ccdafdd9df2f6833dcfdb2cb4915e22a83b84170f"
+      "s": 6917,
+      "h": "57ed90c961222f966cbb9de81174f3a1ab735e5bee057d9992aa3f76019b62b7"
     },
     {
       "p": "src/app/api/upload/route.ts",
@@ -7832,8 +7832,8 @@
     },
     {
       "p": "src/app/api/version/route.ts",
-      "s": 17114,
-      "h": "357fd4674e5ff9d5806f26b1a72ba430fbbba7cbaadced0908fa01284a168093"
+      "s": 17062,
+      "h": "474ff141e6ae37960fb316503a5fc51ad5639da4da57c2f9dd09237b2b3a0514"
     },
     {
       "p": "src/app/error.tsx",
@@ -8456,6 +8456,11 @@
       "h": "d01ef9029aea8956a926e3c34e929b0fb0c7ba13a9b3f87b4cd1cf763abe165a"
     },
     {
+      "p": "src/lib/__tests__/api-helpers-pagination.guard.test.ts",
+      "s": 1630,
+      "h": "aad54815fe65b30d7e78dc2ecc5b07886c71927445a1bc1c83f28d52bd13e303"
+    },
+    {
       "p": "src/lib/__tests__/app-rev.guard.test.ts",
       "s": 11796,
       "h": "455950524c37e5468c9cf7f40f48d7f58bde8042ed28441b7234342de168c7ff"
@@ -8807,8 +8812,8 @@
     },
     {
       "p": "src/lib/__tests__/image-integrity.guard.test.ts",
-      "s": 4443,
-      "h": "7d1a5c2193d3b6af20000dc63c70a8e1a3d0d1454a49c0f99fec97da9daeec2b"
+      "s": 7584,
+      "h": "16f9353e5aaa31ca3e4c077108efa5973ed488f4707d3ed56b158e32eab066b3"
     },
     {
       "p": "src/lib/__tests__/image-provenance-csv.guard.test.ts",
@@ -9972,8 +9977,8 @@
     },
     {
       "p": "src/lib/api-helpers.ts",
-      "s": 1146,
-      "h": "d4fbc6ede47658b8f82784207232f880e9adaf1173a3acb57b7013efd5242d9c"
+      "s": 1319,
+      "h": "c72b40c9e1fc3f35449fda04e5f5becb44486d6e5a0e0bf7e607fb1064582672"
     },
     {
       "p": "src/lib/appliances-review-art.ts",
@@ -10297,8 +10302,8 @@
     },
     {
       "p": "src/lib/image-integrity.ts",
-      "s": 4771,
-      "h": "3f4ad586174597de3663c467bf32c8fcb8d2021c362d88acd0c7a3224ccac561"
+      "s": 5623,
+      "h": "7422663b005ad2df63146493553cbbe1b38ca55414d7f1ae2b300fa597bb3803"
     },
     {
       "p": "src/lib/image-provenance-csv.ts",

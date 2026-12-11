@@ -3,7 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import getDb from '@/lib/db';
 import { ensureDbReady } from '@/lib/init';
-import { checkImageIntegrity } from '@/lib/image-integrity';
+import { checkImageIntegrity, HAS_IMAGE_DATA_SQL } from '@/lib/image-integrity';
 import { openServedMedia } from '@/lib/media-serve';
 import { contentSnapshot, type ContentSnapshot } from '@/lib/content-revision';
 import { lastSeedReport, seedFileOnDisk, bundledSeedAvailable } from '@/lib/seed-catalogue';
@@ -170,7 +170,7 @@ export async function GET(request: Request) {
       (db
         .prepare(
           `SELECT COUNT(*) AS n FROM products
-            WHERE deleted_at IS NULL AND (primary_image IS NOT NULL OR gallery_images IS NOT NULL)`,
+            WHERE deleted_at IS NULL AND ${HAS_IMAGE_DATA_SQL}`,
         )
         .get() as any)?.n ?? 0,
     );
@@ -189,7 +189,7 @@ export async function GET(request: Request) {
                SELECT slug, primary_image, gallery_images,
                       ROW_NUMBER() OVER (ORDER BY slug) AS rn
                  FROM products
-                WHERE deleted_at IS NULL AND (primary_image IS NOT NULL OR gallery_images IS NOT NULL)
+                WHERE deleted_at IS NULL AND ${HAS_IMAGE_DATA_SQL}
              ) WHERE (rn - 1) % ? = 0 LIMIT ?`,
           )
           .all(step, IMAGE_SAMPLE) as any[]);

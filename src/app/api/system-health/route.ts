@@ -4,7 +4,7 @@ import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
 import { isEmailConfigured, testSmtpConnection } from '@/lib/email';
 import { resolveImportBudget, hostMemoryLimitMiB, suggestedBudgetMiB } from '@/lib/import-budget';
-import { checkImageIntegrity } from '@/lib/image-integrity';
+import { checkImageIntegrity, HAS_IMAGE_DATA_SQL } from '@/lib/image-integrity';
 import fs from 'fs';
 import path from 'node:path';
 import { ensureMediaStorage, resolveMediaStorage } from '@/lib/media-storage';
@@ -92,7 +92,7 @@ export async function GET() {
   const IMAGE_SAMPLE_SIZE = 400;
   const imageRowCount = Number(
     (db.prepare(
-      "SELECT COUNT(*) AS n FROM products WHERE deleted_at IS NULL AND (primary_image IS NOT NULL OR gallery_images IS NOT NULL)"
+      `SELECT COUNT(*) AS n FROM products WHERE deleted_at IS NULL AND ${HAS_IMAGE_DATA_SQL}`
     ).get() as any)?.n ?? 0,
   );
   const imageStep = Math.max(1, Math.ceil(imageRowCount / IMAGE_SAMPLE_SIZE));
@@ -102,7 +102,7 @@ export async function GET() {
       SELECT slug, primary_image, gallery_images,
              ROW_NUMBER() OVER (ORDER BY slug) AS rn
       FROM products
-      WHERE deleted_at IS NULL AND (primary_image IS NOT NULL OR gallery_images IS NOT NULL)
+      WHERE deleted_at IS NULL AND ${HAS_IMAGE_DATA_SQL}
     )
     WHERE (rn - 1) % ? = 0
     LIMIT ?

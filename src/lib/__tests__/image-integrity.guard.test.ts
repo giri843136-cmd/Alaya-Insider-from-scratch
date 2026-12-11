@@ -104,3 +104,73 @@ describe('image integrity', () => {
     expect(report.productsWithImages).toBe(0);
   });
 });
+
+/**
+ * The predicate that decides which products the image audit looks at.
+ *
+ * Owner question, never answered until now: "which screen shows only one
+ * product?" The image audit was the reverse: it counted EVERY product as having
+ * image data. `primary_image` is `TEXT DEFAULT ''` and `gallery_images` is
+ * `TEXT DEFAULT '[]'`, so an imported row with no photograph stores empty text,
+ * never NULL. `IS NOT NULL` is true for the whole catalogue, so the audit
+ * sampled mostly empty rows and could report "no missing references" having
+ * looked at almost no real images.
+ */
+describe('HAS_IMAGE_DATA_SQL', () => {
+  function catalogue() {
+    const Database = require('better-sqlite3');
+    const db = new Database(':memory:');
+    // Exactly the defaults src/lib/schema.ts declares.
+    db.exec(
+      "CREATE TABLE products (slug TEXT, primary_image TEXT DEFAULT '', gallery_images TEXT DEFAULT '[]', deleted_at TEXT)",
+    );
+    const insert = db.prepare('INSERT INTO products (slug, primary_image, gallery_images) VALUES (?,?,?)');
+    insert.run('no-image', '', '[]');                     // the common imported row
+    insert.run('nulls', null, null);                      // older/seed row
+    insert.run('primary', '/images/a.jpg', '[]');
+    insert.run('gallery', '', '["/images/b.jpg"]');
+    insert.run('both', '/images/c.jpg', '["/images/d.jpg"]');
+    insert.run('archived', '/images/e.jpg', '[]');
+    db.prepare("UPDATE products SET deleted_at = datetime('now') WHERE slug = 'archived'").run();
+    return db;
+  }
+
+  it('selects the products that actually carry a picture, not the whole catalogue', () => {
+    const { HAS_IMAGE_DATA_SQL } = require('@/lib/image-integrity');
+    const db = catalogue();
+    const rows = db
+      .prepare(`SELECT slug FROM products WHERE deleted_at IS NULL AND ${HAS_IMAGE_DATA_SQL} ORDER BY slug`)
+      .all() as { slug: string }[];
+    expect(rows.map((r) => r.slug)).toEqual(['both', 'gallery', 'primary']);
+  });
+
+  it('is not the predicate it replaced, which counted empty rows as image data', () => {
+    const { HAS_IMAGE_DATA_SQL } = require('@/lib/image-integrity');
+    const db = catalogue();
+    const before = Number(
+      (db
+        .prepare(
+          'SELECT COUNT(*) AS n FROM products WHERE deleted_at IS NULL AND (primary_image IS NOT NULL OR gallery_images IS NOT NULL)',
+        )
+        .get() as { n: number }).n,
+    );
+    const after = Number(
+      (db.prepare(`SELECT COUNT(*) AS n FROM products WHERE deleted_at IS NULL AND ${HAS_IMAGE_DATA_SQL}`).get() as {
+        n: number;
+      }).n,
+    );
+    // The old test counted 4 of the 4 live rows (including two that hold no
+    // picture at all); the correct answer is 3.
+    expect(before).toBe(4);
+    expect(after).toBe(3);
+  });
+
+  it('never reports an empty-string image as a real one', () => {
+    const { HAS_IMAGE_DATA_SQL } = require('@/lib/image-integrity');
+    const db = catalogue();
+    const onlyEmpty = db
+      .prepare(`SELECT COUNT(*) AS n FROM products WHERE slug = 'no-image' AND ${HAS_IMAGE_DATA_SQL}`)
+      .get() as { n: number };
+    expect(onlyEmpty.n).toBe(0);
+  });
+});
