@@ -1,8 +1,24 @@
 # Deploy fix: the clone timeout is history size
 
-**Status:** prepared, verified, and reduced to one button (no terminal required).
+**Status:** NOT NEEDED YET — read this box before running anything.
 **Date:** 2026-12-11
 **Runs against:** whatever `main` is when you run it — there is no pinned commit.
+
+> ### The clone timeout is gone on its own
+>
+> A build on `main` (`2d67ba7`) cloned the repository in **1m 23s** and then
+> failed much later, at the backup gate — not at the clone. The 14-minute clone
+> timeout that this document exists to fix did **not** reproduce.
+>
+> So do **not** squash history yet. As of this writing the repository still
+> reports ~505 MB and a green clone can turn red again if GitHub's clone cache
+> is cold, so this fix stays ready. But it rewrites `main`, and rewriting history
+> to solve a problem that is not currently happening is not worth it.
+>
+> **Run this only if a build actually fails at "Cloning repository" again.**
+> If it fails anywhere else, this is the wrong document.
+>
+> What actually broke the builds is recorded in `docs/BACKUP-BUILD-GATE.md`.
 
 ---
 

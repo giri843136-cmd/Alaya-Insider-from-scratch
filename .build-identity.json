@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "cf16cd789c77fdc3a240d924a076171f173077fe",
+  "commit": "2f68dbe347cea853ffc1f648e7377cbceed619b2",
   "branch": "arena/cc60ef82-alaya-insider-from-scratch",
-  "committedAt": "2026-12-11T15:25:17+00:00",
+  "committedAt": "2026-12-11T15:38:06+00:00",
   "dirty": false,
-  "generatedAt": "2026-12-11T15:25:19.694Z",
+  "generatedAt": "2026-12-11T15:38:06.440Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
-  "fileCount": 2190,
-  "digest": "726df565e22e213534a8aba1c823d28753c9edcc0df022030737e6fa8fb269bb",
+  "fileCount": 2191,
+  "digest": "e4cf868e23fbf6aba6e7ecc5e636a88769f48011113e2e02c1776ee929c72d72",
   "files": [
     {
       "p": ".env.example",
@@ -621,6 +621,11 @@
       "h": "72ef90a355c774da21f29fa28b4e6effea406a2d82a7207bce2b127136a2f4f9"
     },
     {
+      "p": "docs/BACKUP-BUILD-GATE.md",
+      "s": 5592,
+      "h": "f6381b138d2648941e5e2b0e3962373d635a2b2786cfdfde9de60586ad8ab968"
+    },
+    {
       "p": "docs/CAPACITY-2-LAKH.md",
       "s": 5776,
       "h": "8da41b48d6e8d737b903a49d163d37f79514c98227683cdb004c99b01f89bdc1"
@@ -642,8 +647,8 @@
     },
     {
       "p": "docs/DEPLOY-CLONE-FIX.md",
-      "s": 6374,
-      "h": "bb535cea2d28ebc05e8159642cb3091b83687bfe8cdd790c8b2810568bb1bb8f"
+      "s": 7157,
+      "h": "5af3aec8f78341a50bfd105892d77546671cc17df861d4b7d861e095a6182245"
     },
     {
       "p": "docs/DEPLOY-CLONE-TIMEOUT-2026-12-11.md",
