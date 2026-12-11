@@ -70,6 +70,13 @@ export function ImportFromLink() {
 
   const post = async (mode: 'preview' | 'import') => {
     if (!url.trim()) { setError('Paste the CSV link first.'); return; }
+    if (!/^https?:\/\//i.test(url.trim())) {
+      setError(
+        'That is a file path, not a link. This box needs an https:// address (Share → Copy link in Drive). ' +
+          'To upload the file itself, use the "CSV or Excel workbook" box further down — but it only takes 2 MB.',
+      );
+      return;
+    }
     setBusy(mode);
     setError(null);
     try {
@@ -94,9 +101,14 @@ export function ImportFromLink() {
       <div>
         <h2 className="text-sm font-semibold text-gray-800">Import a whole feed from a link</h2>
         <p className="text-xs text-gray-500 mt-1 leading-relaxed">
-          For a file too big to upload. Paste the CSV&apos;s link — a Google Drive link works if the file is shared
-          as <strong>“Anyone with the link”</strong> — and the server downloads and imports it itself.
+          For a file too big to upload. Paste the <strong>CSV&apos;s</strong> link — a Google Drive link works if the
+          file is shared as <strong>“Anyone with the link”</strong> — and the server downloads and imports it itself.
           The 2 MB upload box below is not involved.
+        </p>
+        <p className="text-xs text-gray-500 mt-1 leading-relaxed">
+          A <strong>.zip</strong> holding the CSV is accepted too, and is the right thing to share when the CSV is
+          over 100 MB: it is read out of the archive and the file it used is reported. Any other zip is named with
+          what it actually held, so the next step is never a guess.
         </p>
       </div>
 

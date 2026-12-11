@@ -227,6 +227,13 @@ describe('a zip is a valid transport for the CSV', () => {
     expect(r.fromArchive).toBeUndefined();
   });
 
+  it('the panel promises the zip and refuses a file path with the right advice', () => {
+    const ui = fs.readFileSync('src/components/admin/ImportFromLink.tsx', 'utf8');
+    // The copy renders `.zip` in a <strong>, so match the sentence around it.
+    expect(ui).toMatch(/holding the CSV is accepted too/);
+    expect(ui).toMatch(/That is a file path, not a link/);
+  });
+
   it('says the link served a web page when it really did', async () => {
     const { fetchCsvFromLink } = require('@/lib/feed-import');
     await expect(
