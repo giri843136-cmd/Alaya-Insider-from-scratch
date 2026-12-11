@@ -476,6 +476,14 @@ export async function pruneOldBackups(config: OffsiteBackupConfig, now = Date.no
 const DAY_MS = 86_400_000;
 let timer: ReturnType<typeof setInterval> | null = null;
 let running = false;
+/**
+ * Manifests already known to be self-inconsistent and already replaced once in
+ * this process, so a host that keeps producing corrupt records cannot upload a
+ * fresh backup on every single boot. In memory on purpose: one replacement per
+ * process lifetime is the bound, and the replacement is verified before it is
+ * believed.
+ */
+const repairedManifests = new Set<string>();
 
 /**
  * Start the daily timer. Called once per process from the boot path: runs
@@ -551,7 +559,11 @@ export async function ensureBackupVerifiedBeforeSchedule(opts: {
   latestBackupManifest?: string | null;
   currentProducts?: number | null;
   lastRunProducts?: number;
-  verifyLatestBackup: () => Promise<{ ok: boolean; skipped?: boolean }>;
+  verifyLatestBackup: () => Promise<{
+    ok: boolean;
+    skipped?: boolean;
+    compared?: { counts: 'ok' | 'mismatch' | 'unavailable'; products: 'ok' | 'mismatch' | 'unavailable' };
+  }>;
   createBackup: () => Promise<unknown>;
 }): Promise<boolean> {
   const verification = opts.verificationStatus();
@@ -586,6 +598,21 @@ export async function ensureBackupVerifiedBeforeSchedule(opts: {
   // count triggers one replacement only when the existing archive fails its test.
   const report = await opts.verifyLatestBackup();
   if (report.ok || report.skipped) return false;
+
+  // An archive whose OWN manifest disagrees with its own restored bytes is a
+  // corrupt RECORD, not a stale snapshot: re-verifying it can never succeed, so
+  // refusing to replace it keeps every future deployment blocked on evidence
+  // that can never become true. Replace it once — the replacement writes its
+  // manifest from the bytes it uploaded — and remember the failed manifest so a
+  // host that somehow keeps producing bad records cannot upload on every boot.
+  const selfInconsistent = report.compared?.counts === 'mismatch' || report.compared?.products === 'mismatch';
+  const failedManifest = typeof opts.latestBackupManifest === 'string' ? opts.latestBackupManifest : null;
+  if (selfInconsistent && failedManifest && !repairedManifests.has(failedManifest)) {
+    repairedManifests.add(failedManifest);
+    await opts.createBackup();
+    return true;
+  }
+
   if (previousCountUnknown) {
     await opts.createBackup();
     return true;

@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "bed0f0c2388fac3f34ff1e482e33481baf679ebd",
+  "commit": "cf16cd789c77fdc3a240d924a076171f173077fe",
   "branch": "arena/cc60ef82-alaya-insider-from-scratch",
-  "committedAt": "2026-12-11T15:06:54+00:00",
+  "committedAt": "2026-12-11T15:25:17+00:00",
   "dirty": false,
-  "generatedAt": "2026-12-11T15:06:55.104Z",
+  "generatedAt": "2026-12-11T15:25:19.694Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
   "fileCount": 2190,
-  "digest": "885955fbfd61f46db7c629f7f080f99bfbae4ca80c265354dd342044f28a6d2e",
+  "digest": "726df565e22e213534a8aba1c823d28753c9edcc0df022030737e6fa8fb269bb",
   "files": [
     {
       "p": ".env.example",
@@ -9082,8 +9082,8 @@
     },
     {
       "p": "src/lib/__tests__/offsite-backup.guard.test.ts",
-      "s": 19665,
-      "h": "59c9ca215f0513f9c096bde4bcd3389f07a6583da0e47c7cb3db1be8907c4da0"
+      "s": 22152,
+      "h": "7b634da68f2c37a85c3a3c7a1a90315d1a9500b6c2d064e8067feda66548508d"
     },
     {
       "p": "src/lib/__tests__/og-meta.guard.test.ts",
@@ -10457,8 +10457,8 @@
     },
     {
       "p": "src/lib/offsite-backup.ts",
-      "s": 24178,
-      "h": "107c4dcfe3c6d0b473301c71c91de6e6b68cd32b682c85061416c7f00e8501fc"
+      "s": 25562,
+      "h": "80d874dce6ac0f28a921a0acaf56e996dd1c0a758dd009d90bd2f3efc1cbaef3"
     },
     {
       "p": "src/lib/onelink-server.ts",
