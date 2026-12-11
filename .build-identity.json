@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "c8ed8246be78261b3dff8580e1305bb76dac3640",
+  "commit": "12ece25ec6b449df3e6f3aa2a53e7e3e87dc6703",
   "branch": "arena/cc60ef82-alaya-insider-from-scratch",
-  "committedAt": "2026-12-11T16:02:09+00:00",
+  "committedAt": "2026-12-11T16:07:38+00:00",
   "dirty": false,
-  "generatedAt": "2026-12-11T16:02:09.628Z",
+  "generatedAt": "2026-12-11T16:07:38.602Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
   "fileCount": 2191,
-  "digest": "b449323751e17203ab457f60a86ec8939a79fb05fb8356f4ba6fb1f8140f3aa7",
+  "digest": "adc1acf58146ef2613a0d92f704f712b3cbc79a9590ac9315c802003485dfaa0",
   "files": [
     {
       "p": ".env.example",
@@ -622,8 +622,8 @@
     },
     {
       "p": "docs/BACKUP-BUILD-GATE.md",
-      "s": 5592,
-      "h": "f6381b138d2648941e5e2b0e3962373d635a2b2786cfdfde9de60586ad8ab968"
+      "s": 6763,
+      "h": "d7b05b9148b40075e36408fe9b7219a0a893071443037996a09a7db60b7043ea"
     },
     {
       "p": "docs/CAPACITY-2-LAKH.md",

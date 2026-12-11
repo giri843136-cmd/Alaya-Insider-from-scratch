@@ -1,7 +1,7 @@
 # Why the deploy was failing, and what changed
 
 **Date:** 2026-12-11
-**Merged:** `#352` (`7801311`) and `#353` (`fb7a1a5`)
+**Merged:** `#352` `7801311`, `#353` `fb7a1a5`, `#355` `0ec7a80`, `#356` `fc8c0f2`
 **Status:** fixed in `main`; needs one redeploy, then one backup run.
 
 ---
@@ -95,6 +95,29 @@ not a stale snapshot: re-checking it can never succeed. #353 replaces it once,
 and remembers the failed manifest so a host that keeps writing bad records
 cannot upload on every boot. An archive that is merely empty is still re-checked,
 never silently overwritten.
+
+## 5b. The first attempt at #352 was a no-op, and why
+
+Build `01a265c8` failed on `94fa1b9` with `storageProven: false` on an archive
+whose integrity, foreign keys and row count were all fine. The override added in
+#352 could never fire, because both of its entry conditions required the broken
+thing to look healthy:
+
+```js
+inspectedCandidates.find(c => c.verified === true)                  // the old build's wrong verdict
+... && c.manifestCountsMatch === true                               // the bug itself
+```
+
+The branch existed to bypass that verdict and then demanded it. Fixed in #355,
+which judges the archive only on integrity, foreign keys, a real live catalogue,
+its own `products` claim matching its own bytes, freshness, and the same row
+count the live site serves.
+
+The regression test that guards it is a **replay of build `01a265c8`'s exact
+numbers**, and it earns its place the hard way: the first version of that test
+passed against the *broken* code, because its fixture manifest was internally
+consistent. A test that passes on the bug proves nothing — always run the new
+test against the code that actually failed.
 
 ## 6. What you need to do, in order
 
