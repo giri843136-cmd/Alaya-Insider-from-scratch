@@ -368,6 +368,27 @@ function skipClause(skip: string[] | undefined) {
 }
 
 /** Products still missing a gallery, newest catalogue first. */
+/**
+ * "Has no gallery" — the predicate ALL of these queries must share.
+ *
+ * The obvious test (`gallery_images IS NULL OR '' OR '[]'`) is wrong at scale.
+ * `galleryForStorage` keeps the row's own primary address when it has nothing
+ * else, so a ONE-PHOTO product is stored as `["/images/products/x.jpg"]` — not
+ * empty. A query testing only for emptiness therefore reports ZERO products
+ * needing a gallery for a catalogue where every product has one photo, and the
+ * panel says "every product has a gallery" over 56,769 single-photo pages.
+ *
+ * A row needs a gallery when it holds no image OTHER than its primary. The
+ * stripped-brackets comparison catches the JSON one-element case; anything real
+ * has a second entry and fails all three branches.
+ */
+const NEEDS_GALLERY_SQL = `(
+  gallery_images IS NULL
+  OR TRIM(gallery_images) = ''
+  OR TRIM(gallery_images) = '[]'
+  OR TRIM(REPLACE(REPLACE(gallery_images, '[', ''), ']', '')) = '"' || TRIM(COALESCE(primary_image, '')) || '"'
+)`;
+
 export function productsNeedingGallery(limit: number, opts: { skip?: string[] } = {}): GalleryProductRow[] {
   const db = getDb();
   const { sql, ids } = skipClause(opts.skip);
@@ -375,7 +396,7 @@ export function productsNeedingGallery(limit: number, opts: { skip?: string[] } 
     .prepare(
       `SELECT id, slug, name, primary_image, global_affiliate_url
          FROM products
-        WHERE (gallery_images IS NULL OR TRIM(gallery_images) = '' OR TRIM(gallery_images) = '[]')
+        WHERE ${NEEDS_GALLERY_SQL}
           AND global_affiliate_url LIKE '%chicme.com%'${sql}
         ORDER BY updated_at DESC
         LIMIT ?`,
@@ -389,11 +410,61 @@ export function countProductsNeedingGallery(opts: { skip?: string[] } = {}): num
   const row = db
     .prepare(
       `SELECT COUNT(*) AS n FROM products
-        WHERE (gallery_images IS NULL OR TRIM(gallery_images) = '' OR TRIM(gallery_images) = '[]')
+        WHERE ${NEEDS_GALLERY_SQL}
           AND global_affiliate_url LIKE '%chicme.com%'${sql}`,
     )
     .get(...ids) as { n: number };
   return Number(row?.n || 0);
+}
+
+/**
+ * Products with an empty gallery whose source this function cannot fill.
+ *
+ * Only the ChicMe storefront publishes an addressable gallery (`/products/<h>.js`);
+ * Tata CLiQ's page has one, but reading it means scraping the retailer's PDP,
+ * which the image policy does not do. Those rows used to be invisible: the
+ * panel said "0 waiting", the owner read that as "nothing to do", and 56,769
+ * products kept a single photo with nobody told why. Naming the number is the
+ * difference between an honest gap and a silent one.
+ */
+export function countUnsupportedGallery(opts: { skip?: string[] } = {}): {
+  total: number;
+  bySupplier: Array<{ supplier: string; count: number }>;
+} {
+  const db = getDb();
+  const { sql, ids } = skipClause(opts.skip);
+  const rows = db
+    .prepare(
+      `SELECT COUNT(*) AS n FROM products
+        WHERE ${NEEDS_GALLERY_SQL}
+          AND global_affiliate_url IS NOT NULL AND TRIM(global_affiliate_url) <> ''
+          AND global_affiliate_url NOT LIKE '%chicme.com%'${sql}`,
+    )
+    .get(...ids) as { n: number };
+  const total = Number(rows?.n || 0);
+  const bySupplier: Array<{ supplier: string; count: number }> = [];
+  if (total > 0) {
+    const grouped = db
+      .prepare(
+        `SELECT
+           CASE
+             WHEN global_affiliate_url LIKE '%tatacliq%' THEN 'Tata CLiQ'
+             WHEN global_affiliate_url LIKE '%ajio%' THEN 'Ajio'
+             WHEN global_affiliate_url LIKE '%amazon%' THEN 'Amazon'
+             ELSE 'Other'
+           END AS supplier,
+           COUNT(*) AS n
+         FROM products
+        WHERE ${NEEDS_GALLERY_SQL}
+          AND global_affiliate_url IS NOT NULL AND TRIM(global_affiliate_url) <> ''
+          AND global_affiliate_url NOT LIKE '%chicme.com%'${sql}
+        GROUP BY supplier
+        ORDER BY n DESC`,
+      )
+      .all(...ids) as Array<{ supplier: string; n: number }>;
+    for (const g of grouped) bySupplier.push({ supplier: g.supplier, count: Number(g.n) });
+  }
+  return { total, bySupplier };
 }
 
 /**
@@ -421,7 +492,7 @@ export async function fillGalleryBatch(
   const update = db.prepare(
     `UPDATE products
         SET gallery_images = ?, updated_at = datetime('now')
-      WHERE id = ? AND (gallery_images IS NULL OR TRIM(gallery_images) = '' OR TRIM(gallery_images) = '[]')`,
+      WHERE id = ? AND ${NEEDS_GALLERY_SQL}`,
   );
 
   const pauseMs = Math.max(0, opts.pauseMs ?? 150);

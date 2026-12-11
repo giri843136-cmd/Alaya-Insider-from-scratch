@@ -4,6 +4,7 @@ import { getAuthUser } from '@/lib/auth';
 import {
   fillGalleryBatch,
   countProductsNeedingGallery,
+  countUnsupportedGallery,
   productsNeedingGallery,
   probeSupplierPages,
   GALLERY_PER_PRODUCT,
@@ -44,8 +45,12 @@ export async function GET(req: NextRequest) {
     if (samples.length) probe = await probeSupplierPages(samples, { samples: 3 });
   }
 
+  // Say what this button canNOT do, not just what is queued. Without this the
+  // panel reads "0 waiting" for a Tata CLiQ catalogue and looks finished.
+  const unsupported = countUnsupportedGallery();
+
   return NextResponse.json(
-    { remaining, perProduct: GALLERY_PER_PRODUCT, probe },
+    { remaining, perProduct: GALLERY_PER_PRODUCT, probe, unsupported },
     { status: 200, headers: { 'Cache-Control': 'no-store' } },
   );
 }

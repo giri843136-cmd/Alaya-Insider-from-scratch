@@ -21,6 +21,7 @@ type Report = {
   partial?: boolean;
 };
 type PhotoProbe = { ok: boolean; status?: number; ms?: number; type?: string; reason?: string };
+type Unsupported = { total: number; bySupplier: Array<{ supplier: string; count: number }> } | null;
 type Probe = {
   ok: boolean;
   url?: string;
@@ -40,6 +41,7 @@ export default function GalleryIntakeButton() {
   // queue keeps moving; they are NOT marked anywhere, so the next run retries them.
   const [skipped, setSkipped] = useState(0);
   const [probe, setProbe] = useState<Probe>(null);
+  const [unsupported, setUnsupported] = useState<Unsupported>(null);
 
   useEffect(() => {
     let alive = true;
@@ -51,6 +53,7 @@ export default function GalleryIntakeButton() {
         if (!alive || !d) return;
         if (typeof d.remaining === 'number') setRemaining(d.remaining);
         if (d.probe) setProbe(d.probe as Probe);
+        if (d.unsupported) setUnsupported(d.unsupported as Unsupported);
       })
       .catch(() => {});
     return () => { alive = false; };
@@ -128,15 +131,27 @@ export default function GalleryIntakeButton() {
       >
         {running ? `Adding photos… ${progress.images}` : 'Add gallery images'}
       </button>
-      <span className="text-[11px] text-gray-400">
+      <span className="text-[11px] text-gray-400 text-right">
         {remaining === null
           ? 'checking…'
           : remaining === 0
-            ? 'every product has a gallery'
+            // "every product has a gallery" was a lie: it was only ever counting
+            // the supplier this button can read. Say the real number instead.
+            ? unsupported && unsupported.total > 0
+              ? `${unsupported.total.toLocaleString()} product(s) still have one photo — not this source`
+              : 'every product has a gallery'
             : `${remaining} product(s) have one photo`}
         {running ? ` · ${progress.filled} done` : ''}
         {skipped > 0 ? ` · ${skipped} skipped` : ''}
       </span>
+      {unsupported && unsupported.total > 0 && !running && (
+        <span className="text-[11px] text-gray-400 text-right max-w-xs">
+          {unsupported.bySupplier
+            .map((s) => `${s.supplier} ${s.count.toLocaleString()}`)
+            .join(' · ')}
+          {' '}— this button fills ChicMe only; other sources arrive with their images
+        </span>
+      )}
       {probe && !running && (
         <span className={`text-[11px] max-w-xs text-right ${probe.ok ? 'text-gray-400' : 'text-red-600'}`}>
           {probe.ok
