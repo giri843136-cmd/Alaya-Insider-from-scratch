@@ -135,10 +135,12 @@ export async function POST(req: NextRequest) {
   // 1. Download the file from the link.
   let csv: string;
   let bytes: number;
+  let fromArchive: { archive: string; entry: string; entries: number } | undefined;
   try {
     const fetched = await fetchCsvFromLink(body.url);
     csv = fetched.csv;
     bytes = fetched.bytes;
+    fromArchive = fetched.fromArchive;
   } catch (e: unknown) {
     return NextResponse.json(
       { error: (e as Error).message, stage: 'download' },
@@ -175,8 +177,12 @@ export async function POST(req: NextRequest) {
       sampleChecked: parsed.rows.length,
       sampleNeedsImage: needsImage,
       permittedLinks,
+      fromArchive: fromArchive ?? null,
       resumeFrom: readJournal(body.url, lines.length, digest),
       note:
+        (fromArchive
+          ? `Read ${fromArchive.entry} out of the zip you linked (${fromArchive.entries} CSV file(s) in it). `
+          : '') +
         'Preview only — nothing was written. ' +
         (permittedLinks
           ? `This file carries ${permittedLinks} permitted supplier image link(s). Choose "show the supplier's ` +

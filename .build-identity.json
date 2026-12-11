@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "a85783e091777f8c1b0d810c504b08375590a12e",
+  "commit": "9f32f79b80019b7ea47eddee3cb7d5e3b19e12ff",
   "branch": "arena/cc60ef82-alaya-insider-from-scratch",
-  "committedAt": "2026-12-11T06:40:06+00:00",
+  "committedAt": "2026-12-11T06:51:22+00:00",
   "dirty": false,
-  "generatedAt": "2026-12-11T06:40:09.138Z",
+  "generatedAt": "2026-12-11T06:51:22.687Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
   "fileCount": 2176,
-  "digest": "6090b6e52ef07aeedfa53fd7763aaec0202533f43162d7021de6e571f277a0ee",
+  "digest": "c182f75fe3683ba1f8d90f52a615605365b5f555b7a369eb0f96dbb1b9718eeb",
   "files": [
     {
       "p": ".env.example",
@@ -7427,8 +7427,8 @@
     },
     {
       "p": "src/app/api/admin/products/import-link/route.ts",
-      "s": 9477,
-      "h": "237dd37ca5ad422f5babcbd7945f236fec99c8d2d127fad0040e995a580781af"
+      "s": 9790,
+      "h": "ee86f4437ee5ec898748fe1f2690d04e0c9a5f8359ab7b80f5cbbc1079d2c500"
     },
     {
       "p": "src/app/api/admin/products/import/route.ts",
@@ -8912,8 +8912,8 @@
     },
     {
       "p": "src/lib/__tests__/linked-supplier-images.guard.test.ts",
-      "s": 7522,
-      "h": "1a6ada1202c1055d604123ba61439f577b8543df966c148ae3a0ef02e3edcf9c"
+      "s": 10575,
+      "h": "38d3d81d8eacbae4e46f177220e54b3442ff3cc5a8bd7293c5b5b84758616381"
     },
     {
       "p": "src/lib/__tests__/login-rate-limit-policy.test.ts",
@@ -10167,8 +10167,8 @@
     },
     {
       "p": "src/lib/feed-import.ts",
-      "s": 17569,
-      "h": "d14f0d9732a2bfc01e164f8ae7336cc08af17f07907ef7ca4749318ab3a275fb"
+      "s": 20949,
+      "h": "b8699bfb9e3c9425498a1b9e8196cf4355749b2d3b7e591a4b47da4d2852d856"
     },
     {
       "p": "src/lib/form-validation.ts",
@@ -10707,8 +10707,8 @@
     },
     {
       "p": "src/lib/supplier-image-archive.ts",
-      "s": 11042,
-      "h": "22d319de8c9a379c747d28ce62dc3a13f7e037d4ee6babd8adc908c2923194fd"
+      "s": 11839,
+      "h": "681fdbfb2f7ba5f3a13e80ccdf333f729a0157e2f9d8f75bb8953018bcd19e0e"
     },
     {
       "p": "src/lib/supplier-permissions.ts",
