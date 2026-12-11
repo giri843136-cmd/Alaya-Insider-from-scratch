@@ -76,6 +76,23 @@ function exists(ref: string, root: string): boolean | null {
   }
 }
 
+/**
+ * SQL predicate: "this row really carries image data".
+ *
+ * `products.primary_image` is declared `TEXT DEFAULT ''` and `gallery_images`
+ * `TEXT DEFAULT '[]'` (src/lib/schema.ts), so an imported product with no
+ * photograph stores EMPTY TEXT, never NULL. A `IS NOT NULL` test is therefore
+ * true for every row in the catalogue and selects nothing: on the production
+ * catalogue it reports 57,636 products with image data when 2 have a picture,
+ * and the "audit your images" screen samples that set, mostly empty rows, and
+ * reports health having checked almost no real images.
+ *
+ * Keep this in one place so the panel, the full audit and the indexer cannot
+ * drift apart again.
+ */
+export const HAS_IMAGE_DATA_SQL =
+  "(COALESCE(primary_image, '') <> '' OR (COALESCE(gallery_images, '') <> '' AND COALESCE(gallery_images, '') <> '[]'))";
+
 export function checkImageIntegrity(
   rows: Array<{ slug: string; primary_image?: string | null; gallery_images?: string | unknown }>,
   root: string = process.cwd(),
