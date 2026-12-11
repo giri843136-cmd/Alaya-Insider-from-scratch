@@ -32,6 +32,7 @@ import crypto from 'crypto';
 import { encryptSecret, decryptSecret } from '../creators-api';
 import { fenceCatalogueText, fenceVisitorInput } from './prompt-fence';
 import getDb from '../db';
+import { describeImage, IMAGE_DESCRIPTOR_DIM } from './image-descriptor';
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -89,7 +90,7 @@ export const LOCAL_DIM = 256;
 /** Model name used whenever a vector came out of {@link localTextVector}. */
 export const LOCAL_TEXT_MODEL = `local-hash-${LOCAL_DIM}`;
 /** The local image descriptor's model name. Never the text model's. */
-const LOCAL_IMAGE_MODEL = 'local-colour-grid-99';
+export const LOCAL_IMAGE_MODEL = 'local-subject-shape-63';
 
 const STOPWORDS = new Set([
   'the', 'and', 'for', 'with', 'from', 'this', 'that', 'you', 'your', 'our',
@@ -183,56 +184,23 @@ async function loadSharp(): Promise<SharpFactory | null> {
   }
 }
 
-const GRID = 4;
-
+/**
+ * The descriptor itself lives in ./image-descriptor, where it is measured rather
+ * than asserted. This file keeps the decode (sharp) and the identity/model name.
+ */
 function imageDescriptor(pixels: Uint8Array, width: number, height: number): number[] {
-  const vector: number[] = [];
-  const cellW = Math.max(1, Math.floor(width / GRID));
-  const cellH = Math.max(1, Math.floor(height / GRID));
-
-  for (let gy = 0; gy < GRID; gy++) {
-    for (let gx = 0; gx < GRID; gx++) {
-      let r = 0, g = 0, b = 0, n = 0;
-      let dark = 0, mid = 0, light = 0;
-      const x0 = gx * cellW;
-      const y0 = gy * cellH;
-      for (let y = y0; y < Math.min(y0 + cellH, height); y++) {
-        for (let x = x0; x < Math.min(x0 + cellW, width); x++) {
-          const i = (y * width + x) * 3;
-          const cr = pixels[i], cg = pixels[i + 1], cb = pixels[i + 2];
-          r += cr; g += cg; b += cb; n++;
-          const lum = 0.299 * cr + 0.587 * cg + 0.114 * cb;
-          if (lum < 85) dark++;
-          else if (lum < 170) mid++;
-          else light++;
-        }
-      }
-      if (n === 0) n = 1;
-      vector.push(r / n / 255, g / n / 255, b / n / 255);
-      vector.push(dark / n, mid / n, light / n);
-    }
-  }
-
-  // Whole-frame colour, so two images with similar local structure but wildly
-  // different overall tone still separate.
-  let ar = 0, ag = 0, ab = 0, total = width * height;
-  for (let i = 0; i < pixels.length; i += 3) {
-    ar += pixels[i]; ag += pixels[i + 1]; ab += pixels[i + 2];
-  }
-  if (total === 0) total = 1;
-  vector.push(ar / total / 255, ag / total / 255, ab / total / 255);
-
-  return l2normalise(vector);
+  return describeImage(pixels, width, height).vector;
 }
 
 export async function localImageVector(bytes: Uint8Array): Promise<number[]> {
   const sharp = await loadSharp();
   if (sharp && bytes.length > 0) {
     try {
-      // 24×24 is enough for 16 cells and small enough to be instant.
+      // 64×64: the subject mask needs enough pixels to find a silhouette, and
+      // the whole decode is still a few milliseconds.
       const { data, info } = await sharp(Buffer.from(bytes))
         .removeAlpha()
-        .resize(24, 24, { fit: 'fill' })
+        .resize(64, 64, { fit: 'fill' })
         .raw()
         .toBuffer({ resolveWithObject: true });
       return imageDescriptor(new Uint8Array(data), info.width, info.height);
@@ -289,7 +257,7 @@ export function geminiApiKey(): { key: string | null; source: 'db' | 'env' | 'no
  * The IMAGE embedder's identity — which is NOT providerConfig()'s.
  *
  * Text and image share a provider name but not a model: without a key the text
- * path uses `local-hash-256` while the image path uses `local-colour-grid-99`,
+ * path uses `local-hash-256` while the image path uses `local-subject-shape-63`,
  * and with a key they can be pinned to different Gemini models
  * (GEMINI_IMAGE_EMBEDDING_MODEL). Reading or writing the image index with the
  * text model therefore looks up a name no image vector was ever stored under,
@@ -406,7 +374,7 @@ export async function embedImage(
       };
     } catch (e) {
       return {
-        ok: true, vector: await localImageVector(bytes), dim: 99, provider: 'local',
+        ok: true, vector: await localImageVector(bytes), dim: IMAGE_DESCRIPTOR_DIM, provider: 'local',
         model: LOCAL_IMAGE_MODEL, remote: false,
         note: 'Gemini unavailable — matched on colour and layout, not meaning',
         latencyMs: Date.now() - started, error: String((e as Error).message || e),
@@ -414,7 +382,7 @@ export async function embedImage(
     }
   }
   return {
-    ok: true, vector: await localImageVector(bytes), dim: 99, provider: 'local',
+    ok: true, vector: await localImageVector(bytes), dim: IMAGE_DESCRIPTOR_DIM, provider: 'local',
     model: LOCAL_IMAGE_MODEL, remote: false,
     note: 'No AI key configured — matched on colour and layout, not meaning',
     latencyMs: Date.now() - started,

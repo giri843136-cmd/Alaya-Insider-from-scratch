@@ -263,6 +263,44 @@ export async function discoverByText(
  * models, and they are the reason this is a per-provider function rather than
  * a constant.
  */
+/**
+ * IMAGE SIMILARITY FLOORS — measured, not chosen (2026-12-11).
+ *
+ * Measured on the catalogue photographs with the current 63-value subject
+ * descriptor, using the only ground truth this repo has: three photographs of the
+ * SAME car charger at three different crops/scales, against all 190 pairs of
+ * DIFFERENT products.
+ *
+ *   same image, cropped differently  : 0.998 0.995 0.996
+ *   same image, recompressed at 120px: 0.997
+ *   different products               : median 0.722, p95 0.880, max 0.930
+ *
+ * For contrast, the PREVIOUS 4×4 colour-grid descriptor on the same three
+ * photographs: different products reached a median of 0.838, a p95 of 0.980 and a
+ * MAXIMUM of 0.991 — 60 of 190 unrelated pairs cleared this floor — while a true
+ * match was its own top-ranked result. The floor was never the problem; the
+ * descriptor was measuring the studio lighting and the white backdrop, which
+ * every catalogue photograph shares.
+ *
+ * With the subject descriptor separation is complete — every true pair outranks
+ * every false one (AUC 1.000) — so 0.9 is a real boundary rather than a
+ * nice-looking number: it keeps all three true pairs with 0.09 of headroom and
+ * admits only 6 of 190 false pairs, which ranking pushes below the real match.
+ *
+ * WORTH RECORDING, because an earlier note in this repo said otherwise: an
+ * ADVERTISING BANNER of a product (large type over a poster background) does NOT
+ * match the product photograph of the same object. That is the descriptor working
+ * as designed — it compares pictures, not meanings — and it is why supplier
+ * gallery images should be product shots rather than marketing creatives.
+ *
+ * The floor is a property of the DESCRIPTOR, not of the product. If the
+ * descriptor changes, re-derive it; discovery-image.test.ts measures these three
+ * values and fails if the descriptor stops separating them.
+ *
+ * Gemini keeps its own floor: real embeddings put image-image pairs at 0.15–0.55
+ * (see provider.ts), a different scale entirely. Using one number for both is
+ * what produced a guaranteed-empty result set in production on 2026-12-09.
+ */
 const IMAGE_FLOOR_LOCAL = 0.9;
 const IMAGE_FLOOR_GEMINI = 0.3;
 
