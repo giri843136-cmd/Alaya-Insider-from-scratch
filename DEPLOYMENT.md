@@ -1,13 +1,36 @@
 # Alaya Insider — Deployment Guide
 
-> **DEPLOY TRUTH, CORRECTED 2026-12-09 (verified against production):** pushing
+> **DEPLOY TRUTH, CORRECTED 2026-12-11 (verified against hPanel's own build log):**
+> hPanel deploys a Git app by **cloning the repository**, and its log said
+> `==> Cloning repository … ERROR: Cloning timed out after 14 minutes`. The
+> repository was **440 MB** — 233 MB of it 4800px category art that no viewport
+> ever rendered (the hero band is `sizes="100vw"` and Next's `deviceSizes` top out
+> at 1920). The art now ships at 1920px: **66 MB**, and the archive built from it
+> is **80.5 MiB** instead of 247 MiB.
+>
+> Two ways to deploy, and which to use:
+>
+> 1. **Archive upload (reliable, works today).** hPanel → Deployments →
+>    Redeploy → **Upload new files** with the archive from
+>    `node scripts/make-deploy-archive.mjs`. This does not depend on the clone at
+>    all, so a large history cannot break it.
+> 2. **Git app (auto-deploy on push).** Works only if the clone finishes in
+>    Hostinger's 15-minute window. After the art shrink a **shallow** clone is
+>    ~80 MB, but a full clone still pulls ~490 MB of history (git keeps every old
+>    blob). If the clone still times out, the fix is history, not art — see below.
+>
+> **History is still heavy (~490 MB of pack).** Squashing everything into one
+> commit would make a full clone small, but it rewrites `main` — a deliberate,
+> owner-approved decision, not something a deploy should do on its own.
+>
+> **DEPLOY TRUTH (earlier note, still true for the archive path):** pushing
 > to `main` does **not** deploy this site. `main` is the source of truth, GitHub
 > Actions builds and tests it, and **production only changes when a release
 > archive is uploaded in hPanel → Deployments → Redeploy → "Upload new files"**.
 > That distinction is why "all my deployments failed" looked like a CI problem
-> when CI was green on every commit: the failing step is the upload, and the
-> archive at `/tmp/alaya-deploy.tar.gz` (built by `node scripts/make-deploy-archive.mjs`)
-> is what gets uploaded.
+> when CI was green on every commit: the failing step was the clone/upload, and
+> the archive built by `node scripts/make-deploy-archive.mjs` is what gets
+> uploaded.
 >
 > **Confirming a deploy actually landed** — every response carries
 > `x-app-rev`; ask for the version and compare:
