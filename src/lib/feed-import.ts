@@ -59,6 +59,20 @@ export const MAX_LINK_CSV_BYTES = 512 * 1024 * 1024;
 /** How long a whole link import may spend before it must stop and report. */
 export const LINK_IMPORT_TIME_BUDGET_MS = 15 * 60 * 1000;
 
+/**
+ * The budget for ONE streamed request, deliberately far shorter than the one
+ * above.
+ *
+ * A streamed zip is a single long response. Measured here it took 356 s for
+ * 56,769 rows, but the production host sits behind LiteSpeed, whose proxy
+ * timeout is not ours to read — a request that outlives it fails at the EDGE
+ * while the import keeps writing, and the panel is told "that did not work"
+ * about an import that half succeeded. Four minutes leaves a wide margin under
+ * any proxy default, and costs the owner nothing: the panel's press LOOPS, and
+ * the journal makes each follow-up request resume exactly where the last stopped.
+ */
+export const ARCHIVE_IMPORT_TIME_BUDGET_MS = 4 * 60 * 1000;
+
 export type BatchImportOptions = {
   userId: string;
   batchSize?: number;

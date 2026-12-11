@@ -8,6 +8,7 @@ import {
   splitCsvLines,
   importCsvInBatches,
   importArchiveInBatches,
+  ARCHIVE_IMPORT_TIME_BUDGET_MS,
   IMPORT_BATCH_SIZE,
 } from '../feed-import';
 
@@ -570,5 +571,56 @@ describe('link import — a zip is streamed, never loaded whole', () => {
     expect(body).not.toMatch(/\.toString\('utf8'\)/);
     expect(body).not.toMatch(/splitCsvLines/);
     expect(body).not.toMatch(/readZip\(/);
+  });
+});
+
+/**
+ * A long request is a request a reverse proxy can cut at the edge.
+ *
+ * The first streamed import ran as ONE response for 356 s. Nobody here can read
+ * LiteSpeed's timeout, so a stream that outlives it fails where the owner can
+ * see it ("that did not work") while the import keeps writing where he cannot.
+ * The budget is therefore short and the panel's loop does the repeating.
+ */
+describe('link import — a streamed zip is split across requests', () => {
+  const ROOT = path.resolve(__dirname, '../../..');
+  const read = (p: string) => fs.readFileSync(path.join(ROOT, p), 'utf8');
+
+  it('gives a streamed request minutes, not the whole fifteen-minute budget', () => {
+    expect(ARCHIVE_IMPORT_TIME_BUDGET_MS).toBeLessThanOrEqual(5 * 60 * 1000);
+    expect(ARCHIVE_IMPORT_TIME_BUDGET_MS).toBeGreaterThan(60 * 1000);
+    const src = read('src/lib/feed-import.ts');
+    expect(src).toMatch(/export const ARCHIVE_IMPORT_TIME_BUDGET_MS/);
+  });
+
+  it('the archive branch of the route uses the short budget', () => {
+    const route = read('src/app/api/admin/products/import-link/route.ts');
+    const archiveAt = route.indexOf('importArchiveInBatches(db, archive');
+    expect(archiveAt).toBeGreaterThan(-1);
+    const branch = route.slice(archiveAt, route.indexOf('const rows = result.totalRows', archiveAt));
+    expect(branch).toMatch(/timeBudgetMs: ARCHIVE_IMPORT_TIME_BUDGET_MS/);
+    expect(branch).not.toMatch(/timeBudgetMs: LINK_IMPORT_TIME_BUDGET_MS/);
+  });
+
+  it('each pass resumes from the journal, and the stream skips the rows already done', () => {
+    const route = read('src/app/api/admin/products/import-link/route.ts');
+    const archiveAt = route.indexOf('importArchiveInBatches(db, archive');
+    const branch = route.slice(archiveAt, route.indexOf('const rows = result.totalRows', archiveAt));
+    // Without `offset` a resumed zip would re-import from row one: 27 truncated
+    // passes wrote 56,769 rows with 0 duplicate slugs only because this is
+    // wired, and the journal is written from onProgress so a cut response leaves
+    // the resume point at the last COMMITTED batch, never at the row in flight.
+    expect(branch).toMatch(/offset: startAt/);
+    expect(branch).toMatch(/onProgress: \(p\) => \{/);
+    expect(branch).toMatch(/writeJournal\(body\.url, 0, digest, last\)/);
+    expect(route).toMatch(/const startAt = readJournal\(body\.url, 0, digest\)/);
+  });
+
+  it('a partial pass reports `done: false`, so the panel keeps going', () => {
+    const route = read('src/app/api/admin/products/import-link/route.ts');
+    // The button loops on `done`; a partial pass that claimed done would stop
+    // after four minutes and leave 40,000 rows on the floor.
+    expect(route).toMatch(/done: done >= rows/);
+    expect(route).toMatch(/Press Import again to carry on/);
   });
 });
