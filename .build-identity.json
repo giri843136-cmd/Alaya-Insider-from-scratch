@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "595156f0dddb24f78b55ab1f34f4b6aa37ef9d29",
+  "commit": "efc31d47f04723ea5d6cf4a21d41f9a8b5ec3e23",
   "branch": "arena/cc60ef82-alaya-insider-from-scratch",
-  "committedAt": "2026-12-11T13:14:37+00:00",
+  "committedAt": "2026-12-11T14:52:39+00:00",
   "dirty": false,
-  "generatedAt": "2026-12-11T13:14:37.915Z",
+  "generatedAt": "2026-12-11T14:52:39.707Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
-  "fileCount": 2189,
-  "digest": "4c917874157ade98295f832237e4a368aea7fafd0da98032a65d6ffe6d337657",
+  "fileCount": 2190,
+  "digest": "79b8d96f51da318de1992d4aa13cebabd9f611a10d95dbf83458db7a2c668cfb",
   "files": [
     {
       "p": ".env.example",
@@ -69,6 +69,11 @@
       "p": ".github/workflows/seo-crawl.yml",
       "s": 837,
       "h": "d016e6a444d09bf7beee7f3c7a1a58b3a458fd330ad2e926c2081d959e1ac82f"
+    },
+    {
+      "p": ".github/workflows/squash-main-history.yml",
+      "s": 8159,
+      "h": "ef1b798b55489cc3064fc18d716b777ac39c795d0f8039bf2b52bb1a746e8c51"
     },
     {
       "p": ".github/workflows/vcommission-import.yml",
@@ -637,8 +642,8 @@
     },
     {
       "p": "docs/DEPLOY-CLONE-FIX.md",
-      "s": 5667,
-      "h": "8fa57c4f0c390506e9c61260c2dfa40e9aca3bd4edde73dd60009d6129a5cc4d"
+      "s": 6374,
+      "h": "bb535cea2d28ebc05e8159642cb3091b83687bfe8cdd790c8b2810568bb1bb8f"
     },
     {
       "p": "docs/DEPLOY-CLONE-TIMEOUT-2026-12-11.md",
