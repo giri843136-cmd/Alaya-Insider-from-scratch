@@ -3,6 +3,7 @@ import { printableCell } from './import-file-shape';
 import { galleryForStorage, splitImageCell, uniqueImages, MAX_PRODUCT_IMAGES } from './product-gallery';
 import slugify from 'slugify';
 import { normalizeImageSource } from '@/lib/image-provenance';
+import { isPermittedSupplierImageLink, LINKED_IMAGE_SOURCE } from './linked-supplier-images';
 
 /**
  * Bulk product import from CSV — parsing + validation (pure, no DB).
@@ -614,13 +615,21 @@ export function decodeHtmlEntities(v: string): string {
 /** Columns whose cells are read as a single number. */
 export const NUMERIC_TEXT_FIELDS = ['current_price', 'previous_price', 'rating', 'review_count'] as const;
 
-function imageCellPolicy(field: string, v: string): string[] {
+function imageCellPolicy(field: string, v: string, allowSupplierLinks = false): string[] {
   const errors: string[] = [];
   if (!v) return errors;
   if (/^https?:\/\//i.test(v) || v.startsWith('//')) {
     // Listing/CDN images are Program Content: product images must be local
     // uploads or site-local files with recorded lawful provenance.
-    errors.push(`${field} "${v}" is an external absolute URL — refused; upload the image or use a site-local /… path`);
+    //
+    // THE ONE NARROW EXCEPTION (owner decision, 2026-12-09): a link to a
+    // supplier's OWN CDN, on the recorded-permission allowlist, may stand as the
+    // image when the caller asked for it. Its permission is not inferred from the
+    // URL — the row must also carry image_source=supplier-permissioned, which is
+    // checked where the column is read. Every other host still fails here.
+    if (!(allowSupplierLinks && isPermittedSupplierImageLink(v))) {
+      errors.push(`${field} "${v}" is an external absolute URL — refused; upload the image or use a site-local /… path`);
+    }
   }
   if (/(^|\/)%2e%2e(\/|$)/i.test(v) || /(^|\/)\.\.(\/|$)/.test(v) || /[\u0000]/.test(v)) {
     errors.push(`${field} "${v}" contains a path traversal sequence — refused`);
@@ -696,6 +705,19 @@ export type ParseOptions = {
    * earlier step failed to rewrite it. One place decides; the rule is unchanged.
    */
   resolveImageUrl?: (url: string) => string | null;
+  /**
+   * Let a PERMITTED supplier CDN link stand as the image, without a stored copy.
+   *
+   * Off by default, so nothing that was refused before becomes allowed by
+   * accident. A caller turns it on for one import, and even then only a host in
+   * `SUPPLIER_PERMISSIONS` passes — every other external URL is still refused
+   * exactly as it was. The row must also carry
+   * `image_source=supplier-permissioned`, or it is refused: a photograph must
+   * record the permission it relies on, and a linked one is no exception.
+   *
+   * See `linked-supplier-images.ts` for why this exists and what it costs.
+   */
+  allowSupplierImageLinks?: boolean;
 };
 
 export function parseImportCsv(text: string, options: ParseOptions = {}): ImportResult {
@@ -893,11 +915,26 @@ export function parseImportCsv(text: string, options: ParseOptions = {}): Import
       );
     }
     const thumbnailRaw = siteLocal(joinWrappedLink(safeCol(cells, 'thumbnail')));
-    for (const e of imageCellPolicy('primary_image', primaryImageRaw)) errors.push(e);
+    const allowSupplierLinks = options.allowSupplierImageLinks === true;
+    for (const e of imageCellPolicy('primary_image', primaryImageRaw, allowSupplierLinks)) errors.push(e);
     for (const image of galleryImages) {
-      for (const e of imageCellPolicy('gallery_images', image)) errors.push(e);
+      for (const e of imageCellPolicy('gallery_images', image, allowSupplierLinks)) errors.push(e);
     }
-    for (const e of imageCellPolicy('thumbnail', thumbnailRaw)) errors.push(e);
+    for (const e of imageCellPolicy('thumbnail', thumbnailRaw, allowSupplierLinks)) errors.push(e);
+
+    // A LINKED photograph must record the permission it relies on. The URL alone
+    // is indistinguishable in the database from any other address, so without
+    // this the site could be displaying a shop's picture with no recorded basis.
+    if (allowSupplierLinks) {
+      const carriesSupplierLink = [primaryImageRaw, thumbnailRaw, ...galleryImages]
+        .some((v) => Boolean(v) && isPermittedSupplierImageLink(v));
+      const recordedSource = normalizeImageSource(safeCol(cells, 'image_source'));
+      if (carriesSupplierLink && recordedSource !== LINKED_IMAGE_SOURCE) {
+        errors.push(
+          `image_source must be "${LINKED_IMAGE_SOURCE}" when an image cell is a supplier CDN link — a linked photograph has to record the permission it relies on`,
+        );
+      }
+    }
 
     // Affiliate destinations accept only absolute http(s) URLs. The US field
     // is deliberately Amazon.com-only; its ASIN is derived from the URL so

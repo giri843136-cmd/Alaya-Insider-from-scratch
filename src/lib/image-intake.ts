@@ -58,39 +58,15 @@ import getDb from './db';
  * confirmed in writing 2026-12-11 ("i have all permissions"). Only the listing
  * CDN is granted — www.tatacliq.com is a shop page host, not an image host.
  */
-export const SUPPLIER_PERMISSIONS: ReadonlyArray<{
-  /** Exact hostname. Subdomains are NOT implied. */
-  host: string;
-  supplier: string;
-  /** Who granted it, in one line an auditor can follow. */
-  permission: string;
-}> = [
-  {
-    host: 'cdn.shopify.com',
-    supplier: 'ChicMe',
-    permission: 'Owner confirmed the brand permits use of its product images (2026-12-03).',
-  },
-  {
-    host: 'assets.ajio.com',
-    supplier: 'Ajio',
-    permission:
-      'Granted through the vCommission publisher account, campaign 10364 / pub_id 134252; owner confirmed 2026-12-10.',
-  },
-  {
-    host: 'img.tatacliq.com',
-    supplier: 'Tata CLiQ',
-    permission:
-      'Granted through the vCommission publisher account, Tata CLiQ Ecommerce CPS campaign (linksredirect.com cid 340004); owner confirmed 2026-12-11.',
-  },
-];
+import { SUPPLIER_HOSTS } from './supplier-permissions';
+
+export { SUPPLIER_PERMISSIONS, SUPPLIER_HOSTS } from './supplier-permissions';
 
 /**
  * Every host we are willing to fetch a SUPPLIER image from. Exact match, and a
  * supplier link can never be redirected into Google's hosts or an internal
  * address: each source keeps its own list.
  */
-const SUPPLIER_HOSTS = new Set(SUPPLIER_PERMISSIONS.map((p) => p.host));
-
 /** Every host we are willing to fetch an image from. Exact match. */
 const ALLOWED_HOSTS = new Set([
   'drive.google.com',
