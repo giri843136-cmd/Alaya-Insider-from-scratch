@@ -18,6 +18,7 @@
 import getDb from '../db';
 import { cacheGet, cachePut, subjectId } from './provider';
 import { fenceCatalogueText } from './prompt-fence';
+import { HAS_IMAGE_DATA_SQL } from '../image-integrity';
 
 /**
  * How many published products the similarity index may hold.
@@ -257,8 +258,22 @@ export async function backfillIndex(
   return { embedded, skipped, failed, remaining };
 }
 
+/**
+ * How many rows a backfill pass may LOOK AT.
+ *
+ * This used to be `max(MAX_CANDIDATES, 20000)` = 60,000, while the production
+ * catalogue is 57,636 published products and MAX_CANDIDATES caps the built index
+ * at 60,000 — so a pass that started from row 0 had to re-read and re-embed the
+ * SAME first rows every time, and the rows past the cap could never be reached
+ * at all. That is the "imagesMissing never reaches zero" shape: the index looked
+ * permanently incomplete no matter how many times the backfill ran.
+ *
+ * The scan is now large enough for the whole catalogue, and the loops skip rows
+ * that already have a vector before doing any expensive work, so a pass costs
+ * one cheap cache read per row plus the handful that still need embedding.
+ */
 function backfillScanLimit(): number {
-  return Math.max(MAX_CANDIDATES, 20000);
+  return Math.max(MAX_CANDIDATES, 250_000);
 }
 
 export interface RankedHit {
@@ -434,10 +449,18 @@ export async function backfillImageIndex(
   degraded: boolean;
   fallbackModel: string | null;
 }> {
+  // ONLY ROWS THAT CAN BE DESCRIBED. An image vector is produced from a
+  // photograph, so a product with no picture can never be indexed and does not
+  // belong in this scan at all. Selecting the whole catalogue meant the loop
+  // spent its `limit` budget on rows with nothing to embed: on the production
+  // catalogue 20 of 57,636 products carry an image, so a "backfill 40" pass was
+  // 40 rows read, ~0 embedded, and the counter never moved. HAS_IMAGE_DATA_SQL is
+  // the same predicate the health panel uses, so "imagesMissing" and the work
+  // this does finally count the same set.
   const rows = getDb()
     .prepare(
       `SELECT id, slug, primary_image FROM products
-        WHERE status = 'published' AND deleted_at IS NULL
+        WHERE status = 'published' AND deleted_at IS NULL AND ${HAS_IMAGE_DATA_SQL}
         ORDER BY id LIMIT ?`,
     )
     .all(backfillScanLimit()) as Record<string, any>[];

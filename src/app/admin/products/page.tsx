@@ -9,6 +9,7 @@ import GalleryIntakeButton from '@/components/admin/GalleryIntakeButton';
 import CurationButton from '@/components/admin/CurationButton';
 import LinkHealthPanel from '@/components/admin/LinkHealthPanel';
 import PurgeDropsPanel from '@/components/admin/PurgeDropsPanel';
+import PlacementAuditPanel from '@/components/admin/PlacementAuditPanel';
 
 export default function AdminProducts() {
   const [products, setProducts] = useState<any[]>([]);
@@ -335,6 +336,10 @@ Each row returns to its pre-archive status: a row that was published comes back 
 
       <div className="mb-4">
         <PurgeDropsPanel />
+      </div>
+
+      <div className="mb-4">
+        <PlacementAuditPanel />
       </div>
 
       {/* INCIDENT guard: zero-published alarm — persistent, not dismissible. */}
