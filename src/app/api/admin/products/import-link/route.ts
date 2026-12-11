@@ -55,17 +55,35 @@ function parseBody(raw: unknown): { url: string; mode: 'preview' | 'import' } {
   return { url, mode };
 }
 
-/** Journal: how far THIS link has got in THIS database. */
-function journalKey(url: string, rows: number): string {
-  return `link-import:${url}:${rows}`;
+/**
+ * Journal: how far this exact FILE has got in this database.
+ *
+ * Keyed on the URL **and the content** (row count + a hash of the bytes), not the
+ * URL alone: the owner reuses links — a Drive file gets replaced, a feed is
+ * regenerated at the same address. A URL-only key would read the old file's
+ * "done" marker and skip the new file entirely, reporting success over an
+ * untouched catalogue. Content changes ⇒ different import.
+ */
+function journalKey(url: string, rows: number, digest: string): string {
+  return `link-import:${url}:${rows}:${digest}`;
 }
 
-function readJournal(url: string, rows: number): number {
+/** Stable, short content fingerprint. Not a security hash — an identity tag. */
+function contentDigest(csv: string): string {
+  let h1 = 0x811c9dc5;
+  for (let i = 0; i < csv.length; i++) {
+    h1 ^= csv.charCodeAt(i);
+    h1 = Math.imul(h1, 0x01000193) >>> 0;
+  }
+  return h1.toString(16).padStart(8, '0');
+}
+
+function readJournal(url: string, rows: number, digest: string): number {
   try {
     const db = getDb();
     const row = db
       .prepare('SELECT value FROM site_settings WHERE key = ?')
-      .get(journalKey(url, rows)) as { value?: string } | undefined;
+      .get(journalKey(url, rows, digest)) as { value?: string } | undefined;
     const n = Number(row?.value ?? 0);
     return Number.isFinite(n) && n > 0 ? n : 0;
   } catch {
@@ -73,13 +91,13 @@ function readJournal(url: string, rows: number): number {
   }
 }
 
-function writeJournal(url: string, rows: number, done: number): void {
+function writeJournal(url: string, rows: number, digest: string, done: number): void {
   try {
     const db = getDb();
     db.prepare(
       `INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, datetime('now'))
        ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
-    ).run(journalKey(url, rows), String(done));
+    ).run(journalKey(url, rows, digest), String(done));
   } catch {
     /* a journal that cannot be written must not fail an import that worked */
   }
@@ -121,6 +139,9 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // Identity of the BYTES, so a replaced file at the same URL is a new import.
+  const digest = contentDigest(csv);
+
   // 2. Preview: what would happen, writing nothing.
   if (body.mode === 'preview') {
     // Parse a sample for the refusal report, but count the whole file: the
@@ -134,7 +155,7 @@ export async function POST(req: NextRequest) {
       bytes,
       sampleChecked: parsed.rows.length,
       sampleNeedsImage: needsImage,
-      resumeFrom: readJournal(body.url, lines.length),
+      resumeFrom: readJournal(body.url, lines.length, digest),
       note:
         'Preview only — nothing was written. Import downloads each row\'s image and ' +
         'writes in batches; call again with mode "import" to start, and repeat to continue.',
@@ -142,7 +163,7 @@ export async function POST(req: NextRequest) {
   }
 
   // 3. Import a bounded slice, resuming where the last call stopped.
-  const startAt = Math.min(readJournal(body.url, lines.length), lines.length);
+  const startAt = Math.min(readJournal(body.url, lines.length, digest), lines.length);
   if (startAt >= lines.length) {
     return NextResponse.json({
       mode: 'import',
@@ -170,7 +191,7 @@ export async function POST(req: NextRequest) {
   }
 
   const done = startAt + result.processed;
-  writeJournal(body.url, lines.length, done);
+  writeJournal(body.url, lines.length, digest, done);
 
   // The rows are committed. Purge the public caches or the catalogue stays as it
   // was until the next deploy — the classic "I imported 5,000 products and none
