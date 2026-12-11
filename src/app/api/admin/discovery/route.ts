@@ -113,10 +113,14 @@ export async function GET() {
       // instead of appearing as a mysterious "0 of N compared".
       imageIndexProvider: imageIndex.provider,
       imageIndexModel: imageIndex.model,
+      // Vectors written by an OLDER descriptor. They exist, they are not usable,
+      // and they need one backfill. Without this number a descriptor upgrade
+      // looks exactly like a catalogue with no photographs.
+      imageVectorsStale: imageIndex.staleVectors,
       // Compares the image index against the TEXT engine, which is what the old
       // code wrongly keyed it on. False here is the signal that the two
       // modalities use different models (always true locally: local-hash-256
-      // vs local-colour-grid-99).
+      // vs local-subject-shape-63).
       imageIndexMatchesEngine: imageIndex.provider === cfg.name && imageIndex.model === cfg.model,
       truncated: index.truncated,
       cacheRows,

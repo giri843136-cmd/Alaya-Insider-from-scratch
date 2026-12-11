@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "eb0b35c3a0b028263d6a69080681dfdb591c3d3d",
+  "commit": "b4905fd5e4579d16e5383a946818829406d8ac39",
   "branch": "arena/cc60ef82-alaya-insider-from-scratch",
-  "committedAt": "2026-12-11T18:03:36+00:00",
+  "committedAt": "2026-12-11T18:35:21+00:00",
   "dirty": false,
-  "generatedAt": "2026-12-11T18:03:59.447Z",
+  "generatedAt": "2026-12-11T18:35:25.811Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
-  "fileCount": 2211,
-  "digest": "4e720772eeb86f29a357537a77fbffacd81be935ee81183c7114f09c08c9c5cd",
+  "fileCount": 2214,
+  "digest": "4baa4a46e3e792bf56d16ed54f650a1f02984d5211ad132353ca56e2c103c6f6",
   "files": [
     {
       "p": ".env.example",
@@ -7382,8 +7382,8 @@
     },
     {
       "p": "src/app/api/admin/discovery/route.ts",
-      "s": 10780,
-      "h": "cd078779b9cf9d7c3227fd385be55ee466cd82084553178b2f0d639b23471d92"
+      "s": 11053,
+      "h": "d948877f5a20f2c228a8c8e4371c772db5f6c24df3fe7e3634e16e99f257c354"
     },
     {
       "p": "src/app/api/admin/hero-slides/[id]/route.ts",
@@ -8772,8 +8772,8 @@
     },
     {
       "p": "src/lib/__tests__/discovery-image.test.ts",
-      "s": 10571,
-      "h": "6b44b0bde1b00dc28b6778722a4f535e31ba63281c2b6169241753e8a5f7b3bd"
+      "s": 10682,
+      "h": "496fefd9ed985bf186fe7f00095be0f54670d7cb6c3acbc938853da5e11a6581"
     },
     {
       "p": "src/lib/__tests__/discovery-lexical.guard.test.ts",
@@ -8874,6 +8874,16 @@
       "p": "src/lib/__tests__/image-render.test.ts",
       "s": 10567,
       "h": "37fa61b2e306505ed284e1a3833e0293b4ce568393437fee166cbdbb0d73cd47"
+    },
+    {
+      "p": "src/lib/__tests__/image-search-endtoend.test.ts",
+      "s": 5167,
+      "h": "cc9767b7205ba0a155f7fb0c1dd2064a2f459c63c07c9b5f5b8cfbf836d3dcdc"
+    },
+    {
+      "p": "src/lib/__tests__/image-search-quality.test.ts",
+      "s": 8179,
+      "h": "c2b4ce48c6ceb9c10b5680b900fbd60b874cb0f00ae35b81b439472f6b5681e5"
     },
     {
       "p": "src/lib/__tests__/import-batch.guard.test.ts",
@@ -10266,6 +10276,11 @@
       "h": "3b767ae860bcff048dd271aeaa5c7ce89823f8b6b78140e9e84ba1d095ddf526"
     },
     {
+      "p": "src/lib/discovery/image-descriptor.ts",
+      "s": 12096,
+      "h": "32437c05219bd0462466306cf78911da7106613d6ba414244ae364027dff43ba"
+    },
+    {
       "p": "src/lib/discovery/lexical.ts",
       "s": 10126,
       "h": "729919154d1ce5f143eb0c79c9ca0182df6f5e79f836bf53b8d3f4c39e065b5e"
@@ -10277,18 +10292,18 @@
     },
     {
       "p": "src/lib/discovery/provider.ts",
-      "s": 20283,
-      "h": "bdbbb29d42a80c5000f242322653ad20bda6ef3333337a6791099a8030e3b0f5"
+      "s": 19300,
+      "h": "367fc1342dea724980f6aa9da1897cd43b6721590e953cfa5331aa56a92515b5"
     },
     {
       "p": "src/lib/discovery/search.ts",
-      "s": 15656,
-      "h": "c2dd100e616c43c41e328f9028cf45653104cc416f5656b2cf4ada7b1462def4"
+      "s": 17797,
+      "h": "37e7439394ad902609117f9926930032809984e42aba34ec7864c853b36ae80d"
     },
     {
       "p": "src/lib/discovery/vector-index.ts",
-      "s": 20173,
-      "h": "98674a8f718884c2917d494fa32c78bfae2c9e28d6344d77fdea4c9363f5aacc"
+      "s": 21464,
+      "h": "3bdc01b58d8da3ec774432259763e8a501aa922e3cda433262e6eea9d217328b"
     },
     {
       "p": "src/lib/drop-list.ts",

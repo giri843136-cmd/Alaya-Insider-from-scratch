@@ -335,6 +335,13 @@ export interface ImageIndexResult {
   provider: string;
   model: string;
   builtAt: number;
+  /**
+   * Candidate rows that DO have an image vector, but written by a different
+   * descriptor/model. They are invisible to this query and need a backfill, and
+   * they are counted apart from `skipped` so a descriptor upgrade reads as
+   * "21 vectors are stale" rather than "21 products have no picture".
+   */
+  staleVectors: number;
 }
 
 const imageMemo = new Map<string, ImageIndexResult>();
@@ -361,8 +368,14 @@ export function getImageIndex(provider: string, model: string): ImageIndexResult
 
   const use = rows.slice(0, MAX_CANDIDATES);
   const products: IndexedImage[] = [];
+  // A row whose vector was written by a DIFFERENT descriptor is not usable by
+  // this query, but it is also not "a product with no picture". Counting them
+  // separately is what stops a descriptor upgrade from silently reading as an
+  // empty catalogue until a backfill happens to run.
+  let staleVectors = 0;
   for (const row of use) {
     const vec = cacheGet('image', row.slug, provider, model);
+    if (!vec && cacheGetAnyImageVector(row.slug)) staleVectors++;
     // Rows without a stored vector are REPORTED, never silently dropped: the
     // index size is the number an operator trusts, so the shortfall is part of
     // the answer (`skipped`) instead of vanishing. This index can only contain
@@ -374,9 +387,28 @@ export function getImageIndex(provider: string, model: string): ImageIndexResult
 
   const result: ImageIndexResult = {
     products, skipped: use.length - products.length, total: use.length, provider, model, builtAt: Date.now(),
+    staleVectors,
   };
   imageMemo.set(key, result);
   return result;
+}
+
+/**
+ * Is there an image vector for this product under ANY provider/model?
+ *
+ * Used only for reporting. A hit here means the bytes were read and a vector was
+ * written once, so the row is illustrated — it is simply not usable by a query
+ * keyed on the current descriptor.
+ */
+export function cacheGetAnyImageVector(slug: string): boolean {
+  try {
+    const row = getDb()
+      .prepare("SELECT 1 FROM discovery_cache WHERE kind = 'image' AND subject = ? LIMIT 1")
+      .get(slug);
+    return Boolean(row);
+  } catch {
+    return false;
+  }
 }
 
 export function invalidateImageIndex(): void {

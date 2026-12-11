@@ -25,11 +25,11 @@ const IMAGE_A = 'public/images/products/bo-beosound-a1.jpg';
 const IMAGE_B = 'public/images/products/muji-humidifier.jpg';
 
 describe('image descriptor: real pixels, not compressed bytes', () => {
-  it('decodes a real JPEG into a deterministic, normalised 99-value descriptor', async () => {
+  it('decodes a real JPEG into a deterministic, normalised 63-value descriptor', async () => {
     const bytes = new Uint8Array(fs.readFileSync(IMAGE_A));
     const v1 = await localImageVector(bytes);
     const v2 = await localImageVector(bytes);
-    expect(v1).toHaveLength(99);
+    expect(v1).toHaveLength(63);
     expect(v1).toEqual(v2);
     const norm = Math.sqrt(v1.reduce((s, x) => s + x * x, 0));
     expect(norm).toBeCloseTo(1, 5);
@@ -68,7 +68,7 @@ describe('image descriptor: real pixels, not compressed bytes', () => {
 
     const original = await localImageVector(new Uint8Array(fs.readFileSync(IMAGE_A)));
     const copy = await localImageVector(recompressed);
-    expect(copy).toHaveLength(99);
+    expect(copy).toHaveLength(63);
 
     // Same image after lossy re-encode must stay far closer to itself than a
     // different product is.
@@ -102,12 +102,13 @@ describe('image index: the cache key names the model that wrote it', () => {
 
   it('the image model name is not the text model name', () => {
     const src = read('src/lib/discovery/provider.ts');
-    expect(src).toContain('local-colour-grid-99');
+    // The old name is mentioned only in the comment recording WHY it changed.
+    expect(src).not.toMatch(/const LOCAL_IMAGE_MODEL = 'local-colour-grid-99'/);
     // A vision descriptor must not be cached under the text descriptor's name.
     // The name now lives in one constant (LOCAL_IMAGE_MODEL) so the admin panel
     // and the embedder cannot drift apart; assert both the constant's value and
     // that the image path is the thing using it.
-    expect(src).toMatch(/const LOCAL_IMAGE_MODEL = 'local-colour-grid-99'/);
+    expect(src).toMatch(/const LOCAL_IMAGE_MODEL = 'local-subject-shape-63'/);
     const imageFn = src.slice(src.indexOf('export async function embedImage'));
     expect(imageFn).toContain('LOCAL_IMAGE_MODEL');
     expect(imageFn).not.toContain('local-hash-');
