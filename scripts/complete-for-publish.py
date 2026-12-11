@@ -116,6 +116,29 @@ def clean_description(text, limit):
     return out, dropped
 
 
+def colour_of(row):
+    """The product's colour, from wherever the row actually states it.
+
+    BUG THIS CLOSES (2026-12-11): `cons()` looked for a `color` COLUMN. This
+    feed has no such column — it states the colour inside `specifications`
+    ("Brand: Libas|Colour: Green|..."), which is exactly where the reason text
+    already read it from. So 46,875 products that DO name a colour were
+    published saying "The feed gives no colour for this product": a false
+    statement about the supplier's own data, and one that made the 9,894
+    genuinely colourless rows indistinguishable from them.
+
+    One reader, used by BOTH generators, so the two can never disagree again.
+    """
+    stated = (row.get("color") or row.get("colour") or "").strip()
+    if stated:
+        return stated
+    for part in (row.get("specifications") or "").split("|"):
+        key, _, value = part.partition(":")
+        if key.strip().lower() in ("colour", "color"):
+            return value.strip()
+    return ""
+
+
 def why_we_recommend(row):
     """A reason built only from the row's own facts — and honest about it.
 
@@ -124,11 +147,7 @@ def why_we_recommend(row):
     """
     brand = (row.get("brand") or "").strip()
     sub = (row.get("subcategory") or "").strip() or (row.get("category") or "").strip()
-    colour = ""
-    for part in (row.get("specifications") or "").split("|"):
-        if part.lower().startswith("colour:"):
-            colour = part.split(":", 1)[1].strip()
-            break
+    colour = colour_of(row)
     price = money(row.get("current_price"))
     mrp = money(row.get("price"))  # the feed's own list price, kept in tags? no
 
@@ -190,7 +209,7 @@ def cons(row):
         "No hands-on use and no buyer reviews, so durability is unverified by us",
         "Written from the supplier's own listing, not from a sample in hand",
     ]
-    if not (row.get("color") or "").strip():
+    if not colour_of(row):
         bits.append("The feed gives no colour for this product")
     return "|".join(bits)[:2000]
 
