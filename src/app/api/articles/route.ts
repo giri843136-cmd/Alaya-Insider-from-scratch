@@ -8,13 +8,18 @@ import { validateArticleReferences } from '@/lib/article-product-references';
 import { validateArticleClaims } from '@/lib/seo';
 import { scanStoredClaims } from '@/lib/claim-flag';
 import { invalidateContent } from '@/lib/revalidate';
+import { clampInt } from '@/lib/query-int';
 
 export async function GET(req: NextRequest) {
   ensureDbReady();
   const db = getDb();
   const url = new URL(req.url);
-  const page = Math.max(1, parseInt(url.searchParams.get('page') || '1'));
-  const limit = Math.min(50, parseInt(url.searchParams.get('limit') || '20'));
+  const page = clampInt(url.searchParams.get('page'), 1, 1, 100000);
+  // A non-numeric ?limit used to make this NaN, and `LIMIT NaN` makes SQLite
+  // return ONE row — so a typo in a caller's query string looked like an empty
+  // blog. A negative value reached SQL as `LIMIT -5` (meaning "no limit"), i.e.
+  // the opposite of what was asked. Clamped to a real number in 1..50.
+  const limit = clampInt(url.searchParams.get('limit'), 20, 1, 50);
   const offset = (page - 1) * limit;
   const status = url.searchParams.get('status') || '';
   const category = url.searchParams.get('category') || '';

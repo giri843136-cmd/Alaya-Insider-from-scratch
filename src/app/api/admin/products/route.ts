@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
+import { clampInt } from '@/lib/query-int';
 import { v4 as uuid } from 'uuid';
 import slugify from 'slugify';
 import { getPurgedSlug } from '@/lib/product-purge';
@@ -196,8 +197,8 @@ export async function GET(req: NextRequest) {
   const db = getDb();
   const url = new URL(req.url);
 
-  const page = Math.max(1, parseInt(url.searchParams.get('page') || '1'));
-  const limit = Math.min(100, parseInt(url.searchParams.get('limit') || '20'));
+  const page = clampInt(url.searchParams.get('page'), 1, 1, 100000);
+  const limit = clampInt(url.searchParams.get('limit'), 20, 1, 100);
   const offset = (page - 1) * limit;
   const search = url.searchParams.get('search') || '';
   const category = url.searchParams.get('category') || '';
