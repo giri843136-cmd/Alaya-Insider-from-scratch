@@ -30,6 +30,8 @@ import { getDb } from '@/lib/db';
 import {
   fetchCsvFromLink,
   importCsvInBatches,
+  importArchiveInBatches,
+  surveyArchive,
   splitCsvLines,
   LINK_IMPORT_TIME_BUDGET_MS,
 } from '@/lib/feed-import';
@@ -105,6 +107,23 @@ function contentDigest(csv: string): string {
   return h1.toString(16).padStart(8, '0');
 }
 
+/**
+ * The same fingerprint over raw bytes.
+ *
+ * A zip link never produces the CSV as a string here — that is the point of the
+ * streaming path — so the identity has to be computable from the file we actually
+ * downloaded. Hashing the ARCHIVE is if anything the stronger identity: two
+ * different zips of the same CSV are different files.
+ */
+function contentDigestBytes(buf: Buffer): string {
+  let h1 = 0x811c9dc5;
+  for (let i = 0; i < buf.length; i++) {
+    h1 ^= buf[i];
+    h1 = Math.imul(h1, 0x01000193) >>> 0;
+  }
+  return `${buf.length.toString(16)}-${h1.toString(16).padStart(8, '0')}`;
+}
+
 function readJournal(url: string, rows: number, digest: string): number {
   try {
     const db = getDb();
@@ -145,14 +164,21 @@ export async function POST(req: NextRequest) {
   const db = getDb();
 
   // 1. Download the file from the link.
-  let csv: string;
-  let bytes: number;
+  //
+  //    TWO shapes come back. A bare CSV is a string, as before. A ZIP hands back
+  //    the compressed bytes and the located CSV entry, because inflating a
+  //    188 MB entry into a Buffer and then into a 384 MB string is what a
+  //    200 MB-heap host cannot do — measured at 388 MB before the first row.
+  let csv = '';
+  let bytes = 0;
   let fromArchive: { archive: string; entry: string; entries: number } | undefined;
+  let archive: Buffer | undefined;
   try {
     const fetched = await fetchCsvFromLink(body.url);
     csv = fetched.csv;
     bytes = fetched.bytes;
     fromArchive = fetched.fromArchive;
+    archive = fetched.archiveBuffer;
   } catch (e: unknown) {
     return NextResponse.json(
       { error: (e as Error).message, stage: 'download' },
@@ -160,37 +186,55 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const { header, lines } = splitCsvLines(csv);
-  if (!header || !lines.length) {
-    return NextResponse.json(
-      { error: 'That file has a header but no rows — check it is the CSV you meant.', stage: 'download' },
-      { status: 400 },
-    );
-  }
-
   // Identity of the BYTES, so a replaced file at the same URL is a new import.
-  const digest = contentDigest(csv);
+  const digest = archive ? contentDigestBytes(archive) : contentDigest(csv);
 
+  /**
+   * A zip is never materialised as one string. `totalRows` is unknown until the
+   * stream reaches the end of the file, so the outer loop runs it ONCE with no
+   * row limit: the time budget bounds the request instead. Resuming is the
+   * journal's job — the stream skips rows below `resumeFrom` without writing.
+   */
   // 2. Preview: what would happen, writing nothing.
+  //
+  //    The numbers the owner sees are the whole FILE's, not a sample's: 56,769
+  //    rows and 113,538 links was the answer he was given, and it has to keep
+  //    being true however the bytes arrive.
   if (body.mode === 'preview') {
-    // Parse a sample for the refusal report, but count the whole file: the
-    // number that matters to the owner is the file's size, not the sample's.
-    const sample = `${header}\n${lines.slice(0, 50).join('\n')}\n`;
+    let rows: number;
+    let sample: string;
+    let permittedLinks: number;
+    if (archive) {
+      const survey = await surveyArchive(archive);
+      rows = survey.rows;
+      sample = `${survey.header}\n${survey.sample.join('\n')}\n`;
+      permittedLinks = survey.permittedLinks;
+    } else {
+      const shape = splitCsvLines(csv);
+      rows = shape.lines.length;
+      sample = `${shape.header}\n${shape.lines.slice(0, 50).join('\n')}\n`;
+      permittedLinks = (csv.match(/https?:\/\/[^\s,"|;]+/gi) || []).filter((u) =>
+        isPermittedSupplierImageLink(u),
+      ).length;
+    }
+    if (!rows) {
+      return NextResponse.json(
+        { error: 'That file has a header but no rows — check it is the CSV you meant.', stage: 'download' },
+        { status: 400 },
+      );
+    }
+    // Parse a sample for the refusal report, but count the whole file.
     const parsed = parseImportCsv(sample, { resolveImageUrl: () => null });
     const needsImage = parsed.rows.filter((r) => r.errors.length).length;
-    // How many pictures this file would display as a permitted supplier link —
-    // the number that decides whether "download" is even possible.
-    const urls = csv.match(/https?:\/\/[^\s,"|;]+/gi) || [];
-    const permittedLinks = urls.filter((u) => isPermittedSupplierImageLink(u)).length;
     return NextResponse.json({
       mode: 'preview',
-      rows: lines.length,
+      rows,
       bytes,
       sampleChecked: parsed.rows.length,
       sampleNeedsImage: needsImage,
       permittedLinks,
       fromArchive: fromArchive ?? null,
-      resumeFrom: readJournal(body.url, lines.length, digest),
+      resumeFrom: readJournal(body.url, rows, digest),
       note:
         (fromArchive
           ? `Read ${fromArchive.entry} out of the zip you linked (${fromArchive.entries} CSV file(s) in it). `
@@ -204,7 +248,64 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  // 3. Import a bounded slice, resuming where the last call stopped.
+  // 3. Import, resuming where the last call stopped.
+  //
+  //    One loop for both shapes; the difference is only how the bytes are read.
+  let result;
+  if (archive) {
+    // A zip is STREAMED: rows are unknown until the end of the file, so there is
+    // no slice and no row count to clamp against. The time budget bounds the
+    // request, and the journal — written from inside `onProgress`, so a timeout
+    // still leaves an accurate resume point — bounds the whole import.
+    const startAt = readJournal(body.url, 0, digest);
+    let last = startAt;
+    try {
+      result = await importArchiveInBatches(db, archive, {
+        userId: user.id,
+        offset: startAt,
+        timeBudgetMs: LINK_IMPORT_TIME_BUDGET_MS,
+        allowSupplierImageLinks: body.images === 'link',
+        noImages: body.images === 'link',
+        onProgress: (p) => {
+          last = startAt + (p.processed || 0);
+          writeJournal(body.url, 0, digest, last);
+        },
+      });
+    } catch (e: unknown) {
+      writeJournal(body.url, 0, digest, last);
+      return NextResponse.json(
+        { error: (e as Error).message, stage: 'import', resumeFrom: last },
+        { status: 500 },
+      );
+    }
+    const rows = result.totalRows;
+    const done = Math.min(startAt + (result.processed || 0), rows);
+    writeJournal(body.url, 0, digest, done);
+    revalidateCatalogue();
+    return NextResponse.json({
+      mode: 'import',
+      rows,
+      processed: done,
+      remaining: Math.max(0, rows - done),
+      done: done >= rows,
+      created: result.created,
+      updated: result.updated,
+      refused: result.refused,
+      imagesStored: result.imagesStored,
+      imagesFailed: result.imagesFailed,
+      linkedImages: result.linkedImages,
+      publish: result.publish,
+      refusals: result.refusals,
+      fromArchive: fromArchive ?? null,
+      resumeFrom: done,
+      note:
+        done >= rows
+          ? `All ${rows.toLocaleString()} rows imported. Products keep the status the file gave them.`
+          : `Call again to continue from row ${done.toLocaleString()}.`,
+    });
+  }
+
+  const { header, lines } = splitCsvLines(csv);
   const startAt = Math.min(readJournal(body.url, lines.length, digest), lines.length);
   if (startAt >= lines.length) {
     return NextResponse.json({
@@ -225,7 +326,6 @@ export async function POST(req: NextRequest) {
    * memory. The loop already joins one batch (~1.3 MB) at a time, so passing the
    * file through costs nothing.
    */
-  let result;
   try {
     result = await importCsvInBatches(db, csv, {
       userId: user.id,

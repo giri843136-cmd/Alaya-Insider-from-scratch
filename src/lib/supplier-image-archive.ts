@@ -126,6 +126,114 @@ export type ArchiveImage = {
   order: number;
 };
 
+/**
+ * The NAMES in a zip, inflated nothing.
+ *
+ * "That zip has no .csv in it (it holds: …)" has to name what it found, and doing
+ * that with `readZip` inflates every entry just to read its label — 188 MB of
+ * memory for a list of filenames. This walks the same central directory and stops
+ * at the names.
+ */
+export function listZipEntries(buffer: Buffer, limits: ZipLimits = {}): string[] {
+  const maxArchiveBytes = limits.maxArchiveBytes ?? MAX_ARCHIVE_BYTES;
+  const maxEntries = limits.maxEntries ?? MAX_ENTRIES;
+  if (buffer.length > maxArchiveBytes) {
+    throw new Error(`the archive is larger than ${Math.round(maxArchiveBytes / 1024 / 1024)} MB`);
+  }
+  let eocd = -1;
+  const floor = Math.max(0, buffer.length - 22 - 0xffff);
+  for (let i = buffer.length - 22; i >= floor; i -= 1) {
+    if (buffer.readUInt32LE(i) === 0x06054b50) {
+      eocd = i;
+      break;
+    }
+  }
+  if (eocd === -1) throw new Error('the file is not a zip archive (no central directory)');
+  const count = buffer.readUInt16LE(eocd + 10);
+  if (count > maxEntries) throw new Error(`the archive holds ${count} files — more than one import should carry`);
+  let p = buffer.readUInt32LE(eocd + 16);
+  const names: string[] = [];
+  for (let i = 0; i < count; i += 1) {
+    if (buffer.readUInt32LE(p) !== 0x02014b50) throw new Error('the archive is damaged (bad central directory entry)');
+    const nameLen = buffer.readUInt16LE(p + 28);
+    const extraLen = buffer.readUInt16LE(p + 30);
+    const commentLen = buffer.readUInt16LE(p + 32);
+    const name = buffer.toString('utf8', p + 46, p + 46 + nameLen);
+    p += 46 + nameLen + extraLen + commentLen;
+    if (!name.endsWith('/')) names.push(name);
+  }
+  return names;
+}
+
+/**
+ * ONE entry, still COMPRESSED.
+ *
+ * `readZip` inflates every entry it finds and returns Buffers — right for a
+ * folder of photographs, wrong for a 188 MB CSV: inflating it costs 188 MB of
+ * memory before a single row is read, and the panel's host cannot afford that.
+ * This locates the entry and hands back its compressed bytes plus the method,
+ * so the caller can inflate it as a STREAM and keep only a window in memory.
+ */
+export function findZipEntry(
+  buffer: Buffer,
+  accept: (name: string) => boolean,
+  limits: ZipLimits = {},
+): { name: string; method: number; payload: Buffer; uncompressedSize: number } | null {
+  const maxArchiveBytes = limits.maxArchiveBytes ?? MAX_ARCHIVE_BYTES;
+  const maxEntryBytes = limits.maxEntryBytes ?? MAX_ENTRY_BYTES;
+  const maxEntries = limits.maxEntries ?? MAX_ENTRIES;
+  if (buffer.length > maxArchiveBytes) {
+    throw new Error(`the archive is larger than ${Math.round(maxArchiveBytes / 1024 / 1024)} MB`);
+  }
+  let eocd = -1;
+  const floor = Math.max(0, buffer.length - 22 - 0xffff);
+  for (let i = buffer.length - 22; i >= floor; i -= 1) {
+    if (buffer.readUInt32LE(i) === 0x06054b50) {
+      eocd = i;
+      break;
+    }
+  }
+  if (eocd === -1) throw new Error('the file is not a zip archive (no central directory)');
+
+  const count = buffer.readUInt16LE(eocd + 10);
+  if (count > maxEntries) throw new Error(`the archive holds ${count} files — more than one import should carry`);
+  let p = buffer.readUInt32LE(eocd + 16);
+  const found: Array<{ name: string; method: number; payload: Buffer; uncompressedSize: number }> = [];
+  for (let i = 0; i < count; i += 1) {
+    if (buffer.readUInt32LE(p) !== 0x02014b50) throw new Error('the archive is damaged (bad central directory entry)');
+    const method = buffer.readUInt16LE(p + 10);
+    const compressedSize = buffer.readUInt32LE(p + 20);
+    const uncompressedSize = buffer.readUInt32LE(p + 24);
+    const nameLen = buffer.readUInt16LE(p + 28);
+    const extraLen = buffer.readUInt16LE(p + 30);
+    const commentLen = buffer.readUInt16LE(p + 32);
+    const localOffset = buffer.readUInt32LE(p + 42);
+    const name = buffer.toString('utf8', p + 46, p + 46 + nameLen);
+    p += 46 + nameLen + extraLen + commentLen;
+    if (name.endsWith('/')) continue;
+    if (!accept(name)) continue;
+    if (uncompressedSize > maxEntryBytes) {
+      throw new Error(`"${name}" unpacks to ${Math.round(uncompressedSize / 1024 / 1024)} MB — larger than this import allows`);
+    }
+    if (method !== 0 && method !== 8) {
+      throw new Error(`"${name}" uses compression method ${method}, which this reader does not support`);
+    }
+    // The local header's own name/extra lengths locate the payload; the central
+    // directory's copy is not guaranteed to equal them.
+    const localNameLen = buffer.readUInt16LE(localOffset + 26);
+    const localExtraLen = buffer.readUInt16LE(localOffset + 28);
+    const start = localOffset + 30 + localNameLen + localExtraLen;
+    found.push({
+      name,
+      method,
+      payload: buffer.subarray(start, start + compressedSize),
+      uncompressedSize,
+    });
+  }
+  if (!found.length) return null;
+  return found.sort((a, b) => b.uncompressedSize - a.uncompressedSize || a.name.localeCompare(b.name))[0];
+}
+
 /** Minimal RFC4180 reader — the manifest is machine-written, but quotes and newlines are legal. */
 export function parseCsv(text: string): string[][] {
   const rows: string[][] = [];

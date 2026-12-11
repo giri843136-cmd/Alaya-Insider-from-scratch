@@ -19,12 +19,14 @@
  * `applyRowLoop`, unchanged. This is sequencing, not rules.
  */
 import { parseImportCsv } from './product-import';
-import { buildIdentityMaps, applyRowLoop } from './import-apply';
+import { buildIdentityMaps, applyRowLoop, type IdentityMaps } from './import-apply';
 import { intakeImages, driveImageId } from './image-intake';
 import { validateProductPublish } from './product-write-validation';
 import { driveDownloadUrl, isGoogleDriveLink } from './image-intake';
-import { countPermittedSupplierLinks } from './linked-supplier-images';
-import { readZip } from './supplier-image-archive';
+import { countPermittedSupplierLinks, isPermittedSupplierImageLink } from './linked-supplier-images';
+import { findZipEntry, listZipEntries } from './supplier-image-archive';
+import zlib from 'node:zlib';
+import { Readable } from 'node:stream';
 import type Database from 'better-sqlite3';
 
 /**
@@ -159,6 +161,106 @@ export function splitCsvLines(csv: string): { header: string; lines: string[]; t
 }
 
 /**
+ * ONE batch, end to end: images → parse → write → judge → count.
+ *
+ * Extracted from the loop so the string path and the STREAM path cannot drift:
+ * a rule fixed here is fixed for both. Returns false when the batch could not be
+ * written (the caller stops and reports `lastError`).
+ */
+async function runBatch(
+  db: Database.Database,
+  chunk: string,
+  rowsInChunk: number,
+  opts: BatchImportOptions,
+  identity: IdentityMaps,
+  result: BatchImportResult,
+  counters: { linkedImages: number },
+): Promise<boolean> {
+  // 0. pictures that are already FILES (see the note in importCsvInBatches).
+  if (opts.imagesFromFiles) chunk = opts.imagesFromFiles(chunk);
+
+  // 1. images, exactly as the route does it (see the note in importCsvInBatches)
+  let resolveImageUrl: ((url: string) => string | null) | undefined;
+  if (opts.allowSupplierImageLinks) {
+    counters.linkedImages += countPermittedSupplierLinksInChunk(chunk);
+  } else if (!opts.noImages) {
+    const intake = await intakeImages(chunk, opts.skipImages ? { maxImages: 0 } : {});
+    chunk = intake.csv;
+    result.imagesStored += intake.stored;
+    result.imagesFailed += intake.failed;
+    resolveImageUrl = (u: string) => {
+      const id = driveImageId(u);
+      if (id && intake.byId[id]) return intake.byId[id];
+      for (const token of u.match(/[A-Za-z0-9_-]{20,}/g) || []) {
+        if (intake.byId[token]) return intake.byId[token];
+      }
+      return null;
+    };
+  }
+
+  // 2. parse, then write, in one transaction per batch.
+  const parsed = parseImportCsv(chunk, {
+    resolveImageUrl,
+    allowSupplierImageLinks: opts.allowSupplierImageLinks === true,
+  });
+  const outcomes: Array<{ name?: string; error?: unknown; updated?: boolean; productId?: string }> = [];
+  // A write failure (SQLITE_BUSY from a visitor-facing reader, a full disk) must
+  // not read as "every remaining row was refused": retry, then stop and say so.
+  let written = false;
+  let lastError: unknown = null;
+  for (let attempt = 0; attempt < 3 && !written; attempt++) {
+    outcomes.length = 0;
+    try {
+      db.transaction(() => {
+        applyRowLoop(db, parsed.rows, opts.userId, identity, outcomes as never);
+      })();
+      written = true;
+    } catch (e: unknown) {
+      lastError = e;
+      await new Promise((r) => setTimeout(r, 250 * (attempt + 1)));
+    }
+  }
+  if (!written) {
+    result.incomplete = true;
+    result.lastError = lastError instanceof Error ? lastError.message : String(lastError ?? 'write failed');
+    return false;
+  }
+
+  for (const r of outcomes) {
+    if (r.error) {
+      result.refused++;
+      if (result.refusals.length < 25) {
+        result.refusals.push({ name: String(r.name ?? '(unnamed)'), error: String(r.error) });
+      }
+      continue;
+    }
+    if (r.updated) result.updated++;
+    else result.created++;
+
+    // Ask the SITE's gate whether this row would go live.
+    if (r.productId) judgePublication(db, r.productId, result.publish);
+  }
+
+  result.processed += rowsInChunk;
+  result.remaining = Math.max(0, result.total - result.processed);
+
+  // Rows live in the WAL once the batch commits. Handing the pages back keeps a
+  // long import at a flat resident size instead of creeping upward.
+  try {
+    db.pragma('wal_checkpoint(PASSIVE)');
+  } catch {
+    /* a checkpoint that cannot run must not stop an import that worked */
+  }
+
+  try {
+    opts.onProgress?.({ ...result });
+  } catch {
+    /* progress reporting must never break an import */
+  }
+  return true;
+}
+
+/**
  * Import rows in batches, through the same functions the panel uses.
  *
  * Idempotent by construction: identity is (sku, title), so running the same
@@ -212,109 +314,232 @@ export async function importCsvInBatches(
     }
 
     const slice = lines.slice(first + offset, Math.min(first + offset + batchSize, windowEnd));
-    let chunk = `${header}\n${slice.join('\n')}\n`;
-
-    // 0. pictures that are already FILES. This runs first, exactly as the panel
-    //    does it: a file supplied in the archive is on disk before the download
-    //    pass, so a link that can still be fetched is REUSED rather than
-    //    downloaded a second time, and a link the CDN refuses is already resolved.
-    if (opts.imagesFromFiles) chunk = opts.imagesFromFiles(chunk);
-
-    // 1. images, exactly as the route does it
-    //
-    //    SKIPPED when the caller is displaying permitted supplier links: there is
-    //    nothing to download, and asking the CDN 53,487 times to be told 403
-    //    53,487 times is the flail this option exists to end. The count is
-    //    reported as `linkedImages` instead, so the run still says what it did.
-    let resolveImageUrl: ((url: string) => string | null) | undefined;
-    if (opts.allowSupplierImageLinks) {
-      linkedImages += countPermittedSupplierLinksInChunk(chunk);
-    } else if (!opts.noImages) {
-      const intake = await intakeImages(chunk, opts.skipImages ? { maxImages: 0 } : {});
-      chunk = intake.csv;
-      result.imagesStored += intake.stored;
-      result.imagesFailed += intake.failed;
-      resolveImageUrl = (u: string) => {
-        const id = driveImageId(u);
-        if (id && intake.byId[id]) return intake.byId[id];
-        for (const token of u.match(/[A-Za-z0-9_-]{20,}/g) || []) {
-          if (intake.byId[token]) return intake.byId[token];
-        }
-        return null;
-      };
-    }
-
-    // 2. parse, then write, in one transaction per batch — a crash costs one
-    //    batch, and a re-run picks up from the same place.
-    const parsed = parseImportCsv(chunk, {
-      resolveImageUrl,
-      allowSupplierImageLinks: opts.allowSupplierImageLinks === true,
-    });
-    const outcomes: Array<{ name?: string; error?: unknown; updated?: boolean; productId?: string }> = [];
-    // A write failure (SQLITE_BUSY from a visitor-facing reader, a full disk)
-    // must not read as "every remaining row was refused": retry the batch, then
-    // stop and say so, leaving the watermark at the last good batch so the next
-    // call resumes exactly there.
-    let written = false;
-    let lastError: unknown = null;
-    for (let attempt = 0; attempt < 3 && !written; attempt++) {
-      outcomes.length = 0;
-      try {
-        db.transaction(() => {
-          applyRowLoop(db, parsed.rows, opts.userId, identity, outcomes as never);
-        })();
-        written = true;
-      } catch (e: unknown) {
-        lastError = e;
-        await new Promise((r) => setTimeout(r, 250 * (attempt + 1)));
-      }
-    }
-    if (!written) {
-      result.incomplete = true;
-      result.lastError = lastError instanceof Error ? lastError.message : String(lastError ?? 'write failed');
-      break;
-    }
-
-    for (const r of outcomes) {
-      if (r.error) {
-        result.refused++;
-        if (result.refusals.length < 25) {
-          result.refusals.push({ name: String(r.name ?? '(unnamed)'), error: String(r.error) });
-        }
-        continue;
-      }
-      if (r.updated) result.updated++;
-      else result.created++;
-
-      // Ask the SITE's gate whether this row would go live. Judging here, with
-      // the same function the product editor calls, is the difference between
-      // "imported 56,769" and "56,769 are actually for sale".
-      if (r.productId) judgePublication(db, r.productId, result.publish);
-    }
-
-    result.processed += slice.length;
-    // Absolute within the caller's WINDOW, never the whole file: the route adds
-    // its own start row, so a resume point cannot double-count.
-    result.remaining = Math.max(0, total - result.processed);
-
-    // Rows live in the WAL once the batch commits. Handing the pages back keeps
-    // a long import at a flat resident size instead of creeping upward.
-    try {
-      db.pragma('wal_checkpoint(PASSIVE)');
-    } catch {
-      /* a checkpoint that cannot run must not stop an import that worked */
-    }
-
-    try {
-      opts.onProgress?.({ ...result });
-    } catch {
-      /* progress reporting must never break an import */
-    }
+    const chunk = `${header}\n${slice.join('\n')}\n`;
+    const ok = await runBatch(db, chunk, slice.length, opts, identity, result, { linkedImages });
+    if (!ok) break;
   }
 
   if (result.processed < lines.length) result.incomplete = true;
   result.remaining = lines.length - result.processed;
   result.linkedImages = linkedImages;
+  return result;
+}
+
+/**
+ * The CSV inside a zip, one LINE at a time.
+ *
+ * The single place the archive's bytes become text. `importArchiveInBatches` and
+ * `surveyArchive` both consume this, so "how a zip is read" has one answer: a
+ * 1 MB inflate window, whole lines only, a TextDecoder that carries a split
+ * multi-byte character to the next window. Nothing here ever holds the file.
+ */
+async function* archiveCsvLines(entry: {
+  name: string;
+  method: number;
+  payload: Buffer;
+}): AsyncGenerator<string> {
+  const decoder = new TextDecoder('utf-8');
+  const source: AsyncIterable<Buffer> =
+    entry.method === 0
+      ? Readable.from([entry.payload])
+      : Readable.from([entry.payload]).pipe(zlib.createInflateRaw({ chunkSize: 1024 * 1024 }));
+
+  let pending = '';
+  for await (const piece of source) {
+    pending += decoder.decode(piece, { stream: true });
+    let cut = pending.lastIndexOf('\n');
+    if (cut === -1) continue;
+    const block = pending.slice(0, cut + 1);
+    pending = pending.slice(cut + 1);
+    for (const line of block.split('\n')) {
+      const clean = line.endsWith('\r') ? line.slice(0, -1) : line;
+      if (clean !== '') yield clean;
+    }
+  }
+  pending += decoder.decode();
+  const tail = pending.replace(/^\uFEFF/, '');
+  if (tail.trim() !== '') yield tail.endsWith('\r') ? tail.slice(0, -1) : tail;
+}
+
+/** What a preview can say about a zip without writing anything. */
+export type ArchiveSurvey = {
+  header: string;
+  rows: number;
+  sample: string[];
+  /** Rows that would be carried by a permitted supplier image link. */
+  permittedLinks: number;
+  entry: string;
+  uncompressedSize: number;
+};
+
+/**
+ * Read a zip's CSV without importing it: the header, the row count, the first
+ * fifty rows, and how many supplier image links it carries.
+ *
+ * This exists because the panel's preview used to answer from a full string. On a
+ * zip that string is the 384 MB heap spike, so the preview would have crashed
+ * before the import ever started — a preview that cannot be bought cheaply is
+ * worse than none.
+ */
+export async function surveyArchive(
+  archive: Buffer,
+  opts: { maxBytes?: number; sampleRows?: number } = {},
+): Promise<ArchiveSurvey> {
+  const maxBytes = opts.maxBytes ?? MAX_LINK_CSV_BYTES;
+  const wantSample = opts.sampleRows ?? 50;
+  const entry = findZipEntry(archive, (n) => /\.csv$/i.test(n), {
+    maxArchiveBytes: maxBytes,
+    maxEntryBytes: maxBytes,
+    maxEntries: 200,
+  });
+  if (!entry) {
+    throw new Error('That zip has no .csv in it. The import reads a CSV — put the CSV in the zip and share it again.');
+  }
+
+  let header = '';
+  let rows = 0;
+  let permittedLinks = 0;
+  const sample: string[] = [];
+  for await (const line of archiveCsvLines(entry)) {
+    if (!header) {
+      header = line.replace(/^\uFEFF/, '');
+      continue;
+    }
+    rows++;
+    if (sample.length < wantSample) sample.push(line);
+    // Per line, not per file: a URL cannot span a newline, and a whole-file
+    // regex on 188 MB is itself a megabyte-scale allocation per match attempt.
+    for (const u of line.match(/https?:\/\/[^\s,"|;]+/gi) || []) {
+      if (isPermittedSupplierImageLink(u)) permittedLinks++;
+    }
+  }
+
+  return {
+    header,
+    rows,
+    sample,
+    permittedLinks,
+    entry: entry.name,
+    uncompressedSize: entry.uncompressedSize,
+  };
+}
+
+/**
+ * Import a link-served file WITHOUT holding it in memory.
+ *
+ * The panel's host gives a Node process a few hundred MB. Reading the owner's
+ * 19.8 MB zip the obvious way costs 388 MB of heap before row one: the CSV is
+ * inflated to a Buffer (188 MB), converted to a string (384 MB of UTF-16) and
+ * then split again. That is a crash on the one import he was asked to press.
+ *
+ * This walks the archive as a STREAM: inflate a bounded piece, cut whole lines
+ * off the end, import them as batches, keep the tail. Peak memory is one batch
+ * plus one inflate window, whatever the file's size.
+ *
+ * SAME RULES as the string path, because it calls the same `runBatch`: identity
+ * maps built once, three write retries, the publish gate asked per row, WAL
+ * checkpointed per batch. It is a different way to READ the bytes, not a second
+ * importer.
+ */
+export async function importArchiveInBatches(
+  db: Database.Database,
+  archive: Buffer,
+  opts: BatchImportOptions & {
+    /** 0-based row to start at, across the whole file. */
+    offset?: number;
+    /** Rows this call may import at most. 0/undefined = the whole file. */
+    limit?: number;
+  },
+): Promise<BatchImportResult & { header: string; totalRows: number; fromArchiveEntry: string | null }> {
+  const entry = findZipEntry(archive, (n) => /\.csv$/i.test(n), {
+    maxArchiveBytes: MAX_LINK_CSV_BYTES,
+    maxEntryBytes: MAX_LINK_CSV_BYTES,
+    maxEntries: 200,
+  });
+  if (!entry) {
+    const names =
+      listZipEntries(archive, { maxArchiveBytes: MAX_LINK_CSV_BYTES, maxEntryBytes: MAX_LINK_CSV_BYTES, maxEntries: 200 })
+        .slice(0, 5)
+        .join(', ') || 'nothing';
+    throw new Error(`That zip has no .csv in it (it holds: ${names}). The import reads a CSV — put the CSV in the zip and share it again.`);
+  }
+
+  const batchSize = Math.max(1, opts.batchSize ?? IMPORT_BATCH_SIZE);
+  const timeBudgetMs = opts.timeBudgetMs;
+  const deadline = timeBudgetMs != null ? Date.now() + timeBudgetMs : Infinity;
+  const first = Math.max(0, opts.offset ?? 0);
+  const windowEnd = opts.limit && opts.limit > 0 ? first + opts.limit : Infinity;
+
+  const result: BatchImportResult & { header: string; totalRows: number; fromArchiveEntry: string | null } = {
+    processed: 0,
+    total: 0,
+    created: 0,
+    updated: 0,
+    refused: 0,
+    imagesStored: 0,
+    imagesFailed: 0,
+    refusals: [],
+    publish: { requested: 0, ready: 0, blocked: 0, reasons: [] },
+    incomplete: false,
+    remaining: 0,
+    linkedImages: 0,
+    header: '',
+    totalRows: 0,
+    fromArchiveEntry: entry.name,
+  };
+  const counters = { linkedImages: 0 };
+
+
+  let header: string | null = null;
+  let index = 0; // 0-based row index within the FILE (header excluded)
+  const identity = buildIdentityMaps(db);
+
+  /** Import `take` rows, honouring the window. Returns false to stop the run. */
+  const flush = async (take: string[]): Promise<boolean> => {
+    const at = index;
+    index += take.length;
+    // Outside the requested window: counted, not written.
+    if (index <= first || at >= windowEnd) return true;
+    const clipped = take.slice(Math.max(0, first - at), Math.max(0, Math.min(take.length, windowEnd - at)));
+    if (!clipped.length) return true;
+    const ok = await runBatch(db, `${header}\n${clipped.join('\n')}\n`, clipped.length, opts, identity, result, counters);
+    if (!ok) return false;
+    if (Date.now() >= deadline) {
+      result.incomplete = true;
+      return false;
+    }
+    return true;
+  };
+
+  let buffer: string[] = [];
+  for await (const line of archiveCsvLines(entry)) {
+    if (header === null) {
+      header = line;
+      result.header = header;
+      continue;
+    }
+    buffer.push(line);
+    if (buffer.length >= batchSize) {
+      const take = buffer;
+      buffer = [];
+      if (!(await flush(take))) {
+        result.linkedImages = counters.linkedImages;
+        return result;
+      }
+    }
+  }
+  if (buffer.length) {
+    if (!(await flush(buffer))) {
+      result.linkedImages = counters.linkedImages;
+      return result;
+    }
+  }
+
+  result.totalRows = index;
+  result.total = index;
+  result.remaining = Math.max(0, index - result.processed);
+  if (result.remaining > 0) result.incomplete = true;
+  result.linkedImages = counters.linkedImages;
   return result;
 }
 
@@ -378,6 +603,16 @@ export type LinkFetchResult = {
    * inside it is the file the import wants.
    */
   fromArchive?: { archive: string; entry: string; entries: number };
+  /**
+   * The archive ITSELF, still compressed, when the link served one.
+   *
+   * `csv` is '' in that case — inflating a 188 MB entry only to throw the string
+   * away is the 388 MB heap spike this field exists to avoid. The caller streams
+   * the archive with `importArchiveInBatches` instead.
+   */
+  archiveBuffer?: Buffer;
+  /** Name and sizes of the CSV inside `archiveBuffer`, decided without inflating it. */
+  archiveEntry?: { name: string; method: number; uncompressedSize: number; entries: number };
 };
 
 /**
@@ -566,9 +801,20 @@ export async function fetchCsvFromLink(
     // An ARCHIVE is a perfectly good transport for a CSV that is too big to
     // upload. Read the CSV out of it rather than sending the owner to unzip and
     // re-upload a file he cannot upload in the first place.
-    const archive = readCsvFromArchive(buf, maxBytes);
+    // An ARCHIVE is a perfectly good transport for a CSV that is too big to
+    // upload. Locate the CSV in the central directory WITHOUT inflating it: the
+    // caller streams it, so a 188 MB entry never becomes a 188 MB Buffer plus a
+    // 384 MB string on a host capped at 200 MB of heap.
+    const archive = looksLikeZip(buf) ? describeArchive(buf, maxBytes) : null;
     if (archive) {
-      return { csv: archive.csv, bytes: archive.bytes, resolvedUrl: url, fromArchive: archive.source };
+      return {
+        csv: '',
+        bytes: archive.uncompressedSize,
+        resolvedUrl: url,
+        fromArchive: archive.source,
+        archiveBuffer: buf,
+        archiveEntry: archive.entry,
+      };
     }
 
     const text = buf.toString('utf8');
@@ -615,11 +861,11 @@ function looksLikeZip(buf: Buffer): boolean {
 }
 
 /**
- * A CSV that arrived inside a zip.
+ * Locate the CSV inside a zip WITHOUT inflating it.
  *
  * A 197 MB catalogue compresses to ~20 MB and fits where the raw file cannot, so
- * a zip is the only link a person can actually share. Everything about which
- * file is "the CSV" is decided here, and every outcome says what it saw:
+ * a zip is the only link a person can actually share. Everything about which file
+ * is "the CSV" is decided here, and every outcome says what it saw:
  *
  *   - exactly one .csv → that one;
  *   - several → the LARGEST, because a zip that also carries a manifest.csv or a
@@ -627,42 +873,48 @@ function looksLikeZip(buf: Buffer): boolean {
  *     reported, never silent;
  *   - none → the entry names, so the next step is obvious.
  *
- * The ceilings are the link import's own: this is one file travelling the same
- * road as a bare CSV, not an image archive for a web request.
+ * This reads the central directory only (see `findZipEntry`), so it costs the
+ * compressed bytes — ~20 MB — and no more. The former version inflated every
+ * entry here, which is what made a working download die at row zero.
  */
-function readCsvFromArchive(
+function describeArchive(
   buf: Buffer,
   maxBytes: number,
-): { csv: string; bytes: number; source: { archive: string; entry: string; entries: number } } | null {
-  if (!looksLikeZip(buf)) return null;
-
-  let entries;
+): {
+  entry: { name: string; method: number; uncompressedSize: number; entries: number };
+  source: { archive: string; entry: string; entries: number };
+  uncompressedSize: number;
+} | null {
+  let entry;
   try {
-    entries = readZip(buf, { maxArchiveBytes: maxBytes, maxEntryBytes: maxBytes, maxEntries: 200 });
+    entry = findZipEntry(buf, (n) => /\.csv$/i.test(n), {
+      maxArchiveBytes: maxBytes,
+      maxEntryBytes: maxBytes,
+      maxEntries: 200,
+    });
   } catch (e: unknown) {
     throw new Error(
       `That link served a zip this import could not read (${(e as Error).message}). ` +
-        'Zip the CSV alone and share that, or paste the CSV\'s own link.',
+        "Zip the CSV alone and share that, or paste the CSV's own link.",
     );
   }
 
-  const files = entries.filter((e) => !e.name.endsWith('/'));
-  const csvs = files.filter((e) => /\.csv$/i.test(e.name));
-  const archive = files.find((e) => /\.zip$/i.test(e.name)) ? 'nested' : 'zip';
-
-  if (!csvs.length) {
-    const named = files.slice(0, 5).map((f) => f.name).join(', ') || 'nothing';
+  if (!entry) {
+    const named =
+      listZipEntries(buf, { maxArchiveBytes: maxBytes, maxEntryBytes: maxBytes, maxEntries: 200 })
+        .slice(0, 5)
+        .join(', ') || 'nothing';
     throw new Error(
       `That zip has no .csv in it (it holds: ${named}). The import reads a CSV — put the CSV in the zip and share it again.`,
     );
   }
 
-  // The biggest file is the catalogue; the others (manifest, README, sample) are
-  // smaller by construction. Ties are broken by name so two runs agree.
-  const chosen = csvs.slice().sort((a, b) => b.data.length - a.data.length || a.name.localeCompare(b.name))[0];
+  const names = listZipEntries(buf, { maxArchiveBytes: maxBytes, maxEntryBytes: maxBytes, maxEntries: 200 });
+  const csvCount = names.filter((n) => /\.csv$/i.test(n)).length;
+  const archive = names.some((n) => /\.zip$/i.test(n)) ? 'nested' : 'zip';
   return {
-    csv: chosen.data.toString('utf8'),
-    bytes: chosen.data.length,
-    source: { archive, entry: chosen.name, entries: csvs.length },
+    entry: { name: entry.name, method: entry.method, uncompressedSize: entry.uncompressedSize, entries: csvCount },
+    source: { archive, entry: entry.name, entries: csvCount },
+    uncompressedSize: entry.uncompressedSize,
   };
 }

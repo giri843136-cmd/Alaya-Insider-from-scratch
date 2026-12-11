@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "65cbaa9d2e3953dfa1743f6817b2699d057466b6",
+  "commit": "355b8f0d27965958ec9094d0f8a1a2c2d8a02f5c",
   "branch": "arena/cc60ef82-alaya-insider-from-scratch",
-  "committedAt": "2026-12-11T08:10:50+00:00",
+  "committedAt": "2026-12-11T09:31:07+00:00",
   "dirty": false,
-  "generatedAt": "2026-12-11T08:10:52.881Z",
+  "generatedAt": "2026-12-11T09:31:37.232Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
   "fileCount": 2176,
-  "digest": "23d2dfa674496a766d3b29a2a49d9362bc81fbd4490368f29194fb41fcc997e7",
+  "digest": "507c25cd90da4ac82088d22a7e306d26e492ab8da1adbaae3aed83a6b7ae5987",
   "files": [
     {
       "p": ".env.example",
@@ -7427,8 +7427,8 @@
     },
     {
       "p": "src/app/api/admin/products/import-link/route.ts",
-      "s": 10930,
-      "h": "ded5a04c2957d5df863ed9fba8f3e4388c97c7de45d90ec326b73b6853efd05b"
+      "s": 14676,
+      "h": "5739b7356aa5546a70de21d4d2be2942e52abe8461ed2bb1b567fde18c4213f0"
     },
     {
       "p": "src/app/api/admin/products/import/route.ts",
@@ -8817,8 +8817,8 @@
     },
     {
       "p": "src/lib/__tests__/import-from-link.guard.test.ts",
-      "s": 19793,
-      "h": "58a43515c7d21be4e76135854bd6b87078d758b4d9ad6bdbbb9fd0e392fab149"
+      "s": 26860,
+      "h": "5e32b87361f634481a2fa900b6b847ef2e2f512027acab138541f784fdb93a59"
     },
     {
       "p": "src/lib/__tests__/import-gallery-cell-links.guard.test.ts",
@@ -8912,8 +8912,8 @@
     },
     {
       "p": "src/lib/__tests__/linked-supplier-images.guard.test.ts",
-      "s": 10951,
-      "h": "7b24ff39882389a8cc98c2a50c1219f2690c9b232da4eea4e538568927b9181e"
+      "s": 11571,
+      "h": "5bb8c8d36fc404f961ea5ca78c9dec708616dc02b3b14f1eab4e14a3d45b1db0"
     },
     {
       "p": "src/lib/__tests__/login-rate-limit-policy.test.ts",
@@ -10167,8 +10167,8 @@
     },
     {
       "p": "src/lib/feed-import.ts",
-      "s": 27422,
-      "h": "786c1c6a307b229f68516c2b8e446c7f63d77f530e40dd26adb4bf68cd9e75eb"
+      "s": 35765,
+      "h": "da94b4f919c2411d6506082c673f8b88403768713828edf49d84867ff86fe4c1"
     },
     {
       "p": "src/lib/form-validation.ts",
@@ -10707,8 +10707,8 @@
     },
     {
       "p": "src/lib/supplier-image-archive.ts",
-      "s": 11839,
-      "h": "681fdbfb2f7ba5f3a13e80ccdf333f729a0157e2f9d8f75bb8953018bcd19e0e"
+      "s": 16814,
+      "h": "e1dfc3c1b03a813828dc0addf34c04fb2b2f51302072885429a1ddd27d9f4db8"
     },
     {
       "p": "src/lib/supplier-permissions.ts",
