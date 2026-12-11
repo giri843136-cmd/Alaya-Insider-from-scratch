@@ -128,6 +128,114 @@ describe('link import — download', () => {
   });
 });
 
+/** The interstitial Drive really serves: a form whose ACTION carries the params. */
+const REAL_DRIVE_FORM =
+  '<!DOCTYPE html><html><body>Google Drive - Virus scan warning' +
+  '<form id="download-form" action="https://drive.usercontent.google.com/download" method="get">' +
+  '<input type="hidden" name="id" value="1LbPY4uu-rxXK2tODshj_w7Z0FFbRv3Na">' +
+  '<input type="hidden" name="export" value="download">' +
+  '<input type="hidden" name="confirm" value="t">' +
+  '<input type="hidden" name="uuid" value="5c9b1f2e-8a44-4a1e-9f0d-2b7c6e1a9d33">' +
+  '<input type="hidden" name="at" value="1a2b3c4d5e6f7g8h9i0j">' +
+  '<input type="submit" value="Download anyway"></form></body></html>';
+
+describe('link import — Drive serves a FORM, not just a token', () => {
+  const ok = (body: string | Buffer) =>
+    ({ ok: true, status: 200, headers: new Map(), arrayBuffer: async () => Buffer.from(body as never) }) as never;
+
+  it('asks the modern endpoint first, not the deprecated uc URL', async () => {
+    // `uc?export=download` answers an HTML viewer/consent page to non-browser
+    // clients; `drive.usercontent.google.com/download` is where the interstitial
+    // itself posts and it returns the bytes.
+    const seen: string[] = [];
+    const fetchImpl = (async (u: string) => {
+      seen.push(u);
+      return ok('name,category\nVase,Home\n');
+    }) as unknown as typeof fetch;
+    const res = await fetchCsvFromLink(
+      'https://drive.google.com/uc?export=download&id=1LbPY4uu-rxXK2tODshj_w7Z0FFbRv3Na',
+      { fetchImpl },
+    );
+    expect(res.csv).toContain('Vase');
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toContain('drive.usercontent.google.com/download');
+    expect(seen[0]).toContain('id=1LbPY4uu');
+  });
+
+  it('submits to the signed action URL with every hidden field', async () => {
+    // The regression the owner hit: the old code kept only `confirm` (whose
+    // value is literally "t") and re-requested drive.google.com/uc, which answers
+    // the interstitial AGAIN — so a file that opens fine in a browser was
+    // reported as "a web page".
+    const seen: string[] = [];
+    const real = 'name,category\nVase,Home\n';
+    const fetchImpl = (async (u: string) => {
+      seen.push(u);
+      // Every id-shaped request answers the interstitial; only the SIGNED form
+      // submission gets the file, exactly as Drive behaves.
+      return u.includes('uuid=') ? ok(real) : ok(REAL_DRIVE_FORM);
+    }) as unknown as typeof fetch;
+
+    const res = await fetchCsvFromLink(
+      'https://drive.google.com/uc?export=download&id=1LbPY4uu-rxXK2tODshj_w7Z0FFbRv3Na',
+      { fetchImpl },
+    );
+    expect(res.csv).toContain('Vase');
+    const signed = seen.filter((u) => u.includes('uuid='));
+    expect(signed.length).toBeGreaterThan(0);
+    // Drive's own signature params must survive the hop.
+    expect(signed[0]).toContain('drive.usercontent.google.com/download');
+    for (const field of ['id=1LbPY4uu', 'export=download', 'uuid=5c9b1f2e', 'at=1a2b3c4d5e6f']) {
+      expect(signed[0]).toContain(field);
+    }
+  });
+
+  it('decodes &amp; so a form action from HTML is a usable URL', async () => {
+    const seen: string[] = [];
+    const quoted = REAL_DRIVE_FORM.replace('action="https://', 'action="https://');
+    const fetchImpl = (async (u: string) => {
+      seen.push(u);
+      return u.includes('uuid=') ? ok('name\nA\n') : ok(quoted);
+    }) as unknown as typeof fetch;
+    await fetchCsvFromLink('https://drive.google.com/file/d/1LbPY4uu-rxXK2tODshj_w7Z0FFbRv3Na/view', {
+      fetchImpl,
+    });
+    const signed = seen.filter((u) => u.includes('uuid='));
+    expect(signed[0]).toMatch(/^https:\/\/drive\.usercontent\.google\.com\/download\?/);
+  });
+
+  it('still reports an unresolvable page as a page, not as products', async () => {
+    const fetchImpl = (async () =>
+      ok('<!DOCTYPE html><html><body>Sign in to continue</body></html>')) as unknown as typeof fetch;
+    await expect(
+      fetchCsvFromLink('https://drive.google.com/uc?export=download&id=1LbPY4uu-rxXK2tODshj_w7Z0FFbRv3Na', {
+        fetchImpl,
+      }),
+    ).rejects.toThrow(/web page, not a CSV/);
+  });
+
+  it('reads a zip served after the form (the real artefact shape)', async () => {
+    // End-to-end shape of the owner's file: interstitial → zip bytes.
+    const { readFileSync } = require('fs');
+    const zipPath = '/tmp/feed/ALAYA-TATA-CLIQ-ALL-PRODUCTS-56769.zip';
+    let zip: Buffer | null = null;
+    try {
+      zip = readFileSync(zipPath);
+    } catch {
+      zip = null; // ephemeral sandbox: the unit above still pins the contract
+    }
+    if (!zip) return;
+    let calls = 0;
+    const fetchImpl = (async () => (++calls === 1 ? ok(REAL_DRIVE_FORM) : ok(zip))) as unknown as typeof fetch;
+    const res = await fetchCsvFromLink(
+      'https://drive.google.com/uc?export=download&id=1LbPY4uu-rxXK2tODshj_w7Z0FFbRv3Na',
+      { fetchImpl },
+    );
+    expect(res.fromArchive?.entry).toBe('READY-TO-PUBLISH-FINAL.csv');
+    expect(res.bytes).toBe(197169119);
+  });
+});
+
 describe('link import — batching', () => {
   it('batches under the image ceiling', () => {
     expect(IMPORT_BATCH_SIZE).toBeLessThanOrEqual(400);

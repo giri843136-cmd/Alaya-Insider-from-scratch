@@ -406,14 +406,69 @@ export function toDownloadUrl(raw: string): string {
 }
 
 /**
- * Extract the "download anyway" token Drive returns for large files.
- * Absent for normal files; the caller falls through to a plain second request.
+ * The URLs worth asking for a Drive file, best first.
+ *
+ * `drive.usercontent.google.com/download` is what the virus-scan page itself
+ * posts to, and it serves the bytes to a plain server-side fetch. The legacy
+ * `drive.google.com/uc?export=download` form is kept second: it still works for
+ * small files in some regions, so removing it would trade one failure for
+ * another. Both are built from the file id, never from the pasted text.
  */
-function driveConfirmToken(html: string): string | null {
+function driveFetchUrls(url: string): string[] {
+  const id = driveImageId(url);
+  if (!id) return [url];
+  const fileId = encodeURIComponent(id);
+  return [
+    `https://drive.usercontent.google.com/download?id=${fileId}&export=download&confirm=t`,
+    url,
+  ];
+}
+
+/**
+ * What Drive's virus-scan interstitial is actually asking for.
+ *
+ * The page is a FORM, and Drive's own signature is not in the fields a plain
+ * scan for `confirm` picks up. Newer pages post to
+ * `https://drive.usercontent.google.com/download` with a set of hidden inputs
+ * (`id`, `export`, `confirm`, `uuid`, `at`, `resourcekey`, …). The old code read
+ * only the confirm token and re-requested the DEPRECATED `drive.google.com/uc`
+ * URL, which answers the same interstitial again — so the owner was told his own
+ * link "returned a web page" while a browser opened the file fine.
+ *
+ * This rebuilds the submission: the action URL, plus every hidden field on the
+ * form, as a GET. That is what pressing the button does.
+ */
+function driveConfirmRequest(html: string): string | null {
+  // 1. The form itself, when the page has one.
+  const formMatch = /<form[^>]*id="download-form"[^>]*>([\s\S]*?)<\/form>/i.exec(html)
+    ?? /<form[^>]*action="[^"]*download[^"]*"[^>]*>([\s\S]*?)<\/form>/i.exec(html);
+  if (formMatch) {
+    const openTag = html.slice(0, formMatch.index).concat(formMatch[0].slice(0, formMatch[0].indexOf('>') + 1));
+    const action = /action="([^"]+)"/i.exec(openTag)?.[1]
+      ?? /action="([^"]+)"/i.exec(formMatch[0])?.[1];
+    if (action) {
+      try {
+        const target = new URL(action.replace(/&amp;/g, '&'), 'https://drive.google.com');
+        // GET submission: every hidden input becomes a query parameter.
+        for (const input of formMatch[0].matchAll(/<input[^>]+>/gi)) {
+          const tag = input[0];
+          const name = /name="([^"]+)"/i.exec(tag)?.[1];
+          const value = /value="([^"]*)"/i.exec(tag)?.[1] ?? '';
+          if (name && !target.searchParams.has(name)) {
+            target.searchParams.set(name.replace(/&amp;/g, '&'), value.replace(/&amp;/g, '&'));
+          }
+        }
+        return target.toString();
+      } catch {
+        /* fall through to the confirm-token shape */
+      }
+    }
+  }
+
+  // 2. No usable form: the confirm token alone, as before.
   const patterns = [
     /name="confirm"\s+value="([^"]+)"/i,
     /confirm=([0-9A-Za-z_-]{4,})/,
-    /id="download-form"[^>]*action="([^"]+)"/i,
   ];
   for (const p of patterns) {
     const m = html.match(p);
@@ -441,21 +496,59 @@ export async function fetchCsvFromLink(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    let res = await fetchImpl(url, { redirect: 'follow', signal: controller.signal });
+    // Drive's `uc?export=download` endpoint is the OLD one and answers an HTML
+    // consent/viewer page to non-browser clients. `drive.usercontent.google.com`
+    // is the endpoint Drive's own interstitial posts to and it returns the file
+    // itself. Ask there first; the old shape stays as the fallback so a link
+    // that works today cannot regress.
+    const candidates = isGoogleDriveLink(url) ? driveFetchUrls(url) : [url];
+    let res = await fetchImpl(candidates[0], { redirect: 'follow', signal: controller.signal });
     let buf = await readCappedBytes(res, maxBytes);
 
-    // Drive answers a big file with a small HTML page containing a confirm
-    // token instead of the bytes. Follow it once.
+    // If the modern endpoint handed back a page, try the other shape before
+    // starting the interstitial dance — cheaper than parsing a form that may
+    // not be there.
+    for (const alt of candidates.slice(1)) {
+      if (!looksLikeHtml(buf.toString('utf8'))) break;
+      res = await fetchImpl(alt, { redirect: 'follow', signal: controller.signal });
+      buf = await readCappedBytes(res, maxBytes);
+    }
+
+    // Drive answers a big file with an HTML page instead of the bytes: a consent
+    // wall, or the virus-scan interstitial that carries a signed form. Submit
+    // that form the way the browser does — the ACTION URL plus its hidden
+    // fields — and use the real bytes. Retrying the deprecated `uc` URL is what
+    // told the owner his own link "returned a web page".
     if (looksLikeHtml(buf.toString('utf8')) && isGoogleDriveLink(url)) {
-      const token = driveConfirmToken(buf.toString('utf8'));
-      if (token) {
-        const again = new URL(url);
-        if (/^https?:/i.test(token)) {
-          res = await fetchImpl(token, { redirect: 'follow', signal: controller.signal });
-        } else {
-          again.searchParams.set('confirm', token);
-          res = await fetchImpl(again.toString(), { redirect: 'follow', signal: controller.signal });
-        }
+      const followUp = driveConfirmRequest(buf.toString('utf8'));
+      if (followUp) {
+        const next = /^https?:/i.test(followUp)
+          ? followUp
+          : (() => {
+              const again = new URL(url);
+              again.searchParams.set('confirm', followUp);
+              return again.toString();
+            })();
+        res = await fetchImpl(next, { redirect: 'follow', signal: controller.signal });
+        buf = await readCappedBytes(res, maxBytes);
+      }
+    }
+
+    // Some large files are still gated after the form (`uc?export=download`
+    // keeps answering HTML for the first few tries). One more pass through the
+    // SAME submission path costs one request and removes a whole class of
+    // "works in my browser" reports.
+    if (looksLikeHtml(buf.toString('utf8')) && isGoogleDriveLink(url)) {
+      const followUp = driveConfirmRequest(buf.toString('utf8'));
+      if (followUp) {
+        const next = /^https?:/i.test(followUp)
+          ? followUp
+          : (() => {
+              const again = new URL(url);
+              again.searchParams.set('confirm', followUp);
+              return again.toString();
+            })();
+        res = await fetchImpl(next, { redirect: 'follow', signal: controller.signal });
         buf = await readCappedBytes(res, maxBytes);
       }
     }
