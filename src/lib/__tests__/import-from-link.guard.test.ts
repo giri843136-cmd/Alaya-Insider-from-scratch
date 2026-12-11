@@ -219,3 +219,92 @@ describe('link import — route wiring', () => {
     expect(read('src/app/api/admin/products/import-link/route.ts')).toMatch(/from '@\/lib\/feed-import'/);
   });
 });
+
+/**
+ * Two defects found by driving the real panel route against the real 197 MB
+ * feed, not by reading the code. Both produced a screen that LIED to the owner.
+ */
+describe('link import — what the panel tells the owner must be true', () => {
+  const ROOT = path.resolve(__dirname, '../../..');
+  const read = (p: string) => fs.readFileSync(path.join(ROOT, p), 'utf8');
+
+  it('counts an UPDATED row in the publish tally (re-imports are not "all drafts")', () => {
+    // Re-importing a file that is already in the catalogue updates rows instead
+    // of creating them. The update path returned no `productId`, so nothing was
+    // judged: `publish.requested` stayed 0 and the panel announced "These rows
+    // are drafts" over 56,769 PUBLISHED products. Measured before the fix:
+    // requested 0, created 0, updated 4000 — and a false amber warning.
+    const src = read('src/lib/import-apply.ts');
+    const updateReturn = src.match(/ok: true, slug: requestedSlug, warnings, updated: true[^}]*\}/);
+    expect(updateReturn).toBeTruthy();
+    expect(updateReturn![0]).toMatch(/productId:/);
+  });
+
+  it('hands the loop a window, not a pre-cut copy of the file', () => {
+    // `lines.slice(0, 30000).join()` on a 197 MB feed builds a ~104 MB string;
+    // beside the CSV that is what a server cannot afford. The route passes the
+    // whole file plus an offset, and the loop joins one batch at a time.
+    const route = read('src/app/api/admin/products/import-link/route.ts');
+    // The 50-row PREVIEW sample is fine; a slice on the import path is not.
+    expect(route).not.toMatch(/lines\.slice\([^)]*\)\.join[^\n]*\n[^\n]*importCsvInBatches/);
+    expect(route).toMatch(/lines\.slice\(0, 50\)/);
+    expect(route).toMatch(/importCsvInBatches\(db, csv, \{/);
+    expect(route).toMatch(/offset: startAt/);
+    expect(route).toMatch(/limit: sliceEnd - startAt/);
+  });
+
+  it('resumes by the row the route just reached, and stops at the file size', () => {
+    const route = read('src/app/api/admin/products/import-link/route.ts');
+    // A windowed run reports rows WITHIN the window, so the route adds its own
+    // start. Clamped, so a stray count can never write a resume point past EOF.
+    expect(route).toMatch(/const done = Math\.min\(startAt \+ \(result\.processed \|\| 0\), lines\.length\)/);
+  });
+
+  it('does not rebuild the identity maps for every batch', () => {
+    // `buildIdentityMaps` reads the whole products table. Called per batch it was
+    // O(rows × catalogue) and grew the heap ~2 GB over 30,000 rows — the dev
+    // server was killed at row 26,000 and the owner's import would have died the
+    // same way. It is built once, and applyRowLoop keeps it truthful.
+    const src = read('src/lib/feed-import.ts');
+    const calls = src.match(/buildIdentityMaps\(db\)/g) ?? [];
+    expect(calls).toHaveLength(1);
+    const loopAt = src.indexOf('for (let offset = 0; offset < total');
+    const buildAt = src.indexOf('buildIdentityMaps(db)');
+    expect(buildAt).toBeGreaterThan(-1);
+    expect(buildAt).toBeLessThan(loopAt);
+  });
+
+  it('retries a failed batch instead of calling the rows refused', () => {
+    // A SQLITE_BUSY from a visitor-facing read is not a bad CSV. Before the
+    // retry, one locked batch would have been counted as N refusals and the
+    // import would have moved on as if it had written them.
+    const src = read('src/lib/feed-import.ts');
+    expect(src).toMatch(/for \(let attempt = 0; attempt < 3 && !written; attempt\+\+\)/);
+    expect(src).toMatch(/result\.lastError = /);
+    expect(src).toMatch(/if \(!written\) \{/);
+  });
+
+  it('one press finishes the file: the button loops until done', () => {
+    // The owner refused a fifteen-press chore. Each request stays bounded; the
+    // CALLER is what repeats. A changed link or a zero-progress response stops
+    // the loop rather than spinning.
+    const src = read('src/components/admin/ImportFromLink.tsx');
+    expect(src).toMatch(/for \(let run = 0; run < MAX_RUNS; run\+\+\)/);
+    expect(src).toMatch(/if \(data\.done\) break;/);
+    expect(src).toMatch(/if \(!data\.processed\) break;/);
+    expect(src).toMatch(/if \(url\.trim\(\) !== target\) break;/);
+    // ...and if it stops early, the owner is TOLD, not left on a stalled bar.
+    expect(src).toMatch(/Press "Continue import" to carry on/);
+  });
+
+  it('keeps the slice small enough to survive a small host', () => {
+    // Measured ~54 KB of uncollected heap per row on this Node. 10,000 rows peaks
+    // near +600 MB; 30,000 reached ~+2 GB and the process was killed.
+    const route = read('src/app/api/admin/products/import-link/route.ts');
+    const m = route.match(/const SLICE_ROWS = ([\d_]+)/);
+    expect(m).toBeTruthy();
+    const rows = Number(m![1].replace(/_/g, ''));
+    expect(rows).toBeGreaterThan(0);
+    expect(rows).toBeLessThanOrEqual(15_000);
+  });
+});

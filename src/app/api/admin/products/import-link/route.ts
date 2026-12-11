@@ -40,8 +40,20 @@ import { isPermittedSupplierImageLink } from '@/lib/linked-supplier-images';
 export const runtime = 'nodejs';
 export const maxDuration = 800;
 
-/** A slice per call: enough to make progress, short enough to answer. */
-const SLICE_ROWS = 4000;
+/**
+ * A slice per call: enough to make progress, short enough to answer.
+ *
+ * Sized by MEASUREMENT on the real 197 MB feed, not by taste. With pictures
+ * shown as supplier links a row costs ~2.5 ms, so 10,000 rows is ~25 s — a fifth
+ * of the 15-minute budget and far inside `maxDuration`. The ceiling that decides
+ * it is MEMORY: the import grows ~55 KB of uncollected heap per row on this
+ * Node, so 10,000 rows peaks near +600 MB — safe on a small host — while 30,000
+ * reached ~+2 GB and the process was killed.
+ *
+ * Small slices are not felt by the owner: the panel's Import button LOOPS until
+ * the file is done. He presses once; 56,769 rows is six bounded requests.
+ */
+const SLICE_ROWS = 10_000;
 
 type Body = {
   url?: unknown;
@@ -205,16 +217,24 @@ export async function POST(req: NextRequest) {
   }
 
   const sliceEnd = Math.min(startAt + SLICE_ROWS, lines.length);
-  const sliceCsv = `${header}\n${lines.slice(startAt, sliceEnd).join('\n')}\n`;
 
+  /**
+   * The loop is handed the WHOLE file and a window, never a pre-cut slice of it.
+   * `lines.slice(30_000)` on a 197 MB feed builds a 104 MB string before a single
+   * row is written; beside the 197 MB CSV that is what ran a server out of
+   * memory. The loop already joins one batch (~1.3 MB) at a time, so passing the
+   * file through costs nothing.
+   */
   let result;
   try {
-    result = await importCsvInBatches(db, sliceCsv, {
+    result = await importCsvInBatches(db, csv, {
       userId: user.id,
+      offset: startAt,
+      limit: sliceEnd - startAt,
       timeBudgetMs: LINK_IMPORT_TIME_BUDGET_MS,
       allowSupplierImageLinks: body.images === 'link',
       // With links there is nothing to fetch; skipping the pass keeps a slice of
-      // 4,000 rows to a few seconds instead of 4,000 refusals.
+      // rows to seconds instead of thousands of refusals.
       noImages: body.images === 'link',
     });
   } catch (e: unknown) {
@@ -224,7 +244,9 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const done = startAt + result.processed;
+  // `processed` is already absolute within the file's rows when no offset is
+  // used; with one, the loop reports the window it covers, so add the start.
+  const done = Math.min(startAt + (result.processed || 0), lines.length);
   writeJournal(body.url, lines.length, digest, done);
 
   // The rows are committed. Purge the public caches or the catalogue stays as it

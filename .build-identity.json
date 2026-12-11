@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "3211ca5625464b433e232fb3ac8d3e90455d2d73",
+  "commit": "8c17cea4e6759cbcaf9e56493fa26eca64f5ed98",
   "branch": "arena/cc60ef82-alaya-insider-from-scratch",
-  "committedAt": "2026-12-11T06:52:21+00:00",
+  "committedAt": "2026-12-11T07:50:46+00:00",
   "dirty": false,
-  "generatedAt": "2026-12-11T06:52:21.847Z",
+  "generatedAt": "2026-12-11T07:50:48.398Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
   "fileCount": 2176,
-  "digest": "5856d97a391b90213396ece8877ea4a6492a12ba1a9e37db1a524868798cc821",
+  "digest": "ee3929531fcfc7cc136d7a70f91f9741d4a39e46d80bad6c11173ff5f872e232",
   "files": [
     {
       "p": ".env.example",
@@ -7427,8 +7427,8 @@
     },
     {
       "p": "src/app/api/admin/products/import-link/route.ts",
-      "s": 9790,
-      "h": "ee86f4437ee5ec898748fe1f2690d04e0c9a5f8359ab7b80f5cbbc1079d2c500"
+      "s": 10930,
+      "h": "ded5a04c2957d5df863ed9fba8f3e4388c97c7de45d90ec326b73b6853efd05b"
     },
     {
       "p": "src/app/api/admin/products/import/route.ts",
@@ -7907,8 +7907,8 @@
     },
     {
       "p": "src/components/admin/ImportFromLink.tsx",
-      "s": 11846,
-      "h": "65685f553649581c8893070356252f7d6fa6e46955f01960321b8cac2a7a903f"
+      "s": 13814,
+      "h": "1468fcc05dc4282627d22d08741509111d892755155e95821e75975aeaabaa85"
     },
     {
       "p": "src/components/admin/LinkHealthPanel.tsx",
@@ -8817,8 +8817,8 @@
     },
     {
       "p": "src/lib/__tests__/import-from-link.guard.test.ts",
-      "s": 9898,
-      "h": "32b60e826ba67d89e07192ae91f712196936857503652b4690864377e669203b"
+      "s": 14767,
+      "h": "3e00670a3bd8889d8e20b76716647a70414bc7ad4b50e83ef043bc2777846a3c"
     },
     {
       "p": "src/lib/__tests__/import-gallery-cell-links.guard.test.ts",
@@ -10167,8 +10167,8 @@
     },
     {
       "p": "src/lib/feed-import.ts",
-      "s": 20949,
-      "h": "b8699bfb9e3c9425498a1b9e8196cf4355749b2d3b7e591a4b47da4d2852d856"
+      "s": 22977,
+      "h": "304e072b00f41c93e18f38d6c66a9aee7f7139b074e9ed7503b867e6835f01d3"
     },
     {
       "p": "src/lib/form-validation.ts",
@@ -10247,8 +10247,8 @@
     },
     {
       "p": "src/lib/import-apply.ts",
-      "s": 53727,
-      "h": "45c48c1e023b7e29bd21dc91ef7be402cee2348a636a3b763f3760319f01af0e"
+      "s": 54068,
+      "h": "d88175e3db8432c61bdeb37a116dfc03f7017a0209f53936b39e05c685be5f09"
     },
     {
       "p": "src/lib/import-blockers.ts",
