@@ -1,0 +1,148 @@
+# Deploy fix: the clone timeout is history size
+
+**Status:** prepared and verified, waiting for one command from the owner.
+**Date:** 2026-12-11
+**Commit to run against:** `main` at `653bba61`
+
+---
+
+## 1. What the failure actually was
+
+hPanel deploys a Git app by **cloning the repository**. Its log, three times in
+a row in a single 26m36s attempt:
+
+```
+==> Cloning repository
+Cloning github.com/giri843136-cmd/Alaya-Insider-from-scratch (branch: main)
+ERROR: Cloning timed out after 14 minutes
+```
+
+This is not a build failure, not a test failure, and not a code failure. CI has
+been green on every commit. The clone itself does not finish inside Hostinger's
+window.
+
+## 2. Why, measured
+
+| Quantity | Value |
+|---|---|
+| Repository size reported by GitHub | **440 MB** |
+| Full clone (all branches + tags) | **488 MB** |
+| Blobs reachable from the current tree | **89 MB** (2,160 files) |
+| Blobs reachable from all history | **585 MB** (17,246) |
+| Of which: past versions of category art | **462 MB** |
+
+A full clone from a normal connection here takes **12 seconds**. So the data is
+not corrupt and the pack is not pathological — hPanel's clone link is simply
+bandwidth-bound, and 488 MB is too much for it.
+
+Two earlier fixes were real but insufficient:
+
+- **PR #345** re-encoded the art from 4800px to 1920px: the *tree* went from
+  233 MB to 66 MB and the deploy archive from 247 MiB to 80.5 MiB. That helps a
+  clone's checkout, not its transfer.
+- Git keeps **every blob ever committed**. Superseded art stays reachable
+  forever, so no file-level change can remove it.
+
+## 3. Why branch deletion was not required
+
+The owner asked to keep the 128 old branches. Measured, that is compatible:
+
+| Scenario | Clone size |
+|---|---|
+| Today | 488 MB |
+| `main` squashed, 128 branches **kept** | **~105 MB** (89 tree + 15.6 branch-unique) |
+| `main` squashed, branches deleted | ~89 MB |
+
+So: **squash `main` only.** No branch has to be deleted. (351 pull-request refs
+exist on the remote and are managed by GitHub; they are not deletable and were
+not counted on either side above.)
+
+## 4. What the squash does, exactly
+
+One commit, no parent, carrying **the current tree unchanged**:
+
+```
+old tree   2eede257bbb525091a6c1090d395d79b041da818
+squashed   2eede257bbb525091a6c1090d395d79b041da818   ← identical
+files      2188 → 2188
+```
+
+Because the *tree* object is byte-identical, every file in the deployed site is
+byte-identical. This is not a code change; it is a history replacement.
+
+**Verified before writing this document:**
+- `git ls-tree -r` over both trees: identical, every path and blob SHA.
+- A clone of the squashed commit: **79 MB**, **2,188 files**.
+- That clone runs `npm ci` (693 packages, 13 s), passes the 21 targeted tests
+  including `committed-identity`, and completes `next build` in **59 s**.
+
+## 5. What it costs, and the undo
+
+Old commit SHAs on `main` stop resolving on GitHub. Anything that cites
+`653bba61`, `42efe50a`, and so on, will 404.
+
+The complete old history is preserved in a verified bundle:
+
+```
+data/backups/alaya-main-history-653bba61.bundle    493 MB
+git bundle verify → "The bundle records a complete history."
+```
+
+To inspect or restore it later:
+
+```bash
+git bundle verify data/backups/alaya-main-history-653bba61.bundle
+git clone data/backups/alaya-main-history-653bba61.bundle /tmp/old-history
+# or, to put the old history back on the remote:
+git push --force /tmp/old-history HEAD:refs/heads/main
+```
+
+Note: `data/backups/` is git-ignored, so the bundle lives in the workspace and
+on disk, not in the repository.
+
+## 6. Running it
+
+```bash
+bash scripts/squash-main-history.sh            # dry run: prints every check
+bash scripts/squash-main-history.sh --apply    # rewrites main
+```
+
+The script refuses to proceed unless all of these hold:
+
+1. `origin/main` is still exactly `653bba61` (if it moved, it stops and asks for
+   a fresh squash commit rather than silently squashing something else);
+2. the squash commit's tree equals `origin/main`'s tree;
+3. a verifying bundle of the old history exists;
+4. both trees have the same file count.
+
+Only then does it force-push, and afterwards it re-reads `refs/heads/main` from
+the remote to confirm the push landed.
+
+## 7. After the push
+
+1. hPanel → **Deployments** → **Redeploy**. The clone should take seconds.
+2. Confirm the running build:
+
+   ```bash
+   curl -s "https://alayainsider.com/api/version?cb=$(date +%s)" | head -c 300
+   ```
+
+   `sha` should be the squashed commit and `content.published` should be 56,954.
+
+3. Only once that matches do the fixes from this session become live: BM25
+   similarity search over the whole catalogue, the `?limit` clamp, and the
+   backup-mismatch detail.
+
+## 8. If the clone still times out after the squash
+
+Then the constraint is not repository size and the answer is the other deploy
+path — hPanel's archive upload, which does not clone at all. The archive is
+built with `node scripts/make-deploy-archive.mjs` and is **80.5 MiB**:
+
+```
+/tmp/hostinger-deploy-latest.tar.gz   sha256 703c41ff…51af939
+```
+
+Hostinger's own docs note that creating an archive-based app for a domain that
+already exists requires removing that website first, so this replaces the app
+rather than repairing it. That is why it is the fallback, not the plan.
