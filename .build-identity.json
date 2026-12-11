@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "355b8f0d27965958ec9094d0f8a1a2c2d8a02f5c",
+  "commit": "d6e50117a22603a4b211abd75d25e3cb7017ad45",
   "branch": "arena/cc60ef82-alaya-insider-from-scratch",
-  "committedAt": "2026-12-11T09:31:07+00:00",
+  "committedAt": "2026-12-11T10:09:55+00:00",
   "dirty": false,
-  "generatedAt": "2026-12-11T09:31:37.232Z",
+  "generatedAt": "2026-12-11T10:09:57.959Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
   "fileCount": 2176,
-  "digest": "507c25cd90da4ac82088d22a7e306d26e492ab8da1adbaae3aed83a6b7ae5987",
+  "digest": "11e0f11325178dafbfe30fb91361ae4df7f48a5e91d009f5e9fc7afc5b6316ac",
   "files": [
     {
       "p": ".env.example",
@@ -7427,8 +7427,8 @@
     },
     {
       "p": "src/app/api/admin/products/import-link/route.ts",
-      "s": 14676,
-      "h": "5739b7356aa5546a70de21d4d2be2942e52abe8461ed2bb1b567fde18c4213f0"
+      "s": 15153,
+      "h": "a7092a2d7171cb3e7e7f909acd9a5a6075722fa584a92300fe3f6eff94bbdeed"
     },
     {
       "p": "src/app/api/admin/products/import/route.ts",
@@ -8817,8 +8817,8 @@
     },
     {
       "p": "src/lib/__tests__/import-from-link.guard.test.ts",
-      "s": 26860,
-      "h": "5e32b87361f634481a2fa900b6b847ef2e2f512027acab138541f784fdb93a59"
+      "s": 29721,
+      "h": "79a88a5c09dd9374fab2baf5dfe21dd2f96f17d5829b4145811f813114e6eeb8"
     },
     {
       "p": "src/lib/__tests__/import-gallery-cell-links.guard.test.ts",
@@ -10167,8 +10167,8 @@
     },
     {
       "p": "src/lib/feed-import.ts",
-      "s": 35765,
-      "h": "da94b4f919c2411d6506082c673f8b88403768713828edf49d84867ff86fe4c1"
+      "s": 36477,
+      "h": "7c6d264e262e8360881560d1d922128c8c4afe66bdbabbcae4b06f70ee39d6be"
     },
     {
       "p": "src/lib/form-validation.ts",

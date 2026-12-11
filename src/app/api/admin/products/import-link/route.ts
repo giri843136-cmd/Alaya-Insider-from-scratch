@@ -34,6 +34,7 @@ import {
   surveyArchive,
   splitCsvLines,
   LINK_IMPORT_TIME_BUDGET_MS,
+  ARCHIVE_IMPORT_TIME_BUDGET_MS,
 } from '@/lib/feed-import';
 import { parseImportCsv } from '@/lib/product-import';
 import { revalidateCatalogue } from '@/lib/revalidate';
@@ -257,13 +258,18 @@ export async function POST(req: NextRequest) {
     // no slice and no row count to clamp against. The time budget bounds the
     // request, and the journal — written from inside `onProgress`, so a timeout
     // still leaves an accurate resume point — bounds the whole import.
+    //
+    // The budget is FOUR minutes, not fifteen: one long response is a thing a
+    // reverse proxy can cut at the edge while the import keeps writing, which
+    // would tell the owner "that did not work" about work that mostly happened.
+    // The panel loops, so shorter requests cost nothing but a round trip.
     const startAt = readJournal(body.url, 0, digest);
     let last = startAt;
     try {
       result = await importArchiveInBatches(db, archive, {
         userId: user.id,
         offset: startAt,
-        timeBudgetMs: LINK_IMPORT_TIME_BUDGET_MS,
+        timeBudgetMs: ARCHIVE_IMPORT_TIME_BUDGET_MS,
         allowSupplierImageLinks: body.images === 'link',
         noImages: body.images === 'link',
         onProgress: (p) => {
@@ -301,7 +307,8 @@ export async function POST(req: NextRequest) {
       note:
         done >= rows
           ? `All ${rows.toLocaleString()} rows imported. Products keep the status the file gave them.`
-          : `Call again to continue from row ${done.toLocaleString()}.`,
+          : `Imported through row ${done.toLocaleString()} of ${rows.toLocaleString()} in this pass. ` +
+            'Press Import again to carry on — nothing already imported is repeated.',
     });
   }
 
