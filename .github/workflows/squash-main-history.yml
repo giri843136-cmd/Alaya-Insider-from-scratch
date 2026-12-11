@@ -1,0 +1,192 @@
+name: Squash main history (deploy fix)
+
+# WHY THIS WORKFLOW EXISTS
+#
+# Every hPanel deploy since 2026-12-11 fails at the same step:
+#
+#     ==> Cloning repository
+#     ERROR: Cloning timed out after 14 minutes      (retried 3x, 26m36s)
+#
+# hPanel builds by cloning this repository, and the clone carries 488 MB of
+# history — 462 MB of it past versions of category art. Git keeps every blob
+# ever committed, so no file-level change can remove them. Replacing `main` with
+# one commit that carries today's exact tree takes a clone to ~80 MB.
+#
+# WHY IT IS A WORKFLOW AND NOT A SCRIPT
+#
+# The first version required a terminal (`bash scripts/squash-main-history.sh`).
+# That is not a usable instruction for someone who deploys through a panel, so
+# the same operation now runs here: Actions tab → "Squash main history" → Run
+# workflow. Nothing to install, nothing to type.
+#
+# WHAT IT WILL NOT DO
+#
+# It refuses to push unless the squashed commit's tree is byte-identical to the
+# current tree, the file counts agree, and the old history has been archived as
+# an artifact first. It does NOT force-push a tree it has not compared.
+#
+# HOW TO UNDO
+#
+# The run archives the pre-squash history as `main-history-before-squash`
+# (kept 90 days). Re-download it and `git clone` it, or `git push --force` from
+# that clone to restore the old `main`.
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type squash to replace main with one commit carrying the current tree'
+        required: true
+        type: string
+      archive_history:
+        description: 'Archive the full pre-squash history as a workflow artifact (recommended)'
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: squash-main-history
+  cancel-in-progress: false
+
+jobs:
+  squash:
+    name: Squash main (tree-verified)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Refuse to run without explicit confirmation
+        if: ${{ inputs.confirm != 'squash' }}
+        run: |
+          echo "::error title=Not confirmed::Type 'squash' in the confirm box to run this. Nothing was changed."
+          exit 1
+
+      - name: Check out full history
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Record what is about to change
+        id: before
+        run: |
+          OLD_SHA="$(git rev-parse HEAD)"
+          OLD_TREE="$(git rev-parse 'HEAD^{tree}')"
+          OLD_FILES="$(git ls-tree -r --name-only HEAD | wc -l | tr -d ' ')"
+          echo "old_sha=$OLD_SHA"   >> "$GITHUB_OUTPUT"
+          echo "old_tree=$OLD_TREE" >> "$GITHUB_OUTPUT"
+          echo "old_files=$OLD_FILES" >> "$GITHUB_OUTPUT"
+          echo "### Before" >> "$GITHUB_STEP_SUMMARY"
+          echo "- main: \`$OLD_SHA\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- tree: \`$OLD_TREE\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- files: $OLD_FILES" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Archive the pre-squash history
+        if: ${{ inputs.archive_history }}
+        run: |
+          # A bundle of EVERY ref, so nothing reachable today becomes unreachable
+          # without a copy existing first. 493 MB, hence 90-day retention.
+          git bundle create main-history.bundle --all
+          git bundle verify main-history.bundle
+          ls -lh main-history.bundle
+
+      - name: Upload the history archive
+        if: ${{ inputs.archive_history }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: main-history-before-squash
+          path: main-history.bundle
+          retention-days: 90
+          compression-level: 0
+
+      - name: Set a committer identity
+        run: |
+          # commit-tree needs one; without it the step fails with
+          # "unable to auto-detect email address".
+          git config user.name "alaya-deploy-fix"
+          git config user.email "deploy-fix@alayainsider.com"
+
+      - name: Build the squash commit from the current tree
+        id: squash
+        run: |
+          # No pinned SHAs: a tree object is deterministic, so this is rebuilt
+          # from whatever main is at run time. An earlier draft pinned a commit
+          # and went stale on every merge.
+          {
+            echo "Squash history: one commit carrying the exact current tree"
+            echo ""
+            echo "Every hPanel deploy since 2026-12-11 failed with 'Cloning timed out after 14 minutes'."
+            echo "The cause is history size, not the build: past versions of category art kept"
+            echo "462 MB reachable, so a clone transferred 488 MB. Git keeps every blob ever"
+            echo "committed, so no file-level change could remove them."
+            echo ""
+            echo "This commit carries the tree of ${{ steps.before.outputs.old_sha }} unchanged — the same"
+            echo "files, the same blob SHAs — with no parent. The pre-squash history is archived"
+            echo "as the workflow artifact 'main-history-before-squash'."
+          } > /tmp/squash-msg.txt
+          NEW_SHA="$(git commit-tree 'HEAD^{tree}' -F /tmp/squash-msg.txt)"
+          echo "new_sha=$NEW_SHA" >> "$GITHUB_OUTPUT"
+          echo "new tree: $(git rev-parse "$NEW_SHA^{tree}")"
+
+      - name: Verify the tree is unchanged
+        env:
+          OLD_TREE: ${{ steps.before.outputs.old_tree }}
+          OLD_FILES: ${{ steps.before.outputs.old_files }}
+          NEW_SHA: ${{ steps.squash.outputs.new_sha }}
+        run: |
+          NEW_TREE="$(git rev-parse "$NEW_SHA^{tree}")"
+          NEW_FILES="$(git ls-tree -r --name-only "$NEW_SHA" | wc -l | tr -d ' ')"
+          echo "- new commit: \`$NEW_SHA\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- new tree: \`$NEW_TREE\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- files: $NEW_FILES (was $OLD_FILES)" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$NEW_TREE" != "$OLD_TREE" ]; then
+            echo "::error title=Trees differ::The squash would change the site, not just history. Stopped."
+            exit 1
+          fi
+          if [ "$NEW_FILES" != "$OLD_FILES" ]; then
+            echo "::error title=File count differs::Stopped."
+            exit 1
+          fi
+          echo "::notice title=Verified::Trees and file counts are identical. The deployed files do not change."
+
+      - name: Confirm the history archive exists before rewriting
+        if: ${{ inputs.archive_history }}
+        run: |
+          # If the archive step was skipped because of a failure, do not proceed.
+          test -f main-history.bundle
+          git bundle verify main-history.bundle
+
+      - name: Replace main with the squashed commit
+        env:
+          NEW_SHA: ${{ steps.squash.outputs.new_sha }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          # checkout ran with persist-credentials:false, so grant the remote a
+          # token for this one push and nothing more.
+          git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git push --force origin "$NEW_SHA:refs/heads/main"
+          echo "- pushed \`$NEW_SHA\` to main" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Confirm the remote took it
+        env:
+          NEW_SHA: ${{ steps.squash.outputs.new_sha }}
+        run: |
+          set -euo pipefail
+          # Ask the remote what main is NOW rather than trusting the push exit
+          # code alone.
+          AFTER="$(git ls-remote origin refs/heads/main | cut -f1)"
+          echo "- main after push: \`$AFTER\`" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$AFTER" != "$NEW_SHA" ]; then
+            echo "::error title=Push did not take::main is not the squashed commit (branch protection?). Nothing was lost: the old history is archived."
+            exit 1
+          fi
+          {
+            echo "### Done"
+            echo ""
+            echo "Next: hPanel → Deployments → **Redeploy**. The clone should now take seconds."
+            echo "Then confirm the live build: \`curl -s 'https://alayainsider.com/api/version?cb=1'\`"
+          } >> "$GITHUB_STEP_SUMMARY"

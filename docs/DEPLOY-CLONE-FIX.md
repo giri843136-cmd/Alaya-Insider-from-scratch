@@ -1,6 +1,6 @@
 # Deploy fix: the clone timeout is history size
 
-**Status:** prepared and verified, waiting for one command from the owner.
+**Status:** prepared, verified, and reduced to one button (no terminal required).
 **Date:** 2026-12-11
 **Runs against:** whatever `main` is when you run it — there is no pinned commit.
 
@@ -102,6 +102,24 @@ Note: `data/backups/` is git-ignored, so the bundle lives in the workspace and
 on disk, not in the repository.
 
 ## 6. Running it
+
+### Option A — no terminal needed (use this if you deploy from the panel)
+
+**GitHub → Actions tab → "Squash main history (deploy fix)" → Run workflow.**
+
+- type `squash` in the confirm box (it refuses anything else);
+- leave "archive history" ticked;
+- press **Run workflow**.
+
+The run archives the full pre-squash history as the artifact
+`main-history-before-squash` (90 days), verifies the squashed tree is identical
+to the current one, pushes, and re-reads `main` from the remote to confirm.
+Nothing is installed and nothing is typed on your machine.
+
+If it fails at any gate it stops **before** touching `main`, and the old history
+is already archived.
+
+### Option B — from a terminal
 
 ```bash
 bash scripts/squash-main-history.sh                 # dry run: prints every check
