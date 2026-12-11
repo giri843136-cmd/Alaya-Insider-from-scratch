@@ -47,34 +47,62 @@ const CONFIRM_WORD = 'MOVED';
 
 export default function PlacementAuditPanel() {
   const [audit, setAudit] = useState<Audit | null>(null);
-  const [loading, setLoading] = useState(false);
+  // `checking` is only ever set from a handler, never from the effect that runs
+  // on mount: a synchronous setState inside an effect cascades a second render
+  // for nothing (eslint react-hooks/set-state-in-effect). The first check is
+  // derived below instead — it is running while there is no audit and no error.
+  const [checking, setChecking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<{ moved: number; remaining: number } | null>(null);
   const [showRows, setShowRows] = useState(false);
 
-  const runAudit = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    setDone(null);
-    setConfirm('');
+  /** The read itself. Touches no state, so it is safe to call from an effect. */
+  const fetchAudit = useCallback(async (): Promise<{ audit: Audit } | { error: string }> => {
     try {
       const res = await adminFetch('/api/admin/products/placement-audit');
       const body = await res.json();
-      if (!res.ok) throw new Error(body?.error || `The audit failed (${res.status})`);
-      setAudit(body);
+      if (!res.ok) return { error: body?.error || `The audit failed (${res.status})` };
+      return { audit: body };
     } catch (e: any) {
-      setError(e?.message || 'Could not run the audit');
-      setAudit(null);
-    } finally {
-      setLoading(false);
+      return { error: e?.message || 'Could not run the audit' };
     }
   }, []);
 
+  /** The button's version: it owns the busy state, because a click is an event. */
+  const runAudit = useCallback(async () => {
+    setChecking(true);
+    setError(null);
+    setDone(null);
+    setConfirm('');
+    const result = await fetchAudit();
+    if ('error' in result) {
+      setError(result.error);
+      setAudit(null);
+    } else {
+      setAudit(result.audit);
+    }
+    setChecking(false);
+  }, [fetchAudit]);
+
+  // First look, automatically — but every setState happens after the await, so
+  // the effect cannot cascade a synchronous re-render.
   useEffect(() => {
-    void runAudit();
-  }, [runAudit]);
+    let cancelled = false;
+    void fetchAudit().then((result) => {
+      if (cancelled) return;
+      if ('error' in result) {
+        setError(result.error);
+        setAudit(null);
+      } else {
+        setAudit(result.audit);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchAudit]);
 
   const applyMove = async () => {
     setBusy(true);
@@ -93,6 +121,9 @@ export default function PlacementAuditPanel() {
     }
   };
 
+  // Derived, not stored: the first check is in flight exactly while we have no
+  // result and no error.
+  const loading = checking || (audit === null && error === null);
   const total = audit?.misplaced ?? 0;
   const canMove = !busy && total > 0 && confirm.trim().toUpperCase() === CONFIRM_WORD;
 

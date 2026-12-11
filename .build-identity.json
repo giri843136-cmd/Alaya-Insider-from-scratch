@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "f6e862e64fbcddb02b011215b89d7b8c9c407a14",
+  "commit": "edecd01ce14ded7d4e14cf3c72444b5216555982",
   "branch": "arena/cc60ef82-alaya-insider-from-scratch",
-  "committedAt": "2026-12-11T17:18:15+00:00",
+  "committedAt": "2026-12-11T17:27:52+00:00",
   "dirty": false,
-  "generatedAt": "2026-12-11T17:18:16.195Z",
+  "generatedAt": "2026-12-11T17:27:52.667Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
   "fileCount": 2197,
-  "digest": "b8c9833a6f32a00ba7cf28e7c257d9aa45d40272f3f71e6f9af110abb668798c",
+  "digest": "0689b2a299a1716198bd165d9b0c505285832ba1519b5d6d9d615cf4b54d5217",
   "files": [
     {
       "p": ".env.example",
@@ -7962,8 +7962,8 @@
     },
     {
       "p": "src/components/admin/PlacementAuditPanel.tsx",
-      "s": 10135,
-      "h": "e7e97b65de684338db78413d84c0d9e8552be81d5f77bd4c3c9ee9f2078ee8a5"
+      "s": 11476,
+      "h": "01b00baa99b7106d2bb4320697b47856cfbb58b38f2b29325bb9e775aa38cbf4"
     },
     {
       "p": "src/components/admin/ProductEditor.tsx",
@@ -9152,8 +9152,8 @@
     },
     {
       "p": "src/lib/__tests__/placement-audit-route.test.ts",
-      "s": 6644,
-      "h": "1e2d0a18b8baf79ed66133855a7cef8a21f091109010bfb9d38fcb8c1d73288c"
+      "s": 6514,
+      "h": "95bac3353f0750cad600b22107de1578b34070ead3773b1bfa90cca33273ed66"
     },
     {
       "p": "src/lib/__tests__/placement-guard.test.ts",

@@ -51,7 +51,6 @@ const PRODUCTS: Array<[string, string, string | null]> = [
 ];
 
 beforeAll(() => {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
   const Database = require('better-sqlite3');
   const db = new Database(dbPath);
   db.exec(`
@@ -73,7 +72,6 @@ beforeAll(() => {
 afterAll(() => fs.rmSync(tmpRoot, { recursive: true, force: true }));
 
 function placementOf(id: string): string | null {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
   const Database = require('better-sqlite3');
   const db = new Database(dbPath, { readonly: true });
   const row = db.prepare('SELECT category_id FROM products WHERE id = ?').get(id) as { category_id: string | null };
