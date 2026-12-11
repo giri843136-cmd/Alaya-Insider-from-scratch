@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "9f32f79b80019b7ea47eddee3cb7d5e3b19e12ff",
+  "commit": "3211ca5625464b433e232fb3ac8d3e90455d2d73",
   "branch": "arena/cc60ef82-alaya-insider-from-scratch",
-  "committedAt": "2026-12-11T06:51:22+00:00",
+  "committedAt": "2026-12-11T06:52:21+00:00",
   "dirty": false,
-  "generatedAt": "2026-12-11T06:51:22.687Z",
+  "generatedAt": "2026-12-11T06:52:21.847Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
   "fileCount": 2176,
-  "digest": "c182f75fe3683ba1f8d90f52a615605365b5f555b7a369eb0f96dbb1b9718eeb",
+  "digest": "5856d97a391b90213396ece8877ea4a6492a12ba1a9e37db1a524868798cc821",
   "files": [
     {
       "p": ".env.example",
@@ -7907,8 +7907,8 @@
     },
     {
       "p": "src/components/admin/ImportFromLink.tsx",
-      "s": 11131,
-      "h": "fd1262996360c6ef9526e010f5ed0d18111c777c3a69222f3cee5c52ec1783a0"
+      "s": 11846,
+      "h": "65685f553649581c8893070356252f7d6fa6e46955f01960321b8cac2a7a903f"
     },
     {
       "p": "src/components/admin/LinkHealthPanel.tsx",
@@ -8912,8 +8912,8 @@
     },
     {
       "p": "src/lib/__tests__/linked-supplier-images.guard.test.ts",
-      "s": 10575,
-      "h": "38d3d81d8eacbae4e46f177220e54b3442ff3cc5a8bd7293c5b5b84758616381"
+      "s": 10951,
+      "h": "7b24ff39882389a8cc98c2a50c1219f2690c9b232da4eea4e538568927b9181e"
     },
     {
       "p": "src/lib/__tests__/login-rate-limit-policy.test.ts",
