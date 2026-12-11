@@ -70,6 +70,8 @@ const EXEMPT_WRITES: Record<string, string> = {
     'counts what a delete would remove — rows, image files, bytes, shared photos; it reads the database and the media folder and writes neither',
   '/api/admin/products/supplier-rank':
     'writes only supplier_signals (what the supplier ranks in its own collections); no product, price, status or published row changes',
+  '/api/admin/image-fetch-probe':
+    'asks a supplier CDN whether it will serve one image to this host, and reads a few bytes of it; it writes nothing at all',
 };
 
 const MUTATING_METHOD = /export\s+(?:async\s+)?function\s+(POST|PUT|PATCH|DELETE)\b/g;
