@@ -16,7 +16,7 @@
  */
 
 import getDb from '../db';
-import { cacheGet, cachePut, subjectId } from './provider';
+import { cacheGet, cachePut, subjectId, providerConfig, imageProviderConfig } from './provider';
 import { fenceCatalogueText } from './prompt-fence';
 import { HAS_IMAGE_DATA_SQL } from '../image-integrity';
 
@@ -86,7 +86,43 @@ export interface IndexResult {
 
 const memo = new Map<string, IndexResult>();
 
-/** Text that represents a product, drawn only from columns that exist. */
+/**
+ * Text that represents a product, drawn only from columns that exist.
+ *
+ * JSON COLUMNS ARE PARSED, NOT CONCATENATED. `tags`, `benefits`-style fields and
+ * friends are stored as JSON text with a default of '[]', so passing the raw
+ * column fed the literal two-character string `[]` — and every empty structure of
+ * punctuation — into the embedding of EVERY product. That is noise in the vector
+ * and, worse, it is noise that is identical across the catalogue: it pulls all
+ * product text vectors toward each other, which is precisely the "everything
+ * looks like everything" failure measured elsewhere in this module.
+ *
+ * A JSON array becomes its human values ("leather, everyday, gift"); anything
+ * unparseable is used as-is rather than dropped, because a plain string tag is
+ * still a real word about the product.
+ */
+function readable(value: unknown): string {
+  if (value === null || value === undefined) return '';
+  if (Array.isArray(value)) {
+    return value.map((v) => String(v).trim()).filter(Boolean).join(', ');
+  }
+  const text = String(value).trim();
+  if (!text) return '';
+  if (text === '[]' || text === '{}' || text === 'null') return '';
+  if (text.startsWith('[') || text.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(text);
+      if (Array.isArray(parsed)) return parsed.map((v) => String(v).trim()).filter(Boolean).join(', ');
+      if (parsed && typeof parsed === 'object') return Object.values(parsed).map((v) => String(v)).join(' ');
+      return String(parsed ?? '');
+    } catch {
+      // Not JSON after all — a genuine string that happens to start with a bracket.
+      return text;
+    }
+  }
+  return text;
+}
+
 export function productText(row: Record<string, any>): string {
   const parts = [
     row.name,
@@ -94,7 +130,7 @@ export function productText(row: Record<string, any>): string {
     row.category_name,
     row.subcategory_name,
     row.short_description,
-    row.tags,
+    readable(row.tags),
     row.best_for,
     row.why_we_recommend,
   ];
@@ -272,6 +308,70 @@ export async function backfillIndex(
  * that already have a vector before doing any expensive work, so a pass costs
  * one cheap cache read per row plus the handful that still need embedding.
  */
+/**
+ * WHAT IS ACTUALLY INDEXABLE, and how much of it is done.
+ *
+ * The admin panel used to divide BOTH index sizes by every published product, so
+ * a text index covering 552 of 552 describable rows read as "552 / 56954 (1%)"
+ * and an image index at 155 of 155 illustrated rows read as "155 / 56954 (0%)".
+ * Both bars were red for a reason that had nothing to do with the index: most of
+ * this catalogue cannot be indexed in that modality AT ALL.
+ *
+ *   - a product is TEXT-indexable when it has a name (all of them) — the text
+ *     index is the one that can reach the whole catalogue;
+ *   - a product is IMAGE-indexable only when it carries a photograph. Dividing by
+ *     the whole catalogue made 100% coverage of the illustrated set look like 0%,
+ *     which is the number that sent the owner round the backfill button twice.
+ *
+ * This reports each index against the set it can possibly cover, and keeps
+ * `published` alongside so the site's real reach is still visible.
+ */
+export function indexCoverage(): {
+  published: number;
+  text: { indexed: number; indexable: number; percent: number };
+  image: { indexed: number; indexable: number; percent: number; stale: number };
+} {
+  const db = getDb();
+  let published = 0;
+  let imageIndexable = 0;
+  try {
+    published = Number(
+      (db.prepare("SELECT COUNT(*) AS n FROM products WHERE status='published' AND deleted_at IS NULL").get() as any)?.n ?? 0,
+    );
+    imageIndexable = Number(
+      (
+        db
+          .prepare(
+            `SELECT COUNT(*) AS n FROM products
+              WHERE status='published' AND deleted_at IS NULL AND ${HAS_IMAGE_DATA_SQL}`,
+          )
+          .get() as any
+      )?.n ?? 0,
+    );
+  } catch {
+    /* an unreadable catalogue reports zeros rather than throwing at a page */
+  }
+
+  const cfg = providerConfig();
+  const imageCfg = imageProviderConfig();
+  const textIndexed = getIndex(cfg.name, cfg.model).products.length;
+  const image = getImageIndex(imageCfg.name, imageCfg.model);
+
+  const pct = (n: number, of: number) => (of > 0 ? Math.min(100, Math.round((n / of) * 100)) : 0);
+  return {
+    published,
+    // Every published product has a name, so the text index's ceiling is the
+    // catalogue itself.
+    text: { indexed: textIndexed, indexable: published, percent: pct(textIndexed, published) },
+    image: {
+      indexed: image.products.length,
+      indexable: imageIndexable,
+      percent: pct(image.products.length, imageIndexable),
+      stale: image.staleVectors,
+    },
+  };
+}
+
 function backfillScanLimit(): number {
   return Math.max(MAX_CANDIDATES, 250_000);
 }
@@ -470,7 +570,7 @@ export async function backfillImageIndex(
   _provider: string,
   _model: string,
   embed: (bytes: Uint8Array, mime: string) => Promise<{
-    ok: boolean; vector: number[]; provider: string; model: string;
+    ok: boolean; vector: number[]; provider: string; model: string; error?: string;
   }>,
   opts: { limit?: number } = {},
 ): Promise<{
@@ -480,6 +580,13 @@ export async function backfillImageIndex(
   /** True when the configured model was NOT the one that produced the vectors. */
   degraded: boolean;
   fallbackModel: string | null;
+  /**
+   * Why the configured embedder failed, in its own words (e.g.
+   * `gemini_http_400`). Null when nothing fell back. Reported so "the AI
+   * embedder is failing" comes with a cause instead of leaving the operator to
+   * guess.
+   */
+  fallbackReason: string | null;
 }> {
   // ONLY ROWS THAT CAN BE DESCRIBED. An image vector is produced from a
   // photograph, so a product with no picture can never be indexed and does not
@@ -500,8 +607,31 @@ export async function backfillImageIndex(
   let embedded = 0, skipped = 0, missingImage = 0, failed = 0, remaining = 0;
   const limit = opts.limit ?? Number.MAX_SAFE_INTEGER;
   const usedModels: string[] = [];
+  /**
+   * WHY THE EMBEDDER FAILED, kept once.
+   *
+   * `embed()` degrades to the local descriptor when Gemini errors, and the old
+   * code threw that reason away: it reported "degraded" with no cause, so the
+   * operator could see something was wrong but never what. One representative
+   * message turns "the AI embedder is failing" into "gemini_http_400 — this model
+   * does not accept images".
+   */
+  let fallbackReason: string | null = null;
 
   for (const row of rows) {
+    // SKIP BEFORE THE EXPENSIVE WORK. Reading the image bytes and then checking
+    // `embedded >= limit` meant a batch of 40 re-read EVERY already-indexed image
+    // on every run — 145 pointless decodes once the catalogue was mostly done,
+    // which is why a finished batch still took 14 seconds. The cache is keyed on
+    // the model the INDEX is read with, so a hit here is a genuine "already done".
+    if (cacheGet('image', row.slug, _provider, _model)) {
+      skipped++;
+      continue;
+    }
+    if (embedded >= limit) {
+      remaining++;
+      continue;
+    }
     // Cheap pre-check against whatever the last embedder reported; the
     // authoritative key comes back from the embedder itself below.
     const img = await readProductImage(row.primary_image);
@@ -509,24 +639,17 @@ export async function backfillImageIndex(
       missingImage++;
       continue;
     }
-    if (embedded >= limit) {
-      remaining++;
-      continue;
-    }
     const r = await embed(img.bytes, img.mime);
     if (!r.ok || !r.vector.length) {
       failed++;
       continue;
     }
+    if (r.error && !fallbackReason) fallbackReason = r.error;
     // KEY FROM THE EMBEDDER, not from the caller. The vector was produced by
     // `r.provider`/`r.model`; writing it under any other name creates a row
     // that exists and is never found. (This exact bug made image search return
     // zero products while the admin panel reported 21 indexed.)
     if (!usedModels.includes(r.model)) usedModels.push(r.model);
-    if (cacheGet('image', row.slug, r.provider, r.model)) {
-      skipped++;
-      continue;
-    }
     // KEYED ON THE PRODUCER. When Gemini is failing, `r.model` is the local
     // colour grid, while the index is read back under the CONFIGURED model.
     // Storing such a row under the configured name creates a vector that
@@ -543,10 +666,12 @@ export async function backfillImageIndex(
   // configured one, so it counts as degraded rather than done.
   const fallbacks = usedModels.filter((m) => m !== _model);
   invalidateImageIndex();
+  invalidateIndex();
   return {
     embedded, skipped, missingImage, failed, remaining,
     usedModels,
     degraded: fallbacks.length > 0,
     fallbackModel: fallbacks[0] ?? null,
+    fallbackReason,
   };
 }

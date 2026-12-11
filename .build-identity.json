@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "b4905fd5e4579d16e5383a946818829406d8ac39",
+  "commit": "f23eb34a20cbe4a60ae5ffb585c2cce710511982",
   "branch": "arena/cc60ef82-alaya-insider-from-scratch",
-  "committedAt": "2026-12-11T18:35:21+00:00",
+  "committedAt": "2026-12-11T19:08:23+00:00",
   "dirty": false,
-  "generatedAt": "2026-12-11T18:35:25.811Z",
+  "generatedAt": "2026-12-11T19:08:27.830Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
-  "fileCount": 2214,
-  "digest": "4baa4a46e3e792bf56d16ed54f650a1f02984d5211ad132353ca56e2c103c6f6",
+  "fileCount": 2219,
+  "digest": "70eca5f4e4e68487d39e23873c5d4957035defadbdcfcb7b710488f8b1bbdb98",
   "files": [
     {
       "p": ".env.example",
@@ -7157,8 +7157,8 @@
     },
     {
       "p": "src/app/admin/discovery/page.tsx",
-      "s": 17097,
-      "h": "dbc9328532a8cd64271a91b54b1f6e3745963a724afd383ae726228d26eb5776"
+      "s": 23009,
+      "h": "81397da1c85a11a5fd5448fdd4e93c71ddcb179f5eb7ca848e8445ec3a946f20"
     },
     {
       "p": "src/app/admin/hero/page.tsx",
@@ -7382,8 +7382,13 @@
     },
     {
       "p": "src/app/api/admin/discovery/route.ts",
-      "s": 11053,
-      "h": "d948877f5a20f2c228a8c8e4371c772db5f6c24df3fe7e3634e16e99f257c354"
+      "s": 11420,
+      "h": "20b8210e627622ea6abf8f97713988301f154b92dce1304720f9fab6178d6261"
+    },
+    {
+      "p": "src/app/api/admin/discovery/run-all/route.ts",
+      "s": 2847,
+      "h": "55524682dc68149d66a42dc0d2723090c948bdd05b687188ddbbf4277dea062b"
     },
     {
       "p": "src/app/api/admin/hero-slides/[id]/route.ts",
@@ -7699,6 +7704,11 @@
       "p": "src/app/api/cron/amazon-prices/route.ts",
       "s": 4721,
       "h": "19b6224302e65dd8daf854c06db16ddc3e527640e79d2093f18ed538f6de4f68"
+    },
+    {
+      "p": "src/app/api/cron/discovery/route.ts",
+      "s": 1538,
+      "h": "f3c8b22ae6d50f8987687a48c0e13f8fad96e2146c9ee4e6549dc7ecc26a48ee"
     },
     {
       "p": "src/app/api/cron/geolite2/route.ts",
@@ -8761,6 +8771,11 @@
       "h": "11082b90358df3ff82f6b266e5151731fe595a817ce5526a895eaaf35571bdf6"
     },
     {
+      "p": "src/lib/__tests__/discovery-coverage-honesty.test.ts",
+      "s": 5788,
+      "h": "816b3f9c3d06ad9dca5c771548b0d370077cdd36dd184966be3d758c0f319923"
+    },
+    {
       "p": "src/lib/__tests__/discovery-degraded-honesty.guard.test.ts",
       "s": 9297,
       "h": "73bb60ea98da02b1cecc4b736e4d6c968071bd1596147edcb45fa4e5df31cb9e"
@@ -8779,6 +8794,11 @@
       "p": "src/lib/__tests__/discovery-lexical.guard.test.ts",
       "s": 8449,
       "h": "9544b148fe1acdf5df48633c885ab8caa3f983a3ed7643d3725c8d90903d2768"
+    },
+    {
+      "p": "src/lib/__tests__/discovery-run-all.test.ts",
+      "s": 5157,
+      "h": "fcef450fc83b6fa07bd77645c1759fcb1cb95030719c6c1f27cb78be7a9424fa"
     },
     {
       "p": "src/lib/__tests__/existing-database-is-never-reseeded.guard.test.ts",
@@ -10276,6 +10296,11 @@
       "h": "3b767ae860bcff048dd271aeaa5c7ce89823f8b6b78140e9e84ba1d095ddf526"
     },
     {
+      "p": "src/lib/discovery/backfill-runner.ts",
+      "s": 5431,
+      "h": "19462cd804a79b730787047389f95f1e606b4be68b0cce9813483296e4055c04"
+    },
+    {
       "p": "src/lib/discovery/image-descriptor.ts",
       "s": 12096,
       "h": "32437c05219bd0462466306cf78911da7106613d6ba414244ae364027dff43ba"
@@ -10292,8 +10317,8 @@
     },
     {
       "p": "src/lib/discovery/provider.ts",
-      "s": 19300,
-      "h": "367fc1342dea724980f6aa9da1897cd43b6721590e953cfa5331aa56a92515b5"
+      "s": 20144,
+      "h": "d5fe07db7f0cfeea75ad4e52052dd7f4e49094330a334d9023f5cd2925d04053"
     },
     {
       "p": "src/lib/discovery/search.ts",
@@ -10302,8 +10327,8 @@
     },
     {
       "p": "src/lib/discovery/vector-index.ts",
-      "s": 21464,
-      "h": "3bdc01b58d8da3ec774432259763e8a501aa922e3cda433262e6eea9d217328b"
+      "s": 26889,
+      "h": "7fe6db6423f219c90dbeffc4ac83d9fa8dd9899ec4e8390d96ffbf88735b3939"
     },
     {
       "p": "src/lib/drop-list.ts",

@@ -5,7 +5,7 @@ import { getAuthUser } from '@/lib/auth';
 import { invalidateContent } from '@/lib/revalidate';
 import { encryptSecret } from '@/lib/creators-api';
 import { providerConfig, imageProviderConfig, geminiApiKey, cacheCount, embedText, embedImage } from '@/lib/discovery/provider';
-import { backfillIndex, backfillImageIndex, getIndex, getImageIndex, invalidateIndex, invalidateImageIndex } from '@/lib/discovery/vector-index';
+import { backfillIndex, backfillImageIndex, getIndex, getImageIndex, invalidateIndex, invalidateImageIndex, indexCoverage } from '@/lib/discovery/vector-index';
 import { ftsAvailable } from '@/lib/discovery/lexical';
 import { HAS_IMAGE_DATA_SQL } from '@/lib/image-integrity';
 
@@ -106,6 +106,11 @@ export async function GET() {
       illustrated,
       imagesMissing: Math.max(0, illustrated - imageIndex.products.length),
       productsWithoutImages: Math.max(0, published - illustrated),
+      // EACH INDEX AGAINST THE SET IT CAN ACTUALLY COVER. `published` is the
+      // text index's ceiling; `illustrated` is the image index's. Reporting both
+      // against the whole catalogue is what made a finished image index read as
+      // "155 / 56954 (0%)" and sent the owner round the backfill button twice.
+      honest: indexCoverage(),
       // Which provider/model the image vectors are ACTUALLY stored under. When a
       // key is configured but Gemini image embedding is failing, the backfill
       // writes local colour-grid rows, so this differs from `engine.model` and

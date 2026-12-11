@@ -57,6 +57,13 @@ type Status = {
     imageIndexMatchesEngine?: boolean;
     truncated?: boolean;
     cacheRows?: number;
+    imageVectorsStale?: number;
+    /** Coverage measured against what each index can actually cover. */
+    honest?: {
+      published: number;
+      text: { indexed: number; indexable: number; percent: number };
+      image: { indexed: number; indexable: number; percent: number; stale: number };
+    };
   };
   recent?: Array<{
     mode?: string;
@@ -77,10 +84,14 @@ export default function AdminDiscovery() {
   const [status, setStatus] = useState<Status | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string>('');
-  const [result, setResult] = useState<Result>(null);
+  const [result, setResult] = useState<(Result & { fallback?: { model: string | null; reason: string } | null }) | null>(null);
   const [error, setError] = useState('');
   const [apiKey, setApiKey] = useState('');
   const [batch, setBatch] = useState(40);
+  // The one-click run. It loops on the SERVER until the index is done (or its
+  // time budget ends), so this state only describes progress, never work.
+  const [crawling, setCrawling] = useState(false);
+  const [crawlLabel, setCrawlLabel] = useState('');
 
   /**
    * One place that fetches status and ALWAYS clears `loading`.
@@ -146,6 +157,44 @@ export default function AdminDiscovery() {
     [load],
   );
 
+  /**
+   * ONE CLICK: index everything.
+   *
+   * Calls the server route that loops the backfills until they are finished. If the run
+   * comes back incomplete (a big catalogue, or the embedder intermittently
+   * failing) it calls again, up to a few rounds, rather than handing the owner a
+   * number and a "press again" instruction. Anything still left is reported with
+   * the reason, not a shrug.
+   */
+  const crawl = useCallback(async () => {
+    setCrawling(true);
+    setError('');
+    setResult(null);
+    const MAX_ROUNDS = 6;
+    let last: any = null;
+    try {
+      for (let round = 1; round <= MAX_ROUNDS; round += 1) {
+        setCrawlLabel(`Indexing… round ${round}`);
+        const data = await writeAdmin('/api/admin/discovery/run-all', {
+          method: 'POST',
+          body: JSON.stringify({}),
+        });
+        last = data;
+        if (data?.complete) break;
+        // Nothing moved on this round: another round would be identical.
+        const moved = (data?.text?.embedded ?? 0) + (data?.image?.embedded ?? 0);
+        if (moved === 0) break;
+      }
+      setResult(last);
+    } catch (e) {
+      setError((e as Error).message || 'The indexing run failed.');
+    } finally {
+      setCrawling(false);
+      setCrawlLabel('');
+      await load();
+    }
+  }, [load]);
+
   const engine = status?.engine;
   const cov = status?.coverage || {};
   const published = cov.published ?? 0;
@@ -155,6 +204,9 @@ export default function AdminDiscovery() {
   // the text one. When these disagree the photo search is comparing against an
   // index built by a different model, which is worth saying out loud.
   const imageModel = cov.imageIndexModel;
+  // Coverage measured against what each index can actually cover (see
+  // indexCoverage()). The old code divided both by the whole catalogue.
+  const honest = cov.honest;
   const modelsDiffer = cov.imageIndexMatchesEngine === false && imageIndexed > 0;
   const keyPresent = status?.key?.configured === true;
 
@@ -218,32 +270,56 @@ export default function AdminDiscovery() {
           <p className="text-sm text-gray-500">No published products to index.</p>
         ) : (
           <div className="space-y-4">
+            {/** Each bar is measured against what it can ACTUALLY cover. Dividing
+                 both by the whole catalogue made a finished image index read
+                 "131 / 56954 (0%)" and told the owner to press until 100% — an
+                 instruction that was impossible to follow. The denominator is
+                 now the indexable set, and the catalogue figure is stated beside
+                 it so the real reach is still visible. */}
             {[
-              { label: 'Text index (search by description)', value: textIndexed },
-              { label: 'Image index (search by photo)', value: imageIndexed },
-            ].map((row) => (
-              <div key={row.label}>
-                <div className="flex justify-between text-sm mb-1">
-                  <span className="text-gray-700">{row.label}</span>
-                  <span className="font-mono text-xs text-gray-600">
-                    {row.value} / {published} ({pct(row.value)}%)
-                  </span>
+              {
+                label: 'Text index (search by description)',
+                value: textIndexed,
+                of: honest?.text.indexable ?? published,
+                hint: 'Every published product has a name, so this can reach the whole catalogue.',
+              },
+              {
+                label: 'Image index (search by photo)',
+                value: imageIndexed,
+                of: honest?.image.indexable ?? imageIndexed,
+                hint: 'Only products with a photograph can be indexed here.',
+              },
+            ].map((row) => {
+              const percent = row.of > 0 ? Math.min(100, Math.round((row.value / row.of) * 100)) : 0;
+              return (
+                <div key={row.label}>
+                  <div className="flex justify-between text-sm mb-1">
+                    <span className="text-gray-700">{row.label}</span>
+                    <span className="font-mono text-xs text-gray-600">
+                      {row.value} / {row.of} ({percent}%)
+                    </span>
+                  </div>
+                  <div className="h-2 bg-gray-100 rounded overflow-hidden">
+                    <div
+                      className={`h-full ${percent >= 100 ? 'bg-green-500' : 'bg-gray-400'}`}
+                      style={{ width: `${percent}%` }}
+                    />
+                  </div>
+                  <p className="mt-1 text-[11px] text-gray-400">{row.hint}</p>
                 </div>
-                <div className="h-2 bg-gray-100 rounded overflow-hidden">
-                  <div
-                    className={`h-full ${row.value >= published ? 'bg-green-500' : 'bg-gray-400'}`}
-                    style={{ width: `${pct(row.value)}%` }}
-                  />
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
 
-        {published > 0 && (textIndexed < published || imageIndexed < published) && (
+        {published > 0 && (
           <p className="mt-4 text-xs text-gray-600">
             An incomplete index does not break the page — discovery simply has fewer products to
-            match against. Backfill below until both bars read 100%.
+            match against.
+            {honest && honest.image.indexable < honest.published
+              ? ` ${honest.published - honest.image.indexable} products have no photograph, so no image index can ever cover them; the image bar is measured against the ${honest.image.indexable} that do.`
+              : ''}{' '}
+            Press <strong>Index everything</strong> below — it finishes on its own.
           </p>
         )}
 
@@ -338,24 +414,46 @@ export default function AdminDiscovery() {
           </select>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        {/* ONE BUTTON. The two per-batch buttons made the owner press, read a
+            number, and press again — and each press re-read the whole catalogue
+            because the skip check ran after the expensive work. The server now
+            loops until it is done and reports why anything fell short. */}
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            disabled={!!busy}
-            onClick={() => void act('backfill', { limit: batch }, 'Embedding text')}
+            disabled={!!busy || !!crawling}
+            onClick={() => void crawl()}
             className="rounded bg-forest px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
           >
-            Backfill text index
+            {crawling ? (crawlLabel || 'Indexing…') : 'Index everything'}
           </button>
-          <button
-            type="button"
-            disabled={!!busy}
-            onClick={() => void act('backfill-images', { limit: batch }, 'Embedding images')}
-            className="rounded bg-forest px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
-          >
-            Backfill image index
-          </button>
+          <span className="text-xs text-gray-500">
+            Runs the text and image backfills until done, in the background. Safe to press again;
+            already-indexed products are skipped.
+          </span>
         </div>
+
+        <details className="mt-3 text-xs">
+          <summary className="cursor-pointer text-gray-500">Advanced — one batch at a time</summary>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={!!busy}
+              onClick={() => void act('backfill', { limit: batch }, 'Embedding text')}
+              className="rounded border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-700 disabled:opacity-40"
+            >
+              Backfill text index (batch of {batch})
+            </button>
+            <button
+              type="button"
+              disabled={!!busy}
+              onClick={() => void act('backfill-images', { limit: batch }, 'Embedding images')}
+              className="rounded border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-700 disabled:opacity-40"
+            >
+              Backfill image index (batch of {batch})
+            </button>
+          </div>
+        </details>
 
         {busy && <p className="mt-3 text-sm text-gray-500">{busy}… this can take a few seconds.</p>}
       </section>
@@ -365,6 +463,24 @@ export default function AdminDiscovery() {
         <section className="bg-white border border-gray-100 rounded-lg p-5">
           <h2 className="text-sm font-semibold text-gray-800 mb-2">Last result</h2>
           {result.message && <p className="text-sm text-gray-700 mb-3">{result.message}</p>}
+          {/** WHY the AI embedder fell back, in its own words. The old panel said
+               "the AI embedder is failing" and left the owner to guess. */}
+          {result.fallback?.reason && (
+            <div className="mb-3 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              <p>
+                <strong>The AI embedder fell back to the on-device descriptor.</strong> It answered:{' '}
+                <code className="rounded bg-amber-100 px-1 font-mono">{String(result.fallback.reason)}</code>
+              </p>
+              <p className="mt-1">
+                A code ending <code className="font-mono">400</code> usually means the model name is
+                not available to your key, or that model does not accept images. Ending{' '}
+                <code className="font-mono">403</code> means the key is not authorised for that API.
+                Ending <code className="font-mono">429</code> means the quota is spent — wait and press
+                again. Photo search keeps working on the on-device descriptor meanwhile; nothing is
+                broken, it is simply less semantic.
+              </p>
+            </div>
+          )}
           {remaining !== undefined && remaining > 0 && (
             <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded px-3 py-2 mb-3">
               {remaining} product{remaining === 1 ? '' : 's'} still to index — run the same backfill

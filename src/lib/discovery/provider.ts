@@ -446,6 +446,29 @@ export function cacheCount(provider?: string, model?: string): number {
   }
 }
 
+/**
+ * IS AN AI KEY PRESENT, and what can it do? — the one answer a route may ask.
+ *
+ * Routes must not import `embedText`/`embedImage`/`geminiApiKey` directly: every
+ * outbound model call lives in THIS module, behind the fence, and
+ * import-security.test.ts enforces that. This function exists so an admin route
+ * can still say "a key is configured" without reaching into the transport.
+ */
+export function providerStatus(): {
+  hasKey: boolean;
+  keySource: 'db' | 'env' | 'none';
+  /** The embedder a query would actually use right now. */
+  active: { provider: string; model: string; remote: boolean };
+} {
+  const { key, source } = geminiApiKey();
+  const cfg = providerConfig();
+  return {
+    hasKey: Boolean(key),
+    keySource: source,
+    active: { provider: cfg.name, model: cfg.model, remote: cfg.name === 'gemini' },
+  };
+}
+
 export function logEvent(e: {
   mode: string; provider?: string; model?: string; status: string;
   failureReason?: string; candidates?: number; results?: number; latencyMs?: number;
