@@ -66,13 +66,26 @@ export const slugOf = (file: string) =>
     .replace(/-department-banner\.webp$|-banner-phone\.webp$|-banner\.webp$|-category-card\.webp$|-subcategory-thumb\.webp$/, '');
 
 /**
- * The delivered dimensions for a slot. Department banners are 4800x1600 after
- * the owner's re-export; the two early fashion banners are 1600x533 and are
- * named explicitly rather than widening the rule.
+ * The delivered dimensions for a slot.
+ *
+ * DEPARTMENT BANNERS WERE 4800x1600 AND ARE NOW 1920x640 (2026-12-11).
+ *
+ * The 4800px originals were 1.2-1.6 MB each across 889 files — 233 MB of the
+ * repository, which is why hPanel's clone of it timed out after 14 minutes and
+ * every deploy failed. Nothing rendered them at 4800: the hero band is
+ * `sizes="100vw"` and Next's `deviceSizes` top out at 1920, so the widest
+ * derivative any visitor ever received was 1920px. Re-encoding at 1920 (same
+ * 3:1 ratio, quality 82, effort 6) took the art tree to 66 MB with no layout
+ * change; the delivered-bytes registry was re-pinned with
+ * `scripts/repin-art-manifests.mjs`, which is the supported way to record new
+ * owner bytes.
+ *
+ * The two early fashion banners are 1600x533 and are named explicitly rather
+ * than widening the rule.
  */
 export function expectedDims(file: string): [number, number] {
   if (isBanner(file)) {
-    return /^aly000(89|97)-/.test(file) ? [1600, 533] : [4800, 1600];
+    return /^aly000(89|97)-/.test(file) ? [1600, 533] : [1920, 640];
   }
   return /-category-card\.webp$/.test(file) ? [1200, 900] : [800, 800];
 }
