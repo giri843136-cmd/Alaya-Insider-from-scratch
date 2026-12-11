@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "efc31d47f04723ea5d6cf4a21d41f9a8b5ec3e23",
+  "commit": "bed0f0c2388fac3f34ff1e482e33481baf679ebd",
   "branch": "arena/cc60ef82-alaya-insider-from-scratch",
-  "committedAt": "2026-12-11T14:52:39+00:00",
+  "committedAt": "2026-12-11T15:06:54+00:00",
   "dirty": false,
-  "generatedAt": "2026-12-11T14:52:39.707Z",
+  "generatedAt": "2026-12-11T15:06:55.104Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
   "fileCount": 2190,
-  "digest": "79b8d96f51da318de1992d4aa13cebabd9f611a10d95dbf83458db7a2c668cfb",
+  "digest": "885955fbfd61f46db7c629f7f080f99bfbae4ca80c265354dd342044f28a6d2e",
   "files": [
     {
       "p": ".env.example",
@@ -6727,8 +6727,8 @@
     },
     {
       "p": "scripts/predeploy-backup.mjs",
-      "s": 48517,
-      "h": "081edef471d5c29f52af89c63ba3d06472134d1822c90c54e637d695e927e3c7"
+      "s": 50560,
+      "h": "9f61e9ed85e5e1f96fc8a9a4984878a5c7477b76716653753eb95733726b0e3c"
     },
     {
       "p": "scripts/price-check.sh",
@@ -9082,8 +9082,8 @@
     },
     {
       "p": "src/lib/__tests__/offsite-backup.guard.test.ts",
-      "s": 16609,
-      "h": "42aae88bde152e2eedb5fc86b7425cd27ce3ab0f62081efba046738cbdd174fa"
+      "s": 19665,
+      "h": "59c9ca215f0513f9c096bde4bcd3389f07a6583da0e47c7cb3db1be8907c4da0"
     },
     {
       "p": "src/lib/__tests__/og-meta.guard.test.ts",
@@ -9132,8 +9132,8 @@
     },
     {
       "p": "src/lib/__tests__/predeploy-backup.guard.test.ts",
-      "s": 39652,
-      "h": "712d7078741b1ffc883bbc94060c008d62f71870a2e10f433a2d710b623844d4"
+      "s": 46112,
+      "h": "2576f98f58b82bacf234140049431af1af1533cabb40b7f47e1e02179cd5b081"
     },
     {
       "p": "src/lib/__tests__/privacy-copy-banner.test.ts",
@@ -10457,8 +10457,8 @@
     },
     {
       "p": "src/lib/offsite-backup.ts",
-      "s": 21744,
-      "h": "7e578d42bea62d42d452f542427c1b86febc6a1525f99329381b686831558729"
+      "s": 24178,
+      "h": "107c4dcfe3c6d0b473301c71c91de6e6b68cd32b682c85061416c7f00e8501fc"
     },
     {
       "p": "src/lib/onelink-server.ts",

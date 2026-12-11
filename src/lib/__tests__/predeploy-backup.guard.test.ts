@@ -494,6 +494,141 @@ describe('predeploy backup', () => {
     expect(oversizedLeftovers).toEqual([]);
   });
 
+  /**
+   * The deploy-blocking case: the running build has a backup defect and reports
+   * its own newest archive as unverified, while the archive itself is perfect.
+   * If the build then demanded that same old build's verdict, the fix could
+   * never ship — the site stays undeployable and nobody can repair it. Accept
+   * the equivalent evidence this build host can prove by itself: the exact
+   * archive the live app names, downloaded, restored, and checked.
+   */
+  it('proceeds on independent restore evidence when the live app cannot vouch for its own archive', () => {
+    const { nodejs, home } = site(false);
+    const persistent = path.join(home, 'alaya-data');
+    fs.mkdirSync(persistent, { recursive: true });
+    const invalid = new Database(path.join(persistent, 'alaya.db'));
+    invalid.exec('CREATE TABLE unrelated_settings (key TEXT PRIMARY KEY, value TEXT)');
+    invalid.close();
+
+    const createdAt = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    const folder = backupManifestFor(Date.parse(createdAt)).replace(/^db\//, '').replace(/\/manifest\.json$/, '');
+    const manifestName = `db/${folder}/manifest.json`;
+
+    // A real catalogue image plus the manifest the uploader writes.
+    const source = path.join(os.tmpdir(), `live-unverified-source-${process.pid}.db`);
+    const catalogue = new Database(source);
+    catalogue.exec(
+      'CREATE TABLE products (id TEXT PRIMARY KEY, slug TEXT);' +
+      'CREATE TABLE categories (id TEXT);' +
+      'CREATE TABLE brands (id TEXT);',
+    );
+    catalogue.prepare('INSERT INTO products VALUES (?,?)').run('1', 'only-real-product');
+    catalogue.close();
+    const gzipBytes = require('zlib').gzipSync(fs.readFileSync(source));
+    const partName = `db/${folder}/catalogue.db.gz.part-01`;
+    const fixtureManifest = path.join(os.tmpdir(), `live-unverified-manifest-${process.pid}.json`);
+    const fixturePart = path.join(os.tmpdir(), `live-unverified-part-${process.pid}.gz`);
+    fs.writeFileSync(fixtureManifest, JSON.stringify({
+      format: 1,
+      created_at: createdAt,
+      products: 1,
+      counts: { products: 1, categories: 0, brands: 0 },
+      database_bytes: fs.statSync(source).size,
+      gzip_bytes: gzipBytes.length,
+      parts: [{
+        name: partName,
+        bytes: gzipBytes.length,
+        sha256: require('crypto').createHash('sha256').update(gzipBytes).digest('hex'),
+      }],
+    }));
+    fs.writeFileSync(fixturePart, gzipBytes);
+
+    const preloader = path.join(os.tmpdir(), `mock-live-unverified-${process.pid}.cjs`);
+    const liveManifest = manifestName;
+    const liveCreatedAt = createdAt;
+    fs.writeFileSync(preloader, `
+      const fs = require('fs');
+      global.fetch = async (input, init = {}) => {
+        const url = String(input);
+        if (url.includes('/api/version')) {
+          return new Response(JSON.stringify({
+            sha: 'd1b13596cd898be1f8d958c7504fb4018be4509d',
+            builtAt: ${JSON.stringify(createdAt)},
+            products: 1,
+            database: { external: true, recovery: 'ok' },
+            backup: {
+              configured: true,
+              lastRun: { at: ${JSON.stringify(liveCreatedAt)}, ok: true, manifest: ${JSON.stringify(liveManifest)} },
+              // The running build's own (buggy) verdict: it cannot vouch.
+              verification: {
+                verified: false,
+                at: ${JSON.stringify(liveCreatedAt)},
+                backup: ${JSON.stringify(liveManifest)},
+                createdAt: ${JSON.stringify(liveCreatedAt)},
+              },
+            },
+          }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        }
+        const folder = ${JSON.stringify(folder)};
+        if (url.includes('/storage/v1/object/list/')) {
+          return new Response(JSON.stringify([{ name: folder }]), { status: 200 });
+        }
+        if (init.method === 'HEAD') return new Response(null, { status: 200 });
+        if (url.endsWith('/manifest.json')) {
+          return new Response(fs.readFileSync(process.env.ALAYA_TEST_SUPABASE_MANIFEST), {
+            status: 200, headers: { 'Content-Type': 'application/json' }
+          });
+        }
+        if (url.includes('catalogue.db.gz.part-01')) {
+          return new Response(fs.readFileSync(process.env.ALAYA_TEST_SUPABASE_PART), {
+            status: 200, headers: { 'Content-Type': 'application/gzip' }
+          });
+        }
+        return new Response('not found', { status: 404 });
+      };
+    `);
+    const nodeOptions = [process.env.NODE_OPTIONS, `--require=${preloader}`].filter(Boolean).join(' ');
+    const out = run(nodejs, home, {
+      SUPABASE_URL: 'https://test-project.supabase.co',
+      SUPABASE_SERVICE_KEY: 'sb_secret_test-only',
+      BACKUP_BUCKET: 'alaya-backups',
+      ALAYA_TEST_SUPABASE_MANIFEST: fixtureManifest,
+      ALAYA_TEST_SUPABASE_PART: fixturePart,
+      NODE_OPTIONS: nodeOptions,
+    });
+
+    const line = JSON.parse(out.stdout.split('[predeploy-backup] ')[1]);
+    expect(out.status).toBe(0);
+    expect(line.ok).toBe(true);
+    expect(line.mode).toBe('external-database-served-by-live-deployment');
+    expect(line.liveApp.backupVerification).toMatchObject({
+      verified: false,
+      recordedVerified: false,
+      storageProven: true,
+      acceptedOnStorageEvidence: true,
+    });
+    expect(line.liveApp.reason).toBe('external-database-healthy-and-offsite-backup-verified-by-independent-restore');
+
+    // It still copied and substituted nothing.
+    expect(fs.readdirSync(path.join(persistent, 'predeploy'))).toEqual([]);
+
+    for (const file of [source, fixtureManifest, fixturePart, preloader]) fs.rmSync(file, { force: true });
+  });
+
+  it('still refuses when the live catalogue is not external, even with a perfect archive', () => {
+    const { root, nodejs, home } = site(false);
+    site(true); // give the site an account-home file so the failing branch is reachable
+    const out = runWithLiveApp(root, nodejs, home, liveBody({
+      database: { external: false, recovery: 'ok' },
+      backup: { ...backupEvidence(), verification: { ...backupEvidence().verification, verified: false } },
+    }));
+    expect(out.status).toBe(1);
+    const line = JSON.parse(out.stdout.split('[predeploy-backup] ')[1]);
+    expect(line.liveApp.accepted).toBe(false);
+    expect(line.liveApp.reason).toBe('live-database-is-not-external');
+    expect(line.liveApp.backupVerification.acceptedOnStorageEvidence).toBe(false);
+  });
+
   it('finds the account-home persistent database even when no database exists inside hbuilds', () => {
     const { nodejs, home } = site(false);
     const persistent = path.join(home, 'alaya-data');
