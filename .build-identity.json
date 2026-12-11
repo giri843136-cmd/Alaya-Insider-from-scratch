@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "74ff72f9c7c891ac61a132f14560849641c7ce1a",
+  "commit": "f6e862e64fbcddb02b011215b89d7b8c9c407a14",
   "branch": "arena/cc60ef82-alaya-insider-from-scratch",
-  "committedAt": "2026-12-11T16:50:52+00:00",
+  "committedAt": "2026-12-11T17:18:15+00:00",
   "dirty": false,
-  "generatedAt": "2026-12-11T16:50:52.568Z",
+  "generatedAt": "2026-12-11T17:18:16.195Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
-  "fileCount": 2192,
-  "digest": "3da6fe05974b0c92289177db0da0860843f315d1d5ca4a2984fbf5a19f36d34b",
+  "fileCount": 2197,
+  "digest": "b8c9833a6f32a00ba7cf28e7c257d9aa45d40272f3f71e6f9af110abb668798c",
   "files": [
     {
       "p": ".env.example",
@@ -7227,8 +7227,8 @@
     },
     {
       "p": "src/app/admin/products/page.tsx",
-      "s": 31794,
-      "h": "89946829862eebb1b131460a58c99ac462a0be9438cae375980aa13252e3d9db"
+      "s": 31943,
+      "h": "ece90e1018fb9fd4320753068776d1491b7dfee2a57967df77de743d627fe3a5"
     },
     {
       "p": "src/app/admin/revenue/page.tsx",
@@ -7377,8 +7377,8 @@
     },
     {
       "p": "src/app/api/admin/discovery/route.ts",
-      "s": 9845,
-      "h": "76e8b0c37cc8fbc3b3d03bb042c7f79063b1836a89af17a13e9bd0d439f2cd7e"
+      "s": 10780,
+      "h": "cd078779b9cf9d7c3227fd385be55ee466cd82084553178b2f0d639b23471d92"
     },
     {
       "p": "src/app/api/admin/hero-slides/[id]/route.ts",
@@ -7484,6 +7484,11 @@
       "p": "src/app/api/admin/products/link-health/route.ts",
       "s": 3189,
       "h": "2ef6625d7ea5bd7c92455f9c995c08bf4b5c45f1ae0e08b176cd26ffc79a480e"
+    },
+    {
+      "p": "src/app/api/admin/products/placement-audit/route.ts",
+      "s": 7958,
+      "h": "7f5f46a4669578126610debc720296c386b41f5b02588b1c627fd11c59a8e3db"
     },
     {
       "p": "src/app/api/admin/products/purge/preview/route.ts",
@@ -7832,8 +7837,8 @@
     },
     {
       "p": "src/app/api/version/route.ts",
-      "s": 17550,
-      "h": "8489a33a98f5c502c1726022b61d51d5eabf950edd482131c0ff4f3654abe9fa"
+      "s": 18079,
+      "h": "5e16f81fdc8119b6a9a0edff2708d0a636d7cbafbded46f0b4e418f3ebe7fa0a"
     },
     {
       "p": "src/app/error.tsx",
@@ -7954,6 +7959,11 @@
       "p": "src/components/admin/LinkHealthPanel.tsx",
       "s": 6331,
       "h": "0feecbb5eed082ff1a77911c0eaab07b5f2f8cea355f58c3d421f56b270dc893"
+    },
+    {
+      "p": "src/components/admin/PlacementAuditPanel.tsx",
+      "s": 10135,
+      "h": "e7e97b65de684338db78413d84c0d9e8552be81d5f77bd4c3c9ee9f2078ee8a5"
     },
     {
       "p": "src/components/admin/ProductEditor.tsx",
@@ -8727,8 +8737,8 @@
     },
     {
       "p": "src/lib/__tests__/discovery-image.test.ts",
-      "s": 8001,
-      "h": "8099905757af14485c29f6fb86dac2eaf784d412257ad2b367fbd091e0055caf"
+      "s": 10571,
+      "h": "6b44b0bde1b00dc28b6778722a4f535e31ba63281c2b6169241753e8a5f7b3bd"
     },
     {
       "p": "src/lib/__tests__/discovery-lexical.guard.test.ts",
@@ -9139,6 +9149,16 @@
       "p": "src/lib/__tests__/persistent-media-routes.guard.test.ts",
       "s": 1451,
       "h": "b6f80d41a71a5d1c53d9fe11968b80a0c16d52489cf7ab87987c9d192f5f517d"
+    },
+    {
+      "p": "src/lib/__tests__/placement-audit-route.test.ts",
+      "s": 6644,
+      "h": "1e2d0a18b8baf79ed66133855a7cef8a21f091109010bfb9d38fcb8c1d73288c"
+    },
+    {
+      "p": "src/lib/__tests__/placement-guard.test.ts",
+      "s": 8122,
+      "h": "7ad906414ec39791254009c2efbeeef1d78326eb4225297787dc136566d88cbe"
     },
     {
       "p": "src/lib/__tests__/predeploy-backup.guard.test.ts",
@@ -10207,8 +10227,8 @@
     },
     {
       "p": "src/lib/discovery/vector-index.ts",
-      "s": 18721,
-      "h": "04b6887f26e6b615c4d3fb60a645855164830dbbd0229774dacad0b182ab4aa0"
+      "s": 20173,
+      "h": "98674a8f718884c2917d494fa32c78bfae2c9e28d6344d77fdea4c9363f5aacc"
     },
     {
       "p": "src/lib/drop-list.ts",
@@ -10549,6 +10569,11 @@
       "p": "src/lib/pg/sync-bridge.ts",
       "s": 8721,
       "h": "afa3d43e3c6b847f47e96219f4c8b634633b3600b58a9e936fe13f1450570c23"
+    },
+    {
+      "p": "src/lib/placement-guard.ts",
+      "s": 9909,
+      "h": "a2ae0b89291d5e259ae33a66fffc8835577288e75d338300b78480596ff889b5"
     },
     {
       "p": "src/lib/populate-category-content.ts",

@@ -148,6 +148,7 @@ export async function GET(request: Request) {
   let images: {
     ok: boolean;
     productsWithImages?: number;
+    productsWithoutImages?: number;
     checked: number;
     missingCount: number;
     sampled?: boolean;
@@ -166,6 +167,11 @@ export async function GET(request: Request) {
     // whole catalogue to answer "how many products are there".
     products = Number(
       (db.prepare('SELECT COUNT(*) AS n FROM products WHERE deleted_at IS NULL').get() as any)?.n ?? 0,
+    );
+    const publishedForImages = Number(
+      (db
+        .prepare("SELECT COUNT(*) AS n FROM products WHERE status = 'published' AND deleted_at IS NULL")
+        .get() as any)?.n ?? 0,
     );
     const withImages = Number(
       (db
@@ -205,6 +211,10 @@ export async function GET(request: Request) {
       // (primary_image is `TEXT DEFAULT ''`, never NULL), so this number was the
       // one nobody could see.
       productsWithImages: withImages,
+      // The number that actually drives the owner's question ("why do my
+      // products have no pictures?"): how much of the LIVE catalogue is
+      // illustrated. 20 of 57,636 is the answer today, and it was invisible.
+      productsWithoutImages: Math.max(0, publishedForImages - withImages),
       checked: report.checked,
       missingCount: report.missing.length,
       // Do the PRODUCTS hold their images, not just the disk? See

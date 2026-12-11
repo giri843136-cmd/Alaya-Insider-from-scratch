@@ -7,6 +7,7 @@ import { encryptSecret } from '@/lib/creators-api';
 import { providerConfig, imageProviderConfig, geminiApiKey, cacheCount, embedText, embedImage } from '@/lib/discovery/provider';
 import { backfillIndex, backfillImageIndex, getIndex, getImageIndex, invalidateIndex, invalidateImageIndex } from '@/lib/discovery/vector-index';
 import { ftsAvailable } from '@/lib/discovery/lexical';
+import { HAS_IMAGE_DATA_SQL } from '@/lib/image-integrity';
 
 /**
  * ADMIN — discovery configuration and index management.
@@ -37,12 +38,19 @@ export async function GET() {
   const imageIndex = getImageIndex(imageCfg.name, imageCfg.model);
 
   let published = 0;
+  /** Published products that really carry a photograph (same predicate as the health panel). */
+  let illustrated = 0;
   let cacheRows = 0;
   let recent: any[] = [];
   try {
     const db = getDb();
     published =
       (db.prepare("SELECT COUNT(*) c FROM products WHERE status='published' AND deleted_at IS NULL").get() as { c: number })?.c || 0;
+    illustrated = Number(
+      (db
+        .prepare(`SELECT COUNT(*) AS n FROM products WHERE status = 'published' AND deleted_at IS NULL AND ${HAS_IMAGE_DATA_SQL}`)
+        .get() as { n: number })?.n ?? 0,
+    );
     cacheRows = cacheCount();
     recent = db
       .prepare('SELECT mode, provider, status, results, latency_ms, created_at FROM discovery_events ORDER BY id DESC LIMIT 20')
@@ -89,7 +97,15 @@ export async function GET() {
       indexed: index.products.length,
       missing: Math.max(0, published - index.products.length),
       imagesIndexed: imageIndex.products.length,
-      imagesMissing: Math.max(0, published - imageIndex.products.length),
+      // MEASURED AGAINST ILLUSTRATED PRODUCTS, NOT THE WHOLE CATALOGUE.
+      // A product with no photograph can never have an image vector, so counting
+      // it as "missing" made this number permanently red — and a number that can
+      // never reach zero stops being information. `illustrated` and
+      // `productsWithoutImages` are published alongside so the gap in the
+      // CATALOGUE is visible separately from the gap in the INDEX.
+      illustrated,
+      imagesMissing: Math.max(0, illustrated - imageIndex.products.length),
+      productsWithoutImages: Math.max(0, published - illustrated),
       // Which provider/model the image vectors are ACTUALLY stored under. When a
       // key is configured but Gemini image embedding is failing, the backfill
       // writes local colour-grid rows, so this differs from `engine.model` and

@@ -173,3 +173,51 @@ describe('catalogue image reading is confined to the public root', () => {
     expect(fs.existsSync(`${root}/images/products/bo-beosound-a1.jpg`)).toBe(true);
   });
 });
+
+/**
+ * GUARD — the image backfill must spend its budget on rows that have a picture.
+ *
+ * `products.primary_image` is `TEXT DEFAULT ''`, so most rows have no image. The
+ * backfill used to select the whole published catalogue and then discover, row
+ * by row, that there was nothing to embed. With 20 illustrated products out of
+ * 57,636, a "backfill 40" pass embedded nothing and the missing-count never
+ * moved — the index looked permanently broken.
+ *
+ * The scan is now restricted to rows that really carry an image, using the same
+ * predicate the health panel counts with, so the remaining-work number and the
+ * work actually attempted describe the same set.
+ */
+describe('image backfill targets only illustrated products', () => {
+  it('selects the same set the health panel counts', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const Database = require('better-sqlite3');
+    const { HAS_IMAGE_DATA_SQL } = require('../image-integrity');
+    const db = new Database(':memory:');
+    db.exec(
+      "CREATE TABLE products (id TEXT, slug TEXT, primary_image TEXT DEFAULT '', gallery_images TEXT DEFAULT '[]', status TEXT, deleted_at TEXT)",
+    );
+    const ins = db.prepare('INSERT INTO products (id, slug, primary_image, gallery_images, status) VALUES (?,?,?,?,?)');
+    for (let i = 0; i < 500; i += 1) ins.run(`p${i}`, `slug-${i}`, '', '[]', 'published');
+    ins.run('real-1', 'real-1', '/images/products/a.jpg', '[]', 'published');
+    ins.run('real-2', 'real-2', '', '["/images/products/b.jpg"]', 'published');
+    ins.run('archived', 'archived', '/images/products/c.jpg', '[]', 'archived');
+
+    const rows = db
+      .prepare(
+        `SELECT id FROM products WHERE status = 'published' AND deleted_at IS NULL AND ${HAS_IMAGE_DATA_SQL} ORDER BY id`,
+      )
+      .all() as { id: string }[];
+    expect(rows.map((r) => r.id)).toEqual(['real-1', 'real-2']);
+    db.close();
+  });
+
+  it('a pass over a mostly-empty catalogue still finds the illustrated rows', async () => {
+    // The scan limit must also be large enough for the real catalogue: at
+    // 57,636 products a 20,000-row cap meant later rows were never reachable.
+    const source = fs.readFileSync(path.join(process.cwd(), 'src/lib/discovery/vector-index.ts'), 'utf8');
+    const match = /function backfillScanLimit\(\): number \{\s*return Math\.max\(MAX_CANDIDATES, ([\d_]+)\);/.exec(source);
+    expect(match).not.toBeNull();
+    const limit = Number(String(match![1]).replace(/_/g, ''));
+    expect(limit).toBeGreaterThan(57636);
+  });
+});
