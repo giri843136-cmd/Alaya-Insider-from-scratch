@@ -381,6 +381,64 @@ describe('off-site backup', () => {
     expect(createBackup).not.toHaveBeenCalled();
   });
 
+  it('replaces an archive whose own manifest contradicts its restored bytes, once', async () => {
+    // A corrupt record can never pass by re-verifying, so refusing to replace it
+    // would block every future deployment forever. Replace it once.
+    const verifyLatestBackup = jest.fn().mockResolvedValue({
+      ok: false,
+      compared: { counts: 'mismatch', products: 'ok' },
+      reason: 'verification checks failed',
+    });
+    const createBackup = jest.fn().mockResolvedValue({ ok: true });
+    const { ensureBackupVerifiedBeforeSchedule } = await import('@/lib/offsite-backup');
+
+    const attempted = await ensureBackupVerifiedBeforeSchedule({
+      verificationStatus: () => ({ verified: false }),
+      latestBackupManifest: 'db/2026-12-11T103114-edeac61d/manifest.json',
+      currentProducts: 57636,
+      lastRunProducts: 57636,
+      verifyLatestBackup,
+      createBackup,
+    });
+    expect(attempted).toBe(true);
+    expect(createBackup).toHaveBeenCalledTimes(1);
+
+    // One replacement per process: a host that somehow keeps writing bad
+    // records must not upload on every boot.
+    const again = await ensureBackupVerifiedBeforeSchedule({
+      verificationStatus: () => ({ verified: false }),
+      latestBackupManifest: 'db/2026-12-11T103114-edeac61d/manifest.json',
+      currentProducts: 57636,
+      lastRunProducts: 57636,
+      verifyLatestBackup,
+      createBackup,
+    });
+    expect(again).toBe(false);
+    expect(createBackup).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not replace an archive that merely has no active products', async () => {
+    // 'mismatch' means the record is corrupt; a restore that finds no products
+    // is re-checked, never silently overwritten on every boot.
+    const verifyLatestBackup = jest.fn().mockResolvedValue({
+      ok: false,
+      compared: { counts: 'ok', products: 'ok' },
+      reason: 'the restored catalogue has no active products',
+    });
+    const createBackup = jest.fn().mockResolvedValue({ ok: true });
+    const { ensureBackupVerifiedBeforeSchedule } = await import('@/lib/offsite-backup');
+    const attempted = await ensureBackupVerifiedBeforeSchedule({
+      verificationStatus: () => ({ verified: false }),
+      latestBackupManifest: 'db/2026-12-11T103114-edeac61d/manifest.json',
+      currentProducts: 57636,
+      lastRunProducts: 57636,
+      verifyLatestBackup,
+      createBackup,
+    });
+    expect(attempted).toBe(false);
+    expect(createBackup).not.toHaveBeenCalled();
+  });
+
   it('creates a fresh backup when the active catalogue count differs from the last upload', async () => {
     const verifyLatestBackup = jest.fn().mockResolvedValue({ ok: false, reason: 'snapshot product count differs' });
     const createBackup = jest.fn().mockResolvedValue({ ok: true });
