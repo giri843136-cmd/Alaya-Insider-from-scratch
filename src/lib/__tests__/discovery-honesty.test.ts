@@ -13,7 +13,7 @@ import path from 'node:path';
 import {
   localTextVector, localImageVector, l2normalise, tokensOf, subjectId,
 } from '../discovery/provider';
-import { cosine, rank, MAX_CANDIDATES } from '../discovery/vector-index';
+import { cosine, rank, MAX_CANDIDATES, DEFAULT_MIN_SIMILARITY } from '../discovery/vector-index';
 import { toPublicMatch } from '../discovery/search';
 
 const read = (p: string) => fs.readFileSync(path.join(process.cwd(), p), 'utf8');
@@ -156,11 +156,45 @@ describe('discovery: ranking envelope', () => {
     expect(rank([1, 0], idx, { minSimilarity: 0.5 })).toHaveLength(1);
   });
 
-  it('has a documented cost ceiling and the response can disclose truncation', () => {
-    expect(MAX_CANDIDATES).toBeGreaterThan(0);
-    expect(MAX_CANDIDATES).toBeLessThanOrEqual(20000);
+  it('the cost ceiling covers the whole catalogue, and truncation is still disclosed', () => {
+    /**
+     * The ceiling is a memory bound, not a coverage policy. At 20,000 it was
+     * below the live catalogue (56,954 published on 2026-12-09), so the index
+     * was silently a slice of the catalogue chosen by `ORDER BY id` — the bug
+     * that made "similar products" return curtains for a ceramic vase. A
+     * ceiling that cannot hold the catalogue it indexes is a defect, so this
+     * asserts coverage first and boundedness second.
+     */
+    expect(MAX_CANDIDATES).toBeGreaterThanOrEqual(56954);
+    expect(MAX_CANDIDATES).toBeLessThanOrEqual(250000);
     const src = read('src/lib/discovery/vector-index.ts');
     expect(src).toContain('truncated');
+  });
+
+  it('the vector index reports its shortfall instead of hiding it', () => {
+    /**
+     * 2026-12-09 audit: getIndex() used `continue` for any row without a cached
+     * vector and reported nothing, so the live site "indexed" 262 of 56,954
+     * while presenting that 262 as the whole catalogue. The shortfall is now a
+     * number in the response (`skipped`), and the visitor is served by the
+     * lexical ranker instead — see discovery-lexical.guard.test.ts.
+     */
+    const src = read('src/lib/discovery/vector-index.ts');
+    expect(src).toMatch(/skipped \+= 1/);
+    expect(src).toContain('skipped,');
+    const search = read('src/lib/discovery/search.ts');
+    expect(search).toContain('prefersLexical');
+    expect(search).toContain('lexicalSearch(');
+  });
+
+  it('the similarity floor is high enough that unrelated products fail it', () => {
+    /**
+     * 0.12 was measured to admit curtains for a ceramic vase. The local
+     * `local-hash-256` space gives unrelated-but-english product copy cosine
+     * scores around 0.2, so a floor under that is not a filter at all.
+     */
+    expect(DEFAULT_MIN_SIMILARITY).toBeGreaterThanOrEqual(0.3);
+    expect(DEFAULT_MIN_SIMILARITY).toBeLessThan(0.6);
   });
 });
 

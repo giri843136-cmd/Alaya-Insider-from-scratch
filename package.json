@@ -2,6 +2,9 @@
   "name": "alaya-insider",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": ">=22.12.0 <23"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "node scripts/bake-committed-identity.mjs && node scripts/predeploy-backup.mjs && next build --webpack && node scripts/write-build-marker.mjs",

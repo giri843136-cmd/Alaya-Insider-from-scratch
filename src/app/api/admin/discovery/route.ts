@@ -6,6 +6,7 @@ import { invalidateContent } from '@/lib/revalidate';
 import { encryptSecret } from '@/lib/creators-api';
 import { providerConfig, imageProviderConfig, geminiApiKey, cacheCount, embedText, embedImage } from '@/lib/discovery/provider';
 import { backfillIndex, backfillImageIndex, getIndex, getImageIndex, invalidateIndex, invalidateImageIndex } from '@/lib/discovery/vector-index';
+import { ftsAvailable } from '@/lib/discovery/lexical';
 
 /**
  * ADMIN — discovery configuration and index management.
@@ -59,10 +60,29 @@ export async function GET() {
       remote: cfg.name === 'gemini',
       note: cfg.name === 'gemini'
         ? `Real embeddings via Gemini ${cfg.model}.`
-        : 'No AI key: matching runs on a local word/colour descriptor, which is not semantic AI.',
+        : 'No AI key: matching runs on BM25 over the whole catalogue, which is keyword retrieval and is not semantic AI.',
+      // What a visitor is ACTUALLY served right now. Without a Gemini key this
+      // is the lexical ranker, so the honest coverage number is the FTS row
+      // count, not the embedding cache — which is a partial sample (see
+      // coverage.indexed / coverage.truncated below).
+      serving: cfg.name === 'gemini' ? 'embeddings' : 'bm25',
+      lexicalAvailable: ftsAvailable(),
     },
     coverage: {
       published,
+      // Rows in the FTS5 index the lexical ranker actually searches. This is the
+      // number that answers "does similarity search cover my catalogue?" when no
+      // embedding key is configured.
+      lexicalIndexed: (() => {
+        try {
+          return (getDb().prepare('SELECT COUNT(*) c FROM product_search').get() as { c: number })?.c || 0;
+        } catch {
+          return 0;
+        }
+      })(),
+      // Vectors that happen to be cached. NOT what bm25 serves; kept because a
+      // configured Gemini key uses exactly this, and a silent zero here is the
+      // failure mode the image index has already hit once.
       // Text and image indexes are reported separately because a photo can only
       // be matched against product images. A single "indexed" number would hide
       // the case that makes image search silently return nothing.
