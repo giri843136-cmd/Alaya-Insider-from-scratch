@@ -131,6 +131,23 @@ export type ImageIntakeReport = {
   byId: Record<string, string>;
 };
 
+/**
+ * Is this a Google Drive link at all? Decides whether a share URL must be
+ * rewritten to a direct download before it is fetched. Same host list as the
+ * image intake, so a link accepted there is recognised here and vice versa.
+ */
+export function isGoogleDriveLink(raw: string): boolean {
+  const value = String(raw ?? '').trim().replace(/&amp;/g, '&');
+  if (!value) return false;
+  try {
+    const url = new URL(value.startsWith('//') ? `https:${value}` : value);
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return false;
+    return ALLOWED_HOSTS.has(url.hostname.toLowerCase());
+  } catch {
+    return false;
+  }
+}
+
 /** Google Drive file id out of any of the link shapes Drive hands out. */
 export function driveImageId(raw: string): string | null {
   const value = String(raw ?? '').trim().replace(/&amp;/g, '&');

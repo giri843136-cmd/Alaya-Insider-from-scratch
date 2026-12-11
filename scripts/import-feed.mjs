@@ -40,8 +40,10 @@ import path from 'node:path';
 
 // The app's own modules: no re-implementation of any import rule.
 import { parseImportCsv } from '../src/lib/product-import.ts';
-import { buildIdentityMaps, applyRowLoop, estimateImportMiB } from '../src/lib/import-apply.ts';
-import { intakeImages, driveImageId } from '../src/lib/image-intake.ts';
+import { estimateImportMiB } from '../src/lib/import-apply.ts';
+// The import loop itself — shared with the panel's "import from a link" box, so
+// the two doors cannot drift apart.
+import { importCsvInBatches } from '../src/lib/feed-import.ts';
 // The app's own boot path: schema, roles, the admin account, settings. Using it
 // (rather than initialise-schema-only) means this script sees exactly the
 // database the site does, including the user every audit entry is attributed to.
@@ -283,67 +285,45 @@ async function main() {
   }
 
   // ---- the real run -------------------------------------------------------
+  // The loop itself lives in src/lib/feed-import.ts so this script and the
+  // panel's "import from a link" box run the SAME code. Resume is handled here
+  // because it is a property of running the same FILE again, not of a row.
   const resumeFrom = resume ? readJournal(file, fingerprint) : 0;
   if (resumeFrom) {
     console.log(`Resuming: the first ${resumeFrom} rows of this file are already imported.`);
   }
 
   const started = Date.now();
-  let processed = 0, created = 0, updated = 0, refused = 0, imagesStored = 0, imagesFailed = 0;
-  let batchesSkipped = 0, rowsAlreadyPresent = 0;
-  const refusals = [];
-  for (let offset = 0; offset < total; offset += batchSize) {
-    // Resume: rows this FILE has already completed are not touched again.
-    if (offset < resumeFrom) {
-      const lines = allLines.slice(offset, Math.min(offset + batchSize, total));
-      batchesSkipped++;
-      rowsAlreadyPresent += lines.length;
-      processed += lines.length;
-      continue;
-    }
+  const startAt = Math.min(resumeFrom, total);
+  let lastShown = -1;
 
-    const lines = allLines.slice(offset, Math.min(offset + batchSize, total));
-    let csv = header + '\n' + lines.join('\n') + '\n';
-
-    // 1. images, exactly as the route does it
-    let resolveImageUrl;
-    if (!noImages) {
-      const intake = await intakeImages(csv, skipImages ? { maxImages: 0 } : {});
-      csv = intake.csv;
-      imagesStored += intake.stored;
-      imagesFailed += intake.failed;
-      resolveImageUrl = (u) => {
-        const id = driveImageId(u);
-        if (id && intake.byId[id]) return intake.byId[id];
-        for (const token of u.match(/[A-Za-z0-9_-]{20,}/g) || []) if (intake.byId[token]) return intake.byId[token];
-        return null;
-      };
-    }
-
-    // 2. parse, then write, in one transaction per batch
-    const parsed = parseImportCsv(csv, { resolveImageUrl });
-    const identity = buildIdentityMaps(db);
-    const results = [];
-    db.transaction(() => {
-      applyRowLoop(db, parsed.rows, actor.id, identity, results);
-    })();
-
-    for (const r of results) {
-      if (r.error) {
-        refused++;
-        if (refusals.length < 25) refusals.push({ name: r.name, error: r.error });
-      } else if (r.updated) updated++;
-      else created++;
-    }
-    processed += lines.length;
-    if (resume) writeJournal(file, fingerprint, offset + lines.length, total);
-
-    const pct = ((processed / total) * 100).toFixed(1);
-    process.stdout.write(
-      `\r  ${processed}/${total} rows (${pct}%)  created ${created}  updated ${updated}  refused ${refused}  images ${imagesStored}`,
-    );
-  }
+  const result = await importCsvInBatches(db, header + '\n' + allLines.slice(startAt, total).join('\n') + '\n', {
+    userId: actor.id,
+    batchSize,
+    noImages,
+    skipImages,
+    onProgress: (p) => {
+      const done = startAt + p.processed;
+      const pct = ((done / total) * 100).toFixed(1);
+      // Keep the terminal quiet: one line per whole percent, not per batch.
+      if (Math.floor(Number(pct)) === lastShown) return;
+      lastShown = Math.floor(Number(pct));
+      if (resume) writeJournal(file, fingerprint, done, total);
+      process.stdout.write(
+        `\r  ${done}/${total} rows (${pct}%)  created ${p.created}  updated ${p.updated}  refused ${p.refused}  images ${p.imagesStored}`,
+      );
+    },
+  });
   process.stdout.write('\n');
+
+  const { created, updated, refused, imagesStored, imagesFailed, refusals } = result;
+  const processed = startAt + result.processed;
+  const batchesSkipped = resumeFrom > 0 ? Math.ceil(startAt / batchSize) : 0;
+  const rowsAlreadyPresent = startAt;
+
+  if (result.incomplete && processed < total) {
+    console.log(`\nStopped early after ${processed} of ${total} rows. The rest is untouched — re-run the same command to continue.`);
+  }
 
   const secs = ((Date.now() - started) / 1000).toFixed(0);
   console.log(`\nDone in ${secs}s.`);
@@ -358,6 +338,20 @@ async function main() {
     console.log('\nFirst refusals (the rest are counted above):');
     for (const r of refusals) console.log(`  - ${String(r.name).slice(0, 60)}: ${String(r.error).slice(0, 120)}`);
   }
+
+  // What the SITE will show, asked of the site's own publish gate.
+  const pub = result.publish;
+  if (pub.requested) {
+    console.log(`\nPublication: ${pub.ready} of ${pub.requested} rows the file marks "published" pass the publish gate.`);
+    if (pub.blocked) {
+      console.log(`  ${pub.blocked} would be refused:`);
+      for (const r of pub.reasons.slice(0, 6)) console.log(`    ${r.count}x ${r.reason}`);
+    }
+  } else {
+    console.log('\nPublication: every row in this file is a DRAFT — imported, but not visible on the site.');
+    console.log('  Change the status column to "published" and re-run to put them live.');
+  }
+
   const after = db.prepare('SELECT COUNT(*) AS n FROM products').get().n;
   console.log(`\nCatalogue now: ${after} products (${after - catalogueBefore} added).`);
   console.log('Nothing is published by this script: rows keep the status the file gave them.');

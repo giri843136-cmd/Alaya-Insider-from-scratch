@@ -5,6 +5,7 @@ import { useToast } from '@/components/admin/ToastProvider';
 import { buildFailuresCsv } from '@/lib/failures-csv';
 import TrackierCampaignCheck from '@/components/admin/TrackierCampaignCheck';
 import { describeImportFailure, importReadinessBanner, type ImportFailure } from '@/lib/import-diagnostics';
+import { ImportFromLink } from '@/components/admin/ImportFromLink';
 
 interface RowResult {
   line: number;
@@ -357,6 +358,11 @@ export default function AdminImport() {
   return (
     <div className="max-w-4xl space-y-6">
       <h1 className="text-xl font-semibold text-gray-800">Bulk import products (CSV)</h1>
+
+      {/* The owner's real file is 188 MB; the upload box takes 2 MB. Link import
+          is the path that actually carries it, so it comes first. */}
+      <ImportFromLink />
+
       <TrackierCampaignCheck />
 
       {readiness && (
