@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "650e7814de87d91672ad7f1e668400ac5f2837b5",
+  "commit": "1bd480eaac99710d1ad1a205c848d2445cf75469",
   "branch": "arena/cc60ef82-alaya-insider-from-scratch",
-  "committedAt": "2026-12-11T10:57:50+00:00",
+  "committedAt": "2026-12-11T11:32:24+00:00",
   "dirty": false,
-  "generatedAt": "2026-12-11T10:57:50.751Z",
+  "generatedAt": "2026-12-11T11:32:26.213Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
-  "fileCount": 2180,
-  "digest": "7e7074a74d613afce224e527fd4c9637f67880dae604f0aa4309434c6db75abd",
+  "fileCount": 2185,
+  "digest": "5ab89bca547a61ea661fc0a5e1ffb5997f21c088078517a39bebf2b4627a2ef2",
   "files": [
     {
       "p": ".env.example",
@@ -81,9 +81,19 @@
       "h": "52b93b44ffccc5f483c07a50a629cf86d0d06c0d0a55435f840c21d97b48bb12"
     },
     {
+      "p": ".node-version",
+      "s": 8,
+      "h": "9c579c4eab1d526e689fe7cda201a0ab2f39070304043bb55c459a3d90954250"
+    },
+    {
       "p": ".npmrc",
       "s": 352,
       "h": "db8aff3d1d8243e1e3ca593ba4db88ba97f5cd63f2504fa9a919cfb33297b967"
+    },
+    {
+      "p": ".nvmrc",
+      "s": 8,
+      "h": "9c579c4eab1d526e689fe7cda201a0ab2f39070304043bb55c459a3d90954250"
     },
     {
       "p": ".scratch/seedadmin.js",
@@ -1147,8 +1157,8 @@
     },
     {
       "p": "package.json",
-      "s": 2682,
-      "h": "b8b54e57c1d4035e1afa3a8b07bc1f5e48d8ac81819992ed4db04eb223e966a6"
+      "s": 2730,
+      "h": "7b715a27abd7d54736fd47d3618bee7fd7368318cfe7614c04ac683d4a7f1f59"
     },
     {
       "p": "postcss.config.mjs",
@@ -7347,8 +7357,8 @@
     },
     {
       "p": "src/app/api/admin/discovery/route.ts",
-      "s": 8741,
-      "h": "fab4c68802ca70ad1d4e4185b904f656f88fe3c8fdb0e2008a94504dc035a5be"
+      "s": 9845,
+      "h": "76e8b0c37cc8fbc3b3d03bb042c7f79063b1836a89af17a13e9bd0d439f2cd7e"
     },
     {
       "p": "src/app/api/admin/hero-slides/[id]/route.ts",
@@ -7762,8 +7772,8 @@
     },
     {
       "p": "src/app/api/search/route.ts",
-      "s": 11704,
-      "h": "8ebd6ab0fa1028dcac7e80d27bc92e37e117df38e13a90271e7a49ebe19a913f"
+      "s": 12303,
+      "h": "52d4d0d14fb3d0d4252ea6d297b732156aeda3adca0d29b722df7260188b4bbd"
     },
     {
       "p": "src/app/api/search/suggest/route.ts",
@@ -8687,13 +8697,18 @@
     },
     {
       "p": "src/lib/__tests__/discovery-honesty.test.ts",
-      "s": 9566,
-      "h": "6e7ff91325aadf242823b8296cd1e36a229be241d586bf01cd13d1d683f1efb7"
+      "s": 11294,
+      "h": "1d3412ce3b315339eac363b860b4ab46a2f3986b5aa84ddad868eaf53e6c7d10"
     },
     {
       "p": "src/lib/__tests__/discovery-image.test.ts",
       "s": 8001,
       "h": "8099905757af14485c29f6fb86dac2eaf784d412257ad2b367fbd091e0055caf"
+    },
+    {
+      "p": "src/lib/__tests__/discovery-lexical.guard.test.ts",
+      "s": 8449,
+      "h": "9544b148fe1acdf5df48633c885ab8caa3f983a3ed7643d3725c8d90903d2768"
     },
     {
       "p": "src/lib/__tests__/existing-database-is-never-reseeded.guard.test.ts",
@@ -9279,6 +9294,11 @@
       "p": "src/lib/__tests__/search-index-cache.test.ts",
       "s": 8744,
       "h": "722637dcb056ef74388855e62ddaf645d2155204f90db95100b647bfd6673050"
+    },
+    {
+      "p": "src/lib/__tests__/search-limit.guard.test.ts",
+      "s": 3946,
+      "h": "a49d4c7785a1dec17eb98a4cd256fae5bfba6edb06064dbd3ab21acd8e4464fe"
     },
     {
       "p": "src/lib/__tests__/search-logging.test.ts",
@@ -10136,24 +10156,29 @@
       "h": "3b767ae860bcff048dd271aeaa5c7ce89823f8b6b78140e9e84ba1d095ddf526"
     },
     {
+      "p": "src/lib/discovery/lexical.ts",
+      "s": 10126,
+      "h": "729919154d1ce5f143eb0c79c9ca0182df6f5e79f836bf53b8d3f4c39e065b5e"
+    },
+    {
       "p": "src/lib/discovery/prompt-fence.ts",
       "s": 6313,
       "h": "206b3bb208326f16decafa0e3b8c637d8e026cc046b2324b93b610b04520f40b"
     },
     {
       "p": "src/lib/discovery/provider.ts",
-      "s": 20166,
-      "h": "47c7344b38ceb5f5fccd9fc9acba8e4e344b0c5651d21dfd0591d990d22ccf37"
+      "s": 20283,
+      "h": "bdbbb29d42a80c5000f242322653ad20bda6ef3333337a6791099a8030e3b0f5"
     },
     {
       "p": "src/lib/discovery/search.ts",
-      "s": 10468,
-      "h": "4fed4911c791388405642bf7fb548b8edf6b829a9eea86807f63ba7e82f4d0c5"
+      "s": 15656,
+      "h": "c2dd100e616c43c41e328f9028cf45653104cc416f5656b2cf4ada7b1462def4"
     },
     {
       "p": "src/lib/discovery/vector-index.ts",
-      "s": 14888,
-      "h": "a8b8f5964dd906d6e8460fab1db5ccfc2316c15d376d00f9bd290f5ba0fcf46f"
+      "s": 18721,
+      "h": "04b6887f26e6b615c4d3fb60a645855164830dbbd0229774dacad0b182ab4aa0"
     },
     {
       "p": "src/lib/drop-list.ts",
@@ -10617,8 +10642,8 @@
     },
     {
       "p": "src/lib/schema.ts",
-      "s": 59338,
-      "h": "687460b9c96afc092243db7b2b563e7705c45f08ab86d7d1087422f60d1653b5"
+      "s": 64449,
+      "h": "bd5defcf35812c65b025d54548649be3b63a80f3f51233701f3a588394ad3099"
     },
     {
       "p": "src/lib/search-aliases.ts",
