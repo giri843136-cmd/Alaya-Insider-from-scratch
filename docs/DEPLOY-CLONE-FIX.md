@@ -2,7 +2,7 @@
 
 **Status:** prepared and verified, waiting for one command from the owner.
 **Date:** 2026-12-11
-**Commit to run against:** `main` at `e3234311`
+**Runs against:** whatever `main` is when you run it — there is no pinned commit.
 
 ---
 
@@ -59,22 +59,23 @@ not counted on either side above.)
 
 ## 4. What the squash does, exactly
 
-One commit, no parent, carrying **the current tree unchanged**:
+One commit, no parent, carrying **whatever tree `main` has at run time**:
 
 ```
-old tree   b4efc544f8042a355386c3a332fa49d0e71e56bf
-squashed   b4efc544f8042a355386c3a332fa49d0e71e56bf   ← identical
-files      2190 → 2190
+git commit-tree "$(git rev-parse 'origin/main^{tree}')"
 ```
 
-Because the *tree* object is byte-identical, every file in the deployed site is
-byte-identical. This is not a code change; it is a history replacement.
+The script then verifies that the new commit's tree **is** the old tree, so the
+deployed files cannot differ. There is deliberately **no pinned SHA**: an earlier
+draft pinned one, and every merged PR made it stale and triggered a pointless
+re-pin round trip. `git commit-tree` is deterministic over a tree, so the commit
+is rebuilt on the spot and there is nothing to expire.
 
-**Verified before writing this document:**
-- `git ls-tree -r` over both trees: identical, every path and blob SHA.
-- A clone of a squashed commit built the same way: **79 MB**, all files present.
-- That clone runs `npm ci` (693 packages, 13 s), passes the 21 targeted tests
-  including `committed-identity`, and completes `next build` in **59 s**.
+**Verified (on a squashed commit built exactly this way):**
+- `git ls-tree -r` over both trees: identical, every path and blob SHA;
+- file counts agree (2,190 at the time of writing);
+- a clone of it: **79 MB**, all files present, `npm ci` (693 packages, 13 s),
+  the targeted tests including `committed-identity` pass, `next build` in **59 s**.
 
 ## 5. What it costs, and the undo
 
@@ -84,15 +85,15 @@ Old commit SHAs on `main` stop resolving on GitHub. Anything that cites
 The complete old history is preserved in a verified bundle:
 
 ```
-data/backups/alaya-main-history-e3234311.bundle    493 MB
+data/backups/alaya-main-history-f2fae1f6.bundle    493 MB
 git bundle verify → "The bundle records a complete history."
 ```
 
 To inspect or restore it later:
 
 ```bash
-git bundle verify data/backups/alaya-main-history-e3234311.bundle
-git clone data/backups/alaya-main-history-e3234311.bundle /tmp/old-history
+git bundle verify data/backups/alaya-main-history-f2fae1f6.bundle
+git clone data/backups/alaya-main-history-f2fae1f6.bundle /tmp/old-history
 # or, to put the old history back on the remote:
 git push --force /tmp/old-history HEAD:refs/heads/main
 ```
@@ -103,17 +104,19 @@ on disk, not in the repository.
 ## 6. Running it
 
 ```bash
-bash scripts/squash-main-history.sh            # dry run: prints every check
-bash scripts/squash-main-history.sh --apply    # rewrites main
+bash scripts/squash-main-history.sh                 # dry run: prints every check
+bash scripts/squash-main-history.sh --apply         # asks for confirmation
+bash scripts/squash-main-history.sh --apply --yes   # non-interactive
 ```
 
 The script refuses to proceed unless all of these hold:
 
-1. `origin/main` is still exactly `e3234311` (if it moved, it stops and asks for
+1. `origin/main` is still exactly `f2fae1f6` (if it moved, it stops and asks for
    a fresh squash commit rather than silently squashing something else);
 2. the squash commit's tree equals `origin/main`'s tree;
 3. a verifying bundle of the old history exists;
 4. both trees have the same file count.
+   (With `--apply` it also asks you to type `squash` before touching the remote.)
 
 Only then does it force-push, and afterwards it re-reads `refs/heads/main` from
 the remote to confirm the push landed.

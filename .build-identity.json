@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "35419df38111635e083c50b04959b15818bda448",
+  "commit": "595156f0dddb24f78b55ab1f34f4b6aa37ef9d29",
   "branch": "arena/cc60ef82-alaya-insider-from-scratch",
-  "committedAt": "2026-12-11T13:08:26+00:00",
+  "committedAt": "2026-12-11T13:14:37+00:00",
   "dirty": false,
-  "generatedAt": "2026-12-11T13:08:26.865Z",
+  "generatedAt": "2026-12-11T13:14:37.915Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
   "fileCount": 2189,
-  "digest": "76e0aa08294e2a22aa9ae89f462062a6ce8415fa30775d3bd4b95cdde2148e70",
+  "digest": "4c917874157ade98295f832237e4a368aea7fafd0da98032a65d6ffe6d337657",
   "files": [
     {
       "p": ".env.example",
@@ -637,8 +637,8 @@
     },
     {
       "p": "docs/DEPLOY-CLONE-FIX.md",
-      "s": 5318,
-      "h": "8c3d9fe3818096df460c2e56ca0a270f2a05637f827014063bf577c295969230"
+      "s": 5667,
+      "h": "8fa57c4f0c390506e9c61260c2dfa40e9aca3bd4edde73dd60009d6129a5cc4d"
     },
     {
       "p": "docs/DEPLOY-CLONE-TIMEOUT-2026-12-11.md",
@@ -6792,8 +6792,8 @@
     },
     {
       "p": "scripts/squash-main-history.sh",
-      "s": 5153,
-      "h": "446ee7523d4141297caf91efec236c3442789d47f6e4101750596988e76911d8"
+      "s": 5484,
+      "h": "65b9f915302d3e738c61c2c9c117cb0bc44a63c2e03f7a3dd9433ae647190791"
     },
     {
       "p": "scripts/tatacliq-draft-to-import.mjs",
