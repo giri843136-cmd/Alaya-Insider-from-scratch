@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "607cb1e77630b6e7eced67f84f3f6c3b7a5d0b16",
+  "commit": "bed71771ceda410b49ea304b311cf10a78447125",
   "branch": "arena/cc60ef82-alaya-insider-from-scratch",
-  "committedAt": "2026-12-12T07:35:25+00:00",
+  "committedAt": "2026-12-12T08:00:27+00:00",
   "dirty": false,
-  "generatedAt": "2026-12-12T07:35:25.296Z",
+  "generatedAt": "2026-12-12T08:00:27.839Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
-  "fileCount": 2232,
-  "digest": "19429b45c934c2951bc96c33a3edc9e88788a2e04a794382f587f618082bcd10",
+  "fileCount": 2233,
+  "digest": "cb71f02bcb9cd71614ee3b75a882ec60d621346e750323c46e955f89bbcc9b9b",
   "files": [
     {
       "p": ".env.example",
@@ -7162,8 +7162,8 @@
     },
     {
       "p": "src/app/admin/discovery/page.tsx",
-      "s": 43283,
-      "h": "33414d773ede7ad7f02c73af66ce89b62f6ea5c987ea9aaa2d5d1d7e3653e5d1"
+      "s": 33426,
+      "h": "99a951862c2d944130edeb5da8e0b069cb457a962be8a40db8ec7fde4024a4bb"
     },
     {
       "p": "src/app/admin/hero/page.tsx",
@@ -8711,6 +8711,11 @@
       "h": "d958a4b764b988e14aea5f0a1ce14863ab0e733927fcc927ea699e384fb86c09"
     },
     {
+      "p": "src/lib/__tests__/coverage-reads-count.guard.test.ts",
+      "s": 4963,
+      "h": "2f14f6cf0d4069eb143b35ce04b77781329c67902f4ae828bb2c1221fa48fca5"
+    },
+    {
       "p": "src/lib/__tests__/creators-api.test.ts",
       "s": 13909,
       "h": "405e2dcc17d164436ee0eb8246673ebd5f4a64b518bdda13ab2f63d74c940de0"
@@ -9062,13 +9067,13 @@
     },
     {
       "p": "src/lib/__tests__/index-selftest.guard.test.ts",
-      "s": 5335,
-      "h": "6f790793003e6c06f8e0d8d7ed4c275e87be1e7ed8828979ada08f758a12c54f"
+      "s": 5571,
+      "h": "1af91025e09d8e419c21c7ca4b1e0e91bd345ae4454e266bef71c7ea02542949"
     },
     {
       "p": "src/lib/__tests__/index-write-honesty.guard.test.ts",
-      "s": 3961,
-      "h": "1be6808765123fb3e8c07b81991010395932210dc943dfc564a392f8fe5a999c"
+      "s": 4574,
+      "h": "63af91d372af9bb18b90e9f728ad6d7855be46f678047b5b2cac6d21d9b6ec93"
     },
     {
       "p": "src/lib/__tests__/internal-links.guard.test.ts",
@@ -10387,8 +10392,8 @@
     },
     {
       "p": "src/lib/discovery/vector-index.ts",
-      "s": 32961,
-      "h": "3733934ded2a4c715545d7b2104e2993a2099e3ea8a9ce6d892539d9706c5658"
+      "s": 36273,
+      "h": "8ed1d869d1596e604fa87d443ab4c96d0935eb10825f0c932a38f14e50fcdcd5"
     },
     {
       "p": "src/lib/drop-list.ts",
