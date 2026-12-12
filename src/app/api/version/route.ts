@@ -322,6 +322,34 @@ export async function GET(request: Request) {
           diskSha: build.sha,
           diskBuiltAt: build.builtAt,
         }),
+        /**
+         * WHAT THE LAST INDEX RUN CONCLUDED.
+         *
+         * The scheduled discovery run could report success while storing nothing,
+         * and the only public evidence was a row count that never moved. This is the
+         * run's own sentence, read from the job row it already writes — no secret, no
+         * admin login, no log file. If the index ever stalls again, the reason is one
+         * request away instead of a guess.
+         */
+        discovery: (() => {
+          try {
+            const { getJob } = require('@/lib/bulk-jobs') as typeof import('@/lib/bulk-jobs');
+            const job = getJob('text-index');
+            return {
+              status: job.status,
+              lastRunAt: job.state.lastRunAt ?? null,
+              indexed: job.state.lastIndexed ?? null,
+              scanned: job.state.lastScanned ?? null,
+              missingFound: job.state.lastMissing ?? null,
+              throttled: job.state.lastThrottled ?? null,
+              failed: job.state.lastFailed ?? null,
+              keyConfigured: job.state.lastKeyConfigured ?? null,
+              message: job.state.lastMessage ?? null,
+            };
+          } catch {
+            return null;
+          }
+        })(),
       },
       // One sentence, not a code to look up: a zero-product catalogue is the
       // single most confusing state a host can be in, because every page still

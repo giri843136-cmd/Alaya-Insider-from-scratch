@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "56a3a015f76d7090328677a8e59d707e2dff4757",
+  "commit": "a82acdbb5357b0abe9c5c84372ede3f54eeed790",
   "branch": "arena/cc60ef82-alaya-insider-from-scratch",
-  "committedAt": "2026-12-12T11:04:07+00:00",
+  "committedAt": "2026-12-12T11:36:33+00:00",
   "dirty": false,
-  "generatedAt": "2026-12-12T11:04:07.585Z",
+  "generatedAt": "2026-12-12T11:36:33.369Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
-  "fileCount": 2238,
-  "digest": "f382869692ad896856ff840be89695b8bb17b4141346aaf44eee2b1383d5645d",
+  "fileCount": 2239,
+  "digest": "5bcaec60d64f430a94b1389e9d207629080774c08621e5209c1a671744d2718d",
   "files": [
     {
       "p": ".env.example",
@@ -52,8 +52,8 @@
     },
     {
       "p": ".github/workflows/discovery-index.yml",
-      "s": 5953,
-      "h": "4e4af2200178a6931342432559817f5224cddf94dd94443729a7b1bba48edcec"
+      "s": 7589,
+      "h": "f34ccf848f7f32bacb83655720fe35ebd626a7ddd58fd6a95df25607b87e74b5"
     },
     {
       "p": ".github/workflows/marketplace-sync.yml",
@@ -7168,7 +7168,7 @@
     {
       "p": "src/app/admin/discovery/page.tsx",
       "s": 34736,
-      "h": "75045c5911ac789a6a200295cae84606b52504ba876c12ddbd037cc04e12a990"
+      "h": "33b264ef5535fbe5a88d196447622fc144b541630de13c0371592da3b2144a64"
     },
     {
       "p": "src/app/admin/hero/page.tsx",
@@ -7877,8 +7877,8 @@
     },
     {
       "p": "src/app/api/version/route.ts",
-      "s": 18079,
-      "h": "5e16f81fdc8119b6a9a0edff2708d0a636d7cbafbded46f0b4e418f3ebe7fa0a"
+      "s": 19326,
+      "h": "1566fd66f99bda8a400895b63f8f74388be09013762cf17b472869927ad827ff"
     },
     {
       "p": "src/app/error.tsx",
@@ -9466,6 +9466,11 @@
       "h": "7b4cbf5bd780e98af3e6c250d6f10c7de3d3db2527836bb275293a66019d82aa"
     },
     {
+      "p": "src/lib/__tests__/run-says-why.guard.test.ts",
+      "s": 3086,
+      "h": "c98b44bfb014fe15815a0facbd8de7738d6c1c2892b7a7a12a3f73f5ae771d0e"
+    },
+    {
       "p": "src/lib/__tests__/sanitize-editorial-html.test.ts",
       "s": 4104,
       "h": "1f6c1d9bfc684598ded23b39136301e3f6e73d25a8ca863267700d5ca183414b"
@@ -10382,8 +10387,8 @@
     },
     {
       "p": "src/lib/discovery/backfill-runner.ts",
-      "s": 11043,
-      "h": "7f5dd07b997c5992882c8525a36d28deae0031664532899b7e3e4ea09939a2ad"
+      "s": 12021,
+      "h": "18dadbc97fceb923a7e7d762188890e62939c3da3227f7bca732d0d0d487403f"
     },
     {
       "p": "src/lib/discovery/embedding-selftest.ts",

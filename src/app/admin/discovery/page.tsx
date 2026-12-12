@@ -123,7 +123,7 @@ const BATCH_SIZES = [20, 40, 80, 150];
  * Bumped whenever this page's behaviour changes. Shown in the heading so the
  * deployed build can be identified from a screenshot alone.
  */
-const DISCOVERY_PANEL_BUILD = '2026-12-12i';
+const DISCOVERY_PANEL_BUILD = '2026-12-12j';
 
 export default function AdminDiscovery() {
   const [status, setStatus] = useState<Status | null>(null);
