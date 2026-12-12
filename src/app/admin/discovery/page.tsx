@@ -92,6 +92,16 @@ export default function AdminDiscovery() {
   // time budget ends), so this state only describes progress, never work.
   const [crawling, setCrawling] = useState(false);
   const [crawlLabel, setCrawlLabel] = useState('');
+  // Supplier photographs. Kept separate from the index run on purpose: fetching
+  // belongs to the supplier's CDN, and a refusal there must never block indexing.
+  const [supplierBacklog, setSupplierBacklog] = useState<{
+    pending: number;
+    unreachable: number;
+    alreadyLocal: number;
+    supplierUrls: number;
+  } | null>(null);
+  const [pulling, setPulling] = useState(false);
+  const [pullResult, setPullResult] = useState<{ message: string; reasons?: Array<{ reason: string; count: number }> } | null>(null);
 
   /**
    * One place that fetches status and ALWAYS clears `loading`.
@@ -120,6 +130,22 @@ export default function AdminDiscovery() {
       // Always reached, success or failure: a failed fetch must replace the
       // spinner with an error, never leave the page looking like it is loading.
       setLoading(false);
+    }
+    // The supplier backlog rides along with the status, so the panel opens
+    // already showing how much image work is outstanding.
+    try {
+      const res = await adminFetch('/api/admin/supplier-images');
+      if (res.ok) {
+        const b = await res.json();
+        setSupplierBacklog({
+          pending: b.pending,
+          unreachable: b.unreachable ?? 0,
+          alreadyLocal: b.alreadyLocal,
+          supplierUrls: b.supplierUrls,
+        });
+      }
+    } catch {
+      /* the secondary number must never break the page */
     }
   }, []);
 
@@ -191,6 +217,37 @@ export default function AdminDiscovery() {
     } finally {
       setCrawling(false);
       setCrawlLabel('');
+      await load();
+    }
+  }, [load]);
+
+  /** Pull supplier photographs until the run says it is done or out of budget. */
+  const pullImages = useCallback(async () => {
+    setPulling(true);
+    setPullResult(null);
+    try {
+      // A few rounds per press: the server stops at its own time budget and says
+      // how much is left, so this finishes a small backlog in one press and a
+      // large one across several without the owner counting batches.
+      let last: any = null;
+      for (let round = 1; round <= 4; round += 1) {
+        last = await writeAdmin('/api/admin/supplier-images', { method: 'POST', body: JSON.stringify({}) });
+        setPullResult(last);
+        if (last?.complete || (last?.downloaded ?? 0) === 0) break;
+      }
+      const backlog = await adminFetch('/api/admin/supplier-images').then((r) => r.json()).catch(() => null);
+      if (backlog) {
+        setSupplierBacklog({
+          pending: backlog.pending,
+          unreachable: backlog.unreachable ?? 0,
+          alreadyLocal: backlog.alreadyLocal,
+          supplierUrls: backlog.supplierUrls,
+        });
+      }
+    } catch (e) {
+      setPullResult({ message: (e as Error).message || 'The image pull failed.' });
+    } finally {
+      setPulling(false);
       await load();
     }
   }, [load]);
@@ -387,6 +444,78 @@ export default function AdminDiscovery() {
           Saving does not call Google. Use <strong>Test</strong> to make one real request and see
           the result — a transient network error must not look like a bad key.
         </p>
+      </section>
+
+      {/* ── Supplier photographs ───────────────────────────────────────── */}
+      <section className="bg-white border border-gray-100 rounded-lg p-5 mb-5">
+        <h2 className="text-sm font-semibold text-gray-800 mb-1">Supplier photographs</h2>
+        <p className="text-xs text-gray-500 mb-3">
+          Imported products point at the supplier&apos;s own image link. Your site shows them fine, but
+          the image index can only read files stored on this server — so those products could never be
+          searched by photo. This stores them locally, which is what makes photo search work.
+        </p>
+
+        {supplierBacklog && (
+          <div className="mb-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <div className="rounded border border-gray-100 bg-gray-50 px-3 py-2">
+              <p className="text-[11px] text-gray-500">Still to pull</p>
+              <p className="text-lg font-semibold tabular-nums text-gray-900">{supplierBacklog.pending.toLocaleString()}</p>
+            </div>
+            <div className="rounded border border-gray-100 bg-gray-50 px-3 py-2">
+              <p className="text-[11px] text-gray-500">Stored on this server</p>
+              <p className="text-lg font-semibold tabular-nums text-green-700">{supplierBacklog.alreadyLocal.toLocaleString()}</p>
+            </div>
+            <div className="rounded border border-gray-100 bg-gray-50 px-3 py-2">
+              <p className="text-[11px] text-gray-500">Supplier links in catalogue</p>
+              <p className="text-lg font-semibold tabular-nums text-gray-900">{supplierBacklog.supplierUrls.toLocaleString()}</p>
+            </div>
+          </div>
+        )}
+
+        {/*
+          A refused row is not a missing number. Without this line the owner would
+          add up "still to pull" and "stored" and find they did not reach the total
+          of supplier links — the same kind of three-numbers-that-do-not-add-up
+          that made the old panel untrustworthy. Refusals are named, counted, and
+          explained; the supplier link is still on the product and still renders.
+        */}
+        {supplierBacklog && supplierBacklog.unreachable > 0 && (
+          <p className="mb-3 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+            {supplierBacklog.unreachable.toLocaleString()} row
+            {supplierBacklog.unreachable === 1 ? '' : 's'} were refused by the supplier&apos;s image host. Their
+            photographs still show on your site from the supplier link, but cannot be searched by photo.
+            They are retried automatically after 3 days.
+          </p>
+        )}
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={!!pulling}
+            onClick={() => void pullImages()}
+            className="rounded bg-forest px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
+          >
+            {pulling ? 'Pulling images…' : 'Pull supplier images'}
+          </button>
+          <span className="text-xs text-gray-500">
+            Downloads as many as it can, then says how many are left. Safe to press again.
+          </span>
+        </div>
+
+        {pullResult && (
+          <div className="mt-3 rounded border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-700">
+            <p>{pullResult.message}</p>
+            {(pullResult.reasons ?? []).length > 0 && (
+              <ul className="mt-1 list-inside list-disc text-amber-800">
+                {(pullResult.reasons ?? []).slice(0, 3).map((r: { reason: string; count: number }) => (
+                  <li key={r.reason}>
+                    {r.reason} — {r.count.toLocaleString()} row{r.count === 1 ? '' : 's'}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
       </section>
 
       {/* ── Backfill ───────────────────────────────────────────────────── */}

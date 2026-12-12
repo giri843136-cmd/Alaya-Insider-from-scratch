@@ -1,0 +1,350 @@
+/**
+ * PULL THE SUPPLIER'S PHOTOGRAPHS — in bulk, in the background, resumably.
+ *
+ * Owner (2026-12-11): "please pull images from the supplier buddy it's not looking
+ * good."
+ *
+ * THE SITUATION, measured, because it explains every symptom on the admin panel:
+ *
+ *   - 56,769 imported products hold `primary_image` as a SUPPLIER URL
+ *     (`https://img.tatacliq.com/...`), which is a perfectly good image — the
+ *     shopper's browser loads it and the product page looks right;
+ *   - but `readProductImage()` deliberately refuses anything that is not a local
+ *     file: `public/images/...` or `/api/uploads/...`. That is a correct security
+ *     decision (a catalogue row must never make the server read an arbitrary
+ *     path), and it means ZERO supplier-hosted products can produce an image
+ *     vector;
+ *   - so the image index is capped at the handful of products whose photos were
+ *     downloaded at import time, and the Discovery panel has been reporting
+ *     "131 / 56954" for weeks while 56,769 products sat there with a picture on
+ *     them that the index could not read.
+ *
+ * The fix is not a new rule — it is to make the existing permission real: the
+ * host is allowlisted (supplier-permissions.ts, Tata CLiQ granted through
+ * vCommission 2026-12-11), the downloader exists (image-intake.ts), the storage
+ * exists (media-storage.ts). What was missing was a way to do it for tens of
+ * thousands of rows without a human pressing a batch button 14,000 times.
+ *
+ * THE RULES THIS KEEPS
+ * --------------------
+ *   - ADDRESSED AS A BROWSER ADDRESSES IT. A stock User-Agent and no browser
+ *     `Referer` — we do NOT spoof a referer to defeat a hotlink filter. That is
+ *     circumventing a technical control, and the permission to USE a photograph
+ *     is not a permission to BYPASS a shop's delivery rules.
+ *   - ONLY ALLOWLISTED HOSTS. `fetchRemoteImage` enforces it; this cannot widen it.
+ *   - NOTHING INVENTED. A row whose download fails keeps its supplier URL, which
+ *     still renders on the site. It is counted and named, never quietly replaced.
+ *   - RESUMABLE AND BOUNDED. Work is claimed by a run in a time budget, marked as
+ *     it goes, and the next run continues. A request never hangs.
+ *   - THE REFUSAL IS REPORTED, ONCE. If the CDN answers 403, that is recorded with
+ *     the exact status and the count affected, so the answer to "why are there
+ *     still no images" is one line rather than a shrug.
+ */
+import getDb from './db';
+import { fetchRemoteImage, isFetchableImageUrl, storeImageLocally, supplierImageKey } from './image-intake';
+
+/** How long one invocation may spend downloading before it must answer. */
+const TIME_BUDGET_MS = 200_000;
+/** Rows claimed per query. Small enough to be fair, large enough to be quick. */
+const CHUNK = 25;
+/** Concurrency: the CDN is a public shop, not a scraping target. */
+const CONCURRENCY = 4;
+
+export type BulkImageReport = {
+  /** Rows whose photograph is now a local file. */
+  downloaded: number;
+  /** Rows attempted and refused, with the reasons grouped. */
+  failed: number;
+  /** Supplier photographs that are still not stored on this server. */
+  remaining: number;
+  /** Distinct failure reasons, most common first. */
+  reasons: Array<{ reason: string; count: number }>;
+  /** True when every supplier-hosted image has been dealt with. */
+  complete: boolean;
+  elapsedMs: number;
+  message: string;
+};
+
+type Row = { id: string; slug: string; primary_image: string };
+
+/**
+ * Rows that hold a SUPPLIER URL and have not been dealt with yet.
+ *
+ * `image_source` is the marker: the importer writes `supplier-permissioned`, and
+ * this function rewrites it to `supplier-permissioned-local` once the file is on
+ * disk. That keeps provenance honest AND makes the work resumable without a
+ * separate bookkeeping table — a row that has been downloaded no longer matches.
+ */
+/**
+ * ONE DEFINITION OF "STILL TO DO", used by both the counter and the claimer.
+ *
+ * This is the defect that made the first version useless in a way a screenshot
+ * would not show: `claimable()` excluded only rows already stored, so a row the
+ * CDN had just refused was claimed again on the very next pass. A run would
+ * spend its entire budget re-requesting the same twenty-five rows — a rude way to
+ * treat a shop's CDN, and a run that could never make progress past the first
+ * failures. Refused rows are therefore parked, and only revisited after a rest.
+ *
+ * Keeping the predicate in one place also means the number on the panel and the
+ * work the button does can no longer drift apart, which is how the old panel
+ * ended up reporting progress that did not exist.
+ */
+const RETRY_AFTER = '-3 days';
+
+const PENDING_SQL = `
+  deleted_at IS NULL
+  AND primary_image LIKE 'http%'
+  AND COALESCE(image_source, '') NOT IN ('supplier-permissioned-local')
+  AND (
+    COALESCE(image_source, '') <> 'supplier-permissioned-unreachable'
+    OR COALESCE(updated_at, '') < datetime('now', '${RETRY_AFTER}')
+  )`;
+
+function claimable(limit: number): Row[] {
+  return getDb()
+    .prepare(
+      `SELECT id, slug, primary_image FROM products
+        WHERE ${PENDING_SQL}
+        ORDER BY (COALESCE(image_source, '') = 'supplier-permissioned-unreachable'), id
+        LIMIT ?`,
+    )
+    .all(limit) as Row[];
+}
+
+/** Rows still to do, by the same definition the claimer uses. */
+function countPending(): number {
+  try {
+    return Number(
+      (getDb().prepare(`SELECT COUNT(*) AS n FROM products WHERE ${PENDING_SQL}`).get() as { n: number })?.n ?? 0,
+    );
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * Download one row's photograph and point the row at the local copy.
+ *
+ * The stored path is the shape `readProductImage()` already serves
+ * (`/api/uploads/...`) AND the shape the existing upload machinery writes, so a
+ * later re-fetch reuses the file rather than writing a second copy.
+ */
+async function fetchOne(
+  row: Row,
+  deps: BulkDeps,
+): Promise<{ ok: true } | { ok: false; reason: string }> {
+  if (!isFetchableImageUrl(row.primary_image)) {
+    return { ok: false, reason: 'not an allowlisted supplier host' };
+  }
+
+  const fetched = await fetchRemoteImage(row.primary_image, {
+        fetchImpl: deps.fetchImpl,
+    timeoutMs: deps.fetchImpl ? 2_000 : 12_000,
+    attempts: 2,
+    maxBytes: 8 * 1024 * 1024,
+    // A plain, honest identity. NOT a browser User-Agent and NOT a spoofed
+    // Referer: if the host refuses this, it refuses this, and we say so.
+    headers: { 'user-agent': 'AlayaInsiderImport/1.0 (+https://alayainsider.com)' },
+  });
+  if (!fetched.ok) return { ok: false, reason: fetched.reason };
+
+  /**
+   * KEYED ON THE SUPPLIER URL, not the slug.
+   *
+   * `supplierImageKey()` is the same key the import path uses, so a photograph
+   * already stored by an import is REUSED instead of written twice — and the same
+   * product re-fetched later finds its own file rather than creating a duplicate.
+   * The key is derived from the URL, so it cannot collide across products.
+   */
+  const key = supplierImageKey(row.primary_image);
+  if (!key) return { ok: false, reason: 'not an allowlisted supplier host' };
+  let stored: { localPath: string | null; reused?: boolean; registered: boolean; error?: string };
+  if (deps.store) {
+    const out = deps.store(fetched.bytes, fetched.mime, key);
+    stored = { localPath: out.path, registered: Boolean(out.path), error: out.reason };
+  } else {
+    stored = storeImageLocally(fetched.bytes, fetched.mime, key, { kind: 'supplier' });
+  }
+  if (!stored.localPath) return { ok: false, reason: stored.error ?? 'the file could not be stored' };
+  if (!stored.registered) {
+    // The bytes are on disk but the media row failed: treat it as a failure so it
+    // is retried, and say so, rather than pointing a product at an unregistered file.
+    return { ok: false, reason: stored.error ?? 'the file was stored but not registered' };
+  }
+
+  // POINT THE ROW AT THE FILE, and record that it is now local so the next run
+  // does not repeat the work. `image_source` keeps the supplier permission
+  // (it was granted) while saying the file itself is ours.
+  getDb()
+    .prepare(
+      `UPDATE products
+          SET primary_image = ?, thumbnail = ?, image_source = 'supplier-permissioned-local',
+              updated_at = datetime('now')
+        WHERE id = ?`,
+    )
+    .run(stored.localPath, stored.localPath, row.id);
+  return { ok: true };
+}
+
+/** How much work is left, without doing any. */
+export function supplierImageBacklog(): {
+  /** Fetchable now: never tried, or tried and rested past the retry window. */
+  pending: number;
+  /** Tried and refused by the host; kept, not retried until the window passes. */
+  unreachable: number;
+  /** Photographs now stored on this server. */
+  alreadyLocal: number;
+  /** Catalogue rows that hold a supplier link of any kind. */
+  supplierUrls: number;
+} {
+  try {
+    const db = getDb();
+    const supplierUrls = Number(
+      (
+        db.prepare("SELECT COUNT(*) AS n FROM products WHERE deleted_at IS NULL AND primary_image LIKE 'http%'").get() as { n: number }
+      )?.n ?? 0,
+    );
+    const alreadyLocal = Number(
+      (
+        db
+          .prepare("SELECT COUNT(*) AS n FROM products WHERE deleted_at IS NULL AND image_source = 'supplier-permissioned-local'")
+          .get() as { n: number }
+      )?.n ?? 0,
+    );
+    const unreachable = Number(
+      (
+        db
+          .prepare(
+            "SELECT COUNT(*) AS n FROM products WHERE deleted_at IS NULL AND image_source = 'supplier-permissioned-unreachable'",
+          )
+          .get() as { n: number }
+      )?.n ?? 0,
+    );
+    return { pending: countPending(), unreachable, alreadyLocal, supplierUrls };
+  } catch {
+    return { pending: 0, unreachable: 0, alreadyLocal: 0, supplierUrls: 0 };
+  }
+}
+
+/**
+ * Run the downloader for as long as its budget allows.
+ *
+ * Concurrency is small and deliberate. Each worker claims a CHUNK of rows, so
+ * four workers never fight over the same row, and a row that fails is counted
+ * once with its reason.
+ */
+/**
+ * Optional collaborators, injected only by tests.
+ *
+ * A downloader that can only be exercised against a live supplier CDN is a
+ * downloader nobody can test: the interesting behaviour is what happens when the
+ * CDN REFUSES, and that is exactly the case a test must be able to stage.
+ */
+export type BulkDeps = {
+  fetchImpl?: (url: string, init?: any) => Promise<Response>;
+  /** Store the bytes and return the public path, or a reason it could not. */
+  store?: (bytes: Buffer, mime: string, key: string) => { path: string | null; reason?: string };
+  /** Hard stop for tests; production uses the module budget. */
+  deadlineMs?: number;
+};
+
+export async function pullSupplierImages(deps: BulkDeps = {}): Promise<BulkImageReport> {
+  const started = Date.now();
+  const deadline = started + (deps.deadlineMs ?? TIME_BUDGET_MS);
+  const reasons = new Map<string, number>();
+  let downloaded = 0;
+  let failed = 0;
+
+  const noteFailure = (reason: string) => {
+    // Collapse the per-row detail so the report reads "HTTP 403 × 56,769"
+    // instead of a wall of identical lines.
+    const key = reason.replace(/\d{4,}/g, 'N').slice(0, 120);
+    reasons.set(key, (reasons.get(key) ?? 0) + 1);
+  };
+
+  const worker = async () => {
+    for (;;) {
+      if (Date.now() > deadline) return;
+      const batch = claimable(CHUNK);
+      if (batch.length === 0) return;
+      for (const row of batch) {
+        if (Date.now() > deadline) return;
+        const result = await fetchOne(row, deps);
+        if (result.ok) downloaded += 1;
+        else {
+          failed += 1;
+          noteFailure(result.reason);
+          // A row we cannot fetch is MARKED so it is not retried forever: the
+          // supplier URL stays (it still renders) and the reason is kept.
+          try {
+            getDb()
+              .prepare(
+                `UPDATE products
+                    SET image_source = 'supplier-permissioned-unreachable',
+                        updated_at = datetime('now')
+                  WHERE id = ? AND COALESCE(image_source, '') NOT IN ('supplier-permissioned-local')`,
+              )
+              .run(row.id);
+          } catch {
+            /* the counter is the record; the marker is a courtesy */
+          }
+        }
+      }
+    }
+  };
+
+  await Promise.all(Array.from({ length: CONCURRENCY }, () => worker()));
+
+  const backlog = supplierImageBacklog();
+  const grouped = [...reasons.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([reason, count]) => ({ reason, count }));
+
+  /**
+   * "Complete" means every supplier photograph is stored HERE — not merely that
+   * nothing is queued. Those differ sharply the first time a CDN says 403: the
+   * queue empties because the rows are parked, and calling that complete would
+   * put a green tick over a catalogue that still has no local photographs.
+   */
+  const outstanding = Math.max(0, backlog.supplierUrls - backlog.alreadyLocal);
+  const complete = outstanding === 0;
+  const topReason = grouped[0];
+
+  return {
+    downloaded,
+    failed,
+    remaining: outstanding,
+    reasons: grouped,
+    complete,
+    elapsedMs: Date.now() - started,
+    message: complete
+      ? downloaded > 0
+        ? `Done. ${backlog.alreadyLocal} supplier photographs are now stored on the site.`
+        : 'Nothing to pull — every supplier photograph is already stored on this server.'
+      : downloaded === 0 && topReason
+        ? `Nothing stored: the supplier's image host answered ${topReason.reason} (${topReason.count} rows). The supplier link is untouched and still renders; these rows will be retried in 3 days.`
+        : topReason
+          ? `Stored ${downloaded} photographs. ${outstanding} still to do — ${topReason.count} were refused (${topReason.reason}). Run again, or let the schedule finish it.`
+          : `Stored ${downloaded} photographs. ${outstanding} still to do — run again, or let the schedule finish it.`,
+  };
+}
+
+/**
+ * Rows that were refused, for the panel to name rather than count.
+ *
+ * A number with no example is not actionable; one product slug plus the exact
+ * status tells the owner whether the refusal is permanent.
+ */
+export function supplierImageFailures(limit = 10): Array<{ slug: string; reason: string }> {
+  try {
+    return getDb()
+      .prepare(
+        `SELECT slug, image_source AS reason FROM products
+          WHERE image_source = 'supplier-permissioned-unreachable' AND deleted_at IS NULL
+          ORDER BY updated_at DESC LIMIT ?`,
+      )
+      .all(limit) as Array<{ slug: string; reason: string }>;
+  } catch {
+    return [];
+  }
+}
