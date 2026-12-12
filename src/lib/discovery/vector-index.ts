@@ -259,7 +259,10 @@ export async function backfillIndex(
     remote?: boolean; error?: string; note?: string;
   }>,
   opts: {
+    /** How many NEW rows this call may embed. The whole point of a slice. */
     limit?: number;
+    /** How many catalogue rows this call may LOOK AT at all. */
+    scanLimit?: number;
     /** Preferred: many texts per request. Falls back to `embed` when absent. */
     embedBatch?: (texts: string[]) => Promise<Array<{
       ok: boolean; vector: number[]; provider: string; model: string;
@@ -275,7 +278,46 @@ export async function backfillIndex(
   /** Why vectors could not be stored, when that is the reason nothing moved. */
   writeError: string | null;
 }> {
+  /**
+   * BOUNDED ON BOTH SIDES — and this is what the process was dying of.
+   *
+   * THE OUTAGE (owner, 2026-12-12, hosting access log):
+   *
+   *     Dec 12, 12:20  POST /api/admin/discovery/run-all   35.4 s  503
+   *     Dec 12, 12:44  POST /api/admin/discovery/run-all   13.6 s  503
+   *     Dec 12, 12:27  GET  /api/admin/discovery            3.3 s  503
+   *     Dec 12, 12:08  GET  /brand/la-girl (a CRAWLER)    249 ms  503
+   *
+   * The third and fourth lines are the diagnosis. A public brand page with no
+   * admin involvement, answered in a quarter of a second, cannot time out — it was
+   * refused because THE PROCESS HAD DIED and the host was restarting it. These were
+   * not slow requests, they were requests arriving at a corpse.
+   *
+   * The cause was this function, rewritten by me that morning. Batching was added
+   * correctly, but the loop that was supposed to bound a slice was lost in the
+   * rewrite:
+   *
+   *   - it loaded ALL 57,636 published products (with JOINs) into an array;
+   *   - `limit` was still accepted and then used nowhere, so a call embedded EVERY
+   *     uncached product, in batches, with no ceiling;
+   *   - each cache read and write went through better-sqlite3's SYNCHRONOUS
+   *     prepare/run, which does not yield to the event loop, so the server stopped
+   *     answering anything at all while it worked.
+   *
+   * Fixing the table migration earlier let the writes START SUCCEEDING for the
+   * first time — which is why an outage appeared at exactly this point. Success is
+   * what made the unbounded loop expensive.
+   *
+   * Both bounds are now enforced: at most `limit` new embeddings, and at most
+   * `scanLimit` rows examined. The caller slices, so a request stays short and the
+   * event loop keeps breathing.
+   */
   const db = getDb();
+  const limit = Math.max(0, opts.limit ?? Number.MAX_SAFE_INTEGER);
+  const scanLimit = Math.max(1, opts.scanLimit ?? 20_000);
+
+  // Cheap columns only, and a bounded window. `p.*` would pull the article HTML of
+  // every product into memory for no reason.
   const rows = db
     .prepare(
       `SELECT p.id, p.slug, p.name, b.name AS brand_name, c.name AS category_name,
@@ -286,21 +328,23 @@ export async function backfillIndex(
     LEFT JOIN categories c ON c.id = p.category_id
     LEFT JOIN categories sc ON sc.id = p.subcategory_id
         WHERE p.status = 'published' AND p.deleted_at IS NULL
-        ORDER BY p.id`,
+        ORDER BY p.id
+        LIMIT ?`,
     )
-    .all() as Record<string, any>[];
+    .all(scanLimit) as Record<string, any>[];
 
   let embedded = 0;
   let skipped = 0;
   let failed = 0;
   let throttled = 0;
   let writeError: string | null = null;
-  const limit = opts.limit ?? Number.MAX_SAFE_INTEGER;
 
-  // PHASE 1 — decide what needs work, WITHOUT embedding anything. One cache read
-  // per row; the expensive part is only ever reached for rows that need it.
+  // PHASE 1 — decide what needs work, WITHOUT embedding anything, and STOP once
+  // the slice is full. The previous version kept collecting past the limit and then
+  // embedded all of it.
   const missing: Array<{ row: Record<string, any>; text: string; subject: string }> = [];
   for (const row of rows) {
+    if (missing.length >= limit) break;
     const text = productText(row);
     if (!text.trim()) {
       failed++;
@@ -311,21 +355,10 @@ export async function backfillIndex(
       skipped++;
       continue;
     }
-    if (missing.length >= limit) continue;
     missing.push({ row, text, subject });
   }
 
-  // PHASE 2 — embed what is missing, in batches.
-  /**
-   * COUNT ONLY WRITES THAT LANDED.
-   *
-   * `cachePut` used to return `void` with an empty catch, so this counted a row
-   * as indexed whenever the write did not throw — including when it silently
-   * failed. A run could therefore report progress on every round while the index
-   * stayed at zero, which is precisely what the owner observed at "round 13" with
-   * "0 / 56954". A write that fails is now `failed`, and the first reason is kept
-   * so the panel can say WHAT is wrong instead of showing a motionless bar.
-   */
+  // PHASE 2 — embed the slice, in batches, and stop at the ceiling.
   const write = (m: { row: Record<string, any>; subject: string }, r: {
     ok: boolean; vector: number[]; provider: string; model: string;
   }) => {
@@ -347,6 +380,7 @@ export async function backfillIndex(
   if (opts.embedBatch && missing.length > 0) {
     const BATCH = 100;
     for (let i = 0; i < missing.length; i += BATCH) {
+      if (embedded >= limit) break;
       const chunk = missing.slice(i, i + BATCH);
       let results: Awaited<ReturnType<NonNullable<typeof opts.embedBatch>>>;
       try {
@@ -368,6 +402,7 @@ export async function backfillIndex(
     }
   } else {
     for (const m of missing) {
+      if (embedded >= limit) break;
       write(m, await embed(m.text));
     }
   }

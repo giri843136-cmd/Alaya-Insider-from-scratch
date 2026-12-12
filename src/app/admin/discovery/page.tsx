@@ -123,7 +123,7 @@ const BATCH_SIZES = [20, 40, 80, 150];
  * Bumped whenever this page's behaviour changes. Shown in the heading so the
  * deployed build can be identified from a screenshot alone.
  */
-const DISCOVERY_PANEL_BUILD = '2026-12-12d';
+const DISCOVERY_PANEL_BUILD = '2026-12-12e';
 
 export default function AdminDiscovery() {
   const [status, setStatus] = useState<Status | null>(null);
@@ -276,15 +276,37 @@ export default function AdminDiscovery() {
             body: JSON.stringify({}),
           });
         } catch (e) {
+          /**
+           * BACK OFF — DO NOT HAMMER A PROCESS THAT IS RESTARTING.
+           *
+           * The hosting log for 2026-12-12 shows this page firing
+           * POST /run-all at 12:34, 12:37, 12:38, 12:39, 12:40, 12:41, 12:41,
+           * 12:42, 12:42, 12:44 — a new request every few seconds, each one a 503,
+           * while the server was already dead. The retry made the outage worse: the
+           * process came back, and was immediately hit again by nine queued retries.
+           *
+           * A 503 (and 502/504) means the SERVER, not this request. Retrying at
+           * once cannot help and actively prevents recovery. So the wait grows:
+           * 5 s, then 15 s, then stop and say so plainly. Patience is the correct
+           * response to a restarting process.
+           */
           cutOff += 1;
-          setCrawlLabel(`Indexing… round ${round} was cut off, retrying`);
+          const waitMs = cutOff === 1 ? 5000 : 15000;
+          setCrawlLabel(`Server busy — waiting ${Math.round(waitMs / 1000)}s before trying again`);
+          setResult({
+            message: `The server was restarted while indexing (this is a server-side restart, not a fault in your request). ${
+              embeddedAcrossRounds > 0
+                ? `${embeddedAcrossRounds} products were indexed and saved before that. `
+                : ''
+            }Waiting ${Math.round(waitMs / 1000)} seconds before the next round…`,
+          });
           if (cutOff >= 3) {
             setResult({
-              message: `The server stopped answering after ${embeddedAcrossRounds} products were indexed. Those are saved — press again to continue.`,
+              message: `The server has restarted three times in a row. Nothing was lost — everything indexed so far is saved. Wait a few minutes, then press again. If this repeats, the server is running out of memory; tell me the latest time it happened.`,
             });
             break;
           }
-          await new Promise((r) => setTimeout(r, 1500));
+          await new Promise((r) => setTimeout(r, waitMs));
           continue;
         }
         cutOff = 0;

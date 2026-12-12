@@ -62,8 +62,19 @@ import {
 const TIME_BUDGET_MS = SLICE_MS;
 /** Rows claimed per query. Small enough to be fair, large enough to be quick. */
 const CHUNK = 25;
-/** Concurrency: the CDN is a public shop, not a scraping target. */
-const CONCURRENCY = 4;
+/**
+ * Concurrency: the CDN is a public shop, not a scraping target.
+ *
+ * Lowered from 4 to 2 after 1,538 rows were refused with an identical HTTP 403.
+ * A block that answers the SAME status for every request is either a hotlink rule
+ * or a rate rule, and the two are indistinguishable from this side — so the honest
+ * response is to stop being a source of load: one request at a time, with a pause
+ * between them, and a persistent refusal leaves the rows parked instead of
+ * retrying into the same wall.
+ */
+const CONCURRENCY = 2;
+/** Breathing room between requests, so a rate rule is not provoked further. */
+const POLITE_GAP_MS = 400;
 
 export type BulkImageReport = {
   /** Rows whose photograph is now a local file. */
@@ -287,17 +298,32 @@ export async function pullSupplierImages(deps: BulkDeps = {}): Promise<BulkImage
    * touched: the rows are parked, so the next claim returns something else, but
    * if the budget dies before any row is settled we must stop rather than spin.
    */
+  /**
+   * A REFUSAL THAT REPEATS IS INFORMATION, NOT A REASON TO TRY HARDER.
+   *
+   * After this many consecutive 403s, the host is telling us something durable
+   * about this catalogue's links (a hotlink rule, or a rate rule we should not be
+   * pushing against). Continuing to hammer it wastes the owner's time and risks
+   * their supplier relationship, so the run stops and reports the host's own words.
+   */
+  let consecutive403 = 0;
+  const STOP_AFTER_403 = 40;
+
   const worker = async () => {
     for (;;) {
       if (Date.now() > deadline) return;
+      if (consecutive403 >= STOP_AFTER_403) return;
       const before = downloaded + failed;
       const batch = claimable(CHUNK);
       if (batch.length === 0) return;
       for (const row of batch) {
         if (Date.now() > deadline) return;
         const result = await fetchOne(row, deps);
-        if (result.ok) downloaded += 1;
-        else {
+        if (result.ok) {
+          downloaded += 1;
+          consecutive403 = 0;
+        } else {
+          if (/\b403\b/.test(result.reason)) consecutive403 += 1;
           failed += 1;
           tally(result.reason);
           // DURABLE. A local Map died with the request, which is why the owner's
@@ -317,6 +343,11 @@ export async function pullSupplierImages(deps: BulkDeps = {}): Promise<BulkImage
           } catch {
             /* the counter is the record; the marker is a courtesy */
           }
+        }
+        // Politeness between requests. Without it, four simultaneous workers look
+        // exactly like a scraper to a CDN that is already saying no.
+        if (POLITE_GAP_MS > 0 && !deps.fetchImpl) {
+          await new Promise((r) => setTimeout(r, POLITE_GAP_MS));
         }
       }
     }

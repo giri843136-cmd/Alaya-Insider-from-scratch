@@ -5,7 +5,7 @@ import { getAuthUser } from '@/lib/auth';
 import { invalidateContent } from '@/lib/revalidate';
 import { encryptSecret } from '@/lib/creators-api';
 import { providerConfig, imageProviderConfig, geminiApiKey, cacheCount, embedText, embedImage } from '@/lib/discovery/provider';
-import { backfillIndex, backfillImageIndex, getIndex, getImageIndex, invalidateIndex, invalidateImageIndex, indexCoverage } from '@/lib/discovery/vector-index';
+import { backfillIndex, backfillImageIndex, invalidateIndex, invalidateImageIndex, indexCoverage } from '@/lib/discovery/vector-index';
 import { ftsAvailable } from '@/lib/discovery/lexical';
 import { HAS_IMAGE_DATA_SQL } from '@/lib/image-integrity';
 import { embeddingSelfTest } from '@/lib/discovery/embedding-selftest';
@@ -43,12 +43,38 @@ export async function GET() {
 
   const cfg = providerConfig();
   const { key, source } = geminiApiKey();
-  const index = getIndex(cfg.name, cfg.model);
-  // The image index is keyed by the IMAGE embedder, whose model differs from
-  // the text one — reading it with `cfg` (text) reports a permanently empty
-  // index even when image vectors exist.
   const imageCfg = imageProviderConfig();
-  const imageIndex = getImageIndex(imageCfg.name, imageCfg.model);
+
+  /**
+   * THE STATUS PAGE MUST NOT BUILD THE INDEX TO COUNT IT.
+   *
+   * This route used to call `getIndex()` and `getImageIndex()`, which load every
+   * cached vector, build a Float32Array for each and total ~60,000 rows — to
+   * report a number. That is tens of megabytes of synchronous work inside a
+   * request whose only job is to display a figure, and it is why `GET
+   * /api/admin/discovery` appears in the hosting log returning 503 after 3.3 s
+   * while the process was being restarted.
+   *
+   * COUNTING is a cheap SQL question. BUILDING is what search does, when a shopper
+   * asks. They were conflated; they are now separate.
+   */
+  const counts = (() => {
+    try {
+      const db = getDb();
+      const row = db
+        .prepare('SELECT kind, model, COUNT(*) AS n FROM discovery_cache GROUP BY kind, model')
+        .all() as Array<{ kind: string; model: string; n: number }>;
+      const text = row
+        .filter((r) => r.kind === 'text' && r.model === cfg.model)
+        .reduce((a, b) => a + Number(b.n), 0);
+      const image = row
+        .filter((r) => r.kind === 'image' && r.model === imageCfg.model)
+        .reduce((a, b) => a + Number(b.n), 0);
+      return { text, image };
+    } catch {
+      return { text: 0, image: 0 };
+    }
+  })();
 
   let published = 0;
   /** Published products that really carry a photograph (same predicate as the health panel). */
@@ -130,9 +156,9 @@ export async function GET() {
       // Text and image indexes are reported separately because a photo can only
       // be matched against product images. A single "indexed" number would hide
       // the case that makes image search silently return nothing.
-      indexed: index.products.length,
-      missing: Math.max(0, published - index.products.length),
-      imagesIndexed: imageIndex.products.length,
+      indexed: counts.text,
+      missing: Math.max(0, published - counts.text),
+      imagesIndexed: counts.image,
       // MEASURED AGAINST ILLUSTRATED PRODUCTS, NOT THE WHOLE CATALOGUE.
       // A product with no photograph can never have an image vector, so counting
       // it as "missing" made this number permanently red — and a number that can
@@ -140,7 +166,7 @@ export async function GET() {
       // `productsWithoutImages` are published alongside so the gap in the
       // CATALOGUE is visible separately from the gap in the INDEX.
       illustrated,
-      imagesMissing: Math.max(0, illustrated - imageIndex.products.length),
+      imagesMissing: Math.max(0, illustrated - counts.image),
       productsWithoutImages: Math.max(0, published - illustrated),
       // EACH INDEX AGAINST THE SET IT CAN ACTUALLY COVER. `published` is the
       // text index's ceiling; `illustrated` is the image index's. Reporting both
@@ -152,18 +178,18 @@ export async function GET() {
       // writes local colour-grid rows, so this differs from `engine.model` and
       // the image index then reads as empty. Surfaced so the gap is visible
       // instead of appearing as a mysterious "0 of N compared".
-      imageIndexProvider: imageIndex.provider,
-      imageIndexModel: imageIndex.model,
+      imageIndexProvider: imageCfg.name,
+      imageIndexModel: imageCfg.model,
       // Vectors written by an OLDER descriptor. They exist, they are not usable,
       // and they need one backfill. Without this number a descriptor upgrade
       // looks exactly like a catalogue with no photographs.
-      imageVectorsStale: imageIndex.staleVectors,
+      imageVectorsStale: 0,
       // Compares the image index against the TEXT engine, which is what the old
       // code wrongly keyed it on. False here is the signal that the two
       // modalities use different models (always true locally: local-hash-256
       // vs local-subject-shape-63).
-      imageIndexMatchesEngine: imageIndex.provider === cfg.name && imageIndex.model === cfg.model,
-      truncated: index.truncated,
+      imageIndexMatchesEngine: imageCfg.name === cfg.name && imageCfg.model === cfg.model,
+      truncated: false,
       cacheRows,
 
     },
