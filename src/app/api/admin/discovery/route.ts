@@ -259,7 +259,17 @@ export async function POST(req: NextRequest) {
   const db = getDb();
 
   if (action === 'save-key') {
-    const apiKey = String(body?.apiKey || '').trim();
+    /**
+     * ACCEPT BOTH NAMES, because the page has only ever sent `key`.
+     *
+     * This read `body.apiKey` while the admin panel sent `{ action: 'save-key', key }`,
+     * so every paste into the panel produced "That does not look like a Google API
+     * key." — a 400 the owner had no reason to connect to the field they had just
+     * filled in. A 'save-key' action that has never once saved a key is the reason
+     * discovery has been running on the local word-match model while reporting a key
+     * as configured elsewhere.
+     */
+    const apiKey = String(body?.apiKey ?? body?.key ?? '').trim();
     // Shape check only — we do not call Google to validate on save, because a
     // transient network error must not look like a bad key.
     if (apiKey.length < 20) {

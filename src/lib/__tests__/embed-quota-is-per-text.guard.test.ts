@@ -78,3 +78,15 @@ describe('embedding requests are paced the way the quota counts them', () => {
     expect(runner).toMatch(/paid tier in hPanel/);
   });
 });
+
+describe('the admin panel can actually save the key it asks for', () => {
+  it('save-key accepts the field name the page sends', () => {
+    const route = read('src/app/api/admin/discovery/route.ts');
+    const page = read('src/app/admin/discovery/page.tsx');
+    // The page sends `{ action, key }`. The route read `body.apiKey`, so every paste
+    // returned "That does not look like a Google API key." — a save that never saved,
+    // leaving discovery on the local model while the UI implied a key was set.
+    expect(page).toMatch(/act\('save-key', \{ key: keyInput\.trim\(\) \}/);
+    expect(route).toMatch(/body\?\.apiKey \?\? body\?\.key/);
+  });
+});
