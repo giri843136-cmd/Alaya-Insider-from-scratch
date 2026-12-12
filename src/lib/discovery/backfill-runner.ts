@@ -88,8 +88,6 @@ async function drainText(deadline: number): Promise<ModalityOutcome> {
   // The resume point, restored from the last slice and saved as we go.
   const job = getJob('text-index');
   let cursor: string | null = job.state.cursor ? String(job.state.cursor) : null;
-  /** Consecutive slices that found nothing to do. Reset by any real progress. */
-  let emptySlices = 0;
   for (;;) {
     if (Date.now() > deadline) break;
     // The first call returns vectors immediately; the second is what makes the
@@ -132,35 +130,20 @@ async function drainText(deadline: number): Promise<ModalityOutcome> {
     });
 
     /**
-     * ONE EMPTY SLICE MUST NOT END THE RUN.
+     * WHEN IS THE CATALOGUE ACTUALLY FINISHED?
      *
-     * This is what made the index stop at 1,453 of 56,954 while telling the owner
-     * "the sweep has reached the end of the catalogue" — a sentence that was simply
-     * untrue, since 55,500 products still had no vector.
+     * Only when a pass that reached the END of it (`wrapped`) examined its rows and
+     * found NOTHING missing. That is the one local result that speaks for all 56,954
+     * products.
      *
-     * A slice can legitimately come back empty for several reasons that say nothing
-     * about the rest of the catalogue: its window happened to be full of rows that
-     * already had vectors, every row it found was throttled, or it landed on a
-     * stretch that fails to describe. Ending the whole sweep on that is the same
-     * class of mistake as the cursor itself — treating one position's result as a
-     * fact about the entire catalogue.
-     *
-     * So the loop now keeps ADVANCING through empty slices and only concludes when a
-     * full pass from the cursor back to the end produces nothing at all. `wrapped`
-     * means the sweep reached the end, so the next call starts from the top; a cycle
-     * that both wraps and embeds nothing is a genuine finish.
+     * Everything else keeps walking. An empty slice says nothing about the rest of
+     * the catalogue — its window may hold only rows already done, or everything it
+     * found may have been throttled — so the cursor advances and the sweep goes on.
+     * Requiring `out.embedded === 0` here was worse than wrong: once the last rows
+     * were written, the run kept making empty passes until its time budget was gone,
+     * which is also what starved the image stage that runs after this one.
      */
-    if (r.embedded === 0) {
-      emptySlices += 1;
-      // `wrapped` true = we reached the end of the catalogue this time. If the
-      // whole cycle was empty, that is the honest finish.
-      if (r.wrapped && emptySlices > 0 && out.embedded === 0) break;
-      // Otherwise keep walking: the empty stretch may be local to this position.
-      if (r.wrapped) emptySlices = 0;
-      continue;
-    }
-    emptySlices = 0;
-    if (r.remaining === 0 && r.wrapped) break;
+    if (r.wrapped && r.missingInWindow === 0) break;
   }
   return out;
 }

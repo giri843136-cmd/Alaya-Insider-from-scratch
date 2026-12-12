@@ -384,6 +384,28 @@ export async function backfillIndex(
    * full, so the position recorded is the last row this loop examined for a
    * decision, which is exactly where the next slice must start.)
    */
+  /**
+   * EVERY SUBJECT THAT ALREADY HAS A VECTOR UNDER ANY MODEL — read ONCE per slice.
+   *
+   * This is a set rather than a per-row lookup on purpose: asking the database once
+   * per product made a 20,000-row window 20,000 queries, which is what got this test
+   * OOM-killed. A bounded window plus a single indexed query keeps it cheap.
+   */
+  const coveredSubjects = (() => {
+    const set = new Set<string>();
+    try {
+      const seen = db
+        .prepare(
+          "SELECT DISTINCT subject FROM discovery_cache WHERE kind = 'text'",
+        )
+        .all() as Array<{ subject?: string }>;
+      for (const r of seen) if (r.subject) set.add(String(r.subject));
+    } catch {
+      /* an unreadable cache just means "nothing is covered" */
+    }
+    return set;
+  })();
+
   let lastExamined: string | null = null;
   for (const row of rows) {
     lastExamined = row.id as string;
@@ -394,7 +416,17 @@ export async function backfillIndex(
       continue;
     }
     const subject = subjectId(text);
-    if (cacheGet('text', subject, provider, model)) {
+    /**
+     * ANY MODEL COUNTS AS DONE — not only the one configured right now.
+     *
+     * Asking only for the current model made rows written by a DEGRADED embedder
+     * permanently invisible: the batch call falls back to the local hash model under
+     * rate limiting and keys its vector `local-hash-256`, so the next slice asked
+     * for a `gemini` vector, found none, re-embedded the row, and rewrote it under
+     * `local-hash-256` again — forever. The run reported thousands embedded while
+     * the stored row count never changed and the cursor kept circling.
+     */
+    if (coveredSubjects.has(subject)) {
       skipped++;
       continue;
     }
@@ -609,9 +641,22 @@ export function indexCoverage(): {
       const rows = db
         .prepare('SELECT kind, model, COUNT(*) AS n FROM discovery_cache GROUP BY kind, model')
         .all() as Array<{ kind: string; model: string; n: number }>;
-      const sum = (kind: string, model: string) =>
-        rows.filter((r) => r.kind === kind && r.model === model).reduce((a, b) => a + Number(b.n), 0);
-      return { text: sum('text', cfg.model), image: sum('image', imageCfg.model) };
+      /**
+       * COUNT DISTINCT ROWS, NOT ONE MODEL'S SLICE OF THEM.
+       *
+       * `sum('text', cfg.model)` counted only vectors carrying the configured model.
+       * A degraded embedder writes under `local-hash-256`, so those rows were real,
+       * stored, and searchable — and still reported as missing, which is how the
+       * panel showed 1,453 of 56,954 while thousands more sat in the table under a
+       * second model name. Counting every model gives the true number of products
+       * that have a description vector at all.
+       */
+      const distinct = (kind: string) =>
+        Number(
+          (db.prepare('SELECT COUNT(DISTINCT subject) AS n FROM discovery_cache WHERE kind = ?').get(kind) as any)?.n ??
+            0,
+        );
+      return { text: distinct('text'), image: distinct('image') };
     } catch {
       return { text: 0, image: 0 };
     }

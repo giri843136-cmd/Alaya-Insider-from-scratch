@@ -36,19 +36,30 @@ const read = (rel: string) => fs.readFileSync(path.join(REPO, rel), 'utf8');
 describe('the sweep does not end on one empty slice', () => {
   const runner = read('src/lib/discovery/backfill-runner.ts');
 
-  it('an empty slice advances the cursor instead of breaking the loop', () => {
-    const fn = runner.slice(runner.indexOf('async function drainText'), runner.indexOf('async function drainImage'));
-    // The regression: `if (r.embedded === 0) break;`
+  const drainText = () =>
+    runner.slice(runner.indexOf('async function drainText'), runner.indexOf('async function drainImage'));
+
+  it('NEVER breaks the loop on the result of a single slice', () => {
+    const fn = drainText();
+    // The regression this file exists for: `if (r.embedded === 0) break;`
     expect(fn).not.toMatch(/if \(r\.embedded === 0\) break;/);
-    expect(fn).toMatch(/if \(r\.embedded === 0\) \{/);
-    // And it must CONTINUE, so the next slice looks somewhere else.
-    expect(fn).toMatch(/continue;/);
+    // Nothing slice-local may end the sweep — not an empty slice, and not the
+    // slice's own `remaining` count, which reaches zero as soon as the slice's work
+    // is written, with tens of thousands of products still untouched.
+    expect(fn).not.toMatch(/r\.remaining === 0[^\n]*break/);
+    expect(fn).not.toMatch(/r\.embedded === 0[^\n]*break/);
   });
 
-  it('termination is decided by a wrapped, empty pass — not by one slice', () => {
-    const fn = runner.slice(runner.indexOf('async function drainText'), runner.indexOf('async function drainImage'));
-    expect(fn).toMatch(/emptySlices/);
-    expect(fn).toMatch(/r\.wrapped/);
+  it('terminates ONLY on a wrapped pass that found nothing missing', () => {
+    const fn = drainText();
+    // One condition, and it needs both halves: the sweep reached the end of the
+    // catalogue AND its rows all had vectors. That is the only local fact that
+    // speaks for the whole catalogue.
+    expect(fn).toMatch(/if \(r\.wrapped && r\.missingInWindow === 0\) break;/);
+    // The cursor is still advanced and persisted on every pass, so a restart
+    // resumes instead of re-walking.
+    expect(fn).toMatch(/cursor = r\.nextCursor/);
+    expect(fn).toMatch(/saveJob\('text-index'/);
   });
 
   it('the message NEVER claims the catalogue is finished from a stopped run', () => {

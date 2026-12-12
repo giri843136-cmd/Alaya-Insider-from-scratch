@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "beba3f07d6b071673f5c33790295a168a3d65eed",
-  "branch": "HEAD",
-  "committedAt": "2026-12-12T09:43:48+00:00",
+  "commit": "56a3a015f76d7090328677a8e59d707e2dff4757",
+  "branch": "arena/cc60ef82-alaya-insider-from-scratch",
+  "committedAt": "2026-12-12T11:04:07+00:00",
   "dirty": false,
-  "generatedAt": "2026-12-12T09:43:48.556Z",
+  "generatedAt": "2026-12-12T11:04:07.585Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
-  "fileCount": 2237,
-  "digest": "cc81231ea7eaf2eb20986d3c52e116a51252c4e35b47f47d4d58e9830f382e7f",
+  "fileCount": 2238,
+  "digest": "f382869692ad896856ff840be89695b8bb17b4141346aaf44eee2b1383d5645d",
   "files": [
     {
       "p": ".env.example",
@@ -7168,7 +7168,7 @@
     {
       "p": "src/app/admin/discovery/page.tsx",
       "s": 34736,
-      "h": "0943a918ada5c4f9b80a2b4d7488f9a4be89195155aa1aa8d778a51ed2eb91cf"
+      "h": "75045c5911ac789a6a200295cae84606b52504ba876c12ddbd037cc04e12a990"
     },
     {
       "p": "src/app/admin/hero/page.tsx",
@@ -9461,6 +9461,11 @@
       "h": "8b2e39ea8a9f38466d47ebe22f77bd81ded6403313fc8f1c0423d324777cecbe"
     },
     {
+      "p": "src/lib/__tests__/run-finishes-the-catalogue.guard.test.ts",
+      "s": 5475,
+      "h": "7b4cbf5bd780e98af3e6c250d6f10c7de3d3db2527836bb275293a66019d82aa"
+    },
+    {
       "p": "src/lib/__tests__/sanitize-editorial-html.test.ts",
       "s": 4104,
       "h": "1f6c1d9bfc684598ded23b39136301e3f6e73d25a8ca863267700d5ca183414b"
@@ -9612,8 +9617,8 @@
     },
     {
       "p": "src/lib/__tests__/sweep-does-not-end-early.guard.test.ts",
-      "s": 3406,
-      "h": "7343c2a0cf5cc2e3e0881704ebe6a35fad89c1e9a52242603111d5857393b742"
+      "s": 3978,
+      "h": "3a223d2c00959cd00f07c6a301afe9e36841625ae9d29ffb5dcb3583e96deab0"
     },
     {
       "p": "src/lib/__tests__/system-health-bounded-image-scan.guard.test.ts",
@@ -10377,8 +10382,8 @@
     },
     {
       "p": "src/lib/discovery/backfill-runner.ts",
-      "s": 11881,
-      "h": "09122e56177b1d9d7d8bf971d1fe6bc4e6601fedd1a35772d3f2a273e833f7f6"
+      "s": 11043,
+      "h": "7f5dd07b997c5992882c8525a36d28deae0031664532899b7e3e4ea09939a2ad"
     },
     {
       "p": "src/lib/discovery/embedding-selftest.ts",
@@ -10412,8 +10417,8 @@
     },
     {
       "p": "src/lib/discovery/vector-index.ts",
-      "s": 39265,
-      "h": "d6fe19748f729eb5f57732e8b53a0bdee6e86c9881e1d311d5cab1f7d0da550b"
+      "s": 41221,
+      "h": "941da25a3b75ef116fae8259ac94374d11b146f811b08d4e567ffa30534eab3d"
     },
     {
       "p": "src/lib/drop-list.ts",
