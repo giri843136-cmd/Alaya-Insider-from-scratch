@@ -582,9 +582,22 @@ export function cacheGet(kind: string, subject: string, provider: string, model:
   }
 }
 
+/**
+ * Persist a vector. RETURNS WHETHER IT LANDED, and says why not.
+ *
+ * It used to return `void` and swallow every failure in an empty catch — "the
+ * cache is an optimisation, never break a search to write it", which is right for
+ * a search and catastrophic for a BACKFILL. The backfill counted a row as
+ * indexed when the write merely did not throw, so a failing write produced a run
+ * that reported progress on every round while the index stayed at 0 / 56954 for
+ * as long as anyone cared to watch. The owner watched exactly that: "its moving
+ * but same thing ... its not hapenning".
+ *
+ * A write that fails is now information the caller must be able to see.
+ */
 export function cachePut(
   kind: string, subject: string, provider: string, model: string, vector: number[], inputs?: string,
-): void {
+): { ok: boolean; error?: string } {
   try {
     const buf = Buffer.alloc(vector.length * 4);
     for (let i = 0; i < vector.length; i++) buf.writeFloatLE(vector[i], i * 4);
@@ -597,8 +610,11 @@ export function cachePut(
            created_at = datetime('now')`,
       )
       .run(kind, subject, provider, model, vector.length, buf, inputs || null);
-  } catch {
-    /* cache is an optimisation: never break a search to write it */
+    return { ok: true };
+  } catch (e) {
+    // Never thrown: a search must still answer. But it is RETURNED, so a writer
+    // that cares (the backfill) can refuse to claim progress it did not make.
+    return { ok: false, error: String((e as Error)?.message ?? e).slice(0, 200) };
   }
 }
 

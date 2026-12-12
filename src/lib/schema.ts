@@ -598,10 +598,84 @@ function applyDiscoverySchema(db: ReturnType<typeof getDb>): void {
       latency_ms INTEGER
     );
   `);
+  /**
+   * `CREATE TABLE IF NOT EXISTS` DOES NOT ALTER AN EXISTING TABLE.
+   *
+   * THE DEFECT (owner, 2026-12-12 — "its moving but same thing ... Index coverage
+   * 0 / 56954, its not hapenning"):
+   *
+   * Production carries a `discovery_cache` created by an older release with only
+   * (kind, subject, vector, created_at) — no provider, model, dim or inputs.
+   * `IF NOT EXISTS` therefore did nothing at all, and EVERY vector write failed
+   * with "table discovery_cache has no column named provider".
+   *
+   * The write error was swallowed by an empty catch and the counter incremented on
+   * the ATTEMPT, so the backfill reported "Indexing… round 13" while the index
+   * stayed at zero. Reproduced against that legacy schema before fixing:
+   *
+   *     init threw: SqliteError: no such column: provider
+   *     cachePut → { ok: false, error: "table discovery_cache has no column named provider" }
+   *
+   * The fix is a real additive migration. The table is a CACHE by design
+   * (rebuildable from the catalogue at the cost of API calls), so a safe default
+   * is enough — and `dim` is DERIVED from the stored blob length rather than
+   * invented.
+   */
+  migrateDiscoveryCacheColumns(db);
+
   // Cheap lookups: "is this product cached for this model" runs per row.
   db.exec('CREATE INDEX IF NOT EXISTS idx_discovery_cache_lookup ON discovery_cache (kind, provider, model)');
   applyLexicalIndex(db);
   db.exec('CREATE INDEX IF NOT EXISTS idx_discovery_events_created ON discovery_events (created_at)');
+}
+
+/**
+ * Add the columns a pre-existing `discovery_cache` may be missing.
+ *
+ * Idempotent and purely additive: it never drops, renames or rewrites a row. A
+ * legacy vector is marked provider/model `legacy` so it can never be mistaken for
+ * a vector from the configured model — a row that does not name the model that
+ * produced it must not be served as if it did.
+ */
+function migrateDiscoveryCacheColumns(db: ReturnType<typeof getDb>): void {
+  let existing: Set<string>;
+  try {
+    existing = new Set(
+      (db.prepare('PRAGMA table_info(discovery_cache)').all() as Array<{ name: string }>).map((c) => c.name),
+    );
+  } catch {
+    return;
+  }
+  if (existing.size === 0) return;
+
+  const add = (name: string, ddl: string) => {
+    if (!existing.has(name)) db.exec(`ALTER TABLE discovery_cache ADD COLUMN ${name} ${ddl}`);
+  };
+  add('kind', "TEXT NOT NULL DEFAULT 'text'");
+  add('subject', "TEXT NOT NULL DEFAULT ''");
+  add('provider', "TEXT NOT NULL DEFAULT 'legacy'");
+  add('model', "TEXT NOT NULL DEFAULT 'legacy'");
+  add('dim', 'INTEGER NOT NULL DEFAULT 0');
+  add('inputs', 'TEXT');
+  add('created_at', "TEXT DEFAULT (datetime('now'))");
+
+  try {
+    // 4 bytes per float — measured, not guessed.
+    db.exec('UPDATE discovery_cache SET dim = LENGTH(vector) / 4 WHERE dim = 0 AND vector IS NOT NULL');
+  } catch {
+    /* nothing stored, nothing to derive */
+  }
+
+  // A legacy table may also lack the UNIQUE constraint the upsert relies on;
+  // without it every write is refused. Duplicate legacy rows can block it, which
+  // is why this is best-effort rather than fatal.
+  try {
+    db.exec(
+      'CREATE UNIQUE INDEX IF NOT EXISTS idx_discovery_cache_unique ON discovery_cache (kind, subject, provider, model)',
+    );
+  } catch {
+    /* duplicates present: inserts still work, they just do not conflict */
+  }
 }
 
 /**

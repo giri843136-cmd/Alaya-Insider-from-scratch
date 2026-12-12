@@ -53,6 +53,7 @@ export async function GET() {
   /** Published products that really carry a photograph (same predicate as the health panel). */
   let illustrated = 0;
   let cacheRows = 0;
+  let stored: Array<{ kind: string; provider: string; model: string; n: number }> = [];
   let recent: any[] = [];
   try {
     const db = getDb();
@@ -64,6 +65,28 @@ export async function GET() {
         .get() as { n: number })?.n ?? 0,
     );
     cacheRows = cacheCount();
+    /**
+     * WHAT IS ACTUALLY STORED, per kind and per model — the number that ends the
+     * guessing.
+     *
+     * `coverage.indexed` is DERIVED: it re-scans the catalogue, recomputes the
+     * subject key for every product and looks each one up. If anything in that
+     * path disagrees with what the backfill wrote (a different model string, a
+     * subject key computed from different text), the bar reads 0 forever while the
+     * run reports progress — which is exactly the state the owner was stuck in
+     * ("its moving but same thing ... its not hapenning").
+     *
+     * These counts come straight from the cache table with no derivation at all,
+     * so comparing them against the derived figure says immediately whether the
+     * problem is the WRITE or the READ.
+     */
+    try {
+      stored = db
+        .prepare('SELECT kind, provider, model, COUNT(*) AS n FROM discovery_cache GROUP BY kind, provider, model ORDER BY kind, n DESC')
+        .all() as Array<{ kind: string; provider: string; model: string; n: number }>;
+    } catch {
+      stored = [];
+    }
     recent = db
       .prepare('SELECT mode, provider, status, results, latency_ms, created_at FROM discovery_events ORDER BY id DESC LIMIT 20')
       .all();
@@ -141,6 +164,10 @@ export async function GET() {
       imageIndexMatchesEngine: imageIndex.provider === cfg.name && imageIndex.model === cfg.model,
       truncated: index.truncated,
       cacheRows,
+      // Ground truth, NOT derived: how many vectors were actually written,
+      // broken down by kind and model. Compare with coverage.indexed to tell a
+      // failed WRITE from a failed READ.
+      stores: stored,
     },
     recent,
   });
