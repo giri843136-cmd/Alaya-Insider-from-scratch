@@ -207,13 +207,11 @@ export async function backfillEverything(): Promise<BackfillRun> {
       : textDone && imageDone
         ? `Done. Text ${coverage.text.indexed}/${coverage.text.indexable}, images ${coverage.image.indexed}/${coverage.image.indexable}.`
         : embeddedTotal === 0 && text.throttled + image.throttled > 0
-          ? `Nothing indexed this pass: the AI provider rate-limited ${
+          ? `Nothing indexed this pass: the AI provider refused ${
               text.throttled + image.throttled
-            } items. THAT IS A QUOTA CEILING, NOT A TRANSIENT FAULT. The free tier counts every TEXT as one request (100 per minute, about 1,000 per day), so ${(
+            } items on quota. That is a rate limit, not a fault in your catalogue. It refills every minute, and the schedule will spend it — ${(
               coverage.text.indexable - coverage.text.indexed
-            ).toLocaleString()} remaining products need roughly ${Math.ceil(
-              (coverage.text.indexable - coverage.text.indexed) / 1000,
-            ).toLocaleString()} more days at that ceiling — and no retry can beat it. Raise the key to a paid tier in hPanel, or accept a slow drift; search keeps working meanwhile on what is already indexed.`
+            ).toLocaleString()} products are still waiting, and the count moves whenever the quota has room. Nothing to press.`
           : embeddedTotal === 0 && (text.degraded || text.fallbackReason)
             /**
              * THE EMBEDDER IS DEGRADING. Say so in words the owner can act on.

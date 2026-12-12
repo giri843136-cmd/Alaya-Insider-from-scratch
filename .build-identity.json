@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "cae00b091312358e61cec1c18d6641725aa33c9a",
+  "commit": "b49b0d76b95e96ef57935bf68b8570e702bc17a2",
   "branch": "arena/cc60ef82-alaya-insider-from-scratch",
-  "committedAt": "2026-12-12T12:39:21+00:00",
+  "committedAt": "2026-12-12T13:03:55+00:00",
   "dirty": false,
-  "generatedAt": "2026-12-12T12:39:21.708Z",
+  "generatedAt": "2026-12-12T13:03:55.404Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
-  "fileCount": 2241,
-  "digest": "d848ffc5f94e3ef9a6105d5b2b2b939c841b8b7d1efd018bcd36d20df1894060",
+  "fileCount": 2242,
+  "digest": "a0333c4878648327bce868ede1003878ee2281986de6ad0acb6c93de4a469123",
   "files": [
     {
       "p": ".env.example",
@@ -7167,8 +7167,8 @@
     },
     {
       "p": "src/app/admin/discovery/page.tsx",
-      "s": 34736,
-      "h": "33b264ef5535fbe5a88d196447622fc144b541630de13c0371592da3b2144a64"
+      "s": 35259,
+      "h": "d46a1a6b4b2234e193d7157ae626be7ecd20aec5370c61be4115f63761b5b158"
     },
     {
       "p": "src/app/admin/hero/page.tsx",
@@ -8837,8 +8837,8 @@
     },
     {
       "p": "src/lib/__tests__/embed-quota-is-per-text.guard.test.ts",
-      "s": 4360,
-      "h": "6b56aa24d8fcb7118762cb7a810eda0074051394308988b895ae9683630eb0e7"
+      "s": 4590,
+      "h": "9a879e50f0514608967fe1d812b3d7779a0f91bc10ca4b92c8c70e98e74b0e10"
     },
     {
       "p": "src/lib/__tests__/existing-database-is-never-reseeded.guard.test.ts",
@@ -9289,6 +9289,11 @@
       "p": "src/lib/__tests__/persistent-media-routes.guard.test.ts",
       "s": 1451,
       "h": "b6f80d41a71a5d1c53d9fe11968b80a0c16d52489cf7ab87987c9d192f5f517d"
+    },
+    {
+      "p": "src/lib/__tests__/photo-ceiling-is-local.guard.test.ts",
+      "s": 3836,
+      "h": "f65755feb1a1cedf9e3163e18ae9515a1ce3c0ee9a71cfe00165844ae249a77c"
     },
     {
       "p": "src/lib/__tests__/placement-audit-route.test.ts",
@@ -10397,8 +10402,8 @@
     },
     {
       "p": "src/lib/discovery/backfill-runner.ts",
-      "s": 14379,
-      "h": "58b7e413f85e5702a2e4d106d7083b12f5d028908fc6ea0fabe7eb73aef1fd8d"
+      "s": 14126,
+      "h": "1cb156287bcbd8f44d3be3499352f0603de5ebfeb4d260e229c0efe343c35ef8"
     },
     {
       "p": "src/lib/discovery/embedding-selftest.ts",
@@ -10432,8 +10437,8 @@
     },
     {
       "p": "src/lib/discovery/vector-index.ts",
-      "s": 42993,
-      "h": "a4ab534287adca16bd86bdbe550379188c0030d08767359b4616fd25d6d60777"
+      "s": 43164,
+      "h": "e2d914ff46301197ee48c3523eb074f963afe7ffe40c4c6af0b4634b0961d6d6"
     },
     {
       "p": "src/lib/drop-list.ts",
@@ -10527,8 +10532,8 @@
     },
     {
       "p": "src/lib/image-integrity.ts",
-      "s": 5623,
-      "h": "7422663b005ad2df63146493553cbbe1b38ca55414d7f1ae2b300fa597bb3803"
+      "s": 6558,
+      "h": "963f723bbb214632e3620475c3fb4aa9b95e600c810ae7eac6bf9d35fedefaa6"
     },
     {
       "p": "src/lib/image-provenance-csv.ts",

@@ -93,6 +93,25 @@ function exists(ref: string, root: string): boolean | null {
 export const HAS_IMAGE_DATA_SQL =
   "(COALESCE(primary_image, '') <> '' OR (COALESCE(gallery_images, '') <> '' AND COALESCE(gallery_images, '') <> '[]'))";
 
+/**
+ * SQL predicate: "the photograph is a file WE HOLD", not a URL on someone else's
+ * server.
+ *
+ * The difference is the whole of photo search. `readProductImage()` reads bytes from
+ * this machine — nothing else — so a product whose `primary_image` is a supplier URL
+ * can never produce an image vector, however convincingly it renders on the site.
+ *
+ * The panel used `HAS_IMAGE_DATA_SQL` for this ceiling, so it reported
+ * "56,954 of 56,954 have a photograph" in the same breath as "On this server: 0"
+ * and a photo bar of 185. Every number was individually sourced and the sentence
+ * they made was false: it told the owner photo search was ready when the set it can
+ * actually cover was empty.
+ *
+ * Keep it beside its sibling so the two can never be confused again.
+ */
+export const HAS_LOCAL_IMAGE_SQL =
+  "(primary_image LIKE '/api/uploads/%' OR primary_image LIKE '/images/%' OR primary_image LIKE 'public/%')";
+
 export function checkImageIntegrity(
   rows: Array<{ slug: string; primary_image?: string | null; gallery_images?: string | unknown }>,
   root: string = process.cwd(),

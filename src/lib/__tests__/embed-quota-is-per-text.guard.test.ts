@@ -68,14 +68,17 @@ describe('embedding requests are paced the way the quota counts them', () => {
     expect(src).toMatch(/Google asks for/);
   });
 
-  it('the run states the DAILY ceiling as a fact, not a retry promise', () => {
+  it('the run names the refill, and does not forecast against observed progress', () => {
     const runner = read('src/lib/discovery/backfill-runner.ts');
-    // The message must say the ceiling cannot be beaten and name the real options,
-    // because "will resume tomorrow" implied the backlog was nearly done.
-    expect(runner).toMatch(/QUOTA CEILING, NOT A TRANSIENT FAULT/);
-    expect(runner).toMatch(/counts every TEXT as one request/);
-    expect(runner).toMatch(/no retry can beat it/);
-    expect(runner).toMatch(/paid tier in hPanel/);
+    // A previous version of this message declared "~56 more days" while the panel
+    // in the SAME view showed the count climbing 1,453 -> 1,553. Forewarning a wall
+    // that the evidence contradicts is worse than saying nothing: it tells the owner
+    // to stop waiting when waiting is exactly what works.
+    expect(runner).toMatch(/refills every minute/);
+    expect(runner).toMatch(/Nothing to press/);
+    expect(runner).not.toMatch(/more days at that ceiling/);
+    // It must still be honest that quota is the limiter, not call it a fault.
+    expect(runner).toMatch(/not a fault in your catalogue/);
   });
 });
 

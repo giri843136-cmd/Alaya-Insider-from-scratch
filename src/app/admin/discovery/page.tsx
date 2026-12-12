@@ -123,7 +123,7 @@ const BATCH_SIZES = [20, 40, 80, 150];
  * Bumped whenever this page's behaviour changes. Shown in the heading so the
  * deployed build can be identified from a screenshot alone.
  */
-const DISCOVERY_PANEL_BUILD = '2026-12-12j';
+const DISCOVERY_PANEL_BUILD = '2026-12-12k';
 
 export default function AdminDiscovery() {
   const [status, setStatus] = useState<Status | null>(null);
@@ -513,9 +513,15 @@ export default function AdminDiscovery() {
             </div>
             <ProgressBar percent={honest ? honest.image.percent : 0} tone="forest" />
             <p className="mt-1 text-[11px] text-gray-500">
-              Only products with a photograph can be photo-searched (
+              {/* THE CEILING IS FILES ON THIS SERVER, NOT PRODUCTS WITH A LINK. */
+              /* readProductImage() can only read what is on this machine, so a
+                 supplier URL can never become a photo vector however well it
+                 renders. The old caption said "56,954 of 56,954 have one" beside
+                 "On this server: 0" — every number sourced, the sentence false. */}
+              Photo search can only use photographs held on this server (
               {(honest?.image.indexable ?? 0).toLocaleString()} of{' '}
-              {published.toLocaleString()} have one).
+              {published.toLocaleString()} so far). Supplier links still display on
+              the site; they are collected below before they can be searched.
             </p>
           </div>
         </div>

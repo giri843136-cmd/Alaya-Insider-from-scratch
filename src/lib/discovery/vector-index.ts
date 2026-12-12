@@ -18,7 +18,7 @@
 import getDb from '../db';
 import { cacheGet, cachePut, subjectId, providerConfig, imageProviderConfig } from './provider';
 import { fenceCatalogueText } from './prompt-fence';
-import { HAS_IMAGE_DATA_SQL } from '../image-integrity';
+import { HAS_LOCAL_IMAGE_SQL } from '../image-integrity';
 
 /**
  * How many published products the similarity index may hold.
@@ -634,7 +634,7 @@ export function indexCoverage(): {
         db
           .prepare(
             `SELECT COUNT(*) AS n FROM products
-              WHERE status='published' AND deleted_at IS NULL AND ${HAS_IMAGE_DATA_SQL}`,
+              WHERE status='published' AND deleted_at IS NULL AND ${HAS_LOCAL_IMAGE_SQL}`,
           )
           .get() as any
       )?.n ?? 0,
@@ -936,13 +936,16 @@ export async function backfillImageIndex(
   // belong in this scan at all. Selecting the whole catalogue meant the loop
   // spent its `limit` budget on rows with nothing to embed: on the production
   // catalogue 20 of 57,636 products carry an image, so a "backfill 40" pass was
-  // 40 rows read, ~0 embedded, and the counter never moved. HAS_IMAGE_DATA_SQL is
-  // the same predicate the health panel uses, so "imagesMissing" and the work
-  // this does finally count the same set.
+  // 40 rows read, ~0 embedded, and the counter never moved.
+  //
+  // The LOCAL predicate, not the "has some image data" one: only a file on THIS server can be
+  // read and embedded. Counting supplier URLs here selected 56,954 rows, every one
+  // of which `readProductImage` would refuse, so the loop spent its whole scan on
+  // rows that could never produce a vector.
   const rows = getDb()
     .prepare(
       `SELECT id, slug, primary_image FROM products
-        WHERE status = 'published' AND deleted_at IS NULL AND ${HAS_IMAGE_DATA_SQL}
+        WHERE status = 'published' AND deleted_at IS NULL AND ${HAS_LOCAL_IMAGE_SQL}
         ORDER BY id LIMIT ?`,
     )
     .all(backfillScanLimit()) as Record<string, any>[];
