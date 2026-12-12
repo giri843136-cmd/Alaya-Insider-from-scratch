@@ -118,6 +118,20 @@ async function drainText(deadline: number): Promise<ModalityOutcome> {
     // inviting another press with no information.
     out.scanned += r.scanned ?? 0;
     out.missingFound += r.missingInWindow ?? 0;
+    /**
+     * CARRY THE DIAGNOSIS OUT OF THE SLICE.
+     *
+     * `throttled`, `degraded` and `writeError` were all dropped on the floor here,
+     * so every run reported a zero for them no matter what happened — and the one
+     * question that mattered ("is Google refusing us?") was answered with a
+     * hard-coded 0. A run that finds thousands of rows needing vectors and stores
+     * none must be able to name the reason.
+     */
+    out.throttled += r.throttled ?? 0;
+    if (!out.writeError && r.writeError) out.writeError = r.writeError;
+    out.degraded = out.degraded || Boolean(r.degraded);
+    out.fallbackModel = out.fallbackModel ?? r.fallbackModel ?? null;
+    out.fallbackReason = out.fallbackReason ?? r.fallbackReason ?? null;
 
     // ADVANCE AND PERSIST. Saving after each slice means a restart resumes rather
     // than re-walking, and a wrapped cursor sends the next sweep to the top of the
@@ -159,6 +173,7 @@ async function drainImage(deadline: number): Promise<ModalityOutcome> {
     out.skipped += r.skipped;
     out.failed += r.failed;
     out.remaining = r.remaining;
+    out.throttled += r.throttled ?? 0;
     if (!out.writeError && r.writeError) out.writeError = r.writeError;
     out.degraded = out.degraded || r.degraded;
     out.fallbackModel = out.fallbackModel ?? r.fallbackModel;
@@ -193,6 +208,21 @@ export async function backfillEverything(): Promise<BackfillRun> {
         ? `Done. Text ${coverage.text.indexed}/${coverage.text.indexable}, images ${coverage.image.indexed}/${coverage.image.indexable}.`
         : embeddedTotal === 0 && text.throttled + image.throttled > 0
           ? `Nothing indexed this pass: Google rate-limited ${text.throttled + image.throttled} items. That is a quota limit, not a fault — the run will continue from where it stopped. If this repeats every time, the API key has hit its daily free-tier ceiling and will resume tomorrow.`
+          : embeddedTotal === 0 && (text.degraded || text.fallbackReason)
+            /**
+             * THE EMBEDDER IS DEGRADING. Say so in words the owner can act on.
+             *
+             * The provider falls back to the local word-match model when the AI
+             * service refuses, so "indexed N" can be true and useless at the same
+             * time: the vectors exist but they are word-match, not meaning. Naming
+             * the cause is the difference between a run that quietly dilutes search
+             * and a run that tells the owner the key is being rejected.
+             */
+            ? `Indexed nothing meaningful this pass: the AI embedder is refusing requests and every item fell back to the local word-match model (${text.fallbackReason ?? 'no reason given'}${
+                text.fallbackModel ? `, ${text.fallbackModel}` : ''
+              }). Search would only match words, not meaning. The catalogue is NOT finished — ${(
+                coverage.text.indexable - coverage.text.indexed
+              ).toLocaleString()} products still have no proper vector. Check the AI search key and its quota in hPanel.`
           : embeddedTotal === 0
             // NEVER CLAIM THE CATALOGUE IS FINISHED FROM A STOPPED RUN. The old
             // wording said "the sweep has reached the end of the catalogue" while
