@@ -123,7 +123,7 @@ const BATCH_SIZES = [20, 40, 80, 150];
  * Bumped whenever this page's behaviour changes. Shown in the heading so the
  * deployed build can be identified from a screenshot alone.
  */
-const DISCOVERY_PANEL_BUILD = '2026-12-12c';
+const DISCOVERY_PANEL_BUILD = '2026-12-12d';
 
 export default function AdminDiscovery() {
   const [status, setStatus] = useState<Status | null>(null);
@@ -491,6 +491,12 @@ export default function AdminDiscovery() {
             read back, and deleted, with each step named. This is what ends a loop of
             plausible explanations.
           */}
+          {status && !status.selfTest && (
+            <p className="mt-2 text-[11px] text-red-700">
+              The self-test gave no answer at all — the status response did not carry one. That is a
+              fault in the reporting, not evidence about the index; it should never be silent.
+            </p>
+          )}
           {status?.selfTest && (
             <div className="mt-3 border-t border-slate-200 pt-2">
               <p className="text-xs font-semibold text-slate-700 mb-1">

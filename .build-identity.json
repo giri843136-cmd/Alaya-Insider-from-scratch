@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "5252818f1aac89eb27019c8597c51dccae62d18a",
+  "commit": "c4839c4ceab5c643d07f761370f609d2d27678cf",
   "branch": "arena/cc60ef82-alaya-insider-from-scratch",
-  "committedAt": "2026-12-12T06:58:03+00:00",
+  "committedAt": "2026-12-12T07:18:33+00:00",
   "dirty": false,
-  "generatedAt": "2026-12-12T06:58:03.273Z",
+  "generatedAt": "2026-12-12T07:18:33.269Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
   "fileCount": 2231,
-  "digest": "afaaba344042e5e3f61c59581052da6b524c6fe9d8d4bacd792ccb789777cfd3",
+  "digest": "8f95dabe666b85b19cb85052a3534ecd9becd38525088ac3b8d44c99432c317d",
   "files": [
     {
       "p": ".env.example",
@@ -7162,8 +7162,8 @@
     },
     {
       "p": "src/app/admin/discovery/page.tsx",
-      "s": 41550,
-      "h": "c6776c3623f583b222c00ef3c4d432749ace290927ef4803bb42ca67b6155f25"
+      "s": 41879,
+      "h": "782cdb30723f8b2d7e21b71d9c9383c413aa491869d9312ad97adba266e6dcc6"
     },
     {
       "p": "src/app/admin/hero/page.tsx",
@@ -7387,8 +7387,8 @@
     },
     {
       "p": "src/app/api/admin/discovery/route.ts",
-      "s": 14092,
-      "h": "b1d7f0cfefd75f7f47dc552c10629f35c5d5b7497a30502bf51c041478bce8ab"
+      "s": 14473,
+      "h": "601c7e42b5e14c7a0cd7872512e709e5736fecfaa64021f53126e7b9f955e448"
     },
     {
       "p": "src/app/api/admin/discovery/run-all/route.ts",
@@ -9062,8 +9062,8 @@
     },
     {
       "p": "src/lib/__tests__/index-selftest.guard.test.ts",
-      "s": 3752,
-      "h": "899b993966d77914a7fd2f28ee21e4bed4f09705415fe63ec8e5f09f392f6d0f"
+      "s": 5335,
+      "h": "6f790793003e6c06f8e0d8d7ed4c275e87be1e7ed8828979ada08f758a12c54f"
     },
     {
       "p": "src/lib/__tests__/index-write-honesty.guard.test.ts",

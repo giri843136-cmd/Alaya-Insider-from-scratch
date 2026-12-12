@@ -165,27 +165,36 @@ export async function GET() {
       imageIndexMatchesEngine: imageIndex.provider === cfg.name && imageIndex.model === cfg.model,
       truncated: index.truncated,
       cacheRows,
-      // Ground truth, NOT derived: how many vectors were actually written,
-      // broken down by kind and model. Compare with coverage.indexed to tell a
-      // failed WRITE from a failed READ.
-      stores: stored,
-      /**
-       * A MEASUREMENT, not a deduction.
-       *
-       * Every failed attempt at this so far was explained by a theory — the budget,
-       * the batching, the table migration — and each theory was a real defect whose
-       * fix still left the bar at zero. This performs the actual write, reads it
-       * back, and answers "is the index writable, here, now" in one glance, so the
-       * next step is decided by evidence instead of by whoever has the floor.
-       */
-      selfTest: (() => {
-        try {
-          return embeddingSelfTest();
-        } catch (e) {
-          return { ok: false, failedAt: 'self-test crashed', steps: [], detail: String((e as Error)?.message ?? e) };
-        }
-      })(),
+
     },
+    /**
+     * TOP LEVEL, not inside `coverage`.
+     *
+     * These two were nested under `coverage` while the panel read them from the
+     * response root, so both were `undefined` and the panel fell into its "nothing
+     * is stored" branch — printing "None. Not one vector has been stored" from a
+     * MISSING FIELD rather than a measured zero. That is the exact failure the whole
+     * self-test exists to prevent, reintroduced by my own placement mistake, so the
+     * fix is also a guard: index-selftest.guard.test.ts now asserts both keys are
+     * present at the top level of the JSON.
+     */
+    /**
+     * A MEASUREMENT, not a deduction.
+     *
+     * Every failed attempt at this so far was explained by a theory — the budget,
+     * the batching, the table migration — and each theory was a real defect whose
+     * fix still left the bar at zero. This performs the actual write, reads it
+     * back, and answers "is the index writable, here, now" in one glance, so the
+     * next step is decided by evidence instead of by whoever has the floor.
+     */
+    selfTest: (() => {
+      try {
+        return embeddingSelfTest();
+      } catch (e) {
+        return { ok: false, failedAt: 'self-test crashed', steps: [], detail: String((e as Error)?.message ?? e) };
+      }
+    })(),
+    stores: stored,
     recent,
   });
 }
