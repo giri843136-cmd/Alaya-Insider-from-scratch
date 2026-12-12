@@ -92,10 +92,22 @@ jobs:
           # pointless work against a rate-limited API.
           for i in $(seq 1 "$ROUNDS"); do
             echo "── round ${i} ──"
+            # CAPTURE THE HEADERS, NOT JUST THE STATUS.
+            #
+            # This job reported "HTTP 307" for a POST to a route that exists and
+            # answers 200 — and a bare status told nobody where it was being sent.
+            # A redirect that appears without a code change is an edge configuration,
+            # and the Location header is the only thing that names it.
             code=$(curl --silent --show-error --max-time 120 \
+              --dump-header /tmp/index.headers \
               --output /tmp/index.json --write-out '%{http_code}' \
               --header "x-cron-secret: ${CRON_SECRET}" \
               --request POST "${SITE_URL}/api/cron/discovery" || echo "000")
+
+            if [ -s /tmp/index.headers ]; then
+              echo "── response headers ──"
+              grep -iE '^(HTTP/|location|server|x-vercel|x-powered|content-type)' /tmp/index.headers || true
+            fi
 
             echo "HTTP ${code}"
             cat /tmp/index.json 2>/dev/null || true
@@ -109,7 +121,10 @@ jobs:
               break
             fi
             if [ "$code" != "200" ]; then
-              echo "::error title=Index run failed::HTTP ${code} from ${SITE_URL}/api/cron/discovery"
+              # Name the destination. "HTTP 307" alone is unactionable; the Location
+              # is what identifies the edge rule inserting itself.
+              loc=$(grep -i '^location:' /tmp/index.headers 2>/dev/null | head -1 | tr -d '\r' || true)
+              echo "::error title=Index run failed::HTTP ${code} from ${SITE_URL}/api/cron/discovery${loc:+ — redirected to ${loc}}"
               exit 1
             fi
 
