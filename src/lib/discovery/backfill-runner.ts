@@ -25,7 +25,7 @@
  * it says so and reports the embedder's own error rather than the reason being
  * swallowed.
  */
-import { embedText, embedImage, imageProviderConfig, providerConfig, providerStatus } from './provider';
+import { embedText, embedTextBatch, embedImage, imageProviderConfig, providerConfig, providerStatus } from './provider';
 import { backfillIndex, backfillImageIndex, indexCoverage, invalidateImageIndex, invalidateIndex } from './vector-index';
 
 /** Stop starting new work after this long so a request can still answer. */
@@ -47,6 +47,13 @@ export type ModalityOutcome = {
   skipped: number;
   failed: number;
   remaining: number;
+  /**
+   * Items the provider THROTTLED (HTTP 429) or failed to answer. They are left
+   * unindexed on purpose so a later slice retries them remotely; counting them
+   * separately is what lets the panel say "the provider is rate-limiting us"
+   * instead of showing a bar that mysteriously stops moving.
+   */
+  throttled: number;
   rounds: number;
   degraded: boolean;
   fallbackModel: string | null;
@@ -65,7 +72,7 @@ export type BackfillRun = {
 };
 
 function emptyOutcome(): ModalityOutcome {
-  return { embedded: 0, skipped: 0, failed: 0, remaining: 0, rounds: 0, degraded: false, fallbackModel: null, fallbackReason: null };
+  return { embedded: 0, skipped: 0, failed: 0, remaining: 0, throttled: 0, rounds: 0, degraded: false, fallbackModel: null, fallbackReason: null };
 }
 
 async function drainText(deadline: number): Promise<ModalityOutcome> {
@@ -73,7 +80,14 @@ async function drainText(deadline: number): Promise<ModalityOutcome> {
   const out = emptyOutcome();
   for (;;) {
     if (Date.now() > deadline) break;
-    const r = await backfillIndex(cfg.name, cfg.model, (text) => embedText(text), { limit: PAGE });
+    // The first call returns vectors immediately; the second is what makes the
+    // catalogue reachable at all — one request per 100 products instead of one
+    // per product. See embedTextBatch for why the per-item version could never
+    // finish 57,000 rows.
+    const r = await backfillIndex(cfg.name, cfg.model, (text) => embedText(text), {
+      limit: PAGE,
+      embedBatch: (texts) => embedTextBatch(texts),
+    });
     out.rounds += 1;
     out.embedded += r.embedded;
     out.skipped += r.skipped;
@@ -143,6 +157,8 @@ export async function backfillEverything(): Promise<BackfillRun> {
         ? 'Nothing to do — every indexable product is already indexed.'
         : textDone && imageDone
           ? `Done. Text ${coverage.text.indexed}/${coverage.text.indexable}, images ${coverage.image.indexed}/${coverage.image.indexable}.`
-          : `Indexed ${embeddedTotal} so far. Press again or let the schedule finish it.`,
+          : text.throttled + image.throttled > 0
+            ? `Indexed ${embeddedTotal} so far. Google rate-limited ${text.throttled + image.throttled} items this pass — they were left for the next pass rather than stored as weaker word-match vectors. Keep it running, or let the schedule continue.`
+            : `Indexed ${embeddedTotal} so far. Press again or let the schedule finish it.`,
   };
 }
