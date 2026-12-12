@@ -366,7 +366,23 @@ export async function backfillIndex(
   // the slice is full. The previous version kept collecting past the limit and then
   // embedded all of it.
   const missing: Array<{ row: Record<string, any>; text: string; subject: string }> = [];
+  /**
+   * THE LAST ROW ACTUALLY DEALT WITH — not the last row looked at.
+   *
+   * These differ, and the difference silently loses products. A slice with
+   * `limit = 100` over a `scanLimit = 20,000` window finds 100 missing rows early
+   * and stops collecting; the loop has still WALKED the whole 20,000 window to
+   * count skips. Using the window's last id as the cursor therefore jumped the
+   * resume point to row 20,000, and every genuinely-missing row between the
+   * hundredth and the twenty-thousandth was stepped over and never visited again.
+   *
+   * (`rows` is scanned lazily here: the break happens as soon as the slice is
+   * full, so the position recorded is the last row this loop examined for a
+   * decision, which is exactly where the next slice must start.)
+   */
+  let lastExamined: string | null = null;
   for (const row of rows) {
+    lastExamined = row.id as string;
     if (missing.length >= limit) break;
     const text = productText(row);
     if (!text.trim()) {
@@ -486,7 +502,12 @@ export async function backfillIndex(
    * catalogue, so the next slice starts again from the top and catches anything
    * that was skipped, failed, or added since.
    */
-  const lastRow = rows.length > 0 ? (rows[rows.length - 1].id as string) : null;
+  /**
+   * Resume from the last row EXAMINED. `wrapped` means this slice walked to the end
+   * of the catalogue, so the next sweep starts at the top to catch rows that failed
+   * and products added since.
+   */
+  const lastRow = lastExamined;
   const wrapped = rows.length < scanLimit;
 
   invalidateIndex();

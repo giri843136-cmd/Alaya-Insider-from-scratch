@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "9b61023d6783ceee7b0924cde63915b6db5b1d38",
+  "commit": "78be38ea50207df504f5f1175d8ef9510baa6eec",
   "branch": "arena/cc60ef82-alaya-insider-from-scratch",
-  "committedAt": "2026-12-12T08:52:06+00:00",
+  "committedAt": "2026-12-12T09:17:11+00:00",
   "dirty": false,
-  "generatedAt": "2026-12-12T08:52:06.865Z",
+  "generatedAt": "2026-12-12T09:17:11.907Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
-  "fileCount": 2235,
-  "digest": "3e259dc8e05e0b91e72de7f71c8fe7812b90c6476b6ad55317433aac6da86874",
+  "fileCount": 2236,
+  "digest": "02644eb0755741a962c04b10db58997d1f19bb117289e05159b5f44a8b0374f1",
   "files": [
     {
       "p": ".env.example",
@@ -8741,6 +8741,11 @@
       "h": "22d9cd9c568cf81fe68f003d24b75526eafc71f284785685559be5aea1eccc0b"
     },
     {
+      "p": "src/lib/__tests__/cursor-loses-nothing.guard.test.ts",
+      "s": 4104,
+      "h": "5f20ee94a36de959ca6da87db56edf3907a78060dd118ec165c0c7e5d0bae994"
+    },
+    {
       "p": "src/lib/__tests__/customer-form-api-integrity.test.ts",
       "s": 2873,
       "h": "198737c49eae6a302dc0c0c1d2dc24c17eee1efba8c743b076a749a6e7e6f30d"
@@ -10402,8 +10407,8 @@
     },
     {
       "p": "src/lib/discovery/vector-index.ts",
-      "s": 37976,
-      "h": "644f15ea0528e939ecb2d76d99aef6e81f897b78a4ae9b9b8e5ca50537d1d29b"
+      "s": 39012,
+      "h": "e20eb701ec972bf332db3df6459891093b36323802c5f95311417fb10c27df33"
     },
     {
       "p": "src/lib/drop-list.ts",
