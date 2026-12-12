@@ -53,6 +53,19 @@ describe('embedding requests are paced the way the quota counts them', () => {
     expect(src).toMatch(/paceState\.keyId !== keyId/);
   });
 
+  it("WAITS OUT the delay Google names — reading it was not enough", () => {
+    const src = provider();
+    // Production: 100 found, 100 refused, twice in a row. The delay was parsed into
+    // a log line and never acted on, so every attempt inside Google's stated window
+    // earned another 429 and spent more of the same exhausted quota.
+    expect(src).toMatch(/blockedUntil/);
+    expect(src).toMatch(/paceState\.blockedUntil = until/);
+    // The pacer must check it BEFORE spending.
+    const pace = src.slice(src.indexOf('const pace = async'));
+    expect(pace.indexOf('blockedUntil')).toBeGreaterThan(-1);
+    expect(pace.indexOf('blockedUntil')).toBeLessThan(pace.indexOf('spentInWindow + texts'));
+  });
+
   it("reads Google's own retry delay instead of guessing", () => {
     const src = provider();
     expect(src).toMatch(/export function retryDelayMs/);
