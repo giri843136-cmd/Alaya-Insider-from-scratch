@@ -299,6 +299,10 @@ export async function backfillIndex(
   nextCursor: string | null;
   /** True when this slice reached the last row — the sweep wrapped. */
   wrapped: boolean;
+  /** Catalogue rows this slice examined — the denominator of a fruitless pass. */
+  scanned: number;
+  /** Rows within that window that still had no vector. */
+  missingInWindow: number;
 }> {
   /**
    * BOUNDED ON BOTH SIDES — and this is what the process was dying of.
@@ -520,6 +524,8 @@ export async function backfillIndex(
     writeError,
     nextCursor: wrapped ? null : lastRow,
     wrapped,
+    scanned: rows.length,
+    missingInWindow: missing.length,
   };
 }
 

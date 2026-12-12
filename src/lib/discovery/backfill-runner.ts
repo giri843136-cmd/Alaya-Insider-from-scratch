@@ -55,6 +55,10 @@ export type ModalityOutcome = {
    * instead of showing a bar that mysteriously stops moving.
    */
   throttled: number;
+  /** Catalogue rows this run examined. */
+  scanned: number;
+  /** Rows in those windows that still needed a vector. */
+  missingFound: number;
   /** Why vectors could not be STORED, when that is what stopped the bar moving. */
   writeError: string | null;
   rounds: number;
@@ -75,7 +79,7 @@ export type BackfillRun = {
 };
 
 function emptyOutcome(): ModalityOutcome {
-  return { embedded: 0, skipped: 0, failed: 0, remaining: 0, throttled: 0, writeError: null, rounds: 0, degraded: false, fallbackModel: null, fallbackReason: null };
+  return { embedded: 0, skipped: 0, failed: 0, remaining: 0, throttled: 0, scanned: 0, missingFound: 0, writeError: null, rounds: 0, degraded: false, fallbackModel: null, fallbackReason: null };
 }
 
 async function drainText(deadline: number): Promise<ModalityOutcome> {
@@ -84,6 +88,8 @@ async function drainText(deadline: number): Promise<ModalityOutcome> {
   // The resume point, restored from the last slice and saved as we go.
   const job = getJob('text-index');
   let cursor: string | null = job.state.cursor ? String(job.state.cursor) : null;
+  /** Consecutive slices that found nothing to do. Reset by any real progress. */
+  let emptySlices = 0;
   for (;;) {
     if (Date.now() > deadline) break;
     // The first call returns vectors immediately; the second is what makes the
@@ -110,6 +116,10 @@ async function drainText(deadline: number): Promise<ModalityOutcome> {
     out.skipped += r.skipped;
     out.failed += r.failed;
     out.remaining = r.remaining;
+    // How far this slice looked, so a run that finds nothing can say WHY instead of
+    // inviting another press with no information.
+    out.scanned += r.scanned ?? 0;
+    out.missingFound += r.missingInWindow ?? 0;
 
     // ADVANCE AND PERSIST. Saving after each slice means a restart resumes rather
     // than re-walking, and a wrapped cursor sends the next sweep to the top of the
@@ -121,8 +131,35 @@ async function drainText(deadline: number): Promise<ModalityOutcome> {
       note: `${out.embedded} indexed this run.`,
     });
 
-    // Nothing new happened from this position. Stopping beats circling.
-    if (r.embedded === 0) break;
+    /**
+     * ONE EMPTY SLICE MUST NOT END THE RUN.
+     *
+     * This is what made the index stop at 1,453 of 56,954 while telling the owner
+     * "the sweep has reached the end of the catalogue" — a sentence that was simply
+     * untrue, since 55,500 products still had no vector.
+     *
+     * A slice can legitimately come back empty for several reasons that say nothing
+     * about the rest of the catalogue: its window happened to be full of rows that
+     * already had vectors, every row it found was throttled, or it landed on a
+     * stretch that fails to describe. Ending the whole sweep on that is the same
+     * class of mistake as the cursor itself — treating one position's result as a
+     * fact about the entire catalogue.
+     *
+     * So the loop now keeps ADVANCING through empty slices and only concludes when a
+     * full pass from the cursor back to the end produces nothing at all. `wrapped`
+     * means the sweep reached the end, so the next call starts from the top; a cycle
+     * that both wraps and embeds nothing is a genuine finish.
+     */
+    if (r.embedded === 0) {
+      emptySlices += 1;
+      // `wrapped` true = we reached the end of the catalogue this time. If the
+      // whole cycle was empty, that is the honest finish.
+      if (r.wrapped && emptySlices > 0 && out.embedded === 0) break;
+      // Otherwise keep walking: the empty stretch may be local to this position.
+      if (r.wrapped) emptySlices = 0;
+      continue;
+    }
+    emptySlices = 0;
     if (r.remaining === 0 && r.wrapped) break;
   }
   return out;
@@ -189,7 +226,20 @@ export async function backfillEverything(): Promise<BackfillRun> {
           : embeddedTotal === 0 && text.throttled + image.throttled > 0
             ? `Nothing indexed this pass: Google rate-limited ${text.throttled + image.throttled} items. That is a quota limit, not a fault — the run will continue from where it stopped. If this repeats every time, the API key has hit its daily free-tier ceiling and will resume tomorrow.`
           : embeddedTotal === 0
-            ? `Nothing left to index in this pass — the sweep has reached the end of the catalogue and the remaining products already have vectors. Coverage is ${coverage.text.indexed.toLocaleString()} of ${coverage.text.indexable.toLocaleString()}.`
+            // NEVER CLAIM THE CATALOGUE IS FINISHED FROM A STOPPED RUN. The old
+            // wording said "the sweep has reached the end of the catalogue" while
+            // the panel showed 1,453 of 56,954 — a flat contradiction, and the owner
+            // was right to be angry about it. A run stopping is not evidence about
+            // the catalogue; only the coverage number is.
+            ? `This pass examined ${text.scanned.toLocaleString()} catalogue rows and indexed nothing. The catalogue is NOT finished — ${(
+                coverage.text.indexable - coverage.text.indexed
+              ).toLocaleString()} products still have no vector. ${
+                text.missingFound === 0
+                  ? 'Every row it looked at was already indexed, so the run is simply ahead of the catalogue; the schedule will keep working through the rest.'
+                  : `It found ${text.missingFound.toLocaleString()} rows needing vectors and stored none of them${
+                      text.throttled > 0 ? ` — Google rate-limited them` : ''
+                    }.`
+              } Nothing was lost.`
           : text.writeError || image.writeError
             ? `Indexed ${embeddedTotal}, and ${Math.max(text.failed, image.failed)} vectors could NOT be stored: ${text.writeError || image.writeError}. Progress cannot show until that is fixed — the write is failing, not the embedder.`
           : text.throttled + image.throttled > 0

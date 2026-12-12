@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "78be38ea50207df504f5f1175d8ef9510baa6eec",
-  "branch": "arena/cc60ef82-alaya-insider-from-scratch",
-  "committedAt": "2026-12-12T09:17:11+00:00",
+  "commit": "beba3f07d6b071673f5c33790295a168a3d65eed",
+  "branch": "HEAD",
+  "committedAt": "2026-12-12T09:43:48+00:00",
   "dirty": false,
-  "generatedAt": "2026-12-12T09:17:11.907Z",
+  "generatedAt": "2026-12-12T09:43:48.556Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
-  "fileCount": 2236,
-  "digest": "02644eb0755741a962c04b10db58997d1f19bb117289e05159b5f44a8b0374f1",
+  "fileCount": 2237,
+  "digest": "cc81231ea7eaf2eb20986d3c52e116a51252c4e35b47f47d4d58e9830f382e7f",
   "files": [
     {
       "p": ".env.example",
@@ -7167,8 +7167,8 @@
     },
     {
       "p": "src/app/admin/discovery/page.tsx",
-      "s": 34074,
-      "h": "03ef47e5d4c79ebbf25961d71ff733e9cff1f739f9f9f196bc4d1ded6993464f"
+      "s": 34736,
+      "h": "0943a918ada5c4f9b80a2b4d7488f9a4be89195155aa1aa8d778a51ed2eb91cf"
     },
     {
       "p": "src/app/admin/hero/page.tsx",
@@ -7392,8 +7392,8 @@
     },
     {
       "p": "src/app/api/admin/discovery/route.ts",
-      "s": 15317,
-      "h": "8c2217ce1771a63eef9f9dc59dac2939f703a6852772fca92809d70a05fda0c8"
+      "s": 16123,
+      "h": "321dde63d52cf13bb8f9932352ce43965c1c10142b98f3125c2db6992cec76f1"
     },
     {
       "p": "src/app/api/admin/discovery/run-all/route.ts",
@@ -9611,6 +9611,11 @@
       "h": "c0eef486ac1db20c16d737ff64126534dd16f64e7acee316f97d422cf9c80cad"
     },
     {
+      "p": "src/lib/__tests__/sweep-does-not-end-early.guard.test.ts",
+      "s": 3406,
+      "h": "7343c2a0cf5cc2e3e0881704ebe6a35fad89c1e9a52242603111d5857393b742"
+    },
+    {
       "p": "src/lib/__tests__/system-health-bounded-image-scan.guard.test.ts",
       "s": 1759,
       "h": "2d92f16429379ab8f3b95bdfb64f481abac403dc08e71e3ca771f4faf1bd639c"
@@ -10372,8 +10377,8 @@
     },
     {
       "p": "src/lib/discovery/backfill-runner.ts",
-      "s": 9112,
-      "h": "29560b246c81d1f09433bfae9948c2564e5a09f2e454f7cc8db564de98550204"
+      "s": 11881,
+      "h": "09122e56177b1d9d7d8bf971d1fe6bc4e6601fedd1a35772d3f2a273e833f7f6"
     },
     {
       "p": "src/lib/discovery/embedding-selftest.ts",
@@ -10407,8 +10412,8 @@
     },
     {
       "p": "src/lib/discovery/vector-index.ts",
-      "s": 39012,
-      "h": "e20eb701ec972bf332db3df6459891093b36323802c5f95311417fb10c27df33"
+      "s": 39265,
+      "h": "d6fe19748f729eb5f57732e8b53a0bdee6e86c9881e1d311d5cab1f7d0da550b"
     },
     {
       "p": "src/lib/drop-list.ts",

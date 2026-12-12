@@ -7,7 +7,6 @@ import { encryptSecret } from '@/lib/creators-api';
 import { providerConfig, imageProviderConfig, geminiApiKey, cacheCount, embedText, embedImage } from '@/lib/discovery/provider';
 import { backfillIndex, backfillImageIndex, invalidateIndex, invalidateImageIndex, indexCoverage } from '@/lib/discovery/vector-index';
 import { ftsAvailable } from '@/lib/discovery/lexical';
-import { HAS_IMAGE_DATA_SQL } from '@/lib/image-integrity';
 import { embeddingSelfTest } from '@/lib/discovery/embedding-selftest';
 
 /**
@@ -86,9 +85,27 @@ export async function GET() {
     const db = getDb();
     published =
       (db.prepare("SELECT COUNT(*) c FROM products WHERE status='published' AND deleted_at IS NULL").get() as { c: number })?.c || 0;
+    /**
+     * THE IMAGE CEILING MUST MATCH WHAT THE IMAGE INDEX CAN ACTUALLY READ.
+     *
+     * `HAS_IMAGE_DATA_SQL` counts a supplier URL as "has an image" — true for a
+     * browser, false for the index: `readProductImage()` reads only files on this
+     * server. So the panel said "56,954 of 56,954 have a photograph" beside a bar of
+     * 185, which reads as a broken index rather than the real situation: the
+     * photographs exist on the supplier's servers, and only the copies downloaded to
+     * this server can ever be indexed.
+     *
+     * Counting LOCAL photographs makes the two numbers agree, and it is the honest
+     * ceiling — the image index can never exceed the files we hold.
+     */
     illustrated = Number(
       (db
-        .prepare(`SELECT COUNT(*) AS n FROM products WHERE status = 'published' AND deleted_at IS NULL AND ${HAS_IMAGE_DATA_SQL}`)
+        .prepare(
+          `SELECT COUNT(*) AS n FROM products
+            WHERE status = 'published' AND deleted_at IS NULL
+              AND (primary_image LIKE '/api/uploads/%' OR primary_image LIKE '/images/%'
+                   OR primary_image LIKE 'public/%')`,
+        )
         .get() as { n: number })?.n ?? 0,
     );
     cacheRows = cacheCount();
