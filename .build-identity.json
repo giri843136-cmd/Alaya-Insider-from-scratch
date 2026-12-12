@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "13e131bac3cb8f91dbc61bb3006810b13fc4aee5",
+  "commit": "7c7964c11fbef0fd0eb13733803c5daa8d97a707",
   "branch": "arena/cc60ef82-alaya-insider-from-scratch",
-  "committedAt": "2026-12-12T04:05:37+00:00",
+  "committedAt": "2026-12-12T04:17:32+00:00",
   "dirty": false,
-  "generatedAt": "2026-12-12T04:05:38.154Z",
+  "generatedAt": "2026-12-12T04:17:32.695Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
-  "fileCount": 2223,
-  "digest": "c2ea9628737d9e3dc564428ac5a52d932a37e77e8d24252fd19c53f529feb9dd",
+  "fileCount": 2224,
+  "digest": "3e5c301f74ed3c25bbfcea5caf23e5fec41a62f1ab2415814ee74e641b79bfb9",
   "files": [
     {
       "p": ".env.example",
@@ -44,6 +44,11 @@
       "p": ".github/workflows/dependency-review.yml",
       "s": 819,
       "h": "5d07b2d70ba4e59120d987f9b3981943ae2a344ed02621412b38d0bfe9da274c"
+    },
+    {
+      "p": ".github/workflows/deploy-archive.yml",
+      "s": 3593,
+      "h": "df48e604f506ab21861714bd7b7959d6c50074f895c9b74607bc9dc60042232d"
     },
     {
       "p": ".github/workflows/marketplace-sync.yml",
