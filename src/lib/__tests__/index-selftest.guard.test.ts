@@ -68,6 +68,30 @@ describe('index writability self-test', () => {
     expect(page).toMatch(/None\. Not one vector has been stored/);
   });
 
+  it('BOTH diagnostic keys are at the TOP LEVEL of the response, where the panel reads them', () => {
+    // THE BUG THIS CATCHES (2026-12-12): `stores` and `selfTest` were added inside
+    // the `coverage` object while the page read them from the response root. Both
+    // were undefined, so the panel printed "None. Not one vector has been stored"
+    // from a MISSING FIELD rather than a measured zero — the precise failure the
+    // self-test exists to prevent. Asserting source text was not enough; this checks
+    // the shape of the object the route returns.
+    const src = read('src/app/api/admin/discovery/route.ts');
+    // Only OBJECT KEYS (indented property declarations), not prose that mentions them.
+    const coverageBlock = src.slice(src.indexOf('coverage: {'), src.indexOf('    stores: stored'));
+    // Keys of the coverage OBJECT are indented 6 spaces; the response's own keys
+    // are indented 4. Precision matters here: a loose pattern matches the root
+    // entries and reports a false failure, which is how a guard loses its authority.
+    const keysInCoverage = (coverageBlock.match(/^ {6}([a-zA-Z]+):/gm) ?? []).map((l) =>
+      l.trim().split(':')[0],
+    );
+    expect(keysInCoverage.length).toBeGreaterThan(3); // prove the slice is real
+    expect(keysInCoverage).not.toContain('selfTest');
+    expect(keysInCoverage).not.toContain('stores');
+    // And both must appear at the ROOT (4-space indent, inside the response object).
+    expect(src).toMatch(/\n    selfTest: \(\(\) => \{/);
+    expect(src).toMatch(/\n    stores: stored,/);
+  });
+
   it('the page states its own build, so a deploy that did not take is visible', () => {
     const page = read('src/app/admin/discovery/page.tsx');
     expect(page).toMatch(/DISCOVERY_PANEL_BUILD = '/);
