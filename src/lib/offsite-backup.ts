@@ -334,19 +334,59 @@ export async function runOffsiteBackupNow(): Promise<OffsiteBackupResult> {
       fs.closeSync(fd);
     }
 
-    // 4. The shipped snapshot, so a restore needs no second step. Small file.
+    // 4. The shipped snapshot, so a restore needs no second step.
+    //
+    // ── IT IS NOT A SMALL FILE, AND TREATING IT AS ONE LOST EVERY BACKUP ────
+    //
+    // "Small file" was true when this was written and stopped being true when the
+    // catalogue grew to 57,636 products. Live evidence, 2026-12-12T17:16:22Z:
+    //
+    //   lastRun: { ok: false, reason: "snapshot upload failed: … 413 Payload too
+    //              large … The object exceeded the maximum allowed size" }
+    //
+    // This file is a JSON catalogue snapshot — hundreds of MB — and it was being
+    // PUT to Supabase Storage as ONE object. Supabase's hard per-object limit is
+    // below it, so the upload is REFUSED EVERY NIGHT, the throw below aborts the
+    // whole run, and the manifest is never written. The database parts upload
+    // first and then belong to a manifest that does not exist.
+    //
+    // Consequence, and it is the one that matters: the last backup that actually
+    // finished is 2026-12-11T16:05 — 71,619,488 bytes — and it is now well past
+    // the 30-hour window the verifier enforces. There is currently NO verified
+    // restorable off-host copy of the catalogue. A disk failure today is total.
+    //
+    // THE FIX IS NOT TO RAISE A LIMIT WE DO NOT CONTROL. The parts machinery
+    // directly above already knows how to split a large file into objects small
+    // enough to accept, with a sha256 per part and a manifest to reassemble them.
+    // Use it for the snapshot too, and let the manifest describe what was written
+    // rather than assuming one object.
     try {
       const seedPath = persistentSeedPath();
       const seed = seedPath && fs.existsSync(seedPath) ? fs.readFileSync(seedPath) : Buffer.from(JSON.stringify(buildCatalogueSnapshot(getDb())));
-      const seedUrl = `${config.url}/storage/v1/object/${config.bucket}/${prefix}/catalogue-seed.json`;
-      const seedResponse = await put(
-        seedUrl,
-        { ...supabaseAuthHeaders(config.key), 'Content-Type': 'application/json', 'x-upsert': 'true' },
-        seed as unknown as BodyInit,
-      );
-      if (!seedResponse.ok) {
-        throw new Error(`upload of the snapshot failed: ${seedResponse.status} ${await safeText(seedResponse)}`);
+      const seedTotalParts = Math.max(1, Math.ceil(seed.length / PART_BYTES));
+      const seedParts: Array<{ name: string; bytes: number; sha256: string }> = [];
+      for (let i = 0; i < seedTotalParts; i += 1) {
+        const start = i * PART_BYTES;
+        const length = Math.min(PART_BYTES, seed.length - start);
+        const chunk = seed.subarray(start, start + length);
+        // One part keeps the historical single-object name so an older restore
+        // path still finds it; more than one gets the numbered series.
+        const name = seedTotalParts === 1
+          ? `${prefix}/catalogue-seed.json`
+          : `${prefix}/catalogue-seed.json.part-${String(i + 1).padStart(2, '0')}`;
+        const seedResponse = await put(
+          `${config.url}/storage/v1/object/${config.bucket}/${name}`,
+          { ...supabaseAuthHeaders(config.key), 'Content-Type': 'application/json', 'x-upsert': 'true' },
+          chunk as unknown as BodyInit,
+        );
+        if (!seedResponse.ok) {
+          throw new Error(`upload of snapshot part ${i + 1}/${seedTotalParts} failed: ${seedResponse.status} ${await safeText(seedResponse)}`);
+        }
+        seedParts.push({ name, bytes: length, sha256: crypto.createHash('sha256').update(chunk).digest('hex') });
       }
+      // The manifest must say where the snapshot went. Recorded only now that it
+      // is known to have arrived.
+      (snapshotMeta as { seedParts?: Array<{ name: string; bytes: number; sha256: string }> }).seedParts = seedParts;
     } catch (seedError: any) {
       // The database copy is the thing that must survive; say the snapshot did
       // not, rather than reporting a clean backup that is missing a piece.
@@ -372,6 +412,9 @@ export async function runOffsiteBackupNow(): Promise<OffsiteBackupResult> {
       database_bytes: rawBytes,
       gzip_bytes: gzBytes,
       parts,
+      // Where the catalogue snapshot landed. Absent in older manifests, which a
+      // restore reads as "single catalogue-seed.json" — the historical shape.
+      seed_parts: (snapshotMeta as { seedParts?: Array<{ name: string; bytes: number; sha256: string }> }).seedParts,
       restore:
         'Download every part, concatenate in order, gunzip, then place the file at <deploy>/../alaya-data/alaya.db and restart. ' +
         'Verify each part against its sha256 first.',

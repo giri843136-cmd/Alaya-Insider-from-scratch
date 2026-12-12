@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "f9fba91002cb1de77afaed7fed41c8b7a81a69ee",
+  "commit": "c8d449e267bf4cc3d021b701f91365b7b3205fc2",
   "branch": "arena/cc60ef82-alaya-insider-from-scratch",
-  "committedAt": "2026-12-12T17:07:29+00:00",
+  "committedAt": "2026-12-12T17:26:20+00:00",
   "dirty": false,
-  "generatedAt": "2026-12-12T17:07:29.829Z",
+  "generatedAt": "2026-12-12T17:26:20.941Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
-  "fileCount": 2244,
-  "digest": "3fe3dce7b2f4b5738429c0d4cd5f59b7e67a2dfa51f758755822068359ba8943",
+  "fileCount": 2245,
+  "digest": "4b7c9d346bf739f52012c598fed84b7c1c07650bc1a91d7fb448cc2b4b1b4368",
   "files": [
     {
       "p": ".env.example",
@@ -8566,6 +8566,11 @@
       "h": "2771ffd1a30ce16b587324fab25eff6920444da7dda7733c55efb9b5d43581ef"
     },
     {
+      "p": "src/lib/__tests__/backup-snapshot-is-split.guard.test.ts",
+      "s": 2681,
+      "h": "c61d9d50b41156fc51d19420e3828514a7b120e3efc034e3d422463a4c733d19"
+    },
+    {
       "p": "src/lib/__tests__/backup-verification-lease.test.ts",
       "s": 3329,
       "h": "c8cb32c4c73261d5a122ac76e783fc46116ae849c36a672078f8392e549b736c"
@@ -10232,8 +10237,8 @@
     },
     {
       "p": "src/lib/backup-verify.ts",
-      "s": 20611,
-      "h": "5e29a05fd85d60293cb077799c1e425408aebb38aab2d623d5170a0f6c200995"
+      "s": 21139,
+      "h": "8d527cd63792e9cb7cf888516ddc7c794c6346da9d5713dd5018069d3cbaba64"
     },
     {
       "p": "src/lib/beauty-review-art.ts",
@@ -10717,8 +10722,8 @@
     },
     {
       "p": "src/lib/offsite-backup.ts",
-      "s": 25562,
-      "h": "80d874dce6ac0f28a921a0acaf56e996dd1c0a758dd009d90bd2f3efc1cbaef3"
+      "s": 28424,
+      "h": "f377e996599e62bf4eac6d98f7eb6758df42517d0c0609da307a82b911638000"
     },
     {
       "p": "src/lib/onelink-server.ts",
