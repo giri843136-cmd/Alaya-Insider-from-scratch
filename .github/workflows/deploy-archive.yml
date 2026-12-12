@@ -1,0 +1,96 @@
+name: Build deploy archive
+
+# WHY THIS WORKFLOW EXISTS
+#
+# hPanel deploys by CLONING this repository, and that clone times out after 14
+# minutes — the build never starts, so nothing merged ever reaches the site.
+#
+# Two separate causes, and only one of them is fixable by deleting anything:
+#
+#   1. The tree is 91.8 MiB, mostly `public/images` (66 MiB of category art that
+#      is referenced by path at runtime and never imported by the build). That
+#      cannot shrink much without losing pictures that are in use.
+#   2. 129 remote branches, one per Arena session, still point into the old
+#      history. Only 2 of them carry content identical to `main`; the other 127
+#      hold work that exists nowhere else. A clone fetches every branch's
+#      objects, so the squash of `main` did NOT make the clone cheap, and
+#      deleting those branches would destroy the owner's work.
+#
+# So the answer is not a smaller repository — it is to stop asking the host to
+# CLONE. This produces the archive `scripts/make-deploy-archive.mjs` already
+# supports: the tracked tree plus `.build-identity.json`, verified file-by-file,
+# uploaded in hPanel → Deployments → Redeploy → "Upload new files".
+#
+# It runs the same script a human would, on a clean checkout of `main`, so the
+# archive cannot differ from what CI tests. Nothing here force-pushes or rewrites
+# anything.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    # Only rebuild when source could actually have changed.
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-archive
+  cancel-in-progress: true
+
+jobs:
+  archive:
+    name: Pack the deployable tree
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 1
+          persist-credentials: false
+
+      # The packer refuses a dirty tree on purpose: a sha recorded against
+      # uncommitted edits is a guess. A checkout is clean by construction, which
+      # is exactly why the archive is built here and not on someone's laptop.
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Pack and verify
+        id: pack
+        run: |
+          node scripts/make-deploy-archive.mjs --out "$RUNNER_TEMP/alaya-deploy.tar.gz" \
+            | tee "$RUNNER_TEMP/pack.log"
+          SIZE="$(du -h "$RUNNER_TEMP/alaya-deploy.tar.gz" | cut -f1)"
+          SHA="$(sha256sum "$RUNNER_TEMP/alaya-deploy.tar.gz" | cut -d' ' -f1)"
+          echo "size=$SIZE" >> "$GITHUB_OUTPUT"
+          echo "sha=$SHA"   >> "$GITHUB_OUTPUT"
+          {
+            echo "### Deploy archive ready"
+            echo ""
+            echo "| | |"
+            echo "|---|---|"
+            echo "| commit | \`$(git rev-parse --short HEAD)\` |"
+            echo "| archive | $SIZE |"
+            echo "| sha256 | \`$SHA\` |"
+            echo ""
+            echo "Download **alaya-deploy** from this run's Artifacts, then upload it in"
+            echo "hPanel → Deployments → Redeploy → **Upload new files**."
+            echo ""
+            echo "This is the tree CI tested. No clone is involved, so the 14-minute"
+            echo "clone timeout cannot block it."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: alaya-deploy
+          path: ${{ runner.temp }}/alaya-deploy.tar.gz
+          retention-days: 30
+          compression-level: 0
