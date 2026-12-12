@@ -139,5 +139,34 @@ jobs:
             echo ""
             echo "Finished ${i} round(s) against ${SITE_URL}."
             echo ""
+            # PRINT THE REASON, NOT JUST A COUNT.
+            #
+            # This job used to publish only "indexed: N". A run that stored nothing
+            # because Google was rate-limiting, because the write was failing, or
+            # because the API key was missing all looked identical — and the owner was
+            # told "it worked" while the bar did not move. The server now records its
+            # own verdict; echo it here so the run page answers the question.
+            python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+          import json, urllib.request
+          try:
+              with urllib.request.urlopen(f"{__import__('os').environ.get('SITE_URL','https://alayainsider.com')}/api/version?cb=1", timeout=20) as r:
+                  d = json.load(r)
+              j = ((d.get('instance') or {}).get('discovery') or {})
+              if j:
+                  print(f"| | |")
+                  print(f"|---|---|")
+                  print(f"| last run | {j.get('lastRunAt')} |")
+                  print(f"| indexed | {j.get('indexed')} |")
+                  print(f"| rows examined | {j.get('scanned')} |")
+                  print(f"| rows needing vectors | {j.get('missingFound')} |")
+                  print(f"| rate-limited | {j.get('throttled')} |")
+                  print(f"| failed | {j.get('failed')} |")
+                  print(f"| API key present | {j.get('keyConfigured')} |")
+                  print("")
+                  print(f"> {j.get('message')}")
+          except Exception as e:
+              print(f"_could not read the run verdict: {e}_")
+          PY
+            echo ""
             echo "Open [/admin/discovery](${SITE_URL}/admin/discovery) to see coverage."
           } >> "$GITHUB_STEP_SUMMARY"

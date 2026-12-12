@@ -186,28 +186,13 @@ export async function backfillEverything(): Promise<BackfillRun> {
   const embeddedTotal = text.embedded + image.embedded;
   const productsWithoutImages = Math.max(0, coverage.published - coverage.image.indexable);
 
-  return {
-    elapsedMs: Date.now() - started,
-    keyConfigured: status.hasKey,
-    text,
-    image,
-    coverage,
-    complete: textDone && imageDone,
-    ceiling: {
-      imageIndexable: coverage.image.indexable,
-      productsWithoutImages,
-      note:
-        productsWithoutImages > 0
-          ? `${productsWithoutImages} products have no photograph, so there is nothing to embed for them. The image bar is measured against the ${coverage.image.indexable} that do have one.`
-          : 'Every published product carries an image.',
-    },
-    message:
-      embeddedTotal === 0 && textDone && imageDone
-        ? 'Nothing to do — every indexable product is already indexed.'
-        : textDone && imageDone
-          ? `Done. Text ${coverage.text.indexed}/${coverage.text.indexable}, images ${coverage.image.indexed}/${coverage.image.indexable}.`
-          : embeddedTotal === 0 && text.throttled + image.throttled > 0
-            ? `Nothing indexed this pass: Google rate-limited ${text.throttled + image.throttled} items. That is a quota limit, not a fault — the run will continue from where it stopped. If this repeats every time, the API key has hit its daily free-tier ceiling and will resume tomorrow.`
+  const message =
+    embeddedTotal === 0 && textDone && imageDone
+      ? 'Nothing to do — every indexable product is already indexed.'
+      : textDone && imageDone
+        ? `Done. Text ${coverage.text.indexed}/${coverage.text.indexable}, images ${coverage.image.indexed}/${coverage.image.indexable}.`
+        : embeddedTotal === 0 && text.throttled + image.throttled > 0
+          ? `Nothing indexed this pass: Google rate-limited ${text.throttled + image.throttled} items. That is a quota limit, not a fault — the run will continue from where it stopped. If this repeats every time, the API key has hit its daily free-tier ceiling and will resume tomorrow.`
           : embeddedTotal === 0
             // NEVER CLAIM THE CATALOGUE IS FINISHED FROM A STOPPED RUN. The old
             // wording said "the sweep has reached the end of the catalogue" while
@@ -225,8 +210,51 @@ export async function backfillEverything(): Promise<BackfillRun> {
               } Nothing was lost.`
           : text.writeError || image.writeError
             ? `Indexed ${embeddedTotal}, and ${Math.max(text.failed, image.failed)} vectors could NOT be stored: ${text.writeError || image.writeError}. Progress cannot show until that is fixed — the write is failing, not the embedder.`
-          : text.throttled + image.throttled > 0
-            ? `Indexed ${embeddedTotal} so far. Google rate-limited ${text.throttled + image.throttled} items this pass — they were left for the next pass rather than stored as weaker word-match vectors. Keep it running, or let the schedule continue.`
-            : `Indexed ${embeddedTotal} so far. Press again or let the schedule finish it.`,
+            : text.throttled + image.throttled > 0
+              ? `Indexed ${embeddedTotal} so far. Google rate-limited ${text.throttled + image.throttled} items this pass — they were left for the next pass rather than stored as weaker word-match vectors. Keep it running, or let the schedule continue.`
+              : `Indexed ${embeddedTotal} so far. Press again or let the schedule finish it.`;
+
+  /**
+   * REMEMBER WHY, NOT JUST HOW MANY.
+   *
+   * The scheduled run reports a count and nothing else, so "indexed 0" looked
+   * identical whether the catalogue was finished, Google was rate-limiting us, the
+   * write was failing, or the key was simply absent. Nobody could tell from outside,
+   * and the stored row count did not move while every run reported success. The
+   * verdict is persisted here so it can be read afterwards without the secret.
+   */
+  try {
+    saveJob('text-index', {
+      state: {
+        lastRunAt: new Date(started).toISOString(),
+        lastMessage: message,
+        lastScanned: text.scanned,
+        lastMissing: text.missingFound,
+        lastThrottled: text.throttled + image.throttled,
+        lastFailed: text.failed + image.failed,
+        lastIndexed: embeddedTotal,
+        lastKeyConfigured: status.hasKey ? 1 : 0,
+      },
+    });
+  } catch {
+    /* a bookkeeping write must never fail the run it describes */
+  }
+
+  return {
+    elapsedMs: Date.now() - started,
+    keyConfigured: status.hasKey,
+    text,
+    image,
+    coverage,
+    complete: textDone && imageDone,
+    ceiling: {
+      imageIndexable: coverage.image.indexable,
+      productsWithoutImages,
+      note:
+        productsWithoutImages > 0
+          ? `${productsWithoutImages} products have no photograph, so there is nothing to embed for them. The image bar is measured against the ${coverage.image.indexable} that do have one.`
+          : 'Every published product carries an image.',
+    },
+    message,
   };
 }
