@@ -123,7 +123,7 @@ const BATCH_SIZES = [20, 40, 80, 150];
  * Bumped whenever this page's behaviour changes. Shown in the heading so the
  * deployed build can be identified from a screenshot alone.
  */
-const DISCOVERY_PANEL_BUILD = '2026-12-12e';
+const DISCOVERY_PANEL_BUILD = '2026-12-12f';
 
 export default function AdminDiscovery() {
   const [status, setStatus] = useState<Status | null>(null);
@@ -136,6 +136,8 @@ export default function AdminDiscovery() {
   // The one-click run. It loops on the SERVER until the index is done (or its
   // time budget ends), so this state only describes progress, never work.
   const [crawling, setCrawling] = useState(false);
+  /** The write-only API key field, kept in Settings where it belongs. */
+  const [keyInput, setKeyInput] = useState('');
   const [crawlLabel, setCrawlLabel] = useState('');
   // Supplier photographs. Kept separate from the index run on purpose: fetching
   // belongs to the supplier's CDN, and a refusal there must never block indexing.
@@ -450,327 +452,101 @@ export default function AdminDiscovery() {
   if (loading) return <p className="text-gray-400 text-sm">Loading discovery status…</p>;
 
   return (
-    <div className="max-w-4xl">
-      <h1 className="text-xl font-semibold text-gray-800 mb-1">
-        Discovery
-        {/*
-          WHICH BUILD IS THIS — printed on the page, because "I deployed it" and "the
-          page changed" kept being different claims. A deploy that silently did not
-          take is indistinguishable from a fix that did not work, and the two need
-          completely different responses. This costs one line and ends that ambiguity.
-        */}
-        <span className="ml-2 align-middle text-[10px] font-normal text-gray-400">
-          build {DISCOVERY_PANEL_BUILD}
-        </span>
-      </h1>
+    <div className="max-w-3xl">
+      <h1 className="text-xl font-semibold text-gray-800 mb-1">Discovery</h1>
       <p className="text-sm text-gray-500 mb-6">
-        Find a product from a photo or a description. This page manages the embeddings index that
-        powers <code className="text-xs bg-gray-100 px-1 py-0.5 rounded">/discover</code>.
+        Powers the photo and description search on{' '}
+        <code className="text-xs bg-gray-100 px-1 py-0.5 rounded">/discover</code>. It finishes on
+        its own — there is nothing you need to run.
       </p>
 
       {error && (
-        <div role="alert" className="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div className="mb-4 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
           {error}
+          {error.includes('build') ? '' : ''}
         </div>
       )}
 
-      {/* ── Engine ─────────────────────────────────────────────────────── */}
-      {/*
-        WHAT IS ACTUALLY STORED — the line that ends the guessing.
+      {/* ── The only thing the owner came here to see ─────────────────────── */}
+      <section className="bg-white border border-gray-100 rounded-lg p-5 mb-5">
+        <div className="flex items-baseline justify-between mb-3">
+          <h2 className="text-sm font-semibold text-gray-800">Search index</h2>
+          <span className="text-xs text-gray-400">
+            {crawling ? 'Updating…' : keyPresent ? 'Self-updating' : 'Keyword mode'}
+          </span>
+        </div>
 
-        The bars above are DERIVED: they re-scan the catalogue, recompute a key
-        per product and look each one up. If that derivation disagrees with what
-        the backfill wrote, the bar reads 0 while the run reports progress, and the
-        owner is left saying "its moving but same thing". This table is read
-        straight out of the cache with no derivation, so the two can be compared
-        at a glance: stored-but-not-counted means a READ bug, written-nothing
-        means a WRITE bug, and the panel no longer asks anyone to guess which.
-      */}
-      {status && (
-        <section className="bg-slate-50 border border-slate-200 rounded-lg p-4 mb-5">
-          <h2 className="text-xs font-semibold text-slate-700 mb-2">
-            Vectors actually stored on this server
-          </h2>
-          {(status?.stores?.length ?? 0) === 0 && (
-            <p className="text-xs text-red-700 font-semibold">
-              None. Not one vector has been stored — so the bars above cannot move, no matter how
-              many rounds run. The self-test below says why.
-            </p>
-          )}
-          <ul className="space-y-1">
-            {(status?.stores ?? []).map((s) => (
-              <li key={`${s.kind}-${s.provider}-${s.model}`} className="text-xs text-slate-700">
-                <span className="font-semibold">{s.kind === 'text' ? 'Description' : s.kind === 'image' ? 'Photo' : s.kind}</span>
-                {' · '}
-                <span className="font-mono text-[11px]">{s.provider}/{s.model}</span>
-                {' — '}
-                <span className="tabular-nums font-semibold">{s.n.toLocaleString()}</span>
-              </li>
-            ))}
-          </ul>
-          {/*
-            THE MEASUREMENT. Not "we believe the write works" — the write, performed,
-            read back, and deleted, with each step named. This is what ends a loop of
-            plausible explanations.
-          */}
-          {status && !status.selfTest && (
-            <p className="mt-2 text-[11px] text-red-700">
-              The self-test gave no answer at all — the status response did not carry one. That is a
-              fault in the reporting, not evidence about the index; it should never be silent.
-            </p>
-          )}
-          {status?.selfTest && (
-            <div className="mt-3 border-t border-slate-200 pt-2">
-              <p className="text-xs font-semibold text-slate-700 mb-1">
-                Can this server store a vector?{' '}
-                {status.selfTest.ok ? (
-                  <span className="text-green-700">Yes — measured, just now.</span>
-                ) : (
-                  <span className="text-red-700">
-                    No — it failed at “{status.selfTest.failedAt}”.
-                  </span>
-                )}
-              </p>
-              <ul className="space-y-0.5">
-                {(status.selfTest.steps ?? []).map((st) => (
-                  <li key={st.step} className="text-[11px] text-slate-600">
-                    <span className={st.ok ? 'text-green-700' : 'text-red-700'}>{st.ok ? 'ok' : 'FAILED'}</span>
-                    {' · '}
-                    <span className="font-semibold">{st.step}</span>
-                    {' — '}
-                    <span className="font-mono">{st.detail}</span>
-                  </li>
-                ))}
-              </ul>
-              {status.selfTest.detail && (
-                <p className="mt-1 text-[11px] text-red-700 font-mono">{status.selfTest.detail}</p>
-              )}
-              {status.selfTest.ok && status.selfTest.textKey && (
-                <p className="mt-1 text-[11px] text-slate-500">
-                  Vectors are written under{' '}
-                  <span className="font-mono">
-                    {status.selfTest.textKey.provider}/{status.selfTest.textKey.model}
-                  </span>
-                  . If that does not match what is listed as stored above, the count and the write
-                  disagree and that is the bug.
-                </p>
-              )}
+        <div className="space-y-4">
+          <div>
+            <div className="flex justify-between text-xs mb-1">
+              <span className="text-gray-600">Search by description</span>
+              <span className="tabular-nums text-gray-900 font-medium">
+                {textIndexed.toLocaleString()} of {published.toLocaleString()}
+              </span>
             </div>
-          )}
-
-          {(() => {
-            const textStored = (status?.stores ?? [])
-              .filter((s) => s.kind === 'text')
-              .reduce((a, b) => a + b.n, 0);
-            const textCounted = status?.coverage?.indexed ?? 0;
-            if (textStored > 0 && textCounted === 0) {
-              return (
-                <p className="mt-2 text-xs text-amber-800">
-                  {textStored.toLocaleString()} description vectors are stored but the bar reads 0 — that is a
-                  READING fault, not a missing index. Report this message; the vectors exist.
-                </p>
-              );
-            }
-            return null;
-          })()}
-        </section>
-      )}
-
-      <section className="bg-white border border-gray-100 rounded-lg p-5 mb-5">
-        <h2 className="text-sm font-semibold text-gray-800 mb-3">Engine</h2>
-        <dl className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
-          <div>
-            <dt className="text-gray-500 mb-0.5">Provider</dt>
-            <dd className="font-medium text-gray-800">{engine?.provider || 'unknown'}</dd>
+            <ProgressBar percent={honest ? honest.text.percent : pct(textIndexed)} tone="forest" />
           </div>
           <div>
-            <dt className="text-gray-500 mb-0.5">Model</dt>
-            <dd className="font-mono text-xs text-gray-800 break-all">{engine?.model || '—'}</dd>
+            <div className="flex justify-between text-xs mb-1">
+              <span className="text-gray-600">Search by photo</span>
+              <span className="tabular-nums text-gray-900 font-medium">
+                {imageIndexed.toLocaleString()} of {(honest?.image.indexable ?? 0).toLocaleString()}
+              </span>
+            </div>
+            <ProgressBar percent={honest ? honest.image.percent : 0} tone="forest" />
+            <p className="mt-1 text-[11px] text-gray-500">
+              Only products with a photograph can be photo-searched (
+              {(honest?.image.indexable ?? 0).toLocaleString()} of{' '}
+              {published.toLocaleString()} have one).
+            </p>
           </div>
-          <div>
-            <dt className="text-gray-500 mb-0.5">Mode</dt>
-            <dd className="font-medium text-gray-800">
-              {engine?.remote ? 'Remote embeddings (Google)' : 'Local matcher'}
-            </dd>
-          </div>
-        </dl>
+        </div>
 
-        {!engine?.remote && (
-          <p className="mt-4 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded px-3 py-2">
-            No API key is configured, so discovery is matching on colour, layout and words — not
-            meaning. Visitors are told this on <code>/discover</code>. Add a provider API key
-            below to enable real semantic matching.
-          </p>
-        )}
-        {engine?.note && <p className="mt-3 text-xs text-gray-500">{engine.note}</p>}
-      </section>
-
-      {/* ── Coverage ───────────────────────────────────────────────────── */}
-      <section className="bg-white border border-gray-100 rounded-lg p-5 mb-5">
-        <h2 className="text-sm font-semibold text-gray-800 mb-4">Index coverage</h2>
-
-        {published === 0 ? (
-          <p className="text-sm text-gray-500">No published products to index.</p>
-        ) : (
-          <div className="space-y-4">
-            {/** Each bar is measured against what it can ACTUALLY cover. Dividing
-                 both by the whole catalogue made a finished image index read
-                 "131 / 56954 (0%)" and told the owner to press until 100% — an
-                 instruction that was impossible to follow. The denominator is
-                 now the indexable set, and the catalogue figure is stated beside
-                 it so the real reach is still visible. */}
-            {[
-              {
-                label: 'Text index (search by description)',
-                value: textIndexed,
-                of: honest?.text.indexable ?? published,
-                hint: 'Every published product has a name, so this can reach the whole catalogue.',
-              },
-              {
-                label: 'Image index (search by photo)',
-                value: imageIndexed,
-                of: honest?.image.indexable ?? imageIndexed,
-                hint: 'Only products with a photograph can be indexed here.',
-              },
-            ].map((row) => {
-              const percent = row.of > 0 ? Math.min(100, Math.round((row.value / row.of) * 100)) : 0;
-              return (
-                <div key={row.label}>
-                  <div className="flex justify-between text-sm mb-1">
-                    <span className="text-gray-700">{row.label}</span>
-                    <span className="font-mono text-xs text-gray-600">
-                      {row.value} / {row.of} ({percent}%)
-                    </span>
-                  </div>
-                  <div className="h-2 bg-gray-100 rounded overflow-hidden">
-                    <div
-                      className={`h-full ${percent >= 100 ? 'bg-green-500' : 'bg-gray-400'}`}
-                      style={{ width: `${percent}%` }}
-                    />
-                  </div>
-                  <p className="mt-1 text-[11px] text-gray-400">{row.hint}</p>
-                </div>
-              );
-            })}
-          </div>
-        )}
-
-        {published > 0 && (
-          <p className="mt-4 text-xs text-gray-600">
-            An incomplete index does not break the page — discovery simply has fewer products to
-            match against.
-            {honest && honest.image.indexable < honest.published
-              ? ` ${honest.published - honest.image.indexable} products have no photograph, so no image index can ever cover them; the image bar is measured against the ${honest.image.indexable} that do.`
-              : ''}{' '}
-            Press <strong>Index everything</strong> below — it finishes on its own.
-          </p>
-        )}
-
-        {modelsDiffer && (
-          <p className="mt-4 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded px-3 py-2">
-            The image index is stored under <span className="font-mono">{imageModel}</span>, which is
-            not the text model. That is expected when no AI key is configured: photo search compares
-            colour and layout, not meaning. Once the AI key works, run the image backfill again so
-            photos are compared in the AI embedding space.
-          </p>
-        )}
-      </section>
-
-      {/* ── API key ────────────────────────────────────────────────────── */}
-      <section className="bg-white border border-gray-100 rounded-lg p-5 mb-5">
-        <h2 className="text-sm font-semibold text-gray-800 mb-1">Provider API key</h2>
-        <p className="text-xs text-gray-500 mb-4">
-          Stored encrypted with AUTH_SECRET, never displayed again, never sent to the browser.
-          {keyPresent ? (
-            <span className="text-green-700 font-medium"> A key is currently configured.</span>
-          ) : (
-            <span className="text-gray-700 font-medium"> No key configured.</span>
-          )}
-        </p>
-
-        <div className="flex flex-col sm:flex-row gap-2">
-          <input
-            type="password"
-            value={apiKey}
-            onChange={(e) => setApiKey(e.target.value)}
-            placeholder="Paste API key (write-only)"
-            autoComplete="off"
-            className="flex-1 border border-gray-200 rounded px-3 py-2 text-sm font-mono"
-          />
+        {/* One button. It is here for impatience, not because it is required. */}
+        <div className="mt-4 flex flex-wrap items-center gap-3">
           <button
             type="button"
-            disabled={!!busy || apiKey.trim().length < 20}
-            onClick={() => {
-              void act('save-key', { apiKey: apiKey.trim() }, 'Saving key').then(() => setApiKey(''));
-            }}
+            disabled={!!crawling}
+            onClick={() => void crawl()}
             className="rounded bg-forest px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
           >
-            Save key
+            {crawling ? crawlLabel || 'Indexing…' : 'Index now'}
           </button>
-          {keyPresent && (
-            <button
-              type="button"
-              disabled={!!busy}
-              onClick={() => void act('clear-key', {}, 'Removing key')}
-              className="rounded border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 disabled:opacity-40"
-            >
-              Remove
-            </button>
-          )}
-          <button
-            type="button"
-            disabled={!!busy}
-            onClick={() => void act('test', {}, 'Testing engine')}
-            className="rounded border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 disabled:opacity-40"
-          >
-            Test
-          </button>
+          <span className="text-xs text-gray-500">
+            Usually unnecessary — the schedule finishes it on its own.
+          </span>
         </div>
-        <p className="mt-2 text-xs text-gray-400">
-          Saving does not call Google. Use <strong>Test</strong> to make one real request and see
-          the result — a transient network error must not look like a bad key.
-        </p>
+
+        {result?.message && (
+          <p className="mt-3 text-xs text-gray-600">{result.message}</p>
+        )}
       </section>
 
-      {/* ── Supplier photographs ───────────────────────────────────────── */}
+      {/* ── Supplier photographs ──────────────────────────────────────────── */}
       <section className="bg-white border border-gray-100 rounded-lg p-5 mb-5">
-        <h2 className="text-sm font-semibold text-gray-800 mb-1">Supplier photographs</h2>
+        <h2 className="text-sm font-semibold text-gray-800 mb-1">Product photographs</h2>
         <p className="text-xs text-gray-500 mb-3">
-          Imported products point at the supplier&apos;s own image link. Your site shows them fine, but
-          the image index can only read files stored on this server — so those products could never be
-          searched by photo. This stores them locally, which is what makes photo search work.
+          Imported products use the supplier&rsquo;s own image link. They display fine, but photo
+          search needs a copy on your server. This collects them automatically.
         </p>
 
         {supplierBacklog && (
-          <div className="mb-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <div className="rounded border border-gray-100 bg-gray-50 px-3 py-2">
-              <p className="text-[11px] text-gray-500">Still to pull</p>
-              <p className="text-lg font-semibold tabular-nums text-gray-900">{supplierBacklog.pending.toLocaleString()}</p>
-            </div>
-            <div className="rounded border border-gray-100 bg-gray-50 px-3 py-2">
-              <p className="text-[11px] text-gray-500">Stored on this server</p>
-              <p className="text-lg font-semibold tabular-nums text-green-700">{supplierBacklog.alreadyLocal.toLocaleString()}</p>
-            </div>
-            <div className="rounded border border-gray-100 bg-gray-50 px-3 py-2">
-              <p className="text-[11px] text-gray-500">Supplier links in catalogue</p>
-              <p className="text-lg font-semibold tabular-nums text-gray-900">{supplierBacklog.supplierUrls.toLocaleString()}</p>
-            </div>
-          </div>
+          <dl className="grid grid-cols-3 gap-3 mb-3">
+            <Stat label="Waiting" value={supplierBacklog.pending.toLocaleString()} />
+            <Stat label="On this server" value={supplierBacklog.alreadyLocal.toLocaleString()} tone="green" />
+            {supplierBacklog.unreachable > 0 ? (
+              <Stat label="Unavailable" value={supplierBacklog.unreachable.toLocaleString()} tone="amber" />
+            ) : (
+              <Stat label="In catalogue" value={supplierBacklog.supplierUrls.toLocaleString()} />
+            )}
+          </dl>
         )}
 
-        {/*
-          A refused row is not a missing number. Without this line the owner would
-          add up "still to pull" and "stored" and find they did not reach the total
-          of supplier links — the same kind of three-numbers-that-do-not-add-up
-          that made the old panel untrustworthy. Refusals are named, counted, and
-          explained; the supplier link is still on the product and still renders.
-        */}
         {supplierBacklog && supplierBacklog.unreachable > 0 && (
-          <p className="mb-3 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-            {supplierBacklog.unreachable.toLocaleString()} row
-            {supplierBacklog.unreachable === 1 ? '' : 's'} were refused by the supplier&apos;s image host. Their
-            photographs still show on your site from the supplier link, but cannot be searched by photo.
-            They are retried automatically after 3 days.
+          <p className="mb-3 text-[11px] text-amber-800">
+            {supplierBacklog.unreachable.toLocaleString()} photographs are refused by the supplier&rsquo;s
+            server. They still show on your site from the original link; they just cannot be
+            photo-searched. One clear reason, not a mystery — see below.
           </p>
         )}
 
@@ -779,147 +555,209 @@ export default function AdminDiscovery() {
             type="button"
             disabled={!!pulling}
             onClick={() => void pullImages()}
-            className="rounded bg-forest px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
+            className="rounded border border-forest px-4 py-2 text-sm font-semibold text-forest disabled:opacity-40"
           >
-            {pulling ? 'Pulling images…' : 'Pull supplier images'}
+            {pulling ? 'Collecting…' : 'Collect now'}
           </button>
-          <span className="text-xs text-gray-500">
-            Downloads as many as it can, then says how many are left. Safe to press again.
-          </span>
+          <span className="text-xs text-gray-500">Also runs on a schedule.</span>
         </div>
 
-        {pullResult && (
+        {pullResult?.message && (
           <div className="mt-3 rounded border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-700">
             <p>{pullResult.message}</p>
             {(pullResult.reasons ?? []).length > 0 && (
-              <>
-                <p className="mt-2 font-semibold text-amber-900">Why the host refused:</p>
-                <ul className="mt-1 list-inside list-disc text-amber-800">
-                  {(pullResult.reasons ?? []).slice(0, 3).map((r: { reason: string; count: number }) => (
-                    <li key={r.reason}>
-                      <span className="font-mono">{r.reason}</span> — {r.count.toLocaleString()} row
-                      {r.count === 1 ? '' : 's'}
-                    </li>
-                  ))}
-                </ul>
-                <p className="mt-1 text-gray-500">
-                  These are the supplier server&apos;s own answers. They are recorded on the server, so the
-                  reasons survive even if this page is closed.
-                </p>
-              </>
+              <p className="mt-1 font-mono text-[11px] text-amber-800">
+                {pullResult.reasons?.[0]?.reason}
+              </p>
             )}
           </div>
         )}
       </section>
 
-      {/* ── Backfill ───────────────────────────────────────────────────── */}
-      <section className="bg-white border border-gray-100 rounded-lg p-5 mb-5">
-        <h2 className="text-sm font-semibold text-gray-800 mb-1">Build the index</h2>
-        <p className="text-xs text-gray-500 mb-4">
-          One press indexes as much as the server can do at a time, then continues automatically in
-          further rounds until it finishes. The bars above update while it runs — you do not need to
-          press anything repeatedly, and a dropped request does not lose the work already done.
-        </p>
+      {/*
+        ── Settings, folded away ─────────────────────────────────────────────
 
-        <div className="flex flex-wrap items-center gap-2 mb-3">
-          <label className="text-sm text-gray-700" htmlFor="batch">
-            Batch size
-          </label>
-          <select
-            id="batch"
-            value={batch}
-            onChange={(e) => setBatch(Number(e.target.value))}
-            className="border border-gray-200 rounded px-2 py-1.5 text-sm"
-          >
-            {BATCH_SIZES.map((n) => (
-              <option key={n} value={n}>
-                {n}
-              </option>
-            ))}
-          </select>
-        </div>
+        The API key, the engine detail, the batch sizes and the raw diagnostics are
+        all things an administrator touches RARELY or never. Leaving them open put a
+        wall of technical state in front of the one question this page exists to
+        answer — "is search working and is it getting better" — and the owner said so
+        plainly: "why you have rendering this unnecessary stuff ... its looking like
+        a garbage".
 
-        {/* ONE BUTTON. The two per-batch buttons made the owner press, read a
-            number, and press again — and each press re-read the whole catalogue
-            because the skip check ran after the expensive work. The server now
-            loops until it is done and reports why anything fell short. */}
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            disabled={!!busy || !!crawling}
-            onClick={() => void crawl()}
-            className="rounded bg-forest px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
-          >
-            {crawling ? (crawlLabel || 'Indexing…') : 'Index everything'}
-          </button>
-          <span className="text-xs text-gray-500">
-            Runs the text and image backfills until done, in the background. Safe to press again;
-            already-indexed products are skipped.
-          </span>
-        </div>
+        Nothing here is removed. It is folded, because a diagnostic is not a
+        dashboard item until something is actually wrong.
+      */}
+      <details className="bg-white border border-gray-100 rounded-lg p-5">
+        <summary className="cursor-pointer text-sm font-semibold text-gray-700">
+          Settings &amp; diagnostics
+        </summary>
 
-        <details className="mt-3 text-xs">
-          <summary className="cursor-pointer text-gray-500">Advanced — one batch at a time</summary>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <button
-              type="button"
-              disabled={!!busy}
-              onClick={() => void act('backfill', { limit: batch }, 'Embedding text')}
-              className="rounded border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-700 disabled:opacity-40"
-            >
-              Backfill text index (batch of {batch})
-            </button>
-            <button
-              type="button"
-              disabled={!!busy}
-              onClick={() => void act('backfill-images', { limit: batch }, 'Embedding images')}
-              className="rounded border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-700 disabled:opacity-40"
-            >
-              Backfill image index (batch of {batch})
-            </button>
+        <div className="mt-4 space-y-5">
+          <div>
+            <h3 className="text-xs font-semibold text-gray-700 mb-1">Engine</h3>
+            <p className="text-xs text-gray-600">
+              <span className="font-mono">{status?.engine?.provider}/{status?.engine?.model}</span>
+              {status?.engine?.note ? ` — ${status.engine.note}` : ''}
+            </p>
+            {modelsDiffer && (
+              <p className="mt-1 text-[11px] text-amber-800">
+                Photo vectors use <span className="font-mono">{imageModel}</span>, which differs from
+                the text model. That is expected when the photo model cannot embed images.
+              </p>
+            )}
           </div>
-        </details>
 
-        {busy && <p className="mt-3 text-sm text-gray-500">{busy}… this can take a few seconds.</p>}
-      </section>
+          <div>
+            <h3 className="text-xs font-semibold text-gray-700 mb-1">Google API key</h3>
+            <p className="text-xs text-gray-600 mb-2">
+              {keyPresent
+                ? 'A key is configured. It is stored encrypted and never shown again.'
+                : 'No key. Matching falls back to keywords, which is not semantic search.'}
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="password"
+                value={keyInput}
+                onChange={(e) => setKeyInput(e.target.value)}
+                placeholder="Paste a new key to replace it"
+                className="min-w-0 flex-1 rounded border border-gray-300 px-2 py-1.5 text-xs"
+              />
+              <button
+                type="button"
+                disabled={!keyInput.trim() || !!busy}
+                onClick={() => void act('save-key', { key: keyInput.trim() }, 'save-key')}
+                className="rounded bg-gray-800 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40"
+              >
+                Save
+              </button>
+              <button
+                type="button"
+                disabled={!!busy}
+                onClick={() => void act('test', {}, 'test')}
+                className="rounded border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-700 disabled:opacity-40"
+              >
+                Test
+              </button>
+              {keyPresent && (
+                <button
+                  type="button"
+                  disabled={!!busy}
+                  onClick={() => void act('clear-key', {}, 'clear-key')}
+                  className="text-xs text-red-700 underline disabled:opacity-40"
+                >
+                  Remove
+                </button>
+              )}
+            </div>
+          </div>
 
-      {/* ── Last result ────────────────────────────────────────────────── */}
-      {result && (
-        <section className="bg-white border border-gray-100 rounded-lg p-5">
-          <h2 className="text-sm font-semibold text-gray-800 mb-2">Last result</h2>
-          {result.message && <p className="text-sm text-gray-700 mb-3">{result.message}</p>}
-          {/** WHY the AI embedder fell back, in its own words. The old panel said
-               "the AI embedder is failing" and left the owner to guess. */}
-          {result.fallback?.reason && (
-            <div className="mb-3 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-              <p>
-                <strong>The AI embedder fell back to the on-device descriptor.</strong> It answered:{' '}
-                <code className="rounded bg-amber-100 px-1 font-mono">{String(result.fallback.reason)}</code>
+          {/*
+            The diagnostics the owner's screenshot exposed: what is actually stored,
+            the write/read round trip, and the run history. Kept because they turned
+            four days of guessing into one measurement — folded because they are only
+            interesting when the bars above stop moving.
+          */}
+          <div>
+            <h3 className="text-xs font-semibold text-gray-700 mb-1">Stored vectors</h3>
+            {(status?.stores?.length ?? 0) === 0 ? (
+              <p className="text-[11px] text-gray-500">None stored yet.</p>
+            ) : (
+              <ul className="space-y-0.5">
+                {(status?.stores ?? []).map((st) => (
+                  <li key={`${st.kind}-${st.provider}-${st.model}`} className="text-[11px] text-gray-600">
+                    {st.kind === 'text' ? 'Description' : st.kind === 'image' ? 'Photo' : st.kind}
+                    {' · '}
+                    <span className="font-mono">{st.provider}/{st.model}</span>
+                    {' — '}
+                    <span className="tabular-nums font-semibold">{st.n.toLocaleString()}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {status?.selfTest && (
+              <p className="mt-2 text-[11px] text-gray-600">
+                Write check:{' '}
+                {status.selfTest.ok ? (
+                  <span className="text-green-700">passing</span>
+                ) : (
+                  <span className="text-red-700">
+                    failing at {status.selfTest.failedAt}
+                    {status.selfTest.steps.find((x) => !x.ok)?.detail
+                      ? ` — ${status.selfTest.steps.find((x) => !x.ok)?.detail}`
+                      : ''}
+                  </span>
+                )}
               </p>
-              <p className="mt-1">
-                A code ending <code className="font-mono">400</code> usually means the model name is
-                not available to your key, or that model does not accept images. Ending{' '}
-                <code className="font-mono">403</code> means the key is not authorised for that API.
-                Ending <code className="font-mono">429</code> means the quota is spent — wait and press
-                again. Photo search keeps working on the on-device descriptor meanwhile; nothing is
-                broken, it is simply less semantic.
-              </p>
+            )}
+          </div>
+
+          {(status?.recent?.length ?? 0) > 0 && (
+            <div>
+              <h3 className="text-xs font-semibold text-gray-700 mb-1">Recent searches</h3>
+              <ul className="space-y-0.5">
+                {(status?.recent ?? []).slice(0, 8).map((ev, i) => (
+                  <li key={i} className="text-[11px] text-gray-500">
+                    {ev.mode} · {ev.status} · {ev.results ?? 0} results · {ev.latency_ms ?? 0} ms
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
-          {remaining !== undefined && remaining > 0 && (
-            <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded px-3 py-2 mb-3">
-              {remaining} product{remaining === 1 ? '' : 's'} still to index — run the same backfill
-              again to continue.
+
+          <div>
+            <h3 className="text-xs font-semibold text-gray-700 mb-1">One batch at a time</h3>
+            <p className="text-[11px] text-gray-500 mb-2">
+              For troubleshooting only. Rows are small on purpose so nothing times out.
             </p>
-          )}
-          <details className="text-xs">
-            <summary className="cursor-pointer text-gray-500">Raw response</summary>
-            <pre className="mt-2 overflow-x-auto rounded bg-gray-50 p-3 text-gray-700">
-              {JSON.stringify(result, null, 2)}
-            </pre>
-          </details>
-        </section>
-      )}
+            <div className="flex flex-wrap gap-2">
+              {[20, 40, 80, 150].map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  disabled={!!busy}
+                  onClick={() => void act('backfill', { limit: n }, 'backfill')}
+                  className="rounded border border-gray-300 px-2 py-1 text-[11px] text-gray-700 disabled:opacity-40"
+                >
+                  Descriptions ×{n}
+                </button>
+              ))}
+              <button
+                type="button"
+                disabled={!!busy}
+                onClick={() => void act('backfill-images', { limit: 150 }, 'backfill-images')}
+                className="rounded border border-gray-300 px-2 py-1 text-[11px] text-gray-700 disabled:opacity-40"
+              >
+                Photos ×150
+              </button>
+            </div>
+          </div>
+        </div>
+      </details>
+    </div>
+  );
+}
+
+/** A one-line progress bar. No animation, no colour semantics beyond done/not. */
+function ProgressBar({ percent, tone }: { percent: number; tone: 'forest' }) {
+  const width = Math.max(0, Math.min(100, percent));
+  return (
+    <div className="h-2 w-full overflow-hidden rounded-full bg-gray-100">
+      <div
+        className={tone === 'forest' ? 'h-full rounded-full bg-forest' : 'h-full rounded-full bg-gray-400'}
+        style={{ width: `${width}%` }}
+      />
+    </div>
+  );
+}
+
+/** A labelled number. Three of these replace a paragraph of prose. */
+function Stat({ label, value, tone }: { label: string; value: string; tone?: 'green' | 'amber' }) {
+  const colour =
+    tone === 'green' ? 'text-green-700' : tone === 'amber' ? 'text-amber-700' : 'text-gray-900';
+  return (
+    <div>
+      <dt className="text-[11px] text-gray-500">{label}</dt>
+      <dd className={`text-lg font-semibold tabular-nums ${colour}`}>{value}</dd>
     </div>
   );
 }

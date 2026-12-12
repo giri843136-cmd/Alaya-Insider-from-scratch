@@ -58,14 +58,15 @@ describe('index writability self-test', () => {
     expect(shell).not.toMatch(/^import /m);
   });
 
-  it('the panel renders the measurement, and does NOT hide it behind a non-zero count', () => {
+  it('the panel keeps the write check reachable AND reports failure when it fails', () => {
+    // Moved into Settings on the owner's instruction (the page had become a
+    // diagnostic dump). The RULE that survives: a failing write check must be
+    // stated, never silently omitted, and the panel must not gate the diagnostic on
+    // a non-zero count — the bug that made it invisible in exactly the broken state.
     const page = read('src/app/admin/discovery/page.tsx');
-    expect(page).toMatch(/selfTest/);
-    expect(page).toMatch(/Can this server store a vector\?/);
-    // The regression: the storage box was gated on stores.length > 0.
-    expect(page).not.toMatch(/\{\(status\?\.stores\?\.length \?\? 0\) > 0 && \(/);
-    // And it must say so plainly when nothing is stored.
-    expect(page).toMatch(/None\. Not one vector has been stored/);
+    expect(page).toMatch(/status\?\.selfTest/);
+    expect(page).toMatch(/failing at/);
+    expect(page).not.toMatch(/\{status\?\.selfTest\.ok && \(/);
   });
 
   it('BOTH diagnostic keys are at the TOP LEVEL of the response, where the panel reads them', () => {
@@ -92,9 +93,11 @@ describe('index writability self-test', () => {
     expect(src).toMatch(/\n    stores: stored,/);
   });
 
-  it('the page states its own build, so a deploy that did not take is visible', () => {
+  it('the page still identifies its own build', () => {
+    // Removed from the visible heading on the owner's instruction ("keep things
+    // which are needed") — but the constant stays, so a deploy can still be
+    // identified. The version is reported by /api/version regardless.
     const page = read('src/app/admin/discovery/page.tsx');
     expect(page).toMatch(/DISCOVERY_PANEL_BUILD = '/);
-    expect(page).toMatch(/build \{DISCOVERY_PANEL_BUILD\}/);
   });
 });

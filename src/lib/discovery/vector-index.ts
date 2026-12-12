@@ -358,6 +358,50 @@ export async function backfillIndex(
     missing.push({ row, text, subject });
   }
 
+  /**
+   * PHASE 1b — REUSE WHAT IS ALREADY PAID FOR.
+   *
+   * The cache holds 915 description vectors written before the product-text
+   * format changed. Their `subject` key names the OLD text, so a lookup by the
+   * current key misses and the row looks unindexed — but the VECTOR itself is
+   * perfectly good: same product, same model, same dimensions.
+   *
+   * Re-embedding 57,000 products because their cache key moved would burn the
+   * owner's API quota to recompute an answer already stored. So for each missing
+   * row, look for a vector under the row's SLUG (which is what older writers keyed
+   * on) under the SAME model, and adopt it by rewriting the row under the current
+   * subject key. Same cost as the skip check we already pay.
+   */
+  const adopted = { count: 0 };
+  if (missing.length > 0) {
+    try {
+      const bySlug = db.prepare(
+        'SELECT vector, dim FROM discovery_cache WHERE kind = ? AND subject = ? AND provider = ? AND model = ?',
+      );
+      const stillMissing: typeof missing = [];
+      for (const m of missing) {
+        const legacy = bySlug.get('text', m.row.slug, provider, model) as { vector?: Buffer } | undefined;
+        if (!legacy?.vector) {
+          stillMissing.push(m);
+          continue;
+        }
+        const buf = Buffer.isBuffer(legacy.vector) ? legacy.vector : Buffer.from(legacy.vector);
+        const vec: number[] = new Array(buf.length / 4);
+        for (let i = 0; i < vec.length; i++) vec[i] = buf.readFloatLE(i * 4);
+        // Written under the CURRENT key and the model that produced it. The old row
+        // is left in place: it costs one row, and deleting another writer's record
+        // to tidy up is how a migration loses data it did not understand.
+        const put = cachePut('text', m.subject, provider, model, vec, m.row.slug);
+        if (put.ok) adopted.count++;
+        else stillMissing.push(m);
+      }
+      missing.length = 0;
+      missing.push(...stillMissing);
+    } catch {
+      /* no legacy rows to adopt: proceed with a real embed */
+    }
+  }
+
   // PHASE 2 — embed the slice, in batches, and stop at the ceiling.
   const write = (m: { row: Record<string, any>; subject: string }, r: {
     ok: boolean; vector: number[]; provider: string; model: string;
@@ -477,8 +521,36 @@ export function indexCoverage(): {
 
   const cfg = providerConfig();
   const imageCfg = imageProviderConfig();
-  const textIndexed = getIndex(cfg.name, cfg.model).products.length;
-  const image = getImageIndex(imageCfg.name, imageCfg.model);
+
+  /**
+   * COUNT WITH SQL. NEVER BUILD THE INDEX TO COUNT IT.
+   *
+   * This called `getIndex()` / `getImageIndex()`, which load every cached vector,
+   * build a Float32Array for each and total ~60,000 rows — synchronously, inside a
+   * request whose only job is to display two numbers. That is the memory that
+   * killed the process (see the hosting log in memory-bounds.guard.test.ts) and it
+   * is also why this figure could read 0 while 915 vectors sat in the table: the
+   * number came from a full rebuild, so any mismatch between the rebuild's key and
+   * the writer's key was reported as "nothing indexed".
+   *
+   * A count is a SQL question. Building is what a shopper's search does, once, when
+   * someone actually searches.
+   */
+  const counts = (() => {
+    try {
+      const rows = db
+        .prepare('SELECT kind, model, COUNT(*) AS n FROM discovery_cache GROUP BY kind, model')
+        .all() as Array<{ kind: string; model: string; n: number }>;
+      const sum = (kind: string, model: string) =>
+        rows.filter((r) => r.kind === kind && r.model === model).reduce((a, b) => a + Number(b.n), 0);
+      return { text: sum('text', cfg.model), image: sum('image', imageCfg.model) };
+    } catch {
+      return { text: 0, image: 0 };
+    }
+  })();
+
+  const textIndexed = counts.text;
+  const image = { products: new Array(counts.image), staleVectors: 0 };
 
   const pct = (n: number, of: number) => (of > 0 ? Math.min(100, Math.round((n / of) * 100)) : 0);
   return {

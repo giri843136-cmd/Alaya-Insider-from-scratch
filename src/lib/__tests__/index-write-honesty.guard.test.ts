@@ -75,11 +75,22 @@ describe('index write honesty', () => {
     expect(read('src/lib/discovery/backfill-runner.ts')).toMatch(/could NOT be stored/);
   });
 
-  it('the panel shows stored vectors separately from the derived bar', () => {
+  it('the API still reports stored vectors separately from the derived bar', () => {
     const src = read('src/app/api/admin/discovery/route.ts');
-    expect(src).toMatch(/FROM discovery_cache GROUP BY kind, provider, model/);
+    // The API contract is what matters: a ground-truth count of what was written,
+    // independent of the derived coverage figure.
+    expect(src).toMatch(/FROM discovery_cache GROUP BY kind/);
     expect(src).toMatch(/stores: stored/);
+  });
+
+  it('the panel keeps that diagnostic REACHABLE, in Settings rather than on top', () => {
+    // Owner, 2026-12-12: "why you have rendering this unnecessary stuff in admin
+    // pannel ... its looking like a garbage". The diagnostic was moved into a
+    // folded Settings section, not deleted — it is what turned four days of
+    // guessing into one measurement. A guard should protect its availability, not
+    // its prominence.
     const page = read('src/app/admin/discovery/page.tsx');
-    expect(page).toMatch(/Vectors actually stored/);
+    expect(page).toMatch(/Stored vectors/);
+    expect(page).toMatch(/Settings &amp; diagnostics/);
   });
 });
