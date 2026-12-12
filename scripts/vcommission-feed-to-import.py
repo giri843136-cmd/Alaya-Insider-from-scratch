@@ -649,17 +649,38 @@ def slugify(s):
     return re.sub(r"-{2,}", "-", s)[:180].strip("-")
 
 
+# THE SUPPLIER ID IS NOT ALWAYS "MP...".
+#
+# This gate used to require a product_id starting with "MP", which is Myntra's
+# form (campaign 10240). Ajio (campaign 10364) mints IDs like
+# "700343094_yellow" — vendor number, then variant — so a real, well-formed Ajio
+# feed read as entirely corrupt:
+#
+#     feed: 0 distinct products (92 corrupt rows, 0 extra rows)
+#
+# A validation that is really "matches the one campaign I have seen" turns a good
+# file into an empty one and blames the supplier for it. The contract that
+# actually matters is narrower: a non-empty id, no whitespace, and NOT something
+# the URL parser would mangle. Anything else is the supplier's business.
+SUPPLIER_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$")
+
+
+def is_supplier_product_id(pid):
+    return bool(SUPPLIER_ID_RE.match(pid or ""))
+
+
 def read_feed(path):
     """One row per product_id: the first well-formed row wins.
 
-    The feed repeats a product across rows; 1,087 rows are corrupt (no MP id)
-    and are counted, not guessed at.
+    Rows with no usable supplier id are counted, not guessed at. The previous
+    build also counted every row whose id did not start with "MP" — see
+    SUPPLIER_ID_RE above for why that was wrong.
     """
     products, broken, dup_rows = {}, 0, 0
     with open(path, newline="", encoding="utf-8", errors="replace") as f:
         for row in csv.DictReader(f):
             pid = (row.get("product_id") or "").strip()
-            if not pid.startswith("MP"):
+            if not is_supplier_product_id(pid):
                 broken += 1
                 continue
             if pid in products:

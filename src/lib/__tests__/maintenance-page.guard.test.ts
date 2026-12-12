@@ -20,9 +20,12 @@ import fs from 'fs';
 import path from 'path';
 
 const ALLOWED_LOOSE_PAGES: Record<string, string> = {
-  // Intentionally empty. If a static page must ever ship at the root of
-  // public/, add it here with its reason — e.g.
-  // 'maintenance.html': 'LiteSpeed errorfile target, token-gated, see TASK nn',
+  // Google Search Console site verification. Google fetches
+  // /google<hex>.html and requires that EXACT filename with that EXACT body —
+  // a route handler or a metatag cannot stand in for it, because the file is
+  // the thing being verified. It is one line of text, contains no markup, and
+  // is the only loose .html page at the root. Kept as a file on purpose.
+  'google93dc077b38847e3d.html': 'Google Search Console site-verification file; required verbatim at this URL',
 };
 
 describe('public/ maintenance-page guard', () => {
