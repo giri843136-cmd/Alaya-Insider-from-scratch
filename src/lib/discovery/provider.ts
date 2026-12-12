@@ -398,7 +398,24 @@ export const EMBED_RPM = 100;
  * `at` is when the current window opened; once a minute has passed it resets. Keyed
  * by the key's last characters so two keys never share a budget.
  */
-const paceState: { at: number; spent: number; keyId: string | null } = { at: 0, spent: 0, keyId: null };
+const paceState: { at: number; spent: number; keyId: string | null; blockedUntil: number } = {
+  at: 0,
+  spent: 0,
+  keyId: null,
+  /**
+   * WHEN GOOGLE HAS TOLD US TO STOP, IN A TIMESTAMP.
+   *
+   * A 429 carries RetryInfo.retryDelay — "47s" — meaning the window is exhausted and
+   * retrying sooner is guaranteed to fail. We used to READ that number and then not
+   * act on it: the pacer only ever waited for its own minute to roll over, so every
+   * attempt inside Google's stated delay earned another 429 and another increment of
+   * the same exhausted quota. Production showed exactly that shape: 100 rows found,
+   * 100 refused, twice in a row.
+   *
+   * Honouring it is the difference between pacing and merely counting.
+   */
+  blockedUntil: 0,
+};
 
 /** Batches must fit inside one minute's allowance, or they can never be paced. */
 const PACED_BATCH = Math.min(GEMINI_BATCH_MAX, EMBED_RPM);
@@ -486,6 +503,15 @@ export async function embedTextBatch(
   const pace = async (texts: number): Promise<void> => {
     if (texts > EMBED_RPM) return; // a single batch cannot be split further here
     for (;;) {
+      /**
+       * GOOGLE'S OWN WAIT COMES FIRST. If it told us when to come back, coming back
+       * sooner spends quota to earn a refusal.
+       */
+      const blockedFor = paceState.blockedUntil - Date.now();
+      if (blockedFor > 0) {
+        await new Promise((r) => setTimeout(r, Math.min(blockedFor, 5_000)));
+        continue;
+      }
       const now = Date.now();
       if (now - paceState.at >= 60_000) {
         paceState.at = now;
@@ -543,7 +569,12 @@ export async function embedTextBatch(
             } catch {
               delay = null;
             }
-            if (delay && delay > lastRetryDelayMs) lastRetryDelayMs = delay;
+            if (delay) {
+              if (delay > lastRetryDelayMs) lastRetryDelayMs = delay;
+              // ACT on it: nothing in this process may call again before then.
+              const until = Date.now() + delay;
+              if (until > paceState.blockedUntil) paceState.blockedUntil = until;
+            }
           }
           // 429/5xx: leave these items UNINDEXED so a later slice retries them
           // remotely. Writing local fallback vectors here would permanently fill
