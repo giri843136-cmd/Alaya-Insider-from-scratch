@@ -54,6 +54,15 @@ export interface BackupManifest {
   database_bytes?: number;
   gzip_bytes?: number;
   parts: { name: string; bytes: number; sha256: string }[];
+  /**
+   * Where the catalogue SNAPSHOT landed, when it was too large for one object.
+   * Absent in manifests written before the 413 fix, and absent when the snapshot
+   * fit in a single object — both read as the historical
+   * `catalogue-seed.json`, which the uploader still writes under that name.
+   * Deliberately NOT validated: an unknown field in a newer manifest must not
+   * make an older verifier reject a backup it could otherwise restore.
+   */
+  seed_parts?: { name: string; bytes: number; sha256: string }[];
 }
 
 export interface VerifyReport {
