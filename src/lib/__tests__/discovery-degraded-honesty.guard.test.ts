@@ -123,10 +123,19 @@ describe('image index is keyed by the image embedder, not the text one', () => {
 
   it('the admin panel reads and backfills the image index with the image model', () => {
     const src = code(ROUTE);
+    /**
+     * The rule is "image counts and image writes are keyed on the IMAGE model",
+     * not "the route calls getImageIndex()". That specific call was removed when
+     * the status route stopped BUILDING the index to count it (a 60,000-vector
+     * build inside a GET is what killed the process — see memory-bounds.guard).
+     * The rule still has to hold, so it is asserted in its current form: the image
+     * count is filtered by `imageCfg.model`, and the text config is never used for
+     * anything image-shaped.
+     */
     expect(
-      /getImageIndex\(imageCfg\.name,\s*imageCfg\.model\)/.test(src)
+      /r\.kind === 'image' && r\.model === imageCfg\.model/.test(src)
         ? ''
-        : 'the admin panel reads the image index with a non-image config (it will always be empty)',
+        : 'the admin panel counts the image index with a non-image model (it will always read empty)',
     ).toBe('');
     expect(
       /backfillImageIndex\(imageCfg\.name,\s*imageCfg\.model,/.test(src)
