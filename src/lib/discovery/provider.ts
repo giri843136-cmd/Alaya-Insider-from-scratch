@@ -392,6 +392,14 @@ export function retryDelayMs(body: unknown): number | null {
  */
 export const EMBED_RPM = 100;
 
+/**
+ * WHAT HAS BEEN SPENT THIS MINUTE, across every call in this process.
+ *
+ * `at` is when the current window opened; once a minute has passed it resets. Keyed
+ * by the key's last characters so two keys never share a budget.
+ */
+const paceState: { at: number; spent: number; keyId: string | null } = { at: 0, spent: 0, keyId: null };
+
 /** Batches must fit inside one minute's allowance, or they can never be paced. */
 const PACED_BATCH = Math.min(GEMINI_BATCH_MAX, EMBED_RPM);
 
@@ -443,28 +451,53 @@ export async function embedTextBatch(
   let cursor = 0;
 
   /**
+   * THE WINDOW MUST SURVIVE THE CALL, NOT RESET WITH IT.
+   *
+   * This was local state, so every invocation of this function believed it had the
+   * full minute's allowance. The backfill calls it once per slice, and a slice makes
+   * several batches — so the limit was applied per call instead of per minute and
+   * the second slice of every run still overran. Production showed the result: 1,700
+   * rows found needing vectors and 1,700 refused.
+   *
    * PACE AGAINST A ROLLING MINUTE, COUNTING TEXTS.
    *
    * The quota is per text, so the window is tracked in texts: after spending
    * EMBED_RPM texts, every caller waits for the minute to clear. Without this the
    * client provokes the very refusal it then has to handle, and the backfill spends
-   * its whole 20-second slice earning 429s.
+   * its whole slice earning 429s instead of indexing anything.
+   *
+   * Module-level state is correct here because the quota is per process-and-key, and
+   * it is keyed by the key so two different keys cannot starve each other.
    */
-  let windowStart = Date.now();
-  let spentInWindow = 0;
+  const keyId = key.slice(-8);
+  {
+    const now = Date.now();
+    if (now - paceState.at >= 60_000) {
+      paceState.at = now;
+      paceState.spent = 0;
+    }
+    if (paceState.keyId !== keyId) {
+      paceState.keyId = keyId;
+      paceState.at = now;
+      paceState.spent = 0;
+    }
+  }
+  let spentInWindow = paceState.spent;
   const pace = async (texts: number): Promise<void> => {
     if (texts > EMBED_RPM) return; // a single batch cannot be split further here
     for (;;) {
       const now = Date.now();
-      if (now - windowStart >= 60_000) {
-        windowStart = now;
+      if (now - paceState.at >= 60_000) {
+        paceState.at = now;
+        paceState.spent = 0;
         spentInWindow = 0;
       }
       if (spentInWindow + texts <= EMBED_RPM) {
         spentInWindow += texts;
+        paceState.spent = spentInWindow;
         return;
       }
-      const wait = Math.max(250, 60_000 - (now - windowStart) + 50);
+      const wait = Math.max(250, 60_000 - (now - paceState.at) + 50);
       await new Promise((r) => setTimeout(r, Math.min(wait, 5_000)));
     }
   };

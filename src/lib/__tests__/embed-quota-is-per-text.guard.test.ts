@@ -41,6 +41,18 @@ describe('embedding requests are paced the way the quota counts them', () => {
     expect(src).toMatch(/await pace\(items\.length\)/);
   });
 
+  it('THE WINDOW SURVIVES THE CALL — a per-call reset still overran', () => {
+    const src = provider();
+    // Local state meant every invocation believed it had the full minute. The
+    // backfill calls this once per slice, so the limit was applied per call and the
+    // second slice of every run still blew through it: production showed 1,700 rows
+    // found and 1,700 refused.
+    expect(src).toMatch(/const paceState:/);
+    expect(src).toMatch(/paceState\.spent = spentInWindow/);
+    // Keyed, so two different keys cannot starve each other.
+    expect(src).toMatch(/paceState\.keyId !== keyId/);
+  });
+
   it("reads Google's own retry delay instead of guessing", () => {
     const src = provider();
     expect(src).toMatch(/export function retryDelayMs/);
