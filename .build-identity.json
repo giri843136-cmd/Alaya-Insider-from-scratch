@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "19a5e6772892e29f80d47a8fa882ecc26226166f",
+  "commit": "ba553eef5bb5e7792a9b5a54996432e134644f99",
   "branch": "arena/cc60ef82-alaya-insider-from-scratch",
-  "committedAt": "2026-12-12T13:46:22+00:00",
+  "committedAt": "2026-12-12T16:58:38+00:00",
   "dirty": false,
-  "generatedAt": "2026-12-12T13:46:23.100Z",
+  "generatedAt": "2026-12-12T16:58:38.500Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
-  "fileCount": 2242,
-  "digest": "c3f5fbce21acdfe5ef5df59e47945669d4cc7ace3b4c501e1f40eeba483bc230",
+  "fileCount": 2244,
+  "digest": "61d5807a4560affe7851ed12975ed375bfff65d5298bd8235a42f36f10370007",
   "files": [
     {
       "p": ".env.example",
@@ -7722,8 +7722,8 @@
     },
     {
       "p": "src/app/api/cron/discovery/route.ts",
-      "s": 1684,
-      "h": "c52780b18258a4bddffc0cdaeeda59e2747959f035d65aff2b95d75f36511f7c"
+      "s": 2766,
+      "h": "c57e834cf6eafc34c8e4fafed26df053c2f1d15913df059db6e2202bb7efe323"
     },
     {
       "p": "src/app/api/cron/geolite2/route.ts",
@@ -8736,6 +8736,11 @@
       "h": "e885a8213602b7c7d5022527992aeb147e731f11538a6d36926e0b774c7419ad"
     },
     {
+      "p": "src/lib/__tests__/cron-verbs-are-not-ambiguous.guard.test.ts",
+      "s": 2126,
+      "h": "cbf0eed1bfb2372f6e16817271a833919a2e0038a3cbc6e4aefe80b67935c94a"
+    },
+    {
       "p": "src/lib/__tests__/curation.guard.test.ts",
       "s": 12106,
       "h": "22d9cd9c568cf81fe68f003d24b75526eafc71f284785685559be5aea1eccc0b"
@@ -9294,6 +9299,11 @@
       "p": "src/lib/__tests__/photo-ceiling-is-local.guard.test.ts",
       "s": 3836,
       "h": "f65755feb1a1cedf9e3163e18ae9515a1ce3c0ee9a71cfe00165844ae249a77c"
+    },
+    {
+      "p": "src/lib/__tests__/photo-count-is-a-file.guard.test.ts",
+      "s": 2657,
+      "h": "671d358ffcf99617cb30731e6839544afed15aba1f55150930eee29bcd4a47be"
     },
     {
       "p": "src/lib/__tests__/placement-audit-route.test.ts",
@@ -11037,8 +11047,8 @@
     },
     {
       "p": "src/lib/supplier-image-bulk.ts",
-      "s": 20239,
-      "h": "3e74cd30cbcd086cad9882edd686979b5af27ceab871c6813e8d4e98e333f225"
+      "s": 21160,
+      "h": "66c95415e318e68449c75c9ee6799a38724971cedbd4eed811f605250aebfb86"
     },
     {
       "p": "src/lib/supplier-permissions.ts",
