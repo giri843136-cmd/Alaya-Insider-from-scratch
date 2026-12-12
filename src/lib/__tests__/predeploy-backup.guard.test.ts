@@ -648,8 +648,25 @@ describe('predeploy backup', () => {
 
     // 57,636 live products, in sync with the live site.
     const PRODUCTS = 57636;
-    const createdAt = '2026-12-11T10:31:14.644Z';
-    const folder = '2026-12-11T103114-edeac61d';
+    /**
+     * RELATIVE TO NOW, NOT FROZEN IN DECEMBER.
+     *
+     * These were literal timestamps ('2026-12-11T10:31:14.644Z'). The script
+     * rejects an archive older than VERIFIED_BACKUP_MAX_AGE_MS (30 h), so this
+     * test passed until roughly 16:31 on 2026-12-12 and then failed forever —
+     * a red CI run that had nothing to do with any change, on every PR, with no
+     * way to go green by fixing code. A fixture meant to prove "a sound archive
+     * is accepted" must not also be asserting what day it is.
+     *
+     * Two hours ago: comfortably inside the window, and it stays that way.
+     */
+    const createdAt = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
+    const folder = (() => {
+      // Must match SUPABASE_BACKUP_FOLDER_RE: YYYY-MM-DDTHHMMSS-<hex8>. The date
+      // keeps its dashes; only the colons come out of the time.
+      const iso = createdAt.replace(/\.\d{3}Z$/, '');
+      return `${iso.slice(0, 10)}T${iso.slice(11).replace(/:/g, '')}-edeac61d`;
+    })();
     const manifestName = `db/${folder}/manifest.json`;
 
     const source = path.join(root, 'prod-shape-catalogue.db');
@@ -706,13 +723,13 @@ describe('predeploy backup', () => {
             database: { external: true, recovery: 'ok' },
             backup: {
               configured: true,
-              lastRun: { at: '2026-12-11T10:31:14.644Z', ok: true, manifest: ${JSON.stringify(manifestName)} },
+              lastRun: { at: ${JSON.stringify(createdAt)}, ok: true, manifest: ${JSON.stringify(manifestName)} },
               verification: {
                 verified: false,
                 recordedVerified: false,
-                at: '2026-12-11T15:35:31.490Z',
+                at: new Date(Date.parse(${JSON.stringify(createdAt)}) + 60 * 60 * 1000).toISOString(),
                 backup: ${JSON.stringify(manifestName)},
-                createdAt: '2026-12-11T10:31:14.000Z',
+                createdAt: ${JSON.stringify(createdAt)},
                 latestRunMatches: true,
               },
             },
@@ -771,8 +788,15 @@ describe('predeploy backup', () => {
 
     const ARCHIVED = 3;
     const LIVE = 57636;
-    const createdAt = '2026-12-11T10:31:14.644Z';
-    const folder = '2026-12-11T103114-edeac61d';
+    // Same reason as above: a fresh archive, so the only thing this case varies
+    // is the catalogue size, which is what it is actually testing.
+    const createdAt = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
+    const folder = (() => {
+      // Must match SUPABASE_BACKUP_FOLDER_RE: YYYY-MM-DDTHHMMSS-<hex8>. The date
+      // keeps its dashes; only the colons come out of the time.
+      const iso = createdAt.replace(/\.\d{3}Z$/, '');
+      return `${iso.slice(0, 10)}T${iso.slice(11).replace(/:/g, '')}-edeac61d`;
+    })();
     const manifestName = `db/${folder}/manifest.json`;
 
     const source = path.join(root, 'prod-stale-catalogue.db');
@@ -820,7 +844,7 @@ describe('predeploy backup', () => {
               lastRun: { at: ${JSON.stringify(createdAt)}, ok: true, manifest: ${JSON.stringify(manifestName)} },
               verification: {
                 verified: false,
-                at: '2026-12-11T15:35:31.490Z',
+                at: new Date(Date.parse(${JSON.stringify(createdAt)}) + 60 * 60 * 1000).toISOString(),
                 backup: ${JSON.stringify(manifestName)},
                 createdAt: ${JSON.stringify(createdAt)},
               },
