@@ -123,7 +123,7 @@ const BATCH_SIZES = [20, 40, 80, 150];
  * Bumped whenever this page's behaviour changes. Shown in the heading so the
  * deployed build can be identified from a screenshot alone.
  */
-const DISCOVERY_PANEL_BUILD = '2026-12-12g';
+const DISCOVERY_PANEL_BUILD = '2026-12-12h';
 
 export default function AdminDiscovery() {
   const [status, setStatus] = useState<Status | null>(null);
@@ -477,7 +477,20 @@ export default function AdminDiscovery() {
         <div className="flex items-baseline justify-between mb-3">
           <h2 className="text-sm font-semibold text-gray-800">Search index</h2>
           <span className="text-xs text-gray-400">
-            {crawling ? 'Updating…' : keyPresent ? 'Self-updating' : 'Keyword mode'}
+            {/*
+              "Self-updating" was a CLAIM, printed whatever the state. It sat above a
+              bar reading 1,453 of 56,954 while nothing was updating, which is how a
+              reassuring word becomes a lie. The badge now reports what is true: the
+              percentage actually covered, and only says the index is keeping itself
+              up to date when it has nothing left to do.
+            */}
+            {crawling
+              ? 'Indexing now…'
+              : !keyPresent
+                ? 'Keyword mode'
+                : textIndexed >= published && published > 0
+                  ? 'Up to date'
+                  : `Updating — ${published > 0 ? Math.round((textIndexed / published) * 100) : 0}% done`}
           </span>
         </div>
 
