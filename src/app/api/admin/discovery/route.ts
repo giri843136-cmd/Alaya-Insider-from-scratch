@@ -8,6 +8,7 @@ import { providerConfig, imageProviderConfig, geminiApiKey, cacheCount, embedTex
 import { backfillIndex, backfillImageIndex, getIndex, getImageIndex, invalidateIndex, invalidateImageIndex, indexCoverage } from '@/lib/discovery/vector-index';
 import { ftsAvailable } from '@/lib/discovery/lexical';
 import { HAS_IMAGE_DATA_SQL } from '@/lib/image-integrity';
+import { embeddingSelfTest } from '@/lib/discovery/embedding-selftest';
 
 /**
  * ADMIN — discovery configuration and index management.
@@ -168,6 +169,22 @@ export async function GET() {
       // broken down by kind and model. Compare with coverage.indexed to tell a
       // failed WRITE from a failed READ.
       stores: stored,
+      /**
+       * A MEASUREMENT, not a deduction.
+       *
+       * Every failed attempt at this so far was explained by a theory — the budget,
+       * the batching, the table migration — and each theory was a real defect whose
+       * fix still left the bar at zero. This performs the actual write, reads it
+       * back, and answers "is the index writable, here, now" in one glance, so the
+       * next step is decided by evidence instead of by whoever has the floor.
+       */
+      selfTest: (() => {
+        try {
+          return embeddingSelfTest();
+        } catch (e) {
+          return { ok: false, failedAt: 'self-test crashed', steps: [], detail: String((e as Error)?.message ?? e) };
+        }
+      })(),
     },
     recent,
   });
