@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "c8d449e267bf4cc3d021b701f91365b7b3205fc2",
+  "commit": "6a35596d05390d44f13b19e39faf2a6fce5eed35",
   "branch": "arena/cc60ef82-alaya-insider-from-scratch",
-  "committedAt": "2026-12-12T17:26:20+00:00",
+  "committedAt": "2026-12-12T17:53:12+00:00",
   "dirty": false,
-  "generatedAt": "2026-12-12T17:26:20.941Z",
+  "generatedAt": "2026-12-12T17:53:12.828Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
-  "fileCount": 2245,
-  "digest": "4b7c9d346bf739f52012c598fed84b7c1c07650bc1a91d7fb448cc2b4b1b4368",
+  "fileCount": 2248,
+  "digest": "8bd76479a37c7e04b031e25cbefd06cdb96adbf6d90407a064f90e3715ae16f8",
   "files": [
     {
       "p": ".env.example",
@@ -1349,6 +1349,11 @@
       "p": "product-research/publish/tools-auto-batch-05.csv",
       "s": 8591,
       "h": "0da93717e84308c7821997d4a7782a54d0922e90c569ebb6f037740cc2a0835a"
+    },
+    {
+      "p": "public/google93dc077b38847e3d.html",
+      "s": 53,
+      "h": "0f147ed83ccd5431af3caf1eeb6bda5c790fdaaa2d30dfc54c6f418d14b17407"
     },
     {
       "p": "public/images/categories/README.md",
@@ -6842,8 +6847,8 @@
     },
     {
       "p": "scripts/vcommission-feed-to-import.py",
-      "s": 45475,
-      "h": "f8e911340f53117ff9e7da916b974135cd17e283a6db38ee70357658482c3fbe"
+      "s": 46403,
+      "h": "81dbf297622f1acce13fdf7208ea4bbd9a5c487d9bcb8ecbf9314cc69a96f08d"
     },
     {
       "p": "scripts/vcommission-maps/ajio-10364.json",
@@ -8891,6 +8896,11 @@
       "h": "f48d5a1da3e286c3739e0cb148b27351fec9ea83f6351b65867eb9681d230155"
     },
     {
+      "p": "src/lib/__tests__/google-site-verification-serves.test.ts",
+      "s": 830,
+      "h": "4f7663dc9e30cfb6a98682c2d56489f8fdbc79b75920c2d684378877ae9ab190"
+    },
+    {
       "p": "src/lib/__tests__/handoff-and-best-match.guard.test.ts",
       "s": 6117,
       "h": "b7675a9c43a3518b69d63f4c9269490733c55621e5ba3a214750174597153baa"
@@ -9137,8 +9147,8 @@
     },
     {
       "p": "src/lib/__tests__/maintenance-page.guard.test.ts",
-      "s": 2076,
-      "h": "cf634d90a943f51c4d27f531fdc49c72b5dfc9f8e9b8e914bd2081217496b056"
+      "s": 2356,
+      "h": "49ea1a20c8cc18e9d0cec46f7df371dbde54df6ae3528bbf2bffe298f9c4c4c6"
     },
     {
       "p": "src/lib/__tests__/marketplace-feed-upload.guard.test.ts",
@@ -9634,6 +9644,11 @@
       "p": "src/lib/__tests__/superlative-top-is-a-garment.guard.test.ts",
       "s": 4513,
       "h": "c37ffd5d3c31a5de54348ca36f10e43a9639d3c0d2befc0f24f55e9a3f90e800"
+    },
+    {
+      "p": "src/lib/__tests__/supplier-id-is-not-a-campaign.guard.test.ts",
+      "s": 2828,
+      "h": "af892125e769b7d38264a44568fa688d000482202c0c7a7084ed4e99e67a744f"
     },
     {
       "p": "src/lib/__tests__/supplier-image-archive-volumes.guard.test.ts",
