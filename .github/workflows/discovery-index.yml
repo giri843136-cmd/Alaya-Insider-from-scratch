@@ -1,0 +1,143 @@
+name: Discovery index
+
+# KEEPS THE SEARCH INDEX FINISHING, WITH NOBODY WATCHING.
+#
+# The owner, 2026-12-12: "indux keep on failing its not continuing. please fix it."
+#
+# Two faults, and this workflow is the fix for the second.
+#
+#   1. THE RUN COULD NOT CONTINUE. Every call re-read the catalogue from row 1,
+#      skipped the rows already done, filled its slice from the same place and
+#      stopped — so the index reached ~950 and circled. Fixed with a durable cursor
+#      in src/lib/discovery/backfill-runner.ts; each slice resumes where the last
+#      one stopped.
+#
+#   2. NOTHING WAS EVER SCHEDULED. The panel said "self-updating", but the only
+#      schedule that existed was a row somebody had to create by hand in hPanel.
+#      Nobody had, so no scheduled run had ever happened, and the claim was false.
+#      A statement about automation must be backed by an actual schedule in the
+#      repository, not by a hope.
+#
+# So this runs the same endpoint the button calls, on a timer, several times an
+# hour. Each call is a bounded 20-second slice (the gateway allows 60), which at
+# ~100 products per slice and 6 slices an hour sweeps the catalogue steadily and
+# leaves the panel showing a finished state.
+#
+# It is safe to run constantly: already-indexed products are skipped by a cheap
+# cache lookup, so once the catalogue is done a run costs a few seconds and no
+# API calls.
+#
+# Requires ONE repository secret:
+#   CRON_SECRET   the same value hPanel holds as CRON_SECRET
+#
+# Without it this job reports "one secret away" and does NOT fail — a red run every
+# half hour would train everyone to ignore the colour, and then the run that
+# matters gets ignored too.
+
+on:
+  schedule:
+    # Every 30 minutes, offset from marketplace-sync (:17) so the two never
+    # overlap and contend for the same PHP worker pool.
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+    inputs:
+      rounds:
+        description: 'How many slices to drive in this run (default 4)'
+        required: false
+        default: '4'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: discovery-index
+  # Never cancel: a slice that is mid-write should be allowed to finish.
+  cancel-in-progress: false
+
+jobs:
+  index:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Drive the index
+        env:
+          SITE_URL: ${{ secrets.SITE_URL || 'https://alayainsider.com' }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          ROUNDS: ${{ inputs.rounds || '4' }}
+        run: |
+          set -uo pipefail
+
+          if [ -z "${CRON_SECRET:-}" ]; then
+            echo "::notice title=Discovery index needs one secret::Add the repository secret CRON_SECRET with the same value hPanel already has. The index is unchanged until then."
+            cat >> "$GITHUB_STEP_SUMMARY" <<'MD'
+          ## Discovery index — one secret away
+
+          Nothing was indexed, and **nothing on the site changed**.
+
+          | Needs | Where | Value |
+          |---|---|---|
+          | `CRON_SECRET` | repository secret (Settings → Secrets and variables → Actions) | the same value hPanel holds under Environment variables |
+
+          Once that exists, this job finishes the search index on its own and stops
+          announcing this.
+
+          Nothing else is required: the site URL defaults to `https://alayainsider.com`.
+          MD
+            exit 0
+          fi
+
+          # SEVERAL SLICES PER RUN, and stop the moment the server says there is
+          # nothing left. Each round is a bounded slice; a round that indexes
+          # nothing means the sweep reached the end, so hammering on would be
+          # pointless work against a rate-limited API.
+          for i in $(seq 1 "$ROUNDS"); do
+            echo "── round ${i} ──"
+            code=$(curl --silent --show-error --max-time 120 \
+              --output /tmp/index.json --write-out '%{http_code}' \
+              --header "x-cron-secret: ${CRON_SECRET}" \
+              --request POST "${SITE_URL}/api/cron/discovery" || echo "000")
+
+            echo "HTTP ${code}"
+            cat /tmp/index.json 2>/dev/null || true
+            echo
+
+            # 5xx: the server is restarting or busy. Back off and stop this run
+            # rather than queueing retries at a struggling process — the lesson
+            # from the access log, applied here.
+            if [ "$code" -ge 500 ]; then
+              echo "::warning title=Server not answering::The index run returned HTTP ${code}. Stopping this run; the next schedule will continue from the saved cursor."
+              break
+            fi
+            if [ "$code" != "200" ]; then
+              echo "::error title=Index run failed::HTTP ${code} from ${SITE_URL}/api/cron/discovery"
+              exit 1
+            fi
+
+            # Nothing indexed this round: the sweep is done, or the provider is
+            # refusing. Either way another identical round is pointless.
+            moved=$(python3 -c "
+          import json,sys
+          try:
+              d=json.load(open('/tmp/index.json'))
+          except Exception:
+              print(0); raise SystemExit
+          t=(d.get('text') or {}); i=(d.get('image') or {})
+          print(int(t.get('embedded') or 0)+int(i.get('embedded') or 0))
+          " 2>/dev/null || echo 0)
+            echo "indexed this round: ${moved}"
+            if [ "${moved}" = "0" ]; then
+              echo "Nothing left to index in this pass."
+              break
+            fi
+            # A short pause between slices: the provider is rate-limited, and a
+            # back-to-back storm is what produced the 429s in the first place.
+            sleep 5
+          done
+
+          {
+            echo "### Discovery index run"
+            echo ""
+            echo "Finished ${i} round(s) against ${SITE_URL}."
+            echo ""
+            echo "Open [/admin/discovery](${SITE_URL}/admin/discovery) to see coverage."
+          } >> "$GITHUB_STEP_SUMMARY"

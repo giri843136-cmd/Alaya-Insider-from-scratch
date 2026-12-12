@@ -89,6 +89,11 @@ export type BulkImageReport = {
   complete: boolean;
   /** True when this slice ran out of budget with work still claimable. */
   moreWork: boolean;
+  /**
+   * True when the host refused so many requests in a row that the run stopped.
+   * The panel must not present a retry as likely to work in that state.
+   */
+  blocked: boolean;
   elapsedMs: number;
   message: string;
 };
@@ -397,6 +402,17 @@ export async function pullSupplierImages(deps: BulkDeps = {}): Promise<BulkImage
   // The per-run tally is merged with the durable one: a single slice sees only
   // its own refusals, and reporting that alone would reset the count to zero on
   // every pass and look like the problem disappeared.
+  /**
+   * A WALL IS NOT A SLICE.
+   *
+   * When the run stops because the host refused STOP_AFTER_403 requests in a row, the
+   * honest statement is that this supplier's links are not fetchable by us right now —
+   * not "nothing stored this pass", which implies a transient miss and invites the
+   * owner to press again. 1,625 identical 403s is an answer about the LINKS, and the
+   * panel should say so once, plainly, and stop offering the button as if it might work.
+   */
+  const blocked = consecutive403 >= STOP_AFTER_403;
+
   const merged = new Map<string, number>();
   for (const f of durable) merged.set(f.reason, f.count);
   if (merged.size === 0) for (const [r, c] of reasons) merged.set(r, c);
@@ -415,10 +431,13 @@ export async function pullSupplierImages(deps: BulkDeps = {}): Promise<BulkImage
     // work right now, and looping on it would hammer a host that said no.
     moreWork: !complete && backlog.pending > 0,
     elapsedMs: Date.now() - started,
+    blocked,
     message: complete
       ? downloaded > 0
         ? `Done. ${backlog.alreadyLocal} supplier photographs are now stored on the site.`
         : 'Nothing to pull — every supplier photograph is already stored on this server.'
+      : blocked && downloaded === 0
+        ? `The supplier's image host is refusing every request (${topReason?.reason ?? 'HTTP 403'}). This is a block on their side, not a fault in your catalogue or your server — the photographs still display on your site from the original links, and they are left exactly as they are. Retrying today will not help; these rows are set aside and re-tried automatically in 3 days.`
       : downloaded === 0 && topReason
         ? `Nothing stored this pass. ${topReason.count.toLocaleString()} row${topReason.count === 1 ? '' : 's'}: ${topReason.reason}. The supplier link is untouched and still shows on your site; these rows are retried in 3 days.`
         : topReason

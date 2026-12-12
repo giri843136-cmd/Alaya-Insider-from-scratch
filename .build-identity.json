@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "bed71771ceda410b49ea304b311cf10a78447125",
+  "commit": "9b61023d6783ceee7b0924cde63915b6db5b1d38",
   "branch": "arena/cc60ef82-alaya-insider-from-scratch",
-  "committedAt": "2026-12-12T08:00:27+00:00",
+  "committedAt": "2026-12-12T08:52:06+00:00",
   "dirty": false,
-  "generatedAt": "2026-12-12T08:00:27.839Z",
+  "generatedAt": "2026-12-12T08:52:06.865Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
-  "fileCount": 2233,
-  "digest": "cb71f02bcb9cd71614ee3b75a882ec60d621346e750323c46e955f89bbcc9b9b",
+  "fileCount": 2235,
+  "digest": "3e259dc8e05e0b91e72de7f71c8fe7812b90c6476b6ad55317433aac6da86874",
   "files": [
     {
       "p": ".env.example",
@@ -49,6 +49,11 @@
       "p": ".github/workflows/deploy-archive.yml",
       "s": 3593,
       "h": "df48e604f506ab21861714bd7b7959d6c50074f895c9b74607bc9dc60042232d"
+    },
+    {
+      "p": ".github/workflows/discovery-index.yml",
+      "s": 5953,
+      "h": "4e4af2200178a6931342432559817f5224cddf94dd94443729a7b1bba48edcec"
     },
     {
       "p": ".github/workflows/marketplace-sync.yml",
@@ -7162,8 +7167,8 @@
     },
     {
       "p": "src/app/admin/discovery/page.tsx",
-      "s": 33426,
-      "h": "99a951862c2d944130edeb5da8e0b069cb457a962be8a40db8ec7fde4024a4bb"
+      "s": 34074,
+      "h": "03ef47e5d4c79ebbf25961d71ff733e9cff1f739f9f9f196bc4d1ded6993464f"
     },
     {
       "p": "src/app/admin/hero/page.tsx",
@@ -9066,6 +9071,11 @@
       "h": "8897b8f4190b278b080bd7d86f5e701832f6a3cd097a352ed6453e570f0ecf92"
     },
     {
+      "p": "src/lib/__tests__/index-cursor.guard.test.ts",
+      "s": 4859,
+      "h": "9b27f848fadba731c2cb1d0c2558d2e1931dd7221afae57cfe50b3519d0bd5ca"
+    },
+    {
       "p": "src/lib/__tests__/index-selftest.guard.test.ts",
       "s": 5571,
       "h": "1af91025e09d8e419c21c7ca4b1e0e91bd345ae4454e266bef71c7ea02542949"
@@ -10357,8 +10367,8 @@
     },
     {
       "p": "src/lib/discovery/backfill-runner.ts",
-      "s": 7392,
-      "h": "6ae61f74c887aa1ad720e734304542837f0b5205ce0520487089ef3929be8dbf"
+      "s": 9112,
+      "h": "29560b246c81d1f09433bfae9948c2564e5a09f2e454f7cc8db564de98550204"
     },
     {
       "p": "src/lib/discovery/embedding-selftest.ts",
@@ -10392,8 +10402,8 @@
     },
     {
       "p": "src/lib/discovery/vector-index.ts",
-      "s": 36273,
-      "h": "8ed1d869d1596e604fa87d443ab4c96d0935eb10825f0c932a38f14e50fcdcd5"
+      "s": 37976,
+      "h": "644f15ea0528e939ecb2d76d99aef6e81f897b78a4ae9b9b8e5ca50537d1d29b"
     },
     {
       "p": "src/lib/drop-list.ts",
@@ -10992,8 +11002,8 @@
     },
     {
       "p": "src/lib/supplier-image-bulk.ts",
-      "s": 19088,
-      "h": "5b5114ac86b3df093849afbaf51db915b6a03167dabb1ffe5dde972fb15dec9c"
+      "s": 20239,
+      "h": "3e74cd30cbcd086cad9882edd686979b5af27ceab871c6813e8d4e98e333f225"
     },
     {
       "p": "src/lib/supplier-permissions.ts",
