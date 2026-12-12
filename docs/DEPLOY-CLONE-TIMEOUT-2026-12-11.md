@@ -106,3 +106,50 @@ Making the clone fit in 14 minutes means shrinking history, not the tree:
 
 An LFS-to-object-storage move for `public/images` is the durable answer, but it
 is a separate piece of work and it is **not** required to ship the import fix.
+
+---
+
+## Update — 2026-12-12: the squash landed, the clone did not shrink, and that is expected
+
+The `Squash main history` workflow was run and **succeeded** (`main` →
+`9129e04`, one commit, tree byte-identical to the previous tip — verified by
+comparing `git rev-parse <commit>^{tree}` before and after). The pre-squash
+history is archived as the `main-history-before-squash` artifact (493 MB,
+expires 2027-03-12) and the operation is reversible from it.
+
+**The clone is still expensive, and the reason is not `main`.** Refs, measured
+rather than assumed:
+
+| | |
+|---|---|
+| Remote branches | **129** (one per Arena session) |
+| Carrying content identical to `main` | **2** |
+| Carrying content that exists nowhere else | **127** |
+| `main`'s tree | 91.8 MiB over 2,220 files |
+| `public/images` within it | 66.1 MiB over 1,031 files |
+
+A clone fetches the objects of every branch, so squashing `main` could never
+have been the whole fix — and the 127 unique branches **must not be deleted**.
+This supersedes the earlier "prune the 128 branches — 2.6 MB" note only in its
+figure; the conclusion is unchanged and now firmer: branch deletion is not the
+fix, it is a way to lose the owner's work.
+
+### The supported path is now one click
+
+`.github/workflows/deploy-archive.yml` runs on every push to `main` and can be
+dispatched by hand. It packs a clean checkout of `main` with
+`scripts/make-deploy-archive.mjs`, so the archive cannot differ from what CI
+tested, and it verifies `.build-identity.json` file-by-file — **no git on the
+build host**.
+
+1. Actions tab → **Build deploy archive** → latest run
+2. Download the **`alaya-deploy`** artifact (run #1: 80 MB, 2,223 files)
+3. hPanel → Deployments → Redeploy → **Upload new files**
+
+This is how #364 and #365 reach production, and how every future merge will.
+The manual `git worktree` recipe above still works and is equivalent.
+
+**What would still make a real clone cheap:** moving `public/images` (66 MiB,
+1,031 files) to object storage and rewriting the paths. That remains the durable
+answer and remains separate work; it is no longer on the critical path, because
+nothing has to clone any more.
