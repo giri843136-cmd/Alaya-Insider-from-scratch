@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "f23eb34a20cbe4a60ae5ffb585c2cce710511982",
+  "commit": "13e131bac3cb8f91dbc61bb3006810b13fc4aee5",
   "branch": "arena/cc60ef82-alaya-insider-from-scratch",
-  "committedAt": "2026-12-11T19:08:23+00:00",
+  "committedAt": "2026-12-12T04:05:37+00:00",
   "dirty": false,
-  "generatedAt": "2026-12-11T19:08:27.830Z",
+  "generatedAt": "2026-12-12T04:05:38.154Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
-  "fileCount": 2219,
-  "digest": "70eca5f4e4e68487d39e23873c5d4957035defadbdcfcb7b710488f8b1bbdb98",
+  "fileCount": 2223,
+  "digest": "c2ea9628737d9e3dc564428ac5a52d932a37e77e8d24252fd19c53f529feb9dd",
   "files": [
     {
       "p": ".env.example",
@@ -7157,8 +7157,8 @@
     },
     {
       "p": "src/app/admin/discovery/page.tsx",
-      "s": 23009,
-      "h": "81397da1c85a11a5fd5448fdd4e93c71ddcb179f5eb7ca848e8445ec3a946f20"
+      "s": 29298,
+      "h": "9f91d42c039cad4e310bb56991c79e044651e01e599540340fc4dc405a16ebf7"
     },
     {
       "p": "src/app/admin/hero/page.tsx",
@@ -7536,6 +7536,11 @@
       "h": "d7dc36e7e854197538498c4a4658c9bbb07c9dbf9a007d4fa47c4e3e5991c060"
     },
     {
+      "p": "src/app/api/admin/supplier-images/route.ts",
+      "s": 3234,
+      "h": "67d2b84387c7a33ab462f19a239b36895be0e6cecc7ed2e9cea3b1474c5d5853"
+    },
+    {
       "p": "src/app/api/admin/system-health/route.ts",
       "s": 353,
       "h": "3d8679fe34415b408c29a59b954864d21f263432b32dac595b75f9045de1aaff"
@@ -7724,6 +7729,11 @@
       "p": "src/app/api/cron/snapshot/route.ts",
       "s": 1694,
       "h": "63195a12de4949ff9bd18ae1d0bc6ff0b455aa3af69b5499f2fd91bcb9aa61fc"
+    },
+    {
+      "p": "src/app/api/cron/supplier-images/route.ts",
+      "s": 876,
+      "h": "ea6b33091bc84b21e25aa2d789cd86cc76273c924cdf43ebfc1f8e235a931e1a"
     },
     {
       "p": "src/app/api/debug/peer-ip/route.ts",
@@ -9546,6 +9556,11 @@
       "h": "7d372021c27bc8f45d6ee7338f2a66e3340ac2597bacf008b80244a2caa13fd9"
     },
     {
+      "p": "src/lib/__tests__/supplier-image-bulk.test.ts",
+      "s": 6508,
+      "h": "c0eef486ac1db20c16d737ff64126534dd16f64e7acee316f97d422cf9c80cad"
+    },
+    {
       "p": "src/lib/__tests__/system-health-bounded-image-scan.guard.test.ts",
       "s": 1759,
       "h": "2d92f16429379ab8f3b95bdfb64f481abac403dc08e71e3ca771f4faf1bd639c"
@@ -10924,6 +10939,11 @@
       "p": "src/lib/supplier-image-archive.ts",
       "s": 16814,
       "h": "e1dfc3c1b03a813828dc0addf34c04fb2b2f51302072885429a1ddd27d9f4db8"
+    },
+    {
+      "p": "src/lib/supplier-image-bulk.ts",
+      "s": 14636,
+      "h": "f03ca4ef390feef644269bcd929ad455cdc4d9db2e213885636a4053323ecb70"
     },
     {
       "p": "src/lib/supplier-permissions.ts",
