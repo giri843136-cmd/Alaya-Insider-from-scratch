@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "bb23bc0a7704eec53c66391691f92f7ec7e84677",
+  "commit": "1eb5fd653a4a7fab9a8b88498640cd142009c36d",
   "branch": "arena/cc60ef82-alaya-insider-from-scratch",
-  "committedAt": "2026-12-12T05:27:36+00:00",
+  "committedAt": "2026-12-12T06:23:39+00:00",
   "dirty": false,
-  "generatedAt": "2026-12-12T05:27:36.464Z",
+  "generatedAt": "2026-12-12T06:23:39.751Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
-  "fileCount": 2227,
-  "digest": "050a72945bc85cc333a1da73b60d46ef61b23db2e67b937d7e37fc1f6c3f5687",
+  "fileCount": 2229,
+  "digest": "42ae2c7f2d8db3dd2a8fc1ec329c7ba4c4b07f5d2e6270027275735ef0be0db8",
   "files": [
     {
       "p": ".env.example",
@@ -7162,8 +7162,8 @@
     },
     {
       "p": "src/app/admin/discovery/page.tsx",
-      "s": 35753,
-      "h": "c11ac9ee85d658079ad9be585ec2f6ea4054d77dff12906ff27ad27cf9068c35"
+      "s": 38127,
+      "h": "eca57677695c66c95a1932c781ba4910349c670616c33e77ccd3e0a8ae379eb6"
     },
     {
       "p": "src/app/admin/hero/page.tsx",
@@ -7387,8 +7387,8 @@
     },
     {
       "p": "src/app/api/admin/discovery/route.ts",
-      "s": 11891,
-      "h": "b4c3a43f84d37692b9cdd5ac5da3ab618b5a713a5ffde4fd2d2032c63340e78b"
+      "s": 13292,
+      "h": "98b800dda6de5e6e7a32c1a0e81dbb743a76da80f81f5a855eb5d8146de77ee0"
     },
     {
       "p": "src/app/api/admin/discovery/run-all/route.ts",
@@ -8786,6 +8786,11 @@
       "h": "11082b90358df3ff82f6b266e5151731fe595a817ce5526a895eaaf35571bdf6"
     },
     {
+      "p": "src/lib/__tests__/discovery-cache-migration.guard.test.ts",
+      "s": 4298,
+      "h": "3d7d8c713343dabfc31920d998d83f08ab4471ce7d7707db6e765c21d3bd6a96"
+    },
+    {
       "p": "src/lib/__tests__/discovery-coverage-honesty.test.ts",
       "s": 5788,
       "h": "816b3f9c3d06ad9dca5c771548b0d370077cdd36dd184966be3d758c0f319923"
@@ -9054,6 +9059,11 @@
       "p": "src/lib/__tests__/incident-import-key.guard.test.ts",
       "s": 20032,
       "h": "8897b8f4190b278b080bd7d86f5e701832f6a3cd097a352ed6453e570f0ecf92"
+    },
+    {
+      "p": "src/lib/__tests__/index-write-honesty.guard.test.ts",
+      "s": 3961,
+      "h": "1be6808765123fb3e8c07b81991010395932210dc943dfc564a392f8fe5a999c"
     },
     {
       "p": "src/lib/__tests__/internal-links.guard.test.ts",
@@ -10332,8 +10342,8 @@
     },
     {
       "p": "src/lib/discovery/backfill-runner.ts",
-      "s": 6902,
-      "h": "98f3847c9b74605ce7c301c23b7a982d869bde6217279188cae17219924ec697"
+      "s": 7392,
+      "h": "6ae61f74c887aa1ad720e734304542837f0b5205ce0520487089ef3929be8dbf"
     },
     {
       "p": "src/lib/discovery/image-descriptor.ts",
@@ -10352,8 +10362,8 @@
     },
     {
       "p": "src/lib/discovery/provider.ts",
-      "s": 26932,
-      "h": "f6a65ee3793f739f2cc9bc3d740c83701accbca18eca99240e5df73f7af73930"
+      "s": 27840,
+      "h": "82ef8d52a16be0be308f7e7544e0f205f89470ab80102adb8d0c2e548da011b0"
     },
     {
       "p": "src/lib/discovery/search.ts",
@@ -10362,8 +10372,8 @@
     },
     {
       "p": "src/lib/discovery/vector-index.ts",
-      "s": 29781,
-      "h": "c64d148a1edd5bf144b74382f1d828ef2e46034568f72f78ec3f1970d28301df"
+      "s": 31191,
+      "h": "2c6b2b2fb58c0628a80db77ef1f8b315a879317c841bdf455e2cc61d3cdc878f"
     },
     {
       "p": "src/lib/drop-list.ts",
@@ -10847,8 +10857,8 @@
     },
     {
       "p": "src/lib/schema.ts",
-      "s": 65339,
-      "h": "550ada7c8e9d6c96a84c446721437a03ef08cf235b7b08cbb48d30a5103763d2"
+      "s": 68397,
+      "h": "d8a429e548f8f0c6c994bec45cf0eb9ea52f4d40911acebf06ae828ee5eed600"
     },
     {
       "p": "src/lib/search-aliases.ts",

@@ -54,6 +54,8 @@ export type ModalityOutcome = {
    * instead of showing a bar that mysteriously stops moving.
    */
   throttled: number;
+  /** Why vectors could not be STORED, when that is what stopped the bar moving. */
+  writeError: string | null;
   rounds: number;
   degraded: boolean;
   fallbackModel: string | null;
@@ -72,7 +74,7 @@ export type BackfillRun = {
 };
 
 function emptyOutcome(): ModalityOutcome {
-  return { embedded: 0, skipped: 0, failed: 0, remaining: 0, throttled: 0, rounds: 0, degraded: false, fallbackModel: null, fallbackReason: null };
+  return { embedded: 0, skipped: 0, failed: 0, remaining: 0, throttled: 0, writeError: null, rounds: 0, degraded: false, fallbackModel: null, fallbackReason: null };
 }
 
 async function drainText(deadline: number): Promise<ModalityOutcome> {
@@ -111,6 +113,7 @@ async function drainImage(deadline: number): Promise<ModalityOutcome> {
     out.skipped += r.skipped;
     out.failed += r.failed;
     out.remaining = r.remaining;
+    if (!out.writeError && r.writeError) out.writeError = r.writeError;
     out.degraded = out.degraded || r.degraded;
     out.fallbackModel = out.fallbackModel ?? r.fallbackModel;
     out.fallbackReason = out.fallbackReason ?? r.fallbackReason;
@@ -157,6 +160,8 @@ export async function backfillEverything(): Promise<BackfillRun> {
         ? 'Nothing to do — every indexable product is already indexed.'
         : textDone && imageDone
           ? `Done. Text ${coverage.text.indexed}/${coverage.text.indexable}, images ${coverage.image.indexed}/${coverage.image.indexable}.`
+          : text.writeError || image.writeError
+            ? `Indexed ${embeddedTotal}, and ${Math.max(text.failed, image.failed)} vectors could NOT be stored: ${text.writeError || image.writeError}. Progress cannot show until that is fixed — the write is failing, not the embedder.`
           : text.throttled + image.throttled > 0
             ? `Indexed ${embeddedTotal} so far. Google rate-limited ${text.throttled + image.throttled} items this pass — they were left for the next pass rather than stored as weaker word-match vectors. Keep it running, or let the schedule continue.`
             : `Indexed ${embeddedTotal} so far. Press again or let the schedule finish it.`,

@@ -266,7 +266,15 @@ export async function backfillIndex(
       remote?: boolean; error?: string; note?: string;
     }>>;
   } = {},
-): Promise<{ embedded: number; skipped: number; failed: number; remaining: number; throttled: number }> {
+): Promise<{
+  embedded: number;
+  skipped: number;
+  failed: number;
+  remaining: number;
+  throttled: number;
+  /** Why vectors could not be stored, when that is the reason nothing moved. */
+  writeError: string | null;
+}> {
   const db = getDb();
   const rows = db
     .prepare(
@@ -286,6 +294,7 @@ export async function backfillIndex(
   let skipped = 0;
   let failed = 0;
   let throttled = 0;
+  let writeError: string | null = null;
   const limit = opts.limit ?? Number.MAX_SAFE_INTEGER;
 
   // PHASE 1 — decide what needs work, WITHOUT embedding anything. One cache read
@@ -307,16 +316,31 @@ export async function backfillIndex(
   }
 
   // PHASE 2 — embed what is missing, in batches.
+  /**
+   * COUNT ONLY WRITES THAT LANDED.
+   *
+   * `cachePut` used to return `void` with an empty catch, so this counted a row
+   * as indexed whenever the write did not throw — including when it silently
+   * failed. A run could therefore report progress on every round while the index
+   * stayed at zero, which is precisely what the owner observed at "round 13" with
+   * "0 / 56954". A write that fails is now `failed`, and the first reason is kept
+   * so the panel can say WHAT is wrong instead of showing a motionless bar.
+   */
   const write = (m: { row: Record<string, any>; subject: string }, r: {
     ok: boolean; vector: number[]; provider: string; model: string;
   }) => {
-    if (r.ok && r.vector.length) {
-      // The cache key must name the model that ACTUALLY produced the vector,
-      // because the embedder may have degraded to local mid-run.
-      cachePut('text', m.subject, r.provider, r.model, r.vector, m.row.slug);
+    if (!r.ok || !r.vector.length) {
+      failed++;
+      return;
+    }
+    // The cache key must name the model that ACTUALLY produced the vector,
+    // because the embedder may have degraded to local mid-run.
+    const put = cachePut('text', m.subject, r.provider, r.model, r.vector, m.row.slug);
+    if (put.ok) {
       embedded++;
     } else {
       failed++;
+      if (!writeError) writeError = put.error ?? 'the vector could not be stored';
     }
   };
 
@@ -355,7 +379,7 @@ export async function backfillIndex(
   }
 
   invalidateIndex();
-  return { embedded, skipped, failed, remaining, throttled };
+  return { embedded, skipped, failed, remaining, throttled, writeError };
 }
 
 /**
@@ -639,6 +663,8 @@ export async function backfillImageIndex(
   opts: { limit?: number } = {},
 ): Promise<{
   embedded: number; skipped: number; missingImage: number; failed: number; remaining: number;
+  /** Why an image vector could not be stored, when that is what stopped progress. */
+  writeError: string | null;
   /** Models that the embedder actually reported, in first-seen order. */
   usedModels: string[];
   /** True when the configured model was NOT the one that produced the vectors. */
@@ -669,6 +695,7 @@ export async function backfillImageIndex(
     .all(backfillScanLimit()) as Record<string, any>[];
 
   let embedded = 0, skipped = 0, missingImage = 0, failed = 0, remaining = 0;
+  let writeError: string | null = null;
   const limit = opts.limit ?? Number.MAX_SAFE_INTEGER;
   const usedModels: string[] = [];
   /**
@@ -721,8 +748,16 @@ export async function backfillImageIndex(
     // failure this function must not repeat. Rows written under a fallback
     // model are therefore reported as degraded so the operator sees that the
     // image index is not yet usable by an AI query.
-    cachePut('image', row.slug, r.provider, r.model, r.vector, row.primary_image);
-    embedded++;
+    // Same rule as the text path: only a VERIFIED write counts. An image vector
+    // that failed to store must not be reported as indexed, or the image bar
+    // stalls at its old value while the run claims to be working.
+    const put = cachePut('image', row.slug, r.provider, r.model, r.vector, row.primary_image);
+    if (put.ok) {
+      embedded++;
+    } else {
+      failed++;
+      if (!writeError) writeError = put.error ?? 'the image vector could not be stored';
+    }
   }
 
   // Compare each produced model against what the caller asked for. A stored
@@ -733,6 +768,7 @@ export async function backfillImageIndex(
   invalidateIndex();
   return {
     embedded, skipped, missingImage, failed, remaining,
+    writeError,
     usedModels,
     degraded: fallbacks.length > 0,
     fallbackModel: fallbacks[0] ?? null,

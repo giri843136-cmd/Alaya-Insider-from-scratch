@@ -73,6 +73,8 @@ import { useCallback, useEffect, useState } from 'react';
 type Status = {
   engine?: { provider?: string; model?: string; remote?: boolean; note?: string };
   key?: { configured?: boolean; source?: string };
+  /** Ground truth from the cache table — not derived from the catalogue scan. */
+  stores?: Array<{ kind: string; provider: string; model: string; n: number }>;
   coverage?: {
     published?: number;
     indexed?: number;
@@ -424,6 +426,51 @@ export default function AdminDiscovery() {
       )}
 
       {/* ── Engine ─────────────────────────────────────────────────────── */}
+      {/*
+        WHAT IS ACTUALLY STORED — the line that ends the guessing.
+
+        The bars above are DERIVED: they re-scan the catalogue, recompute a key
+        per product and look each one up. If that derivation disagrees with what
+        the backfill wrote, the bar reads 0 while the run reports progress, and the
+        owner is left saying "its moving but same thing". This table is read
+        straight out of the cache with no derivation, so the two can be compared
+        at a glance: stored-but-not-counted means a READ bug, written-nothing
+        means a WRITE bug, and the panel no longer asks anyone to guess which.
+      */}
+      {(status?.stores?.length ?? 0) > 0 && (
+        <section className="bg-slate-50 border border-slate-200 rounded-lg p-4 mb-5">
+          <h2 className="text-xs font-semibold text-slate-700 mb-2">
+            Vectors actually stored on this server
+          </h2>
+          <ul className="space-y-1">
+            {(status?.stores ?? []).map((s) => (
+              <li key={`${s.kind}-${s.provider}-${s.model}`} className="text-xs text-slate-700">
+                <span className="font-semibold">{s.kind === 'text' ? 'Description' : s.kind === 'image' ? 'Photo' : s.kind}</span>
+                {' · '}
+                <span className="font-mono text-[11px]">{s.provider}/{s.model}</span>
+                {' — '}
+                <span className="tabular-nums font-semibold">{s.n.toLocaleString()}</span>
+              </li>
+            ))}
+          </ul>
+          {(() => {
+            const textStored = (status?.stores ?? [])
+              .filter((s) => s.kind === 'text')
+              .reduce((a, b) => a + b.n, 0);
+            const textCounted = status?.coverage?.indexed ?? 0;
+            if (textStored > 0 && textCounted === 0) {
+              return (
+                <p className="mt-2 text-xs text-amber-800">
+                  {textStored.toLocaleString()} description vectors are stored but the bar reads 0 — that is a
+                  READING fault, not a missing index. Report this message; the vectors exist.
+                </p>
+              );
+            }
+            return null;
+          })()}
+        </section>
+      )}
+
       <section className="bg-white border border-gray-100 rounded-lg p-5 mb-5">
         <h2 className="text-sm font-semibold text-gray-800 mb-3">Engine</h2>
         <dl className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
