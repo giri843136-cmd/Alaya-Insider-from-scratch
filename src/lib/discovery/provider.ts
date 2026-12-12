@@ -323,6 +323,177 @@ async function geminiEmbed(
   }
 }
 
+/**
+ * BATCHED TEXT EMBEDDING — the difference between "weeks" and "hours".
+ *
+ * THE REASON THE INDEX NEVER MOVED
+ *
+ * `embedText` performs ONE HTTP request per product. The catalogue has 57,000
+ * published products, so a full text index needs 57,000 round trips to Google:
+ * at ~150 ms each that is ~2.4 hours of pure network time, spread over 20-second
+ * slices it is many hundreds of presses, and free-tier limits THROTTLE it to a
+ * couple of hundred requests a minute. That is why the owner watched
+ * "Indexing… round 7" and an index that read `0 / 56954` — the design could not
+ * have finished, in any amount of clicking.
+ *
+ * Gemini exposes `:batchEmbedContents`, which accepts many inputs in ONE request
+ * and is billed and rate-limited per input rather than per call. Sending 100
+ * texts per round trip cuts the request count by two orders of magnitude and,
+ * just as importantly, stops the throttling that a per-item request storm causes.
+ *
+ * It keeps every rule the single call kept: text is fenced before it leaves the
+ * process, the output dimension is explicit, and a failure falls back to the
+ * local vector for that item rather than failing the batch.
+ */
+export const GEMINI_BATCH_MAX = 100;
+
+/**
+ * Embed many texts in as few requests as possible.
+ *
+ * Returns one result per input, in order. A batch request that fails does NOT
+ * fail the whole call: each item falls back individually, so a partial outage
+ * still indexes most of the catalogue — and the caller can tell which items are
+ * remote and which are local, because that decides whether the vector belongs in
+ * the remote index at all.
+ */
+export async function embedTextBatch(
+  texts: string[],
+  opts: { apiKey?: string; concurrency?: number } = {},
+): Promise<EmbeddingResult[]> {
+  const startedAll = Date.now();
+  const { key } = opts.apiKey ? { key: opts.apiKey } : geminiApiKey();
+
+  const localFor = (text: string, error?: string): EmbeddingResult => ({
+    ok: true,
+    vector: localTextVector(text),
+    dim: LOCAL_DIM,
+    provider: 'local',
+    model: LOCAL_TEXT_MODEL,
+    remote: false,
+    note: error ? 'Gemini unavailable — matched on words, not meaning' : 'local text vector',
+    latencyMs: Date.now() - startedAll,
+    error,
+  });
+
+  if (!key) return texts.map((t) => localFor(t));
+
+  const out: EmbeddingResult[] = new Array(texts.length);
+  const batches: Array<{ at: number; items: string[] }> = [];
+  for (let i = 0; i < texts.length; i += GEMINI_BATCH_MAX) {
+    batches.push({ at: i, items: texts.slice(i, i + GEMINI_BATCH_MAX) });
+  }
+
+  /**
+   * Two in flight. Generous enough to hide latency, small enough that a 429
+   * (per-minute quota) does not become a stampede — the whole point of batching
+   * is to stop provoking the rate limiter, not to trade one storm for another.
+   */
+  const CONCURRENCY = Math.max(1, opts.concurrency ?? 2);
+  let cursor = 0;
+
+  const worker = async () => {
+    for (;;) {
+      const idx = cursor;
+      cursor += 1;
+      if (idx >= batches.length) return;
+      const { at, items } = batches[idx];
+
+      try {
+        const fenced = items.map((t) => fenceVisitorInput(t).wrapped);
+        const res = await fetch(`${GEMINI_ENDPOINT}/${encodeURIComponent(GEMINI_TEXT_MODEL)}:batchEmbedContents`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+          body: JSON.stringify({
+            requests: fenced.map((text) => ({
+              model: `models/${GEMINI_TEXT_MODEL}`,
+              content: { parts: [{ text }] },
+              outputDimensionality: GEMINI_DIM,
+            })),
+          }),
+          // Longer than the 8 s shopper-facing budget: nobody is waiting on this,
+          // and a 100-item batch legitimately takes longer than one item.
+          signal: AbortSignal.timeout(20_000),
+        });
+
+        if (!res.ok) {
+          const status = res.status;
+          // 429/5xx: leave these items UNINDEXED so a later slice retries them
+          // remotely. Writing local fallback vectors here would permanently fill
+          // the remote index with word-match vectors and quietly make search
+          // worse while appearing to make progress.
+          const retryable = status === 429 || status >= 500;
+          for (let i = 0; i < items.length; i += 1) {
+            out[at + i] = retryable
+              ? {
+                  ok: false,
+                  vector: [],
+                  dim: 0,
+                  provider: 'gemini',
+                  model: GEMINI_TEXT_MODEL,
+                  remote: true,
+                  note: `Gemini throttled (HTTP ${status}) — will retry`,
+                  latencyMs: Date.now() - startedAll,
+                  error: `gemini_http_${status}`,
+                }
+              : localFor(items[i], `gemini_http_${status}`);
+          }
+          continue;
+        }
+
+        const json = (await res.json()) as any;
+        const list: any[] = Array.isArray(json?.embeddings) ? json.embeddings : [];
+        for (let i = 0; i < items.length; i += 1) {
+          const values: number[] | undefined = list[i]?.values;
+          if (Array.isArray(values) && values.length > 0) {
+            out[at + i] = {
+              ok: true,
+              vector: l2normalise(values),
+              dim: values.length,
+              provider: 'gemini',
+              model: GEMINI_TEXT_MODEL,
+              remote: true,
+              note: `Gemini ${GEMINI_TEXT_MODEL}`,
+              latencyMs: Date.now() - startedAll,
+            };
+          } else {
+            // A short batch response is a real inconsistency, not a vector we may
+            // invent: leave it unindexed so the next slice asks again.
+            out[at + i] = {
+              ok: false,
+              vector: [],
+              dim: 0,
+              provider: 'gemini',
+              model: GEMINI_TEXT_MODEL,
+              remote: true,
+              note: 'Gemini returned no vector for this item — will retry',
+              latencyMs: Date.now() - startedAll,
+              error: 'gemini_missing_embedding',
+            };
+          }
+        }
+      } catch (e) {
+        // Network/abort: retryable, so do not poison the index with fallbacks.
+        for (let i = 0; i < items.length; i += 1) {
+          out[at + i] = {
+            ok: false,
+            vector: [],
+            dim: 0,
+            provider: 'gemini',
+            model: GEMINI_TEXT_MODEL,
+            remote: true,
+            note: 'Gemini did not answer — will retry',
+            latencyMs: Date.now() - startedAll,
+            error: String((e as Error).message || e),
+          };
+        }
+      }
+    }
+  };
+
+  await Promise.all(Array.from({ length: Math.min(CONCURRENCY, batches.length) }, () => worker()));
+  return out;
+}
+
 export async function embedText(text: string, opts: { apiKey?: string } = {}): Promise<EmbeddingResult> {
   const started = Date.now();
   const { key } = opts.apiKey ? { key: opts.apiKey } : geminiApiKey();

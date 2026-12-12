@@ -11,6 +11,33 @@
    acknowledgement that the rule cannot see it. */
 
 import { adminFetch, writeAdmin } from '@/lib/admin-auth-context';
+
+/**
+ * Read a response that may have NO body.
+ *
+ * THE DEFECT THIS FIXES (owner, 2026-12-12): the panel showed
+ *
+ *     Failed to execute 'json' on 'Response': Unexpected end of JSON input
+ *
+ * while the indexing was visibly working — "Indexing… round 7". The status
+ * poller called `res.json()` unconditionally, and a request the gateway cut
+ * mid-flight returns an empty body. `res.json()` then throws a browser-internal
+ * message that is meaningless to the owner and, worse, REPLACES the useful state
+ * of the page with an error about the browser's own JSON parser.
+ *
+ * A missing body is a fact about the request, not a failure of the page. It
+ * returns null, and the caller decides — usually by keeping the numbers it
+ * already has and reporting a softer "still working" note.
+ */
+async function readJsonSafe(res: Response): Promise<any | null> {
+  try {
+    const text = await res.text();
+    if (!text || !text.trim()) return null;
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
 import { useCallback, useEffect, useState } from 'react';
 
 /**
@@ -114,18 +141,29 @@ export default function AdminDiscovery() {
    * `loading` starts `true` and nothing ever set it false. That is the defect
    * this comment exists to stop someone re-introducing.
    */
-  const load = useCallback(async (): Promise<void> => {
+  const load = useCallback(async (opts: { quiet?: boolean } = {}): Promise<void> => {
     try {
       const res = await adminFetch('/api/admin/discovery');
-      const data = await res.json();
-      if (!res.ok) {
+      const data = await readJsonSafe(res);
+      if (data === null) {
+        // NO BODY (usually a request the gateway cut while the server was busy
+        // indexing). Keep the figures already on screen: blanking them would
+        // look like the index was lost, and it was not. A QUIET refresh — the
+        // one fired between indexing rounds — must not put an alarming banner
+        // over a run that is working exactly as intended, so it says nothing.
+        if (!opts.quiet) {
+          setError(
+            `The status request was cut off before it answered (HTTP ${res.status}). The figures below are from the last successful read.`,
+          );
+        }
+      } else if (!res.ok) {
         setError(data?.error || `Status request failed (${res.status}).`);
       } else {
         setStatus(data);
-        setError('');
+        if (!opts.quiet) setError('');
       }
     } catch (e) {
-      setError((e as Error).message || 'Could not reach the discovery API.');
+      if (!opts.quiet) setError((e as Error).message || 'Could not reach the discovery API.');
     } finally {
       // Always reached, success or failure: a failed fetch must replace the
       // spinner with an error, never leave the page looking like it is loading.
@@ -135,8 +173,8 @@ export default function AdminDiscovery() {
     // already showing how much image work is outstanding.
     try {
       const res = await adminFetch('/api/admin/supplier-images');
-      if (res.ok) {
-        const b = await res.json();
+      const b = res.ok ? await readJsonSafe(res) : null;
+      if (b) {
         setSupplierBacklog({
           pending: b.pending,
           unreachable: b.unreachable ?? 0,
@@ -235,11 +273,26 @@ export default function AdminDiscovery() {
         last = data;
         const moved = (data?.text?.embedded ?? 0) + (data?.image?.embedded ?? 0);
         embeddedAcrossRounds += moved;
+        /**
+         * SHOW THE RUNNING TOTAL, not just the round number.
+         *
+         * The owner watched "Indexing… round 7" beside "0 / 56954". The round
+         * counter proved the button was alive but said nothing about whether the
+         * index was moving — and during a long press the status endpoint is often
+         * too busy to answer, so the bars legitimately lag. The count carried in
+         * the button label is measured by the run itself, so progress is visible
+         * even when the bars cannot refresh.
+         */
+        setCrawlLabel(
+          `Indexing… round ${round} · ${embeddedAcrossRounds.toLocaleString()} indexed so far`,
+        );
         if (data?.complete) break;
         // Nothing moved on this round: another round would be identical.
         if (moved === 0) break;
-        // Keep the bars moving while the press is still running.
-        void load();
+        // Keep the bars moving while the press is still running. `quiet` so a
+        // status read that is itself cut off cannot paint an error over a run
+        // that is making progress.
+        void load({ quiet: true });
       }
       if (last && embeddedAcrossRounds > 0) {
         last = {

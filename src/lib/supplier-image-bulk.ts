@@ -389,9 +389,9 @@ export async function pullSupplierImages(deps: BulkDeps = {}): Promise<BulkImage
         ? `Done. ${backlog.alreadyLocal} supplier photographs are now stored on the site.`
         : 'Nothing to pull — every supplier photograph is already stored on this server.'
       : downloaded === 0 && topReason
-        ? `Nothing stored: the supplier's image host answered ${topReason.reason} (${topReason.count} rows). The supplier link is untouched and still renders; these rows will be retried in 3 days.`
+        ? `Nothing stored this pass. ${topReason.count.toLocaleString()} row${topReason.count === 1 ? '' : 's'}: ${topReason.reason}. The supplier link is untouched and still shows on your site; these rows are retried in 3 days.`
         : topReason
-          ? `Stored ${downloaded} photographs. ${outstanding} still to do — ${topReason.count} were refused (${topReason.reason}). Run again, or let the schedule finish it.`
+          ? `Stored ${downloaded} this pass. ${outstanding.toLocaleString()} still to do — ${topReason.count.toLocaleString()} refused: ${topReason.reason}. Run again, or let the schedule finish it.`
           : `Stored ${downloaded} photographs. ${outstanding} still to do — run again, or let the schedule finish it.`,
   };
 }

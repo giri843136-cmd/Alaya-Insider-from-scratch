@@ -96,8 +96,15 @@ describe('image index: the cache key names the model that wrote it', () => {
     // embedder stamped a different model, so nothing ever read the row back.
     expect(src).toMatch(/cachePut\('image', row\.slug, r\.provider, r\.model/);
     expect(src).not.toMatch(/cachePut\('image', row\.slug, provider, model/);
-    // The text path had the same latent bug for Gemini→local degradation.
-    expect(src).toMatch(/cachePut\('text', subject, r\.provider, r\.model/);
+    // The text path had the same latent bug for Gemini→local degradation. It now
+    // runs through a `write()` helper (batching rewrite, 2026-12-12), so the
+    // assertion names the WRITE itself rather than its position in a loop — the
+    // rule being protected is "the embedder's reported provider/model is what
+    // gets stored", which is true of the helper and was never about the loop.
+    expect(src).toMatch(/cachePut\('text', m\.subject, r\.provider, r\.model/);
+    // And the loop must actually go through that helper, or the rule is moot.
+    expect(src).toMatch(/cachePut\('text', m\.subject/, );
+    expect(src).toMatch(/write\(chunk\[j\], r\)|write\(m, await embed\(m\.text\)\)/);
   });
 
   it('the image model name is not the text model name', () => {

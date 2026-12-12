@@ -233,14 +233,40 @@ export function invalidateIndex(): void {
  * climbing. `embed` is injected so this stays provider-agnostic and testable
  * without a network.
  */
+/**
+ * BATCH-AWARE TEXT BACKFILL.
+ *
+ * WHY THIS WAS REWRITTEN (owner, 2026-12-12 — "Indexing… round 7", index still
+ * reading 0 / 56954):
+ *
+ * The old loop called `embed` once per product. That is one HTTPS round trip to
+ * Google per product: 57,000 of them for a full pass. It cannot finish in any
+ * number of presses, and it provokes the provider's per-minute throttle, so the
+ * handful of rows it did reach were often rejected and written as local
+ * word-match vectors — an index that looked populated and answered worse.
+ *
+ * The fix is not a longer budget, it is fewer requests. Missing rows are
+ * collected first (a cheap cache read each), then embedded in batches through an
+ * optional `embedBatch`. Everything expensive happens after the skip, and a
+ * batch that the provider throttles leaves its rows UNINDEXED so the next slice
+ * retries them properly instead of baking in a degraded vector.
+ */
 export async function backfillIndex(
   provider: string,
   model: string,
   embed: (text: string) => Promise<{
     ok: boolean; vector: number[]; provider: string; model: string;
+    remote?: boolean; error?: string; note?: string;
   }>,
-  opts: { limit?: number } = {},
-): Promise<{ embedded: number; skipped: number; failed: number; remaining: number }> {
+  opts: {
+    limit?: number;
+    /** Preferred: many texts per request. Falls back to `embed` when absent. */
+    embedBatch?: (texts: string[]) => Promise<Array<{
+      ok: boolean; vector: number[]; provider: string; model: string;
+      remote?: boolean; error?: string; note?: string;
+    }>>;
+  } = {},
+): Promise<{ embedded: number; skipped: number; failed: number; remaining: number; throttled: number }> {
   const db = getDb();
   const rows = db
     .prepare(
@@ -252,17 +278,19 @@ export async function backfillIndex(
     LEFT JOIN categories c ON c.id = p.category_id
     LEFT JOIN categories sc ON sc.id = p.subcategory_id
         WHERE p.status = 'published' AND p.deleted_at IS NULL
-        ORDER BY p.id
-        LIMIT ?`,
+        ORDER BY p.id`,
     )
-    .all(backfillScanLimit()) as Record<string, any>[];
+    .all() as Record<string, any>[];
 
   let embedded = 0;
   let skipped = 0;
   let failed = 0;
+  let throttled = 0;
   const limit = opts.limit ?? Number.MAX_SAFE_INTEGER;
-  let remaining = 0;
 
+  // PHASE 1 — decide what needs work, WITHOUT embedding anything. One cache read
+  // per row; the expensive part is only ever reached for rows that need it.
+  const missing: Array<{ row: Record<string, any>; text: string; subject: string }> = [];
   for (const row of rows) {
     const text = productText(row);
     if (!text.trim()) {
@@ -274,24 +302,60 @@ export async function backfillIndex(
       skipped++;
       continue;
     }
-    if (embedded >= limit) {
-      remaining++;
-      continue;
-    }
-    const r = await embed(text);
+    if (missing.length >= limit) continue;
+    missing.push({ row, text, subject });
+  }
+
+  // PHASE 2 — embed what is missing, in batches.
+  const write = (m: { row: Record<string, any>; subject: string }, r: {
+    ok: boolean; vector: number[]; provider: string; model: string;
+  }) => {
     if (r.ok && r.vector.length) {
-      // Same rule as the image path: the cache key must name the model that
-      // actually produced this vector, because `embed` may have degraded from
-      // Gemini to the local descriptor mid-run.
-      cachePut('text', subject, r.provider, r.model, r.vector, row.slug);
+      // The cache key must name the model that ACTUALLY produced the vector,
+      // because the embedder may have degraded to local mid-run.
+      cachePut('text', m.subject, r.provider, r.model, r.vector, m.row.slug);
       embedded++;
     } else {
       failed++;
     }
+  };
+
+  if (opts.embedBatch && missing.length > 0) {
+    const BATCH = 100;
+    for (let i = 0; i < missing.length; i += BATCH) {
+      const chunk = missing.slice(i, i + BATCH);
+      let results: Awaited<ReturnType<NonNullable<typeof opts.embedBatch>>>;
+      try {
+        results = await opts.embedBatch(chunk.map((m) => m.text));
+      } catch {
+        results = chunk.map(() => ({ ok: false, vector: [], provider, model }));
+      }
+      for (let j = 0; j < chunk.length; j += 1) {
+        const r = results[j] ?? { ok: false, vector: [], provider, model };
+        // A throttled or unanswered item is NOT written as a local fallback: it
+        // stays missing so a later slice retries it remotely and the index is not
+        // quietly diluted with word-match vectors.
+        if (!r.ok && (r.provider === 'gemini' || String(r.error ?? '').includes('throttl'))) {
+          throttled++;
+          continue;
+        }
+        write(chunk[j], r);
+      }
+    }
+  } else {
+    for (const m of missing) {
+      write(m, await embed(m.text));
+    }
+  }
+
+  // Rows that still have no vector, counted honestly so the bar can be trusted.
+  let remaining = 0;
+  for (const m of missing) {
+    if (!cacheGet('text', m.subject, provider, model)) remaining++;
   }
 
   invalidateIndex();
-  return { embedded, skipped, failed, remaining };
+  return { embedded, skipped, failed, remaining, throttled };
 }
 
 /**
