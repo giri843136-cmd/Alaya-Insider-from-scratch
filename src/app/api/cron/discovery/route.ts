@@ -20,7 +20,11 @@ import { verifyCronSecret } from '@/lib/cron-auth';
  * everything is indexed — it reads the catalogue and does no embedding.
  */
 export const runtime = 'nodejs';
-export const maxDuration = 300;
+/**
+ * 60 s. The gateway gives up near sixty; the runner slices its work to 20 s so
+ * this answers well inside that (see backfill-runner.ts).
+ */
+export const maxDuration = 60;
 
 export async function GET(req: NextRequest) {
   if (!verifyCronSecret(req.headers)) {

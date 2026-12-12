@@ -21,6 +21,18 @@ import { HAS_IMAGE_DATA_SQL } from '@/lib/image-integrity';
  * identical to the one already accepted for the site's other paid integration.
  */
 
+export const runtime = 'nodejs';
+/**
+ * DECLARED, because it was not.
+ *
+ * Without this the platform applies its own default, and this route does real
+ * work on POST (embedding a batch, or one provider test call). The gateway in
+ * front of this deployment gives up near sixty seconds, so anything slower than
+ * that must be sliced rather than merely allowed — but the declaration still has
+ * to be honest about what it expects.
+ */
+export const maxDuration = 60;
+
 export async function GET() {
   ensureDbReady();
   const user = await getAuthUser();
