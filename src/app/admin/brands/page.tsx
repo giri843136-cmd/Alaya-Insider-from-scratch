@@ -1,0 +1,127 @@
+'use client';
+import { adminFetch, writeAdmin, AdminWriteError } from '@/lib/admin-auth-context';
+import { useToast } from '@/components/admin/ToastProvider';
+
+import { useState, useEffect } from 'react';
+import slugify from 'slugify';
+
+export default function AdminBrands() {
+  const [brands, setBrands] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [editing, setEditing] = useState<any>(null);
+  // Step 4: quiet auto-dismissing success; persistent-until-dismissed failure.
+  const { success: showSuccess, error: showToastError } = useToast();
+
+  const fetchBrands = async () => {
+    const res = await adminFetch('/api/admin/brands');
+    const data = await res.json();
+    setBrands(data.brands || []);
+    setLoading(false);
+  };
+
+  useEffect(() => {
+    const run = async () => { await fetchBrands(); };
+    void run();
+  }, []);
+
+  const handleSave = async () => {
+    if (!editing?.name) { showToastError('Brand name is required'); return; }
+    const slug = editing.slug || slugify(editing.name, { lower: true, strict: true });
+    const method = editing.id ? 'PUT' : 'POST';
+    const url = editing.id ? `/api/admin/brands/${editing.id}` : '/api/admin/brands';
+    try {
+      await writeAdmin(url, {
+        method,
+        body: JSON.stringify({ ...editing, slug }),
+      });
+      showSuccess(editing.id ? 'Brand updated' : 'Brand created');
+      setEditing(null);
+      fetchBrands();
+    } catch (e: any) {
+      if (e instanceof AdminWriteError) {
+        if (e.status === 401) showToastError('Session expired — please sign in again');
+        else if (e.status === 429) showToastError('Too many requests — please wait a moment');
+        else showToastError(e.error);
+      } else {
+        showToastError('Unable to save — check your connection');
+      }
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    if (!confirm('Delete this brand?')) return;
+    try {
+      await writeAdmin(`/api/admin/brands/${id}`, { method: 'DELETE' });
+      showSuccess('Brand deleted');
+      fetchBrands();
+    } catch (e: any) {
+      if (e instanceof AdminWriteError && e.status === 401) showToastError('Session expired — please sign in again');
+      else showToastError(e?.error || e?.message || 'Delete failed — please try again');
+    }
+  };
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-6">
+        <h1 className="text-xl font-semibold text-gray-800">Brands</h1>
+        <button onClick={() => setEditing({ name: '', description: '', website_url: '', is_featured: false })}
+          className="px-4 py-2 bg-accent text-white text-sm rounded-md">Add Brand</button>
+      </div>
+
+      {editing && (
+        <div className="fixed inset-0 bg-black/30 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-lg p-6 w-full max-w-md">
+            <h2 className="text-lg font-semibold mb-4">{editing.id ? 'Edit' : 'New'} Brand</h2>
+            <div className="space-y-4">
+              <div><label className="text-sm font-medium mb-1 block">Name</label>
+                <input type="text" value={editing.name} onChange={e => setEditing({ ...editing, name: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm" /></div>
+              <div><label className="text-sm font-medium mb-1 block">Description</label>
+                <textarea rows={2} value={editing.description || ''} onChange={e => setEditing({ ...editing, description: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm" /></div>
+              <div><label className="text-sm font-medium mb-1 block">Website URL</label>
+                <input type="url" value={editing.website_url || ''} onChange={e => setEditing({ ...editing, website_url: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm" /></div>
+              <label className="flex items-center gap-2 text-sm text-gray-600">
+                <input type="checkbox" checked={editing.is_featured || false} onChange={e => setEditing({ ...editing, is_featured: e.target.checked })} />
+                Featured
+              </label>
+            </div>
+            <div className="flex justify-end gap-2 mt-6">
+              <button onClick={() => setEditing(null)} className="px-4 py-2 text-sm text-gray-500">Cancel</button>
+              <button onClick={handleSave} className="px-4 py-2 bg-accent text-white text-sm rounded-md">Save</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div className="bg-white border border-gray-100 rounded-lg overflow-hidden">
+        <table className="w-full text-sm">
+          <thead className="bg-gray-50 border-b border-gray-100">
+            <tr>
+              <th className="p-3 text-left text-xs font-medium text-gray-500">Brand</th>
+              <th className="p-3 text-left text-xs font-medium text-gray-500 hidden sm:table-cell">Products</th>
+              <th className="p-3 text-right text-xs font-medium text-gray-500">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {loading ? <tr><td colSpan={3} className="p-8 text-center text-gray-400">Loading...</td></tr> :
+            brands.map(b => (
+              <tr key={b.id} className="border-b border-gray-50 hover:bg-gray-50">
+                <td className="p-3">
+                  <p className="font-medium text-gray-800">{b.name}</p>
+                  {b.description && <p className="text-xs text-gray-400 mt-0.5 line-clamp-1">{b.description}</p>}
+                </td>
+                <td className="p-3 text-gray-500 hidden sm:table-cell">{b.product_count || 0}</td>
+                <td className="p-3 text-right">
+                  <button onClick={() => setEditing(b)} className="text-xs text-gray-400 hover:text-accent mr-3">Edit</button>
+                  <button onClick={() => handleDelete(b.id)} className="text-xs text-gray-400 hover:text-red-500">Delete</button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

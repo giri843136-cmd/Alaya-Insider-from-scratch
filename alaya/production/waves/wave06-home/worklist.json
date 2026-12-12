@@ -1,0 +1,524 @@
+[
+  {
+    "slug": "decor-styling",
+    "parent": "Home & Décor",
+    "title": "Décor & Styling",
+    "subtitle": "",
+    "wave": "06",
+    "dept": "home",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      7572727
+    ],
+    "used_pexels_id": 7572727,
+    "filename_base": "alaya-insider-category-home-decor-styling",
+    "jpg": "renders/alaya-insider-category-home-decor-styling.jpg",
+    "webp": "renders/alaya-insider-category-home-decor-styling.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "wall-art-mirrors",
+    "parent": "Home & Décor",
+    "title": "Wall Art & Mirrors",
+    "subtitle": "",
+    "wave": "06",
+    "dept": "home",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      9109329
+    ],
+    "used_pexels_id": 9109329,
+    "filename_base": "alaya-insider-category-home-wall-art-mirrors",
+    "jpg": "renders/alaya-insider-category-home-wall-art-mirrors.jpg",
+    "webp": "renders/alaya-insider-category-home-wall-art-mirrors.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "home-fragrance-atmosphere",
+    "parent": "Home & Décor",
+    "title": "Home Fragrance & Atmosphere",
+    "subtitle": "",
+    "wave": "06",
+    "dept": "home",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      20390719
+    ],
+    "used_pexels_id": 20390719,
+    "filename_base": "alaya-insider-category-home-home-fragrance-atmosphere",
+    "jpg": "renders/alaya-insider-category-home-home-fragrance-atmosphere.jpg",
+    "webp": "renders/alaya-insider-category-home-home-fragrance-atmosphere.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "rugs-soft-flooring",
+    "parent": "Home & Décor",
+    "title": "Rugs & Soft Flooring",
+    "subtitle": "",
+    "wave": "06",
+    "dept": "home",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      6835168
+    ],
+    "used_pexels_id": 6835168,
+    "filename_base": "alaya-insider-category-home-rugs-soft-flooring",
+    "jpg": "renders/alaya-insider-category-home-rugs-soft-flooring.jpg",
+    "webp": "renders/alaya-insider-category-home-rugs-soft-flooring.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "living-room-furniture",
+    "parent": "Furniture by Room",
+    "title": "Living Room Furniture",
+    "subtitle": "",
+    "wave": "06",
+    "dept": "home",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      6585598
+    ],
+    "used_pexels_id": 6585598,
+    "filename_base": "alaya-insider-category-home-living-room-furniture",
+    "jpg": "renders/alaya-insider-category-home-living-room-furniture.jpg",
+    "webp": "renders/alaya-insider-category-home-living-room-furniture.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "bedroom-furniture",
+    "parent": "Furniture by Room",
+    "title": "Bedroom Furniture",
+    "subtitle": "",
+    "wave": "06",
+    "dept": "home",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      19227246
+    ],
+    "used_pexels_id": 19227246,
+    "filename_base": "alaya-insider-category-home-bedroom-furniture",
+    "jpg": "renders/alaya-insider-category-home-bedroom-furniture.jpg",
+    "webp": "renders/alaya-insider-category-home-bedroom-furniture.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "dining-kitchen-furniture",
+    "parent": "Furniture by Room",
+    "title": "Dining & Kitchen Furniture",
+    "subtitle": "",
+    "wave": "06",
+    "dept": "home",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      12119318
+    ],
+    "used_pexels_id": 12119318,
+    "filename_base": "alaya-insider-category-home-dining-kitchen-furniture",
+    "jpg": "renders/alaya-insider-category-home-dining-kitchen-furniture.jpg",
+    "webp": "renders/alaya-insider-category-home-dining-kitchen-furniture.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "home-office-furniture",
+    "parent": "Furniture by Room",
+    "title": "Home Office Furniture",
+    "subtitle": "",
+    "wave": "06",
+    "dept": "home",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      15062127
+    ],
+    "used_pexels_id": 15062127,
+    "filename_base": "alaya-insider-category-home-home-office-furniture",
+    "jpg": "renders/alaya-insider-category-home-home-office-furniture.jpg",
+    "webp": "renders/alaya-insider-category-home-home-office-furniture.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "little-rooms",
+    "parent": "Furniture by Room",
+    "title": "Little Rooms",
+    "subtitle": "",
+    "wave": "06",
+    "dept": "home",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      7045947
+    ],
+    "used_pexels_id": 7045947,
+    "filename_base": "alaya-insider-category-home-little-rooms",
+    "jpg": "renders/alaya-insider-category-home-little-rooms.jpg",
+    "webp": "renders/alaya-insider-category-home-little-rooms.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "bed-linen-sheet-sets",
+    "parent": "Dreamland Essentials",
+    "title": "Bed Linen & Sheet Sets",
+    "subtitle": "",
+    "wave": "06",
+    "dept": "home",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      10061393
+    ],
+    "used_pexels_id": 10061393,
+    "filename_base": "alaya-insider-category-home-bed-linen-sheet-sets",
+    "jpg": "renders/alaya-insider-category-home-bed-linen-sheet-sets.jpg",
+    "webp": "renders/alaya-insider-category-home-bed-linen-sheet-sets.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "pillows-duvets-blankets",
+    "parent": "Dreamland Essentials",
+    "title": "Pillows, Duvets & Blankets",
+    "subtitle": "",
+    "wave": "06",
+    "dept": "home",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      16497539
+    ],
+    "used_pexels_id": 16497539,
+    "filename_base": "alaya-insider-category-home-pillows-duvets-blankets",
+    "jpg": "renders/alaya-insider-category-home-pillows-duvets-blankets.jpg",
+    "webp": "renders/alaya-insider-category-home-pillows-duvets-blankets.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "mattress-comfort-protection",
+    "parent": "Dreamland Essentials",
+    "title": "Mattress Comfort & Protection",
+    "subtitle": "",
+    "wave": "06",
+    "dept": "home",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      9311926
+    ],
+    "used_pexels_id": 9311926,
+    "filename_base": "alaya-insider-category-home-mattress-comfort-protection",
+    "jpg": "renders/alaya-insider-category-home-mattress-comfort-protection.jpg",
+    "webp": "renders/alaya-insider-category-home-mattress-comfort-protection.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "cookware-bakeware",
+    "parent": "The Kitchen Table",
+    "title": "Cookware & Bakeware",
+    "subtitle": "",
+    "wave": "06",
+    "dept": "home",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      18280608
+    ],
+    "used_pexels_id": 18280608,
+    "filename_base": "alaya-insider-category-home-cookware-bakeware",
+    "jpg": "renders/alaya-insider-category-home-cookware-bakeware.jpg",
+    "webp": "renders/alaya-insider-category-home-cookware-bakeware.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "dinnerware-drinkware",
+    "parent": "The Kitchen Table",
+    "title": "Dinnerware & Drinkware",
+    "subtitle": "",
+    "wave": "06",
+    "dept": "home",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      3847465
+    ],
+    "used_pexels_id": 3847465,
+    "filename_base": "alaya-insider-category-home-dinnerware-drinkware",
+    "jpg": "renders/alaya-insider-category-home-dinnerware-drinkware.jpg",
+    "webp": "renders/alaya-insider-category-home-dinnerware-drinkware.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "kitchen-tools-utensils",
+    "parent": "The Kitchen Table",
+    "title": "Kitchen Tools & Utensils",
+    "subtitle": "",
+    "wave": "06",
+    "dept": "home",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      7303783
+    ],
+    "used_pexels_id": 7303783,
+    "filename_base": "alaya-insider-category-home-kitchen-tools-utensils",
+    "jpg": "renders/alaya-insider-category-home-kitchen-tools-utensils.jpg",
+    "webp": "renders/alaya-insider-category-home-kitchen-tools-utensils.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "food-storage-kitchen-organisation",
+    "parent": "The Kitchen Table",
+    "title": "Food Storage & Kitchen Organisation",
+    "subtitle": "",
+    "wave": "06",
+    "dept": "home",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      6654106
+    ],
+    "used_pexels_id": 6654106,
+    "filename_base": "alaya-insider-category-home-food-storage-kitchen-organisation",
+    "jpg": "renders/alaya-insider-category-home-food-storage-kitchen-organisation.jpg",
+    "webp": "renders/alaya-insider-category-home-food-storage-kitchen-organisation.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "coffee-tea-rituals",
+    "parent": "The Kitchen Table",
+    "title": "Coffee & Tea Rituals",
+    "subtitle": "",
+    "wave": "06",
+    "dept": "home",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      2616164
+    ],
+    "used_pexels_id": 2616164,
+    "filename_base": "alaya-insider-category-home-coffee-tea-rituals",
+    "jpg": "renders/alaya-insider-category-home-coffee-tea-rituals.jpg",
+    "webp": "renders/alaya-insider-category-home-coffee-tea-rituals.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "towels-bath-linen",
+    "parent": "Bath Rituals",
+    "title": "Towels & Bath Linen",
+    "subtitle": "",
+    "wave": "06",
+    "dept": "home",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      4210372
+    ],
+    "used_pexels_id": 4210372,
+    "filename_base": "alaya-insider-category-home-towels-bath-linen",
+    "jpg": "renders/alaya-insider-category-home-towels-bath-linen.jpg",
+    "webp": "renders/alaya-insider-category-home-towels-bath-linen.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "shower-bath-accessories",
+    "parent": "Bath Rituals",
+    "title": "Shower & Bath Accessories",
+    "subtitle": "",
+    "wave": "06",
+    "dept": "home",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      4405005
+    ],
+    "used_pexels_id": 4405005,
+    "filename_base": "alaya-insider-category-home-shower-bath-accessories",
+    "jpg": "renders/alaya-insider-category-home-shower-bath-accessories.jpg",
+    "webp": "renders/alaya-insider-category-home-shower-bath-accessories.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "bathroom-storage-mirrors",
+    "parent": "Bath Rituals",
+    "title": "Bathroom Storage & Mirrors",
+    "subtitle": "",
+    "wave": "06",
+    "dept": "home",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      15456260
+    ],
+    "used_pexels_id": 15456260,
+    "filename_base": "alaya-insider-category-home-bathroom-storage-mirrors",
+    "jpg": "renders/alaya-insider-category-home-bathroom-storage-mirrors.jpg",
+    "webp": "renders/alaya-insider-category-home-bathroom-storage-mirrors.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "baskets-bins-containers",
+    "parent": "Organised Living",
+    "title": "Baskets, Bins & Containers",
+    "subtitle": "",
+    "wave": "06",
+    "dept": "home",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      31390644
+    ],
+    "used_pexels_id": 31390644,
+    "filename_base": "alaya-insider-category-home-baskets-bins-containers",
+    "jpg": "renders/alaya-insider-category-home-baskets-bins-containers.jpg",
+    "webp": "renders/alaya-insider-category-home-baskets-bins-containers.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "closet-wardrobe-organisation",
+    "parent": "Organised Living",
+    "title": "Closet & Wardrobe Organisation",
+    "subtitle": "",
+    "wave": "06",
+    "dept": "home",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      5705496
+    ],
+    "used_pexels_id": 5705496,
+    "filename_base": "alaya-insider-category-home-closet-wardrobe-organisation",
+    "jpg": "renders/alaya-insider-category-home-closet-wardrobe-organisation.jpg",
+    "webp": "renders/alaya-insider-category-home-closet-wardrobe-organisation.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "entryway-everyday-drop-zones",
+    "parent": "Organised Living",
+    "title": "Entryway & Everyday Drop Zones",
+    "subtitle": "",
+    "wave": "06",
+    "dept": "home",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      7598136
+    ],
+    "used_pexels_id": 7598136,
+    "filename_base": "alaya-insider-category-home-entryway-everyday-drop-zones",
+    "jpg": "renders/alaya-insider-category-home-entryway-everyday-drop-zones.jpg",
+    "webp": "renders/alaya-insider-category-home-entryway-everyday-drop-zones.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "the-cleaning-cupboard",
+    "parent": "Home Care & Cleaning",
+    "title": "The Cleaning Cupboard",
+    "subtitle": "",
+    "wave": "06",
+    "dept": "home",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      7262731
+    ],
+    "used_pexels_id": 7262731,
+    "filename_base": "alaya-insider-category-home-the-cleaning-cupboard",
+    "jpg": "renders/alaya-insider-category-home-the-cleaning-cupboard.jpg",
+    "webp": "renders/alaya-insider-category-home-the-cleaning-cupboard.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "fabric-care",
+    "parent": "Home Care & Cleaning",
+    "title": "Fabric Care",
+    "subtitle": "",
+    "wave": "06",
+    "dept": "home",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      10566522
+    ],
+    "used_pexels_id": 10566522,
+    "filename_base": "alaya-insider-category-home-fabric-care",
+    "jpg": "renders/alaya-insider-category-home-fabric-care.jpg",
+    "webp": "renders/alaya-insider-category-home-fabric-care.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "floor-care",
+    "parent": "Home Care & Cleaning",
+    "title": "Floor Care",
+    "subtitle": "",
+    "wave": "06",
+    "dept": "home",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      15336533
+    ],
+    "used_pexels_id": 15336533,
+    "filename_base": "alaya-insider-category-home-floor-care",
+    "jpg": "renders/alaya-insider-category-home-floor-care.jpg",
+    "webp": "renders/alaya-insider-category-home-floor-care.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "indoor-lighting",
+    "parent": "Light & Ventilation",
+    "title": "Indoor Lighting",
+    "subtitle": "",
+    "wave": "06",
+    "dept": "home",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      18280834
+    ],
+    "used_pexels_id": 18280834,
+    "filename_base": "alaya-insider-category-home-indoor-lighting",
+    "jpg": "renders/alaya-insider-category-home-indoor-lighting.jpg",
+    "webp": "renders/alaya-insider-category-home-indoor-lighting.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "task-desk-lighting",
+    "parent": "Light & Ventilation",
+    "title": "Task & Desk Lighting",
+    "subtitle": "",
+    "wave": "06",
+    "dept": "home",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      4915562
+    ],
+    "used_pexels_id": 4915562,
+    "filename_base": "alaya-insider-category-home-task-desk-lighting",
+    "jpg": "renders/alaya-insider-category-home-task-desk-lighting.jpg",
+    "webp": "renders/alaya-insider-category-home-task-desk-lighting.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "fans-ventilation-accessories",
+    "parent": "Light & Ventilation",
+    "title": "Fans & Ventilation Accessories",
+    "subtitle": "",
+    "wave": "06",
+    "dept": "home",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      14542079
+    ],
+    "used_pexels_id": 14542079,
+    "filename_base": "alaya-insider-category-home-fans-ventilation-accessories",
+    "jpg": "renders/alaya-insider-category-home-fans-ventilation-accessories.jpg",
+    "webp": "renders/alaya-insider-category-home-fans-ventilation-accessories.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  }
+]

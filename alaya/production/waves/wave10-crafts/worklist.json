@@ -1,0 +1,362 @@
+[
+  {
+    "slug": "drawing-illustration",
+    "parent": "Drawing & Painting",
+    "title": "Drawing & Illustration",
+    "subtitle": "",
+    "wave": "10",
+    "dept": "crafts",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      34624877
+    ],
+    "used_pexels_id": 34624877,
+    "filename_base": "alaya-insider-category-crafts-drawing-illustration",
+    "jpg": "renders/alaya-insider-category-crafts-drawing-illustration.jpg",
+    "webp": "renders/alaya-insider-category-crafts-drawing-illustration.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "paints-brushes-canvases",
+    "parent": "Drawing & Painting",
+    "title": "Paints, Brushes & Canvases",
+    "subtitle": "",
+    "wave": "10",
+    "dept": "crafts",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      7302121
+    ],
+    "used_pexels_id": 7302121,
+    "filename_base": "alaya-insider-category-crafts-paints-brushes-canvases",
+    "jpg": "renders/alaya-insider-category-crafts-paints-brushes-canvases.jpg",
+    "webp": "renders/alaya-insider-category-crafts-paints-brushes-canvases.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "printmaking-mixed-media",
+    "parent": "Drawing & Painting",
+    "title": "Printmaking & Mixed Media",
+    "subtitle": "",
+    "wave": "10",
+    "dept": "crafts",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      31092838
+    ],
+    "used_pexels_id": 31092838,
+    "filename_base": "alaya-insider-category-crafts-printmaking-mixed-media",
+    "jpg": "renders/alaya-insider-category-crafts-printmaking-mixed-media.jpg",
+    "webp": "renders/alaya-insider-category-crafts-printmaking-mixed-media.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "journals-creative-planning",
+    "parent": "Paper, Journaling & Creative Work",
+    "title": "Journals & Creative Planning",
+    "subtitle": "",
+    "wave": "10",
+    "dept": "crafts",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      10975634
+    ],
+    "used_pexels_id": 10975634,
+    "filename_base": "alaya-insider-category-crafts-journals-creative-planning",
+    "jpg": "renders/alaya-insider-category-crafts-journals-creative-planning.jpg",
+    "webp": "renders/alaya-insider-category-crafts-journals-creative-planning.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "scrapbooking-memory-keeping",
+    "parent": "Paper, Journaling & Creative Work",
+    "title": "Scrapbooking & Memory Keeping",
+    "subtitle": "",
+    "wave": "10",
+    "dept": "crafts",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      16605269
+    ],
+    "used_pexels_id": 16605269,
+    "filename_base": "alaya-insider-category-crafts-scrapbooking-memory-keeping",
+    "jpg": "renders/alaya-insider-category-crafts-scrapbooking-memory-keeping.jpg",
+    "webp": "renders/alaya-insider-category-crafts-scrapbooking-memory-keeping.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "paper-craft-card-making",
+    "parent": "Paper, Journaling & Creative Work",
+    "title": "Paper Craft & Card Making",
+    "subtitle": "",
+    "wave": "10",
+    "dept": "crafts",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      3838313
+    ],
+    "used_pexels_id": 3838313,
+    "filename_base": "alaya-insider-category-crafts-paper-craft-card-making",
+    "jpg": "renders/alaya-insider-category-crafts-paper-craft-card-making.jpg",
+    "webp": "renders/alaya-insider-category-crafts-paper-craft-card-making.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "fabric-sewing-patterns",
+    "parent": "Sewing & Fabric",
+    "title": "Fabric & Sewing Patterns",
+    "subtitle": "",
+    "wave": "10",
+    "dept": "crafts",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      36532360
+    ],
+    "used_pexels_id": 36532360,
+    "filename_base": "alaya-insider-category-crafts-fabric-sewing-patterns",
+    "jpg": "renders/alaya-insider-category-crafts-fabric-sewing-patterns.jpg",
+    "webp": "renders/alaya-insider-category-crafts-fabric-sewing-patterns.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "thread-needles-notions",
+    "parent": "Sewing & Fabric",
+    "title": "Thread, Needles & Notions",
+    "subtitle": "",
+    "wave": "10",
+    "dept": "crafts",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      6461133
+    ],
+    "used_pexels_id": 6461133,
+    "filename_base": "alaya-insider-category-crafts-thread-needles-notions",
+    "jpg": "renders/alaya-insider-category-crafts-thread-needles-notions.jpg",
+    "webp": "renders/alaya-insider-category-crafts-thread-needles-notions.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "sewing-machines-accessories",
+    "parent": "Sewing & Fabric",
+    "title": "Sewing Machines & Accessories",
+    "subtitle": "",
+    "wave": "10",
+    "dept": "crafts",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      18181981
+    ],
+    "used_pexels_id": 18181981,
+    "filename_base": "alaya-insider-category-crafts-sewing-machines-accessories",
+    "jpg": "renders/alaya-insider-category-crafts-sewing-machines-accessories.jpg",
+    "webp": "renders/alaya-insider-category-crafts-sewing-machines-accessories.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "yarn-knitting",
+    "parent": "Yarn & Fibre Arts",
+    "title": "Yarn & Knitting",
+    "subtitle": "",
+    "wave": "10",
+    "dept": "crafts",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      5659921
+    ],
+    "used_pexels_id": 5659921,
+    "filename_base": "alaya-insider-category-crafts-yarn-knitting",
+    "jpg": "renders/alaya-insider-category-crafts-yarn-knitting.jpg",
+    "webp": "renders/alaya-insider-category-crafts-yarn-knitting.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "crochet-fibre-craft",
+    "parent": "Yarn & Fibre Arts",
+    "title": "Crochet & Fibre Craft",
+    "subtitle": "",
+    "wave": "10",
+    "dept": "crafts",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      39342612
+    ],
+    "used_pexels_id": 39342612,
+    "filename_base": "alaya-insider-category-crafts-crochet-fibre-craft",
+    "jpg": "renders/alaya-insider-category-crafts-crochet-fibre-craft.jpg",
+    "webp": "renders/alaya-insider-category-crafts-crochet-fibre-craft.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "embroidery-needlecraft",
+    "parent": "Yarn & Fibre Arts",
+    "title": "Embroidery & Needlecraft",
+    "subtitle": "",
+    "wave": "10",
+    "dept": "crafts",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      40329290
+    ],
+    "used_pexels_id": 40329290,
+    "filename_base": "alaya-insider-category-crafts-embroidery-needlecraft",
+    "jpg": "renders/alaya-insider-category-crafts-embroidery-needlecraft.jpg",
+    "webp": "renders/alaya-insider-category-crafts-embroidery-needlecraft.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "beads-charms-gemstones",
+    "parent": "Jewellery Making & Beading",
+    "title": "Beads, Charms & Gemstones",
+    "subtitle": "",
+    "wave": "10",
+    "dept": "crafts",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      37123292
+    ],
+    "used_pexels_id": 37123292,
+    "filename_base": "alaya-insider-category-crafts-beads-charms-gemstones",
+    "jpg": "renders/alaya-insider-category-crafts-beads-charms-gemstones.jpg",
+    "webp": "renders/alaya-insider-category-crafts-beads-charms-gemstones.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "findings-wire-jewellery-tools",
+    "parent": "Jewellery Making & Beading",
+    "title": "Findings, Wire & Jewellery Tools",
+    "subtitle": "",
+    "wave": "10",
+    "dept": "crafts",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      10474316
+    ],
+    "used_pexels_id": 10474316,
+    "filename_base": "alaya-insider-category-crafts-findings-wire-jewellery-tools",
+    "jpg": "renders/alaya-insider-category-crafts-findings-wire-jewellery-tools.jpg",
+    "webp": "renders/alaya-insider-category-crafts-findings-wire-jewellery-tools.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "jewellery-display-packaging",
+    "parent": "Jewellery Making & Beading",
+    "title": "Jewellery Display & Packaging",
+    "subtitle": "",
+    "wave": "10",
+    "dept": "crafts",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      5413308
+    ],
+    "used_pexels_id": 5413308,
+    "filename_base": "alaya-insider-category-crafts-jewellery-display-packaging",
+    "jpg": "renders/alaya-insider-category-crafts-jewellery-display-packaging.jpg",
+    "webp": "renders/alaya-insider-category-crafts-jewellery-display-packaging.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "model-kits-miniatures",
+    "parent": "Models & Maker Kits",
+    "title": "Model Kits & Miniatures",
+    "subtitle": "",
+    "wave": "10",
+    "dept": "crafts",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      33552347
+    ],
+    "used_pexels_id": 33552347,
+    "filename_base": "alaya-insider-category-crafts-model-kits-miniatures",
+    "jpg": "renders/alaya-insider-category-crafts-model-kits-miniatures.jpg",
+    "webp": "renders/alaya-insider-category-crafts-model-kits-miniatures.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "3d-printing-maker-supplies",
+    "parent": "Models & Maker Kits",
+    "title": "3D Printing & Maker Supplies",
+    "subtitle": "",
+    "wave": "10",
+    "dept": "crafts",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      31336838
+    ],
+    "used_pexels_id": 31336838,
+    "filename_base": "alaya-insider-category-crafts-3d-printing-maker-supplies",
+    "jpg": "renders/alaya-insider-category-crafts-3d-printing-maker-supplies.jpg",
+    "webp": "renders/alaya-insider-category-crafts-3d-printing-maker-supplies.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "sculpting-forming-materials",
+    "parent": "Models & Maker Kits",
+    "title": "Sculpting & Forming Materials",
+    "subtitle": "",
+    "wave": "10",
+    "dept": "crafts",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      6694753
+    ],
+    "used_pexels_id": 6694753,
+    "filename_base": "alaya-insider-category-crafts-sculpting-forming-materials",
+    "jpg": "renders/alaya-insider-category-crafts-sculpting-forming-materials.jpg",
+    "webp": "renders/alaya-insider-category-crafts-sculpting-forming-materials.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "cutting-measuring-adhesives",
+    "parent": "Studio Tools & Storage",
+    "title": "Cutting, Measuring & Adhesives",
+    "subtitle": "",
+    "wave": "10",
+    "dept": "crafts",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      36552178
+    ],
+    "used_pexels_id": 36552178,
+    "filename_base": "alaya-insider-category-crafts-cutting-measuring-adhesives",
+    "jpg": "renders/alaya-insider-category-crafts-cutting-measuring-adhesives.jpg",
+    "webp": "renders/alaya-insider-category-crafts-cutting-measuring-adhesives.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "art-craft-storage",
+    "parent": "Studio Tools & Storage",
+    "title": "Art & Craft Storage",
+    "subtitle": "",
+    "wave": "10",
+    "dept": "crafts",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      5490174
+    ],
+    "used_pexels_id": 5490174,
+    "filename_base": "alaya-insider-category-crafts-art-craft-storage",
+    "jpg": "renders/alaya-insider-category-crafts-art-craft-storage.jpg",
+    "webp": "renders/alaya-insider-category-crafts-art-craft-storage.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  }
+]

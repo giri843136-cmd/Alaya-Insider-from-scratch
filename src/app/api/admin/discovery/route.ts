@@ -1,0 +1,244 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { ensureDbReady } from '@/lib/init';
+import getDb from '@/lib/db';
+import { getAuthUser } from '@/lib/auth';
+import { invalidateContent } from '@/lib/revalidate';
+import { encryptSecret } from '@/lib/creators-api';
+import { providerConfig, imageProviderConfig, geminiApiKey, cacheCount, embedText, embedImage } from '@/lib/discovery/provider';
+import { backfillIndex, backfillImageIndex, getIndex, getImageIndex, invalidateIndex, invalidateImageIndex, indexCoverage } from '@/lib/discovery/vector-index';
+import { ftsAvailable } from '@/lib/discovery/lexical';
+import { HAS_IMAGE_DATA_SQL } from '@/lib/image-integrity';
+
+/**
+ * ADMIN — discovery configuration and index management.
+ *
+ * GET  : status without secrets. The key is NEVER returned, only whether one
+ *        is present and where it came from, plus real coverage counts.
+ * POST : actions { action: 'save-key' | 'clear-key' | 'backfill' | 'test' }.
+ *
+ * The API key is encrypted at rest with the same AES-256-GCM helper the Amazon
+ * Creators credentials use (keyed by AUTH_SECRET), so the storage rule is
+ * identical to the one already accepted for the site's other paid integration.
+ */
+
+export async function GET() {
+  ensureDbReady();
+  const user = await getAuthUser();
+  if (!user || !(user.permissions.all || user.permissions.settings)) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  const cfg = providerConfig();
+  const { key, source } = geminiApiKey();
+  const index = getIndex(cfg.name, cfg.model);
+  // The image index is keyed by the IMAGE embedder, whose model differs from
+  // the text one — reading it with `cfg` (text) reports a permanently empty
+  // index even when image vectors exist.
+  const imageCfg = imageProviderConfig();
+  const imageIndex = getImageIndex(imageCfg.name, imageCfg.model);
+
+  let published = 0;
+  /** Published products that really carry a photograph (same predicate as the health panel). */
+  let illustrated = 0;
+  let cacheRows = 0;
+  let recent: any[] = [];
+  try {
+    const db = getDb();
+    published =
+      (db.prepare("SELECT COUNT(*) c FROM products WHERE status='published' AND deleted_at IS NULL").get() as { c: number })?.c || 0;
+    illustrated = Number(
+      (db
+        .prepare(`SELECT COUNT(*) AS n FROM products WHERE status = 'published' AND deleted_at IS NULL AND ${HAS_IMAGE_DATA_SQL}`)
+        .get() as { n: number })?.n ?? 0,
+    );
+    cacheRows = cacheCount();
+    recent = db
+      .prepare('SELECT mode, provider, status, results, latency_ms, created_at FROM discovery_events ORDER BY id DESC LIMIT 20')
+      .all();
+  } catch {
+    /* tables may not exist on a very old DB — report zeros instead of failing */
+  }
+
+  return NextResponse.json({
+    // Never the key itself — presence and provenance only.
+    key: { configured: !!key, source },
+    engine: {
+      provider: cfg.name,
+      model: cfg.model,
+      remote: cfg.name === 'gemini',
+      note: cfg.name === 'gemini'
+        ? `Real embeddings via Gemini ${cfg.model}.`
+        : 'No AI key: matching runs on BM25 over the whole catalogue, which is keyword retrieval and is not semantic AI.',
+      // What a visitor is ACTUALLY served right now. Without a Gemini key this
+      // is the lexical ranker, so the honest coverage number is the FTS row
+      // count, not the embedding cache — which is a partial sample (see
+      // coverage.indexed / coverage.truncated below).
+      serving: cfg.name === 'gemini' ? 'embeddings' : 'bm25',
+      lexicalAvailable: ftsAvailable(),
+    },
+    coverage: {
+      published,
+      // Rows in the FTS5 index the lexical ranker actually searches. This is the
+      // number that answers "does similarity search cover my catalogue?" when no
+      // embedding key is configured.
+      lexicalIndexed: (() => {
+        try {
+          return (getDb().prepare('SELECT COUNT(*) c FROM product_search').get() as { c: number })?.c || 0;
+        } catch {
+          return 0;
+        }
+      })(),
+      // Vectors that happen to be cached. NOT what bm25 serves; kept because a
+      // configured Gemini key uses exactly this, and a silent zero here is the
+      // failure mode the image index has already hit once.
+      // Text and image indexes are reported separately because a photo can only
+      // be matched against product images. A single "indexed" number would hide
+      // the case that makes image search silently return nothing.
+      indexed: index.products.length,
+      missing: Math.max(0, published - index.products.length),
+      imagesIndexed: imageIndex.products.length,
+      // MEASURED AGAINST ILLUSTRATED PRODUCTS, NOT THE WHOLE CATALOGUE.
+      // A product with no photograph can never have an image vector, so counting
+      // it as "missing" made this number permanently red — and a number that can
+      // never reach zero stops being information. `illustrated` and
+      // `productsWithoutImages` are published alongside so the gap in the
+      // CATALOGUE is visible separately from the gap in the INDEX.
+      illustrated,
+      imagesMissing: Math.max(0, illustrated - imageIndex.products.length),
+      productsWithoutImages: Math.max(0, published - illustrated),
+      // EACH INDEX AGAINST THE SET IT CAN ACTUALLY COVER. `published` is the
+      // text index's ceiling; `illustrated` is the image index's. Reporting both
+      // against the whole catalogue is what made a finished image index read as
+      // "155 / 56954 (0%)" and sent the owner round the backfill button twice.
+      honest: indexCoverage(),
+      // Which provider/model the image vectors are ACTUALLY stored under. When a
+      // key is configured but Gemini image embedding is failing, the backfill
+      // writes local colour-grid rows, so this differs from `engine.model` and
+      // the image index then reads as empty. Surfaced so the gap is visible
+      // instead of appearing as a mysterious "0 of N compared".
+      imageIndexProvider: imageIndex.provider,
+      imageIndexModel: imageIndex.model,
+      // Vectors written by an OLDER descriptor. They exist, they are not usable,
+      // and they need one backfill. Without this number a descriptor upgrade
+      // looks exactly like a catalogue with no photographs.
+      imageVectorsStale: imageIndex.staleVectors,
+      // Compares the image index against the TEXT engine, which is what the old
+      // code wrongly keyed it on. False here is the signal that the two
+      // modalities use different models (always true locally: local-hash-256
+      // vs local-subject-shape-63).
+      imageIndexMatchesEngine: imageIndex.provider === cfg.name && imageIndex.model === cfg.model,
+      truncated: index.truncated,
+      cacheRows,
+    },
+    recent,
+  });
+}
+
+export async function POST(req: NextRequest) {
+  ensureDbReady();
+  const user = await getAuthUser();
+  if (!user || !(user.permissions.all || user.permissions.settings)) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  let body: any;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: 'Body must be JSON: { "action": "…" }' }, { status: 400 });
+  }
+  const action = String(body?.action || '');
+  const db = getDb();
+
+  if (action === 'save-key') {
+    const apiKey = String(body?.apiKey || '').trim();
+    // Shape check only — we do not call Google to validate on save, because a
+    // transient network error must not look like a bad key.
+    if (apiKey.length < 20) {
+      return NextResponse.json({ error: 'That does not look like a Google API key.' }, { status: 400 });
+    }
+    let enc: string;
+    try {
+      enc = encryptSecret(apiKey);
+    } catch (e) {
+      return NextResponse.json(
+        { error: `Cannot encrypt without AUTH_SECRET: ${(e as Error).message}` },
+        { status: 500 },
+      );
+    }
+    db.prepare(
+      `INSERT INTO site_settings (key, value, group_name, updated_at) VALUES (?, ?, 'integrations', datetime('now'))
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+    ).run('discovery_gemini_api_key', enc);
+    invalidateIndex();
+    // site_settings is published-content-adjacent and the guard is right to
+    // demand it: saving a key is a settings write, so it revalidates like any
+    // other settings change rather than claiming an exemption.
+    invalidateContent('settings');
+    return NextResponse.json({ ok: true, message: 'Key stored encrypted. Run a test, then backfill the index.' });
+  }
+
+  if (action === 'clear-key') {
+    db.prepare("DELETE FROM site_settings WHERE key = 'discovery_gemini_api_key'").run();
+    invalidateIndex();
+    invalidateContent('settings');
+    return NextResponse.json({ ok: true, message: 'Key removed. Discovery falls back to local matching.' });
+  }
+
+  if (action === 'test') {
+    // One real call, reported honestly. If it falls back to local, say so.
+    const r = await embedText('wireless noise cancelling headphones');
+    return NextResponse.json({
+      ok: r.remote,
+      provider: r.provider,
+      model: r.model,
+      remote: r.remote,
+      dim: r.dim,
+      latencyMs: r.latencyMs,
+      note: r.note,
+      error: r.error || null,
+    });
+  }
+
+  if (action === 'backfill-images') {
+    const imageCfg = imageProviderConfig();
+    const limit = Math.max(1, Math.min(Number(body?.limit) || 40, 200));
+    const started = Date.now();
+    const result = await backfillImageIndex(imageCfg.name, imageCfg.model, async (bytes, mime) => embedImage(bytes, mime), { limit });
+    // A fallback embedder means these vectors are stored under a DIFFERENT
+    // model than the index is read with, so they cannot be searched. Saying
+    // "complete" there would be a false report of success.
+    const message = result.degraded
+      ? `Embedded ${result.embedded} images with ${result.fallbackModel} — NOT ${imageCfg.model}. `
+        + 'The AI embedder is failing, so these vectors will not be used by AI search. '
+        + 'Check the provider test, then re-run once it succeeds.'
+      : result.remaining > 0
+        ? `Embedded ${result.embedded} images. ${result.remaining} still to go — run again.`
+        : `Image index complete: ${result.embedded} embedded, ${result.skipped} cached, ${result.missingImage} without a servable image.`;
+    return NextResponse.json({
+      ok: !result.degraded,
+      ...result,
+      engine: { provider: imageCfg.name, model: imageCfg.model, remote: imageCfg.name === 'gemini' },
+      elapsedMs: Date.now() - started,
+      message,
+    });
+  }
+
+  if (action === 'backfill') {
+    const cfg = providerConfig();
+    const limit = Math.max(1, Math.min(Number(body?.limit) || 40, 200));
+    const started = Date.now();
+    const result = await backfillIndex(cfg.name, cfg.model, async (text) => embedText(text), { limit });
+    return NextResponse.json({
+      ok: true,
+      ...result,
+      engine: { provider: cfg.name, model: cfg.model, remote: cfg.name === 'gemini' },
+      elapsedMs: Date.now() - started,
+      message: result.remaining > 0
+        ? `Embedded ${result.embedded}. ${result.remaining} still to go — run again, or lower the batch size.`
+        : `Index complete: ${result.embedded} embedded, ${result.skipped} already cached.`,
+    });
+  }
+
+  return NextResponse.json({ error: `Unknown action "${action}".` }, { status: 400 });
+}

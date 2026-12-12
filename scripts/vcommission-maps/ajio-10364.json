@@ -1,0 +1,90 @@
+{
+  "_comment": [
+    "Ajio / vCommission campaign 10364 → Alaya Insider taxonomy-v1 (seeds/alaya-taxonomy-v1.csv).",
+    "Left side: the supplier's own product_type text, verbatim. Right side: an EXISTING plan node,",
+    "spelled 'Department>Category>Subcategory'. Nothing here creates a category.",
+    "",
+    "Buckets holding genuinely different goods (Ajio's 'Face Care' has toners, face washes,",
+    "moisturisers AND a sunscreen) are written as an ordered rule list instead of one path:",
+    "the first rule whose regex matches the product title wins, and the entry with no 'match'",
+    "is the bucket's fallback. Narrow reads are listed above broad ones on purpose.",
+    "",
+    "Everything in _notes is a judgement call being recorded, not a hidden default."
+  ],
+  "_notes": {
+    "FIORRA kurta suit sets → Co-ords & Matching Sets": "Ajio sells these as a top+bottom set; the site has no separate ethnic-wear branch, and co-ords is where a matched two-piece belongs. The kurta alone is a tunic, so it goes under Tops.",
+    "Sunscreen → Sun Care & SPF": "Filed under 'Face Care' by the supplier, but an SPF is its own node on the site. Left a comment on why the rule exists.",
+    "Body lotion / body milk → Body Moisturisers & Hand Care": "The supplier's 'Skin Care' bucket mixes face and body; NIVEA Body Milk is body care.",
+    "Razors and trimmers → Beauty Tools": "The site keeps grooming DEVICES under Beauty Tools and shaving CREAM/beard oil under Daily Grooming; only devices came through in this feed.",
+    "Wall painting → Wall Art & Mirrors": "Home & Décor is the department; the supplier's 'Wall & Table Decor' also covers table decor, but this feed carried one framed painting."
+  },
+  "Women > Western Wear > Dresses": "Fashion & Apparel>Women's Wardrobe>Dresses & One-Pieces",
+  "Women > Western Wear > Jumpsuits &Playsuits": "Fashion & Apparel>Women's Wardrobe>Dresses & One-Pieces",
+  "Women > Western Wear > Tops": "Fashion & Apparel>Women's Wardrobe>Tops, Shirts & Blouses",
+  "Women > Ethnic Wear > Kurtas": "Fashion & Apparel>Women's Wardrobe>Tops, Shirts & Blouses",
+  "Women > Ethnic Wear > Kurta Suit Sets": "Fashion & Apparel>Women's Wardrobe>Co-ords & Matching Sets",
+  "Men > Western Wear > Tshirts": "Fashion & Apparel>Men's Wardrobe>Tees, Tanks & Polos",
+
+  "Women > Makeup > Lips": "Beauty & Personal Care>Makeup>Lip Colour & Lip Care",
+  "Women > Makeup > Eyes": "Beauty & Personal Care>Makeup>Eye & Brow Makeup",
+  "Women > Makeup > Face & Body": "Beauty & Personal Care>Makeup>Complexion & Base Makeup",
+  "Women > Makeup > Nails": "Beauty & Personal Care>Makeup>Nail Colour & Manicure",
+  "Women > Makeup > Makeup Sets & Kits": [
+    { "match": "sponge|blender|brush set|brush", "to": "Beauty & Personal Care>Beauty Tools>Makeup Brushes & Applicators", "why": "a tool, not make-up" },
+    { "match": "eye ?shadow|palette|kajal|mascara|eyeliner", "to": "Beauty & Personal Care>Makeup>Eye & Brow Makeup", "why": "an eye product in a kit" },
+    { "to": "Beauty & Personal Care>Makeup>Complexion & Base Makeup", "why": "bucket fallback — a palette or kit of make-up" }
+  ],
+  "Women > Makeup > Makeup Accessories": [
+    { "match": "nail clipper|tweezer|cuticle|scissor", "to": "Beauty & Personal Care>Beauty Tools>Manicure & Pedicure Tools", "why": "a manicure tool, not a make-up brush" },
+    { "to": "Beauty & Personal Care>Beauty Tools>Makeup Brushes & Applicators", "why": "bucket fallback — brushes and applicators" }
+  ],
+
+  "Women > Personal Care > Face Care": [
+    { "match": "sunscreen|sunblock|sun lotion|sun cream|\\bspf\\s*(?:3\\d|[4-9]\\d)", "to": "Beauty & Personal Care>Skincare>Sun Care & SPF", "why": "an SPF has its own node" },
+    { "match": "face ?wash|cleanser", "to": "Beauty & Personal Care>Skincare>Cleansers & Makeup Removal", "why": "a wash-off cleanser" },
+    { "match": "toner|mist", "to": "Beauty & Personal Care>Skincare>Serums & Targeted Treatments", "why": "a leave-on treatment; the site has no toner node" },
+    { "match": "moistur|cream|lotion", "to": "Beauty & Personal Care>Skincare>Moisturisers & Skin Comfort", "why": "a leave-on moisturiser" },
+    { "to": "Beauty & Personal Care>Skincare>Cleansers & Makeup Removal", "why": "bucket fallback" }
+  ],
+  "Men > Personal Care > Face Care": [
+    { "match": "sunscreen|sunblock|\\bspf\\s*(?:3\\d|[4-9]\\d)", "to": "Beauty & Personal Care>Skincare>Sun Care & SPF", "why": "an SPF has its own node" },
+    { "match": "face ?wash|cleanser", "to": "Beauty & Personal Care>Skincare>Cleansers & Makeup Removal", "why": "a wash-off cleanser" },
+    { "to": "Beauty & Personal Care>Skincare>Moisturisers & Skin Comfort", "why": "bucket fallback" }
+  ],
+  "Women > Personal Care > Skin Care": [
+    { "match": "body (milk|lotion|butter)|hand cream", "to": "Beauty & Personal Care>Body Care & Bath>Body Moisturisers & Hand Care", "why": "body care, not face care" },
+    { "match": "sunscreen|sunblock|sun lotion|sun cream|\\bspf\\s*(?:3\\d|[4-9]\\d)", "to": "Beauty & Personal Care>Skincare>Sun Care & SPF", "why": "an SPF has its own node" },
+    { "match": "hair oil", "to": "Beauty & Personal Care>Haircare>Scalp & Hair Treatments", "why": "a hair oil belongs to haircare" },
+    { "to": "Beauty & Personal Care>Skincare>Moisturisers & Skin Comfort", "why": "bucket fallback" }
+  ],
+  "Men > Personal Care > Skin Care": [
+    { "match": "body (milk|lotion)|hand cream", "to": "Beauty & Personal Care>Body Care & Bath>Body Moisturisers & Hand Care", "why": "body care, not face care" },
+    { "match": "sunscreen|sunblock|\\bspf\\s*(?:3\\d|[4-9]\\d)", "to": "Beauty & Personal Care>Skincare>Sun Care & SPF", "why": "an SPF has its own node" },
+    { "to": "Beauty & Personal Care>Skincare>Moisturisers & Skin Comfort", "why": "bucket fallback" }
+  ],
+
+  "Women > Hair Care > Oils & Spa": [
+    { "match": "shampoo|conditioner", "to": "Beauty & Personal Care>Haircare>Shampoo & Conditioner", "why": "a wash, not a treatment" },
+    { "match": "serum|mask|oil", "to": "Beauty & Personal Care>Haircare>Scalp & Hair Treatments", "why": "a leave-on treatment" },
+    { "to": "Beauty & Personal Care>Haircare>Scalp & Hair Treatments", "why": "bucket fallback" }
+  ],
+  "Men > Hair Care > Oils & Spa": "Beauty & Personal Care>Haircare>Scalp & Hair Treatments",
+  "Women > Hair Care > Shampoos & Conditioner": "Beauty & Personal Care>Haircare>Shampoo & Conditioner",
+  "Men > Hair Care > Shampoos & Conditioner": "Beauty & Personal Care>Haircare>Shampoo & Conditioner",
+  "Women > Hair Care > Hair Care Accessories": [
+    { "match": "brush|comb", "to": "Beauty & Personal Care>Haircare>Hair Styling Tools", "why": "a styling tool" },
+    { "to": "Beauty & Personal Care>Haircare>Scalp & Hair Treatments", "why": "bucket fallback" }
+  ],
+
+  "Women > Fragrances & Deodorants > Perfumes & Colognes": "Beauty & Personal Care>Fragrance>Perfume & Eau de Parfum",
+  "Men > Fragrances & Deodorants > Perfumes & Colognes": "Beauty & Personal Care>Fragrance>Perfume & Eau de Parfum",
+  "Women > Fragrances & Deodorants > Fragrance Sets": "Beauty & Personal Care>Fragrance>Discovery Sets & Travel Sizes",
+  "Men > Fragrances & Deodorants > Fragrance Sets": [
+    { "match": "deodorant|deo\\b|body spray", "to": "Beauty & Personal Care>Body Care & Bath>Deodorant & Freshness", "why": "a deo pack, not a fragrance set" },
+    { "to": "Beauty & Personal Care>Fragrance>Discovery Sets & Travel Sizes", "why": "bucket fallback" }
+  ],
+  "Men > Fragrances & Deodorants > Deodorants & Body Sprays": "Beauty & Personal Care>Body Care & Bath>Deodorant & Freshness",
+
+  "Men > Shaving & Grooming > Shaving Tools": "Beauty & Personal Care>Beauty Tools>Hair Removal & Grooming Devices",
+  "Home & Kitchen > Decor & Gifting > Wall & Table Decor": "Home, Furniture & Kitchen>Home & Décor>Wall Art & Mirrors"
+}

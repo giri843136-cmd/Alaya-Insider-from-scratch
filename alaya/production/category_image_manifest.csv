@@ -1,0 +1,452 @@
+node_id,parent_id,name,parent_name,department,level,node_type,slug,filename,status
+ALY00001,ROOT,Electronics & Computing,No parent — top-level department,Electronics & Computing,1,Department,electronics,electronics.webp,PENDING
+ALY00002,ALY00001,Personal Tech & Mobile,Electronics & Computing,Electronics & Computing,2,Category,personal-tech-mobile,personal-tech-mobile.webp,RENDERED
+ALY00003,ALY00002,Smartphones & Feature Phones,Personal Tech & Mobile,Electronics & Computing,3,Subcategory,smartphones-feature-phones,alaya-insider-category-electronics-smartphones-feature-phones.webp,RENDERED
+ALY00004,ALY00002,Phone Protection & Charging,Personal Tech & Mobile,Electronics & Computing,3,Subcategory,phone-protection-charging,alaya-insider-category-electronics-phone-protection-charging.webp,RENDERED
+ALY00005,ALY00002,Tablets & E-Readers,Personal Tech & Mobile,Electronics & Computing,3,Subcategory,tablets-e-readers,alaya-insider-category-electronics-tablets-e-readers.webp,RENDERED
+ALY00006,ALY00001,Computers & Work,Electronics & Computing,Electronics & Computing,2,Category,computers-work,computers-work.webp,RENDERED
+ALY00007,ALY00006,Laptops & Notebooks,Computers & Work,Electronics & Computing,3,Subcategory,laptops-notebooks,alaya-insider-category-electronics-laptops-notebooks.webp,RENDERED
+ALY00008,ALY00006,Desktop PCs & Components,Computers & Work,Electronics & Computing,3,Subcategory,desktop-pcs-components,alaya-insider-category-electronics-desktop-pcs-components.webp,RENDERED
+ALY00009,ALY00006,Monitors & Everyday Peripherals,Computers & Work,Electronics & Computing,3,Subcategory,monitors-everyday-peripherals,alaya-insider-category-electronics-monitors-everyday-peripherals.webp,RENDERED
+ALY00010,ALY00006,"Storage, Printing & Networking",Computers & Work,Electronics & Computing,3,Subcategory,storage-printing-networking,alaya-insider-category-electronics-storage-printing-networking.webp,RENDERED
+ALY00011,ALY00001,Audio & Listening,Electronics & Computing,Electronics & Computing,2,Category,audio-listening,audio-listening.webp,RENDERED
+ALY00012,ALY00011,Headphones & Earbuds,Audio & Listening,Electronics & Computing,3,Subcategory,headphones-earbuds,alaya-insider-category-electronics-headphones-earbuds.webp,RENDERED
+ALY00013,ALY00011,Speakers & Soundbars,Audio & Listening,Electronics & Computing,3,Subcategory,speakers-soundbars,alaya-insider-category-electronics-speakers-soundbars.webp,RENDERED
+ALY00014,ALY00011,Home Audio & Turntables,Audio & Listening,Electronics & Computing,3,Subcategory,home-audio-turntables,alaya-insider-category-electronics-home-audio-turntables.webp,RENDERED
+ALY00015,ALY00011,Microphones & Creator Audio,Audio & Listening,Electronics & Computing,3,Subcategory,microphones-creator-audio,alaya-insider-category-electronics-microphones-creator-audio.webp,RENDERED
+ALY00016,ALY00001,Home Tech & Entertainment,Electronics & Computing,Electronics & Computing,2,Category,home-tech-entertainment,home-tech-entertainment.webp,RENDERED
+ALY00017,ALY00016,TVs & Streaming,Home Tech & Entertainment,Electronics & Computing,3,Subcategory,tvs-streaming,alaya-insider-category-electronics-tvs-streaming.webp,RENDERED
+ALY00018,ALY00016,Projectors & Home Cinema,Home Tech & Entertainment,Electronics & Computing,3,Subcategory,projectors-home-cinema,alaya-insider-category-electronics-projectors-home-cinema.webp,RENDERED
+ALY00019,ALY00016,Smart Home & Wi-Fi,Home Tech & Entertainment,Electronics & Computing,3,Subcategory,smart-home-wi-fi,alaya-insider-category-electronics-smart-home-wi-fi.webp,RENDERED
+ALY00020,ALY00016,Home Security & Sensors,Home Tech & Entertainment,Electronics & Computing,3,Subcategory,home-security-sensors,alaya-insider-category-electronics-home-security-sensors.webp,RENDERED
+ALY00021,ALY00001,Cameras & Creative Tech,Electronics & Computing,Electronics & Computing,2,Category,cameras-creative-tech,cameras-creative-tech.webp,RENDERED
+ALY00022,ALY00021,Cameras & Lenses,Cameras & Creative Tech,Electronics & Computing,3,Subcategory,cameras-lenses,alaya-insider-category-electronics-cameras-lenses.webp,RENDERED
+ALY00023,ALY00021,Photo & Video Accessories,Cameras & Creative Tech,Electronics & Computing,3,Subcategory,photo-video-accessories,alaya-insider-category-electronics-photo-video-accessories.webp,RENDERED
+ALY00024,ALY00021,Drones & Action Cameras,Cameras & Creative Tech,Electronics & Computing,3,Subcategory,drones-action-cameras,alaya-insider-category-electronics-drones-action-cameras.webp,RENDERED
+ALY00025,ALY00001,Wearables & Personal Tech,Electronics & Computing,Electronics & Computing,2,Category,wearables-personal-tech,wearables-personal-tech.webp,RENDERED
+ALY00026,ALY00025,Smartwatches,Wearables & Personal Tech,Electronics & Computing,3,Subcategory,smartwatches,alaya-insider-category-electronics-smartwatches.webp,RENDERED
+ALY00027,ALY00025,Fitness Trackers & Smart Rings,Wearables & Personal Tech,Electronics & Computing,3,Subcategory,fitness-trackers-smart-rings,alaya-insider-category-electronics-fitness-trackers-smart-rings.webp,RENDERED
+ALY00028,ALY00025,Smart Eyewear & Personal Devices,Wearables & Personal Tech,Electronics & Computing,3,Subcategory,smart-eyewear-personal-devices,alaya-insider-category-electronics-smart-eyewear-personal-devices.webp,RENDERED
+ALY00029,ALY00001,Gaming & Play,Electronics & Computing,Electronics & Computing,2,Category,gaming-play,gaming-play.webp,RENDERED
+ALY00030,ALY00029,Consoles & Handheld Gaming,Gaming & Play,Electronics & Computing,3,Subcategory,consoles-handheld-gaming,alaya-insider-category-electronics-consoles-handheld-gaming.webp,RENDERED
+ALY00031,ALY00029,"Games, Controllers & Accessories",Gaming & Play,Electronics & Computing,3,Subcategory,games-controllers-accessories,alaya-insider-category-electronics-games-controllers-accessories.webp,RENDERED
+ALY00032,ALY00029,PC Gaming & Virtual Reality,Gaming & Play,Electronics & Computing,3,Subcategory,pc-gaming-virtual-reality,alaya-insider-category-electronics-pc-gaming-virtual-reality.webp,RENDERED
+ALY00033,ALY00001,Power & Connectivity,Electronics & Computing,Electronics & Computing,2,Category,power-connectivity,power-connectivity.webp,RENDERED
+ALY00034,ALY00033,"Chargers, Cables & Adapters",Power & Connectivity,Electronics & Computing,3,Subcategory,chargers-cables-adapters,alaya-insider-category-electronics-chargers-cables-adapters.webp,RENDERED
+ALY00035,ALY00033,Batteries & Portable Power,Power & Connectivity,Electronics & Computing,3,Subcategory,batteries-portable-power,alaya-insider-category-electronics-batteries-portable-power.webp,RENDERED
+ALY00036,ALY00033,"Hubs, Protection & Backup Power",Power & Connectivity,Electronics & Computing,3,Subcategory,hubs-protection-backup-power,alaya-insider-category-electronics-hubs-protection-backup-power.webp,RENDERED
+ALY00037,ROOT,Appliances & Climate,No parent — top-level department,Appliances & Climate,1,Department,home-appliances,home-appliances.webp,PENDING
+ALY00038,ALY00037,Kitchen Appliances,Appliances & Climate,Appliances & Climate,2,Category,kitchen-appliances,kitchen-appliances.webp,RENDERED
+ALY00039,ALY00038,Food Preparation Appliances,Kitchen Appliances,Appliances & Climate,3,Subcategory,food-preparation-appliances,food-preparation-appliances.webp,RENDERED
+ALY00040,ALY00038,Countertop Cooking,Kitchen Appliances,Appliances & Climate,3,Subcategory,countertop-cooking,countertop-cooking.webp,RENDERED
+ALY00041,ALY00038,"Coffee, Tea & Beverage Makers",Kitchen Appliances,Appliances & Climate,3,Subcategory,coffee-tea-beverage-makers,coffee-tea-beverage-makers.webp,RENDERED
+ALY00042,ALY00038,Water Purifiers & Dispensers,Kitchen Appliances,Appliances & Climate,3,Subcategory,water-purifiers-dispensers,water-purifiers-dispensers.webp,RENDERED
+ALY00043,ALY00037,Major Home Appliances,Appliances & Climate,Appliances & Climate,2,Category,major-home-appliances,major-home-appliances.webp,RENDERED
+ALY00044,ALY00043,Refrigerators & Freezers,Major Home Appliances,Appliances & Climate,3,Subcategory,refrigerators-freezers,refrigerators-freezers.webp,RENDERED
+ALY00045,ALY00043,Cooking Ranges & Built-In Ovens,Major Home Appliances,Appliances & Climate,3,Subcategory,cooking-ranges-built-in-ovens,cooking-ranges-built-in-ovens.webp,RENDERED
+ALY00046,ALY00043,Dishwashers & Kitchen Fixtures,Major Home Appliances,Appliances & Climate,3,Subcategory,dishwashers-kitchen-fixtures,dishwashers-kitchen-fixtures.webp,RENDERED
+ALY00047,ALY00037,Laundry & Fabric Care,Appliances & Climate,Appliances & Climate,2,Category,laundry-fabric-care,laundry-fabric-care.webp,RENDERED
+ALY00048,ALY00047,Washing Machines & Washer-Dryers,Laundry & Fabric Care,Appliances & Climate,3,Subcategory,washing-machines-washer-dryers,washing-machines-washer-dryers.webp,RENDERED
+ALY00049,ALY00047,Clothes Dryers,Laundry & Fabric Care,Appliances & Climate,3,Subcategory,clothes-dryers,clothes-dryers.webp,RENDERED
+ALY00050,ALY00047,Irons & Garment Steamers,Laundry & Fabric Care,Appliances & Climate,3,Subcategory,irons-garment-steamers,irons-garment-steamers.webp,RENDERED
+ALY00051,ALY00037,Air & Climate,Appliances & Climate,Appliances & Climate,2,Category,air-climate,air-climate.webp,RENDERED
+ALY00052,ALY00051,Air Conditioners,Air & Climate,Appliances & Climate,3,Subcategory,air-conditioners,air-conditioners.webp,RENDERED
+ALY00053,ALY00051,Fans & Air Coolers,Air & Climate,Appliances & Climate,3,Subcategory,fans-air-coolers,fans-air-coolers.webp,RENDERED
+ALY00054,ALY00051,Heating & Room Climate,Air & Climate,Appliances & Climate,3,Subcategory,heating-room-climate,heating-room-climate.webp,RENDERED
+ALY00055,ALY00051,Air Purifiers & Filters,Air & Climate,Appliances & Climate,3,Subcategory,air-purifiers-filters,air-purifiers-filters.webp,RENDERED
+ALY00056,ALY00037,Floor & Home Care Appliances,Appliances & Climate,Appliances & Climate,2,Category,floor-home-care-appliances,floor-home-care-appliances.webp,RENDERED
+ALY00057,ALY00056,Vacuum Cleaners,Floor & Home Care Appliances,Appliances & Climate,3,Subcategory,vacuum-cleaners,vacuum-cleaners.webp,RENDERED
+ALY00058,ALY00056,Floor Cleaning Machines,Floor & Home Care Appliances,Appliances & Climate,3,Subcategory,floor-cleaning-machines,floor-cleaning-machines.webp,RENDERED
+ALY00059,ALY00056,Small Home-Care Appliances,Floor & Home Care Appliances,Appliances & Climate,3,Subcategory,small-home-care-appliances,small-home-care-appliances.webp,RENDERED
+ALY00060,ROOT,Fashion & Apparel,No parent — top-level department,Fashion & Apparel,1,Department,fashion,fashion.webp,PENDING
+ALY00061,ALY00060,Women's Wardrobe,Fashion & Apparel,Fashion & Apparel,2,Category,women-s-wardrobe,women-s-wardrobe.webp,RENDERED
+ALY00062,ALY00061,Dresses & One-Pieces,Women's Wardrobe,Fashion & Apparel,3,Subcategory,dresses-one-pieces,dresses-one-pieces.webp,RENDERED
+ALY00063,ALY00061,"Tops, Shirts & Blouses",Women's Wardrobe,Fashion & Apparel,3,Subcategory,tops-shirts-blouses,tops-shirts-blouses.webp,RENDERED
+ALY00064,ALY00061,Co-ords & Matching Sets,Women's Wardrobe,Fashion & Apparel,3,Subcategory,co-ords-matching-sets,co-ords-matching-sets.webp,RENDERED
+ALY00065,ALY00061,"Denim, Trousers & Skirts",Women's Wardrobe,Fashion & Apparel,3,Subcategory,denim-trousers-skirts,denim-trousers-skirts.webp,RENDERED
+ALY00066,ALY00061,Knitwear & Everyday Layers,Women's Wardrobe,Fashion & Apparel,3,Subcategory,knitwear-everyday-layers,knitwear-everyday-layers.webp,RENDERED
+ALY00067,ALY00061,"Activewear, Swim & Intimates",Women's Wardrobe,Fashion & Apparel,3,Subcategory,activewear-swim-intimates,activewear-swim-intimates.webp,RENDERED
+ALY00068,ALY00061,Occasion & Tailored Style,Women's Wardrobe,Fashion & Apparel,3,Subcategory,occasion-tailored-style,occasion-tailored-style.webp,RENDERED
+ALY00069,ALY00060,Men's Wardrobe,Fashion & Apparel,Fashion & Apparel,2,Category,men-s-wardrobe,men-s-wardrobe.webp,RENDERED
+ALY00070,ALY00069,Shirts & Button-Ups,Men's Wardrobe,Fashion & Apparel,3,Subcategory,shirts-button-ups,shirts-button-ups.webp,RENDERED
+ALY00071,ALY00069,"Tees, Tanks & Polos",Men's Wardrobe,Fashion & Apparel,3,Subcategory,tees-tanks-polos,tees-tanks-polos.webp,RENDERED
+ALY00072,ALY00069,"Denim, Trousers & Shorts",Men's Wardrobe,Fashion & Apparel,3,Subcategory,denim-trousers-shorts,denim-trousers-shorts.webp,RENDERED
+ALY00073,ALY00069,"Hoodies, Knitwear & Layers",Men's Wardrobe,Fashion & Apparel,3,Subcategory,hoodies-knitwear-layers,hoodies-knitwear-layers.webp,RENDERED
+ALY00074,ALY00069,Jackets & Coats,Men's Wardrobe,Fashion & Apparel,3,Subcategory,jackets-coats,jackets-coats.webp,RENDERED
+ALY00075,ALY00069,"Gym, Track & Swim",Men's Wardrobe,Fashion & Apparel,3,Subcategory,gym-track-swim,gym-track-swim.webp,RENDERED
+ALY00076,ALY00069,"Underwear, Socks & Sleepwear",Men's Wardrobe,Fashion & Apparel,3,Subcategory,underwear-socks-sleepwear,underwear-socks-sleepwear.webp,RENDERED
+ALY00077,ALY00060,Girls' & Boys' Clothing,Fashion & Apparel,Fashion & Apparel,2,Category,girls-boys-clothing,girls-boys-clothing.webp,RENDERED
+ALY00078,ALY00077,Girls' Clothing,Girls' & Boys' Clothing,Fashion & Apparel,3,Subcategory,girls-clothing,girls-clothing.webp,RENDERED
+ALY00079,ALY00077,Boys' Clothing,Girls' & Boys' Clothing,Fashion & Apparel,3,Subcategory,boys-clothing,boys-clothing.webp,RENDERED
+ALY00080,ALY00077,Kids’ Everyday Sets & Basics,Girls' & Boys' Clothing,Fashion & Apparel,3,Subcategory,kids-everyday-sets-basics,kids-everyday-sets-basics.webp,RENDERED
+ALY00081,ALY00077,Kids’ Occasion & School Wear,Girls' & Boys' Clothing,Fashion & Apparel,3,Subcategory,kids-occasion-school-wear,kids-occasion-school-wear.webp,RENDERED
+ALY00082,ALY00060,Footwear,Fashion & Apparel,Fashion & Apparel,2,Category,footwear,footwear.webp,RENDERED
+ALY00083,ALY00082,Women's Shoes & Sandals,Footwear,Fashion & Apparel,3,Subcategory,women-s-shoes-sandals,women-s-shoes-sandals.webp,RENDERED
+ALY00084,ALY00082,Men's Shoes & Boots,Footwear,Fashion & Apparel,3,Subcategory,men-s-shoes-boots,men-s-shoes-boots.webp,RENDERED
+ALY00085,ALY00082,Kids' Shoes,Footwear,Fashion & Apparel,3,Subcategory,kids-shoes,kids-shoes.webp,RENDERED
+ALY00086,ALY00082,Trainers & Everyday Sneakers,Footwear,Fashion & Apparel,3,Subcategory,trainers-everyday-sneakers,trainers-everyday-sneakers.webp,RENDERED
+ALY00087,ALY00060,Handbags & Leather Goods,Fashion & Apparel,Fashion & Apparel,2,Category,handbags-leather-goods,handbags-leather-goods.webp,RENDERED
+ALY00088,ALY00087,Handbags & Shoulder Bags,Handbags & Leather Goods,Fashion & Apparel,3,Subcategory,handbags-shoulder-bags,handbags-shoulder-bags.webp,RENDERED
+ALY00089,ALY00087,Crossbody Bags & Backpacks,Handbags & Leather Goods,Fashion & Apparel,3,Subcategory,crossbody-bags-backpacks,crossbody-bags-backpacks.webp,RENDERED
+ALY00090,ALY00087,Wallets & Card Cases,Handbags & Leather Goods,Fashion & Apparel,3,Subcategory,wallets-card-cases,wallets-card-cases.webp,RENDERED
+ALY00091,ALY00087,Bag Charms & Care,Handbags & Leather Goods,Fashion & Apparel,3,Subcategory,bag-charms-care,bag-charms-care.webp,RENDERED
+ALY00092,ALY00060,Jewellery & Watches,Fashion & Apparel,Fashion & Apparel,2,Category,jewellery-watches,jewellery-watches.webp,RENDERED
+ALY00093,ALY00092,Fine & Everyday Jewellery,Jewellery & Watches,Fashion & Apparel,3,Subcategory,fine-everyday-jewellery,fine-everyday-jewellery.webp,RENDERED
+ALY00094,ALY00092,Fashion Jewellery & Curated Sets,Jewellery & Watches,Fashion & Apparel,3,Subcategory,fashion-jewellery-curated-sets,fashion-jewellery-curated-sets.webp,RENDERED
+ALY00095,ALY00092,Watches & Wristwear,Jewellery & Watches,Fashion & Apparel,3,Subcategory,watches-wristwear,watches-wristwear.webp,RENDERED
+ALY00096,ALY00092,Smart Jewellery,Jewellery & Watches,Fashion & Apparel,3,Subcategory,smart-jewellery,smart-jewellery.webp,RENDERED
+ALY00097,ALY00060,Accessories & Eyewear,Fashion & Apparel,Fashion & Apparel,2,Category,accessories-eyewear,accessories-eyewear.webp,RENDERED
+ALY00098,ALY00097,"Belts, Scarves & Hats",Accessories & Eyewear,Fashion & Apparel,3,Subcategory,belts-scarves-hats,belts-scarves-hats.webp,RENDERED
+ALY00099,ALY00097,Sunglasses & Optical Frames,Accessories & Eyewear,Fashion & Apparel,3,Subcategory,sunglasses-optical-frames,sunglasses-optical-frames.webp,RENDERED
+ALY00100,ALY00097,Hair Accessories,Accessories & Eyewear,Fashion & Apparel,3,Subcategory,hair-accessories,hair-accessories.webp,RENDERED
+ALY00101,ALY00097,"Socks, Hosiery & Small Extras",Accessories & Eyewear,Fashion & Apparel,3,Subcategory,socks-hosiery-small-extras,socks-hosiery-small-extras.webp,RENDERED
+ALY00102,ROOT,Beauty & Personal Care,No parent — top-level department,Beauty & Personal Care,1,Department,beauty,beauty.webp,PENDING
+ALY00103,ALY00102,Skincare,Beauty & Personal Care,Beauty & Personal Care,2,Category,skincare,skincare.webp,RENDERED
+ALY00104,ALY00103,Cleansers & Makeup Removal,Skincare,Beauty & Personal Care,3,Subcategory,cleansers-makeup-removal,cleansers-makeup-removal.webp,RENDERED
+ALY00105,ALY00103,Serums & Targeted Treatments,Skincare,Beauty & Personal Care,3,Subcategory,serums-targeted-treatments,serums-targeted-treatments.webp,RENDERED
+ALY00106,ALY00103,Moisturisers & Skin Comfort,Skincare,Beauty & Personal Care,3,Subcategory,moisturisers-skin-comfort,moisturisers-skin-comfort.webp,RENDERED
+ALY00107,ALY00103,Sun Care & SPF,Skincare,Beauty & Personal Care,3,Subcategory,sun-care-spf,sun-care-spf.webp,RENDERED
+ALY00108,ALY00103,"Masks, Exfoliants & Skincare Tools",Skincare,Beauty & Personal Care,3,Subcategory,masks-exfoliants-skincare-tools,masks-exfoliants-skincare-tools.webp,RENDERED
+ALY00109,ALY00102,Makeup,Beauty & Personal Care,Beauty & Personal Care,2,Category,makeup,makeup.webp,RENDERED
+ALY00110,ALY00109,Complexion & Base Makeup,Makeup,Beauty & Personal Care,3,Subcategory,complexion-base-makeup,complexion-base-makeup.webp,RENDERED
+ALY00111,ALY00109,Eye & Brow Makeup,Makeup,Beauty & Personal Care,3,Subcategory,eye-brow-makeup,eye-brow-makeup.webp,RENDERED
+ALY00112,ALY00109,Lip Colour & Lip Care,Makeup,Beauty & Personal Care,3,Subcategory,lip-colour-lip-care,lip-colour-lip-care.webp,RENDERED
+ALY00113,ALY00109,Nail Colour & Manicure,Makeup,Beauty & Personal Care,3,Subcategory,nail-colour-manicure,nail-colour-manicure.webp,RENDERED
+ALY00114,ALY00102,Haircare,Beauty & Personal Care,Beauty & Personal Care,2,Category,haircare,haircare.webp,RENDERED
+ALY00115,ALY00114,Shampoo & Conditioner,Haircare,Beauty & Personal Care,3,Subcategory,shampoo-conditioner,shampoo-conditioner.webp,RENDERED
+ALY00116,ALY00114,Scalp & Hair Treatments,Haircare,Beauty & Personal Care,3,Subcategory,scalp-hair-treatments,scalp-hair-treatments.webp,RENDERED
+ALY00117,ALY00114,Styling & Finishing,Haircare,Beauty & Personal Care,3,Subcategory,styling-finishing,styling-finishing.webp,RENDERED
+ALY00118,ALY00114,Hair Styling Tools,Haircare,Beauty & Personal Care,3,Subcategory,hair-styling-tools,hair-styling-tools.webp,RENDERED
+ALY00119,ALY00102,Body Care & Bath,Beauty & Personal Care,Beauty & Personal Care,2,Category,body-care-bath,body-care-bath.webp,RENDERED
+ALY00120,ALY00119,Body Wash & Cleansing,Body Care & Bath,Beauty & Personal Care,3,Subcategory,body-wash-cleansing,body-wash-cleansing.webp,RENDERED
+ALY00121,ALY00119,Body Moisturisers & Hand Care,Body Care & Bath,Beauty & Personal Care,3,Subcategory,body-moisturisers-hand-care,body-moisturisers-hand-care.webp,RENDERED
+ALY00122,ALY00119,Deodorant & Freshness,Body Care & Bath,Beauty & Personal Care,3,Subcategory,deodorant-freshness,deodorant-freshness.webp,RENDERED
+ALY00123,ALY00119,Bath Rituals & Home Spa,Body Care & Bath,Beauty & Personal Care,3,Subcategory,bath-rituals-home-spa,bath-rituals-home-spa.webp,RENDERED
+ALY00124,ALY00102,Fragrance,Beauty & Personal Care,Beauty & Personal Care,2,Category,fragrance,fragrance.webp,RENDERED
+ALY00125,ALY00124,Perfume & Eau de Parfum,Fragrance,Beauty & Personal Care,3,Subcategory,perfume-eau-de-parfum,perfume-eau-de-parfum.webp,RENDERED
+ALY00126,ALY00124,Cologne & Body Mist,Fragrance,Beauty & Personal Care,3,Subcategory,cologne-body-mist,cologne-body-mist.webp,RENDERED
+ALY00127,ALY00124,Discovery Sets & Travel Sizes,Fragrance,Beauty & Personal Care,3,Subcategory,discovery-sets-travel-sizes,discovery-sets-travel-sizes.webp,RENDERED
+ALY00128,ALY00102,Beauty Tools,Beauty & Personal Care,Beauty & Personal Care,2,Category,beauty-tools,beauty-tools.webp,RENDERED
+ALY00129,ALY00128,Makeup Brushes & Applicators,Beauty Tools,Beauty & Personal Care,3,Subcategory,makeup-brushes-applicators,makeup-brushes-applicators.webp,RENDERED
+ALY00130,ALY00128,Facial & Skincare Devices,Beauty Tools,Beauty & Personal Care,3,Subcategory,facial-skincare-devices,facial-skincare-devices.webp,RENDERED
+ALY00131,ALY00128,Hair Removal & Grooming Devices,Beauty Tools,Beauty & Personal Care,3,Subcategory,hair-removal-grooming-devices,hair-removal-grooming-devices.webp,RENDERED
+ALY00132,ALY00128,Manicure & Pedicure Tools,Beauty Tools,Beauty & Personal Care,3,Subcategory,manicure-pedicure-tools,manicure-pedicure-tools.webp,RENDERED
+ALY00133,ALY00102,Daily Grooming & Oral Care,Beauty & Personal Care,Beauty & Personal Care,2,Category,daily-grooming-oral-care,daily-grooming-oral-care.webp,RENDERED
+ALY00134,ALY00133,Shaving & Beard Care,Daily Grooming & Oral Care,Beauty & Personal Care,3,Subcategory,shaving-beard-care,shaving-beard-care.webp,RENDERED
+ALY00135,ALY00133,Toothbrushes & Oral Care,Daily Grooming & Oral Care,Beauty & Personal Care,3,Subcategory,toothbrushes-oral-care,toothbrushes-oral-care.webp,RENDERED
+ALY00136,ALY00133,Dental Essentials,Daily Grooming & Oral Care,Beauty & Personal Care,3,Subcategory,dental-essentials,dental-essentials.webp,RENDERED
+ALY00137,ROOT,Health & Wellness,No parent — top-level department,Health & Wellness,1,Department,health-wellness,health-wellness.webp,PENDING
+ALY00138,ALY00137,Supplements & Everyday Nutrition,Health & Wellness,Health & Wellness,2,Category,supplements-everyday-nutrition,supplements-everyday-nutrition.webp,PENDING
+ALY00139,ALY00138,Vitamins & Minerals,Supplements & Everyday Nutrition,Health & Wellness,3,Subcategory,vitamins-minerals,alaya-insider-category-health-vitamins-minerals.webp,RENDERED
+ALY00140,ALY00138,Herbal & Specialty Supplements,Supplements & Everyday Nutrition,Health & Wellness,3,Subcategory,herbal-specialty-supplements,alaya-insider-category-health-herbal-specialty-supplements.webp,RENDERED
+ALY00141,ALY00138,Protein & Active Nutrition,Supplements & Everyday Nutrition,Health & Wellness,3,Subcategory,protein-active-nutrition,alaya-insider-category-health-protein-active-nutrition.webp,RENDERED
+ALY00142,ALY00137,"Sleep, Calm & Rest",Health & Wellness,Health & Wellness,2,Category,sleep-calm-rest,sleep-calm-rest.webp,PENDING
+ALY00143,ALY00142,Sleep Masks & Earplugs,"Sleep, Calm & Rest",Health & Wellness,3,Subcategory,sleep-masks-earplugs,alaya-insider-category-health-sleep-masks-earplugs.webp,RENDERED
+ALY00144,ALY00142,Relaxation & Mindful Breathing,"Sleep, Calm & Rest",Health & Wellness,3,Subcategory,relaxation-mindful-breathing,alaya-insider-category-health-relaxation-mindful-breathing.webp,RENDERED
+ALY00145,ALY00142,White Noise & Bedside Comfort,"Sleep, Calm & Rest",Health & Wellness,3,Subcategory,white-noise-bedside-comfort,alaya-insider-category-health-white-noise-bedside-comfort.webp,RENDERED
+ALY00146,ALY00137,Movement Recovery & Support,Health & Wellness,Health & Wellness,2,Category,movement-recovery-support,movement-recovery-support.webp,PENDING
+ALY00147,ALY00146,Massage & Recovery Tools,Movement Recovery & Support,Health & Wellness,3,Subcategory,massage-recovery-tools,alaya-insider-category-health-massage-recovery-tools.webp,RENDERED
+ALY00148,ALY00146,Posture & Mobility Supports,Movement Recovery & Support,Health & Wellness,3,Subcategory,posture-mobility-supports,alaya-insider-category-health-posture-mobility-supports.webp,RENDERED
+ALY00149,ALY00146,Hot & Cold Comfort,Movement Recovery & Support,Health & Wellness,3,Subcategory,hot-cold-comfort,alaya-insider-category-health-hot-cold-comfort.webp,RENDERED
+ALY00150,ALY00137,Health Monitoring & Home Devices,Health & Wellness,Health & Wellness,2,Category,health-monitoring-home-devices,health-monitoring-home-devices.webp,PENDING
+ALY00151,ALY00150,Blood Pressure & Pulse Monitors,Health Monitoring & Home Devices,Health & Wellness,3,Subcategory,blood-pressure-pulse-monitors,alaya-insider-category-health-blood-pressure-pulse-monitors.webp,RENDERED
+ALY00152,ALY00150,Thermometers & Test Devices,Health Monitoring & Home Devices,Health & Wellness,3,Subcategory,thermometers-test-devices,alaya-insider-category-health-thermometers-test-devices.webp,RENDERED
+ALY00153,ALY00150,Glucose & Daily Monitoring,Health Monitoring & Home Devices,Health & Wellness,3,Subcategory,glucose-daily-monitoring,alaya-insider-category-health-glucose-daily-monitoring.webp,RENDERED
+ALY00154,ALY00137,First Aid & Home Care,Health & Wellness,Health & Wellness,2,Category,first-aid-home-care,first-aid-home-care.webp,PENDING
+ALY00155,ALY00154,First Aid Kits & Wound Care,First Aid & Home Care,Health & Wellness,3,Subcategory,first-aid-kits-wound-care,alaya-insider-category-health-first-aid-kits-wound-care.webp,RENDERED
+ALY00156,ALY00154,Braces & Everyday Supports,First Aid & Home Care,Health & Wellness,3,Subcategory,braces-everyday-supports,alaya-insider-category-health-braces-everyday-supports.webp,RENDERED
+ALY00157,ALY00154,Caregiving & Daily Living Aids,First Aid & Home Care,Health & Wellness,3,Subcategory,caregiving-daily-living-aids,alaya-insider-category-health-caregiving-daily-living-aids.webp,RENDERED
+ALY00158,ALY00137,Personal & Family Wellness,Health & Wellness,Health & Wellness,2,Category,personal-family-wellness,personal-family-wellness.webp,PENDING
+ALY00159,ALY00158,Feminine & Menstrual Care,Personal & Family Wellness,Health & Wellness,3,Subcategory,feminine-menstrual-care,alaya-insider-category-health-feminine-menstrual-care.webp,RENDERED
+ALY00160,ALY00158,Sexual Wellness & Family Planning,Personal & Family Wellness,Health & Wellness,3,Subcategory,sexual-wellness-family-planning,alaya-insider-category-health-sexual-wellness-family-planning.webp,RENDERED
+ALY00161,ALY00158,Hydration & Everyday Care,Personal & Family Wellness,Health & Wellness,3,Subcategory,hydration-everyday-care,alaya-insider-category-health-hydration-everyday-care.webp,RENDERED
+ALY00162,ALY00137,Vision & Hearing Comfort,Health & Wellness,Health & Wellness,2,Category,vision-hearing-comfort,vision-hearing-comfort.webp,PENDING
+ALY00163,ALY00162,Eye Comfort & Reading Aids,Vision & Hearing Comfort,Health & Wellness,3,Subcategory,eye-comfort-reading-aids,alaya-insider-category-health-eye-comfort-reading-aids.webp,RENDERED
+ALY00164,ALY00162,Hearing Protection & Accessories,Vision & Hearing Comfort,Health & Wellness,3,Subcategory,hearing-protection-accessories,alaya-insider-category-health-hearing-protection-accessories.webp,RENDERED
+ALY00165,ROOT,"Home, Furniture & Kitchen",No parent — top-level department,"Home, Furniture & Kitchen",1,Department,home-kitchen,home-kitchen.webp,PENDING
+ALY00166,ALY00165,Home & Décor,"Home, Furniture & Kitchen","Home, Furniture & Kitchen",2,Category,home-decor,home-decor.webp,RENDERED
+ALY00167,ALY00166,Décor & Styling,Home & Décor,"Home, Furniture & Kitchen",3,Subcategory,decor-styling,alaya-insider-category-home-decor-styling.webp,RENDERED
+ALY00168,ALY00166,Wall Art & Mirrors,Home & Décor,"Home, Furniture & Kitchen",3,Subcategory,wall-art-mirrors,alaya-insider-category-home-wall-art-mirrors.webp,RENDERED
+ALY00169,ALY00166,Home Fragrance & Atmosphere,Home & Décor,"Home, Furniture & Kitchen",3,Subcategory,home-fragrance-atmosphere,alaya-insider-category-home-home-fragrance-atmosphere.webp,RENDERED
+ALY00170,ALY00166,Rugs & Soft Flooring,Home & Décor,"Home, Furniture & Kitchen",3,Subcategory,rugs-soft-flooring,alaya-insider-category-home-rugs-soft-flooring.webp,RENDERED
+ALY00171,ALY00165,Furniture by Room,"Home, Furniture & Kitchen","Home, Furniture & Kitchen",2,Category,furniture-by-room,furniture-by-room.webp,RENDERED
+ALY00172,ALY00171,Living Room Furniture,Furniture by Room,"Home, Furniture & Kitchen",3,Subcategory,living-room-furniture,alaya-insider-category-home-living-room-furniture.webp,RENDERED
+ALY00173,ALY00171,Bedroom Furniture,Furniture by Room,"Home, Furniture & Kitchen",3,Subcategory,bedroom-furniture,alaya-insider-category-home-bedroom-furniture.webp,RENDERED
+ALY00174,ALY00171,Dining & Kitchen Furniture,Furniture by Room,"Home, Furniture & Kitchen",3,Subcategory,dining-kitchen-furniture,alaya-insider-category-home-dining-kitchen-furniture.webp,RENDERED
+ALY00175,ALY00171,Home Office Furniture,Furniture by Room,"Home, Furniture & Kitchen",3,Subcategory,home-office-furniture,alaya-insider-category-home-home-office-furniture.webp,RENDERED
+ALY00176,ALY00171,Little Rooms,Furniture by Room,"Home, Furniture & Kitchen",3,Subcategory,little-rooms,alaya-insider-category-home-little-rooms.webp,RENDERED
+ALY00177,ALY00165,Dreamland Essentials,"Home, Furniture & Kitchen","Home, Furniture & Kitchen",2,Category,dreamland-essentials,dreamland-essentials.webp,RENDERED
+ALY00178,ALY00177,Bed Linen & Sheet Sets,Dreamland Essentials,"Home, Furniture & Kitchen",3,Subcategory,bed-linen-sheet-sets,alaya-insider-category-home-bed-linen-sheet-sets.webp,RENDERED
+ALY00179,ALY00177,"Pillows, Duvets & Blankets",Dreamland Essentials,"Home, Furniture & Kitchen",3,Subcategory,pillows-duvets-blankets,alaya-insider-category-home-pillows-duvets-blankets.webp,RENDERED
+ALY00180,ALY00177,Mattress Comfort & Protection,Dreamland Essentials,"Home, Furniture & Kitchen",3,Subcategory,mattress-comfort-protection,alaya-insider-category-home-mattress-comfort-protection.webp,RENDERED
+ALY00181,ALY00165,The Kitchen Table,"Home, Furniture & Kitchen","Home, Furniture & Kitchen",2,Category,the-kitchen-table,the-kitchen-table.webp,RENDERED
+ALY00182,ALY00181,Cookware & Bakeware,The Kitchen Table,"Home, Furniture & Kitchen",3,Subcategory,cookware-bakeware,alaya-insider-category-home-cookware-bakeware.webp,RENDERED
+ALY00183,ALY00181,Dinnerware & Drinkware,The Kitchen Table,"Home, Furniture & Kitchen",3,Subcategory,dinnerware-drinkware,alaya-insider-category-home-dinnerware-drinkware.webp,RENDERED
+ALY00184,ALY00181,Kitchen Tools & Utensils,The Kitchen Table,"Home, Furniture & Kitchen",3,Subcategory,kitchen-tools-utensils,alaya-insider-category-home-kitchen-tools-utensils.webp,RENDERED
+ALY00185,ALY00181,Food Storage & Kitchen Organisation,The Kitchen Table,"Home, Furniture & Kitchen",3,Subcategory,food-storage-kitchen-organisation,alaya-insider-category-home-food-storage-kitchen-organisation.webp,RENDERED
+ALY00186,ALY00181,Coffee & Tea Rituals,The Kitchen Table,"Home, Furniture & Kitchen",3,Subcategory,coffee-tea-rituals,alaya-insider-category-home-coffee-tea-rituals.webp,RENDERED
+ALY00187,ALY00165,Bath Rituals,"Home, Furniture & Kitchen","Home, Furniture & Kitchen",2,Category,bath-rituals,bath-rituals.webp,RENDERED
+ALY00188,ALY00187,Towels & Bath Linen,Bath Rituals,"Home, Furniture & Kitchen",3,Subcategory,towels-bath-linen,alaya-insider-category-home-towels-bath-linen.webp,RENDERED
+ALY00189,ALY00187,Shower & Bath Accessories,Bath Rituals,"Home, Furniture & Kitchen",3,Subcategory,shower-bath-accessories,alaya-insider-category-home-shower-bath-accessories.webp,RENDERED
+ALY00190,ALY00187,Bathroom Storage & Mirrors,Bath Rituals,"Home, Furniture & Kitchen",3,Subcategory,bathroom-storage-mirrors,alaya-insider-category-home-bathroom-storage-mirrors.webp,RENDERED
+ALY00191,ALY00165,Organised Living,"Home, Furniture & Kitchen","Home, Furniture & Kitchen",2,Category,organised-living,organised-living.webp,RENDERED
+ALY00192,ALY00191,"Baskets, Bins & Containers",Organised Living,"Home, Furniture & Kitchen",3,Subcategory,baskets-bins-containers,alaya-insider-category-home-baskets-bins-containers.webp,RENDERED
+ALY00193,ALY00191,Closet & Wardrobe Organisation,Organised Living,"Home, Furniture & Kitchen",3,Subcategory,closet-wardrobe-organisation,alaya-insider-category-home-closet-wardrobe-organisation.webp,RENDERED
+ALY00194,ALY00191,Entryway & Everyday Drop Zones,Organised Living,"Home, Furniture & Kitchen",3,Subcategory,entryway-everyday-drop-zones,alaya-insider-category-home-entryway-everyday-drop-zones.webp,RENDERED
+ALY00195,ALY00165,Home Care & Cleaning,"Home, Furniture & Kitchen","Home, Furniture & Kitchen",2,Category,home-care-cleaning,home-care-cleaning.webp,RENDERED
+ALY00196,ALY00195,The Cleaning Cupboard,Home Care & Cleaning,"Home, Furniture & Kitchen",3,Subcategory,the-cleaning-cupboard,alaya-insider-category-home-the-cleaning-cupboard.webp,RENDERED
+ALY00197,ALY00195,Fabric Care,Home Care & Cleaning,"Home, Furniture & Kitchen",3,Subcategory,fabric-care,alaya-insider-category-home-fabric-care.webp,RENDERED
+ALY00198,ALY00195,Floor Care,Home Care & Cleaning,"Home, Furniture & Kitchen",3,Subcategory,floor-care,alaya-insider-category-home-floor-care.webp,RENDERED
+ALY00199,ALY00165,Light & Ventilation,"Home, Furniture & Kitchen","Home, Furniture & Kitchen",2,Category,light-ventilation,light-ventilation.webp,RENDERED
+ALY00200,ALY00199,Indoor Lighting,Light & Ventilation,"Home, Furniture & Kitchen",3,Subcategory,indoor-lighting,alaya-insider-category-home-indoor-lighting.webp,RENDERED
+ALY00201,ALY00199,Task & Desk Lighting,Light & Ventilation,"Home, Furniture & Kitchen",3,Subcategory,task-desk-lighting,alaya-insider-category-home-task-desk-lighting.webp,RENDERED
+ALY00202,ALY00199,Fans & Ventilation Accessories,Light & Ventilation,"Home, Furniture & Kitchen",3,Subcategory,fans-ventilation-accessories,alaya-insider-category-home-fans-ventilation-accessories.webp,RENDERED
+ALY00203,ROOT,Toys & Games,No parent — top-level department,Toys & Games,1,Department,toys-games,toys-games.webp,PENDING
+ALY00204,ALY00203,Building & Making Play,Toys & Games,Toys & Games,2,Category,building-making-play,building-making-play.webp,PENDING
+ALY00205,ALY00204,Blocks & Construction Sets,Building & Making Play,Toys & Games,3,Subcategory,blocks-construction-sets,blocks-construction-sets.webp,RENDERED
+ALY00206,ALY00204,Model Kits & Mini Builds,Building & Making Play,Toys & Games,3,Subcategory,model-kits-mini-builds,model-kits-mini-builds.webp,RENDERED
+ALY00207,ALY00204,Creative Craft Kits,Building & Making Play,Toys & Games,3,Subcategory,creative-craft-kits,creative-craft-kits.webp,RENDERED
+ALY00208,ALY00203,Games & Puzzles,Toys & Games,Toys & Games,2,Category,games-puzzles,games-puzzles.webp,PENDING
+ALY00209,ALY00208,Board & Family Games,Games & Puzzles,Toys & Games,3,Subcategory,board-family-games,board-family-games.webp,RENDERED
+ALY00210,ALY00208,Card & Travel Games,Games & Puzzles,Toys & Games,3,Subcategory,card-travel-games,card-travel-games.webp,RENDERED
+ALY00211,ALY00208,Jigsaw & Brain Puzzles,Games & Puzzles,Toys & Games,3,Subcategory,jigsaw-brain-puzzles,jigsaw-brain-puzzles.webp,RENDERED
+ALY00212,ALY00203,Imaginative & Role Play,Toys & Games,Toys & Games,2,Category,imaginative-role-play,imaginative-role-play.webp,PENDING
+ALY00213,ALY00212,Dolls & Dollhouses,Imaginative & Role Play,Toys & Games,3,Subcategory,dolls-dollhouses,dolls-dollhouses.webp,RENDERED
+ALY00214,ALY00212,Action Figures & Character Sets,Imaginative & Role Play,Toys & Games,3,Subcategory,action-figures-character-sets,action-figures-character-sets.webp,RENDERED
+ALY00215,ALY00212,Pretend Play & Dress-Up,Imaginative & Role Play,Toys & Games,3,Subcategory,pretend-play-dress-up,pretend-play-dress-up.webp,RENDERED
+ALY00216,ALY00203,Early Learning & STEM,Toys & Games,Toys & Games,2,Category,early-learning-stem,early-learning-stem.webp,PENDING
+ALY00217,ALY00216,Early Learning Toys,Early Learning & STEM,Toys & Games,3,Subcategory,early-learning-toys,early-learning-toys.webp,RENDERED
+ALY00218,ALY00216,"Science, Coding & Robotics",Early Learning & STEM,Toys & Games,3,Subcategory,science-coding-robotics,science-coding-robotics.webp,RENDERED
+ALY00219,ALY00216,Music & Sound Play,Early Learning & STEM,Toys & Games,3,Subcategory,music-sound-play,music-sound-play.webp,RENDERED
+ALY00220,ALY00203,Soft Toys & Collectible Play,Toys & Games,Toys & Games,2,Category,soft-toys-collectible-play,soft-toys-collectible-play.webp,PENDING
+ALY00221,ALY00220,Plush & Soft Toys,Soft Toys & Collectible Play,Toys & Games,3,Subcategory,plush-soft-toys,plush-soft-toys.webp,RENDERED
+ALY00222,ALY00220,Collectible Figures & Miniatures,Soft Toys & Collectible Play,Toys & Games,3,Subcategory,collectible-figures-miniatures-play,alaya-insider-category-toys-collectible-figures-miniatures-play.webp,RENDERED
+ALY00223,ALY00220,Toy Vehicles & Model Trains,Soft Toys & Collectible Play,Toys & Games,3,Subcategory,toy-vehicles-model-trains,toy-vehicles-model-trains.webp,RENDERED
+ALY00224,ALY00203,Outdoor Play & Ride-Ons,Toys & Games,Toys & Games,2,Category,outdoor-play-ride-ons,outdoor-play-ride-ons.webp,PENDING
+ALY00225,ALY00224,Ride-Ons & Kids’ Scooters,Outdoor Play & Ride-Ons,Toys & Games,3,Subcategory,ride-ons-kids-scooters,ride-ons-kids-scooters.webp,RENDERED
+ALY00226,ALY00224,Backyard Play & Climbing,Outdoor Play & Ride-Ons,Toys & Games,3,Subcategory,backyard-play-climbing,backyard-play-climbing.webp,RENDERED
+ALY00227,ALY00224,"Water, Sand & Garden Play",Outdoor Play & Ride-Ons,Toys & Games,3,Subcategory,water-sand-garden-play,water-sand-garden-play.webp,RENDERED
+ALY00228,ROOT,Sports & Outdoors,No parent — top-level department,Sports & Outdoors,1,Department,sports-fitness-outdoors,sports-fitness-outdoors.webp,PENDING
+ALY00229,ALY00228,Fitness & Training,Sports & Outdoors,Sports & Outdoors,2,Category,fitness-training,fitness-training.webp,PENDING
+ALY00230,ALY00229,Cardio & Home Training,Fitness & Training,Sports & Outdoors,3,Subcategory,cardio-home-training,cardio-home-training.webp,RENDERED
+ALY00231,ALY00229,Strength & Resistance Training,Fitness & Training,Sports & Outdoors,3,Subcategory,strength-resistance-training,strength-resistance-training.webp,RENDERED
+ALY00232,ALY00229,Fitness Accessories & Tracking,Fitness & Training,Sports & Outdoors,3,Subcategory,fitness-accessories-tracking,fitness-accessories-tracking.webp,RENDERED
+ALY00233,ALY00228,Yoga & Mindful Movement,Sports & Outdoors,Sports & Outdoors,2,Category,yoga-mindful-movement,yoga-mindful-movement.webp,PENDING
+ALY00234,ALY00233,Yoga & Pilates Equipment,Yoga & Mindful Movement,Sports & Outdoors,3,Subcategory,yoga-pilates-equipment,yoga-pilates-equipment.webp,RENDERED
+ALY00235,ALY00233,Stretching & Mobility Tools,Yoga & Mindful Movement,Sports & Outdoors,3,Subcategory,stretching-mobility-tools,stretching-mobility-tools.webp,RENDERED
+ALY00236,ALY00233,Meditation & Movement Comfort,Yoga & Mindful Movement,Sports & Outdoors,3,Subcategory,meditation-movement-comfort,meditation-movement-comfort.webp,RENDERED
+ALY00237,ALY00228,Team & Racket Sports,Sports & Outdoors,Sports & Outdoors,2,Category,team-racket-sports,team-racket-sports.webp,PENDING
+ALY00238,ALY00237,"Football, Soccer & Basketball",Team & Racket Sports,Sports & Outdoors,3,Subcategory,football-soccer-basketball,football-soccer-basketball.webp,RENDERED
+ALY00239,ALY00237,Cricket & Badminton,Team & Racket Sports,Sports & Outdoors,3,Subcategory,cricket-badminton,cricket-badminton.webp,RENDERED
+ALY00240,ALY00237,"Tennis, Pickleball & Court Games",Team & Racket Sports,Sports & Outdoors,3,Subcategory,tennis-pickleball-court-games,tennis-pickleball-court-games.webp,RENDERED
+ALY00241,ALY00228,Cycling & Wheeled Recreation,Sports & Outdoors,Sports & Outdoors,2,Category,cycling-wheeled-recreation,cycling-wheeled-recreation.webp,PENDING
+ALY00242,ALY00241,Bicycles & Cycles,Cycling & Wheeled Recreation,Sports & Outdoors,3,Subcategory,bicycles-cycles,bicycles-cycles.webp,RENDERED
+ALY00243,ALY00241,Helmets & Protective Gear,Cycling & Wheeled Recreation,Sports & Outdoors,3,Subcategory,helmets-protective-gear,helmets-protective-gear.webp,RENDERED
+ALY00244,ALY00241,Bike Parts & Ride Accessories,Cycling & Wheeled Recreation,Sports & Outdoors,3,Subcategory,bike-parts-ride-accessories,bike-parts-ride-accessories.webp,RENDERED
+ALY00245,ALY00228,Camping & Trail,Sports & Outdoors,Sports & Outdoors,2,Category,camping-trail,camping-trail.webp,PENDING
+ALY00246,ALY00245,Tents & Campsite Shelter,Camping & Trail,Sports & Outdoors,3,Subcategory,tents-campsite-shelter,tents-campsite-shelter.webp,RENDERED
+ALY00247,ALY00245,Sleep Systems & Camp Furniture,Camping & Trail,Sports & Outdoors,3,Subcategory,sleep-systems-camp-furniture,sleep-systems-camp-furniture.webp,RENDERED
+ALY00248,ALY00245,Hiking Packs & Trail Gear,Camping & Trail,Sports & Outdoors,3,Subcategory,hiking-packs-trail-gear,hiking-packs-trail-gear.webp,RENDERED
+ALY00249,ALY00228,Water & Outdoor Recreation,Sports & Outdoors,Sports & Outdoors,2,Category,water-outdoor-recreation,water-outdoor-recreation.webp,PENDING
+ALY00250,ALY00249,Swimming & Pool Essentials,Water & Outdoor Recreation,Sports & Outdoors,3,Subcategory,swimming-pool-essentials,swimming-pool-essentials.webp,RENDERED
+ALY00251,ALY00249,Fishing & Boating Accessories,Water & Outdoor Recreation,Sports & Outdoors,3,Subcategory,fishing-boating-accessories,fishing-boating-accessories.webp,RENDERED
+ALY00252,ALY00249,Lawn Games & Outdoor Leisure,Water & Outdoor Recreation,Sports & Outdoors,3,Subcategory,lawn-games-outdoor-leisure,lawn-games-outdoor-leisure.webp,RENDERED
+ALY00253,ALY00228,Sports Lifestyle & Fan Gear,Sports & Outdoors,Sports & Outdoors,2,Category,sports-lifestyle-fan-gear,sports-lifestyle-fan-gear.webp,PENDING
+ALY00254,ALY00253,Sports Bags & Equipment Storage,Sports Lifestyle & Fan Gear,Sports & Outdoors,3,Subcategory,sports-bags-equipment-storage,sports-bags-equipment-storage.webp,RENDERED
+ALY00255,ALY00253,Team Fan Apparel & Accessories,Sports Lifestyle & Fan Gear,Sports & Outdoors,3,Subcategory,team-fan-apparel-accessories,team-fan-apparel-accessories.webp,RENDERED
+ALY00256,ROOT,Automotive & Mobility,No parent — top-level department,Automotive & Mobility,1,Department,automotive-mobility,automotive-mobility.webp,PENDING
+ALY00257,ALY00256,Car Accessories & Comfort,Automotive & Mobility,Automotive & Mobility,2,Category,car-accessories-comfort,car-accessories-comfort.webp,PENDING
+ALY00258,ALY00257,Interior Storage & Seat Comfort,Car Accessories & Comfort,Automotive & Mobility,3,Subcategory,interior-storage-seat-comfort,interior-storage-seat-comfort.webp,RENDERED
+ALY00259,ALY00257,Exterior Accessories & Covers,Car Accessories & Comfort,Automotive & Mobility,3,Subcategory,exterior-accessories-covers,exterior-accessories-covers.webp,RENDERED
+ALY00260,ALY00257,Floor Mats & Cargo Protection,Car Accessories & Comfort,Automotive & Mobility,3,Subcategory,floor-mats-cargo-protection,floor-mats-cargo-protection.webp,RENDERED
+ALY00261,ALY00256,Parts & Vehicle Upkeep,Automotive & Mobility,Automotive & Mobility,2,Category,parts-vehicle-upkeep,parts-vehicle-upkeep.webp,PENDING
+ALY00262,ALY00261,"Filters, Wipers & Lighting Parts",Parts & Vehicle Upkeep,Automotive & Mobility,3,Subcategory,filters-wipers-lighting-parts,filters-wipers-lighting-parts.webp,RENDERED
+ALY00263,ALY00261,"Tires, Tyre Care & Wheel Accessories",Parts & Vehicle Upkeep,Automotive & Mobility,3,Subcategory,tires-tyre-care-wheel-accessories,tires-tyre-care-wheel-accessories.webp,RENDERED
+ALY00264,ALY00261,Batteries & Emergency Power,Parts & Vehicle Upkeep,Automotive & Mobility,3,Subcategory,batteries-emergency-power,batteries-emergency-power.webp,RENDERED
+ALY00265,ALY00256,Car Care & Detailing,Automotive & Mobility,Automotive & Mobility,2,Category,car-care-detailing,car-care-detailing.webp,PENDING
+ALY00266,ALY00265,Wash & Surface Care,Car Care & Detailing,Automotive & Mobility,3,Subcategory,wash-surface-care,wash-surface-care.webp,RENDERED
+ALY00267,ALY00265,"Polish, Wax & Interior Care",Car Care & Detailing,Automotive & Mobility,3,Subcategory,polish-wax-interior-care,polish-wax-interior-care.webp,RENDERED
+ALY00268,ALY00265,Fluids & Maintenance Supplies,Car Care & Detailing,Automotive & Mobility,3,Subcategory,fluids-maintenance-supplies,fluids-maintenance-supplies.webp,RENDERED
+ALY00269,ALY00256,In-Car Tech & Navigation,Automotive & Mobility,Automotive & Mobility,2,Category,in-car-tech-navigation,in-car-tech-navigation.webp,PENDING
+ALY00270,ALY00269,Car Audio & Connectivity,In-Car Tech & Navigation,Automotive & Mobility,3,Subcategory,car-audio-connectivity,car-audio-connectivity.webp,RENDERED
+ALY00271,ALY00269,Dash Cameras & Parking Aids,In-Car Tech & Navigation,Automotive & Mobility,3,Subcategory,dash-cameras-parking-aids,dash-cameras-parking-aids.webp,RENDERED
+ALY00272,ALY00269,GPS & Roadside Electronics,In-Car Tech & Navigation,Automotive & Mobility,3,Subcategory,gps-roadside-electronics,gps-roadside-electronics.webp,RENDERED
+ALY00273,ALY00256,Two-Wheeler & Rider Essentials,Automotive & Mobility,Automotive & Mobility,2,Category,two-wheeler-rider-essentials,two-wheeler-rider-essentials.webp,PENDING
+ALY00274,ALY00273,Motorcycle & Scooter Accessories,Two-Wheeler & Rider Essentials,Automotive & Mobility,3,Subcategory,motorcycle-scooter-accessories,motorcycle-scooter-accessories.webp,RENDERED
+ALY00275,ALY00273,Helmets & Protective Clothing,Two-Wheeler & Rider Essentials,Automotive & Mobility,3,Subcategory,helmets-protective-clothing,helmets-protective-clothing.webp,RENDERED
+ALY00276,ALY00273,Two-Wheeler Care & Parts,Two-Wheeler & Rider Essentials,Automotive & Mobility,3,Subcategory,two-wheeler-care-parts,two-wheeler-care-parts.webp,RENDERED
+ALY00277,ALY00256,EV & Personal Mobility,Automotive & Mobility,Automotive & Mobility,2,Category,ev-personal-mobility,ev-personal-mobility.webp,PENDING
+ALY00278,ALY00277,EV Charging Cables & Adapters,EV & Personal Mobility,Automotive & Mobility,3,Subcategory,ev-charging-cables-adapters,ev-charging-cables-adapters.webp,RENDERED
+ALY00279,ALY00277,E-Bike & Scooter Accessories,EV & Personal Mobility,Automotive & Mobility,3,Subcategory,e-bike-scooter-accessories,e-bike-scooter-accessories.webp,RENDERED
+ALY00280,ALY00277,Mobility Safety & Visibility,EV & Personal Mobility,Automotive & Mobility,3,Subcategory,mobility-safety-visibility,mobility-safety-visibility.webp,RENDERED
+ALY00281,ALY00256,Road Trips & Garage Basics,Automotive & Mobility,Automotive & Mobility,2,Category,road-trips-garage-basics,road-trips-garage-basics.webp,PENDING
+ALY00282,ALY00281,"Travel, Towing & Cargo Gear",Road Trips & Garage Basics,Automotive & Mobility,3,Subcategory,travel-towing-cargo-gear,travel-towing-cargo-gear.webp,RENDERED
+ALY00283,ALY00281,Garage Tools & Vehicle Storage,Road Trips & Garage Basics,Automotive & Mobility,3,Subcategory,garage-tools-vehicle-storage,garage-tools-vehicle-storage.webp,RENDERED
+ALY00284,ALY00281,Roadside Emergency Kits,Road Trips & Garage Basics,Automotive & Mobility,3,Subcategory,roadside-emergency-kits,roadside-emergency-kits.webp,RENDERED
+ALY00285,ROOT,"Arts, Crafts & Sewing",No parent — top-level department,"Arts, Crafts & Sewing",1,Department,arts-crafts-sewing,arts-crafts-sewing.webp,PENDING
+ALY00286,ALY00285,Drawing & Painting,"Arts, Crafts & Sewing","Arts, Crafts & Sewing",2,Category,drawing-painting,drawing-painting.webp,PENDING
+ALY00287,ALY00286,Drawing & Illustration,Drawing & Painting,"Arts, Crafts & Sewing",3,Subcategory,drawing-illustration,drawing-illustration.webp,RENDERED
+ALY00288,ALY00286,"Paints, Brushes & Canvases",Drawing & Painting,"Arts, Crafts & Sewing",3,Subcategory,paints-brushes-canvases,paints-brushes-canvases.webp,RENDERED
+ALY00289,ALY00286,Printmaking & Mixed Media,Drawing & Painting,"Arts, Crafts & Sewing",3,Subcategory,printmaking-mixed-media,printmaking-mixed-media.webp,RENDERED
+ALY00290,ALY00285,"Paper, Journaling & Creative Work","Arts, Crafts & Sewing","Arts, Crafts & Sewing",2,Category,paper-journaling-creative-work,paper-journaling-creative-work.webp,PENDING
+ALY00291,ALY00290,Journals & Creative Planning,"Paper, Journaling & Creative Work","Arts, Crafts & Sewing",3,Subcategory,journals-creative-planning,journals-creative-planning.webp,RENDERED
+ALY00292,ALY00290,Scrapbooking & Memory Keeping,"Paper, Journaling & Creative Work","Arts, Crafts & Sewing",3,Subcategory,scrapbooking-memory-keeping,scrapbooking-memory-keeping.webp,RENDERED
+ALY00293,ALY00290,Paper Craft & Card Making,"Paper, Journaling & Creative Work","Arts, Crafts & Sewing",3,Subcategory,paper-craft-card-making,paper-craft-card-making.webp,RENDERED
+ALY00294,ALY00285,Sewing & Fabric,"Arts, Crafts & Sewing","Arts, Crafts & Sewing",2,Category,sewing-fabric,sewing-fabric.webp,PENDING
+ALY00295,ALY00294,Fabric & Sewing Patterns,Sewing & Fabric,"Arts, Crafts & Sewing",3,Subcategory,fabric-sewing-patterns,fabric-sewing-patterns.webp,RENDERED
+ALY00296,ALY00294,"Thread, Needles & Notions",Sewing & Fabric,"Arts, Crafts & Sewing",3,Subcategory,thread-needles-notions,thread-needles-notions.webp,RENDERED
+ALY00297,ALY00294,Sewing Machines & Accessories,Sewing & Fabric,"Arts, Crafts & Sewing",3,Subcategory,sewing-machines-accessories,sewing-machines-accessories.webp,RENDERED
+ALY00298,ALY00285,Yarn & Fibre Arts,"Arts, Crafts & Sewing","Arts, Crafts & Sewing",2,Category,yarn-fibre-arts,yarn-fibre-arts.webp,PENDING
+ALY00299,ALY00298,Yarn & Knitting,Yarn & Fibre Arts,"Arts, Crafts & Sewing",3,Subcategory,yarn-knitting,yarn-knitting.webp,RENDERED
+ALY00300,ALY00298,Crochet & Fibre Craft,Yarn & Fibre Arts,"Arts, Crafts & Sewing",3,Subcategory,crochet-fibre-craft,crochet-fibre-craft.webp,RENDERED
+ALY00301,ALY00298,Embroidery & Needlecraft,Yarn & Fibre Arts,"Arts, Crafts & Sewing",3,Subcategory,embroidery-needlecraft,embroidery-needlecraft.webp,RENDERED
+ALY00302,ALY00285,Jewellery Making & Beading,"Arts, Crafts & Sewing","Arts, Crafts & Sewing",2,Category,jewellery-making-beading,jewellery-making-beading.webp,PENDING
+ALY00303,ALY00302,"Beads, Charms & Gemstones",Jewellery Making & Beading,"Arts, Crafts & Sewing",3,Subcategory,beads-charms-gemstones,beads-charms-gemstones.webp,RENDERED
+ALY00304,ALY00302,"Findings, Wire & Jewellery Tools",Jewellery Making & Beading,"Arts, Crafts & Sewing",3,Subcategory,findings-wire-jewellery-tools,findings-wire-jewellery-tools.webp,RENDERED
+ALY00305,ALY00302,Jewellery Display & Packaging,Jewellery Making & Beading,"Arts, Crafts & Sewing",3,Subcategory,jewellery-display-packaging,jewellery-display-packaging.webp,RENDERED
+ALY00306,ALY00285,Models & Maker Kits,"Arts, Crafts & Sewing","Arts, Crafts & Sewing",2,Category,models-maker-kits,models-maker-kits.webp,PENDING
+ALY00307,ALY00306,Model Kits & Miniatures,Models & Maker Kits,"Arts, Crafts & Sewing",3,Subcategory,model-kits-miniatures,model-kits-miniatures.webp,RENDERED
+ALY00308,ALY00306,3D Printing & Maker Supplies,Models & Maker Kits,"Arts, Crafts & Sewing",3,Subcategory,3d-printing-maker-supplies,3d-printing-maker-supplies.webp,RENDERED
+ALY00309,ALY00306,Sculpting & Forming Materials,Models & Maker Kits,"Arts, Crafts & Sewing",3,Subcategory,sculpting-forming-materials,sculpting-forming-materials.webp,RENDERED
+ALY00310,ALY00285,Studio Tools & Storage,"Arts, Crafts & Sewing","Arts, Crafts & Sewing",2,Category,studio-tools-storage,studio-tools-storage.webp,PENDING
+ALY00311,ALY00310,"Cutting, Measuring & Adhesives",Studio Tools & Storage,"Arts, Crafts & Sewing",3,Subcategory,cutting-measuring-adhesives,cutting-measuring-adhesives.webp,RENDERED
+ALY00312,ALY00310,Art & Craft Storage,Studio Tools & Storage,"Arts, Crafts & Sewing",3,Subcategory,art-craft-storage,art-craft-storage.webp,RENDERED
+ALY00313,ROOT,"Tools, Home Improvement & Industrial",No parent — top-level department,"Tools, Home Improvement & Industrial",1,Department,tools-home-improvement-industrial,tools-home-improvement-industrial.webp,PENDING
+ALY00314,ALY00313,Hand Tools & Measuring,"Tools, Home Improvement & Industrial","Tools, Home Improvement & Industrial",2,Category,hand-tools-measuring,hand-tools-measuring.webp,PENDING
+ALY00315,ALY00314,"Screwdrivers, Pliers & Wrenches",Hand Tools & Measuring,"Tools, Home Improvement & Industrial",3,Subcategory,screwdrivers-pliers-wrenches,screwdrivers-pliers-wrenches.webp,RENDERED
+ALY00316,ALY00314,Measuring & Layout Tools,Hand Tools & Measuring,"Tools, Home Improvement & Industrial",3,Subcategory,measuring-layout-tools,measuring-layout-tools.webp,RENDERED
+ALY00317,ALY00314,Cutting & Finishing Hand Tools,Hand Tools & Measuring,"Tools, Home Improvement & Industrial",3,Subcategory,cutting-finishing-hand-tools,cutting-finishing-hand-tools.webp,RENDERED
+ALY00318,ALY00313,Power Tools & Tool Sets,"Tools, Home Improvement & Industrial","Tools, Home Improvement & Industrial",2,Category,power-tools-tool-sets,power-tools-tool-sets.webp,PENDING
+ALY00319,ALY00318,"Drills, Drivers & Fastening",Power Tools & Tool Sets,"Tools, Home Improvement & Industrial",3,Subcategory,drills-drivers-fastening,drills-drivers-fastening.webp,RENDERED
+ALY00320,ALY00318,"Saws, Sanders & Grinders",Power Tools & Tool Sets,"Tools, Home Improvement & Industrial",3,Subcategory,saws-sanders-grinders,saws-sanders-grinders.webp,RENDERED
+ALY00321,ALY00318,Tool Batteries & Attachments,Power Tools & Tool Sets,"Tools, Home Improvement & Industrial",3,Subcategory,tool-batteries-attachments,tool-batteries-attachments.webp,RENDERED
+ALY00322,ALY00313,"Workshop, Storage & Access","Tools, Home Improvement & Industrial","Tools, Home Improvement & Industrial",2,Category,workshop-storage-access,workshop-storage-access.webp,PENDING
+ALY00323,ALY00322,Toolboxes & Workshop Storage,"Workshop, Storage & Access","Tools, Home Improvement & Industrial",3,Subcategory,toolboxes-workshop-storage,toolboxes-workshop-storage.webp,RENDERED
+ALY00324,ALY00322,Workbenches & Clamps,"Workshop, Storage & Access","Tools, Home Improvement & Industrial",3,Subcategory,workbenches-clamps,workbenches-clamps.webp,RENDERED
+ALY00325,ALY00322,Ladders & Access Equipment,"Workshop, Storage & Access","Tools, Home Improvement & Industrial",3,Subcategory,ladders-access-equipment,ladders-access-equipment.webp,RENDERED
+ALY00326,ALY00313,Hardware & Building Materials,"Tools, Home Improvement & Industrial","Tools, Home Improvement & Industrial",2,Category,hardware-building-materials,hardware-building-materials.webp,PENDING
+ALY00327,ALY00326,"Fasteners, Hinges & Fixings",Hardware & Building Materials,"Tools, Home Improvement & Industrial",3,Subcategory,fasteners-hinges-fixings,fasteners-hinges-fixings.webp,RENDERED
+ALY00328,ALY00326,"Lumber, Panels & Insulation",Hardware & Building Materials,"Tools, Home Improvement & Industrial",3,Subcategory,lumber-panels-insulation,lumber-panels-insulation.webp,RENDERED
+ALY00329,ALY00326,"Doors, Windows & Fittings",Hardware & Building Materials,"Tools, Home Improvement & Industrial",3,Subcategory,doors-windows-fittings,doors-windows-fittings.webp,RENDERED
+ALY00330,ALY00313,Electrical & Lighting Projects,"Tools, Home Improvement & Industrial","Tools, Home Improvement & Industrial",2,Category,electrical-lighting-projects,electrical-lighting-projects.webp,PENDING
+ALY00331,ALY00330,"Wiring, Switches & Outlets",Electrical & Lighting Projects,"Tools, Home Improvement & Industrial",3,Subcategory,wiring-switches-outlets,wiring-switches-outlets.webp,RENDERED
+ALY00332,ALY00330,Work Lights & Electrical Tools,Electrical & Lighting Projects,"Tools, Home Improvement & Industrial",3,Subcategory,work-lights-electrical-tools,work-lights-electrical-tools.webp,RENDERED
+ALY00333,ALY00330,Smart Switches & Home Controls,Electrical & Lighting Projects,"Tools, Home Improvement & Industrial",3,Subcategory,smart-switches-home-controls,smart-switches-home-controls.webp,RENDERED
+ALY00334,ALY00313,Plumbing & Bathroom Projects,"Tools, Home Improvement & Industrial","Tools, Home Improvement & Industrial",2,Category,plumbing-bathroom-projects,plumbing-bathroom-projects.webp,PENDING
+ALY00335,ALY00334,"Pipes, Valves & Fittings",Plumbing & Bathroom Projects,"Tools, Home Improvement & Industrial",3,Subcategory,pipes-valves-fittings,pipes-valves-fittings.webp,RENDERED
+ALY00336,ALY00334,"Faucets, Drains & Repair Parts",Plumbing & Bathroom Projects,"Tools, Home Improvement & Industrial",3,Subcategory,faucets-drains-repair-parts,faucets-drains-repair-parts.webp,RENDERED
+ALY00337,ALY00334,Bathroom Installation Supplies,Plumbing & Bathroom Projects,"Tools, Home Improvement & Industrial",3,Subcategory,bathroom-installation-supplies,bathroom-installation-supplies.webp,RENDERED
+ALY00338,ALY00313,Paint & Surface Finishing,"Tools, Home Improvement & Industrial","Tools, Home Improvement & Industrial",2,Category,paint-surface-finishing,paint-surface-finishing.webp,PENDING
+ALY00339,ALY00338,"Paint, Primer & Stain",Paint & Surface Finishing,"Tools, Home Improvement & Industrial",3,Subcategory,paint-primer-stain,paint-primer-stain.webp,RENDERED
+ALY00340,ALY00338,"Brushes, Rollers & Sprayers",Paint & Surface Finishing,"Tools, Home Improvement & Industrial",3,Subcategory,brushes-rollers-sprayers,brushes-rollers-sprayers.webp,RENDERED
+ALY00341,ALY00338,Wall Repair & Surface Prep,Paint & Surface Finishing,"Tools, Home Improvement & Industrial",3,Subcategory,wall-repair-surface-prep,wall-repair-surface-prep.webp,RENDERED
+ALY00342,ALY00313,"Safety, Measuring & Industrial Supplies","Tools, Home Improvement & Industrial","Tools, Home Improvement & Industrial",2,Category,safety-measuring-industrial-supplies,safety-measuring-industrial-supplies.webp,PENDING
+ALY00343,ALY00342,Workwear & Personal Protection,"Safety, Measuring & Industrial Supplies","Tools, Home Improvement & Industrial",3,Subcategory,workwear-personal-protection,workwear-personal-protection.webp,RENDERED
+ALY00344,ALY00342,"Test, Measure & Inspect","Safety, Measuring & Industrial Supplies","Tools, Home Improvement & Industrial",3,Subcategory,test-measure-inspect,test-measure-inspect.webp,RENDERED
+ALY00345,ALY00342,Workshop & Commercial Supplies,"Safety, Measuring & Industrial Supplies","Tools, Home Improvement & Industrial",3,Subcategory,workshop-commercial-supplies,workshop-commercial-supplies.webp,RENDERED
+ALY00346,ROOT,"Garden, Patio & Outdoor Living",No parent — top-level department,"Garden, Patio & Outdoor Living",1,Department,lawn-garden,lawn-garden.webp,PENDING
+ALY00347,ALY00346,Growing & Plant Care,"Garden, Patio & Outdoor Living","Garden, Patio & Outdoor Living",2,Category,growing-plant-care,growing-plant-care.webp,PENDING
+ALY00348,ALY00347,"Plants, Seeds & Bulbs",Growing & Plant Care,"Garden, Patio & Outdoor Living",3,Subcategory,plants-seeds-bulbs,plants-seeds-bulbs.webp,RENDERED
+ALY00349,ALY00347,"Soil, Compost & Plant Nutrition",Growing & Plant Care,"Garden, Patio & Outdoor Living",3,Subcategory,soil-compost-plant-nutrition,soil-compost-plant-nutrition.webp,RENDERED
+ALY00350,ALY00347,"Pots, Planters & Greenhouse Basics",Growing & Plant Care,"Garden, Patio & Outdoor Living",3,Subcategory,pots-planters-greenhouse-basics,pots-planters-greenhouse-basics.webp,RENDERED
+ALY00351,ALY00346,Garden Tools & Irrigation,"Garden, Patio & Outdoor Living","Garden, Patio & Outdoor Living",2,Category,garden-tools-irrigation,garden-tools-irrigation.webp,PENDING
+ALY00352,ALY00351,Hand Tools & Pruning,Garden Tools & Irrigation,"Garden, Patio & Outdoor Living",3,Subcategory,hand-tools-pruning,hand-tools-pruning.webp,RENDERED
+ALY00353,ALY00351,"Hoses, Watering & Irrigation",Garden Tools & Irrigation,"Garden, Patio & Outdoor Living",3,Subcategory,hoses-watering-irrigation,hoses-watering-irrigation.webp,RENDERED
+ALY00354,ALY00351,Garden Carts & Tool Storage,Garden Tools & Irrigation,"Garden, Patio & Outdoor Living",3,Subcategory,garden-carts-tool-storage,garden-carts-tool-storage.webp,RENDERED
+ALY00355,ALY00346,Lawn Care & Outdoor Power,"Garden, Patio & Outdoor Living","Garden, Patio & Outdoor Living",2,Category,lawn-care-outdoor-power,lawn-care-outdoor-power.webp,PENDING
+ALY00356,ALY00355,Lawn Mowers & Trimmers,Lawn Care & Outdoor Power,"Garden, Patio & Outdoor Living",3,Subcategory,lawn-mowers-trimmers,lawn-mowers-trimmers.webp,RENDERED
+ALY00357,ALY00355,"Leaf, Hedge & Tree Care",Lawn Care & Outdoor Power,"Garden, Patio & Outdoor Living",3,Subcategory,leaf-hedge-tree-care,leaf-hedge-tree-care.webp,RENDERED
+ALY00358,ALY00355,Lawn Care & Ground Cover,Lawn Care & Outdoor Power,"Garden, Patio & Outdoor Living",3,Subcategory,lawn-care-ground-cover,lawn-care-ground-cover.webp,RENDERED
+ALY00359,ALY00346,Patio Furniture & Shade,"Garden, Patio & Outdoor Living","Garden, Patio & Outdoor Living",2,Category,patio-furniture-shade,patio-furniture-shade.webp,PENDING
+ALY00360,ALY00359,Outdoor Seating & Dining,Patio Furniture & Shade,"Garden, Patio & Outdoor Living",3,Subcategory,outdoor-seating-dining,outdoor-seating-dining.webp,RENDERED
+ALY00361,ALY00359,"Umbrellas, Awnings & Shade",Patio Furniture & Shade,"Garden, Patio & Outdoor Living",3,Subcategory,umbrellas-awnings-shade,umbrellas-awnings-shade.webp,RENDERED
+ALY00362,ALY00359,Outdoor Cushions & Covers,Patio Furniture & Shade,"Garden, Patio & Outdoor Living",3,Subcategory,outdoor-cushions-covers,outdoor-cushions-covers.webp,RENDERED
+ALY00363,ALY00346,Outdoor Cooking & Hosting,"Garden, Patio & Outdoor Living","Garden, Patio & Outdoor Living",2,Category,outdoor-cooking-hosting,outdoor-cooking-hosting.webp,PENDING
+ALY00364,ALY00363,Grills & Outdoor Cookers,Outdoor Cooking & Hosting,"Garden, Patio & Outdoor Living",3,Subcategory,grills-outdoor-cookers,grills-outdoor-cookers.webp,RENDERED
+ALY00365,ALY00363,Grill Tools & Serveware,Outdoor Cooking & Hosting,"Garden, Patio & Outdoor Living",3,Subcategory,grill-tools-serveware,grill-tools-serveware.webp,RENDERED
+ALY00366,ALY00363,Fire Pits & Patio Warmth,Outdoor Cooking & Hosting,"Garden, Patio & Outdoor Living",3,Subcategory,fire-pits-patio-warmth,fire-pits-patio-warmth.webp,RENDERED
+ALY00367,ALY00346,Garden Décor & Lighting,"Garden, Patio & Outdoor Living","Garden, Patio & Outdoor Living",2,Category,garden-decor-lighting,garden-decor-lighting.webp,PENDING
+ALY00368,ALY00367,Planters & Decorative Features,Garden Décor & Lighting,"Garden, Patio & Outdoor Living",3,Subcategory,planters-decorative-features,planters-decorative-features.webp,RENDERED
+ALY00369,ALY00367,Solar & Landscape Lighting,Garden Décor & Lighting,"Garden, Patio & Outdoor Living",3,Subcategory,solar-landscape-lighting,solar-landscape-lighting.webp,RENDERED
+ALY00370,ALY00367,Bird & Pollinator Gardens,Garden Décor & Lighting,"Garden, Patio & Outdoor Living",3,Subcategory,bird-pollinator-gardens,bird-pollinator-gardens.webp,RENDERED
+ALY00371,ALY00346,"Pools, Water & Outdoor Storage","Garden, Patio & Outdoor Living","Garden, Patio & Outdoor Living",2,Category,pools-water-outdoor-storage,pools-water-outdoor-storage.webp,PENDING
+ALY00372,ALY00371,Pools & Water Play,"Pools, Water & Outdoor Storage","Garden, Patio & Outdoor Living",3,Subcategory,pools-water-play,pools-water-play.webp,RENDERED
+ALY00373,ALY00371,Sheds & Garden Storage,"Pools, Water & Outdoor Storage","Garden, Patio & Outdoor Living",3,Subcategory,sheds-garden-storage,sheds-garden-storage.webp,RENDERED
+ALY00374,ALY00371,Outdoor Structures & Screens,"Pools, Water & Outdoor Storage","Garden, Patio & Outdoor Living",3,Subcategory,outdoor-structures-screens,outdoor-structures-screens.webp,RENDERED
+ALY00375,ROOT,Luggage & Travel,No parent — top-level department,Luggage & Travel,1,Department,travel,travel.webp,PENDING
+ALY00376,ALY00375,Luggage & Suitcases,Luggage & Travel,Luggage & Travel,2,Category,luggage-suitcases,luggage-suitcases.webp,PENDING
+ALY00377,ALY00376,Checked Luggage & Suitcase Sets,Luggage & Suitcases,Luggage & Travel,3,Subcategory,checked-luggage-suitcase-sets,checked-luggage-suitcase-sets.webp,RENDERED
+ALY00378,ALY00376,Carry-On & Personal Item Bags,Luggage & Suitcases,Luggage & Travel,3,Subcategory,carry-on-personal-item-bags,carry-on-personal-item-bags.webp,RENDERED
+ALY00379,ALY00376,"Luggage Covers, Tags & Locks",Luggage & Suitcases,Luggage & Travel,3,Subcategory,luggage-covers-tags-locks,luggage-covers-tags-locks.webp,RENDERED
+ALY00380,ALY00375,Travel Bags & Backpacks,Luggage & Travel,Luggage & Travel,2,Category,travel-bags-backpacks,travel-bags-backpacks.webp,PENDING
+ALY00381,ALY00380,Travel Backpacks & Daypacks,Travel Bags & Backpacks,Luggage & Travel,3,Subcategory,travel-backpacks-daypacks,travel-backpacks-daypacks.webp,RENDERED
+ALY00382,ALY00380,Duffel & Weekender Bags,Travel Bags & Backpacks,Luggage & Travel,3,Subcategory,duffel-weekender-bags,duffel-weekender-bags.webp,RENDERED
+ALY00383,ALY00380,Work & Laptop Travel Bags,Travel Bags & Backpacks,Luggage & Travel,3,Subcategory,work-laptop-travel-bags,work-laptop-travel-bags.webp,RENDERED
+ALY00384,ALY00375,Packing & Organisation,Luggage & Travel,Luggage & Travel,2,Category,packing-organisation,packing-organisation.webp,PENDING
+ALY00385,ALY00384,Packing Cubes & Compression Bags,Packing & Organisation,Luggage & Travel,3,Subcategory,packing-cubes-compression-bags,packing-cubes-compression-bags.webp,RENDERED
+ALY00386,ALY00384,Toiletry & Cosmetic Travel Cases,Packing & Organisation,Luggage & Travel,3,Subcategory,toiletry-cosmetic-travel-cases,toiletry-cosmetic-travel-cases.webp,RENDERED
+ALY00387,ALY00384,Luggage Organisers & Garment Care,Packing & Organisation,Luggage & Travel,3,Subcategory,luggage-organisers-garment-care,luggage-organisers-garment-care.webp,RENDERED
+ALY00388,ALY00375,Travel Accessories & Comfort,Luggage & Travel,Luggage & Travel,2,Category,travel-accessories-comfort,travel-accessories-comfort.webp,PENDING
+ALY00389,ALY00388,Travel Pillows & Sleep Comfort,Travel Accessories & Comfort,Luggage & Travel,3,Subcategory,travel-pillows-sleep-comfort,travel-pillows-sleep-comfort.webp,RENDERED
+ALY00390,ALY00388,Travel Wallets & Document Holders,Travel Accessories & Comfort,Luggage & Travel,3,Subcategory,travel-wallets-document-holders,travel-wallets-document-holders.webp,RENDERED
+ALY00391,ALY00388,Umbrellas & Weather Essentials,Travel Accessories & Comfort,Luggage & Travel,3,Subcategory,umbrellas-weather-essentials,umbrellas-weather-essentials.webp,RENDERED
+ALY00392,ALY00375,Travel Tech & Security,Luggage & Travel,Luggage & Travel,2,Category,travel-tech-security,travel-tech-security.webp,PENDING
+ALY00393,ALY00392,"Adapters, Chargers & Power Banks",Travel Tech & Security,Luggage & Travel,3,Subcategory,adapters-chargers-power-banks,adapters-chargers-power-banks.webp,RENDERED
+ALY00394,ALY00392,Trackers & Travel Locks,Travel Tech & Security,Luggage & Travel,3,Subcategory,trackers-travel-locks,trackers-travel-locks.webp,RENDERED
+ALY00395,ALY00392,Travel Audio & Connectivity,Travel Tech & Security,Luggage & Travel,3,Subcategory,travel-audio-connectivity,travel-audio-connectivity.webp,RENDERED
+ALY00396,ALY00375,Weekend & Work Trips,Luggage & Travel,Luggage & Travel,2,Category,weekend-work-trips,weekend-work-trips.webp,PENDING
+ALY00397,ALY00396,Weekend Getaway Kits,Weekend & Work Trips,Luggage & Travel,3,Subcategory,weekend-getaway-kits,weekend-getaway-kits.webp,RENDERED
+ALY00398,ALY00396,Business Travel Essentials,Weekend & Work Trips,Luggage & Travel,3,Subcategory,business-travel-essentials,business-travel-essentials.webp,RENDERED
+ALY00399,ALY00396,Family & Long-Haul Travel,Weekend & Work Trips,Luggage & Travel,3,Subcategory,family-long-haul-travel,family-long-haul-travel.webp,RENDERED
+ALY00400,ROOT,"Collectibles, Art & Handmade",No parent — top-level department,"Collectibles, Art & Handmade",1,Department,collectibles-art-handmade,collectibles-art-handmade.webp,PENDING
+ALY00401,ALY00400,Original Art & Prints,"Collectibles, Art & Handmade","Collectibles, Art & Handmade",2,Category,original-art-prints,original-art-prints.webp,PENDING
+ALY00402,ALY00401,Original Paintings & Works on Paper,Original Art & Prints,"Collectibles, Art & Handmade",3,Subcategory,original-paintings-works-on-paper,original-paintings-works-on-paper.webp,PENDING
+ALY00403,ALY00401,Art Prints & Photography,Original Art & Prints,"Collectibles, Art & Handmade",3,Subcategory,art-prints-photography,art-prints-photography.webp,PENDING
+ALY00404,ALY00401,Sculpture & Art Objects,Original Art & Prints,"Collectibles, Art & Handmade",3,Subcategory,sculpture-art-objects,sculpture-art-objects.webp,PENDING
+ALY00405,ALY00400,Handmade & Artisan Objects,"Collectibles, Art & Handmade","Collectibles, Art & Handmade",2,Category,handmade-artisan-objects,handmade-artisan-objects.webp,PENDING
+ALY00406,ALY00405,Handcrafted Home Accents,Handmade & Artisan Objects,"Collectibles, Art & Handmade",3,Subcategory,handcrafted-home-accents,handcrafted-home-accents.webp,PENDING
+ALY00407,ALY00405,Wearable Handmade Finds,Handmade & Artisan Objects,"Collectibles, Art & Handmade",3,Subcategory,wearable-handmade-finds,wearable-handmade-finds.webp,PENDING
+ALY00408,ALY00405,Personalised Keepsakes,Handmade & Artisan Objects,"Collectibles, Art & Handmade",3,Subcategory,personalised-keepsakes,personalised-keepsakes.webp,PENDING
+ALY00409,ALY00400,Vintage & Design Collectibles,"Collectibles, Art & Handmade","Collectibles, Art & Handmade",2,Category,vintage-design-collectibles,vintage-design-collectibles.webp,PENDING
+ALY00410,ALY00409,Vintage Home & Table Objects,Vintage & Design Collectibles,"Collectibles, Art & Handmade",3,Subcategory,vintage-home-table-objects,vintage-home-table-objects.webp,PENDING
+ALY00411,ALY00409,Rare Books & Paper Collectibles,Vintage & Design Collectibles,"Collectibles, Art & Handmade",3,Subcategory,rare-books-paper-collectibles,rare-books-paper-collectibles.webp,PENDING
+ALY00412,ALY00409,Design Classics & Ephemera,Vintage & Design Collectibles,"Collectibles, Art & Handmade",3,Subcategory,design-classics-ephemera,design-classics-ephemera.webp,PENDING
+ALY00413,ALY00400,"Cards, Coins & Memorabilia","Collectibles, Art & Handmade","Collectibles, Art & Handmade",2,Category,cards-coins-memorabilia,cards-coins-memorabilia.webp,PENDING
+ALY00414,ALY00413,Trading Cards & Collector Albums,"Cards, Coins & Memorabilia","Collectibles, Art & Handmade",3,Subcategory,trading-cards-collector-albums,trading-cards-collector-albums.webp,PENDING
+ALY00415,ALY00413,Coins & Commemorative Pieces,"Cards, Coins & Memorabilia","Collectibles, Art & Handmade",3,Subcategory,coins-commemorative-pieces,coins-commemorative-pieces.webp,PENDING
+ALY00416,ALY00413,Sports & Music Memorabilia,"Cards, Coins & Memorabilia","Collectibles, Art & Handmade",3,Subcategory,sports-music-memorabilia,sports-music-memorabilia.webp,PENDING
+ALY00417,ALY00400,Pop Culture & Figures,"Collectibles, Art & Handmade","Collectibles, Art & Handmade",2,Category,pop-culture-figures,pop-culture-figures.webp,PENDING
+ALY00418,ALY00417,Collectible Figures & Miniatures,Pop Culture & Figures,"Collectibles, Art & Handmade",3,Subcategory,collectible-figures-miniatures,alaya-insider-category-collectibles-collectible-figures-miniatures.webp,PENDING
+ALY00419,ALY00417,Entertainment Collectibles,Pop Culture & Figures,"Collectibles, Art & Handmade",3,Subcategory,entertainment-collectibles,entertainment-collectibles.webp,PENDING
+ALY00420,ALY00417,Collectible Toys & Plush,Pop Culture & Figures,"Collectibles, Art & Handmade",3,Subcategory,collectible-toys-plush,collectible-toys-plush.webp,PENDING
+ALY00421,ALY00400,"Collecting, Display & Care","Collectibles, Art & Handmade","Collectibles, Art & Handmade",2,Category,collecting-display-care,collecting-display-care.webp,PENDING
+ALY00422,ALY00421,Display Cases & Stands,"Collecting, Display & Care","Collectibles, Art & Handmade",3,Subcategory,display-cases-stands,display-cases-stands.webp,PENDING
+ALY00423,ALY00421,Archival Storage & Protection,"Collecting, Display & Care","Collectibles, Art & Handmade",3,Subcategory,archival-storage-protection,archival-storage-protection.webp,PENDING
+ALY00424,ROOT,"Party, Seasonal & Gifts",No parent — top-level department,"Party, Seasonal & Gifts",1,Department,party-seasonal-gifts,party-seasonal-gifts.webp,PENDING
+ALY00425,ALY00424,Party Essentials,"Party, Seasonal & Gifts","Party, Seasonal & Gifts",2,Category,party-essentials,party-essentials.webp,PENDING
+ALY00426,ALY00425,Party Kits & Table Settings,Party Essentials,"Party, Seasonal & Gifts",3,Subcategory,party-kits-table-settings,party-kits-table-settings.webp,PENDING
+ALY00427,ALY00425,Balloons & Celebration Details,Party Essentials,"Party, Seasonal & Gifts",3,Subcategory,balloons-celebration-details,balloons-celebration-details.webp,PENDING
+ALY00428,ALY00425,Party Favors & Guest Gifts,Party Essentials,"Party, Seasonal & Gifts",3,Subcategory,party-favors-guest-gifts,party-favors-guest-gifts.webp,PENDING
+ALY00429,ALY00424,Gathering & Tabletop,"Party, Seasonal & Gifts","Party, Seasonal & Gifts",2,Category,gathering-tabletop,gathering-tabletop.webp,PENDING
+ALY00430,ALY00429,Serving & Hosting Accessories,Gathering & Tabletop,"Party, Seasonal & Gifts",3,Subcategory,serving-hosting-accessories,serving-hosting-accessories.webp,PENDING
+ALY00431,ALY00429,Dinner Parties & Seasonal Hosting,Gathering & Tabletop,"Party, Seasonal & Gifts",3,Subcategory,dinner-parties-seasonal-hosting,dinner-parties-seasonal-hosting.webp,PENDING
+ALY00432,ALY00429,Outdoor Gatherings,Gathering & Tabletop,"Party, Seasonal & Gifts",3,Subcategory,outdoor-gatherings,outdoor-gatherings.webp,PENDING
+ALY00433,ALY00424,Invitations & Paper Goods,"Party, Seasonal & Gifts","Party, Seasonal & Gifts",2,Category,invitations-paper-goods,invitations-paper-goods.webp,PENDING
+ALY00434,ALY00433,Invitations & Announcement Cards,Invitations & Paper Goods,"Party, Seasonal & Gifts",3,Subcategory,invitations-announcement-cards,invitations-announcement-cards.webp,PENDING
+ALY00435,ALY00433,Greeting Cards & Gift Notes,Invitations & Paper Goods,"Party, Seasonal & Gifts",3,Subcategory,greeting-cards-gift-notes,greeting-cards-gift-notes.webp,PENDING
+ALY00436,ALY00433,"Banners, Signs & Paper Décor",Invitations & Paper Goods,"Party, Seasonal & Gifts",3,Subcategory,banners-signs-paper-decor,banners-signs-paper-decor.webp,PENDING
+ALY00437,ALY00424,Festive & Seasonal Décor,"Party, Seasonal & Gifts","Party, Seasonal & Gifts",2,Category,festive-seasonal-decor,festive-seasonal-decor.webp,PENDING
+ALY00438,ALY00437,Holiday Lights & Ornaments,Festive & Seasonal Décor,"Party, Seasonal & Gifts",3,Subcategory,holiday-lights-ornaments,holiday-lights-ornaments.webp,PENDING
+ALY00439,ALY00437,Seasonal Table & Home Details,Festive & Seasonal Décor,"Party, Seasonal & Gifts",3,Subcategory,seasonal-table-home-details,seasonal-table-home-details.webp,PENDING
+ALY00440,ALY00437,Costumes & Celebration Wear,Festive & Seasonal Décor,"Party, Seasonal & Gifts",3,Subcategory,costumes-celebration-wear,costumes-celebration-wear.webp,PENDING
+ALY00441,ALY00424,Gifts & Gift Wrap,"Party, Seasonal & Gifts","Party, Seasonal & Gifts",2,Category,gifts-gift-wrap,gifts-gift-wrap.webp,PENDING
+ALY00442,ALY00441,"Gift Boxes, Bags & Wrapping",Gifts & Gift Wrap,"Party, Seasonal & Gifts",3,Subcategory,gift-boxes-bags-wrapping,gift-boxes-bags-wrapping.webp,PENDING
+ALY00443,ALY00441,Curated Gift Sets & Keepsakes,Gifts & Gift Wrap,"Party, Seasonal & Gifts",3,Subcategory,curated-gift-sets-keepsakes,curated-gift-sets-keepsakes.webp,PENDING
+ALY00444,ALY00441,Gift Cards & Digital Gifts,Gifts & Gift Wrap,"Party, Seasonal & Gifts",3,Subcategory,gift-cards-digital-gifts,gift-cards-digital-gifts.webp,PENDING
+ALY00445,ALY00424,Flowers & Occasion Details,"Party, Seasonal & Gifts","Party, Seasonal & Gifts",2,Category,flowers-occasion-details,flowers-occasion-details.webp,PENDING
+ALY00446,ALY00445,Bouquets & Decorative Flowers,Flowers & Occasion Details,"Party, Seasonal & Gifts",3,Subcategory,bouquets-decorative-flowers,bouquets-decorative-flowers.webp,PENDING
+ALY00447,ALY00445,Milestone & Ceremony Décor,Flowers & Occasion Details,"Party, Seasonal & Gifts",3,Subcategory,milestone-ceremony-decor,milestone-ceremony-decor.webp,PENDING
+ALY00448,ALY00445,Wedding & Bridal Details,Flowers & Occasion Details,"Party, Seasonal & Gifts",3,Subcategory,wedding-bridal-details,wedding-bridal-details.webp,PENDING
+ALY00449,ALY00424,Cake & Celebration Baking,"Party, Seasonal & Gifts","Party, Seasonal & Gifts",2,Category,cake-celebration-baking,cake-celebration-baking.webp,PENDING
+ALY00450,ALY00449,Cake Toppers & Candles,Cake & Celebration Baking,"Party, Seasonal & Gifts",3,Subcategory,cake-toppers-candles,cake-toppers-candles.webp,PENDING
+ALY00451,ALY00449,Baking Tools & Celebration Treats,Cake & Celebration Baking,"Party, Seasonal & Gifts",3,Subcategory,baking-tools-celebration-treats,baking-tools-celebration-treats.webp,PENDING

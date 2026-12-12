@@ -1,0 +1,273 @@
+/* ============================================
+   Category Showcase — the homepage department grid
+
+   2026-11-19 COMMERCE PASS (owner: "front design in same this screenshot …
+   department, category, sub category … same as amazon.com").
+
+   The card is now the mass-market merch card, top to bottom:
+     1. a bold sans title, the department's own name, with a chevron that
+        links to the department (no banner, no scrim, no serif);
+     2. a 2x2 grid of child tiles — art above, the child's name under it;
+     3. a hairline, then the "+N more" chip and the Explore link.
+
+   The department's banner art is no longer inside the card: a storefront
+   card is title + tiles, and the banner still carries /category/<slug> and
+   the /categories index. EVERY data law is untouched — one card per main,
+   ≤4 child tiles, populated children first, "+N more" for the overflow, and
+   emptiness carried by data-state / data-child-state only.
+   ============================================ */
+
+.showcase {
+  /* Container inherits page padding */
+}
+
+/* ---- Section header (only used when a title is passed in) ---- */
+.sectionHeader {
+  margin-bottom: 26px;
+}
+
+.sectionTitle {
+  font-size: clamp(1.35rem, 1.4vw + 0.5rem, 1.75rem);
+  font-weight: 700;
+  color: #0f1111;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+}
+
+.sectionSubtitle {
+  font-size: 0.9375rem;
+  color: var(--ink-muted, #57536a);
+  margin-top: 6px;
+  line-height: 1.55;
+  max-width: 60ch;
+}
+
+/* ---- The grid of mains: 1 / 2 / 3 columns ---- */
+.cardGrid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+
+@media (min-width: 640px) {
+  .cardGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* 2026-11-20: full-bleed shell. Three cards of 300px at tablet width read as
+   a squeezed column, so the third column waits until there is room for it. */
+@media (min-width: 1200px) {
+  .cardGrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+  }
+}
+
+/* ---- The card: one white box, always the same box ---- */
+.mainCard {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: #fff;
+  border: 1px solid var(--card-line, #e6e0d6);
+  border-radius: 8px;
+  padding: 18px;
+  transition: box-shadow var(--dur-base, 260ms) var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1));
+}
+
+.mainCard:hover {
+  box-shadow: 0 2px 6px rgba(27, 25, 38, 0.06), 0 16px 30px -24px rgba(27, 25, 38, 0.5);
+}
+
+/* ---- 1. The title row: bold name left, chevron right ---- */
+.cardHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.cardName {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  color: #0f1111;
+  /* Two lines max — the 3-up grid needs every title row to be the same height. */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.cardChevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  flex: 0 0 auto;
+  border-radius: 4px;
+  color: #0f1111;
+  transition: background var(--transition, 180ms ease), transform 320ms var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1));
+}
+
+.cardChevron:hover {
+  background: #eae4da;
+  transform: translateX(2px);
+}
+
+/* ---- 2. The child tiles: 2x2, art above the name ---- */
+.miniGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 10px;
+}
+
+.miniTile {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  text-decoration: none;
+}
+
+.miniTileImage {
+  display: block;
+  width: 100%;
+  /* 4:3, not 1:1: the reference card is wider than it is tall, and a square
+     tile made every card a portrait box. */
+  aspect-ratio: 4 / 3;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #eae4da;
+}
+
+.miniTileImage img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 700ms var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1));
+}
+
+.miniTile:hover .miniTileImage img {
+  transform: scale(1.05);
+}
+
+.miniTileFallback {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background:
+    repeating-linear-gradient(135deg, rgba(45, 43, 61, 0.035) 0 1px, transparent 1px 9px),
+    #eae4da;
+}
+
+.miniTileName {
+  font-size: 0.78125rem;
+  font-weight: 400;
+  line-height: 1.3;
+  color: #0f1111;
+  transition: color var(--transition, 180ms ease);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.miniTile:hover .miniTileName {
+  color: var(--plum, #6b5b73);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* ---- 3. Footer: one hairline, two quiet actions ---- */
+.cardFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--line, #e9e4dc);
+}
+
+.miniGrid + .cardFooter {
+  margin-top: 14px;
+}
+
+.moreChip {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--warm, #8b7e74);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color var(--transition, 180ms ease);
+}
+
+.moreChip:hover {
+  color: #0f1111;
+}
+
+.cardExplore {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #0f1111;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.cardExplore span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.cardExplore svg {
+  transition: transform 320ms var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1));
+}
+
+.cardExplore:hover svg {
+  transform: translateX(4px);
+}
+
+/* ---- Empty state: a quieter name, no sentence on the card ---- */
+.mainCard[data-state='empty'] .cardName {
+  color: var(--ink-muted, #57536a);
+}
+
+.mainCard[data-state='empty'] .miniTileName {
+  color: var(--ink-muted, #57536a);
+}
+
+.mainCard[data-state='empty'] .miniTileImage {
+  opacity: 0.86;
+}
+
+/* ---- Mobile refinement ---- */
+@media (max-width: 480px) {
+  .mainCard {
+    padding: 13px;
+  }
+
+  .cardName {
+    font-size: 1rem;
+  }
+
+  .miniGrid {
+    gap: 10px 8px;
+  }
+
+  .miniTileName {
+    font-size: 0.75rem;
+  }
+}

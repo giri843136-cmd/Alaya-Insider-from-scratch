@@ -1,0 +1,255 @@
+'use client';
+
+import { Suspense, useState, useEffect, useRef } from 'react';
+import { useSearchParams } from 'next/navigation';
+import Link from 'next/link';
+import Breadcrumbs from '@/components/public/Breadcrumbs';
+import ProductCard from '@/components/public/ProductCard';
+import { createRequestGate } from '@/lib/latest-request';
+import { normalizeSearchInput } from '@/lib/search-input';
+import { isSearchResponse } from '@/lib/search-response';
+import Image from 'next/image';
+
+const SEARCH_FAILURE_MESSAGE = "We're having trouble loading search results. Please try again.";
+
+/**
+ * Results for /search?q=…&dept=…
+ *
+ * OWNER RULING (2026-11-26): there is exactly ONE search box on the site — the
+ * header's search bar. This page therefore renders NO input of its own: it is a
+ * results view driven entirely by the URL the header bar submits. The department
+ * scope is the header select's `dept` parameter, so a scoped search produces a
+ * shareable, server-rendered results URL.
+ *
+ * Reliability and accessibility from PR #84 are preserved: normalized queries,
+ * validated responses, an error state with retry, and live regions on the
+ * results container.
+ */
+type SearchClientProps = {
+  initialResults?: unknown;
+  initialQuery?: string;
+  initialDept?: string;
+  initialAttempted?: boolean;
+  initialError?: boolean;
+};
+
+export default function SearchClient({
+  initialResults,
+  initialAttempted = false,
+  initialError = false,
+}: SearchClientProps) {
+  const searchParams = useSearchParams();
+  const dept = searchParams.get('dept') || '';
+  const query = searchParams.get('q') || '';
+  const normalizedQuery = normalizeSearchInput(query).query;
+  const [results, setResults] = useState<any>(() => isSearchResponse(initialResults) ? initialResults : null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(() => initialError ? SEARCH_FAILURE_MESSAGE : null);
+  const [retryCount, setRetryCount] = useState(0);
+  /**
+   * MOTION GATE: the server already rendered the first result set into the HTML.
+   * Animating that paint would move content the visitor is reading, and on a slow
+   * connection the fade would be the first thing they see. So the entrance is
+   * switched on only after a CLIENT fetch has replaced the results.
+   */
+  const [resultsVersion, setResultsVersion] = useState(0);
+  // Latest-request gate: a slow early query must not overwrite a newer one.
+  const gate = useRef(createRequestGate());
+  const skipInitialFetch = useRef(initialAttempted);
+  const active = normalizedQuery.length >= 2;
+
+  useEffect(() => {
+    if (!active) return;
+    // The page component supplied the first result set from the server. Skip
+    // exactly that initial client request; retries and later URL changes still
+    // use the API below.
+    if (skipInitialFetch.current) {
+      skipInitialFetch.current = false;
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      setLoading(true);
+      setError(null);
+      const { token, signal } = gate.current.begin();
+      const params = new URLSearchParams({ q: normalizedQuery });
+      if (dept) params.set('dept', dept);
+
+      fetch(`/api/search?${params.toString()}`, { signal })
+        .then(async (response) => {
+          if (!response.ok) throw new Error('Search request failed');
+          const payload: unknown = await response.json();
+          if (!isSearchResponse(payload)) throw new Error('Invalid search response');
+          return payload;
+        })
+        .then((payload) => {
+          if (!gate.current.isCurrent(token)) return;
+          setResults(payload);
+          setResultsVersion((version) => version + 1);
+          setLoading(false);
+        })
+        .catch(() => {
+          if (!gate.current.isCurrent(token)) return;
+          setResults(null);
+          setError(SEARCH_FAILURE_MESSAGE);
+          setLoading(false);
+        });
+    }, 0);
+
+    return () => {
+      clearTimeout(timer);
+      gate.current.cancel();
+    };
+  }, [normalizedQuery, dept, retryCount, active]);
+
+  const products = results?.products ?? [];
+  const articles = results?.articles ?? [];
+  const categories = results?.categories ?? [];
+  const hasResults = products.length > 0 || articles.length > 0 || categories.length > 0;
+
+  return (
+    <div className="container-page py-8 sm:py-10">
+      <Breadcrumbs items={[{ label: 'Search' }]} />
+
+      <header className="mb-8 max-w-2xl">
+        <span className="section-eyebrow">Find anything</span>
+        <h1 className="shop-h1">{query ? 'Search results' : 'Search'}</h1>
+        <p className="section-subtitle">
+          {query
+            ? <>Showing matches for <span className="font-medium text-ink">{query}</span>{dept ? <> in <span className="font-medium text-ink">{dept}</span></> : null}.</>
+            : 'Use the search bar at the top of the page to look through products, brands, departments and buying guides.'}
+        </p>
+      </header>
+
+      {query.length > 0 && !active && (
+        <p className="mb-8 text-sm text-ink-muted" role="status">
+          A search needs at least two characters — try a brand or a product type.
+        </p>
+      )}
+
+      {!query && (
+        <div className="rounded-[28px] border border-line bg-paper px-6 py-16 text-center">
+          <p className="font-display text-xl text-accent">Start with the search bar</p>
+          <p className="mx-auto mt-2 max-w-md text-sm text-ink-muted">
+            Every search begins in the bar at the top of the page — one search box, everywhere.
+            Not sure what to look for?
+          </p>
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+            <Link href="/categories" className="btn btn-primary">All departments</Link>
+            <Link href="/products" className="btn btn-outline">Browse products</Link>
+          </div>
+        </div>
+      )}
+
+      <div id="search-results" aria-live="polite" aria-busy={loading}>
+        {loading && (
+          <div className="grid grid-cols-1 gap-5 product-grid sm:grid-cols-2 lg:grid-cols-4" aria-label="Loading search results">
+            {[0, 1, 2, 3].map((i) => <div key={i} className="skeleton aspect-[4/3] w-full rounded-[18px]" aria-hidden="true" />)}
+          </div>
+        )}
+
+        {!loading && error && (
+          <div className="rounded-[18px] border border-line bg-paper px-6 py-10 text-center" role="alert">
+            <p className="text-sm text-ink-muted">{error}</p>
+            <button
+              type="button"
+              onClick={() => setRetryCount((count) => count + 1)}
+              className="btn btn-outline mt-4"
+            >
+              Try again
+            </button>
+          </div>
+        )}
+
+        {!loading && !error && active && results && (
+          <div key={resultsVersion} className={resultsVersion > 0 ? 'fade-in-up' : undefined}>
+            {/* Typo tolerance is stated, never silent: a visitor who typed
+                "difusor" is told these are close matches, not exact ones. */}
+            {results.fuzzy && hasResults && (
+              <p className="mb-6 flex flex-wrap items-baseline gap-x-2 text-sm text-ink-muted">
+                <span>No exact match for “{query}” — showing close matches.</span>
+                {results.suggestion && results.suggestion.toLowerCase() !== query.trim().toLowerCase() && (
+                  <Link
+                    href={`/search?q=${encodeURIComponent(results.suggestion as string)}${dept ? `&dept=${encodeURIComponent(dept)}` : ''}`}
+                    className="font-medium text-accent underline decoration-line underline-offset-4 hover:decoration-accent"
+                  >
+                    Did you mean “{results.suggestion}”?
+                  </Link>
+                )}
+              </p>
+            )}
+
+            {products.length > 0 && (
+              <section className="mb-14">
+                <div className="mb-5 flex items-end justify-between">
+                  <h2 className="font-display text-2xl tracking-[-0.015em] text-accent">Products</h2>
+                  <p className="text-[11.5px] text-ink-muted/70">{products.length} {products.length === 1 ? 'match' : 'matches'}</p>
+                </div>
+                <div className="grid grid-cols-1 gap-5 product-grid sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
+                  {products.map((p: any) => (
+                    <ProductCard key={p.id ?? p.slug} product={p} />
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {categories.length > 0 && (
+              <section className="mb-14">
+                <h2 className="mb-4 font-display text-2xl tracking-[-0.015em] text-accent">Departments</h2>
+                <div className="flex flex-wrap gap-2">
+                  {categories.map((c: any) => (
+                    <Link key={c.id ?? c.slug} href={`/category/${c.slug}`} className="chip">{c.name}</Link>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {articles.length > 0 && (
+              <section className="mb-14">
+                <h2 className="mb-4 font-display text-2xl tracking-[-0.015em] text-accent">Guides</h2>
+                <div className="divide-y divide-line border-y border-line">
+                  {articles.map((a: any) => (
+                    <Link key={a.id ?? a.slug} href={`/journal/${a.slug}`} className="group flex items-center gap-4 px-2 py-4 transition hover:bg-paper">
+                      <span className="h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-ivory">
+                        {a.featured_image && <Image src={a.featured_image} alt={a.title} width={64} height={64} sizes="64px" className="h-full w-full object-cover" loading="lazy" />}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium text-ink group-hover:text-accent">{a.title}</span>
+                        {a.excerpt && <span className="mt-0.5 block truncate text-[12px] text-ink-muted">{a.excerpt}</span>}
+                      </span>
+                      <span aria-hidden="true" className="text-ink-muted/50 transition group-hover:translate-x-0.5 group-hover:text-accent">→</span>
+                    </Link>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {!hasResults && (
+              <div className="rounded-[28px] border border-line bg-paper px-6 py-20 text-center" role="alert">
+                <p className="font-display text-xl text-accent">No results for “{query}”</p>
+                <p className="mt-2 text-sm text-ink-muted">
+                  Check the spelling, try a shorter word (a brand or a product type), or browse the
+                  departments.
+                </p>
+                <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+                  <Link href="/products" className="btn btn-primary">Browse products</Link>
+                  <Link href="/categories" className="btn btn-outline">All departments</Link>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function SearchShell(props: SearchClientProps) {
+  // A new URL query receives fresh server props and a clean client state.
+  const clientKey = `${props.initialQuery || ''}::${props.initialDept || ''}`;
+  return (
+    <Suspense fallback={<div className="container-page py-10"><div className="skeleton h-40 w-full rounded-[18px]" /></div>}>
+      <SearchClient key={clientKey} {...props} />
+    </Suspense>
+  );
+}

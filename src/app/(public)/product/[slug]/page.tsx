@@ -1,0 +1,525 @@
+import { toBulletList } from '@/lib/bullets';
+import Link from 'next/link';
+import type { CSSProperties } from 'react';
+import { notFound } from 'next/navigation';
+import { headers } from 'next/headers';
+import { canonicalMeta, ogMeta, stripTitleClaims, hasJudgmentBasis, hasComparativeBasis, hasArticleTestBasis, yearTitleIsRefreshed, safeProductDescription } from '@/lib/seo';
+import { ensureDbReady } from '@/lib/init';
+import getDb from '@/lib/db';
+import Breadcrumbs from '@/components/public/Breadcrumbs';
+import ProductGallery from '@/components/public/ProductGallery';
+import { RecordProductView } from '@/components/public/RecentlyViewed';
+import ProductCard from '@/components/public/ProductCard';
+import ExploreTogether from '@/components/public/ExploreTogether';
+import MobileBuyBar from '@/components/public/MobileBuyBar';
+import { withSafeAffiliateUrls } from '@/lib/outbound-url';
+import NewsletterBox from '@/components/public/NewsletterBox';
+import ProductCTA from './ProductCTA';
+
+import CompareButton from '@/components/public/CompareButton';
+import WishlistButton from '@/components/public/WishlistButton';
+import { enrichProductsWithLivePrice } from '@/lib/amazon-price';
+import { resolveVisitorStore } from '@/lib/geo';
+import { buildProductSchema } from '@/lib/product-schema';
+import type { Metadata } from 'next';
+import { safeJsonLd } from '@/lib/structured-data';
+import { getCspNonce } from '@/lib/csp-nonce';
+import { productGalleryImages } from '@/lib/product-gallery';
+import { productDetailParagraphs } from '@/lib/product-details';
+
+// Geo-aware rendering (visitor store) requires per-request evaluation.
+export const dynamic = 'force-dynamic';
+
+async function getProduct(slug: string) {
+  ensureDbReady();
+  const db = getDb();
+  const product = db.prepare(`SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name, c.slug as category_slug, sc.name as subcategory_name
+    FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id LEFT JOIN categories sc ON p.subcategory_id = sc.id
+    WHERE p.slug = ? AND p.status = 'published' AND p.deleted_at IS NULL`).get(slug) as any;
+  if (!product) return null;
+
+  // A row with no name is not a product a customer can shop: the page would
+  // render an empty <h1> and a breadcrumb ending in a slash (measured on a
+  // deliberately bare row during the 2026-11-19 audit). Treat it as absent —
+  // a real 404 is honest, an empty page is not.
+  if (!String(product.name || '').trim()) return null;
+
+  // Safely parse JSON fields — handles double-stringified data
+  const safeParse = (val: any, fallback: any = []) => {
+    if (Array.isArray(val)) return val;
+    if (typeof val !== 'string' || !val) return fallback;
+    try {
+      const parsed = JSON.parse(val);
+      if (typeof parsed === 'string') {
+        try { return JSON.parse(parsed); } catch { return fallback; }
+      }
+      return parsed;
+    } catch { return fallback; }
+  };
+
+  const related = db.prepare(`SELECT p.*, b.name as brand_name, c.name as category_name FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id
+    WHERE p.category_id = ? AND p.id != ? AND p.status = 'published' AND p.deleted_at IS NULL LIMIT 4`).all(product.category_id, product.id);
+
+  // Geo-aware: India → .in; any detected non-India country → .com (or a
+  // .com fallback when no US listing); undetected visitors → .in.
+  const hdrs = await headers();
+  const geo = resolveVisitorStore(hdrs);
+
+  // Main product + related in one enrichment pass (batched, 1h cache, graceful fallback)
+  const [mainEnriched, relatedWithPrices] = await Promise.all([
+    enrichProductsWithLivePrice([product], geo.store),
+    enrichProductsWithLivePrice(related as any[], geo.store),
+  ]);
+  const enriched = mainEnriched[0];
+
+  return {
+    geo,
+    product: {
+      // AUDIT 2026-11-26: a stored `javascript:` affiliate link reached the buy
+      // panel and the flight payload. Only http(s) destinations survive here, so
+      // no consumer can ever render a non-http href and the unsafe string never
+      // ships to the browser.
+      ...withSafeAffiliateUrls(product),
+      // Bullet cells: split each element too, so a row written before the pipe
+      // rule ("a|b|c" in one cell) still reads as a list, not one run-on line.
+      benefits: toBulletList(safeParse(product.benefits)),
+      pros: toBulletList(safeParse(product.pros)),
+      cons: toBulletList(safeParse(product.cons)),
+      tags: toBulletList(safeParse(product.tags)),
+      specifications: safeParse(product.specifications, {}),
+      // TASK 4: no live_* fields are passed to the page — the enricher is a
+      // no-op until an official price source is approved for display.
+      live_store: enriched.live_store,
+      amazon_url: enriched.amazon_url,
+      amazon_in_url: enriched.amazon_in_url,
+      amazon_us_url: enriched.amazon_us_url,
+    },
+    related: relatedWithPrices,
+  };
+}
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params;
+  const data = await getProduct(slug);
+  if (!data) return { title: 'Product Not Found' };
+  const p = data.product;
+  // TASK 15 (owner disposition 2026-09-23): generated titles carry no review
+  // claim the row cannot support. Judgment claims survive only when the row has
+  // opinion basis (why_we_recommend/buying_advice/pros+cons/best_for);
+  // experiential claims ("Honest Review", "tested", "we recommend") are never
+  // emittable today — the schema has no basis fields for them.
+  // UNIT V1: the title follows the basis rule — an emitted title carries a
+  // claim only when the basis it needs exists (experiential/judgment → the
+  // five fields; superlative/buy-it-for-life → a comparative test_method; a
+  // year → a real editorial refresh). The bare product name emits when the
+  // claim segment drops; no descriptor is invented.
+  const titleBasis = {
+    judgmentBasis: hasJudgmentBasis(p),
+    testBasis: hasArticleTestBasis(p),
+    comparativeBasis: hasComparativeBasis(p.test_method),
+    editorialRefresh: yearTitleIsRefreshed(p.seo_title || '', p.updated_at),
+  };
+  const rawTitle = p.seo_title || `${p.name} — Alaya Insider`;
+  const { title } = stripTitleClaims(rawTitle, titleBasis);
+  // UNIT R: the description strings route through the SAME shared gate as the
+  // titles — one implementation (stripProductDescriptionClaims over the TASK
+  // 15 regexes), applied to the composed meta source and the visible short
+  // description. An emptied description emits NOTHING (undefined), the
+  // unspecified state — Google then writes its own snippet (owner-informed).
+  const { metaDescription } = safeProductDescription(p);
+  return {
+    title,
+    description: metaDescription || undefined,
+    // The admin's Canonical URL field was written to the database and never
+    // read here, so an operator's value silently did nothing. It now wins when
+    // it is a usable absolute URL (src/lib/seo.ts: usableCanonical), and the
+    // self-canonical otherwise.
+    ...canonicalMeta(`/product/${slug}`, (p as any).canonical_url),
+    ...ogMeta({
+      path: `/product/${slug}`,
+      title,
+      description: metaDescription || undefined,
+      rowImage: p.primary_image,
+    }),
+  };
+}
+
+export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
+  const nonce = await getCspNonce();
+  const { slug } = await params;
+  const data = await getProduct(slug);
+  if (!data) notFound();
+  const { product, related, geo } = data;
+  void geo;
+  const isAvailable = product.status === 'published';
+  /**
+   * AVAILABILITY (owner, 2026-12-10: "if any item is out of stock it should show
+   * out of stock").
+   *
+   * `availability` is a fact about somebody else's shop, refreshed hourly by
+   * /api/cron/marketplace-sync; `status` is our publication decision. A row can
+   * be published AND sold out — and then the page must say so instead of
+   * sending a reader to a dead listing. Empty (the honest default, and every
+   * row before the first sync) means "we have not been told", which renders
+   * nothing rather than claiming either state.
+   */
+  const availability = String((product as any).availability || '');
+  const soldOut = availability === 'out_of_stock';
+  const inStock = availability === 'in_stock';
+  /**
+   * PRICE DROP (owner, 2026-12-10: "if any price is dropped it should try to
+   * promote").
+   *
+   * This site publishes NO prices — that is a policy, not an oversight
+   * (`src/lib/public-product.ts`, DestinationSelector's notice, the curation
+   * policy). A number printed here would be stale within the hour and would make
+   * the storefront a worse price check than the shop it links to.
+   *
+   * A drop can still be promoted without quoting it: `previous_price` is only
+   * ever set by the sync to the price WE RECORDED, so `previous_price >
+   * current_price` is a fact about this listing's own history, not a marketing
+   * claim and not the retailer's inflated MRP. The reader gets "recently
+   * reduced, check today's price" — which is true, useful, and still sends them
+   * to the shop for the number.
+   */
+  const priceDropped = Number(product.current_price) > 0
+    && Number(product.previous_price) > 0
+    && Number(product.previous_price) > Number(product.current_price);
+  // UNIT R: the visible strings pass the SAME shared display gate as the head
+  // (one decision for every emitted product description). An emptied field
+  // renders nothing — the unspecified state, exactly as the article path does.
+  const safeDescription = safeProductDescription(product);
+  const disclosure = (() => { const db = getDb(); return (db.prepare("SELECT value FROM site_settings WHERE key = 'affiliate_disclosure'").get() as any)?.value || ''; })();
+  const specificationEntries: Array<[string, string]> = product.specifications && typeof product.specifications === 'object' && !Array.isArray(product.specifications)
+    ? Object.entries(product.specifications).filter(([, value]) => value !== null && value !== undefined && String(value).trim() !== '').map(([key, value]) => [key, String(value)])
+    : [];
+  // The specifications JSON is frequently empty; brand / category / where-to-buy
+  // are row facts we always have, so "At a glance" is never a blank panel.
+  const specificationKeys = new Set(specificationEntries.map(([key]) => key.toLowerCase()));
+  const detailRows: Array<[string, string]> = [
+    ...specificationEntries,
+    ...(product.brand_name && !specificationKeys.has('brand') ? [['Brand', product.brand_name] as [string, string]] : []),
+    ...(product.category_name && !specificationKeys.has('category') ? [['Category', product.category_name] as [string, string]] : []),
+    ...(product.subcategory_name && product.subcategory_name !== product.category_name && !specificationKeys.has('collection')
+      ? [['Collection', product.subcategory_name] as [string, string]] : []),
+    ...(product.marketplace && !specificationKeys.has('where to buy')
+      ? [['Where to buy', String(product.marketplace)] as [string, string]] : []),
+  ];
+
+  // ONE list of images, read the same way everywhere: the primary photograph
+  // first, then the gallery in its stored order, de-duplicated, at most six.
+  // `productGalleryImages` also expands an older row whose gallery was stored
+  // as one separator-joined string (the "4 images, 2 shown" defect,
+  // 2026-11-30) — those products show every image they stored without being
+  // re-imported.
+  const galleryImages = productGalleryImages(product.primary_image, (product as any).gallery_images);
+
+  return (
+    <div className="container-page product-detail py-6 sm:py-10">
+      {isAvailable && <RecordProductView product={{ slug: product.slug, name: product.name, brand: product.brand_name || undefined, image: product.primary_image || undefined }} />}
+      <Breadcrumbs items={[
+        { label: 'Products', href: '/products' },
+        ...(product.category_name ? [{ label: product.category_name, href: `/category/${product.category_slug}` }] : []),
+        { label: product.name },
+      ]} />
+
+      <div className="product-overview grid grid-cols-1 gap-8 lg:grid-cols-[1.02fr_0.98fr] lg:gap-8">
+        {/* Media — sticky while the details scroll on desktop. */}
+        <div className="lg:sticky lg:top-[96px] lg:self-start">
+          <ProductGallery
+            images={galleryImages}
+            alt={product.image_alt || product.name}
+            fallbackName={product.name}
+            fallbackCategory={product.category_name ?? null}
+            fallbackSeed={product.india_asin ?? product.slug}
+            badge={
+              product.is_editors_pick ? (
+                <span className="absolute left-4 top-4 rounded-full bg-white/90 px-3 py-1.5 text-[9.5px] font-semibold uppercase tracking-[0.12em] text-accent backdrop-blur">Editor&apos;s Pick</span>
+              ) : product.is_trending ? (
+                <span className="absolute left-4 top-4 rounded-full bg-white/90 px-3 py-1.5 text-[9.5px] font-semibold uppercase tracking-[0.12em] text-accent backdrop-blur">Trending</span>
+              ) : null
+            }
+          />
+          <p className="mt-3 text-center text-[11px] text-ink-muted/60">
+            Check the retailer listing for product images, details and availability.
+          </p>
+        </div>
+
+        {/* Details */}
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            {product.brand_name && <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-warm">{product.brand_name}</p>}
+            {product.brand_name && product.category_name && <span aria-hidden="true" className="h-1 w-1 rounded-full bg-line-strong" />}
+            {product.category_name && (
+              <Link href={`/category/${product.category_slug}`} className="text-[11px] uppercase tracking-[0.1em] text-ink-muted/70 transition hover:text-accent">
+                {product.category_name}
+              </Link>
+            )}
+          </div>
+
+          {/* The product name is set in the house display face — the same voice
+              the collection plates and the journal use. It was the last headline
+              on the storefront still wearing the commerce sans, and on a page
+              whose job is editorial recommendation that read as a listing
+              rather than a choice. Size, weight and colour are unchanged. */}
+          <h1 className="mt-2 break-words font-display text-[clamp(1.55rem,1.15vw+1.2rem,2.15rem)] leading-[1.1] tracking-[-0.02em] text-[#0f1111]">{product.name}</h1>
+
+          {!isAvailable && (
+            <div className="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-4">
+              <p className="text-sm font-medium text-amber-800">Currently unavailable</p>
+              <p className="mt-1 text-sm text-amber-600">Check back later or view similar products below.</p>
+            </div>
+          )}
+
+          {/* Sold out at the marketplace. This is a state, not an error: the
+              page keeps its place, the link stays honest, and the reader is
+              given somewhere to go rather than a dead tap. No price is
+              printed — the no-price policy holds even here. */}
+          {isAvailable && soldOut && (
+            <div className="mt-6 rounded-xl border border-line-strong bg-paper p-4" role="status">
+              <p className="text-sm font-medium text-ink">Out of stock at the retailer</p>
+              <p className="mt-1 text-sm text-ink-muted">
+                Our last check of the retailer showed this size sold out. Sizes come back — check the listing,
+                or browse the similar picks below.
+              </p>
+            </div>
+          )}
+          {isAvailable && priceDropped && !soldOut && (
+            <p className="mt-6 flex items-start gap-2 rounded-xl border border-line bg-paper px-4 py-3 text-[12.5px] leading-relaxed text-ink-muted">
+              <span aria-hidden="true" className="mt-0.5 shrink-0 rounded-full bg-sage/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-sage">Reduced</span>
+              <span>The price dropped at the retailer since we last checked. We don&apos;t print prices here because they move —
+                tap through for today&apos;s price.</span>
+            </p>
+          )}
+          {isAvailable && inStock && (
+            <p className="mt-6 flex items-center gap-2 text-[12px] font-medium text-sage">
+              <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-sage" />
+              In stock at the retailer when we last checked
+            </p>
+          )}
+
+          {safeDescription.description && (
+            <p className="mt-4 text-[15px] leading-relaxed text-ink-muted">{safeDescription.description}</p>
+          )}
+
+          {safeDescription.whyWeRecommend && (
+            <div className="mt-6 rounded-[18px] border border-line/80 bg-paper p-5">
+              <h2 className="text-[10px] font-semibold uppercase tracking-[0.16em] text-warm">Why we recommend it</h2>
+              <p className="mt-2 text-[13.5px] leading-relaxed text-ink-muted">{safeDescription.whyWeRecommend}</p>
+            </div>
+          )}
+
+          {product.best_for && (
+            <div className="mt-6">
+              <h3 className="text-[10px] font-semibold uppercase tracking-[0.16em] text-warm">Best for</h3>
+              <p className="mt-1.5 text-[13.5px] text-ink-muted">{product.best_for}</p>
+            </div>
+          )}
+
+          {product.benefits.length > 0 && (
+            <div className="mt-6">
+              <h3 className="text-[10px] font-semibold uppercase tracking-[0.16em] text-warm">Key benefits</h3>
+              <ul className="mt-2.5 grid gap-2 sm:grid-cols-2">
+                {product.benefits.map((b: string, i: number) => (
+                  <li key={i} className="flex items-start gap-2 text-[13px] leading-snug text-ink-muted">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="mt-0.5 shrink-0 text-sage" aria-hidden="true"><path d="M20 6L9 17l-5-5" /></svg>
+                    {b}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {/* The shopper's own comparison (owner, 2026-11-30): the product page
+              can put this product into the tray too, not just the cards. */}
+          <div className="mt-6 flex items-center gap-2">
+            <WishlistButton variant="plain" product={{ slug: product.slug, name: product.name, brand: product.brand_name, image: product.primary_image }} />
+            <CompareButton
+              variant="plain"
+              product={{
+                slug: product.slug,
+                name: product.name,
+                brand: product.brand_name,
+                image: product.primary_image,
+              }}
+            />
+          </div>
+
+          <ul className="mt-6 grid grid-cols-1 gap-2 text-[11.5px] text-ink-muted/80 sm:grid-cols-3">
+            <li className="flex items-center gap-2">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" className="text-sage" aria-hidden="true"><path d="M20.6 13.4L11 3.8H4v7l9.6 9.6a2 2 0 002.8 0l4.2-4.2a2 2 0 000-2.8zM7.5 7.5h.01" /></svg>
+              View the retailer listing
+            </li>
+            <li className="flex items-center gap-2">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" className="text-sage" aria-hidden="true"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6" /></svg>
+              Check price with the retailer
+            </li>
+            <li className="flex items-center gap-2">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" className="text-sage" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>
+              Disclosure beside every link
+            </li>
+          </ul>
+        </div>
+        <aside className="product-buy-panel" aria-label="Shopping options">
+          {/* Destination Selector — client boundary gets an explicit allow-list:
+              the raw DB row (current_price, rating, review_count, …) must never
+              be serialized into the RSC flight payload (TASK 4). */}
+          {isAvailable && (
+            <div id="buy" className="scroll-mt-24 overflow-hidden rounded-[12px] border border-line bg-white">
+              <div className="p-4 sm:p-5">
+                <ProductCTA product={{
+                  id: product.id,
+                  // The panel cannot name a shop it was never told about: the
+                  // brand is what makes a deeplink read "Shop at ChicMe", and
+                  // the Store name fields are the owner's own override.
+                  brand_name: product.brand_name,
+                  india_store_label: product.india_store_label,
+                  global_store_label: product.global_store_label,
+                  india_active: product.india_active,
+                  global_active: product.global_active,
+                  india_affiliate_url: product.india_affiliate_url,
+                  us_affiliate_url: product.us_affiliate_url,
+                  global_affiliate_url: product.global_affiliate_url,
+                  amazon_in_url: product.amazon_in_url,
+                  amazon_us_url: product.amazon_us_url,
+                  amazon_url: product.amazon_url,
+                  live_store: product.live_store,
+                }} compact />
+                {/* The "(paid link)" tag now lives inside the panel, on the
+                    button itself; printing it again here showed it twice
+                    (owner, 2026-12-04). */}
+              </div>
+            </div>
+          )}
+
+        </aside>
+      </div>
+
+      {/* Pros / Cons */}
+      {(product.pros.length > 0 || product.cons.length > 0) && (
+        <div className="mt-14 grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-6">
+          {product.pros.length > 0 && (
+            <div
+              className="rounded-[18px] border border-sage/15 bg-sage/[0.04] p-6 sm:p-7"
+              data-reveal
+              style={{ '--reveal-delay': '0ms' } as CSSProperties}
+            >
+              <h3 className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-sage">
+                <span aria-hidden="true" className="flex h-6 w-6 items-center justify-center rounded-full bg-sage/10">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5" /></svg>
+                </span>
+                What we like
+              </h3>
+              <ul className="mt-4 space-y-2.5">
+                {product.pros.map((p: string, i: number) => (
+                  <li key={i} className="flex items-start gap-2.5 text-[13.5px] leading-relaxed text-ink-muted">
+                    <span aria-hidden="true" className="mt-[9px] h-1 w-1 shrink-0 rounded-full bg-sage" />{p}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {product.cons.length > 0 && (
+            <div
+              className="rounded-[18px] border border-red-100 bg-red-50/40 p-6 sm:p-7"
+              data-reveal
+              style={{ '--reveal-delay': '80ms' } as CSSProperties}
+            >
+              <h3 className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-red-700/70">
+                <span aria-hidden="true" className="flex h-6 w-6 items-center justify-center rounded-full bg-red-100/60 text-red-500">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round"><path d="M12 8v5M12 17h.01" /></svg>
+                </span>
+                What to know
+              </h3>
+              <ul className="mt-4 space-y-2.5">
+                {product.cons.map((c: string, i: number) => (
+                  <li key={i} className="flex items-start gap-2.5 text-[13.5px] leading-relaxed text-ink-muted">
+                    <span aria-hidden="true" className="mt-[9px] h-1 w-1 shrink-0 rounded-full bg-red-300" />{c}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* The feed's own long copy. Every importer writes it to
+          full_description and, until now, no public page read it — so a
+          product carried 1,000+ characters the shopper never saw and the
+          panel showed a field the site ignored. Rendered as paragraphs
+          (blank line = paragraph), through the same claim gate as the short
+          description. */}
+      {safeDescription.fullDescription && (
+        <section className="mt-14 max-w-narrow" data-reveal>
+          <h2 className="text-h2 text-accent">Product details</h2>
+          <div className="mt-4 space-y-3">
+            {productDetailParagraphs(safeDescription.fullDescription).map((paragraph: string, i: number) => (
+              <p key={i} className="text-[13.5px] leading-relaxed text-ink-muted">{paragraph}</p>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* At a glance */}
+      {detailRows.length > 0 && (
+        <section className="mt-14 max-w-narrow" data-reveal>
+          <h2 className="text-h2 text-accent">At a glance</h2>
+          {/* `.rows-rise` gives each spec row its own gentle entrance on the
+              browser's scroll timeline (Chrome/Edge); everywhere else the rows
+              are simply there. No observer, no JS, no hidden state. */}
+          <dl className="rows-rise mt-5 divide-y divide-line rounded-[18px] border border-line bg-white">
+            {detailRows.map(([key, value], i) => (
+              <div key={key} className="grid grid-cols-1 gap-1 px-5 py-3.5 sm:grid-cols-[180px_1fr] sm:gap-4">
+                <dt className="flex items-baseline gap-2 text-[11px] uppercase tracking-[0.1em] text-ink-muted/70">
+                  <span aria-hidden="true" className="tabular-nums text-warm/60">{String(i + 1).padStart(2, '0')}</span>
+                  {key}
+                </dt>
+                <dd className="text-[13.5px] text-ink">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
+
+      {product.buying_advice && (
+        <section className="mt-14 max-w-narrow rounded-[18px] bg-ivory p-6 sm:p-8" data-reveal>
+          <h2 className="text-h2 text-accent">Buying advice</h2>
+          <p className="mt-3 text-[14px] leading-relaxed text-ink-muted">{product.buying_advice}</p>
+        </section>
+      )}
+
+      {related.length > 0 && <ExploreTogether items={[product, ...related.slice(0, 2)].map((item: any) => ({ slug: item.slug, name: item.name, brand: item.brand_name || undefined, image: item.primary_image || undefined }))} />}
+
+      {related.length > 0 && (
+        <section className="mt-16">
+          <div className="mb-7 flex items-end justify-between gap-4" data-reveal>
+            <div>
+              <span className="section-eyebrow">Keep looking</span>
+              <h2 className="section-title">You may also like</h2>
+            </div>
+            <Link href="/products" className="link-arrow hidden pb-1 sm:inline-flex">
+              All products
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7" /></svg>
+            </Link>
+          </div>
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
+            {related.map((p: any, i: number) => <ProductCard key={p.id} product={p} index={i} />)}
+          </div>
+        </section>
+      )}
+
+      {disclosure && (
+        <div className="mt-12 rounded-[18px] border border-line/70 bg-paper p-5">
+          <p className="text-[12px] leading-relaxed text-ink-muted/80">{disclosure}</p>
+        </div>
+      )}
+
+      <div className="mt-10 border-t border-line pt-4">
+        <NewsletterBox source="product_page" compact />
+      </div>
+
+      {isAvailable && <MobileBuyBar product={{ slug: product.slug, name: product.name, brand: product.brand_name, image: product.primary_image }} />}
+      <script nonce={nonce} type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(buildProductSchema(product)) }} />
+    </div>
+  );
+}

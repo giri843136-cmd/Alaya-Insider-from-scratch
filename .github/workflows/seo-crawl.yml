@@ -1,0 +1,28 @@
+name: Read-only public SEO crawl
+on:
+  workflow_dispatch:
+  push:
+    branches: [arena/05a46346-alaya-insider-from-scratch]
+    paths:
+      - 'scripts/seo/crawl.py'
+      - '.github/workflows/seo-crawl.yml'
+permissions:
+  contents: read
+jobs:
+  crawl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install safe XML parser
+        run: python3 -m pip install --disable-pip-version-check defusedxml==0.7.1
+      - name: Crawl public pages, sitemap and taxonomy paths
+        run: python3 scripts/seo/crawl.py --out seo-results --delay 0.2 --max-pages 1200
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: public-seo-crawl
+          path: seo-results/
+          retention-days: 14

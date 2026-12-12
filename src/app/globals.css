@@ -1,0 +1,1336 @@
+@import "tailwindcss";
+@config "../../tailwind.config.ts";
+
+/* ============================================
+   ALAYA INSIDER — Design System (2026 storefront refresh)
+   --------------------------------------------
+   The palette and type scale below are the single source of truth for the
+   public storefront. Tokens are additive: every pre-existing token and
+   utility class is preserved so admin surfaces keep rendering byte-identical
+   styles. New surfaces should compose the `.btn`, `.chip`, `.section-*` and
+   `.reveal` primitives instead of ad-hoc utility soup.
+   ============================================ */
+
+:root {
+  /* Core palette */
+  --accent: #2d2b3d;
+  --accent-light: #3d3a50;
+  --warm: #8b7e74;
+  --plum: #6b5b73;
+  --sage: #7a8b6f;
+  --ivory: #f8f6f3;
+  --bg: #ffffff;
+  --paper: #fbfaf7;
+  --text: #1a1a1a;
+  --text-secondary: #6b7280;
+  --text-muted: #9ca3af;
+
+  /* Ink / hairlines */
+  --ink: #1b1926;
+  --ink-muted: #57536a;
+  --border: #e5e7eb;
+  --border-light: #f0f0f0;
+  --line: #e9e4dc;
+  --line-strong: #d9d2c7;
+
+  /* Radii */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px; /* UNIT AL: the card-grid radius (~20px aesthetics, house token) */
+  --radius-2xl: 28px;
+
+  /* Elevation */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-md: 0 2px 8px rgba(0, 0, 0, 0.06);
+  --shadow-lg: 0 4px 16px rgba(0, 0, 0, 0.08);
+  --shadow-hover: 0 2px 4px rgba(27, 25, 38, 0.04), 0 24px 48px -24px rgba(27, 25, 38, 0.3);
+
+  /* Motion */
+  --transition: 180ms ease;
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-fast: 160ms;
+  --dur-base: 260ms;
+  --dur-slow: 520ms;
+
+  /* Chrome */
+  --header-h: 68px;
+  /* 2026-11-19: the shell is full-bleed. The owner reads the site at 100% zoom
+     on a wide display and does not want cream gutters down either side, so the
+     page spans the window and only a padding keeps text off the glass. */
+  --container: 100%;
+  --gutter: clamp(0.875rem, 1.35vw, 2rem);
+}
+
+* { box-sizing: border-box; }
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 96px; /* sticky header clearance for in-page anchors */
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  font-family: var(--font-sans), 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+}
+
+::selection { background: var(--accent); color: white; }
+
+/* ============================================
+   Typography Scale
+   ============================================ */
+
+/* Display — Hero headlines */
+.text-display {
+  font-family: var(--font-display), 'Fraunces', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  font-size: clamp(1.75rem, 2.5vw + 0.5rem, 3rem);
+  font-weight: 500;
+  line-height: 1.06;
+  letter-spacing: -0.02em;
+}
+
+/* H1 — Page titles */
+.text-h1 {
+  font-family: var(--font-display), 'Fraunces', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  font-size: clamp(1.75rem, 2.4vw + 0.5rem, 2.75rem);
+  font-weight: 500;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+}
+
+/* H2 — Section headings */
+.text-h2 {
+  font-family: var(--font-display), 'Fraunces', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  font-size: clamp(1.5rem, 1.4vw + 0.5rem, 1.875rem);
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+}
+
+/* H3 — Subsections */
+.text-h3 {
+  font-size: clamp(0.9375rem, 1vw + 0.125rem, 1.125rem);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+/* Body Large — Hero descriptions, lead text */
+.text-body-lg {
+  font-size: clamp(0.9375rem, 0.5vw + 0.75rem, 1.0625rem);
+  font-weight: 400;
+  line-height: 1.55;
+}
+
+/* Body — Default */
+.text-body {
+  font-size: 0.9375rem;
+  font-weight: 400;
+  line-height: 1.6;
+}
+
+/* Small */
+.text-sm-body {
+  font-size: 0.8125rem;
+  font-weight: 400;
+  line-height: 1.55;
+}
+
+/* Caption */
+.text-caption {
+  font-size: 0.75rem;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+/* Label — Eyebrows, tags */
+.text-label {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Button */
+.text-btn {
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0em;
+}
+
+/* Commerce page heading — the catalog's own h1. The editorial display face
+   is reserved for reading surfaces; a store's listing pages are set in the
+   same tight sans as their cards. */
+/* 2026-11-24 — ONE VOICE FOR EVERY PAGE TITLE.
+   `.shop-h1` was the storefront's h1 token: bold, sans, 2.1rem. That put a
+   listing voice on index pages while the collection plates, the product name
+   and the journal had moved to the display serif — so the same site read in two
+   accents depending on which page you landed on. This single token now carries
+   the editorial face, and every page that already used it (products, categories,
+   category, collections, comparisons, journal, saved, brands, about, contact)
+   inherits the change at once: no markup edits, no per-page drift. */
+.shop-h1 {
+  font-family: var(--font-display), 'Fraunces', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  font-size: clamp(1.75rem, 1.15vw + 1.25rem, 2.35rem);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  color: var(--accent);
+  text-wrap: balance;
+}
+
+/* ============================================
+   Layout primitives
+   ============================================ */
+.container-page {
+  width: 100%;
+  max-width: none;
+  margin-inline: 0;
+  padding-inline: var(--gutter);
+}
+
+/* ------------------------------------------------------------------
+   GUTTER ADS (owner, 2026-12-02)
+
+   The shell above is full-bleed by an earlier ruling ("no cream gutters down
+   either side"). The owner has now asked for ads in exactly those gutters —
+   left and right, nothing inside the content — which needs both a capped
+   content column and reserved space outside it.
+
+   So the full-bleed shell stays the default, and `.ad-shell--rails` is applied
+   only when an ad can actually appear there (slot ids configured, or a preview
+   build). The layout is otherwise untouched.
+
+   Geometry, chosen so a 160×600 skyscraper sits still with no shift:
+     172px slot column (160 unit + 12 breathing room) · 24px gap · content
+     Content column caps at 1200px and is centred; at 1440px the page reads
+     172 | 1048 | 172, at 1920px 172 | 1200 | 172 with white either side.
+   Below 1440px the rails are display:none and the page is exactly as before —
+   there is no honest way to fit two columns of ad beside a phone.
+
+   Rails are sticky: they ride with the reader, they do not hold the page open.
+   ------------------------------------------------------------------ */
+.ad-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.ad-main { min-width: 0; }
+.ad-rail { display: none; }
+
+@media (min-width: 1440px) {
+  .ad-shell--rails {
+    grid-template-columns: 172px minmax(0, 1200px) 172px;
+    column-gap: 24px;
+    justify-content: center;
+    align-items: start;
+  }
+  .ad-shell--rails .ad-rail { display: block; }
+  .ad-rail__sticky {
+    position: sticky;
+    top: calc(var(--header-h) + 20px);
+    padding-block: 4px;
+  }
+  .ad-rail__unit,
+  .ad-rail__placeholder {
+    display: block;
+    width: 160px;
+    height: 600px;
+    margin-inline: auto;
+    border: 0;
+  }
+  /* Preview only (NEXT_PUBLIC_ADS_RAIL_PREVIEW=1): the reserved box, drawn. */
+  .ad-rail__placeholder {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    border: 1px dashed var(--line-strong);
+    border-radius: var(--radius-md);
+    background: repeating-linear-gradient(
+      45deg,
+      transparent 0 10px,
+      rgba(0, 0, 0, 0.012) 10px 20px
+    );
+    color: var(--text-muted);
+    text-align: center;
+  }
+  .ad-rail__label {
+    font-size: 10px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+  }
+  .ad-rail__size {
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* A horizontal scroller that starts at the glass on phones but keeps its first
+   card aligned with the rest of the page. Gutter-aware, so it survives the
+   full-bleed shell changing the padding. */
+.bleed-x {
+  margin-inline: calc(var(--gutter) * -1);
+  padding-inline: var(--gutter);
+}
+
+/* 2026-11-19 rhythm pass: a wider grand-staff pad between major movements so
+   the page has rest points instead of one continuous metre. */
+.section {
+  padding-block: clamp(3.25rem, 6.4vw, 6rem);
+}
+.section-tight { padding-block: clamp(2rem, 4vw, 3rem); }
+
+/* Section heading composition */
+.section-eyebrow {
+  display: inline-block;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--warm);
+  margin-bottom: 0.75rem;
+}
+.section-title {
+  font-family: var(--font-display), 'Fraunces', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  font-size: clamp(1.9rem, 2.5vw + 0.55rem, 3rem);
+  font-weight: 500;
+  line-height: 1.06;
+  letter-spacing: -0.025em;
+  color: var(--accent);
+  text-wrap: balance;
+}
+.section-subtitle {
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--ink-muted);
+  max-width: 58ch;
+  margin-top: 0.75rem;
+  text-wrap: pretty;
+}
+
+/* The section primitives carry their own colour, and a plain `.text-white`
+   utility (same specificity, emitted earlier by @tailwind utilities) cannot
+   override them. On ink surfaces the pairing is stated here instead. */
+.on-dark .section-title { color: #fff; }
+.on-dark .section-subtitle { color: rgba(255, 255, 255, 0.62); }
+.on-dark .section-eyebrow { color: rgba(255, 255, 255, 0.55); }
+
+/* ============================================
+   Buttons
+   ============================================ */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  height: 2.875rem;
+  padding-inline: 1.375rem;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease,
+    border-color var(--dur-fast) ease, transform var(--dur-base) var(--ease-out-expo),
+    box-shadow var(--dur-base) var(--ease-out-expo);
+}
+.btn:active { transform: translateY(1px); }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+.btn-primary {
+  background: var(--accent);
+  color: #fff;
+  box-shadow: 0 10px 24px -14px rgba(45, 43, 61, 0.65);
+}
+.btn-primary:hover { background: var(--accent-light); box-shadow: 0 16px 30px -16px rgba(45, 43, 61, 0.7); }
+
+.btn-outline {
+  border-color: var(--line-strong);
+  color: var(--accent);
+  background: transparent;
+}
+.btn-outline:hover { border-color: var(--accent); background: rgba(45, 43, 61, 0.04); }
+
+/* On ink surfaces (the Alaya Edit panel, the newsletter band): the outline
+   button needs its own light contract, or it renders dark-on-dark. */
+.btn-outline-light {
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #fff;
+  background: transparent;
+}
+.btn-outline-light:hover {
+  border-color: rgba(255, 255, 255, 0.55);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.btn-light {
+  background: #fff;
+  color: var(--accent);
+}
+.btn-light:hover { background: rgba(255, 255, 255, 0.88); }
+
+.btn-ghost {
+  background: transparent;
+  color: var(--accent);
+  padding-inline: 0.75rem;
+}
+.btn-ghost:hover { background: rgba(45, 43, 61, 0.05); }
+
+.btn-sm { height: 2.375rem; padding-inline: 1rem; font-size: 0.75rem; }
+.btn-lg { height: 3.25rem; padding-inline: 1.75rem; font-size: 0.875rem; }
+
+/* Text link with a sliding arrow */
+.link-arrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--accent);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.link-arrow svg { transition: transform var(--dur-base) var(--ease-out-expo); }
+.link-arrow:hover svg { transform: translateX(3px); }
+
+/* Animated hairline underline */
+.link-underline {
+  position: relative;
+  text-decoration: none;
+}
+.link-underline::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -3px;
+  height: 1px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform var(--dur-base) var(--ease-out-expo);
+}
+.link-underline:hover::after,
+.link-underline:focus-visible::after { transform: scaleX(1); }
+
+/* ============================================
+   Chips
+   ============================================ */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: 2rem;
+  padding-inline: 0.875rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--ink-muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1;
+  text-decoration: none;
+  transition: border-color var(--dur-fast) ease, color var(--dur-fast) ease, background-color var(--dur-fast) ease;
+}
+.chip {
+  /* Colour-only transition: the chip changes state on the same frame it is
+     clicked, and a snapping fill reads as a page reload rather than a filter. */
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+.chip:hover { border-color: var(--line-strong); color: var(--accent); }
+.chip[data-active='true'] { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+/* ============================================
+   Cards & media
+   ============================================ */
+.card-surface {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+}
+.card-lift {
+  transition: transform var(--dur-slow) var(--ease-out-expo), box-shadow var(--dur-slow) var(--ease-out-expo),
+    border-color var(--dur-base) ease;
+  will-change: transform;
+}
+.card-lift:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-hover);
+  border-color: var(--line-strong);
+}
+.media-zoom { overflow: hidden; }
+.media-zoom img {
+  transition: transform 900ms var(--ease-out-expo);
+  will-change: transform;
+}
+.group:hover .media-zoom img,
+.media-zoom:hover img { transform: scale(1.045); }
+
+/* ============================================
+   Scroll reveal (progressive enhancement)
+   --------------------------------------------
+   Elements start slightly below and fade in when the IntersectionObserver in
+   <Reveal> marks them visible. If JS never runs, `.reveal` is still visible:
+   the hidden state is applied only once the observer mounts (`.reveal-ready`).
+   ============================================ */
+.reveal-ready {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 700ms var(--ease-out-expo), transform 700ms var(--ease-out-expo);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+.reveal-ready.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+/* Pure-CSS scroll-linked reveal (Chrome/Edge today; everywhere else simply
+   renders the section — no JS, no flash of hidden content, no hydration cost). */
+@keyframes reveal-rise {
+  from { opacity: 0; transform: translateY(22px); }
+  to { opacity: 1; transform: none; }
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    /* Match the marker authored by public pages and RevealObserver. */
+    [data-reveal] {
+      animation: reveal-rise both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 80%;
+    }
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   ENTRANCE MOTION (2026-11-24)
+
+   Two engines, one idea, zero layout participation:
+
+   1. Browsers with scroll-driven animations also get `.reveal` above — the
+      browser runs that fade on its own compositor thread, no script at all.
+   2. Everywhere else, <RevealObserver> REGISTERS the nodes it is going to
+      watch by adding `.reveal-pending`, then toggles `.is-visible`.
+
+   WHY REGISTRATION AND NOT A GLOBAL SELECTOR. The first cut hid
+   `.reveal-ready [data-reveal]`, which also hid every card that a CLIENT
+   component adds after mount — search results, the saved list, a filtered
+   catalogue — because those nodes never existed when the observer ran and
+   would have been left invisible forever. Now a node is hidden only if the
+   observer has personally registered it, so a card rendered at any later
+   moment is simply visible. That is the failure mode this site can afford.
+
+   The rest of the safety story:
+   - no JS / blocked JS / no IntersectionObserver → no `.reveal-pending` → all
+     content visible (verified: the string appears in zero bytes of HTML);
+   - nodes already in the viewport are never registered, so the hero and LCP
+     image cannot flash;
+   - prefers-reduced-motion never registers anything;
+   - nothing is wrapped in an element, so no grid row can move.
+
+   Stagger is one custom property: style={{ '--reveal-delay': '80ms' }}.
+   --------------------------------------------------------------------------- */
+.reveal-pending {
+  opacity: 0;
+  transform: translateY(18px);
+  transition:
+    opacity 600ms var(--ease-out-expo),
+    transform 600ms var(--ease-out-expo);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+.reveal-pending.is-visible {
+  opacity: 1;
+  transform: none;
+}
+/* When the entrance lands it clears its own transform, so component hover
+   rules (`.shop-card:hover`, `.media-zoom`) still own the element afterwards. */
+
+/* ============================================
+   HERO — the settle, not a curtain (2026-11-24)
+   --------------------------------------------
+   The homepage banner image is the LCP element (`fetchPriority="high"`). A
+   clip-path or opacity mask on it is exactly the kind of thing that pushes LCP
+   out, because Chromium can defer the candidate while the element is clipped
+   or covered. So the image is never hidden and never covered: it settles from
+   1.04 to 1.0 with opacity pinned at 1, and the editorial block above it —
+   which is not the LCP — carries the mask wipe. Compositor-only, 620ms.
+   ============================================ */
+@keyframes hero-settle {
+  from { transform: scale(1.04); }
+  to { transform: scale(1); }
+}
+@keyframes hero-veil {
+  from { clip-path: inset(0 0 100% 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hero-media img { animation: hero-settle 620ms var(--ease-out-expo) both; }
+  .hero-copy > * { animation: hero-veil 520ms var(--ease-out-expo) both; }
+  .hero-copy > *:nth-child(1) { animation-delay: 90ms; }
+  .hero-copy > *:nth-child(2) { animation-delay: 160ms; }
+  .hero-copy > *:nth-child(3) { animation-delay: 230ms; }
+}
+
+/* ============================================
+   READING PROGRESS (2026-11-24)
+   --------------------------------------------
+   3px, fixed, drawn with scaleX so the browser never lays anything out. The
+   component owns the number; this only draws it. Hidden until the reader has
+   actually entered the article (progress > 0) and never shown for an article
+   too short for the bar to mean anything.
+   ============================================ */
+.reading-progress {
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 3px;
+  z-index: 60;
+  pointer-events: none;
+  background: transparent;
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+.reading-progress[data-visible='true'] { opacity: 1; }
+.reading-progress > span {
+  display: block;
+  height: 100%;
+  width: 100%;
+  transform-origin: 0 50%;
+  transform: scaleX(var(--reading-progress, 0));
+  background: linear-gradient(90deg, var(--sage, #7d8f7a), var(--forest, #2f4a3d));
+}
+
+/* ============================================
+   SMALL INTERACTIONS (2026-11-24)
+   ============================================ */
+/* the heart: a one-shot pop on the frame it becomes saved, no loop */
+@keyframes heart-pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.22); }
+  100% { transform: scale(1); }
+}
+[data-saved='true'] svg { animation: heart-pop 380ms var(--ease-out-expo) 1; }
+
+/* a saved-list card leaves no gap behind when it is removed */
+@keyframes card-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.99); }
+  to { opacity: 1; transform: none; }
+}
+.card-in { animation: card-in 320ms var(--ease-out-expo) both; }
+
+/* newsletter: the success panel fades in instead of snapping */
+@keyframes fade-in-up {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+.fade-in-up { animation: fade-in-up 260ms var(--ease-out-expo) both; }
+
+/* ============================================
+   SECOND-WAVE MOTION (2026-11-19)
+   --------------------------------------------
+   Three places that used to CHANGE INSTANTLY and now change visibly. Every rule
+   here is gated on `prefers-reduced-motion: no-preference`, animates only
+   transform/opacity, and never animates an element on its first paint — the LCP
+   image and the server-rendered results keep their instant appearance, because a
+   fade that starts before first paint is a slower LCP by definition.
+   ============================================ */
+
+/* The department mega-panel is mounted on open, so this animation replays each
+   time by construction. 4px, 160ms: enough to read as "opened", not enough to
+   wait for. */
+@keyframes panel-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Gallery frame swap. Deliberately starts at 0.35, never 0: a frame that is
+   briefly faint still reads as an image, and if the animation is ever dropped
+   mid-flight the picture is on screen rather than missing. Applied only after the
+   visitor has chosen a frame (see ProductGallery), so the LCP is untouched. */
+@keyframes frame-in {
+  from { opacity: 0.35; }
+  to { opacity: 1; }
+}
+
+/* The mobile drawer is mounted on open, like the mega-panel. The scrim fades and
+   the sheet slides 12px - both compositor-only, both over before a thumb lands. */
+@keyframes scrim-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes drawer-in {
+  from { opacity: 0; transform: translateX(-12px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* The mobile buy bar appears when the gallery scrolls out of view. It rises from
+   the bottom edge instead of materialising: the same information, one gesture of
+   continuity, and it is the only motion on that bar. */
+@keyframes bar-in {
+  from { opacity: 0; transform: translateY(100%); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .bar-in { animation: bar-in 220ms var(--ease-out-expo) both; }
+  .panel-in { animation: panel-in 160ms var(--ease-out-expo) both; }
+  .frame-in { animation: frame-in 220ms var(--ease-out-expo) both; }
+  .scrim-in { animation: scrim-in 180ms linear both; }
+  .drawer-in { animation: drawer-in 200ms var(--ease-out-expo) both; }
+}
+
+/* comparison columns: the second one follows the first by 80ms */
+@media (prefers-reduced-motion: no-preference) {
+  .compare-col[data-reveal] { transition-delay: var(--reveal-delay, 0ms); }
+}
+
+/* ============================================
+   LOOKBOOK CARD (2026-11-24)
+   --------------------------------------------
+   The collection plate: photograph, index, display-serif name, hairline foot.
+   Motion is limited to the two properties that never cost a layout pass — the
+   image scale (`.media-zoom`, 900ms expo) and the arrow's 3px nudge. Nothing
+   here is hover-only information: every line exists in the server HTML.
+   ============================================ */
+.lookbook-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  color: inherit;
+  text-decoration: none;
+  border-radius: 14px;
+}
+.lookbook-media {
+  position: relative;
+  aspect-ratio: 3 / 2;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #eae4da;
+}
+.lookbook-media img {
+  transition: transform 900ms var(--ease-out-expo);
+}
+.lookbook-card:hover .lookbook-media img,
+.lookbook-card:focus-visible .lookbook-media img {
+  transform: scale(1.045);
+}
+/* The only thing that ever sits on the photograph: an index pill. Solid, so it
+   needs no scrim and no backdrop-filter. */
+.lookbook-index {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  display: inline-flex;
+  height: 22px;
+  min-width: 30px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--accent);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+}
+.lookbook-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 14px 2px 0;
+}
+.lookbook-eyebrow {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--warm);
+}
+.lookbook-title {
+  margin-top: 5px;
+  font-family: var(--font-display), 'Fraunces', 'Iowan Old Style', Georgia, serif;
+  font-size: clamp(1.15rem, 0.5vw + 1rem, 1.45rem);
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  color: var(--accent);
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 5px;
+}
+.lookbook-card:hover .lookbook-title {
+  text-decoration: underline;
+}
+.lookbook-desc {
+  margin-top: 7px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--ink-muted);
+}
+.lookbook-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: auto;
+  padding-top: 12px;
+  margin-top: 14px;
+  border-top: 1px solid var(--line);
+  font-size: 11.5px;
+  color: var(--ink-muted);
+}
+.lookbook-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.lookbook-cta svg {
+  transition: transform var(--dur-fast) var(--ease-out-expo);
+}
+.lookbook-card:hover .lookbook-cta svg,
+.lookbook-card:focus-visible .lookbook-cta svg {
+  transform: translateX(3px);
+}
+/* A focus ring for keyboard users — the card is a single link, so it needs one
+   that reads against the cream ground. */
+.lookbook-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 6px;
+}
+
+/* Editorial rhythm for definition rows (product "At a glance"): each row rises
+   as it enters, on the browser's own timeline where available. No JS, and a
+   browser without `view()` simply renders the rows — there is no hidden state. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .rows-rise > * {
+      animation: reveal-rise both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 60%;
+    }
+  }
+}
+
+/* ============================================
+   Skeleton loader
+   ============================================ */
+@keyframes shimmer {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: #f3f3f3;
+  border-radius: var(--radius-sm);
+}
+.skeleton::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.6) 50%, transparent 100%);
+  animation: shimmer 1.5s ease-in-out infinite;
+}
+
+/* ============================================
+   Article content typography
+   ============================================ */
+/* THE READING SURFACE (2026-11-24).
+   These articles are meant to be read on a phone, so the body gets what a
+   magazine gives it: a display-serif heading scale, a slightly larger lead
+   paragraph, real blockquotes, and a hairline between sections. Type and colour
+   only — nothing here costs a byte of JavaScript. */
+.article-content {
+  color: #3b3a49;
+  font-size: 1rem;
+  line-height: 1.78;
+  text-wrap: pretty;
+}
+.article-content h2 {
+  font-family: var(--font-display), 'Fraunces', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  font-size: clamp(1.35rem, 0.5vw + 1.2rem, 1.6rem);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  margin-top: 2.75rem;
+  margin-bottom: 0.75rem;
+  color: var(--accent);
+}
+.article-content h3 {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin-top: 2rem;
+  margin-bottom: 0.5rem;
+  color: var(--accent);
+}
+.article-content p { margin-bottom: 1.3rem; }
+/* The opening paragraph sets the pace of the whole piece. */
+.article-content > p:first-of-type {
+  font-size: 1.0625rem;
+  line-height: 1.72;
+  color: var(--ink);
+}
+.article-content ul,
+.article-content ol { margin-bottom: 1.3rem; padding-left: 1.35rem; }
+.article-content li { margin-bottom: 0.4rem; }
+.article-content li::marker { color: var(--warm); }
+.article-content a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.article-content a:hover { text-decoration-thickness: 2px; }
+.article-content blockquote {
+  margin: 1.75rem 0;
+  padding: 0.25rem 0 0.25rem 1.25rem;
+  border-left: 2px solid var(--sage, #7d8f7a);
+  font-family: var(--font-display), 'Fraunces', Georgia, serif;
+  font-size: 1.125rem;
+  line-height: 1.55;
+  color: var(--accent);
+}
+.article-content blockquote p { margin-bottom: 0.5rem; font-size: inherit; color: inherit; }
+.article-content img { border-radius: 14px; margin: 1.75rem 0; }
+.article-content hr { border: 0; border-top: 1px solid var(--line); margin: 2.5rem 0; }
+.article-content strong { color: var(--accent); font-weight: 600; }
+
+/* ============================================
+   Scrollbar
+   ============================================ */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #d8d2c7; border-radius: 999px; border: 2px solid #fff; }
+::-webkit-scrollbar-thumb:hover { background: #b9b1a3; }
+
+.no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* ============================================
+   Toast
+   ============================================ */
+@keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+.toast-enter { animation: slideIn 0.25s ease-out; }
+
+/* ============================================
+   Focus ring
+   ============================================ */
+*:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+/* On dark surfaces the accent ring vanishes — swap to white. */
+.on-dark *:focus-visible,
+.on-dark:focus-visible {
+  outline-color: rgba(255, 255, 255, 0.9);
+}
+
+/* ============================================
+   Smooth link transitions
+   ============================================ */
+a { transition: color var(--transition), opacity var(--transition); }
+
+/* ============================================
+   Button base reset
+   ============================================ */
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: 0.5; }
+
+/* ============================================
+   Skip link
+   ============================================ */
+.skip-link {
+  position: fixed;
+  top: -100px;
+  left: 1rem;
+  z-index: 100;
+  padding: 0.75rem 1.125rem;
+  border-radius: 0 0 10px 10px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  transition: top 200ms var(--ease-out-expo);
+}
+.skip-link:focus { top: 0; }
+
+/* ============================================
+   Motion preference
+   ============================================ */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .reveal-ready { opacity: 1; transform: none; }
+  /* the registered nodes too, or a reduced-motion visitor would be left with
+     hidden cards and a 0.01ms transition that never fires */
+  .reveal-pending,
+  .reveal-pending.is-visible { opacity: 1; transform: none; transition: none; }
+}
+
+/* ============================================
+   COMMERCE CHROME (2026-11-19)
+   --------------------------------------------
+   Owner instruction: "front design in same this screenshot … department,
+   category, sub category, product placements, and each major and minor
+   detail same as amazon.com." These primitives are the layout grammar of a
+   mass-market storefront — an orange chrome bar, a dark department rail,
+   white rounded merch cards on a warm canvas, and full-bleed product bands.
+
+   ADDITIVE ONLY: no existing token, class or admin surface is altered. The
+   editorial palette above still governs every non-catalogue page.
+   ============================================ */
+
+:root {
+  /* ============================================
+     PREMIUM EDITORIAL COMMERCE — 2026-12-09
+     Warm ivory, soft stone, deep ink. These are the SAME token names the
+     catalogue surfaces already consume; only their values were refined, so no
+     component, layout, product record or URL changes. The previous amber
+     "brand" and saturated forest green read as a deals site; they are replaced
+     by ink and stone so the photography carries the page.
+     ============================================ */
+  --brand: #1f2b33;        /* ink — replaces the old amber top bar */
+  --brand-deep: #16202a;
+  --brand-dark: #101820;
+  --forest: #1b2a26;       /* was #123a2e — deep warm slate-green */
+  --forest-deep: #131f1c;
+  --cream: #f6f2ec;        /* warm ivory ground */
+  --card-line: #e5dfd6;    /* soft stone hairline */
+  --gold: #b08a52;         /* antique brass, restrained */
+  --stone: #eae4da;
+  --stone-deep: #d8d0c4;
+  --ivory-paper: #fbf9f6;
+  --chrome-h: 104px;
+}
+
+/* Page canvas — the warm ivory ground the cards sit on. */
+.shop-canvas { background: var(--cream); }
+
+/* The catalogue card: a quiet object on ivory. Almost no chrome — a stone
+   hairline and a whisper of lift on hover, so the photograph is the interface. */
+.shop-card {
+  display: flex;
+  flex-direction: column;
+  background: var(--ivory-paper);
+  border: 1px solid var(--card-line);
+  border-radius: 4px;
+  padding: 0.75rem;
+  height: 100%;
+  transition: border-color var(--dur-base) var(--ease-out-expo),
+              box-shadow var(--dur-base) var(--ease-out-expo);
+}
+.shop-card:hover {
+  border-color: var(--stone-deep);
+  box-shadow: 0 1px 2px rgba(27, 25, 38, 0.04), 0 18px 34px -26px rgba(27, 25, 38, 0.35);
+}
+
+/* Card head: the article name set as an editorial line, ink on ivory. */
+.shop-card-title {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-family: var(--font-display), 'Fraunces', 'Iowan Old Style', Georgia, serif;
+  font-size: 1.0625rem;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: -0.005em;
+  color: var(--ink);
+}
+
+/* The 2x2 tile grid every card is built from. */
+.shop-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+.shop-tile { display: flex; flex-direction: column; min-width: 0; }
+.shop-tile-art {
+  position: relative;
+  display: block;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--stone);
+}
+.shop-tile-art img { width: 100%; height: 100%; object-fit: cover; transition: transform 600ms var(--ease-out-expo); }
+.shop-tile:hover .shop-tile-art img { transform: scale(1.04); }
+.shop-tile-name {
+  margin-top: 0.4rem;
+  font-size: 0.78rem;
+  line-height: 1.3;
+  color: var(--ink-muted);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+/* Full-bleed merch band (dark ground) with its own heading. */
+.shop-band { background: var(--forest); color: #fff; }
+.shop-band-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: clamp(1.05rem, 0.55vw + 0.9rem, 1.35rem);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: #fff;
+}
+.shop-band-head:hover { text-decoration: underline; text-underline-offset: 4px; }
+
+/* Horizontal product rail — arrows on desktop, swipe everywhere. */
+.rail-track {
+  display: flex;
+  gap: 0.75rem;
+  overflow-x: auto;
+  scroll-behavior: smooth;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  padding-bottom: 2px;
+}
+.rail-track::-webkit-scrollbar { display: none; }
+.rail-item { scroll-snap-align: start; flex: 0 0 auto; }
+.rail-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 5;
+  display: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(15, 17, 17, 0.08);
+  border-radius: 9999px;
+  background: #fff;
+  color: #0f1111;
+  box-shadow: 0 3px 10px rgba(15, 17, 17, 0.22);
+  transition: background 160ms ease, opacity 160ms ease;
+}
+.rail-arrow:hover { background: #f4efe6; }
+.rail-arrow[data-at-end='true'] { opacity: 0; pointer-events: none; }
+@media (min-width: 1024px) { .rail-arrow { display: flex; } }
+
+/* Product card inside a rail — white tile, art on top, text below. */
+.rail-card {
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  color: var(--ink);
+  border-radius: 3px;
+  padding: 0.65rem;
+  height: 100%;
+}
+
+/* Chrome bars. */
+.chrome-bar { background: var(--brand); color: #fff; }
+.chrome-nav { background: var(--forest); color: rgba(255, 255, 255, 0.92); }
+.chrome-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  height: 2rem;
+  padding-inline: 0.55rem;
+  border-radius: 4px;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+.chrome-link:hover { border-color: rgba(255, 255, 255, 0.35); }
+
+/* Shown only in an approval build (see the RAIL_PREVIEW block in the public
+   layout): states the real breakpoint so a narrow preview pane cannot mislead. */
+.ad-preview-ribbon {
+  position: fixed;
+  inset-inline-start: 12px;
+  bottom: 12px;
+  z-index: 90;
+  max-width: min(92vw, 520px);
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius-md);
+  background: var(--ink);
+  color: #fff;
+  font-size: 12px;
+  line-height: 1.35;
+  box-shadow: var(--shadow-lg);
+}
+
+/* Alaya storefront — reference-inspired commerce layout, scoped away from admin.
+   Catalogue content, images and destinations still come from the existing data layer. */
+.storefront {
+  --cream: #f6f2ec;
+  --card-line: #e5dfd6;
+  --forest: #1b2a26;
+  --brand: #1f2b33;
+  --ivory-paper: #fbf9f6;
+  --stone: #eae4da;
+  --stone-deep: #d8d0c4;
+  background: #f6f2ec;
+}
+.store-disclosure {
+  background: #16202a;
+  color: #f4e9e4;
+  padding: 6px 16px;
+  text-align: center;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.store-disclosure a { color: #d8c3a5; text-decoration: underline; text-underline-offset: 2px; }
+.storefront .chrome-bar { background: var(--ink); }
+.storefront .chrome-nav { background: var(--forest); }
+.storefront .chrome-link:hover { background: rgba(255,255,255,.09); }
+.storefront .shop-canvas { background: var(--cream); padding-bottom: 1px; }
+.storefront .shop-card { border-radius: 4px; border-color: var(--card-line); }
+.storefront .storefront-rail { background: var(--ivory-paper); color: var(--ink); margin: 0 var(--gutter); border: 1px solid var(--card-line); border-radius: 4px; }
+.storefront .storefront-rail .container-page { padding: 20px; }
+.storefront .storefront-rail .shop-band-head { color: var(--ink); }
+.storefront .storefront-rail .text-white\/70,
+.storefront .storefront-rail .text-white\/85 { color: var(--ink-muted); }
+.storefront .rail-card { border: 1px solid var(--card-line); border-radius: 3px; }
+.storefront .section-eyebrow { color: var(--gold); }
+.storefront .btn-primary { background: var(--ink); border-color: var(--ink); }
+@media (max-width: 639px) {
+  .storefront .storefront-rail { margin-inline: var(--gutter); }
+  .storefront .storefront-rail .container-page { padding: 15px; }
+}
+.storefront #main { background: var(--ivory-paper); }
+.storefront footer { background: var(--forest-deep); }
+.storefront .product-detail h1 { font-family: var(--font-sans), sans-serif; font-weight: 700; letter-spacing: -0.025em; }
+.storefront .product-detail #buy { border-color: #d8d0c4; box-shadow: 0 4px 20px rgba(22,32,42,.06); }
+.storefront .catalogue-page > header { border-color: #e5dfd6; }
+.storefront .shop-card a:focus-visible, .storefront .chrome-link:focus-visible,
+.storefront .store-disclosure a:focus-visible { outline: 3px solid #b57452; outline-offset: 3px; }
+/* Keep the accent treatment consistent on catalogue, category and product pages. */
+.storefront .bg-brand { background-color: #1f2b33; }
+.storefront .bg-forest { background-color: #1b2a26; }
+.storefront .bg-forest-deep { background-color: #131f1c; }
+.storefront .text-forest { color: #1b2a26; }
+.storefront .border-forest { border-color: #1b2a26; }
+
+/* Reference-style gallery: thumb preview on hover/focus, touch-friendly row on small screens. */
+.storefront .product-gallery { display: flex; flex-direction: column; gap: 12px; }
+.storefront .gallery-frame { order: 1; border-radius: 8px; background: #f8f6f5; }
+.storefront .gallery-thumbnails { order: 2; margin: 0; overflow-x: auto; padding: 3px; }
+.storefront .gallery-thumbnails button { border-radius: 6px; }
+.storefront .gallery-thumbnails button[aria-pressed='true'] { border-color: #7d4c69; box-shadow: 0 0 0 2px #dbc2d0; }
+@media (min-width: 640px) {
+  .storefront .product-gallery { flex-direction: row; align-items: flex-start; }
+  .storefront .gallery-frame { order: 2; flex: 1; min-width: 0; }
+  .storefront .gallery-thumbnails { order: 1; flex-direction: column; flex-shrink: 0; overflow: visible; }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .storefront .gallery-image-trigger { overflow: hidden; }
+  .storefront .gallery-image-trigger:hover img { transform: scale(1.6); transform-origin: var(--zoom-x, 50%) var(--zoom-y, 50%); transition: transform .16s ease-out; }
+}
+/* A real retailer panel beside the product, not a simulated cart or price. */
+.storefront .product-buy-panel { min-width: 0; }
+@media (min-width: 1200px) {
+  .storefront .product-overview { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(220px, .58fr); gap: 24px; align-items: start; }
+  .storefront .product-buy-panel { position: sticky; top: 112px; }
+}
+@media (min-width: 1024px) and (max-width: 1199px) {
+  .storefront .product-buy-panel { grid-column: 2; }
+}
+/* Department hero keeps the owner's own banner images and destinations. */
+.storefront .department-carousel { position: relative; overflow: hidden; border-radius: 8px; background: #16202a; }
+.storefront .department-carousel-slide[hidden] { display: none; }
+.storefront .department-hero-link { height: clamp(280px, 34vw, 490px); }
+.storefront .department-carousel-arrow { position: absolute; z-index: 3; top: 42%; width: 38px; height: 72px; background: rgba(22,32,42,.58); color: white; font-size: 34px; line-height: 1; border-radius: 4px; }
+.storefront .department-carousel-arrow:hover { background: #16202a; }
+.storefront .department-carousel-arrow.previous { left: 8px; }
+.storefront .department-carousel-arrow.next { right: 8px; }
+.storefront .department-carousel-dots { position: absolute; z-index: 3; right: 12px; bottom: 8px; max-width: calc(100% - 24px); display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px; }
+.storefront .department-carousel-dots button { display: grid; place-items: center; width: 16px; height: 24px; background: transparent; }
+.storefront .department-carousel-dots button::after { content: ''; height: 10px; width: 10px; border-radius: 100%; background: rgba(255,255,255,.55); box-shadow: 0 0 0 1px rgba(22,32,42,.45); }
+.storefront .department-carousel-dots button[aria-pressed='true']::after { background: #fff; }
+.storefront .department-carousel button:focus-visible { outline: 3px solid #f2d4c4; outline-offset: 3px; }
+.storefront .discovery-links { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1px; margin-top: 14px; }
+.storefront .discovery-links a { display: flex; flex-direction: column; gap: 3px; background: #fff; padding: 16px; color: #16202a; }
+.storefront .discovery-links a:hover strong { color: #6f405c; text-decoration: underline; }
+.storefront .discovery-links strong { font-size: 13px; }
+.storefront .discovery-links span { color: #706872; font-size: 11px; }
+@media (min-width: 900px) { .storefront .discovery-links { grid-template-columns: repeat(4,minmax(0,1fr)); } }
+
+
+/* Mobile storefront only: retain the desktop composition and original artwork. */
+@media (max-width: 639px) {
+  /* The source banners are 3:1; don't crop them into an almost square phone slot. */
+  .storefront .department-hero-link { height: auto; aspect-ratio: 3 / 1; touch-action: pan-y; }
+  .storefront .department-carousel-arrow { top: auto; bottom: calc(40px + (100% - 40px) / 2); transform: translateY(50%); width: 40px; height: 44px; font-size: 28px; }
+  .storefront .department-carousel-dots { position: static; max-width: none; justify-content: flex-start; flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-inline: contain; background: #f7f4f3; gap: 0; scrollbar-width: thin; }
+  .storefront .department-carousel-dots button { flex: 0 0 24px; width: 24px; height: 40px; }
+  .storefront .department-carousel-dots button::after { background: #b4aab5; box-shadow: none; }
+  .storefront .department-carousel-dots button[aria-pressed='true']::after { background: #131f1c; }
+  .storefront .home-shopping-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .storefront .home-shopping-tools a { min-width: 0; padding: 12px; }
+  .storefront .product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .storefront .product-grid > * { min-width: 0; }
+  .storefront .shop-card { min-width: 0; }
+  .storefront .product-grid .shop-card h3 a { -webkit-line-clamp: 3; }
+  .storefront .shop-card .product-save-button,
+  .storefront .shop-card .product-compare-button { width: 44px; height: 44px; }
+  .storefront .shop-card .product-compare-button { top: 58px; }
+  .storefront .chrome-bar button[aria-label='Open menu'] { min-width: 44px; min-height: 44px; justify-content: center; }
+  .storefront .gallery-thumbnails { overscroll-behavior-inline: contain; }
+  /* Prevent iOS zooming on focus, without changing desktop controls. */
+  .storefront input:not([type='checkbox']):not([type='radio']),
+  .storefront select, .storefront textarea { font-size: 16px; }
+  .storefront .product-detail h1 { font-size: clamp(1.35rem, 5.5vw, 1.75rem); }
+}
+@media (max-width: 1023px) {
+  .storefront .product-detail { padding-bottom: calc(6rem + env(safe-area-inset-bottom)); }
+  .storefront .product-detail #buy { scroll-margin-top: 170px; }
+}
+
+/* ============================================
+   EDITORIAL RHYTHM — 2026-12-09
+   Typographic refinement only: same classes, same markup, same data. Larger
+   display sizes, more air above a section, a quieter eyebrow in brass.
+   ============================================ */
+.section-eyebrow {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.section-title {
+  font-family: var(--font-display), 'Fraunces', 'Iowan Old Style', Georgia, serif;
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  line-height: 1.12;
+  color: var(--ink);
+}
+.section-subtitle { color: var(--ink-muted); line-height: 1.65; }
+@media (min-width: 768px) {
+  .section-title { font-size: clamp(1.6rem, 2.6vw, 2.4rem); }
+  .section-subtitle { font-size: 0.95rem; }
+}
+/* The card grid breathes like a magazine page, not a marketplace. */
+.storefront .product-grid { row-gap: 2.25rem; }
+@media (min-width: 1024px) {
+  .storefront .product-grid { column-gap: 1.5rem; }
+}

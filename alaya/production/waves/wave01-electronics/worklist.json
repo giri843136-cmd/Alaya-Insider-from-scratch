@@ -1,0 +1,426 @@
+[
+ {
+  "slug": "smartphones-feature-phones",
+  "title": "Smartphones & Feature Phones",
+  "sub": "Personal Tech & Mobile",
+  "query": "smartphones flat lay",
+  "lighting": "cool precise studio",
+  "human": "none",
+  "filename": "alaya-insider-category-electronics-smartphones-feature-phones",
+  "pexels_ids": [
+   24181865,
+   21854468,
+   14486282,
+   47261
+  ],
+  "used_pexels_id": 24181865
+ },
+ {
+  "slug": "phone-protection-charging",
+  "title": "Phone Protection & Charging",
+  "sub": "Personal Tech & Mobile",
+  "query": "phone case",
+  "lighting": "cool precise studio",
+  "human": "none",
+  "filename": "alaya-insider-category-electronics-phone-protection-charging",
+  "pexels_ids": [
+   374117,
+   374140,
+   8473458,
+   19557532
+  ],
+  "used_pexels_id": 374117
+ },
+ {
+  "slug": "tablets-e-readers",
+  "title": "Tablets & E-Readers",
+  "sub": "Personal Tech & Mobile",
+  "query": "tablet e-reader",
+  "lighting": "cool precise studio",
+  "human": "none",
+  "filename": "alaya-insider-category-electronics-tablets-e-readers",
+  "pexels_ids": [
+   1329571,
+   5062398,
+   8531176,
+   28485960
+  ],
+  "used_pexels_id": 1329571
+ },
+ {
+  "slug": "laptops-notebooks",
+  "title": "Laptops & Notebooks",
+  "sub": "Computers & Work",
+  "query": "laptop workspace",
+  "lighting": "cool precise studio",
+  "human": "none",
+  "filename": "alaya-insider-category-electronics-laptops-notebooks",
+  "pexels_ids": [
+   265144,
+   4559527,
+   6893890
+  ],
+  "used_pexels_id": 265144
+ },
+ {
+  "slug": "desktop-pcs-components",
+  "title": "Desktop PCs & Components",
+  "sub": "Computers & Work",
+  "query": "pc build components",
+  "lighting": "cool precise studio",
+  "human": "none",
+  "filename": "alaya-insider-category-electronics-desktop-pcs-components",
+  "pexels_ids": [
+   35713954,
+   35569902,
+   19716297,
+   33693709
+  ],
+  "used_pexels_id": 35713954
+ },
+ {
+  "slug": "monitors-everyday-peripherals",
+  "title": "Monitors & Everyday Peripherals",
+  "sub": "Computers & Work",
+  "query": "computer monitor desk setup",
+  "lighting": "cool precise studio",
+  "human": "none",
+  "filename": "alaya-insider-category-electronics-monitors-everyday-peripherals",
+  "pexels_ids": [
+   326513,
+   1714202,
+   7172650,
+   5499551
+  ],
+  "used_pexels_id": 326513
+ },
+ {
+  "slug": "storage-printing-networking",
+  "title": "Storage, Printing & Networking",
+  "sub": "Computers & Work",
+  "query": "printer office",
+  "lighting": "cool precise studio",
+  "human": "none",
+  "filename": "alaya-insider-category-electronics-storage-printing-networking",
+  "pexels_ids": [
+   7014415,
+   9574569,
+   4218546,
+   8297818
+  ],
+  "used_pexels_id": 7014415
+ },
+ {
+  "slug": "headphones-earbuds",
+  "title": "Headphones & Earbuds",
+  "sub": "Audio & Listening",
+  "query": "headphones",
+  "lighting": "cool precise studio",
+  "human": "none",
+  "filename": "alaya-insider-category-electronics-headphones-earbuds",
+  "pexels_ids": [
+   3394656,
+   7772548,
+   9058883,
+   6587328
+  ],
+  "used_pexels_id": 3394656
+ },
+ {
+  "slug": "speakers-soundbars",
+  "title": "Speakers & Soundbars",
+  "sub": "Audio & Listening",
+  "query": "speaker",
+  "lighting": "cool precise studio",
+  "human": "none",
+  "filename": "alaya-insider-category-electronics-speakers-soundbars",
+  "pexels_ids": [
+   12021852,
+   29617989,
+   32280695,
+   4917455
+  ],
+  "used_pexels_id": 12021852
+ },
+ {
+  "slug": "home-audio-turntables",
+  "title": "Home Audio & Turntables",
+  "sub": "Audio & Listening",
+  "query": "turntable vinyl record player",
+  "lighting": "cool precise studio",
+  "human": "none",
+  "filename": "alaya-insider-category-electronics-home-audio-turntables",
+  "pexels_ids": [
+   18430331,
+   30858638,
+   27815648,
+   36471696
+  ],
+  "used_pexels_id": 18430331
+ },
+ {
+  "slug": "microphones-creator-audio",
+  "title": "Microphones & Creator Audio",
+  "sub": "Audio & Listening",
+  "query": "microphone studio recording",
+  "lighting": "cool precise studio",
+  "human": "none",
+  "filename": "alaya-insider-category-electronics-microphones-creator-audio",
+  "pexels_ids": [
+   13521352,
+   7301210,
+   2097428,
+   31213674
+  ],
+  "used_pexels_id": 13521352
+ },
+ {
+  "slug": "tvs-streaming",
+  "title": "TVs & Streaming",
+  "sub": "Home Tech & Entertainment",
+  "query": "television living room",
+  "lighting": "cool precise studio",
+  "human": "none",
+  "filename": "alaya-insider-category-electronics-tvs-streaming",
+  "pexels_ids": [
+   6316063,
+   6782368,
+   6636297
+  ],
+  "used_pexels_id": 6316063
+ },
+ {
+  "slug": "projectors-home-cinema",
+  "title": "Projectors & Home Cinema",
+  "sub": "Home Tech & Entertainment",
+  "query": "home cinema projector",
+  "lighting": "cool precise studio",
+  "human": "none",
+  "filename": "alaya-insider-category-electronics-projectors-home-cinema",
+  "pexels_ids": [
+   34786572,
+   19374140,
+   3131971
+  ],
+  "used_pexels_id": 34786572
+ },
+ {
+  "slug": "smart-home-wi-fi",
+  "title": "Smart Home & Wi-Fi",
+  "sub": "Home Tech & Entertainment",
+  "query": "smart home device",
+  "lighting": "cool precise studio",
+  "human": "none",
+  "filename": "alaya-insider-category-electronics-smart-home-wi-fi",
+  "pexels_ids": [
+   22307556,
+   19089175,
+   28940390,
+   4790278
+  ],
+  "used_pexels_id": 22307556
+ },
+ {
+  "slug": "home-security-sensors",
+  "title": "Home Security & Sensors",
+  "sub": "Home Tech & Entertainment",
+  "query": "home security camera",
+  "lighting": "cool precise studio",
+  "human": "none",
+  "filename": "alaya-insider-category-electronics-home-security-sensors",
+  "pexels_ids": [
+   33104381,
+   29291981,
+   28940577,
+   430208
+  ],
+  "used_pexels_id": 33104381
+ },
+ {
+  "slug": "cameras-lenses",
+  "title": "Cameras & Lenses",
+  "sub": "Cameras & Creative Tech",
+  "query": "camera lens",
+  "lighting": "cool precise studio",
+  "human": "none",
+  "filename": "alaya-insider-category-electronics-cameras-lenses",
+  "pexels_ids": [
+   1088491,
+   1144699,
+   1595241,
+   11713436
+  ],
+  "used_pexels_id": 1088491
+ },
+ {
+  "slug": "photo-video-accessories",
+  "title": "Photo & Video Accessories",
+  "sub": "Cameras & Creative Tech",
+  "query": "camera tripod photography equipment",
+  "lighting": "cool precise studio",
+  "human": "none",
+  "filename": "alaya-insider-category-electronics-photo-video-accessories",
+  "pexels_ids": [
+   9432928,
+   10402891,
+   33956364,
+   37033778
+  ],
+  "used_pexels_id": 9432928
+ },
+ {
+  "slug": "drones-action-cameras",
+  "title": "Drones & Action Cameras",
+  "sub": "Cameras & Creative Tech",
+  "query": "drone flying",
+  "lighting": "cool precise studio",
+  "human": "none",
+  "filename": "alaya-insider-category-electronics-drones-action-cameras",
+  "pexels_ids": [
+   3070563,
+   4173473,
+   5555813
+  ],
+  "used_pexels_id": 3070563
+ },
+ {
+  "slug": "smartwatches",
+  "title": "Smartwatches",
+  "sub": "Wearables & Personal Tech",
+  "query": "smartwatch",
+  "lighting": "cool precise studio",
+  "human": "none",
+  "filename": "alaya-insider-category-electronics-smartwatches",
+  "pexels_ids": [
+   5081914,
+   51011,
+   18662969,
+   30707908
+  ],
+  "used_pexels_id": 5081914
+ },
+ {
+  "slug": "fitness-trackers-smart-rings",
+  "title": "Fitness Trackers & Smart Rings",
+  "sub": "Wearables & Personal Tech",
+  "query": "fitness tracker wrist",
+  "lighting": "cool precise studio",
+  "human": "none",
+  "filename": "alaya-insider-category-electronics-fitness-trackers-smart-rings",
+  "pexels_ids": [
+   4426516,
+   374133,
+   7671474,
+   5038817
+  ],
+  "used_pexels_id": 4426516
+ },
+ {
+  "slug": "smart-eyewear-personal-devices",
+  "title": "Smart Eyewear & Personal Devices",
+  "sub": "Wearables & Personal Tech",
+  "query": "smart glasses",
+  "lighting": "cool precise studio",
+  "human": "none",
+  "filename": "alaya-insider-category-electronics-smart-eyewear-personal-devices",
+  "pexels_ids": [
+   40180238,
+   1309725,
+   7561900
+  ],
+  "used_pexels_id": 40180238
+ },
+ {
+  "slug": "consoles-handheld-gaming",
+  "title": "Consoles & Handheld Gaming",
+  "sub": "Gaming & Play",
+  "query": "game console",
+  "lighting": "cool precise studio",
+  "human": "none",
+  "filename": "alaya-insider-category-electronics-consoles-handheld-gaming",
+  "pexels_ids": [
+   8762849,
+   28978366,
+   1367036,
+   4526481
+  ],
+  "used_pexels_id": 8762849
+ },
+ {
+  "slug": "games-controllers-accessories",
+  "title": "Games, Controllers & Accessories",
+  "sub": "Gaming & Play",
+  "query": "game controller",
+  "lighting": "cool precise studio",
+  "human": "none",
+  "filename": "alaya-insider-category-electronics-games-controllers-accessories",
+  "pexels_ids": [
+   7862390,
+   7871558,
+   9409819
+  ],
+  "used_pexels_id": 7862390
+ },
+ {
+  "slug": "pc-gaming-virtual-reality",
+  "title": "PC Gaming & Virtual Reality",
+  "sub": "Gaming & Play",
+  "query": "pc gaming setup",
+  "lighting": "cool precise studio",
+  "human": "none",
+  "filename": "alaya-insider-category-electronics-pc-gaming-virtual-reality",
+  "pexels_ids": [
+   7562271,
+   7776217,
+   7562349
+  ],
+  "used_pexels_id": 7562271
+ },
+ {
+  "slug": "chargers-cables-adapters",
+  "title": "Chargers, Cables & Adapters",
+  "sub": "Power & Connectivity",
+  "query": "usb cables charger",
+  "lighting": "cool precise studio",
+  "human": "none",
+  "filename": "alaya-insider-category-electronics-chargers-cables-adapters",
+  "pexels_ids": [
+   5208826,
+   3921708,
+   3921630,
+   4219867
+  ],
+  "used_pexels_id": 5208826
+ },
+ {
+  "slug": "batteries-portable-power",
+  "title": "Batteries & Portable Power",
+  "sub": "Power & Connectivity",
+  "query": "power bank charging",
+  "lighting": "cool precise studio",
+  "human": "none",
+  "filename": "alaya-insider-category-electronics-batteries-portable-power",
+  "pexels_ids": [
+   10104285,
+   37475677,
+   518530
+  ],
+  "used_pexels_id": 10104285
+ },
+ {
+  "slug": "hubs-protection-backup-power",
+  "title": "Hubs, Protection & Backup Power",
+  "sub": "Power & Connectivity",
+  "query": "usb hub desk",
+  "lighting": "cool precise studio",
+  "human": "none",
+  "filename": "alaya-insider-category-electronics-hubs-protection-backup-power",
+  "pexels_ids": [
+   10359906,
+   33813267,
+   16886332,
+   3639031
+  ],
+  "used_pexels_id": 10359906
+ }
+]

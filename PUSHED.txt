@@ -1,0 +1,41 @@
+--- POST-AO MERGE + DEPLOY RITUAL + HYGIENE (2026-10-03) ---
+merge: owner clicked PR #7 -> bd31898 (parents c71a66b + 6abc69c, conflict-free); main ff-ed locally
+canary: x-app-rev bd31898 at poll 1 (2026-10-03T07:56:18Z) == merged tip — AO provenance close LIVE
+suite: 103/103, 932 passed + 1 skipped + 1 todo, 0 failed (AM5 green on main FIRST time); tsc clean; eslint baseline 23/26
+finding: npm audit 7 high — NEW braces GHSA-vfj7-8cjw-p6xm (dev chain, tailwindcss 3.4.x; fix = Tailwind 4 major, owner decision)
+hygiene: 5 wip branches + Dependabot fix/patch-* deleted local+remote (PR #4 verified superseded: multer/next bump, main on next 16.3.6)
+halted before AP-1: PAYLOAD fashion-seed-v1.csv not received; heroes men/women/girls/boys.jpg still owner-pending
+--- TASK 18 CLOSED (2026-09-24) — all five units + ledger current ---
+pushed: c791187..2e66fa9 main -> main (ledger commit); canary: x-app-rev 2e66fa9 (poll 4) == pushed tip
+unit 5: c791187 — banner REMOVED (owner ruling; inventory: exactly one cookie, auth_token via admin
+  login route; banner governed nothing) + owner-pasted privacy/cookie copy published VERBATIM via a
+  template-only refresh (owner-edited rows never touched, guard-tested, runs every boot, idempotent)
+prod proof at c791187: homepage banner string = 0; Set-Cookie on anonymous load = 0;
+  /privacy-policy carries Click data / Cookies / Affiliate links sections incl. the 60-second
+  one-way summary + 180-day deletion sentences; /cookie-policy carries the same disclosure
+suite: 60/60 suites, 483 passed (1 skipped, 1 todo) at c791187; tsc clean
+guards this session: task18-click-durability 9/9, task18-earnings-readpath 5/5,
+  task18-event-integrity 13/13, task18-opportunistic-maintenance 12/12, privacy-copy-banner 6/6
+TASK 26: ledger corrected to DONE-VERIFIED (owner prod proof + agent re-check; ec06b80 on origin/main)
+deploy note: bd4aff7 stalled UNDEPLOYED ~50 min on 2026-09-24 before the pipeline caught up —
+  auto-deploy can lag; verify with OWNER-VERIFY section 0 before reading any prod claim
+open owner actions (unchanged): hPanel env reads (heap, SNAPSHOT_DIR, CREATORS_*, CRON_SECRET),
+  AUTH_SECRET rotation + admin password change, prod DB audit download, content rulings
+next queue items per ledger: TASK 19 (after hPanel cache toggle), TASK 9 (image provenance), TASK 14
+--- INCIDENT 2026-09-24 (production catalogue empty) — two units shipped, canary-proven ---
+unit 1: d0409f8 — cause (code-proven, ledger), catalogue-health counts on every admin list response,
+  persistent zero-published alarm in /admin/products, count-naming bulk-archive confirm,
+  POST /api/admin/products/bulk-restore (SHIPPED UNRUN — operator restores by hand),
+  price cell: stored 0 -> "no price", null -> "—", never a fabricated $0.00 Amazon price
+  guard catalogue-visibility-incident.guard.test.ts 14/14 (red 10/14); suite 62/62, 499 passed
+canary: x-app-rev d0409f8 at poll 4 (77491fc -> d0409f8, 2026-09-24 11:34 UTC)
+unit 2: ae72575 — import key: asin column = stable external key (alive match updates in place,
+  deleted match refused, in-file clash refused), title fallback only with named
+  ambiguity/duplicate refusals, slug column must match the name; supersedes P4 warned re-suffix
+  guard incident-import-key.guard.test.ts 11/11 (red 11/11); suite 63/63, 511 passed; tsc clean
+canary: x-app-rev ae72575 at poll 5 (d0409f8 -> ae72575, 2026-09-24 12:02 UTC)
+NOT RUN, BY RULE: bulk-restore has never been executed against prod; no prod data touched by the agent.
+--- DELETION-SEMANTICS 2026-09-24 ---
+f3c8305  Deletion semantics: permanent delete (purge) with tombstone, 410 at original URL, recycle-bin labels, gated expiry sweep
+         Red-first 23/25 (purge-semantics.guard.test.ts). 64/64 suites, 536 passed, tsc clean.
+         Canary: 7ccb1f3 -> f3c8305 (poll 3, 2026-09-25 04:23 UTC). Nothing purged on prod; no UI wired.

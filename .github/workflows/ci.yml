@@ -1,0 +1,142 @@
+name: Continuous integration
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Lint, tests, types and production build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      AUTH_SECRET: ci-only-secret-never-used-in-production-0123456789
+      ADMIN_SEED_PASSWORD: ci-only-password-never-used-in-production
+      DATABASE_PATH: /tmp/alaya-ci.db
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - name: Verify npm includes build-time dev dependencies
+        run: |
+          npm config get include | tr ',' '\\n' | grep -Fxq dev
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Audit full dependency tree for high and critical vulnerabilities
+        run: npm audit --audit-level=high
+      # Moderate findings in build/test-only packages must not be confused with
+      # production runtime exposure. This separate gate fails on ANY moderate
+      # or higher issue in dependencies required by the deployed application.
+      - name: Audit production dependencies for moderate and higher vulnerabilities
+        run: npm_config_include=prod npm audit --omit=dev --audit-level=moderate
+      - name: Lint
+        run: npm run lint
+      - name: Type check
+        run: npx tsc --noEmit
+      - name: Run CSV import regression tests first
+        run: npm test -- --runInBand --runTestsByPath src/lib/__tests__/import-security.test.ts src/lib/__tests__/product-import-full-editor-fields.test.ts
+      # SOURCE IDENTITY IN CI — read this before reordering or deleting it.
+      #
+      # `.build-identity.json` is GITIGNORED: it is generated (baked) at archive
+      # time and at build time, never committed. A fresh checkout therefore has
+      # NO manifest, so the `committed-identity` guard is unsatisfiable unless a
+      # bake has run first. Deleting the bake step does not make CI stricter —
+      # it makes that guard fail every time with
+      #
+      #   source identity INVALID: no .build-identity.json (ENOENT)
+      #   filesChecked: 0
+      #
+      # which is what turned run 48522915666 red on 2026-12-10.
+      #
+      # Order: bake → verify → build. `npm run build` bakes again, which is a
+      # no-op on a clean tree, and then stamps `.next/build-marker.json` from
+      # the same checkout — so the marker, the manifest and HEAD cannot
+      # disagree. Verifying between bake and build means a bake that produced a
+      # manifest not matching its tree is named HERE, by file, instead of as a
+      # vague "stale build output" from two suites downstream.
+      #
+      # Note the honest limit: on a fresh checkout this verifies that the BAKE
+      # is correct, not that a shipped manifest was untampered. That guarantee
+      # is exercised by build-identity-baked.guard.test.ts against the archive
+      # and the restored host tree, where the manifest is the real one.
+      - name: Bake git-less source identity for integration tests
+        run: node scripts/bake-committed-identity.mjs && test -s .build-identity.json
+      - name: Verify the baked source identity matches its tree
+        run: |
+          node --input-type=module -e "
+            import { verifyBakedIdentity } from './scripts/lib/source-identity.mjs';
+            const r = verifyBakedIdentity(process.cwd());
+            if (!r.ok) { console.error('source identity INVALID: ' + r.reason); process.exit(1); }
+            if (!(r.filesChecked > 1000)) { console.error('only ' + r.filesChecked + ' files checked'); process.exit(1); }
+            console.log('source identity ok: ' + r.filesChecked + ' files, ' + r.sha.slice(0, 7));
+          "
+      - name: Build production application
+        run: npm run build
+      - name: Run full regression suite
+        # `tee` so the failures survive in a FILE. The job log is served by a
+        # separate results-receiver that has been returning EOF for these runs,
+        # so a red suite gave no way to name the failing test — the one thing
+        # needed to fix it. The output is captured, echoed, and uploaded below.
+        run: |
+          set -o pipefail
+          mkdir -p artifacts
+          set +e
+          npm test -- --runInBand 2>&1 | tee artifacts/jest-full.log
+          status=${PIPESTATUS[0]}
+          set -e
+
+          # Name the failures where a reader can SEE them.
+          #
+          # The job log is served by results-receiver and the artifacts by an
+          # Azure blob host; both have been unreachable from the reviewing
+          # environment, so a red suite said only "exit code 1". A workflow
+          # annotation is visible through the check-runs API, so the failing
+          # suite names and their assertion lines are echoed as ::error:: here.
+          #
+          # GitHub keeps at most TEN annotations per step and silently drops the
+          # rest, so what is emitted first is what survives. A first version
+          # grepped `^(FAIL|  ● )` and filled all ten slots with "● Console"
+          # headers — the generic "Test suite failed to run / console banner"
+          # entry that names no test at all — so the red run still named nothing.
+          # Console headers are therefore dropped, and a `●` block is reduced to
+          # its test title (the block's first line) rather than its stack.
+          if [ "$status" -ne 0 ]; then
+            echo "::error::Full regression suite failed — failing suites follow."
+            {
+              grep -E '^FAIL ' artifacts/jest-full.log
+              grep -E '^  ● ' artifacts/jest-full.log | grep -vE '^  ● Console' | sed -E 's/^  ● //; s/^(.*) › .*$/\1/' | sort -u | sed 's/^/FAILED: /'
+            } | head -9 | while IFS= read -r line; do
+              echo "::error::${line}"
+            done
+            # The tail carries "Tests: N failed" — the count the annotation
+            # can never show on its own.
+            grep -E '^(Test Suites|Tests):' artifacts/jest-full.log | while IFS= read -r line; do
+              echo "::warning::${line}"
+            done
+            exit "$status"
+          fi
+
+      - name: Upload test output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jest-full-log
+          path: artifacts/jest-full.log
+          if-no-files-found: warn
+          retention-days: 7

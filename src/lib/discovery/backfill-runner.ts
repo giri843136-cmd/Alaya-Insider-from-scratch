@@ -1,0 +1,138 @@
+/**
+ * RUN THE BACKFILLS TO FINISH — the engine behind the one-click button.
+ *
+ * WHY THIS IS A LIBRARY AND NOT IN THE ROUTE
+ * ------------------------------------------
+ * Every outbound model call in this codebase must live in the provider, behind
+ * the prompt fence, and import-security.test.ts enforces that by failing if an
+ * embedder import appears anywhere else. A route that called `embedText` itself
+ * would either break that guard or force it to be loosened — and a security guard
+ * is never loosened to make a feature fit. So the looping lives here, next to the
+ * provider, and the route only authorises and reports.
+ *
+ * WHY IT LOOPS
+ * ------------
+ * The panel used to expose a single batch: press, read a number, press again. On a
+ * 57k catalogue that is dozens of presses, and each press re-read the whole
+ * catalogue because the skip check ran after the expensive work. This function
+ * loops until the work is finished or a time budget runs out, and every step is
+ * idempotent, so calling it again — by a button, by cron, by anyone — is safe.
+ *
+ * WHAT IT WILL NOT DO
+ * -------------------
+ * It will not report success it does not have. `complete` is true only when both
+ * indexes reach the set they can actually cover; when the AI embedder falls back
+ * it says so and reports the embedder's own error rather than the reason being
+ * swallowed.
+ */
+import { embedText, embedImage, imageProviderConfig, providerConfig, providerStatus } from './provider';
+import { backfillIndex, backfillImageIndex, indexCoverage, invalidateImageIndex, invalidateIndex } from './vector-index';
+
+/** Stop starting new work after this long so a request can still answer. */
+const TIME_BUDGET_MS = 200_000;
+const PAGE = 100;
+
+export type ModalityOutcome = {
+  embedded: number;
+  skipped: number;
+  failed: number;
+  remaining: number;
+  rounds: number;
+  degraded: boolean;
+  fallbackModel: string | null;
+  fallbackReason: string | null;
+};
+
+export type BackfillRun = {
+  elapsedMs: number;
+  keyConfigured: boolean;
+  text: ModalityOutcome;
+  image: ModalityOutcome;
+  coverage: ReturnType<typeof indexCoverage>;
+  complete: boolean;
+  ceiling: { imageIndexable: number; productsWithoutImages: number; note: string };
+  message: string;
+};
+
+function emptyOutcome(): ModalityOutcome {
+  return { embedded: 0, skipped: 0, failed: 0, remaining: 0, rounds: 0, degraded: false, fallbackModel: null, fallbackReason: null };
+}
+
+async function drainText(deadline: number): Promise<ModalityOutcome> {
+  const cfg = providerConfig();
+  const out = emptyOutcome();
+  for (;;) {
+    if (Date.now() > deadline) break;
+    const r = await backfillIndex(cfg.name, cfg.model, (text) => embedText(text), { limit: PAGE });
+    out.rounds += 1;
+    out.embedded += r.embedded;
+    out.skipped += r.skipped;
+    out.failed += r.failed;
+    out.remaining = r.remaining;
+    // Nothing new happened: everything indexable is indexed, or the embedder is
+    // refusing every row. Either way another identical round is pointless.
+    if (r.embedded === 0 || r.remaining === 0) break;
+  }
+  return out;
+}
+
+async function drainImage(deadline: number): Promise<ModalityOutcome> {
+  const cfg = imageProviderConfig();
+  const out = emptyOutcome();
+  for (;;) {
+    if (Date.now() > deadline) break;
+    const r = await backfillImageIndex(cfg.name, cfg.model, (bytes, mime) => embedImage(bytes, mime), { limit: PAGE });
+    out.rounds += 1;
+    out.embedded += r.embedded;
+    out.skipped += r.skipped;
+    out.failed += r.failed;
+    out.remaining = r.remaining;
+    out.degraded = out.degraded || r.degraded;
+    out.fallbackModel = out.fallbackModel ?? r.fallbackModel;
+    out.fallbackReason = out.fallbackReason ?? r.fallbackReason;
+    if (r.embedded === 0 || r.remaining === 0) break;
+  }
+  return out;
+}
+
+/** Index everything that can be indexed. Safe to call repeatedly. */
+export async function backfillEverything(): Promise<BackfillRun> {
+  const started = Date.now();
+  const deadline = started + TIME_BUDGET_MS;
+  const status = providerStatus();
+
+  const text = await drainText(deadline);
+  const image = await drainImage(deadline);
+
+  invalidateIndex();
+  invalidateImageIndex();
+  const coverage = indexCoverage();
+
+  const textDone = coverage.text.percent >= 100;
+  const imageDone = coverage.image.percent >= 100;
+  const embeddedTotal = text.embedded + image.embedded;
+  const productsWithoutImages = Math.max(0, coverage.published - coverage.image.indexable);
+
+  return {
+    elapsedMs: Date.now() - started,
+    keyConfigured: status.hasKey,
+    text,
+    image,
+    coverage,
+    complete: textDone && imageDone,
+    ceiling: {
+      imageIndexable: coverage.image.indexable,
+      productsWithoutImages,
+      note:
+        productsWithoutImages > 0
+          ? `${productsWithoutImages} products have no photograph, so there is nothing to embed for them. The image bar is measured against the ${coverage.image.indexable} that do have one.`
+          : 'Every published product carries an image.',
+    },
+    message:
+      embeddedTotal === 0 && textDone && imageDone
+        ? 'Nothing to do — every indexable product is already indexed.'
+        : textDone && imageDone
+          ? `Done. Text ${coverage.text.indexed}/${coverage.text.indexable}, images ${coverage.image.indexed}/${coverage.image.indexable}.`
+          : `Indexed ${embeddedTotal} so far. Press again or let the schedule finish it.`,
+  };
+}

@@ -1,0 +1,306 @@
+import { ensureDbReady } from '@/lib/init';
+import getDb from '@/lib/db';
+import { publicProducts } from '@/lib/public-product';
+import { rankByFuzzy, suggestTerm, foldWords } from '@/lib/fuzzy-match';
+
+/**
+ * P5 (owner ruling 2026-09-22): ONE query implementation for the products
+ * catalogue, shared by the server-rendered /products page and the public
+ * /api/products route. Sharing the implementation is the point: the server
+ * render and any client-side fetch can never drift apart, so the page a
+ * crawler sees is exactly the page a JS user gets.
+ *
+ * Public read-only contract (unchanged from the route): published rows only,
+ * soft-deleted rows never, public allow-list projection. There is no
+ * ?status= or ?admin=true escape hatch here — admin reads use
+ * /api/admin/products.
+ */
+export interface ProductsPageQuery {
+  page?: number;
+  limit?: number;
+  search?: string;
+  category?: string;
+  brand?: string;
+  sort?: string;
+  featured?: string;
+  trending?: string;
+  editors_pick?: string;
+  minPrice?: string;
+  maxPrice?: string;
+  minRating?: string;
+}
+
+export interface ProductsPageData {
+  products: ReturnType<typeof publicProducts>;
+  pagination: { page: number; limit: number; total: number; totalPages: number };
+  /** The REAL catalogue total — the server render interpolates this. */
+  total: number;
+  /**
+   * TRUE when the exact text match found nothing and these rows are the
+   * typo-tolerant close matches. The page says so out loud; it never presents
+   * a guess as an exact result.
+   */
+  fuzzy?: boolean;
+  /** The word the visitor most likely meant, when the guess is confident. */
+  suggestion?: string | null;
+}
+
+export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<ProductsPageData> {
+  ensureDbReady();
+  const db = getDb();
+
+  const requestedPage = Math.max(1, Math.floor(q.page || 1));
+  const limit = Math.min(100, Math.max(1, Math.floor(q.limit || 20)));
+  const search = q.search || '';
+  const category = q.category || '';
+  const brand = q.brand || '';
+  const sort = q.sort || 'newest';
+  const minPrice = q.minPrice || '';
+  const maxPrice = q.maxPrice || '';
+  const minRating = q.minRating || '';
+
+  // ── FILTERS ─────────────────────────────────────────────────────────────
+  // Structural filters and the free-text predicate are composed separately, so
+  // the typo-tolerant fallback below can REPLACE the text predicate (AND-ing a
+  // second text condition onto a zero-match query would still be zero).
+  const baseWhere = ["p.status = 'published'", 'p.deleted_at IS NULL'];
+  const baseParams: any[] = [];
+
+  // AUDIT 2026-11-26: filters compared the raw string to the stored slug, so a
+  // hand-typed or bookmarked `/products?brand=Muji` (capital M) matched nothing
+  // while `brand=muji` returned six products. Slugs are case-insensitive
+  // identifiers; the comparison must be too.
+  if (category) {
+    const slug = category.trim().toLowerCase();
+    baseWhere.push('(LOWER(c.slug) = ? OR c.parent_id = (SELECT id FROM categories WHERE LOWER(slug) = ?))');
+    baseParams.push(slug, slug);
+  }
+  if (brand) {
+    // Slug OR exact display name, case-insensitively: `/products?brand=Le Creuset`
+    // is a link a person might type or share, and it used to return nothing.
+    baseWhere.push('(LOWER(b.slug) = ? OR LOWER(b.name) = ?)');
+    const normalised = brand.trim().toLowerCase();
+    baseParams.push(normalised, normalised);
+  }
+  if (q.featured === 'true') baseWhere.push('p.is_featured = 1');
+  if (q.trending === 'true') baseWhere.push('p.is_trending = 1');
+  if (q.editors_pick === 'true') baseWhere.push('p.is_editors_pick = 1');
+  // AUDIT 2026-11-26: `?min_price=abc` was parsed to NaN and pushed into the SQL,
+  // which quietly emptied the catalogue — an invalid filter must be IGNORED, not
+  // applied as "match nothing". A value that is present and numeric still filters.
+  const finite = (raw?: string): number | null => {
+    if (!raw) return null;
+    const value = Number.parseFloat(raw);
+    return Number.isFinite(value) ? value : null;
+  };
+  const minPriceValue = finite(minPrice);
+  const maxPriceValue = finite(maxPrice);
+  const minRatingValue = finite(minRating);
+  if (minPriceValue !== null) {
+    baseWhere.push('p.current_price >= ?');
+    baseParams.push(minPriceValue);
+  }
+  if (maxPriceValue !== null) {
+    baseWhere.push('p.current_price <= ?');
+    baseParams.push(maxPriceValue);
+  }
+  if (minRatingValue !== null) {
+    baseWhere.push('p.rating >= ?');
+    baseParams.push(minRatingValue);
+  }
+
+  const composeWhere = (text?: { sql: string; params: any[] }) => {
+    const clauses = text ? [...baseWhere, text.sql] : [...baseWhere];
+    const values = text ? [...baseParams, ...text.params] : [...baseParams];
+    return { sql: `WHERE ${clauses.join(' AND ')}`, params: values };
+  };
+
+  const likeText = search
+    ? {
+        sql: '(p.name LIKE ? OR p.short_description LIKE ? OR b.name LIKE ? OR p.tags LIKE ?)',
+        params: [`%${search}%`, `%${search}%`, `%${search}%`, `%${search}%`],
+      }
+    : undefined;
+
+  let whereState = composeWhere(likeText);
+
+  // Every ordering ends with p.id. Without a tiebreaker the database may return
+  // ties in any order it likes — SQLite happened to use insertion order, Postgres
+  // does not — so a catalogue seeded in one transaction could list its products
+  // differently on every request. This is a tiebreaker, not a new sort: the
+  // primary key only decides between rows the chosen sort cannot separate.
+  let orderBy = 'ORDER BY p.created_at DESC, p.id ASC';
+  switch (sort) {
+    case 'price_asc': orderBy = 'ORDER BY p.current_price ASC, p.id ASC'; break;
+    case 'price_desc': orderBy = 'ORDER BY p.current_price DESC, p.id ASC'; break;
+    case 'rating': orderBy = 'ORDER BY p.rating DESC, p.id ASC'; break;
+    case 'popular': orderBy = 'ORDER BY p.click_count DESC, p.id ASC'; break;
+    case 'featured': orderBy = 'ORDER BY p.is_featured DESC, p.created_at DESC, p.id ASC'; break;
+    case 'name_asc': orderBy = 'ORDER BY p.name ASC, p.id ASC'; break;
+    case 'oldest': orderBy = 'ORDER BY p.created_at ASC, p.id ASC'; break;
+  }
+
+  const runCount = (state: { sql: string; params: any[] }) =>
+    db.prepare(`
+      SELECT COUNT(*) as total FROM products p
+      LEFT JOIN brands b ON p.brand_id = b.id
+      LEFT JOIN categories c ON p.category_id = c.id
+      ${state.sql}
+    `).get(...state.params) as any;
+
+  let countResult = runCount(whereState);
+
+  /**
+   * TYPO-TOLERANT FALLBACK (2026-11-19, owner: "what if customer enter any
+   * spellings wrongly?"). The exact LIKE pass runs first, unmodified. Only if
+   * it found NOTHING does the catalogue get ranked by edit-distance similarity
+   * (bounded: 500 candidates, whole published set on this site) and the text
+   * predicate swapped for the matched ids. Structural filters stay applied.
+   */
+  let fuzzy = false;
+  let suggestion: string | null = null;
+  let fuzzyRank: string[] = [];
+
+  if (search && countResult.total === 0) {
+    const pool = db.prepare(`
+      SELECT p.id, p.name, p.tags, p.short_description, b.name as brand_name
+      FROM products p LEFT JOIN brands b ON p.brand_id = b.id
+      WHERE p.status = 'published' AND p.deleted_at IS NULL
+      LIMIT 500
+    `).all() as any[];
+    const hits = rankByFuzzy(
+      search,
+      pool,
+      (row: any) => `${row.name} ${row.brand_name || ''} ${row.tags || ''} ${row.short_description || ''}`,
+      40
+    );
+    if (hits.length) {
+      fuzzyRank = hits.map((h) => (h.item as any).id as string);
+      whereState = composeWhere({
+        sql: `p.id IN (${fuzzyRank.map(() => '?').join(',')})`,
+        params: fuzzyRank,
+      });
+      countResult = runCount(whereState);
+      fuzzy = true;
+      const vocabulary = pool.flatMap((row) => [
+        ...foldWords(row.name),
+        ...foldWords(row.brand_name || ''),
+      ]);
+      suggestion = suggestTerm(search, Array.from(new Set(vocabulary)));
+    }
+  }
+
+  // Clamp past-the-end pages to the last real page: /products?page=999 renders
+  // page N with 200 (and the page's own canonical), never an empty grid.
+  const totalPages = Math.max(1, Math.ceil(countResult.total / limit));
+  const page = Math.min(requestedPage, totalPages);
+  const offset = (page - 1) * limit;
+
+  const products = db.prepare(`
+    SELECT p.*, b.name as brand_name, b.slug as brand_slug,
+           c.name as category_name, c.slug as category_slug,
+           sc.name as subcategory_name, sc.slug as subcategory_slug
+    FROM products p
+    LEFT JOIN brands b ON p.brand_id = b.id
+    LEFT JOIN categories c ON p.category_id = c.id
+    LEFT JOIN categories sc ON p.subcategory_id = sc.id
+    ${whereState.sql}
+    ${orderBy}
+    LIMIT ? OFFSET ?
+  `).all(...whereState.params, limit, offset);
+
+  const parsed = products.map((p: any) => ({
+    ...p,
+    benefits: JSON.parse(p.benefits || '[]'),
+    pros: JSON.parse(p.pros || '[]'),
+    cons: JSON.parse(p.cons || '[]'),
+    gallery_images: JSON.parse(p.gallery_images || '[]'),
+    tags: JSON.parse(p.tags || '[]'),
+    specifications: JSON.parse(p.specifications || '{}'),
+    additional_retailers: JSON.parse(p.additional_retailers || '[]'),
+  }));
+
+  // A fuzzy result set is ordered by similarity, not by the visitor's chosen
+  // sort — SQL's IN() does not preserve order, so re-order here.
+  const ordered = fuzzy && fuzzyRank.length
+    ? [...parsed].sort((a: any, b: any) => fuzzyRank.indexOf(a.id) - fuzzyRank.indexOf(b.id))
+    : parsed;
+
+  return {
+    products: publicProducts(ordered),
+    fuzzy,
+    suggestion,
+    pagination: {
+      page,
+      limit,
+      total: countResult.total,
+      totalPages,
+    },
+    total: countResult.total,
+  };
+}
+
+/**
+ * Filter facets for the server-rendered filter bar. Public-safe columns
+ * only (id/name/slug/parent linkage — no admin fields).
+ */
+export function getFilterFacets(): { categories: any[]; brands: any[]; hasPrice: boolean; hasRating: boolean } {
+  ensureDbReady();
+  const db = getDb();
+  // A FACET IS A FILTER, NOT A TAXONOMY BROWSER.
+  //
+  // A category or brand that holds no live product is not offered: clicking it
+  // can only ever produce "No products found" — a dead control wearing a
+  // filter's clothes. Two visible symptoms this fixes: an emptied catalogue
+  // advertising sixteen departments and five brands over an empty grid, and
+  // the AS-1 parking anchor ("Legacy Storage (Parked)") appearing as a
+  // department (it holds no products, so it falls out here without a special
+  // case).
+  //
+  // DELIBERATELY NOT FILTERED BY ROUTE: legacy categories are parked (their
+  // /category/* route 404s) but some still hold live products, and those
+  // products ARE in the grid. The filter mirrors the catalogue, not the route
+  // tree — excluding them here would hide the products' only facet.
+  const categories = db.prepare(`
+    SELECT c.id, c.name, c.slug, c.parent_id, pc.name as parent_name
+    FROM categories c
+    LEFT JOIN categories pc ON c.parent_id = pc.id
+    WHERE c.id IN (
+      SELECT category_id FROM products
+      WHERE status = 'published' AND deleted_at IS NULL AND category_id IS NOT NULL
+    )
+    ORDER BY c.sort_order, c.name
+  `).all();
+  const brands = db.prepare(`
+    SELECT id, name, slug FROM brands
+    WHERE id IN (
+      SELECT brand_id FROM products
+      WHERE status = 'published' AND deleted_at IS NULL AND brand_id IS NOT NULL
+    )
+    ORDER BY name
+  `).all();
+  // OWNER CONTRACT (honesty): this catalogue carries no prices and no ratings —
+  // every row is NULL on both columns, deliberately. A control that sorts by a
+  // null column, or filters on a rating that cannot exist, is a promise the
+  // site cannot keep. The facets therefore report whether ANY published row
+  // carries each value, and the UI renders the control only when the data is
+  // real. Import priced/rated rows and the controls appear on their own.
+  // `IS NOT NULL` was the wrong question. Both columns are declared
+  // `REAL DEFAULT 0` (src/lib/schema.ts), so an imported row that carries no
+  // price and no rating is 0, not NULL — the probe reported every row as both
+  // priced and rated, switched the price and rating controls on, and sorted the
+  // catalogue with a thousand zero-price rows first. Ask whether a row carries a
+  // USABLE value instead: a positive price, a positive rating.
+  const probe = db.prepare(
+    `SELECT
+       SUM(CASE WHEN COALESCE(current_price, 0) > 0 THEN 1 ELSE 0 END) AS priced,
+       SUM(CASE WHEN COALESCE(rating, 0) > 0 THEN 1 ELSE 0 END) AS rated
+     FROM products WHERE status = 'published' AND deleted_at IS NULL`,
+  ).get() as { priced: number | null; rated: number | null };
+  return {
+    categories,
+    brands,
+    hasPrice: Number(probe?.priced ?? 0) > 0,
+    hasRating: Number(probe?.rated ?? 0) > 0,
+  };
+}

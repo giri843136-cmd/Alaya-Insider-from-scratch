@@ -1,0 +1,362 @@
+[
+  {
+    "slug": "cardio-home-training",
+    "parent": "Fitness & Training",
+    "title": "Cardio & Home Training",
+    "subtitle": "",
+    "wave": "08",
+    "dept": "sports",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      7174396
+    ],
+    "used_pexels_id": 7174396,
+    "filename_base": "alaya-insider-category-sports-cardio-home-training",
+    "jpg": "renders/alaya-insider-category-sports-cardio-home-training.jpg",
+    "webp": "renders/alaya-insider-category-sports-cardio-home-training.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "strength-resistance-training",
+    "parent": "Fitness & Training",
+    "title": "Strength & Resistance Training",
+    "subtitle": "",
+    "wave": "08",
+    "dept": "sports",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      8612034
+    ],
+    "used_pexels_id": 8612034,
+    "filename_base": "alaya-insider-category-sports-strength-resistance-training",
+    "jpg": "renders/alaya-insider-category-sports-strength-resistance-training.jpg",
+    "webp": "renders/alaya-insider-category-sports-strength-resistance-training.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "fitness-accessories-tracking",
+    "parent": "Fitness & Training",
+    "title": "Fitness Accessories & Tracking",
+    "subtitle": "",
+    "wave": "08",
+    "dept": "sports",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      7746517
+    ],
+    "used_pexels_id": 7746517,
+    "filename_base": "alaya-insider-category-sports-fitness-accessories-tracking",
+    "jpg": "renders/alaya-insider-category-sports-fitness-accessories-tracking.jpg",
+    "webp": "renders/alaya-insider-category-sports-fitness-accessories-tracking.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "yoga-pilates-equipment",
+    "parent": "Yoga & Mindful Movement",
+    "title": "Yoga & Pilates Equipment",
+    "subtitle": "",
+    "wave": "08",
+    "dept": "sports",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      37573625
+    ],
+    "used_pexels_id": 37573625,
+    "filename_base": "alaya-insider-category-sports-yoga-pilates-equipment",
+    "jpg": "renders/alaya-insider-category-sports-yoga-pilates-equipment.jpg",
+    "webp": "renders/alaya-insider-category-sports-yoga-pilates-equipment.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "stretching-mobility-tools",
+    "parent": "Yoga & Mindful Movement",
+    "title": "Stretching & Mobility Tools",
+    "subtitle": "",
+    "wave": "08",
+    "dept": "sports",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      4587695
+    ],
+    "used_pexels_id": 4587695,
+    "filename_base": "alaya-insider-category-sports-stretching-mobility-tools",
+    "jpg": "renders/alaya-insider-category-sports-stretching-mobility-tools.jpg",
+    "webp": "renders/alaya-insider-category-sports-stretching-mobility-tools.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "meditation-movement-comfort",
+    "parent": "Yoga & Mindful Movement",
+    "title": "Meditation & Movement Comfort",
+    "subtitle": "",
+    "wave": "08",
+    "dept": "sports",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      7596857
+    ],
+    "used_pexels_id": 7596857,
+    "filename_base": "alaya-insider-category-sports-meditation-movement-comfort",
+    "jpg": "renders/alaya-insider-category-sports-meditation-movement-comfort.jpg",
+    "webp": "renders/alaya-insider-category-sports-meditation-movement-comfort.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "football-soccer-basketball",
+    "parent": "Team & Racket Sports",
+    "title": "Football, Soccer & Basketball",
+    "subtitle": "",
+    "wave": "08",
+    "dept": "sports",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      36618476
+    ],
+    "used_pexels_id": 36618476,
+    "filename_base": "alaya-insider-category-sports-football-soccer-basketball",
+    "jpg": "renders/alaya-insider-category-sports-football-soccer-basketball.jpg",
+    "webp": "renders/alaya-insider-category-sports-football-soccer-basketball.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "cricket-badminton",
+    "parent": "Team & Racket Sports",
+    "title": "Cricket & Badminton",
+    "subtitle": "",
+    "wave": "08",
+    "dept": "sports",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      6307230
+    ],
+    "used_pexels_id": 6307230,
+    "filename_base": "alaya-insider-category-sports-cricket-badminton",
+    "jpg": "renders/alaya-insider-category-sports-cricket-badminton.jpg",
+    "webp": "renders/alaya-insider-category-sports-cricket-badminton.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "tennis-pickleball-court-games",
+    "parent": "Team & Racket Sports",
+    "title": "Tennis, Pickleball & Court Games",
+    "subtitle": "",
+    "wave": "08",
+    "dept": "sports",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      34015717
+    ],
+    "used_pexels_id": 34015717,
+    "filename_base": "alaya-insider-category-sports-tennis-pickleball-court-games",
+    "jpg": "renders/alaya-insider-category-sports-tennis-pickleball-court-games.jpg",
+    "webp": "renders/alaya-insider-category-sports-tennis-pickleball-court-games.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "bicycles-cycles",
+    "parent": "Cycling & Wheeled Recreation",
+    "title": "Bicycles & Cycles",
+    "subtitle": "",
+    "wave": "08",
+    "dept": "sports",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      33763582
+    ],
+    "used_pexels_id": 33763582,
+    "filename_base": "alaya-insider-category-sports-bicycles-cycles",
+    "jpg": "renders/alaya-insider-category-sports-bicycles-cycles.jpg",
+    "webp": "renders/alaya-insider-category-sports-bicycles-cycles.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "helmets-protective-gear",
+    "parent": "Cycling & Wheeled Recreation",
+    "title": "Helmets & Protective Gear",
+    "subtitle": "",
+    "wave": "08",
+    "dept": "sports",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      12956080
+    ],
+    "used_pexels_id": 12956080,
+    "filename_base": "alaya-insider-category-sports-helmets-protective-gear",
+    "jpg": "renders/alaya-insider-category-sports-helmets-protective-gear.jpg",
+    "webp": "renders/alaya-insider-category-sports-helmets-protective-gear.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "bike-parts-ride-accessories",
+    "parent": "Cycling & Wheeled Recreation",
+    "title": "Bike Parts & Ride Accessories",
+    "subtitle": "",
+    "wave": "08",
+    "dept": "sports",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      13122870
+    ],
+    "used_pexels_id": 13122870,
+    "filename_base": "alaya-insider-category-sports-bike-parts-ride-accessories",
+    "jpg": "renders/alaya-insider-category-sports-bike-parts-ride-accessories.jpg",
+    "webp": "renders/alaya-insider-category-sports-bike-parts-ride-accessories.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "tents-campsite-shelter",
+    "parent": "Camping & Trail",
+    "title": "Tents & Campsite Shelter",
+    "subtitle": "",
+    "wave": "08",
+    "dept": "sports",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      15925118
+    ],
+    "used_pexels_id": 15925118,
+    "filename_base": "alaya-insider-category-sports-tents-campsite-shelter",
+    "jpg": "renders/alaya-insider-category-sports-tents-campsite-shelter.jpg",
+    "webp": "renders/alaya-insider-category-sports-tents-campsite-shelter.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "sleep-systems-camp-furniture",
+    "parent": "Camping & Trail",
+    "title": "Sleep Systems & Camp Furniture",
+    "subtitle": "",
+    "wave": "08",
+    "dept": "sports",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      5994750
+    ],
+    "used_pexels_id": 5994750,
+    "filename_base": "alaya-insider-category-sports-sleep-systems-camp-furniture",
+    "jpg": "renders/alaya-insider-category-sports-sleep-systems-camp-furniture.jpg",
+    "webp": "renders/alaya-insider-category-sports-sleep-systems-camp-furniture.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "hiking-packs-trail-gear",
+    "parent": "Camping & Trail",
+    "title": "Hiking Packs & Trail Gear",
+    "subtitle": "",
+    "wave": "08",
+    "dept": "sports",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      11070300
+    ],
+    "used_pexels_id": 11070300,
+    "filename_base": "alaya-insider-category-sports-hiking-packs-trail-gear",
+    "jpg": "renders/alaya-insider-category-sports-hiking-packs-trail-gear.jpg",
+    "webp": "renders/alaya-insider-category-sports-hiking-packs-trail-gear.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "swimming-pool-essentials",
+    "parent": "Water & Outdoor Recreation",
+    "title": "Swimming & Pool Essentials",
+    "subtitle": "",
+    "wave": "08",
+    "dept": "sports",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      32418615
+    ],
+    "used_pexels_id": 32418615,
+    "filename_base": "alaya-insider-category-sports-swimming-pool-essentials",
+    "jpg": "renders/alaya-insider-category-sports-swimming-pool-essentials.jpg",
+    "webp": "renders/alaya-insider-category-sports-swimming-pool-essentials.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "fishing-boating-accessories",
+    "parent": "Water & Outdoor Recreation",
+    "title": "Fishing & Boating Accessories",
+    "subtitle": "",
+    "wave": "08",
+    "dept": "sports",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      34468465
+    ],
+    "used_pexels_id": 34468465,
+    "filename_base": "alaya-insider-category-sports-fishing-boating-accessories",
+    "jpg": "renders/alaya-insider-category-sports-fishing-boating-accessories.jpg",
+    "webp": "renders/alaya-insider-category-sports-fishing-boating-accessories.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "lawn-games-outdoor-leisure",
+    "parent": "Water & Outdoor Recreation",
+    "title": "Lawn Games & Outdoor Leisure",
+    "subtitle": "",
+    "wave": "08",
+    "dept": "sports",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      6364228
+    ],
+    "used_pexels_id": 6364228,
+    "filename_base": "alaya-insider-category-sports-lawn-games-outdoor-leisure",
+    "jpg": "renders/alaya-insider-category-sports-lawn-games-outdoor-leisure.jpg",
+    "webp": "renders/alaya-insider-category-sports-lawn-games-outdoor-leisure.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "sports-bags-equipment-storage",
+    "parent": "Sports Lifestyle & Fan Gear",
+    "title": "Sports Bags & Equipment Storage",
+    "subtitle": "",
+    "wave": "08",
+    "dept": "sports",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      5383995
+    ],
+    "used_pexels_id": 5383995,
+    "filename_base": "alaya-insider-category-sports-sports-bags-equipment-storage",
+    "jpg": "renders/alaya-insider-category-sports-sports-bags-equipment-storage.jpg",
+    "webp": "renders/alaya-insider-category-sports-sports-bags-equipment-storage.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  },
+  {
+    "slug": "team-fan-apparel-accessories",
+    "parent": "Sports Lifestyle & Fan Gear",
+    "title": "Team Fan Apparel & Accessories",
+    "subtitle": "",
+    "wave": "08",
+    "dept": "sports",
+    "lighting": "",
+    "human": "",
+    "pexels_ids": [
+      24821685
+    ],
+    "used_pexels_id": 24821685,
+    "filename_base": "alaya-insider-category-sports-team-fan-apparel-accessories",
+    "jpg": "renders/alaya-insider-category-sports-team-fan-apparel-accessories.jpg",
+    "webp": "renders/alaya-insider-category-sports-team-fan-apparel-accessories.webp",
+    "_derived": "no worklist.json shipped in the wave zip; derived from docs license log + taxonomy"
+  }
+]
