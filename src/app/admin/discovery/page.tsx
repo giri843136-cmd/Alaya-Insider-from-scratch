@@ -75,6 +75,16 @@ type Status = {
   key?: { configured?: boolean; source?: string };
   /** Ground truth from the cache table — not derived from the catalogue scan. */
   stores?: Array<{ kind: string; provider: string; model: string; n: number }>;
+  /** A live write/read/delete round trip: is the index writable right now? */
+  selfTest?: {
+    ok: boolean;
+    failedAt: string | null;
+    steps: Array<{ step: string; ok: boolean; detail: string }>;
+    textKey?: { provider: string; model: string };
+    imageKey?: { provider: string; model: string };
+    keyConfigured?: boolean;
+    detail?: string;
+  };
   coverage?: {
     published?: number;
     indexed?: number;
@@ -108,6 +118,12 @@ type Status = {
 type Result = Record<string, any> | null;
 
 const BATCH_SIZES = [20, 40, 80, 150];
+
+/**
+ * Bumped whenever this page's behaviour changes. Shown in the heading so the
+ * deployed build can be identified from a screenshot alone.
+ */
+const DISCOVERY_PANEL_BUILD = '2026-12-12c';
 
 export default function AdminDiscovery() {
   const [status, setStatus] = useState<Status | null>(null);
@@ -413,7 +429,18 @@ export default function AdminDiscovery() {
 
   return (
     <div className="max-w-4xl">
-      <h1 className="text-xl font-semibold text-gray-800 mb-1">Discovery</h1>
+      <h1 className="text-xl font-semibold text-gray-800 mb-1">
+        Discovery
+        {/*
+          WHICH BUILD IS THIS — printed on the page, because "I deployed it" and "the
+          page changed" kept being different claims. A deploy that silently did not
+          take is indistinguishable from a fix that did not work, and the two need
+          completely different responses. This costs one line and ends that ambiguity.
+        */}
+        <span className="ml-2 align-middle text-[10px] font-normal text-gray-400">
+          build {DISCOVERY_PANEL_BUILD}
+        </span>
+      </h1>
       <p className="text-sm text-gray-500 mb-6">
         Find a product from a photo or a description. This page manages the embeddings index that
         powers <code className="text-xs bg-gray-100 px-1 py-0.5 rounded">/discover</code>.
@@ -437,11 +464,17 @@ export default function AdminDiscovery() {
         at a glance: stored-but-not-counted means a READ bug, written-nothing
         means a WRITE bug, and the panel no longer asks anyone to guess which.
       */}
-      {(status?.stores?.length ?? 0) > 0 && (
+      {status && (
         <section className="bg-slate-50 border border-slate-200 rounded-lg p-4 mb-5">
           <h2 className="text-xs font-semibold text-slate-700 mb-2">
             Vectors actually stored on this server
           </h2>
+          {(status?.stores?.length ?? 0) === 0 && (
+            <p className="text-xs text-red-700 font-semibold">
+              None. Not one vector has been stored — so the bars above cannot move, no matter how
+              many rounds run. The self-test below says why.
+            </p>
+          )}
           <ul className="space-y-1">
             {(status?.stores ?? []).map((s) => (
               <li key={`${s.kind}-${s.provider}-${s.model}`} className="text-xs text-slate-700">
@@ -453,6 +486,50 @@ export default function AdminDiscovery() {
               </li>
             ))}
           </ul>
+          {/*
+            THE MEASUREMENT. Not "we believe the write works" — the write, performed,
+            read back, and deleted, with each step named. This is what ends a loop of
+            plausible explanations.
+          */}
+          {status?.selfTest && (
+            <div className="mt-3 border-t border-slate-200 pt-2">
+              <p className="text-xs font-semibold text-slate-700 mb-1">
+                Can this server store a vector?{' '}
+                {status.selfTest.ok ? (
+                  <span className="text-green-700">Yes — measured, just now.</span>
+                ) : (
+                  <span className="text-red-700">
+                    No — it failed at “{status.selfTest.failedAt}”.
+                  </span>
+                )}
+              </p>
+              <ul className="space-y-0.5">
+                {(status.selfTest.steps ?? []).map((st) => (
+                  <li key={st.step} className="text-[11px] text-slate-600">
+                    <span className={st.ok ? 'text-green-700' : 'text-red-700'}>{st.ok ? 'ok' : 'FAILED'}</span>
+                    {' · '}
+                    <span className="font-semibold">{st.step}</span>
+                    {' — '}
+                    <span className="font-mono">{st.detail}</span>
+                  </li>
+                ))}
+              </ul>
+              {status.selfTest.detail && (
+                <p className="mt-1 text-[11px] text-red-700 font-mono">{status.selfTest.detail}</p>
+              )}
+              {status.selfTest.ok && status.selfTest.textKey && (
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Vectors are written under{' '}
+                  <span className="font-mono">
+                    {status.selfTest.textKey.provider}/{status.selfTest.textKey.model}
+                  </span>
+                  . If that does not match what is listed as stored above, the count and the write
+                  disagree and that is the bug.
+                </p>
+              )}
+            </div>
+          )}
+
           {(() => {
             const textStored = (status?.stores ?? [])
               .filter((s) => s.kind === 'text')

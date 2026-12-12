@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "1eb5fd653a4a7fab9a8b88498640cd142009c36d",
+  "commit": "5252818f1aac89eb27019c8597c51dccae62d18a",
   "branch": "arena/cc60ef82-alaya-insider-from-scratch",
-  "committedAt": "2026-12-12T06:23:39+00:00",
+  "committedAt": "2026-12-12T06:58:03+00:00",
   "dirty": false,
-  "generatedAt": "2026-12-12T06:23:39.751Z",
+  "generatedAt": "2026-12-12T06:58:03.273Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
-  "fileCount": 2229,
-  "digest": "42ae2c7f2d8db3dd2a8fc1ec329c7ba4c4b07f5d2e6270027275735ef0be0db8",
+  "fileCount": 2231,
+  "digest": "afaaba344042e5e3f61c59581052da6b524c6fe9d8d4bacd792ccb789777cfd3",
   "files": [
     {
       "p": ".env.example",
@@ -7162,8 +7162,8 @@
     },
     {
       "p": "src/app/admin/discovery/page.tsx",
-      "s": 38127,
-      "h": "eca57677695c66c95a1932c781ba4910349c670616c33e77ccd3e0a8ae379eb6"
+      "s": 41550,
+      "h": "c6776c3623f583b222c00ef3c4d432749ace290927ef4803bb42ca67b6155f25"
     },
     {
       "p": "src/app/admin/hero/page.tsx",
@@ -7387,8 +7387,8 @@
     },
     {
       "p": "src/app/api/admin/discovery/route.ts",
-      "s": 13292,
-      "h": "98b800dda6de5e6e7a32c1a0e81dbb743a76da80f81f5a855eb5d8146de77ee0"
+      "s": 14092,
+      "h": "b1d7f0cfefd75f7f47dc552c10629f35c5d5b7497a30502bf51c041478bce8ab"
     },
     {
       "p": "src/app/api/admin/discovery/run-all/route.ts",
@@ -9061,6 +9061,11 @@
       "h": "8897b8f4190b278b080bd7d86f5e701832f6a3cd097a352ed6453e570f0ecf92"
     },
     {
+      "p": "src/lib/__tests__/index-selftest.guard.test.ts",
+      "s": 3752,
+      "h": "899b993966d77914a7fd2f28ee21e4bed4f09705415fe63ec8e5f09f392f6d0f"
+    },
+    {
       "p": "src/lib/__tests__/index-write-honesty.guard.test.ts",
       "s": 3961,
       "h": "1be6808765123fb3e8c07b81991010395932210dc943dfc564a392f8fe5a999c"
@@ -10346,6 +10351,11 @@
       "h": "6ae61f74c887aa1ad720e734304542837f0b5205ce0520487089ef3929be8dbf"
     },
     {
+      "p": "src/lib/discovery/embedding-selftest.ts",
+      "s": 804,
+      "h": "ba99cea31ee39387b83c0358860fcc417b3bacd8e8ec266ad4008a0f2d0e5114"
+    },
+    {
       "p": "src/lib/discovery/image-descriptor.ts",
       "s": 12096,
       "h": "32437c05219bd0462466306cf78911da7106613d6ba414244ae364027dff43ba"
@@ -10362,8 +10372,8 @@
     },
     {
       "p": "src/lib/discovery/provider.ts",
-      "s": 27840,
-      "h": "82ef8d52a16be0be308f7e7544e0f205f89470ab80102adb8d0c2e548da011b0"
+      "s": 31927,
+      "h": "5b12353c894f1e9c0ffcea733baef78342a0848bb6d0f55b3e148f5a7d10aed2"
     },
     {
       "p": "src/lib/discovery/search.ts",

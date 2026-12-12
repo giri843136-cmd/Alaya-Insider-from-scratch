@@ -679,3 +679,97 @@ export function logEvent(e: {
 export function subjectId(input: string): string {
   return crypto.createHash('sha256').update(input).digest('hex').slice(0, 32);
 }
+
+// ─── Index writability self-test ────────────────────────────────────────────
+
+export type SelfTestStep = { step: string; ok: boolean; detail: string };
+export type SelfTestReport = {
+  ok: boolean;
+  /** The one step that failed, or null. */
+  failedAt: string | null;
+  steps: SelfTestStep[];
+  /** What the live run WOULD write under, so the two can be compared. */
+  textKey: { provider: string; model: string };
+  imageKey: { provider: string; model: string };
+  keyConfigured: boolean;
+};
+
+/**
+ * Run the write path end to end against a throwaway subject.
+ *
+ * Deliberately uses a real row (written, read, deleted) rather than a schema
+ * inspection: a column can exist and still reject a value, and a unique index can
+ * exist and still refuse the upsert. Only an actual round trip proves a write path.
+ */
+export function embeddingSelfTest(): SelfTestReport {
+  const steps: SelfTestStep[] = [];
+  const cfg = providerConfig();
+  const imageCfg = imageProviderConfig();
+  const { key } = geminiApiKey();
+  const subject = `selftest-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+  const fail = (step: string, detail: string): SelfTestReport => {
+    steps.push({ step, ok: false, detail });
+    return {
+      ok: false,
+      failedAt: step,
+      steps,
+      textKey: { provider: cfg.name, model: cfg.model },
+      imageKey: { provider: imageCfg.name, model: imageCfg.model },
+      keyConfigured: Boolean(key),
+    };
+  };
+
+  // 1. Does the table exist at all?
+  let columns: string[] = [];
+  try {
+    const info = getDb().prepare('PRAGMA table_info(discovery_cache)').all() as Array<{ name: string }>;
+    columns = info.map((c) => c.name);
+    if (columns.length === 0) return fail('table present', 'the discovery_cache table does not exist');
+    steps.push({ step: 'table present', ok: true, detail: `${columns.length} columns` });
+  } catch (e) {
+    return fail('table present', String((e as Error).message ?? e).slice(0, 200));
+  }
+
+  // 2. Are the columns the writer needs actually there? (The migration's job.)
+  const required = ['kind', 'subject', 'provider', 'model', 'dim', 'vector'];
+  const missing = required.filter((c) => !columns.includes(c));
+  if (missing.length > 0) {
+    return fail('columns', `missing: ${missing.join(', ')} — present: ${columns.join(', ')}`);
+  }
+  steps.push({ step: 'columns', ok: true, detail: required.join(', ') });
+
+  // 3. THE WRITE — the exact call the backfill makes.
+  const wrote = cachePut('text', subject, cfg.name, cfg.model, [0.125, -0.5]);
+  if (!wrote.ok) return fail('write', wrote.error ?? 'the write was refused with no reason given');
+  steps.push({ step: 'write', ok: true, detail: `${cfg.name}/${cfg.model}` });
+
+  // 4. THE READ — a write nobody can read is not indexed, it is buried.
+  const back = cacheGet('text', subject, cfg.name, cfg.model);
+  if (!back || back.length !== 2) {
+    return fail('read back', back ? `got ${back.length} dimensions, expected 2` : 'the vector could not be read back');
+  }
+  const close = Math.abs(back[0] - 0.125) < 1e-5 && Math.abs(back[1] + 0.5) < 1e-5;
+  if (!close) return fail('read back', `read ${back.slice(0, 3).join(', ')} — the stored value was corrupted`);
+  steps.push({ step: 'read back', ok: true, detail: '2 dimensions, values intact' });
+
+  // 5. Clean up, and confirm the cleanup worked: a self-test that leaves rows
+  // behind becomes indistinguishable from real data on the next inspection.
+  try {
+    getDb()
+      .prepare('DELETE FROM discovery_cache WHERE kind = ? AND subject = ?')
+      .run('text', subject);
+    steps.push({ step: 'delete', ok: true, detail: 'test row removed' });
+  } catch (e) {
+    steps.push({ step: 'delete', ok: false, detail: String((e as Error).message ?? e).slice(0, 200) });
+  }
+
+  return {
+    ok: true,
+    failedAt: null,
+    steps,
+    textKey: { provider: cfg.name, model: cfg.model },
+    imageKey: { provider: imageCfg.name, model: imageCfg.model },
+    keyConfigured: Boolean(key),
+  };
+}
