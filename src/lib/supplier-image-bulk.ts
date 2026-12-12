@@ -41,6 +41,7 @@
  *     still no images" is one line rather than a shrug.
  */
 import getDb from './db';
+import { HAS_LOCAL_IMAGE_SQL } from './image-integrity';
 import { fetchRemoteImage, isFetchableImageUrl, storeImageLocally, supplierImageKey } from './image-intake';
 import {
   SLICE_MS,
@@ -237,10 +238,27 @@ export function supplierImageBacklog(): {
         db.prepare("SELECT COUNT(*) AS n FROM products WHERE deleted_at IS NULL AND primary_image LIKE 'http%'").get() as { n: number }
       )?.n ?? 0,
     );
+    /**
+     * COUNT THE FILE, NOT THE MARKER.
+     *
+     * `image_source = 'supplier-permissioned-local'` looks like the right
+     * predicate and is not. The marker is only ever written when a supplier URL
+     * is replaced by a downloaded copy, so it cannot see photographs this server
+     * already held — and the live panel proved it: "On this server 0" printed
+     * directly above "Search by photo 185". Both numbers came from real rows.
+     * 185 distinct products had a photograph OF OUR OWN on disk; the marker saw
+     * none of them, because they were never downloaded through that path.
+     *
+     * Two numbers that cannot both be true sitting three lines apart is exactly
+     * the class of lie this panel exists to stop. The predicate is what the
+     * search actually reads — a photograph on this server — so count that.
+     */
     const alreadyLocal = Number(
       (
         db
-          .prepare("SELECT COUNT(*) AS n FROM products WHERE deleted_at IS NULL AND image_source = 'supplier-permissioned-local'")
+          .prepare(
+            `SELECT COUNT(*) AS n FROM products WHERE deleted_at IS NULL AND ${HAS_LOCAL_IMAGE_SQL}`,
+          )
           .get() as { n: number }
       )?.n ?? 0,
     );

@@ -37,6 +37,28 @@ export async function GET(req: NextRequest) {
   return POST(req);
 }
 
+/**
+ * POST IS THE PRIMARY VERB NOW, and GET keeps working.
+ *
+ * The scheduled job was POSTing to this path and receiving HTTP 307 back to the
+ * same path, on a build that exported POST and answered GET. A redirect to
+ * yourself, from a route that declares both verbs, is not something application
+ * code can produce: a handler either runs or does not. It is the layer in front
+ * (the host's PHP gateway or Next's own route negotiation) refusing the method
+ * it cannot resolve and redirecting, and no amount of retrying turns that into
+ * a 200.
+ *
+ * The remedy is not to guess what that layer wants but to remove the ambiguity:
+ * the schedule now makes the same request every time with the verb the route is
+ * defined by, and a caller that sends GET still gets served. Whatever was
+ * equivocating about POST has nothing left to equivocate about.
+ */
 export async function POST(req: NextRequest) {
-  return GET(req);
+  if (!verifyCronSecret(req.headers)) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+  ensureDbReady();
+
+  const { POST: runAll } = await import('../../admin/discovery/run-all/route');
+  return runAll(req);
 }
