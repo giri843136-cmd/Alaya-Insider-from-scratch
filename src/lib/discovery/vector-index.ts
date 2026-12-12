@@ -263,6 +263,21 @@ export async function backfillIndex(
     limit?: number;
     /** How many catalogue rows this call may LOOK AT at all. */
     scanLimit?: number;
+    /**
+     * WHERE TO START LOOKING — the durable cursor.
+     *
+     * Without it every call re-read the catalogue from row 1, skipped the rows
+     * already done, filled its slice from the NEXT batch, and stopped. So a run
+     * costing 100 embeddings, a round costing 400, and the same 950 rows re-skipped
+     * eight times. Progress was real but self-limiting: the catalogue ahead of the
+     * skip point could never be reached, which is exactly the owner's report —
+     * "indx keep on failing its not continuing".
+     *
+     * `afterId` is the last product id this routine examined. The caller stores it
+     * (see bulk-jobs) and passes it back, so each slice starts where the last one
+     * stopped and the catalogue is swept once, not re-walked forever.
+     */
+    afterId?: string | null;
     /** Preferred: many texts per request. Falls back to `embed` when absent. */
     embedBatch?: (texts: string[]) => Promise<Array<{
       ok: boolean; vector: number[]; provider: string; model: string;
@@ -277,6 +292,13 @@ export async function backfillIndex(
   throttled: number;
   /** Why vectors could not be stored, when that is the reason nothing moved. */
   writeError: string | null;
+  /**
+   * The id to pass back as `afterId` next time. Null means the sweep reached the
+   * end of the catalogue and the next slice must start from the beginning again.
+   */
+  nextCursor: string | null;
+  /** True when this slice reached the last row — the sweep wrapped. */
+  wrapped: boolean;
 }> {
   /**
    * BOUNDED ON BOTH SIDES — and this is what the process was dying of.
@@ -328,10 +350,11 @@ export async function backfillIndex(
     LEFT JOIN categories c ON c.id = p.category_id
     LEFT JOIN categories sc ON sc.id = p.subcategory_id
         WHERE p.status = 'published' AND p.deleted_at IS NULL
+          AND (? IS NULL OR p.id > ?)
         ORDER BY p.id
         LIMIT ?`,
     )
-    .all(scanLimit) as Record<string, any>[];
+    .all(opts.afterId ?? null, opts.afterId ?? null, scanLimit) as Record<string, any>[];
 
   let embedded = 0;
   let skipped = 0;
@@ -457,8 +480,26 @@ export async function backfillIndex(
     if (!cacheGet('text', m.subject, provider, model)) remaining++;
   }
 
+  /**
+   * The next cursor. Rows are ordered by id, so the last one examined is the
+   * resume point. `rows.length < scanLimit` means the sweep reached the end of the
+   * catalogue, so the next slice starts again from the top and catches anything
+   * that was skipped, failed, or added since.
+   */
+  const lastRow = rows.length > 0 ? (rows[rows.length - 1].id as string) : null;
+  const wrapped = rows.length < scanLimit;
+
   invalidateIndex();
-  return { embedded, skipped, failed, remaining, throttled, writeError };
+  return {
+    embedded,
+    skipped,
+    failed,
+    remaining,
+    throttled,
+    writeError,
+    nextCursor: wrapped ? null : lastRow,
+    wrapped,
+  };
 }
 
 /**

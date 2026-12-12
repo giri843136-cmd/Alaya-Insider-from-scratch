@@ -26,6 +26,7 @@
  * swallowed.
  */
 import { embedText, embedTextBatch, embedImage, imageProviderConfig, providerConfig, providerStatus } from './provider';
+import { getJob, saveJob } from '../bulk-jobs';
 import { backfillIndex, backfillImageIndex, indexCoverage, invalidateImageIndex, invalidateIndex } from './vector-index';
 
 /** Stop starting new work after this long so a request can still answer. */
@@ -80,14 +81,28 @@ function emptyOutcome(): ModalityOutcome {
 async function drainText(deadline: number): Promise<ModalityOutcome> {
   const cfg = providerConfig();
   const out = emptyOutcome();
+  // The resume point, restored from the last slice and saved as we go.
+  const job = getJob('text-index');
+  let cursor: string | null = job.state.cursor ? String(job.state.cursor) : null;
   for (;;) {
     if (Date.now() > deadline) break;
     // The first call returns vectors immediately; the second is what makes the
     // catalogue reachable at all — one request per 100 products instead of one
     // per product. See embedTextBatch for why the per-item version could never
     // finish 57,000 rows.
+    /**
+     * PASS THE CURSOR BACK. This is what makes a run CONTINUE.
+     *
+     * Before this, every call started at row 1, skipped the already-done rows, and
+     * filled its slice from the same place — so the index advanced to ~950 and then
+     * circled, reporting "Indexed 0 so far" because the rows it looked at were all
+     * already finished. The cursor is stored durably, so it survives the request
+     * and the process.
+     */
+    const afterId = cursor;
     const r = await backfillIndex(cfg.name, cfg.model, (text) => embedText(text), {
       limit: PAGE,
+      afterId,
       embedBatch: (texts) => embedTextBatch(texts),
     });
     out.rounds += 1;
@@ -95,9 +110,20 @@ async function drainText(deadline: number): Promise<ModalityOutcome> {
     out.skipped += r.skipped;
     out.failed += r.failed;
     out.remaining = r.remaining;
-    // Nothing new happened: everything indexable is indexed, or the embedder is
-    // refusing every row. Either way another identical round is pointless.
-    if (r.embedded === 0 || r.remaining === 0) break;
+
+    // ADVANCE AND PERSIST. Saving after each slice means a restart resumes rather
+    // than re-walking, and a wrapped cursor sends the next sweep to the top of the
+    // catalogue to pick up failures and new products.
+    cursor = r.nextCursor;
+    saveJob('text-index', {
+      status: 'running',
+      state: { cursor: cursor ?? '' },
+      note: `${out.embedded} indexed this run.`,
+    });
+
+    // Nothing new happened from this position. Stopping beats circling.
+    if (r.embedded === 0) break;
+    if (r.remaining === 0 && r.wrapped) break;
   }
   return out;
 }
@@ -160,6 +186,10 @@ export async function backfillEverything(): Promise<BackfillRun> {
         ? 'Nothing to do — every indexable product is already indexed.'
         : textDone && imageDone
           ? `Done. Text ${coverage.text.indexed}/${coverage.text.indexable}, images ${coverage.image.indexed}/${coverage.image.indexable}.`
+          : embeddedTotal === 0 && text.throttled + image.throttled > 0
+            ? `Nothing indexed this pass: Google rate-limited ${text.throttled + image.throttled} items. That is a quota limit, not a fault — the run will continue from where it stopped. If this repeats every time, the API key has hit its daily free-tier ceiling and will resume tomorrow.`
+          : embeddedTotal === 0
+            ? `Nothing left to index in this pass — the sweep has reached the end of the catalogue and the remaining products already have vectors. Coverage is ${coverage.text.indexed.toLocaleString()} of ${coverage.text.indexable.toLocaleString()}.`
           : text.writeError || image.writeError
             ? `Indexed ${embeddedTotal}, and ${Math.max(text.failed, image.failed)} vectors could NOT be stored: ${text.writeError || image.writeError}. Progress cannot show until that is fixed — the write is failing, not the embedder.`
           : text.throttled + image.throttled > 0

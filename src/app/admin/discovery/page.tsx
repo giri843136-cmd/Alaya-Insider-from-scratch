@@ -123,7 +123,7 @@ const BATCH_SIZES = [20, 40, 80, 150];
  * Bumped whenever this page's behaviour changes. Shown in the heading so the
  * deployed build can be identified from a screenshot alone.
  */
-const DISCOVERY_PANEL_BUILD = '2026-12-12f';
+const DISCOVERY_PANEL_BUILD = '2026-12-12g';
 
 export default function AdminDiscovery() {
   const [status, setStatus] = useState<Status | null>(null);
@@ -148,7 +148,12 @@ export default function AdminDiscovery() {
     supplierUrls: number;
   } | null>(null);
   const [pulling, setPulling] = useState(false);
-  const [pullResult, setPullResult] = useState<{ message: string; reasons?: Array<{ reason: string; count: number }> } | null>(null);
+  const [pullResult, setPullResult] = useState<{
+    message: string;
+    reasons?: Array<{ reason: string; count: number }>;
+    /** Set when the host refused the whole run — the button must not invite a retry. */
+    blocked?: boolean;
+  } | null>(null);
 
   /**
    * One place that fetches status and ALWAYS clears `loading`.
@@ -551,15 +556,25 @@ export default function AdminDiscovery() {
         )}
 
         <div className="flex flex-wrap items-center gap-2">
+          {/*
+            When the host has refused everything, a button labelled "Collect now"
+            is a lie about what will happen. It is disabled and the reason is stated
+            — pressing it would achieve nothing but another 40 refused requests
+            against a server that has already said no.
+          */}
           <button
             type="button"
-            disabled={!!pulling}
+            disabled={!!pulling || pullResult?.blocked === true}
             onClick={() => void pullImages()}
             className="rounded border border-forest px-4 py-2 text-sm font-semibold text-forest disabled:opacity-40"
           >
-            {pulling ? 'Collecting…' : 'Collect now'}
+            {pulling ? 'Collecting…' : pullResult?.blocked ? 'Blocked by the supplier' : 'Collect now'}
           </button>
-          <span className="text-xs text-gray-500">Also runs on a schedule.</span>
+          <span className="text-xs text-gray-500">
+            {pullResult?.blocked
+              ? 'Automatic retry in 3 days.'
+              : 'Also runs on a schedule.'}
+          </span>
         </div>
 
         {pullResult?.message && (
