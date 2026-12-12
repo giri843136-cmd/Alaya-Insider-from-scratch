@@ -207,7 +207,13 @@ export async function backfillEverything(): Promise<BackfillRun> {
       : textDone && imageDone
         ? `Done. Text ${coverage.text.indexed}/${coverage.text.indexable}, images ${coverage.image.indexed}/${coverage.image.indexable}.`
         : embeddedTotal === 0 && text.throttled + image.throttled > 0
-          ? `Nothing indexed this pass: Google rate-limited ${text.throttled + image.throttled} items. That is a quota limit, not a fault — the run will continue from where it stopped. If this repeats every time, the API key has hit its daily free-tier ceiling and will resume tomorrow.`
+          ? `Nothing indexed this pass: the AI provider rate-limited ${
+              text.throttled + image.throttled
+            } items. THAT IS A QUOTA CEILING, NOT A TRANSIENT FAULT. The free tier counts every TEXT as one request (100 per minute, about 1,000 per day), so ${(
+              coverage.text.indexable - coverage.text.indexed
+            ).toLocaleString()} remaining products need roughly ${Math.ceil(
+              (coverage.text.indexable - coverage.text.indexed) / 1000,
+            ).toLocaleString()} more days at that ceiling — and no retry can beat it. Raise the key to a paid tier in hPanel, or accept a slow drift; search keeps working meanwhile on what is already indexed.`
           : embeddedTotal === 0 && (text.degraded || text.fallbackReason)
             /**
              * THE EMBEDDER IS DEGRADING. Say so in words the owner can act on.

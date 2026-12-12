@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "b71b5a21319e02a91d58af897161b8cbe7c63417",
+  "commit": "51a1b974bbafd6d18d3541f2f14fa3e39cf82dff",
   "branch": "arena/cc60ef82-alaya-insider-from-scratch",
-  "committedAt": "2026-12-12T11:57:16+00:00",
+  "committedAt": "2026-12-12T12:05:52+00:00",
   "dirty": false,
-  "generatedAt": "2026-12-12T11:57:16.634Z",
+  "generatedAt": "2026-12-12T12:05:52.952Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
-  "fileCount": 2240,
-  "digest": "312e030b46089523da41c9cce3730280e6de8ff435d7465a14ad1e87c62e83da",
+  "fileCount": 2241,
+  "digest": "fb1e62aeed90dfb2593367e615124a3b7e1d935451cf52e298326245e10125d4",
   "files": [
     {
       "p": ".env.example",
@@ -8836,6 +8836,11 @@
       "h": "fcef450fc83b6fa07bd77645c1759fcb1cb95030719c6c1f27cb78be7a9424fa"
     },
     {
+      "p": "src/lib/__tests__/embed-quota-is-per-text.guard.test.ts",
+      "s": 3077,
+      "h": "606e4562c1470b26674d6a89fc1d6d7c1aaa410570e3aecd7a4c9b94051a068a"
+    },
+    {
       "p": "src/lib/__tests__/existing-database-is-never-reseeded.guard.test.ts",
       "s": 3823,
       "h": "ce2185233b4885066371137686f06cb1b27ee553daa4fff8bb1b0d167b066b2c"
@@ -10392,8 +10397,8 @@
     },
     {
       "p": "src/lib/discovery/backfill-runner.ts",
-      "s": 13965,
-      "h": "1e24a962d726fa8ada7763093d9ea0ef802d36727a460d6a92d6520e0dc6f574"
+      "s": 14379,
+      "h": "58b7e413f85e5702a2e4d106d7083b12f5d028908fc6ea0fabe7eb73aef1fd8d"
     },
     {
       "p": "src/lib/discovery/embedding-selftest.ts",
@@ -10417,8 +10422,8 @@
     },
     {
       "p": "src/lib/discovery/provider.ts",
-      "s": 31927,
-      "h": "5b12353c894f1e9c0ffcea733baef78342a0848bb6d0f55b3e148f5a7d10aed2"
+      "s": 35789,
+      "h": "8c3bfc6e18e3345ed17be64aa22e789077b4304ffea33aba2e5da538ea2cc67a"
     },
     {
       "p": "src/lib/discovery/search.ts",
