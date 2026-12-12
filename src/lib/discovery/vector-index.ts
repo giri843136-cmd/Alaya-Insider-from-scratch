@@ -303,6 +303,14 @@ export async function backfillIndex(
   scanned: number;
   /** Rows within that window that still had no vector. */
   missingInWindow: number;
+  /**
+   * True when the embedder fell back to the local model for any item, and why.
+   * Carried out of the slice so a fruitless run can name the cause instead of
+   * reporting a count that reads identically for every possible failure.
+   */
+  degraded: boolean;
+  fallbackModel: string | null;
+  fallbackReason: string | null;
 }> {
   /**
    * BOUNDED ON BOTH SIDES — and this is what the process was dying of.
@@ -365,6 +373,10 @@ export async function backfillIndex(
   let failed = 0;
   let throttled = 0;
   let writeError: string | null = null;
+  /** Set when any item came back from the local model instead of Gemini. */
+  let usedFallback = false;
+  let fallbackModel: string | null = null;
+  let fallbackReason: string | null = null;
 
   // PHASE 1 — decide what needs work, WITHOUT embedding anything, and STOP once
   // the slice is full. The previous version kept collecting past the limit and then
@@ -479,11 +491,20 @@ export async function backfillIndex(
 
   // PHASE 2 — embed the slice, in batches, and stop at the ceiling.
   const write = (m: { row: Record<string, any>; subject: string }, r: {
-    ok: boolean; vector: number[]; provider: string; model: string;
+    ok: boolean; vector: number[]; provider: string; model: string; error?: string;
   }) => {
     if (!r.ok || !r.vector.length) {
       failed++;
+      if (!fallbackReason && r.error) fallbackReason = String(r.error).slice(0, 200);
       return;
+    }
+    // A DEGRADED ANSWER IS A CAUSE, NOT A SUCCESS. `embedTextBatch` falls back to
+    // the local hash model when Gemini errors, so a run can "store" hundreds of
+    // word-match vectors that are not what search needs. Recording it lets the run
+    // say so rather than reporting a green count.
+    if (r.provider && r.provider !== provider) {
+      usedFallback = true;
+      fallbackModel = r.model;
     }
     // The cache key must name the model that ACTUALLY produced the vector,
     // because the embedder may have degraded to local mid-run.
@@ -558,6 +579,9 @@ export async function backfillIndex(
     wrapped,
     scanned: rows.length,
     missingInWindow: missing.length,
+    degraded: usedFallback,
+    fallbackModel: usedFallback ? fallbackModel : null,
+    fallbackReason,
   };
 }
 
@@ -883,6 +907,15 @@ export async function backfillImageIndex(
   opts: { limit?: number } = {},
 ): Promise<{
   embedded: number; skipped: number; missingImage: number; failed: number; remaining: number;
+  /**
+   * Items the provider REFUSED (429/5xx) and that were left for a later slice.
+   *
+   * Without this the caller can only say "nothing was stored", which reads the same
+   * whether the catalogue is finished or Google is refusing every request — and the
+   * run reports a hard-coded zero for it. That silence is what kept a plainly broken
+   * sweep looking healthy.
+   */
+  throttled: number;
   /** Why an image vector could not be stored, when that is what stopped progress. */
   writeError: string | null;
   /** Models that the embedder actually reported, in first-seen order. */
@@ -914,7 +947,7 @@ export async function backfillImageIndex(
     )
     .all(backfillScanLimit()) as Record<string, any>[];
 
-  let embedded = 0, skipped = 0, missingImage = 0, failed = 0, remaining = 0;
+  let embedded = 0, skipped = 0, missingImage = 0, failed = 0, remaining = 0, throttled = 0;
   let writeError: string | null = null;
   const limit = opts.limit ?? Number.MAX_SAFE_INTEGER;
   const usedModels: string[] = [];
@@ -952,7 +985,9 @@ export async function backfillImageIndex(
     }
     const r = await embed(img.bytes, img.mime);
     if (!r.ok || !r.vector.length) {
-      failed++;
+      // A refusal is not the same event as a bad answer: one means "ask later".
+      if (String(r.error ?? '').includes('http_429') || String(r.error ?? '').includes('http_5')) throttled++;
+      else failed++;
       continue;
     }
     if (r.error && !fallbackReason) fallbackReason = r.error;
@@ -988,6 +1023,7 @@ export async function backfillImageIndex(
   invalidateIndex();
   return {
     embedded, skipped, missingImage, failed, remaining,
+    throttled,
     writeError,
     usedModels,
     degraded: fallbacks.length > 0,

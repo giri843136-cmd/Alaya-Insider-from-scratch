@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "a82acdbb5357b0abe9c5c84372ede3f54eeed790",
+  "commit": "b71b5a21319e02a91d58af897161b8cbe7c63417",
   "branch": "arena/cc60ef82-alaya-insider-from-scratch",
-  "committedAt": "2026-12-12T11:36:33+00:00",
+  "committedAt": "2026-12-12T11:57:16+00:00",
   "dirty": false,
-  "generatedAt": "2026-12-12T11:36:33.369Z",
+  "generatedAt": "2026-12-12T11:57:16.634Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
-  "fileCount": 2239,
-  "digest": "5bcaec60d64f430a94b1389e9d207629080774c08621e5209c1a671744d2718d",
+  "fileCount": 2240,
+  "digest": "312e030b46089523da41c9cce3730280e6de8ff435d7465a14ad1e87c62e83da",
   "files": [
     {
       "p": ".env.example",
@@ -9466,6 +9466,11 @@
       "h": "7b4cbf5bd780e98af3e6c250d6f10c7de3d3db2527836bb275293a66019d82aa"
     },
     {
+      "p": "src/lib/__tests__/run-names-the-cause.guard.test.ts",
+      "s": 3270,
+      "h": "74931e57be1209aaf275af4fc54c0b6a374e50a87c68c95cb4459baaac9d7f1b"
+    },
+    {
       "p": "src/lib/__tests__/run-says-why.guard.test.ts",
       "s": 3086,
       "h": "c98b44bfb014fe15815a0facbd8de7738d6c1c2892b7a7a12a3f73f5ae771d0e"
@@ -10387,8 +10392,8 @@
     },
     {
       "p": "src/lib/discovery/backfill-runner.ts",
-      "s": 12021,
-      "h": "18dadbc97fceb923a7e7d762188890e62939c3da3227f7bca732d0d0d487403f"
+      "s": 13965,
+      "h": "1e24a962d726fa8ada7763093d9ea0ef802d36727a460d6a92d6520e0dc6f574"
     },
     {
       "p": "src/lib/discovery/embedding-selftest.ts",
@@ -10422,8 +10427,8 @@
     },
     {
       "p": "src/lib/discovery/vector-index.ts",
-      "s": 41221,
-      "h": "941da25a3b75ef116fae8259ac94374d11b146f811b08d4e567ffa30534eab3d"
+      "s": 42993,
+      "h": "a4ab534287adca16bd86bdbe550379188c0030d08767359b4616fd25d6d60777"
     },
     {
       "p": "src/lib/drop-list.ts",
