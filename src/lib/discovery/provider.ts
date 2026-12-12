@@ -348,6 +348,55 @@ async function geminiEmbed(
 export const GEMINI_BATCH_MAX = 100;
 
 /**
+ * HOW LONG DOES GOOGLE SAY TO WAIT?
+ *
+ * A 429 for embeddings carries `RetryInfo.retryDelay` (e.g. "47s") inside the JSON
+ * error details — NOT a `Retry-After` header. Reading it is the difference between a
+ * retry that lands and a retry that spends itself inside the same exhausted minute,
+ * which is why "we retried" so often changed nothing.
+ *
+ * Returns milliseconds, or null when the response names no delay.
+ */
+export function retryDelayMs(body: unknown): number | null {
+  try {
+    const details = (body as any)?.error?.details;
+    if (!Array.isArray(details)) return null;
+    for (const d of details) {
+      const raw = d?.retryDelay;
+      if (typeof raw !== 'string') continue;
+      const m = raw.match(/^([\d.]+)s$/);
+      if (m) return Math.ceil(parseFloat(m[1]) * 1000);
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * GOOGLE'S EMBEDDING QUOTA IS PER TEXT, NOT PER REQUEST.
+ *
+ * `batchEmbedContents` counts ONE quote unit per text in the batch — the quota metric
+ * is `embed_content_free_tier_requests`. So a single 100-item call spends the whole
+ * free tier's minute (100 RPM) in one round trip, and the very next call is refused.
+ * Batching saves round trips; it buys no extra texts.
+ *
+ * Free tier for the embedding model is measured at 100 requests/minute and 1,000
+ * requests/day, counted this way. That means:
+ *
+ *   - 100 texts per batch with no pause is GUARANTEED to 429 every second batch
+ *   - 57,000 products cannot finish in a day at all: the daily ceiling is 1,000
+ *   - the honest figure is ~1,000 products/day on the free tier, or a paid key
+ *
+ * This constant is the per-minute budget, counted in TEXTS the way Google counts.
+ */
+export const EMBED_RPM = 100;
+
+/** Batches must fit inside one minute's allowance, or they can never be paced. */
+const PACED_BATCH = Math.min(GEMINI_BATCH_MAX, EMBED_RPM);
+
+
+/**
  * Embed many texts in as few requests as possible.
  *
  * Returns one result per input, in order. A batch request that fails does NOT
@@ -378,9 +427,11 @@ export async function embedTextBatch(
   if (!key) return texts.map((t) => localFor(t));
 
   const out: EmbeddingResult[] = new Array(texts.length);
+  /** The longest wait Google asked for in this call, in ms (0 when it asked none). */
+  let lastRetryDelayMs = 0;
   const batches: Array<{ at: number; items: string[] }> = [];
-  for (let i = 0; i < texts.length; i += GEMINI_BATCH_MAX) {
-    batches.push({ at: i, items: texts.slice(i, i + GEMINI_BATCH_MAX) });
+  for (let i = 0; i < texts.length; i += PACED_BATCH) {
+    batches.push({ at: i, items: texts.slice(i, i + PACED_BATCH) });
   }
 
   /**
@@ -391,12 +442,40 @@ export async function embedTextBatch(
   const CONCURRENCY = Math.max(1, opts.concurrency ?? 2);
   let cursor = 0;
 
+  /**
+   * PACE AGAINST A ROLLING MINUTE, COUNTING TEXTS.
+   *
+   * The quota is per text, so the window is tracked in texts: after spending
+   * EMBED_RPM texts, every caller waits for the minute to clear. Without this the
+   * client provokes the very refusal it then has to handle, and the backfill spends
+   * its whole 20-second slice earning 429s.
+   */
+  let windowStart = Date.now();
+  let spentInWindow = 0;
+  const pace = async (texts: number): Promise<void> => {
+    if (texts > EMBED_RPM) return; // a single batch cannot be split further here
+    for (;;) {
+      const now = Date.now();
+      if (now - windowStart >= 60_000) {
+        windowStart = now;
+        spentInWindow = 0;
+      }
+      if (spentInWindow + texts <= EMBED_RPM) {
+        spentInWindow += texts;
+        return;
+      }
+      const wait = Math.max(250, 60_000 - (now - windowStart) + 50);
+      await new Promise((r) => setTimeout(r, Math.min(wait, 5_000)));
+    }
+  };
+
   const worker = async () => {
     for (;;) {
       const idx = cursor;
       cursor += 1;
       if (idx >= batches.length) return;
       const { at, items } = batches[idx];
+      await pace(items.length);
 
       try {
         const fenced = items.map((t) => fenceVisitorInput(t).wrapped);
@@ -417,6 +496,22 @@ export async function embedTextBatch(
 
         if (!res.ok) {
           const status = res.status;
+          /**
+           * A 429 IS A TIMING FACT, SO RECORD THE TIMING.
+           *
+           * Google tells us how long to wait in the body. Keeping it lets the run
+           * say "the key is being refused, next attempt in Ns" instead of an
+           * opaque failure — and lets the next slice wait rather than hammer.
+           */
+          if (status === 429) {
+            let delay: number | null = null;
+            try {
+              delay = retryDelayMs(await res.clone().json());
+            } catch {
+              delay = null;
+            }
+            if (delay && delay > lastRetryDelayMs) lastRetryDelayMs = delay;
+          }
           // 429/5xx: leave these items UNINDEXED so a later slice retries them
           // remotely. Writing local fallback vectors here would permanently fill
           // the remote index with word-match vectors and quietly make search
@@ -431,7 +526,9 @@ export async function embedTextBatch(
                   provider: 'gemini',
                   model: GEMINI_TEXT_MODEL,
                   remote: true,
-                  note: `Gemini throttled (HTTP ${status}) — will retry`,
+                  note: lastRetryDelayMs
+                    ? `Gemini throttled (HTTP ${status}) — Google asks for ${Math.ceil(lastRetryDelayMs / 1000)}s; the next slice waits rather than retrying into the same exhausted minute`
+                    : `Gemini throttled (HTTP ${status}) — will retry`,
                   latencyMs: Date.now() - startedAll,
                   error: `gemini_http_${status}`,
                 }
