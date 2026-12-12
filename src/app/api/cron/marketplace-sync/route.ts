@@ -33,7 +33,13 @@ import { feedSources, knownSourceSlugs } from '@/lib/marketplace-sync/sources';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
-export const maxDuration = 300;
+/**
+ * 60 s. Was 300, which promised the platform five minutes it would never grant:
+ * the gateway in front of this deployment gives up near sixty and returns 504, so
+ * a slow feed sync appeared to fail outright. The sync is idempotent, so a run cut
+ * short simply continues on the next schedule.
+ */
+export const maxDuration = 60;
 
 /**
  * Every source with an adapter, read from the registry (`marketplace-sync/sources`)

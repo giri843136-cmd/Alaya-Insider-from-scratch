@@ -33,7 +33,8 @@ import { backfillEverything } from '@/lib/discovery/backfill-runner';
  * button and the schedule, so the automatic run cannot drift from the manual one.
  */
 export const runtime = 'nodejs';
-export const maxDuration = 300;
+/** The gateway gives up near 60 s; the runner slices to 20 s so this can answer. */
+export const maxDuration = 60;
 
 async function authorize(req: NextRequest): Promise<boolean> {
   if (verifyCronSecret(req.headers)) return true;

@@ -29,7 +29,17 @@ import { embedText, embedImage, imageProviderConfig, providerConfig, providerSta
 import { backfillIndex, backfillImageIndex, indexCoverage, invalidateImageIndex, invalidateIndex } from './vector-index';
 
 /** Stop starting new work after this long so a request can still answer. */
-const TIME_BUDGET_MS = 200_000;
+/**
+ * 20 s, not 200 s.
+ *
+ * This is the figure that made every "Index everything" press return HTTP 504:
+ * the runner was allowed to work for 200 seconds while the gateway in front of
+ * the deployment gives up at about sixty. A route cannot answer a request the
+ * gateway has already abandoned, and the owner sees a 504 with no indication
+ * that anything happened. Each slice now finishes well inside the limit, records
+ * its place, and the driver calls again.
+ */
+const TIME_BUDGET_MS = 20_000;
 const PAGE = 100;
 
 export type ModalityOutcome = {

@@ -196,20 +196,56 @@ export default function AdminDiscovery() {
     setCrawling(true);
     setError('');
     setResult(null);
-    const MAX_ROUNDS = 6;
+    /**
+     * 60 rounds, because each one is a ~20 s slice now — the server no longer
+     * tries to index 57,000 products inside a single request.
+     *
+     * A 504 on one round is NOT the end of the job: it means that slice was cut
+     * off, and everything it embedded before being cut is already saved and will
+     * be skipped. The old single-request version had no such salvage: it simply
+     * failed, which is why pressing "Index everything" produced a red sentence
+     * and a counter that never moved.
+     */
+    const MAX_ROUNDS = 60;
     let last: any = null;
+    let embeddedAcrossRounds = 0;
+    let cutOff = 0;
     try {
       for (let round = 1; round <= MAX_ROUNDS; round += 1) {
         setCrawlLabel(`Indexing… round ${round}`);
-        const data = await writeAdmin('/api/admin/discovery/run-all', {
-          method: 'POST',
-          body: JSON.stringify({}),
-        });
+        let data: any = null;
+        try {
+          data = await writeAdmin('/api/admin/discovery/run-all', {
+            method: 'POST',
+            body: JSON.stringify({}),
+          });
+        } catch (e) {
+          cutOff += 1;
+          setCrawlLabel(`Indexing… round ${round} was cut off, retrying`);
+          if (cutOff >= 3) {
+            setResult({
+              message: `The server stopped answering after ${embeddedAcrossRounds} products were indexed. Those are saved — press again to continue.`,
+            });
+            break;
+          }
+          await new Promise((r) => setTimeout(r, 1500));
+          continue;
+        }
+        cutOff = 0;
         last = data;
+        const moved = (data?.text?.embedded ?? 0) + (data?.image?.embedded ?? 0);
+        embeddedAcrossRounds += moved;
         if (data?.complete) break;
         // Nothing moved on this round: another round would be identical.
-        const moved = (data?.text?.embedded ?? 0) + (data?.image?.embedded ?? 0);
         if (moved === 0) break;
+        // Keep the bars moving while the press is still running.
+        void load();
+      }
+      if (last && embeddedAcrossRounds > 0) {
+        last = {
+          ...last,
+          message: `${embeddedAcrossRounds} products indexed in this press. ${last.message ?? ''}`.trim(),
+        };
       }
       setResult(last);
     } catch (e) {
@@ -225,24 +261,69 @@ export default function AdminDiscovery() {
   const pullImages = useCallback(async () => {
     setPulling(true);
     setPullResult(null);
+    setError('');
+    let storedThisPress = 0;
     try {
-      // A few rounds per press: the server stops at its own time budget and says
-      // how much is left, so this finishes a small backlog in one press and a
-      // large one across several without the owner counting batches.
-      let last: any = null;
-      for (let round = 1; round <= 4; round += 1) {
-        last = await writeAdmin('/api/admin/supplier-images', { method: 'POST', body: JSON.stringify({}) });
+      /**
+       * DRIVE SLICES UNTIL THE WORK IS DONE, and treat a gateway timeout as a
+       * normal event rather than a catastrophe.
+       *
+       * The previous version let a failed request throw straight out to the
+       * panel, so the owner saw "Request failed (HTTP 504)" and no explanation —
+       * while the rows the killed request had already stored were real. A 504
+       * here means "that slice was cut off", so the loop asks again; rows that
+       * were stored are already marked and are skipped. If several slices in a
+       * row store nothing, it stops and says so with the real reason from the
+       * server instead of retrying forever.
+       */
+      let fruitless = 0;
+      for (let round = 0; round < 60; round += 1) {
+        let last: any = null;
+        try {
+          last = await writeAdmin('/api/admin/supplier-images', {
+            method: 'POST',
+            body: JSON.stringify({ slice: true }),
+          });
+        } catch (e) {
+          // A cut-off slice is not a failure of the job. Count it as fruitless so
+          // a host that is refusing outright cannot loop forever.
+          fruitless += 1;
+          setPullResult({ message: `The request was cut off before it could answer (attempt ${round + 1}). Retrying…` });
+          if (fruitless >= 3) {
+            setPullResult({
+              message:
+                'The server stopped answering before it could store anything. Nothing was lost — press the button again in a few minutes.',
+            });
+            break;
+          }
+          await new Promise((r) => setTimeout(r, 1500));
+          continue;
+        }
+
+        storedThisPress += last?.downloaded ?? 0;
         setPullResult(last);
-        if (last?.complete || (last?.downloaded ?? 0) === 0) break;
+        if (last?.complete) break;
+        if (!last?.moreWork) break;
+        if ((last?.downloaded ?? 0) === 0) fruitless += 1;
+        else fruitless = 0;
+        if (fruitless >= 3) break;
+        // Refresh the counts as it goes, so a long pull visibly moves.
+        setSupplierBacklog((prev) =>
+          prev && last
+            ? {
+                pending: last.remaining ?? prev.pending,
+                unreachable: prev.unreachable,
+                alreadyLocal: prev.alreadyLocal + (last.downloaded ?? 0),
+                supplierUrls: prev.supplierUrls,
+              }
+            : prev,
+        );
       }
-      const backlog = await adminFetch('/api/admin/supplier-images').then((r) => r.json()).catch(() => null);
-      if (backlog) {
-        setSupplierBacklog({
-          pending: backlog.pending,
-          unreachable: backlog.unreachable ?? 0,
-          alreadyLocal: backlog.alreadyLocal,
-          supplierUrls: backlog.supplierUrls,
-        });
+      if (storedThisPress > 0) {
+        setPullResult((prev: any) => ({
+          ...(prev ?? {}),
+          message: `${storedThisPress} photograph${storedThisPress === 1 ? '' : 's'} stored on this server in this press. ${prev?.message ?? ''}`.trim(),
+        }));
       }
     } catch (e) {
       setPullResult({ message: (e as Error).message || 'The image pull failed.' });
@@ -506,13 +587,21 @@ export default function AdminDiscovery() {
           <div className="mt-3 rounded border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-700">
             <p>{pullResult.message}</p>
             {(pullResult.reasons ?? []).length > 0 && (
-              <ul className="mt-1 list-inside list-disc text-amber-800">
-                {(pullResult.reasons ?? []).slice(0, 3).map((r: { reason: string; count: number }) => (
-                  <li key={r.reason}>
-                    {r.reason} — {r.count.toLocaleString()} row{r.count === 1 ? '' : 's'}
-                  </li>
-                ))}
-              </ul>
+              <>
+                <p className="mt-2 font-semibold text-amber-900">Why the host refused:</p>
+                <ul className="mt-1 list-inside list-disc text-amber-800">
+                  {(pullResult.reasons ?? []).slice(0, 3).map((r: { reason: string; count: number }) => (
+                    <li key={r.reason}>
+                      <span className="font-mono">{r.reason}</span> — {r.count.toLocaleString()} row
+                      {r.count === 1 ? '' : 's'}
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-1 text-gray-500">
+                  These are the supplier server&apos;s own answers. They are recorded on the server, so the
+                  reasons survive even if this page is closed.
+                </p>
+              </>
             )}
           </div>
         )}
@@ -522,7 +611,9 @@ export default function AdminDiscovery() {
       <section className="bg-white border border-gray-100 rounded-lg p-5 mb-5">
         <h2 className="text-sm font-semibold text-gray-800 mb-1">Build the index</h2>
         <p className="text-xs text-gray-500 mb-4">
-          Runs in batches so no single request times out. Repeat until both bars above read 100%.
+          One press indexes as much as the server can do at a time, then continues automatically in
+          further rounds until it finishes. The bars above update while it runs — you do not need to
+          press anything repeatedly, and a dropped request does not lose the work already done.
         </p>
 
         <div className="flex flex-wrap items-center gap-2 mb-3">

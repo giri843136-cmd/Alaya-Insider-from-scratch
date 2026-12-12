@@ -10,7 +10,7 @@ import { verifyCronSecret } from '@/lib/cron-auth';
  * hourly while the backlog is large; it becomes free once it is empty.
  */
 export const runtime = 'nodejs';
-export const maxDuration = 300;
+export const maxDuration = 60;
 
 export async function GET(req: NextRequest) {
   if (!verifyCronSecret(req.headers)) {

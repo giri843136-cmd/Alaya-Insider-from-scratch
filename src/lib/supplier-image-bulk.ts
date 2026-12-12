@@ -42,9 +42,24 @@
  */
 import getDb from './db';
 import { fetchRemoteImage, isFetchableImageUrl, storeImageLocally, supplierImageKey } from './image-intake';
+import {
+  SLICE_MS,
+  ensureJobTables,
+  saveJob,
+  getJob,
+  noteFailure as recordFailure,
+  jobFailures,
+} from './bulk-jobs';
 
-/** How long one invocation may spend downloading before it must answer. */
-const TIME_BUDGET_MS = 200_000;
+/**
+ * How long one invocation may spend downloading before it must answer.
+ *
+ * 20 s, not 200 s. The gateway in front of this deployment answers 504 at about
+ * sixty seconds, so the old 200-second budget guaranteed a 504 on every call
+ * that had real work to do. A slice that finishes well inside the limit can
+ * always answer, and the next slice continues from the cursor.
+ */
+const TIME_BUDGET_MS = SLICE_MS;
 /** Rows claimed per query. Small enough to be fair, large enough to be quick. */
 const CHUNK = 25;
 /** Concurrency: the CDN is a public shop, not a scraping target. */
@@ -61,6 +76,8 @@ export type BulkImageReport = {
   reasons: Array<{ reason: string; count: number }>;
   /** True when every supplier-hosted image has been dealt with. */
   complete: boolean;
+  /** True when this slice ran out of budget with work still claimable. */
+  moreWork: boolean;
   elapsedMs: number;
   message: string;
 };
@@ -255,16 +272,25 @@ export async function pullSupplierImages(deps: BulkDeps = {}): Promise<BulkImage
   let downloaded = 0;
   let failed = 0;
 
-  const noteFailure = (reason: string) => {
+  /** Per-run tally, grouped for the summary sentence below. */
+  const tally = (reason: string) => {
     // Collapse the per-row detail so the report reads "HTTP 403 × 56,769"
     // instead of a wall of identical lines.
     const key = reason.replace(/\d{4,}/g, 'N').slice(0, 120);
     reasons.set(key, (reasons.get(key) ?? 0) + 1);
   };
 
+  ensureJobTables();
+
+  /**
+   * An empty slice ends the run. So does a slice that failed every row it
+   * touched: the rows are parked, so the next claim returns something else, but
+   * if the budget dies before any row is settled we must stop rather than spin.
+   */
   const worker = async () => {
     for (;;) {
       if (Date.now() > deadline) return;
+      const before = downloaded + failed;
       const batch = claimable(CHUNK);
       if (batch.length === 0) return;
       for (const row of batch) {
@@ -273,7 +299,10 @@ export async function pullSupplierImages(deps: BulkDeps = {}): Promise<BulkImage
         if (result.ok) downloaded += 1;
         else {
           failed += 1;
-          noteFailure(result.reason);
+          tally(result.reason);
+          // DURABLE. A local Map died with the request, which is why the owner's
+          // panel could say "413 rows were refused" and never say by what.
+          recordFailure('supplier-images', result.reason, row.primary_image);
           // A row we cannot fetch is MARKED so it is not retried forever: the
           // supplier URL stays (it still renders) and the reason is kept.
           try {
@@ -310,12 +339,50 @@ export async function pullSupplierImages(deps: BulkDeps = {}): Promise<BulkImage
   const complete = outstanding === 0;
   const topReason = grouped[0];
 
+  /**
+   * THE DURABLE RECORD, so a slice that is killed mid-flight still leaves an
+   * honest trace. `remaining > 0 && downloaded === 0` is the state that used to
+   * be invisible: work was attempted, nothing was stored, and the panel had no
+   * way to say why. It is now "stalled" with the reason attached.
+   */
+  const durable = jobFailures('supplier-images', 5);
+  saveJob('supplier-images', {
+    status: complete ? 'done' : downloaded === 0 && failed > 0 ? 'stalled' : 'running',
+    state: {
+      downloaded,
+      failed,
+      remaining: outstanding,
+      alreadyLocal: Number(backlog.alreadyLocal),
+      supplierUrls: Number(backlog.supplierUrls),
+      unreachable: Number(backlog.unreachable),
+    },
+    note: complete
+      ? `${backlog.alreadyLocal} supplier photographs are stored on this server.`
+      : downloaded === 0 && topReason
+        ? `Refused by the image host: ${topReason.reason}`
+        : `${downloaded} stored this pass, ${outstanding} to go.`,
+  });
+
+  // The per-run tally is merged with the durable one: a single slice sees only
+  // its own refusals, and reporting that alone would reset the count to zero on
+  // every pass and look like the problem disappeared.
+  const merged = new Map<string, number>();
+  for (const f of durable) merged.set(f.reason, f.count);
+  if (merged.size === 0) for (const [r, c] of reasons) merged.set(r, c);
+  const groupedAll = [...merged.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([reason, count]) => ({ reason, count }));
+
   return {
     downloaded,
     failed,
     remaining: outstanding,
-    reasons: grouped,
+    reasons: groupedAll,
     complete,
+    // Whether the driver should call again immediately. Distinct from
+    // `complete`: out of budget with rows still parked-for-retry is not more
+    // work right now, and looping on it would hammer a host that said no.
+    moreWork: !complete && backlog.pending > 0,
     elapsedMs: Date.now() - started,
     message: complete
       ? downloaded > 0

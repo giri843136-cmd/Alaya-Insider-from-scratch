@@ -3,7 +3,8 @@ import { ensureDbReady } from '@/lib/init';
 import { getAuthUser } from '@/lib/auth';
 import { invalidateContent } from '@/lib/revalidate';
 import { verifyCronSecret } from '@/lib/cron-auth';
-import { pullSupplierImages, supplierImageBacklog, supplierImageFailures } from '@/lib/supplier-image-bulk';
+import { pullSupplierImages, supplierImageBacklog } from '@/lib/supplier-image-bulk';
+import { getJob, jobFailures } from '@/lib/bulk-jobs';
 
 /**
  * PULL SUPPLIER PHOTOGRAPHS — one click, or one scheduled call.
@@ -22,7 +23,16 @@ import { pullSupplierImages, supplierImageBacklog, supplierImageFailures } from 
  * supplier's CDN, and a refusal there must never stop the index from building.
  */
 export const runtime = 'nodejs';
-export const maxDuration = 300;
+/**
+ * 60 SECONDS, NOT 300.
+ *
+ * This was 300 and every call with real work to do answered `HTTP 504`: the
+ * gateway in front of this deployment gives up at about sixty seconds, so a
+ * route permitted to run for five minutes was guaranteed to be killed before it
+ * could send anything. The work itself is now sliced to 20 s (see
+ * supplier-image-bulk.ts), which leaves room to serialise a real answer.
+ */
+export const maxDuration = 60;
 
 async function authorize(req: NextRequest): Promise<boolean> {
   if (verifyCronSecret(req.headers)) return true;
@@ -36,7 +46,11 @@ export async function GET(req: NextRequest) {
   const backlog = supplierImageBacklog();
   return NextResponse.json({
     ...backlog,
-    failures: supplierImageFailures(),
+    // WHY the rows were refused, not just how many. The count came from the
+    // database and the reason came from a variable that died with the request,
+    // so the panel could say "413 rows were refused" and never say by whom.
+    failures: jobFailures('supplier-images'),
+    job: getJob('supplier-images'),
     /**
      * The note must separate "waiting" from "refused". A catalogue where the host
      * answers 403 has NOT been dealt with, and the old wording said it had — the
