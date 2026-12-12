@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "51a1b974bbafd6d18d3541f2f14fa3e39cf82dff",
+  "commit": "129701af65086648d5880cb2f76b448272b81a92",
   "branch": "arena/cc60ef82-alaya-insider-from-scratch",
-  "committedAt": "2026-12-12T12:05:52+00:00",
+  "committedAt": "2026-12-12T12:21:26+00:00",
   "dirty": false,
-  "generatedAt": "2026-12-12T12:05:52.952Z",
+  "generatedAt": "2026-12-12T12:21:26.713Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
   "fileCount": 2241,
-  "digest": "fb1e62aeed90dfb2593367e615124a3b7e1d935451cf52e298326245e10125d4",
+  "digest": "9343d98a4474e8ddc3fdecbe25fedd408679cc62a9d8a9891259c1d1d4035de2",
   "files": [
     {
       "p": ".env.example",
@@ -8837,8 +8837,8 @@
     },
     {
       "p": "src/lib/__tests__/embed-quota-is-per-text.guard.test.ts",
-      "s": 3077,
-      "h": "606e4562c1470b26674d6a89fc1d6d7c1aaa410570e3aecd7a4c9b94051a068a"
+      "s": 3696,
+      "h": "512e5feb71ae447eb483e38d344b0bab8349e30cc2487650c034e8f9821aa31a"
     },
     {
       "p": "src/lib/__tests__/existing-database-is-never-reseeded.guard.test.ts",
@@ -10422,8 +10422,8 @@
     },
     {
       "p": "src/lib/discovery/provider.ts",
-      "s": 35789,
-      "h": "8c3bfc6e18e3345ed17be64aa22e789077b4304ffea33aba2e5da538ea2cc67a"
+      "s": 37122,
+      "h": "febc31dbf837e00c47aab84592c5bc1146be62cbcedb659a3fe1697edb998643"
     },
     {
       "p": "src/lib/discovery/search.ts",
