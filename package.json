@@ -24,15 +24,15 @@
     "import:feed": "tsx scripts/import-feed.mjs"
   },
   "dependencies": {
-    "@tanstack/react-query": "^5.108.5",
+    "@tanstack/react-query": "^5.108.7",
     "bcryptjs": "^3.0.3",
     "better-sqlite3": "^13.2.0",
     "csv-parse": "^7.0.3",
     "csv-stringify": "^6.9.0",
     "jsonwebtoken": "^9.0.3",
     "maxmind": "^5.1.1",
-    "next": "16.5.0",
-    "nodemailer": "^10.6.5",
+    "next": "16.5.1",
+    "nodemailer": "^10.6.6",
     "otpauth": "^9.6.0",
     "pg": "^8.23.1",
     "postcss": "^8.5.34",
@@ -62,7 +62,7 @@
     }
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.6.1",
+    "@electric-sql/pglite": "^0.6.3",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/better-sqlite3": "^9.6.0",
     "@types/jest": "^30.0.0",
@@ -76,7 +76,7 @@
     "@types/uuid": "^10.0.0",
     "axe-core": "^4.14.1",
     "eslint": "^10.16.0",
-    "eslint-config-next": "16.5.0",
+    "eslint-config-next": "16.5.1",
     "jest": "^30.5.2",
     "jest-environment-jsdom": "^30.5.2",
     "ts-jest": "^29.4.15",
