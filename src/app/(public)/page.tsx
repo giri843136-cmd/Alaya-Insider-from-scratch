@@ -7,6 +7,7 @@ import getDb from '@/lib/db';
 import ProductCard from '@/components/public/ProductCard';
 import EditorialCover from '@/components/public/EditorialCover';
 import NewsletterBox from '@/components/public/NewsletterBox';
+import BibaStoreLink from '@/components/public/BibaStoreLink';
 import EditorialHero from '@/components/public/EditorialHero';
 import DepartmentBannerCarousel from '@/components/public/DepartmentBannerCarousel';
 import RecentlyViewed from '@/components/public/RecentlyViewed';
@@ -168,7 +169,7 @@ async function getHomeData() {
   const trendingCopy = sMap['trending']?.content || {};
   const trendingSubtitleText = trendingSubtitle(trendingClickTotal, trendingCopy);
 
-  return { sMap, featuredCats, trending: enrichedTrending, trendingSubtitleText, editorsPicks: enrichedEditorsPicks, popular: enrichedPopular, mostClicked: enrichedMostClicked, articles, collections, disclosure, heroSlides, heroSettings };
+  return { sMap, featuredCats, trending: enrichedTrending, trendingSubtitleText, editorsPicks: enrichedEditorsPicks, popular: enrichedPopular, mostClicked: enrichedMostClicked, articles, collections, disclosure, heroSlides, heroSettings, geo, offerNow: Date.now() };
 }
 
 /** Bold band heading: the storefront's own title + the chevron that opens it. */
@@ -208,7 +209,7 @@ function BandHead({
 
 export default async function HomePage() {
   const nonce = await getCspNonce();
-  const { sMap, featuredCats, trending, trendingSubtitleText, editorsPicks, popular, mostClicked, articles, collections, disclosure, heroSlides } = await getHomeData();
+  const { sMap, featuredCats, trending, trendingSubtitleText, editorsPicks, popular, mostClicked, articles, collections, disclosure, heroSlides, geo, offerNow } = await getHomeData();
   // JOB B (owner, 2026-11-20): the announcement strip is owned by the admin
   // (site_settings), with the homepage section row as the fallback so an
   // existing database renders exactly what it rendered before.
@@ -497,6 +498,8 @@ export default async function HomePage() {
             </div>
           </section>
         )}
+
+        <BibaStoreLink country={geo.country} geoMethod={geo.method} now={offerNow} />
 
         {/* Disclosure */}
         {disclosure && (
