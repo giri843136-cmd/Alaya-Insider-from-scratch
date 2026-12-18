@@ -240,7 +240,7 @@ describe('make-deploy-archive', () => {
 
     // The identity file is inside the archive, and it names the real commit.
     const head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: dir, encoding: 'utf8' }).trim();
-    const listed = execFileSync('tar', ['-tzf', out], { encoding: 'utf8' }).split('\n').filter(Boolean);
+    const listed = execFileSync('tar', ['-tzf', out], { encoding: 'utf8' }).split(/\r?\n/).filter(Boolean);
     expect(listed).toContain('.build-identity.json');
     expect(listed).toContain('src/a.ts');
     expect(listed.some((f) => /(^|\/)data\/.*\.db$/.test(f))).toBe(false);

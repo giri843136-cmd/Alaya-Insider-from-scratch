@@ -83,10 +83,18 @@ export async function POST(req: NextRequest) {
   const user = await getAuthUser();
   if (!user || !(user.permissions.all || user.permissions.articles)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const data = await req.json();
+  let data: any;
+  try {
+    data = await req.json();
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
+  }
+  if (!data?.title || typeof data.title !== 'string' || !data.title.trim()) {
+    return NextResponse.json({ error: 'Article title is required' }, { status: 400 });
+  }
   const db = getDb();
   const id = uuid();
-  const slug = data.slug || slugify(data.title || '', { lower: true, strict: true });
+  const slug = data.slug || slugify(data.title.trim(), { lower: true, strict: true });
 
   // P9 (owner ruling 2026-09-23): PUBLISH-TIME enforcement is the PRIMARY
   // control. An article published with product references that do not resolve

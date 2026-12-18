@@ -21,6 +21,7 @@ import {
   type MenuLocation,
   type MenuMeta,
   type MenuRead,
+  type SocialLinkChrome,
 } from '@/lib/chrome-defaults';
 
 export * from '@/lib/chrome-defaults';
@@ -122,6 +123,32 @@ export function getChrome(): ChromeData {
   const href = settings.announcement_href ?? ANNOUNCEMENT_SEED.href;
   const visibleRaw = settings.announcement_visible ?? ANNOUNCEMENT_SEED.visible;
 
+  let socials: SocialLinkChrome[] = [];
+  try {
+    const socialRows = db
+      .prepare('SELECT key, value FROM site_settings WHERE group_name = ?')
+      .all('social') as Array<{ key: string; value: string }>;
+    const socialMap: Record<string, string> = {};
+    for (const row of socialRows) {
+      if (row.value && row.value.trim()) socialMap[row.key] = row.value.trim();
+    }
+    const formatUrl = (raw: string, prefix: string) => {
+      if (/^https?:\/\//i.test(raw)) return raw;
+      return `${prefix}${raw.replace(/^@+/, '')}`;
+    };
+    if (socialMap.social_instagram) {
+      socials.push({ key: 'social_instagram', label: 'Instagram', href: formatUrl(socialMap.social_instagram, 'https://instagram.com/') });
+    }
+    if (socialMap.social_pinterest) {
+      socials.push({ key: 'social_pinterest', label: 'Pinterest', href: formatUrl(socialMap.social_pinterest, 'https://pinterest.com/') });
+    }
+    if (socialMap.social_twitter) {
+      socials.push({ key: 'social_twitter', label: 'X', href: formatUrl(socialMap.social_twitter, 'https://x.com/') });
+    }
+  } catch {
+    socials = [];
+  }
+
   return {
     headerRail: readMenu(db, 'header_rail').items,
     footerShop: readMenu(db, 'footer_shop'),
@@ -133,5 +160,6 @@ export function getChrome(): ChromeData {
       href,
       visible: visibleRaw !== 'false' && visibleRaw !== '0' && text.trim() !== '',
     },
+    socials,
   };
 }

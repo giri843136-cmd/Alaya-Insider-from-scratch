@@ -63,6 +63,24 @@ const PUBLIC_ROUTES: Record<string, string> = {
     'Error-boundary beacon from a visitor whose page crashed — by definition anonymous. Accepts three short strings, rejects non-same-origin paths, rate limited; writes only operator records.',
   '/api/uploads/[filename]':
     'Public image serving for product media. Filename is basename-checked, realpath-contained, extension allowlisted and the bytes are verified at the serving boundary.',
+  '/api/brands':
+    'Public brand directory listing (GET only, BRAND_PUBLIC_FIELDS allow-list). POST is session-gated.',
+  '/api/collections':
+    'Public active collections listing (GET only). POST is session-gated.',
+  '/api/collections/[id]':
+    'Public active collection detail with publicProduct() projection when unauthenticated (GET only); admin roles receive full editor shape. PUT/DELETE are session-gated.',
+  '/api/comparisons':
+    'Public published comparisons listing (GET only, PUBLIC_COMPARISON_COLUMNS allow-list). POST is session-gated.',
+  '/api/homepage':
+    'Public visible homepage sections (GET only, is_visible=1 when unauthenticated). PUT is session-gated.',
+  '/api/pages/[slug]':
+    'Public editorial/legal page content (GET only). PUT is session-gated.',
+  '/api/contact':
+    'Public contact form submission (POST only, validated and rate limited). GET/PATCH/DELETE are session-gated.',
+  '/api/newsletter':
+    'Public newsletter subscription (POST only, validated and rate limited). GET is session-gated.',
+  '/api/products/[id]':
+    'Public published product detail with publicProduct() projection (GET). Mutating methods are writeNotAllowed() 401 stubs.',
 };
 
 /** Public routes allowed to accept a mutating method, and why. */
@@ -70,8 +88,12 @@ const PUBLIC_MUTATING: Record<string, string> = {
   '/api/auth/login': 'POST establishes a session — that is its whole purpose.',
   '/api/clicks': 'POST records an outbound click for an anonymous shopper.',
   '/api/client-error': 'POST records a page crash for the anonymous visitor it happened to.',
+  '/api/contact': 'POST submits the public contact form; validated and rate limited.',
+  '/api/newsletter': 'POST subscribes an email to the public newsletter; validated and rate limited.',
   '/api/mcp': 'POST is the JSON-RPC transport; the server exposes no writing tools.',
   '/api/products':
+    'POST/PUT/PATCH/DELETE are `writeNotAllowed` 401 stubs with no handler logic and no DB access.',
+  '/api/products/[id]':
     'POST/PUT/PATCH/DELETE are `writeNotAllowed` 401 stubs with no handler logic and no DB access.',
   '/api/discover':
     'POST is how a shopper submits a photo or a description. It runs no privileged operation: it reads published products, writes only a rate-limit counter and a telemetry row, and returns the same public projection the anonymous GET /api/products already serves.',
@@ -82,8 +104,11 @@ const PUBLIC_MUTATING_METHODS: Record<string, string[]> = {
   '/api/auth/login': ['POST'],
   '/api/clicks': ['POST'],
   '/api/client-error': ['POST'],
+  '/api/contact': ['POST'],
+  '/api/newsletter': ['POST'],
   '/api/mcp': ['POST'],
   '/api/products': ['POST', 'PUT', 'PATCH', 'DELETE'],
+  '/api/products/[id]': ['POST', 'PUT', 'PATCH', 'DELETE'],
   '/api/discover': ['POST'],
 };
 
@@ -114,37 +139,66 @@ function methodsOf(source: string): string[] {
  * Follow `export { … } from '…'` to the file whose code actually executes.
  * Admin routes use this pattern so there is exactly one implementation.
  */
-function handlersOf(file: string, depth = 0): string[] {
+function reexportsOf(file: string, depth = 0): Array<{ file: string; methods: string[] | null }> {
   const source = fs.readFileSync(file, 'utf8');
-  if (depth > 4) return [file];
-  const specs = [...source.matchAll(/export\s*\{[^}]*\}\s*from\s*'([^']+)'/g)].map((m) => m[1]);
-  const isThin = source.split('\n').length <= 40;
-  if (!specs.length || !isThin) return [file];
+  if (depth > 4) return [{ file, methods: null }];
+  const reexports = [...source.matchAll(/export\s*\{([^}]*)\}\s*from\s*'([^']+)'/g)];
+  const isThin = source.split(/\r?\n/).length <= 40;
+  if (!reexports.length || !isThin) return [{ file, methods: null }];
 
-  const resolved: string[] = [];
-  for (const spec of specs) {
+  const resolved: Array<{ file: string; methods: string[] | null }> = [];
+  for (const m of reexports) {
+    const exportedNames = m[1]
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .map((s) => {
+        const asMatch = /\bas\s+(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\b/.exec(s);
+        return asMatch ? asMatch[1] : s;
+      })
+      .filter((name) => /^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)$/.test(name));
+    const spec = m[2];
     let target = path.resolve(path.dirname(file), spec);
     if (fs.existsSync(target) && fs.statSync(target).isDirectory()) target = path.join(target, 'route.ts');
     if (!target.endsWith('.ts')) target += '.ts';
-    if (fs.existsSync(target)) resolved.push(...handlersOf(target, depth + 1));
-    else resolved.push(file);
+    if (fs.existsSync(target)) {
+      const sub = reexportsOf(target, depth + 1);
+      for (const item of sub) {
+        resolved.push({
+          file: item.file,
+          methods: exportedNames.length ? exportedNames : item.methods,
+        });
+      }
+    } else {
+      resolved.push({ file, methods: null });
+    }
   }
-  return resolved.length ? resolved : [file];
+  return resolved.length ? resolved : [{ file, methods: null }];
+}
+
+function handlersOf(file: string, depth = 0): string[] {
+  return [...new Set(reexportsOf(file, depth).map((r) => r.file))];
 }
 
 function routes(): Route[] {
   return walk(API_ROOT)
     .map((file) => ({
       // '/api/...' — the URL a caller actually reaches, not a filesystem path.
-      route: `/api${file.slice(API_ROOT.length).replace(/\/route\.ts$/, '').replace(/\\/g, '/')}`,
+      route: `/api${file.slice(API_ROOT.length).replace(/\\/g, '/').replace(/\/route\.ts$/, '')}`,
       file,
     }))
     .filter((entry) => entry.route !== '')
-    .map((entry) => ({
-      ...entry,
-      // A re-exporting entry point has no methods of its own; read the handler.
-      methods: [...new Set(handlersOf(entry.file).flatMap((f) => methodsOf(fs.readFileSync(f, 'utf8'))))].sort(),
-    }))
+    .map((entry) => {
+      const ownMethods = methodsOf(fs.readFileSync(entry.file, 'utf8'));
+      const reexported = reexportsOf(entry.file).flatMap((r) => {
+        const targetMethods = methodsOf(fs.readFileSync(r.file, 'utf8'));
+        return r.methods ? targetMethods.filter((m) => r.methods!.includes(m)) : targetMethods;
+      });
+      return {
+        ...entry,
+        methods: [...new Set([...ownMethods, ...reexported])].sort(),
+      };
+    })
     .sort((a, b) => a.route.localeCompare(b.route));
 }
 
@@ -160,7 +214,7 @@ function isGuarded(route: Route): boolean {
  * neighbouring method's auth call as protection for this one.
  */
 function handlerMethodBlocks(source: string): { method: string; block: string }[] {
-  const declaration = /\\bexport\\s+(?:(?:async\\s+)?function\\s+|const\\s+)(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\\b/g;
+  const declaration = /\bexport\s+(?:(?:async\s+)?function\s+|const\s+)(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\b/g;
   const matches = [...source.matchAll(declaration)];
   return matches.map((match, index) => ({
     method: match[1],
@@ -168,10 +222,41 @@ function handlerMethodBlocks(source: string): { method: string; block: string }[
   }));
 }
 
-function routeMethodBlocks(route: Route): { method: string; block: string }[] {
-  return handlersOf(route.file).flatMap((handler) =>
-    handlerMethodBlocks(fs.readFileSync(handler, 'utf8')),
-  );
+function blockHasAuthOrHelper(source: string, block: string): boolean {
+  if (AUTH_CALL.test(block)) return true;
+  // Follow same-file helper calls (e.g. authorize(req), isAuthorized(req), runRefresh(req), POST(req), writeNotAllowed())
+  for (const m of block.matchAll(/\b([A-Za-z_][A-Za-z0-9_]*)\s*\(/g)) {
+    const fnName = m[1];
+    if (fnName === 'NextResponse' || fnName === 'ensureDbReady') continue;
+    const fnDef = new RegExp(`function\\s+${fnName}\\s*\\([^{]*\\{([\\s\\S]*?)\\r?\\n\\}`, 'm').exec(source);
+    if (fnDef) {
+      const body = fnDef[1];
+      if (AUTH_CALL.test(body) || /status:\s*401/.test(body)) return true;
+      for (const inner of body.matchAll(/\b([A-Za-z_][A-Za-z0-9_]*)\s*\(/g)) {
+        const innerDef = new RegExp(`function\\s+${inner[1]}\\s*\\([^{]*\\{([\\s\\S]*?)\\r?\\n\\}`, 'm').exec(source);
+        if (innerDef && (AUTH_CALL.test(innerDef[1]) || /status:\s*401/.test(innerDef[1]))) return true;
+      }
+    }
+  }
+  return false;
+}
+
+function routeMethodBlocks(route: Route): { method: string; block: string; source: string }[] {
+  const results: { method: string; block: string; source: string }[] = [];
+  const ownSource = fs.readFileSync(route.file, 'utf8');
+  for (const b of handlerMethodBlocks(ownSource)) {
+    results.push({ ...b, source: ownSource });
+  }
+  for (const ref of reexportsOf(route.file)) {
+    if (ref.file === route.file) continue;
+    const targetSource = fs.readFileSync(ref.file, 'utf8');
+    for (const b of handlerMethodBlocks(targetSource)) {
+      if (!ref.methods || ref.methods.includes(b.method)) {
+        results.push({ ...b, source: targetSource });
+      }
+    }
+  }
+  return results;
 }
 
 describe('API authorization invariants', () => {
@@ -201,7 +286,7 @@ describe('API authorization invariants', () => {
           if (['GET', 'HEAD', 'OPTIONS'].includes(method)) return false;
           return !PUBLIC_MUTATING_METHODS[route.route]?.includes(method);
         })
-        .filter(({ block }) => !AUTH_CALL.test(block))
+        .filter(({ block, source }) => !blockHasAuthOrHelper(source, block))
         .map(({ method }) => `${route.route} ${method}`);
     });
 
@@ -233,10 +318,11 @@ describe('API authorization invariants', () => {
     const offenders = ALL_ROUTES
       .filter((route) => route.route in PUBLIC_ROUTES)
       .flatMap((route) =>
-        route.methods
-          .filter((method) => ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method))
-          .filter((method) => !(PUBLIC_MUTATING_METHODS[route.route] ?? []).includes(method))
-          .map((method) => `${route.route} ${method}`),
+        routeMethodBlocks(route)
+          .filter(({ method }) => ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method))
+          .filter(({ method }) => !(PUBLIC_MUTATING_METHODS[route.route] ?? []).includes(method))
+          .filter(({ block, source }) => !blockHasAuthOrHelper(source, block))
+          .map(({ method }) => `${route.route} ${method}`),
       );
 
     expect(offenders).toEqual([]);

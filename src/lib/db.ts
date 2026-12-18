@@ -26,16 +26,100 @@ const backend = (process.env.DB_BACKEND || 'sqlite').toLowerCase();
 
 let pgDb: PgDatabase | null = null;
 
-let db: Database.Database;
+let db: Database.Database | undefined;
+
+type OpenDbRegistry = Set<{ db: Database.Database; filePath: string }>;
+
+function trackTestDb(instance: Database.Database, filePath: string) {
+  if (!process.env.JEST_WORKER_ID) return;
+  const nodeFs = require('fs') as typeof import('fs') & {
+    __alayaOpenDbs?: OpenDbRegistry;
+    __alayaCloseDbsUnder?: (dir: string) => void;
+  };
+  if (!nodeFs.__alayaOpenDbs) nodeFs.__alayaOpenDbs = new Set();
+  const resolved = path.resolve(filePath);
+  nodeFs.__alayaOpenDbs.add({ db: instance, filePath: resolved });
+  try {
+    const real = nodeFs.realpathSync(resolved);
+    if (real !== resolved) {
+      nodeFs.__alayaOpenDbs.add({ db: instance, filePath: real });
+    }
+  } catch {
+    /* file may not exist yet */
+  }
+  if (!nodeFs.__alayaCloseDbsUnder) {
+    nodeFs.__alayaCloseDbsUnder = (target: string) => {
+      const candidates = [path.resolve(target).toLowerCase()];
+      try {
+        const realTarget = nodeFs.realpathSync(target).toLowerCase();
+        if (!candidates.includes(realTarget)) candidates.push(realTarget);
+      } catch {
+        /* target may not exist */
+      }
+      for (const item of [...(nodeFs.__alayaOpenDbs || [])]) {
+        const itemPath = item.filePath.toLowerCase();
+        const matches = candidates.some(
+          (c) => itemPath === c || itemPath.startsWith(c + path.sep),
+        );
+        if (matches) {
+          try {
+            if (item.db.open) item.db.close();
+          } catch {
+            /* ignore already-closed handle */
+          }
+          nodeFs.__alayaOpenDbs?.delete(item);
+        }
+      }
+    };
+  }
+}
+
+export function closeDb(): void {
+  try {
+    (globalThis as any).__alayaCancelSeedRefresh?.();
+  } catch {
+    /* ignore */
+  }
+  if (db) {
+    try {
+      if (db.open) db.close();
+    } catch {
+      /* ignore already-closed handle */
+    }
+    db = undefined;
+  }
+  pgDb = null;
+}
+
+const PG_PRIMARY_KEYS: Record<string, string[]> = {
+  supplier_signals: ['product_id', 'rail'],
+  hero_settings: ['key'],
+  site_settings: ['key'],
+  amazon_price_cache: ['store', 'asin'],
+  product_market_sync: ['product_id', 'source'],
+  collection_products: ['collection_id', 'product_id'],
+  click_rate_limits: ['client_hash'],
+  api_rate_limits: ['bucket_hash'],
+  backup_verification_leases: ['singleton'],
+  catalogue_revision: ['singleton'],
+  login_lockouts: ['identifier'],
+  product_deletions: ['slug'],
+  purged_products: ['product_id'],
+  discovery_cache: ['id'],
+  discovery_events: ['id'],
+  automation_jobs: ['id'],
+  automation_runs: ['id'],
+  assistant_audit_logs: ['id'],
+};
 
 export function getDb(): Database.Database {
   if (backend === 'postgres') {
-    if (!pgDb) pgDb = createPgDatabase();
+    if (!pgDb) pgDb = createPgDatabase({ primaryKeys: PG_PRIMARY_KEYS });
     // The shim reproduces the slice of the better-sqlite3 surface the codebase
     // uses; the cast is the seam, and it is deliberately the only one.
     return pgDb as unknown as Database.Database;
   }
-  if (!db) {
+  if (!db || !db.open) {
     const located = resolveDbLocation();
     if (located.recovery === 'failed') {
       // FAIL CLOSED. A database exists but could not be adopted or verified, so
@@ -54,6 +138,7 @@ export function getDb(): Database.Database {
       fs.mkdirSync(dir, { recursive: true });
     }
     db = new Database(dbPath);
+    trackTestDb(db, dbPath);
     db.pragma('journal_mode = WAL');
     db.pragma('foreign_keys = ON');
     db.pragma('busy_timeout = 5000');

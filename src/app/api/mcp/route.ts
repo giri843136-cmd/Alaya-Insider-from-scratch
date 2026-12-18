@@ -207,13 +207,26 @@ export async function POST(req: NextRequest): Promise<Response> {
       if (payload.length > MAX_BATCH_ITEMS) {
         return json({ jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Batch is too large.' } }, 413);
       }
-      const responses = payload.map((entry) => {
-        const response = handle(entry as JsonRpcRequest);
-        return response;
-      });
-      const bodies = await Promise.all(responses.map(async (response) => response.json()));
-      const notificationsOnly = payload.every((entry) => (entry as JsonRpcRequest).id === undefined);
-      if (notificationsOnly) return new NextResponse(null, { status: 202, headers: CORS });
+      const responses: Promise<Response>[] = [];
+      for (const entry of payload) {
+        if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
+          responses.push(Promise.resolve(rpcError(null, -32600, 'Invalid Request: expected a JSON-RPC object')));
+          continue;
+        }
+        const item = entry as JsonRpcRequest;
+        if (item.jsonrpc !== '2.0' || typeof item.method !== 'string') {
+          responses.push(Promise.resolve(rpcError(item.id ?? null, -32600, 'Invalid Request: jsonrpc must be "2.0" and method a string')));
+          continue;
+        }
+        // Notifications within a batch produce no response item per JSON-RPC 2.0.
+        if (item.id === undefined) continue;
+        responses.push(Promise.resolve(handle(item)));
+      }
+      if (responses.length === 0) {
+        return new NextResponse(null, { status: 202, headers: CORS });
+      }
+      const resolved = await Promise.all(responses);
+      const bodies = await Promise.all(resolved.map((response) => response.json()));
       return json(bodies);
     }
 

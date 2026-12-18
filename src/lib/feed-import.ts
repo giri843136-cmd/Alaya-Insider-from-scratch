@@ -19,6 +19,7 @@
  * `applyRowLoop`, unchanged. This is sequencing, not rules.
  */
 import { parseImportCsv } from './product-import';
+import { assertPublicRemoteUrl } from './remote-fetch-guard';
 import { buildIdentityMaps, applyRowLoop, type IdentityMaps } from './import-apply';
 import { intakeImages, driveImageId } from './image-intake';
 import { validateProductPublish } from './product-write-validation';
@@ -166,12 +167,32 @@ export type Refusal = { name: string; error: string };
 export function splitCsvLines(csv: string): { header: string; lines: string[]; trailingNewline: boolean } {
   const normalized = csv.replace(/^\uFEFF/, '');
   const trailingNewline = /\r?\n$/.test(normalized);
-  const all = normalized.split(/\r?\n/);
-  // A trailing newline produces one empty final element; drop it so a 56,769-row
-  // file reports 56,769 and not 56,770.
-  if (all.length && all[all.length - 1] === '') all.pop();
-  const header = all.shift() ?? '';
-  return { header, lines: all, trailingNewline };
+  const records: string[] = [];
+  let start = 0;
+  let inQuotes = false;
+  for (let i = 0; i < normalized.length; i++) {
+    const ch = normalized[i];
+    if (ch === '"') {
+      if (inQuotes && normalized[i + 1] === '"') {
+        i += 1;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (ch === '\n' && !inQuotes) {
+      let end = i;
+      if (end > start && normalized[end - 1] === '\r') end -= 1;
+      records.push(normalized.slice(start, end));
+      start = i + 1;
+    }
+  }
+  if (start < normalized.length) {
+    let end = normalized.length;
+    if (end > start && normalized[end - 1] === '\r') end -= 1;
+    records.push(normalized.slice(start, end));
+  }
+  if (records.length && records[records.length - 1] === '') records.pop();
+  const header = records.shift() ?? '';
+  return { header, lines: records, trailingNewline };
 }
 
 /**
@@ -316,7 +337,7 @@ export async function importCsvInBatches(
     remaining: 0,
     linkedImages: 0,
   };
-  let linkedImages = 0;
+  const counters = { linkedImages: 0 };
   const identity = buildIdentityMaps(db);
 
   for (let offset = 0; offset < total; offset += batchSize) {
@@ -329,13 +350,13 @@ export async function importCsvInBatches(
 
     const slice = lines.slice(first + offset, Math.min(first + offset + batchSize, windowEnd));
     const chunk = `${header}\n${slice.join('\n')}\n`;
-    const ok = await runBatch(db, chunk, slice.length, opts, identity, result, { linkedImages });
+    const ok = await runBatch(db, chunk, slice.length, opts, identity, result, counters);
     if (!ok) break;
   }
 
-  if (result.processed < lines.length) result.incomplete = true;
-  result.remaining = lines.length - result.processed;
-  result.linkedImages = linkedImages;
+  if (first + result.processed < lines.length) result.incomplete = true;
+  result.remaining = Math.max(0, lines.length - (first + result.processed));
+  result.linkedImages = counters.linkedImages;
   return result;
 }
 
@@ -359,20 +380,45 @@ async function* archiveCsvLines(entry: {
       : Readable.from([entry.payload]).pipe(zlib.createInflateRaw({ chunkSize: 1024 * 1024 }));
 
   let pending = '';
+  let inQuotes = false;
+  const extractRecords = (buf: string, eof: boolean): { records: string[]; rest: string } => {
+    const out: string[] = [];
+    let start = 0;
+    for (let i = 0; i < buf.length; i++) {
+      const ch = buf[i];
+      if (ch === '"') {
+        if (inQuotes && buf[i + 1] === '"') {
+          i += 1;
+        } else {
+          inQuotes = !inQuotes;
+        }
+      } else if (ch === '\n' && !inQuotes) {
+        const rec = buf.slice(start, i).replace(/\r$/, '');
+        if (rec !== '') out.push(rec);
+        start = i + 1;
+      }
+    }
+    let rest = buf.slice(start);
+    if (eof && rest.trim() !== '') {
+      out.push(rest.replace(/\r$/, ''));
+      rest = '';
+    }
+    return { records: out, rest };
+  };
+
   for await (const piece of source) {
     pending += decoder.decode(piece, { stream: true });
-    let cut = pending.lastIndexOf('\n');
-    if (cut === -1) continue;
-    const block = pending.slice(0, cut + 1);
-    pending = pending.slice(cut + 1);
-    for (const line of block.split('\n')) {
-      const clean = line.endsWith('\r') ? line.slice(0, -1) : line;
-      if (clean !== '') yield clean;
-    }
+    if (!pending.length) continue;
+    const { records, rest } = extractRecords(pending, false);
+    pending = rest;
+    for (const rec of records) yield rec;
   }
   pending += decoder.decode();
   const tail = pending.replace(/^\uFEFF/, '');
-  if (tail.trim() !== '') yield tail.endsWith('\r') ? tail.slice(0, -1) : tail;
+  if (tail.trim() !== '') {
+    const { records } = extractRecords(tail, true);
+    for (const rec of records) yield rec;
+  }
 }
 
 /** What a preview can say about a zip without writing anything. */
@@ -537,6 +583,10 @@ export async function importArchiveInBatches(
       const take = buffer;
       buffer = [];
       if (!(await flush(take))) {
+        result.incomplete = true;
+        result.totalRows = index;
+        result.total = result.processed;
+        result.remaining = Math.max(0, index - (first + result.processed));
         result.linkedImages = counters.linkedImages;
         return result;
       }
@@ -544,6 +594,10 @@ export async function importArchiveInBatches(
   }
   if (buffer.length) {
     if (!(await flush(buffer))) {
+      result.incomplete = true;
+      result.totalRows = index;
+      result.total = result.processed;
+      result.remaining = Math.max(0, index - (first + result.processed));
       result.linkedImages = counters.linkedImages;
       return result;
     }
@@ -744,6 +798,23 @@ export async function fetchCsvFromLink(
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const fetchSafe = async (targetUrl: string): Promise<Response> => {
+    const skipDns = Boolean(opts.fetchImpl);
+    let current = targetUrl;
+    for (let hop = 0; hop < 6; hop += 1) {
+      await assertPublicRemoteUrl(current, { skipDns });
+      const r = await fetchImpl(current, { redirect: 'manual', signal: controller.signal });
+      if (r.status >= 300 && r.status < 400) {
+        const loc = r.headers.get('location');
+        if (!loc) return r;
+        current = new URL(loc, current).toString();
+        continue;
+      }
+      return r;
+    }
+    throw new Error('Too many redirects while downloading feed');
+  };
+
   try {
     // Drive's `uc?export=download` endpoint is the OLD one and answers an HTML
     // consent/viewer page to non-browser clients. `drive.usercontent.google.com`
@@ -751,7 +822,7 @@ export async function fetchCsvFromLink(
     // itself. Ask there first; the old shape stays as the fallback so a link
     // that works today cannot regress.
     const candidates = isGoogleDriveLink(url) ? driveFetchUrls(url) : [url];
-    let res = await fetchImpl(candidates[0], { redirect: 'follow', signal: controller.signal });
+    let res = await fetchSafe(candidates[0]);
     let buf = await readCappedBytes(res, maxBytes);
 
     // If the modern endpoint handed back a page, try the other shape before
@@ -759,7 +830,7 @@ export async function fetchCsvFromLink(
     // not be there.
     for (const alt of candidates.slice(1)) {
       if (!looksLikeHtml(buf.toString('utf8'))) break;
-      res = await fetchImpl(alt, { redirect: 'follow', signal: controller.signal });
+      res = await fetchSafe(alt);
       buf = await readCappedBytes(res, maxBytes);
     }
 
@@ -778,7 +849,7 @@ export async function fetchCsvFromLink(
               again.searchParams.set('confirm', followUp);
               return again.toString();
             })();
-        res = await fetchImpl(next, { redirect: 'follow', signal: controller.signal });
+        res = await fetchSafe(next);
         buf = await readCappedBytes(res, maxBytes);
       }
     }
@@ -797,7 +868,7 @@ export async function fetchCsvFromLink(
               again.searchParams.set('confirm', followUp);
               return again.toString();
             })();
-        res = await fetchImpl(next, { redirect: 'follow', signal: controller.signal });
+        res = await fetchSafe(next);
         buf = await readCappedBytes(res, maxBytes);
       }
     }

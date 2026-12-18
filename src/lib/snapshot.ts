@@ -14,6 +14,7 @@
  *   - Filenames carry a UTC timestamp only: no DB bytes, no secrets, no PII.
  */
 import Database from 'better-sqlite3';
+import { resolveDbLocation } from './db-path';
 import fs from 'fs';
 import path from 'path';
 import { checkSnapshotDir } from './snapshot-policy';
@@ -110,7 +111,7 @@ export async function runSnapshotUnderPolicy(env: {
     return { ok: false, reason: check.code, error: check.message };
   }
   return runSnapshot({
-    dbPath: path.resolve(env.DATABASE_PATH || './data/alaya.db'),
+    dbPath: env.DATABASE_PATH ? path.resolve(env.DATABASE_PATH) : resolveDbLocation(appRoot).path,
     snapshotDir: check.dir as string,
     keep: Math.max(1, parseInt(env.SNAPSHOT_KEEP || '7', 10) || 7),
   });

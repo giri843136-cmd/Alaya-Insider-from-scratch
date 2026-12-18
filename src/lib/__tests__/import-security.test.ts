@@ -17,7 +17,9 @@
  * REAL page module, not by assumption.
  */
 import Database from 'better-sqlite3';
+import fs from 'node:fs';
 import os from 'os';
+import path from 'node:path';
 import jwt from 'jsonwebtoken';
 import { renderToStaticMarkup } from 'react-dom/server';
 
@@ -315,11 +317,25 @@ describe('UNIT 2: prompt-injection containment — the honest statement', () => 
    * anywhere else, or if the fence is removed from the one place that calls out.
    */
   it('the ONLY modules that can reach a model are the discovery provider and its fence', async () => {
-    const { execSync } = require('child_process');
-    const hits = execSync(
-      `grep -rniE "openai|anthropic|claude|gpt|gemini|llm|completion" --exclude-dir=__tests__ --exclude-dir=llms.txt --exclude-dir=robots.txt src || true`,
-      { cwd: process.cwd() },
-    ).toString();
+    const pattern = /(openai|anthropic|claude|gpt|gemini|llm|completion)/i;
+    const excludedDirs = new Set(['__tests__', 'llms.txt', 'robots.txt', 'node_modules']);
+    const hits: string[] = [];
+    const walk = (dir: string) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        if (excludedDirs.has(entry.name)) continue;
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          walk(full);
+        } else if (/\.(ts|tsx|js|jsx|mjs|cjs)$/.test(entry.name)) {
+          const rel = path.relative(process.cwd(), full).replace(/\\/g, '/');
+          const lines = fs.readFileSync(full, 'utf8').split(/\r?\n/);
+          lines.forEach((line, idx) => {
+            if (pattern.test(line)) hits.push(`${rel}:${idx + 1}:${line}`);
+          });
+        }
+      }
+    };
+    walk(path.join(process.cwd(), 'src'));
 
     // provider.ts  — the single outbound call site, and the fence it uses.
     // admin route  — stores the key and reports which engine is active.
@@ -335,7 +351,6 @@ describe('UNIT 2: prompt-injection containment — the honest statement', () => 
       'src/lib/discovery/search.ts',
     ];
     const offenders = hits
-      .split('\n')
       .filter(Boolean)
       .filter((line) => !allowed.some((a) => line.startsWith(a)));
 

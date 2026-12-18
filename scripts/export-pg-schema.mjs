@@ -16,11 +16,15 @@ const dbPath = process.env.DATABASE_PATH || path.resolve('data/alaya.db');
 const db = new Database(dbPath, { readonly: true });
 
 const tables = db
-  .prepare("select name, sql from sqlite_master where type='table' and name not like 'sqlite_%' order by name")
+  .prepare(
+    "select name, sql from sqlite_master where type='table' and name not like 'sqlite_%' and name not like 'product_search%' order by name",
+  )
   .all();
 
 const indexes = db
-  .prepare("select name, tbl_name, sql from sqlite_master where type='index' and sql is not null order by tbl_name, name")
+  .prepare(
+    "select name, tbl_name, sql from sqlite_master where type='index' and sql is not null and tbl_name not like 'product_search%' order by tbl_name, name",
+  )
   .all();
 
 /** SQLite column type -> Postgres. Affinities only; anything else is an error. */
@@ -109,7 +113,8 @@ for (const { name } of tables) {
     g.to.push(quote(fk.to));
   }
   for (const [, g] of byId) {
-    const action = /CASCADE/i.test(g.onDelete || '') ? ' on delete cascade' : '';
+    const onDel = String(g.onDelete || '').toUpperCase();
+    const action = onDel === 'CASCADE' ? ' on delete cascade' : onDel === 'SET NULL' ? ' on delete set null' : '';
     const constraint = `${name}_fk_${g.from.join('_').replace(/"/g, '')}`;
     // Postgres has no ADD CONSTRAINT IF NOT EXISTS, so the check is explicit.
     out.push(`do $$ begin
@@ -127,6 +132,18 @@ for (const { name, tbl_name, sql } of indexes) {
   // The CREATE INDEX text is portable as-is — same syntax, same column lists,
   // same optional WHERE clause — apart from needing `if not exists`.
   out.push(`${sql.trim().replace(/^create\s+(unique\s+)?index\s+(?!if\s+not\s+exists)/i, (m, unique) => `create ${unique || ''}index if not exists `)};`);
+}
+// Unique constraints declared inline on columns (`slug TEXT UNIQUE`, etc.) create
+// sqlite_autoindex_* entries with sql IS NULL; emit explicit unique indexes so
+// ON CONFLICT DO NOTHING / DO UPDATE has a real constraint target in Postgres.
+for (const { name } of tables) {
+  const autoUniques = db.prepare(`pragma index_list(${quote(name)})`).all().filter((idx) => idx.unique && idx.origin === 'u');
+  for (const idx of autoUniques) {
+    const cols = db.prepare(`pragma index_info(${quote(idx.name)})`).all().sort((a, b) => a.seqno - b.seqno).map((c) => quote(c.name));
+    if (!cols.length) continue;
+    const idxName = `${name}_uq_${cols.map((c) => c.replace(/"/g, '')).join('_')}`;
+    out.push(`create unique index if not exists ${quote(idxName)} on ${quote(name)} (${cols.join(', ')});`);
+  }
 }
 out.push('');
 out.push('commit;');

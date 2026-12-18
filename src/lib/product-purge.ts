@@ -108,7 +108,7 @@ export function getLastPurgeReport(): PurgeReport | null {
 
 /** True when the slug is reserved by a tombstone — it can never be reused. */
 export function getPurgedSlug(slug: string): boolean {
-
+   
   const getDb = require('./db').default;
   const row = getDb().prepare(`SELECT 1 FROM ${PURGED_TOMBSTONE_TABLE} WHERE slug = ?`).get(slug);
   return !!row;
@@ -130,7 +130,7 @@ export async function assertSnapshotFresh(opts: {
   const { env, appRoot } = opts;
   // 1. The opportunist marker (stamped only on a SUCCESSFUL snapshot).
   try {
-
+     
     const getDb = require('./db').default;
     ensureMaintenanceSchema(getDb());
     const m = getDb().prepare(`SELECT last_run_at FROM click_maintenance WHERE key = 'snapshot_daily'`).get() as any;
@@ -473,13 +473,16 @@ export async function purgeProducts(opts: PurgeOptions): Promise<PurgeReport> {
         db.prepare("UPDATE articles SET status = 'draft', deleted_at = NULL, updated_at = datetime('now') WHERE id = ? AND status = 'published'").run(a.id);
         articles.push({ id: a.id, title: a.title, slug: a.slug, action: 'unpublished' });
       } else if (choice === 'strip') {
-        // Strip ONLY the dead reference from content + related column, then
+        // Strip ONLY the dead product reference(s) from content + related column, then
         // the article keeps its other references (P9 keeps it publishable).
-        db.prepare("UPDATE articles SET content = REPLACE(content, ?, '[product:removed]'), updated_at = datetime('now') WHERE id = ?").run(`[product:${a.slug}]`, a.id);
-        db.prepare("UPDATE articles SET content = REPLACE(content, ?, ''), updated_at = datetime('now') WHERE id = ?").run(`/product/${a.slug}`, a.id);
+        for (const pSlug of slugs) {
+          db.prepare("UPDATE articles SET content = REPLACE(content, ?, '[product:removed]'), updated_at = datetime('now') WHERE id = ?").run(`[product:${pSlug}]`, a.id);
+          db.prepare("UPDATE articles SET content = REPLACE(content, ?, ''), updated_at = datetime('now') WHERE id = ?").run(`/product/${pSlug}`, a.id);
+        }
         try {
+          const slugSet = new Set(slugs.map((s) => s.toLowerCase()));
           const rel = JSON.parse((db.prepare('SELECT related_products FROM articles WHERE id = ?').get(a.id) as any)?.related_products || '[]');
-          const next = JSON.stringify(rel.filter((s: string) => s.toLowerCase() !== a.slug.toLowerCase()));
+          const next = JSON.stringify(rel.filter((s: string) => !slugSet.has(String(s).toLowerCase())));
           db.prepare('UPDATE articles SET related_products = ? WHERE id = ?').run(next, a.id);
         } catch { /* malformed related column: leave it */ }
         articles.push({ id: a.id, title: a.title, slug: a.slug, action: 'stripped' });
@@ -519,6 +522,8 @@ export async function purgeProducts(opts: PurgeOptions): Promise<PurgeReport> {
       for (const sql of [
         'DELETE FROM product_images WHERE product_id = ?',
         'DELETE FROM collection_products WHERE product_id = ?',
+        'DELETE FROM supplier_signals WHERE product_id = ?',
+        'DELETE FROM product_market_sync WHERE product_id = ?',
       ]) {
         try {
           db.prepare(sql).run(id);

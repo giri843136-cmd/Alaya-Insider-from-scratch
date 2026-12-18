@@ -22,7 +22,7 @@ import { enrichProductsWithLivePrice } from '@/lib/amazon-price';
 import { resolveVisitorStore } from '@/lib/geo';
 import { buildProductSchema } from '@/lib/product-schema';
 import type { Metadata } from 'next';
-import { safeJsonLd } from '@/lib/structured-data';
+import { safeJsonLd, breadcrumbNode } from '@/lib/structured-data';
 import { getCspNonce } from '@/lib/csp-nonce';
 import { productGalleryImages } from '@/lib/product-gallery';
 import { productDetailParagraphs } from '@/lib/product-details';
@@ -87,6 +87,7 @@ async function getProduct(slug: string) {
       cons: toBulletList(safeParse(product.cons)),
       tags: toBulletList(safeParse(product.tags)),
       specifications: safeParse(product.specifications, {}),
+      additional_retailers: safeParse(product.additional_retailers, []),
       // TASK 4: no live_* fields are passed to the page — the enricher is a
       // no-op until an official price source is approved for display.
       live_store: enriched.live_store,
@@ -151,18 +152,6 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   if (!data) notFound();
   const { product, related, geo } = data;
   void geo;
-  const isAvailable = product.status === 'published';
-  /**
-   * AVAILABILITY (owner, 2026-12-10: "if any item is out of stock it should show
-   * out of stock").
-   *
-   * `availability` is a fact about somebody else's shop, refreshed hourly by
-   * /api/cron/marketplace-sync; `status` is our publication decision. A row can
-   * be published AND sold out — and then the page must say so instead of
-   * sending a reader to a dead listing. Empty (the honest default, and every
-   * row before the first sync) means "we have not been told", which renders
-   * nothing rather than claiming either state.
-   */
   const availability = String((product as any).availability || '');
   const soldOut = availability === 'out_of_stock';
   const inStock = availability === 'in_stock';
@@ -214,9 +203,11 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   // re-imported.
   const galleryImages = productGalleryImages(product.primary_image, (product as any).gallery_images);
 
+  const SubHeading = safeDescription.whyWeRecommend ? 'h3' : 'h2';
+
   return (
     <div className="container-page product-detail py-6 sm:py-10">
-      {isAvailable && <RecordProductView product={{ slug: product.slug, name: product.name, brand: product.brand_name || undefined, image: product.primary_image || undefined }} />}
+      <RecordProductView product={{ slug: product.slug, name: product.name, brand: product.brand_name || undefined, image: product.primary_image || undefined }} />
       <Breadcrumbs items={[
         { label: 'Products', href: '/products' },
         ...(product.category_name ? [{ label: product.category_name, href: `/category/${product.category_slug}` }] : []),
@@ -264,18 +255,11 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               rather than a choice. Size, weight and colour are unchanged. */}
           <h1 className="mt-2 break-words font-display text-[clamp(1.55rem,1.15vw+1.2rem,2.15rem)] leading-[1.1] tracking-[-0.02em] text-[#0f1111]">{product.name}</h1>
 
-          {!isAvailable && (
-            <div className="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-4">
-              <p className="text-sm font-medium text-amber-800">Currently unavailable</p>
-              <p className="mt-1 text-sm text-amber-600">Check back later or view similar products below.</p>
-            </div>
-          )}
-
           {/* Sold out at the marketplace. This is a state, not an error: the
               page keeps its place, the link stays honest, and the reader is
               given somewhere to go rather than a dead tap. No price is
               printed — the no-price policy holds even here. */}
-          {isAvailable && soldOut && (
+          {soldOut && (
             <div className="mt-6 rounded-xl border border-line-strong bg-paper p-4" role="status">
               <p className="text-sm font-medium text-ink">Out of stock at the retailer</p>
               <p className="mt-1 text-sm text-ink-muted">
@@ -284,14 +268,14 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               </p>
             </div>
           )}
-          {isAvailable && priceDropped && !soldOut && (
+          {priceDropped && !soldOut && (
             <p className="mt-6 flex items-start gap-2 rounded-xl border border-line bg-paper px-4 py-3 text-[12.5px] leading-relaxed text-ink-muted">
               <span aria-hidden="true" className="mt-0.5 shrink-0 rounded-full bg-sage/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-sage">Reduced</span>
               <span>The price dropped at the retailer since we last checked. We don&apos;t print prices here because they move —
                 tap through for today&apos;s price.</span>
             </p>
           )}
-          {isAvailable && inStock && (
+          {inStock && (
             <p className="mt-6 flex items-center gap-2 text-[12px] font-medium text-sage">
               <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-sage" />
               In stock at the retailer when we last checked
@@ -311,14 +295,14 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
           {product.best_for && (
             <div className="mt-6">
-              <h3 className="text-[10px] font-semibold uppercase tracking-[0.16em] text-warm">Best for</h3>
+              <SubHeading className="text-[10px] font-semibold uppercase tracking-[0.16em] text-warm">Best for</SubHeading>
               <p className="mt-1.5 text-[13.5px] text-ink-muted">{product.best_for}</p>
             </div>
           )}
 
           {product.benefits.length > 0 && (
             <div className="mt-6">
-              <h3 className="text-[10px] font-semibold uppercase tracking-[0.16em] text-warm">Key benefits</h3>
+              <SubHeading className="text-[10px] font-semibold uppercase tracking-[0.16em] text-warm">Key benefits</SubHeading>
               <ul className="mt-2.5 grid gap-2 sm:grid-cols-2">
                 {product.benefits.map((b: string, i: number) => (
                   <li key={i} className="flex items-start gap-2 text-[13px] leading-snug text-ink-muted">
@@ -364,34 +348,32 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           {/* Destination Selector — client boundary gets an explicit allow-list:
               the raw DB row (current_price, rating, review_count, …) must never
               be serialized into the RSC flight payload (TASK 4). */}
-          {isAvailable && (
-            <div id="buy" className="scroll-mt-24 overflow-hidden rounded-[12px] border border-line bg-white">
-              <div className="p-4 sm:p-5">
-                <ProductCTA product={{
-                  id: product.id,
-                  // The panel cannot name a shop it was never told about: the
-                  // brand is what makes a deeplink read "Shop at ChicMe", and
-                  // the Store name fields are the owner's own override.
-                  brand_name: product.brand_name,
-                  india_store_label: product.india_store_label,
-                  global_store_label: product.global_store_label,
-                  india_active: product.india_active,
-                  global_active: product.global_active,
-                  india_affiliate_url: product.india_affiliate_url,
-                  us_affiliate_url: product.us_affiliate_url,
-                  global_affiliate_url: product.global_affiliate_url,
-                  amazon_in_url: product.amazon_in_url,
-                  amazon_us_url: product.amazon_us_url,
-                  amazon_url: product.amazon_url,
-                  live_store: product.live_store,
-                }} compact />
-                {/* The "(paid link)" tag now lives inside the panel, on the
-                    button itself; printing it again here showed it twice
-                    (owner, 2026-12-04). */}
-              </div>
+          <div id="buy" className="scroll-mt-24 overflow-hidden rounded-[12px] border border-line bg-white">
+            <div className="p-4 sm:p-5">
+              <ProductCTA product={{
+                id: product.id,
+                // The panel cannot name a shop it was never told about: the
+                // brand is what makes a deeplink read "Shop at ChicMe", and
+                // the Store name fields are the owner's own override.
+                brand_name: product.brand_name,
+                india_store_label: product.india_store_label,
+                global_store_label: product.global_store_label,
+                india_active: product.india_active,
+                global_active: product.global_active,
+                india_affiliate_url: product.india_affiliate_url,
+                us_affiliate_url: product.us_affiliate_url,
+                global_affiliate_url: product.global_affiliate_url,
+                amazon_in_url: product.amazon_in_url,
+                amazon_us_url: product.amazon_us_url,
+                amazon_url: product.amazon_url,
+                additional_retailers: Array.isArray(product.additional_retailers) ? product.additional_retailers : [],
+                live_store: product.live_store,
+              }} compact />
+              {/* The "(paid link)" tag now lives inside the panel, on the
+                  button itself; printing it again here showed it twice
+                  (owner, 2026-12-04). */}
             </div>
-          )}
-
+          </div>
         </aside>
       </div>
 
@@ -404,12 +386,12 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               data-reveal
               style={{ '--reveal-delay': '0ms' } as CSSProperties}
             >
-              <h3 className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-sage">
+              <h2 className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-sage">
                 <span aria-hidden="true" className="flex h-6 w-6 items-center justify-center rounded-full bg-sage/10">
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5" /></svg>
                 </span>
                 What we like
-              </h3>
+              </h2>
               <ul className="mt-4 space-y-2.5">
                 {product.pros.map((p: string, i: number) => (
                   <li key={i} className="flex items-start gap-2.5 text-[13.5px] leading-relaxed text-ink-muted">
@@ -425,12 +407,12 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               data-reveal
               style={{ '--reveal-delay': '80ms' } as CSSProperties}
             >
-              <h3 className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-red-700/70">
+              <h2 className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-red-700/70">
                 <span aria-hidden="true" className="flex h-6 w-6 items-center justify-center rounded-full bg-red-100/60 text-red-500">
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round"><path d="M12 8v5M12 17h.01" /></svg>
                 </span>
                 What to know
-              </h3>
+              </h2>
               <ul className="mt-4 space-y-2.5">
                 {product.cons.map((c: string, i: number) => (
                   <li key={i} className="flex items-start gap-2.5 text-[13.5px] leading-relaxed text-ink-muted">
@@ -468,10 +450,9 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               browser's scroll timeline (Chrome/Edge); everywhere else the rows
               are simply there. No observer, no JS, no hidden state. */}
           <dl className="rows-rise mt-5 divide-y divide-line rounded-[18px] border border-line bg-white">
-            {detailRows.map(([key, value], i) => (
+            {detailRows.map(([key, value]) => (
               <div key={key} className="grid grid-cols-1 gap-1 px-5 py-3.5 sm:grid-cols-[180px_1fr] sm:gap-4">
-                <dt className="flex items-baseline gap-2 text-[11px] uppercase tracking-[0.1em] text-ink-muted/70">
-                  <span aria-hidden="true" className="tabular-nums text-warm/60">{String(i + 1).padStart(2, '0')}</span>
+                <dt className="text-[11px] uppercase tracking-[0.1em] text-ink-muted/70">
                   {key}
                 </dt>
                 <dd className="text-[13.5px] text-ink">{value}</dd>
@@ -518,8 +499,22 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         <NewsletterBox source="product_page" compact />
       </div>
 
-      {isAvailable && <MobileBuyBar product={{ slug: product.slug, name: product.name, brand: product.brand_name, image: product.primary_image }} />}
+      <MobileBuyBar product={{ slug: product.slug, name: product.name, brand: product.brand_name, image: product.primary_image }} />
       <script nonce={nonce} type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(buildProductSchema(product)) }} />
+      <script
+        nonce={nonce}
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: safeJsonLd(
+            breadcrumbNode(`/product/${product.slug}`, [
+              { label: 'Home', href: '/' },
+              { label: 'Products', href: '/products' },
+              ...(product.category_name ? [{ label: product.category_name, href: `/category/${product.category_slug}` }] : []),
+              { label: product.name },
+            ]),
+          ),
+        }}
+      />
     </div>
   );
 }

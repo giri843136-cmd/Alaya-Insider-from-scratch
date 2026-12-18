@@ -130,13 +130,22 @@ export function refreshPersistedSeedNow(why = 'write'): SeedRefreshResult {
   }
 }
 
+export function cancelSeedRefresh(): void {
+  if (timer) {
+    clearTimeout(timer);
+    timer = null;
+  }
+  queued = false;
+}
+
 /**
  * Schedule the refresh after a catalogue write. Safe to call from any route: it
  * never throws, never blocks the response, and coalesces bursts into one write.
  */
 export function queueSeedRefresh(why = 'write'): void {
   queued = true;
-  if (timer) return;
+  if (timer) clearTimeout(timer);
+  (globalThis as any).__alayaCancelSeedRefresh = cancelSeedRefresh;
   timer = setTimeout(() => {
     timer = null;
     if (!queued) return;

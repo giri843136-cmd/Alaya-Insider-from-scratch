@@ -18,8 +18,11 @@
  *   - it leaks nothing: no paths, no env values, no secrets;
  *   - an unreadable database or missing marker degrades to nulls, not a 500.
  */
+import os from 'node:os';
+import path from 'node:path';
+
 process.env.NODE_ENV = process.env.NODE_ENV || 'test';
-process.env.DATABASE_PATH = process.env.DATABASE_PATH || `/tmp/version-${process.pid}.db`;
+process.env.DATABASE_PATH = process.env.DATABASE_PATH || path.join(os.tmpdir(), `version-${process.pid}.db`);
 
 jest.mock('uuid', () => ({ v4: () => `u-${Math.random().toString(36).slice(2)}` }));
 

@@ -44,10 +44,18 @@ export async function POST(req: NextRequest) {
   ensureDbReady();
   const user = await getAuthUser();
   if (!user || !(user.permissions.all || user.permissions.collections || user.permissions.products)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  const data = await req.json();
+  let data: any;
+  try {
+    data = await req.json();
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
+  }
+  if (!data?.title || typeof data.title !== 'string' || !data.title.trim()) {
+    return NextResponse.json({ error: 'Comparison title is required' }, { status: 400 });
+  }
   const db = getDb();
   const id = uuid();
-  const slug = data.slug || slugify(data.title || '', { lower: true, strict: true });
+  const slug = data.slug || slugify(data.title.trim(), { lower: true, strict: true });
 
   db.prepare(`INSERT INTO comparisons (id, title, slug, description, product_ids, comparison_fields, status, seo_title, seo_description) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
     .run(id, data.title, slug, data.description||'', JSON.stringify(data.product_ids||[]),

@@ -7,15 +7,36 @@ import { useState, useEffect } from 'react';
 export default function AdminUsers() {
   const [users, setUsers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [adding, setAdding] = useState(false);
   const [newUser, setNewUser] = useState({ email: '', username: '', password: '', first_name: '', last_name: '', role: 'editor' });
 
   useEffect(() => {
-    adminFetch('/api/admin/users').then(r => r.json()).then(d => { setUsers(d.users || []); setLoading(false); });
+    adminFetch('/api/admin/users')
+      .then(async r => {
+        if (!r.ok) throw new Error('Unable to load users');
+        return r.json();
+      })
+      .then(d => { setUsers(d.users || []); setLoading(false); })
+      .catch(() => { setLoadError('Could not load team accounts.'); setLoading(false); });
   }, []);
 
   // Step 4: quiet auto-dismissing success; persistent-until-dismissed failure.
   const { success: showSuccess, error: showToastError } = useToast();
+
+  const handleRoleChange = async (userId: string, role: string) => {
+    try {
+      await writeAdmin(`/api/admin/users/${userId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ role }),
+      });
+      setUsers(prev => prev.map(u => (u.id === userId ? { ...u, role_name: role } : u)));
+      showSuccess('Role updated');
+    } catch (e: any) {
+      const msg = e instanceof AdminWriteError ? e.error : (e?.message || 'Role update failed');
+      showToastError(msg);
+    }
+  };
 
   const handleDelete = async (userId: string) => {
     if (!confirm('Are you sure you want to delete this user?')) return;
@@ -95,13 +116,30 @@ export default function AdminUsers() {
             </tr>
           </thead>
           <tbody>
-            {loading ? <tr><td colSpan={4} className="p-8 text-center text-gray-400">Loading...</td></tr> :
+            {loading ? <tr><td colSpan={5} className="p-8 text-center text-gray-500">Loading...</td></tr> :
+            loadError ? <tr><td colSpan={5} className="p-8 text-center text-red-600">{loadError}</td></tr> :
+            users.length === 0 ? <tr><td colSpan={5} className="p-8 text-center text-gray-500">No user accounts found</td></tr> :
             users.map(u => (
               <tr key={u.id} className="border-b border-gray-50 hover:bg-gray-50">
                 <td className="p-3 font-medium text-gray-800">{u.first_name} {u.last_name} <span className="text-gray-400 font-normal">@{u.username}</span></td>
                 <td className="p-3 text-gray-500 hidden sm:table-cell">{u.email}</td>
                 <td className="p-3 hidden md:table-cell">
-                  <span className="text-xs px-2 py-0.5 bg-gray-100 text-gray-600 rounded-full">{u.role_name}</span>
+                  {u.id === users[0]?.id ? (
+                    <span className="text-xs px-2 py-0.5 bg-gray-100 text-gray-600 rounded-full">{u.role_name}</span>
+                  ) : (
+                    <select
+                      aria-label={`Role for ${u.username}`}
+                      value={u.role_name}
+                      onChange={e => handleRoleChange(u.id, e.target.value)}
+                      className="text-xs px-2 py-1 border border-gray-200 rounded bg-white text-gray-700"
+                    >
+                      <option value="super_admin">super_admin</option>
+                      <option value="admin">admin</option>
+                      <option value="editor">editor</option>
+                      <option value="content_manager">content_manager</option>
+                      <option value="analyst">analyst</option>
+                    </select>
+                  )}
                 </td>
                 <td className="p-3 text-gray-400 text-xs hidden lg:table-cell">{u.last_login ? istDateTime(u.last_login) : 'Never'}</td>
                 <td className="p-3">

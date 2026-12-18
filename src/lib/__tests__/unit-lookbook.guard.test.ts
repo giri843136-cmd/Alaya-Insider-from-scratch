@@ -36,18 +36,19 @@ describe('lookbook card — server HTML carries everything', () => {
     expect(html).toContain('4 products');
     expect(html).toContain('href="/collections/quiet-luxury"');
     expect(html).toContain('lookbook-card');
-    expect(html).toContain('Collection 01');
+    expect(html).toContain('Curated collection');
+    expect(html).not.toContain('Collection 01');
     expect(html).toContain('data-reveal');
   });
 
-  it('numbers the row positionally and says "1 product" for one', async () => {
+  it('formats product count grammatically as "1 product"', async () => {
     const { createElement } = await import('react');
     const { renderToStaticMarkup } = await import('react-dom/server');
     const CollectionCard = (await import('@/components/public/CollectionCard')).default;
     const html = renderToStaticMarkup(
       createElement(CollectionCard, { collection: { ...collection, product_count: 1 }, index: 2 }),
     );
-    expect(html).toContain('Collection 03');
+    expect(html).not.toContain('Collection 03');
     expect(html).toContain('1 product');
     expect(html).not.toContain('1 products');
   });
@@ -136,10 +137,9 @@ describe('editorial voice — one display face across the storefront', () => {
     expect(page).toContain('fade-in-up mb-6 flex flex-wrap');
   });
 
-  it('the Alaya Edit carries the index pill and the display headline', () => {
+  it('the Alaya Edit avoids internal labels and carries the display headline', () => {
     const home = read('src/app/(public)/page.tsx');
-    expect(home).toContain('lookbook-index');
-    expect(home).toContain('Edit 01');
+    expect(home).not.toContain('Edit 01');
     expect(home).toContain('font-display text-[clamp(1.4rem');
   });
 });

@@ -24,13 +24,13 @@ test('only published, nondeleted products make a collection indexable and count 
   const params = Promise.resolve({ slug: 'edit' });
   const empty = await generateMetadata({ params });
   expect(empty.robots).toEqual({ index: false, follow: true });
-  expect(renderToStaticMarkup(createElement(Index))).toContain('0 products');
+  expect(renderToStaticMarkup(createElement(Index))).not.toContain('href="/collections/edit"');
   db.prepare('INSERT INTO collection_products VALUES (?, ?, ?)').run('c','c',2);
   const full = await generateMetadata({ params });
   expect(full.robots).toBeUndefined();
   expect(renderToStaticMarkup(createElement(Index))).toContain('1 product');
   db.prepare("UPDATE products SET status = 'draft' WHERE id = 'c'").run();
   expect((await generateMetadata({ params })).robots).toEqual({ index: false, follow: true });
-  expect(renderToStaticMarkup(createElement(Index))).toContain('0 products');
+  expect(renderToStaticMarkup(createElement(Index))).not.toContain('href="/collections/edit"');
   expect((await generateMetadata({ params: Promise.resolve({ slug: 'disabled' }) })).title).toBe('Collection Not Found');
 });

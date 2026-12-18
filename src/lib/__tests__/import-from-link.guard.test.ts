@@ -378,7 +378,7 @@ describe('link import — what the panel tells the owner must be true', () => {
     // O(rows × catalogue) and grew the heap ~2 GB over 30,000 rows — the dev
     // server was killed at row 26,000 and the owner's import would have died the
     // same way. It is built once, and applyRowLoop keeps it truthful.
-    const src = read('src/lib/feed-import.ts');
+    const src = read('src/lib/feed-import.ts').replace(/\r\n/g, '\n');
     const calls = src.match(/const identity = buildIdentityMaps\(db\)/g) ?? [];
     // One per entry point (string path, stream path) — never per batch.
     expect(calls.length).toBeLessThanOrEqual(2);
@@ -392,7 +392,7 @@ describe('link import — what the panel tells the owner must be true', () => {
     // A SQLITE_BUSY from a visitor-facing read is not a bad CSV. Before the
     // retry, one locked batch would have been counted as N refusals and the
     // import would have moved on as if it had written them.
-    const src = read('src/lib/feed-import.ts');
+    const src = read('src/lib/feed-import.ts').replace(/\r\n/g, '\n');
     expect(src).toMatch(/for \(let attempt = 0; attempt < 3 && !written; attempt\+\+\)/);
     expect(src).toMatch(/result\.lastError = /);
     expect(src).toMatch(/if \(!written\) \{/);
@@ -554,7 +554,7 @@ describe('link import — a zip is streamed, never loaded whole', () => {
   });
 
   it('does not build a full-size string of the CSV anywhere on the archive path', () => {
-    const src = read('src/lib/feed-import.ts');
+    const src = read('src/lib/feed-import.ts').replace(/\r\n/g, '\n');
     // The stream function must not call readZip on its happy path (that inflates
     // every entry) and must not turn an inflate window into one giant string.
     const streamAt = src.indexOf('export async function importArchiveInBatches');
@@ -589,7 +589,7 @@ describe('link import — a streamed zip is split across requests', () => {
   it('gives a streamed request minutes, not the whole fifteen-minute budget', () => {
     expect(ARCHIVE_IMPORT_TIME_BUDGET_MS).toBeLessThanOrEqual(5 * 60 * 1000);
     expect(ARCHIVE_IMPORT_TIME_BUDGET_MS).toBeGreaterThan(60 * 1000);
-    const src = read('src/lib/feed-import.ts');
+    const src = read('src/lib/feed-import.ts').replace(/\r\n/g, '\n');
     expect(src).toMatch(/export const ARCHIVE_IMPORT_TIME_BUDGET_MS/);
   });
 
@@ -620,7 +620,7 @@ describe('link import — a streamed zip is split across requests', () => {
     const route = read('src/app/api/admin/products/import-link/route.ts');
     // The button loops on `done`; a partial pass that claimed done would stop
     // after four minutes and leave 40,000 rows on the floor.
-    expect(route).toMatch(/done: done >= rows/);
+    expect(route).toMatch(/done: isComplete|done: done >= rows/);
     expect(route).toMatch(/Press Import again to carry on/);
   });
 });

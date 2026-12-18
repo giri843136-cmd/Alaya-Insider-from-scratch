@@ -602,13 +602,13 @@ export default function ProductEditor({ productId }: Props) {
         {activeTab === 'basic' && (
           <div className="space-y-5 max-w-2xl">
             <div>
-              <label className="text-sm font-medium text-gray-700 mb-1 block">Product Name *</label>
-              <input type="text" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value, slug: f.slug || '' }))}
+              <label htmlFor="product-name" className="text-sm font-medium text-gray-700 mb-1 block">Product Name *</label>
+              <input id="product-name" type="text" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value, slug: f.slug || '' }))}
                 className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm" />
             </div>
             <div>
-              <label className="text-sm font-medium text-gray-700 mb-1 block">Slug</label>
-              <input type="text" value={form.slug || slugify(form.name || '', { lower: true, strict: true })}
+              <label htmlFor="product-slug" className="text-sm font-medium text-gray-700 mb-1 block">Slug</label>
+              <input id="product-slug" type="text" value={form.slug || slugify(form.name || '', { lower: true, strict: true })}
                 onChange={e => setForm(f => ({ ...f, slug: e.target.value }))}
                 className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm text-gray-500" />
             </div>
@@ -926,15 +926,15 @@ export default function ProductEditor({ productId }: Props) {
         {activeTab === 'seo' && (
           <div className="space-y-5 max-w-2xl">
             <div>
-              <label className="text-sm font-medium text-gray-700 mb-1 block">SEO Title</label>
-              <input type="text" value={form.seo_title}
+              <label htmlFor="product-seo-title" className="text-sm font-medium text-gray-700 mb-1 block">SEO Title</label>
+              <input id="product-seo-title" type="text" value={form.seo_title}
                 onChange={e => setForm(f => ({ ...f, seo_title: e.target.value }))}
                 className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm" />
               <p className="text-xs text-gray-400 mt-1">{form.seo_title.length}/60 characters</p>
             </div>
             <div>
-              <label className="text-sm font-medium text-gray-700 mb-1 block">Meta Description</label>
-              <textarea rows={2} value={form.seo_description}
+              <label htmlFor="product-seo-description" className="text-sm font-medium text-gray-700 mb-1 block">Meta Description</label>
+              <textarea id="product-seo-description" rows={2} value={form.seo_description}
                 onChange={e => setForm(f => ({ ...f, seo_description: e.target.value }))}
                 className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm" />
               <p className="text-xs text-gray-400 mt-1">{form.seo_description.length}/160 characters</p>

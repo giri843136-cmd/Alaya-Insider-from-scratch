@@ -10,7 +10,7 @@
     "build": "node scripts/bake-committed-identity.mjs && node scripts/predeploy-backup.mjs && next build --webpack && node scripts/write-build-marker.mjs",
     "start": "next start",
     "lint": "eslint .",
-    "test": "jest",
+    "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js",
     "images:fit": "node scripts/image-fit-report.mjs",
     "pg:export-schema": "node scripts/export-pg-schema.mjs > db/postgres/schema.sql",
     "pg:verify": "node scripts/pg-verify.mjs",

@@ -215,6 +215,7 @@ export default function ProductGallery({
                   sizes="(max-width: 640px) 92vw, (max-width: 1024px) 60vw, 560px"
                   alt={alt}
                   decoding="async"
+                  referrerPolicy="no-referrer"
                   fetchPriority={hasBrowsed ? 'auto' : 'high'}
                   className={`mx-auto block h-auto max-h-[clamp(240px,42vw,560px)] w-auto max-w-full object-contain motion-safe:transition-transform motion-safe:duration-700 ease-out-expo group-hover:scale-[1.02] motion-reduce:transform-none ${hasBrowsed ? 'frame-in' : ''}`}
                 />
@@ -228,6 +229,7 @@ export default function ProductGallery({
                 sizes="(max-width: 640px) 92vw, (max-width: 1024px) 60vw, 560px"
                 alt={alt}
                 decoding="async"
+                referrerPolicy="no-referrer"
                 fetchPriority={hasBrowsed ? 'auto' : 'high'}
                 className={`mx-auto block h-auto max-h-[clamp(240px,42vw,560px)] w-auto max-w-full object-contain motion-safe:transition-transform motion-safe:duration-700 ease-out-expo group-hover:scale-[1.02] motion-reduce:transform-none ${hasBrowsed ? 'frame-in' : ''}`}
               />
@@ -330,6 +332,7 @@ export default function ProductGallery({
               sizes="(max-width: 1024px) 92vw, 1024px"
               alt={alt}
               decoding="async"
+              referrerPolicy="no-referrer"
               className="mx-auto max-h-[78vh] w-auto max-w-full rounded-[16px] object-contain"
             />
             <p className="mt-3 text-center text-[12px] text-white/80" aria-live="polite">

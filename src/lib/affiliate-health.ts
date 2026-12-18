@@ -21,7 +21,8 @@
  * it is, what it will record, and what it answered.
  */
 
-const ADMITAD_HOSTS = new Set(['ad.admitad.com', 'rzekl.com', 'www.rzekl.com']);
+import { ADMITAD_HOSTS, withAffiliateTracking } from './outbound-url';
+import { assertPublicRemoteUrl } from './remote-fetch-guard';
 
 /** Link shorteners the owner listed; they are resolved, not guessed at. */
 export const SHORTENERS: Record<string, string> = {
@@ -197,10 +198,12 @@ export async function checkAffiliateUrl(
   let hops = 0;
   let resolved: LinkFacts | null = null;
 
+  const isMockedFetch = Boolean(deps.fetchImpl);
   for (let hop = 0; hop < 4; hop += 1) {
     hops = hop + 1;
     let response: Response;
     try {
+      await assertPublicRemoteUrl(current, { skipDns: isMockedFetch });
       response = await fetchImpl(current, {
         redirect: 'manual',
         headers: {
@@ -212,6 +215,7 @@ export async function checkAffiliateUrl(
         signal: AbortSignal.timeout(timeoutMs),
       });
     } catch (error: any) {
+      const msg = String(error?.message ?? error);
       return {
         ...facts,
         reachable: false,
@@ -221,7 +225,9 @@ export async function checkAffiliateUrl(
           ...facts.issues,
           error?.name === 'TimeoutError' || error?.name === 'AbortError'
             ? `no answer in ${Math.round(timeoutMs / 1000)} s`
-            : `the request failed (${String(error?.message ?? error).slice(0, 80)})`,
+            : msg.startsWith('Refused ')
+              ? msg
+              : `the request failed (${msg.slice(0, 80)})`,
         ],
       };
     }
@@ -239,6 +245,18 @@ export async function checkAffiliateUrl(
         };
       }
       current = new URL(location, current).toString();
+      try {
+        await assertPublicRemoteUrl(current, { skipDns: isMockedFetch });
+      } catch (err: any) {
+        return {
+          ...facts,
+          reachable: false,
+          status: response.status,
+          ms: Date.now() - started,
+          hops,
+          issues: [...facts.issues, String(err?.message ?? err)],
+        };
+      }
       // A shortener's real destination is the interesting one: inspect it.
       if (facts.kind === 'shortener' && !resolved) resolved = inspectAffiliateUrl(current);
       continue;
@@ -281,18 +299,4 @@ export async function checkAffiliateUrl(
  * redirect boundary, never stored: the catalogue keeps the link the feed sent,
  * and only links on a known affiliate host are touched at all.
  */
-export function withAffiliateTracking(raw: string, slug: string): string {
-  let url: URL;
-  try {
-    url = new URL(raw);
-  } catch {
-    return raw;
-  }
-  if (!ADMITAD_HOSTS.has(url.hostname.toLowerCase())) return raw;
-  if (!url.searchParams.get('subid')) url.searchParams.set('subid', 'alayainsider');
-  if (!url.searchParams.get('subid1')) {
-    const value = String(slug || '').trim().slice(0, 64);
-    if (value) url.searchParams.set('subid1', value);
-  }
-  return url.toString();
-}
+export { withAffiliateTracking };

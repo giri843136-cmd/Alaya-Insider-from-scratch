@@ -127,11 +127,13 @@ async function getHomeData() {
   const mostClicked = db.prepare(`SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id WHERE p.status = 'published' AND p.deleted_at IS NULL AND p.click_count > 0 ORDER BY p.click_count DESC, p.id ASC LIMIT 8`).all();
   const popular = db.prepare(`SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id WHERE p.status = 'published' AND p.deleted_at IS NULL ORDER BY p.click_count DESC, p.id ASC LIMIT 1`).all();
   const articles = db.prepare(`SELECT a.*, ac.name as category_name, u.first_name || ' ' || u.last_name as author_name FROM articles a LEFT JOIN article_categories ac ON a.category_id = ac.id LEFT JOIN users u ON a.author_id = u.id WHERE a.status = 'published' AND a.deleted_at IS NULL ORDER BY a.published_at DESC, a.id ASC LIMIT 3`).all();
-  const collections = db.prepare(`SELECT c.*, (SELECT COUNT(*) FROM collection_products cp JOIN products p ON p.id = cp.product_id WHERE cp.collection_id = c.id AND p.status = 'published' AND p.deleted_at IS NULL) as product_count,
+  const collections = (db.prepare(`SELECT c.*, (SELECT COUNT(*) FROM collection_products cp JOIN products p ON p.id = cp.product_id WHERE cp.collection_id = c.id AND p.status = 'published' AND p.deleted_at IS NULL) as product_count,
     (SELECT p.primary_image FROM collection_products cp JOIN products p ON p.id = cp.product_id
       WHERE cp.collection_id = c.id AND p.status = 'published' AND p.deleted_at IS NULL
       ORDER BY cp.sort_order LIMIT 1) as cover_fallback
-    FROM collections c WHERE c.is_active = 1 ORDER BY c.sort_order, c.id LIMIT 3`).all();
+    FROM collections c WHERE c.is_active = 1 ORDER BY c.sort_order, c.id`).all() as any[])
+    .filter((c: any) => Number(c.product_count) > 0)
+    .slice(0, 3);
   const disclosure = (db.prepare("SELECT value FROM site_settings WHERE key = 'affiliate_disclosure'").get() as any)?.value || '';
 
   // Hero slides + settings (single query for settings)
@@ -215,8 +217,21 @@ export default async function HomePage() {
   // existing database renders exactly what it rendered before.
   const announcement = getChrome().announcement;
   const announcementText = announcement.text || sMap['announcement']?.title || '';
+  const announcementHref = announcement.href || sMap['announcement']?.content?.link || '';
   const announcementVisible = announcement.text ? announcement.visible : sMap['announcement']?.is_visible === 1;
   const featuredPick = (editorsPicks as any[])[0] || (popular as any[])[0] || null;
+  const shownProductIds = new Set<string>(featuredPick?.id ? [featuredPick.id] : []);
+  const trendingProducts = (trending as any[]).filter((p: any) => {
+    if (shownProductIds.has(p.id)) return false;
+    shownProductIds.add(p.id);
+    return true;
+  });
+  const mostClickedProducts = (mostClicked as any[]).filter((p: any) => {
+    if (shownProductIds.has(p.id)) return false;
+    shownProductIds.add(p.id);
+    return true;
+  });
+  const moreEditorsPicks = (editorsPicks as any[]).slice(1).filter((p: any) => !shownProductIds.has(p.id)).slice(0, 4);
   const editionLabel = new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
 
   return (
@@ -262,7 +277,13 @@ export default async function HomePage() {
           <div className="bg-forest-deep text-center text-white">
             <p className="container-page flex items-center justify-center gap-2 py-2 text-[12px] tracking-[0.01em] text-white/90">
               <span aria-hidden="true" className="hidden h-1 w-1 shrink-0 rounded-full bg-gold sm:block" />
-              {announcementText}
+              {announcementHref ? (
+                <Link href={announcementHref} className="underline decoration-white/40 underline-offset-4 hover:decoration-white">
+                  {announcementText}
+                </Link>
+              ) : (
+                announcementText
+              )}
             </p>
           </div>
         )}
@@ -315,29 +336,22 @@ export default async function HomePage() {
           <Link href="/saved"><strong>Your saved items</strong><span>Keep favourites close</span></Link>
         </nav>
 
-        <section className="home-shopping-tools container-page grid gap-3 pt-5 sm:grid-cols-2 lg:grid-cols-4" aria-label="Shopping tools">
-          <Link href="/categories" className="rounded-xl border border-line bg-white p-4 hover:border-plum"><strong className="block">Shop by department</strong><span className="mt-1 block text-xs text-ink-muted">Explore categories you love</span></Link>
-          <Link href="/products?editors_pick=true" className="rounded-xl border border-line bg-white p-4 hover:border-plum"><strong className="block">Editor&apos;s picks</strong><span className="mt-1 block text-xs text-ink-muted">Browse our curated selection</span></Link>
-          <Link href="/saved" className="rounded-xl border border-line bg-white p-4 hover:border-plum"><strong className="block">Your shopping list</strong><span className="mt-1 block text-xs text-ink-muted">Save and share your finds</span></Link>
-          <Link href="/compare" className="rounded-xl border border-line bg-white p-4 hover:border-plum"><strong className="block">Compare products</strong><span className="mt-1 block text-xs text-ink-muted">Choose products to compare</span></Link>
-        </section>
-
         <RecentlyViewed />
 
         {/* 02 — Trending: the curated product rail. */}
-        {sMap['trending']?.is_visible === 1 && (trending as any[]).length > 0 && (
+        {sMap['trending']?.is_visible === 1 && trendingProducts.length > 0 && (
           <div className="mt-4" data-reveal>
             <ProductRail
               title={sMap['trending'].title}
               subtitle={trendingSubtitleText || undefined}
-              href="/products?sort=popular"
+              href="/products?trending=true"
               linkLabel="Shop trending"
-              products={trending as any[]}
+              products={trendingProducts}
             />
           </div>
         )}
 
-        {(mostClicked as any[]).length > 0 && <div className="mt-4"><ProductRail title="Most clicked" subtitle="Products visitors have clicked through to retailers." href="/products?sort=popular" linkLabel="Browse popular products" products={mostClicked as any[]} /></div>}
+        {mostClickedProducts.length > 0 && <div className="mt-4"><ProductRail title="Most clicked" subtitle="Products visitors have clicked through to retailers." href="/products?sort=popular" linkLabel="Browse popular products" products={mostClickedProducts} /></div>}
 
         {/* 01 — Departments: the 3-up card grid. */}
         {sMap['featured_categories']?.is_visible === 1 && (featuredCats as any[]).length > 0 && (
@@ -358,10 +372,6 @@ export default async function HomePage() {
             <div className="shop-card !p-0 overflow-hidden">
               <div className="w-full sm:flex sm:items-stretch">
                 <Link href={`/product/${featuredPick.slug}`} className="group relative block bg-[#eae4da] sm:w-[46%] sm:shrink-0">
-                  {/* The same index pill the collection plates carry, so the
-                      editorial section reads as part of one system rather than
-                      a one-off band. */}
-                  <span aria-hidden="true" className="lookbook-index">Edit 01</span>
                   <div className="media-zoom relative aspect-[4/3] w-full sm:h-full sm:aspect-auto sm:min-h-[280px]">
                     {featuredPick.primary_image ? (
                       <Image src={featuredPick.primary_image} alt={featuredPick.image_alt || featuredPick.name} fill sizes="(max-width: 768px) 100vw, 50vw" className="absolute inset-0 h-full w-full object-cover transition-transform duration-[900ms] ease-out-expo group-hover:scale-[1.03]" loading="lazy" />
@@ -390,7 +400,7 @@ export default async function HomePage() {
                       <p className="mt-0.5 text-[12.5px] text-ink-muted">{featuredPick.category_name}</p>
                     )}
                     <div className="mt-4 flex flex-wrap items-center gap-2.5">
-                      <Link href={`/product/${featuredPick.slug}`} className="inline-flex h-9 items-center gap-1.5 rounded-md bg-brand px-3.5 text-[12.5px] font-semibold text-[#1a1206] transition hover:bg-brand-deep">
+                      <Link href={`/product/${featuredPick.slug}`} className="inline-flex h-9 items-center gap-1.5 rounded-md bg-brand px-3.5 text-[12.5px] font-semibold text-[#f6f2ec] transition hover:bg-[#2c3d47]">
                         Explore this pick
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
                       </Link>
@@ -406,11 +416,11 @@ export default async function HomePage() {
               </div>
             </div>
 
-            {(editorsPicks as any[]).length > 1 && (
+            {moreEditorsPicks.length > 0 && (
               <div className="mt-4">
                 <BandHead title="More from this edit" href="/products?editors_pick=true" linkLabel="All editor's picks" />
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-                  {(editorsPicks as any[]).slice(1, 5).map((p, i) => <ProductCard key={p.id} product={p} index={i} />)}
+                  {moreEditorsPicks.map((p, i) => <ProductCard key={p.id} product={p} index={i} />)}
                 </div>
               </div>
             )}

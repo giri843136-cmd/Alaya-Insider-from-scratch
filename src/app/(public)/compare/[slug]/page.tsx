@@ -60,8 +60,17 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 // silently reloads the current page and looks like a working buy button.
 const MAX_COMPARISON_PRODUCTS = 8;
 
-const ctaUrl = (p: any) =>
-  safeOutboundUrl(p.amazon_url) || safeOutboundUrl(p.india_affiliate_url) || '';
+const ctaUrl = (p: any) => {
+  const indiaOk = p.india_active !== 0 && p.india_active !== false;
+  const globalOk = p.global_active !== 0 && p.global_active !== false;
+  const amazonDirect = safeOutboundUrl(p.amazon_url);
+  const indiaUrl = indiaOk ? safeOutboundUrl(p.india_affiliate_url) : null;
+  const globalUrl = globalOk ? (safeOutboundUrl(p.global_affiliate_url) || safeOutboundUrl(p.us_affiliate_url)) : null;
+  if (p.live_store === 'us') {
+    return globalUrl || amazonDirect || indiaUrl || '';
+  }
+  return amazonDirect || indiaUrl || globalUrl || '';
+};
 
 /**
  * THE DISCLOSURE FOLLOWS THE LINK (owner, 2026-12-04). Every CTA on this page
@@ -125,7 +134,7 @@ export default async function ComparisonPage({ params }: { params: Promise<{ slu
 
   return (
     <div className="container-page py-6 sm:py-10">
-      <Breadcrumbs items={[{ label: 'Comparisons' }, { label: comparison.title }]} />
+      <Breadcrumbs items={[{ label: 'Comparisons', href: '/compare' }, { label: comparison.title }]} />
       <header className="mb-8 max-w-3xl border-b border-line pb-6">
         <h1 className="shop-h1 mb-2">{comparison.title}</h1>
       {comparison.description && <p className="section-subtitle">{comparison.description}</p>}

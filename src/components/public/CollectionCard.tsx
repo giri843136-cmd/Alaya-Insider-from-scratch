@@ -72,11 +72,10 @@ export default function CollectionCard({ collection: c, index = 0, delayMs, head
             <span aria-hidden="true" className="font-display text-5xl text-warm/25">A</span>
           </span>
         )}
-        <span className="lookbook-index" aria-hidden="true">{number}</span>
       </div>
 
       <div className="lookbook-body">
-        <p className="lookbook-eyebrow">Collection {number}</p>
+        <p className="lookbook-eyebrow">Curated collection</p>
         <Heading className="lookbook-title">{c.name}</Heading>
         {c.description && <p className="lookbook-desc">{c.description}</p>}
         <div className="lookbook-foot">

@@ -36,7 +36,19 @@ export const CLICK_RATE_LIMIT = 5; // events per client per window that land
 export const CLICK_RATE_WINDOW_SECONDS = 60; // 5/min ≈ 7,200/day per client — far above any human click rate
 export const CLICK_RETENTION_DAYS = 180;
 
-const STATIC_SOURCE_PAGES = ['/', '/products', '/journal', '/brands', '/collections', '/categories', '/about', '/contact'];
+const STATIC_SOURCE_PAGES = [
+  '/',
+  '/products',
+  '/journal',
+  '/brands',
+  '/collections',
+  '/categories',
+  '/about',
+  '/contact',
+  '/discover',
+  '/saved',
+  '/search',
+];
 
 /** Salted, non-reversible client key: IP+UA through SHA-256 with the server secret as salt. */
 export function clientKey(req: { headers: { get(name: string): string | null } }): string {
@@ -67,6 +79,10 @@ export function isAllowedSourcePage(sourcePage: string, db: {
 
   // Entity routes: the slug must exist as servable content.
   const seg = sourcePage.split('?')[0].split('#')[0].replace(/\/+$/, '').split('/').filter(Boolean);
+  if (seg[0] === 'category' && seg.length >= 2 && seg.length <= 4) {
+    const leafSlug = seg[seg.length - 1];
+    return !!db.prepare('SELECT 1 FROM categories WHERE slug = ?').get(leafSlug);
+  }
   if (seg.length !== 2) return false;
   const [head, slug] = seg;
 
@@ -78,6 +94,7 @@ export function isAllowedSourcePage(sourcePage: string, db: {
     case 'journal':
       return !!db.prepare(`SELECT 1 FROM articles WHERE slug = ? AND status = 'published' AND deleted_at IS NULL`).get(slug);
     case 'collection':
+    case 'collections':
       return !!db.prepare(`SELECT 1 FROM collections WHERE slug = ? AND is_active = 1`).get(slug);
     case 'brand':
       return !!db.prepare(`SELECT 1 FROM brands WHERE slug = ?`).get(slug);

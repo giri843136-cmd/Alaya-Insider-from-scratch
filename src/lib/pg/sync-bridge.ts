@@ -67,7 +67,10 @@ parentPort.on('message', async (message) => {
   let payload;
   try {
     await ready;
-    const result = await run(sql, params);
+    const decodedParams = Array.isArray(params)
+      ? params.map((p) => (p && typeof p === 'object' && typeof p.__buffer === 'string' ? Buffer.from(p.__buffer, 'base64') : p))
+      : params;
+    const result = await run(sql, decodedParams);
     const rows = result.rows || [];
     // node-postgres reports rowCount; PGlite reports affectedRows. Both matter:
     // run() must tell the caller how many rows changed.

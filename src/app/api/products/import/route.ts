@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
-import { parseImportCsv, columnReport, applyColumnMapping } from '@/lib/product-import';
+import { parseImportCsv, columnReport, applyColumnMapping, splitCsvLine } from '@/lib/product-import';
 import { buildIdentityMaps, applyRowLoop, summarizePreview, estimateImportMiB, safeChunkSize, findCategoryId, type RowOutcome } from '@/lib/import-apply';
 import { resolveImportBudget } from '@/lib/import-budget';
 import { summarizeImportBlockers } from '@/lib/import-blockers';
@@ -162,7 +162,13 @@ export async function POST(req: NextRequest) {
             { status: 422 },
           );
         }
-        csv = new TextDecoder('utf-8').decode(bytes);
+        try {
+          csv = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+        } catch {
+          // Many supplier CSVs are exported in Windows-1252 (em-dash 0x97, quotes, etc.).
+          // Decode as windows-1252 when strict UTF-8 fails so U+FFFD never enters titles.
+          csv = new TextDecoder('windows-1252').decode(bytes);
+        }
       }
     } else {
       const body = await req.json();
@@ -196,7 +202,7 @@ export async function POST(req: NextRequest) {
     // computes with it) without confirmation; apply requires the explicit
     // nameColumn param as the operator's confirmation.
     const firstLine = csv.replace(/^\uFEFF/, '').split(/\r?\n/).find((l) => l.trim()) || '';
-    const headerCells = firstLine.split(',').map((h) => h.trim().toLowerCase());
+    const headerCells = splitCsvLine(firstLine).map((h) => h.trim().toLowerCase());
     if (!headerCells.includes('name') && headerCells.includes('title')) {
       if (preview) {
         const mapped = applyColumnMapping(csv, { nameColumn: 'title' });
@@ -220,7 +226,7 @@ export async function POST(req: NextRequest) {
     // "category" is exempt when defaultCategory covers it: the default IS
     // the remedy, and the rows will carry the visible defaulted warning.
     const mappedHeader = csv.replace(/^\uFEFF/, '').split(/\r?\n/).find((l) => l.trim()) || '';
-    const report = columnReport(mappedHeader.split(',').map((h) => h.trim().toLowerCase()), nameColumn);
+    const report = columnReport(splitCsvLine(mappedHeader).map((h) => h.trim().toLowerCase()), nameColumn);
     if (!report.ok) {
       const covered = report.missingRequired.filter(
         (c) => !(c === 'category' && defaultCategory),
@@ -549,7 +555,7 @@ export async function POST(req: NextRequest) {
           imported: sliceImported,
           updated: sliceUpdated,
           failed: sliceResults.length - sliceImported,
-          rows_out: sliceResults,
+          rows_out: sliceResults.slice(),
         });
         // Drop references BEFORE the next slice: never two chunks in memory.
         sliceResults.length = 0;

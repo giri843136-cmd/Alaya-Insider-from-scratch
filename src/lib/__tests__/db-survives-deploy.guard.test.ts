@@ -27,13 +27,17 @@ import path from 'path';
 jest.mock('uuid', () => ({ v4: () => `u-${Math.random().toString(36).slice(2)}` }));
 
 function makeSite(): { root: string; site: string; cleanup: () => void } {
+  const prevCwd = process.cwd();
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'deploy-'));
   const site = path.join(root, 'public_html');
   fs.mkdirSync(path.join(site, 'data'), { recursive: true });
   return {
     root,
     site,
-    cleanup: () => fs.rmSync(root, { recursive: true, force: true }),
+    cleanup: () => {
+      try { process.chdir(prevCwd); } catch {}
+      fs.rmSync(root, { recursive: true, force: true });
+    },
   };
 }
 
@@ -62,7 +66,7 @@ describe('database location survives a deployment', () => {
     resetDbLocationCache();
     const loc = resolveDbLocation('/home/user/app');
     expect(loc.source).toBe('env');
-    expect(loc.path).toBe('/tmp/somewhere/explicit.db');
+    expect(loc.path).toBe(path.resolve('/tmp/somewhere/explicit.db'));
   });
 
   it('moves the database out of the deployment on the first boot, carrying the existing rows', () => {
@@ -221,6 +225,7 @@ describe("the owner's snapshot lives where a deploy cannot reach it", () => {
         process.env.NODE_ENV = nodeEnv;
       }
     } finally {
+      process.chdir(originalCwd);
       fs.rmSync(root, { recursive: true, force: true });
     }
   });
@@ -246,6 +251,7 @@ describe("the owner's snapshot lives where a deploy cannot reach it", () => {
         process.env.NODE_ENV = nodeEnv2;
       }
     } finally {
+      process.chdir(originalCwd);
       fs.rmSync(root, { recursive: true, force: true });
     }
   });

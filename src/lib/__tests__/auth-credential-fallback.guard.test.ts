@@ -13,10 +13,13 @@
  * its own still grants nothing, an inactive user is never admitted, and
  * sign-out-everywhere still kills a token issued before the credential change.
  */
+import os from 'node:os';
+import path from 'node:path';
+
 const SECRET = 'auth-fallback-secret-0123456789abcdef';
 process.env.AUTH_SECRET = SECRET;
 process.env.NODE_ENV = 'test';
-process.env.DATABASE_PATH = `/tmp/auth-fallback-${process.pid}.db`;
+process.env.DATABASE_PATH = path.join(os.tmpdir(), `auth-fallback-${process.pid}.db`);
 process.env.ADMIN_SEED_PASSWORD = 'auth-fallback-test-password-123';
 
 jest.mock('uuid', () => ({ v4: () => `u-${Math.random().toString(36).slice(2)}` }));

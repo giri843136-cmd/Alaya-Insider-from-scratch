@@ -5,18 +5,30 @@ import { useState, useEffect } from 'react';
 export default function AdminAnalytics() {
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
-    adminFetch('/api/admin/analytics').then(r => r.json()).then(d => { setData(d); setLoading(false); });
+    adminFetch('/api/admin/analytics')
+      .then(async r => {
+        if (!r.ok) throw new Error('Unable to load analytics');
+        return r.json();
+      })
+      .then(d => { setData(d); setLoading(false); })
+      .catch(() => { setLoadError('Could not load analytics data.'); setLoading(false); });
   }, []);
 
-  if (loading) return <div className="text-gray-400 text-sm">Loading analytics...</div>;
+  if (loading) return <div className="text-gray-500 text-sm">Loading analytics...</div>;
+  if (loadError) return <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{loadError}</div>;
 
   const stats = data?.stats || {};
+  const maxDailyClicks = Math.max(1, ...((data?.clicksByDay || []).map((x: any) => Number(x.clicks) || 0)));
 
   return (
     <div>
-      <h1 className="text-xl font-semibold text-gray-800 mb-6">Analytics</h1>
+      <div className="mb-6">
+        <h1 className="text-xl font-semibold text-gray-800">Analytics</h1>
+        <p className="mt-1 text-xs text-gray-500">Outbound retailer click activity (all dates bucketed in India Standard Time).</p>
+      </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
         {[
@@ -42,7 +54,7 @@ export default function AdminAnalytics() {
                 <div key={d.date} className="flex items-center gap-3 text-sm">
                   <span className="w-24 text-gray-400 text-xs">{d.date}</span>
                   <div className="flex-1 bg-gray-100 rounded-full h-4 overflow-hidden">
-                    <div className="bg-accent h-full rounded-full" style={{ width: `${Math.min(100, (d.clicks / Math.max(...data.clicksByDay.map((x: any) => x.clicks))) * 100)}%` }} />
+                    <div className="bg-accent h-full rounded-full" style={{ width: `${Math.min(100, ((Number(d.clicks) || 0) / maxDailyClicks) * 100)}%` }} />
                   </div>
                   <span className="text-xs text-gray-500 w-8 text-right">{d.clicks}</span>
                 </div>

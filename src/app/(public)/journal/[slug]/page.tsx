@@ -8,7 +8,7 @@ import ReadingProgress from '@/components/public/ReadingProgress';
 import { sanitizeEditorialHtml } from '@/lib/sanitize-editorial-html';
 import type { CSSProperties } from 'react';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
-import { getSiteIdentity, isoDateTime } from '@/lib/structured-data';
+import { breadcrumbNode, getSiteIdentity, isoDateTime, jsonLdGraph, safeJsonLd, SITE_URL } from '@/lib/structured-data';
 import NewsletterBox from '@/components/public/NewsletterBox';
 import type { Metadata } from 'next';
 import Image from 'next/image';
@@ -19,7 +19,7 @@ export const revalidate = 300; // Cache articles 5 minutes
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   ensureDbReady();
   const { slug } = await params;
-  const article = getDb().prepare("SELECT * FROM articles WHERE slug = ? AND deleted_at IS NULL").get(slug) as any;
+  const article = getDb().prepare("SELECT * FROM articles WHERE slug = ? AND status = 'published' AND deleted_at IS NULL").get(slug) as any;
   if (!article) return { title: 'Article Not Found' };
   // UNIT P2 (owner ruling 2026-09-26): the SECOND net behind the publish
   // gate. An article title or excerpt may not emit a claim the row cannot
@@ -213,30 +213,45 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
         </div>
       )}
 
-      {/* Article schema. `author` is REQUIRED by Google's Article spec: when the
-          row has a byline we emit the Person, and when it does not we emit the
-          publisher — the site really does write these pieces — rather than
-          inventing a name. `image` is omitted: the demo rows carry no hero art
-          of their own, and pointing at another page's picture would be a claim
-          the row cannot support. Dates go out as ISO 8601 via `isoDateTime`
-          (`datePublished` in SQLite's spaced form is not valid schema.org). */}
-      <script nonce={nonce} type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({
-        "@context": "https://schema.org",
-        "@type": "Article",
-        ...(() => {
-          const identity = getSiteIdentity();
-          return {
-            headline: display.title,
-            description: display.excerpt,
-            author: article.author_name
-              ? { "@type": "Person", "name": article.author_name }
-              : { "@type": "Organization", "name": identity.name, "url": identity.url },
-            publisher: { "@type": "Organization", "name": identity.name, "url": identity.url },
-            datePublished: isoDateTime(article.published_at),
-            dateModified: isoDateTime(article.updated_at),
-          };
-        })(),
-      })}} />
+      {/* Article & BreadcrumbList schema (escaped via safeJsonLd). */}
+      <script
+        nonce={nonce}
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: safeJsonLd(
+            jsonLdGraph([
+              breadcrumbNode(`/journal/${slug}`, [
+                { label: 'Home', href: '/' },
+                { label: 'Journal', href: '/journal' },
+                ...(article.category_name ? [{ label: article.category_name, href: `/journal?category=${article.category_slug}` }] : []),
+                { label: display.title },
+              ]),
+              (() => {
+                const identity = getSiteIdentity();
+                const origin = (process.env.NEXT_PUBLIC_SITE_URL || SITE_URL).replace(/\/+$/, '');
+                const rawImg = article.featured_image ? String(article.featured_image).trim() : '';
+                const imgUrl = rawImg && rawImg.startsWith('/') && !rawImg.startsWith('//')
+                  ? `${origin}${rawImg}`
+                  : /^https?:\/\//i.test(rawImg)
+                    ? rawImg
+                    : undefined;
+                return {
+                  "@type": "Article",
+                  headline: display.title,
+                  description: display.excerpt,
+                  ...(imgUrl ? { image: imgUrl } : {}),
+                  author: article.author_name
+                    ? { "@type": "Person", "name": article.author_name }
+                    : { "@type": "Organization", "name": identity.name, "url": identity.url },
+                  publisher: { "@type": "Organization", "name": identity.name, "url": identity.url },
+                  datePublished: isoDateTime(article.published_at),
+                  dateModified: isoDateTime(article.updated_at),
+                };
+              })(),
+            ]),
+          ),
+        }}
+      />
     </article>
   );
 }

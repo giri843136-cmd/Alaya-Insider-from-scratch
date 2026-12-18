@@ -4,6 +4,7 @@ import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
 import { v4 as uuid } from 'uuid';
 import { normalizeImageSource } from '@/lib/image-provenance';
+import { getPurgedSlug } from '@/lib/product-purge';
 import { scanStoredClaims } from '@/lib/claim-flag';
 import {
   validateProductDraft,
@@ -109,7 +110,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     // `updated_at` it loaded is checked, so every existing caller behaves as
     // before. A mismatch is refused rather than silently overwriting a newer
     // save — "my change reverted itself" is this race, and it must be loud.
-    const conflict = checkVersionConflict(existing.updated_at, versionTokenFrom(data));
+    const versionToken = versionTokenFrom(data);
+    const conflict = checkVersionConflict(existing.updated_at, versionToken);
     if (conflict.conflict) {
       return NextResponse.json(
         {
@@ -147,6 +149,12 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
           { status: 400 },
         );
       }
+      if (getPurgedSlug(slug.toLowerCase())) {
+        return NextResponse.json(
+          { error: 'Please fix the highlighted fields', field_errors: { slug: 'This URL slug was permanently retired and cannot be reused' }, errors: ['This URL slug was permanently retired and cannot be reused'] },
+          { status: 409 },
+        );
+      }
       const slugExists = db.prepare('SELECT id FROM products WHERE slug = ? AND id != ?').get(slug, id);
       if (slugExists) {
         return NextResponse.json(
@@ -168,13 +176,23 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       }
     }
 
+    const safeJsonArray = (raw: unknown): any[] => {
+      if (typeof raw !== 'string' || !raw) return [];
+      try {
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    };
+
     // Build update dynamically to handle ALL fields including destinations.
     const fields: Record<string, any> = {
       name: data.name ?? existing.name,
       slug,
-      brand_id: data.brand_id || null,
-      category_id: data.category_id || null,
-      subcategory_id: data.subcategory_id || null,
+      brand_id: data.brand_id !== undefined ? (data.brand_id || null) : existing.brand_id,
+      category_id: data.category_id !== undefined ? (data.category_id || null) : existing.category_id,
+      subcategory_id: data.subcategory_id !== undefined ? (data.subcategory_id || null) : existing.subcategory_id,
       sku: data.sku ?? existing.sku,
       // Commercial fields: absent in the payload keeps the stored value; an
       // explicit null CLEARS it. Never fabricated, never forced to 0.
@@ -187,7 +205,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       // UNIT J: an explicit source is recorded (normalized); a payload with
       // no image_source key keeps the stored one. Junk normalizes to ''.
       image_source: data.image_source !== undefined ? normalizeImageSource(data.image_source) : (existing.image_source ?? ''),
-      gallery_images: JSON.stringify(data.gallery_images ?? JSON.parse(existing.gallery_images || '[]')),
+      gallery_images: JSON.stringify(data.gallery_images ?? safeJsonArray(existing.gallery_images)),
       thumbnail: data.thumbnail ?? existing.thumbnail,
       image_alt: data.image_alt ?? existing.image_alt,
       short_description: data.short_description ?? existing.short_description,
@@ -228,7 +246,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       india_active: data.india_active !== undefined ? (data.india_active ? 1 : 0) : existing.india_active,
       us_affiliate_url: data.us_affiliate_url ?? existing.us_affiliate_url ?? '',
       // Other
-      additional_retailers: JSON.stringify(data.additional_retailers ?? JSON.parse(existing.additional_retailers || '[]')),
+      additional_retailers: JSON.stringify(data.additional_retailers ?? safeJsonArray(existing.additional_retailers)),
       seo_title: data.seo_title ?? existing.seo_title,
       seo_description: data.seo_description ?? existing.seo_description,
       canonical_url: data.canonical_url ?? existing.canonical_url,
@@ -250,11 +268,18 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     // won. The format is otherwise unchanged (`YYYY-MM-DD HH:MM:SS.SSS`).
     const sql = `UPDATE products SET ${setClauses},
       updated_at = strftime('%Y-%m-%d %H:%M:%f','now'),
-      published_at = CASE WHEN '${status}' = 'published' AND published_at IS NULL THEN datetime('now') ELSE published_at END,
-      archived_at = CASE WHEN '${status}' = 'archived' THEN datetime('now') ELSE archived_at END
-      WHERE id = ?`;
+      published_at = CASE WHEN ? = 'published' AND published_at IS NULL THEN datetime('now') ELSE published_at END,
+      archived_at = CASE WHEN ? = 'archived' THEN datetime('now') ELSE archived_at END
+      WHERE id = ?${versionToken ? ' AND updated_at = ?' : ''}`;
 
-    db.prepare(sql).run(...Object.values(fields), id);
+    const paramsList = [...Object.values(fields), status, status, id, ...(versionToken ? [existing.updated_at] : [])];
+    const info = db.prepare(sql).run(...paramsList);
+    if (versionToken && info.changes === 0) {
+      return NextResponse.json(
+        { error: 'conflict', message: 'Product was updated by another session before your save completed.', conflict: true },
+        { status: 409, headers: { 'Cache-Control': 'no-store' } },
+      );
+    }
 
     // UNIT AC3 (V3c, owner ruling 2026-09-28): the SOFT-FLAG scan on the
     // MERGED row — stored claim language without basis is ANSWERED

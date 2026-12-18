@@ -189,6 +189,7 @@ export function decryptSecret(stored: string): string {
   const key = encKey();
   if (!key) throw new Error('AUTH_SECRET is not set — cannot decrypt the Creators API secret.');
   const raw = Buffer.from(stored.slice(SECRET_PREFIX.length), 'base64');
+  if (raw.length < 28) throw new Error('Corrupt encrypted secret.');
   const iv = raw.subarray(0, 12);
   const tag = raw.subarray(12, 28);
   const ct = raw.subarray(28);
@@ -395,6 +396,8 @@ export async function fetchAccessToken(creds: CreatorsCredentials): Promise<stri
   return null;
 }
 
+const inFlightTokens = new Map<Store, Promise<string | null>>();
+
 /** Cached access token for a store; fetches when missing or within 60s of expiry. */
 export async function getAccessToken(store: Store = DEFAULT_STORE): Promise<string | null> {
   const creds = getCredentials(store);
@@ -404,7 +407,14 @@ export async function getAccessToken(store: Store = DEFAULT_STORE): Promise<stri
   const expiresAt = parseInt(getSetting(keyFor(store, 'tokenExpiresAt')) || '0', 10);
   if (cached && expiresAt > Date.now()) return cached;
 
-  return fetchAccessToken(creds);
+  const pending = inFlightTokens.get(store);
+  if (pending) return pending;
+
+  const req = fetchAccessToken(creds).finally(() => {
+    inFlightTokens.delete(store);
+  });
+  inFlightTokens.set(store, req);
+  return req;
 }
 
 // ─── Diagnostics bookkeeping (per store) ───────────────────────────────────

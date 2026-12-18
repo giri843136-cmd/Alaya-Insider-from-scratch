@@ -1,0 +1,33 @@
+name: Central Automations Cron
+
+on:
+  schedule:
+    # Run every hour at :47 (offset from :17 marketplace sync)
+    - cron: '47 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: automations-cron
+  cancel-in-progress: false
+
+jobs:
+  run-automations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Trigger scheduled automations
+        env:
+          SITE_URL: ${{ secrets.SITE_URL || 'https://alayainsider.com' }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CRON_SECRET:-}" ]; then
+            echo "::notice title=Automations cron needs one secret::Add CRON_SECRET repository secret matching hPanel CRON_SECRET to activate remote scheduled automations."
+            exit 0
+          fi
+          curl -fsS -X POST "${SITE_URL%/}/api/cron/automations" \
+            -H "x-cron-secret: ${CRON_SECRET}" \
+            -H "Content-Type: application/json"

@@ -60,6 +60,7 @@ export type TickResult = {
     ok: boolean;
     tracked: number;
     changed: number;
+    outOfStock?: number;
     reason: string;
     error?: string;
   }>;
@@ -131,7 +132,7 @@ export async function runMarketplaceSyncTick(options: { force?: boolean; now?: n
         const result = await runSourceSync({ source: source.slug });
         results.push({
           source: source.slug, ran: result.ran, ok: result.ok, tracked: result.tracked,
-          changed: result.changed, reason: result.reason, error: result.error,
+          changed: result.changed, outOfStock: result.outOfStock ?? 0, reason: result.reason, error: result.error,
         });
       } catch (e) {
         results.push({
@@ -176,7 +177,7 @@ export async function runMarketplaceSyncTick(options: { force?: boolean; now?: n
         : `synced ${results.map((r) => r.source).join(', ')}`,
       source: best?.source,
       changed: results.reduce((n, r) => n + r.changed, 0),
-      outOfStock: results.reduce((n, r) => n + (r.source ? 0 : 0), 0) + amazonOut,
+      outOfStock: results.reduce((n, r) => n + (r.outOfStock ?? 0), 0) + amazonOut,
       error: failures[0]?.error,
       sources: results,
     };

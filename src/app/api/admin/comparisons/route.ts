@@ -16,7 +16,9 @@ export const dynamic = 'force-dynamic';
  */
 export async function GET(req: NextRequest) {
   const user = await getAuthUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!user || !(user.permissions.all || user.permissions.collections || user.permissions.products)) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
   ensureDbReady();
 
   const rows = getDb()

@@ -1,24 +1,16 @@
 /**
  * GUARD — a red run must NAME the failing test, not just say "exit code 1".
  *
- * Why this exists: the job log lives on a results-receiver host and the artifacts
- * on an Azure blob host, and both have been unreachable from the environment
- * where failures get fixed. A workflow annotation IS reachable (check-runs API),
- * so `ci.yml` echoes the failures as `::error::` lines. That echo is now the
- * primary debugging surface for CI, which means it has to be correct.
- *
- * It was not. The first version grepped `^(FAIL|  ● )` and GitHub keeps only
- * TEN annotations per step — all ten slots went to `● Console` (the generic
- * console banner Jest prints beside a suite, naming no test), so the red `main`
- * run of 2026-12-10 still told a reader nothing. The echo is pinned here by
- * running the EXACT shell from ci.yml against a synthetic Jest log, so the
- * guarantee is about behaviour, not about the presence of a grep string.
+ * Uses portable `scripts/ci-failure-annotations.mjs` invoked by `.github/workflows/ci.yml`
+ * so the same logic runs and is tested on both Windows and Linux without GNU bash/sed.
  */
-import { execFileSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
-const CI = fs.readFileSync(path.join(process.cwd(), '.github', 'workflows', 'ci.yml'), 'utf8');
+const CI_YML = fs.readFileSync(path.join(process.cwd(), '.github', 'workflows', 'ci.yml'), 'utf8');
+const SCRIPT = path.join(process.cwd(), 'scripts', 'ci-failure-annotations.mjs');
 
 const FAILING_LOG = [
   'FAIL src/lib/__tests__/some-suite.test.ts',
@@ -41,39 +33,27 @@ const FAILING_LOG = [
   '',
 ].join('\n');
 
-/** The `if [ "$status" -ne 0 ]` block, dedented, runnable as a script. */
-function annotationScript(): string {
-  const start = CI.indexOf('          if [ "$status" -ne 0 ]; then');
-  const end = CI.indexOf('      - name: Upload test output');
-  expect(start).toBeGreaterThan(-1);
-  const block = CI.slice(start, end);
-  const dedented = block
-    .split('\n')
-    .map((line) => (line.startsWith(' ' .repeat(10)) ? line.slice(10) : line))
-    .join('\n');
-  return `set -e\ncd "$(dirname "$0")"\nstatus=1\n${dedented}\n`;
-}
-
-function run(script: string, log: string) {
-  const dir = fs.mkdtempSync(path.join(process.cwd(), 'tmp-annot-'));
+function run(status: number, log: string) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tmp-annot-'));
   try {
-    fs.mkdirSync(path.join(dir, 'artifacts'));
-    fs.writeFileSync(path.join(dir, 'artifacts', 'jest-full.log'), log);
-    fs.writeFileSync(path.join(dir, 'run.sh'), script);
-    try {
-      return { out: execFileSync('bash', ['run.sh'], { cwd: dir, encoding: 'utf8' }), code: 0 };
-    } catch (err: any) {
-      return { out: String(err.stdout || ''), code: err.status as number };
-    }
+    const logPath = path.join(dir, 'jest-full.log');
+    fs.writeFileSync(logPath, log);
+    const res = spawnSync(process.execPath, [SCRIPT, logPath, String(status)], { encoding: 'utf8' });
+    return { out: res.stdout || '', code: res.status };
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 }
 
 describe('CI failure annotations name the failing tests', () => {
+  it('wires scripts/ci-failure-annotations.mjs cleanly in ci.yml', () => {
+    expect(CI_YML).toContain('node scripts/ci-failure-annotations.mjs artifacts/jest-full.log "$status"');
+    expect(fs.existsSync(SCRIPT)).toBe(true);
+  });
+
   it('emits the failing SUITES and TEST TITLES, never the console banner', () => {
-    const { out, code } = run(annotationScript(), FAILING_LOG);
-    expect(code).toBe(1); // the step must still fail
+    const { out, code } = run(1, FAILING_LOG);
+    expect(code).toBe(1);
     expect(out).toContain('::error::FAIL src/lib/__tests__/some-suite.test.ts');
     expect(out).toContain('::error::FAIL src/lib/__tests__/other.test.ts');
     expect(out).toContain('::error::FAILED: unit thing');
@@ -83,22 +63,20 @@ describe('CI failure annotations name the failing tests', () => {
   });
 
   it('stays within the ten-annotation cap GitHub silently truncates at', () => {
-    const { out } = run(annotationScript(), FAILING_LOG);
-    const errors = out.split('\n').filter((l) => l.startsWith('::error::'));
-    // One slot is the "failing suites follow" header.
+    const { out } = run(1, FAILING_LOG);
+    const errors = out.split(/\r?\n/).filter((l) => l.startsWith('::error::'));
     expect(errors.length).toBeLessThanOrEqual(10);
     expect(errors.length).toBeGreaterThan(1);
   });
 
   it('keeps the counts, which is the only place the totals appear', () => {
-    const { out } = run(annotationScript(), FAILING_LOG);
+    const { out } = run(1, FAILING_LOG);
     expect(out).toMatch(/::warning::Tests:\s+2 failed/);
     expect(out).toMatch(/::warning::Test Suites: 2 failed/);
   });
 
   it('a green suite never reaches the block (no annotations on success)', () => {
-    const script = annotationScript().replace('status=1', 'status=0');
-    const { out, code } = run(script, 'PASS everything\nTests: 3037 passed\n');
+    const { out, code } = run(0, 'PASS everything\nTests: 3037 passed\n');
     expect(code).toBe(0);
     expect(out).toBe('');
   });

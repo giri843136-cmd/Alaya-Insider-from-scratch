@@ -4,15 +4,34 @@ import { useToast } from '@/components/admin/ToastProvider';
 import { SectionMeta } from '@/lib/admin-homepage-display';
 import { useState, useEffect } from 'react';
 
+const SECTION_LABELS: Record<string, string> = {
+  announcement: 'Announcement Bar',
+  hero: 'Hero Banner',
+  featured_categories: 'Department Grid',
+  trending: 'Trending Products',
+  editors_picks: 'Featured Pick (The Alaya Edit)',
+  popular: 'Popular Picks',
+  collections: 'Collections Showcase',
+  guides: 'Buying Guides',
+  newsletter: 'Newsletter Signup',
+};
+
 export default function AdminHomepage() {
   const [sections, setSections] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [saving, setSaving] = useState(false);
   // Step 4: quiet auto-dismissing success; persistent-until-dismissed failure.
   const { success: showToast, error: showToastError } = useToast();
 
   useEffect(() => {
-    adminFetch('/api/admin/homepage').then(r => r.json()).then(d => { setSections(d.sections || []); setLoading(false); });
+    adminFetch('/api/admin/homepage')
+      .then(async r => {
+        if (!r.ok) throw new Error('Unable to load homepage sections');
+        return r.json();
+      })
+      .then(d => { setSections(d.sections || []); setLoading(false); })
+      .catch(() => { setLoadError('Could not load homepage sections.'); setLoading(false); });
   }, []);
 
 
@@ -34,7 +53,8 @@ export default function AdminHomepage() {
     setSaving(false);
   };
 
-  if (loading) return <div className="text-gray-400 text-sm">Loading...</div>;
+  if (loading) return <div className="text-gray-500 text-sm">Loading...</div>;
+  if (loadError) return <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{loadError}</div>;
 
   return (
     <div>
@@ -55,12 +75,12 @@ export default function AdminHomepage() {
                   <input type="checkbox" checked={s.is_visible === 1}
                     onChange={e => updateSection(i, { is_visible: e.target.checked ? 1 : 0 })} />
                 </label>
-                <span className="text-xs font-medium text-gray-400 uppercase tracking-wider">{s.section_key}</span>
+                <span className="text-sm font-medium text-gray-800">{SECTION_LABELS[s.section_key] || s.section_key}</span>
                 {/* UNIT N: the last-edited age and the visibility state ride
                     every row, so a seasonal line cannot sit unnoticed. */}
                 <SectionMeta updatedAt={s.updated_at} isVisible={s.is_visible === 1} sectionKey={s.section_key} />
               </div>
-              <span className="text-xs text-gray-400">Order: {s.sort_order}</span>
+              <span className="text-xs text-gray-400">Position {s.sort_order}</span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
@@ -68,7 +88,7 @@ export default function AdminHomepage() {
                 <input type="text" value={s.title} onChange={e => updateSection(i, { title: e.target.value })}
                   className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm" />
               </div>
-              {s.content?.subtitle !== undefined && (
+              {s.content?.subtitle !== undefined && s.section_key !== 'trending' && (
                 <div>
                   <label className="text-xs text-gray-500 mb-1 block">Subtitle</label>
                   <input type="text" value={s.content?.subtitle || ''} onChange={e => updateSection(i, { content: { ...s.content, subtitle: e.target.value } })}

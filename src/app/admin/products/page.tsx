@@ -82,6 +82,26 @@ export default function AdminProducts() {
       setSnapshotting(false);
     }
   };
+  const exportProductsCsv = async () => {
+    try {
+      const qs = status ? `?status=${encodeURIComponent(status)}` : '';
+      const res = await adminFetch(`/api/admin/products/export${qs}`);
+      if (!res.ok) throw new Error(`Export failed (${res.status})`);
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `products-export-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('Products CSV exported');
+    } catch (e: any) {
+      showToastError(e?.message || 'Could not export CSV');
+    }
+  };
+
   // P0 (owner ruling 2026-09-22): the list's own Archive action SOFT-DELETES
   // (deleted_at set), so "Archived" in this list means deleted_at IS NOT NULL
   // — the ?deleted=1 mode. A soft-delete must never be the last thing the
@@ -326,25 +346,15 @@ Each row returns to its pre-archive status: a row that was published comes back 
             className="px-4 py-2 border border-gray-200 text-gray-600 text-sm rounded-md hover:border-accent transition-colors">
             Import
           </Link>
-          <CurationButton />
-          <GalleryIntakeButton />
+          <button
+            type="button"
+            onClick={exportProductsCsv}
+            className="px-4 py-2 border border-gray-200 text-gray-600 text-sm rounded-md hover:border-accent transition-colors"
+            title="Stream products catalogue as CSV"
+          >
+            Export CSV
+          </button>
         </div>
-      </div>
-
-      <div className="mb-4">
-        <LinkHealthPanel />
-      </div>
-
-      <div className="mb-4">
-        <PurgeDropsPanel />
-      </div>
-
-      <div className="mb-4">
-        <PlacementAuditPanel />
-      </div>
-
-      <div className="mb-4">
-        <DemoRetirePanel />
       </div>
 
       {/* INCIDENT guard: zero-published alarm — persistent, not dismissible. */}
@@ -358,10 +368,10 @@ Each row returns to its pre-archive status: a row that was published comes back 
 
       {/* Filters */}
       <div className="flex flex-col sm:flex-row gap-3 mb-4">
-        <input type="text" value={search} onChange={e => { setSearch(e.target.value); setPage(1); }}
+        <input type="text" aria-label="Search products" value={search} onChange={e => { setSearch(e.target.value); setPage(1); }}
           placeholder="Search products..."
           className="px-3 py-2 border border-gray-200 rounded-md text-sm flex-1 max-w-xs" />
-        <select value={status} onChange={e => { setStatus(e.target.value); setPage(1); }}
+        <select aria-label="Filter by product status" value={status} onChange={e => { setStatus(e.target.value); setPage(1); }}
           className="px-3 py-2 border border-gray-200 rounded-md text-sm bg-white">
           <option value="">All Status</option>
           <option value="draft">Draft</option>
@@ -385,13 +395,13 @@ Each row returns to its pre-archive status: a row that was published comes back 
       </div>
 
       {/* Table */}
-      <div className="bg-white border border-gray-100 rounded-lg overflow-hidden">
+      <div className="bg-white border border-gray-100 rounded-lg overflow-hidden min-h-[540px]">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-gray-50 border-b border-gray-100">
               <tr>
                 <th className="p-3 text-left w-10">
-                  <input type="checkbox" checked={selected.size === products.length && products.length > 0}
+                  <input type="checkbox" aria-label="Select all products on page" checked={selected.size === products.length && products.length > 0}
                     onChange={toggleAll} className="rounded" />
                 </th>
                 <th className="p-3 text-left text-xs font-medium text-gray-500 uppercase">Product</th>
@@ -405,9 +415,9 @@ Each row returns to its pre-archive status: a row that was published comes back 
             </thead>
             <tbody>
               {loading ? (
-                Array.from({ length: 5 }).map((_, i) => (
+                Array.from({ length: 8 }).map((_, i) => (
                   <tr key={i} className="border-b border-gray-50">
-                    <td className="p-3" colSpan={8}><div className="skeleton h-5 w-full" /></td>
+                    <td className="p-3" colSpan={8}><div className="skeleton h-10 w-full rounded" /></td>
                   </tr>
                 ))
               ) : products.length === 0 ? (
@@ -416,7 +426,7 @@ Each row returns to its pre-archive status: a row that was published comes back 
                 products.map(p => (
                   <tr key={p.id} className="border-b border-gray-50 hover:bg-gray-50">
                     <td className="p-3">
-                      <input type="checkbox" checked={selected.has(p.id)} onChange={() => toggleOne(p.id)} className="rounded" />
+                      <input type="checkbox" aria-label={`Select ${p.name}`} checked={selected.has(p.id)} onChange={() => toggleOne(p.id)} className="rounded" />
                     </td>
                     <td className="p-3">
                       {/*
@@ -435,6 +445,8 @@ Each row returns to its pre-archive status: a row that was published comes back 
                           <img
                             src={p.primary_image}
                             alt=""
+                            width={48}
+                            height={40}
                             loading="lazy"
                             className="w-12 h-10 flex-shrink-0 rounded object-cover bg-gray-50"
                             data-testid="admin-product-row-image"
@@ -511,8 +523,12 @@ Each row returns to its pre-archive status: a row that was published comes back 
                           </>
                         ) : (
                           <>
-                            <Link href={`/product/${p.slug}`} target="_blank" className="text-xs text-gray-400 hover:text-accent">View</Link>
-                            <Link href={`/admin/products/${p.id}`} className="text-xs text-gray-400 hover:text-accent">Edit</Link>
+                            {p.status === 'published' ? (
+                              <Link href={`/product/${p.slug}`} prefetch={false} target="_blank" className="text-xs text-gray-400 hover:text-accent">View</Link>
+                            ) : (
+                              <span className="text-xs text-gray-300" title="Publish product to view public page">Draft</span>
+                            )}
+                            <Link href={`/admin/products/${p.id}`} prefetch={false} className="text-xs text-gray-400 hover:text-accent">Edit</Link>
                             <button onClick={() => handleDelete(p.id, p.name)} className="text-xs text-gray-400 hover:text-red-500">Archive</button>
                           </>
                         )}
@@ -538,6 +554,23 @@ Each row returns to its pre-archive status: a row that was published comes back 
           </div>
         </div>
       )}
+
+      {/* Catalogue diagnostic & batch tools collapsed by default so primary products view stays layout-stable */}
+      <details className="mt-6 rounded-lg border border-gray-200 bg-white px-4 py-3">
+        <summary className="cursor-pointer text-sm font-medium text-gray-700 select-none">
+          Catalogue Diagnostics &amp; Maintenance
+        </summary>
+        <div className="mt-4 space-y-4">
+          <div className="flex flex-wrap gap-2">
+            <CurationButton />
+            <GalleryIntakeButton />
+          </div>
+          <LinkHealthPanel />
+          <PurgeDropsPanel />
+          <PlacementAuditPanel />
+          <DemoRetirePanel />
+        </div>
+      </details>
 
       {/* RULING 2a: typed confirmation naming the product, exact row, id-based. */}
       {purgeConfirm && (

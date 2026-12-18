@@ -3,21 +3,12 @@ import { adminFetch, writeAdmin, AdminWriteError } from '@/lib/admin-auth-contex
 import { useToast } from '@/components/admin/ToastProvider';
 import ProductPicker from '@/components/admin/ProductPicker';
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import slugify from 'slugify';
 // UNIT AC3 (owner ruling, 2026-09-28): the soft-flag banner — advisory only,
 // the save always succeeds; claimFlags arrives in the POST answer.
 import { ClaimFlagBanner, type ClaimFlag } from '@/lib/claim-flag';
-
-// Editorial article categories (no dedicated articles-categories table).
-const ARTICLE_CATEGORIES = [
-  { id: '', name: 'Buying Guides', slug: 'buying-guides' },
-  { id: '', name: 'Product Reviews', slug: 'product-reviews' },
-  { id: '', name: 'Comparisons', slug: 'comparisons' },
-  { id: '', name: 'How To', slug: 'how-to' },
-  { id: '', name: 'Trends', slug: 'trends' },
-];
 
 export default function NewArticle() {
   const [form, setForm] = useState({
@@ -26,10 +17,17 @@ export default function NewArticle() {
     seo_title: '', seo_description: '', related_products: [] as string[],
     test_period: '', test_method: '', reviewer_name: '', reviewer_date: '', verdict: '',
   });
-  const [categories] = useState<any[]>(ARTICLE_CATEGORIES);
+  const [categories, setCategories] = useState<Array<{ id: string; name: string; slug: string }>>([]);
   const [saving, setSaving] = useState(false);
   // Step 4: quiet auto-dismissing success; persistent-until-dismissed failure.
   const { error: showError } = useToast();
+
+  useEffect(() => {
+    adminFetch('/api/admin/article-categories')
+      .then((r) => (r.ok ? r.json() : { categories: [] }))
+      .then((d) => setCategories(d.categories || []))
+      .catch(() => {});
+  }, []);
   const router = useRouter();
   const contentRef = useRef<HTMLTextAreaElement | null>(null);
   // UNIT AC3: advisory flags from the last save (null until the first save).
@@ -51,7 +49,10 @@ export default function NewArticle() {
     setForm((f) => ({ ...f, related_products: f.related_products.filter((s) => s !== slug) }));
 
   const handleSave = async () => {
-    if (!form.title) return;
+    if (!form.title.trim()) {
+      showError('Article title is required.');
+      return;
+    }
     setSaving(true);
     const slug = form.slug || slugify(form.title, { lower: true, strict: true });
     try {
@@ -99,6 +100,16 @@ export default function NewArticle() {
           <label className="text-sm font-medium text-gray-700 mb-1 block">Title</label>
           <input type="text" value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))}
             className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm" />
+        </div>
+        <div>
+          <label className="text-sm font-medium text-gray-700 mb-1 block">Category</label>
+          <select value={form.category_id} onChange={e => setForm(f => ({ ...f, category_id: e.target.value }))}
+            className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm bg-white">
+            <option value="">Uncategorised</option>
+            {categories.map((c) => (
+              <option key={c.id} value={c.id}>{c.name}</option>
+            ))}
+          </select>
         </div>
         <div>
           <label className="text-sm font-medium text-gray-700 mb-1 block">Subtitle</label>

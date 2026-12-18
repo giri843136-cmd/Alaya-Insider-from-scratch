@@ -9,12 +9,20 @@ export default function AdminHero() {
   const [editing, setEditing] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
+  const [loadError, setLoadError] = useState('');
+
   const fetchData = async () => {
-    const res = await adminFetch('/api/admin/hero-slides?admin=true');
-    const data = await res.json();
-    setSlides(data.slides || []);
-    setSettings(data.settings || {});
-    setLoading(false);
+    try {
+      const res = await adminFetch('/api/admin/hero-slides?admin=true');
+      if (!res.ok) throw new Error('Unable to load hero slides');
+      const data = await res.json();
+      setSlides(data.slides || []);
+      setSettings(data.settings || {});
+    } catch {
+      setLoadError('Could not load hero carousel slides.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
@@ -66,7 +74,8 @@ export default function AdminHero() {
     setEditing({ ...rest, headline: rest.headline + ' (Copy)', status: 'draft' });
   };
 
-  if (loading) return <p className="text-gray-400 text-sm">Loading...</p>;
+  if (loading) return <p className="text-gray-500 text-sm">Loading...</p>;
+  if (loadError) return <p role="alert" className="text-red-600 text-sm">{loadError}</p>;
 
   return (
     <div>      <div className="flex items-center justify-between mb-6">

@@ -38,6 +38,66 @@ export interface ProductValidationResult {
 
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const CURRENCY_RE = /^[A-Za-z]{3}$/;
+export const REPLACEMENT_CHAR = '\uFFFD';
+
+export const PRODUCT_TEXT_FIELDS = [
+  'name',
+  'slug',
+  'brand',
+  'category',
+  'subcategory',
+  'department',
+  'short_description',
+  'full_description',
+  'why_we_recommend',
+  'best_for',
+  'buying_advice',
+  'seo_title',
+  'seo_description',
+  'canonical_url',
+  'focus_keyword',
+  'image_alt',
+  'verdict',
+  'test_period',
+  'test_method',
+  'reviewer_name',
+  'reviewer_date',
+  'benefits',
+  'pros',
+  'cons',
+  'tags',
+  'specifications',
+  'additional_retailers',
+] as const;
+
+function valueContainsReplacementChar(v: unknown): boolean {
+  if (typeof v === 'string') return v.includes(REPLACEMENT_CHAR);
+  if (Array.isArray(v)) return v.some(valueContainsReplacementChar);
+  if (v && typeof v === 'object') {
+    return Object.entries(v).some(([k, val]) => k.includes(REPLACEMENT_CHAR) || valueContainsReplacementChar(val));
+  }
+  return false;
+}
+
+/**
+ * Shared ALY-015 safeguard across API create/update and UTF-8 CSV/feed import:
+ * detects literal Unicode replacement characters (U+FFFD) inside product text
+ * fields so corrupted encoding cannot enter or publish in the catalogue.
+ */
+export function findReplacementCharFieldErrors(
+  data: Record<string, any> | null | undefined,
+): Record<string, string> {
+  const errors: Record<string, string> = {};
+  if (!data || typeof data !== 'object') return errors;
+  for (const field of PRODUCT_TEXT_FIELDS) {
+    const val = data[field];
+    if (val === undefined || val === null || val === '') continue;
+    if (valueContainsReplacementChar(val)) {
+      errors[field] = `${field} contains corrupted character encoding (U+FFFD) — repair or re-encode the source text before saving`;
+    }
+  }
+  return errors;
+}
 
 /** Absent (undefined / null / '') -> null. Otherwise a finite number. */
 export function optionalNumber(v: unknown): number | null {
@@ -114,6 +174,11 @@ export function validateProductDraft(
     field_errors['currency'] = 'Currency must be a 3-letter code like USD or INR';
   }
 
+  const mojibakeErrors = findReplacementCharFieldErrors(data);
+  for (const [field, msg] of Object.entries(mojibakeErrors)) {
+    if (!field_errors[field]) field_errors[field] = msg;
+  }
+
   return { field_errors, errors: Object.values(field_errors) };
 }
 
@@ -164,19 +229,28 @@ export function validateProductPublish(data: any, existing: any): string[] {
   // article gate). Runs on the MERGED row so a partial PUT is judged on what
   // would actually publish.
   const merged = {
+    name,
     short_description: desc,
+    full_description: val('full_description'),
+    seo_title: seoT,
     seo_description: seoD,
     why_we_recommend: why,
     buying_advice: val('buying_advice'),
     best_for: val('best_for'),
+    benefits: val('benefits'),
     pros: val('pros'),
     cons: val('cons'),
+    specifications: val('specifications'),
     test_period: val('test_period'),
     test_method: val('test_method'),
     reviewer_name: val('reviewer_name'),
     reviewer_date: val('reviewer_date'),
     verdict: val('verdict'),
+    image_alt: val('image_alt'),
   };
+  for (const msg of Object.values(findReplacementCharFieldErrors(merged))) {
+    errors.push(msg);
+  }
   const claimCheck = validateProductClaims(merged);
   if (!claimCheck.ok && claimCheck.error) errors.push(claimCheck.error);
   const firstPerson = assertProductFirstPerson(merged);
