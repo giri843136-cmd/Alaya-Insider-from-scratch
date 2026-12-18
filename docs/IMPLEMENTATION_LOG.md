@@ -16,6 +16,10 @@
   - Normalized CRLF -> LF line endings in `scripts/lib/source-identity.mjs` (`normalizeLineEndingsBuffer`, `fileIdentityEntry`) shared with `scripts/bake-committed-identity.mjs` and `scripts/make-deploy-archive.mjs`, plus regression guard in `src/lib/__tests__/committed-identity.guard.test.ts` so manifests baked on Windows verify without prior re-bake on Linux.
   - Added shared `U+FFFD` replacement-character guard (`findReplacementCharFieldErrors` in `src/lib/product-write-validation.ts`) across product create/update APIs, publish gate, `parseImportCsv` (`src/lib/product-import.ts`), and `insertProduct` (`src/lib/import-apply.ts`), with regression tests in `src/lib/__tests__/product-mojibake-guard.test.ts`.
   - Updated `docs/DEPLOYMENT_READINESS.md` with the ordered pre-merge backup/restore gate, Hostinger deploy trigger warning, exact post-deploy verification targets, and rollback sequence.
+- Round-4 production-gate tooling on PR #401 (`repair/autonomous-platform-r2-2026-12-18`):
+  - Added `lfs: true` to `actions/checkout@v7` in `.github/workflows/ci.yml` and `.github/workflows/deploy-archive.yml`, plus explicit Git LFS pointer diagnostics in `scripts/lib/source-identity.mjs` & `src/lib/__tests__/committed-identity.guard.test.ts`.
+  - Added read-only snapshot verifier `scripts/verify-production-snapshot.mjs`, dry-run-default `ALY-015` cleanup tool `scripts/cleanup-mojibake-titles.mjs` (`--apply` gated behind `ALAYA_SNAPSHOT_VERIFIED=1` + automatic pre-apply backup), and read-only post-deploy verifier `scripts/verify-live-deploy.mjs`.
+  - Updated `docs/DEPLOYMENT_READINESS.md` runbook linking exact operator commands cleanly to the three new scripts while keeping all external gates marked `BLOCKED`.
 
 ---
 

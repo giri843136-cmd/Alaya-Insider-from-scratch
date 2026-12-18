@@ -183,7 +183,17 @@ export function verifyBakedIdentity(cwd = process.cwd()) {
     }
     const actual = fileIdentityEntry(abs, entry.p);
     if (actual.s !== entry.s || actual.h !== entry.h) {
-      mismatched.push(`${entry.p} (changed)`);
+      let tag = 'changed';
+      if (actual.s > 0 && actual.s <= 512) {
+        try {
+          if (fs.readFileSync(abs, 'utf8').startsWith('version https://git-lfs.github.com/spec/v1')) {
+            tag = 'Git LFS pointer — checkout with lfs: true or run git lfs pull';
+          }
+        } catch {
+          /* keep generic changed tag */
+        }
+      }
+      mismatched.push(`${entry.p} (${tag})`);
       continue;
     }
     checked += 1;

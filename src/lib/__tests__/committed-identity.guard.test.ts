@@ -106,4 +106,47 @@ describe('committed build identity (git-less deploys)', () => {
       fs.rmSync(tmpRoot, { recursive: true, force: true });
     }
   });
+
+  it('names un-pulled Git LFS pointers explicitly and workflows enabling build/archive enable lfs: true', () => {
+    for (const wf of ['.github/workflows/ci.yml', '.github/workflows/deploy-archive.yml']) {
+      const text = fs.readFileSync(path.join(ROOT, wf), 'utf8');
+      expect(text).toMatch(/^\s+lfs:\s*true$/m);
+    }
+
+    const modUrl = pathToFileURL(path.join(ROOT, 'scripts/lib/source-identity.mjs')).href;
+    const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'alaya-lfs-ptr-'));
+    try {
+      const zipRel = 'docs/zips/sample.zip';
+      fs.mkdirSync(path.join(tmpRoot, 'docs/zips'), { recursive: true });
+      fs.writeFileSync(path.join(tmpRoot, zipRel), Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x00, 0x00]));
+      const scriptBake = `
+        import fs from 'node:fs';
+        import path from 'node:path';
+        import { fileIdentityEntry, treeDigest, verifyBakedIdentity } from ${JSON.stringify(modUrl)};
+        const dir = process.argv[1];
+        const entries = [fileIdentityEntry(path.join(dir, ${JSON.stringify(zipRel)}), ${JSON.stringify(zipRel)})];
+        fs.writeFileSync(
+          path.join(dir, '.build-identity.json'),
+          JSON.stringify({ identityVersion: 1, commit: 'a'.repeat(40), dirty: false, digest: treeDigest(entries), files: entries }),
+        );
+        // Simulate missing git-lfs pull by overwriting the binary zip with an LFS pointer.
+        fs.writeFileSync(
+          path.join(dir, ${JSON.stringify(zipRel)}),
+          'version https://git-lfs.github.com/spec/v1\\noid sha256:' + '0'.repeat(64) + '\\nsize 13700000\\n',
+        );
+        const failed = verifyBakedIdentity(dir);
+        process.stdout.write(JSON.stringify(failed));
+      `;
+      const out = spawnSync(process.execPath, ['--input-type=module', '-e', scriptBake, tmpRoot], {
+        encoding: 'utf8',
+      });
+      expect(out.status).toBe(0);
+      const parsed = JSON.parse(out.stdout);
+      expect(parsed.ok).toBe(false);
+      expect(parsed.reason).toContain('Git LFS pointer');
+      expect(parsed.reason).toContain(zipRel);
+    } finally {
+      fs.rmSync(tmpRoot, { recursive: true, force: true });
+    }
+  });
 });

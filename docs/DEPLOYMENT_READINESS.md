@@ -4,61 +4,66 @@
 
 ## Status: SOFTWARE & LOCAL VERIFICATION COMPLETE — PRODUCTION RELEASE BLOCKED BY EXTERNAL GATES
 
-No production write, Hostinger upload, or live deployment was performed or claimed. All local software checks on PR #401 execute against isolated temporary databases and synthetic fixtures.
+No production write, Hostinger upload, or live deployment was performed or claimed. Every owner-gated production step below remains **BLOCKED BY EXTERNAL RESOURCE** until you supply the live snapshot, close off-site restore proof, resolve GitHub Actions billing, and trigger the merge/deploy yourself.
 
 ---
 
-## Owner Release & Verification Checklist (Ordered — Do Not Skip Steps)
+## Ordered Owner Execution Sequence (Do Not Skip Gates)
 
-### (a) Pre-Merge Gates — **BLOCKED BY EXTERNAL RESOURCE**
+### Step 1 (a) — Verify Snapshot & Pre-Merge Preservation Gates (**BLOCKED BY EXTERNAL RESOURCE**)
 
-Do **NOT** merge PR #401 to `main` until all four items below are captured and verified:
+Do **NOT** merge PR #401 to `main` until you complete these external gates:
 
-1. **Verified Hostinger SQLite DB Snapshot (`ALY-001` — BLOCKED):**
-   - Download/copy the active production `alaya.db` (plus `-wal`/`-shm` if present) outside Hostinger deploy paths, record its SHA-256 checksum, and capture exact row counts (`products`, `categories`, `brands`, `collections`, `affiliate_links`, `affiliate_clicks`, `media`, `users`).
-2. **Verified Hostinger `/uploads` Inventory (`ALY-002` — BLOCKED):**
-   - Snapshot all binary assets under production `/uploads` and reconcile filenames against DB `products.primary_image`, `products.gallery_images`, and `media` rows.
-3. **Isolated Restore Proof (`ALY-013` — BLOCKED):**
-   - Copy the captured production DB snapshot + `/uploads` archive to a disposable host/local test path, run `PRAGMA integrity_check` (`ok`), `PRAGMA foreign_key_check` (`0` violations), verify expected row counts match step 1, and verify the remote Supabase `alaya-backups` archive checksum/restore path separately if used for off-site recovery.
-4. **Runtime Environment Audit (`ALY-003` — BLOCKED):**
-   - Confirm production `.env` contains strong `AUTH_SECRET`, `CRON_SECRET`, `DATABASE_PATH` outside deploy directory (`../persistent-data/alaya.db`), and valid `UPLOAD_DIR`.
+1. **Capture Hostinger production DB & `/uploads` snapshots (`ALY-001`, `ALY-002` — BLOCKED):**
+   - Copy active production `alaya.db` (plus `-wal`/`-shm` if present) and `/uploads` binaries into an isolated local snapshot folder (e.g. `~/alaya-prod-snapshot/`), optionally with a `SHA256SUMS` file. Never run verification tools directly on the live `DATABASE_PATH`.
+2. **Verify Snapshot Integrity & Read-Only Counts (`ALY-001`, `ALY-013` — BLOCKED):**
+   ```bash
+   node scripts/verify-production-snapshot.mjs --dir ~/alaya-prod-snapshot
+   ```
+   - Confirms optional `SHA256SUMS`, `PRAGMA integrity_check = ok`, counts by status, collection product counts, duplicate slugs, and `U+FFFD` title IDs **strictly read-only**.
+3. **Verify Isolated Restore Proof (`ALY-013` — BLOCKED):**
+   - Copy the captured snapshot into an isolated test directory, verify restore completeness and `PRAGMA foreign_key_check` (`0` violations), and verify Supabase `alaya-backups` download/checksum/restore independently if relied upon for disaster recovery.
+4. **Dry-Run Mojibake Title Cleanup Report (`ALY-015` Live Data — BLOCKED on Snapshot):**
+   ```bash
+   # Dry-run by default: writes CSV report only, modifies 0 rows
+   node scripts/cleanup-mojibake-titles.mjs --db ~/alaya-prod-snapshot/alaya.db --report ~/alaya-prod-snapshot/mojibake-report.csv
+   ```
+   - Review `NEEDS_MANUAL_REVIEW` rows manually in the CSV. Do **not** run `--apply` until snapshot + backup + restore are verified (`ALAYA_SNAPSHOT_VERIFIED=1 node scripts/cleanup-mojibake-titles.mjs --db <copy> --apply` backs up the DB first and applies `SAFE_STRIP` rows only).
+5. **Runtime Environment Check (`ALY-003` — BLOCKED):**
+   - Confirm production Hostinger `.env` holds strong `AUTH_SECRET`, `CRON_SECRET`, `DATABASE_PATH` outside deploy directory (`../persistent-data/alaya.db` or `../alaya-data/alaya.db`), and persistent `UPLOAD_DIR`.
 
-### (b) Merge Warning — Hostinger Deployment Trigger
+### Step 2 (b) — Merge PR #401 (**HOSTINGER DEPLOY TRIGGER WARNING**)
 
-- **CRITICAL:** Merging PR #401 into `main` triggers/prepares Hostinger production deployment (and Vercel git integration where linked).
-- Only click **Merge** on PR #401 after step (a) backup + isolated restore proof succeed AND `.build-identity.json` matches the PR head cleanly.
-- If using manual archive deploy (`scripts/make-deploy-archive.mjs`), cut the tarball from a clean checkout of the merged `main` commit (`npm run build` runs pre-deploy backup hook automatically when running inside a Hostinger deploy directory).
+- **WARNING:** Merging PR #401 into `main` triggers/stages Hostinger production deployment (and linked Vercel integration). **Do NOT merge until Step 1 (a) snapshot + restore proof succeed cleanly.**
+- Both `.github/workflows/ci.yml` and `.github/workflows/deploy-archive.yml` check out with `lfs: true` so Git LFS archives (`docs/zips/*.zip`) verify cleanly against `.build-identity.json`. (Hosted GitHub Actions runs remain blocked by owner billing `ALY-017`.)
 
-### (c) Post-Deploy Live Checks (Expected Exact Results)
+### Step 3 (c) — Deploy & Verify Live Production (`https://alayainsider.com`) (**BLOCKED**)
 
-Immediately after live deployment completes on `https://alayainsider.com/`, verify:
+After merge + deploy (either automatic Hostinger deploy or manual upload of an archive built by `node scripts/make-deploy-archive.mjs` with pre-deploy backup), immediately run the read-only live verification tool with the merged commit SHA:
 
-1. **`GET https://alayainsider.com/collections`**
-   - **Expected:** `200 OK`; **zero** occurrences of `"0 products"` cards (`ALY-014` empty collections hidden).
-2. **`GET https://alayainsider.com/`**
-   - **Expected:** `200 OK`; no product card repeated across homepage rails (`Featured`, `Trending`, `Most Clicked`, `The Alaya Edit` — `ALY-016`), no `Edit 01` internal label, no duplicate search bar.
-3. **Catalog & New Writes (`ALY-015` Hardening Guard):**
-   - **Expected:** No literal Unicode replacement characters (`\uFFFD`) in any newly created/updated/imported product titles or descriptions (new API/UTF-8 import rejection active; existing live catalog mojibake cleanup remains a separate post-backup data repair task).
-4. **`GET https://alayainsider.com/api/admin/build` (Authenticated Admin Session)**
-   - **Expected:** `200 OK`; returned build marker `sha` equals the **exact 40-hex commit SHA merged onto `main`**, `markerVersion: 1`, `treeVerified: true`.
-5. **`GET https://alayainsider.com/api/admin/products` (Unauthenticated Request — No Cookies/Bearer)**
-   - **Expected:** `401 Unauthorized` (fail-closed admin API boundary).
+```bash
+node scripts/verify-live-deploy.mjs --url https://alayainsider.com --sha <MERGED_40HEX_SHA> [--token <ADMIN_BEARER>]
+```
 
-### (d) Rollback Steps (If Any Check in Step (c) Fails)
+Expected passing checks:
+1. `GET /api/admin/build` without auth returns `401 Unauthorized` and leaks zero marker fields.
+2. `GET /api/version` (and authenticated `/api/admin/build` if `--token`/`--cookie` passed) returns `sha` matching `<MERGED_40HEX_SHA>`.
+3. `GET /` returns HTTP `200`, zero `\uFFFD` characters in visible titles, and zero product slugs repeated across `Trending`, `Most clicked`, `Featured`, and `The Alaya Edit` rails (`ALY-016`).
+4. `GET /collections` returns HTTP `200` with zero `"0 products"` labels (`ALY-014`).
+5. `GET /robots.txt` (`200`, contains `Disallow: /admin`), `GET /sitemap.xml` (`200`, valid XML), and missing product slug probe (`404`).
 
-1. Immediately restore the pre-merge immutable deploy bundle / redeploy previous verified release SHA from Hostinger deploy history (or revert the merge commit on `main` only after DB state is protected).
-2. If any database schema or catalog mutation occurred during deploy, stop writes and restore the verified step `(a)(1)` SQLite `alaya.db` snapshot + verify `PRAGMA integrity_check = ok` and exact row count parity against the pre-merge baseline.
-3. Re-check `GET /api/admin/build` (marker `sha` restored to prior working release), `/`, `/collections`, `/go/[slug]`, and unauthenticated `/api/admin/products` (`401`).
+### Step 4 (d) — Rollback Steps (If Any Live Check Fails)
+
+1. Immediately restore the previous verified deploy bundle from Hostinger Deployments history (or revert the merge commit on `main` only after confirming DB preservation).
+2. If any database mutation occurred during deploy, halt writes and restore the Step 1(a) verified SQLite snapshot + verify `PRAGMA integrity_check = ok` and exact row count parity.
+3. Re-run `node scripts/verify-live-deploy.mjs --url https://alayainsider.com --sha <PRIOR_WORKING_SHA>` to confirm rollback recovery.
 
 ---
 
-## Completed and Verified Locally (`repair/autonomous-platform-r2-2026-12-18`)
+## Still Blocked By External Resource (`BLOCKED BY EXTERNAL RESOURCE`)
 
-- Rebased cleanly onto `origin/main` (`9fe029be`), preserving Next.js `16.5.3` (`PR #399`), font preload fix (`PR #400`), `BibaStoreLink`, empty-collection filter (`ALY-014`), homepage rail dedup (`ALY-016`), and closed Supabase grants/Auth URL fixes (`ALY-011` / `ALY-012` per [docs/PHASE-1-PRESERVATION-INVENTORY-2026-12-17.md](file:///C:/Users/rocki/.gemini/antigravity/scratch/Alaya-Insider-from-scratch/docs/PHASE-1-PRESERVATION-INVENTORY-2026-12-17.md)).
-- Cross-platform `.build-identity.json` line-ending normalization (`scripts/lib/source-identity.mjs`) verified without prior bake across CRLF (Windows) and LF (Linux) checkouts.
-- Server-side `U+FFFD` replacement-character guard (`src/lib/product-write-validation.ts`) wired across admin product create/update APIs and UTF-8 CSV import (`parseImportCsv`, `insertProduct`).
-- `npx tsc --noEmit`, `npm run lint` (`0` errors, `0` warnings), `npm run build` (`93` App Router routes), `npm test -- --maxWorkers=4`, `scripts/bench-200k-csv.ts` (`200,000` rows), and `scripts/cdp-full-qa.mjs` verified against the final commit tree and pasted verbatim in PR #401 and [docs/TEST_RESULTS.md](file:///C:/Users/rocki/.gemini/antigravity/scratch/Alaya-Insider-from-scratch/docs/TEST_RESULTS.md).
-
-## External Blockers Summary (`BLOCKED BY EXTERNAL RESOURCE`)
-
-- Hostinger production SQLite DB snapshot (`ALY-001`), `/uploads` binary assets (`ALY-002`), live runtime secrets (`ALY-003`), remote Supabase backup bytes/restore proof (`ALY-013`), live catalog mojibake data cleanup (`ALY-015` data fix awaiting backup), affiliate provider API credentials, GitHub Actions CI billing (`ALY-017`), live PostgreSQL runtime, real-user field CWV/INP, and production deployment.
+- Hostinger production SQLite DB snapshot (`ALY-001`), `/uploads` binary assets (`ALY-002`), live runtime `.env` secrets (`ALY-003`), remote Supabase backup download/restore proof (`ALY-013`).
+- Live catalog mojibake data cleanup execution (`ALY-015` data fix awaiting backup).
+- Merge of PR #401, live Hostinger deployment & production verification.
+- GitHub Actions remote CI billing (`ALY-017`).
+- Affiliate provider API credentials, real-user field CWV/INP telemetry (`IMPLEMENTATION PENDING VERIFICATION`), and live PostgreSQL runtime.
