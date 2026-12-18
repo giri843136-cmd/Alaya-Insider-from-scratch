@@ -4,6 +4,7 @@ import { galleryForStorage, splitImageCell, uniqueImages, MAX_PRODUCT_IMAGES } f
 import slugify from 'slugify';
 import { normalizeImageSource } from '@/lib/image-provenance';
 import { isPermittedSupplierImageLink, LINKED_IMAGE_SOURCE } from './linked-supplier-images';
+import { findReplacementCharFieldErrors } from '@/lib/product-write-validation';
 
 /**
  * Bulk product import from CSV — parsing + validation (pure, no DB).
@@ -1074,7 +1075,7 @@ export function parseImportCsv(text: string, options: ParseOptions = {}): Import
       }
     }
 
-    rows.push({
+    const parsedRow: ImportRow = {
       line: record.line,
       name: safeCol(cells, 'name') || name,
       department: safeCol(cells, 'department'),
@@ -1144,7 +1145,14 @@ export function parseImportCsv(text: string, options: ParseOptions = {}): Import
       focus_keyword: safeCol(cells, 'focus_keyword'),
       errors,
       warnings,
-    });
+    };
+
+    const mojibakeErrors = Object.values(findReplacementCharFieldErrors(parsedRow));
+    if (mojibakeErrors.length > 0) {
+      for (const msg of mojibakeErrors) errors.push(msg);
+    }
+
+    rows.push(parsedRow);
   }
 
   // INCIDENT UNIT 2 post-pass: any ASIN claimed by more than one row in this

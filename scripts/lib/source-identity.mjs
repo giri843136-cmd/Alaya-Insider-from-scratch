@@ -46,9 +46,51 @@ export const IDENTITY_FILE = '.build-identity.json';
 export const HEX40 = /^[0-9a-f]{40}$/;
 export const ENV_SHA_KEYS = ['BUILD_SHA', 'GITHUB_SHA', 'COMMIT_SHA', 'SOURCE_COMMIT', 'VERCEL_GIT_COMMIT_SHA'];
 
-/** sha256 of a file's bytes, hex. */
-export function hashFile(absPath) {
-  return createHash('sha256').update(fs.readFileSync(absPath)).digest('hex');
+const BINARY_EXTENSIONS = new Set([
+  '.png', '.jpg', '.jpeg', '.webp', '.gif', '.ico', '.avif',
+  '.woff', '.woff2', '.ttf', '.otf', '.eot',
+  '.zip', '.gz', '.tar', '.tgz', '.br',
+  '.xlsx', '.xls', '.pdf', '.db', '.sqlite', '.sqlite3', '.wasm', '.bin',
+]);
+
+/**
+ * Strip CR bytes immediately before LF (`\r\n` -> `\n`) for non-binary files so
+ * manifests baked on Windows (CRLF) match fresh Linux/macOS (LF) checkouts.
+ */
+export function normalizeLineEndingsBuffer(buf, relPath = '') {
+  const ext = path.extname(relPath).toLowerCase();
+  if (BINARY_EXTENSIONS.has(ext) || buf.includes(0)) {
+    return buf;
+  }
+  let crlfCount = 0;
+  for (let i = 0; i < buf.length - 1; i++) {
+    if (buf[i] === 0x0d && buf[i + 1] === 0x0a) crlfCount += 1;
+  }
+  if (crlfCount === 0) return buf;
+  const out = Buffer.allocUnsafe(buf.length - crlfCount);
+  let w = 0;
+  for (let i = 0; i < buf.length; i++) {
+    if (buf[i] === 0x0d && i + 1 < buf.length && buf[i + 1] === 0x0a) {
+      continue;
+    }
+    out[w++] = buf[i];
+  }
+  return out;
+}
+
+/** Canonical entry `{ p, h, s }` using line-ending-normalized content for text files. */
+export function fileIdentityEntry(absPath, relPath = absPath) {
+  const canonical = normalizeLineEndingsBuffer(fs.readFileSync(absPath), relPath);
+  return {
+    p: relPath,
+    h: createHash('sha256').update(canonical).digest('hex'),
+    s: canonical.length,
+  };
+}
+
+/** sha256 of a file's line-ending-normalized bytes, hex. */
+export function hashFile(absPath, relPath = absPath) {
+  return fileIdentityEntry(absPath, relPath).h;
 }
 
 /**
@@ -135,7 +177,12 @@ export function verifyBakedIdentity(cwd = process.cwd()) {
       mismatched.push(`${entry.p} (missing)`);
       continue;
     }
-    if (!stat.isFile() || stat.size !== entry.s || hashFile(abs) !== entry.h) {
+    if (!stat.isFile()) {
+      mismatched.push(`${entry.p} (changed)`);
+      continue;
+    }
+    const actual = fileIdentityEntry(abs, entry.p);
+    if (actual.s !== entry.s || actual.h !== entry.h) {
       mismatched.push(`${entry.p} (changed)`);
       continue;
     }

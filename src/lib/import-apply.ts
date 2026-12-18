@@ -5,7 +5,7 @@ import { ensureMediaStorage } from './media-storage';
 import slugify from 'slugify';
 import { amazonUrl, slugifyName, normalizeTitleKey, type ImportRow } from '@/lib/product-import';
 import type Database from 'better-sqlite3';
-import { validateProductPublish } from '@/lib/product-write-validation';
+import { findReplacementCharFieldErrors, validateProductPublish } from '@/lib/product-write-validation';
 
 /**
  * UNIT B (owner, 2026-09-25): the import DECISION CORE, shared by the apply
@@ -544,6 +544,11 @@ export function insertProduct(
 ): RowOutcome {
   const warnings = [...row.warnings];
   const base: RowOutcome = { line: row.line, name: row.name, ok: false, warnings: [] };
+
+  const mojibakeErrors = Object.values(findReplacementCharFieldErrors(row));
+  if (mojibakeErrors.length > 0) {
+    return { ...base, error: mojibakeErrors.join('; ') };
+  }
 
   const baseSlug = row.slug || slugifyName(row.name);
   // WHERE THE PRODUCT LIVES. The pair is resolved together because the owner's

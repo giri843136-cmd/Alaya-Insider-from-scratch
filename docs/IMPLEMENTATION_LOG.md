@@ -12,6 +12,10 @@
 - Ran uninterrupted `scripts/bench-200k-csv.ts` (`200,000` valid rows inserted in `104,530 ms`, `2` intentional invalid rows rejected, `5,000`-row retry in `4,685 ms` with `0` duplicates, `200,000`-row streaming export `8.8 MiB` in `797 ms`).
 - Built Next.js `16.5.3` production bundle (`93` routes) and ran `scripts/cdp-full-qa.mjs` with `0` broken images, `0` console/network errors, `0` unlabelled inputs, `0` responsive overflow (`375`–`1440` px), `CLS <= 0.0583` (`CLS 0` on `/admin/products`), verified `ALY-014` empty-collection suppression, affiliate `302`/`307` + `+1` click increment, and admin SEO validation gate before publish.
 - Updated `AGENTS.md`, `docs/SOURCE_INVENTORY.md`, `docs/MASTER_PROJECT_STATUS.md`, `docs/MASTER_AUDIT_REPORT.md`, `docs/BUG_TRACKER.md`, `docs/DATA_PRESERVATION_REPORT.md`, `docs/TEST_RESULTS.md`, and `docs/DEPLOYMENT_READINESS.md`.
+- Round-3 fixes on PR #401 (`repair/autonomous-platform-r2-2026-12-18`):
+  - Normalized CRLF -> LF line endings in `scripts/lib/source-identity.mjs` (`normalizeLineEndingsBuffer`, `fileIdentityEntry`) shared with `scripts/bake-committed-identity.mjs` and `scripts/make-deploy-archive.mjs`, plus regression guard in `src/lib/__tests__/committed-identity.guard.test.ts` so manifests baked on Windows verify without prior re-bake on Linux.
+  - Added shared `U+FFFD` replacement-character guard (`findReplacementCharFieldErrors` in `src/lib/product-write-validation.ts`) across product create/update APIs, publish gate, `parseImportCsv` (`src/lib/product-import.ts`), and `insertProduct` (`src/lib/import-apply.ts`), with regression tests in `src/lib/__tests__/product-mojibake-guard.test.ts`.
+  - Updated `docs/DEPLOYMENT_READINESS.md` with the ordered pre-merge backup/restore gate, Hostinger deploy trigger warning, exact post-deploy verification targets, and rollback sequence.
 
 ---
 

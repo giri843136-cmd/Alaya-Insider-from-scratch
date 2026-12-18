@@ -46,7 +46,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
-import { IDENTITY_FILE, treeDigest, verifyBakedIdentity } from './lib/source-identity.mjs';
+import { fileIdentityEntry, IDENTITY_FILE, treeDigest, verifyBakedIdentity } from './lib/source-identity.mjs';
 
 const argv = process.argv.slice(2);
 const flag = (name) => {
@@ -120,9 +120,9 @@ for (const rel of tracked) {
   }
   if (!stat.isFile()) continue;
   if (NEVR.has(rel)) continue;
-  const h = createHash('sha256').update(fs.readFileSync(abs)).digest('hex');
-  entries.push({ p: rel, h, s: stat.size });
-  totalBytes += stat.size;
+  const entry = fileIdentityEntry(abs, rel);
+  entries.push(entry);
+  totalBytes += entry.s;
 }
 
 const identity = {

@@ -15,9 +15,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
-import { createHash } from 'node:crypto';
-
-const IDENTITY = '.build-identity.json';
+import { fileIdentityEntry, IDENTITY_FILE, treeDigest } from './lib/source-identity.mjs';
 
 function git(args) {
   return execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
@@ -34,22 +32,42 @@ const dirty = git(['status', '--porcelain']).trim();
 const files = git(['ls-files', '-z'])
   .split('\0')
   .filter(Boolean)
-  .filter((f) => f !== IDENTITY);
+  .filter((f) => f !== IDENTITY_FILE);
 
-const entries = files.map((p) => {
-  const body = fs.readFileSync(p);
-  return { p, s: body.length, h: createHash('sha256').update(body).digest('hex') };
-});
-const digest = createHash('sha256')
-  .update(entries.slice().sort((a, b) => (a.p < b.p ? -1 : a.p > b.p ? 1 : 0)).map((e) => `${e.p}\t${e.h}\t${e.s}\n`).join(''))
-  .digest('hex');
+const entries = files.map((p) => fileIdentityEntry(p, p));
+const digest = treeDigest(entries);
+
+const head = git(['rev-parse', 'HEAD']).trim();
+const branch = git(['rev-parse', '--abbrev-ref', 'HEAD']).trim();
+const committedAt = git(['show', '-s', '--format=%cI', 'HEAD']).trim();
+const isDirty = Boolean(dirty);
+
+const currentRaw = fs.existsSync(IDENTITY_FILE) ? fs.readFileSync(IDENTITY_FILE, 'utf8') : '';
+if (currentRaw) {
+  try {
+    const prev = JSON.parse(currentRaw);
+    if (
+      prev &&
+      prev.identityVersion === 1 &&
+      prev.commit === head &&
+      prev.branch === branch &&
+      prev.digest === digest &&
+      prev.dirty === isDirty
+    ) {
+      console.log(`[build-identity] up to date (${entries.length} files, ${digest.slice(0, 16)}…)`);
+      process.exit(0);
+    }
+  } catch {
+    /* re-bake malformed manifest */
+  }
+}
 
 const next = {
   identityVersion: 1,
-  commit: git(['rev-parse', 'HEAD']).trim(),
-  branch: git(['rev-parse', '--abbrev-ref', 'HEAD']).trim(),
-  committedAt: git(['show', '-s', '--format=%cI', 'HEAD']).trim(),
-  dirty: Boolean(dirty),
+  commit: head,
+  branch,
+  committedAt,
+  dirty: isDirty,
   generatedAt: new Date().toISOString(),
   generator: 'bake-committed-identity.mjs',
   note: 'Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.',
@@ -59,15 +77,14 @@ const next = {
 };
 
 const serialized = `${JSON.stringify(next, null, 2)}\n`;
-const current = fs.existsSync(IDENTITY) ? fs.readFileSync(IDENTITY, 'utf8') : '';
-if (current === serialized) {
+if (currentRaw === serialized) {
   console.log(`[build-identity] up to date (${entries.length} files, ${digest.slice(0, 16)}…)`);
   process.exit(0);
 }
 if (dirty) {
-  if (!current) fs.writeFileSync(IDENTITY, serialized);
+  if (!currentRaw) fs.writeFileSync(IDENTITY_FILE, serialized);
   console.log('[build-identity] tree is dirty: leaving the committed identity alone');
   process.exit(0);
 }
-fs.writeFileSync(IDENTITY, serialized);
+fs.writeFileSync(IDENTITY_FILE, serialized);
 console.log(`[build-identity] re-baked ${entries.length} files, ${digest.slice(0, 16)}…`);

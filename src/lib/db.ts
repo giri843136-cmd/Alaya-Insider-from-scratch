@@ -75,6 +75,11 @@ function trackTestDb(instance: Database.Database, filePath: string) {
 }
 
 export function closeDb(): void {
+  try {
+    (globalThis as any).__alayaCancelSeedRefresh?.();
+  } catch {
+    /* ignore */
+  }
   if (db) {
     try {
       if (db.open) db.close();
