@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "157b8d5695f84bdfb7324d18cbb9ce663261f210",
+  "commit": "5d8c676939c71ba05768ae20faaa8c2856955586",
   "branch": "repair/autonomous-platform-r2-2026-12-18",
-  "committedAt": "2026-12-18T22:15:05+05:30",
+  "committedAt": "2026-12-18T22:23:13+05:30",
   "dirty": false,
-  "generatedAt": "2026-12-18T16:45:11.681Z",
+  "generatedAt": "2026-12-18T16:53:15.256Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
   "fileCount": 2285,
-  "digest": "7dcde1cf73189877ca11c5c4b7bb4b329e49556566ae05a10c0a30bc4fd42e86",
+  "digest": "7180078883d024e3a416e5911a03308c6c4055a74e0fa6c78d1d860d4111cfc7",
   "files": [
     {
       "p": ".env.example",
@@ -642,8 +642,8 @@
     },
     {
       "p": "docs/BUG_TRACKER.md",
-      "s": 10424,
-      "h": "0ce2421ddfe2e9a15d23a1b7945276321308fff8dd6daeb2bfc42dfc0918e50b"
+      "s": 10657,
+      "h": "bd1767f4ac9975f75bf0574062039b4d8e67e4914aa41a786d526a9fccaf3d56"
     },
     {
       "p": "docs/CAPACITY-2-LAKH.md",
@@ -1232,8 +1232,8 @@
     },
     {
       "p": "package.json",
-      "s": 2836,
-      "h": "196fd07ca1a745d2a1289a5529c02018a7ee74e86bf7d14fe9cf7cb3e2774a2d"
+      "s": 2894,
+      "h": "7c3ca49fcb0fb4e7ab7d9739c8c3c690a467fa9a3198a3e7b5f48103c85d1bda"
     },
     {
       "p": "postcss.config.mjs",
@@ -9117,8 +9117,8 @@
     },
     {
       "p": "src/lib/__tests__/import-budget-panel.guard.test.ts",
-      "s": 6574,
-      "h": "c0d334a843430fda125bc94ce392815fd031bba99b1e26df5ee5f359ac9d9adb"
+      "s": 6653,
+      "h": "9d6a1950049c236d12f3b7eb0243d34eaf5c9e6fe76e038f1067d648231531c5"
     },
     {
       "p": "src/lib/__tests__/import-column-mapping.guard.test.ts",
@@ -9412,8 +9412,8 @@
     },
     {
       "p": "src/lib/__tests__/overrides.guard.test.ts",
-      "s": 2471,
-      "h": "6b98eba4de8ee2351171b8e1b80cd09b5b48d8ac66b04d44b0c165bb678ffb64"
+      "s": 2544,
+      "h": "71ccddb8ea99741c4ea7ba9825fc2852da378bfcc2c36dafc25c384fe66fedd6"
     },
     {
       "p": "src/lib/__tests__/owner-baby-category.guard.test.ts",
