@@ -22,7 +22,7 @@ export interface ArticleReference {
 export function publishedArticlesReferencing(slugs: string[]): ArticleReference[] {
   const wanted = new Set(slugs.map((s) => s.toLowerCase()));
   if (wanted.size === 0) return [];
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
+
   const getDb = require('./db').default;
   const db = getDb();
   const rows = db.prepare(

@@ -59,12 +59,12 @@ function liveDatabase(opts: { withGenuine?: boolean } = {}) {
   // Each call must build its OWN database: the db module caches one handle.
   jest.resetModules();
 
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
+
   const { resetDbLocationCache } = require('@/lib/db-path');
   resetDbLocationCache();
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
+
   const getDb = require('@/lib/db').default;
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
+
   const schema = require('@/lib/schema');
 
   // The same sequence src/lib/init.ts runs at boot: schema, then roles, then the
@@ -298,7 +298,7 @@ describe('verify-db-backup', () => {
    * verifier calls.
    */
   async function fakeSite(liveSlugs: string[], counts: { products?: number; categories?: number; brands?: number } = {}) {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
+
     const http = require('http');
     const server = http.createServer((req: any, res: any) => {
       res.setHeader('content-type', 'application/json');

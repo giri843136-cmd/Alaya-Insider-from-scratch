@@ -329,7 +329,7 @@ describe('UNIT W — reconciliation on a BRAND-NEW database (empty categories ta
     const freshPath = os.tmpdir() + `/alaya-unit-w-fresh-${Date.now()}.db`;
     process.env.DATABASE_PATH = freshPath;
     jest.resetModules();
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
+
     const { initializeDatabase } = require('@/lib/schema');
     initializeDatabase();
     const Database2 = require('better-sqlite3');

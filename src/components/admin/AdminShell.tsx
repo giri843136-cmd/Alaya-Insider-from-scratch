@@ -12,32 +12,47 @@ interface AuthUser {
   permissions: Record<string, boolean>;
 }
 
-const navItems = [
-  { href: '/admin', icon: '◻', label: 'Dashboard' },
-  { href: '/admin/products', icon: '☐', label: 'Products' },
-  { href: '/admin/import', icon: '⇪', label: 'Import CSV' },
-  { href: '/admin/categories', icon: '≡', label: 'Categories' },
-  { href: '/admin/art', icon: '▦', label: 'Art Studio' },
-  { href: '/admin/brands', icon: '◎', label: 'Brands' },
-  { href: '/admin/collections', icon: '❖', label: 'Collections' },
-  { href: '/admin/articles', icon: '✎', label: 'Articles' },
-  { href: '/admin/comparisons', icon: '⇄', label: 'Comparisons' },
-  { href: '/admin/media', icon: '▣', label: 'Media' },
-  { href: '/admin/discovery', icon: '⌕', label: 'Discovery' },
-  { href: '/admin/affiliate-links', icon: '↗', label: 'Affiliate Links' },
-  { href: '/admin/messages', icon: '✉', label: 'Messages' },
-  { href: '/admin/newsletter', icon: '✉', label: 'Newsletter' },
-  { href: '/admin/analytics', icon: '▤', label: 'Analytics' },
-  { href: '/admin/revenue', icon: '▥', label: 'Click Report' },
-  { href: '/admin/hero', icon: '▶', label: 'Hero Carousel' },
-  { href: '/admin/homepage', icon: '⌂', label: 'Homepage' },
-  { href: '/admin/chrome', icon: '☰', label: 'Storefront Chrome' },
-  { href: '/admin/users', icon: '◉', label: 'Users' },
-  { href: '/admin/activity', icon: '↻', label: 'Activity Log' },
-  { href: '/admin/amazon', icon: 'A', label: 'Amazon API' },
-  { href: '/admin/marketplace-sync', icon: '⇄', label: 'Marketplace Sync' },
-  { href: '/admin/settings', icon: '⚙', label: 'Settings' },
-  { href: '/admin/system-health', icon: '♥', label: 'System Health' },
+const navGroups = [
+  { label: 'Products', items: [
+    { href: '/admin/products', label: 'Product catalogue' },
+    { href: '/admin/import', label: 'Import products' },
+  ] },
+  { label: 'Categories & Collections', items: [
+    { href: '/admin/categories', label: 'Categories' },
+    { href: '/admin/brands', label: 'Brands' },
+    { href: '/admin/collections', label: 'Collections' },
+  ] },
+  { label: 'Affiliate Links', items: [
+    { href: '/admin/affiliate-links', label: 'Link health' },
+    { href: '/admin/amazon', label: 'Amazon connection' },
+    { href: '/admin/marketplace-sync', label: 'Retailer feeds' },
+  ] },
+  { label: 'Media Library', items: [
+    { href: '/admin/media', label: 'Media library' },
+    { href: '/admin/art', label: 'Category artwork' },
+  ] },
+  { label: 'Content & SEO', items: [
+    { href: '/admin/articles', label: 'Editorial' },
+    { href: '/admin/comparisons', label: 'Comparisons' },
+    { href: '/admin/homepage', label: 'Homepage' },
+    { href: '/admin/hero', label: 'Hero' },
+    { href: '/admin/chrome', label: 'Navigation & announcements' },
+  ] },
+  { label: 'Analytics', items: [
+    { href: '/admin/analytics', label: 'Engagement' },
+    { href: '/admin/revenue', label: 'Affiliate clicks' },
+    { href: '/admin/messages', label: 'Messages' },
+    { href: '/admin/newsletter', label: 'Newsletter' },
+  ] },
+  { label: 'Automations', items: [
+    { href: '/admin/discovery', label: 'Discovery' },
+    { href: '/admin/system-health', label: 'System health' },
+    { href: '/admin/activity', label: 'Activity history' },
+  ] },
+  { label: 'Settings', items: [
+    { href: '/admin/settings', label: 'Preferences & security' },
+    { href: '/admin/users', label: 'Team access' },
+  ] },
 ];
 
 export default function AdminShell({
@@ -138,7 +153,7 @@ export default function AdminShell({
     setLogoutVerified(verified);
     // Same reasoning as sign-in: a real URL change, not a router-blind pushState.
     if (typeof window !== 'undefined' && window.location.pathname !== '/admin/login') {
-      window.history.replaceState({}, '', '/admin/login');
+      window.location.replace('/admin/login');
     }
   };
 
@@ -177,27 +192,38 @@ export default function AdminShell({
             <Link href="/admin" className="text-sm font-semibold text-accent">Alaya Admin</Link>
           </div>
           <nav className="flex-1 overflow-y-auto py-3 px-3">
-            {navItems.map(item => {
-              const isActive = pathname === item.href || (item.href !== '/admin' && pathname.startsWith(item.href));
+            <Link href="/admin" onClick={() => setSidebarOpen(false)}
+              aria-current={pathname === '/admin' ? 'page' : undefined}
+              className={`mb-1 flex items-center rounded-md px-3 py-2 text-sm font-medium ${pathname === '/admin' ? 'bg-accent text-white' : 'text-gray-700 hover:bg-gray-50 hover:text-accent'}`}>
+              Overview
+            </Link>
+            {navGroups.map(group => {
+              const groupActive = group.items.some(item => pathname === item.href || pathname.startsWith(`${item.href}/`));
               return (
-                <Link key={item.href} href={item.href}
-                  onClick={() => setSidebarOpen(false)}
-                  className={`flex items-center gap-2.5 px-3 py-2 rounded-md text-sm mb-0.5 transition-colors
-                    ${isActive ? 'bg-accent text-white' : 'text-gray-600 hover:bg-gray-50 hover:text-accent'}`}>
-                  <span className="text-xs w-4 text-center">{item.icon}</span>
-                  {item.label}
-                  {item.href === '/admin/messages' && unreadMessages > 0 && (
-                    /* A visitor wrote to us. Say so without making the operator
-                       open the inbox to find out. Capped so a spam wave cannot
-                       stretch the sidebar, and announced for screen readers. */
-                    <span
-                      className="ml-auto min-w-5 rounded-full bg-accent px-1.5 text-center text-[10px] font-semibold leading-5 text-white"
-                      aria-label={`${unreadMessages} unread message${unreadMessages === 1 ? '' : 's'}`}
-                    >
-                      {unreadMessages > 99 ? '99+' : unreadMessages}
-                    </span>
-                  )}
-                </Link>
+                <details key={group.label} open={groupActive} className="group border-b border-gray-100/80 py-0.5">
+                  <summary className="flex cursor-pointer list-none items-center justify-between rounded-md px-3 py-2 text-[12px] font-semibold tracking-wide text-gray-500 hover:bg-gray-50 hover:text-gray-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
+                    {group.label}
+                    <span aria-hidden="true" className="text-[10px] text-gray-400 transition-transform group-open:rotate-180">⌄</span>
+                  </summary>
+                  <div className="pb-1 pl-2">
+                    {group.items.map(item => {
+                      const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);
+                      return (
+                        <Link key={item.href} href={item.href} onClick={() => setSidebarOpen(false)}
+                          aria-current={isActive ? 'page' : undefined}
+                          className={`flex items-center justify-between rounded-md px-3 py-1.5 text-[13px] transition-colors ${isActive ? 'bg-accent/10 font-medium text-accent' : 'text-gray-600 hover:bg-gray-50 hover:text-accent'}`}>
+                          {item.label}
+                          {item.href === '/admin/messages' && unreadMessages > 0 && (
+                            <span className="min-w-5 rounded-full bg-accent px-1.5 text-center text-[10px] font-semibold leading-5 text-white"
+                              aria-label={`${unreadMessages} unread message${unreadMessages === 1 ? '' : 's'}`}>
+                              {unreadMessages > 99 ? '99+' : unreadMessages}
+                            </span>
+                          )}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </details>
               );
             })}
           </nav>
@@ -295,8 +321,8 @@ function LoginForm({ onSuccess }: { onSuccess: (user: AuthUser) => void }) {
         <form onSubmit={handleSubmit} className="bg-white border border-gray-100 rounded-lg p-6 shadow-sm">
           <div className="mb-4">
             <label className="text-sm font-medium text-gray-700 mb-1 block">Email or Username</label>
-            <input type="email" value={email} onChange={e => setEmail(e.target.value)} required
-              autoComplete="new-email"
+            <input type="text" inputMode="email" value={email} onChange={e => setEmail(e.target.value)} required
+              autoComplete="username"
               className="w-full px-3 py-2.5 border border-gray-200 rounded-md text-sm focus:outline-none focus:border-accent"
               placeholder="Enter your email" />
           </div>

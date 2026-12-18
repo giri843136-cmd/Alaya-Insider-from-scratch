@@ -54,7 +54,7 @@ const store = new Map<string, string>();
   },
 };
 
-// eslint-disable-next-line @typescript-eslint/no-var-requires
+
 const basket = require('@/lib/compare-basket') as typeof import('../../compare-basket');
 
 const item = (slug: string, name = slug) => ({ slug, name });

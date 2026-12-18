@@ -190,7 +190,7 @@ describe('TASK 31 step 1: /api/uploads/[filename] realpath containment', () => {
   // The skip MUST be loud and named, never silent:
   if (!CAN_SYMLINK) {
     it('e2e symlink suite status: SKIPPED on this host — named gap', () => {
-      // eslint-disable-next-line no-console
+
       console.warn(
         `[TASK 31 B2 GAP] e2e on-disk symlink suite SKIPPED on this host (${SYMLINK_ERROR}). ` +
           'The symlink-equivalent fs-spy test above carries the proof here; ' +

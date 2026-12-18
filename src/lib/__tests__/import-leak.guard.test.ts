@@ -110,7 +110,7 @@ describe('UNIT I item 3: no leak across ten slices and three consecutive imports
       if (global.gc) { try { global.gc(); } catch { /* not exposed */ } }
       const now = rssMiB();
       post.push(now);
-      // eslint-disable-next-line no-console
+
       console.log(`LEAK-RSS import=${n + 1} post=${now}MiB deltaFromBaseline=${(now - baseline).toFixed(1)}MiB slices=${body.chunks.length}`);
     }
     expect(totalChunks).toBe(30); // ten slices × three imports, all run
@@ -120,7 +120,7 @@ describe('UNIT I item 3: no leak across ten slices and three consecutive imports
     // one-time ratchet) make growth at most a bounded step, never compounding.
     const g12 = post[1] - post[0];
     const g23 = post[2] - post[1];
-    // eslint-disable-next-line no-console
+
     console.log(`LEAK-VERDICT growth-import2=${g12 >= 0 ? '+' : ''}${g12}MiB growth-import3=${g23 >= 0 ? '+' : ''}${g23}MiB gc=${typeof global.gc === 'function' ? 'real' : 'ABSENT'}`);
     expect(g23).toBeLessThanOrEqual(g12 + 12);
 

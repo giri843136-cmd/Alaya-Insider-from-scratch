@@ -26,11 +26,11 @@ jest.mock('@/lib/search-logging', () => ({ recordSearchLog: () => {} }));
 const db = new Database(':memory:');
 jest.mock('@/lib/db', () => ({ __esModule: true, default: () => db }));
 
-/* eslint-disable @typescript-eslint/no-var-requires */
+
 const { GET } = require('../../app/api/search/route') as {
   GET: (req: NextRequest) => Promise<Response>;
 };
-/* eslint-enable @typescript-eslint/no-var-requires */
+
 
 beforeAll(() => {
   db.exec(`

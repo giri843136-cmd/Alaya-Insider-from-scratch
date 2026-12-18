@@ -25,7 +25,7 @@ jest.mock('@/lib/rate-limit', () => ({
 const db = new Database(':memory:');
 jest.mock('@/lib/db', () => ({ __esModule: true, default: () => db }));
 
-// eslint-disable-next-line @typescript-eslint/no-var-requires
+
 const { GET } = require('../../app/api/compare/products/route') as { GET: (req: NextRequest) => Promise<Response> };
 
 let insert: any;

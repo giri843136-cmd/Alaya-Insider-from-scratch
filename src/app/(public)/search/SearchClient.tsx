@@ -59,6 +59,9 @@ export default function SearchClient({
   const active = normalizedQuery.length >= 2;
 
   useEffect(() => {
+    // Capture the current gate so cleanup always cancels the request created by
+    // this effect, even if the ref is replaced before React runs cleanup.
+    const requestGate = gate.current;
     if (!active) return;
     // The page component supplied the first result set from the server. Skip
     // exactly that initial client request; retries and later URL changes still
@@ -71,7 +74,7 @@ export default function SearchClient({
     const timer = setTimeout(() => {
       setLoading(true);
       setError(null);
-      const { token, signal } = gate.current.begin();
+      const { token, signal } = requestGate.begin();
       const params = new URLSearchParams({ q: normalizedQuery });
       if (dept) params.set('dept', dept);
 
@@ -83,13 +86,13 @@ export default function SearchClient({
           return payload;
         })
         .then((payload) => {
-          if (!gate.current.isCurrent(token)) return;
+          if (!requestGate.isCurrent(token)) return;
           setResults(payload);
           setResultsVersion((version) => version + 1);
           setLoading(false);
         })
         .catch(() => {
-          if (!gate.current.isCurrent(token)) return;
+          if (!requestGate.isCurrent(token)) return;
           setResults(null);
           setError(SEARCH_FAILURE_MESSAGE);
           setLoading(false);
@@ -98,7 +101,7 @@ export default function SearchClient({
 
     return () => {
       clearTimeout(timer);
-      gate.current.cancel();
+      requestGate.cancel();
     };
   }, [normalizedQuery, dept, retryCount, active]);
 

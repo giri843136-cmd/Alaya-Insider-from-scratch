@@ -162,7 +162,7 @@ describe('UNIT D3: pre-flight memory budget refuses before the transaction', () 
     // the honest safe chunk is a few hundred to ~2.5k rows, NOT the
     // baseline-blind 17,700 the previous formula advertised.
     const at50k = safeChunkSize(50000, 256, BASELINE);
-    // eslint-disable-next-line no-console
+
     console.log(`SC-DBG 256/50k: safeChunk=${at50k} (baseline-blind said 17700)`);
     expect(at50k).toBeGreaterThanOrEqual(500);
     expect(at50k).toBeLessThanOrEqual(2600);

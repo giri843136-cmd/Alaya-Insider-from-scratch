@@ -32,7 +32,7 @@ describe('UNIT G: the memory gate never under-predicts the measured peak', () =>
     '$rows rows / $cat catalogue: projection >= measured $deltaMiB MiB, within 1.5x',
     ({ rows, cat, deltaMiB }) => {
       const projection = estimateImportMiB(rows, cat);
-      // eslint-disable-next-line no-console
+
       console.log(`GATE-FIT ${rows}/${cat}: projected=${projection} MiB, measured=${deltaMiB} MiB, ratio=${(projection / deltaMiB).toFixed(2)}`);
       expect(projection).toBeGreaterThanOrEqual(deltaMiB);
       expect(projection / deltaMiB).toBeLessThanOrEqual(1.5);

@@ -151,7 +151,7 @@ d('compare page render (FIX I)', () => {
     // Escape hatch ONLY for a forced build from a pre-27 commit:
     // ALAYA_SKIP_DISCLOSURE_COVERAGE=1 npm run build
     if (process.env.ALAYA_SKIP_DISCLOSURE_COVERAGE === '1') {
-      // eslint-disable-next-line no-console
+
       console.warn('[TASK 27 A2] coverage map SKIPPED — build was forced with ALAYA_SKIP_DISCLOSURE_COVERAGE=1');
       return;
     }
@@ -179,9 +179,9 @@ d('compare page render (FIX I)', () => {
     walk(appDir);
     expect(carriers.length).toBeGreaterThanOrEqual(1);
     const uncovered = carriers.filter((f) => !SERVED_DISCLOSURE_COVERAGE.has(f));
-    // eslint-disable-next-line no-console
+
     console.log('[TASK 27 A2] affiliate carriers: ' + carriers.join(', '));
-    // eslint-disable-next-line no-console
+
     console.log('[TASK 27 A2] served-bytes coverage: ' + [...SERVED_DISCLOSURE_COVERAGE].join(', '));
     expect(uncovered).toEqual([]);
   });

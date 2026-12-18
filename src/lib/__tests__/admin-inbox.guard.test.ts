@@ -20,11 +20,11 @@ function setup() {
   process.env.NODE_ENV = 'test';
   process.env.ADMIN_SEED_PASSWORD = 'test-admin-seed-password-123';
   jest.resetModules();
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
+
   require('@/lib/db-path').resetDbLocationCache?.();
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
+
   const db = require('@/lib/db').default();
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
+
   require('@/lib/schema').initializeDatabase();
   return { file, db };
 }
@@ -46,7 +46,7 @@ describe('countUnreadMessages', () => {
     insert.run('m2', 'B', 'b@example.com', 'hello', 0);
     insert.run('m3', 'C', 'c@example.com', 'hello', 1);
 
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
+
     const { countUnreadMessages } = require('@/lib/admin-inbox');
     expect(countUnreadMessages()).toBe(2);
   }, 30_000);
@@ -54,17 +54,17 @@ describe('countUnreadMessages', () => {
   it('reads zero on an empty inbox', () => {
     const { file } = setup();
     cleanups.push(file);
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
+
     const { countUnreadMessages } = require('@/lib/admin-inbox');
     expect(countUnreadMessages()).toBe(0);
   }, 30_000);
 
   it('never throws — the panel must open even when the count cannot be read', () => {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
+
     const { countUnreadMessages } = require('@/lib/admin-inbox');
     process.env.DATABASE_PATH = '/nonexistent/directory/that/cannot/be/opened.db';
     jest.resetModules();
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
+
     require('@/lib/db-path').resetDbLocationCache?.();
     expect(() => countUnreadMessages()).not.toThrow();
     expect(countUnreadMessages()).toBe(0);

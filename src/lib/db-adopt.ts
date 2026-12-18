@@ -66,7 +66,7 @@ function exists(p: string): boolean {
 
 /** better-sqlite3 is a server dependency; loaded lazily so bundlers stay happy. */
 function openDatabase(file: string, readonly: boolean): any {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
+
   const Database = require('better-sqlite3');
   return new Database(file, readonly ? { readonly: true, fileMustExist: true } : { fileMustExist: true });
 }

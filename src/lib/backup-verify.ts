@@ -406,7 +406,7 @@ export async function verifyLatestBackup(opts: { fetchImpl?: FetchImpl; record?:
     const dbFile = path.join(dir, 'restore.db');
     fs.writeFileSync(dbFile, dbBytes, { mode: 0o600 });
 
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
+
     const Database = require('better-sqlite3');
     const restored = new Database(dbFile, { readonly: true, fileMustExist: true });
     let integrity = '';

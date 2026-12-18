@@ -27,12 +27,12 @@ function freshDb(rows: number, needleLast: boolean) {
   process.env.NODE_ENV = 'test';
   process.env.ADMIN_SEED_PASSWORD = 'test-admin-seed-password-123';
   jest.resetModules();
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
+
   require('@/lib/db-path').resetDbLocationCache?.();
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
+
   const getDb = require('@/lib/db').default;
   const db = getDb();
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
+
   require('@/lib/schema').initializeDatabase();
 
   db.prepare("INSERT OR IGNORE INTO brands (id,name,slug) VALUES ('sb','Scale Brand','scale-brand')").run();
@@ -56,7 +56,7 @@ function freshDb(rows: number, needleLast: boolean) {
 }
 
 async function search(q: string) {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
+
   const { GET } = require('@/app/api/search/route');
   const request = new NextRequest(`http://localhost/api/search?q=${encodeURIComponent(q)}`);
   const response = await GET(request);

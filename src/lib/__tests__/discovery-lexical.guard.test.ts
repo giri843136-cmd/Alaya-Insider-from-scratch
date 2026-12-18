@@ -25,14 +25,14 @@ jest.mock('@/lib/revalidate', () => ({ invalidateContent: () => {} }));
 const db = new Database(':memory:');
 jest.mock('@/lib/db', () => ({ __esModule: true, default: () => db }));
 
-/* eslint-disable @typescript-eslint/no-var-requires */
+
 const { initializeDatabase } = require('../schema') as { initializeDatabase: () => unknown };
 const { lexicalSearch, lexicalSimilar, matchExpression } = require('../discovery/lexical') as {
   lexicalSearch: (t: string, l?: number) => { id: string; score: number }[];
   lexicalSimilar: (seed: { id: string }, l?: number) => { id: string; score: number }[];
   matchExpression: (t: string) => string;
 };
-/* eslint-enable @typescript-eslint/no-var-requires */
+
 
 /** A miniature catalogue with the shape of the real one: same supplier, same
  *  house style, several subcategories, and one deliberately confusing pair. */

@@ -116,7 +116,7 @@ export function renderedForeground(classes: string, surface: Rgb): { rgb: Rgb; t
 export function expectContrastAtLeast45(classes: string, surface: Rgb, label: string): number {
   const { rgb, token } = renderedForeground(classes, surface);
   const ratio = contrastRatio(rgb, surface);
-  // eslint-disable-next-line no-console
+
   console.log(`[TASK 27 contrast] ${label}: ${token} -> ${ratio.toFixed(2)}:1 (required >= 4.5:1)`);
   if (!(ratio >= 4.5)) {
     throw new Error(

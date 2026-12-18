@@ -42,9 +42,9 @@ const dbDir = path.join(appRoot, 'data');
 fs.mkdirSync(dbDir, { recursive: true });
 const dbPath = path.join(dbDir, 'alaya.db');
 
-// eslint-disable-next-line @typescript-eslint/no-var-requires
+
 const { runSnapshot, runSnapshotUnderPolicy } = require('@/lib/snapshot');
-// eslint-disable-next-line @typescript-eslint/no-var-requires
+
 const { checkSnapshotDir, listSnapshots } = require('@/lib/snapshot-policy');
 
 function seedSourceDb() {

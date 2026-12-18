@@ -158,7 +158,7 @@ describe('TASK 27: disclosure compliance in RENDERED output', () => {
       'src/app/(public)/product/[slug]/ProductCTA.tsx', // wiring-only wrapper
       'src/app/(public)/compare/[slug]/page.tsx', // literal CtaLink rows + adjacent sentence
     ]);
-    // eslint-disable-next-line no-console
+
     console.log('[TASK 27 coverage] files rendering affiliate links:\n  ' + matched.join('\n  '));
     expect(new Set(matched.map(rel))).toEqual(expected);
 

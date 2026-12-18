@@ -199,7 +199,7 @@ function readSnapshotMeta(file: string): {
   counts: Record<string, number>;
   schemaVersion: number | null;
 } {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
+
   const Database = require('better-sqlite3') as typeof import('better-sqlite3');
   let archive: import('better-sqlite3').Database | null = null;
   const counts: Record<string, number> = {};

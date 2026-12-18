@@ -273,7 +273,7 @@ function verifySafely(file: string): {
   tables: string[];
 } | null {
   try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
+
     const { verifyDatabase } = require('./db-adopt');
     return verifyDatabase(file);
   } catch {
@@ -282,7 +282,7 @@ function verifySafely(file: string): {
 }
 
 function listPreviousDatabasesSafely(cwd: string): string[] {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
+
   const { listPreviousDatabases } = require('./db-adopt');
   return listPreviousDatabases(cwd).map((s: { file: string }) => s.file);
 }
