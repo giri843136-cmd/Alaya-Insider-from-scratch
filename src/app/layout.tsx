@@ -23,13 +23,16 @@ const sans = localFont({
   src: [{ path: "./fonts/Inter-latin-variable.woff2", weight: "100 900", style: "normal" }],
   variable: "--font-sans",
   display: "swap",
-  preload: true,
+  // Keep fonts demand-loaded instead of preloading on every route. In
+  // particular, admin pages do not consistently use these faces, and global
+  // preloads produced browser warnings for unused font resources.
+  preload: false,
 });
 const display = localFont({
   src: [{ path: "./fonts/Fraunces-latin-variable.woff2", weight: "100 900", style: "normal" }],
   variable: "--font-display",
   display: "swap",
-  preload: true,
+  preload: false,
 });
 
 const GA_ID = process.env.NEXT_PUBLIC_ANALYTICS_ID;
