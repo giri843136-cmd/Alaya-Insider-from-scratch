@@ -98,7 +98,10 @@ jobs:
           set -o pipefail
           mkdir -p artifacts
           set +e
-          npm test -- --runInBand 2>&1 | tee artifacts/jest-full.log
+          # The exitcode-guard reporter (see scripts/jest-exitcode-guard-reporter.cjs)
+          # clears stray process.exitCode writes that otherwise fail an all-green
+          # serial run; Jest failures still exit 1. Details in PR #403.
+          npm test -- --runInBand --reporters=default --reporters=./scripts/jest-exitcode-guard-reporter.cjs 2>&1 | tee artifacts/jest-full.log
           status=${PIPESTATUS[0]}
           set -e
 

@@ -16,6 +16,21 @@ describe('restore-offsite-backup CLI (multipart verification & safety)', () => {
     dirs.push(d);
     return d;
   };
+
+  // Hermetic subprocess env. CI sets DATABASE_PATH=/tmp/alaya-ci.db, and the
+  // CLI (correctly) refuses to restore anywhere near a live DATABASE_PATH.
+  // Inheriting it made tests 1-2 fail only under CI (2 failed on run
+  // 50374802765) while passing locally. Strip it — and any Supabase
+  // credentials — so the suite behaves the same on every host.
+  function cleanEnv(): NodeJS.ProcessEnv {
+    const env = { ...process.env };
+    delete env.DATABASE_PATH;
+    delete env.SUPABASE_SERVICE_KEY;
+    delete env.SUPABASE_SERVICE_ROLE_KEY;
+    delete env.SUPABASE_SECRET_KEY;
+    delete env.SUPABASE_URL;
+    return env;
+  }
   afterAll(() => {
     for (const d of dirs) {
       fs.rmSync(d, { recursive: true, force: true });
@@ -72,6 +87,7 @@ describe('restore-offsite-backup CLI (multipart verification & safety)', () => {
     const outDir = path.join(tmp(), 'restored');
     const out = execFileSync(process.execPath, [SCRIPT, '--from-dir', partsDir, '--out', outDir], {
       encoding: 'utf8',
+      env: cleanEnv(),
     });
     const parsed = JSON.parse(out);
     expect(parsed.ok).toBe(true);
@@ -96,6 +112,7 @@ describe('restore-offsite-backup CLI (multipart verification & safety)', () => {
     const outDir = path.join(tmp(), 'bad');
     const badRes = spawnSync(process.execPath, [SCRIPT, '--from-dir', partsDir, '--out', outDir], {
       encoding: 'utf8',
+      env: cleanEnv(),
     });
     expect(badRes.status).not.toBe(0);
     expect(badRes.stderr).toMatch(/SHA-256 mismatch/i);
@@ -103,7 +120,7 @@ describe('restore-offsite-backup CLI (multipart verification & safety)', () => {
     const repoOutRes = spawnSync(
       process.execPath,
       [SCRIPT, '--from-dir', partsDir, '--out', path.join(process.cwd(), 'data', 'bad-restore')],
-      { encoding: 'utf8' },
+      { encoding: 'utf8', env: cleanEnv() },
     );
     expect(repoOutRes.status).not.toBe(0);
     expect(repoOutRes.stderr).toMatch(/REFUSED/);
@@ -111,14 +128,10 @@ describe('restore-offsite-backup CLI (multipart verification & safety)', () => {
 
   it('refuses cleanly without SUPABASE_SERVICE_KEY', () => {
     const outDir = path.join(tmp(), 'nokey');
-    const cleanEnv = { ...process.env };
-    delete cleanEnv.SUPABASE_SERVICE_KEY;
-    delete cleanEnv.SUPABASE_SERVICE_ROLE_KEY;
-    delete cleanEnv.SUPABASE_SECRET_KEY;
     const res = spawnSync(
       process.execPath,
       [SCRIPT, '--prefix', 'db/2026-12-11T160509-be1924e9', '--out', outDir],
-      { env: cleanEnv, encoding: 'utf8' },
+      { env: cleanEnv(), encoding: 'utf8' },
     );
     expect(res.status).toBe(2);
     expect(res.stderr).toMatch(/REFUSED/);

@@ -120,7 +120,11 @@ describe('CI bakes the identity it verifies (the step that was deleted)', () => 
     const bake = ci.indexOf('- name: Bake git-less source identity');
     const verify = ci.indexOf('- name: Verify the baked source identity');
     const build = ci.indexOf('- name: Build production application');
-    const suite = ci.indexOf('npm test -- --runInBand 2>&1');
+    // Anchor is the STEP HEADER (like the others above): the step's command
+    // appends CI reporter flags (`--reporters=...jest-exitcode-guard-reporter.cjs`,
+    // see PR #403), and a bare `npm test -- --runInBand` prefix would match the
+    // earlier CSV regression step instead.
+    const suite = ci.indexOf('- name: Run full regression suite');
     for (const [label, at] of [['bake', bake], ['verify', verify], ['build', build], ['suite', suite]] as const) {
       expect(`${label}: ${at > -1}`).toBe(`${label}: true`);
     }

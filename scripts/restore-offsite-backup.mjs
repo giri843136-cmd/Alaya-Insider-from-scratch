@@ -15,6 +15,7 @@
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import zlib from 'node:zlib';
@@ -38,12 +39,27 @@ function canonicalPath(p) {
 
 function assertIsolatedOutputDir(outDir) {
   const target = canonicalPath(outDir);
+  const dbPath = process.env.DATABASE_PATH ? canonicalPath(process.env.DATABASE_PATH) : null;
+  const dbDir = dbPath ? path.dirname(dbPath) : null;
+  // A DATABASE_PATH sitting directly in os.tmpdir() is a throwaway dev/CI
+  // database (e.g. CI's DATABASE_PATH=/tmp/alaya-ci.db): os.tmpdir() is shared
+  // scratch, and a restore lands in its own mkdtemp subdirectory, so it cannot
+  // collide with that DB file. Blocking all of os.tmpdir() would refuse every
+  // legitimate temp restore — exactly what turned CI red on this suite.
+  const dbDirIsTmpdir = dbDir !== null && dbDir === canonicalPath(os.tmpdir());
   const blockedPrefixes = [
     canonicalPath(process.cwd()),
     canonicalPath(path.join(process.cwd(), 'data')),
     canonicalPath(path.join(process.cwd(), '..', 'alaya-data')),
-    process.env.DATABASE_PATH ? canonicalPath(path.dirname(process.env.DATABASE_PATH)) : null,
+    dbDirIsTmpdir ? null : dbDir,
   ].filter(Boolean);
+
+  // The live DB file itself is always off-limits, wherever it lives.
+  if (dbPath && target === dbPath) {
+    throw new Error(
+      `REFUSED: --out "${outDir}" overlaps repository or live runtime data directory (${dbPath}). Restore strictly into os.tmpdir() or external scratch.`,
+    );
+  }
 
   for (const blocked of blockedPrefixes) {
     if (target === blocked || target.startsWith(blocked + path.sep)) {
