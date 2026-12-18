@@ -8,7 +8,7 @@
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
   "fileCount": 2291,
-  "digest": "c441e3f926b8a7a733ee64cc6330da348bbc86dbe1996126c1c42fc5c2261179",
+  "digest": "3c617c68f010fb674261efe453064d62ec26e3fd4b6e95e3fb9fc32b477bc5dd",
   "files": [
     {
       "p": ".env.example",
@@ -6862,8 +6862,8 @@
     },
     {
       "p": "scripts/restore-offsite-backup.mjs",
-      "h": "e0e949bf4b6fab4c8f2a8f617dd2d376eb7e69b0f4f552c20addc15aa0903a09",
-      "s": 8191
+      "h": "ce56e59ce4455aed366ebadd970c1aaaaf1c4c1d1355c36524ed53e9d70cdc3e",
+      "s": 9068
     },
     {
       "p": "scripts/run-unit-ad-via-node.mjs",
@@ -9642,8 +9642,8 @@
     },
     {
       "p": "src/lib/__tests__/restore-offsite-backup.test.ts",
-      "h": "ea9e596e807484fb65203157d31e9da4c9c5c00188f3e60f26916c210cabca1e",
-      "s": 5048
+      "h": "9a387e43806ebbb01025550eca389a876e721c6d9d1c7090928faaf50b200ed8",
+      "s": 5577
     },
     {
       "p": "src/lib/__tests__/revalidate-catalogue.test.ts",
