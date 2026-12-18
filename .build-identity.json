@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "f08147701fef401dbbbc6f166ce4bd605d677b26",
-  "branch": "repair/autonomous-platform-r2-2026-12-18",
-  "committedAt": "2026-12-18T23:32:01+05:30",
+  "commit": "ad2bf241cd9e95213c450c5fed3196a26d3ee8f2",
+  "branch": "repair/round5-postdeploy-2026-12-18",
+  "committedAt": "2026-12-19T00:45:25+05:30",
   "dirty": false,
-  "generatedAt": "2026-12-18T18:02:03.150Z",
+  "generatedAt": "2026-12-18T19:15:27.891Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
-  "fileCount": 2289,
-  "digest": "e323345643b488e38565b3752a4a578b277c17298147c8d299c299369b55e23e",
+  "fileCount": 2291,
+  "digest": "c441e3f926b8a7a733ee64cc6330da348bbc86dbe1996126c1c42fc5c2261179",
   "files": [
     {
       "p": ".env.example",
@@ -642,8 +642,8 @@
     },
     {
       "p": "docs/BUG_TRACKER.md",
-      "h": "1abff0b4c7dae25e872adb19730a6e5bf177040b93c66d2e4f56983f43b20993",
-      "s": 10923
+      "h": "a0a19f70ece130c2ca83ff55d58329d2a08f3008a702fcaed3bbd02ec10add7d",
+      "s": 11504
     },
     {
       "p": "docs/CAPACITY-2-LAKH.md",
@@ -657,8 +657,8 @@
     },
     {
       "p": "docs/DATA_PRESERVATION_REPORT.md",
-      "h": "ad893fe7720c768b979d3ec208433f6fb510873d7ebc2359dc627cc2a4ca3974",
-      "s": 3299
+      "h": "e2ec2e65ea94c61b5f4f0a004fffc3769262b0911d593d799d298f58c35faad5",
+      "s": 3605
     },
     {
       "p": "docs/DB-MIGRATION-GATES-2026-11-27.md",
@@ -687,8 +687,8 @@
     },
     {
       "p": "docs/DEPLOYMENT_READINESS.md",
-      "h": "c89ac47d668d8520f3f728533d4099234d75143242e5094ab4f7925883184e71",
-      "s": 5573
+      "h": "870411c4e9c049075ff55d61c1a95fff4f8f7de732c6e7bd81ae7d560c9f3a38",
+      "s": 7008
     },
     {
       "p": "docs/DESIGN-REFINEMENT-2026-12-09.md",
@@ -712,8 +712,8 @@
     },
     {
       "p": "docs/IMPLEMENTATION_LOG.md",
-      "h": "8c5751e01caa064dd54b4c673a8e92ab0a495c4ead3e43cacac0b37b2c675d33",
-      "s": 6863
+      "h": "9fbe94e32df7a8a8324553cb22ac77a5204484aafa6983e71bf3609c796db1fa",
+      "s": 7950
     },
     {
       "p": "docs/IMPORT-DEPLOY-RUNBOOK.md",
@@ -762,8 +762,8 @@
     },
     {
       "p": "docs/MASTER_PROJECT_STATUS.md",
-      "h": "784cf67d8818754d010692500aca46f2b98ee4729aa97db0633a265ada110245",
-      "s": 7147
+      "h": "4e325c55e2194732f0e3df3ab2fa3494d41f8865262a8664f7d08ecc857e9b40",
+      "s": 7762
     },
     {
       "p": "docs/OFFSITE-BACKUP.md",
@@ -842,8 +842,8 @@
     },
     {
       "p": "docs/SOURCE_INVENTORY.md",
-      "h": "7fcd0c9cb44a81a2558e691ae8a911e188036481f9e23af740c92e7a557709e8",
-      "s": 4661
+      "h": "dd94ba6354ae7b2b479c9912f0e1278a35a2ac65632bd5638825619d8174fac1",
+      "s": 4691
     },
     {
       "p": "docs/SUPPLIER-IMAGE-403-2026-12-11.md",
@@ -6861,6 +6861,11 @@
       "s": 4869
     },
     {
+      "p": "scripts/restore-offsite-backup.mjs",
+      "h": "e0e949bf4b6fab4c8f2a8f617dd2d376eb7e69b0f4f552c20addc15aa0903a09",
+      "s": 8191
+    },
+    {
       "p": "scripts/run-unit-ad-via-node.mjs",
       "h": "0924adbb42c3b99482de104e05f21e838459280ad5b7edda56f48d90eef2d75d",
       "s": 1157
@@ -6957,8 +6962,8 @@
     },
     {
       "p": "scripts/verify-production-snapshot.mjs",
-      "h": "0f5d28a8a5cb3413dc18abf8c12e35b76b61144896a2e14dd5b7db68c9793fe5",
-      "s": 11438
+      "h": "382cf4d6db27dcdfed7d82f725cbaccfab3995cb0d2603773fe54f0c23e289f2",
+      "s": 11637
     },
     {
       "p": "scripts/verify-rollout.mjs",
@@ -9634,6 +9639,11 @@
       "p": "src/lib/__tests__/recommendations-route.test.ts",
       "h": "96a5ebf084b6092143b9648838ec76686df3fbaa15049888ef5dbbe192041c3e",
       "s": 2042
+    },
+    {
+      "p": "src/lib/__tests__/restore-offsite-backup.test.ts",
+      "h": "ea9e596e807484fb65203157d31e9da4c9c5c00188f3e60f26916c210cabca1e",
+      "s": 5048
     },
     {
       "p": "src/lib/__tests__/revalidate-catalogue.test.ts",

@@ -1,69 +1,78 @@
 # Deployment readiness — ALAYA INSIDER
 
-**Updated:** 2026-12-18 · Branch `repair/autonomous-platform-r2-2026-12-18` (PR #401, based cleanly on `origin/main` `9fe029be`)
+**Updated:** 2026-12-18 · Branch `repair/round5-postdeploy-2026-12-18` (based on `main` `e0e2a77b5079a1d02221f0b5cebfd1333349b892`)
 
-## Status: SOFTWARE & LOCAL VERIFICATION COMPLETE — PRODUCTION RELEASE BLOCKED BY EXTERNAL GATES
+## Status: DEPLOY PENDING (OWNER hPanel ACTION) — EXTERNAL PRESERVATION GATES OPEN
 
-No production write, Hostinger upload, or live deployment was performed or claimed. Every owner-gated production step below remains **BLOCKED BY EXTERNAL RESOURCE** until you supply the live snapshot, close off-site restore proof, resolve GitHub Actions billing, and trigger the merge/deploy yourself.
+- **PR #401 Merged to `main` (`2026-12-18T18:21:44Z`, commit `e0e2a77b5079a1d02221f0b5cebfd1333349b892`):** All R1–R4 fixes (offsite seed-parts upload, CRLF/LF build-identity normalization, `U+FFFD` write guard, `verify-production-snapshot.mjs`, `cleanup-mojibake-titles.mjs`, `verify-live-deploy.mjs`, CI `lfs: true`) are on `main`.
+- **Live Server State Observed (`2026-12-18T19:08Z`):** Hostinger has **NOT pulled `e0e2a77b` yet**. `GET https://alayainsider.com/api/version` still reports the 2026-12-12 build (`sha: "561bced03ba342660de8ef2c821d2ea9f38622fb"`, `builtAt: "2026-12-12T17:14:16.794Z"`, `startedAt: "2026-12-18T19:05:05.601Z"`, `products: 57636`, `published: 56954`, `categories: 453`, `brands: 1231`, `collections: 3`).
+- **`node scripts/verify-live-deploy.mjs --url https://alayainsider.com --sha e0e2a77b5079a1d02221f0b5cebfd1333349b892`:** Returned expected pre-deploy failures (`LIVE_EXIT=1` on `deploy_sha_match` seeing `561bced0` vs `e0e2a77b`, and `homepage_clean_and_deduped` seeing `561bced0`'s mojibake/repeated rails; `admin_build_unauth_401`, `collections_non_empty`, `robots_txt`, `sitemap_xml`, and `missing_product_404` returned `PASS`).
+- **Live Backup Telemetry Under `561bced0`:** `backup.lastRun.ok = false` (`2026-12-18T19:05:18.861Z`, `413 Payload too large`), `backup.verification.verified = false` (`"no manifest found in the most recent backup folders"`). Last complete manifest in bucket `alaya-backups` (`public: false`) is `db/2026-12-11T160509-be1924e9/manifest.json` (`3` parts + `catalogue-seed.json`).
 
 ---
 
-## Ordered Owner Execution Sequence (Do Not Skip Gates)
+## Exact Server-Side Production & Post-Deploy Owner Runbook
 
-### Step 1 (a) — Verify Snapshot & Pre-Merge Preservation Gates (**BLOCKED BY EXTERNAL RESOURCE**)
+> **WARNING — MERGE TO `main` = DEPLOY TRIGGER:** Merging any future PR into `main` triggers Hostinger deployment (and linked Vercel integration). **Do NOT merge `repair/round5-postdeploy-2026-12-18` (docs/tooling) or any future code PR until after confirming `e0e2a77b` deploy + Task 2 backup verification.**
 
-Do **NOT** merge PR #401 to `main` until you complete these external gates:
+### 1. Trigger & Verify `e0e2a77b` Deployment in Hostinger hPanel (**OWNER ACTION**)
 
-1. **Capture Hostinger production DB & `/uploads` snapshots (`ALY-001`, `ALY-002` — BLOCKED):**
-   - Copy active production `alaya.db` (plus `-wal`/`-shm` if present) and `/uploads` binaries into an isolated local snapshot folder (e.g. `~/alaya-prod-snapshot/`), optionally with a `SHA256SUMS` file. Never run verification tools directly on the live `DATABASE_PATH`.
-2. **Verify Snapshot Integrity & Read-Only Counts (`ALY-001`, `ALY-013` — BLOCKED):**
+1. In Hostinger hPanel → Node.js Deployments, trigger pull/redeploy of `main` (`e0e2a77b5079a1d02221f0b5cebfd1333349b892`) — or upload a tarball built cleanly from `e0e2a77b` via `node scripts/make-deploy-archive.mjs`.
+2. Verify live deployment (`7/7` PASS expected):
    ```bash
-   node scripts/verify-production-snapshot.mjs --dir ~/alaya-prod-snapshot
+   node scripts/verify-live-deploy.mjs --url https://alayainsider.com --sha e0e2a77b5079a1d02221f0b5cebfd1333349b892 [--token <ADMIN_BEARER>]
    ```
-   - Confirms optional `SHA256SUMS`, `PRAGMA integrity_check = ok`, counts by status, collection product counts, duplicate slugs, and `U+FFFD` title IDs **strictly read-only**.
-3. **Verify Isolated Restore Proof (`ALY-013` — BLOCKED):**
-   - Copy the captured snapshot into an isolated test directory, verify restore completeness and `PRAGMA foreign_key_check` (`0` violations), and verify Supabase `alaya-backups` download/checksum/restore independently if relied upon for disaster recovery.
-4. **Dry-Run Mojibake Title Cleanup Report (`ALY-015` Live Data — BLOCKED on Snapshot):**
-   ```bash
-   # Dry-run by default: writes CSV report only, modifies 0 rows
-   node scripts/cleanup-mojibake-titles.mjs --db ~/alaya-prod-snapshot/alaya.db --report ~/alaya-prod-snapshot/mojibake-report.csv
-   ```
-   - Review `NEEDS_MANUAL_REVIEW` rows manually in the CSV. Do **not** run `--apply` until snapshot + backup + restore are verified (`ALAYA_SNAPSHOT_VERIFIED=1 node scripts/cleanup-mojibake-titles.mjs --db <copy> --apply` backs up the DB first and applies `SAFE_STRIP` rows only).
-5. **Runtime Environment Check (`ALY-003` — BLOCKED):**
-   - Confirm production Hostinger `.env` holds strong `AUTH_SECRET`, `CRON_SECRET`, `DATABASE_PATH` outside deploy directory (`../persistent-data/alaya.db` or `../alaya-data/alaya.db`), and persistent `UPLOAD_DIR`.
+3. Confirm offsite backup split fix (`ALY-013` live confirmation): inspect `https://alayainsider.com/api/version` after the first backup cycle under `e0e2a77b` and confirm `backup.lastRun.ok === true`, `backup.verification.verified === true`, and a new `db/<timestamp>-<hash>/manifest.json` + `catalogue-seed.json.part-*` exist in `alaya-backups`.
 
-### Step 2 (b) — Merge PR #401 (**HOSTINGER DEPLOY TRIGGER WARNING**)
+### 2. Isolated Offsite Restore & Snapshot Verification (`ALY-001`, `ALY-013` — **BLOCKED ON `SUPABASE_SERVICE_KEY` / HOSTINGER SNAPSHOT**)
 
-- **WARNING:** Merging PR #401 into `main` triggers/stages Hostinger production deployment (and linked Vercel integration). **Do NOT merge until Step 1 (a) snapshot + restore proof succeed cleanly.**
-- Both `.github/workflows/ci.yml` and `.github/workflows/deploy-archive.yml` check out with `lfs: true` so Git LFS archives (`docs/zips/*.zip`) verify cleanly against `.build-identity.json`. (Hosted GitHub Actions runs remain blocked by owner billing `ALY-017`.)
-
-### Step 3 (c) — Deploy & Verify Live Production (`https://alayainsider.com`) (**BLOCKED**)
-
-After merge + deploy (either automatic Hostinger deploy or manual upload of an archive built by `node scripts/make-deploy-archive.mjs` with pre-deploy backup), immediately run the read-only live verification tool with the merged commit SHA:
+> Local workspace does **not** carry `SUPABASE_SERVICE_KEY` / `SUPABASE_SERVICE_ROLE_KEY`, so private bucket bytes (`db/2026-12-11T160509-be1924e9/`) remain undownloaded locally. Run in an isolated operator shell where `SUPABASE_URL` and `SUPABASE_SERVICE_KEY` are present:
 
 ```bash
-node scripts/verify-live-deploy.mjs --url https://alayainsider.com --sha <MERGED_40HEX_SHA> [--token <ADMIN_BEARER>]
+# 2a. Download & verify all multipart objects into an isolated temp directory (never live DB path)
+SUPABASE_URL=https://lkxsekhetjlmwqkkuiyt.supabase.co SUPABASE_SERVICE_KEY=<secret> \
+  node scripts/restore-offsite-backup.mjs --prefix db/2026-12-11T160509-be1924e9 --out /tmp/alaya-restore-drill
+
+# Or after deploying e0e2a77b, restore from the newest verified db/<timestamp>-<hash>/ prefix.
+
+# 2b. Verify SQLite integrity, counts, duplicate slugs, and U+FFFD IDs read-only
+node scripts/verify-production-snapshot.mjs --dir /tmp/alaya-restore-drill --db catalogue.db
 ```
 
-Expected passing checks:
-1. `GET /api/admin/build` without auth returns `401 Unauthorized` and leaks zero marker fields.
-2. `GET /api/version` (and authenticated `/api/admin/build` if `--token`/`--cookie` passed) returns `sha` matching `<MERGED_40HEX_SHA>`.
-3. `GET /` returns HTTP `200`, zero `\uFFFD` characters in visible titles, and zero product slugs repeated across `Trending`, `Most clicked`, `Featured`, and `The Alaya Edit` rails (`ALY-016`).
-4. `GET /collections` returns HTTP `200` with zero `"0 products"` labels (`ALY-014`).
-5. `GET /robots.txt` (`200`, contains `Disallow: /admin`), `GET /sitemap.xml` (`200`, valid XML), and missing product slug probe (`404`).
+### 3. Server-Side Mojibake (`ALY-015`) Cleanup Runbook (**DO NOT RUN WITHOUT STEP 1 + STEP 2 EVIDENCE**)
 
-### Step 4 (d) — Rollback Steps (If Any Live Check Fails)
+**Precondition:** Do **not** run `--apply` until BOTH Task 2 (`backup.lastRun.ok = true` & `backup.verification.verified = true` under `e0e2a77b`) AND Step 2 isolated restore drill + `verify-production-snapshot.mjs` succeed cleanly. Never touch live production without a verified pre-apply backup copy.
 
-1. Immediately restore the previous verified deploy bundle from Hostinger Deployments history (or revert the merge commit on `main` only after confirming DB preservation).
-2. If any database mutation occurred during deploy, halt writes and restore the Step 1(a) verified SQLite snapshot + verify `PRAGMA integrity_check = ok` and exact row count parity.
-3. Re-run `node scripts/verify-live-deploy.mjs --url https://alayainsider.com --sha <PRIOR_WORKING_SHA>` to confirm rollback recovery.
+```bash
+# 3a. Dry-run first against an isolated snapshot copy (writes CSV report only, 0 mutations)
+node scripts/cleanup-mojibake-titles.mjs --db /tmp/alaya-snapshot-copy/alaya.db --report /tmp/alaya-snapshot-copy/mojibake-report.csv
+
+# 3b. Inspect mojibake-report.csv (verify SAFE_STRIP proposals vs NEEDS_MANUAL_REVIEW rows)
+
+# 3c. On the production host / verified maintenance window ONLY after snapshot+restore proof:
+#     (`--apply` refuses unless ALAYA_SNAPSHOT_VERIFIED=1 AND creates a verified .pre-mojibake-*.bak copy first)
+ALAYA_SNAPSHOT_VERIFIED=1 node scripts/cleanup-mojibake-titles.mjs \
+  --db /path/to/verified-copy/alaya.db \
+  --report /tmp/mojibake-applied-report.csv \
+  --apply
+
+# 3d. Re-verify restored/cleaned copy & live site post-cleanup
+node scripts/verify-production-snapshot.mjs --dir /path/to/verified-copy-dir --db alaya.db
+node scripts/verify-live-deploy.mjs --url https://alayainsider.com --sha e0e2a77b5079a1d02221f0b5cebfd1333349b892
+```
+
+### 4. Rollback Steps (If Any Live Check Fails)
+
+1. Restore previous verified release bundle via Hostinger Deployments history (or revert merge on `main` only after DB state is preserved).
+2. If any DB write occurred, restore the Step 2 verified SQLite snapshot (or `.pre-mojibake-*.bak` file) and verify `PRAGMA integrity_check = ok` and product count parity.
+3. Re-run `node scripts/verify-live-deploy.mjs --url https://alayainsider.com --sha <PRIOR_WORKING_SHA>`.
 
 ---
 
-## Still Blocked By External Resource (`BLOCKED BY EXTERNAL RESOURCE`)
+## Remaining External Blockers (`BLOCKED BY EXTERNAL RESOURCE`)
 
-- Hostinger production SQLite DB snapshot (`ALY-001`), `/uploads` binary assets (`ALY-002`), live runtime `.env` secrets (`ALY-003`), remote Supabase backup download/restore proof (`ALY-013`).
-- Live catalog mojibake data cleanup execution (`ALY-015` data fix awaiting backup).
-- Merge of PR #401, live Hostinger deployment & production verification.
-- GitHub Actions remote CI billing (`ALY-017`).
+- **Hostinger deploy pending (`e0e2a77b`):** Live host still runs `561bced03ba342660de8ef2c821d2ea9f38622fb` as of `2026-12-18T19:08Z`.
+- **`ALY-001` / `ALY-002` / `ALY-003` / `ALY-013`:** `SUPABASE_SERVICE_KEY` (private bucket download credential), Hostinger production DB/`/uploads` snapshots, and host `.env` absent in local workspace; `backup.verification.verified` remains `false` until `e0e2a77b` is deployed live.
+- **`ALY-015` live cleanup execution:** Awaits verified backup + Step 3 dry-run/apply maintenance run.
+- **`ALY-017` GitHub Actions billing:** Post-merge runs on `e0e2a77b` (`50359560286`, `50359560363`, `50359560513`) failed in ~7–8s with `0` steps run due to account billing (`"The job was not started because recent account payments have failed or your spending limit needs to be increased. Please check the 'Billing & plans' section in your settings"`).
 - Affiliate provider API credentials, real-user field CWV/INP telemetry (`IMPLEMENTATION PENDING VERIFICATION`), and live PostgreSQL runtime.

@@ -20,6 +20,11 @@
   - Added `lfs: true` to `actions/checkout@v7` in `.github/workflows/ci.yml` and `.github/workflows/deploy-archive.yml`, plus explicit Git LFS pointer diagnostics in `scripts/lib/source-identity.mjs` & `src/lib/__tests__/committed-identity.guard.test.ts`.
   - Added read-only snapshot verifier `scripts/verify-production-snapshot.mjs`, dry-run-default `ALY-015` cleanup tool `scripts/cleanup-mojibake-titles.mjs` (`--apply` gated behind `ALAYA_SNAPSHOT_VERIFIED=1` + automatic pre-apply backup), and read-only post-deploy verifier `scripts/verify-live-deploy.mjs`.
   - Updated `docs/DEPLOYMENT_READINESS.md` runbook linking exact operator commands cleanly to the three new scripts while keeping all external gates marked `BLOCKED`.
+- Round-5 post-merge audit & restore prep (`repair/round5-postdeploy-2026-12-18` off `main` `e0e2a77b`):
+  - Verified live `https://alayainsider.com/api/version` and `scripts/verify-live-deploy.mjs --sha e0e2a77b...`: Hostinger still serves `561bced03ba342660de8ef2c821d2ea9f38622fb` (`2026-12-12`) with failing `413` single-object backup at `2026-12-18T19:05:18Z`.
+  - Audited `src/lib/offsite-backup.ts` seed-parts split fix on `main` and passed all 3 backup guard suites (`70/70` tests).
+  - Checked GitHub Actions runs on `e0e2a77b` (`50359560286`, `50359560363`, `50359560513`): confirmed billing failure annotation verbatim (`ALY-017` remains owner-blocked).
+  - Inspected `storage.buckets` / `storage.objects` metadata for `db/2026-12-11T160509-be1924e9/`; confirmed `SUPABASE_SERVICE_KEY` absent locally so private bucket bytes remain blocked (`ALY-001/013`). Built & tested reusable `scripts/restore-offsite-backup.mjs` + `src/lib/__tests__/restore-offsite-backup.test.ts`, and updated `docs/DEPLOYMENT_READINESS.md`, `docs/MASTER_PROJECT_STATUS.md`, and `docs/BUG_TRACKER.md`.
 
 ---
 

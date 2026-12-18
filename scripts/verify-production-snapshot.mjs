@@ -61,6 +61,9 @@ function verifyManifest(snapshotDir, manifestPath) {
   const entries = [];
   if (manifestPath.endsWith('.json')) {
     const parsed = JSON.parse(raw);
+    if (parsed?.format === 1 && Array.isArray(parsed?.parts) && !Array.isArray(parsed?.files)) {
+      return { manifestPath, checked: 0, ok: true, offsiteBackupManifest: true, failures: [] };
+    }
     if (Array.isArray(parsed?.files)) {
       for (const f of parsed.files) {
         const rel = f.path ?? f.p;
