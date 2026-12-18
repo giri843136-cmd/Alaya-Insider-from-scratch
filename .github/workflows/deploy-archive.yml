@@ -59,7 +59,7 @@ jobs:
       # uncommitted edits is a guess. A checkout is clean by construction, which
       # is exactly why the archive is built here and not on someone's laptop.
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '22'
 
