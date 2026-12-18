@@ -17,9 +17,14 @@ export const dynamic = 'force-dynamic';
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   ensureDbReady();
   const { slug } = await params;
-  const brand = getDb().prepare('SELECT * FROM brands WHERE slug = ?').get(slug) as any;
+  const db = getDb();
+  const brand = db.prepare('SELECT * FROM brands WHERE slug = ?').get(slug) as any;
   if (!brand) return { title: 'Brand Not Found' };
+  const liveProduct = db
+    .prepare("SELECT 1 FROM products WHERE brand_id = ? AND status = 'published' AND deleted_at IS NULL LIMIT 1")
+    .get(brand.id);
   return {
+    ...(!liveProduct ? { robots: { index: false, follow: true } } : {}),
     title: `${brand.name} — Alaya Insider`,
     description: brand.description || `Curated ${brand.name} picks on Alaya Insider.`,
     ...canonicalMeta(`/brand/${slug}`),

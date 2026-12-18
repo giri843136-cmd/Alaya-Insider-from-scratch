@@ -253,17 +253,22 @@ describe('P3: wrong-shape writes answer 4xx JSON that names the problem', () => 
 
 describe('P3 invariant: no admin-reachable API route can emit a non-JSON body', () => {
   it('no route module under src/app/api uses new Response( (the only text/HTML emitter)', () => {
-    const { execSync } = require('child_process');
-    let out = '';
-    try {
-      out = execSync(
-        'grep -rln "new Response(" src/app/api --include=route.ts || true',
-        { encoding: 'utf8' },
-      );
-    } catch {
-      out = '';
-    }
-    expect(out.trim()).toBe('');
+    const { readdirSync } = require('fs');
+    const hits: string[] = [];
+    const walk = (dir: string) => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const full = join(dir, entry.name);
+        if (entry.isDirectory()) walk(full);
+        else if (entry.name === 'route.ts') {
+          const text = readFileSync(full, 'utf8');
+          if (text.includes('new Response(')) {
+            hits.push(full);
+          }
+        }
+      }
+    };
+    walk(join(process.cwd(), 'src', 'app', 'api'));
+    expect(hits).toEqual([]);
   });
 
   it('proxy keeps the cookie-less /api/admin/* 401 as a JSON object', () => {

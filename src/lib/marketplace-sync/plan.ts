@@ -256,8 +256,8 @@ export function parseMoney(raw: string): number | null {
 export function readAvailability(raw: string): boolean | null {
   const v = String(raw ?? '').toLowerCase().trim();
   if (!v) return null;
-  if (/(instock|in stock|available|yes|true|1|in_stock)/.test(v) && !/(out|no|false|0)/.test(v)) return true;
-  if (/(outofstock|out of stock|out_of_stock|sold ?out|unavailable|no|false|0)/.test(v)) return false;
+  if (/(^|\b)(outofstock|out of stock|out_of_stock|sold ?out|unavailable|no|false)(\b|$)/.test(v) || v === '0') return false;
+  if (/(^|\b)(instock|in stock|in_stock|available|yes|true)(\b|$)/.test(v) || v === '1') return true;
   return null;
 }
 

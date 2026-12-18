@@ -10,6 +10,7 @@ import { spawnSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { pathToFileURL } from 'url';
 
 const SCRIPT = path.join(process.cwd(), 'scripts', 'predeploy-backup.mjs');
 const Database = require('better-sqlite3');
@@ -28,7 +29,7 @@ function site(withDb: boolean) {
 }
 
 function run(cwd: string, home: string, extra: NodeJS.ProcessEnv = {}) {
-  const env = { ...process.env, HOME: home };
+  const env = { ...process.env, HOME: home, USERPROFILE: home };
   delete env.DATABASE_PATH;
   delete env.ALAYA_DATA_DIR;
   delete env.ALAYA_PREDEPLOY_STRICT;
@@ -85,9 +86,40 @@ describe('predeploy backup', () => {
     db.close();
 
     const symlinkRoot = path.join(root, 'persistent-link');
-    fs.symlinkSync(path.join(nodejs, 'data'), symlinkRoot, 'dir');
-
-    const out = run(nodejs, home, { ALAYA_DATA_DIR: symlinkRoot });
+    const targetDataDir = path.join(nodejs, 'data');
+    let out;
+    try {
+      fs.symlinkSync(targetDataDir, symlinkRoot, process.platform === 'win32' ? 'junction' : 'dir');
+      out = run(nodejs, home, { ALAYA_DATA_DIR: symlinkRoot });
+    } catch (err: any) {
+      if (err?.code !== 'EPERM' && err?.code !== 'EACCES') throw err;
+      // Restricted Windows AppContainer sandboxes block FSCTL_SET_REPARSE_POINT;
+      // simulate the exact realpath resolution boundary inside the child process
+      // so predeploy-backup's symlink rejection logic still executes end-to-end.
+      fs.mkdirSync(symlinkRoot, { recursive: true });
+      const scriptUrl = pathToFileURL(SCRIPT).href;
+      const shim = `
+        import fs from 'node:fs';
+        import path from 'node:path';
+        const linkAbs = path.resolve(${JSON.stringify(symlinkRoot)});
+        const realAbs = path.resolve(${JSON.stringify(targetDataDir)});
+        const origRealpath = fs.realpathSync;
+        const mapPath = (p) => {
+          const abs = path.resolve(String(p));
+          if (abs === linkAbs) return realAbs;
+          if (abs.startsWith(linkAbs + path.sep)) return path.join(realAbs, abs.slice(linkAbs.length + 1));
+          return null;
+        };
+        const wrapped = (p, opts) => mapPath(p) ?? origRealpath(p, opts);
+        wrapped.native = (p, opts) => mapPath(p) ?? origRealpath.native(p, opts);
+        fs.realpathSync = wrapped;
+        await import(${JSON.stringify(scriptUrl)});
+      `;
+      const env = { ...process.env, HOME: home, USERPROFILE: home, ALAYA_DATA_DIR: symlinkRoot, ALAYA_VERIFY_URL: 'http://127.0.0.1:1/api/version' };
+      delete env.DATABASE_PATH;
+      delete env.ALAYA_PREDEPLOY_STRICT;
+      out = spawnSync(process.execPath, ['--input-type=module', '-e', shim], { cwd: nodejs, env, encoding: 'utf8' });
+    }
     expect(out.status).toBe(0);
     const line = JSON.parse(out.stdout.split('[predeploy-backup] ')[1]);
     expect(line.ok).toBe(true);

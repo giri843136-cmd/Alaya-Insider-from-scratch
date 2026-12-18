@@ -42,10 +42,21 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   const user = await getAuthUser();
   if (!user || !(user.permissions.all || user.permissions.collections || user.permissions.products)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const { id } = await params;
-  const data = await req.json();
+  let data: any;
+  try {
+    data = await req.json();
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
+  }
+  if (!data?.title || typeof data.title !== 'string' || !data.title.trim()) {
+    return NextResponse.json({ error: 'Comparison title is required' }, { status: 400 });
+  }
   const db = getDb();
+  const existing = db.prepare('SELECT id, slug FROM comparisons WHERE id = ?').get(id) as { id: string; slug: string } | undefined;
+  if (!existing) return NextResponse.json({ error: 'Comparison not found' }, { status: 404 });
+  const slug = typeof data.slug === 'string' && data.slug.trim() ? data.slug.trim() : existing.slug;
   db.prepare(`UPDATE comparisons SET title=?, slug=?, description=?, product_ids=?, comparison_fields=?, status=?, seo_title=?, seo_description=?, updated_at=datetime('now') WHERE id=?`)
-    .run(data.title, data.slug, data.description||'', JSON.stringify(data.product_ids||[]),
+    .run(data.title.trim(), slug, data.description||'', JSON.stringify(data.product_ids||[]),
       JSON.stringify(data.comparison_fields||[]), data.status||'draft', data.seo_title||'', data.seo_description||'', id);
   invalidateContent('comparison');
   return NextResponse.json({ success: true });
@@ -56,6 +67,10 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   const user = await getAuthUser();
   if (!user || !(user.permissions.all || user.permissions.collections || user.permissions.products)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const { id } = await params;
-  getDb().prepare('DELETE FROM comparisons WHERE id = ?').run(id);
+  const db = getDb();
+  const existing = db.prepare('SELECT id FROM comparisons WHERE id = ?').get(id);
+  if (!existing) return NextResponse.json({ error: 'Comparison not found' }, { status: 404 });
+  db.prepare('DELETE FROM comparisons WHERE id = ?').run(id);
+  invalidateContent('comparison');
   return NextResponse.json({ success: true });
 }

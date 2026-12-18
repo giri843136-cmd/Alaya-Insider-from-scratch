@@ -80,6 +80,7 @@ function FilterForm({
   hasPrice = false,
   hasRating = false,
   onCommit,
+  idPrefix = 'desktop',
 }: {
   categories: any[];
   brands: any[];
@@ -87,6 +88,7 @@ function FilterForm({
   hasPrice?: boolean;
   hasRating?: boolean;
   onCommit?: () => void;
+  idPrefix?: string;
 }) {
   const router = useRouter();
 
@@ -105,9 +107,9 @@ function FilterForm({
   return (
     <div className="space-y-7">
       <div>
-        <label htmlFor="product-search" className="mb-2 block text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-muted/70">Search</label>
+        <label htmlFor={`${idPrefix}-product-search`} className="mb-2 block text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-muted/70">Search</label>
         <input
-          id="product-search"
+          id={`${idPrefix}-product-search`}
           type="search"
           defaultValue={current.search}
           placeholder="Search the catalogue…"
@@ -126,9 +128,9 @@ function FilterForm({
       </div>
 
       <div>
-        <label htmlFor="filter-category" className="mb-2 block text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-muted/70">Department</label>
+        <label htmlFor={`${idPrefix}-filter-category`} className="mb-2 block text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-muted/70">Department</label>
         <select
-          id="filter-category"
+          id={`${idPrefix}-filter-category`}
           value={current.category}
           onChange={e => pushWith(p => {
             if (e.target.value) p.set('category', e.target.value);
@@ -145,9 +147,9 @@ function FilterForm({
       </div>
 
       <div>
-        <label htmlFor="filter-brand" className="mb-2 block text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-muted/70">Brand</label>
+        <label htmlFor={`${idPrefix}-filter-brand`} className="mb-2 block text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-muted/70">Brand</label>
         <select
-          id="filter-brand"
+          id={`${idPrefix}-filter-brand`}
           value={current.brand}
           onChange={e => pushWith(p => {
             if (e.target.value) p.set('brand', e.target.value);
@@ -211,9 +213,9 @@ function FilterForm({
 
       {hasRating && (
       <div>
-        <label htmlFor="filter-rating" className="mb-2 block text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-muted/70">Rating</label>
+        <label htmlFor={`${idPrefix}-filter-rating`} className="mb-2 block text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-muted/70">Rating</label>
         <select
-          id="filter-rating"
+          id={`${idPrefix}-filter-rating`}
           value={current.minRating}
           onChange={e => pushWith(p => {
             if (e.target.value) p.set('min_rating', e.target.value);
@@ -308,7 +310,7 @@ export function MobileFilters({ categories, brands, current, hasPrice = false, h
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
               </button>
             </div>
-            <FilterForm categories={categories} brands={brands} current={current} hasPrice={hasPrice} hasRating={hasRating} onCommit={() => setOpen(false)} />
+            <FilterForm idPrefix="mobile" categories={categories} brands={brands} current={current} hasPrice={hasPrice} hasRating={hasRating} onCommit={() => setOpen(false)} />
             <div className="mt-7 flex items-center gap-3">
               <button type="button" onClick={() => setOpen(false)} className="btn btn-primary flex-1">Show results</button>
               {count > 0 && (

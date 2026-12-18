@@ -7,7 +7,7 @@ import { canonicalMeta, ogMeta } from '@/lib/seo';
 import { headers } from 'next/headers';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
-import { getPromotableCategorySlugs, hasLiveProduct } from '@/lib/category-promotion';
+import { getPromotableCategorySlugs, getLiveCategoryIndex, hasLiveProduct } from '@/lib/category-promotion';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
 import ProductCard from '@/components/public/ProductCard';
 import NewsletterBox from '@/components/public/NewsletterBox';
@@ -178,9 +178,8 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
   // banners" report. No banner art means the type-only header, the sanctioned
   // empty shape, never a stretched thumbnail.
   const bannerImage = category.banner_image || '';
-  // One <img>, shared by both branches below, so a page without phone art
-  // renders the element it always rendered — no wrapper, no diff.
-  const bandImg = (
+  // Guard Image construction so empty bannerImage never passes src="" to <Image>.
+  const bandImg = bannerImage ? (
     <Image
       src={bannerImage}
       alt=""
@@ -191,8 +190,9 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
       className="h-full w-full object-cover object-[50%_30%]"
       style={{ objectPosition: focusToCss(category.banner_focus) }}
     />
-  );
+  ) : null;
 
+  const liveIndex = getLiveCategoryIndex();
   const subcategories = db.prepare(
     'SELECT id, name, slug, description, image FROM categories WHERE parent_id = ? ORDER BY sort_order, id'
   ).all(category.id) as any[];
@@ -324,7 +324,7 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
         <div className="mb-12">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5">
             {subcategories.map((sub: any, subIndex: number) => {
-              const empty = !hasLiveProduct(sub.slug);
+              const empty = !hasLiveProduct(sub.slug, liveIndex);
               return (
               <Link
                 key={sub.id}

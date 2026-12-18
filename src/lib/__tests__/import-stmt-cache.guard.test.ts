@@ -103,8 +103,8 @@ describe('import statement hygiene: hot statements compile once per import, not 
     // INSERT + lookups as constants.)
     const [, insertCount] = pick(/INSERT INTO products \(/);
     const [, logCount] = pick(/INSERT INTO activity_logs/);
-    const [, catCount] = pick(/SELECT id FROM categories WHERE name = \? OR slug = \?/);
-    const [, brandCount] = pick(/SELECT id FROM brands WHERE name = \? OR slug = \?/);
+    const [, catCount] = pick(/SELECT id FROM categories WHERE/);
+    const [, brandCount] = pick(/SELECT id FROM brands WHERE/);
 
     // THE PIN: each compiled ONCE for a 300-row import (tolerance 2 — one
     // warm-up + one in-transaction re-prepare is still constant, not per-row).

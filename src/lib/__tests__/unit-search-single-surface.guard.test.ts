@@ -1,6 +1,5 @@
 import fs from 'fs';
 import path from 'path';
-import { execSync } from 'child_process';
 
 // OWNER RULING (2026-11-26): "i want only one search box that is only on
 // header's search bar that's it."
@@ -14,6 +13,27 @@ import { execSync } from 'child_process';
 // may define a search input"), which is exactly what a file scan can prove.
 
 const read = (p: string) => fs.readFileSync(path.join(process.cwd(), p), 'utf8');
+
+function findSourceFilesContaining(roots: string[], needle: string): string[] {
+  const matches: string[] = [];
+  const walk = (dir: string) => {
+    if (!fs.existsSync(dir)) return;
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (entry.name === '__tests__' || entry.name === 'node_modules') continue;
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        walk(full);
+      } else if (/\.(ts|tsx|js|jsx)$/.test(entry.name)) {
+        const content = fs.readFileSync(full, 'utf8');
+        if (content.includes(needle)) {
+          matches.push(path.relative(process.cwd(), full).replace(/\\/g, '/'));
+        }
+      }
+    }
+  };
+  for (const root of roots) walk(path.join(process.cwd(), root));
+  return matches.sort();
+}
 
 describe('one search box, and it is the header bar', () => {
   it('the /search page renders no input of its own', () => {
@@ -38,16 +58,7 @@ describe('one search box, and it is the header bar', () => {
   });
 
   it('no storefront file other than the header declares a search input', () => {
-    const files = execSync(
-      // --exclude-dir=__tests__: test files quote the markup they assert on, and
-      // a quoted string is not a second search box.
-      `grep -rl 'type="search"' --exclude-dir=__tests__ --exclude-dir=node_modules src/components/public "src/app/(public)" || true`,
-      { cwd: process.cwd() },
-    )
-      .toString()
-      .trim()
-      .split('\n')
-      .filter(Boolean)
+    const files = findSourceFilesContaining(['src/components/public', 'src/app/(public)'], 'type="search"')
       // The admin panel is a separate surface, behind the login.
       .filter((f) => !f.startsWith('src/app/admin/'))
       // ONE deliberate exception, and it is not a search: the catalogue facet
@@ -66,15 +77,7 @@ describe('one search box, and it is the header bar', () => {
     // ...and the exception is only the header's own field, not a new surface:
     // nothing else mounts it.
     // Tests import it too; a test is not a mount site.
-    const mountSites = execSync(
-      `grep -rl 'SearchSuggest' --exclude-dir=__tests__ src/components/public "src/app/(public)" || true`,
-      {
-      cwd: process.cwd(),
-    })
-      .toString()
-      .trim()
-      .split('\n')
-      .filter(Boolean)
+    const mountSites = findSourceFilesContaining(['src/components/public', 'src/app/(public)'], 'SearchSuggest')
       .filter((f) => !f.endsWith('src/components/public/SearchSuggest.tsx'));
     expect(mountSites).toEqual(['src/components/public/Header.tsx']);
   });

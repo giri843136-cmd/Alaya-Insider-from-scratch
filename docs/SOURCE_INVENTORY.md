@@ -1,0 +1,33 @@
+# ALAYA INSIDER — First-Party Source File Inventory
+
+**Branch:** `repair/autonomous-platform-r2-2026-12-18` (based cleanly on `origin/main` `9fe029be`)  
+**Updated:** 2026-12-18  
+
+---
+
+## Repository Directory Map
+
+All counts below cover tracked and new first-party source files in the authoritative Next.js `16.5.3` / React `19` application (`node_modules`, `.next`, and build artifacts excluded; experimental Vite prototype directory excluded from runtime).
+
+| Directory / Root | File Count | Responsibility & Critical Files |
+|---|---:|---|
+| `src/app/(public)/` | 38 | Storefront App Router pages & client controls: `/` (`page.tsx` with `BibaStoreLink`, empty-collection guard `ALY-014`, rail dedup `ALY-016`), `/products`, `/categories`, `/category/[...slug]`, `/collections/(index)` & `[slug]`, `/brands`, `/brand/[slug]`, `/product/[slug]`, `/compare`, `/compare/[slug]`, `/discover`, `/journal`, `/journal/[slug]`, `/search`, `/saved`, `/about`, `/contact`, `/privacy-policy`, `/terms`, `/affiliate-disclosure`, `/cookie-policy` |
+| `src/app/admin/` | 33 | Business Command Centre UI (`Overview`, `Products`, `Categories & Collections`, `Affiliate Links`, `Media Library`, `Content & SEO`, `Analytics`, `Automations` (`/admin/automations`), `Settings`, `Hero`, `Homepage`, `Comparisons`, `Users`, `Login`) |
+| `src/app/api/` | 130 | REST endpoints for storefront, auth (`/api/auth/login`, `/api/auth/logout`, `/api/auth/change-password`, `/api/auth/me`), admin CRUD (`/api/admin/products/*`, `/api/admin/products/export`, `/api/admin/affiliate-links/[id]`, `/api/admin/comparisons/[id]`, `/api/admin/article-categories`, `/api/admin/automations`, `/api/admin/assistant`), cron (`/api/cron/automations`), clicks (`/api/clicks`), media (`/api/media`, `/api/uploads/[filename]`), and redirects (`/go/[slug]`) |
+| `src/components/` | 67 | Shared public storefront components (`Header.tsx`, `Footer.tsx`, `CollectionCard.tsx`, `DestinationSelector.tsx`, `ProductGallery.tsx`) and admin shell (`AdminShell.tsx` preserving `Overview` + 8 collapsible `navGroups`, `ProductEditor.tsx`) |
+| `src/lib/` (excl. `__tests__`) | 208 | Core business logic: SQLite/PG data access (`db.ts`, `schema.ts`, `pg/db-shim.ts`, `pg/sql-to-pg.ts`, `pg/sync-bridge.ts`), auth (`auth.ts`, `proxy.ts`, `login-lockout.ts`), product lifecycle (`product-purge.ts`, `feed-import.ts`, `import-apply.ts`, `csv-escape.ts`, `persisted-seed.ts`, `catalogue-snapshot.ts`), affiliate safety (`outbound-url.ts`, `affiliate-health.ts`, `remote-fetch-guard.ts`, `click-integrity.ts`, `creators-api.ts`), media (`media-storage.ts`, `media-usage.ts`), SEO (`seo.ts`, `structured-data.ts`, `sitemap-entries.ts`), automation engine (`automation-engine.ts`), and grounded assistant (`admin-assistant.ts`) |
+| `src/lib/__tests__/` | 369 | Jest unit, integration, contract, and repository guard test suites (388 `*.test.*` files across `src/` total) |
+| `scripts/` | 80 | Build, release, database, verification & benchmark scripts including `bake-committed-identity.mjs`, `make-deploy-archive.mjs`, `ci-failure-annotations.mjs`, `export-pg-schema.mjs`, `bench-200k-csv.ts`, and `cdp-full-qa.mjs` |
+| `db/` | 3 | PostgreSQL DDL (`db/postgres/schema.sql`) and SQL schema utilities |
+| `testing/` | 8 | Isolated Jest sandbox helpers (`jest-home-sandbox.js`), portable Python resolver (`find-python.ts`), and synthetic storefront fixture seeder (`seed-synthetic-preview.mjs`) |
+| `supabase/` | 7 | Supabase config & migrations (`20261217135614_restrict_public_api_roles_20261217.sql`, `20261217135749_disable_public_api_schema_access.sql`) |
+| `.github/` | 14 | GitHub Actions workflows (`.github/workflows/ci.yml`, `.github/workflows/automations-cron.yml`) |
+| `docs/` | 72 | Engineering audits, preservation inventory (`docs/PHASE-1-PRESERVATION-INVENTORY-2026-12-17.md`), bug tracker, test results, implementation log, and deployment readiness docs |
+| Root configuration | — | `package.json`, `package-lock.json`, `next.config.*`, `tsconfig.json`, `eslint.config.*`, `jest.config.*`, `AGENTS.md`, `src/proxy.ts`, `.build-identity.json` |
+
+---
+
+## Authoritative Verification & Harness Scripts Committed in R2
+
+1. `scripts/bench-200k-csv.ts`: Self-contained isolated SQLite benchmark running `200,000` valid CSV imports + `2` invalid rows + `5,000`-row idempotent retry + `200,000`-row streaming CSV export.
+2. `scripts/cdp-full-qa.mjs`: Portable Chromium CDP end-to-end QA harness running against the built Next.js `16.5.3` server + isolated SQLite synthetic catalogue (`testing/seed-synthetic-preview.mjs`).

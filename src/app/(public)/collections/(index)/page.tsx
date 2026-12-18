@@ -12,13 +12,13 @@ export const metadata = { title: 'Collections — Alaya Insider', ...canonicalMe
 
 export default function CollectionsPage() {
   ensureDbReady();
-  const collections = getDb().prepare(`
+  const collections = (getDb().prepare(`
     SELECT c.*, (SELECT COUNT(*) FROM collection_products cp JOIN products p ON p.id = cp.product_id WHERE cp.collection_id = c.id AND p.status = 'published' AND p.deleted_at IS NULL) as product_count,
       (SELECT p.primary_image FROM collection_products cp JOIN products p ON p.id = cp.product_id
         WHERE cp.collection_id = c.id AND p.status = 'published' AND p.deleted_at IS NULL
         ORDER BY cp.sort_order LIMIT 1) as cover_fallback
     FROM collections c WHERE c.is_active = 1 ORDER BY c.sort_order
-  `).all() as any[];
+  `).all() as any[]).filter((c: any) => Number(c.product_count) > 0);
 
   return (
     <div className="container-page py-8 sm:py-10">

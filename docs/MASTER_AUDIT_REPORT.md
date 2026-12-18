@@ -1,42 +1,28 @@
-# ALAYA INSIDER — Master audit report
+# ALAYA INSIDER — Master Engineering Audit Report
 
-**Updated:** 2026-12-17 · **Branch:** `arena/b1e24f5d-alaya-insider-from-scratch` · **Status:** in progress
+**Date:** 2026-12-18
+**Branch:** `repair/autonomous-platform-r2-2026-12-18` (based cleanly on `origin/main` `9fe029be`)
+**Runtime Verified:** Next.js `16.5.3`, React `19`, SQLite (`better-sqlite3`) + PostgreSQL compatibility layer (`db/postgres/schema.sql`)
 
-## Summary
+---
 
-This audit combines current Next.js 16.5 / React 19 source review with read-only Supabase metadata/aggregate inspection. Supabase project `Alayainsider` is healthy and has 32 public tables; sampled counts include 51 published products, 491 categories and 85 affiliate links. No production data/configuration was changed. Backup object metadata exists, but no backup bytes, checksums or restore proof were obtained. Production media and active business-domain deployment identity remain unverified.
+## 1. Architecture Summary
 
-### Confirmed source/runtime issues and corrections
+ALAYA INSIDER runs as a single Next.js `16.5.3` App Router application (complete first-party file inventory in [docs/SOURCE_INVENTORY.md](file:///C:/Users/rocki/.gemini/antigravity/scratch/Alaya-Insider-from-scratch/docs/SOURCE_INVENTORY.md)):
 
-| Finding | Severity | Evidence / impact | Correction | Verification |
-|---|---|---|---|---|
-| Stale framework description | P2 | README says Next.js 14; package pins Next.js 16.5.0 | Recorded for documentation reconciliation after live runtime is confirmed; avoid making deployment assertions from README | Source comparison |
-| Search request cleanup references mutable ref | P2 | Effect cleanup used `gate.current`, which could target a later request gate | Effect now captures a stable `requestGate` and uses it for begin/current/cancel | Typecheck, existing request-gate tests; run after last edit |
-| Admin sign-in label and browser validation disagree | P2 | Label said email or username, but input `type=email` rejected usernames | Input now accepts username or email; autofill uses `username` | Typecheck/build; regression guard pending |
-| Admin logout changed URL without router/document navigation | P2 | `history.replaceState` changed address while retaining the authenticated page tree | Uses a real location replacement to login | Typecheck/build; integration smoke pending |
-| Admin navigation presented 25 peer links | P2 | Shell exposed granular/overlapping destinations at top level | Reorganized into Overview plus eight collapsible business groups while preserving operational destinations | New navigation guard; build/smoke pending |
-| Lint warning backlog | P3 | Initial lint produced 60 warnings, including effect cleanup, internal navigation, unused directives | Fixed actionable warnings; removed unused suppressions; kept one justified native CSV-download anchor suppression | `npm run lint`: passed with zero warnings after admin navigation changes |
+1. **Public Storefront (`src/app/(public)/`)**: Dynamic (`force-dynamic`) catalog routes (`/` homepage preserving `BibaStoreLink`, empty-collection suppression `ALY-014`, and rail deduplication `ALY-016`, plus `/products`, `/categories`, `/category/[...slug]`, `/collections/[slug]`, `/brands`, `/brand/[slug]`, `/product/[slug]`, `/compare/[slug]`, `/journal/[slug]`, `/search`, `/discover`, `/saved`, `/about`, `/contact`, and legal pages `/privacy-policy`, `/terms`, `/affiliate-disclosure`, `/cookie-policy`).
+2. **Admin Business Command Centre (`src/app/admin/`, `src/components/admin/AdminShell.tsx`)**: Preserves `origin/main`'s `Overview` + 8 collapsible `navGroups` sidebar (`admin-navigation-simplification.guard.test.ts`), adds `/admin/automations` inside `Automations`, eliminates checking-state layout shifts (`CLS 0` on `/admin/products`), and surfaces real auth errors.
+3. **API, Security & Redirect Boundary (`src/proxy.ts`, `src/app/api/`, `src/app/go/[slug]/`)**: JWT authentication verifies active accounts (`WHERE id = ? AND is_active = 1`), `/api/admin/*` routes enforce RBAC (`401` unauth), `safeOutboundUrl` blocks loopback/private/local hosts, `DELETE /api/media` protects referenced assets (`409 Conflict`), and `/api/uploads/[filename]` enforces path containment.
+4. **Product Scalability & Search (`src/lib/import-apply.ts`, `src/lib/schema.ts`, `src/app/api/admin/products/export/route.ts`)**: `applyRowLoop` and `buildIdentityMaps` use `prepareCached`, `stmt.iterate()`, and `O(1)` in-memory identity/bin maps; SQLite FTS5 `product_search` triggers key on `rowid = old.rowid`; CSV export streams in 500-row batches with RFC-4180 + formula neutralization (`src/lib/csv-escape.ts`).
+5. **Automations & Grounded Business Assistant**:
+   - **Automations (`src/lib/automation-engine.ts`, `src/app/api/admin/automations/route.ts`, `src/app/api/cron/automations/route.ts`, `src/app/admin/automations/page.tsx`, `.github/workflows/automations-cron.yml`)**: 8 DB-tracked jobs with `running_since` overlap lock, global pause, retries, and `automation_runs` history (verified locally via `src/lib/__tests__/automation-and-assistant.test.ts` & `src/lib/__tests__/e2e-synthetic-catalogue.test.ts`; live host execution remains external).
+   - **Grounded Business Assistant (`src/lib/admin-assistant.ts`, `src/app/api/admin/assistant/route.ts`, `src/app/admin/automations/page.tsx`)**: Answers inventory/link/collection diagnostics from SQLite and executes audited preview/apply/rollback actions (`assistant_audit_logs`, verified locally via `automation-and-assistant.test.ts` & `e2e-synthetic-catalogue.test.ts`).
+6. **SEO & AI Discoverability (`src/lib/seo.ts`, `src/lib/structured-data.ts`, `src/lib/sitemap-entries.ts`, `src/app/robots.txt/route.ts`)**: Self-canonicals, `noindex, follow` on `/search`, `/discover`, `/saved`, and empty brand pages, segmented `<= 50,000`-URL XML sitemaps excluding drafts/empty collections, and `safeJsonLd` `@graph` markup emitting only verified settings/product fields (no fabricated prices or ratings).
 
-## Critical live configuration/security observations (read-only)
+---
 
-- Supabase service health: database, Storage, Auth and REST reported `ACTIVE_HEALTHY`; project region is `ap-south-1`.
-- **P0 security risk to validate urgently:** read-only PostgreSQL metadata shows all 32 tables in exposed `public` have `anon` grants for SELECT, INSERT, UPDATE and DELETE; 30 tables have RLS disabled and the two RLS-enabled tables have no policies. This proves broad grants and absent RLS protection in schema metadata, but does **not alone prove actual external endpoint reachability**. No unauthenticated REST probe or data mutation was performed. Keep production unchanged while validating reachability and staging a least-privilege fix; blind revocation/RLS enablement could break the service.
-- Auth project `site_url` reports `http://localhost:3000`; redirect allow-list is empty. Validate intended production URL and auth journeys before any configuration change.
-- Current read-only row counts: products 51 (all `published`), categories 491, brands 6, collections 3, articles 3, affiliate links 85, affiliate clicks 15; media and product_images are each empty. Aggregate counts are not a row-level preservation or integrity comparison.
-- Private backup bucket `alaya-backups` has 1,269 objects and about 30.7 GB of metadata-reported storage. Latest catalog backup naming pattern is a three-part gzip set; object completeness, checksums and restorable validity are unverified.
+## 2. Preserved Dec 17–18 `origin/main` Baseline & External Blockers
 
-## Architecture / data boundaries
-
-- `src/lib/db.ts` defaults to SQLite and enables PostgreSQL only when configured. No live backend identity is accessible.
-- Public/admin/API route groups exist in `src/app`; database and migration surface is in `src/lib/schema.ts`, `db/postgres/schema.sql`, and `supabase/migrations`.
-- Runtime media is not present in `uploads/`; data directory has no SQLite database. Tracked import files and seed JSON are not treated as production truth.
-- Affiliate redirect path is `/go/[slug]`; it validates outbound destinations before click writes and uses a tracking helper. Existing redirect safety tests pass. Production destinations/provider accounts are not inspected.
-- No destructive migration, product import, category rewrite, or production change was performed.
-
-## Remaining audit scope
-
-Catalogue write/publish gates, API authorization across route groups, affiliate-market behavior, collection visibility, public page claims/SEO, automation idempotency/scheduling, privacy/consent, media references, and performance still require systematic source review. Do not infer completeness from a passing build.
-
-## External verification limitations
-
-Read-only connected-storage inspection found a dated pre-restoration spreadsheet and research files in Drive, but no production DB backup bytes in the Drive folder named for production backups; Dropbox root listing was empty. The inspected spreadsheet labels catalog rows as research-only and leaves live-market/affiliate verification fields blank. Vercel metadata showed a main-branch deployment at the initial commit, but did not establish the active business-domain runtime. Supabase project discovery returned HTTP 401. See `PHASE-1-PRESERVATION-INVENTORY-2026-12-17.md` for evidence. No data-preservation comparison or real retailer validation can be asserted; no deploy occurred.
+- **Preserved from `origin/main` (`9fe029be`):** Security/dependency updates (`PR #399`: Next `16.5.3`, ESLint `10.17.0`, patched transitive deps), font preload removal (`PR #400`: `src/app/layout.tsx`), `BibaStoreLink`, `admin-navigation-simplification.guard.test.ts`, Supabase RLS migrations (`ALY-011` / `ALY-012` closed in [docs/PHASE-1-PRESERVATION-INVENTORY-2026-12-17.md](file:///C:/Users/rocki/.gemini/antigravity/scratch/Alaya-Insider-from-scratch/docs/PHASE-1-PRESERVATION-INVENTORY-2026-12-17.md) and `supabase-public-role-hardening.test.ts`).
+- **Lab vs. Field Performance:** Headless Chromium measured local lab `TTFB` (`13–409 ms`), `LCP` (`60–1,488 ms`), and `CLS <= 0.0583`. Real-user field CrUX / INP percentiles remain pending live traffic.
+- **Blocked External Items:** Hostinger production DB/uploads/secrets (`ALY-001/002/003`), live mojibake title cleanup (`ALY-015` waits for backup), remote Supabase backup download/restore verification (`ALY-013`), affiliate provider credentials, GitHub Actions CI billing (`ALY-017`), and production deployment.

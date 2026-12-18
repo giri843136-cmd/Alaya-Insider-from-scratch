@@ -26,7 +26,7 @@ const TIMESTAMP_TEXT = "to_char(now() at time zone 'utc', 'YYYY-MM-DD HH24:MI:SS
 const DATE_TEXT = "to_char(now() at time zone 'utc', 'YYYY-MM-DD')";
 
 /** Lift quoted literals and quoted identifiers out, remembering their order. */
-function tokenise(sql: string): { code: string; literals: string[] } {
+export function tokenise(sql: string): { code: string; literals: string[] } {
   const literals: string[] = [];
   let code = '';
   let i = 0;
@@ -98,6 +98,7 @@ function rewriteDateFunctions(code: string, literals: string[]): string {
       const pgFormat = fmt
         .replace(/%H/g, 'HH24')
         .replace(/%M/g, 'MI')
+        .replace(/%f/g, 'SS.MS')
         .replace(/%S/g, 'SS')
         .replace(/%Y/g, 'YYYY')
         .replace(/%m/g, 'MM')
@@ -243,18 +244,17 @@ export function translateSql(sql: string, options: TranslateOptions = {}): strin
 
   if (!pragma) {
     out = rewriteInsertOr(out, literals, options);
+    out = rewriteIsComparisons(out);
+    // Number placeholders BEFORE rewriteDateFunctions introduces `:MI:SS` / `::timestamp`
+    // and while string literals are still lifted out as markers.
+    let index = 0;
+    out = out.replace(/\?|(?<![A-Za-z0-9_:])[:$@](\w+)/g, () => `$${++index}`);
     out = rewriteDateFunctions(out, literals);
     out = rewriteLike(out);
-    out = rewriteIsComparisons(out);
     out = rewriteRowid(out);
     // `LIMIT offset, count` is SQLite-only; Postgres spells it the other way round.
     out = out.replace(/limit\s+(\?|\$\d+)\s*,\s*(\?|\$\d+)/gi, (_, offset: string, count: string) => `limit ${count} offset ${offset}`);
   }
-
-  // Number placeholders last: the literals are still lifted out, so a `?` inside
-  // a string can never consume a slot.
-  let index = 0;
-  out = out.replace(/\?/g, () => `$${++index}`);
 
   return restore(out, literals);
 }

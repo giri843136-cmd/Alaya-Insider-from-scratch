@@ -4,13 +4,13 @@ import { useState } from 'react';
 import PaidLinkTag from './PaidLinkTag';
 import HandoffNotice from './HandoffNotice';
 import { sendClickBeacon } from '@/lib/click-beacon';
-import { safeOutboundUrl } from '@/lib/outbound-url';
+import { safeOutboundUrl, withAffiliateTracking } from '@/lib/outbound-url';
 import { resolveDestination, storeRegionLabel, type ResolvedDestination, type StoreSlot } from '@/lib/store-labels';
 
 interface Props { product: any; compact?: boolean; }
 
 interface Destination {
-  key: 'in' | 'us';
+  key: string;
   href: string;
   /** Host without `www.` — what the visitor is actually being sent to. */
   host: string;
@@ -64,27 +64,26 @@ export default function DestinationSelector({ product, compact = false }: Props)
   // fire-and-forget and the browser is about to hand the page over.
   const [handoff, setHandoff] = useState<{ store: string; viaHop: boolean } | null>(null);
 
-  const toDestination = (key: 'in' | 'us', raw: unknown): Destination | null => {
-    const href = safeOutboundUrl(raw);
-    if (!href) return null;
-    // THE STORE THE SHOPPER THINKS IN (owner, 2026-11-30, extended 2026-12-04).
-    // "Shop at link.amazon" named the link, not the shop. A network deeplink
-    // (rzekl.com → chicme.com) had the same defect one layer further out: the
-    // panel named the middleman. The resolver unwraps the hop first, then the
-    // admin's Store name wins, then the marketplace the URL names, then the
-    // storefront this column serves, then the brand we are promoting.
-    const slot: StoreSlot = key === 'in' ? 'india' : 'global';
+  const toDestination = (
+    key: string,
+    raw: unknown,
+    slotOverride?: StoreSlot,
+    labelOverride?: string,
+    regionOverride?: string,
+  ): Destination | null => {
+    const safe = safeOutboundUrl(raw);
+    if (!safe) return null;
+    const href = withAffiliateTracking(safe, String(p.slug || ''));
+    const slot: StoreSlot = slotOverride ?? (key === 'in' ? 'india' : 'global');
     const identity = resolveDestination(
       href,
       slot,
-      key === 'in' ? p.india_store_label : p.global_store_label,
+      labelOverride ?? (key === 'in' ? p.india_store_label : p.global_store_label),
       p.brand_name,
     );
     const provider = identity.store;
     const amazon = identity.isAmazon;
-    // Never "Retailer": a shopper reads a region, and for an opaque short link
-    // the honest region is the one this column stands for.
-    const countryLabel = storeRegionLabel(identity, slot);
+    const countryLabel = regionOverride || storeRegionLabel(identity, slot);
     const flag = !amazon
       ? (slot === 'india' ? '🇮🇳' : '🌍')
       : provider === 'amazon.in' ? '🇮🇳'
@@ -111,10 +110,22 @@ export default function DestinationSelector({ product, compact = false }: Props)
     ? toDestination('us', p.us_affiliate_url || p.amazon_us_url || p.global_affiliate_url)
     : null;
 
-  const primaryStore = p.live_store === 'us' ? 'us' : 'in';
-  const ordered = (primaryStore === 'us' ? [usDest, indiaDest] : [indiaDest, usDest])
+  const extraDests = (Array.isArray(p.additional_retailers) ? p.additional_retailers : [])
+    .filter((entry: any) => entry && entry.active !== false && entry.active !== 0)
+    .map((entry: any, idx: number) => {
+      const countryStr = String(entry.country || entry.market || '').trim();
+      const slot: StoreSlot = /india|^in$/i.test(countryStr) ? 'india' : 'global';
+      const label = String(entry.name || entry.store_name || entry.retailer || entry.label || '').trim() || undefined;
+      return toDestination(`extra-${idx}`, entry.url || entry.affiliate_url, slot, label, countryStr || undefined);
+    })
     .filter(Boolean) as Destination[];
-  // The same href under both columns is one destination, not two choices.
+
+  const primaryStore = p.live_store === 'us' ? 'us' : 'in';
+  const ordered = [
+    ...(primaryStore === 'us' ? [usDest, indiaDest] : [indiaDest, usDest]),
+    ...extraDests,
+  ].filter(Boolean) as Destination[];
+  // The same href under multiple columns is one destination, not duplicate choices.
   const destinations = ordered.filter((d, i) => ordered.findIndex((o) => o.href === d.href) === i);
 
   if (destinations.length === 0) {
@@ -168,7 +179,7 @@ export default function DestinationSelector({ product, compact = false }: Props)
       href={d.href}
       target="_blank"
       rel="noopener noreferrer nofollow sponsored"
-      onClick={() => handleClick(d.key === 'in' ? 'india' : 'global', d.key, d)}
+      onClick={() => handleClick(d.key === 'in' || /^india$|\bin\b/i.test(d.countryLabel) ? 'india' : 'global', d.key, d)}
       className={
         isPrimary
           ? 'group block rounded-xl border p-5 transition-all duration-200 hover:shadow-md border-accent/15 bg-accent/[0.015] hover:border-accent/30'

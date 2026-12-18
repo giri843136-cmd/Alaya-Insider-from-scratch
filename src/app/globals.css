@@ -1280,8 +1280,8 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
   /* The source banners are 3:1; don't crop them into an almost square phone slot. */
   .storefront .department-hero-link { height: auto; aspect-ratio: 3 / 1; touch-action: pan-y; }
   .storefront .department-carousel-arrow { top: auto; bottom: calc(40px + (100% - 40px) / 2); transform: translateY(50%); width: 40px; height: 44px; font-size: 28px; }
-  .storefront .department-carousel-dots { position: static; max-width: none; justify-content: flex-start; flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-inline: contain; background: #f7f4f3; gap: 0; scrollbar-width: thin; }
-  .storefront .department-carousel-dots button { flex: 0 0 24px; width: 24px; height: 40px; }
+  .storefront .department-carousel-dots { position: static; max-width: none; justify-content: center; flex-wrap: wrap; overflow-x: visible; background: #f7f4f3; gap: 0; padding: 2px 6px; }
+  .storefront .department-carousel-dots button { flex: 0 0 20px; width: 20px; height: 34px; }
   .storefront .department-carousel-dots button::after { background: #b4aab5; box-shadow: none; }
   .storefront .department-carousel-dots button[aria-pressed='true']::after { background: #131f1c; }
   .storefront .home-shopping-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }

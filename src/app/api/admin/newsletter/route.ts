@@ -5,4 +5,3 @@
  * convention). The public route keeps its own gating unchanged.
  */
 export { GET } from '../../newsletter/route';
-export { POST } from '../../newsletter/route';

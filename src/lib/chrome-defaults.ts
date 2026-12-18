@@ -101,7 +101,7 @@ export const MENU_SEEDS: MenuSeed[] = [
 
 /** The announcement strip copy, byte-identical to the shipped homepage row. */
 export const ANNOUNCEMENT_SEED = {
-  text: 'New: Summer essentials now curated — Explore the collection',
+  text: 'Curated living across every department — discover verified picks worldwide',
   href: '/collections',
   visible: 'true',
 };
@@ -112,6 +112,12 @@ export interface AnnouncementChrome {
   visible: boolean;
 }
 
+export interface SocialLinkChrome {
+  label: string;
+  href: string;
+  key: 'social_instagram' | 'social_pinterest' | 'social_twitter';
+}
+
 export interface ChromeData {
   headerRail: ChromeLink[];
   footerShop: MenuRead;
@@ -119,6 +125,7 @@ export interface ChromeData {
   footerLegal: MenuRead;
   footerDiscover: MenuRead;
   announcement: AnnouncementChrome;
+  socials?: SocialLinkChrome[];
 }
 
 /** The seed for one location, shaped exactly like a DB read. */

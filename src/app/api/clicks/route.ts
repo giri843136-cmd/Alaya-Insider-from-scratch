@@ -78,7 +78,7 @@ function validateEvent(e: NormalizedEvent, client_hash: string): NormalizedEvent
       return null;
     }
   }
-  if (e.link_id && !e.product_id) {
+  if (e.link_id) {
     const known = db.prepare(`SELECT 1 FROM affiliate_links WHERE id = ? AND is_active = 1`).get(e.link_id);
     if (!known) {
       reject('unknown-link', client_hash);
@@ -118,19 +118,13 @@ function recordClick(e: NormalizedEvent, ua: string, country: string): void {
       db.prepare('UPDATE products SET global_click_count = global_click_count + 1 WHERE id = ?').run(e.product_id);
     }
   }
+  if (e.link_id) {
+    db.prepare('UPDATE affiliate_links SET click_count = click_count + 1 WHERE id = ?').run(e.link_id);
+  }
 }
 
 function handleEvent(e: NormalizedEvent, ua: string, country: string, client_hash: string): void {
   const db = getDb();
-  // TASK 18 unit 4 — opportunistic maintenance (marker-guarded, at most
-  // once per day each; one indexed SELECT when already run). Never breaks
-  // the beacon: both opportunists swallow their own errors.
-  maybePurgeExpiredClickData(db);
-  void maybeRunSnapshot({
-    env: { SNAPSHOT_DIR: process.env.SNAPSHOT_DIR, SNAPSHOT_KEEP: process.env.SNAPSHOT_KEEP, DATABASE_PATH: process.env.DATABASE_PATH },
-    appRoot: process.cwd(),
-    db,
-  });
   const normalized: NormalizedEvent = {
     ...e,
     source_page: (e.source_page || '').toString().slice(0, 200),
@@ -146,6 +140,13 @@ function handleEvent(e: NormalizedEvent, ua: string, country: string, client_has
   }
   // 3. Land it.
   recordClick(valid, ua, country);
+  // 4. Opportunistic maintenance after valid, rate-checked events.
+  maybePurgeExpiredClickData(db);
+  void maybeRunSnapshot({
+    env: { SNAPSHOT_DIR: process.env.SNAPSHOT_DIR, SNAPSHOT_KEEP: process.env.SNAPSHOT_KEEP, DATABASE_PATH: process.env.DATABASE_PATH },
+    appRoot: process.cwd(),
+    db,
+  });
 }
 
 function payloadFrom(body: any): NormalizedEvent {
@@ -167,7 +168,7 @@ export async function POST(req: NextRequest) {
     handleEvent(payloadFrom(body), ua, country, clientKey(req));
     return NextResponse.json({ success: true });
   } catch {
-    return NextResponse.json({ error: 'Click tracking failed' }, { status: 500 });
+    return new NextResponse(null, { status: 204 });
   }
 }
 

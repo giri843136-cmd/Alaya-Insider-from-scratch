@@ -44,6 +44,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
 
 import { IDENTITY_FILE, treeDigest, verifyBakedIdentity } from './lib/source-identity.mjs';
 
@@ -179,18 +180,77 @@ if (includeDb) {
   fs.writeFileSync(path.join(ROOT, 'data', 'alaya.db'), bytes);
 }
 
+function tarHeader(nameBuf, size, mode, mtimeSec, typeflag = '0') {
+  const hdr = Buffer.alloc(512, 0);
+  nameBuf.subarray(0, 100).copy(hdr, 0);
+  hdr.write(`${(mode & 0o7777).toString(8).padStart(7, '0')}\0`, 100, 8, 'ascii');
+  hdr.write('0000000\0', 108, 8, 'ascii');
+  hdr.write('0000000\0', 116, 8, 'ascii');
+  hdr.write(`${size.toString(8).padStart(11, '0')}\0`, 124, 12, 'ascii');
+  hdr.write(`${Math.max(0, mtimeSec).toString(8).padStart(11, '0')}\0`, 136, 12, 'ascii');
+  hdr.fill(0x20, 148, 156);
+  hdr.write(typeflag, 156, 1, 'ascii');
+  hdr.write('ustar\0', 257, 6, 'ascii');
+  hdr.write('00', 263, 2, 'ascii');
+  let sum = 0;
+  for (let i = 0; i < 512; i++) sum += hdr[i];
+  hdr.write(`${sum.toString(8).padStart(6, '0')}\0 `, 148, 8, 'ascii');
+  return hdr;
+}
+
+function paxRecord(key, value) {
+  const body = ` ${key}=${value}\n`;
+  let len = Buffer.byteLength(body, 'utf8') + 1;
+  while (true) {
+    const line = `${len}${body}`;
+    const actual = Buffer.byteLength(line, 'utf8');
+    if (actual === len) return Buffer.from(line, 'utf8');
+    len = actual;
+  }
+}
+
+function buildDeterministicTarGz(rootDir, relFiles) {
+  const chunks = [];
+  const pushPadded = (buf) => {
+    chunks.push(buf);
+    const rem = buf.length % 512;
+    if (rem) chunks.push(Buffer.alloc(512 - rem, 0));
+  };
+
+  const sorted = [...relFiles]
+    .map((p) => p.replace(/\\/g, '/'))
+    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+
+  for (const rel of sorted) {
+    const abs = path.join(rootDir, rel);
+    const stat = fs.statSync(abs);
+    if (!stat.isFile()) continue;
+    const data = fs.readFileSync(abs);
+    const posix = Buffer.from(rel, 'utf8');
+    const mode = (stat.mode & 0o111) !== 0 ? 0o755 : 0o644;
+    const mtimeSec = Math.floor(stat.mtimeMs / 1000);
+
+    if (posix.length > 100 || rel !== posix.toString('ascii')) {
+      const paxData = paxRecord('path', rel);
+      const paxName = Buffer.from(`PaxHeader/${path.basename(rel)}`.slice(0, 95), 'utf8');
+      chunks.push(tarHeader(paxName, paxData.length, 0o644, mtimeSec, 'x'));
+      pushPadded(paxData);
+    }
+
+    chunks.push(tarHeader(posix, data.length, mode, mtimeSec, '0'));
+    if (data.length) pushPadded(data);
+  }
+
+  chunks.push(Buffer.alloc(1024, 0));
+  return gzipSync(Buffer.concat(chunks));
+}
+
 // ── 5. Pack tracked files + the identity file ──────────────────────────────
-const listPath = path.join(os.tmpdir(), `alaya-deploy-${process.pid}.list`);
-fs.writeFileSync(listPath, [...tracked, IDENTITY_FILE].join('\0') + '\0');
 fs.mkdirSync(path.dirname(outPath), { recursive: true });
 try {
-  execFileSync('tar', ['--null', '-T', listPath, '-czf', outPath, '--sort=name', '--owner=0', '--group=0', '--numeric-owner'], {
-    cwd: ROOT,
-    stdio: ['ignore', 'pipe', 'inherit'],
-    maxBuffer: 64 * 1024 * 1024,
-  });
+  const archiveBytesBuf = buildDeterministicTarGz(ROOT, [...tracked, IDENTITY_FILE]);
+  fs.writeFileSync(outPath, archiveBytesBuf);
 } finally {
-  fs.rmSync(listPath, { force: true });
   if (dbCarried) fs.rmSync(path.join(ROOT, 'data', 'alaya.db'), { force: true });
 }
 

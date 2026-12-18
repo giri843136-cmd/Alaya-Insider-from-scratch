@@ -19,8 +19,10 @@ import { execFileSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { resolvePython3 } from '../../../testing/find-python';
 
 const SCRIPT = path.join(process.cwd(), 'scripts/vcommission-feed-to-import.py');
+const PYTHON = resolvePython3();
 
 /** Run the converter against a tiny feed and read its one-line summary. */
 function convert(ids: string[]): string {
@@ -36,7 +38,7 @@ function convert(ids: string[]): string {
     )
     .join('');
   fs.writeFileSync(feed, header + rows);
-  return execFileSync('python3', [SCRIPT, feed, out], { encoding: 'utf8' });
+  return execFileSync(PYTHON, [SCRIPT, feed, out], { encoding: 'utf8' });
 }
 
 describe('the supplier-id gate accepts a real feed, not one campaign', () => {

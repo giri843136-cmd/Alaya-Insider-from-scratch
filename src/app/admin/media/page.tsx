@@ -84,10 +84,13 @@ export default function AdminMedia() {
     if (!uploadInProgress.current) void uploadFiles(Array.from(e.dataTransfer.files));
   };
 
-  const handleDelete = async (id: string) => {
-    if (!confirm('Delete this file?')) return;
+  const handleDelete = async (m: any) => {
+    const promptMsg = m.in_use
+      ? `This image is currently used ${m.used_count} time(s) on the site. Deleting it may break images. Delete anyway?`
+      : 'Delete this file?';
+    if (!confirm(promptMsg)) return;
     try {
-      await writeAdmin('/api/admin/media', { method: 'DELETE', body: JSON.stringify({ id }) });
+      await writeAdmin('/api/admin/media', { method: 'DELETE', body: JSON.stringify({ id: m.id, force: Boolean(m.in_use) }) });
       showSuccess('File deleted');
     } catch (e: any) {
       const msg = e instanceof AdminWriteError ? e.error : (e?.message || 'Delete failed');
@@ -133,10 +136,9 @@ export default function AdminMedia() {
           </p>
           {/* TASK 9: the whole-catalogue provenance view. A spreadsheet sorts by
               UNVERIFIED; this page only ever shows the media library. */}
-          {/* Native navigation is intentional: this endpoint returns an attachment. */}
-          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
           <a
             href="/api/admin/image-provenance?download=1"
+            download="image-provenance.csv"
             className="mt-2 inline-flex text-xs font-medium text-accent underline decoration-line underline-offset-4 hover:decoration-accent"
           >
             Download image provenance + alt text (CSV)
@@ -251,8 +253,8 @@ export default function AdminMedia() {
               </div>
               <div className="p-2">
                 <p className="text-xs text-gray-600 truncate">{m.original_name}</p>
-                <p className="text-[10px] text-gray-400">
-                  {(m.file_size / 1024).toFixed(0)} KB ·{' '}
+                <p className="text-[10px] text-gray-500">
+                  {m.width && m.height ? `${m.width}×${m.height} · ` : ''}{(m.file_size / 1024).toFixed(0)} KB ·{' '}
                   <span className={m.in_use ? 'text-green-700' : 'text-red-600'}>
                     {m.in_use ? `used ×${m.used_count}` : 'unused'}
                   </span>
@@ -260,7 +262,7 @@ export default function AdminMedia() {
               </div>
               <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
                 <button onClick={() => copyUrl(m.url)} className="px-2 py-1 bg-white text-xs rounded">Copy URL</button>
-                <button onClick={() => handleDelete(m.id)} className="px-2 py-1 bg-red-500 text-white text-xs rounded">Delete</button>
+                <button onClick={() => handleDelete(m)} className="px-2 py-1 bg-red-500 text-white text-xs rounded">Delete</button>
               </div>
             </div>
           ))}

@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { resolvePython3 } from '../../../testing/find-python';
 
 /**
  * GUARD — the words printed about a product must match the product's OWN data.
@@ -20,6 +21,7 @@ import path from 'node:path';
  * The two generators now share ONE reader, so they cannot disagree again.
  */
 const SCRIPT = path.resolve(__dirname, '../../../scripts/complete-for-publish.py');
+const PYTHON = resolvePython3();
 
 function runCons(rows: Array<Record<string, string>>): string[] {
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'colour-')), 'rows.json');
@@ -33,7 +35,7 @@ spec.loader.exec_module(m)
 rows = json.load(open(${JSON.stringify(file)}))
 print(json.dumps([m.cons(r) for r in rows]))
 `;
-  const out = execFileSync('python3', ['-c', probe], { encoding: 'utf8' });
+  const out = execFileSync(PYTHON, ['-c', probe], { encoding: 'utf8' });
   return JSON.parse(out);
 }
 

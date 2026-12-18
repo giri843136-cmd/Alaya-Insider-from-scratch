@@ -18,7 +18,7 @@ export const dynamic = 'force-dynamic';
 
 export default function DiscoverPage() {
   return (
-    <main className="mx-auto max-w-[1180px] px-4 py-14 md:px-8 md:py-20">
+    <div className="mx-auto max-w-[1180px] px-4 py-14 md:px-8 md:py-20">
       <header className="mx-auto mb-10 max-w-2xl text-center">
         <p className="section-eyebrow mb-3">Discovery</p>
         <h1 className="font-serif text-[34px] leading-[1.1] tracking-tight text-[#1f2b33] md:text-[46px]">
@@ -31,6 +31,6 @@ export default function DiscoverPage() {
         </p>
       </header>
       <DiscoverClient />
-    </main>
+    </div>
   );
 }

@@ -11,21 +11,25 @@
  * fails, which is the tamper guarantee.
  */
 import fs from 'fs';
-import os from 'os';
 import path from 'path';
 import { spawnSync } from 'child_process';
+import { pathToFileURL } from 'url';
 
 const ROOT = process.cwd();
 const IDENTITY_FILE = '.build-identity.json';
 
 /** The verifier is ESM; run it the way the build does, in a child process. */
 function verify(dir: string): { ok: boolean; filesChecked: number; reason: string } {
+  const modUrl = pathToFileURL(path.join(ROOT, 'scripts/lib/source-identity.mjs')).href;
   const script = `
-    import { verifyBakedIdentity } from ${JSON.stringify(path.join(ROOT, 'scripts/lib/source-identity.mjs'))};
+    import { verifyBakedIdentity } from ${JSON.stringify(modUrl)};
     const r = verifyBakedIdentity(process.argv[1]);
     process.stdout.write(JSON.stringify({ ok: !!r.ok, filesChecked: r.filesChecked || 0, reason: r.reason || '' }));
   `;
   const out = spawnSync(process.execPath, ['--input-type=module', '-e', script, dir], { encoding: 'utf8' });
+  if (out.status !== 0 || !out.stdout?.trim()) {
+    throw new Error(`verifyBakedIdentity failed (exit ${out.status}): ${out.stderr || out.error?.message}`);
+  }
   return JSON.parse(out.stdout);
 }
 

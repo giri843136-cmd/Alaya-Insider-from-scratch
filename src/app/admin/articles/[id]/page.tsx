@@ -11,8 +11,9 @@ import { ClaimFlagBanner, type ClaimFlag } from '@/lib/claim-flag';
 
 export default function EditArticle() {
   const { id } = useParams();
-  const router = useRouter();
   const [form, setForm] = useState<any>(null);
+  const [categories, setCategories] = useState<Array<{ id: string; name: string; slug: string }>>([]);
+  const [loadError, setLoadError] = useState('');
   const [saving, setSaving] = useState(false);
   // Step 4: quiet auto-dismissing success; persistent-until-dismissed failure.
   const { success: showSuccess, error: showError } = useToast();
@@ -21,19 +22,32 @@ export default function EditArticle() {
   const contentRef = useRef<HTMLTextAreaElement | null>(null);
 
   useEffect(() => {
-    adminFetch(`/api/admin/articles/${id}`).then(r => r.json()).then(d => {
-      if (d.article) {
-        const a = d.article;
-        // related_products is stored as JSON-in-TEXT — normalize to a real
-        // array in state so the PUT single-encodes it (never double-encodes).
-        try {
-          a.related_products = typeof a.related_products === 'string'
-            ? JSON.parse(a.related_products || '[]')
-            : (a.related_products || []);
-        } catch { a.related_products = []; }
-        setForm(a);
-      }
-    });
+    Promise.all([
+      adminFetch(`/api/admin/articles/${id}`).then(async (r) => {
+        if (!r.ok) throw new Error('Unable to load article');
+        return r.json();
+      }),
+      adminFetch('/api/admin/article-categories')
+        .then((r) => (r.ok ? r.json() : { categories: [] }))
+        .catch(() => ({ categories: [] })),
+    ])
+      .then(([d, catData]) => {
+        setCategories(catData.categories || []);
+        if (d.article) {
+          const a = d.article;
+          // related_products is stored as JSON-in-TEXT — normalize to a real
+          // array in state so the PUT single-encodes it (never double-encodes).
+          try {
+            a.related_products = typeof a.related_products === 'string'
+              ? JSON.parse(a.related_products || '[]')
+              : (a.related_products || []);
+          } catch { a.related_products = []; }
+          setForm(a);
+        } else {
+          setLoadError('Article not found.');
+        }
+      })
+      .catch(() => setLoadError('Could not load article.'));
   }, [id]);
 
   // P9: explicit marker insertion at the author's cursor — never inferred.
@@ -71,7 +85,8 @@ export default function EditArticle() {
     setSaving(false);
   };
 
-  if (!form) return <p className="text-gray-400 text-sm">Loading...</p>;
+  if (loadError) return <p role="alert" className="text-red-600 text-sm">{loadError}</p>;
+  if (!form) return <p className="text-gray-500 text-sm">Loading...</p>;
 
   return (
     <div>
@@ -101,6 +116,14 @@ export default function EditArticle() {
         <div><label className="text-sm font-medium mb-1 block">Title</label>
           <input type="text" value={form.title} onChange={e => setForm((f: any) => ({ ...f, title: e.target.value }))}
             className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm" /></div>
+        <div><label className="text-sm font-medium mb-1 block">Category</label>
+          <select value={form.category_id || ''} onChange={e => setForm((f: any) => ({ ...f, category_id: e.target.value }))}
+            className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm bg-white">
+            <option value="">Uncategorised</option>
+            {categories.map((c) => (
+              <option key={c.id} value={c.id}>{c.name}</option>
+            ))}
+          </select></div>
         <div><label className="text-sm font-medium mb-1 block">Subtitle</label>
           <input type="text" value={form.subtitle || ''} onChange={e => setForm((f: any) => ({ ...f, subtitle: e.target.value }))}
             className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm" /></div>

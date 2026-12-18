@@ -152,7 +152,9 @@ function writeJournal(url: string, rows: number, digest: string, done: number): 
 
 export async function POST(req: NextRequest) {
   const user = await getAuthUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!user || !(user.permissions.all || user.permissions.products)) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
 
   let body: { url: string; mode: 'preview' | 'import'; images: 'link' | 'download' };
   try {
@@ -235,7 +237,7 @@ export async function POST(req: NextRequest) {
       sampleNeedsImage: needsImage,
       permittedLinks,
       fromArchive: fromArchive ?? null,
-      resumeFrom: readJournal(body.url, rows, digest),
+      resumeFrom: readJournal(body.url, archive ? 0 : rows, digest),
       note:
         (fromArchive
           ? `Read ${fromArchive.entry} out of the zip you linked (${fromArchive.entries} CSV file(s) in it). `
@@ -285,15 +287,17 @@ export async function POST(req: NextRequest) {
       );
     }
     const rows = result.totalRows;
-    const done = Math.min(startAt + (result.processed || 0), rows);
+    const progressed = startAt + (result.processed || 0);
+    const isComplete = !result.incomplete && progressed >= rows;
+    const done = isComplete ? Math.min(progressed, rows) : progressed;
     writeJournal(body.url, 0, digest, done);
     revalidateCatalogue();
     return NextResponse.json({
       mode: 'import',
-      rows,
+      rows: isComplete ? rows : Math.max(progressed, rows),
       processed: done,
-      remaining: Math.max(0, rows - done),
-      done: done >= rows,
+      remaining: isComplete ? 0 : Math.max(1, rows - done),
+      done: isComplete,
       created: result.created,
       updated: result.updated,
       refused: result.refused,
@@ -305,9 +309,9 @@ export async function POST(req: NextRequest) {
       fromArchive: fromArchive ?? null,
       resumeFrom: done,
       note:
-        done >= rows
+        isComplete
           ? `All ${rows.toLocaleString()} rows imported. Products keep the status the file gave them.`
-          : `Imported through row ${done.toLocaleString()} of ${rows.toLocaleString()} in this pass. ` +
+          : `Imported through row ${done.toLocaleString()} in this pass. ` +
             'Press Import again to carry on — nothing already imported is repeated.',
     });
   }

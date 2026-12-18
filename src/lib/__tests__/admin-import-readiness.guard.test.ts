@@ -11,9 +11,12 @@
  *   (2) the blocked state names the variable and the refusal (413) rather
  *       than saying "not configured".
  */
+import os from 'node:os';
+import path from 'node:path';
+
 process.env.AUTH_SECRET = 'readiness-secret-0123456789abcdef';
 process.env.NODE_ENV = 'test';
-process.env.DATABASE_PATH = `/tmp/readiness-${process.pid}.db`;
+process.env.DATABASE_PATH = path.join(os.tmpdir(), `readiness-${process.pid}.db`);
 process.env.ADMIN_SEED_PASSWORD = 'readiness-test-password-123';
 
 jest.mock('uuid', () => ({ v4: () => `u-${Math.random().toString(36).slice(2)}` }));

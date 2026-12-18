@@ -39,7 +39,12 @@ export async function POST(req: NextRequest) {
   const user = await getAuthUser();
   if (!user || !(user.permissions.all || user.permissions.content || user.permissions.settings)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const data = await req.json();
+  let data: any;
+  try {
+    data = await req.json();
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
+  }
   const db = getDb();
   const id = uuid();
   const maxOrder = (db.prepare('SELECT MAX(sort_order) as m FROM hero_slides').get() as any).m || 0;
@@ -56,6 +61,7 @@ export async function POST(req: NextRequest) {
       data.layout||'text-left', data.status||'draft', maxOrder + 1,
       data.start_date||null, data.end_date||null);
 
+  invalidateContent('homepage');
   return NextResponse.json({ id }, { status: 201 });
 }
 
@@ -151,6 +157,7 @@ export async function PUT(req: NextRequest) {
       next.layout, next.status, next.sort_order,
       next.start_date, next.end_date, data.id,
     );
+    invalidateContent('homepage');
     return NextResponse.json({ success: true });
   }
 
@@ -158,6 +165,7 @@ export async function PUT(req: NextRequest) {
   if (data.order) {
     const stmt = db.prepare('UPDATE hero_slides SET sort_order = ? WHERE id = ?');
     data.order.forEach((id: string, i: number) => stmt.run(i, id));
+    invalidateContent('homepage');
     return NextResponse.json({ success: true });
   }
 
@@ -169,7 +177,15 @@ export async function DELETE(req: NextRequest) {
   const user = await getAuthUser();
   if (!user || !(user.permissions.all || user.permissions.content || user.permissions.settings)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const { id } = await req.json();
+  let body: any;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
+  }
+  const id = typeof body?.id === 'string' ? body.id.trim() : '';
+  if (!id) return NextResponse.json({ error: 'Slide id is required' }, { status: 400 });
   getDb().prepare('DELETE FROM hero_slides WHERE id = ?').run(id);
+  invalidateContent('homepage');
   return NextResponse.json({ success: true });
 }

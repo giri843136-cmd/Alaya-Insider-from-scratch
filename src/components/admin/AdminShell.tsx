@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
 
-import { AuthContext, storeAuthToken, getAuthToken, clearAuthToken, writeAdmin, logoutAndInvalidateSession } from '@/lib/admin-auth-context';
+import { AuthContext, AdminWriteError, storeAuthToken, getAuthToken, clearAuthToken, writeAdmin, logoutAndInvalidateSession } from '@/lib/admin-auth-context';
 import ToastProvider from '@/components/admin/ToastProvider';
 
 interface AuthUser {
@@ -45,6 +45,7 @@ const navGroups = [
     { href: '/admin/newsletter', label: 'Newsletter' },
   ] },
   { label: 'Automations', items: [
+    { href: '/admin/automations', label: 'Automations & Assistant' },
     { href: '/admin/discovery', label: 'Discovery' },
     { href: '/admin/system-health', label: 'System health' },
     { href: '/admin/activity', label: 'Activity history' },
@@ -159,8 +160,15 @@ export default function AdminShell({
 
   if (view === 'checking') {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        <p className="text-gray-400 text-sm">Loading...</p>
+      <div className="min-h-screen bg-gray-50 flex">
+        <aside className="hidden lg:block w-56 bg-white border-r border-gray-100 shrink-0" aria-hidden="true" />
+        <div className="flex-1 flex flex-col min-w-0">
+          <header className="h-14 bg-white border-b border-gray-100 shrink-0" />
+          <main className="flex-1 p-4 sm:p-6">
+            <div className="h-7 w-44 rounded bg-gray-200/70 mb-6" />
+            <div className="h-96 w-full rounded-lg bg-white border border-gray-100" />
+          </main>
+        </div>
       </div>
     );
   }
@@ -228,7 +236,10 @@ export default function AdminShell({
             })}
           </nav>
           <div className="p-3 border-t border-gray-100">
-            <Link href="/" target="_blank" className="block px-3 py-2 text-xs text-gray-400 hover:text-accent">
+            <Link href="/admin/automations?tab=assistant" onClick={() => setSidebarOpen(false)} className="block px-3 py-2 text-xs font-medium text-accent hover:bg-gray-50 rounded-md">
+              Business Assistant →
+            </Link>
+            <Link href="/" target="_blank" className="block px-3 py-2 text-xs text-gray-500 hover:text-accent">
               View Site →
             </Link>
           </div>
@@ -304,8 +315,8 @@ function LoginForm({ onSuccess }: { onSuccess: (user: AuthUser) => void }) {
         setError(data?.error || 'Login failed');
         setLoading(false);
       }
-    } catch {
-      setError('Unable to connect. Please try again.');
+    } catch (err: any) {
+      setError(err instanceof AdminWriteError ? err.error : (err?.message || 'Sign in failed. Check your credentials and try again.'));
       setLoading(false);
     }
   };

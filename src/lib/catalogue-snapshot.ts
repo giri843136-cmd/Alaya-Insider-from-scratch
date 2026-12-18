@@ -102,7 +102,7 @@ export function buildCatalogueSnapshot(db: Database.Database): CatalogueSnapshot
     })),
     articles: (() => {
       try {
-        return (db.prepare('SELECT * FROM articles ORDER BY slug').all() as Row[]).map((row) => ({
+        return (db.prepare(`SELECT * FROM articles WHERE ${alive} ORDER BY slug`).all() as Row[]).map((row) => ({
           ...pick(row, ['id', 'category_id', 'author_id']),
           category_slug: articleCategories.get(row.category_id as string) ?? null,
         }));

@@ -90,7 +90,7 @@ export function reconcileFeed(
   options: SyncOptions,
 ): SyncReport {
   const db = getDb();
-  const { source, limit = 2000, dryRun = false, idColumn = 'india_asin' } = options;
+  const { source, limit = 2000, dryRun = false, idColumn = 'sku' } = options;
   const nowIso = (options.now ?? (() => new Date()))().toISOString();
   const report = emptyReport(source);
 
@@ -121,16 +121,20 @@ export function reconcileFeed(
       checked_at = excluded.checked_at
   `);
 
-  const touched = new Set<string>();
+  const writeAvailability = db.prepare(`
+    UPDATE products SET availability = ? WHERE id = ?
+  `);
 
   const apply = db.transaction((plans: Array<{ plan: SyncPlan; fact: FeedFact }>) => {
     for (const { plan, fact } of plans) {
-      touched.add(fact.externalId);
       const changed = plan.action === 'price-down' || plan.action === 'price-up'
         || plan.action === 'now-out-of-stock' || plan.action === 'back-in-stock';
+      const availabilityFilled = !changed && plan.action === 'same' && plan.availability === 'in_stock';
 
       if (changed) {
         writeRow.run(plan.price, plan.previousPrice, plan.availability, nowIso, plan.productId);
+      } else if (availabilityFilled) {
+        writeAvailability.run(plan.availability, plan.productId);
       }
       writeLedger.run(
         plan.productId, source, fact.externalId,

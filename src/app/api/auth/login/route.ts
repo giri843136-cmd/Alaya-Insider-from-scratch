@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
 
   try {
     const { email, password, twoFactorCode } = await req.json();
-    if (!email || !password) {
+    if (typeof email !== 'string' || typeof password !== 'string' || !email.trim() || !password) {
       return NextResponse.json({ error: 'Email and password required' }, { status: 400 });
     }
 
@@ -93,6 +93,7 @@ export async function POST(req: NextRequest) {
         );
       }
       if (typeof twoFactorCode !== 'string' || !/^\d{6}$/.test(twoFactorCode.trim())) {
+        recordFailure(accountKey, ipKey);
         return NextResponse.json({ error: 'Invalid 2FA code' }, { status: 401 });
       }
 
@@ -108,6 +109,7 @@ export async function POST(req: NextRequest) {
       });
       const delta = totp.validate({ token: twoFactorCode.trim(), window: 1 });
       if (delta === null) {
+        recordFailure(accountKey, ipKey);
         return NextResponse.json({ error: 'Invalid 2FA code' }, { status: 401 });
       }
       if (resolvedSecret.legacyPlaintext) {

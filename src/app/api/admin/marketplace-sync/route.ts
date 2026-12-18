@@ -67,8 +67,8 @@ function health(source: string): SourceHealth {
   `).get(source, source) as Record<string, unknown> | undefined;
 
   const outOfStock = db.prepare(
-    "SELECT COUNT(*) AS n FROM products WHERE COALESCE(availability,'') = 'out_of_stock' AND deleted_at IS NULL AND status = 'published'",
-  ).get() as { n: number } | undefined;
+    "SELECT COUNT(*) AS n FROM products WHERE COALESCE(availability,'') = 'out_of_stock' AND COALESCE(sync_source, '') = ? AND deleted_at IS NULL AND status = 'published'",
+  ).get(source) as { n: number } | undefined;
 
   const lastError = db.prepare(
     "SELECT last_error FROM product_market_sync WHERE source = ? AND last_result = 'failed' AND COALESCE(last_error,'') <> '' ORDER BY checked_at DESC LIMIT 1",
@@ -88,7 +88,9 @@ function health(source: string): SourceHealth {
 export async function GET() {
   ensureDbReady();
   const user = await getAuthUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!user || !(user.permissions.all || user.permissions.products)) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
 
   const db = getDb();
   // EVERY registered source, not a hand-written pair: a campaign that is imported

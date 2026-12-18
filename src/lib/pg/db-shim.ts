@@ -15,7 +15,7 @@
  */
 
 import { querySync, initBridge, type BridgeOptions } from './sync-bridge';
-import { splitStatements, isNoOpPragma } from './sql-to-pg';
+import { splitStatements, isNoOpPragma, tokenise } from './sql-to-pg';
 
 export interface RunResult {
   changes: number;
@@ -29,10 +29,15 @@ export interface Statement {
   readonly source: string;
 }
 
+export interface PgTransaction<A extends unknown[], R> {
+  (...args: A): R;
+  immediate: (...args: A) => R;
+}
+
 export interface PgDatabase {
   prepare: (sql: string) => Statement;
   exec: (sql: string) => PgDatabase;
-  transaction: <A extends unknown[], R>(fn: (...args: A) => R) => (...args: A) => R;
+  transaction: <A extends unknown[], R>(fn: (...args: A) => R) => PgTransaction<A, R>;
   pragma: (source: string) => unknown;
   close: () => void;
   readonly engine: 'postgres';
@@ -79,20 +84,24 @@ export function createPgDatabase(options: BridgeOptions = {}): PgDatabase {
     return api;
   };
 
-  const transaction = <A extends unknown[], R>(fn: (...args: A) => R) => (...args: A): R => {
-    querySync('begin', []);
-    try {
-      const result = fn(...args);
-      querySync('commit', []);
-      return result;
-    } catch (error) {
+  const transaction = <A extends unknown[], R>(fn: (...args: A) => R): PgTransaction<A, R> => {
+    const runTx = (...args: A): R => {
+      querySync('begin', []);
       try {
-        querySync('rollback', []);
-      } catch {
-        // A failed rollback must not mask the original failure.
+        const result = fn(...args);
+        querySync('commit', []);
+        return result;
+      } catch (error) {
+        try {
+          querySync('rollback', []);
+        } catch {
+          // A failed rollback must not mask the original failure.
+        }
+        throw error;
       }
-      throw error;
-    }
+    };
+    (runTx as PgTransaction<A, R>).immediate = runTx;
+    return runTx as PgTransaction<A, R>;
   };
 
   const pragma = (source: string): unknown => {
@@ -127,7 +136,8 @@ function flattenParams(sql: string, params: unknown[]): unknown[] {
   const flattened = flatten(params);
   if (flattened.length === 1 && flattened[0] !== null && typeof flattened[0] === 'object' && !Array.isArray(flattened[0])) {
     const record = flattened[0] as Record<string, unknown>;
-    const names = [...sql.matchAll(/[$@:](\w+)/g)].map((m) => m[1]);
+    const { code } = tokenise(sql);
+    const names = [...code.matchAll(/(?<![A-Za-z0-9_:])[:$@](\w+)/g)].map((m) => m[1]);
     if (names.length > 0) {
       return names.map((name) => {
         if (!(name in record)) throw new Error(`missing named parameter "${name}"`);

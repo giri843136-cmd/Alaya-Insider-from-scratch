@@ -3,8 +3,9 @@ import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { v4 as uuid } from 'uuid';
 import { safeOutboundUrl } from '@/lib/outbound-url';
-import { withAffiliateTracking } from '@/lib/affiliate-health';
+import { withAffiliateTracking } from '@/lib/outbound-url';
 import { getClientIP, rateLimit } from '@/lib/rate-limit';
+import { resolveVisitorStore } from '@/lib/geo';
 
 
 function safeReferrerPath(req: NextRequest): string {
@@ -58,16 +59,26 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
     // during admin writes/imports. Legacy or manually modified database rows
     // must never turn /go/<slug> into a javascript:, data:, credential-bearing,
     // or malformed redirect.
+    const indiaEnabled = product.india_active !== 0;
+    const globalEnabled = product.global_active !== 0;
     const candidates = destination === 'india'
-      ? [product.india_affiliate_url, product.global_affiliate_url, product.affiliate_url]
-      : [product.global_affiliate_url, product.affiliate_url];
+      ? [
+          ...(indiaEnabled ? [product.india_affiliate_url] : []),
+          ...(globalEnabled ? [product.global_affiliate_url, product.affiliate_url] : []),
+        ]
+      : (globalEnabled ? [product.global_affiliate_url, product.affiliate_url] : []);
     const redirectUrl = candidates.map(safeOutboundUrl).find(Boolean) || '';
 
     if (redirectUrl) {
+      const visitor = resolveVisitorStore(req.headers);
+      const store = destination === 'india' ? 'in' : (visitor.store === 'us' ? 'us' : 'in');
       // Track click with destination type — only when we really send them away.
       db.prepare(`INSERT INTO affiliate_clicks (id, product_id, destination_type, source_page, device, user_agent, referrer, clicked_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now'))`)
         .run(uuid(), product.id, destination, sourcePage, device, ua, sourcePage);
+      db.prepare(`INSERT INTO amazon_clicks (id, product_id, store, country, created_at)
+        VALUES (?, ?, ?, ?, datetime('now'))`)
+        .run(uuid(), product.id, store, visitor.country);
 
       // Update counters
       db.prepare('UPDATE products SET click_count = click_count + 1 WHERE id = ?').run(product.id);

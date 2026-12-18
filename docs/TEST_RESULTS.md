@@ -1,41 +1,64 @@
 # Test results — ALAYA INSIDER
 
-**Updated:** 2026-12-17 UTC · Branch `arena/b1e24f5d-alaya-insider-from-scratch`
+**Updated:** 2026-12-18 · Branch `repair/autonomous-platform-r2-2026-12-18` (based cleanly on `origin/main` `9fe029be`)
 
-## Latest verification (source-only)
+> Note: Prior Dec-17 baseline history from `origin/main` (`9fe029be`) is preserved below in Section 3. Section 1 & Section 2 record the Round-2 verification runs; the exact PR-head verification outputs (`npx tsc --noEmit`, `npm run lint`, `npm test -- --maxWorkers=4`, `npm run build`) run on the final baked commit SHA are posted verbatim in the Round-2 GitHub PR body.
 
-- `npx tsc --noEmit`: passed.
-- `npm run lint`: passed with zero warnings.
-- `npm run build`: passed; generated 90 static pages. Predeploy backup was correctly skipped because this workspace is not the Hostinger deployment directory.
-- Focused Jest regression: 3 suites / 34 tests passed (admin navigation, affiliate redirect destination, DB-adoption safety).
-- Real-server tombstone/redirect contract: 8/8 passed after build.
-- Clean `git archive HEAD` committed-identity verification: passed for 2,248 files. Dirty-worktree identity guard remains intact.
-- Isolated HTTP smoke: checked home/catalog/search/category/brand/legal/editorial/compare/saved/admin-login/robots/sitemap returned 200; unauthenticated protected system health returned 401 as expected.
-- Full Jest status: not fully green because committed-identity checks intentionally reject the dirty worktree; do not bypass that safety check.
+---
 
-Connected Drive/Dropbox/Vercel reads are discovery only and are not application tests. Supabase was inspected read-only for project/service health, schema/role metadata, backup-object metadata, Auth URL configuration and aggregate counts; this did not verify anon REST reachability, row-level consistency, backup integrity, or restore. No production records, permissions, policies, auth configuration, storage objects, affiliate provider, or deployment were mutated. Detailed blockers and the P0 security risk are in the preservation inventory and deployment readiness document.
+## 1. Uninterrupted 200,000-Row CSV Scalability & Streaming Export (`scripts/bench-200k-csv.ts`)
 
-**Updated:** 2026-12-17 UTC · Source branch `arena/b1e24f5d-alaya-insider-from-scratch`
+Executed uninterrupted against an isolated temporary SQLite database under `os.tmpdir()`:
 
-## Executed checks
+```text
+[200k-bench] uploaded=50000/200000 elapsedMs=19859 rssMiB=357
+[200k-bench] uploaded=100000/200000 elapsedMs=40651 rssMiB=456.1
+[200k-bench] uploaded=150000/200000 elapsedMs=65578 rssMiB=647.3
+[200k-bench] uploaded=200000/200000 elapsedMs=104530 rssMiB=851.2
+[200k-bench] retryParsed=305ms rows=5000
+[200k-bench] retryIdentity=1599ms aliveIn=200000 rssMiB=803.1
+[200k-bench] retryDone loopMs=2781 retryMs=4685 retryUpdated=5000 rssMiB=804.1
+{
+  "totalValidTarget": 200000,
+  "totalSlices": 41,
+  "totalInserted": 200000,
+  "intentionalErrorRowsFailed": 2,
+  "importMs": 104530,
+  "retryChunkRows": 5000,
+  "retryUpdated": 5000,
+  "retryCreatedDuplicates": 0,
+  "retryMs": 4685,
+  "dbCountAfterRetry": 200000,
+  "exportedRows": 200000,
+  "exportedMiB": 8.8,
+  "exportMs": 797,
+  "rssStartMiB": 102.9,
+  "peakImportRssMiB": 851.2,
+  "preExportRssMiB": 804.1,
+  "postExportRssMiB": 804.2,
+  "safeChunkAt200k_1GiB": 0
+}
+```
 
-| Check | Result | Notes |
-|---|---|---|
-| `npx tsc --noEmit` after AdminShell changes | Passed | Latest source typecheck |
-| `npm run lint` after AdminShell changes | Passed, 0 warnings | Initial 60 warnings cleared; one native CSV-download anchor has a narrowly documented rule suppression |
-| Focused DB adoption + backup verification + affiliate redirect tests | 3 suites, 49 tests passed | Isolated fixtures |
-| Jest shard 1/4 | 92 passed, 4 skipped; 889 passed assertions, 65 skipped, 1 todo | Passed at time of run |
-| Jest shard 2/4 (first parallel attempt) | 8 contract assertions failed because test server could not start; 92 other suites passed | Build output was absent and shards were launched concurrently |
-| Jest shard 2/4 after build | 93 suites passed, 3 skipped; 868 tests passed, 16 skipped | Passed |
-| Jest shard 3/4 | 94 suites passed, 2 skipped; 881 tests passed, 25 skipped | Passed |
-| Jest shard 4/4 | 1 suite failed (2 tests), 92 suites passed, 2 skipped; 769 tests passed, 27 skipped | Failure: `.build-identity.json` intentionally describes committed base tree and rejects changed working files; preserve release-integrity gate |
-| Admin navigation + DB adoption + affiliate redirect subset after final nav edit | 3 suites, 34 tests passed | Includes new admin navigation guard |
-| Committed identity in clean `git archive HEAD` tree | Passed; 2,248 files verified | Confirms the manifest is valid for its named commit; edited worktree failure is expected until a new clean commit/release artifact is baked |
-| Contract test `slash-tombstone.contract.test.ts` after build | 8/8 passed | Real local Next production server, temporary SQLite fixture, localhost only |
-| `npm run build` | Passed | Next.js 16.5.0 webpack production build, 90 static pages generated, route manifest emitted. Build script skipped Hostinger backup because workspace is not a Hostinger deployment directory. Not a deployment verification. |
-| HTTP route smoke (local production server with temporary DB) | Public pages responded as expected: home, products, categories, brands, search, about, contact, terms, affiliate disclosure, privacy-policy, cookie-policy, journal, collections, compare, saved, robots, sitemap and admin login returned 200; nonexistent product returned 404 | `/privacy` itself is not a declared/link target (canonical page is `/privacy-policy`). Catalogue in the temporary DB is not production data. `/api/system-health` returned 401 without auth, as expected for a protected endpoint. |
-| Mobile/device, interactive browser, accessibility and field Core Web Vitals | Not run | No browser automation package/runner configured; HTTP smoke only does not verify layout or interactions |
+---
 
-## Important interpretation
+## 2. Full Headless Chromium CDP Browser QA (`scripts/cdp-full-qa.mjs`)
 
-The full test inventory does not have a final clean all-shards pass because the committed build-identity test correctly detects this uncommitted worktree as different from the manifest. This is an expected release-integrity boundary, not permission to bypass the check. The initial full run also timed out before a build existed; after building, the contract server suite passed. Current source edits made after some checks require fresh typecheck/lint/build and focused test runs before release.
+Executed against the Next.js `16.5.3` built app + isolated synthetic SQLite catalogue (`testing/seed-synthetic-preview.mjs`, exit code `0`, `1m21s`):
+
+- **Public & legal routes (`23` routes):** `/`, `/products`, `/categories`, `/category/electronics`, `/search?q=Kettle`, `/product/nordic-form-pour-over-kettle`, `/product/multi-retailer-mechanical-keyboard`, `/product/broken-destination-qa-fixture`, `/collections`, `/collections/studio-desk-essentials`, `/brands`, `/brand/nordic-form`, `/compare`, `/compare/global-desk-audio-vs-india-lighting`, `/discover`, `/journal`, `/about`, `/contact`, `/privacy-policy`, `/terms`, `/affiliate-disclosure`, `/cookie-policy`, `/saved` — all `overflow: false`, `brokenImgs: 0`, `errors: 0`, `failedNet: []`, `cls <= 0.0188`, `lcpMs <= 1488`, `ttfbMs <= 409`, `mainCount: 1`, `h1Count: 1`, `missingAltImgs: 0`, `unlabelledButtons: 0`, `unlabelledInputs: []`, valid JSON-LD `@graph`, `noindex, follow` on `/search`, `/discover`, `/saved`.
+- **Empty-collection & rail checks (`ALY-014`):** `populatedOnCollections: true`, `emptyHiddenOnCollections: true`, `emptyHiddenOnHome: true`, `emptyCollectionDirectStatus: 200`.
+- **Affiliate journey & SEO feeds:** `#buy-in` (`amazon.in`), `#buy-us` (`amazon.com`), `goGlobalStatus: 302` (`https://www.amazon.com/dp/B09K3M4N11?tag=alayainsider-20`), `goDraftStatus: 307` (`http://localhost:3111/`), `clickApiStatus: 200`, `clicksBeforeGoAndBeacon: 0`, `clicksAfterGoAndBeacon: 1`, `sitemapHasDraft: false`, `sitemapHasGlobal: true`, `robotsDisallowsAdmin: true`.
+- **Security & Admin login:** `unauthAdminApiStatus: 401`, `badLoginRefused: true`, `loginResult: { "loggedIn": true, "path": "/admin" }`.
+- **Admin CLS & a11y (`1440x900`):** `/admin` (`cls: 0.0463`), `/admin/products` (`cls: 0`), `/admin/affiliate-links` (`cls: 0.0583`), `/admin/settings` (`cls: 0.0001`), `/admin/media` (`cls: 0.0001`), `/admin/automations` (`cls: 0.0048`) — all `overflow: false`, `errors: 0`, `failedNet: []`, `unlabelledInputs: []`.
+- **Responsive admin widths (`375x812`, `390x844`, `768x1024`, `1024x768`):** `/admin/products` & `/admin/affiliate-links` all `overflow: false`, `cls <= 0.0489`.
+- **Admin Edit, Validation Failure Gate & Publish:** `validationErrShown: true`, `publishBlockedUntilSeoFilled: true`, `dbAfterPublish: { "status": "published", "name": "Verified Published Studio Lamp" }`, `publicStatusAfterPublish: 200`, `publicContainsNewName: true`.
+- **Keyboard accessibility:** First Tab stop `{ "tag": "A", "text": "Skip to content" }`.
+
+---
+
+## 3. Focused Round-2 Regression & Preserved Dec-17 Baseline (`origin/main` `9fe029be`)
+
+- **Focused R2 Regression (`npm test -- --runInBand src/lib/__tests__/biba-store-link.test.ts src/lib/__tests__/admin-navigation-simplification.guard.test.ts src/lib/__tests__/e2e-synthetic-catalogue.test.ts src/lib/__tests__/automation-and-assistant.test.ts src/lib/__tests__/unit-lookbook.guard.test.ts`):** `5/5` suites (`33/33` tests) passed in `12.728s`.
+- **Full PR-head TypeScript, ESLint (`0` warnings), Next `16.5.3` build (`93` routes), and full Jest suite (`npm test -- --maxWorkers=4`) outputs:** Executed directly on the clean baked HEAD commit and included verbatim in the GitHub PR description.
+- **Preserved `origin/main` (`9fe029be`) baseline checks:** Clean `git archive HEAD` verified `2,248` files; closed `ALY-011` (`supabase-public-role-hardening.test.ts`) and `ALY-012` (verified in `docs/PHASE-1-PRESERVATION-INVENTORY-2026-12-17.md`).

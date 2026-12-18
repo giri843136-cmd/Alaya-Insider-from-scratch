@@ -203,18 +203,7 @@ export default function Header({
       {/* ── Row 1 — the orange commerce bar ─────────────────────────────── */}
       <div className="chrome-bar">
         <div className="container-page flex h-[58px] items-center gap-1.5 sm:gap-3">
-          <button
-            type="button"
-            onClick={() => setMobileOpen(true)}
-            aria-label="Open menu"
-            aria-expanded={mobileOpen}
-            className="flex h-9 items-center gap-1 rounded border border-transparent px-1.5 text-[13px] font-semibold text-white transition hover:border-white/40 lg:hidden"
-          >
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true">
-              <path d="M4 7h16M4 12h16M4 17h16" />
-            </svg>
-            <span className="hidden sm:inline">All</span>
-          </button>
+          {/* Wordmark */}
 
           {/* Wordmark */}
           <Link href="/" aria-label="Alaya Insider — home" className="group flex shrink-0 items-center gap-2 rounded px-1 py-1 hover:ring-1 hover:ring-white/30">
@@ -235,12 +224,9 @@ export default function Header({
           </div>
 
           <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:ml-0">
-            <Link href="/saved" className="hidden items-center rounded border border-transparent px-2 py-1.5 text-[12.5px] font-semibold leading-none text-white hover:border-white/40 lg:inline-flex">
-              Saved items
-            </Link>
             {/* Owner, 2026-11-30: comparing is the shopper's own choice, so the
                 chrome carries the count of what is already in their tray. */}
-            <CompareBadge className="hidden lg:inline-flex" />
+            <CompareBadge className="inline-flex" />
             <SavedBadge />
           </div>
         </div>

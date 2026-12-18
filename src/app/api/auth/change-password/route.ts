@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
-import { rateLimit, getClientIP, IP_UNTRUSTABLE } from '@/lib/rate-limit';
+import { rateLimit, getClientIP, IP_UNTRUSTABLE, loginIpRateLimitKey } from '@/lib/rate-limit';
 import {
   isLockedOut,
   recordFailure,
@@ -35,9 +35,12 @@ export async function POST(req: NextRequest) {
   ensureDbReady();
 
   const ip = getClientIP(req);
-  const rl = rateLimit(`login:${ip}`, 10, 60000);
-  if (!rl.allowed) {
-    return NextResponse.json({ error: 'Too many attempts. Please wait a moment.' }, { status: 429 });
+  const ipLimitKey = loginIpRateLimitKey(ip);
+  if (ipLimitKey) {
+    const rl = rateLimit(ipLimitKey, 10, 60000);
+    if (!rl.allowed) {
+      return NextResponse.json({ error: 'Too many attempts. Please wait a moment.' }, { status: 429 });
+    }
   }
 
   const authUser = await getAuthUser();

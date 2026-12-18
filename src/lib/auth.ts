@@ -98,7 +98,13 @@ export async function getAuthUser(): Promise<AuthUser | null> {
  */
 async function userFromToken(token: string): Promise<AuthUser | null> {
   const decoded = verifyToken(token);
-  if (!decoded) {
+  if (!decoded || typeof decoded !== 'object') {
+    return null;
+  }
+  if (typeof decoded.id !== 'string' || decoded.id.trim() === '') {
+    return null;
+  }
+  if (typeof decoded.exp !== 'number') {
     return null;
   }
 

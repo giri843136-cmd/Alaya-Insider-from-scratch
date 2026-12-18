@@ -16,7 +16,7 @@ import {
 import { cosine, rank, MAX_CANDIDATES, DEFAULT_MIN_SIMILARITY } from '../discovery/vector-index';
 import { toPublicMatch } from '../discovery/search';
 
-const read = (p: string) => fs.readFileSync(path.join(process.cwd(), p), 'utf8');
+const read = (p: string) => fs.readFileSync(path.join(process.cwd(), p), 'utf8').replace(/\r\n/g, '\n');
 
 /**
  * Source with comments removed. The honesty rules are about what the CODE

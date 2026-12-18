@@ -49,7 +49,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
     const restoredStatus = row.status && row.status !== 'archived' ? row.status : 'draft';
 
     db.prepare(
-      "UPDATE products SET deleted_at = NULL, status = ?, archived_at = NULL, updated_at = datetime('now') WHERE id = ?",
+      "UPDATE products SET deleted_at = NULL, status = ?, archived_at = NULL, updated_at = datetime('now') WHERE id = ? AND deleted_at IS NOT NULL",
     ).run(restoredStatus, id);
 
     db.prepare('INSERT INTO activity_logs (id, user_id, action, entity_type, entity_id, details) VALUES (?, ?, ?, ?, ?, ?)')

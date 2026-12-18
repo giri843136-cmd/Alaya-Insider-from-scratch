@@ -99,7 +99,8 @@ export function recordFailure(account: string, ip: string): void {
   const now = new Date().toISOString();
   const lockedUntil = new Date(Date.now() + LOCKOUT_MS).toISOString();
   ensureTable();
-  const upsert = getDb().prepare(`
+  const db = getDb();
+  const upsert = db.prepare(`
     INSERT INTO login_lockouts (identifier, fail_count, locked_until, last_failure_at)
     VALUES (?, ?, ?, ?)
     ON CONFLICT(identifier) DO UPDATE SET
@@ -107,15 +108,17 @@ export function recordFailure(account: string, ip: string): void {
       locked_until = excluded.locked_until,
       last_failure_at = excluded.last_failure_at
   `);
-  for (const id of [account, ip]) {
-    const row = getRow(id);
-    // A lock that has already expired does not count against the new window.
-    const stale = row?.locked_until ? !isActive(row.locked_until) : false;
-    const count = (stale ? 0 : row?.fail_count ?? 0) + 1;
-    // FIX G: the untrustable bucket keeps counting but never reaches a lock.
-    const mayLock = id !== UNTRUSTABLE_BUCKET;
-    upsert.run(id, count, mayLock && count >= MAX_FAILURES ? lockedUntil : null, now);
-  }
+  db.transaction(() => {
+    for (const id of [account, ip]) {
+      const row = getRow(id);
+      // A lock that has already expired does not count against the new window.
+      const stale = row?.locked_until ? !isActive(row.locked_until) : false;
+      const count = (stale ? 0 : row?.fail_count ?? 0) + 1;
+      // FIX G: the untrustable bucket keeps counting but never reaches a lock.
+      const mayLock = id !== UNTRUSTABLE_BUCKET;
+      upsert.run(id, count, mayLock && count >= MAX_FAILURES ? lockedUntil : null, now);
+    }
+  })();
 }
 
 /**

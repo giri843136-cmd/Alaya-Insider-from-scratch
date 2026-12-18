@@ -370,6 +370,36 @@ export function initializeDatabase() {
       key TEXT PRIMARY KEY,
       value TEXT DEFAULT ''
     );
+
+    -- Bulk background job & failure tracking
+    CREATE TABLE IF NOT EXISTS bulk_jobs (
+      kind       TEXT PRIMARY KEY,
+      status     TEXT NOT NULL DEFAULT 'idle',
+      state      TEXT NOT NULL DEFAULT '{}',
+      note       TEXT NOT NULL DEFAULT '',
+      started_at TEXT,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS bulk_job_failures (
+      kind    TEXT NOT NULL,
+      reason  TEXT NOT NULL,
+      count   INTEGER NOT NULL DEFAULT 0,
+      sample  TEXT NOT NULL DEFAULT '',
+      last_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (kind, reason)
+    );
+
+    -- Click maintenance & login lockout tables
+    CREATE TABLE IF NOT EXISTS click_maintenance (
+      key TEXT PRIMARY KEY,
+      last_run_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS login_lockouts (
+      identifier TEXT PRIMARY KEY,
+      fail_count INTEGER NOT NULL DEFAULT 0,
+      locked_until TEXT,
+      last_failure_at TEXT
+    );
   `);
 
   // Migration: add 2FA columns if missing (for existing databases)
@@ -551,7 +581,64 @@ export function initializeDatabase() {
   // migration is reversible by dropping these two tables and nothing else.
   applyDiscoverySchema(db);
 
+  // Central automation & audited assistant tables (additive).
+  applyAutomationSchema(db);
+
   return db;
+}
+
+/**
+ * Schema for scheduled/manual platform automations and audited assistant actions.
+ */
+function applyAutomationSchema(db: ReturnType<typeof getDb>): void {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS automation_jobs (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      category TEXT NOT NULL DEFAULT 'products',
+      description TEXT NOT NULL DEFAULT '',
+      schedule TEXT NOT NULL,
+      interval_minutes INTEGER NOT NULL DEFAULT 60,
+      is_enabled INTEGER NOT NULL DEFAULT 1,
+      max_retries INTEGER NOT NULL DEFAULT 2,
+      backoff_ms INTEGER NOT NULL DEFAULT 500,
+      last_run_at TEXT,
+      last_outcome TEXT DEFAULT '',
+      last_error TEXT DEFAULT '',
+      running_since TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS automation_runs (
+      id TEXT PRIMARY KEY,
+      job_id TEXT NOT NULL,
+      trigger_type TEXT NOT NULL DEFAULT 'manual',
+      status TEXT NOT NULL DEFAULT 'running',
+      attempts INTEGER NOT NULL DEFAULT 1,
+      started_at TEXT NOT NULL,
+      finished_at TEXT,
+      summary_json TEXT DEFAULT '{}',
+      error_details TEXT DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_automation_runs_job ON automation_runs(job_id, started_at DESC);
+
+    CREATE TABLE IF NOT EXISTS assistant_audit_logs (
+      id TEXT PRIMARY KEY,
+      actor_id TEXT DEFAULT '',
+      actor_name TEXT DEFAULT '',
+      question TEXT NOT NULL,
+      action_name TEXT DEFAULT '',
+      mode TEXT NOT NULL DEFAULT 'diagnose',
+      target_ids_json TEXT DEFAULT '[]',
+      before_snapshot_json TEXT DEFAULT '{}',
+      after_snapshot_json TEXT DEFAULT '{}',
+      outcome TEXT NOT NULL DEFAULT 'ok',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_assistant_audit_created ON assistant_audit_logs(created_at DESC);
+  `);
 }
 
 /**
@@ -734,25 +821,42 @@ function applyLexicalIndex(db: ReturnType<typeof getDb>): void {
         COALESCE((SELECT name FROM categories WHERE id = ${r}.subcategory_id), ''),
         COALESCE(${r}.short_description, '') || ' ' || COALESCE(${r}.why_we_recommend, '') || ' ' || COALESCE(${r}.tags, '')`;
 
+  // Migrate legacy FTS triggers that deleted by unindexed `pid` (O(N) scan per
+  // update/click) to O(log N) `rowid = old.rowid` triggers.
+  try {
+    const existingTrig = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = 'products_search_au'").get() as { sql?: string } | undefined;
+    if (existingTrig?.sql && !existingTrig.sql.includes('WHERE rowid = old.rowid')) {
+      db.exec(`
+        DROP TRIGGER IF EXISTS products_search_ai;
+        DROP TRIGGER IF EXISTS products_search_ad;
+        DROP TRIGGER IF EXISTS products_search_au;
+        DROP TRIGGER IF EXISTS brands_search_au;
+        DROP TRIGGER IF EXISTS categories_search_au;
+        DELETE FROM product_search;
+      `);
+    }
+  } catch {
+    /* best-effort upgrade of derived FTS index triggers */
+  }
+
   // Triggers keep the index in step with every writer: an import, a panel edit,
-  // an unpublish or a soft delete. A stale index that shows a deleted product
-  // would be worse than no index at all.
+  // an unpublish or a soft delete. Keyed on products.rowid for O(log N) updates.
   db.exec(`
     CREATE TRIGGER IF NOT EXISTS products_search_ai AFTER INSERT ON products BEGIN
-      INSERT INTO product_search(pid, name, brand, category, subcategory, description)
-      VALUES (${rowBody('new')});
+      INSERT INTO product_search(rowid, pid, name, brand, category, subcategory, description)
+      VALUES (new.rowid, ${rowBody('new')});
     END;
   `);
   db.exec(`
     CREATE TRIGGER IF NOT EXISTS products_search_ad AFTER DELETE ON products BEGIN
-      DELETE FROM product_search WHERE pid = old.id;
+      DELETE FROM product_search WHERE rowid = old.rowid;
     END;
   `);
   db.exec(`
-    CREATE TRIGGER IF NOT EXISTS products_search_au AFTER UPDATE ON products BEGIN
-      DELETE FROM product_search WHERE pid = old.id;
-      INSERT INTO product_search(pid, name, brand, category, subcategory, description)
-      VALUES (${rowBody('new')});
+    CREATE TRIGGER IF NOT EXISTS products_search_au AFTER UPDATE OF name, brand_id, category_id, subcategory_id, short_description, why_we_recommend, tags ON products BEGIN
+      DELETE FROM product_search WHERE rowid = old.rowid;
+      INSERT INTO product_search(rowid, pid, name, brand, category, subcategory, description)
+      VALUES (new.rowid, ${rowBody('new')});
     END;
   `);
   // A rename would otherwise leave the index quoting a name that no longer
@@ -760,15 +864,15 @@ function applyLexicalIndex(db: ReturnType<typeof getDb>): void {
   db.exec(`
     CREATE TRIGGER IF NOT EXISTS brands_search_au AFTER UPDATE OF name ON brands BEGIN
       UPDATE product_search SET brand = new.name
-       WHERE pid IN (SELECT id FROM products WHERE brand_id = new.id);
+       WHERE rowid IN (SELECT rowid FROM products WHERE brand_id = new.id);
     END;
   `);
   db.exec(`
     CREATE TRIGGER IF NOT EXISTS categories_search_au AFTER UPDATE OF name ON categories BEGIN
       UPDATE product_search SET category = new.name
-       WHERE pid IN (SELECT id FROM products WHERE category_id = new.id);
+       WHERE rowid IN (SELECT rowid FROM products WHERE category_id = new.id);
       UPDATE product_search SET subcategory = new.name
-       WHERE pid IN (SELECT id FROM products WHERE subcategory_id = new.id);
+       WHERE rowid IN (SELECT rowid FROM products WHERE subcategory_id = new.id);
     END;
   `);
 
@@ -781,8 +885,8 @@ function applyLexicalIndex(db: ReturnType<typeof getDb>): void {
     if (indexed !== products) {
       db.exec('DELETE FROM product_search');
       db.exec(`
-        INSERT INTO product_search(pid, name, brand, category, subcategory, description)
-        SELECT ${rowBody('p')} FROM products p
+        INSERT INTO product_search(rowid, pid, name, brand, category, subcategory, description)
+        SELECT p.rowid, ${rowBody('p')} FROM products p
       `);
     }
   } catch {

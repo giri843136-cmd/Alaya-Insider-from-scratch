@@ -22,8 +22,27 @@ export default function AdminSettings() {
   const [pwBusy, setPwBusy] = useState(false);
   const [pwMsg, setPwMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
 
+  const [loadError, setLoadError] = useState('');
+
   useEffect(() => {
-    adminFetch('/api/admin/settings').then(r => r.json()).then(d => { setSettings(d.settings || {}); setLoading(false); });
+    Promise.all([
+      adminFetch('/api/admin/settings').then(async (r) => {
+        if (!r.ok) throw new Error('Unable to load settings');
+        return r.json();
+      }),
+      adminFetch('/api/auth/me')
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
+    ])
+      .then(([settingsData, meData]) => {
+        setSettings(settingsData?.settings || {});
+        setTwoFaEnabled(Boolean(meData?.user?.two_factor_enabled));
+        setLoading(false);
+      })
+      .catch(() => {
+        setLoadError('Could not load settings. Refresh the page or sign in again.');
+        setLoading(false);
+      });
   }, []);
 
 
@@ -41,7 +60,23 @@ export default function AdminSettings() {
 
   const update = (key: string, value: string) => setSettings(s => ({ ...s, [key]: value }));
 
-  if (loading) return <div className="text-gray-400 text-sm">Loading settings...</div>;
+  if (loading) {
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center justify-between">
+          <h1 className="text-xl font-semibold text-gray-800">Settings</h1>
+          <div className="skeleton h-9 w-28 rounded-md" />
+        </div>
+        {Array.from({ length: 7 }).map((_, i) => (
+          <div key={i} className="bg-white border border-gray-100 rounded-lg p-6">
+            <div className="skeleton h-4 w-40 mb-3 rounded" />
+            <div className="skeleton h-20 w-full max-w-lg rounded" />
+          </div>
+        ))}
+      </div>
+    );
+  }
+  if (loadError) return <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{loadError}</div>;
 
   const groups = [
     { title: 'General', fields: [
@@ -55,18 +90,7 @@ export default function AdminSettings() {
     { title: 'Affiliate Disclosure', fields: [
       { key: 'affiliate_disclosure', label: 'Disclosure Text', textarea: true },
     ]},
-    { title: 'Shopping Destinations', desc: 'Configure the destination labels shown on product pages.', fields: [
-      { key: 'dest_section_heading', label: 'Section Heading' },
-      { key: 'dest_section_desc', label: 'Section Description' },
-      { key: 'dest_global_heading', label: 'Global — Heading' },
-      { key: 'dest_global_desc', label: 'Global — Description' },
-      { key: 'dest_global_cta', label: 'Global — CTA Button Text' },
-      { key: 'dest_india_heading', label: 'India — Heading' },
-      { key: 'dest_india_desc', label: 'India — Description' },
-      { key: 'dest_india_cta', label: 'India — CTA Button Text' },
-      { key: 'dest_disclaimer', label: 'Disclaimer Text' },
-    ]},
-    { title: 'Business details (structured data)', desc: 'Telephone and postal address published in the Organization JSON-LD so assistants can answer questions about the business. Left blank = omitted, never invented.', fields: [
+    { title: 'Business details (structured data)', desc: 'Published contact phone and postal address for site visitors and search engines. Leave blank to omit.', fields: [
       { key: 'contact_phone', label: 'Telephone (include country code, e.g. +91 80 1234 5678)' },
       { key: 'business_street', label: 'Street address' },
       { key: 'business_city', label: 'City' },
@@ -156,6 +180,7 @@ export default function AdminSettings() {
       setTwoFaEnabled(false);
       showToast('2FA disabled. Please sign in again.');
       router.replace('/admin/login');
+      router.refresh();
     } catch (e: any) {
       const msg = e instanceof AdminWriteError ? e.error : (e?.message || 'Failed to disable 2FA — it is still active');
       showToastError(msg);
@@ -182,13 +207,13 @@ export default function AdminSettings() {
           <p className={`text-xs mb-3 ${pwMsg.kind === 'ok' ? 'text-green-600' : 'text-red-600'}`} role={pwMsg.kind === 'ok' ? 'status' : 'alert'}>{pwMsg.text}</p>
         )}
         <div className="space-y-3 max-w-sm">
-          <input type="password" placeholder="Current password" autoComplete="current-password"
+          <input type="password" aria-label="Current password" placeholder="Current password" autoComplete="current-password"
             value={pwCurrent} onChange={e => setPwCurrent(e.target.value)}
             className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm" />
-          <input type="password" placeholder="New password (min 12 chars)" autoComplete="new-password"
+          <input type="password" aria-label="New password" placeholder="New password (min 12 chars)" autoComplete="new-password"
             value={pwNew} onChange={e => setPwNew(e.target.value)}
             className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm" />
-          <input type="password" placeholder="Confirm new password" autoComplete="new-password"
+          <input type="password" aria-label="Confirm new password" placeholder="Confirm new password" autoComplete="new-password"
             value={pwConfirm} onChange={e => setPwConfirm(e.target.value)}
             className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm" />
           <button onClick={handleChangePassword} disabled={pwBusy || !pwCurrent || !pwNew || !pwConfirm}
@@ -217,7 +242,7 @@ export default function AdminSettings() {
               </div>
               <p className="text-xs text-gray-600 mb-1">Can&apos;t scan? Enter this key manually: <code className="bg-white px-2 py-0.5 rounded border text-xs">{twoFaSetup.secret}</code></p>
               <div className="flex items-center gap-2 mt-3">
-                <input type="text" placeholder="Enter 6-digit code" value={twoFaCode} onChange={e => setTwoFaCode(e.target.value)}
+                <input type="text" aria-label="Two-factor verification code" placeholder="Enter 6-digit code" value={twoFaCode} onChange={e => setTwoFaCode(e.target.value)}
                   className="px-3 py-2 border border-gray-200 rounded-md text-sm w-40" />
                 <button onClick={handle2FAVerify} disabled={twoFaLoading || twoFaCode.length < 6}
                   className="px-4 py-2 bg-green-600 text-white text-sm rounded-md disabled:opacity-50">
@@ -244,18 +269,21 @@ export default function AdminSettings() {
             <h2 className="text-sm font-semibold text-gray-700 mb-1">{g.title}</h2>
             {(g as any).desc && <p className="text-xs text-gray-400 mb-4">{(g as any).desc}</p>}
             <div className="space-y-4 max-w-lg mt-3">
-              {g.fields.map((f: any) => (
+              {g.fields.map((f: any) => {
+                const inputId = `setting-${f.key}`;
+                return (
                 <div key={f.key}>
-                  <label className="text-xs font-medium text-gray-600 mb-1 block">{f.label}</label>
+                  <label htmlFor={inputId} className="text-xs font-medium text-gray-600 mb-1 block">{f.label}</label>
                   {f.textarea ? (
-                    <textarea rows={3} value={settings[f.key] || ''} onChange={e => update(f.key, e.target.value)}
+                    <textarea id={inputId} rows={3} value={settings[f.key] || ''} onChange={e => update(f.key, e.target.value)}
                       className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm" />
                   ) : (
-                    <input type="text" value={settings[f.key] || ''} onChange={e => update(f.key, e.target.value)}
+                    <input id={inputId} type="text" value={settings[f.key] || ''} onChange={e => update(f.key, e.target.value)}
                       className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm" />
                   )}
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         ))}

@@ -58,8 +58,9 @@ function prepareCached(db: Database.Database, sql: string): any {
 
 /** P4 ruling — one place, used by apply and preview alike. */
 export function findCategoryId(db: Database.Database, name: string): string | null {
-  const slug = slugify(name, { lower: true, strict: true });
-  const row = prepareCached(db, 'SELECT id FROM categories WHERE name = ? OR slug = ?').get(name, slug) as any;
+  const clean = name.trim();
+  const slug = slugify(clean, { lower: true, strict: true });
+  const row = prepareCached(db, 'SELECT id FROM categories WHERE LOWER(name) = LOWER(?) OR LOWER(slug) = LOWER(?)').get(clean, slug) as any;
   return row?.id ?? null;
 }
 
@@ -141,25 +142,27 @@ export function ensureBrand(db: Database.Database, name: string): { id: string; 
   const base = slugify(name, { lower: true, strict: true }) || 'brand';
   let slug = base;
   let n = 2;
-  while (db.prepare('SELECT 1 FROM brands WHERE slug = ?').get(slug)) slug = `${base}-${n++}`;
+  while (prepareCached(db, 'SELECT 1 FROM brands WHERE slug = ?').get(slug)) slug = `${base}-${n++}`;
   const id = uuid();
-  db.prepare('INSERT INTO brands (id, name, slug) VALUES (?, ?, ?)').run(id, name, slug);
+  prepareCached(db, 'INSERT INTO brands (id, name, slug) VALUES (?, ?, ?)').run(id, name, slug);
   return { id, created: true };
 }
 
 export function findBrandId(db: Database.Database, name: string): string | null {
-  const slug = slugify(name, { lower: true, strict: true });
-  const row = prepareCached(db, 'SELECT id FROM brands WHERE name = ? OR slug = ?').get(name, slug) as any;
+  const clean = name.trim();
+  const slug = slugify(clean, { lower: true, strict: true });
+  const row = prepareCached(db, 'SELECT id FROM brands WHERE LOWER(name) = LOWER(?) OR LOWER(slug) = LOWER(?)').get(clean, slug) as any;
   return row?.id ?? null;
 }
 
 /** Resolve a subcategory only when it is a child of the selected category. */
 export function findSubcategoryId(db: Database.Database, name: string, parentId: string): string | null {
-  const slug = slugify(name, { lower: true, strict: true });
+  const clean = name.trim();
+  const slug = slugify(clean, { lower: true, strict: true });
   const row = prepareCached(
     db,
-    'SELECT id FROM categories WHERE (name = ? OR slug = ?) AND parent_id = ?',
-  ).get(name, slug, parentId) as any;
+    'SELECT id FROM categories WHERE (LOWER(name) = LOWER(?) OR LOWER(slug) = LOWER(?)) AND parent_id = ?',
+  ).get(clean, slug, parentId) as any;
   return row?.id ?? null;
 }
 
@@ -334,6 +337,7 @@ export interface IdentityMaps {
   deletedByIndiaAsin: Map<string, { id: string; slug: string; name: string; status: string }>;
   deletedByUsAsin: Map<string, { id: string; slug: string; name: string; status: string }>;
   deletedByTitle: Map<string, { id: string; slug: string; name: string; status: string }>;
+  deletedBySlug?: Map<string, { id: string; slug: string; name: string; status: string }>;
 }
 
 /**
@@ -402,31 +406,38 @@ export function safeChunkSize(catalogueSize: number, budgetMiB: number, baseline
   return Math.max(0, Math.floor(rawRows / 100) * 100);
 }
 
+function asinOfUrl(u: unknown): string | null {
+  const m = typeof u === 'string' ? u.match(/(?:\/dp\/|\/gp\/product\/)([A-Z0-9]{10})/i) : null;
+  return m ? m[1].toUpperCase() : null;
+}
+
 export function buildIdentityMaps(db: Database.Database): IdentityMaps {
-  const rows = db.prepare(
+  const stmt = prepareCached(
+    db,
     'SELECT id, name, slug, status, deleted_at, india_affiliate_url, us_affiliate_url, affiliate_url, global_affiliate_url FROM products',
-  ).all() as any[];
-  const asinOf = (u: unknown): string | null => {
-    const m = typeof u === 'string' ? u.match(/dp\/([A-Z0-9]{10})/) : null;
-    return m ? m[1] : null;
-  };
+  ) as { iterate?: () => IterableIterator<any>; all: () => any[] };
+  const rows = typeof stmt.iterate === 'function' ? stmt.iterate() : stmt.all();
   const maps: IdentityMaps = {
     aliveByIndiaAsin: new Map(), aliveByUsAsin: new Map(), aliveByTitle: new Map(),
     deletedByIndiaAsin: new Map(), deletedByUsAsin: new Map(), deletedByTitle: new Map(),
+    deletedBySlug: new Map(),
   };
   for (const r of rows) {
     const dead = r.deleted_at != null;
+    // Retain only the slim descriptor so large catalogues don't pin raw URL strings.
+    const slim = { id: r.id, slug: r.slug, name: r.name, status: r.status };
+    if (dead && r.slug && !maps.deletedBySlug!.has(r.slug)) maps.deletedBySlug!.set(r.slug, slim);
     const inMap = dead ? maps.deletedByIndiaAsin : maps.aliveByIndiaAsin;
     const usMap = dead ? maps.deletedByUsAsin : maps.aliveByUsAsin;
     const titleMap = dead ? maps.deletedByTitle : maps.aliveByTitle;
     for (const u of [r.india_affiliate_url, r.affiliate_url, r.global_affiliate_url]) {
-      const a = asinOf(u);
-      if (a && !inMap.has(a)) inMap.set(a, r);
+      const a = asinOfUrl(u);
+      if (a && !inMap.has(a)) inMap.set(a, slim);
     }
-    const us = asinOf(r.us_affiliate_url);
-    if (us && !usMap.has(us)) usMap.set(us, r);
+    const us = asinOfUrl(r.us_affiliate_url);
+    if (us && !usMap.has(us)) usMap.set(us, slim);
     const tk = normalizeTitleKey(r.name);
-    if (tk && !titleMap.has(tk)) titleMap.set(tk, r);
+    if (tk && !titleMap.has(tk)) titleMap.set(tk, slim);
   }
   return maps;
 }
@@ -456,23 +467,33 @@ function findBinnedProduct(
   db: Database.Database,
   row: ImportRow,
   baseSlug: string,
+  identity?: IdentityMaps,
 ): { id: string; slug: string; name: string; status: string } | null {
-  const bySlug = db
-    .prepare('SELECT id, slug, name, status FROM products WHERE slug = ? AND deleted_at IS NOT NULL')
-    .get(baseSlug) as any;
+  if (identity?.deletedBySlug) {
+    const bySlug = identity.deletedBySlug.get(baseSlug);
+    if (bySlug) return bySlug;
+    const india = row.india_asin ? identity.deletedByIndiaAsin.get(row.india_asin) : undefined;
+    if (india) return india;
+    const us = row.us_asin ? identity.deletedByUsAsin.get(row.us_asin) : undefined;
+    if (us) return us;
+    return null;
+  }
+  const bySlug = prepareCached(
+    db,
+    'SELECT id, slug, name, status FROM products WHERE slug = ? AND deleted_at IS NOT NULL',
+  ).get(baseSlug) as any;
   if (bySlug) return bySlug;
   const asin = rowAsin(row);
   if (!asin) return null;
   const like = `%${asin}%`;
-  const byAsin = db
-    .prepare(
-      `SELECT id, slug, name, status FROM products
-        WHERE deleted_at IS NOT NULL
-          AND (india_affiliate_url LIKE ? OR us_affiliate_url LIKE ?
-               OR global_affiliate_url LIKE ? OR affiliate_url LIKE ?)
-        LIMIT 1`,
-    )
-    .get(like, like, like, like) as any;
+  const byAsin = prepareCached(
+    db,
+    `SELECT id, slug, name, status FROM products
+      WHERE deleted_at IS NOT NULL
+        AND (india_affiliate_url LIKE ? OR us_affiliate_url LIKE ?
+             OR global_affiliate_url LIKE ? OR affiliate_url LIKE ?)
+      LIMIT 1`,
+  ).get(like, like, like, like) as any;
   return byAsin || null;
 }
 
@@ -483,24 +504,30 @@ function restoreFromBin(
   row: ImportRow,
   userId: string,
   warnings: string[],
+  identity?: IdentityMaps,
 ): void {
-  db.prepare(
+  prepareCached(
+    db,
     "UPDATE products SET deleted_at = NULL, archived_at = NULL, status = ?, updated_at = datetime('now') WHERE id = ?",
   ).run(row.status || 'draft', product.id);
+  identity?.deletedBySlug?.delete(product.slug);
+  if (row.india_asin) identity?.deletedByIndiaAsin.delete(row.india_asin);
+  if (row.us_asin) identity?.deletedByUsAsin.delete(row.us_asin);
   // A restore is the administrator overruling their own delete, so the records
   // that stop a rebuild from re-creating the page go with it (same rule as
   // POST /products/:id/restore and the shipped-seed loader).
   try {
-    db.prepare('DELETE FROM product_deletions WHERE slug = ?').run(product.slug);
+    prepareCached(db, 'DELETE FROM product_deletions WHERE slug = ?').run(product.slug);
   } catch {
     /* older schema on a live host */
   }
   try {
-    db.prepare('DELETE FROM purged_products WHERE slug = ?').run(product.slug);
+    prepareCached(db, 'DELETE FROM purged_products WHERE slug = ?').run(product.slug);
   } catch {
     /* older schema on a live host */
   }
-  db.prepare(
+  prepareCached(
+    db,
     'INSERT INTO activity_logs (id, user_id, action, entity_type, entity_id, details) VALUES (?, ?, ?, ?, ?, ?)',
   ).run(uuid(), userId, 'restored', 'product', product.id, `Product "${product.name}" restored by import`);
   warnings.push(
@@ -555,9 +582,9 @@ export function insertProduct(
     null;
   // A row for a product the panel deleted restores it (see findBinnedProduct).
   let restored = false;
-  const binned = asinMatch ? null : findBinnedProduct(db, row, baseSlug);
+  const binned = asinMatch ? null : findBinnedProduct(db, row, baseSlug, identity);
   if (binned) {
-    restoreFromBin(db, binned, row, userId, warnings);
+    restoreFromBin(db, binned, row, userId, warnings, identity);
     restored = true;
   }
   /**
@@ -731,25 +758,39 @@ export function insertProduct(
     ).run(...cols.map(c => c[1]), updatedStatus, updatedStatus, asinMatch.id);
 
     const previousSlug = asinMatch.slug;
-    // Keep all in-memory identity maps truthful if the operator intentionally
-    // changes a slug or product name in the same CSV import.
-    for (const map of [identity.aliveByIndiaAsin, identity.aliveByUsAsin, identity.aliveByTitle]) {
-      for (const value of map.values()) {
-        if (value.id === asinMatch.id) {
-          value.slug = requestedSlug;
-          value.name = row.name;
-          value.status = updatedStatus;
-        }
-      }
-    }
+    const previousTitleKey = normalizeTitleKey(asinMatch.name || existing.name);
+    const dbTitleKey = normalizeTitleKey(existing.name);
     const updatedTitleKey = normalizeTitleKey(row.name);
-    for (const [key, value] of identity.aliveByTitle.entries()) {
-      if (value.id === asinMatch.id && key !== updatedTitleKey) identity.aliveByTitle.delete(key);
+    const syncEntry = (entry: { id: string; slug: string; name: string; status?: string } | undefined) => {
+      if (entry && entry.id === asinMatch.id) {
+        entry.slug = requestedSlug;
+        entry.name = row.name;
+        entry.status = updatedStatus;
+      }
+    };
+    syncEntry(asinMatch);
+    for (const k of [
+      row.india_asin,
+      asinOfUrl(existing.india_affiliate_url),
+      asinOfUrl(existing.affiliate_url),
+      asinOfUrl(existing.global_affiliate_url),
+    ]) {
+      if (k) syncEntry(identity.aliveByIndiaAsin.get(k));
+    }
+    for (const k of [row.us_asin, asinOfUrl(existing.us_affiliate_url)]) {
+      if (k) syncEntry(identity.aliveByUsAsin.get(k));
+    }
+    for (const oldKey of [previousTitleKey, dbTitleKey]) {
+      if (!oldKey || oldKey === updatedTitleKey) continue;
+      const oldOwner = identity.aliveByTitle.get(oldKey);
+      if (oldOwner && oldOwner.id === asinMatch.id) identity.aliveByTitle.delete(oldKey);
     }
     if (updatedTitleKey) {
       const titleOwner = identity.aliveByTitle.get(updatedTitleKey);
       if (!titleOwner || titleOwner.id === asinMatch.id) {
         identity.aliveByTitle.set(updatedTitleKey, { id: asinMatch.id, slug: requestedSlug, name: row.name, status: updatedStatus });
+      } else {
+        syncEntry(titleOwner);
       }
     }
 
@@ -758,7 +799,7 @@ export function insertProduct(
         `Product "${previousSlug}" updated in place from CSV (asin ${matchAsin} match)`);
 
     // Future rows must match the UPDATED row (same map instance).
-    const nowAlive = { id: asinMatch.id, slug: asinMatch.slug, name: asinMatch.name, status: asinMatch.status ?? '' };
+    const nowAlive = { id: asinMatch.id, slug: requestedSlug, name: row.name, status: updatedStatus ?? '' };
     if (row.india_asin && !identity.aliveByIndiaAsin.has(row.india_asin)) {
       identity.aliveByIndiaAsin.set(row.india_asin, nowAlive);
     }
@@ -822,27 +863,21 @@ export function insertProduct(
   // that genuinely differs.
   const tombstoned = (() => {
     try {
-      if (db.prepare('SELECT 1 FROM product_deletions WHERE slug = ?').get(baseSlug)) return 'deleted in the admin panel';
-      if (db.prepare('SELECT 1 FROM purged_products WHERE slug = ?').get(baseSlug)) return 'permanently purged';
+      if (prepareCached(db, 'SELECT 1 FROM product_deletions WHERE slug = ?').get(baseSlug)) return 'deleted in the admin panel';
+      if (prepareCached(db, 'SELECT 1 FROM purged_products WHERE slug = ?').get(baseSlug)) return 'permanently purged';
     } catch {
       /* older schema: no tombstone tables yet */
     }
     return null;
   })();
   if (tombstoned) {
-    // The binned row (if any) was already restored above with its own id. This
-    // is the case where nothing is left to restore — the slug was purged, or an
-    // older tombstone outlived its row — and the file asks for the product
-    // again. An import row IS an explicit instruction from the administrator, so
-    // the record is cleared and the product is created under the SAME URL, never
-    // a `<slug>-2`. The row says so.
     try {
-      db.prepare('DELETE FROM product_deletions WHERE slug = ?').run(baseSlug);
+      prepareCached(db, 'DELETE FROM product_deletions WHERE slug = ?').run(baseSlug);
     } catch {
       /* older schema */
     }
     try {
-      db.prepare('DELETE FROM purged_products WHERE slug = ?').run(baseSlug);
+      prepareCached(db, 'DELETE FROM purged_products WHERE slug = ?').run(baseSlug);
     } catch {
       /* older schema */
     }

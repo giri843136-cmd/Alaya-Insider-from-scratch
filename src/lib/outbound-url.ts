@@ -15,6 +15,22 @@
  * treat '' as "no link", which the buy panel already renders as "Shopping links
  * are temporarily unavailable" rather than a dead button.
  */
+function isPrivateOrLocalHost(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (!host) return true;
+  if (host === 'localhost' || host === '::1' || host === '::') return true;
+  if (host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal')) return true;
+  if (!host.includes('.') && !host.includes(':')) return true;
+  if (/^(0\.|10\.|127\.|169\.254\.|192\.168\.)/.test(host)) return true;
+  const rfc1918 = /^172\.(\d{1,3})\./.exec(host);
+  if (rfc1918) {
+    const second = Number(rfc1918[1]);
+    if (second >= 16 && second <= 31) return true;
+  }
+  if (/^(fe80|fc00|fd[0-9a-f]{2}):/i.test(host)) return true;
+  return false;
+}
+
 export function safeOutboundUrl(value: unknown): string {
   if (typeof value !== 'string') return '';
   const raw = value.trim();
@@ -25,6 +41,7 @@ export function safeOutboundUrl(value: unknown): string {
     const url = new URL(raw);
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return '';
     if (!url.hostname || url.username || url.password) return '';
+    if (isPrivateOrLocalHost(url.hostname)) return '';
     return url.toString();
   } catch {
     return '';
@@ -52,4 +69,26 @@ export function withSafeAffiliateUrls<T extends Record<string, any>>(row: T): T 
 export function isAmazonHost(hostname: string): boolean {
   const host = String(hostname || '').toLowerCase().replace(/^www\./, '');
   return /^amazon\.[a-z]{2,3}(\.[a-z]{2})?$/.test(host);
+}
+
+export const ADMITAD_HOSTS = new Set(['ad.admitad.com', 'rzekl.com', 'www.rzekl.com']);
+
+/**
+ * Append Admitad subid attribution at the outbound boundary when missing.
+ * Pure & client-safe so PDP anchors and /go/[slug] apply identical tracking.
+ */
+export function withAffiliateTracking(raw: string, slug: string): string {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return raw;
+  }
+  if (!ADMITAD_HOSTS.has(url.hostname.toLowerCase())) return raw;
+  if (!url.searchParams.get('subid')) url.searchParams.set('subid', 'alayainsider');
+  if (!url.searchParams.get('subid1')) {
+    const value = String(slug || '').trim().slice(0, 64);
+    if (value) url.searchParams.set('subid1', value);
+  }
+  return url.toString();
 }

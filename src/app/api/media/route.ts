@@ -18,9 +18,9 @@ import { ensureMediaStorage } from '@/lib/media-storage';
 const USAGE_SOURCES: [string, string[]][] = [
   ['categories', ['image', 'banner_image', 'banner_image_mobile']],
   ['products', ['primary_image', 'thumbnail', 'gallery_images']],
-  ['hero_slides', ['image', 'image_mobile']],
-  ['collections', ['image']],
-  ['articles', ['image', 'featured_image']],
+  ['hero_slides', ['desktop_image', 'tablet_image', 'mobile_image', 'image', 'image_mobile']],
+  ['collections', ['cover_image', 'image']],
+  ['articles', ['featured_image', 'image', 'content']],
   ['brands', ['logo']],
 ];
 
@@ -31,7 +31,7 @@ function buildUsageMap(db: ReturnType<typeof getDb>): Map<string, number> {
     try {
       available = (db.prepare(`PRAGMA table_info(${table})`).all() as any[]).map((c) => String(c.name));
     } catch {
-      continue; // table absent in this schema
+      continue;
     }
     for (const column of columns) {
       if (!available.includes(column)) continue;
@@ -42,8 +42,6 @@ function buildUsageMap(db: ReturnType<typeof getDb>): Map<string, number> {
         continue;
       }
       for (const row of rows) {
-        // gallery_images holds a JSON array; the regex works for that AND for a
-        // plain single URL, so one scan covers both shapes.
         for (const m of String(row.v).matchAll(/\/api\/uploads\/[A-Za-z0-9._-]+/g)) {
           refs.set(m[0], (refs.get(m[0]) || 0) + 1);
         }
@@ -74,11 +72,30 @@ export async function DELETE(req: NextRequest) {
   const user = await getAuthUser();
   if (!user || !user.permissions.all) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const { id } = await req.json();
+  let body: any;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON body.' }, { status: 400 });
+  }
+  const id = typeof body?.id === 'string' ? body.id.trim() : '';
+  if (!id) return NextResponse.json({ error: 'Media id is required.' }, { status: 400 });
   const db = getDb();
 
   const item = db.prepare('SELECT * FROM media WHERE id = ?').get(id) as any;
   if (!item) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+
+  const usedCount = buildUsageMap(db).get(String(item.url || '')) || 0;
+  if (usedCount > 0 && body?.force !== true) {
+    return NextResponse.json(
+      {
+        error: `Image is currently referenced in ${usedCount} place(s). Remove references first or confirm forced deletion.`,
+        used_count: usedCount,
+        in_use: true,
+      },
+      { status: 409 },
+    );
+  }
 
   // Delete from the same persistent directory used by the upload route.
   // A database filename is data, not a path: accept only a single leaf name

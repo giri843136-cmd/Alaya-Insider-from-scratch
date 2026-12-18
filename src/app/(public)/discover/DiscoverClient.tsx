@@ -223,6 +223,7 @@ export default function DiscoverClient() {
             <input
               ref={inputRef}
               type="file"
+              aria-label="Upload product photo"
               accept="image/jpeg,image/png,image/webp,image/gif"
               onChange={(e) => accept(e.target.files?.[0])}
               className="sr-only"

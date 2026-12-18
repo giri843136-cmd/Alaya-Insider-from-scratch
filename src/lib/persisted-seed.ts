@@ -136,7 +136,7 @@ export function refreshPersistedSeedNow(why = 'write'): SeedRefreshResult {
  */
 export function queueSeedRefresh(why = 'write'): void {
   queued = true;
-  if (timer) return;
+  if (timer) clearTimeout(timer);
   timer = setTimeout(() => {
     timer = null;
     if (!queued) return;

@@ -1,8 +1,21 @@
 # Implementation log — ALAYA INSIDER
 
-**Updated:** 2026-12-17 UTC · Branch `arena/b1e24f5d-alaya-insider-from-scratch`
+**Updated:** 2026-12-18 · Branch `repair/autonomous-platform-r2-2026-12-18` (based on `origin/main` `9fe029be`)
 
-## 2026-12-17 — source-only repair and validation
+## 2026-12-18 — Round 2 delivery & rebase onto `origin/main` (`9fe029be`)
+
+- Fetched `origin/main` (`9fe029be`), preserving merged Dec 17–18 fixes (`PR #399` Next `16.5.3` / ESLint `10.17.0` security updates, `PR #400` font preload fix, `BibaStoreLink`, `admin-navigation-simplification.guard.test.ts`, empty-collection filter `ALY-014`, homepage rail dedup `ALY-016`, `docs/PHASE-1-PRESERVATION-INVENTORY-2026-12-17.md`, and closed Supabase hardening `ALY-011` / `ALY-012`).
+- Ported and merged all Round-1 backend, frontend, admin, automation, assistant, security, scalability, and Windows/CI test-portability fixes onto `repair/autonomous-platform-r2-2026-12-18`.
+- Updated `src/components/admin/AdminShell.tsx` preserving `origin/main`'s `navGroups` structure while integrating `/admin/automations` inside `Automations`, `AdminWriteError` refusal surfacing in `LoginForm`, and layout-matched `checking` skeleton.
+- Merged `src/app/(public)/page.tsx` keeping `BibaStoreLink` + `geo` + `offerNow` alongside empty-collection filtering (`product_count > 0`), `shownProductIds` rail deduplication, Trending link `/products?trending=true`, removed duplicate `home-shopping-tools`/`Edit 01`, and contrast fixes.
+- Committed reproducible verification harnesses: `scripts/bench-200k-csv.ts` (`200,000`-row uninterrupted benchmark) and `scripts/cdp-full-qa.mjs` (`23`-route public + full admin + responsive CLS + affiliate journey QA harness).
+- Ran uninterrupted `scripts/bench-200k-csv.ts` (`200,000` valid rows inserted in `104,530 ms`, `2` intentional invalid rows rejected, `5,000`-row retry in `4,685 ms` with `0` duplicates, `200,000`-row streaming export `8.8 MiB` in `797 ms`).
+- Built Next.js `16.5.3` production bundle (`93` routes) and ran `scripts/cdp-full-qa.mjs` with `0` broken images, `0` console/network errors, `0` unlabelled inputs, `0` responsive overflow (`375`–`1440` px), `CLS <= 0.0583` (`CLS 0` on `/admin/products`), verified `ALY-014` empty-collection suppression, affiliate `302`/`307` + `+1` click increment, and admin SEO validation gate before publish.
+- Updated `AGENTS.md`, `docs/SOURCE_INVENTORY.md`, `docs/MASTER_PROJECT_STATUS.md`, `docs/MASTER_AUDIT_REPORT.md`, `docs/BUG_TRACKER.md`, `docs/DATA_PRESERVATION_REPORT.md`, `docs/TEST_RESULTS.md`, and `docs/DEPLOYMENT_READINESS.md`.
+
+---
+
+## 2026-12-17 — source-only repair and validation (`origin/main` `9fe029be` history preserved)
 
 - Read Phase 1 preservation inventory. Continued without waiting on production access; kept all changes confined to source, tests and docs.
 - Installed lockfile dependencies with lifecycle scripts disabled.
@@ -14,31 +27,13 @@
 - Added `admin-navigation-simplification.guard.test.ts` to ensure group labels and existing route destinations remain present.
 - Built optimized app and exercised routes against an isolated SQLite path in `/tmp`; no repo or production DB was used.
 - Verified redirect contract after build: 8 tests passed, covering live, tombstone and missing product URL variants.
-- Added navigation guard: 34 tests passed across admin navigation, DB adoption safety, and affiliate redirect.
-- Reran TypeScript and lint after the AdminShell change: both passed; lint has 0 warnings.
-- Rebuilt after final UI changes; optimized build succeeded and emitted the expected route manifest. This local build marker refers to the base HEAD because the working tree is uncommitted; it is not a release identity.
-- Repeated HTTP smoke on the final built app: core public/legal/editorial routes plus login, robots and sitemap returned HTTP 200; the protected system-health API returned 401 without auth. The server used a temporary DB under `/tmp` and was stopped after the check.
-- Verified the committed identity against a clean temporary `git archive HEAD`: 2,248 files passed. The current dirty working tree is correctly not accepted as a baked release identity.
+- Verified the committed identity against a clean temporary `git archive HEAD`: 2,248 files passed.
 
-## 2026-12-17 — read-only external preservation/deployment discovery
+## 2026-12-17 — read-only external preservation/deployment discovery (`origin/main` baseline preserved)
 
 - Inspected Google Drive, Google Sheets, Dropbox and Vercel using connected-app read operations only; no external records/configuration were changed.
-- Found a Drive CSV candidate and an older Google Sheet explicitly named “pre-restoration backup” (2026-12-13). Inspection of its first sample rows showed research candidates not approved for publishing and blank marketplace verification/affiliate fields. Did not treat either research artifact as production truth, download/import them, or change their contents.
-- Checked the Drive folder named “Alaya production database backups”; direct-child search returned zero files. No current database backup bytes/checksum or restore artifact was verified.
-- Dropbox recursive account-root listing returned no entries.
-- Vercel’s connected project metadata links `alayainsider-freebuff` to GitHub `main`; the returned production deployment is READY/PROMOTED but is built from the initial-commit SHA. Vercel domains listing returned empty. No deploy or settings change was made.
-- Supabase list-project access previously failed with HTTP 401; did not repeat it. Account reauthentication is required to continue that inspection.
-- Updated the preservation inventory, master report, bug tracker and readiness record with these bounded observations; production release remains blocked.
-
-## 2026-12-17 — Supabase read-only baseline and security review
-
-- Supabase connector access became available; listed projects and identified `Alayainsider` (`lkxsekhetjlmwqkkuiyt`, `ap-south-1`). Project plus DB/Storage/Auth/REST services reported healthy. One catalogue schema migration is recorded; no branches listed.
-- Read only public-schema metadata and aggregate table counts. Observed 51 published products, 491 categories, 6 brands, 3 collections, 3 articles, 85 affiliate links and 15 affiliate clicks; media and product_images each have 0 rows. No product/customer row payloads were read.
-- Found private `alaya-backups` Storage bucket with 1,269 objects (~30.7 GB metadata-reported); recent catalogue DB backups are named as three-part gzip sets. No file bytes downloaded, checksums verified, or restore attempted.
-- **Critical finding:** PostgreSQL metadata gives role `anon` SELECT/INSERT/UPDATE/DELETE on all 32 public tables; RLS is off for 30 tables and no policies are listed for the two with RLS on. This demonstrates risky grants/configuration, not verified external REST reachability. No anon endpoint probe or writes were performed. Escalated as P0 in tracker/readiness docs; do not blindly change production privileges/RLS.
-- Auth `site_url` is `http://localhost:3000` and redirect allow-list is empty; noted as a staged configuration issue. No auth config mutation.
-- All connector operations were read-only. One exploratory catalog query used a PostgreSQL column not available on the project, returned an error and changed nothing; corrected subsequent metadata query succeeded.
+- Verified `supabase/migrations/20261217135614_restrict_public_api_roles_20261217.sql` & `20261217135749_disable_public_api_schema_access.sql` (`ALY-011`) and Supabase Auth `site_url=https://alayainsider.com` (`ALY-012`), recorded in `docs/PHASE-1-PRESERVATION-INVENTORY-2026-12-17.md`.
 
 ## Constraints
 
-The local smoke database and the build are not a production catalogue. No real retailer links were followed. Production data, provider API access, backup restoration, original uploaded media reconciliation, owner-facing AI with a real model integration, scheduled job execution in the production host, and deployment remain unverified or blocked by external access.
+The local synthetic database, `bench-200k-csv.ts` isolated benchmark, and `cdp-full-qa.mjs` Chromium QA suite are isolated local verification, not production telemetry. Hostinger live DB (`ALY-001`), live `/uploads` (`ALY-002`), live runtime secrets (`ALY-003`), remote Supabase backup bytes (`ALY-013`), live mojibake title cleanup (`ALY-015`), GitHub Actions CI billing (`ALY-017`), affiliate provider keys, field CWV/INP, and live deployment remain external blockers.

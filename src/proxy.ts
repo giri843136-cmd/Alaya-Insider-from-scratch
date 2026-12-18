@@ -10,6 +10,7 @@ import { isMarkdownNegotiable } from '@/lib/markdown-negotiation';
 import { isCertainlyMissing } from '@/lib/public-404';
 import { publicResourceExists } from '@/lib/public-path-exists';
 import { notFoundHtml, notFoundHeaders } from '@/lib/not-found-page';
+import { sessionInvalidatedAt } from '@/lib/change-password';
 
 /**
  * Server-side gate for the admin panel.
@@ -102,7 +103,7 @@ function hasValidSession(req: NextRequest, allowBearer = false): boolean {
     // a token with NO exp claim never expired. Enforce the claims the app
     // actually issues (generateToken: { id, email, role } + exp):
     const decoded = jwt.verify(token, AUTH_SECRET) as
-      | { id?: unknown; exp?: unknown }
+      | { id?: unknown; exp?: unknown; iat?: unknown }
       | string
       | null;
     if (!decoded || typeof decoded !== 'object') return false;
@@ -112,9 +113,15 @@ function hasValidSession(req: NextRequest, allowBearer = false): boolean {
     // handler re-checks via getAuthUser(); this closes the admin-page shell
     // that previously served to any correctly-signed token.
     const row = getDb()
-      .prepare('SELECT 1 FROM users WHERE id = ? AND is_active = 1')
-      .get(decoded.id);
+      .prepare('SELECT * FROM users WHERE id = ? AND is_active = 1')
+      .get(decoded.id) as { updated_at?: string | null } | undefined;
     if (!row) return false;
+    if (typeof decoded.iat === 'number') {
+      const invalidatedAt = sessionInvalidatedAt(row.updated_at);
+      if (invalidatedAt !== null && decoded.iat * 1000 <= invalidatedAt) {
+        return false;
+      }
+    }
     return true;
   } catch {
     return false;
