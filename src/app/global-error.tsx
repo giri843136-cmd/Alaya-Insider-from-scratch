@@ -1,13 +1,9 @@
 'use client';
 
 import { useEffect } from 'react';
+import Link from 'next/link';
 
-/* eslint-disable react-hooks/set-state-in-effect --
-   False positive, 2026-11-30. This boundary has no state at all: one useEffect
-   posts the error and a button calls reset(). Isolated (`eslint <file>`), the
-   rule reports nothing; only the whole-project compiler pass attributes a
-   setState here, and the attribution moves as unrelated files change. Disabled
-   for THIS file only rather than leaving `npm run lint` red. */
+
 
 /**
  * The last boundary: this file replaces the root layout when the layout itself
@@ -101,7 +97,7 @@ export default function GlobalError({
             >
               Try again
             </button>
-            <a
+            <Link
               href="/"
               style={{
                 border: '1px solid #d9d2c7',
@@ -113,7 +109,7 @@ export default function GlobalError({
               }}
             >
               Go home
-            </a>
+            </Link>
           </div>
           {error?.digest && (
             <p style={{ marginTop: '22px', fontSize: '11px', color: 'rgba(87,83,106,0.6)' }}>

@@ -67,7 +67,7 @@ const GENUINE = 'kenhao-67w-3-port-car-charger-dual-usb-c-and-usb-a';
 
 function loadDbPath() {
   jest.resetModules();
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
+
   const mod = require('@/lib/db-path') as typeof import('@/lib/db-path');
   mod.resetDbLocationCache();
   return mod;
@@ -329,7 +329,7 @@ describe('pre-deployment safety review', () => {
     process.chdir(h.nodejs);
     try {
       jest.resetModules();
-      // eslint-disable-next-line @typescript-eslint/no-var-requires
+
       const { getDb } = require('@/lib/db') as typeof import('@/lib/db');
       expect(() => getDb()).toThrow(/database recovery failed/i);
       expect(() => getDb()).toThrow(/Refusing to initialize a fresh catalogue/);

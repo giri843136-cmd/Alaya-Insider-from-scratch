@@ -133,6 +133,8 @@ export default function AdminMedia() {
           </p>
           {/* TASK 9: the whole-catalogue provenance view. A spreadsheet sorts by
               UNVERIFIED; this page only ever shows the media library. */}
+          {/* Native navigation is intentional: this endpoint returns an attachment. */}
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
           <a
             href="/api/admin/image-provenance?download=1"
             className="mt-2 inline-flex text-xs font-medium text-accent underline decoration-line underline-offset-4 hover:decoration-accent"

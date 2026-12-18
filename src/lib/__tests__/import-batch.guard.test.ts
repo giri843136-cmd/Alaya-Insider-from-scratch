@@ -129,7 +129,7 @@ describe('UNIT H: server-side chunked batch import', () => {
     // synchronously, so these reflect post-slice states).
     samples.push(rssMiB());
     const peak = Math.max(...samples) - base;
-    // eslint-disable-next-line no-console
+
     console.log(`BATCH-RSS baseline=${base}MiB postBatch=${samples[0]}MiB peakDelta=+${peak.toFixed(1)}MiB chunks=${body.chunks.length}`);
     // FLATNESS PIN: the whole 300-row batch must not transiently hold more
     // than a single chunk's worth plus slack — far below the full-file delta.
@@ -162,7 +162,7 @@ describe('UNIT H: server-side chunked batch import', () => {
     expect(status).toBe(200);
     expect(body.chunks.length).toBe(4);
     expect(productCount(dbh())).toBe(before + 400);
-    // eslint-disable-next-line no-console
+
     console.log(`BATCH-YIELD chunks=${body.chunks.length} eventLoopTurnsDuringBatch=${ticks}`);
     expect(
       ticks >= 3 ? '' :

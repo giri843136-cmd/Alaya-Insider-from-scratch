@@ -159,7 +159,7 @@ describe('the catalogue survives the round trip', () => {
   const d = runnable ? test : test.skip;
 
   d('every stored product pair reads back into the same pair', () => {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
+
     const Database = require('better-sqlite3');
     const db = new Database(dbPath, { readonly: true });
     try {

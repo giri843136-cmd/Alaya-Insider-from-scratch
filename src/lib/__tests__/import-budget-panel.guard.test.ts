@@ -44,7 +44,7 @@ describe('import budget: env first, operator-recorded second, otherwise refuse',
     db = new Database(process.env.DATABASE_PATH);
     db.prepare("UPDATE users SET updated_at = '2026-01-01 00:00:00' WHERE username = 'admin'").run();
     const admin = db.prepare("SELECT id, email FROM users WHERE username = 'admin'").get() as any;
-    // eslint-disable-next-line
+
     const jwt = require('jsonwebtoken');
     holder.auth = `Bearer ${jwt.sign({ id: admin.id, email: admin.email, role: 'super_admin' }, process.env.AUTH_SECRET, { expiresIn: '1h' })}`;
     lib = await import('@/lib/import-budget');

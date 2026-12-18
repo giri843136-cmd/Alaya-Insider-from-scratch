@@ -20,18 +20,18 @@ function setup() {
   process.env.NODE_ENV = 'test';
   process.env.ADMIN_SEED_PASSWORD = 'test-admin-seed-password-123';
   jest.resetModules();
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
+
   require('@/lib/db-path').resetDbLocationCache?.();
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
+
   const db = require('@/lib/db').default();
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
+
   require('@/lib/schema').initializeDatabase();
   return { file, db };
 }
 
 describe('parseClientErrorReport', () => {
   const parse = (body: unknown) => {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
+
     const { parseClientErrorReport } = require('@/lib/client-error-report');
     return parseClientErrorReport(body);
   };
@@ -84,7 +84,7 @@ describe('POST /api/client-error', () => {
   });
 
   const post = async (body: unknown, ip = '203.0.113.7') => {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
+
     const { POST } = require('@/app/api/client-error/route');
     const request = new NextRequest('http://localhost/api/client-error', {
       method: 'POST',

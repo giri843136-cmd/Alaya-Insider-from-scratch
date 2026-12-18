@@ -197,7 +197,7 @@ describe('catalogue image reading is confined to the public root', () => {
  */
 describe('image backfill targets only illustrated products', () => {
   it('selects the same set the health panel counts', async () => {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
+
     const Database = require('better-sqlite3');
     const { HAS_IMAGE_DATA_SQL } = require('../image-integrity');
     const db = new Database(':memory:');

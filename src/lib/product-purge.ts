@@ -108,7 +108,7 @@ export function getLastPurgeReport(): PurgeReport | null {
 
 /** True when the slug is reserved by a tombstone — it can never be reused. */
 export function getPurgedSlug(slug: string): boolean {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
+
   const getDb = require('./db').default;
   const row = getDb().prepare(`SELECT 1 FROM ${PURGED_TOMBSTONE_TABLE} WHERE slug = ?`).get(slug);
   return !!row;
@@ -130,7 +130,7 @@ export async function assertSnapshotFresh(opts: {
   const { env, appRoot } = opts;
   // 1. The opportunist marker (stamped only on a SUCCESSFUL snapshot).
   try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
+
     const getDb = require('./db').default;
     ensureMaintenanceSchema(getDb());
     const m = getDb().prepare(`SELECT last_run_at FROM click_maintenance WHERE key = 'snapshot_daily'`).get() as any;

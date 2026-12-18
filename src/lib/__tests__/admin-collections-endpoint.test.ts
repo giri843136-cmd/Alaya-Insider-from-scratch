@@ -23,7 +23,7 @@ jest.mock('@/lib/auth', () => ({
 const db = new Database(':memory:');
 jest.mock('@/lib/db', () => ({ __esModule: true, default: () => db }));
 
-/* eslint-disable @typescript-eslint/no-var-requires */
+
 const adminList = require('../../app/api/admin/collections/route') as {
   GET: () => Promise<Response>;
   POST: (req: NextRequest) => Promise<Response>;
@@ -33,7 +33,7 @@ const adminOne = require('../../app/api/admin/collections/[id]/route') as {
   DELETE: (req: NextRequest, ctx: { params: Promise<{ id: string }> }) => Promise<Response>;
   GET: (req: NextRequest, ctx: { params: Promise<{ id: string }> }) => Promise<Response>;
 };
-/* eslint-enable @typescript-eslint/no-var-requires */
+
 
 beforeAll(() => {
   db.exec(`

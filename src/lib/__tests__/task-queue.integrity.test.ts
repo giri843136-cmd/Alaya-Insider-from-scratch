@@ -46,7 +46,7 @@ describe('TASK-QUEUE.md integrity (docs-only guard)', () => {
     const missing = Object.entries(REQUIRED_MARKERS)
       .filter(([, marker]) => !text.includes(marker))
       .map(([name]) => name);
-    // eslint-disable-next-line no-console
+
     console.log(
       '[queue-integrity] markers checked: ' +
         Object.keys(REQUIRED_MARKERS).length +

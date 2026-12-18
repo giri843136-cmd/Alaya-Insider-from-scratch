@@ -2,8 +2,10 @@
 import { adminFetch, writeAdmin, AdminWriteError } from '@/lib/admin-auth-context';
 import { useToast } from '@/components/admin/ToastProvider';
 import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 
 export default function AdminSettings() {
+  const router = useRouter();
   const [settings, setSettings] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -153,7 +155,7 @@ export default function AdminSettings() {
       });
       setTwoFaEnabled(false);
       showToast('2FA disabled. Please sign in again.');
-      window.location.assign('/admin/login');
+      router.replace('/admin/login');
     } catch (e: any) {
       const msg = e instanceof AdminWriteError ? e.error : (e?.message || 'Failed to disable 2FA — it is still active');
       showToastError(msg);

@@ -6,7 +6,7 @@ import { rateLimit } from '@/lib/rate-limit';
 import { encryptTotpSecret } from '@/lib/totp-secret';
 import * as OTPAuth from 'otpauth';
 
-// eslint-disable-next-line @typescript-eslint/no-require-imports
+
 const QRCode = require('qrcode');
 
 export const runtime = 'nodejs';
