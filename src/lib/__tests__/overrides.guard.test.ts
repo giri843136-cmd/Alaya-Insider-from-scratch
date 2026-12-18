@@ -35,7 +35,8 @@ describe("package.json overrides compliance", () => {
     expect(pkg.overrides?.flatted).toBe("3.5.0");
     expect(pkg.overrides?.["js-yaml@^3"]).toBe("3.15.3");
     expect(pkg.overrides?.["minimatch@^11"]).toBe("11.0.10");
-    expect(pkg.dependencies?.nodemailer).toBe("^10.6.5");
+    // PR #399 upgraded nodemailer from ^10.6.5 to exact patched 10.6.7.
+    expect(pkg.dependencies?.nodemailer).toBe("10.6.7");
   });
 
   // 2026-12-02: minimatch 7.0.0–11.0.7 carries three advisories, one of them
