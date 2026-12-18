@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "b397959ce7419acc304d45a13bd03ddd466e6f89",
+  "commit": "f08147701fef401dbbbc6f166ce4bd605d677b26",
   "branch": "repair/autonomous-platform-r2-2026-12-18",
-  "committedAt": "2026-12-18T22:56:03+05:30",
+  "committedAt": "2026-12-18T23:32:01+05:30",
   "dirty": false,
-  "generatedAt": "2026-12-18T17:26:04.928Z",
+  "generatedAt": "2026-12-18T18:02:03.150Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
-  "fileCount": 2286,
-  "digest": "8c9cfba5bc1c08eaa409561f17e72bc4ac4e28b523bd62721882d8d1e934c847",
+  "fileCount": 2289,
+  "digest": "e323345643b488e38565b3752a4a578b277c17298147c8d299c299369b55e23e",
   "files": [
     {
       "p": ".env.example",
@@ -37,8 +37,8 @@
     },
     {
       "p": ".github/workflows/ci.yml",
-      "h": "86c9d2d441aad852d1bc9020074feb0a71ab9268b0bf39038d4aab034e250039",
-      "s": 6048
+      "h": "2138bbde1593deffbad53ca1f5cd1168d3edbec7251d5196d24ebbc0e9f1bd1c",
+      "s": 6068
     },
     {
       "p": ".github/workflows/codeql.yml",
@@ -52,8 +52,8 @@
     },
     {
       "p": ".github/workflows/deploy-archive.yml",
-      "h": "df48e604f506ab21861714bd7b7959d6c50074f895c9b74607bc9dc60042232d",
-      "s": 3593
+      "h": "e14b1264abbfadaaf91a08acc1caf685f0eefa2a98e5a85657dc8ddbf63570ad",
+      "s": 3613
     },
     {
       "p": ".github/workflows/discovery-index.yml",
@@ -687,8 +687,8 @@
     },
     {
       "p": "docs/DEPLOYMENT_READINESS.md",
-      "h": "a6e4b79b534b49cff8979b931282041a59967ca4f39e235485f18f86a858d4d0",
-      "s": 6286
+      "h": "c89ac47d668d8520f3f728533d4099234d75143242e5094ab4f7925883184e71",
+      "s": 5573
     },
     {
       "p": "docs/DESIGN-REFINEMENT-2026-12-09.md",
@@ -712,8 +712,8 @@
     },
     {
       "p": "docs/IMPLEMENTATION_LOG.md",
-      "h": "87d9e11a930a44c59bfd26ef78cc041ca16eb9e8b05d20b6eb6bdf053c757e6b",
-      "s": 6040
+      "h": "8c5751e01caa064dd54b4c673a8e92ab0a495c4ead3e43cacac0b37b2c675d33",
+      "s": 6863
     },
     {
       "p": "docs/IMPORT-DEPLOY-RUNBOOK.md",
@@ -762,8 +762,8 @@
     },
     {
       "p": "docs/MASTER_PROJECT_STATUS.md",
-      "h": "36ea7e3b696f51893d622ee6dddb870573751d07b138dd8d3a9c0a49f9a7e2df",
-      "s": 6681
+      "h": "784cf67d8818754d010692500aca46f2b98ee4729aa97db0633a265ada110245",
+      "s": 7147
     },
     {
       "p": "docs/OFFSITE-BACKUP.md",
@@ -842,8 +842,8 @@
     },
     {
       "p": "docs/SOURCE_INVENTORY.md",
-      "h": "f84d2bc74bde5216d0bce2a294aad3858cd8f3efc4a3d0600c61309ce3105d2f",
-      "s": 4570
+      "h": "7fcd0c9cb44a81a2558e691ae8a911e188036481f9e23af740c92e7a557709e8",
+      "s": 4661
     },
     {
       "p": "docs/SUPPLIER-IMAGE-403-2026-12-11.md",
@@ -6661,6 +6661,11 @@
       "s": 2010
     },
     {
+      "p": "scripts/cleanup-mojibake-titles.mjs",
+      "h": "469b1a902215ba2bca19864bbc0b1f5b4fbd756439868fccd9f339c196eb26a2",
+      "s": 7398
+    },
+    {
       "p": "scripts/compare-catalogue-export.py",
       "h": "111289e671849638e80ce4fe7acb6a40d422608c1029e6075134c7c1ef8c5679",
       "s": 6276
@@ -6772,8 +6777,8 @@
     },
     {
       "p": "scripts/lib/source-identity.mjs",
-      "h": "d4d05afd358bab9ea64cb10c19911057541f84874c0c313f29d225a05cc41871",
-      "s": 9627
+      "h": "dcdff7118d8c0d0256fbde7500709d197af73758c76ced7894255ba2eac5fef9",
+      "s": 9989
     },
     {
       "p": "scripts/logical-audit.mjs",
@@ -6941,9 +6946,19 @@
       "s": 21807
     },
     {
+      "p": "scripts/verify-live-deploy.mjs",
+      "h": "16c31ef54513df24b92be4d1c607acbf2bbb5ce1299ba2572af0a395bf15ed70",
+      "s": 6800
+    },
+    {
       "p": "scripts/verify-live.sh",
       "h": "359ad1921cc2dcf23a85549e35251a90d57c3d3fa2997316f0f454abffaef9bb",
       "s": 9172
+    },
+    {
+      "p": "scripts/verify-production-snapshot.mjs",
+      "h": "0f5d28a8a5cb3413dc18abf8c12e35b76b61144896a2e14dd5b7db68c9793fe5",
+      "s": 11438
     },
     {
       "p": "scripts/verify-rollout.mjs",
@@ -8817,8 +8832,8 @@
     },
     {
       "p": "src/lib/__tests__/committed-identity.guard.test.ts",
-      "h": "3a9e59bce4d7dd343f4be91e45277345d6fa512d3dc1439b1682a44c2d00042f",
-      "s": 5108
+      "h": "db2b177a061b45b8aa346bcb57448dcdb4ece3ae07938336fe864ebdfc61d4ad",
+      "s": 7261
     },
     {
       "p": "src/lib/__tests__/compare-products-endpoint.test.ts",
