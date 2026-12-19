@@ -95,7 +95,7 @@ jobs:
             echo "No summary produced — see the fetch step above." >> "$GITHUB_STEP_SUMMARY"
           fi
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: vcommission-campaigns
