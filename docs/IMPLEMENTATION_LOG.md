@@ -1,6 +1,6 @@
 # Implementation log — ALAYA INSIDER
 
-**Updated:** 2026-12-19 · Branch `fix/round12-cron-recovery-2026-12-19` (based on `origin/main` `33857ab650a4c1dd137445c525fbd3a09a8b6eb0`)
+**Updated:** 2026-12-19 · Branch `fix/round13-discovery-deadline-2026-12-19` (based on `origin/main` `2a29354d3a1a78e2bb43b91551e609eaa90be0ae`)
 
 ## 2026-12-18 — Round 2 delivery & rebase onto `origin/main` (`9fe029be`)
 
@@ -50,6 +50,11 @@
   - Verified `ALY-013` live: first boot under `33857ab6` uploaded split seed (`db/2026-12-19T052838-b9575ec4/` in `alaya-backups`: `3` db parts + `10` seed parts + `manifest.json` `4,356` B) and `/api/version` on both hosts reports `backup.lastRun.ok: true` (`05:28:38.726Z`, `97,301,230` B, `57,636` products) and `backup.verification.verified: true` (`05:30:06.494Z`).
   - Audited post-deploy cron dispatches on `main` (`33857ab6`): `Central Automations Cron` (`50449052415`, `HTTP 200`, `success`), `Marketplace sync` `source=amazon` (`50449054316`, `HTTP 200` job `success`), and full `Marketplace sync` (`50449102742`, `HTTP 503` — `tatacliq` requires hPanel `VCOMMISSION_TATACLIQ_FEED_URL` and `ajio` hit vCommission sign-in page).
   - Parameterized `.github/workflows/discovery-index.yml` (`workflow_dispatch` `method` & `base_url` preserving schedule defaults `POST` + `secrets.SITE_URL || 'https://alayainsider.com'`) and executed the 4-cell `Discovery index` experiment (`POST apex` `50449364647`, `GET apex` `50452987936`, `POST www` `50453240910`, `GET www` `50452995851`): all 4 failed at `~55–61s` with `hcdn`/`nginx` `HTTP/2 307 location: /api/cron/discovery`, while `/api/version` recorded `discovery.lastRunAt: "2026-12-19T06:13:38.727Z"` and `instance.startedAt: "2026-12-19T06:14:51.849Z"`. Updated `src/lib/__tests__/cron-verbs-are-not-ambiguous.guard.test.ts` to match parameterized `--request "${METHOD}"` with `POST` default, verified `Get-ChildItem Env:` / `.env*` confirms Dec-19 bucket creds remain absent locally (`ALY-015` Dec-19 dry-run blocked; host `--apply` owner-only), and updated project docs.
+- 2026-12-19 — Round 13 Discovery 20s deadline enforcement (`fix/round13-discovery-deadline-2026-12-19` off `main` `2a29354d`):
+  - Threaded an `AbortController` timed to `TIME_BUDGET_MS` (`20_000`) from `backfillEverything(opts)` (`src/lib/discovery/backfill-runner.ts`) through `drainText`/`drainImage`, `backfillIndex`/`backfillImageIndex` (`src/lib/discovery/vector-index.ts`), and `embedTextBatch`/`embedImage` (`src/lib/discovery/provider.ts`).
+  - Added signal-aware `sleepWithSignal` inside `pace()` and `combineWithTimeout(20_000, opts.signal)` per batch fetch, returning retryable `budget_deadline_exceeded` items without writing local fallback vectors (`complete: false` while items remain), preserving all 429 `blockedUntil`/RPM pacing and error reporting when not aborted.
+  - Added two runtime deadline tests in `src/lib/__tests__/embed-quota-is-per-text.guard.test.ts` (`429 retryDelay ~47s` + `300ms` signal -> resolves `<3s`, `1` fetch; `backfillEverything({ budgetMs: 400 })` -> bounded `elapsedMs`, `complete: false`, `getJob('text-index')` state persisted) and verified `14/14` discovery/provider/gateway Jest suites (`102/102` tests passing).
+  - Re-checked local env (`only .env.example`; `ALY-015` Dec-19 dry-run locally blocked), documented both owner hPanel env vars (`VCOMMISSION_FEED_URL`, `VCOMMISSION_TATACLIQ_FEED_URL`) and host `--apply` runbook (`src/lib/db-path.ts` precedence), and updated docs. Live Discovery cron verification remains `IMPLEMENTATION PENDING VERIFICATION` until owner merges PR.
 
 ---
 

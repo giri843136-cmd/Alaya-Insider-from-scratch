@@ -16,6 +16,7 @@
  * No amount of retrying changes that, so the code has to say it rather than loop.
  */
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 const REPO = path.join(__dirname, '..', '..', '..');
@@ -105,4 +106,105 @@ describe('the admin panel can actually save the key it asks for', () => {
     expect(page).toMatch(/act\('save-key', \{ key: keyInput\.trim\(\) \}/);
     expect(route).toMatch(/body\?\.apiKey \?\? body\?\.key/);
   });
+});
+
+describe('deadline signal stops pace sleeps cleanly inside slice budget', () => {
+  it('embedTextBatch stops pacing on 429 retryDelay (~47s) when 300ms signal aborts', async () => {
+    const { embedTextBatch } = require('@/lib/discovery/provider');
+    const origFetch = global.fetch;
+    let fetchCalls = 0;
+    global.fetch = jest.fn(async () => {
+      fetchCalls += 1;
+      return new Response(
+        JSON.stringify({ error: { details: [{ retryDelay: '47s' }] } }),
+        { status: 429, headers: { 'Content-Type': 'application/json' } },
+      );
+    }) as typeof fetch;
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(new Error('test_deadline')), 300);
+    const started = Date.now();
+    try {
+      const texts = Array.from({ length: 150 }, (_, i) => `Product description ${i}`);
+      const results = await embedTextBatch(texts, {
+        apiKey: 'AIzaSyTestDeadline429Key0001',
+        concurrency: 1,
+        signal: controller.signal,
+      });
+      const elapsed = Date.now() - started;
+      expect(elapsed).toBeLessThan(3_000);
+      expect(fetchCalls).toBe(1);
+      expect(results).toHaveLength(150);
+      for (const r of results) {
+        expect(r.ok).toBe(false);
+        expect(r.provider).toBe('gemini');
+        expect(r.vector).toEqual([]);
+      }
+      // Second batch (50 items) stopped in pace() with budget error, distinct from 429.
+      for (const r of results.slice(100)) {
+        expect(r.error).toBe('budget_deadline_exceeded');
+        expect(r.note).toMatch(/deadline/i);
+      }
+    } finally {
+      clearTimeout(timer);
+      global.fetch = origFetch;
+    }
+  }, 10_000);
+
+  it('backfillEverything aborts pace-wait within bounded elapsedMs, keeps complete=false, and saves job state', async () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'quota-deadline-'));
+    const prevDb = process.env.DATABASE_PATH;
+    const prevKey = process.env.GEMINI_API_KEY;
+    const origFetch = global.fetch;
+
+    process.env.DATABASE_PATH = path.join(tmp, 'runner.db');
+    process.env.GEMINI_API_KEY = 'AIzaSyTestBackfillBudget0002';
+
+    let fetchCalls = 0;
+    global.fetch = jest.fn(async () => {
+      fetchCalls += 1;
+      return new Response(
+        JSON.stringify({ error: { details: [{ retryDelay: '47s' }] } }),
+        { status: 429, headers: { 'Content-Type': 'application/json' } },
+      );
+    }) as typeof fetch;
+
+    try {
+      jest.resetModules();
+      require('@/lib/schema').initializeDatabase();
+      const { closeDb } = require('@/lib/db');
+      const Database = require('better-sqlite3');
+      const raw = new Database(process.env.DATABASE_PATH);
+      const ins = raw.prepare(
+        "INSERT INTO products (id, slug, name, status, created_at, updated_at) VALUES (?,?,?,'published',datetime('now'),datetime('now'))",
+      );
+      for (let i = 1; i <= 250; i += 1) {
+        ins.run(`qd-${String(i).padStart(4, '0')}`, `qd-slug-${i}`, `Quota deadline item ${i}`);
+      }
+      raw.close();
+
+      const { backfillEverything } = require('@/lib/discovery/backfill-runner');
+      const { getJob } = require('@/lib/bulk-jobs');
+
+      const budgetMs = 400;
+      const run = await backfillEverything({ budgetMs });
+      expect(run.elapsedMs).toBeLessThan(budgetMs + 2_500);
+      expect(run.complete).toBe(false);
+      expect(run.text.throttled).toBeGreaterThan(0);
+      expect(fetchCalls).toBe(1);
+
+      const job = getJob('text-index');
+      expect(typeof job.state.lastRunAt).toBe('string');
+      expect(String(job.state.lastMessage || '').length).toBeGreaterThan(0);
+
+      closeDb();
+    } finally {
+      global.fetch = origFetch;
+      if (prevKey === undefined) delete process.env.GEMINI_API_KEY;
+      else process.env.GEMINI_API_KEY = prevKey;
+      if (prevDb === undefined) delete process.env.DATABASE_PATH;
+      else process.env.DATABASE_PATH = prevDb;
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  }, 15_000);
 });

@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "389082994567e88e647f5ad4d8620fc8a7a2e63c",
-  "branch": "fix/round12-cron-recovery-2026-12-19",
-  "committedAt": "2026-12-19T11:49:48+05:30",
+  "commit": "cd6c4b8c2799aae1a302f2e944daa3bfe69daa2b",
+  "branch": "fix/round13-discovery-deadline-2026-12-19",
+  "committedAt": "2026-12-19T12:18:27+05:30",
   "dirty": false,
-  "generatedAt": "2026-12-19T06:19:50.436Z",
+  "generatedAt": "2026-12-19T06:48:29.615Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
   "fileCount": 2292,
-  "digest": "4fd4c0c2252bb8f9cfd32a2e9faaf63018c589a5d7fd3731dd9d71da0b44542c",
+  "digest": "3a3edf436f1e4df3a07bfca56c56c92d7759901a42d602cc29f43918f12116fe",
   "files": [
     {
       "p": ".env.example",
@@ -642,8 +642,8 @@
     },
     {
       "p": "docs/BUG_TRACKER.md",
-      "h": "4682d5142bafc39430e9a7964450d487a19110afbb2d9d21f1e7ef779d3c07ff",
-      "s": 11555
+      "h": "0158b27abd6383efff256cded86ec466e9e02474fdcf24430fc4dff6457d05da",
+      "s": 12317
     },
     {
       "p": "docs/CAPACITY-2-LAKH.md",
@@ -657,8 +657,8 @@
     },
     {
       "p": "docs/DATA_PRESERVATION_REPORT.md",
-      "h": "58bb1bcbcaf0a880ea666817735f28cf4b26f937c882a4f708803017c17fa85e",
-      "s": 4123
+      "h": "d72b1716551e7840e033598a5d967085f641f7c42c496f3b7594c4674ec2eb74",
+      "s": 4128
     },
     {
       "p": "docs/DB-MIGRATION-GATES-2026-11-27.md",
@@ -687,8 +687,8 @@
     },
     {
       "p": "docs/DEPLOYMENT_READINESS.md",
-      "h": "5a9df82c6e8cc8c9870bd566332ef3886d45a888299ac4cfb111144d3f9ae9ef",
-      "s": 9632
+      "h": "bcc71f6fccb79ed244ceb639443dad1e02b7f49e983cb60517887abed5142b6b",
+      "s": 9613
     },
     {
       "p": "docs/DESIGN-REFINEMENT-2026-12-09.md",
@@ -712,8 +712,8 @@
     },
     {
       "p": "docs/IMPLEMENTATION_LOG.md",
-      "h": "16f1aec2dc11f7ae1598ca3fc11bc31ee679960a9d8573029ef3b302d7e648a6",
-      "s": 16313
+      "h": "822ec6e497297c662b7e99e06acafb6bcc57105b523486f65d8b10f7bc25f3ed",
+      "s": 17852
     },
     {
       "p": "docs/IMPORT-DEPLOY-RUNBOOK.md",
@@ -762,8 +762,8 @@
     },
     {
       "p": "docs/MASTER_PROJECT_STATUS.md",
-      "h": "432db2ddcd215371153514c9da39ef733bfc8b6c50e334ebf8119bd171105891",
-      "s": 9277
+      "h": "88834dd3aed0a6544a1ba42fbcb44e80aa51f625fbd63b195164ef0727afced5",
+      "s": 9853
     },
     {
       "p": "docs/OFFSITE-BACKUP.md",
@@ -9012,8 +9012,8 @@
     },
     {
       "p": "src/lib/__tests__/embed-quota-is-per-text.guard.test.ts",
-      "h": "5b9608d268912891b4310e0c9943c6adb76ddfb6dfeedb599d6c082408f5f6b8",
-      "s": 5312
+      "h": "a0d55691ca6b71266841240f3fc81182c4bccc3209affc8a5d81211f4179b81a",
+      "s": 9316
     },
     {
       "p": "src/lib/__tests__/existing-database-is-never-reseeded.guard.test.ts",
@@ -10622,8 +10622,8 @@
     },
     {
       "p": "src/lib/discovery/backfill-runner.ts",
-      "h": "1cb156287bcbd8f44d3be3499352f0603de5ebfeb4d260e229c0efe343c35ef8",
-      "s": 14126
+      "h": "3ffecbda1ffbc73105093d244f8aa6e5eb0d373fac0960137384931770aeb5a5",
+      "s": 14741
     },
     {
       "p": "src/lib/discovery/embedding-selftest.ts",
@@ -10647,8 +10647,8 @@
     },
     {
       "p": "src/lib/discovery/provider.ts",
-      "h": "bb90cb7b45545eb3c0a363e8f0d920f7fcebf7942da1d57c7f9b8f865703202b",
-      "s": 38372
+      "h": "0ea9b3f82b4302800bb71aab699e78bb989e93ad22ce9df4b0a60dc4819050cb",
+      "s": 41956
     },
     {
       "p": "src/lib/discovery/search.ts",
@@ -10657,8 +10657,8 @@
     },
     {
       "p": "src/lib/discovery/vector-index.ts",
-      "h": "e2d914ff46301197ee48c3523eb074f963afe7ffe40c4c6af0b4634b0961d6d6",
-      "s": 43164
+      "h": "ad8e3cefa95a1f3469387f7dd50ac7bff582078cf02fbee58c75a802f31ecf0f",
+      "s": 44020
     },
     {
       "p": "src/lib/drop-list.ts",
