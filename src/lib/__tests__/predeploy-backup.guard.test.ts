@@ -1267,4 +1267,286 @@ describe('predeploy backup', () => {
     expect(out.stdout).toMatch(/not a Hostinger deployment/);
     expect(fs.existsSync(path.join(home, 'alaya-data'))).toBe(false);
   });
+
+  function folderNameFor(atMs: number, suffix = 'be1924e9') {
+    const iso = new Date(atMs).toISOString().replace(/\.\d{3}Z$/, '');
+    return `${iso.slice(0, 10)}T${iso.slice(11).replace(/:/g, '')}-${suffix}`;
+  }
+
+  function buildSyntheticArchive(
+    root: string,
+    tag: string,
+    folder: string,
+    createdAt: string,
+    counts: { products: number; categories: number; brands: number },
+    tamperSha = false,
+  ) {
+    const source = path.join(root, `archive-${tag}.db`);
+    const db = new Database(source);
+    db.exec(
+      'CREATE TABLE products (id TEXT PRIMARY KEY, slug TEXT, deleted_at TEXT);' +
+      'CREATE TABLE categories (id TEXT PRIMARY KEY);' +
+      'CREATE TABLE brands (id TEXT PRIMARY KEY);',
+    );
+    const insP = db.prepare('INSERT INTO products VALUES (?, ?, NULL)');
+    const insC = db.prepare('INSERT INTO categories VALUES (?)');
+    const insB = db.prepare('INSERT INTO brands VALUES (?)');
+    db.transaction(() => {
+      for (let i = 0; i < counts.products; i += 1) insP.run(`p${i}`, `slug-${i}`);
+      for (let i = 0; i < counts.categories; i += 1) insC.run(`c${i}`);
+      for (let i = 0; i < counts.brands; i += 1) insB.run(`b${i}`);
+    })();
+    db.close();
+
+    const gzipBytes = require('zlib').gzipSync(fs.readFileSync(source));
+    const realSha = require('crypto').createHash('sha256').update(gzipBytes).digest('hex');
+    const sha = tamperSha ? `${realSha.slice(0, -1)}${realSha.endsWith('0') ? '1' : '0'}` : realSha;
+    const manifestObj = {
+      format: 1,
+      created_at: createdAt,
+      products: counts.products,
+      counts,
+      database_bytes: fs.statSync(source).size,
+      gzip_bytes: gzipBytes.length,
+      parts: [
+        {
+          name: `db/${folder}/catalogue.db.gz.part-01`,
+          bytes: gzipBytes.length,
+          sha256: sha,
+        },
+      ],
+    };
+    return {
+      manifestJson: JSON.stringify(manifestObj),
+      partBase64: gzipBytes.toString('base64'),
+    };
+  }
+
+  function runDeadlockScenario(opts: {
+    liveCounts?: { products: number; categories: number; brands: number };
+    archiveCounts?: { products: number; categories: number; brands: number };
+    manifestMissingFolders?: number;
+    archiveAgeHours?: number;
+    tamperNewestManifestArchive?: boolean;
+    includeOlderValidBackup?: boolean;
+    verificationBackupFolder?: string | null;
+    lastRunOk?: boolean;
+    lastRunManifest?: string | null;
+  } = {}) {
+    const {
+      liveCounts = { products: 57, categories: 5, brands: 8 },
+      archiveCounts = liveCounts,
+      manifestMissingFolders = 5,
+      archiveAgeHours = 48,
+      tamperNewestManifestArchive = false,
+      includeOlderValidBackup = false,
+      verificationBackupFolder = null,
+      lastRunOk = false,
+      lastRunManifest = null,
+    } = opts;
+
+    const { nodejs, home, root } = site(true);
+    const persistent = path.join(home, 'alaya-data');
+    fs.mkdirSync(persistent, { recursive: true });
+    const accountDbPath = path.join(persistent, 'alaya.db');
+    const accountDb = new Database(accountDbPath);
+    accountDb.exec('CREATE TABLE unrelated_settings (key TEXT PRIMARY KEY, value TEXT)');
+    accountDb.close();
+    const accountDbBefore = fs.readFileSync(accountDbPath);
+    const hbuildsDbBefore = fs.readFileSync(path.join(nodejs, 'data', 'alaya.db'));
+
+    const now = Date.now();
+    const listEntries: { name: string }[] = [];
+    for (let i = 1; i <= manifestMissingFolders; i += 1) {
+      listEntries.push({ name: folderNameFor(now - i * 3600 * 1000, `0000000${i}`) });
+    }
+
+    const newestManifestAt = now - archiveAgeHours * 3600 * 1000;
+    const newestManifestIso = new Date(newestManifestAt).toISOString();
+    const newestFolder = folderNameFor(newestManifestAt, 'be1924e9');
+    listEntries.push({ name: newestFolder });
+
+    const archives: Record<string, { manifestJson: string; partBase64: string }> = {
+      [newestFolder]: buildSyntheticArchive(
+        root,
+        'newest',
+        newestFolder,
+        newestManifestIso,
+        archiveCounts,
+        tamperNewestManifestArchive,
+      ),
+    };
+
+    if (includeOlderValidBackup) {
+      const olderAt = now - (archiveAgeHours + 24) * 3600 * 1000;
+      const olderFolder = folderNameFor(olderAt, 'edeac61d');
+      listEntries.push({ name: olderFolder });
+      archives[olderFolder] = buildSyntheticArchive(
+        root,
+        'older',
+        olderFolder,
+        new Date(olderAt).toISOString(),
+        liveCounts,
+        false,
+      );
+    }
+
+    const versionBody = {
+      sha: '561bced03ba342660de8ef2c821d2ea9f38622fb',
+      builtAt: '2026-12-12T17:14:16.794Z',
+      products: liveCounts.products,
+      database: {
+        external: true,
+        recovery: 'ok',
+        counts: liveCounts,
+      },
+      backup: {
+        configured: true,
+        lastRun: {
+          at: new Date(now - 10 * 60 * 1000).toISOString(),
+          ok: lastRunOk,
+          ...(lastRunOk && lastRunManifest ? { manifest: lastRunManifest } : { reason: 'snapshot upload failed: 413 EntityTooLarge' }),
+        },
+        verification: {
+          verified: false,
+          at: new Date(now - 10 * 60 * 1000).toISOString(),
+          backup: verificationBackupFolder ? `db/${verificationBackupFolder}/manifest.json` : null,
+        },
+      },
+    };
+
+    const fixturePath = path.join(root, 'deadlock-fixture.json');
+    fs.writeFileSync(fixturePath, JSON.stringify({ listEntries, archives, versionBody }));
+
+    const preloader = path.join(root, 'mock-deadlock.cjs');
+    fs.writeFileSync(
+      preloader,
+      `
+      const fs = require('fs');
+      const fixture = JSON.parse(fs.readFileSync(${JSON.stringify(fixturePath)}, 'utf8'));
+      global.fetch = async (input, init = {}) => {
+        const url = String(input);
+        if (url.includes('/api/version')) {
+          return new Response(JSON.stringify(fixture.versionBody), {
+            status: 200, headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        if (url.includes('/storage/v1/object/list/')) {
+          return new Response(JSON.stringify(fixture.listEntries), {
+            status: 200, headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        const m = /\\/db\\/([^/]+)\\/(manifest\\.json|catalogue\\.db\\.gz\\.part-01)$/.exec(url);
+        if (m) {
+          const entry = fixture.archives[m[1]];
+          if (!entry) return new Response('not found', { status: 404 });
+          if (init.method === 'HEAD') return new Response(null, { status: 200 });
+          if (m[2] === 'manifest.json') {
+            return new Response(entry.manifestJson, { status: 200, headers: { 'Content-Type': 'application/json' } });
+          }
+          return new Response(Buffer.from(entry.partBase64, 'base64'), {
+            status: 200, headers: { 'Content-Type': 'application/gzip' },
+          });
+        }
+        return new Response('not found', { status: 404 });
+      };
+      `,
+    );
+
+    const nodeOptions = [process.env.NODE_OPTIONS, `--require=${preloader}`].filter(Boolean).join(' ');
+    const out = run(nodejs, home, {
+      SUPABASE_URL: 'https://test-project.supabase.co',
+      SUPABASE_SERVICE_KEY: 'sb_secret_test-only',
+      BACKUP_BUCKET: 'alaya-backups',
+      NODE_OPTIONS: nodeOptions,
+    });
+    const parsed = JSON.parse(out.stdout.split('[predeploy-backup] ')[1]);
+    return {
+      out,
+      parsed,
+      persistent,
+      accountDbPath,
+      accountDbBefore,
+      hbuildsDbPath: path.join(nodejs, 'data', 'alaya.db'),
+      hbuildsDbBefore,
+      newestFolder,
+    };
+  }
+
+  it('unblocks the Task 1 deadlock when newer uploads fail 413 and the newest manifest-bearing archive proves exact live count parity', () => {
+    const res = runDeadlockScenario();
+    expect(res.out.status).toBe(0);
+    expect(res.parsed.ok).toBe(true);
+    expect(res.parsed.mode).toBe('external-database-served-by-live-deployment');
+    expect(res.parsed.snapshot).toBe('none');
+    expect(res.parsed.sourceHasProductsTable).toBe(false);
+    expect(res.parsed.liveApp).toMatchObject({
+      consulted: true,
+      reachable: true,
+      accepted: true,
+      reason: 'external-database-healthy-and-stale-offsite-backup-verified-with-exact-live-count-parity',
+      backupVerification: {
+        backup: `db/${res.newestFolder}/manifest.json`,
+        storageProven: true,
+        acceptedOnStorageEvidence: true,
+        staleWaived: true,
+      },
+    });
+    expect(typeof res.parsed.liveApp.backupVerification.archiveAgeHours).toBe('number');
+    expect(res.parsed.liveApp.backupVerification.archiveAgeHours).toBeGreaterThanOrEqual(47);
+    expect(fs.readdirSync(path.join(res.persistent, 'predeploy'))).toEqual([]);
+    expect(fs.readFileSync(res.accountDbPath).equals(res.accountDbBefore)).toBe(true);
+    expect(fs.readFileSync(res.hbuildsDbPath).equals(res.hbuildsDbBefore)).toBe(true);
+  });
+
+  it('refuses stale-waiver fallback when archive products, categories, or brands diverge from live counts', () => {
+    const res = runDeadlockScenario({
+      liveCounts: { products: 57, categories: 6, brands: 8 },
+      archiveCounts: { products: 57, categories: 5, brands: 8 },
+    });
+    expect(res.out.status).toBe(1);
+    expect(res.parsed.ok).toBe(false);
+    expect(res.parsed.liveApp.accepted).toBe(false);
+    expect(res.parsed.liveApp.backupVerification.storageProven).toBe(false);
+    expect(res.parsed.liveApp.backupVerification.staleWaived).toBe(false);
+  });
+
+  it('fails closed when the newest manifest-bearing archive fails SHA/integrity even if an older valid backup exists', () => {
+    const res = runDeadlockScenario({
+      tamperNewestManifestArchive: true,
+      includeOlderValidBackup: true,
+    });
+    expect(res.out.status).toBe(1);
+    expect(res.parsed.ok).toBe(false);
+    expect(res.parsed.liveApp.accepted).toBe(false);
+    expect(res.parsed.liveApp.backupVerification.storageProven).toBe(false);
+    expect(res.parsed.offsiteBackups.verifiedCandidateFound).toBe(false);
+    expect(res.parsed.offsiteBackups.newestManifestCandidate).toMatchObject({
+      backup: res.newestFolder,
+      verified: false,
+    });
+  });
+
+  it('preserves exact-archive matching when live verification names archive A while newest manifest-bearing verified archive is B', () => {
+    const res = runDeadlockScenario({
+      verificationBackupFolder: '2026-12-10T010101-aaaaaaaa',
+    });
+    expect(res.out.status).toBe(1);
+    expect(res.parsed.ok).toBe(false);
+    expect(res.parsed.liveApp.accepted).toBe(false);
+    expect(res.parsed.liveApp.backupVerification.storageProven).toBe(false);
+    expect(res.parsed.liveApp.backupVerification.staleWaived).toBe(false);
+    expect(res.parsed.liveApp.backupVerification.storageInspectionMatched).toBe(false);
+  });
+
+  it('refuses stale-waiver fallback if live lastRun succeeded with a newer manifest that is not the inspected archive', () => {
+    const res = runDeadlockScenario({
+      lastRunOk: true,
+      lastRunManifest: 'db/2026-12-19T000000-deadbeef/manifest.json',
+    });
+    expect(res.out.status).toBe(1);
+    expect(res.parsed.ok).toBe(false);
+    expect(res.parsed.liveApp.accepted).toBe(false);
+    expect(res.parsed.liveApp.backupVerification.storageProven).toBe(false);
+  });
 });
