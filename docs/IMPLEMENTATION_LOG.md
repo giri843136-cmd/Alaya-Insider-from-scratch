@@ -1,6 +1,6 @@
 # Implementation log — ALAYA INSIDER
 
-**Updated:** 2026-12-19 · Branch `fix/round13-discovery-deadline-2026-12-19` (based on `origin/main` `2a29354d3a1a78e2bb43b91551e609eaa90be0ae`)
+**Updated:** 2026-12-19 · Branch `docs/r15-discovery-verified-2026-12-19` (based on `origin/main` `5f48b36a0bc13aa472e6b5efc68f8154f0af8ef9`)
 
 ## 2026-12-18 — Round 2 delivery & rebase onto `origin/main` (`9fe029be`)
 
@@ -55,6 +55,10 @@
   - Added signal-aware `sleepWithSignal` inside `pace()` and `combineWithTimeout(20_000, opts.signal)` per batch fetch, returning retryable `budget_deadline_exceeded` items without writing local fallback vectors (`complete: false` while items remain), preserving all 429 `blockedUntil`/RPM pacing and error reporting when not aborted.
   - Added two runtime deadline tests in `src/lib/__tests__/embed-quota-is-per-text.guard.test.ts` (`429 retryDelay ~47s` + `300ms` signal -> resolves `<3s`, `1` fetch; `backfillEverything({ budgetMs: 400 })` -> bounded `elapsedMs`, `complete: false`, `getJob('text-index')` state persisted) and verified `14/14` discovery/provider/gateway Jest suites (`102/102` tests passing).
   - Re-checked local env (`only .env.example`; `ALY-015` Dec-19 dry-run locally blocked), documented both owner hPanel env vars (`VCOMMISSION_FEED_URL`, `VCOMMISSION_TATACLIQ_FEED_URL`) and host `--apply` runbook (`src/lib/db-path.ts` precedence), and updated docs. Live Discovery cron verification remains `IMPLEMENTATION PENDING VERIFICATION` until owner merges PR.
+- 2026-12-19 — Round 15 post-merge verification (`docs/r15-discovery-verified-2026-12-19` off `main` `5f48b36a`):
+  - Verified PR #409 (`5f48b36a0bc13aa472e6b5efc68f8154f0af8ef9`) deployed live on both `https://alayainsider.com/api/version` (`startedAt: 2026-12-19T07:09:48.218Z`) and `https://www.alayainsider.com/api/version` (`startedAt: 2026-12-19T07:09:54.561Z`, `builtAt: 07:08:41.804Z`, `stale: false`, `ALY-013` `verified: true` on `db/2026-12-19T052838-b9575ec4/manifest.json`).
+  - Verified `3/3` manual Discovery dispatches on `main` (`5f48b36a`): `POST` #1 (`50458298896`, `HTTP/2 200`, `elapsedMs: 20310`, `rounds: 2`, `scanned: 40000`, `missingFound: 200`, `throttled: 200`), `POST` #2 (`50458823368`, `HTTP/2 200`, `elapsedMs: 20304`, `rounds: 1`, `scanned: 20000`, `missingFound: 100`, `throttled: 100`), and `GET` #1 (`50458987623`, `HTTP/2 200`, `elapsedMs: 20314`, `rounds: 1`, `scanned: 20000`, `missingFound: 100`, `throttled: 100`), advancing `/api/version` `discovery.lastRunAt` to `2026-12-19T07:18:08.944Z` with zero 307s or server restarts.
+  - Observed `7,37 * * * *` scheduler through `08:08:53Z`: GitHub Actions had not queued a `schedule` event on `5f48b36a` yet, so `ALY-018` remains `IMPLEMENTATION PENDING VERIFICATION` pending 1 green automatic `schedule` trigger. Checked Task 3 local env (`only .env.example`; `SUPABASE_SERVICE_KEY` / signed URLs absent) and updated project docs cleanly.
 
 ---
 
