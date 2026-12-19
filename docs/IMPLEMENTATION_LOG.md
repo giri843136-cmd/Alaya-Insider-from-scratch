@@ -1,6 +1,6 @@
 # Implementation log — ALAYA INSIDER
 
-**Updated:** 2026-12-19 · Branch `repair/round6-evidence-2026-12-19` (based on `origin/main` `dd3769e3`)
+**Updated:** 2026-12-19 · Branch `repair/round7-postdeploy-2026-12-19` (based on `origin/main` `842e0f11`)
 
 ## 2026-12-18 — Round 2 delivery & rebase onto `origin/main` (`9fe029be`)
 
@@ -30,6 +30,11 @@
   - Verified GitHub Actions CI passed end-to-end on `main` (`dd3769e3`): `Lint, tests, types and production build` (`50384717242`), `Pack the deployable tree` (`50384716821`), `Semgrep` (`50384716763`), and `CodeQL` (`50384716729`) — clearing `ALY-017`.
   - Re-checked live `https://alayainsider.com/api/version` and ran `scripts/verify-live-deploy.mjs --sha dd3769e3...` (`2026-12-19T04:10Z`–`04:15Z`): Hostinger still serves `561bced03ba342660de8ef2c821d2ea9f38622fb` (latest restart `04:10:26Z`), reporting `413 Payload too large` on `db/2026-12-19T040146-9cb1f68f/` (`04:01:46Z`, zero `manifest.json`).
   - Audited environment variable names (`[Environment]::GetEnvironmentVariables().Keys` & workspace `.env*`): confirmed `SUPABASE_SERVICE_KEY` and session signed URLs are unavailable locally (`ALY-001`, `ALY-013`, `ALY-015` remain externally blocked). Verified `docs/DEPLOYMENT_READINESS.md` runbook flags against CLI implementations and refreshed status ledgers.
+- Round-7 post-merge gate & Hostinger build-log diagnosis (`repair/round7-postdeploy-2026-12-19` off `main` `842e0f11`):
+  - Observed PR #404 (`842e0f11`) merged on `main` and all four hosted CI/Security/Archive workflows passing on `842e0f11` (`50443847530`, `50443847495`, `50443847478`, `50443847473`).
+  - Task 0 deploy gate (`GET https://alayainsider.com/api/version`) + `scripts/verify-live-deploy.mjs --sha 842e0f11f52b5821153a5aa7dfd2d6f9720e847f`: Hostinger still serves `561bced03ba342660de8ef2c821d2ea9f38622fb` (restarted `2026-12-19T04:30:50Z`, `backup.lastRun.at: 04:38:30Z` `413`, `backup.verification.verified: false` at `04:38:23Z`).
+  - Read-only Hostinger API inspection of `alayainsider.com` revealed the root cause blocking deployment: Hostinger **is** auto-building `main` pushes (`e0e2a77b` -> `01a28a63`, `79b4e3da` -> `01a28ab0`, `dd3769e3` -> `01a28ae6`), and each build fails inside `node scripts/predeploy-backup.mjs` because build-time `account-home` SQLite has `sourceHasProductsTable: false` (`sourceTables: []`) while live `561bced0` fails `413` (`offsite-backup-not-verified`, `additionalNotInspected: 97`).
+  - Checked scheduled workflows (`Central Automations Cron` `50427105542` exit `22`, `Marketplace sync` `50424458890` `HTTP 503`, `Discovery index` `50413664952` `HTTP 307 -> /api/cron/discovery`) and verified `RELEVANT_ENV_NAMES=none` / `local_lighthouse=false`. Finalized `docs/DEPLOYMENT_READINESS.md` owner copy-paste sequence for `842e0f11`.
 
 ---
 

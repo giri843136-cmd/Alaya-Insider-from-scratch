@@ -1,8 +1,8 @@
 # ALAYA INSIDER — Master Project Status Ledger
 
 **Repository:** `https://github.com/giri843136-cmd/Alaya-Insider-from-scratch`  
-**Base Branch:** `origin/main` (`dd3769e3`)  
-**Active Repair Branch:** `repair/round6-evidence-2026-12-19`  
+**Base Branch:** `origin/main` (`842e0f11`)  
+**Active Repair Branch:** `repair/round7-postdeploy-2026-12-19`  
 **Last Updated:** 2026-12-19  
 
 ---
@@ -18,7 +18,7 @@
 
 | Area | Status | Evidence (Repo Files & Executed Verification) |
 |---|---|---|
-| Repository baseline & R6 branch | **COMPLETED AND VERIFIED** | Branched cleanly from `origin/main` (`dd3769e3`, post-PR #401/#402/#403) on `repair/round6-evidence-2026-12-19`; Next `16.5.3` + `AGENTS.md` + `docs/SOURCE_INVENTORY.md` preserved |
+| Repository baseline & R7 branch | **COMPLETED AND VERIFIED** | Branched cleanly from `origin/main` (`842e0f11f52b5821153a5aa7dfd2d6f9720e847f`, post-PR #401–#404) on `repair/round7-postdeploy-2026-12-19`; Next `16.5.3` + `AGENTS.md` + `docs/SOURCE_INVENTORY.md` preserved |
 | Pre-deploy CI LFS checkout & owner gate CLI tooling (`R4`) | **COMPLETED AND VERIFIED** | Added `lfs: true` to `ci.yml` & `deploy-archive.yml` + LFS pointer error detection in `scripts/lib/source-identity.mjs`; added & verified read-only `scripts/verify-production-snapshot.mjs`, dry-run-default `scripts/cleanup-mojibake-titles.mjs`, and read-only `scripts/verify-live-deploy.mjs`. Execution against live Hostinger DB/URL stays **BLOCKED BY EXTERNAL RESOURCE** |
 | Codebase inventory & architecture | **COMPLETED AND VERIFIED** | `docs/SOURCE_INVENTORY.md` (`868` `src/` files, `80` `scripts/`, `130` API routes); centralized admin nav (`AdminShell.tsx`), import (`import-apply.ts`), outbound (`outbound-url.ts`), SEO (`structured-data.ts`) |
 | TypeScript & ESLint | **COMPLETED AND VERIFIED** | Verified on PR head commit (`npx tsc --noEmit`, `npm run lint` -> `0` errors, `0` warnings without disabling rules; outputs pasted in PR & `docs/TEST_RESULTS.md`) |
@@ -34,7 +34,7 @@
 | SEO & Structured Data | **COMPLETED AND VERIFIED** | `src/lib/seo.ts`, `src/lib/structured-data.ts`, `src/lib/sitemap-entries.ts`, `src/app/robots.txt/route.ts`; verified canonicals, `noindex` search/discover/saved, valid JSON-LD `@graph`, draft/empty collection exclusion (`scripts/cdp-full-qa.mjs`) |
 | Security & Access Controls | **COMPLETED AND VERIFIED** | `src/proxy.ts` (`is_active = 1`), `src/lib/remote-fetch-guard.ts`, `src/lib/media-usage.ts` (`409` delete lock), `src/app/api/uploads/[filename]/route.ts`, RBAC checks (`401` unauth verified in `scripts/cdp-full-qa.mjs`) |
 | Local lab Web Vitals vs. Field CWV | **COMPLETED (LAB) / IMPLEMENTATION PENDING VERIFICATION (FIELD)** | Local CDP lab: `CLS <= 0.0583`, `LCP 60–1,488 ms`, `TTFB 13–409 ms` (`scripts/cdp-full-qa.mjs`); real-user field CrUX / INP requires live production traffic |
-| Live Hostinger DB, `/uploads`, secrets, restore (`ALY-001/002/003/013`) | **BLOCKED BY EXTERNAL RESOURCE** | Backup seed-parts fix (`src/lib/offsite-backup.ts`) & tmpdir restore CLI fix (`PR #403`) merged on `main` (`dd3769e3`); Hostinger still serves `561bced0` (`2026-12-19T04:01:46Z` `413` on `db/2026-12-19T040146-9cb1f68f/`, `verified=false` at `04:00:47Z`), and `SUPABASE_SERVICE_KEY` / signed URLs are absent in session to download private `db/2026-12-11T160509-be1924e9/` parts |
-| Live website deploy verification (`dd3769e3`) & mojibake data cleanup (`ALY-015`) | **BLOCKED BY EXTERNAL RESOURCE** (deploy pending — owner hPanel action) | `verify-live-deploy.mjs --url https://alayainsider.com --sha dd3769e3...` at `2026-12-19T04:10Z` observed `561bced03ba342660de8ef2c821d2ea9f38622fb` (`LIVE_EXIT=1`, expected pre-deploy); server-side runbook verified in `docs/DEPLOYMENT_READINESS.md` |
+| Live Hostinger DB, `/uploads`, secrets, restore (`ALY-001/002/003/013`) | **BLOCKED BY EXTERNAL RESOURCE** | Live site still serves `561bced0` at `2026-12-19T04:30:50Z` (`backup.lastRun.at: 04:38:30Z` `413`, `backup.verification.verified: false` at `04:38:23Z`); Hostinger Node builds (`01a28a63`, `01a28ab0`, `01a28ae6`) fail inside `scripts/predeploy-backup.mjs` (`sourceHasProductsTable: false` at build time + live `561bced0` `offsite-backup-not-verified`); `SUPABASE_SERVICE_KEY` / signed URLs absent in session for `db/2026-12-11T160509-be1924e9/` |
+| Live website deploy verification (`842e0f11`) & mojibake data cleanup (`ALY-015`) | **BLOCKED BY EXTERNAL RESOURCE** (deploy pending — owner hPanel/build-gate action) | `verify-live-deploy.mjs --url https://alayainsider.com --sha 842e0f11...` observed `561bced03ba342660de8ef2c821d2ea9f38622fb` (`LIVE_EXIT=1`, expected pre-deploy); Hostinger build `01a28ae6` failed at `predeploy-backup.mjs`; server-side runbook verified in `docs/DEPLOYMENT_READINESS.md` |
 | Affiliate provider API credentials & live PG runtime | **BLOCKED BY EXTERNAL RESOURCE** | No live provider keys or production PostgreSQL server in workspace (`db/postgres/schema.sql` & shim compiled cleanly) |
-| GitHub Actions CI & Security checks (`ALY-017`) | **COMPLETED AND VERIFIED** | Billing unblocked and CI passed on `main` (`dd3769e3`): `Lint, tests, types and production build` (`50384717242`, all 31 steps incl. LFS checkout & full regression suite), `Pack the deployable tree` (`50384716821`), `Semgrep` (`50384716763`), and `CodeQL` (`50384716729`). (Scheduled live-site cron runs on `dd3769e3` still receive HTTP 503/exit 22 until hPanel deploys `dd3769e3`.) |
+| GitHub Actions CI, Security & Scheduled Crons (`ALY-017`) | **COMPLETED AND VERIFIED** (CI) / **FAILING ON OLD LIVE TARGET** (crons) | `main` (`842e0f11`): `Continuous integration` (`50443847530`), `Build deploy archive` (`50443847495`), `Static application security testing` (`50443847478`), and `CodeQL security analysis` (`50443847473`) all `success`. Scheduled crons on `dd3769e3` failed against live `561bced0`: `Central Automations Cron` (`50427105542` exit `22`), `Marketplace sync` (`50424458890` `HTTP 503`), `Discovery index` (`50413664952` `HTTP 307` -> `/api/cron/discovery`) |
