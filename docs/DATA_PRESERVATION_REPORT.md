@@ -1,6 +1,6 @@
 # ALAYA INSIDER — Data Preservation & Recovery Verification Report
 
-**Branch:** `docs/r17-cron-closeout-2026-12-19` (based cleanly on `origin/main` `fe191775`)
+**Branch:** `docs/r18-aly018-verified-2026-12-19` (based cleanly on `origin/main` `3b6d0a7d`)
 **Date:** 2026-12-19
 
 ---
