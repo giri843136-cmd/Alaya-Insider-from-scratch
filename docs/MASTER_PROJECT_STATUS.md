@@ -1,8 +1,8 @@
 # ALAYA INSIDER — Master Project Status Ledger
 
 **Repository:** `https://github.com/giri843136-cmd/Alaya-Insider-from-scratch`  
-**Base Branch:** `origin/main` (`2a29354d`)  
-**Active Repair Branch:** `fix/round13-discovery-deadline-2026-12-19`  
+**Base Branch:** `origin/main` (`5f48b36a`)  
+**Active Repair Branch:** `docs/r15-discovery-verified-2026-12-19`  
 **Last Updated:** 2026-12-19  
 
 ---
@@ -39,5 +39,5 @@
 | Live Hostinger `/uploads` & host secrets (`ALY-002`, `ALY-003`) | **BLOCKED BY EXTERNAL RESOURCE** | Production `/uploads` binary assets & runtime `.env` remain external to workspace |
 | Mojibake cleanup (`ALY-015`) | **BLOCKED BY EXTERNAL RESOURCE** (Dec-11 dry-run done; Dec-19 creds & host `--apply` pending) | Dec-11 dry-run verified (`23` affected / `21` safe / `2` manual review / `0` applied); fresh Dec-19 (`db/2026-12-19T052838-b9575ec4/`) dry-run locally blocked (`SUPABASE_SERVICE_KEY` / signed URLs absent); owner host `--apply` awaits `ALAYA_SNAPSHOT_VERIFIED=1` |
 | Affiliate provider API credentials & live PG runtime | **BLOCKED BY EXTERNAL RESOURCE** | No live provider keys or production PostgreSQL server in workspace (`db/postgres/schema.sql` & shim compiled cleanly) |
-| `Discovery index` 20s deadline enforcement (`fix/round13-discovery-deadline-2026-12-19`) | **IMPLEMENTATION PENDING VERIFICATION** | Root cause: `backfillEverything()` only checked deadline between rounds while `embedTextBatch()` `pace()` slept unbounded across 429 `blockedUntil`/60s RPM waits + 20s fetches. Fix: `AbortController` timed to `TIME_BUDGET_MS` (`20_000`) threaded through `provider.ts`, `vector-index.ts`, & `backfill-runner.ts` (`14/14` discovery/provider/gateway Jest suites `102/102` tests PASS incl. new runtime deadline tests in `embed-quota-is-per-text.guard.test.ts`); awaits merge + post-merge `POST`/`GET` live runs |
-| GitHub Actions CI, Security & Scheduled Crons (`ALY-017`) | **COMPLETED** (CI + `Automations`) / **BLOCKED** (`Marketplace` env) / **IMPLEMENTATION PENDING VERIFICATION** (`Discovery`) | Hosted CI/SAST/CodeQL/Archive green on `2a29354d`; `Central Automations Cron` (`50449052415`, `HTTP 200`) recovered; `Marketplace sync` `source=amazon` (`50449054316`) green while full (`50449102742`, `HTTP 503`) is `BLOCKED BY EXTERNAL RESOURCE (VCOMMISSION_FEED_URL, VCOMMISSION_TATACLIQ_FEED_URL)`; `Discovery index` awaits Round-13 merge + live verification |
+| `Discovery index` 20s deadline enforcement (`PR #409` / `5f48b36a`) | **IMPLEMENTATION PENDING VERIFICATION** | Live `5f48b36a` verified across `3/3` manual dispatches (`POST` #1 `50458298896` `elapsedMs=20310`, `POST` #2 `50458823368` `elapsedMs=20304`, `GET` #1 `50458987623` `elapsedMs=20314` — all `HTTP/2 200`, `discovery.lastRunAt: 07:18:08.944Z`); awaiting 1 green `event: schedule` trigger (`07:37Z` tick not queued by `08:08Z`) before marking closed |
+| GitHub Actions CI, Security & Scheduled Crons (`ALY-017`) | **COMPLETED** (CI + `Automations`) / **BLOCKED** (`Marketplace` env) / **IMPLEMENTATION PENDING VERIFICATION** (`Discovery` schedule) | Hosted CI/SAST/CodeQL/Archive green on `5f48b36a`; `Central Automations Cron` (`50449052415`, `50457570373`, `HTTP 200`) recovered; `Marketplace sync` `source=amazon` (`50449054316`) green while full (`50449102742`, `HTTP 503`) is `BLOCKED BY EXTERNAL RESOURCE (VCOMMISSION_FEED_URL, VCOMMISSION_TATACLIQ_FEED_URL)`; `Discovery index` `3/3` manual runs green (`200`, `~20.3s`), awaits 1 `schedule` run |

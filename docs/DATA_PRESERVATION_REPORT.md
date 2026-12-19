@@ -1,6 +1,6 @@
 # ALAYA INSIDER — Data Preservation & Recovery Verification Report
 
-**Branch:** `fix/round13-discovery-deadline-2026-12-19` (based cleanly on `origin/main` `2a29354d`)
+**Branch:** `docs/r15-discovery-verified-2026-12-19` (based cleanly on `origin/main` `5f48b36a`)
 **Date:** 2026-12-19
 
 ---
