@@ -1,7 +1,7 @@
 # ALAYA INSIDER — Data Preservation & Recovery Verification Report
 
-**Branch:** `repair/autonomous-platform-r2-2026-12-18` (based cleanly on `origin/main` `9fe029be`)
-**Date:** 2026-12-18
+**Branch:** `repair/round6-evidence-2026-12-19` (based cleanly on `origin/main` `dd3769e3`)
+**Date:** 2026-12-19
 
 ---
 
@@ -21,7 +21,7 @@
 | Hostinger live SQLite DB (`alaya.db`) snapshot | Absent in local workspace (`ALY-001`) | **BLOCKED BY EXTERNAL RESOURCE** |
 | Hostinger `/uploads` binary assets inventory | Absent in local workspace (`ALY-002`) | **BLOCKED BY EXTERNAL RESOURCE** |
 | Production `.env`, `AUTH_SECRET`, `CRON_SECRET` & affiliate API keys | Absent in local workspace (`ALY-003`) | **BLOCKED BY EXTERNAL RESOURCE** |
-| Supabase `alaya-backups` multipart download & checksum/restore verification | Bucket `alaya-backups` (`public: false`, `file_size_limit: null`) confirmed holding `db/2026-12-11T160509-be1924e9/` (`3` parts + `catalogue-seed.json` + `manifest.json`) while live `561bced0` fails nightly with `413`; `scripts/restore-offsite-backup.mjs` built & unit-tested; remote byte download blocked locally by absent `SUPABASE_SERVICE_KEY` (`ALY-001`, `ALY-013`) | **BLOCKED BY EXTERNAL RESOURCE** |
+| Supabase `alaya-backups` multipart download & checksum/restore verification | Bucket `alaya-backups` (`public: false`, `file_size_limit: null`) confirmed holding last manifest-bearing set `db/2026-12-11T160509-be1924e9/` (`3` parts + `catalogue-seed.json` + `manifest.json`) while live `561bced0` failed again at `2026-12-19T04:01:46Z` with `413` on `db/2026-12-19T040146-9cb1f68f/` (3 DB parts, zero `manifest.json`); `scripts/restore-offsite-backup.mjs` merged on `main` (`PR #402`/`#403`); remote byte download blocked locally by absent `SUPABASE_SERVICE_KEY` / signed URLs (`ALY-001`, `ALY-013`) | **BLOCKED BY EXTERNAL RESOURCE** |
 | Live product title mojibake cleanup (`U+FFFD`) | Deferred until verified production backup exists (`ALY-015`) | **BLOCKED BY EXTERNAL RESOURCE** |
 
 No live production database, live media, or production deployment was mutated or fabricated.
