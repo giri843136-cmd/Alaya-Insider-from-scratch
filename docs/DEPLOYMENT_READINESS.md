@@ -1,13 +1,13 @@
 # Deployment readiness — ALAYA INSIDER
 
-**Updated:** 2026-12-19 · Branch `repair/round9-predeploy-deadlock-2026-12-19` (based on `origin/main` `062dce3ea280def516a2af8592977898c6b139e3`)
+**Updated:** 2026-12-19 · Branch `fix/predeploy-list-pagination-2026-12-19` (based on `origin/main` `598f30e86204260f8bfc26cc3824e6e719800d25`)
 
-## Status: DEPLOY BLOCKED BY PREDEPLOY GATE (UNBLOCK FIX READY IN R9 PR) — EXTERNAL GATES OPEN
+## Status: DEPLOY BLOCKED BY LIST CAP IN `598f30e8` (PAGINATION PR READY) — `ALY-001` DRILL PASSED
 
-- **PR #401–#405 Merged to `main` (`062dce3ea280def516a2af8592977898c6b139e3`):** Runtime code (`842e0f11`) + Round-7 ledgers (`062dce3e`) are on `main` with all CI/SAST/CodeQL/Archive workflows green (`ALY-017` cleared).
-- **Live Server State Observed (`2026-12-19T04:38Z` / re-verified Task 0):** Hostinger still serves the `2026-12-12` build (`sha: "561bced03ba342660de8ef2c821d2ea9f38622fb"`, `builtAt: "2026-12-12T17:14:16.794Z"`, `startedAt: "2026-12-19T04:30:50.408Z"`, `products: 57636`, `categories: 453`, `brands: 1231`, `catalogueRevision: 953`).
-- **Hostinger Deadlock & Round-9 Fix (`scripts/predeploy-backup.mjs`):** Previously, Hostinger auto-builds (`01a28a63` / `01a28ab0` / `01a28ae6`) failed at `predeploy-backup.mjs` because build-time `account-home` SQLite has `sourceHasProductsTable: false` while `561bced0` reports `verified: false, backup: null` (`413 EntityTooLarge`) and `inspectSupabaseBackups` stopped after the newest `3` failed folders (`additionalNotInspected: 97`). Round-9 updates `predeploy-backup.mjs` to scan newest-first up to `MAX_SUPABASE_MANIFEST_SCAN = 250` folders (`HEAD`-skipping manifest-missing folders and stopping at the first manifest-bearing archive) and accept a stale archive **only** when `products`, `categories`, and `brands` match live `/api/version` counts verbatim and no newer manifest-bearing archive failed. Note: `ALAYA_PREDEPLOY_STRICT=1` disables live-evidence acceptance; any other value uses the default live-evidence check.
-- **Live Backup Telemetry Under `561bced0`:** `backup.lastRun.ok = false` (`2026-12-19T04:38:30.632Z`, `413 Payload too large`), `backup.verification.verified = false` (`"no manifest found in the most recent backup folders"` at `2026-12-19T04:38:23.023Z`). Last complete manifest in bucket `alaya-backups` (`public: false`) remains `db/2026-12-11T160509-be1924e9/manifest.json` (`3` parts + `catalogue-seed.json`).
+- **PR #406 Merged to `main` (`598f30e86204260f8bfc26cc3824e6e719800d25`, `2026-12-19T05:09:16Z`):** All 4 GitHub CI/SAST/CodeQL/Archive runs passed (`50447230084`, `50447230051`, `50447230047`, `50447230056`).
+- **Live Server State Observed (`2026-12-19T05:10Z`):** Both `alayainsider.com` (`04:30:50Z`) and `www.alayainsider.com` (`05:10:39Z`) still serve `561bced03ba342660de8ef2c821d2ea9f38622fb` (`products: 57636`, `categories: 453`, `brands: 1231`, `catalogueRevision: 954`, `backup.lastRun.ok: false` at `04:38:30Z` `413`, `backup.verification.verified: false`, `backup: null`).
+- **Hostinger Build `01a28cb4-5a64-7c56-bc16-78a4c49a96a0` (`598f30e8`) Classification:** Failed in `32.9s` at `predeploy-backup.mjs` (`stage: "source-validation"`, `sourceHasProductsTable: false`, `liveApp.reason: "offsite-backup-not-verified"`, `offsiteBackups.newestManifestCandidate: null`). Root cause: `alaya-backups` holds `677` `db/` folders ahead of `db/2026-12-11T160509-be1924e9/` (`idx 653`), beyond the single-page `250` list cap. Follow-up branch `fix/predeploy-list-pagination-2026-12-19` adds bounded pagination (`SUPABASE_LIST_PAGE_SIZE = 200`, `MAX_SUPABASE_MANIFEST_SCAN = 2000`, `MAX_SUPABASE_HEAD_CONCURRENCY = 16`, `38/38` tests).
+- **Credentialed Restore Drill (`ALY-001`) Passed on `db/2026-12-11T160509-be1924e9/`:** `restore-offsite-backup.mjs` verified `3/3` parts (`71,611,488` B gz -> `427,147,264` B SQLite, `integrityCheck: ok`); `verify-production-snapshot.mjs` confirmed `productsTotalAlive: 57636`, `categories: 453`, `brands: 1231`, `0` dup slugs (**exact match** to live `/api/version`); isolated `598f30e8` boot smoke returned `200` on `/`, `/collections`, `/product/...`, `/admin/login`; `cleanup-mojibake-titles.mjs` dry-run found `totalAffected: 23` (`safeStripCount: 21`, `needsManualReviewCount: 2`, `appliedCount: 0`); temp dir deleted (`SMOKE_TMP_EXISTS_AFTER_CLEANUP=False`).
 
 ---
 
@@ -15,9 +15,9 @@
 
 > **WARNING — MERGE TO `main` = DEPLOY TRIGGER:** Do **not** merge any unrelated branch. Only merge the Round-9 PR once reviewed; **do not force a deploy if counts mismatch**.
 
-### 1. Merge R9 Fix & Unblock Hostinger Build (**OWNER DECISION**)
+### 1. Merge Pagination Fix & Unblock Hostinger Build (**OWNER DECISION**)
 
-1. Merge the Round-9 `repair/round9-predeploy-deadlock-2026-12-19` PR into `main`.
+1. Merge the `fix/predeploy-list-pagination-2026-12-19` PR into `main`.
 2. Hostinger auto-builds/deploys `main` (or owner clicks **Deploy now** in hPanel).
 3. `scripts/predeploy-backup.mjs` passes **strictly** via independent-archive evidence (no alternative DB copied/activated, `snapshot: "none"`), emitting:
    - `liveApp.reason`: `"external-database-healthy-and-stale-offsite-backup-verified-with-exact-live-count-parity"`
@@ -70,7 +70,7 @@ node scripts/verify-live-deploy.mjs --url https://alayainsider.com --sha <MERGED
 |---|---|---|
 | `Central Automations Cron` (`50427105542`, exit `22`) | **Deploy-pending symptom:** `src/app/api/cron/automations/route.ts` absent in `561bced0` (`404` on live) | Should pass once `<MERGED_SHA>` deploys; diagnostics-only HTTP status/body logging added in `automations-cron.yml` |
 | `Marketplace sync` (`50424458890`, `HTTP 503`) | **Config gap surviving deploy:** `tatacliq` (`feedId: null` in `sources.ts` L94-105) requires `VCOMMISSION_TATACLIQ_FEED_URL` in host env | Configure `VCOMMISSION_TATACLIQ_FEED_URL` on Hostinger (Amazon sync already passes) |
-| `Discovery index` (`50413664952`, `HTTP 307`) | **Edge/proxy behaviour on authenticated `POST`:** `src/app/api/cron/discovery/route.ts` and `src/proxy.ts` emit no 307 (unauth `POST` = `401`, `server: hcdn`) | Re-test after `<MERGED_SHA>` deploys; inspect Hostinger CDN/proxy `POST` rules if `307 -> /api/cron/discovery` persists |
+| `Discovery index` (`50446191296` on `062dce3e`, `HTTP 307`) | **Edge/proxy behaviour on authenticated `POST`:** `src/app/api/cron/discovery/route.ts` and `src/proxy.ts` emit no 307 (unauth `POST` = `401`, `server: hcdn`) | Re-test after `<MERGED_SHA>` deploys; check `www.alayainsider.com` (`SITE_URL` secret / hPanel canonical host) if `307 -> /api/cron/discovery` persists |
 
 ### 5. Rollback Steps (If Any Live Check Fails)
 
@@ -82,9 +82,9 @@ node scripts/verify-live-deploy.mjs --url https://alayainsider.com --sha <MERGED
 
 ## Remaining External Blockers (`BLOCKED BY EXTERNAL RESOURCE`)
 
-- **Hostinger deploy pending (`062dce3e` + R9 unblock PR):** Live host serves `561bced03ba342660de8ef2c821d2ea9f38622fb`; R9 PR unblocks `predeploy-backup.mjs` safely via `staleWaived` once merged.
-- **Scheduled cron workflows (`dd3769e3`):** `Central Automations Cron` (`50427105542` exit `22` — deploy-pending `404`), `Marketplace sync` (`50424458890` `HTTP 503` — missing `VCOMMISSION_TATACLIQ_FEED_URL`), and `Discovery index` (`50413664952` `HTTP 307 -> /api/cron/discovery` via `hcdn` proxy layer).
-- **`ALY-001` / `ALY-002` / `ALY-003` / `ALY-013`:** `SUPABASE_SERVICE_KEY` / signed URLs (private bucket download credentials), Hostinger production DB/`/uploads` snapshots, and host `.env` absent in workspace; `backup.verification.verified` remains `false`.
-- **`ALY-015` live cleanup execution & dry-run on live bytes:** Awaits verified backup + Step 3 owner host maintenance run.
-- **`ALY-017` GitHub Actions billing (CLEARED):** Hosted CI/Security/Archive workflows passed on `main` (`062dce3e` / PR #405 merged).
+- **Hostinger deploy pending (`598f30e8` + R10 pagination PR):** Live host serves `561bced03ba342660de8ef2c821d2ea9f38622fb`; R10 PR paginates past `653` failed folders to `db/2026-12-11T160509-be1924e9/`.
+- **Scheduled cron workflows (`dd3769e3`/`062dce3e`):** `Central Automations Cron` (`50427105542` exit `22` — deploy-pending `404`), `Marketplace sync` (`50424458890` `HTTP 503` — missing `VCOMMISSION_TATACLIQ_FEED_URL`), and `Discovery index` (`50446191296` `HTTP 307 -> /api/cron/discovery` via `hcdn` proxy layer).
+- **`ALY-001` (CLEARED — drill passed on `db/2026-12-11T160509-be1924e9/`), `ALY-002` / `ALY-003` / `ALY-013`:** Live Hostinger `/uploads`, host `.env`, and post-deploy live `verified=true` (`ALY-013`) remain external/blocked until deploy.
+- **`ALY-015` live cleanup apply:** Dry-run verified (`23` affected / `21` safe strip / `2` manual review); owner host `--apply` awaits deploy + `ALY-013`.
+- **`ALY-017` GitHub Actions billing (CLEARED):** Hosted CI/SAST/CodeQL/Archive workflows passed on `main` (`598f30e8`).
 - Affiliate provider API credentials, Lighthouse/PSI field CWV (`local_lighthouse=false`, no `PSI` API key in env), and live PostgreSQL runtime.
