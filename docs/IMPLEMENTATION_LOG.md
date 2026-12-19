@@ -1,6 +1,6 @@
 # Implementation log — ALAYA INSIDER
 
-**Updated:** 2026-12-18 · Branch `repair/autonomous-platform-r2-2026-12-18` (based on `origin/main` `9fe029be`)
+**Updated:** 2026-12-19 · Branch `repair/round6-evidence-2026-12-19` (based on `origin/main` `dd3769e3`)
 
 ## 2026-12-18 — Round 2 delivery & rebase onto `origin/main` (`9fe029be`)
 
@@ -25,6 +25,11 @@
   - Audited `src/lib/offsite-backup.ts` seed-parts split fix on `main` and passed all 3 backup guard suites (`70/70` tests).
   - Checked GitHub Actions runs on `e0e2a77b` (`50359560286`, `50359560363`, `50359560513`): confirmed billing failure annotation verbatim (`ALY-017` remains owner-blocked).
   - Inspected `storage.buckets` / `storage.objects` metadata for `db/2026-12-11T160509-be1924e9/`; confirmed `SUPABASE_SERVICE_KEY` absent locally so private bucket bytes remain blocked (`ALY-001/013`). Built & tested reusable `scripts/restore-offsite-backup.mjs` + `src/lib/__tests__/restore-offsite-backup.test.ts`, and updated `docs/DEPLOYMENT_READINESS.md`, `docs/MASTER_PROJECT_STATUS.md`, and `docs/BUG_TRACKER.md`.
+- Round-6 post-merge verification (`repair/round6-evidence-2026-12-19` off `main` `dd3769e3`):
+  - Observed PR #402 (`79b4e3da`) and PR #403 (`dd3769e3`, tmpdir restore CI fix + serial Jest exit-code guard) merged on `main`.
+  - Verified GitHub Actions CI passed end-to-end on `main` (`dd3769e3`): `Lint, tests, types and production build` (`50384717242`), `Pack the deployable tree` (`50384716821`), `Semgrep` (`50384716763`), and `CodeQL` (`50384716729`) — clearing `ALY-017`.
+  - Re-checked live `https://alayainsider.com/api/version` and ran `scripts/verify-live-deploy.mjs --sha dd3769e3...` (`2026-12-19T04:10Z`–`04:15Z`): Hostinger still serves `561bced03ba342660de8ef2c821d2ea9f38622fb` (latest restart `04:10:26Z`), reporting `413 Payload too large` on `db/2026-12-19T040146-9cb1f68f/` (`04:01:46Z`, zero `manifest.json`).
+  - Audited environment variable names (`[Environment]::GetEnvironmentVariables().Keys` & workspace `.env*`): confirmed `SUPABASE_SERVICE_KEY` and session signed URLs are unavailable locally (`ALY-001`, `ALY-013`, `ALY-015` remain externally blocked). Verified `docs/DEPLOYMENT_READINESS.md` runbook flags against CLI implementations and refreshed status ledgers.
 
 ---
 
