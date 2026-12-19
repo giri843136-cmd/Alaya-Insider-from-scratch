@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "79c318581cce88d09afe245c0623be4e1505ebbd",
-  "branch": "fix/predeploy-list-pagination-2026-12-19",
-  "committedAt": "2026-12-19T10:47:28+05:30",
+  "commit": "389082994567e88e647f5ad4d8620fc8a7a2e63c",
+  "branch": "fix/round12-cron-recovery-2026-12-19",
+  "committedAt": "2026-12-19T11:49:48+05:30",
   "dirty": false,
-  "generatedAt": "2026-12-19T05:17:34.990Z",
+  "generatedAt": "2026-12-19T06:19:50.436Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
   "fileCount": 2292,
-  "digest": "f15477c0709b92c3f07cafd9b258e23268ee586b6dd7da2fc8068d184f0bb2d8",
+  "digest": "4fd4c0c2252bb8f9cfd32a2e9faaf63018c589a5d7fd3731dd9d71da0b44542c",
   "files": [
     {
       "p": ".env.example",
@@ -57,8 +57,8 @@
     },
     {
       "p": ".github/workflows/discovery-index.yml",
-      "h": "b875b05dcb92297835e40313c0dbba2a18d92dc52a53425aedfb444fdb89411c",
-      "s": 8544
+      "h": "f227a813c396312d17fe450aa9c91d8b321dd504f8b84a837ea5dffe0b732af8",
+      "s": 9120
     },
     {
       "p": ".github/workflows/marketplace-sync.yml",
@@ -642,8 +642,8 @@
     },
     {
       "p": "docs/BUG_TRACKER.md",
-      "h": "fa8c5f3c2eca0f1d0f9075696f6b4b2782c0387e9f6b8a3f736d12d2537faa0e",
-      "s": 11551
+      "h": "4682d5142bafc39430e9a7964450d487a19110afbb2d9d21f1e7ef779d3c07ff",
+      "s": 11555
     },
     {
       "p": "docs/CAPACITY-2-LAKH.md",
@@ -657,8 +657,8 @@
     },
     {
       "p": "docs/DATA_PRESERVATION_REPORT.md",
-      "h": "a056780149070baabd0b6754e713688e23c984161c1b0d1f16784d29666a9daf",
-      "s": 4108
+      "h": "58bb1bcbcaf0a880ea666817735f28cf4b26f937c882a4f708803017c17fa85e",
+      "s": 4123
     },
     {
       "p": "docs/DB-MIGRATION-GATES-2026-11-27.md",
@@ -687,8 +687,8 @@
     },
     {
       "p": "docs/DEPLOYMENT_READINESS.md",
-      "h": "81d083a2f7d8c0c47e0907ccb3c715ef3451f0a3445ba8c1829c961bb961d76d",
-      "s": 9202
+      "h": "5a9df82c6e8cc8c9870bd566332ef3886d45a888299ac4cfb111144d3f9ae9ef",
+      "s": 9632
     },
     {
       "p": "docs/DESIGN-REFINEMENT-2026-12-09.md",
@@ -712,8 +712,8 @@
     },
     {
       "p": "docs/IMPLEMENTATION_LOG.md",
-      "h": "c1684c69cc23cc2cb48fc79cef3397f1b14353c1ac1a718f361a5f10d3142753",
-      "s": 13927
+      "h": "16f1aec2dc11f7ae1598ca3fc11bc31ee679960a9d8573029ef3b302d7e648a6",
+      "s": 16313
     },
     {
       "p": "docs/IMPORT-DEPLOY-RUNBOOK.md",
@@ -762,8 +762,8 @@
     },
     {
       "p": "docs/MASTER_PROJECT_STATUS.md",
-      "h": "9bfae9a50f6ea5a1b9ca3a27c735c80482e3829baff146a7cd3ef25857faa6d2",
-      "s": 8978
+      "h": "432db2ddcd215371153514c9da39ef733bfc8b6c50e334ebf8119bd171105891",
+      "s": 9277
     },
     {
       "p": "docs/OFFSITE-BACKUP.md",
@@ -8902,8 +8902,8 @@
     },
     {
       "p": "src/lib/__tests__/cron-verbs-are-not-ambiguous.guard.test.ts",
-      "h": "cbf0eed1bfb2372f6e16817271a833919a2e0038a3cbc6e4aefe80b67935c94a",
-      "s": 2126
+      "h": "4a9e179dead4c8acb794acc796ce4fd02533b68ccecc93ba83a1d10818ba98d8",
+      "s": 2198
     },
     {
       "p": "src/lib/__tests__/curation.guard.test.ts",
