@@ -1,6 +1,6 @@
 # Implementation log — ALAYA INSIDER
 
-**Updated:** 2026-12-19 · Branch `docs/r17-cron-closeout-2026-12-19` (based on `origin/main` `fe19177569f015f3e39b85979e7a2a336d52e519`)
+**Updated:** 2026-12-19 · Branch `docs/r18-aly018-verified-2026-12-19` (based on `origin/main` `3b6d0a7de3698bf1c72c5052dd27df233390e7e7`)
 
 ## 2026-12-18 — Round 2 delivery & rebase onto `origin/main` (`9fe029be`)
 
@@ -63,6 +63,10 @@
   - Confirmed PR #410 (`fe19177569f015f3e39b85979e7a2a336d52e519`) deployed cleanly on both apex (`startedAt: 08:16:28.930Z`) and `www` (`startedAt: 08:17:43.685Z`, `builtAt: 08:15:12.716Z`, `stale: false`, `ALY-013` `verified: true`).
   - Observed `discovery-index.yml` (`state: "active"`, `id: 450912027`) across `07:37Z`, `08:07Z`, `08:37Z`, `09:07Z`, and `09:37Z` through `09:55:44Z`: `SCHEDULED TRIGGER NOT DELIVERED BY GITHUB` across all 3 workflows (`discovery-index.yml` since `07:18Z` manual runs, `marketplace-sync.yml` since `50462444860` at `07:56:45Z`, `automations-cron.yml` since `50457570373` at `07:02:31Z`). Kept `ALY-018` at `IMPLEMENTATION PENDING VERIFICATION (scheduled)` with manual-dispatch recovery active and recorded telemetry update at `09:22:46.286Z` (`51,951` waiting).
   - Inspected `Marketplace sync` scheduled failure `50462444860` (`07:56:45Z`, `HTTP 503`): confirmed `ajio` hit `network.vcommission.com` sign-in page (`VCOMMISSION_FEED_URL`) and `tatacliq` failed on unset `VCOMMISSION_TATACLIQ_FEED_URL`, plus Amazon leg `"products table is not readable yet"`. Checked Task 3 local env (only `.env.example`) and updated all 5 project docs.
+- 2026-12-19 — Round 18 scheduled Discovery verification & `ALY-018` close-out (`docs/r18-aly018-verified-2026-12-19` off `main` `3b6d0a7d`):
+  - Verified `3b6d0a7de3698bf1c72c5052dd27df233390e7e7` live on both apex (`startedAt: 11:39:08.093Z`) and `www` (`startedAt: 12:08:58.363Z`, `builtAt: 11:22:55.755Z`, `stale: false`, `57636/453/1231`, `ALY-013` `verified: true`).
+  - Inspected scheduled `Discovery index` run `50477457158` (`event: "schedule"`, `fe191775`, `10:40:59Z -> 10:42:02Z`, `completed/success`, ~34m GitHub lag): Round 1 `HTTP/2 200` (`elapsedMs: 20276`, `embedded: 100`, `throttled: 100`, `scanned: 40000`, `missingFound: 200`, `coverage.text.indexed: 5103`), Round 2 `HTTP/2 200` (`elapsedMs: 20305`, `embedded: 0`, `throttled: 100`, `scanned: 20000`, `missingFound: 100`), correlating with live `/api/version` (`lastRunAt: 10:41:39.486Z`, `51,851` waiting under provider quota). Marked `ALY-018` `COMPLETED AND VERIFIED` with manual (`50458298896`/`50458823368`/`50458987623`) + scheduled (`50477457158`) evidence, noting `11:37Z` unqueued as of `12:09Z` and search index not yet complete.
+  - Confirmed Task 3 local env unchanged (only `.env.example`), kept `Marketplace sync` `BLOCKED BY EXTERNAL RESOURCE (VCOMMISSION_FEED_URL, VCOMMISSION_TATACLIQ_FEED_URL)` and `ALY-015` Dec-19 creds/host apply blocked, and updated all 5 project docs.
 
 ---
 

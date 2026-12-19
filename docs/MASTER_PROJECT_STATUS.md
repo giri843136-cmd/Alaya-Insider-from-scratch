@@ -1,8 +1,8 @@
 # ALAYA INSIDER — Master Project Status Ledger
 
 **Repository:** `https://github.com/giri843136-cmd/Alaya-Insider-from-scratch`  
-**Base Branch:** `origin/main` (`fe191775`)  
-**Active Repair Branch:** `docs/r17-cron-closeout-2026-12-19`  
+**Base Branch:** `origin/main` (`3b6d0a7d`)  
+**Active Repair Branch:** `docs/r18-aly018-verified-2026-12-19`  
 **Last Updated:** 2026-12-19  
 
 ---
@@ -39,5 +39,5 @@
 | Live Hostinger `/uploads` & host secrets (`ALY-002`, `ALY-003`) | **BLOCKED BY EXTERNAL RESOURCE** | Production `/uploads` binary assets & runtime `.env` remain external to workspace |
 | Mojibake cleanup (`ALY-015`) | **BLOCKED BY EXTERNAL RESOURCE** (Dec-11 dry-run done; Dec-19 creds & host `--apply` pending) | Dec-11 dry-run verified (`23` affected / `21` safe / `2` manual review / `0` applied); fresh Dec-19 (`db/2026-12-19T052838-b9575ec4/`) dry-run locally blocked (`SUPABASE_SERVICE_KEY` / signed URLs absent); owner host `--apply` awaits `ALAYA_SNAPSHOT_VERIFIED=1` |
 | Affiliate provider API credentials & live PG runtime | **BLOCKED BY EXTERNAL RESOURCE** | No live provider keys or production PostgreSQL server in workspace (`db/postgres/schema.sql` & shim compiled cleanly) |
-| `Discovery index` 20s deadline enforcement (`PR #409` / `5f48b36a` / `fe191775`) | **IMPLEMENTATION PENDING VERIFICATION (scheduled)** | `3/3` manual dispatches green (`50458298896` `elapsedMs=20310`, `50458823368` `elapsedMs=20304`, `50458987623` `elapsedMs=20314` — `HTTP/2 200`); telemetry `09:22:46Z` (`51,951` waiting under quota — throttled passes normal, catalogue not yet complete); `SCHEDULED TRIGGER NOT DELIVERED BY GITHUB` (`state: active`, `07:37Z`–`09:37Z` observed through `09:55:44Z`) |
-| GitHub Actions CI, Security & Scheduled Crons (`ALY-017`) | **COMPLETED** (CI + `Automations`) / **BLOCKED** (`Marketplace` env) / **IMPLEMENTATION PENDING VERIFICATION (scheduled)** (`Discovery`) | Hosted CI/SAST/CodeQL/Archive green on `fe191775`; `Central Automations Cron` (`50449052415`, `50457570373`, `HTTP 200`) recovered; `Marketplace sync` `source=amazon` (`50449054316`) green while scheduled full sync (`50462444860`, `07:56:45Z`, `HTTP 503`) confirmed `ajio` sign-in page + missing `VCOMMISSION_TATACLIQ_FEED_URL`; `Discovery index` manual recovery live, awaiting GitHub `schedule` delivery |
+| `Discovery index` 20s deadline recovery (`ALY-018` / `PR #409`) | **COMPLETED AND VERIFIED** | Scheduled run `50477457158` (`10:40:59Z`, `fe191775`, ~34m lag) `success` (R1 `200` `elapsedMs: 20276` `embedded: 100`, R2 `200` `elapsedMs: 20305` `throttled: 100`) + manual `50458298896`/`50458823368`/`50458987623` (`HTTP/2 200`, `elapsedMs ~20.3s`); `lastRunAt: 10:41:39.486Z` (`51,851` waiting under provider quota — throttled `indexed: 0` passes normal; search index not yet complete) |
+| GitHub Actions CI, Security & Scheduled Crons (`ALY-017`) | **COMPLETED** (CI + `Automations` + `Discovery`) / **BLOCKED** (`Marketplace` env) | Hosted CI/SAST/CodeQL/Archive green on `3b6d0a7d`; `Central Automations Cron` (`50449052415`, `50457570373`, `HTTP 200`) recovered; `Discovery index` scheduled recovery proven (`50477457158`, though GitHub cron lags ~34m+ / `11:37Z` unqueued at `12:09Z`); `Marketplace sync` `source=amazon` (`50449054316`) green while full (`50449102742`, `50462444860`, `HTTP 503`) is `BLOCKED BY EXTERNAL RESOURCE (VCOMMISSION_FEED_URL, VCOMMISSION_TATACLIQ_FEED_URL)` |

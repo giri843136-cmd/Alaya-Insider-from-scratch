@@ -1,6 +1,6 @@
 # Bug Tracker — ALAYA INSIDER
 
-**Branch:** `docs/r17-cron-closeout-2026-12-19` (based on `origin/main` `fe191775`)
+**Branch:** `docs/r18-aly018-verified-2026-12-19` (based on `origin/main` `3b6d0a7d`)
 **Last Updated:** 2026-12-19
 
 ---
@@ -26,7 +26,7 @@
 | ALY-015 | P2 | Live catalogue product titles contain mojibake replacement characters (`U+FFFD`) | Guard (`product-mojibake-guard.test.ts`) + Dec-11 dry-run verified (`totalAffected: 23`, `safeStripCount: 21`, `needsManualReviewCount: 2`, `appliedCount: 0`); live `/api/version` & `verify-live-deploy.mjs` confirm legacy `U+FFFD` remains on `/` (`hasFFFD=true`). Fresh Dec-19 (`db/2026-12-19T052838-b9575ec4/`) restore/dry-run locally blocked (`SUPABASE_SERVICE_KEY` / signed URLs absent); server-side owner `--apply` awaits host execution (`ALAYA_SNAPSHOT_VERIFIED=1`) | **BLOCKED BY EXTERNAL RESOURCE** (Dec-11 dry-run complete; Dec-19 creds & host apply pending) |
 | ALY-016 | P2 | Repeated products across homepage sections (`Trending`, `Most clicked`, `The Alaya Edit`) | Deduplicated homepage rails via `shownProductIds` in `src/app/(public)/page.tsx` and deployed live on `33857ab6` (`scripts/verify-live-deploy.mjs`: `railsChecked=3 repeatedSlugs=none`) | **COMPLETED AND VERIFIED** |
 | ALY-017 | P1 ops | GitHub Actions remote billing disabled (hosted CI jobs never start) | Billing restored and hosted CI/SAST/CodeQL/Archive verified passing on `main` (`062dce3e` / PR #405 merged) | **COMPLETED AND VERIFIED** |
-| ALY-018 | P0 ops | Discovery cron `HTTP 307` timeout (`~55–61s`) caused by unbounded `pace()` exceeding 20s slice budget | Fix merged (`PR #409` / `5f48b36a`) & live (`fe191775`); `3/3` manual dispatches green (`50458298896` `elapsedMs=20310`, `50458823368` `elapsedMs=20304`, `50458987623` `elapsedMs=20314` — `HTTP/2 200`, telemetry `09:22:46Z`: `51,951` waiting under quota); `SCHEDULED TRIGGER NOT DELIVERED BY GITHUB` (`state: active`, `07:37Z`–`09:37Z` observed through `09:55:44Z`) | **IMPLEMENTATION PENDING VERIFICATION (scheduled)** |
+| ALY-018 | P0 ops | Discovery cron `HTTP 307` timeout (`~55–61s`) caused by unbounded `pace()` exceeding 20s slice budget | Scheduled proof `50477457158` (`10:40:59Z`, `fe191775`) `completed/success` (R1 `HTTP/2 200` `elapsedMs: 20276` `embedded: 100`, R2 `HTTP/2 200` `elapsedMs: 20305` `throttled: 100`, `coverage.text.indexed: 5103`) + `3/3` manual dispatches (`50458298896`, `50458823368`, `50458987623` `HTTP/2 200` `~20.3s`); `lastRunAt: 10:41:39.486Z` (`51,851` products still waiting under quota — throttled passes are normal; search index not yet complete) | **COMPLETED AND VERIFIED** |
 
 ---
 
