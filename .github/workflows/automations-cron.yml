@@ -28,6 +28,18 @@ jobs:
             echo "::notice title=Automations cron needs one secret::Add CRON_SECRET repository secret matching hPanel CRON_SECRET to activate remote scheduled automations."
             exit 0
           fi
-          curl -fsS -X POST "${SITE_URL%/}/api/cron/automations" \
+          # Diagnostics-only: capture HTTP status + truncated response body without exposing CRON_SECRET.
+          code=$(curl --silent --show-error --max-time 120 \
+            --output /tmp/automations.out --write-out '%{http_code}' \
+            -X POST "${SITE_URL%/}/api/cron/automations" \
             -H "x-cron-secret: ${CRON_SECRET}" \
-            -H "Content-Type: application/json"
+            -H "Content-Type: application/json" || echo "000")
+          echo "HTTP ${code}"
+          if [ -s /tmp/automations.out ]; then
+            head -c 500 /tmp/automations.out
+            echo
+          fi
+          if [ "${code}" = "000" ] || [ "${code}" -ge 400 ]; then
+            echo "::error::Automations cron returned HTTP ${code}."
+            exit 1
+          fi

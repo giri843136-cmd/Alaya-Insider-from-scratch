@@ -1,6 +1,6 @@
 # Implementation log — ALAYA INSIDER
 
-**Updated:** 2026-12-19 · Branch `repair/round7-postdeploy-2026-12-19` (based on `origin/main` `842e0f11`)
+**Updated:** 2026-12-19 · Branch `repair/round9-predeploy-deadlock-2026-12-19` (based on `origin/main` `062dce3e`)
 
 ## 2026-12-18 — Round 2 delivery & rebase onto `origin/main` (`9fe029be`)
 
@@ -35,6 +35,11 @@
   - Task 0 deploy gate (`GET https://alayainsider.com/api/version`) + `scripts/verify-live-deploy.mjs --sha 842e0f11f52b5821153a5aa7dfd2d6f9720e847f`: Hostinger still serves `561bced03ba342660de8ef2c821d2ea9f38622fb` (restarted `2026-12-19T04:30:50Z`, `backup.lastRun.at: 04:38:30Z` `413`, `backup.verification.verified: false` at `04:38:23Z`).
   - Read-only Hostinger API inspection of `alayainsider.com` revealed the root cause blocking deployment: Hostinger **is** auto-building `main` pushes (`e0e2a77b` -> `01a28a63`, `79b4e3da` -> `01a28ab0`, `dd3769e3` -> `01a28ae6`), and each build fails inside `node scripts/predeploy-backup.mjs` because build-time `account-home` SQLite has `sourceHasProductsTable: false` (`sourceTables: []`) while live `561bced0` fails `413` (`offsite-backup-not-verified`, `additionalNotInspected: 97`).
   - Checked scheduled workflows (`Central Automations Cron` `50427105542` exit `22`, `Marketplace sync` `50424458890` `HTTP 503`, `Discovery index` `50413664952` `HTTP 307 -> /api/cron/discovery`) and verified `RELEVANT_ENV_NAMES=none` / `local_lighthouse=false`. Finalized `docs/DEPLOYMENT_READINESS.md` owner copy-paste sequence for `842e0f11`.
+- Round-9 predeploy deadlock repair & cron root-cause audit (`repair/round9-predeploy-deadlock-2026-12-19` off `main` `062dce3e`, PR #405 merged):
+  - Verified Task 0 live gate (`https://alayainsider.com/api/version` still `561bced0`, `2026-12-19T04:38:30Z` `413`, `products=57636`, `categories=453`, `brands=1231`, `verified=false`, `backup=null`).
+  - Reproduced Task 1 Catch-22 deadlock fixture in `src/lib/__tests__/predeploy-backup.guard.test.ts` (`exit 1`, `stage=source-validation`, `sourceHasProductsTable=false`, `liveApp.reason=offsite-backup-not-verified`, `storageProven=false`).
+  - Fixed `scripts/predeploy-backup.mjs`: added bounded `MAX_SUPABASE_MANIFEST_SCAN = 250` newest-first `HEAD` scan stopping at the first manifest-bearing archive (never falling through on a failed newest manifest archive), narrow `staleWaived=true` path requiring exact live parity on `products`/`categories`/`brands` + `archiveAgeHours` + failed latest run or missing backup ref (`reason: external-database-healthy-and-stale-offsite-backup-verified-with-exact-live-count-parity`), and truthful `ALAYA_PREDEPLOY_STRICT=1` hint; added 5 regression tests (`36/36` passing in `predeploy-backup.guard.test.ts`).
+  - Completed Task 3 cron classifications comparing `561bced0` vs `main` + live probes, and added diagnostics-only HTTP status + truncated body capture to `.github/workflows/automations-cron.yml`.
 
 ---
 

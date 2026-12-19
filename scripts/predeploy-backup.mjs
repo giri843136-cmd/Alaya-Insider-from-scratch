@@ -32,6 +32,11 @@ const MAX_SCAN_DEPTH = 6;
 const MAX_LEGACY_BACKUPS = 5;
 const MAX_UNCOMPRESSED_BACKUP_BYTES = 512 * 1024 * 1024;
 const MAX_SUPABASE_BACKUPS = 3;
+// When a broken live build fails repeatedly before writing manifest.json,
+// failed upload folders accumulate ahead of the newest manifest-bearing archive.
+// Scan bounded newest-first folders with lightweight HEAD checks until the first
+// manifest-bearing archive is inspected (never falling through if that archive fails).
+const MAX_SUPABASE_MANIFEST_SCAN = 250;
 const MAX_SUPABASE_GZIP_BYTES = 512 * 1024 * 1024;
 const MAX_SUPABASE_DB_BYTES = 1024 * 1024 * 1024;
 const SUPABASE_BACKUP_FOLDER_RE = /^\d{4}-\d{2}-\d{2}(?:T\d{6}-[a-f0-9]{8})?$/;
@@ -411,7 +416,7 @@ async function inspectSupabaseBackups(Database) {
     const listing = await fetch(`${config.url}/storage/v1/object/list/${config.bucket}`, {
       method: 'POST',
       headers: { ...headers, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ prefix: 'db/', limit: 100, sortBy: { column: 'name', order: 'desc' } }),
+      body: JSON.stringify({ prefix: 'db/', limit: MAX_SUPABASE_MANIFEST_SCAN, sortBy: { column: 'name', order: 'desc' } }),
       signal: controller.signal,
       redirect: 'error',
     });
@@ -424,9 +429,12 @@ async function inspectSupabaseBackups(Database) {
       .filter((name) => SUPABASE_BACKUP_FOLDER_RE.test(name)))]
       .sort()
       .reverse();
-    const selected = folders.slice(0, MAX_SUPABASE_BACKUPS);
+    const scanWindow = folders.slice(0, MAX_SUPABASE_MANIFEST_SCAN);
+    let inspectedFolderCount = 0;
+    let newestManifestCandidate = null;
 
-    for (const [index, folder] of selected.entries()) {
+    for (const folder of scanWindow) {
+      inspectedFolderCount += 1;
       const manifestName = `db/${folder}/manifest.json`;
       let tempDir;
       let restoredDb;
@@ -435,23 +443,29 @@ async function inspectSupabaseBackups(Database) {
           method: 'HEAD', headers, signal: controller.signal, redirect: 'error',
         });
         if (!head.ok) {
-          candidates.push({ candidateNumber: index + 1, source: 'supabase-storage', backup: folder, verified: false, reason: 'manifest-missing' });
+          if (candidates.length < MAX_SUPABASE_BACKUPS) {
+            candidates.push({ candidateNumber: candidates.length + 1, source: 'supabase-storage', backup: folder, verified: false, reason: 'manifest-missing' });
+          }
           continue;
         }
         const manifestResponse = await fetch(`${config.url}/storage/v1/object/${config.bucket}/${manifestName}`, {
           method: 'GET', headers, signal: controller.signal, redirect: 'error',
         });
         if (!manifestResponse.ok) {
-          candidates.push({ candidateNumber: index + 1, source: 'supabase-storage', backup: folder, verified: false, reason: `manifest-download-failed-${manifestResponse.status}` });
-          continue;
+          const entry = { candidateNumber: candidates.length + 1, source: 'supabase-storage', backup: folder, verified: false, reason: `manifest-download-failed-${manifestResponse.status}` };
+          candidates.push(entry);
+          newestManifestCandidate = entry;
+          break;
         }
         const manifest = await manifestResponse.json();
         if (
           !manifest || typeof manifest !== 'object' || manifest.format !== 1 ||
           !Array.isArray(manifest.parts) || manifest.parts.length === 0 || manifest.parts.length > 64
         ) {
-          candidates.push({ candidateNumber: index + 1, source: 'supabase-storage', backup: folder, verified: false, reason: 'invalid-manifest' });
-          continue;
+          const entry = { candidateNumber: candidates.length + 1, source: 'supabase-storage', backup: folder, verified: false, reason: 'invalid-manifest' };
+          candidates.push(entry);
+          newestManifestCandidate = entry;
+          break;
         }
 
         let totalBytes = 0;
@@ -475,8 +489,10 @@ async function inspectSupabaseBackups(Database) {
             (Number.isFinite(manifest.gzip_bytes) && Number(manifest.gzip_bytes) !== totalBytes) ||
             (Number.isFinite(manifest.database_bytes) &&
               (Number(manifest.database_bytes) <= 0 || Number(manifest.database_bytes) > MAX_SUPABASE_DB_BYTES))) {
-          candidates.push({ candidateNumber: index + 1, source: 'supabase-storage', backup: folder, verified: false, reason: 'manifest-limits-or-part-validation-failed' });
-          continue;
+          const entry = { candidateNumber: candidates.length + 1, source: 'supabase-storage', backup: folder, verified: false, reason: 'manifest-limits-or-part-validation-failed' };
+          candidates.push(entry);
+          newestManifestCandidate = entry;
+          break;
         }
 
         tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'alaya-supabase-diagnostic-'));
@@ -571,8 +587,8 @@ async function inspectSupabaseBackups(Database) {
         const manifestProductsMatch = !Number.isFinite(manifest.products) || liveProducts === Number(manifest.products);
         const verified = health.integrity === 'ok' && health.foreignKeys === 'ok' &&
           manifestCountsMatch && manifestProductsMatch && hasLiveProducts;
-        candidates.push({
-          candidateNumber: index + 1,
+        const entry = {
+          candidateNumber: candidates.length + 1,
           source: 'supabase-storage',
           backup: folder,
           createdAt: typeof manifest.created_at === 'string' ? manifest.created_at : null,
@@ -589,15 +605,23 @@ async function inspectSupabaseBackups(Database) {
           manifestProductsMatch,
           compressedBytes: totalBytes,
           databaseBytes: expandedBytes,
-        });
+        };
+        candidates.push(entry);
+        newestManifestCandidate = entry;
+        // Stop at the newest manifest-bearing archive so a corrupt newer
+        // archive can never fall through to an older one.
+        break;
       } catch (error) {
-        candidates.push({
-          candidateNumber: index + 1,
+        const entry = {
+          candidateNumber: candidates.length + 1,
           source: 'supabase-storage',
           backup: folder,
           verified: false,
           reason: String(error?.message || 'inspection-failed').slice(0, 120),
-        });
+        };
+        candidates.push(entry);
+        newestManifestCandidate = entry;
+        break;
       } finally {
         try { restoredDb?.close(); } catch { /* already closed */ }
         if (tempDir) {
@@ -610,8 +634,10 @@ async function inspectSupabaseBackups(Database) {
       configured: true,
       reachable: true,
       candidates,
+      newestManifestCandidate,
       verifiedCandidateFound: candidates.some((candidate) => candidate.verified),
-      additionalNotInspected: Math.max(0, folders.length - selected.length),
+      manifestScanCap: MAX_SUPABASE_MANIFEST_SCAN,
+      additionalNotInspected: Math.max(0, folders.length - inspectedFolderCount),
       reason: folders.length ? undefined : 'no-dated-backup-folders',
     };
   } catch (error) {
@@ -771,6 +797,10 @@ async function liveDeploymentEvidence(offsiteBackups = null) {
     // nested fields as backward-compatible fallbacks, but exercise the real
     // public response shape rather than assuming describeDbLocation carries it.
     const products = Number(body?.products ?? database?.counts?.products ?? database?.products);
+    const rawLiveCategories = database?.counts?.categories ?? body?.categories;
+    const rawLiveBrands = database?.counts?.brands ?? body?.brands;
+    const liveCategories = Number.isInteger(rawLiveCategories) && rawLiveCategories >= 0 ? rawLiveCategories : null;
+    const liveBrands = Number.isInteger(rawLiveBrands) && rawLiveBrands >= 0 ? rawLiveBrands : null;
 
     const now = Date.now();
     const manifestName = typeof verification.backup === 'string' ? verification.backup : null;
@@ -790,6 +820,9 @@ async function liveDeploymentEvidence(offsiteBackups = null) {
     // measurements this host made for itself.
     const inspectedArchive = storageInspectionRequired && manifestFolder
       ? inspectedCandidates.find((candidate) => candidate.backup === manifestFolder)
+      : null;
+    const newestManifestArchive = storageInspectionRequired
+      ? (offsiteBackups?.newestManifestCandidate ?? null)
       : null;
     const inspectedCandidate = inspectedArchive && inspectedArchive.verified === true
       ? inspectedArchive
@@ -867,7 +900,7 @@ async function liveDeploymentEvidence(offsiteBackups = null) {
     const archiveDescribesItsOwnBytes = inspectedArchive
       ? inspectedArchive.manifestProductsMatch === true
       : false;
-    const storageProven =
+    const freshStorageProven =
       storageInspectionRequired &&
       Boolean(inspectedArchive) &&
       archiveStructurallySound &&
@@ -882,9 +915,72 @@ async function liveDeploymentEvidence(offsiteBackups = null) {
     // Only a backup-verdict problem may be overridden. A live catalogue that is
     // not external, is unrecoverable, or is empty is never waived.
     const waivable = recordedVerified === false;
-    const acceptedOnStorageEvidence = waivable && storageProven;
+    const freshAcceptedOnStorageEvidence = waivable && freshStorageProven;
+
+    // Narrow stale waiver: breaks a Catch-22 where the currently running build
+    // fails new offsite uploads (e.g. 413 EntityTooLarge) and reports
+    // `verification.backup=null`, while the newest manifest-bearing archive in
+    // Supabase Storage verifies cleanly AND proves exact live parity across
+    // products, categories, and brands. Never weakens named-archive checks or
+    // silently bypasses a corrupt newest manifest-bearing archive.
+    const newestCreatedAtMs = newestManifestArchive
+      ? (Number.isFinite(Date.parse(newestManifestArchive.createdAt || ''))
+        ? Date.parse(newestManifestArchive.createdAt)
+        : backupManifestCreatedAt(`db/${newestManifestArchive.backup}/manifest.json`))
+      : null;
+    const newestArchiveAgeMs = Number.isFinite(newestCreatedAtMs) ? Math.max(0, now - newestCreatedAtMs) : null;
+    const newestArchiveAgeHours = newestArchiveAgeMs !== null
+      ? Number((newestArchiveAgeMs / (60 * 60 * 1000)).toFixed(2))
+      : null;
+    const noNewerSuccessfulManifest = !(
+      lastRun.ok === true &&
+      typeof lastRun.manifest === 'string' &&
+      (!newestManifestArchive || lastRun.manifest !== `db/${newestManifestArchive.backup}/manifest.json`)
+    );
+    const exactCountParity = Boolean(
+      newestManifestArchive &&
+      liveCategories !== null &&
+      liveBrands !== null &&
+      Number.isFinite(products) &&
+      Number(newestManifestArchive.liveProducts) === Number(products) &&
+      Number.isSafeInteger(newestManifestArchive.categories) &&
+      Number(newestManifestArchive.categories) === liveCategories &&
+      Number.isSafeInteger(newestManifestArchive.brands) &&
+      Number(newestManifestArchive.brands) === liveBrands,
+    );
+    const staleWaiverEligible = Boolean(
+      !verified &&
+      !freshAcceptedOnStorageEvidence &&
+      waivable &&
+      !manifestFolder &&
+      (lastRun.ok === false || !manifestName) &&
+      noNewerSuccessfulManifest &&
+      storageInspectionRequired &&
+      newestManifestArchive &&
+      newestManifestArchive.integrity === 'ok' &&
+      newestManifestArchive.foreignKeys === 'ok' &&
+      newestManifestArchive.hasLiveProducts === true &&
+      Number(newestManifestArchive.liveProducts) > 0 &&
+      newestManifestArchive.manifestCountsMatch === true &&
+      newestManifestArchive.manifestProductsMatch === true &&
+      Number.isFinite(newestCreatedAtMs) &&
+      newestCreatedAtMs <= now + BACKUP_CLOCK_SKEW_MS &&
+      exactCountParity,
+    );
+
+    const staleWaived = Boolean(
+      external && recovery === 'ok' && Number.isFinite(products) && products >= 1 && staleWaiverEligible,
+    );
+    const storageProven = freshStorageProven || staleWaiverEligible;
+    const acceptedOnStorageEvidence = freshAcceptedOnStorageEvidence || staleWaived;
     const accepted = external && recovery === 'ok' && Number.isFinite(products) && products >= 1 &&
       (verified || acceptedOnStorageEvidence);
+    const effectiveManifestName = manifestName ?? (staleWaiverEligible && newestManifestArchive
+      ? `db/${newestManifestArchive.backup}/manifest.json`
+      : null);
+    const effectiveCreatedAt = Number.isFinite(manifestCreatedAt)
+      ? new Date(manifestCreatedAt).toISOString()
+      : (Number.isFinite(newestCreatedAtMs) ? new Date(newestCreatedAtMs).toISOString() : null);
     return {
       consulted: true,
       reachable: true,
@@ -899,18 +995,23 @@ async function liveDeploymentEvidence(offsiteBackups = null) {
         verified,
         recordedVerified,
         at: verification.at ?? null,
-        backup: manifestName,
-        createdAt: Number.isFinite(manifestCreatedAt) ? new Date(manifestCreatedAt).toISOString() : null,
+        backup: effectiveManifestName,
+        createdAt: effectiveCreatedAt,
         latestRunMatches,
         storageInspectionMatched: storageInspectionRequired ? Boolean(inspectedCandidate) : null,
         storageProven,
         acceptedOnStorageEvidence,
+        staleWaived,
+        archiveAgeMs: newestArchiveAgeMs,
+        archiveAgeHours: newestArchiveAgeHours,
       },
       accepted,
       reason: accepted
-        ? acceptedOnStorageEvidence
-          ? 'external-database-healthy-and-offsite-backup-verified-by-independent-restore'
-          : 'external-database-healthy-and-offsite-backup-verified'
+        ? staleWaived
+          ? 'external-database-healthy-and-stale-offsite-backup-verified-with-exact-live-count-parity'
+          : acceptedOnStorageEvidence
+            ? 'external-database-healthy-and-offsite-backup-verified-by-independent-restore'
+            : 'external-database-healthy-and-offsite-backup-verified'
         : !external
           ? 'live-database-is-not-external'
           : recovery !== 'ok'
@@ -988,7 +1089,7 @@ async function main() {
       additionalLegacyBackupsNotInspected: legacyBackups.additionalNotInspected,
       offsiteBackups,
       liveApp,
-      hint: 'Point DATABASE_PATH or ALAYA_DATA_DIR at the verified catalogue, or set ALAYA_PREDEPLOY_STRICT=0 only when the live deployment proves an external, healthy, off-site-verified catalogue.',
+      hint: 'Point DATABASE_PATH or ALAYA_DATA_DIR at the verified catalogue. Live-deployment evidence is consulted by default unless ALAYA_PREDEPLOY_STRICT=1 is set, and only accepts a verified external catalogue.',
     });
     process.exitCode = 1;
     return;

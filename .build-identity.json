@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "a812e176f5d385ae0dea653caf895e4f3bce1d49",
-  "branch": "repair/round7-postdeploy-2026-12-19",
-  "committedAt": "2026-12-19T10:14:45+05:30",
+  "commit": "bd3b4f7b97ab8870e4a730d7d19e8d7a6f473bda",
+  "branch": "repair/round9-predeploy-deadlock-2026-12-19",
+  "committedAt": "2026-12-19T10:29:42+05:30",
   "dirty": false,
-  "generatedAt": "2026-12-19T04:45:12.954Z",
+  "generatedAt": "2026-12-19T04:59:45.155Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
   "fileCount": 2292,
-  "digest": "aa5923823a3b0e26cb119647209e8d3afdc6b7aedc5d5039117d8cefea02699e",
+  "digest": "8090c9641541ad4125651f8b27c0936aa7dd62380ec425bf620ee665b3cfcfd0",
   "files": [
     {
       "p": ".env.example",
@@ -32,8 +32,8 @@
     },
     {
       "p": ".github/workflows/automations-cron.yml",
-      "h": "e572cdd4ed74ee340aa03fd688bddd3e06c852ce6991de1422fde953f8f87936",
-      "s": 982
+      "h": "65ab9d9b552d05f5953434cebfa365576365fd3c6fde5c4bdfb731920e0d04a8",
+      "s": 1545
     },
     {
       "p": ".github/workflows/ci.yml",
@@ -642,8 +642,8 @@
     },
     {
       "p": "docs/BUG_TRACKER.md",
-      "h": "38658e6a76b230d29e6ae7cabb057d694a93ccaca19e8acce065215e7a6bc748",
-      "s": 11569
+      "h": "c259b4cdb230f0f4df5e6a8936eb065978d7b6a43bd562fc128db3c9886de1c7",
+      "s": 11341
     },
     {
       "p": "docs/CAPACITY-2-LAKH.md",
@@ -657,8 +657,8 @@
     },
     {
       "p": "docs/DATA_PRESERVATION_REPORT.md",
-      "h": "8eef3531a3e3a9527a3815c0d5188af5685a1ba08dfcccab5a62b54b872e38c8",
-      "s": 3762
+      "h": "4a6442976485544a933b5f4b2744c9fdfb15b58d6e8f197672d0c11c836fa39b",
+      "s": 3843
     },
     {
       "p": "docs/DB-MIGRATION-GATES-2026-11-27.md",
@@ -687,8 +687,8 @@
     },
     {
       "p": "docs/DEPLOYMENT_READINESS.md",
-      "h": "748da409350897bc76e8bb9651713f8e8d53f3e200979170dbeade2b27535306",
-      "s": 8530
+      "h": "81a9b0d9a3772e9b0006663a036519ae874865c1f4bdf2f46d1883c20baefd3b",
+      "s": 9140
     },
     {
       "p": "docs/DESIGN-REFINEMENT-2026-12-09.md",
@@ -712,8 +712,8 @@
     },
     {
       "p": "docs/IMPLEMENTATION_LOG.md",
-      "h": "a26132a09f8f50717d99a59cece3fb559600a502f3af1c50156b366b60d7020a",
-      "s": 10633
+      "h": "48faeb21e00537488b6a5cd679598c8f2396ee808ecc4a44beb7fd09a596f231",
+      "s": 12039
     },
     {
       "p": "docs/IMPORT-DEPLOY-RUNBOOK.md",
@@ -762,8 +762,8 @@
     },
     {
       "p": "docs/MASTER_PROJECT_STATUS.md",
-      "h": "224ad78e09635118cc751138e07bccc5d4755fb71fd4b68cf27623acef81e5d6",
-      "s": 8332
+      "h": "f3b1b00b964cfa38b10a6f8529f56b2eee8fae0d58d435d0fc6b590d52a0b972",
+      "s": 8369
     },
     {
       "p": "docs/OFFSITE-BACKUP.md",
@@ -6827,8 +6827,8 @@
     },
     {
       "p": "scripts/predeploy-backup.mjs",
-      "h": "6c33c4386dd66cf267b35fc9cd165148c34b939ac18485a20d6f6862a66bb6c1",
-      "s": 52649
+      "h": "d73279284e7c394ab8224db0d12430c570fef244024568d6d2c2d380dc633b84",
+      "s": 57766
     },
     {
       "p": "scripts/price-check.sh",
@@ -9492,8 +9492,8 @@
     },
     {
       "p": "src/lib/__tests__/predeploy-backup.guard.test.ts",
-      "h": "5ac9556ee258a35bdbc6215e87d8911a75bcbaa6117959f4857ccd04dceca2b3",
-      "s": 59886
+      "h": "782596827dcecd169022e9448a0242fc0e4fc9962b1adc198177e75b9f0bb3c5",
+      "s": 71108
     },
     {
       "p": "src/lib/__tests__/privacy-copy-banner.test.ts",
