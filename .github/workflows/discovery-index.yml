@@ -45,6 +45,19 @@ on:
         description: 'How many slices to drive in this run (default 4)'
         required: false
         default: '4'
+      method:
+        description: 'HTTP method for /api/cron/discovery (default POST)'
+        type: choice
+        options:
+          - POST
+          - GET
+        required: false
+        default: 'POST'
+      base_url:
+        description: 'Optional base URL override for controlled host experiment'
+        type: string
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -61,11 +74,13 @@ jobs:
     steps:
       - name: Drive the index
         env:
-          SITE_URL: ${{ secrets.SITE_URL || 'https://alayainsider.com' }}
+          SITE_URL: ${{ inputs.base_url || secrets.SITE_URL || 'https://alayainsider.com' }}
+          METHOD: ${{ inputs.method || 'POST' }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
           ROUNDS: ${{ inputs.rounds || '4' }}
         run: |
           set -uo pipefail
+          SITE_URL="${SITE_URL%/}"
 
           if [ -z "${CRON_SECRET:-}" ]; then
             echo "::notice title=Discovery index needs one secret::Add the repository secret CRON_SECRET with the same value hPanel already has. The index is unchanged until then."
@@ -91,7 +106,7 @@ jobs:
           # nothing means the sweep reached the end, so hammering on would be
           # pointless work against a rate-limited API.
           for i in $(seq 1 "$ROUNDS"); do
-            echo "── round ${i} ──"
+            echo "── round ${i} (${METHOD} ${SITE_URL}/api/cron/discovery) ──"
             # CAPTURE THE HEADERS, NOT JUST THE STATUS.
             #
             # This job reported "HTTP 307" for a POST to a route that exists and
@@ -102,7 +117,7 @@ jobs:
               --dump-header /tmp/index.headers \
               --output /tmp/index.json --write-out '%{http_code}' \
               --header "x-cron-secret: ${CRON_SECRET}" \
-              --request POST "${SITE_URL}/api/cron/discovery" || echo "000")
+              --request "${METHOD}" "${SITE_URL}/api/cron/discovery" || echo "000")
 
             if [ -s /tmp/index.headers ]; then
               echo "── response headers ──"
@@ -110,21 +125,21 @@ jobs:
             fi
 
             echo "HTTP ${code}"
-            cat /tmp/index.json 2>/dev/null || true
+            head -c 500 /tmp/index.json 2>/dev/null || true
             echo
 
             # 5xx: the server is restarting or busy. Back off and stop this run
             # rather than queueing retries at a struggling process — the lesson
             # from the access log, applied here.
             if [ "$code" -ge 500 ]; then
-              echo "::warning title=Server not answering::The index run returned HTTP ${code}. Stopping this run; the next schedule will continue from the saved cursor."
+              echo "::warning title=Server not answering::${METHOD} ${SITE_URL}/api/cron/discovery returned HTTP ${code}. Stopping this run; the next schedule will continue from the saved cursor."
               break
             fi
             if [ "$code" != "200" ]; then
               # Name the destination. "HTTP 307" alone is unactionable; the Location
               # is what identifies the edge rule inserting itself.
               loc=$(grep -i '^location:' /tmp/index.headers 2>/dev/null | head -1 | tr -d '\r' || true)
-              echo "::error title=Index run failed::HTTP ${code} from ${SITE_URL}/api/cron/discovery${loc:+ — redirected to ${loc}}"
+              echo "::error title=Index run failed::${METHOD} returned HTTP ${code} from ${SITE_URL}/api/cron/discovery${loc:+ — redirected to ${loc}}"
               exit 1
             fi
 

@@ -39,7 +39,8 @@ describe('the cron discovery route is unambiguous about its verbs', () => {
   });
 
   it('the schedule sends the verb the route defines', () => {
-    expect(workflow()).toMatch(/--request POST/);
+    expect(workflow()).toMatch(/inputs\.method \|\| 'POST'/);
+    expect(workflow()).toMatch(/--request "\$\{METHOD\}"/);
   });
 
   it('a refusal names its destination, not just its status', () => {

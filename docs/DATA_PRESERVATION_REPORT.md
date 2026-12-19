@@ -1,6 +1,6 @@
 # ALAYA INSIDER — Data Preservation & Recovery Verification Report
 
-**Branch:** `fix/predeploy-list-pagination-2026-12-19` (based cleanly on `origin/main` `598f30e8`)
+**Branch:** `fix/round12-cron-recovery-2026-12-19` (based cleanly on `origin/main` `33857ab6`)
 **Date:** 2026-12-19
 
 ---
@@ -21,8 +21,8 @@
 | Hostinger live SQLite DB (`alaya.db`) snapshot | Absent in local workspace (`ALY-001`) | **BLOCKED BY EXTERNAL RESOURCE** |
 | Hostinger `/uploads` binary assets inventory | Absent in local workspace (`ALY-002`) | **BLOCKED BY EXTERNAL RESOURCE** |
 | Production `.env`, `AUTH_SECRET`, `CRON_SECRET` & affiliate API keys | Absent in local workspace (`ALY-003`) | **BLOCKED BY EXTERNAL RESOURCE** |
-| Supabase `alaya-backups` multipart restore drill (`ALY-001`) | Restored `db/2026-12-11T160509-be1924e9/` cleanly in `os.tmpdir()` (`restore-offsite-backup.mjs`: `3/3` parts SHA-256 + byte verified = `71,611,488` B gz -> `427,147,264` B SQLite, `integrityCheck: ok`); `verify-production-snapshot.mjs` confirmed `57636` live products (`56954` published, `655` draft, `27` ready), `453` categories, `1231` brands, `3` collections (`0` published), `0` dup slugs; isolated `598f30e8` boot smoke returned `200` on `/`, `/collections`, `/product/...`, `/admin/login`; temp directory deleted (`SMOKE_TMP_EXISTS_AFTER_CLEANUP=False`). (`ALY-001` drill cleared; `ALY-013` awaits `598f30e8` + pagination PR live `verified=true`) | **COMPLETED AND VERIFIED** (`ALY-001`) / **BLOCKED** (`ALY-013` live) |
-| Live product title mojibake cleanup (`U+FFFD`) | Dry-run executed on restored `db/2026-12-11T160509-be1924e9/` (`totalAffected: 23`, `safeStripCount: 21`, `needsManualReviewCount: 2`, `appliedCount: 0`); owner-side host `--apply` deferred until live deploy + verified backup (`ALY-015`) | **BLOCKED BY EXTERNAL RESOURCE** (dry-run complete) |
+| Supabase `alaya-backups` live backup & restore (`ALY-001`, `ALY-013`) | `ALY-001`: Round-10 drill restored `db/2026-12-11T160509-be1924e9/` cleanly in `os.tmpdir()` (`3/3` parts SHA-256 + byte verified = `71,611,488` B gz -> `427,147,264` B SQLite, `integrityCheck: ok`, parity `57636`/`453`/`1231`, `0` dup slugs, temp bytes deleted). `ALY-013`: Live `33857ab6` boot landed `db/2026-12-19T052838-b9575ec4/manifest.json` (`3` db parts + `10` seed parts, `97,301,230` B, `57,636` products) with `lastRun.ok: true` (`05:28:38Z`) and `verification.verified: true` (`05:30:06Z`) on both apex & `www` | **COMPLETED AND VERIFIED** (`ALY-001` & `ALY-013`) |
+| Live product title mojibake cleanup (`U+FFFD`) | Dec-11 dry-run executed on `db/2026-12-11T160509-be1924e9/` (`totalAffected: 23`, `safeStripCount: 21`, `needsManualReviewCount: 2`, `appliedCount: 0`); fresh Dec-19 (`db/2026-12-19T052838-b9575ec4/`) dry-run locally blocked (`SUPABASE_SERVICE_KEY` / signed URLs absent); owner host `--apply` awaits execution under `ALAYA_SNAPSHOT_VERIFIED=1` (`ALY-015`) | **BLOCKED BY EXTERNAL RESOURCE** (Dec-11 dry-run complete; Dec-19 creds & host apply pending) |
 
 No live production database, live media, or production deployment was mutated or fabricated.
 
