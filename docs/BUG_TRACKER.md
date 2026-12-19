@@ -1,6 +1,6 @@
 # Bug Tracker — ALAYA INSIDER
 
-**Branch:** `fix/round12-cron-recovery-2026-12-19` (based on `origin/main` `33857ab6`)
+**Branch:** `fix/round13-discovery-deadline-2026-12-19` (based on `origin/main` `2a29354d`)
 **Last Updated:** 2026-12-19
 
 ---
@@ -26,6 +26,7 @@
 | ALY-015 | P2 | Live catalogue product titles contain mojibake replacement characters (`U+FFFD`) | Guard (`product-mojibake-guard.test.ts`) + Dec-11 dry-run verified (`totalAffected: 23`, `safeStripCount: 21`, `needsManualReviewCount: 2`, `appliedCount: 0`); live `/api/version` & `verify-live-deploy.mjs` confirm legacy `U+FFFD` remains on `/` (`hasFFFD=true`). Fresh Dec-19 (`db/2026-12-19T052838-b9575ec4/`) restore/dry-run locally blocked (`SUPABASE_SERVICE_KEY` / signed URLs absent); server-side owner `--apply` awaits host execution (`ALAYA_SNAPSHOT_VERIFIED=1`) | **BLOCKED BY EXTERNAL RESOURCE** (Dec-11 dry-run complete; Dec-19 creds & host apply pending) |
 | ALY-016 | P2 | Repeated products across homepage sections (`Trending`, `Most clicked`, `The Alaya Edit`) | Deduplicated homepage rails via `shownProductIds` in `src/app/(public)/page.tsx` and deployed live on `33857ab6` (`scripts/verify-live-deploy.mjs`: `railsChecked=3 repeatedSlugs=none`) | **COMPLETED AND VERIFIED** |
 | ALY-017 | P1 ops | GitHub Actions remote billing disabled (hosted CI jobs never start) | Billing restored and hosted CI/SAST/CodeQL/Archive verified passing on `main` (`062dce3e` / PR #405 merged) | **COMPLETED AND VERIFIED** |
+| ALY-018 | P0 ops | Discovery cron `HTTP 307` timeout (`~55–61s`) caused by unbounded `pace()` exceeding 20s slice budget | Threaded `AbortController` timed to `TIME_BUDGET_MS` (`20_000`) through `backfillEverything` (`backfill-runner.ts`), `backfillIndex`/`backfillImageIndex` (`vector-index.ts`), and `embedTextBatch`/`embedImage` (`provider.ts`); `pace()` races sleeps via `sleepWithSignal` and fetches combine `20s` timeout + caller signal (`budget_deadline_exceeded`, zero local fallback poisoning). Verified locally across `14/14` discovery/provider/gateway Jest suites (`102/102` tests incl. 429-delay & bounded-runner runtime tests in `embed-quota-is-per-text.guard.test.ts`); awaits merge & live runs | **IMPLEMENTATION PENDING VERIFICATION** |
 
 ---
 

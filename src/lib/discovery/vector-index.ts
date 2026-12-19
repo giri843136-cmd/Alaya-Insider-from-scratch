@@ -278,8 +278,13 @@ export async function backfillIndex(
      * stopped and the catalogue is swept once, not re-walked forever.
      */
     afterId?: string | null;
+    /** Optional slice deadline signal; stops issuing further batches when aborted. */
+    signal?: AbortSignal;
     /** Preferred: many texts per request. Falls back to `embed` when absent. */
-    embedBatch?: (texts: string[]) => Promise<Array<{
+    embedBatch?: (
+      texts: string[],
+      opts?: { signal?: AbortSignal },
+    ) => Promise<Array<{
       ok: boolean; vector: number[]; provider: string; model: string;
       remote?: boolean; error?: string; note?: string;
     }>>;
@@ -521,19 +526,34 @@ export async function backfillIndex(
     const BATCH = 100;
     for (let i = 0; i < missing.length; i += BATCH) {
       if (embedded >= limit) break;
+      if (opts.signal?.aborted) {
+        throttled += missing.length - i;
+        break;
+      }
       const chunk = missing.slice(i, i + BATCH);
       let results: Awaited<ReturnType<NonNullable<typeof opts.embedBatch>>>;
       try {
-        results = await opts.embedBatch(chunk.map((m) => m.text));
+        results = await opts.embedBatch(chunk.map((m) => m.text), { signal: opts.signal });
       } catch {
-        results = chunk.map(() => ({ ok: false, vector: [], provider, model }));
+        results = chunk.map(() => ({
+          ok: false,
+          vector: [],
+          provider,
+          model,
+          error: opts.signal?.aborted ? 'budget_deadline_exceeded' : undefined,
+        }));
       }
       for (let j = 0; j < chunk.length; j += 1) {
         const r = results[j] ?? { ok: false, vector: [], provider, model };
         // A throttled or unanswered item is NOT written as a local fallback: it
         // stays missing so a later slice retries it remotely and the index is not
         // quietly diluted with word-match vectors.
-        if (!r.ok && (r.provider === 'gemini' || String(r.error ?? '').includes('throttl'))) {
+        if (
+          !r.ok &&
+          (r.provider === 'gemini' ||
+            String(r.error ?? '').includes('throttl') ||
+            r.error === 'budget_deadline_exceeded')
+        ) {
           throttled++;
           continue;
         }
@@ -541,9 +561,13 @@ export async function backfillIndex(
       }
     }
   } else {
-    for (const m of missing) {
+    for (let i = 0; i < missing.length; i += 1) {
       if (embedded >= limit) break;
-      write(m, await embed(m.text));
+      if (opts.signal?.aborted) {
+        throttled += missing.length - i;
+        break;
+      }
+      write(missing[i], await embed(missing[i].text));
     }
   }
 
@@ -901,10 +925,10 @@ export async function readProductImage(primaryImage: string): Promise<{ bytes: U
 export async function backfillImageIndex(
   _provider: string,
   _model: string,
-  embed: (bytes: Uint8Array, mime: string) => Promise<{
+  embed: (bytes: Uint8Array, mime: string, opts?: { signal?: AbortSignal }) => Promise<{
     ok: boolean; vector: number[]; provider: string; model: string; error?: string;
   }>,
-  opts: { limit?: number } = {},
+  opts: { limit?: number; signal?: AbortSignal } = {},
 ): Promise<{
   embedded: number; skipped: number; missingImage: number; failed: number; remaining: number;
   /**
@@ -975,7 +999,7 @@ export async function backfillImageIndex(
       skipped++;
       continue;
     }
-    if (embedded >= limit) {
+    if (embedded >= limit || opts.signal?.aborted) {
       remaining++;
       continue;
     }
@@ -986,11 +1010,18 @@ export async function backfillImageIndex(
       missingImage++;
       continue;
     }
-    const r = await embed(img.bytes, img.mime);
+    const r = await embed(img.bytes, img.mime, { signal: opts.signal });
     if (!r.ok || !r.vector.length) {
       // A refusal is not the same event as a bad answer: one means "ask later".
-      if (String(r.error ?? '').includes('http_429') || String(r.error ?? '').includes('http_5')) throttled++;
-      else failed++;
+      if (
+        String(r.error ?? '').includes('http_429') ||
+        String(r.error ?? '').includes('http_5') ||
+        r.error === 'budget_deadline_exceeded'
+      ) {
+        throttled++;
+      } else {
+        failed++;
+      }
       continue;
     }
     if (r.error && !fallbackReason) fallbackReason = r.error;

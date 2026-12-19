@@ -82,14 +82,14 @@ function emptyOutcome(): ModalityOutcome {
   return { embedded: 0, skipped: 0, failed: 0, remaining: 0, throttled: 0, scanned: 0, missingFound: 0, writeError: null, rounds: 0, degraded: false, fallbackModel: null, fallbackReason: null };
 }
 
-async function drainText(deadline: number): Promise<ModalityOutcome> {
+async function drainText(deadline: number, signal?: AbortSignal): Promise<ModalityOutcome> {
   const cfg = providerConfig();
   const out = emptyOutcome();
   // The resume point, restored from the last slice and saved as we go.
   const job = getJob('text-index');
   let cursor: string | null = job.state.cursor ? String(job.state.cursor) : null;
   for (;;) {
-    if (Date.now() > deadline) break;
+    if (signal?.aborted || Date.now() > deadline) break;
     // The first call returns vectors immediately; the second is what makes the
     // catalogue reachable at all — one request per 100 products instead of one
     // per product. See embedTextBatch for why the per-item version could never
@@ -107,7 +107,8 @@ async function drainText(deadline: number): Promise<ModalityOutcome> {
     const r = await backfillIndex(cfg.name, cfg.model, (text) => embedText(text), {
       limit: PAGE,
       afterId,
-      embedBatch: (texts) => embedTextBatch(texts),
+      signal,
+      embedBatch: (texts, batchOpts) => embedTextBatch(texts, { signal: batchOpts?.signal ?? signal }),
     });
     out.rounds += 1;
     out.embedded += r.embedded;
@@ -162,12 +163,17 @@ async function drainText(deadline: number): Promise<ModalityOutcome> {
   return out;
 }
 
-async function drainImage(deadline: number): Promise<ModalityOutcome> {
+async function drainImage(deadline: number, signal?: AbortSignal): Promise<ModalityOutcome> {
   const cfg = imageProviderConfig();
   const out = emptyOutcome();
   for (;;) {
-    if (Date.now() > deadline) break;
-    const r = await backfillImageIndex(cfg.name, cfg.model, (bytes, mime) => embedImage(bytes, mime), { limit: PAGE });
+    if (signal?.aborted || Date.now() > deadline) break;
+    const r = await backfillImageIndex(
+      cfg.name,
+      cfg.model,
+      (bytes, mime, embedOpts) => embedImage(bytes, mime, { signal: embedOpts?.signal ?? signal }),
+      { limit: PAGE, signal },
+    );
     out.rounds += 1;
     out.embedded += r.embedded;
     out.skipped += r.skipped;
@@ -184,13 +190,22 @@ async function drainImage(deadline: number): Promise<ModalityOutcome> {
 }
 
 /** Index everything that can be indexed. Safe to call repeatedly. */
-export async function backfillEverything(): Promise<BackfillRun> {
+export async function backfillEverything(opts: { budgetMs?: number } = {}): Promise<BackfillRun> {
   const started = Date.now();
-  const deadline = started + TIME_BUDGET_MS;
+  const budgetMs = Math.max(1, opts.budgetMs ?? TIME_BUDGET_MS);
+  const deadline = started + budgetMs;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(new Error('budget_deadline_exceeded')), budgetMs);
   const status = providerStatus();
 
-  const text = await drainText(deadline);
-  const image = await drainImage(deadline);
+  let text: ModalityOutcome;
+  let image: ModalityOutcome;
+  try {
+    text = await drainText(deadline, controller.signal);
+    image = await drainImage(deadline, controller.signal);
+  } finally {
+    clearTimeout(timer);
+  }
 
   invalidateIndex();
   invalidateImageIndex();

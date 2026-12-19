@@ -1,8 +1,8 @@
 # ALAYA INSIDER — Master Project Status Ledger
 
 **Repository:** `https://github.com/giri843136-cmd/Alaya-Insider-from-scratch`  
-**Base Branch:** `origin/main` (`33857ab6`)  
-**Active Repair Branch:** `fix/round12-cron-recovery-2026-12-19`  
+**Base Branch:** `origin/main` (`2a29354d`)  
+**Active Repair Branch:** `fix/round13-discovery-deadline-2026-12-19`  
 **Last Updated:** 2026-12-19  
 
 ---
@@ -39,4 +39,5 @@
 | Live Hostinger `/uploads` & host secrets (`ALY-002`, `ALY-003`) | **BLOCKED BY EXTERNAL RESOURCE** | Production `/uploads` binary assets & runtime `.env` remain external to workspace |
 | Mojibake cleanup (`ALY-015`) | **BLOCKED BY EXTERNAL RESOURCE** (Dec-11 dry-run done; Dec-19 creds & host `--apply` pending) | Dec-11 dry-run verified (`23` affected / `21` safe / `2` manual review / `0` applied); fresh Dec-19 (`db/2026-12-19T052838-b9575ec4/`) dry-run locally blocked (`SUPABASE_SERVICE_KEY` / signed URLs absent); owner host `--apply` awaits `ALAYA_SNAPSHOT_VERIFIED=1` |
 | Affiliate provider API credentials & live PG runtime | **BLOCKED BY EXTERNAL RESOURCE** | No live provider keys or production PostgreSQL server in workspace (`db/postgres/schema.sql` & shim compiled cleanly) |
-| GitHub Actions CI, Security & Scheduled Crons (`ALY-017`) | **COMPLETED** (CI + `Automations`) / **BLOCKED** (`Marketplace` env) / **FAILED AND REQUIRES REPAIR** (`Discovery` 307) | Hosted CI/SAST/CodeQL/Archive green on `33857ab6`; `Central Automations Cron` (`50449052415`, `HTTP 200`) recovered; `Marketplace sync` `source=amazon` (`50449054316`) green while full (`50449102742`, `HTTP 503`) awaits owner hPanel `VCOMMISSION_TATACLIQ_FEED_URL` (+ `ajio` feed auth); `Discovery index` 4-cell matrix (`50449364647`, `50452987936`, `50453240910`, `50452995851`) hit `hcdn` `HTTP 307 -> /api/cron/discovery` at `~55–61s` |
+| `Discovery index` 20s deadline enforcement (`fix/round13-discovery-deadline-2026-12-19`) | **IMPLEMENTATION PENDING VERIFICATION** | Root cause: `backfillEverything()` only checked deadline between rounds while `embedTextBatch()` `pace()` slept unbounded across 429 `blockedUntil`/60s RPM waits + 20s fetches. Fix: `AbortController` timed to `TIME_BUDGET_MS` (`20_000`) threaded through `provider.ts`, `vector-index.ts`, & `backfill-runner.ts` (`14/14` discovery/provider/gateway Jest suites `102/102` tests PASS incl. new runtime deadline tests in `embed-quota-is-per-text.guard.test.ts`); awaits merge + post-merge `POST`/`GET` live runs |
+| GitHub Actions CI, Security & Scheduled Crons (`ALY-017`) | **COMPLETED** (CI + `Automations`) / **BLOCKED** (`Marketplace` env) / **IMPLEMENTATION PENDING VERIFICATION** (`Discovery`) | Hosted CI/SAST/CodeQL/Archive green on `2a29354d`; `Central Automations Cron` (`50449052415`, `HTTP 200`) recovered; `Marketplace sync` `source=amazon` (`50449054316`) green while full (`50449102742`, `HTTP 503`) is `BLOCKED BY EXTERNAL RESOURCE (VCOMMISSION_FEED_URL, VCOMMISSION_TATACLIQ_FEED_URL)`; `Discovery index` awaits Round-13 merge + live verification |

@@ -281,6 +281,42 @@ export function providerConfig(): ProviderConfig {
 }
 
 /**
+ * Sleep up to `ms`, resolving `true` on completion or `false` immediately when `signal` aborts.
+ */
+function sleepWithSignal(ms: number, signal?: AbortSignal): Promise<boolean> {
+  if (signal?.aborted) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    const onAbort = () => {
+      clearTimeout(timer);
+      resolve(false);
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve(true);
+    }, ms);
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+/** Combine an optional caller deadline signal with a per-request timeout signal. */
+function combineWithTimeout(timeoutMs: number, signal?: AbortSignal): AbortSignal {
+  const timeoutSignal = AbortSignal.timeout(timeoutMs);
+  if (!signal) return timeoutSignal;
+  if (typeof AbortSignal.any === 'function') {
+    return AbortSignal.any([timeoutSignal, signal]);
+  }
+  const forwarded = new AbortController();
+  const abortFrom = (src: AbortSignal) => forwarded.abort(src.reason);
+  if (timeoutSignal.aborted) abortFrom(timeoutSignal);
+  else if (signal.aborted) abortFrom(signal);
+  else {
+    timeoutSignal.addEventListener('abort', () => abortFrom(timeoutSignal), { once: true });
+    signal.addEventListener('abort', () => abortFrom(signal), { once: true });
+  }
+  return forwarded.signal;
+}
+
+/**
  * POST /v1beta/models/{model}:embedContent
  *
  * Both text and image go through the same shape; the modality only changes the
@@ -292,11 +328,15 @@ async function geminiEmbed(
   parts: GeminiPart[],
   apiKey: string,
   outputDim: number,
+  signal?: AbortSignal,
 ): Promise<{ vector: number[]; dim: number }> {
   const controller = new AbortController();
   // 8s: a shopper is waiting. Beyond this we serve the local result instead of
   // leaving a spinner up; the caller reports which provider actually ran.
   const timer = setTimeout(() => controller.abort(), 8000);
+  const onCallerAbort = () => controller.abort(signal?.reason);
+  if (signal?.aborted) onCallerAbort();
+  else signal?.addEventListener('abort', onCallerAbort, { once: true });
   try {
     const res = await fetch(`${GEMINI_ENDPOINT}/${encodeURIComponent(model)}:embedContent`, {
       method: 'POST',
@@ -320,6 +360,7 @@ async function geminiEmbed(
     return { vector: l2normalise(values), dim: values.length };
   } finally {
     clearTimeout(timer);
+    signal?.removeEventListener('abort', onCallerAbort);
   }
 }
 
@@ -432,7 +473,7 @@ const PACED_BATCH = Math.min(GEMINI_BATCH_MAX, EMBED_RPM);
  */
 export async function embedTextBatch(
   texts: string[],
-  opts: { apiKey?: string; concurrency?: number } = {},
+  opts: { apiKey?: string; concurrency?: number; signal?: AbortSignal } = {},
 ): Promise<EmbeddingResult[]> {
   const startedAll = Date.now();
   const { key } = opts.apiKey ? { key: opts.apiKey } : geminiApiKey();
@@ -451,7 +492,23 @@ export async function embedTextBatch(
 
   if (!key) return texts.map((t) => localFor(t));
 
+  const budgetAbortedResult = (): EmbeddingResult => ({
+    ok: false,
+    vector: [],
+    dim: 0,
+    provider: 'gemini',
+    model: GEMINI_TEXT_MODEL,
+    remote: true,
+    note: 'Discovery slice deadline reached before batch completed — queued for next slice',
+    latencyMs: Date.now() - startedAll,
+    error: 'budget_deadline_exceeded',
+  });
+
   const out: EmbeddingResult[] = new Array(texts.length);
+  if (opts.signal?.aborted) {
+    return texts.map(() => budgetAbortedResult());
+  }
+
   /** The longest wait Google asked for in this call, in ms (0 when it asked none). */
   let lastRetryDelayMs = 0;
   const batches: Array<{ at: number; items: string[] }> = [];
@@ -500,16 +557,18 @@ export async function embedTextBatch(
     }
   }
   let spentInWindow = paceState.spent;
-  const pace = async (texts: number): Promise<void> => {
-    if (texts > EMBED_RPM) return; // a single batch cannot be split further here
+  const pace = async (texts: number): Promise<boolean> => {
+    if (opts.signal?.aborted) return false;
+    if (texts > EMBED_RPM) return true; // a single batch cannot be split further here
     for (;;) {
+      if (opts.signal?.aborted) return false;
       /**
        * GOOGLE'S OWN WAIT COMES FIRST. If it told us when to come back, coming back
        * sooner spends quota to earn a refusal.
        */
       const blockedFor = paceState.blockedUntil - Date.now();
       if (blockedFor > 0) {
-        await new Promise((r) => setTimeout(r, Math.min(blockedFor, 5_000)));
+        if (!(await sleepWithSignal(Math.min(blockedFor, 5_000), opts.signal))) return false;
         continue;
       }
       const now = Date.now();
@@ -521,10 +580,10 @@ export async function embedTextBatch(
       if (spentInWindow + texts <= EMBED_RPM) {
         spentInWindow += texts;
         paceState.spent = spentInWindow;
-        return;
+        return true;
       }
       const wait = Math.max(250, 60_000 - (now - paceState.at) + 50);
-      await new Promise((r) => setTimeout(r, Math.min(wait, 5_000)));
+      if (!(await sleepWithSignal(Math.min(wait, 5_000), opts.signal))) return false;
     }
   };
 
@@ -534,7 +593,20 @@ export async function embedTextBatch(
       cursor += 1;
       if (idx >= batches.length) return;
       const { at, items } = batches[idx];
-      await pace(items.length);
+      const markBudgetAborted = () => {
+        for (let i = 0; i < items.length; i += 1) {
+          out[at + i] = budgetAbortedResult();
+        }
+      };
+      if (opts.signal?.aborted) {
+        markBudgetAborted();
+        continue;
+      }
+      const canProceed = await pace(items.length);
+      if (!canProceed || opts.signal?.aborted) {
+        markBudgetAborted();
+        continue;
+      }
 
       try {
         const fenced = items.map((t) => fenceVisitorInput(t).wrapped);
@@ -549,8 +621,9 @@ export async function embedTextBatch(
             })),
           }),
           // Longer than the 8 s shopper-facing budget: nobody is waiting on this,
-          // and a 100-item batch legitimately takes longer than one item.
-          signal: AbortSignal.timeout(20_000),
+          // and a 100-item batch legitimately takes longer than one item, capped
+          // by any caller slice deadline signal.
+          signal: combineWithTimeout(20_000, opts.signal),
         });
 
         if (!res.ok) {
@@ -635,17 +708,19 @@ export async function embedTextBatch(
       } catch (e) {
         // Network/abort: retryable, so do not poison the index with fallbacks.
         for (let i = 0; i < items.length; i += 1) {
-          out[at + i] = {
-            ok: false,
-            vector: [],
-            dim: 0,
-            provider: 'gemini',
-            model: GEMINI_TEXT_MODEL,
-            remote: true,
-            note: 'Gemini did not answer — will retry',
-            latencyMs: Date.now() - startedAll,
-            error: String((e as Error).message || e),
-          };
+          out[at + i] = opts.signal?.aborted
+            ? budgetAbortedResult()
+            : {
+                ok: false,
+                vector: [],
+                dim: 0,
+                provider: 'gemini',
+                model: GEMINI_TEXT_MODEL,
+                remote: true,
+                note: 'Gemini did not answer — will retry',
+                latencyMs: Date.now() - startedAll,
+                error: String((e as Error).message || e),
+              };
         }
       }
     }
@@ -688,23 +763,50 @@ export async function embedText(text: string, opts: { apiKey?: string } = {}): P
 export async function embedImage(
   bytes: Uint8Array,
   mime: string,
-  opts: { apiKey?: string } = {},
+  opts: { apiKey?: string; signal?: AbortSignal } = {},
 ): Promise<EmbeddingResult> {
   const started = Date.now();
   const { key } = opts.apiKey ? { key: opts.apiKey } : geminiApiKey();
   if (key) {
+    if (opts.signal?.aborted) {
+      return {
+        ok: false,
+        vector: [],
+        dim: 0,
+        provider: 'gemini',
+        model: GEMINI_IMAGE_MODEL,
+        remote: true,
+        note: 'Discovery slice deadline reached before image embed — queued for next slice',
+        latencyMs: Date.now() - started,
+        error: 'budget_deadline_exceeded',
+      };
+    }
     try {
       const { vector, dim } = await geminiEmbed(
         GEMINI_IMAGE_MODEL,
         [{ inline_data: { mime_type: mime, data: Buffer.from(bytes).toString('base64') } }],
         key,
         GEMINI_DIM,
+        opts.signal,
       );
       return {
         ok: true, vector, dim, provider: 'gemini', model: GEMINI_IMAGE_MODEL, remote: true,
         note: `Gemini ${GEMINI_IMAGE_MODEL}`, latencyMs: Date.now() - started,
       };
     } catch (e) {
+      if (opts.signal?.aborted) {
+        return {
+          ok: false,
+          vector: [],
+          dim: 0,
+          provider: 'gemini',
+          model: GEMINI_IMAGE_MODEL,
+          remote: true,
+          note: 'Discovery slice deadline reached during image embed — queued for next slice',
+          latencyMs: Date.now() - started,
+          error: 'budget_deadline_exceeded',
+        };
+      }
       return {
         ok: true, vector: await localImageVector(bytes), dim: IMAGE_DESCRIPTOR_DIM, provider: 'local',
         model: LOCAL_IMAGE_MODEL, remote: false,
