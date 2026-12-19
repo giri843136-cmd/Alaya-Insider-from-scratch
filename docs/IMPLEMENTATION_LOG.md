@@ -1,6 +1,6 @@
 # Implementation log — ALAYA INSIDER
 
-**Updated:** 2026-12-19 · Branch `docs/r15-discovery-verified-2026-12-19` (based on `origin/main` `5f48b36a0bc13aa472e6b5efc68f8154f0af8ef9`)
+**Updated:** 2026-12-19 · Branch `docs/r17-cron-closeout-2026-12-19` (based on `origin/main` `fe19177569f015f3e39b85979e7a2a336d52e519`)
 
 ## 2026-12-18 — Round 2 delivery & rebase onto `origin/main` (`9fe029be`)
 
@@ -59,6 +59,10 @@
   - Verified PR #409 (`5f48b36a0bc13aa472e6b5efc68f8154f0af8ef9`) deployed live on both `https://alayainsider.com/api/version` (`startedAt: 2026-12-19T07:09:48.218Z`) and `https://www.alayainsider.com/api/version` (`startedAt: 2026-12-19T07:09:54.561Z`, `builtAt: 07:08:41.804Z`, `stale: false`, `ALY-013` `verified: true` on `db/2026-12-19T052838-b9575ec4/manifest.json`).
   - Verified `3/3` manual Discovery dispatches on `main` (`5f48b36a`): `POST` #1 (`50458298896`, `HTTP/2 200`, `elapsedMs: 20310`, `rounds: 2`, `scanned: 40000`, `missingFound: 200`, `throttled: 200`), `POST` #2 (`50458823368`, `HTTP/2 200`, `elapsedMs: 20304`, `rounds: 1`, `scanned: 20000`, `missingFound: 100`, `throttled: 100`), and `GET` #1 (`50458987623`, `HTTP/2 200`, `elapsedMs: 20314`, `rounds: 1`, `scanned: 20000`, `missingFound: 100`, `throttled: 100`), advancing `/api/version` `discovery.lastRunAt` to `2026-12-19T07:18:08.944Z` with zero 307s or server restarts.
   - Observed `7,37 * * * *` scheduler through `08:08:53Z`: GitHub Actions had not queued a `schedule` event on `5f48b36a` yet, so `ALY-018` remains `IMPLEMENTATION PENDING VERIFICATION` pending 1 green automatic `schedule` trigger. Checked Task 3 local env (`only .env.example`; `SUPABASE_SERVICE_KEY` / signed URLs absent) and updated project docs cleanly.
+- 2026-12-19 — Round 17 docs close-out & cron observation window (`docs/r17-cron-closeout-2026-12-19` off `main` `fe191775`):
+  - Confirmed PR #410 (`fe19177569f015f3e39b85979e7a2a336d52e519`) deployed cleanly on both apex (`startedAt: 08:16:28.930Z`) and `www` (`startedAt: 08:17:43.685Z`, `builtAt: 08:15:12.716Z`, `stale: false`, `ALY-013` `verified: true`).
+  - Observed `discovery-index.yml` (`state: "active"`, `id: 450912027`) across `07:37Z`, `08:07Z`, `08:37Z`, `09:07Z`, and `09:37Z` through `09:55:44Z`: `SCHEDULED TRIGGER NOT DELIVERED BY GITHUB` across all 3 workflows (`discovery-index.yml` since `07:18Z` manual runs, `marketplace-sync.yml` since `50462444860` at `07:56:45Z`, `automations-cron.yml` since `50457570373` at `07:02:31Z`). Kept `ALY-018` at `IMPLEMENTATION PENDING VERIFICATION (scheduled)` with manual-dispatch recovery active and recorded telemetry update at `09:22:46.286Z` (`51,951` waiting).
+  - Inspected `Marketplace sync` scheduled failure `50462444860` (`07:56:45Z`, `HTTP 503`): confirmed `ajio` hit `network.vcommission.com` sign-in page (`VCOMMISSION_FEED_URL`) and `tatacliq` failed on unset `VCOMMISSION_TATACLIQ_FEED_URL`, plus Amazon leg `"products table is not readable yet"`. Checked Task 3 local env (only `.env.example`) and updated all 5 project docs.
 
 ---
 
