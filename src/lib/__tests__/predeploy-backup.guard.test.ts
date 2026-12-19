@@ -1358,10 +1358,13 @@ describe('predeploy backup', () => {
     const now = Date.now();
     const listEntries: { name: string }[] = [];
     for (let i = 1; i <= manifestMissingFolders; i += 1) {
-      listEntries.push({ name: folderNameFor(now - i * 3600 * 1000, `0000000${i}`) });
+      listEntries.push({
+        name: folderNameFor(now - i * 60 * 1000, i.toString(16).padStart(8, '0')),
+      });
     }
 
-    const newestManifestAt = now - archiveAgeHours * 3600 * 1000;
+    const effectiveAgeHours = Math.max(archiveAgeHours, Math.ceil((manifestMissingFolders + 60) / 60));
+    const newestManifestAt = now - effectiveAgeHours * 3600 * 1000;
     const newestManifestIso = new Date(newestManifestAt).toISOString();
     const newestFolder = folderNameFor(newestManifestAt, 'be1924e9');
     listEntries.push({ name: newestFolder });
@@ -1418,6 +1421,7 @@ describe('predeploy backup', () => {
     const fixturePath = path.join(root, 'deadlock-fixture.json');
     fs.writeFileSync(fixturePath, JSON.stringify({ listEntries, archives, versionBody }));
 
+    const listRequestsPath = path.join(root, 'list-requests.jsonl');
     const preloader = path.join(root, 'mock-deadlock.cjs');
     fs.writeFileSync(
       preloader,
@@ -1432,7 +1436,11 @@ describe('predeploy backup', () => {
           });
         }
         if (url.includes('/storage/v1/object/list/')) {
-          return new Response(JSON.stringify(fixture.listEntries), {
+          const reqBody = JSON.parse(String(init.body || '{}'));
+          const limit = Number(reqBody.limit || fixture.listEntries.length);
+          const offset = Number(reqBody.offset || 0);
+          fs.appendFileSync(${JSON.stringify(listRequestsPath)}, JSON.stringify({ limit, offset }) + '\\n');
+          return new Response(JSON.stringify(fixture.listEntries.slice(offset, offset + limit)), {
             status: 200, headers: { 'Content-Type': 'application/json' },
           });
         }
@@ -1461,9 +1469,13 @@ describe('predeploy backup', () => {
       NODE_OPTIONS: nodeOptions,
     });
     const parsed = JSON.parse(out.stdout.split('[predeploy-backup] ')[1]);
+    const listRequests = fs.existsSync(listRequestsPath)
+      ? fs.readFileSync(listRequestsPath, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l))
+      : [];
     return {
       out,
       parsed,
+      listRequests,
       persistent,
       accountDbPath,
       accountDbBefore,
@@ -1546,6 +1558,56 @@ describe('predeploy backup', () => {
     });
     expect(res.out.status).toBe(1);
     expect(res.parsed.ok).toBe(false);
+    expect(res.parsed.liveApp.accepted).toBe(false);
+    expect(res.parsed.liveApp.backupVerification.storageProven).toBe(false);
+  });
+
+  it('paginates newest-first beyond 250 manifest-missing folders to find and verify the newest manifest-bearing archive', () => {
+    const res = runDeadlockScenario({
+      manifestMissingFolders: 320,
+      includeOlderValidBackup: true,
+    });
+    expect(res.listRequests).toEqual([
+      { limit: 200, offset: 0 },
+      { limit: 200, offset: 200 },
+    ]);
+    expect(res.out.status).toBe(0);
+    expect(res.parsed.ok).toBe(true);
+    expect(res.parsed.offsiteBackups.pagesListed).toBe(2);
+    expect(res.parsed.offsiteBackups.manifestScanCap).toBe(2000);
+    expect(res.parsed.offsiteBackups.newestManifestCandidate).toMatchObject({
+      backup: res.newestFolder,
+      verified: true,
+    });
+    expect(res.parsed.liveApp).toMatchObject({
+      accepted: true,
+      reason: 'external-database-healthy-and-stale-offsite-backup-verified-with-exact-live-count-parity',
+      backupVerification: {
+        backup: `db/${res.newestFolder}/manifest.json`,
+        storageProven: true,
+        staleWaived: true,
+      },
+    });
+    expect(fs.readdirSync(path.join(res.persistent, 'predeploy'))).toEqual([]);
+  });
+
+  it('stops on page 2 and fails closed when the newest manifest-bearing archive beyond 250 folders is corrupt', () => {
+    const res = runDeadlockScenario({
+      manifestMissingFolders: 320,
+      tamperNewestManifestArchive: true,
+      includeOlderValidBackup: true,
+    });
+    expect(res.listRequests).toEqual([
+      { limit: 200, offset: 0 },
+      { limit: 200, offset: 200 },
+    ]);
+    expect(res.out.status).toBe(1);
+    expect(res.parsed.ok).toBe(false);
+    expect(res.parsed.offsiteBackups.verifiedCandidateFound).toBe(false);
+    expect(res.parsed.offsiteBackups.newestManifestCandidate).toMatchObject({
+      backup: res.newestFolder,
+      verified: false,
+    });
     expect(res.parsed.liveApp.accepted).toBe(false);
     expect(res.parsed.liveApp.backupVerification.storageProven).toBe(false);
   });

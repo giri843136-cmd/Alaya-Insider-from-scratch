@@ -1,6 +1,6 @@
 # Implementation log — ALAYA INSIDER
 
-**Updated:** 2026-12-19 · Branch `repair/round9-predeploy-deadlock-2026-12-19` (based on `origin/main` `062dce3e`)
+**Updated:** 2026-12-19 · Branch `fix/predeploy-list-pagination-2026-12-19` (based on `origin/main` `598f30e8`)
 
 ## 2026-12-18 — Round 2 delivery & rebase onto `origin/main` (`9fe029be`)
 
@@ -40,6 +40,11 @@
   - Reproduced Task 1 Catch-22 deadlock fixture in `src/lib/__tests__/predeploy-backup.guard.test.ts` (`exit 1`, `stage=source-validation`, `sourceHasProductsTable=false`, `liveApp.reason=offsite-backup-not-verified`, `storageProven=false`).
   - Fixed `scripts/predeploy-backup.mjs`: added bounded `MAX_SUPABASE_MANIFEST_SCAN = 250` newest-first `HEAD` scan stopping at the first manifest-bearing archive (never falling through on a failed newest manifest archive), narrow `staleWaived=true` path requiring exact live parity on `products`/`categories`/`brands` + `archiveAgeHours` + failed latest run or missing backup ref (`reason: external-database-healthy-and-stale-offsite-backup-verified-with-exact-live-count-parity`), and truthful `ALAYA_PREDEPLOY_STRICT=1` hint; added 5 regression tests (`36/36` passing in `predeploy-backup.guard.test.ts`).
   - Completed Task 3 cron classifications comparing `561bced0` vs `main` + live probes, and added diagnostics-only HTTP status + truncated body capture to `.github/workflows/automations-cron.yml`.
+- Round-10 post-merge Task 0 check, credentialed `ALY-001` drill, and Supabase list pagination follow-up (`fix/predeploy-list-pagination-2026-12-19` off `main` `598f30e8`):
+  - Verified Task 0 live gate on both `https://alayainsider.com/api/version` (`04:30:50Z`) and `https://www.alayainsider.com/api/version` (`05:10:39Z`): both still serve `561bced03ba342660de8ef2c821d2ea9f38622fb` (`products: 57636`, `categories: 453`, `brands: 1231`, `catalogueRevision: 954`).
+  - Inspected Hostinger build `01a28cb4-5a64-7c56-bc16-78a4c49a96a0` (`598f30e8` at `05:09:19Z`, `failed` in `32.9s`): `predeploy-backup.mjs` emitted `newestManifestCandidate: null` because Supabase Storage `alaya-backups` holds `677` `db/` folders ahead of `db/2026-12-11T160509-be1924e9/` (`idx 653`), beyond the single-page `250` list cap.
+  - Executed complete Task 4 isolated restore drill (`ALY-001`) on `db/2026-12-11T160509-be1924e9/` in `os.tmpdir()`: `restore-offsite-backup.mjs` verified `3/3` parts (`71,611,488` B gz -> `427,147,264` B SQLite, `integrityCheck: ok`), `verify-production-snapshot.mjs` confirmed exact parity with live (`57636` alive products, `453` categories, `1231` brands, `0` dup slugs, `23` `U+FFFD` products), `cleanup-mojibake-titles.mjs` dry-run produced `totalAffected: 23` / `safeStripCount: 21` / `needsManualReviewCount: 2` / `appliedCount: 0`, isolated Next `598f30e8` smoke returned `200` on `/`, `/collections`, `/product/...`, `/admin/login`, and temp files were deleted (`SMOKE_TMP_EXISTS_AFTER_CLEANUP=False`).
+  - Implemented paginated Supabase list scanning in `scripts/predeploy-backup.mjs` (`SUPABASE_LIST_PAGE_SIZE = 200`, `MAX_SUPABASE_MANIFEST_SCAN = 2000`, `MAX_SUPABASE_HEAD_CONCURRENCY = 16`, preserving stop-at-first-manifest and no-fallthrough) and added `>250`-missing-folders fixture tests in `src/lib/__tests__/predeploy-backup.guard.test.ts` (`38/38` passing).
 
 ---
 

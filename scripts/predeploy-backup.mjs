@@ -34,9 +34,11 @@ const MAX_UNCOMPRESSED_BACKUP_BYTES = 512 * 1024 * 1024;
 const MAX_SUPABASE_BACKUPS = 3;
 // When a broken live build fails repeatedly before writing manifest.json,
 // failed upload folders accumulate ahead of the newest manifest-bearing archive.
-// Scan bounded newest-first folders with lightweight HEAD checks until the first
-// manifest-bearing archive is inspected (never falling through if that archive fails).
-const MAX_SUPABASE_MANIFEST_SCAN = 250;
+// Paginate newest-first across bounded storage pages with batched HEAD checks
+// until the first manifest-bearing archive is inspected (never falling through).
+const SUPABASE_LIST_PAGE_SIZE = 200;
+const MAX_SUPABASE_MANIFEST_SCAN = 2000;
+const MAX_SUPABASE_HEAD_CONCURRENCY = 16;
 const MAX_SUPABASE_GZIP_BYTES = 512 * 1024 * 1024;
 const MAX_SUPABASE_DB_BYTES = 1024 * 1024 * 1024;
 const SUPABASE_BACKUP_FOLDER_RE = /^\d{4}-\d{2}-\d{2}(?:T\d{6}-[a-f0-9]{8})?$/;
@@ -413,41 +415,91 @@ async function inspectSupabaseBackups(Database) {
   const headers = supabaseHeaders(config.key);
   const candidates = [];
   try {
-    const listing = await fetch(`${config.url}/storage/v1/object/list/${config.bucket}`, {
-      method: 'POST',
-      headers: { ...headers, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ prefix: 'db/', limit: MAX_SUPABASE_MANIFEST_SCAN, sortBy: { column: 'name', order: 'desc' } }),
-      signal: controller.signal,
-      redirect: 'error',
-    });
-    if (!listing.ok) {
-      return { configured: true, reachable: true, candidates, additionalNotInspected: 0, reason: `listing-failed-${listing.status}` };
-    }
-    const entries = await listing.json();
-    const folders = [...new Set((Array.isArray(entries) ? entries : [])
-      .map((entry) => String(entry?.name || '').replace(/\/$/, ''))
-      .filter((name) => SUPABASE_BACKUP_FOLDER_RE.test(name)))]
-      .sort()
-      .reverse();
-    const scanWindow = folders.slice(0, MAX_SUPABASE_MANIFEST_SCAN);
+    const seenFolders = new Set();
+    const seenRawNames = new Set();
     let inspectedFolderCount = 0;
+    let pagesListed = 0;
+    let hasMorePages = false;
+    let targetManifestFolder = null;
     let newestManifestCandidate = null;
 
-    for (const folder of scanWindow) {
-      inspectedFolderCount += 1;
+    for (let offset = 0; seenFolders.size < MAX_SUPABASE_MANIFEST_SCAN && !targetManifestFolder; offset += SUPABASE_LIST_PAGE_SIZE) {
+      const listing = await fetch(`${config.url}/storage/v1/object/list/${config.bucket}`, {
+        method: 'POST',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prefix: 'db/', limit: SUPABASE_LIST_PAGE_SIZE, offset, sortBy: { column: 'name', order: 'desc' } }),
+        signal: controller.signal,
+        redirect: 'error',
+      });
+      if (!listing.ok) {
+        if (offset === 0) {
+          return { configured: true, reachable: true, candidates, additionalNotInspected: 0, reason: `listing-failed-${listing.status}` };
+        }
+        hasMorePages = true;
+        break;
+      }
+      pagesListed += 1;
+      const entries = await listing.json();
+      const rawEntries = Array.isArray(entries) ? entries : [];
+      let unseenRawCount = 0;
+      const pageFolders = [];
+      for (const entry of rawEntries) {
+        const clean = String(entry?.name || '').replace(/\/$/, '');
+        if (clean && !seenRawNames.has(clean)) {
+          seenRawNames.add(clean);
+          unseenRawCount += 1;
+        }
+        if (SUPABASE_BACKUP_FOLDER_RE.test(clean) && !seenFolders.has(clean)) {
+          seenFolders.add(clean);
+          pageFolders.push(clean);
+        }
+      }
+      // Guard against naive mocks or non-advancing offsets returning the same page.
+      if (unseenRawCount === 0) {
+        break;
+      }
+      pageFolders.sort().reverse();
+      const remainingBudget = MAX_SUPABASE_MANIFEST_SCAN - inspectedFolderCount;
+      const boundedPage = pageFolders.slice(0, Math.max(0, remainingBudget));
+
+      for (let i = 0; i < boundedPage.length && !targetManifestFolder; i += MAX_SUPABASE_HEAD_CONCURRENCY) {
+        const batch = boundedPage.slice(i, i + MAX_SUPABASE_HEAD_CONCURRENCY);
+        const batchResults = await Promise.all(
+          batch.map(async (folder) => {
+            const manifestName = `db/${folder}/manifest.json`;
+            const head = await fetch(`${config.url}/storage/v1/object/${config.bucket}/${manifestName}`, {
+              method: 'HEAD', headers, signal: controller.signal, redirect: 'error',
+            });
+            return { folder, ok: head.ok };
+          }),
+        );
+        for (const item of batchResults) {
+          inspectedFolderCount += 1;
+          if (!item.ok) {
+            if (candidates.length < MAX_SUPABASE_BACKUPS) {
+              candidates.push({ candidateNumber: candidates.length + 1, source: 'supabase-storage', backup: item.folder, verified: false, reason: 'manifest-missing' });
+            }
+            continue;
+          }
+          targetManifestFolder = item.folder;
+          break;
+        }
+      }
+
+      if (rawEntries.length < SUPABASE_LIST_PAGE_SIZE) {
+        break;
+      }
+      if (seenFolders.size >= MAX_SUPABASE_MANIFEST_SCAN && !targetManifestFolder) {
+        hasMorePages = true;
+      }
+    }
+
+    if (targetManifestFolder) {
+      const folder = targetManifestFolder;
       const manifestName = `db/${folder}/manifest.json`;
       let tempDir;
       let restoredDb;
       try {
-        const head = await fetch(`${config.url}/storage/v1/object/${config.bucket}/${manifestName}`, {
-          method: 'HEAD', headers, signal: controller.signal, redirect: 'error',
-        });
-        if (!head.ok) {
-          if (candidates.length < MAX_SUPABASE_BACKUPS) {
-            candidates.push({ candidateNumber: candidates.length + 1, source: 'supabase-storage', backup: folder, verified: false, reason: 'manifest-missing' });
-          }
-          continue;
-        }
         const manifestResponse = await fetch(`${config.url}/storage/v1/object/${config.bucket}/${manifestName}`, {
           method: 'GET', headers, signal: controller.signal, redirect: 'error',
         });
@@ -455,162 +507,157 @@ async function inspectSupabaseBackups(Database) {
           const entry = { candidateNumber: candidates.length + 1, source: 'supabase-storage', backup: folder, verified: false, reason: `manifest-download-failed-${manifestResponse.status}` };
           candidates.push(entry);
           newestManifestCandidate = entry;
-          break;
-        }
-        const manifest = await manifestResponse.json();
-        if (
-          !manifest || typeof manifest !== 'object' || manifest.format !== 1 ||
-          !Array.isArray(manifest.parts) || manifest.parts.length === 0 || manifest.parts.length > 64
-        ) {
-          const entry = { candidateNumber: candidates.length + 1, source: 'supabase-storage', backup: folder, verified: false, reason: 'invalid-manifest' };
-          candidates.push(entry);
-          newestManifestCandidate = entry;
-          break;
-        }
-
-        let totalBytes = 0;
-        let validParts = true;
-        for (const [partIndex, part] of manifest.parts.entries()) {
-          const match = typeof part?.name === 'string' ? SUPABASE_PART_RE.exec(part.name) : null;
-          const expectedPrefix = `db/${folder}`;
-          const bytes = Number(part?.bytes);
+        } else {
+          const manifest = await manifestResponse.json();
           if (
-            !match || `db/${match?.[1]}` !== expectedPrefix ||
-            Number(match?.[2]) !== partIndex + 1 ||
-            !Number.isSafeInteger(bytes) || bytes <= 0 || bytes > 64 * 1024 * 1024 ||
-            typeof part.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(part.sha256)
+            !manifest || typeof manifest !== 'object' || manifest.format !== 1 ||
+            !Array.isArray(manifest.parts) || manifest.parts.length === 0 || manifest.parts.length > 64
           ) {
-            validParts = false;
-            break;
-          }
-          totalBytes += bytes;
-        }
-        if (!validParts || totalBytes > MAX_SUPABASE_GZIP_BYTES ||
-            (Number.isFinite(manifest.gzip_bytes) && Number(manifest.gzip_bytes) !== totalBytes) ||
-            (Number.isFinite(manifest.database_bytes) &&
-              (Number(manifest.database_bytes) <= 0 || Number(manifest.database_bytes) > MAX_SUPABASE_DB_BYTES))) {
-          const entry = { candidateNumber: candidates.length + 1, source: 'supabase-storage', backup: folder, verified: false, reason: 'manifest-limits-or-part-validation-failed' };
-          candidates.push(entry);
-          newestManifestCandidate = entry;
-          break;
-        }
-
-        tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'alaya-supabase-diagnostic-'));
-        fs.chmodSync(tempDir, 0o700);
-        const gzipFile = path.join(tempDir, 'catalogue.db.gz');
-        for (const [partIndex, part] of manifest.parts.entries()) {
-          const partResponse = await fetch(`${config.url}/storage/v1/object/${config.bucket}/${part.name}`, {
-            method: 'GET', headers, signal: controller.signal, redirect: 'error',
-          });
-          if (!partResponse.ok || !partResponse.body) throw new Error(`part-download-failed-${partIndex + 1}`);
-          const partFile = path.join(tempDir, `part-${String(partIndex + 1).padStart(2, '0')}`);
-          // Enforce the manifest's per-part ceiling while streaming, not
-          // after writing an untrusted response to disk. The manifest was
-          // already bounded to 64 MiB per part above.
-          const expectedPartBytes = Number(part.bytes);
-          let receivedPartBytes = 0;
-          const partSizeGuard = new Transform({
-            transform(chunk, encoding, callback) {
-              receivedPartBytes += chunk.length;
-              if (receivedPartBytes > expectedPartBytes) {
-                callback(new Error(`part-exceeds-manifest-size-${partIndex + 1}`));
-                return;
+            const entry = { candidateNumber: candidates.length + 1, source: 'supabase-storage', backup: folder, verified: false, reason: 'invalid-manifest' };
+            candidates.push(entry);
+            newestManifestCandidate = entry;
+          } else {
+            let totalBytes = 0;
+            let validParts = true;
+            for (const [partIndex, part] of manifest.parts.entries()) {
+              const match = typeof part?.name === 'string' ? SUPABASE_PART_RE.exec(part.name) : null;
+              const expectedPrefix = `db/${folder}`;
+              const bytes = Number(part?.bytes);
+              if (
+                !match || `db/${match?.[1]}` !== expectedPrefix ||
+                Number(match?.[2]) !== partIndex + 1 ||
+                !Number.isSafeInteger(bytes) || bytes <= 0 || bytes > 64 * 1024 * 1024 ||
+                typeof part.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(part.sha256)
+              ) {
+                validParts = false;
+                break;
               }
-              callback(null, chunk);
-            },
-          });
-          await pipeline(
-            Readable.fromWeb(partResponse.body),
-            partSizeGuard,
-            fs.createWriteStream(partFile, { flags: 'wx', mode: 0o600 }),
-          );
-          const stat = fs.statSync(partFile);
-          if (receivedPartBytes !== expectedPartBytes || stat.size !== expectedPartBytes ||
-              await sha256File(partFile) !== part.sha256) {
-            throw new Error(`part-verification-failed-${partIndex + 1}`);
-          }
-          await pipeline(
-            fs.createReadStream(partFile),
-            fs.createWriteStream(gzipFile, { flags: partIndex === 0 ? 'wx' : 'a', mode: 0o600 }),
-          );
-          fs.unlinkSync(partFile);
-        }
-        if (fs.statSync(gzipFile).size !== totalBytes) throw new Error('archive-size-mismatch');
-
-        const dbFile = path.join(tempDir, 'catalogue.db');
-        let expandedBytes = 0;
-        const limiter = new Transform({
-          transform(chunk, encoding, callback) {
-            expandedBytes += chunk.length;
-            if (expandedBytes > MAX_SUPABASE_DB_BYTES) {
-              callback(new Error('restored-database-exceeds-diagnostic-limit'));
-              return;
+              totalBytes += bytes;
             }
-            callback(null, chunk);
-          },
-        });
-        await pipeline(
-          fs.createReadStream(gzipFile),
-          createGunzip(),
-          limiter,
-          fs.createWriteStream(dbFile, { flags: 'wx', mode: 0o600 }),
-        );
-        if (Number.isFinite(manifest.database_bytes) && expandedBytes !== Number(manifest.database_bytes)) {
-          throw new Error('restored-database-size-mismatch');
-        }
+            if (!validParts || totalBytes > MAX_SUPABASE_GZIP_BYTES ||
+                (Number.isFinite(manifest.gzip_bytes) && Number(manifest.gzip_bytes) !== totalBytes) ||
+                (Number.isFinite(manifest.database_bytes) &&
+                  (Number(manifest.database_bytes) <= 0 || Number(manifest.database_bytes) > MAX_SUPABASE_DB_BYTES))) {
+              const entry = { candidateNumber: candidates.length + 1, source: 'supabase-storage', backup: folder, verified: false, reason: 'manifest-limits-or-part-validation-failed' };
+              candidates.push(entry);
+              newestManifestCandidate = entry;
+            } else {
+              tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'alaya-supabase-diagnostic-'));
+              fs.chmodSync(tempDir, 0o700);
+              const gzipFile = path.join(tempDir, 'catalogue.db.gz');
+              for (const [partIndex, part] of manifest.parts.entries()) {
+                const partResponse = await fetch(`${config.url}/storage/v1/object/${config.bucket}/${part.name}`, {
+                  method: 'GET', headers, signal: controller.signal, redirect: 'error',
+                });
+                if (!partResponse.ok || !partResponse.body) throw new Error(`part-download-failed-${partIndex + 1}`);
+                const partFile = path.join(tempDir, `part-${String(partIndex + 1).padStart(2, '0')}`);
+                // Enforce the manifest's per-part ceiling while streaming, not
+                // after writing an untrusted response to disk. The manifest was
+                // already bounded to 64 MiB per part above.
+                const expectedPartBytes = Number(part.bytes);
+                let receivedPartBytes = 0;
+                const partSizeGuard = new Transform({
+                  transform(chunk, encoding, callback) {
+                    receivedPartBytes += chunk.length;
+                    if (receivedPartBytes > expectedPartBytes) {
+                      callback(new Error(`part-exceeds-manifest-size-${partIndex + 1}`));
+                      return;
+                    }
+                    callback(null, chunk);
+                  },
+                });
+                await pipeline(
+                  Readable.fromWeb(partResponse.body),
+                  partSizeGuard,
+                  fs.createWriteStream(partFile, { flags: 'wx', mode: 0o600 }),
+                );
+                const stat = fs.statSync(partFile);
+                if (receivedPartBytes !== expectedPartBytes || stat.size !== expectedPartBytes ||
+                    await sha256File(partFile) !== part.sha256) {
+                  throw new Error(`part-verification-failed-${partIndex + 1}`);
+                }
+                await pipeline(
+                  fs.createReadStream(partFile),
+                  fs.createWriteStream(gzipFile, { flags: partIndex === 0 ? 'wx' : 'a', mode: 0o600 }),
+                );
+                fs.unlinkSync(partFile);
+              }
+              if (fs.statSync(gzipFile).size !== totalBytes) throw new Error('archive-size-mismatch');
 
-        restoredDb = new Database(dbFile, { readonly: true, fileMustExist: true });
-        const health = assertHealthy(restoredDb, 'offsite backup');
-        const details = inventory(restoredDb);
-        const hasProductsTable = details.tables.includes('products');
-        if (!hasProductsTable) throw new Error('products-table-missing');
-        const productsTotal = Number(details.counts.products || 0);
-        let liveProducts = productsTotal;
-        try {
-          liveProducts = Number(restoredDb.prepare('SELECT COUNT(*) AS n FROM products WHERE deleted_at IS NULL').get()?.n ?? productsTotal);
-        } catch {
-          /* older schema: compare its complete product count */
-        }
-        // Backups must be judged by catalogue integrity, not by the presence
-        // of one demo/import fixture slug that a real owner may never use.
-        const hasLiveProducts = liveProducts > 0;
+              const dbFile = path.join(tempDir, 'catalogue.db');
+              let expandedBytes = 0;
+              const limiter = new Transform({
+                transform(chunk, encoding, callback) {
+                  expandedBytes += chunk.length;
+                  if (expandedBytes > MAX_SUPABASE_DB_BYTES) {
+                    callback(new Error('restored-database-exceeds-diagnostic-limit'));
+                    return;
+                  }
+                  callback(null, chunk);
+                },
+              });
+              await pipeline(
+                fs.createReadStream(gzipFile),
+                createGunzip(),
+                limiter,
+                fs.createWriteStream(dbFile, { flags: 'wx', mode: 0o600 }),
+              );
+              if (Number.isFinite(manifest.database_bytes) && expandedBytes !== Number(manifest.database_bytes)) {
+                throw new Error('restored-database-size-mismatch');
+              }
 
-        let manifestCountsMatch = true;
-        if (manifest.counts && typeof manifest.counts === 'object' && !Array.isArray(manifest.counts)) {
-          for (const [table, expected] of Object.entries(manifest.counts)) {
-            if (!Number.isSafeInteger(Number(expected)) || details.counts[table] !== Number(expected)) {
-              manifestCountsMatch = false;
-              break;
+              restoredDb = new Database(dbFile, { readonly: true, fileMustExist: true });
+              const health = assertHealthy(restoredDb, 'offsite backup');
+              const details = inventory(restoredDb);
+              const hasProductsTable = details.tables.includes('products');
+              if (!hasProductsTable) throw new Error('products-table-missing');
+              const productsTotal = Number(details.counts.products || 0);
+              let liveProducts = productsTotal;
+              try {
+                liveProducts = Number(restoredDb.prepare('SELECT COUNT(*) AS n FROM products WHERE deleted_at IS NULL').get()?.n ?? productsTotal);
+              } catch {
+                /* older schema: compare its complete product count */
+              }
+              // Backups must be judged by catalogue integrity, not by the presence
+              // of one demo/import fixture slug that a real owner may never use.
+              const hasLiveProducts = liveProducts > 0;
+
+              let manifestCountsMatch = true;
+              if (manifest.counts && typeof manifest.counts === 'object' && !Array.isArray(manifest.counts)) {
+                for (const [table, expected] of Object.entries(manifest.counts)) {
+                  if (!Number.isSafeInteger(Number(expected)) || details.counts[table] !== Number(expected)) {
+                    manifestCountsMatch = false;
+                    break;
+                  }
+                }
+              }
+              const manifestProductsMatch = !Number.isFinite(manifest.products) || liveProducts === Number(manifest.products);
+              const verified = health.integrity === 'ok' && health.foreignKeys === 'ok' &&
+                manifestCountsMatch && manifestProductsMatch && hasLiveProducts;
+              const entry = {
+                candidateNumber: candidates.length + 1,
+                source: 'supabase-storage',
+                backup: folder,
+                createdAt: typeof manifest.created_at === 'string' ? manifest.created_at : null,
+                verified,
+                integrity: health.integrity,
+                foreignKeys: health.foreignKeys,
+                tableCount: details.tables.length,
+                productsTotal,
+                liveProducts,
+                categories: details.counts.categories ?? null,
+                brands: details.counts.brands ?? null,
+                hasLiveProducts,
+                manifestCountsMatch,
+                manifestProductsMatch,
+                compressedBytes: totalBytes,
+                databaseBytes: expandedBytes,
+              };
+              candidates.push(entry);
+              newestManifestCandidate = entry;
             }
           }
         }
-        const manifestProductsMatch = !Number.isFinite(manifest.products) || liveProducts === Number(manifest.products);
-        const verified = health.integrity === 'ok' && health.foreignKeys === 'ok' &&
-          manifestCountsMatch && manifestProductsMatch && hasLiveProducts;
-        const entry = {
-          candidateNumber: candidates.length + 1,
-          source: 'supabase-storage',
-          backup: folder,
-          createdAt: typeof manifest.created_at === 'string' ? manifest.created_at : null,
-          verified,
-          integrity: health.integrity,
-          foreignKeys: health.foreignKeys,
-          tableCount: details.tables.length,
-          productsTotal,
-          liveProducts,
-          categories: details.counts.categories ?? null,
-          brands: details.counts.brands ?? null,
-          hasLiveProducts,
-          manifestCountsMatch,
-          manifestProductsMatch,
-          compressedBytes: totalBytes,
-          databaseBytes: expandedBytes,
-        };
-        candidates.push(entry);
-        newestManifestCandidate = entry;
-        // Stop at the newest manifest-bearing archive so a corrupt newer
-        // archive can never fall through to an older one.
-        break;
       } catch (error) {
         const entry = {
           candidateNumber: candidates.length + 1,
@@ -621,7 +668,6 @@ async function inspectSupabaseBackups(Database) {
         };
         candidates.push(entry);
         newestManifestCandidate = entry;
-        break;
       } finally {
         try { restoredDb?.close(); } catch { /* already closed */ }
         if (tempDir) {
@@ -637,8 +683,10 @@ async function inspectSupabaseBackups(Database) {
       newestManifestCandidate,
       verifiedCandidateFound: candidates.some((candidate) => candidate.verified),
       manifestScanCap: MAX_SUPABASE_MANIFEST_SCAN,
-      additionalNotInspected: Math.max(0, folders.length - inspectedFolderCount),
-      reason: folders.length ? undefined : 'no-dated-backup-folders',
+      pagesListed,
+      hasMorePages,
+      additionalNotInspected: Math.max(0, seenFolders.size - inspectedFolderCount),
+      reason: seenFolders.size ? undefined : 'no-dated-backup-folders',
     };
   } catch (error) {
     return {

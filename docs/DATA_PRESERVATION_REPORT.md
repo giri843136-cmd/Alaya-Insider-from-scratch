@@ -1,6 +1,6 @@
 # ALAYA INSIDER — Data Preservation & Recovery Verification Report
 
-**Branch:** `repair/round9-predeploy-deadlock-2026-12-19` (based cleanly on `origin/main` `062dce3e`)
+**Branch:** `fix/predeploy-list-pagination-2026-12-19` (based cleanly on `origin/main` `598f30e8`)
 **Date:** 2026-12-19
 
 ---
@@ -21,8 +21,8 @@
 | Hostinger live SQLite DB (`alaya.db`) snapshot | Absent in local workspace (`ALY-001`) | **BLOCKED BY EXTERNAL RESOURCE** |
 | Hostinger `/uploads` binary assets inventory | Absent in local workspace (`ALY-002`) | **BLOCKED BY EXTERNAL RESOURCE** |
 | Production `.env`, `AUTH_SECRET`, `CRON_SECRET` & affiliate API keys | Absent in local workspace (`ALY-003`) | **BLOCKED BY EXTERNAL RESOURCE** |
-| Supabase `alaya-backups` multipart download & checksum/restore verification | Bucket `alaya-backups` (`public: false`, `file_size_limit: null`) holds last manifest-bearing set `db/2026-12-11T160509-be1924e9/` (`3` parts + `catalogue-seed.json` + `manifest.json`) while live `561bced0` still failed at `2026-12-19T04:38:30Z` with `413` (`verified=false` at `04:38:23Z`); Round-9 `predeploy-backup.mjs` fix verifies the newest manifest-bearing archive (`MAX_SUPABASE_MANIFEST_SCAN = 250`) only with exact `products`/`categories`/`brands` live parity (`staleWaived=true`); remote byte download locally stays blocked by absent `SUPABASE_SERVICE_KEY` / signed URLs (`ALY-001`, `ALY-013`) | **BLOCKED BY EXTERNAL RESOURCE** |
-| Live product title mojibake cleanup (`U+FFFD`) | Deferred until verified production backup exists (`ALY-015`) | **BLOCKED BY EXTERNAL RESOURCE** |
+| Supabase `alaya-backups` multipart restore drill (`ALY-001`) | Restored `db/2026-12-11T160509-be1924e9/` cleanly in `os.tmpdir()` (`restore-offsite-backup.mjs`: `3/3` parts SHA-256 + byte verified = `71,611,488` B gz -> `427,147,264` B SQLite, `integrityCheck: ok`); `verify-production-snapshot.mjs` confirmed `57636` live products (`56954` published, `655` draft, `27` ready), `453` categories, `1231` brands, `3` collections (`0` published), `0` dup slugs; isolated `598f30e8` boot smoke returned `200` on `/`, `/collections`, `/product/...`, `/admin/login`; temp directory deleted (`SMOKE_TMP_EXISTS_AFTER_CLEANUP=False`). (`ALY-001` drill cleared; `ALY-013` awaits `598f30e8` + pagination PR live `verified=true`) | **COMPLETED AND VERIFIED** (`ALY-001`) / **BLOCKED** (`ALY-013` live) |
+| Live product title mojibake cleanup (`U+FFFD`) | Dry-run executed on restored `db/2026-12-11T160509-be1924e9/` (`totalAffected: 23`, `safeStripCount: 21`, `needsManualReviewCount: 2`, `appliedCount: 0`); owner-side host `--apply` deferred until live deploy + verified backup (`ALY-015`) | **BLOCKED BY EXTERNAL RESOURCE** (dry-run complete) |
 
 No live production database, live media, or production deployment was mutated or fabricated.
 
