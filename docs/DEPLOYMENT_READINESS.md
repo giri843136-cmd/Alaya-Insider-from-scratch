@@ -1,20 +1,18 @@
 # Deployment readiness — ALAYA INSIDER
 
-**Updated:** 2026-12-19 · Branch `docs/r18-aly018-verified-2026-12-19` (based on `origin/main` `3b6d0a7de3698bf1c72c5052dd27df233390e7e7`)
+**Updated:** 2026-12-20 · Branch `docs/r22-dec20-verification-2026-12-20` (based on `origin/main` `e870a471f6ba8ffefa4ae332fe95a6ac7ba098df`)
 
-## Status: `3b6d0a7d` LIVE, `ALY-001`, `ALY-013`, & `ALY-018` CLEARED — `ALY-015` HOST APPLY & MARKETPLACE ENV PENDING
+## Status: `e870a471` LIVE & DEC-20 BACKUP RENEWED (`db/2026-12-20T060954-984253f3`) — `ALY-015` HOST APPLY & MARKETPLACE ENV PENDING
 
-- **PR #411 Merged (`3b6d0a7de3698bf1c72c5052dd27df233390e7e7`, `2026-12-19T11:22:05Z`) & Deployed Live:**
-  - Both `https://alayainsider.com/api/version` (`startedAt: 2026-12-19T11:39:08.093Z`) and `https://www.alayainsider.com/api/version` (`startedAt: 2026-12-19T12:08:58.363Z`) serve `sha: "3b6d0a7de3698bf1c72c5052dd27df233390e7e7"` (`builtAt: "2026-12-19T11:22:55.755Z"`, `stale: false`, counts `57636`/`453`/`1231`).
-  - `verify-live-deploy.mjs` stays `6/7 PASS` (`hasFFFD=true`; moves `6/7 -> 7/7` only after owner host `ALY-015` `--apply` + re-check against `<CURRENT_MAIN_SHA>`).
-- **`ALY-013` Offsite Backup Verified Live (`COMPLETED AND VERIFIED`):** Both hosts report `backup.lastRun`: `{ at: "2026-12-19T05:28:38.726Z", ok: true, parts: 3, bytes: 97301230, products: 57636, manifest: "db/2026-12-19T052838-b9575ec4/manifest.json" }` and `backup.verification`: `{ verified: true, at: "2026-12-19T05:30:06.494Z", backup: "db/2026-12-19T052838-b9575ec4/manifest.json" }`.
+- **PR #412 Merged (`e870a471f6ba8ffefa4ae332fe95a6ac7ba098df`) & Verified Live (Dec-20 `10:00Z`):**
+  - Both `https://alayainsider.com/api/version` (`startedAt: 2026-12-20T10:00:01.015Z`) and `https://www.alayainsider.com/api/version` (`startedAt: 2026-12-20T09:56:31.689Z`) serve `sha: "e870a471f6ba8ffefa4ae332fe95a6ac7ba098df"` (`builtAt: "2026-12-19T12:16:30.771Z"`, `stale: false`, `catalogueRevision: 986`, counts `57636`/`453`/`1231`).
+  - `verify-live-deploy.mjs --url https://alayainsider.com --sha e870a471f6ba8ffefa4ae332fe95a6ac7ba098df`: `6/7 PASS` (`hasFFFD=true`, `railsChecked=3 repeatedSlugs=none`, `zeroProductLabels=0`; moves `6/7 -> 7/7` after owner host `ALY-015` `--apply` + re-check against `<CURRENT_MAIN_SHA>`).
+- **`ALY-013` Dec-20 Offsite Backup Renewal (`COMPLETED AND VERIFIED`):** Both hosts report `backup.lastRun`: `{ at: "2026-12-20T06:09:54.871Z", ok: true, parts: 3, bytes: 100047706, products: 57636, manifest: "db/2026-12-20T060954-984253f3/manifest.json" }` (`57636` == live `57636`) and `backup.verification`: `{ verified: true, at: "2026-12-20T06:11:16.605Z", backup: "db/2026-12-20T060954-984253f3/manifest.json" }` (`14` storage objects in `alaya-backups`; `30h` freshness horizon extends to `~2026-12-21T12:11:16Z`; trigger path not distinguishable from `/api/version` alone as both hosts recycled around `09:56–10:00Z`).
 - **`ALY-001` Restore Drill (`COMPLETED AND VERIFIED`):** Round-10 drill restored `db/2026-12-11T160509-be1924e9/` (`3/3` parts SHA-256 + byte verified, `71,611,488` B gz -> `427,147,264` B SQLite, `integrityCheck: ok`), verified parity (`57636`/`453`/`1231`, `0` dup slugs), smoked `200`, and deleted temp copy.
-- **`ALY-018` Discovery Cron Recovery (`COMPLETED AND VERIFIED`):**
-  - **Scheduled proof (`50477457158`, `event: "schedule"`, `head_sha: fe191775`, `10:40:59Z -> 10:42:02Z`):** `completed` / `success` (~34m GitHub delivery lag after `10:07Z`):
-    - Round 1: `HTTP/2 200`, `elapsedMs: 20276`, `embedded: 100`, `throttled: 100`, `scanned: 40000`, `missingFound: 200`, `coverage.text.indexed: 5103`.
-    - Round 2: `HTTP/2 200`, `elapsedMs: 20305`, `embedded: 0`, `throttled: 100`, `scanned: 20000`, `missingFound: 100`, `coverage.text.indexed: 5103`.
-  - **Manual proof (`3/3` on `5f48b36a`):** `50458298896` (`POST`, `HTTP/2 200`, `elapsedMs: 20310`), `50458823368` (`POST`, `HTTP/2 200`, `elapsedMs: 20304`), `50458987623` (`GET`, `HTTP/2 200`, `elapsedMs: 20314`).
-  - **Telemetry (`10:41:39.486Z`) & Honesty Note:** `scanned: 20000`, `missingFound: 100`, `throttled: 100`, `indexed: 0` (`51,851` products waiting — down from `52,051`). Cron delivers bounded slices reliably on schedule (subject to GitHub cron delivery lag, e.g. `11:37Z` unqueued as of `12:09Z`), provider quota throttles passes (`indexed: 0` with `throttled > 0` is normal), and `51,851` products still await quota — the search index is **not** complete yet.
+- **`ALY-018` Discovery Cron Continuity (Dec-19 -> Dec-20 Overnight on `e870a471`):**
+  - **Green scheduled passes (`4` overnight):** `50507327323` (`15:51:25Z`, R1 `200` `20297ms` `embedded: 100`, `text.indexed: 5203` / R2 `200` `20278ms`), `50531665441` (`19:46:12Z`, R1 `200` `20306ms` `embedded: 100`, `text.indexed: 5303` / R2 `200` `20293ms`), `50550790272` (`22:57:44Z`, R1 `200` `20323ms` `embedded: 100` / R2 `200` `20289ms`), and `50599088571` (`07:57:35Z`, R1 `200` `20332ms` `embedded: 100`, `text.indexed: 5503` / R2 `200` `20374ms`).
+  - **Overnight transient stall (`50567069573`, `2026-12-20T01:50:35Z`, `failure`):** Round 1 `POST /api/cron/discovery` hit GitHub runner client timeout (`curl: (28) Connection timed out after 120000 milliseconds`, `HTTP 000000`); **not** an HTTP 307 redirect, and recovered automatically on `50599088571`.
+  - **Telemetry (`2026-12-20T07:58:21.708Z`) & Honesty Note:** `scanned: 20000`, `missingFound: 100`, `throttled: 100`, `indexed: 0` (`51,451` products waiting — down by `400` from Dec-19 `51,851`; `text.indexed` advanced `5103 -> 5503`). Search index remains incomplete and quota-paced.
 
 ---
 
@@ -28,18 +26,18 @@
 2. Set **`VCOMMISSION_FEED_URL`** to the tokenised vCommission feed URL for **Ajio** (campaign `10364`) — or upload the dashboard-downloaded feed file via **Admin -> Marketplace Sync -> upload** if the network will not tokenise it.
 3. Set **`VCOMMISSION_TATACLIQ_FEED_URL`** to the vCommission dashboard feed-download URL for **Tata CLiQ** (campaign `10240`, `feedId: null` in `src/lib/marketplace-sync/sources.ts`).
 4. Enter values in hPanel only — never chat, PRs, logs, or repo files.
-5. Restart the Node.js application in hPanel, verify `/api/version` still serves `main`, and dispatch full **Marketplace sync** (`source` blank) expecting `HTTP 200` with every `sources[].ok === true`. (Amazon-only run `50449054316` is green; full sync `50449102742` & scheduled `50462444860` returned `HTTP 503`.)
+5. Restart the Node.js application in hPanel, verify `/api/version` still serves `main`, and dispatch full **Marketplace sync** (`source` blank) expecting `HTTP 200` with every `sources[].ok === true`. (Amazon-only dispatch `50449054316` was green; full sync `50449102742` and overnight scheduled runs through `50590724782` at `2026-12-20T06:22:18Z` returned `HTTP 503`.)
 
 ### 2. Server-Side Mojibake (`ALY-015`) Cleanup Runbook (**OWNER HOST ONLY**)
 
-Local fresh-set dry-run on `db/2026-12-19T052838-b9575ec4/` is **BLOCKED BY EXTERNAL RESOURCE** locally (only `.env.example` exists; no `SUPABASE_SERVICE_KEY` or signed URLs in session); Dec-11 dry-run found `totalAffected: 23` (`safeStripCount: 21`, `needsManualReviewCount: 2`, `appliedCount: 0`). Resolve `<live-db-path>` per `src/lib/db-path.ts` precedence (`DATABASE_PATH` -> external persist root `alaya-data/alaya.db` -> `./data/alaya.db` — never guess):
+Local fresh-set dry-run on `db/2026-12-20T060954-984253f3/` is **BLOCKED BY EXTERNAL RESOURCE** locally (only `.env.example` exists; no `SUPABASE|ALAYA|BACKUP` env vars or signed URLs in session); Dec-11 dry-run found `totalAffected: 23` (`safeStripCount: 21`, `needsManualReviewCount: 2`, `appliedCount: 0`). Resolve `<live-db-path>` per `src/lib/db-path.ts` precedence (`DATABASE_PATH` -> external persist root `alaya-data/alaya.db` -> `./data/alaya.db` — never guess):
 
 ```bash
-# 3a. (Operator shell with SUPABASE_SERVICE_KEY) Fresh Dec-19 restore + dry-run in tmpdir
+# 3a. (Operator shell with SUPABASE_SERVICE_KEY) Fresh Dec-20 restore + dry-run in tmpdir
 SUPABASE_URL=https://lkxsekhetjlmwqkkuiyt.supabase.co SUPABASE_SERVICE_KEY=<secret> \
-  node scripts/restore-offsite-backup.mjs --prefix db/2026-12-19T052838-b9575ec4 --out /tmp/alaya-r17-restore
-node scripts/verify-production-snapshot.mjs --dir /tmp/alaya-r17-restore --db catalogue.db
-node scripts/cleanup-mojibake-titles.mjs --db /tmp/alaya-r17-restore/catalogue.db --report /tmp/alaya-r17-restore/mojibake-report.csv
+  node scripts/restore-offsite-backup.mjs --prefix db/2026-12-20T060954-984253f3 --out /tmp/alaya-r22-restore
+node scripts/verify-production-snapshot.mjs --dir /tmp/alaya-r22-restore --db catalogue.db
+node scripts/cleanup-mojibake-titles.mjs --db /tmp/alaya-r22-restore/catalogue.db --report /tmp/alaya-r22-restore/mojibake-report.csv
 
 # 3b. Review mojibake-report.csv before modifying production data
 
@@ -56,17 +54,17 @@ node scripts/verify-live-deploy.mjs --url https://alayainsider.com --sha <CURREN
 
 ### 4. Cron Verification Status Table
 
-| Workflow & Run ID (`fe191775` / `5f48b36a`) | Result | Finding / Evidence | Status |
+| Workflow & Run ID (`e870a471` / `fe191775`) | Result | Finding / Evidence | Status |
 |---|---|---|---|
-| `Central Automations Cron` (`50449052415`, `50457570373`) | `success` | `HTTP 200` on dispatch & `07:02:31Z` schedule (no newer schedule queued through `09:55Z`) | **COMPLETED AND VERIFIED** |
-| `Marketplace sync` (`50449054316`, `source=amazon`) | `success` | `HTTP 200` workflow green (Amazon step body also logs `"products table is not readable yet"`) | **COMPLETED AND VERIFIED** (Amazon leg) |
-| `Marketplace sync` (`50449102742`, `50462444860` `07:56:45Z`) | `failure` | `HTTP 503` — `ajio` hit `network.vcommission.com` sign-in page (`VCOMMISSION_FEED_URL`), `tatacliq` unset (`VCOMMISSION_TATACLIQ_FEED_URL`) | **BLOCKED BY EXTERNAL RESOURCE** |
-| `Discovery index` (`50477457158` schedule; `50458298896`, `50458823368`, `50458987623` manual) | `success` (`4/4`) | Scheduled `50477457158` (`HTTP/2 200` R1 `elapsedMs: 20276` `embedded: 100` / R2 `elapsedMs: 20305` `throttled: 100`, `51,851` waiting) + `3/3` manual `HTTP/2 200` (`~20.3s`); GitHub cron lags (`11:37Z` unqueued at `12:09Z`), index not complete | **COMPLETED AND VERIFIED** (`ALY-018`) |
+| `Central Automations Cron` (`50494064275`, `50520296741`, `50543567485`, `50557720954`, `50587347628`) | `success` (`5/5` overnight) | `HTTP 200` (`50587347628` `2026-12-20T05:43:09Z`: `"ok":true,"paused":false`, `marketplace-feed-check` / `affiliate-link-validation` ok) | **COMPLETED AND VERIFIED** |
+| `Marketplace sync` (`50449054316`, `source=amazon`) | `success` (dispatch) | `HTTP 200` workflow green (scheduled `50590724782` Amazon diagnostic step returned `HTTP 200 ok:false` `"products table is not readable yet"`) | **COMPLETED AND VERIFIED** (Amazon dispatch) |
+| `Marketplace sync` (`50497511746`, `50523772244`, `50546236239`, `50562351135`, `50590724782` `06:22:18Z`) | `failure` (`5/5` overnight) | `HTTP 503` — `ajio` hit `network.vcommission.com` sign-in page (`VCOMMISSION_FEED_URL`), `tatacliq` unset (`VCOMMISSION_TATACLIQ_FEED_URL`) | **BLOCKED BY EXTERNAL RESOURCE** |
+| `Discovery index` (`50507327323`, `50531665441`, `50550790272`, `50599088571` green; `50567069573` timeout) | `4/5` overnight `success` | `50599088571` (`07:57:35Z` `HTTP/2 200` R1 `20332ms` `embedded: 100` `text.indexed: 5503`, `51,451` waiting — down `400` from `51,851`); `50567069573` (`01:50:35Z`) failed on 120s curl timeout (`HTTP 000000`, not `307`); index incomplete | **COMPLETED AND VERIFIED** (`ALY-018`) |
 
 ### 5. Rollback Steps (If Any Live Check or Host Apply Fails)
 
 1. Restore previous verified release bundle via Hostinger Deployments history (or revert merge on `main` only after DB state is preserved).
-2. If any DB write occurred, restore the `.pre-mojibake-*.bak` file or verified offsite snapshot (`db/2026-12-19T052838-b9575ec4/`) and verify `PRAGMA integrity_check = ok` and count parity (`57636`/`453`/`1231`).
+2. If any DB write occurred, restore the `.pre-mojibake-*.bak` file or verified offsite snapshot (`db/2026-12-20T060954-984253f3/`) and verify `PRAGMA integrity_check = ok` and count parity (`57636`/`453`/`1231`).
 3. Re-run `node scripts/verify-live-deploy.mjs --url https://alayainsider.com --sha <WORKING_SHA>`.
 
 ---
@@ -74,6 +72,6 @@ node scripts/verify-live-deploy.mjs --url https://alayainsider.com --sha <CURREN
 ## Remaining External Blockers (`BLOCKED BY EXTERNAL RESOURCE`)
 
 - **`ALY-002` / `ALY-003`:** Hostinger `/uploads` binary assets & runtime `.env` remain external to workspace.
-- **`ALY-015` fresh dry-run & host apply:** Fresh Dec-19 bucket restore locally blocked on missing `SUPABASE_SERVICE_KEY` / signed URLs; owner host `--apply` awaits CSV review (`ALAYA_SNAPSHOT_VERIFIED=1`).
+- **`ALY-015` fresh dry-run & host apply:** Fresh Dec-20 bucket restore locally blocked on missing `SUPABASE_SERVICE_KEY` / signed URLs; owner host `--apply` awaits CSV review (`ALAYA_SNAPSHOT_VERIFIED=1`).
 - **`Marketplace sync` full feed:** Requires owner hPanel `VCOMMISSION_FEED_URL` and `VCOMMISSION_TATACLIQ_FEED_URL`.
 - Affiliate provider API credentials, Lighthouse/PSI field CWV (`local_lighthouse=false`), and live PostgreSQL runtime.

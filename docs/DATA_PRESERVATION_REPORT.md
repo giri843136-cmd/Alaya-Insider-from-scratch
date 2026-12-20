@@ -1,7 +1,7 @@
 # ALAYA INSIDER — Data Preservation & Recovery Verification Report
 
-**Branch:** `docs/r18-aly018-verified-2026-12-19` (based cleanly on `origin/main` `3b6d0a7d`)
-**Date:** 2026-12-19
+**Branch:** `docs/r22-dec20-verification-2026-12-20` (based cleanly on `origin/main` `e870a471`)
+**Date:** 2026-12-20
 
 ---
 
@@ -21,8 +21,8 @@
 | Hostinger live SQLite DB (`alaya.db`) snapshot | Absent in local workspace (`ALY-001`) | **BLOCKED BY EXTERNAL RESOURCE** |
 | Hostinger `/uploads` binary assets inventory | Absent in local workspace (`ALY-002`) | **BLOCKED BY EXTERNAL RESOURCE** |
 | Production `.env`, `AUTH_SECRET`, `CRON_SECRET` & affiliate API keys | Absent in local workspace (`ALY-003`) | **BLOCKED BY EXTERNAL RESOURCE** |
-| Supabase `alaya-backups` live backup & restore (`ALY-001`, `ALY-013`) | `ALY-001`: Round-10 drill restored `db/2026-12-11T160509-be1924e9/` cleanly in `os.tmpdir()` (`3/3` parts SHA-256 + byte verified = `71,611,488` B gz -> `427,147,264` B SQLite, `integrityCheck: ok`, parity `57636`/`453`/`1231`, `0` dup slugs, temp bytes deleted). `ALY-013`: Live `33857ab6` boot landed `db/2026-12-19T052838-b9575ec4/manifest.json` (`3` db parts + `10` seed parts, `97,301,230` B, `57,636` products) with `lastRun.ok: true` (`05:28:38Z`) and `verification.verified: true` (`05:30:06Z`) on both apex & `www` | **COMPLETED AND VERIFIED** (`ALY-001` & `ALY-013`) |
-| Live product title mojibake cleanup (`U+FFFD`) | Dec-11 dry-run executed on `db/2026-12-11T160509-be1924e9/` (`totalAffected: 23`, `safeStripCount: 21`, `needsManualReviewCount: 2`, `appliedCount: 0`); fresh Dec-19 (`db/2026-12-19T052838-b9575ec4/`) dry-run locally blocked (`SUPABASE_SERVICE_KEY` / signed URLs absent); owner host `--apply` awaits execution under `ALAYA_SNAPSHOT_VERIFIED=1` (`ALY-015`) | **BLOCKED BY EXTERNAL RESOURCE** (Dec-11 dry-run complete; Dec-19 creds & host apply pending) |
+| Supabase `alaya-backups` live backup & restore (`ALY-001`, `ALY-013`) | `ALY-001`: Round-10 drill restored `db/2026-12-11T160509-be1924e9/` cleanly in `os.tmpdir()` (`3/3` parts SHA-256 + byte verified = `71,611,488` B gz -> `427,147,264` B SQLite, `integrityCheck: ok`, parity `57636`/`453`/`1231`, `0` dup slugs, temp bytes deleted). `ALY-013` Dec-20 renewal: `db/2026-12-20T060954-984253f3/manifest.json` (`3` db parts + `10` seed parts + `manifest.json` `4,358` B, `100,047,706` B, `57,636` products == live `57,636`) with `lastRun.ok: true` (`2026-12-20T06:09:54.871Z`) and `verification.verified: true` (`2026-12-20T06:11:16.605Z`, horizon `~2026-12-21T12:11:16Z`) on both apex & `www` | **COMPLETED AND VERIFIED** (`ALY-001` & `ALY-013` Dec-20 renewed) |
+| Live product title mojibake cleanup (`U+FFFD`) | Dec-11 dry-run executed on `db/2026-12-11T160509-be1924e9/` (`totalAffected: 23`, `safeStripCount: 21`, `needsManualReviewCount: 2`, `appliedCount: 0`); fresh Dec-20 (`db/2026-12-20T060954-984253f3/`) dry-run locally blocked (`only .env.example`, no `SUPABASE|ALAYA|BACKUP` env vars in session); owner host `--apply` awaits execution under `ALAYA_SNAPSHOT_VERIFIED=1` (`ALY-015`) | **BLOCKED BY EXTERNAL RESOURCE** (Dec-11 dry-run complete; Dec-20 creds & host apply pending) |
 
 No live production database, live media, or production deployment was mutated or fabricated.
 
