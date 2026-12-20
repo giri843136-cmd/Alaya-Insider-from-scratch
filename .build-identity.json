@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "bbc6e7fa3a5f8409c04145dba58545854441f54d",
-  "branch": "docs/r18-aly018-verified-2026-12-19",
-  "committedAt": "2026-12-19T17:39:59+05:30",
+  "commit": "7427faec7bb8ad0cfc356d34805c9d25caab0887",
+  "branch": "fix/r23-admin-revenue-datebomb-2026-12-20",
+  "committedAt": "2026-12-20T16:02:10+05:30",
   "dirty": false,
-  "generatedAt": "2026-12-19T12:10:01.624Z",
+  "generatedAt": "2026-12-20T10:32:13.950Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
   "fileCount": 2292,
-  "digest": "119c1d784d8e1530cbe27cfa583250de0a8a67894d18288db8dddd0b95509c9f",
+  "digest": "79752a91e7784c477236830c2adaa29851905905b55959bf44bf184afe0a33a7",
   "files": [
     {
       "p": ".env.example",
@@ -642,8 +642,8 @@
     },
     {
       "p": "docs/BUG_TRACKER.md",
-      "h": "f6adc987a8f20f8d0a77f7fdba462e74455f00e6b584e5b498e0eac56f5fcd28",
-      "s": 12156
+      "h": "7d9832ebf4c4d9fffa9aad68c541fd7b299c6bc0bca6aa19a040ffca3152de75",
+      "s": 12543
     },
     {
       "p": "docs/CAPACITY-2-LAKH.md",
@@ -712,8 +712,8 @@
     },
     {
       "p": "docs/IMPLEMENTATION_LOG.md",
-      "h": "b82dde2bebc257155f74215e9ee3ecf8b695b4d3813b42e4b0395f7917f82878",
-      "s": 21943
+      "h": "a35cc949a7367846b3721eeb162590b934ea95384da805d9c03676fdcdb53c38",
+      "s": 22744
     },
     {
       "p": "docs/IMPORT-DEPLOY-RUNBOOK.md",
@@ -8572,8 +8572,8 @@
     },
     {
       "p": "src/lib/__tests__/admin-revenue.guard.test.ts",
-      "h": "21adb0f156033f806464e5e57f3f209923dd8354c722140a14903a1edfb9dd65",
-      "s": 11790
+      "h": "f2da4171df7fefa5d5586ff5a40f0a6d3cb20928262c0037e5ae7f1175e767c0",
+      "s": 13268
     },
     {
       "p": "src/lib/__tests__/admin-save-to-frontend.guard.test.ts",
