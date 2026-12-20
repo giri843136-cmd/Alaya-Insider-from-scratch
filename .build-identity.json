@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "bbc6e7fa3a5f8409c04145dba58545854441f54d",
-  "branch": "docs/r18-aly018-verified-2026-12-19",
-  "committedAt": "2026-12-19T17:39:59+05:30",
+  "commit": "12c10012c16300a471ddc00d922954fe72a77e73",
+  "branch": "docs/r22-dec20-verification-2026-12-20",
+  "committedAt": "2026-12-20T15:33:30+05:30",
   "dirty": false,
-  "generatedAt": "2026-12-19T12:10:01.624Z",
+  "generatedAt": "2026-12-20T10:03:43.508Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
   "fileCount": 2292,
-  "digest": "119c1d784d8e1530cbe27cfa583250de0a8a67894d18288db8dddd0b95509c9f",
+  "digest": "782ee7946236d797ad93370e3e86a8a24296b907e2be8184a5ecf75ca02b0e5a",
   "files": [
     {
       "p": ".env.example",
@@ -642,8 +642,8 @@
     },
     {
       "p": "docs/BUG_TRACKER.md",
-      "h": "f6adc987a8f20f8d0a77f7fdba462e74455f00e6b584e5b498e0eac56f5fcd28",
-      "s": 12156
+      "h": "f9d788bba2930500707fe2e14b99cf042876df3ae50e47611709ad2a2087ff24",
+      "s": 12209
     },
     {
       "p": "docs/CAPACITY-2-LAKH.md",
@@ -657,8 +657,8 @@
     },
     {
       "p": "docs/DATA_PRESERVATION_REPORT.md",
-      "h": "eccda174ab02b228828448966e492b224458891d315d0fd2b2bd806e8a5a2d5d",
-      "s": 4122
+      "h": "a6c82159a0d06ddcabeae8597df4071f64f0dba61a0d705d63580fecaa07a17f",
+      "s": 4260
     },
     {
       "p": "docs/DB-MIGRATION-GATES-2026-11-27.md",
@@ -687,8 +687,8 @@
     },
     {
       "p": "docs/DEPLOYMENT_READINESS.md",
-      "h": "9541917e1ac15db3e449a77d1d581573706b9b05f954232f838e79920fa1c0d7",
-      "s": 8091
+      "h": "7be0f520118471c4c877a90dd9d128baefb6d08de28e3788d8130f921fb9b05a",
+      "s": 8726
     },
     {
       "p": "docs/DESIGN-REFINEMENT-2026-12-09.md",
@@ -712,8 +712,8 @@
     },
     {
       "p": "docs/IMPLEMENTATION_LOG.md",
-      "h": "b82dde2bebc257155f74215e9ee3ecf8b695b4d3813b42e4b0395f7917f82878",
-      "s": 21943
+      "h": "6e17abb399231a21ac53d9dd8836e03918e3562d9ecd46d10841f97357a38bce",
+      "s": 23950
     },
     {
       "p": "docs/IMPORT-DEPLOY-RUNBOOK.md",
@@ -762,8 +762,8 @@
     },
     {
       "p": "docs/MASTER_PROJECT_STATUS.md",
-      "h": "2de55bf762717b7de07ac8ea297ea09c81dc32aca634b9b848fffc5c6590ff7a",
-      "s": 9745
+      "h": "7715435d39de5c64cd96494da049b31ebdfe71c3140b98ecc4cd04ccc5f51c40",
+      "s": 9883
     },
     {
       "p": "docs/OFFSITE-BACKUP.md",
