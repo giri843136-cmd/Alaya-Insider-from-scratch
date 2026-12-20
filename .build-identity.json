@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "7427faec7bb8ad0cfc356d34805c9d25caab0887",
-  "branch": "fix/r23-admin-revenue-datebomb-2026-12-20",
-  "committedAt": "2026-12-20T16:02:10+05:30",
+  "commit": "94cbe0300a843db29cea91b99ca45cf7747281a9",
+  "branch": "docs/r22-dec20-verification-2026-12-20",
+  "committedAt": "2026-12-20T10:50:15+00:00",
   "dirty": false,
-  "generatedAt": "2026-12-20T10:32:13.950Z",
+  "generatedAt": "2026-12-20T10:50:39.322Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
   "fileCount": 2292,
-  "digest": "79752a91e7784c477236830c2adaa29851905905b55959bf44bf184afe0a33a7",
+  "digest": "2a62a5476feceebffd690cdf8b7a28471890e1b1cadd6232313392fce3d9f075",
   "files": [
     {
       "p": ".env.example",
@@ -642,8 +642,8 @@
     },
     {
       "p": "docs/BUG_TRACKER.md",
-      "h": "7d9832ebf4c4d9fffa9aad68c541fd7b299c6bc0bca6aa19a040ffca3152de75",
-      "s": 12543
+      "h": "ebd07f4ef81bd5a323064bb5039e56d7c8f95552e2533252c3ab63f6ea3f1770",
+      "s": 12596
     },
     {
       "p": "docs/CAPACITY-2-LAKH.md",
@@ -657,8 +657,8 @@
     },
     {
       "p": "docs/DATA_PRESERVATION_REPORT.md",
-      "h": "eccda174ab02b228828448966e492b224458891d315d0fd2b2bd806e8a5a2d5d",
-      "s": 4122
+      "h": "a6c82159a0d06ddcabeae8597df4071f64f0dba61a0d705d63580fecaa07a17f",
+      "s": 4260
     },
     {
       "p": "docs/DB-MIGRATION-GATES-2026-11-27.md",
@@ -687,8 +687,8 @@
     },
     {
       "p": "docs/DEPLOYMENT_READINESS.md",
-      "h": "9541917e1ac15db3e449a77d1d581573706b9b05f954232f838e79920fa1c0d7",
-      "s": 8091
+      "h": "7be0f520118471c4c877a90dd9d128baefb6d08de28e3788d8130f921fb9b05a",
+      "s": 8726
     },
     {
       "p": "docs/DESIGN-REFINEMENT-2026-12-09.md",
@@ -712,8 +712,8 @@
     },
     {
       "p": "docs/IMPLEMENTATION_LOG.md",
-      "h": "a35cc949a7367846b3721eeb162590b934ea95384da805d9c03676fdcdb53c38",
-      "s": 22744
+      "h": "418c3dbbd422929e12a0ca5869b01c086339a9889e7fb84db4152e2a0bbfdd6c",
+      "s": 24751
     },
     {
       "p": "docs/IMPORT-DEPLOY-RUNBOOK.md",
@@ -762,8 +762,8 @@
     },
     {
       "p": "docs/MASTER_PROJECT_STATUS.md",
-      "h": "2de55bf762717b7de07ac8ea297ea09c81dc32aca634b9b848fffc5c6590ff7a",
-      "s": 9745
+      "h": "7715435d39de5c64cd96494da049b31ebdfe71c3140b98ecc4cd04ccc5f51c40",
+      "s": 9883
     },
     {
       "p": "docs/OFFSITE-BACKUP.md",
@@ -897,58 +897,58 @@
     },
     {
       "p": "docs/zips/alaya-insider-L3-wave01-electronics.zip",
-      "h": "1af9212ff6cbeed59e017de2e811c783d76310c573218e95f826942ba8edbdf7",
-      "s": 13755765
+      "s": 13755765,
+      "h": "1af9212ff6cbeed59e017de2e811c783d76310c573218e95f826942ba8edbdf7"
     },
     {
       "p": "docs/zips/alaya-insider-L3-wave02-home-appliances.zip",
-      "h": "1dd30d1d69d7baa3fc84780cad4b122f952ea78a355442e2fe62b57ef91d208e",
-      "s": 8828238
+      "s": 8828238,
+      "h": "1dd30d1d69d7baa3fc84780cad4b122f952ea78a355442e2fe62b57ef91d208e"
     },
     {
       "p": "docs/zips/alaya-insider-L3-wave03-fashion.zip",
-      "h": "5f41bf7dfc75fc103d25bb2604719b4dfc3f21aa3ed399221976c0de2dc6f015",
-      "s": 22687708
+      "s": 22687708,
+      "h": "5f41bf7dfc75fc103d25bb2604719b4dfc3f21aa3ed399221976c0de2dc6f015"
     },
     {
       "p": "docs/zips/alaya-insider-L3-wave04-beauty.zip",
-      "h": "9ebee16bef3ff53383878192102fe256ad17c742a37dbc2c3845b57a1409d9d5",
-      "s": 12453086
+      "s": 12453086,
+      "h": "9ebee16bef3ff53383878192102fe256ad17c742a37dbc2c3845b57a1409d9d5"
     },
     {
       "p": "docs/zips/alaya-insider-L3-wave05-health.zip",
-      "h": "74c6d277f28fa3f9c18bcc50d683afa502e742175f2ffeb889c4c86c064fbbc9",
-      "s": 7363918
+      "s": 7363918,
+      "h": "74c6d277f28fa3f9c18bcc50d683afa502e742175f2ffeb889c4c86c064fbbc9"
     },
     {
       "p": "docs/zips/alaya-insider-L3-wave06-home.zip",
-      "h": "e30f6d4d7495e90abeecb4c54e9d6ec87c0a4132818de2e1570b415bc33bd1ca",
-      "s": 15120439
+      "s": 15120439,
+      "h": "e30f6d4d7495e90abeecb4c54e9d6ec87c0a4132818de2e1570b415bc33bd1ca"
     },
     {
       "p": "docs/zips/alaya-insider-L3-wave07-toys.zip",
-      "h": "9fbdc92ee91bece7784869488015e935e4e7f17dd4104643edcfe1f02fdc5890",
-      "s": 10425570
+      "s": 10425570,
+      "h": "9fbdc92ee91bece7784869488015e935e4e7f17dd4104643edcfe1f02fdc5890"
     },
     {
       "p": "docs/zips/alaya-insider-L3-wave08-sports.zip",
-      "h": "d3da031ef3c5b387bfb01ad948eb7a7006614d2df88716aa55df0c31c54eae31",
-      "s": 12903363
+      "s": 12903363,
+      "h": "d3da031ef3c5b387bfb01ad948eb7a7006614d2df88716aa55df0c31c54eae31"
     },
     {
       "p": "docs/zips/alaya-insider-L3-wave09-auto.zip",
-      "h": "e9519306c26361575e6a8d6f8dc9c4745222727dda61a083b960710db3671397",
-      "s": 12517676
+      "s": 12517676,
+      "h": "e9519306c26361575e6a8d6f8dc9c4745222727dda61a083b960710db3671397"
     },
     {
       "p": "docs/zips/alaya-insider-L3-wave10-crafts.zip",
-      "h": "c28d6e9c1f5ea6af0e5650305f3c469db02503c834a1aa143bc602ae6042bebd",
-      "s": 13092059
+      "s": 13092059,
+      "h": "c28d6e9c1f5ea6af0e5650305f3c469db02503c834a1aa143bc602ae6042bebd"
     },
     {
       "p": "docs/zips/alaya-insider-L3-wave11-tools.zip",
-      "h": "6ed7032f4016b89a1f2cfc772446bea465950d99afff58b301bc6b000ada2a41",
-      "s": 16256780
+      "s": 16256780,
+      "h": "6ed7032f4016b89a1f2cfc772446bea465950d99afff58b301bc6b000ada2a41"
     },
     {
       "p": "ecosystem.config.cjs",
