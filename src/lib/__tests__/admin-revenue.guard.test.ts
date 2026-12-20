@@ -33,6 +33,22 @@ function setup() {
   return { file, db, lib };
 }
 
+const IST_OFFSET_MS = 330 * 60_000;
+
+/** Format a UTC SQLite datetime string (`YYYY-MM-DD HH:MM:SS`) safely inside the 30-day window. */
+function utcAtDaysAgo(daysAgo: number, hour = 10, minute = 0, anchor: Date = new Date()): string {
+  const d = new Date(
+    Date.UTC(anchor.getUTCFullYear(), anchor.getUTCMonth(), anchor.getUTCDate() - daysAgo, hour, minute, 0),
+  );
+  return d.toISOString().slice(0, 19).replace('T', ' ');
+}
+
+/** Expected IST calendar day (`YYYY-MM-DD`) matching SQLite `strftime('%Y-%m-%d', col, '+330 minutes')`. */
+function expectedIstDay(utcSqlTimestamp: string): string {
+  const utcMs = Date.parse(`${utcSqlTimestamp.replace(' ', 'T')}Z`);
+  return new Date(utcMs + IST_OFFSET_MS).toISOString().slice(0, 10);
+}
+
 function insertAffiliate(db: any, id: string, when: string, productId: string | null = null, dest = 'global') {
   db.prepare(
     `INSERT INTO affiliate_clicks (id, link_id, product_id, destination_type, clicked_at) VALUES (?, NULL, ?, ?, ?)`,
@@ -51,22 +67,30 @@ function insertAmazon(db: any, id: string, when: string, productId: string | nul
 describe('admin revenue report', () => {
   it('buckets by IST day, not UTC day', () => {
     const { db, lib } = setup();
-    // 2026-11-20T20:00Z is 2026-11-21 01:30 IST → belongs to the 21st.
-    insertAffiliate(db, 'c1', '2026-11-20 20:00:00');
-    // 2026-11-20T18:00Z is 2026-11-20 23:30 IST → belongs to the 20th.
-    insertAffiliate(db, 'c2', '2026-11-20 18:00:00');
+    const anchor = new Date();
+    const lateUtc = utcAtDaysAgo(4, 20, 0, anchor);
+    const eveningUtc = utcAtDaysAgo(4, 18, 0, anchor);
+    const istNextDay = expectedIstDay(lateUtc);
+    const istSameDay = expectedIstDay(eveningUtc);
+    const istPriorDay = expectedIstDay(utcAtDaysAgo(5, 18, 0, anchor));
+
+    // 20:00Z is 01:30 IST the next calendar day → belongs to istNextDay.
+    insertAffiliate(db, 'c1', lateUtc);
+    // 18:00Z is 23:30 IST the same calendar day → belongs to istSameDay.
+    insertAffiliate(db, 'c2', eveningUtc);
 
     const summary = lib.revenueSummary(3650);
     const byDay = new Map(summary.byDay.map((d: any) => [d.day, d.total]));
-    expect(byDay.get('2026-11-21')).toBe(1);
-    expect(byDay.get('2026-11-20')).toBe(1);
+    expect(istNextDay).not.toBe(istSameDay);
+    expect(byDay.get(istNextDay)).toBe(1);
+    expect(byDay.get(istSameDay)).toBe(1);
     // and no UTC-day bucket sneaks in
-    expect(byDay.get('2026-11-19')).toBeUndefined();
+    expect(byDay.get(istPriorDay)).toBeUndefined();
   });
 
   it('never publishes an earnings figure, and says why', () => {
     const { db, lib } = setup();
-    insertAffiliate(db, 'c1', '2026-11-20 10:00:00');
+    insertAffiliate(db, 'c1', utcAtDaysAgo(4, 10, 0));
     const summary = lib.revenueSummary(30);
     expect(summary.earnings.available).toBe(false);
     expect(summary.earnings.reason).toMatch(/records clicks, not sales/i);
@@ -77,9 +101,10 @@ describe('admin revenue report', () => {
 
   it('counts both click streams and computes the refusal rate over all attempts', () => {
     const { db, lib } = setup();
-    insertAffiliate(db, 'c1', '2026-11-20 10:00:00');
-    insertAffiliate(db, 'c2', '2026-11-20 11:00:00');
-    insertAmazon(db, 'a1', '2026-11-20 12:00:00');
+    const anchor = new Date();
+    insertAffiliate(db, 'c1', utcAtDaysAgo(4, 10, 0, anchor));
+    insertAffiliate(db, 'c2', utcAtDaysAgo(4, 11, 0, anchor));
+    insertAmazon(db, 'a1', utcAtDaysAgo(4, 12, 0, anchor));
     db.prepare(`INSERT INTO click_rejections (id, reason, client_hash) VALUES ('r1','unknown-product','h')`).run();
 
     const summary = lib.revenueSummary(3650);
@@ -94,8 +119,8 @@ describe('admin revenue report', () => {
     // The purge path (product-purge.ts) deletes the click rows and keeps an
     // aggregate in the tombstone — reproduce exactly that end state.
     db.prepare(
-      `INSERT INTO purged_products (product_id, slug, purged_at, clicks) VALUES ('p-gone','le-creuset-mug','2026-11-01 00:00:00', 7)`,
-    ).run();
+      `INSERT INTO purged_products (product_id, slug, purged_at, clicks) VALUES ('p-gone','le-creuset-mug', ?, 7)`,
+    ).run(utcAtDaysAgo(20, 0, 0));
 
     const summary = lib.revenueSummary(3650);
     expect(summary.purged).toMatchObject({ products: 1, clicks: 7 });
@@ -108,23 +133,24 @@ describe('admin revenue report', () => {
   it('labels a live product by name and links its slug', () => {
     const { db, lib } = setup();
     db.prepare(`INSERT INTO products (id, name, slug, status) VALUES ('p1','Kenhao 67W Charger','kenhao-67w','published')`).run();
-    insertAmazon(db, 'a1', '2026-11-20 10:00:00', 'p1');
+    insertAmazon(db, 'a1', utcAtDaysAgo(4, 10, 0), 'p1');
     const row = lib.revenueSummary(3650).topProducts.find((p: any) => p.productId === 'p1');
     expect(row).toMatchObject({ label: 'Kenhao 67W Charger', slug: 'kenhao-67w', purged: false, amazon: 1, total: 1 });
   });
 
   it('reconciles every accepted click across top products, remaining products and unattributed rows', () => {
     const { db, lib } = setup();
+    const anchor = new Date();
     for (let i = 1; i <= 13; i += 1) {
       const id = `p${i}`;
       db.prepare('INSERT INTO products (id, name, slug, status) VALUES (?, ?, ?, ?)').run(
         id, `Product ${i}`, `product-${i}`, 'published',
       );
-      insertAffiliate(db, `affiliate-${i}`, '2026-11-20 10:00:00', id);
+      insertAffiliate(db, `affiliate-${i}`, utcAtDaysAgo(4, 10, 0, anchor), id);
     }
-    insertAmazon(db, 'amazon-product-1', '2026-11-20 12:00:00', 'p1', 'amazon-in');
-    insertAffiliate(db, 'unattributed-affiliate', '2026-11-20 13:00:00', null);
-    insertAmazon(db, 'unattributed-amazon', '2026-11-20 14:00:00', null, 'amazon-in');
+    insertAmazon(db, 'amazon-product-1', utcAtDaysAgo(4, 12, 0, anchor), 'p1', 'amazon-in');
+    insertAffiliate(db, 'unattributed-affiliate', utcAtDaysAgo(4, 13, 0, anchor), null);
+    insertAmazon(db, 'unattributed-amazon', utcAtDaysAgo(4, 14, 0, anchor), null, 'amazon-in');
 
     const summary = lib.revenueSummary(90);
     expect(summary.totals).toMatchObject({ affiliate: 14, amazon: 2, all: 16 });
@@ -141,7 +167,7 @@ describe('admin revenue report', () => {
     db.prepare('INSERT INTO products (id, name, slug, status) VALUES (?, ?, ?, ?)').run(
       'draft-1', 'Private Draft', 'private-draft', 'draft',
     );
-    insertAffiliate(db, 'draft-click', '2026-11-20 10:00:00', 'draft-1');
+    insertAffiliate(db, 'draft-click', utcAtDaysAgo(4, 10, 0), 'draft-1');
 
     const row = lib.revenueSummary(30).topProducts[0];
     expect(row).toMatchObject({
@@ -209,13 +235,19 @@ describe('admin revenue report', () => {
 describe('admin revenue page renders (real React, not a string check)', () => {
   it('renders the honesty panel, IST buckets and a refused-clicks row from real data', async () => {
     const { db } = setup();
-    insertAffiliate(db, 'c1', '2026-11-20 18:00:00', null, 'amazon-in');
-    insertAffiliate(db, 'c2', '2026-11-20 20:00:00', null, 'amazon-in');
+    const anchor = new Date();
+    const eveningUtc = utcAtDaysAgo(4, 18, 0, anchor);
+    const lateUtc = utcAtDaysAgo(4, 20, 0, anchor);
+    const istSameDay = expectedIstDay(eveningUtc);
+    const istNextDay = expectedIstDay(lateUtc);
+
+    insertAffiliate(db, 'c1', eveningUtc, null, 'amazon-in');
+    insertAffiliate(db, 'c2', lateUtc, null, 'amazon-in');
     db.prepare('INSERT INTO products (id, name, slug, status) VALUES (?, ?, ?, ?)').run(
       'p-report', 'Report Test Product', 'report-test-product', 'published',
     );
-    insertAffiliate(db, 'product-click', '2026-11-20 21:00:00', 'p-report', 'global');
-    insertAmazon(db, 'amazon-store-click', '2026-11-20 21:30:00', 'p-report', 'amazon-in');
+    insertAffiliate(db, 'product-click', utcAtDaysAgo(4, 21, 0, anchor), 'p-report', 'global');
+    insertAmazon(db, 'amazon-store-click', utcAtDaysAgo(4, 21, 30, anchor), 'p-report', 'amazon-in');
     db.prepare(`INSERT INTO click_rejections (id, reason, client_hash) VALUES ('r1','rate-limited','h')`).run();
 
     // Same module registry as the page (setup() reset it), and the page already
@@ -229,9 +261,10 @@ describe('admin revenue page renders (real React, not a string check)', () => {
     expect(html).toContain('Earnings are not measurable on this site');
     expect(html).toContain('will not estimate a conversion rate');
     expect(html).toContain('Bucketed in India Standard Time');
-    // IST split: 18:00Z → 23:30 IST on the 20th; 20:00Z → 01:30 IST on the 21st.
-    expect(html).toContain('2026-11-20');
-    expect(html).toContain('2026-11-21');
+    // IST split: 18:00Z → 23:30 IST on istSameDay; 20:00Z → 01:30 IST on istNextDay.
+    expect(istNextDay).not.toBe(istSameDay);
+    expect(html).toContain(istSameDay);
+    expect(html).toContain(istNextDay);
     expect(html).toContain('rate-limited');
     expect(html).toContain('amazon-in');
     expect(html).toContain('Report Test Product');

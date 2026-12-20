@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "12c10012c16300a471ddc00d922954fe72a77e73",
-  "branch": "docs/r22-dec20-verification-2026-12-20",
-  "committedAt": "2026-12-20T15:33:30+05:30",
+  "commit": "7427faec7bb8ad0cfc356d34805c9d25caab0887",
+  "branch": "fix/r23-admin-revenue-datebomb-2026-12-20",
+  "committedAt": "2026-12-20T16:02:10+05:30",
   "dirty": false,
-  "generatedAt": "2026-12-20T10:03:43.508Z",
+  "generatedAt": "2026-12-20T10:32:13.950Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
   "fileCount": 2292,
-  "digest": "782ee7946236d797ad93370e3e86a8a24296b907e2be8184a5ecf75ca02b0e5a",
+  "digest": "79752a91e7784c477236830c2adaa29851905905b55959bf44bf184afe0a33a7",
   "files": [
     {
       "p": ".env.example",
@@ -642,8 +642,8 @@
     },
     {
       "p": "docs/BUG_TRACKER.md",
-      "h": "f9d788bba2930500707fe2e14b99cf042876df3ae50e47611709ad2a2087ff24",
-      "s": 12209
+      "h": "7d9832ebf4c4d9fffa9aad68c541fd7b299c6bc0bca6aa19a040ffca3152de75",
+      "s": 12543
     },
     {
       "p": "docs/CAPACITY-2-LAKH.md",
@@ -657,8 +657,8 @@
     },
     {
       "p": "docs/DATA_PRESERVATION_REPORT.md",
-      "h": "a6c82159a0d06ddcabeae8597df4071f64f0dba61a0d705d63580fecaa07a17f",
-      "s": 4260
+      "h": "eccda174ab02b228828448966e492b224458891d315d0fd2b2bd806e8a5a2d5d",
+      "s": 4122
     },
     {
       "p": "docs/DB-MIGRATION-GATES-2026-11-27.md",
@@ -687,8 +687,8 @@
     },
     {
       "p": "docs/DEPLOYMENT_READINESS.md",
-      "h": "7be0f520118471c4c877a90dd9d128baefb6d08de28e3788d8130f921fb9b05a",
-      "s": 8726
+      "h": "9541917e1ac15db3e449a77d1d581573706b9b05f954232f838e79920fa1c0d7",
+      "s": 8091
     },
     {
       "p": "docs/DESIGN-REFINEMENT-2026-12-09.md",
@@ -712,8 +712,8 @@
     },
     {
       "p": "docs/IMPLEMENTATION_LOG.md",
-      "h": "6e17abb399231a21ac53d9dd8836e03918e3562d9ecd46d10841f97357a38bce",
-      "s": 23950
+      "h": "a35cc949a7367846b3721eeb162590b934ea95384da805d9c03676fdcdb53c38",
+      "s": 22744
     },
     {
       "p": "docs/IMPORT-DEPLOY-RUNBOOK.md",
@@ -762,8 +762,8 @@
     },
     {
       "p": "docs/MASTER_PROJECT_STATUS.md",
-      "h": "7715435d39de5c64cd96494da049b31ebdfe71c3140b98ecc4cd04ccc5f51c40",
-      "s": 9883
+      "h": "2de55bf762717b7de07ac8ea297ea09c81dc32aca634b9b848fffc5c6590ff7a",
+      "s": 9745
     },
     {
       "p": "docs/OFFSITE-BACKUP.md",
@@ -8572,8 +8572,8 @@
     },
     {
       "p": "src/lib/__tests__/admin-revenue.guard.test.ts",
-      "h": "21adb0f156033f806464e5e57f3f209923dd8354c722140a14903a1edfb9dd65",
-      "s": 11790
+      "h": "f2da4171df7fefa5d5586ff5a40f0a6d3cb20928262c0037e5ae7f1175e767c0",
+      "s": 13268
     },
     {
       "p": "src/lib/__tests__/admin-save-to-frontend.guard.test.ts",
