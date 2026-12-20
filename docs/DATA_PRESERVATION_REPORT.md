@@ -1,6 +1,6 @@
 # ALAYA INSIDER — Data Preservation & Recovery Verification Report
 
-**Branch:** `docs/r22-dec20-verification-2026-12-20` (based cleanly on `origin/main` `e870a471`)
+**Branch:** `docs/r24-4855f79-live-verified-2026-12-20` (based cleanly on `origin/main` `4855f79d`)
 **Date:** 2026-12-20
 
 ---

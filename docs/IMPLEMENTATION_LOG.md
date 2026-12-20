@@ -1,6 +1,6 @@
 # Implementation log — ALAYA INSIDER
 
-**Updated:** 2026-12-20 · Branch `docs/r22-dec20-verification-2026-12-20` (based on `origin/main` `e870a471f6ba8ffefa4ae332fe95a6ac7ba098df`)
+**Updated:** 2026-12-20 · Branch `docs/r24-4855f79-live-verified-2026-12-20` (based on `origin/main` `4855f79df8a7054974d34f80e5d1a09bc6dbfd5e`)
 
 ## 2026-12-18 — Round 2 delivery & rebase onto `origin/main` (`9fe029be`)
 
@@ -75,6 +75,9 @@
 - 2026-12-20 — Round 23 `admin-revenue.guard.test.ts` date-bomb fix (`fix/r23-admin-revenue-datebomb-2026-12-20` off `main` `e870a471`):
   - Replaced hardcoded `2026-11-20` / `2026-11-01` fixture timestamps in `src/lib/__tests__/admin-revenue.guard.test.ts` with runtime-relative UTC timestamps (`utcAtDaysAgo(4, ...)`, tombstone `utcAtDaysAgo(20, 0, 0)`) and dynamically computed IST calendar day keys (`expectedIstDay`, `+330 minutes` shift) without weakening assertions or touching `src/lib/admin-revenue.ts` (pre-existing `revenueSummary(3650)` / `90` / `30` arguments preserved as-is).
   - Re-baked `.build-identity.json`, verified `npx jest --runInBand admin-revenue.guard`, `committed-identity.guard`, `build-identity-baked.guard`, `npx tsc --noEmit`, `npx eslint`, and full Jest regression.
+- 2026-12-20 — Round 24 deploy confirmation for `4855f79d` (`docs/r24-4855f79-live-verified-2026-12-20` off `main` `4855f79df8a7054974d34f80e5d1a09bc6dbfd5e`):
+  - Verified PR #414 + PR #413 merge `4855f79d` live on both apex (`startedAt: 2026-12-20T10:58:27.578Z`) and `www` (`startedAt: 2026-12-20T10:58:39.794Z`, `builtAt: 2026-12-20T10:56:13.692Z`, `stale: false`, `catalogueRevision: 986`, counts `57636`/`453`/`1231`), and ran `scripts/verify-live-deploy.mjs --sha 4855f79df8a7054974d34f80e5d1a09bc6dbfd5e` (`6/7 PASS`; `railsChecked=3 repeatedSlugs=none`, `zeroProductLabels=0`, `hasFFFD=true` pending `ALY-015`).
+  - Re-confirmed Dec-20 backup renewal `db/2026-12-20T060954-984253f3/manifest.json` (`lastRun.ok: true` `06:09:54.871Z`, `verification.verified: true` `06:11:16.605Z`, next renewal `~2026-12-21T06:10Z`, freshness horizon `~2026-12-21T12:11:16Z`), unchanged workflow baselines (`discovery-index.yml` `50599088571` `07:57:35Z` `51,451` waiting; `automations-cron.yml` `50587347628`; `marketplace-sync.yml` `50590724782`), and empty local credential env (`only .env.example`).
 
 ---
 

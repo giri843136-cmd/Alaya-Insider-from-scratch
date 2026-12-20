@@ -1,8 +1,8 @@
 # ALAYA INSIDER — Master Project Status Ledger
 
 **Repository:** `https://github.com/giri843136-cmd/Alaya-Insider-from-scratch`  
-**Base Branch:** `origin/main` (`e870a471`)  
-**Active Repair Branch:** `docs/r22-dec20-verification-2026-12-20`  
+**Base Branch:** `origin/main` (`4855f79d`)  
+**Active Repair Branch:** `docs/r24-4855f79-live-verified-2026-12-20`  
 **Last Updated:** 2026-12-20  
 
 ---
@@ -35,7 +35,7 @@
 | Security & Access Controls | **COMPLETED AND VERIFIED** | `src/proxy.ts` (`is_active = 1`), `src/lib/remote-fetch-guard.ts`, `src/lib/media-usage.ts` (`409` delete lock), `src/app/api/uploads/[filename]/route.ts`, RBAC checks (`401` unauth verified in `scripts/cdp-full-qa.mjs`) |
 | Local lab Web Vitals vs. Field CWV | **COMPLETED (LAB) / IMPLEMENTATION PENDING VERIFICATION (FIELD)** | Local CDP lab: `CLS <= 0.0583`, `LCP 60–1,488 ms`, `TTFB 13–409 ms` (`scripts/cdp-full-qa.mjs`); real-user field CrUX / INP requires live production traffic |
 | Isolated offsite restore drill (`ALY-001`) | **COMPLETED AND VERIFIED** | Restored `db/2026-12-11T160509-be1924e9/` (`3/3` parts SHA-256 + byte verified, `71,611,488` B gz -> `427,147,264` B SQLite, `integrityCheck: ok`); verified read-only (`verify-production-snapshot.mjs`: `productsTotalAlive: 57636`, `published: 56954`, `categories: 453`, `brands: 1231`, `collections: 3` with `0` published, `0` duplicate slugs); smoked isolated Next `598f30e8` boot (`/` `200`, `/collections` `200`, `/product/...` `200`, `/admin/login` `200`) and deleted temp bytes (`SMOKE_TMP_EXISTS_AFTER_CLEANUP=False`) |
-| Hostinger live deploy (`e870a471`) & `ALY-013` Dec-20 backup renewal | **COMPLETED AND VERIFIED** | Apex (`startedAt: 2026-12-20T10:00:01.015Z`) & `www` (`startedAt: 2026-12-20T09:56:31.689Z`) serve `e870a471` (`builtAt: 2026-12-19T12:16:30.771Z`, `stale: false`, `catalogueRevision: 986`, `57636`/`453`/`1231`). Dec-20 backup renewed cleanly (`db/2026-12-20T060954-984253f3/manifest.json`, `3` db parts + `10` seed parts, `100,047,706` B, `57,636` products == live `57,636`): `lastRun.ok: true` (`06:09:54.871Z`) and `verification.verified: true` (`06:11:16.605Z`, `30h` freshness to `~2026-12-21T12:11:16Z`; trigger path not distinguishable from `/api/version` alone). `verify-live-deploy.mjs`: `6/7 PASS` (`hasFFFD=true` pending `ALY-015`) |
+| Hostinger live deploy (`4855f79d`) & `ALY-013` Dec-20 backup renewal | **COMPLETED AND VERIFIED** | Apex (`startedAt: 2026-12-20T10:58:27.578Z`) & `www` (`startedAt: 2026-12-20T10:58:39.794Z`) serve `4855f79d` (`builtAt: 2026-12-20T10:56:13.692Z`, `stale: false`, `catalogueRevision: 986`, `57636`/`453`/`1231`). Dec-20 backup renewed cleanly (`db/2026-12-20T060954-984253f3/manifest.json`, `3` db parts + `10` seed parts, `100,047,706` B, `57,636` products == live `57,636`): `lastRun.ok: true` (`06:09:54.871Z`) and `verification.verified: true` (`06:11:16.605Z`, next renewal `~2026-12-21T06:10Z`, `30h` horizon `~2026-12-21T12:11Z`). `verify-live-deploy.mjs`: `6/7 PASS` (`hasFFFD=true` pending `ALY-015`) |
 | Live Hostinger `/uploads` & host secrets (`ALY-002`, `ALY-003`) | **BLOCKED BY EXTERNAL RESOURCE** | Production `/uploads` binary assets & runtime `.env` remain external to workspace |
 | Mojibake cleanup (`ALY-015`) | **BLOCKED BY EXTERNAL RESOURCE** (Dec-11 dry-run done; Dec-20 creds & host `--apply` pending) | Dec-11 dry-run verified (`23` affected / `21` safe / `2` manual review / `0` applied); fresh Dec-20 (`db/2026-12-20T060954-984253f3/`) dry-run locally blocked (`only .env.example`, zero `SUPABASE|ALAYA|BACKUP` env vars); owner host `--apply` awaits `ALAYA_SNAPSHOT_VERIFIED=1` |
 | Affiliate provider API credentials & live PG runtime | **BLOCKED BY EXTERNAL RESOURCE** | No live provider keys or production PostgreSQL server in workspace (`db/postgres/schema.sql` & shim compiled cleanly) |
