@@ -50,6 +50,7 @@ async function respond(url: URL) {
     // product. One clamp, at the edge, with a documented range.
     limit: clampInt(url.searchParams.get('limit'), 20, 1, 100),
     search: url.searchParams.get('search') || '',
+    atelier: url.searchParams.get('atelier') || undefined,
     category: url.searchParams.get('category') || '',
     brand: url.searchParams.get('brand') || '',
     sort: url.searchParams.get('sort') || 'newest',

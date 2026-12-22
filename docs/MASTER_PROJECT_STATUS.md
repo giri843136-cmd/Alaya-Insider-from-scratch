@@ -1,5 +1,9 @@
 # ALAYA INSIDER — Master Project Status Ledger
 
+## 22 December 2026 | Outfit Atelier product matching
+
+Showroom release #422 at 9b2d552 verified on both hostnames. Follow-up limits the Outfit Atelier to related products by title and orders them by style. The ordinary catalogue keeps its broader search.
+
 ## 22 December 2026 | 3D showroom from 0548ac5
 
 The live branch at 0548ac5 did not include the separate design prototype. This candidate brings the interactive fashion studio and 15 department scenes to the Next.js homepage and /showroom, with published products queried on demand.

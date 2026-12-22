@@ -1,5 +1,9 @@
 # Implementation log — ALAYA INSIDER
 
+## 22 December 2026 | Outfit Atelier product matching
+
+Use the same opt-in atelier query for drawer cards and paginated results. Limit style ordering to the default sort. Prefer the selected hemline and shades with a deterministic tie-breaker. Ignore stale preferences when the category or query changes.
+
 ## 22 December 2026 | 3D showroom from 0548ac5
 
 Adapted Alaya’s original department geometry for the live application. Replaced the simple avatar with an original parametric fashion figure, including shaped garment panels and jewellery. Render only on changes and load the 3D engine asynchronously. Product cards use the existing public listing endpoint.
