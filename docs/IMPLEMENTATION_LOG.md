@@ -1,5 +1,11 @@
 # Implementation log — ALAYA INSIDER
 
+## 22 December 2026 | PR #419 verified live at fff340a4
+
+PR #419 shipped 24-item SQL pagination and page-specific metadata, updated the test parser and isolated the scheduler test from external feeds. The next change reduces the homepage rail payload to its displayed fields and image fallback seed.
+
+The uncompressed Fashion page fell from 405,825,450 to 282,904 bytes. Pages 1, 2 and 2,265 had 24, 24 and 13 distinct product links respectively with matching structured data. Page 2,266 returned 404.
+
 ## 22 December 2026 | Category pagination on a review branch
 
 The new code renders 24 cards at most, with previous, next and jump links. It preserves geo selection and gives page-specific canonical URLs, Open Graph URLs and JSON-LD. Empty-category index rules stay in place.

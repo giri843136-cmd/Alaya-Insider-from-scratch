@@ -12,6 +12,7 @@ import EditorialHero from '@/components/public/EditorialHero';
 import DepartmentBannerCarousel from '@/components/public/DepartmentBannerCarousel';
 import RecentlyViewed from '@/components/public/RecentlyViewed';
 import CategoryShowcase from '@/components/public/CategoryShowcase';
+import { railProduct } from '@/lib/rail-product';
 import ProductRail from '@/components/public/ProductRail';
 import { canonicalMeta, ogMeta } from '@/lib/seo';
 import { getChrome } from '@/lib/chrome';
@@ -346,12 +347,12 @@ export default async function HomePage() {
               subtitle={trendingSubtitleText || undefined}
               href="/products?trending=true"
               linkLabel="Shop trending"
-              products={trendingProducts}
+              products={trendingProducts.map(railProduct)}
             />
           </div>
         )}
 
-        {mostClickedProducts.length > 0 && <div className="mt-4"><ProductRail title="Most clicked" subtitle="Products visitors have clicked through to retailers." href="/products?sort=popular" linkLabel="Browse popular products" products={mostClickedProducts} /></div>}
+        {mostClickedProducts.length > 0 && <div className="mt-4"><ProductRail title="Most clicked" subtitle="Products visitors have clicked through to retailers." href="/products?sort=popular" linkLabel="Browse popular products" products={mostClickedProducts.map(railProduct)} /></div>}
 
         {/* 01 — Departments: the 3-up card grid. */}
         {sMap['featured_categories']?.is_visible === 1 && (featuredCats as any[]).length > 0 && (

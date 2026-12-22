@@ -1,5 +1,11 @@
 # Bug Tracker — ALAYA INSIDER
 
+## 22 December 2026 | PR #419 verified live at fff340a4
+
+The unbounded category response is resolved on production. ALY-015 remains open for original catalogue records. The follow-up addresses the homepage rail without guessing missing letters or changing stored data.
+
+The uncompressed Fashion page fell from 405,825,450 to 282,904 bytes. Pages 1, 2 and 2,265 had 24, 24 and 13 distinct product links respectively with matching structured data. Page 2,266 returned 404.
+
 ## 22 December 2026 | Category pagination on a review branch
 
 The category route returned an unbounded result set before enrichment and rendering. The branch adds a published, non-deleted count and paged reads with deterministic ordering. The live issue remains open until release and verification.

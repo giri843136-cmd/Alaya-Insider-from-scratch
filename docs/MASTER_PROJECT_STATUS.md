@@ -1,5 +1,11 @@
 # ALAYA INSIDER — Master Project Status Ledger
 
+## 22 December 2026 | PR #419 verified live at fff340a4
+
+Both public domains served fff340a4. Three damaged separators appeared in homepage product titles. The follow-up limits client rail data and removes isolated replacement characters for display only.
+
+The uncompressed Fashion page fell from 405,825,450 to 282,904 bytes. Pages 1, 2 and 2,265 had 24, 24 and 13 distinct product links respectively with matching structured data. Page 2,266 returned 404.
+
 ## 22 December 2026 | Category pagination on a review branch
 
 The storefront returned 405,825,450 bytes for /category/fashion. The 54,349 distinct product links represent 95.4% of the 56,954 public product paths found across the two sitemaps. These counts reflect published URLs, not inventory or verified offers.

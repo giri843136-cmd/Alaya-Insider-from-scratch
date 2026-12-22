@@ -1,5 +1,11 @@
 # ALAYA INSIDER — Data Preservation & Recovery Verification Report
 
+## 22 December 2026 | PR #419 verified live at fff340a4
+
+After release both domains reported 57,636 database products, catalogue revision 1012, persistent external SQLite, a successful media check and verified backup status. The application reported backup verification on 22 December at 06:27 UTC. No database, upload or provider edits were part of PR #419.
+
+The uncompressed Fashion page fell from 405,825,450 to 282,904 bytes. Pages 1, 2 and 2,265 had 24, 24 and 13 distinct product links respectively with matching structured data. Page 2,266 returned 404.
+
 ## 22 December 2026 | Category pagination on a review branch
 
 The audit used public category HTML and both sitemaps. The test used a new SQLite database in memory. No production database, uploaded file, private backup, marketplace record or credential was written. There was no backup restore or host verification in this run.

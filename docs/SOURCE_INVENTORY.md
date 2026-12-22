@@ -1,5 +1,11 @@
 # ALAYA INSIDER — First-Party Source File Inventory
 
+## 22 December 2026 | PR #419 verified live at fff340a4
+
+The main tree at fff340a4 matched the tested PR #419 head 18f371c0. The release manifest verified 2,293 source files. No runtime database or environment file was packaged.
+
+The uncompressed Fashion page fell from 405,825,450 to 282,904 bytes. Pages 1, 2 and 2,265 had 24, 24 and 13 distinct product links respectively with matching structured data. Page 2,266 returned 404.
+
 ## 22 December 2026 | Category pagination on a review branch
 
 Changed src/app/(public)/category/[...slug]/page.tsx. Added testing/category-pagination-render.cjs. The separate design preview contains no production runtime changes.
