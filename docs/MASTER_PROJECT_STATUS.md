@@ -1,5 +1,9 @@
 # ALAYA INSIDER — Master Project Status Ledger
 
+## 22 December 2026 | Studio storefront from 89a8b8c
+
+The production Next storefront now uses the owner’s studio artwork with live catalogue navigation. Both models are interactive. Side and rear surfaces are inferred from the front portraits.
+
 ## 22 December 2026 | Outfit Atelier product matching
 
 Showroom release #422 at 9b2d552 verified on both hostnames. Follow-up limits the Outfit Atelier to related products by title and orders them by style. The ordinary catalogue keeps its broader search.

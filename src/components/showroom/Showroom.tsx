@@ -6,7 +6,14 @@ import ProductCard from '../public/ProductCard';
 import css from './Showroom.module.css';
 
 type Render = ReturnType<typeof import('./viewer').createViewer>;
-type Look = { color: string; short: boolean; bag: string };
+const shades = ['teal', 'merlot', 'ivory', 'midnight', 'orchid'];
+const trousers = [
+  ['Brown', '#ffffff', '#543728'],
+  ['Black', '#342b2c', '#211e1e'],
+  ['Midnight', '#455687', '#222c47'],
+] as const;
+const saveKey = 'alaya.wardrobe.v1';
+type Look = { male: boolean; trouser: string; color: string; short: boolean; bag: string };
 type SceneProps = { kind: number; title: string; look: Look };
 function Enlarged({ scene, close }: { scene: SceneProps; close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -33,28 +40,42 @@ function Stage({ kind, title, look, dismiss }: SceneProps & { dismiss?: () => vo
   const pointer = useRef<{ id: number; x: number; y: number } | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [retry, setRetry] = useState(0);
-  const { color, short, bag } = look;
+  const { color, short, bag, male, trouser } = look;
   useEffect(() => {
     let alive = true;
     function failed() {
       if (alive) setState('error');
     }
-    import('./viewer')
-      .then(({ createViewer }) => {
-        if (!alive || !canvas.current) return;
-        view.current = createViewer(canvas.current, failed);
-        setState('ready');
-      })
-      .catch(failed);
+    const load = () =>
+      import('./viewer')
+        .then(({ createViewer }) => {
+          if (!alive || !canvas.current) return;
+          view.current = createViewer(canvas.current, failed);
+          setState('ready');
+        })
+        .catch(failed);
+    let observer: IntersectionObserver | undefined;
+    if (canvas.current && typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver(
+        ([entry]) => {
+          if (!entry?.isIntersecting) return;
+          observer?.disconnect();
+          void load();
+        },
+        { rootMargin: '440px' },
+      );
+      observer.observe(canvas.current);
+    } else void load();
     return () => {
+      observer?.disconnect();
       alive = false;
       view.current?.dispose();
       view.current = null;
     };
   }, [retry]);
   useEffect(() => {
-    if (state === 'ready') view.current?.update(kind, { color, short, bag });
-  }, [kind, color, short, bag, state, retry]);
+    if (state === 'ready') view.current?.update(kind, { color, short, bag, male, trouser });
+  }, [kind, color, short, bag, male, trouser, state, retry]);
   const rotate = (x: number) => view.current?.rotate(x);
   const zoom = (amount: number) => view.current?.zoom(amount);
   const reset = () => view.current?.reset();
@@ -86,12 +107,12 @@ function Stage({ kind, title, look, dismiss }: SceneProps & { dismiss?: () => vo
       <div className={css.dais} />
       {state !== 'ready' && kind === 0 && (
         <img
-          alt="Fashion model in a pleated teal gown"
+          alt={male ? 'Linen shirt and trousers' : 'Belted ivory dress'}
           className={css.poster}
-          src="/atelier-view.webp"
-          width="640"
-          height="1024"
-          fetchPriority="high"
+          src={male ? '/studio/m4.webp' : '/studio/m0.webp'}
+          width="362"
+          height="538"
+          loading="lazy"
         />
       )}
       <canvas
@@ -169,15 +190,30 @@ function Stage({ kind, title, look, dismiss }: SceneProps & { dismiss?: () => vo
   );
 }
 
-function Products({ room, close, dress, handbag }: { room: Room; close: () => void; dress: string; handbag: string }) {
+function Products({
+  room,
+  close,
+  dress,
+  handbag,
+  male,
+}: {
+  male: boolean;
+  room: Room;
+  close: () => void;
+  dress: string;
+  handbag: string;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [term, setTerm] = useState(room.kind === 0 ? 'dress' : '');
+  const [term, setTerm] = useState(room.kind === 0 ? (male ? 'shirt' : 'dress') : '');
   const [retry, setRetry] = useState(0);
   const [result, setResult] = useState<{ key: string; products: any[]; failed: boolean }>();
   const query = new URLSearchParams({ category: room.slug });
   if (term) {
     query.set('search', term);
-    query.set('atelier', term === 'dress' ? dress : term === 'handbag' ? handbag : term);
+    query.set(
+      'atelier',
+      term === 'dress' || term === 'shirt' ? dress : term === 'handbag' || term === 'trousers' ? handbag : term,
+    );
   }
   const params = query.toString();
   const key = params + '-' + retry;
@@ -222,12 +258,13 @@ function Products({ room, close, dress, handbag }: { room: Room; close: () => vo
             ×
           </button>
         </div>
-        <p>
-          The model is illustrative. Check the product photos for the exact style and colour.
-        </p>
+        <p>The model is illustrative. Check the product photos for the exact style and colour.</p>
         {room.kind === 0 && (
           <div className={css.tabs}>
-            {['dress', 'handbag', 'earrings', 'sunglasses', ''].map((t) => (
+            {(male
+              ? ['shirt', 'trousers', 'loafers', 'watch', '']
+              : ['dress', 'handbag', 'earrings', 'sunglasses', '']
+            ).map((t) => (
               <button key={t} aria-pressed={term === t} onClick={() => setTerm(t)}>
                 {t || 'All fashion'}
               </button>
@@ -261,16 +298,55 @@ export default function Showroom({ departments }: { departments: Department[] })
   const rooms = availableRooms(departments);
   const [slug, setSlug] = useState('fashion');
   const [phone, setPhone] = useState(false);
-  const [fabric, setFabric] = useState(0);
+  const [fabric, setFabric] = useState(2);
+  const [male, setMale] = useState(false);
+  const [pant, setPant] = useState(0);
+  const [saveStatus, setSaveStatus] = useState('');
+  const [stored, setStored] = useState('');
   const [bag, setBag] = useState(0);
   const [short, setShort] = useState(false);
   const [shopping, setShopping] = useState(false);
+  const selection = JSON.stringify([male, fabric, pant, short, bag]);
+  function save() {
+    try {
+      localStorage.setItem(saveKey, selection);
+      setStored(selection);
+      setSaveStatus('');
+    } catch {
+      setSaveStatus('Storage unavailable');
+    }
+  }
+  function recall() {
+    const [m, f, p, s, b] = JSON.parse(stored);
+    setMale(m);
+    setFabric(f);
+    setPant(p);
+    setShort(s);
+    setBag(b);
+  }
   const idx = Math.max(
     0,
     rooms.findIndex((d) => d.slug === slug),
   );
   const room = rooms[idx];
   useEffect(() => {
+    try {
+      const raw = localStorage.getItem(saveKey);
+      if (raw) {
+        const [m, f, p, s, b] = JSON.parse(raw);
+        if (
+          typeof m === 'boolean' &&
+          typeof s === 'boolean' &&
+          [f, p, b].every(Number.isInteger) &&
+          fabrics[f] &&
+          trousers[p] &&
+          bags[b]
+        )
+          setStored(raw);
+      }
+    } catch {
+      /* Private browsing or stale local preferences. */
+    }
     const restore = () => {
       const hash = window.location.hash.slice(1);
       const route =
@@ -278,19 +354,45 @@ export default function Showroom({ departments }: { departments: Department[] })
           ? 'electronics'
           : hash === 'setup/51'
             ? 'home-appliances'
-            : hash === 'atelier' || hash === 'look'
+            : ['atelier', 'look', 'women', 'men'].includes(hash)
               ? 'fashion'
               : hash.replace(/^showroom\//, '');
       if (departments.some((d) => d.slug === route)) {
         setSlug(route);
         setPhone(hash === 'setup/14');
-        setShopping(false);
+        if (hash === 'men' || hash === 'women' || hash === 'atelier') setMale(hash === 'men');
+        setShopping(hash === 'look');
+        if (
+          hash !== 'fashion' &&
+          (hash.startsWith('showroom/') ||
+            hash.startsWith('setup/') ||
+            ['atelier', 'look', 'women', 'men'].includes(hash))
+        ) {
+          document.getElementById('showroom')?.scrollIntoView({ block: 'start' });
+        }
       }
     };
+    // A second click on an already-active fragment emits no hashchange.
+    const repeat = (e: MouseEvent) => {
+      const link = e.target instanceof Element ? e.target.closest('a') : null;
+      if (
+        link &&
+        !e.defaultPrevented &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.shiftKey &&
+        !e.altKey &&
+        link.hash &&
+        link.href === window.location.href
+      )
+        restore();
+    };
     restore();
+    document.addEventListener('click', repeat);
     window.addEventListener('hashchange', restore);
     window.addEventListener('popstate', restore);
     return () => {
+      document.removeEventListener('click', repeat);
       window.removeEventListener('hashchange', restore);
       window.removeEventListener('popstate', restore);
     };
@@ -317,7 +419,7 @@ export default function Showroom({ departments }: { departments: Department[] })
           <div className={css.ctas}>
             {room.is_live ? (
               <button className={css.primary} onClick={() => setShopping(true)}>
-                {fashion ? 'Shop the look' : 'Shop this department'} <span>↗</span>
+                {fashion ? 'Shop the look' : 'Shop this department'} <span aria-hidden="true">→</span>
               </button>
             ) : (
               <span className={css.preview}>Preview only · No listings yet</span>
@@ -330,7 +432,7 @@ export default function Showroom({ departments }: { departments: Department[] })
         <Stage
           kind={handset ? 14 : room.kind}
           title={title}
-          look={{ color: fabrics[fabric][1], short, bag: bags[bag][1] }}
+          look={{ male, trouser: trousers[pant][1], color: fabrics[fabric][1], short, bag: bags[bag][1] }}
         />
         <div className={css.panel}>
           <span className={css.counter}>
@@ -339,16 +441,24 @@ export default function Showroom({ departments }: { departments: Department[] })
           <h3 aria-live="polite">{title}</h3>
           {fashion ? (
             <div className={css.options}>
+              <div className={css.tabs}>
+                <button aria-pressed={!male} onClick={() => setMale(false)}>
+                  Women
+                </button>
+                <button aria-pressed={male} onClick={() => setMale(true)}>
+                  Men
+                </button>
+              </div>
               <div>
                 <span>
-                  Dress <b>{fabrics[fabric][0]}</b>
+                  {male ? 'Shirt' : 'Dress'} <b>{fabrics[fabric][0]}</b>
                 </span>
                 <div className={css.swatches}>
                   {fabrics.map(([name, color], i) => (
                     <button
                       key={name}
                       title={name}
-                      aria-label={name + ' dress'}
+                      aria-label={name + (male ? ' shirt' : ' dress')}
                       aria-pressed={i === fabric}
                       style={{ backgroundColor: color }}
                       onClick={() => setFabric(i)}
@@ -356,35 +466,63 @@ export default function Showroom({ departments }: { departments: Department[] })
                   ))}
                 </div>
               </div>
-              <div>
-                <span>Hemline</span>
-                <div className={css.tabs}>
-                  <button aria-pressed={!short} onClick={() => setShort(false)}>
-                    Maxi
-                  </button>
-                  <button aria-pressed={short} onClick={() => setShort(true)}>
-                    Midi
-                  </button>
+              {male ? (
+                <div>
+                  <span>
+                    Trousers <b>{trousers[pant][0]}</b>
+                  </span>
+                  <div className={css.swatches}>
+                    {trousers.map(([name, , color], i) => (
+                      <button
+                        key={name}
+                        aria-pressed={i === pant}
+                        onClick={() => setPant(i)}
+                        style={{ backgroundColor: color }}
+                        aria-label={name + ' trousers'}
+                      />
+                    ))}
+                  </div>
                 </div>
-              </div>
-              <div>
-                <span>
-                  Handbag <b>{bags[bag][0]}</b>
-                </span>
-                <div className={css.swatches}>
-                  {bags.map(([name, color], i) => (
-                    <button
-                      key={name}
-                      title={name}
-                      aria-label={color ? name + ' handbag' : name}
-                      aria-pressed={bag === i}
-                      style={{ backgroundColor: color || 'transparent' }}
-                      onClick={() => setBag(i)}
-                    >
-                      {color ? '' : '×'}
-                    </button>
-                  ))}
-                </div>
+              ) : (
+                <>
+                  <div>
+                    <span>Hemline</span>
+                    <div className={css.tabs}>
+                      <button aria-pressed={!short} onClick={() => setShort(false)}>
+                        Maxi
+                      </button>
+                      <button aria-pressed={short} onClick={() => setShort(true)}>
+                        Midi
+                      </button>
+                    </div>
+                  </div>
+                  <div>
+                    <span>
+                      Handbag <b>{bags[bag][0]}</b>
+                    </span>
+                    <div className={css.swatches}>
+                      {bags.map(([name, color], i) => (
+                        <button
+                          key={name}
+                          title={name}
+                          aria-label={color ? name + ' handbag' : name}
+                          aria-pressed={bag === i}
+                          style={{ backgroundColor: color || 'transparent' }}
+                          onClick={() => setBag(i)}
+                        >
+                          {color ? '' : '×'}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              )}
+              <div className={css.save}>
+                <button onClick={save} disabled={stored === selection}>
+                  {stored === selection ? 'Saved on device' : 'Save look'}
+                </button>
+                {stored && stored !== selection && <button onClick={recall}>Restore</button>}
+                {saveStatus}
               </div>
             </div>
           ) : (
@@ -427,8 +565,13 @@ export default function Showroom({ departments }: { departments: Department[] })
         <Products
           room={room}
           close={() => setShopping(false)}
-          dress={['dress', ['teal', 'merlot', 'champagne', 'midnight', 'orchid'][fabric], short ? 'midi' : 'maxi'].join('-')}
-          handbag={'handbag-' + ['cognac', 'black', 'ivory', 'none'][bag]}
+          male={male}
+          dress={male ? 'shirt-' + shades[fabric] : ['dress', shades[fabric], short ? 'midi' : 'maxi'].join('-')}
+          handbag={
+            male
+              ? 'trousers-' + trousers[pant][0].toLowerCase()
+              : 'handbag-' + ['cognac', 'black', 'ivory', 'none'][bag]
+          }
         />
       )}
     </section>

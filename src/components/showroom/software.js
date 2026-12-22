@@ -10,12 +10,17 @@ export function cpu(canvas) {
   function texture(tex) {
     if (texCache.has(tex)) return texCache.get(tex);
     let off = document.createElement('canvas');
-    off.width = off.height = 320;
+    off.width = off.height = 640;
     let p = off.getContext('2d');
-    p.drawImage(tex.image, 0, 0, 320, 320);
-    let raw = p.getImageData(0, 0, 320, 320).data;
+    p.drawImage(tex.image, 0, 0, 640, 640);
+    let raw = p.getImageData(0, 0, 640, 640).data;
     texCache.set(tex, raw);
     return raw;
+  }
+  function aColor(g, A, B, C, a, b, c, k) {
+    const t = g.attributes.color?.array;
+    if (!t) return 1;
+    return Math.sqrt(t[(A / 5) * 3 + k] * a + t[(B / 5) * 3 + k] * b + t[(C / 5) * 3 + k] * c);
   }
   function render(scene, cam) {
     scene.updateMatrixWorld();
@@ -39,7 +44,7 @@ export function cpu(canvas) {
         idx = g.index?.array,
         len = idx ? idx.length : pos.count,
         uv = a.uv,
-        tex = mat.map && texture(mat.map),
+        tex = mat.map?.image && texture(mat.map),
         metal = mat.metalness || 0;
       let rgb = mat.color.clone().convertLinearToSRGB().multiplyScalar(255);
       m.multiplyMatrices(pv, mesh.matrixWorld);
@@ -92,16 +97,17 @@ export function cpu(canvas) {
             if (tex) {
               let u = uv.getX(A / 5) * a + uv.getX(B / 5) * b + uv.getX(C / 5) * c,
                 v = uv.getY(A / 5) * a + uv.getY(B / 5) * b + uv.getY(C / 5) * c;
-              let l = 4 * (Math.round(u * 319) + 320 * Math.round((1 - v) * 319));
-              dst[j] = tex[l];
-              dst[j + 1] = tex[l + 1];
-              dst[j + 2] = tex[l + 2];
+              let l = 4 * (Math.round(u * 639) + 640 * Math.round((1 - v) * 639));
+              for (let channel = 0; channel < 3; channel++) {
+                const col = aColor(g, A, B, C, a, b, c, channel);
+                dst[j + channel] = tex[l + channel] * col;
+              }
             } else {
               let l = z[A + 3] * a + z[B + 3] * b + z[C + 3] * c,
                 f = z[A + 4] * a + z[B + 4] * b + z[C + 4] * c;
-              dst[j] = rgb.r * l + f;
-              dst[j + 1] = rgb.g * l + f;
-              dst[j + 2] = rgb.b * l + f;
+              dst[j] = rgb.r * l * aColor(g, A, B, C, a, b, c, 0) + f;
+              dst[j + 1] = rgb.g * l * aColor(g, A, B, C, a, b, c, 1) + f;
+              dst[j + 2] = rgb.b * l * aColor(g, A, B, C, a, b, c, 2) + f;
             }
           }
       }

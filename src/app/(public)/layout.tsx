@@ -1,3 +1,4 @@
+import './editorial.css';
 import Link from 'next/link';
 import AdRail from '@/components/public/AdRail';
 import Header from '@/components/public/Header';

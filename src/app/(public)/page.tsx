@@ -8,6 +8,7 @@ import ProductCard from '@/components/public/ProductCard';
 import EditorialCover from '@/components/public/EditorialCover';
 import NewsletterBox from '@/components/public/NewsletterBox';
 import BibaStoreLink from '@/components/public/BibaStoreLink';
+import { StudioCover, StudioRooms, StudioFashion } from '@/components/showroom/Studio';
 import Showroom from '@/components/showroom/Showroom';
 import EditorialHero from '@/components/public/EditorialHero';
 import DepartmentBannerCarousel from '@/components/public/DepartmentBannerCarousel';
@@ -235,27 +236,12 @@ export default async function HomePage() {
     return true;
   });
   const moreEditorsPicks = (editorsPicks as any[]).slice(1).filter((p: any) => !shownProductIds.has(p.id)).slice(0, 4);
+  const departments = featuredCats.map(c => ({slug:c.slug,name:c.name,is_live:!c.isEmpty}));
   const editionLabel = new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
 
   return (
     <>
-      {/* 2026-11-19 COMMERCE PASS (owner: "front design in same this screenshot
-          … department, category, sub category, product placements, and each
-          major and minor detail same as amazon.com").
-
-          The page is now the storefront grammar: a slim announcement strip, the
-          departments as a 3-up grid of white merch cards (title + 2x2 tiles),
-          a dark product rail, the handpicked feature, and card rows for the
-          collections and the guides. Every word on the page is the site's own
-          copy from the database; only the composition changed. */}
       <div className="shop-canvas">
-        {/* The document needs one h1 per page. */}
-        <h1 className="sr-only">Alaya Insider — better products, better choices</h1>
-
-        {/* 2026-11-24: the homepage had no page entity at all — Organization and
-            WebSite were declared site-wide in the layout, but nothing said
-            "this URL is a WebPage, it is part of that site, it is published by
-            that organization, and this is its trail". One graph, safe-escaped. */}
         <script
           nonce={nonce}
           type="application/ld+json"
@@ -275,7 +261,10 @@ export default async function HomePage() {
           }}
         />
 
-        <Showroom departments={featuredCats.map(c => ({slug:c.slug,name:c.name,is_live:!c.isEmpty}))} />
+        <StudioCover />
+        <StudioRooms departments={departments} />
+        {departments.some(d=>d.slug==='fashion') && <StudioFashion />}
+        <Showroom departments={departments} />
 
         {/* Announcement — a slim strip, the way a storefront opens. */}
         {announcementVisible && announcementText && (
@@ -291,44 +280,6 @@ export default async function HomePage() {
               )}
             </p>
           </div>
-        )}
-
-        <EditorialHero slide={(heroSlides as any[])[0]} />
-
-        {/* Every department with existing banner art gets a slide; images and
-            destination links remain the department's own. */}
-        {bandArtOf(featuredCats as any[]).length > 0 && (
-          <section className="container-page pt-3" aria-label="Departments">
-            <DepartmentBannerCarousel>
-              {bandArtOf(featuredCats as any[]).map((c: any, i: number) => (
-                <Link
-                  key={c.id}
-                  href={`/category/${c.slug}`}
-                  aria-label={`Explore ${c.name} department`}
-                  className="department-hero-link group relative isolate block overflow-hidden bg-forest"
-                >
-                  <span className="relative block h-full">
-                    {/*
-                      PERF 2026-11-26: this is the homepage's LCP element (the
-                      lead department banner). The file on disk is 461 KB; the
-                      optimizer serves the same picture, same crop, at the slot's
-                      own width — 10.6 KB as AVIF at 828 px. `priority` keeps it
-                      eager and high-priority, which it already was; nothing about
-                      the image, its framing or its hover animation changed.
-                    */}
-                    <Image
-                      src={bandArt(c)}
-                      alt={c.name}
-                      fill
-                      sizes="100vw"
-                      className="absolute inset-0 h-full w-full object-cover transition-transform duration-[900ms] ease-out-expo group-hover:scale-[1.04]"
-                      {...(i === 0 ? { priority: true } : { loading: 'lazy' as const })}
-                    />
-                  </span>
-                </Link>
-              ))}
-            </DepartmentBannerCarousel>
-          </section>
         )}
 
         <nav className="container-page discovery-links" aria-label="Explore Alaya Insider">
@@ -355,6 +306,38 @@ export default async function HomePage() {
 
         {mostClickedProducts.length > 0 && <div className="mt-4"><ProductRail title="Most clicked" subtitle="Products visitors have clicked through to retailers." href="/products?sort=popular" linkLabel="Browse popular products" products={mostClickedProducts.map(railProduct)} /></div>}
 
+        <details className="studio-index">
+          <summary>Explore all categories and subcategories</summary>
+        <EditorialHero slide={(heroSlides as any[])[0]} />
+
+        {/* Every department with existing banner art gets a slide; images and
+            destination links remain the department's own. */}
+        {bandArtOf(featuredCats as any[]).length > 0 && (
+          <section className="container-page pt-3" aria-label="Departments">
+            <DepartmentBannerCarousel>
+              {bandArtOf(featuredCats as any[]).map((c: any) => (
+                <Link
+                  key={c.id}
+                  href={`/category/${c.slug}`}
+                  aria-label={`Explore ${c.name} department`}
+                  className="department-hero-link group relative isolate block overflow-hidden bg-forest"
+                >
+                  <span className="relative block h-full">
+                    <Image
+                      src={bandArt(c)}
+                      alt={c.name}
+                      fill
+                      sizes="100vw"
+                      className="absolute inset-0 h-full w-full object-cover transition-transform duration-[900ms] ease-out-expo group-hover:scale-[1.04]"
+                      loading="lazy"
+                    />
+                  </span>
+                </Link>
+              ))}
+            </DepartmentBannerCarousel>
+          </section>
+        )}
+
         {/* 01 — Departments: the 3-up card grid. */}
         {sMap['featured_categories']?.is_visible === 1 && (featuredCats as any[]).length > 0 && (
           <section className="container-page pt-4 pb-2 sm:pt-6" data-home-section="departments">
@@ -367,6 +350,8 @@ export default async function HomePage() {
             <CategoryShowcase categories={featuredCats as any[]} sectionTitle={undefined} sectionSubtitle={undefined} />
           </section>
         )}
+
+        </details>
 
         {/* 03 — The handpicked feature: one product, one card. */}
         {featuredPick && (

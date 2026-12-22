@@ -200,18 +200,11 @@ export default function Header({
 
   return (
     <header className={`sticky top-0 z-50 transition-shadow duration-200 ease-out ${scrolled ? 'shadow-[0_10px_24px_-18px_rgba(15,17,17,0.7)]' : ''}`}>
-      {/* ── Row 1 — the orange commerce bar ─────────────────────────────── */}
+      {/* ── Row 1 — storefront masthead ─────────────────────────────── */}
       <div className="chrome-bar">
         <div className="container-page flex h-[58px] items-center gap-1.5 sm:gap-3">
-          {/* Wordmark */}
-
-          {/* Wordmark */}
-          <Link href="/" aria-label="Alaya Insider — home" className="group flex shrink-0 items-center gap-2 rounded px-1 py-1 hover:ring-1 hover:ring-white/30">
-            <span aria-hidden="true" className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#1f2b33] font-display text-[20px] leading-none text-[#f6f2ec]">A</span>
-            <span className="flex flex-col leading-none">
-              <span className="font-display text-[20px] tracking-[-0.02em] text-white">Alaya</span>
-              <span className="mt-[3px] text-[7.5px] font-semibold uppercase tracking-[0.34em] text-white/75">Insider</span>
-            </span>
+          <Link href="/" aria-label="Alaya Insider — home" className="studio-logo">
+            ALAYA<span>INSIDER</span>
           </Link>
 
           {/* 2026-11-20 (owner): the "Shopping in <country>" block is gone.
@@ -235,7 +228,7 @@ export default function Header({
         <div className="container-page pb-2.5 sm:hidden">{searchField('mob')}</div>
       </div>
 
-      {/* ── Row 2 — the dark department rail ─────────────────────────────── */}
+      {/* ── Row 2 — department navigation ─────────────────────────────── */}
       <div className="chrome-nav">
         <div className="container-page flex h-10 items-center gap-0.5 overflow-x-auto no-scrollbar">
           <button
@@ -262,6 +255,8 @@ export default function Header({
           </button>
 
           <Link href="/showroom" className="chrome-link shrink-0 font-semibold">3D Showroom</Link>
+          <Link href="/#fashion-studio" className="chrome-link shrink-0">Outfit Atelier</Link>
+          <Link href="/products" className="chrome-link shrink-0">Catalogue</Link>
           {navDepartments.map((category) => (
             <Link key={category.slug} href={`/category/${category.slug}`} className="chrome-link shrink-0">
               {category.name}
