@@ -1,5 +1,11 @@
 # Test results — ALAYA INSIDER
 
+## 22 December 2026 | Category pagination on a review branch
+
+The Node 22.22.0 synthetic test passed against 54,349 eligible rows, one draft and one deleted row, plus empty and single-product categories. It exercises SQLite, React markup, page boundaries, invalid requests and metadata with mocked services. Full Next.js build, type-check, lint, Jest and PostgreSQL verification remain outstanding.
+
+Branch `alaya/category-pages-20261222` is based on `d3e983c4`. Implementation `0d10e138` and test `9f2079b6` are separate from main. The isolated `node testing/category-pagination-render.cjs` check passed on Node 22.22.0. No production release or complete application test is claimed.
+
 **Updated:** 2026-12-18 · Branch `repair/autonomous-platform-r2-2026-12-18` (based cleanly on `origin/main` `9fe029be`)
 
 > Note: Prior Dec-17 baseline history from `origin/main` (`9fe029be`) is preserved below in Section 3. Section 1 & Section 2 record the Round-2 verification runs; the exact PR-head verification outputs (`npx tsc --noEmit`, `npm run lint`, `npm test -- --maxWorkers=4`, `npm run build`) run on the final baked commit SHA are posted verbatim in the Round-2 GitHub PR body.
