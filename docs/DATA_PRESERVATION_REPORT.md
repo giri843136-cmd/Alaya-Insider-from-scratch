@@ -1,5 +1,9 @@
 # ALAYA INSIDER — Data Preservation & Recovery Verification Report
 
+## 22 December 2026 | 3D showroom from 0548ac5
+
+No catalogue imports, database changes, affiliate edits, or overwritten uploads. The original prototype is unchanged. The scene models and their colours are illustrations. No prototype product entries, prices or links are published.
+
 ## 22 December 2026 | Shopper fixes from b7bacbbb
 
 No schema, product data, media, affiliate targets or stored list keys changed. Fixtures run in disposable SQLite. The public sitemap check used read-only requests. Browser storage failures fall back to page memory with a warning.

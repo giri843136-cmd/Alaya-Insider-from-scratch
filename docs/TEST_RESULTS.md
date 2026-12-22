@@ -1,5 +1,9 @@
 # Test results — ALAYA INSIDER
 
+## 22 December 2026 | 3D showroom from 0548ac5
+
+Focused tests from 0548ac5 plus the new showroom changes passed (92 existing tests and three new mapping and look checks, 45 skipped). Type generation, TypeScript and ESLint completed without code diagnostics. The pull request tracks the production build, browser tests and full CI.
+
 ## 22 December 2026 | Shopper fixes from b7bacbbb
 
 Against baseline b7bacbbb, 11 focused suites passed (98 tests), including 11,520 form combinations in a single regression test. Browser testing, full CI and production checks are tracked with the pull request.

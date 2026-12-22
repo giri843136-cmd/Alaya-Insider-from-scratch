@@ -1,5 +1,9 @@
 # Bug Tracker — ALAYA INSIDER
 
+## 22 December 2026 | 3D showroom from 0548ac5
+
+Verified the same 0548ac5 response on both domains and no 3D entry. Added an inline showroom, a dedicated route, header navigation, keyboard rotation and a software fallback. The model illustrates style choices and cannot predict fit or represent an exact retailer item.
+
 ## 22 December 2026 | Shopper fixes from b7bacbbb
 
 Reproduced the mobile sheet closing while typing and the previous q value returning on clear. Found 113 product slugs beyond the comparison endpoint’s old 120-character cap across 56,954 sitemap entries. The candidate accepts the importer limit of 220 and handles missing results and request failures separately.

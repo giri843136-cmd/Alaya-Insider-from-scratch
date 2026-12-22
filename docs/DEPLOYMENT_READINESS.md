@@ -1,5 +1,9 @@
 # Deployment readiness — ALAYA INSIDER
 
+## 22 December 2026 | 3D showroom from 0548ac5
+
+Candidate based on 0548ac5. Confirm both homepages contain the showroom, /showroom returns 200, production serves the local poster and engine scripts, and published products remain reachable. No database migration is required.
+
 ## 22 December 2026 | Shopper fixes from b7bacbbb
 
 The shopper changes on alaya/shopper-journeys-20261222 start from b7bacbbb. Verify both production hostnames, archive boundaries and comparison of long published slugs after CI and deployment. No data migration is required.
