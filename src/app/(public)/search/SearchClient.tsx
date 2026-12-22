@@ -105,6 +105,8 @@ export default function SearchClient({
     };
   }, [normalizedQuery, dept, retryCount, active]);
 
+  const catalogueParams = new URLSearchParams({ search: normalizedQuery });
+  if (dept) catalogueParams.set('category', dept);
   const products = results?.products ?? [];
   const articles = results?.articles ?? [];
   const categories = results?.categories ?? [];
@@ -193,6 +195,11 @@ export default function SearchClient({
                     <ProductCard key={p.id ?? p.slug} product={p} />
                   ))}
                 </div>
+                {products.length >= 8 && (
+                  <Link className="btn btn-outline mt-5" href={`/products?${catalogueParams}`}>
+                    Browse and filter more products
+                  </Link>
+                )}
               </section>
             )}
 

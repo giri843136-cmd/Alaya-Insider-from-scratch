@@ -59,6 +59,7 @@ function buildDb() {
     INSERT INTO products VALUES ('p-archived', 'Archived Product', 'c-home', 'b-archived', 'archived', datetime('now'), NULL, NULL);
     INSERT INTO products VALUES ('p-draft', 'Draft Product', 'c-empty', 'b-unused', 'draft', NULL, NULL, NULL);
   `);
+  db.exec('ALTER TABLE products ADD COLUMN subcategory_id TEXT');
   db.close();
 }
 
@@ -87,6 +88,20 @@ describe('getFilterFacets — no dead controls', () => {
     const { getFilterFacets } = await import('@/lib/products-page-data');
     const slugs = getFilterFacets().categories.map((c: any) => c.slug);
     expect(slugs).toContain('home');
+  });
+
+  it('includes a live secondary category and its ancestors without surfacing an empty sibling', async () => {
+    const db = new Database(tmpDbPath);
+    db.exec(`
+      INSERT INTO categories VALUES ('c-bed', 'Bedding', 'bedding', 'c-home', 1);
+      INSERT INTO categories VALUES ('c-sheet', 'Sheets', 'sheets', 'c-bed', 1);
+      UPDATE products SET subcategory_id = 'c-sheet' WHERE id = 'p-live';
+    `);
+    db.close();
+    const { getFilterFacets } = await import('@/lib/products-page-data');
+    const slugs = getFilterFacets().categories.map((c: any) => c.slug);
+    expect(slugs).toEqual(expect.arrayContaining(['sheets', 'bedding', 'home-kitchen']));
+    expect(slugs).not.toContain('toys-games');
   });
 
   it('offers only brands carried by a LIVE product', async () => {

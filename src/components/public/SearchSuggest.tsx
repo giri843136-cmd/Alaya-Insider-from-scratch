@@ -123,10 +123,6 @@ export default function SearchSuggest({
     return select?.value || '';
   }, []);
 
-  useEffect(() => {
-    formRef.current = inputRef.current?.form ?? null;
-  }, []);
-
   const clearTimer = () => {
     if (timerRef.current) {
       clearTimeout(timerRef.current);
@@ -135,9 +131,30 @@ export default function SearchSuggest({
   };
 
   const close = useCallback(() => {
+    clearTimer();
+    abortRef.current?.abort();
+    seqRef.current += 1;
     setOpen(false);
     setActive(-1);
   }, []);
+
+  useEffect(() => {
+    const form = inputRef.current?.form;
+    formRef.current = form ?? null;
+    const select = form?.querySelector('select[name="dept"]');
+    const reset = () => {
+      close();
+      setRows([]);
+      setDidYouMean(null);
+      setStatus('idle');
+    };
+    select?.addEventListener('change', reset);
+    form?.addEventListener('submit', close);
+    return () => {
+      select?.removeEventListener('change', reset);
+      form?.removeEventListener('submit', close);
+    };
+  }, [close]);
 
   useEffect(
     () => () => {
@@ -149,14 +166,14 @@ export default function SearchSuggest({
 
   // Clicking anywhere else closes the list; selecting a row must not.
   useEffect(() => {
-    if (!open) return;
+    if (!open && !value) return;
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as Node | null;
       if (target && wrapRef.current && !wrapRef.current.contains(target)) close();
     };
     document.addEventListener('pointerdown', onPointerDown);
     return () => document.removeEventListener('pointerdown', onPointerDown);
-  }, [open, close]);
+  }, [open, value, close]);
 
   /** Ask the server, cancelling whatever was in flight. */
   const askServer = useCallback(
@@ -222,6 +239,11 @@ export default function SearchSuggest({
       return;
     }
 
+    // Invalidate as soon as the text changes, including the debounce window.
+    abortRef.current?.abort();
+    const generation = ++seqRef.current;
+    setRows([]);
+    setDidYouMean(null);
     // 1. Instant local answer — works for the very first character.
     if (catalogCache) {
       const local = buildSuggestions(catalogCache, raw, { dept: dept(), fuzzy: false, limit: 8 });
@@ -239,7 +261,7 @@ export default function SearchSuggest({
       }
     } else {
       void primeCatalog().then((catalog) => {
-        if (!catalog) return;
+        if (!catalog || generation !== seqRef.current) return;
         // Only paint if the input still holds the text this was primed for.
         if ((inputRef.current?.value ?? '') !== raw) return;
         const local = buildSuggestions(catalog, raw, { dept: dept(), fuzzy: false, limit: 8 });
@@ -328,7 +350,7 @@ export default function SearchSuggest({
       return;
     }
     if (event.key === 'Escape') {
-      if (open) {
+      if (open || value) {
         event.preventDefault();
         close();
       }
@@ -457,8 +479,13 @@ export default function SearchSuggest({
                     aria-selected={isActive}
                     // Pointer-down (not click) so the input never blurs first.
                     onPointerDown={(event) => {
+                      // Wait for a tap on touchscreens so a vertical scroll never navigates.
+                      if (event.pointerType === 'touch') return;
                       event.preventDefault();
                       select(row);
+                    }}
+                    onClick={event => {
+                      if (event.detail === 0 || ('pointerType' in event.nativeEvent && event.nativeEvent.pointerType === 'touch')) select(row);
                     }}
                     onMouseEnter={() => setActive(index)}
                     className={`flex min-h-[44px] cursor-pointer items-center gap-2 px-3 py-2 text-[13.5px] leading-snug ${

@@ -1,5 +1,7 @@
 'use client';
 
+import { useListWarning } from './useListWarning';
+import { isCompareTemporary } from '@/lib/compare-basket';
 import { useEffect, useState } from 'react';
 import { COMPARE_LIMIT, isComparing, subscribeCompare, toggleCompare } from '@/lib/compare-basket';
 
@@ -24,6 +26,7 @@ interface Props {
  */
 export default function CompareButton({ product, variant = 'card', className = '' }: Props) {
   const [on, setOn] = useState(false);
+  const [warn, warning] = useListWarning();
   const [announcement, setAnnouncement] = useState('');
 
   useEffect(() => {
@@ -40,11 +43,12 @@ export default function CompareButton({ product, variant = 'card', className = '
       image: product.image,
     });
     if (!result.ok) {
-      setAnnouncement(`Compare is full — ${COMPARE_LIMIT} products at most. Remove one first.`);
+      warn(`Compare is full. Remove one of your ${COMPARE_LIMIT} products first.`);
       return;
     }
-    setOn(!on);
-    setAnnouncement(on ? 'Removed from your comparison' : 'Added to your comparison');
+    if (isCompareTemporary()) warn('Browser storage unavailable. Comparison changes will be lost on refresh.');
+    setOn(result.added);
+    setAnnouncement(!result.added ? 'Removed from your comparison' : 'Added to your comparison');
   };
 
   const cardBase =
@@ -80,6 +84,7 @@ export default function CompareButton({ product, variant = 'card', className = '
         </svg>
         {variant === 'plain' && <span>{on ? 'In your comparison' : 'Add to compare'}</span>}
       </button>
+      {warning}
       <span className="sr-only" aria-live="polite">{announcement}</span>
     </>
   );

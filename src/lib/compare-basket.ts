@@ -38,8 +38,16 @@ export const COMPARE_LIMIT = COMPARE_MAX_PRODUCTS;
 
 export type AddResult = { ok: true; added: boolean } | { ok: false; reason: 'full' };
 
+// Quota failures must not leave cards and badges showing different lists.
+const temporary = new WeakMap<Window, CompareItem[]>();
+export function isCompareTemporary() {
+  return typeof window !== 'undefined' && temporary.has(window);
+}
+
 function read(): CompareItem[] {
   if (typeof window === 'undefined') return [];
+  const snapshot = temporary.get(window);
+  if (snapshot) return snapshot.slice();
   try {
     const raw = window.localStorage.getItem(COMPARE_KEY);
     if (!raw) return [];
@@ -58,10 +66,12 @@ function read(): CompareItem[] {
 
 function write(items: CompareItem[]): void {
   if (typeof window === 'undefined') return;
+  items = items.slice(0, COMPARE_LIMIT);
   try {
-    window.localStorage.setItem(COMPARE_KEY, JSON.stringify(items.slice(0, COMPARE_LIMIT)));
+    window.localStorage.setItem(COMPARE_KEY, JSON.stringify(items));
+    temporary.delete(window);
   } catch {
-    /* private mode / quota — the tray is best-effort, never blocking */
+    temporary.set(window, items);
   }
   window.dispatchEvent(new CustomEvent(COMPARE_EVENT, { detail: items }));
 }
@@ -105,7 +115,7 @@ export function clearCompare(): void {
 export function subscribeCompare(handler: () => void): () => void {
   if (typeof window === 'undefined') return () => {};
   const onStorage = (event: StorageEvent) => {
-    if (event.key === COMPARE_KEY) handler();
+    if (event.key === null || event.key === COMPARE_KEY) handler();
   };
   const onLocal = () => handler();
   window.addEventListener('storage', onStorage);

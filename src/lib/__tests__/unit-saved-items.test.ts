@@ -132,6 +132,9 @@ describe('saved items', () => {
   it('does not crash when the store throws on write (quota)', () => {
     (globalThis as any).window = makeWindow({}, { throwOnWrite: true }).win;
     expect(() => toggleSaved(product('a'))).not.toThrow();
+    expect(isSaved('a')).toBe(true);
+    toggleSaved(product('a'));
+    expect(getSaved()).toEqual([]);
   });
 
   it('caps the list so a runaway store cannot fill the quota', () => {

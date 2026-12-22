@@ -37,7 +37,7 @@ export async function GET(req: NextRequest) {
   const slugs = raw
     .split(',')
     .map((s) => s.trim())
-    .filter((s) => /^[a-z0-9-]{1,120}$/i.test(s))
+    .filter((s) => /^[a-z0-9-]{1,220}$/i.test(s))
     .filter((s, i, all) => all.indexOf(s) === i)
     .slice(0, COMPARE_MAX_PRODUCTS);
 
