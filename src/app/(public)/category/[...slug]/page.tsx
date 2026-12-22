@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react';
 import { lookupCategoryRedirect } from '@/lib/category-redirects';
 import { PARKED_ANCHOR } from '@/lib/taxonomy-v1';
 import Link from 'next/link';
-import { canonicalMeta, ogMeta } from '@/lib/seo';
+import { canonicalFor, canonicalMeta, ogMeta } from '@/lib/seo';
 import { headers } from 'next/headers';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
@@ -115,7 +115,23 @@ function resolveCategory(slugs: string[]): ResolveResult {
   return null;
 }
 
-export async function generateMetadata({ params }: { params: Promise<{ slug: string[] }> }): Promise<Metadata> {
+const PER_PAGE = 24;
+type CategoryProps = {
+  params: Promise<{ slug: string[] }>;
+  searchParams?: Promise<{ [key: string]: string | string[] | undefined }>;
+};
+
+function categoryPageNumber(raw: string | string[] | undefined) {
+  if (raw === undefined) return 1;
+  if (typeof raw !== 'string' || !/^[1-9][0-9]{0,6}$/.test(raw)) notFound();
+  return Number(raw);
+}
+
+function categoryPageHref(base: string, page: number) {
+  return page === 1 ? base : `${base}?page=${page}`;
+}
+
+export async function generateMetadata({ params, searchParams }: CategoryProps): Promise<Metadata> {
   const { slug } = await params;
   // UNIT Y: legacy URLs answer with the permanent redirect before anything else.
   const mapped = mapRedirectFor(slug);
@@ -137,26 +153,31 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     ? hasLiveProduct(cat.slug)
     : getPromotableCategorySlugs().has(cat.slug);
 
-  return {
-    title: cat.seo_title || `${cat.name} — Alaya Insider`,
+  const page = categoryPageNumber((await searchParams)?.page);
+  const base = '/category/' + slug.join('/');
+  const absolutePage = categoryPageHref(canonicalFor(base), page);
+  const title = (cat.seo_title || `${cat.name} — Alaya Insider`) + (page > 1 ? ` | Page ${page}` : '');
+  const og = ogMeta({
+    path: base,
+    title,
     description: cat.seo_description || cat.description || `Discover curated ${cat.name.toLowerCase()} picks on Alaya Insider.`,
-    ...canonicalMeta(`/category/${slug.join('/')}`),
-    ...ogMeta({
-      path: `/category/${slug.join('/')}`,
-      title: cat.seo_title || `${cat.name} — Alaya Insider`,
-      description: cat.seo_description || cat.description || `Discover curated ${cat.name.toLowerCase()} picks on Alaya Insider.`,
-      // The unfurl follows the ART SLOT the node actually has. A department
-      // node's hero is 3:1 banner art and lives in `banner_image` (the slot law
-      // keeps it out of the 4:3 tile column), so reading `image` alone left
-      // every department page sharing with no picture at all. `image` first
-      // keeps subs and cards exactly as they were.
-      rowImage: cat.image || cat.banner_image || null,
-    }),
+    // The unfurl follows the ART SLOT the node actually has. A department
+    // node's hero is 3:1 banner art and lives in `banner_image` (the slot law
+    // keeps it out of the 4:3 tile column), so reading `image` alone left
+    // every department page sharing with no picture at all. `image` first
+    // keeps subs and cards exactly as they were.
+    rowImage: cat.image || cat.banner_image || null,
+  });
+  return {
+    title,
+    description: og.openGraph.description,
+    ...canonicalMeta(base, absolutePage),
+    openGraph: { ...og.openGraph, url: absolutePage },
     ...(hasLive ? {} : { robots: { index: false, follow: true } }),
   };
 }
 
-export default async function CategoryPage({ params }: { params: Promise<{ slug: string[] }> }) {
+export default async function CategoryPage({ params, searchParams }: CategoryProps) {
   const nonce = await getCspNonce();
   ensureDbReady();
   const { slug } = await params;
@@ -204,16 +225,27 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
   // /category/fashion/women/<leaf> (broken: those slugs live under women).
   const subUrlPrefix = `/category/${slug.join('/')}`;
 
-  // Get products in this category or its subcategories
+  const page = categoryPageNumber((await searchParams)?.page);
+  const offset = (page - 1) * PER_PAGE;
+  const scope = `(p.category_id = ? OR p.subcategory_id = ? OR p.category_id IN (SELECT id FROM categories WHERE parent_id = ?))
+      AND p.status = 'published' AND p.deleted_at IS NULL`;
+  const bindings = [category.id, category.id, category.id];
+  const count = db.prepare(`SELECT COUNT(*) AS total FROM products p WHERE ${scope}`)
+    .get(...bindings) as { total: number | string };
+  const total = Number(count.total);
+  const lastPage = Math.max(1, Math.ceil(total / PER_PAGE));
+  if (page > lastPage) notFound();
+  // Bound the SQL result before price enrichment, cards and structured data.
   const products = db.prepare(`
     SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name
     FROM products p
     LEFT JOIN brands b ON p.brand_id = b.id
     LEFT JOIN categories c ON p.category_id = c.id
-    WHERE (p.category_id = ? OR p.subcategory_id = ? OR p.category_id IN (SELECT id FROM categories WHERE parent_id = ?))
-      AND p.status = 'published' AND p.deleted_at IS NULL
+    WHERE ${scope}
     ORDER BY p.is_featured DESC, p.created_at DESC, p.id ASC
-  `).all(category.id, category.id, category.id) as any[];
+    LIMIT ? OFFSET ?
+  `).all(...bindings, PER_PAGE, offset) as any[];
+  if (page > 1 && !products.length) notFound();
 
   // Geo-aware enrichment: India → .in, US → .com (fallback .in), others → .in.
   const hdrs = await headers();
@@ -232,7 +264,11 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
   // this page actually renders (in rendered order). 2026-11-24 — the page used
   // to emit a bare BreadcrumbList and nothing else, so a category told a crawler
   // where it sat but never what it was or what it contained.
-  const categoryPath = `/category/${slug.join('/')}`;
+  const categoryPath = categoryPageHref(subUrlPrefix, page);
+  // Offer nearby pages and logarithmic jumps without rendering thousands of links.
+  const jumpPages = Array.from(new Set([1, page - 100, page - 10, page - 1, page, page + 1, page + 10, page + 100, lastPage]))
+    .filter(n => n >= 1 && n <= lastPage)
+    .sort((a, b) => a - b);
   const siteIdentity = getSiteIdentity();
   const jsonLd = jsonLdGraph([
     breadcrumbNode(categoryPath, breadcrumbItems),
@@ -320,7 +356,7 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
           the LEGACY_CHILDREN ×5 law streams og-only art) + name + the
           verbatim badge. A row with no art keeps the quiet label-only
           shape. The measure is the same predicate: hasLiveProduct. */}
-      {subcategories.length > 0 && (
+      {page === 1 && subcategories.length > 0 && (
         <div className="mb-12">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5">
             {subcategories.map((sub: any, subIndex: number) => {
@@ -379,7 +415,7 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
         </div>
       ) : (
         <>
-          <div className="mb-6 flex items-end justify-between gap-4">
+          <div id="catalogue" className="mb-6 flex scroll-mt-28 items-end justify-between gap-4">
             <h2 className="font-display text-2xl tracking-[-0.015em] text-accent">
               {subcategories.length > 0 ? 'All Products' : `${category.name} Products`}
             </h2>
@@ -390,6 +426,30 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
               <ProductCard key={p.id} product={p} index={prodIndex} />
             ))}
           </div>
+          {lastPage > 1 && (
+            <nav aria-label="Product pages" className="mt-10 flex flex-wrap items-center justify-center gap-4">
+              {page > 1 && (
+                <Link className="btn btn-secondary" prefetch={false} rel="prev"
+                  href={categoryPageHref(subUrlPrefix, page - 1) + '#catalogue'}>Previous</Link>
+              )}
+              <span className="text-sm" aria-current="page">Page {page} of {lastPage}</span>
+              {page < lastPage && (
+                <Link className="btn btn-secondary" prefetch={false} rel="next"
+                  href={categoryPageHref(subUrlPrefix, page + 1) + '#catalogue'}>Next</Link>
+              )}
+              {lastPage > 3 && (
+                <div className="flex w-full flex-wrap justify-center gap-2">
+                  {jumpPages.map(n => n === page ? (
+                    <span key={n} className="rounded-lg bg-ink p-3 text-sm text-white">{n}</span>
+                  ) : (
+                    <Link key={n} className="rounded-lg border border-line p-3 text-sm"
+                      aria-label={`Go to page ${n}`} prefetch={false}
+                      href={categoryPageHref(subUrlPrefix, n) + '#catalogue'}>{n}</Link>
+                  ))}
+                </div>
+              )}
+            </nav>
+          )}
         </>
       )}
 
