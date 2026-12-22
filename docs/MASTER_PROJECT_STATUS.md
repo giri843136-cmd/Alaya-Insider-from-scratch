@@ -1,5 +1,11 @@
 # ALAYA INSIDER — Master Project Status Ledger
 
+## 22 December 2026 | Category pagination on a review branch
+
+The storefront returned 405,825,450 bytes for /category/fashion. The 54,349 distinct product links represent 95.4% of the 56,954 public product paths found across the two sitemaps. These counts reflect published URLs, not inventory or verified offers.
+
+Branch `alaya/category-pages-20261222` is based on `d3e983c4`. Implementation `0d10e138` and test `9f2079b6` are separate from main. The isolated `node testing/category-pagination-render.cjs` check passed on Node 22.22.0. No production release or complete application test is claimed.
+
 **Repository:** `https://github.com/giri843136-cmd/Alaya-Insider-from-scratch`  
 **Base Branch:** `origin/main` (`4855f79d`)  
 **Active Repair Branch:** `docs/r24-4855f79-live-verified-2026-12-20`  

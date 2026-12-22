@@ -1,5 +1,11 @@
 # ALAYA INSIDER — Data Preservation & Recovery Verification Report
 
+## 22 December 2026 | Category pagination on a review branch
+
+The audit used public category HTML and both sitemaps. The test used a new SQLite database in memory. No production database, uploaded file, private backup, marketplace record or credential was written. There was no backup restore or host verification in this run.
+
+Branch `alaya/category-pages-20261222` is based on `d3e983c4`. Implementation `0d10e138` and test `9f2079b6` are separate from main. The isolated `node testing/category-pagination-render.cjs` check passed on Node 22.22.0. No production release or complete application test is claimed.
+
 **Branch:** `docs/r24-4855f79-live-verified-2026-12-20` (based cleanly on `origin/main` `4855f79d`)
 **Date:** 2026-12-20
 

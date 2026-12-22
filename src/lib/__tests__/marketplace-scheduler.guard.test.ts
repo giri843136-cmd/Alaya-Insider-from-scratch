@@ -27,9 +27,15 @@ import { initializeDatabase } from '@/lib/schema';
 import getDb from '@/lib/db';
 import { runMarketplaceSyncTick, __testing } from '@/lib/marketplace-sync/scheduler';
 
+// Exercise the real adapter and error handling without making a supplier request.
+const feedRequest = jest.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+  new Response(null, { status: 503 }),
+);
 beforeAll(() => initializeDatabase());
+beforeEach(() => { feedRequest.mockClear(); });
 
 afterAll(() => {
+  feedRequest.mockRestore();
   __testing.reset();
   try { getDb().close(); } catch { /* already closed */ }
   try { fs.rmSync(tmp, { recursive: true, force: true }); } catch { /* best effort */ }
@@ -40,6 +46,7 @@ describe('it does nothing when there is nothing to do', () => {
     const result = await runMarketplaceSyncTick({ force: true });
     expect(result.ran).toBe(false);
     expect(result.reason).toMatch(/no product is tracked/i);
+    expect(feedRequest).not.toHaveBeenCalled();
     // The guard: a fresh install must not poll the marketplace at all.
     expect(__testing.tracked('ajio')).toBe(0);
   });
@@ -63,11 +70,9 @@ describe('it runs when a row is tracked', () => {
   it('runs, and reports the feed as unusable rather than pretending it synced', async () => {
     const result = await runMarketplaceSyncTick({ force: true });
     expect(result.ran).toBe(true);
-    // No feed is reachable from a test process, so the honest outcome is a
-    // reported error with nothing changed — never a silent "ok".
-    if (result.error) {
-      expect(result.changed).toBe(0);
-    }
+    expect(feedRequest).toHaveBeenCalledTimes(1);
+    expect(result.error).toMatch(/HTTP 503/);
+    expect(result.changed).toBe(0);
     // And the row is exactly as it was.
     const row = getDb().prepare('SELECT current_price, availability FROM products WHERE id = ?').get('p1') as any;
     expect(row).toEqual({ current_price: 1190, availability: 'in_stock' });

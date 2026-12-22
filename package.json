@@ -60,7 +60,8 @@
     "test-exclude": {
       "minimatch": "11.0.10"
     },
-    "ws": "8.23.3"
+    "ws": "8.23.3",
+    "parse5": "8.1.1"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.3",
