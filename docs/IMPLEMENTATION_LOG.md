@@ -1,5 +1,11 @@
 # Implementation log — ALAYA INSIDER
 
+## 22 December 2026 | Category pagination on a review branch
+
+The new code renders 24 cards at most, with previous, next and jump links. It preserves geo selection and gives page-specific canonical URLs, Open Graph URLs and JSON-LD. Empty-category index rules stay in place.
+
+Branch `alaya/category-pages-20261222` is based on `d3e983c4`. Implementation `0d10e138` and test `9f2079b6` are separate from main. The isolated `node testing/category-pagination-render.cjs` check passed on Node 22.22.0. No production release or complete application test is claimed.
+
 **Updated:** 2026-12-20 · Branch `docs/r24-4855f79-live-verified-2026-12-20` (based on `origin/main` `4855f79df8a7054974d34f80e5d1a09bc6dbfd5e`)
 
 ## 2026-12-18 — Round 2 delivery & rebase onto `origin/main` (`9fe029be`)
