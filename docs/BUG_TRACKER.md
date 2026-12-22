@@ -1,5 +1,11 @@
 # Bug Tracker — ALAYA INSIDER
 
+## 22 December 2026 | Category pagination on a review branch
+
+The category route returned an unbounded result set before enrichment and rendering. The branch adds a published, non-deleted count and paged reads with deterministic ordering. The live issue remains open until release and verification.
+
+Branch `alaya/category-pages-20261222` is based on `d3e983c4`. Implementation `0d10e138` and test `9f2079b6` are separate from main. The isolated `node testing/category-pagination-render.cjs` check passed on Node 22.22.0. No production release or complete application test is claimed.
+
 **Branch:** `docs/r24-4855f79-live-verified-2026-12-20` (based on `origin/main` `4855f79d`)
 **Last Updated:** 2026-12-20
 
