@@ -1,5 +1,9 @@
 # Test results — ALAYA INSIDER
 
+## 22 December 2026 | Studio storefront from 89a8b8c
+
+Local webpack build and 93 static pages compiled. Seven model and matching tests passed. Chromium exercised both models, wardrobe storage and menswear results on a synthetic database. Final release checks belong to the PR workflow run.
+
 ## 22 December 2026 | Outfit Atelier product matching
 
 #422 passed all four CI workflows, including 3,453 tests, with 133 skipped and one todo. Verified all 40 styles produced distinct renders and all 15 scenes rendered in software. Seven production deployment checks passed. The matching follow-up passed six focused suites (22 tests).

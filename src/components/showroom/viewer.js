@@ -44,7 +44,7 @@ export function createViewer(canvas, onLost) {
   let active,
     frame = 0,
     zoom = 1,
-    angle = 0.19,
+    angle = 0,
     tilt = 0,
     alive = true,
     kind = 0;
@@ -55,19 +55,32 @@ export function createViewer(canvas, onLost) {
     const height = canvas.clientHeight,
       width = canvas.clientWidth;
     if (!width || !height) return;
-    const h = Math.max(2.02, ((kind === 0 ? 1.18 : 2.18) * height) / width) / zoom;
+    const h = Math.max(2.02, ((kind === 0 ? 0.72 : 2.18) * height) / width) / zoom;
     camera.top = h;
     camera.bottom = -h;
     camera.right = (h * width) / height;
     camera.left = -camera.right;
-    camera.position.y = 1.02 + (zoom - 1) * (kind === 0 ? 1.63 : 0);
-    camera.lookAt(0, camera.position.y - 1.02, 0);
+    const elevation = kind === 0 ? 0 : 1.02;
+    camera.position.y = elevation + (zoom - 1) * (kind === 0 ? 1.63 : 0);
+    camera.lookAt(0, camera.position.y - elevation, 0);
     camera.updateProjectionMatrix();
     renderer.render(scene, camera);
   };
   const redraw = () => {
     if (!frame && alive) frame = requestAnimationFrame(draw);
   };
+  const portraits = new Map();
+  function portrait(male) {
+    const url = male ? '/studio/m4.webp' : '/studio/m0.webp';
+    if (!portraits.has(url)) {
+      const texture = new T.TextureLoader().load(url, redraw, undefined, () => {
+        if (alive && kind === 0) onLost();
+      });
+      texture.colorSpace = T.SRGBColorSpace;
+      portraits.set(url, texture);
+    }
+    return portraits.get(url);
+  }
   function resize() {
     if (canvas.clientWidth && canvas.clientHeight)
       renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
@@ -82,14 +95,14 @@ export function createViewer(canvas, onLost) {
   }
   canvas.addEventListener('webglcontextlost', lost);
   function reset() {
-    angle = kind === 0 ? 0.19 : -0.46;
+    angle = kind === 0 ? 0 : -0.46;
     tilt = 0;
     zoom = 1;
     redraw();
   }
   return {
     update(next, look) {
-      const model = buildObject(next, look);
+      const model = buildObject(next, next === 0 ? { ...look, portrait: portrait(look.male) } : look);
       if (active) {
         rig.remove(active);
         disposeModel(active);
@@ -118,6 +131,7 @@ export function createViewer(canvas, onLost) {
       observer.disconnect();
       cancelAnimationFrame(frame);
       if (active) disposeModel(active);
+      portraits.forEach((t) => t.dispose());
       env?.dispose();
       renderer.dispose();
     },

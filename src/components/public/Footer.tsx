@@ -58,13 +58,7 @@ export default function Footer({
         <div className="grid grid-cols-2 gap-x-8 gap-y-9 md:grid-cols-6">
           {/* Brand */}
           <div className="col-span-2 pr-2 md:col-span-2">
-            <Link href="/" aria-label="Alaya Insider — home" className="inline-flex items-center gap-3">
-              <span aria-hidden="true" className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-white/5 font-display text-lg text-white">A</span>
-              <span className="flex flex-col leading-none">
-                <span className="font-display text-[24px] tracking-[-0.02em] text-white">Alaya</span>
-                <span className="mt-1.5 text-[8px] font-semibold uppercase tracking-[0.38em] text-white/45">Insider</span>
-              </span>
-            </Link>
+            <Link href="/" aria-label="Alaya Insider — home" className="studio-logo">ALAYA<span>INSIDER</span></Link>
             <p className="mt-5 max-w-[27ch] text-[13px] leading-relaxed text-white/55">
               Curated products worth discovering. Honest recommendations for everyday life.
             </p>

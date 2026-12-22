@@ -1,5 +1,9 @@
 # ALAYA INSIDER — Data Preservation & Recovery Verification Report
 
+## 22 December 2026 | Studio storefront from 89a8b8c
+
+Static assets, presentation and read-only catalogue filtering only. Local testing used isolated synthetic SQLite fixtures. No import, production record edits, media replacements or affiliate destination changes.
+
 ## 22 December 2026 | Outfit Atelier product matching
 
 9b2d552 verified on both hostnames with 57,636 records, healthy media and a verified backup status. Atelier filtering is read-only. No records, assets, tracking settings or affiliate URLs changed.

@@ -1,6 +1,6 @@
 export type Department = { slug: string; name: string; is_live: boolean };
 export const exhibits = [
-  ['fashion', 0, 'Outfit Atelier', 'Style a pleated dress with a different hem, colour and handbag.'],
+  ['fashion', 0, 'Outfit Atelier', 'Choose a model, style an outfit and find similar pieces in the catalogue.'],
   ['electronics', 50, 'Listening room', 'Inspect the headband, ear cups and fit from every side.'],
   ['home-appliances', 51, 'Laundry studio', 'Turn the washer to see the controls, door and hose layout.'],
   ['beauty', 25, 'Vanity shelf', 'See how a sculpted fragrance bottle catches the light.'],
@@ -24,7 +24,7 @@ export const exhibits = [
 export const fabrics = [
   ['Deep teal', '#064143'],
   ['Merlot', '#701832'],
-  ['Champagne', '#e0bc86'],
+  ['Ivory', '#ffffff'],
   ['Midnight', '#20232f'],
   ['Orchid', '#784a77'],
 ] as const;

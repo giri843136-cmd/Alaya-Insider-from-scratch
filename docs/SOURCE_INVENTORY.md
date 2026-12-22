@@ -1,5 +1,9 @@
 # ALAYA INSIDER — First-Party Source File Inventory
 
+## 22 December 2026 | Studio storefront from 89a8b8c
+
+Owner reference showroom revision 6f1b082 supplied the cover, fifteen room images, two original model portraits, DM Sans and Newsreader fonts with licenses. Assets live in public/studio. Studio.tsx, editorial.css, couture.js and atelier-matches.ts implement the production integration. No prototype listings shipped.
+
 ## 22 December 2026 | Outfit Atelier product matching
 
 Added src/lib/atelier-matches.ts and its SQLite test. Connected the shared products query, public products route, paginated products page and Showroom drawer. Base 9b2d552.

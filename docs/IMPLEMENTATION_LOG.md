@@ -1,5 +1,9 @@
 # Implementation log — ALAYA INSIDER
 
+## 22 December 2026 | Studio storefront from 89a8b8c
+
+Added editorial navigation, a panoramic three-scene cover with hotspots, a department gallery, linked lookbook, male and female meshes, local look save/restore and menswear title filters. The existing promotional artwork and category grid remain in the expandable index.
+
 ## 22 December 2026 | Outfit Atelier product matching
 
 Use the same opt-in atelier query for drawer cards and paginated results. Limit style ordering to the default sort. Prefer the selected hemline and shades with a deterministic tie-breaker. Ignore stale preferences when the category or query changes.

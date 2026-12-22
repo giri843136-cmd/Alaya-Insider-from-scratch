@@ -102,9 +102,10 @@ describe('image delivery', () => {
 
   it('the homepage LCP image is prioritised, not lazy', () => {
     const home = read('src/app/(public)/page.tsx');
-    // The lead department banner carries `priority` (eager + fetchpriority=high,
-    // and a preload link is emitted for it) and only the *other* panels are lazy.
-    expect(home).toMatch(/i === 0 \? \{ priority: true \} : \{ loading: 'lazy' as const \}/);
+    const studio = read('src/components/showroom/Studio.tsx');
+    expect(home).toContain('<StudioCover');
+    expect(studio).toMatch(/<Image[^>]*cover\.webp[^>]*fetchPriority="high"[^>]*loading="eager"/);
+    expect(home).toMatch(/<Image[^>]*bandArt\(c\)[^>]*loading="lazy"/);
   });
 
   it('below-the-fold art stays lazy — the optimiser must not become a stampede', () => {

@@ -34,3 +34,11 @@ test('ordinary catalogue searches keep their existing scope and query handling',
   expect(atelierMatches('fashion', 'socks', 'dress-teal-maxi')).toBeNull();
   expect(atelierMatches('fashion', 'constructor', 'constructor')).toBeNull();
 });
+
+test('menswear ranks selected shades and excludes unrelated garments and straps', () => {
+  const sample=['Basic Shirt','Men’s Ivory Shirt','Girls Shirt','Women’s Shirt Dress','White T-Shirt','Brown Chinos','Leather Loafers','Watch Strap','Men’s Watch'];
+  expect(matches('shirt','shirt-ivory',sample)).toEqual([sample[1],sample[0]]);
+  expect(matches('trousers','trousers-brown',sample)).toEqual([sample[5]]);
+  expect(matches('loafers','loafers',sample)).toEqual([sample[6]]);
+  expect(matches('watch','watch',sample)).toEqual([sample[8]]);
+});

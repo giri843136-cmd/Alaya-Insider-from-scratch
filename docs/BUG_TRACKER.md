@@ -1,5 +1,9 @@
 # Bug Tracker — ALAYA INSIDER
 
+## 22 December 2026 | Studio storefront from 89a8b8c
+
+Replaced the generic mannequin, repaired duplicate bag projection, and corrected tablet hero overflow and the department rail ordering. Preview rooms link to the scene while populated rooms link to the catalogue.
+
 ## 22 December 2026 | Outfit Atelier product matching
 
 Live drawer checks on 9b2d552 found children’s clothes and loafers in dress results, from prose or tags. Apply explicit title terms, exclusions and no fuzzy fallback for the four outfit tabs. Colour and length preferences rank results without claiming exact garment matches.
