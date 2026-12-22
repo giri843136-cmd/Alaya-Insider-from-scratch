@@ -24,7 +24,7 @@
     "import:feed": "tsx scripts/import-feed.mjs"
   },
   "dependencies": {
-    "@tanstack/react-query": "^5.108.5",
+    "@tanstack/react-query": "^5.108.8",
     "bcryptjs": "^3.0.3",
     "better-sqlite3": "^13.2.0",
     "csv-parse": "^7.0.3",
