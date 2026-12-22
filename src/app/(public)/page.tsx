@@ -8,6 +8,7 @@ import ProductCard from '@/components/public/ProductCard';
 import EditorialCover from '@/components/public/EditorialCover';
 import NewsletterBox from '@/components/public/NewsletterBox';
 import BibaStoreLink from '@/components/public/BibaStoreLink';
+import Showroom from '@/components/showroom/Showroom';
 import EditorialHero from '@/components/public/EditorialHero';
 import DepartmentBannerCarousel from '@/components/public/DepartmentBannerCarousel';
 import RecentlyViewed from '@/components/public/RecentlyViewed';
@@ -274,6 +275,8 @@ export default async function HomePage() {
           }}
         />
 
+        <Showroom departments={featuredCats.map(c => ({slug:c.slug,name:c.name,is_live:!c.isEmpty}))} />
+
         {/* Announcement — a slim strip, the way a storefront opens. */}
         {announcementVisible && announcementText && (
           <div className="bg-forest-deep text-center text-white">
@@ -290,9 +293,6 @@ export default async function HomePage() {
           </div>
         )}
 
-        {/* 2026-11-19 (owner ruling): the editorial hero block is gone. The banner
-            renders ONLY when the lead slide carries art; otherwise the page starts
-            at the departments. No eyebrow, no lede, no secondary CTA, no rail. */}
         <EditorialHero slide={(heroSlides as any[])[0]} />
 
         {/* Every department with existing banner art gets a slide; images and

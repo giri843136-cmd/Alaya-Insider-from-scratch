@@ -1,5 +1,9 @@
 # ALAYA INSIDER — Master Project Status Ledger
 
+## 22 December 2026 | 3D showroom from 0548ac5
+
+The live branch at 0548ac5 did not include the separate design prototype. This candidate brings the interactive fashion studio and 15 department scenes to the Next.js homepage and /showroom, with published products queried on demand.
+
 ## 22 December 2026 | Shopper fixes from b7bacbbb
 
 Production baseline b7bacbbb includes #419 and #420. This branch addresses mobile filter dismissal, stale searches, missing comparisons, saved-list feedback and oversized brand archives.

@@ -1,5 +1,9 @@
 # Implementation log — ALAYA INSIDER
 
+## 22 December 2026 | 3D showroom from 0548ac5
+
+Adapted Alaya’s original department geometry for the live application. Replaced the simple avatar with an original parametric fashion figure, including shaped garment panels and jewellery. Render only on changes and load the 3D engine asynchronously. Product cards use the existing public listing endpoint.
+
 ## 22 December 2026 | Shopper fixes from b7bacbbb
 
 Replaced shared filter timers with form state, added explicit mobile submission, matched category descendants and exposed the full product results link. Bounded brand cards to 24 with a filtered catalogue link. Added comparison retries and visible storage warnings.

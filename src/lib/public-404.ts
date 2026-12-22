@@ -56,6 +56,7 @@ export const RESERVED_TOP_LEVEL = new Set([
   'journal',
   'search',
   'discover',
+  'showroom',
   'saved',
   'about',
   'contact',

@@ -261,6 +261,7 @@ export default function Header({
             </svg>
           </button>
 
+          <Link href="/showroom" className="chrome-link shrink-0 font-semibold">3D Showroom</Link>
           {navDepartments.map((category) => (
             <Link key={category.slug} href={`/category/${category.slug}`} className="chrome-link shrink-0">
               {category.name}
@@ -360,6 +361,7 @@ export default function Header({
               <p className="mb-1.5 text-[13px] font-bold text-[#0f1111]">Shop</p>
               <nav aria-label="Mobile shop" className="mb-5 space-y-0.5">
                 {[
+                  { href: '/showroom', label: '3D Showroom' },
                   { href: '/products', label: 'Shop all' },
                   { href: '/products?sort=popular', label: 'Trending products' },
                   { href: '/products?editors_pick=true', label: "Editor's picks" },

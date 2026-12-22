@@ -1,5 +1,9 @@
 # ALAYA INSIDER — First-Party Source File Inventory
 
+## 22 December 2026 | 3D showroom from 0548ac5
+
+Added src/components/showroom, src/app/(public)/showroom/page.tsx, public/atelier-view.webp and src/lib/__tests__/live-showroom.test.ts. The transparent poster is a direct render of the same original model. Objects and the software fallback adapt Alaya’s private scene source at 6f1b082. Three.js is bundled locally.
+
 ## 22 December 2026 | Shopper fixes from b7bacbbb
 
 Shopper release based on b7bacbbb. New modules include src/lib/catalogue-controls.ts, src/lib/__tests__/catalogue-controls.test.ts and src/components/public/useListWarning.tsx. Other changes are limited to public display, filtering, local lists, comparison lookup, tests and documentation.

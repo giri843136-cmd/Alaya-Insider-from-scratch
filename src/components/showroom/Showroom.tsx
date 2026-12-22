@@ -1,0 +1,426 @@
+'use client';
+import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { availableRooms, bags, fabrics, type Department, type Room } from './departments';
+import ProductCard from '../public/ProductCard';
+import css from './Showroom.module.css';
+
+type Render = ReturnType<typeof import('./viewer').createViewer>;
+type Look = { color: string; short: boolean; bag: string };
+type SceneProps = { kind: number; title: string; look: Look };
+function Enlarged({ scene, close }: { scene: SceneProps; close: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const target = dialog.current!;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    target.showModal();
+    return () => {
+      document.body.style.overflow = previous;
+      target.close();
+    };
+  }, []);
+  return (
+    <dialog ref={dialog} className={css.large} aria-label={scene.title + ' expanded view'} onCancel={close}>
+      <Stage {...scene} dismiss={close} />
+    </dialog>
+  );
+}
+function Stage({ kind, title, look, dismiss }: SceneProps & { dismiss?: () => void }) {
+  const [expanded, setExpanded] = useState(false);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const view = useRef<Render | null>(null);
+  const pointer = useRef<{ id: number; x: number; y: number } | null>(null);
+  const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [retry, setRetry] = useState(0);
+  const { color, short, bag } = look;
+  useEffect(() => {
+    let alive = true;
+    function failed() {
+      if (alive) setState('error');
+    }
+    import('./viewer')
+      .then(({ createViewer }) => {
+        if (!alive || !canvas.current) return;
+        view.current = createViewer(canvas.current, failed);
+        setState('ready');
+      })
+      .catch(failed);
+    return () => {
+      alive = false;
+      view.current?.dispose();
+      view.current = null;
+    };
+  }, [retry]);
+  useEffect(() => {
+    if (state === 'ready') view.current?.update(kind, { color, short, bag });
+  }, [kind, color, short, bag, state, retry]);
+  const rotate = (x: number) => view.current?.rotate(x);
+  const zoom = (amount: number) => view.current?.zoom(amount);
+  const reset = () => view.current?.reset();
+  return (
+    <div className={css.stage} data-model={kind} data-renderer={state}>
+      <button
+        className={css.expand}
+        onClick={() => (dismiss ? dismiss() : setExpanded(true))}
+        aria-label={dismiss ? 'Close expanded view' : 'Expand 3D model'}
+      >
+        {dismiss ? (
+          '×'
+        ) : (
+          <svg
+            aria-hidden="true"
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+          >
+            <path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6" />
+          </svg>
+        )}
+      </button>
+      {expanded && <Enlarged scene={{ kind, title, look }} close={() => setExpanded(false)} />}
+      <div className={css.arch} />
+      <div className={css.dais} />
+      {state !== 'ready' && kind === 0 && (
+        <img
+          alt="Fashion model in a pleated teal gown"
+          className={css.poster}
+          src="/atelier-view.webp"
+          width="640"
+          height="1024"
+          fetchPriority="high"
+        />
+      )}
+      <canvas
+        ref={canvas}
+        key={retry}
+        tabIndex={0}
+        className={css.canvas}
+        role="img"
+        aria-label={
+          title +
+          '. Interactive 3D model. Drag or use arrow keys to turn, plus or minus to zoom and Home to reset.'
+        }
+        onPointerDown={(e) => {
+          if (!e.isPrimary || e.button !== 0) return;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          pointer.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+        }}
+        onPointerMove={(e) => {
+          const p = pointer.current;
+          if (!p || p.id !== e.pointerId) return;
+          view.current?.rotate((e.clientX - p.x) * 0.014, (e.clientY - p.y) * 0.005);
+          p.x = e.clientX;
+          p.y = e.clientY;
+        }}
+        onLostPointerCapture={() => {
+          pointer.current = null;
+        }}
+        onKeyDown={(e) => {
+          const keys: Record<string, () => void> = {
+            ArrowLeft: () => rotate(-0.28),
+            ArrowRight: () => rotate(0.28),
+            ArrowUp: () => view.current?.rotate(0, -0.1),
+            ArrowDown: () => view.current?.rotate(0, 0.1),
+            '+': () => zoom(0.25),
+            '=': () => zoom(0.25),
+            '-': () => zoom(-0.25),
+            Home: reset,
+          };
+          if (Object.hasOwn(keys, e.key)) {
+            e.preventDefault();
+            keys[e.key]();
+          }
+        }}
+      />
+      {state === 'error' ? (
+        <button
+          className={css.retry}
+          onClick={() => {
+            setState('loading');
+            setRetry((i) => i + 1);
+          }}
+        >
+          Reload 3D view
+        </button>
+      ) : (
+        <div className={css.controls} role="group" aria-label="3D controls">
+          <button aria-label="Turn left" onClick={() => rotate(-Math.PI / 4)}>
+            ↶
+          </button>
+          <button aria-label="Zoom out" onClick={() => zoom(-0.28)}>
+            −
+          </button>
+          <button aria-label="Reset view" title="Reset view" onClick={reset}>
+            360°
+          </button>
+          <button aria-label="Zoom in" onClick={() => zoom(0.28)}>
+            +
+          </button>
+          <button aria-label="Turn right" onClick={() => rotate(Math.PI / 4)}>
+            ↷
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Products({ room, close }: { room: Room; close: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [term, setTerm] = useState(room.kind === 0 ? 'dress' : '');
+  const [retry, setRetry] = useState(0);
+  const [result, setResult] = useState<{ key: string; products: any[]; failed: boolean }>();
+  const query = new URLSearchParams({ category: room.slug });
+  if (term) query.set('search', term);
+  const params = query.toString();
+  const key = params + '-' + retry;
+  useEffect(() => {
+    const target = dialog.current!;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    target.showModal();
+    return () => {
+      document.body.style.overflow = previous;
+      target.close();
+    };
+  }, []);
+  useEffect(() => {
+    const abort = new AbortController();
+    fetch('/api/products?' + params + '&limit=6', { signal: abort.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error('Catalogue unavailable');
+        const data = await response.json();
+        if (!Array.isArray(data.products)) throw new Error('Unexpected catalogue response');
+        if (!abort.signal.aborted) setResult({ key, products: data.products, failed: false });
+      })
+      .catch(() => {
+        if (!abort.signal.aborted) setResult({ key, products: [], failed: true });
+      });
+    return () => abort.abort();
+  }, [key, params]);
+  return (
+    <dialog
+      ref={dialog}
+      aria-label={room.name + ' catalogue'}
+      className={css.drawer}
+      onCancel={close}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) close();
+      }}
+    >
+      <div>
+        <div className={css.drawerHead}>
+          <h2>{room.kind === 0 ? 'Complete the look' : room.name}</h2>
+          <button aria-label="Close catalogue" onClick={close}>
+            ×
+          </button>
+        </div>
+        <p>
+          Explore published products. The 3D design is illustrative. Check the product photos for the exact item.
+        </p>
+        {room.kind === 0 && (
+          <div className={css.tabs}>
+            {['dress', 'handbag', 'earrings', 'sunglasses', ''].map((t) => (
+              <button key={t} aria-pressed={term === t} onClick={() => setTerm(t)}>
+                {t || 'All fashion'}
+              </button>
+            ))}
+          </div>
+        )}
+        {result?.key !== key ? (
+          <p role="status">Loading products…</p>
+        ) : result.failed ? (
+          <button className={css.primary} onClick={() => setRetry((i) => i + 1)}>
+            Try loading products again
+          </button>
+        ) : !result.products.length ? (
+          <p>No matching products right now.</p>
+        ) : (
+          <div className={css.cards}>
+            {result.products.map((p) => (
+              <ProductCard key={p.slug} product={p} />
+            ))}
+          </div>
+        )}
+        <Link className={css.primary} href={'/products?' + params}>
+          Browse full results →
+        </Link>
+      </div>
+    </dialog>
+  );
+}
+
+export default function Showroom({ departments }: { departments: Department[] }) {
+  const rooms = availableRooms(departments);
+  const [slug, setSlug] = useState('fashion');
+  const [phone, setPhone] = useState(false);
+  const [fabric, setFabric] = useState(0);
+  const [bag, setBag] = useState(0);
+  const [short, setShort] = useState(false);
+  const [shopping, setShopping] = useState(false);
+  const idx = Math.max(
+    0,
+    rooms.findIndex((d) => d.slug === slug),
+  );
+  const room = rooms[idx];
+  useEffect(() => {
+    const restore = () => {
+      const hash = window.location.hash.slice(1);
+      const route =
+        hash === 'setup/14'
+          ? 'electronics'
+          : hash === 'setup/51'
+            ? 'home-appliances'
+            : hash === 'atelier' || hash === 'look'
+              ? 'fashion'
+              : hash.replace(/^showroom\//, '');
+      if (departments.some((d) => d.slug === route)) {
+        setSlug(route);
+        setPhone(hash === 'setup/14');
+        setShopping(false);
+      }
+    };
+    restore();
+    window.addEventListener('hashchange', restore);
+    window.addEventListener('popstate', restore);
+    return () => {
+      window.removeEventListener('hashchange', restore);
+      window.removeEventListener('popstate', restore);
+    };
+  }, [departments]);
+  if (!room) return null;
+  const choose = (next: string, mobile = false) => {
+    setSlug(next);
+    setPhone(mobile);
+    window.history.replaceState(null, '', '#' + (mobile ? 'setup/14' : 'showroom/' + next));
+  };
+  const turn = (by: number) => choose(rooms[(idx + by + rooms.length) % rooms.length].slug);
+  const fashion = room.kind === 0;
+  const handset = room.kind === 50 && phone;
+  const title = handset ? 'Smartphone studio' : room.title;
+  return (
+    <section id="showroom" className={css.showroom} aria-label="3D Showroom" data-showroom="atelier">
+      <div className={css.scene}>
+        <div className={css.intro}>
+          <span className={css.kicker}>Curated Living, Beautifully Chosen</span>
+          <h2>
+            The 3D <em>Showroom</em>
+          </h2>
+          <p>{handset ? 'Examine the lenses, buttons and ports in a full rotation.' : room.detail}</p>
+          <div className={css.ctas}>
+            {room.is_live ? (
+              <button className={css.primary} onClick={() => setShopping(true)}>
+                {fashion ? 'Shop the look' : 'Shop this department'} <span>↗</span>
+              </button>
+            ) : (
+              <span className={css.preview}>Preview only · No listings yet</span>
+            )}
+            <Link href={room.is_live ? '/category/' + room.slug : '/products'}>
+              {room.is_live ? 'Browse ' + room.name : 'Browse all products'} →
+            </Link>
+          </div>
+        </div>
+        <Stage
+          kind={handset ? 14 : room.kind}
+          title={title}
+          look={{ color: fabrics[fabric][1], short, bag: bags[bag][1] }}
+        />
+        <div className={css.panel}>
+          <span className={css.counter}>
+            Scene {String(idx + 1).padStart(2, '0')} / {String(rooms.length).padStart(2, '0')}
+          </span>
+          <h3 aria-live="polite">{title}</h3>
+          {fashion ? (
+            <div className={css.options}>
+              <div>
+                <span>
+                  Dress <b>{fabrics[fabric][0]}</b>
+                </span>
+                <div className={css.swatches}>
+                  {fabrics.map(([name, color], i) => (
+                    <button
+                      key={name}
+                      title={name}
+                      aria-label={name + ' dress'}
+                      aria-pressed={i === fabric}
+                      style={{ backgroundColor: color }}
+                      onClick={() => setFabric(i)}
+                    />
+                  ))}
+                </div>
+              </div>
+              <div>
+                <span>Hemline</span>
+                <div className={css.tabs}>
+                  <button aria-pressed={!short} onClick={() => setShort(false)}>
+                    Maxi
+                  </button>
+                  <button aria-pressed={short} onClick={() => setShort(true)}>
+                    Midi
+                  </button>
+                </div>
+              </div>
+              <div>
+                <span>
+                  Handbag <b>{bags[bag][0]}</b>
+                </span>
+                <div className={css.swatches}>
+                  {bags.map(([name, color], i) => (
+                    <button
+                      key={name}
+                      title={name}
+                      aria-label={color ? name + ' handbag' : name}
+                      aria-pressed={bag === i}
+                      style={{ backgroundColor: color || 'transparent' }}
+                      onClick={() => setBag(i)}
+                    >
+                      {color ? '' : '×'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <>
+              {room.kind === 50 && (
+                <div className={css.tabs}>
+                  <button aria-pressed={!phone} onClick={() => choose(room.slug)}>
+                    Audio
+                  </button>
+                  <button aria-pressed={phone} onClick={() => choose(room.slug, true)}>
+                    Phone
+                  </button>
+                </div>
+              )}
+              <p>{room.name}</p>
+              <button className={css.turn} onClick={() => turn(1)}>
+                Next scene →
+              </button>
+            </>
+          )}
+          <small>Drag to rotate · Illustrative model</small>
+        </div>
+        <div className={css.chooser}>
+          <button aria-label="Previous department" onClick={() => turn(-1)}>
+            ←
+          </button>
+          <select aria-label="Showroom department" value={room.slug} onChange={(e) => choose(e.target.value)}>
+            {rooms.map((d) => (
+              <option value={d.slug} key={d.slug}>
+                {d.name}
+              </option>
+            ))}
+          </select>
+          <button aria-label="Next department" onClick={() => turn(1)}>
+            →
+          </button>
+        </div>
+      </div>
+      {shopping && room.is_live && <Products room={room} close={() => setShopping(false)} />}
+    </section>
+  );
+}
