@@ -1,5 +1,11 @@
 # Test results — ALAYA INSIDER
 
+## 22 December 2026 | PR #419 verified live at fff340a4
+
+PR #419 passed CI on 18f371c0 with 379 suites and 3,445 tests passing, 133 skipped and one todo. A separate local parallel run reported failures in secret rotation and two PostgreSQL suites. The production build returned 24, 24 and 13 results across 61 staging products for IN and US. The 54,349-row synthetic regression passed.
+
+The uncompressed Fashion page fell from 405,825,450 to 282,904 bytes. Pages 1, 2 and 2,265 had 24, 24 and 13 distinct product links respectively with matching structured data. Page 2,266 returned 404.
+
 ## 22 December 2026 | Category pagination on a review branch
 
 The Node 22.22.0 synthetic test passed against 54,349 eligible rows, one draft and one deleted row, plus empty and single-product categories. It exercises SQLite, React markup, page boundaries, invalid requests and metadata with mocked services. Full Next.js build, type-check, lint, Jest and PostgreSQL verification remain outstanding.

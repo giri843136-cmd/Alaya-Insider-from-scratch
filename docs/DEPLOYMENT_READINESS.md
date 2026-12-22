@@ -1,5 +1,11 @@
 # Deployment readiness — ALAYA INSIDER
 
+## 22 December 2026 | PR #419 verified live at fff340a4
+
+Hostinger served the merged commit on both domains without a manual upload. The live checker passed six of seven checks. The remaining failure concerned replacement characters on the homepage. Check again following the display fix. Rollback remains available by reverting the relevant PR.
+
+The uncompressed Fashion page fell from 405,825,450 to 282,904 bytes. Pages 1, 2 and 2,265 had 24, 24 and 13 distinct product links respectively with matching structured data. Page 2,266 returned 404.
+
 ## 22 December 2026 | Category pagination on a review branch
 
 Pending full application checks and staging. Confirm page 1, page 2, the last page, out-of-range behavior and redirects on the deployment candidate. Check HTML response size, page-specific canonicals, duplicate rows, both marketplace modes and the number of enriched products. Follow the existing preservation and rollback procedures before any release.
