@@ -1,5 +1,9 @@
 # Bug Tracker — ALAYA INSIDER
 
+## 22 December 2026 | Outfit Atelier product matching
+
+Live drawer checks on 9b2d552 found children’s clothes and loafers in dress results, from prose or tags. Apply explicit title terms, exclusions and no fuzzy fallback for the four outfit tabs. Colour and length preferences rank results without claiming exact garment matches.
+
 ## 22 December 2026 | 3D showroom from 0548ac5
 
 Verified the same 0548ac5 response on both domains and no 3D entry. Added an inline showroom, a dedicated route, header navigation, keyboard rotation and a software fallback. The model illustrates style choices and cannot predict fit or represent an exact retailer item.

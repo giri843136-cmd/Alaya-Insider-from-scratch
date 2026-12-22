@@ -56,6 +56,7 @@ export default async function ProductsPage({ searchParams }: Props) {
     // people's muscle memory write ?q=), and the string goes through the same
     // normalization the search API uses — a trailing space is not a filter.
     search: normalizeSearchInput(first(sp.search) || first(sp.q)).query,
+    atelier: first(sp.atelier).slice(0, 40),
     category: first(sp.category),
     brand: first(sp.brand),
     sort: first(sp.sort) || 'newest',
@@ -86,6 +87,7 @@ export default async function ProductsPage({ searchParams }: Props) {
     const params = new URLSearchParams();
     const pairs: Record<string, string> = {
       search: query.search,
+      atelier: query.atelier,
       category: query.category,
       brand: query.brand,
       sort: query.sort === 'newest' ? '' : query.sort,
@@ -105,6 +107,7 @@ export default async function ProductsPage({ searchParams }: Props) {
     const params = new URLSearchParams();
     const pairs: Record<string, string> = {
       search: query.search,
+      atelier: query.atelier,
       category: query.category,
       brand: query.brand,
       sort: query.sort === 'newest' ? '' : query.sort,
@@ -120,10 +123,10 @@ export default async function ProductsPage({ searchParams }: Props) {
   };
 
   const activeChips: { label: string; keys: string[] }[] = [];
-  if (query.search) activeChips.push({ label: `“${query.search}”`, keys: ['search'] });
+  if (query.search) activeChips.push({ label: `“${query.search}”`, keys: ['search', 'atelier'] });
   if (query.category) {
     const match = facets.categories.find((c: any) => c.slug === query.category);
-    activeChips.push({ label: match?.name || query.category, keys: ['category'] });
+    activeChips.push({ label: match?.name || query.category, keys: ['category', 'atelier'] });
   }
   if (query.brand) {
     const match = facets.brands.find((b: any) => b.slug === query.brand);

@@ -169,13 +169,16 @@ function Stage({ kind, title, look, dismiss }: SceneProps & { dismiss?: () => vo
   );
 }
 
-function Products({ room, close }: { room: Room; close: () => void }) {
+function Products({ room, close, dress, handbag }: { room: Room; close: () => void; dress: string; handbag: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [term, setTerm] = useState(room.kind === 0 ? 'dress' : '');
   const [retry, setRetry] = useState(0);
   const [result, setResult] = useState<{ key: string; products: any[]; failed: boolean }>();
   const query = new URLSearchParams({ category: room.slug });
-  if (term) query.set('search', term);
+  if (term) {
+    query.set('search', term);
+    query.set('atelier', term === 'dress' ? dress : term === 'handbag' ? handbag : term);
+  }
   const params = query.toString();
   const key = params + '-' + retry;
   useEffect(() => {
@@ -220,7 +223,7 @@ function Products({ room, close }: { room: Room; close: () => void }) {
           </button>
         </div>
         <p>
-          Explore published products. The 3D design is illustrative. Check the product photos for the exact item.
+          The model is illustrative. Check the product photos for the exact style and colour.
         </p>
         {room.kind === 0 && (
           <div className={css.tabs}>
@@ -420,7 +423,14 @@ export default function Showroom({ departments }: { departments: Department[] })
           </button>
         </div>
       </div>
-      {shopping && room.is_live && <Products room={room} close={() => setShopping(false)} />}
+      {shopping && room.is_live && (
+        <Products
+          room={room}
+          close={() => setShopping(false)}
+          dress={['dress', ['teal', 'merlot', 'champagne', 'midnight', 'orchid'][fabric], short ? 'midi' : 'maxi'].join('-')}
+          handbag={'handbag-' + ['cognac', 'black', 'ivory', 'none'][bag]}
+        />
+      )}
     </section>
   );
 }

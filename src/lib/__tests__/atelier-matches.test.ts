@@ -1,0 +1,36 @@
+import Database from 'better-sqlite3';
+import { atelierMatches } from '../atelier-matches';
+
+function matches(term: string, style: string, names: string[]) {
+  const query = atelierMatches('fashion', term, style)!;
+  const db = new Database(':memory:');
+  try {
+    db.exec('CREATE TABLE products(name TEXT)');
+    for (const name of names) db.prepare('INSERT INTO products VALUES (?)').run(name);
+    const order = [...query.rank, 'p.rowid'].join(', ');
+    return (db.prepare('SELECT name FROM products p WHERE ' + query.filter.sql + ' ORDER BY ' + order)
+      .all(...query.filter.params, ...query.values) as {name:string}[]).map(row => row.name);
+  } finally { db.close(); }
+}
+
+test('only adult dress titles appear and the chosen length and shade come first', () => {
+  const dresses = ['Black Midi Dress', 'Wine Maxi Dress', "Women’s Teal Maxi Dress", 'Blue Gown'];
+  const other = ['Dress Shoes', "Men's Dress Shirt", 'Kids T-Shirt', 'Girls Maxi Dress', 'Loafers', 'Dress Material'];
+  expect(matches('dress', 'dress-teal-maxi', [...other, ...dresses])).toEqual([dresses[2], dresses[1], dresses[0], dresses[3]]);
+  expect(matches('dress', 'dress-midnight-midi', dresses)[0]).toBe(dresses[0]);
+});
+
+test('accessory matching rejects incidental items and ranks the selected bag colour', () => {
+  const items = ['Brown Tote', 'Ivory Handbag', 'Backpack', 'Jhumka Earrings', 'Kids Blazer', 'Unisex Sunglasses', 'Maxi Dress'];
+  expect(matches('handbag', 'handbag-ivory', items)).toEqual([items[1], items[0]]);
+  expect(matches('earrings', 'earrings', items)).toEqual([items[3]]);
+  expect(matches('sunglasses', 'sunglasses', items)).toEqual([items[5]]);
+  expect(matches('dress', 'dress-teal-maxi', ['Belt'])).toEqual([]);
+});
+
+test('ordinary catalogue searches keep their existing scope and query handling', () => {
+  expect(atelierMatches('fashion', 'dress')).toBeNull();
+  expect(atelierMatches('electronics', 'dress', 'dress-teal-maxi')).toBeNull();
+  expect(atelierMatches('fashion', 'socks', 'dress-teal-maxi')).toBeNull();
+  expect(atelierMatches('fashion', 'constructor', 'constructor')).toBeNull();
+});

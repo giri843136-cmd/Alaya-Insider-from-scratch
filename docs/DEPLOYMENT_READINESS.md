@@ -1,5 +1,9 @@
 # Deployment readiness — ALAYA INSIDER
 
+## 22 December 2026 | Outfit Atelier product matching
+
+The title matching change starts at 9b2d552. Recheck both hostname revisions, showroom load and all four tabs. Check real item titles as well as response counts. No migrations.
+
 ## 22 December 2026 | 3D showroom from 0548ac5
 
 Candidate based on 0548ac5. Confirm both homepages contain the showroom, /showroom returns 200, production serves the local poster and engine scripts, and published products remain reachable. No database migration is required.

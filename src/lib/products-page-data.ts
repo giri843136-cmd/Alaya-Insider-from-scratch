@@ -1,5 +1,6 @@
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
+import { atelierMatches } from './atelier-matches';
 import { expandSearchAliases } from './search-aliases';
 import { publicProducts } from '@/lib/public-product';
 import { rankByFuzzy, suggestTerm, foldWords } from '@/lib/fuzzy-match';
@@ -20,6 +21,7 @@ export interface ProductsPageQuery {
   page?: number;
   limit?: number;
   search?: string;
+  atelier?: string;
   category?: string;
   brand?: string;
   sort?: string;
@@ -132,7 +134,8 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
       }
     : undefined;
 
-  let whereState = composeWhere(likeText);
+  const outfit = atelierMatches(category, search, q.atelier);
+  let whereState = composeWhere(outfit?.filter ?? likeText);
 
   // Every ordering ends with p.id. Without a tiebreaker the database may return
   // ties in any order it likes — SQLite happened to use insertion order, Postgres
@@ -149,6 +152,9 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
     case 'name_asc': orderBy = 'ORDER BY p.name ASC, p.id ASC'; break;
     case 'oldest': orderBy = 'ORDER BY p.created_at ASC, p.id ASC'; break;
   }
+
+  const rankByLook = sort === 'newest' && outfit && outfit.rank.length > 0;
+  if (rankByLook) orderBy = 'ORDER BY ' + outfit.rank.join(', ') + ', p.created_at DESC, p.id ASC';
 
   const runCount = (state: { sql: string; params: any[] }) =>
     db.prepare(`
@@ -171,7 +177,7 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
   let suggestion: string | null = null;
   let fuzzyRank: string[] = [];
 
-  if (search && countResult.total === 0) {
+  if (!outfit && search && countResult.total === 0) {
     const pool = db.prepare(`
       SELECT p.id, p.name, p.tags, p.short_description, b.name as brand_name
       FROM products p LEFT JOIN brands b ON p.brand_id = b.id
@@ -217,7 +223,7 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
     ${whereState.sql}
     ${orderBy}
     LIMIT ? OFFSET ?
-  `).all(...whereState.params, limit, offset);
+  `).all(...whereState.params, ...(rankByLook ? outfit.values : []), limit, offset);
 
   const parsed = products.map((p: any) => ({
     ...p,

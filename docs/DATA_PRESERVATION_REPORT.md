@@ -1,5 +1,9 @@
 # ALAYA INSIDER — Data Preservation & Recovery Verification Report
 
+## 22 December 2026 | Outfit Atelier product matching
+
+9b2d552 verified on both hostnames with 57,636 records, healthy media and a verified backup status. Atelier filtering is read-only. No records, assets, tracking settings or affiliate URLs changed.
+
 ## 22 December 2026 | 3D showroom from 0548ac5
 
 No catalogue imports, database changes, affiliate edits, or overwritten uploads. The original prototype is unchanged. The scene models and their colours are illustrations. No prototype product entries, prices or links are published.

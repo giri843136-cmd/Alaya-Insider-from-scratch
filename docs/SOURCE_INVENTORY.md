@@ -1,5 +1,9 @@
 # ALAYA INSIDER — First-Party Source File Inventory
 
+## 22 December 2026 | Outfit Atelier product matching
+
+Added src/lib/atelier-matches.ts and its SQLite test. Connected the shared products query, public products route, paginated products page and Showroom drawer. Base 9b2d552.
+
 ## 22 December 2026 | 3D showroom from 0548ac5
 
 Added src/components/showroom, src/app/(public)/showroom/page.tsx, public/atelier-view.webp and src/lib/__tests__/live-showroom.test.ts. The transparent poster is a direct render of the same original model. Objects and the software fallback adapt Alaya’s private scene source at 6f1b082. Three.js is bundled locally.
