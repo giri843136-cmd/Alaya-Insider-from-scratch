@@ -1,5 +1,11 @@
 # ALAYA INSIDER — First-Party Source File Inventory
 
+## 22 December 2026 | Category pagination on a review branch
+
+Changed src/app/(public)/category/[...slug]/page.tsx. Added testing/category-pagination-render.cjs. The separate design preview contains no production runtime changes.
+
+Branch `alaya/category-pages-20261222` is based on `d3e983c4`. Implementation `0d10e138` and test `9f2079b6` are separate from main. The isolated `node testing/category-pagination-render.cjs` check passed on Node 22.22.0. No production release or complete application test is claimed.
+
 **Branch:** `repair/autonomous-platform-r2-2026-12-18` (based cleanly on `origin/main` `9fe029be`)  
 **Updated:** 2026-12-18  
 
