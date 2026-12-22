@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { availableRooms, bags, fabrics, type Department, type Room } from './departments';
 import ProductCard from '../public/ProductCard';
@@ -13,6 +13,34 @@ const trousers = [
   ['Midnight', '#455687', '#222c47'],
 ] as const;
 const saveKey = 'alaya.wardrobe.v1';
+function subscribeWardrobe(refresh: () => void) {
+  window.addEventListener('storage', refresh);
+  window.addEventListener(saveKey, refresh);
+  return () => {
+    window.removeEventListener('storage', refresh);
+    window.removeEventListener(saveKey, refresh);
+  };
+}
+function savedSelection() {
+  try {
+    const raw = localStorage.getItem(saveKey);
+    if (raw && raw.length < 100) {
+      const [m, f, p, s, b] = JSON.parse(raw);
+      if (
+        typeof m === 'boolean' &&
+        typeof s === 'boolean' &&
+        [f, p, b].every(Number.isInteger) &&
+        fabrics[f] &&
+        trousers[p] &&
+        bags[b]
+      )
+        return raw;
+    }
+  } catch {
+    /* Private browsing or stale local preferences. */
+  }
+  return '';
+}
 type Look = { male: boolean; trouser: string; color: string; short: boolean; bag: string };
 type SceneProps = { kind: number; title: string; look: Look };
 function Enlarged({ scene, close }: { scene: SceneProps; close: () => void }) {
@@ -302,7 +330,7 @@ export default function Showroom({ departments }: { departments: Department[] })
   const [male, setMale] = useState(false);
   const [pant, setPant] = useState(0);
   const [saveStatus, setSaveStatus] = useState('');
-  const [stored, setStored] = useState('');
+  const stored = useSyncExternalStore(subscribeWardrobe, savedSelection, () => '');
   const [bag, setBag] = useState(0);
   const [short, setShort] = useState(false);
   const [shopping, setShopping] = useState(false);
@@ -310,7 +338,7 @@ export default function Showroom({ departments }: { departments: Department[] })
   function save() {
     try {
       localStorage.setItem(saveKey, selection);
-      setStored(selection);
+      window.dispatchEvent(new Event(saveKey));
       setSaveStatus('');
     } catch {
       setSaveStatus('Storage unavailable');
@@ -330,23 +358,6 @@ export default function Showroom({ departments }: { departments: Department[] })
   );
   const room = rooms[idx];
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(saveKey);
-      if (raw) {
-        const [m, f, p, s, b] = JSON.parse(raw);
-        if (
-          typeof m === 'boolean' &&
-          typeof s === 'boolean' &&
-          [f, p, b].every(Number.isInteger) &&
-          fabrics[f] &&
-          trousers[p] &&
-          bags[b]
-        )
-          setStored(raw);
-      }
-    } catch {
-      /* Private browsing or stale local preferences. */
-    }
     const restore = () => {
       const hash = window.location.hash.slice(1);
       const route =
