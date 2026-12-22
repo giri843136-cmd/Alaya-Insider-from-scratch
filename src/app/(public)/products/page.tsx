@@ -205,8 +205,8 @@ export default async function ProductsPage({ searchParams }: Props) {
               {activeChips.map((chip) => (
                 <Link
                   key={chip.keys.join('-')}
-                  href={linkWithout(chip.keys)}
-                  className="group inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-white px-3 text-[11.5px] text-ink-muted transition hover:border-line-strong hover:text-accent"
+                  aria-label={`Remove ${chip.label} filter`} href={linkWithout(chip.keys)}
+                  className="group inline-flex min-h-8 max-w-full break-all items-center gap-1.5 rounded-full border border-line bg-white px-3 text-[11.5px] text-ink-muted transition hover:border-line-strong hover:text-accent"
                 >
                   {chip.label}
                   <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>

@@ -22,8 +22,16 @@ export interface SavedProduct {
 export const SAVED_KEY = 'alaya:saved:v1';
 export const SAVED_EVENT = 'alaya:saved-changed';
 
+// Quota failures must not leave cards and badges showing different lists.
+const temporary = new WeakMap<Window, SavedProduct[]>();
+export function isSavedTemporary() {
+  return typeof window !== 'undefined' && temporary.has(window);
+}
+
 function read(): SavedProduct[] {
   if (typeof window === 'undefined') return [];
+  const snapshot = temporary.get(window);
+  if (snapshot) return snapshot.slice();
   try {
     const raw = window.localStorage.getItem(SAVED_KEY);
     if (!raw) return [];
@@ -40,10 +48,12 @@ function read(): SavedProduct[] {
 
 function write(items: SavedProduct[]): void {
   if (typeof window === 'undefined') return;
+  items = items.slice(0, 200);
   try {
-    window.localStorage.setItem(SAVED_KEY, JSON.stringify(items.slice(0, 200)));
+    window.localStorage.setItem(SAVED_KEY, JSON.stringify(items));
+    temporary.delete(window);
   } catch {
-    /* private mode / quota — saving is best-effort, never blocking */
+    temporary.set(window, items);
   }
   window.dispatchEvent(new CustomEvent(SAVED_EVENT, { detail: items }));
 }
@@ -76,7 +86,7 @@ export function clearSaved(): void {
 export function subscribeSaved(handler: () => void): () => void {
   if (typeof window === 'undefined') return () => {};
   const onStorage = (event: StorageEvent) => {
-    if (event.key === SAVED_KEY) handler();
+    if (event.key === null || event.key === SAVED_KEY) handler();
   };
   window.addEventListener(SAVED_EVENT, handler);
   window.addEventListener('storage', onStorage);

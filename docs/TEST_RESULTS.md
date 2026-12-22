@@ -1,5 +1,9 @@
 # Test results — ALAYA INSIDER
 
+## 22 December 2026 | Shopper fixes from b7bacbbb
+
+Against baseline b7bacbbb, 11 focused suites passed (98 tests), including 11,520 form combinations in a single regression test. Browser testing, full CI and production checks are tracked with the pull request.
+
 ## 22 December 2026 | PR #419 verified live at fff340a4
 
 PR #419 passed CI on 18f371c0 with 379 suites and 3,445 tests passing, 133 skipped and one todo. A separate local parallel run reported failures in secret rotation and two PostgreSQL suites. The production build returned 24, 24 and 13 results across 61 staging products for IN and US. The 54,349-row synthetic regression passed.

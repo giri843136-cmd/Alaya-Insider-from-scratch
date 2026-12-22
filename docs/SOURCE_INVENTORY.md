@@ -1,5 +1,9 @@
 # ALAYA INSIDER — First-Party Source File Inventory
 
+## 22 December 2026 | Shopper fixes from b7bacbbb
+
+Shopper release based on b7bacbbb. New modules include src/lib/catalogue-controls.ts, src/lib/__tests__/catalogue-controls.test.ts and src/components/public/useListWarning.tsx. Other changes are limited to public display, filtering, local lists, comparison lookup, tests and documentation.
+
 ## 22 December 2026 | PR #419 verified live at fff340a4
 
 The main tree at fff340a4 matched the tested PR #419 head 18f371c0. The release manifest verified 2,293 source files. No runtime database or environment file was packaged.

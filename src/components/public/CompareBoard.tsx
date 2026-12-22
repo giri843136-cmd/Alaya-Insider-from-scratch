@@ -1,6 +1,7 @@
 'use client';
 
 import Image from 'next/image';
+import { isLinkedSupplierImage } from '@/lib/linked-supplier-images';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -57,6 +58,8 @@ export default function CompareBoard() {
   // not stored: a synchronous setState inside the fetch effect is exactly the
   // cascading-render pattern the lint rule (rightly) refuses.
   const [loadedKey, setLoadedKey] = useState('');
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
   const [note, setNote] = useState('');
 
   // ── The tray ────────────────────────────────────────────────────────────
@@ -68,29 +71,31 @@ export default function CompareBoard() {
 
   // ── The rows for whatever is in it ───────────────────────────────────────
   const slugsKey = items.map((i) => i.slug).join(',');
+  const requestKey = JSON.stringify([slugsKey, retry]);
   useEffect(() => {
-    // An empty tray renders the empty state, so there is nothing to clear here —
-    // and clearing it would be a synchronous setState inside an effect.
     if (!slugsKey) return;
-    let live = true;
-    fetch(`/api/compare/products?slugs=${encodeURIComponent(slugsKey)}`, { cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : { products: [] }))
-      .then((data) => {
-        if (!live) return;
-        setRows(Array.isArray(data.products) ? data.products : []);
-        setLoadedKey(slugsKey);
-      })
-      .catch(() => {
-        if (!live) return;
-        setRows([]);
-        setLoadedKey(slugsKey);
-      });
-    return () => {
-      live = false;
-    };
-  }, [slugsKey]);
+    const controller = new AbortController();
+    fetch(`/api/compare/products?slugs=${encodeURIComponent(slugsKey)}`, {
+      cache: 'no-store', signal: controller.signal,
+    }).then(async response => {
+      if (!response.ok) throw new Error('Comparison unavailable');
+      const data = await response.json();
+      if (!Array.isArray(data?.products)) throw new Error('Invalid comparison');
+      if (controller.signal.aborted) return;
+      setRows(data.products);
+      setFailed(false);
+      setLoadedKey(requestKey);
+    }).catch(() => {
+      if (controller.signal.aborted) return;
+      setRows([]);
+      setFailed(true);
+      setLoadedKey(requestKey);
+    });
+    return () => controller.abort();
+  }, [slugsKey, requestKey]);
 
-  const loading = slugsKey !== '' && loadedKey !== slugsKey;
+  const loading = !!slugsKey && loadedKey !== requestKey;
+  const unavailable = items.filter(item => !rows.some(row => row.slug === item.slug));
 
   const remove = (slug: string) => {
     removeFromCompare(slug);
@@ -130,8 +135,8 @@ export default function CompareBoard() {
           Build your own comparison
         </h2>
         <p className="mt-1.5 max-w-[62ch] text-[13px] leading-relaxed text-ink-muted">
-          Put any products you like in and they line up side by side — up to {COMPARE_LIMIT}. Your
-          picks stay in this browser: no account, nothing sent to us.
+          Choose up to {COMPARE_LIMIT} products. This browser stores your list and requests the latest
+          details from Alaya Insider when you open this page.
         </p>
       </div>
 
@@ -170,6 +175,19 @@ export default function CompareBoard() {
             </button>
           </div>
 
+          {!loading && failed && (
+            <div role="alert" className="rounded-lg border border-line p-4 text-sm">
+              We couldn’t load your comparison. Your choices are still here.
+              <button type="button" className="ml-3 underline" onClick={() => setRetry(n => n + 1)}>Try again</button>
+            </div>
+          )}
+          {!loading && !failed && unavailable.map(item => (
+            <div key={item.slug} className="mb-3 flex items-center justify-between gap-3 rounded-lg border border-line p-3 text-sm">
+              <span>{item.name} is no longer available.</span>
+              <button type="button" className="underline" onClick={() => remove(item.slug)}>Remove</button>
+            </div>
+          ))}
+          {!loading && !failed && rows.length > 0 && <>
           {/* Desktop / tablet: the side-by-side table */}
           <div className="hidden overflow-x-auto sm:block">
             <table className="w-full table-fixed border-separate border-spacing-0 text-[13px]" data-testid="compare-table">
@@ -182,7 +200,7 @@ export default function CompareBoard() {
                     <th key={row.slug} className="border-b border-line p-3 text-left align-bottom">
                       <div className="space-y-2">
                         {row.image ? (
-                          <Image src={row.image} alt={row.image_alt} width={320} height={320} className="h-28 w-28 rounded-lg object-cover" />
+                          <Image unoptimized={isLinkedSupplierImage(row.image)} referrerPolicy="no-referrer" src={row.image} alt={row.image_alt} width={320} height={320} className="h-28 w-28 rounded-lg object-cover" />
                         ) : (
                           <span className="block h-28 w-28 rounded-lg bg-ivory" aria-hidden="true" />
                         )}
@@ -256,7 +274,7 @@ export default function CompareBoard() {
               <article key={row.slug} className="rounded-[14px] border border-cardline bg-white p-4">
                 <div className="flex gap-3">
                   {row.image ? (
-                    <Image src={row.image} alt={row.image_alt} width={160} height={160} className="h-20 w-20 flex-none rounded-lg object-cover" />
+                    <Image unoptimized={isLinkedSupplierImage(row.image)} referrerPolicy="no-referrer" src={row.image} alt={row.image_alt} width={160} height={160} className="h-20 w-20 flex-none rounded-lg object-cover" />
                   ) : (
                     <span className="h-20 w-20 flex-none rounded-lg bg-ivory" aria-hidden="true" />
                   )}
@@ -281,6 +299,7 @@ export default function CompareBoard() {
               </article>
             ))}
           </div>
+          </>}
         </>
       )}
     </section>

@@ -12,6 +12,7 @@ import EditorialHero from '@/components/public/EditorialHero';
 import DepartmentBannerCarousel from '@/components/public/DepartmentBannerCarousel';
 import RecentlyViewed from '@/components/public/RecentlyViewed';
 import CategoryShowcase from '@/components/public/CategoryShowcase';
+import { isLinkedSupplierImage } from '@/lib/linked-supplier-images';
 import { railProduct } from '@/lib/rail-product';
 import ProductRail from '@/components/public/ProductRail';
 import { canonicalMeta, ogMeta } from '@/lib/seo';
@@ -375,7 +376,7 @@ export default async function HomePage() {
                 <Link href={`/product/${featuredPick.slug}`} className="group relative block bg-[#eae4da] sm:w-[46%] sm:shrink-0">
                   <div className="media-zoom relative aspect-[4/3] w-full sm:h-full sm:aspect-auto sm:min-h-[280px]">
                     {featuredPick.primary_image ? (
-                      <Image src={featuredPick.primary_image} alt={featuredPick.image_alt || featuredPick.name} fill sizes="(max-width: 768px) 100vw, 50vw" className="absolute inset-0 h-full w-full object-cover transition-transform duration-[900ms] ease-out-expo group-hover:scale-[1.03]" loading="lazy" />
+                      <Image unoptimized={isLinkedSupplierImage(featuredPick.primary_image)} referrerPolicy="no-referrer" src={featuredPick.primary_image} alt={featuredPick.image_alt || featuredPick.name} fill sizes="(max-width: 768px) 100vw, 50vw" className="absolute inset-0 h-full w-full object-cover transition-transform duration-[900ms] ease-out-expo group-hover:scale-[1.03]" loading="lazy" />
                     ) : (
                       <div className="absolute inset-0 flex items-center justify-center"><span aria-hidden="true" className="font-display text-6xl text-warm/25">A</span></div>
                     )}

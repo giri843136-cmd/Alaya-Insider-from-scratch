@@ -1,5 +1,9 @@
 # Bug Tracker — ALAYA INSIDER
 
+## 22 December 2026 | Shopper fixes from b7bacbbb
+
+Reproduced the mobile sheet closing while typing and the previous q value returning on clear. Found 113 product slugs beyond the comparison endpoint’s old 120-character cap across 56,954 sitemap entries. The candidate accepts the importer limit of 220 and handles missing results and request failures separately.
+
 ## 22 December 2026 | PR #419 verified live at fff340a4
 
 The unbounded category response is resolved on production. ALY-015 remains open for original catalogue records. The follow-up addresses the homepage rail without guessing missing letters or changing stored data.

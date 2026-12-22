@@ -1,5 +1,6 @@
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
+import { expandSearchAliases } from './search-aliases';
 import { publicProducts } from '@/lib/public-product';
 import { rankByFuzzy, suggestTerm, foldWords } from '@/lib/fuzzy-match';
 
@@ -51,7 +52,7 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
 
   const requestedPage = Math.max(1, Math.floor(q.page || 1));
   const limit = Math.min(100, Math.max(1, Math.floor(q.limit || 20)));
-  const search = q.search || '';
+  const search = expandSearchAliases(q.search || '');
   const category = q.category || '';
   const brand = q.brand || '';
   const sort = q.sort || 'newest';
@@ -72,7 +73,14 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
   // identifiers; the comparison must be too.
   if (category) {
     const slug = category.trim().toLowerCase();
-    baseWhere.push('(LOWER(c.slug) = ? OR c.parent_id = (SELECT id FROM categories WHERE LOWER(slug) = ?))');
+    // Match the header's full department scope, including products filed only
+    // under a subcategory. UNION makes the traversal terminate even on cycles.
+    const subtree = `WITH RECURSIVE subtree(id) AS (
+      SELECT id FROM categories WHERE LOWER(slug) = ?
+      UNION
+      SELECT child.id FROM categories child JOIN subtree ON child.parent_id = subtree.id
+    ) SELECT id FROM subtree`;
+    baseWhere.push(`(p.category_id IN (${subtree}) OR p.subcategory_id IN (${subtree}))`);
     baseParams.push(slug, slug);
   }
   if (brand) {
@@ -90,12 +98,14 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
   // applied as "match nothing". A value that is present and numeric still filters.
   const finite = (raw?: string): number | null => {
     if (!raw) return null;
-    const value = Number.parseFloat(raw);
+    if (!/^(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)$/.test(raw.trim())) return null;
+    const value = Number(raw);
     return Number.isFinite(value) ? value : null;
   };
   const minPriceValue = finite(minPrice);
   const maxPriceValue = finite(maxPrice);
   const minRatingValue = finite(minRating);
+  if (minPriceValue !== null || maxPriceValue !== null) baseWhere.push('p.current_price > 0');
   if (minPriceValue !== null) {
     baseWhere.push('p.current_price >= ?');
     baseParams.push(minPriceValue);
@@ -131,7 +141,7 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
   // primary key only decides between rows the chosen sort cannot separate.
   let orderBy = 'ORDER BY p.created_at DESC, p.id ASC';
   switch (sort) {
-    case 'price_asc': orderBy = 'ORDER BY p.current_price ASC, p.id ASC'; break;
+    case 'price_asc': orderBy = 'ORDER BY CASE WHEN p.current_price > 0 THEN 0 ELSE 1 END, p.current_price ASC, p.id ASC'; break;
     case 'price_desc': orderBy = 'ORDER BY p.current_price DESC, p.id ASC'; break;
     case 'rating': orderBy = 'ORDER BY p.rating DESC, p.id ASC'; break;
     case 'popular': orderBy = 'ORDER BY p.click_count DESC, p.id ASC'; break;
@@ -262,13 +272,17 @@ export function getFilterFacets(): { categories: any[]; brands: any[]; hasPrice:
   // products ARE in the grid. The filter mirrors the catalogue, not the route
   // tree — excluding them here would hide the products' only facet.
   const categories = db.prepare(`
+    WITH RECURSIVE live(id) AS (
+      SELECT category_id FROM products WHERE status = 'published' AND deleted_at IS NULL AND category_id IS NOT NULL
+      UNION
+      SELECT subcategory_id FROM products WHERE status = 'published' AND deleted_at IS NULL AND subcategory_id IS NOT NULL
+      UNION
+      SELECT parent_id FROM categories JOIN live ON categories.id = live.id WHERE parent_id IS NOT NULL
+    )
     SELECT c.id, c.name, c.slug, c.parent_id, pc.name as parent_name
     FROM categories c
     LEFT JOIN categories pc ON c.parent_id = pc.id
-    WHERE c.id IN (
-      SELECT category_id FROM products
-      WHERE status = 'published' AND deleted_at IS NULL AND category_id IS NOT NULL
-    )
+    WHERE c.id IN (SELECT id FROM live) AND c.slug <> '__parked-legacy__'
     ORDER BY c.sort_order, c.name
   `).all();
   const brands = db.prepare(`

@@ -1,5 +1,9 @@
 # ALAYA INSIDER — Data Preservation & Recovery Verification Report
 
+## 22 December 2026 | Shopper fixes from b7bacbbb
+
+No schema, product data, media, affiliate targets or stored list keys changed. Fixtures run in disposable SQLite. The public sitemap check used read-only requests. Browser storage failures fall back to page memory with a warning.
+
 ## 22 December 2026 | PR #419 verified live at fff340a4
 
 After release both domains reported 57,636 database products, catalogue revision 1012, persistent external SQLite, a successful media check and verified backup status. The application reported backup verification on 22 December at 06:27 UTC. No database, upload or provider edits were part of PR #419.

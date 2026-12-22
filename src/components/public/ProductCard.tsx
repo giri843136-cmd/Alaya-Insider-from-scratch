@@ -1,3 +1,4 @@
+import { railLabel } from '@/lib/rail-product';
 import Link from 'next/link';
 import { productGalleryImages } from '@/lib/product-gallery';
 import ProductPlaceholder from './ProductPlaceholder';
@@ -38,7 +39,7 @@ interface Props {
  * on a card.
  */
 export default function ProductCard({ product, index = 0, bestMatch = false }: Props) {
-  const p = product;
+  const p = { ...product, name: railLabel(product.name || ''), image_alt: railLabel(product.image_alt || '') };
   const hasAffiliate = (p.global_active && p.global_affiliate_url) || (p.india_active && p.india_affiliate_url);
   const href = `/product/${p.slug}`;
   // Second shot on hover: the row's gallery, read by the same one helper the

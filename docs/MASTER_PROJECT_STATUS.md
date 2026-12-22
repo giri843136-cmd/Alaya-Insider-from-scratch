@@ -1,5 +1,9 @@
 # ALAYA INSIDER — Master Project Status Ledger
 
+## 22 December 2026 | Shopper fixes from b7bacbbb
+
+Production baseline b7bacbbb includes #419 and #420. This branch addresses mobile filter dismissal, stale searches, missing comparisons, saved-list feedback and oversized brand archives.
+
 ## 22 December 2026 | PR #419 verified live at fff340a4
 
 Both public domains served fff340a4. Three damaged separators appeared in homepage product titles. The follow-up limits client rail data and removes isolated replacement characters for display only.

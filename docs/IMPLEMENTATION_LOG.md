@@ -1,5 +1,9 @@
 # Implementation log — ALAYA INSIDER
 
+## 22 December 2026 | Shopper fixes from b7bacbbb
+
+Replaced shared filter timers with form state, added explicit mobile submission, matched category descendants and exposed the full product results link. Bounded brand cards to 24 with a filtered catalogue link. Added comparison retries and visible storage warnings.
+
 ## 22 December 2026 | PR #419 verified live at fff340a4
 
 PR #419 shipped 24-item SQL pagination and page-specific metadata, updated the test parser and isolated the scheduler test from external feeds. The next change reduces the homepage rail payload to its displayed fields and image fallback seed.

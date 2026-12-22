@@ -123,3 +123,12 @@ describe('/api/compare/products', () => {
     expect(body.products.length).toBeLessThanOrEqual(4);
   });
 });
+
+test('the full catalogue slug length works through the four-column comparison endpoint', async () => {
+  const slugs = [120, 121, 198, 220].map(n => 'x'.repeat(n));
+  for (const slug of slugs) {
+    db.prepare("INSERT INTO products (id, slug, name, status) VALUES (?, ?, 'Long name', 'published')").run(slug, slug);
+  }
+  const result = await call('?slugs=' + ['x'.repeat(221), ...slugs].join(','));
+  expect(result.body.products.map((row: { slug: string }) => row.slug)).toEqual(slugs);
+});

@@ -1,5 +1,9 @@
 # Deployment readiness — ALAYA INSIDER
 
+## 22 December 2026 | Shopper fixes from b7bacbbb
+
+The shopper changes on alaya/shopper-journeys-20261222 start from b7bacbbb. Verify both production hostnames, archive boundaries and comparison of long published slugs after CI and deployment. No data migration is required.
+
 ## 22 December 2026 | PR #419 verified live at fff340a4
 
 Hostinger served the merged commit on both domains without a manual upload. The live checker passed six of seven checks. The remaining failure concerned replacement characters on the homepage. Check again following the display fix. Rollback remains available by reverting the relevant PR.

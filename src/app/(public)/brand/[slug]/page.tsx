@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { headers } from 'next/headers';
 import { canonicalMeta, ogMeta } from '@/lib/seo';
@@ -44,11 +45,15 @@ export default async function BrandPage({ params }: { params: Promise<{ slug: st
   const brand = db.prepare('SELECT * FROM brands WHERE slug = ?').get(slug) as any;
   if (!brand) notFound();
 
+  const total = Number((db.prepare(`
+    SELECT COUNT(*) AS total FROM products
+    WHERE brand_id = ? AND status = 'published' AND deleted_at IS NULL
+  `).get(brand.id) as {total: number | string}).total);
   const rawProducts = db.prepare(`
     SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name
     FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id
     WHERE p.brand_id = ? AND p.status = 'published' AND p.deleted_at IS NULL
-    ORDER BY p.is_featured DESC, p.created_at DESC
+    ORDER BY p.is_featured DESC, p.created_at DESC, p.id ASC LIMIT 24
   `).all(brand.id);
 
   // Geo-aware enrichment: India → .in, US → .com (fallback .in), others → .in.
@@ -68,7 +73,7 @@ export default async function BrandPage({ params }: { params: Promise<{ slug: st
           <p className="mt-3 text-[14px] leading-relaxed text-ink-muted">{brand.description}</p>
         )}
         <p className="mt-4 text-[11.5px] text-ink-muted/80">
-          {products.length} {products.length === 1 ? 'product' : 'products'}
+          {total > 24 ? 'Showing 24 of ' : ''}{total} {total === 1 ? 'product' : 'products'}
         </p>
       </header>
       {products.length === 0 ? (
@@ -76,6 +81,13 @@ export default async function BrandPage({ params }: { params: Promise<{ slug: st
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
           {products.map((p: any, i: number) => <ProductCard key={p.id} product={p} index={i} />)}
+        </div>
+      )}
+      {total > products.length && (
+        <div className="mt-8 text-center">
+          <Link className="btn btn-primary" href={`/products?brand=${encodeURIComponent(brand.slug)}`}>
+            Browse all {total} products from {brand.name}
+          </Link>
         </div>
       )}
     </div>
