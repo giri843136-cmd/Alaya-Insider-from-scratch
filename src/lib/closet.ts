@@ -1,4 +1,4 @@
-import {validSlug,occasions,occasionOf,outfitUrl,shadeOf,type Occasion,type Slot,type Piece} from './wardrobe';
+import {MAX_LOOK_PICKS,MAX_PICK_TEXT,validSlug,occasions,occasionOf,outfitUrl,shadeOf,type Occasion,type Slot,type Piece} from './wardrobe';
 
 export type SavedLook={slug:string;mode:Occasion;name:string;picks:string[]};
 export type LookKey=Omit<SavedLook,'name'>;
@@ -7,7 +7,7 @@ export function isLook(s:unknown):s is LookKey{
   if(!s || typeof s!=='object')return false;
   const a=s as Partial<LookKey>;
   return validSlug(a.slug)&&typeof a.mode==='string'&&occasionOf(a.mode)===a.mode&&
-    Array.isArray(a.picks)&&a.picks.length>0&&a.picks.length<=4&&a.picks.every(validSlug)&&
+    Array.isArray(a.picks)&&a.picks.length>0&&a.picks.length<=MAX_LOOK_PICKS&&a.picks.every(validSlug)&&
     new Set([a.slug,...a.picks]).size===a.picks.length+1;
 }
 // Slugs contain only letters, digits and hyphens. No display text, shopper
@@ -17,7 +17,7 @@ export function packLooks(looks:LookKey[]){
   return '#closet-v1='+looks.map(s=>[occasions.indexOf(s.mode),s.slug,...s.picks].join('.')).join('~');
 }
 export function unpackLooks(hash:string):LookKey[]{
-  if(!hash.startsWith('#closet-v1=')||hash.length>46000)return [];
+  if(!hash.startsWith('#closet-v1=')||hash.length>40*(MAX_PICK_TEXT+224)+16)return [];
   const groups=hash.slice('#closet-v1='.length).split('~');
   if(groups.length>40)return [];
   const items=new Map<string,LookKey>();

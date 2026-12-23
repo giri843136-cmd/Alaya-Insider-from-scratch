@@ -1,5 +1,9 @@
 # Bug Tracker — ALAYA INSIDER
 
+## 24 December 2026 | Complete saved outfits from e727113
+
+Four-pick validation could hide saved combinations with five to eight supporting pieces. The page also cut off later swaps and the original grid lacked a third row. Valid larger entries still present on a device can display again. Already overwritten local entries cannot be recovered.
+
 ## 23 December 2026 | Wardrobe and 3D styling from 5e34bbf
 
 The old 3D handoff discarded the selected accessories. Preview rendering now consumes the current outfit. Unsupported shapes keep the original photos. Limited departments can borrow related listings from elsewhere. No automatic import or invented inventory. During baseline checks some public reads timed out. Avoid treating application-only tests as a mobile speed benchmark.

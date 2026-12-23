@@ -1,5 +1,9 @@
 # Deployment readiness — ALAYA INSIDER
 
+## 24 December 2026 | Complete saved outfits from e727113
+
+After merge, check the release SHA on both domains, then save and reopen a larger outfit and verify the final selected accessory. No database work is required.
+
 ## 23 December 2026 | Wardrobe and 3D styling from 5e34bbf
 
 Check both domains for the merged version, exact shared look recovery, retailer link preservation, original product categories and empty-room behaviour. Roll back by reverting this change. The saved look format remains compatible with 5e34bbf.

@@ -97,3 +97,13 @@ export function outfitUrl(slug:string,mode:Occasion,picks:string[]=[]){
   if(picks.length)q.set('picks',picks.join(','));
   return '/looks?'+q;
 }
+
+// The anchor has a separate URL field. Keep the server, editor and device
+// transfer limit in sync, including eight long imported product slugs.
+export const MAX_LOOK_PICKS=8;
+export const MAX_PICK_TEXT=MAX_LOOK_PICKS*221;
+export function parseLookPicks(value:string){
+  if(value.length>MAX_PICK_TEXT)return [];
+  const slugs=value.split(',');
+  return slugs.length<=MAX_LOOK_PICKS&&slugs.every(validSlug)?slugs:[];
+}
