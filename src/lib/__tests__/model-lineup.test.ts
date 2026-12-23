@@ -15,9 +15,19 @@ describe('model lineup data', () => {
     }
   });
 
+  it('the women model uses the six-view sheet (incl. head close-ups)', () => {
+    const women = LINEUP_MODELS.find((m) => m.id === 'women')!;
+    expect(women.angles!.map((a) => a.id)).toEqual([
+      'front', 'side', 'back', 'close-up', 'close-up-side', 'close-up-back',
+    ]);
+    for (const m of LINEUP_MODELS.filter((m) => m.id !== 'women')) {
+      expect(m.angles ?? ANGLES).toEqual(ANGLES);
+    }
+  });
+
   it('every angle card exists on disk', () => {
     for (const m of LINEUP_MODELS) {
-      for (const a of ANGLES) {
+      for (const a of m.angles ?? ANGLES) {
         const file = path.join(process.cwd(), 'public', modelImagePath(m.id, a.id).replace(/^\//, ''));
         expect(fs.existsSync(file)).toBe(true);
       }
@@ -39,6 +49,13 @@ describe('angleIndexForDegrees', () => {
   it('reserves the close-up for a full turn', () => {
     expect(angleIndexForDegrees(315)).toBe(4);
     expect(angleIndexForDegrees(300)).toBe(3);
+  });
+
+  it('honours a model-specific stop list', () => {
+    const women = LINEUP_MODELS.find((m) => m.id === 'women')!;
+    expect(angleIndexForDegrees(270, women.angles)).toBe(3);
+    expect(angleIndexForDegrees(330, women.angles)).toBe(5);
+    expect(angleIndexForDegrees(0, women.angles)).toBe(0);
   });
 });
 

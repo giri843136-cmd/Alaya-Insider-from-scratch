@@ -44,19 +44,32 @@ export interface LineupModel {
   summary: string;
   garments: readonly Garment[];
   accessories: readonly string[];
+  /**
+   * This model's own turntable stops. Defaults to ANGLES (front, side,
+   * back, three-quarter, close-up) when omitted. The women model comes
+   * from a richer sheet with three head close-ups, so she gets six.
+   */
+  angles?: readonly Angle[];
 }
 
 export const LINEUP_MODELS: readonly LineupModel[] = [
   {
     id: 'women',
     label: 'Women',
-    summary: 'Maroon crop top, denim shorts, white sneakers.',
+    summary: 'Black spaghetti-strap crop top, black denim shorts, barefoot.',
     garments: [
-      { part: 'Top', name: 'Maroon crop top', query: 'maroon crop top' },
-      { part: 'Bottom', name: 'Denim shorts', query: 'denim shorts' },
-      { part: 'Footwear', name: 'White sneakers', query: 'white sneakers' },
+      { part: 'Top', name: 'Black spaghetti-strap crop top', query: 'black crop top women' },
+      { part: 'Bottom', name: 'Black denim shorts', query: 'black denim shorts women' },
     ],
-    accessories: ['Gold earrings'],
+    accessories: ['Hoop earrings', 'Wristwatch', 'Bracelet'],
+    angles: [
+      { id: 'front', label: 'Front', degrees: 0 },
+      { id: 'side', label: 'Side', degrees: 90 },
+      { id: 'back', label: 'Back', degrees: 180 },
+      { id: 'close-up', label: 'Face close-up', degrees: 270 },
+      { id: 'close-up-side', label: 'Profile close-up', degrees: 315 },
+      { id: 'close-up-back', label: 'Back of head', degrees: 360 },
+    ],
   },
   {
     id: 'men',
@@ -98,17 +111,17 @@ export function modelImagePath(model: ModelId, angle: Angle['id']): string {
 }
 
 /**
- * Nearest turntable stop for a heading in degrees. The close-up stop is
- * reached only near a full turn (315°–360°), so a half spin lands on the
- * back and a three-quarter turn on the three-quarter view.
+ * Nearest turntable stop for a heading in degrees, over the given stop
+ * list (defaults to the shared ANGLES). The final stop is reached only
+ * near a full turn (315°–360°), so a half spin lands on the back.
  */
-export function angleIndexForDegrees(degrees: number): number {
+export function angleIndexForDegrees(degrees: number, angles: readonly Angle[] = ANGLES): number {
   const d = ((degrees % 360) + 360) % 360;
-  if (d >= 315) return ANGLES.length - 1;
-  return Math.round(d / 90) % 4;
+  if (d >= 315) return angles.length - 1;
+  return Math.min(angles.length - 1, Math.round(d / 90));
 }
 
 /** Next stop index, wrapping: front → side → back → three-quarter → close-up → front. */
-export function nextAngleIndex(index: number, dir: 1 | -1 = 1): number {
-  return (index + dir + ANGLES.length) % ANGLES.length;
+export function nextAngleIndex(index: number, dir: 1 | -1 = 1, count: number = ANGLES.length): number {
+  return (index + dir + count) % count;
 }

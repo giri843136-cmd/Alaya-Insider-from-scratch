@@ -31,20 +31,22 @@ export default function ModelLineup() {
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const model: LineupModel = LINEUP_MODELS.find((m) => m.id === modelId) ?? LINEUP_MODELS[0];
-  const angle = ANGLES[angleIndex];
+  const angles = model.angles ?? ANGLES;
+  const angle = angles[angleIndex];
+  const isCloseUp = angle.id.startsWith('close-up');
 
   const step = useCallback((dir: 1 | -1) => {
-    setAngleIndex((i) => nextAngleIndex(i, dir));
+    setAngleIndex((i) => nextAngleIndex(i, dir, angles.length));
     setAuto(false);
   }, []);
 
   useEffect(() => {
     if (!auto) return;
-    timer.current = setInterval(() => setAngleIndex((i) => nextAngleIndex(i, 1)), 2600);
+    timer.current = setInterval(() => setAngleIndex((i) => nextAngleIndex(i, 1, angles.length)), 2600);
     return () => {
       if (timer.current) clearInterval(timer.current);
     };
-  }, [auto]);
+  }, [auto, angles.length]);
 
   const pickModel = (id: ModelId) => {
     setModelId(id);
@@ -65,11 +67,11 @@ export default function ModelLineup() {
     setTilt(Math.max(-18, Math.min(18, dx * 0.35)));
     if (drag.current.acc >= DRAG_STEP) {
       drag.current.acc = 0;
-      setAngleIndex((i) => nextAngleIndex(i, 1));
+      setAngleIndex((i) => nextAngleIndex(i, 1, angles.length));
       setAuto(false);
     } else if (drag.current.acc <= -DRAG_STEP) {
       drag.current.acc = 0;
-      setAngleIndex((i) => nextAngleIndex(i, -1));
+      setAngleIndex((i) => nextAngleIndex(i, -1, angles.length));
       setAuto(false);
     }
   };
@@ -132,7 +134,7 @@ export default function ModelLineup() {
             role="slider"
             aria-label={`${model.label} model, showing ${angle.label} view. Use left and right arrow keys to rotate.`}
             aria-valuemin={0}
-            aria-valuemax={ANGLES.length - 1}
+            aria-valuemax={angles.length - 1}
             aria-valuenow={angleIndex}
             aria-valuetext={angle.label}
             tabIndex={0}
@@ -141,8 +143,8 @@ export default function ModelLineup() {
             onPointerMove={onPointerMove}
             onPointerUp={endPointer}
             onPointerCancel={endPointer}
-            className="relative mx-auto aspect-[3/4] max-h-[640px] w-full max-w-[520px] cursor-grab touch-pan-y overflow-hidden rounded-2xl bg-[#e8e4de] shadow-[0_24px_60px_-24px_rgba(31,43,51,0.35)] active:cursor-grabbing"
-            style={{ perspective: '1100px' }}
+            className="relative mx-auto h-[min(620px,76vh)] cursor-grab touch-pan-y overflow-hidden rounded-2xl bg-[#e8e4de] shadow-[0_24px_60px_-24px_rgba(31,43,51,0.35)] active:cursor-grabbing"
+            style={{ perspective: '1100px', aspectRatio: isCloseUp ? '4 / 3' : '1 / 3' }}
           >
             <div
               className="absolute inset-0 transition-transform duration-150 ease-out"
@@ -154,7 +156,7 @@ export default function ModelLineup() {
                 alt={`${model.label} model — ${angle.label} view`}
                 fill
                 sizes="(max-width: 640px) 90vw, 520px"
-                className="fade-in-up object-cover"
+                className={'fade-in-up ' + (isCloseUp ? 'object-cover' : 'object-contain')}
                 draggable={false}
               />
             </div>
@@ -173,7 +175,7 @@ export default function ModelLineup() {
               ←
             </button>
             <div className="flex items-center gap-2" aria-hidden="true">
-              {ANGLES.map((a, i) => (
+              {angles.map((a, i) => (
                 <button
                   key={a.id}
                   onClick={() => setAngleIndex(i)}
