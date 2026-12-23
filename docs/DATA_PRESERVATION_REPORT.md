@@ -1,5 +1,9 @@
 # ALAYA INSIDER — Data Preservation & Recovery Verification Report
 
+## 23 December 2026 | Shopping flow from decfbed
+
+Live checks used public pages only. All database writes for testing used temporary SQLite fixtures. No production catalogue, affiliate URL, schema, credentials or media changes.
+
 ## 22 December 2026 | Studio storefront from 89a8b8c
 
 Static assets, presentation and read-only catalogue filtering only. Local testing used isolated synthetic SQLite fixtures. No import, production record edits, media replacements or affiliate destination changes.

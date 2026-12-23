@@ -1,5 +1,9 @@
 # Implementation log — ALAYA INSIDER
 
+## 23 December 2026 | Shopping flow from decfbed
+
+Added a bounded department selection, title-first search, filtered result navigation and context-specific scene tabs. Moved the retailer panel ahead of long copy. Filtered volatile statements at render time and scoped similar products to the same subcategory.
+
 ## 22 December 2026 | Studio storefront from 89a8b8c
 
 Added editorial navigation, a panoramic three-scene cover with hotspots, a department gallery, linked lookbook, male and female meshes, local look save/restore and menswear title filters. The existing promotional artwork and category grid remain in the expandable index.

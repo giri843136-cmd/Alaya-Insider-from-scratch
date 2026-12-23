@@ -1,5 +1,9 @@
 # Test results — ALAYA INSIDER
 
+## 23 December 2026 | Shopping flow from decfbed
+
+The pre-release production build compiled. Nine focused Jest suites passed with 77 tests and 30 skipped. Synthetic Chromium checks exercised the homepage, saved products, compare, catalogue filters and electronics drawer. QA found a damaged separator in the shortlist and conflicting merchant labels on a mixed fixture, both addressed. Final results are recorded on the PR commit.
+
 ## 22 December 2026 | Studio storefront from 89a8b8c
 
 Local webpack build and 93 static pages compiled. Seven model and matching tests passed. Chromium exercised both models, wardrobe storage and menswear results on a synthetic database. Final release checks belong to the PR workflow run.

@@ -1,6 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+import WishlistButton from './WishlistButton';
+import CompareButton from './CompareButton';
 import { isLinkedSupplierImage } from '@/lib/linked-supplier-images';
 import ProductPlaceholder from './ProductPlaceholder';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -178,7 +180,7 @@ export default function ProductRail({
                 data-reveal
                 style={{ '--reveal-delay': `${Math.min(index, 7) * 45}ms` } as CSSProperties}
               >
-                <article className="rail-card group">
+                <article className="rail-card group relative">
                   <Link href={`/product/${p.slug}`} className="block" tabIndex={-1} aria-hidden="true">
                     <span className="relative block aspect-square overflow-hidden rounded-md bg-[#eae4da]">
                       {p.primary_image && isLinkedSupplierImage(p.primary_image) ? (
@@ -212,11 +214,14 @@ export default function ProductRail({
                       )}
                     </span>
                   </Link>
+                  <WishlistButton className="rail-save" product={{slug:p.slug,name:p.name,brand:p.brand_name,image:p.primary_image}} />
+                  <CompareButton className="rail-compare" product={{slug:p.slug,name:p.name,brand:p.brand_name,image:p.primary_image}} />
+                  {p.category_name && <span className="rail-dept">{p.category_name}</span>}
                   <h3 className="mt-2 line-clamp-2 text-[12.5px] leading-snug text-[#0f1111]">
                     <Link href={`/product/${p.slug}`} className="break-words hover:underline">{p.name}</Link>
                   </h3>
                   {p.brand_name && <p className="mt-0.5 truncate text-[11px] text-ink-muted">{p.brand_name}</p>}
-                  <p className="mt-auto pt-1.5 text-[11px] italic text-ink-muted/80">See today&apos;s price</p>
+                  <Link href={`/product/${p.slug}`} className="shop-detail-link" aria-label={'View details for '+p.name}>View details <span aria-hidden="true">→</span></Link>
                 </article>
               </div>
             ))}

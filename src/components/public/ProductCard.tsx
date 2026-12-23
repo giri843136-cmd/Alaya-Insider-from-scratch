@@ -161,15 +161,10 @@ export default function ProductCard({ product, index = 0, bestMatch = false }: P
           <Link href={href} className="line-clamp-2 break-words transition-colors duration-300 group-hover:text-plum">{p.name}</Link>
         </h3>
 
-        <div className="mt-auto flex items-end justify-between gap-3 pt-3">
-          <div className="min-w-0">
-            <p className="truncate text-[11.5px] text-ink-muted">See today&apos;s price</p>
-            {hasAffiliate && <PaidLinkTag className="mt-0.5" />}
-          </div>
-          <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded text-ink-muted/70 transition-all duration-300 group-hover:bg-forest group-hover:text-white">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M12 5l7 7-7 7" /></svg>
-          </span>
-        </div>
+        <Link href={href} className="shop-detail-link" aria-label={'View details for ' + p.name}>
+          View details <span aria-hidden="true">→</span>
+        </Link>
+        {hasAffiliate && <PaidLinkTag className="mt-0.5" />}
       </div>
     </article>
   );

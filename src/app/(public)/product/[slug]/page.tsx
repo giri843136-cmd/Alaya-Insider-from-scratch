@@ -1,3 +1,6 @@
+import { cache } from 'react';
+import { railLabel } from '@/lib/rail-product';
+import { listingNotes, shopperText } from '@/lib/shopper-copy';
 import { toBulletList } from '@/lib/bullets';
 import Link from 'next/link';
 import type { CSSProperties } from 'react';
@@ -30,7 +33,7 @@ import { productDetailParagraphs } from '@/lib/product-details';
 // Geo-aware rendering (visitor store) requires per-request evaluation.
 export const dynamic = 'force-dynamic';
 
-async function getProduct(slug: string) {
+const getProduct = cache(async function getProduct(slug: string) {
   ensureDbReady();
   const db = getDb();
   const product = db.prepare(`SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name, c.slug as category_slug, sc.name as subcategory_name
@@ -58,7 +61,12 @@ async function getProduct(slug: string) {
   };
 
   const related = db.prepare(`SELECT p.*, b.name as brand_name, c.name as category_name FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id
-    WHERE p.category_id = ? AND p.id != ? AND p.status = 'published' AND p.deleted_at IS NULL LIMIT 4`).all(product.category_id, product.id);
+    WHERE p.category_id = ? AND p.id != ? AND p.status = 'published' AND p.deleted_at IS NULL
+      AND (COALESCE(?, '') = '' OR p.subcategory_id = ?)
+      AND COALESCE(p.availability, '') <> 'out_of_stock'
+    ORDER BY CASE WHEN p.brand_id = ? THEN 0 ELSE 1 END, p.created_at DESC, p.id ASC LIMIT 4`).all(
+      product.category_id, product.id, product.subcategory_id || null, product.subcategory_id || null, product.brand_id || null
+    );
 
   // Geo-aware: India → .in; any detected non-India country → .com (or a
   // .com fallback when no US listing); undetected visitors → .in.
@@ -71,6 +79,13 @@ async function getProduct(slug: string) {
     enrichProductsWithLivePrice(related as any[], geo.store),
   ]);
   const enriched = mainEnriched[0];
+  const notes = listingNotes(product);
+  const bullets = (raw: unknown) => toBulletList(safeParse(raw)).map(shopperText).filter(Boolean);
+  const specs = safeParse(product.specifications, {});
+  const facts = Object.fromEntries(Object.entries(specs && typeof specs === 'object' && !Array.isArray(specs) ? specs : {})
+    .filter(([key, value]) => !/price|rating|^mrp$|discount|review count/i.test(key) && ['string','number'].includes(typeof value))
+    .map(([key, value]) => [key, shopperText(String(value))]));
+
 
   return {
     geo,
@@ -80,13 +95,14 @@ async function getProduct(slug: string) {
       // no consumer can ever render a non-http href and the unsafe string never
       // ships to the browser.
       ...withSafeAffiliateUrls(product),
+      ...notes,
       // Bullet cells: split each element too, so a row written before the pipe
       // rule ("a|b|c" in one cell) still reads as a list, not one run-on line.
-      benefits: toBulletList(safeParse(product.benefits)),
-      pros: toBulletList(safeParse(product.pros)),
-      cons: toBulletList(safeParse(product.cons)),
+      benefits: bullets(product.benefits),
+      pros: bullets(product.pros),
+      cons: bullets(product.cons),
       tags: toBulletList(safeParse(product.tags)),
-      specifications: safeParse(product.specifications, {}),
+      specifications: facts,
       additional_retailers: safeParse(product.additional_retailers, []),
       // TASK 4: no live_* fields are passed to the page — the enricher is a
       // no-op until an official price source is approved for display.
@@ -97,7 +113,7 @@ async function getProduct(slug: string) {
     },
     related: relatedWithPrices,
   };
-}
+});
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
@@ -189,7 +205,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     ...specificationEntries,
     ...(product.brand_name && !specificationKeys.has('brand') ? [['Brand', product.brand_name] as [string, string]] : []),
     ...(product.category_name && !specificationKeys.has('category') ? [['Category', product.category_name] as [string, string]] : []),
-    ...(product.subcategory_name && product.subcategory_name !== product.category_name && !specificationKeys.has('collection')
+    ...(product.subcategory_name && product.subcategory_name !== product.category_name && !specificationEntries.some(([, v])=>v===product.subcategory_name) && !specificationKeys.has('collection')
       ? [['Collection', product.subcategory_name] as [string, string]] : []),
     ...(product.marketplace && !specificationKeys.has('where to buy')
       ? [['Where to buy', String(product.marketplace)] as [string, string]] : []),
@@ -215,29 +231,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       ]} />
 
       <div className="product-overview grid grid-cols-1 gap-8 lg:grid-cols-[1.02fr_0.98fr] lg:gap-8">
-        {/* Media — sticky while the details scroll on desktop. */}
-        <div className="lg:sticky lg:top-[96px] lg:self-start">
-          <ProductGallery
-            images={galleryImages}
-            alt={product.image_alt || product.name}
-            fallbackName={product.name}
-            fallbackCategory={product.category_name ?? null}
-            fallbackSeed={product.india_asin ?? product.slug}
-            badge={
-              product.is_editors_pick ? (
-                <span className="absolute left-4 top-4 rounded-full bg-white/90 px-3 py-1.5 text-[9.5px] font-semibold uppercase tracking-[0.12em] text-accent backdrop-blur">Editor&apos;s Pick</span>
-              ) : product.is_trending ? (
-                <span className="absolute left-4 top-4 rounded-full bg-white/90 px-3 py-1.5 text-[9.5px] font-semibold uppercase tracking-[0.12em] text-accent backdrop-blur">Trending</span>
-              ) : null
-            }
-          />
-          <p className="mt-3 text-center text-[11px] text-ink-muted/60">
-            Check the retailer listing for product images, details and availability.
-          </p>
-        </div>
-
         {/* Details */}
-        <div className="min-w-0">
+        <div className="product-heading min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             {product.brand_name && <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-warm">{product.brand_name}</p>}
             {product.brand_name && product.category_name && <span aria-hidden="true" className="h-1 w-1 rounded-full bg-line-strong" />}
@@ -282,6 +277,61 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             </p>
           )}
 
+        </div>
+        {/* Media — sticky while the details scroll on desktop. */}
+        <div className="product-photos lg:sticky lg:top-[96px] lg:self-start">
+          <ProductGallery
+            images={galleryImages}
+            alt={product.image_alt || product.name}
+            fallbackName={product.name}
+            fallbackCategory={product.category_name ?? null}
+            fallbackSeed={product.india_asin ?? product.slug}
+            badge={
+              product.is_editors_pick ? (
+                <span className="absolute left-4 top-4 rounded-full bg-white/90 px-3 py-1.5 text-[9.5px] font-semibold uppercase tracking-[0.12em] text-accent backdrop-blur">Editor&apos;s Pick</span>
+              ) : product.is_trending ? (
+                <span className="absolute left-4 top-4 rounded-full bg-white/90 px-3 py-1.5 text-[9.5px] font-semibold uppercase tracking-[0.12em] text-accent backdrop-blur">Trending</span>
+              ) : null
+            }
+          />
+          <p className="mt-3 text-center text-[11px] text-ink-muted/60">
+            Check the retailer listing for product images, details and availability.
+          </p>
+        </div>
+
+        <aside className="product-buy-panel" aria-label="Shopping options">
+          {/* Destination Selector — client boundary gets an explicit allow-list:
+              the raw DB row (current_price, rating, review_count, …) must never
+              be serialized into the RSC flight payload (TASK 4). */}
+          <div id="buy" className="scroll-mt-24 overflow-hidden rounded-[12px] border border-line bg-white">
+            <div className="p-4 sm:p-5">
+              <ProductCTA product={{
+                id: product.id,
+                // The panel cannot name a shop it was never told about: the
+                // brand is what makes a deeplink read "Shop at ChicMe", and
+                // the Store name fields are the owner's own override.
+                brand_name: product.brand_name,
+                india_store_label: product.india_store_label,
+                global_store_label: product.global_store_label,
+                india_active: product.india_active,
+                global_active: product.global_active,
+                india_affiliate_url: product.india_affiliate_url,
+                us_affiliate_url: product.us_affiliate_url,
+                global_affiliate_url: product.global_affiliate_url,
+                amazon_in_url: product.amazon_in_url,
+                amazon_us_url: product.amazon_us_url,
+                amazon_url: product.amazon_url,
+                additional_retailers: Array.isArray(product.additional_retailers) ? product.additional_retailers : [],
+                live_store: product.live_store,
+              }} compact />
+              {/* The "(paid link)" tag now lives inside the panel, on the
+                  button itself; printing it again here showed it twice
+                  (owner, 2026-12-04). */}
+            </div>
+          </div>
+        </aside>
+        <div className="product-notes min-w-0">
+          {product.supplier && <p className="source-note">Details from the retailer’s listing. We haven’t tested this item.</p>}
           {safeDescription.description && (
             <p className="mt-4 text-[15px] leading-relaxed text-ink-muted">{safeDescription.description}</p>
           )}
@@ -329,52 +379,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             />
           </div>
 
-          <ul className="mt-6 grid grid-cols-1 gap-2 text-[11.5px] text-ink-muted/80 sm:grid-cols-3">
-            <li className="flex items-center gap-2">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" className="text-sage" aria-hidden="true"><path d="M20.6 13.4L11 3.8H4v7l9.6 9.6a2 2 0 002.8 0l4.2-4.2a2 2 0 000-2.8zM7.5 7.5h.01" /></svg>
-              View the retailer listing
-            </li>
-            <li className="flex items-center gap-2">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" className="text-sage" aria-hidden="true"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6" /></svg>
-              Check price with the retailer
-            </li>
-            <li className="flex items-center gap-2">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" className="text-sage" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>
-              Disclosure beside every link
-            </li>
-          </ul>
         </div>
-        <aside className="product-buy-panel" aria-label="Shopping options">
-          {/* Destination Selector — client boundary gets an explicit allow-list:
-              the raw DB row (current_price, rating, review_count, …) must never
-              be serialized into the RSC flight payload (TASK 4). */}
-          <div id="buy" className="scroll-mt-24 overflow-hidden rounded-[12px] border border-line bg-white">
-            <div className="p-4 sm:p-5">
-              <ProductCTA product={{
-                id: product.id,
-                // The panel cannot name a shop it was never told about: the
-                // brand is what makes a deeplink read "Shop at ChicMe", and
-                // the Store name fields are the owner's own override.
-                brand_name: product.brand_name,
-                india_store_label: product.india_store_label,
-                global_store_label: product.global_store_label,
-                india_active: product.india_active,
-                global_active: product.global_active,
-                india_affiliate_url: product.india_affiliate_url,
-                us_affiliate_url: product.us_affiliate_url,
-                global_affiliate_url: product.global_affiliate_url,
-                amazon_in_url: product.amazon_in_url,
-                amazon_us_url: product.amazon_us_url,
-                amazon_url: product.amazon_url,
-                additional_retailers: Array.isArray(product.additional_retailers) ? product.additional_retailers : [],
-                live_store: product.live_store,
-              }} compact />
-              {/* The "(paid link)" tag now lives inside the panel, on the
-                  button itself; printing it again here showed it twice
-                  (owner, 2026-12-04). */}
-            </div>
-          </div>
-        </aside>
+
       </div>
 
       {/* Pros / Cons */}
@@ -469,7 +475,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         </section>
       )}
 
-      {related.length > 0 && <ExploreTogether items={[product, ...related.slice(0, 2)].map((item: any) => ({ slug: item.slug, name: item.name, brand: item.brand_name || undefined, image: item.primary_image || undefined }))} />}
+      {related.length > 0 && <ExploreTogether items={[product, ...related.slice(0, 2)].map((item: any) => ({ slug: item.slug, name: railLabel(item.name), brand: item.brand_name || undefined, image: item.primary_image || undefined }))} />}
 
       {related.length > 0 && (
         <section className="mt-16">
@@ -483,7 +489,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7" /></svg>
             </Link>
           </div>
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-6">
             {related.map((p: any, i: number) => <ProductCard key={p.id} product={p} index={i} />)}
           </div>
         </section>

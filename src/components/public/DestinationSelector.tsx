@@ -81,11 +81,14 @@ export default function DestinationSelector({ product, compact = false }: Props)
       labelOverride ?? (key === 'in' ? p.india_store_label : p.global_store_label),
       p.brand_name,
     );
-    const provider = identity.store;
+    // An old US URL can coexist with the newer merchant name. Keep the
+    // visible store consistent with the actual Amazon link and disclosure.
+    const provider = identity.isAmazon && /^tata\s*cliq(?:\s|$)/i.test(identity.store)
+      ? resolveDestination(href, slot).store : identity.store;
     const amazon = identity.isAmazon;
-    const countryLabel = regionOverride || storeRegionLabel(identity, slot);
+    const countryLabel = regionOverride || (/^tata\s*cliq(?:\s|$)/i.test(provider) ? 'India' : storeRegionLabel(identity, slot));
     const flag = !amazon
-      ? (slot === 'india' ? '🇮🇳' : '🌍')
+      ? (countryLabel === 'India' ? '🇮🇳' : '🌍')
       : provider === 'amazon.in' ? '🇮🇳'
       : provider === 'amazon.com' ? '🇺🇸'
       : '🌍';
@@ -211,7 +214,7 @@ export default function DestinationSelector({ product, compact = false }: Props)
               Opens Amazon&apos;s shortened link — it takes you to the {d.provider} store.
             </p>
           )}
-          <p className="text-[12px] text-gray-400 mt-1 leading-relaxed">{honestPriceNote}</p>
+          <p className="text-[12px] text-ink-muted mt-1 leading-relaxed">{honestPriceNote}</p>
           <div
             className={
               isPrimary
@@ -237,7 +240,7 @@ export default function DestinationSelector({ product, compact = false }: Props)
         <h2 className={`font-semibold text-accent ${compact ? 'text-base' : 'text-[17px]'}`}>
           {allAmazon ? 'Buy on Amazon' : 'Where to buy'}
         </h2>
-        <p className="text-[13px] text-gray-400 mt-1">
+        <p className="sr-only">
           {primary.isAmazon
             ? `Opens ${primary.provider} in a new tab — the price and availability you see there are Amazon's.`
             : `Opens ${primary.provider} in a new tab — the price and availability you see there are ${primary.provider}'s.`}

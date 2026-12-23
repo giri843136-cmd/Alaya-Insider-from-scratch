@@ -218,7 +218,14 @@ function Stage({ kind, title, look, dismiss }: SceneProps & { dismiss?: () => vo
   );
 }
 
+const sceneSearch: Record<number,string[]> = {
+  50:['headphones','earbuds','speaker'],14:['smartphone','charger','power bank'],
+  51:['washing machine','dryer'],25:['perfume','fragrance'],30:['chair','lamp'],
+  48:['suitcase','trolley','backpack'],28:['yoga mat','fitness'],35:['stacking','puzzle'],
+  39:['backpack','bottle'],44:['drill','tool kit'],47:['planter','pot'],54:['gift','wrapping'],
+};
 function Products({
+  handset,
   room,
   close,
   dress,
@@ -226,19 +233,22 @@ function Products({
   male,
 }: {
   male: boolean;
+  handset:boolean;
   room: Room;
   close: () => void;
   dress: string;
   handbag: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [term, setTerm] = useState(room.kind === 0 ? (male ? 'shirt' : 'dress') : '');
+  const suggestions=sceneSearch[handset?14:room.kind] ?? [];
+  const [term, setTerm] = useState(room.kind === 0 ? (male ? 'shirt' : 'dress') : suggestions[0] || '');
   const [retry, setRetry] = useState(0);
   const [result, setResult] = useState<{ key: string; products: any[]; failed: boolean }>();
   const query = new URLSearchParams({ category: room.slug });
   if (term) {
     query.set('search', term);
-    query.set(
+    if(room.kind !== 0) query.set('sort','relevance');
+    else query.set(
       'atelier',
       term === 'dress' || term === 'shirt' ? dress : term === 'handbag' || term === 'trousers' ? handbag : term,
     );
@@ -299,6 +309,9 @@ function Products({
             ))}
           </div>
         )}
+        {room.kind!==0 && suggestions.length>0 && <div className={css.tabs}>
+          {[...suggestions,''].map(t=><button key={t} aria-pressed={term===t} onClick={()=>setTerm(t)}>{t||'All products'}</button>)}
+        </div>}
         {result?.key !== key ? (
           <p role="status">Loading products…</p>
         ) : result.failed ? (
@@ -306,7 +319,7 @@ function Products({
             Try loading products again
           </button>
         ) : !result.products.length ? (
-          <p>No matching products right now.</p>
+          <p>No matches for this selection. {term && <button className="underline" onClick={()=>setTerm('')}>See the whole department</button>}</p>
         ) : (
           <div className={css.cards}>
             {result.products.map((p) => (
@@ -314,8 +327,8 @@ function Products({
             ))}
           </div>
         )}
-        <Link className={css.primary} href={'/products?' + params}>
-          Browse full results →
+        <Link className={css.primary} href={result?.key===key && !result.products.length ? '/category/'+room.slug : '/products?' + params}>
+          {result?.key===key && !result.products.length ? 'Browse department' : 'Browse full results'} →
         </Link>
       </div>
     </dialog>
@@ -575,6 +588,7 @@ export default function Showroom({ departments }: { departments: Department[] })
       {shopping && room.is_live && (
         <Products
           room={room}
+          handset={handset}
           close={() => setShopping(false)}
           male={male}
           dress={male ? 'shirt-' + shades[fabric] : ['dress', shades[fabric], short ? 'midi' : 'maxi'].join('-')}

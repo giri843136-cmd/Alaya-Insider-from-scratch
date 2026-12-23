@@ -1,0 +1,34 @@
+import getDb from './db';
+import { railProduct } from './rail-product';
+
+type Department = {id:string; name:string; slug:string; isEmpty?:boolean};
+
+// One small candidate pool per department. Keep the original admin order,
+// skip rows already used by a home rail and never surface an empty category.
+export function departmentSelection(departments: Department[], reserved: Set<string>) {
+  const db=getDb();
+  const query=db.prepare(`WITH RECURSIVE tree(id) AS (
+    SELECT id FROM categories WHERE id = ?
+    UNION SELECT c.id FROM categories c JOIN tree t ON t.id=c.parent_id
+  )
+  SELECT p.id,p.name,p.slug,p.primary_image,p.image_alt,b.name AS brand_name
+  FROM products p LEFT JOIN brands b ON p.brand_id=b.id
+  WHERE p.category_id IN (SELECT id FROM tree) AND p.status='published'
+    AND p.deleted_at IS NULL AND COALESCE(p.availability,'')<>'out_of_stock'
+    AND COALESCE(p.primary_image,'')<>'' AND TRIM(p.name)<>''
+    AND ((p.india_active=1 AND COALESCE(p.india_affiliate_url,'')<>'')
+    OR (p.global_active=1 AND COALESCE(p.global_affiliate_url,'')<>''))
+  LIMIT 12`);
+  const seen=new Set(reserved);
+  const picks=[];
+  for(const dept of departments){
+    if(dept.isEmpty)continue;
+    const pool=query.all(dept.id) as Parameters<typeof railProduct>[0][];
+    const item=pool.find(p=>!seen.has(p.id));
+    if(!item)continue;
+    seen.add(item.id);
+    picks.push(railProduct({...item, category_name:dept.name}));
+    if(picks.length===8)break;
+  }
+  return picks;
+}
