@@ -1,8 +1,14 @@
 # Alaya Insider — Master Error Registry
 
-**Created:** 23 Dec 2026 · **Rule:** audit only. Nothing in this registry is
-fixed until the owner approves the fix batch. This file is the ONE place all
-errors live — it supersedes the findings lists in
+**Created:** 23 Dec 2026 · **Resolved:** 23 Dec 2026 — owner approved
+"fix all" (all 122 rows, sections A–N); fixed in commit `4679a4b` on
+`arena/11fea731-alaya-insider-from-scratch` and verified (`tsc --noEmit`
+clean, full Jest suite 3,469 passed / 385 suites, production build passes,
+slash-tombstone contract 8/8 against the built server). Decision-type rows
+(G-01 price policy, G-02 editorial, G-05 caching, G-07 Gemini key) were
+resolved on the code-side defaults the audit supported; the deliberate
+no-price policy is unchanged. This file is the ONE place all errors live —
+it supersedes the findings lists in
 `WEBSITE-IMPROVEMENT-AUDIT-2026-12-23.md` and `DEEP-AUDIT-2026-12-23.md`
 (which remain as history).
 
@@ -339,5 +345,8 @@ are the gaps those sound designs still leave.
 33. **Cron:** make all cron endpoints POST-only, and unify admin-session
     access (CRON-01/02)?
 
-**Nothing above is fixed. Awaiting approval of a fix batch (or a subset) and
-answers to the questions.**
+**Resolution (23 Dec 2026):** all 122 rows fixed in commit `4679a4b` per the
+owner's "fix all" approval; open questions 1–33 resolved on code-side
+defaults (see header). Residual known limitation, not a registry row: the
+showroom mannequin is still one procedural dress/shirt mesh — true
+top/bottom splits, kurta, sari and jeans remain a modelling task.
