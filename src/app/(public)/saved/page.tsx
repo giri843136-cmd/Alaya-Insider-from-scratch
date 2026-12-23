@@ -9,6 +9,8 @@ export const metadata = {
   ...ogMeta({ path: '/saved', title: 'Saved Items — Alaya Insider', allowSiteDefault: false }),
 };
 
+import SavedLooks from '@/components/looks/SavedLooks';
+
 export default function SavedPage() {
   return (
     <div className="container-page py-10 sm:py-14">
@@ -19,6 +21,7 @@ export default function SavedPage() {
           Kept on this device — no account, no sign-in. Tap the heart on any product to add it here.
         </p>
       </header>
+      <SavedLooks showEmpty/>
       <SavedList />
     </div>
   );

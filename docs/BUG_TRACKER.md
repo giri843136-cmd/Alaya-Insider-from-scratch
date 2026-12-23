@@ -1,5 +1,9 @@
 # Bug Tracker — ALAYA INSIDER
 
+## 23 December 2026 | Catalogue outfits from 41eebfc
+
+The previous clothing rail could suggest accessories without a coordinating garment. Outfit assembly now prioritises missing garments, screens incompatible audiences and retail regions and rechecks availability before display. Added a public route exemption after a local /looks request returned the generic 404. Unrecognised products and sparse categories can still have fewer than four supporting pieces.
+
 ## 23 December 2026 | Shopping and search follow-up from f6293c7
 
 The admin measurement ID was unused by the layout, SKU-matched imported canonical links credited the retailer, and midi styling exposed skirt pixels on the legs. Fixes include settings validation, reversible canonical handling and per-leg texture coordinates.

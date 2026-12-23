@@ -1,0 +1,97 @@
+import Database from 'better-sqlite3';
+import {complements} from '../complements';
+import {outfit} from '../outfits';
+import {describe as classify,shadeOf,occasionOf,outfitUrl} from '../wardrobe';
+import {classifyPublicResource} from '../public-404';
+
+jest.mock('@/lib/db',()=>({__esModule:true,default:()=>{throw Error('Use a fixture');}}));
+let db:Database.Database;
+beforeEach(()=>{
+  db=new Database(':memory:');
+  db.exec(`CREATE TABLE categories(id INTEGER PRIMARY KEY,name,slug,parent_id);
+    INSERT INTO categories VALUES(1,'Fashion','fashion',NULL),(2,'Women’s Wardrobe','women',1),
+      (3,'Men’s Wardrobe','men',1),(4,'Home','home',NULL),(5,'Footwear','shoes',1),(6,'Accessories','extras',1);
+    CREATE TABLE catalogue_revision(singleton,revision);
+    INSERT INTO catalogue_revision VALUES (1,0);
+    CREATE TABLE products(id INTEGER PRIMARY KEY,slug TEXT UNIQUE,name,category_id,subcategory_id,
+      primary_image,status DEFAULT 'published',deleted_at,availability,india_active DEFAULT 1,global_active DEFAULT 0,
+      india_affiliate_url DEFAULT 'https://shop.example/out',global_affiliate_url,us_affiliate_url,global_store_label,created_at);`);
+  const add=db.prepare('INSERT INTO products(slug,name,category_id,primary_image) VALUES(?,?,?,?)');
+  for(const [id,name,cat] of [
+    ['dress','White Floral Dress',2],['set','Red Kurta Pant Set',2],['blue','Blue Kurta',2],
+    ['shirt','Classic White Shirt',3],['denim','Blue Jeans',3],['slacks','Black Tailored Trousers',3],
+    ['pant','Beige Palazzo',2],['heels','Women’s Silver Heels',5],['flats','Women’s Black Flats',5],
+    ['shoes','Men’s Formal Loafers',5],['kicks','Men’s Casual Sneakers',5],['juttis','Women’s Juttis',5],
+    ['bag','Black Leather Tote',6],['second','Brown Handbag',6],['ear','Gold Stud Earrings',6],
+    ['wrist','Women’s Watch',6],['chain','Silver Bracelet',6],['junior','Girls Dress',2],['home','White Dress',4],['belt','Men’s Belt',6],
+    ['foreign','Women’s White Sneakers',5],['invalid','Women’s Black Sneakers',5],['sold','Women’s Sneakers',5],
+    ['draft','Women’s Black Sandals',5],['gone','Women’s Gold Wedges',5],['nopicture','White Dress',2],
+  ])add.run(id,name,cat,'/images/'+id+'.webp');
+  db.exec(`UPDATE products SET india_active=0,global_active=1,global_affiliate_url='https://shop.example/global' WHERE slug='foreign';
+    UPDATE products SET india_affiliate_url='javascript:invalid' WHERE slug='invalid';
+    UPDATE products SET availability='out_of_stock' WHERE slug='sold';
+    UPDATE products SET status='draft' WHERE slug='draft';
+    UPDATE products SET deleted_at='today' WHERE slug='gone';
+    UPDATE products SET primary_image='' WHERE slug='nopicture';`);
+});
+afterEach(()=>db.close());
+test('the public proxy lets the builder through and parameters round-trip',()=>{
+  expect(classifyPublicResource('/looks')).toBeNull();
+  expect(outfitUrl('dress','Work',['bag','ear'])).toBe('/looks?piece=dress&occasion=work&picks=bag%2Cear');
+  expect(occasionOf('unknown')).toBe('Everyday');
+});
+test('treat sets and separates differently, reject mismatched categories',()=>{
+  expect(classify('White T-shirt','Men’s Wardrobe')?.role).toBe('tee');
+  expect(classify('Chiffon Saree with Unstitched Blouse')?.role).toBe('sari');
+  expect(shadeOf('Cotton in Burgundy')).toBe('wine');
+  for(const title of ['Watch Strap','Kids Shirt','Unstitched Dress Material','Boxers'])expect(classify(title)).toBeNull();
+  expect(classify('Men’s Jeans','Women’s Wardrobe')).toBeNull();
+  expect(classify('Top','Footwear')).toBeNull();
+  expect(outfit(db,'blue')!.ensembles[0].slots[0].options[0].slug).toBe('pant');
+  expect(outfit(db,'set')!.ensembles[0].slots.map(s=>s.label)).not.toContain('Bottoms');
+});
+test('match clothing first, respecting the occasion and audience',()=>{
+  const [day,work]=outfit(db,'shirt')!.ensembles;
+  expect(day.slots.map(x=>x.options[0].slug)).toEqual(['denim','kicks','belt']);
+  expect(work.slots.map(x=>x.options[0].slug)).toEqual(['slacks','shoes','belt']);
+  expect(outfit(db,'ear')!.ensembles[0].slots[0].label).toBe('Outfit');
+  for(const e of outfit(db,'dress')!.ensembles){
+    expect(e.slots).toHaveLength(4);
+    const images=e.slots.flatMap(s=>s.options.map(x=>x.image));
+    expect(new Set(images).size).toBe(images.length);
+  }
+});
+test('private book-keeping and ineligible items never reach the outfit',()=>{
+  const result=JSON.stringify(outfit(db,'dress'));
+  for(const bad of ['draft','sold','gone','invalid','junior','nopicture','home','../dress']){
+    expect(outfit(db,bad)).toBeNull();
+    expect(result).not.toContain('"slug":"'+bad+'"');
+  }
+  expect(result).not.toMatch(/foreign|affiliate|shop\.example|javascript:/);
+  expect(outfit(db,'foreign')!.market).toBe('Worldwide');
+  db.exec("UPDATE products SET global_store_label='AJIO' WHERE slug='foreign'");
+  expect(outfit(db,'foreign')!.market).toBe('India');
+});
+test('reopen an exact edit, then replace an archived pick despite a warm cache',()=>{
+  const ids=['flats','second','ear','wrist'];
+  const read=()=>outfit(db,'dress','Work',ids)!;
+  expect(read().restored).toBe(true);
+  expect(read().ensembles[1].slots.find(x=>x.label==='Bag')!.options[0].slug).toBe('second');
+  db.exec("UPDATE products SET deleted_at='today' WHERE slug='second'");
+  expect(read().restored).toBe(false);
+  expect(JSON.stringify(read())).not.toContain('second.webp');
+  db.exec("UPDATE products SET availability='out_of_stock' WHERE slug='dress'");
+  expect(outfit(db,'dress')).toBeNull();
+});
+test('desk accessories share a market, omit drafts, duplicates and retailer configuration',()=>{
+  db.exec(`CREATE TABLE brands(id,name);
+    ALTER TABLE products ADD COLUMN image_alt;
+    ALTER TABLE products ADD COLUMN brand_id;
+    INSERT INTO products(slug,name,primary_image) VALUES ('lamp','Desk Lamp','/l.jpg'),('mouse','Wireless Mouse','/m.jpg'),
+      ('stand','Laptop Stand','/l.jpg'),('keyboard','Keyboard','/k.jpg');
+    UPDATE products SET india_active=0,global_active=1,global_affiliate_url='https://store.example' WHERE slug='keyboard';
+    UPDATE products SET status='draft' WHERE slug='mouse';`);
+  const data=complements({name:'Office Laptop',id:'abc',india_active:1,india_affiliate_url:'https://shop.example/link'},db);
+  expect(data?.products.map(x=>x.slug)).toEqual(['stand']);
+  expect(JSON.stringify(data)).not.toContain('affiliate');
+});

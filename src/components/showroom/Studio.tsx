@@ -212,9 +212,7 @@ export function StudioFashion() {
           <a className="studio-action studio-outline" href="#men">
             Men’s looks
           </a>
-          <a className="studio-text" href="#look">
-            Complete the look
-          </a>
+          <Link className="studio-text" href="/looks" prefetch={false}>Build an outfit ↗</Link>
         </div>
       </div>
     </section>

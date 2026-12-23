@@ -1,5 +1,9 @@
 # ALAYA INSIDER — Master Project Status Ledger
 
+## 23 December 2026 | Catalogue outfits from 41eebfc
+
+The production baseline was 41eebfc on both domains. This change adds /looks, four outfit occasions, editable suggestions on individual fashion pages, shareable combinations and device-local saved looks. Separate shopping suggestions cover desk, room, travel, coffee, laundry, beauty, sports and kitchen use cases where inventory supports them.
+
 ## 23 December 2026 | Shopping and search follow-up from f6293c7
 
 Release #427 was verified on both domains at f6293c7 with 56,954 published products. This follow-up connects listings to the 3D studio, normalizes matching retailer canonicals and prioritizes departments with live stock.

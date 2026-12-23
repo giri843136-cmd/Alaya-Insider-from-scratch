@@ -1,5 +1,9 @@
 # Deployment readiness — ALAYA INSIDER
 
+## 23 December 2026 | Catalogue outfits from 41eebfc
+
+After checks, verify both hosts on the same merge, /looks, /api/looks, four occasion states, saved links and unchanged retailer destinations. Revert the feature commit for rollback. Existing retailer data, analytics settings and storage require no migration.
+
 ## 23 December 2026 | Shopping and search follow-up from f6293c7
 
 Verify both live revision headers, visible counts, scoped supplier canonical preference, unchanged sponsored links, guide details, 3D reference and public visibility after deployment. The analytics configuration indicator does not establish delivery to Google.

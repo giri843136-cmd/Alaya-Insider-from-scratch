@@ -1,0 +1,135 @@
+'use client';
+import {useEffect,useRef,useState} from 'react';
+import Link from 'next/link';
+import {type Piece, type Wardrobe, type Occasion, roleNames, swatches, outfitUrl} from '@/lib/wardrobe';
+import {fitting} from '@/lib/fitting';
+import {SaveLook} from './SavedLooks';
+import css from './Looks.module.css';
+
+function Picture({item,priority=false}:{item:Piece;priority?:boolean}){
+  const [broken,setBroken]=useState(false);
+  return broken?<span className={css.unavailable}>{roleNames[item.role]}<br/>Photo unavailable</span>:
+    <img src={item.image} alt={item.name} referrerPolicy="no-referrer" loading={priority?'eager':'lazy'}
+      decoding="async" width={420} height={530} onError={()=>setBroken(true)}/>;
+}
+function ChangeIcon(){return <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M4 8h15l-4-4M20 16H5l4 4"/></svg>;}
+type Choices = Record<string,number[]>;
+export default function LookBoard({data,initial}:{data:Wardrobe;initial:Occasion}){
+  const {anchor,ensembles,market}=data;
+  const [mode,changeMode]=useState(initial);
+  const [choices,setChoices]=useState<Choices>({});
+  const [pins,setPins]=useState<string[]>([]);
+  const [edit,setEdit]=useState(-1);
+  const modal=useRef<HTMLDialogElement>(null);
+  const [message,tell]=useState('');
+  const [link,setLink]=useState('');
+  const [undo,setUndo]=useState<number[]|null>(null);
+  const plan=ensembles.find(p=>p.mode===mode)!;
+  const current=plan.slots.map((_,i)=>choices[mode]?.[i]??0);
+  const picks=plan.slots.map((s,i)=>s.options[current[i]]);
+  const all=[anchor,...picks];
+  const slugs=picks.map(p=>p.slug);
+  const url=outfitUrl(anchor.slug,mode,slugs);
+  const slot=plan.slots[edit];
+  const colours=Array.from(new Set(all.map(p=>p.shade).filter(Boolean)));
+  const studio=fitting(anchor.name);
+  const canMix=plan.slots.some(s=>s.options.length>1);
+  const locked=(i:number)=>pins.includes(mode+i);
+  const canRemix=plan.slots.some((s,i)=>s.options.length>1&&!locked(i));
+  function togglePin(i:number){
+    const id=mode+i;
+    setPins(prev=>prev.includes(id)?prev.filter(p=>p!==id):[...prev,id]);
+    tell(locked(i)?'This piece will change on remix.':'This piece will stay when you remix.');
+    setUndo(null);
+  }
+  useEffect(()=>{
+    if(!slot || !modal.current)return;
+    const dialog=modal.current;
+    dialog.showModal();
+    const old=document.body.style.overflow;document.body.style.overflow='hidden';
+    return ()=>{dialog.close();document.body.style.overflow=old;};
+  },[slot]);
+  function update(next:number[],reason:string,back=false){
+    setUndo(back?null:current);
+    setChoices(prev=>({...prev,[mode]:next}));
+    setEdit(-1);tell(reason);setLink('');
+  }
+  async function copy(){
+    const value=new URL(url,window.location.origin).href;
+    try{await navigator.clipboard.writeText(value);tell('Look link copied.');setLink('');}
+    catch{setLink(value);tell('Select the link to copy it.');}
+  }
+  return <>
+    <section className={css.board} aria-label="Outfit builder">
+      <header className={css.intro}>
+        <div className={css.kicker}>The outfit atelier</div>
+        <h1>Complete the <em>look</em></h1>
+        <p>One piece, four ways to wear it. Choose an occasion, then swap the details. {data.starters.length>0&&<a href="#start">Choose another piece ↓</a>}</p>
+      </header>
+      <div className={css.tabs} role="group" aria-label="Occasion">
+        {ensembles.map(e=><button key={e.mode} type="button" aria-pressed={mode===e.mode}
+          onClick={()=>{changeMode(e.mode);setUndo(null);tell('');setLink('');}}>{e.mode}</button>)}
+      </div>
+      <div className={css.composition}>
+        <div className={css.gallery} data-size={all.length}>
+          {all.map((piece,i)=><div key={piece.slug} className={css.tile}>
+            <Link href={'/product/'+piece.slug} prefetch={false} aria-label={'View '+piece.name}>
+              <Picture item={piece} priority/>
+              <span className={css.tag}>{i===0?'Your piece':roleNames[piece.role]}</span>
+            </Link>
+            {i>0&&plan.slots[i-1].options.length>1&&<button type="button" aria-label={'Swap '+plan.slots[i-1].label} onClick={()=>setEdit(i-1)}><ChangeIcon/></button>}
+          </div>)}
+        </div>
+        <div className={css.caption}>
+          <div className={css.palette} aria-label={'Outfit colours '+colours.join(', ')}>{colours.map(colour=><i key={colour} title={colour} style={{backgroundColor:swatches[colour]}}/>)}</div>
+          <span>{market} · {all.length} {all.length===1?'piece':'pieces'}</span>
+          {studio&&<Link prefetch={false} href={'/showroom?piece='+anchor.slug+'#showroom/fashion'}>Style in 3D ↗</Link>}
+        </div>
+      </div>
+      <div className={css.details}>
+        {plan.slots.length>0?<><p className={css.note}>{plan.note}</p>
+          <div className={css.actions}>
+            {canMix&&<button className={css.remix} disabled={!canRemix} onClick={()=>update(plan.slots.map((s,i)=>locked(i)?current[i]:(current[i]+1)%s.options.length),'Remixed the unpinned pieces.')}><ChangeIcon/>Remix</button>}
+            <SaveLook value={{slug:anchor.slug,name:anchor.name,mode,picks:slugs}} feedback={tell}/>
+            <button onClick={copy}>Copy link</button>
+          </div>
+          {link&&<input aria-label="Look link" readOnly value={link} onFocus={e=>e.currentTarget.select()} className={css.copy}/>}
+          <div className={css.feedback} role="status">{message}{undo&&<button onClick={()=>update(undo,'Restored the previous combination.',true)}>Undo</button>}</div>
+          {!data.restored&&<p>Some saved items are no longer available together. Showing current alternatives.</p>}
+        </>:<p className={css.note}>No matching pieces in this market yet. Try a different starting piece below.</p>}
+        <div className={css.line}><h2>Shop the pieces</h2><Link href="/saved#saved-looks">Saved looks ↗</Link></div>
+        <ol className={css.list}>
+          {all.map((p,i)=><li key={p.slug}>
+            <Link href={'/product/'+p.slug} prefetch={false}>
+              <span className={css.order}>0{i+1}</span><span><small>{roleNames[p.role]}</small>{p.name}</span>
+            </Link>
+            {i>0&&plan.slots[i-1].options.length>1?
+            <div className={css.controls}>
+              <button type="button" aria-label={'Pin '+plan.slots[i-1].label+' for remix'} aria-pressed={locked(i-1)} onClick={()=>togglePin(i-1)}>{locked(i-1)?'Pinned':'Pin'}</button>
+              <button type="button" onClick={()=>setEdit(i-1)} aria-label={'Change '+plan.slots[i-1].label}>Swap</button>
+            </div>:
+            <Link className={css.open} href={'/product/'+p.slug} prefetch={false}>View ↗</Link>}
+          </li>)}
+        </ol>
+        <p className={css.disclosure}>Each item opens its own product page. Check size, stock and current price with the retailer. We may earn a commission.</p>
+      </div>
+    </section>
+    {data.starters.length>0&&<section className={css.more} id="start">
+      <div className={css.line}><h2>Start with another piece</h2><Link href="/products?category=fashion">All fashion ↗</Link></div>
+      <div className={css.scroll}>{data.starters.map(p=><Link key={p.slug} href={outfitUrl(p.slug,mode)} prefetch={false}>
+        <div><Picture item={p}/></div><strong>{roleNames[p.role]} ↗</strong><span>{p.name}</span>
+      </Link>)}</div>
+    </section>}
+    {slot&&<dialog className={css.modal} ref={modal} onCancel={()=>setEdit(-1)}
+      aria-label={'Swap '+slot.label} onClick={e=>{if(e.target===e.currentTarget)setEdit(-1);}}>
+      <div>
+        <div className={css.line}><h2>Choose {slot.label.toLowerCase()}</h2><button aria-label="Close options" onClick={()=>setEdit(-1)}>×</button></div>
+        <p>Keep the rest of your look as it is.</p>
+        <div className={css.alternatives}>{slot.options.map((p,index)=><button key={p.slug} aria-pressed={index===current[edit]} onClick={()=>{
+          if(index===current[edit]){setEdit(-1);return;}
+          update(current.map((v,i)=>i===edit?index:v),'Updated '+slot.label.toLowerCase()+'.');
+        }}><div><Picture item={p} priority/></div><small>{index===current[edit]?'Selected':'Use this piece'}</small><span>{p.name}</span></button>)}</div>
+      </div>
+    </dialog>}
+  </>;
+}
