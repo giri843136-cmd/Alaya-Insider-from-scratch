@@ -1,5 +1,9 @@
 # ALAYA INSIDER — Data Preservation & Recovery Verification Report
 
+## 23 December 2026 | Catalogue outfits from 41eebfc
+
+Read-only catalogue queries. No schema change, media write, import, partner URL rewrite or new credential. QA uses disposable local SQLite databases, placeholder retailer URLs and local image substitutes. Browser saves use alaya.looks.v1 with a maximum of 40 combinations. Only public slugs and the occasion go into shared links.
+
 ## 23 December 2026 | Shopping and search follow-up from f6293c7
 
 No catalogue migrations, product deletions, new imports, price updates, file replacements or shopping link changes. Original canonical fields stay intact. Settings > Product search visibility can restore the supplier preference. Never publish unverified drafts to fill sparse departments.

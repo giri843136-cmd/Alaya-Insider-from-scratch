@@ -1,5 +1,9 @@
 # Test results — ALAYA INSIDER
 
+## 23 December 2026 | Catalogue outfits from 41eebfc
+
+Local production build and TypeScript passed. Chromium confirmed the outfit view at 320, 390, 768 and 1440 px, including swap, pin, remix, undo, save, share and reopen with local placeholder photos. 48 tests passed across seven targeted suites including outfit and setup coverage. A disposable 54,230-row repeated-sample SQLite benchmark dropped from about 1.52 s to 0.36 s for first assembly with the subcategory limit. This is a local microbenchmark. See the candidate checks for full-suite results.
+
 ## 23 December 2026 | Shopping and search follow-up from f6293c7
 
 104 focused tests passed in 9 suites. Tested filtering, out-of-range pagination, revision changes, draft exclusion, canonical rollback and style defaults on isolated fixtures. The production build and full suite for the published commit run in CI.

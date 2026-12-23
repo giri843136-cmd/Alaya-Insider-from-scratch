@@ -1,5 +1,9 @@
 # ALAYA INSIDER — First-Party Source File Inventory
 
+## 23 December 2026 | Catalogue outfits from 41eebfc
+
+Base 41eebfc2db87234bd808881f34c92552a07fa5af. Added the looks page, loading state and API, components/looks, wardrobe, outfits, shopping-markets and outfit tests. Updated the public route guard, sitemap, product and saved views, showroom and navigation, card actions and complements.
+
 ## 23 December 2026 | Shopping and search follow-up from f6293c7
 
 The sample includes 15 published Tata CLiQ listings with matching product IDs. Nine of their canonical values carried a campaign parameter. The showroom uses existing studio portraits and procedural meshes. Listing images are visual references, not measurements or individual garment scans.

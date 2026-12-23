@@ -77,6 +77,8 @@ function buildUncached(db: ReturnType<typeof getDb>): SitemapEntry[] {
     { url: `${baseUrl}/products`, changeFrequency: 'daily', priority: 0.9 },
     { url: `${baseUrl}/categories`, changeFrequency: 'weekly', priority: 0.8 },
     { url: `${baseUrl}/journal`, changeFrequency: 'daily', priority: 0.8 },
+    { url: `${baseUrl}/looks`, changeFrequency: 'daily', priority: 0.8 },
+    { url: `${baseUrl}/showroom`, changeFrequency: 'weekly', priority: 0.7 },
     { url: `${baseUrl}/collections`, changeFrequency: 'weekly', priority: 0.7 },
     { url: `${baseUrl}/brands`, changeFrequency: 'weekly', priority: 0.7 },
     { url: `${baseUrl}/about`, changeFrequency: 'monthly', priority: 0.5 },

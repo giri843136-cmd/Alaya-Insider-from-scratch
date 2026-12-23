@@ -1,5 +1,9 @@
 # Implementation log — ALAYA INSIDER
 
+## 23 December 2026 | Catalogue outfits from 41eebfc
+
+Added wardrobe title and category classification, occasion scoring, market checks, a bounded per-subcategory sample and live finalist checks. Direct and saved listings are read individually. Added pin, swap, remix, undo, copy, save and remove actions. Retail buttons still live on individual product pages.
+
 ## 23 December 2026 | Shopping and search follow-up from f6293c7
 
 Added six buying checklists, live-room navigation, saved jewellery and reference-based dress and shirt styling. Narrow filter requests now load full rows only for the displayed IDs. The filter menu uses a 30-second cache keyed by database and content revision.

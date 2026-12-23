@@ -468,6 +468,7 @@ export default function Showroom({ departments, piece }: { departments: Departme
             ) : (
               <span className={css.preview}>Preview only · No listings yet</span>
             )}
+            {fashion && room.is_live && <Link prefetch={false} href={piece?'/looks?piece='+piece.slug:'/looks'}>Build an outfit ↗</Link>}
             <Link href={room.is_live ? '/category/' + room.slug : '/products'}>
               {room.is_live ? 'Browse ' + room.name : 'Browse all products'} →
             </Link>

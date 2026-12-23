@@ -1,3 +1,6 @@
+import OutfitPreview from '@/components/looks/OutfitPreview';
+import {shoppingMarkets} from '@/lib/shopping-markets';
+import {describe,validSlug,fashionGroup} from '@/lib/wardrobe';
 import { fitting } from '@/lib/fitting';
 import { editorialCanonical } from '@/lib/storefront-settings';
 import { cache } from 'react';
@@ -194,7 +197,10 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
    * reduced, check today's price" — which is true, useful, and still sends them
    * to the shop for the number.
    */
-  const extras=soldOut || product.conflict ? null : complements(product);
+  const styleable=fashionGroup(product.category_name) && !soldOut && !product.conflict && product.primary_image && validSlug(product.slug) &&
+    shoppingMarkets(product)>0 &&
+    describe(product.name,product.category_name||'',product.subcategory_name||'');
+  const extras=soldOut || product.conflict || styleable ? null : complements(product);
   const priceDropped = Number(product.current_price) > 0
     && Number(product.previous_price) > 0
     && Number(product.previous_price) > Number(product.current_price);
@@ -344,6 +350,9 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           </div>
         </aside>
         <div className="product-notes min-w-0">
+          {styleable && <Link prefetch={false} className="studio-entry build-look" href={'/looks?piece='+product.slug}>
+            <span>Build an outfit with this piece</span><span aria-hidden="true">↗</span>
+          </Link>}
           {!soldOut && !product.conflict && fitting(product.name) && (
             <Link className="studio-entry" href={'/showroom?piece='+encodeURIComponent(product.slug)+'#showroom/fashion'} prefetch={false}>
               <span>Style a similar look in 3D</span><span aria-hidden="true">↗</span>
@@ -493,6 +502,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         </section>
       )}
 
+      {styleable && <OutfitPreview key={product.slug} slug={product.slug}/>}
       {extras && <div className="shop-window extras">
         <ProductRail title={extras.title} href="/collections" linkLabel="Collections" products={extras.products}/>
         <p>Selected from the catalogue. Check colours, dimensions and compatibility before buying.</p>

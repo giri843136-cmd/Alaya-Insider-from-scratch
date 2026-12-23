@@ -1,3 +1,4 @@
+import {describe,validSlug,fashionGroup} from '@/lib/wardrobe';
 import { railLabel } from '@/lib/rail-product';
 import Link from 'next/link';
 import { productGalleryImages } from '@/lib/product-gallery';
@@ -164,6 +165,10 @@ export default function ProductCard({ product, index = 0, bestMatch = false }: P
         <Link href={href} className="shop-detail-link" aria-label={'View details for ' + p.name}>
           View details <span aria-hidden="true">→</span>
         </Link>
+        {fashionGroup(p.category_name) && p.primary_image && !p.conflict && p.availability!=='out_of_stock' && validSlug(p.slug) &&
+          (p.india_active==null && p.global_active==null || p.india_active || p.global_active) ?
+          describe(p.name,p.category_name||'',p.subcategory_name||'') &&
+          <Link className="outfit-card-link" href={'/looks?piece='+p.slug} prefetch={false} aria-label={'Style this piece, '+p.name}>Style this piece ↗</Link> : null}
         {hasAffiliate && <PaidLinkTag className="mt-0.5" />}
       </div>
     </article>

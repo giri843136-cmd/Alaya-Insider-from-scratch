@@ -255,7 +255,7 @@ export default function Header({
           </button>
 
           <Link href="/showroom" className="chrome-link shrink-0 font-semibold">3D Showroom</Link>
-          <Link href="/#fashion-studio" className="chrome-link shrink-0">Outfit Atelier</Link>
+          <Link href="/looks" prefetch={false} className="chrome-link shrink-0">Outfit builder</Link>
           <Link href="/products" className="chrome-link shrink-0">Catalogue</Link>
           {navDepartments.map((category) => (
             <Link key={category.slug} href={`/category/${category.slug}`} className="chrome-link shrink-0">
@@ -312,6 +312,7 @@ export default function Header({
               <ul className="space-y-1.5">
                 <li><Link href="/products?sort=popular" onClick={() => setMenuOpen(false)} className="text-[13px] text-ink-muted hover:text-[#0f1111] hover:underline">Trending products</Link></li>
                 <li><Link href="/products?editors_pick=true" onClick={() => setMenuOpen(false)} className="text-[13px] text-ink-muted hover:text-[#0f1111] hover:underline">Editor&apos;s picks</Link></li>
+                <li><Link href="/looks" prefetch={false} onClick={() => setMenuOpen(false)} className="text-[13px] text-ink-muted hover:underline">Outfit builder</Link></li>
                 <li><Link href="/collections" onClick={() => setMenuOpen(false)} className="text-[13px] text-ink-muted hover:text-[#0f1111] hover:underline">Collections</Link></li>
                 <li><Link href="/brands" onClick={() => setMenuOpen(false)} className="text-[13px] text-ink-muted hover:text-[#0f1111] hover:underline">Brands</Link></li>
                 <li><Link href="/journal" onClick={() => setMenuOpen(false)} className="text-[13px] text-ink-muted hover:text-[#0f1111] hover:underline">Buying guides</Link></li>
@@ -357,6 +358,7 @@ export default function Header({
               <nav aria-label="Mobile shop" className="mb-5 space-y-0.5">
                 {[
                   { href: '/showroom', label: '3D Showroom' },
+                  { href: '/looks', label: 'Outfit builder' },
                   { href: '/products', label: 'Shop all' },
                   { href: '/products?sort=popular', label: 'Trending products' },
                   { href: '/products?editors_pick=true', label: "Editor's picks" },
