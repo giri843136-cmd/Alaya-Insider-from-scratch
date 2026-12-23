@@ -1,6 +1,6 @@
 import Database from 'better-sqlite3';
 import {complements} from '../complements';
-import {outfit} from '../outfits';
+import {outfit,wardrobePieces} from '../outfits';
 import {describe as classify,shadeOf,occasionOf,outfitUrl} from '../wardrobe';
 import {classifyPublicResource} from '../public-404';
 
@@ -94,4 +94,9 @@ test('desk accessories share a market, omit drafts, duplicates and retailer conf
   const data=complements({name:'Office Laptop',id:'abc',india_active:1,india_affiliate_url:'https://shop.example/link'},db);
   expect(data?.products.map(x=>x.slug)).toEqual(['stand']);
   expect(JSON.stringify(data)).not.toContain('affiliate');
+});
+test('only a live and public subset can re-enter a wardrobe',()=>{
+  const picks=wardrobePieces(db,['dress','home','invalid','draft','sold','gone','dress','belt']);
+  expect(picks.map(p=>p.slug)).toEqual(['dress','belt']);
+  expect(Object.keys(picks[0]).sort()).toEqual(['image','name','role','shade','slug']);
 });

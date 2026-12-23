@@ -1,4 +1,5 @@
 'use client';
+import RoomShelf from './RoomShelf';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import type { Reference } from '@/lib/fitting';
@@ -50,7 +51,7 @@ function savedSelection() {
   }
   return '';
 }
-type Look = { jewels: boolean; male: boolean; trouser: string; color: string; short: boolean; bag: string };
+type Look = import('@/lib/look-preview').StyleModel;
 type SceneProps = { kind: number; title: string; look: Look };
 function Enlarged({ scene, close }: { scene: SceneProps; close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -70,14 +71,15 @@ function Enlarged({ scene, close }: { scene: SceneProps; close: () => void }) {
     </dialog>
   );
 }
-function Stage({ kind, title, look, dismiss }: SceneProps & { dismiss?: () => void }) {
+export function Stage({ kind, title, look, dismiss }: SceneProps & { dismiss?: () => void }) {
   const [expanded, setExpanded] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
   const view = useRef<Render | null>(null);
   const pointer = useRef<{ id: number; x: number; y: number } | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [retry, setRetry] = useState(0);
-  const { color, short, bag, male, trouser, jewels } = look;
+  const {male}=look;
+  const signature=JSON.stringify(look);
   useEffect(() => {
     let alive = true;
     function failed() {
@@ -111,8 +113,8 @@ function Stage({ kind, title, look, dismiss }: SceneProps & { dismiss?: () => vo
     };
   }, [retry]);
   useEffect(() => {
-    if (state === 'ready') view.current?.update(kind, { color, short, bag, male, trouser, jewels });
-  }, [kind, color, short, bag, male, trouser, jewels, state, retry]);
+    if (state === 'ready') view.current?.update(kind, JSON.parse(signature));
+  }, [kind, signature, state, retry]);
   const rotate = (x: number) => view.current?.rotate(x);
   const zoom = (amount: number) => view.current?.zoom(amount);
   const reset = () => view.current?.reset();
@@ -466,7 +468,7 @@ export default function Showroom({ departments, piece }: { departments: Departme
                 {fashion ? 'Shop the look' : 'Shop this department'} <span aria-hidden="true">→</span>
               </button>
             ) : (
-              <span className={css.preview}>Preview only · No listings yet</span>
+              <span className={css.preview}>Preview · Explore the scene</span>
             )}
             {fashion && room.is_live && <Link prefetch={false} href={piece?'/looks?piece='+piece.slug:'/looks'}>Build an outfit ↗</Link>}
             <Link href={room.is_live ? '/category/' + room.slug : '/products'}>
@@ -615,6 +617,7 @@ export default function Showroom({ departments, piece }: { departments: Departme
           </button>
         </div>
       </div>
+      {!fashion&&!handset&&<RoomShelf room={room.slug} key={room.slug}/>}
       {shopping && room.is_live && (
         <Products
           room={room}

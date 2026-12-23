@@ -1,5 +1,9 @@
 # Bug Tracker — ALAYA INSIDER
 
+## 23 December 2026 | Wardrobe and 3D styling from 5e34bbf
+
+The old 3D handoff discarded the selected accessories. Preview rendering now consumes the current outfit. Unsupported shapes keep the original photos. Limited departments can borrow related listings from elsewhere. No automatic import or invented inventory. During baseline checks some public reads timed out. Avoid treating application-only tests as a mobile speed benchmark.
+
 ## 23 December 2026 | Catalogue outfits from 41eebfc
 
 The previous clothing rail could suggest accessories without a coordinating garment. Outfit assembly now prioritises missing garments, screens incompatible audiences and retail regions and rechecks availability before display. Added a public route exemption after a local /looks request returned the generic 404. Unrecognised products and sparse categories can still have fewer than four supporting pieces.

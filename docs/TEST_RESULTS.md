@@ -1,5 +1,9 @@
 # Test results — ALAYA INSIDER
 
+## 23 December 2026 | Wardrobe and 3D styling from 5e34bbf
+
+On base 5e34bbf, seven focused suites passed with 59 tests. Chromium verified interaction and a two-profile QR payload transfer using isolated local products, including pinned remix, undo, saved picks, duplicate-safe transfer data and personalised choice. Layout checks covered 320, 390, 768 and 1440 px. The final candidate checks record the complete suite.
+
 ## 23 December 2026 | Catalogue outfits from 41eebfc
 
 Local production build and TypeScript passed. Chromium confirmed the outfit view at 320, 390, 768 and 1440 px, including swap, pin, remix, undo, save, share and reopen with local placeholder photos. 48 tests passed across seven targeted suites including outfit and setup coverage. A disposable 54,230-row repeated-sample SQLite benchmark dropped from about 1.52 s to 0.36 s for first assembly with the subcategory limit. This is a local microbenchmark. Full lint passed. The first full run on 25d752a flagged the new public path in the authorization inventory. Added a reason for the anonymous read-only endpoint. The guard and outfit retest passed all 15 tests. Additional Chromium checks passed for keyboard cancellation, removal, unavailable saved items and blocked storage and clipboard. See the final candidate checks for full-suite results.
