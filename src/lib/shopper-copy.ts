@@ -59,3 +59,19 @@ export function fitsDepartment(dept: string, name: string, type: string) {
   if (/racket|racquet/i.test(type) && /\b(football|soccer|cricket)\b/i.test(name)) return false;
   return true;
 }
+
+// Product identity is more important than a plausible-sounding description.
+// The Select/Platinum listing currently mixes two different motor ratings.
+export function specificationConflict(row: Record<string,unknown>) {
+  return row.slug==='wonderchef-select-mixer-grinder-750w-with-4-jar-black-1-5-l-mp000000024024600' &&
+    /750\s*w/i.test(String(row.name)) && /550\s*w/i.test(String(row.short_description)+' '+String(row.full_description));
+}
+
+export function publicFacts(input: Record<string,unknown>, row:Record<string,unknown>) {
+  const fields=Object.entries(input||{}).filter(([key,value])=>{
+    if(/price|rating|^mrp$|discount|review count/i.test(key))return false;
+    if(row.subcategory_name && /^(type|collection|category|subcategory|department)$/i.test(key))return false;
+    return ['string','number'].includes(typeof value);
+  });
+  return Object.fromEntries(fields.map(([key,value])=>[key,shopperText(String(value))]));
+}

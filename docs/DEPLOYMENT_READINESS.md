@@ -1,5 +1,9 @@
 # Deployment readiness — ALAYA INSIDER
 
+## 23 December 2026 | Catalogue and showroom from aef40e6
+
+Verify the exact host revision, both hostnames, catalogue count, filters, collections and each corrected slug. Review missing data and failed syncs under Analytics. No synthetic catalogue imports are included.
+
 ## 23 December 2026 | Live verification of 11a7440
 
 #425 served on apex and www with current runtime and passing media checks. Check duplicate text again on the original 12 pages after the follow-up.

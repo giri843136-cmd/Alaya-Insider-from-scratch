@@ -3,6 +3,7 @@ import { ensureDbReady } from '@/lib/init';
 import type { CSSProperties } from 'react';
 import getDb from '@/lib/db';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
+import { guideSets } from '@/lib/shopping-guides';
 import CompareBoard from '@/components/public/CompareBoard';
 import Link from 'next/link';
 import { canonicalMeta, ogMeta } from '@/lib/seo';
@@ -44,6 +45,7 @@ export default function CompareIndexPage() {
   ensureDbReady();
   // Explicit column list (allow-list habit): only public-safe fields are read.
   const db = getDb();
+  const guides = guideSets();
   const comparisons = db
     .prepare(
       `SELECT title, slug, description, product_ids FROM comparisons WHERE status = 'published' ORDER BY created_at DESC`,
@@ -59,7 +61,7 @@ export default function CompareIndexPage() {
       <header className="mb-8 max-w-2xl border-b border-line pb-6">
         <h1 className="shop-h1">Compare</h1>
         <p className="section-subtitle">
-          Put any products side by side yourself — or read the comparisons we have already published.
+          Choose up to four products or start with a selection below. Check the details side by side before you buy.
         </p>
       </header>
 
@@ -70,15 +72,19 @@ export default function CompareIndexPage() {
 
       <div className="mb-5 border-b border-line pb-4">
         <h2 className="font-display text-[clamp(1.35rem,2.2vw,1.9rem)] leading-tight tracking-[-0.02em] text-ink">
-          Published comparisons
+          {availableComparisons.length ? 'Published comparisons' : 'Start with a shortlist'}
         </h2>
         <p className="mt-1.5 text-[13px] leading-relaxed text-ink-muted">
-          The ones written up, with the reasoning behind each pick.
+          {availableComparisons.length ? 'Read the reasoning behind each pick.' : 'Based on retailer listings. These selections open separately from your own list.'}
         </p>
       </div>
 
       {availableComparisons.length === 0 ? (
-        <p className="text-ink-muted">No comparisons published yet.</p>
+        <div className="guide-pairs">{guides.map(g=><article key={g.search}>
+          <h3>{g.title}</h3><p>{g.note}</p>
+          <div>{g.products.slice(0,3).map(p=><Link key={p.slug} href={'/product/'+p.slug}>{p.name}</Link>)}</div>
+          <Link href={g.compare}>Compare side by side →</Link></article>)}
+          {!guides.length && <Link href="/products">Choose products to compare</Link>}</div>
       ) : (
         /* Same white card grammar as the catalogue: the index had been left on
            the pre-redesign skin (grey hairlines, purple links) while every

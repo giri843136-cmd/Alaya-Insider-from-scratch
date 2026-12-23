@@ -1,5 +1,9 @@
 # Test results — ALAYA INSIDER
 
+## 23 December 2026 | Catalogue and showroom from aef40e6
+
+77 focused tests passed in 12 suites. Coverage includes manual edit preservation, transaction rollback, repeated boots, draft exclusion, audience and active retailer filtering. Full checks run against the PR commit.
+
 ## 23 December 2026 | Live verification of 11a7440
 
 #425 passed 3,460 tests (133 skipped, one todo), four workflows and seven deployment checks. The same 12 sponsored URLs were preserved. Jest logged a scheduler callback during teardown. All four targeted mojibake tests passed in isolation. Follow-up tests passed in three suites (15 tests).

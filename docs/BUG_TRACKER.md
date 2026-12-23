@@ -1,5 +1,9 @@
 # Bug Tracker — ALAYA INSIDER
 
+## 23 December 2026 | Catalogue and showroom from aef40e6
+
+Checked the six non-toy products, three kitchen grinders, three football boots and two umbrellas against the catalogue. Wonderchef title and listing wattages conflict. Alert the shopper. Never infer the model rating. Keep AJIO links in the India market.
+
 ## 23 December 2026 | Live verification of 11a7440
 
 Five of 12 pages repeated the same introduction in different markup. A decorative box appeared under toys, and football shoes were assigned to racket sports. Filter promotion only. Catalogue classifications still require editorial review. All three tools results were kitchen mixer grinders. Only promote departments with at least four eligible options for a comparison.

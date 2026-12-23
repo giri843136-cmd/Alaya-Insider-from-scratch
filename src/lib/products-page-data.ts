@@ -1,5 +1,6 @@
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
+import { refine, type Refinements } from './shop-filters';
 import { atelierMatches } from './atelier-matches';
 import { expandSearchAliases } from './search-aliases';
 import { publicProducts } from '@/lib/public-product';
@@ -18,6 +19,7 @@ import { rankByFuzzy, suggestTerm, foldWords } from '@/lib/fuzzy-match';
  * /api/admin/products.
  */
 export interface ProductsPageQuery {
+  refinements?: Refinements;
   page?: number;
   limit?: number;
   search?: string;
@@ -73,6 +75,9 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
   // hand-typed or bookmarked `/products?brand=Muji` (capital M) matched nothing
   // while `brand=muji` returned six products. Slugs are case-insensitive
   // identifiers; the comparison must be too.
+  const facets=refine(q.refinements);
+  baseWhere.push(...facets.sql);
+  baseParams.push(...facets.params);
   if (category) {
     const slug = category.trim().toLowerCase();
     // Match the header's full department scope, including products filed only

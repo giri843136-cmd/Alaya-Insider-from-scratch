@@ -2,6 +2,11 @@
 // Use a bounded set of whole title words for the Outfit Atelier tabs.
 const itemWords: Record<string, string[]> = {
   shirt: ['shirt', 'shirts'],
+  necklace: ['necklace','necklaces','pendant'],
+  bracelet: ['bracelet','bracelets','bangles','bangle'],
+  belt: ['belt','belts'],
+  sandals: ['sandals','sandal'],
+  socks: ['socks','ankle socks'],
   trousers: ['trouser', 'trousers', 'chinos', 'pants'],
   loafers: ['loafers', 'loafer', 'moccasins'],
   watch: ['watch', 'watches'],
@@ -27,9 +32,9 @@ export function atelierMatches(category: string, term: string, style?: string) {
   const [piece, shade, hem] = style.split('-');
   if (piece !== term) return null;
   const avoid = ['kids', 'kid', 'children', 'baby', 'boys', 'girls', 'girl', 'boy', 'junior'];
-  const menswear = ['shirt', 'trousers', 'loafers', 'watch'].includes(term);
+  const menswear = ['shirt', 'trousers', 'loafers', 'watch','belt'].includes(term);
   if (menswear) avoid.push('women', 'womens', 'ladies', 'woman', 'female', 'kurti');
-  else avoid.push('men', 'mens', 'male');
+  else if(term!=='socks') avoid.push('men', 'mens', 'male');
   if (term === 'shirt') avoid.push('t shirt', 't shirts', 'shirt dress', 'tshirt', 'night suit');
   if (term === 'watch') avoid.push('watch strap', 'watch band', 'watch case', 'watch box');
   if (term === 'dress')

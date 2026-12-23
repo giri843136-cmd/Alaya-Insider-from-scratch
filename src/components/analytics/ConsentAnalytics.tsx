@@ -27,6 +27,7 @@
  * that is still a real choice.
  */
 
+import ShoppingMetrics from './ShoppingMetrics';
 import Script from 'next/script';
 import { useCallback, useSyncExternalStore } from 'react';
 
@@ -69,6 +70,7 @@ export default function ConsentAnalytics({ gaId, nonce }: { gaId: string; nonce?
     <>
       {choice === 'granted' && (
         <>
+          <ShoppingMetrics />
           <Script src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`} nonce={nonce} strategy="afterInteractive" />
           <Script id="ga4-init" nonce={nonce} strategy="afterInteractive">
             {`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${gaId}',{send_page_view:true});`}

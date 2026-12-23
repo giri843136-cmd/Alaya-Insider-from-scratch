@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { parseRefinements } from '@/lib/shop-filters';
 import { clampInt } from '@/lib/query-int';
 import { getProductsPageData } from '@/lib/products-page-data';
 import { serviceUnavailable } from '@/lib/api-failure';
@@ -49,6 +50,7 @@ async function respond(url: URL) {
     // data layer clamped those into `1` — so ?limit=-5 silently returned one
     // product. One clamp, at the edge, with a documented range.
     limit: clampInt(url.searchParams.get('limit'), 20, 1, 100),
+    refinements: parseRefinements(k=>url.searchParams.get(k)),
     search: url.searchParams.get('search') || '',
     atelier: url.searchParams.get('atelier') || undefined,
     category: url.searchParams.get('category') || '',

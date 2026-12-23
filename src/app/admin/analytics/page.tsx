@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { adminFetch } from '@/lib/admin-auth-context';
 import { useState, useEffect } from 'react';
 
@@ -30,6 +31,24 @@ export default function AdminAnalytics() {
         <p className="mt-1 text-xs text-gray-500">Outbound retailer click activity (all dates bucketed in India Standard Time).</p>
       </div>
 
+      {data?.health && <details className="mb-6 rounded-xl border border-stone-200 bg-white p-5">
+        <summary className="cursor-pointer font-semibold">Catalogue quality and retailer checks</summary>
+        <div className="grid grid-cols-2 gap-3 py-4 md:grid-cols-4">
+          {Object.entries(data.health.summary).map(([key,value])=><div key={key} className="rounded-lg bg-stone-50 p-3 text-xs capitalize">
+            {key.replaceAll('_',' ')}<strong className="mt-1 block text-xl">{Number(value).toLocaleString()}</strong>
+          </div>)}
+        </div>
+        <p className="text-xs text-stone-600">Published products only. Missing destinations are listings without a configured active shopping link. Retailer issues come from recorded feed checks.</p>
+        {['review','duplicates'].map(key=><section key={key} className="mt-4">
+          <h2 className="font-medium">{key==='review'?'Recent retailer issues':'Possible duplicates by title and brand'}</h2>
+          {!data.health[key].length && <p className="text-xs">No records to show.</p>}
+          {data.health[key].map((row:any,index:number)=><div key={row.id+index} className="mt-2 flex justify-between gap-3 border-t pt-2 text-sm">
+            <Link className="underline" href={'/admin/products/'+encodeURIComponent(row.id)}>{row.name}</Link>
+            <span>{row.copies ? row.copies+' listings' : row.last_result}</span>
+          </div>)}
+        </section>)}
+        <p className="mt-4 text-xs">Up to 12 results each. Check variants before merging or archiving.</p>
+      </details>}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
         {[
           { label: 'Total Clicks', value: stats.totalClicks },

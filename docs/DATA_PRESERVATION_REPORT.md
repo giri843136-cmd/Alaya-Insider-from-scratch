@@ -1,5 +1,9 @@
 # ALAYA INSIDER — Data Preservation & Recovery Verification Report
 
+## 23 December 2026 | Catalogue and showroom from aef40e6
+
+The SQLite repair transaction records original category IDs before changes in catalogue_repairs_dec23. Only reviewed slug and source category pairs are eligible. restoreCategories reverses matching assignments while preserving subsequent editorial changes. No product deletion, media replacement, price or affiliate edits.
+
 ## 23 December 2026 | Live verification of 11a7440
 
 Before and after #425, the public catalogue returned 56,954 products, the deployment endpoint reported 57,636 total records and all sampled affiliate hrefs were unchanged. Follow-up is also display-only.

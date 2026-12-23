@@ -115,6 +115,12 @@ export function createViewer(canvas, onLost) {
       }
       redraw();
     },
+    inspect(side) {
+      angle = side * Math.PI / 2;
+      tilt = 0;
+      zoom = 1;
+      redraw();
+    },
     rotate(x, y = 0) {
       angle += x;
       tilt = T.MathUtils.clamp(tilt + y, -0.53, 0.56);

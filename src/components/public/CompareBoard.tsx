@@ -1,5 +1,6 @@
 'use client';
 
+import { useSearchParams } from 'next/navigation';
 import Image from 'next/image';
 import { isLinkedSupplierImage } from '@/lib/linked-supplier-images';
 import Link from 'next/link';
@@ -52,7 +53,14 @@ type CompareRow = {
 };
 
 export default function CompareBoard() {
-  const [items, setItems] = useState<{ slug: string; name: string }[]>([]);
+  const shared=useSearchParams()?.get('slugs')?.slice(0,1200)||'';
+  return <Board key={shared} shared={shared} />;
+}
+
+function Board({shared}:{shared:string}) {
+  const [items, setItems] = useState<{ slug: string; name: string }[]>(()=>
+    Array.from(new Set(shared.split(',').filter(s=>/^[a-z0-9_-]{1,280}$/i.test(s))))
+      .slice(0,COMPARE_LIMIT).map(slug=>({slug,name:slug.replaceAll('-', ' ')})));
   const [rows, setRows] = useState<CompareRow[]>([]);
   // Which tray key the rows on screen belong to. `loading` is derived from it,
   // not stored: a synchronous setState inside the fetch effect is exactly the
@@ -64,10 +72,11 @@ export default function CompareBoard() {
 
   // ── The tray ────────────────────────────────────────────────────────────
   useEffect(() => {
+    if(shared)return;
     const sync = () => setItems(getCompare());
     sync();
     return subscribeCompare(sync);
-  }, []);
+  }, [shared]);
 
   // ── The rows for whatever is in it ───────────────────────────────────────
   const slugsKey = items.map((i) => i.slug).join(',');
@@ -98,12 +107,14 @@ export default function CompareBoard() {
   const unavailable = items.filter(item => !rows.some(row => row.slug === item.slug));
 
   const remove = (slug: string) => {
+    if(shared){setItems(old=>old.filter(i=>i.slug!==slug));return;}
     removeFromCompare(slug);
     setItems(getCompare());
     setNote('Removed.');
   };
 
   const clear = () => {
+    if(shared){setItems([]);return;}
     clearCompare();
     setItems(getCompare());
     setNote('Comparison cleared.');
@@ -132,11 +143,11 @@ export default function CompareBoard() {
     <section id="your-comparison" className="mb-12" aria-labelledby="your-comparison-heading">
       <div className="mb-5 border-b border-line pb-4">
         <h2 id="your-comparison-heading" className="font-display text-[clamp(1.35rem,2.2vw,1.9rem)] leading-tight tracking-[-0.02em] text-ink">
-          Build your own comparison
+          {shared ? 'Selected comparison' : 'Build your own comparison'}
         </h2>
         <p className="mt-1.5 max-w-[62ch] text-[13px] leading-relaxed text-ink-muted">
-          Choose up to {COMPARE_LIMIT} products. This browser stores your list and requests the latest
-          details from Alaya Insider when you open this page.
+          {shared ? <Link className="underline" href="/compare">Return to my own comparison</Link> :
+            <>Choose up to {COMPARE_LIMIT} products. Your list stays on this device.</>}
         </p>
       </div>
 

@@ -16,7 +16,7 @@ export function couture({ root, look, obj, ball, tor, tube }) {
       uv = [],
       colors = [],
       indices = [],
-      steps = design === 'face' ? 56 : 40;
+      steps = design === 'face' ? 72 : design === 'skirt' ? 96 : 44;
     let row = 0;
     function ring([y, left, right, depth, offset = 0]) {
       const face = design === 'face',
@@ -27,7 +27,7 @@ export function couture({ root, look, obj, ball, tor, tube }) {
           c = Math.cos(angle);
         const x = (left + right + s * (right - left)) / 2;
         const fold = skirt
-          ? Math.min(1, Math.max(0, (y - 180) / 120)) * (2.4 * Math.sin(angle * 14) + 1.25 * Math.cos(angle * 23))
+          ? Math.min(1, Math.max(0, (y - 180) / 120)) * (2.35 * Math.sin(angle * 14 + 0.22 * Math.sin(y / 60)) + 1.1 * Math.cos(angle * 23 + y / 150))
           : 0;
         let z = offset + c * (depth + fold);
         if (face && c > 0) {
@@ -48,7 +48,9 @@ export function couture({ root, look, obj, ball, tor, tube }) {
         uv.push((front ? (hidden ? 152 + (151 - x) * 0.45 : x) : u) / 362, 1 - (front ? y : v) / 538);
         const tint = material !== skin;
         const neckline = material === fabric && front && y < 116 && Math.abs(x - 182) < (116 - y) * 0.42;
-        const shade = front ? 1 : 0.76 + 0.14 * Math.sin(5 * angle) + 0.06 * Math.cos(9 * angle);
+        const edge = 1 - Math.pow(Math.abs(s), 6) * 0.14;
+        const drape = skirt ? (0.97 + fold * 0.022) : 1;
+        const shade = edge * drape * (front ? 1 : 0.82 + 0.09 * Math.sin(5 * angle) + 0.05 * Math.cos(9 * angle));
         const tone = tint && !neckline ? material.color : skin.color;
         colors.push(tone.r * shade, tone.g * shade, tone.b * shade);
         const i = row * (steps + 1) + j;
@@ -61,7 +63,7 @@ export function couture({ root, look, obj, ball, tor, tube }) {
         b = rows[r + 1];
       ring(a);
       if (b) {
-        const count = Math.ceil((b[0] - a[0]) / (design === 'face' ? 1.8 : 10));
+        const count = Math.ceil((b[0] - a[0]) / (design === 'face' ? 1.4 : design === 'skirt' ? 6 : 9));
         for (let k = 1; k < count; k++) ring(a.map((n, i) => n + ((b[i] - n) * k) / count));
       }
     }

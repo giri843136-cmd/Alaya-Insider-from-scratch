@@ -185,6 +185,10 @@ function Stage({ kind, title, look, dismiss }: SceneProps & { dismiss?: () => vo
           }
         }}
       />
+      {state === 'ready' && <select aria-label="View angle" className={css.angle} value="" onChange={event=>view.current?.inspect(Number(event.target.value))}>
+        <option disabled value="">View</option><option value="0">Front</option><option value="1">Side</option>
+        <option value="2">Back</option><option value="-1">Other side</option>
+      </select>}
       {state === 'error' ? (
         <button
           className={css.retry}
@@ -300,8 +304,8 @@ function Products({
         {room.kind === 0 && (
           <div className={css.tabs}>
             {(male
-              ? ['shirt', 'trousers', 'loafers', 'watch', '']
-              : ['dress', 'handbag', 'earrings', 'sunglasses', '']
+              ? ['shirt', 'trousers', 'loafers', 'watch', 'belt', 'socks', '']
+              : ['dress', 'handbag', 'earrings', 'sunglasses', 'necklace', 'bracelet', 'sandals', 'socks', '']
             ).map((t) => (
               <button key={t} aria-pressed={term === t} onClick={() => setTerm(t)}>
                 {t || 'All fashion'}
@@ -463,6 +467,7 @@ export default function Showroom({ departments }: { departments: Department[] })
             Scene {String(idx + 1).padStart(2, '0')} / {String(rooms.length).padStart(2, '0')}
           </span>
           <h3 aria-live="polite">{title}</h3>
+          {fashion && <p className={css.styling}>Style preview · Shop similar pieces from the catalogue.</p>}
           {fashion ? (
             <div className={css.options}>
               <div className={css.tabs}>
