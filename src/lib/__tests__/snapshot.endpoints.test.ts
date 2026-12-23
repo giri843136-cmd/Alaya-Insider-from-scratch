@@ -151,12 +151,8 @@ describe('TASK 31b snapshot endpoints', () => {
     expect(res.status).toBe(401);
   });
 
-  it('GET /api/cron/snapshot behaves like POST (same gate, same 409)', async () => {
-    const noHeader = await cronRoute.GET(makeRequest('/api/cron/snapshot', 'GET'));
-    expect(noHeader.status).toBe(401);
-    const withHeader = await cronRoute.GET(
-      makeRequest('/api/cron/snapshot', 'GET', { 'x-cron-secret': CRON_SECRET }),
-    );
-    expect(withHeader.status).toBe(409);
+  it('GET /api/cron/snapshot is not a verb: cron jobs are POST-only', async () => {
+    // Removed 2026-12-23 (CRON-01): a state-changing job must not answer GET.
+    expect(typeof (cronRoute as any).GET).toBe('undefined');
   });
 });

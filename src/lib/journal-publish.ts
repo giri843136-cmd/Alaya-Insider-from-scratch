@@ -46,11 +46,37 @@ export function publishJournalSeeds(): PublishReport {
   const exists = db.prepare('SELECT 1 FROM articles WHERE slug = ?');
   const insert = db.prepare(`
     INSERT INTO articles (
-      id, title, slug, subtitle, featured_image, category_id, content, excerpt,
+      id, title, slug, subtitle, featured_image, category_id, author_id, content, excerpt,
       reading_time, status, is_featured, seo_title, seo_description, canonical_url,
       tags, related_products, related_articles, published_at, created_at, updated_at
-    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,datetime('now'),datetime('now'))
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,datetime('now'),datetime('now'))
   `);
+  const firstAuthor = () => {
+    try {
+    const row = db.prepare(
+      `SELECT u.id FROM users u LEFT JOIN roles r ON r.id = u.role_id
+       WHERE r.name = 'admin' OR u.role_id IS NULL ORDER BY u.created_at LIMIT 1`,
+    ).get() as { id: string } | undefined;
+    return row?.id ?? null;
+    } catch { return null; }
+  };
+  // Attach real, live products by keyword so seeded guides ship with a
+  // product block and a cover instead of a generated placeholder.
+  const resolveProducts = (keywords?: string[]) => {
+    if (!keywords?.length) return { slugs: [] as string[], image: '' };
+    try { db.prepare('SELECT 1 FROM products LIMIT 1').get(); } catch { return { slugs: [] as string[], image: '' }; }
+    const found: { slug: string; primary_image: string }[] = [];
+    for (const kw of keywords) {
+      const rows = db.prepare(
+        `SELECT slug, primary_image FROM products
+         WHERE status = 'published' AND deleted_at IS NULL AND primary_image <> ''
+           AND (lower(name) LIKE ? OR lower(coalesce(short_description,'')) LIKE ?)
+         ORDER BY click_count DESC LIMIT 1`,
+      ).all(`%${kw.toLowerCase()}%`, `%${kw.toLowerCase()}%`) as typeof found;
+      for (const r of rows) if (!found.some((f) => f.slug === r.slug)) found.push(r);
+    }
+    return { slugs: found.slice(0, 3).map((f) => f.slug), image: found[0]?.primary_image || '' };
+  };
 
   for (const seed of JOURNAL_SEEDS) {
     if (exists.get(seed.slug)) {
@@ -74,13 +100,15 @@ export function publishJournalSeeds(): PublishReport {
       continue;
     }
 
+    const resolved = resolveProducts(seed.product_keywords);
     insert.run(
       uuid(),
       seed.title,
       seed.slug,
       seed.subtitle,
-      '',
+      resolved.image,
       catId,
+      firstAuthor(),
       seed.content,
       seed.excerpt,
       seed.reading_time,
@@ -90,11 +118,33 @@ export function publishJournalSeeds(): PublishReport {
       seed.excerpt,
       '',
       '[]',
-      '[]',
+      JSON.stringify(resolved.slugs),
       '[]',
       seed.status === 'published' ? new Date().toISOString().slice(0, 19).replace('T', ' ') : null,
     );
     report.inserted.push(seed.slug);
+  }
+
+  // JR-04/JR-13: the three grandfathered legacy articles shipped with no
+  // product references and 2024 titles. Backfill references by keyword and
+  // drop the stale year from the title (slugs stay stable for inbound links).
+  const legacy: Record<string, string[]> = {
+    'best-kitchen-essentials-2024': ['knife', 'pan', 'mixer'],
+    'aesop-skincare-review': ['cleanser', 'serum', 'moisturizer'],
+    'smart-home-products-2024': ['speaker', 'lamp', 'thermostat'],
+  };
+  for (const [slug, keywords] of Object.entries(legacy)) {
+    const row = db.prepare('SELECT title, related_products FROM articles WHERE slug = ?').get(slug) as
+      | { title: string; related_products: string }
+      | undefined;
+    if (!row) continue;
+    const hasRefs = (() => { try { return JSON.parse(row.related_products || '[]').length > 0; } catch { return false; } })();
+    const title = row.title.replace(/\b2024\b/, '').replace(/\s{2,}/g, ' ').trim();
+    if (hasRefs && title === row.title) continue;
+    const resolved = hasRefs ? { slugs: [] } : resolveProducts(keywords);
+    db.prepare(
+      `UPDATE articles SET title = ?, related_products = CASE WHEN ? THEN related_products ELSE ? END, updated_at = datetime('now') WHERE slug = ?`,
+    ).run(title, hasRefs ? 1 : 0, JSON.stringify(resolved.slugs), slug);
   }
 
   return report;

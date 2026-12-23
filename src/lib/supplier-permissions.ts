@@ -41,4 +41,15 @@ export const SUPPLIER_PERMISSIONS: ReadonlyArray<{
 
 
 /** Every host we are willing to fetch a SUPPLIER image from. Exact match. */
-export const SUPPLIER_HOSTS: ReadonlySet<string> = new Set(SUPPLIER_PERMISSIONS.map((p) => p.host));
+const supplierHostsMutable: Set<string> = new Set(SUPPLIER_PERMISSIONS.map((p) => p.host));
+
+// Additional hosts can be granted without a code change via
+// SUPPLIER_IMAGE_HOSTS="host1,host2" (comma-separated, exact hostnames).
+// Grants should still be recorded in SUPPLIER_PERMISSIONS above with a
+// permission note; the env tier exists so a new feed does not wait on a
+// deploy. Server-side only in practice: the browser bundle never sees it.
+const envHosts = (typeof process !== 'undefined' && process.env?.SUPPLIER_IMAGE_HOSTS || '')
+  .split(',').map((h) => h.trim().toLowerCase()).filter(Boolean);
+for (const h of envHosts) supplierHostsMutable.add(h);
+export const SUPPLIER_HOSTS: ReadonlySet<string> = supplierHostsMutable;
+export const SUPPLIER_ENV_HOSTS: readonly string[] = envHosts;

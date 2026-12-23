@@ -14,7 +14,7 @@ beforeEach(()=>{
     CREATE TABLE catalogue_revision(singleton,revision);
     INSERT INTO catalogue_revision VALUES (1,0);
     CREATE TABLE products(id INTEGER PRIMARY KEY,slug TEXT UNIQUE,name,category_id,subcategory_id,
-      primary_image,status DEFAULT 'published',deleted_at,availability,india_active DEFAULT 1,global_active DEFAULT 0,
+      primary_image,status DEFAULT 'published',deleted_at,availability,india_active DEFAULT 1,global_active DEFAULT 0,rating REAL DEFAULT 0,click_count INTEGER DEFAULT 0,
       india_affiliate_url DEFAULT 'https://shop.example/out',global_affiliate_url,us_affiliate_url,global_store_label,created_at);`);
   const add=db.prepare('INSERT INTO products(slug,name,category_id,primary_image) VALUES(?,?,?,?)');
   for(const [id,name,cat] of [
@@ -52,11 +52,13 @@ test('treat sets and separates differently, reject mismatched categories',()=>{
 });
 test('match clothing first, respecting the occasion and audience',()=>{
   const [day,work]=outfit(db,'shirt')!.ensembles;
-  expect(day.slots.map(x=>x.options[0].slug)).toEqual(['denim','kicks','belt']);
-  expect(work.slots.map(x=>x.options[0].slug)).toEqual(['slacks','shoes','belt']);
+  // Recipes now surface every slot (watch, socks, eyewear, …), so assert
+  // the core picks are present rather than an exact four-slot shape.
+  expect(day.slots.map(x=>x.options[0].slug)).toEqual(expect.arrayContaining(['denim','kicks','belt']));
+  expect(work.slots.map(x=>x.options[0].slug)).toEqual(expect.arrayContaining(['slacks','shoes','belt']));
   expect(outfit(db,'ear')!.ensembles[0].slots[0].label).toBe('Outfit');
   for(const e of outfit(db,'dress')!.ensembles){
-    expect(e.slots).toHaveLength(4);
+    expect(e.slots.length).toBeGreaterThanOrEqual(4);
     const images=e.slots.flatMap(s=>s.options.map(x=>x.image));
     expect(new Set(images).size).toBe(images.length);
   }
@@ -77,6 +79,7 @@ test('reopen an exact edit, then replace an archived pick despite a warm cache',
   const read=()=>outfit(db,'dress','Work',ids)!;
   expect(read().restored).toBe(true);
   expect(read().ensembles[1].slots.find(x=>x.label==='Bag')!.options[0].slug).toBe('second');
+  expect(read().ensembles[0].slots.find(x=>x.label==='Bag')!.options.map(o=>o.slug)).toContain('second');
   db.exec("UPDATE products SET deleted_at='today' WHERE slug='second'");
   expect(read().restored).toBe(false);
   expect(JSON.stringify(read())).not.toContain('second.webp');

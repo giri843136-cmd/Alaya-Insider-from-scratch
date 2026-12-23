@@ -764,3 +764,5 @@
   .scene[data-styling=yes] .ctas a{font-size:12px;line-height:1.4}
   .showroom .panel .reference small{font-size:11px;overflow-wrap:anywhere}
 }
+
+.srOnly{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}

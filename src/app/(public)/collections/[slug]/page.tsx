@@ -81,7 +81,27 @@ export default async function CollectionPage({ params }: { params: Promise<{ slu
   // Geo-aware enrichment: India → .in, US → .com (fallback .in), others → .in.
   const hdrs = await headers();
   const geo = resolveVisitorStore(hdrs);
-  const products = await enrichProductsWithLivePrice(rawProducts as any[], geo.store);
+  let products = await enrichProductsWithLivePrice(rawProducts as any[], geo.store);
+
+  // Never ship a dead end: an empty collection (rule matched nothing, or
+  // hand-stocked with retired rows) falls back to live catalogue picks on
+  // the collection's own keyword, clearly labelled as related — not members.
+  let fallback = false;
+  if (products.length === 0) {
+    const keyword = String(collection.name || '').split(/\s+/).find((w: string) => /^[A-Za-z]{4,}/.test(w)) || '';
+    const related = keyword
+      ? db.prepare(`
+          SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name
+          FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id
+          WHERE p.status = 'published' AND p.deleted_at IS NULL AND p.name LIKE ?
+          ORDER BY p.is_featured DESC, p.created_at DESC, p.id ASC LIMIT 8
+        `).all(`%${keyword}%`)
+      : [];
+    if (related.length > 0) {
+      products = await enrichProductsWithLivePrice(related as any[], geo.store);
+      fallback = true;
+    }
+  }
 
   return (
     <div className="max-w-content mx-auto px-4 sm:px-6 py-8">
@@ -103,9 +123,16 @@ export default async function CollectionPage({ params }: { params: Promise<{ slu
       {products.length === 0 ? (
         <p className="text-gray-500 py-10">No products in this collection yet.</p>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          {products.map((p: any, i: number) => <ProductCard key={p.id} product={p} index={i} />)}
-        </div>
+        <>
+          {fallback && (
+            <p className="mb-5 text-[13px] text-ink-muted">
+              This collection has no live members right now — here are related picks from the catalogue while it is restocked.
+            </p>
+          )}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            {products.map((p: any, i: number) => <ProductCard key={p.id} product={p} index={i} />)}
+          </div>
+        </>
       )}
     </div>
   );

@@ -53,8 +53,20 @@ export function ensureDbReady() {
     } catch {
       /* a journal seed must never prevent the site from booting */
     }
-    populateCategoryContent();
-    populateProductContent();
+    // Content population is idempotent but not free; re-run only when the
+    // last run is older than a week (new categories/products need filling).
+    try {
+      const last = getDb().prepare("SELECT value FROM site_settings WHERE key = 'content_populated_at'").get() as any;
+      const stale = !last || Date.now() - Date.parse(last.value) > 7 * 24 * 3_600_000;
+      if (stale) {
+        populateCategoryContent();
+        populateProductContent();
+        getDb().prepare("INSERT OR REPLACE INTO site_settings (key, value) VALUES ('content_populated_at', ?)").run(new Date().toISOString());
+      }
+    } catch {
+      populateCategoryContent();
+      populateProductContent();
+    }
     try {
       repairCategories(getDb());
     } catch {

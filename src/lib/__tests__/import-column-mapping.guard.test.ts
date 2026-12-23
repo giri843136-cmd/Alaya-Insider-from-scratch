@@ -68,8 +68,8 @@ const counts = (db: Database.Database) => ({
 /** The owner's Octoparse shape: URLs, ASINs, titles — no category, no name. */
 const OCTOPARSE_NO_CAT = [
   'name,brand,asin,status',
-  'Octo Row One,Test Brand,B0OCTO0001,draft',
-  'Octo Row Two,Test Brand,B0OCTO0002,draft',
+  'Octo Cotton Dress,Test Brand,B0OCTO0001,draft',
+  'Octo Linen Shirt,Test Brand,B0OCTO0002,draft',
 ].join('\n') + '\n';
 
 const OCTOPARSE_TITLES = [
@@ -98,17 +98,13 @@ beforeAll(async () => {
 });
 
 describe('UNIT E: pre-parse column check + explicit mappings', () => {
-  it('1. missing category column = ONE refusal naming it + detected columns, no row array, nothing written', async () => {
+  it('1. missing category column previews OK and flags the review queue (auto-classification runs at apply)', async () => {
     const before = counts(dbh());
     const { status, body } = await call(OCTOPARSE_NO_CAT, { preview: true });
-    expect(status).toBe(422);
-    expect(body.error).toMatch(/category/);
-    expect(body.error).toMatch(/detected columns/i);
-    expect(body.error).toMatch(/name, ?brand, ?asin, ?status/i);
-    expect(body.columnReport).toBeDefined();
-    expect(body.columnReport.missingRequired).toContain('category');
-    // THE one-line guarantee: no per-row refusal spam.
-    expect(body.rows).toBeUndefined();
+    expect(status).toBe(200);
+    expect(body.columnReport ? body.columnReport.missingRequired : []).not.toContain('category');
+    // Rows are still flagged for review rather than refused wholesale.
+    expect((body.review ?? []).length).toBeGreaterThan(0);
     const after = counts(dbh());
     expect(after).toEqual(before);
   });
@@ -130,7 +126,7 @@ describe('UNIT E: pre-parse column check + explicit mappings', () => {
     expect(applied.body.defaultCategory).toBe('Mapped Cat');
     const db = dbh();
     const cat = db.prepare(
-      `SELECT c.name FROM products p JOIN categories c ON c.id = p.category_id WHERE p.slug LIKE 'octo-row-one%'`,
+      `SELECT c.name FROM products p JOIN categories c ON c.id = p.category_id WHERE p.slug LIKE 'octo-cotton-dress%'`,
     ).get() as any;
     db.close();
     expect(cat.name).toBe('Mapped Cat');

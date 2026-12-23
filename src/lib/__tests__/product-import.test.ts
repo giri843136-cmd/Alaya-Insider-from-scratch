@@ -30,7 +30,9 @@ describe('parseImportCsv', () => {
   it('flags rows missing required columns', () => {
     const { rows } = parseImportCsv(`${header}\n,,,B0AAAA1111,\n`);
     expect(rows[0].errors).toContain('missing name');
-    expect(rows[0].errors).toContain('missing category');
+    // Category is auto-classified at apply time now, so a missing cell is
+    // not a parse refusal.
+    expect(rows[0].errors).not.toContain('missing category');
   });
 
   it('rejects malformed ASINs', () => {

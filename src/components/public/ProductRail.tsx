@@ -221,6 +221,9 @@ export default function ProductRail({
                     <Link href={`/product/${p.slug}`} className="break-words hover:underline">{p.name}</Link>
                   </h3>
                   {p.brand_name && <p className="mt-0.5 truncate text-[11px] text-ink-muted">{p.brand_name}</p>}
+                  {Number((p as any).previous_price) > 0 && Number((p as any).current_price) > 0 && Number((p as any).previous_price) > Number((p as any).current_price) && (
+                    <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-sage">Price reduced at retailer</p>
+                  )}
                   <Link href={`/product/${p.slug}`} className="shop-detail-link" aria-label={'View details for '+p.name}>View details <span aria-hidden="true">→</span></Link>
                 </article>
               </div>

@@ -84,9 +84,9 @@ export const SYNC_CADENCE = {
   /** vCommission regenerates this feed every 24 hours. */
   feedRegeneratesEveryHours: 24,
   /** How often we download it — twice a day, so a failed pull is retried inside the window. */
-  pullEveryHours: 12,
+  pullEveryHours: 6,
   /** Freshness of the stored snapshot before the sync refuses to write from it. */
-  maxSnapshotAgeHours: 30,
+  maxSnapshotAgeHours: 18,
   /** Extra pulls kept for the journal, not for the site. */
   keepSnapshots: 5,
 } as const;

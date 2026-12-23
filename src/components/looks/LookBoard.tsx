@@ -128,7 +128,7 @@ export default function LookBoard({data,initial}:{data:Wardrobe;initial:Occasion
         <div className={css.alternatives}>{slot.options.map((p,index)=><button key={p.slug} aria-pressed={index===current[edit]} onClick={()=>{
           if(index===current[edit]){setEdit(-1);return;}
           update(current.map((v,i)=>i===edit?index:v),'Updated '+slot.label.toLowerCase()+'.');
-        }}><div><Picture item={p} priority/></div><small>{index===current[edit]?'Selected':'Use this piece'}</small><span>{p.name}</span></button>)}</div>
+        }}><div><Picture item={p}/></div><small>{index===current[edit]?'Selected':'Use this piece'}</small><span>{p.name}</span></button>)}</div>
       </div>
     </dialog>}
   </>;

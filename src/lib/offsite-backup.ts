@@ -535,7 +535,11 @@ const repairedManifests = new Set<string>();
  */
 export function startOffsiteBackupSchedule(): void {
   if (timer) return;
-  if (!offsiteBackupConfigured()) return;
+  if (!offsiteBackupConfigured()) {
+    // No off-host copy at all is a fact worth shouting about, not silence.
+    console.warn('[backup] Offsite backup NOT configured: set SUPABASE_URL and SUPABASE_SERVICE_KEY (or run scripts/backup-pg.sh on a Postgres host).');
+    return;
+  }
 
   const run = async () => {
     if (running) return;

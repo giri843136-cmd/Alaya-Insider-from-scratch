@@ -131,10 +131,12 @@ describe('API role boundaries are enforced in route handlers', () => {
   it('limits cron-triggered work to a cron secret or the matching administrator permission', () => {
     const prices = read('src/app/api/cron/amazon-prices/route.ts');
     const geolite = read('src/app/api/cron/geolite2/route.ts');
-    expect(prices).toContain('return !!user && (user.permissions.all || user.permissions.products);');
-    expect(geolite).toContain('return !!user && (user.permissions.all || user.permissions.settings);');
-    expect(prices).toContain('verifyCronSecret(req.headers)');
-    expect(geolite).toContain('verifyCronSecret(req.headers)');
+    // Unified helper (src/lib/cron-auth.ts) — permission is passed per route.
+    expect(prices).toContain("isCronAuthorized(req, 'products')");
+    expect(geolite).toContain('isCronAuthorized(req)');
+    const helper = read('src/lib/cron-auth.ts');
+    expect(helper).toContain('user.permissions.all || user.permissions[permission]');
+    expect(helper).toContain('verifyCronSecret(req.headers)');
   });
 
 

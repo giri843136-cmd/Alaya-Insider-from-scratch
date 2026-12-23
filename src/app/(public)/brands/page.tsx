@@ -11,9 +11,14 @@ export const metadata = { title: 'Brands — Alaya Insider', ...canonicalMeta('/
 
 export default function BrandsPage() {
   ensureDbReady();
+  // Brands with zero live products are dead ends (a page that says "no
+  // products yet" and stops). The index only lists brands a shopper can
+  // actually buy from; the brand row itself still 404s / noindexes as before.
   const brands = getDb().prepare(`
     SELECT b.*, (SELECT COUNT(*) FROM products p WHERE p.brand_id = b.id AND p.status = 'published' AND p.deleted_at IS NULL) as product_count
-    FROM brands b ORDER BY b.name
+    FROM brands b
+    WHERE (SELECT COUNT(*) FROM products p WHERE p.brand_id = b.id AND p.status = 'published' AND p.deleted_at IS NULL) > 0
+    ORDER BY b.name
   `).all() as any[];
 
   return (
