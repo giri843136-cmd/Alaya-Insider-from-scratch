@@ -54,6 +54,9 @@ test('refinements use whole title words, respect retailer switches, discard inva
     expect(opts.size).toBeUndefined();
     const query=refine(opts);
     expect(db.prepare('SELECT id FROM products p WHERE '+query.sql.join(' AND ')).all(...query.params)).toEqual([{id:'0'}]);
+    db.exec("UPDATE products SET name='Grey Stainless-Steel Kettle' WHERE id='2'");
+    const kettle=refine({material:'Stainless steel',colour:'Grey'});
+    expect(db.prepare('SELECT id FROM products p WHERE '+kettle.sql.join(' AND ')).all(...kettle.params)).toEqual([{id:'2'}]);
     const mens=refine({audience:'Men'});
     expect(db.prepare('SELECT id FROM products p WHERE '+mens.sql.join(' AND ')).all(...mens.params)).toEqual([]);
   } finally {db.close();}

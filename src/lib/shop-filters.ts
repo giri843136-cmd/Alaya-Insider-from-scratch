@@ -29,6 +29,7 @@ const alternatives: Record<string,string[]> = {
 };
 export function refine(filters:Refinements = {}) {
   const sql:string[]=[], params:string[]=[];
+  const shortlist:string[]=[], shortlistParams:string[]=[];
   const title="(' ' || LOWER(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(p.name,'-',' '),',',' '),'/',' '),'''',' '),'’',' '),'(',' '),')',' ')) || ' ')";
   for(const k of keys) {
     const value=filters[k];
@@ -52,6 +53,10 @@ export function refine(filters:Refinements = {}) {
       continue;
     }
     const terms=alternatives[value]??[value.toLowerCase()];
+    // Reject irrelevant titles before doing repeated punctuation normalisation.
+    // A first word also permits multi-word values like stainless-steel.
+    shortlist.push('('+terms.map(()=> 'p.name LIKE ?').join(' OR ')+')');
+    shortlistParams.push(...terms.map(t=>'%'+t.split(' ')[0]+'%'));
     sql.push('('+terms.map(()=>title+' LIKE ?').join(' OR ')+')');
     params.push(...terms.map(t=>'% '+t+' %'));
     if(k==='audience' && value!=='Kids'){
@@ -59,5 +64,5 @@ export function refine(filters:Refinements = {}) {
       params.push(...alternatives.Kids.map(t=>'% '+t+' %'));
     }
   }
-  return {sql,params};
+  return {sql:[...shortlist,...sql],params:[...shortlistParams,...params]};
 }

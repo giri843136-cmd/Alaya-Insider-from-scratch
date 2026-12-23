@@ -750,4 +750,4 @@
 }
 .panel .styling{font-size:12px;line-height:1.5;color:#674d37;margin:-10px 0 16px}
 .drawer .tabs{flex-wrap:wrap;gap:6px}
-@media(max-width:640px){.angle{max-width:65px;font-size:11px;top:0;left:0}}
+@media(max-width:640px){.angle{width:76px;max-width:76px;font-size:16px;top:0;left:0}}
