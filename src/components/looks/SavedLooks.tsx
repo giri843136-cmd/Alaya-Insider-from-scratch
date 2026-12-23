@@ -1,26 +1,25 @@
 'use client';
 import {useSyncExternalStore} from 'react';
 import Link from 'next/link';
-import {validSlug,occasionOf, outfitUrl,type Occasion} from '@/lib/wardrobe';
+import {lookId as id,isLook,type SavedLook as Save} from '@/lib/closet';
+import Transfer from './Transfer';
 import styles from './Looks.module.css';
 
 const key='alaya.looks.v1';
-type Save={slug:string;mode:Occasion;name:string;picks:string[]};
+
 function subscribe(notify:()=>void){
   window.addEventListener(key,notify);
   window.addEventListener('storage',notify);
   return ()=>{window.removeEventListener(key,notify);window.removeEventListener('storage',notify);};
 }
 function snapshot(){try{return localStorage.getItem(key)||'';}catch{return '';}}
-function useLooks():Save[]{
+export function useLooks():Save[]{
   const raw=useSyncExternalStore(subscribe,snapshot,()=>'');
   try{
     const rows=JSON.parse(raw);
-    return Array.isArray(rows)?rows.filter(s=>s && validSlug(s.slug) && typeof s.name==='string' &&
-      occasionOf(s.mode)===s.mode && Array.isArray(s.picks)&&s.picks.length<=4&&s.picks.every(validSlug)).slice(0,40):[];
+    return Array.isArray(rows)?rows.filter(s=>typeof s?.name==='string'&&isLook(s)).slice(0,40):[];
   }catch{return [];}
 }
-const id=(item:Save)=>outfitUrl(item.slug,item.mode,item.picks);
 function store(next:Save[]){
   try{
     localStorage.setItem(key,JSON.stringify(next));
@@ -46,6 +45,7 @@ export default function SavedLooks({showEmpty=false}:{showEmpty?:boolean}){
   if(!all.length&&!showEmpty)return null;
   return <section className={styles.library} id="saved-looks">
     <div className={styles.line}><h2>Saved looks</h2><Link prefetch={false} href="/looks">Build an outfit ↗</Link></div>
+    {showEmpty&&<Transfer all={all} save={store}/>}
     {all.length?all.map(item=><div className={styles.record} key={id(item)}>
       <Link prefetch={false} href={id(item)}><span>{item.mode} · {item.picks.length+1} pieces</span>{item.name}</Link>
       <button aria-label={'Remove '+item.name+' from saved looks'} onClick={()=>store(all.filter(v=>id(v)!==id(item)))}>Remove</button>

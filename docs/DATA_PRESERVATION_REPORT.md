@@ -1,5 +1,9 @@
 # ALAYA INSIDER — Data Preservation & Recovery Verification Report
 
+## 23 December 2026 | Wardrobe and 3D styling from 5e34bbf
+
+No schema changes, imports, inventory writes, affiliate destination changes or media replacements. Preferences use local browser lists. Transfer is a user-selected snapshot of public slugs and occasion in a URL fragment. Anyone receiving the link can view those combinations. The browser checks current public display details before import.
+
 ## 23 December 2026 | Catalogue outfits from 41eebfc
 
 Read-only catalogue queries. No schema change, media write, import, partner URL rewrite or new credential. QA uses disposable local SQLite databases, placeholder retailer URLs and local image substitutes. Browser saves use alaya.looks.v1 with a maximum of 40 combinations. Only public slugs and the occasion go into shared links.

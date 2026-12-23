@@ -1,5 +1,9 @@
 # Implementation log — ALAYA INSIDER
 
+## 23 December 2026 | Wardrobe and 3D styling from 5e34bbf
+
+Added optional on-device affinity ranking within vetted choices, with pin and undo support. Resolve favourites from published products. Added reviewed transfer with duplicate suppression and a capacity check. Added profile, hem, sleeve, trouser, bag, wrist, metal and footwear hints to the existing 3D renderer. A separate rate-limited route powers room-specific suggestions.
+
 ## 23 December 2026 | Catalogue outfits from 41eebfc
 
 Added wardrobe title and category classification, occasion scoring, market checks, a bounded per-subcategory sample and live finalist checks. Direct and saved listings are read individually. Added pin, swap, remix, undo, copy, save and remove actions. Retail buttons still live on individual product pages.

@@ -1,5 +1,9 @@
 # Deployment readiness — ALAYA INSIDER
 
+## 23 December 2026 | Wardrobe and 3D styling from 5e34bbf
+
+Check both domains for the merged version, exact shared look recovery, retailer link preservation, original product categories and empty-room behaviour. Roll back by reverting this change. The saved look format remains compatible with 5e34bbf.
+
 ## 23 December 2026 | Catalogue outfits from 41eebfc
 
 After checks, verify both hosts on the same merge, /looks, /api/looks, four occasion states, saved links and unchanged retailer destinations. Revert the feature commit for rollback. Existing retailer data, analytics settings and storage require no migration.

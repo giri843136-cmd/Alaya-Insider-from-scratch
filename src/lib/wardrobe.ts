@@ -91,7 +91,7 @@ export function shadeOf(name:string){
 export type Piece = {slug:string; name:string; image:string; role:Role; shade:string};
 export type Slot = {label:string; options:Piece[]};
 export type Ensemble = {mode:Occasion; note:string; slots:Slot[]};
-export type Wardrobe = {anchor:Piece; ensembles:Ensemble[]; starters:Piece[]; market:'India'|'Worldwide'; restored:boolean};
+export type Wardrobe = {male:boolean;anchor:Piece; ensembles:Ensemble[]; starters:Piece[]; market:'India'|'Worldwide'; restored:boolean};
 export function outfitUrl(slug:string,mode:Occasion,picks:string[]=[]){
   const q=new URLSearchParams({piece:slug,occasion:mode.toLowerCase()});
   if(picks.length)q.set('picks',picks.join(','));

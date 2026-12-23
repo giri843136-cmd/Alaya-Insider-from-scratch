@@ -211,7 +211,21 @@ export function outfit(db:Database.Database,slug='',mode:Occasion='Everyday',sav
     }
     return {mode,note,slots};
   });
-  return {anchor:publicItem(anchor),ensembles,market:market===1?'India':'Worldwide',
+  return {male:who==='men',anchor:publicItem(anchor),ensembles,market:market===1?'India':'Worldwide',
     starters:starters.filter(s=>s.slug!==anchor.slug&&live.has(s.slug)).map(s=>publicItem(live.get(s.slug)!)),
     restored:saved.every(s=>ensembles.find(e=>e.mode===mode)?.slots.some(x=>x.options[0].slug===s))};
+}
+
+// Resolve a small list for transfer previews and recently viewed starters.
+// Never trust a name, destination, image or category supplied by a browser.
+export function wardrobePieces(db:Database.Database,requested:string[]){
+  const ids=Array.from(new Set(requested.filter(validSlug))).slice(0,24);
+  if(!ids.length)return [];
+  const rows=db.prepare(fromFashion+' AND p.slug IN ('+ids.map(()=>'?').join(',')+')').all(...ids) as Row[];
+  const live=new Map<string,Piece>();
+  for(const row of rows){
+    const item=read(row);
+    if(item)live.set(item.slug,publicItem(item));
+  }
+  return ids.flatMap(id=>live.get(id)||[]);
 }

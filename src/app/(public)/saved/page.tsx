@@ -1,3 +1,4 @@
+import PersonalRail from '@/components/looks/PersonalRail';
 import SavedList from './SavedList';
 import { canonicalMeta, ogMeta } from '@/lib/seo';
 
@@ -22,6 +23,7 @@ export default function SavedPage() {
         </p>
       </header>
       <SavedLooks showEmpty/>
+      <PersonalRail/>
       <SavedList />
     </div>
   );

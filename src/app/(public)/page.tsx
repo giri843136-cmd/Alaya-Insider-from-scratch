@@ -1,3 +1,4 @@
+import PersonalRail from '@/components/looks/PersonalRail';
 import { departmentSelection } from '@/lib/catalogue-selection';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -269,6 +270,7 @@ export default async function HomePage() {
             <ProductRail title="Across the catalogue" href="/products" linkLabel="Shop all" products={picks} />
           </div>
         )}
+        <div className="container-page"><PersonalRail/></div>
         <StudioRooms departments={departments} />
         {departments.some(d=>d.slug==='fashion') && <StudioFashion />}
         <Showroom departments={departments} />
