@@ -1,5 +1,9 @@
 # Bug Tracker — ALAYA INSIDER
 
+## 23 December 2026 | Shopping flow from decfbed
+
+Reproduced a capped search presented as a total, corrupted title separators, price snapshots inside descriptions, clothing guidance on audio listings, and unrelated recommendations. Changes cover the public views. Source-level editorial accuracy and retailer availability still need individual verification.
+
 ## 22 December 2026 | Studio storefront from 89a8b8c
 
 Replaced the generic mannequin, repaired duplicate bag projection, and corrected tablet hero overflow and the department rail ordering. Preview rooms link to the scene while populated rooms link to the catalogue.

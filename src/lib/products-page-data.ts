@@ -153,6 +153,8 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
     case 'oldest': orderBy = 'ORDER BY p.created_at ASC, p.id ASC'; break;
   }
 
+  const rankSearch = sort === 'relevance' && search && !outfit;
+  if (rankSearch) orderBy = 'ORDER BY CASE WHEN LOWER(p.name)=LOWER(?) THEN 0 WHEN p.name LIKE ? THEN 1 WHEN b.name LIKE ? THEN 2 ELSE 3 END, p.published_at DESC, p.id ASC';
   const rankByLook = sort === 'newest' && outfit && outfit.rank.length > 0;
   if (rankByLook) orderBy = 'ORDER BY ' + outfit.rank.join(', ') + ', p.created_at DESC, p.id ASC';
 
@@ -223,7 +225,7 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
     ${whereState.sql}
     ${orderBy}
     LIMIT ? OFFSET ?
-  `).all(...whereState.params, ...(rankByLook ? outfit.values : []), limit, offset);
+  `).all(...whereState.params, ...(rankByLook ? outfit.values : rankSearch ? [search, `%${search}%`, `%${search}%`] : []), limit, offset);
 
   const parsed = products.map((p: any) => ({
     ...p,

@@ -1,5 +1,9 @@
 # ALAYA INSIDER — Master Project Status Ledger
 
+## 23 December 2026 | Shopping flow from decfbed
+
+The storefront now offers a cross-department selection under the studio, context filters from 3D scenes and a shorter path to retailer links. The live baseline showed 56,954 public products. No import or affiliate edits.
+
 ## 22 December 2026 | Studio storefront from 89a8b8c
 
 The production Next storefront now uses the owner’s studio artwork with live catalogue navigation. Both models are interactive. Side and rear surfaces are inferred from the front portraits.

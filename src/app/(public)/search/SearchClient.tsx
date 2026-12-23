@@ -107,6 +107,7 @@ export default function SearchClient({
 
   const catalogueParams = new URLSearchParams({ search: normalizedQuery });
   if (dept) catalogueParams.set('category', dept);
+  catalogueParams.set('sort', 'relevance');
   const products = results?.products ?? [];
   const articles = results?.articles ?? [];
   const categories = results?.categories ?? [];
@@ -188,7 +189,10 @@ export default function SearchClient({
               <section className="mb-14">
                 <div className="mb-5 flex items-end justify-between">
                   <h2 className="font-display text-2xl tracking-[-0.015em] text-accent">Products</h2>
-                  <p className="text-[11.5px] text-ink-muted/70">{products.length} {products.length === 1 ? 'match' : 'matches'}</p>
+                  <div className="search-options">
+                    <span>{products.length} shown</span>
+                    <Link className="underline underline-offset-4" href={`/products?${catalogueParams}`}>All results &amp; filters</Link>
+                  </div>
                 </div>
                 <div className="grid grid-cols-1 gap-5 product-grid sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
                   {products.map((p: any) => (

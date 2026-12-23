@@ -1,3 +1,4 @@
+import { departmentSelection } from '@/lib/catalogue-selection';
 import Link from 'next/link';
 import Image from 'next/image';
 import CollectionCard from '@/components/public/CollectionCard';
@@ -237,6 +238,7 @@ export default async function HomePage() {
   });
   const moreEditorsPicks = (editorsPicks as any[]).slice(1).filter((p: any) => !shownProductIds.has(p.id)).slice(0, 4);
   const departments = featuredCats.map(c => ({slug:c.slug,name:c.name,is_live:!c.isEmpty}));
+  const picks = departmentSelection(featuredCats, new Set([...shownProductIds, ...moreEditorsPicks.map(p=>p.id)]));
   const editionLabel = new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
 
   return (
@@ -262,6 +264,11 @@ export default async function HomePage() {
         />
 
         <StudioCover />
+        {picks.length > 0 && (
+          <div id="catalogue-highlights" className="shop-window">
+            <ProductRail title="Across the catalogue" href="/products" linkLabel="Shop all" products={picks} />
+          </div>
+        )}
         <StudioRooms departments={departments} />
         {departments.some(d=>d.slug==='fashion') && <StudioFashion />}
         <Showroom departments={departments} />
@@ -304,7 +311,7 @@ export default async function HomePage() {
           </div>
         )}
 
-        {mostClickedProducts.length > 0 && <div className="mt-4"><ProductRail title="Most clicked" subtitle="Products visitors have clicked through to retailers." href="/products?sort=popular" linkLabel="Browse popular products" products={mostClickedProducts.map(railProduct)} /></div>}
+        {mostClickedProducts.length > 0 && <div className="mt-4"><ProductRail title="Popular with readers" href="/products?sort=popular" linkLabel="Browse popular products" products={mostClickedProducts.map(railProduct)} /></div>}
 
         <details className="studio-index">
           <summary>Explore all categories and subcategories</summary>

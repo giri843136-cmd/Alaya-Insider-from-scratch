@@ -1,5 +1,9 @@
 # Deployment readiness — ALAYA INSIDER
 
+## 23 December 2026 | Shopping flow from decfbed
+
+Require green checks on the exact candidate, verify live revision and compare the same homepage, clothing, audio, search and catalogue routes after release. No migration required.
+
 ## 22 December 2026 | Studio storefront from 89a8b8c
 
 Release from 89a8b8c via the normal CI and Hostinger path. Check both domains, version, local portraits and room art, homepage, showroom, matching results and existing deployment verification after promotion.

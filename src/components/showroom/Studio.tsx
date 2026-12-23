@@ -8,11 +8,11 @@ import { availableRooms, exhibits, type Department } from './departments';
 const slides = [
   [
     'Curated Living, Beautifully Chosen',
-    'Discover better.',
-    'Shop smarter.',
+    'Find your',
+    'next favourite.',
     'Explore in 3D',
     '#showroom',
-    'Shop the catalogue',
+    'Browse products',
     '/products',
   ],
   ['The fashion studio', 'One look.', 'Your way.', 'Style her look', '#women', 'Style his look', '#men'],
@@ -28,8 +28,8 @@ const slides = [
 ];
 const pins = [
   [48, 33, 'Style an outfit', '#women'],
-  [60, 57, 'Shop the look', '#look'],
-  [77, 43, 'Home', '#showroom/home-kitchen'],
+  [60, 57, 'Shop handbags', '/products?category=fashion&search=handbag&atelier=handbag-cognac'],
+  [77, 43, 'Explore home', '#showroom/home-kitchen'],
   [74, 77, 'Headphones', '#showroom/electronics'],
   [82, 80, 'Beauty', '#showroom/beauty'],
   [93, 54, 'Travel', '#showroom/travel'],
@@ -96,7 +96,7 @@ export function StudioCover() {
       <div className="studio-copy" aria-live="polite">
         <span className="studio-kicker">{label}</span>
         <h1>
-          {line}
+          {line}{' '}
           <br />
           <em>{italic}</em>
         </h1>

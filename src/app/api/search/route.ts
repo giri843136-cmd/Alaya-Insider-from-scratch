@@ -104,8 +104,10 @@ async function handleSearch(req: NextRequest) {
     LEFT JOIN brands b ON p.brand_id = b.id
     WHERE (p.name LIKE ? OR b.name LIKE ? OR p.tags LIKE ? OR p.short_description LIKE ?)
       AND p.status = 'published' AND p.deleted_at IS NULL${deptFilter}
+    ORDER BY CASE WHEN LOWER(p.name)=LOWER(?) THEN 0 WHEN p.name LIKE ? THEN 1
+      WHEN b.name LIKE ? THEN 2 ELSE 3 END, p.published_at DESC, p.id ASC
     LIMIT ${limit}
-  `).all(...productParams);
+  `).all(...productParams,q,s,s);
 
   // The UI's sentence ("No exact match — showing close matches") is about the
   // PRODUCT set: a perfectly exact product search must never be labelled fuzzy

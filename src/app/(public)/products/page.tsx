@@ -181,7 +181,7 @@ export default async function ProductsPage({ searchParams }: Props) {
           <p className="mt-2 text-sm text-ink-muted">{total} curated products</p>
         </div>
         <div className="hidden items-center gap-2 lg:flex">
-          <SortSelect current={query.sort} hasPrice={facets.hasPrice} hasRating={facets.hasRating} />
+          <SortSelect current={query.sort} searching={!!query.search && !query.atelier} hasPrice={facets.hasPrice} hasRating={facets.hasRating} />
         </div>
       </header>
 
@@ -200,7 +200,7 @@ export default async function ProductsPage({ searchParams }: Props) {
           {/* Mobile toolbar */}
           <div className="mb-5 flex items-center justify-between gap-3 lg:hidden">
             <MobileFilters categories={facets.categories} brands={facets.brands} current={currentFilters} hasPrice={facets.hasPrice} hasRating={facets.hasRating} />
-            <SortSelect current={query.sort} hasPrice={facets.hasPrice} hasRating={facets.hasRating} />
+            <SortSelect current={query.sort} searching={!!query.search && !query.atelier} hasPrice={facets.hasPrice} hasRating={facets.hasRating} />
           </div>
 
           {activeChips.length > 0 && (

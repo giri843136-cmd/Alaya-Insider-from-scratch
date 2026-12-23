@@ -17,8 +17,9 @@ import { useEffect, useRef, useState } from 'react';
  * the mobile filter sheet, so the two can never drift.
  */
 
-export function SortSelect({ current, hasPrice = false, hasRating = false }: {
+export function SortSelect({ current, searching=false, hasPrice = false, hasRating = false }: {
   current: string;
+  searching?: boolean;
   /** no priced rows -> a price sort is a no-op, so it is not offered */
   hasPrice?: boolean;
   /** no rated rows -> a rating sort would claim reviews that do not exist */
@@ -44,6 +45,7 @@ export function SortSelect({ current, hasPrice = false, hasRating = false }: {
           aria-label="Sort products"
           className="h-10 appearance-none rounded-full border border-line bg-white pl-4 pr-9 text-[13px] font-medium text-ink outline-none transition hover:border-line-strong focus:border-accent"
         >
+          {(searching || current === 'relevance') && <option value="relevance">Best match</option>}
           <option value="newest">Newest</option>
           <option value="popular">Popular</option>
           <option value="featured">Featured</option>
