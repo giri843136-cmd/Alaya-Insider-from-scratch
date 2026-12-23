@@ -3,6 +3,7 @@ import { fitting } from '@/lib/fitting';
 import getDb from '@/lib/db';
 import { railLabel } from '@/lib/rail-product';
 import Showroom from '@/components/showroom/Showroom';
+import ModelLineup from '@/components/showroom/ModelLineup';
 import { getDepartmentsWithVisibility } from '@/lib/category-promotion';
 import { ensureDbReady } from '@/lib/init';
 import Link from 'next/link';
@@ -32,6 +33,7 @@ export default async function ShowroomPage({searchParams}:{searchParams:Promise<
     <>
       <h1 className="sr-only">Alaya Insider 3D Showroom</h1>
       <Showroom key={piece?.slug || 'studio'} departments={departments} piece={piece} />
+      <ModelLineup />
       <nav className="container-page discovery-links" aria-label="Continue shopping">
         {departments
           .filter((d) => d.is_live)
