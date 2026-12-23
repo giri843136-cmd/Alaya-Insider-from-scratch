@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "f962daf7de4bfa96a092e1ecaf97614afe4682f1",
+  "commit": "807ca392ca151943dd1c7954855f97a8edb012ef",
   "branch": "arena/11fea731-alaya-insider-from-scratch",
-  "committedAt": "2026-12-23T19:08:36+00:00",
+  "committedAt": "2026-12-23T19:17:08+00:00",
   "dirty": false,
-  "generatedAt": "2026-12-23T19:08:38.172Z",
+  "generatedAt": "2026-12-23T19:17:08.749Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
-  "fileCount": 2404,
-  "digest": "c9f46e0cfcd95854d09d7111525a1ff65995f7fa9372bf25d20b223c08ab0c17",
+  "fileCount": 2378,
+  "digest": "cb06508b5b84faa3a6665e1c53ac9daee191855d8d7d76ffda8bc63066b1592b",
   "files": [
     {
       "p": ".env.example",
@@ -6621,111 +6621,6 @@
       "s": 20718
     },
     {
-      "p": "public/studio/models/boys/back.jpg",
-      "h": "45e3a0157f6e54cf6566d8169381f0d68b53df84d048249b4fe084a4517a8f10",
-      "s": 11419
-    },
-    {
-      "p": "public/studio/models/boys/close-up.jpg",
-      "h": "c581a86a22ddf0bb21fe1d1c315f943df585ebb7664628e8bbebdebb4e04c48b",
-      "s": 15667
-    },
-    {
-      "p": "public/studio/models/boys/front.jpg",
-      "h": "d1b0e489ae1e6d846786d08815c6c50e8adf4804bb8dcf7c7f88dd4ab2e41b5a",
-      "s": 14197
-    },
-    {
-      "p": "public/studio/models/boys/side.jpg",
-      "h": "7c9e772821c666bf4c2151601e49a46151c804e338688276318fd330ecd8ce13",
-      "s": 9177
-    },
-    {
-      "p": "public/studio/models/boys/three-quarter.jpg",
-      "h": "46425299bff17e1a99ef83999b96856db25a1769548308011302188b6f00edd8",
-      "s": 10271
-    },
-    {
-      "p": "public/studio/models/girls/back.jpg",
-      "h": "1ee01512d293e0e406cd187d050760fa8d83564beb4fe0d8b727a50b60116cd1",
-      "s": 13879
-    },
-    {
-      "p": "public/studio/models/girls/close-up.jpg",
-      "h": "4193d991c3ed7e253bfb1ae6bd2c9bb019d1ad9c433814e4b3c053d64afed140",
-      "s": 29153
-    },
-    {
-      "p": "public/studio/models/girls/front.jpg",
-      "h": "10ab7ead72becc6e87d582f34530b1980f369f3c9630d36437bc6a90c770657b",
-      "s": 19765
-    },
-    {
-      "p": "public/studio/models/girls/side.jpg",
-      "h": "bbbfd7b150cea16e2c3ec6d2b46f6962d6ffea5da826b01989e791ce09ef7e16",
-      "s": 12599
-    },
-    {
-      "p": "public/studio/models/girls/three-quarter.jpg",
-      "h": "4e58897f6e39c7b8ee83324976802af6b3ed8c6e472b94e959624db8e00e445a",
-      "s": 14186
-    },
-    {
-      "p": "public/studio/models/men/back.jpg",
-      "h": "4e1271ecdabf7b99e8ee0eddd50158c6182b5eab140b8c7bec93100edb1bd837",
-      "s": 13605
-    },
-    {
-      "p": "public/studio/models/men/close-up.jpg",
-      "h": "1eedfd0bb90f5c179b43653827389118cc277537ae102e23dea148bfafa81d08",
-      "s": 13115
-    },
-    {
-      "p": "public/studio/models/men/front.jpg",
-      "h": "6da867ea38aa07c350c56cfc0b1770bd6e1caee7498f8d4b64c552a57b2bcaaf",
-      "s": 16936
-    },
-    {
-      "p": "public/studio/models/men/side.jpg",
-      "h": "749c7424809799b8ee72c7b0127a993fab426bf2b1120f12f0f6c6a425670791",
-      "s": 11197
-    },
-    {
-      "p": "public/studio/models/men/three-quarter.jpg",
-      "h": "864395020e992562bd18ef3f0944f2c0bf8dd36cfcb7445b697e33b67c0efce0",
-      "s": 11836
-    },
-    {
-      "p": "public/studio/models/women/back.jpg",
-      "h": "ad20ca0feb78043e2c89dda7cb7a7a8723ca26b81d62375a68d48d55f75a41c9",
-      "s": 33151
-    },
-    {
-      "p": "public/studio/models/women/close-up-back.jpg",
-      "h": "1aa05ed4a2e1ebbc0a560751c48d469a335ab191599f28c8c50e9d4510ae207a",
-      "s": 18295
-    },
-    {
-      "p": "public/studio/models/women/close-up-side.jpg",
-      "h": "cf94a0aadec876e70bde79465674bcba523bcf93cff89c5abba2b474ac4e1a9d",
-      "s": 10844
-    },
-    {
-      "p": "public/studio/models/women/close-up.jpg",
-      "h": "d2dd3bbb13eadecd9f1c26b3f16209e018045b8d31cf18e21b9be53b54cb88fa",
-      "s": 11502
-    },
-    {
-      "p": "public/studio/models/women/front.jpg",
-      "h": "76221dafcab087d3ad313f3e532efba3706ff77536f9bac1e47dd52ceed2eb14",
-      "s": 72579
-    },
-    {
-      "p": "public/studio/models/women/side.jpg",
-      "h": "97c1d7d970513351f95566e67ab8e81e6a80b6610e942b0f2cdc667a8f8d5aff",
-      "s": 22926
-    },
-    {
       "p": "public/studio/newsreader-latin-standard-italic.woff2",
       "h": "5dfcd10d24af8c82927ba57f7983dd997f7b200594c09c35a1b1ed9fc4597506",
       "s": 146872
@@ -6964,16 +6859,6 @@
       "p": "scripts/export-pg-schema.mjs",
       "h": "5a3cf2d638f093a3024c3b591c9c9e8de09c70dad335234b2221d38c6834b1e7",
       "s": 6803
-    },
-    {
-      "p": "scripts/extract-model-lineup.py",
-      "h": "b074c76986a42a22fce66300340cffab32ee00af2845b4feb7488efa54f68626",
-      "s": 4581
-    },
-    {
-      "p": "scripts/extract-women-sheet.py",
-      "h": "1ff962f94a72bf9534abbf5378d8a52213adcfbada9642fff2242b3d86cd0f69",
-      "s": 3073
     },
     {
       "p": "scripts/find-in-listing.js",
@@ -7467,8 +7352,8 @@
     },
     {
       "p": "src/app/(public)/showroom/page.tsx",
-      "h": "9de5c36f550aebd7a5fda7eef8cd6fed3fc35e562b08b9ce922f18fd941d37a6",
-      "s": 2179
+      "h": "85ef079772ed34bcf7b2a0fc76b8c64e1e9f8ffa9711fcb19e581d06e37e271d",
+      "s": 2096
     },
     {
       "p": "src/app/.well-known/mcp/server-card.json/route.ts",
@@ -8786,11 +8671,6 @@
       "s": 865
     },
     {
-      "p": "src/components/showroom/ModelLineup.tsx",
-      "h": "30c0f6ce679b90cfc4cbd567b5bbade3072ba06e3b3da51874ca92fcee5cf095",
-      "s": 10790
-    },
-    {
       "p": "src/components/showroom/RoomShelf.tsx",
       "h": "a852aa188e36963f5dba1eac49baa50eb61cf555c0b457e168c209d6426ef65e",
       "s": 1354
@@ -9829,11 +9709,6 @@
       "p": "src/lib/__tests__/middleware.cache-policy.test.ts",
       "h": "d6e0549398b741990b4b4e83a3dd9c29cccfe09203f267aefaa359757617d86a",
       "s": 7407
-    },
-    {
-      "p": "src/lib/__tests__/model-lineup.test.ts",
-      "h": "3dd94be0392352c7877c331c0d8b9d510b8aae1c22122c42d2992e847dc4c35b",
-      "s": 2523
     },
     {
       "p": "src/lib/__tests__/motion-second-wave.guard.test.ts",
@@ -11414,11 +11289,6 @@
       "p": "src/lib/media-usage.ts",
       "h": "cc8d7c098e6bfd4d8c899feab658535d6d2ad450fe2711e591ebade0e713b013",
       "s": 1626
-    },
-    {
-      "p": "src/lib/model-lineup.ts",
-      "h": "815f0cc34ff128f1250e9bd1eee6f85d8022372dcdd6f983210194661ae6b76d",
-      "s": 4734
     },
     {
       "p": "src/lib/newsletter-errors.ts",
