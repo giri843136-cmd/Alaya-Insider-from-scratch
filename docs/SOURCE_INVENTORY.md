@@ -1,5 +1,9 @@
 # ALAYA INSIDER — First-Party Source File Inventory
 
+## 23 December 2026 | Wardrobe and 3D styling from 5e34bbf
+
+Base 5e34bbf8eb4573a0bbfe0fe41308ed3ba35f8c57. Changed the looks board, saved library, homepage, showroom, wardrobe types and public look projection. Added the closet utilities, 3D styling adapter, device transfer, personal rail, room pick query, shelf and tests. No dependency changes.
+
 ## 23 December 2026 | Catalogue outfits from 41eebfc
 
 Base 41eebfc2db87234bd808881f34c92552a07fa5af. Added the looks page, loading state and API, components/looks, wardrobe, outfits, shopping-markets and outfit tests. Updated the public route guard, sitemap, product and saved views, showroom and navigation, card actions and complements.
