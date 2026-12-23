@@ -5,15 +5,15 @@ import {shoppingMarkets} from './shopping-markets';
 import {railLabel} from './rail-product';
 import {describe, type Audience, type Role, type Piece, type Occasion, type Wardrobe, type Slot, validSlug, occasions, shadeOf, lower, upper, shoes, clothing, one} from './wardrobe';
 
-type Item=Piece & {audience:Audience; markets:number; code:string; plain:boolean};
-type Row={name:string;slug:string;primary_image:string;category:string;sub:string;india_active:number;global_active:number;india_affiliate_url:string;global_affiliate_url:string;us_affiliate_url:string;global_store_label:string};
+type Item=Piece & {audience:Audience; markets:number; code:string; plain:boolean; rating:number; clicks:number};
+type Row={name:string;slug:string;primary_image:string;category:string;sub:string;india_active:number;global_active:number;india_affiliate_url:string;global_affiliate_url:string;us_affiliate_url:string;global_store_label:string;rating:number|null;click_count:number|null};
 type Pool=Map<Role,Item[]>;
 const cached=new WeakMap<object,{revision:number;until:number;pool:Pool}>();
 const fromFashion=`WITH RECURSIVE fashion(id) AS (
   SELECT id FROM categories WHERE slug='fashion'
   UNION SELECT c.id FROM categories c JOIN fashion f ON c.parent_id=f.id)
   SELECT p.name,p.slug,p.primary_image,p.india_active,p.global_active,p.india_affiliate_url,
-    p.global_affiliate_url,p.us_affiliate_url,p.global_store_label,c.name AS category,sc.name AS sub
+    p.global_affiliate_url,p.us_affiliate_url,p.global_store_label,p.rating,p.click_count,c.name AS category,sc.name AS sub
   FROM products p LEFT JOIN categories c ON c.id=p.category_id LEFT JOIN categories sc ON sc.id=p.subcategory_id
   WHERE p.status='published' AND p.deleted_at IS NULL AND COALESCE(p.availability,'')<>'out_of_stock'
     AND p.primary_image<>'' AND (p.category_id IN (SELECT id FROM fashion) OR p.subcategory_id IN (SELECT id FROM fashion))
@@ -25,7 +25,7 @@ function read(row:Row):Item|null{
   const markets=shoppingMarkets(row);
   if(!markets)return null;
   const name=railLabel(row.name);
-  return {...d,markets,slug:row.slug,name,image:row.primary_image,shade:shadeOf(name),
+  return {...d,markets,slug:row.slug,name,image:row.primary_image,shade:shadeOf(name),rating:Number(row.rating)||0,clicks:Number(row.click_count)||0,
     code:name.toLowerCase().replace(/\s*\([^()]*\)\s*$/,'').replace(/[^a-z0-9]/g,''),
     plain:!/(floral|print|paisley|striped|checkered|embroider|embellish|sequin|graphic|multicolou?r|plaid)/i.test(name)};
 }
@@ -39,7 +39,7 @@ function catalogue(db:Database.Database){
     SELECT slug FROM (
       SELECT slug, ROW_NUMBER() OVER (
         PARTITION BY category_id, subcategory_id, india_active, global_active
-        ORDER BY created_at DESC, id DESC
+        ORDER BY click_count DESC, created_at DESC, id DESC
       ) AS position_in_group FROM products
       WHERE status='published' AND deleted_at IS NULL AND COALESCE(availability,'')<>'out_of_stock'
         AND primary_image<>'' AND (india_active=1 OR global_active=1)
@@ -64,35 +64,45 @@ function publicItem({slug,name,image,role,shade}:Item):Piece{return {slug,name,i
 function casual(m:Occasion){return m==='Everyday';}
 type Part=[string,Role[]];
 function recipe(a:Item,audience:Audience,mode:Occasion):Part[]{
-  const roles:Part[]=[], r=a.role, men=audience==='men',day=casual(mode),work=mode==='Work',party=!day&&!work;
+  const roles:Part[]=[], r=a.role, men=audience==='men';
+  // Formality comes from the anchor itself: a blazer, suit, gown or heels
+  // never get sneakers and a printed tee, whatever occasion was picked.
+  const formal=['layer','dress','sari','ethnic','heel','loafer'].includes(r)||/\b(blazer|suit|gown|formal|tailored)\b/i.test(a.name);
+  const day=formal?false:casual(mode), work=formal?true:mode==='Work', party=!day&&!work;
   const ethnic=['ethnic','ethnicBottom','sari','kurta','jutti'].includes(r);
-  const primary=one.includes(r)||upper.includes(r)||lower.includes(r)||r==='layer';
-  if(!primary && !men && r!=='belt' && r!=='socks'){
+  const primary=one.includes(r)||upper.includes(r)||lower.includes(r);
+  if(r==='layer'){
+    // A layer goes OVER a top; it never replaces the Top slot.
+    roles.push(['Under layer', men?['shirt']:['top','shirt']]);
+    roles.push(['Bottoms', men?['trousers','jeans']:['trousers','skirt','jeans']]);
+  }else if(!primary && !men && r!=='belt' && r!=='socks'){
     roles.push(['Outfit',ethnic||mode==='Festive'?['ethnic','sari','dress']:['dress','set']]);
   }else if(!one.includes(r)){
     if(!upper.includes(r))roles.push(['Top',ethnic?['kurta']:men?(day?['tee','shirt']:['shirt','tee']):day?['top','tee','shirt']:['shirt','top']]);
     if(!lower.includes(r))roles.push(['Bottoms',ethnic?(men?['trousers','ethnicBottom']:['ethnicBottom','trousers']):day?['jeans','trousers','skirt']:['trousers','skirt','jeans']]);
   }
   if(!shoes.includes(r)){
-    const choice:Role[]=ethnic?['jutti','sandal','heel','flat','loafer']:men?(day?['trainer','loafer']:['loafer','trainer']):
+    const choice:Role[]=ethnic?['jutti','sandal','heel','flat','loafer']:formal?['loafer','heel','flat']:men?(day?['trainer','loafer']:['loafer','trainer']):
       day?['trainer','flat','sandal','loafer']:work?['loafer','flat','heel','sandal']:['heel','sandal','flat','loafer'];
     roles.push(['Shoes',choice]);
   }
   if(men){
     if(r!=='belt'&&!ethnic)roles.push(['Belt',['belt']]);
     if(r!=='watch')roles.push(['Watch',['watch']]);
-    if(r!=='shades'&&day)roles.push(['Eyewear',['shades']]);
+    if(r!=='shades'&&day&&!formal)roles.push(['Eyewear',['shades']]);
     if(r!=='socks'&& !ethnic)roles.push(['Socks',['socks']]);
   }else{
     if(r!=='bag'&&r!=='clutch')roles.push(['Bag',party||ethnic?['clutch','bag']:['bag','clutch']]);
-    if(r!=='earrings' && (!work || r==='watch'))roles.push(['Earrings',['earrings']]);
+    if(r!=='earrings')roles.push(['Earrings',['earrings']]);
     if(r!=='watch' && (work||day))roles.push(['Watch',['watch']]);
-    if(r!=='earrings' && work && r!=='watch')roles.push(['Earrings',['earrings']]);
     if(r!=='bracelet')roles.push(['Bracelet',['bracelet']]);
     if(r!=='pendant'&& !/high neck|turtleneck/i.test(a.name))roles.push(['Necklace',['pendant']]);
-    if(day&&r!=='shades')roles.push(['Eyewear',['shades']]);
+    if(day&&r!=='shades'&&!formal)roles.push(['Eyewear',['shades']]);
   }
-  return roles;
+  // LK-08: never emit the same slot label twice.
+  const seen=new Set<string>(), unique:Part[]=[];
+  for(const part of roles){ if(!seen.has(part[0])){ seen.add(part[0]); unique.push(part); } }
+  return unique;
 }
 const warm=['red','wine','yellow','orange','tan','brown','beige','gold','ivory','green'];
 function tones(anchor:string,mode:Occasion){
@@ -112,6 +122,7 @@ function stable(s:string){
   let n=0;for(const c of s)n=(n*31+c.charCodeAt(0))>>>0;
   return n%11;
 }
+function formalAnchor(a:Item){ return ['layer','dress','sari','ethnic','heel','loafer'].includes(a.role)||/\b(blazer|suit|gown|formal|tailored)\b/i.test(a.name); }
 function compatible(a:Item,b:Item,who:Audience,market:number){
   return !!(market&b.markets) && a.slug!==b.slug && a.code!==b.code && a.image!==b.image &&
     (b.audience==='any'||b.audience===who) && (b.audience!=='any'||!clothing.includes(b.role)||b.role==='tee'||/unisex/i.test(b.name));
@@ -147,7 +158,11 @@ export function outfit(db:Database.Database,slug='',mode:Occasion='Everyday',sav
   }
   const anchor=selected||starters[0]; if(!anchor)return null;
   const market=anchor.markets===3?(preferIndia?1:2):anchor.markets;
-  const who=anchor.audience!=='any'?anchor.audience:anchor.role==='belt'||anchor.role==='shirt'?'men':'women';
+  const who=anchor.audience!=='any'?anchor.audience:
+    /\b(women|ladies|female|woman)\b/i.test(anchor.name)?'women':
+    /\b(men|mens|male|man)\b/i.test(anchor.name)?'men':
+    ['dress','sari','skirt','heel','clutch','bag','top','earrings','pendant'].includes(anchor.role)?'women':
+    anchor.role==='belt'||anchor.role==='shirt'?'men':'women';
   const stored=saved.slice(0,4).filter(validSlug).map(fresh).filter((p):p is Item=>!!p);
   const proposals=occasions.map(m=>{
     const palette=tones(anchor.shade,m);
@@ -160,12 +175,16 @@ export function outfit(db:Database.Database,slug='',mode:Occasion='Everyday',sav
         if(mood[m].test(b.name))score+=15;
         if(b.plain&&!anchor.plain)score+=14;
         if(b.audience===who)score+=5;
-        if(m==='Work'&&/distressed|ripped|sequin|party|graphic/i.test(b.name))score-=34;
+        if(m==='Work'||formalAnchor(anchor)) {
+          if(/distressed|ripped|sequin|party|graphic|printed|print|denim|sneaker|trainer|jogger/i.test(b.name))score-=34;
+        }
         if(m==='Everyday'&&/stiletto|bridal/i.test(b.name))score-=25;
+        score+=Math.min(8,(b.rating||0)*2);
+        score+=Math.min(8,Math.log10(1+(b.clicks||0))*3);
         return {b,score};
       })).sort((x,y)=>y.score-x.score);
       const picks:Item[]=[];
-      const keep=m===mode?stored.find(b=>roles.includes(b.role)&&compatible(anchor,b,who,market)):undefined;
+      const keep=stored.find(b=>roles.includes(b.role)&&compatible(anchor,b,who,market));
       if(keep)picks.push(keep);
       for(const {b} of ranked){
         if(picks.some(p=>p.code===b.code||p.image===b.image))continue;
@@ -207,13 +226,13 @@ export function outfit(db:Database.Database,slug='',mode:Occasion='Everyday',sav
         featured.add(options[0].slug);
         slots.push({label,options});
       }
-      if(slots.length===4)break;
+      if(slots.length>=8)break;
     }
     return {mode,note,slots};
   });
   return {male:who==='men',anchor:publicItem(anchor),ensembles,market:market===1?'India':'Worldwide',
     starters:starters.filter(s=>s.slug!==anchor.slug&&live.has(s.slug)).map(s=>publicItem(live.get(s.slug)!)),
-    restored:saved.every(s=>ensembles.find(e=>e.mode===mode)?.slots.some(x=>x.options[0].slug===s))};
+    restored:saved.every(s=>ensembles.find(e=>e.mode===mode)?.slots.some(x=>x.options.some(o=>o.slug===s)))};
 }
 
 // Resolve a small list for transfer previews and recently viewed starters.

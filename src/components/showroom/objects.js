@@ -301,8 +301,15 @@ export function buildObject(kind, look) {
     g.position.set(x, y, z);
   }
   function accessory(kind) {
+    // Variants: the scene's colour follows the look the visitor last chose
+    // (deterministic palette pick), so the same room can show several
+    // finishes instead of one fixed generic shape.
+    const variantPalette = ['#8e7353', '#6b8989', '#cc7b64', '#52705a', '#517ba7', '#b59674'];
+    const seed = (look && typeof look.color === 'string' ? look.color : '') + ':' + kind;
+    let hash = 0; for (const c of seed) hash = (hash * 31 + c.charCodeAt(0)) >>> 0;
+    const variant = variantPalette[hash % variantPalette.length];
     if (kind === 48) {
-      box(2.08, 2.72, 1.18, 0.22, silver, 0, -0.13, 0, 0.84);
+      box(2.08, 2.72, 1.18, 0.22, variant, 0, -0.13, 0, 0.84);
       for (let s of [-1, 1]) {
         for (let i = -4; i <= 4; i++) box(0.069, 2.44, 0.052, 0.025, silver, i * 0.21, -0.13, 0.584 * s, 0.82);
         box(0.08, 0.79, 0.1, 0.028, silver, s * 0.41, 1.47, -0.38, 0.78);
@@ -310,7 +317,7 @@ export function buildObject(kind, look) {
       }
       box(0.96, 0.13, 0.18, 0.06, ink, 0, 1.87, -0.38);
     } else if (kind === 25) {
-      box(2.12, 2.47, 0.95, 0.16, '#95461b', 0, -0.3, 0, 0.42);
+      box(2.12, 2.47, 0.95, 0.16, variant, 0, -0.3, 0, 0.42);
       box(1.88, 2.21, 0.69, 0.12, '#ca7025', 0, -0.28, 0, 0.35);
       cyl(0.32, 0.37, gold, 0, 1.08, 0, 0.93);
       box(1.23, 0.62, 0.85, 0.06, gold, 0, 1.5, 0, 0.9);
@@ -338,12 +345,17 @@ export function buildObject(kind, look) {
       ball(1.45, 0.49, 1.28, white, 0, -0.68, 0);
       ball(1.42, 1.24, 0.5, white, 0, 0.14, -0.83);
       for (let s of [-1, 1]) ball(0.41, 0.64, 1.06, white, s * 1.17, -0.15, 0);
-    } else bag(0, -0.4, 0, 1, kind === 8 ? leather : ink);
+    } else {
+      // Unknown kind: an explicit empty plinth, never a disguised product.
+      cyl(1.15, 0.22, charcoal, 0, -1.35, 0);
+      cyl(0.16, 2.5, silver, 0, -0.1, 0);
+      cyl(1.15, 0.22, charcoal, 0, 1.25, 0);
+    }
   }
 
   if (kind === 0) couture({ root, look, ball, box, tor, tube, obj, bag });
   else collectionObject(kind);
-  if (kind !== 51) light.dispose();
+  light.dispose();
   const bounds = new T.Box3().setFromObject(root),
     size = bounds.getSize(new V()),
     center = bounds.getCenter(new V());

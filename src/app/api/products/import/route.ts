@@ -10,6 +10,7 @@ import { intakeImages, findDriveImageUrls, driveImageId, type ImageIntakeReport 
 import { detectFileFormat, shapeRefusal } from '@/lib/import-file-shape';
 import { xlsxToCsv, XlsxError } from '@/lib/xlsx-to-csv';
 import { invalidateSearchIndex } from '@/lib/search-index';
+import { invalidateIndex } from '@/lib/discovery/vector-index';
 import { invalidateContent } from '@/lib/revalidate';
 
 /**
@@ -462,6 +463,8 @@ export async function POST(req: NextRequest) {
           counts: report.counts,
           rowNumbers: report.rowNumbers,
           rows: report.rows,
+          // Auto-classified / fallback placements, for one-click review before apply.
+          review: report.review,
           // Grouped by CAUSE: "51 rows: image links point outside the site" is
           // actionable; the same sentence repeated 51 times is not.
           blockers: withImageFix(summarizeImportBlockers(report.rows as any), imageIntake !== null),
@@ -547,6 +550,7 @@ export async function POST(req: NextRequest) {
         // owner's "I imported it and it is not everywhere".
         if (sliceImported > 0) {
           invalidateSearchIndex();
+      try { invalidateIndex(); } catch { /* discovery index must not block an import */ }
           invalidateContent('product');
         }
         chunks.push({
@@ -590,6 +594,7 @@ export async function POST(req: NextRequest) {
     // search and to every page immediately, exactly like an admin save.
     if (imported > 0) {
       invalidateSearchIndex();
+      try { invalidateIndex(); } catch { /* discovery index must not block an import */ }
       invalidateContent('product');
     }
     return NextResponse.json({

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthUser } from '@/lib/auth';
-import { verifyCronSecret } from '@/lib/cron-auth';
+import { verifyCronSecret, isCronAuthorized } from '@/lib/cron-auth';
 import { refreshGeoLite2 } from '@/lib/geolite2';
 
 export const dynamic = 'force-dynamic';
@@ -26,10 +26,7 @@ export const revalidate = 0;
  */
 
 async function isAuthorized(req: NextRequest): Promise<boolean> {
-  // Secrets belong in headers, never query strings that may enter access logs.
-  if (verifyCronSecret(req.headers)) return true;
-  const user = await getAuthUser();
-  return !!user && (user.permissions.all || user.permissions.settings);
+  return isCronAuthorized(req);
 }
 
 async function run(req: NextRequest) {
@@ -60,7 +57,3 @@ export async function POST(req: NextRequest) {
   return run(req);
 }
 
-// Some cron providers only issue GETs — accept them when authorized.
-export async function GET(req: NextRequest) {
-  return run(req);
-}

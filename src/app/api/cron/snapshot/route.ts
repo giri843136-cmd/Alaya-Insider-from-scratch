@@ -41,7 +41,3 @@ export async function POST(req: NextRequest) {
   return NextResponse.json(result, { status: 201 });
 }
 
-export async function GET(req: NextRequest) {
-  // Convenience for hPanel cron UIs that only do GET — same auth, same work.
-  return POST(req);
-}

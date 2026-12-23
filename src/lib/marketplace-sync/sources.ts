@@ -159,9 +159,18 @@ export function sourceBlockedReason(
   env: NodeJS.ProcessEnv = process.env,
 ): string | null {
   if (source.network === 'amazon') return null; // reads a cache, not a feed
-  const hasEnv = source.feedUrlEnvVar ? String(env[source.feedUrlEnvVar] || '').trim() !== '' : false;
+  const envValue = source.feedUrlEnvVar ? String(env[source.feedUrlEnvVar] || '').trim() : '';
+  if (envValue) {
+    // An env override that is not a real feed address must block loudly, not
+    // fetch a tracking placeholder and reconcile the wrong file.
+    let parsed: URL | null = null;
+    try { parsed = new URL(envValue); } catch { /* invalid below */ }
+    if (!parsed || !/^https?:$/.test(parsed.protocol) || /\/t\//.test(parsed.pathname) || /url=null/.test(parsed.search)) {
+      return `${source.feedUrlEnvVar} is not a usable feed address (expected an https feed file, not a tracking link) — fix the environment value`;
+    }
+    return null;
+  }
   if (source.campaignId && source.feedId) return null;
-  if (hasEnv) return null;
   const where = source.campaignId
     ? `the download link vCommission prints on campaign ${source.campaignId}'s feed row`
     : `the feed's download link from the vCommission dashboard (campaign id not yet recorded)`;

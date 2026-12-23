@@ -69,8 +69,11 @@ test('the saved analytics ID wins only with a safe measurement ID',()=>{
 });
 
 test('fit references preserve rough colour and silhouette without cross-selling unrelated products',()=>{
-  expect(fitting('White Floral Maxi Dress')).toEqual({male:false,fabric:2,midi:false});
-  expect(fitting('Women Navy Midi Dress')).toEqual({male:false,fabric:3,midi:true});
-  expect(fitting("Men’s Green Shirt")).toEqual({male:true,fabric:0,midi:false});
-  for (const name of ['Toddler Girls Dress','Dress Shoes','Men T-Shirt','Cotton dress material','Silk scarf','Women Shirt']) expect(fitting(name)).toBeNull();
+  expect(fitting('White Floral Maxi Dress')).toEqual({male:false,fabric:2,midi:false,garment:'dress'});
+  expect(fitting('Women Navy Midi Dress')).toEqual({male:false,fabric:3,midi:true,garment:'dress'});
+  expect(fitting("Men’s Green Shirt")).toEqual({male:true,fabric:11,midi:false,garment:'shirt'});
+  expect(fitting('Men T-Shirt')).toEqual({male:true,fabric:2,midi:false,garment:'tee'});
+  expect(fitting('Women Shirt')).toEqual({male:false,fabric:2,midi:false,garment:'shirt'});
+  expect(fitting('Black and White Dress')).toEqual({male:false,fabric:14,midi:false,garment:'dress'});
+  for (const name of ['Toddler Girls Dress','Dress Shoes','Cotton dress material','Silk scarf']) expect(fitting(name)).toBeNull();
 });

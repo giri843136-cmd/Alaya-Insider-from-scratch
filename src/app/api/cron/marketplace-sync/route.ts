@@ -24,7 +24,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
-import { verifyCronSecret } from '@/lib/cron-auth';
+import { verifyCronSecret, isCronAuthorized } from '@/lib/cron-auth';
 import { revalidateCatalogue } from '@/lib/revalidate';
 import { promotableDrops } from '@/lib/marketplace-sync/writer';
 import { AMAZON_SOURCE, reconcileAmazonAvailability } from '@/lib/marketplace-sync/amazon';
@@ -53,9 +53,7 @@ export const maxDuration = 60;
 const KNOWN_SOURCES = knownSourceSlugs();
 
 async function isAuthorized(req: NextRequest): Promise<boolean> {
-  if (verifyCronSecret(req.headers)) return true;
-  const user = await getAuthUser();
-  return !!user && (user.permissions.all || user.permissions.products);
+  return isCronAuthorized(req);
 }
 
 async function runSync(req: NextRequest) {
@@ -139,9 +137,6 @@ async function runSync(req: NextRequest) {
   );
 }
 
-export async function GET(req: NextRequest) {
-  return runSync(req);
-}
 
 // Cron providers that only issue POSTs.
 export async function POST(req: NextRequest) {

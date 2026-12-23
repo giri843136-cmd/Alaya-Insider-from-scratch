@@ -134,8 +134,12 @@ describe('what the pages render', () => {
     ]) {
       const src = fs.readFileSync(file, 'utf8');
       expect(src).toContain('isLinkedSupplierImage');
-      // The linked branch must render a plain <img>, not next/image.
-      expect(src).toMatch(/<img[\s\S]{0,400}referrerPolicy="no-referrer"/);
+      // The linked branch must render a plain <img>, not next/image. ProductCard
+      // delegates to SupplierImg (broken-image fallback); the others inline it.
+      const hasImg = /<img[\s\S]{0,400}referrerPolicy="no-referrer"/.test(src);
+      const usesSupplierImg = file.endsWith('ProductCard.tsx') && src.includes('SupplierImg')
+        && /referrerPolicy="no-referrer"/.test(fs.readFileSync('src/components/public/SupplierImg.tsx', 'utf8'));
+      expect(hasImg || usesSupplierImg).toBe(true);
     }
   });
 

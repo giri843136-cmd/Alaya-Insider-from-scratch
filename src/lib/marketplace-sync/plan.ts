@@ -172,7 +172,9 @@ export function planRow(row: OurRow, fact: FeedFact | null): SyncPlan {
     action: 'price-up',
     price: now,
     // An increase does not become a "was" price: that would fake a discount.
-    previousPrice: row.previousPrice,
+    // Clear any previous "was" too — a price that went 100 → 80 → 90 is not
+    // discounted against the old 100.
+    previousPrice: null,
     availability: fact.available === true ? 'in_stock' : (row.availability as SyncPlan['availability']) || '',
     note: was === null ? `price set ${now}` : `price up ${was} → ${now}`,
   };

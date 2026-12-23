@@ -77,7 +77,7 @@ export default async function BrandPage({ params }: { params: Promise<{ slug: st
         </p>
       </header>
       {products.length === 0 ? (
-        <p className="text-gray-500 py-10">No products from this brand yet.</p>
+        <BrandEmptyState db={db} brand={brand} />
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
           {products.map((p: any, i: number) => <ProductCard key={p.id} product={p} index={i} />)}
@@ -90,6 +90,60 @@ export default async function BrandPage({ params }: { params: Promise<{ slug: st
           </Link>
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * An empty brand page must not be a dead end. Offer the two escapes a
+ * shopper actually needs: other brands that do have stock, and the
+ * departments — instead of a bare "No products yet" wall.
+ */
+function BrandEmptyState({ db, brand }: { db: any; brand: any }) {
+  const otherBrands = db.prepare(`
+    SELECT b.id, b.name, b.slug,
+      (SELECT COUNT(*) FROM products p WHERE p.brand_id = b.id AND p.status = 'published' AND p.deleted_at IS NULL) as product_count
+    FROM brands b
+    WHERE b.id <> ? AND (SELECT COUNT(*) FROM products p WHERE p.brand_id = b.id AND p.status = 'published' AND p.deleted_at IS NULL) > 0
+    ORDER BY product_count DESC, b.name ASC LIMIT 6
+  `).all(brand.id) as any[];
+  const departments = db.prepare(
+    'SELECT id, name, slug FROM categories WHERE parent_id IS NULL ORDER BY sort_order, id LIMIT 8',
+  ).all() as any[];
+
+  return (
+    <div className="py-6">
+      <p className="text-gray-500 py-4">No products from {brand.name} are live in the catalogue right now.</p>
+      {otherBrands.length > 0 && (
+        <section aria-label="Other brands with products">
+          <h2 className="mt-6 mb-3 text-[13px] font-semibold uppercase tracking-[0.12em] text-ink">Brands with products right now</h2>
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {otherBrands.map((b: any) => (
+              <li key={b.id}>
+                <Link href={`/brand/${b.slug}`} className="block rounded-xl border border-line bg-white p-4 transition hover:border-line-strong hover:shadow-card">
+                  <span className="font-display text-lg text-accent">{b.name}</span>
+                  <span className="block text-[12px] text-ink-muted">{b.product_count} {b.product_count === 1 ? 'product' : 'products'}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {departments.length > 0 && (
+        <section aria-label="Shop by department" className="mt-8">
+          <h2 className="mb-3 text-[13px] font-semibold uppercase tracking-[0.12em] text-ink">Or browse a department</h2>
+          <ul className="flex flex-wrap gap-2">
+            {departments.map((d: any) => (
+              <li key={d.id}>
+                <Link href={`/category/${d.slug}`} className="inline-block rounded-full border border-line bg-white px-4 py-2 text-[13px] transition hover:border-line-strong hover:shadow-card">{d.name}</Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <p className="mt-8">
+        <Link href={`/search?q=${encodeURIComponent(brand.name)}`} className="underline underline-offset-2">Search the catalogue for “{brand.name}” instead →</Link>
+      </p>
     </div>
   );
 }

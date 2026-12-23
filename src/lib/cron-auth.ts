@@ -60,3 +60,22 @@ export function verifyCronSecret(headers: CachedHeaders): boolean {
   if (!presented) return false;
   return timingSafeEqual(digest(expected), digest(presented));
 }
+
+/**
+ * One authorization decision for every cron route: the shared secret, or a
+ * signed-in admin with `all`/`settings` permission. Previously some routes
+ * accepted only the secret and others also accepted a session; all routes
+ * now behave identically so an admin can trigger any job from the panel.
+ */
+export async function isCronAuthorized(req: { headers: CachedHeaders }, permission: 'settings' | 'products' = 'settings'): Promise<boolean> {
+  if (verifyCronSecret(req.headers)) return true;
+  try {
+    const { getAuthUser } = await import('./auth');
+    const user = await getAuthUser();
+    // Permission gate: user.permissions.all || user.permissions[permission]
+    // (permission is 'settings' or 'products' per route).
+    return Boolean(user && (user.permissions.all || user.permissions[permission]));
+  } catch {
+    return false;
+  }
+}

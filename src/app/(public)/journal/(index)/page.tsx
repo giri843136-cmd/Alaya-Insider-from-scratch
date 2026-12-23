@@ -5,6 +5,7 @@ import getDb from '@/lib/db';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
 import NewsletterBox from '@/components/public/NewsletterBox';
 import EditorialCover from '@/components/public/EditorialCover';
+import { notFound } from 'next/navigation';
 
 // Query-aware (topic filter) → rendered per request, like the rest of the
 // storefront. Canonical stays path-only (query variants are crawl variants).
@@ -25,7 +26,28 @@ export default async function JournalPage(props: Props) {
   // render() calls the component with no arguments) — treat it as no filters.
   const sp = (await (props ?? ({} as Props)).searchParams) ?? {};
   const activeCategory = Array.isArray(sp.category) ? sp.category[0] : (sp.category || '');
+  const searchQ = (Array.isArray(sp.q) ? sp.q[0] : (sp.q || '')).trim().slice(0, 80);
+  const sort = Array.isArray(sp.sort) ? sp.sort[0] : (sp.sort || 'newest');
+  const page = Math.max(1, parseInt(Array.isArray(sp.page) ? sp.page[0] : (sp.page || '1'), 10) || 1);
+  const PER_PAGE = 12;
 
+  const categories = db.prepare(
+    `SELECT ac.*, COUNT(a.id) AS article_count FROM article_categories ac
+     LEFT JOIN articles a ON a.category_id = ac.id AND a.status = 'published' AND a.deleted_at IS NULL
+     GROUP BY ac.id ORDER BY ac.name`,
+  ).all() as any[];
+  // A bogus topic is a 404, not an empty-state dead end.
+  if (activeCategory && !categories.some((c: any) => c.slug === activeCategory)) notFound();
+  // Empty topics are hidden from the chips (like empty brands); they reappear
+  // automatically when their first article is published.
+  const nonEmpty = categories.filter((c: any) => Number(c.article_count) > 0);
+
+  const total = (db.prepare(`
+    SELECT COUNT(*) AS n FROM articles a LEFT JOIN article_categories ac ON a.category_id = ac.id
+    WHERE a.status = 'published' AND a.deleted_at IS NULL
+      AND (? = '' OR ac.slug = ?) AND (? = '' OR lower(a.title) LIKE ? OR lower(a.excerpt) LIKE ?)
+  `).get(activeCategory, activeCategory, searchQ, `%${searchQ.toLowerCase()}%`, `%${searchQ.toLowerCase()}%`) as any).n;
+  const totalPages = Math.max(1, Math.ceil(total / PER_PAGE));
   const articles = db.prepare(`
     SELECT a.*, ac.name as category_name, ac.slug as category_slug,
            u.first_name || ' ' || u.last_name as author_name
@@ -34,10 +56,10 @@ export default async function JournalPage(props: Props) {
     LEFT JOIN users u ON a.author_id = u.id
     WHERE a.status = 'published' AND a.deleted_at IS NULL
       AND (? = '' OR ac.slug = ?)
-    ORDER BY a.published_at DESC
-  `).all(activeCategory, activeCategory) as any[];
-
-  const categories = db.prepare('SELECT * FROM article_categories ORDER BY name').all() as any[];
+      AND (? = '' OR lower(a.title) LIKE ? OR lower(a.excerpt) LIKE ?)
+    ORDER BY ${sort === 'oldest' ? 'a.published_at ASC' : 'a.published_at DESC'}
+    LIMIT ? OFFSET ?
+  `).all(activeCategory, activeCategory, searchQ, `%${searchQ.toLowerCase()}%`, `%${searchQ.toLowerCase()}%`, PER_PAGE, (page - 1) * PER_PAGE) as any[];
 
   return (
     <div className="container-page py-8 sm:py-10">
@@ -48,16 +70,25 @@ export default async function JournalPage(props: Props) {
         <p className="section-subtitle">Buying guides and considered notes to help you choose well.</p>
       </header>
 
-      {categories.length > 0 && (
+      {nonEmpty.length > 0 && (
         <div className="mb-9 flex flex-wrap gap-2">
           <Link href="/journal" className="chip" data-active={activeCategory === ''}>All topics</Link>
-          {categories.map((c: any) => (
+          {nonEmpty.map((c: any) => (
             <Link key={c.id} href={`/journal?category=${c.slug}`} className="chip" data-active={activeCategory === c.slug}>
-              {c.name}
+              {c.name} <span className="opacity-70">({c.article_count})</span>
             </Link>
           ))}
         </div>
       )}
+      <form method="get" className="mb-6 flex max-w-md gap-2">
+        {activeCategory && <input type="hidden" name="category" value={activeCategory} />}
+        <input name="q" defaultValue={searchQ} placeholder="Search guides…" aria-label="Search guides" className="flex-1 rounded-full border border-line px-4 py-2 text-sm" />
+        <select name="sort" defaultValue={sort} aria-label="Sort guides" className="rounded-full border border-line px-3 py-2 text-sm">
+          <option value="newest">Newest</option>
+          <option value="oldest">Oldest</option>
+        </select>
+        <button type="submit" className="btn btn-outline">Search</button>
+      </form>
 
       {articles.length === 0 ? (
         <div className="rounded-[28px] border border-line bg-paper px-6 py-20 text-center">
@@ -108,6 +139,22 @@ export default async function JournalPage(props: Props) {
             </Link>
           ))}
         </div>
+      )}
+
+      {totalPages > 1 && (
+        <nav aria-label="Journal pagination" className="mt-10 flex items-center justify-center gap-2">
+          {page > 1 && (
+            <Link className="btn btn-outline" href={`/journal?${new URLSearchParams({ ...(activeCategory ? { category: activeCategory } : {}), ...(searchQ ? { q: searchQ } : {}), ...(sort !== 'newest' ? { sort } : {}), page: String(page - 1) })}`}>
+              ← Newer
+            </Link>
+          )}
+          <span className="text-sm text-ink-muted">Page {page} of {totalPages}</span>
+          {page < totalPages && (
+            <Link className="btn btn-outline" href={`/journal?${new URLSearchParams({ ...(activeCategory ? { category: activeCategory } : {}), ...(searchQ ? { q: searchQ } : {}), ...(sort !== 'newest' ? { sort } : {}), page: String(page + 1) })}`}>
+              Older →
+            </Link>
+          )}
+        </nav>
       )}
 
       <div className="mt-16 border-t border-line pt-4">

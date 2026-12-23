@@ -91,7 +91,8 @@ export function trackedFor(source: string, db?: { prepare: (sql: string) => { ge
 export function feedUrlFor(source: MarketplaceSource, env: NodeJS.ProcessEnv = process.env): string | null {
   if (source.network !== 'vcommission') return null;
   const configured = source.feedUrlEnvVar ? String(env[source.feedUrlEnvVar] || '').trim() : '';
-  if (configured) return configured;
+  if (configured && sourceBlockedReason(source, env) === null) return configured;
+  if (configured) return null; // invalid override: blocked, never fetched
   if (!vcommissionCampaign(source)) return null;
   // Only the sample source has a published default; for any other campaign the
   // default would be the WRONG campaign's file.

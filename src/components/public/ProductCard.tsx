@@ -3,6 +3,7 @@ import { railLabel } from '@/lib/rail-product';
 import Link from 'next/link';
 import { productGalleryImages } from '@/lib/product-gallery';
 import ProductPlaceholder from './ProductPlaceholder';
+import SupplierImg from './SupplierImg';
 import type { CSSProperties } from 'react';
 import PaidLinkTag from './PaidLinkTag';
 import WishlistButton from './WishlistButton';
@@ -76,14 +77,7 @@ export default function ProductCard({ product, index = 0, bestMatch = false }: P
           {p.primary_image && isLinkedSupplierImage(p.primary_image) ? (
             /* The shop's own CDN, fetched by the visitor's browser (see
                isLinkedSupplierImage above). Fills the same frame, same crop. */
-            <img
-              src={p.primary_image}
-              alt={p.image_alt || p.name}
-              loading="lazy"
-              decoding="async"
-              referrerPolicy="no-referrer"
-              className="absolute inset-0 h-full w-full object-cover"
-            />
+            <SupplierImg src={p.primary_image} alt={p.image_alt || p.name} name={p.name} category={p.category_name ?? null} seed={(p as { india_asin?: string }).india_asin ?? p.slug ?? p.name} />
           ) : p.primary_image ? (
             /* PERF 2026-11-26: served through the optimizer at the card's own
                width. Same photograph, same object-cover crop, same classes. */
@@ -161,6 +155,13 @@ export default function ProductCard({ product, index = 0, bestMatch = false }: P
         <h3 className="text-[13.5px] leading-snug text-[#0f1111]">
           <Link href={href} className="line-clamp-2 break-words transition-colors duration-300 group-hover:text-plum">{p.name}</Link>
         </h3>
+
+        {/* Price-reduced fact, number-free: same recorded-price comparison
+            the PDP prints. No price is quoted here — the PDP's "last checked"
+            wording still owns that honesty. */}
+        {Number(p.previous_price) > 0 && Number(p.current_price) > 0 && Number(p.previous_price) > Number(p.current_price) && (
+          <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-sage">Price reduced at retailer</p>
+        )}
 
         <Link href={href} className="shop-detail-link" aria-label={'View details for ' + p.name}>
           View details <span aria-hidden="true">→</span>

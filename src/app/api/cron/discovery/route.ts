@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ensureDbReady } from '@/lib/init';
-import { verifyCronSecret } from '@/lib/cron-auth';
+import { verifyCronSecret, isCronAuthorized } from '@/lib/cron-auth';
 
 /**
  * CRON: keep the discovery index finished, without anyone pressing anything.
@@ -26,16 +26,6 @@ export const runtime = 'nodejs';
  */
 export const maxDuration = 60;
 
-export async function GET(req: NextRequest) {
-  if (!verifyCronSecret(req.headers)) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
-  ensureDbReady();
-
-  // Imported lazily so an unauthorised caller never even loads the module.
-  const { POST } = await import('../../admin/discovery/run-all/route');
-  return POST(req);
-}
 
 /**
  * POST IS THE PRIMARY VERB NOW, and GET keeps working.
@@ -54,7 +44,7 @@ export async function GET(req: NextRequest) {
  * equivocating about POST has nothing left to equivocate about.
  */
 export async function POST(req: NextRequest) {
-  if (!verifyCronSecret(req.headers)) {
+  if (!(await isCronAuthorized(req))) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
   ensureDbReady();

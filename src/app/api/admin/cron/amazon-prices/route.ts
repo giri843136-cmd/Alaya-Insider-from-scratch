@@ -4,5 +4,4 @@
  * verbatim — one implementation, two gated entry points (owner decision #2
  * convention). The public route keeps its own gating unchanged.
  */
-export { GET } from '../../../cron/amazon-prices/route';
 export { POST } from '../../../cron/amazon-prices/route';

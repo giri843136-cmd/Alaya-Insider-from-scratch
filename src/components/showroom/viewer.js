@@ -100,15 +100,44 @@ export function createViewer(canvas, onLost) {
     zoom = 1;
     redraw();
   }
+  // Dress changes crossfade instead of snapping: the outgoing model fades
+  // out over ~220ms while the new one fades in. Honours
+  // prefers-reduced-motion by swapping immediately.
+  const reduceMotion = () =>
+    typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  function fadeModel(model, to, done) {
+    const mats = new Set();
+    model.traverse((o) => {
+      if (o.isMesh) {
+        const list = Array.isArray(o.material) ? o.material : [o.material];
+        list.forEach((m) => mats.add(m));
+      }
+    });
+    if (reduceMotion()) { if (done) done(); return; }
+    const start = performance.now();
+    const tick = (now) => {
+      if (!alive) { if (done) done(); return; }
+      const t = Math.min(1, (now - start) / 220);
+      const ease = 1 - Math.pow(1 - t, 2);
+      mats.forEach((m) => { m.transparent = true; m.opacity = to === 0 ? 1 - ease : ease; });
+      if (t < 1) requestAnimationFrame(tick);
+      else { if (done) done(); }
+    };
+    requestAnimationFrame(tick);
+  }
   return {
     update(next, look) {
       const model = buildObject(next, next === 0 ? { ...look, portrait: portrait(look.male) } : look);
-      if (active) {
-        rig.remove(active);
-        disposeModel(active);
-      }
+      const previous = active;
       active = model;
       rig.add(model);
+      if (previous) {
+        fadeModel(model, 1);
+        fadeModel(previous, 0, () => {
+          rig.remove(previous);
+          disposeModel(previous);
+        });
+      }
       if (kind !== next) {
         kind = next;
         reset();

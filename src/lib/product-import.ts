@@ -18,11 +18,13 @@ import { findReplacementCharFieldErrors } from '@/lib/product-write-validation';
  *                    one of the category's — the same three levels, in the same
  *                    order, as the product editor (owner, 2026-12-01)
  *   category*        EXISTING level-2 category name (required) — P4 (owner amendment
- *                    2026-09-22): unknown categories are REFUSED, never
- *                    auto-created (a zero-product category rewrites the nav
+ *                    2026-09-22, revised by auto-segregation): unknown
+ *                    categories are classified from the supplier category /
+ *                    title and created when the feed introduces a new one
  *                    tree and is a thin page)
- *   brand            EXISTING brand name — P4: unknown brands are REFUSED,
- *                    never auto-created (a page anchored on a name nobody
+ *   brand            brand name — unknown brands are auto-created by
+ *                    ensureBrand() in apply (the header used to say refused;
+ *                    behaviour is auto-create, and this comment now matches)
  *                    chose is a thin page under Amazon policy)
  *   All editable product fields are represented in IMPORT_COLUMNS below:
  *   catalogue identity, internal-only price, merchandising flags, editorial
@@ -205,6 +207,8 @@ export interface ImportRow {
   name: string;
   department: string;
   category: string;
+  /** Supplier's own taxonomy string, if the feed carried one (kept for auto-classification). */
+  supplier_category: string;
   subcategory: string;
   brand: string;
   sku: string;
@@ -830,7 +834,8 @@ export function parseImportCsv(text: string, options: ParseOptions = {}): Import
       }
     }
     if (!name) errors.push('missing name');
-    if (!category) errors.push('missing category');
+    // A missing category no longer refuses the row: apply auto-classifies
+    // from supplier_category/title (see product-classifier.ts).
     if (record.malformed) errors.push(record.malformed);
     if (rowBytes > ROW_TOTAL_CAP) {
       errors.push(`row exceeds the ${ROW_TOTAL_CAP}-byte limit (${rowBytes} bytes) — shorten the row`);
@@ -1080,6 +1085,7 @@ export function parseImportCsv(text: string, options: ParseOptions = {}): Import
       name: safeCol(cells, 'name') || name,
       department: safeCol(cells, 'department'),
       category: safeCol(cells, 'category') || category,
+      supplier_category: safeCol(cells, 'supplier_category'),
       subcategory: safeCol(cells, 'subcategory'),
       brand: safeCol(cells, 'brand'),
       sku: safeCol(cells, 'sku'),
@@ -1199,13 +1205,15 @@ export function amazonUrl(marketplace: 'in' | 'com', asin: string): string {
  * india_asin/us_asin aliases. Missing name/category, by contrast, produced
  * 100% useless refusals — exactly what this check exists to surface early.
  */
-export const REQUIRED_COLUMNS = ['name', 'category'] as const;
+// `category` is no longer file-required: rows without one are auto-classified
+// from supplier_category/title at apply time. Only `name` gates the file.
+export const REQUIRED_COLUMNS = ['name'] as const;
 
 /**
  * The pre-parse column check. Returns the ONE-LINE refusal message, or null
  * when the header satisfies the contract (after any requested mapping).
  */
-export function columnReport(header: string[], nameColumn?: string): { ok: false; error: string; missingRequired: string[]; detected: string[] } | { ok: true; missingRequired: [] ; detected: string[] } {
+export function columnReport(header: string[], nameColumn?: string, opts?: { requireCategory?: boolean }): { ok: false; error: string; missingRequired: string[]; detected: string[] } | { ok: true; missingRequired: [] ; detected: string[] } {
   // Printable first: this list is printed straight onto the refusal the
   // operator reads. A binary upload used to reach this line (see
   // src/lib/import-file-shape.ts for the gate that now stops it earlier), and
@@ -1214,7 +1222,8 @@ export function columnReport(header: string[], nameColumn?: string): { ok: false
   const detected = header.filter(Boolean).map((c) => printableCell(c)).filter(Boolean);
   const effective = new Set(detected);
   if (nameColumn && detected.includes(nameColumn)) effective.add('name');
-  const missingRequired = REQUIRED_COLUMNS.filter((c) => !effective.has(c));
+  const required = opts?.requireCategory ? [...REQUIRED_COLUMNS, 'category'] : [...REQUIRED_COLUMNS];
+  const missingRequired = required.filter((c) => !effective.has(c));
   if (missingRequired.length === 0) return { ok: true, missingRequired: [], detected };
   return {
     ok: false,
@@ -1225,9 +1234,6 @@ export function columnReport(header: string[], nameColumn?: string): { ok: false
       `detected columns: ${detected.join(', ')}. ` +
       (missingRequired.includes('name') && detected.includes('title')
         ? `A "title" column was detected: add nameColumn=title to map it. `
-        : '') +
-      (missingRequired.includes('category')
-        ? `Add a category column, or pass defaultCategory=<an existing category> to use one for every row. `
         : '') +
       `Nothing was parsed or written.`,
   };

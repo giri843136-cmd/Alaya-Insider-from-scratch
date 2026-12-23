@@ -16,7 +16,7 @@ const previewAdvice:Record<string,string> = {
   'arts-crafts-sewing':'For washes, look for a soft brush that holds water. For thick paint, compare stiffer bristles and a shorter tip.',
   'collectibles-art-handmade':'Mark the base footprint on your shelf with paper. Check the weight, finish and whether the base is padded.',
 };
-const shades = ['teal', 'merlot', 'ivory', 'midnight', 'orchid'];
+const shades = fabrics.map(([name]) => name.toLowerCase().replace(/[^a-z]+/g, '-'));
 const trousers = [
   ['Brown', '#ffffff', '#543728'],
   ['Black', '#342b2c', '#211e1e'],
@@ -35,10 +35,12 @@ function savedSelection() {
   try {
     const raw = localStorage.getItem(saveKey);
     if (raw && raw.length < 100) {
-      const [m, f, p, s, b] = JSON.parse(raw);
+      const [m, f, p, s, b, j, skin] = JSON.parse(raw);
       if (
         typeof m === 'boolean' &&
         typeof s === 'boolean' &&
+        typeof j === 'boolean' &&
+        Number.isInteger(skin) && skin >= 0 && skin <= 3 &&
         [f, p, b].every(Number.isInteger) &&
         fabrics[f] &&
         trousers[p] &&
@@ -51,7 +53,7 @@ function savedSelection() {
   }
   return '';
 }
-type Look = import('@/lib/look-preview').StyleModel;
+type Look = import('@/lib/look-preview').StyleModel & { skinTone?: number };
 type SceneProps = { kind: number; title: string; look: Look };
 function Enlarged({ scene, close }: { scene: SceneProps; close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -78,7 +80,7 @@ export function Stage({ kind, title, look, dismiss }: SceneProps & { dismiss?: (
   const pointer = useRef<{ id: number; x: number; y: number } | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [retry, setRetry] = useState(0);
-  const {male}=look;
+  const { male } = look;
   const signature=JSON.stringify(look);
   useEffect(() => {
     let alive = true;
@@ -146,7 +148,7 @@ export function Stage({ kind, title, look, dismiss }: SceneProps & { dismiss?: (
       <div className={css.dais} />
       {state !== 'ready' && kind === 0 && (
         <img
-          alt={male ? 'Linen shirt and trousers' : 'Belted ivory dress'}
+          alt={male ? 'Linen shirt and trousers' : 'Belted dress'}
           className={css.poster}
           src={male ? '/studio/m4.webp' : '/studio/m0.webp'}
           width="362"
@@ -154,6 +156,11 @@ export function Stage({ kind, title, look, dismiss }: SceneProps & { dismiss?: (
           loading="lazy"
         />
       )}
+      <p className={css.srOnly} aria-live="polite">
+        {kind === 0
+          ? `Model wearing ${male ? 'a shirt' : 'a dress'} in ${look.color}. ${look.short ? 'Midi hemline.' : 'Maxi hemline.'} ${look.bag ? 'With a handbag.' : 'No handbag.'}`
+          : `${title} scene.`}
+      </p>
       <canvas
         ref={canvas}
         key={retry}
@@ -238,6 +245,7 @@ const sceneSearch: Record<number,string[]> = {
   51:['washing machine','dryer'],25:['perfume','fragrance'],30:['chair','lamp'],
   48:['suitcase','trolley','backpack'],28:['yoga mat','fitness'],35:['stacking','puzzle'],
   39:['backpack','bottle'],44:['drill','tool kit'],47:['planter','pot'],54:['gift','wrapping'],
+  40:['steering wheel','car cover'],42:["artist's table",'paint','brush'],53:['sculpture','statue'],
 };
 function Products({
   handset,
@@ -361,20 +369,22 @@ export default function Showroom({ departments, piece }: { departments: Departme
   const [saveStatus, setSaveStatus] = useState('');
   const stored = useSyncExternalStore(subscribeWardrobe, savedSelection, () => '');
   const [bag, setBag] = useState(0);
+  const [skinTone, setSkinTone] = useState(0);
   const [short, setShort] = useState(piece?.midi ?? false);
   const [shopping, setShopping] = useState(false);
-  const selection = JSON.stringify([male, fabric, pant, short, bag, jewels]);
+  const selection = JSON.stringify([male, fabric, pant, short, bag, jewels, skinTone]);
   function save() {
     try {
       localStorage.setItem(saveKey, selection);
       window.dispatchEvent(new Event(saveKey));
-      setSaveStatus('');
+      setSaveStatus('Look saved on this device.');
     } catch {
       setSaveStatus('Storage unavailable');
     }
   }
   function recall() {
-    const [m, f, p, s, b, j] = JSON.parse(stored);
+    const [m, f, p, s, b, j, skin] = JSON.parse(stored);
+    if (typeof skin === 'number') setSkinTone(skin);
     setJewels(j === true);
     setMale(m);
     setFabric(f);
@@ -442,13 +452,11 @@ export default function Showroom({ departments, piece }: { departments: Departme
   const choose = (next: string, mobile = false) => {
     setSlug(next);
     setPhone(mobile);
-    window.history.replaceState(null, '', '#' + (mobile ? 'setup/14' : 'showroom/' + next));
+    window.history.pushState(null, '', '#' + (mobile ? 'setup/14' : 'showroom/' + next));
   };
   const turn = (by: number) => {
-    const live = rooms.filter(item => item.is_live);
-    const choices = room.is_live && live.length > 1 ? live : rooms;
-    const current = choices.findIndex(item => item.slug === room.slug);
-    choose(choices[(current + by + choices.length) % choices.length].slug);
+    const current = rooms.findIndex(item => item.slug === room.slug);
+    choose(rooms[(current + by + rooms.length) % rooms.length].slug);
   };
   const fashion = room.kind === 0;
   const handset = room.kind === 50 && phone;
@@ -479,7 +487,7 @@ export default function Showroom({ departments, piece }: { departments: Departme
         <Stage
           kind={handset ? 14 : room.kind}
           title={title}
-          look={{ jewels, male, trouser: trousers[pant][1], color: fabrics[fabric][1], short, bag: bags[bag][1] }}
+          look={{ jewels, male, skinTone, trouser: trousers[pant][2], color: fabrics[fabric][1], short, bag: bags[bag][1] }}
         />
         <div className={css.panel}>
           <span className={css.counter}>
@@ -569,9 +577,17 @@ export default function Showroom({ departments, piece }: { departments: Departme
                   </div>
                 </>
               )}
-              {!male && <div className={css.tabs}>
-                <button aria-pressed={jewels} onClick={()=>setJewels(!jewels)}>{jewels ? 'Remove jewellery' : 'Add jewellery'}</button>
-              </div>}
+              <div className={css.tabs}>
+                <button aria-pressed={jewels} onClick={()=>setJewels(!jewels)}>{jewels ? 'Remove jewellery &amp; watch' : 'Add jewellery &amp; watch'}</button>
+              </div>
+              <div>
+                <span>Skin tone</span>
+                <div className={css.swatches} role="group" aria-label="Skin tone">
+                  {['#f2c9a4', '#c98a5e', '#a06a42', '#7d4f30'].map((tone, i) => (
+                    <button key={tone} aria-pressed={skinTone === i} onClick={() => setSkinTone(i)} style={{ backgroundColor: tone }} aria-label={'Skin tone ' + (i + 1)} />
+                  ))}
+                </div>
+              </div>
               <div className={css.save}>
                 <button onClick={save} disabled={stored === selection}>
                   {stored === selection ? 'Saved on device' : 'Save look'}
@@ -628,7 +644,7 @@ export default function Showroom({ departments, piece }: { departments: Departme
           handbag={
             male
               ? 'trousers-' + trousers[pant][0].toLowerCase()
-              : 'handbag-' + ['cognac', 'black', 'ivory', 'none'][bag]
+              : 'handbag-' + bags[bag][0].toLowerCase().replace(/\s+/g, '-')
           }
         />
       )}

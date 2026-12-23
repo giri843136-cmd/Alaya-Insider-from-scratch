@@ -872,15 +872,18 @@ export function convertFeed(feed: Feed, options: ConvertOptions): ConvertResult 
         subcategory: options.subcategory || '',
       };
     if (!hit && theirCategory) unmapped.set(theirCategory, (unmapped.get(theirCategory) || 0) + 1);
-    if (!placement.category) {
+    if (!placement.category && !theirCategory) {
       skipped.push({ line, name, reason: 'no placement — no category mapping for this row' });
       return;
     }
+    // Unmapped but carrying the supplier's category: keep the row with a
+    // blank category and let apply auto-classify it (learned map first),
+    // instead of silently filing it under one operator default.
     placements.push({
       line,
       name,
       category: [placement.department, placement.category, placement.subcategory].filter(Boolean).join(' > '),
-      why: hit ? hit.why : 'operator default',
+      why: hit ? hit.why : placement.category ? 'operator default' : 'auto-classify at import',
     });
 
     const baseSpecs = parseSpecPairs(pick(row, 'params'));

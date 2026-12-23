@@ -27,7 +27,7 @@ import path from 'path';
 const API_ROOT = path.join(process.cwd(), 'src', 'app', 'api');
 
 /** Authorization helpers that actually run inside a handler. Must be CALLED. */
-const AUTH_CALL = /\b(getAuthUser|requireAdmin|requireUser|requirePermission|getUserFromRequest|assertAdmin|verifyCronSecret|checkCronAuth|verifyCronRequest)\s*\(/;
+const AUTH_CALL = /\b(getAuthUser|requireAdmin|requireUser|requirePermission|getUserFromRequest|assertAdmin|verifyCronSecret|isCronAuthorized|checkCronAuth|verifyCronRequest)\s*\(/;
 
 /**
  * The complete set of routes that answer without a session, each with the

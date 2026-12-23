@@ -11,8 +11,9 @@ import EditorialCover from '@/components/public/EditorialCover';
 import NewsletterBox from '@/components/public/NewsletterBox';
 import BibaStoreLink from '@/components/public/BibaStoreLink';
 import { StudioCover, StudioRooms, StudioFashion } from '@/components/showroom/Studio';
-import Showroom from '@/components/showroom/Showroom';
-import EditorialHero from '@/components/public/EditorialHero';
+// 3D showroom is lazy-loaded via a client wrapper (three.js stays off the
+// initial homepage payload).
+import Showroom from '@/components/showroom/ShowroomLazy';
 import DepartmentBannerCarousel from '@/components/public/DepartmentBannerCarousel';
 import RecentlyViewed from '@/components/public/RecentlyViewed';
 import CategoryShowcase from '@/components/public/CategoryShowcase';
@@ -317,7 +318,6 @@ export default async function HomePage() {
 
         <details className="studio-index">
           <summary>Explore all categories and subcategories</summary>
-        <EditorialHero slide={(heroSlides as any[])[0]} />
 
         {/* Every department with existing banner art gets a slide; images and
             destination links remain the department's own. */}
