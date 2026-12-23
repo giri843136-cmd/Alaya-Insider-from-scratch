@@ -1,5 +1,9 @@
 # ALAYA INSIDER — Master Project Status Ledger
 
+## 23 December 2026 | Catalogue and showroom from aef40e6
+
+Public baseline 56,954 published products. Added six refinements, shopping guides with standalone comparisons, complements and new showroom controls. Prepared a bounded correction for 14 individually checked category assignments.
+
 ## 23 December 2026 | Live verification of 11a7440
 
 Release #425 is live on both hosts. Follow-up addresses duplicate formatted paragraphs and mismatched homepage candidates.

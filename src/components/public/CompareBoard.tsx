@@ -1,5 +1,6 @@
 'use client';
 
+import { useSearchParams } from 'next/navigation';
 import Image from 'next/image';
 import { isLinkedSupplierImage } from '@/lib/linked-supplier-images';
 import Link from 'next/link';
@@ -52,7 +53,14 @@ type CompareRow = {
 };
 
 export default function CompareBoard() {
-  const [items, setItems] = useState<{ slug: string; name: string }[]>([]);
+  const shared=useSearchParams()?.get('slugs')?.slice(0,1200)||'';
+  return <Board key={shared} shared={shared} />;
+}
+
+function Board({shared}:{shared:string}) {
+  const [items, setItems] = useState<{ slug: string; name: string }[]>(()=>
+    Array.from(new Set(shared.split(',').filter(s=>/^[a-z0-9-]{1,220}$/i.test(s))))
+      .slice(0,COMPARE_LIMIT).map(slug=>({slug,name:slug.replaceAll('-', ' ')})));
   const [rows, setRows] = useState<CompareRow[]>([]);
   // Which tray key the rows on screen belong to. `loading` is derived from it,
   // not stored: a synchronous setState inside the fetch effect is exactly the
@@ -64,10 +72,11 @@ export default function CompareBoard() {
 
   // ── The tray ────────────────────────────────────────────────────────────
   useEffect(() => {
+    if(shared)return;
     const sync = () => setItems(getCompare());
     sync();
     return subscribeCompare(sync);
-  }, []);
+  }, [shared]);
 
   // ── The rows for whatever is in it ───────────────────────────────────────
   const slugsKey = items.map((i) => i.slug).join(',');
@@ -98,12 +107,14 @@ export default function CompareBoard() {
   const unavailable = items.filter(item => !rows.some(row => row.slug === item.slug));
 
   const remove = (slug: string) => {
+    if(shared){setItems(old=>old.filter(i=>i.slug!==slug));return;}
     removeFromCompare(slug);
     setItems(getCompare());
     setNote('Removed.');
   };
 
   const clear = () => {
+    if(shared){setItems([]);return;}
     clearCompare();
     setItems(getCompare());
     setNote('Comparison cleared.');
@@ -132,11 +143,11 @@ export default function CompareBoard() {
     <section id="your-comparison" className="mb-12" aria-labelledby="your-comparison-heading">
       <div className="mb-5 border-b border-line pb-4">
         <h2 id="your-comparison-heading" className="font-display text-[clamp(1.35rem,2.2vw,1.9rem)] leading-tight tracking-[-0.02em] text-ink">
-          Build your own comparison
+          {shared ? 'Selected comparison' : 'Build your own comparison'}
         </h2>
         <p className="mt-1.5 max-w-[62ch] text-[13px] leading-relaxed text-ink-muted">
-          Choose up to {COMPARE_LIMIT} products. This browser stores your list and requests the latest
-          details from Alaya Insider when you open this page.
+          {shared ? <Link className="underline" href="/compare">Return to my own comparison</Link> :
+            <>Choose up to {COMPARE_LIMIT} products. Your list stays on this device.</>}
         </p>
       </div>
 
@@ -144,7 +155,7 @@ export default function CompareBoard() {
           box and it is the header's (owner, 2026-11-26 — pinned by
           unit-search-single-surface). So the way to fill the tray is said out
           loud instead of being re-implemented beside it. */}
-      <div className="mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-line bg-ivory/40 px-3.5 py-2.5">
+      {!shared && <div className="mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-line bg-ivory/40 px-3.5 py-2.5">
         <p className="text-[12.5px] leading-relaxed text-ink-muted">
           To add a product, press <span className="font-semibold text-ink">Compare</span> on its card or on its
           product page. Anything in the catalogue can go in.
@@ -152,7 +163,7 @@ export default function CompareBoard() {
         <Link href="/products" className="ml-auto rounded-md border border-line px-3 py-1.5 text-[11.5px] font-semibold text-ink transition hover:border-line-strong hover:bg-white">
           Browse products
         </Link>
-      </div>
+      </div>}
       <p className="sr-only" aria-live="polite">{note}</p>
 
       {/* Empty tray */}
@@ -259,7 +270,7 @@ export default function CompareBoard() {
                         href={`/product/${row.slug}`}
                         className="inline-block rounded-md bg-forest px-3.5 py-2 text-[11.5px] font-semibold text-white transition hover:bg-forest/90"
                       >
-                        See live price
+                        View product
                       </Link>
                     </Cell>
                   ))}
@@ -286,11 +297,17 @@ export default function CompareBoard() {
                     {row.best_for && <p className="mt-1 text-[12px] leading-relaxed text-ink-muted"><strong>Best for:</strong> {row.best_for}</p>}
                   </div>
                 </div>
+                {row.summary && <p className="mt-3 line-clamp-4 text-[13px] leading-relaxed text-ink-muted">{row.summary}</p>}
+                <dl className="mt-2 divide-y divide-line">
+                  {specKeys.filter(key=>row.specs[key]).slice(0,6).map(key=><div key={key} className="grid grid-cols-2 gap-2 py-2 text-xs">
+                    <dt className="text-ink-muted">{key}</dt><dd className="break-words">{specValue(row,key)}</dd>
+                  </div>)}
+                </dl>
                 {row.pros[0] && <p className="mt-2 text-[12.5px] text-forest">+ {row.pros[0]}</p>}
                 {row.cons[0] && <p className="mt-1 text-[12.5px] text-[#b12704]">− {row.cons[0]}</p>}
                 <div className="mt-3 flex items-center gap-3">
                   <Link href={`/product/${row.slug}`} className="inline-block rounded-md bg-forest px-3.5 py-2 text-[11.5px] font-semibold text-white">
-                    See live price
+                    View product
                   </Link>
                   <button type="button" onClick={() => remove(row.slug)} className="text-[11.5px] font-semibold text-ink-muted underline-offset-2 hover:underline">
                     Remove

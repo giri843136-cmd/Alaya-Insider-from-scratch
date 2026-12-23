@@ -83,10 +83,10 @@ export default function DestinationSelector({ product, compact = false }: Props)
     );
     // An old US URL can coexist with the newer merchant name. Keep the
     // visible store consistent with the actual Amazon link and disclosure.
-    const provider = identity.isAmazon && /^tata\s*cliq(?:\s|$)/i.test(identity.store)
+    const provider = identity.isAmazon && /^(?:tata\s*cliq|ajio)(?:\s|$|\.)/i.test(identity.store)
       ? resolveDestination(href, slot).store : identity.store;
     const amazon = identity.isAmazon;
-    const countryLabel = regionOverride || (/^tata\s*cliq(?:\s|$)/i.test(provider) ? 'India' : storeRegionLabel(identity, slot));
+    const countryLabel = regionOverride || (/^(?:tata\s*cliq|ajio)(?:\s|$|\.)/i.test(provider) ? 'India' : storeRegionLabel(identity, slot));
     const flag = !amazon
       ? (countryLabel === 'India' ? '🇮🇳' : '🌍')
       : provider === 'amazon.in' ? '🇮🇳'

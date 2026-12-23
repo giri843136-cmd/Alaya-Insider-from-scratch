@@ -1,3 +1,4 @@
+import { shopperText, listingNotes, publicFacts, specificationConflict } from '@/lib/shopper-copy';
 import { NextRequest, NextResponse } from 'next/server';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
@@ -48,10 +49,10 @@ export async function GET(req: NextRequest) {
     .prepare(
       `SELECT p.slug, p.name, p.primary_image, p.image_alt, p.short_description,
               p.why_we_recommend, p.best_for, p.pros, p.cons, p.specifications,
-              b.name AS brand_name, c.name AS category_name, c.slug AS category_slug
+              b.name AS brand_name, c.name AS category_name, c.slug AS category_slug,sc.name AS subcategory_name
          FROM products p
          LEFT JOIN brands b ON p.brand_id = b.id
-         LEFT JOIN categories c ON p.category_id = c.id
+         LEFT JOIN categories c ON p.category_id = c.id LEFT JOIN categories sc ON p.subcategory_id = sc.id
         WHERE p.slug IN (${slugs.map(() => '?').join(',')})
           AND p.status = 'published' AND p.deleted_at IS NULL`,
     )
@@ -65,18 +66,18 @@ export async function GET(req: NextRequest) {
     .filter(Boolean)
     .map((p: any) => ({
       slug: p.slug,
-      name: p.name,
+      name: listingNotes(p).name,
       brand: p.brand_name || '',
       category: p.category_name || '',
       category_slug: p.category_slug || '',
       image: p.primary_image || '',
       image_alt: p.image_alt || p.name,
-      summary: p.short_description || '',
-      best_for: p.best_for || '',
-      why: p.why_we_recommend || '',
-      pros: parseStringList(p.pros).slice(0, 4),
-      cons: parseStringList(p.cons).slice(0, 4),
-      specs: parseContentObject<Record<string, unknown>>(p.specifications),
+      summary: specificationConflict(p)?'Conflicting wattages. Confirm the model with the retailer.':shopperText(p.short_description),
+      best_for: shopperText(p.best_for),
+      why: listingNotes(p).why_we_recommend,
+      pros: parseStringList(p.pros).map(shopperText).filter(Boolean).slice(0, 4),
+      cons: parseStringList(p.cons).map(shopperText).filter(Boolean).slice(0, 4),
+      specs: publicFacts(parseContentObject<Record<string, unknown>>(p.specifications),p),
     }));
 
   return NextResponse.json({ products });

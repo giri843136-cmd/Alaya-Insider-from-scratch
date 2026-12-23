@@ -1,3 +1,4 @@
+import { keys,labels,parseRefinements } from '@/lib/shop-filters';
 import Link from 'next/link';
 import ProductCard from '@/components/public/ProductCard';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
@@ -50,6 +51,7 @@ export default async function ProductsPage({ searchParams }: Props) {
     Array.isArray(v) ? (v[0] ?? '') : (v ?? '');
 
   const query = {
+    refinements:parseRefinements(k=>first(sp[k])),
     page: Math.max(1, parseInt(first(sp.page) || '1', 10) || 1),
     limit: 20,
     // `q` is accepted as an alias for `search` (the header overlay and most
@@ -76,7 +78,7 @@ export default async function ProductsPage({ searchParams }: Props) {
   const total = data.total;
 
   const hasFilters = Boolean(
-    query.search || query.category || query.brand || query.minPrice ||
+    Object.keys(query.refinements).length || query.search || query.category || query.brand || query.minPrice ||
     query.maxPrice || query.minRating || query.sort !== 'newest' ||
     query.editors_pick === 'true' || query.trending === 'true',
   );
@@ -87,6 +89,7 @@ export default async function ProductsPage({ searchParams }: Props) {
     const params = new URLSearchParams();
     const pairs: Record<string, string> = {
       search: query.search,
+      ...query.refinements,
       atelier: query.atelier,
       category: query.category,
       brand: query.brand,
@@ -107,6 +110,7 @@ export default async function ProductsPage({ searchParams }: Props) {
     const params = new URLSearchParams();
     const pairs: Record<string, string> = {
       search: query.search,
+      ...query.refinements,
       atelier: query.atelier,
       category: query.category,
       brand: query.brand,
@@ -123,6 +127,10 @@ export default async function ProductsPage({ searchParams }: Props) {
   };
 
   const activeChips: { label: string; keys: string[] }[] = [];
+  for (const key of keys) {
+    const value=query.refinements[key];
+    if(value)activeChips.push({label:labels[key]+' · '+value, keys:[key]});
+  }
   if (query.search) activeChips.push({ label: `“${query.search}”`, keys: ['search', 'atelier'] });
   if (query.category) {
     const match = facets.categories.find((c: any) => c.slug === query.category);
@@ -141,6 +149,7 @@ export default async function ProductsPage({ searchParams }: Props) {
   if (query.minRating) activeChips.push({ label: `${query.minRating}★ and up`, keys: ['min_rating'] });
 
   const currentFilters = {
+    refinements:query.refinements,
     search: query.search,
     category: query.category,
     brand: query.brand,

@@ -1,5 +1,6 @@
 'use client';
 
+import { keys, labels, options } from '@/lib/shop-filters';
 import { catalogueHref, type CurrentFilters } from '@/lib/catalogue-controls';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -178,6 +179,18 @@ function FilterForm({
         </select>
       </div>
 
+      <fieldset className="shop-refinements">
+        <legend className="section-eyebrow">Refine your search</legend>
+        <div>{keys.map(k=><label key={k}>{labels[k]}
+          <select className={field} value={draft.refinements?.[k]||''}
+            onChange={e=>change({refinements:{...draft.refinements,[k]:e.target.value}})}>
+            <option value="">Any</option>
+            {options[k].map(v=><option key={v}>{v}</option>)}
+          </select>
+        </label>)}</div>
+        <p>Based on listing details. Confirm size and stock at the retailer.</p>
+      </fieldset>
+
       <fieldset><legend className="mb-2 block text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-muted/70">Curated collections</legend>
         <label className="flex items-center gap-2 py-1 text-sm"><input type="checkbox" checked={!!draft.editorsPick} onChange={e => change({ editorsPick: e.target.checked })} /> Editor&apos;s picks</label>
         <label className="flex items-center gap-2 py-1 text-sm"><input type="checkbox" checked={!!draft.trending} onChange={e => change({ trending: e.target.checked })} /> Trending</label>
@@ -236,7 +249,7 @@ function FilterForm({
 }
 
 function activeCount(current: CurrentFilters): number {
-  return [current.search, current.category, current.brand, current.minPrice, current.maxPrice, current.minRating, current.editorsPick, current.trending]
+  return [...Object.values(current.refinements || {}), current.search, current.category, current.brand, current.minPrice, current.maxPrice, current.minRating, current.editorsPick, current.trending]
     .filter(Boolean).length;
 }
 

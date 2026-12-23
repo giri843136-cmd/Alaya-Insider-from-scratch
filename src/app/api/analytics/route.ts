@@ -1,3 +1,4 @@
+import { catalogueHealth } from '@/lib/catalogue-health';
 import { NextResponse } from 'next/server';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
@@ -92,7 +93,9 @@ export async function GET() {
     WHERE clicked_at >= datetime('now', '-30 days')
     GROUP BY device ORDER BY clicks DESC`).all();
 
+  const health=user.permissions.all || user.permissions.products ? catalogueHealth(db) : null;
   return NextResponse.json({
+    health,
     stats: { totalProducts, activeProducts, totalArticles, publishedArticles, totalClicks, clicksToday, clicksWeek, clicksMonth, subscribers, globalClicks, indiaClicks },
     topProducts, topCategories, recentActivity, clicksByDay, topSearches,
     earning: { topProducts30d, bySourcePage, byHourUtc, byHourIst, byStore, byDevice },

@@ -1,4 +1,6 @@
+import { keys, type Refinements } from './shop-filters';
 export interface CurrentFilters {
+  refinements?: Refinements;
   search: string;
   category: string;
   brand: string;
@@ -13,6 +15,14 @@ export interface CurrentFilters {
 // remove the header's "q" alias, or a previous search comes back to life.
 export function catalogueHref(search: string, draft: CurrentFilters) {
   const params = new URLSearchParams(search);
+  if (draft.refinements) {
+    for (const key of keys) {
+      const value=draft.refinements[key];
+      if(value)params.set(key,value);
+      else params.delete(key);
+    }
+  }
+  if(params.get('search')!==draft.search.trim() || draft.category!=='fashion')params.delete('atelier');
   params.delete('q');
   params.delete('page');
   const values = {

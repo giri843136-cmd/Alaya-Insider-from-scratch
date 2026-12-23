@@ -1,5 +1,9 @@
 # ALAYA INSIDER — First-Party Source File Inventory
 
+## 23 December 2026 | Catalogue and showroom from aef40e6
+
+Added verified-categories, shop-filters, shopping-guides, complements, catalogue-health, ShoppingMetrics and isolated regression tests. Existing affiliate href resolution and saved comparison basket remain in use.
+
 ## 23 December 2026 | Live verification of 11a7440
 
 Follow-up touches catalogue-selection, rail-product, shopper-copy, the product detail page and regression coverage. All source imports remain unchanged.

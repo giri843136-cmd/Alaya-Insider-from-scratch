@@ -1,6 +1,8 @@
 import { cache } from 'react';
 import { railLabel } from '@/lib/rail-product';
-import { distinctDetails, listingNotes, shopperText } from '@/lib/shopper-copy';
+import ProductRail from '@/components/public/ProductRail';
+import { complements } from '@/lib/complements';
+import { distinctDetails, listingNotes, shopperText, publicFacts, specificationConflict } from '@/lib/shopper-copy';
 import { toBulletList } from '@/lib/bullets';
 import Link from 'next/link';
 import type { CSSProperties } from 'react';
@@ -82,10 +84,14 @@ const getProduct = cache(async function getProduct(slug: string) {
   const notes = listingNotes(product);
   const bullets = (raw: unknown) => toBulletList(safeParse(raw)).map(shopperText).filter(Boolean);
   const specs = safeParse(product.specifications, {});
-  const facts = Object.fromEntries(Object.entries(specs && typeof specs === 'object' && !Array.isArray(specs) ? specs : {})
-    .filter(([key, value]) => !/price|rating|^mrp$|discount|review count/i.test(key) && ['string','number'].includes(typeof value))
-    .map(([key, value]) => [key, shopperText(String(value))]));
-
+  const conflict=specificationConflict(product);
+  if(conflict) {
+    notes.short_description='';
+    notes.full_description='';
+    notes.seo_description='';
+    notes.why_we_recommend='';
+  }
+  const facts=conflict?{}:publicFacts(specs,product);
 
   return {
     geo,
@@ -96,6 +102,7 @@ const getProduct = cache(async function getProduct(slug: string) {
       // ships to the browser.
       ...withSafeAffiliateUrls(product),
       ...notes,
+      conflict,
       // Bullet cells: split each element too, so a row written before the pipe
       // rule ("a|b|c" in one cell) still reads as a list, not one run-on line.
       benefits: bullets(product.benefits),
@@ -187,6 +194,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
    * reduced, check today's price" — which is true, useful, and still sends them
    * to the shop for the number.
    */
+  const extras=soldOut || product.conflict ? null : complements(product);
   const priceDropped = Number(product.current_price) > 0
     && Number(product.previous_price) > 0
     && Number(product.previous_price) > Number(product.current_price);
@@ -226,7 +234,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const SubHeading = safeDescription.whyWeRecommend ? 'h3' : 'h2';
 
   return (
-    <div className="container-page product-detail py-6 sm:py-10">
+    <div data-product-view={product.id} className="container-page product-detail py-6 sm:py-10">
       <RecordProductView product={{ slug: product.slug, name: product.name, brand: product.brand_name || undefined, image: product.primary_image || undefined }} />
       <Breadcrumbs items={[
         { label: 'Products', href: '/products' },
@@ -267,6 +275,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               </p>
             </div>
           )}
+          {product.conflict && <p className="listing-conflict">The title lists 750 W and the description lists 550 W. Check the model number and motor rating on the retailer’s page before ordering.</p>}
           {priceDropped && !soldOut && (
             <p className="mt-6 flex items-start gap-2 rounded-xl border border-line bg-paper px-4 py-3 text-[12.5px] leading-relaxed text-ink-muted">
               <span aria-hidden="true" className="mt-0.5 shrink-0 rounded-full bg-sage/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-sage">Reduced</span>
@@ -478,6 +487,11 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           <p className="mt-3 text-[14px] leading-relaxed text-ink-muted">{product.buying_advice}</p>
         </section>
       )}
+
+      {extras && <div className="shop-window extras">
+        <ProductRail title={extras.title} href="/collections" linkLabel="Collections" products={extras.products}/>
+        <p>Selected from the catalogue. Check colours, dimensions and compatibility before buying.</p>
+      </div>}
 
       {related.length > 0 && <ExploreTogether items={[product, ...related.slice(0, 2)].map((item: any) => ({ slug: item.slug, name: railLabel(item.name), brand: item.brand_name || undefined, image: item.primary_image || undefined }))} />}
 

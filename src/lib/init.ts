@@ -1,3 +1,4 @@
+import { repairCategories } from './verified-categories';
 import { initializeDatabase, seedRoles, seedAdmin, seedHomepageSections, seedSettings, seedArticleCategories, seedPages, seedHeroSlides } from './schema';
 import { seedDemoData } from './seed-demo';
 import { publishJournalSeeds } from './journal-publish';
@@ -54,6 +55,11 @@ export function ensureDbReady() {
     }
     populateCategoryContent();
     populateProductContent();
+    try {
+      repairCategories(getDb());
+    } catch {
+      console.warn('[catalogue] Category repair rolled back. Check the recorded assignments.');
+    }
     initialized = true;
     // The off-host copy of the catalogue starts itself. A no-op unless the host
     // has SUPABASE_URL and a service key, so an unconfigured install is silent.
@@ -82,7 +88,7 @@ export function ensureDbReady() {
     // there would slow the site's first paint for a maintenance task.
     try {
       const { startMarketplaceSyncSchedule } = require('./marketplace-sync/scheduler');
-      startMarketplaceSyncSchedule();
+      if (!process.env.JEST_WORKER_ID) startMarketplaceSyncSchedule();
     } catch {
       /* a sync scheduler must never prevent the site from booting */
     }

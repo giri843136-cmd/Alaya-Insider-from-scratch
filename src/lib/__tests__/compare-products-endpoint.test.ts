@@ -38,7 +38,7 @@ beforeAll(() => {
       id TEXT PRIMARY KEY, name TEXT NOT NULL, slug TEXT UNIQUE, status TEXT, deleted_at TEXT,
       primary_image TEXT, image_alt TEXT, short_description TEXT, why_we_recommend TEXT,
       best_for TEXT, pros TEXT, cons TEXT, specifications TEXT, current_price REAL, rating REAL,
-      amazon_url TEXT, global_affiliate_url TEXT, brand_id TEXT, category_id TEXT
+      amazon_url TEXT, global_affiliate_url TEXT, brand_id TEXT, category_id TEXT, subcategory_id TEXT
     );
   `);
   insert = db.prepare(`

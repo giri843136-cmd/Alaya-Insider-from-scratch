@@ -169,7 +169,7 @@ export default function Header({
           The form, the department scope and the GET /search submission are
           untouched — SearchSuggest renders the same <input name="q"> inside
           them and only adds the suggestion list underneath. */}
-      <SearchSuggest idPrefix={idPrefix} name="q" placeholder="Search products, brands, guides" />
+      <SearchSuggest idPrefix={idPrefix} name="q" placeholder={idPrefix === 'mob' ? 'Search the catalogue' : 'Search products, brands, guides'} />
       {/* Discovery entry point (2026-12-09). Deliberately a LINK, not a second
           text field: the owner ruling is that this site has exactly ONE search
           box, and this is not one — it navigates to the photo/description

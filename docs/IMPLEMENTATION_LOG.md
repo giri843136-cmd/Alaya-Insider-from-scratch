@@ -1,5 +1,9 @@
 # Implementation log — ALAYA INSIDER
 
+## 23 December 2026 | Catalogue and showroom from aef40e6
+
+Introduced title-based refinements, published-product collections, isolated comparison boards, a consent-gated view event and web vitals, shopping suggestions, catalogue health reporting and multi-angle model inspection.
+
 ## 23 December 2026 | Live verification of 11a7440
 
 Compare the final displayed paragraphs after HTML conversion, correct the In Ear Bubs typo and check department compatibility before promoting a new homepage item.
