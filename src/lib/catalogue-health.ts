@@ -19,5 +19,22 @@ export function catalogueHealth(db:Database.Database) {
     FROM product_market_sync m JOIN products p ON p.id=m.product_id
     WHERE ${published} AND m.last_result IN ('failed','unavailable')
     ORDER BY m.checked_at DESC LIMIT 12`).all();
-  return {summary,duplicates,review};
+  // Follow each product's primary category once, even when its child is set.
+  // Group the products before walking the small taxonomy.
+  const coverage=db.prepare(`WITH RECURSIVE departments(root,id) AS (
+      SELECT id,id FROM categories WHERE parent_id IS NULL AND slug<>'__parked-legacy__'
+      UNION SELECT d.root,c.id FROM departments d JOIN categories c ON c.parent_id=d.id
+    ), grouped AS (
+      SELECT COALESCE(NULLIF(category_id,''),subcategory_id) AS category,
+        SUM(CASE WHEN status='published' THEN 1 ELSE 0 END) AS live,
+        SUM(CASE WHEN status='draft' THEN 1 ELSE 0 END) AS drafts,
+        MIN(CASE WHEN status='draft' THEN id ELSE NULL END) AS example
+      FROM products WHERE deleted_at IS NULL AND status IN ('published','draft')
+      GROUP BY COALESCE(NULLIF(category_id,''),subcategory_id)
+    )
+    SELECT c.name,c.slug,COALESCE(SUM(g.live),0) AS live,COALESCE(SUM(g.drafts),0) AS drafts,
+      MIN(g.example) AS example
+    FROM departments d JOIN categories c ON c.id=d.root LEFT JOIN grouped g ON g.category=d.id
+    GROUP BY c.id,c.name,c.slug ORDER BY live, c.name`).all();
+  return {summary,duplicates,review,coverage};
 }

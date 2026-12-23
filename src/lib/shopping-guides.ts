@@ -38,3 +38,25 @@ export function guideSets() {
     return [{category,search,title,note,products,href,compare}];
   });
 }
+
+// Practical exercises for narrowing a shortlist, independent of brand claims.
+export const fieldNotes:Record<string,[string,string,string]> = {
+  electronics:['Compare headphones for your commute',
+    'Glasses can open a gap in an over-ear cushion. If you wear frames, try the headphones with them on and check for pressure at the temples. For a bag that is already full, compare the size of the folded case.',
+    'Switch from a laptop call to music on your phone. If you need both connected at once, look for explicit multipoint support. A list of paired devices alone does not establish that.'],
+  fashion:['Read a linen listing in three steps',
+    'Start with the fibre percentages. A linen blend can feel very different depending on the second fibre. Then look for a lining, especially in pale skirts and dresses. Finally check whether the care instructions fit your routine.',
+    'Lay a garment you like flat and measure across the chest or waistband. Compare like with like. A body chart and a finished garment chart measure different things.'],
+  travel:['Fit a backpack to your daily load',
+    'Measure your laptop with its sleeve on. Screen size is a diagonal measurement, so it cannot tell you whether the corners will clear a curved zip. Check the opening as well as the pocket.',
+    'List the three things you reach for most. If your bottle, pass and keys all need the same pocket, more capacity in the main compartment will do little to improve the commute.'],
+  'home-kitchen':['Plan a reading light before ordering',
+    'Sit where you normally read and measure the height from the tabletop to your eyes. Compare that with the shade position. A bare bulb visible from the chair can make a beautiful lamp uncomfortable.',
+    'Trace the base on paper at its listed diameter. Leave space for a book and check the cable path to the nearest socket. Verify the bulb fitting and whether the bulb is included.'],
+  'home-appliances':['Pick jars for the way you cook',
+    'Compare the smallest jar first if you make chutney in short batches. For batters, check the usable wet capacity and the lid seal. The largest number on the box may describe a different jar.',
+    'Match the exact model code to its replacement jars and couplers. Check the permitted run time and rest interval in the manual. Wattage alone cannot tell you which machine suits your routine.'],
+  beauty:['Narrow down a lipstick shade',
+    'Use the code on a lipstick you already wear as a reference. Compare swatches on a similar skin tone in daylight. A shared product photo may represent the whole range.',
+    'Decide whether you want a sheer tint or one-pass coverage. Check the shade and finish again in the retailer selection, then read the return conditions before opening the seal.'],
+};

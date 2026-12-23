@@ -1,3 +1,5 @@
+import { fitting } from '@/lib/fitting';
+import { editorialCanonical } from '@/lib/storefront-settings';
 import { cache } from 'react';
 import { railLabel } from '@/lib/rail-product';
 import ProductRail from '@/components/public/ProductRail';
@@ -101,6 +103,7 @@ const getProduct = cache(async function getProduct(slug: string) {
       // no consumer can ever render a non-http href and the unsafe string never
       // ships to the browser.
       ...withSafeAffiliateUrls(product),
+      canonical_url: editorialCanonical(slug, product.canonical_url),
       ...notes,
       conflict,
       // Bullet cells: split each element too, so a row written before the pipe
@@ -154,10 +157,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return {
     title,
     description: metaDescription || undefined,
-    // The admin's Canonical URL field was written to the database and never
-    // read here, so an operator's value silently did nothing. It now wins when
-    // it is a usable absolute URL (src/lib/seo.ts: usableCanonical), and the
-    // self-canonical otherwise.
+    // Preserve editorial overrides after applying the retailer import preference.
     ...canonicalMeta(`/product/${slug}`, (p as any).canonical_url),
     ...ogMeta({
       path: `/product/${slug}`,
@@ -344,6 +344,11 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           </div>
         </aside>
         <div className="product-notes min-w-0">
+          {!soldOut && !product.conflict && fitting(product.name) && (
+            <Link className="studio-entry" href={'/showroom?piece='+encodeURIComponent(product.slug)+'#showroom/fashion'} prefetch={false}>
+              <span>Style a similar look in 3D</span><span aria-hidden="true">↗</span>
+            </Link>
+          )}
           {product.supplier && <p className="source-note">Details from the retailer’s listing. We haven’t tested this item.</p>}
           {safeDescription.description && (
             <p className="mt-4 text-[15px] leading-relaxed text-ink-muted">{safeDescription.description}</p>

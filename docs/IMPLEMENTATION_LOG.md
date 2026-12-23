@@ -1,5 +1,9 @@
 # Implementation log — ALAYA INSIDER
 
+## 23 December 2026 | Shopping and search follow-up from f6293c7
+
+Added six buying checklists, live-room navigation, saved jewellery and reference-based dress and shirt styling. Narrow filter requests now load full rows only for the displayed IDs. The filter menu uses a 30-second cache keyed by database and content revision.
+
 ## 23 December 2026 | Catalogue and showroom from aef40e6
 
 Introduced title-based refinements, published-product collections, isolated comparison boards, a consent-gated view event and web vitals, shopping suggestions, catalogue health reporting and multi-angle model inspection.

@@ -1,5 +1,9 @@
 # ALAYA INSIDER — Data Preservation & Recovery Verification Report
 
+## 23 December 2026 | Shopping and search follow-up from f6293c7
+
+No catalogue migrations, product deletions, new imports, price updates, file replacements or shopping link changes. Original canonical fields stay intact. Settings > Product search visibility can restore the supplier preference. Never publish unverified drafts to fill sparse departments.
+
 ## 23 December 2026 | Catalogue and showroom from aef40e6
 
 The SQLite repair transaction records original category IDs before changes in catalogue_repairs_dec23. Only reviewed slug and source category pairs are eligible. restoreCategories reverses matching assignments while preserving subsequent editorial changes. No product deletion, media replacement, price or affiliate edits.

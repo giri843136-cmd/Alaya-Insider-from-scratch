@@ -141,7 +141,8 @@ export function StudioCover() {
 export function StudioRooms({ departments }: { departments: Department[] }) {
   const tracks = useRef<HTMLDivElement>(null);
   const indexed = availableRooms(departments);
-  const rooms = departments.flatMap((d) => indexed.filter((room) => room.slug === d.slug));
+  const rooms = departments.flatMap((d) => indexed.filter((room) => room.slug === d.slug))
+    .sort((a,b) => Number(b.is_live)-Number(a.is_live));
   function move(dir: number) {
     const el = tracks.current;
     if (!el) return;

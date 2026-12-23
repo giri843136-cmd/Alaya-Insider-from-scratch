@@ -31,6 +31,24 @@ export default function AdminAnalytics() {
         <p className="mt-1 text-xs text-gray-500">Outbound retailer click activity (all dates bucketed in India Standard Time).</p>
       </div>
 
+      <p className="mb-4 text-sm">Google Analytics {data.analyticsConfigured ? 'has a measurement ID. Confirm event delivery in GA4 Realtime.' : 'has no valid measurement ID. The click totals below come from Alaya’s own records.'} <Link href="/admin/settings" className="underline">Analytics settings</Link></p>
+      {data?.health?.coverage?.length > 0 && <details className="mb-4 rounded-xl border border-stone-200 bg-white p-4">
+        <summary className="cursor-pointer font-semibold">Department coverage and drafts</summary>
+        <p className="my-3 text-sm">Counts use the primary department. Deleted and archived items are excluded. Check the listing and retailer before publishing.</p>
+        <div className="overflow-auto">
+          <table className="w-full text-left text-sm">
+            <thead><tr><th>Department</th><th>Published</th><th>Drafts</th><th>Review</th></tr></thead>
+            <tbody>{data.health.coverage.map((row:{name:string;slug:string;live:number;drafts:number;example:string|null}) =>
+              <tr key={row.slug} className="border-t">
+                <td className="py-3 pr-2">{row.name}</td>
+                <td>{row.live ? <Link className="underline" href={'/products?category='+encodeURIComponent(row.slug)}>{row.live.toLocaleString()}</Link> : 'Empty'}</td>
+                <td>{row.drafts}</td>
+                <td>{row.example ? <Link className="underline" href={'/admin/products/'+encodeURIComponent(row.example)}>Review draft</Link> : <Link className="underline" href="/admin/products/new">Add product</Link>}</td>
+              </tr>)}
+            </tbody>
+          </table>
+        </div>
+      </details>}
       {data?.health && <details className="mb-6 rounded-xl border border-stone-200 bg-white p-5">
         <summary className="cursor-pointer font-semibold">Catalogue quality and retailer checks</summary>
         <div className="grid grid-cols-2 gap-3 py-4 md:grid-cols-4">
