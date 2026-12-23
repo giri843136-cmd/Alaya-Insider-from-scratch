@@ -1,5 +1,9 @@
 # Test results — ALAYA INSIDER
 
+## 23 December 2026 | Live verification of 11a7440
+
+#425 passed 3,460 tests (133 skipped, one todo), four workflows and seven deployment checks. The same 12 sponsored URLs were preserved. Jest logged a scheduler callback during teardown. All four targeted mojibake tests passed in isolation. Follow-up tests passed in three suites (15 tests).
+
 ## 23 December 2026 | Shopping flow from decfbed
 
 The pre-release production build compiled. Nine focused Jest suites passed with 77 tests and 30 skipped. Synthetic Chromium checks exercised the homepage, saved products, compare, catalogue filters and electronics drawer. QA found a damaged separator in the shortlist and conflicting merchant labels on a mixed fixture, both addressed. Final results are recorded on the PR commit.

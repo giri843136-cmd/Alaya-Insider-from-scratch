@@ -1,6 +1,6 @@
 import { cache } from 'react';
 import { railLabel } from '@/lib/rail-product';
-import { listingNotes, shopperText } from '@/lib/shopper-copy';
+import { distinctDetails, listingNotes, shopperText } from '@/lib/shopper-copy';
 import { toBulletList } from '@/lib/bullets';
 import Link from 'next/link';
 import type { CSSProperties } from 'react';
@@ -194,6 +194,10 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   // (one decision for every emitted product description). An emptied field
   // renders nothing — the unspecified state, exactly as the article path does.
   const safeDescription = safeProductDescription(product);
+  const paragraphs = distinctDetails(
+    safeDescription.description,
+    productDetailParagraphs(safeDescription.fullDescription),
+  );
   const disclosure = (() => { const db = getDb(); return (db.prepare("SELECT value FROM site_settings WHERE key = 'affiliate_disclosure'").get() as any)?.value || ''; })();
   const specificationEntries: Array<[string, string]> = product.specifications && typeof product.specifications === 'object' && !Array.isArray(product.specifications)
     ? Object.entries(product.specifications).filter(([, value]) => value !== null && value !== undefined && String(value).trim() !== '').map(([key, value]) => [key, String(value)])
@@ -437,11 +441,11 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           panel showed a field the site ignored. Rendered as paragraphs
           (blank line = paragraph), through the same claim gate as the short
           description. */}
-      {safeDescription.fullDescription && (
+      {paragraphs.length > 0 && (
         <section className="mt-14 max-w-narrow" data-reveal>
           <h2 className="text-h2 text-accent">Product details</h2>
           <div className="mt-4 space-y-3">
-            {productDetailParagraphs(safeDescription.fullDescription).map((paragraph: string, i: number) => (
+            {paragraphs.map((paragraph: string, i: number) => (
               <p key={i} className="text-[13.5px] leading-relaxed text-ink-muted">{paragraph}</p>
             ))}
           </div>

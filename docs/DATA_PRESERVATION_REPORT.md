@@ -1,5 +1,9 @@
 # ALAYA INSIDER — Data Preservation & Recovery Verification Report
 
+## 23 December 2026 | Live verification of 11a7440
+
+Before and after #425, the public catalogue returned 56,954 products, the deployment endpoint reported 57,636 total records and all sampled affiliate hrefs were unchanged. Follow-up is also display-only.
+
 ## 23 December 2026 | Shopping flow from decfbed
 
 Live checks used public pages only. All database writes for testing used temporary SQLite fixtures. No production catalogue, affiliate URL, schema, credentials or media changes.

@@ -1,5 +1,9 @@
 # Bug Tracker — ALAYA INSIDER
 
+## 23 December 2026 | Live verification of 11a7440
+
+Five of 12 pages repeated the same introduction in different markup. A decorative box appeared under toys, and football shoes were assigned to racket sports. Filter promotion only. Catalogue classifications still require editorial review. All three tools results were kitchen mixer grinders. Only promote departments with at least four eligible options for a comparison.
+
 ## 23 December 2026 | Shopping flow from decfbed
 
 Reproduced a capped search presented as a total, corrupted title separators, price snapshots inside descriptions, clothing guidance on audio listings, and unrelated recommendations. Changes cover the public views. Source-level editorial accuracy and retailer availability still need individual verification.

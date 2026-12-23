@@ -12,6 +12,8 @@ type ProductSummary = {
 // Some imported titles contain a broken standalone separator. Leave characters
 // inside words and measurements alone, since their original meaning is unknown.
 export function railLabel(text: string) {
+  // Correct this recurring earbud title typo without rewriting the model code.
+  text = text.replace(/\bIn Ear Bubs\b/gi, 'In-Ear Buds');
   if (!text.includes('\uFFFD')) return text;
   return text.replace(/(^|\s)\uFFFD+(?=\s|$)/gu, '$1').replace(/ {2,}/g, ' ').trim();
 }
