@@ -232,16 +232,10 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
     LIMIT ? OFFSET ?
   `).all(...whereState.params, ...(rankByLook ? outfit.values : rankSearch ? [search, `%${search}%`, `%${search}%`] : []), limit, offset);
 
-  const parsed = products.map((p: any) => ({
-    ...p,
-    benefits: JSON.parse(p.benefits || '[]'),
-    pros: JSON.parse(p.pros || '[]'),
-    cons: JSON.parse(p.cons || '[]'),
-    gallery_images: JSON.parse(p.gallery_images || '[]'),
-    tags: JSON.parse(p.tags || '[]'),
-    specifications: JSON.parse(p.specifications || '{}'),
-    additional_retailers: JSON.parse(p.additional_retailers || '[]'),
-  }));
+  // Only publicProducts projects rows to the browser. Do not decode
+  // discarded import JSON here. A single malformed gallery used to take
+  // down the entire result page, including all unrelated products.
+  const parsed = products as Record<string, unknown>[];
 
   // A fuzzy result set is ordered by similarity, not by the visitor's chosen
   // sort — SQL's IN() does not preserve order, so re-order here.

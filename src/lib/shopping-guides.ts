@@ -2,7 +2,7 @@ import getDb from './db';
 import { railProduct } from './rail-product';
 
 const guides = [
-  ['electronics','headphones','Over-ear and on-ear headphones','For a long commute, check the weight and how the ear cushions sit. For a shared desk, compare microphone controls and whether two devices can stay connected.'],
+  ['electronics','headphones','Headphones for daily use','For a long commute, check the weight and how the ear cushions sit. For a shared desk, compare microphone controls and whether two devices can stay connected.'],
   ['fashion','linen','Linen for warm days','A fabric name alone tells you little about opacity. Check the linen percentage, lining and care label. Compare the finished garment measurements with a piece you own.'],
   ['travel','backpack','A better daily carry','Start with the largest item you carry. Check the usable laptop sleeve dimensions, then look for a water bottle pocket and straps wide enough for a loaded bag.'],
   ['home-kitchen','lamp','Light for a reading corner','Match the lamp height to the seat beside it. Check the bulb fitting and where the switch sits. A shade that hides the bulb from your eye line helps limit glare.'],
@@ -28,7 +28,7 @@ export function guideSets() {
     const seen=new Set<string>();
     const products=rows.filter(p=>{
       const key=p.name.toLowerCase().replace(/[^a-z0-9]/g,'');
-      if(!key||seen.has(key)||/wonderchef-select-mixer-grinder-750w/.test(p.slug))return false;
+      if(!/^[a-z0-9-]{1,220}$/i.test(p.slug)||!key||seen.has(key)||/wonderchef-select-mixer-grinder-750w/.test(p.slug))return false;
       seen.add(key);
       return true;
     }).slice(0,6).map(railProduct);

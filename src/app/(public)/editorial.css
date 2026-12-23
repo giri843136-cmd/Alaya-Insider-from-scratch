@@ -834,5 +834,9 @@ body .storefront .extras{margin:48px 0}
 body .storefront .guide-links{overflow:auto;flex-wrap:nowrap;padding-bottom:6px;white-space:nowrap}
 body .storefront .guide-advice{align-items:start;flex-direction:column;gap:14px;padding:18px}
 body .storefront .guide-edit .shop-band-head{font-size:24px;line-height:1.1}
-body .storefront .guide-edit .shop-band-head a{white-space:nowrap}
+body .storefront .guide-edit .shop-band-head a{white-space:normal;overflow-wrap:anywhere}
+body .storefront .shop-window .storefront-rail .container-page{padding-inline:0}
+body .storefront [aria-label="Product filters"] form .sticky{bottom:-2rem;padding:12px 0 20px;background:var(--paper,#faf8f4);box-shadow:0 -8px 14px #faf8f4}
 }
+
+body .storefront #your-comparison{scroll-margin-top:168px}

@@ -22,6 +22,9 @@ export const corrections = [
 
 export function repairCategories(db: Database.Database) {
   if (process.env.DB_BACKEND?.toLowerCase() === 'postgres') return 0;
+  // Avoid taking a writer lock on subsequent process starts.
+  const existing=db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='catalogue_repairs_dec23'").get();
+  if(existing && (db.prepare('SELECT COUNT(*) AS n FROM catalogue_repairs_dec23').get() as {n:number}).n===corrections.length)return 0;
   return db.transaction(() => {
     db.exec(`CREATE TABLE IF NOT EXISTS catalogue_repairs_dec23 (
       product_id TEXT PRIMARY KEY, slug TEXT NOT NULL UNIQUE,
