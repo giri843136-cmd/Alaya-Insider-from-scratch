@@ -840,3 +840,8 @@ body .storefront [aria-label="Product filters"] form .sticky{bottom:-2rem;paddin
 }
 
 body .storefront #your-comparison{scroll-margin-top:168px}
+body .storefront .studio-entry{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;gap:10px;color:#503621;background:#f4ebde;border:1px solid #dfceb7;border-radius:14px;font-size:14px;font-weight:600;margin:12px 0}
+body .storefront .studio-entry:hover{text-decoration:underline}
+body .storefront .field-note{padding:18px 8px;border-bottom:1px solid #d9cbb7}
+body .storefront .field-note summary{font:500 clamp(20px,2vw,26px)/1.3 var(--editorial);cursor:pointer;letter-spacing:-.02em;color:#362a20}
+body .storefront .field-note div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:18px 38px;margin:16px 0 4px;color:#57493b;font:400 15px/1.75 var(--font-sans)}

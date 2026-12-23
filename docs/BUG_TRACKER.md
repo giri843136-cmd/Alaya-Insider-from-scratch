@@ -1,5 +1,9 @@
 # Bug Tracker — ALAYA INSIDER
 
+## 23 December 2026 | Shopping and search follow-up from f6293c7
+
+The admin measurement ID was unused by the layout, SKU-matched imported canonical links credited the retailer, and midi styling exposed skirt pixels on the legs. Fixes include settings validation, reversible canonical handling and per-leg texture coordinates.
+
 ## 23 December 2026 | Catalogue and showroom from aef40e6
 
 Checked the six non-toy products, three kitchen grinders, three football boots and two umbrellas against the catalogue. Wonderchef title and listing wattages conflict. Alert the shopper. Never infer the model rating. Keep AJIO links in the India market.

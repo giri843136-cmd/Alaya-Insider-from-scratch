@@ -1,5 +1,9 @@
 # ALAYA INSIDER — First-Party Source File Inventory
 
+## 23 December 2026 | Shopping and search follow-up from f6293c7
+
+The sample includes 15 published Tata CLiQ listings with matching product IDs. Nine of their canonical values carried a campaign parameter. The showroom uses existing studio portraits and procedural meshes. Listing images are visual references, not measurements or individual garment scans.
+
 ## 23 December 2026 | Catalogue and showroom from aef40e6
 
 Added verified-categories, shop-filters, shopping-guides, complements, catalogue-health, ShoppingMetrics and isolated regression tests. Existing affiliate href resolution and saved comparison basket remain in use.

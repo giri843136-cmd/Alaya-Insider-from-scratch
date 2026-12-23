@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import ProductRail from '@/components/public/ProductRail';
-import { guideSets } from '@/lib/shopping-guides';
+import { guideSets, fieldNotes } from '@/lib/shopping-guides';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
@@ -35,6 +35,10 @@ export default function CollectionsPage() {
       {guides.map(g=><section className="shop-window guide-edit" key={g.search} id={g.category}>
         <ProductRail title={g.title} products={g.products} href={g.href} linkLabel="Browse all" />
         <div className="guide-advice"><p>{g.note}</p><Link href={g.compare}>Compare {g.products.slice(0,3).length} items →</Link></div>
+        <details className="field-note">
+          <summary>{fieldNotes[g.category][0]}</summary>
+          <div><p>{fieldNotes[g.category][1]}</p><p>{fieldNotes[g.category][2]}</p></div>
+        </details>
       </section>)}
       {!guides.length && !collections.length && <Link href="/products" className="btn btn-primary">Browse the catalogue</Link>}
       {collections.length>0 && (

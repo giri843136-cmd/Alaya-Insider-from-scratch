@@ -1,3 +1,4 @@
+import { analyticsId } from '@/lib/storefront-settings';
 import { NextResponse } from 'next/server';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
@@ -65,7 +66,7 @@ export async function GET() {
   }
 
   // Analytics
-  const analyticsConfigured = !!process.env.NEXT_PUBLIC_ANALYTICS_ID;
+  const analyticsConfigured = Boolean(analyticsId());
 
   // Affiliate redirects
   const totalLinks = (db.prepare('SELECT COUNT(*) as cnt FROM affiliate_links WHERE is_active = 1').get() as any).cnt;

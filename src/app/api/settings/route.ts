@@ -1,3 +1,4 @@
+import { measurementId } from '@/lib/storefront-settings';
 import { NextRequest, NextResponse } from 'next/server';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
@@ -36,6 +37,9 @@ export async function PUT(req: NextRequest) {
     return NextResponse.json({ error: 'Request body must be valid JSON: { "settings": { key: value } }' }, { status: 400 });
   }
   const settings = payload?.settings;
+  if (settings && typeof settings.analytics_id === 'string' && settings.analytics_id.trim() && !measurementId(settings.analytics_id)) {
+    return NextResponse.json({error:'Enter a GA4 measurement ID beginning with G- or leave the field empty.'}, {status:400});
+  }
   if (!settings || typeof settings !== 'object' || Array.isArray(settings) || Object.keys(settings).length === 0) {
     return NextResponse.json(
       { error: 'Body must be { "settings": { key: value, ... } } with at least one setting — none was supplied' },

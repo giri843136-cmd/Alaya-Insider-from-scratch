@@ -106,7 +106,10 @@ export default function AdminSettings() {
       { key: 'social_linkedin', label: 'LinkedIn (company handle or URL)' },
       { key: 'social_facebook', label: 'Facebook (page handle or URL)' },
     ]},
-    { title: 'Analytics', fields: [
+    { title: 'Product search visibility', desc: 'Applies only when a Tata CLiQ URL matches the exact product ID. Other custom canonical URLs remain unchanged.', fields: [
+      { key: 'retailer_canonicals', label: 'Preferred page for imported Tata CLiQ products' },
+    ]},
+    { title: 'Analytics', desc: 'The saved measurement ID takes priority over the hosting setting. Visitor consent is required. Leave blank to use the hosting setting.', fields: [
       { key: 'analytics_id', label: 'Google Analytics ID (G-XXXXXXXXXX)' },
     ]},
   ];
@@ -274,7 +277,12 @@ export default function AdminSettings() {
                 return (
                 <div key={f.key}>
                   <label htmlFor={inputId} className="text-xs font-medium text-gray-600 mb-1 block">{f.label}</label>
-                  {f.textarea ? (
+                   {f.key === 'retailer_canonicals' ? (
+                    <select id={inputId} value={settings[f.key] || 'self'} onChange={e => update(f.key, e.target.value)} className="w-full border rounded-md p-2 text-sm">
+                      <option value="self">Alaya Insider product page</option>
+                      <option value="preserve">Use the original supplier URL</option>
+                    </select>
+                  ) : f.textarea ? (
                     <textarea id={inputId} rows={3} value={settings[f.key] || ''} onChange={e => update(f.key, e.target.value)}
                       className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm" />
                   ) : (

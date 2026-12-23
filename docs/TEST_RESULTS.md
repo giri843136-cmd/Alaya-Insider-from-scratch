@@ -1,5 +1,9 @@
 # Test results — ALAYA INSIDER
 
+## 23 December 2026 | Shopping and search follow-up from f6293c7
+
+104 focused tests passed in 9 suites. Tested filtering, out-of-range pagination, revision changes, draft exclusion, canonical rollback and style defaults on isolated fixtures. The production build and full suite for the published commit run in CI.
+
 ## 23 December 2026 | Catalogue and showroom from aef40e6
 
 77 focused tests passed in 12 suites. Coverage includes manual edit preservation, transaction rollback, repeated boots, draft exclusion, audience and active retailer filtering. Full checks run against the PR commit.

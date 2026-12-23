@@ -1,11 +1,20 @@
 'use client';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
+import type { Reference } from '@/lib/fitting';
 import { availableRooms, bags, fabrics, type Department, type Room } from './departments';
 import ProductCard from '../public/ProductCard';
 import css from './Showroom.module.css';
 
 type Render = ReturnType<typeof import('./viewer').createViewer>;
+const previewAdvice:Record<string,string> = {
+  'toys-games':'For stacking toys, check the age label, the smallest loose piece and how the base sits on a flat surface.',
+  'automotive-mobility':'Measure the outside diameter and grip circumference of your wheel. Check the vehicle fit list before choosing a cover.',
+  'tools-home-improvement-industrial':'Compare the battery platform and chuck size. A bare tool usually needs a separate battery and charger.',
+  'lawn-garden':'Measure the nursery pot across the rim. Leave space to lift it out of the planter for watering.',
+  'arts-crafts-sewing':'For washes, look for a soft brush that holds water. For thick paint, compare stiffer bristles and a shorter tip.',
+  'collectibles-art-handmade':'Mark the base footprint on your shelf with paper. Check the weight, finish and whether the base is padded.',
+};
 const shades = ['teal', 'merlot', 'ivory', 'midnight', 'orchid'];
 const trousers = [
   ['Brown', '#ffffff', '#543728'],
@@ -41,7 +50,7 @@ function savedSelection() {
   }
   return '';
 }
-type Look = { male: boolean; trouser: string; color: string; short: boolean; bag: string };
+type Look = { jewels: boolean; male: boolean; trouser: string; color: string; short: boolean; bag: string };
 type SceneProps = { kind: number; title: string; look: Look };
 function Enlarged({ scene, close }: { scene: SceneProps; close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -68,7 +77,7 @@ function Stage({ kind, title, look, dismiss }: SceneProps & { dismiss?: () => vo
   const pointer = useRef<{ id: number; x: number; y: number } | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [retry, setRetry] = useState(0);
-  const { color, short, bag, male, trouser } = look;
+  const { color, short, bag, male, trouser, jewels } = look;
   useEffect(() => {
     let alive = true;
     function failed() {
@@ -102,8 +111,8 @@ function Stage({ kind, title, look, dismiss }: SceneProps & { dismiss?: () => vo
     };
   }, [retry]);
   useEffect(() => {
-    if (state === 'ready') view.current?.update(kind, { color, short, bag, male, trouser });
-  }, [kind, color, short, bag, male, trouser, state, retry]);
+    if (state === 'ready') view.current?.update(kind, { color, short, bag, male, trouser, jewels });
+  }, [kind, color, short, bag, male, trouser, jewels, state, retry]);
   const rotate = (x: number) => view.current?.rotate(x);
   const zoom = (amount: number) => view.current?.zoom(amount);
   const reset = () => view.current?.reset();
@@ -339,19 +348,20 @@ function Products({
   );
 }
 
-export default function Showroom({ departments }: { departments: Department[] }) {
-  const rooms = availableRooms(departments);
+export default function Showroom({ departments, piece }: { departments: Department[]; piece?: Reference }) {
+  const rooms = availableRooms(departments).sort((a,b)=>Number(b.is_live)-Number(a.is_live));
   const [slug, setSlug] = useState('fashion');
   const [phone, setPhone] = useState(false);
-  const [fabric, setFabric] = useState(2);
-  const [male, setMale] = useState(false);
+  const [fabric, setFabric] = useState(piece?.fabric ?? 2);
+  const [male, setMale] = useState(piece?.male ?? false);
+  const [jewels, setJewels] = useState(false);
   const [pant, setPant] = useState(0);
   const [saveStatus, setSaveStatus] = useState('');
   const stored = useSyncExternalStore(subscribeWardrobe, savedSelection, () => '');
   const [bag, setBag] = useState(0);
-  const [short, setShort] = useState(false);
+  const [short, setShort] = useState(piece?.midi ?? false);
   const [shopping, setShopping] = useState(false);
-  const selection = JSON.stringify([male, fabric, pant, short, bag]);
+  const selection = JSON.stringify([male, fabric, pant, short, bag, jewels]);
   function save() {
     try {
       localStorage.setItem(saveKey, selection);
@@ -362,7 +372,8 @@ export default function Showroom({ departments }: { departments: Department[] })
     }
   }
   function recall() {
-    const [m, f, p, s, b] = JSON.parse(stored);
+    const [m, f, p, s, b, j] = JSON.parse(stored);
+    setJewels(j === true);
     setMale(m);
     setFabric(f);
     setPant(p);
@@ -431,13 +442,18 @@ export default function Showroom({ departments }: { departments: Department[] })
     setPhone(mobile);
     window.history.replaceState(null, '', '#' + (mobile ? 'setup/14' : 'showroom/' + next));
   };
-  const turn = (by: number) => choose(rooms[(idx + by + rooms.length) % rooms.length].slug);
+  const turn = (by: number) => {
+    const live = rooms.filter(item => item.is_live);
+    const choices = room.is_live && live.length > 1 ? live : rooms;
+    const current = choices.findIndex(item => item.slug === room.slug);
+    choose(choices[(current + by + choices.length) % choices.length].slug);
+  };
   const fashion = room.kind === 0;
   const handset = room.kind === 50 && phone;
   const title = handset ? 'Smartphone studio' : room.title;
   return (
     <section id="showroom" className={css.showroom} aria-label="3D Showroom" data-showroom="atelier">
-      <div className={css.scene}>
+      <div className={css.scene} data-styling={fashion ? 'yes' : 'no'}>
         <div className={css.intro}>
           <span className={css.kicker}>Curated Living, Beautifully Chosen</span>
           <h2>
@@ -460,14 +476,18 @@ export default function Showroom({ departments }: { departments: Department[] })
         <Stage
           kind={handset ? 14 : room.kind}
           title={title}
-          look={{ male, trouser: trousers[pant][1], color: fabrics[fabric][1], short, bag: bags[bag][1] }}
+          look={{ jewels, male, trouser: trousers[pant][1], color: fabrics[fabric][1], short, bag: bags[bag][1] }}
         />
         <div className={css.panel}>
           <span className={css.counter}>
             Scene {String(idx + 1).padStart(2, '0')} / {String(rooms.length).padStart(2, '0')}
           </span>
           <h3 aria-live="polite">{title}</h3>
-          {fashion && <p className={css.styling}>Style preview · Shop similar pieces from the catalogue.</p>}
+          {fashion && piece && <Link href={'/product/'+piece.slug} className={css.reference}>
+            {piece.image && <img src={piece.image} width="48" height="62" alt="" referrerPolicy="no-referrer" onError={e=>{e.currentTarget.hidden=true;}}/>}
+            <span>Back to product<small>{piece.name}</small></span>
+          </Link>}
+          {fashion && <p className={css.styling}>{piece ? 'Approximate look. See original for fit and print.' : 'Style preview · Shop similar pieces from the catalogue.'}</p>}
           {fashion ? (
             <div className={css.options}>
               <div className={css.tabs}>
@@ -546,6 +566,9 @@ export default function Showroom({ departments }: { departments: Department[] })
                   </div>
                 </>
               )}
+              {!male && <div className={css.tabs}>
+                <button aria-pressed={jewels} onClick={()=>setJewels(!jewels)}>{jewels ? 'Remove jewellery' : 'Add jewellery'}</button>
+              </div>}
               <div className={css.save}>
                 <button onClick={save} disabled={stored === selection}>
                   {stored === selection ? 'Saved on device' : 'Save look'}
@@ -567,6 +590,7 @@ export default function Showroom({ departments }: { departments: Department[] })
                 </div>
               )}
               <p>{room.name}</p>
+              {!room.is_live && <p className={css.previewGuide}>{previewAdvice[room.slug]}</p>}
               <button className={css.turn} onClick={() => turn(1)}>
                 Next scene →
               </button>
@@ -581,7 +605,7 @@ export default function Showroom({ departments }: { departments: Department[] })
           <select aria-label="Showroom department" value={room.slug} onChange={(e) => choose(e.target.value)}>
             {rooms.map((d) => (
               <option value={d.slug} key={d.slug}>
-                {d.name}
+                {d.name}{d.is_live ? '' : ' (preview)'}
               </option>
             ))}
           </select>

@@ -1,3 +1,7 @@
+import { isLinkedSupplierImage } from '@/lib/linked-supplier-images';
+import { fitting } from '@/lib/fitting';
+import getDb from '@/lib/db';
+import { railLabel } from '@/lib/rail-product';
 import Showroom from '@/components/showroom/Showroom';
 import { getDepartmentsWithVisibility } from '@/lib/category-promotion';
 import { ensureDbReady } from '@/lib/init';
@@ -9,13 +13,25 @@ export const metadata = {
   description: 'Turn the models, style a look and browse the Alaya Insider catalogue by department.',
   alternates: { canonical: '/showroom' },
 };
-export default function ShowroomPage() {
+function getReference(slug?: string) {
+  if (!slug || !/^[a-z0-9-]{1,220}$/.test(slug)) return;
+  const row = getDb().prepare(`SELECT slug,name,primary_image FROM products
+    WHERE slug=? AND status='published' AND deleted_at IS NULL AND COALESCE(availability,'')<>'out_of_stock'`).get(slug) as
+    {slug:string;name:string;primary_image:string}|undefined;
+  const look = row && fitting(row.name);
+  if (!row || !look) return;
+  const image = (/^\/(?!\/)/.test(row.primary_image) || isLinkedSupplierImage(row.primary_image)) ? row.primary_image : '';
+  return {...look, slug, name:railLabel(row.name), image};
+}
+
+export default async function ShowroomPage({searchParams}:{searchParams:Promise<{piece?:string}>}) {
   ensureDbReady();
+  const piece = getReference((await searchParams).piece);
   const departments = getDepartmentsWithVisibility().map(({ name, slug, is_live }) => ({ name, slug, is_live }));
   return (
     <>
       <h1 className="sr-only">Alaya Insider 3D Showroom</h1>
-      <Showroom departments={departments} />
+      <Showroom key={piece?.slug || 'studio'} departments={departments} piece={piece} />
       <nav className="container-page discovery-links" aria-label="Continue shopping">
         {departments
           .filter((d) => d.is_live)

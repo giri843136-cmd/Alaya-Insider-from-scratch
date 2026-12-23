@@ -1,3 +1,4 @@
+import { analyticsId } from '@/lib/storefront-settings';
 import type { Metadata } from "next";
 import Script from "next/script";
 import { headers } from "next/headers";
@@ -35,7 +36,7 @@ const display = localFont({
   preload: false,
 });
 
-const GA_ID = process.env.NEXT_PUBLIC_ANALYTICS_ID;
+
 
 /**
  * Google AdSense (owner, 2026-12-02).
@@ -81,6 +82,7 @@ export default async function RootLayout({
   // was rendered outside that path (e.g. a build-time render), where showing
   // the tag is the safe default.
   const pathname = (await headers()).get('x-pathname') || '';
+  const GA_ID = pathname.startsWith('/admin') ? '' : analyticsId();
   const showAds = Boolean(ADSENSE_CLIENT) && !pathname.startsWith('/admin');
   // Amazon OneLink — rewrites Amazon product anchors for visitors in the 9
   // secondary markets to their local store (with the -20 tag). Read per
@@ -138,7 +140,7 @@ export default async function RootLayout({
       </head>
       <body className="antialiased">
         {children}
-        {/* Google Analytics — only when NEXT_PUBLIC_ANALYTICS_ID is set, and
+        {/* Google Analytics — only with a validated settings or hosting ID, and
             2026-11-22: only AFTER the visitor agrees. Before this, the gtag
             script was emitted to every visitor with no consent step at all.
             With no analytics ID configured this renders nothing, so the

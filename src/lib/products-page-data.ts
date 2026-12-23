@@ -1,3 +1,4 @@
+import { getCatalogueRevision } from './catalogue-revision';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { refine, type Refinements } from './shop-filters';
@@ -166,12 +167,22 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
   const runCount = (state: { sql: string; params: any[] }) =>
     db.prepare(`
       SELECT COUNT(*) as total FROM products p
-      LEFT JOIN brands b ON p.brand_id = b.id
-      LEFT JOIN categories c ON p.category_id = c.id
+      ${brand || search || outfit ? 'LEFT JOIN brands b ON p.brand_id = b.id' : ''}
       ${state.sql}
     `).get(...state.params) as any;
 
-  let countResult = runCount(whereState);
+  // For normal refinements scan the matching titles once. Rank compact IDs,
+  // then load the wide product/brand records only for the visible page.
+  const narrow = facets.sql.length > 0 && !brand && !search && !outfit && sort === 'newest'
+    && Number.isSafeInteger(requestedPage) && requestedPage <= 1000000 && process.env.DB_BACKEND !== 'postgres';
+  const windowPage = narrow ? db.prepare(`
+    SELECT p.id, COUNT(*) OVER () AS matched
+    FROM products p ${whereState.sql} ${orderBy}
+    LIMIT ? OFFSET ?
+  `).all(...whereState.params, limit, (requestedPage - 1) * limit) as {id:string;matched:number}[] : null;
+  // An out-of-range request still needs the original count to clamp the page.
+  let countResult = windowPage && (windowPage.length || requestedPage === 1)
+    ? {total: windowPage[0]?.matched ?? 0} : runCount(whereState);
 
   /**
    * TYPO-TOLERANT FALLBACK (2026-11-19, owner: "what if customer enter any
@@ -219,7 +230,11 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
   const page = Math.min(requestedPage, totalPages);
   const offset = (page - 1) * limit;
 
-  const products = db.prepare(`
+  const visible = windowPage?.length ? windowPage.map(row => row.id) : null;
+  if (visible) {
+    whereState = {sql: `WHERE p.status='published' AND p.deleted_at IS NULL AND p.id IN (${visible.map(()=>'?').join(',')})`, params: visible};
+  }
+  const products = windowPage && !countResult.total ? [] : db.prepare(`
     SELECT p.*, b.name as brand_name, b.slug as brand_slug,
            c.name as category_name, c.slug as category_slug,
            sc.name as subcategory_name, sc.slug as subcategory_slug
@@ -230,7 +245,7 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
     ${whereState.sql}
     ${orderBy}
     LIMIT ? OFFSET ?
-  `).all(...whereState.params, ...(rankByLook ? outfit.values : rankSearch ? [search, `%${search}%`, `%${search}%`] : []), limit, offset);
+  `).all(...whereState.params, ...(rankByLook ? outfit.values : rankSearch ? [search, `%${search}%`, `%${search}%`] : []), limit, visible ? 0 : offset);
 
   // Only publicProducts projects rows to the browser. Do not decode
   // discarded import JSON here. A single malformed gallery used to take
@@ -261,9 +276,15 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
  * Filter facets for the server-rendered filter bar. Public-safe columns
  * only (id/name/slug/parent linkage — no admin fields).
  */
-export function getFilterFacets(): { categories: any[]; brands: any[]; hasPrice: boolean; hasRating: boolean } {
+type Facets = {categories: any[]; brands: any[]; hasPrice: boolean; hasRating: boolean};
+const facetCache = new WeakMap<object, {revision:number; until:number; value:Facets}>();
+
+export function getFilterFacets(): Facets {
   ensureDbReady();
   const db = getDb();
+  const revision = getCatalogueRevision(db);
+  const prior = facetCache.get(db);
+  if (prior && revision === prior.revision && prior.until > Date.now()) return prior.value;
   // A FACET IS A FILTER, NOT A TAXONOMY BROWSER.
   //
   // A category or brand that holds no live product is not offered: clicking it
@@ -318,10 +339,14 @@ export function getFilterFacets(): { categories: any[]; brands: any[]; hasPrice:
        SUM(CASE WHEN COALESCE(rating, 0) > 0 THEN 1 ELSE 0 END) AS rated
      FROM products WHERE status = 'published' AND deleted_at IS NULL`,
   ).get() as { priced: number | null; rated: number | null };
-  return {
+  const value = {
     categories,
     brands,
     hasPrice: Number(probe?.priced ?? 0) > 0,
     hasRating: Number(probe?.rated ?? 0) > 0,
   };
+  if (revision !== null) {
+    facetCache.set(db, {revision, until: Date.now() + 30_000, value});
+  }
+  return value;
 }

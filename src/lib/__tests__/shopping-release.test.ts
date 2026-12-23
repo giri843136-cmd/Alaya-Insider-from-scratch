@@ -1,0 +1,76 @@
+import Database from 'better-sqlite3';
+import { fitting } from '../fitting';
+import { catalogueHealth } from '../catalogue-health';
+import { analyticsId, editorialCanonical, measurementId } from '../storefront-settings';
+import { getProductsPageData, getFilterFacets } from '../products-page-data';
+
+jest.mock('@/lib/init', () => ({ ensureDbReady: () => {} }));
+const db = new Database(':memory:');
+jest.mock('@/lib/db', () => ({ __esModule: true, default: () => db }));
+
+beforeAll(() => {
+  db.exec(`CREATE TABLE site_settings(key TEXT PRIMARY KEY,value TEXT);
+    CREATE TABLE categories(id TEXT PRIMARY KEY,name TEXT,slug TEXT,parent_id TEXT, sort_order INTEGER);
+    INSERT INTO categories VALUES ('a','Fashion','fashion',NULL,1),('b','Clothing','clothes','a',2),('c','Dresses','dresses','b',3),('d','Garden','garden',NULL,4);
+    CREATE TABLE brands(id TEXT PRIMARY KEY,slug TEXT,name TEXT);
+    CREATE TABLE products(id TEXT PRIMARY KEY,name TEXT,slug TEXT,category_id TEXT,subcategory_id TEXT,
+      status TEXT,deleted_at TEXT,created_at INTEGER,brand_id TEXT,primary_image TEXT,availability TEXT,
+      india_active INTEGER,global_active INTEGER,india_affiliate_url TEXT,global_affiliate_url TEXT,us_affiliate_url TEXT,
+      additional_retailers TEXT,current_price REAL,rating REAL);
+    CREATE TABLE product_market_sync(product_id TEXT,last_result TEXT,checked_at TEXT);
+    CREATE TABLE catalogue_revision(singleton INTEGER,revision INTEGER);
+    INSERT INTO catalogue_revision VALUES(1,1);`);
+  for (let i=0;i<9;i++) {
+    db.prepare('INSERT INTO products(id,name,slug,category_id,subcategory_id,status,deleted_at,created_at) VALUES (?,?,?,?,?,?,?,?)')
+      .run(String(i),'Women Blue Linen Midi Dress','dress-'+i,'b','c',i===7?'draft':'published',i===8?'deleted':null,i);
+  }
+});
+afterAll(()=>db.close());
+
+test('rank, total, last page, no match, category and draft filtering agree',async()=>{
+  const q = {refinements:{colour:'Blue',material:'Linen',audience:'Women'},limit:3,category:'fashion'};
+  const result = await getProductsPageData({...q,page:2});
+  expect(result.products.map(p=>p.slug)).toEqual(['dress-3','dress-2','dress-1']);
+  expect(result.total).toBe(7);
+  expect((await getProductsPageData({...q,page:300})).products.map(p=>p.slug)).toEqual(['dress-0']);
+  expect((await getProductsPageData({...q,category:'garden'})).products).toEqual([]);
+  expect((await getProductsPageData({refinements:{audience:'Men'}})).total).toBe(0);
+});
+
+test('coverage includes empty rooms, counts drafts separately and does not double count children',()=>{
+  expect(catalogueHealth(db).coverage).toEqual([
+    {name:'Garden',slug:'garden',live:0,drafts:0,example:null},
+    {name:'Fashion',slug:'fashion',live:7,drafts:1,example:'7'}
+  ]);
+});
+
+test('a catalogue revision invalidates the cached controls',()=>{
+  const current=getFilterFacets();
+  expect(current.hasPrice).toBe(false);
+  expect(getFilterFacets()).toBe(current);
+  db.exec("UPDATE products SET current_price=2 WHERE id='3'; UPDATE catalogue_revision SET revision=revision+1");
+  expect(getFilterFacets().hasPrice).toBe(true);
+});
+
+test('only exact Tata SKU destinations fall back to the local canonical, and the preference is reversible',()=>{
+  const slug='white-dress-mp000000032724369';
+  const source='https://www.tatacliq.com/example/p-mp000000032724369?cid=campaign';
+  expect(editorialCanonical(slug,source)).toBe('');
+  expect(editorialCanonical(slug+'1',source)).toBe(source);
+  expect(editorialCanonical(slug,'https://alayainsider.com/product/other')).toBe('https://alayainsider.com/product/other');
+  db.exec("INSERT INTO site_settings VALUES ('retailer_canonicals','preserve')");
+  expect(editorialCanonical(slug,source)).toBe(source);
+});
+
+test('the saved analytics ID wins only with a safe measurement ID',()=>{
+  for (const input of ["G-1234567890');",'<script>','G-XXXXXXXXXX','UA-1234','G-']) expect(measurementId(input)).toBe('');
+  db.exec("INSERT INTO site_settings VALUES ('analytics_id',' g-123abc4567 ')");
+  expect(analyticsId()).toBe('G-123ABC4567');
+});
+
+test('fit references preserve rough colour and silhouette without cross-selling unrelated products',()=>{
+  expect(fitting('White Floral Maxi Dress')).toEqual({male:false,fabric:2,midi:false});
+  expect(fitting('Women Navy Midi Dress')).toEqual({male:false,fabric:3,midi:true});
+  expect(fitting("Men’s Green Shirt")).toEqual({male:true,fabric:0,midi:false});
+  for (const name of ['Toddler Girls Dress','Dress Shoes','Men T-Shirt','Cotton dress material','Silk scarf','Women Shirt']) expect(fitting(name)).toBeNull();
+});

@@ -1,5 +1,9 @@
 # Deployment readiness — ALAYA INSIDER
 
+## 23 December 2026 | Shopping and search follow-up from f6293c7
+
+Verify both live revision headers, visible counts, scoped supplier canonical preference, unchanged sponsored links, guide details, 3D reference and public visibility after deployment. The analytics configuration indicator does not establish delivery to Google.
+
 ## 23 December 2026 | Catalogue and showroom from aef40e6
 
 Verify the exact host revision, both hostnames, catalogue count, filters, collections and each corrected slug. Review missing data and failed syncs under Analytics. No synthetic catalogue imports are included.

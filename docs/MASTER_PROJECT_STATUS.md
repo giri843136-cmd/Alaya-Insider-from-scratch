@@ -1,5 +1,9 @@
 # ALAYA INSIDER — Master Project Status Ledger
 
+## 23 December 2026 | Shopping and search follow-up from f6293c7
+
+Release #427 was verified on both domains at f6293c7 with 56,954 published products. This follow-up connects listings to the 3D studio, normalizes matching retailer canonicals and prioritizes departments with live stock.
+
 ## 23 December 2026 | Catalogue and showroom from aef40e6
 
 Public baseline 56,954 published products. Added six refinements, shopping guides with standalone comparisons, complements and new showroom controls. Prepared a bounded correction for 14 individually checked category assignments.

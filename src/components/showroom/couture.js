@@ -45,7 +45,12 @@ export function couture({ root, look, obj, ball, tor, tube }) {
         // Never project the handbag or wrist onto the dress underneath.
         const hidden = skirt && y > 245 && y < 399 && x < 151;
         const front = j <= steps / 2;
-        uv.push((front ? (hidden ? 152 + (151 - x) * 0.45 : x) : u) / 362, 1 - (front ? y : v) / 538);
+        // The source portrait has a maxi skirt. Newly visible calves must
+        // sample the lower leg instead of exposing the original fabric.
+        const leg = design === 'calf';
+        const sourceX = leg || !front ? u : hidden ? 152 + (151 - x) * 0.45 : x;
+        const sourceY = leg || !front ? v : y;
+        uv.push(sourceX / 362, 1 - sourceY / 538);
         const tint = material !== skin;
         const neckline = material === fabric && front && y < 116 && Math.abs(x - 182) < (116 - y) * 0.42;
         const edge = 1 - Math.pow(Math.abs(s), 6) * 0.14;
@@ -110,6 +115,14 @@ export function couture({ root, look, obj, ball, tor, tube }) {
     (_x, _y, s, c) => [180 + s * 13, 15 - c * 4],
     'face',
   );
+  if (!male && look.jewels) {
+    // The chain follows the collar edge around the neck and drops to a pendant.
+    const gold = '#dfa951';
+    tube([[-12,192,4],[-14,185,14],[-11,174,24],[0,157,30],[11,174,24],[14,185,14],[12,192,4]],1.03,gold,0.66);
+    tor(3.6,0.88,gold,0,153,31,0.68);
+    ball(2.8,3.5,1.5,'#f9eada',0,153,31,0.22);
+    for(const y of [18,22]) tor(8.2,1.2,gold,-57,y,30,0.65).rotation.x=Math.PI/2;
+  }
   if (!male) ball(15, 15, 14, hair, 0, 222, -22);
   for (const side of [-1, 1]) {
     ball(3, 7, 4, male ? '#955b40' : '#bb7757', side * 19, 222, 0);
@@ -315,26 +328,36 @@ export function couture({ root, look, obj, ball, tor, tube }) {
       (_x, y, s) => [164 + 10 * s, y],
       'skirt',
     );
-    const calf = (_x, y, s) => [167 + s * 4, Math.max(430, y)];
+    const calf = (x, y, s) => {
+      const t = Math.min(1, Math.max(0, (y - (short ? 366 : 426)) / (short ? 122 : 62)));
+      const centre = x < 181 ? 164 + 7 * t : 198 - 5 * t;
+      return [centre + s * (8 - 3 * t), 430 + 56 * t];
+    };
     loft(
       [
-        [350, 154, 175, 14, 0],
+        [350, 153, 176, 14, 0],
+        [378, 153, 176, 13, 2],
+        [407, 152, 176, 15, 2],
         [424, 154, 175, 14, 2],
         [468, 163, 175, 9, 3],
         [495, 163, 180, 10, 1],
       ],
       skin,
       calf,
+      'calf',
     );
     loft(
       [
-        [350, 188, 208, 14, 1],
+        [350, 187, 209, 14, 1],
+        [378, 187, 209, 13, 2],
+        [407, 186, 210, 15, 1],
         [424, 187, 209, 14, 1],
         [468, 188, 201, 9, 1],
         [495, 186, 200, 10, 1],
       ],
       skin,
       calf,
+      'calf',
     );
     loft(
       [
