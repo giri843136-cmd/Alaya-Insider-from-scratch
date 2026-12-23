@@ -26,6 +26,9 @@ export function departmentSelection(departments: Department[], reserved: Set<str
   for(const dept of departments){
     if(dept.isEmpty)continue;
     const pool=query.all(dept.id) as Array<Parameters<typeof railProduct>[0] & {subcategory_name?: string}>;
+    // Keep thin listings accessible in the catalogue. A featured department
+    // should have enough shoppable options for a four-item comparison.
+    if (pool.length < 4) continue;
     const item=pool.find(p=>!seen.has(p.id) && fitsDepartment(dept.slug, p.name, p.subcategory_name || ''));
     if(!item)continue;
     seen.add(item.id);
