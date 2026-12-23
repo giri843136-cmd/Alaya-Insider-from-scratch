@@ -1,3 +1,4 @@
+import { fitsDepartment } from './shopper-copy';
 import getDb from './db';
 import { railProduct } from './rail-product';
 
@@ -11,8 +12,9 @@ export function departmentSelection(departments: Department[], reserved: Set<str
     SELECT id FROM categories WHERE id = ?
     UNION SELECT c.id FROM categories c JOIN tree t ON t.id=c.parent_id
   )
-  SELECT p.id,p.name,p.slug,p.primary_image,p.image_alt,b.name AS brand_name
+  SELECT p.id,p.name,p.slug,p.primary_image,p.image_alt,b.name AS brand_name, sc.name AS subcategory_name
   FROM products p LEFT JOIN brands b ON p.brand_id=b.id
+  LEFT JOIN categories sc ON sc.id=p.subcategory_id
   WHERE p.category_id IN (SELECT id FROM tree) AND p.status='published'
     AND p.deleted_at IS NULL AND COALESCE(p.availability,'')<>'out_of_stock'
     AND COALESCE(p.primary_image,'')<>'' AND TRIM(p.name)<>''
@@ -23,8 +25,8 @@ export function departmentSelection(departments: Department[], reserved: Set<str
   const picks=[];
   for(const dept of departments){
     if(dept.isEmpty)continue;
-    const pool=query.all(dept.id) as Parameters<typeof railProduct>[0][];
-    const item=pool.find(p=>!seen.has(p.id));
+    const pool=query.all(dept.id) as Array<Parameters<typeof railProduct>[0] & {subcategory_name?: string}>;
+    const item=pool.find(p=>!seen.has(p.id) && fitsDepartment(dept.slug, p.name, p.subcategory_name || ''));
     if(!item)continue;
     seen.add(item.id);
     picks.push(railProduct({...item, category_name:dept.name}));

@@ -1,5 +1,9 @@
 # ALAYA INSIDER — First-Party Source File Inventory
 
+## 23 December 2026 | Live verification of 11a7440
+
+Follow-up touches catalogue-selection, rail-product, shopper-copy, the product detail page and regression coverage. All source imports remain unchanged.
+
 ## 23 December 2026 | Shopping flow from decfbed
 
 New storefront helpers in src/lib/catalogue-selection.ts and src/lib/shopper-copy.ts, with shopper-copy regression tests. Public audit baseline included 16 browse routes and 12 product routes. No retailer purchases or affiliate clicks.

@@ -1,5 +1,9 @@
 # Deployment readiness — ALAYA INSIDER
 
+## 23 December 2026 | Live verification of 11a7440
+
+#425 served on apex and www with current runtime and passing media checks. Check duplicate text again on the original 12 pages after the follow-up.
+
 ## 23 December 2026 | Shopping flow from decfbed
 
 Require green checks on the exact candidate, verify live revision and compare the same homepage, clothing, audio, search and catalogue routes after release. No migration required.

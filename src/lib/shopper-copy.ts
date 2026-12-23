@@ -42,3 +42,20 @@ export function listingNotes(row: Record<string, unknown>) {
     supplier,
   };
 }
+
+// Compare the shopper-visible text after the claims gate, entity decoding and
+// paragraph formatting. Never throw away a paragraph containing extra details.
+export function distinctDetails(summary: string, paragraphs: string[]): string[] {
+  const normalize = (text: string) => text.replace(/\s+/g, ' ').trim();
+  return normalize(summary) === normalize(paragraphs.join(' ')) ? [] : paragraphs;
+}
+
+// This only controls homepage promotion. Conflicting supplier classifications
+// stay available for review in the catalogue without guessing a replacement.
+export function fitsDepartment(dept: string, name: string, type: string) {
+  if (dept === 'toys-games') {
+    return /\b(toys?|games?|puzzles?|dolls?|blocks?|stacking|plush|playsets?|chess|carrom|lego|teddy|playmat|playhouse)\b/i.test(name);
+  }
+  if (/racket|racquet/i.test(type) && /\b(football|soccer|cricket)\b/i.test(name)) return false;
+  return true;
+}

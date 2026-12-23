@@ -1,5 +1,9 @@
 # ALAYA INSIDER — Master Project Status Ledger
 
+## 23 December 2026 | Live verification of 11a7440
+
+Release #425 is live on both hosts. Follow-up addresses duplicate formatted paragraphs and mismatched homepage candidates.
+
 ## 23 December 2026 | Shopping flow from decfbed
 
 The storefront now offers a cross-department selection under the studio, context filters from 3D scenes and a shorter path to retailer links. The live baseline showed 56,954 public products. No import or affiliate edits.

@@ -1,4 +1,5 @@
-import { listingNotes,shopperText } from '../shopper-copy';
+import { productDetailParagraphs } from '../product-details';
+import { distinctDetails, fitsDepartment, listingNotes, shopperText } from '../shopper-copy';
 
 test('retains product measurements while dropping unverified price and rating snapshots',()=>{
  expect(shopperText('Soft cotton. Rs 719 against a Rs 2,999 M.R.P. - 76% off - 4.2 stars from 2,020 ratings. Sizes S-5XL.')).toBe('Soft cotton. Sizes S-5XL.');
@@ -23,4 +24,20 @@ test('retains hand-written notes and corrects broken punctuation conservatively'
  expect(notes.why_we_recommend).toBe('It folds flat.');
  expect(notes.short_description).toBe('Dress. it’s green, with pleats.');
  expect(notes.buying_advice).toBe('Check the lining.');
+});
+
+test('only discards a fully duplicated rendered description, including multiple HTML paragraphs', () => {
+  const summary = 'Linen & cotton. Wash cold.';
+  const formatted = productDetailParagraphs('<p>Linen &amp; cotton.</p><p>Wash cold.</p>');
+  expect(distinctDetails(summary, formatted)).toEqual([]);
+  const longer = [...formatted, 'Dry flat.'];
+  expect(distinctDetails(summary, longer)).toEqual(longer);
+  expect(listingNotes({name:'RMA2415-A In Ear Bubs'}).name).toBe('RMA2415-A In-Ear Buds');
+});
+
+test('homepage skips obvious mismatches without hiding valid games or sports products', () => {
+  expect(fitsDepartment('toys-games', 'Wood decorative box', 'Games & Puzzles')).toBe(false);
+  expect(fitsDepartment('toys-games', 'Wooden Chess Set', 'Games & Puzzles')).toBe(true);
+  expect(fitsDepartment('sports-fitness-outdoors', 'Football Shoes', 'Racket & Court Sports')).toBe(false);
+  expect(fitsDepartment('sports-fitness-outdoors', 'Football Shoes', 'Team Sports')).toBe(true);
 });

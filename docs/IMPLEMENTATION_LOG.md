@@ -1,5 +1,9 @@
 # Implementation log — ALAYA INSIDER
 
+## 23 December 2026 | Live verification of 11a7440
+
+Compare the final displayed paragraphs after HTML conversion, correct the In Ear Bubs typo and check department compatibility before promoting a new homepage item.
+
 ## 23 December 2026 | Shopping flow from decfbed
 
 Added a bounded department selection, title-first search, filtered result navigation and context-specific scene tabs. Moved the retailer panel ahead of long copy. Filtered volatile statements at render time and scoped similar products to the same subcategory.
