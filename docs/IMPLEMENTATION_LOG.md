@@ -1,5 +1,9 @@
 # Implementation log — ALAYA INSIDER
 
+## 24 December 2026 | Complete saved outfits from e727113
+
+Share the maximum selection count and slug length budget across the catalogue, page parser and closet. Only selected options count towards a successful restore. Give extra pieces an explicit photo row and scrollable 3D thumbnails.
+
 ## 23 December 2026 | Wardrobe and 3D styling from 5e34bbf
 
 Added optional on-device affinity ranking within vetted choices, with pin and undo support. Resolve favourites from published products. Added reviewed transfer with duplicate suppression and a capacity check. Added profile, hem, sleeve, trouser, bag, wrist, metal and footwear hints to the existing 3D renderer. A separate rate-limited route powers room-specific suggestions.

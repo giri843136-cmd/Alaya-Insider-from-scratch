@@ -4,7 +4,7 @@ import {ensureDbReady} from '@/lib/init';
 import getDb from '@/lib/db';
 import {resolveVisitorStore} from '@/lib/geo';
 import {outfit} from '@/lib/outfits';
-import {occasionOf,validSlug} from '@/lib/wardrobe';
+import {occasionOf,parseLookPicks} from '@/lib/wardrobe';
 import LookBoard from '@/components/looks/LookBoard';
 import SavedLooks from '@/components/looks/SavedLooks';
 import css from '@/components/looks/Looks.module.css';
@@ -18,7 +18,7 @@ export default async function LooksPage({searchParams}:{searchParams:Promise<Rec
   const first=(key:string)=>typeof params[key]==='string'?params[key]:'';
   const mode=occasionOf(first('occasion'));
   const slug=first('piece');
-  const picks=first('picks').slice(0,900).split(',').filter(validSlug).slice(0,4);
+  const picks=parseLookPicks(first('picks'));
   const data=outfit(getDb(),slug,mode,picks,resolveVisitorStore(await headers()).store==='in');
   return <div className={css.page}>
     {data?<LookBoard key={[slug,mode,...picks].join('|')} data={data} initial={mode}/>:<div className={css.empty}>

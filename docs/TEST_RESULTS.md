@@ -1,5 +1,9 @@
 # Test results — ALAYA INSIDER
 
+## 24 December 2026 | Complete saved outfits from e727113
+
+39 targeted tests in five suites passed, including a nine-piece selection with a last-slot swap and a maximum-length transfer of 40 looks. Full-suite checks are attached to the candidate.
+
 ## 23 December 2026 | Wardrobe and 3D styling from 5e34bbf
 
 On base 5e34bbf, seven focused suites passed with 59 tests. Chromium verified interaction and a two-profile QR payload transfer using isolated local products, including pinned remix, undo, saved picks, duplicate-safe transfer data and personalised choice. Layout checks covered 320, 390, 768 and 1440 px. The final candidate checks record the complete suite.

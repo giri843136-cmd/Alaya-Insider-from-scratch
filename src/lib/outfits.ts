@@ -3,7 +3,7 @@ import {getCatalogueRevision} from './catalogue-revision';
 import {isLinkedSupplierImage} from './linked-supplier-images';
 import {shoppingMarkets} from './shopping-markets';
 import {railLabel} from './rail-product';
-import {describe, type Audience, type Role, type Piece, type Occasion, type Wardrobe, type Slot, validSlug, occasions, shadeOf, lower, upper, shoes, clothing, one} from './wardrobe';
+import {MAX_LOOK_PICKS,describe, type Audience, type Role, type Piece, type Occasion, type Wardrobe, type Slot, validSlug, occasions, shadeOf, lower, upper, shoes, clothing, one} from './wardrobe';
 
 type Item=Piece & {audience:Audience; markets:number; code:string; plain:boolean; rating:number; clicks:number};
 type Row={name:string;slug:string;primary_image:string;category:string;sub:string;india_active:number;global_active:number;india_affiliate_url:string;global_affiliate_url:string;us_affiliate_url:string;global_store_label:string;rating:number|null;click_count:number|null};
@@ -163,7 +163,7 @@ export function outfit(db:Database.Database,slug='',mode:Occasion='Everyday',sav
     /\b(men|mens|male|man)\b/i.test(anchor.name)?'men':
     ['dress','sari','skirt','heel','clutch','bag','top','earrings','pendant'].includes(anchor.role)?'women':
     anchor.role==='belt'||anchor.role==='shirt'?'men':'women';
-  const stored=saved.slice(0,4).filter(validSlug).map(fresh).filter((p):p is Item=>!!p);
+  const stored=saved.slice(0,MAX_LOOK_PICKS).filter(validSlug).map(fresh).filter((p):p is Item=>!!p);
   const proposals=occasions.map(m=>{
     const palette=tones(anchor.shade,m);
     const plans=recipe(anchor,who,m);
@@ -226,13 +226,13 @@ export function outfit(db:Database.Database,slug='',mode:Occasion='Everyday',sav
         featured.add(options[0].slug);
         slots.push({label,options});
       }
-      if(slots.length>=8)break;
+      if(slots.length>=MAX_LOOK_PICKS)break;
     }
     return {mode,note,slots};
   });
   return {male:who==='men',anchor:publicItem(anchor),ensembles,market:market===1?'India':'Worldwide',
     starters:starters.filter(s=>s.slug!==anchor.slug&&live.has(s.slug)).map(s=>publicItem(live.get(s.slug)!)),
-    restored:saved.every(s=>ensembles.find(e=>e.mode===mode)?.slots.some(x=>x.options.some(o=>o.slug===s)))};
+    restored:saved.every(s=>ensembles.find(e=>e.mode===mode)?.slots.some(x=>x.options[0].slug===s))};
 }
 
 // Resolve a small list for transfer previews and recently viewed starters.

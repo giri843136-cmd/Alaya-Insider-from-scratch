@@ -103,3 +103,18 @@ test('only a live and public subset can re-enter a wardrobe',()=>{
   expect(picks.map(p=>p.slug)).toEqual(['dress','belt']);
   expect(Object.keys(picks[0]).sort()).toEqual(['image','name','role','shade','slug']);
 });
+test('a late swap in a full board reopens as selected, even outside the first four slots',()=>{
+  const add=db.prepare('INSERT INTO products(slug,name,category_id,primary_image) VALUES(?,?,?,?)');
+  for(const [slug,name,category] of [
+    ['casual','Women Cotton Top',2],['bottom','Women Blue Jeans',2],
+    ['neck','Gold Pendant',6],['neck2','Silver Necklace',6],
+    ['shades','Women Green Sunglasses',6],['shades2','Women White Sunglasses',6],
+    ['cuff','Women Black Bracelet',6],['extra','Women Silver Watch',6]
+  ])add.run(slug,name,category,'/images/'+slug+'.webp');
+  const slots=outfit(db,'casual')!.ensembles[0].slots;
+  expect(slots).toHaveLength(8);
+  const chosen=slots.map(s=>s.options.at(-1)!.slug);
+  const restored=outfit(db,'casual','Everyday',chosen)!;
+  expect(restored.restored).toBe(true);
+  expect(restored.ensembles[0].slots.map(s=>s.options[0].slug)).toEqual(chosen);
+});

@@ -1,5 +1,9 @@
 # ALAYA INSIDER — First-Party Source File Inventory
 
+## 24 December 2026 | Complete saved outfits from e727113
+
+Based on e72711374bd6633a1a3d517e9d3aecab648f2127, following the merge of the wardrobe upgrades in #430 and subsequent #431 through #433. Only the looks route, CSS, wardrobe, closet, outfit query and regression coverage change.
+
 ## 23 December 2026 | Wardrobe and 3D styling from 5e34bbf
 
 Base 5e34bbf8eb4573a0bbfe0fe41308ed3ba35f8c57. Changed the looks board, saved library, homepage, showroom, wardrobe types and public look projection. Added the closet utilities, 3D styling adapter, device transfer, personal rail, room pick query, shelf and tests. No dependency changes.

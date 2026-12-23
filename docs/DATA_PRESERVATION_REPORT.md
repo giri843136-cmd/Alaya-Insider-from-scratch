@@ -1,5 +1,9 @@
 # ALAYA INSIDER — Data Preservation & Recovery Verification Report
 
+## 24 December 2026 | Complete saved outfits from e727113
+
+No migrations, inventory changes, imports or edits to merchant destinations. The transfer format and local storage key remain unchanged. Existing valid saved outfits require no conversion.
+
 ## 23 December 2026 | Wardrobe and 3D styling from 5e34bbf
 
 No schema changes, imports, inventory writes, affiliate destination changes or media replacements. Preferences use local browser lists. Transfer is a user-selected snapshot of public slugs and occasion in a URL fragment. Anyone receiving the link can view those combinations. The browser checks current public display details before import.
