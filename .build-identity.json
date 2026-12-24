@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "a332436cc260eef24a107aedf283715777e7c842",
-  "branch": "fix/announce-selected-outfit-20261224",
-  "committedAt": "2026-12-24T04:36:52Z",
+  "commit": "0e4461b8407dfa39b9166c19fd853b682d7a4d6b",
+  "branch": "arena/6daf432c-alaya-insider-from-scratch",
+  "committedAt": "2026-12-24T10:44:21+00:00",
   "dirty": false,
-  "generatedAt": "2026-12-24T04:36:53.318Z",
+  "generatedAt": "2026-12-24T10:44:27.522Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
-  "fileCount": 2383,
-  "digest": "e6337839d208a831aebb06482b7c5aab01d697eec46ba326965369193762c908",
+  "fileCount": 2391,
+  "digest": "b0686e3172c65f57dad9f656834d882cf3c89294a5734654e10f0c88f6477667",
   "files": [
     {
       "p": ".env.example",
@@ -784,6 +784,11 @@
       "p": "docs/MASTER_PROJECT_STATUS.md",
       "h": "9606d4876b9376a1ba9db4cd4feb23f3cd714c80127fa743ac2d1cc82f348da2",
       "s": 14463
+    },
+    {
+      "p": "docs/MODEL-IMAGE-OUTFIT.md",
+      "h": "e3edb9317014b262249220d082f6e0d06a55ee3f3151c93ba2c7390697736e36",
+      "s": 5492
     },
     {
       "p": "docs/OFFSITE-BACKUP.md",
@@ -8091,9 +8096,14 @@
       "s": 1940
     },
     {
+      "p": "src/app/api/looks/cutout/route.ts",
+      "h": "feef68d29e5cd0430fb7ecf5dde9a15fffeacd7e98f5c3b88ba7fab0932c8771",
+      "s": 1766
+    },
+    {
       "p": "src/app/api/looks/route.ts",
-      "h": "4cc48d92957c77422d27fe147834150b70dc6fa1c71e0fcf85f09a50e8da9ba4",
-      "s": 1272
+      "h": "8bf24b0259a4aff0c81eb54b3ddb70b048ceea2fb5ad1383ad6d12befbad73aa",
+      "s": 1461
     },
     {
       "p": "src/app/api/mcp/route.ts",
@@ -8382,18 +8392,23 @@
     },
     {
       "p": "src/components/looks/LookBoard.tsx",
-      "h": "80c33373323dcf3e4d9444b7e3be226287deebca4d3b1bde8bcb9b7a9ec6d330",
-      "s": 10434
+      "h": "cca9bc30978cef58e4d418f3a0871d05e8f7700967fe4d216e428febd40ae6f1",
+      "s": 11352
+    },
+    {
+      "p": "src/components/looks/LookModel.tsx",
+      "h": "6936961e317219b011e00874114359447d1f56b8155148b17a9c0ab1bfb535cf",
+      "s": 6296
     },
     {
       "p": "src/components/looks/Looks.module.css",
-      "h": "9b8ef699a0243024ce0c1076c2a465cf5eab4abd23f257a6adaa6999db2b1234",
-      "s": 11935
+      "h": "bab031276832612006cfc980fb442173905f1c04f6d4a95b7a12d6694d5fa7ac",
+      "s": 13033
     },
     {
       "p": "src/components/looks/OutfitPreview.tsx",
-      "h": "30b3a9cb2abdca03a7289edf120bc10841b2f92cd1e5d462692dc470bfd802f7",
-      "s": 2511
+      "h": "ccbba972bde417b9761075351e308943d5fc1441626486adb25f0c25c9abb7be",
+      "s": 3318
     },
     {
       "p": "src/components/looks/PersonalRail.tsx",
@@ -8957,8 +8972,8 @@
     },
     {
       "p": "src/lib/__tests__/api-authorization.guard.test.ts",
-      "h": "2a8e94945f4756a6b1134a45c50ff60d13f0b6840273b33e48adbaafae953d4d",
-      "s": 17753
+      "h": "edf363dcf1449784ce92e290c0b3efbcc011f9f5c8c8020f3482f5c9d4853fae",
+      "s": 18027
     },
     {
       "p": "src/lib/__tests__/api-helpers-pagination.guard.test.ts",
@@ -9231,6 +9246,11 @@
       "s": 2873
     },
     {
+      "p": "src/lib/__tests__/cutout-route.test.ts",
+      "h": "89420a224da0bb42b580aa32ac436d6c0e0896e46d9ba5adc1dc783a69544218",
+      "s": 2759
+    },
+    {
       "p": "src/lib/__tests__/db-adoption-safety.guard.test.ts",
       "h": "40f6ff910590f7a6935b950eead467392106ebbe5ffb436f972d28d6e117eb94",
       "s": 19610
@@ -9404,6 +9424,11 @@
       "p": "src/lib/__tests__/image-crop.test.ts",
       "h": "c542396d7e0f14e225601e50a20b1972f8e6f4b862ca2076054079324fb60b3c",
       "s": 5930
+    },
+    {
+      "p": "src/lib/__tests__/image-cutout.test.ts",
+      "h": "fcfc780cf7bb9cc0e882071dd7c9e686df9e295afd7b8bd7cb084479aaae97b7",
+      "s": 3306
     },
     {
       "p": "src/lib/__tests__/image-fetch-probe.guard.test.ts",
@@ -9724,6 +9749,11 @@
       "p": "src/lib/__tests__/middleware.cache-policy.test.ts",
       "h": "d6e0549398b741990b4b4e83a3dd9c29cccfe09203f267aefaa359757617d86a",
       "s": 7407
+    },
+    {
+      "p": "src/lib/__tests__/model-rig.test.ts",
+      "h": "931f5997851bf499dae3f4b2408f9ab1e7924da60f7f7d40305256e76f1bb0bb",
+      "s": 5928
     },
     {
       "p": "src/lib/__tests__/motion-second-wave.guard.test.ts",
@@ -11131,6 +11161,11 @@
       "s": 5662
     },
     {
+      "p": "src/lib/image-cutout.ts",
+      "h": "84cf0702f187b5a2e25e97877cf2306f40154edff16e9934d602bae58d52ec63",
+      "s": 5277
+    },
+    {
       "p": "src/lib/image-intake.ts",
       "h": "1646705c2d0bf8b74c29a88e1d0372b6a558ede38cf5851f3fa1974f038395b3",
       "s": 26332
@@ -11309,6 +11344,11 @@
       "p": "src/lib/media-usage.ts",
       "h": "cc8d7c098e6bfd4d8c899feab658535d6d2ad450fe2711e591ebade0e713b013",
       "s": 1626
+    },
+    {
+      "p": "src/lib/model-rig.ts",
+      "h": "0c62206dd1a4e6a999e6b16ccfca5b3976da21bb38ee406d5d64d9f565f9e65f",
+      "s": 10819
     },
     {
       "p": "src/lib/mp-id.ts",
