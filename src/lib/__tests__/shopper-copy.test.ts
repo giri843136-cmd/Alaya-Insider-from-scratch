@@ -41,3 +41,10 @@ test('homepage skips obvious mismatches without hiding valid games or sports pro
   expect(fitsDepartment('sports-fitness-outdoors', 'Football Shoes', 'Racket & Court Sports')).toBe(false);
   expect(fitsDepartment('sports-fitness-outdoors', 'Football Shoes', 'Team Sports')).toBe(true);
 });
+
+test('long product copy preserves paragraphs, filters stale claims and keeps the last sentence',()=>{
+  const copy='The long panel has a stitched border. '.repeat(6).trim();
+  const detail=copy+'\n\nTurn inside out to wash. Model reference (AB1234567)';
+  expect(shopperText(detail)).toBe(detail);
+  expect(shopperText(copy+' Rs 719 today. Turn inside out to wash.')).toBe(copy+' Turn inside out to wash.');
+});

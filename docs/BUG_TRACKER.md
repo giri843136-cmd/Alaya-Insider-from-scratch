@@ -1,5 +1,13 @@
 # Bug Tracker — ALAYA INSIDER
 
+## 24 December 2026 | Alaya wardrobe from 1c476bb
+
+A garment type was discarded before rendering. CPU swaps could disappear because transparent objects were skipped. Compound colours displaced the hem in catalogue matching. Some journal cards sent permitted retailer images through an optimizer that returned 400. The fixes also remove unnecessary full related-product rows from the client rail and resolve missing audience labels using the wardrobe category. A 120-character card title limit was also applied to full product copy. Only labels now use that limit. The catalogue sample also exposed missed tees, sarees supplied with an unstitched blouse, singular watches and single-legwear terms. Added matching cases while preserving exclusions. Check unusual layered and asymmetrical cuts against the retailer photos.
+
+## 24 December 2026 | Complete saved outfits from e727113
+
+Four-pick validation could hide saved combinations with five to eight supporting pieces. The page also cut off later swaps and the original grid lacked a third row. Valid larger entries still present on a device can display again. Already overwritten local entries cannot be recovered.
+
 ## 23 December 2026 | Wardrobe and 3D styling from 5e34bbf
 
 The old 3D handoff discarded the selected accessories. Preview rendering now consumes the current outfit. Unsupported shapes keep the original photos. Limited departments can borrow related listings from elsewhere. No automatic import or invented inventory. During baseline checks some public reads timed out. Avoid treating application-only tests as a mobile speed benchmark.

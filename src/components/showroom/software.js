@@ -97,10 +97,10 @@ export function cpu(canvas) {
             if (tex) {
               let u = uv.getX(A / 5) * a + uv.getX(B / 5) * b + uv.getX(C / 5) * c,
                 v = uv.getY(A / 5) * a + uv.getY(B / 5) * b + uv.getY(C / 5) * c;
-              let l = 4 * (Math.round(u * 639) + 640 * Math.round((1 - v) * 639));
+              let l = 4 * (Math.round(u * 639) + 640 * Math.round((mat.map.flipY ? 1 - v : v) * 639));
               for (let channel = 0; channel < 3; channel++) {
                 const col = aColor(g, A, B, C, a, b, c, channel);
-                dst[j + channel] = tex[l + channel] * col;
+                dst[j + channel] = tex[l + channel] * col * (channel === 0 ? rgb.r : channel === 1 ? rgb.g : rgb.b) / 255;
               }
             } else {
               let l = z[A + 3] * a + z[B + 3] * b + z[C + 3] * c,

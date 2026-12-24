@@ -12,6 +12,7 @@ import { breadcrumbNode, getSiteIdentity, isoDateTime, jsonLdGraph, safeJsonLd, 
 import NewsletterBox from '@/components/public/NewsletterBox';
 import type { Metadata } from 'next';
 import Image from 'next/image';
+import { isLinkedSupplierImage } from '@/lib/linked-supplier-images';
 import { getCspNonce } from '@/lib/csp-nonce';
 
 export const revalidate = 300; // Cache articles 5 minutes
@@ -136,7 +137,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
 
       {article.featured_image && (
         <div className="aspect-[16/9] bg-gray-100 rounded-lg overflow-hidden mb-10" data-reveal>
-          <Image src={article.featured_image} alt={article.title} width={1200} height={675} sizes="(max-width: 1024px) 100vw, 900px" priority className="h-full w-full object-cover" />
+          <Image unoptimized={isLinkedSupplierImage(article.featured_image)} referrerPolicy="no-referrer" src={article.featured_image} alt={article.title} width={1200} height={675} sizes="(max-width: 1024px) 100vw, 900px" priority className="h-full w-full object-cover" />
         </div>
       )}
 
@@ -206,7 +207,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
                 style={{ '--reveal-delay': `${relatedIndex * 60}ms` } as CSSProperties}
               >
                 <div className="aspect-[16/9] bg-gray-100 rounded-lg mb-3 overflow-hidden">
-                  {a.featured_image && <Image src={a.featured_image} alt={a.title} width={800} height={450} sizes="(max-width: 768px) 100vw, 33vw" className="h-full w-full object-cover" loading="lazy" />}
+                  {a.featured_image && <Image unoptimized={isLinkedSupplierImage(a.featured_image)} referrerPolicy="no-referrer" src={a.featured_image} alt={a.title} width={800} height={450} sizes="(max-width: 768px) 100vw, 33vw" className="h-full w-full object-cover" loading="lazy" />}
                 </div>
                 {/* UNIT V1: related-article card titles pass the SAME title
                     gate as the detail pages and index cards — one decision

@@ -92,3 +92,19 @@
 .miniStrip img{width:100%;height:100%;object-fit:contain;mix-blend-mode:multiply}
 .miniStrip svg{position:absolute;right:3px;bottom:3px;background:white;border-radius:100%;padding:3px;width:24px;height:24px}
 @media(max-width:540px){.miniStrip button{height:67px}.fitting>[data-model]{height:400px}.previewBar{margin-bottom:9px}.personalRow{gap:2px}}
+/* Keep the original portrait and four supporting tiles. Give extra pieces
+   their own explicit row rather than letting implicit tracks push tiles out. */
+.gallery:is([data-size="6"],[data-size="7"],[data-size="8"],[data-size="9"]){
+  grid-template-columns:repeat(12,minmax(0,1fr));
+  grid-template-rows:repeat(2,minmax(0,1fr)) minmax(0,.84fr);
+  aspect-ratio:.91
+}
+.gallery:is([data-size="6"],[data-size="7"],[data-size="8"],[data-size="9"]) .tile:first-child{grid-column:span 6}
+.gallery:is([data-size="6"],[data-size="7"],[data-size="8"],[data-size="9"]) .tile:where(:not(:first-child)){grid-column:span 3}
+.gallery[data-size="6"] .tile:nth-child(6){grid-column:span 12}
+.gallery[data-size="7"] .tile:nth-child(n+6){grid-column:span 6}
+.gallery[data-size="8"] .tile:nth-child(n+6){grid-column:span 4}
+.miniStrip{overflow-x:auto;padding-bottom:6px}
+.miniStrip button{flex:1 0 60px}
+@media(max-width:540px){.gallery:is([data-size="6"],[data-size="7"],[data-size="8"],[data-size="9"]){aspect-ratio:.76}}
+@media(min-width:921px) and (max-height:1000px){.composition:has(.tile:nth-child(6)),.composition:has(.miniStrip){position:static}}

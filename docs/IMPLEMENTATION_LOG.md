@@ -1,5 +1,13 @@
 # Implementation log — ALAYA INSIDER
 
+## 24 December 2026 | Alaya wardrobe from 1c476bb
+
+PR #435 uses an on-demand GLB derived from the supplied studio model. Garments are generated on the shared body coordinates. An update sequence prevents obsolete loads replacing the selected outfit. The CPU renderer uses the texture orientation supplied by the GLB. The outfit board and showroom share the same silhouette rules. Existing seven-field showroom saves remain readable.
+
+## 24 December 2026 | Complete saved outfits from e727113
+
+Share the maximum selection count and slug length budget across the catalogue, page parser and closet. Only selected options count towards a successful restore. Give extra pieces an explicit photo row and scrollable 3D thumbnails.
+
 ## 23 December 2026 | Wardrobe and 3D styling from 5e34bbf
 
 Added optional on-device affinity ranking within vetted choices, with pin and undo support. Resolve favourites from published products. Added reviewed transfer with duplicate suppression and a capacity check. Added profile, hem, sleeve, trouser, bag, wrist, metal and footwear hints to the existing 3D renderer. A separate rate-limited route powers room-specific suggestions.

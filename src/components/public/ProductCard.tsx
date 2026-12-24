@@ -1,3 +1,4 @@
+import { fitting } from '@/lib/fitting';
 import {describe,validSlug,fashionGroup} from '@/lib/wardrobe';
 import { railLabel } from '@/lib/rail-product';
 import Link from 'next/link';
@@ -168,8 +169,12 @@ export default function ProductCard({ product, index = 0, bestMatch = false }: P
         </Link>
         {fashionGroup(p.category_name) && p.primary_image && !p.conflict && p.availability!=='out_of_stock' && validSlug(p.slug) &&
           (p.india_active==null && p.global_active==null || p.india_active || p.global_active) ?
-          describe(p.name,p.category_name||'',p.subcategory_name||'') &&
-          <Link className="outfit-card-link" href={'/looks?piece='+p.slug} prefetch={false} aria-label={'Style this piece, '+p.name}>Style this piece ↗</Link> : null}
+          <div className="flex flex-wrap gap-x-1 [&>a]:grow">
+          {describe(product.name,p.category_name||'',p.subcategory_name||'') &&
+          <Link className="outfit-card-link" href={'/looks?piece='+p.slug} prefetch={false} aria-label={'Style this piece, '+p.name}>Style this piece ↗</Link>}
+          {fitting(product.name,p.category_name||'',p.subcategory_name||'') &&
+          <Link className="outfit-card-link" href={'/showroom?piece='+encodeURIComponent(p.slug)+'#showroom/fashion'} prefetch={false} aria-label={'Preview a similar style in 3D, '+p.name}>3D view</Link>}
+          </div> : null}
         {hasAffiliate && <PaidLinkTag className="mt-0.5" />}
       </div>
     </article>

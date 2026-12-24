@@ -485,7 +485,7 @@ function needsPageCsp(request: NextRequest): boolean {
   const pathname = request.nextUrl.pathname;
   if (pathname === '/api' || pathname.startsWith('/api/')) return false;
   if (/^\/_next\//.test(pathname)) return false;
-  if (/\.(?:avif|css|gif|ico|jpe?g|js|json|map|png|svg|txt|webmanifest|webp|woff2?|xml)$/i.test(pathname)) return false;
+  if (/\.(?:avif|css|gif|glb|ico|jpe?g|js|json|map|png|svg|txt|webmanifest|webp|woff2?|xml)$/i.test(pathname)) return false;
   if (/\btext\/markdown\b/i.test(request.headers?.get?.('accept') || '')) return false;
   return true;
 }

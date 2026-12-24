@@ -2,7 +2,7 @@ import Database from 'better-sqlite3';
 import {mergeLooks,packLooks,unpackLooks,personalPicks,type SavedLook} from '../closet';
 import {roomPicks} from '../room-picks';
 import {previewFor} from '../look-preview';
-import {type Piece,type Role} from '../wardrobe';
+import {parseLookPicks,outfitUrl,type Piece,type Role} from '../wardrobe';
 
 const look:SavedLook={slug:'blue-dress',name:'Personal label',mode:'Work',picks:['tote','watch']};
 const piece=(role:Role,shade='',slug:string=role):Piece=>({slug,name:role,role,shade,image:'/photo.jpg'});
@@ -16,7 +16,7 @@ test('the link includes only the chosen combination and strips names',()=>{
   expect(mergeLooks(full,[look])).toEqual({next:full,count:0,full:1});
   expect(mergeLooks([look],[look]).count).toBe(0);
 });
-test.each(['#closet-v1=4.a.b','#closet-v1=0.a.a','#closet-v1=1.a.b.b','#closet-v1=1.a.//host','#closet-v1=1.a.b~','#closet-v1=0.a.b.c.d.e.f','#closet-v1=1.a.','https://other.com'])('reject malformed transfer %s',v=>{
+test.each(['#closet-v1=4.a.b','#closet-v1=0.a.a','#closet-v1=1.a.b.b','#closet-v1=1.a.//host','#closet-v1=1.a.b~','#closet-v1=0.a.b.c.d.e.f.g.h.i.j','#closet-v1=1.a.','https://other.com'])('reject malformed transfer %s',v=>{
   expect(unpackLooks(v)).toEqual([]);
 });
 test('personalised suggestions respect pins and stay within allowed options',()=>{
@@ -27,12 +27,12 @@ test('personalised suggestions respect pins and stay within allowed options',()=
   expect(personalPicks(slots,[1,0],()=>false,[],[],[])).toEqual([1,0]);
 });
 test('3D styles follow the chosen silhouette, accessory and trouser colours',()=>{
-  expect(previewFor([piece('sari')],false)).toBeNull();
+  expect(previewFor([piece('sari')],false)).toMatchObject({drape:true,pants:false});
   expect(previewFor([piece('ethnic','red'),piece('jutti','gold')],false)).toMatchObject({kurta:true,shoe:'#c9a357'});
   expect(previewFor([piece('shirt'),piece('jeans','navy'),piece('watch')],true)).toMatchObject({male:true,trouser:'#273956',watch:true});
   expect(previewFor([{...piece('dress'),name:'Mini dress'},piece('earrings'),piece('bag','black')],false))
     .toMatchObject({hem:0.61,earrings:true,bag:'#2a2928'});
-  expect(previewFor([piece('top'),piece('jeans')],false)).toBeNull();
+  expect(previewFor([piece('top'),piece('jeans')],false)).toMatchObject({pants:true,trouser:'#354566'});
 });
 test('related shelves are bounded and keep their original categories',()=>{
   const db=new Database(':memory:');
@@ -53,4 +53,16 @@ test('related shelves are bounded and keep their original categories',()=>{
     for(const slug of ['tools-home-improvement-industrial','toys-games'])expect(roomPicks(db,slug,true)?.items).toEqual([]);
     expect(roomPicks(db,'lawn-garden',false)?.items).toEqual([]);
   }finally{db.close();}
+});
+test('nine-piece outfits survive save, share and transfer, even with long slugs',()=>{
+  const picks=Array.from({length:8},(_,i)=>'p'.repeat(219)+i);
+  const nine={...look,picks};
+  const params=new URL(outfitUrl(nine.slug,nine.mode,picks),'https://shop.example').searchParams;
+  expect(parseLookPicks(params.get('picks')!)).toEqual(picks);
+  expect(parseLookPicks([...picks,'too-many'].join(','))).toEqual([]);
+  expect(mergeLooks([], [nine]).next).toEqual([nine]);
+  const full=Array.from({length:40},(_,i)=>({...nine,slug:'s'.repeat(218)+i}));
+  const rows=unpackLooks(packLooks(full));
+  expect(rows).toHaveLength(40);
+  expect(rows[39].picks).toEqual(picks);
 });

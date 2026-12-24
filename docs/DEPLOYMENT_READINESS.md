@@ -1,5 +1,13 @@
 # Deployment readiness — ALAYA INSIDER
 
+## 24 December 2026 | Alaya wardrobe from 1c476bb
+
+For PR #435 verify CI on the final head, both host revisions and /studio/alaya-v1.glb after the normal Hostinger build. Inspect a product-linked outfit, mobile fallback, saved look and the journal photos. Revert the merge to roll back. No data migration is needed.
+
+## 24 December 2026 | Complete saved outfits from e727113
+
+After merge, check the release SHA on both domains, then save and reopen a larger outfit and verify the final selected accessory. No database work is required.
+
 ## 23 December 2026 | Wardrobe and 3D styling from 5e34bbf
 
 Check both domains for the merged version, exact shared look recovery, retailer link preservation, original product categories and empty-room behaviour. Roll back by reverting this change. The saved look format remains compatible with 5e34bbf.

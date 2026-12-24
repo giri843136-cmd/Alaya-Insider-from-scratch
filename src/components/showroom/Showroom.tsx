@@ -2,7 +2,8 @@
 import RoomShelf from './RoomShelf';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
-import type { Reference } from '@/lib/fitting';
+import {cuts,tailoring,searchTerms,type Cut} from '@/lib/look-preview';
+import { accessoryFor,referenceCut,type Reference } from '@/lib/fitting';
 import { availableRooms, bags, fabrics, type Department, type Room } from './departments';
 import ProductCard from '../public/ProductCard';
 import css from './Showroom.module.css';
@@ -35,8 +36,9 @@ function savedSelection() {
   try {
     const raw = localStorage.getItem(saveKey);
     if (raw && raw.length < 100) {
-      const [m, f, p, s, b, j, skin] = JSON.parse(raw);
+      const [m, f, p, s, b, j, skin, cut, hem, sleeve] = JSON.parse(raw);
       if (
+        (!sleeve||['short','long','none'].includes(sleeve)) && (cut===undefined || cuts.includes(cut)) && (hem===undefined || [0,.24,.44,.61].includes(hem)) &&
         typeof m === 'boolean' &&
         typeof s === 'boolean' &&
         typeof j === 'boolean' &&
@@ -101,6 +103,7 @@ export function Stage({ kind, title, look, dismiss }: SceneProps & { dismiss?: (
   const pointer = useRef<{ id: number; x: number; y: number } | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [retry, setRetry] = useState(0);
+  const [busy, setBusy] = useState(false);
   const { male } = look;
   const signature=JSON.stringify(look);
   useEffect(() => {
@@ -112,7 +115,7 @@ export function Stage({ kind, title, look, dismiss }: SceneProps & { dismiss?: (
       import('./viewer')
         .then(({ createViewer }) => {
           if (!alive || !canvas.current) return;
-          view.current = createViewer(canvas.current, failed);
+          view.current = createViewer(canvas.current, failed, setBusy);
           setState('ready');
         })
         .catch(failed);
@@ -167,16 +170,17 @@ export function Stage({ kind, title, look, dismiss }: SceneProps & { dismiss?: (
       {expanded && <Enlarged scene={{ kind, title, look }} close={() => setExpanded(false)} />}
       <div className={css.arch} />
       <div className={css.dais} />
-      {state !== 'ready' && kind === 0 && (
+      {state !== 'ready' && kind === 0 && male && (
         <img
-          alt={male ? 'Linen shirt and trousers' : 'Belted dress'}
+          alt=""
           className={css.poster}
-          src={male ? '/studio/m4.webp' : '/studio/m0.webp'}
+          src="/studio/m4.webp"
           width="362"
           height="538"
           loading="lazy"
         />
       )}
+      {(state==='loading'||(busy&&state!=='error'))&&<span className={css.loading} role="status">Loading 3D view…</span>}
       <p className={css.srOnly} aria-live="polite">
         {kind === 0
           ? `Model wearing ${male ? 'a shirt' : 'a dress'} in ${fabricNameFor(look.color)}. ${look.short ? 'Midi hemline.' : 'Maxi hemline.'} ${look.bag ? 'With a handbag.' : 'No handbag.'}`
@@ -273,6 +277,7 @@ function Products({
   room,
   close,
   dress,
+  garment,
   handbag,
   male,
 }: {
@@ -281,17 +286,18 @@ function Products({
   room: Room;
   close: () => void;
   dress: string;
+  garment: string;
   handbag: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const suggestions=sceneSearch[handset?14:room.kind] ?? [];
-  const [term, setTerm] = useState(room.kind === 0 ? (male ? 'shirt' : 'dress') : suggestions[0] || '');
+  const [term, setTerm] = useState(room.kind === 0 ? (male ? 'shirt' : garment) : suggestions[0] || '');
   const [retry, setRetry] = useState(0);
   const [result, setResult] = useState<{ key: string; products: any[]; failed: boolean }>();
   const query = new URLSearchParams({ category: room.slug });
   if (term) {
     query.set('search', term);
-    if(room.kind !== 0) query.set('sort','relevance');
+    if(room.kind !== 0 || (!male && term===garment && garment!=='dress')) query.set('sort','relevance');
     else query.set(
       'atelier',
       term === 'dress' || term === 'shirt' ? dress : term === 'handbag' || term === 'trousers' ? handbag : term,
@@ -345,7 +351,7 @@ function Products({
           <div className={css.tabs}>
             {(male
               ? ['shirt', 'trousers', 'loafers', 'watch', 'belt', 'socks', '']
-              : ['dress', 'handbag', 'earrings', 'sunglasses', 'necklace', 'bracelet', 'sandals', 'socks', '']
+              : [garment, 'handbag', 'earrings', 'sunglasses', 'necklace', 'bracelet', 'sandals', 'socks', '']
             ).map((t) => (
               <button key={t} aria-pressed={term === t} onClick={() => setTerm(t)}>
                 {t || 'All fashion'}
@@ -383,17 +389,24 @@ export default function Showroom({ departments, piece }: { departments: Departme
   const rooms = availableRooms(departments).sort((a,b)=>Number(b.is_live)-Number(a.is_live));
   const [slug, setSlug] = useState('fashion');
   const [phone, setPhone] = useState(false);
-  const [fabric, setFabric] = useState(piece?.fabric ?? 2);
+  const initialCut=piece?.garment ? referenceCut(piece.garment,piece.name):'Dress';
+  const accessory=piece?.garment==='accessory'?accessoryFor(piece.name):undefined;
+  const [cut,setCut]=useState<Cut>(initialCut);
+  const [fabric, setFabric] = useState(piece?.male&&['trousers','jeans'].includes(piece.garment||'')?2:piece?.fabric??2);
   const [male, setMale] = useState(piece?.male ?? false);
-  const [jewels, setJewels] = useState(false);
-  const [pant, setPant] = useState(0);
+  const [jewels, setJewels] = useState(!!accessory && ['watch','bracelet','earrings','pendant'].includes(accessory));
+  const isLower=piece?.garment==='trousers'||piece?.garment==='jeans';
+  const [pant, setPant] = useState(piece?.male&&isLower?(piece.fabric===14?1:[3,13].includes(piece.fabric)?2:0):0);
   const [saveStatus, setSaveStatus] = useState('');
   const stored = useSyncExternalStore(subscribeWardrobe, savedSelection, () => '');
-  const [bag, setBag] = useState(0);
+  const bagIndex=piece?.fabric===14?1:piece?.fabric===2?2:piece?.fabric===10?3:bags.findIndex(([,c])=>c===fabrics[piece?.fabric??2][1]);
+  const [bag, setBag] = useState(accessory==='bag'||accessory==='clutch'?Math.max(0,bagIndex):piece?bags.length-1:0);
   const [skinTone, setSkinTone] = useState(0);
-  const [short, setShort] = useState(piece?.midi ?? false);
+  const [sleeve,setSleeve]=useState<Look['sleeve']>();
+  const [hem,setHem]=useState(tailoring(initialCut,piece?.name||'','').hem??0);
+  const short=hem>0;
   const [shopping, setShopping] = useState(false);
-  const selection = JSON.stringify([male, fabric, pant, short, bag, jewels, skinTone]);
+  const selection = JSON.stringify([male, fabric, pant, short, bag, jewels, skinTone, cut, hem, sleeve]);
   function save() {
     try {
       localStorage.setItem(saveKey, selection);
@@ -404,13 +417,15 @@ export default function Showroom({ departments, piece }: { departments: Departme
     }
   }
   function recall() {
-    const [m, f, p, s, b, j, skin] = JSON.parse(stored);
+    const [m, f, p, s, b, j, skin, savedCut, savedHem, savedSleeve] = JSON.parse(stored);
+    setSleeve(savedSleeve||undefined);
     if (typeof skin === 'number') setSkinTone(skin);
     setJewels(j === true);
     setMale(m);
     setFabric(f);
     setPant(p);
-    setShort(s);
+    setCut(savedCut??'Dress');
+    setHem(savedHem??(s?.24:0));
     setBag(b);
   }
   const idx = Math.max(
@@ -481,6 +496,17 @@ export default function Showroom({ departments, piece }: { departments: Departme
   };
   const fashion = room.kind === 0;
   const handset = room.kind === 50 && phone;
+  const colour=fabrics[fabric][1];
+  const spec=tailoring(cut,initialCut===cut?piece?.name||'':'',colour);
+  const showHem=['Dress','Skirt'].includes(cut);
+  const model:Look={
+    jewels,male,skinTone,trouser:trousers[pant][2],color:colour,short,bag:bags[bag][1],
+    ...(!male?{...spec,sleeve:sleeve??spec.sleeve,hem:showHem?hem:0,earrings:jewels,bracelet:jewels}:{}),
+      watch:jewels,trainers:accessory==='trainer',
+      shades:accessory==='shades',socks:accessory==='socks'?colour:undefined,
+      belt:accessory==='belt'?colour:undefined,
+      shoe:accessory&&['heel','sandal','trainer','loafer','flat','jutti'].includes(accessory)?colour:undefined,
+  };
   const title = handset ? 'Smartphone studio' : room.title;
   return (
     <section id="showroom" className={css.showroom} aria-label="3D Showroom" data-showroom="atelier">
@@ -507,8 +533,8 @@ export default function Showroom({ departments, piece }: { departments: Departme
         </div>
         <Stage
           kind={handset ? 14 : room.kind}
-          title={title}
-          look={{ jewels, male, skinTone, trouser: trousers[pant][2], color: fabrics[fabric][1], short, bag: bags[bag][1] }}
+          title={fashion?(male?'Shirt and trousers':cut):title}
+          look={model}
         />
         <div className={css.panel}>
           <span className={css.counter}>
@@ -519,7 +545,7 @@ export default function Showroom({ departments, piece }: { departments: Departme
             {piece.image && <img src={piece.image} width="48" height="62" alt="" referrerPolicy="no-referrer" onError={e=>{e.currentTarget.hidden=true;}}/>}
             <span>Back to product<small>{piece.name}</small></span>
           </Link>}
-          {fashion && <p className={css.styling}>{piece ? 'Approximate look. See original for fit and print.' : 'Style preview · Shop similar pieces from the catalogue.'}</p>}
+          {fashion && <p className={css.styling}>{piece ? 'Style preview only. Check the original for fit, print and sizing.' : 'Explore silhouettes in 3D. Check fit and sizing with the retailer.'}</p>}
           {fashion ? (
             <div className={css.options}>
               <div className={css.tabs}>
@@ -530,16 +556,21 @@ export default function Showroom({ departments, piece }: { departments: Departme
                   Men
                 </button>
               </div>
+              {!male&&<label className={css.cut}>Outfit
+                <select value={cut} onChange={e=>{setCut(e.target.value as Cut);setSleeve(undefined);}}>
+                  {cuts.map(c=><option key={c}>{c}</option>)}
+                </select>
+              </label>}
               <div>
                 <span>
-                  {male ? 'Shirt' : 'Dress'} <b>{fabrics[fabric][0]}</b>
+                  {male ? 'Shirt' : 'Colour'} <b>{fabrics[fabric][0]}</b>
                 </span>
                 <div className={css.swatches}>
                   {fabrics.map(([name, color], i) => (
                     <button
                       key={name}
                       title={name}
-                      aria-label={name + (male ? ' shirt' : ' dress')}
+                      aria-label={name + ' ' + (male ? 'shirt' : cut.toLowerCase())}
                       aria-pressed={i === fabric}
                       style={{ backgroundColor: color }}
                       onClick={() => setFabric(i)}
@@ -566,17 +597,17 @@ export default function Showroom({ departments, piece }: { departments: Departme
                 </div>
               ) : (
                 <>
-                  <div>
-                    <span>Hemline</span>
-                    <div className={css.tabs}>
-                      <button aria-pressed={!short} onClick={() => setShort(false)}>
-                        Maxi
-                      </button>
-                      <button aria-pressed={short} onClick={() => setShort(true)}>
-                        Midi
-                      </button>
-                    </div>
-                  </div>
+                  <label className={css.cut}>Sleeve
+                    <select value={sleeve??spec.sleeve} onChange={e=>setSleeve(e.target.value as Look['sleeve'])}>
+                      <option value="none">Sleeveless</option><option value="short">Short</option><option value="long">Long</option>
+                    </select>
+                  </label>
+                  {showHem&&<label className={css.cut}>Hemline
+                    <select value={hem} onChange={e=>setHem(Number(e.target.value))}>
+                      <option value={0}>Maxi</option><option value={0.24}>Midi</option>
+                      <option value={0.44}>Knee length</option><option value={0.61}>Mini</option>
+                    </select>
+                  </label>}
                   <div>
                     <span>
                       Handbag <b>{bags[bag][0]}</b>
@@ -599,7 +630,7 @@ export default function Showroom({ departments, piece }: { departments: Departme
                 </>
               )}
               <div className={css.tabs}>
-                <button aria-pressed={jewels} onClick={()=>setJewels(!jewels)}>{jewels ? 'Remove jewellery &amp; watch' : 'Add jewellery &amp; watch'}</button>
+                <button aria-pressed={jewels} onClick={()=>setJewels(!jewels)}>{jewels ? 'Remove jewellery & watch' : 'Add jewellery & watch'}</button>
               </div>
               <div>
                 <span>Skin tone</span>
@@ -614,7 +645,7 @@ export default function Showroom({ departments, piece }: { departments: Departme
                   {stored === selection ? 'Saved on device' : 'Save look'}
                 </button>
                 {stored && stored !== selection && <button onClick={recall}>Restore</button>}
-                {saveStatus}
+                {(stored===selection||saveStatus==='Storage unavailable')&&saveStatus}
               </div>
             </div>
           ) : (
@@ -661,7 +692,8 @@ export default function Showroom({ departments, piece }: { departments: Departme
           handset={handset}
           close={() => setShopping(false)}
           male={male}
-          dress={male ? 'shirt-' + shades[fabric] : ['dress', shades[fabric], short ? 'midi' : 'maxi'].join('-')}
+          garment={searchTerms[cut]}
+          dress={male ? 'shirt-' + shades[fabric] : ['dress', shades[fabric], hem===.61?'mini':hem===.44?'knee':short?'midi':'maxi'].join('-')}
           handbag={
             male
               ? 'trousers-' + trousers[pant][0].toLowerCase()
