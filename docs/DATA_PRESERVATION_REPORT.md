@@ -1,5 +1,9 @@
 # ALAYA INSIDER — Data Preservation & Recovery Verification Report
 
+## 25 December 2026 | Catalogue fitting · fdcf9a7
+
+Read-only catalogue integration. No migration, production writes or reseeding. Browser checks used a disposable SQLite catalogue and temporary fixture assets excluded from the release.
+
 ## 24 December 2026 | Maison Edit · bf5d329
 
 No schema, migrations, seeding, administrator operations, backups, real prices or affiliate routing changed. The public version endpoint reported 57,636 products and a healthy external store on b572ecd before release. Local server tests used a temporary database. Sample selections stay in page memory.

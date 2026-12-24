@@ -1,5 +1,9 @@
 # ALAYA INSIDER — Master Project Status Ledger
 
+## 25 December 2026 | Catalogue fitting · fdcf9a7
+
+The atelier now reads every selected slug for the style reference. A fitted scene requires a body and matched assets for every selection. Until then, an inset shows the actual product on a clearly labelled inspiration photo.
+
 ## 24 December 2026 | Maison Edit · bf5d329
 
 The “Try on 81 looks” link in Complete the look opens Maison Edit in a separate tab. The 12 sample pieces can change on the same model. Existing catalogue listings, retailer destinations and saved looks remain in the original tab.
