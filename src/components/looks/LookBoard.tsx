@@ -94,7 +94,7 @@ export default function LookBoard({data,initial}:{data:Wardrobe;initial:Occasion
           <button className={css.previewToggle} aria-pressed={view==='photos'} onClick={()=>setView('photos')}>Product photos</button>
         </div>
         {view==='model'?<><div className={css.modelWrap}><LookModel pieces={all} male={data.male}/></div>
-          <p className={css.disclosure}>The model wears exactly the pieces in this list — swap a piece and the model changes with it. The mannequin is illustrative; check the photos for exact cuts, fabrics and prints.</p>
+          <p className={css.disclosure}>The model wears exactly the pieces in this list — swap a piece and the model changes with it. The model is illustrative; check the photos for exact cuts, fabrics and prints.</p>
           <div className={css.miniStrip}>{all.map((p,i)=><button key={p.slug} type="button" disabled={!i||plan.slots[i-1].options.length<2}
             aria-label={(i?'Swap ':'Starting piece ')+roleNames[p.role]} onClick={()=>setEdit(i-1)}><Picture item={p}/>{i>0&&plan.slots[i-1].options.length>1&&<ChangeIcon/>}</button>)}</div>
         </>:studio?<><div className={css.fitting}><Stage kind={0} title="Your outfit" look={studio}/></div>

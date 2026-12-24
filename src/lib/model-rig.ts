@@ -248,20 +248,32 @@ export type RenderBox = {
   z: number;
 };
 
+export type PlanRegions = {
+  regions: Record<RegionId, Region>;
+  roleRegions: Record<Role, RegionId[]>;
+  accessoryRegions: ReadonlySet<RegionId>;
+};
+
 /**
- * The boxes a piece renders to. Sorted bottom-to-top so the caller can paint
- * them in order. Pieces with unknown roles or missing images are skipped, so a
- * half-broken selection degrades rather than crashing the model.
+ * Build the render boxes for a piece list from a named rig. Shared by the
+ * illustrated-mannequin rig and the photoreal-model rig — the caller picks
+ * the region geometry. Sorted bottom-to-top so the caller can paint in order.
+ * Pieces with unknown roles or missing images are skipped, so a half-broken
+ * selection degrades rather than crashing the model.
  */
-export function renderPlan(pieces: readonly Piece[], male: boolean): RenderBox[] {
+export function buildRenderPlan(
+  pieces: readonly Piece[],
+  male: boolean,
+  rig: PlanRegions,
+): RenderBox[] {
   const seen = new Set<string>();
   const boxes: RenderBox[] = [];
   for (const piece of pieces) {
     if (!piece || !piece.image) continue;
-    const regionIds = ROLE_REGIONS[piece.role];
+    const regionIds = rig.roleRegions[piece.role];
     if (!regionIds?.length) continue;
     for (const regionId of regionIds) {
-      const region = REGIONS[regionId];
+      const region = rig.regions[regionId];
       if (!region) continue;
       const key = `${piece.slug}:${regionId}`;
       if (seen.has(key)) continue;
@@ -284,13 +296,21 @@ export function renderPlan(pieces: readonly Piece[], male: boolean): RenderBox[]
         clip: region.clip(male),
         box,
         fit: 'slice',
-        accessory: ACCESSORY_REGIONS.has(regionId),
+        accessory: rig.accessoryRegions.has(regionId),
         z: region.z,
       });
     }
   }
   boxes.sort((a, b) => a.z - b.z || a.piece.slug.localeCompare(b.piece.slug));
   return boxes;
+}
+
+export function renderPlan(pieces: readonly Piece[], male: boolean): RenderBox[] {
+  return buildRenderPlan(pieces, male, {
+    regions: REGIONS,
+    roleRegions: ROLE_REGIONS,
+    accessoryRegions: ACCESSORY_REGIONS,
+  });
 }
 
 /** "The completed look" — a short accessible summary for the <img> role. */
