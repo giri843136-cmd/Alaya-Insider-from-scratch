@@ -106,7 +106,7 @@ export default function LookBoard({data,initial}:{data:Wardrobe;initial:Occasion
         </div>}
         <div className={css.caption}>
           <div className={css.palette} aria-label={'Outfit colours '+colours.join(', ')}>{colours.map(colour=><i key={colour} title={colour} style={{backgroundColor:swatches[colour]}}/>)}</div>
-          <span>{market} · {all.length} {all.length===1?'piece':'pieces'}</span>
+          <span>{market} · {all.length} {all.length===1?'piece':'pieces'}</span>
           {!model&&<Link prefetch={false} href="/showroom#atelier">Explore 3D styles ↗</Link>}
         </div>
       </div>

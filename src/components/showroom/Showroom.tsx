@@ -56,6 +56,27 @@ function savedSelection() {
   return '';
 }
 type Look = import('@/lib/look-preview').StyleModel & { skinTone?: number };
+
+/** Accessible fabric names — never announce a raw hex in aria-live text. */
+const hexNames: Record<string, string> = {};
+for (const [name, hex] of fabrics) hexNames[hex.toLowerCase()] = name;
+hexNames['#fffcf4'] = 'White';
+hexNames['#f2e5cc'] = 'Ivory';
+hexNames['#ddc7a4'] = 'Beige';
+hexNames['#b78050'] = 'Tan';
+hexNames['#c9a357'] = 'Gold';
+hexNames['#b5b7ba'] = 'Silver';
+hexNames['#273956'] = 'Navy';
+hexNames['#206765'] = 'Teal';
+hexNames['#816095'] = 'Purple';
+hexNames['#78213b'] = 'Wine';
+hexNames['#f7e6c5'] = 'Ivory';
+hexNames['#151319'] = 'Black';
+hexNames['#53221b'] = 'Cognac';
+hexNames['#ffffff'] = 'Ivory';
+export function fabricNameFor(hex: string): string {
+  return hexNames[hex.toLowerCase()] || 'a soft tone';
+}
 type SceneProps = { kind: number; title: string; look: Look };
 function Enlarged({ scene, close }: { scene: SceneProps; close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -162,7 +183,7 @@ export function Stage({ kind, title, look, dismiss }: SceneProps & { dismiss?: (
       {(state==='loading'||(busy&&state!=='error'))&&<span className={css.loading} role="status">Loading 3D view…</span>}
       <p className={css.srOnly} aria-live="polite">
         {kind === 0
-          ? `${title}. ${look.bag ? 'With a handbag.' : 'No handbag.'}`
+          ? `Model wearing ${male ? 'a shirt' : 'a dress'} in ${fabricNameFor(look.color)}. ${look.short ? 'Midi hemline.' : 'Maxi hemline.'} ${look.bag ? 'With a handbag.' : 'No handbag.'}`
           : `${title} scene.`}
       </p>
       <canvas

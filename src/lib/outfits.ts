@@ -3,6 +3,7 @@ import {getCatalogueRevision} from './catalogue-revision';
 import {isLinkedSupplierImage} from './linked-supplier-images';
 import {shoppingMarkets} from './shopping-markets';
 import {railLabel} from './rail-product';
+import {imageMatchesSlug} from './mp-id';
 import {MAX_LOOK_PICKS,describe, type Audience, type Role, type Piece, type Occasion, type Wardrobe, type Slot, validSlug, occasions, shadeOf, lower, upper, shoes, clothing, one} from './wardrobe';
 
 type Item=Piece & {audience:Audience; markets:number; code:string; plain:boolean; rating:number; clicks:number};
@@ -20,6 +21,7 @@ const fromFashion=`WITH RECURSIVE fashion(id) AS (
     AND (p.india_active=1 OR p.global_active=1)`;
 function read(row:Row):Item|null{
   if(!validSlug(row.slug)||!row.name||!row.primary_image)return null;
+  if(!imageMatchesSlug(row.primary_image,row.slug))return null; // photo is another product's
   const d=describe(row.name,row.category||'',row.sub||'');
   if(!d || !(/^\/(?![\/\\\\])/.test(row.primary_image)||isLinkedSupplierImage(row.primary_image)))return null;
   const markets=shoppingMarkets(row);

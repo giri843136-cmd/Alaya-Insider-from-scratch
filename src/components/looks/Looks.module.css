@@ -37,7 +37,7 @@
 .list li,.record{display:flex;align-items:center;justify-content:space-between;gap:14px;border-bottom:1px solid var(--line)}
 .list a:first-child{display:flex;align-items:center;gap:15px;min-width:0;line-height:1.4;font-size:14px;padding:12px 0;overflow-wrap:anywhere}
 .order{color:#877561;font:italic 18px var(--serif)}
-.list small{font-size:10px;letter-spacing:.1em;margin-bottom:3px}
+.list small{display:block;font-size:10px;letter-spacing:.1em;margin-bottom:3px}
 .list button,.open{white-space:nowrap;min-width:52px;min-height:42px;display:grid;place-items:center}
 .disclosure{font-size:12px;line-height:1.65;color:var(--muted);margin:16px 0 0}
 .more,.library{margin:clamp(36px,6vw,90px) auto 36px;border-top:1px solid var(--line);padding-top:28px}

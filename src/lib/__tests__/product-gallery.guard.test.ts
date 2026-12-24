@@ -199,6 +199,15 @@ describe('import → store → page', () => {
     expect(stored('Comma separated Tee').gallery).toEqual([A, B, C]);
   });
 
+  it('drops images whose MP id disagrees with the slug (another product\'s photo)', async () => {
+    const { productGalleryImages } = await import('../product-gallery');
+    const own = 'https://rukimniproduct.images-amazon.com/images/I/MP000000030237645_437Wx649H_2.jpg';
+    const foreign = 'https://rukimniproduct.images-amazon.com/images/I/MP000000030237652_437Wx649H_2.jpg';
+    expect(productGalleryImages(foreign, [own], 'oh-rare-dress-mp000000030237645')).toEqual([own]);
+    expect(productGalleryImages(own, [foreign], 'oh-rare-dress-mp000000030237645')).toEqual([own]);
+    expect(productGalleryImages('/api/uploads/local.jpg', [], 'oh-rare-dress-mp000000030237645')).toEqual(['/api/uploads/local.jpg']);
+  });
+
   it('keeps the owner\'s maximum of six — five gallery images, and the rest are NAMED', async () => {
     const extra = ['/api/uploads/drive-e1.jpg', '/api/uploads/drive-e2.jpg', '/api/uploads/drive-e3.jpg'];
     const csv = [

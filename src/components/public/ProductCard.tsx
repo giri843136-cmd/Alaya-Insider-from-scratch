@@ -48,7 +48,7 @@ export default function ProductCard({ product, index = 0, bestMatch = false }: P
   // Second shot on hover: the row's gallery, read by the same one helper the
   // product page uses — so a gallery stored as one separator-joined string, or
   // as an array, or as JSON, all resolve to a real address.
-  const gallery = productGalleryImages(p.primary_image, (p as any).gallery_images).find(
+  const gallery = productGalleryImages(p.primary_image, (p as any).gallery_images, p.slug).find(
     (src) => src !== p.primary_image,
   ) || '';
 

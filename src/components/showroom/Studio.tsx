@@ -128,11 +128,10 @@ export function StudioCover() {
         <button aria-label="Next feature" onClick={() => setPage((page + 1) % 3)}>
           →
         </button>
-        <span>0{page + 1}</span>
-        <i>
+        <span aria-label={`Feature ${page + 1} of 3`}>0{page + 1} / 03</span>
+        <i aria-hidden="true">
           <b style={{ width: ((page + 1) / 3) * 100 + '%' }} />
         </i>
-        03
       </div>
     </section>
   );
