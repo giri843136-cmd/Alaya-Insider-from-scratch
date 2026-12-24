@@ -175,11 +175,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
               {rows.map((p: any) => (
                 <Link key={p.slug} href={`/product/${p.slug}`} className="group block overflow-hidden rounded-[14px] border border-line bg-white">
                   {p.primary_image && (
-<<<<<<< HEAD
                     <Image src={p.primary_image} alt={p.name} width={420} height={530} sizes="(max-width: 768px) 50vw, 280px" className="aspect-[42/53] w-full object-cover" referrerPolicy="no-referrer" loading="lazy" />
-=======
-                    <Image src={p.primary_image} alt={p.name} width={420} height={530} className="aspect-[42/53] w-full object-cover" referrerPolicy="no-referrer" loading="lazy" />
->>>>>>> origin/arena/11fea731-alaya-insider-from-scratch
                   )}
                   <div className="p-3">
                     {p.brand_name && <p className="text-[10px] uppercase tracking-[0.12em] text-ink-muted">{p.brand_name}</p>}
