@@ -1,5 +1,9 @@
 # ALAYA INSIDER — First-Party Source File Inventory
 
+## 24 December 2026 | Outfit announcements from 043c456
+
+The preview cut and description originate in src/lib/look-preview.ts, with fabric names supplied by Showroom.tsx and regression checks in garments.test.ts.
+
 ## 24 December 2026 | Alaya wardrobe from 1c476bb
 
 The user-supplied Alaya-Studio.glb is the source for public/studio/alaya-v1.glb. It keeps the head, hair and limb geometry and omits the fixed camisole and shorts. This base is a component of the renderer. src/components/showroom/garments.js builds the dressed figure. src/lib/look-preview.ts, fitting.ts and wardrobe.ts resolve style cues. No new runtime dependency or external model host is required.

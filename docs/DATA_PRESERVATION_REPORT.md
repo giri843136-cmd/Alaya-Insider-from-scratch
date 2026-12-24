@@ -1,5 +1,9 @@
 # ALAYA INSIDER — Data Preservation & Recovery Verification Report
 
+## 24 December 2026 | Outfit announcements from 043c456
+
+Only presentation and test logic changed in this follow-up. No catalogue writes, assets, credentials, saved look format changes or migrations.
+
 ## 24 December 2026 | Alaya wardrobe from 1c476bb
 
 Read public catalogue and sitemap responses and tested against a temporary local SQLite database. No schema, production data, original uploads, affiliate destinations, backup settings or credentials were changed. The derived GLB has a new filename. The existing showroom storage key remains in use.
