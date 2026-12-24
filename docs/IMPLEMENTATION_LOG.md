@@ -1,5 +1,16 @@
 # Implementation log — ALAYA INSIDER
 
+## 24 December 2026 | Image-intelligence outfit completion from 0e4461b
+
+- Added the illustrated model for the outfit atelier: the customer clicks a shirt; the system finds a matching pair of trousers, shoes, socks, watch, belt and accessories and renders one model wearing the whole selection. The same selection drives the model, the product-photo strip and the 3D atelier, so every control — swap, remix, occasion change, personalize, pin — re-composes the model immediately.
+- Added `src/lib/image-cutout.ts` — local-only near-white background removal for accessory photos (edge flood fill with interior-white preserved, ≤640px max side, q90/alpha92 webp output, 8MB source cap, 30-minute in-process cache, original-bytes fallback).
+- Added `GET /api/looks/cutout?image=<local-path>` — transparent webp cutout, rate limited 120/min/IP, `Cache-Control: public, max-age=86400`, `nosniff`, same-site CORP, 404 for anything refused.
+- Added `src/lib/model-rig.ts` — pure geometry and piece→region mapping (400×900 viewBox; gender-aware garment clips; accessory regions with oversize-fit scaling; `renderPlan()` returns stack-ordered boxes).
+- Added `src/components/looks/LookModel.tsx` — SVG mannequin; garments clipped to their shape, accessories pasted from transparent cutouts, missing images skipped, gender-aware summary for assistive tech.
+- `LookBoard`: Model image is now the default preview (3D and product photos stay behind toggles). `OutfitPreview`: the product page now renders the model above the matching picks (new `.tryOnModel` CSS). `/api/looks` carries `anchor` + `male` alongside the looks so one fetch powers every surface.
+- Documented the model-image handover in `docs/MODEL-IMAGE-OUTFIT.md` (drop a full-body photo at `public/models/model.png`, point the renderer at it — rig unchanged).
+- Visual verification rendered the completed male and female looks via sharp rasterization (male: white shirt / navy trousers / white sneakers / brown belt / silver watch / black shades / black socks; female: saffron dress / black heels / beige clutch / gold stud earrings). Full verification is pinned in `docs/TEST_RESULTS.md`.
+
 ## 24 December 2026 | Outfit announcements from 043c456
 
 Retained the colour names from 043c456. Threaded garment choice through tailoring and used its current hemline and relevant fabric in the polite status region.

@@ -1,5 +1,9 @@
 # ALAYA INSIDER — First-Party Source File Inventory
 
+## 24 December 2026 | Image-intelligence outfit completion from 0e4461b
+
+Base `f975005` plus `0e4461b`. New first-party files: `src/lib/model-rig.ts`, `src/lib/image-cutout.ts`, `src/components/looks/LookModel.tsx`, `src/app/api/looks/cutout/route.ts`, `docs/MODEL-IMAGE-OUTFIT.md`, and three test suites (`model-rig.test.ts`, `image-cutout.test.ts`, `cutout-route.test.ts`). Modified: `src/app/api/looks/route.ts` (carries `anchor` + `male`), `src/components/looks/LookBoard.tsx` (Model image is the default preview), `src/components/looks/OutfitPreview.tsx` (model render on the product page), `src/components/looks/Looks.module.css` (model stage styles + `.tryOnModel`), `src/lib/__tests__/api-authorization.guard.test.ts` (written reason for the new public GET). No runtime dependency changes.
+
 ## 24 December 2026 | Outfit announcements from 043c456
 
 The preview cut and description originate in src/lib/look-preview.ts, with fabric names supplied by Showroom.tsx and regression checks in garments.test.ts.

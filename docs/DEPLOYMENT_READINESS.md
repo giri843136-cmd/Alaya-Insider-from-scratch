@@ -1,5 +1,9 @@
 # Deployment readiness — ALAYA INSIDER
 
+## 24 December 2026 | Image-intelligence outfit completion from 0e4461b
+
+For the feature commit (`0e4461b`) verify after merge: both hosts serve `/looks?piece=<fashion slug>` with the Model image as default view, the model wearing the selected pieces exactly as the picks show, and the 3D/photos toggles still present; `/api/looks/cutout?image=<local-path>` returns `image/webp` with `Cache-Control: public, max-age=86400` and `nosniff` (and 404s for traversal/absolute URLs); product pages under `/product/<slug>` render the model above the matching picks; all four occasions re-render the model; swaps, remix, occasion change and pinning change the mannequin in-place (no stale state). Rollback is a revert of `0e4461b`. The illustrative mannequin until the owner's model image is provided must NOT be presented as a real person — the disclaimer text is already rendered under the model; keep it.
+
 ## 24 December 2026 | Outfit announcements from 043c456
 
 Verify the selected outfit, including trousers, kurta and midi dress, in the spoken description on the deployed showroom. Revert this follow-up independently if needed.

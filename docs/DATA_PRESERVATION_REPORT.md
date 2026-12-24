@@ -1,5 +1,9 @@
 # ALAYA INSIDER — Data Preservation & Recovery Verification Report
 
+## 24 December 2026 | Image-intelligence outfit completion from 0e4461b
+
+Read-only preview code. No schema change, migration, catalogue write, import or publish. No media assets, uploads, affiliate destinations, saved looks or account data were changed; the model pipeline reads only local `public/` files and never fetches external URLs. Test-only scratch files (`public/__cutout-test-tmp.png`, `public/__route-cutout-test-tmp.png`) are written and deleted inside each test run; no leftovers (verified by `git status` before commit). The cutout cache is in-process per server instance and never touches disk. Preview data is derived per-request from published, non-deleted fashion rows exactly as the existing looks engine already does — no new persisted state.
+
 ## 24 December 2026 | Outfit announcements from 043c456
 
 Only presentation and test logic changed in this follow-up. No catalogue writes, assets, credentials, saved look format changes or migrations.

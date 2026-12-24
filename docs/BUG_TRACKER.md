@@ -1,5 +1,12 @@
 # Bug Tracker — ALAYA INSIDER
 
+## 24 December 2026 | Image-intelligence outfit completion from 0e4461b
+
+- Accessories were rendered as boxed stickers (the photo with its white background composited as one opaque rectangle). Fixed with server-side transparent cutouts plus oversize-fit scaling (`neck` ×2.0, `shades` ×1.7, `belt` ×1.25, `bag` ×1.35, `ears` ×2.6, `wrists` ×2.6, `socks` ×1.4, `feet` 1.0) and accessory clip paths.
+- Shoes/feet cropped a thin mid-band of wide shoe photos (oversize 1.5 against a 120×50 clip). Simplified the feet region to clip = box with no oversize; the shoe reads as one silhouette.
+- `/api/looks/cutout` was initially missing from the API authorization allowlist — the `api-authorization.guard.test.ts` failure was caught by the full suite and fixed with a written reason (`rate-limited read-only local-image GET`, no catalogue data), matching the `/api/looks` entry.
+- Outstanding: the mannequin has not been visually verified against real product photos in a browser — a synthetic fixture rendered it under sharp. The fake fixture (and its test images) were removed after verification; the mannequin stays a labelled illustrative stand-in until the owner supplies the model image.
+
 ## 24 December 2026 | Outfit announcements from 043c456
 
 The generic dress and midi/maxi narration introduced in 043c456 conflicted with the 13 garment choices from 1ab01fa. The shared style now carries its actual cut, hem and separate colours for the spoken label.

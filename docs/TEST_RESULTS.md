@@ -1,5 +1,13 @@
 # Test results — ALAYA INSIDER
 
+## 24 December 2026 | Image-intelligence outfit completion from 0e4461b
+
+- Focused suites on the feature commit (`npm test -- --maxWorkers=1 image-cutout model-rig cutout-route`): `image-cutout.test.ts` 3/3 (interior-white preserved; real PNG cutout inside `public/`; traversal/absolute-URL refusal), `model-rig.test.ts` 9/9 (every role maps to a region; boxes/clips inside viewBox; gender-aware garment clips; earrings→two boxes, watch→one; stack order; dedupe; `describeLook`; SSR render; empty wardrobe), `cutout-route.test.ts` 3/3 (transparent webp served; 404 on missing/over-long/traversal/absolute; 429 when rate-limited). 15 tests across 3 suites.
+- Guard + identity re-check after the commit: `api-authorization.guard.test.ts` 9/9 with the written cutout-route reason; `committed-identity.guard.test.ts` 4/4 after re-baking `.build-identity.json` (`1a5632a`).
+- Full suite on the clean committed tree (`npm test -- --maxWorkers=2`): **393 suites passed, 12 skipped, 3534 tests passed, 141 skipped, 1 todo, 0 failed** (`3676` total).
+- `npx next typegen` + `npx tsc --noEmit` clean; `eslint .` 0 errors 0 warnings.
+- Visual verification: `renderToStaticMarkup` of `LookModel` rasterised via sharp at 220 dpi — the completed male outfit (white shirt / navy trousers / white sneakers / brown belt / silver watch / black shades / black socks) and female outfit (saffron dress / black heels / beige clutch / gold stud earrings) both render with correct region filters, stacking and garment clips. Garments and accessories are visible in every slot; accessory transparency was verified by the unit tests (sharp's SVG rasterizer cannot embed webp, so geometry-only renders used the original PNGs).
+
 ## 24 December 2026 | Outfit announcements from 043c456
 
 On 9014470, 3,525 tests passed, 130 were skipped and one was pending. Both hosts served 1ab01fa with 57,636 non-deleted products. A local browser checked 363 clothing meshes from 1,000 real product titles. On top of 043c456, 70 focused tests in eight suites passed, covering the accessible text of all 13 cuts.

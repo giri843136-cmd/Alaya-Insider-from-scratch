@@ -1,5 +1,9 @@
 # ALAYA INSIDER — Master Project Status Ledger
 
+## 24 December 2026 | Image-intelligence outfit completion from 0e4461b
+
+**COMPLETED AND VERIFIED (LOCAL)** — The customer clicks a shirt; the system finds matching trousers, shoes, socks, watch, belt and accessories and renders one model wearing the whole selection. The illustrated model is the default preview on `/looks` and renders on fashion product pages beside the matching picks; every piece change (swap, remix, occasion change, personalize, pin) re-composes the model from the same selection that drives the 3D atelier and product photos. Accessory photos are cut out server-side (local-only, `/api/looks/cutout`), so the model shows transparency instead of white boxes. The owner's model photo is intentionally NOT shipped — the mannequin is a labelled illustrative stand-in behind `docs/MODEL-IMAGE-OUTFIT.md`; providing the image later is a one-file change (`LookModel.tsx` + a static asset at `public/models/model.png`), with the rig unchanged.
+
 ## 24 December 2026 | Outfit announcements from 043c456
 
 The combined 435 and 436 changes now use the selected garment in the wardrobe accessibility announcement.
@@ -82,6 +86,7 @@ Branch `alaya/category-pages-20261222` is based on `d3e983c4`. Implementation `0
 
 | Area | Status | Evidence (Repo Files & Executed Verification) |
 |---|---|---|
+| Image-intelligence outfit completion (`0e4461b`) | **COMPLETED AND VERIFIED (LOCAL)** / owner model photo **BLOCKED** | `src/lib/model-rig.ts` (geometry + mapping), `src/lib/image-cutout.ts` + `src/app/api/looks/cutout/route.ts` (accessory cutouts), `src/components/looks/LookModel.tsx` (default view + product-page embed); `LookBoard` re-composes the model on every control change; 15 focused tests (`model-rig` 9, `image-cutout` 3, `cutout-route` 3) + `api-authorization` 9/9 + full suite 3534 passed; **owner model photo NOT included** — illustrative stand-in until provided (see `docs/MODEL-IMAGE-OUTFIT.md`) |
 | Repository baseline & R10 pagination branch | **COMPLETED AND VERIFIED** | Branched cleanly from `origin/main` (`598f30e86204260f8bfc26cc3824e6e719800d25`, PR #406 merged) on `fix/predeploy-list-pagination-2026-12-19`; paginated Supabase scan (`SUPABASE_LIST_PAGE_SIZE = 200`, `MAX_SUPABASE_MANIFEST_SCAN = 2000`, `MAX_SUPABASE_HEAD_CONCURRENCY = 16`) verified in `predeploy-backup.guard.test.ts` (`38/38`) |
 | Pre-deploy CI LFS checkout & owner gate CLI tooling (`R4`) | **COMPLETED AND VERIFIED** | Added `lfs: true` to `ci.yml` & `deploy-archive.yml` + LFS pointer error detection in `scripts/lib/source-identity.mjs`; added & verified read-only `scripts/verify-production-snapshot.mjs`, dry-run-default `scripts/cleanup-mojibake-titles.mjs`, and read-only `scripts/verify-live-deploy.mjs`. Execution against live Hostinger DB/URL stays **BLOCKED BY EXTERNAL RESOURCE** |
 | Codebase inventory & architecture | **COMPLETED AND VERIFIED** | `docs/SOURCE_INVENTORY.md` (`868` `src/` files, `80` `scripts/`, `130` API routes); centralized admin nav (`AdminShell.tsx`), import (`import-apply.ts`), outbound (`outbound-url.ts`), SEO (`structured-data.ts`) |
