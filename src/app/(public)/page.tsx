@@ -460,7 +460,7 @@ export default async function HomePage() {
                 >
                   <div className="media-zoom relative aspect-[16/10] overflow-hidden rounded-lg bg-[#eae4da]">
                     {a.featured_image
-                      ? <Image src={a.featured_image} alt={a.title} fill sizes="(max-width: 768px) 100vw, 33vw" className="h-full w-full object-cover" loading="lazy" />
+                      ? <Image unoptimized={isLinkedSupplierImage(a.featured_image)} referrerPolicy="no-referrer" src={a.featured_image} alt={a.title} fill sizes="(max-width: 768px) 100vw, 33vw" className="h-full w-full object-cover" loading="lazy" />
                       : <EditorialCover label={a.category_name || 'The Journal'} index={i + 1} />}
                   </div>
                   <div className="flex flex-1 flex-col px-1 pb-1 pt-2.5">

@@ -27,12 +27,12 @@ test('personalised suggestions respect pins and stay within allowed options',()=
   expect(personalPicks(slots,[1,0],()=>false,[],[],[])).toEqual([1,0]);
 });
 test('3D styles follow the chosen silhouette, accessory and trouser colours',()=>{
-  expect(previewFor([piece('sari')],false)).toBeNull();
+  expect(previewFor([piece('sari')],false)).toMatchObject({drape:true,pants:false});
   expect(previewFor([piece('ethnic','red'),piece('jutti','gold')],false)).toMatchObject({kurta:true,shoe:'#c9a357'});
   expect(previewFor([piece('shirt'),piece('jeans','navy'),piece('watch')],true)).toMatchObject({male:true,trouser:'#273956',watch:true});
   expect(previewFor([{...piece('dress'),name:'Mini dress'},piece('earrings'),piece('bag','black')],false))
     .toMatchObject({hem:0.61,earrings:true,bag:'#2a2928'});
-  expect(previewFor([piece('top'),piece('jeans')],false)).toBeNull();
+  expect(previewFor([piece('top'),piece('jeans')],false)).toMatchObject({pants:true,trouser:'#354566'});
 });
 test('related shelves are bounded and keep their original categories',()=>{
   const db=new Database(':memory:');

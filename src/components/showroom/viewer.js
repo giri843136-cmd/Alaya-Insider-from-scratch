@@ -7,14 +7,14 @@ function disposeModel(model) {
   const materials = new Set();
   model.traverse((o) => {
     if (o.isMesh) {
-      o.geometry.dispose();
+      if (!o.userData.sharedGeometry) o.geometry.dispose();
       materials.add(o.material);
     }
   });
   materials.forEach((m) => m.dispose());
 }
 
-export function createViewer(canvas, onLost) {
+export function createViewer(canvas, onLost, onBusy = (_busy) => {}) {
   const gl = canvas.getContext('webgl2', { alpha: true, antialias: true });
   const renderer = gl ? new T.WebGLRenderer({ canvas, context: gl, alpha: true, antialias: true }) : cpu(canvas);
   const scene = new T.Scene(),
@@ -25,7 +25,7 @@ export function createViewer(canvas, onLost) {
   if (gl) {
     const pm = new T.PMREMGenerator(renderer);
     const room = new RoomEnvironment();
-    env = pm.fromScene(room, 0.045);
+    env = pm.fromScene(room, 0.035);
     scene.environment = env.texture;
     scene.environmentIntensity = 0.65;
     room.dispose();
@@ -41,6 +41,7 @@ export function createViewer(canvas, onLost) {
   scene.add(key, rim, new T.HemisphereLight(0xfffbf4, 0xae8c79, 0.93));
   camera.position.set(0, 1.02, 12);
   camera.lookAt(0, 0, 0);
+  let avatar, sequence = 0;
   let active,
     frame = 0,
     zoom = 1,
@@ -55,7 +56,7 @@ export function createViewer(canvas, onLost) {
     const height = canvas.clientHeight,
       width = canvas.clientWidth;
     if (!width || !height) return;
-    const h = Math.max(2.02, ((kind === 0 ? 0.72 : 2.18) * height) / width) / zoom;
+    const h = Math.max(2.02, ((kind === 0 ? 0.91 : 2.18) * height) / width) / zoom;
     camera.top = h;
     camera.bottom = -h;
     camera.right = (h * width) / height;
@@ -100,49 +101,48 @@ export function createViewer(canvas, onLost) {
     zoom = 1;
     redraw();
   }
-  // Dress changes crossfade instead of snapping: the outgoing model fades
-  // out over ~220ms while the new one fades in. Honours
-  // prefers-reduced-motion by swapping immediately.
-  const reduceMotion = () =>
-    typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  function fadeModel(model, to, done) {
-    const mats = new Set();
-    model.traverse((o) => {
-      if (o.isMesh) {
-        const list = Array.isArray(o.material) ? o.material : [o.material];
-        list.forEach((m) => mats.add(m));
-      }
+  // Cache the geometry only for this stage. A delayed download must never
+  // replace a more recent selection or draw after the dialog has closed.
+  function releaseAvatar(base) {
+    base.traverse(o => {
+      if (!o.isMesh) return;
+      o.geometry.dispose();
+      o.material.map?.dispose();
+      o.material.map?.image?.close?.();
+      o.material.dispose();
     });
-    if (reduceMotion()) { if (done) done(); return; }
-    const start = performance.now();
-    const tick = (now) => {
-      if (!alive) { if (done) done(); return; }
-      const t = Math.min(1, (now - start) / 220);
-      const ease = 1 - Math.pow(1 - t, 2);
-      mats.forEach((m) => { m.transparent = true; m.opacity = to === 0 ? 1 - ease : ease; });
-      if (t < 1) requestAnimationFrame(tick);
-      else { if (done) done(); }
-    };
-    requestAnimationFrame(tick);
   }
   return {
-    update(next, look) {
-      const model = buildObject(next, next === 0 ? { ...look, portrait: portrait(look.male) } : look);
-      const previous = active;
-      active = model;
-      rig.add(model);
-      if (previous) {
-        fadeModel(model, 1);
-        fadeModel(previous, 0, () => {
-          rig.remove(previous);
-          disposeModel(previous);
-        });
+    async update(next, look) {
+      const ticket = ++sequence;
+      try {
+        let model;
+        if (next === 0 && !look.male) {
+          onBusy(true);
+          const { loadAvatar, dressAvatar } = await import('./garments');
+          if (!alive || sequence !== ticket) return;
+          avatar ??= loadAvatar();
+          const base = await avatar;
+          if (!alive || sequence !== ticket) return;
+          model = dressAvatar(base, look);
+        } else {
+          model = buildObject(next, next === 0 ? { ...look, portrait: portrait(true) } : look);
+        }
+        if (active) {
+          rig.remove(active);
+          disposeModel(active);
+        }
+        active = model;
+        rig.add(model);
+        if (kind !== next) {
+          kind = next;
+          reset();
+        }
+        onBusy(false);
+        redraw();
+      } catch {
+        if (alive && ticket === sequence) onLost();
       }
-      if (kind !== next) {
-        kind = next;
-        reset();
-      }
-      redraw();
     },
     inspect(side) {
       angle = side * Math.PI / 2;
@@ -166,6 +166,7 @@ export function createViewer(canvas, onLost) {
       observer.disconnect();
       cancelAnimationFrame(frame);
       if (active) disposeModel(active);
+      avatar?.then(releaseAvatar, () => {});
       portraits.forEach((t) => t.dispose());
       env?.dispose();
       renderer.dispose();

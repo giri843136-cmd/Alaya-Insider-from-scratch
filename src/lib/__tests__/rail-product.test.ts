@@ -40,3 +40,7 @@ test('rail output keeps navigation and images without exposing full catalogue ro
   });
   expect(item.name).toBe('Set \uFFFD Blue');
 });
+
+test('bad separators are cleaned even when a SKU was also removed',()=>{
+  expect(railLabel('Cotton \uFFFD Blue (1234567890)')).toBe('Cotton Blue');
+});

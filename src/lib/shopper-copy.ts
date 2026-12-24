@@ -1,4 +1,4 @@
-import { railLabel } from './rail-product';
+import { cleanSeparator, railLabel } from './rail-product';
 
 // Display-only filtering. Keep the import intact for a human editor to correct.
 // Discard a complete volatile sentence rather than detaching a figure from its context.
@@ -7,7 +7,7 @@ const internal = /through the campaign link|we have not handled it|the feed give
 
 export function shopperText(input: unknown): string {
   if (typeof input !== 'string') return '';
-  const text = railLabel(input)
+  const text = cleanSeparator(input)
     .replace(/\b(it|that|there|what|he|she|women|men)¿s\b/gi, '$1’s')
     .replace(/([a-z])¿(?=[a-z])/g, '$1, ')
     .replace(/([.!?])(?=it’s\b)/gi,'$1 ')

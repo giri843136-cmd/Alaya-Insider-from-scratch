@@ -42,3 +42,8 @@ test('menswear ranks selected shades and excludes unrelated garments and straps'
   expect(matches('loafers','loafers',sample)).toEqual([sample[6]]);
   expect(matches('watch','watch',sample)).toEqual([sample[8]]);
 });
+
+test('multiword colour names keep the hem in the last position',()=>{
+  expect(matches('dress','dress-deep-teal-mini',['Blue Mini Dress','Teal Maxi Dress','Teal Mini Dress'])).toEqual(['Teal Mini Dress','Blue Mini Dress','Teal Maxi Dress']);
+  expect(matches('shirt','shirt-royal-blue',['Red Shirt','Blue Shirt'])[0]).toBe('Blue Shirt');
+});

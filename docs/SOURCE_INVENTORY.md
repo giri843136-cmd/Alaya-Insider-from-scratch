@@ -1,5 +1,9 @@
 # ALAYA INSIDER — First-Party Source File Inventory
 
+## 24 December 2026 | Alaya wardrobe from 1c476bb
+
+The user-supplied Alaya-Studio.glb is the source for public/studio/alaya-v1.glb. It keeps the head, hair and limb geometry and omits the fixed camisole and shorts. This base is a component of the renderer. src/components/showroom/garments.js builds the dressed figure. src/lib/look-preview.ts, fitting.ts and wardrobe.ts resolve style cues. No new runtime dependency or external model host is required.
+
 ## 24 December 2026 | Complete saved outfits from e727113
 
 Based on e72711374bd6633a1a3d517e9d3aecab648f2127, following the merge of the wardrobe upgrades in #430 and subsequent #431 through #433. Only the looks route, CSS, wardrobe, closet, outfit query and regression coverage change.
