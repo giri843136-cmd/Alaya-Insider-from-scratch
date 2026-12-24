@@ -15,10 +15,12 @@ export const metadata = {
 };
 function getReference(slug?: string) {
   if (typeof slug !== "string" || !/^[a-z0-9-]{1,220}$/.test(slug)) return;
-  const row = getDb().prepare(`SELECT slug,name,primary_image FROM products
-    WHERE slug=? AND status='published' AND deleted_at IS NULL AND COALESCE(availability,'')<>'out_of_stock'`).get(slug) as
-    {slug:string;name:string;primary_image:string}|undefined;
-  const look = row && fitting(row.name);
+  const row = getDb().prepare(`SELECT p.slug,p.name,p.primary_image,c.name AS category,sc.name AS subcategory
+    FROM products p LEFT JOIN categories c ON c.id=p.category_id
+    LEFT JOIN categories sc ON sc.id=p.subcategory_id
+    WHERE p.slug=? AND p.status='published' AND p.deleted_at IS NULL AND COALESCE(p.availability,'')<>'out_of_stock'`).get(slug) as
+    {slug:string;name:string;primary_image:string;category:string|null;subcategory:string|null}|undefined;
+  const look = row && fitting(row.name,row.category||'',row.subcategory||'');
   if (!row || !look) return;
   const image = (/^\/(?!\/)/.test(row.primary_image) || isLinkedSupplierImage(row.primary_image)) ? row.primary_image : '';
   return {...look, slug, name:railLabel(row.name), image};

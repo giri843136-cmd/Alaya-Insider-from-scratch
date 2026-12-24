@@ -782,5 +782,12 @@
   .cut{flex-direction:column;align-items:stretch;min-width:0}
   .cut select{font-size:16px;width:100%;max-width:100%;min-width:0}
   .showroom .panel .options{min-width:0}
-  .showroom .scene[data-styling=yes] > .stage{position:sticky;top:90px}
+
+}
+
+@media(min-width:821px){
+  .showroom .scene[data-styling=yes] > .stage{position:sticky;top:110px;height:clamp(510px,calc(100dvh - 125px),840px);align-self:start}
+  .scene[data-styling=yes] .intro{align-self:center}
+  .scene[data-styling=yes] .options{gap:13px}
+  .scene[data-styling=yes] .panel{padding-block:20px}
 }

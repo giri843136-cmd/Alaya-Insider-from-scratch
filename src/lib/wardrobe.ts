@@ -21,7 +21,7 @@ export function fashionGroup(category?:string|null){
 const rules:[Role,RegExp][]=[
   ['sari',/\b(sarees?|saris?)\b/],
   ['ethnic',/\b(lehenga|salwar suit|sharara set|anarkali set|kurta|kurti)\b.*\b(set|sets|pyjamas?|pajamas?|pants?|palazzos?|churidars?|trousers?|dupatta|skirt)\b|\blehenga\b/],
-  ['set',/\b(co ords?|coords?|coordinated set|(?:two|2) pieces? (?:outfit|set)|tracksuit set|pantsuit)\b/],
+  ['set',/\b((?:shirts?|tops?|blouses?) (?:with|and) (?:matching )?(?:pants|trousers|palazzos?)|co ords?|coords?|coordinated set|(?:two|2) pieces? (?:outfit|set)|tracksuit set|pantsuit)\b/],
   ['kurta',/\b(kurtas?|kurtis?|anarkali)\b/],
   ['dress',/\b(dress|dresses|gowns?|jumpsuits?)\b/],
   ['layer',/\b(blazers?|cardigans?|jackets?|coats?)\b/],
@@ -29,7 +29,7 @@ const rules:[Role,RegExp][]=[
   ['skirt',/\bskirts?\b/],
   ['tee',/\b(t shirts?|tshirts?|polo shirts?|tees?)\b/],
   ['shirt',/\bshirts?\b/],
-  ['top',/\b(tops?|blouses?|tunics?|camisoles?)\b/],
+  ['top',/\b(tops?|blouses?|tunics?|camisoles?|sweaters?|sweatshirts?|hoodies?|pullovers?)\b/],
   ['jeans',/\bjeans\b/],
   ['trousers',/\b(trousers?|pants|chinos?)\b/],
   ['earrings',/\b(earrings?|jhumk[ai]s?|studs?|hoops?)\b/],

@@ -1,3 +1,6 @@
+import { cutFor, type Cut } from './look-preview';
+import { describe, fashionGroup } from './wardrobe';
+
 // A colour family and silhouette can seed a styling session. They cannot
 // establish the actual measurements, print or construction of a garment.
 //
@@ -8,8 +11,20 @@
 // no longer collapses onto near-black midnight.
 
 export type GarmentKind =
-  | 'dress' | 'shirt' | 'tee' | 'top' | 'trousers' | 'jeans' | 'kurta'
-  | 'set' | 'jumpsuit' | 'saree' | 'lehenga' | 'skirt' | 'layer' | 'accessory';
+  | 'dress'
+  | 'shirt'
+  | 'tee'
+  | 'top'
+  | 'trousers'
+  | 'jeans'
+  | 'kurta'
+  | 'set'
+  | 'jumpsuit'
+  | 'saree'
+  | 'lehenga'
+  | 'skirt'
+  | 'layer'
+  | 'accessory';
 
 type Family = { pattern: RegExp; fabric: number; specific: number };
 
@@ -39,51 +54,87 @@ function bestFabric(name: string): number {
   return scored[0]?.fabric ?? 2; // ivory is the neutral fallback, never a guess at a named colour
 }
 
-export function fitting(name: string): {
-  male: boolean; fabric: number; midi: boolean; garment: GarmentKind;
+export function fitting(
+  name: string,
+  category = '',
+  subcategory = '',
+): {
+  male: boolean;
+  fabric: number;
+  midi: boolean;
+  garment: GarmentKind;
 } | null {
-  if (/\b(kids?|babies|baby|boys?|girls?|junior|toddlers?|children|infants?|teens?|dolls?|costume|maternity|unstitched|material|lingerie|underwear|watch strap|watch band|watch box|saree cover|storage|hangers?|dress socks|dress fabric)\b/i.test(name)) return null;
+  const group = category + ' ' + subcategory;
+  if (category && !fashionGroup(category) && !fashionGroup(subcategory)) return null;
+  if (/\b(children|kids?|babies|baby|girls?|boys?|toddler|juniors?)\b/i.test(group)) return null;
+  if (
+    /\b(kids?|babies|baby|boys?|girls?|junior|toddlers?|children|infants?|teens?|dolls?|costume|maternity|unstitched|material|lingerie|underwear|watch strap|watch band|watch box|saree cover|storage|hangers?|dress socks|dress fabric)\b/i.test(
+      name,
+    )
+  )
+    return null;
   if (/\bdress shoes?\b/i.test(name)) return null; // footwear, not a dress
   const fabric = bestFabric(name);
   const midi = /\b(midi|knee length)\b/i.test(name);
-  const male = /\b(men|mens|man)\b/i.test(name);
-  if (/\bdress shirts?\b/i.test(name)) return { male, fabric, midi, garment:'shirt' };
-  if (/\b(jumpsuits?)\b/i.test(name)) return { male, fabric, midi, garment:'jumpsuit' };
-  if (/\b(co[- ]?ords?|(?:two|2)[ -]pieces? (?:outfit|set)|tracksuit set)\b/i.test(name)) return {male,fabric,midi,garment:'set'};
+  const men = /\b(men|mens|man|male)\b/i,
+    women = /\b(women|womens|woman|ladies|female)\b/i;
+  if ((men.test(name) && women.test(group)) || (women.test(name) && men.test(group))) return null;
+  const male = men.test(name) || (!women.test(name) && men.test(group));
+  if (/\bdress shirts?\b/i.test(name)) return { male, fabric, midi, garment: 'shirt' };
+  if (/\b(jumpsuits?)\b/i.test(name)) return { male, fabric, midi, garment: 'jumpsuit' };
+  if (
+    /\b(shirts?|tops?|blouses?)\b.*\b(with|and|&)\s+(?:wide leg |matching )?(pants|trousers|palazzos?)\b/i.test(
+      name,
+    )
+  )
+    return { male, fabric, midi, garment: 'set' };
+  if (/\b(co[- ]?ords?|(?:two|2)[ -]pieces? (?:outfit|set)|tracksuit set)\b/i.test(name))
+    return { male, fabric, midi, garment: 'set' };
   if (/\b(sarees?|saris?)\b/i.test(name)) return { male: false, fabric, midi, garment: 'saree' };
   if (/\b(lehenga)\b/i.test(name)) return { male: false, fabric, midi, garment: 'lehenga' };
   if (/\b(dresses|dress|gowns?)\b/i.test(name)) {
     if (male) return null;
     return { male: false, fabric, midi, garment: 'dress' };
   }
-  if (/\b(kurtas?|kurtis?|anarkali|salwar suit|sharara)\b/i.test(name)) return { male, fabric, midi, garment: 'kurta' };
+  if (/\b(kurtas?|kurtis?|anarkali|salwar suit|sharara)\b/i.test(name))
+    return { male, fabric, midi, garment: 'kurta' };
   if (/\b(blazers?|cardigans?|jackets?|coats?)\b/i.test(name)) return { male, fabric, midi, garment: 'layer' };
   if (/\bjeans\b/i.test(name)) return { male, fabric, midi, garment: 'jeans' };
   if (/\b(trousers?|pants|chinos?|palazzos?)\b/i.test(name)) return { male, fabric, midi, garment: 'trousers' };
   if (/\bskirts?\b/i.test(name)) return { male: false, fabric, midi, garment: 'skirt' };
   if (/\bt[- ]?shirts?\b/i.test(name)) return { male, fabric, midi, garment: 'tee' };
   if (/\bshirts?\b/i.test(name)) return { male, fabric, midi, garment: 'shirt' };
-  if (/\b(tops?|blouses?|tunics?)\b/i.test(name)) return { male: false, fabric, midi, garment: 'top' };
+  if (/\b(tops?|blouses?|tunics?|sweaters?|sweatshirts?|hoodies?|pullovers?|camisoles?)\b/i.test(name))
+    return { male: false, fabric, midi, garment: 'top' };
   // Accessories are referenceable: they style the model (belt, watch, shoes,
   // jewellery) rather than being rejected outright.
-  if (/\b(watches?|belts?|socks?|clutch|tote|sneakers?|trainers?|loafers?|heels?|sandals?|flats?|juttis?|earrings?|necklaces?|bangles?|bracelets?|handbags?|sunglasses?)\b/i.test(name)) {
+  if (
+    /\b(watches?|belts?|socks?|clutch|tote|sneakers?|trainers?|loafers?|heels?|sandals?|flats?|juttis?|earrings?|necklaces?|bangles?|bracelets?|handbags?|sunglasses?)\b/i.test(
+      name,
+    )
+  ) {
     return { male, fabric, midi, garment: 'accessory' };
   }
   return null;
 }
 
-import {cutFor,type Cut} from './look-preview';
-import {describe} from './wardrobe';
-
-export function referenceCut(garment:GarmentKind,name:string):Cut {
-  if (garment==='saree')return 'Saree';
-  if (garment==='lehenga')return 'Lehenga';
-  if (garment==='jumpsuit')return 'Jumpsuit';
-  if (garment==='accessory')return 'Dress';
-  return cutFor(garment,name);
+export function referenceCut(garment: GarmentKind, name: string): Cut {
+  if (garment === 'saree') return 'Saree';
+  if (garment === 'lehenga') return 'Lehenga';
+  if (garment === 'jumpsuit') return 'Jumpsuit';
+  if (garment === 'accessory') return 'Dress';
+  return cutFor(garment, name);
 }
-export function accessoryFor(name:string){
+export function accessoryFor(name: string) {
   return describe(name)?.role;
 }
 
-export type Reference = { slug: string; name: string; image: string; male: boolean; fabric: number; midi: boolean; garment?: GarmentKind };
+export type Reference = {
+  slug: string;
+  name: string;
+  image: string;
+  male: boolean;
+  fabric: number;
+  midi: boolean;
+  garment?: GarmentKind;
+};

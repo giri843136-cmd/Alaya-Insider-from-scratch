@@ -1,5 +1,9 @@
 # ALAYA INSIDER — Master Project Status Ledger
 
+## 24 December 2026 | Alaya wardrobe from 1c476bb
+
+PR #435 adds an interactive Alaya model to the showroom and outfit builder. Product previews use category and title cues. The women's model has one fixed body and interchangeable garment meshes. Print reconstruction, garment measurements, physics, retailer size recommendations and a new men's avatar are outside this implementation.
+
 ## 24 December 2026 | Complete saved outfits from e727113
 
 The expanded outfit recipe in the e727113 release can return eight supporting products. The editor, local library, transfer and shared look now use that same limit.

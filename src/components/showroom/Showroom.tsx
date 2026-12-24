@@ -36,9 +36,9 @@ function savedSelection() {
   try {
     const raw = localStorage.getItem(saveKey);
     if (raw && raw.length < 100) {
-      const [m, f, p, s, b, j, skin, cut, hem] = JSON.parse(raw);
+      const [m, f, p, s, b, j, skin, cut, hem, sleeve] = JSON.parse(raw);
       if (
-        (cut===undefined || cuts.includes(cut)) && (hem===undefined || [0,.24,.44,.61].includes(hem)) &&
+        (!sleeve||['short','long','none'].includes(sleeve)) && (cut===undefined || cuts.includes(cut)) && (hem===undefined || [0,.24,.44,.61].includes(hem)) &&
         typeof m === 'boolean' &&
         typeof s === 'boolean' &&
         typeof j === 'boolean' &&
@@ -371,19 +371,21 @@ export default function Showroom({ departments, piece }: { departments: Departme
   const initialCut=piece?.garment ? referenceCut(piece.garment,piece.name):'Dress';
   const accessory=piece?.garment==='accessory'?accessoryFor(piece.name):undefined;
   const [cut,setCut]=useState<Cut>(initialCut);
-  const [fabric, setFabric] = useState(piece?.fabric ?? 2);
+  const [fabric, setFabric] = useState(piece?.male&&['trousers','jeans'].includes(piece.garment||'')?2:piece?.fabric??2);
   const [male, setMale] = useState(piece?.male ?? false);
   const [jewels, setJewels] = useState(!!accessory && ['watch','bracelet','earrings','pendant'].includes(accessory));
-  const [pant, setPant] = useState(0);
+  const isLower=piece?.garment==='trousers'||piece?.garment==='jeans';
+  const [pant, setPant] = useState(piece?.male&&isLower?(piece.fabric===14?1:[3,13].includes(piece.fabric)?2:0):0);
   const [saveStatus, setSaveStatus] = useState('');
   const stored = useSyncExternalStore(subscribeWardrobe, savedSelection, () => '');
-  const bagIndex=bags.findIndex(([,c])=>c===fabrics[piece?.fabric??2][1]);
+  const bagIndex=piece?.fabric===14?1:piece?.fabric===2?2:piece?.fabric===10?3:bags.findIndex(([,c])=>c===fabrics[piece?.fabric??2][1]);
   const [bag, setBag] = useState(accessory==='bag'||accessory==='clutch'?Math.max(0,bagIndex):piece?bags.length-1:0);
   const [skinTone, setSkinTone] = useState(0);
+  const [sleeve,setSleeve]=useState<Look['sleeve']>();
   const [hem,setHem]=useState(tailoring(initialCut,piece?.name||'','').hem??0);
   const short=hem>0;
   const [shopping, setShopping] = useState(false);
-  const selection = JSON.stringify([male, fabric, pant, short, bag, jewels, skinTone, cut, hem]);
+  const selection = JSON.stringify([male, fabric, pant, short, bag, jewels, skinTone, cut, hem, sleeve]);
   function save() {
     try {
       localStorage.setItem(saveKey, selection);
@@ -394,7 +396,8 @@ export default function Showroom({ departments, piece }: { departments: Departme
     }
   }
   function recall() {
-    const [m, f, p, s, b, j, skin, savedCut, savedHem] = JSON.parse(stored);
+    const [m, f, p, s, b, j, skin, savedCut, savedHem, savedSleeve] = JSON.parse(stored);
+    setSleeve(savedSleeve||undefined);
     if (typeof skin === 'number') setSkinTone(skin);
     setJewels(j === true);
     setMale(m);
@@ -477,7 +480,7 @@ export default function Showroom({ departments, piece }: { departments: Departme
   const showHem=['Dress','Skirt'].includes(cut);
   const model:Look={
     jewels,male,skinTone,trouser:trousers[pant][2],color:colour,short,bag:bags[bag][1],
-    ...(!male?{...spec,hem:showHem?hem:0,watch:jewels,earrings:jewels,bracelet:jewels,
+    ...(!male?{...spec,sleeve:sleeve??spec.sleeve,hem:showHem?hem:0,watch:jewels,earrings:jewels,bracelet:jewels,
       shades:accessory==='shades',socks:accessory==='socks'?colour:undefined,
       belt:accessory==='belt'?colour:undefined,
       shoe:accessory&&['heel','sandal','trainer','loafer','flat','jutti'].includes(accessory)?colour:undefined}:{}),
@@ -532,7 +535,7 @@ export default function Showroom({ departments, piece }: { departments: Departme
                 </button>
               </div>
               {!male&&<label className={css.cut}>Outfit
-                <select value={cut} onChange={e=>setCut(e.target.value as Cut)}>
+                <select value={cut} onChange={e=>{setCut(e.target.value as Cut);setSleeve(undefined);}}>
                   {cuts.map(c=><option key={c}>{c}</option>)}
                 </select>
               </label>}
@@ -572,6 +575,11 @@ export default function Showroom({ departments, piece }: { departments: Departme
                 </div>
               ) : (
                 <>
+                  <label className={css.cut}>Sleeve
+                    <select value={sleeve??spec.sleeve} onChange={e=>setSleeve(e.target.value as Look['sleeve'])}>
+                      <option value="none">Sleeveless</option><option value="short">Short</option><option value="long">Long</option>
+                    </select>
+                  </label>
                   {showHem&&<label className={css.cut}>Hemline
                     <select value={hem} onChange={e=>setHem(Number(e.target.value))}>
                       <option value={0}>Maxi</option><option value={0.24}>Midi</option>

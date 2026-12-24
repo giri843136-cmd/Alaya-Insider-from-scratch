@@ -1,5 +1,9 @@
 # Test results — ALAYA INSIDER
 
+## 24 December 2026 | Alaya wardrobe from 1c476bb
+
+The e97eccc candidate passed the production build and 3,503 tests in 389 suites, with 141 tests skipped and one todo. Local Chromium checks used 1400 px WebGL and 390 px software rendering, including side view, colour changes, save, restore, expanded view, switching models and mini hem. The offline model export contained 44 meshes and eight images. An external ad request failed in the local test environment. Subsequent catalogue-card and audience changes require the final CI run.
+
 ## 24 December 2026 | Complete saved outfits from e727113
 
 39 targeted tests in five suites passed, including a nine-piece selection with a last-slot swap and a maximum-length transfer of 40 looks. Full-suite checks are attached to the candidate.
