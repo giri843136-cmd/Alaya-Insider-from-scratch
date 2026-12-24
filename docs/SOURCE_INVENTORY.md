@@ -1,5 +1,9 @@
 # ALAYA INSIDER — First-Party Source File Inventory
 
+## 24 December 2026 | Maison Edit · bf5d329
+
+The standalone route and template are in src/app/(public)/looks/maison-edit. Public assets in public/studio/maison include nine 1000 × 1506 WebP model images, the product sheet, fitting room and five fonts. Eight original PNG masks are embedded in the template. The controls simulate depth and room previews. No camera access, body measurement or new model generation is involved.
+
 ## 24 December 2026 | Atelier photographs · 08ae8ef · PR #438
 
 The src/components/showroom/catalogue-photos.ts registry maps AI style references in public/studio/looks, the existing menswear portrait and department stills. ReferencePhoto.tsx is shared with LookBoard.tsx. The storefront no longer imports the interactive viewer.

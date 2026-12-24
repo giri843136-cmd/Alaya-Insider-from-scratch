@@ -26,6 +26,7 @@ export default async function LooksPage({searchParams}:{searchParams:Promise<Rec
       <p>Choose an available fashion listing with a photo and a retailer link to build a look.</p>
       {slug&&<Link href="/looks" prefetch={false}>Start another look</Link>}
       <Link href="/products?category=fashion">Browse fashion</Link>
+      <Link target="_blank" rel="noopener" prefetch={false} href="/looks/maison-edit">Try on 81 looks in the Maison Edit demo</Link>
       <Link href="/showroom#atelier">Browse style references</Link>
     </div>}
     <SavedLooks/>

@@ -1,5 +1,9 @@
 # Implementation log — ALAYA INSIDER
 
+## 24 December 2026 | Maison Edit · bf5d329
+
+Served the fitting room as a separate HTML response with the existing proxy nonce. The response is private, uncached and marked noindex. Photos and fonts load from this site. A disclosure identifies demo pricing and fit. The sample bag opens an itemized preview and has no payment or retailer integration.
+
 ## 24 December 2026 | Atelier photographs · 08ae8ef · PR #438
 
 Added shared garment and department photo selection, an accessible enlargement dialog and a portrait beside the selected product thumbnails. Model examples cover the ten starting pieces observed on the public atelier. Colour, garment and title cues choose reusable images for other items.

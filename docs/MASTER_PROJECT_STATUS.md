@@ -1,5 +1,9 @@
 # ALAYA INSIDER — Master Project Status Ledger
 
+## 24 December 2026 | Maison Edit · bf5d329
+
+The “Try on 81 looks” link in Complete the look opens Maison Edit in a separate tab. The 12 sample pieces can change on the same model. Existing catalogue listings, retailer destinations and saved looks remain in the original tab.
+
 ## 24 December 2026 | Atelier photographs · 08ae8ef · PR #438
 
 Complete the look now starts with a model photograph. The reference is illustrative and buyers can switch to the exact product photos. Existing links to the showroom resolve to a still gallery.

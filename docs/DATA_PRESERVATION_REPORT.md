@@ -1,5 +1,9 @@
 # ALAYA INSIDER — Data Preservation & Recovery Verification Report
 
+## 24 December 2026 | Maison Edit · bf5d329
+
+No schema, migrations, seeding, administrator operations, backups, real prices or affiliate routing changed. The public version endpoint reported 57,636 products and a healthy external store on b572ecd before release. Local server tests used a temporary database. Sample selections stay in page memory.
+
 ## 24 December 2026 | Atelier photographs · 08ae8ef · PR #438
 
 Presentation, tests and local WebP references only. The production database, original supplier images, retailer destinations, saved outfit format and market logic are unchanged. Local checks used disposable SQLite data.
