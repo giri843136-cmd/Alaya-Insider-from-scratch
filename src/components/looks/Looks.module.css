@@ -117,3 +117,16 @@
 .intro .tryOn{display:inline-flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 12px;min-height:44px;border:1px solid #b6a38d;border-radius:28px;padding:10px 18px;margin-top:14px;font-weight:550;font-size:14px;color:var(--ink);background:#faf7f1;text-decoration:none}
 .tryOn span{color:var(--tea);font-size:12px;font-weight:450}
 .intro .tryOn:hover,.intro .tryOn:focus-visible{background:#efe9df;border-color:var(--tea)}
+.styled{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+.styled .fitting{position:relative;justify-self:center;width:min(100%,44vh);aspect-ratio:2/3}
+.styled .fitting canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:14px;background:#f6f0e8}
+.liveNote{grid-row:2;grid-column:1/-1;font-size:12px;line-height:1.45;color:var(--muted);overflow-wrap:anywhere}
+.inset{position:absolute;right:2%;transform:translateY(-50%);display:block;background:white;border-radius:12px;width:29%;padding:4px;box-shadow:0 3px 18px #35230c35;text-align:center;color:var(--ink)}
+.inset img{width:100%;aspect-ratio:1;object-fit:contain}
+.inset span{display:block;font-size:10px;overflow-wrap:anywhere;max-height:4.5em;overflow:hidden}
+.find{margin:16px 0;max-width:620px}
+.find form{display:flex;border-radius:24px;border:1px solid #b6a38d;padding:4px}
+.find input{min-width:0;flex:1;padding:6px 10px;font-size:16px}
+.find button{padding:9px 16px;background:var(--ink);color:white;border-radius:24px}
+.find a{display:flex;gap:12px;align-items:center;border-bottom:1px solid var(--line);padding:8px}
+.find img{width:44px;height:48px;object-fit:contain;flex:none}

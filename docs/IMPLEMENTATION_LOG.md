@@ -1,5 +1,9 @@
 # Implementation log — ALAYA INSIDER
 
+## 25 December 2026 | Catalogue fitting · fdcf9a7
+
+Shared catalogue recognition now includes additional chain and footwear terms. Existing admin CSV and link imports invalidate the revision. A name or slug search reads the current database. The fitted viewer loads lazily for complete selections only.
+
 ## 24 December 2026 | Maison Edit · bf5d329
 
 Served the fitting room as a separate HTML response with the existing proxy nonce. The response is private, uncached and marked noindex. Photos and fonts load from this site. A disclosure identifies demo pricing and fit. The sample bag opens an itemized preview and has no payment or retailer integration.

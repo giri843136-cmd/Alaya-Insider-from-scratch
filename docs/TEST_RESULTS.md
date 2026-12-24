@@ -1,5 +1,9 @@
 # Test results — ALAYA INSIDER
 
+## 25 December 2026 | Catalogue fitting · fdcf9a7
+
+Production build, type checks and lint succeeded. 3,549 tests passed, 130 skipped and one pending. Local Chromium checked shoe and necklace swaps, undo, a fresh chain import, and widths from 320 to 1366 px. Temporary GLB fixtures verified the loading and replacement of selected scene files. No visual fit or realism claim is made.
+
 ## 24 December 2026 | Maison Edit · bf5d329
 
 Production build, TypeScript, and lint succeeded. The initial link audit missed standalone HTML handlers, and version checks ran during compilation. The full rerun after the build passed 3,547 tests in 394 suites with 130 skipped and one pending. Chromium tested all 81 photo compositions, the five presets, sample bag, interrupted swaps, undo, filters, room mode and layouts from 320 to 1920 pixels. Both the atelier launch and return link worked. The final browser harness polled the page directly to honor the script policy.

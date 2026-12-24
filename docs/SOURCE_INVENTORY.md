@@ -1,5 +1,9 @@
 # ALAYA INSIDER — First-Party Source File Inventory
 
+## 25 December 2026 | Catalogue fitting · fdcf9a7
+
+See docs/FITTED_WARDROBE.md for asset naming. LiveReference, FittedView and FashionSearch are in src/components/looks. src/lib/fitted-outfit.ts resolves selected GLBs. No new body or product geometry is bundled.
+
 ## 24 December 2026 | Maison Edit · bf5d329
 
 The standalone route and template are in src/app/(public)/looks/maison-edit. Public assets in public/studio/maison include nine 1000 × 1506 WebP model images, the product sheet, fitting room and five fonts. Eight original PNG masks are embedded in the template. The controls simulate depth and room previews. No camera access, body measurement or new model generation is involved.

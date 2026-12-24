@@ -42,11 +42,13 @@ function catalogue(db:Database.Database){
       SELECT slug, ROW_NUMBER() OVER (
         PARTITION BY category_id, subcategory_id, india_active, global_active
         ORDER BY click_count DESC, created_at DESC, id DESC
-      ) AS position_in_group FROM products
+      ) AS position_in_group,
+      ROW_NUMBER() OVER (PARTITION BY category_id,subcategory_id,india_active,global_active
+        ORDER BY created_at DESC,id DESC) AS newest FROM products
       WHERE status='published' AND deleted_at IS NULL AND COALESCE(availability,'')<>'out_of_stock'
         AND primary_image<>'' AND (india_active=1 OR global_active=1)
         AND (category_id IN (SELECT id FROM fashion) OR subcategory_id IN (SELECT id FROM fashion))
-    ) ranked WHERE position_in_group<=240
+    ) ranked WHERE position_in_group<=240 OR newest<=24
   ) ORDER BY p.created_at DESC,p.id DESC`);
   const rows=typeof statement.iterate==='function'?statement.iterate():statement.all();
   for(const row of rows){
@@ -84,12 +86,13 @@ function recipe(a:Item,audience:Audience,mode:Occasion):Part[]{
     if(!lower.includes(r))roles.push(['Bottoms',ethnic?(men?['trousers','ethnicBottom']:['ethnicBottom','trousers']):day?['jeans','trousers','skirt']:['trousers','skirt','jeans']]);
   }
   if(!shoes.includes(r)){
-    const choice:Role[]=ethnic?['jutti','sandal','heel','flat','loafer']:formal?['loafer','heel','flat']:men?(day?['trainer','loafer']:['loafer','trainer']):
+    const choice:Role[]=ethnic?['jutti','sandal','heel','flat','loafer']:formal?['loafer','heel','flat','sandal']:men?(day?['trainer','loafer','sandal']:['loafer','trainer','sandal']):
       day?['trainer','flat','sandal','loafer']:work?['loafer','flat','heel','sandal']:['heel','sandal','flat','loafer'];
     roles.push(['Shoes',choice]);
   }
   if(men){
     if(r!=='belt'&&!ethnic)roles.push(['Belt',['belt']]);
+    if(r!=='pendant')roles.push(['Necklace',['pendant']]);
     if(r!=='watch')roles.push(['Watch',['watch']]);
     if(r!=='shades'&&day&&!formal)roles.push(['Eyewear',['shades']]);
     if(r!=='socks'&& !ethnic)roles.push(['Socks',['socks']]);
@@ -160,11 +163,7 @@ export function outfit(db:Database.Database,slug='',mode:Occasion='Everyday',sav
   }
   const anchor=selected||starters[0]; if(!anchor)return null;
   const market=anchor.markets===3?(preferIndia?1:2):anchor.markets;
-  const who=anchor.audience!=='any'?anchor.audience:
-    /\b(women|ladies|female|woman)\b/i.test(anchor.name)?'women':
-    /\b(men|mens|male|man)\b/i.test(anchor.name)?'men':
-    ['dress','sari','skirt','heel','clutch','bag','top','earrings','pendant'].includes(anchor.role)?'women':
-    anchor.role==='belt'||anchor.role==='shirt'?'men':'women';
+  const who=audienceFor(anchor);
   const stored=saved.slice(0,MAX_LOOK_PICKS).filter(validSlug).map(fresh).filter((p):p is Item=>!!p);
   const proposals=occasions.map(m=>{
     const palette=tones(anchor.shade,m);
@@ -249,4 +248,39 @@ export function wardrobePieces(db:Database.Database,requested:string[]){
     if(item)live.set(item.slug,publicItem(item));
   }
   return ids.flatMap(id=>live.get(id)||[]);
+}
+
+function audienceFor(anchor:Item):Audience{
+  return anchor.audience!=='any'?anchor.audience:
+    /\b(women|ladies|female|woman)\b/i.test(anchor.name)?'women':
+    /\b(men|mens|male|man)\b/i.test(anchor.name)?'men':
+    ['dress','sari','skirt','heel','clutch','bag','top','earrings','pendant'].includes(anchor.role)?'women':
+    anchor.role==='belt'||anchor.role==='shirt'?'men':'women';
+}
+
+// Explicit searches bypass both the recommendation sample and its revision cache.
+// Read the current catalogue on every request, including newly imported products.
+export function findFashion(db:Database.Database,term:string,slug='',slot='',mode:Occasion='Everyday',india=true){
+  const q=term.trim().toLowerCase();
+  if(q.length<2||q.length>100||!!slug!==!!slot)return [];
+  const raw=slug&&db.prepare(fromFashion+' AND p.slug=?').get(slug) as Row|undefined;
+  const anchor=raw?read(raw):null;
+  if(slug&&!anchor)return [];
+  const who=anchor?audienceFor(anchor):'any';
+  const roles=anchor?recipe(anchor,who,mode).find(([name])=>name===slot)?.[1]:null;
+  if(anchor&&!roles)return [];
+  const market=anchor&&anchor.markets!==3?anchor.markets:india?1:2;
+  const results:Piece[]=[];
+  const stmt=db.prepare(fromFashion+`
+    AND (instr(lower(p.name),?)>0 OR instr(lower(p.slug),?)>0)
+    ORDER BY (p.slug=?) DESC,p.created_at DESC,p.id DESC`);
+  const rows=typeof stmt.iterate==='function'?stmt.iterate(q,q,q):stmt.all(q,q,q);
+  for(const row of rows){
+    const item=read(row as Row);
+    if(!item)continue;
+    if(anchor&&(!roles?.includes(item.role)||!compatible(anchor,item,who,market)))continue;
+    results.push(publicItem(item));
+    if(results.length===18)break;
+  }
+  return results;
 }

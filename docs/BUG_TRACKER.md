@@ -1,5 +1,9 @@
 # Bug Tracker — ALAYA INSIDER
 
+## 25 December 2026 | Catalogue fitting · fdcf9a7
+
+Swapping sandals or necklaces previously left the main reference unchanged. The selected product now drives the inset, placement and available fitting assets. Searches bypass the recommendation limit and archived items remain excluded.
+
 ## 24 December 2026 | Maison Edit · bf5d329
 
 The cream bag retained a dark handle and both replacement bags showed the original hem. Extended mask coverage at the fingers and hem and excluded the bag from shoe blending. Rapid swaps now interrupt stale price and score animations, and undo cancels pending stylist steps. The internal link audit now recognizes GET handlers that return HTML.

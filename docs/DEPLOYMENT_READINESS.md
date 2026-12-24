@@ -1,5 +1,9 @@
 # Deployment readiness — ALAYA INSIDER
 
+## 25 December 2026 | Catalogue fitting · fdcf9a7
+
+Verify that missing models render the product inset. Check selections and shared links with newly imported fashion rows. Validate the body, pose and garment alignment before adding reviewed GLBs. See FITTED_WARDROBE.md.
+
 ## 24 December 2026 | Maison Edit · bf5d329
 
 Open /looks and follow Try on 81 looks. Check /looks/maison-edit on both hosts, including mobile layout, bag and shoe swaps, undo and the sample bag. Check /api/version against the merged revision and compare the product count with the previous 57,636. The release can be reverted in Git without a database migration.
