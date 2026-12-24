@@ -1,5 +1,13 @@
 # Bug Tracker — ALAYA INSIDER
 
+## 24 December 2026 | Photoreal model image from 636eaa3
+
+- The model was an illustrated mannequin — a 2D sticker arrangement that could never honestly read as a real person wearing pieces. Fixed: the female try-on path renders the owner's casual photo and composites pieces into the photo's geometry. Male looks keep the illustrative mannequin (no male-model photo exists; pretending otherwise would misrepresent the body).
+- The old rig drew flat garment images in narrow rectangles; the new photo rig clips garments to the actual silhouette of the model photo, keeps the strap diagram consistent, and places the neck/collar, eyebrow, ear, wrist and shoe regions against measured landmarks.
+- Duplicate SVG gradient/filter IDs were emitted on the photo path; defs now hold only clip paths (shared) and the mannequin renders its own defs — no collisions, no re-declaration of ids on every swap.
+- Outstanding: the casual photo is the female everyday model — the other owner photos (navy dress, teal saree, pink anarkali) are not wired in; they await a second rig + occasion mapping. Promote an occasion-photo pair only when it gets its own calibration.
+
+
 ## 24 December 2026 | Image-intelligence outfit completion from 0e4461b
 
 - Accessories were rendered as boxed stickers (the photo with its white background composited as one opaque rectangle). Fixed with server-side transparent cutouts plus oversize-fit scaling (`neck` ×2.0, `shades` ×1.7, `belt` ×1.25, `bag` ×1.35, `ears` ×2.6, `wrists` ×2.6, `socks` ×1.4, `feet` 1.0) and accessory clip paths.

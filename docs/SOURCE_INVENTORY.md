@@ -1,5 +1,10 @@
 # ALAYA INSIDER — First-Party Source File Inventory
 
+## 24 December 2026 | Photoreal model image from 636eaa3
+
+Base `dfdd995` plus `636eaa3`. New first-party files: `public/models/casual.webp` (owner's casual model photo, 800×1200 2:3), `src/lib/photo-rig.ts` (photo-calibrated region geometry for the female model), `src/lib/__tests__/photo-rig.test.ts` (11 tests). Modified: `src/components/looks/LookModel.tsx` (female photo path + male mannequin fallback; deduped defs), `src/lib/model-rig.ts` (shared parameterized `buildRenderPlan` + exported `Region`), `src/components/looks/LookBoard.tsx` (disclosure text — illustrative model). The other owner photos (navy dress, teal saree, pink anarkali, multi-view) are NOT shipped — they await a second rig + occasion mapping; documenting them here so the inventory matches the tree. No runtime dependency changes. No external downloads; the model asset is in-repo.
+
+
 ## 24 December 2026 | Image-intelligence outfit completion from 0e4461b
 
 Base `f975005` plus `0e4461b`. New first-party files: `src/lib/model-rig.ts`, `src/lib/image-cutout.ts`, `src/components/looks/LookModel.tsx`, `src/app/api/looks/cutout/route.ts`, `docs/MODEL-IMAGE-OUTFIT.md`, and three test suites (`model-rig.test.ts`, `image-cutout.test.ts`, `cutout-route.test.ts`). Modified: `src/app/api/looks/route.ts` (carries `anchor` + `male`), `src/components/looks/LookBoard.tsx` (Model image is the default preview), `src/components/looks/OutfitPreview.tsx` (model render on the product page), `src/components/looks/Looks.module.css` (model stage styles + `.tryOnModel`), `src/lib/__tests__/api-authorization.guard.test.ts` (written reason for the new public GET). No runtime dependency changes.

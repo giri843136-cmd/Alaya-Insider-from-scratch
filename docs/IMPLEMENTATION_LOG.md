@@ -1,5 +1,14 @@
 # Implementation log — ALAYA INSIDER
 
+## 24 December 2026 | Photoreal model image from 636eaa3
+
+- Read the owner's casual model photo (`public/models/casual.webp`, 800×1200 2:3: white tee, denim, white sneakers, hoop earrings, watch, crossbody bag) and wired it in as the try-on model for every female look. The renderer now paints the real photo full-bleed and pastes every worn piece into its region: garments clipped to the photo's silhouettes (tee, jacket, kurta/long torso, dress/saree, skirt, denim, shoes, ankle socks), accessories via the transparent cutout pipeline (belt, necklace, shades, bag, earrings, watch, bracelet) with oversize-fit scaling.
+- New pure rig `src/lib/photo-rig.ts` (+ tests): 800×1200 coordinate system, photo-calibrated garment/accessory region shapes, strap drawn behind the bag, stack order and dedupe shared from `model-rig.ts` via a parameterized `buildRenderPlan()`. The male path keeps the illustrated SVG mannequin (gender-aware 400×900 rig); the UI never dresses the casual female silhouette with men's pieces.
+- LookModel now resolves female-with-photo (`photo-rig` + base image, `<svg viewBox="0 0 800 1200">`) vs male-or-missing-image (SVG mannequin) — male keeps the mannequin, female falls back to it if the photo is missing. The old illustrated SVG is unchanged and now only serves male looks; the shared `<defs>` holds only clip paths (gradients/filters live inside the mannequin group).
+- LookBoard disclosure text updated: the model is illustrative; check the product photos for exact cuts, fabrics and prints.
+- Visual verification via sharp rasterization of the SVG (base photo + clipped tee/jeans/sneakers/bag/watch/earring fixtures): all regions land where the body sits — strap, torso, legs, watch, bag, shoe band and ear clips all track the casual photo. Male path stays illustrated.
+
+
 ## 24 December 2026 | Image-intelligence outfit completion from 0e4461b
 
 - Added the illustrated model for the outfit atelier: the customer clicks a shirt; the system finds a matching pair of trousers, shoes, socks, watch, belt and accessories and renders one model wearing the whole selection. The same selection drives the model, the product-photo strip and the 3D atelier, so every control — swap, remix, occasion change, personalize, pin — re-composes the model immediately.

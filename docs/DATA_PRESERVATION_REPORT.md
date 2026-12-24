@@ -1,5 +1,10 @@
 # ALAYA INSIDER — Data Preservation & Recovery Verification Report
 
+## 24 December 2026 | Photoreal model image from 636eaa3
+
+Read-only preview code. No schema change, migration, catalogue write, import or publish. No media assets, uploads, affiliate destinations, saved looks or account data were changed; the photo pipeline renders the owner's own photo from `public/models/casual.webp` (kept in-repo, one static asset) and reads only local accessory images — it never fetches external URLs, never writes, never touches disk beyond the in-process cache. Test-only scratch files (fixtures) were written and deleted inside one probe run (`src/lib/__tests__/__probe__.test.ts`, removed); no leftovers (verified by `git status` before commit). The casual photo is an in-repo static asset, not a scratch write. Preview data is derived per-request from published, non-deleted fashion rows exactly as the existing looks engine already does.
+
+
 ## 24 December 2026 | Image-intelligence outfit completion from 0e4461b
 
 Read-only preview code. No schema change, migration, catalogue write, import or publish. No media assets, uploads, affiliate destinations, saved looks or account data were changed; the model pipeline reads only local `public/` files and never fetches external URLs. Test-only scratch files (`public/__cutout-test-tmp.png`, `public/__route-cutout-test-tmp.png`) are written and deleted inside each test run; no leftovers (verified by `git status` before commit). The cutout cache is in-process per server instance and never touches disk. Preview data is derived per-request from published, non-deleted fashion rows exactly as the existing looks engine already does — no new persisted state.

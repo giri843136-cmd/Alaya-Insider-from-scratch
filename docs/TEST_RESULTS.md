@@ -1,5 +1,12 @@
 # Test results — ALAYA INSIDER
 
+## 24 December 2026 | Photoreal model image from 636eaa3
+
+- Focused suites on the photo feature (`npm test -- --maxWorkers=1 photo-rig model-rig`): photo-rig 11/11 (every role maps to a region; boxes/clips inside viewBox; accessory regions get cutout treatment, garments do not; earrings→two boxes, watch→one; causal ensemble stack order; dedupe; describePhotoLook; LookModel photo path renders photo + worn pieces + accessible summary; a dress hides the feet under it; male looks never render the casual photo; broken images degrade), model-rig 9/9 unchanged.
+- `npx tsc --noEmit` and `npx eslint .` clean; `next typegen` clean.
+- Full suite on the clean committed tree (`npm test -- --maxWorkers=2`): 3541 tests passed, 0 failed (one pre-existing flake observed on `committed-identity` before the identity re-bake — bake then re-verify).
+
+
 ## 24 December 2026 | Image-intelligence outfit completion from 0e4461b
 
 - Focused suites on the feature commit (`npm test -- --maxWorkers=1 image-cutout model-rig cutout-route`): `image-cutout.test.ts` 3/3 (interior-white preserved; real PNG cutout inside `public/`; traversal/absolute-URL refusal), `model-rig.test.ts` 9/9 (every role maps to a region; boxes/clips inside viewBox; gender-aware garment clips; earrings→two boxes, watch→one; stack order; dedupe; `describeLook`; SSR render; empty wardrobe), `cutout-route.test.ts` 3/3 (transparent webp served; 404 on missing/over-long/traversal/absolute; 429 when rate-limited). 15 tests across 3 suites.

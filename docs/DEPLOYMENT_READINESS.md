@@ -1,5 +1,10 @@
 # Deployment readiness — ALAYA INSIDER
 
+## 24 December 2026 | Photoreal model image from 636eaa3
+
+For the photo feature commit (`636eaa3`) verify after merge: `/looks?piece=<fashion slug>` (female) shows the casual model photo with the selected pieces pasted into their regions; swap, remix, occasion change and pinning re-compose the model in-place; the product page's `OutfitPreview` shows the model above the matching picks; `/api/looks/cutout` returns transparent webp + side assets (fallback original bytes); male looks keep the illustrated mannequin and never show the casual photo; if `/models/casual.webp` is missing the renderer falls back to the mannequin rather than showing a broken frame. Rollback is a revert of `636eaa3`. The casual photo is an illustrative stand-in — the disclaimer is already rendered under the model; keep it.
+
+
 ## 24 December 2026 | Image-intelligence outfit completion from 0e4461b
 
 For the feature commit (`0e4461b`) verify after merge: both hosts serve `/looks?piece=<fashion slug>` with the Model image as default view, the model wearing the selected pieces exactly as the picks show, and the 3D/photos toggles still present; `/api/looks/cutout?image=<local-path>` returns `image/webp` with `Cache-Control: public, max-age=86400` and `nosniff` (and 404s for traversal/absolute URLs); product pages under `/product/<slug>` render the model above the matching picks; all four occasions re-render the model; swaps, remix, occasion change and pinning change the mannequin in-place (no stale state). Rollback is a revert of `0e4461b`. The illustrative mannequin until the owner's model image is provided must NOT be presented as a real person — the disclaimer text is already rendered under the model; keep it.
