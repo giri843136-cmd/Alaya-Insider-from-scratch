@@ -12,27 +12,29 @@ import {
 import {
   PHOTO_VIEW_W,
   PHOTO_VIEW_H,
-  PHOTO_BAG_STRAP,
+  photoRigFor,
   renderPhotoPlan,
   describePhotoLook,
 } from '@/lib/photo-rig';
-import type { Piece } from '@/lib/wardrobe';
+import type { Piece, Occasion } from '@/lib/wardrobe';
 import css from './Looks.module.css';
 
 /**
  * The 2D try-on preview — same selection, different medium than the 3D atelier.
  *
- * Female looks render on the owner's photoreal model photo (public/models/
- * casual.webp) with every worn piece pasted into the region it occupies (torso,
- * legs, wrist, ear…), cut out of its sticker style and clipped to that shape.
- * Male looks keep the illustrated SVG mannequin: no male-model photo has been
- * provided, so the UI never pretends the casual female silhouette is a man's
+ * Female looks render on the owner's photoreal model photos (public/models/)
+ * with every worn piece pasted into the region it occupies (torso, legs,
+ * wrist, ear…), cut out of its sticker style and clipped to that shape. Each
+ * occasion maps to its own calibrated photo — Everyday (casual), Work (kurta),
+ * Evening (navy dress), Festive (saree) — and the aria label says which one is
+ * in force. Male looks keep the illustrated SVG mannequin: no male-model photo
+ * has been provided, so the UI never pretends the female silhouette is a man's
  * body. If the model photo is missing the renderer falls back to the mannequin
  * rather than showing a fake.
  *
  * Every box comes from a pure rig, so the renderer and the tests share one
- * source of truth. The photo is a fixed stand-in — the owner may swap in their
- * own full-body image by dropping it at /models/casual.webp.
+ * source of truth. Swapping the owner's own full-body image in: drop it at
+ * public/models/<occasion>.webp and re-bake the rig geometry in photo-rig.ts.
  */
 
 function ClipShape({ clip }: { clip: Clip }) {
@@ -125,20 +127,23 @@ function Mannequin({ male }: { male: boolean }) {
 export default function LookModel({
   pieces,
   male,
+  occasion = 'Everyday',
 }: {
   pieces: readonly Piece[];
   male: boolean;
+  occasion?: Occasion;
 }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const [photoFailed, setPhotoFailed] = useState(false);
+  const rig = photoRigFor(occasion);
   const photoReady = !male && !photoFailed;
-  const boxes = photoReady ? renderPhotoPlan(pieces) : renderPlan(pieces, male);
+  const boxes = photoReady ? renderPhotoPlan(pieces, male, occasion) : renderPlan(pieces, male);
   const clips = new Map<RegionId, Clip>();
   for (const b of boxes) if (!clips.has(b.regionId)) clips.set(b.regionId, b.clip);
   const viewW = photoReady ? PHOTO_VIEW_W : VIEW_W;
   const viewH = photoReady ? PHOTO_VIEW_H : VIEW_H;
   const ariaLabel = photoReady
-    ? `${describePhotoLook(pieces)}. Photographic model (female) — check the product photos for exact cuts, fabrics and prints.`
+    ? `${describePhotoLook(pieces)}. Photographic model (female), ${occasion} look — check the product photos for exact cuts, fabrics and prints.`
     : `${describeLook(pieces)}. Illustrated mannequin (${male ? 'male' : 'female'}) — illustrative only; check the photos for exact cuts, fabrics and prints.`;
 
   return (
@@ -165,7 +170,7 @@ export default function LookModel({
 
         {photoReady ? (
           <image
-            href="/models/casual.webp"
+            href={rig.photo}
             x="0"
             y="0"
             width={viewW}
@@ -180,9 +185,9 @@ export default function LookModel({
 
         {boxes.map((b) => (
           <g key={`${b.piece.slug}:${b.regionId}`}>
-            {b.regionId === 'bag' && (
+            {b.regionId === 'bag' && (photoReady ? rig.bagStrap : 'M146 140 Q214 300 254 388') && (
               <path
-                d={photoReady ? PHOTO_BAG_STRAP : 'M146 140 Q214 300 254 388'}
+                d={photoReady ? rig.bagStrap! : 'M146 140 Q214 300 254 388'}
                 stroke={photoReady ? '#4a3118' : '#5a3d24'}
                 strokeWidth={photoReady ? 13 : 5}
                 fill="none"

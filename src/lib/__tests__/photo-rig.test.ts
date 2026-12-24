@@ -157,3 +157,112 @@ describe('LookModel photo path', () => {
     expect(html).toContain('role="img"');
   });
 });
+
+describe('occasion-mapped photo rigs', () => {
+  it('every occasion maps to a distinct calibrated photo', async () => {
+    const { PHOTO_RIGS, photoRigFor } = await import('@/lib/photo-rig');
+    expect(PHOTO_RIGS.Everyday.photo).toBe('/models/casual.webp');
+    expect(PHOTO_RIGS.Work.photo).toBe('/models/kurta.webp');
+    expect(PHOTO_RIGS.Evening.photo).toBe('/models/navy-dress.webp');
+    expect(PHOTO_RIGS.Festive.photo).toBe('/models/saree.webp');
+    expect(photoRigFor('Work').photo).toBe('/models/kurta.webp');
+    expect(photoRigFor('Festive').photo).toBe('/models/saree.webp');
+    const photos = ['Everyday', 'Work', 'Evening', 'Festive'].map((o) => photoRigFor(o as any).photo);
+    expect(new Set(photos).size).toBe(4);
+  });
+
+  it('every occasion rig renders every slot role into boxes inside the viewBox', async () => {
+    const { PHOTO_RIGS, PHOTO_VIEW_W, PHOTO_VIEW_H, renderPhotoPlan } = await import('@/lib/photo-rig');
+    for (const [occasion, rig] of Object.entries(PHOTO_RIGS) as [string, typeof PHOTO_RIGS.Everyday][]) {
+      for (const role of Object.keys(roleNames) as Role[]) {
+        const boxes = renderPhotoPlan([at(role)], false, occasion as any);
+        expect(boxes.length).toBeGreaterThan(0);
+        for (const b of boxes) {
+          expect(b.box.w).toBeGreaterThan(0);
+          expect(b.box.h).toBeGreaterThan(0);
+          expect(b.box.x).toBeGreaterThanOrEqual(0);
+          expect(b.box.y).toBeGreaterThanOrEqual(0);
+          expect(b.box.x + b.box.w).toBeLessThanOrEqual(PHOTO_VIEW_W);
+          expect(b.box.y + b.box.h).toBeLessThanOrEqual(PHOTO_VIEW_H);
+        }
+        for (const [rid, region] of Object.entries(rig.regions)) {
+          expect(region.id).toBe(rid);
+          const clip = region.clip();
+          if (clip.type === 'rect') {
+            expect(clip.x).toBeGreaterThanOrEqual(0);
+            expect(clip.y).toBeGreaterThanOrEqual(0);
+            expect(clip.x + clip.w).toBeLessThanOrEqual(PHOTO_VIEW_W);
+            expect(clip.y + clip.h).toBeLessThanOrEqual(PHOTO_VIEW_H);
+          } else {
+            expect(clip.d.trim().endsWith('Z')).toBe(true);
+          }
+        }
+      }
+    }
+  });
+
+  it('no occasion rig except Everyday draws a shoulder strap', async () => {
+    const { PHOTO_RIGS } = await import('@/lib/photo-rig');
+    expect(PHOTO_RIGS.Everyday.bagStrap).toBeTruthy();
+    expect(PHOTO_RIGS.Work.bagStrap).toBeNull();
+    expect(PHOTO_RIGS.Evening.bagStrap).toBeNull();
+    expect(PHOTO_RIGS.Festive.bagStrap).toBeNull();
+  });
+
+  it('renderPhotoPlan for an occasion uses that occasion’s geometry', async () => {
+    const { renderPhotoPlan } = await import('@/lib/photo-rig');
+    const dress = at('dress', '/images/dress.webp');
+    const casual = renderPhotoPlan([dress], false, 'Everyday');
+    const navy = renderPhotoPlan([dress], false, 'Evening');
+    expect(casual[0].box.y).not.toBe(navy[0].box.y); // different calibrated geometry
+    const saree = renderPhotoPlan([dress], false, 'Festive');
+    expect(saree[0].box.y).not.toBe(navy[0].box.y);
+  });
+});
+
+describe('LookModel occasion-mapped photos', () => {
+  const look = [
+    { slug: 'tee', name: 'White Tee', image: '/images/tee.webp', role: 'tee' as Role, shade: 'white' },
+    { slug: 'watch', name: 'Gold Watch', image: '/images/watch.webp', role: 'watch' as Role, shade: 'gold' },
+  ];
+
+  it('Everyday renders the casual photo', () => {
+    const html = renderToStaticMarkup(createElement(LookModel, { pieces: look, male: false, occasion: 'Everyday' }));
+    expect(html).toContain('/models/casual.webp');
+    expect(html).toContain('Everyday look');
+  });
+
+  it('Work renders the kurta photo', () => {
+    const html = renderToStaticMarkup(createElement(LookModel, { pieces: look, male: false, occasion: 'Work' }));
+    expect(html).toContain('/models/kurta.webp');
+    expect(html).toContain('Work look');
+  });
+
+  it('Evening renders the navy dress photo', () => {
+    const html = renderToStaticMarkup(createElement(LookModel, { pieces: look, male: false, occasion: 'Evening' }));
+    expect(html).toContain('/models/navy-dress.webp');
+    expect(html).toContain('Evening look');
+  });
+
+  it('Festive renders the saree photo', () => {
+    const html = renderToStaticMarkup(createElement(LookModel, { pieces: look, male: false, occasion: 'Festive' }));
+    expect(html).toContain('/models/saree.webp');
+    expect(html).toContain('Festive look');
+  });
+
+  it('male looks keep the mannequin on every occasion', () => {
+    for (const occasion of ['Everyday', 'Work', 'Evening', 'Festive'] as const) {
+      const html = renderToStaticMarkup(createElement(LookModel, { pieces: look, male: true, occasion }));
+      expect(html).not.toContain('/models/');
+      expect(html).toContain('role="img"');
+    }
+  });
+
+  it('only the every day rig draws a bag strap behind the bag', () => {
+    const bagLook = [{ slug: 'bag', name: 'Satchel', image: '/images/bag.webp', role: 'bag' as Role, shade: 'brown' }];
+    const casualHtml = renderToStaticMarkup(createElement(LookModel, { pieces: bagLook, male: false, occasion: 'Everyday' }));
+    const eveningHtml = renderToStaticMarkup(createElement(LookModel, { pieces: bagLook, male: false, occasion: 'Evening' }));
+    expect(casualHtml).toContain('M294 210 Q286 360 322 528');
+    expect(eveningHtml).not.toContain('M294 210 Q286 360 322 528');
+  });
+});
