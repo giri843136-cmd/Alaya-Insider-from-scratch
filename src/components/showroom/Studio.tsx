@@ -3,19 +3,20 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { useState, useRef } from 'react';
-import { availableRooms, exhibits, type Department } from './departments';
+import {roomPhoto} from './catalogue-photos';
+import { availableRooms, type Department } from './departments';
 
 const slides = [
   [
     'Curated Living, Beautifully Chosen',
     'Find your',
     'next favourite.',
-    'Explore in 3D',
+    'Style gallery',
     '#showroom',
     'Browse products',
     '/products',
   ],
-  ['The fashion studio', 'One look.', 'Your way.', 'Style her look', '#women', 'Style his look', '#men'],
+  ['The fashion studio', 'One look.', 'Your way.', 'Women’s looks', '#women', 'Men’s looks', '#men'],
   [
     'The listening room',
     'Find your',
@@ -37,14 +38,14 @@ const pins = [
 function Portraits() {
   return (
     <div className="studio-portraits">
-      {['m0', 'm4'].map((id, i) => (
+      {['looks/merlot', 'm4'].map((id, i) => (
         <Image
           key={id}
           unoptimized
           width={362}
           height={538}
           src={'/studio/' + id + '.webp'}
-          alt={i ? 'Ivory shirt and chocolate trousers' : 'Belted ivory dress and tan handbag'}
+          alt={i ? 'Ivory shirt and chocolate trousers' : 'Alaya in a merlot dress'}
           loading="lazy"
         />
       ))}
@@ -112,7 +113,7 @@ export function StudioCover() {
               strokeLinejoin="round"
               aria-hidden="true"
             >
-              <path d="M12 2 2.8 7v10L12 22l9.2-5V7L12 2Zm0 20V12M2.8 7l9.2 5 9.2-5" />
+              <path d="M3 4h18v16H3z M3 16l5-5 4 4 4-5 5 6 M9 8a1 1 0 1 0 -2 0a1 1 0 1 0 2 0" />
             </svg>
             {action}
           </a>
@@ -170,14 +171,14 @@ export function StudioRooms({ departments }: { departments: Department[] }) {
       </div>
       <div className="studio-track" ref={tracks}>
         {rooms.map((r) => {
-          const id = exhibits.findIndex(([slug]) => slug === r.slug);
+          const src = roomPhoto(r.slug);
           return (
             <article key={r.slug}>
               <a href={r.is_live ? '/category/' + r.slug : '#showroom/' + r.slug}>
                 <div>
                   <Image
                     unoptimized
-                    src={id >= 0 ? '/studio/r' + id + '.webp' : '/studio/cover.webp'}
+                    src={src}
                     alt=""
                     loading="lazy"
                     width={623}
@@ -186,8 +187,8 @@ export function StudioRooms({ departments }: { departments: Department[] }) {
                 </div>
                 <h3>{r.name}</h3>
               </a>
-              <a href={'#showroom/' + r.slug} aria-label={'Explore ' + r.name + ' in 3D'}>
-                {r.is_live ? 'View in 3D' : '3D preview'} →
+              <a href={'#showroom/' + r.slug} aria-label={'See style reference for ' + r.name}>
+                Style reference →
               </a>
             </article>
           );
@@ -204,7 +205,7 @@ export function StudioFashion() {
       <div>
         <span className="studio-kicker">The fashion studio</span>
         <h2>Outfit Atelier</h2>
-        <p>Start with a look. Turn the model, change the colours and save your favourite combination.</p>
+        <p>Find inspiration in the studio photos, then build and save a look with pieces from the catalogue.</p>
         <div className="studio-actions">
           <a className="studio-action" href="#women">
             Women’s looks

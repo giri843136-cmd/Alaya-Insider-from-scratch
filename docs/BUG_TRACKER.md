@@ -1,5 +1,9 @@
 # Bug Tracker — ALAYA INSIDER
 
+## 24 December 2026 | Atelier photographs · 08ae8ef · PR #438
+
+Replaced the rotating preview and corrected department thumbnail mismatches using stable slug mappings. Model images are curated examples. An accessory swap changes the product strip and shopping list, while the portrait represents the garment family.
+
 ## 24 December 2026 | Outfit announcements from 043c456
 
 The generic dress and midi/maxi narration introduced in 043c456 conflicted with the 13 garment choices from 1ab01fa. The shared style now carries its actual cut, hem and separate colours for the spoken label.

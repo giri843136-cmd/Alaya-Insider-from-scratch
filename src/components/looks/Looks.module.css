@@ -82,16 +82,21 @@
 .checks input{flex:none;width:19px;height:19px;accent-color:var(--ink)}
 .previewBar{display:flex;justify-content:center;background:#efe9df;max-width:360px;border-radius:36px;padding:4px;margin:0 auto 12px}
 .previewBar button{flex:1;border:none;margin:0;min-height:40px;padding:6px;font-size:13px}
-.fitting{--wine:#4b2126;--dark:#32251e;--cream:#fff9f0;border-radius:18px;background:linear-gradient(135deg,#ecdfcf,#d5b798);overflow:hidden;position:relative}
-.fitting>[data-model]{height:clamp(395px,59vh,690px);min-height:0;width:100%}
-.fitting>[data-model]>canvas{height:87%;top:2%}
+.styled{display:flex;gap:16px;align-items:center;justify-content:center;background:#f2ece3;border-radius:18px;padding:12px}
+.fitting{width:min(calc(100% - 106px), 44vh)}
+.fitting button img{max-height:66vh}
+.styled .miniStrip{margin:0;flex-direction:column;align-self:stretch;width:clamp(68px,8vw,92px);max-height:66vh;overflow:auto;padding:1px;justify-content:safe center}
+.styled .miniStrip :is(a,button){position:relative;flex:1 0 52px;max-height:100px;width:100%;min-height:0;display:block;background:#fffcf7;border-radius:9px;overflow:hidden}
+.styled .miniStrip :is(a,button):focus-visible{outline-offset:-2px}
+@media(max-width:540px){.styled{gap:8px;padding:7px}.fitting{width:calc(100% - 70px)}.styled .miniStrip{width:62px;gap:5px}.styled .miniStrip :is(a,button){flex-basis:40px;max-height:70px}.styled .miniStrip svg{height:19px;width:19px}}
+
 .miniStrip,.personalRow{display:flex;align-items:center;gap:9px;margin-top:10px}
 .personalRow span{font-size:12px;color:var(--muted);line-height:1.4}
 .personalRow button{flex-shrink:0}
 .miniStrip button{position:relative;flex:1;max-width:110px;height:82px;background:#f2efe8;border-radius:10px;overflow:hidden}
 .miniStrip img{width:100%;height:100%;object-fit:contain;mix-blend-mode:multiply}
 .miniStrip svg{position:absolute;right:3px;bottom:3px;background:white;border-radius:100%;padding:3px;width:24px;height:24px}
-@media(max-width:540px){.miniStrip button{height:67px}.fitting>[data-model]{height:400px}.previewBar{margin-bottom:9px}.personalRow{gap:2px}}
+@media(max-width:540px){.miniStrip button{height:67px}.previewBar{margin-bottom:9px}.personalRow{gap:2px}}
 /* Keep the original portrait and four supporting tiles. Give extra pieces
    their own explicit row rather than letting implicit tracks push tiles out. */
 .gallery:is([data-size="6"],[data-size="7"],[data-size="8"],[data-size="9"]){

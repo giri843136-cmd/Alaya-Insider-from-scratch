@@ -1,5 +1,9 @@
 # Test results — ALAYA INSIDER
 
+## 24 December 2026 | Atelier photographs · 08ae8ef · PR #438
+
+Production build, lint, route generation and TypeScript passed. The first full run passed 3,533 tests with 133 skipped and one pending. Eight URL tests initially timed out when the sandbox blocked interface discovery. All eight passed unchanged after starting the local Next server with --hostname 127.0.0.1. All 75 focused tests in seven suites passed, including the isolated backup check. Local Chromium checked 10 starting looks, 15 departments, all four occasions, zoom and photo toggling at widths of 320, 390, 768 and 1366 px. A second run confirmed an actual bag swap, undo, remix, saved-look recovery, a shared URL and the home department link using synthetic fixtures. No model downloads or page exceptions occurred on the final browser run.
+
 ## 24 December 2026 | Outfit announcements from 043c456
 
 On 9014470, 3,525 tests passed, 130 were skipped and one was pending. Both hosts served 1ab01fa with 57,636 non-deleted products. A local browser checked 363 clothing meshes from 1,000 real product titles. On top of 043c456, 70 focused tests in eight suites passed, covering the accessible text of all 13 cuts.

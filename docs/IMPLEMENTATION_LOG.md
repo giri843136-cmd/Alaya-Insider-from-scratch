@@ -1,5 +1,9 @@
 # Implementation log — ALAYA INSIDER
 
+## 24 December 2026 | Atelier photographs · 08ae8ef · PR #438
+
+Added shared garment and department photo selection, an accessible enlargement dialog and a portrait beside the selected product thumbnails. Model examples cover the ten starting pieces observed on the public atelier. Colour, garment and title cues choose reusable images for other items.
+
 ## 24 December 2026 | Outfit announcements from 043c456
 
 Retained the colour names from 043c456. Threaded garment choice through tailoring and used its current hemline and relevant fabric in the polite status region.

@@ -1,5 +1,9 @@
 # ALAYA INSIDER — First-Party Source File Inventory
 
+## 24 December 2026 | Atelier photographs · 08ae8ef · PR #438
+
+The src/components/showroom/catalogue-photos.ts registry maps AI style references in public/studio/looks, the existing menswear portrait and department stills. ReferencePhoto.tsx is shared with LookBoard.tsx. The storefront no longer imports the interactive viewer.
+
 ## 24 December 2026 | Outfit announcements from 043c456
 
 The preview cut and description originate in src/lib/look-preview.ts, with fabric names supplied by Showroom.tsx and regression checks in garments.test.ts.

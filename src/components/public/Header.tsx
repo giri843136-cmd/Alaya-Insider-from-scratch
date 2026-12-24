@@ -254,7 +254,7 @@ export default function Header({
             </svg>
           </button>
 
-          <Link href="/showroom" className="chrome-link shrink-0 font-semibold">3D Showroom</Link>
+          <Link href="/showroom" className="chrome-link shrink-0 font-semibold">Style gallery</Link>
           <Link href="/looks" prefetch={false} className="chrome-link shrink-0">Outfit builder</Link>
           <Link href="/products" className="chrome-link shrink-0">Catalogue</Link>
           {navDepartments.map((category) => (
@@ -357,7 +357,7 @@ export default function Header({
               <p className="mb-1.5 text-[13px] font-bold text-[#0f1111]">Shop</p>
               <nav aria-label="Mobile shop" className="mb-5 space-y-0.5">
                 {[
-                  { href: '/showroom', label: '3D Showroom' },
+                  { href: '/showroom', label: 'Style gallery' },
                   { href: '/looks', label: 'Outfit builder' },
                   { href: '/products', label: 'Shop all' },
                   { href: '/products?sort=popular', label: 'Trending products' },

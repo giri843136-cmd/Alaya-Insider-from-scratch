@@ -3,6 +3,7 @@ import type { CSSProperties } from 'react';
 import { lookupCategoryRedirect } from '@/lib/category-redirects';
 import { PARKED_ANCHOR } from '@/lib/taxonomy-v1';
 import Link from 'next/link';
+import {roomPhotos} from '@/components/showroom/catalogue-photos';
 import { canonicalFor, canonicalMeta, ogMeta } from '@/lib/seo';
 import { headers } from 'next/headers';
 import { ensureDbReady } from '@/lib/init';
@@ -339,6 +340,11 @@ export default async function CategoryPage({ params, searchParams }: CategoryPro
           </>
         )}
       </header>
+      {Object.hasOwn(roomPhotos,slug[0]) && (
+        <Link className="studio-entry mb-6" prefetch={false} href={'/showroom#showroom/'+slug[0]}>
+          <span>Explore department style references</span><span aria-hidden="true">↗</span>
+        </Link>
+      )}
 
       {/* Subcategory navigation tiles. UNIT AE (owner ruling 2, 2026-09-28):
           an EMPTY child rendered LABEL ONLY — name + the literal "Coming
