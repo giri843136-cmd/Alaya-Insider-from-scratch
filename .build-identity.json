@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "de85a4acbaf3665509ace619d1b6a20c08bfd227",
+  "commit": "de672725f7791b77dd9c79466022d691707ce252",
   "branch": "arena/6daf432c-alaya-insider-from-scratch",
-  "committedAt": "2026-12-24T10:47:18+00:00",
+  "committedAt": "2026-12-24T10:53:32+00:00",
   "dirty": false,
-  "generatedAt": "2026-12-24T10:47:22.127Z",
+  "generatedAt": "2026-12-24T10:53:32.888Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
   "fileCount": 2391,
-  "digest": "09514892a913758d681689e32e2537e0dd4bea5d5c0a94a369996dc3d65b4d03",
+  "digest": "a3efbd18a07f9a9ba5860a202dfe32fb81ea25c081b174486d11f274e569df8e",
   "files": [
     {
       "p": ".env.example",
@@ -11162,8 +11162,8 @@
     },
     {
       "p": "src/lib/image-cutout.ts",
-      "h": "84cf0702f187b5a2e25e97877cf2306f40154edff16e9934d602bae58d52ec63",
-      "s": 5277
+      "h": "3df394c1dfbd64b9bda22777e793e4fedca334ab31d148a29e40a60061909d54",
+      "s": 5157
     },
     {
       "p": "src/lib/image-intake.ts",
