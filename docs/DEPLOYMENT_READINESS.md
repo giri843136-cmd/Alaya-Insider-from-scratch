@@ -1,5 +1,9 @@
 # Deployment readiness — ALAYA INSIDER
 
+## 24 December 2026 | Maison Edit · bf5d329
+
+Open /looks and follow Try on 81 looks. Check /looks/maison-edit on both hosts, including mobile layout, bag and shoe swaps, undo and the sample bag. Check /api/version against the merged revision and compare the product count with the previous 57,636. The release can be reverted in Git without a database migration.
+
 ## 24 December 2026 | Atelier photographs · 08ae8ef · PR #438
 
 After publishing, check /looks on a phone and desktop. Confirm the initial reference, Product photos toggle, accessory swaps and /showroom#showroom/fashion. Roll back the presentation by reverting this release without restoring any database.
