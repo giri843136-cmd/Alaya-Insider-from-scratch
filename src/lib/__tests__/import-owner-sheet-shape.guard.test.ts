@@ -162,7 +162,7 @@ describe('the owner\'s sheet, read the way it is written', () => {
     expect(p.subcategory).toBe('Tops, Shirts & Blouses');
   });
 
-  it('a subcategory that is not on the site is LEFT OUT with a warning — the product still imports', async () => {
+  it('an unknown subcategory is created under its category (auto-segregation), with a warning', async () => {
     const { body } = await runImport(
       `${HEADER}\n${csvRow({
         name: 'Shoes Branch Tee', asin: 'B0LEAF0003',
@@ -172,8 +172,8 @@ describe('the owner\'s sheet, read the way it is written', () => {
     expect(body.failed).toBe(0);
     const p = product('Shoes Branch Tee');
     expect(p.category).toBe("Women's Shoes & Sandals");
-    expect(p.subcategory_id).toBeNull();
-    expect(body.rows[0].warnings.join(' ')).toMatch(/subcategory "Shoes" is not a category on this site — it was left out/);
+    expect(p.subcategory).toBe('Shoes');
+    expect(body.rows[0].warnings.join(' ')).toMatch(/created under/);
   });
 
   it('a scrambled name is read as the name it is: `Liu &amp; Qu` stores as `Liu & Qu`', async () => {

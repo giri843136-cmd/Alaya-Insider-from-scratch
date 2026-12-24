@@ -79,7 +79,7 @@ describe('cron secret verification', () => {
     ];
     for (const route of routes) {
       const source = fs.readFileSync(path.join(process.cwd(), route), 'utf8');
-      expect(`${route}: ${source.includes('verifyCronSecret(')}`).toBe(`${route}: true`);
+      expect(`${route}: ${source.includes('verifyCronSecret(') || source.includes('isCronAuthorized(')}`).toBe(`${route}: true`);
       // No route may keep its own string comparison against the secret.
       expect(`${route}: ${/trim\(\)\s*===\s*(secret|expected)/.test(source)}`).toBe(`${route}: false`);
     }

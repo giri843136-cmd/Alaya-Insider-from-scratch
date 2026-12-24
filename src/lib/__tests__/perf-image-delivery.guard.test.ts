@@ -57,12 +57,12 @@ const PUBLIC_SURFACES = [
  */
 const RAW_IMG_ALLOWED = new Map([
   ['src/components/public/ProductGallery.tsx', 'gallery stage: intrinsic ratio varies per upload'],
-  ['src/components/public/ProductCard.tsx', 'linked supplier CDN image (isLinkedSupplierImage)'],
   ['src/components/public/ProductRail.tsx', 'linked supplier CDN image (isLinkedSupplierImage)'],
+  ['src/components/public/SupplierImg.tsx', 'linked supplier CDN image (isLinkedSupplierImage); also fallbacks broken hotlinks to the placeholder'],
 ]);
 
 /** Files whose raw <img> must be gated on the linked-supplier predicate. */
-const RAW_IMG_NEEDS_LINK_GUARD = ['src/components/public/ProductCard.tsx', 'src/components/public/ProductRail.tsx'];
+const RAW_IMG_NEEDS_LINK_GUARD = ['src/components/public/ProductRail.tsx'];
 
 describe('image delivery', () => {
   it('every public surface sends its photographs through next/image', () => {
@@ -77,13 +77,16 @@ describe('image delivery', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('the raw <img> exceptions are exactly the two documented kinds', () => {
-    const withRaw = PUBLIC_SURFACES.filter((f) => /<img[\s>]/.test(code(f)));
+  it('the raw <img> exceptions are exactly the documented kinds', () => {
+    const withRaw = [
+      ...PUBLIC_SURFACES.filter((f) => /<img[\s>]/.test(code(f))),
+      ...( /<img[\s>]/.test(code('src/components/public/SupplierImg.tsx')) ? ['src/components/public/SupplierImg.tsx'] : []),
+    ];
     expect(withRaw.sort()).toEqual(
       [
         'src/components/public/ProductGallery.tsx',
-        'src/components/public/ProductCard.tsx',
         'src/components/public/ProductRail.tsx',
+        'src/components/public/SupplierImg.tsx',
       ].sort(),
     );
   });

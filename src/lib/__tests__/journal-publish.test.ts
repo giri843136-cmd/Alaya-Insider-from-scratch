@@ -21,7 +21,7 @@ db.exec(`
   CREATE TABLE article_categories (id TEXT PRIMARY KEY, name TEXT, slug TEXT);
   CREATE TABLE articles (
     id TEXT PRIMARY KEY, title TEXT, slug TEXT UNIQUE, subtitle TEXT, featured_image TEXT,
-    category_id TEXT, content TEXT, excerpt TEXT, reading_time INTEGER, status TEXT,
+    category_id TEXT, author_id TEXT, content TEXT, excerpt TEXT, reading_time INTEGER, status TEXT,
     is_featured INTEGER, seo_title TEXT, seo_description TEXT, canonical_url TEXT,
     tags TEXT, related_products TEXT, related_articles TEXT, published_at TEXT,
     created_at TEXT, updated_at TEXT
@@ -30,6 +30,11 @@ db.exec(`
 for (const [name, slug] of [
   ['Buying Guides', 'buying-guides'],
   ['How To', 'how-to'],
+  ['Comparisons', 'comparisons'],
+  ['Ideas', 'ideas'],
+  ['Inspiration', 'inspiration'],
+  ['Product Reviews', 'product-reviews'],
+  ['Trends', 'trends'],
 ]) {
   db.prepare('INSERT INTO article_categories VALUES (?,?,?)').run(name, name, slug);
 }

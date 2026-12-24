@@ -31,11 +31,11 @@ describe('the cron discovery route is unambiguous about its verbs', () => {
   it('POST does the work itself, not a hop through GET', () => {
     const post = route().slice(route().indexOf('export async function POST'));
     // A POST that only forwards to GET is the shape that was refused.
-    expect(post).toMatch(/verifyCronSecret|runAll|run-all/);
+    expect(post).toMatch(/verifyCronSecret|isCronAuthorized|runAll|run-all/);
   });
 
-  it('still answers GET, so an existing caller is not broken', () => {
-    expect(route()).toMatch(/export async function GET/);
+  it('is POST-only: state-changing cron jobs no longer answer GET', () => {
+    expect(route()).not.toMatch(/export async function GET/);
   });
 
   it('the schedule sends the verb the route defines', () => {

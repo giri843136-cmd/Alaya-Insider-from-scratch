@@ -5,11 +5,23 @@ import * as T from 'three';
 // follow the portrait. The unseen surfaces use separate cloth/hair swatches.
 export function couture({ root, look, obj, ball, tor, tube }) {
   const { male, portrait, color, short, bag, trouser } = look;
+  // Skin tones: 0 fair, 1 medium, 2 deep, 3 rich. The portrait texture is
+  // multiplied by the tone and ear/jewellery accents use matching tints, so
+  // the model is not always the single tone printed on the source photo.
+  const skinTones = ['#ffffff', '#f2c9a4', '#cf9266', '#9a6540'];
+  const earTones = ['#bb7757', '#c98a5e', '#a06a42', '#7d4f30'];
+  const skinTone = Math.min(3, Math.max(0, look.skinTone || 0));
   const skin = new T.MeshBasicMaterial({ map: portrait, toneMapped: false });
+  skin.color.set(skinTones[skinTone]);
   const fabric = skin.clone();
   fabric.color.set(color);
   const pants = skin.clone();
   pants.color.set(trouser || '#ffffff');
+  const hemRatio=look.hem??(short?0.3:0);
+  const hemY=424-183*hemRatio;
+  const footwear=look.shoe?new T.MeshStandardMaterial({color:look.shoe,roughness:0.62}):skin;
+  const skirtFabric=fabric.clone();
+  if(look.bottom)skirtFabric.color.set(look.bottom);
   const hair = '#211915';
   function loft(rows, material, back, design = '') {
     const points = [],
@@ -39,15 +51,18 @@ export function couture({ root, look, obj, ball, tor, tube }) {
             1.7 * bump(center, 56, 7, 3) -
             1.6 * (bump(center - 8, 39, 6, 3) + bump(center + 8, 39, 6, 3));
         }
-        const hem = skirt && short ? Math.max(0, y - 241) * 0.3 : 0;
-        points.push(x - 181 + s * fold, 266 - y + hem, z);
+        const hem=skirt?Math.max(0,y-241)*hemRatio:0;
+        const taper=skirt?(look.shape||0)*Math.min(1,Math.max(0,(y-235)/175)):0;
+        const inset=taper*0.47;
+        z-=c*depth*inset;
+        points.push(x - 181 + s * fold - s * (right-left)*inset/2, 266 - y + hem, z);
         const [u, v] = back ? back(x, y, s, c) : [x, y];
         // Never project the handbag or wrist onto the dress underneath.
         const hidden = skirt && y > 245 && y < 399 && x < 151;
         const front = j <= steps / 2;
         // The source portrait has a maxi skirt. Newly visible calves must
         // sample the lower leg instead of exposing the original fabric.
-        const leg = design === 'calf';
+        const leg = design === 'calf'||design==='cloth';
         const sourceX = leg || !front ? u : hidden ? 152 + (151 - x) * 0.45 : x;
         const sourceY = leg || !front ? v : y;
         uv.push(sourceX / 362, 1 - sourceY / 538);
@@ -112,21 +127,39 @@ export function couture({ root, look, obj, ball, tor, tube }) {
           [68, 177, 186, 6, 17],
         ],
     skin,
-    (_x, _y, s, c) => [180 + s * 13, 15 - c * 4],
+    (_x, _y, s, c) => [181 + s * 4, Math.min(12, Math.max(3, 8 - c * 3))],
     'face',
   );
-  if (!male && look.jewels) {
+  if (look.jewels) {
     // The chain follows the collar edge around the neck and drops to a pendant.
-    const gold = '#dfa951';
+    const gold = look.metal||'#dfa951';
     tube([[-12,192,4],[-14,185,14],[-11,174,24],[0,157,30],[11,174,24],[14,185,14],[12,192,4]],1.03,gold,0.66);
     tor(3.6,0.88,gold,0,153,31,0.68);
     ball(2.8,3.5,1.5,'#f9eada',0,153,31,0.22);
-    for(const y of [18,22]) tor(8.2,1.2,gold,-57,y,30,0.65).rotation.x=Math.PI/2;
+    // Earrings sit on the ears (model x ±18, y 220) — previously at x ±57,
+    // floating ~38 units beside the head.
+    for (const side of [-1, 1]) tor(4.4, 1.1, gold, side * 18, 220, 4, 0.65).rotation.x = Math.PI / 2;
   }
-  if (!male) ball(15, 15, 14, hair, 0, 222, -22);
+  const metal=look.metal||'#dfa951';
+  if(!male&&(look.bracelet??look.jewels)){
+    for(const y of [18,22]) tor(8.2,1.2,metal,-57,y,30,0.65).rotation.x=Math.PI/2;
+  }
+  if(look.watch){
+    const [x,y,z]=male?[52,46,11]:[-57,24,29];
+    tor(10,2.4,'#463126',x,y,z,0.23).rotation.x=Math.PI/2;
+    ball(6.3,6.3,2.2,metal,x,y,z+10,0.72);
+    ball(5,5,1.6,'#fbefda',x,y,z+11,0.12);
+    tube([[x-2,y+2,z+13],[x,y,z+13],[x+3,y+1,z+13]],0.42,'#312622');
+  }
+  if(male&&look.belt){
+    loft([[200,141,224,30],[209,140,226,33]],new T.MeshStandardMaterial({color:look.belt}),null);
+    ball(7,4,1.4,metal,0,61,33,0.6);
+  }
+  // Hair for both genders — the man previously had no hair at all.
+  ball(15, 15, 14, hair, 0, 222, -22);
   for (const side of [-1, 1]) {
-    ball(3, 7, 4, male ? '#955b40' : '#bb7757', side * 19, 222, 0);
-    if (!male) tor(3.7, 0.85, '#d9a04e', side * 18, 209, 4, 0.74);
+    ball(3, 7, 4, earTones[skinTone], side * 19, 222, 0);
+    if (!male && look.earrings !== false) tor(3.7, 0.85, metal, side * 18, 209, 4, 0.74);
   }
   const nape = (_x, y, s) => [181 + s * 9, Math.min(76, Math.max(70, y))];
   loft(
@@ -143,6 +176,16 @@ export function couture({ root, look, obj, ball, tor, tube }) {
   const back = (_x, y, s) => [156 + 11 * s, Math.max(103, Math.min(161, y))];
   const sleeve = (_x, y, s) => [121 + 6 * s, Math.max(y, 117)];
   const foot = (_x, _y, s) => [162 + s * 6, 507];
+  // Belt at the waist (model y 96) and a watch on the left wrist — both
+  // portraits wear them; neither existed in the geometry before.
+  tor(29, 2.1, '#4a2c1a', 0, 96, 2, 0.35).rotation.x = Math.PI / 2;
+  tor(5.6, 1.5, '#dfa951', male ? -55 : -52, male ? 18 : -22, 18, 0.75);
+  ball(4.6, 4.6, 2.2, '#1c2530', male ? -55 : -52, male ? 18 : -22, 20, 0.5);
+  if (look.jewels) {
+    // Sunglasses when jewellery is on: two lenses and a bridge across the face.
+    for (const side of [-1, 1]) ball(7, 5, 3, '#14181f', side * 12, 245, 22, 0.55);
+    tube([[-12, 245, 22], [0, 247, 22], [12, 245, 22]], 1.1, '#14181f', 0.55);
+  }
   if (male) {
     loft(
       [
@@ -240,29 +283,35 @@ export function couture({ root, look, obj, ball, tor, tube }) {
       pants,
       weave,
     );
+    // Socks above the ankle, then leather loafers over the feet (the
+    // portraits wear loafers; the model previously had bare skin-coloured feet).
+    const sock = skin.clone(); sock.map = null; sock.color.set('#e8e2d6');
+    const shoe = skin.clone(); shoe.map = null; shoe.color.set('#6b3f27');
+    loft([[458, 140, 174, 20, 1], [476, 140, 173, 20, 1], [492, 142, 172, 19, 2]], sock, weave);
+    loft([[458, 184, 218, 20, 1], [476, 183, 217, 20, 1], [492, 184, 216, 19, 2]], sock, weave);
     loft(
       [
-        [482, 153, 172, 12, 0],
-        [500, 150, 172, 19, 5],
-        [512, 143, 168, 32, 15],
-        [520, 142, 167, 32, 15],
-        [524, 148, 162, 25, 15],
+        [482, 152, 173, 13, 1],
+        [500, 149, 174, 20, 6],
+        [512, 142, 170, 33, 16],
+        [520, 141, 169, 33, 16],
+        [524, 147, 163, 26, 16],
       ],
-      skin,
+      footwear,
       foot,
     );
     loft(
       [
-        [483, 183, 201, 12, 0],
-        [500, 183, 204, 19, 5],
-        [512, 185, 209, 32, 15],
-        [520, 185, 209, 32, 15],
-        [524, 189, 205, 25, 15],
+        [483, 182, 202, 13, 1],
+        [500, 182, 205, 20, 6],
+        [512, 184, 210, 33, 16],
+        [520, 184, 210, 33, 16],
+        [524, 188, 206, 26, 16],
       ],
-      skin,
+      footwear,
       foot,
     );
-    ball(4, 5, 2, '#c8b69c', 60, 31, 25, 0.65);
+    if(!look.watch)ball(4, 5, 2, '#c8b69c', 60, 31, 25, 0.65);
   } else {
     loft(
       [
@@ -324,18 +373,33 @@ export function couture({ root, look, obj, ball, tor, tube }) {
         [414, 117, 254, 51, 2],
         [424, 143, 233, 46, 2],
       ],
-      fabric,
+      skirtFabric,
       (_x, y, s) => [164 + 10 * s, y],
       'skirt',
     );
+    if(look.kurta){
+      // Taper the sleeve over the upper arm. Sample the tunic's own cloth on
+      // both sides so exposed skin never becomes part of its printed surface.
+      const sleeveUV=(_x,y,s)=>[158+s*9,111+(y-90)*0.46];
+      const legUV=(_x,y,s)=>[161+s*11,242+(y-318)*0.84];
+      for(const sign of [-1,1]){
+        const at=(y,off,r,depth,z)=>[y,181+sign*off-r,181+sign*off+r,depth,z];
+        loft([at(316,18,16,19,0),at(361,18,17,19,0),at(409,17,16,18,1),
+          at(441,16,14,15,1),at(472,14,13,13,2),at(478,14,14,14,2),
+          at(484,14,13,13,1),at(490,14,14,13,2)],pants,legUV,'cloth');
+        loft([at(88,35,3,5,0),at(93,41,8,11,1),at(101,46,12,14,1),
+          at(119,50,13,15,2),at(143,51,12,14,3),at(166,51,11,12,5),
+          at(181,50,12,13,7),at(193,50,11,12,9)],fabric,sleeveUV,'cloth');
+      }
+    }
     const calf = (x, y, s) => {
-      const t = Math.min(1, Math.max(0, (y - (short ? 366 : 426)) / (short ? 122 : 62)));
+      const t = Math.min(1, Math.max(0, (y-hemY)/(488-hemY)));
       const centre = x < 181 ? 164 + 7 * t : 198 - 5 * t;
       return [centre + s * (8 - 3 * t), 430 + 56 * t];
     };
     loft(
       [
-        [350, 153, 176, 14, 0],
+        [Math.min(350,hemY-15), 153, 176, 14, 0],
         [378, 153, 176, 13, 2],
         [407, 152, 176, 15, 2],
         [424, 154, 175, 14, 2],
@@ -348,7 +412,7 @@ export function couture({ root, look, obj, ball, tor, tube }) {
     );
     loft(
       [
-        [350, 187, 209, 14, 1],
+        [Math.min(350,hemY-15), 187, 209, 14, 1],
         [378, 187, 209, 13, 2],
         [407, 186, 210, 15, 1],
         [424, 187, 209, 14, 1],
@@ -359,32 +423,34 @@ export function couture({ root, look, obj, ball, tor, tube }) {
       calf,
       'calf',
     );
+    const shoe = skin.clone(); shoe.map = null; shoe.color.set('#5e3320');
     loft(
       [
-        [489, 165, 179, 10, 1],
-        [500, 162, 180, 15, 6],
-        [510, 157, 182, 30, 14],
-        [517, 158, 181, 29, 14],
-        [520, 163, 178, 22, 14],
+        [489, 164, 180, 11, 1],
+        [500, 161, 181, 16, 7],
+        [510, 156, 183, 31, 15],
+        [517, 157, 182, 30, 15],
+        [520, 162, 179, 23, 15],
       ],
-      skin,
+      footwear,
       foot,
     );
     loft(
       [
-        [489, 187, 198, 10, 1],
-        [500, 185, 202, 15, 6],
-        [510, 185, 208, 30, 14],
-        [517, 185, 208, 29, 14],
-        [520, 189, 203, 22, 14],
+        [489, 186, 199, 11, 1],
+        [500, 184, 203, 16, 7],
+        [510, 184, 209, 31, 15],
+        [517, 184, 209, 30, 15],
+        [520, 188, 204, 23, 15],
       ],
-      skin,
+      footwear,
       foot,
     );
     if (bag) {
       const leather = skin.clone();
       leather.color.set(bag === '#53221b' ? '#ffffff' : bag === '#151319' ? '#332d34' : '#f7e6c5');
       if (bag === '#f7e6c5') leather.map = null;
+      if(look.metal){leather.map=null;leather.color.set(bag);}
       loft(
         [
           [313, 106, 131, 7, 46],
@@ -408,6 +474,17 @@ export function couture({ root, look, obj, ball, tor, tube }) {
         bag,
       );
       ball(2.5, 3, 1, '#bc8f51', -67, -72, 60, 0.65);
+    }
+  }
+  if(look.shoe){
+    const soles=male?[[-26,-256],[16,-256]]:[[-12,-252],[15,-252]];
+    for(const [x,y] of soles){
+      ball(12.5,2.4,30,'#654b39',x,y,14);
+      if(look.trainers){
+        ball(12.7,2.1,31,'#eee8df',x,y+1,14);
+        for(let k=0;k<3;k++)tube([[x-6,y+10+k*3,37-k*2],[x,y+11+k*3,39-k*2],
+          [x+6,y+10+k*3,37-k*2]],0.88,'#faf6eb');
+      }
     }
   }
   root.name = male ? 'Linen shirt and tailored trousers' : 'Belted shirt dress';

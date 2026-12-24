@@ -85,7 +85,11 @@ const nextConfig = {
     // this switch exists so a broken optimizer is a config decision on the
     // host rather than a code change.
     unoptimized: process.env.IMAGE_UNOPTIMIZED === '1',
-    deviceSizes: [640, 750, 828, 1080, 1200, 1920, 2048, 3840],
+    // No layout needs a 3840 source: heroes are `unoptimized` (native file)
+    // and every other <Image> carries `sizes`, so the browser picks from
+    // srcset. Without the 3840 cap Next still emitted it as the fallback
+    // `src` on every sized image (journal cards fetched w=3840).
+    deviceSizes: [640, 750, 828, 1080, 1200, 1920, 2048],
     imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
     formats: ['image/webp', 'image/avif'],
     minimumCacheTTL: 60,

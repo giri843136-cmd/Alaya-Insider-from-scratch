@@ -87,10 +87,18 @@ export function reconcileAmazonAvailability(options: { dryRun?: boolean } = {}):
   const apply = db.prepare('UPDATE products SET availability = ? WHERE id = ?');
 
   const writes: Array<[string, string]> = [];
+  const staleAfterMs = 7 * 24 * 3_600_000;
   for (const row of rows) {
     const cached = cache.get(row.asin);
     if (!cached) { report.untouched += 1; continue; }
     report.matched += 1;
+    // A cache row older than a week proves nothing about today: drop the
+    // verdict instead of leaving a stale in_stock/out_of_stock on the page.
+    if (cached.fetched_at && Date.now() - Date.parse(cached.fetched_at) > staleAfterMs) {
+      if (row.availability) writes.push(['', row.id]);
+      report.untouched += 1;
+      continue;
+    }
 
     const available = availabilityFromCacheRow(cached);
     if (available === null) { report.untouched += 1; continue; }

@@ -32,7 +32,9 @@ export type VisitorStore = 'in' | 'us';
 export const GEO_DB_DEFAULT = './data/GeoLite2-Country.mmdb';
 
 let geoReader: any = null;
-let geoReaderTried = false;
+let geoReaderTriedAt = 0;
+// Retry a failed load periodically: a .mmdb dropped in after boot (or a
+// cron refresh) must not stay invisible for the life of the process.
 
 function geoDbPath(): string {
   return path.resolve(process.cwd(), process.env.GEOIP_DB_PATH || GEO_DB_DEFAULT);
@@ -40,8 +42,9 @@ function geoDbPath(): string {
 
 /** Lazy MaxMind reader — returns null when the .mmdb file is missing. */
 export function getGeoReader(): any {
-  if (geoReaderTried) return geoReader;
-  geoReaderTried = true;
+  if (geoReader) return geoReader;
+  if (Date.now() - geoReaderTriedAt < 60_000) return null;
+  geoReaderTriedAt = Date.now();
   try {
     if (!fs.existsSync(geoDbPath())) return null;
     const maxmind = require('maxmind') as { openSync: (f: string) => any };
@@ -77,7 +80,9 @@ function firstHeader(headers: Headers | Record<string, string>, name: string): s
 
 function clientIp(headers: Headers | Record<string, string>): string {
   const fwd = firstHeader(headers, 'x-forwarded-for');
-  if (fwd) return fwd.split(',')[0].trim();
+  // Use the LAST entry: proxies append, so the last hop is the one the edge
+  // added; the first entry is client-supplied and spoofable.
+  if (fwd) { const parts = fwd.split(',').map((v) => v.trim()).filter(Boolean); if (parts.length) return parts[parts.length - 1]; }
   const real = firstHeader(headers, 'x-real-ip');
   if (real) return real.trim();
   return '';

@@ -86,13 +86,16 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
   // emit the SAME gated title/excerpt as the <head> (one decision).
   const display = safeArticleDisplay(article);
 
+  // Same category first; fill with the newest other articles so single-
+  // article categories still show a related section.
   const relatedArticles = db.prepare(`
     SELECT a.id, a.title, a.slug, a.excerpt, a.featured_image, ac.name as category_name, a.updated_at, a.test_method,
            a.test_period, a.reviewer_name, a.reviewer_date, a.verdict
     FROM articles a LEFT JOIN article_categories ac ON a.category_id = ac.id
-    WHERE a.category_id = ? AND a.id != ? AND a.status = 'published' AND a.deleted_at IS NULL
+    WHERE a.id != ? AND a.status = 'published' AND a.deleted_at IS NULL
+    ORDER BY CASE WHEN a.category_id = ? THEN 0 ELSE 1 END, a.published_at DESC
     LIMIT 3
-  `).all(article.category_id, article.id);
+  `).all(article.id, article.category_id);
 
   const disclosure = (db.prepare("SELECT value FROM site_settings WHERE key = 'affiliate_disclosure'").get() as any)?.value || '';
   const publishedDate = article.published_at ? new Date(article.published_at).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) : '';
@@ -159,20 +162,29 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
         const slugs = parseRelatedProducts(article.related_products);
         if (slugs.length === 0) return null;
         const bySlug = getDb().prepare(
-          "SELECT name, slug FROM products WHERE slug = ? AND status = 'published' AND deleted_at IS NULL"
+          `SELECT p.name, p.slug, p.primary_image, b.name AS brand_name
+           FROM products p LEFT JOIN brands b ON b.id = p.brand_id
+           WHERE p.slug = ? AND p.status = 'published' AND p.deleted_at IS NULL`
         );
         const rows = slugs.map((s: string) => bySlug.get(s.toLowerCase()) as any).filter(Boolean);
         if (rows.length === 0) return null;
         return (
           <div className="mt-10 border border-gray-100 rounded-lg p-5 bg-gray-50">
             <h2 className="text-sm font-semibold text-accent mb-3">Products referenced in this article</h2>
-            <ul className="space-y-2">
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
               {rows.map((p: any) => (
-                <li key={p.slug}>
-                  <Link href={`/product/${p.slug}`} className="break-words text-sm text-accent underline underline-offset-2">{p.name}</Link>
-                </li>
+                <Link key={p.slug} href={`/product/${p.slug}`} className="group block overflow-hidden rounded-[14px] border border-line bg-white">
+                  {p.primary_image && (
+                    <Image src={p.primary_image} alt={p.name} width={420} height={530} sizes="(max-width: 768px) 50vw, 280px" className="aspect-[42/53] w-full object-cover" referrerPolicy="no-referrer" loading="lazy" />
+                  )}
+                  <div className="p-3">
+                    {p.brand_name && <p className="text-[10px] uppercase tracking-[0.12em] text-ink-muted">{p.brand_name}</p>}
+                    <h3 className="mt-1 line-clamp-2 text-[13px] font-medium leading-snug group-hover:text-accent">{p.name}</h3>
+                    <p className="mt-2 text-[11px] text-ink-muted">View details →</p>
+                  </div>
+                </Link>
               ))}
-            </ul>
+            </div>
           </div>
         );
       })()}
@@ -199,7 +211,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
                 {/* UNIT V1: related-article card titles pass the SAME title
                     gate as the detail pages and index cards — one decision
                     for every emitted title. */}
-                <h3 className="text-sm font-medium text-gray-800 group-hover:text-accent line-clamp-2">{
+                <h3 className="break-words text-sm font-medium text-gray-800 group-hover:text-accent line-clamp-2">{
                   stripTitleClaims(a.title || '', {
                     judgmentBasis: hasArticleTestBasis(a),
                     testBasis: hasArticleTestBasis(a),

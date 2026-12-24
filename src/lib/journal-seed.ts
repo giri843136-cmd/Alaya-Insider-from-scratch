@@ -33,6 +33,8 @@ export type JournalSeed = {
   reading_time: number;
   is_featured: number;
   status: 'published' | 'draft';
+  /** Keywords used to attach real, live products to the article at seed time. */
+  product_keywords?: string[];
 };
 
 export const JOURNAL_SEEDS: JournalSeed[] = [
@@ -61,7 +63,7 @@ export const JOURNAL_SEEDS: JournalSeed[] = [
 <p>A wooden board can be sanded. A metal mill can be refilled and its burr replaced. A ceramic that chips is finished. If no part can be renewed and no surface restored, you are renting the object for however long it survives.</p>
 
 <h2>How this site uses that</h2>
-<p>Our <a href="/collections/quiet-luxury">Quiet Luxury</a> collection is built from the home, table and bath departments with a price floor, and it deliberately excludes accessories. It is a place to start looking, not a verdict on any single object — the four questions above still decide.</p>
+<p>Our <a href="/collections">collections</a> is built from the home, table and bath departments with a price floor, and it deliberately excludes accessories. It is a place to start looking, not a verdict on any single object — the four questions above still decide.</p>
 
 <p>Next: read <a href="/journal/choosing-for-small-spaces">choosing for small spaces</a>.</p>`,
   },
@@ -150,6 +152,116 @@ export const JOURNAL_SEEDS: JournalSeed[] = [
 <p>The only question that stops a bad purchase. A sale creates urgency; it does not create need.</p>
 
 <h2>Using this site</h2>
-<p>We show the current price, the materials a listing states, and where the price came from. When we cannot verify something, we say so rather than filling the gap — see how our <a href="/collections/quiet-luxury">collections</a> are put together.</p>`,
+<p>We show the materials a listing states, where the listing came from, and what we have not verified. Prices live with the retailer — we do not republish them. When we cannot verify something, we say so rather than filling the gap — see how our <a href="/collections">collections</a> are put together.</p>`,
+  },
+  {
+    slug: 'speakers-vs-soundbars',
+    title: 'Speakers or a Soundbar? What the Room Decides',
+    subtitle: 'Two ways to hear the same film, chosen by size and seating, not by loudness',
+    excerpt: 'A soundbar and a pair of speakers solve different room problems. Here is how to tell which problem you actually have.',
+    category_slug: 'comparisons',
+    reading_time: 5,
+    is_featured: 0,
+    status: 'published',
+    product_keywords: ['speaker', 'soundbar'],
+    content: `<p>Both do one job: make the television sound like more than a television. They differ in how they fill a room.</p>
+<h2>Start with the seating distance</h2>
+<p>If you sit within two metres of the screen, a soundbar placed under it is usually the simpler fit. If you sit further back, separate speakers spread sound across the room instead of pointing it at the sofa.</p>
+<h2>Check the room, not the specification sheet</h2>
+<p>Small, hard-surfaced rooms bounce sound around. Larger rooms absorb it. A listing that names dimensions and materials is more useful than one that only names a wattage.</p>
+<h2>Power and placement are the same decision</h2>
+<p>A speaker you cannot place where it belongs will not sound right anywhere. Measure the shelf, the stand and the distance to the nearest wall before you look at anything else.</p>
+<h2>What to compare here</h2>
+<p>Browse the audio shelves side by side and compare the room each one is described for — not the loudest claim on the page.</p>`,
+  },
+  {
+    slug: 'what-to-look-for-in-a-travel-bag',
+    title: 'What to Look for in a Travel Bag',
+    subtitle: 'The checks that matter before the bag leaves the shop',
+    excerpt: 'Weight, opening, straps and the inside pocket you will actually use. The five checks that decide whether a bag earns its keep.',
+    category_slug: 'ideas',
+    reading_time: 4,
+    is_featured: 0,
+    status: 'published',
+    product_keywords: ['backpack', 'suitcase', 'trolley'],
+    content: `<p>A travel bag is judged on the third trip, not the first. These are the checks worth doing before it leaves the shop.</p>
+<h2>1. Lift it empty</h2>
+<p>Carry it for a minute with nothing in it. The weight you notice now is the weight you will carry every day of the trip.</p>
+<h2>2. Open it like you will pack it</h2>
+<p>A wide opening beats a clever one. If you cannot get your hand to the bottom, you will not use the space.</p>
+<h2>3. Check the straps and handles</h2>
+<p>Padding that is too thin disappears by day two. Pull the handle hard; it should not flex.</p>
+<h2>4. Look for one pocket you will use</h2>
+<p>A document pocket, a bottle pocket, a pocket for the cable you always lose. One honest pocket beats four decorative ones.</p>
+
+<h2>5. Test it packed, not empty</h2>
+<p>Fill it with what you actually carry — the shoes, the layer, the book — and walk around the room. A bag that is comfortable empty and miserable full is the most common bad buy in this category. If the straps dig in or the base sags, no colour will fix it.</p>
+
+<h2>6. Check what it cannot do</h2>
+<p>Every bag trades something away: a hard case protects and resists; a soft bag folds and disappears. Name the trade before you buy, so the thing you gave up is a decision rather than a surprise on the first trip.</p>`,
+  },
+  {
+    slug: 'a-quieter-room',
+    title: 'A Quieter Room: Small Changes That Add Up',
+    subtitle: 'Lighting, texture and one good chair — the pieces that make a room feel calmer',
+    excerpt: 'A room feels calmer when its surfaces do less. A short list of the pieces that tend to add up to that feeling.',
+    category_slug: 'inspiration',
+    reading_time: 4,
+    is_featured: 0,
+    status: 'published',
+    product_keywords: ['lamp', 'armchair', 'chair'],
+    content: `<p>Calm is rarely one big purchase. It is usually three small ones that agree with each other.</p>
+<h2>Light first</h2>
+<p>A lamp you can dim changes a room more than a new colour. Check the shade and the switch before anything else.</p>
+<h2>One chair, properly chosen</h2>
+<p>Measure the space it will sit in, and sit in it if you can. A chair that fits the room and the person is worth more than a chair that only fits a photograph.</p>
+<h2>Texture over decoration</h2>
+<p>A woven throw, a stoneware bowl, a wooden board. Surfaces that age visibly tend to calm a room in a way that logos do not.</p>
+<h2>Leave room</h2>
+<p>The empty surface is part of the design. If every shelf is full, nothing in the room can be noticed.</p>
+<h2>Start with the least expensive change</h2>
+<p>Change one surface first and live with it for a week. The pieces that still feel calm after a week are the ones worth repeating elsewhere.</p>`,
+  },
+  {
+    slug: 'what-we-checked-before-recommending-skincare',
+    title: 'What We Checked Before Recommending Skincare',
+    subtitle: 'Ingredients, claims and the questions a listing should answer',
+    excerpt: 'A skincare listing should name what is in it and what it is for. Here is the short list of checks we apply before a product appears here.',
+    category_slug: 'product-reviews',
+    reading_time: 5,
+    is_featured: 0,
+    status: 'published',
+    product_keywords: ['serum', 'moisturizer', 'face wash'],
+    content: `<p>We do not test every product we list, and we say so on the page. What we do check is whether the listing itself answers the questions a buyer needs answered.</p>
+<h2>Named ingredients, not promises</h2>
+<p>A product that names its active ingredients and their purpose is easier to judge than one that only promises a result.</p>
+<h2>Skin type and use</h2>
+<p>Check who the product is described for and how often it is meant to be used. A listing that skips both is asking you to guess.</p>
+<h2>Size and concentration</h2>
+<p>Compare the amount in the bottle and the concentration named on the label. Two products with the same name can be very different inside.</p>
+<h2>What we do not claim</h2>
+<p>We do not claim a product works on your skin. We record what the listing states, and we leave the judgement to you.</p>`,
+  },
+  {
+    slug: 'home-upgrades-that-make-sense-this-year',
+    title: 'Home Upgrades That Make Sense This Year',
+    subtitle: 'The categories worth a second look, and the ones to leave alone',
+    excerpt: 'Not every department deserves attention every year. These are the categories where listings have genuinely improved, and how to tell.',
+    category_slug: 'trends',
+    reading_time: 5,
+    is_featured: 0,
+    status: 'published',
+    product_keywords: ['air fryer', 'vacuum', 'lamp'],
+    content: `<p>Some departments change slowly and some change all at once. This is a snapshot of where the listings have moved, and where they have not.</p>
+<h2>Kitchen appliances: smaller is the story</h2>
+<p>Compact models for small counters are the clearest shift in the listings. Check the footprint against your counter before the capacity.</p>
+<h2>Cleaning: battery first</h2>
+<p>For cordless cleaners, runtime and weight decide more than the headline power figure. Look for both, stated plainly.</p>
+<h2>Lighting: dimmable, always</h2>
+<p>The listings that state dimming and colour temperature plainly are the ones worth comparing. The rest are asking you to guess.</p>
+<h2>What has not changed</h2>
+<p>Furniture still turns on measurements. A sofa that does not fit the room will not fit it next year either.</p>
+<h2>Check the listing, not the season</h2>
+<p>A trend is useful only when a listing names the thing that changed — a smaller footprint, a longer battery, a dimmer switch. If the listing cannot name it, the upgrade is marketing, not an upgrade.</p>`,
   },
 ];

@@ -71,7 +71,7 @@ const getProduct = cache(async function getProduct(slug: string) {
     WHERE p.category_id = ? AND p.id != ? AND p.status = 'published' AND p.deleted_at IS NULL
       AND (COALESCE(?, '') = '' OR p.subcategory_id = ?)
       AND COALESCE(p.availability, '') <> 'out_of_stock'
-    ORDER BY CASE WHEN p.brand_id = ? THEN 0 ELSE 1 END, p.created_at DESC, p.id ASC LIMIT 4`).all(
+    ORDER BY CASE WHEN p.brand_id = ? THEN 0 ELSE 1 END, COALESCE(p.click_count,0) DESC, COALESCE(p.rating,0) DESC, p.created_at DESC, p.id ASC LIMIT 12`).all(
       product.category_id, product.id, product.subcategory_id || null, product.subcategory_id || null, product.brand_id || null
     );
 
@@ -235,7 +235,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   // as one separator-joined string (the "4 images, 2 shown" defect,
   // 2026-11-30) — those products show every image they stored without being
   // re-imported.
-  const galleryImages = productGalleryImages(product.primary_image, (product as any).gallery_images);
+  const galleryImages = productGalleryImages(product.primary_image, (product as any).gallery_images, product.slug);
 
   const SubHeading = safeDescription.whyWeRecommend ? 'h3' : 'h2';
 
@@ -359,6 +359,11 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             </Link>
           )}
           {product.supplier && <p className="source-note">Details from the retailer’s listing. We haven’t tested this item.</p>}
+          {product.rating > 0 && (
+            <p className="mt-2 text-[13px] text-ink-muted">
+              Retailer rating: {Number(product.rating).toFixed(1)} out of 5{product.review_count > 0 ? ` (${product.review_count.toLocaleString('en-IN')} reviews)` : ''} — from the retailer listing, not our testing.
+            </p>
+          )}
           {safeDescription.description && (
             <p className="mt-4 text-[15px] leading-relaxed text-ink-muted">{safeDescription.description}</p>
           )}
@@ -508,7 +513,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         <p>Selected from the catalogue. Check colours, dimensions and compatibility before buying.</p>
       </div>}
 
-      {related.length > 0 && <ExploreTogether items={[product, ...related.slice(0, 2)].map((item: any) => ({ slug: item.slug, name: railLabel(item.name), brand: item.brand_name || undefined, image: item.primary_image || undefined }))} />}
+      {related.length > 0 && <ExploreTogether items={[product, ...related.slice(0, 4)].map((item: any) => ({ slug: item.slug, name: railLabel(item.name), brand: item.brand_name || undefined, image: item.primary_image || undefined }))} />}
 
       {related.length > 0 && (
         <section className="mt-16">
@@ -522,9 +527,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7" /></svg>
             </Link>
           </div>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-6">
-            {related.map((p: any, i: number) => <ProductCard key={p.id} product={p} index={i} />)}
-          </div>
+          <ProductRail title="You may also like" href="/products" linkLabel="All products" products={related} tone="light" />
         </section>
       )}
 

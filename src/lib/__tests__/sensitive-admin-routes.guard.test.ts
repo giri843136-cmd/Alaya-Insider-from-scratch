@@ -67,9 +67,11 @@ describe('sensitive administrative data requires privileged authorization', () =
     ['src/app/api/cron/geolite2/route.ts', 'user.permissions.settings'],
   ])('%s limits session-triggered cron work to the required permission', (file, permission) => {
     const source = read(file);
-    expect(source).toContain(`return !!user && (user.permissions.all || ${permission});`);
-    // The independent cron-secret header remains a supported machine credential.
-    expect(source).toContain('verifyCronSecret(req.headers)');
+    const expectedCall = permission === 'user.permissions.products' ? "isCronAuthorized(req, 'products')" : 'isCronAuthorized(req)';
+    expect(source).toContain(expectedCall);
+    // The independent cron-secret header remains a supported machine credential
+    // (checked inside the unified helper).
+    expect(read('src/lib/cron-auth.ts')).toContain('verifyCronSecret(req.headers)');
   });
 
   it('bounds newsletter listing pagination', () => {

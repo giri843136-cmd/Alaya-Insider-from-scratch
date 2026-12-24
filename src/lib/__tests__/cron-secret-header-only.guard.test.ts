@@ -12,7 +12,7 @@ describe('cron secrets are header-only', () => {
     // The header-only comparison lives in ONE audited helper (cron-auth.ts) so
     // four routes cannot drift apart. The helper reads headers only; its own
     // suite proves a query-string secret cannot authorize anything.
-    expect(source).toContain('verifyCronSecret(');
+    expect(source.includes('verifyCronSecret(') || source.includes('isCronAuthorized(')).toBe(true);
     expect(source).not.toMatch(/searchParams\.get\(['"]secret['"]\)/);
     expect(source).not.toContain("searchParams.get('secret')");
   });

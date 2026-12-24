@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
-import { verifyCronSecret } from '@/lib/cron-auth';
+import { verifyCronSecret, isCronAuthorized } from '@/lib/cron-auth';
 import { getLivePrices, productIndiaAsin, productUsAsin } from '@/lib/amazon-price';
 import { recordCronRun, configuredStores, getAllDiagnostics, type Store } from '@/lib/creators-api';
 
@@ -29,20 +29,13 @@ export const revalidate = 0;
 const MAX_ASINS_PER_RUN = 300;
 
 async function isAuthorized(req: NextRequest): Promise<boolean> {
-  // Secrets belong in headers, never query strings that may enter access logs.
-  if (verifyCronSecret(req.headers)) return true;
-  const user = await getAuthUser();
-  return !!user && (user.permissions.all || user.permissions.products);
+  return isCronAuthorized(req, 'products');
 }
 
 export async function POST(req: NextRequest) {
   return runRefresh(req);
 }
 
-// Some cron providers only issue GETs — accept them when authorized.
-export async function GET(req: NextRequest) {
-  return runRefresh(req);
-}
 
 interface StoreSummary { refreshed: number; live: number; fallback: number; asins: string[]; at?: string; }
 

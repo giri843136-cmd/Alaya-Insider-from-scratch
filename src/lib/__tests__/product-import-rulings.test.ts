@@ -115,7 +115,7 @@ describe('P4: the importer never invents pages and never lies about a row', () =
     expect(body.imported).toBe(0);
     expect(body.failed).toBe(1);
     expect(body.rows[0].ok).toBe(false);
-    expect(body.rows[0].error).toMatch(/^Unknown category "Ghost Category" — create it in the admin first/);
+    expect(body.rows[0].error).toMatch(/^Unknown category "Ghost Category" — no automatic placement matched/);
 
     const after = counts();
     expect(after.categories).toBe(before.categories); // no category invented

@@ -2,10 +2,16 @@
 import {useEffect,useRef,useState} from 'react';
 import Link from 'next/link';
 import {type Piece, type Wardrobe, type Occasion, roleNames, swatches, outfitUrl} from '@/lib/wardrobe';
-import {fitting} from '@/lib/fitting';
-import {SaveLook} from './SavedLooks';
+import dynamic from 'next/dynamic';
+import {previewFor} from '@/lib/look-preview';
+import {personalPicks} from '@/lib/closet';
+import {getRecent} from '@/lib/recently-viewed';
+import {getSaved} from '@/lib/wishlist';
+import PersonalRail from './PersonalRail';
+import {SaveLook,useLooks} from './SavedLooks';
 import css from './Looks.module.css';
 
+const Stage=dynamic(()=>import('../showroom/Showroom').then(m=>m.Stage),{ssr:false});
 function Picture({item,priority=false}:{item:Piece;priority?:boolean}){
   const [broken,setBroken]=useState(false);
   return broken?<span className={css.unavailable}>{roleNames[item.role]}<br/>Photo unavailable</span>:
@@ -32,7 +38,17 @@ export default function LookBoard({data,initial}:{data:Wardrobe;initial:Occasion
   const url=outfitUrl(anchor.slug,mode,slugs);
   const slot=plan.slots[edit];
   const colours=Array.from(new Set(all.map(p=>p.shade).filter(Boolean)));
-  const studio=fitting(anchor.name);
+  const [show3d,set3d]=useState(false);
+  const saved=useLooks();
+  const model=previewFor(all,data.male);
+  const studio=show3d&&model;
+  function personalise(){
+    const hearts=getSaved(),recent=getRecent();
+    if(!hearts.length&&!recent.length&&!saved.length){tell('Heart a favourite piece or save a look first.');return;}
+    const next=personalPicks(plan.slots,current,locked,hearts,recent,saved);
+    if(next.every((v,i)=>v===current[i])){tell('No closer match in the available options. Try a different occasion.');return;}
+    update(next,'Matched your saves and recently viewed colours. Pinned pieces stayed in place.');
+  }
   const canMix=plan.slots.some(s=>s.options.length>1);
   const locked=(i:number)=>pins.includes(mode+i);
   const canRemix=plan.slots.some((s,i)=>s.options.length>1&&!locked(i));
@@ -71,7 +87,15 @@ export default function LookBoard({data,initial}:{data:Wardrobe;initial:Occasion
           onClick={()=>{changeMode(e.mode);setUndo(null);tell('');setLink('');}}>{e.mode}</button>)}
       </div>
       <div className={css.composition}>
-        <div className={css.gallery} data-size={all.length}>
+        {model&&<div className={css.previewBar}>
+          <button className={css.previewToggle} aria-pressed={!studio} onClick={()=>set3d(false)}>Product photos</button>
+          <button className={css.previewToggle} aria-pressed={!!studio} onClick={()=>set3d(true)}>3D preview</button>
+        </div>}
+        {studio?<><div className={css.fitting}><Stage kind={0} title="Your outfit" look={studio}/></div>
+          <p className={css.disclosure}>Drag to rotate. The model approximates colours and silhouette. Check the photos for exact cuts, fabrics and prints.</p>
+          <div className={css.miniStrip}>{all.map((p,i)=><button key={p.slug} type="button" disabled={!i||plan.slots[i-1].options.length<2}
+            aria-label={(i?'Swap ':'Starting piece ')+roleNames[p.role]} onClick={()=>setEdit(i-1)}><Picture item={p}/>{i>0&&plan.slots[i-1].options.length>1&&<ChangeIcon/>}</button>)}</div>
+        </>:<div className={css.gallery} data-size={all.length}>
           {all.map((piece,i)=><div key={piece.slug} className={css.tile}>
             <Link href={'/product/'+piece.slug} prefetch={false} aria-label={'View '+piece.name}>
               <Picture item={piece} priority/>
@@ -79,11 +103,11 @@ export default function LookBoard({data,initial}:{data:Wardrobe;initial:Occasion
             </Link>
             {i>0&&plan.slots[i-1].options.length>1&&<button type="button" aria-label={'Swap '+plan.slots[i-1].label} onClick={()=>setEdit(i-1)}><ChangeIcon/></button>}
           </div>)}
-        </div>
+        </div>}
         <div className={css.caption}>
           <div className={css.palette} aria-label={'Outfit colours '+colours.join(', ')}>{colours.map(colour=><i key={colour} title={colour} style={{backgroundColor:swatches[colour]}}/>)}</div>
-          <span>{market} · {all.length} {all.length===1?'piece':'pieces'}</span>
-          {studio&&<Link prefetch={false} href={'/showroom?piece='+anchor.slug+'#showroom/fashion'}>Style in 3D ↗</Link>}
+          <span>{market} · {all.length} {all.length===1?'piece':'pieces'}</span>
+          {!model&&<Link prefetch={false} href="/showroom#atelier">Explore 3D styles ↗</Link>}
         </div>
       </div>
       <div className={css.details}>
@@ -93,6 +117,8 @@ export default function LookBoard({data,initial}:{data:Wardrobe;initial:Occasion
             <SaveLook value={{slug:anchor.slug,name:anchor.name,mode,picks:slugs}} feedback={tell}/>
             <button onClick={copy}>Copy link</button>
           </div>
+          {canMix&&<div className={css.personalRow}><button type="button" className={css.personal} disabled={!canRemix} onClick={personalise}>Style for me</button>
+            <span>Use my saves and recently viewed colours</span></div>}
           {link&&<input aria-label="Look link" readOnly value={link} onFocus={e=>e.currentTarget.select()} className={css.copy}/>}
           <div className={css.feedback} role="status">{message}{undo&&<button onClick={()=>update(undo,'Restored the previous combination.',true)}>Undo</button>}</div>
           {!data.restored&&<p>Some saved items are no longer available together. Showing current alternatives.</p>}
@@ -114,6 +140,7 @@ export default function LookBoard({data,initial}:{data:Wardrobe;initial:Occasion
         <p className={css.disclosure}>Each item opens its own product page. Check size, stock and current price with the retailer. We may earn a commission.</p>
       </div>
     </section>
+    <PersonalRail skip={anchor.slug} mode={mode}/>
     {data.starters.length>0&&<section className={css.more} id="start">
       <div className={css.line}><h2>Start with another piece</h2><Link href="/products?category=fashion">All fashion ↗</Link></div>
       <div className={css.scroll}>{data.starters.map(p=><Link key={p.slug} href={outfitUrl(p.slug,mode)} prefetch={false}>
@@ -128,7 +155,7 @@ export default function LookBoard({data,initial}:{data:Wardrobe;initial:Occasion
         <div className={css.alternatives}>{slot.options.map((p,index)=><button key={p.slug} aria-pressed={index===current[edit]} onClick={()=>{
           if(index===current[edit]){setEdit(-1);return;}
           update(current.map((v,i)=>i===edit?index:v),'Updated '+slot.label.toLowerCase()+'.');
-        }}><div><Picture item={p} priority/></div><small>{index===current[edit]?'Selected':'Use this piece'}</small><span>{p.name}</span></button>)}</div>
+        }}><div><Picture item={p}/></div><small>{index===current[edit]?'Selected':'Use this piece'}</small><span>{p.name}</span></button>)}</div>
       </div>
     </dialog>}
   </>;

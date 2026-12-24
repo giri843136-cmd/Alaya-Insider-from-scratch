@@ -4,6 +4,7 @@ import ProductCard from '@/components/public/ProductCard';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
 import { FiltersSidebar, MobileFilters, SortSelect } from './ProductsControls';
 import { getProductsPageData, getFilterFacets } from '@/lib/products-page-data';
+import LoadMore from './LoadMore';
 import { canonicalMeta, ogMeta } from '@/lib/seo';
 import { normalizeSearchInput } from '@/lib/search-input';
 
@@ -53,7 +54,7 @@ export default async function ProductsPage({ searchParams }: Props) {
   const query = {
     refinements:parseRefinements(k=>first(sp[k])),
     page: Math.max(1, parseInt(first(sp.page) || '1', 10) || 1),
-    limit: 20,
+    limit: Math.min(100, Math.max(20, parseInt(first(sp.limit) || '48', 10) || 48)),
     // `q` is accepted as an alias for `search` (the header overlay and most
     // people's muscle memory write ?q=), and the string goes through the same
     // normalization the search API uses — a trailing space is not a filter.
@@ -99,6 +100,7 @@ export default async function ProductsPage({ searchParams }: Props) {
       min_rating: query.minRating,
       editors_pick: query.editors_pick === 'true' ? 'true' : '',
       trending: query.trending === 'true' ? 'true' : '',
+      limit: query.limit !== 48 ? String(query.limit) : '',
     };
     for (const [k, v] of Object.entries(pairs)) if (v) params.set(k, v);
     if (p > 1) params.set('page', String(p));
@@ -272,6 +274,9 @@ export default async function ProductsPage({ searchParams }: Props) {
                 ))}
               </div>
 
+              {data.pagination.totalPages > 1 && (
+                <LoadMore baseQuery={new URLSearchParams({ search: query.search, ...query.refinements, atelier: query.atelier, category: query.category, brand: query.brand, sort: query.sort, min_price: query.minPrice, max_price: query.maxPrice, min_rating: query.minRating, editors_pick: query.editors_pick, trending: query.trending }).toString()} initialPage={data.pagination.page} totalPages={data.pagination.totalPages} limit={query.limit} />
+              )}
               {data.pagination.totalPages > 1 && (
                 <nav aria-label="Pagination" className="mt-12 flex flex-wrap items-center justify-center gap-2">
                   {data.pagination.page > 1 ? (

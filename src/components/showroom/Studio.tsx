@@ -128,11 +128,10 @@ export function StudioCover() {
         <button aria-label="Next feature" onClick={() => setPage((page + 1) % 3)}>
           →
         </button>
-        <span>0{page + 1}</span>
-        <i>
+        <span aria-label={`Feature ${page + 1} of 3`}>0{page + 1} / 03</span>
+        <i aria-hidden="true">
           <b style={{ width: ((page + 1) / 3) * 100 + '%' }} />
         </i>
-        03
       </div>
     </section>
   );
@@ -141,8 +140,9 @@ export function StudioCover() {
 export function StudioRooms({ departments }: { departments: Department[] }) {
   const tracks = useRef<HTMLDivElement>(null);
   const indexed = availableRooms(departments);
-  const rooms = departments.flatMap((d) => indexed.filter((room) => room.slug === d.slug))
-    .sort((a,b) => Number(b.is_live)-Number(a.is_live));
+  // Stable exhibits order: sorting by is_live reshuffled the homepage
+  // whenever a department went live between visits.
+  const rooms = departments.flatMap((d) => indexed.filter((room) => room.slug === d.slug));
   function move(dir: number) {
     const el = tracks.current;
     if (!el) return;
@@ -177,7 +177,7 @@ export function StudioRooms({ departments }: { departments: Department[] }) {
                 <div>
                   <Image
                     unoptimized
-                    src={'/studio/r' + id + '.webp'}
+                    src={id >= 0 ? '/studio/r' + id + '.webp' : '/studio/cover.webp'}
                     alt=""
                     loading="lazy"
                     width={623}

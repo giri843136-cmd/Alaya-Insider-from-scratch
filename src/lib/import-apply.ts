@@ -6,6 +6,7 @@ import slugify from 'slugify';
 import { amazonUrl, slugifyName, normalizeTitleKey, type ImportRow } from '@/lib/product-import';
 import type Database from 'better-sqlite3';
 import { findReplacementCharFieldErrors, validateProductPublish } from '@/lib/product-write-validation';
+import { classifyProduct, ensureCategory } from '@/lib/product-classifier';
 
 /**
  * UNIT B (owner, 2026-09-25): the import DECISION CORE, shared by the apply
@@ -236,6 +237,24 @@ export function resolveCategoryPlacement(
     (segments.length ? findCategoryId(db, segments[segments.length - 1]) : null);
 
   if (!resolved) {
+    // A NEW leaf from a feed is created under its category, but only when
+    // the cell names a real finer placement. A branch name that repeats
+    // the parent's own department (e.g. subcategory "Shoes" under
+    // "Women's Shoes & Sandals") is the sheet's branch-first artefact:
+    // leave it out with the historical warning instead of minting a
+    // duplicate node.
+    const isBranchRepeat = segments.some(
+      (seg) => findCategoryId(db, seg) && findCategoryId(db, seg) !== categoryId,
+    ) && segments.length === 1;
+    if (!isBranchRepeat) {
+      try {
+        const created = ensureCategory(db, segments[segments.length - 1] || cell, categoryId);
+        if (created) {
+          warnings.push(`subcategory "${cell}" did not exist — created under "${categoryCell}"`);
+          return { categoryId, subcategoryId: created, warnings };
+        }
+      } catch { /* fall through to the old warning */ }
+    }
     warnings.push(
       `subcategory "${cell}" is not a category on this site — it was left out so the product could still import; the product is filed under "${categoryCell}"`,
     );
@@ -554,18 +573,37 @@ export function insertProduct(
   // WHERE THE PRODUCT LIVES. The pair is resolved together because the owner's
   // sheet writes the leaf first and its branch second (see
   // resolveCategoryPlacement) — the placement decides BOTH ids or refuses.
-  const placed = resolveTaxonomyPlacement(db, row.department, row.category, row.subcategory);
+  let placed = resolveTaxonomyPlacement(db, row.department, row.category, row.subcategory);
+  // Auto-segregation: an unknown category is classified, not refused. The
+  // classifier matches the supplier category / title against the taxonomy
+  // (learned map first) and creates the category when the feed introduces a
+  // new one. Only a row with nothing to classify on still refuses.
+  let classification: ReturnType<typeof classifyProduct> | null = null;
+  if (!placed.categoryId) {
+    classification = classifyProduct(db, { name: row.name, supplier_category: row.supplier_category, category: row.category, subcategory: row.subcategory });
+    if (classification.categoryId) {
+      placed = { categoryId: classification.categoryId, subcategoryId: classification.subcategoryId, warnings: [`auto-classified: ${classification.note} (confidence ${Math.round(classification.confidence * 100)}%)`] };
+    }
+  }
   if (!placed.categoryId) {
     return {
       ...base,
       error:
         placed.error ||
-        `Unknown category "${row.category}" — create it in the admin first (importers never auto-create categories)`,
+        `Unknown category "${row.category}" — no automatic placement matched; set a category or supplier_category and re-import`,
     };
   }
-  const categoryId: string = placed.categoryId;
-  const subcategoryId: string | null = placed.subcategoryId;
+  let categoryId: string = placed.categoryId;
+  let subcategoryId: string | null = placed.subcategoryId;
   warnings.push(...placed.warnings);
+  // Preserve the supplier's own taxonomy on the row (previously discarded)
+  // and stamp the classifier's role/audience/shade tags at import time.
+  if (row.supplier_category) {
+    row.tags = Array.from(new Set([...(row.tags || []), `supplier-category:${row.supplier_category}`]));
+  }
+  if (classification && classification.tags.length) {
+    row.tags = Array.from(new Set([...(row.tags || []), ...classification.tags]));
+  }
   let brandId: string | null = null;
   if (row.brand) {
     const brand = ensureBrand(db, row.brand);
@@ -898,7 +936,9 @@ export function insertProduct(
   }
 
   const id = uuid();
-  const status = row.status;
+  // Confident auto-classifications publish straight away; the rest stay
+  // drafts for the review queue. An explicit status cell always wins.
+  const status = !row.statusSupplied && classification && classification.confidence >= 0.8 ? 'published' : row.status;
   const globalNetwork = row.global_affiliate_network || (row.us_asin ? 'Amazon Associates' : '');
   const indiaNetwork = row.india_affiliate_network || (row.india_asin ? 'Amazon Associates' : '');
   // Column/value pairs — literal-safe, no hand-counted placeholder lists.
@@ -1082,6 +1122,9 @@ export interface PreviewReport {
   rows: RowOutcome[];
   counts: Record<NonNullable<RowOutcome['decision']>, number> & { total: number };
   rowNumbers: Record<string, number[]>;
+  /** Rows filed by auto-classification or with placement warnings — the
+   *  review queue: an operator can check where these landed before applying. */
+  review: RowOutcome[];
 }
 
 /**
@@ -1116,5 +1159,6 @@ export function summarizePreview(rows: ImportRow[], results: RowOutcome[]): Prev
     rows: results.map((r, i) => ({ ...r, decision: decisions[i].d })),
     counts: { ...counts, total: rows.length } as PreviewReport['counts'],
     rowNumbers,
+    review: results.filter((r) => (r.warnings || []).some((w) => /auto-classified|created under|not under category/.test(w))),
   };
 }

@@ -27,7 +27,7 @@ import path from 'path';
 const API_ROOT = path.join(process.cwd(), 'src', 'app', 'api');
 
 /** Authorization helpers that actually run inside a handler. Must be CALLED. */
-const AUTH_CALL = /\b(getAuthUser|requireAdmin|requireUser|requirePermission|getUserFromRequest|assertAdmin|verifyCronSecret|checkCronAuth|verifyCronRequest)\s*\(/;
+const AUTH_CALL = /\b(getAuthUser|requireAdmin|requireUser|requirePermission|getUserFromRequest|assertAdmin|verifyCronSecret|isCronAuthorized|checkCronAuth|verifyCronRequest)\s*\(/;
 
 /**
  * The complete set of routes that answer without a session, each with the
@@ -45,6 +45,8 @@ const PUBLIC_ROUTES: Record<string, string> = {
     'Published catalogue JSON for crawlers and the filters UI — the same query the server-rendered /products page uses. Mutating methods are 401 stubs with no handler logic.',
   '/api/products/available':
     'Public stock/availability lookup used by product pages for anonymous visitors.',
+  '/api/products/room':
+    'Read-only GET for a fixed list of showroom scenes. Rate limited and restricted to published, active products with public name, image, category and slug.',
   '/api/looks':
     'Rate-limited GET for anonymous product pages. Only published, eligible fashion pieces are returned, projected to slug, title, role, shade and photo. No retailer URLs, saved looks or account data.',
   '/api/products/recommendations':

@@ -27,11 +27,25 @@ export const fabrics = [
   ['Ivory', '#ffffff'],
   ['Midnight', '#20232f'],
   ['Orchid', '#784a77'],
+  ['Rose pink', '#d998a3'],
+  ['Mustard', '#dfa932'],
+  ['Terracotta', '#d88044'],
+  ['Stone grey', '#88898b'],
+  ['Cognac brown', '#72412e'],
+  ['Antique gold', '#c9a357'],
+  ['Sage green', '#52705a'],
+  ['Crimson', '#b63332'],
+  ['Royal blue', '#517ba7'],
+  ['Charcoal', '#2a2928'],
 ] as const;
 export const bags = [
   ['Cognac', '#53221b'],
   ['Black', '#151319'],
   ['Ivory', '#f7e6c5'],
+  ['Gold', '#c9a357'],
+  ['Silver', '#b5b7ba'],
+  ['Crimson', '#b63332'],
+  ['Sage', '#52705a'],
   ['No bag', ''],
 ] as const;
 export function availableRooms(departments: Department[]) {

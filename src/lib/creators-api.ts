@@ -174,6 +174,10 @@ function encKey(): Buffer | null {
   return crypto.createHash('sha256').update(`alaya-creators:${secret}`).digest();
 }
 
+function encKeyFor(secret: string): Buffer {
+  return crypto.createHash('sha256').update(`alaya-creators:${secret}`).digest();
+}
+
 export function encryptSecret(plain: string): string {
   const key = encKey();
   if (!key) throw new Error('AUTH_SECRET is not set — cannot encrypt the Creators API secret.');
@@ -193,9 +197,21 @@ export function decryptSecret(stored: string): string {
   const iv = raw.subarray(0, 12);
   const tag = raw.subarray(12, 28);
   const ct = raw.subarray(28);
-  const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
-  decipher.setAuthTag(tag);
-  return Buffer.concat([decipher.update(ct), decipher.final()]).toString('utf8');
+  const tryKey = (k: Buffer) => {
+    const decipher = crypto.createDecipheriv('aes-256-gcm', k, iv);
+    decipher.setAuthTag(tag);
+    return Buffer.concat([decipher.update(ct), decipher.final()]).toString('utf8');
+  };
+  try {
+    return tryKey(key);
+  } catch {
+    // Rotation grace path: ciphertexts encrypted under the previous secret
+    // stay readable while AUTH_SECRET_PREVIOUS is set, so a rotation no
+    // longer invalidates every stored provider key at once.
+    const previous = (process.env.AUTH_SECRET_PREVIOUS || '').trim();
+    if (previous) return tryKey(encKeyFor(previous));
+    throw new Error('Stored secret could not be decrypted (AUTH_SECRET rotated?). Re-enter the credentials.');
+  }
 }
 
 /**

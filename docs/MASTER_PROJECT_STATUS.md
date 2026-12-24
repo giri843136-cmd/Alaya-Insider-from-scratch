@@ -1,5 +1,9 @@
 # ALAYA INSIDER — Master Project Status Ledger
 
+## 23 December 2026 | Wardrobe and 3D styling from 5e34bbf
+
+Building on 5e34bbf, the outfit board now has in-place 3D styling for supported outfits, personalised choices, and explicit transfer of multiple outfits via QR code or link. The showroom can surface matching inventory without renaming or reclassifying products.
+
 ## 23 December 2026 | Catalogue outfits from 41eebfc
 
 The production baseline was 41eebfc on both domains. This change adds /looks, four outfit occasions, editable suggestions on individual fashion pages, shareable combinations and device-local saved looks. Separate shopping suggestions cover desk, room, travel, coffee, laundry, beauty, sports and kitchen use cases where inventory supports them.

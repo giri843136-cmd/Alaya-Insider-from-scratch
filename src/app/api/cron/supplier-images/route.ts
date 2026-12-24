@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ensureDbReady } from '@/lib/init';
-import { verifyCronSecret } from '@/lib/cron-auth';
+import { verifyCronSecret, isCronAuthorized } from '@/lib/cron-auth';
 
 /**
  * CRON: keep pulling supplier photographs until there are none left.
@@ -12,15 +12,12 @@ import { verifyCronSecret } from '@/lib/cron-auth';
 export const runtime = 'nodejs';
 export const maxDuration = 60;
 
-export async function GET(req: NextRequest) {
-  if (!verifyCronSecret(req.headers)) {
+
+export async function POST(req: NextRequest) {
+  if (!(await isCronAuthorized(req))) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
   ensureDbReady();
   const { POST } = await import('../../admin/supplier-images/route');
   return POST(req);
-}
-
-export async function POST(req: NextRequest) {
-  return GET(req);
 }

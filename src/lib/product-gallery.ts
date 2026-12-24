@@ -21,6 +21,8 @@
  * before this fix show every image they stored without being re-imported.
  */
 
+import { imageMatchesSlug, mpIdFromUrl } from './mp-id';
+
 /** Owner ruling: a product shows at most six images, the primary included. */
 export const MAX_PRODUCT_IMAGES = 6;
 
@@ -83,10 +85,19 @@ export function uniqueImages(list: string[]): string[] {
  * The images a product page shows: its own photograph first, then the gallery,
  * never a duplicate, never more than six.
  */
-export function productGalleryImages(primaryImage: unknown, galleryImages: unknown): string[] {
+export function productGalleryImages(
+  primaryImage: unknown,
+  galleryImages: unknown,
+  slug: unknown = '',
+): string[] {
   const primary = typeof primaryImage === 'string' ? primaryImage.trim() : '';
   const gallery = expandImageList(galleryImages);
-  return uniqueImages([primary, ...gallery]).slice(0, MAX_PRODUCT_IMAGES);
+  // Never show another product's photograph: an image whose MP id
+  // disagrees with the slug's MP id is dropped (see mp-id.ts). A slug
+  // with no MP id, or an image without one, cannot be proven wrong.
+  const slugText = typeof slug === 'string' ? slug : '';
+  const keep = (image: string) => !mpIdFromUrl(image) || imageMatchesSlug(image, slugText);
+  return uniqueImages([primary, ...gallery]).filter(keep).slice(0, MAX_PRODUCT_IMAGES);
 }
 
 /**
