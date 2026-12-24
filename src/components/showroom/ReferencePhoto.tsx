@@ -7,10 +7,12 @@ export default function ReferencePhoto({
   src,
   title,
   portrait = true,
+  priority = false,
 }: {
   src: string;
   title: string;
   portrait?: boolean;
+  priority?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const image = (
@@ -20,7 +22,7 @@ export default function ReferencePhoto({
       height={portrait ? 1260 : 414}
       src={src}
       alt={title}
-      loading="lazy"
+      loading={priority ? 'eager' : 'lazy'}
     />
   );
   return (

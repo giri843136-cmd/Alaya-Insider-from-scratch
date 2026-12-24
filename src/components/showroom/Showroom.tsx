@@ -5,7 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import type { Reference } from '@/lib/fitting';
 import { availableRooms, type Department, type Room } from './departments';
-import { looks, lookIds, referenceFor, roomPhoto, type Look } from './catalogue-photos';
+import { looks, galleryChoices, forMen, referenceFor, roomPhoto, type Look } from './catalogue-photos';
 import ReferencePhoto from './ReferencePhoto';
 import ProductCard from '../public/ProductCard';
 import css from './Showroom.module.css';
@@ -47,13 +47,14 @@ function Products({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const suggestions = sceneSearch[handset ? 14 : room.kind] ?? [];
-  const [term, setTerm] = useState(room.kind === 0 ? (male ? 'shirt' : garment) : suggestions[0] || '');
+  const [term, setTerm] = useState(room.kind === 0 ? garment : suggestions[0] || '');
   const [retry, setRetry] = useState(0);
   const [result, setResult] = useState<{ key: string; products: any[]; failed: boolean }>();
   const query = new URLSearchParams({ category: room.slug });
   if (term) {
     query.set('search', term);
-    if (room.kind !== 0 || (!male && term === garment && garment !== 'dress')) query.set('sort', 'relevance');
+    if (room.kind !== 0 || (term === garment && !['dress', 'shirt'].includes(garment)))
+      query.set('sort', 'relevance');
     else
       query.set(
         'atelier',
@@ -111,7 +112,7 @@ function Products({
         {room.kind === 0 && (
           <div className={css.tabs}>
             {(male
-              ? ['shirt', 'trousers', 'loafers', 'watch', 'belt', 'socks', '']
+              ? [garment, 'trousers', 'loafers', 'watch', 'belt', 'socks', '']
               : [garment, 'handbag', 'earrings', 'sunglasses', 'necklace', 'bracelet', 'sandals', 'socks', '']
             ).map((t) => (
               <button key={t} aria-pressed={term === t} onClick={() => setTerm(t)}>
@@ -272,7 +273,7 @@ export default function Showroom({ departments, piece }: { departments: Departme
           </div>
           {fashion && (
             <div className={styles.thumbs} aria-label="Choose a look" role="group">
-              {lookIds.map((id) => (
+              {galleryChoices(referenceFor(piece?.garment, piece?.male, piece?.name)).map((id) => (
                 <button
                   key={id}
                   aria-pressed={look === id}
@@ -330,9 +331,17 @@ export default function Showroom({ departments, piece }: { departments: Departme
           room={room}
           close={() => setShopping(false)}
           garment={photo.term}
-          dress={look === 'mens' ? 'shirt-ivory' : 'dress-merlot'}
-          handbag={look === 'mens' ? 'trousers-brown' : 'handbag'}
-          male={look === 'mens'}
+          dress={
+            forMen(look)
+              ? look === 'navy'
+                ? 'shirt-midnight'
+                : 'shirt-ivory'
+              : look === 'merlot'
+                ? 'dress-merlot'
+                : 'dress'
+          }
+          handbag={forMen(look) ? (look === 'navy' ? 'trousers-stone-grey' : 'trousers-brown') : 'handbag'}
+          male={forMen(look)}
         />
       )}
     </section>

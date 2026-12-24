@@ -1,7 +1,7 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
 import Link from 'next/link';
-import {type Piece, type Wardrobe, type Occasion, roleNames, swatches, outfitUrl} from '@/lib/wardrobe';
+import {type Piece, type Wardrobe, type Occasion, roleNames, clothing, swatches, outfitUrl} from '@/lib/wardrobe';
 import {looks,referenceFor} from '../showroom/catalogue-photos';
 import ReferencePhoto from '../showroom/ReferencePhoto';
 import {personalPicks} from '@/lib/closet';
@@ -37,10 +37,11 @@ export default function LookBoard({data,initial}:{data:Wardrobe;initial:Occasion
   const url=outfitUrl(anchor.slug,mode,slugs);
   const slot=plan.slots[edit];
   const colours=Array.from(new Set(all.map(p=>p.shade).filter(Boolean)));
-  const [studio,setStudio]=useState(false);
+  const [studio,setStudio]=useState(true);
   const saved=useLooks();
-  const base=all.find(p=>['dress','sari','ethnic','kurta','set','shirt','tee','top','jeans','trousers','skirt'].includes(p.role))??anchor;
-  const photo=looks[referenceFor(base.role,data.male,base.name)];
+  const base=all.find(p=>clothing.includes(p.role))??anchor;
+  const look=referenceFor(base.role,data.male,base.name);
+  const photo=looks[look];
   function personalise(){
     const hearts=getSaved(),recent=getRecent();
     if(!hearts.length&&!recent.length&&!saved.length){tell('Heart a favourite piece or save a look first.');return;}
@@ -87,13 +88,22 @@ export default function LookBoard({data,initial}:{data:Wardrobe;initial:Occasion
       </div>
       <div className={css.composition}>
         <div className={css.previewBar}>
+          <button className={css.previewToggle} aria-pressed={studio} onClick={()=>setStudio(true)}>Style reference</button>
           <button className={css.previewToggle} aria-pressed={!studio} onClick={()=>setStudio(false)}>Product photos</button>
-          <button className={css.previewToggle} aria-pressed={!!studio} onClick={()=>setStudio(true)}>Style reference</button>
         </div>
-        {studio?<><div className={css.fitting}><ReferencePhoto src={photo.image} title={photo.title}/></div>
-          <p className={css.disclosure}>AI styling inspiration · {photo.title}. See Product photos for the exact pieces in your look.</p>
-          <div className={css.miniStrip}>{all.map((p,i)=><button key={p.slug} type="button" disabled={!i||plan.slots[i-1].options.length<2}
-            aria-label={(i?'Swap ':'Starting piece ')+roleNames[p.role]} onClick={()=>setEdit(i-1)}><Picture item={p}/>{i>0&&plan.slots[i-1].options.length>1&&<ChangeIcon/>}</button>)}</div>
+        {studio?<><div className={css.styled}>
+          <div className={css.fitting}>
+            <ReferencePhoto src={photo.image} title={photo.title} priority/>
+          </div>
+          <div className={css.miniStrip} aria-label="Selected pieces" role="group">
+            {all.map((p,i)=>i>0&&plan.slots[i-1].options.length>1?
+              <button key={p.slug} type="button" aria-label={'Swap '+roleNames[p.role]} onClick={()=>setEdit(i-1)}>
+                <Picture item={p}/><ChangeIcon/>
+              </button>:
+              <Link key={p.slug} prefetch={false} aria-label={'View '+p.name} href={'/product/'+p.slug}><Picture item={p}/></Link>)}
+          </div>
+        </div>
+          <p className={css.disclosure} aria-live="polite">AI style reference · {photo.title}. Swaps update the product photos. The model shows a similar outfit.</p>
         </>:<div className={css.gallery} data-size={all.length}>
           {all.map((piece,i)=><div key={piece.slug} className={css.tile}>
             <Link href={'/product/'+piece.slug} prefetch={false} aria-label={'View '+piece.name}>
