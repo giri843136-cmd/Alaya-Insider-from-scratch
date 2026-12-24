@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "16dd97e1ad3547652ca43379611de5eb7572a93f",
+  "commit": "0a91a722d760aa75fb3f5c0eed6f5f891c78c164",
   "branch": "fix/interactive-wardrobe-20261224",
-  "committedAt": "2026-12-24T09:49:14+05:30",
+  "committedAt": "2026-12-24T09:52:42+05:30",
   "dirty": false,
-  "generatedAt": "2026-12-24T04:19:19.330Z",
+  "generatedAt": "2026-12-24T04:22:55.710Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
   "fileCount": 2381,
-  "digest": "0a9138b2b705b44a8c3889996df43547e72756657dbd996ccd52e38398aa4b16",
+  "digest": "63e29ca7842dcd0aa3fbafe89dad6297fe8a7ab1b6a83e274fc0010552279778",
   "files": [
     {
       "p": ".env.example",
@@ -662,8 +662,8 @@
     },
     {
       "p": "docs/BUG_TRACKER.md",
-      "h": "7b12bc327b35095598594910326edc59e7bfaeabb6902714346929eb17c95142",
-      "s": 18149
+      "h": "77a254c091b5729841e8bc07d6083ce15beae8acecc3a21c57ba2c96c9aae76f",
+      "s": 18253
     },
     {
       "p": "docs/CAPACITY-2-LAKH.md",
@@ -887,8 +887,8 @@
     },
     {
       "p": "docs/TEST_RESULTS.md",
-      "h": "239bc677691584f51ed556d1626344176f010531a920f87d114bf28bf983d3ac",
-      "s": 11182
+      "h": "ded233e614525f45a4ea5a519931992f54b50f9603b328e68f964dbe12dad53c",
+      "s": 11452
     },
     {
       "p": "docs/TRACKIER-CAMPAIGNS.md",
@@ -9352,8 +9352,8 @@
     },
     {
       "p": "src/lib/__tests__/garments.test.ts",
-      "h": "23aac640d1611ce5cbdceac2773149506bb4db9c91f3c05017b7f50d79eabfb9",
-      "s": 2764
+      "h": "c0697349c8e21e6a095559effdb0c7748fcf64ad90180aa45690e070809cab3c",
+      "s": 2840
     },
     {
       "p": "src/lib/__tests__/gateway-timeout.guard.test.ts",
@@ -9967,8 +9967,8 @@
     },
     {
       "p": "src/lib/__tests__/rail-product.test.ts",
-      "h": "7e3bbbbd25f6b41bf787d216134e9edd6190d88fd8d9bfd403b6a868d7ced523",
-      "s": 2548
+      "h": "add201c72a852654c71e3d9ce2a24a522be42b460dc96d3d0bedb25c968581de",
+      "s": 2702
     },
     {
       "p": "src/lib/__tests__/recently-viewed.test.ts",
@@ -10102,8 +10102,8 @@
     },
     {
       "p": "src/lib/__tests__/shopper-copy.test.ts",
-      "h": "91963e6c2c97efd601a8585d7792d5c1c0a078be8ad9f9535a0e94da951fdd69",
-      "s": 2834
+      "h": "5a01ebd4e58ec38e0d54721f338efdd17e6f6ddc4f99128fa59d5df22053cc67",
+      "s": 3247
     },
     {
       "p": "src/lib/__tests__/shopping-release.test.ts",
@@ -11072,8 +11072,8 @@
     },
     {
       "p": "src/lib/fitting.ts",
-      "h": "1cf0326eafe7eded00a62ad4c1442e08ff13c84a98686451b521ab404be08bca",
-      "s": 6039
+      "h": "a7e6731e10f62f93f9f35644e96296cfedb4cb9f12dd15df530876c3f3532631",
+      "s": 6032
     },
     {
       "p": "src/lib/form-validation.ts",
@@ -11507,8 +11507,8 @@
     },
     {
       "p": "src/lib/rail-product.ts",
-      "h": "fe0f3b824d5fce2f5a1215ba9c6baa0f9fc6ae33873642a5dfe5ba13b9c0c507",
-      "s": 2813
+      "h": "fb14277089f8ef046f2cf18546fbf19631e3a3573ce36e26e906518e37ec7a93",
+      "s": 3032
     },
     {
       "p": "src/lib/rate-limit.ts",
@@ -11622,8 +11622,8 @@
     },
     {
       "p": "src/lib/shopper-copy.ts",
-      "h": "f3190692c879c492eea76f84996535fa97a6f5c3615228784e7023e1f33a0df4",
-      "s": 5107
+      "h": "124924f8f1d3eab4d41251e0a7b3a862feec6995a2d06025b2acc9158d74b4a6",
+      "s": 5128
     },
     {
       "p": "src/lib/shopping-guides.ts",
