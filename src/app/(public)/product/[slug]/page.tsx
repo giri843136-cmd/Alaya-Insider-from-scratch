@@ -355,7 +355,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           </Link>}
           {!soldOut && !product.conflict && fitting(product.name,product.category_name||'',product.subcategory_name||'') && (
             <Link className="studio-entry" href={'/showroom?piece='+encodeURIComponent(product.slug)+'#showroom/fashion'} prefetch={false}>
-              <span>Style a similar look in 3D</span><span aria-hidden="true">↗</span>
+              <span>See style reference</span><span aria-hidden="true">↗</span>
             </Link>
           )}
           {product.supplier && <p className="source-note">Details from the retailer’s listing. We haven’t tested this item.</p>}

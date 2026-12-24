@@ -9,8 +9,8 @@ import Link from 'next/link';
 
 export const dynamic = 'force-dynamic';
 export const metadata = {
-  title: '3D Showroom | Alaya Insider',
-  description: 'Turn the models, style a look and browse the Alaya Insider catalogue by department.',
+  title: 'Style Gallery | Alaya Insider',
+  description: 'Browse outfit photographs and styling ideas across Alaya Insider departments.',
   alternates: { canonical: '/showroom' },
 };
 function getReference(slug?: string) {
@@ -32,7 +32,7 @@ export default async function ShowroomPage({searchParams}:{searchParams:Promise<
   const departments = getDepartmentsWithVisibility().map(({ name, slug, is_live }) => ({ name, slug, is_live }));
   return (
     <>
-      <h1 className="sr-only">Alaya Insider 3D Showroom</h1>
+      <h1 className="sr-only">Alaya Insider Style Gallery</h1>
       <Showroom key={piece?.slug || 'studio'} departments={departments} piece={piece} />
       <nav className="container-page discovery-links" aria-label="Continue shopping">
         {departments

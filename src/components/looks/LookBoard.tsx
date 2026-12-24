@@ -2,8 +2,8 @@
 import {useEffect,useRef,useState} from 'react';
 import Link from 'next/link';
 import {type Piece, type Wardrobe, type Occasion, roleNames, swatches, outfitUrl} from '@/lib/wardrobe';
-import dynamic from 'next/dynamic';
-import {previewFor} from '@/lib/look-preview';
+import {looks,referenceFor} from '../showroom/catalogue-photos';
+import ReferencePhoto from '../showroom/ReferencePhoto';
 import {personalPicks} from '@/lib/closet';
 import {getRecent} from '@/lib/recently-viewed';
 import {getSaved} from '@/lib/wishlist';
@@ -11,7 +11,6 @@ import PersonalRail from './PersonalRail';
 import {SaveLook,useLooks} from './SavedLooks';
 import css from './Looks.module.css';
 
-const Stage=dynamic(()=>import('../showroom/Showroom').then(m=>m.Stage),{ssr:false});
 function Picture({item,priority=false}:{item:Piece;priority?:boolean}){
   const [broken,setBroken]=useState(false);
   return broken?<span className={css.unavailable}>{roleNames[item.role]}<br/>Photo unavailable</span>:
@@ -38,10 +37,10 @@ export default function LookBoard({data,initial}:{data:Wardrobe;initial:Occasion
   const url=outfitUrl(anchor.slug,mode,slugs);
   const slot=plan.slots[edit];
   const colours=Array.from(new Set(all.map(p=>p.shade).filter(Boolean)));
-  const [show3d,set3d]=useState(false);
+  const [studio,setStudio]=useState(false);
   const saved=useLooks();
-  const model=previewFor(all,data.male);
-  const studio=show3d&&model;
+  const base=all.find(p=>['dress','sari','ethnic','kurta','set','shirt','tee','top','jeans','trousers','skirt'].includes(p.role))??anchor;
+  const photo=looks[referenceFor(base.role,data.male,base.name)];
   function personalise(){
     const hearts=getSaved(),recent=getRecent();
     if(!hearts.length&&!recent.length&&!saved.length){tell('Heart a favourite piece or save a look first.');return;}
@@ -87,12 +86,12 @@ export default function LookBoard({data,initial}:{data:Wardrobe;initial:Occasion
           onClick={()=>{changeMode(e.mode);setUndo(null);tell('');setLink('');}}>{e.mode}</button>)}
       </div>
       <div className={css.composition}>
-        {model&&<div className={css.previewBar}>
-          <button className={css.previewToggle} aria-pressed={!studio} onClick={()=>set3d(false)}>Product photos</button>
-          <button className={css.previewToggle} aria-pressed={!!studio} onClick={()=>set3d(true)}>3D preview</button>
-        </div>}
-        {studio?<><div className={css.fitting}><Stage kind={0} title="Your outfit" look={studio}/></div>
-          <p className={css.disclosure}>Drag to rotate. The model approximates colours and silhouette. Check the photos for exact cuts, fabrics and prints.</p>
+        <div className={css.previewBar}>
+          <button className={css.previewToggle} aria-pressed={!studio} onClick={()=>setStudio(false)}>Product photos</button>
+          <button className={css.previewToggle} aria-pressed={!!studio} onClick={()=>setStudio(true)}>Style reference</button>
+        </div>
+        {studio?<><div className={css.fitting}><ReferencePhoto src={photo.image} title={photo.title}/></div>
+          <p className={css.disclosure}>AI styling inspiration · {photo.title}. See Product photos for the exact pieces in your look.</p>
           <div className={css.miniStrip}>{all.map((p,i)=><button key={p.slug} type="button" disabled={!i||plan.slots[i-1].options.length<2}
             aria-label={(i?'Swap ':'Starting piece ')+roleNames[p.role]} onClick={()=>setEdit(i-1)}><Picture item={p}/>{i>0&&plan.slots[i-1].options.length>1&&<ChangeIcon/>}</button>)}</div>
         </>:<div className={css.gallery} data-size={all.length}>
@@ -107,7 +106,6 @@ export default function LookBoard({data,initial}:{data:Wardrobe;initial:Occasion
         <div className={css.caption}>
           <div className={css.palette} aria-label={'Outfit colours '+colours.join(', ')}>{colours.map(colour=><i key={colour} title={colour} style={{backgroundColor:swatches[colour]}}/>)}</div>
           <span>{market} · {all.length} {all.length===1?'piece':'pieces'}</span>
-          {!model&&<Link prefetch={false} href="/showroom#atelier">Explore 3D styles ↗</Link>}
         </div>
       </div>
       <div className={css.details}>
