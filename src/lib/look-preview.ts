@@ -22,6 +22,8 @@ export type StyleModel = {
   neck?: 'v' | 'round';
   pants?: boolean;
   wide?: boolean;
+  denim?: boolean;
+  coordinatedSet?: boolean;
   jacket?: boolean;
   under?: string;
   buttons?: boolean;
@@ -111,9 +113,13 @@ export function tailoring(cut: Cut, name: string, colour: string): Partial<Style
     drape,
     pants,
     hem,
-    shape,
+    shape: cut === 'Lehenga' ? -0.18 : shape,
     sleeve,
-    wide: /\b(wide|palazzo|sharara)\b/i.test(name),
+    denim: cut === 'Top & jeans',
+    coordinatedSet: cut === 'Co-ord set',
+    wide:
+      (cut === 'Co-ord set' && !/\b(slim|skinny|tapered)\b/i.test(name)) ||
+      /\b(wide|palazzo|sharara)\b/i.test(name),
     jacket: cut === 'Jacket',
     buttons: cut === 'Shirt' || cut === 'Jacket' || /\bbutton[- ]down\b/i.test(name),
     buckle: /\b(buckle|belted)\b/i.test(name),
@@ -151,6 +157,7 @@ export function previewFor(pieces: Piece[], male: boolean) {
     spec.pants = base.pants;
     spec.trouser = base.trouser;
     spec.wide = base.wide;
+    spec.denim = base.denim;
     if (bottom.role === 'skirt') Object.assign(spec, { hem: base.hem, shape: base.shape, bottom: base.bottom });
   }
   const model: StyleModel = {

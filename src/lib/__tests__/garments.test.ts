@@ -1,5 +1,5 @@
 import { fitting, referenceCut } from '../fitting';
-import { tailoring, previewFor } from '../look-preview';
+import { cuts, tailoring, previewFor } from '../look-preview';
 import { type Piece } from '../wardrobe';
 
 test.each([
@@ -43,4 +43,11 @@ test('category hints resolve missing audience labels and block unsuitable previe
   expect(fitting('Black jeans', "Girls' & Boys' Clothing")).toBeNull();
   expect(fitting('Desk top', 'Home office')).toBeNull();
   expect(fitting('Men’s navy shirt', "Women's Wardrobe")).toBeNull();
+});
+
+test('each showroom selection has a distinct default garment configuration', () => {
+  const styles = cuts.map((cut) => JSON.stringify(tailoring(cut, '', '#09464a')));
+  expect(new Set(styles).size).toBe(cuts.length);
+  expect(tailoring('Co-ord set', 'Slim fit set', '#fff')).toMatchObject({ coordinatedSet: true, wide: false });
+  expect(tailoring('Top & jeans', 'Blue denim', '#385599')).toMatchObject({ denim: true });
 });

@@ -238,7 +238,7 @@ export function dressAvatar(base, look) {
   }
   if (separate) {
     const c = look.trouser;
-    tailor(
+    const hips = tailor(
       [
         [1.114, 0.13, 0.105, 0.102],
         [1.08, 0.142, 0.108, 0.104],
@@ -258,6 +258,37 @@ export function dressAvatar(base, look) {
         v.y += 0.012 * t * u;
       },
     );
+    if (look.denim) {
+      const thread = '#b69062';
+      if (!look.belt) oval(0, 1.101, 0.114, 0.009, 0.009, 0.003, thread, 0.65);
+      // Follow the hip surface so both pockets wrap around the side seam.
+      for (const sign of [-1, 1]) {
+        const front = hips.slice(3, 12).map((ring, i) => {
+          const point = ring.at(sign * (10 + Math.round(i * 1.85))).clone();
+          point.z += 0.002;
+          return point;
+        });
+        trim(front, 0.0018, thread);
+        const pocket = [
+          [9, 6],
+          [16, 6],
+          [17, 12],
+          [14, 16],
+          [10, 12],
+          [9, 6],
+        ].map(([column, row]) => {
+          const pt = hips[row].at(56 + sign * column).clone();
+          pt.z -= 0.003;
+          return pt;
+        });
+        trim(pocket, 0.0016, thread);
+      }
+      trim(
+        hips.slice(3, 15).map((row) => row[1].clone().add(new V(0, 0, 0.003))),
+        0.0016,
+        thread,
+      );
+    }
   }
   const band = look.belt || seam(separate ? look.trouser : skirt);
   tailor(
@@ -268,6 +299,23 @@ export function dressAvatar(base, look) {
     ],
     band,
   );
+  if (look.coordinatedSet) {
+    const blouse = tailor(
+      [
+        [1.17, 0.134, 0.116, 0.108],
+        [1.116, 0.143, 0.119, 0.111],
+        [1.075, 0.165, 0.129, 0.12],
+        [1.021, 0.198, 0.145, 0.146],
+      ],
+      fabric,
+      (v, a, y) => {
+        const ripple = clamp((1.17 - y) / 0.149) * 0.007 * fold(a, y);
+        v.z += ripple * cos(a);
+        v.x += ripple * sin(a);
+      },
+    );
+    trim(blouse.at(-1), 0.002, seam(fabric), 0, true);
+  }
   if (look.belt || look.buckle) {
     put(new RoundedBoxGeometry(0.048, 0.034, 0.008, 3, 0.004), metal, 0, 1.102, 0.113, 0.72);
     put(new T.BoxGeometry(0.034, 0.022, 0.004), band, 0, 1.102, 0.117);
@@ -300,6 +348,12 @@ export function dressAvatar(base, look) {
         72,
       );
       trim(leg.at(-1), 0.002, seam(look.trouser), 0, true);
+      if (look.denim)
+        trim(
+          leg.map((row) => row.at(s * 17)),
+          0.0015,
+          '#b69062',
+        );
     }
     if (sleeve !== 'none') {
       const rows = [
