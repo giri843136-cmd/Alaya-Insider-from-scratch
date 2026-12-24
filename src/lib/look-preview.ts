@@ -1,6 +1,7 @@
 import { shoes, upper, lower, swatches, type Piece, type Role } from './wardrobe';
 
 export type StyleModel = {
+  cut?: Cut;
   male: boolean;
   short: boolean;
   color: string;
@@ -109,6 +110,7 @@ export function tailoring(cut: Cut, name: string, colour: string): Partial<Style
           ? 'long'
           : 'none';
   return {
+    cut,
     kurta,
     drape,
     pants,
@@ -179,4 +181,21 @@ export function previewFor(pieces: Piece[], male: boolean) {
     belt: by('belt') ? colour(by('belt'), '#3e2c26') : undefined,
   };
   return model;
+}
+
+
+// Describe the geometry currently displayed, including the main colour of
+// separates. The neutral top that accompanies a skirt is not its fabric.
+export function outfitDescription(look: StyleModel, colourName: (hex: string) => string) {
+  const cut = look.male ? 'Shirt' : look.cut;
+  const lower = cut === 'Top & jeans' || cut === 'Trousers';
+  const fabric = lower ? look.trouser : cut === 'Skirt' ? look.bottom ?? look.color : look.color;
+  const hemline = cut === 'Dress' || cut === 'Skirt'
+    ? (look.hem === 0.61 ? 'Mini' : look.hem === 0.44 ? 'Knee-length' : look.hem === 0.24 ? 'Midi' : 'Maxi') + ' hemline.'
+    : '';
+  return [
+    (cut ?? 'Outfit') + ' in ' + colourName(fabric) + '.',
+    hemline,
+    look.bag ? 'With a handbag.' : 'No handbag.',
+  ].filter(Boolean).join(' ');
 }

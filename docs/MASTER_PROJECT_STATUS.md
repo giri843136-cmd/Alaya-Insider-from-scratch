@@ -1,5 +1,9 @@
 # ALAYA INSIDER — Master Project Status Ledger
 
+## 24 December 2026 | Outfit announcements from 043c456
+
+The combined 435 and 436 changes now use the selected garment in the wardrobe accessibility announcement.
+
 ## 24 December 2026 | Alaya wardrobe from 1c476bb
 
 PR #435 adds an interactive Alaya model to the showroom and outfit builder. Product previews use category and title cues. The women's model has one fixed body and interchangeable garment meshes. Print reconstruction, garment measurements, physics, retailer size recommendations and a new men's avatar are outside this implementation.

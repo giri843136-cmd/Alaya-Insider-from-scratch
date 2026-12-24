@@ -2,7 +2,7 @@
 import RoomShelf from './RoomShelf';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
-import {cuts,tailoring,searchTerms,type Cut} from '@/lib/look-preview';
+import {cuts,tailoring,searchTerms,outfitDescription,type Cut} from '@/lib/look-preview';
 import { accessoryFor,referenceCut,type Reference } from '@/lib/fitting';
 import { availableRooms, bags, fabrics, type Department, type Room } from './departments';
 import ProductCard from '../public/ProductCard';
@@ -60,6 +60,7 @@ type Look = import('@/lib/look-preview').StyleModel & { skinTone?: number };
 /** Accessible fabric names — never announce a raw hex in aria-live text. */
 const hexNames: Record<string, string> = {};
 for (const [name, hex] of fabrics) hexNames[hex.toLowerCase()] = name;
+for (const [name, , hex] of trousers) hexNames[hex.toLowerCase()] = name;
 hexNames['#fffcf4'] = 'White';
 hexNames['#f2e5cc'] = 'Ivory';
 hexNames['#ddc7a4'] = 'Beige';
@@ -183,7 +184,7 @@ export function Stage({ kind, title, look, dismiss }: SceneProps & { dismiss?: (
       {(state==='loading'||(busy&&state!=='error'))&&<span className={css.loading} role="status">Loading 3D view…</span>}
       <p className={css.srOnly} aria-live="polite">
         {kind === 0
-          ? `Model wearing ${male ? 'a shirt' : 'a dress'} in ${fabricNameFor(look.color)}. ${look.short ? 'Midi hemline.' : 'Maxi hemline.'} ${look.bag ? 'With a handbag.' : 'No handbag.'}`
+          ? outfitDescription(look, fabricNameFor)
           : `${title} scene.`}
       </p>
       <canvas

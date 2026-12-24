@@ -1,5 +1,5 @@
 import { accessoryFor, fitting, referenceCut } from '../fitting';
-import { cuts, tailoring, previewFor } from '../look-preview';
+import { cuts, tailoring, previewFor, outfitDescription } from '../look-preview';
 import { type Piece } from '../wardrobe';
 
 test.each([
@@ -71,4 +71,17 @@ test('only supported accessories can open a matching preview', () => {
   expect(accessoryFor('Black running shoes')).toBe('trainer');
   for (const name of ['Watch case', 'Boys tee', 'Unstitched suit set', 'Saree fall', 'Saree shapewear'])
     expect(fitting(name)).toBeNull();
+});
+
+test('announces each selected cut, the garment colour and only relevant hemlines', () => {
+  for (const cut of cuts) {
+    const model = {
+      male: false, short: true, color: '', trouser: '', bag: '', jewels: false,
+      ...tailoring(cut, 'Mini', '#abcdef'),
+    };
+    const label = outfitDescription(model, hex => hex === '#abcdef' ? 'Test colour' : 'Neutral');
+    expect(label).toContain(cut + ' in Test colour.');
+    expect(label.includes('Mini hemline.')).toBe(cut === 'Dress' || cut === 'Skirt');
+    expect(outfitDescription({ ...model, male: true }, () => 'Blue')).toBe('Shirt in Blue. No handbag.');
+  }
 });

@@ -1,5 +1,9 @@
 # Test results — ALAYA INSIDER
 
+## 24 December 2026 | Outfit announcements from 043c456
+
+On 9014470, 3,525 tests passed, 130 were skipped and one was pending. Both hosts served 1ab01fa with 57,636 non-deleted products. A local browser checked 363 clothing meshes from 1,000 real product titles. On top of 043c456, 70 focused tests in eight suites passed, covering the accessible text of all 13 cuts.
+
 ## 24 December 2026 | Alaya wardrobe from 1c476bb
 
 The e97eccc candidate passed the production build and 3,503 tests in 389 suites, with 141 tests skipped and one todo. Local Chromium checks used 1400 px WebGL and 390 px software rendering, including side view, colour changes, save, restore, expanded view, switching models and mini hem. The offline model export contained 44 meshes and eight images. An external ad request failed in the local test environment. Candidate f5832cd then passed 3,516 tests across 391 suites with the temporary local loopback adapter. Checked 320, 390, 768, 900 and 1440 px, 13 different render outputs, all four occasions, product links and retry after a failed model download. Three focused suites passed 25 tests after correcting the length limit on product descriptions. Candidate efa39bf passed local lint, build, 3,518 tests and all four GitHub workflows. A sample of 1,000 distinct public fashion listings prompted additional matching checks. All 50 focused tests passed after the vocabulary changes.

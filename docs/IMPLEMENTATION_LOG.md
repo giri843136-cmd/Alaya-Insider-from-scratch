@@ -1,5 +1,9 @@
 # Implementation log — ALAYA INSIDER
 
+## 24 December 2026 | Outfit announcements from 043c456
+
+Retained the colour names from 043c456. Threaded garment choice through tailoring and used its current hemline and relevant fabric in the polite status region.
+
 ## 24 December 2026 | Alaya wardrobe from 1c476bb
 
 PR #435 uses an on-demand GLB derived from the supplied studio model. Garments are generated on the shared body coordinates. An update sequence prevents obsolete loads replacing the selected outfit. The CPU renderer uses the texture orientation supplied by the GLB. The outfit board and showroom share the same silhouette rules. Existing seven-field showroom saves remain readable.
