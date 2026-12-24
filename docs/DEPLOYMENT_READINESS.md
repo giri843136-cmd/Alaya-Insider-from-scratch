@@ -1,5 +1,9 @@
 # Deployment readiness — ALAYA INSIDER
 
+## 24 December 2026 | Atelier photographs · 08ae8ef · PR #438
+
+After publishing, check /looks on a phone and desktop. Confirm the initial reference, Product photos toggle, accessory swaps and /showroom#showroom/fashion. Roll back the presentation by reverting this release without restoring any database.
+
 ## 24 December 2026 | Outfit announcements from 043c456
 
 Verify the selected outfit, including trousers, kurta and midi dress, in the spoken description on the deployed showroom. Revert this follow-up independently if needed.

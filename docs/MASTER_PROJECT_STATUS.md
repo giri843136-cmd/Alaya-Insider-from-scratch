@@ -1,5 +1,9 @@
 # ALAYA INSIDER — Master Project Status Ledger
 
+## 24 December 2026 | Atelier photographs · 08ae8ef · PR #438
+
+Complete the look now starts with a model photograph. The reference is illustrative and buyers can switch to the exact product photos. Existing links to the showroom resolve to a still gallery.
+
 ## 24 December 2026 | Outfit announcements from 043c456
 
 The combined 435 and 436 changes now use the selected garment in the wardrobe accessibility announcement.

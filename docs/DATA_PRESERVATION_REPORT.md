@@ -1,5 +1,9 @@
 # ALAYA INSIDER — Data Preservation & Recovery Verification Report
 
+## 24 December 2026 | Atelier photographs · 08ae8ef · PR #438
+
+Presentation, tests and local WebP references only. The production database, original supplier images, retailer destinations, saved outfit format and market logic are unchanged. Local checks used disposable SQLite data.
+
 ## 24 December 2026 | Outfit announcements from 043c456
 
 Only presentation and test logic changed in this follow-up. No catalogue writes, assets, credentials, saved look format changes or migrations.
