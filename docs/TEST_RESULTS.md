@@ -2,7 +2,7 @@
 
 ## 24 December 2026 | Atelier photographs · 08ae8ef · PR #438
 
-Production build, lint, route generation and TypeScript passed. The full run passed 3,533 tests with 141 skipped and one pending. All 75 focused tests in seven suites passed, including the isolated backup check. Local Chromium checked 10 starting looks, 15 departments, all four occasions, zoom and photo toggling at widths of 320, 390, 768 and 1366 px. A second run confirmed an actual bag swap, undo, remix, saved-look recovery, a shared URL and the home department link using synthetic fixtures. No model downloads or page exceptions occurred on the final browser run.
+Production build, lint, route generation and TypeScript passed. The first full run passed 3,533 tests with 133 skipped and one pending. Eight URL tests initially timed out when the sandbox blocked interface discovery. All eight passed unchanged after starting the local Next server with --hostname 127.0.0.1. All 75 focused tests in seven suites passed, including the isolated backup check. Local Chromium checked 10 starting looks, 15 departments, all four occasions, zoom and photo toggling at widths of 320, 390, 768 and 1366 px. A second run confirmed an actual bag swap, undo, remix, saved-look recovery, a shared URL and the home department link using synthetic fixtures. No model downloads or page exceptions occurred on the final browser run.
 
 ## 24 December 2026 | Outfit announcements from 043c456
 
