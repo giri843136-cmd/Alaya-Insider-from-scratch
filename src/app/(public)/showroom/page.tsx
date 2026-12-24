@@ -14,7 +14,7 @@ export const metadata = {
   alternates: { canonical: '/showroom' },
 };
 function getReference(slug?: string) {
-  if (!slug || !/^[a-z0-9-]{1,220}$/.test(slug)) return;
+  if (typeof slug !== "string" || !/^[a-z0-9-]{1,220}$/.test(slug)) return;
   const row = getDb().prepare(`SELECT slug,name,primary_image FROM products
     WHERE slug=? AND status='published' AND deleted_at IS NULL AND COALESCE(availability,'')<>'out_of_stock'`).get(slug) as
     {slug:string;name:string;primary_image:string}|undefined;

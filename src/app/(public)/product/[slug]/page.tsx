@@ -4,7 +4,7 @@ import {describe,validSlug,fashionGroup} from '@/lib/wardrobe';
 import { fitting } from '@/lib/fitting';
 import { editorialCanonical } from '@/lib/storefront-settings';
 import { cache } from 'react';
-import { railLabel } from '@/lib/rail-product';
+import { railLabel, railProduct } from '@/lib/rail-product';
 import ProductRail from '@/components/public/ProductRail';
 import { complements } from '@/lib/complements';
 import { distinctDetails, listingNotes, shopperText, publicFacts, specificationConflict } from '@/lib/shopper-copy';
@@ -353,7 +353,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           {styleable && <Link prefetch={false} className="studio-entry build-look" href={'/looks?piece='+product.slug}>
             <span>Build an outfit with this piece</span><span aria-hidden="true">↗</span>
           </Link>}
-          {!soldOut && !product.conflict && fitting(product.name) && (
+          {fashionGroup(product.category_name) && !soldOut && !product.conflict && fitting(product.name) && (
             <Link className="studio-entry" href={'/showroom?piece='+encodeURIComponent(product.slug)+'#showroom/fashion'} prefetch={false}>
               <span>Style a similar look in 3D</span><span aria-hidden="true">↗</span>
             </Link>
@@ -527,7 +527,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7" /></svg>
             </Link>
           </div>
-          <ProductRail title="You may also like" href="/products" linkLabel="All products" products={related} tone="light" />
+          <ProductRail title="You may also like" href="/products" linkLabel="All products" products={related.map(railProduct)} tone="light" />
         </section>
       )}
 

@@ -24,12 +24,19 @@ const palette: Record<string, string[]> = {
   cognac: ['cognac', 'tan', 'brown'],
   brown: ['brown', 'coffee', 'chocolate'],
   black: ['black'],
+  'deep-teal':['teal','turquoise'],'rose-pink':['pink','rose'],'stone-grey':['grey','gray','stone'],
+  'cognac-brown':['cognac','brown','tan'],'antique-gold':['gold','champagne'],'sage-green':['green','sage'],
+  'royal-blue':['blue','royal'],crimson:['crimson','red'],charcoal:['black','charcoal'],
+  terracotta:['orange','terracotta','coral'],mustard:['yellow','mustard'],sage:['green','sage'],
+  gold:['gold'],silver:['silver'],
   ivory: ['ivory', 'cream', 'white'],
 };
 
 export function atelierMatches(category: string, term: string, style?: string) {
   if (!style || category !== 'fashion' || !Object.hasOwn(itemWords, term)) return null;
-  const [piece, shade, hem] = style.split('-');
+  const [piece, ...tokens] = style.split('-');
+  const hem = term==='dress' && ['mini','knee','midi','maxi'].includes(tokens.at(-1) || '') ? tokens.pop() : '';
+  const shade = tokens.join('-');
   if (piece !== term) return null;
   const avoid = ['kids', 'kid', 'children', 'baby', 'boys', 'girls', 'girl', 'boy', 'junior'];
   const menswear = ['shirt', 'trousers', 'loafers', 'watch','belt'].includes(term);
@@ -48,7 +55,7 @@ export function atelierMatches(category: string, term: string, style?: string) {
   const filter = { sql: any(names) + ' AND NOT ' + any(avoid), params: patterns([...names, ...avoid]) };
   const rank: string[] = [];
   const values: string[] = [];
-  if (term === 'dress' && (hem === 'midi' || hem === 'maxi')) {
+  if (term === 'dress' && hem) {
     rank.push('CASE WHEN ' + any([hem]) + ' THEN 0 ELSE 1 END');
     values.push(...patterns([hem]));
   }

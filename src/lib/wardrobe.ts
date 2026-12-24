@@ -21,7 +21,7 @@ export function fashionGroup(category?:string|null){
 const rules:[Role,RegExp][]=[
   ['sari',/\b(sarees?|saris?)\b/],
   ['ethnic',/\b(lehenga|salwar suit|sharara set|anarkali set|kurta|kurti)\b.*\b(set|sets|pyjamas?|pajamas?|pants?|palazzos?|churidars?|trousers?|dupatta|skirt)\b|\blehenga\b/],
-  ['set',/\b(co ords?|coords?|coordinated set|two piece set|pantsuit)\b/],
+  ['set',/\b(co ords?|coords?|coordinated set|(?:two|2) pieces? (?:outfit|set)|tracksuit set|pantsuit)\b/],
   ['kurta',/\b(kurtas?|kurtis?|anarkali)\b/],
   ['dress',/\b(dress|dresses|gowns?|jumpsuits?)\b/],
   ['layer',/\b(blazers?|cardigans?|jackets?|coats?)\b/],
