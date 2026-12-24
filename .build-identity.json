@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "0a91a722d760aa75fb3f5c0eed6f5f891c78c164",
+  "commit": "9f22ac4d4d1dfe1dccae072efe4cd6358c3c13c8",
   "branch": "fix/interactive-wardrobe-20261224",
-  "committedAt": "2026-12-24T09:52:42+05:30",
+  "committedAt": "2026-12-24T04:29:08Z",
   "dirty": false,
-  "generatedAt": "2026-12-24T04:22:55.710Z",
+  "generatedAt": "2026-12-24T04:29:10.115Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
   "fileCount": 2381,
-  "digest": "63e29ca7842dcd0aa3fbafe89dad6297fe8a7ab1b6a83e274fc0010552279778",
+  "digest": "7967de7cd6b0716a16c54c6d001065eb0dc8e41c1f84e4a6bc89d814581a53ae",
   "files": [
     {
       "p": ".env.example",
@@ -662,8 +662,8 @@
     },
     {
       "p": "docs/BUG_TRACKER.md",
-      "h": "77a254c091b5729841e8bc07d6083ce15beae8acecc3a21c57ba2c96c9aae76f",
-      "s": 18253
+      "h": "cbe78d66467c24f656ca263afba9073342073471fce1aba72f9384db4c63b4e4",
+      "s": 18436
     },
     {
       "p": "docs/CAPACITY-2-LAKH.md",
@@ -887,8 +887,8 @@
     },
     {
       "p": "docs/TEST_RESULTS.md",
-      "h": "ded233e614525f45a4ea5a519931992f54b50f9603b328e68f964dbe12dad53c",
-      "s": 11452
+      "h": "533c567325317da90d5dd935bf0187b8269d789fb489c7af4b6a082e79bfb08b",
+      "s": 11685
     },
     {
       "p": "docs/TRACKIER-CAMPAIGNS.md",
@@ -8687,8 +8687,8 @@
     },
     {
       "p": "src/components/showroom/Showroom.tsx",
-      "h": "4f756677ffe90e33f9048b45552ee5179f95698d35d063d23d651f07b09061b9",
-      "s": 28212
+      "h": "7dadaf80671295711db2ddb980d261a5d721d80e4b026d479029b82d0de60b8d",
+      "s": 28250
     },
     {
       "p": "src/components/showroom/ShowroomLazy.tsx",
@@ -9352,8 +9352,8 @@
     },
     {
       "p": "src/lib/__tests__/garments.test.ts",
-      "h": "c0697349c8e21e6a095559effdb0c7748fcf64ad90180aa45690e070809cab3c",
-      "s": 2840
+      "h": "687e8ae7e3e66ec01bb19e741e80237290fc814aacc460d8c04ebe0fdf9b9768",
+      "s": 3768
     },
     {
       "p": "src/lib/__tests__/gateway-timeout.guard.test.ts",
@@ -11072,8 +11072,8 @@
     },
     {
       "p": "src/lib/fitting.ts",
-      "h": "a7e6731e10f62f93f9f35644e96296cfedb4cb9f12dd15df530876c3f3532631",
-      "s": 6032
+      "h": "37a3e4e4a7e83900d67014c308a994939befc8f77b3b8ff3e6ca3bb3217a1db7",
+      "s": 6209
     },
     {
       "p": "src/lib/form-validation.ts",
@@ -11227,8 +11227,8 @@
     },
     {
       "p": "src/lib/look-preview.ts",
-      "h": "12602d5c108409925f48cb3b74b9127a92cb19d4609c8b3d6fec2d66f053d0d2",
-      "s": 5689
+      "h": "7026a0b55b283243eea64e9e5c3b572f501d1e4116710cf83b4e190ec8480684",
+      "s": 5692
     },
     {
       "p": "src/lib/markdown-negotiation.ts",
@@ -11762,8 +11762,8 @@
     },
     {
       "p": "src/lib/wardrobe.ts",
-      "h": "46f10ca2a4fae93053b574150e8f567fa00dc68b59bce00a45b10344b3f80f35",
-      "s": 7508
+      "h": "1968924f0dce743292026655bcdb019ebaf5e9a4a3e8b84fe66cb3b373a7457f",
+      "s": 7659
     },
     {
       "p": "src/lib/wishlist.ts",

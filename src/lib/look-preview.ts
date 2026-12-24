@@ -98,7 +98,7 @@ export function tailoring(cut: Cut, name: string, colour: string): Partial<Style
       : 0;
   const sleeve = /\b(sleeveless|strapless|tank|cami)\b/i.test(name)
     ? 'none'
-    : /\b(long|full|three quarter|3\/4)[ -]sleeves?\b/i.test(name) ||
+    : /\b(long|full|three[ -]quarter|3\/4)[ -]sleeves?\b/i.test(name) ||
         /\b(sweaters?|pullovers?|sweatshirts?|hoodies?)\b/i.test(name) ||
         cut === 'Jacket'
       ? 'long'

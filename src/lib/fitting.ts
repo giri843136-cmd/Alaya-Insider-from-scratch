@@ -1,5 +1,5 @@
 import { cutFor, type Cut } from './look-preview';
-import { describe, fashionGroup } from './wardrobe';
+import { accessories, describe, fashionGroup, shoes } from './wardrobe';
 
 // A colour family and silhouette can seed a styling session. They cannot
 // establish the actual measurements, print or construction of a garment.
@@ -65,10 +65,12 @@ export function fitting(
   garment: GarmentKind;
 } | null {
   const group = category + ' ' + subcategory;
+  const sareeWithBlouse = /\b(?:sarees?|saris?)\b.*\bunstitched blouse\b/i.test(name);
+  if (/\bunstitched\b/i.test(name) && !sareeWithBlouse) return null;
   if (category && !fashionGroup(category) && !fashionGroup(subcategory)) return null;
   if (/\b(children|kids?|babies|baby|girls?|boys?|toddler|juniors?)\b/i.test(group)) return null;
   if (
-    /\b(kids?|babies|baby|boys?|girls?|junior|toddlers?|children|infants?|teens?|dolls?|costume|maternity|unstitched|material|lingerie|underwear|watch strap|watch band|watch box|saree cover|storage|hangers?|dress socks|dress fabric)\b/i.test(
+    /\b(kids?|babies|baby|boys?|girls?|junior|toddlers?|children|infants?|teens?|dolls?|costume|maternity|material|shapewear|nightwear|sleepwear|watch case|saree fall|saree belt|blouse piece only|lingerie|underwear|watch strap|watch band|watch box|saree cover|storage|hangers?|dress socks|dress fabric)\b/i.test(
       name,
     )
   )
@@ -96,23 +98,19 @@ export function fitting(
     if (male) return null;
     return { male: false, fabric, midi, garment: 'dress' };
   }
-  if (/\b(kurtas?|kurtis?|anarkali|salwar suit|sharara)\b/i.test(name))
+  if (/\b(kurtas?|kurtis?|anarkali|salwar suit|sharara|suit sets?)\b/i.test(name))
     return { male, fabric, midi, garment: 'kurta' };
-  if (/\b(blazers?|cardigans?|jackets?|coats?)\b/i.test(name)) return { male, fabric, midi, garment: 'layer' };
+  if (/\b(blazers?|cardigans?|jackets?|coats?|shrugs?|raincoats?|trench)\b/i.test(name)) return { male, fabric, midi, garment: 'layer' };
   if (/\bjeans\b/i.test(name)) return { male, fabric, midi, garment: 'jeans' };
-  if (/\b(trousers?|pants|chinos?|palazzos?)\b/i.test(name)) return { male, fabric, midi, garment: 'trousers' };
+  if (/\b(trousers?|pants?|chinos?|palazzos?|trackpants?|joggers?|sweatpants?|leggings?|tights)\b/i.test(name)) return { male, fabric, midi, garment: 'trousers' };
   if (/\bskirts?\b/i.test(name)) return { male: false, fabric, midi, garment: 'skirt' };
-  if (/\bt[- ]?shirts?\b/i.test(name)) return { male, fabric, midi, garment: 'tee' };
+  if (/\b(t[- ]?shirts?|tees?)\b/i.test(name)) return { male, fabric, midi, garment: 'tee' };
   if (/\bshirts?\b/i.test(name)) return { male, fabric, midi, garment: 'shirt' };
   if (/\b(tops?|blouses?|tunics?|sweaters?|sweatshirts?|hoodies?|pullovers?|camisoles?)\b/i.test(name))
     return { male, fabric, midi, garment: 'top' };
-  // Accessories are referenceable: they style the model (belt, watch, shoes,
-  // jewellery) rather than being rejected outright.
-  if (
-    /\b(watches?|belts?|socks?|clutch|tote|sneakers?|trainers?|loafers?|heels?|sandals?|flats?|juttis?|earrings?|necklaces?|bangles?|bracelets?|handbags?|sunglasses?)\b/i.test(
-      name,
-    )
-  ) {
+  // Share the supported accessory vocabulary with the outfit board.
+  const role = accessoryFor(name);
+  if (role && (accessories.includes(role) || shoes.includes(role))) {
     return { male, fabric, midi, garment: 'accessory' };
   }
   return null;

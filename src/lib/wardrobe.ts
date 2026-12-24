@@ -20,18 +20,18 @@ export function fashionGroup(category?:string|null){
 }
 const rules:[Role,RegExp][]=[
   ['sari',/\b(sarees?|saris?)\b/],
-  ['ethnic',/\b(lehenga|salwar suit|sharara set|anarkali set|kurta|kurti)\b.*\b(set|sets|pyjamas?|pajamas?|pants?|palazzos?|churidars?|trousers?|dupatta|skirt)\b|\blehenga\b/],
+  ['ethnic',/\bsuit sets?\b|\b(lehenga|salwar suit|sharara set|anarkali set|kurta|kurti)\b.*\b(set|sets|pyjamas?|pajamas?|pants?|palazzos?|churidars?|trousers?|dupatta|skirt)\b|\blehenga\b/],
   ['set',/\b((?:shirts?|tops?|blouses?) (?:with|and) (?:matching )?(?:pants|trousers|palazzos?)|co ords?|coords?|coordinated set|(?:two|2) pieces? (?:outfit|set)|tracksuit set|pantsuit)\b/],
   ['kurta',/\b(kurtas?|kurtis?|anarkali)\b/],
   ['dress',/\b(dress|dresses|gowns?|jumpsuits?)\b/],
-  ['layer',/\b(blazers?|cardigans?|jackets?|coats?)\b/],
+  ['layer',/\b(blazers?|cardigans?|jackets?|coats?|shrugs?|raincoats?|trench)\b/],
   ['ethnicBottom',/\b(palazzos?|churidars?|salwars?|dhoti|ethnic pants|patiala)\b/],
   ['skirt',/\bskirts?\b/],
   ['tee',/\b(t shirts?|tshirts?|polo shirts?|tees?)\b/],
   ['shirt',/\bshirts?\b/],
   ['top',/\b(tops?|blouses?|tunics?|camisoles?|sweaters?|sweatshirts?|hoodies?|pullovers?)\b/],
   ['jeans',/\bjeans\b/],
-  ['trousers',/\b(trousers?|pants|chinos?)\b/],
+  ['trousers',/\b(trousers?|pants?|chinos?|palazzos?|trackpants?|sweatpants?|leggings?|tights)\b/],
   ['earrings',/\b(earrings?|jhumk[ai]s?|studs?|hoops?)\b/],
   ['pendant',/\b(necklaces?|pendants?|chokers?)\b/],
   ['bracelet',/\b(bangles?|bracelets?)\b/],
@@ -39,7 +39,7 @@ const rules:[Role,RegExp][]=[
   ['clutch',/\b(clutches|clutch|potli)\b/],
   ['bag',/\b(handbags?|totes?|satchels?|sling bags?|shoulder bags?|crossbody bags?|hobo bags?|bucket bags?)\b/],
   ['jutti',/\b(juttis?|mojaris?|kolhapuris?)\b/],
-  ['trainer',/\b(sneakers?|trainers?)\b/],
+  ['trainer',/\b(sneakers?|trainers?|running shoes?|sports shoes?|walking shoes?)\b/],
   ['heel',/\b(heels?|pumps|stilettos?|wedges?)\b/],
   ['flat',/\b(flats?|ballerinas?|ballet shoes?)\b/],
   ['loafer',/\b(loafers?|moccasins?|brogues?|oxfords|derbies|formal shoes?)\b/],
@@ -59,7 +59,7 @@ export function describe(name:string,category='',sub=''):Description|null{
   const text=name.toLowerCase().replace(/['’]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
   const group=(category+' '+sub).toLowerCase().replace(/['’]/g,'');
   if(!text || /\b(kids?|boys?|girls?|baby|babies|infants?|children|childrens|junior|toddler|teens?|dolls?|puppy|dog|costume|school uniform)\b/.test(text+' '+group))return null;
-  if(/\b(footballs?|cricket|football shoes|racket|cycling|goalkeeper|underwear|lingerie|sleepwear|nightwear|nightdress|bra|briefs|boxers?|shapewear|innerwear|gym|yoga|track pants|joggers|training|pyjama set|scrubs|petticoat|blouse piece only|saree cover|dress material|dress fabric|dress shoes|dress shirt|watch strap|watch band|watch box|watch case|jewellery box|jewelry box|storage|organiser|organizer|gift card|face wash|bath towel)\b/.test(text))return null;
+  if(/\b(footballs?|cricket|football shoes|racket|cycling|goalkeeper|underwear|lingerie|sleepwear|nightwear|nightdress|bra|briefs|boxers?|shapewear|innerwear|gym|yoga|track pants|joggers|training|pyjama set|scrubs|petticoat|blouse piece only|saree cover|dress material|dress fabric|dress shoes|dress shirt|watch strap|watch band|watch box|watch case|watch covers?|jewellery box|jewelry box|storage|organiser|organizer|gift card|face wash|bath towel)\b/.test(text))return null;
   if(/\bunstitched\b/.test(text)&&!(/\b(saree|sari)\b.*\bunstitched blouse/.test(text)))return null;
   const gender=(s:string):Audience=>/\bunisex\b/.test(s)?'any':/\b(womens?|ladies|woman|female)\b/.test(s)?'women':/\b(mens?|man|male)\b/.test(s)?'men':'any';
   const primary=gender(text),secondary=gender(group);

@@ -480,10 +480,11 @@ export default function Showroom({ departments, piece }: { departments: Departme
   const showHem=['Dress','Skirt'].includes(cut);
   const model:Look={
     jewels,male,skinTone,trouser:trousers[pant][2],color:colour,short,bag:bags[bag][1],
-    ...(!male?{...spec,sleeve:sleeve??spec.sleeve,hem:showHem?hem:0,watch:jewels,earrings:jewels,bracelet:jewels,
+    ...(!male?{...spec,sleeve:sleeve??spec.sleeve,hem:showHem?hem:0,earrings:jewels,bracelet:jewels}:{}),
+      watch:jewels,trainers:accessory==='trainer',
       shades:accessory==='shades',socks:accessory==='socks'?colour:undefined,
       belt:accessory==='belt'?colour:undefined,
-      shoe:accessory&&['heel','sandal','trainer','loafer','flat','jutti'].includes(accessory)?colour:undefined}:{}),
+      shoe:accessory&&['heel','sandal','trainer','loafer','flat','jutti'].includes(accessory)?colour:undefined,
   };
   const title = handset ? 'Smartphone studio' : room.title;
   return (

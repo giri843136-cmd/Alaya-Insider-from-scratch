@@ -1,4 +1,4 @@
-import { fitting, referenceCut } from '../fitting';
+import { accessoryFor, fitting, referenceCut } from '../fitting';
 import { cuts, tailoring, previewFor } from '../look-preview';
 import { type Piece } from '../wardrobe';
 
@@ -51,4 +51,24 @@ test('each showroom selection has a distinct default garment configuration', () 
   expect(new Set(styles).size).toBe(cuts.length);
   expect(tailoring('Co-ord set', 'Slim fit set', '#fff')).toMatchObject({ coordinatedSet: true, wide: false });
   expect(tailoring('Top & jeans', 'Blue denim', '#385599')).toMatchObject({ denim: true });
+});
+
+test.each([
+  ['Pink saree with unstitched blouse', 'Saree'],
+  ['Scallop trim tee', 'T-shirt'],
+  ['Black straight leg pant', 'Trousers'],
+  ['Grey joggers', 'Trousers'],
+  ['Navy blue printed shrug', 'Jacket'],
+  ['Embroidered suit set', 'Kurta set'],
+])('handles catalogue wording for %s', (name, expected) => {
+  const match = fitting(name, "Women's Wardrobe")!;
+  expect(referenceCut(match.garment, name)).toBe(expected);
+});
+test('only supported accessories can open a matching preview', () => {
+  expect(fitting('Analog Watch for Women')?.garment).toBe('accessory');
+  expect(accessoryFor('Analog Watch for Women')).toBe('watch');
+  expect(fitting('Black Sling Bag')?.garment).toBe('accessory');
+  expect(accessoryFor('Black running shoes')).toBe('trainer');
+  for (const name of ['Watch case', 'Boys tee', 'Unstitched suit set', 'Saree fall', 'Saree shapewear'])
+    expect(fitting(name)).toBeNull();
 });
