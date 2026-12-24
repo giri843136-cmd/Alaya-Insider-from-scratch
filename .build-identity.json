@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "4d1d0ed00abf7988d10f2c0213b45a7aed28632c",
+  "commit": "16dd97e1ad3547652ca43379611de5eb7572a93f",
   "branch": "fix/interactive-wardrobe-20261224",
-  "committedAt": "2026-12-24T09:46:40+05:30",
+  "committedAt": "2026-12-24T09:49:14+05:30",
   "dirty": false,
-  "generatedAt": "2026-12-24T04:17:06.084Z",
+  "generatedAt": "2026-12-24T04:19:19.330Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
   "fileCount": 2381,
-  "digest": "4d4361ee47ba327bedb923b36205906bdc3379ff92ad4f22a8687a7f27efa6f2",
+  "digest": "0a9138b2b705b44a8c3889996df43547e72756657dbd996ccd52e38398aa4b16",
   "files": [
     {
       "p": ".env.example",
@@ -8712,8 +8712,8 @@
     },
     {
       "p": "src/components/showroom/garments.js",
-      "h": "fd28183bd1e8c11e2c8202e29179187583b45d1e2271f88bac4e44ce5336a56c",
-      "s": 15782
+      "h": "e088f39888d3f0a25e6843fdc72b1295a1e29940dac37b0cd47ac849ed6506ae",
+      "s": 17356
     },
     {
       "p": "src/components/showroom/objects.js",
@@ -9352,8 +9352,8 @@
     },
     {
       "p": "src/lib/__tests__/garments.test.ts",
-      "h": "5f0dcc7274ba3d90a4ff9fc3ec48681eec4bbf20e76353093873ee2fd39c604c",
-      "s": 2331
+      "h": "23aac640d1611ce5cbdceac2773149506bb4db9c91f3c05017b7f50d79eabfb9",
+      "s": 2764
     },
     {
       "p": "src/lib/__tests__/gateway-timeout.guard.test.ts",
@@ -11227,8 +11227,8 @@
     },
     {
       "p": "src/lib/look-preview.ts",
-      "h": "95d0ebd1761bc8f38b5e6d87cb08457949793c6c0e3525201a7f8a810e1d701f",
-      "s": 5420
+      "h": "12602d5c108409925f48cb3b74b9127a92cb19d4609c8b3d6fec2d66f053d0d2",
+      "s": 5689
     },
     {
       "p": "src/lib/markdown-negotiation.ts",
