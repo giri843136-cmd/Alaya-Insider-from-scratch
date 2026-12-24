@@ -136,8 +136,3 @@ export function originalImage(imagePath: string): { buffer: Buffer; mime: string
     return null;
   }
 }
-
-/** In-memory hit counters for diagnostics and tests. */
-export function _cacheSize(): number {
-  return cache.size;
-}
