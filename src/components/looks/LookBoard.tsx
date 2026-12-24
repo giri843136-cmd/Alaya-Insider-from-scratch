@@ -81,6 +81,7 @@ export default function LookBoard({data,initial}:{data:Wardrobe;initial:Occasion
         <div className={css.kicker}>The outfit atelier</div>
         <h1>Complete the <em>look</em></h1>
         <p>One piece, four ways to wear it. Choose an occasion, then swap the details. {data.starters.length>0&&<a href="#start">Choose another piece ↓</a>}</p>
+        <Link target="_blank" rel="noopener" prefetch={false} className={css.tryOn} href="/looks/maison-edit">Try on 81 looks <span>Maison Edit demo ↗</span></Link>
       </header>
       <div className={css.tabs} role="group" aria-label="Occasion">
         {ensembles.map(e=><button key={e.mode} type="button" aria-pressed={mode===e.mode}
