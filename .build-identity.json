@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "22f588bfc7c24873fb514ccdfea9140a6b141ceb",
+  "commit": "6e72ec48eb288efd45ad5a5a7e97d42c90380cbf",
   "branch": "feature/catalogue-style-photos",
-  "committedAt": "2026-12-24T14:37:59Z",
+  "committedAt": "2026-12-24T14:39:21Z",
   "dirty": false,
-  "generatedAt": "2026-12-24T14:38:02.221Z",
+  "generatedAt": "2026-12-24T14:39:24.367Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
   "fileCount": 2401,
-  "digest": "680bf2184303f405aac3313996c970f8698189485c7a0f5d421f26b86c6dfef0",
+  "digest": "b9ab48fb037eace376284aa02596287f24063231046a15e23f5b21702a6cf3c5",
   "files": [
     {
       "p": ".env.example",
@@ -887,8 +887,8 @@
     },
     {
       "p": "docs/TEST_RESULTS.md",
-      "h": "ceebc5601e2fabbfe44a9f20f116198eea3bb0f74345db9fee31da9d11040f43",
-      "s": 12692
+      "h": "16c018af30f6b86939981836e951be12c8771e236dd00dc5d3844c80ce54c808",
+      "s": 12871
     },
     {
       "p": "docs/TRACKIER-CAMPAIGNS.md",
