@@ -31,19 +31,19 @@ const rules:[Role,RegExp][]=[
   ['shirt',/\bshirts?\b/],
   ['top',/\b(tops?|blouses?|tunics?|camisoles?|sweaters?|sweatshirts?|hoodies?|pullovers?)\b/],
   ['jeans',/\bjeans\b/],
-  ['trousers',/\b(trousers?|pants?|chinos?|palazzos?|trackpants?|sweatpants?|leggings?|tights)\b/],
+  ['trousers',/\b(trousers?|pants?|shorts?|chinos?|palazzos?|trackpants?|sweatpants?|leggings?|tights)\b/],
   ['earrings',/\b(earrings?|jhumk[ai]s?|studs?|hoops?)\b/],
-  ['pendant',/\b(necklaces?|pendants?|chokers?)\b/],
+  ['pendant',/\b(necklaces?|pendants?|chokers?|neck chains?|mangalsutras?)\b/],
   ['bracelet',/\b(bangles?|bracelets?)\b/],
   ['socks',/\bsocks?\b/],
   ['clutch',/\b(clutches|clutch|potli)\b/],
-  ['bag',/\b(handbags?|totes?|satchels?|sling bags?|shoulder bags?|crossbody bags?|hobo bags?|bucket bags?)\b/],
+  ['bag',/\b(handbags?|totes?|satchels?|sling bags?|shoulder bags?|crossbody bags?|purses?|backpacks?|hobo bags?|bucket bags?)\b/],
   ['jutti',/\b(juttis?|mojaris?|kolhapuris?)\b/],
   ['trainer',/\b(sneakers?|trainers?|running shoes?|sports shoes?|walking shoes?)\b/],
   ['heel',/\b(heels?|pumps|stilettos?|wedges?)\b/],
   ['flat',/\b(flats?|ballerinas?|ballet shoes?)\b/],
   ['loafer',/\b(loafers?|moccasins?|brogues?|oxfords|derbies|formal shoes?)\b/],
-  ['sandal',/\bsandals?\b/],
+  ['sandal',/\bsandals?|sandels?|flip flops?|sliders?|slides?\b/],
   ['shades',/\bsunglasses\b/],
   ['watch',/\b(watches|watch|smartwatch)\b/],
   ['belt',/\bbelts?\b/],
@@ -69,9 +69,11 @@ export function describe(name:string,category='',sub=''):Description|null{
   const jewellery=/jewell?ery|watches/.test(group);
   const bags=/handbags|leather goods/.test(group);
   const clothes=/wardrobe|clothing|denim, trousers|dresses &/.test(group);
+  const chain=/\bchains?\b/.test(text) && !/\b(key|wallet|handbag|anklet|ankle|waist|bag|extension|watch|strap|belt|sunglasses)\b/.test(text) &&
+    (jewellery||/\b(gold|silver|plated|neck|jewellery|jewelry)\b/.test(text));
   const role=rules.find(([r,pattern])=>pattern.test(text) && (!footwear||shoes.includes(r)||r==='socks') &&
     (!jewellery||['watch','bracelet','pendant','earrings'].includes(r)) &&
-    (!bags||['belt','bag','clutch'].includes(r))&&(!clothes||r==='socks'||clothing.includes(r)))?.[0];
+    (!bags||['belt','bag','clutch'].includes(r))&&(!clothes||r==='socks'||clothing.includes(r)))?.[0] ?? (chain&&!bags&&!clothes&&!footwear?'pendant':undefined);
   if(!role)return null;
   if(audience==='any' && ['dress','sari','skirt','heel','clutch','bag','top','earrings','pendant'].includes(role))audience='women';
   if(role==='sari' && /sarees? (blouse|shapewear|belt)|saree fall/.test(text))return null;

@@ -1,6 +1,6 @@
 import Database from 'better-sqlite3';
 import {complements} from '../complements';
-import {outfit,wardrobePieces} from '../outfits';
+import {findFashion,outfit,wardrobePieces} from '../outfits';
 import {describe as classify,shadeOf,occasionOf,outfitUrl} from '../wardrobe';
 import {classifyPublicResource} from '../public-404';
 
@@ -117,4 +117,22 @@ test('a late swap in a full board reopens as selected, even outside the first fo
   const restored=outfit(db,'casual','Everyday',chosen)!;
   expect(restored.restored).toBe(true);
   expect(restored.ensembles[0].slots.map(s=>s.options[0].slug)).toEqual(chosen);
+});
+
+test('fresh chains and sandals are searchable and selectable after a warm import',()=>{
+  outfit(db,'dress');
+  const insert=db.prepare('INSERT INTO products(slug,name,category_id,primary_image) VALUES(?,?,?,?)');
+  insert.run('new-neck','Gold neck chain',6,'/images/a.webp');
+  insert.run('new-shoe','Red sandals',5,'/images/b.webp');
+  expect(findFashion(db,'neck','dress','Necklace').map(x=>x.slug)).toEqual(['new-neck']);
+  expect(findFashion(db,'red','dress','Shoes').map(x=>x.slug)).toEqual(['new-shoe']);
+  expect(findFashion(db,'neck','dress','Shoes')).toEqual([]);
+  expect(findFashion(db,'dress').map(x=>x.slug)).toEqual(['dress']);
+  db.exec('UPDATE catalogue_revision SET revision=revision+1');
+  const read=()=>outfit(db,'dress','Everyday',['new-neck','new-shoe'])!;
+  expect(read().restored).toBe(true);
+  expect(outfit(db,'dress')!.ensembles[0].slots.some(s=>s.label==='Necklace')).toBe(true);
+  db.exec("UPDATE products SET status='draft' WHERE slug='new-shoe'");
+  expect(read().restored).toBe(false);
+  expect(findFashion(db,'red','dress','Shoes')).toEqual([]);
 });
