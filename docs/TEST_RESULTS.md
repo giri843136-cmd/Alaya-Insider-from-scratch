@@ -2,7 +2,7 @@
 
 ## 24 December 2026 | Alaya wardrobe from 1c476bb
 
-The e97eccc candidate passed the production build and 3,503 tests in 389 suites, with 141 tests skipped and one todo. Local Chromium checks used 1400 px WebGL and 390 px software rendering, including side view, colour changes, save, restore, expanded view, switching models and mini hem. The offline model export contained 44 meshes and eight images. An external ad request failed in the local test environment. Subsequent catalogue-card and audience changes require the final CI run.
+The e97eccc candidate passed the production build and 3,503 tests in 389 suites, with 141 tests skipped and one todo. Local Chromium checks used 1400 px WebGL and 390 px software rendering, including side view, colour changes, save, restore, expanded view, switching models and mini hem. The offline model export contained 44 meshes and eight images. An external ad request failed in the local test environment. Candidate f5832cd then passed 3,516 tests across 391 suites with the temporary local loopback adapter. Checked 320, 390, 768, 900 and 1440 px, 13 different render outputs, all four occasions, product links and retry after a failed model download. Three focused suites passed 25 tests after correcting the length limit on product descriptions.
 
 ## 24 December 2026 | Complete saved outfits from e727113
 

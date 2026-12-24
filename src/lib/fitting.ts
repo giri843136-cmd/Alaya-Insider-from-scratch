@@ -105,7 +105,7 @@ export function fitting(
   if (/\bt[- ]?shirts?\b/i.test(name)) return { male, fabric, midi, garment: 'tee' };
   if (/\bshirts?\b/i.test(name)) return { male, fabric, midi, garment: 'shirt' };
   if (/\b(tops?|blouses?|tunics?|sweaters?|sweatshirts?|hoodies?|pullovers?|camisoles?)\b/i.test(name))
-    return { male: false, fabric, midi, garment: 'top' };
+    return { male, fabric, midi, garment: 'top' };
   // Accessories are referenceable: they style the model (belt, watch, shoes,
   // jewellery) rather than being rejected outright.
   if (

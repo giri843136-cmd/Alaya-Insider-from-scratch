@@ -39,6 +39,7 @@ test('a swap keeps the top and applies the selected bottom separately', () => {
 });
 test('category hints resolve missing audience labels and block unsuitable previews', () => {
   expect(fitting('Olive Slim Fit Trousers', "Men's Wardrobe")).toMatchObject({ male: true, garment: 'trousers' });
+  expect(fitting('Grey plain sweater', "Men's Wardrobe")?.male).toBe(true);
   expect(fitting('Grey plain sweater', "Women's Wardrobe")?.garment).toBe('top');
   expect(fitting('Black jeans', "Girls' & Boys' Clothing")).toBeNull();
   expect(fitting('Desk top', 'Home office')).toBeNull();

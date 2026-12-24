@@ -28,6 +28,13 @@ type ProductSummary = {
 const SKU_PAREN = /\s*\(([A-Z0-9][A-Z0-9-]{4,})\)\s*$/;
 const MAX_LABEL = 120;
 
+// Only remove a broken standalone separator. Long descriptions, paragraph
+// boundaries, model codes and measurement text must survive this helper.
+export function cleanSeparator(text: string) {
+  if (!text.includes('\uFFFD')) return text;
+  return text.replace(/(^|\s)\uFFFD+(?=\s|$)/gu, '$1').replace(/ {2,}/g, ' ').trim();
+}
+
 export function railLabel(text: string) {
   // Correct this recurring earbud title typo without rewriting the model code.
   text = text.replace(/\bIn Ear Bubs\b/gi, 'In-Ear Buds');
@@ -43,9 +50,7 @@ export function railLabel(text: string) {
     const cut = cleaned.lastIndexOf(' ', MAX_LABEL);
     cleaned = (cut > 40 ? cleaned.slice(0, cut) : cleaned.slice(0, MAX_LABEL)).trimEnd() + '…';
   }
-  if (cleaned !== text) return cleaned.replace(/ {2,}/g, ' ').trim();
-  if (!text.includes('\uFFFD')) return text;
-  return text.replace(/(^|\s)\uFFFD+(?=\s|$)/gu, '$1').replace(/ {2,}/g, ' ').trim();
+  return cleanSeparator(cleaned === text ? text : cleaned.replace(/ {2,}/g, ' ').trim());
 }
 
 // Only send the fields used by the client rail. Full product rows contain
