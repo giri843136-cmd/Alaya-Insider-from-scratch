@@ -1,5 +1,11 @@
 # Implementation log — ALAYA INSIDER
 
+## 24 December 2026 | Occasion-mapped model photos from 618d18e
+
+- Every female look now wears the owner's own calibrated photo: Everyday → `public/models/casual.webp`, Work → `public/models/kurta.webp`, Evening → `public/models/navy-dress.webp`, Festive → `public/models/saree.webp`. `photo-rig.ts` now exposes `PHOTO_RIGS` — one rig per occasion with its own calibrated regions (ears, neck, chest, waist, hem, ankle, feet, wrists, bag), and the renderer picks the rig via the occasion prop (`LookModel`), passed through `LookBoard` (occasion tabs) and `OutfitPreview` (active set). 21/21 photo-rig tests.
+- The non-casual rigs carry no shoulder strap (the poses are handle bags / folded arms — a diagonal strap would be invented geometry). The multi-angle turnaround (`image-5.png`) stays deliberately excluded — it is not a single front-facing full-body portrait.
+- Male looks keep the illustrated mannequin — no male-model photo exists; the UI never dresses the female silhouette with men's pieces.
+
 ## 24 December 2026 | Photoreal model image from 636eaa3
 
 - Read the owner's casual model photo (`public/models/casual.webp`, 800×1200 2:3: white tee, denim, white sneakers, hoop earrings, watch, crossbody bag) and wired it in as the try-on model for every female look. The renderer now paints the real photo full-bleed and pastes every worn piece into its region: garments clipped to the photo's silhouettes (tee, jacket, kurta/long torso, dress/saree, skirt, denim, shoes, ankle socks), accessories via the transparent cutout pipeline (belt, necklace, shades, bag, earrings, watch, bracelet) with oversize-fit scaling.
@@ -7,7 +13,6 @@
 - LookModel now resolves female-with-photo (`photo-rig` + base image, `<svg viewBox="0 0 800 1200">`) vs male-or-missing-image (SVG mannequin) — male keeps the mannequin, female falls back to it if the photo is missing. The old illustrated SVG is unchanged and now only serves male looks; the shared `<defs>` holds only clip paths (gradients/filters live inside the mannequin group).
 - LookBoard disclosure text updated: the model is illustrative; check the product photos for exact cuts, fabrics and prints.
 - Visual verification via sharp rasterization of the SVG (base photo + clipped tee/jeans/sneakers/bag/watch/earring fixtures): all regions land where the body sits — strap, torso, legs, watch, bag, shoe band and ear clips all track the casual photo. Male path stays illustrated.
-
 
 ## 24 December 2026 | Image-intelligence outfit completion from 0e4461b
 

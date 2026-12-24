@@ -1,9 +1,12 @@
 # ALAYA INSIDER — Data Preservation & Recovery Verification Report
 
+## 24 December 2026 | Occasion-mapped model photos from 618d18e
+
+Read-only preview code. No schema change, migration, catalogue write, import or publish. No media assets, uploads, affiliate destinations, saved looks or account data were changed; the model pipeline renders the owner's own four in-repo photos (`public/models/{casual,kurta,navy-dress,saree}.webp`) and reads only local accessory images — it never fetches external URLs, never writes, never touches disk beyond the in-process cache. The multi-angle turnaround (`image-5.png`) was never copied into `public/`; it stays in `/tmp` and is unwired.
+
 ## 24 December 2026 | Photoreal model image from 636eaa3
 
 Read-only preview code. No schema change, migration, catalogue write, import or publish. No media assets, uploads, affiliate destinations, saved looks or account data were changed; the photo pipeline renders the owner's own photo from `public/models/casual.webp` (kept in-repo, one static asset) and reads only local accessory images — it never fetches external URLs, never writes, never touches disk beyond the in-process cache. Test-only scratch files (fixtures) were written and deleted inside one probe run (`src/lib/__tests__/__probe__.test.ts`, removed); no leftovers (verified by `git status` before commit). The casual photo is an in-repo static asset, not a scratch write. Preview data is derived per-request from published, non-deleted fashion rows exactly as the existing looks engine already does.
-
 
 ## 24 December 2026 | Image-intelligence outfit completion from 0e4461b
 

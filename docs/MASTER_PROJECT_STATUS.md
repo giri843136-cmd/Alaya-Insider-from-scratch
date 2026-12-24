@@ -1,9 +1,12 @@
 # ALAYA INSIDER — Master Project Status Ledger
 
+## 24 December 2026 | Occasion-mapped model photos from 618d18e
+
+**COMPLETED AND VERIFIED (LOCAL)** — Every female look wears the owner's own photo, calibrated per occasion: Everyday → casual, Work → kurta set, Evening → navy maxi dress, Festive → teal saree. Each rig is written against its photo's landmarks (ears, neck, chest, waist, hem, ankle, feet, wrists, bag); garments clip to the photo's silhouette, accessories go through the transparent cutout pipeline. Male looks keep the illustrated SVG mannequin — no male-model photo exists; the UI never describes a female silhouette as a man's body. Multi-angle turnaround deliberately excluded (not a single front-facing full-body portrait — never fabricated). Every clip/box is asserted in 21/21 photo-rig tests. NON-CLAIMS: the photos are illustrative stand-ins, never fit/measurement predictions; no shoulder strap ships for handle-bag / folded-arm poses; the photos are never described as 100% real garment renders.
+
 ## 24 December 2026 | Photoreal model image from 636eaa3
 
 **COMPLETED AND VERIFIED (LOCAL)** — The try-on model is the owner's own photo for every female look: the renderer paints `public/models/casual.webp` full-bleed and pastes worn pieces (garments clipped to torso/jacket/dress/kurta/skirt/pants/feet/socks silhouettes; accessories via the transparent cutout pipeline with oversize-fit scaling) into the regions that match the photo's landmarks. Every control still re-composes the model from the same selection that drives the 3D atelier and the product-photo strip. Male looks keep the illustrated SVG mannequin (no male-model photo provided — never misrepresent the female silhouette as a man's body); if the photo is missing, the renderer falls back to the mannequin instead of a broken frame. The other owner photos (navy dress, teal saree, pink anarkali, multi-view) are documented and NOT wired in — they await a second rig + occasion mapping.
-
 
 ## 24 December 2026 | Image-intelligence outfit completion from 0e4461b
 
@@ -91,7 +94,7 @@ Branch `alaya/category-pages-20261222` is based on `d3e983c4`. Implementation `0
 
 | Area | Status | Evidence (Repo Files & Executed Verification) |
 |---|---|---|
-| Photoreal model image (`636eaa3`) | **COMPLETED AND VERIFIED (LOCAL)** | `public/models/casual.webp` (800×1200 casual model photo), `src/lib/photo-rig.ts` (photo-calibrated regions; shared `buildRenderPlan` wired from `model-rig.ts`), `LookModel.tsx` (female photo path + male mannequin fallback, deduped `<defs>`), `photo-rig.test.ts` 11/11; non-claims: photos rendered via SVG/sharp under fixtures; no male model; other owner photos documented but NOT wired in (see `docs/MODEL-IMAGE-OUTFIT.md`) |
+| Occasion-mapped photoreal model photos (`618d18e`) | **COMPLETED AND VERIFIED (LOCAL)** | `public/models/{casual,kurta,navy-dress,saree}.webp` (owner photos, 800×1200), `src/lib/photo-rig.ts` (`PHOTO_RIGS` — per-occasion calibrated regions; `buildRenderPlan` shared with the mannequin rig), `LookModel.tsx` (occasion prop), `LookBoard.tsx` + `OutfitPreview.tsx` (occasion threaded), `photo-rig.test.ts` 21/21; non-claims: illustrative stand-ins, never fit/measurement predictions; no male photo (mannequin kept, never described as photoreal); turnaround not shipped; no strap on handle-bag/folded-arm rigs (see `docs/MODEL-IMAGE-OUTFIT.md`) |
 | Repository baseline & R10 pagination branch | **COMPLETED AND VERIFIED** | Branched cleanly from `origin/main` (`598f30e86204260f8bfc26cc3824e6e719800d25`, PR #406 merged) on `fix/predeploy-list-pagination-2026-12-19`; paginated Supabase scan (`SUPABASE_LIST_PAGE_SIZE = 200`, `MAX_SUPABASE_MANIFEST_SCAN = 2000`, `MAX_SUPABASE_HEAD_CONCURRENCY = 16`) verified in `predeploy-backup.guard.test.ts` (`38/38`) |
 | Pre-deploy CI LFS checkout & owner gate CLI tooling (`R4`) | **COMPLETED AND VERIFIED** | Added `lfs: true` to `ci.yml` & `deploy-archive.yml` + LFS pointer error detection in `scripts/lib/source-identity.mjs`; added & verified read-only `scripts/verify-production-snapshot.mjs`, dry-run-default `scripts/cleanup-mojibake-titles.mjs`, and read-only `scripts/verify-live-deploy.mjs`. Execution against live Hostinger DB/URL stays **BLOCKED BY EXTERNAL RESOURCE** |
 | Codebase inventory & architecture | **COMPLETED AND VERIFIED** | `docs/SOURCE_INVENTORY.md` (`868` `src/` files, `80` `scripts/`, `130` API routes); centralized admin nav (`AdminShell.tsx`), import (`import-apply.ts`), outbound (`outbound-url.ts`), SEO (`structured-data.ts`) |

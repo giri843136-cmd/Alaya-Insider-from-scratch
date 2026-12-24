@@ -1,9 +1,12 @@
 # Deployment readiness — ALAYA INSIDER
 
+## 24 December 2026 | Occasion-mapped model photos from 618d18e
+
+For the occasion-mapped photo commit (`618d18e`) verify after merge: `/looks?piece=<fashion slug>` (female) shows the occasion-appropriate photo (Everyday→casual, Work→kurta, Evening→navy-dress, Festive→saree) with the selected pieces pasted into the regions of that photo; occasion change, swap, remix and pinning re-compose the model in-place; the product page's `OutfitPreview` also renders the occasion photo; male looks keep the illustrated mannequin and never show any female photo; if a photo is missing the renderer falls back to the mannequin rather than showing a broken frame. Rollback is a revert of `618d18e`. The model photos are illustrative stand-ins — the disclaimer is rendered under the model; keep it.
+
 ## 24 December 2026 | Photoreal model image from 636eaa3
 
 For the photo feature commit (`636eaa3`) verify after merge: `/looks?piece=<fashion slug>` (female) shows the casual model photo with the selected pieces pasted into their regions; swap, remix, occasion change and pinning re-compose the model in-place; the product page's `OutfitPreview` shows the model above the matching picks; `/api/looks/cutout` returns transparent webp + side assets (fallback original bytes); male looks keep the illustrated mannequin and never show the casual photo; if `/models/casual.webp` is missing the renderer falls back to the mannequin rather than showing a broken frame. Rollback is a revert of `636eaa3`. The casual photo is an illustrative stand-in — the disclaimer is already rendered under the model; keep it.
-
 
 ## 24 December 2026 | Image-intelligence outfit completion from 0e4461b
 

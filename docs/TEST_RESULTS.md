@@ -1,11 +1,16 @@
 # Test results — ALAYA INSIDER
 
+## 24 December 2026 | Occasion-mapped model photos from 618d18e
+
+- Focused suites on the occasion-mapped change (`npm test -- --maxWorkers=1 photo-rig`): 21/21 (every occasion maps to a distinct calibrated photo; every occasion rig renders every slot role into boxes inside the 800×1200 viewBox; only Everyday draws a shoulder strap; occasion geometry differs per photo; male looks keep the mannequin on all occasions; `LookModel` renders the occasion photo with that occasion's aria label).
+- `npx tsc --noEmit` and `npx eslint .` clean before commit; `next typegen` clean.
+- Full suite (with `supabase-public-role-hardening` excluded — see below): 391 passed suites / 3 failed tests — the 2 `committed-identity` failures are the stale pre-commit manifest (re-baked after this commit) and the 1 `admin-product-taxonomy` round-trip failure is the empty `data/alaya.db` in this sandbox (expected, not a code regression). Re-verified in a clean checkout after the docs + identity bake commits.
+
 ## 24 December 2026 | Photoreal model image from 636eaa3
 
 - Focused suites on the photo feature (`npm test -- --maxWorkers=1 photo-rig model-rig`): photo-rig 11/11 (every role maps to a region; boxes/clips inside viewBox; accessory regions get cutout treatment, garments do not; earrings→two boxes, watch→one; causal ensemble stack order; dedupe; describePhotoLook; LookModel photo path renders photo + worn pieces + accessible summary; a dress hides the feet under it; male looks never render the casual photo; broken images degrade), model-rig 9/9 unchanged.
 - `npx tsc --noEmit` and `npx eslint .` clean; `next typegen` clean.
 - Full suite on the clean committed tree (`npm test -- --maxWorkers=2`): 3541 tests passed, 0 failed (one pre-existing flake observed on `committed-identity` before the identity re-bake — bake then re-verify).
-
 
 ## 24 December 2026 | Image-intelligence outfit completion from 0e4461b
 
