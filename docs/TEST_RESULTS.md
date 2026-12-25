@@ -1,5 +1,9 @@
 # Test results — ALAYA INSIDER
 
+## 25 December 2026 | Bordeaux and discovery · baeb89a
+
+In an isolated SQLite fixture, 54,350 eligible synthetic product IDs resolved and a subsequent insert appeared in search. The image reader returned 60,002 synthetic vector rows including the last import. This measures capacity, not visual accuracy or live inventory. A real-image regression used a re-encoded product photo. Chromium rendering confirmed the CSP-compatible texture path with the Bordeaux Lite rig. Physical iOS and Android devices have not been tested.
+
 ## 25 December 2026 | Catalogue fitting · fdcf9a7
 
 Production build, type checks and lint succeeded. 3,549 tests passed, 130 skipped and one pending. Local Chromium checked shoe and necklace swaps, undo, a fresh chain import, and widths from 320 to 1366 px. Temporary GLB fixtures verified the loading and replacement of selected scene files. No visual fit or realism claim is made.

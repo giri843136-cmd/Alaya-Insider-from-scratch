@@ -1,5 +1,9 @@
 # ALAYA INSIDER — Master Project Status Ledger
 
+## 25 December 2026 | Bordeaux and discovery · baeb89a
+
+PR #441 adds a production SQLite photo worker, catalogue coverage in Discovery, persistent fitted and standalone GLBs, and a responsive 3D style study. The supplied Bordeaux rig provides one silhouette. The site keeps exact product geometry and an illustrative selection separate. See FITTED_WARDROBE.md for the import contract.
+
 ## 25 December 2026 | Catalogue fitting · fdcf9a7
 
 The atelier now reads every selected slug for the style reference. A fitted scene requires a body and matched assets for every selection. Until then, an inset shows the actual product on a clearly labelled inspiration photo.

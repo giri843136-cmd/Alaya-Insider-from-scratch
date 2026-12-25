@@ -303,7 +303,9 @@ export async function fashionCoverage(db:Database.Database,files:{men:Set<string
     WHERE p.status='published' AND p.deleted_at IS NULL AND p.id>?
       AND (p.category_id IN (SELECT id FROM fashion) OR p.subcategory_id IN (SELECT id FROM fashion))
     ORDER BY p.id LIMIT 500`);
-  let after='';
+  // Text UUIDs on the storefront, numeric IDs on older imports. SQLite
+  // orders integers below strings, so an empty string would skip all integers.
+  let after:string|number=-1;
   for(;;){
     const rows=query.all(after) as (Row&{id:string;availability:string})[];
     for(const row of rows){

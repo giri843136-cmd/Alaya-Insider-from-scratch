@@ -1,5 +1,9 @@
 # Bug Tracker — ALAYA INSIDER
 
+## 25 December 2026 | Bordeaux and discovery · baeb89a
+
+Selecting a search result now retains remix locks and undo. Embedded GLB images use the CSP-compatible image decoder. Image queries reject out-of-date source addresses. Conflicting supplier photos use a matching gallery image or a labelled pending state. Open dependencies include missing fitted geometry, inaccessible supplier images, same-URL photo replacements and device testing.
+
 ## 25 December 2026 | Catalogue fitting · fdcf9a7
 
 Swapping sandals or necklaces previously left the main reference unchanged. The selected product now drives the inset, placement and available fitting assets. Searches bypass the recommendation limit and archived items remain excluded.

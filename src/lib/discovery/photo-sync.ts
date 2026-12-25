@@ -19,7 +19,7 @@ export async function indexPhotoPage(db:Database.Database,after='',limit=64){
     LEFT JOIN discovery_cache c ON c.subject=p.slug AND c.kind='image' AND c.provider='local' AND c.model=?
     LEFT JOIN discovery_photo_sync j ON j.slug=p.slug
     WHERE p.id>? AND p.status='published' AND p.deleted_at IS NULL AND p.primary_image<>''
-    ORDER BY p.id LIMIT ?`).all(LOCAL_IMAGE_MODEL,after,limit) as Job[];
+    ORDER BY p.id LIMIT ?`).all(LOCAL_IMAGE_MODEL,after||-1,limit) as Job[];
   const save=db.prepare(`INSERT INTO discovery_photo_sync(slug,source,state,retry) VALUES(?,?,?,?)
     ON CONFLICT(slug) DO UPDATE SET source=excluded.source,state=excluded.state,retry=excluded.retry`);
   const current=db.prepare(`SELECT slug,primary_image,gallery_images FROM products
