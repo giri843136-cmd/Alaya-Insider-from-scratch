@@ -82,9 +82,14 @@ describe('memory bounds', () => {
 
   it('the image backfill keeps its skip-before-decode ordering and its limit', () => {
     const start = vectorIndex.indexOf('export async function backfillImageIndex');
-    const body = vectorIndex.slice(start, start + 6000);
+    // The window is a probe of the loop, not a byte count: the skip check and the
+    // first read must stay close together in this function, and a probe row
+    // lives between them (the first row of a fresh press is always attempted so
+    // the provider can be asked). Re-anchoring the window on `readProductImage`
+    // keeps the pin about ordering — cache-before-decode — not about constants.
+    const readIdx = vectorIndex.indexOf('readProductImage(', start);
+    const body = vectorIndex.slice(start, readIdx + 1);
     const cacheIdx = body.indexOf("cacheGet('image'");
-    const readIdx = body.indexOf('readProductImage(');
     expect(cacheIdx).toBeGreaterThan(-1);
     expect(readIdx).toBeGreaterThan(cacheIdx);
     expect(body).toMatch(/embedded >= limit/);

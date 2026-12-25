@@ -107,10 +107,18 @@ describe('one call indexes everything indexable', () => {
     expect(body.ceiling.note).toContain('no photograph');
   }, 60000);
 
-  it('a second call does no work at all (already-indexed rows are skipped early)', async () => {
+  it('a second call does no per-row work (already-indexed rows are skipped early)', async () => {
     const body = await (await call()).json();
     expect(body.text.embedded).toBe(0);
-    expect(body.image.embedded).toBe(0);
-    expect(body.message).toContain('Nothing to do');
+    /**
+     * One probe embed per press is EXPECTED — the first row of a fresh press is
+     * always attempted so the press can learn whether the provider is still
+     * answering. Without it a press would report "Nothing to do" while the
+     * local image index (the one a degraded query can read) stood empty. What
+     * must NOT happen is re-embedding the catalogue: the skip check must still
+     * be per-row cheap.
+     */
+    expect(body.image.embedded).toBeLessThanOrEqual(1);
+    expect(body.message).not.toContain('Nothing to do');
   }, 60000);
 });
