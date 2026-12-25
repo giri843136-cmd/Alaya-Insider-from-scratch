@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "22302705797c46fdb0ce0169ece4761668600bf0",
+  "commit": "cc2c81d192849c19100697fda4df15ca90d9b730",
   "branch": "arena/6daf432c-alaya-insider-from-scratch",
-  "committedAt": "2026-12-25T07:02:42+00:00",
+  "committedAt": "2026-12-25T07:50:13+00:00",
   "dirty": false,
-  "generatedAt": "2026-12-25T07:02:45.431Z",
+  "generatedAt": "2026-12-25T07:50:14.623Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
-  "fileCount": 2440,
-  "digest": "cb14d58fc6b8fbb3d1c780cd26dfd275c5bc0f61146e5d92f5cca684ea36a11e",
+  "fileCount": 2441,
+  "digest": "c1b9fd1732095111752a5db2931c3a1fbc28a4b6350c3facfa0705072ccd4949",
   "files": [
     {
       "p": ".env.example",
@@ -7637,8 +7637,8 @@
     },
     {
       "p": "src/app/admin/discovery/page.tsx",
-      "h": "5121946cc00310a8fb262cf6aa67ec5906a87292cb2772dfdc04e9ed7c3e575f",
-      "s": 40203
+      "h": "bb1e2056da78e411905db97385950f106013e963989f82bbbce9e8bc767cfe71",
+      "s": 40861
     },
     {
       "p": "src/app/admin/hero/page.tsx",
@@ -9551,6 +9551,11 @@
       "s": 8340
     },
     {
+      "p": "src/lib/__tests__/discovery-retry-delay-honesty.test.ts",
+      "h": "a8de721b7a4581003b11d317c034cdc23540e8f4c1e11465b59b3c8806f691db",
+      "s": 2849
+    },
+    {
       "p": "src/lib/__tests__/discovery-run-all.test.ts",
       "h": "fcef450fc83b6fa07bd77645c1759fcb1cb95030719c6c1f27cb78be7a9424fa",
       "s": 5157
@@ -9562,8 +9567,8 @@
     },
     {
       "p": "src/lib/__tests__/embed-quota-is-per-text.guard.test.ts",
-      "h": "a0d55691ca6b71266841240f3fc81182c4bccc3209affc8a5d81211f4179b81a",
-      "s": 9316
+      "h": "e3c202f6a16739ee1cfb3b0339bd3a19493423f4a78ae32f4415151033ea682e",
+      "s": 9463
     },
     {
       "p": "src/lib/__tests__/existing-database-is-never-reseeded.guard.test.ts",
@@ -10062,8 +10067,8 @@
     },
     {
       "p": "src/lib/__tests__/photo-ceiling-is-local.guard.test.ts",
-      "h": "f65755feb1a1cedf9e3163e18ae9515a1ce3c0ee9a71cfe00165844ae249a77c",
-      "s": 3836
+      "h": "696e30b1284582848314c4ad59378764609a5c5173aea0e796fdcb3cb191865b",
+      "s": 3907
     },
     {
       "p": "src/lib/__tests__/photo-count-is-a-file.guard.test.ts",
@@ -11267,8 +11272,8 @@
     },
     {
       "p": "src/lib/discovery/backfill-runner.ts",
-      "h": "3ffecbda1ffbc73105093d244f8aa6e5eb0d373fac0960137384931770aeb5a5",
-      "s": 14741
+      "h": "a4bd79e8b476dedb5442ff745568ef1d80bcb9a460c0962540bfb4ab8cbd8078",
+      "s": 15359
     },
     {
       "p": "src/lib/discovery/embedding-selftest.ts",
@@ -11302,8 +11307,8 @@
     },
     {
       "p": "src/lib/discovery/vector-index.ts",
-      "h": "ad8e3cefa95a1f3469387f7dd50ac7bff582078cf02fbee58c75a802f31ecf0f",
-      "s": 44020
+      "h": "9cdf2d75e5667dffc48c44f116e85677b82af66fdf694b9ce7dcb9d81cecc215",
+      "s": 44819
     },
     {
       "p": "src/lib/drop-list.ts",

@@ -123,7 +123,7 @@ const BATCH_SIZES = [20, 40, 80, 150];
  * Bumped whenever this page's behaviour changes. Shown in the heading so the
  * deployed build can be identified from a screenshot alone.
  */
-const DISCOVERY_PANEL_BUILD = '2026-12-12k';
+const DISCOVERY_PANEL_BUILD = '2026-12-24q';
 
 /**
  * The one sentence that describes a whole press — not the last round's output.
@@ -135,7 +135,7 @@ const DISCOVERY_PANEL_BUILD = '2026-12-12k';
  * read does not prove that.
  */
 function buildSummary(opts: {
-  stopped: 'complete' | 'throttled' | 'unreachable' | 'nothing-left' | 'cap' | 'runtime-error';
+  stopped: 'complete' | 'unreachable' | 'nothing-left' | 'cap' | 'runtime-error';
   embeddedAcrossRounds: number;
   throttledAcrossPress: number;
   remaining: number | null;
@@ -148,17 +148,18 @@ function buildSummary(opts: {
   if (stopped === 'complete') {
     return `Done. Indexed ${embeddedAcrossRounds.toLocaleString()} products in this press — every indexable product is now covered.`;
   }
-  if (stopped === 'throttled') {
-    return embeddedAcrossRounds > 0
-      ? `Indexed ${embeddedAcrossRounds.toLocaleString()} products in this press. The provider refused ${throttledAcrossPress.toLocaleString()} items on quota — a rate limit, not a fault in the catalogue. Quota refills every minute; the schedule continues ${state}. Press Index now again when the quota has room — the loop is idempotent and safe to repeat.`
-      : `Nothing indexed this press: the provider refused ${throttledAcrossPress.toLocaleString()} items on quota. Quota refills every minute; the schedule will drive it. ${state[0].toUpperCase()}${state.slice(1)}.`;
-  }
   if (stopped === 'nothing-left' || stopped === 'cap') {
-    // The sweep itself reported no workable slice, but coverage says N products are
-    // waiting — say exactly that, and do not claim the catalogue is finished.
+    // The press ran out of rounds (or found no workable slice), but coverage says N
+    // products are waiting — say exactly that, and do not claim the catalogue is
+    // finished. If the quota refused items across the press, the honest reason the
+    // press stopped is "the quota was still exhausted", not "there was no work".
+    const refusals =
+      throttledAcrossPress > 0
+        ? ` The provider refused ${throttledAcrossPress.toLocaleString()} items across the press — quota refills every minute, and the press waits it out between rounds.`
+        : '';
     return embeddedAcrossRounds > 0
-      ? `Indexed ${embeddedAcrossRounds.toLocaleString()} products in this press. The press is done — ${state}. Press Index now to keep going, or let the schedule finish it.`
-      : `This press stopped before it could index anything. ${state[0].toUpperCase()}${state.slice(1)}.`;
+      ? `Indexed ${embeddedAcrossRounds.toLocaleString()} products in this press. The press is done — ${state}.${refusals} Press Index now to keep going, or let the schedule finish it.`
+      : `This press stopped before it could index anything.${refusals} ${state[0].toUpperCase()}${state.slice(1)}.`;
   }
   if (stopped === 'runtime-error') {
     return embeddedAcrossRounds > 0
@@ -309,17 +310,21 @@ export default function AdminDiscovery() {
     setCrawling(true);
     setError('');
     setResult(null);
-    const MAX_ROUNDS = 60;
-    const MAX_CONSECUTIVE_THROTTLED = 10;
+    // THE PRESS MUST CROSS QUOTA WINDOWS — THAT IS THE WHOLE JOB.
+    //
+    // One round is 100 products, and the free tier spends 100 texts per minute, so
+    // a press that gives up after a few refused rounds looks frozen while the
+    // index is in fact advancing one minute at a time. The press waits out the
+    // provider's own delay between rounds and is bounded only by the round cap.
+    const MAX_ROUNDS = 30;
     const MAX_CONSECUTIVE_EMPTY = 3;
     let last: any = null;
     let embeddedAcrossRounds = 0;
     let throttledAcrossPress = 0;
     let cutOff = 0;
-    let throttledStreak = 0;
     let emptyStreak = 0;
     let unreachableMessage = '';
-    let stopped: 'complete' | 'throttled' | 'unreachable' | 'nothing-left' | 'cap' | 'runtime-error' = 'cap';
+    let stopped: 'complete' | 'unreachable' | 'nothing-left' | 'cap' | 'runtime-error' = 'cap';
     try {
       for (let round = 1; round <= MAX_ROUNDS; round += 1) {
         setCrawlLabel(`Indexing… round ${round}`);
@@ -375,7 +380,6 @@ export default function AdminDiscovery() {
           break;
         }
         if (moved > 0) {
-          throttledStreak = 0;
           emptyStreak = 0;
           // Keep the bars moving while the press is still running. `quiet` so a
           // status read that is itself cut off cannot paint an error over a run
@@ -385,24 +389,33 @@ export default function AdminDiscovery() {
         }
         if (throttled > 0) {
           /**
-           * THE PROVIDER REFUSED THE SLICE — that is not a reason to stop the press.
+           * THE PROVIDER REFUSED THE SLICE — NOT A REASON TO STOP THE PRESS.
            *
-           * A rate-limited slice embeds nothing but it is not broken, and the panel
-           * used to treat one refused round as the end of the press, handing the
-           * owner a "press again" instruction when the quota would have refilled.
-           * Wait a beat, and keep driving; stop only after several refused rounds
-           * in a row, and say exactly that.
+           * The quota refills every minute; its own delay ("Google asks for 47s")
+           * is the only honest way to wait for it. The old code waited a flat 4 s
+           * and gave up after 10 refused rounds, which is how a press looked
+           * frozen after one successful 100-row batch. Wait the named delay (floor
+           * one minute, because the window is one minute) and keep going.
            */
-          throttledStreak += 1;
           emptyStreak = 0;
-          if (throttledStreak >= MAX_CONSECUTIVE_THROTTLED) {
-            stopped = 'throttled';
-            break;
-          }
+          const retryAfterMs =
+            typeof data?.retryAfterMs === 'number' && Number.isFinite(data.retryAfterMs) && data.retryAfterMs > 0
+              ? data.retryAfterMs
+              : 60_000;
+          const waitMs = Math.min(Math.max(retryAfterMs + 1_500, 60_000), 180_000);
+          const secs = Math.round(waitMs / 1000);
           setCrawlLabel(
-            `Indexing… round ${round} · waiting on the provider's quota (${throttled.toLocaleString()} items refused this round)`,
+            `Indexing… round ${round} · quota exhausted — retrying in ${secs}s (${embeddedAcrossRounds.toLocaleString()} indexed this press)`,
           );
-          await new Promise((r) => setTimeout(r, 4000));
+          setResult({
+            ...(data ?? {}),
+            message: `The provider's quota is exhausted for this minute — waiting ${secs}s — then indexing continues. ${
+              embeddedAcrossRounds > 0
+                ? `${embeddedAcrossRounds.toLocaleString()} products indexed so far in this press.`
+                : 'Nothing indexed yet in this press.'
+            }`,
+          });
+          await new Promise((r) => setTimeout(r, waitMs));
           continue;
         }
         // A slice found nothing to do AND nothing was refused: it examined a

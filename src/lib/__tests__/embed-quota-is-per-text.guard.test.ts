@@ -89,7 +89,9 @@ describe('embedding requests are paced the way the quota counts them', () => {
     // that the evidence contradicts is worse than saying nothing: it tells the owner
     // to stop waiting when waiting is exactly what works.
     expect(runner).toMatch(/refills every minute/);
-    expect(runner).toMatch(/Nothing to press/);
+    // A press is idempotent and safe to repeat — the run must say the schedule
+    // continues, never that nothing the owner does matters.
+    expect(runner).toMatch(/[Ss]chedule continue/);
     expect(runner).not.toMatch(/more days at that ceiling/);
     // It must still be honest that quota is the limiter, not call it a fault.
     expect(runner).toMatch(/not a fault in your catalogue/);
