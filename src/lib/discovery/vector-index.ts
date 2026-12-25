@@ -308,6 +308,8 @@ export async function backfillIndex(
   scanned: number;
   /** Rows within that window that still had no vector. */
   missingInWindow: number;
+  /** When Google named a retry delay (e.g. 47s), in ms. Null when it named none. */
+  retryAfterMs: number | null;
   /**
    * True when the embedder fell back to the local model for any item, and why.
    * Carried out of the slice so a fruitless run can name the cause instead of
@@ -494,6 +496,9 @@ export async function backfillIndex(
     }
   }
 
+  /** How long Google asked us to wait before the next slice, in ms (0 when it named none). */
+  let retryAfterMs = 0;
+
   // PHASE 2 — embed the slice, in batches, and stop at the ceiling.
   const write = (m: { row: Record<string, any>; subject: string }, r: {
     ok: boolean; vector: number[]; provider: string; model: string; error?: string;
@@ -542,6 +547,14 @@ export async function backfillIndex(
           model,
           error: opts.signal?.aborted ? 'budget_deadline_exceeded' : undefined,
         }));
+      }
+      // RECORD THE WAIT GOOGLE NAMED. The provider states it in the refusal
+      // ("Google asks for 47s") and the runner surfaces it, so the press can
+      // wait for the real window to refill instead of guessing a small delay
+      // and earning another 429 on the way.
+      for (const r of results) {
+        const m = /Google asks for\s+(\d+)s/.exec(String(r?.note ?? '') + ' ' + String(r?.error ?? ''));
+        if (m) retryAfterMs = Math.max(retryAfterMs, parseInt(m[1], 10) * 1000);
       }
       for (let j = 0; j < chunk.length; j += 1) {
         const r = results[j] ?? { ok: false, vector: [], provider, model };
@@ -603,6 +616,7 @@ export async function backfillIndex(
     wrapped,
     scanned: rows.length,
     missingInWindow: missing.length,
+    retryAfterMs: retryAfterMs > 0 ? retryAfterMs : null,
     degraded: usedFallback,
     fallbackModel: usedFallback ? fallbackModel : null,
     fallbackReason,

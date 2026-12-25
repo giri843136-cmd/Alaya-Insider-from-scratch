@@ -61,6 +61,12 @@ export type ModalityOutcome = {
   missingFound: number;
   /** Why vectors could not be STORED, when that is what stopped the bar moving. */
   writeError: string | null;
+  /**
+   * When Google named a retry delay (e.g. "47s") for the most recent refused
+   * slice, the milliseconds to wait. The panel uses it to wait for the real
+   * refill instead of retrying inside the same exhausted minute.
+   */
+  retryAfterMs: number | null;
   rounds: number;
   degraded: boolean;
   fallbackModel: string | null;
@@ -75,11 +81,13 @@ export type BackfillRun = {
   coverage: ReturnType<typeof indexCoverage>;
   complete: boolean;
   ceiling: { imageIndexable: number; productsWithoutImages: number; note: string };
+  /** The longest wait Google named in this run, in ms. Null when it named none. */
+  retryAfterMs: number | null;
   message: string;
 };
 
 function emptyOutcome(): ModalityOutcome {
-  return { embedded: 0, skipped: 0, failed: 0, remaining: 0, throttled: 0, scanned: 0, missingFound: 0, writeError: null, rounds: 0, degraded: false, fallbackModel: null, fallbackReason: null };
+  return { embedded: 0, skipped: 0, failed: 0, remaining: 0, throttled: 0, scanned: 0, missingFound: 0, writeError: null, retryAfterMs: null, rounds: 0, degraded: false, fallbackModel: null, fallbackReason: null };
 }
 
 async function drainText(deadline: number, signal?: AbortSignal): Promise<ModalityOutcome> {
@@ -130,6 +138,8 @@ async function drainText(deadline: number, signal?: AbortSignal): Promise<Modali
      */
     out.throttled += r.throttled ?? 0;
     if (!out.writeError && r.writeError) out.writeError = r.writeError;
+    // CARRY THE WAIT GOOGLE NAMED OUT OF THE SLICE.
+    if (r.retryAfterMs) out.retryAfterMs = Math.max(out.retryAfterMs ?? 0, r.retryAfterMs);
     out.degraded = out.degraded || Boolean(r.degraded);
     out.fallbackModel = out.fallbackModel ?? r.fallbackModel ?? null;
     out.fallbackReason = out.fallbackReason ?? r.fallbackReason ?? null;
@@ -224,9 +234,9 @@ export async function backfillEverything(opts: { budgetMs?: number } = {}): Prom
         : embeddedTotal === 0 && text.throttled + image.throttled > 0
           ? `Nothing indexed this pass: the AI provider refused ${
               text.throttled + image.throttled
-            } items on quota. That is a rate limit, not a fault in your catalogue. It refills every minute, and the schedule will spend it — ${(
+            } items on quota. That is a rate limit, not a fault in your catalogue. It refills every minute — ${(
               coverage.text.indexable - coverage.text.indexed
-            ).toLocaleString()} products are still waiting, and the count moves whenever the quota has room. Nothing to press.`
+            ).toLocaleString()} products are still waiting. Press Index now or let the schedule continue; a press is idempotent and safe to repeat.`
           : embeddedTotal === 0 && (text.degraded || text.fallbackReason)
             /**
              * THE EMBEDDER IS DEGRADING. Say so in words the owner can act on.
@@ -304,6 +314,7 @@ export async function backfillEverything(opts: { budgetMs?: number } = {}): Prom
           ? `${productsWithoutImages} products have no photograph, so there is nothing to embed for them. The image bar is measured against the ${coverage.image.indexable} that do have one.`
           : 'Every published product carries an image.',
     },
+    retryAfterMs: Math.max(text.retryAfterMs ?? 0, image.retryAfterMs ?? 0) || null,
     message,
   };
 }
