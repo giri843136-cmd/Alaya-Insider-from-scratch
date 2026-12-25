@@ -12,7 +12,9 @@ import { useEffect, useRef, useState } from 'react';
  * and the server component re-renders the page with the matching query.
  * That keeps the catalogue grid and its count server-rendered (crawlers and
  * no-JS users see the real thing) while preserving interactive filtering.
- * Search input is debounced so typing does not spam history entries.
+ * No second search box here: the header bar is the site's single search input
+ * (owner ruling 2026-12-25). Filtering is URL-driven — every control commits
+ * the full query through catalogueHref on apply.
  *
  * 2026 refresh: one `FilterForm` now powers both the sticky desktop rail and
  * the mobile filter sheet, so the two can never drift.
@@ -136,18 +138,6 @@ function FilterForm({
 
   return (
     <form className="space-y-7" onSubmit={e => { e.preventDefault(); apply(draft); }}>
-      <div>
-        <label htmlFor={`${idPrefix}-product-search`} className="mb-2 block text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-muted/70">Search</label>
-        <input
-          id={`${idPrefix}-product-search`}
-          type="search"
-          value={draft.search}
-          placeholder="Search the catalogue…"
-          onChange={e => change({ search: e.target.value }, true)}
-          className={field}
-        />
-      </div>
-
       <div>
         <label htmlFor={`${idPrefix}-filter-category`} className="mb-2 block text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-muted/70">Department</label>
         <select

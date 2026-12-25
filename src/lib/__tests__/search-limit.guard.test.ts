@@ -71,9 +71,9 @@ describe('api/search: ?limit', () => {
     expect(body.products).toHaveLength(12);
   });
 
-  it('defaults to eight when no limit is given — the UI contract is unchanged', async () => {
+  it('defaults to the full sanctioned shelf (24) when no limit is given', async () => {
     const body = await (await call('q=vase')).json();
-    expect(body.products).toHaveLength(8);
+    expect(body.products).toHaveLength(24);
   });
 
   it('clamps an absurd limit instead of asking for the catalogue', async () => {
@@ -84,7 +84,7 @@ describe('api/search: ?limit', () => {
   it('ignores a nonsense limit rather than returning nothing', async () => {
     for (const bad of ['abc', '-5', '0', '']) {
       const body = await (await call(`q=vase&limit=${bad}`)).json();
-      expect(`${bad}:${body.products.length}`).toBe(`${bad}:8`);
+      expect(`${bad}:${body.products.length}`).toBe(`${bad}:24`);
     }
   });
 });

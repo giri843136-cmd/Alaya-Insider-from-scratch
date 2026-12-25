@@ -60,13 +60,7 @@ describe('one search box, and it is the header bar', () => {
   it('no storefront file other than the header declares a search input', () => {
     const files = findSourceFilesContaining(['src/components/public', 'src/app/(public)'], 'type="search"')
       // The admin panel is a separate surface, behind the login.
-      .filter((f) => !f.startsWith('src/app/admin/'))
-      // ONE deliberate exception, and it is not a search: the catalogue facet
-      // panel on /products filters the grid already on screen by name (it writes
-      // ?search= alongside sort/brand/price). It never searches the site and it
-      // is not reachable as a search entry point. Named here so it cannot grow
-      // into a second search box unnoticed.
-      .filter((f) => f !== 'src/app/(public)/products/ProductsControls.tsx');
+      .filter((f) => !f.startsWith('src/app/admin/'));
 
     // The header no longer declares the field inline: it renders SearchSuggest
     // (2026-11-26 autocomplete), which owns the one `type="search"` input and

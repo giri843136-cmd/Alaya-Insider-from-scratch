@@ -105,6 +105,33 @@ describe('socks-class search — exact pass and fuzzy fallback honesty', () => {
     expect(data.fuzzy).toBe(true);
   }, 120_000);
 
+  it('shows the whole honest socks shelf by default — not the first eight', async () => {
+    // Owner report: "showing only 8 products". Fifteen socks-class rows, all
+    // exact matches, and the default limit must return the whole shelf.
+    const db = getDb();
+    const insert = db.prepare(
+      `INSERT INTO products (id, name, slug, status, published_at)
+       VALUES (?, ?, ?, 'published', datetime('now'))`,
+    );
+    for (let i = 1; i <= 15; i += 1) {
+      insert.run(`p-sock-${i}`, `SocksXpress Colourful Ankle Socks Pack ${i}`, `sockspress-ankle-${i}`);
+    }
+
+    const { GET } = require('@/app/api/search/route');
+    const request = new NextRequest('http://localhost/api/search?q=socks');
+    const response = await GET(request);
+    const payload = (await response.json()) as { products: any[] };
+    // 1 cap + 15 socks rows = 16 honest matches, all shown by default.
+    expect(payload.products.length).toBe(16);
+    for (const name of payload.products.map((p: any) => p.name)) {
+      expect(name).toContain('SocksXpress');
+    }
+
+    const capped = await GET(new NextRequest('http://localhost/api/search?q=socks&limit=5'));
+    const cappedPayload = (await capped.json()) as { products: any[] };
+    expect(cappedPayload.products).toHaveLength(5);
+  }, 120_000);
+
   it('the /api/search fuzzy pass agrees (exact-0, needle past the arbitrary slice)', async () => {
     const { GET } = require('@/app/api/search/route');
     const request = new NextRequest('http://localhost/api/search?q=sockspress');

@@ -65,11 +65,17 @@ async function handleSearch(req: NextRequest) {
    * `?limit=` was accepted by every caller and ignored by this route: the exact
    * pass hardcoded `LIMIT 8` and the fuzzy merge hardcoded `slice(0, 8)`, so a
    * request for 3 products returned 6. One clamped value now feeds all three
-   * places. The ceiling matches the other public discovery endpoints (24) so a
-   * single request cannot ask the price enricher for the whole catalogue.
+   * places.
+   *
+   * 2026-12-25 (owner: "showing only 8 products — make it better"): the default
+   * is the sanctioned ceiling, 24 — the whole honest shelf for the query, not
+   * the first eight rows. The ceiling matches the other public discovery
+   * endpoints so a single request can never ask the price enricher for the whole
+   * catalogue. Rows past the ceiling are still one click away — the /search page
+   * always links to the full grid.
    */
   const limitParam = Number.parseInt(url.searchParams.get('limit') || '', 10);
-  const limit = Number.isFinite(limitParam) && limitParam > 0 ? Math.min(limitParam, 24) : 8;
+  const limit = Number.isFinite(limitParam) && limitParam > 0 ? Math.min(limitParam, 24) : 24;
 
   const db = getDb();
   const s = `%${q}%`;
