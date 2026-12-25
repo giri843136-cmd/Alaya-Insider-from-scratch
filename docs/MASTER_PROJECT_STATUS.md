@@ -1,5 +1,9 @@
 # ALAYA INSIDER — Master Project Status Ledger
 
+## 25 December 2026 | Integrated wardrobe · 1f1b684
+
+PR #441 incorporates main through c6893a8. The customer can select 3D style, Model image or Product photos while keeping the same selection. Admin Discovery reports eligibility and asset counts separately. Product-specific 3D still requires aligned supplier assets. The worker supports approved images and retries temporary failures.
+
 ## 25 December 2026 | Bordeaux and discovery · baeb89a
 
 PR #441 adds a production SQLite photo worker, catalogue coverage in Discovery, persistent fitted and standalone GLBs, and a responsive 3D style study. The supplied Bordeaux rig provides one silhouette. The site keeps exact product geometry and an illustrative selection separate. See FITTED_WARDROBE.md for the import contract.

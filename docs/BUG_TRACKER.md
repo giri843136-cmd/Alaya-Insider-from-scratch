@@ -1,5 +1,9 @@
 # Bug Tracker — ALAYA INSIDER
 
+## 25 December 2026 | Integrated wardrobe · 1f1b684
+
+The thumbnail rail could collapse the model column after the photo preview integration. A bounded vertical rail restores space for both renderers. Keep photo-only checks for ordinary catalogue pages and verify lazy renderer loading for the outfit board. Local image imports must use /images/ or the served uploads route. A styling illustration in /studio/ is outside the catalogue index.
+
 ## 25 December 2026 | Bordeaux and discovery · baeb89a
 
 Selecting a search result now retains remix locks and undo. Embedded GLB images use the CSP-compatible image decoder. Image queries reject out-of-date source addresses. Conflicting supplier photos use a matching gallery image or a labelled pending state. Open dependencies include missing fitted geometry, inaccessible supplier images, same-URL photo replacements and device testing.

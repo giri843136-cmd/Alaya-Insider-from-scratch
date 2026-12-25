@@ -1,5 +1,9 @@
 # Implementation log — ALAYA INSIDER
 
+## 25 December 2026 | Integrated wardrobe · 1f1b684
+
+PR #441 integrates the photo collage and provider retry changes from c6893a8 with the Bordeaux viewer. The selected product list drives 3D style, Model image and Product photos. The search dialog preserves pins and undo. See FITTED_WARDROBE.md for the supplier file contract.
+
 ## 25 December 2026 | Catalogue fitting · fdcf9a7
 
 Shared catalogue recognition now includes additional chain and footwear terms. Existing admin CSV and link imports invalidate the revision. A name or slug search reads the current database. The fitted viewer loads lazily for complete selections only.

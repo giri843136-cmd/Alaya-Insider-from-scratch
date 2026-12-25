@@ -1,5 +1,9 @@
 # Deployment readiness — ALAYA INSIDER
 
+## 25 December 2026 | Integrated wardrobe · 1f1b684
+
+After release, compare both domains with the deployed commit, check the Bordeaux assets, then use the authenticated Discovery coverage report. Review supplier identifier conflicts and blocked image hosts independently of 3D file counts. DISABLE_PHOTO_SYNC=1 pauses the production SQLite worker after restart. No per-product deployment is required.
+
 ## 25 December 2026 | Catalogue fitting · fdcf9a7
 
 Verify that missing models render the product inset. Check selections and shared links with newly imported fashion rows. Validate the body, pose and garment alignment before adding reviewed GLBs. See FITTED_WARDROBE.md.
