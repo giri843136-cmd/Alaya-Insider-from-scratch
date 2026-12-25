@@ -12,6 +12,31 @@ Served the fitting room as a separate HTML response with the existing proxy nonc
 
 Added shared garment and department photo selection, an accessible enlargement dialog and a portrait beside the selected product thumbnails. Model examples cover the ten starting pieces observed on the public atelier. Colour, garment and title cues choose reusable images for other items.
 
+## 24 December 2026 | Occasion-mapped model photos from 618d18e
+
+- Every female look now wears the owner's own calibrated photo: Everyday → `public/models/casual.webp`, Work → `public/models/kurta.webp`, Evening → `public/models/navy-dress.webp`, Festive → `public/models/saree.webp`. `photo-rig.ts` now exposes `PHOTO_RIGS` — one rig per occasion with its own calibrated regions (ears, neck, chest, waist, hem, ankle, feet, wrists, bag), and the renderer picks the rig via the occasion prop (`LookModel`), passed through `LookBoard` (occasion tabs) and `OutfitPreview` (active set). 21/21 photo-rig tests.
+- The non-casual rigs carry no shoulder strap (the poses are handle bags / folded arms — a diagonal strap would be invented geometry). The multi-angle turnaround (`image-5.png`) stays deliberately excluded — it is not a single front-facing full-body portrait.
+- Male looks keep the illustrated mannequin — no male-model photo exists; the UI never dresses the female silhouette with men's pieces.
+
+## 24 December 2026 | Photoreal model image from 636eaa3
+
+- Read the owner's casual model photo (`public/models/casual.webp`, 800×1200 2:3: white tee, denim, white sneakers, hoop earrings, watch, crossbody bag) and wired it in as the try-on model for every female look. The renderer now paints the real photo full-bleed and pastes every worn piece into its region: garments clipped to the photo's silhouettes (tee, jacket, kurta/long torso, dress/saree, skirt, denim, shoes, ankle socks), accessories via the transparent cutout pipeline (belt, necklace, shades, bag, earrings, watch, bracelet) with oversize-fit scaling.
+- New pure rig `src/lib/photo-rig.ts` (+ tests): 800×1200 coordinate system, photo-calibrated garment/accessory region shapes, strap drawn behind the bag, stack order and dedupe shared from `model-rig.ts` via a parameterized `buildRenderPlan()`. The male path keeps the illustrated SVG mannequin (gender-aware 400×900 rig); the UI never dresses the casual female silhouette with men's pieces.
+- LookModel now resolves female-with-photo (`photo-rig` + base image, `<svg viewBox="0 0 800 1200">`) vs male-or-missing-image (SVG mannequin) — male keeps the mannequin, female falls back to it if the photo is missing. The old illustrated SVG is unchanged and now only serves male looks; the shared `<defs>` holds only clip paths (gradients/filters live inside the mannequin group).
+- LookBoard disclosure text updated: the model is illustrative; check the product photos for exact cuts, fabrics and prints.
+- Visual verification via sharp rasterization of the SVG (base photo + clipped tee/jeans/sneakers/bag/watch/earring fixtures): all regions land where the body sits — strap, torso, legs, watch, bag, shoe band and ear clips all track the casual photo. Male path stays illustrated.
+
+## 24 December 2026 | Image-intelligence outfit completion from 0e4461b
+
+- Added the illustrated model for the outfit atelier: the customer clicks a shirt; the system finds a matching pair of trousers, shoes, socks, watch, belt and accessories and renders one model wearing the whole selection. The same selection drives the model, the product-photo strip and the 3D atelier, so every control — swap, remix, occasion change, personalize, pin — re-composes the model immediately.
+- Added `src/lib/image-cutout.ts` — local-only near-white background removal for accessory photos (edge flood fill with interior-white preserved, ≤640px max side, q90/alpha92 webp output, 8MB source cap, 30-minute in-process cache, original-bytes fallback).
+- Added `GET /api/looks/cutout?image=<local-path>` — transparent webp cutout, rate limited 120/min/IP, `Cache-Control: public, max-age=86400`, `nosniff`, same-site CORP, 404 for anything refused.
+- Added `src/lib/model-rig.ts` — pure geometry and piece→region mapping (400×900 viewBox; gender-aware garment clips; accessory regions with oversize-fit scaling; `renderPlan()` returns stack-ordered boxes).
+- Added `src/components/looks/LookModel.tsx` — SVG mannequin; garments clipped to their shape, accessories pasted from transparent cutouts, missing images skipped, gender-aware summary for assistive tech.
+- `LookBoard`: Model image is now the default preview (3D and product photos stay behind toggles). `OutfitPreview`: the product page now renders the model above the matching picks (new `.tryOnModel` CSS). `/api/looks` carries `anchor` + `male` alongside the looks so one fetch powers every surface.
+- Documented the model-image handover in `docs/MODEL-IMAGE-OUTFIT.md` (drop a full-body photo at `public/models/model.png`, point the renderer at it — rig unchanged).
+- Visual verification rendered the completed male and female looks via sharp rasterization (male: white shirt / navy trousers / white sneakers / brown belt / silver watch / black shades / black socks; female: saffron dress / black heels / beige clutch / gold stud earrings). Full verification is pinned in `docs/TEST_RESULTS.md`.
+
 ## 24 December 2026 | Outfit announcements from 043c456
 
 Retained the colour names from 043c456. Threaded garment choice through tailoring and used its current hemline and relevant fabric in the polite status region.

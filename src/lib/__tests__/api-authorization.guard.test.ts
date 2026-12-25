@@ -49,6 +49,8 @@ const PUBLIC_ROUTES: Record<string, string> = {
     'Read-only GET for a fixed list of showroom scenes. Rate limited and restricted to published, active products with public name, image, category and slug.',
   '/api/looks':
     'Rate-limited GET for anonymous product pages. Only published, eligible fashion pieces are returned, projected to slug, title, role, shade and photo. No retailer URLs, saved looks or account data.',
+  '/api/looks/cutout':
+    'Rate-limited read-only GET for the illustrated outfit model. Serves server-processed copies of local images from public/ only (no external URLs fetched, no catalogue data returned); never mutates or exposes anything beyond the requested photo.',
   '/api/products/recommendations':
     'Anonymous category suggestions, GET only; published products and an explicit public field list, bounded slugs, rate limited.',
   '/api/products/sample-csv':

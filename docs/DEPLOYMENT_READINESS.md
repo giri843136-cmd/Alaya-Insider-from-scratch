@@ -12,6 +12,18 @@ Open /looks and follow Try on 81 looks. Check /looks/maison-edit on both hosts, 
 
 After publishing, check /looks on a phone and desktop. Confirm the initial reference, Product photos toggle, accessory swaps and /showroom#showroom/fashion. Roll back the presentation by reverting this release without restoring any database.
 
+## 24 December 2026 | Occasion-mapped model photos from 618d18e
+
+For the occasion-mapped photo commit (`618d18e`) verify after merge: `/looks?piece=<fashion slug>` (female) shows the occasion-appropriate photo (Everyday→casual, Work→kurta, Evening→navy-dress, Festive→saree) with the selected pieces pasted into the regions of that photo; occasion change, swap, remix and pinning re-compose the model in-place; the product page's `OutfitPreview` also renders the occasion photo; male looks keep the illustrated mannequin and never show any female photo; if a photo is missing the renderer falls back to the mannequin rather than showing a broken frame. Rollback is a revert of `618d18e`. The model photos are illustrative stand-ins — the disclaimer is rendered under the model; keep it.
+
+## 24 December 2026 | Photoreal model image from 636eaa3
+
+For the photo feature commit (`636eaa3`) verify after merge: `/looks?piece=<fashion slug>` (female) shows the casual model photo with the selected pieces pasted into their regions; swap, remix, occasion change and pinning re-compose the model in-place; the product page's `OutfitPreview` shows the model above the matching picks; `/api/looks/cutout` returns transparent webp + side assets (fallback original bytes); male looks keep the illustrated mannequin and never show the casual photo; if `/models/casual.webp` is missing the renderer falls back to the mannequin rather than showing a broken frame. Rollback is a revert of `636eaa3`. The casual photo is an illustrative stand-in — the disclaimer is already rendered under the model; keep it.
+
+## 24 December 2026 | Image-intelligence outfit completion from 0e4461b
+
+For the feature commit (`0e4461b`) verify after merge: both hosts serve `/looks?piece=<fashion slug>` with the Model image as default view, the model wearing the selected pieces exactly as the picks show, and the 3D/photos toggles still present; `/api/looks/cutout?image=<local-path>` returns `image/webp` with `Cache-Control: public, max-age=86400` and `nosniff` (and 404s for traversal/absolute URLs); product pages under `/product/<slug>` render the model above the matching picks; all four occasions re-render the model; swaps, remix, occasion change and pinning change the mannequin in-place (no stale state). Rollback is a revert of `0e4461b`. The illustrative mannequin until the owner's model image is provided must NOT be presented as a real person — the disclaimer text is already rendered under the model; keep it.
+
 ## 24 December 2026 | Outfit announcements from 043c456
 
 Verify the selected outfit, including trousers, kurta and midi dress, in the spoken description on the deployed showroom. Revert this follow-up independently if needed.

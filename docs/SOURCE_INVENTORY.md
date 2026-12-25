@@ -12,6 +12,18 @@ The standalone route and template are in src/app/(public)/looks/maison-edit. Pub
 
 The src/components/showroom/catalogue-photos.ts registry maps AI style references in public/studio/looks, the existing menswear portrait and department stills. ReferencePhoto.tsx is shared with LookBoard.tsx. The storefront no longer imports the interactive viewer.
 
+## 24 December 2026 | Occasion-mapped model photos from 618d18e
+
+Base `618d18e`. New first-party files since `636eaa3`: `public/models/kurta.webp`, `public/models/navy-dress.webp`, `public/models/saree.webp` (owner's own model photos, 800×1200 2:3, in-repo), and the occasion-mapped rigs inside `src/lib/photo-rig.ts` (`PHOTO_RIGS`, per-occasion region geometry + clip paths). Modified: `LookModel.tsx` (occasion prop + per-rig photo/strap), `LookBoard.tsx` and `OutfitPreview.tsx` (pass the active occasion), `photo-rig.test.ts` (+10 occasion-mapped tests). No runtime dependency changes; no external downloads. The multi-angle turnaround is not shipped.
+
+## 24 December 2026 | Photoreal model image from 636eaa3
+
+Base `dfdd995` plus `636eaa3`. New first-party files: `public/models/casual.webp` (owner's casual model photo, 800×1200 2:3), `src/lib/photo-rig.ts` (photo-calibrated region geometry for the female model), `src/lib/__tests__/photo-rig.test.ts` (11 tests). Modified: `src/components/looks/LookModel.tsx` (female photo path + male mannequin fallback; deduped defs), `src/lib/model-rig.ts` (shared parameterized `buildRenderPlan` + exported `Region`), `src/components/looks/LookBoard.tsx` (disclosure text — illustrative model). The other owner photos (navy dress, teal saree, pink anarkali, multi-view) are NOT shipped — they await a second rig + occasion mapping; documenting them here so the inventory matches the tree. No runtime dependency changes. No external downloads; the model asset is in-repo.
+
+## 24 December 2026 | Image-intelligence outfit completion from 0e4461b
+
+Base `f975005` plus `0e4461b`. New first-party files: `src/lib/model-rig.ts`, `src/lib/image-cutout.ts`, `src/components/looks/LookModel.tsx`, `src/app/api/looks/cutout/route.ts`, `docs/MODEL-IMAGE-OUTFIT.md`, and three test suites (`model-rig.test.ts`, `image-cutout.test.ts`, `cutout-route.test.ts`). Modified: `src/app/api/looks/route.ts` (carries `anchor` + `male`), `src/components/looks/LookBoard.tsx` (Model image is the default preview), `src/components/looks/OutfitPreview.tsx` (model render on the product page), `src/components/looks/Looks.module.css` (model stage styles + `.tryOnModel`), `src/lib/__tests__/api-authorization.guard.test.ts` (written reason for the new public GET). No runtime dependency changes.
+
 ## 24 December 2026 | Outfit announcements from 043c456
 
 The preview cut and description originate in src/lib/look-preview.ts, with fabric names supplied by Showroom.tsx and regression checks in garments.test.ts.

@@ -114,4 +114,19 @@ test('a product with no stored vector is never claimed as a match', async () => 
   // A flat blue square is not any product in this catalogue. The honest answer is
   // an empty list, not a confident wrong one.
   expect(result.products).toEqual([]);
+  // The refusal must be STRUCTURED, not merely an empty list: the UI needs to know
+  // the photo itself is unusable so it can say so plainly instead of claiming the
+  // catalogue has nothing close.
+  expect(result.refusedReason).toBe('no separable subject');
+  expect(String(result.engine.note)).toMatch(/clear subject/i);
+}, 60000);
+
+test('an undecodable photo is refused, not ranked', async () => {
+  const { discoverByImage } = require('@/lib/discovery/search');
+  // Random bytes that cannot be decoded as an image. The byte histogram is a
+  // coarse last resort, not a signal: ranking against it would invent a match.
+  const undecodable = new Uint8Array([0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07]);
+  const result = await discoverByImage(undecodable, 'image/jpeg', { limit: 8 });
+  expect(result.products).toEqual([]);
+  expect(result.refusedReason).toBe('no separable subject');
 }, 60000);

@@ -12,6 +12,18 @@ No schema, migrations, seeding, administrator operations, backups, real prices o
 
 Presentation, tests and local WebP references only. The production database, original supplier images, retailer destinations, saved outfit format and market logic are unchanged. Local checks used disposable SQLite data.
 
+## 24 December 2026 | Occasion-mapped model photos from 618d18e
+
+Read-only preview code. No schema change, migration, catalogue write, import or publish. No media assets, uploads, affiliate destinations, saved looks or account data were changed; the model pipeline renders the owner's own four in-repo photos (`public/models/{casual,kurta,navy-dress,saree}.webp`) and reads only local accessory images — it never fetches external URLs, never writes, never touches disk beyond the in-process cache. The multi-angle turnaround (`image-5.png`) was never copied into `public/`; it stays in `/tmp` and is unwired.
+
+## 24 December 2026 | Photoreal model image from 636eaa3
+
+Read-only preview code. No schema change, migration, catalogue write, import or publish. No media assets, uploads, affiliate destinations, saved looks or account data were changed; the photo pipeline renders the owner's own photo from `public/models/casual.webp` (kept in-repo, one static asset) and reads only local accessory images — it never fetches external URLs, never writes, never touches disk beyond the in-process cache. Test-only scratch files (fixtures) were written and deleted inside one probe run (`src/lib/__tests__/__probe__.test.ts`, removed); no leftovers (verified by `git status` before commit). The casual photo is an in-repo static asset, not a scratch write. Preview data is derived per-request from published, non-deleted fashion rows exactly as the existing looks engine already does.
+
+## 24 December 2026 | Image-intelligence outfit completion from 0e4461b
+
+Read-only preview code. No schema change, migration, catalogue write, import or publish. No media assets, uploads, affiliate destinations, saved looks or account data were changed; the model pipeline reads only local `public/` files and never fetches external URLs. Test-only scratch files (`public/__cutout-test-tmp.png`, `public/__route-cutout-test-tmp.png`) are written and deleted inside each test run; no leftovers (verified by `git status` before commit). The cutout cache is in-process per server instance and never touches disk. Preview data is derived per-request from published, non-deleted fashion rows exactly as the existing looks engine already does — no new persisted state.
+
 ## 24 December 2026 | Outfit announcements from 043c456
 
 Only presentation and test logic changed in this follow-up. No catalogue writes, assets, credentials, saved look format changes or migrations.

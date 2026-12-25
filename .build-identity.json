@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "6d23feba2d4b8f48becc5d0747c26bbf6a10be0c",
-  "branch": "feature/selection-driven-style",
-  "committedAt": "2026-12-24T19:40:56Z",
+  "commit": "22302705797c46fdb0ce0169ece4761668600bf0",
+  "branch": "arena/6daf432c-alaya-insider-from-scratch",
+  "committedAt": "2026-12-25T07:02:42+00:00",
   "dirty": false,
-  "generatedAt": "2026-12-24T19:41:10.530Z",
+  "generatedAt": "2026-12-25T07:02:45.431Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
-  "fileCount": 2426,
-  "digest": "d2f0fc921be9f9a46d5c10d231e2c16d563de850844d34f6d2a390570dd761cb",
+  "fileCount": 2440,
+  "digest": "cb14d58fc6b8fbb3d1c780cd26dfd275c5bc0f61146e5d92f5cca684ea36a11e",
   "files": [
     {
       "p": ".env.example",
@@ -662,8 +662,8 @@
     },
     {
       "p": "docs/BUG_TRACKER.md",
-      "h": "edff5f7c33924db632def62a78f3d65aa260666664321db9d95618188a435bb2",
-      "s": 19702
+      "h": "7003ea4e737de7e6ed8ba8f69193ef0b2fe2893e9d7f3218103e76f65a60417b",
+      "s": 22626
     },
     {
       "p": "docs/CAPACITY-2-LAKH.md",
@@ -677,8 +677,8 @@
     },
     {
       "p": "docs/DATA_PRESERVATION_REPORT.md",
-      "h": "541fdfac6665df0fca91f309e6eec3dc1bc1f09e06d691ec45ccf510e76c1c7d",
-      "s": 10210
+      "h": "833538345b82385c8b3fae087bf0e369269c7a53b816c130cf01545333756da2",
+      "s": 12459
     },
     {
       "p": "docs/DB-MIGRATION-GATES-2026-11-27.md",
@@ -707,8 +707,8 @@
     },
     {
       "p": "docs/DEPLOYMENT_READINESS.md",
-      "h": "c0462f5540c765c2df4cf063d9312e2cf9b8bb9c39a65d8aabed00444dcd45e7",
-      "s": 14389
+      "h": "2199f856ee6f6f93b2d56469d43d6eae37175229a8f170e1533c5e1fdc30353c",
+      "s": 16897
     },
     {
       "p": "docs/DESIGN-REFINEMENT-2026-12-09.md",
@@ -737,8 +737,8 @@
     },
     {
       "p": "docs/IMPLEMENTATION_LOG.md",
-      "h": "66144651b2eefb16db6d3ea3064c319eabebf58a306b5d2076f8b6e1c118edc5",
-      "s": 32116
+      "h": "84a75df7d3210604043624bc0f56cfaeb445c7c664433d94ce639e1e109996f6",
+      "s": 37108
     },
     {
       "p": "docs/IMPORT-DEPLOY-RUNBOOK.md",
@@ -787,8 +787,13 @@
     },
     {
       "p": "docs/MASTER_PROJECT_STATUS.md",
-      "h": "f7c2d220fa0b3a80e9243b79ba884e279b498a7316a8e909655b0b4154e45a5e",
-      "s": 15283
+      "h": "795d60db83848777bae8664b5639edbb3ad3c3cf90f495cd65f8a3c09e535276",
+      "s": 18846
+    },
+    {
+      "p": "docs/MODEL-IMAGE-OUTFIT.md",
+      "h": "ab02d878ec5f9056df1817619e2f938f21db3e49e0b6e2fbe8a91eaff6895a07",
+      "s": 8873
     },
     {
       "p": "docs/OFFSITE-BACKUP.md",
@@ -867,8 +872,8 @@
     },
     {
       "p": "docs/SOURCE_INVENTORY.md",
-      "h": "485ff46c91e56de87b5316add5bde702a2bc93af5a732e5f1156d209005692c0",
-      "s": 10747
+      "h": "5f951710181151855ea60adff79c8979608bab899fa865ce7f06d792e74f1871",
+      "s": 13070
     },
     {
       "p": "docs/SUPPLIER-IMAGE-403-2026-12-11.md",
@@ -892,8 +897,8 @@
     },
     {
       "p": "docs/TEST_RESULTS.md",
-      "h": "31caad133cd564b79a29aa7dbbb6aad07442c818f9e461b1fac3808e476b84ee",
-      "s": 13831
+      "h": "645c5beac5eab718e394ca3c85b32b09dc74c3623170dfd7b7948b1b07d461c3",
+      "s": 17383
     },
     {
       "p": "docs/TRACKIER-CAMPAIGNS.md",
@@ -6596,6 +6601,26 @@
       "s": 793
     },
     {
+      "p": "public/models/casual.webp",
+      "h": "638ec7ed75d42a740efa58094e9fb553fb4ad67cd511389e7809d52477c978cb",
+      "s": 65868
+    },
+    {
+      "p": "public/models/kurta.webp",
+      "h": "f886c18c395708415eadc29077a74546064c801e6f2f6de30d2aef7be4897c1e",
+      "s": 62650
+    },
+    {
+      "p": "public/models/navy-dress.webp",
+      "h": "d0c7be74c736c539562f872e91eeee790354d0e12168bb42256df5f13ecc5aec",
+      "s": 41604
+    },
+    {
+      "p": "public/models/saree.webp",
+      "h": "5a07d6e979528b5c41e47dceb7106757d0e8e9dcadfec567faf6b843d017ac92",
+      "s": 76196
+    },
+    {
       "p": "public/sample-products-import.csv",
       "h": "12d424431616626ffba132aee570a79b85e72c277d3f4d7b517f2a22d7bf905a",
       "s": 3318
@@ -7382,8 +7407,8 @@
     },
     {
       "p": "src/app/(public)/discover/DiscoverClient.tsx",
-      "h": "5edb1dd00b8104e0af33d414cf97b5048cf5e0e29e59332f4f1e843271ab795a",
-      "s": 12560
+      "h": "baade4411c271c542916a43e1eb3b8a4bce7e81f554dc7e4cd400719dc9f4ad8",
+      "s": 13044
     },
     {
       "p": "src/app/(public)/discover/page.tsx",
@@ -7432,8 +7457,8 @@
     },
     {
       "p": "src/app/(public)/looks/page.tsx",
-      "h": "7d47f9924a13dc2b3c377d5a278d0ee4ba27e85ea9a85bcd0e8bc1db8fc18b6f",
-      "s": 2480
+      "h": "8994b1224b7db30629b2390bb02a050462aa8011f832564eaa97c6442dd33ef3",
+      "s": 1807
     },
     {
       "p": "src/app/(public)/page.tsx",
@@ -7612,8 +7637,8 @@
     },
     {
       "p": "src/app/admin/discovery/page.tsx",
-      "h": "d46a1a6b4b2234e193d7157ae626be7ecd20aec5370c61be4115f63761b5b158",
-      "s": 35259
+      "h": "5121946cc00310a8fb262cf6aa67ec5906a87292cb2772dfdc04e9ed7c3e575f",
+      "s": 40203
     },
     {
       "p": "src/app/admin/hero/page.tsx",
@@ -8256,9 +8281,14 @@
       "s": 1940
     },
     {
+      "p": "src/app/api/looks/cutout/route.ts",
+      "h": "feef68d29e5cd0430fb7ecf5dde9a15fffeacd7e98f5c3b88ba7fab0932c8771",
+      "s": 1766
+    },
+    {
       "p": "src/app/api/looks/route.ts",
-      "h": "0e531e80fde99b74ee426f843bd46349b6e136b4c454fc86b54b84808c3f6735",
-      "s": 1923
+      "h": "bb7d0305af3996b09549ea5e03955fd9514c8084715667521d4ca1b1e62fbb61",
+      "s": 2112
     },
     {
       "p": "src/app/api/mcp/route.ts",
@@ -8562,18 +8592,23 @@
     },
     {
       "p": "src/components/looks/LookBoard.tsx",
-      "h": "3800fb5a7d815534b340efb5ed74dea98a60bad2e4b75df4fc05578da8a1375b",
-      "s": 11089
+      "h": "baf5b898fad8a462edb34fd20141bcbbbcd45aafa5cd745e557c94f2cfb7d3ba",
+      "s": 10286
+    },
+    {
+      "p": "src/components/looks/LookModel.tsx",
+      "h": "bcbf23576da6cf4231c75c786b19ea3a31da7fd854c5bdb94513774e44791063",
+      "s": 7774
     },
     {
       "p": "src/components/looks/Looks.module.css",
-      "h": "4601cca2889554d4e115dbab27ef81ea1ca8fe54f2cceee3b1cdd634e8dd21aa",
-      "s": 14092
+      "h": "bab031276832612006cfc980fb442173905f1c04f6d4a95b7a12d6694d5fa7ac",
+      "s": 13033
     },
     {
       "p": "src/components/looks/OutfitPreview.tsx",
-      "h": "30b3a9cb2abdca03a7289edf120bc10841b2f92cd1e5d462692dc470bfd802f7",
-      "s": 2511
+      "h": "4d7b5135220e6bbce666d974982aaeb33aeddf5c7bcc099e518363110cef0e01",
+      "s": 3341
     },
     {
       "p": "src/components/looks/PersonalRail.tsx",
@@ -9152,8 +9187,8 @@
     },
     {
       "p": "src/lib/__tests__/api-authorization.guard.test.ts",
-      "h": "2a8e94945f4756a6b1134a45c50ff60d13f0b6840273b33e48adbaafae953d4d",
-      "s": 17753
+      "h": "edf363dcf1449784ce92e290c0b3efbcc011f9f5c8c8020f3482f5c9d4853fae",
+      "s": 18027
     },
     {
       "p": "src/lib/__tests__/api-helpers-pagination.guard.test.ts",
@@ -9431,6 +9466,11 @@
       "s": 2873
     },
     {
+      "p": "src/lib/__tests__/cutout-route.test.ts",
+      "h": "89420a224da0bb42b580aa32ac436d6c0e0896e46d9ba5adc1dc783a69544218",
+      "s": 2759
+    },
+    {
       "p": "src/lib/__tests__/db-adoption-safety.guard.test.ts",
       "h": "40f6ff910590f7a6935b950eead467392106ebbe5ffb436f972d28d6e117eb94",
       "s": 19610
@@ -9492,8 +9532,8 @@
     },
     {
       "p": "src/lib/__tests__/discovery-degraded-honesty.guard.test.ts",
-      "h": "33e8165283e3893271471fac8d129484a350502814e7dec4c23d7cea01a80bc6",
-      "s": 9840
+      "h": "b180e6e52f2069388273791ea8532f5bedbd0b92df20187aa95b0d90b29a946b",
+      "s": 10185
     },
     {
       "p": "src/lib/__tests__/discovery-honesty.test.ts",
@@ -9611,6 +9651,11 @@
       "s": 5930
     },
     {
+      "p": "src/lib/__tests__/image-cutout.test.ts",
+      "h": "fcfc780cf7bb9cc0e882071dd7c9e686df9e295afd7b8bd7cb084479aaae97b7",
+      "s": 3306
+    },
+    {
       "p": "src/lib/__tests__/image-fetch-probe.guard.test.ts",
       "h": "96236195fbc395c348ee6a0fcb824e56ddf83fc8d112244ff4e20f1c8ee944b5",
       "s": 2225
@@ -9642,13 +9687,13 @@
     },
     {
       "p": "src/lib/__tests__/image-search-endtoend.test.ts",
-      "h": "cc9767b7205ba0a155f7fb0c1dd2064a2f459c63c07c9b5f5b8cfbf836d3dcdc",
-      "s": 5167
+      "h": "89ec2c00b918295a8b1ceec82b753a7de6a0871c215f3bb990cd7d3806b8ac4c",
+      "s": 6063
     },
     {
       "p": "src/lib/__tests__/image-search-quality.test.ts",
-      "h": "c2b4ce48c6ceb9c10b5680b900fbd60b874cb0f00ae35b81b439472f6b5681e5",
-      "s": 8179
+      "h": "7313058668862455d20f98291ae154102193847fd5495a77eb2539df236f231e",
+      "s": 10245
     },
     {
       "p": "src/lib/__tests__/import-batch.guard.test.ts",
@@ -9936,6 +9981,11 @@
       "s": 7407
     },
     {
+      "p": "src/lib/__tests__/model-rig.test.ts",
+      "h": "931f5997851bf499dae3f4b2408f9ab1e7924da60f7f7d40305256e76f1bb0bb",
+      "s": 5928
+    },
+    {
       "p": "src/lib/__tests__/motion-second-wave.guard.test.ts",
       "h": "138fb66e699b979eda8d3705a2d269a07aab54e7f3c04eb9f728a9a1ea96e4a4",
       "s": 6344
@@ -10019,6 +10069,11 @@
       "p": "src/lib/__tests__/photo-count-is-a-file.guard.test.ts",
       "h": "671d358ffcf99617cb30731e6839544afed15aba1f55150930eee29bcd4a47be",
       "s": 2657
+    },
+    {
+      "p": "src/lib/__tests__/photo-rig.test.ts",
+      "h": "1c05fb98d519203f70bdf7e99369afceb8bbdc5a7c4f825d14dddd05626e68f7",
+      "s": 12585
     },
     {
       "p": "src/lib/__tests__/placement-audit-route.test.ts",
@@ -11237,13 +11292,13 @@
     },
     {
       "p": "src/lib/discovery/provider.ts",
-      "h": "0ea9b3f82b4302800bb71aab699e78bb989e93ad22ce9df4b0a60dc4819050cb",
-      "s": 41956
+      "h": "02f495a97aacdb60674c46dd29b94c9d453c24bfdc6cf1f37323902f5019efdb",
+      "s": 43514
     },
     {
       "p": "src/lib/discovery/search.ts",
-      "h": "37e7439394ad902609117f9926930032809984e42aba34ec7864c853b36ae80d",
-      "s": 17797
+      "h": "56163c46d87d98c8bc61f6f596e7aec1858e48998163bcc09387428cb25056fb",
+      "s": 18471
     },
     {
       "p": "src/lib/discovery/vector-index.ts",
@@ -11344,6 +11399,11 @@
       "p": "src/lib/image-crop.ts",
       "h": "386256acca3ee4618fde084752cb3030d9339a2a15d147cbf267810044261321",
       "s": 5662
+    },
+    {
+      "p": "src/lib/image-cutout.ts",
+      "h": "3df394c1dfbd64b9bda22777e793e4fedca334ab31d148a29e40a60061909d54",
+      "s": 5157
     },
     {
       "p": "src/lib/image-intake.ts",
@@ -11526,6 +11586,11 @@
       "s": 1626
     },
     {
+      "p": "src/lib/model-rig.ts",
+      "h": "d4a5b95409c9a3b85efecb67dcd69ec51c9d6621709c32f5419e0bb50ea274a6",
+      "s": 11380
+    },
+    {
       "p": "src/lib/mp-id.ts",
       "h": "84669cc9bd4f1c963a24cce34f63db6f6ae11a929aa2988ec90246b830dc0ab0",
       "s": 1398
@@ -11629,6 +11694,11 @@
       "p": "src/lib/pg/sync-bridge.ts",
       "h": "905ec00b5a8fac2baf686ac467ed8980d50675f3745d17f0bb06345d1debd1fc",
       "s": 8922
+    },
+    {
+      "p": "src/lib/photo-rig.ts",
+      "h": "5325cbfe4a314e4399ea359e041c9917da74651959a60046f93282d057654207",
+      "s": 21179
     },
     {
       "p": "src/lib/placement-guard.ts",
