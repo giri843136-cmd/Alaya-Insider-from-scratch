@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "a605c1cb69e72a3325e7e158ce8363a93de6787c",
+  "commit": "80ad6e5883be829de8035c804a83cd4c2db1a2e9",
   "branch": "arena/6daf432c-alaya-insider-from-scratch",
-  "committedAt": "2026-12-25T11:48:20+00:00",
+  "committedAt": "2026-12-25T12:05:54+00:00",
   "dirty": false,
-  "generatedAt": "2026-12-25T11:48:21.007Z",
+  "generatedAt": "2026-12-25T12:05:55.606Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
   "fileCount": 2459,
-  "digest": "fc69aca37993356c9e6d8714397ced932138fdf260d04cd5f4df1f784f61a3f1",
+  "digest": "8cc07b3fd1755ccf55d3491172d0788ffac4842b983c1313b10a288369c96247",
   "files": [
     {
       "p": ".env.example",
@@ -172,8 +172,8 @@
     },
     {
       "p": "DEPLOYS.md",
-      "h": "5bd2f607c1b90292b01835dc182c6342efcce46e0f58163a0989325016afd1be",
-      "s": 11669
+      "h": "fca10dca5e1a7e99ab758afb7c54e63e9a26c05660fd251f65ad6da18f3449ef",
+      "s": 12664
     },
     {
       "p": "DESIGN-REFRESH.md",
