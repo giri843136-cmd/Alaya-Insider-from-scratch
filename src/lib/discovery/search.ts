@@ -20,9 +20,10 @@
  */
 
 import getDb from '../db';
+import { cataloguePhoto } from '../catalogue-photo';
 import { publicProduct } from '../public-product';
 import {
-  embedText, embedImage, providerConfig, logEvent, type EmbeddingResult,
+  embedText, embedImage, LOCAL_IMAGE_MODEL, localImageResult, providerConfig, logEvent, type EmbeddingResult,
 } from './provider';
 import { getIndex, getImageIndex, rank, productText, DEFAULT_MIN_SIMILARITY, type RankedHit, type IndexResult } from './vector-index';
 import { lexicalSearch, lexicalSimilar, lexicalNeighboursOfNames, ftsAvailable, type LexicalHit } from './lexical';
@@ -67,6 +68,7 @@ export function toPublicMatch(hit: RankedHit, extra: readonly string[] = []): Re
     )
     .get(hit.product.id) as Record<string, any> | undefined;
   if (!row) return {};
+  if(row.primary_image)row.primary_image=cataloguePhoto({slug:row.slug,primary_image:row.primary_image,gallery_images:row.gallery_images});
   // Similarity is intentionally absent:
   //   return { ...publicProduct(row, extra), similarity: hit.similarity }  ← never
   return publicProduct(row, extra);
@@ -294,7 +296,7 @@ export async function discoverByImage(
   opts: { limit?: number; minSimilarity?: number } = {},
 ): Promise<DiscoveryResponse> {
   const started = Date.now();
-  const result = await embedImage(bytes, mime);
+  let result = await embedImage(bytes, mime);
   /**
    * HONEST REFUSAL — a photo with no separable subject cannot be compared
    * meaningfully.
@@ -331,7 +333,20 @@ export async function discoverByImage(
   // Keyed on the model that ACTUALLY produced this query vector (the embedder
   // reports it), so a fallback query looks up fallback vectors instead of an
   // empty index under the configured model.
-  const imageIndex = getImageIndex(result.provider, result.model);
+  let imageIndex = getImageIndex(result.provider, result.model);
+  // Auto-indexing is local and free. Avoid dropping newer imports when the
+  // configured cloud index is smaller. Never compare unlike descriptor spaces.
+  if(result.remote){
+    const local=getImageIndex('local',LOCAL_IMAGE_MODEL);
+    if(local.products.length>imageIndex.products.length){
+      const measured=await localImageResult(bytes);
+      if(measured.subjectSegmented){
+        result={...result,...measured,dim:measured.vector.length,provider:'local',model:LOCAL_IMAGE_MODEL,
+          remote:false,note:'Compared with the broader local photo index.'};
+        imageIndex=local;
+      }
+    }
+  }
   const index: IndexResult = {
     products: imageIndex.products,
     skipped: imageIndex.skipped,
@@ -356,11 +371,27 @@ export async function discoverByImage(
    * visitor is not told "nothing close enough" or handed a cold-start notice
    * for a catalogue that is in fact indexed.
    */
-  if (imageIndex.products.length === 0 && imageIndex.staleVectors > 0 && publishedCount() > 0) {
+  const mismatchRows = (() => {
+    // Rows with an image vector under ANY provider/model the query cannot read.
+    // Counted from the cache directly: the LEFT-JOIN in getImageIndex only joins
+    // the queried model, so its stale count would read zero here and the
+    // refusal would never fire.
+    try {
+      const row = getDb()
+        .prepare(
+          "SELECT COUNT(DISTINCT subject) AS n FROM discovery_cache WHERE kind = 'image' AND (provider != ? OR model != ?)",
+        )
+        .get(result.provider, result.model) as { n: number } | undefined;
+      return Number(row?.n ?? 0);
+    } catch {
+      return 0;
+    }
+  })();
+  if (imageIndex.products.length === 0 && mismatchRows > 0 && publishedCount() > 0) {
     logEvent({
       mode: 'image', provider: result.provider, model: result.model,
       status: 'unusable_index',
-      failureReason: `index under different model(s): ${imageIndex.staleVectors} rows stale`,
+      failureReason: `index under different model(s): ${mismatchRows} rows not readable by this query`,
     });
     return {
       products: [],

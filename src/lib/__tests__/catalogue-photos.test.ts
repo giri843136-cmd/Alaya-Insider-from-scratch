@@ -20,18 +20,29 @@ test('the outfit board and product links share the same references', () => {
   expect(referenceFor('dress')).toEqual('merlot');
   expect(referenceFor('shirt', true)).toEqual('mens');
 });
-test('public entry points use still photographs', () => {
+test('showroom and catalogue entry points use still photographs', () => {
   for (const name of [
     'showroom/Showroom',
     'showroom/Studio',
     'showroom/ReferencePhoto',
-    'looks/LookBoard',
     'public/Header',
     'public/ProductCard',
   ]) {
     const text = readFileSync('src/components/' + name + '.tsx', 'utf8');
     expect(text).not.toMatch(/\b3D\b|<canvas|<Stage|\.\/viewer|from ['"]three/i);
   }
+});
+test('the outfit editor stays photoreal — no 3D in the board, photos and an illustrative model only', () => {
+  // The owner decided the 3D import is deferred: the look board stays on the
+  // photoreal illustrative model and product photos. Heavy 3D stays behind the
+  // "3D atelier" entry points (showroom), never in the outfit editor.
+  const editor = readFileSync('src/components/looks/LookBoard.tsx', 'utf8');
+  for (const label of ['Model image', 'Product photos']) {
+    expect(editor).toContain(label);
+  }
+  expect(editor).not.toMatch(/<canvas|<Stage|\.\/viewer|from ['"]three|<LiveReference|LiveReference\(/i);
+  expect(editor).toContain('<LookModel');
+  expect(editor).toContain('<FashionSearch');
 });
 test.each([
   ['dress', false, 'Green Regular Fit Wrap Sheath Dress', 'wrap'],

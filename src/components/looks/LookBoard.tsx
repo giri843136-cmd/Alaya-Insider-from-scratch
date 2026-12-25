@@ -3,6 +3,7 @@ import {useEffect,useRef,useState} from 'react';
 import Link from 'next/link';
 import {type Piece, type Wardrobe, type Occasion, roleNames, swatches, outfitUrl} from '@/lib/wardrobe';
 import LookModel from './LookModel';
+import FashionSearch from './FashionSearch';
 import {personalPicks} from '@/lib/closet';
 import {getRecent} from '@/lib/recently-viewed';
 import {getSaved} from '@/lib/wishlist';
@@ -28,7 +29,11 @@ export default function LookBoard({data,initial}:{data:Wardrobe;initial:Occasion
   const [message,tell]=useState('');
   const [link,setLink]=useState('');
   const [undo,setUndo]=useState<number[]|null>(null);
-  const plan=ensembles.find(p=>p.mode===mode)!;
+  // Search results join this board without navigating away and losing locks or undo.
+  const [extras,addExtras]=useState<Record<string,Piece[]>>({});
+  const basePlan=ensembles.find(p=>p.mode===mode)!;
+  const plan={...basePlan,slots:basePlan.slots.map((s,i)=>({...s,options:[...s.options,...(extras[mode+i]||[])]}))};
+  const preview=useRef<HTMLDivElement>(null);
   const current=plan.slots.map((_,i)=>choices[mode]?.[i]??0);
   const picks=plan.slots.map((s,i)=>s.options[current[i]]);
   const all=[anchor,...picks];
@@ -65,6 +70,20 @@ export default function LookBoard({data,initial}:{data:Wardrobe;initial:Occasion
     setUndo(back?null:current);
     setChoices(prev=>({...prev,[mode]:next}));
     setEdit(-1);tell(reason);setLink('');
+    if(window.matchMedia('(max-width: 860px)').matches){
+      requestAnimationFrame(()=>requestAnimationFrame(()=>preview.current?.scrollIntoView({
+        block:'center',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'
+      })));
+    }
+  }
+  function chooseFound(piece:Piece,_assets:string[]){
+    if(!slot)return;
+    let index=slot.options.findIndex(p=>p.slug===piece.slug);
+    if(index<0){
+      index=slot.options.length;
+      addExtras(prev=>({...prev,[mode+edit]:[...(prev[mode+edit]||[]),piece]}));
+    }
+    update(current.map((v,i)=>i===edit?index:v),'Selected '+piece.name+'.');
   }
   async function copy(){
     const value=new URL(url,window.location.origin).href;
@@ -77,6 +96,7 @@ export default function LookBoard({data,initial}:{data:Wardrobe;initial:Occasion
         <div className={css.kicker}>The outfit atelier</div>
         <h1>Complete the <em>look</em></h1>
         <p>One piece, four ways to wear it. Choose an occasion, then swap the details. {data.starters.length>0&&<a href="#start">Choose another piece ↓</a>}</p>
+        <Link target="_blank" rel="noopener" prefetch={false} className={css.demoLink} href="/looks/maison-edit">Try on 81 looks <span>Maison Edit demo ↗</span></Link>
       </header>
       <div className={css.tabs} role="group" aria-label="Occasion">
         {ensembles.map(e=><button key={e.mode} type="button" aria-pressed={mode===e.mode}
@@ -135,6 +155,7 @@ export default function LookBoard({data,initial}:{data:Wardrobe;initial:Occasion
         <p className={css.disclosure}>Each item opens its own product page. Check size, stock and current price with the retailer. We may earn a commission.</p>
       </div>
     </section>
+    <FashionSearch mode={mode}/>
     <PersonalRail skip={anchor.slug} mode={mode}/>
     {data.starters.length>0&&<section className={css.more} id="start">
       <div className={css.line}><h2>Start with another piece</h2><Link href="/products?category=fashion">All fashion ↗</Link></div>
@@ -147,6 +168,8 @@ export default function LookBoard({data,initial}:{data:Wardrobe;initial:Occasion
       <div>
         <div className={css.line}><h2>Choose {slot.label.toLowerCase()}</h2><button aria-label="Close options" onClick={()=>setEdit(-1)}>×</button></div>
         <p>Keep the rest of your look as it is.</p>
+        <FashionSearch key={slot.label} mode={mode} anchor={anchor.slug} slot={slot.label}
+          male={data.male} onPick={chooseFound} picks={slugs.filter((_,i)=>i!==edit)} exclude={all.map(p=>p.image)}/>
         <div className={css.alternatives}>{slot.options.map((p,index)=><button key={p.slug} aria-pressed={index===current[edit]} onClick={()=>{
           if(index===current[edit]){setEdit(-1);return;}
           update(current.map((v,i)=>i===edit?index:v),'Updated '+slot.label.toLowerCase()+'.');

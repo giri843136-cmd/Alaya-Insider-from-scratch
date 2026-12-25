@@ -1,5 +1,21 @@
 # Test results — ALAYA INSIDER
 
+## 25 December 2026 | Supplier photo indexing after 9d8fc71
+
+The 9d8fc71 production build passed 3,591 tests with 133 skipped and one pending. The subsequent supplier and route checks passed 13 tests against the new worker. The isolated run checked ID filtering, stale URL rejection, retries and archiving.
+
+## 25 December 2026 | Integrated wardrobe · 1f1b684
+
+The Next.js production build generated 93 pages. ESLint passed, including a separate run on the updated photo guard. A 390 px Chromium test exposed the viewer collapsing during integration. With the rail fix, the canvas measured 289 × 433 CSS pixels. Changing a necklace kept the pinned footwear, undo restored the necklace and both photo modes opened. Content fit at 390 and 1360 px.
+
+In a disposable production-mode SQLite app the background worker indexed five new /images/products/ photos automatically. Each exact photo returned its own product first via multipart POST to /api/discover. Five /studio/ illustration paths were excluded by the local file allowlist. These are controlled checks, not an accuracy measure for arbitrary shopper photos or supplier URLs. External advertising was blocked during the browser check.
+
+Run the committed identity guard after baking the final tree. Run the mocked backup tests separately if concurrent compilation causes their five-second timeout.
+
+## 25 December 2026 | Bordeaux and discovery · baeb89a
+
+In an isolated SQLite fixture, 54,350 eligible synthetic product IDs resolved and a subsequent insert appeared in search. The image reader returned 60,002 synthetic vector rows including the last import. This measures capacity, not visual accuracy or live inventory. A real-image regression used a re-encoded product photo. Chromium rendering confirmed the CSP-compatible texture path with the Bordeaux Lite rig. Physical iOS and Android devices have not been tested.
+
 ## 25 December 2026 | Catalogue fitting · fdcf9a7
 
 Production build, type checks and lint succeeded. 3,549 tests passed, 130 skipped and one pending. Local Chromium checked shoe and necklace swaps, undo, a fresh chain import, and widths from 320 to 1366 px. Temporary GLB fixtures verified the loading and replacement of selected scene files. No visual fit or realism claim is made.

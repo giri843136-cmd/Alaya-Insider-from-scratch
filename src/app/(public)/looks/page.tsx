@@ -1,3 +1,4 @@
+import FashionSearch from '@/components/looks/FashionSearch';
 import Link from 'next/link';
 import {headers} from 'next/headers';
 import {ensureDbReady} from '@/lib/init';
@@ -20,13 +21,16 @@ export default async function LooksPage({searchParams}:{searchParams:Promise<Rec
   const slug=first('piece');
   const picks=parseLookPicks(first('picks'));
   const data=outfit(getDb(),slug,mode,picks,resolveVisitorStore(await headers()).store==='in');
+
   return <div className={css.page}>
     {data?<LookBoard key={[slug,mode,...picks].join('|')} data={data} initial={mode}/>:<div className={css.empty}>
       <h1>{slug?'This piece can’t be styled right now':'Find your starting piece'}</h1>
       <p>Choose an available fashion listing with a photo and a retailer link to build a look.</p>
+      <FashionSearch mode={mode}/>
       {slug&&<Link href="/looks" prefetch={false}>Start another look</Link>}
       <Link href="/products?category=fashion">Browse fashion</Link>
-      <Link href="/showroom#atelier">Open the 3D atelier</Link>
+      <Link target="_blank" rel="noopener" prefetch={false} href="/looks/maison-edit">Try on 81 looks in the Maison Edit demo</Link>
+      <Link href="/showroom#atelier">Browse style references</Link>
     </div>}
     <SavedLooks/>
   </div>;

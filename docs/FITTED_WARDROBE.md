@@ -1,11 +1,41 @@
-# Catalogue fitting assets
+# Catalogue fitting and image search
 
-The atelier reads published fashion rows and the active market from the existing database. Search by title or product slug to reach an eligible item outside the suggested set. A newly published row needs a recognized garment or accessory name, supported fashion category, valid retailer link, in-stock status and matching primary image. Refresh the page to see new suggestions after import. Search always reads current listings. The product inset is a reference, with no inferred fit or body measurements.
+## What happens on import
 
-## Adding the model
+The atelier reads the published Fashion category tree and the visitor's market. Ordinary catalogue imports do not need a code change. Search reads the current database and recommendations also use its revision. Products need a supported role, an eligible retailer destination, a valid slug and an image field. Age-specific products, unsupported items and unstitched material do not use the adult outfit editor.
 
-Export a self-contained GLB in metres, Y up, facing +Z, with the origin at floor centre. Use a fixed pose and neutral fitted base clothing. Preserve PBR texture assignments, UVs, tangents, hair transparency and separate eyes. Use portable uncompressed glTF geometry and embedded PNG or JPEG textures. Validate the asset in a modern WebGL2 browser.
+The atelier and the search index check marketplace identifiers. When the primary photograph disagrees with the slug, a permitted matching gallery view can take its place. If none is available, the outfit editor keeps a labelled selection for direct links, manual searches and saved looks. It excludes that photo from default recommendations and visual indexing. Resolve the supplier or parent-variant mapping before replacing any source data.
 
-Install the model at `public/studio/fitting/women/body.glb` or `public/studio/fitting/men/body.glb`. Each selected item requires a separately fitted file under the same directory at `items/<product-slug>.glb`. Match the database slug exactly. Export only that piece in the same pose and global coordinates as the body, including both shoes for a pair. Never recenter a garment on export. Fit chains around the neckline, clear the skin and collar, and check both sides of bracelets, earring pairs and straps. Respect the merchant's reproduction rights. Publish only reviewed assets with the app. Replace the complete set together if the pose changes.
+In production SQLite, the background worker starts on database initialization. It walks 64 products per page, pauses between pages and checks again after each sweep. Downloads are restricted to approved supplier hosts and size limits. Access denials trigger a host cooldown. An inaccessible photo may require a permitted local copy. The worker computes local descriptors without model API charges. An existing configured remote query provider keeps its separate vector space. Changed URLs are rechecked, so use a new URL when changing the bytes of an existing photo. Progress depends on the host staying active, image access and catalogue size. An already open page may need refreshing.
 
-The server checks for the body and individual assets when the page opens. A complete selection activates the lazy Three.js viewer. A change rebuilds the preview from the selected slugs. A missing or failed asset leaves the photographs available. Ordinary supplier images alone do not supply garment geometry. The model and fitted garments require a visual review before enabling them. No sample replaces missing stock.
+The worker stores vectors in discovery_cache and retry status in discovery_photo_sync. The switch DISABLE_PHOTO_SYNC=1 stops this loop. The existing manual and scheduled local-file backfills still work. PostgreSQL deployments need separate worker support.
+
+## Three kinds of display
+
+1. A style study uses the supplied Bordeaux silhouette on women’s looks or a neutral display form on men’s looks. Shapes, trim and colours are illustrative. The product photograph and title identify the selection. The app does not infer exact fit, texture, body measurements or cloth simulation from the listing.
+2. A fitted outfit requires a matching body plus an individually aligned GLB for every selected slug.
+3. An independent product GLB can appear on a published product page, even outside the supported outfit categories. This lets suppliers provide geometry for items without a compatible body.
+
+## Providing real assets without changing code
+
+The server checks the fitting directory beside the active database, or ATELIER_ASSET_ROOT when set. Have a trusted asset feed place its validated files there. Write to a temporary file first and rename the completed file into place. The application never guesses a download URL for an absent model. Product CSV imports alone supply no geometry.
+
+- products/<product-slug>.glb contains an individual product.
+- women/body.glb and men/body.glb are fixed-pose, neutrally clothed bodies.
+- women/items/<product-slug>.glb and men/items/<product-slug>.glb contain just the wearable item, with both shoes or earrings in the same file.
+
+The deployed public/studio/fitting tree remains available for bundled outfits. A persistent rig takes precedence over its bundled counterpart, so keep one coherent version of each body and garment set. Install the new version as a complete set and reopen the look. Back up the fitting directory separately from SQLite.
+
+Use self-contained GLB 2.0 files up to 48 MiB each, metres, Y up, +Z forward, floor-centred origin and the same global coordinates and pose for every piece. Use uncompressed geometry and embedded JPEG or PNG images without external URIs. Preserve PBR materials, UVs, tangents, eye geometry and hair transparency. Check the front, sides, back, footwear and jewellery on the intended rig before publishing. The application will not resize or rebind a garment to a different body.
+
+## Verification
+
+Use **Admin → Discovery → Check fashion and 3D coverage** to count published Fashion rows, style eligibility, individual fitted files, standalone files and photos requiring review. Counts overlap. File presence does not confirm asset quality or a complete combination. The photo review count checks identifiers and addresses and cannot guarantee supplier availability.
+
+Use a published test item with a unique title to check search, swap, undo and saved looks. Test an image replacement with a different URL and archive the item. Verify that no unpublished result returns. Check low-memory devices and physical Safari and Chrome separately. A missing asset, failed texture load or unavailable WebGL must never be advertised as an exact match.
+
+## Supplier indexing schedule
+
+A second worker runs from the main branch in GitHub Actions at minutes 22 and 52 UTC. It uses the same CRON_SECRET as the existing Discovery schedule. It does not need an AI key. It reads approved links for published rows, checks the supplier host again, and computes the same 63-value descriptor as the website. A supplier receives no site credentials. The website rechecks the listing and image URL before accepting each descriptor. Changed links and later imports are eligible on subsequent passes.
+
+The job stops requesting a supplier for the run on HTTP 403 or 429. A failed URL is eligible for another attempt after six hours. Review the Catalogue photo descriptors job totals for attempts, saved vectors, failures and paused suppliers. The runner never uploads shopper photos or changes product records. Only a permitted source accessible to at least one worker can be indexed. Set DISABLE_PHOTO_SYNC=1 on the website to pause both workers. Publishing products with their original permitted photos under /images/ or through uploads avoids relying on supplier availability.
