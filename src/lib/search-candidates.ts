@@ -106,3 +106,41 @@ export function needsPrefilter(publishedRows: number): boolean {
  * the bottleneck AND the fuzzy path has been replaced by something that also
  * benefits from an index.
  */
+
+/** Minimal shape of the SQLite handle. Matches better-sqlite3's prepare/all. */
+export interface PoolDb {
+  prepare: (sql: string) => { all: (...params: unknown[]) => unknown[] };
+}
+
+/**
+ * The ONE candidate pool the typo-tolerant pass is allowed to see — shared by
+ * /api/search and the /products grid so a small catalogue scans everything and
+ * a large one scans a relevance-filtered slice, never an arbitrary LIMIT 500.
+ *
+ * The caller supplies `runPool`: the SQL is surface-specific (narrow `id,name,
+ * tags,short_description,brand_name` column list for the grid; the wide
+ * PRODUCT_COLUMNS projection for /api/search) and carries any department CTE /
+ * filter. Everything else — the small-catalogue rule, the attempt 0 → 1 retry,
+ * the 500-row cap — lives here, once.
+ *
+ * @param publishedRows  total published, not-deleted products (the caller queries it once)
+ * @param words          content words from parseQuery — the prefilter constrains on these
+ * @param runPool        (predicate) => rows: null predicate = unfiltered small-catalogue scan
+ */
+export function buildFuzzyPool(
+  db: PoolDb,
+  publishedRows: number,
+  words: string[],
+  runPool: (predicate: { sql: string; params: string[] } | null) => unknown[],
+): unknown[] {
+  if (!needsPrefilter(publishedRows)) {
+    return runPool(null).slice(0, FUZZY_POOL_LIMIT);
+  }
+  for (const attempt of [0, 1] as const) {
+    const predicate = candidatePredicate(words, attempt);
+    if (!predicate) return [];
+    const rows = runPool(predicate);
+    if (rows.length) return rows.slice(0, FUZZY_POOL_LIMIT);
+  }
+  return [];
+}
