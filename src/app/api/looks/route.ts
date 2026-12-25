@@ -1,3 +1,4 @@
+import {fittingInventory} from '@/lib/atelier-assets';
 import {NextResponse,type NextRequest} from 'next/server';
 import {rateLimit,getClientIP} from '@/lib/rate-limit';
 import {ensureDbReady} from '@/lib/init';
@@ -16,7 +17,8 @@ export function GET(req:NextRequest){
     ensureDbReady();
     const pieces=findFashion(getDb(),search,slug||'',req.nextUrl.searchParams.get('slot')||'',
       occasionOf(req.nextUrl.searchParams.get('occasion')||''),resolveVisitorStore(req.headers).store==='in');
-    return NextResponse.json({pieces},{headers:{'Cache-Control':'private, no-store'}});
+    const fitted=slug?fittingInventory(pieces.map(p=>p.slug),req.nextUrl.searchParams.get('rig')==='men'):[];
+    return NextResponse.json({pieces,fitted},{headers:{'Cache-Control':'private, no-store'}});
   }
   const ids=req.nextUrl.searchParams.get('wardrobe')?.split(',');
   if(ids&&(ids.length>24||!ids.every(validSlug)))return NextResponse.json({pieces:[]},{status:400});

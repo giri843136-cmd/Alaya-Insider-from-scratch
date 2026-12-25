@@ -1,5 +1,4 @@
-import {existsSync} from 'node:fs';
-import {join} from 'node:path';
+import {fittingInventory} from '@/lib/atelier-assets';
 import FashionSearch from '@/components/looks/FashionSearch';
 import Link from 'next/link';
 import {headers} from 'next/headers';
@@ -23,10 +22,8 @@ export default async function LooksPage({searchParams}:{searchParams:Promise<Rec
   const slug=first('piece');
   const picks=parseLookPicks(first('picks'));
   const data=outfit(getDb(),slug,mode,picks,resolveVisitorStore(await headers()).store==='in');
-  const rig=join(process.cwd(),'public/studio/fitting',data?.male?'men':'women');
-  const fitted=data&&existsSync(join(rig,'body.glb'))?
-    [...new Set([data.anchor,...data.ensembles.flatMap(e=>e.slots.flatMap(s=>s.options))].map(p=>p.slug))]
-      .filter(id=>existsSync(join(rig,'items',id+'.glb'))):[];
+  const fitted=data?fittingInventory(
+    [...new Set([data.anchor,...data.ensembles.flatMap(e=>e.slots.flatMap(s=>s.options))].map(p=>p.slug))],data.male):[];
   return <div className={css.page}>
     {data?<LookBoard available={fitted} initialFocus={first('focus')} key={[slug,mode,first('focus'),...picks].join('|')} data={data} initial={mode}/>:<div className={css.empty}>
       <h1>{slug?'This piece can’t be styled right now':'Find your starting piece'}</h1>

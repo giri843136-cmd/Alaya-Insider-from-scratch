@@ -130,3 +130,6 @@
 .find button{padding:9px 16px;background:var(--ink);color:white;border-radius:24px}
 .find a{display:flex;gap:12px;align-items:center;border-bottom:1px solid var(--line);padding:8px}
 .find img{width:44px;height:48px;object-fit:contain;flex:none}
+.styled .fitting canvas{background:radial-gradient(ellipse 30% 2% at 50% 94%,#3c2f2229,transparent),radial-gradient(ellipse at 45% 28%,#fffcf8,#e9dfd3);cursor:grab}
+.styled .fitting canvas:active{cursor:grabbing}
+.styled .inset{width:24%;right:1%;font-size:11px}

@@ -74,10 +74,22 @@ export default function DiscoverClient() {
     return () => URL.revokeObjectURL(preview);
   }, [preview]);
 
+  // A response belongs to the photo or text submitted, never the next input.
+  const active = useRef<AbortController | null>(null);
+  const resetSearch=useCallback(()=>{
+    active.current?.abort();
+    setBusy(false);
+    setResult(null);
+    setError('');
+  },[]);
+  useEffect(()=>()=>active.current?.abort(),[]);
+
   const accept = useCallback((f: File | null | undefined) => {
     setError('');
     if (!f) return;
-    if (!f.type.startsWith('image/')) {
+    resetSearch();
+    setFile(null);
+    if (!f.size || !/^image\/(jpe?g|png|webp|gif)$/i.test(f.type)) {
       setError('That is not an image. Choose a JPEG, PNG, WebP or GIF.');
       return;
     }
@@ -87,7 +99,7 @@ export default function DiscoverClient() {
     }
     setFile(f);
     setMode('image');
-  }, []);
+  }, [resetSearch]);
 
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
@@ -112,30 +124,34 @@ export default function DiscoverClient() {
       return;
     }
 
+    active.current?.abort();
+    const controller=new AbortController();
+    active.current=controller;
     setBusy(true);
     try {
       let res: Response;
       if (mode === 'image' && file) {
         const form = new FormData();
         form.append('image', file);
-        res = await fetch('/api/discover', { method: 'POST', body: form });
+        res = await fetch('/api/discover', { method: 'POST', signal:controller.signal, body: form });
       } else {
         res = await fetch('/api/discover', {
-          method: 'POST',
+          method: 'POST', signal:controller.signal,
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ text }),
         });
       }
       const json = (await res.json()) as DiscoverResponse;
+      if(controller.signal.aborted)return;
       if (!res.ok) {
         setError(json?.error || 'Something went wrong. Please try again.');
       } else {
         setResult(json);
       }
     } catch {
-      setError('Could not reach the site. Check your connection and try again.');
+      if(!controller.signal.aborted)setError('Could not reach the site. Check your connection and try again.');
     } finally {
-      setBusy(false);
+      if(!controller.signal.aborted)setBusy(false);
     }
   }
 
@@ -159,6 +175,7 @@ export default function DiscoverClient() {
                   pickAfterMount.current = mode !== 'image';
                   inputRef.current?.click();
                 }
+                if(mode!==m)resetSearch();
                 setMode(m);
               }}
               className={`rounded-full border px-4 py-2 text-[13px] tracking-wide transition ${
@@ -196,8 +213,10 @@ export default function DiscoverClient() {
                 <button
                   type="button"
                   onClick={() => {
+                    resetSearch();
                     setFile(null);
                     if (inputRef.current) inputRef.current.value = '';
+                    inputRef.current?.click();
                   }}
                   className="mt-2 text-[13px] underline decoration-[#b08a52] underline-offset-4"
                 >
@@ -237,7 +256,7 @@ export default function DiscoverClient() {
             <textarea
               id="discover-text"
               value={text}
-              onChange={(e) => setText(e.target.value)}
+              onChange={(e) => {resetSearch();setText(e.target.value);}}
               rows={4}
               maxLength={800}
               placeholder="e.g. a small ceramic pour-over coffee set in matte black"

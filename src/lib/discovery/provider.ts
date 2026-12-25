@@ -830,11 +830,12 @@ export async function embedImage(
  * of the key, so switching from `local` to `gemini` simply misses and refills.
  * Nothing has to be purged.
  */
-export function cacheGet(kind: string, subject: string, provider: string, model: string): number[] | null {
+export function cacheGet(kind: string, subject: string, provider: string, model: string, source?: string): number[] | null {
   try {
     const row = getDb()
-      .prepare('SELECT vector, dim FROM discovery_cache WHERE kind = ? AND subject = ? AND provider = ? AND model = ?')
-      .get(kind, subject, provider, model) as { vector?: Buffer; dim?: number } | undefined;
+      .prepare('SELECT vector, dim, inputs FROM discovery_cache WHERE kind = ? AND subject = ? AND provider = ? AND model = ?')
+      .get(kind, subject, provider, model) as { vector?: Buffer; dim?: number; inputs?:string } | undefined;
+    if(source!==undefined && row?.inputs!==source)return null;
     if (!row?.vector) return null;
     const buf = Buffer.isBuffer(row.vector) ? row.vector : Buffer.from(row.vector);
     const out = new Array(buf.length / 4);

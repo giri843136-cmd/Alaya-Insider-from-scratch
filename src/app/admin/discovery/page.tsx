@@ -513,15 +513,9 @@ export default function AdminDiscovery() {
             </div>
             <ProgressBar percent={honest ? honest.image.percent : 0} tone="forest" />
             <p className="mt-1 text-[11px] text-gray-500">
-              {/* THE CEILING IS FILES ON THIS SERVER, NOT PRODUCTS WITH A LINK. */
-              /* readProductImage() can only read what is on this machine, so a
-                 supplier URL can never become a photo vector however well it
-                 renders. The old caption said "56,954 of 56,954 have one" beside
-                 "On this server: 0" — every number sourced, the sentence false. */}
-              Photo search can only use photographs held on this server (
-              {(honest?.image.indexable ?? 0).toLocaleString()} of{' '}
-              {published.toLocaleString()} so far). Supplier links still display on
-              the site; they are collected below before they can be searched.
+              Photo indexing runs automatically for published products. Supplier access
+              restrictions, unmatched photo IDs and unreadable files can leave a gap.
+              New imports appear after their photos have been processed.
             </p>
           </div>
         </div>

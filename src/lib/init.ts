@@ -104,6 +104,7 @@ export function ensureDbReady() {
     } catch {
       /* a sync scheduler must never prevent the site from booting */
     }
+    if (!process.env.JEST_WORKER_ID) void import('./discovery/photo-sync').then(m=>m.startPhotoSync()).catch(()=>console.warn('[discovery] Photo sync unavailable'));
     try {
       startAuthorizedDummyCleanup();
     } catch {

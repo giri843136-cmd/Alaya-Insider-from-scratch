@@ -20,9 +20,10 @@
  */
 
 import getDb from '../db';
+import { cataloguePhoto } from '../catalogue-photo';
 import { publicProduct } from '../public-product';
 import {
-  embedText, embedImage, providerConfig, logEvent, type EmbeddingResult,
+  embedText, embedImage, LOCAL_IMAGE_MODEL, localImageVector, providerConfig, logEvent, type EmbeddingResult,
 } from './provider';
 import { getIndex, getImageIndex, rank, productText, DEFAULT_MIN_SIMILARITY, type RankedHit, type IndexResult } from './vector-index';
 import { lexicalSearch, lexicalSimilar, lexicalNeighboursOfNames, ftsAvailable, type LexicalHit } from './lexical';
@@ -61,6 +62,7 @@ export function toPublicMatch(hit: RankedHit, extra: readonly string[] = []): Re
     )
     .get(hit.product.id) as Record<string, any> | undefined;
   if (!row) return {};
+  if(row.primary_image)row.primary_image=cataloguePhoto({slug:row.slug,primary_image:row.primary_image,gallery_images:row.gallery_images});
   // Similarity is intentionally absent:
   //   return { ...publicProduct(row, extra), similarity: hit.similarity }  ← never
   return publicProduct(row, extra);
@@ -314,14 +316,25 @@ export async function discoverByImage(
   opts: { limit?: number; minSimilarity?: number } = {},
 ): Promise<DiscoveryResponse> {
   const started = Date.now();
-  const result = await embedImage(bytes, mime);
+  let result = await embedImage(bytes, mime);
   // An uploaded photo is compared against PRODUCT IMAGES. Matching it against
   // the text index would compare two different vector spaces and produce a
   // number with no meaning — see vector-index.ts.
   // Keyed on the model that ACTUALLY produced this query vector (the embedder
   // reports it), so a fallback query looks up fallback vectors instead of an
   // empty index under the configured model.
-  const imageIndex = getImageIndex(result.provider, result.model);
+  let imageIndex = getImageIndex(result.provider, result.model);
+  // Auto-indexing is local and free. Avoid dropping newer imports when the
+  // configured cloud index is smaller. Never compare unlike descriptor spaces.
+  if(result.remote){
+    const local=getImageIndex('local',LOCAL_IMAGE_MODEL);
+    if(local.products.length>imageIndex.products.length){
+      const vector=await localImageVector(bytes);
+      result={...result,vector,dim:vector.length,provider:'local',model:LOCAL_IMAGE_MODEL,
+        remote:false,note:'Compared with the broader local photo index.'};
+      imageIndex=local;
+    }
+  }
   const index: IndexResult = {
     products: imageIndex.products,
     skipped: imageIndex.skipped,

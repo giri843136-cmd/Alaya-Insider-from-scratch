@@ -3,7 +3,7 @@ import {getCatalogueRevision} from './catalogue-revision';
 import {isLinkedSupplierImage} from './linked-supplier-images';
 import {shoppingMarkets} from './shopping-markets';
 import {railLabel} from './rail-product';
-import {imageMatchesSlug} from './mp-id';
+import {cataloguePhoto} from './catalogue-photo';
 import {MAX_LOOK_PICKS,describe, type Audience, type Role, type Piece, type Occasion, type Wardrobe, type Slot, validSlug, occasions, shadeOf, lower, upper, shoes, clothing, one} from './wardrobe';
 
 type Item=Piece & {audience:Audience; markets:number; code:string; plain:boolean; rating:number; clicks:number};
@@ -13,7 +13,7 @@ const cached=new WeakMap<object,{revision:number;until:number;pool:Pool}>();
 const fromFashion=`WITH RECURSIVE fashion(id) AS (
   SELECT id FROM categories WHERE slug='fashion'
   UNION SELECT c.id FROM categories c JOIN fashion f ON c.parent_id=f.id)
-  SELECT p.name,p.slug,p.primary_image,p.india_active,p.global_active,p.india_affiliate_url,
+  SELECT p.name,p.slug,p.primary_image,p.gallery_images,p.india_active,p.global_active,p.india_affiliate_url,
     p.global_affiliate_url,p.us_affiliate_url,p.global_store_label,p.rating,p.click_count,c.name AS category,sc.name AS sub
   FROM products p LEFT JOIN categories c ON c.id=p.category_id LEFT JOIN categories sc ON sc.id=p.subcategory_id
   WHERE p.status='published' AND p.deleted_at IS NULL AND COALESCE(p.availability,'')<>'out_of_stock'
@@ -21,13 +21,15 @@ const fromFashion=`WITH RECURSIVE fashion(id) AS (
     AND (p.india_active=1 OR p.global_active=1)`;
 function read(row:Row):Item|null{
   if(!validSlug(row.slug)||!row.name||!row.primary_image)return null;
-  if(!imageMatchesSlug(row.primary_image,row.slug))return null; // photo is another product's
+  // A supplier may attach a different variant. Never show those pixels as this SKU.
+  // Keep a labelled metadata-only selection for direct links, saved looks and searches.
+  const image=cataloguePhoto(row)||'/studio/photo-pending.svg#'+row.slug;
   const d=describe(row.name,row.category||'',row.sub||'');
   if(!d || !(/^\/(?![\/\\\\])/.test(row.primary_image)||isLinkedSupplierImage(row.primary_image)))return null;
   const markets=shoppingMarkets(row);
   if(!markets)return null;
   const name=railLabel(row.name);
-  return {...d,markets,slug:row.slug,name,image:row.primary_image,shade:shadeOf(name),rating:Number(row.rating)||0,clicks:Number(row.click_count)||0,
+  return {...d,markets,slug:row.slug,name,image,shade:shadeOf(row.name),rating:Number(row.rating)||0,clicks:Number(row.click_count)||0,
     code:name.toLowerCase().replace(/\s*\([^()]*\)\s*$/,'').replace(/[^a-z0-9]/g,''),
     plain:!/(floral|print|paisley|striped|checkered|embroider|embellish|sequin|graphic|multicolou?r|plaid)/i.test(name)};
 }
@@ -53,6 +55,7 @@ function catalogue(db:Database.Database){
   const rows=typeof statement.iterate==='function'?statement.iterate():statement.all();
   for(const row of rows){
     const item=read(row as Row);
+    if(item?.image.startsWith('/studio/photo-pending.svg'))continue;
     if(!item)continue;
     const key=item.role+item.audience+item.markets, count=counts.get(key)||0;
     if(count>=240)continue;

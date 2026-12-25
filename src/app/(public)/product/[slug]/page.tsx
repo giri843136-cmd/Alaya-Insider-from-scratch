@@ -34,6 +34,8 @@ import { buildProductSchema } from '@/lib/product-schema';
 import type { Metadata } from 'next';
 import { safeJsonLd, breadcrumbNode } from '@/lib/structured-data';
 import { getCspNonce } from '@/lib/csp-nonce';
+import ProductModel from '@/components/looks/ProductModel';
+import {atelierFile} from '@/lib/atelier-assets';
 import { productGalleryImages } from '@/lib/product-gallery';
 import { productDetailParagraphs } from '@/lib/product-details';
 
@@ -350,6 +352,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           </div>
         </aside>
         <div className="product-notes min-w-0">
+          {atelierFile('products',product.slug)&&<ProductModel slug={product.slug} title={product.name}/>}
           {styleable && <Link prefetch={false} className="studio-entry build-look" href={'/looks?piece='+product.slug}>
             <span>Build an outfit with this piece</span><span aria-hidden="true">↗</span>
           </Link>}
