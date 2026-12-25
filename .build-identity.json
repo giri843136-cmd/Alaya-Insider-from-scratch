@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "41603311aeb3a90296552f2ecd7b6f48404ce7ad",
+  "commit": "45fa65fa0c890b32165d830f743ee1f54a98edd6",
   "branch": "arena/6daf432c-alaya-insider-from-scratch",
-  "committedAt": "2026-12-25T11:24:18+00:00",
+  "committedAt": "2026-12-25T11:40:40+00:00",
   "dirty": false,
-  "generatedAt": "2026-12-25T11:24:18.815Z",
+  "generatedAt": "2026-12-25T11:40:45.495Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
-  "fileCount": 2456,
-  "digest": "39d15c3a784a08bf2aa621a0396f7217a2229d39ee513c1b0d9f123af449e4ad",
+  "fileCount": 2459,
+  "digest": "7163739ffbd164f3b007368a41a72c16cf0e94344e18c1dff737a06514abfe4a",
   "files": [
     {
       "p": ".env.example",
@@ -8392,8 +8392,8 @@
     },
     {
       "p": "src/app/api/search/route.ts",
-      "h": "1b7b0a252c08e53472b7edc8603c3a86fa6b917b1a21e9c1a95a2df6076178b8",
-      "s": 12462
+      "h": "df234e4c4bf9e5cd742ad050336b76f479307c96761b8e840fb4b2364fbbfac8",
+      "s": 12552
     },
     {
       "p": "src/app/api/search/suggest/route.ts",
@@ -10386,6 +10386,16 @@
       "s": 1069
     },
     {
+      "p": "src/lib/__tests__/search-synonyms-route.test.ts",
+      "h": "8126df0766ad8b421767963284feb14d4868cdced5f774faa8e64b88c8f88057",
+      "s": 3683
+    },
+    {
+      "p": "src/lib/__tests__/search-synonyms.test.ts",
+      "h": "e73bf2c8fd08c27471f36255d7bd7c05db7ec271e9435ca452f4fe4add330a99",
+      "s": 1924
+    },
+    {
       "p": "src/lib/__tests__/secret-rotation.guard.test.ts",
       "h": "4458d1254f4cf972ec7161b4e80445c7f814d7bfabcb6237342ec7f218c52dc2",
       "s": 2638
@@ -11847,8 +11857,8 @@
     },
     {
       "p": "src/lib/products-page-data.ts",
-      "h": "489f5060e6653b9644f2d42220c1a819f86b74d17960c1c5a412cb89c0d92453",
-      "s": 16231
+      "h": "33aab92f949ab06d679a229b51ee6ae94ab5666ae130c9d7655c7947b34780d0",
+      "s": 16317
     },
     {
       "p": "src/lib/public-404.ts",
@@ -11969,6 +11979,11 @@
       "p": "src/lib/search-suggest.ts",
       "h": "0bde23a80bc28e185d5ba586b9227e82f9a4f6924ebad5f57b390c34c365cfed",
       "s": 27107
+    },
+    {
+      "p": "src/lib/search-synonyms.ts",
+      "h": "c0e9ea830d02926373fe010cdba8e4af21927c0e0b1ae03e4280e3b4af2091ed",
+      "s": 3737
     },
     {
       "p": "src/lib/seed-catalogue.ts",
