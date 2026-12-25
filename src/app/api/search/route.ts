@@ -7,7 +7,7 @@ import { resolveVisitorStore } from '@/lib/geo';
 import { publicProducts } from '@/lib/public-product';
 import { stripTitleClaims, stripExcerptClaims, hasArticleTestBasis, hasComparativeBasis, yearTitleIsRefreshed } from '@/lib/seo';
 import { rankByFuzzy, suggestQuery, foldWords, parseQuery } from '@/lib/fuzzy-match';
-import { FUZZY_POOL_LIMIT, candidatePredicate, needsPrefilter } from '@/lib/search-candidates';
+import { FUZZY_POOL_LIMIT, buildFuzzyPool, type PoolDb } from '@/lib/search-candidates';
 import { normalizeSearchInput } from '@/lib/search-input';
 import { expandSearchAliases } from '@/lib/search-aliases';
 import { collapseSynonymousWords } from '@/lib/search-synonyms';
@@ -143,18 +143,9 @@ async function handleSearch(req: NextRequest) {
       `).all(...(dept ? [dept] : []), ...(predicate ? predicate.params : []));
 
     const words = parseQuery(q).content;
-    let candidates: unknown[] = [];
-    if (needsPrefilter(publishedRows)) {
-      // Attempt 0: prefix of each word. Attempt 1 (only if empty): head typos.
-      for (const attempt of [0, 1] as const) {
-        const predicate = candidatePredicate(words, attempt);
-        if (!predicate) break;
-        candidates = poolQuery(predicate);
-        if (candidates.length) break;
-      }
-    } else {
-      candidates = poolQuery(null);
-    }
+    // One candidate-pool implementation with the /products grid (src/lib/search-candidates.ts):
+    // a small catalogue scans everything, a large one scans a bounded, relevance-filtered slice.
+    const candidates = buildFuzzyPool(db as unknown as PoolDb, publishedRows, words, poolQuery);
 
     const searchable = (row: any) => `${row.name} ${row.brand_name || ''} ${row.tags || ''} ${row.short_description || ''}`;
     // Strict pass first: every meaningful word must land. Only if that finds

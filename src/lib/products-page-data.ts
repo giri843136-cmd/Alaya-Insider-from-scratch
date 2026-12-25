@@ -6,7 +6,8 @@ import { atelierMatches } from './atelier-matches';
 import { expandSearchAliases } from './search-aliases';
 import { collapseSynonymousWords } from './search-synonyms';
 import { publicProducts } from '@/lib/public-product';
-import { rankByFuzzy, suggestTerm, foldWords } from '@/lib/fuzzy-match';
+import { rankByFuzzy, suggestTerm, foldWords, parseQuery } from '@/lib/fuzzy-match';
+import { buildFuzzyPool, FUZZY_POOL_LIMIT, type PoolDb } from './search-candidates';
 
 /**
  * P5 (owner ruling 2026-09-22): ONE query implementation for the products
@@ -197,12 +198,23 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
   let fuzzyRank: string[] = [];
 
   if (!outfit && search && countResult.total === 0) {
-    const pool = db.prepare(`
-      SELECT p.id, p.name, p.tags, p.short_description, b.name as brand_name
-      FROM products p LEFT JOIN brands b ON p.brand_id = b.id
-      WHERE p.status = 'published' AND p.deleted_at IS NULL
-      LIMIT 500
-    `).all() as any[];
+    // The same bounded pool /api/search uses (src/lib/search-candidates.ts): a
+    // small catalogue scans everything; a large one scans a relevance-filtered
+    // slice — the arbitrary LIMIT-500-with-no-ORDER-BY this replaced silently
+    // hid any product past row 500 for a misspelt query, the exact defect the
+    // /api/search route was fixed for on 2026-11-19.
+    const publishedRows = (db.prepare(
+      `SELECT COUNT(*) AS n FROM products WHERE status = 'published' AND deleted_at IS NULL`,
+    ).get() as { n: number }).n;
+    const poolQuery = (predicate: { sql: string; params: string[] } | null) =>
+      db.prepare(`
+        SELECT p.id, p.name, p.tags, p.short_description, b.name as brand_name
+        FROM products p LEFT JOIN brands b ON p.brand_id = b.id
+        WHERE p.status = 'published' AND p.deleted_at IS NULL
+          ${predicate ? `AND ${predicate.sql}` : ''}
+        LIMIT ${FUZZY_POOL_LIMIT}
+      `).all(...(predicate ? predicate.params : [])) as any[];
+    const pool = buildFuzzyPool(db as unknown as PoolDb, publishedRows, parseQuery(search).content, poolQuery) as any[];
     const hits = rankByFuzzy(
       search,
       pool,
