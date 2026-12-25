@@ -16,7 +16,7 @@
  */
 
 import getDb from '../db';
-import { cacheGet, cachePut, subjectId, providerConfig, imageProviderConfig } from './provider';
+import { cacheGet, cachePut, subjectId, providerConfig, imageProviderConfig, LOCAL_IMAGE_MODEL } from './provider';
 import { fenceCatalogueText } from './prompt-fence';
 import { HAS_LOCAL_IMAGE_SQL } from '../image-integrity';
 
@@ -718,14 +718,39 @@ export function indexCoverage(): {
           (db.prepare('SELECT COUNT(DISTINCT subject) AS n FROM discovery_cache WHERE kind = ?').get(kind) as any)?.n ??
             0,
         );
-      return { text: distinct('text'), image: distinct('image') };
+      // The image count is SPLIT by what it can actually be READ against:
+      // this is the one index that serves a photo, so a row written under a
+      // different model cannot be served by the AI query and must not be
+      // counted as the AI index.
+      const imageIndexed = Number(
+        (
+          db
+            .prepare("SELECT COUNT(DISTINCT subject) AS n FROM discovery_cache WHERE kind = 'image' AND model = ?")
+            .get(imageCfg.model) as any
+        )?.n ?? 0,
+      );
+      // Rows carrying an image vector under ANY other model. These exist, are
+      // NOT usable by the configured-model query, and must be reported as
+      // stale rather than as indexed — otherwise "185 of 185" reads as
+      // finished while the query it is actually about to serve sees an empty
+      // index (the 2026-12-25 failure, where the live query fell back to the
+      // local descriptor and the AI-tagged rows could not be read).
+      const stale = Number(
+        (
+          db
+            .prepare(
+              "SELECT COUNT(DISTINCT subject) AS n FROM discovery_cache WHERE kind = 'image' AND model != ?",
+            )
+            .get(imageCfg.model) as any
+        )?.n ?? 0,
+      );
+      return { text: distinct('text'), image: imageIndexed, imageStale: stale };
     } catch {
-      return { text: 0, image: 0 };
+      return { text: 0, image: 0, imageStale: 0 };
     }
   })();
 
   const textIndexed = counts.text;
-  const image = { products: new Array(counts.image), staleVectors: 0 };
 
   const pct = (n: number, of: number) => (of > 0 ? Math.min(100, Math.round((n / of) * 100)) : 0);
   return {
@@ -734,10 +759,10 @@ export function indexCoverage(): {
     // catalogue itself.
     text: { indexed: textIndexed, indexable: published, percent: pct(textIndexed, published) },
     image: {
-      indexed: image.products.length,
+      indexed: counts.image,
       indexable: imageIndexable,
-      percent: pct(image.products.length, imageIndexable),
-      stale: image.staleVectors,
+      percent: pct(counts.image, imageIndexable),
+      stale: counts.imageStale,
     },
   };
 }
@@ -942,7 +967,25 @@ export async function backfillImageIndex(
   embed: (bytes: Uint8Array, mime: string, opts?: { signal?: AbortSignal }) => Promise<{
     ok: boolean; vector: number[]; provider: string; model: string; error?: string;
   }>,
-  opts: { limit?: number; signal?: AbortSignal } = {},
+  opts: {
+    limit?: number;
+    signal?: AbortSignal;
+    /**
+     * SHARED STATE ACROSS SLICES OF A PRESS.
+     *
+     * `usedModels` resets every call, so a press that degrades on the first
+     * slice knows about it only within that slice — the next slice (the same
+     * 20-second budget, the same catalogue) sees an empty model list, concludes
+     * it is healthy, and skips every row that was embedded by the configured
+     * model, writing no local fallback. The local index stays empty forever
+     * and photo search serves nothing while the coverage bar reads 185 / 185.
+     *
+     * A shared object carrying `press.degraded` is how the press carries its
+     * own history: once a slice has seen the embedder refuse, the skip check
+     * requires a LOCAL vector for every row, in every remaining slice.
+     */
+    press?: { degraded: boolean; probed?: boolean };
+  } = {},
 ): Promise<{
   embedded: number; skipped: number; missingImage: number; failed: number; remaining: number;
   /**
@@ -1009,9 +1052,39 @@ export async function backfillImageIndex(
     // on every run — 145 pointless decodes once the catalogue was mostly done,
     // which is why a finished batch still took 14 seconds. The cache is keyed on
     // the model the INDEX is read with, so a hit here is a genuine "already done".
-    if (cacheGet('image', row.slug, _provider, _model)) {
-      skipped++;
-      continue;
+    //
+    // THE SKIP MUST MATCH THE PRESS'S DECLINE. A row that was embedded by the
+    // configured model while the provider was healthy is NOT "done" for a press
+    // that has begun refusing: a query that falls back to the local descriptor
+    // can never read those gemini-tagged bytes, so the press must re-embed and
+    // store the LOCAL fallback — the only index that can serve a local query.
+    // Keying the skip on the configured model alone meant a degraded press
+    // reported "everything is indexed" while the local index it was about to
+    // serve stayed empty: photo search returned nothing while the coverage bar
+    // read 185 / 185.
+    const press = opts.press;
+    /**
+     * THE FIRST ROW OF A FRESH PRESS IS THE PROBE.
+     *
+     * The press cannot know whether the configured model is answering without
+     * asking it — and the press would happily skip a whole catalogue of
+     * gemini-tagged rows before ever asking, reporting "nothing to do" while
+     * the local index (the one a degraded query can use) stays empty. The
+     * first row is always attempted; the skip resumes from the next row. The
+     * result orients every remaining row: if it came back under another model,
+     * the press is degraded from then on.
+     */
+    const probe = press != null && press.probed !== true;
+    if (!probe) {
+      const pressDegraded = press ? press.degraded : false;
+      const healthy = !pressDegraded && usedModels.every((m) => m === _model);
+      const done = healthy
+        ? cacheGet('image', row.slug, _provider, _model) != null
+        : cacheGet('image', row.slug, 'local', LOCAL_IMAGE_MODEL) != null;
+      if (done) {
+        skipped++;
+        continue;
+      }
     }
     if (embedded >= limit || opts.signal?.aborted) {
       remaining++;
@@ -1039,11 +1112,17 @@ export async function backfillImageIndex(
       continue;
     }
     if (r.error && !fallbackReason) fallbackReason = r.error;
+    if (opts.press && opts.press.probed !== true) opts.press.probed = true;
     // KEY FROM THE EMBEDDER, not from the caller. The vector was produced by
     // `r.provider`/`r.model`; writing it under any other name creates a row
     // that exists and is never found. (This exact bug made image search return
     // zero products while the admin panel reported 21 indexed.)
     if (!usedModels.includes(r.model)) usedModels.push(r.model);
+    if (r.model !== _model) {
+      // This slice has seen the configured model refuse (the embedder reported
+      // another producer). The press carries that for its remaining slices.
+      if (opts.press) opts.press.degraded = true;
+    }
     // KEYED ON THE PRODUCER. When Gemini is failing, `r.model` is the local
     // colour grid, while the index is read back under the CONFIGURED model.
     // Storing such a row under the configured name creates a vector that

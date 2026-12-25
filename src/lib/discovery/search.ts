@@ -341,6 +341,41 @@ export async function discoverByImage(
     model: imageIndex.model,
     builtAt: imageIndex.builtAt,
   };
+  /**
+   * HONEST REFUSAL — the illustrated catalogue is not empty, but it cannot be
+   * compared.
+   *
+   * The query fell back to the local descriptor (the configured provider
+   * refused), so it is looking up the local index. The catalogue holds image
+   * vectors only under a different model — e.g. every illustrated product is
+   * indexed with the AI model, and the AI service is refusing requests right
+   * now. Those vectors are real, they are not usable for this query (a local
+   * descriptor and a Gemini embedding are different vector spaces; comparing
+   * them produces numbers with no meaning), and the honest answer is NOT to
+   * invent matches — it is to say exactly that, with the models named, so the
+   * visitor is not told "nothing close enough" or handed a cold-start notice
+   * for a catalogue that is in fact indexed.
+   */
+  if (imageIndex.products.length === 0 && imageIndex.staleVectors > 0 && publishedCount() > 0) {
+    logEvent({
+      mode: 'image', provider: result.provider, model: result.model,
+      status: 'unusable_index',
+      failureReason: `index under different model(s): ${imageIndex.staleVectors} rows stale`,
+    });
+    return {
+      products: [],
+      engine: {
+        provider: result.provider,
+        model: result.model,
+        remote: false,
+        note: `Photo search cannot compare this photo right now — the photographs on this server are indexed under a different model than this query, so there is no index to search. Try the description search instead, or come back later.`,
+        indexed: 0,
+        published: publishedCount(),
+        truncated: false,
+      },
+      refusedReason: 'index_model_mismatch',
+    };
+  }
   const engine = engineOf(result, index);
   void started;
   const out = finish(result.vector, engine, {

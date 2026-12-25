@@ -200,7 +200,24 @@ export async function GET() {
       // Vectors written by an OLDER descriptor. They exist, they are not usable,
       // and they need one backfill. Without this number a descriptor upgrade
       // looks exactly like a catalogue with no photographs.
-      imageVectorsStale: 0,
+      // Rows that carry an image vector under a DIFFERENT model than the
+      // configured one — they cannot be read by the AI query. This used to be
+      // hard-coded to 0 while the catalogue held exactly that state, which made
+      // the panel report a finished photo index beside a search that returned
+      // nothing. Count them honestly and the two numbers disagree for the right
+      // reason — the operators can see the mismatch instead of trusting a lie.
+      imageVectorsStale: (() => {
+        try {
+          const row = getDb()
+            .prepare(
+              "SELECT COUNT(DISTINCT subject) AS n FROM discovery_cache WHERE kind = 'image' AND model != ?",
+            )
+            .get(imageCfg.model) as { n: number } | undefined;
+          return row?.n ?? 0;
+        } catch {
+          return 0;
+        }
+      })(),
       // Compares the image index against the TEXT engine, which is what the old
       // code wrongly keyed it on. False here is the signal that the two
       // modalities use different models (always true locally: local-hash-256

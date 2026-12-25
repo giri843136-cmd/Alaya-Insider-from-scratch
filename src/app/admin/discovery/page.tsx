@@ -135,7 +135,7 @@ const DISCOVERY_PANEL_BUILD = '2026-12-24q';
  * read does not prove that.
  */
 function buildSummary(opts: {
-  stopped: 'complete' | 'unreachable' | 'nothing-left' | 'cap' | 'runtime-error';
+  stopped: 'complete' | 'unreachable' | 'nothing-left' | 'cap' | 'provider-refused' | 'runtime-error';
   embeddedAcrossRounds: number;
   throttledAcrossPress: number;
   remaining: number | null;
@@ -147,6 +147,19 @@ function buildSummary(opts: {
       : `${remaining.toLocaleString()} products are still waiting`;
   if (stopped === 'complete') {
     return `Done. Indexed ${embeddedAcrossRounds.toLocaleString()} products in this press — every indexable product is now covered.`;
+  }
+  if (stopped === 'provider-refused') {
+    // THE PROVIDER REFUSED EVERY SLICE IN THIS PRESS. The honest press is one
+    // that stops and says so — a press that keeps waiting for a quota window
+    // that never refills burns minutes without changing anything. The schedule
+    // finishes this; a press is idempotent and safe to repeat.
+    const refusals =
+      throttledAcrossPress > 0
+        ? ` The provider refused ${throttledAcrossPress.toLocaleString()} items across the press.`
+        : '';
+    return embeddedAcrossRounds > 0
+      ? `Indexed ${embeddedAcrossRounds.toLocaleString()} products before the provider stopped answering.${refusals} ${state[0].toUpperCase()}${state.slice(1)} — the schedule will keep working through the remainder.`
+      : `This press stopped before it could index anything.${refusals} ${state[0].toUpperCase()}${state.slice(1)} — the schedule will keep working through the remainder.`;
   }
   if (stopped === 'nothing-left' || stopped === 'cap') {
     // The press ran out of rounds (or found no workable slice), but coverage says N
@@ -301,7 +314,7 @@ export default function AdminDiscovery() {
    * was working fine, it just could not use its quota, and the owner was handed a
    * number and a "press again" instruction. This loop drives until the run is
    * genuinely finished — or until something makes finishing impossible this
-   * press: the catalogue is fully indexed, the provider refuses every round in a
+   * press: the catalogue is fully indexed, the provider refuses every slice in a
    * row (quota spent — the schedule will continue), the server keeps restarting,
    * or the slice genuinely finds nothing left. Each round reports its own total
    * ("N indexed so far in this press") so the bar never freezes.
@@ -315,16 +328,23 @@ export default function AdminDiscovery() {
     // One round is 100 products, and the free tier spends 100 texts per minute, so
     // a press that gives up after a few refused rounds looks frozen while the
     // index is in fact advancing one minute at a time. The press waits out the
-    // provider's own delay between rounds and is bounded only by the round cap.
+    // provider's own delay between rounds and is bounded only by the round cap —
+    // and by a hard stop when every slice it makes has been refused, because that
+    // is a stalled press, not a patient one.
     const MAX_ROUNDS = 30;
     const MAX_CONSECUTIVE_EMPTY = 3;
+    // A REFUSED SLICE IS NOT PROGRESS. A press whose provider keeps refusing is
+    // not working — it is spinning on a wait it cannot escape. Cap it honestly
+    // rather than burning a full round-by-round pass at zero progress.
+    const MAX_CONSECUTIVE_REFUSED = 5;
     let last: any = null;
     let embeddedAcrossRounds = 0;
     let throttledAcrossPress = 0;
     let cutOff = 0;
     let emptyStreak = 0;
+    let refusedStreak = 0;
     let unreachableMessage = '';
-    let stopped: 'complete' | 'unreachable' | 'nothing-left' | 'cap' | 'runtime-error' = 'cap';
+    let stopped: 'complete' | 'unreachable' | 'nothing-left' | 'cap' | 'provider-refused' | 'runtime-error' = 'cap';
     try {
       for (let round = 1; round <= MAX_ROUNDS; round += 1) {
         setCrawlLabel(`Indexing… round ${round}`);
@@ -381,6 +401,7 @@ export default function AdminDiscovery() {
         }
         if (moved > 0) {
           emptyStreak = 0;
+          refusedStreak = 0;
           // Keep the bars moving while the press is still running. `quiet` so a
           // status read that is itself cut off cannot paint an error over a run
           // that is making progress.
@@ -389,15 +410,26 @@ export default function AdminDiscovery() {
         }
         if (throttled > 0) {
           /**
-           * THE PROVIDER REFUSED THE SLICE — NOT A REASON TO STOP THE PRESS.
+           * THE PROVIDER REFUSED THE SLICE — USUALLY NOT A REASON TO STOP THE PRESS.
            *
            * The quota refills every minute; its own delay ("Google asks for 47s")
            * is the only honest way to wait for it. The old code waited a flat 4 s
            * and gave up after 10 refused rounds, which is how a press looked
            * frozen after one successful 100-row batch. Wait the named delay (floor
            * one minute, because the window is one minute) and keep going.
+           *
+           * BUT ONLY UNTIL THE PRESS IS GENUINELY STALLED. A press in which every
+           * slice has been refused for 5 rounds is not advancing — it is spinning.
+           * Stop it there with an honest sentence rather than running to the round
+           * cap and reporting the same "nothing indexed" verdict after 30 minutes.
            */
           emptyStreak = 0;
+          refusedStreak += 1;
+          if (refusedStreak >= MAX_CONSECUTIVE_REFUSED) {
+            // The final summary in `finally` reports the honest verdict.
+            stopped = 'provider-refused';
+            break;
+          }
           const retryAfterMs =
             typeof data?.retryAfterMs === 'number' && Number.isFinite(data.retryAfterMs) && data.retryAfterMs > 0
               ? data.retryAfterMs
@@ -623,6 +655,17 @@ export default function AdminDiscovery() {
               {published.toLocaleString()} so far). Supplier links still display on
               the site; they are collected below before they can be searched.
             </p>
+            {/* The stale-model line: rows carrying image vectors under a model
+                the current query cannot read (a previous AI run, or the local
+                shape-and-colour fallback written while the provider was
+                refusing). Counting them as indexed is the "185 of 185" bug
+                that made this panel claim a finished photo index beside a
+                photo search that returned nothing. */}
+            {(cov.imageVectorsStale ?? 0) > 0 && (
+              <p className="mt-1 text-[11px] text-amber-800">
+                {(cov.imageVectorsStale as number).toLocaleString()} product{(cov.imageVectorsStale as number) === 1 ? '' : 's'} carry image vectors under a different model than this server reads — they cannot be served by the AI query and are shown here instead of as indexed.
+              </p>
+            )}
           </div>
         </div>
 

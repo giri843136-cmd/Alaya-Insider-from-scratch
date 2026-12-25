@@ -176,13 +176,15 @@ async function drainText(deadline: number, signal?: AbortSignal): Promise<Modali
 async function drainImage(deadline: number, signal?: AbortSignal): Promise<ModalityOutcome> {
   const cfg = imageProviderConfig();
   const out = emptyOutcome();
+  // SHARED ACROSS SLICES — see the `press` option in backfillImageIndex.
+  const press = { degraded: false, probed: false };
   for (;;) {
     if (signal?.aborted || Date.now() > deadline) break;
     const r = await backfillImageIndex(
       cfg.name,
       cfg.model,
       (bytes, mime, embedOpts) => embedImage(bytes, mime, { signal: embedOpts?.signal ?? signal }),
-      { limit: PAGE, signal },
+      { limit: PAGE, signal, press },
     );
     out.rounds += 1;
     out.embedded += r.embedded;
@@ -211,8 +213,21 @@ export async function backfillEverything(opts: { budgetMs?: number } = {}): Prom
   let text: ModalityOutcome;
   let image: ModalityOutcome;
   try {
-    text = await drainText(deadline, controller.signal);
+    /**
+     * IMAGE FIRST, THEN TEXT.
+     *
+     * The image stage is small (185 illustrated products, one cheap SQL skip per
+     * row) and it is the one that serves photo search — the feature the owner
+     * reports working or broken in one glance. The text sweep is the one that
+     * can eat the whole 20-second budget on a quota-refused catalogue, which
+     * meant the image stage often got no time at all: a press that looked
+     * healthy ("400 products indexed") could still leave the local image index
+     * untouched, and photo search stayed dead beside a coverage bar that read
+     * 185 / 185 under the AI model. Giving the tiny stage first claim of the
+     * budget means the photo index is at least as fresh as any press reports.
+     */
     image = await drainImage(deadline, controller.signal);
+    text = await drainText(deadline, controller.signal);
   } finally {
     clearTimeout(timer);
   }
@@ -269,8 +284,12 @@ export async function backfillEverything(opts: { budgetMs?: number } = {}): Prom
               } Nothing was lost.`
           : text.writeError || image.writeError
             ? `Indexed ${embeddedTotal}, and ${Math.max(text.failed, image.failed)} vectors could NOT be stored: ${text.writeError || image.writeError}. Progress cannot show until that is fixed — the write is failing, not the embedder.`
-            : text.throttled + image.throttled > 0
-              ? `Indexed ${embeddedTotal} so far. Google rate-limited ${text.throttled + image.throttled} items this pass — they were left for the next pass rather than stored as weaker word-match vectors. Keep it running, or let the schedule continue.`
+            : text.throttled + image.throttled > 0 || image.degraded
+              ? `Indexed ${embeddedTotal.toLocaleString()} so far${
+                  image.degraded
+                    ? ` — ${image.embedded.toLocaleString()} photographs stored as local shape-and-colour vectors (the AI embedder refused; the AI index is unchanged)`
+                    : ''
+                }. ${text.throttled + image.throttled} items were left for the next pass because the provider rate-limited them. Keep it running, or let the schedule continue.`
               : `Indexed ${embeddedTotal} so far. Press again or let the schedule finish it.`;
 
   /**
