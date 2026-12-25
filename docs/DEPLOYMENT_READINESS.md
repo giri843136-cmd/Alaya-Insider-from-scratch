@@ -1,5 +1,17 @@
 # Deployment readiness — ALAYA INSIDER
 
+## 25 December 2026 | Catalogue fitting · fdcf9a7
+
+Verify that missing models render the product inset. Check selections and shared links with newly imported fashion rows. Validate the body, pose and garment alignment before adding reviewed GLBs. See FITTED_WARDROBE.md.
+
+## 24 December 2026 | Maison Edit · bf5d329
+
+Open /looks and follow Try on 81 looks. Check /looks/maison-edit on both hosts, including mobile layout, bag and shoe swaps, undo and the sample bag. Check /api/version against the merged revision and compare the product count with the previous 57,636. The release can be reverted in Git without a database migration.
+
+## 24 December 2026 | Atelier photographs · 08ae8ef · PR #438
+
+After publishing, check /looks on a phone and desktop. Confirm the initial reference, Product photos toggle, accessory swaps and /showroom#showroom/fashion. Roll back the presentation by reverting this release without restoring any database.
+
 ## 24 December 2026 | Occasion-mapped model photos from 618d18e
 
 For the occasion-mapped photo commit (`618d18e`) verify after merge: `/looks?piece=<fashion slug>` (female) shows the occasion-appropriate photo (Everyday→casual, Work→kurta, Evening→navy-dress, Festive→saree) with the selected pieces pasted into the regions of that photo; occasion change, swap, remix and pinning re-compose the model in-place; the product page's `OutfitPreview` also renders the occasion photo; male looks keep the illustrated mannequin and never show any female photo; if a photo is missing the renderer falls back to the mannequin rather than showing a broken frame. Rollback is a revert of `618d18e`. The model photos are illustrative stand-ins — the disclaimer is rendered under the model; keep it.

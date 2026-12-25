@@ -173,7 +173,7 @@ export default function ProductCard({ product, index = 0, bestMatch = false }: P
           {describe(product.name,p.category_name||'',p.subcategory_name||'') &&
           <Link className="outfit-card-link" href={'/looks?piece='+p.slug} prefetch={false} aria-label={'Style this piece, '+p.name}>Style this piece ↗</Link>}
           {fitting(product.name,p.category_name||'',p.subcategory_name||'') &&
-          <Link className="outfit-card-link" href={'/showroom?piece='+encodeURIComponent(p.slug)+'#showroom/fashion'} prefetch={false} aria-label={'Preview a similar style in 3D, '+p.name}>3D view</Link>}
+          <Link className="outfit-card-link" href={'/showroom?piece='+encodeURIComponent(p.slug)+'#showroom/fashion'} prefetch={false} aria-label={'See style inspiration for '+p.name}>Photo inspiration</Link>}
           </div> : null}
         {hasAffiliate && <PaidLinkTag className="mt-0.5" />}
       </div>

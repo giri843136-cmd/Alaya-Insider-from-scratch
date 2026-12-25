@@ -2,8 +2,6 @@
 import {useEffect,useRef,useState} from 'react';
 import Link from 'next/link';
 import {type Piece, type Wardrobe, type Occasion, roleNames, swatches, outfitUrl} from '@/lib/wardrobe';
-import dynamic from 'next/dynamic';
-import {previewFor} from '@/lib/look-preview';
 import LookModel from './LookModel';
 import {personalPicks} from '@/lib/closet';
 import {getRecent} from '@/lib/recently-viewed';
@@ -12,7 +10,6 @@ import PersonalRail from './PersonalRail';
 import {SaveLook,useLooks} from './SavedLooks';
 import css from './Looks.module.css';
 
-const Stage=dynamic(()=>import('../showroom/Showroom').then(m=>m.Stage),{ssr:false});
 function Picture({item,priority=false}:{item:Piece;priority?:boolean}){
   const [broken,setBroken]=useState(false);
   return broken?<span className={css.unavailable}>{roleNames[item.role]}<br/>Photo unavailable</span>:
@@ -39,10 +36,8 @@ export default function LookBoard({data,initial}:{data:Wardrobe;initial:Occasion
   const url=outfitUrl(anchor.slug,mode,slugs);
   const slot=plan.slots[edit];
   const colours=Array.from(new Set(all.map(p=>p.shade).filter(Boolean)));
-  const [view,setView]=useState<'model'|'3d'|'photos'>('model');
+  const [view,setView]=useState<'model'|'photos'>('model');
   const saved=useLooks();
-  const model=previewFor(all,data.male);
-  const studio=view==='3d'&&model;
   function personalise(){
     const hearts=getSaved(),recent=getRecent();
     if(!hearts.length&&!recent.length&&!saved.length){tell('Heart a favourite piece or save a look first.');return;}
@@ -90,15 +85,10 @@ export default function LookBoard({data,initial}:{data:Wardrobe;initial:Occasion
       <div className={css.composition}>
         <div className={css.previewBar} role="group" aria-label="Preview mode">
           <button className={css.previewToggle} aria-pressed={view==='model'} onClick={()=>setView('model')}>Model image</button>
-          {model&&<button className={css.previewToggle} aria-pressed={view==='3d'} onClick={()=>setView('3d')}>3D preview</button>}
           <button className={css.previewToggle} aria-pressed={view==='photos'} onClick={()=>setView('photos')}>Product photos</button>
         </div>
         {view==='model'?<><div className={css.modelWrap}><LookModel pieces={all} male={data.male} occasion={mode}/></div>
           <p className={css.disclosure}>The model wears exactly the pieces in this list — swap a piece and the model changes with it. The model is illustrative; check the photos for exact cuts, fabrics and prints.</p>
-          <div className={css.miniStrip}>{all.map((p,i)=><button key={p.slug} type="button" disabled={!i||plan.slots[i-1].options.length<2}
-            aria-label={(i?'Swap ':'Starting piece ')+roleNames[p.role]} onClick={()=>setEdit(i-1)}><Picture item={p}/>{i>0&&plan.slots[i-1].options.length>1&&<ChangeIcon/>}</button>)}</div>
-        </>:studio?<><div className={css.fitting}><Stage kind={0} title="Your outfit" look={studio}/></div>
-          <p className={css.disclosure}>Drag to rotate. The model approximates colours and silhouette. Check the photos for exact cuts, fabrics and prints.</p>
           <div className={css.miniStrip}>{all.map((p,i)=><button key={p.slug} type="button" disabled={!i||plan.slots[i-1].options.length<2}
             aria-label={(i?'Swap ':'Starting piece ')+roleNames[p.role]} onClick={()=>setEdit(i-1)}><Picture item={p}/>{i>0&&plan.slots[i-1].options.length>1&&<ChangeIcon/>}</button>)}</div>
         </>:<div className={css.gallery} data-size={all.length}>
@@ -113,7 +103,6 @@ export default function LookBoard({data,initial}:{data:Wardrobe;initial:Occasion
         <div className={css.caption}>
           <div className={css.palette} aria-label={'Outfit colours '+colours.join(', ')}>{colours.map(colour=><i key={colour} title={colour} style={{backgroundColor:swatches[colour]}}/>)}</div>
           <span>{market} · {all.length} {all.length===1?'piece':'pieces'}</span>
-          {!model&&<Link prefetch={false} href="/showroom#atelier">Explore 3D styles ↗</Link>}
         </div>
       </div>
       <div className={css.details}>

@@ -1,5 +1,17 @@
 # ALAYA INSIDER — Data Preservation & Recovery Verification Report
 
+## 25 December 2026 | Catalogue fitting · fdcf9a7
+
+Read-only catalogue integration. No migration, production writes or reseeding. Browser checks used a disposable SQLite catalogue and temporary fixture assets excluded from the release.
+
+## 24 December 2026 | Maison Edit · bf5d329
+
+No schema, migrations, seeding, administrator operations, backups, real prices or affiliate routing changed. The public version endpoint reported 57,636 products and a healthy external store on b572ecd before release. Local server tests used a temporary database. Sample selections stay in page memory.
+
+## 24 December 2026 | Atelier photographs · 08ae8ef · PR #438
+
+Presentation, tests and local WebP references only. The production database, original supplier images, retailer destinations, saved outfit format and market logic are unchanged. Local checks used disposable SQLite data.
+
 ## 24 December 2026 | Occasion-mapped model photos from 618d18e
 
 Read-only preview code. No schema change, migration, catalogue write, import or publish. No media assets, uploads, affiliate destinations, saved looks or account data were changed; the model pipeline renders the owner's own four in-repo photos (`public/models/{casual,kurta,navy-dress,saree}.webp`) and reads only local accessory images — it never fetches external URLs, never writes, never touches disk beyond the in-process cache. The multi-angle turnaround (`image-5.png`) was never copied into `public/`; it stays in `/tmp` and is unwired.

@@ -1,5 +1,17 @@
 # ALAYA INSIDER — Master Project Status Ledger
 
+## 25 December 2026 | Catalogue fitting · fdcf9a7
+
+The atelier now reads every selected slug for the style reference. A fitted scene requires a body and matched assets for every selection. Until then, an inset shows the actual product on a clearly labelled inspiration photo.
+
+## 24 December 2026 | Maison Edit · bf5d329
+
+The “Try on 81 looks” link in Complete the look opens Maison Edit in a separate tab. The 12 sample pieces can change on the same model. Existing catalogue listings, retailer destinations and saved looks remain in the original tab.
+
+## 24 December 2026 | Atelier photographs · 08ae8ef · PR #438
+
+Complete the look now starts with a model photograph. The reference is illustrative and buyers can switch to the exact product photos. Existing links to the showroom resolve to a still gallery.
+
 ## 24 December 2026 | Occasion-mapped model photos from 618d18e
 
 **COMPLETED AND VERIFIED (LOCAL)** — Every female look wears the owner's own photo, calibrated per occasion: Everyday → casual, Work → kurta set, Evening → navy maxi dress, Festive → teal saree. Each rig is written against its photo's landmarks (ears, neck, chest, waist, hem, ankle, feet, wrists, bag); garments clip to the photo's silhouette, accessories go through the transparent cutout pipeline. Male looks keep the illustrated SVG mannequin — no male-model photo exists; the UI never describes a female silhouette as a man's body. Multi-angle turnaround deliberately excluded (not a single front-facing full-body portrait — never fabricated). Every clip/box is asserted in 21/21 photo-rig tests. NON-CLAIMS: the photos are illustrative stand-ins, never fit/measurement predictions; no shoulder strap ships for handle-bag / folded-arm poses; the photos are never described as 100% real garment renders.

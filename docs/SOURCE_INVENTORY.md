@@ -1,5 +1,17 @@
 # ALAYA INSIDER — First-Party Source File Inventory
 
+## 25 December 2026 | Catalogue fitting · fdcf9a7
+
+See docs/FITTED_WARDROBE.md for asset naming. LiveReference, FittedView and FashionSearch are in src/components/looks. src/lib/fitted-outfit.ts resolves selected GLBs. No new body or product geometry is bundled.
+
+## 24 December 2026 | Maison Edit · bf5d329
+
+The standalone route and template are in src/app/(public)/looks/maison-edit. Public assets in public/studio/maison include nine 1000 × 1506 WebP model images, the product sheet, fitting room and five fonts. Eight original PNG masks are embedded in the template. The controls simulate depth and room previews. No camera access, body measurement or new model generation is involved.
+
+## 24 December 2026 | Atelier photographs · 08ae8ef · PR #438
+
+The src/components/showroom/catalogue-photos.ts registry maps AI style references in public/studio/looks, the existing menswear portrait and department stills. ReferencePhoto.tsx is shared with LookBoard.tsx. The storefront no longer imports the interactive viewer.
+
 ## 24 December 2026 | Occasion-mapped model photos from 618d18e
 
 Base `618d18e`. New first-party files since `636eaa3`: `public/models/kurta.webp`, `public/models/navy-dress.webp`, `public/models/saree.webp` (owner's own model photos, 800×1200 2:3, in-repo), and the occasion-mapped rigs inside `src/lib/photo-rig.ts` (`PHOTO_RIGS`, per-occasion region geometry + clip paths). Modified: `LookModel.tsx` (occasion prop + per-rig photo/strap), `LookBoard.tsx` and `OutfitPreview.tsx` (pass the active occasion), `photo-rig.test.ts` (+10 occasion-mapped tests). No runtime dependency changes; no external downloads. The multi-angle turnaround is not shipped.

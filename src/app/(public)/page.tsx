@@ -11,8 +11,6 @@ import EditorialCover from '@/components/public/EditorialCover';
 import NewsletterBox from '@/components/public/NewsletterBox';
 import BibaStoreLink from '@/components/public/BibaStoreLink';
 import { StudioCover, StudioRooms, StudioFashion } from '@/components/showroom/Studio';
-// 3D showroom is lazy-loaded via a client wrapper (three.js stays off the
-// initial homepage payload).
 import Showroom from '@/components/showroom/ShowroomLazy';
 import DepartmentBannerCarousel from '@/components/public/DepartmentBannerCarousel';
 import RecentlyViewed from '@/components/public/RecentlyViewed';

@@ -31,6 +31,13 @@ function walk(dir: string, out: string[] = []): string[] {
       if (entry.name === 'api') continue;
       walk(full, out);
     } else if (entry.name === 'page.tsx') out.push(full);
+    else if (entry.name === 'route.ts') {
+      // A self-contained HTML document can have a GET handler instead of a
+      // React page. Exclude data endpoints and handlers for other methods.
+      const handler = fs.readFileSync(full, 'utf8');
+      if (/\bexport\s+(?:async\s+)?function\s+GET\s*\(/.test(handler) &&
+          /['"]content-type['"]\s*:\s*['"]text\/html\b/i.test(handler)) out.push(full);
+    }
   }
   return out;
 }

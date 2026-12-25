@@ -1,5 +1,17 @@
 # Bug Tracker — ALAYA INSIDER
 
+## 25 December 2026 | Catalogue fitting · fdcf9a7
+
+Swapping sandals or necklaces previously left the main reference unchanged. The selected product now drives the inset, placement and available fitting assets. Searches bypass the recommendation limit and archived items remain excluded.
+
+## 24 December 2026 | Maison Edit · bf5d329
+
+The cream bag retained a dark handle and both replacement bags showed the original hem. Extended mask coverage at the fingers and hem and excluded the bag from shoe blending. Rapid swaps now interrupt stale price and score animations, and undo cancels pending stylist steps. The internal link audit now recognizes GET handlers that return HTML.
+
+## 24 December 2026 | Atelier photographs · 08ae8ef · PR #438
+
+Replaced the rotating preview and corrected department thumbnail mismatches using stable slug mappings. Model images are curated examples. An accessory swap changes the product strip and shopping list, while the portrait represents the garment family.
+
 ## 24 December 2026 | Occasion-mapped model photos from 618d18e
 
 - Outstanding (from the 636eaa3 entry): the other owner photos awaited a second rig + occasion mapping. Fixed: `photo-rig.ts` now ships one calibrated rig per occasion (kurta = Work, navy-dress = Evening, saree = Festive) and `LookModel` selects the matching rig by occasion. Honest non-claims: no strap on the non-casual rigs (poses are handle bags / folded arms); turnaround excluded (not a full-body portrait); poses with folded hands keep clips inside garment areas so the pose reads as worn.
