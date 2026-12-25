@@ -166,6 +166,22 @@ export default function AdminDiscovery() {
    * `loading` starts `true` and nothing ever set it false. That is the defect
    * this comment exists to stop someone re-introducing.
    */
+  const [checking,setChecking]=useState(false);
+  const [report,setReport]=useState('');
+  async function auditFashion(){
+    setChecking(true);
+    try{
+      const response=await adminFetch('/api/admin/discovery?atelier=1');
+      const data=await readJsonSafe(response);
+      if(!response.ok||typeof data?.published!=='number')throw Error('unavailable');
+      setReport(data.changed?'Catalogue changed during the check. Run again for current totals.':
+        [data.published.toLocaleString()+' published',data.style.toLocaleString()+' style eligible',
+        data.fitted.toLocaleString()+' with fitted files',data.standalone.toLocaleString()+' standalone models',
+        data.photoReview.toLocaleString()+' photos to verify'].join(' · '));
+    }catch{setReport('Could not read fashion coverage. Please try again.');}
+    finally{setChecking(false);}
+  }
+
   const load = useCallback(async (opts: { quiet?: boolean } = {}): Promise<void> => {
     try {
       const res = await adminFetch('/api/admin/discovery');
@@ -513,13 +529,20 @@ export default function AdminDiscovery() {
             </div>
             <ProgressBar percent={honest ? honest.image.percent : 0} tone="forest" />
             <p className="mt-1 text-[11px] text-gray-500">
-              Photo indexing runs automatically for published products. Supplier access
-              restrictions, unmatched photo IDs and unreadable files can leave a gap.
-              New imports appear after their photos have been processed.
+              Search uses photo descriptors held on this server. New imports are indexed automatically.
+              Supplier links still display when a supplier blocks indexing. Unverified photo IDs
+              and unreadable files also leave gaps.
             </p>
           </div>
         </div>
 
+        <div className="mt-4 border-t pt-4 text-sm">
+          <button type="button" className="underline" disabled={checking} onClick={()=>void auditFashion()}>
+            {checking?'Checking fashion catalogue…':'Check fashion and 3D coverage'}
+          </button>
+          <p role="status" className="mt-2">{report}</p>
+          <p className="text-xs text-gray-500">Style studies use templates. Fitted file counts require a body and an item file. Each complete look needs all its pieces.</p>
+        </div>
         {/* One button. It is here for impatience, not because it is required. */}
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <button

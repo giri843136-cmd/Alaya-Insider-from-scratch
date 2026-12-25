@@ -150,3 +150,11 @@ test('conflicting primary is never rendered and a later matching view resolves a
   expect(wardrobePieces(db,[id])[0].image).toBe(correct);
   expect(outfit(db,id)?.anchor.image).toBe(correct);
 });
+test('coverage includes unsupported fashion separately from fitted inventory',async()=>{
+  const {fashionCoverage}=await import('../outfits');
+  const result=await fashionCoverage(db,{women:new Set(['dress']),men:new Set(['shirt']),products:new Set(['junior'])});
+  expect(result.fitted).toBe(2);
+  expect(result.standalone).toBe(1);
+  expect(result.published).toBeGreaterThan(result.style);
+  expect(result.changed).toBe(false);
+});

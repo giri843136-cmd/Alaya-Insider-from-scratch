@@ -287,3 +287,38 @@ export function findFashion(db:Database.Database,term:string,slug='',slot='',mod
   }
   return results;
 }
+
+// Authenticated coverage audit. Count every published fashion SKU, including
+// exclusions. Yield between pages so a dashboard audit does not freeze shopping.
+export async function fashionCoverage(db:Database.Database,files:{men:Set<string>;women:Set<string>;products:Set<string>}){
+  const totals={published:0,style:0,standalone:0,fitted:0,photoReview:0};
+  const revision=getCatalogueRevision(db);
+  const query=db.prepare(`WITH RECURSIVE fashion(id) AS (
+    SELECT id FROM categories WHERE slug='fashion'
+    UNION SELECT c.id FROM categories c JOIN fashion f ON c.parent_id=f.id)
+    SELECT p.id,p.name,p.slug,p.primary_image,p.gallery_images,p.availability,
+      p.india_active,p.global_active,p.india_affiliate_url,p.global_affiliate_url,p.us_affiliate_url,
+      p.global_store_label,c.name AS category,sc.name AS sub
+    FROM products p LEFT JOIN categories c ON c.id=p.category_id LEFT JOIN categories sc ON sc.id=p.subcategory_id
+    WHERE p.status='published' AND p.deleted_at IS NULL AND p.id>?
+      AND (p.category_id IN (SELECT id FROM fashion) OR p.subcategory_id IN (SELECT id FROM fashion))
+    ORDER BY p.id LIMIT 500`);
+  let after='';
+  for(;;){
+    const rows=query.all(after) as (Row&{id:string;availability:string})[];
+    for(const row of rows){
+      totals.published++;
+      if(!cataloguePhoto(row))totals.photoReview++;
+      if(files.products.has(row.slug))totals.standalone++;
+      if(row.availability==='out_of_stock'||!(row.india_active||row.global_active))continue;
+      const item=read(row);
+      if(!item)continue;
+      totals.style++;
+      if((audienceFor(item)==='men'?files.men:files.women).has(item.slug))totals.fitted++;
+    }
+    if(rows.length<500)break;
+    after=rows[rows.length-1].id;
+    await new Promise<void>(resolve=>setImmediate(resolve));
+  }
+  return {...totals,changed:revision!==getCatalogueRevision(db)};
+}

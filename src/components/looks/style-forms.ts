@@ -80,7 +80,10 @@ export function applyStyle(root:T.Group,all:Piece[],male:boolean){
     const x=(v:number)=>sign*v;
     if(male){
       form(neutral,[[.022,.81,x(.29)],[.029,.98,x(.29)],[.045,1.18,x(.21)],[.05,1.39,x(.178)]],1);
+      oval(neutral,x(.29),.812,.002,.031,.068,.029);
+      oval(neutral,x(.10),.143,-.014,.039,.079,.042);
       oval(color(shoe),x(.10),.056,.04,.063,.054,.127);
+      oval(color(shoe),x(.10),.084,-.012,.06,.058,.079);
     }
     if(male||top||layer||dress?.role==='ethnic'||dress?.role==='set'){
       const sleeve=layer||top?.role==='shirt'||male||dress?.role==='ethnic';

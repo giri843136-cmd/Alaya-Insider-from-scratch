@@ -33,13 +33,18 @@ export const runtime = 'nodejs';
  */
 export const maxDuration = 60;
 
-export async function GET() {
+export async function GET(req:NextRequest) {
   ensureDbReady();
   const user = await getAuthUser();
   if (!user || !(user.permissions.all || user.permissions.settings)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
+  if(req?.nextUrl?.searchParams.get('atelier')==='1'){
+    const {fashionCoverage}=await import('@/lib/outfits');
+    const {modelInventory}=await import('@/lib/atelier-assets');
+    return NextResponse.json(await fashionCoverage(getDb(),modelInventory()),{headers:{'Cache-Control':'private, no-store'}});
+  }
   const cfg = providerConfig();
   const { key, source } = geminiApiKey();
   const imageCfg = imageProviderConfig();
