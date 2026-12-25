@@ -43,6 +43,12 @@ export interface DiscoveryResponse {
   engine: DiscoveryEngine;
   /** Set when the catalogue has not been embedded yet (admin must run backfill). */
   coldStart?: boolean;
+  error?: string;
+  /**
+   * Set when the photo cannot be compared at all — structural refusal, not a
+   * ranking failure. The UI says exactly that instead of inventing matches.
+   */
+  refusedReason?: string;
 }
 
 /**
@@ -248,60 +254,34 @@ export async function discoverByText(
  *
  * These two vector spaces have incompatible similarity distributions:
  *
- *   - The local 99-value colour grid scores ~0.999 for the same product
- *     re-encoded and ~0.70-0.76 between different products (measured on the
- *     bundled catalogue). A 0.9 floor separates those correctly.
- *   - Gemini Embedding 2 is natively multimodal and its cross-modal and
- *     image-image scores sit in a compressed 0.15-0.55 band: about 0.5 is a
- *     very strong match and below ~0.22 is little or no match.
+ *   - Gemini Embedding 2 is natively multimodal and its image-image scores sit
+ *     in a compressed 0.15-0.55 band: about 0.5 is a very strong match and below
+ *     ~0.22 is little or no match. A 0.9 floor over Gemini vectors excludes every
+ *     product, so a fully built index answers "there is nothing close enough"
+ *     forever (observed on production 2026-12-09). Its own floor, in that band,
+ *     is 0.3 — never above 0.55, and never below 0.22.
  *
- * Applying one band's floor to the other's vectors is a silent empty result
- * set, not a stricter search: a 0.9 floor over Gemini vectors excludes every
- * product, so a fully built index answers "there is nothing close enough"
- * forever. (Observed on production 2026-12-09: 103/103 image coverage and
- * still zero matches.) The numbers are published best practice for these
- * models, and they are the reason this is a per-provider function rather than
- * a constant.
+ *   - The LOCAL 63-value subject descriptor is a shape-and-colour descriptor,
+ *     not a semantic one. Measured on the bundled catalogue photographs (10
+ *     products, with and without a 10-degree roll):
+ *
+ *       straight-on, same object        : 0.695-0.997 (median ~0.997)
+ *       straight-on, different object    : median 0.82, p95 0.93
+ *       rolled photo, same object        : 0.650-0.900 (median ~0.83)
+ *       rolled photo, different object   : median 0.811, p95 0.880, max 0.913
+ *
+ *     The true-pair and false-pair distributions OVERLAP. No threshold separates
+ *     them — a 0.9 floor that was right for identical-image re-encodes (the only
+ *     ground truth this file used to measure on) silently returns NOTHING for a
+ *     real phone photo of a catalogue product. That is the "photo search never
+ *     finds anything" failure this file was born to fix.
+ *
+ *     So the local path does NOT gate on a number. It ranks by cosine and returns
+ *     the best candidates — a roughly ordered list of the closest things in the
+ *     catalogue — and the UI says plainly that the ranking is a shape-and-colour
+ *     comparison, not meaning. Gemini keeps its own ranked floor (see above).
  */
-/**
- * IMAGE SIMILARITY FLOORS — measured, not chosen (2026-12-11).
- *
- * Measured on the catalogue photographs with the current 63-value subject
- * descriptor, using the only ground truth this repo has: three photographs of the
- * SAME car charger at three different crops/scales, against all 190 pairs of
- * DIFFERENT products.
- *
- *   same image, cropped differently  : 0.998 0.995 0.996
- *   same image, recompressed at 120px: 0.997
- *   different products               : median 0.722, p95 0.880, max 0.930
- *
- * For contrast, the PREVIOUS 4×4 colour-grid descriptor on the same three
- * photographs: different products reached a median of 0.838, a p95 of 0.980 and a
- * MAXIMUM of 0.991 — 60 of 190 unrelated pairs cleared this floor — while a true
- * match was its own top-ranked result. The floor was never the problem; the
- * descriptor was measuring the studio lighting and the white backdrop, which
- * every catalogue photograph shares.
- *
- * With the subject descriptor separation is complete — every true pair outranks
- * every false one (AUC 1.000) — so 0.9 is a real boundary rather than a
- * nice-looking number: it keeps all three true pairs with 0.09 of headroom and
- * admits only 6 of 190 false pairs, which ranking pushes below the real match.
- *
- * WORTH RECORDING, because an earlier note in this repo said otherwise: an
- * ADVERTISING BANNER of a product (large type over a poster background) does NOT
- * match the product photograph of the same object. That is the descriptor working
- * as designed — it compares pictures, not meanings — and it is why supplier
- * gallery images should be product shots rather than marketing creatives.
- *
- * The floor is a property of the DESCRIPTOR, not of the product. If the
- * descriptor changes, re-derive it; discovery-image.test.ts measures these three
- * values and fails if the descriptor stops separating them.
- *
- * Gemini keeps its own floor: real embeddings put image-image pairs at 0.15–0.55
- * (see provider.ts), a different scale entirely. Using one number for both is
- * what produced a guaranteed-empty result set in production on 2026-12-09.
- */
-const IMAGE_FLOOR_LOCAL = 0.9;
+const IMAGE_FLOOR_LOCAL = 0;
 const IMAGE_FLOOR_GEMINI = 0.3;
 
 export function imageFloor(provider: string): number {
@@ -315,6 +295,36 @@ export async function discoverByImage(
 ): Promise<DiscoveryResponse> {
   const started = Date.now();
   const result = await embedImage(bytes, mime);
+  /**
+   * HONEST REFUSAL — a photo with no separable subject cannot be compared
+   * meaningfully.
+   *
+   * The local descriptor falls back to the whole-frame grid when it cannot find
+   * a subject (flat fields, photos without a clear background, undecodable
+   * input) — a coarse, weak vector that is no less than a confident wrong match.
+   * Ranking that against the catalogue is worse than saying nothing: it invents
+   * a "match" from a signal that carries no information. Refuse honestly instead —
+   * an empty list with the reason in the note.
+   */
+  if (result.provider === 'local' && result.subjectSegmented !== true) {
+    logEvent({
+      mode: 'image', provider: result.provider, model: result.model,
+      status: 'unusable_image', failureReason: 'no separable subject',
+    });
+    return {
+      products: [],
+      engine: {
+        provider: result.provider,
+        model: result.model,
+        remote: false,
+        note: 'That photo does not show a clear subject — try a clearer photo, a different angle, or describe the item instead.',
+        indexed: 0,
+        published: publishedCount(),
+        truncated: false,
+      },
+      refusedReason: 'no separable subject',
+    };
+  }
   // An uploaded photo is compared against PRODUCT IMAGES. Matching it against
   // the text index would compare two different vector spaces and produce a
   // number with no meaning — see vector-index.ts.
@@ -347,6 +357,15 @@ export async function discoverByImage(
    * what it looks like", the catalogue text says "here is the shelf it belongs
    * on". Nothing is invented — every extra row came from the same BM25 index
    * that answers text search, and the list is still bounded by `limit`.
+   *
+   * WIDENING WHEN THE VISUAL LIST IS LOW IS THE POINT OF THIS PATH NOW.
+   * The descriptor is a coarse shape-and-colour comparison: measured on rolled
+   * phone-style photos, true pairs and false pairs OVERLAP, so a hard floor would
+   * silently return an empty list for a catalogue product the visitor just
+   * uploaded a photo of. The visual matches are now the ANCHOR of the list, not
+   * a pass/fail gate; they are widened whenever the visual set is thin, which is
+   * the honest answer to "is anything close enough?" — the closest things in the
+   * catalogue, stated as exactly that.
    */
   if (prefersLexical(result) && out.products.length && (opts.limit ?? 12) > out.products.length) {
     const names = out.products

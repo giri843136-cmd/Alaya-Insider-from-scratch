@@ -31,6 +31,7 @@ interface DiscoverResponse {
   engine: Engine | null;
   coldStart?: boolean;
   error?: string;
+  refusedReason?: string;
 }
 
 type Mode = 'image' | 'text';
@@ -270,7 +271,9 @@ export default function DiscoverClient() {
             <h2 className="font-serif text-[26px] tracking-tight text-[#1f2b33]">
               {products.length > 0 ? 'Closest matches' : 'Nothing close enough'}
             </h2>
-            {engine && (
+            {/* A refusal has no ranking to compare against — showing the caption
+                as well as the refusal note would say the same thing twice. */}
+            {engine && !result.refusedReason && (
               <p className="text-[12px] text-[#1f2b33]/60">
                 Compared {engine.indexed} of {engine.published} products ·{' '}
                 {engine.remote ? `AI embeddings (${engine.model})` : engine.note}
@@ -303,8 +306,12 @@ export default function DiscoverClient() {
 
           {products.length === 0 && !result.coldStart ? (
             <p className="max-w-xl text-[14px] leading-relaxed text-[#1f2b33]/70">
-              We did not find anything in the catalogue close enough to show. Try a clearer photo,
-              a different angle, or describing the item in a few words instead.
+              {/* The server says WHY when it has a reason (e.g. the photo has no
+                  clear subject); only fall back to the generic message when it
+                  does not. */}
+              {result.refusedReason && engine?.note
+                ? engine.note
+                : 'We did not find anything in the catalogue close enough to show. Try a clearer photo, a different angle, or describing the item in a few words instead.'}
             </p>
           ) : (
             <div className="product-grid grid grid-cols-2 gap-x-4 gap-y-9 md:grid-cols-3 lg:grid-cols-4">
