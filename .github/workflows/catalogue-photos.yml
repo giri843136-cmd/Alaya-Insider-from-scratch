@@ -1,0 +1,31 @@
+name: Catalogue photo descriptors
+on:
+  schedule:
+    - cron: '22,52 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/catalogue-photos.yml', 'scripts/catalogue-photos.mjs']
+permissions:
+  contents: read
+concurrency:
+  group: catalogue-photos
+  cancel-in-progress: false
+jobs:
+  index:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund --omit=dev
+      - name: Index approved supplier photos
+        run: node --experimental-strip-types scripts/catalogue-photos.mjs
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}

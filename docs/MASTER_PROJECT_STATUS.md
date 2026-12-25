@@ -1,5 +1,9 @@
 # ALAYA INSIDER — Master Project Status Ledger
 
+## 25 December 2026 | Supplier photo indexing after 9d8fc71
+
+The supplier indexing job complements the SQLite worker. Counts depend on permitted URL access and product ID consistency. No change to the 3D asset contract.
+
 ## 25 December 2026 | Integrated wardrobe · 1f1b684
 
 PR #441 incorporates main through c6893a8. The customer can select 3D style, Model image or Product photos while keeping the same selection. Admin Discovery reports eligibility and asset counts separately. Product-specific 3D still requires aligned supplier assets. The worker supports approved images and retries temporary failures.

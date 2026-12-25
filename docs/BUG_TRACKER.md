@@ -1,5 +1,9 @@
 # Bug Tracker — ALAYA INSIDER
 
+## 25 December 2026 | Supplier photo indexing after 9d8fc71
+
+A production search found only 123 usable local image vectors for 56,954 published listings. Keep the verified-image restriction. The second worker covers accessible supplier links and reports its actual progress.
+
 ## 25 December 2026 | Integrated wardrobe · 1f1b684
 
 The thumbnail rail could collapse the model column after the photo preview integration. A bounded vertical rail restores space for both renderers. Keep photo-only checks for ordinary catalogue pages and verify lazy renderer loading for the outfit board. Local image imports must use /images/ or the served uploads route. A styling illustration in /studio/ is outside the catalogue index.

@@ -1,5 +1,9 @@
 # ALAYA INSIDER — First-Party Source File Inventory
 
+## 25 December 2026 | Supplier photo indexing after 9d8fc71
+
+scripts/catalogue-photos.mjs, .github/workflows/catalogue-photos.yml, src/app/api/cron/catalogue-photos/route.ts and src/lib/discovery/supplier-index.ts implement the scheduled supplier pass.
+
 ## 25 December 2026 | Integrated wardrobe · 1f1b684
 
 public/studio/bordeaux holds the supplied Lite and Pro assets. src/components/looks/style-forms.ts builds illustrative accessories. src/lib/atelier-assets.ts and src/app/api/looks/asset/route.ts resolve and serve fitted files. src/lib/catalogue-photo.ts selects verified photo addresses. src/lib/discovery/photo-sync.ts handles indexing and retries. See src/lib/__tests__/catalogue-auto-sync.test.ts for regression cases.

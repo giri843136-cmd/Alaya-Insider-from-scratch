@@ -68,3 +68,29 @@ test('asset discovery is limited to the operator directory and one coherent rig'
     expect(fittingFiles(items,false,['@a','@b'])).toHaveLength(3);
   }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
+
+import {supplierSlice,validSubmission} from '../discovery/supplier-index';
+test('trusted importer only offers approved images, rechecks replacements, and invalidates live results',()=>{
+  const source='https://img.tatacliq.com/MP1234567_1.jpg';
+  const vector=[1,...Array(62).fill(0)];
+  insert('a-mp1234567',source);
+  insert('b-mp9999999',source);
+  insert('c','https://example.net/other.jpg');
+  insert('d','/images/products/sample.jpg');
+  const first=supplierSlice(mockDb,'',[]);
+  expect(first.pending).toEqual([{slug:'a-mp1234567',source}]);
+  expect(index()).toEqual([]);
+  const submission={slug:'a-mp1234567',source,vector};
+  expect(validSubmission({...submission,vector:[NaN]})).toBe(false);
+  expect(validSubmission({...submission,source:'https://img.tatacliq.com.other.net/x'})).toBe(false);
+  expect(supplierSlice(mockDb,first.next,[submission]).saved).toBe(1);
+  expect(index()).toEqual(['a-mp1234567']);
+  expect(supplierSlice(mockDb,'',[]).pending).toEqual([]);
+  mockDb.exec("UPDATE products SET primary_image=replace(primary_image,'_1.jpg','_2.jpg')");
+  expect(supplierSlice(mockDb,'',[submission]).saved).toBe(0);
+  expect(supplierSlice(mockDb,'',[{...submission,source:source.replace('_1','_2'),vector:null}]).pending).toEqual([]);
+  mockDb.exec("UPDATE products SET primary_image=replace(primary_image,'_2.jpg','_3.jpg')");
+  expect(supplierSlice(mockDb,'',[]).pending).toHaveLength(1);
+  mockDb.exec("UPDATE products SET deleted_at='now'");
+  expect(supplierSlice(mockDb,'',[{...submission,source:source.replace('_1','_3')}]).saved).toBe(0);
+});

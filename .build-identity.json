@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "bc81bf5f047b1b40f25fe198e87d8845315ee7a6",
-  "branch": "final-identity",
-  "committedAt": "2026-12-25T15:02:11+05:30",
+  "commit": "c13a447e53e1e1b17251ceeaf11e9cb9ec3caf73",
+  "branch": "photo-identity",
+  "committedAt": "2026-12-25T15:16:25+05:30",
   "dirty": false,
-  "generatedAt": "2026-12-25T09:33:03.849Z",
+  "generatedAt": "2026-12-25T09:46:41.594Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
-  "fileCount": 2451,
-  "digest": "0b10f8c9ff4e133b80a90e8841ab4fecd2e93a4e0830728ed8c68cc480972821",
+  "fileCount": 2455,
+  "digest": "31611f117c9e72a1314c8dd0236fd16445078a3866d483bb3a77fe9ec87df727",
   "files": [
     {
       "p": ".env.example",
@@ -34,6 +34,11 @@
       "p": ".github/workflows/automations-cron.yml",
       "h": "65ab9d9b552d05f5953434cebfa365576365fd3c6fde5c4bdfb731920e0d04a8",
       "s": 1545
+    },
+    {
+      "p": ".github/workflows/catalogue-photos.yml",
+      "h": "11272b2b3807a55f8d1aed4a6c4d158ad77ba9230ff4246e95d9b99dd292c0bb",
+      "s": 864
     },
     {
       "p": ".github/workflows/ci.yml",
@@ -662,8 +667,8 @@
     },
     {
       "p": "docs/BUG_TRACKER.md",
-      "h": "deaa27377a32c93fb4e732348d59b1073adcb8d1b80de0d920743f7c0f894a62",
-      "s": 23511
+      "h": "59653531b0a3f4d8ee5f565f7a7c28c1734f3142cf12711574f7d0ab8ef930b5",
+      "s": 23787
     },
     {
       "p": "docs/CAPACITY-2-LAKH.md",
@@ -677,8 +682,8 @@
     },
     {
       "p": "docs/DATA_PRESERVATION_REPORT.md",
-      "h": "56b639d7d383e628e75932086c1e5482cf80a88e94f8db8ce21c3305531b5f80",
-      "s": 12865
+      "h": "80361ee259cf017443c3341058126a3b3f4bb52952461fe1d894d3fa3aa32b45",
+      "s": 13116
     },
     {
       "p": "docs/DB-MIGRATION-GATES-2026-11-27.md",
@@ -707,8 +712,8 @@
     },
     {
       "p": "docs/DEPLOYMENT_READINESS.md",
-      "h": "358426157d3155ceaa7273bde10fc505e0e63c9069984298ff709bc24b05364d",
-      "s": 17300
+      "h": "042c4f86d99ca91f64d307124b75a8befea1182a1d4dd3bf52e80aae6cf453ba",
+      "s": 17548
     },
     {
       "p": "docs/DESIGN-REFINEMENT-2026-12-09.md",
@@ -722,8 +727,8 @@
     },
     {
       "p": "docs/FITTED_WARDROBE.md",
-      "h": "9c58aef442d3bf554e0918576ba2c85979541304f48a713579c59ebd925aa642",
-      "s": 4743
+      "h": "890290f704cb6f528d801bca069a646ab453d9efcd0f7ff38a953405b877bda6",
+      "s": 5855
     },
     {
       "p": "docs/GSC-BING-RUNBOOK.md",
@@ -737,8 +742,8 @@
     },
     {
       "p": "docs/IMPLEMENTATION_LOG.md",
-      "h": "b10a592e2617534d395ea8f891bb1c66a6979daf128aa9fcf91a5b696e8c2e41",
-      "s": 37439
+      "h": "6ba293d54453915de032ee8d4a92322055a74102df5fc4afa6bf04d6dff11670",
+      "s": 37656
     },
     {
       "p": "docs/IMPORT-DEPLOY-RUNBOOK.md",
@@ -787,8 +792,8 @@
     },
     {
       "p": "docs/MASTER_PROJECT_STATUS.md",
-      "h": "a150764c4da4769ab1127f5b25d0042f2b07845f3ccc3827157a19daf46cc61c",
-      "s": 19622
+      "h": "7d4f16fbcd57e77a80bf1e297c22b754286142414e5461551d1f252b65a54ce1",
+      "s": 19843
     },
     {
       "p": "docs/MODEL-IMAGE-OUTFIT.md",
@@ -872,8 +877,8 @@
     },
     {
       "p": "docs/SOURCE_INVENTORY.md",
-      "h": "ec0ce0a2245b2b3be05c8288da7a087fabdc939f2cc336c1c5a29298b4749a53",
-      "s": 13547
+      "h": "4386f0da1740aec9b7951e1150aadcf2255677dcdbd239110d4edb53430c7f62",
+      "s": 13801
     },
     {
       "p": "docs/SUPPLIER-IMAGE-403-2026-12-11.md",
@@ -897,8 +902,8 @@
     },
     {
       "p": "docs/TEST_RESULTS.md",
-      "h": "cf4fe03bf41439d4db813256fa9a41effff4b5d36f03b5dcf13a5e00697c5f48",
-      "s": 18955
+      "h": "53d2420ad78c8033bc131c4f74ddabf572723daaf15094bae49dd9bb92cbc2ef",
+      "s": 19263
     },
     {
       "p": "docs/TRACKIER-CAMPAIGNS.md",
@@ -6981,6 +6986,11 @@
       "s": 12231
     },
     {
+      "p": "scripts/catalogue-photos.mjs",
+      "h": "17c4890ace7acd60b4542e5041566d15affb57a8210abe6bd17f76707f58dec8",
+      "s": 3791
+    },
+    {
       "p": "scripts/catalogue-preservation.py",
       "h": "822a4c37c91f751f24f26a62bb077d4dec7083817303bb201d801017f6800453",
       "s": 6103
@@ -8241,6 +8251,11 @@
       "s": 858
     },
     {
+      "p": "src/app/api/cron/catalogue-photos/route.ts",
+      "h": "9e0a055acb399e31aefaa6c35565216f6a0ccbf8b054b27763fc0e39fca7c5ea",
+      "s": 1273
+    },
+    {
       "p": "src/app/api/cron/discovery/route.ts",
       "h": "122581dff7f386a0d7748b81e3fa37834b622decaa85cd1b742efac272f82a49",
       "s": 2430
@@ -9332,8 +9347,8 @@
     },
     {
       "p": "src/lib/__tests__/catalogue-auto-sync.test.ts",
-      "h": "ce2b17a11f7bd9134de05d72dad924445759d00661ba9f42ebf78e3308799aa5",
-      "s": 3806
+      "h": "bfdc1fee85d8831d6f4abf868dc74a1a44a01c353f595ddf16a52015c78aa370",
+      "s": 5378
     },
     {
       "p": "src/lib/__tests__/catalogue-controls.test.ts",
@@ -11354,6 +11369,11 @@
       "p": "src/lib/discovery/search.ts",
       "h": "ca0b333460293c20009237772dc5797318920a60ab0dd2a64262c2958d380682",
       "s": 19307
+    },
+    {
+      "p": "src/lib/discovery/supplier-index.ts",
+      "h": "d0da09276a136fdf2f7b4e9a04f6cb623a0d7ca74733856c7ee302061036bf7d",
+      "s": 3429
     },
     {
       "p": "src/lib/discovery/vector-index.ts",
