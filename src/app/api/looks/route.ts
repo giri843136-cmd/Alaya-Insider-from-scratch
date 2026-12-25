@@ -28,5 +28,7 @@ export function GET(req:NextRequest){
   if(ids)return NextResponse.json({pieces:wardrobePieces(getDb(),ids)},{headers:{'Cache-Control':'private, no-store'}});
   const data=outfit(getDb(),slug!,'Everyday',[],resolveVisitorStore(req.headers).store==='in');
   const looks=data?.ensembles.map(entry=>({mode:entry.mode,pieces:entry.slots.map(s=>s.options[0])})).filter(l=>l.pieces.length)??[];
-  return NextResponse.json({looks},{headers:{'Cache-Control':'private, no-store'}});
+  // The anchor and its audience travel with the looks so the image-model
+  // preview can wear the whole selection without a second query.
+  return NextResponse.json({anchor:data?.anchor??null,male:data?.male??false,looks},{headers:{'Cache-Control':'private, no-store'}});
 }

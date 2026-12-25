@@ -2,12 +2,14 @@
 import {useEffect,useRef,useState} from 'react';
 import Link from 'next/link';
 import {roleNames,outfitUrl,type Occasion,type Piece} from '@/lib/wardrobe';
+import LookModel from './LookModel';
 import css from './Looks.module.css';
 
 type Preview={mode:Occasion;pieces:Piece[]};
+type LookData={anchor:Piece|null;male:boolean;looks:Preview[]};
 export default function OutfitPreview({slug}:{slug:string}){
   const section=useRef<HTMLElement>(null);
-  const [sets,setSets]=useState<Preview[]|null>(null);
+  const [data,setData]=useState<LookData|null>(null);
   const [index,select]=useState(0);
   const [failed,fail]=useState(false);
   const [attempt,retry]=useState(0);
@@ -17,9 +19,9 @@ export default function OutfitPreview({slug}:{slug:string}){
       try{
         const res=await fetch('/api/looks?piece='+encodeURIComponent(slug),{signal:controller.signal,cache:'no-store'});
         if(!res.ok)throw Error();
-        const {looks}=await res.json();
-        if(!Array.isArray(looks))throw Error();
-        if(!controller.signal.aborted)setSets(looks);
+        const body=await res.json();
+        if(!Array.isArray(body?.looks))throw Error();
+        if(!controller.signal.aborted)setData({anchor:body.anchor??null,male:body.male===true,looks:body.looks});
       }catch{if(!controller.signal.aborted)fail(true);}
     };
     const observer=typeof IntersectionObserver!=='undefined'?new IntersectionObserver(entries=>{
@@ -28,6 +30,7 @@ export default function OutfitPreview({slug}:{slug:string}){
     if(observer&&section.current)observer.observe(section.current);else void start();
     return ()=>{observer?.disconnect();controller.abort();};
   },[slug,attempt]);
+  const sets=data?.looks??null;
   const active=sets?.[index];
   if(sets&&!active)return null;
   return <section ref={section} className={css.mini} aria-label="Outfit suggestions">
@@ -38,6 +41,14 @@ export default function OutfitPreview({slug}:{slug:string}){
       <div className={css.tabs} role="group" aria-label="Outfit occasion">
         {sets.map((set,i)=><button key={set.mode} aria-pressed={index===i} onClick={()=>select(i)}>{set.mode}</button>)}
       </div>
+      {data?.anchor&&!data.anchor.image.startsWith('/studio/photo-pending.svg')&&<div className={css.tryOn} aria-label="Model wearing the whole look">
+        <div className={css.tryOnCopy}>
+          <h3>Try it on the model</h3>
+          <p>This collage combines your {roleNames[data.anchor.role]?.toLowerCase()||'piece'} and the matching picks below. Placement and scale are illustrative.</p>
+          <Link prefetch={false} href={outfitUrl(data.anchor.slug,active.mode,active.pieces.map(p=>p.slug))}>Edit and save this look ↗</Link>
+        </div>
+        <div className={css.tryOnModel}><LookModel pieces={[data.anchor,...active.pieces]} male={data.male} occasion={active.mode}/></div>
+      </div>}
       <div className={css.shelf}>{active.pieces.map(p=><Link key={p.slug} href={'/product/'+p.slug} prefetch={false}>
         <div><img src={p.image} alt={p.name} loading="lazy" width="350" height="430" referrerPolicy="no-referrer" onError={e=>{e.currentTarget.hidden=true;}}/></div>
         <strong>{roleNames[p.role]}</strong><span>{p.name}</span>

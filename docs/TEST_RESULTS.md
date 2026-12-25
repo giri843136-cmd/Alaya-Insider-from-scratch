@@ -16,6 +16,26 @@ Production build, TypeScript, and lint succeeded. The initial link audit missed 
 
 Production build, lint, route generation and TypeScript passed. The first full run passed 3,533 tests with 133 skipped and one pending. Eight URL tests initially timed out when the sandbox blocked interface discovery. All eight passed unchanged after starting the local Next server with --hostname 127.0.0.1. All 75 focused tests in seven suites passed, including the isolated backup check. Local Chromium checked 10 starting looks, 15 departments, all four occasions, zoom and photo toggling at widths of 320, 390, 768 and 1366 px. A second run confirmed an actual bag swap, undo, remix, saved-look recovery, a shared URL and the home department link using synthetic fixtures. No model downloads or page exceptions occurred on the final browser run.
 
+## 24 December 2026 | Occasion-mapped model photos from 618d18e
+
+- Focused suites on the occasion-mapped change (`npm test -- --maxWorkers=1 photo-rig`): 21/21 (every occasion maps to a distinct calibrated photo; every occasion rig renders every slot role into boxes inside the 800×1200 viewBox; only Everyday draws a shoulder strap; occasion geometry differs per photo; male looks keep the mannequin on all occasions; `LookModel` renders the occasion photo with that occasion's aria label).
+- `npx tsc --noEmit` and `npx eslint .` clean before commit; `next typegen` clean.
+- Full suite (with `supabase-public-role-hardening` excluded — see below): 391 passed suites / 3 failed tests — the 2 `committed-identity` failures are the stale pre-commit manifest (re-baked after this commit) and the 1 `admin-product-taxonomy` round-trip failure is the empty `data/alaya.db` in this sandbox (expected, not a code regression). Re-verified in a clean checkout after the docs + identity bake commits.
+
+## 24 December 2026 | Photoreal model image from 636eaa3
+
+- Focused suites on the photo feature (`npm test -- --maxWorkers=1 photo-rig model-rig`): photo-rig 11/11 (every role maps to a region; boxes/clips inside viewBox; accessory regions get cutout treatment, garments do not; earrings→two boxes, watch→one; causal ensemble stack order; dedupe; describePhotoLook; LookModel photo path renders photo + worn pieces + accessible summary; a dress hides the feet under it; male looks never render the casual photo; broken images degrade), model-rig 9/9 unchanged.
+- `npx tsc --noEmit` and `npx eslint .` clean; `next typegen` clean.
+- Full suite on the clean committed tree (`npm test -- --maxWorkers=2`): 3541 tests passed, 0 failed (one pre-existing flake observed on `committed-identity` before the identity re-bake — bake then re-verify).
+
+## 24 December 2026 | Image-intelligence outfit completion from 0e4461b
+
+- Focused suites on the feature commit (`npm test -- --maxWorkers=1 image-cutout model-rig cutout-route`): `image-cutout.test.ts` 3/3 (interior-white preserved; real PNG cutout inside `public/`; traversal/absolute-URL refusal), `model-rig.test.ts` 9/9 (every role maps to a region; boxes/clips inside viewBox; gender-aware garment clips; earrings→two boxes, watch→one; stack order; dedupe; `describeLook`; SSR render; empty wardrobe), `cutout-route.test.ts` 3/3 (transparent webp served; 404 on missing/over-long/traversal/absolute; 429 when rate-limited). 15 tests across 3 suites.
+- Guard + identity re-check after the commit: `api-authorization.guard.test.ts` 9/9 with the written cutout-route reason; `committed-identity.guard.test.ts` 4/4 after re-baking `.build-identity.json` (`1a5632a`).
+- Full suite on the clean committed tree (`npm test -- --maxWorkers=2`): **393 suites passed, 12 skipped, 3534 tests passed, 141 skipped, 1 todo, 0 failed** (`3676` total).
+- `npx next typegen` + `npx tsc --noEmit` clean; `eslint .` 0 errors 0 warnings.
+- Visual verification: `renderToStaticMarkup` of `LookModel` rasterised via sharp at 220 dpi — the completed male outfit (white shirt / navy trousers / white sneakers / brown belt / silver watch / black shades / black socks) and female outfit (saffron dress / black heels / beige clutch / gold stud earrings) both render with correct region filters, stacking and garment clips. Garments and accessories are visible in every slot; accessory transparency was verified by the unit tests (sharp's SVG rasterizer cannot embed webp, so geometry-only renders used the original PNGs).
+
 ## 24 December 2026 | Outfit announcements from 043c456
 
 On 9014470, 3,525 tests passed, 130 were skipped and one was pending. Both hosts served 1ab01fa with 57,636 non-deleted products. A local browser checked 363 clothing meshes from 1,000 real product titles. On top of 043c456, 70 focused tests in eight suites passed, covering the accessible text of all 13 cuts.

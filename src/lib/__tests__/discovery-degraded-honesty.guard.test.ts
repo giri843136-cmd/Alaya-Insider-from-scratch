@@ -179,12 +179,16 @@ describe('image similarity floor belongs to the embedder', () => {
     expect(value >= 0.22 ? '' : `Gemini floor ${value} would admit "little/no match" noise`).toBe('');
   });
 
-  it('the local colour grid keeps its measured floor', () => {
+  it('the local floor is ZERO — the measured true-pair band is not reachable with a gate', () => {
     const src = code(SEARCH);
     const value = Number(/IMAGE_FLOOR_LOCAL\s*=\s*([0-9.]+)/.exec(src)?.[1]);
-    // Different products measured at 0.70-0.76 locally; anything below that
-    // would start returning unrelated catalogue items as matches.
-    expect(value >= 0.8 ? '' : `local floor ${value} is below the measured 0.70-0.76 noise band`).toBe('');
+    // Measured on the bundled catalogue (straight-on AND 10-degree-rolled
+    // phone-style photos): true pairs score 0.650-0.900, false pairs overlap them
+    // (median 0.81, p95 0.88). Any gate at or above the true-pair band returns an
+    // empty list for a phone photo of a catalogue product — the exact failure this
+    // fix exists to close. The local path therefore ranks without a gate and shows
+    // the honest note; it is not a filter, it is a ranking.
+    expect(value === 0 ? '' : `local floor ${value} gates real matches out`).toBe('');
   });
 
   it('discoverByImage uses the per-provider floor rather than a hardcoded constant', () => {

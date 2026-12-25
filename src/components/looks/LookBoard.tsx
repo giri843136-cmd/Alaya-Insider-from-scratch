@@ -4,6 +4,7 @@ import Link from 'next/link';
 import {type Piece, type Wardrobe, type Occasion, roleNames, clothing, swatches, outfitUrl} from '@/lib/wardrobe';
 import {fittingFiles} from '@/lib/fitted-outfit';
 import {looks,referenceFor} from '../showroom/catalogue-photos';
+import LookModel from './LookModel';
 import LiveReference from './LiveReference';
 import FashionSearch from './FashionSearch';
 import {personalPicks} from '@/lib/closet';
@@ -44,7 +45,7 @@ export default function LookBoard({data,initial,available=[],initialFocus}:{init
   const slot=plan.slots[edit];
   const colours=Array.from(new Set(all.map(p=>p.shade).filter(Boolean)));
   const [focus,focusOn]=useState(()=>Math.max(0,all.findIndex(p=>p.slug===initialFocus)));
-  const [studio,setStudio]=useState(true);
+  const [view,setView]=useState<'study'|'model'|'photos'>('study');
   const saved=useLooks();
   const base=all.find(p=>clothing.includes(p.role))??anchor;
   const look=referenceFor(base.role,data.male,base.name);
@@ -107,20 +108,25 @@ export default function LookBoard({data,initial,available=[],initialFocus}:{init
         <div className={css.kicker}>The outfit atelier</div>
         <h1>Complete the <em>look</em></h1>
         <p>One piece, four ways to wear it. Choose an occasion, then swap the details. {data.starters.length>0&&<a href="#start">Choose another piece ↓</a>}</p>
-        <Link target="_blank" rel="noopener" prefetch={false} className={css.tryOn} href="/looks/maison-edit">Try on 81 looks <span>Maison Edit demo ↗</span></Link>
+        <Link target="_blank" rel="noopener" prefetch={false} className={css.demoLink} href="/looks/maison-edit">Try on 81 looks <span>Maison Edit demo ↗</span></Link>
       </header>
       <div className={css.tabs} role="group" aria-label="Occasion">
         {ensembles.map(e=><button key={e.mode} type="button" aria-pressed={mode===e.mode}
           onClick={()=>{focusOn(0);changeMode(e.mode);setUndo(null);tell('');setLink('');}}>{e.mode}</button>)}
       </div>
       <div className={css.composition} ref={preview}>
-        <div className={css.previewBar}>
-          <button className={css.previewToggle} aria-pressed={studio} onClick={()=>setStudio(true)}>Style reference</button>
-          <button className={css.previewToggle} aria-pressed={!studio} onClick={()=>setStudio(false)}>Product photos</button>
+        <div className={css.previewBar} role="group" aria-label="Preview mode">
+          <button className={css.previewToggle} aria-pressed={view==='study'} onClick={()=>setView('study')}>3D style</button>
+          <button className={css.previewToggle} aria-pressed={view==='model'} onClick={()=>setView('model')}>Model image</button>
+          <button className={css.previewToggle} aria-pressed={view==='photos'} onClick={()=>setView('photos')}>Product photos</button>
         </div>
-        {studio?<><div className={css.styled}>
+        {view!=='photos'?<><div className={css.styled}>
+          {view==='model'?<>
+            <div className={css.modelWrap}><LookModel pieces={all.filter(p=>!p.image.startsWith('/studio/photo-pending.svg'))} male={data.male} occasion={mode}/></div>
+            <p className={css.liveNote}>Photo collage · Placement and scale are illustrative. Unverified photos are omitted.</p>
+          </>:
           <LiveReference key={fittingFiles(all,data.male,inventory).join('|')||(data.male?'form':'bordeaux')}
-            all={all} male={data.male} available={inventory} photo={photo} focus={focus}/>
+            all={all} male={data.male} available={inventory} photo={photo} focus={focus}/>}
           <div className={css.miniStrip} aria-label="Selected pieces" role="group">
             {all.map((p,i)=>i>0?
               <button key={p.slug} type="button" aria-label={'Swap '+roleNames[p.role]} onClick={()=>setEdit(i-1)}>

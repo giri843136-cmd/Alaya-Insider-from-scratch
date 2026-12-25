@@ -16,6 +16,24 @@ The cream bag retained a dark handle and both replacement bags showed the origin
 
 Replaced the rotating preview and corrected department thumbnail mismatches using stable slug mappings. Model images are curated examples. An accessory swap changes the product strip and shopping list, while the portrait represents the garment family.
 
+## 24 December 2026 | Occasion-mapped model photos from 618d18e
+
+- Outstanding (from the 636eaa3 entry): the other owner photos awaited a second rig + occasion mapping. Fixed: `photo-rig.ts` now ships one calibrated rig per occasion (kurta = Work, navy-dress = Evening, saree = Festive) and `LookModel` selects the matching rig by occasion. Honest non-claims: no strap on the non-casual rigs (poses are handle bags / folded arms); turnaround excluded (not a full-body portrait); poses with folded hands keep clips inside garment areas so the pose reads as worn.
+
+## 24 December 2026 | Photoreal model image from 636eaa3
+
+- The model was an illustrated mannequin — a 2D sticker arrangement that could never honestly read as a real person wearing pieces. Fixed: the female try-on path renders the owner's casual photo and composites pieces into the photo's geometry. Male looks keep the illustrative mannequin (no male-model photo exists; pretending otherwise would misrepresent the body).
+- The old rig drew flat garment images in narrow rectangles; the new photo rig clips garments to the actual silhouette of the model photo, keeps the strap diagram consistent, and places the neck/collar, eyebrow, ear, wrist and shoe regions against measured landmarks.
+- Duplicate SVG gradient/filter IDs were emitted on the photo path; defs now hold only clip paths (shared) and the mannequin renders its own defs — no collisions, no re-declaration of ids on every swap.
+- Outstanding: the casual photo is the female everyday model — the other owner photos (navy dress, teal saree, pink anarkali) are not wired in; they await a second rig + occasion mapping. Promote an occasion-photo pair only when it gets its own calibration.
+
+## 24 December 2026 | Image-intelligence outfit completion from 0e4461b
+
+- Accessories were rendered as boxed stickers (the photo with its white background composited as one opaque rectangle). Fixed with server-side transparent cutouts plus oversize-fit scaling (`neck` ×2.0, `shades` ×1.7, `belt` ×1.25, `bag` ×1.35, `ears` ×2.6, `wrists` ×2.6, `socks` ×1.4, `feet` 1.0) and accessory clip paths.
+- Shoes/feet cropped a thin mid-band of wide shoe photos (oversize 1.5 against a 120×50 clip). Simplified the feet region to clip = box with no oversize; the shoe reads as one silhouette.
+- `/api/looks/cutout` was initially missing from the API authorization allowlist — the `api-authorization.guard.test.ts` failure was caught by the full suite and fixed with a written reason (`rate-limited read-only local-image GET`, no catalogue data), matching the `/api/looks` entry.
+- Outstanding: the mannequin has not been visually verified against real product photos in a browser — a synthetic fixture rendered it under sharp. The fake fixture (and its test images) were removed after verification; the mannequin stays a labelled illustrative stand-in until the owner supplies the model image.
+
 ## 24 December 2026 | Outfit announcements from 043c456
 
 The generic dress and midi/maxi narration introduced in 043c456 conflicted with the 13 garment choices from 1ab01fa. The shared style now carries its actual cut, hem and separate colours for the spoken label.

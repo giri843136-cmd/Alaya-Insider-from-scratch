@@ -82,21 +82,16 @@
 .checks input{flex:none;width:19px;height:19px;accent-color:var(--ink)}
 .previewBar{display:flex;justify-content:center;background:#efe9df;max-width:360px;border-radius:36px;padding:4px;margin:0 auto 12px}
 .previewBar button{flex:1;border:none;margin:0;min-height:40px;padding:6px;font-size:13px}
-.styled{display:flex;gap:16px;align-items:center;justify-content:center;background:#f2ece3;border-radius:18px;padding:12px}
-.fitting{width:min(calc(100% - 106px), 44vh)}
-.fitting button img{max-height:66vh}
-.styled .miniStrip{margin:0;flex-direction:column;align-self:stretch;width:clamp(68px,8vw,92px);max-height:66vh;overflow:auto;padding:1px;justify-content:safe center}
-.styled .miniStrip :is(a,button){position:relative;flex:1 0 52px;max-height:100px;width:100%;min-height:0;display:block;background:#fffcf7;border-radius:9px;overflow:hidden}
-.styled .miniStrip :is(a,button):focus-visible{outline-offset:-2px}
-@media(max-width:540px){.styled{gap:8px;padding:7px}.fitting{width:calc(100% - 70px)}.styled .miniStrip{width:62px;gap:5px}.styled .miniStrip :is(a,button){flex-basis:40px;max-height:70px}.styled .miniStrip svg{height:19px;width:19px}}
-
+.fitting{--wine:#4b2126;--dark:#32251e;--cream:#fff9f0;border-radius:18px;background:linear-gradient(135deg,#ecdfcf,#d5b798);overflow:hidden;position:relative}
+.fitting>[data-model]{height:clamp(395px,59vh,690px);min-height:0;width:100%}
+.fitting>[data-model]>canvas{height:87%;top:2%}
 .miniStrip,.personalRow{display:flex;align-items:center;gap:9px;margin-top:10px}
 .personalRow span{font-size:12px;color:var(--muted);line-height:1.4}
 .personalRow button{flex-shrink:0}
 .miniStrip button{position:relative;flex:1;max-width:110px;height:82px;background:#f2efe8;border-radius:10px;overflow:hidden}
 .miniStrip img{width:100%;height:100%;object-fit:contain;mix-blend-mode:multiply}
 .miniStrip svg{position:absolute;right:3px;bottom:3px;background:white;border-radius:100%;padding:3px;width:24px;height:24px}
-@media(max-width:540px){.miniStrip button{height:67px}.previewBar{margin-bottom:9px}.personalRow{gap:2px}}
+@media(max-width:540px){.miniStrip button{height:67px}.fitting>[data-model]{height:400px}.previewBar{margin-bottom:9px}.personalRow{gap:2px}}
 /* Keep the original portrait and four supporting tiles. Give extra pieces
    their own explicit row rather than letting implicit tracks push tiles out. */
 .gallery:is([data-size="6"],[data-size="7"],[data-size="8"],[data-size="9"]){
@@ -114,9 +109,9 @@
 @media(max-width:540px){.gallery:is([data-size="6"],[data-size="7"],[data-size="8"],[data-size="9"]){aspect-ratio:.76}}
 @media(min-width:921px) and (max-height:1000px){.composition:has(.tile:nth-child(6)),.composition:has(.miniStrip){position:static}}
 
-.intro .tryOn{display:inline-flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 12px;min-height:44px;border:1px solid #b6a38d;border-radius:28px;padding:10px 18px;margin-top:14px;font-weight:550;font-size:14px;color:var(--ink);background:#faf7f1;text-decoration:none}
-.tryOn span{color:var(--tea);font-size:12px;font-weight:450}
-.intro .tryOn:hover,.intro .tryOn:focus-visible{background:#efe9df;border-color:var(--tea)}
+.intro .demoLink{display:inline-flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 12px;min-height:44px;border:1px solid #b6a38d;border-radius:28px;padding:10px 18px;margin-top:14px;font-weight:550;font-size:14px;color:var(--ink);background:#faf7f1;text-decoration:none}
+.demoLink span{color:var(--tea);font-size:12px;font-weight:450}
+.intro .demoLink:hover,.intro .demoLink:focus-visible{background:#efe9df;border-color:var(--tea)}
 .styled{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
 .styled .fitting{position:relative;justify-self:center;width:min(100%,44vh);aspect-ratio:2/3}
 .styled .fitting canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:14px;background:#f6f0e8}
@@ -133,3 +128,21 @@
 .styled .fitting canvas{background:radial-gradient(ellipse 30% 2% at 50% 94%,#3c2f2229,transparent),radial-gradient(ellipse at 45% 28%,#fffcf8,#e9dfd3);cursor:grab}
 .styled .fitting canvas:active{cursor:grabbing}
 .styled .inset{width:24%;right:1%;font-size:11px}
+/* Illustrated model stage — image preview beside the 3D atelier */
+.modelWrap{display:flex;justify-content:center}
+.modelPlate{position:relative;width:100%;max-width:402px;aspect-ratio:400/900;max-height:clamp(395px,59vh,690px);border-radius:18px;overflow:hidden;box-shadow:0 10px 30px #2c1d0F1f,0 0 0 1px #d9d0bf;background:#f8f4eb}
+.modelPlate svg{display:block;width:100%;height:100%}
+@media(max-width:540px){.modelPlate{max-height:430px}}
+/* product page — model beside the pieces */
+.tryOn{display:flex;gap:22px;align-items:center;justify-content:center;margin:24px 0 8px;border-top:1px solid var(--line);padding:26px 0 4px;flex-wrap:wrap}
+.tryOnCopy{max-width:280px;flex:0 1 280px;min-width:220px}
+.tryOnCopy h3{font:400 24px/1.15 var(--serif);margin:0 0 8px;letter-spacing:-.03em;color:var(--ink)}
+.tryOnCopy p{font-size:13px;color:var(--muted);margin:0 0 10px}
+.tryOnModel{display:flex;justify-content:center;flex:0 0 auto}
+.tryOn .modelPlate{max-width:210px;max-height:430px;flex:0 0 auto}
+@media(max-width:640px){.tryOn{gap:14px}.tryOn .modelPlate{max-height:340px;max-width:190px}}
+
+.styled .modelWrap{grid-row:1;grid-column:1;min-width:0}
+.styled .miniStrip{grid-row:1;grid-column:2}
+.previewBar .previewToggle{line-height:1.18}
+@media(max-width:540px){.previewBar .previewToggle{font-size:12px;padding-inline:5px}}

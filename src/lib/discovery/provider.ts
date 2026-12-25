@@ -51,6 +51,19 @@ export interface EmbeddingResult {
   note: string;
   latencyMs: number;
   error?: string;
+  /**
+   * VISUAL HONESTY SIGNAL — local images only, and never for remote models.
+   *
+   * The local descriptor segments a subject against a background estimate. When
+   * it cannot (a flat field, a photo with no clear subject, an undecodable
+   * file), it falls back to the whole-frame grid — a weak vector that compares
+   * frames, not things. The caller must be able to say "this photo carries no
+   * usable subject" instead of returning a confident wrong match, so the descriptor
+   * reports it here rather than leaving the caller to infer it from a score.
+   */
+  subjectSegmented?: boolean;
+  /** Fraction of pixels judged to be subject. 0 when the fallback ran. */
+  coverage?: number;
 }
 
 export interface ProviderConfig {
@@ -192,7 +205,16 @@ function imageDescriptor(pixels: Uint8Array, width: number, height: number): num
   return describeImage(pixels, width, height).vector;
 }
 
-export async function localImageVector(bytes: Uint8Array): Promise<number[]> {
+/**
+ * The local descriptor, with its honesty signal.
+ *
+ * `subjectSegmented === false` means the descriptor fell back to the whole-frame
+ * grid — no separable subject was found, so the vector describes a frame, not a
+ * thing. The caller (photo search) refuses to present it as a confident match.
+ */
+export async function localImageResult(bytes: Uint8Array): Promise<{
+  vector: number[]; subjectSegmented: boolean; coverage: number;
+}> {
   const sharp = await loadSharp();
   if (sharp && bytes.length > 0) {
     try {
@@ -203,12 +225,17 @@ export async function localImageVector(bytes: Uint8Array): Promise<number[]> {
         .resize(64, 64, { fit: 'fill' })
         .raw()
         .toBuffer({ resolveWithObject: true });
-      return imageDescriptor(new Uint8Array(data), info.width, info.height);
+      const d = describeImage(new Uint8Array(data), info.width, info.height);
+      return { vector: d.vector, subjectSegmented: d.subjectSegmented, coverage: d.coverage };
     } catch {
       /* undecodable — fall through to the coarse path */
     }
   }
-  return byteHistogram(bytes);
+  return { vector: byteHistogram(bytes), subjectSegmented: false, coverage: 0 };
+}
+
+export async function localImageVector(bytes: Uint8Array): Promise<number[]> {
+  return (await localImageResult(bytes)).vector;
 }
 
 /**
@@ -807,19 +834,23 @@ export async function embedImage(
           error: 'budget_deadline_exceeded',
         };
       }
+      const local = await localImageResult(bytes);
       return {
-        ok: true, vector: await localImageVector(bytes), dim: IMAGE_DESCRIPTOR_DIM, provider: 'local',
+        ok: true, vector: local.vector, dim: IMAGE_DESCRIPTOR_DIM, provider: 'local',
         model: LOCAL_IMAGE_MODEL, remote: false,
         note: 'Gemini unavailable — matched on colour and layout, not meaning',
         latencyMs: Date.now() - started, error: String((e as Error).message || e),
+        subjectSegmented: local.subjectSegmented, coverage: local.coverage,
       };
     }
   }
+  const local = await localImageResult(bytes);
   return {
-    ok: true, vector: await localImageVector(bytes), dim: IMAGE_DESCRIPTOR_DIM, provider: 'local',
+    ok: true, vector: local.vector, dim: IMAGE_DESCRIPTOR_DIM, provider: 'local',
     model: LOCAL_IMAGE_MODEL, remote: false,
     note: 'No AI key configured — matched on colour and layout, not meaning',
     latencyMs: Date.now() - started,
+    subjectSegmented: local.subjectSegmented, coverage: local.coverage,
   };
 }
 
