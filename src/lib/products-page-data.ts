@@ -4,6 +4,7 @@ import getDb from '@/lib/db';
 import { refine, type Refinements } from './shop-filters';
 import { atelierMatches } from './atelier-matches';
 import { expandSearchAliases } from './search-aliases';
+import { collapseSynonymousWords } from './search-synonyms';
 import { publicProducts } from '@/lib/public-product';
 import { rankByFuzzy, suggestTerm, foldWords } from '@/lib/fuzzy-match';
 
@@ -57,7 +58,7 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
 
   const requestedPage = Math.max(1, Math.floor(q.page || 1));
   const limit = Math.min(100, Math.max(1, Math.floor(q.limit || 20)));
-  const search = expandSearchAliases(q.search || '');
+  const search = collapseSynonymousWords(expandSearchAliases(q.search || ''));
   const category = q.category || '';
   const brand = q.brand || '';
   const sort = q.sort || 'newest';

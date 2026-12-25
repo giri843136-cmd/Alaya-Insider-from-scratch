@@ -10,6 +10,7 @@ import { rankByFuzzy, suggestQuery, foldWords, parseQuery } from '@/lib/fuzzy-ma
 import { FUZZY_POOL_LIMIT, candidatePredicate, needsPrefilter } from '@/lib/search-candidates';
 import { normalizeSearchInput } from '@/lib/search-input';
 import { expandSearchAliases } from '@/lib/search-aliases';
+import { collapseSynonymousWords } from '@/lib/search-synonyms';
 import { rateLimit, getClientIP } from '@/lib/rate-limit';
 import { recordSearchLog } from '@/lib/search-logging';
 import { serviceUnavailable } from '@/lib/api-failure';
@@ -49,7 +50,7 @@ async function handleSearch(req: NextRequest) {
   // and caps the length. The visitor's spelling is never rewritten here.
   // Shorthand the visitor typed ("b&o") is expanded to the words the catalogue
   // actually holds, before the LIKE pass, so both search and suggest agree.
-  const q = expandSearchAliases(normalizeSearchInput(url.searchParams.get('q')).query);
+  const q = collapseSynonymousWords(expandSearchAliases(normalizeSearchInput(url.searchParams.get('q')).query));
   // JOB A (owner, 2026-11-20): the search-scope dropdown names a department
   // slug; the filter must cover that department's WHOLE subtree, so it walks
   // categories.parent_id recursively rather than matching one id.
