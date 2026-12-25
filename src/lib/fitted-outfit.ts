@@ -8,6 +8,10 @@ const positions: Partial<Record<Role,number>>={
 };
 export const heightFor=(role:Role)=>positions[role]??32;
 export function fittingFiles(pieces:Piece[],male:boolean,available:string[]){
+  if(pieces.length&&pieces.every(p=>available.includes('@'+p.slug))){
+    const root='/api/looks/asset?rig='+(male?'men':'women');
+    return [root,...pieces.map(p=>root+'&item='+encodeURIComponent(p.slug))];
+  }
   if(!pieces.length||!pieces.every(p=>available.includes(p.slug)))return [];
   const root='/studio/fitting/'+(male?'men':'women')+'/';
   return [root+'body.glb',...pieces.map(p=>root+'items/'+p.slug+'.glb')];

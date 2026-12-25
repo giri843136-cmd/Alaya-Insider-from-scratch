@@ -5,9 +5,20 @@ import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js';
 
-// Every garment is an independently exported, pre-fitted scene in body coordinates.
-export default function FittedView({files,title,onReady}:{files:string[];title:string;onReady:()=>void}){
+import type {Piece} from '@/lib/wardrobe';
+import {applyStyle} from './style-forms';
+
+// A complete fitted set takes precedence. Style forms stay mounted across changes.
+export default function FittedView({files,title,onReady,onFailure,stylePieces,male}:{files:string[];title:string;onReady:()=>void;onFailure:()=>void;stylePieces?:Piece[];male:boolean}){
   const canvas=useRef<HTMLCanvasElement>(null);
+  const apply=useRef<((pieces:Piece[])=>void)|null>(null);
+  const latest=useRef(stylePieces);
+  useEffect(()=>{
+    if(stylePieces&&latest.current?.length===stylePieces.length&&
+       stylePieces.every((piece,i)=>latest.current?.[i]===piece))return;
+    latest.current=stylePieces;
+    if(stylePieces)apply.current?.(stylePieces);
+  },[stylePieces]);
   useEffect(()=>{
     const node=canvas.current!;
     let closed=false;
@@ -15,6 +26,7 @@ export default function FittedView({files,title,onReady}:{files:string[];title:s
     const cleanup:Array<()=>void>=[];
     function release(root:T.Object3D){
       root.traverse(o=>{
+        if(o instanceof T.SkinnedMesh)o.skeleton.dispose();
         if(o instanceof T.Mesh){
           o.geometry.dispose();
           for(const m of [o.material].flat()){
@@ -26,30 +38,51 @@ export default function FittedView({files,title,onReady}:{files:string[];title:s
     }
     function dispose(){
       if(closed)return;
-      closed=true;
+      closed=true;apply.current=null;
       release(scene);
       cleanup.reverse().forEach(fn=>fn());
       node.style.visibility='hidden';
     }
     async function start(){
+      if(!node.getContext('webgl2',{antialias:true,alpha:true}))throw Error('WebGL unavailable');
+      const fail=()=>{if(!closed){dispose();onFailure();}};
+      node.addEventListener('webglcontextlost',fail);
+      cleanup.push(()=>node.removeEventListener('webglcontextlost',fail));
       const controller=new AbortController();
       cleanup.push(()=>controller.abort());
-      const data=await Promise.all(files.map(async url=>{
+      const mobile=window.innerWidth<760||(navigator as Navigator & {connection?:{saveData?:boolean}}).connection?.saveData;
+      const urls=files.length?files:male?[]:['/studio/bordeaux/Bordeaux-'+(mobile?'Lite':'Pro')+'.glb'];
+      const data=await Promise.all(urls.map(async url=>{
         const r=await fetch(url,{signal:controller.signal});
         if(!r.ok)throw Error();
         return r.arrayBuffer();
       }));
       if(closed)return;
       const loader=new GLTFLoader();
+      // Use the browser's image decoder for embedded textures. ImageBitmapLoader
+      // fetches blob URLs as network connections blocked by the storefront CSP.
+      loader.register(parser=>{
+        parser.textureLoader=new T.TextureLoader(parser.options.manager);
+        return {name:'ALAYA_embedded_photos'};
+      });
       for(const buffer of data){
         const model=await loader.parseAsync(buffer,'');
         if(closed){release(model.scene);return;}
         scene.add(model.scene);
         if(new T.Box3().setFromObject(model.scene).isEmpty())throw Error();
       }
+      const body=new T.Group();
+      for(const child of [...scene.children])body.add(child);
+      scene.add(body);
+      let props:T.Group|undefined;
+      function style(pieces:Piece[]){
+        if(props){body.remove(props);release(props);}
+        props=applyStyle(body,pieces,male);
+      }
+      if(latest.current)style(latest.current);
       const renderer=new T.WebGLRenderer({canvas:node,antialias:true,alpha:true});
       cleanup.push(()=>renderer.dispose());
-      renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+      renderer.setPixelRatio(Math.min(devicePixelRatio,mobile?1.5:2));
       renderer.toneMapping=T.ACESFilmicToneMapping;
       const room=new RoomEnvironment(),gen=new T.PMREMGenerator(renderer);
       const light=gen.fromScene(room);
@@ -64,12 +97,24 @@ export default function FittedView({files,title,onReady}:{files:string[];title:s
       orbit.target.copy(center);orbit.enablePan=false;
       cleanup.push(()=>orbit.dispose());
       const draw=()=>renderer.render(scene,camera);
+      if(latest.current)apply.current=pieces=>{try{style(pieces);draw();}catch{fail();}};
+      function keys(event:KeyboardEvent){
+        if(event.key==='Home'){resize();return;}
+        if(!['ArrowLeft','ArrowRight','+','-'].includes(event.key))return;
+        event.preventDefault();
+        const offset=camera.position.clone().sub(orbit.target);
+        if(event.key==='+'||event.key==='-')offset.multiplyScalar(event.key==='+'?.8:1.25);
+        else offset.applyAxisAngle(new T.Vector3(0,1,0),event.key==='ArrowLeft'?-.25:.25);
+        camera.position.copy(orbit.target).add(offset);orbit.update();draw();
+      }
+      node.addEventListener('keydown',keys);
+      cleanup.push(()=>node.removeEventListener('keydown',keys));
       function resize(){
         const w=node.clientWidth,h=node.clientHeight;
         if(!w||!h)return;
         renderer.setSize(w,h,false);
         camera.aspect=w/h;camera.updateProjectionMatrix();
-        const z=Math.max(size.y,size.x/camera.aspect)*1.85+size.z/2;
+        const z=Math.max(size.y,size.x/camera.aspect)*1.84+size.z/2;
         camera.position.copy(center).add(new T.Vector3(0,0,z));
         orbit.minDistance=z*.15;orbit.maxDistance=z*2;orbit.update();draw();
       }
@@ -78,8 +123,8 @@ export default function FittedView({files,title,onReady}:{files:string[];title:s
       cleanup.push(()=>observer.disconnect());
       resize();node.style.visibility="visible";onReady();
     }
-    start().catch(dispose);
+    start().catch(()=>{if(!closed){dispose();onFailure();}});
     return dispose;
-  },[files,onReady]);
-  return <canvas style={{visibility:"hidden"}} ref={canvas} aria-label={title}/>;
+  },[files,onReady,onFailure,male]);
+  return <canvas tabIndex={0} aria-description="Drag to rotate, pinch to zoom or use the arrow keys, plus, minus and Home." style={{visibility:"hidden"}} ref={canvas} aria-label={title}/>;
 }

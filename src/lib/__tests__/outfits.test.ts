@@ -14,7 +14,7 @@ beforeEach(()=>{
     CREATE TABLE catalogue_revision(singleton,revision);
     INSERT INTO catalogue_revision VALUES (1,0);
     CREATE TABLE products(id INTEGER PRIMARY KEY,slug TEXT UNIQUE,name,category_id,subcategory_id,
-      primary_image,status DEFAULT 'published',deleted_at,availability,india_active DEFAULT 1,global_active DEFAULT 0,rating REAL DEFAULT 0,click_count INTEGER DEFAULT 0,
+      primary_image,gallery_images,status DEFAULT 'published',deleted_at,availability,india_active DEFAULT 1,global_active DEFAULT 0,rating REAL DEFAULT 0,click_count INTEGER DEFAULT 0,
       india_affiliate_url DEFAULT 'https://shop.example/out',global_affiliate_url,us_affiliate_url,global_store_label,created_at);`);
   const add=db.prepare('INSERT INTO products(slug,name,category_id,primary_image) VALUES(?,?,?,?)');
   for(const [id,name,cat] of [
@@ -135,4 +135,26 @@ test('fresh chains and sandals are searchable and selectable after a warm import
   db.exec("UPDATE products SET status='draft' WHERE slug='new-shoe'");
   expect(read().restored).toBe(false);
   expect(findFashion(db,'red','dress','Shoes')).toEqual([]);
+});
+
+test('conflicting primary is never rendered and a later matching view resolves automatically',()=>{
+  const id='women-red-sandals-mp0000001234567';
+  const wrong='https://img.tatacliq.com/MP0000001234000_a.jpeg';
+  const correct='https://img.tatacliq.com/MP0000001234567_b.jpeg';
+  db.prepare("INSERT INTO products(slug,name,category_id,primary_image) VALUES (?,?,5,?)").run(id,'Women Red Sandals',wrong);
+  const direct=outfit(db,id)!;
+  expect(direct.anchor.image).toContain('photo-pending');
+  expect(JSON.stringify(direct)).not.toContain(wrong);
+  expect(findFashion(db,'red sandals','dress','Shoes')[0].shade).toBe('red');
+  db.prepare('UPDATE products SET gallery_images=? WHERE slug=?').run(JSON.stringify([wrong,correct]),id);
+  expect(wardrobePieces(db,[id])[0].image).toBe(correct);
+  expect(outfit(db,id)?.anchor.image).toBe(correct);
+});
+test('coverage includes unsupported fashion separately from fitted inventory',async()=>{
+  const {fashionCoverage}=await import('../outfits');
+  const result=await fashionCoverage(db,{women:new Set(['dress']),men:new Set(['shirt']),products:new Set(['junior'])});
+  expect(result.fitted).toBe(2);
+  expect(result.standalone).toBe(1);
+  expect(result.published).toBeGreaterThan(result.style);
+  expect(result.changed).toBe(false);
 });

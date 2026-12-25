@@ -16,7 +16,8 @@
  */
 
 import getDb from '../db';
-import { cacheGet, cachePut, subjectId, providerConfig, imageProviderConfig } from './provider';
+import { cataloguePhoto } from '../catalogue-photo';
+import { LOCAL_IMAGE_MODEL, cacheGet, cachePut, subjectId, providerConfig, imageProviderConfig } from './provider';
 import { fenceCatalogueText } from './prompt-fence';
 import { HAS_LOCAL_IMAGE_SQL } from '../image-integrity';
 
@@ -672,7 +673,7 @@ export function indexCoverage(): {
         db
           .prepare(
             `SELECT COUNT(*) AS n FROM products
-              WHERE status='published' AND deleted_at IS NULL AND ${HAS_LOCAL_IMAGE_SQL}`,
+              WHERE status='published' AND deleted_at IS NULL AND primary_image<>''`,
           )
           .get() as any
       )?.n ?? 0,
@@ -718,7 +719,13 @@ export function indexCoverage(): {
           (db.prepare('SELECT COUNT(DISTINCT subject) AS n FROM discovery_cache WHERE kind = ?').get(kind) as any)?.n ??
             0,
         );
-      return { text: distinct('text'), image: distinct('image') };
+      const live = db.prepare(`SELECT COUNT(DISTINCT p.slug) AS n FROM products p
+        JOIN discovery_cache c ON c.subject=p.slug AND c.kind='image'
+        WHERE p.status='published' AND p.deleted_at IS NULL AND p.primary_image<>''
+        AND ((c.provider='local' AND c.model=?) OR (c.provider=? AND c.model=?))
+        AND (c.inputs=p.primary_image OR (c.inputs IS NULL AND p.primary_image LIKE '/images/%')
+          OR (c.inputs<>'' AND instr(p.gallery_images,c.inputs)>0))`).get(LOCAL_IMAGE_MODEL,imageCfg.name,imageCfg.model) as {n:number};
+      return { text: distinct('text'), image: Number(live.n) };
     } catch {
       return { text: 0, image: 0 };
     }
@@ -825,41 +832,30 @@ const imageMemo = new Map<string, ImageIndexResult>();
 export function getImageIndex(provider: string, model: string): ImageIndexResult {
   const key = `${provider}|${model}|${catalogueRevision()}`;
   const hit = imageMemo.get(key);
-  if (hit) return hit;
-
-  const rows = getDb()
-    .prepare(
-      `SELECT id, slug, name FROM products
-        WHERE status = 'published' AND deleted_at IS NULL AND primary_image IS NOT NULL
-          AND primary_image <> ''
-        ORDER BY id LIMIT ?`,
-    )
-    .all(MAX_CANDIDATES + 1) as Record<string, any>[];
-
-  const use = rows.slice(0, MAX_CANDIDATES);
+  if (hit && Date.now()-hit.builtAt<30_000) return hit;
+  // Walk one joined index instead of two SQL requests per SKU. Only vectors for
+  // the current photo can rank. Do not silently cap photos at the text limit.
+  const db=getDb();
+  const rows=db.prepare(`SELECT p.id,p.slug,p.name,p.primary_image,p.gallery_images,
+      c.vector,c.inputs FROM products p LEFT JOIN discovery_cache c
+      ON c.kind='image' AND c.subject=p.slug AND c.provider=? AND c.model=?
+    WHERE p.status='published' AND p.deleted_at IS NULL AND p.primary_image<>''`);
   const products: IndexedImage[] = [];
-  // A row whose vector was written by a DIFFERENT descriptor is not usable by
-  // this query, but it is also not "a product with no picture". Counting them
-  // separately is what stops a descriptor upgrade from silently reading as an
-  // empty catalogue until a backfill happens to run.
-  let staleVectors = 0;
-  for (const row of use) {
-    const vec = cacheGet('image', row.slug, provider, model);
-    if (!vec && cacheGetAnyImageVector(row.slug)) staleVectors++;
-    // Rows without a stored vector are REPORTED, never silently dropped: the
-    // index size is the number an operator trusts, so the shortfall is part of
-    // the answer (`skipped`) instead of vanishing. This index can only contain
-    // rows someone actually embedded — computing an image vector needs the
-    // bytes, and reading them here would turn a page render into a crawl.
-    if (!vec) continue;
-    products.push({ id: row.id, slug: row.slug, name: row.name, vector: Float32Array.from(vec) });
+  let total=0,staleVectors=0;
+  const iterator=typeof rows.iterate==='function'?rows.iterate(provider,model):rows.all(provider,model);
+  for (const row of iterator as Iterable<{id:string;slug:string;name:string;primary_image:string;gallery_images:string;vector:Buffer;inputs:string}>) {
+    total++;
+    if(!row.vector)continue;
+    if(!row.inputs || cataloguePhoto(row)!==row.inputs || row.vector.length%4){staleVectors++;continue;}
+    const vector=new Float32Array(row.vector.length/4);
+    for(let i=0;i<vector.length;i++)vector[i]=row.vector.readFloatLE(i*4);
+    products.push({id:row.id,slug:row.slug,name:row.name,vector});
   }
-
   const result: ImageIndexResult = {
-    products, skipped: use.length - products.length, total: use.length, provider, model, builtAt: Date.now(),
-    staleVectors,
+    products, skipped:total-products.length, total, provider, model, builtAt: Date.now(),staleVectors,
   };
-  imageMemo.set(key, result);
+  imageMemo.clear();
+  imageMemo.set(key,result);
   return result;
 }
 
@@ -1009,7 +1005,7 @@ export async function backfillImageIndex(
     // on every run — 145 pointless decodes once the catalogue was mostly done,
     // which is why a finished batch still took 14 seconds. The cache is keyed on
     // the model the INDEX is read with, so a hit here is a genuine "already done".
-    if (cacheGet('image', row.slug, _provider, _model)) {
+    if (cacheGet('image',row.slug,_provider,_model,row.primary_image)) {
       skipped++;
       continue;
     }

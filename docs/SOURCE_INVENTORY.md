@@ -1,5 +1,9 @@
 # ALAYA INSIDER — First-Party Source File Inventory
 
+## 25 December 2026 | Integrated wardrobe · 1f1b684
+
+public/studio/bordeaux holds the supplied Lite and Pro assets. src/components/looks/style-forms.ts builds illustrative accessories. src/lib/atelier-assets.ts and src/app/api/looks/asset/route.ts resolve and serve fitted files. src/lib/catalogue-photo.ts selects verified photo addresses. src/lib/discovery/photo-sync.ts handles indexing and retries. See src/lib/__tests__/catalogue-auto-sync.test.ts for regression cases.
+
 ## 25 December 2026 | Catalogue fitting · fdcf9a7
 
 See docs/FITTED_WARDROBE.md for asset naming. LiveReference, FittedView and FashionSearch are in src/components/looks. src/lib/fitted-outfit.ts resolves selected GLBs. No new body or product geometry is bundled.

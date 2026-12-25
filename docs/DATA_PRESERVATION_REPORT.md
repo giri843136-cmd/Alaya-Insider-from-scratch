@@ -1,5 +1,9 @@
 # ALAYA INSIDER — Data Preservation & Recovery Verification Report
 
+## 25 December 2026 | Integrated wardrobe · 1f1b684
+
+Verification used isolated SQLite files. No production imports, deletes or edits were issued by the test scripts. In production the automatic worker writes the local vector cache and discovery_photo_sync status table. It leaves product records and original photos intact. Keep backups of the persistent fitting directory separately from the database.
+
 ## 25 December 2026 | Catalogue fitting · fdcf9a7
 
 Read-only catalogue integration. No migration, production writes or reseeding. Browser checks used a disposable SQLite catalogue and temporary fixture assets excluded from the release.

@@ -20,18 +20,29 @@ test('the outfit board and product links share the same references', () => {
   expect(referenceFor('dress')).toEqual('merlot');
   expect(referenceFor('shirt', true)).toEqual('mens');
 });
-test('public entry points use still photographs', () => {
+test('showroom and catalogue entry points use still photographs', () => {
   for (const name of [
     'showroom/Showroom',
     'showroom/Studio',
     'showroom/ReferencePhoto',
-    'looks/LookBoard',
     'public/Header',
     'public/ProductCard',
   ]) {
     const text = readFileSync('src/components/' + name + '.tsx', 'utf8');
     expect(text).not.toMatch(/\b3D\b|<canvas|<Stage|\.\/viewer|from ['"]three/i);
   }
+});
+test('the outfit editor keeps photo modes available and loads the 3D renderer lazily', () => {
+  const editor = readFileSync('src/components/looks/LookBoard.tsx', 'utf8');
+  const reference = readFileSync('src/components/looks/LiveReference.tsx', 'utf8');
+  for (const label of ['3D style', 'Model image', 'Product photos']) {
+    expect(editor).toContain(label);
+  }
+  expect(editor).not.toMatch(/<canvas|<Stage|\.\/viewer|from ['"]three/i);
+  expect(editor).toContain('<LiveReference');
+  expect(reference).toContain('<ReferencePhoto');
+  expect(reference).toContain("dynamic(()=>import('./FittedView'),{ssr:false})");
+  expect(reference).toContain('onFailure={fallback}');
 });
 test.each([
   ['dress', false, 'Green Regular Fit Wrap Sheath Dress', 'wrap'],
