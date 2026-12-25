@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "9ccf2d68ef7d50a4366edbbad454f4a1e4dd8d1e",
-  "branch": "verify-release",
-  "committedAt": "2026-12-25T14:48:16+05:30",
+  "commit": "bc81bf5f047b1b40f25fe198e87d8845315ee7a6",
+  "branch": "final-identity",
+  "committedAt": "2026-12-25T15:02:11+05:30",
   "dirty": false,
-  "generatedAt": "2026-12-25T09:20:46.524Z",
+  "generatedAt": "2026-12-25T09:33:03.849Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
   "fileCount": 2451,
-  "digest": "40ceafc5de7bf55edabe1d4c4242d4ca56d9885ff0abbd0694dcbb2bc5477b92",
+  "digest": "0b10f8c9ff4e133b80a90e8841ab4fecd2e93a4e0830728ed8c68cc480972821",
   "files": [
     {
       "p": ".env.example",
@@ -662,8 +662,8 @@
     },
     {
       "p": "docs/BUG_TRACKER.md",
-      "h": "ba218a36f2bbc0b9f424bd31e8ebb8789779cd56a0707592798eee70ece7684f",
-      "s": 23068
+      "h": "deaa27377a32c93fb4e732348d59b1073adcb8d1b80de0d920743f7c0f894a62",
+      "s": 23511
     },
     {
       "p": "docs/CAPACITY-2-LAKH.md",
@@ -677,8 +677,8 @@
     },
     {
       "p": "docs/DATA_PRESERVATION_REPORT.md",
-      "h": "833538345b82385c8b3fae087bf0e369269c7a53b816c130cf01545333756da2",
-      "s": 12459
+      "h": "56b639d7d383e628e75932086c1e5482cf80a88e94f8db8ce21c3305531b5f80",
+      "s": 12865
     },
     {
       "p": "docs/DB-MIGRATION-GATES-2026-11-27.md",
@@ -707,8 +707,8 @@
     },
     {
       "p": "docs/DEPLOYMENT_READINESS.md",
-      "h": "2199f856ee6f6f93b2d56469d43d6eae37175229a8f170e1533c5e1fdc30353c",
-      "s": 16897
+      "h": "358426157d3155ceaa7273bde10fc505e0e63c9069984298ff709bc24b05364d",
+      "s": 17300
     },
     {
       "p": "docs/DESIGN-REFINEMENT-2026-12-09.md",
@@ -737,8 +737,8 @@
     },
     {
       "p": "docs/IMPLEMENTATION_LOG.md",
-      "h": "84a75df7d3210604043624bc0f56cfaeb445c7c664433d94ce639e1e109996f6",
-      "s": 37108
+      "h": "b10a592e2617534d395ea8f891bb1c66a6979daf128aa9fcf91a5b696e8c2e41",
+      "s": 37439
     },
     {
       "p": "docs/IMPORT-DEPLOY-RUNBOOK.md",
@@ -787,8 +787,8 @@
     },
     {
       "p": "docs/MASTER_PROJECT_STATUS.md",
-      "h": "0b136ad000ad61b2cc04a4cfce332ed1e9016f6d34548b840bd32964de7473d1",
-      "s": 19233
+      "h": "a150764c4da4769ab1127f5b25d0042f2b07845f3ccc3827157a19daf46cc61c",
+      "s": 19622
     },
     {
       "p": "docs/MODEL-IMAGE-OUTFIT.md",
@@ -872,8 +872,8 @@
     },
     {
       "p": "docs/SOURCE_INVENTORY.md",
-      "h": "5f951710181151855ea60adff79c8979608bab899fa865ce7f06d792e74f1871",
-      "s": 13070
+      "h": "ec0ce0a2245b2b3be05c8288da7a087fabdc939f2cc336c1c5a29298b4749a53",
+      "s": 13547
     },
     {
       "p": "docs/SUPPLIER-IMAGE-403-2026-12-11.md",
@@ -897,8 +897,8 @@
     },
     {
       "p": "docs/TEST_RESULTS.md",
-      "h": "cb3ded4ae1b083fffba821d5e118f542264a80fd2ba626e65e37e9fc7f9e0fd9",
-      "s": 17909
+      "h": "cf4fe03bf41439d4db813256fa9a41effff4b5d36f03b5dcf13a5e00697c5f48",
+      "s": 18955
     },
     {
       "p": "docs/TRACKIER-CAMPAIGNS.md",
@@ -8622,8 +8622,8 @@
     },
     {
       "p": "src/components/looks/Looks.module.css",
-      "h": "3d8ffd2627b6405677eb06eb1c1c99b4e2a387a6aa3b6a18baebd34d4b5cf7d2",
-      "s": 15168
+      "h": "873459e01a2a51e35ed79f7a97cfc6e3330ba80ce586ae150c09725795c78802",
+      "s": 15930
     },
     {
       "p": "src/components/looks/OutfitPreview.tsx",
@@ -9347,8 +9347,8 @@
     },
     {
       "p": "src/lib/__tests__/catalogue-photos.test.ts",
-      "h": "ba052e302e35f23d5c17c908d964283014bdf7001f2e1c3926299027b85c8116",
-      "s": 2464
+      "h": "f1d97920efd553a21d4dddeaa6e7d39b422702e8a16dfad11c74e3c076710b0b",
+      "s": 3137
     },
     {
       "p": "src/lib/__tests__/catalogue-visibility-incident.guard.test.ts",
