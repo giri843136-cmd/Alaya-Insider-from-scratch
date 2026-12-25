@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "5125497a2a2be4379c46c9f45c27dae6f63d1ce7",
+  "commit": "91e1bc2d090571fd39c74d002fb0a588a55ad569",
   "branch": "arena/6daf432c-alaya-insider-from-scratch",
-  "committedAt": "2026-12-24T12:57:16+00:00",
+  "committedAt": "2026-12-25T06:35:04+00:00",
   "dirty": false,
-  "generatedAt": "2026-12-24T12:57:22.405Z",
+  "generatedAt": "2026-12-25T06:35:49.690Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
   "fileCount": 2397,
-  "digest": "aee7aa443f139cbb7dbe26c8bf886a4689cd4558db48c2bb98f34fbaa592048f",
+  "digest": "aaea5f024061031e7e8d8d791bbeeb1162592f2f507d13c78b45279df27d89b5",
   "files": [
     {
       "p": ".env.example",
@@ -7252,8 +7252,8 @@
     },
     {
       "p": "src/app/(public)/discover/DiscoverClient.tsx",
-      "h": "5edb1dd00b8104e0af33d414cf97b5048cf5e0e29e59332f4f1e843271ab795a",
-      "s": 12560
+      "h": "baade4411c271c542916a43e1eb3b8a4bce7e81f554dc7e4cd400719dc9f4ad8",
+      "s": 13044
     },
     {
       "p": "src/app/(public)/discover/page.tsx",
@@ -7472,8 +7472,8 @@
     },
     {
       "p": "src/app/admin/discovery/page.tsx",
-      "h": "d46a1a6b4b2234e193d7157ae626be7ecd20aec5370c61be4115f63761b5b158",
-      "s": 35259
+      "h": "5121946cc00310a8fb262cf6aa67ec5906a87292cb2772dfdc04e9ed7c3e575f",
+      "s": 40203
     },
     {
       "p": "src/app/admin/hero/page.tsx",
@@ -9332,8 +9332,8 @@
     },
     {
       "p": "src/lib/__tests__/discovery-degraded-honesty.guard.test.ts",
-      "h": "33e8165283e3893271471fac8d129484a350502814e7dec4c23d7cea01a80bc6",
-      "s": 9840
+      "h": "b180e6e52f2069388273791ea8532f5bedbd0b92df20187aa95b0d90b29a946b",
+      "s": 10185
     },
     {
       "p": "src/lib/__tests__/discovery-honesty.test.ts",
@@ -9482,13 +9482,13 @@
     },
     {
       "p": "src/lib/__tests__/image-search-endtoend.test.ts",
-      "h": "cc9767b7205ba0a155f7fb0c1dd2064a2f459c63c07c9b5f5b8cfbf836d3dcdc",
-      "s": 5167
+      "h": "89ec2c00b918295a8b1ceec82b753a7de6a0871c215f3bb990cd7d3806b8ac4c",
+      "s": 6063
     },
     {
       "p": "src/lib/__tests__/image-search-quality.test.ts",
-      "h": "c2b4ce48c6ceb9c10b5680b900fbd60b874cb0f00ae35b81b439472f6b5681e5",
-      "s": 8179
+      "h": "7313058668862455d20f98291ae154102193847fd5495a77eb2539df236f231e",
+      "s": 10245
     },
     {
       "p": "src/lib/__tests__/import-batch.guard.test.ts",
@@ -11082,13 +11082,13 @@
     },
     {
       "p": "src/lib/discovery/provider.ts",
-      "h": "0ea9b3f82b4302800bb71aab699e78bb989e93ad22ce9df4b0a60dc4819050cb",
-      "s": 41956
+      "h": "02f495a97aacdb60674c46dd29b94c9d453c24bfdc6cf1f37323902f5019efdb",
+      "s": 43514
     },
     {
       "p": "src/lib/discovery/search.ts",
-      "h": "37e7439394ad902609117f9926930032809984e42aba34ec7864c853b36ae80d",
-      "s": 17797
+      "h": "56163c46d87d98c8bc61f6f596e7aec1858e48998163bcc09387428cb25056fb",
+      "s": 18471
     },
     {
       "p": "src/lib/discovery/vector-index.ts",
