@@ -1,5 +1,9 @@
 # Implementation log — ALAYA INSIDER
 
+## 25 December 2026 | Supplier photo indexing after 9d8fc71
+
+Added a scheduled Node worker and a POST-only catalogue-photos route. Reuse of the same descriptor code keeps the vectors comparable with visitor queries.
+
 ## 25 December 2026 | Integrated wardrobe · 1f1b684
 
 PR #441 integrates the photo collage and provider retry changes from c6893a8 with the Bordeaux viewer. The selected product list drives 3D style, Model image and Product photos. The search dialog preserves pins and undo. See FITTED_WARDROBE.md for the supplier file contract.

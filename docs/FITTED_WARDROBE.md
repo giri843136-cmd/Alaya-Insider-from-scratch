@@ -33,3 +33,9 @@ Use self-contained GLB 2.0 files up to 48 MiB each, metres, Y up, +Z forward, fl
 Use **Admin → Discovery → Check fashion and 3D coverage** to count published Fashion rows, style eligibility, individual fitted files, standalone files and photos requiring review. Counts overlap. File presence does not confirm asset quality or a complete combination. The photo review count checks identifiers and addresses and cannot guarantee supplier availability.
 
 Use a published test item with a unique title to check search, swap, undo and saved looks. Test an image replacement with a different URL and archive the item. Verify that no unpublished result returns. Check low-memory devices and physical Safari and Chrome separately. A missing asset, failed texture load or unavailable WebGL must never be advertised as an exact match.
+
+## Supplier indexing schedule
+
+A second worker runs from the main branch in GitHub Actions at minutes 22 and 52 UTC. It uses the same CRON_SECRET as the existing Discovery schedule. It does not need an AI key. It reads approved links for published rows, checks the supplier host again, and computes the same 63-value descriptor as the website. A supplier receives no site credentials. The website rechecks the listing and image URL before accepting each descriptor. Changed links and later imports are eligible on subsequent passes.
+
+The job stops requesting a supplier for the run on HTTP 403 or 429. A failed URL is eligible for another attempt after six hours. Review the Catalogue photo descriptors job totals for attempts, saved vectors, failures and paused suppliers. The runner never uploads shopper photos or changes product records. Only a permitted source accessible to at least one worker can be indexed. Set DISABLE_PHOTO_SYNC=1 on the website to pause both workers. Publishing products with their original permitted photos under /images/ or through uploads avoids relying on supplier availability.

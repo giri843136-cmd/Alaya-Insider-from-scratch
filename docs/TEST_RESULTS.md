@@ -1,5 +1,9 @@
 # Test results — ALAYA INSIDER
 
+## 25 December 2026 | Supplier photo indexing after 9d8fc71
+
+The 9d8fc71 production build passed 3,591 tests with 133 skipped and one pending. The subsequent supplier and route checks passed 13 tests against the new worker. The isolated run checked ID filtering, stale URL rejection, retries and archiving.
+
 ## 25 December 2026 | Integrated wardrobe · 1f1b684
 
 The Next.js production build generated 93 pages. ESLint passed, including a separate run on the updated photo guard. A 390 px Chromium test exposed the viewer collapsing during integration. With the rail fix, the canvas measured 289 × 433 CSS pixels. Changing a necklace kept the pinned footwear, undo restored the necklace and both photo modes opened. Content fit at 390 and 1360 px.
