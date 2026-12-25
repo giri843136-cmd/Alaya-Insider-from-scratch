@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "cc2c81d192849c19100697fda4df15ca90d9b730",
+  "commit": "e17b2ea489b717b73f3aefbefe3f2302b55e47f5",
   "branch": "arena/6daf432c-alaya-insider-from-scratch",
-  "committedAt": "2026-12-25T07:50:13+00:00",
+  "committedAt": "2026-12-25T10:56:27+00:00",
   "dirty": false,
-  "generatedAt": "2026-12-25T07:50:14.623Z",
+  "generatedAt": "2026-12-25T10:56:29.764Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
-  "fileCount": 2441,
-  "digest": "c1b9fd1732095111752a5db2931c3a1fbc28a4b6350c3facfa0705072ccd4949",
+  "fileCount": 2442,
+  "digest": "fa1af6383623b134b752859b9e81a5aeac31be289c8f9341e0d3b65889070777",
   "files": [
     {
       "p": ".env.example",
@@ -662,8 +662,8 @@
     },
     {
       "p": "docs/BUG_TRACKER.md",
-      "h": "7003ea4e737de7e6ed8ba8f69193ef0b2fe2893e9d7f3218103e76f65a60417b",
-      "s": 22626
+      "h": "f0e9a36b70f4c479002ae903d45705e2b05ee60fa553f89af6ad68d4d5e285dc",
+      "s": 23442
     },
     {
       "p": "docs/CAPACITY-2-LAKH.md",
@@ -7637,8 +7637,8 @@
     },
     {
       "p": "src/app/admin/discovery/page.tsx",
-      "h": "bb1e2056da78e411905db97385950f106013e963989f82bbbce9e8bc767cfe71",
-      "s": 40861
+      "h": "b083805fcb2ad7bf79d9adbfae79aeb1f6faa808e94b733108959fed6287b278",
+      "s": 43765
     },
     {
       "p": "src/app/admin/hero/page.tsx",
@@ -7887,8 +7887,8 @@
     },
     {
       "p": "src/app/api/admin/discovery/route.ts",
-      "h": "6cb01ef83140cb3cb41438d2965cb60f69626c4552bcce1a7925acafe87bdc64",
-      "s": 16688
+      "h": "51ba1ed6dc1dce1596e1805ccf874b95c340f19d4f2ef9d2976d9f18f3395266",
+      "s": 17515
     },
     {
       "p": "src/app/api/admin/discovery/run-all/route.ts",
@@ -9557,8 +9557,8 @@
     },
     {
       "p": "src/lib/__tests__/discovery-run-all.test.ts",
-      "h": "fcef450fc83b6fa07bd77645c1759fcb1cb95030719c6c1f27cb78be7a9424fa",
-      "s": 5157
+      "h": "071b83cfbf74ab06b9ecad984052731ff91c956b1e0ebe9f8bfc33e2725f3562",
+      "s": 5613
     },
     {
       "p": "src/lib/__tests__/e2e-synthetic-catalogue.test.ts",
@@ -9689,6 +9689,11 @@
       "p": "src/lib/__tests__/image-render.test.ts",
       "h": "37fa61b2e306505ed284e1a3833e0293b4ce568393437fee166cbdbb0d73cd47",
       "s": 10567
+    },
+    {
+      "p": "src/lib/__tests__/image-search-degraded-press.test.ts",
+      "h": "6c673cf74f44512fa511e36c2332beb5dd916124f0ec790a8c68bf7003bc369e",
+      "s": 7776
     },
     {
       "p": "src/lib/__tests__/image-search-endtoend.test.ts",
@@ -9962,8 +9967,8 @@
     },
     {
       "p": "src/lib/__tests__/memory-bounds.guard.test.ts",
-      "h": "b8b86ef023ba16e79ed55496835d86a01cc9bb4badadb980ff2a6b9e67ad35b9",
-      "s": 4586
+      "h": "8a7d917a74c25c87457f0b4a646b2ef82c4e3416c97dc14c9f5653ab4e0b952c",
+      "s": 5006
     },
     {
       "p": "src/lib/__tests__/memory-gate-accuracy.guard.test.ts",
@@ -11272,8 +11277,8 @@
     },
     {
       "p": "src/lib/discovery/backfill-runner.ts",
-      "h": "a4bd79e8b476dedb5442ff745568ef1d80bcb9a460c0962540bfb4ab8cbd8078",
-      "s": 15359
+      "h": "54592b586561ff1d2297f34ffac3289aa644f9ae30d8f46b36a9843b182ae646",
+      "s": 16494
     },
     {
       "p": "src/lib/discovery/embedding-selftest.ts",
@@ -11302,13 +11307,13 @@
     },
     {
       "p": "src/lib/discovery/search.ts",
-      "h": "56163c46d87d98c8bc61f6f596e7aec1858e48998163bcc09387428cb25056fb",
-      "s": 18471
+      "h": "55283c913d9e657bde3bf52b11853572cdb22aa38c0843515b1e087673dd5f1f",
+      "s": 20173
     },
     {
       "p": "src/lib/discovery/vector-index.ts",
-      "h": "9cdf2d75e5667dffc48c44f116e85677b82af66fdf694b9ce7dcb9d81cecc215",
-      "s": 44819
+      "h": "d080f66404b6fe3ba64ea71c1c16e066cc4fa6ea3ee2492de0d04269980ce11d",
+      "s": 48787
     },
     {
       "p": "src/lib/drop-list.ts",
