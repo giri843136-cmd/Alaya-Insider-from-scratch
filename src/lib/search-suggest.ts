@@ -202,7 +202,7 @@ export function buildSuggestions(
       )
     : catalog.categories;
   const scopedCategories = fuzzyTypeIntent?.excluded.length
-    ? baseScopedCategories.filter((category) => productTypeMatchesName(matchQuery, category.name, null, true, query, category.name))
+    ? baseScopedCategories.filter((category) => productTypeMatchesName(matchQuery, category.name, null, true, query, category.name, true))
     : baseScopedCategories;
 
   const candidates: Suggestion[] = [];

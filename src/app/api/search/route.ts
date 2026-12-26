@@ -246,7 +246,7 @@ async function handleSearch(req: NextRequest) {
     if ((categories as any[]).length) secondaryFuzzy = true;
   }
 
-  if (intent) categories = (categories as {name:string}[]).filter((c) => productTypeMatchesName(q, c.name, null, true, originalQuery, c.name));
+  if (intent) categories = (categories as {name:string}[]).filter((c) => productTypeMatchesName(q, c.name, null, true, originalQuery, c.name, true));
 
   // Search analytics is privacy-filtered and best-effort; cleanup is bounded
   // and never makes the customer-facing search response fail.
