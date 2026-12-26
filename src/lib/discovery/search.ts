@@ -1,3 +1,4 @@
+import {photoResolver} from '../supplier-photo-lookup';
 /**
  * PUBLIC DISCOVERY — the one place a similarity becomes a product list.
  *
@@ -20,7 +21,8 @@
  */
 
 import getDb from '../db';
-import { cataloguePhoto } from '../catalogue-photo';
+import {getJob} from '../bulk-jobs';
+
 import { publicProduct } from '../public-product';
 import {
   embedText, embedImage, LOCAL_IMAGE_MODEL, localImageResult, providerConfig, logEvent, type EmbeddingResult,
@@ -68,7 +70,7 @@ export function toPublicMatch(hit: RankedHit, extra: readonly string[] = []): Re
     )
     .get(hit.product.id) as Record<string, any> | undefined;
   if (!row) return {};
-  if(row.primary_image)row.primary_image=cataloguePhoto({slug:row.slug,primary_image:row.primary_image,gallery_images:row.gallery_images});
+  if(row.primary_image)row.primary_image=photoResolver(getDb())({slug:row.slug,primary_image:row.primary_image,gallery_images:row.gallery_images});
   // Similarity is intentionally absent:
   //   return { ...publicProduct(row, extra), similarity: hit.similarity }  ← never
   return publicProduct(row, extra);
@@ -147,7 +149,7 @@ function prefersLexical(result: EmbeddingResult): boolean {
  */
 function lexicalResponse(
   hits: LexicalHit[],
-  result: EmbeddingResult,
+  result: Pick<EmbeddingResult,'note'>,
   mode: string,
   opts: { limit?: number; excludeIds?: string[] },
 ): DiscoveryResponse {
@@ -194,6 +196,7 @@ function finish(
     /** The index to rank against. Defaults to the text index; an image query
      *  MUST pass the image index, because the two are different spaces. */
     index?: IndexResult;
+    words?: LexicalHit[];
   },
 ): DiscoveryResponse {
   const index = opts.index ?? getIndex(engine.provider, engine.model);
@@ -202,7 +205,21 @@ function finish(
     minSimilarity: opts.minSimilarity,
     excludeIds: opts.excludeIds,
   });
-  const products = hits.map((h) => toPublicMatch(h)).filter((p) => Object.keys(p).length > 0);
+  // Merge ranks, never the incompatible BM25 and cosine scores. The
+  // strongest keyword result stays reachable even before its first embedding.
+  let ranked=hits;
+  if(opts.words?.length){
+    const words=asRanked(opts.words,'');
+    const unique=new Map<string,RankedHit>();
+    for(let i=0;i<Math.max(words.length,hits.length);i++){
+      for(const h of [words[i],hits[i]]){
+        if(h&&!unique.has(h.product.id))unique.set(h.product.id,h);
+      }
+    }
+    ranked=Array.from(unique.values()).slice(0,opts.limit??12);
+    engine={...engine,note:'Combined catalogue keyword matches with available AI matches.'};
+  }
+  const products = ranked.map((h) => toPublicMatch(h)).filter((p) => Object.keys(p).length > 0);
   logEvent({
     mode: opts.mode,
     provider: engine.provider,
@@ -214,7 +231,7 @@ function finish(
   return {
     products,
     engine,
-    coldStart: index.products.length === 0 && publishedCount() > 0 ? true : undefined,
+    coldStart: products.length === 0 && index.products.length === 0 && publishedCount() > 0 ? true : undefined,
   };
 }
 
@@ -235,7 +252,9 @@ export async function discoverByText(
       },
     };
   }
-  const started = Date.now();
+  if(ftsAvailable() && Number(getJob('text-index').state.resumeAfter)>Date.now()){
+    return lexicalResponse(lexicalSearch(clean,opts.limit??12),{note:''},opts.mode||'text',opts);
+  }
   const result = await embedText(clean);
   if (prefersLexical(result)) {
     return lexicalResponse(lexicalSearch(clean, opts.limit ?? 12), result, 'text', opts);
@@ -244,8 +263,11 @@ export async function discoverByText(
   const engine = engineOf(result, index);
   // finish() logs the event, including the real result count. Logging again
   // here would double-count and record `results: null`.
-  void started;
+  const words=(index.skipped||index.truncated||!index.products.length)&&ftsAvailable()
+    ? lexicalSearch(clean,opts.limit??12) : undefined;
+  if(words && !index.products.length)return lexicalResponse(words,result,opts.mode||'text',opts);
   return finish(result.vector, engine, {
+    index,words,
     limit: opts.limit, minSimilarity: opts.minSimilarity ?? DEFAULT_MIN_SIMILARITY, mode: opts.mode || 'text',
   });
 }
@@ -487,6 +509,10 @@ export async function discoverSimilar(
     };
   }
 
+  const related=()=>lexicalSimilar(row as { id:string },opts.limit??8);
+  if(ftsAvailable() && Number(getJob('text-index').state.resumeAfter)>Date.now()){
+    return lexicalResponse(related(),{note:''},opts.mode||'similar',opts);
+  }
   const text = productText(row);
   const result = await embedText(text);
   if (prefersLexical(result)) {
@@ -502,10 +528,12 @@ export async function discoverSimilar(
   }
   const index = getIndex(result.provider, result.model);
   const engine = engineOf(result, index);
+  const words=(index.skipped||index.truncated||!index.products.length)&&ftsAvailable()?related():undefined;
+  if(words && !index.products.length)return lexicalResponse(words,result,opts.mode||'similar',opts);
   // Threshold above the query floor: neighbours of a product should be
   // genuinely related, not merely the least-unrelated thing in the catalogue.
   return finish(result.vector, engine, {
-    limit: opts.limit ?? 8,
+    index,words,limit: opts.limit ?? 8,
     minSimilarity: opts.minSimilarity ?? DEFAULT_MIN_SIMILARITY,
     excludeIds: [String(row.id)],
     mode: opts.mode || 'similar',

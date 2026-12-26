@@ -1,6 +1,6 @@
 'use client';
 import dynamic from 'next/dynamic';
-import {useCallback,useState} from 'react';
+import {useCallback,useState,useRef} from 'react';
 import {fittingFiles,heightFor} from '@/lib/fitted-outfit';
 import {roleNames,type Piece} from '@/lib/wardrobe';
 import ReferencePhoto from '../showroom/ReferencePhoto';
@@ -21,9 +21,13 @@ export default function LiveReference({all,male,available,photo,focus}:{
   const [failed,fail]=useState(false);
   const fallback=useCallback(()=>{setReady(false);fail(true);},[]);
   const exact=files.length>0;
+  const canvasRoot=useRef<HTMLDivElement>(null);
   const pending=item?.image.startsWith('/studio/photo-pending.svg');
   return <>
-    <div className={css.fitting} data-selection={all.map(p=>p.slug).join(',')}>
+    <div ref={canvasRoot} className={css.fitting} data-selection={all.map(p=>p.slug).join(',')}>
+      {ready&&<button type="button" className={css.resetCamera} onClick={()=>{
+        canvasRoot.current?.querySelector('canvas')?.dispatchEvent(new KeyboardEvent('keydown',{key:'Home'}));
+      }}>Reset view</button>}
       {!ready&&<ReferencePhoto src={photo.image} title={photo.title} priority/>}
       {!failed&&<FittedView files={files} male={male} stylePieces={exact?undefined:all}
         title={(exact?'Fitted preview':'Illustrative colour study')+' · '+title} onReady={show} onFailure={fallback}/>}
@@ -38,7 +42,7 @@ export default function LiveReference({all,male,available,photo,focus}:{
         <strong>{ready?(male?'3D display form':'Bordeaux · 3D style study'):'Style reference'}</strong>
         {item?' · '+item.name+'. ':''}
         {pending?'Photo pending verification. ':''}
-        {ready?'Illustrative shapes and colours only. Fit and details may differ. Drag to turn, pinch to zoom.':
+        {ready?'Illustrative shapes and colours only. Fit and details may differ. Drag to turn, pinch to zoom or double-click a detail.':
           'The portrait shows a similar outfit.'}
       </>}
     </span>

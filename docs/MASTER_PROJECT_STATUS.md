@@ -1,5 +1,10 @@
 # ALAYA INSIDER — Master Project Status Ledger
 
+## 2026-12-26 · Catalogue continuity
+
+Photo recovery matches existing supplier filenames by exact MP number. Product pages can open the selected 3D study. Missing matched garments still use an illustrative template.
+
+
 ## 2026-12-26 · Discovery and Bordeaux R5
 
 The optional 3D study uses the current selection and checks fitted inventory. Amazon India reconciliation now uses affiliate URLs like the price refresher. The regression fixture uses in-memory SQLite.

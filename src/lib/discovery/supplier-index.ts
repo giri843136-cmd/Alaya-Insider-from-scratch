@@ -1,5 +1,6 @@
+import {photoResolver} from '../supplier-photo-lookup';
 import type Database from 'better-sqlite3';
-import {cataloguePhoto,type PhotoRow} from '../catalogue-photo';
+import type {PhotoRow} from '../catalogue-photo';
 import {isPermittedSupplierImageLink} from '../linked-supplier-images';
 import {cachePut, LOCAL_IMAGE_MODEL} from './provider';
 import {invalidateImageIndex} from './vector-index';
@@ -24,6 +25,7 @@ export function validSubmission(value:unknown):value is Submission{
 // The scheduled runner sees published, identifier-checked image URLs only.
 // No remote photo bytes or shopper queries enter this endpoint.
 export function supplierSlice(db:Database.Database, after:string, results:Submission[]){
+  const cataloguePhoto=photoResolver(db);
   db.exec('CREATE TABLE IF NOT EXISTS discovery_supplier_retry(slug TEXT PRIMARY KEY,source TEXT NOT NULL,retry INTEGER NOT NULL)');
   const current=db.prepare("SELECT slug,primary_image,gallery_images FROM products WHERE slug=? AND status='published' AND deleted_at IS NULL");
   const fail=db.prepare('INSERT OR REPLACE INTO discovery_supplier_retry(slug,source,retry) VALUES(?,?,?)');

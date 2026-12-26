@@ -1,5 +1,10 @@
 # Implementation log — ALAYA INSIDER
 
+## 2026-12-26 · Catalogue continuity
+
+The photo resolver serves supplier jobs, ranking, outfit picks and product galleries. The R5 viewer now supports cursor zoom, double-click focus, panning and reset.
+
+
 ## 2026-12-26 · Discovery and Bordeaux R5
 
 The optional 3D study uses the current selection and checks fitted inventory. Amazon India reconciliation now uses affiliate URLs like the price refresher. The regression fixture uses in-memory SQLite.

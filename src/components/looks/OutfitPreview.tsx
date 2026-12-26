@@ -45,7 +45,7 @@ export default function OutfitPreview({slug}:{slug:string}){
         <div className={css.tryOnCopy}>
           <h3>Try it on the model</h3>
           <p>This collage combines your {roleNames[data.anchor.role]?.toLowerCase()||'piece'} and the matching picks below. Placement and scale are illustrative.</p>
-          <Link prefetch={false} href={outfitUrl(data.anchor.slug,active.mode,active.pieces.map(p=>p.slug))}>Edit and save this look ↗</Link>
+          <Link prefetch={false} href={outfitUrl(data.anchor.slug,active.mode,active.pieces.map(p=>p.slug))+'&view=studio'}>Explore this look in 3D ↗</Link>
         </div>
         <div className={css.tryOnModel}><LookModel pieces={[data.anchor,...active.pieces]} male={data.male} occasion={active.mode}/></div>
       </div>}

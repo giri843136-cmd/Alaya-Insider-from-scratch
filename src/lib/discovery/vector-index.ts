@@ -1,3 +1,4 @@
+import {photoResolver} from '../supplier-photo-lookup';
 /**
  * VECTOR INDEX — brute-force cosine over the published catalogue.
  *
@@ -16,7 +17,7 @@
  */
 
 import getDb from '../db';
-import { cataloguePhoto } from '../catalogue-photo';
+
 import { LOCAL_IMAGE_MODEL, cacheGet, cachePut, subjectId, providerConfig, imageProviderConfig } from './provider';
 import { fenceCatalogueText } from './prompt-fence';
 import { HAS_LOCAL_IMAGE_SQL } from '../image-integrity';
@@ -726,12 +727,20 @@ export function indexCoverage(): {
       // What the photo query can actually read: a stored vector whose inputs
       // match the CURRENT image, under either usable descriptor (local or the
       // configured one). Rows whose image was swapped are stale, not done.
-      const live = db.prepare(`SELECT COUNT(DISTINCT p.slug) AS n FROM products p
-        JOIN discovery_cache c ON c.subject=p.slug AND c.kind='image'
-        WHERE p.status='published' AND p.deleted_at IS NULL AND p.primary_image<>''
-        AND ((c.provider='local' AND c.model=?) OR (c.provider=? AND c.model=?))
-        AND (c.inputs=p.primary_image OR (c.inputs IS NULL AND p.primary_image LIKE '/images/%')
-          OR (c.inputs<>'' AND instr(p.gallery_images,c.inputs)>0))`).get(LOCAL_IMAGE_MODEL,imageCfg.name,imageCfg.model) as {n:number};
+      // Stream current sources without loading vector blobs. Exact-ID recovery
+      // must count by the same rule used for ranking, including changed galleries.
+      const resolve=photoResolver(db);
+      const candidates=db.prepare(`SELECT p.slug,p.primary_image,p.gallery_images,c.inputs
+        FROM discovery_cache c JOIN products p ON p.slug=c.subject
+        WHERE c.kind='image' AND p.status='published' AND p.deleted_at IS NULL AND p.primary_image<>''
+        AND ((c.provider='local' AND c.model=?) OR (c.provider=? AND c.model=?))`);
+      const current=new Set<string>();
+      for(const row of candidates.iterate(LOCAL_IMAGE_MODEL,imageCfg.name,imageCfg.model) as Iterable<{slug:string;primary_image:string;gallery_images:string;inputs:string|null}>){
+        if(current.has(row.slug))continue;
+        if((row.inputs && resolve(row)===row.inputs) ||
+          (row.inputs===null && row.primary_image.startsWith('/images/')))current.add(row.slug);
+      }
+      const live={n:current.size};
       // Vectors that exist but are no longer served — a different model, or a
       // photograph that has moved since the vector was written. Reported as
       // stale, never as indexed, so the bar cannot claim a finished photo index
@@ -854,6 +863,7 @@ export function getImageIndex(provider: string, model: string): ImageIndexResult
       c.vector,c.inputs FROM products p LEFT JOIN discovery_cache c
       ON c.kind='image' AND c.subject=p.slug AND c.provider=? AND c.model=?
     WHERE p.status='published' AND p.deleted_at IS NULL AND p.primary_image<>''`);
+  const cataloguePhoto=photoResolver(db);
   const products: IndexedImage[] = [];
   let total=0,staleVectors=0;
   const iterator=typeof rows.iterate==='function'?rows.iterate(provider,model):rows.all(provider,model);
@@ -868,7 +878,8 @@ export function getImageIndex(provider: string, model: string): ImageIndexResult
   const result: ImageIndexResult = {
     products, skipped:total-products.length, total, provider, model, builtAt: Date.now(),staleVectors,
   };
-  imageMemo.clear();
+  // Keep the two active descriptor spaces warm without accumulating old revisions.
+  if(imageMemo.size>=2)imageMemo.delete(imageMemo.keys().next().value!);
   imageMemo.set(key,result);
   return result;
 }

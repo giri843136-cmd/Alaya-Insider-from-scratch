@@ -1,5 +1,10 @@
 # Bug Tracker — ALAYA INSIDER
 
+## 2026-12-26 · Catalogue continuity
+
+Partial remote results could hide new imports. Keyword matches now participate during indexing and serve queries directly through cooldowns.
+
+
 ## 2026-12-26 · Discovery and Bordeaux R5
 
 The optional 3D study uses the current selection and checks fitted inventory. Amazon India reconciliation now uses affiliate URLs like the price refresher. The regression fixture uses in-memory SQLite.

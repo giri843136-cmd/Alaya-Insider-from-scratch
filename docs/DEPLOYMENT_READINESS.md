@@ -1,5 +1,10 @@
 # Deployment readiness — ALAYA INSIDER
 
+## 2026-12-26 · Catalogue continuity
+
+After deploy, check image and keyword searches plus a product-to-studio link. Supplier access and a valid item ID still determine recoverability.
+
+
 ## 2026-12-26 · Discovery and Bordeaux R5
 
 The optional 3D study uses the current selection and checks fitted inventory. Amazon India reconciliation now uses affiliate URLs like the price refresher. The regression fixture uses in-memory SQLite.

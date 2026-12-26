@@ -22,7 +22,7 @@ function Picture({item,priority=false}:{item:Piece;priority?:boolean}){
 }
 function ChangeIcon(){return <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M4 8h15l-4-4M20 16H5l4 4"/></svg>;}
 type Choices = Record<string,number[]>;
-export default function LookBoard({data,initial,available=[]}:{data:Wardrobe;initial:Occasion;available?:string[]}){
+export default function LookBoard({data,initial,available=[],studio=false}:{studio?:boolean;data:Wardrobe;initial:Occasion;available?:string[]}){
   const {anchor,ensembles,market}=data;
   const [mode,changeMode]=useState(initial);
   const [choices,setChoices]=useState<Choices>({});
@@ -41,10 +41,10 @@ export default function LookBoard({data,initial,available=[]}:{data:Wardrobe;ini
   const picks=plan.slots.map((s,i)=>s.options[current[i]]);
   const all=[anchor,...picks];
   const slugs=picks.map(p=>p.slug);
-  const url=outfitUrl(anchor.slug,mode,slugs);
   const slot=plan.slots[edit];
   const colours=Array.from(new Set(all.map(p=>p.shade).filter(Boolean)));
-  const [view,setView]=useState<'model'|'photos'|'studio'>('model');
+  const [view,setView]=useState<'model'|'photos'|'studio'>(studio?'studio':'model');
+  const url=outfitUrl(anchor.slug,mode,slugs)+(view==='studio'?'&view=studio':'');
   const [assets,setAssets]=useState(available);
   const [focus,setFocus]=useState(0);
   const files=view==='studio'?fittingFiles(all,data.male,assets):[];
@@ -108,7 +108,7 @@ export default function LookBoard({data,initial,available=[]}:{data:Wardrobe;ini
       </header>
       <div className={css.tabs} role="group" aria-label="Occasion">
         {ensembles.map(e=><button key={e.mode} type="button" aria-pressed={mode===e.mode}
-          onClick={()=>{changeMode(e.mode);setUndo(null);tell('');setLink('');}}>{e.mode}</button>)}
+          onClick={()=>{changeMode(e.mode);setFocus(0);setUndo(null);tell('');setLink('');}}>{e.mode}</button>)}
       </div>
       <div className={css.composition}>
         <div className={css.previewBar} role="group" aria-label="Preview mode">

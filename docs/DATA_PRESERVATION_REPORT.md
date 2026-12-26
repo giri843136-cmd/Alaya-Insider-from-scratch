@@ -1,5 +1,10 @@
 # ALAYA INSIDER — Data Preservation & Recovery Verification Report
 
+## 2026-12-26 · Catalogue continuity
+
+No row, source URL or media rewrite. Published supplier links only, same permitted host and exact item ID. Catalogue revision invalidates the transient lookup.
+
+
 ## 2026-12-26 · Discovery and Bordeaux R5
 
 The optional 3D study uses the current selection and checks fitted inventory. Amazon India reconciliation now uses affiliate URLs like the price refresher. The regression fixture uses in-memory SQLite.

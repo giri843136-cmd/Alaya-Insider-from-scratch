@@ -1,5 +1,10 @@
 # Test results — ALAYA INSIDER
 
+## 2026-12-26 · Catalogue continuity
+
+The 57 targeted checks covered supplier ID recovery, withdrawing a source, hybrid ranking, cooldown bypass, fitted assets, outfits and the import boundary.
+
+
 ## 2026-12-26 · Discovery and Bordeaux R5
 
 The optional 3D study uses the current selection and checks fitted inventory. Amazon India reconciliation now uses affiliate URLs like the price refresher. The regression fixture uses in-memory SQLite.

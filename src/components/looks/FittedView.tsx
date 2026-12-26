@@ -92,6 +92,17 @@ export default function FittedView({files,title,onReady,onFailure,stylePieces,ma
       cleanup.push(()=>renderer.dispose());
       renderer.setPixelRatio(Math.min(devicePixelRatio,mobile?1.5:2));
       renderer.toneMapping=T.ACESFilmicToneMapping;
+      // Keep satin highlights below clipping on the studio rig.
+      if(!files.length&&!male)renderer.toneMappingExposure=.76;
+      const samples=renderer.capabilities.getMaxAnisotropy();
+      body.traverse(obj=>{
+        if(!(obj instanceof T.Mesh))return;
+        for(const material of Array.isArray(obj.material)?obj.material:[obj.material]){
+          for(const map of [material.map,material.normalMap,material.roughnessMap]){
+            if(map)map.anisotropy=samples;
+          }
+        }
+      });
       const room=new RoomEnvironment(),gen=new T.PMREMGenerator(renderer);
       const light=gen.fromScene(room);
       room.dispose();gen.dispose();scene.environment=light.texture;
@@ -102,10 +113,25 @@ export default function FittedView({files,title,onReady,onFailure,stylePieces,ma
       const center=bounds.getCenter(new T.Vector3()), size=bounds.getSize(new T.Vector3());
       const camera=new T.PerspectiveCamera(32,1,.005,100);
       const orbit=new OrbitControls(camera,node);
-      orbit.target.copy(center);orbit.enablePan=false;
+      orbit.target.copy(center);
+      orbit.enablePan=true;orbit.zoomToCursor=true;
       cleanup.push(()=>orbit.dispose());
       const draw=()=>renderer.render(scene,camera);
       if(latest.current)apply.current=pieces=>{try{style(pieces);draw();}catch{fail();}};
+      // Raycast against the current selection, including replacement accessories.
+      function focusItem(event:MouseEvent){
+        const rect=node.getBoundingClientRect();
+        const ray=new T.Raycaster();
+        ray.setFromCamera(new T.Vector2(2*(event.clientX-rect.left)/rect.width-1,1-2*(event.clientY-rect.top)/rect.height),camera);
+        const hit=ray.intersectObject(body,true).find(h=>h.object.visible);
+        if(!hit){resize();return;}
+        const direction=camera.position.clone().sub(orbit.target).normalize();
+        orbit.target.copy(hit.point);
+        camera.position.copy(hit.point).addScaledVector(direction,orbit.minDistance*1.45);
+        orbit.update();draw();
+      }
+      node.addEventListener('dblclick',focusItem);
+      cleanup.push(()=>node.removeEventListener('dblclick',focusItem));
       function keys(event:KeyboardEvent){
         if(event.key==='Home'){resize();return;}
         if(!['ArrowLeft','ArrowRight','+','-'].includes(event.key))return;
@@ -123,6 +149,7 @@ export default function FittedView({files,title,onReady,onFailure,stylePieces,ma
         renderer.setSize(w,h,false);
         camera.aspect=w/h;camera.updateProjectionMatrix();
         const z=Math.max(size.y,size.x/camera.aspect)*1.84+size.z/2;
+        orbit.target.copy(center);
         camera.position.copy(center).add(new T.Vector3(0,0,z));
         orbit.minDistance=z*.15;orbit.maxDistance=z*2;orbit.update();draw();
       }
@@ -134,5 +161,5 @@ export default function FittedView({files,title,onReady,onFailure,stylePieces,ma
     start().catch(()=>{if(!closed){dispose();onFailure();}});
     return dispose;
   },[files,onReady,onFailure,male]);
-  return <canvas tabIndex={0} aria-description="Drag to rotate, pinch to zoom or use the arrow keys, plus, minus and Home." style={{visibility:"hidden"}} ref={canvas} aria-label={title}/>;
+  return <canvas tabIndex={0} aria-description="Drag to rotate, pinch to zoom, double-click a detail to focus. Use arrows to rotate, plus and minus to zoom, Home to reset." style={{visibility:"hidden"}} ref={canvas} aria-label={title}/>;
 }
