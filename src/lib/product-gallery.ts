@@ -89,6 +89,7 @@ export function productGalleryImages(
   primaryImage: unknown,
   galleryImages: unknown,
   slug: unknown = '',
+  accept: (url:string)=>boolean = ()=>true,
 ): string[] {
   const primary = typeof primaryImage === 'string' ? primaryImage.trim() : '';
   const gallery = expandImageList(galleryImages);
@@ -97,7 +98,7 @@ export function productGalleryImages(
   // with no MP id, or an image without one, cannot be proven wrong.
   const slugText = typeof slug === 'string' ? slug : '';
   const keep = (image: string) => !mpIdFromUrl(image) || imageMatchesSlug(image, slugText);
-  return uniqueImages([primary, ...gallery]).filter(keep).slice(0, MAX_PRODUCT_IMAGES);
+  return uniqueImages([primary, ...gallery]).filter(image=>keep(image)&&accept(image)).slice(0, MAX_PRODUCT_IMAGES);
 }
 
 /**

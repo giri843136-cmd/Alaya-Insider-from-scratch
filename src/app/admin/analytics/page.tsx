@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { adminFetch } from '@/lib/admin-auth-context';
+import PhotoRepairQueue from '@/components/admin/PhotoRepairQueue';
 import { useState, useEffect } from 'react';
 
 export default function AdminAnalytics() {
@@ -50,6 +51,7 @@ export default function AdminAnalytics() {
               <p className="text-xs">Listing {p.expected} · Current file {p.actual}</p>
             </div>)}
         </details>}
+        {data.gaps.photos && <PhotoRepairQueue />}
       </section>}
       {data?.health?.coverage?.length > 0 && <details className="mb-4 rounded-xl border border-stone-200 bg-white p-4">
         <summary className="cursor-pointer font-semibold">Department coverage and drafts</summary>
@@ -169,10 +171,11 @@ export default function AdminAnalytics() {
           Answers, in order: which product earns (store split), which page
           earns, which hour (UTC) earns, which device earns. Store split lives
           inside the product rows and the by-store totals below. */}
-      <h2 className="text-lg font-semibold text-gray-800 mt-10 mb-4">{`What's earning`} <span className="text-xs font-normal text-gray-400">(last 30 days, UTC)</span></h2>
+      <h2 className="text-lg font-semibold text-gray-800 mt-10 mb-4">{`What's earning`} <span className="text-xs font-normal text-gray-400">(outbound clicks, last 30 days)</span></h2>
+      <p className="mb-3 text-xs text-stone-600">These are retailer clicks, not confirmed purchases or commissions.</p>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white rounded-lg border border-gray-100 p-5">
-          <h3 className="text-sm font-semibold text-gray-700 mb-4">Top earning products</h3>
+          <h3 className="text-sm font-semibold text-gray-700 mb-4">Products sending the most retailer clicks</h3>
           {data?.earning?.topProducts30d?.length ? (
             <div className="space-y-2">
               {data.earning.topProducts30d.map((p: any, i: number) => (
