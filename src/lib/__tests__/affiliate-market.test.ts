@@ -1,4 +1,5 @@
-import {clickMarket,withAffiliateTracking} from '../outbound-url';
+import {clickMarket} from '../retailer-destination';
+import {withAffiliateTracking} from '../outbound-url';
 import {checkAffiliateUrl,inspectAffiliateUrl} from '../affiliate-health';
 
 test('recover a missing tag without switching marketplace or ASIN', () => {
@@ -22,13 +23,13 @@ test('leave short URLs, other hosts and non-product links unchanged', async () =
 });
 test('record Indian destinations even in global catalogue slots', () => {
   for (const id of ['10364','10240']) {
-    const href='https://track.vcommission.com/click?campaign_id='+id+'&pub_id=134252';
-    expect(clickMarket(href,'global')).toEqual({destination_type:'india',store:'in'});
+    const href='https://track.vcommission.com/click?campaign_id='+id+'&pub_id=134252&url='+encodeURIComponent(id==='10364'?'https://www.ajio.com/p/1':'https://www.tatacliq.com/p-mp01');
+    expect(clickMarket(href,false)).toEqual({destination_type:'india',store:'in'});
     expect(withAffiliateTracking(href,'slug')).toBe(href);
   }
-  expect(clickMarket('https://amazon.com/dp/B07SN9RS13','india')).toEqual({destination_type:'global',store:'us'});
-  expect(clickMarket('https://link.amazon/example','india').store).toBe('in');
-  expect(clickMarket('https://rzekl.com/g/id','global').store).toBe('us');
+  expect(clickMarket('https://amazon.com/dp/B07SN9RS13',true)).toEqual({destination_type:'global',store:'us'});
+  expect(clickMarket('https://link.amazon/example',true).store).toBe('in');
+  expect(clickMarket('https://rzekl.com/g/id',false).store).toBe('us');
 });
 
 jest.mock('@/lib/auth', () => ({getAuthUser: async () => ({permissions:{products:true}})}));

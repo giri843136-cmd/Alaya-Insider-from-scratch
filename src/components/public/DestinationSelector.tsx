@@ -1,10 +1,11 @@
 'use client';
 
+import { clickMarket, regionalLink } from '@/lib/retailer-destination';
 import { useState } from 'react';
 import PaidLinkTag from './PaidLinkTag';
 import HandoffNotice from './HandoffNotice';
 import { sendClickBeacon } from '@/lib/click-beacon';
-import { clickMarket, safeOutboundUrl, withAffiliateTracking } from '@/lib/outbound-url';
+import { safeOutboundUrl, withAffiliateTracking } from '@/lib/outbound-url';
 import { resolveDestination, storeRegionLabel, type ResolvedDestination, type StoreSlot } from '@/lib/store-labels';
 
 interface Props { product: any; compact?: boolean; }
@@ -107,10 +108,10 @@ export default function DestinationSelector({ product, compact = false }: Props)
   };
 
   const indiaDest = p.india_active
-    ? toDestination('in', p.india_affiliate_url || p.amazon_in_url)
+    ? toDestination('in', regionalLink(p.india_affiliate_url, p.amazon_in_url))
     : null;
   const usDest = p.global_active
-    ? toDestination('us', p.us_affiliate_url || p.amazon_us_url || p.global_affiliate_url)
+    ? toDestination('us', regionalLink(p.us_affiliate_url, p.amazon_us_url) || p.global_affiliate_url)
     : null;
 
   const extraDests = (Array.isArray(p.additional_retailers) ? p.additional_retailers : [])
@@ -146,7 +147,7 @@ export default function DestinationSelector({ product, compact = false }: Props)
     try {
       sendClickBeacon({
         product_id: p.id,
-        ...clickMarket(d.href, /^(india|in)$/i.test(d.countryLabel) ? 'india' : 'global'),
+        ...clickMarket(d.href, /^india$|^in$/i.test(d.countryLabel)),
         source_page: typeof window !== 'undefined' ? window.location.pathname : '',
       }, {analyticsProductSlug:p.slug});
     } catch {

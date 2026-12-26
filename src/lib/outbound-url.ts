@@ -102,17 +102,3 @@ export function withAffiliateTracking(raw: string, slug: string): string {
   }
   return url.toString();
 }
-
-
-/** Analytics follows the destination, even when an India retailer occupies the global slot. */
-export function clickMarket(href: string, fallback: 'india' | 'global') {
-  let india = fallback === 'india';
-  try {
-    const u = new URL(href);
-    const host = u.hostname.toLowerCase().replace(/^www\./, '');
-    if (host === 'amazon.com') india = false;
-    if (['amazon.in', 'ajio.com', 'tatacliq.com'].includes(host) ||
-        (host === 'track.vcommission.com' && ['10364','10240'].includes(u.searchParams.get('campaign_id') || ''))) india = true;
-  } catch { /* Keep the caller's market for an unresolved link. */ }
-  return india ? {destination_type:'india', store:'in'} as const : {destination_type:'global', store:'us'} as const;
-}

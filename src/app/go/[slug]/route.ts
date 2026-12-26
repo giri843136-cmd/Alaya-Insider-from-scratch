@@ -3,7 +3,8 @@ import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { v4 as uuid } from 'uuid';
 import { safeOutboundUrl } from '@/lib/outbound-url';
-import { clickMarket, withAffiliateTracking } from '@/lib/outbound-url';
+import { clickMarket } from '@/lib/retailer-destination';
+import { withAffiliateTracking } from '@/lib/outbound-url';
 import { getClientIP, rateLimit } from '@/lib/rate-limit';
 import { resolveVisitorStore } from '@/lib/geo';
 
@@ -72,7 +73,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
     if (redirectUrl) {
       const visitor = resolveVisitorStore(req.headers);
       const { store, destination_type: market } = clickMarket(redirectUrl,
-        indiaEnabled && redirectUrl === safeOutboundUrl(product.india_affiliate_url) ? 'india' : 'global');
+        indiaEnabled && redirectUrl === safeOutboundUrl(product.india_affiliate_url));
       // Track click with destination type — only when we really send them away.
       db.prepare(`INSERT INTO affiliate_clicks (id, product_id, destination_type, source_page, device, user_agent, referrer, clicked_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now'))`)
