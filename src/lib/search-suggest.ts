@@ -23,6 +23,8 @@
  */
 import { boundedDamerauLevenshtein, foldQueryWords, foldWords, matchScore } from './fuzzy-match';
 import { normalizeSearchInput } from './search-input';
+import { collapseSynonymousWords } from './search-synonyms';
+import { productTypeIntent, productTypeMatchesName } from './product-search-relevance';
 
 export type SuggestionType =
   | 'product'
@@ -139,6 +141,10 @@ export function buildSuggestions(
   if (!query) return { suggestions: [], didYouMean: null, query: '' };
 
   const needle = fold(query);
+  const matchQuery = collapseSynonymousWords(query);
+  const productNeedle = fold(matchQuery);
+  const typeIntent = productTypeIntent(matchQuery);
+  const fuzzyTypeIntent = productTypeIntent(matchQuery, true);
   // "Bang & Olufsen" must match the way people type it: "bang olufsen".
   const compactNeedle = foldWords(query).join(' ');
   const compact = (text: string) => foldWords(text).join(' ');
@@ -181,18 +187,23 @@ export function buildSuggestions(
   const knowsDept = dept
     ? catalog.categories.some((c) => c.slug === dept && c.is_department !== false && !c.parent_name)
     : false;
-  const products = dept && knowsDept ? catalog.products.filter(deptMatches) : catalog.products;
+  const scopedProducts = dept && knowsDept ? catalog.products.filter(deptMatches) : catalog.products;
+  const products = scopedProducts.filter((p) => productTypeMatchesName(matchQuery, p.name, p.brand_name, false, query, p.category_name));
+  const fuzzyProducts = scopedProducts.filter((p) => productTypeMatchesName(matchQuery, p.name, p.brand_name, true, query, p.category_name));
   // A brand or category the visitor has scoped away from is not a suggestion:
   // offering "Le Creuset" while the scope says "Luggage & Travel" would send
   // them to results their own filter excludes.
   const scopedBrands = dept
     ? catalog.brands.filter((b) => products.some((p) => fold(p.brand_name || '') === fold(b.name)))
     : catalog.brands;
-  const scopedCategories = dept
+  const baseScopedCategories = dept
     ? catalog.categories.filter(
         (c) => c.slug === dept || dept.startsWith(`${c.slug}-`) || (deptName && fold(c.parent_name || '') === deptName),
       )
     : catalog.categories;
+  const scopedCategories = fuzzyTypeIntent?.excluded.length
+    ? baseScopedCategories.filter((category) => productTypeMatchesName(matchQuery, category.name, null, true, query, category.name))
+    : baseScopedCategories;
 
   const candidates: Suggestion[] = [];
   const push = (s: Suggestion) => candidates.push(s);
@@ -206,7 +217,9 @@ export function buildSuggestions(
     let score = 0;
     if (name === needle || (compactNeedle && cname === compactNeedle)) score = 100;
     else if (name.startsWith(needle) || (compactNeedle && cname.startsWith(compactNeedle))) score = 90 - Math.min(4, Math.abs(cname.length - compactNeedle.length)); // 86–90
-    else if (containsAtWordStart(name, needle)) score = 50;
+    else if (containsAtWordStart(name, productNeedle)) score = 50;
+    else if (typeIntent && productTypeMatchesName(matchQuery, product.name, product.brand_name, false, query, product.category_name)) score = 53;
+    else if (foldWords(matchQuery).length > 1 && foldWords(matchQuery).every((word) => foldWords(product.name).some((token) => token.startsWith(word)))) score = 52;
     else continue;
     push({
       type: 'product',
@@ -315,7 +328,7 @@ export function buildSuggestions(
   let didYouMean: string | null = null;
   const fuzzyAllowed = options.fuzzy !== false && needle.length >= FUZZY_MIN_LENGTH && top.filter((s) => s.score >= 40).length === 0;
   if (fuzzyAllowed) {
-    const fuzzy = fuzzyTier({ ...catalog, brands: scopedBrands, categories: scopedCategories }, products, query, limit);
+    const fuzzy = fuzzyTier({ ...catalog, brands: scopedBrands, categories: scopedCategories }, fuzzyProducts, matchQuery, limit);
     const seenHref = new Set(top.map((s) => s.href));
     const seenLabel = new Set(top.map((s) => fold(s.label)));
     for (const row of fuzzy.suggestions) {

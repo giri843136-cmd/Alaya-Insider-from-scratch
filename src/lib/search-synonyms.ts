@@ -15,7 +15,7 @@
  * the whole-query alias table in search-aliases.ts), and it changes nothing
  * for a query that mixes families (brand, colour, type) or a lone word.
  *
- * The collapse is applied to the MATCH query, never to the displayed query:
+ * The collapse keeps all non-family modifiers; it never changes the displayed query:
  * the UI still shows what the visitor typed.
  *
  * Precedence inside a family is the array order — most specific first. Keep
@@ -59,35 +59,30 @@ const UNIT_SUFFIXES = new Set([
  * Collapse a query whose content words all belong to one garment family.
  *
  *   "jeans pant"  → "jeans"
- *   "denim pants" → "denim"
+ *   "denim pants" → "denim jeans"
  *   "pants jeans" → "jeans"
  *
  * The most specific listed word that survives wins (jeans > denim > trouser >
  * trousers > pant > pants > bottoms), independent of the order the words were
- * typed. Queries mixing families, or containing fewer than two words, are
- * returned unchanged.
+ * typed. Queries with fewer than two same-family words are unchanged; other
+ * qualifiers survive as typed.
  */
 export function collapseSynonymousWords(query: string): string {
-  const words = String(query || '')
-    .split(/[^a-z0-9]+/i)
-    .filter(Boolean)
-    .map((w) => fold(w))
-    .filter((w) => !isNoise(w));
-  if (words.length < 2) return query;
-
-  const families = words
-    .map((w) => WORD_TO_FAMILY.get(w))
-    .filter((f): f is number => f !== undefined);
-  if (families.length < 2) return query;
+  const tokens = String(query || '').split(/\s+/).filter(Boolean);
+  const words = tokens.map(fold);
+  const families = [...new Set(words.map((w) => WORD_TO_FAMILY.get(w)).filter((f): f is number => f !== undefined))];
+  // Do not delete brand, colour, gender, size or other shopper qualifiers.
+  // Only terms from the same family are redundant; all others survive.
+  if (families.length !== 1) return query;
   const familyId = families[0];
-  if (!families.every((f) => f === familyId)) return query;
-
-  // Among the surviving words, take the one with the highest precedence in the
-  // family — the first match in the family's precedence array.
-  const family = FAMILIES[familyId];
-  for (const member of family) {
-    if (words.includes(member)) return member;
-  }
-  // No word in the family survived (unreachable); leave the query alone.
-  return query;
+  const indices = words.flatMap((word, index) => WORD_TO_FAMILY.get(word) === familyId ? [index] : []);
+  if (indices.length < 2) return query;
+  const member = FAMILIES[familyId].find((word) => words.includes(word));
+  // Denim by itself is fabric, not a trouser class. A query explicitly
+  // describing denim trousers must never become an unrestricted fabric query.
+  const chosen = member === 'denim' || (member === 'jeans' && words.includes('denim')) ? 'denim jeans' : member;
+  if (!chosen) return query;
+  const onlyFamily = words.every((w) => isNoise(w) || WORD_TO_FAMILY.get(w) === familyId);
+  if (onlyFamily) return chosen;
+  return tokens.flatMap((token, index) => index === indices[0] ? [chosen] : indices.includes(index) ? [] : [token]).join(' ');
 }

@@ -6,11 +6,10 @@
  * a bikini. The live page (owner-pasted) showed:
  *   SocksXpress cap · Dollar Bigboss vests (×3) · MINIKLUB sleep suit · Miakee swimsuits (×3)
  *
- * These tests reproduce that exact fixture (the cap is the only socks-class row;
+ * These tests reproduce that exact fixture (the cap is a misleading brand-only match;
  * the rest are unrelated garments) at catalogue scale — the cap sits past the
  * 500-row arbitrary slice — and pin both surfaces:
- *   - the exact LIKE pass returns only the socks-class row, and never the
- *     unrelated rows;
+ *   - the exact product-type pass refuses every row, including the cap;
  *   - the typo-tolerant pass (exact-0, e.g. a misspelling) finds the needle
  *     and still refuses the unrelated rows.
  */
@@ -72,13 +71,13 @@ describe('socks-class search — exact pass and fuzzy fallback honesty', () => {
 
   const names = (rows: any[]) => rows.map((p: any) => p.name);
 
-  it('the /api/search exact pass returns the cap and never the vests or swimsuits', async () => {
+  it('the /api/search exact pass refuses caps, vests and swimsuits', async () => {
     const { GET } = require('@/app/api/search/route');
     const request = new NextRequest('http://localhost/api/search?q=socks');
     const response = await GET(request);
     const payload = (await response.json()) as { products: any[]; fuzzy: boolean };
     const productNames = names(payload.products);
-    expect(productNames).toContain('SocksXpress Black Marvel Panther Embroidered Trucker Cap');
+    expect(productNames).not.toContain('SocksXpress Black Marvel Panther Embroidered Trucker Cap');
     for (const [, name] of OWNER_ROWS.slice(1)) {
       expect(productNames).not.toContain(name);
     }
@@ -89,7 +88,7 @@ describe('socks-class search — exact pass and fuzzy fallback honesty', () => {
   it('the /products grid exact pass agrees', async () => {
     const data = await getProductsPageData({ search: 'socks' });
     const gridNames = names(data.products);
-    expect(gridNames).toContain('SocksXpress Black Marvel Panther Embroidered Trucker Cap');
+    expect(gridNames).not.toContain('SocksXpress Black Marvel Panther Embroidered Trucker Cap');
     for (const [, name] of OWNER_ROWS.slice(1)) expect(gridNames).not.toContain(name);
     expect(data.fuzzy).toBe(false);
   });
@@ -121,11 +120,17 @@ describe('socks-class search — exact pass and fuzzy fallback honesty', () => {
     const request = new NextRequest('http://localhost/api/search?q=socks');
     const response = await GET(request);
     const payload = (await response.json()) as { products: any[] };
-    // 1 cap + 15 socks rows = 16 honest matches, all shown by default.
-    expect(payload.products.length).toBe(16);
+    // Only the 15 socks rows are honest matches; the cap is not a sock.
+    expect(payload.products.length).toBe(15);
     for (const name of payload.products.map((p: any) => p.name)) {
-      expect(name).toContain('SocksXpress');
+      expect(name).toContain('Ankle Socks');
     }
+
+    const typo = await GET(new NextRequest('http://localhost/api/search?q=sokcs'));
+    const typoPayload = (await typo.json()) as { products: any[]; fuzzy: boolean };
+    expect(typoPayload.products.length).toBeGreaterThan(0);
+    expect(typoPayload.products.every((p: any) => p.name.includes('Ankle Socks'))).toBe(true);
+    expect(typoPayload.fuzzy).toBe(true);
 
     const capped = await GET(new NextRequest('http://localhost/api/search?q=socks&limit=5'));
     const cappedPayload = (await capped.json()) as { products: any[] };
