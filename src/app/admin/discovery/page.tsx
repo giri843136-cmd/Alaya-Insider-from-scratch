@@ -418,7 +418,7 @@ export default function AdminDiscovery() {
         <div className="flex items-baseline justify-between mb-3">
           <h2 className="text-sm font-semibold text-gray-800">Search index</h2>
           <span className="text-xs text-gray-400">
-{crawling ? 'Running one batch…' : wait ? 'AI indexing paused' : !keyPresent ? 'Keyword mode' : 'Scheduled'}
+{crawling ? 'Updating one batch…' : wait ? 'AI indexing paused' : !keyPresent ? 'Keyword mode' : 'Scheduled'}
           </span>
         </div>
 
