@@ -99,6 +99,9 @@ function insertProduct(db: Database.Database, opts: {
         `INSERT INTO affiliate_clicks (id, product_id, destination_type, source_page, device, user_agent, country, clicked_at)
          VALUES (?, ?, 'india', '/products', 'desktop', 'guard-ua', 'IN', datetime('now'))`,
       ).run(`clk-${opts.id}-${i}`, opts.id);
+      // Production logs a second regional record for the same event. The
+      // purge tombstone must count the one canonical event, not both rows.
+      db.prepare("INSERT INTO amazon_clicks (id,product_id,store,country,created_at) VALUES (?,?,'in','IN',datetime('now'))").run(`region-${opts.id}-${i}`, opts.id);
     }
   }
   // Media files the purge must remove: physical files at the paths the row

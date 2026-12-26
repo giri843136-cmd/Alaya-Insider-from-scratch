@@ -31,7 +31,7 @@ export default async function AdminRevenuePage({
 }) {
   const params = searchParams ? await searchParams : undefined;
   const summary = revenueSummary(normalizeWindow(params?.days));
-  const { totals, byDay, topProducts, otherProducts, unattributed, byDestination, rejections, purged } = summary;
+  const { totals, byDay, topProducts, otherProducts, unattributed, byDestination, regionalLogByStore, rejections, purged } = summary;
   const peak = Math.max(1, ...byDay.map((d) => d.total));
   const shownDays = byDay.slice(-30);
 
@@ -83,9 +83,9 @@ export default async function AdminRevenuePage({
       ) : null}
 
       <div className="mb-8 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Card label="Outbound clicks" value={String(totals.all)} hint="accepted, affiliate + Amazon" />
-        <Card label="Affiliate clicks" value={String(totals.affiliate)} hint="/api/clicks destination links" />
-        <Card label="Amazon clicks" value={String(totals.amazon)} hint="/api/amazon-click" />
+        <Card label="Outbound clicks" value={String(totals.all)} hint="actual outbound event records" />
+        <Card label="Products clicked" value={String(topProducts.length + otherProducts.products)} hint="distinct products in this window" />
+        <Card label="Regional log entries" value={String(totals.amazon)} hint="mirror log, not additional clicks" />
         <Card
           label="Refused clicks"
           value={String(totals.rejected)}
@@ -113,7 +113,7 @@ export default async function AdminRevenuePage({
                   <div className="h-4 flex-1 overflow-hidden rounded-full bg-gray-100">
                     <div
                       className="h-full rounded-full bg-accent"
-                      style={{ width: `${Math.max(2, (d.total / peak) * 100)}%` }}
+                      style={{ width: `${d.total > 0 ? Math.max(2, (d.total / peak) * 100) : 0}%` }}
                       aria-hidden="true"
                     />
                   </div>
@@ -160,6 +160,17 @@ export default async function AdminRevenuePage({
               </tbody>
             </table>
           )}
+          {regionalLogByStore.length > 0 ? (
+            <div className="mt-4">
+              <p className="text-xs text-gray-500">Regional log records (not additional clicks or merchant attribution)</p>
+              {regionalLogByStore.map((r) => (
+                <p className="flex justify-between text-xs text-gray-500" key={r.store}>
+                  <span>{r.store === 'us' ? 'US' : r.store === 'in' ? 'India/default' : r.store}</span>
+                  <span>{r.records}</span>
+                </p>
+              ))}
+            </div>
+          ) : null}
         </div>
       </div>
 
@@ -167,7 +178,7 @@ export default async function AdminRevenuePage({
         <h2 className="mb-1 text-sm font-semibold text-gray-700">Product clicks</h2>
         <p className="mb-4 text-xs text-gray-400">
           The 12 most-clicked products are listed individually. Remaining products are grouped together, and clicks
-          recorded without a product ID are shown separately so the breakdown reconciles to the accepted-click total.
+          recorded without a product ID are shown separately so the breakdown reconciles to the accepted-click total. Regional log entries are not added to the total.
           Unpublished and removed products are labelled and are not linked to a public page.
         </p>
         {topProducts.length === 0 && otherProducts.total === 0 && unattributed.total === 0 ? (
@@ -177,8 +188,8 @@ export default async function AdminRevenuePage({
             <thead>
               <tr className="border-b border-gray-100 text-left text-xs uppercase tracking-wider text-gray-400">
                 <th className="pb-2 font-medium">Product</th>
-                <th className="pb-2 text-right font-medium">Affiliate</th>
-                <th className="pb-2 text-right font-medium">Amazon</th>
+                <th className="pb-2 text-right font-medium">Affiliate events</th>
+                <th className="pb-2 text-right font-medium">Regional log</th>
                 <th className="pb-2 text-right font-medium">Total</th>
               </tr>
             </thead>

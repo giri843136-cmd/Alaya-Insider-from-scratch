@@ -198,15 +198,15 @@ export default function AdminAnalytics() {
         </div>
 
         <div className="bg-white rounded-lg border border-gray-100 p-5">
-          <h3 className="text-sm font-semibold text-gray-700 mb-4">By store and device</h3>
+          <h3 className="text-sm font-semibold text-gray-700 mb-4">By regional log and device</h3>
           <div className="grid grid-cols-2 gap-6">
             <div>
-              <p className="text-xs text-gray-400 uppercase tracking-wider mb-2">Store</p>
+              <p className="text-xs text-gray-400 uppercase tracking-wider mb-2">Region (mirror log)</p>
               {data?.earning?.byStore?.length ? (
                 <div className="space-y-1.5">
                   {data.earning.byStore.map((r: any, i: number) => (
                     <div key={i} className="flex items-center justify-between text-sm">
-                      <span className="text-gray-700">{r.store === 'us' ? 'Amazon.com' : 'Amazon.in'}</span>
+                      <span className="text-gray-700">{r.store === 'us' ? 'US' : 'India/default'}</span>
                       <span className="text-xs text-gray-400">{r.clicks}</span>
                     </div>
                   ))}
