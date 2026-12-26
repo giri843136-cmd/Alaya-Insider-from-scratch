@@ -252,7 +252,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const SubHeading = safeDescription.whyWeRecommend ? 'h3' : 'h2';
 
   return (
-    <div data-product-view={product.id} className="container-page product-detail py-6 sm:py-10">
+    <div data-product-view={product.id} data-product-funnel={product.slug} className="container-page product-detail py-6 sm:py-10">
       <RecordProductView product={{ slug: product.slug, name: product.name, brand: product.brand_name || undefined, image: product.primary_image || undefined }} />
       <Breadcrumbs items={[
         { label: 'Products', href: '/products' },

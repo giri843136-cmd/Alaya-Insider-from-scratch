@@ -28,3 +28,7 @@ Only after the existing analytics consent and gtag readiness, emit:
 - `affiliate_outbound_click`: existing real affiliate click event unchanged. This is not a completed sale or a commission.
 
 The Google Analytics reports and real user traffic must be checked after deployment; a code test is not a promise of report delivery, commissions or revenue. Use result-to-selection-to-product-to-affiliate click rates to identify worthwhile improvements before measuring publisher ad revenue against affiliate revenue. Never artificially click an ad or affiliate link to test accounting.
+
+## Product-level attribution follow-up
+
+The live public search and catalogue responses deliberately omit internal database IDs. A selection cannot depend on them. Use one bounded slug-based `funnel_item_id` (deterministic short key for long slugs) across product selection, product view, and actual outbound click. Standard ecommerce item entries share that key; the older top-level internal `item_id` on product-view/outbound events stays available for existing reports. Compare-page CTAs supply the public product slug to the analytics helper without adding it to the durable click transport payload. This keeps the existing affiliate key event and historical ID intact, and adds a joinable funnel dimension without exposing internal IDs on public cards.

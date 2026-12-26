@@ -18,6 +18,7 @@ import { safeOutboundUrl } from '@/lib/outbound-url';
 export default function CtaLink({
   href,
   productId,
+  productSlug,
   destinationType,
   store,
   className,
@@ -25,6 +26,7 @@ export default function CtaLink({
 }: {
   href: string;
   productId: string;
+  productSlug?: string;
   destinationType: 'global' | 'india';
   store: string;
   className?: string;
@@ -56,7 +58,7 @@ export default function CtaLink({
             destination_type: destinationType,
             store,
             source_page: typeof window !== 'undefined' ? window.location.pathname : '',
-          });
+          }, {analyticsProductSlug:productSlug});
         } catch {
           /* best effort — never block navigation */
         }

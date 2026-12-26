@@ -3,7 +3,7 @@
 import {useEffect} from 'react';
 import {usePathname} from 'next/navigation';
 import {useReportWebVitals} from 'next/web-vitals';
-import {itemMetrics,recordShoppingEvent,searchMetrics} from '@/lib/shopping-metrics';
+import {itemMetrics,publicFunnelId,recordShoppingEvent,searchMetrics} from '@/lib/shopping-metrics';
 
 function report(metric:Parameters<Parameters<typeof useReportWebVitals>[0]>[0]){
   if(['LCP','INP','CLS','TTFB'].includes(metric.name))
@@ -21,8 +21,9 @@ export default function ShoppingMetrics(){
     const inspect=()=>{
       document.querySelectorAll<HTMLElement>('[data-product-view]').forEach(element=>{
         const id=element.dataset.productView;
-        if(id&&/^[a-z0-9_-]{1,80}$/i.test(id)&&!seen.has(id)&&
-          recordShoppingEvent('view_item',{item_id:id,items:[{item_id:id}]}))seen.add(id);
+        const funnel=publicFunnelId(element.dataset.productFunnel);
+        if(id&&/^[a-z0-9_-]{1,80}$/i.test(id)&&funnel&&!seen.has(id)&&
+          recordShoppingEvent('view_item',{item_id:id,funnel_item_id:funnel,items:[{item_id:funnel}]}))seen.add(id);
       });
       document.querySelectorAll<HTMLElement>('[data-shopping-search]').forEach(element=>{
         if(searches.has(element))return;
@@ -33,7 +34,7 @@ export default function ShoppingMetrics(){
     };
     const schedule=()=>{if(!frame)frame=requestAnimationFrame(()=>{frame=0;inspect();});};
     const watch=new MutationObserver(schedule);
-    watch.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['data-product-view','data-shopping-search','data-shopping-photos','data-shopping-scoped','data-shopping-fuzzy']});
+    watch.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['data-product-view','data-product-funnel','data-shopping-search','data-shopping-photos','data-shopping-scoped','data-shopping-fuzzy']});
     // GA's script can arrive after the first product/SSR search is visible.
     // Only mark a view as reported once gtag actually receives the event.
     window.addEventListener('alaya-ga-ready',schedule);
@@ -48,7 +49,9 @@ export default function ShoppingMetrics(){
       try{
         const href=new URL(anchor.href,location.href);
         if(href.origin!==location.origin||!/^\/product\/[^/]+\/?$/.test(href.pathname))return;
-        const data=itemMetrics(selection.dataset.productSelection,path);
+        const selected=selection.dataset.productSelection;
+        if(href.pathname.replace(/\/$/,'')!=='/product/'+selected)return;
+        const data=itemMetrics(selected,path);
         if(data)recordShoppingEvent('select_item',data);
       }catch{/* Never impede navigation. */}
     };

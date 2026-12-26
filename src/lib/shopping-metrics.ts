@@ -17,9 +17,25 @@ export function searchMetrics(data:{count:unknown;photos:unknown;scoped:unknown;
   if(count===null||photos===null||photos>count)return null;
   return {result_count:count,photo_result_count:photos,department_scoped:data.scoped==='1',close_matches:data.fuzzy==='1',has_products:count>0};
 }
-export function itemMetrics(id:unknown,path:unknown){
-  if(typeof id!=='string'||!/^[a-z0-9_-]{1,80}$/i.test(id))return null;
-  return {item_list_id:shoppingSurface(path),items:[{item_id:id}]};
+// The public catalogue deliberately omits internal DB IDs. Use a stable
+// public slug-based funnel key across search results, product details, and
+// actual outbound clicks. Keep long slugs within GA4 field length limits.
+export function publicFunnelId(slug:unknown):string|null{
+  if(typeof slug!=='string'||slug.length>220||!/^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(slug))return null;
+  if(slug.length<=80)return slug;
+  let a=2166136261,b=0x9e3779b9;
+  for(let i=0;i<slug.length;i++){const c=slug.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b^c,0x85ebca6b);}
+  return slug.slice(0,60)+'-'+(a>>>0).toString(16).padStart(8,'0')+(b>>>0).toString(16).padStart(8,'0');
+}
+export function funnelIdFromProductPath(path:unknown):string|null{
+  if(typeof path!=='string')return null;
+  const match=/^\/product\/([a-z0-9-]+)\/?$/i.exec(path);
+  return publicFunnelId(match?.[1]);
+}
+export function itemMetrics(slug:unknown,path:unknown){
+  const id=publicFunnelId(slug);
+  if(!id)return null;
+  return {item_list_id:shoppingSurface(path),funnel_item_id:id,items:[{item_id:id}]};
 }
 export function recordShoppingEvent(event:string,data:Record<string,unknown>):boolean{
   if(typeof window==='undefined')return false;

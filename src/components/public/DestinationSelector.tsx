@@ -149,7 +149,7 @@ export default function DestinationSelector({ product, compact = false }: Props)
         destination_type: destination === 'india' ? 'india' : 'global',
         store,
         source_page: typeof window !== 'undefined' ? window.location.pathname : '',
-      });
+      }, {analyticsProductSlug:p.slug});
     } catch {
       /* best effort — never block navigation */
     }
