@@ -1,5 +1,10 @@
 # Bug Tracker — ALAYA INSIDER
 
+## 2026-12-26 · Compact supplier lookup
+
+Production served 338b3a3 then reverted on disk to 0d39a03. The underlying host event is unconfirmed.
+
+
 ## 2026-12-26 · Catalogue continuity
 
 Partial remote results could hide new imports. Keyword matches now participate during indexing and serve queries directly through cooldowns.

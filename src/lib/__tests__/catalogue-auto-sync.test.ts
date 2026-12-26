@@ -112,8 +112,10 @@ test('recovers only existing exact supplier filenames and drops stale matches af
   expect(indexCoverage().image.indexed).toBe(2);
   const row=mockDb.prepare("SELECT * FROM products WHERE slug LIKE 'dress-%'").get() as {slug:string;primary_image:string};
   expect(row.primary_image).toBe(b);
-  expect(photoResolver(mockDb)(row)).toBe(a);
+  const resolve=photoResolver(mockDb);
+  expect(resolve(row)).toBe(a);
   mockDb.exec("UPDATE products SET status='draft' WHERE slug LIKE 'sibling-%';UPDATE catalogue_revision SET revision=revision+1");
+  expect(resolve(row)).toBe('');
   expect(photoResolver(mockDb)(row)).toBe('');
   expect(supplierSlice(mockDb,'',results).saved).toBe(0);
   expect(index()).toEqual([]);

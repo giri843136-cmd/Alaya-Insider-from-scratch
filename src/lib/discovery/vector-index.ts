@@ -878,8 +878,8 @@ export function getImageIndex(provider: string, model: string): ImageIndexResult
   const result: ImageIndexResult = {
     products, skipped:total-products.length, total, provider, model, builtAt: Date.now(),staleVectors,
   };
-  // Keep the two active descriptor spaces warm without accumulating old revisions.
-  if(imageMemo.size>=2)imageMemo.delete(imageMemo.keys().next().value!);
+  // Only retain one descriptor space on memory-constrained workers.
+  imageMemo.clear();
   imageMemo.set(key,result);
   return result;
 }

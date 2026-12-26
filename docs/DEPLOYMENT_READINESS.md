@@ -1,5 +1,10 @@
 # Deployment readiness — ALAYA INSIDER
 
+## 2026-12-26 · Compact supplier lookup
+
+Compare the served and on-disk revisions after the previous rollback window, then check selected look links.
+
+
 ## 2026-12-26 · Catalogue continuity
 
 After deploy, check image and keyword searches plus a product-to-studio link. Supplier access and a valid item ID still determine recoverability.

@@ -1,5 +1,10 @@
 # Implementation log — ALAYA INSIDER
 
+## 2026-12-26 · Compact supplier lookup
+
+Use short supplier-ID keys and row references. Validate the live source by rowid even on a warm cache. Withdrawn sources disappear immediately from a resolver.
+
+
 ## 2026-12-26 · Catalogue continuity
 
 The photo resolver serves supplier jobs, ranking, outfit picks and product galleries. The R5 viewer now supports cursor zoom, double-click focus, panning and reset.

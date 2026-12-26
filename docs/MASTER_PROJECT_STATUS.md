@@ -1,5 +1,10 @@
 # ALAYA INSIDER — Master Project Status Ledger
 
+## 2026-12-26 · Compact supplier lookup
+
+The server now shares one compact supplier-ID map per database and keeps only one full image descriptor space warm.
+
+
 ## 2026-12-26 · Catalogue continuity
 
 Photo recovery matches existing supplier filenames by exact MP number. Product pages can open the selected 3D study. Missing matched garments still use an illustrative template.
