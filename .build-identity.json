@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "77c72cdfcded2d1da3db68be2fedc83709a524ee",
+  "commit": "9e4edda6910579a61de045782b507d7fd7e4540b",
   "branch": "fit-identity",
-  "committedAt": "2026-12-26T22:30:02+05:30",
+  "committedAt": "2026-12-26T22:34:06+05:30",
   "dirty": false,
-  "generatedAt": "2026-12-26T17:00:08.131Z",
+  "generatedAt": "2026-12-26T17:04:12.850Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
-  "fileCount": 2512,
-  "digest": "8451b48b5f57bbfea6c43931c7f28b4e5fe33e233109bacab89cf3a6053f509f",
+  "fileCount": 2513,
+  "digest": "4ded2b803a565a7aca174d74fc220e69e7eeafc05958e26831e41b0b4522150c",
   "files": [
     {
       "p": ".env.example",
@@ -9477,8 +9477,8 @@
     },
     {
       "p": "src/lib/__tests__/catalogue-auto-sync.test.ts",
-      "h": "b4cb54b06c43c3e14b3351252b651597fa3882d20dfe84b47bfd3264f38a63ef",
-      "s": 9635
+      "h": "72332beb79f8a06018d4ba28748ff809ebf2b8b29b78fa577d888d11de8a116f",
+      "s": 9539
     },
     {
       "p": "src/lib/__tests__/catalogue-controls.test.ts",
@@ -11547,8 +11547,13 @@
     },
     {
       "p": "src/lib/discovery/atelier-photos.ts",
-      "h": "bd1ecb445e64e091c4d84c6de74b490617047c010f63d6753b253b6b1c60a691",
-      "s": 44364
+      "h": "ce1fa5a6e9441aa290ef640ce49f9ef3401bea0812e454ab1e5f972ddf018088",
+      "s": 261
+    },
+    {
+      "p": "src/lib/discovery/atelier-vectors.json",
+      "h": "52e23ea413df7c2984a82e1006788f4865bb06786dfeb8e56dc64ff89dc96833",
+      "s": 108833
     },
     {
       "p": "src/lib/discovery/backfill-runner.ts",
@@ -11602,8 +11607,8 @@
     },
     {
       "p": "src/lib/discovery/vector-index.ts",
-      "h": "98d6b652d86c77af3908c96d7350417c1eaa46fef3d50d4d86469362cc4d61ad",
-      "s": 50328
+      "h": "5efe2a128fca854f8309530c1b70e6ffb9a560b7f98612cdebad2c6b6fb015ed",
+      "s": 50402
     },
     {
       "p": "src/lib/dress-profile.ts",
