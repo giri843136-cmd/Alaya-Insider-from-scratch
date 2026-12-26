@@ -1,3 +1,4 @@
+import {listingPhoto} from '@/lib/supplier-photo-lookup';
 import { getCatalogueRevision } from './catalogue-revision';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
@@ -283,7 +284,7 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
     : parsed;
 
   return {
-    products: publicProducts(ordered),
+    products: publicProducts(ordered.map(listingPhoto(db))),
     fuzzy,
     suggestion,
     pagination: {

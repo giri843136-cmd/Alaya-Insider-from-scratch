@@ -1,3 +1,4 @@
+import {listingPhoto} from '@/lib/supplier-photo-lookup';
 import { NextRequest, NextResponse } from 'next/server';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
@@ -191,7 +192,7 @@ async function handleSearch(req: NextRequest) {
   const geo = resolveVisitorStore(req.headers);
   const enriched = await enrichProductsWithLivePrice(rawProducts as any[], geo.store);
   // Public allow-list: search responses expose the same shape as /api/products.
-  const products = publicProducts(enriched);
+  const products = publicProducts(enriched.map(listingPhoto(db)));
 
   let articles = db.prepare(`
     SELECT id, title, slug, excerpt, featured_image, updated_at, test_method,

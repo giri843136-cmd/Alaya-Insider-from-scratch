@@ -1,3 +1,4 @@
+import {listingPhoto} from '@/lib/supplier-photo-lookup';
 import PersonalRail from '@/components/looks/PersonalRail';
 import { departmentSelection } from '@/lib/catalogue-selection';
 import Link from 'next/link';
@@ -176,7 +177,8 @@ async function getHomeData() {
   const trendingCopy = sMap['trending']?.content || {};
   const trendingSubtitleText = trendingSubtitle(trendingClickTotal, trendingCopy);
 
-  return { sMap, featuredCats, trending: enrichedTrending, trendingSubtitleText, editorsPicks: enrichedEditorsPicks, popular: enrichedPopular, mostClicked: enrichedMostClicked, articles, collections, disclosure, heroSlides, heroSettings, geo, offerNow: Date.now() };
+  const photo = listingPhoto(db);
+  return { sMap, featuredCats, trending: enrichedTrending.map(photo), trendingSubtitleText, editorsPicks: enrichedEditorsPicks.map(photo), popular: enrichedPopular.map(photo), mostClicked: enrichedMostClicked.map(photo), articles, collections, disclosure, heroSlides, heroSettings, geo, offerNow: Date.now() };
 }
 
 /** Bold band heading: the storefront's own title + the chevron that opens it. */
