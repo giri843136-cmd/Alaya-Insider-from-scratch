@@ -1,5 +1,10 @@
 # ALAYA INSIDER — Master Project Status Ledger
 
+## 2026-12-26 · Browser fabric sampling
+
+Fabric sampling can also run in the browser for a server-verified supplier source.
+
+
 ## 2026-12-26 · Generated garment previews
 
 Generated 3D previews now vary with supported imported styles. Exact fitted assets still take precedence. Do not count estimates as measured garment files.

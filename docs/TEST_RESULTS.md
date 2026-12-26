@@ -1,5 +1,10 @@
 # Test results — ALAYA INSIDER
 
+## 2026-12-26 · Browser fabric sampling
+
+40 targeted checks passed. Chromium rejected a changed URL and decoded a 36 by 36 patch on the verified green dress in the fallback test.
+
+
 ## 2026-12-26 · Generated garment previews
 
 On base 1a42549, exercise all clothing roles, SKU-independent cut selection, swatch rejection and changes during fetch. Chromium smoke checks include the Bordeaux rig with wrap dress, denim, pleats and kurta.

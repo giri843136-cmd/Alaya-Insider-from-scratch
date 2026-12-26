@@ -1,5 +1,10 @@
 # ALAYA INSIDER — Data Preservation & Recovery Verification Report
 
+## 2026-12-26 · Browser fabric sampling
+
+Browser sampling runs in memory only. No image is uploaded and no CSP or supplier permissions changed.
+
+
 ## 2026-12-26 · Generated garment previews
 
 GET /api/looks/fabric reads published products and resolves approved media by slug. No original files or catalogue rows are changed. The process cache is bounded and expires.

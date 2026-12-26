@@ -1,5 +1,10 @@
 # ALAYA INSIDER — First-Party Source File Inventory
 
+## 2026-12-26 · Browser fabric sampling
+
+Fabric GET response headers, textile material client and swatch route regression test.
+
+
 ## 2026-12-26 · Generated garment previews
 
 New tailor.ts and textile.ts in components/looks, lib/fabric-sample.ts, api/looks/fabric and associated regression tests.

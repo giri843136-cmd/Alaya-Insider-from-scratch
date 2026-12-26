@@ -1,5 +1,10 @@
 # Deployment readiness — ALAYA INSIDER
 
+## 2026-12-26 · Browser fabric sampling
+
+After deployment confirm that the verified photo on a server miss reaches the client. Keep generated weaves when a sample fails.
+
+
 ## 2026-12-26 · Generated garment previews
 
 Verify studio view and product swaps. Only complete fitted sets use fitted wording. Incomplete data, unreadable photos and single views cannot establish measured fit or exact prints.
