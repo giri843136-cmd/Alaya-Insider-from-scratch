@@ -5,6 +5,7 @@ import slugify from 'slugify';
 import { normalizeImageSource } from '@/lib/image-provenance';
 import { isPermittedSupplierImageLink, LINKED_IMAGE_SOURCE } from './linked-supplier-images';
 import { findReplacementCharFieldErrors } from '@/lib/product-write-validation';
+import { mpIdFromSlug, mpIdFromUrl } from './mp-id';
 
 /**
  * Bulk product import from CSV — parsing + validation (pure, no DB).
@@ -710,6 +711,8 @@ export type ParseOptions = {
    * earlier step failed to rewrite it. One place decides; the rule is unchanged.
    */
   resolveImageUrl?: (url: string) => string | null;
+  /** The same CSV before intake/archive URL rewriting erased supplier IDs. */
+  originalCsv?: string;
   /**
    * Let a PERMITTED supplier CDN link stand as the image, without a stored copy.
    *
@@ -727,6 +730,7 @@ export type ParseOptions = {
 
 export function parseImportCsv(text: string, options: ParseOptions = {}): ImportResult {
   const records = splitCsvRecords(text);
+  const originalRecords = options.originalCsv && options.originalCsv !== text ? splitCsvRecords(options.originalCsv) : null;
   const unknownColumns: string[] = [];
   const rows: ImportRow[] = [];
   const seenSlugs: string[] = [];
@@ -996,6 +1000,29 @@ export function parseImportCsv(text: string, options: ParseOptions = {}): Import
     const slugCell = safeCol(cells, 'slug');
     if (slugCell && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slugCell)) {
       errors.push('slug must use lowercase letters, numbers and single hyphens only');
+    }
+
+    // Validate before the source URL is forgotten by image intake. A sibling
+    // variant's file remains another product's photograph when downloaded or
+    // extracted from an archive; a local hash must never erase that evidence.
+    const expectedMp = mpIdFromSlug(slugCell || slugifyName(name)) || mpIdFromSlug(safeCol(cells, 'sku'));
+    if (expectedMp) {
+      const original = originalRecords?.[i]?.cells.map(decodeHtmlEntities);
+      if (originalRecords && (!original || col(original, 'name') !== name || col(original, 'slug') !== col(cells, 'slug'))) {
+        errors.push('Original image provenance could not be aligned to this row; review the source CSV.');
+      } else {
+        const photoFields = ['primary_image', 'thumbnail', ...galleryFields];
+        const conflicts = new Set<string>();
+        for (const sourceCells of [cells, ...(original ? [original] : [])]) {
+          for (const field of photoFields) {
+            for (const image of splitImageCell(joinWrappedLink(col(sourceCells, field)))) {
+              const actual = mpIdFromUrl(image);
+              if (actual && actual !== expectedMp) conflicts.add(`${field}: MP${actual}`);
+            }
+          }
+        }
+        if (conflicts.size) errors.push(`Marketplace photo ID mismatch: listing MP${expectedMp}, ${[...conflicts].join('; ')}. Supply matching photos or leave those image cells empty.`);
+      }
     }
 
     const statusCell = safeCol(cells, 'status');

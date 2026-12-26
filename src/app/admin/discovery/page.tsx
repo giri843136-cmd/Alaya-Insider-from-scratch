@@ -148,6 +148,7 @@ export default function AdminDiscovery() {
     unreachable: number;
     alreadyLocal: number;
     supplierUrls: number;
+    identityConflicts: number;
   } | null>(null);
   const [pulling, setPulling] = useState(false);
   const [pullResult, setPullResult] = useState<{
@@ -223,6 +224,7 @@ export default function AdminDiscovery() {
           unreachable: b.unreachable ?? 0,
           alreadyLocal: b.alreadyLocal,
           supplierUrls: b.supplierUrls,
+          identityConflicts: b.identityConflicts ?? 0,
         });
       }
     } catch {
@@ -356,10 +358,11 @@ export default function AdminDiscovery() {
         setSupplierBacklog((prev) =>
           prev && last
             ? {
-                pending: last.remaining ?? prev.pending,
-                unreachable: prev.unreachable,
-                alreadyLocal: prev.alreadyLocal + (last.downloaded ?? 0),
-                supplierUrls: prev.supplierUrls,
+                pending: last.backlog?.pending ?? prev.pending,
+                unreachable: last.backlog?.unreachable ?? prev.unreachable,
+                alreadyLocal: last.backlog?.alreadyLocal ?? prev.alreadyLocal,
+                supplierUrls: last.backlog?.supplierUrls ?? prev.supplierUrls,
+                identityConflicts: last.backlog?.identityConflicts ?? prev.identityConflicts,
               }
             : prev,
         );
@@ -517,11 +520,18 @@ export default function AdminDiscovery() {
           </dl>
         )}
 
+        {supplierBacklog && supplierBacklog.identityConflicts > 0 && (
+          <p className="mb-3 text-[11px] text-amber-800">
+            {supplierBacklog.identityConflicts.toLocaleString()} listings have conflicting marketplace photo IDs. They are excluded from downloading to avoid saving another product’s photo.
+            Review the photo repair queue in Admin Analytics.
+          </p>
+        )}
+
         {supplierBacklog && supplierBacklog.unreachable > 0 && (
           <p className="mb-3 text-[11px] text-amber-800">
             {supplierBacklog.unreachable.toLocaleString()} photographs are refused by the supplier&rsquo;s
-            server. They still show on your site from the original link; they just cannot be
-            photo-searched. One clear reason, not a mystery — see below.
+            server. Original links are retained; a placeholder may appear if the supplier cannot serve the image. They cannot be
+            photo-searched from a local copy. One clear reason, not a mystery — see below.
           </p>
         )}
 

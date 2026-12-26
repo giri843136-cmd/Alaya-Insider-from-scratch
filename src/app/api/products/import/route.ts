@@ -288,6 +288,7 @@ export async function POST(req: NextRequest) {
     // browser-downloaded archive is accepted as the transport. It is read
     // FIRST, and a picture it supplies is already on disk before the download
     // pass runs — so a link that can still be fetched is REUSED, not duplicated.
+    const originalCsv = csv;
     let archiveReport: Awaited<ReturnType<typeof import('@/lib/supplier-image-archive').storeArchiveImages>> | null = null;
     let archiveError: string | null = null;
     if (imageArchiveBytes) {
@@ -334,7 +335,7 @@ export async function POST(req: NextRequest) {
           return null;
         }
       : undefined;
-    const parsed = parseImportCsv(csv, { resolveImageUrl });
+    const parsed = parseImportCsv(csv, { resolveImageUrl, originalCsv });
     // "Leftover" means a link with NO stored image behind it — not a link whose
     // text shape the string rewriter could not match. The panel must not report
     // a problem the rows do not have.

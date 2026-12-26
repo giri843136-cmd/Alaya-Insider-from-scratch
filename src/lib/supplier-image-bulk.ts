@@ -42,6 +42,7 @@
  */
 import getDb from './db';
 import { HAS_LOCAL_IMAGE_SQL } from './image-integrity';
+import { imageMatchesSlug } from './mp-id';
 import { fetchRemoteImage, isFetchableImageUrl, storeImageLocally, supplierImageKey } from './image-intake';
 import {
   SLICE_MS,
@@ -61,8 +62,7 @@ import {
  * always answer, and the next slice continues from the cursor.
  */
 const TIME_BUDGET_MS = SLICE_MS;
-/** Rows claimed per query. Small enough to be fair, large enough to be quick. */
-const CHUNK = 25;
+const SLICE_CANDIDATE_LIMIT = 250;
 /**
  * Concurrency: the CDN is a public shop, not a scraping target.
  *
@@ -134,26 +134,20 @@ const PENDING_SQL = `
     OR COALESCE(updated_at, '') < datetime('now', '${RETRY_AFTER}')
   )`;
 
-function claimable(limit: number): Row[] {
-  return getDb()
-    .prepare(
-      `SELECT id, slug, primary_image FROM products
-        WHERE ${PENDING_SQL}
-        ORDER BY (COALESCE(image_source, '') = 'supplier-permissioned-unreachable'), id
-        LIMIT ?`,
-    )
-    .all(limit) as Row[];
-}
-
-/** Rows still to do, by the same definition the claimer uses. */
-function countPending(): number {
-  try {
-    return Number(
-      (getDb().prepare(`SELECT COUNT(*) AS n FROM products WHERE ${PENDING_SQL}`).get() as { n: number })?.n ?? 0,
-    );
-  } catch {
-    return 0;
+function claimable(): Row[] {
+  const statement = getDb().prepare(
+    `SELECT id, slug, primary_image FROM products
+      WHERE ${PENDING_SQL}
+      ORDER BY (COALESCE(image_source, '') = 'supplier-permissioned-unreachable'), id`,
+  );
+  const rows = (typeof statement.iterate === 'function' ? statement.iterate() : statement.all()) as Iterable<Row>;
+  const ready: Row[] = [];
+  for (const row of rows) {
+    // A supplier variant ID must not be erased by the local hashed filename.
+    if (imageMatchesSlug(row.primary_image, row.slug)) ready.push(row);
+    if (ready.length >= SLICE_CANDIDATE_LIMIT) break;
   }
+  return ready;
 }
 
 /**
@@ -167,6 +161,13 @@ async function fetchOne(
   row: Row,
   deps: BulkDeps,
 ): Promise<{ ok: true } | { ok: false; reason: string }> {
+  if (!imageMatchesSlug(row.primary_image, row.slug)) {
+    return { ok: false, reason: 'marketplace photo ID mismatch; repair source listing first' };
+  }
+  const latest = getDb().prepare('SELECT slug,primary_image FROM products WHERE id=? AND deleted_at IS NULL').get(row.id) as Row | undefined;
+  if (!latest || latest.primary_image !== row.primary_image || latest.slug !== row.slug) {
+    return { ok: false, reason: 'listing changed before photo retrieval' };
+  }
   if (!isFetchableImageUrl(row.primary_image)) {
     return { ok: false, reason: 'not an allowlisted supplier host' };
   }
@@ -209,14 +210,15 @@ async function fetchOne(
   // POINT THE ROW AT THE FILE, and record that it is now local so the next run
   // does not repeat the work. `image_source` keeps the supplier permission
   // (it was granted) while saying the file itself is ours.
-  getDb()
+  const written = getDb()
     .prepare(
       `UPDATE products
           SET primary_image = ?, thumbnail = ?, image_source = 'supplier-permissioned-local',
               updated_at = datetime('now')
-        WHERE id = ?`,
+        WHERE id = ? AND slug = ? AND primary_image = ? AND deleted_at IS NULL`,
     )
-    .run(stored.localPath, stored.localPath, row.id);
+    .run(stored.localPath, stored.localPath, row.id, row.slug, row.primary_image);
+  if (!written.changes) return { ok: false, reason: 'listing changed during photo retrieval' };
   return { ok: true };
 }
 
@@ -230,14 +232,22 @@ export function supplierImageBacklog(): {
   alreadyLocal: number;
   /** Catalogue rows that hold a supplier link of any kind. */
   supplierUrls: number;
+  /** Source mentions a different marketplace product; never fetch it. */
+  identityConflicts: number;
 } {
   try {
     const db = getDb();
-    const supplierUrls = Number(
-      (
-        db.prepare("SELECT COUNT(*) AS n FROM products WHERE deleted_at IS NULL AND primary_image LIKE 'http%'").get() as { n: number }
-      )?.n ?? 0,
-    );
+    let supplierUrls = 0, identityConflicts = 0, pending = 0, unreachable = 0;
+    const scan = db.prepare(`SELECT slug,primary_image,image_source,
+       CASE WHEN ${PENDING_SQL} THEN 1 ELSE 0 END AS pending
+       FROM products WHERE deleted_at IS NULL AND primary_image LIKE 'http%'`);
+    const rows = (typeof scan.iterate === 'function' ? scan.iterate() : scan.all()) as Iterable<Row & {image_source:string;pending:number}>;
+    for (const row of rows) {
+      supplierUrls++;
+      if (!imageMatchesSlug(row.primary_image,row.slug)) { identityConflicts++; continue; }
+      if (row.pending) pending++;
+      if (row.image_source==='supplier-permissioned-unreachable') unreachable++;
+    }
     /**
      * COUNT THE FILE, NOT THE MARKER.
      *
@@ -262,27 +272,17 @@ export function supplierImageBacklog(): {
           .get() as { n: number }
       )?.n ?? 0,
     );
-    const unreachable = Number(
-      (
-        db
-          .prepare(
-            "SELECT COUNT(*) AS n FROM products WHERE deleted_at IS NULL AND image_source = 'supplier-permissioned-unreachable'",
-          )
-          .get() as { n: number }
-      )?.n ?? 0,
-    );
-    return { pending: countPending(), unreachable, alreadyLocal, supplierUrls };
+    return { pending, unreachable, alreadyLocal, supplierUrls, identityConflicts };
   } catch {
-    return { pending: 0, unreachable: 0, alreadyLocal: 0, supplierUrls: 0 };
+    return { pending: 0, unreachable: 0, alreadyLocal: 0, supplierUrls: 0, identityConflicts: 0 };
   }
 }
 
 /**
  * Run the downloader for as long as its budget allows.
  *
- * Concurrency is small and deliberate. Each worker claims a CHUNK of rows, so
- * four workers never fight over the same row, and a row that fails is counted
- * once with its reason.
+ * Concurrency is small and deliberate. Workers share one monotonically
+ * advancing cursor, so the same row cannot be requested twice in one run.
  */
 /**
  * Optional collaborators, injected only by tests.
@@ -331,47 +331,36 @@ export async function pullSupplierImages(deps: BulkDeps = {}): Promise<BulkImage
    */
   let consecutive403 = 0;
   const STOP_AFTER_403 = 40;
+  const queue = claimable();
+  let cursor = 0;
 
   const worker = async () => {
-    for (;;) {
-      if (Date.now() > deadline) return;
-      if (consecutive403 >= STOP_AFTER_403) return;
-      const before = downloaded + failed;
-      const batch = claimable(CHUNK);
-      if (batch.length === 0) return;
-      for (const row of batch) {
-        if (Date.now() > deadline) return;
-        const result = await fetchOne(row, deps);
-        if (result.ok) {
-          downloaded += 1;
-          consecutive403 = 0;
-        } else {
-          if (/\b403\b/.test(result.reason)) consecutive403 += 1;
-          failed += 1;
-          tally(result.reason);
-          // DURABLE. A local Map died with the request, which is why the owner's
-          // panel could say "413 rows were refused" and never say by what.
-          recordFailure('supplier-images', result.reason, row.primary_image);
-          // A row we cannot fetch is MARKED so it is not retried forever: the
-          // supplier URL stays (it still renders) and the reason is kept.
+    while (cursor < queue.length) {
+      if (Date.now() > deadline || consecutive403 >= STOP_AFTER_403) return;
+      const row = queue[cursor++];
+      const result = await fetchOne(row, deps);
+      if (result.ok) {
+        downloaded += 1;
+        consecutive403 = 0;
+      } else {
+        if (/\b403\b/.test(result.reason)) consecutive403 += 1;
+        failed += 1;
+        tally(result.reason);
+        recordFailure('supplier-images', result.reason, row.primary_image);
+        // Do not mark a replacement image unreachable if an editor changed
+        // the listing while this download was in flight.
+        if (!result.reason.startsWith('listing changed')) {
           try {
-            getDb()
-              .prepare(
-                `UPDATE products
-                    SET image_source = 'supplier-permissioned-unreachable',
-                        updated_at = datetime('now')
-                  WHERE id = ? AND COALESCE(image_source, '') NOT IN ('supplier-permissioned-local')`,
-              )
-              .run(row.id);
-          } catch {
-            /* the counter is the record; the marker is a courtesy */
-          }
+            getDb().prepare(`UPDATE products
+              SET image_source = 'supplier-permissioned-unreachable', updated_at = datetime('now')
+              WHERE id = ? AND slug = ? AND primary_image = ? AND deleted_at IS NULL
+              AND COALESCE(image_source, '') NOT IN ('supplier-permissioned-local')`)
+              .run(row.id, row.slug, row.primary_image);
+          } catch { /* the durable failure report remains available */ }
         }
-        // Politeness between requests. Without it, four simultaneous workers look
-        // exactly like a scraper to a CDN that is already saying no.
-        if (POLITE_GAP_MS > 0 && !deps.fetchImpl) {
-          await new Promise((r) => setTimeout(r, POLITE_GAP_MS));
-        }
+      }
+      if (POLITE_GAP_MS > 0 && !deps.fetchImpl) {
+        await new Promise((r) => setTimeout(r, POLITE_GAP_MS));
       }
     }
   };
@@ -389,7 +378,7 @@ export async function pullSupplierImages(deps: BulkDeps = {}): Promise<BulkImage
    * queue empties because the rows are parked, and calling that complete would
    * put a green tick over a catalogue that still has no local photographs.
    */
-  const outstanding = Math.max(0, backlog.supplierUrls - backlog.alreadyLocal);
+  const outstanding = backlog.supplierUrls; // Remote and local are disjoint populations.
   const complete = outstanding === 0;
   const topReason = grouped[0];
 
@@ -401,7 +390,7 @@ export async function pullSupplierImages(deps: BulkDeps = {}): Promise<BulkImage
    */
   const durable = jobFailures('supplier-images', 5);
   saveJob('supplier-images', {
-    status: complete ? 'done' : downloaded === 0 && failed > 0 ? 'stalled' : 'running',
+    status: complete ? 'done' : backlog.pending===0 || (downloaded === 0 && failed > 0) ? 'stalled' : 'running',
     state: {
       downloaded,
       failed,
@@ -409,11 +398,14 @@ export async function pullSupplierImages(deps: BulkDeps = {}): Promise<BulkImage
       alreadyLocal: Number(backlog.alreadyLocal),
       supplierUrls: Number(backlog.supplierUrls),
       unreachable: Number(backlog.unreachable),
+      identityConflicts: Number(backlog.identityConflicts),
     },
     note: complete
-      ? `${backlog.alreadyLocal} supplier photographs are stored on this server.`
-      : downloaded === 0 && topReason
-        ? `Refused by the image host: ${topReason.reason}`
+      ? `${backlog.alreadyLocal} photographs are stored on this server.`
+      : backlog.identityConflicts > 0 && backlog.pending === 0
+        ? `${backlog.identityConflicts} mismatched marketplace photo IDs require source review.`
+        : downloaded === 0 && topReason
+        ? `No photos stored: ${topReason.reason}`
         : `${downloaded} stored this pass, ${outstanding} to go.`,
   });
 
@@ -447,17 +439,19 @@ export async function pullSupplierImages(deps: BulkDeps = {}): Promise<BulkImage
     // Whether the driver should call again immediately. Distinct from
     // `complete`: out of budget with rows still parked-for-retry is not more
     // work right now, and looping on it would hammer a host that said no.
-    moreWork: !complete && backlog.pending > 0,
+    moreWork: !complete && !blocked && backlog.pending > 0,
     elapsedMs: Date.now() - started,
     blocked,
-    message: complete
+    message: backlog.identityConflicts > 0 && backlog.pending === 0 && !blocked
+      ? `${backlog.identityConflicts.toLocaleString()} listings have mismatched marketplace photo IDs. They were not downloaded. Review Admin Analytics → Full marketplace photo repair queue. ${outstanding.toLocaleString()} remote links remain.`
+      : complete
       ? downloaded > 0
         ? `Done. ${backlog.alreadyLocal} supplier photographs are now stored on the site.`
         : 'Nothing to pull — every supplier photograph is already stored on this server.'
       : blocked && downloaded === 0
-        ? `The supplier's image host is refusing every request (${topReason?.reason ?? 'HTTP 403'}). This is a block on their side, not a fault in your catalogue or your server — the photographs still display on your site from the original links, and they are left exactly as they are. Retrying today will not help; these rows are set aside and re-tried automatically in 3 days.`
+        ? `The supplier's image host is refusing every request (${topReason?.reason ?? 'HTTP 403'}). This is a block on their side, not a fault in your catalogue or your server — the original links are left untouched; the site may show a placeholder. Retrying today will not help; these rows are set aside and re-tried automatically in 3 days.`
       : downloaded === 0 && topReason
-        ? `Nothing stored this pass. ${topReason.count.toLocaleString()} row${topReason.count === 1 ? '' : 's'}: ${topReason.reason}. The supplier link is untouched and still shows on your site; these rows are retried in 3 days.`
+        ? `Nothing stored this pass. ${topReason.count.toLocaleString()} row${topReason.count === 1 ? '' : 's'}: ${topReason.reason}. The supplier link is untouched; these rows are retried in 3 days.`
         : topReason
           ? `Stored ${downloaded} this pass. ${outstanding.toLocaleString()} still to do — ${topReason.count.toLocaleString()} refused: ${topReason.reason}. Run again, or let the schedule finish it.`
           : `Stored ${downloaded} photographs. ${outstanding} still to do — run again, or let the schedule finish it.`,
