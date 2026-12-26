@@ -31,8 +31,8 @@ export default function Priority(){
     }catch(e){setMessage(e instanceof Error && e.name==='Error'?e.message:'Invalid CSV. Check the template and field counts.');}
   }
   return <section className="mb-5 rounded-xl border bg-white p-5 text-sm">
-    <h2 className="font-semibold">Priority product review</h2>
-    <p className="my-2">Up to 500 published listings ranked by lifetime clicks, then views. A valid URL format or matching photo ID still needs a manual check of the retailer page and exact variant.</p>
+    <h2 className="font-semibold">Retailer checks and commission matching</h2>
+    <p className="my-2">This list includes missing destinations and sold-out products. It checks up to 500 published listings by lifetime clicks, then views. Use the Growth worklist below for department-balanced editorial picks. A valid URL format or matching photo ID still needs a manual check of the retailer page and exact variant.</p>
     {!report&&<button type="button" className="rounded bg-forest px-4 py-3 text-white" onClick={load}>Check top 500</button>}
     <p role="status">{message}</p>
     {report&&<>

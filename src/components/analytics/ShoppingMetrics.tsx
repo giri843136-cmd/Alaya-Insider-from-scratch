@@ -22,7 +22,11 @@ export default function ShoppingMetrics(){
     const searches=new WeakSet<HTMLElement>();
     let frame=0;
     const inspect=()=>{
-      document.querySelectorAll<HTMLElement>('[data-product-view]').forEach(element=>{
+      // Next can commit the incoming DOM before disposing the previous
+      // route's observer. Only the destination observer may log its view.
+      if(location.pathname!==path)return;
+      if(path.startsWith('/product/'))document.querySelectorAll<HTMLElement>('[data-product-view]').forEach(element=>{
+        if(!element.getClientRects().length)return;
         const id=element.dataset.productView;
         const selected=pending.current;
         if(selected && selected.to===path && path===location.pathname){
@@ -32,6 +36,7 @@ export default function ShoppingMetrics(){
         if(id&&/^[a-z0-9_-]{1,80}$/i.test(id)&&!seen.has(id)&&
           recordShoppingEvent('view_item',{item_id:id,items:[{item_id:id}]}))seen.add(id);
       });
+      if(path!=='/search')return;
       document.querySelectorAll<HTMLElement>('[data-shopping-search]').forEach(element=>{
         if(searches.has(element))return;
         const data=searchMetrics({count:element.dataset.shoppingSearch,photos:element.dataset.shoppingPhotos,
