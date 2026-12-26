@@ -1,0 +1,31 @@
+# Production recovery — 2026-12-26
+
+Baseline: live revision `daf3f0fa` matched main at audit time. The public version endpoint reported 57,636 products, external SQLite, persistent media and a verified December 25 backup. No production data, images, prices or affiliate links were changed during this work.
+
+## P0: search correctness
+
+Live /api/search, limit 6:
+- phone → headphones and phone bags
+- smartphone → handbags, a watch, tights, glasses and gloves
+- camera → camera-style handbags
+- washing machine → curtains described as machine washable
+- refrigerator → storage containers described as fridge-safe
+- sofa → both sofas and sofa covers
+- dog food → children's clothing and bags (fuzzy matches)
+- hammer → hammered-finish homeware and sneakers
+- book → jewellery and bed linen
+- notebook → laptop totes and backpacks
+- %_ → arbitrary recently published products due to SQL LIKE wildcard semantics
+
+Search, filter results and autocomplete now share additional explicit product classes, compound product-class parsing and accessory exclusions. Unknown product classes must have name/brand evidence rather than a mere marketing-description or tag reference. LIKE operators in user text are escaped. Explicit accessory queries remain supported. A catalogue with no matching product should return zero rather than fake relevance; laptop, football and socks were already empty at baseline and require inventory verification before acquiring more stock from approved feeds.
+
+Tests: search/fuzzy 26 suites, 284 tests; shopper-copy and rail-product 2 suites, 12 tests; Next route type generation and TypeScript passed on the isolated checkout (Node 24, production targets Node 22). This is not a production deployment verification.
+
+## SEO and conversion baseline
+
+- robots.txt and sitemap.xml returned 200, valid root sitemap index; shards contained 45,000 and 13,284 URLs respectively. Page 2 of /products had a self-canonical; /search?q=phone was noindex,follow. These existing SEO repairs were live.
+- Eight deterministic sampled product URLs returned 200, had canonical URLs and H1s. Two SEO titles retained marketplace barcodes that the H1 already removed. Generated SEO titles now use the cleaned label, retaining authored editorial overrides and stable URLs.
+- Several sampled metadata descriptions contained raw retailer promotional prose; editorial work is still needed for unique, buyer-focused content, verified specifications and factual comparison. Do not bulk generate fabricated reviews or claims.
+- Public version counters were 17 affiliate click records, 17 regional mirror records and zero page view records. These are not sales or commissions. Verify GA4 consent-aware event collection and affiliate network reporting against real dashboard figures.
+- No search ranking or indexing claims can be verified without Google Search Console. Obtain the last complete 28-day performance and page indexing baseline, audit search intent and catalogue coverage, and prioritize high-value categories and comparison guides.
+- Next verification: live deployment revision and repeat P0 canaries; test product links, mobile navigation, look builder and merchant destinations in a browser. No dummy purchases or affiliate click inflation. Audit actual inventory/campaign availability for empty searches, add only verified matching products. Preserve the current catalogue and existing referral parameters.

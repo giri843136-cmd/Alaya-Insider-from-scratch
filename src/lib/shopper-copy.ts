@@ -17,6 +17,19 @@ export function shopperText(input: unknown): string {
     .filter(part => !snapshot.test(part) && !internal.test(part)).join(' ').trim();
 }
 
+// Feed-generated SEO titles frequently repeat the uncleaned shelf label,
+// including a trailing barcode, immediately before the site name. Preserve
+// authored editorial titles; only clean the exact generated title.
+function listingSeoTitle(row: Record<string, unknown>): string {
+  const title = shopperText(row.seo_title);
+  const rawName = String(row.name || '').trim();
+  const suffix = title.match(/\s+[|–—-]\s+Alaya Insider$/i)?.[0] || '';
+  if (rawName && title.slice(0, title.length - suffix.length).trim() === rawName) {
+    return railLabel(rawName) + suffix;
+  }
+  return title;
+}
+
 export function listingNotes(row: Record<string, unknown>) {
   const supplier = /through the campaign link/i.test(String(row.why_we_recommend || ''));
   const description = shopperText(row.short_description);
@@ -32,7 +45,7 @@ export function listingNotes(row: Record<string, unknown>) {
   return {
     name: railLabel(String(row.name || '')),
     image_alt: railLabel(String(row.image_alt || '')),
-    seo_title: shopperText(row.seo_title),
+    seo_title: listingSeoTitle(row),
     seo_description: shopperText(row.seo_description),
     short_description: description,
     full_description: full.replace(/\s+/g,' ')===description.replace(/\s+/g,' ')?'':full,

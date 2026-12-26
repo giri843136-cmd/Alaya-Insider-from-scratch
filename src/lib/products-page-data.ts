@@ -6,7 +6,7 @@ import { atelierMatches } from './atelier-matches';
 import { expandSearchAliases } from './search-aliases';
 import { collapseSynonymousWords } from './search-synonyms';
 import { productTypeFilter, productTypeIntent } from './product-search-relevance';
-import { normalizeSearchInput } from './search-input';
+import { normalizeSearchInput, literalSearchPattern } from './search-input';
 import { publicProducts } from '@/lib/public-product';
 import { rankByFuzzy, suggestTerm, foldWords, parseQuery } from '@/lib/fuzzy-match';
 import { buildFuzzyPool, FUZZY_POOL_LIMIT, type PoolDb } from './search-candidates';
@@ -141,8 +141,8 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
   const intent = productTypeIntent(search, true);
   const likeText = search
     ? productTypeFilter(search, false, originalSearch) ?? {
-        sql: '(p.name LIKE ? OR p.short_description LIKE ? OR b.name LIKE ? OR p.tags LIKE ?)',
-        params: [`%${search}%`, `%${search}%`, `%${search}%`, `%${search}%`],
+        sql: "(p.name LIKE ? ESCAPE '!' OR b.name LIKE ? ESCAPE '!')",
+        params: [literalSearchPattern(search), literalSearchPattern(search)],
       }
     : undefined;
 
@@ -166,7 +166,7 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
   }
 
   const rankSearch = sort === 'relevance' && search && !outfit;
-  if (rankSearch) orderBy = 'ORDER BY CASE WHEN LOWER(p.name)=LOWER(?) THEN 0 WHEN p.name LIKE ? THEN 1 WHEN b.name LIKE ? THEN 2 ELSE 3 END, p.published_at DESC, p.id ASC';
+  if (rankSearch) orderBy = "ORDER BY CASE WHEN LOWER(p.name)=LOWER(?) THEN 0 WHEN p.name LIKE ? ESCAPE '!' THEN 1 WHEN b.name LIKE ? ESCAPE '!' THEN 2 ELSE 3 END, p.published_at DESC, p.id ASC";
   const rankByLook = sort === 'newest' && outfit && outfit.rank.length > 0;
   if (rankByLook) orderBy = 'ORDER BY ' + outfit.rank.join(', ') + ', p.created_at DESC, p.id ASC';
 
@@ -225,9 +225,7 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
       `).all(...state.params) as any[];
     };
     const pool = buildFuzzyPool(db as unknown as PoolDb, publishedRows, [...parseQuery(search).content, ...(intent?.type ?? [])], poolQuery) as any[];
-    const searchable = (row: any) => intent
-      ? `${row.name} ${row.brand_name || ''}`
-      : `${row.name} ${row.brand_name || ''} ${row.tags || ''} ${row.short_description || ''}`;
+    const searchable = (row: any) => `${row.name} ${row.brand_name || ''}`;
     let hits = rankByFuzzy(search, pool, searchable, 40);
     if (!hits.length && !intent) hits = rankByFuzzy(search, pool, searchable, 40, { relax: true });
     if (hits.length) {
@@ -269,7 +267,7 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
     ${whereState.sql}
     ${orderBy}
     LIMIT ? OFFSET ?
-  `).all(...whereState.params, ...(fuzzy ? fuzzyRank : rankByLook ? outfit.values : rankSearch ? [search, `%${search}%`, `%${search}%`] : []), limit, visible ? 0 : offset);
+  `).all(...whereState.params, ...(fuzzy ? fuzzyRank : rankByLook ? outfit.values : rankSearch ? [search, literalSearchPattern(search), literalSearchPattern(search)] : []), limit, visible ? 0 : offset);
 
   // Only publicProducts projects rows to the browser. Do not decode
   // discarded import JSON here. A single malformed gallery used to take

@@ -59,3 +59,8 @@ export function normalizeSearchInput(raw: string | null | undefined): Normalized
 export function hasSearchableText(raw: string | null | undefined): boolean {
   return normalizeSearchInput(raw).usable;
 }
+
+/** Bind literal visitor text, never allow LIKE's wildcard syntax to broaden it. */
+export function literalSearchPattern(query: string): string {
+  return '%' + query.replace(/[!%_]/g, (symbol) => '!' + symbol) + '%';
+}
