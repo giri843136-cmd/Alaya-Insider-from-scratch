@@ -11,7 +11,7 @@ import PaidLinkTag from '@/components/public/PaidLinkTag';
 import CtaLink from '@/components/public/CtaLink';
 import { enrichProductsWithLivePrice } from '@/lib/amazon-price';
 import { resolveVisitorStore } from '@/lib/geo';
-import { safeOutboundUrl } from '@/lib/outbound-url';
+import { comparisonDestination } from '@/lib/retailer-destination';
 import { parseIdList, parseStringList } from '@/lib/json-lists';
 import { countLiveComparisonProducts } from '@/lib/comparison-liveness';
 import { resolveDestination } from '@/lib/store-labels';
@@ -64,18 +64,6 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 // silently reloads the current page and looks like a working buy button.
 const MAX_COMPARISON_PRODUCTS = 8;
 
-const ctaUrl = (p: any) => {
-  const indiaOk = p.india_active !== 0 && p.india_active !== false;
-  const globalOk = p.global_active !== 0 && p.global_active !== false;
-  const amazonDirect = safeOutboundUrl(p.amazon_url);
-  const indiaUrl = indiaOk ? safeOutboundUrl(p.india_affiliate_url) : null;
-  const globalUrl = globalOk ? (safeOutboundUrl(p.global_affiliate_url) || safeOutboundUrl(p.us_affiliate_url)) : null;
-  if (p.live_store === 'us') {
-    return globalUrl || amazonDirect || indiaUrl || '';
-  }
-  return amazonDirect || indiaUrl || globalUrl || '';
-};
-
 /**
  * THE DISCLOSURE FOLLOWS THE LINK (owner, 2026-12-04). Every CTA on this page
  * printed "As an Amazon Associate I earn from qualifying purchases." — true for
@@ -83,11 +71,11 @@ const ctaUrl = (p: any) => {
  */
 const COMPANY_DISCLOSURE = 'We may earn a commission from qualifying purchases made through this link.';
 function disclosureFor(p: any): string {
-  const href = ctaUrl(p);
+  const { href, destination_type } = p.shop;
   if (!href) return COMPANY_DISCLOSURE;
   const destination = resolveDestination(
     href,
-    p.live_store === 'us' ? 'global' : 'india',
+    destination_type,
     p.global_store_label || p.india_store_label,
     p.brand_name,
   );
@@ -134,7 +122,8 @@ export default async function ComparisonPage({ params }: { params: Promise<{ slu
   // Geo-aware enrichment: India → .in, US → .com (fallback .in), others → .in.
   const hdrs = await headers();
   const geo = resolveVisitorStore(hdrs);
-  const products = await enrichProductsWithLivePrice(rawProducts, geo.store);
+  const enriched = await enrichProductsWithLivePrice(rawProducts, geo.store);
+  const products = enriched.map(p => ({ ...p, shop: comparisonDestination(p) }));
 
   return (
     <div className="container-page py-6 sm:py-10">
@@ -172,8 +161,8 @@ export default async function ComparisonPage({ params }: { params: Promise<{ slu
                 {p.best_for && <p className="mt-3 text-[12.5px] leading-relaxed text-ink-muted"><strong>Best for:</strong> {p.best_for}</p>}
                 {p.pros[0] && <p className="mt-2 text-[12.5px] text-forest">+ {p.pros[0]}</p>}
                 {p.cons[0] && <p className="mt-1 text-[12.5px] text-[#b12704]">− {p.cons[0]}</p>}
-                <CtaLink href={ctaUrl(p)} productId={p.id} productSlug={p.slug}
-                  destinationType={p.live_store === 'us' ? 'global' : 'india'} store={p.live_store || 'in'}
+                <CtaLink href={p.shop.href} productId={p.id} productSlug={p.slug}
+                  destinationType={p.shop.destination_type} store={p.shop.store}
                   className="mt-4 inline-flex rounded-md bg-forest px-5 py-2 text-[13px] font-semibold text-white">
                   {p.cta_text || 'Check Price'}
                 </CtaLink>
@@ -218,8 +207,8 @@ export default async function ComparisonPage({ params }: { params: Promise<{ slu
                   <td className="p-4 text-gray-500">Action</td>
                   {products.map((p: any) => (
                     <td key={p.id} className="p-4">
-                      <CtaLink href={ctaUrl(p)} productId={p.id} productSlug={p.slug}
-                        destinationType={p.live_store === 'us' ? 'global' : 'india'} store={p.live_store || 'in'}
+                      <CtaLink href={p.shop.href} productId={p.id} productSlug={p.slug}
+                        destinationType={p.shop.destination_type} store={p.shop.store}
                         className="inline-block px-4 py-2 bg-accent text-white text-xs rounded-md hover:bg-accent-light transition-colors">
                         {p.cta_text || 'Check Price'}
                       </CtaLink>

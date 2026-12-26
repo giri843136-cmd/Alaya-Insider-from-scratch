@@ -106,8 +106,9 @@ describe('the comparison CTA is guarded too', () => {
 
   it('derives its href through the outbound guard', () => {
     const page = read('src/app/(public)/compare/[slug]/page.tsx');
-    expect(page).toContain('safeOutboundUrl(p.amazon_url)');
-    expect(page).toContain('safeOutboundUrl(p.india_affiliate_url)');
+    expect(page).toContain('shop: comparisonDestination(p)');
+    expect(page).toContain('href={p.shop.href}');
+    expect(read('src/lib/retailer-destination.ts')).toContain('const raw = safeOutboundUrl(stored)');
   });
 
   it('renders a disabled note instead of an anchor when there is no destination', () => {
