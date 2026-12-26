@@ -1,15 +1,17 @@
+import {footPose,shoePair} from './footwear';
 import {tailor} from './tailor';
-import {weave,dressFromPhoto} from './textile';
+import {weave,applyFabric,type Fabric} from './textile';
 import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import {shoes,swatches,type Piece,type Role} from '@/lib/wardrobe';
 
 // Design study in the supplied standing pose, in metres. Never derive a size,
 // a unique silhouette or a texture from an ID. The product inset carries identity.
-export function applyStyle(root:T.Group,all:Piece[],male:boolean,signal?:AbortSignal,refresh?:()=>void){
+export function applyStyle(root:T.Group,all:Piece[],male:boolean,fabrics:Map<Piece,Fabric>=new Map()){
   const pick=(...roles:Role[])=>all.find(p=>roles.includes(p.role));
   const color=(p?:Piece,otherwise='#49413e')=>swatches[p?.shade||'']||otherwise;
   const shoe=pick(...shoes),ear=pick('earrings');
+  const flat=shoe&&['flat','jutti','trainer','loafer'].includes(shoe.role);
   const gold='#e7b968';
   const props=new T.Group();
   root.traverse(o=>{
@@ -17,11 +19,12 @@ export function applyStyle(root:T.Group,all:Piece[],male:boolean,signal?:AbortSi
     const m=o.material as T.MeshStandardMaterial;
     // Hide the original outfit under the new cut, including the straps.
     if(m.name==='satin'||m.name==='trim'||m.name==='gold')o.visible=false;
+    if(m.name==='skin'&&!male)footPose(o.geometry,!!flat);
     if(m.name==='patent'){
       m.color.set(color(shoe,'#332324'));
       o.visible=!shoe||shoe.role==='heel'&&!/sandal/i.test(shoe.name);
     }
-    if(m.name==='sole')m.color.set(color(shoe,'#352d28')).multiplyScalar(.55);
+    if(m.name==='sole'){o.visible=!flat;m.color.set(color(shoe,'#352d28')).multiplyScalar(.55);}
   });
   root.add(props);
   const place=(g:T.BufferGeometry,c:string,x:number,y:number,z:number,metal=false)=>{
@@ -48,12 +51,12 @@ export function applyStyle(root:T.Group,all:Piece[],male:boolean,signal?:AbortSi
     geo.computeVertexNormals();
     return place(geo,c,0,0,0);
   }
-  for(const [piece,mat] of tailor(props,all,male)){
+  for(const [piece,mat] of tailor(props,all,male,fabrics)){
     weave(piece,mat);
-    if(signal)void dressFromPhoto(piece,mat,signal).then(changed=>{
-      if(changed&&!signal.aborted)refresh?.();
-    }).catch(()=>{ /* Always keep the woven material if the source is unavailable. */ });
+    const fabric=fabrics.get(piece);
+    if(fabric)applyFabric(piece,mat,fabric);
   }
+  if(flat&&shoe)shoePair(props,shoe,color(shoe));
   const neutral='#b4a493';
   if(male){
     form(neutral,[[.07,1.39],[.058,1.54],[.04,1.58]]);
@@ -66,8 +69,8 @@ export function applyStyle(root:T.Group,all:Piece[],male:boolean,signal?:AbortSi
       form(neutral,[[.022,.81,x(.29)],[.029,.98,x(.29)],[.045,1.18,x(.21)],[.05,1.39,x(.178)]],1);
       oval(neutral,x(.29),.812,.002,.031,.068,.029);
       oval(neutral,x(.10),.143,-.014,.039,.079,.042);
-      oval(color(shoe),x(.10),.056,.04,.063,.054,.127);
-      oval(color(shoe),x(.10),.084,-.012,.06,.058,.079);
+      if(!flat)oval(color(shoe),x(.10),.056,.04,.063,.054,.127);
+      if(!flat)oval(color(shoe),x(.10),.084,-.012,.06,.058,.079);
     }
     if(ear){
       const c=color(ear,gold),stud=/stud/i.test(ear.name);
@@ -77,10 +80,6 @@ export function applyStyle(root:T.Group,all:Piece[],male:boolean,signal?:AbortSi
         place(new T.TorusGeometry(r,.0022,12,44),c,x(.075),1.576-r,.011,true).rotation.y=sign*.48;
         if(/drop|jhum|dangle/i.test(ear.name))oval(c,x(.075),1.572-2*r,.011,.009,.014,.009,true);
       }
-    }
-    if(shoe?.role==='flat'||shoe?.role==='jutti'){
-      oval(color(shoe),x(.099),.038,.109,.051,.033,.059);
-      if(shoe.role==='jutti')cord([[x(.061),.047,.108],[x(.1),.073,.119],[x(.14),.047,.108]],.0035,gold,true);
     }
     if(shoe&&(shoe.role==='sandal'||/sandal/i.test(shoe.name))){
       const c=color(shoe);
@@ -92,23 +91,16 @@ export function applyStyle(root:T.Group,all:Piece[],male:boolean,signal?:AbortSi
       place(new T.TorusGeometry(.044,.008,12,48),c,x(.101),.162,-.019).rotation.x=Math.PI/2;
       cord([[x(.14),.16,-.019],[x(.131),.116,.045],[x(.073),.055,.09]],.006,c);
     }
-    if(shoe?.role==='trainer'||shoe?.role==='loafer'){
-      oval(color(shoe),x(.102),.067,.042,.058,.067,.128);
-      oval(shoe.role==='trainer'?'#e9e5dd':'#382f2a',x(.102),.024,.052,.059,.022,.127);
-      if(shoe.role==='trainer'){
-        for(let j=0;j<5;j++)cord([[x(.076),.12-j*.004,.019+j*.015],[x(.1),.136-j*.004,.027+j*.015],[x(.129),.119-j*.004,.034+j*.015]],.0026,'#e4dfd7');
-      }else cord([[x(.054),.09,.063],[x(.1),.137,.07],[x(.148),.09,.063]],.008,color(shoe));
-    }
     const socks=pick('socks');
     if(socks)form(color(socks,'#faf5ed'),[[.046,.119,x(.1),-.018],[.051,.211,x(.098),-.02],[.056,.282,x(.096),-.021]],1.1);
     const wrist=sign<0?pick('watch'):pick('bracelet');
     if(wrist){
       const c=color(wrist,gold);
-      const band=place(new T.TorusGeometry(.029,wrist.role==='watch'?.009:.005,12,48),c,x(.279),.944,0,true);
+      const band=place(new T.TorusGeometry(.031,wrist.role==='watch'?.009:.005,12,48),c,x(.291),.944,0,true);
       band.rotation.x=Math.PI/2;
       if(wrist.role==='watch'){
-        oval(c,x(.279),.944,.036,.021,.021,.006,true);
-        oval('#282224',x(.279),.944,.042,.016,.016,.003);
+        oval(c,x(.291),.944,.036,.021,.021,.006,true);
+        oval('#282224',x(.291),.944,.042,.016,.016,.003);
       }
     }
     const shades=pick('shades');
@@ -135,7 +127,7 @@ export function applyStyle(root:T.Group,all:Piece[],male:boolean,signal?:AbortSi
     place(new RoundedBoxGeometry(w,h,.085,4,.021),c,.326,.638,.071);
     if(!tote)place(new RoundedBoxGeometry(w-.009,h*.49,.015,3,.007),c,.326,.638+h*.218,.112);
     for(const a of [-1,1])place(new T.TorusGeometry(.012,.0026,10,32),gold,.326+a*.068,.638+h*.42,.107,true);
-    cord([[.258,.638+h*.42,.105],[.264,.785,.04],[.293,.832,.013],[.363,.789,.045],[.394,.638+h*.42,.105]],.007,c);
+    cord([[.258,.638+h*.42,.105],[.264,.785,.04],[.293,.807,.002],[.363,.789,.045],[.394,.638+h*.42,.105]],.007,c);
     // Rolled leather piping follows the front panel.
     const l=.326-w*.46,r=.326+w*.46,lo=.638-h*.45,hi=.638+h*.43;
     cord([[l,hi,.113],[l,.636,.113],[l,lo+.012,.113],[l+.013,lo,.113],[.326,lo,.113],[r-.013,lo,.113],[r,lo+.012,.113],[r,.636,.113],[r,hi,.113]],.0018,c);

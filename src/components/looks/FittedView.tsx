@@ -5,7 +5,8 @@ import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js';
 
-import type {Piece} from '@/lib/wardrobe';
+import {readFabric,type Fabric} from './textile';
+import {clothing,type Piece} from '@/lib/wardrobe';
 import {applyStyle} from './style-forms';
 
 // A complete fitted set takes precedence. Style forms stay mounted across changes.
@@ -90,13 +91,31 @@ export default function FittedView({files,title,onReady,onFailure,stylePieces,ma
       for(const child of [...scene.children])body.add(child);
       scene.add(body);
       let props:T.Group|undefined;
-      let swatches:AbortController|undefined;
-      cleanup.push(()=>swatches?.abort());
-      function style(pieces:Piece[]){
-        swatches?.abort();
-        swatches=new AbortController();
+      // Piece objects are stable during accessory swaps. Reuse the measured
+      // fabric and only refit if the same clothing is still on screen.
+      const fabrics=new Map<Piece,Fabric>();
+      const pending=new Map<Piece,AbortController>();
+      cleanup.push(()=>{pending.forEach(c=>c.abort());pending.clear();fabrics.clear();});
+      function rebuild(pieces:Piece[]){
         if(props){body.remove(props);release(props);}
-        props=applyStyle(body,pieces,male,swatches.signal,()=>{if(!closed)draw();});
+        props=applyStyle(body,pieces,male,fabrics);
+      }
+      function style(pieces:Piece[]){
+        for(const [piece,c] of pending)if(!pieces.includes(piece)){c.abort();pending.delete(piece);}
+        for(const piece of fabrics.keys())if(!pieces.includes(piece))fabrics.delete(piece);
+        rebuild(pieces);
+        for(const piece of pieces){
+          if(!clothing.includes(piece.role)||pending.has(piece)||fabrics.has(piece))continue;
+          const c=new AbortController();
+          pending.set(piece,c);
+          void readFabric(piece,c.signal).catch(()=>null).then(fabric=>{
+            if(closed||c.signal.aborted||!latest.current?.includes(piece))return;
+            pending.delete(piece);
+            if(!fabric)return;
+            fabrics.set(piece,fabric);
+            try{rebuild(latest.current);draw();}catch{fail();}
+          });
+        }
       }
       if(latest.current)style(latest.current);
       const renderer=new T.WebGLRenderer({canvas:node,antialias:true,alpha:true});

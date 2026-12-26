@@ -1,5 +1,10 @@
 # Deployment readiness — ALAYA INSIDER
 
+## 2026-12-26 · Garment fit and catalogue review
+
+Verify the release identity, default look, a shoe swap and reordered search after deployment. No migration. Revert this release to roll back.
+
+
 ## 2026-12-26 · Default 3D outfit viewer
 
 Test /looks without query parameters, explicit photos, the product section, old shared links and viewer recovery. Generated previews remain estimates.

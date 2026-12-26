@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {lower,swatches,type Piece} from '@/lib/wardrobe';
+import {dressLength,hems,type DressLength} from '@/lib/dress-profile';
 import {fabricSample} from '@/lib/fabric-sample';
 
 function tile(data:Uint8Array,n:number,frequency:number,colour=false){
@@ -53,23 +54,36 @@ async function browserSample(piece:Piece,approved:string|null,signal:AbortSignal
     for(let i=0;i<256*256;i++){
       rgb[3*i]=rgba[4*i];rgb[3*i+1]=rgba[4*i+1];rgb[3*i+2]=rgba[4*i+2];
     }
-    return fabricSample(rgb,swatches[piece.shade],lower.includes(piece.role));
+    const patch=fabricSample(rgb,swatches[piece.shade],lower.includes(piece.role));
+    return patch?{patch,length:piece.role==='dress'?dressLength(rgb,patch):null}:null;
   }finally{
     signal.removeEventListener('abort',cancel);clearTimeout(timer);cancel();
   }
 }
 
-// Each material belongs to a single outfit generation. A delayed supplier
-// response cannot paint a replacement item, even when the role is unchanged.
-export async function dressFromPhoto(piece:Piece,m:T.MeshStandardMaterial,signal:AbortSignal){
-  if(!piece.slug||!piece.shade||!piece.image||piece.image.includes('photo-pending.svg'))return false;
+export type Fabric={patch:Uint8Array;length:DressLength|null};
+export async function readFabric(piece:Piece,signal:AbortSignal):Promise<Fabric|null>{
+  if(!piece.slug||!piece.shade||!piece.image||piece.image.includes('photo-pending.svg'))return null;
   const r=await fetch('/api/looks/fabric?item='+encodeURIComponent(piece.slug),{signal});
-  const rgb=r.status===200?new Uint8Array(await r.arrayBuffer()):r.status===204?
-    await browserSample(piece,r.headers.get('X-Atelier-Photo'),signal):null;
-  if(signal.aborted||!rgb||rgb.length!==36*36*3)return false;
+  if(r.status===204)return browserSample(piece,r.headers.get('X-Atelier-Photo'),signal);
+  if(r.status!==200)return null;
+  const patch=new Uint8Array(await r.arrayBuffer());
+  const key=r.headers.get('X-Dress-Length');
+  const length=key&&Object.hasOwn(hems,key)?key as DressLength:null;
+  return !signal.aborted&&patch.length===3888?{patch,length}:null;
+}
+
+export function applyFabric(piece:Piece,m:T.MeshStandardMaterial,{patch}:Fabric){
   const pixels=new Uint8Array(36*36*4);
-  for(let i=0;i<36*36;i++)pixels.set([rgb[i*3],rgb[i*3+1],rgb[i*3+2],255],i*4);
+  const mean=[0,0,0];
+  for(let i=0;i<patch.length;i++)mean[i%3]+=patch[i]/1296;
+  // Remove baked directional shading from solids. Repeating a shadow creates
+  // phantom stripes. Keep real print variation where the listing specifies it.
+  const variation=/print|floral|stripe|check|pattern|paisley|plaid/i.test(piece.name)?1:.07;
+  for(let i=0;i<1296;i++){
+    for(let c=0;c<3;c++)pixels[4*i+c]=Math.round(mean[c]+(patch[3*i+c]-mean[c])*variation);
+    pixels[4*i+3]=255;
+  }
   m.map?.dispose();m.map=tile(pixels,36,6,true);
   m.color.set(0xffffff);m.needsUpdate=true;
-  return true;
 }

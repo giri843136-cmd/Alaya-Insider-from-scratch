@@ -1,5 +1,10 @@
 # ALAYA INSIDER — Master Project Status Ledger
 
+## 2026-12-26 · Garment fit and catalogue review
+
+Outfit preview uses verified photo evidence for eligible dress lengths. Other cuts use title cues. Exact fit across the catalogue remains unverified.
+
+
 ## 2026-12-26 · Default 3D outfit viewer
 
 3D is the default in the outfit atelier. Product photos remain selectable. Product pages defer the lighter renderer until the outfit section approaches the viewport.

@@ -1,5 +1,10 @@
 # ALAYA INSIDER — First-Party Source File Inventory
 
+## 2026-12-26 · Garment fit and catalogue review
+
+Base b1b6a5d. Added src/components/looks/footwear.ts and src/lib/dress-profile.ts. Updated outfit rendering, catalogue search, fabric endpoint and tests.
+
+
 ## 2026-12-26 · Default 3D outfit viewer
 
 LookBoard, LiveReference, FittedView, OutfitPreview, Looks styles, public looks and product routes, looks API and catalogue preview regression tests.

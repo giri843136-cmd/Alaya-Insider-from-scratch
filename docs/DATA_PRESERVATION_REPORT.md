@@ -1,5 +1,10 @@
 # ALAYA INSIDER — Data Preservation & Recovery Verification Report
 
+## 2026-12-26 · Garment fit and catalogue review
+
+No schema or catalogue writes. Existing photo checks and fitted file priority retained. No new supplier photos stored in the repository.
+
+
 ## 2026-12-26 · Default 3D outfit viewer
 
 No schema or catalogue changes. The read-only looks response includes fitted availability for the selected look options.

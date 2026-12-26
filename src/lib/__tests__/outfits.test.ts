@@ -146,6 +146,8 @@ test('conflicting primary is never rendered and a later matching view resolves a
   expect(direct.anchor.image).toContain('photo-pending');
   expect(JSON.stringify(direct)).not.toContain(wrong);
   expect(findFashion(db,'red sandals','dress','Shoes')[0].shade).toBe('red');
+  expect(findFashion(db,'sandals women','dress','Shoes')[0].slug).toBe(id);
+  expect(findFashion(db,'men sandals')).toEqual([]);
   db.prepare('UPDATE products SET gallery_images=? WHERE slug=?').run(JSON.stringify([wrong,correct]),id);
   expect(wardrobePieces(db,[id])[0].image).toBe(correct);
   expect(outfit(db,id)?.anchor.image).toBe(correct);

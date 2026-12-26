@@ -10,6 +10,7 @@ type Preview={mode:Occasion;pieces:Piece[]};
 type LookData={anchor:Piece|null;male:boolean;looks:Preview[];fitted:string[]};
 export default function OutfitPreview({slug}:{slug:string}){
   const section=useRef<HTMLElement>(null);
+  const [missing,setMissing]=useState<string[]>([]);
   const [data,setData]=useState<LookData|null>(null);
   const [index,select]=useState(0);
   const [failed,fail]=useState(false);
@@ -53,7 +54,7 @@ export default function OutfitPreview({slug}:{slug:string}){
         <div className={css.tryOnModel}><LiveReference key={key||'study'} all={all} male={data.male} available={data.fitted} compact/></div>
       </div>}
       <div className={css.shelf}>{active.pieces.map(p=><Link key={p.slug} href={'/product/'+p.slug} prefetch={false}>
-        <div><img src={p.image} alt={p.name} loading="lazy" width="350" height="430" referrerPolicy="no-referrer" onError={e=>{e.currentTarget.hidden=true;}}/></div>
+        <div>{missing.includes(p.image)?<span className={css.unavailable}>Photo unavailable</span>:<img src={p.image} alt={p.name} loading="lazy" width="350" height="430" referrerPolicy="no-referrer" onError={()=>setMissing(prev=>[...prev,p.image])}/>}</div>
         <strong>{roleNames[p.role]}</strong><span>{p.name}</span>
       </Link>)}</div>
     </>:<p>Choosing pieces to wear with this item…</p>}

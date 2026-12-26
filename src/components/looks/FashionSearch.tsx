@@ -1,5 +1,5 @@
 'use client';
-import {useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import Link from 'next/link';
 import {outfitUrl,type Occasion,type Piece} from '@/lib/wardrobe';
 import css from './Looks.module.css';
@@ -11,6 +11,7 @@ export default function FashionSearch({mode,anchor,slot,picks=[],exclude=[],onPi
   const [found,setFound]=useState<Piece[]>([]);
   const [note,setNote]=useState('');
   const pending=useRef<AbortController|null>(null);
+  useEffect(()=>()=>pending.current?.abort(),[]);
   function reset(){pending.current?.abort();setFound([]);setNote('');}
   return <div className={css.find}>
     <form onSubmit={async e=>{

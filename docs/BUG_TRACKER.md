@@ -1,5 +1,10 @@
 # Bug Tracker — ALAYA INSIDER
 
+## 2026-12-26 · Garment fit and catalogue review
+
+Corrected a short default wrap dress, tiptoe flats, rear sleeve clipping, missing shirt under jackets, cropped catalogue images and inaccessible single-option swaps. Procedural studies remain approximations.
+
+
 ## 2026-12-26 · Default 3D outfit viewer
 
 Default and legacy links used the old image collage. The product detail section had no interactive model. Both now use the same 3D viewer.

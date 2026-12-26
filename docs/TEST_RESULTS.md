@@ -1,5 +1,10 @@
 # Test results — ALAYA INSIDER
 
+## 2026-12-26 · Garment fit and catalogue review
+
+Local TypeScript and changed-file lint passed. Selected Jest run passed 61 tests with 47 skipped. Chromium WebGL sampled the standing rig from five views including a wrap dress, loafers, trainers and jacket. Ten storefront pages responded with one H1 each.
+
+
 ## 2026-12-26 · Default 3D outfit viewer
 
 53 focused tests passed on base 5b094c1. The catalogue preview test now checks both storefront surfaces, default links, explicit photos and absence of the collage.
