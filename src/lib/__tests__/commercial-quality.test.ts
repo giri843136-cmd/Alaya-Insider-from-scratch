@@ -1,3 +1,5 @@
+import {recentDrops} from '../recent-drops';
+import {collapseSynonymousWords} from '../search-synonyms';
 import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -28,6 +30,15 @@ test('priority queue caps at 500, redacts links, filters unpublished products an
   expect(report.items[0]).toMatchObject({id:'high',markets:['IN'],flags:expect.arrayContaining(['Photo conflict','Missing photo','Confirm stock','Refresh price','Check variant'])});
   expect(JSON.stringify(report)).not.toContain('private-affiliate');
   expect(guideSets('linen')[0].products.every(p=>p.primary_image==='/shirt.jpg')).toBe(true);
+  const now=new Date().toISOString();
+  db.exec("UPDATE products SET availability='in_stock',currency='INR',current_price=1500 WHERE id='1'");
+  db.prepare(`INSERT INTO product_market_sync(product_id,source,previous_price,last_price,currency,last_availability,last_result,changed_at,checked_at)
+    VALUES ('1','supplier',1600,1500,'INR','in_stock','ok',?,?)`).run(now,now);
+  expect(recentDrops(db,['linen-shirt-1'],'in')).toEqual(['linen-shirt-1']);
+  expect(recentDrops(db,['linen-shirt-1'],'us')).toEqual([]);
+  expect(recentDrops(db,['linen-shirt-1'],'in',Date.now()+86400001)).toEqual([]);
+  db.exec("UPDATE product_market_sync SET last_result='failed'");
+  expect(recentDrops(db,['linen-shirt-1'],'in')).toEqual([]);
   db.close();fs.rmSync(dir,{recursive:true,force:true});
 });
 test('statement excludes reversals and pending, separates currencies and refuses duplicate transactions',()=>{
@@ -73,4 +84,11 @@ test.each(Object.entries(catalogues))('%s benchmarks 20 exact, misspelled, sugge
     expect(result.suggestions.filter(s=>s.type==='product'||s.type==='phrase').map(s=>s.label)).toContain(term);
     expect(parseBudget(term+' under ₹5,000')).toMatchObject({term,currency:'INR',amount:5000});
   }
+});
+
+test('repeated fabric in a full dress title preserves exact product intent',()=>{
+  const name='Symbol Denim Dress Denim Blue';
+  expect(collapseSynonymousWords(name)).toBe(name);
+  const result=buildSuggestions({products:[{name,slug:'blue-dress'}],categories:[],brands:[],collections:[],articles:[]},name);
+  expect(result.suggestions[0].href).toBe('/product/blue-dress');
 });

@@ -1,6 +1,6 @@
 'use client';
 
-import {useEffect} from 'react';
+import {useEffect,useRef} from 'react';
 import {usePathname} from 'next/navigation';
 import {useReportWebVitals} from 'next/web-vitals';
 import {itemMetrics,recordShoppingEvent,searchMetrics} from '@/lib/shopping-metrics';
@@ -12,6 +12,9 @@ function report(metric:Parameters<Parameters<typeof useReportWebVitals>[0]>[0]){
 
 export default function ShoppingMetrics(){
   const path=usePathname();
+  // Public search responses omit internal IDs. Carry the selected path in
+  // memory only and resolve it against the destination on same-tab navigation.
+  const pending=useRef<{from:string;to:string;until:number}|null>(null);
   useReportWebVitals(report);
   useEffect(()=>{
     if(!path||path.startsWith('/admin'))return;
@@ -21,6 +24,11 @@ export default function ShoppingMetrics(){
     const inspect=()=>{
       document.querySelectorAll<HTMLElement>('[data-product-view]').forEach(element=>{
         const id=element.dataset.productView;
+        const selected=pending.current;
+        if(selected && selected.to===path && path===location.pathname){
+          const data=itemMetrics(id,selected.from);
+          if(selected.until<Date.now() || (data&&recordShoppingEvent('select_item',data)))pending.current=null;
+        }
         if(id&&/^[a-z0-9_-]{1,80}$/i.test(id)&&!seen.has(id)&&
           recordShoppingEvent('view_item',{item_id:id,items:[{item_id:id}]}))seen.add(id);
       });
@@ -50,7 +58,12 @@ export default function ShoppingMetrics(){
         const href=new URL(anchor.href,location.href);
         if(href.origin!==location.origin||!/^\/product\/[^/]+\/?$/.test(href.pathname))return;
         const data=itemMetrics(selection.dataset.productSelection,path);
+        pending.current=null;
         if(data)recordShoppingEvent('select_item',data);
+        else if(!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey&&event.button===0&&
+          anchor.target!=='_blank'&&localStorage.getItem('alaya.consent')==='granted'){
+          pending.current={from:path,to:href.pathname,until:Date.now()+15000};
+        }
       }catch{/* Never impede navigation. */}
     };
     document.addEventListener('click',click,true);

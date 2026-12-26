@@ -16,6 +16,7 @@ export default function SavedList() {
   const [ready, setReady] = useState(false);
   // Slugs the catalogue no longer sells (archived/purged since they were
   // saved). The saved list lives in localStorage and outlives the products.
+  const [drops,setDrops]=useState<string[]>([]);
   const [gone, setGone] = useState<string[]>([]);
 
   useEffect(() => {
@@ -41,12 +42,14 @@ export default function SavedList() {
     // Chunk long lists to keep the URL below common proxy limits. Only hide
     // items if every batch succeeded; a partial outage must not erase a list.
     const chunks = Array.from({ length: Math.ceil(slugs.length / 20) }, (_, i) => slugs.slice(i * 20, (i + 1) * 20));
-    Promise.all(chunks.map((chunk) => fetch(`/api/products/available?slugs=${encodeURIComponent(chunk.join(','))}`, {
+    Promise.all(chunks.map((chunk) => fetch(`/api/products/available?watch=1&slugs=${encodeURIComponent(chunk.join(','))}`, {
       signal: controller.signal,
     }).then((res) => res.ok ? res.json() : null)))
       .then((batches) => {
         if (batches.some((data) => !data || !Array.isArray(data.slugs))) return;
         const live = new Set<string>(batches.flatMap((data) => data.slugs));
+        if(controller.signal.aborted)return;
+        setDrops(batches.flatMap(data=>Array.isArray(data.drops)?data.drops:[]));
         setGone(slugs.filter((slug) => !live.has(slug)));
       })
       .catch(() => {});
@@ -129,12 +132,14 @@ export default function SavedList() {
         </button>
       </div>
       <ShoppingListTools items={visibleItems} />
+      <p className="mb-4 text-sm text-ink-muted">When you open this list, we check for price drops recorded in the past week and confirmed in your market within 24 hours. Check the final price at the retailer.</p>
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
         {visibleItems.map((item) => (
           /* The saved list mounts after <RevealObserver> has run, so these
              cards are never registered by it — they carry their own one-shot
              entrance instead and are visible even if no observer exists. */
           <div key={item.slug} className="card-in">
+            {drops.includes(item.slug)&&<p className="mb-2 rounded-lg bg-[#e4ecd9] px-3 py-2 text-sm font-medium" role="status">Price drop recorded this week</p>}
             <ProductCard
               product={{ slug: item.slug, name: item.name, brand_name: item.brand, primary_image: item.image }}
             />
