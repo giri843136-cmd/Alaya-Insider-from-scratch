@@ -118,3 +118,61 @@ describe('the route accepts an uploaded feed', () => {
     expect(runner).toMatch(/fetchVcommissionFeed\(\{ body: options\.uploadedBody \}\)/);
   });
 });
+
+// The admin workaround must actually work for Tata CLiQ, even when a live URL
+// is unavailable. Test a late SKU beyond the old repeated 2,000-row window,
+// gzip handling, cross-campaign rejection, and read-only preview.
+describe('runner supports uploaded and compressed feeds without a download URL', () => {
+  const source = 'tatacliq';
+  const feed = Buffer.from('product_id,campaign_id,sale_price,availability\nT2000,10240,50,in stock\n');
+  const originalUrl = process.env.VCOMMISSION_TATACLIQ_FEED_URL;
+  beforeAll(() => {
+    delete process.env.VCOMMISSION_TATACLIQ_FEED_URL;
+    const db = getDb();
+    const insert = db.prepare(`INSERT INTO products(id,name,slug,sku,sync_source,status,current_price,availability) VALUES (?,?,?,?,?,'published',100,'in_stock')`);
+    db.transaction(() => {
+      for (let i = 0; i <= 2000; i++) {
+        const id = `tatacliq-${String(i).padStart(4, '0')}`;
+        insert.run(id, id, id, `T${i}`, source);
+      }
+    })();
+  });
+  afterAll(() => {
+    if (originalUrl === undefined) delete process.env.VCOMMISSION_TATACLIQ_FEED_URL;
+    else process.env.VCOMMISSION_TATACLIQ_FEED_URL = originalUrl;
+  });
+  const price = () => (getDb().prepare('SELECT current_price FROM products WHERE sku = ?').get('T2000') as {current_price: number}).current_price;
+  const storedCount = () => (getDb().prepare('SELECT COUNT(*) AS n FROM marketplace_feed_snapshot WHERE source = ?').get(source) as {n: number}).n;
+
+  it('dry-runs a late SKU from a supplied gzip feed without writing prices, ledger or snapshots', async () => {
+    const { gzipSync } = await import('node:zlib');
+    const { runSourceSync } = await import('@/lib/marketplace-sync/run');
+    const result = await runSourceSync({ source, uploadedBody: gzipSync(feed), dryRun: true });
+    expect(result).toMatchObject({ok: true, tracked: 2001, changed: 1, report: {matched: 1}});
+    expect(price()).toBe(100);
+    expect(storedCount()).toBe(0);
+    const ledger = getDb().prepare('SELECT COUNT(*) AS n FROM product_market_sync WHERE source = ?').get(source);
+    expect(ledger).toMatchObject({ n: 0 });
+  });
+
+  it('rejects a different campaign before storing its data', async () => {
+    const { runSourceSync } = await import('@/lib/marketplace-sync/run');
+    const result = await runSourceSync({ source, uploadedBody: Buffer.from(feed.toString().replace('10240', '10364')) });
+    expect(result.ok).toBe(false);
+    expect(result.error).toMatch(/campaign/i);
+    expect(price()).toBe(100);
+    expect(storedCount()).toBe(0);
+  });
+
+  it('applies an explicit valid upload then replays original gzip bytes without a configured URL', async () => {
+    const { gzipSync } = await import('node:zlib');
+    const { runSourceSync } = await import('@/lib/marketplace-sync/run');
+    const result = await runSourceSync({ source, uploadedBody: gzipSync(feed) });
+    expect(result).toMatchObject({ok: true, changed: 1, report: {matched: 1}});
+    expect(price()).toBe(50);
+    expect(storedCount()).toBe(1);
+    const replay = await runSourceSync({ source });
+    expect(replay).toMatchObject({ok: true, fromSnapshot: true, changed: 0, report: {matched: 1}});
+    expect(storedCount()).toBe(1);
+  });
+});

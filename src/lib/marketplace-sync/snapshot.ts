@@ -129,17 +129,18 @@ export type SnapshotDecision =
 export function chooseSnapshot(
   source: string,
   downloaded: { body: Buffer; rowCount: number; complete: boolean; origin: string } | null,
+  options: { dryRun?: boolean } = {},
 ): SnapshotDecision {
-  if (downloaded) {
-    saveSnapshot({ source, origin: downloaded.origin, body: downloaded.body, rowCount: downloaded.rowCount, complete: downloaded.complete });
-  }
-
-  const stored = latestSnapshot(source);
+  const savedId = downloaded && !options.dryRun
+    ? saveSnapshot({ source, origin: downloaded.origin, body: downloaded.body, rowCount: downloaded.rowCount, complete: downloaded.complete })
+    : null;
 
   if (downloaded && downloaded.complete) {
+    // Use the actual fresh bytes, not a second database read that could return
+    // an older snapshot after a failed save, a timestamp tie, or a dry run.
     return {
-      usable: true, snapshot: stored ?? {
-        id: 'live', source, origin: downloaded.origin, bytes: downloaded.body.length,
+      usable: true, snapshot: {
+        id: savedId ?? 'live', source, origin: downloaded.origin, bytes: downloaded.body.length,
         rowCount: downloaded.rowCount, complete: true,
         fetchedAt: new Date().toISOString(), ageHours: 0, body: downloaded.body,
       },
@@ -147,6 +148,7 @@ export function chooseSnapshot(
     };
   }
 
+  const stored = latestSnapshot(source);
   if (!stored) {
     return {
       usable: false,

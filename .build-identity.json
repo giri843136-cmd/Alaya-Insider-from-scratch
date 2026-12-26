@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "2654f1f6064241f9261606557d3b37d38917a968",
+  "commit": "94002bcb73881e7a46c5fab2204039addab45625",
   "branch": "compact-identity",
-  "committedAt": "2026-12-26T09:54:16+05:30",
+  "committedAt": "2026-12-26T04:31:26Z",
   "dirty": false,
-  "generatedAt": "2026-12-26T04:24:24.887Z",
+  "generatedAt": "2026-12-26T04:31:29.759Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
   "fileCount": 2463,
-  "digest": "fa751a2fd5f1cf6ac40293f3f8a63a5df1d4fd3619e98ac8e85a8d2af60dc6f8",
+  "digest": "3e3ed0fb2dba9deb257c73365b35d56db0c152958ef2b25b047f4ac3f91819a6",
   "files": [
     {
       "p": ".env.example",
@@ -67,8 +67,8 @@
     },
     {
       "p": ".github/workflows/marketplace-sync.yml",
-      "h": "c896ef4cc7c194f12582d99ce6b1e77b8ac402e5fbea9c271ebc30425affc303",
-      "s": 8293
+      "h": "29d70c48304a4ce3bc3067d9b75ec56c90f54bd6f5f3a948bcf0f760b1bbfabd",
+      "s": 7649
     },
     {
       "p": ".github/workflows/prod-db-guard.yml",
@@ -7957,8 +7957,8 @@
     },
     {
       "p": "src/app/api/admin/marketplace-sync/route.ts",
-      "h": "6711226bfb29cc600200b5bf65f3044c713ddabab7c98e0a7ef0efb3e2164460",
-      "s": 9046
+      "h": "c4bda7b0bd71d7cf09fcc1235e504af882d2bad25a8ac22abd52d887f79eb996",
+      "s": 9151
     },
     {
       "p": "src/app/api/admin/media/route.ts",
@@ -9957,8 +9957,8 @@
     },
     {
       "p": "src/lib/__tests__/marketplace-feed-upload.guard.test.ts",
-      "h": "88015108a8f6cd126c314d823868fa0d103a14c931cadd93320c4e9985ae4e81",
-      "s": 5498
+      "h": "67a606c218a6a94de076ab2f7d12ef1496bb85fac39b0eb2feb8f60839b0785e",
+      "s": 8695
     },
     {
       "p": "src/lib/__tests__/marketplace-multi-source.guard.test.ts",
@@ -10992,8 +10992,8 @@
     },
     {
       "p": "src/lib/__tests__/workflow-harness.guard.test.ts",
-      "h": "949663d392ef24e9aae5e051ceaa56e1d08d684b61219aa17c82d0ac7983ec94",
-      "s": 6607
+      "h": "24d83a7424c5fb7ec2b044c406233a03be57af825a4b99edc3a8fa36553bacaa",
+      "s": 7513
     },
     {
       "p": "src/lib/admin-assistant.ts",
@@ -11637,18 +11637,18 @@
     },
     {
       "p": "src/lib/marketplace-sync/run.ts",
-      "h": "515c8a9a1b8f15e791da2f42b9d2a7862d935d5151cea4cc73a95fe0360cc82f",
-      "s": 8661
+      "h": "6463696196744e25d602468c2e1f7627e75d5a56c9cd22b51628bdc7eadcf969",
+      "s": 10558
     },
     {
       "p": "src/lib/marketplace-sync/scheduler.ts",
-      "h": "cf075e7c4a5fe714202cbf12f77d2c96f7868a08949eb98a2d9005e0310a54a9",
-      "s": 11927
+      "h": "691bb8976430a5bf51ec2350a0cbff2c4a341bd82ef7b436fe52bce35ada1722",
+      "s": 12350
     },
     {
       "p": "src/lib/marketplace-sync/snapshot.ts",
-      "h": "6bc7d50590814248886d0cae23543610d55729fdbb0c30b7c234612a31730c07",
-      "s": 6165
+      "h": "656ee8670bfc8f828d551ed4c3b87d88cd1b2ac54a17dd02d0bf7fae9f8ddd03",
+      "s": 6397
     },
     {
       "p": "src/lib/marketplace-sync/sources.ts",
@@ -11662,8 +11662,8 @@
     },
     {
       "p": "src/lib/marketplace-sync/writer.ts",
-      "h": "84e619ecfc35cfa4eca3ac6c3d0b3c41672989666d855110023275cc134c2df3",
-      "s": 9688
+      "h": "b316589f516633472dc3e8abd6120ccf61c37e124f12ff75f24c4196afb34803",
+      "s": 9700
     },
     {
       "p": "src/lib/mcp-server.ts",
