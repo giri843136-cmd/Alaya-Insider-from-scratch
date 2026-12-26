@@ -9,7 +9,7 @@ import type {Piece} from '@/lib/wardrobe';
 import {applyStyle} from './style-forms';
 
 // A complete fitted set takes precedence. Style forms stay mounted across changes.
-export default function FittedView({files,title,onReady,onFailure,stylePieces,male}:{files:string[];title:string;onReady:()=>void;onFailure:()=>void;stylePieces?:Piece[];male:boolean}){
+export default function FittedView({files,title,onReady,onFailure,stylePieces,male,lite=false}:{lite?:boolean;files:string[];title:string;onReady:()=>void;onFailure:()=>void;stylePieces?:Piece[];male:boolean}){
   const canvas=useRef<HTMLCanvasElement>(null);
   const apply=useRef<((pieces:Piece[])=>void)|null>(null);
   const latest=useRef(stylePieces);
@@ -50,11 +50,11 @@ export default function FittedView({files,title,onReady,onFailure,stylePieces,ma
       cleanup.push(()=>node.removeEventListener('webglcontextlost',fail));
       const controller=new AbortController();
       cleanup.push(()=>controller.abort());
-      const mobile=window.innerWidth<760||(navigator as Navigator & {connection?:{saveData?:boolean}}).connection?.saveData;
-      const urls=files.length?files:male?[]:[mobile||typeof DecompressionStream==='undefined'
-        ? '/studio/bordeaux/Bordeaux-Lite.glb?v=r5'
-        : '/studio/bordeaux/Bordeaux-R5-Pro.glb.gz'];
-      const data=await Promise.all(urls.map(async url=>{
+      const mobile=lite||window.innerWidth<760||(navigator as Navigator & {connection?:{saveData?:boolean}}).connection?.saveData;
+      const lightBody='/studio/bordeaux/Bordeaux-Lite.glb?v=r5';
+      const detailedBody='/studio/bordeaux/Bordeaux-R5-Pro.glb.gz';
+      const urls=files.length?files:male?[]:[mobile||typeof DecompressionStream==='undefined'?lightBody:detailedBody];
+      async function download(url:string){
         const r=await fetch(url,{signal:controller.signal});
         if(!r.ok)throw Error();
         const bytes=await r.arrayBuffer();
@@ -64,6 +64,13 @@ export default function FittedView({files,title,onReady,onFailure,stylePieces,ma
           return new Response(stream).arrayBuffer();
         }
         return bytes;
+      }
+      const data=await Promise.all(urls.map(async url=>{
+        try{return await download(url);}
+        catch(error){
+          if(closed||url!==detailedBody)throw error;
+          return download(lightBody);
+        }
       }));
       if(closed)return;
       const loader=new GLTFLoader();
@@ -164,6 +171,6 @@ export default function FittedView({files,title,onReady,onFailure,stylePieces,ma
     }
     start().catch(()=>{if(!closed){dispose();onFailure();}});
     return dispose;
-  },[files,onReady,onFailure,male]);
+  },[files,onReady,onFailure,male,lite]);
   return <canvas tabIndex={0} aria-description="Drag to rotate, pinch to zoom, double-click a detail to focus. Use arrows to rotate, plus and minus to zoom, Home to reset." style={{visibility:"hidden"}} ref={canvas} aria-label={title}/>;
 }

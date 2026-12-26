@@ -1,5 +1,10 @@
 # ALAYA INSIDER — Data Preservation & Recovery Verification Report
 
+## 2026-12-26 · Default 3D outfit viewer
+
+No schema or catalogue changes. The read-only looks response includes fitted availability for the selected look options.
+
+
 ## 2026-12-26 · Browser fabric sampling
 
 Browser sampling runs in memory only. No image is uploaded and no CSP or supplier permissions changed.

@@ -370,7 +370,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           {atelierFile('products',product.slug)&&<ProductModel slug={product.slug} title={product.name}/>}
           {fitNote&&<Link className="my-3 block py-3 text-sm underline" href={'/buying-guides/'+fitNote.slug}>{fitNote.title} Try the calculator →</Link>}
           {styleable && <Link prefetch={false} className="studio-entry build-look" href={'/looks?piece='+product.slug}>
-            <span>Build an outfit with this piece</span><span aria-hidden="true">↗</span>
+            <span>Build a 3D outfit with this piece</span><span aria-hidden="true">↗</span>
           </Link>}
           {!soldOut && !product.conflict && fitting(product.name,product.category_name||'',product.subcategory_name||'') && (
             <Link className="studio-entry" href={'/showroom?piece='+encodeURIComponent(product.slug)+'#showroom/fashion'} prefetch={false}>

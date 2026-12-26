@@ -3,9 +3,7 @@ import {useEffect,useRef,useState} from 'react';
 import Link from 'next/link';
 import {type Piece, type Wardrobe, type Occasion, roleNames, swatches, outfitUrl} from '@/lib/wardrobe';
 import LiveReference from './LiveReference';
-import {looks,referenceFor} from '../showroom/catalogue-photos';
 import {fittingFiles} from '@/lib/fitted-outfit';
-import LookModel from './LookModel';
 import FashionSearch from './FashionSearch';
 import {personalPicks} from '@/lib/closet';
 import {getRecent} from '@/lib/recently-viewed';
@@ -22,7 +20,7 @@ function Picture({item,priority=false}:{item:Piece;priority?:boolean}){
 }
 function ChangeIcon(){return <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M4 8h15l-4-4M20 16H5l4 4"/></svg>;}
 type Choices = Record<string,number[]>;
-export default function LookBoard({data,initial,available=[],studio=false}:{studio?:boolean;data:Wardrobe;initial:Occasion;available?:string[]}){
+export default function LookBoard({data,initial,available=[],studio=true}:{studio?:boolean;data:Wardrobe;initial:Occasion;available?:string[]}){
   const {anchor,ensembles,market}=data;
   const [mode,changeMode]=useState(initial);
   const [choices,setChoices]=useState<Choices>({});
@@ -43,10 +41,9 @@ export default function LookBoard({data,initial,available=[],studio=false}:{stud
   const slugs=picks.map(p=>p.slug);
   const slot=plan.slots[edit];
   const colours=Array.from(new Set(all.map(p=>p.shade).filter(Boolean)));
-  const [view,setView]=useState<'model'|'photos'|'studio'>(studio?'studio':'model');
-  const url=outfitUrl(anchor.slug,mode,slugs)+(view==='studio'?'&view=studio':'');
+  const [view,setView]=useState<'studio'|'photos'>(studio?'studio':'photos');
+  const url=outfitUrl(anchor.slug,mode,slugs)+(view==='studio'?'&view=studio':'&view=photos');
   const [assets,setAssets]=useState(available);
-  const [focus,setFocus]=useState(0);
   const files=view==='studio'?fittingFiles(all,data.male,assets):[];
   const saved=useLooks();
   function personalise(){
@@ -73,7 +70,6 @@ export default function LookBoard({data,initial,available=[],studio=false}:{stud
     return ()=>{dialog.close();document.body.style.overflow=old;};
   },[slot]);
   function update(next:number[],reason:string,back=false){
-    setFocus(next.findIndex((v,i)=>v!==current[i])+1);
     setUndo(back?null:current);
     setChoices(prev=>({...prev,[mode]:next}));
     setEdit(-1);tell(reason);setLink('');
@@ -104,23 +100,18 @@ export default function LookBoard({data,initial,available=[],studio=false}:{stud
         <div className={css.kicker}>The outfit atelier</div>
         <h1>Complete the <em>look</em></h1>
         <p>One piece, four ways to wear it. Choose an occasion, then swap the details. {data.starters.length>0&&<a href="#start">Choose another piece ↓</a>}</p>
-        <Link target="_blank" rel="noopener" prefetch={false} className={css.demoLink} href="/looks/maison-edit">Try on 81 looks <span>Maison Edit demo ↗</span></Link>
       </header>
       <div className={css.tabs} role="group" aria-label="Occasion">
         {ensembles.map(e=><button key={e.mode} type="button" aria-pressed={mode===e.mode}
-          onClick={()=>{changeMode(e.mode);setFocus(0);setUndo(null);tell('');setLink('');}}>{e.mode}</button>)}
+          onClick={()=>{changeMode(e.mode);setUndo(null);tell('');setLink('');}}>{e.mode}</button>)}
       </div>
-      <div className={css.composition}>
+      <div className={css.composition} ref={preview}>
         <div className={css.previewBar} role="group" aria-label="Preview mode">
-          <button className={css.previewToggle} aria-pressed={view==='model'} onClick={()=>setView('model')}>Model image</button>
+          <button className={css.previewToggle} aria-pressed={view==='studio'} onClick={()=>setView('studio')}>3D model</button>
           <button className={css.previewToggle} aria-pressed={view==='photos'} onClick={()=>setView('photos')}>Product photos</button>
-          <button className={css.previewToggle} aria-pressed={view==='studio'} onClick={()=>setView('studio')}>3D study</button>
         </div>
-        {view!=='photos'?<div className={view==='studio'?css.styled:undefined}>
-          {view==='studio'?<LiveReference key={files.join('|')||'study'} all={all} male={data.male} available={assets}
-            photo={looks[referenceFor(anchor.role,data.male,anchor.name)]} focus={focus<all.length?focus:0}/>:
-            <><div className={css.modelWrap}><LookModel pieces={all} male={data.male} occasion={mode}/></div>
-            <p className={css.disclosure}>The illustration updates with your selections. Check the product photos for cuts, fabrics and prints.</p></>}
+        {view==='studio'?<div className={css.styled}>
+          <LiveReference key={files.join('|')||'study'} all={all} male={data.male} available={assets}/>
           <div className={css.miniStrip}>{all.map((p,i)=><button key={p.slug} type="button" disabled={!i||plan.slots[i-1].options.length<2}
             aria-label={(i?'Swap ':'Starting piece ')+roleNames[p.role]} onClick={()=>setEdit(i-1)}><Picture item={p}/>{i>0&&plan.slots[i-1].options.length>1&&<ChangeIcon/>}</button>)}</div>
         </div>:<div className={css.gallery} data-size={all.length}>

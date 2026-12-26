@@ -1,5 +1,10 @@
 # Test results — ALAYA INSIDER
 
+## 2026-12-26 · Default 3D outfit viewer
+
+53 focused tests passed on base 5b094c1. The catalogue preview test now checks both storefront surfaces, default links, explicit photos and absence of the collage.
+
+
 ## 2026-12-26 · Browser fabric sampling
 
 40 targeted checks passed. Chromium rejected a changed URL and decoded a 36 by 36 patch on the verified green dress in the fallback test.

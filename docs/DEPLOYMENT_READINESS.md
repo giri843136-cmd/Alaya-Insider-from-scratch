@@ -1,5 +1,10 @@
 # Deployment readiness — ALAYA INSIDER
 
+## 2026-12-26 · Default 3D outfit viewer
+
+Test /looks without query parameters, explicit photos, the product section, old shared links and viewer recovery. Generated previews remain estimates.
+
+
 ## 2026-12-26 · Browser fabric sampling
 
 After deployment confirm that the verified photo on a server miss reaches the client. Keep generated weaves when a sample fails.

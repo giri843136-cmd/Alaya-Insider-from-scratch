@@ -1,5 +1,10 @@
 # Implementation log — ALAYA INSIDER
 
+## 2026-12-26 · Default 3D outfit viewer
+
+Reserve canvas space, show a loading state, retry a failed detailed download with the lighter body and provide a WebGL recovery action. Keep the photo gallery and existing selections.
+
+
 ## 2026-12-26 · Browser fabric sampling
 
 Return the exact public supplier URL on a verified miss and match it to the current piece before anonymous image decoding.

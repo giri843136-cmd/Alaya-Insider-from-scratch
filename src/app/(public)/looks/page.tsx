@@ -18,7 +18,7 @@ export default async function LooksPage({searchParams}:{searchParams:Promise<Rec
   ensureDbReady();
   const params=await searchParams;
   const first=(key:string)=>typeof params[key]==='string'?params[key]:'';
-  const studio=first('view')==='studio';
+  const studio=first('view')!=='photos';
   const mode=occasionOf(first('occasion'));
   const slug=first('piece');
   const picks=parseLookPicks(first('picks'));

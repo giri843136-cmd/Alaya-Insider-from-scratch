@@ -32,17 +32,21 @@ test('showroom and catalogue entry points use still photographs', () => {
     expect(text).not.toMatch(/\b3D\b|<canvas|<Stage|\.\/viewer|from ['"]three/i);
   }
 });
-test('the outfit editor defaults to photos and mounts the viewer only on demand', () => {
+test('the editor and product page show 3D without an opt-in link or collage', () => {
   const editor = readFileSync('src/components/looks/LookBoard.tsx', 'utf8');
-  for (const label of ['Model image', 'Product photos']) {
-    expect(editor).toContain(label);
-  }
-  expect(editor).not.toMatch(/<canvas|<Stage|\.\/viewer|from ['"]three/i);
-  expect(editor).toContain("view==='studio'?<LiveReference");
-  expect(editor).toContain("studio?'studio':'model'");
-  expect(editor).toContain("view==='studio'?'&view=studio':''");
-  expect(editor).toContain('<LookModel');
+  const page = readFileSync('src/app/(public)/looks/page.tsx','utf8');
+  const product = readFileSync('src/components/looks/OutfitPreview.tsx','utf8');
+  expect(page).toContain("first('view')!=='photos'");
+  expect(editor).toContain("studio?'studio':'photos'");
+  expect(editor).toContain("view==='studio'?'&view=studio':'&view=photos'");
+  expect(editor).toContain('3D model');
+  expect(editor).toContain('Product photos');
   expect(editor).toContain('<FashionSearch');
+  expect(product).toContain('IntersectionObserver');
+  for(const surface of [product,editor]){
+    expect(surface).toContain('<LiveReference');
+    expect(surface).not.toMatch(/LookModel|Model image|collage|from ['"]three/i);
+  }
 });
 test.each([
   ['dress', false, 'Green Regular Fit Wrap Sheath Dress', 'wrap'],

@@ -152,3 +152,20 @@
 @media(max-width:540px){.previewBar .previewToggle{font-size:12px;padding-inline:5px}}
 
 .resetCamera{position:absolute;z-index:1;bottom:10px;left:8px;padding:9px;border:1px solid #ded5ca;border-radius:18px;background:#fffcf7ed;color:var(--ink);font-size:11px;cursor:pointer}
+
+/* Both entry points reserve the full viewport before the viewer downloads. */
+.styled .fitting,.tryOnModel .fitting{background:radial-gradient(ellipse at 45% 28%,#fffcf8,#e9dfd3);isolation:isolate}
+.styled .fitting{width:100%;height:clamp(420px,65svh,740px);aspect-ratio:auto}
+.tryOnModel{display:grid;gap:10px;flex:0 1 320px;min-width:0}
+.tryOnModel .fitting{height:clamp(370px,51svh,510px);width:100%}
+.tryOnModel .fitting canvas{position:absolute;inset:0;width:100%;height:100%;background:radial-gradient(ellipse 30% 2% at 50% 94%,#3c2f2229,transparent);cursor:grab}
+.tryOnModel .fitting canvas:active{cursor:grabbing}
+.liveNote{text-align:center;display:block}
+.liveNote small{display:block;font-size:11px;margin-top:3px}
+.loading3d,.failed3d{position:absolute;inset:0;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;text-align:center;font-size:13px;color:var(--ink);padding:16px}
+.loading3d span{width:28px;height:28px;border-radius:50%;border:2px solid #ded1bf;border-top-color:var(--tea);animation:turn3d .9s linear infinite}
+.failed3d img,.mini .failed3d img{width:100%;height:64%;object-fit:contain;mix-blend-mode:multiply}
+.failed3d button{border-radius:24px;background:var(--ink);color:white;padding:10px 20px;cursor:pointer}
+@keyframes turn3d{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.loading3d span{animation:none}}
+@media(max-width:540px){.styled .fitting{height:clamp(350px,55svh,515px)}.styled .miniStrip{max-height:55svh}.liveNote{font-size:11px}.tryOnModel{flex-basis:100%}.tryOnCopy{flex-basis:100%;max-width:none}}

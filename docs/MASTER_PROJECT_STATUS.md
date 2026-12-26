@@ -1,5 +1,10 @@
 # ALAYA INSIDER — Master Project Status Ledger
 
+## 2026-12-26 · Default 3D outfit viewer
+
+3D is the default in the outfit atelier. Product photos remain selectable. Product pages defer the lighter renderer until the outfit section approaches the viewport.
+
+
 ## 2026-12-26 · Browser fabric sampling
 
 Fabric sampling can also run in the browser for a server-verified supplier source.
