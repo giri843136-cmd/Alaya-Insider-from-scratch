@@ -1,3 +1,4 @@
+import {priorityAudit} from '@/lib/priority-audit';
 import { NextRequest, NextResponse } from 'next/server';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
@@ -18,7 +19,15 @@ async function handleCron(req: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
   const report = await runDueScheduledAutomations(getDb());
-  return NextResponse.json({ ok: true, ...report });
+  let quality;
+  try {
+    const audit = priorityAudit(getDb());
+    quality = { scanned:audit.items.length, issues:audit.totals, searches:audit.history };
+  } catch {
+    quality = { error:'Priority review unavailable' };
+    console.error('[automations] Priority review unavailable');
+  }
+  return NextResponse.json({ ok: true, quality, ...report });
 }
 
 

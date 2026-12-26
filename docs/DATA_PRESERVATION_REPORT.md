@@ -159,3 +159,7 @@ No live production database, live media, or production deployment was mutated or
 
 - **SQLite `VACUUM INTO` Corruption & Restore Test (`src/lib/__tests__/e2e-synthetic-catalogue.test.ts`):** Copied populated temporary SQLite DB via `VACUUM INTO`, corrupted target DB bytes, restored from backup, and verified read-only `PRAGMA integrity_check = ok`, `PRAGMA foreign_key_check` (`0` violations), and exact product row count parity.
 - **200,000-Row CSV Safety (`scripts/bench-200k-csv.ts`):** Uninterrupted benchmark inserted `200,000` valid rows cleanly (`41` batched slices, `104,530 ms`), rejected `2` invalid rows without silent sibling loss, executed a `5,000`-row idempotent retry with `0` duplicate creations (`4,685 ms`), and streamed `200,000` CSV rows (`8.8 MiB`) in `797 ms` (`+0.1 MiB` RSS).
+
+## 2026-12-26 | Shopping quality on 5b094c1
+
+See [release scope and checks](SHOPPING-QUALITY-DEC26.md).
