@@ -13,8 +13,10 @@ import { normalizeSearchInput } from '@/lib/search-input';
 // Clean catalogue pages contain distinct product links. Google recommends a
 // self-canonical URL for each page of pagination, while user-generated filter
 // combinations must not multiply indexable URLs without limit.
-const BASE_TITLE = 'Products — Alaya Insider';
-const BASE_DESCRIPTION = 'Every curated product on Alaya Insider, filterable by category and brand.';
+const BASE_METADATA = {
+  title: 'Products — Alaya Insider',
+  description: 'Every curated product on Alaya Insider, filterable by category and brand.',
+};
 const DEFAULT_PAGE_SIZE = 48;
 
 export async function generateMetadata({ searchParams }: Props) {
@@ -37,11 +39,11 @@ export async function generateMetadata({ searchParams }: Props) {
     page = Math.min(page, Math.max(1, Math.ceil(Number(row.n) / DEFAULT_PAGE_SIZE)));
   }
   const canonical = canonicalFor('/products') + (page > 1 ? `?page=${page}` : '');
-  const title = BASE_TITLE + (page > 1 ? ` | Page ${page}` : '');
-  const og = ogMeta({ path: '/products', title, description: BASE_DESCRIPTION, allowSiteDefault: true });
+  const title = BASE_METADATA.title + (page > 1 ? ` | Page ${page}` : '');
+  const og = ogMeta({ path: '/products', title, description: BASE_METADATA.description, allowSiteDefault: true });
   return {
+    ...BASE_METADATA,
     title,
-    description: BASE_DESCRIPTION,
     ...canonicalMeta('/products', canonical),
     openGraph: { ...og.openGraph, url: canonical },
     ...(filtered || !validPage ? { robots: { index: false, follow: true } } : {}),
