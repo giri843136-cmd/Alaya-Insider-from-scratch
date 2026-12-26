@@ -5,6 +5,8 @@ import { refine, type Refinements } from './shop-filters';
 import { atelierMatches } from './atelier-matches';
 import { expandSearchAliases } from './search-aliases';
 import { collapseSynonymousWords } from './search-synonyms';
+import { productTypeFilter, productTypeIntent } from './product-search-relevance';
+import { normalizeSearchInput } from './search-input';
 import { publicProducts } from '@/lib/public-product';
 import { rankByFuzzy, suggestTerm, foldWords, parseQuery } from '@/lib/fuzzy-match';
 import { buildFuzzyPool, FUZZY_POOL_LIMIT, type PoolDb } from './search-candidates';
@@ -59,7 +61,8 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
 
   const requestedPage = Math.max(1, Math.floor(q.page || 1));
   const limit = Math.min(100, Math.max(1, Math.floor(q.limit || 20)));
-  const search = collapseSynonymousWords(expandSearchAliases(q.search || ''));
+  const originalSearch = expandSearchAliases(normalizeSearchInput(q.search).query);
+  const search = collapseSynonymousWords(originalSearch);
   const category = q.category || '';
   const brand = q.brand || '';
   const sort = q.sort || 'newest';
@@ -135,8 +138,9 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
     return { sql: `WHERE ${clauses.join(' AND ')}`, params: values };
   };
 
+  const intent = productTypeIntent(search, true);
   const likeText = search
-    ? {
+    ? productTypeFilter(search, false, originalSearch) ?? {
         sql: '(p.name LIKE ? OR p.short_description LIKE ? OR b.name LIKE ? OR p.tags LIKE ?)',
         params: [`%${search}%`, `%${search}%`, `%${search}%`, `%${search}%`],
       }
@@ -206,21 +210,26 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
     const publishedRows = (db.prepare(
       `SELECT COUNT(*) AS n FROM products WHERE status = 'published' AND deleted_at IS NULL`,
     ).get() as { n: number }).n;
-    const poolQuery = (predicate: { sql: string; params: string[] } | null) =>
-      db.prepare(`
+    const typeGate = productTypeFilter(search, true);
+    const poolQuery = (predicate: { sql: string; params: string[] } | null) => {
+      const constraints = [typeGate, predicate].filter((f): f is { sql: string; params: string[] } => f !== null);
+      const state = composeWhere(constraints.length ? {
+        sql: constraints.map((f) => f.sql).join(' AND '),
+        params: constraints.flatMap((f) => f.params),
+      } : undefined);
+      return db.prepare(`
         SELECT p.id, p.name, p.tags, p.short_description, b.name as brand_name
         FROM products p LEFT JOIN brands b ON p.brand_id = b.id
-        WHERE p.status = 'published' AND p.deleted_at IS NULL
-          ${predicate ? `AND ${predicate.sql}` : ''}
+        ${state.sql}
         LIMIT ${FUZZY_POOL_LIMIT}
-      `).all(...(predicate ? predicate.params : [])) as any[];
-    const pool = buildFuzzyPool(db as unknown as PoolDb, publishedRows, parseQuery(search).content, poolQuery) as any[];
-    const hits = rankByFuzzy(
-      search,
-      pool,
-      (row: any) => `${row.name} ${row.brand_name || ''} ${row.tags || ''} ${row.short_description || ''}`,
-      40
-    );
+      `).all(...state.params) as any[];
+    };
+    const pool = buildFuzzyPool(db as unknown as PoolDb, publishedRows, [...parseQuery(search).content, ...(intent?.type ?? [])], poolQuery) as any[];
+    const searchable = (row: any) => intent
+      ? `${row.name} ${row.brand_name || ''}`
+      : `${row.name} ${row.brand_name || ''} ${row.tags || ''} ${row.short_description || ''}`;
+    let hits = rankByFuzzy(search, pool, searchable, 40);
+    if (!hits.length && !intent) hits = rankByFuzzy(search, pool, searchable, 40, { relax: true });
     if (hits.length) {
       fuzzyRank = hits.map((h) => (h.item as any).id as string);
       whereState = composeWhere({
@@ -229,6 +238,8 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
       });
       countResult = runCount(whereState);
       fuzzy = true;
+      // Rank before SQL LIMIT/OFFSET, not after selecting an arbitrary page.
+      orderBy = `ORDER BY CASE p.id ${fuzzyRank.map((_, index) => `WHEN ? THEN ${index}`).join(' ')} ELSE ${fuzzyRank.length} END, p.id ASC`;
       const vocabulary = pool.flatMap((row) => [
         ...foldWords(row.name),
         ...foldWords(row.brand_name || ''),
@@ -258,7 +269,7 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
     ${whereState.sql}
     ${orderBy}
     LIMIT ? OFFSET ?
-  `).all(...whereState.params, ...(rankByLook ? outfit.values : rankSearch ? [search, `%${search}%`, `%${search}%`] : []), limit, visible ? 0 : offset);
+  `).all(...whereState.params, ...(fuzzy ? fuzzyRank : rankByLook ? outfit.values : rankSearch ? [search, `%${search}%`, `%${search}%`] : []), limit, visible ? 0 : offset);
 
   // Only publicProducts projects rows to the browser. Do not decode
   // discarded import JSON here. A single malformed gallery used to take

@@ -58,7 +58,7 @@ ${urls.join('\n')}
 export function renderSitemapIndex(baseUrl: string, count: number): string {
   const items = Array.from({ length: count }, (_, i) => {
     const n = i + 1;
-    return `<sitemap><loc>${escapeXml(`${baseUrl}/sitemap/${n}.xml`)}</loc></sitemap>`;
+    return `<sitemap><loc>${escapeXml(`${baseUrl.replace(/\/+$/, '')}/sitemap-${n}.xml`)}</loc></sitemap>`;
   });
   return `<?xml version="1.0" encoding="UTF-8"?>
 <sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
