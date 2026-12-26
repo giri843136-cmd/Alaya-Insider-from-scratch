@@ -125,3 +125,22 @@ test('recovers only existing exact supplier filenames and drops stale matches af
   expect(index()).toEqual([]);
   expect(indexCoverage().image.indexed).toBe(0);
 });
+
+test('recovers exact gallery-only evidence and never guesses a supplier URL',()=>{
+  const {photoResolver,listingPhoto}=require('../supplier-photo-lookup');
+  const correct='https://img.tatacliq.com/MP000000001234567_300Wx400H_01.jpeg';
+  const wrong='https://img.tatacliq.com/MP000000007654321_300Wx400H_01.jpeg';
+  insert('target-mp000000001234567',wrong);
+  insert('source','/local/cover.jpg');
+  mockDb.prepare('UPDATE products SET gallery_images=? WHERE slug=?').run(JSON.stringify([correct]),'source');
+  const target=mockDb.prepare("SELECT * FROM products WHERE slug LIKE 'target-%'").get() as {slug:string;primary_image:string;gallery_images:string};
+  const photo=listingPhoto(mockDb);
+  expect(photo(target).primary_image).toBe(correct);
+  expect(photo({...target,primary_image:''}).primary_image).toBe(correct);
+  expect(photoResolver(mockDb)({slug:'missing-mp000000099999999',primary_image:wrong})).toBe('');
+  // No mutation and no resurrection after the only exact source is withdrawn.
+  expect(mockDb.prepare("SELECT primary_image FROM products WHERE slug LIKE 'target-%'").get()).toEqual({primary_image:wrong});
+  mockDb.exec("UPDATE products SET status='draft' WHERE slug='source'");
+  expect(photo(target).primary_image).toBe('');
+  expect(photoResolver(mockDb)({slug:'target-mp000000001234567',primary_image:'',gallery_images:JSON.stringify([correct])})).toBe(correct);
+});

@@ -40,7 +40,7 @@ test('related shelves are bounded and keep their original categories',()=>{
     db.exec(`CREATE TABLE categories(id,name);
       INSERT INTO categories VALUES (1,'Home');
       CREATE TABLE products(id INTEGER PRIMARY KEY,slug TEXT UNIQUE,name,category_id DEFAULT 1,
-        primary_image,status DEFAULT 'published',deleted_at,availability,india_active DEFAULT 1,global_active DEFAULT 0,
+        primary_image,gallery_images,status DEFAULT 'published',deleted_at,availability,india_active DEFAULT 1,global_active DEFAULT 0,
         india_affiliate_url DEFAULT 'https://shop.example/out',global_affiliate_url,us_affiliate_url,global_store_label,created_at);
       INSERT INTO products(name,slug,primary_image) VALUES ('Blue planter','plant','/p.jpg'),('Toy print dress','dress','/d.jpg'),
         ('Shoe Espadrille','shoe','/shoe.jpg'),('Drill collar shirt','shirt','/s.jpg'),
@@ -52,6 +52,12 @@ test('related shelves are bounded and keep their original categories',()=>{
     expect(roomPicks(db,'lawn-garden',true)?.items).toEqual([{name:'Blue planter',image:'/p.jpg',category:'Home',slug:'plant'}]);
     for(const slug of ['tools-home-improvement-industrial','toys-games'])expect(roomPicks(db,slug,true)?.items).toEqual([]);
     expect(roomPicks(db,'lawn-garden',false)?.items).toEqual([]);
+    const correct='https://img.tatacliq.com/MP1234567_photo.jpg';
+    db.prepare("UPDATE products SET slug=?,primary_image=?,gallery_images=? WHERE slug='plant'")
+      .run('plant-mp1234567','https://img.tatacliq.com/MP7654321_photo.jpg',JSON.stringify([correct]));
+    expect(roomPicks(db,'lawn-garden',true)?.items[0].image).toBe(correct);
+    db.prepare("UPDATE products SET gallery_images='[]' WHERE slug='plant-mp1234567'").run();
+    expect(roomPicks(db,'lawn-garden',true)?.items).toEqual([]);
   }finally{db.close();}
 });
 test('nine-piece outfits survive save, share and transfer, even with long slugs',()=>{

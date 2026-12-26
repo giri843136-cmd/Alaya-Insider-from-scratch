@@ -11,15 +11,16 @@ type Lookup={revision:number|null;expires:number;refs:Map<string,number>};
 const runtime=globalThis as typeof globalThis & {alayaPhotoRefs?:WeakMap<Database.Database,Lookup>};
 const entries=runtime.alayaPhotoRefs??=new WeakMap();
 const prefix='https://img.tatacliq.com/';
-function supplierId(url:string){
-  if(!url.startsWith(prefix)||url.length>2048||/[?#\\\s]/.test(url))return;
+function supplierId(url:string|null|undefined){
+  if(!url || !url.startsWith(prefix)||url.length>2048||/[?#\\\s]/.test(url))return;
   return /\/MP(\d{6,})_[a-zA-Z0-9_-]+\.(?:jpe?g|webp|png)$/i.exec(url)?.[1];
 }
 
 function build(db:Database.Database){
   const refs=new Map<string,number>();
   const rows=db.prepare(`SELECT rowid AS ref,primary_image,gallery_images FROM products
-    WHERE status='published' AND deleted_at IS NULL AND primary_image LIKE 'https://img.tatacliq.com/%'`);
+    WHERE status='published' AND deleted_at IS NULL
+      AND (primary_image LIKE 'https://img.tatacliq.com/%' OR gallery_images LIKE '%https://img.tatacliq.com/%')`);
   const add=(url:string,ref:number)=>{
     const id=supplierId(url);
     // Copy the short key. A sliced match can retain the full source string.
@@ -48,7 +49,7 @@ function openLookup(db:Database.Database){
     const ref=refs.get(id);
     if(ref===undefined)return '';
     const row=source.get(ref) as PhotoRow|undefined;
-    if(!row||!row.primary_image?.startsWith(prefix))return '';
+    if(!row)return '';
     const matches=(url:string)=>supplierId(url)===id&&isPermittedSupplierImageLink(url);
     return matches(row.primary_image)?row.primary_image:expandImageList(row.gallery_images).find(matches)||'';
   };
@@ -61,7 +62,7 @@ export function photoResolver(db:Database.Database){
     const own=cataloguePhoto(row);
     if(own)return own;
     const id=mpIdFromSlug(row.slug);
-    if(!id||!supplierId(row.primary_image||''))return '';
+    if(!id)return '';
     try{
       lookup??=openLookup(db);
       return lookup(id);
@@ -78,10 +79,10 @@ export function photoResolver(db:Database.Database){
 export function listingPhoto(db: Database.Database) {
   const resolve = photoResolver(db);
   return <T extends Record<string, unknown>>(row: T): T => {
-    if (!row?.primary_image || !row.slug || imageMatchesSlug(String(row.primary_image), String(row.slug))) return row;
+    if (!row?.slug || (row.primary_image && imageMatchesSlug(String(row.primary_image), String(row.slug)))) return row;
     return { ...row, primary_image: resolve({
-      slug: String(row.slug), primary_image: String(row.primary_image),
-      gallery_images: typeof row.gallery_images === 'string' ? row.gallery_images : undefined,
+      slug: String(row.slug), primary_image: String(row.primary_image || ''),
+      gallery_images: row.gallery_images,
     }), image_alt: row.name || '' };
   };
 }

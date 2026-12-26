@@ -1,3 +1,4 @@
+import { listingPhoto } from '@/lib/supplier-photo-lookup';
 import { fillCollection } from '@/lib/collection-fill';
 import { notFound } from 'next/navigation';
 import { headers } from 'next/headers';
@@ -130,7 +131,7 @@ export default async function CollectionPage({ params }: { params: Promise<{ slu
             </p>
           )}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            {products.map((p: any, i: number) => <ProductCard key={p.id} product={p} index={i} />)}
+            {products.map(listingPhoto(db)).map((p: any, i: number) => <ProductCard key={p.id} product={p} index={i} />)}
           </div>
         </>
       )}

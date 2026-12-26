@@ -1,3 +1,4 @@
+import { listingPhoto } from '@/lib/supplier-photo-lookup';
 import { shopperText, listingNotes, publicFacts, specificationConflict } from '@/lib/shopper-copy';
 import { NextRequest, NextResponse } from 'next/server';
 import { ensureDbReady } from '@/lib/init';
@@ -47,7 +48,7 @@ export async function GET(req: NextRequest) {
   const db = getDb();
   const rows = db
     .prepare(
-      `SELECT p.slug, p.name, p.primary_image, p.image_alt, p.short_description,
+      `SELECT p.slug, p.name, p.primary_image, p.gallery_images, p.image_alt, p.short_description,
               p.why_we_recommend, p.best_for, p.pros, p.cons, p.specifications,
               b.name AS brand_name, c.name AS category_name, c.slug AS category_slug,sc.name AS subcategory_name
          FROM products p
@@ -60,7 +61,7 @@ export async function GET(req: NextRequest) {
 
   // The tray's own order, never the scan order: a comparison whose columns swap
   // between requests is a defect, not a quirk.
-  const bySlug = new Map(rows.map((r) => [r.slug, r]));
+  const bySlug = new Map(rows.map(listingPhoto(db)).map((r) => [r.slug, r]));
   const products = slugs
     .map((slug) => bySlug.get(slug))
     .filter(Boolean)

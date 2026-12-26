@@ -1,3 +1,5 @@
+import { recommendationAudience, recommendationClass, sameRecommendationAudience } from '@/lib/recommendation-relevance';
+import { productTypeFilter, SEARCH_PHOTO_ORDER } from '@/lib/product-search-relevance';
 import {listingPhoto} from '@/lib/supplier-photo-lookup';
 import OutfitPreview from '@/components/looks/OutfitPreview';
 import {shoppingMarkets} from '@/lib/shopping-markets';
@@ -72,13 +74,17 @@ const getProduct = cache(async function getProduct(slug: string) {
     } catch { return fallback; }
   };
 
-  const related = db.prepare(`SELECT p.*, b.name as brand_name, c.name as category_name FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id
+  const kind = recommendationClass(product.name,product.brand_name);
+  const typeGuard = kind ? productTypeFilter(kind) : null;
+  const audience = recommendationAudience(product.name);
+  const related = (db.prepare(`SELECT p.*, b.name as brand_name, c.name as category_name FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id
     WHERE p.category_id = ? AND p.id != ? AND p.status = 'published' AND p.deleted_at IS NULL
       AND (COALESCE(?, '') = '' OR p.subcategory_id = ?)
       AND COALESCE(p.availability, '') <> 'out_of_stock'
-    ORDER BY CASE WHEN p.brand_id = ? THEN 0 ELSE 1 END, COALESCE(p.click_count,0) DESC, COALESCE(p.rating,0) DESC, p.created_at DESC, p.id ASC LIMIT 12`).all(
-      product.category_id, product.id, product.subcategory_id || null, product.subcategory_id || null, product.brand_id || null
-    );
+      ${typeGuard?'AND '+typeGuard.sql:''}
+    ORDER BY ${SEARCH_PHOTO_ORDER}, CASE WHEN p.brand_id = ? THEN 0 ELSE 1 END, COALESCE(p.click_count,0) DESC, COALESCE(p.rating,0) DESC, p.created_at DESC, p.id ASC LIMIT 40`).all(
+      product.category_id, product.id, product.subcategory_id || null, product.subcategory_id || null, ...(typeGuard?.params||[]), product.brand_id || null
+    ) as any[]).filter(p => sameRecommendationAudience(audience,recommendationAudience(p.name))).slice(0,12);
 
   // Geo-aware: India → .in; any detected non-India country → .com (or a
   // .com fallback when no US listing); undetected visitors → .in.

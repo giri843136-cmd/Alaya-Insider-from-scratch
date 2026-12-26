@@ -36,7 +36,7 @@ beforeAll(() => {
     CREATE TABLE categories (id TEXT PRIMARY KEY, name TEXT, slug TEXT);
     CREATE TABLE products (
       id TEXT PRIMARY KEY, name TEXT NOT NULL, slug TEXT UNIQUE, status TEXT, deleted_at TEXT,
-      primary_image TEXT, image_alt TEXT, short_description TEXT, why_we_recommend TEXT,
+      primary_image TEXT, gallery_images TEXT, image_alt TEXT, short_description TEXT, why_we_recommend TEXT,
       best_for TEXT, pros TEXT, cons TEXT, specifications TEXT, current_price REAL, rating REAL,
       amazon_url TEXT, global_affiliate_url TEXT, brand_id TEXT, category_id TEXT, subcategory_id TEXT
     );
@@ -80,6 +80,20 @@ describe('/api/compare/products', () => {
     const { status, body } = await call('?slugs=crib-b,crib-a');
     expect(status).toBe(200);
     expect(body.products.map((p: any) => p.slug)).toEqual(['crib-b', 'crib-a']);
+  });
+
+  test('customer comparison never displays an adjacent marketplace product photo', async () => {
+    const wrong='https://img.tatacliq.com/MP7654321_photo.jpg';
+    const right='https://img.tatacliq.com/MP1234567_photo.jpg';
+    db.prepare('UPDATE products SET slug=?, primary_image=?, gallery_images=? WHERE id=?')
+      .run('crib-mp1234567',wrong,JSON.stringify([right]),'p1');
+    try {
+      expect((await call('?slugs=crib-mp1234567')).body.products[0].image).toBe(right);
+      db.prepare("UPDATE products SET gallery_images='[]' WHERE id='p1'").run();
+      expect((await call('?slugs=crib-mp1234567')).body.products[0].image).toBe('');
+    } finally {
+      db.prepare("UPDATE products SET slug='crib-a',primary_image='/img/a.webp',gallery_images=NULL WHERE id='p1'").run();
+    }
   });
 
   test('drafts, soft-deleted rows and unknown slugs never become columns', async () => {

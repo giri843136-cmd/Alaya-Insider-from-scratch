@@ -1,3 +1,4 @@
+import { listingPhoto } from '@/lib/supplier-photo-lookup';
 import { NextRequest, NextResponse } from 'next/server';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
@@ -51,7 +52,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       seo_title: collection.seo_title,
       seo_description: collection.seo_description,
     },
-    products: products.map((p) => publicProduct(p, ['id', 'brand_slug', 'category_slug'])),
+    products: products.map(listingPhoto(db)).map((p) => publicProduct(p, ['id', 'brand_slug', 'category_slug'])),
   });
 }
 

@@ -1,3 +1,4 @@
+import {listingPhoto} from './supplier-photo-lookup';
 import {shoppingMarkets,type ShoppingLinks} from './shopping-markets';
 import getDb from './db';
 import { railProduct } from './rail-product';
@@ -27,18 +28,19 @@ export function complements(product:{name:string;id:string;primary_image?:string
   const productAudience=/\b(women|womens|ladies)\b/i.test(product.name)?'women':/\b(men|mens)\b/i.test(product.name)?'men':'';
   const skip=productAudience==='men'?/\b(women|womens|ladies)\b/i:productAudience==='women'?/\b(men|mens)\b/i:null;
   const found=new Set([product.id]);
-  const query=db.prepare(`SELECT p.id,p.name,p.slug,p.india_active,p.global_active,p.india_affiliate_url,p.global_affiliate_url,p.us_affiliate_url,p.global_store_label,p.primary_image,p.image_alt,b.name AS brand_name,c.name AS category_name
+  const query=db.prepare(`SELECT p.id,p.name,p.slug,p.india_active,p.global_active,p.india_affiliate_url,p.global_affiliate_url,p.us_affiliate_url,p.global_store_label,p.primary_image,p.gallery_images,p.image_alt,b.name AS brand_name,c.name AS category_name
     FROM products p LEFT JOIN brands b ON b.id=p.brand_id LEFT JOIN categories c ON c.id=p.category_id
     WHERE p.name LIKE ? AND p.status='published' AND p.deleted_at IS NULL
-    AND COALESCE(p.primary_image,'')<>'' AND COALESCE(p.availability,'')<>'out_of_stock'
+    AND COALESCE(p.availability,'')<>'out_of_stock'
     AND ((p.global_active=1 AND (COALESCE(p.global_affiliate_url,'')<>'' OR COALESCE(p.us_affiliate_url,'')<>''))
       OR (p.india_active=1 AND COALESCE(p.india_affiliate_url,'')<>'')) ORDER BY p.created_at DESC LIMIT 36`);
   const products=[];
+  const photo=listingPhoto(db);
   for(const term of plan[1]){
     const match=new RegExp('\\b'+term+'s?\\b','i');
     if(match.test(product.name))continue;
-    const pool=query.all('%'+term+'%') as (Parameters<typeof railProduct>[0]&ShoppingLinks)[];
-    const pick=pool.find(p=> !found.has(p.id) && !images.has(p.primary_image) && (shoppingMarkets(p)&markets) && match.test(p.name) && !skip?.test(p.name) &&
+    const pool=(query.all('%'+term+'%') as (Parameters<typeof railProduct>[0]&ShoppingLinks)[]).map(photo);
+    const pick=pool.find(p=> !found.has(p.id) && Boolean(p.primary_image) && !images.has(p.primary_image) && (shoppingMarkets(p)&markets) && match.test(p.name) && !skip?.test(p.name) &&
       !/\b(baby|junior|kids?|girls?|boys?|belted|watch strap|watch band|cover for|earbuds case)\b/i.test(p.name));
     if(pick){markets&=shoppingMarkets(pick);images.add(pick.primary_image);found.add(pick.id);products.push(railProduct(pick));}
     if(products.length===4)break;

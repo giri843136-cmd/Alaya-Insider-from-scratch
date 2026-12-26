@@ -307,6 +307,28 @@ describe('admin product flow: create → read back → edit → read back (exact
     }
   });
 
+  it('public product detail resolves the exact image without editing source data or parsing a legacy non-JSON gallery', async () => {
+    const slug = 'photography-probe-mp1234567';
+    const right = 'https://img.tatacliq.com/MP1234567_photo.jpg';
+    const wrong = 'https://img.tatacliq.com/MP7654321_photo.jpg';
+    const db = new Database(tmpDbPath);
+    // Insert into the disposable DB only. Legacy imported galleries need not be JSON.
+    db.prepare("INSERT INTO products (id,name,slug,status,primary_image,gallery_images) VALUES (?,?,?,?,?,?)")
+      .run('qa-photo-probe','Photography probe',slug,'published',wrong,right);
+    try {
+      holder.auth = null;
+      const res = await callHandler(publicIdRoute,'GET',makeRequest('/api/products/'+slug,'GET'),{params:Promise.resolve({id:slug})});
+      expect(res.status).toBe(200);
+      const {product} = await res.json();
+      expect(product.primary_image).toBe(right);
+      expect(product).not.toHaveProperty('gallery_images');
+      expect(db.prepare("SELECT primary_image FROM products WHERE id='qa-photo-probe'").get()).toEqual({primary_image:wrong});
+    } finally {
+      db.prepare("DELETE FROM products WHERE id='qa-photo-probe'").run();
+      db.close();
+    }
+  });
+
   it('create-as-published without required fields returns 422 blockers, never a silent publish', async () => {
     holder.auth = `Bearer ${adminToken}`;
     const res = await callHandler(adminListRoute, 'POST', makeRequest('/api/admin/products', 'POST', {

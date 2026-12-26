@@ -1,3 +1,4 @@
+import { photoResolver } from '@/lib/supplier-photo-lookup';
 import { notFound } from 'next/navigation';
 import type { CSSProperties } from 'react';
 import Link from 'next/link';
@@ -30,11 +31,14 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   let cmpImage: string | null = null;
   try {
     const ids = parseIdList(comparison.product_ids, MAX_COMPARISON_PRODUCTS);
+    const db = getDb();
+    const photo = photoResolver(db);
     for (const id of ids) {
       const row = getDb()
-        .prepare("SELECT primary_image FROM products WHERE id = ? AND status = 'published' AND deleted_at IS NULL")
+        .prepare("SELECT slug, primary_image, gallery_images FROM products WHERE id = ? AND status = 'published' AND deleted_at IS NULL")
         .get(id) as any;
-      if (row && row.primary_image) { cmpImage = row.primary_image; break; }
+      const image = row && photo(row);
+      if (image) { cmpImage = image; break; }
     }
   } catch { /* malformed product_ids -> no image, never invented */ }
   const live = getDb().prepare("SELECT 1 FROM products WHERE id = ? AND status = 'published' AND deleted_at IS NULL");

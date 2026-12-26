@@ -2,7 +2,7 @@ import type Database from 'better-sqlite3';
 import {shoppingMarkets,type ShoppingLinks} from './shopping-markets';
 import {railLabel} from './rail-product';
 import {validSlug} from './wardrobe';
-import {isLinkedSupplierImage} from './linked-supplier-images';
+import {photoResolver} from './supplier-photo-lookup';
 
 // Search by object, never by an arbitrary user term. Items retain their original
 // category and retailer route. These shelves do not promote empty collections.
@@ -27,23 +27,25 @@ export function roomPicks(db:Database.Database,room:string,india:boolean){
   if(!Object.hasOwn(rooms,room))return null;
   const [title,terms]=rooms[room];
   const matches=terms.map(t=>new RegExp('\\b'+t+'s?\\b','i'));
-  const q=db.prepare(`SELECT p.name,p.slug,p.primary_image,c.name AS category,p.india_active,p.global_active,
+  const q=db.prepare(`SELECT p.name,p.slug,p.primary_image,p.gallery_images,c.name AS category,p.india_active,p.global_active,
     p.india_affiliate_url,p.us_affiliate_url,p.global_affiliate_url,p.global_store_label
     FROM products p JOIN categories c ON c.id=p.category_id
     WHERE p.status='published' AND p.deleted_at IS NULL AND COALESCE(p.availability,'')<>'out_of_stock'
-    AND p.primary_image<>'' AND (p.india_active=1 OR p.global_active=1)
+    AND (p.india_active=1 OR p.global_active=1)
     AND (${terms.map(()=>'p.name LIKE ?').join(' OR ')}) ORDER BY p.created_at DESC,p.id DESC LIMIT 180`);
-  const rows=q.all(...terms.map(t=>'%'+t+'%')) as (ShoppingLinks & {name:string;slug:string;primary_image:string;category:string})[];
+  const rows=q.all(...terms.map(t=>'%'+t+'%')) as (ShoppingLinks & {name:string;slug:string;primary_image:string;gallery_images?:string;category:string})[];
   const buckets:RoomPick[][]=terms.map(()=>[]);
   const used=new Set<string>();
+  const resolvePhoto=photoResolver(db);
   for(const row of rows){
-    if(!validSlug(row.slug)||!row.name||used.has(row.primary_image)||!(shoppingMarkets(row)&(india?1:2)))continue;
-    if(!(/^\/(?![\\/])/.test(row.primary_image)||isLinkedSupplierImage(row.primary_image)))continue;
+    if(!validSlug(row.slug)||!row.name||!(shoppingMarkets(row)&(india?1:2)))continue;
+    const image=resolvePhoto(row);
+    if(!image||used.has(image))continue;
     if(/\b(case for|cover for|replacement|print(ed)? (dress|shirt|kurta)|toy print|car perfume refill|gift box only)\b/i.test(row.name))continue;
     const i=matches.findIndex(re=>re.test(row.name));
     if(i===-1||buckets[i].length>=4)continue;
-    used.add(row.primary_image);
-    buckets[i].push({name:railLabel(row.name),category:row.category,slug:row.slug,image:row.primary_image});
+    used.add(image);
+    buckets[i].push({name:railLabel(row.name),category:row.category,slug:row.slug,image});
   }
   const items=Array.from({length:4},(_,n)=>buckets.flatMap(b=>b[n]||[])).flat().slice(0,4);
   return {title,items};

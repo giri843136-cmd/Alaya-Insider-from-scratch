@@ -1,3 +1,4 @@
+import { listingPhoto } from '@/lib/supplier-photo-lookup';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { canonicalMeta, ogMeta, hasArticleTestBasis, hasComparativeBasis, yearTitleIsRefreshed, stripTitleClaims, stripExcerptClaims, safeArticleDisplay } from '@/lib/seo';
@@ -163,11 +164,11 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
         const slugs = parseRelatedProducts(article.related_products);
         if (slugs.length === 0) return null;
         const bySlug = getDb().prepare(
-          `SELECT p.name, p.slug, p.primary_image, b.name AS brand_name
+          `SELECT p.name, p.slug, p.primary_image, p.gallery_images, b.name AS brand_name
            FROM products p LEFT JOIN brands b ON b.id = p.brand_id
            WHERE p.slug = ? AND p.status = 'published' AND p.deleted_at IS NULL`
         );
-        const rows = slugs.map((s: string) => bySlug.get(s.toLowerCase()) as any).filter(Boolean);
+        const rows = slugs.map((s: string) => bySlug.get(s.toLowerCase()) as any).filter(Boolean).map(listingPhoto(getDb()));
         if (rows.length === 0) return null;
         return (
           <div className="mt-10 border border-gray-100 rounded-lg p-5 bg-gray-50">
@@ -176,7 +177,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
               {rows.map((p: any) => (
                 <Link key={p.slug} href={`/product/${p.slug}`} className="group block overflow-hidden rounded-[14px] border border-line bg-white">
                   {p.primary_image && (
-                    <Image src={p.primary_image} alt={p.name} width={420} height={530} sizes="(max-width: 768px) 50vw, 280px" className="aspect-[42/53] w-full object-cover" referrerPolicy="no-referrer" loading="lazy" />
+                    <Image unoptimized={isLinkedSupplierImage(p.primary_image)} src={p.primary_image} alt={p.name} width={420} height={530} sizes="(max-width: 768px) 50vw, 280px" className="aspect-[42/53] w-full object-cover" referrerPolicy="no-referrer" loading="lazy" />
                   )}
                   <div className="p-3">
                     {p.brand_name && <p className="text-[10px] uppercase tracking-[0.12em] text-ink-muted">{p.brand_name}</p>}
