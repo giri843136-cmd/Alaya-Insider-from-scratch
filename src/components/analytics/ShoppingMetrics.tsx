@@ -3,7 +3,7 @@
 import {useEffect,useRef} from 'react';
 import {usePathname} from 'next/navigation';
 import {useReportWebVitals} from 'next/web-vitals';
-import {itemMetrics,recordShoppingEvent,searchMetrics} from '@/lib/shopping-metrics';
+import {itemMetrics,publicFunnelId,recordShoppingEvent,searchMetrics} from '@/lib/shopping-metrics';
 
 function report(metric:Parameters<Parameters<typeof useReportWebVitals>[0]>[0]){
   if(['LCP','INP','CLS','TTFB'].includes(metric.name))
@@ -28,13 +28,14 @@ export default function ShoppingMetrics(){
       if(path.startsWith('/product/'))document.querySelectorAll<HTMLElement>('[data-product-view]').forEach(element=>{
         if(!element.getClientRects().length)return;
         const id=element.dataset.productView;
+        const funnel=publicFunnelId(element.dataset.productFunnel);
         const selected=pending.current;
-        if(selected && selected.to===path && path===location.pathname){
-          const data=itemMetrics(id,selected.from);
+        if(selected && selected.to===path.replace(/\/$/,'') && path===location.pathname && selected.to==='/product/'+element.dataset.productFunnel){
+          const data=itemMetrics(element.dataset.productFunnel,selected.from);
           if(selected.until<Date.now() || (data&&recordShoppingEvent('select_item',data)))pending.current=null;
         }
-        if(id&&/^[a-z0-9_-]{1,80}$/i.test(id)&&!seen.has(id)&&
-          recordShoppingEvent('view_item',{item_id:id,items:[{item_id:id}]}))seen.add(id);
+        if(id&&/^[a-z0-9_-]{1,80}$/i.test(id)&&funnel&&!seen.has(id)&&
+          recordShoppingEvent('view_item',{item_id:id,funnel_item_id:funnel,items:[{item_id:funnel}]}))seen.add(id);
       });
       if(path!=='/search')return;
       document.querySelectorAll<HTMLElement>('[data-shopping-search]').forEach(element=>{
@@ -47,7 +48,7 @@ export default function ShoppingMetrics(){
     };
     const schedule=()=>{if(!frame)frame=requestAnimationFrame(()=>{frame=0;inspect();});};
     const watch=new MutationObserver(schedule);
-    watch.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['data-product-view','data-shopping-search','data-shopping-photos','data-shopping-scoped','data-shopping-fuzzy']});
+    watch.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['data-product-view','data-product-funnel','data-shopping-search','data-shopping-photos','data-shopping-scoped','data-shopping-fuzzy']});
     // GA's script can arrive after the first product/SSR search is visible.
     // Only mark a view as reported once gtag actually receives the event.
     window.addEventListener('alaya-ga-ready',schedule);
@@ -62,12 +63,15 @@ export default function ShoppingMetrics(){
       try{
         const href=new URL(anchor.href,location.href);
         if(href.origin!==location.origin||!/^\/product\/[^/]+\/?$/.test(href.pathname))return;
-        const data=itemMetrics(selection.dataset.productSelection,path);
+        const selected=selection.dataset.productSelection;
+        const destination=href.pathname.replace(/\/$/,'');
         pending.current=null;
-        if(data)recordShoppingEvent('select_item',data);
-        else if(!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey&&event.button===0&&
+        if(selected&&destination!=='/product/'+selected)return;
+        const data=itemMetrics(selected,path);
+        if(data&&recordShoppingEvent('select_item',data))return;
+        if(!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey&&event.button===0&&
           anchor.target!=='_blank'&&localStorage.getItem('alaya.consent')==='granted'){
-          pending.current={from:path,to:href.pathname,until:Date.now()+15000};
+          pending.current={from:path,to:destination,until:Date.now()+15000};
         }
       }catch{/* Never impede navigation. */}
     };

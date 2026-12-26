@@ -24,6 +24,18 @@ describe('affiliate outbound GA4 event', () => {
     expect(gtag).toHaveBeenCalledTimes(1);
     expect(gtag).toHaveBeenCalledWith('event', 'affiliate_outbound_click', { destination_type: 'india', store: 'in', item_id: 'product-123' });
   });
+  test('outbound funnel key matches public product slug without replacing existing item ID',()=>{
+    localStorage.setItem('alaya.consent','granted');
+    trackAffiliateOutboundClick({...payload,source_page:'/product/example-product'});
+    expect(gtag).toHaveBeenCalledWith('event','affiliate_outbound_click',{destination_type:'india',store:'in',item_id:'product-123',funnel_item_id:'example-product',items:[{item_id:'example-product'}]});
+  });
+  test('comparison CTA can provide a public slug without adding it to the click transport',()=>{
+    localStorage.setItem('alaya.consent','granted');
+    const beacon=jest.fn(()=>true);
+    expect(sendClickBeacon({...payload,source_page:'/compare/shoes'},{beacon,analyticsProductSlug:'example-product'})).toBe('beacon');
+    expect(gtag).toHaveBeenCalledWith('event','affiliate_outbound_click',{destination_type:'india',store:'in',item_id:'product-123',funnel_item_id:'example-product',items:[{item_id:'example-product'}]});
+    expect(beacon).toHaveBeenCalledTimes(1);
+  });
   test('omits a malformed identifier instead of sending possible personal data', () => {
     localStorage.setItem('alaya.consent', 'granted');
     trackAffiliateOutboundClick({ ...payload, product_id: 'person@example.com' });

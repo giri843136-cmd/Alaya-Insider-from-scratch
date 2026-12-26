@@ -1,4 +1,6 @@
-import {itemMetrics,searchMetrics,shoppingSurface,recordShoppingEvent} from '../shopping-metrics';
+import fs from 'node:fs';
+import {publicProduct} from '../public-product';
+import {itemMetrics,searchMetrics,shoppingSurface,recordShoppingEvent,publicFunnelId,funnelIdFromProductPath} from '../shopping-metrics';
 
 describe('privacy-safe shopping funnel',()=>{
   const saved=Object.getOwnPropertyDescriptor(globalThis,'window');
@@ -10,10 +12,26 @@ describe('privacy-safe shopping funnel',()=>{
     expect(searchMetrics({count:'3',photos:'4',scoped:'0',fuzzy:'0'})).toBeNull();
   });
   test('selection includes product ID and surface, not title, destination or raw query',()=>{
-    expect(itemMetrics('item-123','/search')).toEqual({item_list_id:'search',items:[{item_id:'item-123'}]});
+    expect(itemMetrics('item-123','/search')).toEqual({item_list_id:'search',funnel_item_id:'item-123',items:[{item_id:'item-123'}]});
     expect(itemMetrics('me@example.com','/search')).toBeNull();
     expect(shoppingSurface('/product/item')).toBe('product');
     expect(shoppingSurface('/unknown-person')).toBe('other');
+  });
+  test('public cards use the public listing slug, not absent internal IDs',()=>{
+    const projected=publicProduct({id:'private-id',slug:'public-dress',name:'Dress'});
+    expect(projected.id).toBeUndefined();
+    expect(itemMetrics(projected.slug,'/search')?.funnel_item_id).toBe('public-dress');
+    for(const file of ['src/components/public/ProductCard.tsx','src/components/public/ProductRail.tsx'])
+      expect(fs.readFileSync(file,'utf8')).toContain('data-product-selection={p.slug}');
+  });
+  test('long public slug uses a stable and bounded shared key, never a query',()=>{
+    const slug='sony-'+'extra-long-product-name-'.repeat(7)+'model-123';
+    const key=publicFunnelId(slug);
+    expect(key).toHaveLength(77);
+    expect(funnelIdFromProductPath('/product/'+slug)).toBe(key);
+    expect(itemMetrics(slug,'/search')?.funnel_item_id).toBe(key);
+    expect(publicFunnelId(slug+'4')).not.toBe(key);
+    expect(funnelIdFromProductPath('/product/'+slug+'?email=x@y.example')).toBeNull();
   });
   test('does not report before consent or gtag readiness and strips search parameters from event location',()=>{
     const gtag=jest.fn();

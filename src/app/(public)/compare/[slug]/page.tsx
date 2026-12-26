@@ -172,7 +172,7 @@ export default async function ComparisonPage({ params }: { params: Promise<{ slu
                 {p.best_for && <p className="mt-3 text-[12.5px] leading-relaxed text-ink-muted"><strong>Best for:</strong> {p.best_for}</p>}
                 {p.pros[0] && <p className="mt-2 text-[12.5px] text-forest">+ {p.pros[0]}</p>}
                 {p.cons[0] && <p className="mt-1 text-[12.5px] text-[#b12704]">− {p.cons[0]}</p>}
-                <CtaLink href={ctaUrl(p)} productId={p.id}
+                <CtaLink href={ctaUrl(p)} productId={p.id} productSlug={p.slug}
                   destinationType={p.live_store === 'us' ? 'global' : 'india'} store={p.live_store || 'in'}
                   className="mt-4 inline-flex rounded-md bg-forest px-5 py-2 text-[13px] font-semibold text-white">
                   {p.cta_text || 'Check Price'}
@@ -218,7 +218,7 @@ export default async function ComparisonPage({ params }: { params: Promise<{ slu
                   <td className="p-4 text-gray-500">Action</td>
                   {products.map((p: any) => (
                     <td key={p.id} className="p-4">
-                      <CtaLink href={ctaUrl(p)} productId={p.id}
+                      <CtaLink href={ctaUrl(p)} productId={p.id} productSlug={p.slug}
                         destinationType={p.live_store === 'us' ? 'global' : 'india'} store={p.live_store || 'in'}
                         className="inline-block px-4 py-2 bg-accent text-white text-xs rounded-md hover:bg-accent-light transition-colors">
                         {p.cta_text || 'Check Price'}

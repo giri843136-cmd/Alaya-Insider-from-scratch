@@ -36,6 +36,8 @@ export interface ClickBeaconPayload {
 }
 
 export interface ClickBeaconDeps {
+  /** Public listing slug for GA4 only; never changes the durable beacon payload. */
+  analyticsProductSlug?: string;
   /** navigator.sendBeacon, injectable for tests. Missing/throws/false → fallback. */
   beacon?: (url: string, data: BodyInit) => boolean;
   /** The image-ping fallback, injectable for tests. */
@@ -54,7 +56,7 @@ function buildQuery(payload: ClickBeaconPayload): string {
 }
 
 export function sendClickBeacon(payload: ClickBeaconPayload, deps: ClickBeaconDeps = {}): 'beacon' | 'ping' | 'none' {
-  trackAffiliateOutboundClick(payload);
+  trackAffiliateOutboundClick({...payload,product_slug:deps.analyticsProductSlug});
   const body = JSON.stringify(payload);
   const nav = typeof navigator !== 'undefined' ? navigator : undefined;
 
