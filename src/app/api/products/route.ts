@@ -1,3 +1,4 @@
+import { resolveVisitorStore } from '@/lib/geo';
 import { NextRequest, NextResponse } from 'next/server';
 import { parseRefinements } from '@/lib/shop-filters';
 import { clampInt } from '@/lib/query-int';
@@ -30,7 +31,7 @@ import { logEvent } from '@/lib/log';
 export async function GET(req: NextRequest) {
   const url = new URL(req.url);
   try {
-    return await respond(url);
+    return await respond(url, req.headers);
   } catch (error) {
     // Part 10 fix: a database outage used to answer 500 with an empty body.
     logEvent('error', 'api.products.failed', { route: 'api.products', error });
@@ -42,9 +43,10 @@ export async function GET(req: NextRequest) {
   }
 }
 
-async function respond(url: URL) {
+async function respond(url: URL, requestHeaders: Headers) {
 
   const data = await getProductsPageData({
+    store: resolveVisitorStore(requestHeaders).store,
     page: clampInt(url.searchParams.get('page'), 1, 1, 100000),
     // `parseInt('abc') || 20` survives NaN but not 0 or a negative, and the
     // data layer clamped those into `1` — so ?limit=-5 silently returned one

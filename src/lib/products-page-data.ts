@@ -1,3 +1,4 @@
+import { parseBudget, budgetFilter } from '@/lib/search-budget';
 import {listingPhoto} from '@/lib/supplier-photo-lookup';
 import { getCatalogueRevision } from './catalogue-revision';
 import { ensureDbReady } from '@/lib/init';
@@ -32,6 +33,7 @@ export interface ProductsPageQuery {
   atelier?: string;
   category?: string;
   brand?: string;
+  store?: 'in' | 'us';
   sort?: string;
   featured?: string;
   trending?: string;
@@ -62,7 +64,9 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
 
   const requestedPage = Math.max(1, Math.floor(q.page || 1));
   const limit = Math.min(100, Math.max(1, Math.floor(q.limit || 20)));
-  const originalSearch = expandSearchAliases(normalizeSearchInput(q.search).query);
+  const typed = normalizeSearchInput(q.search).query;
+  const budget = parseBudget(typed, q.store);
+  const originalSearch = expandSearchAliases(budget?.term || typed);
   const search = collapseSynonymousWords(originalSearch);
   const category = q.category || '';
   const brand = q.brand || '';
@@ -77,6 +81,11 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
   // second text condition onto a zero-match query would still be zero).
   const baseWhere = ["p.status = 'published'", 'p.deleted_at IS NULL'];
   const baseParams: any[] = [];
+  const priceFilter = budgetFilter(budget);
+  if (priceFilter.sql) {
+    baseWhere.push(priceFilter.sql);
+    baseParams.push(...priceFilter.params);
+  }
 
   // AUDIT 2026-11-26: filters compared the raw string to the stored slug, so a
   // hand-typed or bookmarked `/products?brand=Muji` (capital M) matched nothing
@@ -228,7 +237,7 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
     const pool = buildFuzzyPool(db as unknown as PoolDb, publishedRows, [...parseQuery(search).content, ...(intent?.type ?? [])], poolQuery) as any[];
     const searchable = (row: any) => `${row.name} ${row.brand_name || ''}`;
     let hits = rankByFuzzy(search, pool, searchable, 40);
-    if (!hits.length && !intent) hits = rankByFuzzy(search, pool, searchable, 40, { relax: true });
+    if (!hits.length && !intent && !budget) hits = rankByFuzzy(search, pool, searchable, 40, { relax: true });
     if (hits.length) {
       fuzzyRank = hits.map((h) => (h.item as any).id as string);
       whereState = composeWhere({

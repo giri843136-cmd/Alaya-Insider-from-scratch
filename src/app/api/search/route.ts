@@ -1,3 +1,5 @@
+import { parseBudget, budgetFilter } from '@/lib/search-budget';
+import { getSearchCatalog } from '@/lib/search-index';
 import {listingPhoto} from '@/lib/supplier-photo-lookup';
 import { NextRequest, NextResponse } from 'next/server';
 import { ensureDbReady } from '@/lib/init';
@@ -52,7 +54,11 @@ async function handleSearch(req: NextRequest) {
   // and caps the length. The visitor's spelling is never rewritten here.
   // Shorthand the visitor typed ("b&o") is expanded to the words the catalogue
   // actually holds, before the LIKE pass, so both search and suggest agree.
-  const originalQuery = expandSearchAliases(normalizeSearchInput(url.searchParams.get('q')).query);
+  const geo = resolveVisitorStore(req.headers);
+  const typed = normalizeSearchInput(url.searchParams.get('q')).query;
+  const budget = parseBudget(typed, geo.store);
+  const filter = budgetFilter(budget);
+  const originalQuery = expandSearchAliases(budget?.term || typed);
   const q = collapseSynonymousWords(originalQuery);
   // JOB A (owner, 2026-11-20): the search-scope dropdown names a department
   // slug; the filter must cover that department's WHOLE subtree, so it walks
@@ -118,11 +124,11 @@ async function handleSearch(req: NextRequest) {
     FROM products p
     LEFT JOIN brands b ON p.brand_id = b.id
     WHERE ${exactText.sql}
-      AND p.status = 'published' AND p.deleted_at IS NULL${deptFilter}
+      AND p.status = 'published' AND p.deleted_at IS NULL${deptFilter}${filter.sql ? ' AND ' + filter.sql : ''}
     ORDER BY CASE WHEN LOWER(p.name)=LOWER(?) THEN 0 WHEN p.name LIKE ? ESCAPE '!' THEN 1
       WHEN b.name LIKE ? ESCAPE '!' THEN 2 ELSE 3 END, ${SEARCH_PHOTO_ORDER}, p.published_at DESC, p.id ASC
     LIMIT ${limit}
-  `).all(...productParams,q,s,s);
+  `).all(...productParams,...filter.params,q,s,s);
 
   // The UI's sentence ("No exact match — showing close matches") is about the
   // PRODUCT set: a perfectly exact product search must never be labelled fuzzy
@@ -152,11 +158,11 @@ async function handleSearch(req: NextRequest) {
         SELECT ${PRODUCT_COLUMNS}
         FROM products p
         LEFT JOIN brands b ON p.brand_id = b.id
-        WHERE p.status = 'published' AND p.deleted_at IS NULL${deptFilter}
+        WHERE p.status = 'published' AND p.deleted_at IS NULL${deptFilter}${filter.sql ? ' AND ' + filter.sql : ''}
           ${typeGate ? `AND ${typeGate.sql}` : ''}
           ${predicate ? `AND ${predicate.sql}` : ''}
         LIMIT ${FUZZY_POOL_LIMIT}
-      `).all(...(dept ? [dept] : []), ...(typeGate?.params ?? []), ...(predicate ? predicate.params : []));
+      `).all(...(dept ? [dept] : []), ...filter.params, ...(typeGate?.params ?? []), ...(predicate ? predicate.params : []));
 
     const words = [...parseQuery(q).content, ...(intent?.type ?? [])];
     // One candidate-pool implementation with the /products grid (src/lib/search-candidates.ts):
@@ -170,7 +176,7 @@ async function handleSearch(req: NextRequest) {
     // ("away carry on cabin" → Away Carry-On), and relaxed hits score at half
     // weight so they can never outrank a strict match.
     let hits = rankByFuzzy(q, candidates as any[], searchable, limit);
-    if (!hits.length && !intent) hits = rankByFuzzy(q, candidates as any[], searchable, limit, { relax: true });
+    if (!hits.length && !intent && !budget) hits = rankByFuzzy(q, candidates as any[], searchable, limit, { relax: true });
     if (hits.length) {
       const seen = new Set((rawProducts as any[]).map((r) => r.id));
       const merged = [...(rawProducts as any[])];
@@ -187,7 +193,7 @@ async function handleSearch(req: NextRequest) {
   }
 
   // Geo-aware enrichment: India → .in/₹, US → .com/$ (fallback .in), others → .in + OneLink.
-  const geo = resolveVisitorStore(req.headers);
+
   const enriched = await enrichProductsWithLivePrice(rawProducts as any[], geo.store);
   // Public allow-list: search responses expose the same shape as /api/products.
   const products = publicProducts(enriched.map(listingPhoto(db)));
@@ -249,7 +255,11 @@ async function handleSearch(req: NextRequest) {
 
   // Search analytics is privacy-filtered and best-effort; cleanup is bounded
   // and never makes the customer-facing search response fail.
-  recordSearchLog(db, q, products.length + gatedArticles.length + categories.length);
+  if (categories.length) {
+    const visible = new Set(getSearchCatalog(db as unknown as Parameters<typeof getSearchCatalog>[0]).categories.map(c => c.slug));
+    categories = (categories as {slug:string}[]).filter(c => visible.has(c.slug));
+  }
+  recordSearchLog(db, typed, products.length);
 
   // `fuzzy` tells the UI to say "no exact match — showing close matches".
   // It is derived from the response, never from the client's guess, so the
@@ -257,5 +267,5 @@ async function handleSearch(req: NextRequest) {
   // Exact products mean an exact search: the flag describes the products, and
   // only when there are none does a fuzzy article/department get to speak.
   const fuzzy = productsFuzzy || (products.length === 0 && secondaryFuzzy);
-  return NextResponse.json({ products, articles: gatedArticles, categories, fuzzy, suggestion });
+  return NextResponse.json({ products, articles: gatedArticles, categories, fuzzy, suggestion, ...(budget ? {budget} : {}) });
 }
