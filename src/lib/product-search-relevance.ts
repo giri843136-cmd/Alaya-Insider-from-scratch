@@ -46,11 +46,11 @@ const TYPES: readonly (readonly string[])[] = [
 ];
 const STOP = new Set(['for', 'with', 'and', 'the', 'of', 'in', 'a']);
 /**
- * Candidate text completions for an unfinished product class. These are only
+ * Candidate text alternatives for an unfinished product class. These are only
  * vocabulary candidates: autocomplete MUST verify a published matching row
  * before offering any of them. Never silently rewrite a completed query.
  */
-export function autocompleteTypeCompletions(query: string): string[] {
+export function autocompleteTypeAlternatives(query: string): string[] {
   const words = foldQueryWords(query);
   const last = words.at(-1);
   if (!last) return [];

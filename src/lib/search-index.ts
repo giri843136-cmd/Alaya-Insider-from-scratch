@@ -24,7 +24,7 @@
 import type { SuggestCatalog } from './search-suggest';
 import { getCatalogueRevision } from './catalogue-revision';
 import { collapseSynonymousWords } from './search-synonyms';
-import { autocompleteTypeCompletions, productTypeFilter, productTypeIntent, productTypeModifierTerms } from './product-search-relevance';
+import { autocompleteTypeAlternatives, productTypeFilter, productTypeIntent, productTypeModifierTerms } from './product-search-relevance';
 import { foldWords } from './fuzzy-match';
 
 export const SEARCH_INDEX_TTL_MS = 45_000;
@@ -345,7 +345,7 @@ export function searchSuggestionCandidates(db: Db, catalog: SuggestCatalog, quer
   const resolve = departmentResolver(catalog.categories);
   const allowWordStart = catalog.products.length < 500;
   const scope = catalog.categories.some(c => c.slug === departmentSlug && c.is_department) ? departmentSlug : '';
-  const alternatives = autocompleteTypeCompletions(query);
+  const alternatives = autocompleteTypeAlternatives(query);
   const completed = alternatives.flatMap(term => searchPublishedProducts(db, term, 20, resolve, allowWordStart, scope));
   return completed.length ? completed : searchPublishedProducts(db, query, 40, resolve, allowWordStart, scope);
 }

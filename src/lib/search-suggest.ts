@@ -26,7 +26,7 @@ import { normalizeSearchInput } from './search-input';
 import { collapseSynonymousWords } from './search-synonyms';
 import { expandSearchAliases } from './search-aliases';
 import { railLabel } from './rail-product';
-import { autocompleteTypeCompletions, productTypeIntent, productTypeMatchesName } from './product-search-relevance';
+import { autocompleteTypeAlternatives, productTypeIntent, productTypeMatchesName } from './product-search-relevance';
 
 export type SuggestionType =
   | 'product'
@@ -173,10 +173,10 @@ export function buildSuggestions(
   const scopedProducts = knowsDept ? catalog.products.filter(p => p.department_slug === dept) : catalog.products;
   const matches = (q: string, p: SuggestProduct, fuzzy = false) => productTypeMatchesName(q, p.name, p.brand_name, fuzzy, q, p.category_name);
   // An unfinished class is a different situation from a submitted query.
-  // Verify every proposed class completion against a published product in
+  // Verify every proposed class alternative against a published product in
   // scope. This turns "blue je" into a real, concise search phrase and
   // prevents jewellery headpieces monopolising "headp" when headphones exist.
-  const alternatives = autocompleteTypeCompletions(matchQuery).filter(q => scopedProducts.some(p => matches(q,p)));
+  const alternatives = autocompleteTypeAlternatives(matchQuery).filter(q => scopedProducts.some(p => matches(q,p)));
   const completedProduct = (p: SuggestProduct) => alternatives.some(q => matches(q,p));
   const products = scopedProducts.filter((p) => alternatives.length ? completedProduct(p) : matches(matchQuery,p));
   const fuzzyProducts = scopedProducts.filter((p) => alternatives.length ? completedProduct(p) : matches(matchQuery,p,true));
@@ -319,8 +319,8 @@ export function buildSuggestions(
   // Reserve the shopper's own search path even on a dense product query.
   const ownSlot = limit > 1 && !ranked.some(s => fold(s.label) === needle) ? 1 : 0;
   const room = limit - ownSlot;
-  const completionRows = ranked.filter(s=>s.type==='phrase' && s.score===105).slice(0, Math.min(2,room));
-  const top = [...completionRows, ...mixSuggestions(ranked.filter(s => !completionRows.includes(s) && !(s.type==='phrase' && s.score===105)), room-completionRows.length, needle.length<=2)];
+  const alternativeRows = ranked.filter(s=>s.type==='phrase' && s.score===105).slice(0, Math.min(2,room));
+  const top = [...alternativeRows, ...mixSuggestions(ranked.filter(s => !alternativeRows.includes(s) && !(s.type==='phrase' && s.score===105)), room-alternativeRows.length, needle.length<=2)];
 
   // ── 10 fuzzy spelling, only when nothing better exists ───────────────────
   let didYouMean: string | null = alternatives[0] && !fold(alternatives[0]).startsWith(needle) ? alternatives[0] : null;
