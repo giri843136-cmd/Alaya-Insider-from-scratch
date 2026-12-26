@@ -21,9 +21,22 @@ jest.mock('uuid', () => ({ v4: () => 'u-' + Math.random().toString(36).slice(2) 
 import getDb from '@/lib/db';
 import { initializeDatabase } from '@/lib/schema';
 import { getProductsPageData } from '@/lib/products-page-data';
+import { loadSearchCatalog, searchPublishedProducts, mergeProducts, departmentResolver } from '@/lib/search-index';
+import { buildSuggestions } from '@/lib/search-suggest';
 
 const rows: [string, string, string | null, string][] = [
   ['laptop','Lenovo IdeaPad Slim 5','guard-laptop',''],
+  ['laptop-title','Acer Aspire Laptop Intel Core i5',null,''],
+  // Exact bad live results after the first deployment (Dec 26). A misplaced
+  // narrow category must not override an explicit accessory title.
+  ['tote-1','Fastrack Beige Pebble Play Large Laptop Tote','guard-bags',''],
+  ['tote-2','Fastrack Mood Muse Tan Large Laptop Tote','guard-bags',''],
+  ['tote-3','Caprese Cherry Lacquer Rain Large Laptop Tote','guard-bags',''],
+  ['tote-4','Lavie Luxe Navy Blue Hailon 15 Inch Laptop Tote Handbag','guard-bags',''],
+  ['desk','India Circus by Krsnaa Mehta Multi Teak Wood Printed Laptop Table Desk',null,''],
+  ['tote-5','Lavie Signature Blue Ls Tarrytown 15 Inch Laptop Tote Handbag','guard-bags',''],
+  ['tote-6',"Rossa l'Vita Eowyn Fern Green Solid Medium Laptop Tote Handbag",'guard-bags',''],
+  ['handbag','Lavie Luxe White Quad 10 Inch Laptop Handbag','guard-laptop',''],
   ['backpack','Harissons Large Laptop Backpack','guard-bags',''],
   ['bag','Swiss Military Blue Ghost Small Laptop Bag','guard-bags',''],
   ['sleeve','Kara Black Solid Medium Laptop Sleeve','guard-bags',''],
@@ -32,6 +45,11 @@ const rows: [string, string, string | null, string][] = [
   ['milkpan','Judge by Prestige Silver Stainless Steel Cookware MilkPan',null,'Use alongside a mixer grinder'],
   ['cabinet','Nilkamal Engineered Wood Storage Cabinet',null,'Kitchen mixed ginger'],
   ['football','Nivia Storm Football Size 5',null,''],
+  ['football-title','Adidas Training Football',null,''],
+  ['soccer-ball','Puma Soccer Ball',null,''],
+  ['football-category','Adidas UCL Club 2026','guard-ball',''],
+  ['soccer-jacket',"Nike Academy Men's Soccer Synthetic-Fill Jacket",'guard-ball',''],
+  ['football-towel','Puma Black Cotton Team Football Large Towel',null,''],
   ['sweatshirt','Styli Football Themed Front Graphic Sweatshirt',null,''],
   ['jersey','Puma Football Jersey',null,''],
   ['shoes','Puma Black & White Football Shoes',null,''],
@@ -49,6 +67,7 @@ describe('public product search honours cross-department intent', () => {
     const db = getDb();
     db.prepare('INSERT INTO categories (id,name,slug) VALUES (?,?,?)').run('guard-laptop','Laptops & Notebooks','guard-laptop-fixture');
     db.prepare('INSERT INTO categories (id,name,slug) VALUES (?,?,?)').run('guard-bags','Work & Laptop Travel Bags','guard-bags-fixture');
+    db.prepare('INSERT INTO categories (id,name,slug) VALUES (?,?,?)').run('guard-ball','Soccer Balls','guard-ball-fixture');
     const insert = db.prepare("INSERT INTO products (id,name,slug,category_id,short_description,status) VALUES (?,?,?,?,?,'published')");
     db.transaction(() => {
       for (let i = 0; i < 1_200; i++) insert.run('filler-' + i, 'Filler Item ' + i, 'filler-' + i, null, '');
@@ -61,13 +80,17 @@ describe('public product search honours cross-department intent', () => {
   });
 
   const cases: [string, string[]][] = [
-    ['laptop',['laptop']],
+    ['laptop',['laptop','laptop-title']],
+    ['laptop tote',['tote-1','tote-2','tote-3','tote-4','tote-5','tote-6']],
+    ['laptop desk',['desk']],
     ['laptop bag',['bag']],
     ['laptop charger',[]],
     ['mixer grinder',['mixer','mixer2']],
     ['kitchen mixer grinder',['mixer','mixer2']],
-    ['football ball',['football']],
-    ['football',['football']],
+    ['football ball',['football','football-title','soccer-ball','football-category']],
+    ['football',['football','football-title','soccer-ball','football-category']],
+    ['football towel',['football-towel']],
+    ['soccer jacket',['soccer-jacket']],
     ['Puma football boots',['boots','shoes']],
     ['air fryer',['fryer']],
     ['air fryer accessories',[]],
@@ -91,4 +114,18 @@ describe('public product search honours cross-department intent', () => {
     const page = await getProductsPageData({search:query});
     expect(page.products.map((p) => p.slug).sort()).toEqual(want);
   }, 120_000);
+
+  it.each([
+    ['laptop', ['laptop','laptop-title']],
+    ['football ball', ['football','football-title','soccer-ball','football-category']],
+  ] as [string, string[]][])('%s autocomplete and local suggestions refuse the live lookalikes', (query, expected) => {
+    const db = getDb() as never;
+    const catalogue = loadSearchCatalog(db);
+    const extra = searchPublishedProducts(db, query, 40, departmentResolver(catalogue.categories), false);
+    const want = expected.map((id) => 'fixture-' + id).sort();
+    expect(extra.map((row) => row.slug).sort()).toEqual(want);
+    const merged = {...catalogue, products: mergeProducts(extra, catalogue.products)};
+    const result = buildSuggestions(merged, query);
+    expect(result.suggestions.filter((row) => row.type === 'product').map((row) => row.href.replace('/product/','')).sort()).toEqual(want);
+  });
 });

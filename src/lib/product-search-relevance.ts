@@ -20,6 +20,7 @@ const TYPES: readonly (readonly string[])[] = [
   ['blouse', 'blouses'], ['handbag', 'handbags'], ['backpack', 'backpacks'], ['shoe', 'shoes'],
   ['slipper', 'slippers'], ['legging', 'leggings'], ['wallet', 'wallets'], ['belt', 'belts'],
   ['bag', 'bags'], ['sleeve', 'sleeves'], ['case', 'cases'], ['stand', 'stands'], ['jersey', 'jerseys'],
+  ['tote','totes'], ['towel','towels'], ['desk','desks'], ['table','tables'], ['trolley','trolleys'],
   ['laptop', 'laptops'], ['charger', 'chargers'], ['mixer', 'mixers'], ['grinder', 'grinders'],
   ['blender', 'blenders'], ['fryer', 'fryers'], ['accessory', 'accessories'],
   ['football', 'footballs', 'soccer'], ['ball', 'balls'], ['jar', 'jars'], ['liner', 'liners'], ['rack', 'racks'], ['tray', 'trays'],
@@ -41,20 +42,31 @@ export interface ProductTypeIntent {
   modifiers: string[];
   excluded: readonly string[];
   categoryNames: readonly string[];
+  titleEvidence: readonly string[];
+  endEvidence: readonly string[];
+  sizeEvidence: boolean;
 }
-const TYPE_RULES: Record<string, { excluded: readonly string[]; categoryNames: readonly string[] }> = {
+type TypeRule = Pick<ProductTypeIntent,'excluded'|'categoryNames'> & Partial<Pick<ProductTypeIntent,'titleEvidence'|'endEvidence'|'sizeEvidence'>>;
+const TYPE_RULES: Record<string, TypeRule> = {
   laptop: {
-    excluded: ['bag','bags','backpack','backpacks','sleeve','sleeves','case','cases','cover','covers','stand','stands','charger','chargers','adapter','adapters','skin','skins','protector','protectors','pouch','pouches'],
+    excluded: ['bag','bags','backpack','backpacks','sleeve','sleeves','case','cases','cover','covers','stand','stands','charger','chargers','adapter','adapters','skin','skins','protector','protectors','pouch','pouches','tote','totes','desk','desks','table','tables','trolley','trolleys','luggage','suitcase','suitcases','handbag','handbags','holder','holders','organizer','organiser','folio','folios'],
     categoryNames: ['laptops & notebooks','laptops','notebook computers','gaming laptops','business laptops'],
+    // A class word in an accessory name is insufficient. Outside a narrow
+    // device category, demand a device specification/model signal too.
+    titleEvidence: ['intel','amd','ryzen','celeron','pentium','snapdragon','core','processor','cpu','gpu','ram','ssd','hdd','chromebook','macbook','notebook','windows','ultrabook','ddr4','ddr5','thinkpad','ideapad','vivobook','zenbook','aspire','travelmate','inspiron','latitude','spectre','legion'],
   },
   football: {
-    excluded: ['jersey','jerseys','shirt','shirts','tshirt','tshirts','sweatshirt','sweatshirts','hoodie','hoodies','boot','boots','shoe','shoes','sneaker','sneakers','slide','slides','bag','bags','backpack','backpacks','cap','caps','sandal','sandals','shorts','pant','pants','sock','socks','themed','glove','gloves','guard','guards','pump','pumps','net','nets','goal','goals','cone','cones'],
+    excluded: ['jersey','jerseys','shirt','shirts','tshirt','tshirts','sweatshirt','sweatshirts','hoodie','hoodies','boot','boots','shoe','shoes','sneaker','sneakers','slide','slides','bag','bags','backpack','backpacks','cap','caps','sandal','sandals','shorts','pant','pants','sock','socks','themed','glove','gloves','guard','guards','pump','pumps','net','nets','goal','goals','cone','cones','jacket','jackets','coat','coats','towel','towels','tote','totes','bottle','bottles','mug','mugs','poster','posters','keyring','keyrings','keychain','keychains','blanket','blankets','sticker','stickers','scarf','scarves','accessory','accessories'],
     categoryNames: ['footballs','football balls','soccer balls'],
+    // "Soccer" on a team jacket is not ball evidence. Require a ball noun,
+    // construction/size signal or an actual title ending in Football.
+    titleEvidence: ['ball','balls','footballs','matchball','matchballs','stitched','inflatable'],
+    endEvidence: ['football','footballs'], sizeEvidence: true,
   },
   grinder: { excluded: [], categoryNames: ['mixer grinders','mixer grinder'] },
   fryer: { excluded: ['accessory','accessories','liner','liners','parchment','paper','mat','mats','rack','racks'], categoryNames: ['air fryers','air fryer'] },
 };
-const NO_RULE = { excluded: [], categoryNames: [] };
+const NO_RULE = { excluded: [], categoryNames: [], titleEvidence: [], endEvidence: [], sizeEvidence: false };
 const isFixedQualifier = (word: string) => FIXED_QUALIFIERS.has(word) || /^\d+$/.test(word) || TYPES.some((group) => group.includes(word));
 
 function isAdjacentTypo(word: string, target: string): boolean {
@@ -94,7 +106,7 @@ export function productTypeIntent(query: string, allowAdjacentTypo = false): Pro
   if (['mixer','grinder','blender','fryer'].includes(type[0])) modifiers = modifiers.filter((word) => word !== 'kitchen');
   modifiers = [...new Set([...modifiers, ...specificationNumbers])];
   const rule = TYPE_RULES[type[0]] ?? NO_RULE;
-  return { type, modifiers, ...rule };
+  return { type, modifiers, ...NO_RULE, ...rule };
 }
 
 // SQL shared by SQLite and the PostgreSQL adapter. Every query value is bound.
@@ -132,7 +144,22 @@ function modifierFilter(word: string): ProductTextFilter {
 export function productTypeFilter(query: string, fuzzy = false, original = query): ProductTextFilter | null {
   const intent = productTypeIntent(query, fuzzy);
   if (!intent) return null;
-  const titleType = tokenFilter(TITLE, intent.type, NAME);
+  const classWord = tokenFilter(TITLE, intent.type, NAME);
+  const evidence: ProductTextFilter[] = [];
+  if (intent.titleEvidence.length) evidence.push(tokenFilter(TITLE, intent.titleEvidence, NAME));
+  if (intent.endEvidence.length) evidence.push({
+    sql: "(" + intent.endEvidence.map(() => "RTRIM(" + wordsSql(TITLE) + ") LIKE ?").join(' OR ') + ")",
+    params: intent.endEvidence.map((word) => "% " + word),
+  });
+  if (intent.sizeEvidence) {
+    const size = tokenFilter(TITLE, ['size'], NAME);
+    const number = tokenFilter(TITLE, ['3','4','5'], NAME);
+    evidence.push({sql: "(" + size.sql + " AND " + number.sql + ")", params: [...size.params, ...number.params]});
+  }
+  const titleType = evidence.length ? {
+    sql: "(CASE WHEN " + classWord.sql + " THEN (" + evidence.map((f) => f.sql).join(' OR ') + ") ELSE FALSE END)",
+    params: [...classWord.params, ...evidence.flatMap((f) => f.params)],
+  } : classWord;
   const type = intent.categoryNames.length ? {
     sql: "(" + titleType.sql + " OR EXISTS (SELECT 1 FROM categories product_type_category WHERE product_type_category.id IN (p.category_id, p.subcategory_id) AND LOWER(product_type_category.name) IN (" + intent.categoryNames.map(() => '?').join(',') + ")))",
     params: [...titleType.params, ...intent.categoryNames],
@@ -157,7 +184,7 @@ export function productTypeFilter(query: string, fuzzy = false, original = query
 /** Client-side counterpart of productTypeFilter for the prefetched suggest list. */
 export function productTypeMatchesName(
   query: string, name: string, brand: string | null | undefined, fuzzy = false, original = query,
-  categoryName?: string | null,
+  categoryName?: string | null, categoryLabel = false,
 ): boolean {
   const intent = productTypeIntent(query, fuzzy);
   if (!intent) return true;
@@ -165,8 +192,17 @@ export function productTypeMatchesName(
   const fullName = name.toLowerCase();
   if (!fuzzy && (fullName === original.trim().toLowerCase() || (fullBrand && fullBrand === original.trim().toLowerCase()))) return true;
   const title = fullBrand && fullName.startsWith(fullBrand + ' ') ? fullName.slice(fullBrand.length + 1) : fullName;
-  const titleWords = new Set(foldWords(title));
-  if (!intent.type.some((term) => titleWords.has(term)) && !intent.categoryNames.includes((categoryName || '').toLowerCase())) return false;
+  const orderedTitleWords = foldWords(title);
+  const titleWords = new Set(orderedTitleWords);
+  const narrowCategory = intent.categoryNames.includes((categoryName || '').toLowerCase());
+  if (!intent.type.some((term) => titleWords.has(term)) && !narrowCategory) return false;
+  const requiresEvidence = intent.titleEvidence.length > 0 || intent.endEvidence.length > 0 || intent.sizeEvidence;
+  if (requiresEvidence && !categoryLabel && !narrowCategory) {
+    const hasEvidence = intent.titleEvidence.some((term) => titleWords.has(term))
+      || intent.endEvidence.includes(orderedTitleWords[orderedTitleWords.length - 1])
+      || (intent.sizeEvidence && titleWords.has('size') && ['3','4','5'].some((n) => titleWords.has(n)));
+    if (!hasEvidence) return false;
+  }
   if (intent.excluded.some((term) => titleWords.has(term))) return false;
   const qualifiers = new Set([...foldWords(fullName), ...foldWords(fullBrand)]);
   return intent.modifiers.filter((word) => !fuzzy || isFixedQualifier(word)).every((word) => {
