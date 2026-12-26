@@ -1,5 +1,10 @@
 # Bug Tracker — ALAYA INSIDER
 
+## 2026-12-26 · Default 3D outfit viewer
+
+Default and legacy links used the old image collage. The product detail section had no interactive model. Both now use the same 3D viewer.
+
+
 ## 2026-12-26 · Browser fabric sampling
 
 Five dresses produced no server swatch on 5e22ccd. Permit a CORS-enabled browser retry for the exact approved supplier image.

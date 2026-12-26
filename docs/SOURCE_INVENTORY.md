@@ -1,5 +1,10 @@
 # ALAYA INSIDER — First-Party Source File Inventory
 
+## 2026-12-26 · Default 3D outfit viewer
+
+LookBoard, LiveReference, FittedView, OutfitPreview, Looks styles, public looks and product routes, looks API and catalogue preview regression tests.
+
+
 ## 2026-12-26 · Browser fabric sampling
 
 Fabric GET response headers, textile material client and swatch route regression test.
