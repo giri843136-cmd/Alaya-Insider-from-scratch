@@ -255,3 +255,22 @@ describe('a zip is a valid transport for the CSV', () => {
     ).rejects.toThrow(/returned a web page, not a CSV/i);
   });
 });
+
+describe('marketplace identity before and after image intake', () => {
+  const sibling = TATA.replace('017807786', '017807787');
+  it('refuses mismatched MP photo evidence in primary, thumbnail and gallery cells', () => {
+    for (const field of ['primary_image', 'thumbnail', 'gallery_images']) {
+      const errors = errorsOf(csv({ [field]: sibling }), { allowSupplierImageLinks: true });
+      expect(errors.join(' ')).toContain('Marketplace photo ID mismatch');
+      expect(errors.join(' ')).toContain('MP000000017807786');
+      expect(errors.join(' ')).toContain('MP000000017807787');
+    }
+  });
+  it('does not lose the mismatched source ID when an archive or intake rewrites to a hashed local path', () => {
+    const originalCsv = csv({ primary_image: sibling, slug: 'vase-mp000000017807786' });
+    const rewritten = originalCsv.replace(sibling, '/api/uploads/supplier-abcdef1234567890.jpg');
+    expect(errorsOf(rewritten, { originalCsv }).join(' ')).toContain('Marketplace photo ID mismatch');
+    const correct = csv({ slug: 'vase-mp000000017807786' });
+    expect(errorsOf(correct.replace(TATA, '/api/uploads/supplier-abcdef1234567890.jpg'), { originalCsv: correct })).toEqual([]);
+  });
+});

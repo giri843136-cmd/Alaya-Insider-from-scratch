@@ -58,10 +58,12 @@ export async function GET(req: NextRequest) {
      * grid wondering who is lying to them.
      */
     note:
-      backlog.pending > 0
+      backlog.identityConflicts > 0
+        ? `${backlog.identityConflicts} listings have mismatched marketplace photo IDs and will not be downloaded. Review the photo repair queue in Admin Analytics. ${backlog.pending} other links are waiting.`
+        : backlog.pending > 0
         ? `${backlog.pending} products hold a supplier photo that is not yet stored on this server. Press "Pull supplier images".`
         : backlog.unreachable > 0
-          ? `Every photo that could be fetched is stored. ${backlog.unreachable} rows were refused by the supplier's host and will be retried in 3 days — their supplier links still render on the site.`
+          ? `Every photo that could be fetched is stored. ${backlog.unreachable} rows were refused by the supplier's host and will be retried in 3 days — the original supplier links are retained.`
           : 'Every supplier photograph is stored on this server.',
   });
 }

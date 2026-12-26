@@ -211,6 +211,7 @@ async function runBatch(
   result: BatchImportResult,
   counters: { linkedImages: number },
 ): Promise<boolean> {
+  const originalCsv = chunk;
   // 0. pictures that are already FILES (see the note in importCsvInBatches).
   if (opts.imagesFromFiles) chunk = opts.imagesFromFiles(chunk);
 
@@ -236,6 +237,7 @@ async function runBatch(
   // 2. parse, then write, in one transaction per batch.
   const parsed = parseImportCsv(chunk, {
     resolveImageUrl,
+    originalCsv,
     allowSupplierImageLinks: opts.allowSupplierImageLinks === true,
   });
   const outcomes: Array<{ name?: string; error?: unknown; updated?: boolean; productId?: string }> = [];

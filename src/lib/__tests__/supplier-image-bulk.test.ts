@@ -139,3 +139,53 @@ describe('supplier image bulk pull', () => {
     }
   });
 });
+
+describe('marketplace photos cannot be relabelled by a download', () => {
+  const exact = 'https://img.tatacliq.com/MP000000000100001_01.jpg';
+  const other = 'https://img.tatacliq.com/MP000000000100002_01.jpg';
+  it('skips identity conflicts, claims each valid row once, and never reports remote links as stored', async () => {
+    const db = new Database(process.env.BULK_DB);
+    const insert = db.prepare('INSERT INTO products(id,slug,status,primary_image,image_source) VALUES(?,?,?,?,?)');
+    insert.run('p4','mismatch-mp000000000100003','published',exact,'supplier-permissioned');
+    insert.run('p5','valid-mp000000000100001','published',exact,'supplier-permissioned');
+    insert.run('p6','valid-mp000000000100002','published',other,'supplier-permissioned');
+    db.close();
+    const { pullSupplierImages, supplierImageBacklog } = require('@/lib/supplier-image-bulk');
+    expect(supplierImageBacklog().identityConflicts).toBe(1);
+    const calls:string[]=[];
+    const png=Buffer.from('89504e470d0a1a0a','hex');
+    const report=await pullSupplierImages({
+      fetchImpl:async (url:string)=>{calls.push(url);return new Response(png,{status:200,headers:{'content-type':'image/png'}});},
+      store:(_:Buffer,_mime:string,key:string)=>({path:'/api/uploads/supplier-'+key+'.png'}),
+      deadlineMs:20000,
+    });
+    expect(calls.sort()).toEqual([exact,other].sort());
+    expect(report.downloaded).toBe(2);
+    expect(report.complete).toBe(false);
+    expect(report.moreWork).toBe(false);
+    expect(report.remaining).toBe(2); // off-list host still parked, plus wrong ID
+    expect(report.message).toContain('mismatched marketplace photo IDs');
+    const check=new Database(process.env.BULK_DB,{readonly:true});
+    expect(check.prepare("SELECT primary_image,image_source FROM products WHERE id='p4'").get()).toEqual({primary_image:exact,image_source:'supplier-permissioned'});
+    check.close();
+  });
+  it('does not overwrite or mark a photo changed while retrieval was in flight',async()=>{
+    const db=new Database(process.env.BULK_DB);
+    db.prepare('INSERT INTO products(id,slug,status,primary_image,image_source) VALUES(?,?,?,?,?)').run('p7','recent-mp000000000100001','published',exact,'supplier-permissioned');
+    db.close();
+    const {pullSupplierImages}=require('@/lib/supplier-image-bulk');
+    const report=await pullSupplierImages({
+      fetchImpl:async()=>{
+        const editor=new Database(process.env.BULK_DB);
+        editor.prepare("UPDATE products SET primary_image='/api/uploads/editor.jpg',image_source='owner-photographed' WHERE id='p7'").run();
+        editor.close();
+        return new Response(Buffer.from('89504e470d0a1a0a','hex'),{status:200,headers:{'content-type':'image/png'}});
+      },
+      store:()=>({path:'/api/uploads/old.jpg'}),deadlineMs:20000,
+    });
+    expect(report.downloaded).toBe(0);
+    const check=new Database(process.env.BULK_DB,{readonly:true});
+    expect(check.prepare("SELECT primary_image,image_source FROM products WHERE id='p7'").get()).toEqual({primary_image:'/api/uploads/editor.jpg',image_source:'owner-photographed'});
+    check.close();
+  });
+});
