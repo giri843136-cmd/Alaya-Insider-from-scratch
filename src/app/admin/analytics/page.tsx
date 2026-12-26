@@ -1,4 +1,6 @@
 'use client';
+import Campaigns from './Campaigns';
+import Priority from './Priority';
 import Link from 'next/link';
 import { adminFetch } from '@/lib/admin-auth-context';
 import PhotoRepairQueue from '@/components/admin/PhotoRepairQueue';
@@ -34,6 +36,8 @@ export default function AdminAnalytics() {
       </div>
 
       <p className="mb-4 text-sm">Google Analytics {data.analyticsConfigured ? 'has a measurement ID. Confirm event delivery in GA4 Realtime.' : 'has no valid measurement ID. The click totals below come from Alaya’s own records.'} <Link href="/admin/settings" className="underline">Analytics settings</Link></p>
+      <Campaigns/>
+      {data?.health && <Priority/>}
       {data?.gaps && <section className="mb-5 rounded-xl border bg-white p-5">
         <h2 className="font-semibold">Searches without products</h2>
         <p className="my-2 text-xs text-gray-600">Last 30 days, ranked by missed searches. Earlier records included guide and category matches.</p>

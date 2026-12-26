@@ -1,3 +1,4 @@
+import {buyingNotes} from './buying-notes';
 /**
  * THE ONE SITEMAP LIST.
  *
@@ -90,6 +91,8 @@ function buildUncached(db: ReturnType<typeof getDb>, preserve: boolean): Sitemap
     { url: `${baseUrl}/privacy-policy`, changeFrequency: 'monthly', priority: 0.3 },
     { url: `${baseUrl}/terms`, changeFrequency: 'monthly', priority: 0.3 },
   ];
+
+  for(const g of buyingNotes)entries.push({url:baseUrl+'/buying-guides/'+g.slug,changeFrequency:'monthly',priority:0.7});
 
   // Products
   // Nameless rows are not shoppable (their page answers 404), so they must not

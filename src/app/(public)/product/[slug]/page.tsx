@@ -1,3 +1,4 @@
+import {buyingNotes} from '@/lib/buying-notes';
 import { recommendationAudience, recommendationClass, sameRecommendationAudience } from '@/lib/recommendation-relevance';
 import { productTypeFilter, SEARCH_PHOTO_ORDER } from '@/lib/product-search-relevance';
 import {listingPhoto} from '@/lib/supplier-photo-lookup';
@@ -85,7 +86,7 @@ const getProduct = cache(async function getProduct(slug: string) {
       ${typeGuard?'AND '+typeGuard.sql:''}
     ORDER BY ${SEARCH_PHOTO_ORDER}, CASE WHEN p.brand_id = ? THEN 0 ELSE 1 END, COALESCE(p.click_count,0) DESC, COALESCE(p.rating,0) DESC, p.created_at DESC, p.id ASC LIMIT 40`).all(
       product.category_id, product.id, product.subcategory_id || null, product.subcategory_id || null, ...(typeGuard?.params||[]), product.brand_id || null
-    ) as any[]).filter(p => sameRecommendationAudience(audience,recommendationAudience(p.name))).slice(0,12);
+    ) as any[]).filter(p => sameRecommendationAudience(audience,recommendationAudience(p.name)));
 
   // Geo-aware: India → .in; any detected non-India country → .com (or a
   // .com fallback when no US listing); undetected visitors → .in.
@@ -95,7 +96,8 @@ const getProduct = cache(async function getProduct(slug: string) {
   // Main product + related in one enrichment pass (batched, 1h cache, graceful fallback)
   const [mainEnriched, relatedWithPrices] = await Promise.all([
     enrichProductsWithLivePrice([product], geo.store),
-    enrichProductsWithLivePrice(related as any[], geo.store),
+    enrichProductsWithLivePrice(related.filter(p=>shoppingMarkets(p)&(geo.store==='in'?1:2))
+      .filter(p=>!specificationConflict(p)).slice(0,24), geo.store),
   ]);
   const enriched = mainEnriched[0];
   const notes = listingNotes(product);
@@ -136,7 +138,7 @@ const getProduct = cache(async function getProduct(slug: string) {
       amazon_in_url: enriched.amazon_in_url,
       amazon_us_url: enriched.amazon_us_url,
     },
-    related: relatedWithPrices.map(photo),
+    related: relatedWithPrices.map(photo).filter(p=>p.primary_image).slice(0,12),
   };
 });
 
@@ -212,6 +214,9 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const styleable=fashionGroup(product.category_name) && !soldOut && !product.conflict && product.primary_image && validSlug(product.slug) &&
     shoppingMarkets(product)>0 &&
     describe(product.name,product.category_name||'',product.subcategory_name||'');
+  const fitNote=buyingNotes.find(g=>g.term==='linen'?/\blinen\b/i.test(product.name)&&/\bshirts?\b/i.test(product.name)
+    :g.term==='lamp'?/\b(table|desk|bedside)\b/i.test(product.name)&&/\blamps?\b/i.test(product.name)
+    :/\blaptop\b/i.test(product.name)&&/\bbackpacks?\b/i.test(product.name));
   const extras=soldOut || product.conflict || styleable ? null : complements(product);
   const priceDropped = Number(product.current_price) > 0
     && Number(product.previous_price) > 0
@@ -363,6 +368,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         </aside>
         <div className="product-notes min-w-0">
           {atelierFile('products',product.slug)&&<ProductModel slug={product.slug} title={product.name}/>}
+          {fitNote&&<Link className="my-3 block py-3 text-sm underline" href={'/buying-guides/'+fitNote.slug}>{fitNote.title} Try the calculator →</Link>}
           {styleable && <Link prefetch={false} className="studio-entry build-look" href={'/looks?piece='+product.slug}>
             <span>Build an outfit with this piece</span><span aria-hidden="true">↗</span>
           </Link>}

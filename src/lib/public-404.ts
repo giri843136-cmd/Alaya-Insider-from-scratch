@@ -50,6 +50,7 @@ export const RESERVED_TOP_LEVEL = new Set([
   'category',
   'categories',
   'collections',
+  'buying-guides',
   'collection',
   'compare',
   'comparisons',

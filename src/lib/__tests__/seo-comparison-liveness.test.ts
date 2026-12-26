@@ -12,7 +12,7 @@ jest.mock('next/navigation', () => ({ useRouter: () => ({}), usePathname: () => 
 beforeAll(() => db.exec(`CREATE TABLE comparisons (slug TEXT,title TEXT,description TEXT,product_ids TEXT,status TEXT,created_at TEXT);
   CREATE TABLE categories (id TEXT PRIMARY KEY, name TEXT, slug TEXT, parent_id TEXT);
     CREATE TABLE brands (id TEXT PRIMARY KEY, name TEXT);
-    CREATE TABLE products (id TEXT, primary_image TEXT, status TEXT, deleted_at TEXT,
+    CREATE TABLE products (id TEXT, primary_image TEXT, gallery_images TEXT, global_store_label TEXT, status TEXT, deleted_at TEXT,
       name TEXT, slug TEXT, image_alt TEXT, brand_id TEXT, category_id TEXT, availability TEXT,
       global_active INTEGER, india_active INTEGER, us_affiliate_url TEXT, india_affiliate_url TEXT,
       global_affiliate_url TEXT, published_at TEXT);

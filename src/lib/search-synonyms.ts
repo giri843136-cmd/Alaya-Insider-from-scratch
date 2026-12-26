@@ -77,6 +77,8 @@ export function collapseSynonymousWords(query: string): string {
   const familyId = families[0];
   const indices = words.flatMap((word, index) => WORD_TO_FAMILY.get(word) === familyId ? [index] : []);
   if (indices.length < 2) return query;
+  // A repeated fabric in a title or colourway does not imply trousers.
+  if (indices.every(index=>words[index]==='denim')) return query;
   const member = FAMILIES[familyId].find((word) => words.includes(word));
   // Denim by itself is fabric, not a trouser class. A query explicitly
   // describing denim trousers must never become an unrestricted fabric query.
