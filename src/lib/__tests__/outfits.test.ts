@@ -160,3 +160,9 @@ test('coverage includes unsupported fashion separately from fitted inventory',as
   expect(result.published).toBeGreaterThan(result.style);
   expect(result.changed).toBe(false);
 });
+
+test('bag searches include handbags and exclude baggy trousers',()=>{
+  db.prepare('INSERT INTO products(slug,name,category_id,primary_image) VALUES(?,?,?,?)')
+    .run('brown-pants','Brown Baggy Trousers',2,'/images/example.webp');
+  expect(findFashion(db,'bag brown').map(p=>p.slug)).toEqual(['second']);
+});

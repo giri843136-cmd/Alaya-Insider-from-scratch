@@ -2,6 +2,8 @@
 
 ## 2026-12-26 · Catalogue photo matching
 
+A live search for bag brown women also matched baggy trousers. Recognize complete nouns and handbag compounds while retaining reordered terms.
+
 Exact catalogue upload of the green wrap returned unrelated merchandise. Preserve near-identical local descriptor ties without adding weaker neighbours.
 
 
