@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "7d85f62370d42edfa34c8e33eb6e3b99a8c227eb",
-  "branch": "drape-identity",
-  "committedAt": "2026-12-26T15:01:32+05:30",
+  "commit": "c0f54f6a31e10b8d41796626c68f8fb18258288d",
+  "branch": "textile-identity",
+  "committedAt": "2026-12-26T15:14:59+05:30",
   "dirty": false,
-  "generatedAt": "2026-12-26T09:31:46.219Z",
+  "generatedAt": "2026-12-26T09:45:17.752Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
   "fileCount": 2482,
-  "digest": "ca8e46f0ea2d3e0fa49347a4cd2ad83db45a3b0913a9dcd900d11bf3fcf6efb3",
+  "digest": "effe1d9a89f74fadd0bd028ae726dbacbeb180ebbc387aede7c248ffb8ea4b14",
   "files": [
     {
       "p": ".env.example",
@@ -672,8 +672,8 @@
     },
     {
       "p": "docs/BUG_TRACKER.md",
-      "h": "f67a9c7f42038d9cd1b3311df853a69320a7026021d82403fc008f89ccbb1412",
-      "s": 25772
+      "h": "50299c9d94ca6a6159cf110af4e3aa2a8bdb3d537c9f59df65ea4ba2be3ccfcf",
+      "s": 25942
     },
     {
       "p": "docs/CAPACITY-2-LAKH.md",
@@ -692,8 +692,8 @@
     },
     {
       "p": "docs/DATA_PRESERVATION_REPORT.md",
-      "h": "ec9b443a921bb3c3cab4d4c946b21dbde41abb6614110780660cb58220cc3736",
-      "s": 14254
+      "h": "2a202adffdcbe00a4b1d1741f08e90e4a79d4750289879fbee4f543f23391640",
+      "s": 14401
     },
     {
       "p": "docs/DB-MIGRATION-GATES-2026-11-27.md",
@@ -722,8 +722,8 @@
     },
     {
       "p": "docs/DEPLOYMENT_READINESS.md",
-      "h": "84e9e431188a0acef041f86fde10b356a92555c09b2824fd8095932391852ddb",
-      "s": 18719
+      "h": "fde0edf45d43ebddbe09c6a823b62b07cc71c78b2a1962fe44a43b57be0d7b50",
+      "s": 18892
     },
     {
       "p": "docs/DESIGN-REFINEMENT-2026-12-09.md",
@@ -752,8 +752,8 @@
     },
     {
       "p": "docs/IMPLEMENTATION_LOG.md",
-      "h": "30015d53e0de06abf8e58c24b34aa8ff281fd7a39e392cb5242562dc21c1dc6a",
-      "s": 38944
+      "h": "e0505314b5c1057c5b4ccaafa37a4eefc27a9ea32528bad40ca11454ca3380b4",
+      "s": 39111
     },
     {
       "p": "docs/IMPORT-DEPLOY-RUNBOOK.md",
@@ -802,8 +802,8 @@
     },
     {
       "p": "docs/MASTER_PROJECT_STATUS.md",
-      "h": "d6bac5c0b6f01c55535943f0d49f80b8d7a436aebae7a8ecf2a597eedb2dfa4c",
-      "s": 21010
+      "h": "32bda5f5c41598b9ee1a76a322ce37eba60375fa69ca7a47954b72fd20527091",
+      "s": 21137
     },
     {
       "p": "docs/MODEL-IMAGE-OUTFIT.md",
@@ -892,8 +892,8 @@
     },
     {
       "p": "docs/SOURCE_INVENTORY.md",
-      "h": "de9751fe8b98c472fe3d5f4b56c3e9e5c22cae5a6947b488606af43fb6c1a291",
-      "s": 14889
+      "h": "ddbc407508a1ea68a0dc543ee9aac75284b9ee9caa34efdde09a4e2fbd383200",
+      "s": 15020
     },
     {
       "p": "docs/SUPPLIER-IMAGE-403-2026-12-11.md",
@@ -917,8 +917,8 @@
     },
     {
       "p": "docs/TEST_RESULTS.md",
-      "h": "754769e4b0ce42618ab47968d8e3d8555a0bc23bbe5b4c0c050878d48cf7396d",
-      "s": 20560
+      "h": "bd661e1da672c8c1ef2c47eca35c33c5b86a472bcecc9b942dfca08242be34aa",
+      "s": 20742
     },
     {
       "p": "docs/TRACKIER-CAMPAIGNS.md",
@@ -8352,8 +8352,8 @@
     },
     {
       "p": "src/app/api/looks/fabric/route.ts",
-      "h": "8429a0b1d2494e38015363c46133cbc7bad436f765bc137a17a5ee16b84f463b",
-      "s": 2972
+      "h": "5713c200ec0621d71604f1182345247172126b2bdefcc7d7ac64244b6f150a00",
+      "s": 3345
     },
     {
       "p": "src/app/api/looks/route.ts",
@@ -8712,8 +8712,8 @@
     },
     {
       "p": "src/components/looks/textile.ts",
-      "h": "57a177b849640c355feb563abc5d4b4c6415fde9d795637146cdf2dde243af86",
-      "s": 2151
+      "h": "3074412f0f03eb68ded55a3f1200101e2462b77bdd4a45f89c53f4ffbd6ceaec",
+      "s": 3733
     },
     {
       "p": "src/components/motion/RevealObserver.tsx",
@@ -9317,8 +9317,8 @@
     },
     {
       "p": "src/lib/__tests__/atelier-sample.test.ts",
-      "h": "4cdebf5f39acc4ab77a9f736d4fea5efd2a8796ab89199ac14892f1756c94d42",
-      "s": 2124
+      "h": "1e402b9a3d3e07f30940459937f66960639cb32f384aac29796b73c21f56f5c0",
+      "s": 2765
     },
     {
       "p": "src/lib/__tests__/atelier-tailor.test.ts",
