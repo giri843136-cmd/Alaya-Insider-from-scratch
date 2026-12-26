@@ -16,6 +16,9 @@ const TYPES: readonly (readonly string[])[] = [
   ['dress', 'dresses'], ['bikini', 'bikinis'], ['swimsuit', 'swimsuits', 'swimwear'],
   ['vest', 'vests'], ['sandals', 'sandal'], ['sneakers', 'sneaker'], ['boots', 'boot'],
   ['skirt', 'skirts'], ['shorts'], ['sweatshirt', 'sweatshirts'], ['hoodie', 'hoodies'],
+  ['cap', 'caps'], ['hat', 'hats'], ['jacket', 'jackets'], ['coat', 'coats'],
+  ['blouse', 'blouses'], ['handbag', 'handbags'], ['backpack', 'backpacks'], ['shoe', 'shoes'],
+  ['slipper', 'slippers'], ['legging', 'leggings'], ['wallet', 'wallets'], ['belt', 'belts'],
 ];
 const STOP = new Set(['for', 'with', 'and', 'the', 'of', 'in', 'a']);
 const MODIFIERS: readonly (readonly string[])[] = [
@@ -90,7 +93,10 @@ export function productTypeFilter(query: string, fuzzy = false, original = query
   const params = conditions.flatMap((f) => f.params);
   // The exact full brand query is legitimate, e.g. Pepe Jeans or Calvin Klein
   // Jeans. It cannot accidentally admit a mere brand substring ('jeans').
-  return fuzzy ? { sql, params } : {sql: "(" + sql + " OR " + BRAND + " = LOWER(?))", params: [...params, original]};
+  return fuzzy ? { sql, params } : {
+    sql: "(" + sql + " OR " + BRAND + " = LOWER(?) OR " + NAME + " = LOWER(?))",
+    params: [...params, original, original],
+  };
 }
 
 /** Client-side counterpart of productTypeFilter for the prefetched suggest list. */
@@ -100,8 +106,8 @@ export function productTypeMatchesName(
   const intent = productTypeIntent(query, fuzzy);
   if (!intent) return true;
   const fullBrand = String(brand || '').trim().toLowerCase();
-  if (!fuzzy && fullBrand && fullBrand === original.trim().toLowerCase()) return true;
   const fullName = name.toLowerCase();
+  if (!fuzzy && (fullName === original.trim().toLowerCase() || (fullBrand && fullBrand === original.trim().toLowerCase()))) return true;
   const title = fullBrand && fullName.startsWith(fullBrand + ' ') ? fullName.slice(fullBrand.length + 1) : fullName;
   const titleWords = new Set(foldWords(title));
   if (!intent.type.some((term) => titleWords.has(term))) return false;

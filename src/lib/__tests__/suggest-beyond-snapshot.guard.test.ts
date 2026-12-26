@@ -114,6 +114,7 @@ describe('indexed autocomplete for product classes beyond the priming snapshot',
     db.exec("INSERT INTO products VALUES ('black-jeans','Zebra Black Skinny Fit Jeans','zebra-black-jeans','published',NULL,NULL,'cat',NULL,0)");
     db.exec("INSERT INTO products VALUES ('blue-jeans','Zebra Blue Skinny Fit Jeans','zebra-blue-jeans','published',NULL,NULL,'cat',NULL,0)");
     db.exec("INSERT INTO products VALUES ('shirt','Pepe Jeans Black Polo Shirt','pepe-shirt','published',NULL,'pepe','cat',NULL,0)");
+    db.exec("INSERT INTO products VALUES ('belt','Pepe Jeans Black Leather Belt','pepe-belt','published',NULL,'pepe','cat',NULL,0)");
     db.exec("CREATE VIRTUAL TABLE product_search USING fts5(pid UNINDEXED,name,brand,category,subcategory,description,tokenize='porter unicode61')");
     db.exec("INSERT INTO product_search(rowid,pid,name,brand) SELECT p.rowid,p.id,p.name,COALESCE(b.name,'') FROM products p LEFT JOIN brands b ON p.brand_id=b.id");
     const asDb = db as never;
@@ -126,6 +127,7 @@ describe('indexed autocomplete for product classes beyond the priming snapshot',
     expect(typo.map((p) => p.slug)).toEqual(['zebra-socks']);
     const jeans = searchPublishedProducts(asDb, 'black jeans pants', 40, resolve, false);
     expect(jeans.map((p) => p.slug)).toEqual(['zebra-black-jeans']);
+    expect(searchPublishedProducts(asDb, 'Pepe Jeans Black Leather Belt', 40, resolve, false).map((p) => p.slug)).toContain('pepe-belt');
     const scoped = {...catalog, products: mergeProducts(jeans, catalog.products)};
     const suggested = buildSuggestions(scoped, 'black jeans pants').suggestions.filter((s) => s.type === 'product');
     expect(suggested.map((s) => s.href)).toEqual(['/product/zebra-black-jeans']);
