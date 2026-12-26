@@ -32,6 +32,25 @@ export default function AdminAnalytics() {
       </div>
 
       <p className="mb-4 text-sm">Google Analytics {data.analyticsConfigured ? 'has a measurement ID. Confirm event delivery in GA4 Realtime.' : 'has no valid measurement ID. The click totals below come from Alaya’s own records.'} <Link href="/admin/settings" className="underline">Analytics settings</Link></p>
+      {data?.gaps && <section className="mb-5 rounded-xl border bg-white p-5">
+        <h2 className="font-semibold">Searches without products</h2>
+        <p className="my-2 text-xs text-gray-600">Last 30 days, ranked by missed searches. Earlier records included guide and category matches.</p>
+        {!data.gaps.searches.length && <p className="text-sm">No empty searches recorded in this window.</p>}
+        {data.gaps.searches.map((s:{term:string;misses:number;attempts:number}) =>
+          <div className="flex items-center justify-between gap-4 border-t py-2 text-sm" key={s.term}>
+            <Link prefetch={false} href={'/products?search='+encodeURIComponent(s.term)} className="break-all underline">{s.term}</Link>
+            <span className="shrink-0">{s.misses} of {s.attempts} empty</span>
+          </div>)}
+        {data.gaps.photos && <details className="mt-4 border-t pt-3">
+          <summary className="cursor-pointer font-medium">Supplier photo ID conflicts ({data.gaps.photos.conflicts})</summary>
+          <p className="my-2 text-xs text-gray-600">Up to 15 published listings by click count. The primary file differs from the listing ID. A matching gallery image may already be visible to shoppers.</p>
+          {data.gaps.photos.examples.map((p:{id:string;name:string;expected:string;actual:string}) =>
+            <div className="border-t py-2 text-sm" key={p.id}>
+              <Link href={'/admin/products/'+encodeURIComponent(p.id)} className="underline">{p.name}</Link>
+              <p className="text-xs">Listing {p.expected} · Current file {p.actual}</p>
+            </div>)}
+        </details>}
+      </section>}
       {data?.health?.coverage?.length > 0 && <details className="mb-4 rounded-xl border border-stone-200 bg-white p-4">
         <summary className="cursor-pointer font-semibold">Department coverage and drafts</summary>
         <p className="my-3 text-sm">Counts use the primary department. Deleted and archived items are excluded. Check the listing and retailer before publishing.</p>

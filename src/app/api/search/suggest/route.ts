@@ -1,3 +1,4 @@
+import { parseBudget } from '@/lib/search-budget';
 import { NextRequest, NextResponse } from 'next/server';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
@@ -85,7 +86,7 @@ async function respond(req: NextRequest): Promise<Response> {
   // Bounded, parameter-bound, one pass per settled keystroke.
   let scoped = catalog;
   const needle = q;
-  if (needle) {
+  if (needle && !parseBudget(needle)) {
     try {
       // Word-start matching ("… Leaf Body Cleanser" for "body") is a scan and
       // nothing indexes it, so it is offered only while the catalogue is small

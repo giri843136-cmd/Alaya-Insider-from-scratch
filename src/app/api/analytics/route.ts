@@ -1,3 +1,4 @@
+import { shoppingGaps } from '@/lib/shopping-gaps';
 import { analyticsId } from '@/lib/storefront-settings';
 import { catalogueHealth } from '@/lib/catalogue-health';
 import { NextResponse } from 'next/server';
@@ -97,6 +98,7 @@ export async function GET() {
   const health=user.permissions.all || user.permissions.products ? catalogueHealth(db) : null;
   return NextResponse.json({
     health,
+    gaps: shoppingGaps(db, Boolean(health)),
     analyticsConfigured: Boolean(analyticsId()),
     stats: { totalProducts, activeProducts, totalArticles, publishedArticles, totalClicks, clicksToday, clicksWeek, clicksMonth, subscribers, globalClicks, indiaClicks },
     topProducts, topCategories, recentActivity, clicksByDay, topSearches,
