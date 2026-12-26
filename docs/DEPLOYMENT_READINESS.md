@@ -1,5 +1,10 @@
 # Deployment readiness — ALAYA INSIDER
 
+## 2026-12-26 · Generated garment previews
+
+Verify studio view and product swaps. Only complete fitted sets use fitted wording. Incomplete data, unreadable photos and single views cannot establish measured fit or exact prints.
+
+
 ## 2026-12-26 · Discovery schedule recovery
 
 Check both domains, Discovery workflow verdict and live photo search after deployment. DISABLE_DISCOVERY_RECOVERY=1 disables the server timer without affecting cron.

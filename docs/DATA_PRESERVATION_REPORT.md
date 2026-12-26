@@ -1,5 +1,10 @@
 # ALAYA INSIDER — Data Preservation & Recovery Verification Report
 
+## 2026-12-26 · Generated garment previews
+
+GET /api/looks/fabric reads published products and resolves approved media by slug. No original files or catalogue rows are changed. The process cache is bounded and expires.
+
+
 ## 2026-12-26 · Discovery schedule recovery
 
 No product migration or deletion. Existing bulk_jobs JSON stores the lease and recovery timestamps. The catalogue photo worker reuses idempotent descriptor writes.

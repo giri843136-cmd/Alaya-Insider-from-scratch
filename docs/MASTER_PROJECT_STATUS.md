@@ -1,5 +1,10 @@
 # ALAYA INSIDER — Master Project Status Ledger
 
+## 2026-12-26 · Generated garment previews
+
+Generated 3D previews now vary with supported imported styles. Exact fitted assets still take precedence. Do not count estimates as measured garment files.
+
+
 ## 2026-12-26 · Discovery schedule recovery
 
 Text indexing can recover from a missed cron. Provider quota and inaccessible supplier images still limit coverage.

@@ -1,5 +1,10 @@
 # Bug Tracker — ALAYA INSIDER
 
+## 2026-12-26 · Generated garment previews
+
+The original satin mesh persisted under unrelated catalogue pieces. Hide it for generated outfits, build independent garments and cancel stale fabric requests when swapping.
+
+
 ## 2026-12-26 · Discovery schedule recovery
 
 An external connection timeout could skip the whole indexing interval. Retry before send only. The production server covers missed text runs after 35 minutes.

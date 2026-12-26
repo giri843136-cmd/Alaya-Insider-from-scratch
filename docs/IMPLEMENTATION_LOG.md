@@ -1,5 +1,10 @@
 # Implementation log — ALAYA INSIDER
 
+## 2026-12-26 · Generated garment previews
+
+Loft cross sections in the standing pose. Generate folds, sleeves, fasteners and accessory variations from product attributes. Use a conservative interior fabric sample when available.
+
+
 ## 2026-12-26 · Discovery schedule recovery
 
 Stream catalogue rows, expire text search results after five minutes and share an expiring SQLite lease across cron, admin and recovery. Flush the final photo batch at the page limit.

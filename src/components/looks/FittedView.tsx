@@ -83,9 +83,13 @@ export default function FittedView({files,title,onReady,onFailure,stylePieces,ma
       for(const child of [...scene.children])body.add(child);
       scene.add(body);
       let props:T.Group|undefined;
+      let swatches:AbortController|undefined;
+      cleanup.push(()=>swatches?.abort());
       function style(pieces:Piece[]){
+        swatches?.abort();
+        swatches=new AbortController();
         if(props){body.remove(props);release(props);}
-        props=applyStyle(body,pieces,male);
+        props=applyStyle(body,pieces,male,swatches.signal,()=>{if(!closed)draw();});
       }
       if(latest.current)style(latest.current);
       const renderer=new T.WebGLRenderer({canvas:node,antialias:true,alpha:true});
