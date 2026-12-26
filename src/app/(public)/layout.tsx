@@ -1,12 +1,13 @@
 import './editorial.css';
 import Link from 'next/link';
-import AdRail from '@/components/public/AdRail';
+import AdRailShell from '@/components/public/AdRailShell';
+import {getAdConfiguration} from '@/lib/adsense-server';
+import {headers} from 'next/headers';
 import Header from '@/components/public/Header';
 import Footer from '@/components/public/Footer';
 import RevealObserver from '@/components/motion/RevealObserver';
 import { getNavDepartments } from '@/lib/category-promotion';
 import { getChrome } from '@/lib/chrome';
-import { ADSENSE_CLIENT, RAIL_LEFT_SLOT, RAIL_PREVIEW, RAIL_RIGHT_SLOT, RAILS_ENABLED } from '@/lib/adsense';
 
 // UNIT L (owner ruling, 2026-09-26): the header and footer read the ONE
 // department list, evaluated PER REQUEST so the auto-reveal contract holds —
@@ -26,16 +27,10 @@ export default async function PublicLayout({ children }: { children: React.React
   const navDepartments = getNavDepartments();
   const chrome = getChrome();
 
-  // GUTTER ADS (owner, 2026-12-02): ads only in the left and right margins.
-  // The shell only narrows when there is something to show there — with no
-  // slot ids and no preview flag this renders exactly the markup it did before
-  // (see src/lib/adsense.ts).
+  const ads=getAdConfiguration();
+  const nonce=(await headers()).get('x-nonce')||undefined;
   return (
-    <div id="top" className={RAILS_ENABLED ? 'ad-shell ad-shell--rails' : undefined}>
-      {RAILS_ENABLED && (
-        <AdRail side="left" client={ADSENSE_CLIENT} slot={RAIL_LEFT_SLOT} preview={RAIL_PREVIEW} />
-      )}
-      <div className="ad-main">
+    <AdRailShell config={ads} nonce={nonce}>
         <div className="storefront">
         {/* One observer for the whole page: marks `[data-reveal]` elements visible
             as they enter the viewport. Renders nothing; no box, no layout. */}
@@ -45,35 +40,7 @@ export default async function PublicLayout({ children }: { children: React.React
         <Header navDepartments={navDepartments} railLinks={chrome.headerRail} />
         <main id="main" className="min-h-[60vh]">{children}</main>
         <Footer navDepartments={navDepartments} chrome={chrome} />
-        </div>
       </div>
-      {RAILS_ENABLED && (
-        <AdRail side="right" client={ADSENSE_CLIENT} slot={RAIL_RIGHT_SLOT} preview={RAIL_PREVIEW} />
-      )}
-      {/* APPROVAL BUILD ONLY (NEXT_PUBLIC_ADS_RAIL_PREVIEW=1). Two things the
-          owner needs to judge this layout in a hosted preview pane, which is
-          usually narrower than his own screen:
-            1. the same shell from 900px, so the rails are visible at all;
-            2. a one-line ribbon stating that the real breakpoint is 1440px.
-          Neither exists in a production build: RAIL_PREVIEW is false there and
-          this whole block is compiled out of the render. */}
-      {RAIL_PREVIEW && (
-        <>
-          <style
-            dangerouslySetInnerHTML={{
-              __html: `@media (min-width: 900px){
-                .ad-shell--rails{grid-template-columns:172px minmax(0,1200px) 172px;column-gap:24px;justify-content:center;align-items:start}
-                .ad-shell--rails .ad-rail{display:block}
-                .ad-shell--rails .ad-rail__sticky{position:sticky;top:calc(var(--header-h) + 20px)}
-                .ad-shell--rails .ad-rail__placeholder,.ad-shell--rails .ad-rail__unit{display:block;width:160px;height:600px;margin-inline:auto}
-              }`,
-            }}
-          />
-          <div className="ad-preview-ribbon" role="note">
-            Ad layout preview · live site shows the rails from 1440px wide — forced from 900px here so you can see them
-          </div>
-        </>
-      )}
-    </div>
+    </AdRailShell>
   );
 }

@@ -3,10 +3,13 @@ import { adminFetch, writeAdmin, AdminWriteError } from '@/lib/admin-auth-contex
 import { useToast } from '@/components/admin/ToastProvider';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import AdvertisingSettings from '@/components/admin/AdvertisingSettings';
+import type {AdSettings} from '@/lib/adsense';
 
 export default function AdminSettings() {
   const router = useRouter();
   const [settings, setSettings] = useState<Record<string, string>>({});
+  const [advertising,setAdvertising]=useState<AdSettings|null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   // Step 4: quiet auto-dismissing success; persistent-until-dismissed failure.
@@ -36,6 +39,7 @@ export default function AdminSettings() {
     ])
       .then(([settingsData, meData]) => {
         setSettings(settingsData?.settings || {});
+        setAdvertising(settingsData?.advertising??null);
         setTwoFaEnabled(Boolean(meData?.user?.two_factor_enabled));
         setLoading(false);
       })
@@ -50,6 +54,8 @@ export default function AdminSettings() {
     setSaving(true);
     try {
       await writeAdmin('/api/admin/settings', { method: 'PUT', body: JSON.stringify({ settings }) });
+      try{const response=await adminFetch('/api/admin/settings');
+      if(response.ok){const saved=await response.json();setAdvertising(saved.advertising??null);}}catch{/* Save succeeded; refresh is optional. */}
       showToast('Settings saved');
     } catch (e: any) {
       const msg = e instanceof AdminWriteError ? e.error : (e?.message || 'Save failed');
@@ -266,6 +272,7 @@ export default function AdminSettings() {
         </div>
       </div>
 
+      <AdvertisingSettings settings={settings} configuration={advertising} update={update}/>
       {/* Site Settings */}
       {groups.map(g => (
           <div key={g.title} className="bg-white border border-gray-100 rounded-lg p-6">

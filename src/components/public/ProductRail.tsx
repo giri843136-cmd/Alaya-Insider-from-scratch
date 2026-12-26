@@ -180,7 +180,7 @@ export default function ProductRail({
                 data-reveal
                 style={{ '--reveal-delay': `${Math.min(index, 7) * 45}ms` } as CSSProperties}
               >
-                <article className="rail-card group relative">
+                <article className="rail-card group relative" data-product-selection={p.id}>
                   <Link href={`/product/${p.slug}`} className="block" tabIndex={-1} aria-hidden="true">
                     <span className="relative block aspect-square overflow-hidden rounded-md bg-[#eae4da]">
                       {p.primary_image && isLinkedSupplierImage(p.primary_image) ? (

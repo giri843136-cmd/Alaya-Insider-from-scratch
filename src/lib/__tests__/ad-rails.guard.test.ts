@@ -23,79 +23,58 @@ import path from 'node:path';
 
 const read = (file: string) => fs.readFileSync(path.join(process.cwd(), file), 'utf8');
 
-describe('GUTTER ADS — the shell only exists when an ad can', () => {
-  const layout = read('src/app/(public)/layout.tsx');
-  const config = read('src/lib/adsense.ts');
-
-  test('the rails are gated on a configured slot or a preview build', () => {
-    expect(config).toContain('NEXT_PUBLIC_ADSENSE_SLOT_LEFT');
-    expect(config).toContain('NEXT_PUBLIC_ADSENSE_SLOT_RIGHT');
-    expect(config).toContain('NEXT_PUBLIC_ADS_RAIL_PREVIEW');
-    expect(config).toContain('NEXT_PUBLIC_ADS_SIDE_RAIL');
-    expect(config).toContain('export const RAILS_ENABLED = Boolean(');
+describe('GUTTER ADS — explicit activation and layout',()=>{
+  const {resolveAdSettings,validateAdSettings,adPolicyUpdated}=require('@/lib/adsense');
+  const manual={adsense_mode:'manual_rails',adsense_left_slot:'1234567890',adsense_right_slot:'9876543210',adsense_policy_ready:'1'};
+  test('default is verification only, regardless of pre-set slot IDs',()=>{
+    expect(resolveAdSettings({},false,false).active).toBe(false);
+    expect(resolveAdSettings({...manual,adsense_mode:'verification'},true,false).active).toBe(false);
+    expect(resolveAdSettings(manual,false,false).active).toBe(false);
+    expect(resolveAdSettings({...manual,adsense_policy_ready:'0'},true,false).active).toBe(false);
+    expect(resolveAdSettings(manual,true,true).active).toBe(false);
+    expect(resolveAdSettings(manual,true,false).active).toBe(true);
   });
-
-  test('the public layout renders no rail markup when the gate is off', () => {
-    // Every rail surface sits behind `RAILS_ENABLED &&` / a ternary on it.
-    expect(layout).toContain("className={RAILS_ENABLED ? 'ad-shell ad-shell--rails' : undefined}");
-    expect(layout.match(/RAILS_ENABLED &&/g) || []).toHaveLength(2);
+  test('a site declaring no advertising cookies cannot enable the rails',()=>{
+    const old=[{slug:'privacy-policy',content:'We set no advertising or cross-site tracking cookies for anyone.'},{slug:'cookie-policy',content:'Advertising and consent.'}];
+    expect(adPolicyUpdated(old)).toBe(false);
+    expect(validateAdSettings(manual,false)).toContain('privacy and cookie policies');
+    expect(validateAdSettings({...manual,adsense_left_slot:'bad<script>'},true)).toContain('numeric');
+    expect(validateAdSettings({...manual,adsense_left_slot:manual.adsense_right_slot},true)).toContain('different');
+    expect(validateAdSettings({...manual,adsense_policy_ready:'0'},true)).toContain('Confirm');
+    expect(validateAdSettings(manual,true)).toBeNull();
+    expect(adPolicyUpdated([{slug:'privacy-policy',content:'Advertising and consent'},{slug:'cookie-policy',content:'Advertising and consent'}])).toBe(true);
   });
-
-  test('both margins get one rail, and the content sits between them', () => {
-    const left = layout.indexOf('side="left"');
-    const main = layout.indexOf('className="ad-main"');
-    const right = layout.indexOf('side="right"');
-    expect(left).toBeGreaterThan(-1);
-    expect(left).toBeLessThan(main);
-    expect(main).toBeLessThan(right);
+  test('the two margins surround content, and no ad is mounted inside main',()=>{
+    const shell=read('src/components/public/AdRailShell.tsx');
+    expect(shell).toContain("className={rails?'ad-shell ad-shell--rails':undefined}");
+    expect(shell.indexOf('side="left"')).toBeLessThan(shell.indexOf('className="ad-main"'));
+    expect(shell.indexOf('className="ad-main"')).toBeLessThan(shell.indexOf('side="right"'));
+    expect(shell).toContain('eligible&&config.active&&wide&&!config.preview');
+    expect(read('src/app/(public)/layout.tsx')).not.toMatch(/<main[^>]*>[\s\S]*?adsbygoogle[\s\S]*?<\/main>/);
   });
-
-  test('ads stay out of the content column', () => {
-    // The only ad surfaces on a public page are the two rails; nothing inside
-    // <main> may mount an ad unit.
-    expect(layout).not.toMatch(/<main[^>]*>[\s\S]*?adsbygoogle[\s\S]*?<\/main>/);
-  });
-});
-
-describe('GUTTER ADS — geometry', () => {
-  const css = read('src/app/globals.css');
-
-  test('the rails exist only from 1440px, and are hidden below it', () => {
-    expect(css).toContain('@media (min-width: 1440px)');
-    expect(css).toContain('.ad-rail { display: none; }');
-    expect(css).toContain('.ad-shell--rails .ad-rail { display: block; }');
-  });
-
-  test('a 160-wide unit is reserved in a 172px column, content capped at 1200', () => {
-    expect(css).toContain('grid-template-columns: 172px minmax(0, 1200px) 172px');
-    expect(css).toMatch(/\.ad-rail__unit,[\s\S]{0,120}width: 160px;/);
-    expect(css).toMatch(/\.ad-rail__unit,[\s\S]{0,140}height: 600px;/);
-  });
-
-  test('the rail rides with the reader instead of holding the page open', () => {
-    expect(css).toMatch(/\.ad-rail__sticky \{[\s\S]{0,120}position: sticky;/);
-  });
-});
-
-describe('GUTTER ADS — the unit itself', () => {
-  const rail = read('src/components/public/AdRail.tsx');
-
-  test('a real unit is a 160×600 ins with the ad client and slot', () => {
+  test('no hidden ad push, no auto refresh, no preview ad request',()=>{
+    const rail=read('src/components/public/AdRail.tsx');
+    expect(rail).toContain('if(!canRequest||!slot||preview||pushed.current)return');
+    expect(rail).toContain('window.adsbygoogle.push({})');
     expect(rail).toContain('className="adsbygoogle ad-rail__unit"');
     expect(rail).toContain('data-ad-client={client}');
     expect(rail).toContain('data-ad-slot={slot}');
     expect(rail).toContain('const WIDTH = 160;');
     expect(rail).toContain('const HEIGHT = 600;');
-  });
-
-  test('the push runs from the bundle, not from inline script', () => {
-    expect(rail).toContain('window.adsbygoogle.push({})');
     expect(rail).not.toContain('dangerouslySetInnerHTML');
-    expect(rail).toContain("'use client'");
+    expect(rail).toContain('if(!slot&&!preview)return null');
+    expect(rail).toContain('Advertisements');
   });
-
-  test('an unconfigured slot renders nothing at all', () => {
-    expect(rail).toContain('const hasContent = Boolean(slot) || preview;');
-    expect(rail).toContain('preview ?');
+});
+describe('GUTTER ADS — responsive geometry',()=>{
+  const css=read('src/app/globals.css');
+  test('width and height protect narrow/short screens, fixed reservation avoids shift',()=>{
+    expect(css).toContain('@media (min-width: 1440px) and (min-height: 760px)');
+    expect(css).toContain('.ad-rail { display: none; }');
+    expect(css).toContain('.ad-shell--rails .ad-rail { display: block; }');
+    expect(css).toContain('grid-template-columns: 172px minmax(0, 1200px) 172px');
+    expect(css).toMatch(/\.ad-rail__unit,[\s\S]{0,120}width: 160px;/);
+    expect(css).toMatch(/\.ad-rail__unit,[\s\S]{0,140}height: 600px;/);
+    expect(css).toMatch(/\.ad-rail__sticky \{[\s\S]{0,120}position: sticky;/);
   });
 });
