@@ -13,7 +13,7 @@ import { foldQueryWords, foldWords, parseQuery } from './fuzzy-match';
 const TYPES: readonly (readonly string[])[] = [
   ['phone','phones','smartphone','smartphones','mobile','mobiles','iphone','iphones','cellphone','cellphones'],
   ['tablet','tablets','ipad','ipads'], ['camera','cameras'], ['tv','tvs','television','televisions'],
-  ['smartwatch','smartwatches'], ['watch','watches','smartwatch','smartwatches'],
+  ['smartwatch','smartwatches','smart watch','smart watches'], ['watch','watches','smartwatch','smartwatches'],
   ['headphone','headphones'], ['earbud','earbuds','airpods'], ['earphone','earphones'],
   ['machine','machines'], ['washer','washers'], ['refrigerator','refrigerators','fridge','fridges'],
   ['cover','covers'], ['pouch','pouches'], ['holder','holders'], ['protector','protectors'],
@@ -77,6 +77,12 @@ const TYPE_RULES: Record<string, TypeRule> = {
   machine: device('detergent cleaner powder liquid inlet hose filter trolley'),
   washer: device('detergent cleaner powder liquid hose filter'),
   refrigerator: device('magnet magnets organizer organiser mat mats liner liners'),
+  mouse: {
+    excluded: ['pad','pads','mat','mats','trap','traps'],
+    categoryNames: ['computer mice','gaming mice','mice'],
+    titleEvidence: ['wireless','wired','bluetooth','usb','gaming','optical','dpi','ergonomic','computer','logitech'],
+  },
+  shampoo: {excluded: ['brush','brushes','massager'], categoryNames: []},
   monitor: device(), printer: device('ink toner cartridge cartridges'),
   laptop: {
     excluded: ['bag','bags','backpack','backpacks','sleeve','sleeves','case','cases','cover','covers','stand','stands','charger','chargers','adapter','adapters','skin','skins','protector','protectors','pouch','pouches','tote','totes','desk','desks','table','tables','trolley','trolleys','luggage','suitcase','suitcases','handbag','handbags','holder','holders','organizer','organiser','folio','folios'],
@@ -109,7 +115,7 @@ function isAdjacentTypo(word: string, target: string): boolean {
 }
 
 export function productTypeIntent(query: string, allowAdjacentTypo = false): ProductTypeIntent | null {
-  const words = parseQuery(query.replace(/\bt[- ]+shirts?\b/gi, "tshirt")).content.filter((word) => !STOP.has(word));
+  const words = parseQuery(query.replace(/\bsmart[- ]+watch(es)?\b/gi, 'smartwatch').replace(/\bt[- ]+shirts?\b/gi, "tshirt")).content.filter((word) => !STOP.has(word));
   // Brand-specific devices must not broaden to their entire family.
   const family = ['iphone','ipad','airpods'].find((model) => words.includes(model) || words.includes(model + 's'));
   // Numbers after an explicit specification word (e.g. football size 5)
@@ -244,6 +250,7 @@ export function productTypeMatchesName(
   const orderedTitleWords = foldWords(['shirt','tshirt'].includes(intent.type[0])
     ? title.replace(/\bt[- ]+shirt(s?)\b/g, 'tshirt$1') : title);
   const titleWords = new Set(orderedTitleWords);
+  if (orderedTitleWords.join(' ').match(/\bsmart watch(es)?\b/)) titleWords.add('smartwatch');
   const narrowCategory = intent.categoryNames.includes((categoryName || '').toLowerCase());
   if (!intent.type.some((term) => titleWords.has(term)) && !narrowCategory) return false;
   const requiresEvidence = intent.titleEvidence.length > 0 || intent.endEvidence.length > 0 || intent.sizeEvidence;
