@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "05f6166cbdbaec29589231d42caa5bc02cb617f1",
+  "commit": "1299c6a8a169f57e3c6e1a24de078c4fe2ede054",
   "branch": "pause-identity",
-  "committedAt": "2026-12-26T09:16:12+05:30",
+  "committedAt": "2026-12-26T09:23:17+05:30",
   "dirty": false,
-  "generatedAt": "2026-12-26T03:46:20.629Z",
+  "generatedAt": "2026-12-26T03:53:23.339Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
   "fileCount": 2462,
-  "digest": "83732a5aa2f55514031562baeef3b04f39c038df355b7c32f0cd1e4a4e04eeaf",
+  "digest": "fa03a9b4eb39068ddeccab690e2f2055c9c9922b17deeebde80bbcf3f9a15274",
   "files": [
     {
       "p": ".env.example",
@@ -7667,8 +7667,8 @@
     },
     {
       "p": "src/app/admin/discovery/page.tsx",
-      "h": "af4f07d9b7fa91168b3fdebd9d2a9ce9e5db07cc0b658e2ea181cf179d286d72",
-      "s": 33668
+      "h": "68b8fd91050ae730d2d05bf1b6935a85f20a393d302f4ded068786c9a8af4cd8",
+      "s": 33669
     },
     {
       "p": "src/app/admin/hero/page.tsx",
@@ -10132,8 +10132,8 @@
     },
     {
       "p": "src/lib/__tests__/photo-ceiling-is-local.guard.test.ts",
-      "h": "696e30b1284582848314c4ad59378764609a5c5173aea0e796fdcb3cb191865b",
-      "s": 3907
+      "h": "a8eed0ccb640fae5cd6109de2faf7a3baf6afb1f887209004e5d72e56abf7f26",
+      "s": 3965
     },
     {
       "p": "src/lib/__tests__/photo-count-is-a-file.guard.test.ts",
