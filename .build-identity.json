@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "c0f54f6a31e10b8d41796626c68f8fb18258288d",
-  "branch": "textile-identity",
-  "committedAt": "2026-12-26T15:14:59+05:30",
+  "commit": "4e24d9d13beb0f8da67f88d740a2d3335bf7a230",
+  "branch": "default-identity",
+  "committedAt": "2026-12-26T21:48:34+05:30",
   "dirty": false,
-  "generatedAt": "2026-12-26T09:45:17.752Z",
+  "generatedAt": "2026-12-26T16:18:46.152Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
-  "fileCount": 2482,
-  "digest": "effe1d9a89f74fadd0bd028ae726dbacbeb180ebbc387aede7c248ffb8ea4b14",
+  "fileCount": 2509,
+  "digest": "b0c8fb667590d567beef393d3a9c8f54386cf898c940375dc79ce3c4e0e27d8e",
   "files": [
     {
       "p": ".env.example",
@@ -621,6 +621,11 @@
       "s": 8813
     },
     {
+      "p": "docs/AD-READY-GROWTH-2026-12-26.md",
+      "h": "b9ca833bfcbbbd5a123192c885eeb8258f30544fdc7127a4eb80fe962af9603a",
+      "s": 4445
+    },
+    {
       "p": "docs/ADMITAD-ALIEXPRESS-IMPORT.md",
       "h": "ddc5faa84545d8686a3368f99735faab85390b649a83c4198cebfacf0ba2f0af",
       "s": 16073
@@ -672,8 +677,8 @@
     },
     {
       "p": "docs/BUG_TRACKER.md",
-      "h": "50299c9d94ca6a6159cf110af4e3aa2a8bdb3d537c9f59df65ea4ba2be3ccfcf",
-      "s": 25942
+      "h": "2adb31754da5611f486c1622036cc5a2524d8a66e0a76e5f5f7c86a30487cfce",
+      "s": 26231
     },
     {
       "p": "docs/CAPACITY-2-LAKH.md",
@@ -692,8 +697,8 @@
     },
     {
       "p": "docs/DATA_PRESERVATION_REPORT.md",
-      "h": "2a202adffdcbe00a4b1d1741f08e90e4a79d4750289879fbee4f543f23391640",
-      "s": 14401
+      "h": "db2881ab883461861f9df74acfa3e59b776414bd4e12d38f2f0751396d771f20",
+      "s": 14672
     },
     {
       "p": "docs/DB-MIGRATION-GATES-2026-11-27.md",
@@ -722,8 +727,8 @@
     },
     {
       "p": "docs/DEPLOYMENT_READINESS.md",
-      "h": "fde0edf45d43ebddbe09c6a823b62b07cc71c78b2a1962fe44a43b57be0d7b50",
-      "s": 18892
+      "h": "50d28632bec96fca13fff60fb0c28f7ba41c2b822fb0344463becd669456209c",
+      "s": 19193
     },
     {
       "p": "docs/DESIGN-REFINEMENT-2026-12-09.md",
@@ -741,6 +746,11 @@
       "s": 5855
     },
     {
+      "p": "docs/GROWTH-WORKLIST-2026-12-26.md",
+      "h": "d9510fd980d6beb91fd54b53b8c2cfadcbf8117229728923101c091e02ce89a0",
+      "s": 2703
+    },
+    {
       "p": "docs/GSC-BING-RUNBOOK.md",
       "h": "6ce048076b6046cfbec4301932529b701e7aa4adfd3ae99c50e31a6f96096c88",
       "s": 7079
@@ -752,8 +762,8 @@
     },
     {
       "p": "docs/IMPLEMENTATION_LOG.md",
-      "h": "e0505314b5c1057c5b4ccaafa37a4eefc27a9ea32528bad40ca11454ca3380b4",
-      "s": 39111
+      "h": "b4d06cf5cc6886a2d8b1ec5e70ee58e7d73d9479fe29500be435b67301a40578",
+      "s": 39445
     },
     {
       "p": "docs/IMPORT-DEPLOY-RUNBOOK.md",
@@ -802,8 +812,8 @@
     },
     {
       "p": "docs/MASTER_PROJECT_STATUS.md",
-      "h": "32bda5f5c41598b9ee1a76a322ce37eba60375fa69ca7a47954b72fd20527091",
-      "s": 21137
+      "h": "66229bd1e7cf9813469f31f4ba54d28b9ec42e2e552d7c344e1c77fd7b2eb148",
+      "s": 21453
     },
     {
       "p": "docs/MODEL-IMAGE-OUTFIT.md",
@@ -886,14 +896,19 @@
       "s": 5216
     },
     {
+      "p": "docs/SHOPPING-QUALITY-DEC26.md",
+      "h": "37555963a796065438c5913615bd27e8fabb889e2b0cb5b50df47fc7412ba35a",
+      "s": 1475
+    },
+    {
       "p": "docs/SNAPSHOT-ENABLEMENT-2026-11-27.md",
       "h": "5e2140ed5c03c472f0bb813acddb8c240a73d97a365ec968826bd7cc87901c9b",
       "s": 15186
     },
     {
       "p": "docs/SOURCE_INVENTORY.md",
-      "h": "ddbc407508a1ea68a0dc543ee9aac75284b9ee9caa34efdde09a4e2fbd383200",
-      "s": 15020
+      "h": "0e9c8978cf1b704d519f9d86ddce48ad2cd0787ebc46cebc67556e85bd34df64",
+      "s": 15320
     },
     {
       "p": "docs/SUPPLIER-IMAGE-403-2026-12-11.md",
@@ -917,8 +932,8 @@
     },
     {
       "p": "docs/TEST_RESULTS.md",
-      "h": "bd661e1da672c8c1ef2c47eca35c33c5b86a472bcecc9b942dfca08242be34aa",
-      "s": 20742
+      "h": "e4e48de8581245dedcfe8d1dd87d91f9c781b4db876f61a18e1fff238fb597fe",
+      "s": 21056
     },
     {
       "p": "docs/TRACKIER-CAMPAIGNS.md",
@@ -7406,6 +7421,16 @@
       "s": 3287
     },
     {
+      "p": "src/app/(public)/buying-guides/[slug]/Measure.tsx",
+      "h": "98a173274d8c515a7ab95ed92d1c8050d3f4c2d3dcc41eaa925572d63a89d01f",
+      "s": 1938
+    },
+    {
+      "p": "src/app/(public)/buying-guides/[slug]/page.tsx",
+      "h": "e6ab716a7375e54d3e02ae331590d868288abf6f61b698ac79d4f764dd80f5f5",
+      "s": 3022
+    },
+    {
       "p": "src/app/(public)/categories/loading.tsx",
       "h": "3817b6a3d0893ec70b6f9a0c629495f27028a935703360943bc7afc74c2fbbb8",
       "s": 60
@@ -7427,8 +7452,8 @@
     },
     {
       "p": "src/app/(public)/collections/(index)/page.tsx",
-      "h": "102fa3605faeddd962fa0ffe354901ade1e650d304e6941671adf6878b5f012d",
-      "s": 3058
+      "h": "596d44d358915f05d10f91609cbda307c93315004978b5be2c0f5f8d1abc7e62",
+      "s": 3600
     },
     {
       "p": "src/app/(public)/collections/[slug]/page.tsx",
@@ -7442,8 +7467,8 @@
     },
     {
       "p": "src/app/(public)/compare/[slug]/page.tsx",
-      "h": "6209154aaa6d7c7b333dd7ec27084c47490b3ea1f6622cab03ea30b288999523",
-      "s": 12413
+      "h": "4f43f12e32198a00854d6f9393eec022254c759a0561bb5fbb704130111df77a",
+      "s": 12455
     },
     {
       "p": "src/app/(public)/compare/page.tsx",
@@ -7492,8 +7517,8 @@
     },
     {
       "p": "src/app/(public)/layout.tsx",
-      "h": "5de3042d3c304386dc125d0ea46053fc2f4f6f1a4e8926aa48ae6c2971b7df15",
-      "s": 4333
+      "h": "d85aa6d1c6863a902be9cf0ac5fd75cf8e049616631fdffc55dcb4dba81c7487",
+      "s": 2452
     },
     {
       "p": "src/app/(public)/looks/loading.tsx",
@@ -7512,7 +7537,7 @@
     },
     {
       "p": "src/app/(public)/looks/page.tsx",
-      "h": "807d58d42d17a69938db4cf62fcef3ebe5186a67b6044e9ce9fa4bd232141df9",
+      "h": "66bfa5a43fc22f317aa3d0c91e6cee3c0fb325f8f42c2af2d662152f0c908a08",
       "s": 2346
     },
     {
@@ -7537,8 +7562,8 @@
     },
     {
       "p": "src/app/(public)/product/[slug]/page.tsx",
-      "h": "a306a51f40535b5dfb080ad7563f9b8a795270e628315a1d61754903449efe9f",
-      "s": 31673
+      "h": "11b5837da76da59bf43e1a40004aa3dbc9bd673939d71f1b896cbb5667bbb66c",
+      "s": 32418
     },
     {
       "p": "src/app/(public)/products/LoadMore.tsx",
@@ -7567,8 +7592,8 @@
     },
     {
       "p": "src/app/(public)/saved/SavedList.tsx",
-      "h": "51a368cb6ae874ea37d35565b8d59a34746095035037f6c5ef44cf8109c886b1",
-      "s": 7006
+      "h": "5a3dc96150d5b79773f654d8def9eb602b847b796fbb2ded20107438e12bdd95",
+      "s": 7567
     },
     {
       "p": "src/app/(public)/saved/loading.tsx",
@@ -7582,8 +7607,8 @@
     },
     {
       "p": "src/app/(public)/search/SearchClient.tsx",
-      "h": "86ccb49c7e082b9f25531af83c501163b0ae88118aefd2ecd0761fe99dd3c7d0",
-      "s": 15509
+      "h": "3b79c91b7aeac6513ec5ed281aa42740b27a09836fa02c9c3ebb6d52534ec91b",
+      "s": 16358
     },
     {
       "p": "src/app/(public)/search/layout.tsx",
@@ -7631,9 +7656,19 @@
       "s": 35430
     },
     {
+      "p": "src/app/admin/analytics/Campaigns.tsx",
+      "h": "85a952e6aef26960fd9276676120865241386bab819bb16a905480681abc20b7",
+      "s": 2390
+    },
+    {
+      "p": "src/app/admin/analytics/Priority.tsx",
+      "h": "3b7bdf93f432c6eab36fb077087487e88bb086918ebb6f04d8a988a176694a10",
+      "s": 5545
+    },
+    {
       "p": "src/app/admin/analytics/page.tsx",
-      "h": "97d2423d5d65571b46e18e96a3be1c0b8b9eb45a4291d45e705bb47c962fd47f",
-      "s": 14990
+      "h": "677187b2b50b08fd1be223342dfad41b419007652e7ed11beb1faaf33564b2fd",
+      "s": 15496
     },
     {
       "p": "src/app/admin/art/page.tsx",
@@ -7692,8 +7727,8 @@
     },
     {
       "p": "src/app/admin/discovery/page.tsx",
-      "h": "d7f23c5e3181c7fc73f2c69c4f0c16b9386c8782d79f349bba2f5f4905a6b2f5",
-      "s": 33765
+      "h": "fe5b172b83ee2fe2fa590f5e7f7b336d791ba429b6bbbcae538e04dd72262280",
+      "s": 34480
     },
     {
       "p": "src/app/admin/hero/page.tsx",
@@ -7772,8 +7807,8 @@
     },
     {
       "p": "src/app/admin/settings/page.tsx",
-      "h": "09e496e7e0456df026c5525d1a40c480c5a905a56d6d0273f3686a0909510f69",
-      "s": 14528
+      "h": "f59a97e8d3185726641547c84b6f819f22a5f1d322732f468c3c96907513ac42",
+      "s": 15083
     },
     {
       "p": "src/app/admin/system-health/page.tsx",
@@ -7787,8 +7822,8 @@
     },
     {
       "p": "src/app/ads.txt/route.ts",
-      "h": "1a8d2d488742e93b6b656fa88cb6e346ed549f5e577b63a0c869b470e2055634",
-      "s": 1187
+      "h": "32c5370e21eece24a5c7cf328807120ca54a4b1b0c7b3573d54f44fb406d93fe",
+      "s": 1264
     },
     {
       "p": "src/app/api/activity/route.ts",
@@ -7809,6 +7844,11 @@
       "p": "src/app/api/admin/affiliate-links/route.ts",
       "h": "5338d2ba4951102a06deb95f53889bb85870b18391701fa716d5628ad258fd04",
       "s": 407
+    },
+    {
+      "p": "src/app/api/admin/analytics/priority/route.ts",
+      "h": "f2fc6b6ba2cacd1fa6043e9dfc4d0a442d1d1c96250a87dafa46c26ca533de86",
+      "s": 508
     },
     {
       "p": "src/app/api/admin/analytics/route.ts",
@@ -7859,6 +7899,16 @@
       "p": "src/app/api/admin/build/route.ts",
       "h": "9852a19e8df6365c2c24a37f00c05b32fe9642597673e8b748a7a9119f0deb31",
       "s": 1589
+    },
+    {
+      "p": "src/app/api/admin/catalogue/growth-worklist/route.ts",
+      "h": "73cb76b2f5d37d003a4fc61dc6015a290907e90ef49404712328d634514567ae",
+      "s": 1282
+    },
+    {
+      "p": "src/app/api/admin/catalogue/photo-repair/route.ts",
+      "h": "ae7e509803d63d6558f4f800de231baf7e91dc718891b62ff090a4fb8d414dc3",
+      "s": 1791
     },
     {
       "p": "src/app/api/admin/catalogue/snapshot/route.ts",
@@ -8102,8 +8152,8 @@
     },
     {
       "p": "src/app/api/admin/supplier-images/route.ts",
-      "h": "417d0c1874811dcd0e066b90b297fc3b7f5d0254d41b3392f8aa951187d9524f",
-      "s": 3953
+      "h": "eb0c096e8d8a056083e9a55d3bea111672ef4ca3855ee3dece6a457d33e4d390",
+      "s": 4198
     },
     {
       "p": "src/app/api/admin/system-health/route.ts",
@@ -8277,8 +8327,8 @@
     },
     {
       "p": "src/app/api/cron/automations/route.ts",
-      "h": "07552b3120dbab21b30fd48c6cf10e899f498687ae45cbe7a77b304b42122fcd",
-      "s": 858
+      "h": "bece65f7b81e3a39619c0ae7a65856bbb73909d816d5fc2b95a59d631b7f1c5c",
+      "s": 1210
     },
     {
       "p": "src/app/api/cron/catalogue-photos/route.ts",
@@ -8357,8 +8407,8 @@
     },
     {
       "p": "src/app/api/looks/route.ts",
-      "h": "78c0e4a04107018e199c0dd11da58727a3ec9091f1c801a10fd695b9ad1041b5",
-      "s": 2284
+      "h": "811f8629800e80c3bc466fc2db750e85f4974305fd39a4c9021e75b9af2bd0f3",
+      "s": 2281
     },
     {
       "p": "src/app/api/mcp/route.ts",
@@ -8397,13 +8447,13 @@
     },
     {
       "p": "src/app/api/products/available/route.ts",
-      "h": "12719a4b368f4c7ecaa53ac2e8b6b906005d4e49ed392562bd0a225fe67686c5",
-      "s": 1613
+      "h": "8dba2590ff8e26d3e6251060c3bd74e0ab640752a10ab2525ef2c79ed8668383",
+      "s": 1845
     },
     {
       "p": "src/app/api/products/import/route.ts",
-      "h": "58871e5e191ab6536640921d392334ca3ad788a859daac0827916b45eb050b9e",
-      "s": 32759
+      "h": "88e3a7c4033a3630e813f3bb7748b5a28363d014a4611eb16402a73f05d825c3",
+      "s": 32801
     },
     {
       "p": "src/app/api/products/recommendations/route.ts",
@@ -8437,8 +8487,8 @@
     },
     {
       "p": "src/app/api/settings/route.ts",
-      "h": "b2c81ba8480d8a9fdbb3760c39b16c576f2668f2b7f36f03a0471f541b936dbb",
-      "s": 2906
+      "h": "ed07d6f8e2c306f5701b2261c0ed624ab6ad664cff25ddb00131a1cdb66bf95e",
+      "s": 3437
     },
     {
       "p": "src/app/api/system-health/route.ts",
@@ -8512,8 +8562,8 @@
     },
     {
       "p": "src/app/globals.css",
-      "h": "8724e16a00bf61c43a9513040e1cf2ab4ed510ed9402dfc5ff48359302b81cd9",
-      "s": 47864
+      "h": "8439b38888fc6ec5fde9220bab60ecca0f5c38ec54d0e23a507c1f9d74ad757f",
+      "s": 48089
     },
     {
       "p": "src/app/go/[slug]/route.ts",
@@ -8522,8 +8572,8 @@
     },
     {
       "p": "src/app/layout.tsx",
-      "h": "cf5d930d5bbde6d03e536b1a0bbd73db40f71fef89be177d7bd8b3f01e40a7fb",
-      "s": 7703
+      "h": "0f2fb7e8c6d7a3b9b36456a49d1f317579db1592e395f6558c5fd55b72bf0d6e",
+      "s": 6405
     },
     {
       "p": "src/app/llms.txt/route.ts",
@@ -8566,6 +8616,11 @@
       "s": 17137
     },
     {
+      "p": "src/components/admin/AdvertisingSettings.tsx",
+      "h": "310682b3a524768322bc71ce5b10768b7cd16c215542febf8cd772bc4ab89c83",
+      "s": 5764
+    },
+    {
       "p": "src/components/admin/ChromeLinkEditor.tsx",
       "h": "dd0a672a20622edadd74e7efb894771f9746cce745be44e3cd6c4d221720bc9a",
       "s": 3902
@@ -8591,6 +8646,11 @@
       "s": 7379
     },
     {
+      "p": "src/components/admin/GrowthWorklist.tsx",
+      "h": "d2e38901a92af0c7cbbdedaa5fd5a0166b181e8253b74d4154f74a6b6a0c413a",
+      "s": 7359
+    },
+    {
       "p": "src/components/admin/ImageCropEditor.tsx",
       "h": "4d8951442abec2c04f947e4f3dc7e1486ae025d7cc107e8fb6d8b6b16734e667",
       "s": 23086
@@ -8604,6 +8664,11 @@
       "p": "src/components/admin/LinkHealthPanel.tsx",
       "h": "0feecbb5eed082ff1a77911c0eaab07b5f2f8cea355f58c3d421f56b270dc893",
       "s": 6331
+    },
+    {
+      "p": "src/components/admin/PhotoRepairQueue.tsx",
+      "h": "381a9e1f5f319f2a7cab7775012056083b9a837ac7c1be472c4a0a036ab7bc87",
+      "s": 7041
     },
     {
       "p": "src/components/admin/PlacementAuditPanel.tsx",
@@ -8637,13 +8702,13 @@
     },
     {
       "p": "src/components/analytics/ConsentAnalytics.tsx",
-      "h": "3b0b4a755a8fd5d4a005e79d4f1174841475a5b1288a0a60d58502e95762f837",
-      "s": 4304
+      "h": "10d7ac00ab77c8bc80a9571ce33a690ffe5c952c822131c2bc4413e203d166f2",
+      "s": 4354
     },
     {
       "p": "src/components/analytics/ShoppingMetrics.tsx",
-      "h": "c0d9d69746c9ebb52f20515b370e6163a23203472265c0fc44740fbfc020ed6f",
-      "s": 1534
+      "h": "f1c73f80a1a458b800e8ed5a8276f8d9c69b90f0f6384f951fc2574b9af48d2f",
+      "s": 4783
     },
     {
       "p": "src/components/looks/FashionSearch.tsx",
@@ -8652,18 +8717,18 @@
     },
     {
       "p": "src/components/looks/FittedView.tsx",
-      "h": "bb2036301cb12a62f73c42300992f037f9b5efe3934cb931646f2b6d3ee23c23",
-      "s": 8322
+      "h": "5289ad42cf2c25f6d50f36ea266b9eb82c8922026bc30ef7219c652e21e50085",
+      "s": 8625
     },
     {
       "p": "src/components/looks/LiveReference.tsx",
-      "h": "2001f951b8e4339977d6522076e9262526e8f131428050886a6929d67b7be09e",
-      "s": 2758
+      "h": "a8509f3a8fa2cc001c1797a0068589812dc49cc5f79fb2aed46906b1961ab2aa",
+      "s": 3032
     },
     {
       "p": "src/components/looks/LookBoard.tsx",
-      "h": "efd63da65fcd61d642be8b51117e68606e4d83b0c0d1d2c32594bc2beba3fb6a",
-      "s": 12639
+      "h": "a90597780dcfd8576950909145cd55e828c7e1b2664ce7b37a256396744303c6",
+      "s": 11736
     },
     {
       "p": "src/components/looks/LookModel.tsx",
@@ -8672,13 +8737,13 @@
     },
     {
       "p": "src/components/looks/Looks.module.css",
-      "h": "71ebf878290adc6855d31fbae9976364003d5259bc62058d0e0743de704aeabf",
-      "s": 16116
+      "h": "ffb59ba575c888d51f49e2c22e67b4212a6f946670ab7d5d251435bd49ec7381",
+      "s": 17718
     },
     {
       "p": "src/components/looks/OutfitPreview.tsx",
-      "h": "4910ccc45f8d09ab4f4239e49c0193122bb62e66273a30ac12285b7f39747629",
-      "s": 3429
+      "h": "0e970b3a307999b7b965f4b188fa63b1d58acc920ad2af497861f4bc69d08a8d",
+      "s": 3539
     },
     {
       "p": "src/components/looks/PersonalRail.tsx",
@@ -8722,8 +8787,13 @@
     },
     {
       "p": "src/components/public/AdRail.tsx",
-      "h": "8a7009da564342ae702012da3ed933a19c1c5280177f4799df71141e618fdfe2",
-      "s": 2449
+      "h": "fc553221eab364ac8a673e8233196ff966392bc9993b8b8abe4054d057ca2618",
+      "s": 1402
+    },
+    {
+      "p": "src/components/public/AdRailShell.tsx",
+      "h": "2de2221f410122cebbfdcca4ad22a12ee24c190d375845be1c18be7ce3a194f0",
+      "s": 2083
     },
     {
       "p": "src/components/public/AgentTools.tsx",
@@ -8777,8 +8847,8 @@
     },
     {
       "p": "src/components/public/CtaLink.tsx",
-      "h": "9d27a78ba034a64fc5c9f4b315d6a8bf6cf5696d660f86e9ab539372fea6510f",
-      "s": 2112
+      "h": "085cba972dc2eafbc9201b4ad10170a2fd16955770bd356449bd4b5b17b37dcc",
+      "s": 2187
     },
     {
       "p": "src/components/public/DepartmentBannerCarousel.tsx",
@@ -8787,8 +8857,8 @@
     },
     {
       "p": "src/components/public/DestinationSelector.tsx",
-      "h": "9e1da487255e6ac18c887a7f802d2a73743c59d4ac600d16b3a1583c8f48c423",
-      "s": 11927
+      "h": "7187e55d97e14fa1f12794e87f065a7b4068bef71b60546628ddab4e87d49c67",
+      "s": 11958
     },
     {
       "p": "src/components/public/EditorialCover.tsx",
@@ -8852,8 +8922,8 @@
     },
     {
       "p": "src/components/public/ProductCard.tsx",
-      "h": "5baa807a2c9634d6ae36a6faf8c1846c727b560510b65f1fcfb75ea95eae8559",
-      "s": 10083
+      "h": "f38efa63c3bd2e8333f4b81bc8c929e49898939cd2ac29b5bfcb446f5e701b1e",
+      "s": 10175
     },
     {
       "p": "src/components/public/ProductGallery.tsx",
@@ -8867,8 +8937,8 @@
     },
     {
       "p": "src/components/public/ProductRail.tsx",
-      "h": "46d6cba4ad5a1305198c10e56f9bf5be885c507344d17b6250e544d36b4d557a",
-      "s": 10572
+      "h": "6b959f0e45b00ec7b96738d6a337be2453de582aa13bce4c213f786c8363be6f",
+      "s": 10604
     },
     {
       "p": "src/components/public/ReadingProgress.tsx",
@@ -9062,8 +9132,8 @@
     },
     {
       "p": "src/lib/__tests__/ad-rails.guard.test.ts",
-      "h": "2f2cd0c3afafde480ae1555f0d54452dd0356eb0734e31582e681e06d76fb294",
-      "s": 4469
+      "h": "bdb9ace2f4df2918f15fe6448c047b1a32e3e3720b8a8b29d1d8a9b1063f9648",
+      "s": 5015
     },
     {
       "p": "src/lib/__tests__/admin-api-shape.guard.test.ts",
@@ -9217,13 +9287,13 @@
     },
     {
       "p": "src/lib/__tests__/adsense.guard.test.ts",
-      "h": "9e660ee4e2b716edc6a14f121c61e5b5b398001db3a5d1134be757a2c2539bf6",
-      "s": 5357
+      "h": "35d0197b929d8a62f6a97e8756420dc5a9668ba9385eb538e35e67e59635cae8",
+      "s": 6009
     },
     {
       "p": "src/lib/__tests__/affiliate-analytics.test.ts",
-      "h": "dcad14a43ed3ef03f106d775f97d4f468c6057111e9750732d2daa86d1533353",
-      "s": 2334
+      "h": "2f2d830d2586ab1b7ab1e10c9975daf62de2a567f07b5ed645147f17faf5a6d0",
+      "s": 3357
     },
     {
       "p": "src/lib/__tests__/affiliate-health.guard.test.ts",
@@ -9416,9 +9486,14 @@
       "s": 4258
     },
     {
+      "p": "src/lib/__tests__/catalogue-growth.test.ts",
+      "h": "1d7dcda45ad2862a6c4e50fd01d7959c4e3a2bad287e7440cb99f10633637909",
+      "s": 6435
+    },
+    {
       "p": "src/lib/__tests__/catalogue-photos.test.ts",
-      "h": "abc52eba8bf803cc797c6b271124232b77ce50b2e32a5c01e0b5be9d0cded2ab",
-      "s": 3073
+      "h": "387bdb4458aa2dea14c153169bfe8202eb3fd39dd7dec44779e8edad6ab9c32c",
+      "s": 3325
     },
     {
       "p": "src/lib/__tests__/catalogue-visibility-incident.guard.test.ts",
@@ -9489,6 +9564,11 @@
       "p": "src/lib/__tests__/collection-rules.test.ts",
       "h": "31ed6d542c4bca6c1149085461ab84e542f6acd6fc89fc47c34fd04fe734f2b4",
       "s": 9486
+    },
+    {
+      "p": "src/lib/__tests__/commercial-quality.test.ts",
+      "h": "6cb42dcafdd82bbbc7315cc91f08b345fb8ba438ef12a6ed79098b072efc457a",
+      "s": 6619
     },
     {
       "p": "src/lib/__tests__/committed-identity.guard.test.ts",
@@ -9977,8 +10057,8 @@
     },
     {
       "p": "src/lib/__tests__/linked-supplier-images.guard.test.ts",
-      "h": "4f51cdef2b11a7d6073eece1fe0c567a27352d88a0d7dde01e662bb9478c8cbf",
-      "s": 11928
+      "h": "a000790bc4da89d20a66016462fa66527c357cf1e9fd71014691b7f00ee2b974",
+      "s": 13136
     },
     {
       "p": "src/lib/__tests__/live-showroom.test.ts",
@@ -10194,6 +10274,11 @@
       "p": "src/lib/__tests__/photo-count-is-a-file.guard.test.ts",
       "h": "671d358ffcf99617cb30731e6839544afed15aba1f55150930eee29bcd4a47be",
       "s": 2657
+    },
+    {
+      "p": "src/lib/__tests__/photo-repair-queue.test.ts",
+      "h": "6fc3c57112391395847b16e66e0beced9c14a71154cca4df8234a63771e5aa5e",
+      "s": 6157
     },
     {
       "p": "src/lib/__tests__/photo-rig.test.ts",
@@ -10432,8 +10517,8 @@
     },
     {
       "p": "src/lib/__tests__/search-cross-department.guard.test.ts",
-      "h": "6dc55d7137d6248d56d6a861089ff19ff91459478ff7681688f10b22c28974f4",
-      "s": 13397
+      "h": "d37432a6de9516109d8c28acbc4afb3404be9b97509f63be2e0f29127271e6b5",
+      "s": 15596
     },
     {
       "p": "src/lib/__tests__/search-index-cache.test.ts",
@@ -10497,13 +10582,13 @@
     },
     {
       "p": "src/lib/__tests__/seo-collection-indexability.test.ts",
-      "h": "a367c0d136d9c24cc661594bef22ffdfe6eb438ca709afb9e9b98af2ec2aff3f",
-      "s": 2807
+      "h": "0a97d9369fc9512dddcd24eefe145fbd117d70aaf44c705726b9e02a28b8ccd5",
+      "s": 2853
     },
     {
       "p": "src/lib/__tests__/seo-comparison-liveness.test.ts",
-      "h": "8883fbb52d74b144492317e63aebbb871ae6285ed60e2b1d39d78e61c79c0a28",
-      "s": 2741
+      "h": "885a8cecabb47048217ea5108177b3c8dd6306cf18fb0edf3764d0bea702e814",
+      "s": 2787
     },
     {
       "p": "src/lib/__tests__/shared-rate-limit.test.ts",
@@ -10524,6 +10609,16 @@
       "p": "src/lib/__tests__/shopper-copy.test.ts",
       "h": "474271af9da88eee499766da196fb3404854c6e85b9b0adfac837f409299ad82",
       "s": 3788
+    },
+    {
+      "p": "src/lib/__tests__/shopping-metrics.test.ts",
+      "h": "eafb0bea7c6d38ef657df61842ff27a379824c79f2a5df9bba0e9fead94dabb6",
+      "s": 3562
+    },
+    {
+      "p": "src/lib/__tests__/shopping-navigation.test.ts",
+      "h": "77ebbc08b265d27ab9d584fe6325b571bdd55ccff343a488bd2706f38270e643",
+      "s": 1789
     },
     {
       "p": "src/lib/__tests__/shopping-release.test.ts",
@@ -10602,8 +10697,8 @@
     },
     {
       "p": "src/lib/__tests__/supplier-image-bulk.test.ts",
-      "h": "c0eef486ac1db20c16d737ff64126534dd16f64e7acee316f97d422cf9c80cad",
-      "s": 6508
+      "h": "5107d128991acf406040c5ea5754742d3af5d5d735c3e5c086d6f138f681ab83",
+      "s": 9640
     },
     {
       "p": "src/lib/__tests__/sweep-does-not-end-early.guard.test.ts",
@@ -11111,14 +11206,19 @@
       "s": 42417
     },
     {
+      "p": "src/lib/adsense-server.ts",
+      "h": "d9e2bc267fd738251488540e736b3aee1103a2f9a5360c6b454ee7f0e7ab7a52",
+      "s": 1079
+    },
+    {
       "p": "src/lib/adsense.ts",
-      "h": "b135bcdf15e2f6e3cb6ae20865dedad437d645fcb6064ce07e8fd7f76349586b",
-      "s": 2178
+      "h": "350718f256c470ad0b36cfd2c2a83bfc2f0b9700480572d1a412631583dd98e4",
+      "s": 4225
     },
     {
       "p": "src/lib/affiliate-analytics.ts",
-      "h": "e4c2561f6f95cccf2ee7c00cf8a9474f26863a42269e4cde6b45cf686e8ab147",
-      "s": 1025
+      "h": "fd7f1a3d1f989132833998907d94cd360695e369a6ce6d6eb2eae88ef1aeb396",
+      "s": 1322
     },
     {
       "p": "src/lib/affiliate-health.ts",
@@ -11236,9 +11336,19 @@
       "s": 1717
     },
     {
+      "p": "src/lib/buying-notes.ts",
+      "h": "3bbd0dbf6e57a12b76736593ee6ea145c9f9cc02fa41545ace57595af9c1e336",
+      "s": 4981
+    },
+    {
       "p": "src/lib/catalogue-controls.ts",
       "h": "818747e155fcf28b887391f1d09feb4cd6e07ca8f49302f409f3e3e5b577f57a",
       "s": 1364
+    },
+    {
+      "p": "src/lib/catalogue-growth.ts",
+      "h": "1df60e3a61550397fcc5e8a11167edf6fdd54320e6e384723ac7ca393b43fad1",
+      "s": 11098
     },
     {
       "p": "src/lib/catalogue-health.ts",
@@ -11247,8 +11357,8 @@
     },
     {
       "p": "src/lib/catalogue-photo.ts",
-      "h": "5937a617974674501376e155474104fe379668225b8aab92c400f54d9be7ecbd",
-      "s": 570
+      "h": "ed32cacbc7a348482067cfe9c734f2be8fc2b2f4f671706143b2c470e0470cbc",
+      "s": 818
     },
     {
       "p": "src/lib/catalogue-revision.ts",
@@ -11312,8 +11422,8 @@
     },
     {
       "p": "src/lib/click-beacon.ts",
-      "h": "7468a387bfa4e0027cc3b633b1c6fef4359842d9b692353e91c869186eaa2bd8",
-      "s": 3582
+      "h": "d97fd13da66870eab3d8bbbb94eb912452017c7aba0155abb989ea07fe574dab",
+      "s": 3744
     },
     {
       "p": "src/lib/click-integrity.ts",
@@ -11344,6 +11454,11 @@
       "p": "src/lib/collection-rules.ts",
       "h": "f8fc1369dd0ebf69b31ece43ede31419856fc4ba2121ef010f25f438f39bd18d",
       "s": 10241
+    },
+    {
+      "p": "src/lib/commission-match.ts",
+      "h": "7c2f1b5bc4668138a252c1cafba1aec5ccc0bb858ee8bd638fe1291b3df5c616",
+      "s": 1739
     },
     {
       "p": "src/lib/compare-basket.ts",
@@ -11517,8 +11632,8 @@
     },
     {
       "p": "src/lib/feed-import.ts",
-      "h": "8d86b2ef8112d2812952aea9dcb122a5a11e1db678b594025cfbc5023d11d60d",
-      "s": 38555
+      "h": "8dc837c60c97ce958535a253304eff8941cd67964a8c0626e9522d61fd3e9266",
+      "s": 38601
     },
     {
       "p": "src/lib/fitted-outfit.ts",
@@ -11876,6 +11991,11 @@
       "s": 8922
     },
     {
+      "p": "src/lib/photo-repair-queue.ts",
+      "h": "283e7598fabd1ab0ed8ece44cec84c9ebce121f5133d2383618a7ed56ab26ac0",
+      "s": 5823
+    },
+    {
       "p": "src/lib/photo-rig.ts",
       "h": "5325cbfe4a314e4399ea359e041c9917da74651959a60046f93282d057654207",
       "s": 21179
@@ -11901,6 +12021,11 @@
       "s": 3143
     },
     {
+      "p": "src/lib/priority-audit.ts",
+      "h": "7eb84fbdb73ee07abbfb04106ba374242a98465dc573747bc5c731588a9d3ece",
+      "s": 3610
+    },
+    {
       "p": "src/lib/product-classifier.ts",
       "h": "09bedf1fb5e3c2d7fbab975ab505415946a55868dc12999f6dd176d08917ce6d",
       "s": 9493
@@ -11917,13 +12042,13 @@
     },
     {
       "p": "src/lib/product-gallery.ts",
-      "h": "9afd6c409c9c9f5bad5349ab02948ea0f62570ead2117c5542c2b8c44a6156d6",
-      "s": 5611
+      "h": "bf5c410d1429141d38dd313decb7c04cf78094bc19c2465a671f40cff1bb61e6",
+      "s": 5684
     },
     {
       "p": "src/lib/product-import.ts",
-      "h": "80f2e1ed7c6d14af5747ec22169173183f650ef6eb84b17103285ba26ec86052",
-      "s": 60581
+      "h": "92034f459f95ccd99f842fcee973e53f2f9bfdfb1d6965b617030b12724e82f6",
+      "s": 62266
     },
     {
       "p": "src/lib/product-placeholder.ts",
@@ -11942,8 +12067,8 @@
     },
     {
       "p": "src/lib/product-search-relevance.ts",
-      "h": "fa7043957bfc4d7af47f2dbce7054480151d34c7776446a1a973509b3c21890a",
-      "s": 25805
+      "h": "e50b5eee5c0339451e2e17a01bd1fb3f8f364b050f8c70e032fb182f882299ea",
+      "s": 27366
     },
     {
       "p": "src/lib/product-write-validation.ts",
@@ -11957,8 +12082,8 @@
     },
     {
       "p": "src/lib/public-404.ts",
-      "h": "2753d5b816f25bdf48694536878dc5f0f94a82530f11716d1e6f3b53457593ac",
-      "s": 5106
+      "h": "3a97faf938b43cb33f04811613b3a70e535ee43cdb8ab4ce5ebe6e092a3ba4c0",
+      "s": 5125
     },
     {
       "p": "src/lib/public-path-exists.ts",
@@ -11999,6 +12124,11 @@
       "p": "src/lib/reading-progress.ts",
       "h": "3e828a360f5348550482c9bc2f879b8c233396e0b1b0776a4577f21269ef3ca3",
       "s": 2424
+    },
+    {
+      "p": "src/lib/recent-drops.ts",
+      "h": "874334a6d2f1dfa9f501f48f4618b7d805c0c57cb425680c09f9951a8a25a4a3",
+      "s": 1380
     },
     {
       "p": "src/lib/recently-viewed.ts",
@@ -12087,8 +12217,8 @@
     },
     {
       "p": "src/lib/search-synonyms.ts",
-      "h": "2a951a190610dfbde4c4c5e9dfb8f070fc519239d5cacea8de9e06c225d249ca",
-      "s": 4182
+      "h": "837d27d998b09d83cfdfa59517b049cf6dad762278a4e1d54ae49ce765fd0a68",
+      "s": 4320
     },
     {
       "p": "src/lib/seed-catalogue.ts",
@@ -12127,8 +12257,8 @@
     },
     {
       "p": "src/lib/shopping-guides.ts",
-      "h": "c5540e153e94c2e1e7a7e9e3a0857bbf94f7c11369a8d791b93c68549e2262fe",
-      "s": 5868
+      "h": "8518b128bbcbc82c005245e0e227282183452ab7b4209cf23195eec1bc84ceab",
+      "s": 6685
     },
     {
       "p": "src/lib/shopping-markets.ts",
@@ -12136,9 +12266,14 @@
       "s": 783
     },
     {
+      "p": "src/lib/shopping-metrics.ts",
+      "h": "0963291231c058b7faebebad17680f91d701ece984c038a688d9c584cfebb37f",
+      "s": 2966
+    },
+    {
       "p": "src/lib/sitemap-entries.ts",
-      "h": "2bbcece19f5e9c0b2cfab9a92d4adc14df66651240f95fccc0593081cd87c642",
-      "s": 11676
+      "h": "d0cae5c5a738c674e7c79ee273752da6419d5765b38584b36748351f9d1bbe19",
+      "s": 11843
     },
     {
       "p": "src/lib/sitemap-xml.ts",
@@ -12197,8 +12332,8 @@
     },
     {
       "p": "src/lib/supplier-image-bulk.ts",
-      "h": "66c95415e318e68449c75c9ee6799a38724971cedbd4eed811f605250aebfb86",
-      "s": 21160
+      "h": "f09e54012e7917a64872ada67207f9f05d93ef2f4300eebccbc3a195687e0d2c",
+      "s": 22275
     },
     {
       "p": "src/lib/supplier-permissions.ts",
@@ -12207,8 +12342,8 @@
     },
     {
       "p": "src/lib/supplier-photo-lookup.ts",
-      "h": "10f46b062a68f39f730daedcddc98327de4aaec6d6b90710fa67ed46d4a25123",
-      "s": 3704
+      "h": "947dbd73dea79ce6522287b24055eebcf4da2dcf6fedbaf2539c1e1cab50b77a",
+      "s": 3810
     },
     {
       "p": "src/lib/supplier-rank.ts",
