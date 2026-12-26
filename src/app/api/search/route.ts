@@ -11,7 +11,7 @@ import { FUZZY_POOL_LIMIT, buildFuzzyPool, type PoolDb } from '@/lib/search-cand
 import { normalizeSearchInput } from '@/lib/search-input';
 import { expandSearchAliases } from '@/lib/search-aliases';
 import { collapseSynonymousWords } from '@/lib/search-synonyms';
-import { productTypeFilter, productTypeIntent } from '@/lib/product-search-relevance';
+import { productTypeFilter, productTypeIntent, productTypeMatchesName } from '@/lib/product-search-relevance';
 import { rateLimit, getClientIP } from '@/lib/rate-limit';
 import { recordSearchLog } from '@/lib/search-logging';
 import { serviceUnavailable } from '@/lib/api-failure';
@@ -245,6 +245,8 @@ async function handleSearch(req: NextRequest) {
     categories = rankByFuzzy(q, pool as any[], (c: any) => c.name, 5).map((hit) => hit.item);
     if ((categories as any[]).length) secondaryFuzzy = true;
   }
+
+  if (intent) categories = (categories as {name:string}[]).filter((c) => productTypeMatchesName(q, c.name, null, true, originalQuery, c.name));
 
   // Search analytics is privacy-filtered and best-effort; cleanup is bounded
   // and never makes the customer-facing search response fail.

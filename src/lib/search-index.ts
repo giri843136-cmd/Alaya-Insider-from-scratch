@@ -249,7 +249,8 @@ export function searchPublishedProducts(
   if (!allowWordStart && needle.length >= 3 && rows.length < bounded) {
     const quoted = (word: string) => '"' + word + '"*';
     const tokens = [...new Set(foldWords(matchQuery).filter((word) => word.length >= 2))].slice(0, 12);
-    const type = typeIntent ? "(" + typeIntent.type.map((word) => "name : " + quoted(word)).join(" OR ") + ")" : "";
+    const typeColumn = typeIntent?.categoryNames.length ? "{name category subcategory}" : "name";
+    const type = typeIntent ? "(" + typeIntent.type.map((word) => typeColumn + " : " + quoted(word)).join(" OR ") + ")" : "";
     const modifiers = exactIntent ? exactIntent.modifiers : typeIntent ? [] : tokens;
     const parts = [...(type ? [type] : []), ...modifiers.map((word) => "{name brand} : " + quoted(word))];
     const expression = parts.join(" AND ");
