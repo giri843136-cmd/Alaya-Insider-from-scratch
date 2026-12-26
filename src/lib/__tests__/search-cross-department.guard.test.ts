@@ -195,6 +195,20 @@ describe('public product search honours cross-department intent', () => {
     expect(page.products.map((p) => p.slug).sort()).toEqual(want);
   }, 120_000);
 
+
+  it.each([['soffa','fixture-sofa'],['headphnes','fixture-sony']])(
+    'a missing or repeated letter in %s cannot broaden to an unrelated class', async (query,expected) => {
+      const {GET} = require('@/app/api/search/route');
+      const response=await GET(new NextRequest('http://localhost/api/search?q='+encodeURIComponent(query)));
+      expect(response.status).toBe(200);
+      const body=await response.json() as {products:{slug:string}[];fuzzy:boolean};
+      expect(body.products.map(p=>p.slug)).toEqual([expected]);
+      expect(body.fuzzy).toBe(true);
+      const page=await getProductsPageData({search:query});
+      expect(page.products.map(p=>p.slug)).toEqual([expected]);
+    },
+  );
+
   it.each([
     ['smartwatch', ['smart','timex']],
     ['sofa',['sofa']], ['dog food',['dog-food']], ['refrigerator',['fridge']],

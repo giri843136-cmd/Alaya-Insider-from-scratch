@@ -8,7 +8,7 @@
  * after removing the leading brand only when it matches the stored brand.
  * An explicitly typed full brand name still returns that brand's products.
  */
-import { foldQueryWords, foldWords, parseQuery } from './fuzzy-match';
+import { boundedDamerauLevenshtein, foldQueryWords, foldWords, parseQuery } from './fuzzy-match';
 
 const TYPES: readonly (readonly string[])[] = [
   ['sofa','sofas','couch','couches'], ['dog food','puppy food'], ['cat food','kitten food'],
@@ -45,6 +45,38 @@ const TYPES: readonly (readonly string[])[] = [
   ['football', 'footballs', 'soccer'], ['ball', 'balls'], ['jar', 'jars'], ['liner', 'liners'], ['rack', 'racks'], ['tray', 'trays'],
 ];
 const STOP = new Set(['for', 'with', 'and', 'the', 'of', 'in', 'a']);
+/**
+ * Candidate text alternatives for an unfinished product class. These are only
+ * vocabulary candidates: autocomplete MUST verify a published matching row
+ * before offering any of them. Never silently rewrite a completed query.
+ */
+export function autocompleteTypeAlternatives(query: string): string[] {
+  const words = foldQueryWords(query);
+  const last = words.at(-1);
+  if (!last) return [];
+  // A compound apparel type is typed as separate words on mobile.
+  if (words.length >= 2 && last === 't') return [[...words.slice(0, -1), 't shirt'].join(' ')];
+  if (words.at(-2) === 't' && ['s','sh','shi','shir'].includes(last)) return [[...words.slice(0, -2), 't shirt'].join(' ')];
+  if (last.length < 2 || TYPES.some(group => group.includes(last))) return [];
+  const prefix = words.slice(0,-1);
+  const previous = productTypeIntent(prefix.join(' '));
+  const accessory = new Set(['bag','backpack','case','cover','cable','charger','wallet','holder','stand','sleeve','pouch','lens','strap','protector','filter','container','bowl']);
+  const preferences: Record<string,string> = {jean:'jeans', sock:'socks', headphone:'headphones', earbud:'earbuds', earphone:'earphones', tshirt:'t shirt'};
+  const choices = TYPES.flatMap(group => {
+    const matches = group.filter(term => term.startsWith(last));
+    const typo = !matches.length && last.length >= 4 ? group.filter(term => !term.includes(' ') && boundedDamerauLevenshtein(last,term,1) <= 1) : [];
+    const candidates = matches.length ? matches : typo;
+    if (!candidates.length) return [];
+    const preferred = preferences[group[0]];
+    const best = preferred && candidates.includes(preferred.replace(/ /g,'')) ? preferred
+      : [...candidates].sort((a,b)=>a.length-b.length || a.localeCompare(b))[0];
+    const score = (matches.length ? 100 : 40) + (previous && accessory.has(group[0]) ? 20 : 0) - best.length;
+    return [{text:[...prefix,best].join(' '),score,prefix:matches.length > 0}];
+  });
+  const hasPrefix = choices.some(x => x.prefix);
+  return Array.from(new Set(choices.filter(x => !hasPrefix || x.prefix).sort((a,b)=>b.score-a.score || a.text.localeCompare(b.text)).map(x=>x.text))).slice(0,3);
+}
+
 const MODIFIERS: readonly (readonly string[])[] = [
   ['men', 'mens', 'male'], ['women', 'womens', 'female'], ['boy', 'boys'], ['girl', 'girls'],
   ['grey', 'gray'], ['color', 'colour'],
@@ -131,6 +163,17 @@ function isAdjacentTypo(word: string, target: string): boolean {
   return word.slice(0, index) + word[index + 1] + word[index] + word.slice(index + 2) === target;
 }
 
+/** A missing letter or repeated keystroke is strong typo evidence; do not
+ * reinterpret arbitrary substitutions as product classes (shock != sock).
+ */
+function isMissingOrRepeatedLetter(word: string, target: string): boolean {
+  if (word.length < 4 || Math.abs(word.length-target.length)!==1) return false;
+  if (word.length < target.length) {
+    return [...target].some((_,i) => target.slice(0,i)+target.slice(i+1)===word);
+  }
+  return [...word].some((letter,i) => (letter===word[i-1] || letter===word[i+1]) && word.slice(0,i)+word.slice(i+1)===target);
+}
+
 export function productTypeIntent(query: string, allowAdjacentTypo = false): ProductTypeIntent | null {
   const rawWords = parseQuery(query.replace(/\bsmart[- ]+watch(es)?\b/gi, 'smartwatch').replace(/\bt[- ]+shirts?\b/gi, "tshirt")).content.filter((word) => !STOP.has(word));
   // Treat a known compound product noun as one class, while allowing a later
@@ -152,7 +195,7 @@ export function productTypeIntent(query: string, allowAdjacentTypo = false): Pro
   // Last explicit type wins (Pepe Jeans polo shirt means a shirt). Earlier
   // type-looking words can still qualify the title/brand.
   const typeFor = (word: string) => TYPES.find((group) => group.includes(word))
-    ?? (allowAdjacentTypo ? TYPES.find((group) => group.some((term) => isAdjacentTypo(word, term))) : undefined);
+    ?? (allowAdjacentTypo ? TYPES.find((group) => group.some((term) => isAdjacentTypo(word, term) || isMissingOrRepeatedLetter(word,term))) : undefined);
   const beforeFor = foldQueryWords(query).indexOf('for');
   const primary = beforeFor > 0 ? foldQueryWords(query).slice(0, beforeFor) : [];
   let typeIndex = words.length - 1;
@@ -207,13 +250,13 @@ function tokenFilter(column: string, words: readonly string[], rawColumn = colum
   };
 }
 
-function modifierTerms(word: string): readonly string[] {
+export function productTypeModifierTerms(word: string): readonly string[] {
   if (['iphone','ipad','airpods'].includes(word)) return [word];
   return MODIFIERS.find((group) => group.includes(word)) ?? TYPES.find((group) => group.includes(word)) ?? [word];
 }
 
 function modifierFilter(word: string): ProductTextFilter {
-  const terms = modifierTerms(word);
+  const terms = productTypeModifierTerms(word);
   const title = tokenFilter(NAME, terms);
   const brand = tokenFilter(BRAND, terms);
   return { sql: "(" + title.sql + " OR " + brand.sql + ")", params: [...title.params, ...brand.params] };
@@ -294,7 +337,7 @@ export function productTypeMatchesName(
   const qualifiers = new Set(qualifierWords);
   const qualifierPhrase = ' ' + qualifierWords.join(' ') + ' ';
   return intent.modifiers.filter((word) => !fuzzy || isFixedQualifier(word)).every((word) => {
-    const variants = modifierTerms(word);
+    const variants = productTypeModifierTerms(word);
     return variants.some((term) => term.includes(' ') ? qualifierPhrase.includes(' ' + term + ' ') : qualifiers.has(term));
   });
 }

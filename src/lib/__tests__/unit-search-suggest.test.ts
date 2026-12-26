@@ -413,3 +413,61 @@ describe('hostile input is survivable', () => {
     expect(rows[0].type).toBe('query');
   });
 });
+
+describe('live partial-word autocomplete fixes', () => {
+  const photoCatalog: SuggestCatalog = {
+    products: [
+      {name:'Calvin Klein Blue Slim Fit Jeans (8907503099499D)',slug:'blue-jeans',brand_name:'Calvin Klein',department_slug:'fashion'},
+      {name:'Calvin Klein Blue Slim Fit Jeans (199155529754D)',slug:'blue-jeans-variant',brand_name:'Calvin Klein',department_slug:'fashion'},
+      {name:'Sony Wireless Headphones',slug:'sony-headphones',brand_name:'Sony',department_slug:'electronics'},
+      {name:'Abdesigns Beaded Headpiece',slug:'headpiece',department_slug:'fashion'},
+      {name:'Guess Camera Crossbody Bag',slug:'camera-bag',department_slug:'fashion'},
+      {name:'Hidesign Laptop Messenger Bag',slug:'laptop-bag',department_slug:'travel'},
+      {name:'Febonic 2 Seater Sofa',slug:'sofa',department_slug:'home-kitchen'},
+      {name:'Coffee and Books Graphic Printed T-Shirt',slug:'book-shirt',department_slug:'fashion'},
+      {name:'Writing Book',slug:'book',department_slug:'home-kitchen'},
+      {name:'Home Travel Mug',slug:'travel-mug',category_name:'Travel mugs',department_slug:'home-kitchen'},
+    ],
+    brands: [{name:'SocksXpress',slug:'socksxpress'}],
+    categories: [
+      {name:'Electronics & Computing',slug:'electronics',is_department:true},
+      {name:'Fashion & Apparel',slug:'fashion',is_department:true},
+      {name:'Luggage & Travel',slug:'travel',is_department:true},
+      {name:'Home, Furniture & Kitchen',slug:'home-kitchen',is_department:true},
+      {name:'Phone Protection & Charging',slug:'phone-protection',parent_name:'Electronics & Computing',parent_slug:'electronics'},
+    ],
+    collections:[],articles:[],
+  };
+  it.each([
+    ['blue je','blue jeans','blue-jeans'],
+    ['headp','headphones','sony-headphones'],
+    ['camera ba','camera bag','camera-bag'],
+    ['laptop ba','laptop bag','laptop-bag'],
+    ['book t sh','book t shirt','book-shirt'],
+    ['soffa','sofa','sofa'],
+  ])('completes %s using verified product evidence', (query,phrase,slug) => {
+    const result=buildSuggestions(photoCatalog,query);
+    expect(result.suggestions[0]).toMatchObject({type:'phrase',label:phrase});
+    expect(result.suggestions.some(row=>row.href==='/product/'+slug)).toBe(true);
+    expect(result.suggestions.some(row=>row.type==='query'&&row.label===query)).toBe(true);
+    if(query==='headp') expect(result.suggestions.some(row=>row.href==='/product/headpiece')).toBe(false);
+    if(query==='blue je') {
+      expect(result.suggestions.filter(row=>row.type==='product')).toHaveLength(1);
+      expect(result.suggestions.some(row=>row.label.includes('8907503099499D'))).toBe(false);
+    }
+    if(query==='soffa') expect(result.didYouMean).toBe('sofa');
+  });
+  it('does not imply an unavailable class has inventory',()=>{
+    expect(buildSuggestions(photoCatalog,'phone').suggestions.every(row=>row.type==='query')).toBe(true);
+    expect(buildSuggestions(photoCatalog,'socks').suggestions.some(row=>row.type==='brand')).toBe(false);
+  });
+  it('uses exact department membership rather than matching shared words',()=>{
+    expect(buildSuggestions(photoCatalog,'travel mug',{dept:'travel'}).suggestions.some(row=>row.href==='/product/travel-mug')).toBe(false);
+  });
+});
+
+it('highlights the actual word after an apostrophe and repeated spaces',()=>{
+  const result=highlightSegments("Women's   Blue Jeans",'blue je');
+  expect(result.filter(s=>s.match).map(s=>s.text)).toEqual(['Blue Je']);
+  expect(result.map(s=>s.text).join('')).toBe("Women's   Blue Jeans");
+});

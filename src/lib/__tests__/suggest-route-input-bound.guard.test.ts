@@ -7,7 +7,7 @@ describe('autocomplete query is bounded before SQL enrichment', () => {
   it('normalizes and caps the raw query before the database search call', () => {
     const source = read('src/app/api/search/suggest/route.ts');
     const normalizeAt = source.indexOf("normalizeSearchInput(url.searchParams.get('q'))");
-    const sqlAt = source.indexOf('searchPublishedProducts(');
+    const sqlAt = source.indexOf('searchSuggestionCandidates(');
     expect(normalizeAt).toBeGreaterThanOrEqual(0);
     expect(sqlAt).toBeGreaterThan(normalizeAt);
     expect(source).toContain('const needle = q;');
