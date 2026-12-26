@@ -49,7 +49,7 @@ test('long product copy preserves paragraphs, filters stale claims and keeps the
   expect(shopperText(copy+' Rs 719 today. Turn inside out to wash.')).toBe(copy+' Turn inside out to wash.');
 });
 
-test('generated product metadata uses the clean product label, not a raw supplier barcode', () => {
+test('generated SEO title uses the clean product label, not a raw supplier barcode', () => {
   const row = { name: 'Red Tape Slate Blue T-Shirt (8909102398164)', seo_title: 'Red Tape Slate Blue T-Shirt (8909102398164) | Alaya Insider' };
   expect(listingNotes(row).seo_title).toBe('Red Tape Slate Blue T-Shirt | Alaya Insider');
   expect(listingNotes({...row, seo_title: 'Red Tape: Fit and Fabric Guide | Alaya Insider'}).seo_title).toBe('Red Tape: Fit and Fabric Guide | Alaya Insider');

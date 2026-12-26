@@ -11,8 +11,27 @@
 import { foldQueryWords, foldWords, parseQuery } from './fuzzy-match';
 
 const TYPES: readonly (readonly string[])[] = [
+  ['sofa','sofas','couch','couches'], ['dog food','puppy food'], ['cat food','kitten food'],
+  ['hammer','hammers'], ['book','books'], ['notebook','notebooks'], ['guitar','guitars'],
+  ['vacuum cleaner','vacuum cleaners','robot vacuum','robot vacuums'],
+  ['lens','lenses'], ['bowl','bowls'], ['container','containers'], ['dispenser','dispensers'],
+  ['cushion','cushions'], ['slipcover','slipcovers'], ['throw','throws'], ['blanket','blankets'],
+  ['magnet','magnets'], ['organizer','organizers','organiser','organisers'], ['mat','mats'],
+  ['hose','hoses'], ['detergent','detergents'], ['filter','filters'], ['string','strings'],
+  ['pick','picks'], ['shelf','shelves'], ['tripod','tripods'],
+  ['phone','phones','smartphone','smartphones','mobile','mobiles','iphone','iphones','cellphone','cellphones'],
+  ['tablet','tablets','ipad','ipads'], ['camera','cameras'], ['tv','tvs','television','televisions'],
+  ['smartwatch','smartwatches','smart watch','smart watches'], ['watch','watches','smartwatch','smartwatches'],
+  ['headphone','headphones'], ['earbud','earbuds','airpods'], ['earphone','earphones'],
+  ['machine','machines'], ['washer','washers'], ['refrigerator','refrigerators','fridge','fridges'],
+  ['cover','covers'], ['pouch','pouches'], ['holder','holders'], ['protector','protectors'],
+  ['strap','straps'], ['band','bands'], ['mount','mounts'], ['cable','cables'],
+  ['keyboard','keyboards'], ['mouse','mice'], ['monitor','monitors'], ['printer','printers'],
+  ['sunscreen','sunscreens','sunblock'], ['shampoo','shampoos'], ['lipstick','lipsticks'],
+  ['perfume','perfumes'], ['mascara','mascaras'], ['serum','serums'],
+  ['earring','earrings'], ['necklace','necklaces'], ['bracelet','bracelets'],
   ['jean', 'jeans'], ['pant', 'pants', 'trouser', 'trousers'], ['sock', 'socks'],
-  ['shirt', 'shirts'], ['saree', 'sarees', 'sari', 'saris'], ['kurta', 'kurtas', 'kurti', 'kurtis'],
+  ['tshirt','tshirts','tee','tees'], ['shirt', 'shirts'], ['saree', 'sarees', 'sari', 'saris'], ['kurta', 'kurtas', 'kurti', 'kurtis'],
   ['dress', 'dresses'], ['bikini', 'bikinis'], ['swimsuit', 'swimsuits', 'swimwear'],
   ['vest', 'vests'], ['sandals', 'sandal'], ['sneakers', 'sneaker'], ['boots', 'boot'],
   ['skirt', 'skirts'], ['shorts'], ['sweatshirt', 'sweatshirts'], ['hoodie', 'hoodies'],
@@ -20,19 +39,6 @@ const TYPES: readonly (readonly string[])[] = [
   ['blouse', 'blouses'], ['handbag', 'handbags'], ['backpack', 'backpacks'], ['shoe', 'shoes'],
   ['slipper', 'slippers'], ['legging', 'leggings'], ['wallet', 'wallets'], ['belt', 'belts'],
   ['bag', 'bags'], ['sleeve', 'sleeves'], ['case', 'cases'], ['stand', 'stands'], ['jersey', 'jerseys'],
-  ['phone','phones','smartphone','smartphones','mobile phone','mobile phones','iphone','iphones'],
-  ['camera','cameras'], ['washing machine','washing machines'],
-  ['refrigerator','refrigerators','fridge','fridges'], ['sofa','sofas','couch','couches'],
-  ['dog food','puppy food'], ['cat food','kitten food'], ['hammer','hammers'],
-  ['book','books'], ['notebook','notebooks'], ['guitar','guitars'], ['vacuum cleaner','vacuum cleaners'],
-  ['cover','covers'], ['protector','protectors'], ['strap','straps'], ['tripod','tripods'],
-  ['lens','lenses'], ['bowl','bowls'], ['container','containers'], ['dispenser','dispensers'],
-  ['cable','cables'], ['holder','holders'], ['mount','mounts'], ['pouch','pouches'],
-  ['cushion','cushions'], ['slipcover','slipcovers'], ['throw','throws'], ['blanket','blankets'],
-  ['magnet','magnets'], ['organizer','organizers','organiser','organisers'], ['mat','mats'],
-  ['hose','hoses'], ['detergent','detergents'], ['filter','filters'], ['string','strings'],
-  ['band','bands'], ['pick','picks'], ['shelf','shelves'], ['screen guard','screen guards'],
-  ['headphone','headphones'], ['earbud','earbuds'], ['watch','watches','smartwatch','smartwatches'],
   ['tote','totes'], ['towel','towels'], ['desk','desks'], ['table','tables'], ['trolley','trolleys'],
   ['laptop', 'laptops'], ['charger', 'chargers'], ['mixer', 'mixers'], ['grinder', 'grinders'],
   ['blender', 'blenders'], ['fryer', 'fryers'], ['accessory', 'accessories'],
@@ -60,59 +66,41 @@ export interface ProductTypeIntent {
   sizeEvidence: boolean;
 }
 type TypeRule = Pick<ProductTypeIntent,'excluded'|'categoryNames'> & Partial<Pick<ProductTypeIntent,'titleEvidence'|'endEvidence'|'sizeEvidence'>>;
+// Compatibility mentions are not device listings. Keep the inverse search
+// (e.g. "phone case" or "case for iPhone") on the accessory shelf.
+const DEVICE_ADDONS = 'bag bags backpack backpacks wallet wallets sleeve sleeves pouch pouches handbag handbags satchel tote crossbody case cases cover covers holder holders protector protectors stand stands mount mounts charger chargers cable cables'.split(' ');
+const device = (extra = '', categoryNames: string[] = []): TypeRule => ({
+  excluded: extra ? [...DEVICE_ADDONS, ...extra.split(' ')] : DEVICE_ADDONS, categoryNames,
+});
 const TYPE_RULES: Record<string, TypeRule> = {
-  phone: {
-    excluded: ['headphone','headphones','earphone','earphones','earbud','earbuds','bag','bags','case','cases','cover','covers','protector','protectors','charger','chargers','cable','cables','holder','holders','stand','stands','strap','straps','mount','mounts','pouch','pouches','accessory','accessories','smartwatch','watch','watches','screen guard'],
-    categoryNames: ['smartphones','mobile phones','mobile phones & smartphones','cell phones','feature phones'],
-  },
-  camera: {
-    excluded: ['bag','bags','handbag','handbags','pouch','pouches','case','cases','cover','covers','strap','straps','tripod','tripods','mount','mounts','holder','holders','lens','lenses','protector','protectors','accessory','accessories'],
-    categoryNames: ['digital cameras','cameras','dslr cameras','mirrorless cameras','action cameras','instant cameras','security cameras'],
-  },
-  'washing machine': {
-    excluded: ['cover','covers','stand','stands','mat','mats','hose','hoses','detergent','cleaner','cleaners','curtain','curtains','accessory','accessories','bag','bags'],
-    categoryNames: ['washing machines','washing machine','washers'],
-  },
-  refrigerator: {
-    excluded: ['container','containers','organizer','organizers','organiser','organisers','mat','mats','cover','covers','magnet','magnets','tray','trays','liner','liners','bag','bags','accessory','accessories'],
-    categoryNames: ['refrigerators','fridges','mini refrigerators'],
-  },
-  sofa: {
-    excluded: ['cover','covers','cushion','cushions','slipcover','slipcovers','throw','throws','blanket','blankets','protector','protectors'],
-    categoryNames: ['sofas','sofa sets','sofa beds','sectional sofas','couches'],
-  },
-  'dog food': {
-    excluded: ['bowl','bowls','container','containers','dispenser','dispensers','scoop','scoops','mat','mats','toy','toys','shirt','shirts','top','tops','bag','bags'],
-    categoryNames: ['dog food','dry dog food','wet dog food','puppy food'],
-  },
-  'cat food': {
-    excluded: ['bowl','bowls','container','containers','dispenser','dispensers','scoop','scoops','mat','mats','toy','toys','shirt','shirts','top','tops','bag','bags'],
-    categoryNames: ['cat food','dry cat food','wet cat food','kitten food'],
-  },
-  hammer: {
-    excluded: ['shoe','shoes','sneaker','sneakers','lamp','lamps','candle','candles','ring','rings','pendant','pendants','texture','finish','planter','planters','bell','bells','kadhai'],
-    categoryNames: ['hammers','claw hammers','mallets'],
-  },
-  book: {
-    excluded: ['pendant','pendants','necklace','necklaces','bedsheet','bedsheets','sheet','sheets','cover','covers','stand','stands','bag','bags','shelf','shelves','book fold'],
-    categoryNames: ['books','fiction books','non-fiction books','children’s books','writing books'],
-  },
-  notebook: {
-    excluded: ['tote','totes','bag','bags','backpack','backpacks','sleeve','sleeves','case','cases','cover','covers','pouch','pouches'],
-    categoryNames: ['notebooks','notepads','writing notebooks','notebook computers'],
-  },
-  guitar: {
-    excluded: ['case','cases','bag','bags','strap','straps','stand','stands','strings','string','pick','picks','accessory','accessories'],
-    categoryNames: ['guitars','acoustic guitars','electric guitars','bass guitars'],
-  },
-  'vacuum cleaner': {
-    excluded: ['bag','bags','filter','filters','hose','hoses','accessory','accessories','replacement'],
-    categoryNames: ['vacuum cleaners','robot vacuums'],
-  },
-  headphone: { excluded: ['case','cases','cover','covers','stand','stands','pad','pads','cushion','cushions','accessory','accessories'], categoryNames: ['headphones','over ear headphones','on ear headphones'] },
-  earbud: { excluded: ['case','cases','cover','covers','tips','accessory','accessories'], categoryNames: ['earbuds','true wireless earbuds'] },
-  watch: { excluded: ['strap','straps','band','bands','case','cases','cover','covers','protector','protectors','holder','holders','box','boxes'], categoryNames: ['watches','smartwatches','analog watches','digital watches'] },
+  sofa: {excluded: ['cover','covers','cushion','cushions','slipcover','slipcovers','throw','throws','blanket','blankets','protector','protectors'], categoryNames: ['sofas','sofa sets','sofa beds','sectional sofas','couches']},
+  'dog food': {excluded: ['bowl','bowls','container','containers','dispenser','dispensers','scoop','scoops','mat','mats','toy','toys','shirt','shirts','top','tops','bag','bags'], categoryNames: ['dog food','dry dog food','wet dog food','puppy food']},
+  'cat food': {excluded: ['bowl','bowls','container','containers','dispenser','dispensers','scoop','scoops','mat','mats','toy','toys','shirt','shirts','top','tops','bag','bags'], categoryNames: ['cat food','dry cat food','wet cat food','kitten food']},
+  hammer: {excluded: ['shoe','shoes','sneaker','sneakers','lamp','lamps','candle','candles','ring','rings','pendant','pendants','texture','finish','planter','planters','bell','bells','kadhai'], categoryNames: ['hammers','claw hammers','mallets']},
+  book: {excluded: ['pendant','pendants','necklace','necklaces','bedsheet','bedsheets','sheet','sheets','cover','covers','stand','stands','bag','bags','shelf','shelves','book fold'], categoryNames: ['books','fiction books','non-fiction books','writing books']},
+  notebook: {excluded: ['tote','totes','bag','bags','backpack','backpacks','sleeve','sleeves','case','cases','cover','covers','pouch','pouches'], categoryNames: ['notebooks','notepads','writing notebooks','notebook computers']},
+  guitar: {excluded: ['case','cases','bag','bags','strap','straps','stand','stands','strings','string','pick','picks','accessory','accessories'], categoryNames: ['guitars','acoustic guitars','electric guitars','bass guitars']},
+  'vacuum cleaner': {excluded: ['bag','bags','filter','filters','hose','hoses','accessory','accessories','replacement'], categoryNames: ['vacuum cleaners','robot vacuums']},
 
+  shirt: {excluded: ['tshirt','tshirts','dress','dresses'], categoryNames: []},
+  dress: {excluded: ['shoes','pants','socks','material'], categoryNames: []},
+  phone: device('headphones earbuds sling strap tripod cardholder adapter', ['smartphones','mobile phones','cell phones']),
+  tablet: device('tableware keyboard supplement supplements', ['tablets & ipads']),
+  tv: device('unit units cabinet cabinets console consoles shelf rack remote trolley wall', ['televisions']),
+  camera: device('strap straps lens tripod'),
+  watch: device('strap straps band bands box boxes'),
+  smartwatch: device('strap straps band bands box boxes'),
+  headphone: device(), earbud: device(), earphone: device(),
+  machine: device('detergent cleaner powder liquid inlet hose filter trolley'),
+  washer: device('detergent cleaner powder liquid hose filter'),
+  refrigerator: device('magnet magnets organizer organizers organiser organisers mat mats liner liners container containers tray trays', ['refrigerators','fridges','mini refrigerators']),
+  mouse: {
+    excluded: ['pad','pads','mat','mats','trap','traps'],
+    categoryNames: ['computer mice','gaming mice','mice'],
+    titleEvidence: ['wireless','wired','bluetooth','usb','gaming','optical','dpi','ergonomic','computer','logitech'],
+  },
+  shampoo: {excluded: ['brush','brushes','massager'], categoryNames: []},
+  monitor: device(), printer: device('ink toner cartridge cartridges'),
   laptop: {
     excluded: ['bag','bags','backpack','backpacks','sleeve','sleeves','case','cases','cover','covers','stand','stands','charger','chargers','adapter','adapters','skin','skins','protector','protectors','pouch','pouches','tote','totes','desk','desks','table','tables','trolley','trolleys','luggage','suitcase','suitcases','handbag','handbags','holder','holders','organizer','organiser','folio','folios'],
     categoryNames: ['laptops & notebooks','laptops','notebook computers','gaming laptops','business laptops'],
@@ -144,17 +132,19 @@ function isAdjacentTypo(word: string, target: string): boolean {
 }
 
 export function productTypeIntent(query: string, allowAdjacentTypo = false): ProductTypeIntent | null {
-  const rawWords = parseQuery(query).content.filter((word) => !STOP.has(word));
-  // Fold explicit compound product classes into a single logical token.
-  // A typed accessory after a compound still wins (washing machine cover).
+  const rawWords = parseQuery(query.replace(/\bsmart[- ]+watch(es)?\b/gi, 'smartwatch').replace(/\bt[- ]+shirts?\b/gi, "tshirt")).content.filter((word) => !STOP.has(word));
+  // Treat a known compound product noun as one class, while allowing a later
+  // accessory noun (dog food bowl, vacuum cleaner filter) to take precedence.
   const words: string[] = [];
   for (let i = 0; i < rawWords.length; i++) {
     const pair = rawWords.slice(i, i + 2).join(' ');
-    if (TYPES.some((group) => group.includes(pair)) && i + 1 < rawWords.length) {
+    if (i + 1 < rawWords.length && TYPES.some((group) => group.includes(pair))) {
       words.push(pair);
       i++;
     } else words.push(rawWords[i]);
   }
+  // Brand-specific devices must not broaden to their entire family.
+  const family = ['iphone','ipad','airpods'].find((model) => words.includes(model) || words.includes(model + 's'));
   // Numbers after an explicit specification word (e.g. football size 5)
   // are qualifiers, unlike unrelated standalone packaging numbers.
   const allWords = foldQueryWords(query);
@@ -163,7 +153,11 @@ export function productTypeIntent(query: string, allowAdjacentTypo = false): Pro
   // type-looking words can still qualify the title/brand.
   const typeFor = (word: string) => TYPES.find((group) => group.includes(word))
     ?? (allowAdjacentTypo ? TYPES.find((group) => group.some((term) => isAdjacentTypo(word, term))) : undefined);
+  const beforeFor = foldQueryWords(query).indexOf('for');
+  const primary = beforeFor > 0 ? foldQueryWords(query).slice(0, beforeFor) : [];
   let typeIndex = words.length - 1;
+  const accessory = words.findIndex((w) => primary.includes(w) && (DEVICE_ADDONS.includes(w) || ['lens','lenses','bowl','bowls','container','containers','filter','filters','strings','string','cushion','cushions','tray','trays','tripod','tripods'].includes(w)));
+  if (accessory >= 0 && typeFor(words[accessory])) typeIndex = accessory;
   while (typeIndex >= 0 && !typeFor(words[typeIndex])) typeIndex--;
   if (typeIndex < 0) return null;
   let type = typeFor(words[typeIndex]);
@@ -181,6 +175,11 @@ export function productTypeIntent(query: string, allowAdjacentTypo = false): Pro
   if (['mixer','grinder','blender','fryer'].includes(type[0])) modifiers = modifiers.filter((word) => word !== 'kitchen');
   modifiers = [...new Set([...modifiers, ...specificationNumbers])];
   const rule = TYPE_RULES[type[0]] ?? NO_RULE;
+  if (family) modifiers = [...new Set([...modifiers, ...allWords.filter((w) => /^\d+$/.test(w))])];
+  if (family && type.includes(family)) {
+    type = family === 'airpods' ? [family] : [family, family + 's'];
+    return { ...NO_RULE, ...rule, type, modifiers, categoryNames: [] };
+  }
   return { type, modifiers, ...NO_RULE, ...rule };
 }
 
@@ -204,12 +203,17 @@ function tokenFilter(column: string, words: readonly string[], rawColumn = colum
   const exact = words.map(() => text + " LIKE ?").join(' OR ');
   return {
     sql: "(CASE WHEN (" + probe + ") THEN (" + exact + ") ELSE FALSE END)",
-    params: [...words.map((word) => "%" + word + "%"), ...words.map((word) => "% " + word + " %")],
+    params: [...words.map((word) => "%" + word.replace(/ /g, "%") + "%"), ...words.map((word) => "% " + word + " %")],
   };
 }
 
+function modifierTerms(word: string): readonly string[] {
+  if (['iphone','ipad','airpods'].includes(word)) return [word];
+  return MODIFIERS.find((group) => group.includes(word)) ?? TYPES.find((group) => group.includes(word)) ?? [word];
+}
+
 function modifierFilter(word: string): ProductTextFilter {
-  const terms = MODIFIERS.find((group) => group.includes(word)) ?? TYPES.find((group) => group.includes(word)) ?? [word];
+  const terms = modifierTerms(word);
   const title = tokenFilter(NAME, terms);
   const brand = tokenFilter(BRAND, terms);
   return { sql: "(" + title.sql + " OR " + brand.sql + ")", params: [...title.params, ...brand.params] };
@@ -219,7 +223,10 @@ function modifierFilter(word: string): ProductTextFilter {
 export function productTypeFilter(query: string, fuzzy = false, original = query): ProductTextFilter | null {
   const intent = productTypeIntent(query, fuzzy);
   if (!intent) return null;
-  const classWord = tokenFilter(TITLE, intent.type, NAME);
+  const apparel = ['shirt','tshirt'].includes(intent.type[0]);
+  const normalizedTitle = apparel
+    ? "REPLACE(REPLACE(' ' || " + TITLE + ", ' t-shirt', ' tshirt'), ' t shirt', ' tshirt')" : TITLE;
+  const classWord = tokenFilter(normalizedTitle, intent.type, apparel ? normalizedTitle : NAME);
   const evidence: ProductTextFilter[] = [];
   if (intent.titleEvidence.length) evidence.push(tokenFilter(TITLE, intent.titleEvidence, NAME));
   if (intent.endEvidence.length) evidence.push({
@@ -239,7 +246,7 @@ export function productTypeFilter(query: string, fuzzy = false, original = query
     sql: "(" + titleType.sql + " OR EXISTS (SELECT 1 FROM categories product_type_category WHERE product_type_category.id IN (p.category_id, p.subcategory_id) AND LOWER(product_type_category.name) IN (" + intent.categoryNames.map(() => '?').join(',') + ")))",
     params: [...titleType.params, ...intent.categoryNames],
   } : titleType;
-  const negative = intent.excluded.length ? tokenFilter(TITLE, intent.excluded, NAME) : null;
+  const negative = intent.excluded.length ? tokenFilter(normalizedTitle, intent.excluded, apparel ? normalizedTitle : NAME) : null;
   const qualified = intent.modifiers.filter((word) => !fuzzy || isFixedQualifier(word)).map(modifierFilter);
   const conditions = [...(negative ? [{sql: "NOT " + negative.sql, params: negative.params}] : []), ...qualified];
   // Run accessory exclusions and qualifiers only for rows with class
@@ -267,10 +274,12 @@ export function productTypeMatchesName(
   const fullName = name.toLowerCase();
   if (!fuzzy && (fullName === original.trim().toLowerCase() || (fullBrand && fullBrand === original.trim().toLowerCase()))) return true;
   const title = fullBrand && fullName.startsWith(fullBrand + ' ') ? fullName.slice(fullBrand.length + 1) : fullName;
-  const orderedTitleWords = foldWords(title);
+  const orderedTitleWords = foldWords(['shirt','tshirt'].includes(intent.type[0])
+    ? title.replace(/\bt[- ]+shirt(s?)\b/g, 'tshirt$1') : title);
   const titleWords = new Set(orderedTitleWords);
   const titlePhrase = ' ' + orderedTitleWords.join(' ') + ' ';
   const titleHas = (term: string) => term.includes(' ') ? titlePhrase.includes(' ' + term + ' ') : titleWords.has(term);
+  if (orderedTitleWords.join(' ').match(/\bsmart watch(es)?\b/)) titleWords.add('smartwatch');
   const narrowCategory = intent.categoryNames.includes((categoryName || '').toLowerCase());
   if (!intent.type.some(titleHas) && !narrowCategory) return false;
   const requiresEvidence = intent.titleEvidence.length > 0 || intent.endEvidence.length > 0 || intent.sizeEvidence;
@@ -285,7 +294,7 @@ export function productTypeMatchesName(
   const qualifiers = new Set(qualifierWords);
   const qualifierPhrase = ' ' + qualifierWords.join(' ') + ' ';
   return intent.modifiers.filter((word) => !fuzzy || isFixedQualifier(word)).every((word) => {
-    const variants = MODIFIERS.find((group) => group.includes(word)) ?? TYPES.find((group) => group.includes(word)) ?? [word];
+    const variants = modifierTerms(word);
     return variants.some((term) => term.includes(' ') ? qualifierPhrase.includes(' ' + term + ' ') : qualifiers.has(term));
   });
 }

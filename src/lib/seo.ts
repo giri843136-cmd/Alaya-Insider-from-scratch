@@ -744,10 +744,13 @@ export function safeProductDescription(row: {
   // the COMPOSED string the page would actually emit (R: every emitted
   // string, including the fallback composition itself).
   const metaSource = String(row.seo_description || '') || String(row.short_description || '');
-  const metaDescription = stripProductDescriptionClaims(metaSource, {
+  let metaDescription = stripProductDescriptionClaims(metaSource, {
     judgmentBasis: opinionBasis(String(row.seo_description || '') ? 'seo_description' : 'short_description'),
     testBasis, comparativeBasis,
   }).description;
+  // Some supplier feeds end halfway through a word. Prefer the last
+  // complete sentence within the preview, without shortening on-page copy.
+  metaDescription = productSnippet(metaDescription);
   // The long description is operator/supplier copy, not a recommendation, and
   // it passes the SAME gate as every other emitted string: a supplier sheet that
   // says "our best-selling dress" must lose that sentence just as the short
@@ -901,4 +904,17 @@ export function validateArticleClaims(row: {
       superlativeNote +
       ` Or remove the claim from the ${claimSource}. The claim is not published without a basis (UNIT V).`,
   };
+}
+
+
+export function productSnippet(text: string): string {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  if (clean.length <= 160) return clean;
+  const preview = clean.slice(0, 160);
+  const endings = Array.from(preview.matchAll(/[.!?](?=\s)/g));
+  const end = endings.at(-1)?.index ?? -1;
+  if (end >= 55) return preview.slice(0, end + 1);
+  const boundary = preview.lastIndexOf(' ');
+  if (boundary < 1) return '';
+  return preview.slice(0, boundary).replace(/[,;:.!?–-]+$/, '') + '…';
 }

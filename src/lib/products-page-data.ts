@@ -1,3 +1,4 @@
+import {listingPhoto} from '@/lib/supplier-photo-lookup';
 import { getCatalogueRevision } from './catalogue-revision';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
@@ -6,7 +7,7 @@ import { atelierMatches } from './atelier-matches';
 import { expandSearchAliases } from './search-aliases';
 import { collapseSynonymousWords } from './search-synonyms';
 import { productTypeFilter, productTypeIntent } from './product-search-relevance';
-import { normalizeSearchInput, literalSearchPattern } from './search-input';
+import { normalizeSearchInput, searchPattern } from './search-input';
 import { publicProducts } from '@/lib/public-product';
 import { rankByFuzzy, suggestTerm, foldWords, parseQuery } from '@/lib/fuzzy-match';
 import { buildFuzzyPool, FUZZY_POOL_LIMIT, type PoolDb } from './search-candidates';
@@ -142,7 +143,7 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
   const likeText = search
     ? productTypeFilter(search, false, originalSearch) ?? {
         sql: "(p.name LIKE ? ESCAPE '!' OR b.name LIKE ? ESCAPE '!')",
-        params: [literalSearchPattern(search), literalSearchPattern(search)],
+        params: [searchPattern(search), searchPattern(search)],
       }
     : undefined;
 
@@ -267,7 +268,7 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
     ${whereState.sql}
     ${orderBy}
     LIMIT ? OFFSET ?
-  `).all(...whereState.params, ...(fuzzy ? fuzzyRank : rankByLook ? outfit.values : rankSearch ? [search, literalSearchPattern(search), literalSearchPattern(search)] : []), limit, visible ? 0 : offset);
+  `).all(...whereState.params, ...(fuzzy ? fuzzyRank : rankByLook ? outfit.values : rankSearch ? [search, searchPattern(search), searchPattern(search)] : []), limit, visible ? 0 : offset);
 
   // Only publicProducts projects rows to the browser. Do not decode
   // discarded import JSON here. A single malformed gallery used to take
@@ -281,7 +282,7 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
     : parsed;
 
   return {
-    products: publicProducts(ordered),
+    products: publicProducts(ordered.map(listingPhoto(db))),
     fuzzy,
     suggestion,
     pagination: {

@@ -250,7 +250,10 @@ export function searchPublishedProducts(
     const quoted = (word: string) => '"' + word + '"*';
     const tokens = [...new Set(foldWords(matchQuery).filter((word) => word.length >= 2))].slice(0, 12);
     const typeColumn = typeIntent?.categoryNames.length ? "{name category subcategory}" : "name";
-    const type = typeIntent ? "(" + typeIntent.type.map((word) => typeColumn + " : " + quoted(word)).join(" OR ") + ")" : "";
+    // FTS splits "T-Shirt" and "T shirt" into two tokens. The SQL
+    // class predicate still rejects ordinary shirts after candidate lookup.
+    const typeTerms = typeIntent?.type[0] === 'tshirt' ? [...typeIntent.type, 't shirt'] : typeIntent?.type;
+    const type = typeTerms ? "(" + typeTerms.map((word) => typeColumn + " : " + quoted(word)).join(" OR ") + ")" : "";
     const modifiers = exactIntent ? exactIntent.modifiers : typeIntent ? [] : tokens;
     const parts = [...(type ? [type] : []), ...modifiers.map((word) => "{name brand} : " + quoted(word))];
     const expression = parts.join(" AND ");

@@ -101,7 +101,7 @@ test('recovers only existing exact supplier filenames and drops stale matches af
   const b=a.replace('12345678','87654321');
   insert('dress-mp000000012345678',b);
   insert('sibling-mp000000087654321',a);
-  const {photoResolver}=require('../supplier-photo-lookup');
+  const {photoResolver,listingPhoto}=require('../supplier-photo-lookup');
   const {supplierSlice}=require('../discovery/supplier-index');
   const {indexCoverage}=require('../discovery/vector-index');
   const first=supplierSlice(mockDb,'',[]);
@@ -114,8 +114,12 @@ test('recovers only existing exact supplier filenames and drops stale matches af
   expect(row.primary_image).toBe(b);
   const resolve=photoResolver(mockDb);
   expect(resolve(row)).toBe(a);
+  const project = listingPhoto(mockDb);
+  expect(project(row).primary_image).toBe(a);
+  expect(row.primary_image).toBe(b);
   mockDb.exec("UPDATE products SET status='draft' WHERE slug LIKE 'sibling-%';UPDATE catalogue_revision SET revision=revision+1");
   expect(resolve(row)).toBe('');
+  expect(project(row).primary_image).toBe('');
   expect(photoResolver(mockDb)(row)).toBe('');
   expect(supplierSlice(mockDb,'',results).saved).toBe(0);
   expect(index()).toEqual([]);

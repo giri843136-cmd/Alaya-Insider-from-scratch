@@ -1,7 +1,7 @@
 import type Database from 'better-sqlite3';
 import {cataloguePhoto, type PhotoRow} from './catalogue-photo';
 import {getCatalogueRevision} from './catalogue-revision';
-import {mpIdFromSlug} from './mp-id';
+import {imageMatchesSlug, mpIdFromSlug} from './mp-id';
 import {expandImageList} from './product-gallery';
 import {isPermittedSupplierImageLink} from './linked-supplier-images';
 
@@ -69,5 +69,19 @@ export function photoResolver(db:Database.Database){
       lookup=()=>'';
       return '';
     }
+  };
+}
+
+
+// Correct only provable mismatches. Local editorial photos and assets with
+// no marketplace identifier retain their existing handling and provenance.
+export function listingPhoto(db: Database.Database) {
+  const resolve = photoResolver(db);
+  return <T extends Record<string, unknown>>(row: T): T => {
+    if (!row?.primary_image || !row.slug || imageMatchesSlug(String(row.primary_image), String(row.slug))) return row;
+    return { ...row, primary_image: resolve({
+      slug: String(row.slug), primary_image: String(row.primary_image),
+      gallery_images: typeof row.gallery_images === 'string' ? row.gallery_images : undefined,
+    }), image_alt: row.name || '' };
   };
 }

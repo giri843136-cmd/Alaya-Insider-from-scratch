@@ -17,9 +17,8 @@ export function shopperText(input: unknown): string {
     .filter(part => !snapshot.test(part) && !internal.test(part)).join(' ').trim();
 }
 
-// Feed-generated SEO titles frequently repeat the uncleaned shelf label,
-// including a trailing barcode, immediately before the site name. Preserve
-// authored editorial titles; only clean the exact generated title.
+// Clean an automatically generated supplier title with the same label used
+// for the visible product name, while preserving authored editorial titles.
 function listingSeoTitle(row: Record<string, unknown>): string {
   const title = shopperText(row.seo_title);
   const rawName = String(row.name || '').trim();

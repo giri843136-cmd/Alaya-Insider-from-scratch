@@ -1,3 +1,4 @@
+import {listingPhoto} from '@/lib/supplier-photo-lookup';
 import { NextRequest, NextResponse } from 'next/server';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
@@ -8,7 +9,7 @@ import { publicProducts } from '@/lib/public-product';
 import { stripTitleClaims, stripExcerptClaims, hasArticleTestBasis, hasComparativeBasis, yearTitleIsRefreshed } from '@/lib/seo';
 import { rankByFuzzy, suggestQuery, foldWords, parseQuery } from '@/lib/fuzzy-match';
 import { FUZZY_POOL_LIMIT, buildFuzzyPool, type PoolDb } from '@/lib/search-candidates';
-import { normalizeSearchInput, literalSearchPattern } from '@/lib/search-input';
+import { normalizeSearchInput, searchPattern } from '@/lib/search-input';
 import { expandSearchAliases } from '@/lib/search-aliases';
 import { collapseSynonymousWords } from '@/lib/search-synonyms';
 import { productTypeFilter, productTypeIntent, productTypeMatchesName } from '@/lib/product-search-relevance';
@@ -80,7 +81,7 @@ async function handleSearch(req: NextRequest) {
   const limit = Number.isFinite(limitParam) && limitParam > 0 ? Math.min(limitParam, 24) : 24;
 
   const db = getDb();
-  const s = literalSearchPattern(q);
+  const s = searchPattern(q);
 
   const deptCte = dept
     ? `WITH RECURSIVE dept_tree(id) AS (
@@ -189,7 +190,7 @@ async function handleSearch(req: NextRequest) {
   const geo = resolveVisitorStore(req.headers);
   const enriched = await enrichProductsWithLivePrice(rawProducts as any[], geo.store);
   // Public allow-list: search responses expose the same shape as /api/products.
-  const products = publicProducts(enriched);
+  const products = publicProducts(enriched.map(listingPhoto(db)));
 
   let articles = db.prepare(`
     SELECT id, title, slug, excerpt, featured_image, updated_at, test_method,
