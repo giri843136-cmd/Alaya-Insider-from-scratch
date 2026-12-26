@@ -23,6 +23,9 @@
  */
 import type { SuggestCatalog } from './search-suggest';
 import { getCatalogueRevision } from './catalogue-revision';
+import { collapseSynonymousWords } from './search-synonyms';
+import { productTypeFilter, productTypeIntent } from './product-search-relevance';
+import { foldWords } from './fuzzy-match';
 
 export const SEARCH_INDEX_TTL_MS = 45_000;
 
@@ -199,6 +202,12 @@ export function searchPublishedProducts(
   const needle = query.trim().toLowerCase();
   if (!needle) return [];
   const bounded = Math.min(Math.max(limit, 1), 100);
+  const matchQuery = collapseSynonymousWords(query.trim());
+  const exactIntent = productTypeIntent(matchQuery);
+  const typeIntent = productTypeIntent(matchQuery, true);
+  const typeGuard = productTypeFilter(matchQuery, !exactIntent, query.trim());
+  const guardSql = typeGuard ? ` AND ${typeGuard.sql}` : '';
+  const guardParams = typeGuard?.params ?? [];
 
   const select = `SELECT p.name, p.slug, b.name AS brand_name, c.name AS category_name, c.slug AS category_slug
         FROM products p
@@ -213,8 +222,8 @@ export function searchPublishedProducts(
   // products: 0.01 ms, against ~70 ms for a scan.
   const upper = `${needle.slice(0, -1)}${String.fromCharCode(needle.charCodeAt(needle.length - 1) + 1)}`;
   const rows = db
-    .prepare(`${select} AND lower(p.name) >= ? AND lower(p.name) < ? ORDER BY length(p.name) ASC, p.name ASC LIMIT ?`)
-    .all(needle, upper, bounded) as ProductRow[];
+    .prepare(`${select} AND lower(p.name) >= ? AND lower(p.name) < ?${guardSql} ORDER BY length(p.name) ASC, p.name ASC LIMIT ?`)
+    .all(needle, upper, ...guardParams, bounded) as ProductRow[];
 
   // ── "at a word start" is a scan, so it is bounded by the catalogue size ──
   // Mid-word matches ("… Leaf Body Cleanser" for "body") are what make the list
@@ -227,10 +236,35 @@ export function searchPublishedProducts(
       .prepare(
         `${select} AND lower(p.name) LIKE ? ESCAPE '\\'
           AND lower(p.name) NOT LIKE ? ESCAPE '\\'
-          ORDER BY length(p.name) ASC, p.name ASC LIMIT ?`,
+          ${guardSql} ORDER BY length(p.name) ASC, p.name ASC LIMIT ?`,
       )
-      .all(`% ${needle.replace(/[%_\\]/g, (m) => `\\${m}`)}%`, `${needle.replace(/[%_\\]/g, (m) => `\\${m}`)}%`, bounded) as ProductRow[];
+      .all(`% ${needle.replace(/[%_\\]/g, (m) => `\\${m}`)}%`, `${needle.replace(/[%_\\]/g, (m) => `\\${m}`)}%`, ...guardParams, bounded) as ProductRow[];
     for (const row of more) if (!rows.some((r) => r.slug === row.slug)) rows.push(row);
+  }
+
+  // The production SQLite database already maintains an FTS5 title/brand
+  // index for every product. Use it for a bounded word-prefix lookup on
+  // larger catalogues: "socks" must find Brand Ankle Socks, not only brand
+  // names beginning with Socks. No full-table scan per keystroke.
+  if (!allowWordStart && needle.length >= 3 && rows.length < bounded) {
+    const quoted = (word: string) => '"' + word + '"*';
+    const tokens = [...new Set(foldWords(matchQuery).filter((word) => word.length >= 2))].slice(0, 12);
+    const type = typeIntent ? "(" + typeIntent.type.map((word) => "name : " + quoted(word)).join(" OR ") + ")" : "";
+    const modifiers = exactIntent ? exactIntent.modifiers : typeIntent ? [] : tokens;
+    const parts = [...(type ? [type] : []), ...modifiers.map((word) => "{name brand} : " + quoted(word))];
+    const expression = parts.join(" AND ");
+    if (expression) {
+      try {
+        const indexed = select.replace('FROM products p', 'FROM product_search JOIN products p ON p.rowid = product_search.rowid');
+        const extra = db.prepare(indexed + ' AND product_search MATCH ?' + guardSql +
+          ' ORDER BY bm25(product_search, 0, 10, 4, 0, 0, 0), length(p.name), p.name LIMIT ?')
+          .all(expression, ...guardParams, bounded) as ProductRow[];
+        for (const row of extra) if (!rows.some((r) => r.slug === row.slug)) rows.push(row);
+      } catch {
+        // FTS5 may be absent on a newly prepared or PostgreSQL database. The
+        // prefix results remain valid; never invent records or scan on every key.
+      }
+    }
   }
 
   return rows.slice(0, bounded).map((p) => ({

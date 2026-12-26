@@ -8,7 +8,7 @@
  * after removing the leading brand only when it matches the stored brand.
  * An explicitly typed full brand name still returns that brand's products.
  */
-import { parseQuery } from './fuzzy-match';
+import { foldWords, parseQuery } from './fuzzy-match';
 
 const TYPES: readonly (readonly string[])[] = [
   ['jean', 'jeans'], ['pant', 'pants', 'trouser', 'trousers'], ['sock', 'socks'],
@@ -91,4 +91,23 @@ export function productTypeFilter(query: string, fuzzy = false, original = query
   // The exact full brand query is legitimate, e.g. Pepe Jeans or Calvin Klein
   // Jeans. It cannot accidentally admit a mere brand substring ('jeans').
   return fuzzy ? { sql, params } : {sql: "(" + sql + " OR " + BRAND + " = LOWER(?))", params: [...params, original]};
+}
+
+/** Client-side counterpart of productTypeFilter for the prefetched suggest list. */
+export function productTypeMatchesName(
+  query: string, name: string, brand: string | null | undefined, fuzzy = false, original = query,
+): boolean {
+  const intent = productTypeIntent(query, fuzzy);
+  if (!intent) return true;
+  const fullBrand = String(brand || '').trim().toLowerCase();
+  if (!fuzzy && fullBrand && fullBrand === original.trim().toLowerCase()) return true;
+  const fullName = name.toLowerCase();
+  const title = fullBrand && fullName.startsWith(fullBrand + ' ') ? fullName.slice(fullBrand.length + 1) : fullName;
+  const titleWords = new Set(foldWords(title));
+  if (!intent.type.some((term) => titleWords.has(term))) return false;
+  const qualifiers = new Set([...foldWords(fullName), ...foldWords(fullBrand)]);
+  return intent.modifiers.filter((word) => !fuzzy || FIXED_QUALIFIERS.has(word)).every((word) => {
+    const variants = MODIFIERS.find((group) => group.includes(word)) ?? [word];
+    return variants.some((term) => qualifiers.has(term));
+  });
 }

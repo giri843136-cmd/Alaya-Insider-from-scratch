@@ -104,3 +104,36 @@ describe('a product past the snapshot cap is still suggestable', () => {
     expect(searchPublishedProducts(asDb, '%', 40)).toEqual([]); // escaped, matches nothing
   });
 });
+
+describe('indexed autocomplete for product classes beyond the priming snapshot', () => {
+  it('finds mid-title socks and black jeans, not cap/brand lookalikes', () => {
+    const db = makeDb();
+    db.exec("INSERT INTO brands VALUES ('pepe','Pepe Jeans','pepe-jeans')");
+    db.exec("INSERT INTO products VALUES ('sock','Zebra Cotton Ankle Socks','zebra-socks','published',NULL,NULL,'cat',NULL,0)");
+    db.exec("INSERT INTO products VALUES ('cap','SocksXpress Trucker Cap','sockspress-cap','published',NULL,NULL,'cat',NULL,0)");
+    db.exec("INSERT INTO products VALUES ('black-jeans','Zebra Black Skinny Fit Jeans','zebra-black-jeans','published',NULL,NULL,'cat',NULL,0)");
+    db.exec("INSERT INTO products VALUES ('blue-jeans','Zebra Blue Skinny Fit Jeans','zebra-blue-jeans','published',NULL,NULL,'cat',NULL,0)");
+    db.exec("INSERT INTO products VALUES ('shirt','Pepe Jeans Black Polo Shirt','pepe-shirt','published',NULL,'pepe','cat',NULL,0)");
+    db.exec("CREATE VIRTUAL TABLE product_search USING fts5(pid UNINDEXED,name,brand,category,subcategory,description,tokenize='porter unicode61')");
+    db.exec("INSERT INTO product_search(rowid,pid,name,brand) SELECT p.rowid,p.id,p.name,COALESCE(b.name,'') FROM products p LEFT JOIN brands b ON p.brand_id=b.id");
+    const asDb = db as never;
+    const catalog = loadSearchCatalog(asDb);
+    expect(catalog.products.some((p) => p.slug === 'zebra-socks')).toBe(false);
+    const resolve = departmentResolver(catalog.categories);
+    const socks = searchPublishedProducts(asDb, 'socks', 40, resolve, false);
+    expect(socks.map((p) => p.slug)).toEqual(['zebra-socks']);
+    const typo = searchPublishedProducts(asDb, 'sokcs', 40, resolve, false);
+    expect(typo.map((p) => p.slug)).toEqual(['zebra-socks']);
+    const jeans = searchPublishedProducts(asDb, 'black jeans pants', 40, resolve, false);
+    expect(jeans.map((p) => p.slug)).toEqual(['zebra-black-jeans']);
+    const scoped = {...catalog, products: mergeProducts(jeans, catalog.products)};
+    const suggested = buildSuggestions(scoped, 'black jeans pants').suggestions.filter((s) => s.type === 'product');
+    expect(suggested.map((s) => s.href)).toEqual(['/product/zebra-black-jeans']);
+    const local = {...catalog, products: [
+      {name:'SocksXpress Trucker Cap', slug:'sockspress-cap'},
+      {name:'Zebra Cotton Ankle Socks', slug:'zebra-socks'},
+    ]};
+    expect(buildSuggestions(local, 'socks').suggestions.filter((s) => s.type === 'product').map((s) => s.href)).toEqual(['/product/zebra-socks']);
+    db.close();
+  });
+});
