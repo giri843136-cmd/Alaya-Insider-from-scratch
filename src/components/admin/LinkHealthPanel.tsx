@@ -38,6 +38,7 @@ export default function LinkHealthPanel() {
   const [link, setLink] = useState('');
   const [check, setCheck] = useState<Check | null>(null);
   const [sweep, setSweep] = useState<Sweep | null>(null);
+  const [progress, setProgress] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -66,7 +67,38 @@ export default function LinkHealthPanel() {
     if (out?.check) setCheck(out.check as Check);
   };
 
+  const checkPublished = async () => {
+    setBusy(true);
+    setError(null);
+    setSweep(null);
+    setProgress('Scanning published products…');
+    const total: Sweep = {summary:{products:0, checked:0, ok:0, review:0, untracked:0}, results:[]};
+    let after = '';
+    try {
+      for (;;) {
+        const page = await writeAdmin('/api/admin/products/link-health', {
+          method:'POST', headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({published:true, after}),
+        }) as Sweep & {next?:string|null};
+        if (!('next' in page) || page.next === after) throw new Error('Scan incomplete. Refresh and retry.');
+        for (const key of Object.keys(total.summary) as Array<keyof Sweep['summary']>) {
+          total.summary[key] += page.summary[key];
+        }
+        total.results.push(...page.results.slice(0, 500 - total.results.length));
+        setProgress(`Scanned ${total.summary.products} products…`);
+        if (!page.next) break;
+        after = page.next;
+      }
+      setSweep(total);
+      setProgress('Published scan complete. Counts include every batch. Showing up to 500 issues.');
+    } catch (e) {
+      setProgress('');
+      setError(e instanceof Error ? e.message : 'Scan incomplete. Retry.');
+    } finally { setBusy(false); }
+  };
+
   const checkCatalogue = async () => {
+    setProgress('');
     const out = await run({ catalogue: 40 });
     if (out?.summary) setSweep(out as Sweep);
   };
@@ -77,7 +109,8 @@ export default function LinkHealthPanel() {
       <p className="text-[11px] text-gray-500 mt-1">
         Paste a product tracking link. Never paste an API key. For vCommission, Check link requests
         the merchant page directly. Check catalogue inspects stored URLs for up to 40 top products,
-        including disabled links. Neither check confirms stock, campaign approval or earnings.
+        including disabled links. Scan published checks enabled primary URLs in batches without visiting retailers.
+        These checks cannot confirm stock, campaign approval or earnings.
       </p>
 
       <div className="flex flex-wrap gap-2 mt-3">
@@ -104,8 +137,13 @@ export default function LinkHealthPanel() {
         >
           Check catalogue
         </button>
+        <button type="button" onClick={checkPublished} disabled={busy}
+          className="px-4 py-2 border border-gray-200 rounded-md text-sm disabled:opacity-50">
+          Scan published
+        </button>
       </div>
 
+      <p role="status" className="text-xs mt-2">{progress}</p>
       {error && <p className="text-[11px] text-red-600 mt-2">{error}</p>}
 
       {check && (
@@ -119,6 +157,7 @@ export default function LinkHealthPanel() {
           </p>
           <p className={check.tracked ? 'text-gray-500' : 'text-amber-600'}>
             {check.tracked ? 'Tracking fields detected.' : 'Tracking fields missing or unrecognised.'}
+            {check.network === 'amazon' && ' Format only. No Amazon request was made.'}
             {check.network === 'vcommission' && ' HTTP status refers to the merchant check only.'}
             {[403, 429].includes(check.status ?? 0) && ' Automated check blocked or rate limited. Verify manually.'}
           </p>

@@ -64,16 +64,19 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 // silently reloads the current page and looks like a working buy button.
 const MAX_COMPARISON_PRODUCTS = 8;
 
-const ctaUrl = (p: any) => {
+const comparisonTarget = (p: any) => {
   const indiaOk = p.india_active !== 0 && p.india_active !== false;
   const globalOk = p.global_active !== 0 && p.global_active !== false;
   const amazonDirect = safeOutboundUrl(p.amazon_url);
-  const indiaUrl = indiaOk ? safeOutboundUrl(p.india_affiliate_url) : null;
-  const globalUrl = globalOk ? (safeOutboundUrl(p.global_affiliate_url) || safeOutboundUrl(p.us_affiliate_url)) : null;
-  if (p.live_store === 'us') {
-    return globalUrl || amazonDirect || indiaUrl || '';
-  }
-  return amazonDirect || indiaUrl || globalUrl || '';
+  const indiaUrl = indiaOk ? safeOutboundUrl(p.india_affiliate_url) || safeOutboundUrl(p.amazon_in_url) ||
+    (p.live_store === 'in' ? amazonDirect : '') : '';
+  const globalUrl = globalOk ? safeOutboundUrl(p.us_affiliate_url) || safeOutboundUrl(p.amazon_us_url) ||
+    safeOutboundUrl(p.global_affiliate_url) || (p.live_store === 'us' ? amazonDirect : '') : '';
+  const india = !!indiaUrl && (p.live_store !== 'us' || !globalUrl);
+  return {href: india ? indiaUrl : globalUrl, market: india ? 'india' as const : 'global' as const};
+};
+const ctaUrl = (p: any) => {
+  return comparisonTarget(p).href;
 };
 
 /**
@@ -87,8 +90,8 @@ function disclosureFor(p: any): string {
   if (!href) return COMPANY_DISCLOSURE;
   const destination = resolveDestination(
     href,
-    p.live_store === 'us' ? 'global' : 'india',
-    p.global_store_label || p.india_store_label,
+    comparisonTarget(p).market,
+    comparisonTarget(p).market === 'india' ? p.india_store_label : p.global_store_label,
     p.brand_name,
   );
   return destination.program === 'amazon'
@@ -173,7 +176,7 @@ export default async function ComparisonPage({ params }: { params: Promise<{ slu
                 {p.pros[0] && <p className="mt-2 text-[12.5px] text-forest">+ {p.pros[0]}</p>}
                 {p.cons[0] && <p className="mt-1 text-[12.5px] text-[#b12704]">− {p.cons[0]}</p>}
                 <CtaLink href={ctaUrl(p)} productId={p.id} productSlug={p.slug}
-                  destinationType={p.live_store === 'us' ? 'global' : 'india'} store={p.live_store || 'in'}
+                  destinationType={comparisonTarget(p).market}
                   className="mt-4 inline-flex rounded-md bg-forest px-5 py-2 text-[13px] font-semibold text-white">
                   {p.cta_text || 'Check Price'}
                 </CtaLink>
@@ -219,7 +222,7 @@ export default async function ComparisonPage({ params }: { params: Promise<{ slu
                   {products.map((p: any) => (
                     <td key={p.id} className="p-4">
                       <CtaLink href={ctaUrl(p)} productId={p.id} productSlug={p.slug}
-                        destinationType={p.live_store === 'us' ? 'global' : 'india'} store={p.live_store || 'in'}
+                        destinationType={comparisonTarget(p).market}
                         className="inline-block px-4 py-2 bg-accent text-white text-xs rounded-md hover:bg-accent-light transition-colors">
                         {p.cta_text || 'Check Price'}
                       </CtaLink>

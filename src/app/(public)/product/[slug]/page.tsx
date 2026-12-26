@@ -343,6 +343,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             <div className="p-4 sm:p-5">
               <ProductCTA product={{
                 id: product.id,
+                slug: product.slug,
                 // The panel cannot name a shop it was never told about: the
                 // brand is what makes a deeplink read "Shop at ChicMe", and
                 // the Store name fields are the owner's own override.

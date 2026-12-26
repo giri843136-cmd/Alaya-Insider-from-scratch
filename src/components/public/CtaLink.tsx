@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { sendClickBeacon } from '@/lib/click-beacon';
-import { safeOutboundUrl } from '@/lib/outbound-url';
+import { clickMarket, safeOutboundUrl, withAffiliateTracking } from '@/lib/outbound-url';
 
 /**
  * FIX I — the comparison-page CTA as a tiny client component.
@@ -20,7 +20,6 @@ export default function CtaLink({
   productId,
   productSlug,
   destinationType,
-  store,
   className,
   children,
 }: {
@@ -28,7 +27,7 @@ export default function CtaLink({
   productId: string;
   productSlug?: string;
   destinationType: 'global' | 'india';
-  store: string;
+  store?: string;
   className?: string;
   children: ReactNode;
 }) {
@@ -46,7 +45,7 @@ export default function CtaLink({
 
   return (
     <a
-      href={destination}
+      href={withAffiliateTracking(destination, productSlug || '')}
       target="_blank"
       rel="noopener noreferrer nofollow sponsored"
       onClick={() => {
@@ -55,8 +54,7 @@ export default function CtaLink({
         try {
           sendClickBeacon({
             product_id: productId,
-            destination_type: destinationType,
-            store,
+            ...clickMarket(destination, destinationType),
             source_page: typeof window !== 'undefined' ? window.location.pathname : '',
           }, {analyticsProductSlug:productSlug});
         } catch {

@@ -84,6 +84,16 @@ export function withAffiliateTracking(raw: string, slug: string): string {
   } catch {
     return raw;
   }
+  // A raw stored product URL can take precedence over the enriched Amazon URL.
+  // Only repair a missing tag on an exact local product link. Never change ASIN or market.
+  const market = url.hostname.toLowerCase().replace(/^www\./, '');
+  if ((market === 'amazon.in' || market === 'amazon.com') &&
+      url.protocol === 'https:' && !url.port && !url.username && !url.password &&
+      /\/(?:dp|gp\/product|gp\/aw\/d)\/[a-z0-9]{10}(?:\/|$)/i.test(url.pathname) &&
+      !url.searchParams.getAll('tag').some(value => value.trim())) {
+    url.searchParams.set('tag', market === 'amazon.in' ? 'alayainsider-21' : 'alayainsider-20');
+    return url.toString();
+  }
   if (!ADMITAD_HOSTS.has(url.hostname.toLowerCase())) return raw;
   if (!url.searchParams.get('subid')) url.searchParams.set('subid', 'alayainsider');
   if (!url.searchParams.get('subid1')) {
@@ -91,4 +101,18 @@ export function withAffiliateTracking(raw: string, slug: string): string {
     if (value) url.searchParams.set('subid1', value);
   }
   return url.toString();
+}
+
+
+/** Analytics follows the destination, even when an India retailer occupies the global slot. */
+export function clickMarket(href: string, fallback: 'india' | 'global') {
+  let india = fallback === 'india';
+  try {
+    const u = new URL(href);
+    const host = u.hostname.toLowerCase().replace(/^www\./, '');
+    if (host === 'amazon.com') india = false;
+    if (['amazon.in', 'ajio.com', 'tatacliq.com'].includes(host) ||
+        (host === 'track.vcommission.com' && ['10364','10240'].includes(u.searchParams.get('campaign_id') || ''))) india = true;
+  } catch { /* Keep the caller's market for an unresolved link. */ }
+  return india ? {destination_type:'india', store:'in'} as const : {destination_type:'global', store:'us'} as const;
 }
