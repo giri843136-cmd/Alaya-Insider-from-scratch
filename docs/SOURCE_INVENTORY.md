@@ -1,5 +1,10 @@
 # ALAYA INSIDER — First-Party Source File Inventory
 
+## 2026-12-26 · Catalogue photo matching
+
+Base 22755bd. Added src/lib/discovery/atelier-photos.ts and updated discovery search, vector index and auto-sync tests.
+
+
 ## 2026-12-26 · Garment fit and catalogue review
 
 Base b1b6a5d. Added src/components/looks/footwear.ts and src/lib/dress-profile.ts. Updated outfit rendering, catalogue search, fabric endpoint and tests.

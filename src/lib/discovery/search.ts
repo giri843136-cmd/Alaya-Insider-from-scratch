@@ -188,6 +188,8 @@ function lexicalResponse(
  * Shared tail: rank, hydrate, report. `excludeIds` powers "alternatives" —
  * the same product must never be offered as an alternative to itself.
  */
+const matchingPhoto='Matched the catalogue photo descriptor.';
+
 function finish(
   query: number[],
   engine: DiscoveryEngine,
@@ -208,6 +210,13 @@ function finish(
   // Merge ranks, never the incompatible BM25 and cosine scores. The
   // strongest keyword result stays reachable even before its first embedding.
   let ranked=hits;
+  // Identical local vectors can be shared by colour/size variants. Keep all
+  // ties but do not fill the remaining slots with unrelated weak neighbours.
+  if(opts.mode==='image'&&engine.provider==='local'&&engine.model===LOCAL_IMAGE_MODEL&&
+     query.length===63&&hits[0]?.similarity>=.999999){
+    ranked=hits.filter(h=>h.similarity>=.999999);
+    engine={...engine,note:matchingPhoto};
+  }
   if(opts.words?.length){
     const words=asRanked(opts.words,'');
     const unique=new Map<string,RankedHit>();
@@ -455,7 +464,7 @@ export async function discoverByImage(
    * the honest answer to "is anything close enough?" — the closest things in the
    * catalogue, stated as exactly that.
    */
-  if (prefersLexical(result) && out.products.length && (opts.limit ?? 12) > out.products.length) {
+  if (out.engine.note!==matchingPhoto && prefersLexical(result) && out.products.length && (opts.limit ?? 12) > out.products.length) {
     const names = out.products
       .map((p) => String((p as Record<string, unknown>).name || ''))
       .filter(Boolean)

@@ -1,5 +1,10 @@
 # Test results — ALAYA INSIDER
 
+## 2026-12-26 · Catalogue photo matching
+
+Ten local discovery and auto-sync suites passed, 85 tests. TypeScript and changed-file lint clean. Production before release returned unrelated top, sandals and cosmetics for green dress photo.
+
+
 ## 2026-12-26 · Garment fit and catalogue review
 
 Local TypeScript and changed-file lint passed. Selected Jest run passed 61 tests with 47 skipped. Chromium WebGL sampled the standing rig from five views including a wrap dress, loafers, trainers and jacket. Ten storefront pages responded with one H1 each.

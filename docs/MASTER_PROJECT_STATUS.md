@@ -1,5 +1,10 @@
 # ALAYA INSIDER — Master Project Status Ledger
 
+## 2026-12-26 · Catalogue photo matching
+
+Supplemented local photo search for the current atelier. Full catalogue coverage depends on access to supplier media.
+
+
 ## 2026-12-26 · Garment fit and catalogue review
 
 Outfit preview uses verified photo evidence for eligible dress lengths. Other cuts use title cues. Exact fit across the catalogue remains unverified.

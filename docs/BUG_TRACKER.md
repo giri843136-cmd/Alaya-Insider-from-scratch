@@ -1,5 +1,10 @@
 # Bug Tracker — ALAYA INSIDER
 
+## 2026-12-26 · Catalogue photo matching
+
+Exact catalogue upload of the green wrap returned unrelated merchandise. Preserve near-identical local descriptor ties without adding weaker neighbours.
+
+
 ## 2026-12-26 · Garment fit and catalogue review
 
 Corrected a short default wrap dress, tiptoe flats, rear sleeve clipping, missing shirt under jackets, cropped catalogue images and inaccessible single-option swaps. Procedural studies remain approximations.

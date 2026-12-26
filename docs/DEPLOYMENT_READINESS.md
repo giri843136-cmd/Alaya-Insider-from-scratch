@@ -1,5 +1,10 @@
 # Deployment readiness — ALAYA INSIDER
 
+## 2026-12-26 · Catalogue photo matching
+
+Verify the green dress upload against the production discovery endpoint. Rollback by reverting the photo search release. No migration.
+
+
 ## 2026-12-26 · Garment fit and catalogue review
 
 Verify the release identity, default look, a shoe swap and reordered search after deployment. No migration. Revert this release to roll back.
