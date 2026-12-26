@@ -151,9 +151,12 @@ describe('public product search honours cross-department intent', () => {
 
   it('face-wash brand search cannot broaden to dresses, kurtas or dispensers', async () => {
     const {GET} = require('@/app/api/search/route');
+    // A distinct simulated client keeps this regression from consuming the
+    // 60-request quota of the existing search cases in this disposable DB.
+    const client = { headers: { 'x-real-ip': '192.0.2.1' } };
     const query = 'Simple face wash';
     const wrong = ['fixture-facewash-dress','fixture-facewash-kurta','fixture-facewash-dispenser'];
-    const response = await GET(new NextRequest('http://localhost/api/search?q=' + encodeURIComponent(query)));
+    const response = await GET(new NextRequest('http://localhost/api/search?q=' + encodeURIComponent(query), client));
     expect(response.status).toBe(200);
     const body = await response.json() as { products: {slug:string}[] };
     const page = await getProductsPageData({search:query});
@@ -167,7 +170,8 @@ describe('public product search honours cross-department intent', () => {
     for (const slug of wrong) expect(suggested.suggestions.filter(x=>x.type==='product').map(x=>x.href)).not.toContain('/product/'+slug);
     // A real matching brand and product remain discoverable.
     const exactQuery = 'Oceglow face wash';
-    const exact = await GET(new NextRequest('http://localhost/api/search?q=' + encodeURIComponent(exactQuery)));
+    const exact = await GET(new NextRequest('http://localhost/api/search?q=' + encodeURIComponent(exactQuery), client));
+    expect(exact.status).toBe(200);
     expect((await exact.json()).products.map((p:{slug:string})=>p.slug)).toEqual(['fixture-face-wash']);
     expect((await getProductsPageData({search:exactQuery})).products.map(p=>p.slug)).toEqual(['fixture-face-wash']);
   },120_000);
