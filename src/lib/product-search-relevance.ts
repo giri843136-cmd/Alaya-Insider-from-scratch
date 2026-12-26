@@ -267,3 +267,14 @@ export function productTypeMatchesName(
     return variants.some((term) => qualifiers.has(term));
   });
 }
+
+// Within one relevance tier prefer listings with their own photo before
+// applying LIMIT. The resolver still checks IDs and recovers exact photos
+// from published galleries for the remaining listings on each page.
+export const SEARCH_PHOTO_ORDER = `CASE
+  WHEN COALESCE(p.primary_image, '') = '' THEN 2
+  WHEN p.primary_image LIKE 'https://img.tatacliq.com/%'
+    AND LOWER(SUBSTR(p.slug, LENGTH(p.slug) - 17, 3)) = '-mp'
+    AND LOWER(p.primary_image) NOT LIKE '%/' || LOWER(SUBSTR(p.slug, LENGTH(p.slug) - 16)) || '!_%' ESCAPE '!'
+    THEN 1
+  ELSE 0 END`;

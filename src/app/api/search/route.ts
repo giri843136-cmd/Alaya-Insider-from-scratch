@@ -12,7 +12,7 @@ import { FUZZY_POOL_LIMIT, buildFuzzyPool, type PoolDb } from '@/lib/search-cand
 import { normalizeSearchInput, searchPattern } from '@/lib/search-input';
 import { expandSearchAliases } from '@/lib/search-aliases';
 import { collapseSynonymousWords } from '@/lib/search-synonyms';
-import { productTypeFilter, productTypeIntent, productTypeMatchesName } from '@/lib/product-search-relevance';
+import { SEARCH_PHOTO_ORDER, productTypeFilter, productTypeIntent, productTypeMatchesName } from '@/lib/product-search-relevance';
 import { rateLimit, getClientIP } from '@/lib/rate-limit';
 import { recordSearchLog } from '@/lib/search-logging';
 import { serviceUnavailable } from '@/lib/api-failure';
@@ -120,7 +120,7 @@ async function handleSearch(req: NextRequest) {
     WHERE ${exactText.sql}
       AND p.status = 'published' AND p.deleted_at IS NULL${deptFilter}
     ORDER BY CASE WHEN LOWER(p.name)=LOWER(?) THEN 0 WHEN p.name LIKE ? ESCAPE '!' THEN 1
-      WHEN b.name LIKE ? ESCAPE '!' THEN 2 ELSE 3 END, p.published_at DESC, p.id ASC
+      WHEN b.name LIKE ? ESCAPE '!' THEN 2 ELSE 3 END, ${SEARCH_PHOTO_ORDER}, p.published_at DESC, p.id ASC
     LIMIT ${limit}
   `).all(...productParams,q,s,s);
 

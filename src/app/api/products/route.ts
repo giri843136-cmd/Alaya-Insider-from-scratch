@@ -55,7 +55,7 @@ async function respond(url: URL) {
     atelier: url.searchParams.get('atelier') || undefined,
     category: url.searchParams.get('category') || '',
     brand: url.searchParams.get('brand') || '',
-    sort: url.searchParams.get('sort') || 'newest',
+    sort: url.searchParams.get('sort') || undefined,
     featured: url.searchParams.get('featured') || undefined,
     trending: url.searchParams.get('trending') || undefined,
     editors_pick: url.searchParams.get('editors_pick') || undefined,
