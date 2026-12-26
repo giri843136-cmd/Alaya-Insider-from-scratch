@@ -24,7 +24,7 @@
 import type { SuggestCatalog } from './search-suggest';
 import { getCatalogueRevision } from './catalogue-revision';
 import { collapseSynonymousWords } from './search-synonyms';
-import { productTypeFilter, productTypeIntent } from './product-search-relevance';
+import { autocompleteTypeCompletions, productTypeFilter, productTypeIntent, productTypeModifierTerms } from './product-search-relevance';
 import { foldWords } from './fuzzy-match';
 
 export const SEARCH_INDEX_TTL_MS = 45_000;
@@ -148,6 +148,7 @@ export function loadSearchCatalog(db: Db): SuggestCatalog {
       name: c.name,
       slug: c.slug,
       parent_name: c.parent_name,
+      parent_slug: c.parent_slug,
       is_department: !c.parent_id,
     })),
     collections,
@@ -198,6 +199,7 @@ export function searchPublishedProducts(
   limit = 40,
   resolveDepartment: (slug: string | null) => string | null = (slug) => slug,
   allowWordStart = true,
+  departmentSlug = '',
 ): SuggestCatalog['products'] {
   const needle = query.trim().toLowerCase();
   if (!needle) return [];
@@ -208,12 +210,19 @@ export function searchPublishedProducts(
   const typeGuard = productTypeFilter(matchQuery, !exactIntent, query.trim());
   const guardSql = typeGuard ? ` AND ${typeGuard.sql}` : '';
   const guardParams = typeGuard?.params ?? [];
+  const scoped = Boolean(departmentSlug);
+  const deptCte = scoped ? `WITH RECURSIVE suggest_dept(id) AS (
+    SELECT id FROM categories WHERE slug=? AND parent_id IS NULL
+    UNION SELECT c.id FROM categories c JOIN suggest_dept d ON c.parent_id=d.id
+  )` : '';
+  const deptFilter = scoped ? ' AND (p.category_id IN (SELECT id FROM suggest_dept) OR p.subcategory_id IN (SELECT id FROM suggest_dept))' : '';
+  const deptParams = scoped ? [departmentSlug] : [];
 
-  const select = `SELECT p.name, p.slug, b.name AS brand_name, c.name AS category_name, c.slug AS category_slug
+  const select = `${deptCte} SELECT p.name, p.slug, b.name AS brand_name, c.name AS category_name, c.slug AS category_slug
         FROM products p
         LEFT JOIN brands b ON p.brand_id = b.id
         LEFT JOIN categories c ON COALESCE(p.subcategory_id, p.category_id) = c.id
-       WHERE p.status = 'published' AND p.deleted_at IS NULL`;
+       WHERE p.status = 'published' AND p.deleted_at IS NULL${deptFilter}`;
 
   // ── PREFIX, as a RANGE, so the index is used ─────────────────────────────
   // `lower(name) LIKE 'be%'` cannot use idx_products_name_lower (SQLite's LIKE
@@ -223,7 +232,7 @@ export function searchPublishedProducts(
   const upper = `${needle.slice(0, -1)}${String.fromCharCode(needle.charCodeAt(needle.length - 1) + 1)}`;
   const rows = db
     .prepare(`${select} AND lower(p.name) >= ? AND lower(p.name) < ?${guardSql} ORDER BY length(p.name) ASC, p.name ASC LIMIT ?`)
-    .all(needle, upper, ...guardParams, bounded) as ProductRow[];
+    .all(...deptParams, needle, upper, ...guardParams, bounded) as ProductRow[];
 
   // ── "at a word start" is a scan, so it is bounded by the catalogue size ──
   // Mid-word matches ("… Leaf Body Cleanser" for "body") are what make the list
@@ -238,7 +247,7 @@ export function searchPublishedProducts(
           AND lower(p.name) NOT LIKE ? ESCAPE '\\'
           ${guardSql} ORDER BY length(p.name) ASC, p.name ASC LIMIT ?`,
       )
-      .all(`% ${needle.replace(/[%_\\]/g, (m) => `\\${m}`)}%`, `${needle.replace(/[%_\\]/g, (m) => `\\${m}`)}%`, ...guardParams, bounded) as ProductRow[];
+      .all(...deptParams, `% ${needle.replace(/[%_\\]/g, (m) => `\\${m}`)}%`, `${needle.replace(/[%_\\]/g, (m) => `\\${m}`)}%`, ...guardParams, bounded) as ProductRow[];
     for (const row of more) if (!rows.some((r) => r.slug === row.slug)) rows.push(row);
   }
 
@@ -255,14 +264,17 @@ export function searchPublishedProducts(
     const typeTerms = typeIntent?.type[0] === 'tshirt' ? [...typeIntent.type, 't shirt'] : typeIntent?.type;
     const type = typeTerms ? "(" + typeTerms.map((word) => typeColumn + " : " + quoted(word)).join(" OR ") + ")" : "";
     const modifiers = exactIntent ? exactIntent.modifiers : typeIntent ? [] : tokens;
-    const parts = [...(type ? [type] : []), ...modifiers.map((word) => "{name brand} : " + quoted(word))];
+    const parts = [...(type ? [type] : []), ...modifiers.map(word => {
+      const terms = exactIntent ? productTypeModifierTerms(word) : [word];
+      return '(' + terms.map(term => "{name brand} : " + quoted(term)).join(' OR ') + ')';
+    })];
     const expression = parts.join(" AND ");
     if (expression) {
       try {
         const indexed = select.replace('FROM products p', 'FROM product_search JOIN products p ON p.rowid = product_search.rowid');
         const extra = db.prepare(indexed + ' AND product_search MATCH ?' + guardSql +
           ' ORDER BY bm25(product_search, 0, 10, 4, 0, 0, 0), length(p.name), p.name LIMIT ?')
-          .all(expression, ...guardParams, bounded) as ProductRow[];
+          .all(...deptParams, expression, ...guardParams, bounded) as ProductRow[];
         for (const row of extra) if (!rows.some((r) => r.slug === row.slug)) rows.push(row);
       } catch {
         // FTS5 may be absent on a newly prepared or PostgreSQL database. The
@@ -294,7 +306,7 @@ export function departmentResolver(
     let current = slug ? bySlug.get(slug) : undefined;
     let guard = 0;
     while (current?.parent_name && guard < 8) {
-      const parent = byName.get(current.parent_name);
+      const parent = current.parent_slug ? bySlug.get(current.parent_slug) : byName.get(current.parent_name);
       if (!parent) break;
       current = parent;
       guard += 1;
@@ -322,4 +334,18 @@ export function mergeProducts(
     if (out.length >= cap) break;
   }
   return out;
+}
+
+/** A partial class term may need a complete-class lookup before the strict
+ * result gate can work. The render engine still verifies each displayed text
+ * suggestion against these real rows. Limit both the number of lookups and
+ * the rows per lookup; an exact submitted class follows the existing query.
+ */
+export function searchSuggestionCandidates(db: Db, catalog: SuggestCatalog, query: string, departmentSlug = ''): SuggestCatalog['products'] {
+  const resolve = departmentResolver(catalog.categories);
+  const allowWordStart = catalog.products.length < 500;
+  const scope = catalog.categories.some(c => c.slug === departmentSlug && c.is_department) ? departmentSlug : '';
+  const alternatives = autocompleteTypeCompletions(query);
+  const completed = alternatives.flatMap(term => searchPublishedProducts(db, term, 20, resolve, allowWordStart, scope));
+  return completed.length ? completed : searchPublishedProducts(db, query, 40, resolve, allowWordStart, scope);
 }

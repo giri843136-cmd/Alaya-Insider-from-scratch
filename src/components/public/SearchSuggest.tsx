@@ -48,16 +48,19 @@ const ROW_ID_PREFIX = 'search-suggestion';
 
 /** Shared between the desktop and mobile inputs: one snapshot per page. */
 let catalogCache: SuggestCatalog | null = null;
+let catalogCachedAt = 0;
+const SNAPSHOT_TTL_MS = 45_000;
 let catalogPromise: Promise<SuggestCatalog | null> | null = null;
 
 function primeCatalog(): Promise<SuggestCatalog | null> {
-  if (catalogCache) return Promise.resolve(catalogCache);
+  if (catalogCache && Date.now() - catalogCachedAt < SNAPSHOT_TTL_MS) return Promise.resolve(catalogCache);
   if (catalogPromise) return catalogPromise;
   catalogPromise = fetch('/api/search/suggest?index=1', { headers: { accept: 'application/json' } })
     .then((res) => (res.ok ? res.json() : null))
     .then((data) => {
       if (data && data.catalog && Array.isArray(data.catalog.products)) {
         catalogCache = data.catalog as SuggestCatalog;
+        catalogCachedAt = Date.now();
         return catalogCache;
       }
       return null;
@@ -108,6 +111,7 @@ export default function SearchSuggest({
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** Sequence number of the newest query — the stale-response guard. */
   const seqRef = useRef(0);
+  const refiningRef = useRef(false);
 
   const [value, setValue] = useState('');
   const [rows, setRows] = useState<Suggestion[]>([]);
@@ -138,23 +142,7 @@ export default function SearchSuggest({
     setActive(-1);
   }, []);
 
-  useEffect(() => {
-    const form = inputRef.current?.form;
-    formRef.current = form ?? null;
-    const select = form?.querySelector('select[name="dept"]');
-    const reset = () => {
-      close();
-      setRows([]);
-      setDidYouMean(null);
-      setStatus('idle');
-    };
-    select?.addEventListener('change', reset);
-    form?.addEventListener('submit', close);
-    return () => {
-      select?.removeEventListener('change', reset);
-      form?.removeEventListener('submit', close);
-    };
-  }, [close]);
+
 
   useEffect(
     () => () => {
@@ -183,7 +171,7 @@ export default function SearchSuggest({
       abortRef.current = controller;
       const seq = ++seqRef.current;
 
-      setStatus((prev) => (prev === 'ready' || prev === 'local' ? 'loading' : prev));
+      setStatus('loading');
 
       const params = new URLSearchParams({ q: query, limit: '8' });
       const scope = dept();
@@ -222,6 +210,29 @@ export default function SearchSuggest({
     [dept],
   );
 
+  useEffect(() => {
+    const form = inputRef.current?.form;
+    formRef.current = form ?? null;
+    const select = form?.querySelector('select[name="dept"]');
+    const reset = () => {
+      close();
+      setRows([]);
+      setDidYouMean(null);
+      const query = inputRef.current?.value.trim();
+      setStatus(query ? 'loading' : 'idle');
+      if (query) {
+        setOpen(true);
+        askServer(query);
+      }
+    };
+    select?.addEventListener('change', reset);
+    form?.addEventListener('submit', close);
+    return () => {
+      select?.removeEventListener('change', reset);
+      form?.removeEventListener('submit', close);
+    };
+  }, [close, askServer]);
+
   const onChange = (raw: string) => {
     setValue(raw);
     setActive(-1);
@@ -244,8 +255,10 @@ export default function SearchSuggest({
     const generation = ++seqRef.current;
     setRows([]);
     setDidYouMean(null);
+    setStatus('loading');
+    setOpen(true);
     // 1. Instant local answer — works for the very first character.
-    if (catalogCache) {
+    if (catalogCache && Date.now() - catalogCachedAt < SNAPSHOT_TTL_MS) {
       const local = buildSuggestions(catalogCache, raw, { dept: dept(), fuzzy: false, limit: 8 });
       if (local.suggestions.length > 0) {
         setRows(local.suggestions);
@@ -294,7 +307,10 @@ export default function SearchSuggest({
     onChange(label);
     const el = inputRef.current;
     if (!el) return;
-    el.focus();
+    // Focus can synchronously fire onFocus before React commits the new value.
+    // Do not re-query the previous text and undo the selected suggestion.
+    refiningRef.current = true;
+    try { el.focus(); } finally { refiningRef.current = false; }
     // Caret to the end so the visitor keeps typing where the word stops.
     requestAnimationFrame(() => {
       try {
@@ -324,6 +340,7 @@ export default function SearchSuggest({
   };
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing) return;
     const listOpen = open && rows.length > 0;
 
     if (event.key === 'ArrowDown') {
@@ -373,7 +390,9 @@ export default function SearchSuggest({
   const idFor = (index: number) => `${ROW_ID_PREFIX}-${uid}-${index}`;
 
   return (
-    <div ref={wrapRef} className="relative min-w-0 flex-1">
+    <div ref={wrapRef} className="relative min-w-0 flex-1" onBlur={event => {
+      if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget as Node)) close();
+    }}>
       <label htmlFor={inputId} className="sr-only">
         Search products, brands and guides
       </label>
@@ -418,9 +437,11 @@ export default function SearchSuggest({
         aria-activedescendant={open && active >= 0 && rowsForRender[active] ? idFor(active) : undefined}
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={onKeyDown}
-        onFocus={() => {
+        onFocus={(event) => {
           void primeCatalog();
-          if (rows.length > 0 && value.trim()) setOpen(true);
+          if (!refiningRef.current && event.currentTarget.value.trim()) {
+            onChange(event.currentTarget.value);
+          }
         }}
       />
       <span id={helpId} className="sr-only">
@@ -430,7 +451,7 @@ export default function SearchSuggest({
         {announce}
       </span>
 
-      {open && (hasRows || showEmpty || showError) && (
+      {open && (hasRows || showEmpty || showError || status === 'loading') && (
         <div
           className="absolute left-0 right-0 top-[calc(100%+4px)] z-[60] overflow-hidden rounded-md border border-[#d5d5d5] bg-white shadow-[0_16px_36px_-18px_rgba(15,17,17,0.45)]"
           data-search-suggest
@@ -442,6 +463,10 @@ export default function SearchSuggest({
             <div className="h-[2px] w-full overflow-hidden bg-[#eeeeee]" aria-hidden="true">
               <div className="h-full w-1/3 animate-pulse bg-forest motion-reduce:animate-none" />
             </div>
+          )}
+
+          {status === 'loading' && !hasRows && (
+            <p className="px-3 py-2.5 text-[12.5px] text-[#565959]" role="status">Finding suggestions…</p>
           )}
 
           {showError && (
@@ -503,7 +528,7 @@ export default function SearchSuggest({
                         ),
                       )}
                     </span>
-                    <span className="shrink-0 text-[10.5px] uppercase tracking-[0.08em] text-[#767676]">
+                    <span className="max-w-[35%] shrink-0 truncate text-[10.5px] uppercase tracking-[0.08em] text-[#767676]">
                       {row.sublabel || TYPE_LABEL[row.type]}
                     </span>
                     {keepsTyping && (

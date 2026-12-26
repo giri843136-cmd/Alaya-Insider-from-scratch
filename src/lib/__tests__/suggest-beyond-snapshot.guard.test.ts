@@ -22,6 +22,7 @@ import Database from 'better-sqlite3';
 import {
   loadSearchCatalog,
   searchPublishedProducts,
+  searchSuggestionCandidates,
   departmentResolver,
   mergeProducts,
 } from '@/lib/search-index';
@@ -138,4 +139,21 @@ describe('indexed autocomplete for product classes beyond the priming snapshot',
     expect(buildSuggestions(local, 'socks').suggestions.filter((s) => s.type === 'product').map((s) => s.href)).toEqual(['/product/zebra-socks']);
     db.close();
   });
+});
+
+it('finds partial-class completions beyond the first 500 rows and inside the selected department',()=>{
+  const db=makeDb();
+  db.exec("INSERT INTO categories VALUES ('travel','Luggage & Travel','travel',NULL)");
+  db.exec("INSERT INTO products VALUES ('cam','Zebra Camera Bag','zebra-camera-bag','published',NULL,NULL,'travel',NULL,0)");
+  db.exec("INSERT INTO products VALUES ('wrong','Zebra Camera Bag Home','zebra-camera-bag-home','published',NULL,NULL,'cat',NULL,0)");
+  db.exec("CREATE VIRTUAL TABLE product_search USING fts5(pid UNINDEXED,name,brand,category,subcategory,description,tokenize='porter unicode61')");
+  db.exec("INSERT INTO product_search(rowid,pid,name,brand) SELECT p.rowid,p.id,p.name,COALESCE(b.name,'') FROM products p LEFT JOIN brands b ON p.brand_id=b.id");
+  const catalog=loadSearchCatalog(db as never);
+  expect(catalog.products.some(p=>p.slug==='zebra-camera-bag')).toBe(false);
+  const extra=searchSuggestionCandidates(db as never,catalog,'camera ba','travel');
+  expect(extra.map(p=>p.slug)).toContain('zebra-camera-bag');
+  expect(extra.map(p=>p.slug)).not.toContain('zebra-camera-bag-home');
+  const result=buildSuggestions({...catalog,products:mergeProducts(extra,catalog.products)},'camera ba',{dept:'travel'});
+  expect(result.suggestions[0]).toMatchObject({type:'phrase',label:'camera bag'});
+  db.close();
 });

@@ -72,6 +72,9 @@ async function mount() {
       createElement(
         'form',
         { action: '/search', method: 'get', role: 'search' },
+        createElement('select',{name:'dept'},
+          createElement('option',{value:''},'All'),
+          createElement('option',{value:'home-kitchen'},'Home, Furniture & Kitchen')),
         createElement(SearchSuggest, { idPrefix: 'hdr' }),
         createElement('button', { type: 'submit' }, 'Search'),
       ),
@@ -449,5 +452,27 @@ describe('async safety', () => {
 
     const queryCalls = fetchMock.mock.calls.slice(before).filter(([url]) => String(url).includes('q='));
     expect(queryCalls).toHaveLength(1);
+  });
+});
+
+describe('live storefront lifecycle glitches',()=>{
+  it('refreshes the same typed query immediately when the department changes',async()=>{
+    const input=await mount();
+    type(input,'muji');
+    const scope=container.querySelector('select[name="dept"]') as HTMLSelectElement;
+    await act(async()=>{
+      scope.value='home-kitchen';
+      scope.dispatchEvent(new Event('change',{bubbles:true}));
+      await Promise.resolve();
+    });
+    expect(fetchMock.mock.calls.some(([url])=>String(url).includes('q=muji')&&String(url).includes('dept=home-kitchen'))).toBe(true);
+  });
+  it('closes the list when keyboard focus leaves the combobox',async()=>{
+    const input=await mount();
+    type(input,'muji');
+    expect(optionLabels().length).toBeGreaterThan(0);
+    const button=container.querySelector('button[type="submit"]') as HTMLButtonElement;
+    act(()=>{input.dispatchEvent(new FocusEvent('focusout',{bubbles:true,relatedTarget:button}));});
+    expect(container.querySelector('[role="listbox"]')).toBeNull();
   });
 });

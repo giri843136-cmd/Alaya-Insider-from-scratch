@@ -24,7 +24,9 @@
 import { boundedDamerauLevenshtein, foldQueryWords, foldWords, matchScore } from './fuzzy-match';
 import { normalizeSearchInput } from './search-input';
 import { collapseSynonymousWords } from './search-synonyms';
-import { productTypeIntent, productTypeMatchesName } from './product-search-relevance';
+import { expandSearchAliases } from './search-aliases';
+import { railLabel } from './rail-product';
+import { autocompleteTypeCompletions, productTypeIntent, productTypeMatchesName } from './product-search-relevance';
 
 export type SuggestionType =
   | 'product'
@@ -60,7 +62,7 @@ export interface SuggestProduct {
 export interface SuggestCatalog {
   products: SuggestProduct[];
   brands: { name: string; slug: string }[];
-  categories: { name: string; slug: string; parent_name?: string | null; is_department?: boolean }[];
+  categories: { name: string; slug: string; parent_name?: string | null; parent_slug?: string | null; is_department?: boolean }[];
   collections: { name: string; slug: string }[];
   articles: { title: string; slug: string }[];
   /** Head-to-head pages (published only): "Beoplay H95 vs Beoplay EX". */
@@ -100,9 +102,12 @@ function fold(value: string): string {
 function containsAtWordStart(text: string, needle: string): boolean {
   if (!needle) return false;
   const folded = fold(text);
-  if (!folded.includes(needle)) return false;
-  const at = folded.indexOf(needle);
-  return at === 0 || folded[at - 1] === ' ' || folded[at - 1] === '-' || folded[at - 1] === '&';
+  let at = folded.indexOf(needle);
+  while (at >= 0) {
+    if (at === 0 || /[\s\-&/]/.test(folded[at - 1])) return true;
+    at = folded.indexOf(needle, at + 1);
+  }
+  return false;
 }
 
 export function suggestionHref(type: SuggestionType, slugOrQuery: string): string {
@@ -140,73 +145,61 @@ export function buildSuggestions(
   const { query } = normalizeSearchInput(rawQuery);
   if (!query) return { suggestions: [], didYouMean: null, query: '' };
 
-  const needle = fold(query);
-  const matchQuery = collapseSynonymousWords(query);
+  const needle = fold(expandSearchAliases(query));
+  const matchQuery = collapseSynonymousWords(expandSearchAliases(query));
   const productNeedle = fold(matchQuery);
   const typeIntent = productTypeIntent(matchQuery);
   const fuzzyTypeIntent = productTypeIntent(matchQuery, true);
   // "Bang & Olufsen" must match the way people type it: "bang olufsen".
-  const compactNeedle = foldWords(query).join(' ');
+  const compactNeedle = foldWords(expandSearchAliases(query)).join(' ');
   const compact = (text: string) => foldWords(text).join(' ');
   const dept = (options.dept || '').trim();
-  // Department scope. Products carry the ROOT category slug, which is not
-  // always the department slug ("Home" sits under the parked legacy root while
-  // the nav says "Home, Furniture & Kitchen"), so a root that prefixes the
-  // chosen department counts as a match. If the scope matches no product at all
-  // we widen instead of emptying the list: hiding a real record because a
-  // category tree cannot be resolved would be a worse failure than ignoring
-  // the dropdown.
-  const deptName = dept ? fold(catalog.categories.find((c) => c.slug === dept)?.name || '') : '';
-  // A department owns its whole subtree. The demo catalogue places products
-  // under stale roots ("Audio") that hang off no department at all, so matching
-  // on the department's own words alone leaves them visible in every scope.
-  // Adding its direct children's words (Electronics & Computing → Audio &
-  // Listening) maps them without inventing a relationship.
-  const deptWords = new Set(foldWords(deptName));
-  if (deptName) {
-    for (const child of catalog.categories) {
-      if (child.name && fold(child.parent_name || '') === deptName) {
-        for (const word of foldWords(fold(child.name))) if (word.length > 2) deptWords.add(word);
-      }
+  // The same exact department subtree as the SQL result grid. Do not
+  // widen a real scoped query using similar category names ("travel" in a
+  // homeware label) or products with an unknown parent.
+  const bySlug = new Map(catalog.categories.map(c => [c.slug,c]));
+  const byName = new Map(catalog.categories.map(c => [c.name,c]));
+  const knowsDept = Boolean(dept && bySlug.get(dept)?.is_department !== false && bySlug.has(dept) && !bySlug.get(dept)?.parent_name);
+  const inScope = (slug: string) => {
+    let cat = bySlug.get(slug);
+    const seen = new Set<string>();
+    while (cat && !seen.has(cat.slug)) {
+      if (cat.slug === dept) return true;
+      seen.add(cat.slug);
+      cat = cat.parent_slug ? bySlug.get(cat.parent_slug) : cat.parent_name ? byName.get(cat.parent_name) : undefined;
     }
-  }
-  const deptMatches = (product: SuggestProduct) => {
-    if (!dept) return true;
-    const root = product.department_slug;
-    if (!root) return true; // unknown department: never hide the row
-    if (root === dept || dept.startsWith(`${root}-`)) return true;
-    // Legacy trees: a product can sit under a stale "Luggage" while the nav
-    // department is "Luggage & Travel". Shared name words bridge that.
-    const categoryWords = foldWords(product.category_name || '');
-    return categoryWords.some((w) => w.length > 2 && deptWords.has(w));
+    return false;
   };
-  // A department the catalogue does not know (a stale dropdown value, a typo in
-  // the URL) must not empty the panel — scope is advisory then. A department
-  // that DOES exist is obeyed exactly, even when it has no products yet: showing
-  // Arts & Crafts shoppers homeware would be worse than showing them nothing.
-  const knowsDept = dept
-    ? catalog.categories.some((c) => c.slug === dept && c.is_department !== false && !c.parent_name)
-    : false;
-  const scopedProducts = dept && knowsDept ? catalog.products.filter(deptMatches) : catalog.products;
-  const products = scopedProducts.filter((p) => productTypeMatchesName(matchQuery, p.name, p.brand_name, false, query, p.category_name));
-  const fuzzyProducts = scopedProducts.filter((p) => productTypeMatchesName(matchQuery, p.name, p.brand_name, true, query, p.category_name));
-  // A brand or category the visitor has scoped away from is not a suggestion:
-  // offering "Le Creuset" while the scope says "Luggage & Travel" would send
-  // them to results their own filter excludes.
-  const scopedBrands = dept
-    ? catalog.brands.filter((b) => products.some((p) => fold(p.brand_name || '') === fold(b.name)))
+  const scopedProducts = knowsDept ? catalog.products.filter(p => p.department_slug === dept) : catalog.products;
+  const matches = (q: string, p: SuggestProduct, fuzzy = false) => productTypeMatchesName(q, p.name, p.brand_name, fuzzy, q, p.category_name);
+  // An unfinished class is a different situation from a submitted query.
+  // Verify every proposed class completion against a published product in
+  // scope. This turns "blue je" into a real, concise search phrase and
+  // prevents jewellery headpieces monopolising "headp" when headphones exist.
+  const alternatives = autocompleteTypeCompletions(matchQuery).filter(q => scopedProducts.some(p => matches(q,p)));
+  const completedProduct = (p: SuggestProduct) => alternatives.some(q => matches(q,p));
+  const products = scopedProducts.filter((p) => alternatives.length ? completedProduct(p) : matches(matchQuery,p));
+  const fuzzyProducts = scopedProducts.filter((p) => alternatives.length ? completedProduct(p) : matches(matchQuery,p,true));
+  const scopedBrands = knowsDept || typeIntent
+    ? catalog.brands.filter(b => (!knowsDept && fold(b.name) === needle) || products.some(p => fold(p.brand_name || '') === fold(b.name)))
     : catalog.brands;
-  const baseScopedCategories = dept
-    ? catalog.categories.filter(
-        (c) => c.slug === dept || dept.startsWith(`${c.slug}-`) || (deptName && fold(c.parent_name || '') === deptName),
-      )
-    : catalog.categories;
+  const baseScopedCategories = knowsDept ? catalog.categories.filter(c => inScope(c.slug)) : catalog.categories;
   const scopedCategories = fuzzyTypeIntent?.excluded.length
-    ? baseScopedCategories.filter((category) => productTypeMatchesName(matchQuery, category.name, null, true, query, category.name, true))
+    ? baseScopedCategories.filter(category => {
+        // Broad category labels may name a compatibility use rather than the
+        // requested class (Phone Protection & Charging is not a phone).
+        const kind = fuzzyTypeIntent.type[0];
+        if (['phone','camera','tablet','tv','laptop'].includes(kind) && /\b(protection|charging|accessories|bags|cases|mounts)\b/i.test(category.name)) return false;
+        if (kind === 'dress' && /pretend play|dress[- ]up/i.test(category.name)) return false;
+        return productTypeMatchesName(matchQuery, category.name, null, true, query, category.name, true);
+      })
     : baseScopedCategories;
 
   const candidates: Suggestion[] = [];
   const push = (s: Suggestion) => candidates.push(s);
+  for (const phrase of alternatives) {
+    push({type:'phrase', label:phrase, sublabel:'Search', href:suggestionHref('phrase',phrase), score:105});
+  }
 
   // ── 1 exact product name · 3 product prefix · 9 partial ──────────────────
   for (const product of products) {
@@ -218,12 +211,13 @@ export function buildSuggestions(
     if (name === needle || (compactNeedle && cname === compactNeedle)) score = 100;
     else if (name.startsWith(needle) || (compactNeedle && cname.startsWith(compactNeedle))) score = 90 - Math.min(4, Math.abs(cname.length - compactNeedle.length)); // 86–90
     else if (containsAtWordStart(name, productNeedle)) score = 50;
+    else if (alternatives.length && completedProduct(product)) score = 54;
     else if (typeIntent && productTypeMatchesName(matchQuery, product.name, product.brand_name, false, query, product.category_name)) score = 53;
     else if (foldWords(matchQuery).length > 1 && foldWords(matchQuery).every((word) => foldWords(product.name).some((token) => token.startsWith(word)))) score = 52;
     else continue;
     push({
       type: 'product',
-      label: product.name,
+      label: railLabel(product.name),
       sublabel,
       href: suggestionHref('product', product.slug),
       score,
@@ -322,13 +316,17 @@ export function buildSuggestions(
   // are guaranteed slots, no type may fill every row, and on a one- or two-letter
   // query the groups are ordered the way a shopper reads them (department →
   // category → brand → product) instead of strictly by score.
-  const top = mixSuggestions(ranked, limit, needle.length <= 2);
+  // Reserve the shopper's own search path even on a dense product query.
+  const ownSlot = limit > 1 && !ranked.some(s => fold(s.label) === needle) ? 1 : 0;
+  const room = limit - ownSlot;
+  const completionRows = ranked.filter(s=>s.type==='phrase' && s.score===105).slice(0, Math.min(2,room));
+  const top = [...completionRows, ...mixSuggestions(ranked.filter(s => !completionRows.includes(s) && !(s.type==='phrase' && s.score===105)), room-completionRows.length, needle.length<=2)];
 
   // ── 10 fuzzy spelling, only when nothing better exists ───────────────────
-  let didYouMean: string | null = null;
+  let didYouMean: string | null = alternatives[0] && !fold(alternatives[0]).startsWith(needle) ? alternatives[0] : null;
   const fuzzyAllowed = options.fuzzy !== false && needle.length >= FUZZY_MIN_LENGTH && top.filter((s) => s.score >= 40).length === 0;
   if (fuzzyAllowed) {
-    const fuzzy = fuzzyTier({ ...catalog, brands: scopedBrands, categories: scopedCategories }, fuzzyProducts, matchQuery, limit);
+    const fuzzy = fuzzyTier({ ...catalog, brands: scopedBrands, categories: scopedCategories }, fuzzyProducts, matchQuery, Math.max(0,room-top.length));
     const seenHref = new Set(top.map((s) => s.href));
     const seenLabel = new Set(top.map((s) => fold(s.label)));
     for (const row of fuzzy.suggestions) {
@@ -341,7 +339,7 @@ export function buildSuggestions(
   }
 
   // ── Type 3: a real catalogue phrase, then the honest "search this" row ──
-  if (top.length < limit) {
+  if (top.length < room && !alternatives.length) {
     const phrase = phraseSuggestion({ ...catalog, products, categories: scopedCategories }, needle, top);
     if (phrase) top.push(phrase);
   }
@@ -422,6 +420,7 @@ export function mixSuggestions(ranked: Suggestion[], limit: number, shortQuery: 
   // Spare slots go to the best remaining rows, whatever their type.
   for (const row of deferred) {
     if (picked.length >= limit) break;
+    if (!shortQuery && row.type === 'product') continue;
     picked.push(row);
   }
 
@@ -523,7 +522,7 @@ function fuzzyTier(
     consider(category.name, () => ({ type: 'category', label: category.name, sublabel: isDept ? 'Department' : 'Category', href: suggestionHref('category', category.slug), score: 0 }), isDept ? 2.5 : 1);
   }
   for (const product of products) {
-    consider(`${product.name} ${product.brand_name || ''}`, () => ({ type: 'product', label: product.name, sublabel: product.brand_name || undefined, href: suggestionHref('product', product.slug), score: 0 }), 0.5);
+    consider(`${product.name} ${product.brand_name || ''}`, () => ({ type: 'product', label: railLabel(product.name), sublabel: product.brand_name || undefined, href: suggestionHref('product', product.slug), score: 0 }), 0.5);
   }
 
   // At most four correction rows: the visitor still needs room for the phrase
@@ -604,28 +603,43 @@ export function highlightSegments(label: string, rawQuery: string): { text: stri
   const needle = fold(query);
   if (!needle) return [{ text: label, match: false }];
 
-  // Fold word-by-word so index positions stay aligned with the original text.
+  // Folding can remove apostrophes/collapse repeated spaces. Keep offsets
+  // into the original label so highlighted text cannot drift after either.
   const words = foldQueryWords(query);
   const segments: { text: string; match: boolean }[] = [];
   const source = String(label);
-  const lower = fold(source);
+  let lower = '';
+  const offsets: { start:number; end:number }[] = [];
+  let spaceStart = -1, spaceEnd = 0;
+  for (let i=0;i<source.length;) {
+    const char=String.fromCodePoint(source.codePointAt(i)!);
+    const start=i; i+=char.length;
+    if (/[’']/.test(char)) continue;
+    if (/\s/.test(char)) {
+      if (lower) { if(spaceStart < 0) spaceStart=start; spaceEnd=i; }
+      continue;
+    }
+    if (spaceStart >= 0) { lower+=' '; offsets.push({start:spaceStart,end:spaceEnd}); spaceStart=-1; }
+    const folded=char.toLowerCase();
+    lower+=folded;
+    for(let j=0;j<folded.length;j++) offsets.push({start,end:i});
+  }
 
-  if (!lower.includes(needle) && words.length === 0) return [{ text: source, match: false }];
-
-  // Whole-phrase highlight first (what Amazon does), then per-word for the
-  // cases where the phrase is split by punctuation or an ampersand.
-  const wholeAt = lower.indexOf(needle);
   const ranges: [number, number][] = [];
-  if (wholeAt >= 0) {
-    ranges.push([wholeAt, wholeAt + needle.length]);
-  } else {
+  const add = (at:number,length:number) => {
+    const start=offsets[at]?.start, end=offsets[at+length-1]?.end;
+    if(start!==undefined&&end!==undefined)ranges.push([start,end]);
+  };
+  const wholeAt = lower.indexOf(needle);
+  if (wholeAt >= 0) add(wholeAt, needle.length);
+  else {
     for (const word of words) {
       if (word.length < 2) continue;
       let from = 0;
       while (from <= lower.length) {
         const at = lower.indexOf(word, from);
         if (at < 0) break;
-        ranges.push([at, at + word.length]);
+        add(at,word.length);
         from = at + word.length;
       }
     }
@@ -635,9 +649,10 @@ export function highlightSegments(label: string, rawQuery: string): { text: stri
   ranges.sort((a, b) => a[0] - b[0]);
   let cursor = 0;
   for (const [start, end] of ranges) {
+    if (end <= cursor) continue;
     if (start > cursor) segments.push({ text: source.slice(cursor, start), match: false });
     segments.push({ text: source.slice(Math.max(start, cursor), end), match: true });
-    cursor = Math.max(cursor, end);
+    cursor = end;
   }
   if (cursor < source.length) segments.push({ text: source.slice(cursor), match: false });
   return segments;

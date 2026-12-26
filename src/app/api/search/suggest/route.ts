@@ -9,8 +9,7 @@ import { normalizeSearchInput } from '@/lib/search-input';
 import { expandSearchAliases } from '@/lib/search-aliases';
 import {
   getSearchCatalog,
-  searchPublishedProducts,
-  departmentResolver,
+  searchSuggestionCandidates,
   mergeProducts,
 } from '@/lib/search-index';
 
@@ -32,9 +31,6 @@ import {
 // A visitor typing produces one request per ~120ms of rest; 300/min leaves room
 // for several people behind one office IP without opening the route to a loop.
 const SUGGEST_RATE = 300;
-
-/** Products the priming snapshot carries (see loadSearchCatalog). */
-const SNAPSHOT_PRODUCT_CAP = 500;
 
 export async function GET(req: NextRequest): Promise<Response> {
   try {
@@ -97,13 +93,7 @@ async function respond(req: NextRequest): Promise<Response> {
       // the prefix answer (index range, ~0.01 ms at 2 lakh) stands alone — the
       // alternative is a full scan on every settled keystroke, which the brief
       // forbids and 200k-row measurements confirm is ~70 ms.
-      const extra = searchPublishedProducts(
-        db,
-        needle,
-        40,
-        departmentResolver(catalog.categories),
-        catalog.products.length < SNAPSHOT_PRODUCT_CAP,
-      );
+      const extra = searchSuggestionCandidates(db, catalog, needle, dept);
       if (extra.length) scoped = { ...catalog, products: mergeProducts(extra, catalog.products) };
     } catch (error) {
       // A failure here must never cost the visitor their suggestions: the
@@ -112,7 +102,7 @@ async function respond(req: NextRequest): Promise<Response> {
     }
   }
 
-  const result = buildSuggestions(scoped, q, {
+  const result = buildSuggestions(scoped, normalized.query, {
     limit,
     dept,
     // A single character is answered by prefix matching only: a typo pass over
