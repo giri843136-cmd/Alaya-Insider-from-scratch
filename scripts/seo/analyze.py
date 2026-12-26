@@ -41,6 +41,15 @@ checks = {
 findings = {name: {'count': sum(bool(fn(r)) for r in html), 'examples': [r['url'] for r in html if fn(r)][:3]} for name, fn in checks.items()}
 findings['sitemap_non_200'] = {'count': sum(r['status'] != '200' for r in sitemap), 'examples': [r['url'] for r in sitemap if r['status'] != '200'][:3]}
 findings['sitemap_noindex'] = {'count': sum(flag(r, 'robots') or flag(r, 'x_robots') for r in sitemap), 'examples': [r['url'] for r in sitemap if flag(r, 'robots') or flag(r, 'x_robots')][:3]}
+# A sitemap is a canonical signal; report contradictions instead of silently
+# treating an external/duplicate canonical destination as an indexable URL.
+mismatches = [r for r in sitemap if r['status'] == '200' and r['canonical']
+              and r['canonical'].rstrip('/') != r['url'].rstrip('/')]
+findings['sitemap_canonical_mismatch'] = {
+    'count': len(mismatches),
+    'examples': [r['url'] for r in mismatches][:3],
+}
+
 detail = {
     'indexable_200': len(indexable),
     'indexable_duplicate_title_pages': sum(bool(r['title']) and indexable_titles[r['title'].casefold()] > 1 for r in indexable),

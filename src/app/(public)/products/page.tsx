@@ -5,23 +5,50 @@ import Breadcrumbs from '@/components/public/Breadcrumbs';
 import { FiltersSidebar, MobileFilters, SortSelect } from './ProductsControls';
 import { getProductsPageData, getFilterFacets } from '@/lib/products-page-data';
 import LoadMore from './LoadMore';
-import { canonicalMeta, ogMeta } from '@/lib/seo';
+import { canonicalFor, canonicalMeta, ogMeta } from '@/lib/seo';
+import { ensureDbReady } from '@/lib/init';
+import getDb from '@/lib/db';
 import { normalizeSearchInput } from '@/lib/search-input';
 
-// TASK 7+8: the catalogue self-canonicalizes to the path-only URL — query variants
-// (?search=, ?sort=, ?category=) are crawl variants, never canonical. og mirrors it.
-// 2026-11-22 — this page used to pass its title ONLY to ogMeta, i.e. into
-// openGraph.title, never to the document. Measured on a running build:
-// /products served the HOMEPAGE <title> ("Alaya Insider — Better Products.
-// Better Choices."), so the catalogue page competed with the front page for
-// the same headline in search results. The title and description now reach the
-// document, and og still mirrors them.
-export const metadata = {
+// Clean catalogue pages contain distinct product links. Google recommends a
+// self-canonical URL for each page of pagination, while user-generated filter
+// combinations must not multiply indexable URLs without limit.
+const BASE_METADATA = {
   title: 'Products — Alaya Insider',
   description: 'Every curated product on Alaya Insider, filterable by category and brand.',
-  ...canonicalMeta('/products'),
-  ...ogMeta({ path: '/products', title: 'Products — Alaya Insider', description: 'Every curated product on Alaya Insider, filterable by category and brand.', allowSiteDefault: true }),
 };
+const DEFAULT_PAGE_SIZE = 48;
+
+export async function generateMetadata({ searchParams }: Props) {
+  const sp = await searchParams;
+  const hasValue = (value: string | string[] | undefined) =>
+    (Array.isArray(value) ? value : [value]).some(v => Boolean(v?.trim()));
+  const filtered = [...keys, 'search', 'q', 'category', 'brand', 'atelier', 'min_price', 'max_price', 'min_rating']
+    .some(key => hasValue(sp[key])) ||
+    ['editors_pick', 'trending'].some(key => sp[key] === 'true' || Array.isArray(sp[key])) ||
+    (hasValue(sp.sort) && sp.sort !== 'newest') ||
+    (hasValue(sp.limit) && sp.limit !== String(DEFAULT_PAGE_SIZE));
+  const validPage = sp.page === undefined || (typeof sp.page === 'string' && /^[1-9][0-9]{0,6}$/.test(sp.page));
+  let page = !filtered && validPage ? Number(sp.page ?? 1) : 1;
+  if (page > 1) {
+    // The same published/nondeleted predicate as getProductsPageData.
+    // Match its clamping behaviour; do not index a million aliases for the
+    // last page if a crawler requests a number beyond the actual listing.
+    ensureDbReady();
+    const row = getDb().prepare("SELECT COUNT(*) AS n FROM products WHERE status = 'published' AND deleted_at IS NULL").get() as { n: number };
+    page = Math.min(page, Math.max(1, Math.ceil(Number(row.n) / DEFAULT_PAGE_SIZE)));
+  }
+  const canonical = canonicalFor('/products') + (page > 1 ? `?page=${page}` : '');
+  const title = BASE_METADATA.title + (page > 1 ? ` | Page ${page}` : '');
+  const og = ogMeta({ path: '/products', title, description: BASE_METADATA.description, allowSiteDefault: true });
+  return {
+    ...BASE_METADATA,
+    title,
+    ...canonicalMeta('/products', canonical),
+    openGraph: { ...og.openGraph, url: canonical },
+    ...(filtered || !validPage ? { robots: { index: false, follow: true } } : {}),
+  };
+}
 
 // P5 (owner ruling 2026-09-22): this page is a SERVER COMPONENT.
 //
@@ -54,7 +81,7 @@ export default async function ProductsPage({ searchParams }: Props) {
   const query = {
     refinements:parseRefinements(k=>first(sp[k])),
     page: Math.max(1, parseInt(first(sp.page) || '1', 10) || 1),
-    limit: Math.min(100, Math.max(20, parseInt(first(sp.limit) || '48', 10) || 48)),
+    limit: Math.min(100, Math.max(20, parseInt(first(sp.limit) || String(DEFAULT_PAGE_SIZE), 10) || DEFAULT_PAGE_SIZE)),
     // `q` is accepted as an alias for `search` (the header overlay and most
     // people's muscle memory write ?q=), and the string goes through the same
     // normalization the search API uses — a trailing space is not a filter.
@@ -100,7 +127,7 @@ export default async function ProductsPage({ searchParams }: Props) {
       min_rating: query.minRating,
       editors_pick: query.editors_pick === 'true' ? 'true' : '',
       trending: query.trending === 'true' ? 'true' : '',
-      limit: query.limit !== 48 ? String(query.limit) : '',
+      limit: query.limit !== DEFAULT_PAGE_SIZE ? String(query.limit) : '',
     };
     for (const [k, v] of Object.entries(pairs)) if (v) params.set(k, v);
     if (p > 1) params.set('page', String(p));

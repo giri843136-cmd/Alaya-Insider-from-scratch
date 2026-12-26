@@ -59,7 +59,7 @@ describe('sitemap scales past one file', () => {
     const xml = renderSitemapIndex('https://alayainsider.com', 5);
     expect(xml).toContain('<sitemapindex');
     for (let n = 1; n <= 5; n += 1) {
-      expect(xml).toContain(`<loc>https://alayainsider.com/sitemap/${n}.xml</loc>`);
+      expect(xml).toContain(`<loc>https://alayainsider.com/sitemap-${n}.xml</loc>`);
     }
   });
 

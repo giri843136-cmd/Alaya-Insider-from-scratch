@@ -32,7 +32,12 @@ export function retailerCopy(slug: string, raw: unknown) {
   }
 }
 
-export function editorialCanonical(slug: string, stored: unknown) {
-  if (retailerCopy(slug, stored) && setting('retailer_canonicals') !== 'preserve') return '';
+export function preserveRetailerCanonicals(): boolean {
+  return setting('retailer_canonicals') === 'preserve';
+}
+
+// A bulk caller can read this setting once instead of querying it for every SKU.
+export function editorialCanonical(slug: string, stored: unknown, preserve?: boolean) {
+  if (retailerCopy(slug, stored) && !(preserve ?? preserveRetailerCanonicals())) return '';
   return stored;
 }
