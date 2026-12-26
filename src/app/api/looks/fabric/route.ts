@@ -1,4 +1,4 @@
-import type {NextRequest} from 'next/server';
+import {NextResponse,type NextRequest} from 'next/server';
 import sharp from 'sharp';
 import {ensureDbReady} from '@/lib/init';
 import getDb from '@/lib/db';
@@ -14,7 +14,7 @@ export const dynamic='force-dynamic';
 const cache=new Map<string,{until:number;sample:Uint8Array|null}>();
 let active=0;
 function reply(sample:Uint8Array|null){
-  return new Response(sample?new Uint8Array(sample):null,{status:sample?200:204,headers:{
+  return new NextResponse(sample?new Uint8Array(sample):null,{status:sample?200:204,headers:{
     'Content-Type':'application/octet-stream','X-Content-Type-Options':'nosniff','Cache-Control':'private, no-store'
   }});
 }
