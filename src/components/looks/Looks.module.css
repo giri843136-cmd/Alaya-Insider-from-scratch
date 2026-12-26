@@ -150,3 +150,5 @@
 @media(max-width:540px){.styled{gap:8px}.styled .miniStrip{width:62px;gap:5px}.styled .miniStrip :is(a,button){flex-basis:40px;max-height:70px}.styled .miniStrip svg{height:19px;width:19px}}
 .previewBar .previewToggle{line-height:1.18}
 @media(max-width:540px){.previewBar .previewToggle{font-size:12px;padding-inline:5px}}
+
+.resetCamera{position:absolute;z-index:1;bottom:10px;left:8px;padding:9px;border:1px solid #ded5ca;border-radius:18px;background:#fffcf7ed;color:var(--ink);font-size:11px;cursor:pointer}

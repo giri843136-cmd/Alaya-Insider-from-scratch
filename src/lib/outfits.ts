@@ -3,7 +3,7 @@ import {getCatalogueRevision} from './catalogue-revision';
 import {isLinkedSupplierImage} from './linked-supplier-images';
 import {shoppingMarkets} from './shopping-markets';
 import {railLabel} from './rail-product';
-import {cataloguePhoto} from './catalogue-photo';
+import {photoResolver} from './supplier-photo-lookup';
 import {MAX_LOOK_PICKS,describe, type Audience, type Role, type Piece, type Occasion, type Wardrobe, type Slot, validSlug, occasions, shadeOf, lower, upper, shoes, clothing, one} from './wardrobe';
 
 type Item=Piece & {audience:Audience; markets:number; code:string; plain:boolean; rating:number; clicks:number};
@@ -19,7 +19,7 @@ const fromFashion=`WITH RECURSIVE fashion(id) AS (
   WHERE p.status='published' AND p.deleted_at IS NULL AND COALESCE(p.availability,'')<>'out_of_stock'
     AND p.primary_image<>'' AND (p.category_id IN (SELECT id FROM fashion) OR p.subcategory_id IN (SELECT id FROM fashion))
     AND (p.india_active=1 OR p.global_active=1)`;
-function read(row:Row):Item|null{
+function read(row:Row,cataloguePhoto:ReturnType<typeof photoResolver>):Item|null{
   if(!validSlug(row.slug)||!row.name||!row.primary_image)return null;
   // A supplier may attach a different variant. Never show those pixels as this SKU.
   // Keep a labelled metadata-only selection for direct links, saved looks and searches.
@@ -34,6 +34,7 @@ function read(row:Row):Item|null{
     plain:!/(floral|print|paisley|striped|checkered|embroider|embellish|sequin|graphic|multicolou?r|plaid)/i.test(name)};
 }
 function catalogue(db:Database.Database){
+  const cataloguePhoto=photoResolver(db);
   const revision=getCatalogueRevision(db), old=cached.get(db);
   if(old && revision===old.revision && old.until>Date.now())return old.pool;
   const pool:Pool=new Map(), counts=new Map<string,number>();
@@ -54,7 +55,7 @@ function catalogue(db:Database.Database){
   ) ORDER BY p.created_at DESC,p.id DESC`);
   const rows=typeof statement.iterate==='function'?statement.iterate():statement.all();
   for(const row of rows){
-    const item=read(row as Row);
+    const item=read(row as Row,cataloguePhoto);
     if(item?.image.startsWith('/studio/photo-pending.svg'))continue;
     if(!item)continue;
     const key=item.role+item.audience+item.markets, count=counts.get(key)||0;
@@ -148,11 +149,12 @@ function noteFor(a:Item,mode:Occasion){
   return first+' '+end[mode];
 }
 export function outfit(db:Database.Database,slug='',mode:Occasion='Everyday',saved:string[]=[],preferIndia=true):Wardrobe|null {
+  const cataloguePhoto=photoResolver(db);
   if(slug&&!validSlug(slug))return null;
   const lookup=db.prepare(fromFashion+' AND p.slug=?');
   function fresh(id:string){
     const row=lookup.get(id) as Row|undefined;
-    return row?read(row):null;
+    return row?read(row,cataloguePhoto):null;
   }
   const selected=slug?fresh(slug):null;
   if(slug&&!selected)return null;
@@ -205,7 +207,7 @@ export function outfit(db:Database.Database,slug='',mode:Occasion='Everyday',sav
   const query=db.prepare(fromFashion+' AND p.slug IN ('+[...candidates].map(()=>'?').join(',')+')');
   const live=new Map<string,Item>();
   for(const row of query.all(...candidates) as Row[]){
-    const item=read(row);if(item)live.set(item.slug,item);
+    const item=read(row,cataloguePhoto);if(item)live.set(item.slug,item);
   }
   if(!live.has(anchor.slug))return null;
   const featured=new Set<string>();
@@ -242,12 +244,13 @@ export function outfit(db:Database.Database,slug='',mode:Occasion='Everyday',sav
 // Resolve a small list for transfer previews and recently viewed starters.
 // Never trust a name, destination, image or category supplied by a browser.
 export function wardrobePieces(db:Database.Database,requested:string[]){
+  const cataloguePhoto=photoResolver(db);
   const ids=Array.from(new Set(requested.filter(validSlug))).slice(0,24);
   if(!ids.length)return [];
   const rows=db.prepare(fromFashion+' AND p.slug IN ('+ids.map(()=>'?').join(',')+')').all(...ids) as Row[];
   const live=new Map<string,Piece>();
   for(const row of rows){
-    const item=read(row);
+    const item=read(row,cataloguePhoto);
     if(item)live.set(item.slug,publicItem(item));
   }
   return ids.flatMap(id=>live.get(id)||[]);
@@ -264,10 +267,11 @@ function audienceFor(anchor:Item):Audience{
 // Explicit searches bypass both the recommendation sample and its revision cache.
 // Read the current catalogue on every request, including newly imported products.
 export function findFashion(db:Database.Database,term:string,slug='',slot='',mode:Occasion='Everyday',india=true){
+  const cataloguePhoto=photoResolver(db);
   const q=term.trim().toLowerCase();
   if(q.length<2||q.length>100||!!slug!==!!slot)return [];
   const raw=slug&&db.prepare(fromFashion+' AND p.slug=?').get(slug) as Row|undefined;
-  const anchor=raw?read(raw):null;
+  const anchor=raw?read(raw,cataloguePhoto):null;
   if(slug&&!anchor)return [];
   const who=anchor?audienceFor(anchor):'any';
   const roles=anchor?recipe(anchor,who,mode).find(([name])=>name===slot)?.[1]:null;
@@ -279,7 +283,7 @@ export function findFashion(db:Database.Database,term:string,slug='',slot='',mod
     ORDER BY (p.slug=?) DESC,p.created_at DESC,p.id DESC`);
   const rows=typeof stmt.iterate==='function'?stmt.iterate(q,q,q):stmt.all(q,q,q);
   for(const row of rows){
-    const item=read(row as Row);
+    const item=read(row as Row,cataloguePhoto);
     if(!item)continue;
     if(anchor&&(!roles?.includes(item.role)||!compatible(anchor,item,who,market)))continue;
     results.push(publicItem(item));
@@ -291,6 +295,7 @@ export function findFashion(db:Database.Database,term:string,slug='',slot='',mod
 // Authenticated coverage audit. Count every published fashion SKU, including
 // exclusions. Yield between pages so a dashboard audit does not freeze shopping.
 export async function fashionCoverage(db:Database.Database,files:{men:Set<string>;women:Set<string>;products:Set<string>}){
+  const cataloguePhoto=photoResolver(db);
   const totals={published:0,style:0,standalone:0,fitted:0,photoReview:0};
   const revision=getCatalogueRevision(db);
   const query=db.prepare(`WITH RECURSIVE fashion(id) AS (
@@ -313,7 +318,7 @@ export async function fashionCoverage(db:Database.Database,files:{men:Set<string
       if(!cataloguePhoto(row))totals.photoReview++;
       if(files.products.has(row.slug))totals.standalone++;
       if(row.availability==='out_of_stock'||!(row.india_active||row.global_active))continue;
-      const item=read(row);
+      const item=read(row,cataloguePhoto);
       if(!item)continue;
       totals.style++;
       if((audienceFor(item)==='men'?files.men:files.women).has(item.slug))totals.fitted++;

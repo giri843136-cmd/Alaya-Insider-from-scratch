@@ -1,3 +1,4 @@
+import {photoResolver} from '@/lib/supplier-photo-lookup';
 import OutfitPreview from '@/components/looks/OutfitPreview';
 import {shoppingMarkets} from '@/lib/shopping-markets';
 import {describe,validSlug,fashionGroup} from '@/lib/wardrobe';
@@ -237,7 +238,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   // as one separator-joined string (the "4 images, 2 shown" defect,
   // 2026-11-30) — those products show every image they stored without being
   // re-imported.
-  const galleryImages = productGalleryImages(product.primary_image, (product as any).gallery_images, product.slug);
+  const verified=photoResolver(getDb())({slug:product.slug,primary_image:product.primary_image||'',gallery_images:(product as any).gallery_images});
+  const galleryImages = productGalleryImages(verified||product.primary_image, (product as any).gallery_images, product.slug);
 
   const SubHeading = safeDescription.whyWeRecommend ? 'h3' : 'h2';
 

@@ -18,6 +18,7 @@ export default async function LooksPage({searchParams}:{searchParams:Promise<Rec
   ensureDbReady();
   const params=await searchParams;
   const first=(key:string)=>typeof params[key]==='string'?params[key]:'';
+  const studio=first('view')==='studio';
   const mode=occasionOf(first('occasion'));
   const slug=first('piece');
   const picks=parseLookPicks(first('picks'));
@@ -25,7 +26,7 @@ export default async function LooksPage({searchParams}:{searchParams:Promise<Rec
 
   const available=data?fittingInventory([...new Set([data.anchor.slug,...data.ensembles.flatMap(e=>e.slots.flatMap(s=>s.options.map(p=>p.slug)))])],data.male):[];
   return <div className={css.page}>
-    {data?<LookBoard key={[slug,mode,...picks].join('|')} data={data} initial={mode} available={available}/>:<div className={css.empty}>
+    {data?<LookBoard studio={studio} key={[slug,mode,studio,...picks].join('|')} data={data} initial={mode} available={available}/>:<div className={css.empty}>
       <h1>{slug?'This piece can’t be styled right now':'Find your starting piece'}</h1>
       <p>Choose an available fashion listing with a photo and a retailer link to build a look.</p>
       <FashionSearch mode={mode}/>

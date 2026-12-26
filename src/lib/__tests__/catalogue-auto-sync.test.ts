@@ -94,3 +94,28 @@ test('trusted importer only offers approved images, rechecks replacements, and i
   mockDb.exec("UPDATE products SET deleted_at='now'");
   expect(supplierSlice(mockDb,'',[{...submission,source:source.replace('_1','_3')}]).saved).toBe(0);
 });
+
+test('recovers only existing exact supplier filenames and drops stale matches after an import',async()=>{
+  mockDb.exec('ALTER TABLE catalogue_revision ADD COLUMN singleton INTEGER DEFAULT 1');
+  const a='https://img.tatacliq.com/images/i2/437Wx649H/MP000000012345678_437Wx649H_123.jpeg';
+  const b=a.replace('12345678','87654321');
+  insert('dress-mp000000012345678',b);
+  insert('sibling-mp000000087654321',a);
+  const {photoResolver}=require('../supplier-photo-lookup');
+  const {supplierSlice}=require('../discovery/supplier-index');
+  const {indexCoverage}=require('../discovery/vector-index');
+  const first=supplierSlice(mockDb,'',[]);
+  expect(first.pending).toEqual([{slug:'dress-mp000000012345678',source:a},{slug:'sibling-mp000000087654321',source:b}]);
+  const results=first.pending.map((x:{slug:string;source:string})=>({...x,vector:new Array(63).fill(.1)}));
+  expect(supplierSlice(mockDb,'',results).saved).toBe(2);
+  expect(index().sort()).toEqual(['dress-mp000000012345678','sibling-mp000000087654321']);
+  expect(indexCoverage().image.indexed).toBe(2);
+  const row=mockDb.prepare("SELECT * FROM products WHERE slug LIKE 'dress-%'").get() as {slug:string;primary_image:string};
+  expect(row.primary_image).toBe(b);
+  expect(photoResolver(mockDb)(row)).toBe(a);
+  mockDb.exec("UPDATE products SET status='draft' WHERE slug LIKE 'sibling-%';UPDATE catalogue_revision SET revision=revision+1");
+  expect(photoResolver(mockDb)(row)).toBe('');
+  expect(supplierSlice(mockDb,'',results).saved).toBe(0);
+  expect(index()).toEqual([]);
+  expect(indexCoverage().image.indexed).toBe(0);
+});

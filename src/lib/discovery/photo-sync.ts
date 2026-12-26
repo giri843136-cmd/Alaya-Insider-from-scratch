@@ -1,6 +1,7 @@
+import {photoResolver} from '../supplier-photo-lookup';
 import type Database from 'better-sqlite3';
 import getDb from '../db';
-import {cataloguePhoto,type PhotoRow} from '../catalogue-photo';
+import type {PhotoRow} from '../catalogue-photo';
 import {isLinkedSupplierImage} from '../linked-supplier-images';
 import {fetchRemoteImage} from '../image-intake';
 import {cachePut,LOCAL_IMAGE_MODEL,localImageVector} from './provider';
@@ -11,6 +12,7 @@ import {readProductImage} from './vector-index';
 type Job=PhotoRow & {id:string;cached:string|null;prior:string|null;retry:number};
 const blocked=new Map<string,number>();
 export async function indexPhotoPage(db:Database.Database,after='',limit=64){
+  const cataloguePhoto=photoResolver(db);
   db.exec(`CREATE TABLE IF NOT EXISTS discovery_photo_sync(
     slug TEXT PRIMARY KEY, source TEXT NOT NULL, state TEXT NOT NULL, retry INTEGER NOT NULL
   )`);
@@ -55,7 +57,7 @@ export async function indexPhotoPage(db:Database.Database,after='',limit=64){
       // Never serve the coarse byte histogram for an undecodable catalogue photograph.
       if(vector.length!==63)throw Error('Unusable image');
       const latest=current.get(row.id,row.slug) as PhotoRow|undefined;
-      if(!latest || cataloguePhoto(latest)!==source)continue;
+      if(!latest || photoResolver(db)(latest)!==source)continue;
       const result=cachePut('image',row.slug,'local',LOCAL_IMAGE_MODEL,vector,source);
       if(!result.ok)throw Error('Cache unavailable');
       save.run(row.slug,source,'indexed',0);

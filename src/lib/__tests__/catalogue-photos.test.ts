@@ -39,7 +39,8 @@ test('the outfit editor defaults to photos and mounts the viewer only on demand'
   }
   expect(editor).not.toMatch(/<canvas|<Stage|\.\/viewer|from ['"]three/i);
   expect(editor).toContain("view==='studio'?<LiveReference");
-  expect(editor).toContain(">('model')");
+  expect(editor).toContain("studio?'studio':'model'");
+  expect(editor).toContain("view==='studio'?'&view=studio':''");
   expect(editor).toContain('<LookModel');
   expect(editor).toContain('<FashionSearch');
 });

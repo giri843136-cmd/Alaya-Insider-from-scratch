@@ -165,3 +165,29 @@ describe('MATCH expression safety', () => {
     expect(matchExpression("levi's 501")).toBe(`"levi's" OR "501"`);
   });
 });
+
+test('incomplete remote coverage keeps keyword-only products and respects the shared cooldown',async()=>{
+  const provider=require('../discovery/provider');
+  const vectors=require('../discovery/vector-index');
+  const jobs=require('../bulk-jobs');
+  const {discoverByText,discoverSimilar}=require('../discovery/search');
+  const request=jest.spyOn(provider,'embedText').mockResolvedValue({
+    remote:true,ok:true,provider:'remote',model:'example',vector:[1,0],note:'test'
+  });
+  const partial=jest.spyOn(vectors,'getIndex').mockReturnValue({
+    provider:'remote',model:'example',total:13,skipped:12,truncated:false,
+    products:[{id:'p-9',slug:'p-9',name:CATALOGUE[8][0],vector:new Float32Array([1,0])}]
+  });
+  try{
+    const response=await discoverByText('Sony WH-1000XM5 headphones',{limit:2});
+    expect(response.products.map((p:{slug:string})=>p.slug)).toEqual(['p-8','p-9']);
+    expect(response.engine.indexed).toBe(1);
+    jobs.saveJob('text-index',{state:{resumeAfter:Date.now()+120000}});
+    expect((await discoverByText('Sony headphones')).engine.provider).toBe('sqlite');
+    expect((await discoverSimilar('p-8')).engine.provider).toBe('sqlite');
+    expect(request).toHaveBeenCalledTimes(1);
+  }finally{
+    jobs.saveJob('text-index',{state:{resumeAfter:0}});
+    request.mockRestore();partial.mockRestore();
+  }
+});
