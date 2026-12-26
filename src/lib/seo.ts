@@ -744,13 +744,13 @@ export function safeProductDescription(row: {
   // the COMPOSED string the page would actually emit (R: every emitted
   // string, including the fallback composition itself).
   const metaSource = String(row.seo_description || '') || String(row.short_description || '');
-  const cleanMeta = stripProductDescriptionClaims(metaSource, {
+  let metaDescription = stripProductDescriptionClaims(metaSource, {
     judgmentBasis: opinionBasis(String(row.seo_description || '') ? 'seo_description' : 'short_description'),
     testBasis, comparativeBasis,
   }).description;
   // Some supplier feeds end halfway through a word. Prefer the last
   // complete sentence within the preview, without shortening on-page copy.
-  const metaDescription = productSnippet(cleanMeta);
+  metaDescription = productSnippet(metaDescription);
   // The long description is operator/supplier copy, not a recommendation, and
   // it passes the SAME gate as every other emitted string: a supplier sheet that
   // says "our best-selling dress" must lose that sentence just as the short
