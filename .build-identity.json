@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "4a5c241a4a418f65719790fd3b88568f7b277132",
-  "branch": "continuity-identity",
-  "committedAt": "2026-12-26T09:42:16+05:30",
+  "commit": "2654f1f6064241f9261606557d3b37d38917a968",
+  "branch": "compact-identity",
+  "committedAt": "2026-12-26T09:54:16+05:30",
   "dirty": false,
-  "generatedAt": "2026-12-26T04:12:25.639Z",
+  "generatedAt": "2026-12-26T04:24:24.887Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
   "fileCount": 2463,
-  "digest": "7352e9b322631bc1b5d079eb7becf39203755685f2ba644bc2cef9f0598f4d70",
+  "digest": "fa751a2fd5f1cf6ac40293f3f8a63a5df1d4fd3619e98ac8e85a8d2af60dc6f8",
   "files": [
     {
       "p": ".env.example",
@@ -667,8 +667,8 @@
     },
     {
       "p": "docs/BUG_TRACKER.md",
-      "h": "224f37020ab6fe9f9136efc0cf3215f4ca48f8a3dd76270d0d5f6a1b064f5aa7",
-      "s": 25198
+      "h": "0278b8ad1bed6dd37bc63e9651045cd028df9d7c59098377390e02e51e9e63ad",
+      "s": 25344
     },
     {
       "p": "docs/CAPACITY-2-LAKH.md",
@@ -682,8 +682,8 @@
     },
     {
       "p": "docs/DATA_PRESERVATION_REPORT.md",
-      "h": "fe72eb2631f6c888adc55de75dc6b36897d6e7c74d38b5ea9af89a6394445227",
-      "s": 13683
+      "h": "fef9cccfa1370d7100edacc89e86ddee7bed85622eb138c9200595c1f5c71537",
+      "s": 13820
     },
     {
       "p": "docs/DB-MIGRATION-GATES-2026-11-27.md",
@@ -712,8 +712,8 @@
     },
     {
       "p": "docs/DEPLOYMENT_READINESS.md",
-      "h": "838e336687888e3d4d7a980cf3e59e4c0f46c426a9decbd6fa922e30e6785848",
-      "s": 18122
+      "h": "f8d36d3fee2cea5c87adf7b4dfc79f0d4a0c749594d02dcad14b641c29234574",
+      "s": 18275
     },
     {
       "p": "docs/DESIGN-REFINEMENT-2026-12-09.md",
@@ -742,8 +742,8 @@
     },
     {
       "p": "docs/IMPLEMENTATION_LOG.md",
-      "h": "401944d8f3df42ac7407bb88229417f99d95aafeefcbfd0afe99c13607c75b54",
-      "s": 38276
+      "h": "1d8eda8b76ba70eb7c1f63d0c9463f09d165166cc6f9f43dbab785b869fc9e81",
+      "s": 38480
     },
     {
       "p": "docs/IMPORT-DEPLOY-RUNBOOK.md",
@@ -792,8 +792,8 @@
     },
     {
       "p": "docs/MASTER_PROJECT_STATUS.md",
-      "h": "961546a6133689a0b8d0f4dae3173d4fa4fa53377471ceda5f7daab3c2315354",
-      "s": 20483
+      "h": "934215f8bb7b2052c04653af87a156efc6cce15b09f555850ffc817f61847c48",
+      "s": 20643
     },
     {
       "p": "docs/MODEL-IMAGE-OUTFIT.md",
@@ -877,8 +877,8 @@
     },
     {
       "p": "docs/SOURCE_INVENTORY.md",
-      "h": "86f035ef3567d1fd5d48094febeb30e5e56447a4c44db07963aec62d49e91b27",
-      "s": 14371
+      "h": "fba0700c98bb32cf737f54ea5685c8b63b13f1d87db0e814f7fdbff0c91e74eb",
+      "s": 14531
     },
     {
       "p": "docs/SUPPLIER-IMAGE-403-2026-12-11.md",
@@ -902,8 +902,8 @@
     },
     {
       "p": "docs/TEST_RESULTS.md",
-      "h": "1b99bdae1af8cf3c17d8d15566c03c3c42953dc81f554acd967daaf91c797ec4",
-      "s": 19853
+      "h": "6caf8766776e17cce42a5f61728e888e98663222fb3a8d97aa9c58395d755e8a",
+      "s": 20050
     },
     {
       "p": "docs/TRACKIER-CAMPAIGNS.md",
@@ -9352,8 +9352,8 @@
     },
     {
       "p": "src/lib/__tests__/catalogue-auto-sync.test.ts",
-      "h": "98ae64dafd7b981394ba264f9700cb2f1832b181321645ec2878a7bee942c3f9",
-      "s": 6977
+      "h": "9e5621114b2ed53624f93ebb6419bda17fac9c332e3a53ac68d6669e7fb29e8e",
+      "s": 7035
     },
     {
       "p": "src/lib/__tests__/catalogue-controls.test.ts",
@@ -11407,8 +11407,8 @@
     },
     {
       "p": "src/lib/discovery/vector-index.ts",
-      "h": "68eaca9fda9b55b797ad85380684adadd8830d2e6c335b9955a39206b62d827f",
-      "s": 49594
+      "h": "16e822f789e6d59810304eddc7302492c996d80cc6c742645f6eb7886de849b6",
+      "s": 49527
     },
     {
       "p": "src/lib/drop-list.ts",
@@ -12112,8 +12112,8 @@
     },
     {
       "p": "src/lib/supplier-photo-lookup.ts",
-      "h": "31193d8fb19c5dfe75ee6208a0a7f3666ea912c6f3a992c9b950a85951913029",
-      "s": 2205
+      "h": "c6186facdd7ac8caede520fb4e9d4d1971b3c77ef1471a1e67e93a2ebd27b8fd",
+      "s": 3042
     },
     {
       "p": "src/lib/supplier-rank.ts",
