@@ -74,6 +74,7 @@ export type ModalityOutcome = {
 };
 
 export type BackfillRun = {
+  resumeAfter: number | null;
   elapsedMs: number;
   keyConfigured: boolean;
   text: ModalityOutcome;
@@ -95,6 +96,7 @@ async function drainText(deadline: number, signal?: AbortSignal): Promise<Modali
   const out = emptyOutcome();
   // The resume point, restored from the last slice and saved as we go.
   const job = getJob('text-index');
+  if (providerStatus().hasKey && Number(job.state.resumeAfter)>Date.now()) return out;
   let cursor: string | null = job.state.cursor ? String(job.state.cursor) : null;
   for (;;) {
     if (signal?.aborted || Date.now() > deadline) break;
@@ -147,10 +149,19 @@ async function drainText(deadline: number, signal?: AbortSignal): Promise<Modali
     // ADVANCE AND PERSIST. Saving after each slice means a restart resumes rather
     // than re-walking, and a wrapped cursor sends the next sweep to the top of the
     // catalogue to pick up failures and new products.
+    // Preserve the failed batch. The next scheduled attempt skips any rows already saved.
+    if (r.rateLimited) {
+      const refusals=Math.min(8,Number(job.state.refusals||0)+1);
+      const backoff=Math.min(3600000,60000 * 2 ** (refusals-1));
+      saveJob('text-index',{status:'stalled',state:{refusals,resumeAfter:Date.now()+Math.max(backoff,r.retryAfterMs||0)},
+        note:'The provider rate-limited description indexing. Automatic retries are scheduled.'});
+      break;
+    }
+    if (r.throttled && !r.embedded) break;
     cursor = r.nextCursor;
     saveJob('text-index', {
       status: 'running',
-      state: { cursor: cursor ?? '' },
+      state: { cursor: cursor ?? '', refusals:0, resumeAfter:0 },
       note: `${out.embedded} indexed this run.`,
     });
 
@@ -169,6 +180,7 @@ async function drainText(deadline: number, signal?: AbortSignal): Promise<Modali
      * which is also what starved the image stage that runs after this one.
      */
     if (r.wrapped && r.missingInWindow === 0) break;
+    if (r.throttled || (providerStatus().hasKey && r.embedded>=PAGE)) break;
   }
   return out;
 }
@@ -241,17 +253,16 @@ export async function backfillEverything(opts: { budgetMs?: number } = {}): Prom
   const embeddedTotal = text.embedded + image.embedded;
   const productsWithoutImages = Math.max(0, coverage.published - coverage.image.indexable);
 
-  const message =
-    embeddedTotal === 0 && textDone && imageDone
+  const until = Number(getJob('text-index').state.resumeAfter);
+  const resumeAfter = status.hasKey && until>Date.now() ? until : null;
+  const message = resumeAfter
+    ? 'AI description indexing is rate-limited. The scheduler will retry automatically. Photo indexing runs separately.'
+    : embeddedTotal === 0 && textDone && imageDone
       ? 'Nothing to do — every indexable product is already indexed.'
       : textDone && imageDone
         ? `Done. Text ${coverage.text.indexed}/${coverage.text.indexable}, images ${coverage.image.indexed}/${coverage.image.indexable}.`
         : embeddedTotal === 0 && text.throttled + image.throttled > 0
-          ? `Nothing indexed this pass: the AI provider refused ${
-              text.throttled + image.throttled
-            } items on quota. That is a rate limit, not a fault in your catalogue. It refills every minute — ${(
-              coverage.text.indexable - coverage.text.indexed
-            ).toLocaleString()} products are still waiting. Press Index now or let the schedule continue; a press is idempotent and safe to repeat.`
+          ? 'This batch was deferred. The scheduler will pick up unfinished work.'
           : embeddedTotal === 0 && (text.degraded || text.fallbackReason)
             /**
              * THE EMBEDDER IS DEGRADING. Say so in words the owner can act on.
@@ -319,6 +330,7 @@ export async function backfillEverything(opts: { budgetMs?: number } = {}): Prom
   }
 
   return {
+    resumeAfter,
     elapsedMs: Date.now() - started,
     keyConfigured: status.hasKey,
     text,

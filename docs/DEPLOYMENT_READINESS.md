@@ -1,5 +1,11 @@
 # Deployment readiness — ALAYA INSIDER
 
+## 2026-12-26 · Discovery and Bordeaux R5
+
+The optional 3D study uses the current selection and checks fitted inventory. Amazon India reconciliation now uses affiliate URLs like the price refresher. The regression fixture uses in-memory SQLite.
+Verify served asset hashes, keyword and image search responses, and version after deployment. Provider limits may delay semantic indexing.
+
+
 ## 25 December 2026 | Supplier photo indexing after 9d8fc71
 
 Check the Catalogue photo descriptors job after deploy. The scheduler uses the existing CRON_SECRET. A nonzero saved count is required before reporting that supplier indexing succeeded.

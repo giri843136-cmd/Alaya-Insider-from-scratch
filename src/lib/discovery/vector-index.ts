@@ -295,6 +295,7 @@ export async function backfillIndex(
   skipped: number;
   failed: number;
   remaining: number;
+  rateLimited: boolean;
   throttled: number;
   /** Why vectors could not be stored, when that is the reason nothing moved. */
   writeError: string | null;
@@ -379,6 +380,7 @@ export async function backfillIndex(
   let embedded = 0;
   let skipped = 0;
   let failed = 0;
+  let rateLimited = false;
   let throttled = 0;
   let writeError: string | null = null;
   /** Set when any item came back from the local model instead of Gemini. */
@@ -428,8 +430,8 @@ export async function backfillIndex(
 
   let lastExamined: string | null = null;
   for (const row of rows) {
-    lastExamined = row.id as string;
     if (missing.length >= limit) break;
+    lastExamined = row.id as string;
     const text = productText(row);
     if (!text.trim()) {
       failed++;
@@ -554,6 +556,7 @@ export async function backfillIndex(
       // wait for the real window to refill instead of guessing a small delay
       // and earning another 429 on the way.
       for (const r of results) {
+        if (r?.error === 'gemini_http_429') rateLimited = true;
         const m = /Google asks for\s+(\d+)s/.exec(String(r?.note ?? '') + ' ' + String(r?.error ?? ''));
         if (m) retryAfterMs = Math.max(retryAfterMs, parseInt(m[1], 10) * 1000);
       }
@@ -603,7 +606,7 @@ export async function backfillIndex(
    * and products added since.
    */
   const lastRow = lastExamined;
-  const wrapped = rows.length < scanLimit;
+  const wrapped = rows.length < scanLimit && missing.length < limit;
 
   invalidateIndex();
   return {
@@ -611,6 +614,7 @@ export async function backfillIndex(
     skipped,
     failed,
     remaining,
+    rateLimited,
     throttled,
     writeError,
     nextCursor: wrapped ? null : lastRow,
@@ -744,7 +748,7 @@ export function indexCoverage(): {
 
   const textIndexed = counts.text;
 
-  const pct = (n: number, of: number) => (of > 0 ? Math.min(100, Math.round((n / of) * 100)) : 0);
+  const pct = (n: number, of: number) => (of > 0 ? n >= of ? 100 : Math.min(99, Math.round((n / of) * 100)) : 0);
   return {
     published,
     // Every published product has a name, so the text index's ceiling is the

@@ -1,5 +1,11 @@
 # ALAYA INSIDER — Data Preservation & Recovery Verification Report
 
+## 2026-12-26 · Discovery and Bordeaux R5
+
+The optional 3D study uses the current selection and checks fitted inventory. Amazon India reconciliation now uses affiliate URLs like the price refresher. The regression fixture uses in-memory SQLite.
+Tests use disposable SQLite. No production migration or catalogue rewrite. Existing job state carries the retry time.
+
+
 ## 25 December 2026 | Supplier photo indexing after 9d8fc71
 
 Only discovery_cache and discovery_supplier_retry receive supplier indexing writes. Product rows and original images remain untouched. Credentials are sent only to the fixed site endpoint.

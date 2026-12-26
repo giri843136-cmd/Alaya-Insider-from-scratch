@@ -55,6 +55,11 @@ describe('a fully-refused slice carries the delay it was given', () => {
       expect(run.retryAfterMs).toBe(47_000);
       expect(run.complete).toBe(false);
       expect(fetchCalls).toBe(1);
+      expect(run.resumeAfter).toBeGreaterThan(Date.now());
+      const next = await backfillEverything({ budgetMs });
+      expect(next.resumeAfter).toBe(run.resumeAfter);
+      expect(next.text.rounds).toBe(0);
+      expect(fetchCalls).toBe(1);
 
       closeDb();
     } finally {

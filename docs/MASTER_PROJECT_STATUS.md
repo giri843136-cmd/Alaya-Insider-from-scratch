@@ -1,5 +1,11 @@
 # ALAYA INSIDER — Master Project Status Ledger
 
+## 2026-12-26 · Discovery and Bordeaux R5
+
+The optional 3D study uses the current selection and checks fitted inventory. Amazon India reconciliation now uses affiliate URLs like the price refresher. The regression fixture uses in-memory SQLite.
+Discovery shows keyword, vector and photo counts separately. The fitted viewer selects Bordeaux R5 Lite or Pro. Product-specific files are still required for exact fitting.
+
+
 ## 25 December 2026 | Supplier photo indexing after 9d8fc71
 
 The supplier indexing job complements the SQLite worker. Counts depend on permitted URL access and product ID consistency. No change to the 3D asset contract.

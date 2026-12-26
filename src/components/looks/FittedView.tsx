@@ -51,11 +51,19 @@ export default function FittedView({files,title,onReady,onFailure,stylePieces,ma
       const controller=new AbortController();
       cleanup.push(()=>controller.abort());
       const mobile=window.innerWidth<760||(navigator as Navigator & {connection?:{saveData?:boolean}}).connection?.saveData;
-      const urls=files.length?files:male?[]:['/studio/bordeaux/Bordeaux-'+(mobile?'Lite':'Pro')+'.glb'];
+      const urls=files.length?files:male?[]:[mobile||typeof DecompressionStream==='undefined'
+        ? '/studio/bordeaux/Bordeaux-Lite.glb?v=r5'
+        : '/studio/bordeaux/Bordeaux-R5-Pro.glb.gz'];
       const data=await Promise.all(urls.map(async url=>{
         const r=await fetch(url,{signal:controller.signal});
         if(!r.ok)throw Error();
-        return r.arrayBuffer();
+        const bytes=await r.arrayBuffer();
+        // CDNs may already have expanded the transfer.
+        if(url.endsWith('.gz') && new Uint8Array(bytes)[0]===0x1f){
+          const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+          return new Response(stream).arrayBuffer();
+        }
+        return bytes;
       }));
       if(closed)return;
       const loader=new GLTFLoader();

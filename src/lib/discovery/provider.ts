@@ -669,6 +669,9 @@ export async function embedTextBatch(
             } catch {
               delay = null;
             }
+            const header = res.headers?.get('retry-after');
+            const wait = header && /^\d+$/.test(header) ? Number(header)*1000 : Date.parse(header || '')-Date.now();
+            if (Number.isFinite(wait) && wait>0) delay=Math.max(wait,delay || 0);
             if (delay) {
               if (delay > lastRetryDelayMs) lastRetryDelayMs = delay;
               // ACT on it: nothing in this process may call again before then.

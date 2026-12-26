@@ -2,6 +2,9 @@
 import {useEffect,useRef,useState} from 'react';
 import Link from 'next/link';
 import {type Piece, type Wardrobe, type Occasion, roleNames, swatches, outfitUrl} from '@/lib/wardrobe';
+import LiveReference from './LiveReference';
+import {looks,referenceFor} from '../showroom/catalogue-photos';
+import {fittingFiles} from '@/lib/fitted-outfit';
 import LookModel from './LookModel';
 import FashionSearch from './FashionSearch';
 import {personalPicks} from '@/lib/closet';
@@ -19,7 +22,7 @@ function Picture({item,priority=false}:{item:Piece;priority?:boolean}){
 }
 function ChangeIcon(){return <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M4 8h15l-4-4M20 16H5l4 4"/></svg>;}
 type Choices = Record<string,number[]>;
-export default function LookBoard({data,initial}:{data:Wardrobe;initial:Occasion}){
+export default function LookBoard({data,initial,available=[]}:{data:Wardrobe;initial:Occasion;available?:string[]}){
   const {anchor,ensembles,market}=data;
   const [mode,changeMode]=useState(initial);
   const [choices,setChoices]=useState<Choices>({});
@@ -41,7 +44,10 @@ export default function LookBoard({data,initial}:{data:Wardrobe;initial:Occasion
   const url=outfitUrl(anchor.slug,mode,slugs);
   const slot=plan.slots[edit];
   const colours=Array.from(new Set(all.map(p=>p.shade).filter(Boolean)));
-  const [view,setView]=useState<'model'|'photos'>('model');
+  const [view,setView]=useState<'model'|'photos'|'studio'>('model');
+  const [assets,setAssets]=useState(available);
+  const [focus,setFocus]=useState(0);
+  const files=view==='studio'?fittingFiles(all,data.male,assets):[];
   const saved=useLooks();
   function personalise(){
     const hearts=getSaved(),recent=getRecent();
@@ -67,6 +73,7 @@ export default function LookBoard({data,initial}:{data:Wardrobe;initial:Occasion
     return ()=>{dialog.close();document.body.style.overflow=old;};
   },[slot]);
   function update(next:number[],reason:string,back=false){
+    setFocus(next.findIndex((v,i)=>v!==current[i])+1);
     setUndo(back?null:current);
     setChoices(prev=>({...prev,[mode]:next}));
     setEdit(-1);tell(reason);setLink('');
@@ -76,7 +83,8 @@ export default function LookBoard({data,initial}:{data:Wardrobe;initial:Occasion
       })));
     }
   }
-  function chooseFound(piece:Piece,_assets:string[]){
+  function chooseFound(piece:Piece,found:string[]){
+    if(found.length)setAssets(prev=>Array.from(new Set([...prev,...found])));
     if(!slot)return;
     let index=slot.options.findIndex(p=>p.slug===piece.slug);
     if(index<0){
@@ -106,12 +114,16 @@ export default function LookBoard({data,initial}:{data:Wardrobe;initial:Occasion
         <div className={css.previewBar} role="group" aria-label="Preview mode">
           <button className={css.previewToggle} aria-pressed={view==='model'} onClick={()=>setView('model')}>Model image</button>
           <button className={css.previewToggle} aria-pressed={view==='photos'} onClick={()=>setView('photos')}>Product photos</button>
+          <button className={css.previewToggle} aria-pressed={view==='studio'} onClick={()=>setView('studio')}>3D study</button>
         </div>
-        {view==='model'?<><div className={css.modelWrap}><LookModel pieces={all} male={data.male} occasion={mode}/></div>
-          <p className={css.disclosure}>The model wears exactly the pieces in this list — swap a piece and the model changes with it. The model is illustrative; check the photos for exact cuts, fabrics and prints.</p>
+        {view!=='photos'?<div className={view==='studio'?css.styled:undefined}>
+          {view==='studio'?<LiveReference key={files.join('|')||'study'} all={all} male={data.male} available={assets}
+            photo={looks[referenceFor(anchor.role,data.male,anchor.name)]} focus={focus<all.length?focus:0}/>:
+            <><div className={css.modelWrap}><LookModel pieces={all} male={data.male} occasion={mode}/></div>
+            <p className={css.disclosure}>The illustration updates with your selections. Check the product photos for cuts, fabrics and prints.</p></>}
           <div className={css.miniStrip}>{all.map((p,i)=><button key={p.slug} type="button" disabled={!i||plan.slots[i-1].options.length<2}
             aria-label={(i?'Swap ':'Starting piece ')+roleNames[p.role]} onClick={()=>setEdit(i-1)}><Picture item={p}/>{i>0&&plan.slots[i-1].options.length>1&&<ChangeIcon/>}</button>)}</div>
-        </>:<div className={css.gallery} data-size={all.length}>
+        </div>:<div className={css.gallery} data-size={all.length}>
           {all.map((piece,i)=><div key={piece.slug} className={css.tile}>
             <Link href={'/product/'+piece.slug} prefetch={false} aria-label={'View '+piece.name}>
               <Picture item={piece} priority/>

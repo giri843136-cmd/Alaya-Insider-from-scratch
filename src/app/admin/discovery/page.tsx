@@ -86,6 +86,8 @@ type Status = {
     detail?: string;
   };
   coverage?: {
+    lexicalIndexed?: number;
+    resumeAfter?: number | null;
     published?: number;
     indexed?: number;
     missing?: number;
@@ -125,66 +127,6 @@ const BATCH_SIZES = [20, 40, 80, 150];
  */
 const DISCOVERY_PANEL_BUILD = '2026-12-24q';
 
-/**
- * The one sentence that describes a whole press — not the last round's output.
- *
- * The summary is built only from numbers the press itself collected (how many
- * were embedded across rounds, how many were refused by the provider, how many
- * are still waiting per the last honest coverage read), so it can never contradict
- * the bars beside it. It must never claim the index is finished when the coverage
- * read does not prove that.
- */
-function buildSummary(opts: {
-  stopped: 'complete' | 'unreachable' | 'nothing-left' | 'cap' | 'provider-refused' | 'runtime-error';
-  embeddedAcrossRounds: number;
-  throttledAcrossPress: number;
-  remaining: number | null;
-}): string {
-  const { stopped, embeddedAcrossRounds, throttledAcrossPress, remaining } = opts;
-  const state =
-    remaining === null
-      ? 'the coverage could not be read'
-      : `${remaining.toLocaleString()} products are still waiting`;
-  if (stopped === 'complete') {
-    return `Done. Indexed ${embeddedAcrossRounds.toLocaleString()} products in this press — every indexable product is now covered.`;
-  }
-  if (stopped === 'provider-refused') {
-    // THE PROVIDER REFUSED EVERY SLICE IN THIS PRESS. The honest press is one
-    // that stops and says so — a press that keeps waiting for a quota window
-    // that never refills burns minutes without changing anything. The schedule
-    // finishes this; a press is idempotent and safe to repeat.
-    const refusals =
-      throttledAcrossPress > 0
-        ? ` The provider refused ${throttledAcrossPress.toLocaleString()} items across the press.`
-        : '';
-    return embeddedAcrossRounds > 0
-      ? `Indexed ${embeddedAcrossRounds.toLocaleString()} products before the provider stopped answering.${refusals} ${state[0].toUpperCase()}${state.slice(1)} — the schedule will keep working through the remainder.`
-      : `This press stopped before it could index anything.${refusals} ${state[0].toUpperCase()}${state.slice(1)} — the schedule will keep working through the remainder.`;
-  }
-  if (stopped === 'nothing-left' || stopped === 'cap') {
-    // The press ran out of rounds (or found no workable slice), but coverage says N
-    // products are waiting — say exactly that, and do not claim the catalogue is
-    // finished. If the quota refused items across the press, the honest reason the
-    // press stopped is "the quota was still exhausted", not "there was no work".
-    const refusals =
-      throttledAcrossPress > 0
-        ? ` The provider refused ${throttledAcrossPress.toLocaleString()} items across the press — quota refills every minute, and the press waits it out between rounds.`
-        : '';
-    return embeddedAcrossRounds > 0
-      ? `Indexed ${embeddedAcrossRounds.toLocaleString()} products in this press. The press is done — ${state}.${refusals} Press Index now to keep going, or let the schedule finish it.`
-      : `This press stopped before it could index anything.${refusals} ${state[0].toUpperCase()}${state.slice(1)}.`;
-  }
-  if (stopped === 'runtime-error') {
-    return embeddedAcrossRounds > 0
-      ? `Indexed ${embeddedAcrossRounds.toLocaleString()} products in this press before the run stopped. ${state[0].toUpperCase()}${state.slice(1)}.`
-      : `The run stopped before it could index anything. ${state[0].toUpperCase()}${state.slice(1)}.`;
-  }
-  // Unreachable/legacy — same shape as the cap case.
-  return embeddedAcrossRounds > 0
-    ? `Indexed ${embeddedAcrossRounds.toLocaleString()} products in this press. The press is done — ${state}. Press Index now to keep going, or let the schedule finish it.`
-    : `This press stopped before it could index anything. ${state[0].toUpperCase()}${state.slice(1)}.`;
-}
-
 export default function AdminDiscovery() {
   const [status, setStatus] = useState<Status | null>(null);
   const [loading, setLoading] = useState(true);
@@ -198,7 +140,7 @@ export default function AdminDiscovery() {
   const [crawling, setCrawling] = useState(false);
   /** The write-only API key field, kept in Settings where it belongs. */
   const [keyInput, setKeyInput] = useState('');
-  const [crawlLabel, setCrawlLabel] = useState('');
+  const [clock, setClock] = useState(0);
   // Supplier photographs. Kept separate from the index run on purpose: fetching
   // belongs to the supplier's CDN, and a refusal there must never block indexing.
   const [supplierBacklog, setSupplierBacklog] = useState<{
@@ -294,6 +236,17 @@ export default function AdminDiscovery() {
   // set synchronously during the effect — which is what the lint rule objects to.
   useEffect(() => {
     void load();
+    const tick = () => setClock(Date.now());
+    tick();
+    const clockTimer = setInterval(tick, 1000);
+    const refresh = () => { if (!document.hidden) void load({quiet:true}); };
+    const timer = setInterval(refresh, 60000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      clearInterval(timer);
+      clearInterval(clockTimer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
   }, [load]);
 
   /** One POST action, then always re-read status so the numbers are never stale. */
@@ -322,189 +275,28 @@ export default function AdminDiscovery() {
     [load],
   );
 
-  /**
-   * ONE CLICK: index everything.
-   *
-   * The previous version stopped at the first round that indexed nothing, which
-   * made the button look broken the moment Google rate-limited a slice: the run
-   * was working fine, it just could not use its quota, and the owner was handed a
-   * number and a "press again" instruction. This loop drives until the run is
-   * genuinely finished — or until something makes finishing impossible this
-   * press: the catalogue is fully indexed, the provider refuses every slice in a
-   * row (quota spent — the schedule will continue), the server keeps restarting,
-   * or the slice genuinely finds nothing left. Each round reports its own total
-   * ("N indexed so far in this press") so the bar never freezes.
-   */
+  // One bounded slice per click. The server coordinates subsequent attempts
+  // with cron, even if this tab is closed or another admin opens the panel.
   const crawl = useCallback(async () => {
     setCrawling(true);
     setError('');
     setResult(null);
-    // THE PRESS MUST CROSS QUOTA WINDOWS — THAT IS THE WHOLE JOB.
-    //
-    // One round is 100 products, and the free tier spends 100 texts per minute, so
-    // a press that gives up after a few refused rounds looks frozen while the
-    // index is in fact advancing one minute at a time. The press waits out the
-    // provider's own delay between rounds and is bounded only by the round cap —
-    // and by a hard stop when every slice it makes has been refused, because that
-    // is a stalled press, not a patient one.
-    const MAX_ROUNDS = 30;
-    const MAX_CONSECUTIVE_EMPTY = 3;
-    // A REFUSED SLICE IS NOT PROGRESS. A press whose provider keeps refusing is
-    // not working — it is spinning on a wait it cannot escape. Cap it honestly
-    // rather than burning a full round-by-round pass at zero progress.
-    const MAX_CONSECUTIVE_REFUSED = 5;
-    let last: any = null;
-    let embeddedAcrossRounds = 0;
-    let throttledAcrossPress = 0;
-    let cutOff = 0;
-    let emptyStreak = 0;
-    let refusedStreak = 0;
-    let unreachableMessage = '';
-    let stopped: 'complete' | 'unreachable' | 'nothing-left' | 'cap' | 'provider-refused' | 'runtime-error' = 'cap';
     try {
-      for (let round = 1; round <= MAX_ROUNDS; round += 1) {
-        setCrawlLabel(`Indexing… round ${round}`);
-        let data: any = null;
-        try {
-          data = await writeAdmin('/api/admin/discovery/run-all', {
-            method: 'POST',
-            body: JSON.stringify({}),
-          });
-        } catch (e) {
-          /**
-           * BACK OFF — DO NOT HAMMER A PROCESS THAT IS RESTARTING.
-           *
-           * A 503/502/504 means the SERVER, not this request. Retrying at once
-           * cannot help and actively prevents recovery, so the wait grows: 5 s,
-           * then 15 s, then stop and say so plainly.
-           */
-          cutOff += 1;
-          const waitMs = cutOff === 1 ? 5000 : 15000;
-          setCrawlLabel(`Server busy — waiting ${Math.round(waitMs / 1000)}s before trying again`);
-          unreachableMessage = `The server was restarted while indexing (this is a server-side restart, not a fault in your request). ${
-            embeddedAcrossRounds > 0
-              ? `${embeddedAcrossRounds.toLocaleString()} products were indexed and saved before that. `
-              : ''
-          }Waiting ${Math.round(waitMs / 1000)} seconds before the next round…`;
-          setResult({ message: unreachableMessage });
-          if (cutOff >= 3) {
-            stopped = 'unreachable';
-            unreachableMessage = `The server has restarted three times in a row. Nothing was lost — everything indexed so far is saved. Wait a few minutes, then press again. If this repeats, the server is running out of memory; tell me the latest time it happened.`;
-            setResult({ message: unreachableMessage });
-            break;
-          }
-          await new Promise((r) => setTimeout(r, waitMs));
-          continue;
-        }
-        cutOff = 0;
-        last = data;
-        const moved = (data?.text?.embedded ?? 0) + (data?.image?.embedded ?? 0);
-        const throttled = (data?.text?.throttled ?? 0) + (data?.image?.throttled ?? 0);
-        embeddedAcrossRounds += moved;
-        throttledAcrossPress += throttled;
-        /**
-         * SHOW THE RUNNING TOTAL, not just the round number: the round counter
-         * proves the button is alive but says nothing about whether the index is
-         * moving, and during a long press the status endpoint is often too busy to
-         * answer, so the bars legitimately lag.
-         */
-        setCrawlLabel(
-          `Indexing… round ${round} · ${embeddedAcrossRounds.toLocaleString()} indexed so far`,
-        );
-        if (data?.complete) {
-          stopped = 'complete';
-          break;
-        }
-        if (moved > 0) {
-          emptyStreak = 0;
-          refusedStreak = 0;
-          // Keep the bars moving while the press is still running. `quiet` so a
-          // status read that is itself cut off cannot paint an error over a run
-          // that is making progress.
-          void load({ quiet: true });
-          continue;
-        }
-        if (throttled > 0) {
-          /**
-           * THE PROVIDER REFUSED THE SLICE — USUALLY NOT A REASON TO STOP THE PRESS.
-           *
-           * The quota refills every minute; its own delay ("Google asks for 47s")
-           * is the only honest way to wait for it. The old code waited a flat 4 s
-           * and gave up after 10 refused rounds, which is how a press looked
-           * frozen after one successful 100-row batch. Wait the named delay (floor
-           * one minute, because the window is one minute) and keep going.
-           *
-           * BUT ONLY UNTIL THE PRESS IS GENUINELY STALLED. A press in which every
-           * slice has been refused for 5 rounds is not advancing — it is spinning.
-           * Stop it there with an honest sentence rather than running to the round
-           * cap and reporting the same "nothing indexed" verdict after 30 minutes.
-           */
-          emptyStreak = 0;
-          refusedStreak += 1;
-          if (refusedStreak >= MAX_CONSECUTIVE_REFUSED) {
-            // The final summary in `finally` reports the honest verdict.
-            stopped = 'provider-refused';
-            break;
-          }
-          const retryAfterMs =
-            typeof data?.retryAfterMs === 'number' && Number.isFinite(data.retryAfterMs) && data.retryAfterMs > 0
-              ? data.retryAfterMs
-              : 60_000;
-          const waitMs = Math.min(Math.max(retryAfterMs + 1_500, 60_000), 180_000);
-          const secs = Math.round(waitMs / 1000);
-          setCrawlLabel(
-            `Indexing… round ${round} · quota exhausted — retrying in ${secs}s (${embeddedAcrossRounds.toLocaleString()} indexed this press)`,
-          );
-          setResult({
-            ...(data ?? {}),
-            message: `The provider's quota is exhausted for this minute — waiting ${secs}s — then indexing continues. ${
-              embeddedAcrossRounds > 0
-                ? `${embeddedAcrossRounds.toLocaleString()} products indexed so far in this press.`
-                : 'Nothing indexed yet in this press.'
-            }`,
-          });
-          await new Promise((r) => setTimeout(r, waitMs));
-          continue;
-        }
-        // A slice found nothing to do AND nothing was refused: it examined a
-        // window with no missing rows. Give it a couple of chances — the cursor
-        // advances past the window — then stop honestly rather than spin.
-        emptyStreak += 1;
-        if (emptyStreak >= MAX_CONSECUTIVE_EMPTY) {
-          stopped = 'nothing-left';
-          break;
-        }
-        await new Promise((r) => setTimeout(r, 1000));
-        void load({ quiet: true });
-      }
-    } catch (e) {
-      stopped = 'runtime-error';
-      setError((e as Error)?.message || 'The indexing run failed.');
+      const run = await writeAdmin('/api/admin/discovery/run-all', {
+        method:'POST', body:JSON.stringify({}),
+      });
+      const text = Number(run.text?.embedded || 0);
+      const photos = Number(run.image?.embedded || 0);
+      const message = run.text?.writeError || run.image?.writeError
+        ? 'Some index entries could not be saved. Check the storage diagnostics below.'
+        : run.complete ? 'All eligible records are indexed.'
+        : text || photos ? `This batch saved ${text.toLocaleString()} description entries and ${photos.toLocaleString()} photo entries.`
+        : 'No entries were added in this batch. Background jobs check for eligible items automatically.';
+      setResult({...run,message});
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'The indexing request failed.');
     } finally {
       setCrawling(false);
-      setCrawlLabel('');
-      // THE MESSAGE IS ABOUT THE PRESS, not about the last round.
-      //
-      // The previous version displayed the last round's own sentence, which is how
-      // "100 products indexed in this press" ended up beside "Nothing indexed this
-      // pass: the AI provider refused 100 items on quota" — two statements about
-      // different rounds presented as one result. The summary is built from what
-      // the press itself did.
-      if (stopped === 'unreachable' && unreachableMessage) {
-        setResult({ ...(last ?? {}), message: unreachableMessage });
-      } else {
-        const remaining =
-          typeof last?.coverage?.text?.indexable === 'number' && typeof last?.coverage?.text?.indexed === 'number'
-            ? Math.max(0, last.coverage.text.indexable - last.coverage.text.indexed)
-            : null;
-        const summary = buildSummary({
-          stopped,
-          embeddedAcrossRounds,
-          throttledAcrossPress,
-          remaining,
-        });
-        setResult({ ...(last ?? {}), message: summary });
-      }
       await load();
     }
   }, [load]);
@@ -589,6 +381,8 @@ export default function AdminDiscovery() {
   const cov = status?.coverage || {};
   const published = cov.published ?? 0;
   const textIndexed = cov.indexed ?? 0;
+  const keywords = cov.lexicalIndexed ?? 0;
+  const wait = Math.max(0, Math.ceil(((cov.resumeAfter || 0) - clock) / 1000));
   const imageIndexed = cov.imagesIndexed ?? 0;
   // The image index is keyed by the IMAGE embedder's model, which differs from
   // the text one. When these disagree the photo search is comparing against an
@@ -600,7 +394,7 @@ export default function AdminDiscovery() {
   const modelsDiffer = cov.imageIndexMatchesEngine === false && imageIndexed > 0;
   const keyPresent = status?.key?.configured === true;
 
-  const pct = (n: number) => (published > 0 ? Math.min(100, Math.round((n / published) * 100)) : 0);
+  const pct = (n: number) => (published > 0 ? n >= published ? 100 : Math.min(99, Math.round((n / published) * 100)) : 0);
 
   if (loading) return <p className="text-gray-400 text-sm">Loading discovery status…</p>;
 
@@ -609,8 +403,7 @@ export default function AdminDiscovery() {
       <h1 className="text-xl font-semibold text-gray-800 mb-1">Discovery</h1>
       <p className="text-sm text-gray-500 mb-6">
         Powers the photo and description search on{' '}
-        <code className="text-xs bg-gray-100 px-1 py-0.5 rounded">/discover</code>. One click indexes
-        everything that can be indexed — the schedule finishes any remainder on its own.
+        <code className="text-xs bg-gray-100 px-1 py-0.5 rounded">/discover</code>. Keyword search updates with catalogue changes. AI and photo indexing run separately.
       </p>
 
       {error && (
@@ -625,32 +418,26 @@ export default function AdminDiscovery() {
         <div className="flex items-baseline justify-between mb-3">
           <h2 className="text-sm font-semibold text-gray-800">Search index</h2>
           <span className="text-xs text-gray-400">
-            {/*
-              "Self-updating" was a CLAIM, printed whatever the state. It sat above a
-              bar reading 1,453 of 56,954 while nothing was updating, which is how a
-              reassuring word becomes a lie. The badge now reports what is true: the
-              percentage actually covered, and only says the index is keeping itself
-              up to date when it has nothing left to do.
-            */}
-            {crawling
-              ? 'Indexing now…'
-              : !keyPresent
-                ? 'Keyword mode'
-                : textIndexed >= published && published > 0
-                  ? 'Up to date'
-                  : `Updating — ${published > 0 ? Math.round((textIndexed / published) * 100) : 0}% done`}
+{crawling ? 'Updating one batch…' : wait ? 'AI indexing paused' : !keyPresent ? 'Keyword mode' : 'Scheduled'}
           </span>
         </div>
 
         <div className="space-y-4">
           <div>
             <div className="flex justify-between text-xs mb-1">
-              <span className="text-gray-600">Search by description</span>
+              <span className="text-gray-600">Description search · keywords</span>
+              <span className="tabular-nums text-gray-900 font-medium">{keywords.toLocaleString()} of {published.toLocaleString()}</span>
+            </div>
+            <ProgressBar percent={pct(keywords)} tone="forest" />
+          </div>
+          <div>
+            <div className="flex justify-between text-xs mb-1">
+              <span className="text-gray-600">{keyPresent ? 'AI description vectors' : 'Local description vectors'}</span>
               <span className="tabular-nums text-gray-900 font-medium">
                 {textIndexed.toLocaleString()} of {published.toLocaleString()}
               </span>
             </div>
-            <ProgressBar percent={honest ? honest.text.percent : pct(textIndexed)} tone="forest" />
+            <ProgressBar percent={pct(textIndexed)} tone="forest" />
           </div>
           <div>
             <div className="flex justify-between text-xs mb-1">
@@ -686,23 +473,25 @@ export default function AdminDiscovery() {
           <p role="status" className="mt-2">{report}</p>
           <p className="text-xs text-gray-500">Style studies use templates. Fitted file counts require a body and an item file. Each complete look needs all its pieces.</p>
         </div>
-        {/* One button. One press drives the index until it is complete — or
-            until the provider refuses the work, which it reports honestly. */}
+
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <button
             type="button"
-            disabled={!!crawling}
+            disabled={crawling || wait > 0}
             onClick={() => void crawl()}
             className="rounded bg-forest px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
           >
-            {crawling ? crawlLabel || 'Indexing…' : 'Index now'}
+            {crawling ? 'Indexing…' : 'Index now'}
           </button>
           <span className="text-xs text-gray-500">
-            One press drives the index until it is done. The schedule also finishes
-            any remainder on its own.
+            Runs one batch. You can close this page while scheduled indexing continues.
           </span>
         </div>
 
+        {wait > 0 && <p className="mt-3 text-sm text-amber-800">
+          The AI provider declined a batch due to its usage limit. Another attempt is allowed in {Math.floor(wait/60)}m {wait%60}s.
+          The scheduler retries automatically. Keyword search and photo indexing continue independently.
+        </p>}
         {result?.message && (
           <p className="mt-3 text-xs text-gray-600">{result.message}</p>
         )}
@@ -712,8 +501,7 @@ export default function AdminDiscovery() {
       <section className="bg-white border border-gray-100 rounded-lg p-5 mb-5">
         <h2 className="text-sm font-semibold text-gray-800 mb-1">Product photographs</h2>
         <p className="text-xs text-gray-500 mb-3">
-          Imported products use the supplier&rsquo;s own image link. They display fine, but photo
-          search needs a copy on your server. This collects them automatically.
+          The supplier job indexes approved, accessible photographs every 30 minutes. This separate tool stores local copies when permitted.
         </p>
 
         {supplierBacklog && (

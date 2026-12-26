@@ -82,19 +82,20 @@ describe('embedding requests are paced the way the quota counts them', () => {
     expect(src).toMatch(/Google asks for/);
   });
 
-  it('the run names the refill, and does not forecast against observed progress', () => {
+  it('the run respects the refusal without promising a refill time', () => {
     const runner = read('src/lib/discovery/backfill-runner.ts');
     // A previous version of this message declared "~56 more days" while the panel
     // in the SAME view showed the count climbing 1,453 -> 1,553. Forewarning a wall
     // that the evidence contradicts is worse than saying nothing: it tells the owner
     // to stop waiting when waiting is exactly what works.
-    expect(runner).toMatch(/refills every minute/);
+    expect(runner).not.toMatch(/refills every minute/);
+    expect(runner).toMatch(/Math.max\(backoff,.*retryAfterMs/);
     // A press is idempotent and safe to repeat — the run must say the schedule
     // continues, never that nothing the owner does matters.
     expect(runner).toMatch(/[Ss]chedule continue/);
     expect(runner).not.toMatch(/more days at that ceiling/);
     // It must still be honest that quota is the limiter, not call it a fault.
-    expect(runner).toMatch(/not a fault in your catalogue/);
+    expect(runner).toMatch(/rate-limited.*scheduler will retry automatically/);
   });
 });
 

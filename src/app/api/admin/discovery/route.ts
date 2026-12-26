@@ -1,3 +1,4 @@
+import { getJob } from '@/lib/bulk-jobs';
 import { NextRequest, NextResponse } from 'next/server';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
@@ -142,13 +143,14 @@ export async function GET(req:NextRequest) {
       lexicalAvailable: ftsAvailable(),
     },
     coverage: {
+      resumeAfter: key ? Number(getJob('text-index').state.resumeAfter) || null : null,
       published,
       // Rows in the FTS5 index the lexical ranker actually searches. This is the
       // number that answers "does similarity search cover my catalogue?" when no
       // embedding key is configured.
       lexicalIndexed: (() => {
         try {
-          return (getDb().prepare('SELECT COUNT(*) c FROM product_search').get() as { c: number })?.c || 0;
+          return (getDb().prepare("SELECT COUNT(DISTINCT f.pid) c FROM product_search f JOIN products p ON f.pid=p.id WHERE p.status='published' AND p.deleted_at IS NULL").get() as { c: number })?.c || 0;
         } catch {
           return 0;
         }
@@ -346,6 +348,10 @@ export async function POST(req: NextRequest) {
   }
 
   if (action === 'backfill') {
+    const resumeAfter = Number(getJob('text-index').state.resumeAfter);
+    if (providerConfig().name === 'gemini' && resumeAfter > Date.now()) {
+      return NextResponse.json({ error: 'Description indexing is paused until the next eligible retry.', resumeAfter }, { status: 429 });
+    }
     const cfg = providerConfig();
     const limit = Math.max(1, Math.min(Number(body?.limit) || 40, 200));
     const started = Date.now();

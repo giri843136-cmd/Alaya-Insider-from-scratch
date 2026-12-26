@@ -20,6 +20,7 @@
  * into `products.current_price` would create a number that two loops disagree
  * about. Availability is the fact this page was missing.
  */
+import { productIndiaAsin } from '../amazon-price';
 import getDb from '../db';
 import { reconcilAvailability } from './availability';
 import type { SyncReport } from './plan';
@@ -59,14 +60,23 @@ export function reconcileAmazonAvailability(options: { dryRun?: boolean } = {}):
 
   let rows: Array<{ id: string; slug: string; name: string; asin: string; availability: string }> = [];
   try {
-    rows = db.prepare(`
-      SELECT p.id, p.slug, p.name,
-             TRIM(COALESCE(p.india_asin, '')) AS asin,
-             COALESCE(p.availability, '') AS availability
-        FROM products p
-       WHERE p.deleted_at IS NULL
-         AND TRIM(COALESCE(p.india_asin, '')) <> ''
-    `).all() as typeof rows;
+    // Use the same identifiers as the India price refresh. ASIN is an import
+    // field, while the catalogue stores the resolved affiliate URL.
+    const candidates = db.prepare(`
+      SELECT id, slug, name, india_affiliate_url, affiliate_url,
+             COALESCE(availability, '') AS availability
+        FROM products
+       WHERE deleted_at IS NULL
+         AND (india_affiliate_url LIKE '%amazon.in/%' OR affiliate_url LIKE '%amazon.in/%')
+    `).iterate() as Iterable<Omit<typeof rows[number], 'asin'> & {india_affiliate_url:string; affiliate_url:string}>;
+    for (const row of candidates) {
+      try {
+        const host = new URL(row.india_affiliate_url || row.affiliate_url).hostname;
+        if (host !== 'amazon.in' && !host.endsWith('.amazon.in')) continue;
+      } catch { continue; }
+      const asin = productIndiaAsin(row);
+      if (asin) rows.push({ ...row, asin });
+    }
   } catch {
     report.errors.push('products table is not readable yet');
     return report;

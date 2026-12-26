@@ -71,9 +71,10 @@ describe('the quota message does not contradict observed progress', () => {
     // contradicted. Forecasting from a rate limit is guessing dressed as a number.
     expect(runner).not.toMatch(/more days at that ceiling/);
     expect(runner).not.toMatch(/no retry can beat it/);
-    // It should say what is true: quota refills, the schedule spends it, and a
-    // press is a safe, useful way to keep the count moving.
-    expect(runner).toMatch(/refills every minute/);
+    // A 429 can last hours. Promise a scheduled retry without predicting a refill.
+    expect(runner).not.toMatch(/refills every minute/);
+    expect(runner).toMatch(/scheduler will retry automatically/);
+    expect(runner).toContain('resumeAfter');
     expect(runner).toMatch(/[Ss]chedule continue/);
   });
 });
