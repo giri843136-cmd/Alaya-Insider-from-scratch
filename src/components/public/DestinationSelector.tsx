@@ -1,5 +1,6 @@
 'use client';
 
+import { clickMarket, regionalLink } from '@/lib/retailer-destination';
 import { useState } from 'react';
 import PaidLinkTag from './PaidLinkTag';
 import HandoffNotice from './HandoffNotice';
@@ -107,10 +108,10 @@ export default function DestinationSelector({ product, compact = false }: Props)
   };
 
   const indiaDest = p.india_active
-    ? toDestination('in', p.india_affiliate_url || p.amazon_in_url)
+    ? toDestination('in', regionalLink(p.india_affiliate_url, p.amazon_in_url))
     : null;
   const usDest = p.global_active
-    ? toDestination('us', p.us_affiliate_url || p.amazon_us_url || p.global_affiliate_url)
+    ? toDestination('us', regionalLink(p.us_affiliate_url, p.amazon_us_url) || p.global_affiliate_url)
     : null;
 
   const extraDests = (Array.isArray(p.additional_retailers) ? p.additional_retailers : [])
@@ -139,15 +140,14 @@ export default function DestinationSelector({ product, compact = false }: Props)
     );
   }
 
-  const handleClick = (destination: string, store: string, d: Destination) => {
+  const handleClick = (d: Destination) => {
     setHandoff({ store: d.provider, viaHop: d.viaHop });
     // TASK 18: durable transport (sendBeacon, image-ping fallback) — replaces
     // bare fetch(), which the browser cancels when the tab unloads mid-request.
     try {
       sendClickBeacon({
         product_id: p.id,
-        destination_type: destination === 'india' ? 'india' : 'global',
-        store,
+        ...clickMarket(d.href, /^india$|^in$/i.test(d.countryLabel)),
         source_page: typeof window !== 'undefined' ? window.location.pathname : '',
       }, {analyticsProductSlug:p.slug});
     } catch {
@@ -182,7 +182,7 @@ export default function DestinationSelector({ product, compact = false }: Props)
       href={d.href}
       target="_blank"
       rel="noopener noreferrer nofollow sponsored"
-      onClick={() => handleClick(d.key === 'in' || /^india$|\bin\b/i.test(d.countryLabel) ? 'india' : 'global', d.key, d)}
+      onClick={() => handleClick(d)}
       className={
         isPrimary
           ? 'group block rounded-xl border p-5 transition-all duration-200 hover:shadow-md border-accent/15 bg-accent/[0.015] hover:border-accent/30'
