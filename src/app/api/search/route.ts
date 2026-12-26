@@ -11,6 +11,7 @@ import { FUZZY_POOL_LIMIT, buildFuzzyPool, type PoolDb } from '@/lib/search-cand
 import { normalizeSearchInput } from '@/lib/search-input';
 import { expandSearchAliases } from '@/lib/search-aliases';
 import { collapseSynonymousWords } from '@/lib/search-synonyms';
+import { productTypeFilter, productTypeIntent } from '@/lib/product-search-relevance';
 import { rateLimit, getClientIP } from '@/lib/rate-limit';
 import { recordSearchLog } from '@/lib/search-logging';
 import { serviceUnavailable } from '@/lib/api-failure';
@@ -50,7 +51,8 @@ async function handleSearch(req: NextRequest) {
   // and caps the length. The visitor's spelling is never rewritten here.
   // Shorthand the visitor typed ("b&o") is expanded to the words the catalogue
   // actually holds, before the LIKE pass, so both search and suggest agree.
-  const q = collapseSynonymousWords(expandSearchAliases(normalizeSearchInput(url.searchParams.get('q')).query));
+  const originalQuery = expandSearchAliases(normalizeSearchInput(url.searchParams.get('q')).query);
+  const q = collapseSynonymousWords(originalQuery);
   // JOB A (owner, 2026-11-20): the search-scope dropdown names a department
   // slug; the filter must cover that department's WHOLE subtree, so it walks
   // categories.parent_id recursively rather than matching one id.
@@ -90,7 +92,12 @@ async function handleSearch(req: NextRequest) {
   const deptFilter = dept
     ? ` AND (p.category_id IN (SELECT id FROM dept_tree) OR p.subcategory_id IN (SELECT id FROM dept_tree))`
     : '';
-  const productParams: any[] = dept ? [dept, s, s, s, s] : [s, s, s, s];
+  const intent = productTypeIntent(q, true);
+  const exactText = productTypeFilter(q, false, originalQuery) ?? {
+    sql: '(p.name LIKE ? OR b.name LIKE ? OR p.tags LIKE ? OR p.short_description LIKE ?)',
+    params: [s, s, s, s],
+  };
+  const productParams = [...(dept ? [dept] : []), ...exactText.params];
 
   // Fuzzy fallback (2026-11-19, owner: "what if customer enter any spellings
   // wrongly?"): the exact LIKE pass runs first and is untouched. Only when it
@@ -109,7 +116,7 @@ async function handleSearch(req: NextRequest) {
     SELECT ${PRODUCT_COLUMNS}
     FROM products p
     LEFT JOIN brands b ON p.brand_id = b.id
-    WHERE (p.name LIKE ? OR b.name LIKE ? OR p.tags LIKE ? OR p.short_description LIKE ?)
+    WHERE ${exactText.sql}
       AND p.status = 'published' AND p.deleted_at IS NULL${deptFilter}
     ORDER BY CASE WHEN LOWER(p.name)=LOWER(?) THEN 0 WHEN p.name LIKE ? THEN 1
       WHEN b.name LIKE ? THEN 2 ELSE 3 END, p.published_at DESC, p.id ASC
@@ -137,6 +144,7 @@ async function handleSearch(req: NextRequest) {
     const publishedRows = (db.prepare(
       `SELECT COUNT(*) AS n FROM products WHERE status = 'published' AND deleted_at IS NULL`,
     ).get() as { n: number }).n;
+    const typeGate = productTypeFilter(q, true);
     const poolQuery = (predicate: { sql: string; params: string[] } | null) =>
       db.prepare(`
         ${deptCte}
@@ -144,23 +152,26 @@ async function handleSearch(req: NextRequest) {
         FROM products p
         LEFT JOIN brands b ON p.brand_id = b.id
         WHERE p.status = 'published' AND p.deleted_at IS NULL${deptFilter}
+          ${typeGate ? `AND ${typeGate.sql}` : ''}
           ${predicate ? `AND ${predicate.sql}` : ''}
         LIMIT ${FUZZY_POOL_LIMIT}
-      `).all(...(dept ? [dept] : []), ...(predicate ? predicate.params : []));
+      `).all(...(dept ? [dept] : []), ...(typeGate?.params ?? []), ...(predicate ? predicate.params : []));
 
-    const words = parseQuery(q).content;
+    const words = [...parseQuery(q).content, ...(intent?.type ?? [])];
     // One candidate-pool implementation with the /products grid (src/lib/search-candidates.ts):
     // a small catalogue scans everything, a large one scans a bounded, relevance-filtered slice.
     const candidates = buildFuzzyPool(db as unknown as PoolDb, publishedRows, words, poolQuery);
 
-    const searchable = (row: any) => `${row.name} ${row.brand_name || ''} ${row.tags || ''} ${row.short_description || ''}`;
+    const searchable = (row: any) => intent
+      ? `${row.name} ${row.brand_name || ''}`
+      : `${row.name} ${row.brand_name || ''} ${row.tags || ''} ${row.short_description || ''}`;
     // Strict pass first: every meaningful word must land. Only if that finds
     // nothing does the relaxed pass run — a shopper who typed one wrong word
     // alongside three right ones still deserves the four-word product
     // ("away carry on cabin" → Away Carry-On), and relaxed hits score at half
     // weight so they can never outrank a strict match.
     let hits = rankByFuzzy(q, candidates as any[], searchable, limit);
-    if (!hits.length) hits = rankByFuzzy(q, candidates as any[], searchable, limit, { relax: true });
+    if (!hits.length && !intent) hits = rankByFuzzy(q, candidates as any[], searchable, limit, { relax: true });
     if (hits.length) {
       const seen = new Set((rawProducts as any[]).map((r) => r.id));
       const merged = [...(rawProducts as any[])];
@@ -191,7 +202,9 @@ async function handleSearch(req: NextRequest) {
     LIMIT 5
   `).all(s, s, s);
 
-  if ((articles as any[]).length === 0) {
+  // Do not invent vaguely similar secondary content for a known product type,
+  // or when a real product shelf already answers the shopper.
+  if ((articles as any[]).length === 0 && !intent && products.length === 0) {
     const pool = db.prepare(`
       SELECT id, title, slug, excerpt, featured_image, updated_at, test_method,
              test_period, reviewer_name, reviewer_date, verdict
@@ -227,7 +240,7 @@ async function handleSearch(req: NextRequest) {
     SELECT id, name, slug FROM categories WHERE name LIKE ? LIMIT 5
   `).all(s);
 
-  if ((categories as any[]).length === 0) {
+  if ((categories as any[]).length === 0 && !intent && products.length === 0) {
     const pool = db.prepare(`SELECT id, name, slug FROM categories LIMIT 500`).all();
     categories = rankByFuzzy(q, pool as any[], (c: any) => c.name, 5).map((hit) => hit.item);
     if ((categories as any[]).length) secondaryFuzzy = true;

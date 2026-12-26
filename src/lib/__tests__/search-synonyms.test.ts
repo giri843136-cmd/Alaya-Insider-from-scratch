@@ -15,7 +15,7 @@ import { collapseSynonymousWords } from '@/lib/search-synonyms';
 describe('collapseSynonymousWords', () => {
   it('collapses a same-family query to the most specific word', () => {
     expect(collapseSynonymousWords('jeans pant')).toBe('jeans');
-    expect(collapseSynonymousWords('denim pants')).toBe('denim');
+    expect(collapseSynonymousWords('denim pants')).toBe('denim jeans');
     expect(collapseSynonymousWords('pants jeans')).toBe('jeans');
     expect(collapseSynonymousWords('trouser pant')).toBe('trouser');
     expect(collapseSynonymousWords('jeans pant pant')).toBe('jeans');
@@ -31,6 +31,9 @@ describe('collapseSynonymousWords', () => {
     expect(collapseSynonymousWords('white pant')).toBe('white pant');
     expect(collapseSynonymousWords('jeans brand')).toBe('jeans brand');
     expect(collapseSynonymousWords('kurta pant')).toBe('kurta pant');
+    expect(collapseSynonymousWords('black jeans pants')).toBe('black jeans');
+    expect(collapseSynonymousWords('Levi’s black jeans pant')).toBe('Levi’s black jeans');
+    expect(collapseSynonymousWords('denim pants black')).toBe('denim jeans black');
   });
 
   it('ignores noise tokens rather than matching on them', () => {
@@ -40,5 +43,6 @@ describe('collapseSynonymousWords', () => {
 
   it('is idempotent', () => {
     expect(collapseSynonymousWords(collapseSynonymousWords('jeans pant'))).toBe('jeans');
+    expect(collapseSynonymousWords(collapseSynonymousWords('denim pants'))).toBe('denim jeans');
   });
 });

@@ -12,7 +12,7 @@
  *
  * So the pool is chosen by RELEVANCE instead of row order:
  *
- *   - a catalogue small enough that the cap covers it (≤ 1,000 published rows)
+ *   - a catalogue small enough that the cap covers it (≤ 500 published rows)
  *     scans everything — exactly today's behaviour, and cheapest;
  *   - a larger catalogue is filtered by a 3-character prefix of each meaningful
  *     query word. A typo in the tail of a word ("creusett") still shares its
@@ -28,7 +28,7 @@
 export const FUZZY_POOL_LIMIT = 500;
 
 /** At or below this many published rows, scan everything — the pool covers it. */
-export const SMALL_CATALOGUE_ROWS = 1_000;
+export const SMALL_CATALOGUE_ROWS = FUZZY_POOL_LIMIT;
 
 /** Columns a typo pass ranks on. Kept in one place so SQL and ranker agree. */
 export const FUZZY_COLUMNS = ['p.name', 'b.name', 'p.tags', 'p.short_description'] as const;
