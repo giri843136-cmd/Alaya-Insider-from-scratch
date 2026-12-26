@@ -145,7 +145,8 @@ export function reconcileFeed(
   });
 
   const work: Array<{ plan: SyncPlan; fact: FeedFact }> = [];
-  const unmatchedFacts: string[] = [];
+  const ourIds = new Set(ours.map(row => row.externalId));
+  let unmatchedFacts = 0;
 
   for (const row of ours) {
     const fact = row.externalId ? facts.get(row.externalId) ?? null : null;
@@ -186,9 +187,9 @@ export function reconcileFeed(
   }
 
   for (const id of facts.keys()) {
-    if (!ours.some((r) => r.externalId === id)) unmatchedFacts.push(id);
+    if (!ourIds.has(id)) unmatchedFacts += 1;
   }
-  report.unmatched = unmatchedFacts.length;
+  report.unmatched = unmatchedFacts;
 
   // Biggest drop first — this list is what a promotion picks from.
   report.drops.sort((a, b) => b.pct - a.pct);
