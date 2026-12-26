@@ -1,3 +1,4 @@
+import { parseBudget } from './search-budget';
 /**
  * SEARCH SUGGESTIONS — the ranking brain behind the header autocomplete.
  *
@@ -145,6 +146,10 @@ export function buildSuggestions(
   const { query } = normalizeSearchInput(rawQuery);
   if (!query) return { suggestions: [], didYouMean: null, query: '' };
 
+  if (parseBudget(query)) {
+    const href = suggestionHref('query', query) + (options.dept ? '&dept=' + encodeURIComponent(options.dept) : '');
+    return {query, suggestions:[{type:'query', label:query, sublabel:'Search by budget', href, score:5}], didYouMean:null};
+  }
   const needle = fold(expandSearchAliases(query));
   const matchQuery = collapseSynonymousWords(expandSearchAliases(query));
   const productNeedle = fold(matchQuery);

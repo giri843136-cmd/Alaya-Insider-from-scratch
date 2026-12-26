@@ -1,3 +1,6 @@
+import { headers } from 'next/headers';
+import { resolveVisitorStore } from '@/lib/geo';
+import { parseBudget } from '@/lib/search-budget';
 import { keys,labels,parseRefinements } from '@/lib/shop-filters';
 import Link from 'next/link';
 import ProductCard from '@/components/public/ProductCard';
@@ -101,7 +104,9 @@ export default async function ProductsPage({ searchParams }: Props) {
     trending: first(sp.trending),
   };
 
-  const data = await getProductsPageData(query);
+  const store = parseBudget(query.search) ? resolveVisitorStore(await headers()).store : undefined;
+  const budget = parseBudget(query.search, store);
+  const data = await getProductsPageData({...query, store});
   const facets = getFilterFacets();
   const total = data.total;
 
@@ -113,10 +118,10 @@ export default async function ProductsPage({ searchParams }: Props) {
 
   // Pagination/filter URLs: state lives in the URL, so filtered views are
   // shareable and crawlable, and back/forward works.
-  const pageLink = (p: number) => {
+  const pageLink = (p: number, search = query.search) => {
     const params = new URLSearchParams();
     const pairs: Record<string, string> = {
-      search: query.search,
+      search,
       ...query.refinements,
       atelier: query.atelier,
       category: query.category,
@@ -281,7 +286,8 @@ export default async function ProductsPage({ searchParams }: Props) {
               <span aria-hidden="true" className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-line bg-white text-ink-muted">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
               </span>
-              <p className="mt-4 font-display text-xl text-accent">No products found</p>
+              <p className="mt-4 font-display text-xl text-accent">{budget ? 'No recent prices match this budget' : 'No products found'}</p>
+              {budget && <Link className="btn btn-primary mt-3" href={pageLink(1, budget.term)}>Browse without this budget</Link>}
               <p className="mt-2 text-sm text-ink-muted">Try a broader search or remove a filter.</p>
               {hasFilters && (
                 <Link href="/products" className="btn btn-primary mt-6">Clear filters</Link>

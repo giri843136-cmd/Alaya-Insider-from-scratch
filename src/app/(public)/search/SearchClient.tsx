@@ -46,6 +46,7 @@ export default function SearchClient({
   const [results, setResults] = useState<any>(() => isSearchResponse(initialResults) ? initialResults : null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(() => initialError ? SEARCH_FAILURE_MESSAGE : null);
+  const [photosOnly, setPhotosOnly] = useState(false);
   const [retryCount, setRetryCount] = useState(0);
   /**
    * MOTION GATE: the server already rendered the first result set into the HTML.
@@ -116,6 +117,12 @@ export default function SearchClient({
     ? ['Phone bag', 'iPhone wallet', 'Earbuds']
     : /\blaptops?\b/i.test(normalizedQuery) ? ['Laptop backpack', 'Laptop sleeve', 'Laptop bag']
     : /\bcameras?\b/i.test(normalizedQuery) ? ['Camera bag'] : [];
+  const photographed = products.filter((item: {primary_image?:string}) => Boolean(item.primary_image?.trim()));
+  const canTogglePhotos = photographed.length > 0 && photographed.length < products.length;
+  const visibleProducts = canTogglePhotos && photosOnly ? photographed : products;
+  const budget = results?.budget;
+  const withoutBudget = new URLSearchParams({q: budget?.term || normalizedQuery});
+  if (dept) withoutBudget.set('dept', dept);
   const hasResults = products.length > 0 || articles.length > 0 || categories.length > 0;
 
   return (
@@ -174,6 +181,13 @@ export default function SearchClient({
 
         {!loading && !error && active && results && (
           <div key={resultsVersion} className={resultsVersion > 0 ? 'fade-in-up' : undefined}>
+            {budget && (
+              <section className="mb-6 rounded-2xl border border-line bg-paper p-5">
+                <h2 className="font-display text-xl">{products.length ? 'Budget applied' : 'No recent prices match your budget'}</h2>
+                <p className="my-2 text-sm">Only {budget.currency} prices updated within 24 hours qualify. Confirm the final price at the retailer.</p>
+                <Link className="underline underline-offset-4" href={`/search?${withoutBudget}`}>See {budget.term} at all prices</Link>
+              </section>
+            )}
             {/* Typo tolerance is stated, never silent: a visitor who typed
                 "difusor" is told these are close matches, not exact ones. */}
             {results.fuzzy && hasResults && (
@@ -195,12 +209,19 @@ export default function SearchClient({
                 <div className="mb-5 flex items-end justify-between">
                   <h2 className="font-display text-2xl tracking-[-0.015em] text-accent">Products</h2>
                   <div className="search-options">
-                    <span>{products.length} shown</span>
+                    <span aria-live="polite">{visibleProducts.length} shown</span>
                     <Link className="underline underline-offset-4" href={`/products?${catalogueParams}`}>All results &amp; filters</Link>
                   </div>
                 </div>
+                {canTogglePhotos && (
+                  <button type="button" aria-pressed={photosOnly} onClick={() => setPhotosOnly(v => !v)}
+                    className={`mb-4 inline-flex min-h-11 items-center gap-2 rounded-full border border-line px-4 text-sm ${photosOnly ? 'bg-ink text-white' : 'bg-paper text-ink'}`}>
+                    <span aria-hidden="true">{photosOnly ? '✓' : '○'}</span>
+                    With photos only ({photographed.length} of {products.length})
+                  </button>
+                )}
                 <div className="grid grid-cols-1 gap-5 product-grid sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
-                  {products.map((p: any) => (
+                  {visibleProducts.map((p: any) => (
                     <ProductCard key={p.id ?? p.slug} product={p} />
                   ))}
                 </div>
@@ -243,7 +264,7 @@ export default function SearchClient({
               </section>
             )}
 
-            {!products.length && (dept || alternatives.length > 0 || hasResults) && (
+            {!budget && !products.length && (dept || alternatives.length > 0 || hasResults) && (
               <section className="mb-6 rounded-2xl border border-line bg-paper p-6">
                 <h2 className="font-display text-xl">No matching products for “{normalizedQuery}”{dept ? ' in this department' : ''}</h2>
                 {alternatives.length > 0 && <p className="mt-2 text-sm text-ink-muted">Looking for accessories instead?</p>}
@@ -254,7 +275,7 @@ export default function SearchClient({
                 </div>
               </section>
             )}
-            {!hasResults && !dept && !alternatives.length && (
+            {!budget && !hasResults && !dept && !alternatives.length && (
               <div className="rounded-[28px] border border-line bg-paper px-6 py-20 text-center" role="alert">
                 <p className="font-display text-xl text-accent">No results for “{query}”</p>
                 <p className="mt-2 text-sm text-ink-muted">
