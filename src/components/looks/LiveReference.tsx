@@ -30,7 +30,7 @@ export default function LiveReference({all,male,available,photo,focus}:{
       }}>Reset view</button>}
       {!ready&&<ReferencePhoto src={photo.image} title={photo.title} priority/>}
       {!failed&&<FittedView files={files} male={male} stylePieces={exact?undefined:all}
-        title={(exact?'Fitted preview':'Illustrative colour study')+' · '+title} onReady={show} onFailure={fallback}/>}
+        title={(exact?'Fitted preview':'Generated 3D outfit')+' · '+title} onReady={show} onFailure={fallback}/>}
       {(!ready||!exact)&&item&&<a className={css.inset} href={'/product/'+item.slug}
         style={{top:Math.max(19,Math.min(81,heightFor(item.role)))+'%'}} aria-label={'View selected '+item.name}>
         {broken!==item.image&&<img key={item.image} src={item.image} alt={item.name} onError={()=>setBroken(item.image)} referrerPolicy="no-referrer"/>}
@@ -42,7 +42,7 @@ export default function LiveReference({all,male,available,photo,focus}:{
         <strong>{ready?(male?'3D display form':'Bordeaux · 3D style study'):'Style reference'}</strong>
         {item?' · '+item.name+'. ':''}
         {pending?'Photo pending verification. ':''}
-        {ready?'Illustrative shapes and colours only. Fit and details may differ. Drag to turn, pinch to zoom or double-click a detail.':
+        {ready?'Generated from product details and available fabric samples. Cut, print and fit are estimates. Drag to turn, pinch to zoom or double-click a detail.':
           'The portrait shows a similar outfit.'}
       </>}
     </span>

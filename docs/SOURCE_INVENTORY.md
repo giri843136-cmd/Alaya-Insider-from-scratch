@@ -1,5 +1,10 @@
 # ALAYA INSIDER — First-Party Source File Inventory
 
+## 2026-12-26 · Generated garment previews
+
+New tailor.ts and textile.ts in components/looks, lib/fabric-sample.ts, api/looks/fabric and associated regression tests.
+
+
 ## 2026-12-26 · Discovery schedule recovery
 
 Discovery workflow, catalogue photo script, bulk job helpers, vector index, backfill runner, init, recovery timer, admin response and tests.

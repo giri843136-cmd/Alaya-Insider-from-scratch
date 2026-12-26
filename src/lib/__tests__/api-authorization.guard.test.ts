@@ -47,6 +47,8 @@ const PUBLIC_ROUTES: Record<string, string> = {
     'Public stock/availability lookup used by product pages for anonymous visitors.',
   '/api/products/room':
     'Read-only GET for a fixed list of showroom scenes. Rate limited and restricted to published, active products with public name, image, category and slug.',
+  '/api/looks/fabric':
+    'Read-only rate-limited GET for public 3D previews. Only a 36 by 36 RGB swatch from a published clothing slug and approved source. No customer data, arbitrary URLs or writes.',
   '/api/looks/asset':
     'Read-only rate-limited public model viewer. Only fixed display bodies and embedded GLBs for published product slugs in the dedicated fitting directory can be served.',
   '/api/looks':
