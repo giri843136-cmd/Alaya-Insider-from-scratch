@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { adminFetch } from '@/lib/admin-auth-context';
 import PhotoRepairQueue from '@/components/admin/PhotoRepairQueue';
+import GrowthWorklist from '@/components/admin/GrowthWorklist';
 import { useState, useEffect } from 'react';
 
 export default function AdminAnalytics() {
@@ -53,6 +54,7 @@ export default function AdminAnalytics() {
         </details>}
         {data.gaps.photos && <PhotoRepairQueue />}
       </section>}
+      {data?.health && <GrowthWorklist />}
       {data?.health?.coverage?.length > 0 && <details className="mb-4 rounded-xl border border-stone-200 bg-white p-4">
         <summary className="cursor-pointer font-semibold">Department coverage and drafts</summary>
         <p className="my-3 text-sm">Counts use the primary department. Deleted and archived items are excluded. Check the listing and retailer before publishing.</p>
