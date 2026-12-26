@@ -228,6 +228,21 @@ function rewriteRequest(url: URL, forwardedHeaders?: Headers) {
 function gateway(request: NextRequest, forwardedHeaders?: Headers) {
   let { pathname } = request.nextUrl;
 
+  // Search Console 2026-12-26: these retired navigation URLs have exact live
+  // replacements. Redirect both slash forms in one hop, retaining attribution.
+  // Do not redirect unrelated retired products, brands or editorial pages.
+  if (request.method === 'GET' || request.method === 'HEAD') {
+    const legacy = pathname.replace(/\/+$/, '');
+    const target = legacy === '/shop' ? '/products' : legacy === '/wishlist' ? '/saved' : null;
+    if (target) {
+      const res = NextResponse.redirect(new URL(target + request.nextUrl.search, request.nextUrl.origin), 308);
+      res.headers.set('Cache-Control', 'private, no-cache, max-age=0, must-revalidate');
+      res.headers.set('CDN-Cache-Control', 'no-store');
+      res.headers.set('Surrogate-Control', 'no-store');
+      return res;
+    }
+  }
+
   // ── Agent negotiation: `Accept: text/markdown` (2026-11-24) ─────────────
   // An assistant asking for a page in markdown gets the markdown twin instead
   // of HTML. A browser sends `text/html` and never enters this branch, so the
