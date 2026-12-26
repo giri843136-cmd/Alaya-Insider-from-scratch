@@ -224,7 +224,7 @@ body {
 .ad-main { min-width: 0; }
 .ad-rail { display: none; }
 
-@media (min-width: 1440px) {
+@media (min-width: 1440px) and (min-height: 760px) {
   .ad-shell--rails {
     grid-template-columns: 172px minmax(0, 1200px) 172px;
     column-gap: 24px;
@@ -236,6 +236,15 @@ body {
     position: sticky;
     top: calc(var(--header-h) + 20px);
     padding-block: 4px;
+  }
+  .ad-rail__heading {
+    margin: 0 auto 6px;
+    width: 160px;
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 10px;
+    letter-spacing: .12em;
+    text-transform: uppercase;
   }
   .ad-rail__unit,
   .ad-rail__placeholder {

@@ -59,7 +59,8 @@ export default function ProductCard({ product, index = 0, bestMatch = false }: P
   ) || '';
 
   return (
-    <article data-catalogue-id={p.id}
+    <article
+      data-product-selection={p.id}
       className="shop-card group relative !p-2.5"
       /* Entrance motion, one property pair (opacity + translateY), staggered by
          position and played once. The card's hover behaviour is untouched: the

@@ -53,28 +53,35 @@ const directive = (csp: string, name: string) =>
 describe('ADSENSE — the tag itself', () => {
   const layout = read('src/app/layout.tsx');
 
-  test('the root layout emits the publisher tag in <head>', () => {
-    expect(layout).toContain('adsbygoogle.js?client=${ADSENSE_CLIENT}');
-    expect(layout).toContain("from '@/lib/adsense'");
-    // Same element, not merely somewhere in the file.
-    const at = layout.indexOf('adsbygoogle.js');
-    const block = layout.slice(Math.max(0, at - 400), at + 200);
-    expect(block).toContain('async');
-    expect(block).toContain('nonce={nonce}');
-    expect(block).toContain('crossOrigin="anonymous"');
-    // …and it is above </head>, i.e. Google can find it on every page.
-    expect(layout.indexOf('adsbygoogle.js')).toBeLessThan(layout.indexOf('</head>'));
+  test('the root layout verifies ownership with metadata, never an automatic ad script', () => {
+    expect(layout).toContain('name="google-adsense-account" content={ADSENSE_CLIENT}');
+    expect(layout).not.toContain('adsbygoogle.js');
+    const shell=read('src/components/public/AdRailShell.tsx');
+    expect(shell).toContain('adsbygoogle.js?client=${config.client}');
+    expect(shell).toContain('loadAds&&<Script');
+    expect(shell).toContain('nonce={nonce}');
+    expect(shell).toContain('crossOrigin="anonymous"');
+    expect(shell).toContain('strategy="afterInteractive"');
   });
 
-  test('the publisher id is overridable, never required, from the environment', () => {
+  test('the publisher id is validated and overridable', () => {
     const config = read('src/lib/adsense.ts');
     expect(config).toContain('process.env.NEXT_PUBLIC_ADSENSE_CLIENT');
     expect(config).toContain(PUBLISHER);
+    const {publisherId}=require('@/lib/adsense');
+    expect(publisherId('ca-pub-7090503841398350')).toBe(PUBLISHER);
+    expect(publisherId('https://evil.test')).toBe('');
   });
 
-  test('no ads on the admin screens', () => {
+  test('no ads on admin, product, search, comparison, checkout-like or legal pages', () => {
+    const {eligibleAdPage}=require('@/lib/adsense');
+    for(const p of ['/admin','/admin/login','/search','/product/phone','/compare','/saved','/looks','/showroom','/privacy-policy','/cookie-policy','/contact','/terms','/discover'])
+      expect(eligibleAdPage(p)).toBe(false);
+    for(const p of ['/','/products','/category/fashion','/journal','/journal/buying-guide','/brand/nike','/collections/editors'])
+      expect(eligibleAdPage(p)).toBe(true);
+    expect(eligibleAdPage('/products','search=phone')).toBe(false);
+    expect(eligibleAdPage('/products','page=2')).toBe(true);
     expect(layout).toContain("pathname.startsWith('/admin')");
-    expect(layout).toContain('showAds &&');
   });
 
   test('the proxy tells the layout which path it is rendering', () => {

@@ -1,4 +1,6 @@
 import { measurementId } from '@/lib/storefront-settings';
+import {AD_SETTING_KEYS,validateAdSettings} from '@/lib/adsense';
+import {getAdConfiguration,readAdPolicyUpdated,readAdSettingValues} from '@/lib/adsense-server';
 import { NextRequest, NextResponse } from 'next/server';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
@@ -18,7 +20,7 @@ export async function GET() {
   const settings = db.prepare('SELECT * FROM site_settings').all() as any[];
   const obj: Record<string, string> = {};
   settings.forEach(s => obj[s.key] = s.value);
-  return NextResponse.json({ settings: obj });
+  return NextResponse.json({ settings: obj, advertising:getAdConfiguration(db) });
 }
 
 export async function PUT(req: NextRequest) {
@@ -50,12 +52,19 @@ export async function PUT(req: NextRequest) {
   try {
     const db = getDb();
 
+    if(AD_SETTING_KEYS.some(key=>Object.prototype.hasOwnProperty.call(settings,key))){
+      const adValues={...readAdSettingValues(db),...settings};
+      const error=validateAdSettings(adValues,readAdPolicyUpdated(db));
+      if(error)return NextResponse.json({error},{status:400});
+    }
     const stmt = db.prepare(`INSERT INTO site_settings (key, value, group_name, updated_at) VALUES (?, ?, ?, datetime('now'))
       ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`);
 
-    for (const [key, value] of Object.entries(settings)) {
-      stmt.run(key, String(value), 'general');
-    }
+    db.transaction(()=>{
+      for (const [key, value] of Object.entries(settings)) {
+        stmt.run(key, String(value), 'general');
+      }
+    })();
 
     invalidateContent('settings');
     return NextResponse.json({ success: true });
