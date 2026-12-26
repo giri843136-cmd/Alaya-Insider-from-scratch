@@ -3,6 +3,7 @@ import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { v4 as uuid } from 'uuid';
 import { safeOutboundUrl } from '@/lib/outbound-url';
+import { clickMarket } from '@/lib/retailer-destination';
 import { withAffiliateTracking } from '@/lib/outbound-url';
 import { getClientIP, rateLimit } from '@/lib/rate-limit';
 import { resolveVisitorStore } from '@/lib/geo';
@@ -64,25 +65,26 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
     const candidates = destination === 'india'
       ? [
           ...(indiaEnabled ? [product.india_affiliate_url] : []),
-          ...(globalEnabled ? [product.global_affiliate_url, product.affiliate_url] : []),
+          ...(globalEnabled ? [product.global_affiliate_url, product.us_affiliate_url, product.affiliate_url] : []),
         ]
-      : (globalEnabled ? [product.global_affiliate_url, product.affiliate_url] : []);
+      : (globalEnabled ? [product.global_affiliate_url, product.us_affiliate_url, product.affiliate_url] : []);
     const redirectUrl = candidates.map(safeOutboundUrl).find(Boolean) || '';
 
     if (redirectUrl) {
       const visitor = resolveVisitorStore(req.headers);
-      const store = destination === 'india' ? 'in' : (visitor.store === 'us' ? 'us' : 'in');
+      const { store, destination_type: market } = clickMarket(redirectUrl,
+        indiaEnabled && redirectUrl === safeOutboundUrl(product.india_affiliate_url));
       // Track click with destination type — only when we really send them away.
       db.prepare(`INSERT INTO affiliate_clicks (id, product_id, destination_type, source_page, device, user_agent, referrer, clicked_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now'))`)
-        .run(uuid(), product.id, destination, sourcePage, device, ua, sourcePage);
+        .run(uuid(), product.id, market, sourcePage, device, ua, sourcePage);
       db.prepare(`INSERT INTO amazon_clicks (id, product_id, store, country, created_at)
         VALUES (?, ?, ?, ?, datetime('now'))`)
         .run(uuid(), product.id, store, visitor.country);
 
       // Update counters
       db.prepare('UPDATE products SET click_count = click_count + 1 WHERE id = ?').run(product.id);
-      if (destination === 'india') {
+      if (market === 'india') {
         db.prepare('UPDATE products SET india_click_count = india_click_count + 1 WHERE id = ?').run(product.id);
       } else {
         db.prepare('UPDATE products SET global_click_count = global_click_count + 1 WHERE id = ?').run(product.id);

@@ -22,6 +22,7 @@
  */
 
 import { ADMITAD_HOSTS, safeOutboundUrl, withAffiliateTracking } from './outbound-url';
+import { isAmazonShortHost } from './store-labels';
 import { assertPublicRemoteUrl } from './remote-fetch-guard';
 
 /** Link shorteners the owner listed; they are resolved, not guessed at. */
@@ -105,6 +106,11 @@ export function inspectAffiliateUrl(raw: string): LinkFacts {
     };
   }
 
+  if (isAmazonShortHost(host)) {
+    return { ...base, kind: 'shortener', network: 'amazon',
+      issues: ['Amazon short link. The marketplace and tag require verification in Associates.'] };
+  }
+
   if (SHORTENERS[host]) {
     return {
       ...base,
@@ -176,7 +182,7 @@ export function inspectAffiliateUrl(raw: string): LinkFacts {
     };
   }
 
-  if (/^(?:.+\.)?amazon\.(com|in)$/.test(host) || host === 'amzn.to') {
+  if (/^(?:.+\.)?amazon\.(com|in)$/.test(host)) {
     const tag = url.searchParams.get('tag') || '';
     return {
       ...base,
@@ -186,7 +192,7 @@ export function inspectAffiliateUrl(raw: string): LinkFacts {
       destination: url.toString(),
       destinationOk: true,
       tracked: Boolean(tag),
-      issues: [...base.issues, ...(tag ? [] : ['no Associates tag — this link pays nobody'])],
+      issues: [...base.issues, ...(tag ? [] : ['No tag stored. Check the final button URL for its Amazon Associates tag.'])],
     };
   }
 
@@ -221,7 +227,7 @@ export async function checkAffiliateUrl(
   const fetchImpl = deps.fetchImpl ?? ((u, init) => fetch(u, init));
   const timeoutMs = deps.timeoutMs ?? 8000;
   const facts = inspectAffiliateUrl(raw);
-  if (facts.kind === 'invalid') {
+  if (facts.kind === 'invalid' || facts.network === 'amazon') {
     return { ...facts, reachable: false, ms: Date.now() - started, hops: 0 };
   }
 

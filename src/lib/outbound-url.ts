@@ -84,6 +84,16 @@ export function withAffiliateTracking(raw: string, slug: string): string {
   } catch {
     return raw;
   }
+  // A raw stored product URL can take precedence over the enriched Amazon URL.
+  // Only repair a missing tag on an exact local product link. Never change ASIN or market.
+  const market = url.hostname.toLowerCase().replace(/^www\./, '');
+  if ((market === 'amazon.in' || market === 'amazon.com') &&
+      url.protocol === 'https:' && !url.port && !url.username && !url.password &&
+      /\/(?:dp|gp\/product|gp\/aw\/d)\/[a-z0-9]{10}(?:\/|$)/i.test(url.pathname) &&
+      !url.searchParams.getAll('tag').some(value => value.trim())) {
+    url.searchParams.set('tag', market === 'amazon.in' ? 'alayainsider-21' : 'alayainsider-20');
+    return url.toString();
+  }
   if (!ADMITAD_HOSTS.has(url.hostname.toLowerCase())) return raw;
   if (!url.searchParams.get('subid')) url.searchParams.set('subid', 'alayainsider');
   if (!url.searchParams.get('subid1')) {
