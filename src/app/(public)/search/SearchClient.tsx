@@ -180,7 +180,9 @@ export default function SearchClient({
         )}
 
         {!loading && !error && active && results && (
-          <div key={resultsVersion} className={resultsVersion > 0 ? 'fade-in-up' : undefined}>
+          <div key={resultsVersion} className={resultsVersion > 0 ? 'fade-in-up' : undefined}
+            data-shopping-search={products.length} data-shopping-photos={photographed.length}
+            data-shopping-scoped={dept?'1':'0'} data-shopping-fuzzy={results.fuzzy?'1':'0'}>
             {budget && (
               <section className="mb-6 rounded-2xl border border-line bg-paper p-5">
                 <h2 className="font-display text-xl">{products.length ? 'Budget applied' : 'No recent prices match your budget'}</h2>

@@ -19,10 +19,11 @@
  */
 export const dynamic = 'force-dynamic';
 
-const PUBLISHER_ID = 'pub-7090503841398350';
+import {ADSENSE_CLIENT} from '@/lib/adsense';
+const PUBLISHER_ID = ADSENSE_CLIENT.replace(/^ca-/,'');
 
 export function GET() {
-  const body = [`google.com, ${PUBLISHER_ID}, DIRECT, f08c47fec0942fa0`, ''].join('\n');
+  const body = PUBLISHER_ID ? [`google.com, ${PUBLISHER_ID}, DIRECT, f08c47fec0942fa0`, ''].join('\n') : '';
 
   return new Response(body, {
     status: 200,
