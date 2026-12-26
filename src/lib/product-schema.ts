@@ -6,6 +6,8 @@
  */
 
 import { stripProductDescriptionClaims, hasArticleTestBasis, hasComparativeBasis, descriptionOpinionBasis } from '@/lib/seo';
+import { isPermittedSupplierImageLink, LINKED_IMAGE_SOURCE } from './linked-supplier-images';
+import { mpIdFromSlug, mpIdFromUrl } from './mp-id';
 import { SITE_URL } from '@/lib/structured-data';
 
 export interface SchemaProductInput {
@@ -13,6 +15,7 @@ export interface SchemaProductInput {
   short_description?: string;
   brand_name?: string;
   primary_image?: string;
+  image_source?: string;
   slug?: string;
   /** Ignored on purpose — see module docblock. */
   live_price?: unknown;
@@ -84,9 +87,8 @@ export function buildProductSchema(p: SchemaProductInput): Record<string, any> {
   }
   if (p.brand_name) schema.brand = { '@type': 'Brand', name: jsonLdSafeText(p.brand_name) };
 
-  // Image: local assets only. Relative /uploads paths are resolved against
-  // NEXT_PUBLIC_SITE_URL when available; any off-site (Amazon/brand CDN)
-  // URL is dropped rather than asserted in structured data.
+  // Local assets or an explicitly permissioned supplier image whose
+  // marketplace identifier matches this exact listing.
   //
   // The image origin falls back to the app's canonical SITE_URL (the same
   // default sitemap.ts, canonicalMeta and ogMeta already use) so a storefront
@@ -110,7 +112,9 @@ export function buildProductSchema(p: SchemaProductInput): Record<string, any> {
       : false;
     if (isRootRelative) {
       schema.image = `${site}${raw}`;
-    } else if (isOnSite) {
+    } else if (isOnSite || (p.image_source === LINKED_IMAGE_SOURCE &&
+      raw.startsWith('https://img.tatacliq.com/') && isPermittedSupplierImageLink(raw) &&
+      mpIdFromSlug(p.slug || '') && mpIdFromSlug(p.slug || '') === mpIdFromUrl(raw))) {
       schema.image = raw;
     }
   }

@@ -58,6 +58,23 @@ const rows: [string, string, string | null, string][] = [
   ['fryer','Inalsa Black Double Basket Air Fryer 2800W',null,''],
   ['liner','Silicone Air Fryer Liner',null,''],
   ['sneaker','Nike Air Max Sneaker',null,'Air free accessorize'],
+  ['mouse-shirt','Mouse Grey Polo T-Shirt',null,''],
+  ['mouse','Logitech Wireless Mouse',null,''],
+  ['brush','Scalp Massage Shampoo Brush Green',null,''],
+  ['smart','Timex Unisex Smart Watch',null,''],
+  ['timex','Timex Unisex Smartwatch',null,''],
+  ['analog','Timex Analog Watch',null,''],
+  ['formal','Blue Linen Regular Fit Shirt',null,''],
+  ['tee','Blue Cotton T-Shirt',null,''],
+  ['mobile','Apple iPhone 15 128GB',null,''],
+  ['android','Pixel 9 Smartphone',null,''],
+  ['case','Leather Case for iPhone 15',null,''],
+  ['wallet','Cross Black iPhone Small Leather Mag Safe Wallet for iPhone',null,''],
+  ['camera-bag','Guess Noelle Camera Cross Body Bag',null,''],
+  ['satchel','Harmony Satchel',null,'Fits a smartphone and AirPods'],
+  ['curtain','Grey Door Curtain',null,'Wash in washing machine'],
+  ['platter','Tabletop Serving Platter',null,''],
+  ['gold','PC Jeweller Satvik Gold Pendant',null,''],
   ['sony','Sony WH-1000XM5 Wireless Headphones',null,''],
   ['sunscreen','Aqualogica Radiance+ Dewy Sunscreen SPF 50',null,''],
 ];
@@ -80,6 +97,13 @@ describe('public product search honours cross-department intent', () => {
   });
 
   const cases: [string, string[]][] = [
+    ['shirt',['formal']], ['t shirt',['tee','mouse-shirt']], ['t-shirt',['tee','mouse-shirt']], ['iphone 16 case',[]],
+    ['smart watch',['smart','timex']], ['smartwatch',['smart','timex']],
+    ['shampoo',[]], ['mouse',['mouse']],
+    ['__',[]], ['%%',[]], ['phone',['mobile','android']], ['smartphone',['mobile','android']],
+    ['iPhone 15',['mobile']], ['iPhone 16',[]], ['iPhone case',['case']], ['case for iPhone',['case']],
+    ['airpods',[]], ['camera',[]], ['camera bag',['camera-bag']],
+    ['washing machine',[]], ['tablet',[]], ['tv',[]],
     ['laptop',['laptop','laptop-title']],
     ['laptop tote',['tote-1','tote-2','tote-3','tote-4','tote-5','tote-6']],
     ['laptop desk',['desk']],
@@ -116,6 +140,9 @@ describe('public product search honours cross-department intent', () => {
   }, 120_000);
 
   it.each([
+    ['smartwatch', ['smart','timex']],
+    ['t-shirt', ['tee','mouse-shirt']],
+    ['phone', ['android','mobile']],
     ['laptop', ['laptop','laptop-title']],
     ['football ball', ['football','football-title','soccer-ball','football-category']],
   ] as [string, string[]][])('%s autocomplete and local suggestions refuse the live lookalikes', (query, expected) => {

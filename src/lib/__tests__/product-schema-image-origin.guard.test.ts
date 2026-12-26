@@ -74,3 +74,11 @@ describe('Product JSON-LD image origin', () => {
     expect(json).not.toMatch(/aggregateRating|"offers"/);
   });
 });
+
+it('only includes a supplier photo with explicit provenance and the listing ID', () => {
+  const primary_image = 'https://img.tatacliq.com/images/i22/MP000000012345678_437Wx649H_2026.jpeg';
+  const row = { primary_image, name: 'Shirt', slug: 'shirt-mp000000012345678', image_source: 'supplier-permissioned' };
+  expect(buildProductSchema(row).image).toBe(primary_image);
+  expect(buildProductSchema({...row, image_source: ''}).image).toBeUndefined();
+  expect(buildProductSchema({...row, slug: 'shirt-mp000000012345679'}).image).toBeUndefined();
+});

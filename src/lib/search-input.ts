@@ -59,3 +59,8 @@ export function normalizeSearchInput(raw: string | null | undefined): Normalized
 export function hasSearchableText(raw: string | null | undefined): boolean {
   return normalizeSearchInput(raw).usable;
 }
+
+/** Literal user input for LIKE predicates with ESCAPE '!'. */
+export function searchPattern(query: string): string {
+  return '%' + query.replace(/[!%_]/g, '!$&') + '%';
+}

@@ -1,3 +1,4 @@
+import {listingPhoto} from '@/lib/supplier-photo-lookup';
 import { NextRequest, NextResponse } from 'next/server';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
@@ -8,7 +9,7 @@ import { publicProducts } from '@/lib/public-product';
 import { stripTitleClaims, stripExcerptClaims, hasArticleTestBasis, hasComparativeBasis, yearTitleIsRefreshed } from '@/lib/seo';
 import { rankByFuzzy, suggestQuery, foldWords, parseQuery } from '@/lib/fuzzy-match';
 import { FUZZY_POOL_LIMIT, buildFuzzyPool, type PoolDb } from '@/lib/search-candidates';
-import { normalizeSearchInput } from '@/lib/search-input';
+import { normalizeSearchInput, searchPattern } from '@/lib/search-input';
 import { expandSearchAliases } from '@/lib/search-aliases';
 import { collapseSynonymousWords } from '@/lib/search-synonyms';
 import { productTypeFilter, productTypeIntent, productTypeMatchesName } from '@/lib/product-search-relevance';
@@ -80,7 +81,7 @@ async function handleSearch(req: NextRequest) {
   const limit = Number.isFinite(limitParam) && limitParam > 0 ? Math.min(limitParam, 24) : 24;
 
   const db = getDb();
-  const s = `%${q}%`;
+  const s = searchPattern(q);
 
   const deptCte = dept
     ? `WITH RECURSIVE dept_tree(id) AS (
@@ -94,7 +95,7 @@ async function handleSearch(req: NextRequest) {
     : '';
   const intent = productTypeIntent(q, true);
   const exactText = productTypeFilter(q, false, originalQuery) ?? {
-    sql: '(p.name LIKE ? OR b.name LIKE ? OR p.tags LIKE ? OR p.short_description LIKE ?)',
+    sql: "(p.name LIKE ? ESCAPE '!' OR b.name LIKE ? ESCAPE '!' OR p.tags LIKE ? ESCAPE '!' OR p.short_description LIKE ? ESCAPE '!')",
     params: [s, s, s, s],
   };
   const productParams = [...(dept ? [dept] : []), ...exactText.params];
@@ -118,8 +119,8 @@ async function handleSearch(req: NextRequest) {
     LEFT JOIN brands b ON p.brand_id = b.id
     WHERE ${exactText.sql}
       AND p.status = 'published' AND p.deleted_at IS NULL${deptFilter}
-    ORDER BY CASE WHEN LOWER(p.name)=LOWER(?) THEN 0 WHEN p.name LIKE ? THEN 1
-      WHEN b.name LIKE ? THEN 2 ELSE 3 END, p.published_at DESC, p.id ASC
+    ORDER BY CASE WHEN LOWER(p.name)=LOWER(?) THEN 0 WHEN p.name LIKE ? ESCAPE '!' THEN 1
+      WHEN b.name LIKE ? ESCAPE '!' THEN 2 ELSE 3 END, p.published_at DESC, p.id ASC
     LIMIT ${limit}
   `).all(...productParams,q,s,s);
 
@@ -191,13 +192,13 @@ async function handleSearch(req: NextRequest) {
   const geo = resolveVisitorStore(req.headers);
   const enriched = await enrichProductsWithLivePrice(rawProducts as any[], geo.store);
   // Public allow-list: search responses expose the same shape as /api/products.
-  const products = publicProducts(enriched);
+  const products = publicProducts(enriched.map(listingPhoto(db)));
 
   let articles = db.prepare(`
     SELECT id, title, slug, excerpt, featured_image, updated_at, test_method,
            test_period, reviewer_name, reviewer_date, verdict
     FROM articles
-    WHERE (title LIKE ? OR content LIKE ? OR excerpt LIKE ?)
+    WHERE (title LIKE ? ESCAPE '!' OR content LIKE ? ESCAPE '!' OR excerpt LIKE ? ESCAPE '!')
       AND status = 'published' AND deleted_at IS NULL
     LIMIT 5
   `).all(s, s, s);
@@ -237,7 +238,7 @@ async function handleSearch(req: NextRequest) {
   }));
 
   let categories = db.prepare(`
-    SELECT id, name, slug FROM categories WHERE name LIKE ? LIMIT 5
+    SELECT id, name, slug FROM categories WHERE name LIKE ? ESCAPE '!' LIMIT 5
   `).all(s);
 
   if ((categories as any[]).length === 0 && !intent && products.length === 0) {

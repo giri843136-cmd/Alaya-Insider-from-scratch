@@ -112,6 +112,10 @@ export default function SearchClient({
   const products = results?.products ?? [];
   const articles = results?.articles ?? [];
   const categories = results?.categories ?? [];
+  const alternatives = /\b(iphone|phones?|mobiles?|smartphones?)\b/i.test(normalizedQuery)
+    ? ['Phone bag', 'iPhone wallet', 'Earbuds']
+    : /\blaptops?\b/i.test(normalizedQuery) ? ['Laptop backpack', 'Laptop sleeve', 'Laptop bag']
+    : /\bcameras?\b/i.test(normalizedQuery) ? ['Camera bag'] : [];
   const hasResults = products.length > 0 || articles.length > 0 || categories.length > 0;
 
   return (
@@ -239,7 +243,18 @@ export default function SearchClient({
               </section>
             )}
 
-            {!hasResults && (
+            {!products.length && (dept || alternatives.length > 0 || hasResults) && (
+              <section className="mb-6 rounded-2xl border border-line bg-paper p-6">
+                <h2 className="font-display text-xl">No matching products for “{normalizedQuery}”{dept ? ' in this department' : ''}</h2>
+                {alternatives.length > 0 && <p className="mt-2 text-sm text-ink-muted">Looking for accessories instead?</p>}
+                <div className="mt-4 flex flex-wrap gap-3">
+                  {dept && <Link className="btn btn-primary" href={`/search?q=${encodeURIComponent(normalizedQuery)}`}>Search all departments</Link>}
+                  {alternatives.map(term => <Link className="btn btn-outline" key={term} href={`/search?q=${encodeURIComponent(term)}`}>{term}</Link>)}
+                  <Link className="btn btn-outline" href="/products">Browse products</Link>
+                </div>
+              </section>
+            )}
+            {!hasResults && !dept && !alternatives.length && (
               <div className="rounded-[28px] border border-line bg-paper px-6 py-20 text-center" role="alert">
                 <p className="font-display text-xl text-accent">No results for “{query}”</p>
                 <p className="mt-2 text-sm text-ink-muted">

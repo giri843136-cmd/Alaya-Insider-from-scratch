@@ -1,4 +1,4 @@
-import {photoResolver} from '@/lib/supplier-photo-lookup';
+import {listingPhoto} from '@/lib/supplier-photo-lookup';
 import OutfitPreview from '@/components/looks/OutfitPreview';
 import {shoppingMarkets} from '@/lib/shopping-markets';
 import {describe,validSlug,fashionGroup} from '@/lib/wardrobe';
@@ -46,10 +46,12 @@ export const dynamic = 'force-dynamic';
 const getProduct = cache(async function getProduct(slug: string) {
   ensureDbReady();
   const db = getDb();
-  const product = db.prepare(`SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name, c.slug as category_slug, sc.name as subcategory_name
+  const row = db.prepare(`SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name, c.slug as category_slug, sc.name as subcategory_name
     FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id LEFT JOIN categories sc ON p.subcategory_id = sc.id
     WHERE p.slug = ? AND p.status = 'published' AND p.deleted_at IS NULL`).get(slug) as any;
-  if (!product) return null;
+  if (!row) return null;
+  const photo = listingPhoto(db);
+  const product = photo(row);
 
   // A row with no name is not a product a customer can shop: the page would
   // render an empty <h1> and a breadcrumb ending in a slash (measured on a
@@ -127,7 +129,7 @@ const getProduct = cache(async function getProduct(slug: string) {
       amazon_in_url: enriched.amazon_in_url,
       amazon_us_url: enriched.amazon_us_url,
     },
-    related: relatedWithPrices,
+    related: relatedWithPrices.map(photo),
   };
 });
 
@@ -238,8 +240,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   // as one separator-joined string (the "4 images, 2 shown" defect,
   // 2026-11-30) — those products show every image they stored without being
   // re-imported.
-  const verified=photoResolver(getDb())({slug:product.slug,primary_image:product.primary_image||'',gallery_images:(product as any).gallery_images});
-  const galleryImages = productGalleryImages(verified||product.primary_image, (product as any).gallery_images, product.slug);
+  const galleryImages = productGalleryImages(product.primary_image, (product as any).gallery_images, product.slug);
 
   const SubHeading = safeDescription.whyWeRecommend ? 'h3' : 'h2';
 
