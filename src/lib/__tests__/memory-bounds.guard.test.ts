@@ -72,12 +72,12 @@ describe('memory bounds', () => {
     expect(route).toMatch(/COUNT\(\*\) AS n FROM discovery_cache GROUP BY kind, model/);
   });
 
-  it('the panel backs off on a server error instead of retrying immediately', () => {
+  it('the panel makes one bounded indexing request even on server errors', () => {
     const page = read('src/app/admin/discovery/page.tsx');
-    expect(page).toMatch(/Server busy — waiting/);
-    expect(page).toMatch(/setTimeout\(r, waitMs\)/);
-    // A fixed 1.5 s retry against a restarting process is what compounded it.
-    expect(page).not.toMatch(/cutOff >= 3[\s\S]{0,400}setTimeout\(r, 1500\)/);
+    const action = page.slice(page.indexOf('const crawl ='), page.indexOf('const pullImages ='));
+    expect(action.match(/writeAdmin\(/g)).toHaveLength(1);
+    expect(action).not.toMatch(/setTimeout|setInterval|while\s*\(|for\s*\(|crawl\(/);
+    expect(page).toMatch(/disabled=\{crawling \|\| wait > 0\}/);
   });
 
   it('the image backfill keeps its skip-before-decode ordering and its limit', () => {

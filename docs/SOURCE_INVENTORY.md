@@ -1,5 +1,10 @@
 # ALAYA INSIDER — First-Party Source File Inventory
 
+## 2026-12-26 · Discovery and Bordeaux R5
+
+Based on 3a79d31. Updated Discovery admin, API, provider, vector index, backfill runner, guards, FittedView and Bordeaux assets. R5 Pro is losslessly gzipped.
+
+
 ## 25 December 2026 | Supplier photo indexing after 9d8fc71
 
 scripts/catalogue-photos.mjs, .github/workflows/catalogue-photos.yml, src/app/api/cron/catalogue-photos/route.ts and src/lib/discovery/supplier-index.ts implement the scheduled supplier pass.

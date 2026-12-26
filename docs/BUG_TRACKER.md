@@ -1,5 +1,10 @@
 # Bug Tracker — ALAYA INSIDER
 
+## 2026-12-26 · Discovery and Bordeaux R5
+
+Repeated zero-progress manual requests after HTTP 429 now defer to the persisted cooldown. Quota availability and supplier image eligibility remain external limits.
+
+
 ## 25 December 2026 | Supplier photo indexing after 9d8fc71
 
 A production search found only 123 usable local image vectors for 56,954 published listings. Keep the verified-image restriction. The second worker covers accessible supplier links and reports its actual progress.

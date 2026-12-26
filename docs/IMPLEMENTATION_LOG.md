@@ -1,5 +1,10 @@
 # Implementation log — ALAYA INSIDER
 
+## 2026-12-26 · Discovery and Bordeaux R5
+
+One manual slice replaces the browser retry loop. The runner saves the retry deadline and preserves the refused cursor. Scheduled photo processing stays independent.
+
+
 ## 25 December 2026 | Supplier photo indexing after 9d8fc71
 
 Added a scheduled Node worker and a POST-only catalogue-photos route. Reuse of the same descriptor code keeps the vectors comparable with visitor queries.
