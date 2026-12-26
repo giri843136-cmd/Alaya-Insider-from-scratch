@@ -11,10 +11,12 @@ export function shoppingGaps(db:Database.Database, canEdit:boolean) {
     GROUP BY LOWER(TRIM(query)) HAVING SUM(CASE WHEN results_count=0 THEN 1 ELSE 0 END)>0
     ORDER BY misses DESC, attempts DESC, term LIMIT 15`).all();
   if (!canEdit) return { searches, photos:null };
-  const rows = db.prepare(`SELECT id,name,slug,primary_image FROM products
+  const statement = db.prepare(`SELECT id,name,slug,primary_image FROM products
     WHERE status='published' AND deleted_at IS NULL AND slug LIKE '%-mp%'
     AND primary_image LIKE 'https://img.tatacliq.com/%'
-    ORDER BY click_count DESC, id`).iterate() as Iterable<{id:string;name:string;slug:string;primary_image:string}>;
+    ORDER BY click_count DESC, id`);
+  // SQLite streams the scan. The PostgreSQL adapter exposes only all/get/run.
+  const rows = (typeof statement.iterate === 'function' ? statement.iterate() : statement.all()) as Iterable<{id:string;name:string;slug:string;primary_image:string}>;
   let conflicts=0;
   const examples=[];
   for (const row of rows) {

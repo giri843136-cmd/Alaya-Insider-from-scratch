@@ -118,10 +118,10 @@ export default async function ProductsPage({ searchParams }: Props) {
 
   // Pagination/filter URLs: state lives in the URL, so filtered views are
   // shareable and crawlable, and back/forward works.
-  const pageLink = (p: number) => {
+  const pageLink = (p: number, search = query.search) => {
     const params = new URLSearchParams();
     const pairs: Record<string, string> = {
-      search: query.search,
+      search,
       ...query.refinements,
       atelier: query.atelier,
       category: query.category,
@@ -287,7 +287,7 @@ export default async function ProductsPage({ searchParams }: Props) {
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
               </span>
               <p className="mt-4 font-display text-xl text-accent">{budget ? 'No recent prices match this budget' : 'No products found'}</p>
-              {budget && <Link className="btn btn-primary mt-3" href={`/products?${new URLSearchParams({...Object.fromEntries(new URL(pageLink(1), 'https://alayainsider.com').searchParams), search:budget.term})}`}>Browse without this budget</Link>}
+              {budget && <Link className="btn btn-primary mt-3" href={pageLink(1, budget.term)}>Browse without this budget</Link>}
               <p className="mt-2 text-sm text-ink-muted">Try a broader search or remove a filter.</p>
               {hasFilters && (
                 <Link href="/products" className="btn btn-primary mt-6">Clear filters</Link>

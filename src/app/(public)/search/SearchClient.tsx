@@ -46,6 +46,7 @@ export default function SearchClient({
   const [results, setResults] = useState<any>(() => isSearchResponse(initialResults) ? initialResults : null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(() => initialError ? SEARCH_FAILURE_MESSAGE : null);
+  const [photosOnly, setPhotosOnly] = useState(false);
   const [retryCount, setRetryCount] = useState(0);
   /**
    * MOTION GATE: the server already rendered the first result set into the HTML.
@@ -116,6 +117,9 @@ export default function SearchClient({
     ? ['Phone bag', 'iPhone wallet', 'Earbuds']
     : /\blaptops?\b/i.test(normalizedQuery) ? ['Laptop backpack', 'Laptop sleeve', 'Laptop bag']
     : /\bcameras?\b/i.test(normalizedQuery) ? ['Camera bag'] : [];
+  const photographed = products.filter((item: {primary_image?:string}) => Boolean(item.primary_image?.trim()));
+  const canTogglePhotos = photographed.length > 0 && photographed.length < products.length;
+  const visibleProducts = canTogglePhotos && photosOnly ? photographed : products;
   const budget = results?.budget;
   const withoutBudget = new URLSearchParams({q: budget?.term || normalizedQuery});
   if (dept) withoutBudget.set('dept', dept);
@@ -205,12 +209,19 @@ export default function SearchClient({
                 <div className="mb-5 flex items-end justify-between">
                   <h2 className="font-display text-2xl tracking-[-0.015em] text-accent">Products</h2>
                   <div className="search-options">
-                    <span>{products.length} shown</span>
+                    <span aria-live="polite">{visibleProducts.length} shown</span>
                     <Link className="underline underline-offset-4" href={`/products?${catalogueParams}`}>All results &amp; filters</Link>
                   </div>
                 </div>
+                {canTogglePhotos && (
+                  <button type="button" aria-pressed={photosOnly} onClick={() => setPhotosOnly(v => !v)}
+                    className={`mb-4 inline-flex min-h-11 items-center gap-2 rounded-full border border-line px-4 text-sm ${photosOnly ? 'bg-ink text-white' : 'bg-paper text-ink'}`}>
+                    <span aria-hidden="true">{photosOnly ? '✓' : '○'}</span>
+                    With photos only ({photographed.length} of {products.length})
+                  </button>
+                )}
                 <div className="grid grid-cols-1 gap-5 product-grid sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
-                  {products.map((p: any) => (
+                  {visibleProducts.map((p: any) => (
                     <ProductCard key={p.id ?? p.slug} product={p} />
                   ))}
                 </div>

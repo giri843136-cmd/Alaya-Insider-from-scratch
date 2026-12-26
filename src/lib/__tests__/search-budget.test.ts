@@ -1,7 +1,7 @@
 import {parseBudget} from '../search-budget';
 import {buildSuggestions} from '../search-suggest';
 import {getProductsPageData} from '../products-page-data';
-import {loadSearchCatalog} from '../search-index';
+import {getSearchCatalog} from '../search-index';
 import {NextRequest} from 'next/server';
 import os from 'node:os';
 import fs from 'node:fs';
@@ -32,7 +32,7 @@ test('keeps brand names and product IDs intact',()=>{
   expect(parseBudget('shirt under 2k','us')).toMatchObject({amount:2000,currency:'USD'});
 });
 test('suggestions preserve budget, scope and parent departments and omit empty categories',()=>{
-  const catalog=loadSearchCatalog(require('../db').default());
+  const catalog=getSearchCatalog(require('../db').default());
   expect(catalog.categories.map(c=>c.slug)).toEqual(expect.arrayContaining(['running-shoes','clothing']));
   expect(catalog.categories.some(c=>c.slug==='smartphones')).toBe(false);
   const rows=buildSuggestions(catalog,'running shoes under 5000',{dept:'clothing'}).suggestions;

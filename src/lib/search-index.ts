@@ -56,7 +56,7 @@ export function searchIndexAge(now = Date.now()): number | null {
  * visitor may see: published, not soft-deleted, active collections, published
  * articles, and brands that actually have at least one published product.
  */
-export function loadSearchCatalog(db: Db): SuggestCatalog {
+export function loadSearchCatalog(db: Db, stockedOnly = false): SuggestCatalog {
   const products = db
     .prepare(
       `SELECT p.name, p.slug, b.name AS brand_name, c.name AS category_name, c.slug AS category_slug
@@ -85,7 +85,7 @@ export function loadSearchCatalog(db: Db): SuggestCatalog {
        SELECT c.name, c.slug, c.parent_id AS parent_id, p.slug AS parent_slug, p.name AS parent_name
          FROM categories c
          LEFT JOIN categories p ON c.parent_id = p.id
-        WHERE c.id IN (SELECT id FROM stocked) AND c.slug NOT LIKE '\\_\\_%' ESCAPE '\\'
+        WHERE ${stockedOnly ? "c.id IN (SELECT id FROM stocked) AND " : ""}c.slug NOT LIKE '\\_\\_%' ESCAPE '\\'
         ORDER BY c.name ASC
         LIMIT 2000`,
     )
@@ -168,11 +168,11 @@ export function getSearchCatalog(db: Db, now = Date.now()): SuggestCatalog {
   // different Node worker changes this value and forces a rebuild immediately.
   const before = getCatalogueRevision(db);
   if (cached && cached.revision === before && now - cached.builtAt < SEARCH_INDEX_TTL_MS) return cached.catalog;
-  let catalog = loadSearchCatalog(db);
+  let catalog = loadSearchCatalog(db, true);
   let revision = getCatalogueRevision(db);
   // Do not cache a mixed snapshot if another admin save commits during loading.
   if (revision !== before) {
-    catalog = loadSearchCatalog(db);
+    catalog = loadSearchCatalog(db, true);
     revision = getCatalogueRevision(db);
   }
   cached = { catalog, builtAt: now, revision };
