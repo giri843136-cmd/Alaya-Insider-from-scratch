@@ -1,5 +1,10 @@
 # ALAYA INSIDER — Data Preservation & Recovery Verification Report
 
+## 2026-12-26 · Discovery schedule recovery
+
+No product migration or deletion. Existing bulk_jobs JSON stores the lease and recovery timestamps. The catalogue photo worker reuses idempotent descriptor writes.
+
+
 ## 2026-12-26 · Compact supplier lookup
 
 Read-only lookup with no schema change. The shared index stores no photo bytes or full URLs.

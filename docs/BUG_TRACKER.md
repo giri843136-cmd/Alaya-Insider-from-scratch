@@ -1,5 +1,10 @@
 # Bug Tracker — ALAYA INSIDER
 
+## 2026-12-26 · Discovery schedule recovery
+
+An external connection timeout could skip the whole indexing interval. Retry before send only. The production server covers missed text runs after 35 minutes.
+
+
 ## 2026-12-26 · Compact supplier lookup
 
 Production served 338b3a3 then reverted on disk to 0d39a03. The underlying host event is unconfirmed.

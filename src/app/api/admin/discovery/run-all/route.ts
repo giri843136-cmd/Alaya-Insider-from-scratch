@@ -6,7 +6,7 @@ import { verifyCronSecret } from '@/lib/cron-auth';
 // The work itself lives in the provider layer, behind the prompt fence. A route
 // never imports the embedder directly — importing-security.test.ts enforces
 // that every outbound model call sits in src/lib/discovery/provider.ts.
-import { backfillEverything } from '@/lib/discovery/backfill-runner';
+import { backfillEverything, IndexBusyError } from '@/lib/discovery/backfill-runner';
 
 /**
  * ONE CLICK: INDEX EVERYTHING THAT CAN BE INDEXED.
@@ -54,6 +54,7 @@ export async function POST(req: NextRequest) {
     }
     return NextResponse.json(result);
   } catch (error: any) {
+    if (error instanceof IndexBusyError) return NextResponse.json({busy:true, complete:false, message:error.message}, {status:202});
     return NextResponse.json(
       { error: `the run stopped: ${String(error?.message ?? error).slice(0, 300)}`, ok: false },
       { status: 500 },

@@ -53,8 +53,8 @@ export type Job = {
   updatedAt: string | null;
 };
 
-export function ensureJobTables(): void {
-  getDb().exec(`
+export function ensureJobTables(db = getDb()): void {
+  db.exec(`
     CREATE TABLE IF NOT EXISTS bulk_jobs (
       kind       TEXT PRIMARY KEY,
       status     TEXT NOT NULL DEFAULT 'idle',
@@ -79,10 +79,11 @@ export function ensureJobTables(): void {
   `);
 }
 
-export function getJob(kind: JobKind): Job {
+export function getJob(kind: JobKind, connection?: ReturnType<typeof getDb>): Job {
   try {
-    ensureJobTables();
-    const row = getDb().prepare('SELECT * FROM bulk_jobs WHERE kind = ?').get(kind) as any;
+    const db = connection ?? getDb();
+    ensureJobTables(db);
+    const row = db.prepare('SELECT * FROM bulk_jobs WHERE kind = ?').get(kind) as any;
     if (!row) return { kind, status: 'idle', state: {}, note: '', startedAt: null, updatedAt: null };
     let state: Record<string, number | string | null> = {};
     try {
@@ -103,12 +104,13 @@ export function getJob(kind: JobKind): Job {
   }
 }
 
-export function saveJob(kind: JobKind, patch: Partial<Omit<Job, 'kind'>> & { state?: Record<string, unknown> }): void {
+export function saveJob(kind: JobKind, patch: Partial<Omit<Job, 'kind'>> & { state?: Record<string, unknown> }, connection?: ReturnType<typeof getDb>): void {
   try {
-    ensureJobTables();
-    const current = getJob(kind);
+    const db = connection ?? getDb();
+    ensureJobTables(db);
+    const current = getJob(kind, db);
     const state = { ...current.state, ...(patch.state ?? {}) };
-    getDb()
+    db
       .prepare(
         `INSERT INTO bulk_jobs (kind, status, state, note, started_at, updated_at)
          VALUES (?, ?, ?, ?, ?, datetime('now'))

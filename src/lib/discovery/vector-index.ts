@@ -168,7 +168,7 @@ function catalogueRevision(): string {
 export function getIndex(provider: string, model: string): IndexResult {
   const key = `${provider}|${model}|${catalogueRevision()}`;
   const hit = memo.get(key);
-  if (hit) return hit;
+  if (hit && Date.now()-hit.builtAt<300000) return hit;
 
   const db = getDb();
   const rows = db
@@ -184,14 +184,17 @@ export function getIndex(provider: string, model: string): IndexResult {
         ORDER BY p.id
         LIMIT ?`,
     )
-    .all(MAX_CANDIDATES + 1) as Record<string, any>[];
+    .iterate(MAX_CANDIDATES + 1) as Iterable<Record<string, any>>;
 
-  const truncated = rows.length > MAX_CANDIDATES;
-  const use = truncated ? rows.slice(0, MAX_CANDIDATES) : rows;
-
+  // Keep vectors only. Materializing 57k rows of long descriptions before
+  // scoring can push the server past its memory allowance on a cold request.
+  let truncated = false;
+  let total = 0;
   const products: IndexedProduct[] = [];
   let skipped = 0;
-  for (const row of use) {
+  for (const row of rows) {
+    if(total===MAX_CANDIDATES){truncated=true;break;}
+    total++;
     const subject = subjectId(productText(row));
     const vec = cacheGet('text', subject, provider, model);
     if (!vec) {
@@ -214,11 +217,12 @@ export function getIndex(provider: string, model: string): IndexResult {
     products,
     skipped,
     truncated,
-    total: use.length,
+    total,
     provider,
     model,
     builtAt: Date.now(),
   };
+  memo.clear();
   memo.set(key, result);
   return result;
 }
@@ -376,7 +380,7 @@ export async function backfillIndex(
         ORDER BY p.id
         LIMIT ?`,
     )
-    .all(opts.afterId ?? null, opts.afterId ?? null, scanLimit) as Record<string, any>[];
+    .iterate(opts.afterId ?? null, opts.afterId ?? null, scanLimit) as Iterable<Record<string, any>>;
 
   let embedded = 0;
   let skipped = 0;
@@ -429,9 +433,11 @@ export async function backfillIndex(
     return set;
   })();
 
+  let scanned=0;
   let lastExamined: string | null = null;
   for (const row of rows) {
     if (missing.length >= limit) break;
+    scanned++;
     lastExamined = row.id as string;
     const text = productText(row);
     if (!text.trim()) {
@@ -470,6 +476,7 @@ export async function backfillIndex(
    * on) under the SAME model, and adopt it by rewriting the row under the current
    * subject key. Same cost as the skip check we already pay.
    */
+  const reachedEnd=scanned < scanLimit && missing.length < limit;
   const adopted = { count: 0 };
   if (missing.length > 0) {
     try {
@@ -597,7 +604,7 @@ export async function backfillIndex(
 
   /**
    * The next cursor. Rows are ordered by id, so the last one examined is the
-   * resume point. `rows.length < scanLimit` means the sweep reached the end of the
+   * resume point. `scanned < scanLimit` means the sweep reached the end of the
    * catalogue, so the next slice starts again from the top and catches anything
    * that was skipped, failed, or added since.
    */
@@ -607,7 +614,7 @@ export async function backfillIndex(
    * and products added since.
    */
   const lastRow = lastExamined;
-  const wrapped = rows.length < scanLimit && missing.length < limit;
+  const wrapped = reachedEnd;
 
   invalidateIndex();
   return {
@@ -620,7 +627,7 @@ export async function backfillIndex(
     writeError,
     nextCursor: wrapped ? null : lastRow,
     wrapped,
-    scanned: rows.length,
+    scanned,
     missingInWindow: missing.length,
     retryAfterMs: retryAfterMs > 0 ? retryAfterMs : null,
     degraded: usedFallback,

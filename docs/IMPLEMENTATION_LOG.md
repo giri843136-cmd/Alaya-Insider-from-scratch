@@ -1,5 +1,10 @@
 # Implementation log — ALAYA INSIDER
 
+## 2026-12-26 · Discovery schedule recovery
+
+Stream catalogue rows, expire text search results after five minutes and share an expiring SQLite lease across cron, admin and recovery. Flush the final photo batch at the page limit.
+
+
 ## 2026-12-26 · Compact supplier lookup
 
 Use short supplier-ID keys and row references. Validate the live source by rowid even on a warm cache. Withdrawn sources disappear immediately from a resolver.

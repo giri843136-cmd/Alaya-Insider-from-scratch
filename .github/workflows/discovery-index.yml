@@ -35,6 +35,9 @@ name: Discovery index
 # matters gets ignored too.
 
 on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/discovery-index.yml"]
   schedule:
     # Every 30 minutes, offset from marketplace-sync (:17) so the two never
     # overlap and contend for the same PHP worker pool.
@@ -82,6 +85,10 @@ jobs:
           set -uo pipefail
           SITE_URL="${SITE_URL%/}"
 
+          case "$SITE_URL" in
+            https://alayainsider.com|https://www.alayainsider.com) ;;
+            *) echo "::error::Unsupported Discovery site"; exit 1 ;;
+          esac
           if [ -z "${CRON_SECRET:-}" ]; then
             echo "::notice title=Discovery index needs one secret::Add the repository secret CRON_SECRET with the same value hPanel already has. The index is unchanged until then."
             cat >> "$GITHUB_STEP_SUMMARY" <<'MD'
@@ -113,11 +120,27 @@ jobs:
             # answers 200 — and a bare status told nobody where it was being sent.
             # A redirect that appears without a code change is an edge configuration,
             # and the Location header is the only thing that names it.
-            code=$(curl --silent --show-error --max-time 120 \
-              --dump-header /tmp/index.headers \
-              --output /tmp/index.json --write-out '%{http_code}' \
-              --header "x-cron-secret: ${CRON_SECRET}" \
-              --request "${METHOD}" "${SITE_URL}/api/cron/discovery" || echo "000")
+            # Failure before an HTTP request is sent can safely be retried.
+            # Never replay a timed-out POST once an upload may have reached the app.
+            for attempt in 1 2 3; do
+              : > /tmp/index.json
+              : > /tmp/index.headers
+              rc=0
+              meta=$(curl --silent --show-error --connect-timeout 12 --max-time 60 \
+                --dump-header /tmp/index.headers \
+                --output /tmp/index.json --write-out '%{http_code} %{size_request}' \
+                --header "x-cron-secret: ${CRON_SECRET}" \
+                --request "${METHOD}" "${SITE_URL}/api/cron/discovery") || rc=$?
+              read -r code sent <<< "$meta"
+              if [ "$rc" -eq 0 ]; then break; fi
+              if [[ "$sent" == "0" && "$rc" =~ ^(6|7|28)$ && "$attempt" -lt 3 ]]; then
+                echo "No HTTP request sent. Retrying connection (curl ${rc})."
+                sleep $((attempt * 8))
+                continue
+              fi
+              echo "::error title=Discovery transport failure::curl ${rc}, HTTP ${code:-000}. No further retries this run."
+              exit 1
+            done
 
             if [ -s /tmp/index.headers ]; then
               echo "── response headers ──"
@@ -135,6 +158,7 @@ jobs:
               echo "::warning title=Server not answering::${METHOD} ${SITE_URL}/api/cron/discovery returned HTTP ${code}. Stopping this run; the next schedule will continue from the saved cursor."
               break
             fi
+            if [ "$code" = "202" ]; then break; fi
             if [ "$code" != "200" ]; then
               # Name the destination. "HTTP 307" alone is unactionable; the Location
               # is what identifies the edge rule inserting itself.
@@ -151,12 +175,14 @@ jobs:
               d=json.load(open('/tmp/index.json'))
           except Exception:
               print(0); raise SystemExit
+          if d.get('resumeAfter'):
+              print(0); raise SystemExit
           t=(d.get('text') or {}); i=(d.get('image') or {})
           print(int(t.get('embedded') or 0)+int(i.get('embedded') or 0))
           " 2>/dev/null || echo 0)
             echo "indexed this round: ${moved}"
             if [ "${moved}" = "0" ]; then
-              echo "Nothing left to index in this pass."
+              echo "Stopping at a pause or a batch without new entries."
               break
             fi
             # A short pause between slices: the provider is rate-limited, and a

@@ -1,5 +1,10 @@
 # Deployment readiness — ALAYA INSIDER
 
+## 2026-12-26 · Discovery schedule recovery
+
+Check both domains, Discovery workflow verdict and live photo search after deployment. DISABLE_DISCOVERY_RECOVERY=1 disables the server timer without affecting cron.
+
+
 ## 2026-12-26 · Compact supplier lookup
 
 Compare the served and on-disk revisions after the previous rollback window, then check selected look links.
