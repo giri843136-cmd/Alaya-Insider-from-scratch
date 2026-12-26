@@ -100,6 +100,11 @@ const rows: [string, string, string | null, string][] = [
   ['metadata-only','Decorative Pouch',null,'A thermostat fits inside'],
 
   ['sunscreen','Aqualogica Radiance+ Dewy Sunscreen SPF 50',null,''],
+  ['face-wash','Oceglow Intense Hydration Face Wash',null,''],
+  ['facewash','The Man Company Vitamin C Facewash',null,''],
+  ['facewash-dress',"Simplee Women's Velvet Maxi Dress",null,''],
+  ['facewash-kurta','MEERA FAB Women Cotton Anarkali Kurta',null,''],
+  ['facewash-dispenser','Face Wash Dispenser',null,''],
 ];
 describe('public product search honours cross-department intent', () => {
   beforeAll(() => {
@@ -143,6 +148,33 @@ describe('public product search honours cross-department intent', () => {
       db.prepare('DELETE FROM products WHERE id IN (?,?)').run(...ids);
     }
   });
+
+  it('face-wash brand search cannot broaden to dresses, kurtas or dispensers', async () => {
+    const {GET} = require('@/app/api/search/route');
+    // A distinct simulated client keeps this regression from consuming the
+    // 60-request quota of the existing search cases in this disposable DB.
+    const client = { headers: { 'x-real-ip': '192.0.2.1' } };
+    const query = 'Simple face wash';
+    const wrong = ['fixture-facewash-dress','fixture-facewash-kurta','fixture-facewash-dispenser'];
+    const response = await GET(new NextRequest('http://localhost/api/search?q=' + encodeURIComponent(query), client));
+    expect(response.status).toBe(200);
+    const body = await response.json() as { products: {slug:string}[] };
+    const page = await getProductsPageData({search:query});
+    for (const products of [body.products,page.products]) {
+      for (const slug of wrong) expect(products.map(p=>p.slug)).not.toContain(slug);
+    }
+    const db = getDb();
+    const catalogue = loadSearchCatalog(db as never);
+    const extra = searchPublishedProducts(db as never, query, 40, departmentResolver(catalogue.categories), false);
+    const suggested = buildSuggestions({...catalogue,products:mergeProducts(extra,catalogue.products)},query);
+    for (const slug of wrong) expect(suggested.suggestions.filter(x=>x.type==='product').map(x=>x.href)).not.toContain('/product/'+slug);
+    // A real matching brand and product remain discoverable.
+    const exactQuery = 'Oceglow face wash';
+    const exact = await GET(new NextRequest('http://localhost/api/search?q=' + encodeURIComponent(exactQuery), client));
+    expect(exact.status).toBe(200);
+    expect((await exact.json()).products.map((p:{slug:string})=>p.slug)).toEqual(['fixture-face-wash']);
+    expect((await getProductsPageData({search:exactQuery})).products.map(p=>p.slug)).toEqual(['fixture-face-wash']);
+  },120_000);
 
   const cases: [string, string[]][] = [
     ['shirt',['formal']], ['t shirt',['tee','mouse-shirt','book-tee']], ['t-shirt',['tee','mouse-shirt','book-tee']], ['iphone 16 case',[]],

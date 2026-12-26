@@ -32,6 +32,7 @@ const TYPES: readonly (readonly string[])[] = [
   ['cover','covers'], ['pouch','pouches'], ['holder','holders'], ['protector','protectors'],
   ['strap','straps'], ['band','bands'], ['mount','mounts'], ['cable','cables'],
   ['keyboard','keyboards'], ['mouse','mice'], ['monitor','monitors'], ['printer','printers'],
+  ['face wash','face washes','facewash','facewashes','facial wash','facial washes','facial cleanser','facial cleansers','face cleanser','face cleansers'],
   ['sunscreen','sunscreens','sunblock'], ['shampoo','shampoos'], ['lipstick','lipsticks'],
   ['perfume','perfumes'], ['mascara','mascaras'], ['serum','serums'],
   ['earring','earrings'], ['necklace','necklaces'], ['bracelet','bracelets'],
@@ -142,6 +143,9 @@ const TYPE_RULES: Record<string, TypeRule> = {
     categoryNames: ['computer mice','gaming mice','mice'],
     titleEvidence: ['wireless','wired','bluetooth','usb','gaming','optical','dpi','ergonomic','computer','logitech'],
   },
+  // 'Simple face wash' returned a Simplee dress and a kurta as relaxed matches.
+  // Treat the whole cleanser phrase as a class, not three fuzzy words.
+  'face wash': {excluded: ['brush','brushes','dispenser','dispensers'], categoryNames: []},
   shampoo: {excluded: ['brush','brushes','massager'], categoryNames: []},
   monitor: device(), printer: device('ink toner cartridge cartridges'),
   laptop: {
