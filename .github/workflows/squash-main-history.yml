@@ -95,7 +95,7 @@ jobs:
 
       - name: Upload the history archive
         if: ${{ inputs.archive_history }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: main-history-before-squash
           path: main-history.bundle

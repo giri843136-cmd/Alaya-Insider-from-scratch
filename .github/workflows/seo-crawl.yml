@@ -22,7 +22,7 @@ jobs:
         run: python3 -m unittest discover -s scripts/seo -p 'test_*.py'
       - name: Crawl public pages, sitemap and taxonomy paths
         run: python3 scripts/seo/crawl.py --out seo-results --delay 0.2 --max-pages 1200
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: public-seo-crawl
