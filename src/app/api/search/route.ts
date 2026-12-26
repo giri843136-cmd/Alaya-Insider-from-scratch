@@ -112,7 +112,7 @@ async function handleSearch(req: NextRequest) {
   // set (the whole published catalogue up to 500 rows, which is this site's
   // size by an order of magnitude), ranked in JS. No index, no dependency.
   const PRODUCT_COLUMNS = `
-           p.id, p.name, p.slug, p.primary_image, p.image_alt, p.short_description,
+           p.id, p.name, p.slug, p.primary_image, p.gallery_images, p.image_alt, p.short_description,
            p.seo_title, p.seo_description, p.cta_text, p.published_at, p.is_featured,
            p.is_trending, p.is_editors_pick,
            p.global_affiliate_url, p.india_affiliate_url, p.us_affiliate_url, p.affiliate_url,

@@ -36,7 +36,7 @@ beforeAll(() => {
   db.exec(`
     CREATE TABLE brands (id INTEGER PRIMARY KEY, name TEXT);
     CREATE TABLE products (
-      id INTEGER PRIMARY KEY, name TEXT, slug TEXT, primary_image TEXT, image_alt TEXT,
+      id INTEGER PRIMARY KEY, name TEXT, slug TEXT, primary_image TEXT, gallery_images TEXT, image_alt TEXT,
       short_description TEXT, seo_title TEXT, seo_description TEXT, cta_text TEXT,
       published_at TEXT, is_featured INTEGER, is_trending INTEGER, is_editors_pick INTEGER,
       global_affiliate_url TEXT, india_affiliate_url TEXT, us_affiliate_url TEXT,

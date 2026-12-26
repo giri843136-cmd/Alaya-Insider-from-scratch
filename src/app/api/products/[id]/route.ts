@@ -1,3 +1,4 @@
+import { listingPhoto } from '@/lib/supplier-photo-lookup';
 import { NextRequest, NextResponse } from 'next/server';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
@@ -36,7 +37,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
   const related = db.prepare(`
     SELECT p.id, p.name, p.slug, p.current_price, p.previous_price, p.rating, p.review_count,
-           p.primary_image, p.image_alt, p.short_description, b.name as brand_name, b.slug as brand_slug
+           p.primary_image, p.gallery_images, p.image_alt, p.short_description, b.name as brand_name, b.slug as brand_slug
     FROM products p LEFT JOIN brands b ON p.brand_id = b.id
     WHERE p.category_id = ? AND p.id != ? AND p.status = 'published' AND p.deleted_at IS NULL LIMIT 4
   `).all(product.category_id, product.id);
@@ -52,9 +53,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     additional_retailers: JSON.parse(p.additional_retailers || '[]'),
   });
 
-  const parsed = parseProduct(product);
-  const parsedRelated = related.map(parseProduct);
-
   const canReadAdminProduct = !!user && (
     user.permissions.all || user.permissions.products || user.permissions.products_content
   );
@@ -62,7 +60,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     // Only catalogue/content roles receive the private editor shape. A signed-in
     // analyst or other role receives the same public projection as an anonymous
     // visitor and cannot use a session to enumerate draft rows or affiliate data.
-    const res = NextResponse.json({ product: parsed, related: parsedRelated });
+    const res = NextResponse.json({ product: parseProduct(product), related: related.map(parseProduct) });
     res.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate');
     res.headers.set('Pragma', 'no-cache');
     return res;
@@ -74,10 +72,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     return NextResponse.json({ error: 'Product not found' }, { status: 404 });
   }
 
-  const relatedPublic = parsedRelated.map((r) => publicProduct(r, ['id', 'is_featured', 'is_trending', 'is_editors_pick']));
+  const photo = listingPhoto(db);
+  const relatedPublic = related.map((r: any) => publicProduct(photo(r), ['id', 'is_featured', 'is_trending', 'is_editors_pick']));
 
   return NextResponse.json({
-    product: publicProduct(parsed, [
+    product: publicProduct(photo(product), [
       'id',
       'status',
       'is_featured',

@@ -1,4 +1,5 @@
 import {imageMatchesSlug} from '@/lib/mp-id';
+import {cataloguePhoto} from '@/lib/catalogue-photo';
 import { fitting } from '@/lib/fitting';
 import {describe,validSlug,fashionGroup} from '@/lib/wardrobe';
 import { railLabel } from '@/lib/rail-product';
@@ -44,7 +45,10 @@ interface Props {
  */
 export default function ProductCard({ product, index = 0, bestMatch = false }: Props) {
   const p = { ...product, name: railLabel(product.name || ''), image_alt: railLabel(product.image_alt || '') };
-  if (p.primary_image && p.slug && !imageMatchesSlug(p.primary_image, p.slug)) p.primary_image = '';
+  if (p.slug && (!p.primary_image || !imageMatchesSlug(p.primary_image, p.slug))) {
+    p.primary_image = cataloguePhoto(p);
+    p.image_alt = p.name;
+  }
   const hasAffiliate = (p.global_active && p.global_affiliate_url) || (p.india_active && p.india_affiliate_url);
   const href = `/product/${p.slug}`;
   // Second shot on hover: the row's gallery, read by the same one helper the

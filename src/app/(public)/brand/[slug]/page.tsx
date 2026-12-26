@@ -1,3 +1,4 @@
+import { listingPhoto } from '@/lib/supplier-photo-lookup';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { headers } from 'next/headers';
@@ -59,7 +60,7 @@ export default async function BrandPage({ params }: { params: Promise<{ slug: st
   // Geo-aware enrichment: India → .in, US → .com (fallback .in), others → .in.
   const hdrs = await headers();
   const geo = resolveVisitorStore(hdrs);
-  const products = await enrichProductsWithLivePrice(rawProducts as any[], geo.store);
+  const products = (await enrichProductsWithLivePrice(rawProducts as any[], geo.store)).map(listingPhoto(db));
 
   return (
     <div className="max-w-content mx-auto px-4 sm:px-6 py-8">
