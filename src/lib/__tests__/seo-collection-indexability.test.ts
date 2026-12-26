@@ -12,7 +12,7 @@ beforeAll(() => {
   db.exec(`CREATE TABLE collections (id TEXT, slug TEXT, name TEXT, description TEXT, cover_image TEXT, is_active INTEGER, sort_order INTEGER);
     CREATE TABLE categories (id TEXT PRIMARY KEY, name TEXT, slug TEXT, parent_id TEXT);
     CREATE TABLE brands (id TEXT PRIMARY KEY, name TEXT);
-    CREATE TABLE products (id TEXT, primary_image TEXT, status TEXT, deleted_at TEXT,
+    CREATE TABLE products (id TEXT, primary_image TEXT, gallery_images TEXT, global_store_label TEXT, status TEXT, deleted_at TEXT,
       name TEXT, slug TEXT, image_alt TEXT, brand_id TEXT, category_id TEXT, availability TEXT,
       global_active INTEGER, india_active INTEGER, us_affiliate_url TEXT, india_affiliate_url TEXT,
       global_affiliate_url TEXT, published_at TEXT);

@@ -1,3 +1,4 @@
+import {buyingNotes} from '@/lib/buying-notes';
 import Link from 'next/link';
 import ProductRail from '@/components/public/ProductRail';
 import { guideSets, fieldNotes } from '@/lib/shopping-guides';
@@ -31,6 +32,13 @@ export default function CollectionsPage() {
         <p className="section-subtitle">Choose a collection, compare the details and save the pieces that work for you.</p>
       </header>
 
+      <nav aria-label="Measurement guides" className="mb-9 grid gap-4 md:grid-cols-3">
+        {buyingNotes.map(g=><Link key={g.slug} href={'/buying-guides/'+g.slug} className="rounded-xl border border-line p-5 hover:bg-[#eeeadf]">
+          <span className="section-eyebrow">{g.label} · Fit calculator</span>
+          <span className="my-3 block font-display text-2xl">{g.title}</span>
+          <span className="text-sm underline">Read and measure →</span>
+        </Link>)}
+      </nav>
       {guides.length>0 && <div className="guide-links">{guides.map(g=><a key={g.search} href={'#'+g.category}>{g.title}</a>)}</div>}
       {guides.map(g=><section className="shop-window guide-edit" key={g.search} id={g.category}>
         <ProductRail title={g.title} products={g.products} href={g.href} linkLabel="Browse all" />

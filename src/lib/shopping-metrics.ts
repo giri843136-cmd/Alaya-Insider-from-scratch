@@ -4,7 +4,7 @@ export function shoppingSurface(path:unknown):string{
   if(typeof path!=='string')return 'other';
   if(path==='/')return 'home';
   const first=path.split('/')[1];
-  return ['search','products','product','category','categories','brand','brands','journal','compare','collections','looks','showroom','saved','discover'].includes(first)?first:'other';
+  return ['search','products','product','category','categories','brand','brands','journal','compare','collections','looks','showroom','saved','discover','buying-guides'].includes(first)?first:'other';
 }
 const boundedCount=(n:unknown):number|null=>{
   if(typeof n!=='string'&&typeof n!=='number')return null;

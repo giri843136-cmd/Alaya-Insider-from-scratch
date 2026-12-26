@@ -243,3 +243,7 @@ Branch `alaya/category-pages-20261222` is based on `d3e983c4`. Implementation `0
 ## Constraints
 
 The local synthetic database, `bench-200k-csv.ts` isolated benchmark, and `cdp-full-qa.mjs` Chromium QA suite are isolated local verification, not production telemetry. Hostinger live DB (`ALY-001`), live `/uploads` (`ALY-002`), live runtime secrets (`ALY-003`), remote Supabase backup bytes (`ALY-013`), live mojibake title cleanup (`ALY-015`), GitHub Actions CI billing (`ALY-017`), affiliate provider keys, field CWV/INP, and live deployment remain external blockers.
+
+## 2026-12-26 | Shopping quality on 5b094c1
+
+See [release scope and checks](SHOPPING-QUALITY-DEC26.md).

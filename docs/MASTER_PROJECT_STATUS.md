@@ -173,3 +173,7 @@ Branch `alaya/category-pages-20261222` is based on `d3e983c4`. Implementation `0
 | Affiliate provider API credentials & live PG runtime | **BLOCKED BY EXTERNAL RESOURCE** | No live provider keys or production PostgreSQL server in workspace (`db/postgres/schema.sql` & shim compiled cleanly) |
 | `Discovery index` 20s deadline recovery (`ALY-018` / `PR #409`) | **COMPLETED AND VERIFIED** | Overnight scheduled green passes on `e870a471`: `50507327323` (`15:51Z`), `50531665441` (`19:46Z`), `50550790272` (`22:57Z`), `50599088571` (`07:57Z` — R1 `HTTP/2 200` `20332ms` `embedded: 100` `text.indexed: 5503`, R2 `HTTP/2 200` `20374ms`); `1` overnight timeout `50567069573` (`01:50Z`, 120s curl timeout `HTTP 000000`, not `307`, auto-recovered). Waiting dropped `51,851 -> 51,451` (`400` indexed overnight; index incomplete and quota-paced) |
 | GitHub Actions CI, Security & Scheduled Crons (`ALY-017`) | **COMPLETED** (CI + `Automations` + `Discovery`) / **BLOCKED** (`Marketplace` env) | Hosted CI/SAST/CodeQL/Archive green on `e870a471`; `Central Automations Cron` `5/5` overnight `success` (`50494064275`..`50587347628`, `HTTP 200`); `Discovery index` `4/5` overnight green + `51,451` waiting; `Marketplace sync` `5/5` overnight `failure` through `50590724782` (`06:22:18Z`, `HTTP 503`), `BLOCKED BY EXTERNAL RESOURCE (VCOMMISSION_FEED_URL, VCOMMISSION_TATACLIQ_FEED_URL)` |
+
+## 2026-12-26 | Shopping quality on 5b094c1
+
+See [release scope and checks](SHOPPING-QUALITY-DEC26.md).

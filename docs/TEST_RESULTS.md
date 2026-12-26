@@ -205,3 +205,7 @@ Executed against the Next.js `16.5.3` built app + isolated synthetic SQLite cata
 - **Focused R2 Regression (`npm test -- --runInBand src/lib/__tests__/biba-store-link.test.ts src/lib/__tests__/admin-navigation-simplification.guard.test.ts src/lib/__tests__/e2e-synthetic-catalogue.test.ts src/lib/__tests__/automation-and-assistant.test.ts src/lib/__tests__/unit-lookbook.guard.test.ts`):** `5/5` suites (`33/33` tests) passed in `12.728s`.
 - **Full PR-head TypeScript, ESLint (`0` warnings), Next `16.5.3` build (`93` routes), and full Jest suite (`npm test -- --maxWorkers=4`) outputs:** Executed directly on the clean baked HEAD commit and included verbatim in the GitHub PR description.
 - **Preserved `origin/main` (`9fe029be`) baseline checks:** Clean `git archive HEAD` verified `2,248` files; closed `ALY-011` (`supabase-public-role-hardening.test.ts`) and `ALY-012` (verified in `docs/PHASE-1-PRESERVATION-INVENTORY-2026-12-17.md`).
+
+## 2026-12-26 | Shopping quality on 5b094c1
+
+See [release scope and checks](SHOPPING-QUALITY-DEC26.md).

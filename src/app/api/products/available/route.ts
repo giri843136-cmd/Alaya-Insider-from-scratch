@@ -1,3 +1,5 @@
+import {resolveVisitorStore} from '@/lib/geo';
+import {recentDrops} from '@/lib/recent-drops';
 import { NextRequest, NextResponse } from 'next/server';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
@@ -42,7 +44,8 @@ export async function GET(req: NextRequest) {
     .all(...slugs) as Array<{ slug: string }>;
 
   return NextResponse.json(
-    { slugs: rows.map((r) => r.slug) },
+    { slugs: rows.map((r) => r.slug),
+      ...(new URL(req.url).searchParams.get('watch')==='1' ? {drops:recentDrops(db,slugs,resolveVisitorStore(req.headers).store)} : {}) },
     { headers: { 'Cache-Control': 'private, max-age=30' } }
   );
 }

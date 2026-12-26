@@ -1,3 +1,5 @@
+import {activeMarkets} from './priority-audit';
+import {cataloguePhoto} from './catalogue-photo';
 import getDb from './db';
 import { railProduct } from './rail-product';
 
@@ -10,23 +12,30 @@ const guides = [
   ['beauty','lipstick','Everyday lip colour','Compare finishes in daylight and check the exact shade code. Retailers may use the same main image for multiple shades. Check return restrictions before opening.'],
 ] as const;
 
-export function guideSets() {
+export function guideSets(only?:string) {
   const db=getDb();
   const select=db.prepare(`WITH RECURSIVE tree(id) AS (
     SELECT id FROM categories WHERE slug=?
     UNION SELECT c.id FROM categories c JOIN tree t ON t.id=c.parent_id)
-    SELECT p.id,p.slug,p.name,p.image_alt,p.primary_image,b.name AS brand_name,c.name AS category_name
+    SELECT p.id,p.slug,p.name,p.image_alt,p.primary_image,p.gallery_images,p.global_store_label,p.india_active,p.global_active,p.global_affiliate_url,p.us_affiliate_url,p.india_affiliate_url,b.name AS brand_name,c.name AS category_name
     FROM products p JOIN categories c ON p.category_id=c.id LEFT JOIN brands b ON b.id=p.brand_id
     WHERE p.category_id IN (SELECT id FROM tree) AND p.name LIKE ?
     AND p.status='published' AND p.deleted_at IS NULL AND COALESCE(p.availability,'')<>'out_of_stock'
     AND COALESCE(p.primary_image,'')<>'' AND
     ((p.global_active=1 AND (COALESCE(p.global_affiliate_url,'')<>'' OR COALESCE(p.us_affiliate_url,'')<>''))
     OR (p.india_active=1 AND COALESCE(p.india_affiliate_url,'')<>''))
-    ORDER BY p.published_at DESC,p.id LIMIT 20`);
+    ORDER BY p.published_at DESC,p.id LIMIT 60`);
   return guides.flatMap(([category,search,title,note])=>{
-    const rows=select.all(category,'%'+search+'%') as Parameters<typeof railProduct>[0][];
+    if(only&&only!==search)return [];
+    const rows=select.all(category,'%'+search+'%') as (Parameters<typeof railProduct>[0]&Parameters<typeof activeMarkets>[0]&{primary_image:string;gallery_images:string})[];
     const seen=new Set<string>();
     const products=rows.filter(p=>{
+      if(!activeMarkets(p).length)return false;
+      p.primary_image=cataloguePhoto(p);
+      if(!p.primary_image)return false;
+      if(only==='linen'&&(!/\blinen\b/i.test(p.name)||!/\bshirts?\b/i.test(p.name)||/\bt[- ]?shirts?\b|\bdress\b/i.test(p.name)))return false;
+      if(only==='lamp'&&(!/\blamps?\b/i.test(p.name)||!/\b(table|desk|bedside)\b/i.test(p.name)))return false;
+      if(only==='backpack'&&!/\blaptop\b/i.test(p.name))return false;
       const key=p.name.toLowerCase().replace(/[^a-z0-9]/g,'');
       if(!/^[a-z0-9-]{1,220}$/i.test(p.slug)||!key||seen.has(key)||/wonderchef-select-mixer-grinder-750w/.test(p.slug))return false;
       seen.add(key);

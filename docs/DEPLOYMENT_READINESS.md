@@ -202,3 +202,7 @@ node scripts/verify-live-deploy.mjs --url https://alayainsider.com --sha <CURREN
 - **`ALY-015` fresh dry-run & host apply:** Fresh Dec-20 bucket restore locally blocked on missing `SUPABASE_SERVICE_KEY` / signed URLs; owner host `--apply` awaits CSV review (`ALAYA_SNAPSHOT_VERIFIED=1`).
 - **`Marketplace sync` full feed:** Requires owner hPanel `VCOMMISSION_FEED_URL` and `VCOMMISSION_TATACLIQ_FEED_URL`.
 - Affiliate provider API credentials, Lighthouse/PSI field CWV (`local_lighthouse=false`), and live PostgreSQL runtime.
+
+## 2026-12-26 | Shopping quality on 5b094c1
+
+See [release scope and checks](SHOPPING-QUALITY-DEC26.md).

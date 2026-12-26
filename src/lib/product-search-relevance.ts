@@ -11,6 +11,11 @@
 import { boundedDamerauLevenshtein, foldQueryWords, foldWords, parseQuery } from './fuzzy-match';
 
 const TYPES: readonly (readonly string[])[] = [
+  ['lamp','lamps'], ['pillow','pillows'], ['puzzle','puzzles'], ['doll','dolls'],
+  ['thermometer','thermometers'], ['massager','massagers'], ['helmet','helmets'], ['tyre','tyres','tire','tires'],
+  ['paintbrush','paintbrushes'], ['scissors'], ['drill','drills'], ['screwdriver','screwdrivers'],
+  ['planter','planters'], ['watering can','watering cans'], ['suitcase','suitcases'],
+  ['figurine','figurines'], ['coin','coins'], ['balloon','balloons'], ['candle','candles'],
   ['sofa','sofas','couch','couches'], ['dog food','puppy food'], ['cat food','kitten food'],
   ['hammer','hammers'], ['book','books'], ['notebook','notebooks'], ['guitar','guitars'],
   ['vacuum cleaner','vacuum cleaners','robot vacuum','robot vacuums'],
@@ -115,7 +120,13 @@ const TYPE_RULES: Record<string, TypeRule> = {
   'vacuum cleaner': {excluded: ['bag','bags','filter','filters','hose','hoses','accessory','accessories','replacement'], categoryNames: ['vacuum cleaners','robot vacuums']},
 
   shirt: {excluded: ['tshirt','tshirts','dress','dresses'], categoryNames: []},
-  dress: {excluded: ['shoes','pants','socks','material'], categoryNames: []},
+  lamp:{excluded:['bulb','bulbs','shade','shades','holder','holders'],categoryNames:[]},
+  helmet:{excluded:['visor','visors','liner','liners','bag','bags','mount','mounts'],categoryNames:[]},
+  drill:{excluded:['bits','bit','chuck','holder'],categoryNames:[]},
+  pillow:{excluded:['case','cases','cover','covers','pillowcase','pillowcases'],categoryNames:[]},
+  suitcase:{excluded:['cover','covers','strap','straps','tag','tags'],categoryNames:[]},
+  candle:{excluded:['holder','holders','stand','stands'],categoryNames:[]},
+  dress: {excluded: ['shoes','pants','socks','material','materials','trousers'], categoryNames: []},
   phone: device('headphones earbuds sling strap tripod cardholder adapter', ['smartphones','mobile phones','cell phones']),
   tablet: device('tableware keyboard supplement supplements', ['tablets & ipads']),
   tv: device('unit units cabinet cabinets console consoles shelf rack remote trolley wall', ['televisions']),
@@ -152,7 +163,7 @@ const TYPE_RULES: Record<string, TypeRule> = {
   fryer: { excluded: ['accessory','accessories','liner','liners','parchment','paper','mat','mats','rack','racks'], categoryNames: ['air fryers','air fryer'] },
 };
 const NO_RULE = { excluded: [], categoryNames: [], titleEvidence: [], endEvidence: [], sizeEvidence: false };
-const isFixedQualifier = (word: string) => FIXED_QUALIFIERS.has(word) || /^\d+$/.test(word) || TYPES.some((group) => group.includes(word));
+const isFixedQualifier = (word: string) => FIXED_QUALIFIERS.has(word) || /^(?:\d+|[a-z]+\d+[a-z]*|pro|max|plus|ultra|mini|galaxy|pixel|redmi|oneplus)$/.test(word) || TYPES.some((group) => group.includes(word));
 
 function isAdjacentTypo(word: string, target: string): boolean {
   // Recognise a keyboard transposition, not an arbitrary edit-distance neighbour
@@ -218,7 +229,7 @@ export function productTypeIntent(query: string, allowAdjacentTypo = false): Pro
   if (['mixer','grinder','blender','fryer'].includes(type[0])) modifiers = modifiers.filter((word) => word !== 'kitchen');
   modifiers = [...new Set([...modifiers, ...specificationNumbers])];
   const rule = TYPE_RULES[type[0]] ?? NO_RULE;
-  if (family) modifiers = [...new Set([...modifiers, ...allWords.filter((w) => /^\d+$/.test(w))])];
+  if (family || words.some(w=>['galaxy','pixel','redmi','oneplus'].includes(w))) modifiers = [...new Set([...modifiers, ...allWords.filter((w) => /^\d+$/.test(w))])];
   if (family && type.includes(family)) {
     type = family === 'airpods' ? [family] : [family, family + 's'];
     return { ...NO_RULE, ...rule, type, modifiers, categoryNames: [] };

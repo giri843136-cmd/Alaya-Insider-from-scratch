@@ -185,3 +185,7 @@ Branch `alaya/category-pages-20261222` is based on `d3e983c4`. Implementation `0
   - Stabilized `Business Health` placeholder on `src/app/admin/page.tsx`, collapsed diagnostic banners/buttons into `<details>` + `min-h-[540px]` table + disabled unpublished `<Link>` prefetch (`404` eliminated) on `src/app/admin/products/page.tsx`, stabilized `affiliate-links/page.tsx` & `settings/page.tsx` skeletons, and added explicit labels across admin & `/discover`.
   - **Verification:** `scripts/cdp-full-qa.mjs` measured `cls: 0` (`/admin/products`), `0.0001` (`/admin/settings`, `/admin/media`), `0.0463` (`/admin`), `0.0583` (`/admin/affiliate-links`), `0` console/network errors, `0` unlabelled inputs, and `0` horizontal overflow across `375`–`1440` px.
 - **BUG-034 [P1] (`src/lib/__tests__/admin-revenue.guard.test.ts`)**: **COMPLETED AND VERIFIED** — Replaced fixed `2026-11-20`/`2026-11-01` click fixtures (which expired past SQLite's `datetime('now', '-30 days')` cutoff on `2026-12-20`) with runtime-relative `utcAtDaysAgo()` timestamps and dynamic `+330m` `expectedIstDay()` assertions, without modifying `src/lib/admin-revenue.ts`.
+
+## 2026-12-26 | Shopping quality on 5b094c1
+
+See [release scope and checks](SHOPPING-QUALITY-DEC26.md).

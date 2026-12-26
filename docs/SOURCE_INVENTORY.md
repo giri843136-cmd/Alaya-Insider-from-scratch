@@ -158,3 +158,7 @@ All counts below cover tracked and new first-party source files in the authorita
 
 1. `scripts/bench-200k-csv.ts`: Self-contained isolated SQLite benchmark running `200,000` valid CSV imports + `2` invalid rows + `5,000`-row idempotent retry + `200,000`-row streaming CSV export.
 2. `scripts/cdp-full-qa.mjs`: Portable Chromium CDP end-to-end QA harness running against the built Next.js `16.5.3` server + isolated SQLite synthetic catalogue (`testing/seed-synthetic-preview.mjs`).
+
+## 2026-12-26 | Shopping quality on 5b094c1
+
+See [release scope and checks](SHOPPING-QUALITY-DEC26.md).
