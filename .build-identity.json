@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "9e4edda6910579a61de045782b507d7fd7e4540b",
+  "commit": "fb36638be469152493e630ca0fd122b8f7f3f1a9",
   "branch": "fit-identity",
-  "committedAt": "2026-12-26T22:34:06+05:30",
+  "committedAt": "2026-12-26T22:35:59+05:30",
   "dirty": false,
-  "generatedAt": "2026-12-26T17:04:12.850Z",
+  "generatedAt": "2026-12-26T17:06:06.716Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
   "fileCount": 2513,
-  "digest": "4ded2b803a565a7aca174d74fc220e69e7eeafc05958e26831e41b0b4522150c",
+  "digest": "481f10cac5c61cb6faa74ad56bc697ea8210b667e82fc800ac73dbdb579f32e9",
   "files": [
     {
       "p": ".env.example",
@@ -677,8 +677,8 @@
     },
     {
       "p": "docs/BUG_TRACKER.md",
-      "h": "9a672536d056554703a8e4ca8ebbbab76e11d494a82bdb667e99af0bdc10d991",
-      "s": 26690
+      "h": "08ab2b8f5ee2ffc2398ebd120799f052bdd19ff9eb01616d775a50a699601d4f",
+      "s": 26834
     },
     {
       "p": "docs/CAPACITY-2-LAKH.md",
@@ -10232,8 +10232,8 @@
     },
     {
       "p": "src/lib/__tests__/outfits.test.ts",
-      "h": "a87135bc7748d8922cd01c66fda391160ab28c823bae9ae11b87c13366bd8060",
-      "s": 10503
+      "h": "4d7e49ab09fffdc9f9fc322c3bc45e267697b04bbe4b14a69a4b6222acc6feb6",
+      "s": 10815
     },
     {
       "p": "src/lib/__tests__/overrides.guard.test.ts",
@@ -11942,8 +11942,8 @@
     },
     {
       "p": "src/lib/outfits.ts",
-      "h": "5b8d542ef88030388f32f77e61f978efbc91f6731f0373ddd28a45c40a7154a3",
-      "s": 19620
+      "h": "bbcc601b60b2be65d40ee533f353290e8c46fda1c8163fc61f59754eb17f073c",
+      "s": 19965
     },
     {
       "p": "src/lib/owner-requested-categories.ts",
