@@ -2,6 +2,7 @@
 
 ## 2026-12-26 · Discovery and Bordeaux R5
 
+The optional 3D study uses the current selection and checks fitted inventory. Amazon India reconciliation now uses affiliate URLs like the price refresher. The regression fixture uses in-memory SQLite.
 One manual slice replaces the browser retry loop. The runner saves the retry deadline and preserves the refused cursor. Scheduled photo processing stays independent.
 
 

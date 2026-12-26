@@ -32,15 +32,14 @@ test('showroom and catalogue entry points use still photographs', () => {
     expect(text).not.toMatch(/\b3D\b|<canvas|<Stage|\.\/viewer|from ['"]three/i);
   }
 });
-test('the outfit editor stays photoreal — no 3D in the board, photos and an illustrative model only', () => {
-  // The owner decided the 3D import is deferred: the look board stays on the
-  // photoreal illustrative model and product photos. Heavy 3D stays behind the
-  // "3D atelier" entry points (showroom), never in the outfit editor.
+test('the outfit editor defaults to photos and mounts the viewer only on demand', () => {
   const editor = readFileSync('src/components/looks/LookBoard.tsx', 'utf8');
   for (const label of ['Model image', 'Product photos']) {
     expect(editor).toContain(label);
   }
-  expect(editor).not.toMatch(/<canvas|<Stage|\.\/viewer|from ['"]three|<LiveReference|LiveReference\(/i);
+  expect(editor).not.toMatch(/<canvas|<Stage|\.\/viewer|from ['"]three/i);
+  expect(editor).toContain("view==='studio'?<LiveReference");
+  expect(editor).toContain(">('model')");
   expect(editor).toContain('<LookModel');
   expect(editor).toContain('<FashionSearch');
 });

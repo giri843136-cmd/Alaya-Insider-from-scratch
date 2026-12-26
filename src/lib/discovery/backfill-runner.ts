@@ -96,7 +96,7 @@ async function drainText(deadline: number, signal?: AbortSignal): Promise<Modali
   const out = emptyOutcome();
   // The resume point, restored from the last slice and saved as we go.
   const job = getJob('text-index');
-  if (cfg.name==='gemini' && Number(job.state.resumeAfter)>Date.now()) return out;
+  if (providerStatus().hasKey && Number(job.state.resumeAfter)>Date.now()) return out;
   let cursor: string | null = job.state.cursor ? String(job.state.cursor) : null;
   for (;;) {
     if (signal?.aborted || Date.now() > deadline) break;
@@ -180,7 +180,7 @@ async function drainText(deadline: number, signal?: AbortSignal): Promise<Modali
      * which is also what starved the image stage that runs after this one.
      */
     if (r.wrapped && r.missingInWindow === 0) break;
-    if (r.throttled || (cfg.name==='gemini' && r.embedded>=PAGE)) break;
+    if (r.throttled || (providerStatus().hasKey && r.embedded>=PAGE)) break;
   }
   return out;
 }

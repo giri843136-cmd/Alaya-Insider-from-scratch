@@ -2,6 +2,7 @@
 
 ## 2026-12-26 · Discovery and Bordeaux R5
 
+The optional 3D study uses the current selection and checks fitted inventory. Amazon India reconciliation now uses affiliate URLs like the price refresher. The regression fixture uses in-memory SQLite.
 Verify served asset hashes, keyword and image search responses, and version after deployment. Provider limits may delay semantic indexing.
 
 

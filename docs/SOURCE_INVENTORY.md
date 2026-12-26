@@ -2,6 +2,7 @@
 
 ## 2026-12-26 · Discovery and Bordeaux R5
 
+The optional 3D study uses the current selection and checks fitted inventory. Amazon India reconciliation now uses affiliate URLs like the price refresher. The regression fixture uses in-memory SQLite.
 Based on 3a79d31. Updated Discovery admin, API, provider, vector index, backfill runner, guards, FittedView and Bordeaux assets. R5 Pro is losslessly gzipped.
 
 

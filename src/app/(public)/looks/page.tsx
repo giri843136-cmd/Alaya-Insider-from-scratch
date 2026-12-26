@@ -1,3 +1,4 @@
+import {fittingInventory} from '@/lib/atelier-assets';
 import FashionSearch from '@/components/looks/FashionSearch';
 import Link from 'next/link';
 import {headers} from 'next/headers';
@@ -22,8 +23,9 @@ export default async function LooksPage({searchParams}:{searchParams:Promise<Rec
   const picks=parseLookPicks(first('picks'));
   const data=outfit(getDb(),slug,mode,picks,resolveVisitorStore(await headers()).store==='in');
 
+  const available=data?fittingInventory([...new Set([data.anchor.slug,...data.ensembles.flatMap(e=>e.slots.flatMap(s=>s.options.map(p=>p.slug)))])],data.male):[];
   return <div className={css.page}>
-    {data?<LookBoard key={[slug,mode,...picks].join('|')} data={data} initial={mode}/>:<div className={css.empty}>
+    {data?<LookBoard key={[slug,mode,...picks].join('|')} data={data} initial={mode} available={available}/>:<div className={css.empty}>
       <h1>{slug?'This piece can’t be styled right now':'Find your starting piece'}</h1>
       <p>Choose an available fashion listing with a photo and a retailer link to build a look.</p>
       <FashionSearch mode={mode}/>
