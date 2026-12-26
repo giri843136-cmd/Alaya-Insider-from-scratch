@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "56c6d6d7adbb4a535216ee42a93a10768daa7456",
+  "commit": "77c72cdfcded2d1da3db68be2fedc83709a524ee",
   "branch": "fit-identity",
-  "committedAt": "2026-12-26T22:24:08+05:30",
+  "committedAt": "2026-12-26T22:30:02+05:30",
   "dirty": false,
-  "generatedAt": "2026-12-26T16:54:20.261Z",
+  "generatedAt": "2026-12-26T17:00:08.131Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
-  "fileCount": 2511,
-  "digest": "3c6ef2e0fb5cde3b45c18f5f9c7c92b3d994a270baa8496fc3c6c411a131f1a5",
+  "fileCount": 2512,
+  "digest": "8451b48b5f57bbfea6c43931c7f28b4e5fe33e233109bacab89cf3a6053f509f",
   "files": [
     {
       "p": ".env.example",
@@ -677,8 +677,8 @@
     },
     {
       "p": "docs/BUG_TRACKER.md",
-      "h": "831ebaebb34349ca7036c400bafe16038889a34e8119f11bd9fb31234a17bd76",
-      "s": 26492
+      "h": "9a672536d056554703a8e4ca8ebbbab76e11d494a82bdb667e99af0bdc10d991",
+      "s": 26690
     },
     {
       "p": "docs/CAPACITY-2-LAKH.md",
@@ -697,8 +697,8 @@
     },
     {
       "p": "docs/DATA_PRESERVATION_REPORT.md",
-      "h": "9169c5f5cf1ea4cd57afa486b0840f7d607bd7412a28583f465e61513519cf76",
-      "s": 14862
+      "h": "f03f12ebf06b075e46b02088580e7315b0318f1020e5b0a1c324a525b5b535a2",
+      "s": 15027
     },
     {
       "p": "docs/DB-MIGRATION-GATES-2026-11-27.md",
@@ -727,8 +727,8 @@
     },
     {
       "p": "docs/DEPLOYMENT_READINESS.md",
-      "h": "ba1734cea2337848f95158de046e9aa41a4b9fadb986098a65ed2ba78d3d7299",
-      "s": 19388
+      "h": "dd2d662200389fb2e9a7c82b89b264c1e95c897e02fdd9686c1ae7dfde70aaa8",
+      "s": 19568
     },
     {
       "p": "docs/DESIGN-REFINEMENT-2026-12-09.md",
@@ -762,8 +762,8 @@
     },
     {
       "p": "docs/IMPLEMENTATION_LOG.md",
-      "h": "ba8157306be45a7d3647e5ce4d5b502aa7bad9ddf1b15dcf2ce4a8bd2e85fbf5",
-      "s": 39664
+      "h": "800192630ccbca57ffa579c0b26838d28b43d3f8d511ffdb78115c93a0b4eb8a",
+      "s": 39874
     },
     {
       "p": "docs/IMPORT-DEPLOY-RUNBOOK.md",
@@ -812,8 +812,8 @@
     },
     {
       "p": "docs/MASTER_PROJECT_STATUS.md",
-      "h": "677068b725c048012b4333a007bb9850923f997401fafe3a78d0ce7f4c07c77f",
-      "s": 21656
+      "h": "ef20b6abdb38254a8f34ddd217161846723688fa6a13a7d48194f7b51311ddd4",
+      "s": 21819
     },
     {
       "p": "docs/MODEL-IMAGE-OUTFIT.md",
@@ -907,8 +907,8 @@
     },
     {
       "p": "docs/SOURCE_INVENTORY.md",
-      "h": "e815a83ff4709a03c8ab945cf85f21e910d09a2332e4113544412b0a1ecc22ee",
-      "s": 15527
+      "h": "0575923ed8c68051a7467ffc2ac92315e1d2abc18733c479e9b4880057b4713b",
+      "s": 15692
     },
     {
       "p": "docs/SUPPLIER-IMAGE-403-2026-12-11.md",
@@ -932,8 +932,8 @@
     },
     {
       "p": "docs/TEST_RESULTS.md",
-      "h": "3d60e767ee150a3ccca7ec33466b4f9f6f3f86c8d1a84d89b91068e7aee74a4a",
-      "s": 21366
+      "h": "069c086e8d56fbbb6b0c5f0bfaf7e3df424e8d30ebb447817847e377743c25c0",
+      "s": 21605
     },
     {
       "p": "docs/TRACKIER-CAMPAIGNS.md",
@@ -9477,8 +9477,8 @@
     },
     {
       "p": "src/lib/__tests__/catalogue-auto-sync.test.ts",
-      "h": "d9944685a88e9d15b07b893ce1a33fd57820d7d30c2e2fab10ae58b8d32099a4",
-      "s": 8612
+      "h": "b4cb54b06c43c3e14b3351252b651597fa3882d20dfe84b47bfd3264f38a63ef",
+      "s": 9635
     },
     {
       "p": "src/lib/__tests__/catalogue-controls.test.ts",
@@ -11546,6 +11546,11 @@
       "s": 2648
     },
     {
+      "p": "src/lib/discovery/atelier-photos.ts",
+      "h": "bd1ecb445e64e091c4d84c6de74b490617047c010f63d6753b253b6b1c60a691",
+      "s": 44364
+    },
+    {
       "p": "src/lib/discovery/backfill-runner.ts",
       "h": "0c3321c1c52db5eff3de535e99a13c1601319f790a9616d58bf318b8f948102e",
       "s": 18366
@@ -11587,8 +11592,8 @@
     },
     {
       "p": "src/lib/discovery/search.ts",
-      "h": "e399d6ff35249e752a1a385fb857512aa3a1830e463c3b66c3f03e4e451f6f90",
-      "s": 23241
+      "h": "14a9aff2d1befc67f908bb7b1d6cff244cbcaa2e98550a48c9d97329ce014525",
+      "s": 23735
     },
     {
       "p": "src/lib/discovery/supplier-index.ts",
@@ -11597,8 +11602,8 @@
     },
     {
       "p": "src/lib/discovery/vector-index.ts",
-      "h": "1d50f5ecad267082af851f588870e9a70d08531fd2201118ec18308b66a21930",
-      "s": 49778
+      "h": "98d6b652d86c77af3908c96d7350417c1eaa46fef3d50d4d86469362cc4d61ad",
+      "s": 50328
     },
     {
       "p": "src/lib/dress-profile.ts",
