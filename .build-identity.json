@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "fb5b2efbd15a4530d0b995c371ad89db2b200e22",
+  "commit": "7d85f62370d42edfa34c8e33eb6e3b99a8c227eb",
   "branch": "drape-identity",
-  "committedAt": "2026-12-26T14:53:56+05:30",
+  "committedAt": "2026-12-26T15:01:32+05:30",
   "dirty": false,
-  "generatedAt": "2026-12-26T09:24:08.437Z",
+  "generatedAt": "2026-12-26T09:31:46.219Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
   "fileCount": 2482,
-  "digest": "a86cb292f9f651ce7619d45fd04e702708307281d9f124206f523cd1a6b11505",
+  "digest": "ca8e46f0ea2d3e0fa49347a4cd2ad83db45a3b0913a9dcd900d11bf3fcf6efb3",
   "files": [
     {
       "p": ".env.example",
@@ -8352,8 +8352,8 @@
     },
     {
       "p": "src/app/api/looks/fabric/route.ts",
-      "h": "906f36d119d91a1da65e13198d46d85bf4e6ec41e4661c581bb996a896530108",
-      "s": 2955
+      "h": "8429a0b1d2494e38015363c46133cbc7bad436f765bc137a17a5ee16b84f463b",
+      "s": 2972
     },
     {
       "p": "src/app/api/looks/route.ts",
@@ -9277,8 +9277,8 @@
     },
     {
       "p": "src/lib/__tests__/api-authorization.guard.test.ts",
-      "h": "7f5c5b0148f5882e477bd83b629be4cae526c93c34c3dadcccf57549c94f7d61",
-      "s": 18222
+      "h": "726cf44947f91cb3197d83e062df04b4985de8807445b2fad6d24260656c6e63",
+      "s": 18426
     },
     {
       "p": "src/lib/__tests__/api-helpers-pagination.guard.test.ts",
