@@ -493,9 +493,9 @@ export async function purgeProducts(opts: PurgeOptions): Promise<PurgeReport> {
       const row = rows[i]!;
       const id = ids[i];
       const slug = slugs[i];
-      // Aggregate clicks, then destroy them.
-      const clicks = (db.prepare('SELECT COUNT(*) as n FROM affiliate_clicks WHERE product_id = ?').get(id) as any).n
-        + (db.prepare('SELECT COUNT(*) as n FROM amazon_clicks WHERE product_id = ?').get(id) as any).n;
+      // Aggregate canonical clicks. The second table mirrors regional
+      // metadata for these events and is not an additional click count.
+      const clicks = (db.prepare('SELECT COUNT(*) as n FROM affiliate_clicks WHERE product_id = ?').get(id) as any).n;
       db.prepare('DELETE FROM affiliate_clicks WHERE product_id = ?').run(id);
       db.prepare('DELETE FROM amazon_clicks WHERE product_id = ?').run(id);
       // The tombstone: the only surviving trace.

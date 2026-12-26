@@ -99,18 +99,21 @@ describe('admin revenue report', () => {
     expect(Object.keys(summary.earnings).sort()).toEqual(['available', 'reason']);
   });
 
-  it('counts both click streams and computes the refusal rate over all attempts', () => {
+  it('counts the real outbound events only and computes the refusal rate over actual attempts', () => {
     const { db, lib } = setup();
     const anchor = new Date();
     insertAffiliate(db, 'c1', utcAtDaysAgo(4, 10, 0, anchor));
     insertAffiliate(db, 'c2', utcAtDaysAgo(4, 11, 0, anchor));
-    insertAmazon(db, 'a1', utcAtDaysAgo(4, 12, 0, anchor));
+    insertAmazon(db, 'a1', utcAtDaysAgo(4, 10, 0, anchor));
+    insertAmazon(db, 'orphan-mirror', utcAtDaysAgo(5, 12, 0, anchor));
     db.prepare(`INSERT INTO click_rejections (id, reason, client_hash) VALUES ('r1','unknown-product','h')`).run();
 
     const summary = lib.revenueSummary(3650);
-    expect(summary.totals).toMatchObject({ affiliate: 2, amazon: 1, all: 3, rejected: 1 });
-    // 1 refusal out of 4 attempts
-    expect(summary.totals.rejectionRate).toBeCloseTo(0.25, 5);
+    expect(summary.totals).toMatchObject({ affiliate: 2, amazon: 2, all: 2, rejected: 1 });
+    // One refusal plus two canonical records = three attempts. Mirror rows never add attempts.
+    expect(summary.totals.rejectionRate).toBeCloseTo(1 / 3, 5);
+    expect(summary.byDay.reduce((sum: number, day: any) => sum + day.total, 0)).toBe(2);
+    expect(lib.clicksLastWeek()).toBe(2);
     expect(summary.rejections).toEqual([{ reason: 'unknown-product', count: 1 }]);
   });
 
@@ -133,6 +136,7 @@ describe('admin revenue report', () => {
   it('labels a live product by name and links its slug', () => {
     const { db, lib } = setup();
     db.prepare(`INSERT INTO products (id, name, slug, status) VALUES ('p1','Kenhao 67W Charger','kenhao-67w','published')`).run();
+    insertAffiliate(db, 'c-p1', utcAtDaysAgo(4, 10, 0), 'p1');
     insertAmazon(db, 'a1', utcAtDaysAgo(4, 10, 0), 'p1');
     const row = lib.revenueSummary(3650).topProducts.find((p: any) => p.productId === 'p1');
     expect(row).toMatchObject({ label: 'Kenhao 67W Charger', slug: 'kenhao-67w', purged: false, amazon: 1, total: 1 });
@@ -153,13 +157,14 @@ describe('admin revenue report', () => {
     insertAmazon(db, 'unattributed-amazon', utcAtDaysAgo(4, 14, 0, anchor), null, 'amazon-in');
 
     const summary = lib.revenueSummary(90);
-    expect(summary.totals).toMatchObject({ affiliate: 14, amazon: 2, all: 16 });
+    expect(summary.totals).toMatchObject({ affiliate: 14, amazon: 2, all: 14 });
     expect(summary.topProducts).toHaveLength(12);
     expect(summary.otherProducts).toEqual({ products: 1, affiliate: 1, amazon: 0, total: 1 });
-    expect(summary.unattributed).toEqual({ affiliate: 1, amazon: 1, total: 2 });
+    expect(summary.unattributed).toEqual({ affiliate: 1, amazon: 1, total: 1 });
     const detailed = summary.topProducts.reduce((sum: number, row: any) => sum + row.total, 0);
     expect(detailed + summary.otherProducts.total + summary.unattributed.total).toBe(summary.totals.all);
-    expect(summary.byDestination).toContainEqual({ dest: 'Amazon · amazon-in', clicks: 2 });
+    expect(summary.byDestination.reduce((sum: number, row: any) => sum + row.clicks, 0)).toBe(14);
+    expect(summary.regionalLogByStore).toContainEqual({ store: 'amazon-in', records: 2 });
   });
 
   it('does not link unpublished products from the admin click report', () => {

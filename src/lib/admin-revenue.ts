@@ -12,6 +12,9 @@
  *          clicks can only be reported as a tombstoned TOTAL, never attributed
  *          per product or per day — `purged` in the payload says so.
  *
+ *   MIRROR `amazon_clicks` is a legacy region/store log written for the SAME
+ *          event after `affiliate_clicks`, including non-Amazon merchant links.
+ *          Do not add mirror rows to real click counts or label them as Amazon sales.
  *   UNKNOWN whether any of those clicks became a purchase, and what it earned.
  *           There is no commission feed, no order table, no payout column —
  *           Amazon Associates and every other network report that on their own
@@ -71,6 +74,8 @@ export interface RevenueSummary {
   /** Accepted clicks whose click row has no product_id. */
   unattributed: { affiliate: number; amazon: number; total: number };
   byDestination: Array<{ dest: string; clicks: number }>;
+  /** Legacy regional log, not additional clicks or evidence of a merchant. */
+  regionalLogByStore: Array<{ store: string; records: number }>;
   rejections: Array<{ reason: string; count: number }>;
   /**
    * Clicks belonging to permanently-purged products. These are a COUNT, not
@@ -92,7 +97,8 @@ export const REVENUE_UNAVAILABLE_REASON =
 /** Stated wherever purged clicks appear, so the number is never read as current. */
 export const PURGED_CLICKS_NOTE =
   'A purged product\'s click records were deleted with it by design; only this aggregate survives. ' +
-  'These clicks are NOT added to the totals above — they are outside the window and cannot be dated.';
+  'These clicks are NOT added to the totals above — they are outside the window and cannot be dated. ' +
+  'Older tombstones may include mirrored regional log records and cannot be reconstructed.';
 
 /** Windows the page offers. Anything else is rejected, not clamped silently. */
 export const REVENUE_WINDOWS = [7, 30, 90] as const;
@@ -121,6 +127,7 @@ function emptySummary(windowDays: RevenueWindow, error?: string): RevenueSummary
     otherProducts: { products: 0, affiliate: 0, amazon: 0, total: 0 },
     unattributed: { affiliate: 0, amazon: 0, total: 0 },
     byDestination: [],
+    regionalLogByStore: [],
     rejections: [],
     purged: { products: 0, clicks: 0, note: PURGED_CLICKS_NOTE },
     error,
@@ -145,7 +152,7 @@ export function revenueSummary(rawWindow: string | number | null | undefined = 3
       (db.prepare(`SELECT COUNT(*) AS n FROM click_rejections WHERE created_at >= ${since}`).get() as any)?.n ?? 0,
     );
 
-    // Day buckets: a UNION of both click tables, keyed by IST calendar day.
+    // Day buckets report the canonical click count; the regional log is a non-additive diagnostic.
     const dayRows = db
       .prepare(
         `SELECT day, SUM(affiliate) AS affiliate, SUM(amazon) AS amazon FROM (
@@ -157,11 +164,11 @@ export function revenueSummary(rawWindow: string | number | null | undefined = 3
          ) GROUP BY day ORDER BY day`,
       )
       .all() as Array<{ day: string; affiliate: number; amazon: number }>;
-    const byDay: RevenueDay[] = dayRows.map((r) => ({
+    const byDay: RevenueDay[] = dayRows.filter((r) => Number(r.affiliate) > 0).map((r) => ({
       day: r.day,
       affiliate: Number(r.affiliate),
       amazon: Number(r.amazon),
-      total: Number(r.affiliate) + Number(r.amazon),
+      total: Number(r.affiliate),
     }));
 
     // Per-product: live rows keep their name; purged rows keep the reserved slug
@@ -174,7 +181,7 @@ export function revenueSummary(rawWindow: string | number | null | undefined = 3
            SELECT product_id, 1 AS affiliate, 0 AS amazon FROM affiliate_clicks WHERE clicked_at >= ${since}
            UNION ALL
            SELECT product_id, 0 AS affiliate, 1 AS amazon FROM amazon_clicks WHERE created_at >= ${since}
-         ) WHERE product_id IS NOT NULL GROUP BY product_id`,
+         ) WHERE product_id IS NOT NULL GROUP BY product_id HAVING SUM(affiliate) > 0`,
       )
       .all() as Array<{ product_id: string; affiliate: number; amazon: number }>;
 
@@ -196,7 +203,7 @@ export function revenueSummary(rawWindow: string | number | null | undefined = 3
             purged: false,
             affiliate,
             amazon: amazonClicks,
-            total: affiliate + amazonClicks,
+            total: affiliate,
           };
         }
         // A legacy database may contain click rows whose product row is gone
@@ -209,7 +216,7 @@ export function revenueSummary(rawWindow: string | number | null | undefined = 3
           purged: true,
           affiliate,
           amazon: amazonClicks,
-          total: affiliate + amazonClicks,
+          total: affiliate,
         };
       })
       .sort((a, b) => b.total - a.total || a.label.localeCompare(b.label));
@@ -238,23 +245,25 @@ export function revenueSummary(rawWindow: string | number | null | undefined = 3
     const unattributed = {
       affiliate: Number(unattributedRow?.affiliate ?? 0),
       amazon: Number(unattributedRow?.amazon ?? 0),
-      total: Number(unattributedRow?.affiliate ?? 0) + Number(unattributedRow?.amazon ?? 0),
+      total: Number(unattributedRow?.affiliate ?? 0),
     };
 
-    // Destination reporting includes both click streams, not only affiliate links.
+    // Only the canonical log contributes to destination click totals. The
+    // historical regional log is exposed separately and is not a merchant label.
     const byDestination = (
-      db
-        .prepare(
-          `SELECT dest, COUNT(*) AS clicks FROM (
-             SELECT 'Affiliate · ' || COALESCE(NULLIF(destination_type, ''), 'global') AS dest
-               FROM affiliate_clicks WHERE clicked_at >= ${since}
-             UNION ALL
-             SELECT 'Amazon · ' || COALESCE(NULLIF(store, ''), 'unknown store') AS dest
-               FROM amazon_clicks WHERE created_at >= ${since}
-           ) GROUP BY dest ORDER BY clicks DESC, dest`,
-        )
-        .all() as Array<{ dest: string; clicks: number }>
+      db.prepare(
+        `SELECT COALESCE(NULLIF(destination_type, ''), 'global') AS dest, COUNT(*) AS clicks
+           FROM affiliate_clicks WHERE clicked_at >= ${since}
+          GROUP BY dest ORDER BY clicks DESC, dest`,
+      ).all() as Array<{ dest: string; clicks: number }>
     ).map((r) => ({ dest: String(r.dest), clicks: Number(r.clicks) }));
+    const regionalLogByStore = (
+      db.prepare(
+        `SELECT COALESCE(NULLIF(store, ''), 'unknown') AS store, COUNT(*) AS records
+           FROM amazon_clicks WHERE created_at >= ${since}
+          GROUP BY store ORDER BY records DESC, store`,
+      ).all() as Array<{ store: string; records: number }>
+    ).map((r) => ({ store: String(r.store), records: Number(r.records) }));
 
     const rejections = (
       db
@@ -273,7 +282,7 @@ export function revenueSummary(rawWindow: string | number | null | undefined = 3
       purged = { products: Number(row?.products ?? 0), clicks: Number(row?.clicks ?? 0), note: PURGED_CLICKS_NOTE };
     } catch { /* tombstone table absent in an old DB — report zero, keep the note */ }
 
-    const all = affiliate + amazon;
+    const all = affiliate;
     return {
       windowDays,
       generatedAt: new Date().toISOString(),
@@ -290,6 +299,7 @@ export function revenueSummary(rawWindow: string | number | null | undefined = 3
       otherProducts,
       unattributed,
       byDestination,
+      regionalLogByStore,
       rejections,
       purged,
     };
@@ -306,8 +316,7 @@ export function clicksLastWeek(): number | null {
   try {
     const db = getDb();
     const a = Number((db.prepare("SELECT COUNT(*) AS n FROM affiliate_clicks WHERE clicked_at >= datetime('now','-7 days')").get() as any)?.n ?? 0);
-    const b = Number((db.prepare("SELECT COUNT(*) AS n FROM amazon_clicks WHERE created_at >= datetime('now','-7 days')").get() as any)?.n ?? 0);
-    return a + b;
+    return a;
   } catch {
     return null;
   }
