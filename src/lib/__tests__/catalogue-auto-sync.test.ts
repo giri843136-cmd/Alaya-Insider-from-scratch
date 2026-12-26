@@ -161,9 +161,8 @@ test('starter photos match only the current published source and local descripto
 
 test('all starter descriptors have 63 finite normalised values and unique products',()=>{
   expect(new Set(atelierPhotos.map(([slug])=>slug)).size).toBe(atelierPhotos.length);
-  for(const [,,encoded] of atelierPhotos){
-    const bytes=Buffer.from(encoded,'base64');
-    expect(bytes.length).toBe(63*4);
-    expect(Math.hypot(...Array.from({length:63},(_,i)=>bytes.readFloatLE(4*i)))).toBeCloseTo(1,5);
+  for(const [,,values] of atelierPhotos){
+    expect(values.length).toBe(63);
+    expect(Math.hypot(...values)).toBeCloseTo(1,5);
   }
 });

@@ -852,7 +852,7 @@ export interface ImageIndexResult {
   staleVectors: number;
 }
 
-const starterPhotos=new Map(atelierPhotos.map(([slug,source,bytes])=>[slug,{source,bytes}]));
+const starterPhotos=new Map(atelierPhotos.map(([slug,source,values])=>[slug,{source,values}]));
 const imageMemo = new Map<string, ImageIndexResult>();
 
 /**
@@ -883,11 +883,12 @@ export function getImageIndex(provider: string, model: string): ImageIndexResult
     const seed=provider==='local'&&model===LOCAL_IMAGE_MODEL?starterPhotos.get(row.slug):undefined;
     if(!row.vector&&!seed)continue;
     const source=cataloguePhoto(row);
-    let bytes=row.vector;
+    const bytes=row.vector;
     if(!bytes||!row.inputs||source!==row.inputs||bytes.length%4){
       if(bytes)staleVectors++;
       if(!seed||seed.source!==source)continue;
-      bytes=Buffer.from(seed.bytes,'base64');
+      products.push({id:row.id,slug:row.slug,name:row.name,vector:Float32Array.from(seed.values)});
+      continue;
     }
     const vector=new Float32Array(bytes.length/4);
     for(let i=0;i<vector.length;i++)vector[i]=bytes.readFloatLE(i*4);
