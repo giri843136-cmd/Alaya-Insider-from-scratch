@@ -94,3 +94,23 @@ describe('per-request nonce Content Security Policy', () => {
     expect(config).not.toMatch(/script-src[^\n]*unsafe-inline/);
   });
 });
+
+describe('legacy navigation URLs from the Search Console 404 report', () => {
+  it.each([
+    ['/shop', '/products'],
+    ['/shop/?utm_source=legacy', '/products?utm_source=legacy'],
+    ['/wishlist', '/saved'],
+    ['/wishlist/', '/saved'],
+  ])('permanently redirects %s in one hop', (source, target) => {
+    const response = proxy(pageRequest(source));
+    expect(response.status).toBe(308);
+    expect(response.headers.get('location')).toBe('https://alayainsider.com' + target);
+    expect(response.headers.get('cdn-cache-control')).toBe('no-store');
+  });
+  it('does not broaden redirects to unrelated missing URLs', () => {
+    for (const pathname of ['/shop/missing', '/wishlist/missing', '/track-order', '/products/product-63-skillet']) {
+      const response = proxy(pageRequest(pathname));
+      expect(response.headers.get('location')).toBeNull();
+    }
+  });
+});

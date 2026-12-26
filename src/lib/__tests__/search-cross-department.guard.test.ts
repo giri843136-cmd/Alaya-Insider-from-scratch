@@ -118,6 +118,31 @@ describe('public product search honours cross-department intent', () => {
     delete process.env.DATABASE_PATH;
   });
 
+  it('uses matching photos before pagination and preserves an explicit newest sort', async () => {
+    const db = getDb();
+    const ids = ['000000012345678','000000012345679'];
+    const insert = db.prepare("INSERT INTO products (id,name,slug,primary_image,status,created_at,published_at) VALUES (?,?,?,?, 'published',?,?)");
+    try {
+      for (const id of ids) {
+        const date = id.endsWith('8') ? '2025-01-01' : '2026-01-01';
+        insert.run(id, 'Sample Notebook', 'sample-mp' + id,
+          'https://img.tatacliq.com/images/i2/MP000000012345678_123.jpeg', date, date);
+      }
+      const {GET} = require('@/app/api/search/route');
+      const response = await GET(new NextRequest('http://localhost/api/search?q=sample%20notebook&limit=1'));
+      const best = (await response.json()).products[0];
+      expect(best.slug).toBe('sample-mp000000012345678');
+      const query = {search: 'sample notebook', limit: 1};
+      expect((await getProductsPageData(query)).products[0].slug).toBe(best.slug);
+      expect((await getProductsPageData({...query, page:2})).products[0].slug).toBe('sample-mp000000012345679');
+      expect((await getProductsPageData({...query, sort:'newest'})).products[0].slug).toBe('sample-mp000000012345679');
+    } finally {
+      // Keep these photo-order fixtures isolated from the notebook relevance
+      // cases below; this database is disposable and local to the test.
+      db.prepare('DELETE FROM products WHERE id IN (?,?)').run(...ids);
+    }
+  });
+
   const cases: [string, string[]][] = [
     ['shirt',['formal']], ['t shirt',['tee','mouse-shirt']], ['t-shirt',['tee','mouse-shirt']], ['iphone 16 case',[]],
     ['smart watch',['smart','timex']], ['smartwatch',['smart','timex']],

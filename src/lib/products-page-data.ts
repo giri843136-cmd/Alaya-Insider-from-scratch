@@ -6,7 +6,7 @@ import { refine, type Refinements } from './shop-filters';
 import { atelierMatches } from './atelier-matches';
 import { expandSearchAliases } from './search-aliases';
 import { collapseSynonymousWords } from './search-synonyms';
-import { productTypeFilter, productTypeIntent } from './product-search-relevance';
+import { SEARCH_PHOTO_ORDER, productTypeFilter, productTypeIntent } from './product-search-relevance';
 import { normalizeSearchInput, searchPattern } from './search-input';
 import { publicProducts } from '@/lib/public-product';
 import { rankByFuzzy, suggestTerm, foldWords, parseQuery } from '@/lib/fuzzy-match';
@@ -66,7 +66,7 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
   const search = collapseSynonymousWords(originalSearch);
   const category = q.category || '';
   const brand = q.brand || '';
-  const sort = q.sort || 'newest';
+  const sort = q.sort || (search && !q.atelier ? 'relevance' : 'newest');
   const minPrice = q.minPrice || '';
   const maxPrice = q.maxPrice || '';
   const minRating = q.minRating || '';
@@ -167,7 +167,7 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
   }
 
   const rankSearch = sort === 'relevance' && search && !outfit;
-  if (rankSearch) orderBy = "ORDER BY CASE WHEN LOWER(p.name)=LOWER(?) THEN 0 WHEN p.name LIKE ? ESCAPE '!' THEN 1 WHEN b.name LIKE ? ESCAPE '!' THEN 2 ELSE 3 END, p.published_at DESC, p.id ASC";
+  if (rankSearch) orderBy = `ORDER BY CASE WHEN LOWER(p.name)=LOWER(?) THEN 0 WHEN p.name LIKE ? ESCAPE '!' THEN 1 WHEN b.name LIKE ? ESCAPE '!' THEN 2 ELSE 3 END, ${SEARCH_PHOTO_ORDER}, p.published_at DESC, p.id ASC`;
   const rankByLook = sort === 'newest' && outfit && outfit.rank.length > 0;
   if (rankByLook) orderBy = 'ORDER BY ' + outfit.rank.join(', ') + ', p.created_at DESC, p.id ASC';
 

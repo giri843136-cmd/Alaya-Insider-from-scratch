@@ -31,7 +31,7 @@ export function SortSelect({ current, searching=false, hasPrice = false, hasRati
   const router = useRouter();
   const setSort = (sort: string) => {
     const params = new URLSearchParams(window.location.search);
-    if (sort && sort !== 'newest') params.set('sort', sort);
+    if (sort && (searching || sort !== 'newest')) params.set('sort', sort);
     else params.delete('sort');
     params.delete('page'); // any filter change restarts at page 1
     const qs = params.toString();
