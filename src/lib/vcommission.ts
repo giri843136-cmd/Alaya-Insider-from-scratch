@@ -106,12 +106,12 @@ export function mapCampaign(row: Record<string, unknown>): VCommissionCampaign {
 
   return {
     id: str(row.id ?? row.campaign_id ?? row.campaignId),
-    name: str(row.name ?? row.campaign_name ?? row.campaignName),
+    name: str(row.title ?? row.name ?? row.campaign_name ?? row.campaignName),
     advertiser: str(
       (row.advertiser as Record<string, unknown>)?.name ?? row.advertiser_name ?? row.advertiserName,
     ),
     status: str(row.status ?? row.campaign_status) || null,
-    trackingUrl: str(row.tracking_url ?? row.trackingUrl ?? row.preview_url) || null,
+    trackingUrl: str(row.tracking_link ?? row.tracking_url ?? row.trackingUrl) || null,
     offerUrls,
     countries,
     raw: row,
@@ -208,6 +208,7 @@ export async function listCampaigns(
 export function describeCampaigns(result: CampaignsResult): string {
   if (!result.ok) return `Failed (${result.status || 'no response'}): ${result.error}`;
   if (result.unmapped) return `Unrecognised response shape from ${result.endpoint}.`;
-  const active = result.campaigns.filter((c) => /active|running/i.test(c.status || '')).length;
-  return `${result.campaigns.length} campaign(s) visible, ${active} active.`;
+  const active = result.campaigns.filter((c) => /^(active|running)$/i.test(c.status || '')).length;
+  const unknown = result.campaigns.filter(c => !c.status).length;
+  return `${result.campaigns.length} campaign(s) visible, ${active} explicitly active, ${unknown} without status.`;
 }
