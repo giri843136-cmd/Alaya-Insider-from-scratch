@@ -21,7 +21,7 @@
  * it is, what it will record, and what it answered.
  */
 
-import { ADMITAD_HOSTS, withAffiliateTracking } from './outbound-url';
+import { ADMITAD_HOSTS, safeOutboundUrl, withAffiliateTracking } from './outbound-url';
 import { assertPublicRemoteUrl } from './remote-fetch-guard';
 
 /** Link shorteners the owner listed; they are resolved, not guessed at. */
@@ -42,7 +42,7 @@ export const SHORTENERS: Record<string, string> = {
 export type LinkFacts = {
   url: string;
   kind: 'affiliate' | 'shortener' | 'own-site' | 'other' | 'invalid';
-  network: 'admitad' | 'amazon' | 'chicme' | 'none';
+  network: 'admitad' | 'vcommission' | 'amazon' | 'chicme' | 'none';
   programId: string;
   destination: string;
   destinationOk: boolean;
@@ -82,6 +82,9 @@ export function inspectAffiliateUrl(raw: string): LinkFacts {
   } catch {
     return { ...base, issues: ['that is not a URL — it needs the whole thing, starting with https://'] };
   }
+  if (url.hostname === 'api.vcommission.com' || Array.from(url.searchParams.keys()).some(k => /^api_?key$/i.test(k))) {
+    return { ...base, url: '', issues: ['Use a product tracking URL. Publisher API URLs are private.'] };
+  }
   if (url.protocol !== 'https:' && url.protocol !== 'http:') {
     return { ...base, issues: ['the link is not http(s)'] };
   }
@@ -107,6 +110,34 @@ export function inspectAffiliateUrl(raw: string): LinkFacts {
       ...base,
       kind: 'shortener',
       issues: [...base.issues, `shortened by ${SHORTENERS[host]} — the destination is only known after following it`],
+    };
+  }
+
+  if (url.hostname === 'track.vcommission.com') {
+    const single = (key: string) => {
+      const values = url.searchParams.getAll(key);
+      return values.length === 1 ? values[0] : '';
+    };
+    const programId = single('campaign_id');
+    const publisher = single('pub_id');
+    const destination = safeOutboundUrl(single('url'));
+    const target = destination ? new URL(destination) : null;
+    const expected = programId === '10364' ? 'ajio.com' : programId === '10240' ? 'tatacliq.com' : '';
+    const validClick = url.protocol === 'https:' && url.pathname === '/click' &&
+      !url.port && !url.username && !url.password;
+    const tracked = validClick && /^[1-9]\d*$/.test(programId) && publisher === '134252';
+    const destinationOk = !!target && target.protocol === 'https:' && !target.port &&
+      !!expected && hostOf(target) === expected &&
+      (programId === '10364' ? /\/p\/[^/]+\/?$/i : /\/p-mp\d+\/?$/i).test(target.pathname);
+    return {
+      ...base, kind: 'affiliate', network: 'vcommission', programId, destination, tracked, destinationOk,
+      issues: [
+        ...base.issues,
+        ...(!validClick ? ['Expected an HTTPS vCommission /click link.'] : []),
+        ...(!expected ? ['Campaign is missing or outside the configured Ajio and Tata CLiQ campaigns.'] : []),
+        ...(publisher !== '134252' ? ['Missing or mismatched publisher ID.'] : []),
+        ...(!destinationOk ? ['Check the encoded product URL against the campaign retailer and product path.'] : []),
+      ],
     };
   }
 
@@ -145,7 +176,7 @@ export function inspectAffiliateUrl(raw: string): LinkFacts {
     };
   }
 
-  if (host.endsWith('amazon.com') || host.endsWith('amazon.in') || host.endsWith('amzn.to')) {
+  if (/^(?:.+\.)?amazon\.(com|in)$/.test(host) || host === 'amzn.to') {
     const tag = url.searchParams.get('tag') || '';
     return {
       ...base,
@@ -194,7 +225,11 @@ export async function checkAffiliateUrl(
     return { ...facts, reachable: false, ms: Date.now() - started, hops: 0 };
   }
 
-  let current = facts.url;
+  // Avoid generating a commission click during diagnostics.
+  if (facts.network === 'vcommission' && (!facts.destinationOk || !facts.tracked)) {
+    return { ...facts, reachable: false, ms: Date.now() - started, hops: 0 };
+  }
+  let current = facts.network === 'vcommission' ? facts.destination : facts.url;
   let hops = 0;
   let resolved: LinkFacts | null = null;
 
@@ -244,8 +279,8 @@ export async function checkAffiliateUrl(
           issues: [...facts.issues, `answered ${response.status} with no destination`],
         };
       }
-      current = new URL(location, current).toString();
       try {
+        current = new URL(location, current).toString();
         await assertPublicRemoteUrl(current, { skipDns: isMockedFetch });
       } catch (err: any) {
         return {
@@ -259,6 +294,15 @@ export async function checkAffiliateUrl(
       }
       // A shortener's real destination is the interesting one: inspect it.
       if (facts.kind === 'shortener' && !resolved) resolved = inspectAffiliateUrl(current);
+      if (new URL(current).hostname === 'track.vcommission.com') {
+        const next = inspectAffiliateUrl(current);
+        if (!next.tracked || !next.destinationOk || facts.network === 'vcommission' || hop === 3) {
+          return { ...next, reachable: false, ms: Date.now() - started, hops,
+            issues: [...next.issues, 'Stopped before generating an affiliate click.'] };
+        }
+        resolved = next;
+        current = next.destination;
+      }
       continue;
     }
 

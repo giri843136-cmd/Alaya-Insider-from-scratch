@@ -39,40 +39,36 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ check }, { status: 200, headers: { 'Cache-Control': 'no-store' } });
   }
 
-  // Catalogue sweep: the stored link of each row, inspected (no network), plus
-  // a live check of a small sample so a whole sweep cannot outlive the request.
-  const limit = Math.min(Math.max(1, Number(body?.catalogue) || 40), 200);
-  const db = getDb();
-  const rows = db
-    .prepare(
-      `SELECT slug, name, global_affiliate_url FROM products
-        WHERE deleted_at IS NULL AND COALESCE(global_affiliate_url, '') <> ''
-        ORDER BY click_count DESC, updated_at DESC LIMIT ?`,
-    )
-    .all(limit) as Array<{ slug: string; name: string; global_affiliate_url: string }>;
-
-  const facts = rows.map((row) => ({ row, facts: inspectAffiliateUrl(row.global_affiliate_url) }));
-  const results = facts.map(({ row, facts: f }) => ({
-    slug: row.slug,
-    name: row.name,
-    kind: f.kind,
-    tracked: f.tracked,
-    problems: f.issues,
-  }));
+  // Inspect stored links only. Automated sweeps must not generate affiliate clicks.
+  const limit = Math.min(Math.max(1, Math.floor(Number(body?.catalogue) || 40)), 200);
+  const rows = getDb().prepare(`
+    SELECT slug, name, global_affiliate_url, india_affiliate_url, us_affiliate_url, affiliate_url
+    FROM products WHERE deleted_at IS NULL AND
+      (COALESCE(global_affiliate_url, '') <> '' OR COALESCE(india_affiliate_url, '') <> ''
+       OR COALESCE(us_affiliate_url, '') <> '' OR COALESCE(affiliate_url, '') <> '')
+    ORDER BY click_count DESC, updated_at DESC, slug LIMIT ?
+  `).all(limit) as Array<Record<string, string>>;
+  const results = rows.flatMap(row => {
+    const urls = new Set<string>();
+    const fields = ['india_affiliate_url', 'us_affiliate_url', 'global_affiliate_url', 'affiliate_url'];
+    return fields.flatMap(field => {
+      const url = row[field]?.trim();
+      if (!url || urls.has(url)) return [];
+      urls.add(url);
+      const f = inspectAffiliateUrl(url);
+      const state = f.kind === 'affiliate'
+        ? !f.destinationOk ? 'review' : !f.tracked ? 'untracked' : f.issues.length ? 'review' : 'ok'
+        : 'review';
+      return [{ slug: row.slug, name: row.name, field, state, kind: f.kind, tracked: f.tracked,
+        problems: f.issues }];
+    });
+  });
   const summary = {
-    checked: facts.length,
-    ok: facts.filter(({ facts: f }) => f.kind === 'affiliate' && f.destinationOk && f.tracked && !f.issues.length).length,
-    broken: facts.filter(({ facts: f }) => f.kind === 'invalid' || (f.kind === 'affiliate' && !f.destinationOk)).length,
-    untracked: facts.filter(({ facts: f }) => f.kind === 'affiliate' && f.destinationOk && !f.tracked).length,
-    notAffiliate: facts.filter(({ facts: f }) => f.kind === 'own-site' || f.kind === 'other').length,
+    products: rows.length,
+    checked: results.length,
+    ok: results.filter(r => r.state === 'ok').length,
+    review: results.filter(r => r.state === 'review').length,
+    untracked: results.filter(r => r.state === 'untracked').length,
   };
-
-  // One live check, so "does the network still answer" is answered too.
-  const sample = rows[0];
-  const live = sample ? await checkAffiliateUrl(sample.global_affiliate_url) : null;
-
-  return NextResponse.json(
-    { summary, results: results.slice(0, 200), live },
-    { status: 200, headers: { 'Cache-Control': 'no-store' } },
-  );
+  return NextResponse.json({ summary, results }, { headers: { 'Cache-Control': 'no-store' } });
 }

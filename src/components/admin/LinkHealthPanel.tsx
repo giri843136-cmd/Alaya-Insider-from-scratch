@@ -30,8 +30,8 @@ type Check = {
 };
 
 type Sweep = {
-  summary: { checked: number; ok: number; broken: number; untracked: number; notAffiliate: number };
-  results: Array<{ slug: string; name: string; kind: string; tracked: boolean; problems: string[] }>;
+  summary: { checked: number; ok: number; review: number; untracked: number; products: number };
+  results: Array<{ slug: string; name: string; state: string; field: string; kind: string; tracked: boolean; problems: string[] }>;
 };
 
 export default function LinkHealthPanel() {
@@ -75,16 +75,17 @@ export default function LinkHealthPanel() {
     <section className="border border-gray-200 rounded-md p-4 bg-white">
       <h2 className="text-sm font-semibold text-gray-700">Affiliate link checker</h2>
       <p className="text-[11px] text-gray-500 mt-1">
-        Paste an affiliate link — long, or shortened with bit.ly, tinyurl, vk.cc, is.gd, clck.ru and the like. Your own
-        product pages are recognised and named, not checked: they pay nothing.
+        Paste a product tracking link. Never paste an API key. For vCommission, Check link requests
+        the merchant page directly. Check catalogue inspects stored URLs for up to 40 top products,
+        including disabled links. Neither check confirms stock, campaign approval or earnings.
       </p>
 
-      <div className="flex gap-2 mt-3">
+      <div className="flex flex-wrap gap-2 mt-3">
         <input
           value={link}
           onChange={(e) => setLink(e.target.value)}
           placeholder="https://rzekl.com/g/… or https://bit.ly/…"
-          className="flex-1 border border-gray-200 rounded-md px-3 py-2 text-sm"
+          className="min-w-0 flex-1 border border-gray-200 rounded-md px-3 py-2 text-sm"
           aria-label="Affiliate link to check"
         />
         <button
@@ -117,9 +118,9 @@ export default function LinkHealthPanel() {
             {` · ${check.ms} ms`}
           </p>
           <p className={check.tracked ? 'text-gray-500' : 'text-amber-600'}>
-            {check.tracked
-              ? 'Clicks are attributable to this product in your reports.'
-              : 'Clicks are not attributable to this product yet (no subid).'}
+            {check.tracked ? 'Tracking fields detected.' : 'Tracking fields missing or unrecognised.'}
+            {check.network === 'vcommission' && ' HTTP status refers to the merchant check only.'}
+            {[403, 429].includes(check.status ?? 0) && ' Automated check blocked or rate limited. Verify manually.'}
           </p>
           {check.destination && <p className="text-gray-500 break-all">→ {check.destination}</p>}
           {check.finalUrl && check.finalUrl !== check.url && (
@@ -132,7 +133,7 @@ export default function LinkHealthPanel() {
               ))}
             </ul>
           ) : (
-            <p className="text-green-700">No problems found.</p>
+            <p className="text-green-700">No format or HTTP issues detected. Check the final product manually.</p>
           )}
         </div>
       )}
@@ -140,28 +141,18 @@ export default function LinkHealthPanel() {
       {sweep && (
         <div className="mt-3 text-[12px] border-t border-gray-100 pt-3">
           <p className="text-gray-700">
-            Checked {sweep.summary.checked} stored links: <strong>{sweep.summary.ok}</strong> fine ·{' '}
-            <strong>{sweep.summary.broken}</strong> broken · <strong>{sweep.summary.untracked}</strong> untracked ·{' '}
-            <strong>{sweep.summary.notAffiliate}</strong> not affiliate links
+            {sweep.summary.checked} distinct stored links across {sweep.summary.products} products ·{' '}
+            <strong>{sweep.summary.ok}</strong> pass format checks ·{' '}
+            <strong>{sweep.summary.review}</strong> need review ·{' '}
+            <strong>{sweep.summary.untracked}</strong> missing tracking
           </p>
-          {sweep.summary.untracked > 0 && (
-            <p className="text-amber-600 mt-1">
-              Untracked links still credit the account, but your reports cannot say which product earned the click. The
-              site adds a subid at click time; this count is about the link as stored.
-            </p>
-          )}
-          {sweep.summary.broken > 0 && (
-            <ul className="list-disc pl-5 text-red-600 mt-1">
-              {sweep.results
-                .filter((r) => r.kind === 'invalid')
-                .slice(0, 5)
-                .map((r) => (
-                  <li key={r.slug}>
-                    {r.name} — {r.problems[0]}
-                  </li>
-                ))}
-            </ul>
-          )}
+          <ul className="list-disc pl-5 text-amber-800 mt-1 max-h-64 overflow-auto">
+            {sweep.results.filter(r => r.state !== 'ok').map(r => (
+              <li key={r.slug + ':' + r.field}>
+                {r.name} ({r.field}) · {r.problems.join(' ')}
+              </li>
+            ))}
+          </ul>
         </div>
       )}
     </section>
