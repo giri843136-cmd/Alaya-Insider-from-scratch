@@ -1,5 +1,10 @@
 # Bug Tracker — ALAYA INSIDER
 
+## 2026-12-26 · Browser fabric sampling
+
+Five dresses produced no server swatch on 5e22ccd. Permit a CORS-enabled browser retry for the exact approved supplier image.
+
+
 ## 2026-12-26 · Generated garment previews
 
 The original satin mesh persisted under unrelated catalogue pieces. Hide it for generated outfits, build independent garments and cancel stale fabric requests when swapping.

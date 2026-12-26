@@ -1,5 +1,10 @@
 # Implementation log — ALAYA INSIDER
 
+## 2026-12-26 · Browser fabric sampling
+
+Return the exact public supplier URL on a verified miss and match it to the current piece before anonymous image decoding.
+
+
 ## 2026-12-26 · Generated garment previews
 
 Loft cross sections in the standing pose. Generate folds, sleeves, fasteners and accessory variations from product attributes. Use a conservative interior fabric sample when available.

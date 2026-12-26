@@ -1,5 +1,6 @@
 import * as T from 'three';
-import type {Piece} from '@/lib/wardrobe';
+import {lower,swatches,type Piece} from '@/lib/wardrobe';
+import {fabricSample} from '@/lib/fabric-sample';
 
 function tile(data:Uint8Array,n:number,frequency:number,colour=false){
   const t=new T.DataTexture(data,n,n,T.RGBAFormat);
@@ -26,14 +27,46 @@ export function weave(piece:Piece,m:T.MeshStandardMaterial){
   m.bumpMap=tile(data,n,knit?15:24);m.bumpScale=knit?.0016:.00055;
   if(stripe||check)m.map=tile(pattern,n,16,true);
 }
+// The CDN sometimes permits the shopper's browser but declines the server.
+// Read only the exact public photo the backend just revalidated for this SKU.
+async function browserSample(piece:Piece,approved:string|null,signal:AbortSignal){
+  if(signal.aborted||!approved||approved!==encodeURIComponent(piece.image)||
+     !piece.image.startsWith('https://img.tatacliq.com/'))return null;
+  const image=new Image();
+  image.crossOrigin='anonymous';
+  image.referrerPolicy='no-referrer';
+  const cancel=()=>image.removeAttribute('src');
+  signal.addEventListener('abort',cancel,{once:true});
+  const timer=setTimeout(cancel,16000);
+  try{
+    image.src=piece.image;
+    await image.decode();
+    if(signal.aborted||image.naturalWidth*image.naturalHeight>24000000||image.naturalWidth<96||image.naturalHeight<96)return null;
+    const canvas=document.createElement('canvas');
+    canvas.width=canvas.height=256;
+    const ctx=canvas.getContext('2d');
+    if(!ctx)return null;
+    ctx.fillStyle='white';ctx.fillRect(0,0,256,256);
+    ctx.drawImage(image,0,0,256,256);
+    const rgba=ctx.getImageData(0,0,256,256).data;
+    const rgb=new Uint8Array(256*256*3);
+    for(let i=0;i<256*256;i++){
+      rgb[3*i]=rgba[4*i];rgb[3*i+1]=rgba[4*i+1];rgb[3*i+2]=rgba[4*i+2];
+    }
+    return fabricSample(rgb,swatches[piece.shade],lower.includes(piece.role));
+  }finally{
+    signal.removeEventListener('abort',cancel);clearTimeout(timer);cancel();
+  }
+}
+
 // Each material belongs to a single outfit generation. A delayed supplier
 // response cannot paint a replacement item, even when the role is unchanged.
 export async function dressFromPhoto(piece:Piece,m:T.MeshStandardMaterial,signal:AbortSignal){
   if(!piece.slug||!piece.shade||!piece.image||piece.image.includes('photo-pending.svg'))return false;
   const r=await fetch('/api/looks/fabric?item='+encodeURIComponent(piece.slug),{signal});
-  if(r.status!==200)return false;
-  const rgb=new Uint8Array(await r.arrayBuffer());
-  if(signal.aborted||rgb.length!==36*36*3)return false;
+  const rgb=r.status===200?new Uint8Array(await r.arrayBuffer()):r.status===204?
+    await browserSample(piece,r.headers.get('X-Atelier-Photo'),signal):null;
+  if(signal.aborted||!rgb||rgb.length!==36*36*3)return false;
   const pixels=new Uint8Array(36*36*4);
   for(let i=0;i<36*36;i++)pixels.set([rgb[i*3],rgb[i*3+1],rgb[i*3+2],255],i*4);
   m.map?.dispose();m.map=tile(pixels,36,6,true);

@@ -13,8 +13,13 @@ import {fabricSample} from '@/lib/fabric-sample';
 export const dynamic='force-dynamic';
 const cache=new Map<string,{until:number;sample:Uint8Array|null}>();
 let active=0;
-function reply(sample:Uint8Array|null){
+function reply(sample:Uint8Array|null,source=''){
+  // Only the verified catalogue URL can enable browser sampling. Supplier
+  // CORS and the browser's image policy are still enforced independently.
+  const direct=!sample&&source.startsWith('https://img.tatacliq.com/')&&source.length<=2048&&isLinkedSupplierImage(source);
+
   return new NextResponse(sample?new Uint8Array(sample):null,{status:sample?200:204,headers:{
+    ...(direct?{'X-Atelier-Photo':encodeURIComponent(source)}:{}),
     'Content-Type':'application/octet-stream','X-Content-Type-Options':'nosniff','Cache-Control':'private, no-store'
   }});
 }
@@ -33,8 +38,8 @@ export async function GET(req:NextRequest){
   if(!shade||!source)return reply(null);
   const key=JSON.stringify([slug,row.name,source]);
   const hit=cache.get(key);
-  if(hit&&hit.until>Date.now())return reply(hit.sample);
-  if(active>=4)return reply(null);
+  if(hit&&hit.until>Date.now())return reply(hit.sample,source);
+  if(active>=4)return reply(null,source);
   active++;
   let sample:Uint8Array|null=null;
   try{
@@ -54,5 +59,5 @@ export async function GET(req:NextRequest){
   if(!current||current.name!==row.name||resolve(current)!==source)return reply(null);
   if(cache.size>=256)cache.delete(cache.keys().next().value!);
   cache.set(key,{until:Date.now()+(sample?1800000:120000),sample});
-  return reply(sample);
+  return reply(sample,source);
 }

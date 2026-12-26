@@ -34,3 +34,16 @@ test('discard a changed listing, then serve only a swatch of the verified import
   mockRead.mockReturnValue(undefined);
   expect((await request(row.slug)).status).toBe(204);
 },20000);
+
+test('only an approved unchanged supplier photo can be sampled by a browser',async()=>{
+  const other={...row,slug:'new-dress',primary_image:row.primary_image.replace('2137','2138')};
+  mockRead.mockReturnValue(other);
+  jest.mocked(fetchRemoteImage).mockResolvedValue({ok:false,reason:'unavailable'});
+  for(let i=0;i<2;i++){
+    const response=await request(other.slug);
+    expect(response.status).toBe(204);
+    expect(response.headers.get('X-Atelier-Photo')).toBe(encodeURIComponent(other.primary_image));
+  }
+  mockRead.mockReturnValue(undefined);
+  expect((await request(other.slug)).headers.has('X-Atelier-Photo')).toBe(false);
+});
