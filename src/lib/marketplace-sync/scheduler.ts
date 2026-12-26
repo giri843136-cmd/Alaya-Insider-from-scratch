@@ -31,6 +31,8 @@
 import getDb from '../db';
 import { reconcileAmazonAvailability } from './amazon';
 import { runSourceSync, trackedFor } from './run';
+import { latestSnapshot } from './snapshot';
+import { SYNC_CADENCE } from './vcommission-adapter';
 import { MARKETPLACE_SOURCES, feedSources, sourceBlockedReason } from './sources';
 
 const HOUR_MS = 3_600_000;
@@ -122,7 +124,8 @@ export async function runMarketplaceSyncTick(options: { force?: boolean; now?: n
       // not ours yet — and it must not make the tick look busy.
       if (tracked === 0) continue; // nothing to sync: no network call, no report line
       const blocked = sourceBlockedReason(source);
-      if (blocked) {
+      const stored = blocked ? latestSnapshot(source.slug) : null;
+      if (blocked && !(stored && stored.ageHours <= SYNC_CADENCE.maxSnapshotAgeHours)) {
         results.push({ source: source.slug, ran: false, ok: false, tracked, changed: 0, reason: blocked, error: blocked });
         continue;
       }
@@ -259,7 +262,9 @@ export function marketplaceSyncScheduleStatus(): {
 } {
   const bySource = MARKETPLACE_SOURCES.map((source) => {
     const n = trackedFor(source.slug);
-    const blocked = sourceBlockedReason(source);
+    const configuredBlock = sourceBlockedReason(source);
+    const stored = configuredBlock ? latestSnapshot(source.slug) : null;
+    const blocked = stored && stored.ageHours <= SYNC_CADENCE.maxSnapshotAgeHours ? null : configuredBlock;
     return {
       source: source.slug,
       label: source.label,

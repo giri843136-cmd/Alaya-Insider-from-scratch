@@ -25,7 +25,7 @@
 import getDb from '../db';
 import { reconcileFeed } from './writer';
 import {
-  describeFeed, fetchVcommissionFeed, parseFeedText, vcommissionFeedUrl,
+  describeFeed, fetchVcommissionFeed, vcommissionFeedUrl,
 } from './vcommission-adapter';
 import { chooseSnapshot, latestSnapshot } from './snapshot';
 import { SYNC_CADENCE } from './vcommission-adapter';
@@ -139,8 +139,12 @@ export async function runSourceSync(options: RunOptions): Promise<SourceRunResul
     };
   }
 
+  const stored = latestSnapshot(source.slug);
   const blocked = sourceBlockedReason(source);
-  if (blocked) {
+  // URL configuration is only required to download, not to use a file that
+  // has already been provided. A fresh stored upload can also serve cron.
+  const canReplay = stored !== null && stored.ageHours <= SYNC_CADENCE.maxSnapshotAgeHours;
+  if (blocked && !options.uploadedBody?.length && !options.useSnapshot && !canReplay) {
     return {
       source: source.slug, ran: false, ok: false, changed: 0, outOfStock: 0, tracked,
       reason: blocked,
@@ -152,8 +156,7 @@ export async function runSourceSync(options: RunOptions): Promise<SourceRunResul
   let feed: Awaited<ReturnType<typeof fetchVcommissionFeed>> | null = null;
   if (options.uploadedBody && options.uploadedBody.length) {
     feed = await fetchVcommissionFeed({ body: options.uploadedBody });
-  } else if (!options.useSnapshot) {
-    const stored = latestSnapshot(source.slug);
+  } else if (!options.useSnapshot && !blocked) {
     const due = !stored || stored.ageHours >= SYNC_CADENCE.pullEveryHours;
     if (options.refresh || due) {
       const url = feedUrlFor(source);
@@ -166,11 +169,24 @@ export async function runSourceSync(options: RunOptions): Promise<SourceRunResul
     }
   }
 
+  // If the operator supplied a file, do not silently apply an older snapshot
+  // when that explicit file is invalid. Never cross campaigns when the supplied
+  // data identifies its campaign.
+  const wrongCampaign = (rows: Array<Record<string, string>>) => Boolean(source.campaignId) && rows.some(row => {
+    const id = String(row.campaign_id || row.campaignid || '').trim();
+    return id !== '' && id !== source.campaignId;
+  });
+  if (feed && ((feed.ok && wrongCampaign(feed.rows)) || (options.uploadedBody?.length && (!feed.ok || !feed.complete)))) {
+    const error = feed.ok ? (feed.complete ? 'Feed campaign does not match the selected marketplace.' : 'Uploaded feed was incomplete.') : feed.error;
+    return { source: source.slug, ran: true, ok: false, changed: 0, outOfStock: 0, tracked, reason: error, error };
+  }
+
   const decision = chooseSnapshot(
     source.slug,
     feed && feed.ok
       ? { body: feed.body, rowCount: feed.rows.length, complete: feed.complete, origin: feed.origin }
       : null,
+    { dryRun: options.dryRun === true },
   );
 
   if (!decision.usable) {
@@ -182,22 +198,30 @@ export async function runSourceSync(options: RunOptions): Promise<SourceRunResul
   }
 
   const snapshot = decision.snapshot;
-  const rows = parseFeedText(snapshot.body.toString('utf8'));
-  if (!rows.length) {
+  // Snapshot bytes are the original download (often gzip). Reuse the same
+  // decoder for both ordinary and compressed files instead of parsing binary
+  // gzip bytes as UTF-8 CSV.
+  const decoded = feed?.ok && feed.complete && !decision.stale ? feed : await fetchVcommissionFeed({body: snapshot.body});
+  if (!decoded.ok || !decoded.complete || wrongCampaign(decoded.rows)) {
     return {
       source: source.slug, ran: true, ok: false, changed: 0, outOfStock: 0, tracked,
-      reason: 'the snapshot parsed to zero rows',
-      error: 'The snapshot parsed to zero rows — nothing written.',
+      reason: 'the snapshot is not a valid feed for this marketplace',
+      error: 'The snapshot is not a valid feed for this marketplace — nothing written.',
     };
   }
 
+  const rows = decoded.rows;
   const report = reconcileFeed(rows, {
     source: source.slug,
     idColumn: source.idColumn,
     dryRun: options.dryRun === true,
-    limit: options.limit ?? 2000,
+    // Never silently process the same first 2,000 rows of a larger source.
+    // The selected source and matching supplier IDs bound the writes; callers
+    // may still request a smaller explicit limit for a diagnostic.
+    limit: options.limit ?? tracked,
   });
 
+  if (report.matched === 0 && tracked > 0) report.errors.push('No tracked product IDs matched this feed; nothing updated.');
   return {
     source: source.slug,
     ran: true,

@@ -22,6 +22,7 @@ import { AMAZON_SOURCE, reconcileAmazonAvailability } from '@/lib/marketplace-sy
 import { runSourceSync } from '@/lib/marketplace-sync/run';
 import { MARKETPLACE_SOURCES, feedSources, findSource, knownSourceSlugs } from '@/lib/marketplace-sync/sources';
 import { latestSnapshot } from '@/lib/marketplace-sync/snapshot';
+import { SYNC_CADENCE } from '@/lib/marketplace-sync/vcommission-adapter';
 import { marketplaceSyncScheduleStatus } from '@/lib/marketplace-sync/scheduler';
 
 export const dynamic = 'force-dynamic';
@@ -109,7 +110,7 @@ export async function GET() {
       snapshot: stored
         ? {
             fetchedAt: stored.fetchedAt, ageHours: stored.ageHours, rowCount: stored.rowCount,
-            bytes: stored.bytes, stale: stored.ageHours > 30,
+            bytes: stored.bytes, stale: stored.ageHours > SYNC_CADENCE.maxSnapshotAgeHours,
           }
         : null,
     };

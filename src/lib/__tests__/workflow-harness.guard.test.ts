@@ -140,3 +140,20 @@ describe('CI bakes the identity it verifies (the step that was deleted)', () => 
     expect(ignore).toMatch(/^\.build-identity\.json$/m);
   });
 });
+
+describe('marketplace workflow dry runs and truthful status', () => {
+  const text = fs.readFileSync(path.join(WORKFLOWS, 'marketplace-sync.yml'), 'utf8');
+  it('routes all requests through a single dry-run-aware helper', () => {
+    expect(text).toContain('query="${query:+${query}&}dry=1"');
+    expect(text).toContain('sync_call feeds "$query" /tmp/sync.json');
+    expect(text).toContain("sync_call amazon 'source=amazon' /tmp/sync-amazon.json");
+    expect(text).toContain("if [ \"${SOURCE:-}\" != 'amazon' ]; then");
+    expect(text.match(/--request POST/g)).toHaveLength(1);
+  });
+  it('does not allow HTTP 200 with an application error to pass silently', () => {
+    expect(text).toContain("result.get('ok') is True");
+    expect(text).toContain('exit "$result"');
+    expect(text).toContain("('/tmp/sync.json', '/tmp/sync-amazon.json')");
+    expect(text).toContain("r.get('errors')");
+  });
+});
