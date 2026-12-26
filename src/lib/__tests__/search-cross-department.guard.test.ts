@@ -90,6 +90,7 @@ const rows: [string, string, string | null, string][] = [
   ['book','Fabindia Multicolor Smaran Writing Book',null,''],
   ['book-pendant','Gold Open Book Diamond Pendant',null,''],
   ['book-sheet','Klotthe Double Book Fold Fitted Sheet',null,''],
+  ['book-tee',"Bewakoof Women's Black Cats Coffee and Books Graphic Printed Slim Fit T-Shirt",null,''],
   ['notebook','A5 Ruled Notebook',null,''],
   ['notebook-bag','TOMMY HILFIGER Black Backpack',null,'Fits any notebook'],
   ['guitar','Yamaha Acoustic Guitar',null,''],
@@ -144,7 +145,7 @@ describe('public product search honours cross-department intent', () => {
   });
 
   const cases: [string, string[]][] = [
-    ['shirt',['formal']], ['t shirt',['tee','mouse-shirt']], ['t-shirt',['tee','mouse-shirt']], ['iphone 16 case',[]],
+    ['shirt',['formal']], ['t shirt',['tee','mouse-shirt','book-tee']], ['t-shirt',['tee','mouse-shirt','book-tee']], ['iphone 16 case',[]],
     ['smart watch',['smart','timex']], ['smartwatch',['smart','timex']],
     ['shampoo',[]], ['mouse',['mouse']],
     ['__',[]], ['%%',[]], ['phone',['mobile','android']], ['smartphone',['mobile','android']],
@@ -170,7 +171,7 @@ describe('public product search honours cross-department intent', () => {
     ['refrigerator',['fridge']], ['refrigerator container',['fridge-container']],
     ['sofa',['sofa']], ['sofa cover',['sofa-cover']],
     ['dog food',['dog-food']], ['dog food bowl',['dog-food-bowl']],
-    ['hammer',['hammer']], ['book',['book']], ['notebook',['notebook']],
+    ['hammer',['hammer']], ['book',['book']], ['book t shirt',['book-tee']], ['notebook',['notebook']],
     ['guitar',['guitar']], ['guitar strings',['guitar-strings']],
     ['vacuum cleaner',['vacuum']], ['vacuum cleaner filter',['vacuum-filter']],
     ['thermostat',[]],
@@ -198,7 +199,7 @@ describe('public product search honours cross-department intent', () => {
     ['smartwatch', ['smart','timex']],
     ['sofa',['sofa']], ['dog food',['dog-food']], ['refrigerator',['fridge']],
     ['camera lens',['camera-lens']], ['vacuum cleaner',['vacuum']],
-    ['t-shirt', ['tee','mouse-shirt']],
+    ['t-shirt', ['tee','mouse-shirt','book-tee']],
     ['phone', ['android','mobile']],
     ['laptop', ['laptop','laptop-title']],
     ['football ball', ['football','football-title','soccer-ball','football-category']],
