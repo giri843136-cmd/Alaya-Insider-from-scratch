@@ -5,49 +5,69 @@ import {mpIdFromSlug} from './mp-id';
 import {expandImageList} from './product-gallery';
 import {isPermittedSupplierImageLink} from './linked-supplier-images';
 
-// The feed sometimes puts a sibling's photograph in the wrong row. Reuse
-// only published supplier URLs that identify the requested item in the
-// filename. Never construct a URL, transfer a local upload or edit a listing.
-const entries=new WeakMap<Database.Database,{revision:number|null;expires:number;urls:Map<string,string>}>();
+// Keep row references only. Resolve against the live, published source every
+// time so a withdrawal takes effect even before a catalogue revision bump.
+type Lookup={revision:number|null;expires:number;refs:Map<string,number>};
+const runtime=globalThis as typeof globalThis & {alayaPhotoRefs?:WeakMap<Database.Database,Lookup>};
+const entries=runtime.alayaPhotoRefs??=new WeakMap();
 const prefix='https://img.tatacliq.com/';
 function supplierId(url:string){
   if(!url.startsWith(prefix)||url.length>2048||/[?#\\\s]/.test(url))return;
-  const match=/\/MP(\d{6,})_[a-zA-Z0-9_-]+\.(?:jpe?g|webp|png)$/i.exec(url);
-  if(match && isPermittedSupplierImageLink(url))return match[1];
-}
-function build(db:Database.Database){
-  const urls=new Map<string,string>();
-  const rows=db.prepare(`SELECT primary_image,gallery_images FROM products
-    WHERE status='published' AND deleted_at IS NULL AND primary_image LIKE 'https://img.tatacliq.com/%'
-    ORDER BY id`);
-  for(const row of rows.iterate() as Iterable<PhotoRow>){
-    for(const url of [row.primary_image,...expandImageList(row.gallery_images)]){
-      const id=supplierId(url);
-      if(id&&!urls.has(id))urls.set(id,url);
-    }
-  }
-  return urls;
+  return /\/MP(\d{6,})_[a-zA-Z0-9_-]+\.(?:jpe?g|webp|png)$/i.exec(url)?.[1];
 }
 
-// One revision check per batch, even for a 50k-row index.
+function build(db:Database.Database){
+  const refs=new Map<string,number>();
+  const rows=db.prepare(`SELECT rowid AS ref,primary_image,gallery_images FROM products
+    WHERE status='published' AND deleted_at IS NULL AND primary_image LIKE 'https://img.tatacliq.com/%'`);
+  const add=(url:string,ref:number)=>{
+    const id=supplierId(url);
+    // Copy the short key. A sliced match can retain the full source string.
+    if(id&&!refs.has(id))refs.set(Buffer.from(id).toString(),ref);
+  };
+  for(const row of rows.iterate() as Iterable<PhotoRow & {ref:number}>){
+    add(row.primary_image,row.ref);
+    if(row.gallery_images&&row.gallery_images!=='[]'){
+      for(const url of expandImageList(row.gallery_images))add(url,row.ref);
+    }
+  }
+  return refs;
+}
+
+function openLookup(db:Database.Database){
+  const revision=getCatalogueRevision(db);
+  let entry=entries.get(db);
+  if(!entry||entry.revision!==revision||entry.expires<=Date.now()){
+    entry={revision,expires:Date.now()+300000,refs:build(db)};
+    entries.set(db,entry);
+  }
+  const refs=entry.refs;
+  const source=db.prepare(`SELECT primary_image,gallery_images FROM products
+    WHERE rowid=? AND status='published' AND deleted_at IS NULL`);
+  return (id:string)=>{
+    const ref=refs.get(id);
+    if(ref===undefined)return '';
+    const row=source.get(ref) as PhotoRow|undefined;
+    if(!row||!row.primary_image?.startsWith(prefix))return '';
+    const matches=(url:string)=>supplierId(url)===id&&isPermittedSupplierImageLink(url);
+    return matches(row.primary_image)?row.primary_image:expandImageList(row.gallery_images).find(matches)||'';
+  };
+}
+
+// Never construct a URL, transfer local uploads or edit a listing.
 export function photoResolver(db:Database.Database){
-  let lookup:Map<string,string>|undefined;
+  let lookup:ReturnType<typeof openLookup>|undefined;
   return (row:PhotoRow)=>{
     const own=cataloguePhoto(row);
     if(own)return own;
     const id=mpIdFromSlug(row.slug);
     if(!id||!supplierId(row.primary_image||''))return '';
-    if(!lookup){
-      const revision=getCatalogueRevision(db);
-      const old=entries.get(db);
-      if(old&&old.revision===revision&&old.expires>Date.now())lookup=old.urls;
-      else{
-        try{
-          lookup=build(db);
-          entries.set(db,{revision,expires:Date.now()+300000,urls:lookup});
-        }catch{lookup=new Map();}
-      }
+    try{
+      lookup??=openLookup(db);
+      return lookup(id);
+    }catch{
+      lookup=()=>'';
+      return '';
     }
-    return lookup.get(id)||'';
   };
 }

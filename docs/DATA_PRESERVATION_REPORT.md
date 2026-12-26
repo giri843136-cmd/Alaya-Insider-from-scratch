@@ -1,5 +1,10 @@
 # ALAYA INSIDER — Data Preservation & Recovery Verification Report
 
+## 2026-12-26 · Compact supplier lookup
+
+Read-only lookup with no schema change. The shared index stores no photo bytes or full URLs.
+
+
 ## 2026-12-26 · Catalogue continuity
 
 No row, source URL or media rewrite. Published supplier links only, same permitted host and exact item ID. Catalogue revision invalidates the transient lookup.

@@ -1,5 +1,10 @@
 # Test results — ALAYA INSIDER
 
+## 2026-12-26 · Compact supplier lookup
+
+26 focused assertions passed. A synthetic 56,954-item benchmark resolved all shifted IDs with a retained heap delta of 3.9 MB versus 10.2 MB previously.
+
+
 ## 2026-12-26 · Catalogue continuity
 
 The 57 targeted checks covered supplier ID recovery, withdrawing a source, hybrid ranking, cooldown bypass, fitted assets, outfits and the import boundary.

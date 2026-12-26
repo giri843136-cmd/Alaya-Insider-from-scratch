@@ -1,5 +1,10 @@
 # ALAYA INSIDER — First-Party Source File Inventory
 
+## 2026-12-26 · Compact supplier lookup
+
+Based on 338b3a3. Updated supplier-photo-lookup.ts, vector-index.ts and the catalogue auto-sync regression fixture.
+
+
 ## 2026-12-26 · Catalogue continuity
 
 Based on 0d39a03. Changed supplier photo lookup, index readers, ranking, outfit backend, product gallery and R5 controls.
