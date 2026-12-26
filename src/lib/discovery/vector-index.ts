@@ -1,3 +1,4 @@
+import {atelierPhotos} from './atelier-photos';
 import {photoResolver} from '../supplier-photo-lookup';
 /**
  * VECTOR INDEX — brute-force cosine over the published catalogue.
@@ -851,6 +852,7 @@ export interface ImageIndexResult {
   staleVectors: number;
 }
 
+const starterPhotos=new Map(atelierPhotos.map(([slug,source,values])=>[slug,{source,values}]));
 const imageMemo = new Map<string, ImageIndexResult>();
 
 /**
@@ -876,10 +878,20 @@ export function getImageIndex(provider: string, model: string): ImageIndexResult
   const iterator=typeof rows.iterate==='function'?rows.iterate(provider,model):rows.all(provider,model);
   for (const row of iterator as Iterable<{id:string;slug:string;name:string;primary_image:string;gallery_images:string;vector:Buffer;inputs:string}>) {
     total++;
-    if(!row.vector)continue;
-    if(!row.inputs || cataloguePhoto(row)!==row.inputs || row.vector.length%4){staleVectors++;continue;}
-    const vector=new Float32Array(row.vector.length/4);
-    for(let i=0;i<vector.length;i++)vector[i]=row.vector.readFloatLE(i*4);
+    // Some supplier servers refuse scheduled requests. Never bind a starter
+    // descriptor to a changed image, a different model or an unpublished SKU.
+    const seed=provider==='local'&&model===LOCAL_IMAGE_MODEL?starterPhotos.get(row.slug):undefined;
+    if(!row.vector&&!seed)continue;
+    const source=cataloguePhoto(row);
+    const bytes=row.vector;
+    if(!bytes||!row.inputs||source!==row.inputs||bytes.length%4){
+      if(bytes)staleVectors++;
+      if(!seed||seed.source!==source)continue;
+      products.push({id:row.id,slug:row.slug,name:row.name,vector:Float32Array.from(seed.values)});
+      continue;
+    }
+    const vector=new Float32Array(bytes.length/4);
+    for(let i=0;i<vector.length;i++)vector[i]=bytes.readFloatLE(i*4);
     products.push({id:row.id,slug:row.slug,name:row.name,vector});
   }
   const result: ImageIndexResult = {

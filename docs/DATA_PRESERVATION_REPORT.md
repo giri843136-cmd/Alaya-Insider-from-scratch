@@ -1,5 +1,10 @@
 # ALAYA INSIDER — Data Preservation & Recovery Verification Report
 
+## 2026-12-26 · Catalogue photo matching
+
+No database mutation, uploaded shopper data or supplier image bytes in this change. Existing photo sync remains active.
+
+
 ## 2026-12-26 · Garment fit and catalogue review
 
 No schema or catalogue writes. Existing photo checks and fitted file priority retained. No new supplier photos stored in the repository.

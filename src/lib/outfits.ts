@@ -290,7 +290,14 @@ export function findFashion(db:Database.Database,term:string,slug='',slot='',mod
   const rows=typeof stmt.iterate==='function'?stmt.iterate(...args):stmt.all(...args);
   for(const row of rows){
     const wordList=((row as Row).name+' '+(row as Row).slug).toLowerCase().split(/[^\p{L}\p{N}]+/u);
-    if(!words.every(word=>wordList.some(token=>token.startsWith(word))||word===q&&q.includes(' ')))continue;
+    if(terms.length<=8&&!words.every(word=>wordList.some(token=>{
+      // Complete nouns should not match unrelated prefixes (baggy, dressy).
+      if(word==='bag'||word==='bags')return /^(?:hand)?bags?$/.test(token);
+      if(/^(?:men|women|shirt|ring|watch|top|dress|shoe|chain|skirt|belt)$/.test(word)){
+        return token===word||token===word+(/^(watch|dress)$/.test(word)?'es':'s');
+      }
+      return token.startsWith(word);
+    })))continue;
     const item=read(row as Row,cataloguePhoto);
     if(!item)continue;
     if(anchor&&(!roles?.includes(item.role)||!compatible(anchor,item,who,market)))continue;

@@ -1,3 +1,4 @@
+import {atelierPhotos} from '../discovery/atelier-photos';
 import Database from 'better-sqlite3';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -143,4 +144,25 @@ test('recovers exact gallery-only evidence and never guesses a supplier URL',()=
   mockDb.exec("UPDATE products SET status='draft' WHERE slug='source'");
   expect(photo(target).primary_image).toBe('');
   expect(photoResolver(mockDb)({slug:'target-mp000000001234567',primary_image:'',gallery_images:JSON.stringify([correct])})).toBe(correct);
+});
+
+test('starter photos match only the current published source and local descriptor space',()=>{
+  const [slug,source]=atelierPhotos[0];
+  insert(slug,source);
+  expect(index()).toEqual([slug]);
+  expect(getImageIndex('other','different').products).toHaveLength(0);
+  mockDb.prepare('UPDATE products SET primary_image=?').run('/images/replaced.webp');
+  invalidateImageIndex();
+  expect(index()).toEqual([]);
+  mockDb.prepare("UPDATE products SET primary_image=?,status='draft'").run(source);
+  invalidateImageIndex();
+  expect(index()).toEqual([]);
+});
+
+test('all starter descriptors have 63 finite normalised values and unique products',()=>{
+  expect(new Set(atelierPhotos.map(([slug])=>slug)).size).toBe(atelierPhotos.length);
+  for(const [,,values] of atelierPhotos){
+    expect(values.length).toBe(63);
+    expect(Math.hypot(...values)).toBeCloseTo(1,5);
+  }
 });

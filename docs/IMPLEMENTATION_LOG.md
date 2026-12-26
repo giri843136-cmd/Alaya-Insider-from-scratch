@@ -1,5 +1,10 @@
 # Implementation log — ALAYA INSIDER
 
+## 2026-12-26 · Catalogue photo matching
+
+Prepared local subject-shape-63 vectors for 85 verified supplier photos. Resolve only on a matching published slug and source. Current cached vector takes priority.
+
+
 ## 2026-12-26 · Garment fit and catalogue review
 
 Adjusted the verified green wrap revision and added general dress length bands, reversible foot poses, shoe lasts, inner layers and order-independent fashion search.
