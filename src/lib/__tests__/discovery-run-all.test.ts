@@ -122,3 +122,17 @@ describe('one call indexes everything indexable', () => {
     expect(body.message).not.toContain('Nothing to do');
   }, 60000);
 });
+
+it('acknowledges a concurrent batch without stealing its lease', async () => {
+  const { saveJob, getJob } = require('@/lib/bulk-jobs');
+  const busyUntil = Date.now() + 60000;
+  saveJob('text-index', { state: { busyUntil } });
+  try {
+    const response = await call();
+    expect(response.status).toBe(202);
+    expect(await response.json()).toMatchObject({ busy: true, complete: false });
+    expect(getJob('text-index').state.busyUntil).toBe(busyUntil);
+  } finally {
+    saveJob('text-index', { state: { busyUntil: 0 } });
+  }
+});

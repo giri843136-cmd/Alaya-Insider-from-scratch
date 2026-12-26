@@ -1,5 +1,10 @@
 # ALAYA INSIDER — First-Party Source File Inventory
 
+## 2026-12-26 · Discovery schedule recovery
+
+Discovery workflow, catalogue photo script, bulk job helpers, vector index, backfill runner, init, recovery timer, admin response and tests.
+
+
 ## 2026-12-26 · Compact supplier lookup
 
 Based on 338b3a3. Updated supplier-photo-lookup.ts, vector-index.ts and the catalogue auto-sync regression fixture.

@@ -287,7 +287,8 @@ export default function AdminDiscovery() {
       });
       const text = Number(run.text?.embedded || 0);
       const photos = Number(run.image?.embedded || 0);
-      const message = run.text?.writeError || run.image?.writeError
+      const message = run.busy ? 'An indexing batch is already running. Background indexing will continue.'
+        : run.text?.writeError || run.image?.writeError
         ? 'Some index entries could not be saved. Check the storage diagnostics below.'
         : run.complete ? 'All eligible records are indexed.'
         : text || photos ? `This batch saved ${text.toLocaleString()} description entries and ${photos.toLocaleString()} photo entries.`

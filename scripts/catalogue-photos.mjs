@@ -38,28 +38,38 @@ export async function measure(source,read=fetch){
   return describeImage(new Uint8Array(pixels),64,64).vector;
 }
 
-async function exchange(after,results){
+export async function exchange(after,results,send=fetch,sleep=wait){
   const payload=JSON.stringify({model,after,results});
   // A push may precede the production deploy. Allow the new endpoint to start.
   for(let tryNo=0;tryNo<12;tryNo++){
-    const response=await fetch(endpoint,{method:'POST',redirect:'error',signal:AbortSignal.timeout(30000),
+    let response;
+    try{
+      response=await send(endpoint,{method:'POST',redirect:'error',signal:AbortSignal.timeout(30000),
       headers:{'content-type':'application/json','x-cron-secret':process.env.CRON_SECRET},body:payload});
+    }catch(error){
+      // Upserting the same model, slug and source is safe on a lost reply.
+      // Retry transient connection failures only, never redirects or TLS errors.
+      if(tryNo>=2||!(error?.name==='TimeoutError'||
+        ['UND_ERR_CONNECT_TIMEOUT','UND_ERR_SOCKET','ECONNRESET','ETIMEDOUT','EAI_AGAIN'].includes(error?.cause?.code)))throw error;
+      await sleep(5000*(tryNo+1));
+      continue;
+    }
     if(response.ok)return response.json();
     if(![404,405,502,503,504].includes(response.status)||tryNo===11)throw Error('Photo queue returned '+response.status);
     await response.body?.cancel();
-    await wait(20000);
+    await sleep(20000);
   }
 }
 
 export async function run(send=exchange,descriptor=measure){
   const end=Date.now()+10*60000;
   let after='',results=[],saved=0,attempts=0,failures=0;
-  for(let page=0;page<120;page++){
+  for(let page=0;page<=120;page++){
     const batch=await send(after,results);
     if(batch.disabled)break;
     if(batch.model!==model)throw Error('Incompatible descriptor version');
     saved+=batch.saved;
-    if(!batch.next||Date.now()>end||attempts>=2000)break;
+    if(page===120||!batch.next||Date.now()>end||attempts>=2000)break;
     after=batch.next;
     results=[];
     const queue=batch.pending.slice();

@@ -26,6 +26,7 @@
  * swallowed.
  */
 import { embedText, embedTextBatch, embedImage, imageProviderConfig, providerConfig, providerStatus } from './provider';
+import getDb from '../db';
 import { getJob, saveJob } from '../bulk-jobs';
 import { backfillIndex, backfillImageIndex, indexCoverage, invalidateImageIndex, invalidateIndex } from './vector-index';
 
@@ -214,7 +215,29 @@ async function drainImage(deadline: number, signal?: AbortSignal): Promise<Modal
 }
 
 /** Index everything that can be indexed. Safe to call repeatedly. */
-export async function backfillEverything(opts: { budgetMs?: number } = {}): Promise<BackfillRun> {
+export class IndexBusyError extends Error {}
+type RunOptions={budgetMs?:number;textOnly?:boolean};
+export async function backfillEverything(opts: RunOptions = {}): Promise<BackfillRun> {
+  // Share one expiring lease with the admin button, cron and local fallback.
+  // A crash expires by itself. Never hold a SQLite transaction over the network.
+  const db=getDb();
+  const until=Date.now()+Math.max(60000,(opts.budgetMs??TIME_BUDGET_MS)+30000);
+  const claimed=db.transaction(()=>{
+    if(Number(getJob('text-index',db).state.busyUntil)>Date.now())return 'busy';
+    saveJob('text-index',{state:{busyUntil:until}},db);
+    return getJob('text-index',db).state.busyUntil===until;
+  }).immediate();
+  if(claimed==='busy')throw new IndexBusyError('An indexing batch is already running.');
+  if(!claimed)throw new Error('Could not save indexing job state.');
+  try{return await runBatch(opts);}
+  finally{
+    db.transaction(()=>{
+      if(getJob('text-index',db).state.busyUntil===until)saveJob('text-index',{state:{busyUntil:0}},db);
+    }).immediate();
+  }
+}
+
+async function runBatch(opts:RunOptions):Promise<BackfillRun>{
   const started = Date.now();
   const budgetMs = Math.max(1, opts.budgetMs ?? TIME_BUDGET_MS);
   const deadline = started + budgetMs;
@@ -238,7 +261,7 @@ export async function backfillEverything(opts: { budgetMs?: number } = {}): Prom
      * 185 / 185 under the AI model. Giving the tiny stage first claim of the
      * budget means the photo index is at least as fresh as any press reports.
      */
-    image = await drainImage(deadline, controller.signal);
+    image = opts.textOnly ? emptyOutcome() : await drainImage(deadline, controller.signal);
     text = await drainText(deadline, controller.signal);
   } finally {
     clearTimeout(timer);
@@ -314,6 +337,7 @@ export async function backfillEverything(opts: { budgetMs?: number } = {}): Prom
    */
   try {
     saveJob('text-index', {
+      status:resumeAfter||text.writeError||image.writeError?'stalled':textDone&&imageDone?'done':'idle',
       state: {
         lastRunAt: new Date(started).toISOString(),
         lastMessage: message,

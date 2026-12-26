@@ -1,5 +1,10 @@
 # ALAYA INSIDER — Master Project Status Ledger
 
+## 2026-12-26 · Discovery schedule recovery
+
+Text indexing can recover from a missed cron. Provider quota and inaccessible supplier images still limit coverage.
+
+
 ## 2026-12-26 · Compact supplier lookup
 
 The server now shares one compact supplier-ID map per database and keeps only one full image descriptor space warm.
