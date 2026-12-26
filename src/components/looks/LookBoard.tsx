@@ -13,10 +13,10 @@ import {SaveLook,useLooks} from './SavedLooks';
 import css from './Looks.module.css';
 
 function Picture({item,priority=false}:{item:Piece;priority?:boolean}){
-  const [broken,setBroken]=useState(false);
-  return broken?<span className={css.unavailable}>{roleNames[item.role]}<br/>Photo unavailable</span>:
+  const [broken,setBroken]=useState<string|null>(null);
+  return broken===item.image?<span className={css.unavailable}>{roleNames[item.role]}<br/>Photo unavailable</span>:
     <img src={item.image} alt={item.name} referrerPolicy="no-referrer" loading={priority?'eager':'lazy'}
-      decoding="async" width={420} height={530} onError={()=>setBroken(true)}/>;
+      decoding="async" width={420} height={530} onError={()=>setBroken(item.image)}/>;
 }
 function ChangeIcon(){return <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M4 8h15l-4-4M20 16H5l4 4"/></svg>;}
 type Choices = Record<string,number[]>;
@@ -62,13 +62,14 @@ export default function LookBoard({data,initial,available=[],studio=true}:{studi
     tell(locked(i)?'This piece will change on remix.':'This piece will stay when you remix.');
     setUndo(null);
   }
+  const editing=!!slot;
   useEffect(()=>{
-    if(!slot || !modal.current)return;
+    if(!editing || !modal.current)return;
     const dialog=modal.current;
     dialog.showModal();
     const old=document.body.style.overflow;document.body.style.overflow='hidden';
     return ()=>{dialog.close();document.body.style.overflow=old;};
-  },[slot]);
+  },[editing,edit]);
   function update(next:number[],reason:string,back=false){
     setUndo(back?null:current);
     setChoices(prev=>({...prev,[mode]:next}));
@@ -112,15 +113,15 @@ export default function LookBoard({data,initial,available=[],studio=true}:{studi
         </div>
         {view==='studio'?<div className={css.styled}>
           <LiveReference key={files.join('|')||'study'} all={all} male={data.male} available={assets}/>
-          <div className={css.miniStrip}>{all.map((p,i)=><button key={p.slug} type="button" disabled={!i||plan.slots[i-1].options.length<2}
-            aria-label={(i?'Swap ':'Starting piece ')+roleNames[p.role]} onClick={()=>setEdit(i-1)}><Picture item={p}/>{i>0&&plan.slots[i-1].options.length>1&&<ChangeIcon/>}</button>)}</div>
+          <div className={css.miniStrip}>{all.map((p,i)=><button key={p.slug} type="button" disabled={!i}
+            aria-label={(i?'Swap ':'Starting piece ')+roleNames[p.role]} onClick={()=>setEdit(i-1)}><Picture item={p}/>{i>0&&<ChangeIcon/>}</button>)}</div>
         </div>:<div className={css.gallery} data-size={all.length}>
           {all.map((piece,i)=><div key={piece.slug} className={css.tile}>
             <Link href={'/product/'+piece.slug} prefetch={false} aria-label={'View '+piece.name}>
               <Picture item={piece} priority/>
               <span className={css.tag}>{i===0?'Your piece':roleNames[piece.role]}</span>
             </Link>
-            {i>0&&plan.slots[i-1].options.length>1&&<button type="button" aria-label={'Swap '+plan.slots[i-1].label} onClick={()=>setEdit(i-1)}><ChangeIcon/></button>}
+            {i>0&&<button type="button" aria-label={'Swap '+plan.slots[i-1].label} onClick={()=>setEdit(i-1)}><ChangeIcon/></button>}
           </div>)}
         </div>}
         <div className={css.caption}>
@@ -147,7 +148,7 @@ export default function LookBoard({data,initial,available=[],studio=true}:{studi
             <Link href={'/product/'+p.slug} prefetch={false}>
               <span className={css.order}>0{i+1}</span><span><small>{roleNames[p.role]}</small>{p.name}</span>
             </Link>
-            {i>0&&plan.slots[i-1].options.length>1?
+            {i>0?
             <div className={css.controls}>
               <button type="button" aria-label={'Pin '+plan.slots[i-1].label+' for remix'} aria-pressed={locked(i-1)} onClick={()=>togglePin(i-1)}>{locked(i-1)?'Pinned':'Pin'}</button>
               <button type="button" onClick={()=>setEdit(i-1)} aria-label={'Change '+plan.slots[i-1].label}>Swap</button>

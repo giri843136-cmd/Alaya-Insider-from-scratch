@@ -1,5 +1,10 @@
 # Implementation log — ALAYA INSIDER
 
+## 2026-12-26 · Garment fit and catalogue review
+
+Adjusted the verified green wrap revision and added general dress length bands, reversible foot poses, shoe lasts, inner layers and order-independent fashion search.
+
+
 ## 2026-12-26 · Default 3D outfit viewer
 
 Reserve canvas space, show a loading state, retry a failed detailed download with the lighter body and provide a WebGL recovery action. Keep the photo gallery and existing selections.

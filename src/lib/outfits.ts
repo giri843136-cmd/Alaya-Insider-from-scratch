@@ -278,11 +278,19 @@ export function findFashion(db:Database.Database,term:string,slug='',slot='',mod
   if(anchor&&!roles)return [];
   const market=anchor&&anchor.markets!==3?anchor.markets:india?1:2;
   const results:Piece[]=[];
+  // Allow intervening brand/style words and any ordering. Bind every term.
+  const terms=q.match(/[\p{L}\p{N}]+/gu);
+  if(!terms)return [];
+  const words=terms.length<=8?terms:[q];
+  const predicates=words.map(()=>'(instr(lower(p.name),?)>0 OR instr(lower(p.slug),?)>0)');
   const stmt=db.prepare(fromFashion+`
-    AND (instr(lower(p.name),?)>0 OR instr(lower(p.slug),?)>0)
-    ORDER BY (p.slug=?) DESC,p.created_at DESC,p.id DESC`);
-  const rows=typeof stmt.iterate==='function'?stmt.iterate(q,q,q):stmt.all(q,q,q);
+    AND ${predicates.join(' AND ')}
+    ORDER BY (p.slug=?) DESC,(instr(lower(p.name),?)>0) DESC,p.created_at DESC,p.id DESC`);
+  const args=[...words.flatMap(word=>[word,word]),q,q];
+  const rows=typeof stmt.iterate==='function'?stmt.iterate(...args):stmt.all(...args);
   for(const row of rows){
+    const wordList=((row as Row).name+' '+(row as Row).slug).toLowerCase().split(/[^\p{L}\p{N}]+/u);
+    if(!words.every(word=>wordList.some(token=>token.startsWith(word))||word===q&&q.includes(' ')))continue;
     const item=read(row as Row,cataloguePhoto);
     if(!item)continue;
     if(anchor&&(!roles?.includes(item.role)||!compatible(anchor,item,who,market)))continue;
