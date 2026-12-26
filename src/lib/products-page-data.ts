@@ -142,8 +142,8 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
   const intent = productTypeIntent(search, true);
   const likeText = search
     ? productTypeFilter(search, false, originalSearch) ?? {
-        sql: "(p.name LIKE ? ESCAPE '!' OR p.short_description LIKE ? ESCAPE '!' OR b.name LIKE ? ESCAPE '!' OR p.tags LIKE ? ESCAPE '!')",
-        params: [searchPattern(search), searchPattern(search), searchPattern(search), searchPattern(search)],
+        sql: "(p.name LIKE ? ESCAPE '!' OR b.name LIKE ? ESCAPE '!')",
+        params: [searchPattern(search), searchPattern(search)],
       }
     : undefined;
 
@@ -226,9 +226,7 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
       `).all(...state.params) as any[];
     };
     const pool = buildFuzzyPool(db as unknown as PoolDb, publishedRows, [...parseQuery(search).content, ...(intent?.type ?? [])], poolQuery) as any[];
-    const searchable = (row: any) => intent
-      ? `${row.name} ${row.brand_name || ''}`
-      : `${row.name} ${row.brand_name || ''} ${row.tags || ''} ${row.short_description || ''}`;
+    const searchable = (row: any) => `${row.name} ${row.brand_name || ''}`;
     let hits = rankByFuzzy(search, pool, searchable, 40);
     if (!hits.length && !intent) hits = rankByFuzzy(search, pool, searchable, 40, { relax: true });
     if (hits.length) {

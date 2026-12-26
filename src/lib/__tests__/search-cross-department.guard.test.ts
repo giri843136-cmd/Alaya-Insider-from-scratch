@@ -76,6 +76,28 @@ const rows: [string, string, string | null, string][] = [
   ['platter','Tabletop Serving Platter',null,''],
   ['gold','PC Jeweller Satvik Gold Pendant',null,''],
   ['sony','Sony WH-1000XM5 Wireless Headphones',null,''],
+  ['camera-lens','Canon Camera Lens',null,''],
+  ['fridge','LG Double Door Refrigerator',null,''],
+  ['fridge-container','HAZEL Refrigerator Safe Kitchen Storage Containers',null,''],
+  ['sofa','Febonic Maba Grey 2 Seater Sofa',null,''],
+  ['sofa-cover','Urban Space Sage Green 1 Seater Quilted Sofa Cover',null,''],
+  ['dog-food','Pedigree Adult Dog Food Chicken',null,''],
+  ['dog-food-bowl','Dog Food Bowl',null,''],
+  ['dog-shirt','HOP Kids Girls Red Dog Embroidered Cotton Top',null,'Food print'],
+  ['hammer','Stanley Steel Claw Hammer',null,''],
+  ['hammered','Prabha Stainless Steel Silver Hammered Finish Kadhai',null,''],
+  ['hammer-shoe','Reebok Men HAMMER STREET Black Casual Sneakers',null,''],
+  ['book','Fabindia Multicolor Smaran Writing Book',null,''],
+  ['book-pendant','Gold Open Book Diamond Pendant',null,''],
+  ['book-sheet','Klotthe Double Book Fold Fitted Sheet',null,''],
+  ['notebook','A5 Ruled Notebook',null,''],
+  ['notebook-bag','TOMMY HILFIGER Black Backpack',null,'Fits any notebook'],
+  ['guitar','Yamaha Acoustic Guitar',null,''],
+  ['guitar-strings','Acoustic Guitar Strings',null,''],
+  ['vacuum','Dyson Cordless Vacuum Cleaner',null,''],
+  ['vacuum-filter','Vacuum Cleaner Replacement Filter',null,''],
+  ['metadata-only','Decorative Pouch',null,'A thermostat fits inside'],
+
   ['sunscreen','Aqualogica Radiance+ Dewy Sunscreen SPF 50',null,''],
 ];
 describe('public product search honours cross-department intent', () => {
@@ -98,20 +120,27 @@ describe('public product search honours cross-department intent', () => {
 
   it('uses matching photos before pagination and preserves an explicit newest sort', async () => {
     const db = getDb();
+    const ids = ['000000012345678','000000012345679'];
     const insert = db.prepare("INSERT INTO products (id,name,slug,primary_image,status,created_at,published_at) VALUES (?,?,?,?, 'published',?,?)");
-    for (const id of ['000000012345678','000000012345679']) {
-      const date = id.endsWith('8') ? '2025-01-01' : '2026-01-01';
-      insert.run(id, 'Sample Notebook', 'sample-mp' + id,
-        'https://img.tatacliq.com/images/i2/MP000000012345678_123.jpeg', date, date);
+    try {
+      for (const id of ids) {
+        const date = id.endsWith('8') ? '2025-01-01' : '2026-01-01';
+        insert.run(id, 'Sample Notebook', 'sample-mp' + id,
+          'https://img.tatacliq.com/images/i2/MP000000012345678_123.jpeg', date, date);
+      }
+      const {GET} = require('@/app/api/search/route');
+      const response = await GET(new NextRequest('http://localhost/api/search?q=sample%20notebook&limit=1'));
+      const best = (await response.json()).products[0];
+      expect(best.slug).toBe('sample-mp000000012345678');
+      const query = {search: 'sample notebook', limit: 1};
+      expect((await getProductsPageData(query)).products[0].slug).toBe(best.slug);
+      expect((await getProductsPageData({...query, page:2})).products[0].slug).toBe('sample-mp000000012345679');
+      expect((await getProductsPageData({...query, sort:'newest'})).products[0].slug).toBe('sample-mp000000012345679');
+    } finally {
+      // Keep these photo-order fixtures isolated from the notebook relevance
+      // cases below; this database is disposable and local to the test.
+      db.prepare('DELETE FROM products WHERE id IN (?,?)').run(...ids);
     }
-    const {GET} = require('@/app/api/search/route');
-    const response = await GET(new NextRequest('http://localhost/api/search?q=notebook&limit=1'));
-    const best = (await response.json()).products[0];
-    expect(best.slug).toBe('sample-mp000000012345678');
-    const query = {search: 'notebook', limit: 1};
-    expect((await getProductsPageData(query)).products[0].slug).toBe(best.slug);
-    expect((await getProductsPageData({...query, page:2})).products[0].slug).toBe('sample-mp000000012345679');
-    expect((await getProductsPageData({...query, sort:'newest'})).products[0].slug).toBe('sample-mp000000012345679');
   });
 
   const cases: [string, string[]][] = [
@@ -137,6 +166,14 @@ describe('public product search honours cross-department intent', () => {
     ['air fryer',['fryer']],
     ['air fryer accessories',[]],
     ['air fryer liner',['liner']],
+    ['camera lens',['camera-lens']], ['lens for camera',['camera-lens']],
+    ['refrigerator',['fridge']], ['refrigerator container',['fridge-container']],
+    ['sofa',['sofa']], ['sofa cover',['sofa-cover']],
+    ['dog food',['dog-food']], ['dog food bowl',['dog-food-bowl']],
+    ['hammer',['hammer']], ['book',['book']], ['notebook',['notebook']],
+    ['guitar',['guitar']], ['guitar strings',['guitar-strings']],
+    ['vacuum cleaner',['vacuum']], ['vacuum cleaner filter',['vacuum-filter']],
+    ['thermostat',[]],
     // Controls: successful existing paths stay successful.
     ['Sony WH-1000XM5',['sony']],
     ['wireless headphones',['sony']],
@@ -159,6 +196,8 @@ describe('public product search honours cross-department intent', () => {
 
   it.each([
     ['smartwatch', ['smart','timex']],
+    ['sofa',['sofa']], ['dog food',['dog-food']], ['refrigerator',['fridge']],
+    ['camera lens',['camera-lens']], ['vacuum cleaner',['vacuum']],
     ['t-shirt', ['tee','mouse-shirt']],
     ['phone', ['android','mobile']],
     ['laptop', ['laptop','laptop-title']],

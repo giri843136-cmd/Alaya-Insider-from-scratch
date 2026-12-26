@@ -95,8 +95,8 @@ async function handleSearch(req: NextRequest) {
     : '';
   const intent = productTypeIntent(q, true);
   const exactText = productTypeFilter(q, false, originalQuery) ?? {
-    sql: "(p.name LIKE ? ESCAPE '!' OR b.name LIKE ? ESCAPE '!' OR p.tags LIKE ? ESCAPE '!' OR p.short_description LIKE ? ESCAPE '!')",
-    params: [s, s, s, s],
+    sql: "(p.name LIKE ? ESCAPE '!' OR b.name LIKE ? ESCAPE '!')",
+    params: [s, s],
   };
   const productParams = [...(dept ? [dept] : []), ...exactText.params];
 
@@ -163,9 +163,7 @@ async function handleSearch(req: NextRequest) {
     // a small catalogue scans everything, a large one scans a bounded, relevance-filtered slice.
     const candidates = buildFuzzyPool(db as unknown as PoolDb, publishedRows, words, poolQuery);
 
-    const searchable = (row: any) => intent
-      ? `${row.name} ${row.brand_name || ''}`
-      : `${row.name} ${row.brand_name || ''} ${row.tags || ''} ${row.short_description || ''}`;
+    const searchable = (row: any) => `${row.name} ${row.brand_name || ''}`;
     // Strict pass first: every meaningful word must land. Only if that finds
     // nothing does the relaxed pass run — a shopper who typed one wrong word
     // alongside three right ones still deserves the four-word product
