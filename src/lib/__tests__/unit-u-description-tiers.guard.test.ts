@@ -207,3 +207,12 @@ describe('UNIT U: description claim tiers — evidence decides, never restated p
     expect(seo.descriptionOpinionBasis({ why_we_recommend: 'Replaceable parts, two-year battery.', best_for: '', buying_advice: '', pros: '[]', cons: '[]' })).toBe(true);
   });
 });
+
+it('keeps a complete snippet while preserving the longer product copy', async () => {
+  const { safeProductDescription } = await import('@/lib/seo');
+  const first = 'The linen shirt has a button collar, a curved hem and two chest pockets.';
+  const copy = first + ' ' + 'Measurements and fabric details '.repeat(8).trim();
+  const result = safeProductDescription({ short_description: copy });
+  expect(result.metaDescription).toBe(first);
+  expect(result.description).toContain('fabric details');
+});
