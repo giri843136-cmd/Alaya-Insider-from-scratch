@@ -96,6 +96,11 @@ const nextConfig = {
   },
   // Low-memory production tuning
   poweredByHeader: false,
+  // Root-level shard URLs establish sitemap scope for discovery by robots.txt.
+  // Keep the existing nested route working for old sitemap indexes and links.
+  async rewrites() {
+    return { beforeFiles: [{ source: '/sitemap-:shard(\\d+).xml', destination: '/sitemap/:shard.xml' }], afterFiles: [], fallback: [] };
+  },
   async headers() {
     return [
       // SINGLE SOURCE OF TRUTH (owner decision, 2026-09-19): ALL cache-family

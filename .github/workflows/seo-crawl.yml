@@ -4,7 +4,7 @@ on:
   push:
     branches: [arena/05a46346-alaya-insider-from-scratch]
     paths:
-      - 'scripts/seo/crawl.py'
+      - 'scripts/seo/**'
       - '.github/workflows/seo-crawl.yml'
 permissions:
   contents: read
@@ -18,6 +18,8 @@ jobs:
           persist-credentials: false
       - name: Install safe XML parser
         run: python3 -m pip install --disable-pip-version-check defusedxml==0.7.1
+      - name: Validate sitemap parser and sampling
+        run: python3 -m unittest discover -s scripts/seo -p 'test_*.py'
       - name: Crawl public pages, sitemap and taxonomy paths
         run: python3 scripts/seo/crawl.py --out seo-results --delay 0.2 --max-pages 1200
       - uses: actions/upload-artifact@v4

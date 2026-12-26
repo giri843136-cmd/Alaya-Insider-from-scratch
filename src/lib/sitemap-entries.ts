@@ -24,6 +24,8 @@ import { getPromotableCategorySlugs, hasLiveProduct, getLiveCategoryIndex } from
 import { PARKED_ANCHOR } from '@/lib/taxonomy-v1';
 import { isoDateTime } from '@/lib/structured-data';
 import { getCatalogueRevision } from './catalogue-revision';
+import { canonicalFor, usableCanonical } from './seo';
+import { editorialCanonical, preserveRetailerCanonicals } from './storefront-settings';
 
 
 // UNIT Y2 (owner-authorized hotfix, 2026-09-28): this file READS THE
@@ -42,7 +44,7 @@ import { getCatalogueRevision } from './catalogue-revision';
  * behind an admin save is exactly what the old 5-minute `revalidate` promised.
  */
 const CACHE_TTL_MS = 60_000;
-let cached: { at: number; entries: SitemapEntry[]; revision: number | null } | null = null;
+let cached: { at: number; entries: SitemapEntry[]; revision: number | null; preserve: boolean } | null = null;
 
 /** Tests (and any caller that needs the truth right now) can drop the cache. */
 export function clearSitemapCache(): void {
@@ -56,24 +58,25 @@ export function buildSitemapEntries(): SitemapEntry[] {
   // the sitemap to follow immediately, and a dev server is small anyway.
   const cacheable = process.env.NODE_ENV === 'production';
   const revision = getCatalogueRevision(db);
-  if (cacheable && cached && cached.revision === revision && Date.now() - cached.at < CACHE_TTL_MS) return cached.entries;
-  let entries = buildUncached(db);
+  const preserve = preserveRetailerCanonicals();
+  if (cacheable && cached && cached.revision === revision && cached.preserve === preserve && Date.now() - cached.at < CACHE_TTL_MS) return cached.entries;
+  let entries = buildUncached(db, preserve);
   let settledRevision = getCatalogueRevision(db);
   // If an admin write lands while the sitemap is being assembled, rebuild once
   // against the newer committed state rather than caching a mixed list.
   if (settledRevision !== revision) {
-    entries = buildUncached(db);
+    entries = buildUncached(db, preserve);
     settledRevision = getCatalogueRevision(db);
   }
-  if (cacheable) cached = { at: Date.now(), entries, revision: settledRevision };
+  if (cacheable) cached = { at: Date.now(), entries, revision: settledRevision, preserve };
   return entries;
 }
 
-function buildUncached(db: ReturnType<typeof getDb>): SitemapEntry[] {
+function buildUncached(db: ReturnType<typeof getDb>, preserve: boolean): SitemapEntry[] {
   const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://alayainsider.com';
 
   const entries: SitemapEntry[] = [
-    { url: baseUrl, changeFrequency: 'daily', priority: 1 },
+    { url: canonicalFor('/'), changeFrequency: 'daily', priority: 1 },
     { url: `${baseUrl}/products`, changeFrequency: 'daily', priority: 0.9 },
     { url: `${baseUrl}/categories`, changeFrequency: 'weekly', priority: 0.8 },
     { url: `${baseUrl}/journal`, changeFrequency: 'daily', priority: 0.8 },
@@ -92,11 +95,16 @@ function buildUncached(db: ReturnType<typeof getDb>): SitemapEntry[] {
   // Nameless rows are not shoppable (their page answers 404), so they must not
   // be advertised to crawlers — a sitemap entry that 404s is a soft-404 signal.
   const products = db.prepare(
-    "SELECT slug, updated_at FROM products WHERE status = 'published' AND deleted_at IS NULL AND TRIM(COALESCE(name, '')) != ''"
+    "SELECT slug, updated_at, canonical_url FROM products WHERE status = 'published' AND deleted_at IS NULL AND TRIM(COALESCE(name, '')) != '' ORDER BY slug"
   ).all() as any[];
   products.forEach(p => {
+    // Product metadata and sitemap must prefer the same URL. Never advertise
+    // a duplicate whose effective editorial canonical points elsewhere.
+    const own = canonicalFor(`/product/${p.slug}`);
+    const effective = usableCanonical(editorialCanonical(p.slug, p.canonical_url, preserve) as string | null);
+    if (effective && effective !== own) return;
     entries.push({
-      url: `${baseUrl}/product/${p.slug}`,
+      url: own,
       lastModified: isoDateTime(p.updated_at),
       changeFrequency: 'weekly',
       priority: 0.8,

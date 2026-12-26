@@ -107,3 +107,19 @@ Read-only GitHub Actions [crawl 48229826779](https://github.com/giri843136-cmd/A
 Scope excludes query URLs, admin, APIs, outbound and image downloads. Robots was checked for seeds and redirect hops; the crawler does not execute JavaScript, authenticate, test external links, access Search Console or validate image rights, speed, accessibility or schema semantics. Empty queue covers only this seed/link scope, not every possible site URL. The GitHub run's timestamp disagrees with the session date and should not establish content or backup freshness.
 
 Full CI on code SHA `9f3a2367279f660ab6180ce3d3b62fef056725ff` passed, as did its Semgrep check. Subsequent changes to the crawl summary tooling and this report require checks on the current PR head; do not infer that those newer checks passed. Production safety gates remain outstanding.
+
+
+## Technical indexability repair — 2026-12-26 (pending deployment)
+
+Read-only live checks found:
+
+- Root sitemap: HTTP 200, 58,285 entries, two shards. First shard: 45,000 URLs and 10,087,264 bytes. Second: 13,285 URLs and 2,903,335 bytes. The existing audit crawl capped every response at 5 MB, silently excluding the first shard from its URL inventory. The preservation observer also parsed only the root urlset and returned no entries if it encountered a sitemap index.
+- The corrected read-only sitemap reader enumerated all 58,285 URLs, including 56,954 product URLs, with no map retrieval or parse errors. These are public sitemap counts, not a Search Console index-coverage report.
+- Live /products and /products?page=2 both returned HTTP 200 and 48 distinct product links per page, yet both declared the first page as canonical with identical titles. Search/filter pages had no noindex instruction; very large page numbers returned the last page under different URLs.
+- Three sampled imported Tata CLiQ product pages emitted their own local canonical, consistent with the current setting. Existing explicit editorial overrides are preserved, but a non-self-canonical product is now excluded from the sitemap; products themselves are not unpublished or changed.
+
+Changes in this patch: root-scope sitemap shard URLs via a Next.js rewrite with legacy URLs retained; stricter shard parsing and shared shard size; consistent sitemap and product-page canonical decisions without per-product settings queries; deterministic product ordering; a bounded safe reader for sitemap indexes (separate 50 MiB sitemap and 5 MB HTML caps); round-robin, stable-sampled URL families so large brand inventories do not consume the whole SEO audit budget; canonical mismatch reporting; and per-page, self-referencing clean catalogue metadata with noindex for arbitrary search/filter/sort aliases. Existing product page and retailer canonical settings remain authoritative. No production catalogue, affiliate URLs, pricing, metadata fields in storage, or hosting configuration changed.
+
+Sources: [Google sitemap guidance](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap), [Google canonicalization](https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls), and [Google ecommerce pagination](https://developers.google.com/search/docs/specialty/ecommerce/pagination-and-incremental-page-loading).
+
+Local verification: Python 4 regression tests, Jest 5 targeted suites/44 tests, TypeScript, changed-file ESLint, and installed Next rewrite-pattern matcher passed. Full CI, deployment and Google Search Console coverage need separate confirmation. No ranking or revenue uplift is claimed. Remaining growth work: confirm which sitemap URLs Google has indexed, identify genuine high-intent search queries per market, remove or enrich thin supplier-only copy with source-backed unique editorial value and measure Core Web Vitals and consented affiliate conversions by landing page.

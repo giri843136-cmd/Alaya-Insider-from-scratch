@@ -6,7 +6,7 @@ import { renderUrlset, renderSitemapIndex, shardCount, SITEMAP_URL_LIMIT } from 
  * /sitemap.xml — the one URL robots.txt names, and the one crawlers have cached.
  *
  * Small catalogue: this is the complete sitemap, exactly as before.
- * Large catalogue: this becomes a sitemap INDEX pointing at /sitemap/1.xml … n,
+ * Large catalogue: this becomes a sitemap INDEX pointing at /sitemap-1.xml … n (root scope),
  * because a single file may hold 50,000 URLs and the site must be able to reach
  * two lakh products without ever emitting an invalid sitemap.
  *

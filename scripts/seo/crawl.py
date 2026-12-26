@@ -6,8 +6,8 @@ Follows only same-origin public pages; no affiliate, admin, API, query, or image
 fetches. Static source taxonomy paths are seeds, not a claim that they are live.
 Respects robots.txt for the declared user agent. Run during a quiet period.
 """
-import argparse, csv, html, json, re, sys, time, urllib.error, urllib.parse, urllib.request, urllib.robotparser
-from defusedxml.ElementTree import fromstring
+import argparse, csv, hashlib, html, json, re, sys, time, urllib.error, urllib.parse, urllib.request, urllib.robotparser
+from sitemap_reader import read_sitemaps
 from collections import Counter, deque
 from html.parser import HTMLParser
 from pathlib import Path
@@ -65,12 +65,12 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl): return None
 opener = urllib.request.build_opener(NoRedirect)
 
-def request(url):
+def request(url, limit=5_000_000):
     try: response=opener.open(urllib.request.Request(url,headers=UA),timeout=25)
     except urllib.error.HTTPError as e: response=e
     with response:
-        body=response.read(5_000_001)
-        return response.status, dict(response.headers.items()), body, len(body)>5_000_000
+        body=response.read(limit + 1)
+        return response.status, dict(response.headers.items()), body, len(body)>limit
 
 def safe_redirect(url, robots):
     chain=[]; current=url
@@ -97,6 +97,34 @@ def schema_types(obj):
         for x in obj:out.extend(schema_types(x))
     return out
 
+def seed_queue(seeds):
+    """Prioritize landing pages, then fairly sample each detail-page family.
+
+    Lexicographic ordering previously consumed the entire 1,200-page budget
+    on /brand before products or journal pages on a large catalogue. A stable
+    hash spreads samples across different product-name prefixes; round-robin
+    yields at least one of each available family even on a tiny budget.
+    """
+    landing, families = [], {}
+    for url in sorted(seeds):
+        segments = urllib.parse.urlsplit(url).path.strip('/').split('/')
+        if len(segments) <= 1:
+            landing.append(url)
+        else:
+            families.setdefault(segments[0], []).append(url)
+    queues = [deque(sorted(families[name], key=lambda u: hashlib.sha256(u.encode()).digest()))
+              for name in sorted(families)]
+    result = deque(landing)
+    while queues:
+        remaining = []
+        for group in queues:
+            result.append(group.popleft())
+            if group:
+                remaining.append(group)
+        queues = remaining
+    return result
+
+
 def main():
     p=argparse.ArgumentParser();p.add_argument('--out',default='seo-results');p.add_argument('--delay',type=float,default=.2);p.add_argument('--max-pages',type=int,default=1200);a=p.parse_args();out=Path(a.out);out.mkdir(parents=True,exist_ok=True)
     rp=urllib.robotparser.RobotFileParser();rp.set_url(BASE+'/robots.txt')
@@ -105,25 +133,15 @@ def main():
         if status!=200: raise RuntimeError('robots status '+str(status))
         rp.parse(body.decode('utf-8',errors='replace').splitlines())
     except Exception as e: print('Stopping: robots unavailable:',e,file=sys.stderr);sys.exit(2)
-    sitemaps=deque([BASE+'/sitemap.xml']);seenmaps=set();sitemap_urls=set(); sitemap_errors=[]
-    while sitemaps and len(seenmaps)<30:
-        url=sitemaps.popleft()
-        if url in seenmaps:continue
-        seenmaps.add(url)
-        try:
-            status,_,body,large=request(url)
-            if status!=200 or large:raise ValueError(f'HTTP {status} or oversized')
-            root=fromstring(body)
-            locations=[x.text.strip() for x in root.iter() if x.tag.split('}')[-1]=='loc' and x.text]
-            if root.tag.split('}')[-1]=='sitemapindex':
-                sitemaps.extend(x for x in locations if x.startswith(BASE+'/sitemap/'))
-            else:sitemap_urls.update(x for x in locations if public_url(x)==x)
-        except Exception as e:sitemap_errors.append({'url':url,'error':str(e)})
-        time.sleep(a.delay)
-    seeds=set(sitemap_urls)|{BASE+'/'}
+    # Validate and enumerate all maps before sampling pages. A 45,000-product
+    # sitemap is substantially larger than an HTML page.
+    entries, seenmaps, sitemap_errors = read_sitemaps(BASE, request)
+    sitemap_urls = {normalized for item in entries
+                    if (normalized := public_url(item['url'])) and normalized.rstrip('/') == item['url'].rstrip('/')}
+    seeds = sitemap_urls | {BASE + '/'}
     with open('seeds/alaya-taxonomy-v1.csv',encoding='utf-8-sig',newline='') as f:
         seeds.update(BASE+r['suggested_url_path'] for r in csv.DictReader(f) if r.get('suggested_url_path','').startswith('/category/'))
-    queue=deque(sorted(seeds)); seen=set();records=[];links=[]; started=time.time();blocked=[]
+    queue=seed_queue(seeds); seen=set();records=[];links=[]; started=time.time();blocked=[]
     while queue and len(seen)<a.max_pages:
         url=queue.popleft()
         if url in seen:continue

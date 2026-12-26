@@ -115,6 +115,58 @@ const canonOf = (m: any): string | undefined =>
   m && m.alternates && m.alternates.canonical;
 
 describe('TASK 7: every indexable public page self-canonicalizes', () => {
+  it('catalogue pagination is self-canonical, filters and invalid aliases stay noindex', async () => {
+    const db = (await import('@/lib/db')).getDb();
+    try {
+      const ins = db.prepare("INSERT INTO products (id, name, slug, status, category_id) VALUES (?, ?, ?, 'published', 'c-can')");
+      for (let i = 0; i < 100; i++) ins.run('can-pages-' + i, 'Pagination ' + i, 'can-pages-' + i);
+      const metadata = (searchParams: Record<string, string | string[]>) =>
+        meta('products/page', { searchParams: Promise.resolve(searchParams) });
+      const second = await metadata({ page: '2', utm_source: 'newsletter' });
+      expect(canonOf(second)).toBe(canonicalFor('/products') + '?page=2');
+      expect(second.openGraph.url).toBe(canonOf(second));
+      expect(second.title).toContain('Page 2');
+      expect(second.robots).toBeUndefined();
+      const far = await metadata({ page: '90000' });
+      expect(canonOf(far)).toBe(canonicalFor('/products') + '?page=3');
+      for (const query of [{page:'2', q:'socks'}, {page:'2', brand:'canon-brand'}, {page:['2','3']}, {page:'bogus'}, {limit:'100'}, {sort:'popular'}]) {
+        const result = await metadata(query);
+        expect(canonOf(result)).toBe(canonicalFor('/products'));
+        expect(result.robots).toEqual({ index: false, follow: true });
+      }
+    } finally {
+      db.prepare("DELETE FROM products WHERE id LIKE 'can-pages-%'").run();
+    }
+  });
+
+  it('sitemap membership matches effective product canonicals, including retailer preference', async () => {
+    const db = (await import('@/lib/db')).getDb();
+    const { buildSitemapEntries } = await import('@/lib/sitemap-entries');
+    const own = 'can-self';
+    const duplicate = 'can-duplicate';
+    const retailer = 'can-dress-mp000000032724369';
+    const malformed = 'can-malformed';
+    const retailerUrl = 'https://www.tatacliq.com/example/p-mp000000032724369';
+    const paths = () => buildSitemapEntries().map(e => e.url);
+    const insert = db.prepare("INSERT INTO products(id,name,slug,status,category_id,canonical_url) VALUES (?,?,?,'published','c-can',?)");
+    try {
+      insert.run(own, 'Own', own, canonicalFor('/product/' + own));
+      insert.run(duplicate, 'Duplicate', duplicate, canonicalFor('/product/' + own));
+      insert.run(retailer, 'Retailer copy', retailer, retailerUrl);
+      insert.run(malformed, 'Malformed', malformed, '/relative');
+      expect(paths()).toContain(canonicalFor('/product/' + own));
+      expect(paths()).not.toContain(canonicalFor('/product/' + duplicate));
+      expect(paths()).toContain(canonicalFor('/product/' + retailer));
+      expect(paths()).toContain(canonicalFor('/product/' + malformed));
+      db.prepare("INSERT INTO site_settings(key,value) VALUES ('retailer_canonicals','preserve') ON CONFLICT(key) DO UPDATE SET value='preserve'").run();
+      expect(paths()).not.toContain(canonicalFor('/product/' + retailer));
+      expect(paths()).not.toContain(retailerUrl);
+    } finally {
+      db.prepare("DELETE FROM products WHERE id IN (?,?,?,?)").run(own,duplicate,retailer,malformed);
+      db.prepare("DELETE FROM site_settings WHERE key='retailer_canonicals'").run();
+    }
+  });
+
   it('static index pages emit canonical; title/description resolve (page or root inheritance)', async () => {
     // Root-layout fallbacks (what home/products inherit when the page sets none):
     const ROOT_TITLE = 'Alaya Insider — Better Products. Better Choices.';
