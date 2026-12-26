@@ -40,6 +40,7 @@ import { getCspNonce } from '@/lib/csp-nonce';
 import ProductModel from '@/components/looks/ProductModel';
 import {atelierFile} from '@/lib/atelier-assets';
 import { productGalleryImages } from '@/lib/product-gallery';
+import { isCatalogueImage } from '@/lib/catalogue-photo';
 import { productDetailParagraphs } from '@/lib/product-details';
 
 // Geo-aware rendering (visitor store) requires per-request evaluation.
@@ -246,7 +247,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   // as one separator-joined string (the "4 images, 2 shown" defect,
   // 2026-11-30) — those products show every image they stored without being
   // re-imported.
-  const galleryImages = productGalleryImages(product.primary_image, (product as any).gallery_images, product.slug);
+  const galleryImages = productGalleryImages(product.primary_image, (product as any).gallery_images, product.slug, isCatalogueImage);
 
   const SubHeading = safeDescription.whyWeRecommend ? 'h3' : 'h2';
 

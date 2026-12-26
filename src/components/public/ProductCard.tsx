@@ -1,5 +1,5 @@
 import {imageMatchesSlug} from '@/lib/mp-id';
-import {cataloguePhoto} from '@/lib/catalogue-photo';
+import {cataloguePhoto, isCatalogueImage} from '@/lib/catalogue-photo';
 import { fitting } from '@/lib/fitting';
 import {describe,validSlug,fashionGroup} from '@/lib/wardrobe';
 import { railLabel } from '@/lib/rail-product';
@@ -45,7 +45,7 @@ interface Props {
  */
 export default function ProductCard({ product, index = 0, bestMatch = false }: Props) {
   const p = { ...product, name: railLabel(product.name || ''), image_alt: railLabel(product.image_alt || '') };
-  if (p.slug && (!p.primary_image || !imageMatchesSlug(p.primary_image, p.slug))) {
+  if (p.slug && (!isCatalogueImage(p.primary_image) || !imageMatchesSlug(p.primary_image, p.slug))) {
     p.primary_image = cataloguePhoto(p);
     p.image_alt = p.name;
   }
@@ -54,7 +54,7 @@ export default function ProductCard({ product, index = 0, bestMatch = false }: P
   // Second shot on hover: the row's gallery, read by the same one helper the
   // product page uses — so a gallery stored as one separator-joined string, or
   // as an array, or as JSON, all resolve to a real address.
-  const gallery = productGalleryImages(p.primary_image, (p as any).gallery_images, p.slug).find(
+  const gallery = productGalleryImages(p.primary_image, (p as any).gallery_images, p.slug, isCatalogueImage).find(
     (src) => src !== p.primary_image,
   ) || '';
 

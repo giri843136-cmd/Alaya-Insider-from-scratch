@@ -1,7 +1,7 @@
 import type Database from 'better-sqlite3';
-import {cataloguePhoto, type PhotoRow} from './catalogue-photo';
+import {cataloguePhoto, isCatalogueImage, type PhotoRow} from './catalogue-photo';
 import {getCatalogueRevision} from './catalogue-revision';
-import {imageMatchesSlug, mpIdFromSlug} from './mp-id';
+import {imageMatchesSlug, mpIdFromSlug, mpIdFromUrl} from './mp-id';
 import {expandImageList} from './product-gallery';
 import {isPermittedSupplierImageLink} from './linked-supplier-images';
 
@@ -11,9 +11,10 @@ type Lookup={revision:number|null;expires:number;refs:Map<string,number>};
 const runtime=globalThis as typeof globalThis & {alayaPhotoRefs?:WeakMap<Database.Database,Lookup>};
 const entries=runtime.alayaPhotoRefs??=new WeakMap();
 const prefix='https://img.tatacliq.com/';
-function supplierId(url:string|null|undefined){
-  if(!url || !url.startsWith(prefix)||url.length>2048||/[?#\\\s]/.test(url))return;
-  return /\/MP(\d{6,})_[a-zA-Z0-9_-]+\.(?:jpe?g|webp|png)$/i.exec(url)?.[1];
+export function supplierPhotoId(url:string|null|undefined){
+  if(!url || !url.startsWith(prefix)||!isPermittedSupplierImageLink(url)||url.length>2048||/[?#\\\s]/.test(url))return;
+  const id=/\/MP(\d{6,})_[a-zA-Z0-9_-]+\.(?:jpe?g|webp|png)$/i.exec(url)?.[1];
+  return id&&mpIdFromUrl(url)===id?id:undefined;
 }
 
 function build(db:Database.Database){
@@ -22,7 +23,7 @@ function build(db:Database.Database){
     WHERE status='published' AND deleted_at IS NULL
       AND (primary_image LIKE 'https://img.tatacliq.com/%' OR gallery_images LIKE '%https://img.tatacliq.com/%')`);
   const add=(url:string,ref:number)=>{
-    const id=supplierId(url);
+    const id=supplierPhotoId(url);
     // Copy the short key. A sliced match can retain the full source string.
     if(id&&!refs.has(id))refs.set(Buffer.from(id).toString(),ref);
   };
@@ -50,7 +51,7 @@ function openLookup(db:Database.Database){
     if(ref===undefined)return '';
     const row=source.get(ref) as PhotoRow|undefined;
     if(!row)return '';
-    const matches=(url:string)=>supplierId(url)===id&&isPermittedSupplierImageLink(url);
+    const matches=(url:string)=>supplierPhotoId(url)===id;
     return matches(row.primary_image)?row.primary_image:expandImageList(row.gallery_images).find(matches)||'';
   };
 }
@@ -74,12 +75,12 @@ export function photoResolver(db:Database.Database){
 }
 
 
-// Correct only provable mismatches. Local editorial photos and assets with
-// no marketplace identifier retain their existing handling and provenance.
+// Preserve safe local editorial and permitted supplier assets; resolve
+// conflicting or unrenderable legacy URLs before they reach shoppers.
 export function listingPhoto(db: Database.Database) {
   const resolve = photoResolver(db);
   return <T extends Record<string, unknown>>(row: T): T => {
-    if (!row?.slug || (row.primary_image && imageMatchesSlug(String(row.primary_image), String(row.slug)))) return row;
+    if (!row?.slug || (isCatalogueImage(row.primary_image) && imageMatchesSlug(row.primary_image, String(row.slug)))) return row;
     return { ...row, primary_image: resolve({
       slug: String(row.slug), primary_image: String(row.primary_image || ''),
       gallery_images: row.gallery_images,
