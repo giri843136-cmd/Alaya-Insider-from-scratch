@@ -7,6 +7,7 @@ import { pipeline } from 'stream/promises';
 import getDb from '@/lib/db';
 import { persistentSeedPath } from '@/lib/db-path';
 import { buildCatalogueSnapshot } from '@/lib/catalogue-snapshot';
+import { cleanupApprovedOrphans, confirmsProductionBuild, ORPHAN_CLEANUP_MARKER, isApprovedCleanupTarget } from '@/lib/backup-orphan-cleanup';
 
 /**
  * AN OFF-HOST COPY OF THE CATALOGUE, WITHOUT ANYONE REMEMBERING IT.
@@ -429,8 +430,11 @@ export async function runOffsiteBackupNow(): Promise<OffsiteBackupResult> {
       throw new Error(`manifest upload failed: ${manifestResponse.status} ${await safeText(manifestResponse)}`);
     }
 
-    // 6. Retention: keep RETAIN_DAYS days of dated prefixes.
-    const pruned = await pruneOldBackups(config);
+    // 6. Retention: the approved incident cleanup must preserve every existing
+    // manifest-bearing backup. Hold legacy retention on this project until a
+    // new verified off-host copy and a separate safe retention plan exist.
+    const pruned = isApprovedCleanupTarget(config)
+      ? 0 : await pruneOldBackups(config);
 
     const result: OffsiteBackupResult = {
       ok: true,
@@ -517,6 +521,45 @@ export async function pruneOldBackups(config: OffsiteBackupConfig, now = Date.no
  * ------------------------------------------------------------------ */
 
 const DAY_MS = 86_400_000;
+// The owner approved exactly the historical manifest-free groups on Dec 28.
+// A production build must be live on the canonical domain before this runs.
+// Previews, CI, alternate projects and unverifiable build IDs do nothing.
+let orphanCleanupStarted = false;
+function scheduleApprovedOrphanCleanup(): void {
+  const config=offsiteBackupConfig();
+  if (orphanCleanupStarted || process.env.NODE_ENV !== 'production' ||
+    !config || !isApprovedCleanupTarget(config)) return;
+  let marker: {value?:string}|undefined;
+  try {
+    marker = getDb().prepare('SELECT value FROM site_settings WHERE key = ?').get(ORPHAN_CLEANUP_MARKER) as typeof marker;
+  } catch { return; }
+  if (marker?.value === 'complete') return;
+  const sha = (process.env.BUILD_SHA || '').trim();
+  if (!/^[a-f0-9]{40}$/.test(sha)) return;
+  orphanCleanupStarted = true;
+  const attempt = async (remaining:number) => {
+    if (!(await confirmsProductionBuild(sha))) {
+      if (remaining > 0) {
+        const retry = setTimeout(() => void attempt(remaining-1), 30_000);
+        if (typeof retry.unref === 'function') retry.unref();
+      }
+      return;
+    }
+    const result=await cleanupApprovedOrphans(config,supabaseAuthHeaders(config.key));
+    console.info('[backup] approved orphan cleanup',JSON.stringify(result));
+    if (result.ok) {
+      try {
+        getDb().prepare(
+          `INSERT INTO site_settings (key,value,group_name) VALUES (?,?,'maintenance')
+           ON CONFLICT(key) DO UPDATE SET value=excluded.value`,
+        ).run(ORPHAN_CLEANUP_MARKER,'complete');
+      } catch { /* exact immutable allowlist is safe to check again */ }
+    }
+  };
+  const initial=setTimeout(() => void attempt(9),10_000);
+  if (typeof initial.unref === 'function') initial.unref();
+}
+
 let timer: ReturnType<typeof setInterval> | null = null;
 let running = false;
 /**
@@ -541,6 +584,8 @@ export function startOffsiteBackupSchedule(): void {
     return;
   }
 
+  scheduleApprovedOrphanCleanup();
+
   const run = async () => {
     if (running) return;
     running = true;
@@ -553,6 +598,10 @@ export function startOffsiteBackupSchedule(): void {
       // after writing the manifest.
       const { verificationStatus, verifyLatestBackup } = await import('./backup-verify');
       const last = readLastRun();
+      // A failed upload can leave partial objects; do not make a fresh copy
+      // on every process restart. Back off persistently; an explicit admin
+      // retry remains possible, and the scheduled daily retry remains intact.
+      if (last && !last.ok && Date.now() - Date.parse(last.at) < DAY_MS) return;
       let currentProducts: number | null = null;
       try {
         currentProducts = Number(
