@@ -536,6 +536,7 @@ describe('off-site backup', () => {
   });
 
   it('starts the restore-verification pass immediately when the app boots', async () => {
+    require('@/lib/db').default().prepare("DELETE FROM site_settings WHERE key='offsite_backup_last'").run();
     process.env.SUPABASE_URL = 'https://example.supabase.co';
     process.env.SUPABASE_SERVICE_KEY = 'test-key-not-real';
     const verifyLatestBackup = jest.fn().mockResolvedValue({ ok: true });
@@ -553,6 +554,28 @@ describe('off-site backup', () => {
     expect(verifyLatestBackup).toHaveBeenCalledTimes(1);
     stopOffsiteBackupSchedule();
     jest.dontMock('../backup-verify');
+  });
+
+  it('backs off a recent failed upload instead of multiplying partial backups at boot', async () => {
+    process.env.SUPABASE_URL = 'https://example.supabase.co';
+    process.env.SUPABASE_SERVICE_KEY = 'test-key-not-real';
+    const db = require('@/lib/db').default();
+    db.prepare("INSERT INTO site_settings(key,value,group_name) VALUES ('offsite_backup_last',?,'maintenance') ON CONFLICT(key) DO UPDATE SET value=excluded.value")
+      .run(JSON.stringify({at:new Date().toISOString(), ok:false, reason:'upload failed: 402'}));
+    const verifyLatestBackup = jest.fn().mockResolvedValue({ok:false});
+    jest.resetModules();
+    jest.doMock('../backup-verify',()=>({verificationStatus:()=>({verified:false}),verifyLatestBackup}));
+    const {startOffsiteBackupSchedule,stopOffsiteBackupSchedule}=await import('@/lib/offsite-backup');
+    try {
+      startOffsiteBackupSchedule();
+      await new Promise<void>(resolve=>setImmediate(resolve));
+      expect(verifyLatestBackup).not.toHaveBeenCalled();
+      expect(calls).toHaveLength(0);
+    } finally {
+      stopOffsiteBackupSchedule();
+      jest.dontMock('../backup-verify');
+      db.prepare("DELETE FROM site_settings WHERE key='offsite_backup_last'").run();
+    }
   });
 
   it('is scheduled from the boot path, with no button required', () => {
