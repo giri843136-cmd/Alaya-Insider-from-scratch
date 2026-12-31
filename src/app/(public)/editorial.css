@@ -848,3 +848,19 @@ body .storefront .field-note div{display:grid;grid-template-columns:repeat(auto-
 body .storefront .studio-entry.build-look{background:#33291f;color:#fffcf6;border-color:#33291f}
 body .storefront .shop-card a.outfit-card-link{display:flex;align-items:center;justify-content:center;background:#ede4d6;border-radius:8px;color:#432f1d;min-height:40px;font-size:13px;font-weight:550;margin-top:4px;padding:5px}
 body .storefront .shop-card a.outfit-card-link:hover{background:#dfccb2}
+
+/* Cinematic revision: maintain readable hero actions without overlapping the
+   editorial photography. Lighter image and no scene rendering above the fold. */
+.studio-tagline{margin:0 0 18px;font-size:clamp(14px,1.2vw,19px);line-height:1.5;color:#3d3025}
+@media(min-width:761px){
+  .studio-cover[data-slide='0'] .studio-copy{max-width:50%;padding-bottom:58px}
+  body .storefront .studio-cover[data-slide='0'] .studio-copy h1{font-size:clamp(38px,4.6vw,92px)}
+  .studio-cover[data-slide='0'] .studio-actions{max-width:100%}
+}
+@media(max-width:760px){
+  body .storefront .studio-cover[data-slide='0'] .studio-copy h1{font-size:clamp(36px,10vw,58px)}
+  .studio-tagline{margin-bottom:13px}
+  /* Three direct hotspots at this width; remaining departments have
+     immediately available HTML navigation below the hero. */
+  .studio-cover[data-slide='0'] .studio-pin:nth-of-type(n+4){display:none}
+}

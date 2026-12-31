@@ -29,7 +29,7 @@ export default async function Guide(props:Props){
       <p className="mb-8 border-b border-line pb-4 text-sm">Alaya Insider editorial team · Measurement guide · <Link href="/affiliate-disclosure" className="underline">We may earn a commission on purchases</Link></p>
       <h2 className="font-display text-3xl">What to measure</h2>
       <p className="my-4 leading-7">{g.method}</p><p className="leading-7">{g.example}</p>
-      <Measure key={g.slug} labels={g.dimensions} unit={g.unit} result={g.result} slug={g.slug}/>
+      <Measure key={g.slug} labels={g.dimensions} unit={g.unit} result={g.result} slug={g.slug} direction={'difference' in g?g.difference:undefined}/>
       <p className="text-sm leading-6">{g.caution}</p>
       <h2 className="mb-4 mt-10 font-display text-3xl">Which detail matters most?</h2>
       {g.choices.map(([use,feature,test])=><section className="grid gap-2 border-t border-line py-5 sm:grid-cols-3" key={use}>

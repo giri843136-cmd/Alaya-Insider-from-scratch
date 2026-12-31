@@ -36,7 +36,7 @@ const TYPES: readonly (readonly string[])[] = [
   ['face wash','face washes','facewash','facewashes','facial wash','facial washes','facial cleanser','facial cleansers','face cleanser','face cleansers'],
   ['sunscreen','sunscreens','sunblock'], ['shampoo','shampoos'], ['lipstick','lipsticks'],
   ['perfume','perfumes'], ['mascara','mascaras'], ['serum','serums'],
-  ['earring','earrings'], ['necklace','necklaces'], ['bracelet','bracelets'],
+  ['earring','earrings'], ['necklace','necklaces'], ['bangle','bangles'], ['bracelet','bracelets'],
   ['jean', 'jeans'], ['pant', 'pants', 'trouser', 'trousers'], ['sock', 'socks'],
   ['tshirt','tshirts','tee','tees'], ['shirt', 'shirts'], ['saree', 'sarees', 'sari', 'saris'], ['kurta', 'kurtas', 'kurti', 'kurtis'],
   ['dress', 'dresses'], ['bikini', 'bikinis'], ['swimsuit', 'swimsuits', 'swimwear'],
@@ -130,6 +130,12 @@ const TYPE_RULES: Record<string, TypeRule> = {
   // bottle which happens to include a lid, cap, or protective sleeve.
   bottle: {excluded: ['bottle cover','bottle covers','bottle sleeve','bottle sleeves','bottle holder','bottle holders','bottle brush','bottle brushes','bottle opener','bottle openers','cover for','sleeve for','holder for','replacement cap'], categoryNames: []},
 
+  // A generic pants search describes the standalone garment, not a kurta
+  // that includes it. Likewise a belt is not a bathrobe with a tie. Explicit
+  // combined-piece queries are handled below and retain their full meaning.
+  pant: {excluded:['kurta','kurtas','kurti','kurtis','dupatta','dupatta set','saree','sari','dress','dresses','shirt','shirts','tshirt','tshirts','top','tops','blouse','blouses','suit set'],categoryNames:[]},
+  belt: {excluded:['bathrobe','bathrobes','bath robe','bath robes','robe','robes','kurta','kurtas','dress','dresses','coat','coats','trench coat','shirt','shirts','skirt','skirts','belt loops','belt loop','pants','trousers'],categoryNames:[]},
+  bangle: {excluded:['bangle box','bangle boxes','bangle holder','bangle holders','bangle stand','bangle stands','bangle organizer','bangle organiser'],categoryNames:[]},
   shirt: {excluded: ['tshirt','tshirts','dress','dresses'], categoryNames: []},
   lamp:{excluded:['bulb','bulbs','shade','shades','holder','holders'],categoryNames:[]},
   helmet:{excluded:['visor','visors','liner','liners','bag','bags','mount','mounts'],categoryNames:[]},
@@ -243,7 +249,13 @@ export function productTypeIntent(query: string, allowAdjacentTypo = false): Pro
   // kitchen is the department context, not a required word in its title.
   if (['mixer','grinder','blender','fryer'].includes(type[0])) modifiers = modifiers.filter((word) => word !== 'kitchen');
   modifiers = [...new Set([...modifiers, ...specificationNumbers])];
-  const rule = TYPE_RULES[type[0]] ?? NO_RULE;
+  const baseRule = TYPE_RULES[type[0]] ?? NO_RULE;
+  // A user who explicitly asks for a kurta with pants, or a robe with a
+  // belt, is looking for a combined garment; do not exclude that noun.
+  // Generic set-of-two pants still require a standalone pants title.
+  const rule = ['pant','belt','bangle'].includes(type[0]) && modifiers.some(w =>
+    baseRule.excluded.some(term => foldQueryWords(term).includes(w)))
+    ? {...baseRule,excluded:[]} : baseRule;
   if (family || words.some(w=>['galaxy','pixel','redmi','oneplus'].includes(w))) modifiers = [...new Set([...modifiers, ...allWords.filter((w) => /^\d+$/.test(w))])];
   if (family && type.includes(family)) {
     type = family === 'airpods' ? [family] : [family, family + 's'];

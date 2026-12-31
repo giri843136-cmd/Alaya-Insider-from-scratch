@@ -32,11 +32,14 @@ test('showroom and catalogue entry points use still photographs', () => {
     expect(text).not.toMatch(/\b3D\b|<canvas|<Stage|\.\/viewer|from ['"]three/i);
   }
 });
-test('the editor and product page show 3D without an opt-in link or collage', () => {
+test('the editor and product page default to product photos; explicit optional 3D remains available', () => {
   const editor = readFileSync('src/components/looks/LookBoard.tsx', 'utf8');
   const page = readFileSync('src/app/(public)/looks/page.tsx','utf8');
   const product = readFileSync('src/components/looks/OutfitPreview.tsx','utf8');
-  expect(page).toContain("first('view')!=='photos'");
+  expect(page).toContain("first('view')==='studio'");
+  expect(editor).toContain('studio=false');
+  expect(product).toContain('useState(false)');
+  expect(product).toContain('showModel&&data?.anchor');
   expect(editor).toContain("studio?'studio':'photos'");
   expect(editor).toContain("view==='studio'?'&view=studio':'&view=photos'");
   expect(editor).toContain('3D model');

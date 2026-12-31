@@ -16,8 +16,8 @@
  * whitespace collapse and lower-casing, and every entry is a phrase nobody types
  * by accident. Adding an alias is a one-line, reviewable change with a test.
  *
- * It deliberately does NOT rewrite spelling, expand categories, or guess intent:
- * a query not listed here is returned untouched.
+ * The brand alias table does not guess spelling or expand categories. A separate,
+ * exact observed-spelling table supports explicitly verified product typos.
  */
 
 /**
@@ -30,6 +30,17 @@ const SEARCH_ALIASES: Record<string, string> = {
   'b & o': 'bang & olufsen',
   'b and o': 'bang & olufsen',
 };
+
+// The GA4 on-site query "bangels" had only fuzzy matches, several without
+// photos; the verified spelling "bangles" returns the actual product shelf.
+const OBSERVED_PRODUCT_SPELLINGS: Readonly<Record<string,string>> = {
+  bangels: 'bangles',
+};
+
+export function knownSearchCorrection(query: string): string | null {
+  const key = aliasKey(query);
+  return Object.hasOwn(OBSERVED_PRODUCT_SPELLINGS, key) ? OBSERVED_PRODUCT_SPELLINGS[key] : null;
+}
 
 /** Collapse whitespace and lower-case so " B &  O " and "b & o" are one key. */
 export function aliasKey(query: string | null | undefined): string {
@@ -46,7 +57,7 @@ export function aliasKey(query: string | null | undefined): string {
 export function expandSearchAliases(query: string | null | undefined): string {
   const original = String(query || '');
   const key = aliasKey(original);
-  return key && SEARCH_ALIASES[key] ? SEARCH_ALIASES[key] : original;
+  return knownSearchCorrection(original) ?? (key && Object.hasOwn(SEARCH_ALIASES,key) ? SEARCH_ALIASES[key] : original);
 }
 
 /** Exposed for tests and for the admin-facing list of supported shorthand. */

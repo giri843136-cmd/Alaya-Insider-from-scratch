@@ -5,7 +5,7 @@ import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { refine, type Refinements } from './shop-filters';
 import { atelierMatches } from './atelier-matches';
-import { expandSearchAliases } from './search-aliases';
+import { expandSearchAliases, knownSearchCorrection } from './search-aliases';
 import { collapseSynonymousWords } from './search-synonyms';
 import { SEARCH_PHOTO_ORDER, productTypeFilter, productTypeIntent } from './product-search-relevance';
 import { normalizeSearchInput, searchPattern } from './search-input';
@@ -207,8 +207,8 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
    * (bounded: 500 candidates, whole published set on this site) and the text
    * predicate swapped for the matched ids. Structural filters stay applied.
    */
-  let fuzzy = false;
-  let suggestion: string | null = null;
+  let fuzzy = Boolean(countResult.total && knownSearchCorrection(budget?.term || typed));
+  let suggestion: string | null = fuzzy ? knownSearchCorrection(budget?.term || typed) : null;
   let fuzzyRank: string[] = [];
 
   if (!outfit && search && countResult.total === 0) {
@@ -277,7 +277,7 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
     ${whereState.sql}
     ${orderBy}
     LIMIT ? OFFSET ?
-  `).all(...whereState.params, ...(fuzzy ? fuzzyRank : rankByLook ? outfit.values : rankSearch ? [search, searchPattern(search), searchPattern(search)] : []), limit, visible ? 0 : offset);
+  `).all(...whereState.params, ...(fuzzyRank.length ? fuzzyRank : rankByLook ? outfit.values : rankSearch ? [search, searchPattern(search), searchPattern(search)] : []), limit, visible ? 0 : offset);
 
   // Only publicProducts projects rows to the browser. Do not decode
   // discarded import JSON here. A single malformed gallery used to take

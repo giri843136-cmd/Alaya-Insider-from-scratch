@@ -107,7 +107,7 @@ describe('image delivery', () => {
     const home = read('src/app/(public)/page.tsx');
     const studio = read('src/components/showroom/Studio.tsx');
     expect(home).toContain('<StudioCover');
-    expect(studio).toMatch(/<Image[^>]*cover\.webp[^>]*fetchPriority="high"[^>]*loading="eager"/);
+    expect(studio).toMatch(/<Image[^>]*cover-cinematic\.webp[^>]*fetchPriority="high"[^>]*loading="eager"/);
     expect(home).toMatch(/<Image[^>]*bandArt\(c\)[^>]*loading="lazy"/);
   });
 

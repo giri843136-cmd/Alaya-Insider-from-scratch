@@ -7,6 +7,7 @@ import Breadcrumbs from '@/components/public/Breadcrumbs';
 import ProductCard from '@/components/public/ProductCard';
 import { createRequestGate } from '@/lib/latest-request';
 import { normalizeSearchInput } from '@/lib/search-input';
+import { buyingNoteForQuery } from '@/lib/buying-notes';
 import { isSearchResponse } from '@/lib/search-response';
 import Image from 'next/image';
 import { isLinkedSupplierImage } from '@/lib/linked-supplier-images';
@@ -43,6 +44,7 @@ export default function SearchClient({
   const dept = searchParams.get('dept') || '';
   const query = searchParams.get('q') || '';
   const normalizedQuery = normalizeSearchInput(query).query;
+  const buyingNote = buyingNoteForQuery(normalizedQuery);
   const [results, setResults] = useState<any>(() => isSearchResponse(initialResults) ? initialResults : null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(() => initialError ? SEARCH_FAILURE_MESSAGE : null);
@@ -266,6 +268,14 @@ export default function SearchClient({
                   ))}
                 </div>
               </section>
+            )}
+
+            {!budget && buyingNote && (
+              <aside className="mb-6 rounded-2xl border border-line bg-white p-5" aria-label="Related buying guide">
+                <p className="section-eyebrow">Independent buying advice</p>
+                <Link href={'/buying-guides/'+buyingNote.slug} prefetch={false} className="mt-2 block font-display text-xl text-accent underline">{buyingNote.title}</Link>
+                <p className="mt-2 text-sm text-ink-muted">Use our measurement guide. This is advice, not a matching product listing or a stock claim.</p>
+              </aside>
             )}
 
             {!budget && !products.length && (dept || alternatives.length > 0 || hasResults || canRelaxColour) && (
