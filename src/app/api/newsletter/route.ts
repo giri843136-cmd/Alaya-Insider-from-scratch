@@ -1,3 +1,4 @@
+import origins from '@/lib/insider-origin.json';
 import { requestLetter } from '@/lib/insider-mail';
 import { isEmailConfigured } from '@/lib/email';
 import { NextRequest, NextResponse } from 'next/server';
@@ -68,7 +69,7 @@ async function subscribe(req: NextRequest) {
   }
 }
 
-const showroom='https://alaya-insider-showroom-7m3.observantember1025.chatgpt.site';
+const showroom=origins.showroom;
 const cors={'Access-Control-Allow-Origin':showroom,'Access-Control-Allow-Methods':'POST, OPTIONS',
   'Access-Control-Allow-Headers':'Content-Type, X-Alaya-Signup','Vary':'Origin'};
 export function OPTIONS(){return new NextResponse(null,{status:204,headers:cors})}
