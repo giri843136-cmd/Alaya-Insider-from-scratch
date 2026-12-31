@@ -206,3 +206,8 @@ Branch `alaya/category-pages-20261222` is based on `d3e983c4`. Implementation `0
 ## 2026-12-26 | Shopping quality on 5b094c1
 
 See [release scope and checks](SHOPPING-QUALITY-DEC26.md).
+
+
+## Insider Letter · 2026-12-31 · PR #489
+
+Addressed the signup route saving addresses without sending mail. Failed confirmations remain pending, with retries for up to 24 hours when SMTP is configured.

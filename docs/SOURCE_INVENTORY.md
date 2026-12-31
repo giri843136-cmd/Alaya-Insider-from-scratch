@@ -177,3 +177,8 @@ All counts below cover tracked and new first-party source files in the authorita
 ## 2026-12-26 | Shopping quality on 5b094c1
 
 See [release scope and checks](SHOPPING-QUALITY-DEC26.md).
+
+
+## Insider Letter · 2026-12-31 · PR #489
+
+Newsletter routes live under src/app/api/newsletter and src/app/api/cron/insider. The backend uses src/lib/insider-mail.ts, src/lib/init.ts and src/lib/insider-origin.json. Run node scripts/test-insider-mail.mjs for the isolated checks.

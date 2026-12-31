@@ -104,6 +104,9 @@ export function ensureDbReady() {
     } catch {
       /* a sync scheduler must never prevent the site from booting */
     }
+    if (process.env.NODE_ENV === 'production' && process.env.NEXT_PHASE !== 'phase-production-build' && !process.env.JEST_WORKER_ID) {
+      void import('./insider-mail').then(m => m.startLetterSchedule()).catch(() => console.warn('[newsletter] Scheduler unavailable'));
+    }
     if (!process.env.JEST_WORKER_ID) void import('./discovery/recovery').then(m=>m.startDiscoveryRecovery()).catch(()=>console.warn('[discovery] Recovery scheduler unavailable'));
     if (!process.env.JEST_WORKER_ID) void import('./discovery/photo-sync').then(m=>m.startPhotoSync()).catch(()=>console.warn('[discovery] Photo sync unavailable'));
     try {
