@@ -19,6 +19,7 @@ export default function PhotoRepairQueue(){
   const [report,setReport]=useState<Report|null>(null);
   const [error,setError]=useState('');
   const [download,setDownload]=useState(false);
+  const [evidenceDownload,setEvidenceDownload]=useState(false);
   const [version,setVersion]=useState(0);
   useEffect(()=>{
     if(!open)return;
@@ -46,6 +47,19 @@ export default function PhotoRepairQueue(){
     }catch{setError('CSV export failed. Please try again.');}
     finally{setDownload(false);}
   };
+  const exportVariantEvidence=async()=>{
+    setEvidenceDownload(true);setError('');
+    try{
+      const response=await adminFetch(endpoint+'?format=variant-evidence&filter=all',{cache:'no-store'});
+      if(!response.ok)throw new Error('Export failed');
+      const url=URL.createObjectURL(await response.blob());
+      const a=document.createElement('a');
+      a.href=url;a.download='alaya-variant-photo-evidence-snapshot.json';
+      document.body.appendChild(a);a.click();a.remove();
+      window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+    }catch{setError('Variant evidence snapshot failed. No products were changed.');}
+    finally{setEvidenceDownload(false);}
+  };
   return <details className="mt-4 border-t pt-3" onToggle={event=>setOpen(event.currentTarget.open)}>
     <summary className="cursor-pointer font-medium">Full marketplace photo repair queue</summary>
     <p className="my-2 text-xs text-stone-600">
@@ -66,7 +80,11 @@ export default function PhotoRepairQueue(){
         <button type="button" disabled={!report||download||!report.matched} onClick={exportQueue} className="rounded border px-3 py-2 disabled:opacity-50">
           {download?'Exporting…':'Download all matching rows (CSV)'}
         </button>
+        <button type="button" disabled={!report||evidenceDownload} onClick={exportVariantEvidence} className="rounded border px-3 py-2 disabled:opacity-50">
+          {evidenceDownload?'Exporting evidence…':'Download variant evidence snapshot (JSON)'}
+        </button>
       </div>
+      <p className="my-2 text-xs text-stone-600">The evidence snapshot binds current SKU, supplier image URL and edit version to a catalogue revision for offline source comparison. It never approves or displays a mismatched photo.</p>
       {error&&<p role="alert" className="my-2 text-sm text-red-700">{error}</p>}
       {!report&&!error&&<p role="status" className="my-3 text-sm">Scanning published marketplace listings…</p>}
       {report&&<>
