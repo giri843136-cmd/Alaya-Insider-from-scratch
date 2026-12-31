@@ -109,6 +109,17 @@ describe('the ledger', () => {
     expect(db.prepare('SELECT price_updated_at FROM products WHERE id=?').get('p1')).toEqual({price_updated_at:now().toISOString()});
     expect(db.prepare('SELECT changed_at FROM product_market_sync WHERE product_id=?').get('p1')).toEqual(ledgerBefore);
   });
+
+  it('uses an explicit verified supplier currency, not an unrelated display default', () => {
+    const db=getDb();
+    db.prepare("UPDATE products SET currency='USD' WHERE id='p1'").run();
+    reconcileFeed([{sku:'AJ1',sale_price:'833',availability:'in stock',currency:'INR'}],{source:'ajio',dryRun:true});
+    expect(db.prepare('SELECT currency FROM products WHERE id=?').get('p1')).toEqual({currency:'USD'});
+    reconcileFeed([{sku:'AJ1',sale_price:'833',availability:'in stock',currency:'INR'}],{source:'ajio'});
+    expect(db.prepare('SELECT current_price,currency FROM products WHERE id=?').get('p1')).toEqual({current_price:833,currency:'INR'});
+    reconcileFeed([{sku:'AJ1',sale_price:'833',availability:'in stock'}],{source:'ajio'});
+    expect(db.prepare('SELECT currency FROM products WHERE id=?').get('p1')).toEqual({currency:'INR'});
+  });
 });
 
 describe('a run with nothing to go on changes nothing', () => {

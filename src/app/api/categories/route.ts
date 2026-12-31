@@ -89,6 +89,13 @@ export async function GET(req: NextRequest) {
         { status: 401, headers: { 'Cache-Control': 'no-store' } },
       );
     }
+    // The product editor needs only taxonomy relationships, not two separate
+    // per-category product-count queries across the live catalogue.
+    if (flat && url.searchParams.get('options') === '1') {
+      return NextResponse.json({categories:db.prepare(
+        'SELECT id,name,slug,parent_id,sort_order FROM categories ORDER BY sort_order ASC,name ASC,id ASC'
+      ).all()},{headers:{'Cache-Control':'no-store'}});
+    }
   }
   const fields = wantsAdmin ? CATEGORY_ADMIN_FIELDS : CATEGORY_PUBLIC_FIELDS;
 

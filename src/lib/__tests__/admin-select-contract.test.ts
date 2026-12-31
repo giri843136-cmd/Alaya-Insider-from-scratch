@@ -161,6 +161,19 @@ describe('step 5 · LAYER 1 live: EVERY admin row-mapped select source serves co
     expect(validateSelectOptionContract(rows)).toEqual([]);
   });
 
+  it('lightweight authenticated editor options provide IDs without catalogue counts', async () => {
+    const { GET:brands }=await import('@/app/api/admin/brands/route');
+    const { GET:categories }=await import('@/app/api/admin/categories/route');
+    const b=await callHandler({GET:brands},'GET',makeRequest('/api/admin/brands?options=1','GET'));
+    const c=await callHandler({GET:categories},'GET',makeRequest('/api/admin/categories?flat=true&admin=true&options=1','GET'));
+    expect(b.status).toBe(200);expect(c.status).toBe(200);
+    const brand=(await b.json()).brands[0]; const category=(await c.json()).categories[0];
+    expect(Object.keys(brand).sort()).toEqual(['id','name']);
+    expect(Object.keys(category).sort()).toEqual(['id','name','parent_id','slug','sort_order']);
+    expect(b.headers.get('cache-control')).toContain('no-store');
+    expect(c.headers.get('cache-control')).toContain('no-store');
+  });
+
   it('product editor subcategory options (the admin=true children arrays)', async () => {
     const { GET } = await import('@/app/api/admin/categories/route');
     const res = await callHandler(

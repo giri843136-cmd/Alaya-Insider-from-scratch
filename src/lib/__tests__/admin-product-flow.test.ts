@@ -150,6 +150,18 @@ describe('admin product flow: create → read back → edit → read back (exact
     expect(data.product.brand_id).toBe('b1');
   });
 
+  it('finds the exact supplier SKU and treats wildcard characters literally in admin search', async () => {
+    holder.auth = `Bearer ${adminToken}`;
+    const db=new Database(tmpDbPath);
+    db.prepare('UPDATE products SET sku=? WHERE id=?').run('QA_SKU%123',createdId);
+    db.close();
+    const exact=await callHandler(adminListRoute,'GET',makeRequest('/api/admin/products?search='+encodeURIComponent('QA_SKU%123'),'GET'));
+    expect(exact.status).toBe(200);
+    expect((await exact.json()).products.map((p:any)=>p.id)).toEqual([createdId]);
+    const nonmatch=await callHandler(adminListRoute,'GET',makeRequest('/api/admin/products?search='+encodeURIComponent('QA_SKU_123'),'GET'));
+    expect((await nonmatch.json()).products).toHaveLength(0);
+  });
+
   it('edits via PUT /api/admin/products/[id] and the edit persists on read back', async () => {
     holder.auth = `Bearer ${adminToken}`;
     const res = await callHandler(

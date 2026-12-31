@@ -62,7 +62,9 @@ export default function ProductEditor({ productId }: Props) {
    */
   const [taxonomyDraft, setTaxonomyDraft] = useState<TaxonomyTriple | null>(null);
   const [brands, setBrands] = useState<any[]>([]);
-  const [loading, setLoading] = useState(!!productId);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
   // Step 4 (2026-09-21): success toasts auto-dismiss quietly; FAILURE toasts
   // persist until dismissed, survive navigation, and name the field/cause.
@@ -73,14 +75,29 @@ export default function ProductEditor({ productId }: Props) {
   const router = useRouter();
 
   useEffect(() => {
-    adminFetch('/api/admin/categories?flat=true&admin=true').then(r => r.json()).then(d => setCategories(d.categories || []));
-    adminFetch('/api/admin/brands').then(r => r.json()).then(d => setBrands(d.brands || []));
-
-    if (productId) {
-      adminFetch(`/api/admin/products/${productId}`)
-        .then(r => r.json())
-        .then(d => {
-          if (d.product) {
+    const controller = new AbortController();
+    let active = true;
+    const deadline = setTimeout(() => controller.abort(), 30000);
+    const read = async (url: string, label: string) => {
+      const response = await adminFetch(url, {signal:controller.signal});
+      if (!response.ok) throw new Error(`Could not load ${label} (HTTP ${response.status}).`);
+      return response.json();
+    };
+    Promise.all([
+      read('/api/admin/categories?flat=true&admin=true&options=1','categories'),
+      read('/api/admin/brands?options=1','brands'),
+      productId ? read(`/api/admin/products/${encodeURIComponent(productId)}`,'the product') : Promise.resolve(null),
+    ]).then(([categoryData,brandData,d]) => {
+          if (!active) return;
+          if (!Array.isArray(categoryData?.categories) || !Array.isArray(brandData?.brands)) {
+            throw new Error('The category or brand list could not be loaded.');
+          }
+          setCategories(categoryData.categories);
+          setBrands(brandData.brands);
+          if (productId) {
+            if (!d?.product || d.product.id !== productId) {
+              throw new Error('The requested product was not returned. No changes can be saved.');
+            }
             const p = d.product;
             // The version this form was built from — echoed on save so a
             // second tab cannot silently overwrite a newer save.
@@ -124,10 +141,17 @@ export default function ProductEditor({ productId }: Props) {
               verdict: p.verdict || '',
             });
           }
-          setLoading(false);
+        }).catch((error:unknown) => {
+          if (!active) return;
+          setLoadError(controller.signal.aborted
+            ? 'The product editor request timed out. Retry once the server is available.'
+            : error instanceof Error ? error.message : 'Could not load the product editor.');
+        }).finally(() => {
+          clearTimeout(deadline);
+          if (active) setLoading(false);
         });
-    }
-  }, [productId]);
+    return () => { active=false; clearTimeout(deadline); controller.abort(); };
+  }, [productId,loadAttempt]);
 
   // ── Taxonomy: three levels, three dropdowns ──────────────────────────────
   // What the row stores, read back into the three dropdowns; overridden by his
@@ -431,6 +455,11 @@ export default function ProductEditor({ productId }: Props) {
   ];
 
   if (loading) return <div className="text-gray-400 text-sm">Loading product...</div>;
+  if (loadError) return <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-red-700 text-sm">
+    <p className="font-medium">{loadError}</p>
+    <p className="mt-2">No product edits have been submitted. Retry loading the original record.</p>
+    <button type="button" className="mt-3 rounded border border-red-300 px-3 py-2 font-medium" onClick={()=>{setLoading(true);setLoadError('');setLoadAttempt(n=>n+1);}}>Retry product editor</button>
+  </div>;
 
   // Publish checklist
   const missingFields: string[] = [];

@@ -100,7 +100,8 @@ export function reconcileFeed(
 
   const writeRow = db.prepare(`
     UPDATE products
-       SET current_price = ?, previous_price = ?, availability = ?, price_updated_at = ?
+       SET current_price = ?, previous_price = ?, availability = ?, price_updated_at = ?,
+           currency = CASE WHEN ?<>'' THEN ? ELSE currency END
      WHERE id = ?
   `);
   const writeLedger = db.prepare(`
@@ -123,22 +124,27 @@ export function reconcileFeed(
 
   const writeConfirmedPrice = db.prepare(`
     UPDATE products SET price_updated_at = ?,
-      availability = CASE WHEN ? IN ('in_stock','out_of_stock') THEN ? ELSE availability END
+      availability = CASE WHEN ? IN ('in_stock','out_of_stock') THEN ? ELSE availability END,
+      currency = CASE WHEN ?<>'' THEN ? ELSE currency END
     WHERE id = ?
   `);
 
   const apply = db.transaction((plans: Array<{ plan: SyncPlan; fact: FeedFact }>) => {
     for (const { plan, fact } of plans) {
+      // Retain the old currency unless the supplier supplied an explicit
+      // supported currency alongside a valid numeric price. Never convert
+      // the amount or silently reinterpret it as dollars.
+      const currency = fact.price!==null && ['INR','USD'].includes(fact.currency) ? fact.currency : '';
       const changed = plan.action === 'price-down' || plan.action === 'price-up'
         || plan.action === 'now-out-of-stock' || plan.action === 'back-in-stock';
 
       if (changed) {
-        writeRow.run(plan.price, plan.previousPrice, plan.availability, nowIso, plan.productId);
+        writeRow.run(plan.price, plan.previousPrice, plan.availability, nowIso, currency, currency, plan.productId);
       } else if (plan.action === 'same' && fact.price !== null) {
         // price_updated_at is the price's as-of date, not the deal's change date.
         // A freshly confirmed unchanged price must not look stale in admin.
         // The ledger's changed_at remains unchanged, so no false price drop.
-        writeConfirmedPrice.run(nowIso, plan.availability, plan.availability, plan.productId);
+        writeConfirmedPrice.run(nowIso, plan.availability, plan.availability, currency, currency, plan.productId);
       }
       writeLedger.run(
         plan.productId, source, fact.externalId,
