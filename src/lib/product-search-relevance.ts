@@ -13,12 +13,13 @@ import { boundedDamerauLevenshtein, foldQueryWords, foldWords, parseQuery } from
 const TYPES: readonly (readonly string[])[] = [
   ['lamp','lamps'], ['pillow','pillows'], ['puzzle','puzzles'], ['doll','dolls'],
   ['thermometer','thermometers'], ['massager','massagers'], ['helmet','helmets'], ['tyre','tyres','tire','tires'],
-  ['paintbrush','paintbrushes'], ['scissors'], ['drill','drills'], ['screwdriver','screwdrivers'],
+  ['paintbrush','paintbrushes'], ['scissors'], ['drill bit','drill bits'], ['drill','drills'], ['screwdriver','screwdrivers'],
   ['planter','planters'], ['watering can','watering cans'], ['suitcase','suitcases'],
   ['figurine','figurines'], ['coin','coins'], ['balloon','balloons'], ['candle','candles'],
   ['sofa','sofas','couch','couches'], ['dog food','puppy food'], ['cat food','kitten food'],
   ['hammer','hammers'], ['book','books'], ['notebook','notebooks'], ['guitar','guitars'],
-  ['vacuum cleaner','vacuum cleaners','robot vacuum','robot vacuums'],
+  ['vacuum cleaner','vacuum cleaners','robot vacuum','robot vacuums','vacuum','vacuums'],
+  ['bottle','bottles'], ['flask','flasks'], ['carafe','carafes'], ['pump','pumps'],
   ['lens','lenses'], ['bowl','bowls'], ['container','containers'], ['dispenser','dispensers'],
   ['cushion','cushions'], ['slipcover','slipcovers'], ['throw','throws'], ['blanket','blankets'],
   ['magnet','magnets'], ['organizer','organizers','organiser','organisers'], ['mat','mats'],
@@ -118,12 +119,22 @@ const TYPE_RULES: Record<string, TypeRule> = {
   book: {excluded: ['pendant','pendants','necklace','necklaces','bedsheet','bedsheets','sheet','sheets','cover','covers','stand','stands','bag','bags','shelf','shelves','book fold','t shirt','t shirts','tshirt','tshirts','tee','tees','hoodie','hoodies','sweatshirt','sweatshirts'], categoryNames: ['books','fiction books','non-fiction books','writing books']},
   notebook: {excluded: ['tote','totes','bag','bags','backpack','backpacks','sleeve','sleeves','case','cases','cover','covers','pouch','pouches'], categoryNames: ['notebooks','notepads','writing notebooks','notebook computers']},
   guitar: {excluded: ['case','cases','bag','bags','strap','straps','stand','stands','strings','string','pick','picks','accessory','accessories'], categoryNames: ['guitars','acoustic guitars','electric guitars','bass guitars']},
-  'vacuum cleaner': {excluded: ['bag','bags','filter','filters','hose','hoses','accessory','accessories','replacement'], categoryNames: ['vacuum cleaners','robot vacuums']},
+  // Bare "vacuum" is a cleaner search, not vacuum-insulated drinkware.
+  // The actual December 31 autocomplete suggested a Borosil teapot for car vacuum.
+  'vacuum cleaner': {
+    excluded: ['bag','bags','filter','filters','hose','hoses','accessory','accessories','replacement','insulated','insulation','teapot','carafe','flask','bottle','bottles','mug','mugs','tumbler','pump','pumps'],
+    categoryNames: ['vacuum cleaners','robot vacuums','car vacuum cleaners'],
+    titleEvidence: ['cleaner','cleaners','robot','car','handheld','cordless','suction','wet','dry','stick','canister'],
+  },
+  // Covers/sleeves for a bottle are not the bottle. Avoid excluding a real
+  // bottle which happens to include a lid, cap, or protective sleeve.
+  bottle: {excluded: ['bottle cover','bottle covers','bottle sleeve','bottle sleeves','bottle holder','bottle holders','bottle brush','bottle brushes','bottle opener','bottle openers','cover for','sleeve for','holder for','replacement cap'], categoryNames: []},
 
   shirt: {excluded: ['tshirt','tshirts','dress','dresses'], categoryNames: []},
   lamp:{excluded:['bulb','bulbs','shade','shades','holder','holders'],categoryNames:[]},
   helmet:{excluded:['visor','visors','liner','liners','bag','bags','mount','mounts'],categoryNames:[]},
-  drill:{excluded:['bits','bit','chuck','holder'],categoryNames:[]},
+  // "Drill" is also a fabric/style word in jerseys and shoes.
+  drill:{excluded:['bits','bit','chuck','holder','holders','jersey','jerseys','shirt','shirts','tshirt','tshirts','shoe','shoes','sneaker','sneakers','trouser','trousers','pants','shorts','jacket','jackets','collar','cotton'],categoryNames:['drills','power drills','cordless drills','hammer drills','impact drills']},
   pillow:{excluded:['case','cases','cover','covers','pillowcase','pillowcases'],categoryNames:[]},
   suitcase:{excluded:['cover','covers','strap','straps','tag','tags'],categoryNames:[]},
   candle:{excluded:['holder','holders','stand','stands'],categoryNames:[]},
@@ -145,7 +156,7 @@ const TYPE_RULES: Record<string, TypeRule> = {
   },
   // 'Simple face wash' returned a Simplee dress and a kurta as relaxed matches.
   // Treat the whole cleanser phrase as a class, not three fuzzy words.
-  'face wash': {excluded: ['brush','brushes','dispenser','dispensers'], categoryNames: []},
+  'face wash': {excluded: ['brush','brushes','dispenser','dispensers','sonic vibration','cleansing device','cleansing devices','electric facial cleanser'], categoryNames: []},
   shampoo: {excluded: ['brush','brushes','massager'], categoryNames: []},
   monitor: device(), printer: device('ink toner cartridge cartridges'),
   laptop: {
