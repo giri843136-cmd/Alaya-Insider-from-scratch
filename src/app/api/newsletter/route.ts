@@ -1,3 +1,5 @@
+import { requestLetter } from '@/lib/insider-mail';
+import { isEmailConfigured } from '@/lib/email';
 import { NextRequest, NextResponse } from 'next/server';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
@@ -25,7 +27,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({ subscribers, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } });
 }
 
-export async function POST(req: NextRequest) {
+async function subscribe(req: NextRequest) {
   ensureDbReady();
   const rl = rateLimit(`newsletter:${getClientIP(req)}`, 5, 60000);
   if (!rl.allowed) return NextResponse.json({ error: "Too many requests. Please try again later." }, { status: 429, headers: { 'Retry-After': '60' } });
@@ -44,35 +46,34 @@ export async function POST(req: NextRequest) {
   }
   const { email, firstName, source } = validated.value;
 
-  const db = getDb();
-  const existing = db.prepare('SELECT id, is_active FROM newsletter_subscribers WHERE email = ?').get(email) as any;
-
-  if (existing) {
-    if (existing.is_active) {
-      return NextResponse.json({ message: 'You are already subscribed!' });
-    }
-    db.prepare('UPDATE newsletter_subscribers SET is_active = 1, unsubscribed_at = NULL WHERE id = ?').run(existing.id);
-    return NextResponse.json({ message: 'Welcome back! You have been resubscribed.' });
-  }
-
+  if(!isEmailConfigured())return NextResponse.json({error:'Email signup is temporarily unavailable. Please try again later.'},{status:503});
+  const db=getDb();
+  const accepted=()=>NextResponse.json({message:'If you are new, check your inbox to confirm your email. Existing subscriptions stay active.'});
   try {
-    db.prepare('INSERT INTO newsletter_subscribers (id, email, first_name, source) VALUES (?, ?, ?, ?)')
-      .run(uuid(), email, firstName, source);
-  } catch (error) {
-    // A concurrent double-submit can lose the race against UNIQUE(email).
-    // Only that known conflict is success-equivalent; storage failures must
-    // remain visible as a retryable error rather than a false subscription.
-    if (isDuplicateNewsletterEmailError(error)) {
-      return NextResponse.json({ message: 'You are already subscribed!' });
+    let reader=db.prepare('SELECT id FROM newsletter_subscribers WHERE email=?').get(email) as {id:string}|undefined;
+    if(!reader){
+      const id=uuid();
+      try {
+        db.prepare('INSERT INTO newsletter_subscribers (id,email,first_name,source,is_active) VALUES (?,?,?,?,0)').run(id,email,firstName,source);
+        reader={id};
+      }catch(error){
+        if (isDuplicateNewsletterEmailError(error)) return accepted();
+        throw error;
+      }
     }
-    const metadata = error && typeof error === 'object' ? error as Record<string, unknown> : {};
-    const code = typeof metadata.code === 'string' ? metadata.code : '';
-    console.error('Newsletter subscribe failed:', code || (error instanceof Error ? error.name : 'unknown'));
-    return NextResponse.json(
-      { error: 'We could not save your subscription. Please try again.' },
-      { status: 503 },
-    );
+    if(!await requestLetter(reader.id))return NextResponse.json({error:'Confirmation email could not be sent. Please try again later.'},{status:503});
+    return accepted();
+  } catch {
+    return NextResponse.json({error:'We could not save your subscription. Please try again.'},{status:503});
   }
+}
 
-  return NextResponse.json({ message: 'Thank you for subscribing!' }, { status: 201 });
+const showroom='https://alaya-insider-showroom-7m3.observantember1025.chatgpt.site';
+const cors={'Access-Control-Allow-Origin':showroom,'Access-Control-Allow-Methods':'POST, OPTIONS',
+  'Access-Control-Allow-Headers':'Content-Type, X-Alaya-Signup','Vary':'Origin'};
+export function OPTIONS(){return new NextResponse(null,{status:204,headers:cors})}
+export async function POST(req:NextRequest){
+  const response=await subscribe(req);
+  if(req.headers.get('origin')===showroom)for(const [k,v] of Object.entries(cors))response.headers.set(k,v);
+  return response;
 }
