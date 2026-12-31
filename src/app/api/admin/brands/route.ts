@@ -17,9 +17,9 @@ import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
 
-export async function GET(req?: NextRequest) {
+export async function GET(req: NextRequest) {
   ensureDbReady();
-  const optionsOnly = req ? new URL(req.url).searchParams.get('options') === '1' : false;
+  const optionsOnly = new URL(req.url).searchParams.get('options') === '1';
   const user = await getAuthUser();
   if (!user || !(user.permissions.all || user.permissions.products || (optionsOnly && user.permissions.products_content))) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
