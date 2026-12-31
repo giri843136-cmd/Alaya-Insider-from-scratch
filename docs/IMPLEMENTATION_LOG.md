@@ -262,3 +262,8 @@ The local synthetic database, `bench-200k-csv.ts` isolated benchmark, and `cdp-f
 ## 2026-12-26 | Shopping quality on 5b094c1
 
 See [release scope and checks](SHOPPING-QUALITY-DEC26.md).
+
+
+## Insider Letter · 2026-12-31 · PR #489
+
+Added a five-minute process timer with database claims, a 30-second initial delay and a weekly limit. Only confirmed subscriptions are eligible. The protected cron route is optional.

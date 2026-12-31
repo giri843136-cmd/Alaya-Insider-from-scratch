@@ -224,3 +224,8 @@ Executed against the Next.js `16.5.3` built app + isolated synthetic SQLite cata
 ## 2026-12-26 | Shopping quality on 5b094c1
 
 See [release scope and checks](SHOPPING-QUALITY-DEC26.md).
+
+
+## Insider Letter · 2026-12-31 · PR #489
+
+Node 22 isolated SQLite tests passed for opt-in, duplicate signup, expiration, concurrent welcome claims, weekly delivery, failed confirmation retry and unsubscribe. GitHub production build passed at 1d62815 before scheduler integration. No customer messages sent.

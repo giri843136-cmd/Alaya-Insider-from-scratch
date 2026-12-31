@@ -87,6 +87,7 @@ const PUBLIC_ROUTES: Record<string, string> = {
     'Public editorial/legal page content (GET only). PUT is session-gated.',
   '/api/contact':
     'Public contact form submission (POST only, validated and rate limited). GET/PATCH/DELETE are session-gated.',
+  '/api/newsletter/showroom': 'Public signup availability boolean and preflight only. POST reuses the rate-limited, validated newsletter handler.',
   '/api/newsletter':
     'Public newsletter subscription (POST only, validated and rate limited). GET is session-gated.',
   '/api/products/[id]':
@@ -99,6 +100,7 @@ const PUBLIC_MUTATING: Record<string, string> = {
   '/api/clicks': 'POST records an outbound click for an anonymous shopper.',
   '/api/client-error': 'POST records a page crash for the anonymous visitor it happened to.',
   '/api/contact': 'POST submits the public contact form; validated and rate limited.',
+  '/api/newsletter/showroom': 'POST uses the same public opt-in handler. No subscriber records can be read through this route.',
   '/api/newsletter': 'POST subscribes an email to the public newsletter; validated and rate limited.',
   '/api/mcp': 'POST is the JSON-RPC transport; the server exposes no writing tools.',
   '/api/products':
@@ -115,6 +117,7 @@ const PUBLIC_MUTATING_METHODS: Record<string, string[]> = {
   '/api/clicks': ['POST'],
   '/api/client-error': ['POST'],
   '/api/contact': ['POST'],
+  '/api/newsletter/showroom': ['POST'],
   '/api/newsletter': ['POST'],
   '/api/mcp': ['POST'],
   '/api/products': ['POST', 'PUT', 'PATCH', 'DELETE'],

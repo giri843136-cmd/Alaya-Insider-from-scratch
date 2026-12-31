@@ -178,3 +178,8 @@ No live production database, live media, or production deployment was mutated or
 ## 2026-12-26 | Shopping quality on 5b094c1
 
 See [release scope and checks](SHOPPING-QUALITY-DEC26.md).
+
+
+## Insider Letter · 2026-12-31 · PR #489
+
+The application creates insider_delivery if missing and keeps existing newsletter rows. No historical list is automatically enrolled. Local mail tests used in-memory SQLite.
