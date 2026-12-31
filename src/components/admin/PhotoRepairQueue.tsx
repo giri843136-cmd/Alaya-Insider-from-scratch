@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { adminFetch } from '@/lib/admin-auth-context';
+import { collectPhotoEvidenceSnapshot } from '@/lib/photo-evidence-download';
 import type { PhotoRepairFilter, PhotoRepairRow, PhotoRepairStatus } from '@/lib/photo-repair-queue';
 
 type Report={summary:Record<PhotoRepairStatus|'marketplace'|'primary_conflicts'|'gallery_conflicts'|'issues',number>;
@@ -20,6 +21,7 @@ export default function PhotoRepairQueue(){
   const [error,setError]=useState('');
   const [download,setDownload]=useState(false);
   const [evidenceDownload,setEvidenceDownload]=useState(false);
+  const [evidenceCount,setEvidenceCount]=useState(0);
   const [version,setVersion]=useState(0);
   useEffect(()=>{
     if(!open)return;
@@ -48,16 +50,18 @@ export default function PhotoRepairQueue(){
     finally{setDownload(false);}
   };
   const exportVariantEvidence=async()=>{
-    setEvidenceDownload(true);setError('');
+    setEvidenceDownload(true);setEvidenceCount(0);setError('');
     try{
-      const response=await adminFetch(endpoint+'?format=variant-evidence&filter=all',{cache:'no-store'});
-      if(!response.ok)throw new Error('Export failed');
-      const url=URL.createObjectURL(await response.blob());
+      const snapshot=await collectPhotoEvidenceSnapshot(
+        query=>adminFetch(endpoint+'?'+query.toString(),{cache:'no-store'}),
+        setEvidenceCount,
+      );
+      const url=URL.createObjectURL(new Blob([JSON.stringify(snapshot)],{type:'application/json'}));
       const a=document.createElement('a');
       a.href=url;a.download='alaya-variant-photo-evidence-snapshot.json';
       document.body.appendChild(a);a.click();a.remove();
       window.setTimeout(()=>URL.revokeObjectURL(url),1000);
-    }catch{setError('Variant evidence snapshot failed. No products were changed.');}
+    }catch{setError('Variant evidence snapshot could not be completed. No partial file was saved and no products were changed.');}
     finally{setEvidenceDownload(false);}
   };
   return <details className="mt-4 border-t pt-3" onToggle={event=>setOpen(event.currentTarget.open)}>
@@ -81,10 +85,10 @@ export default function PhotoRepairQueue(){
           {download?'Exporting…':'Download all matching rows (CSV)'}
         </button>
         <button type="button" disabled={!report||evidenceDownload} onClick={exportVariantEvidence} className="rounded border px-3 py-2 disabled:opacity-50">
-          {evidenceDownload?'Exporting evidence…':'Download variant evidence snapshot (JSON)'}
+          {evidenceDownload?'Exporting evidence… '+evidenceCount.toLocaleString()+' rows':'Download variant evidence snapshot (JSON)'}
         </button>
       </div>
-      <p className="my-2 text-xs text-stone-600">The evidence snapshot binds current SKU, supplier image URL and edit version to a catalogue revision for offline source comparison. It never approves or displays a mismatched photo.</p>
+      <p className="my-2 text-xs text-stone-600">The evidence snapshot reads bounded pages at one catalogue revision, binding each current SKU, supplier image URL and edit version for offline source comparison. It never approves or displays a mismatched photo.</p>
       {error&&<p role="alert" className="my-2 text-sm text-red-700">{error}</p>}
       {!report&&!error&&<p role="status" className="my-3 text-sm">Scanning published marketplace listings…</p>}
       {report&&<>

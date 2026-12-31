@@ -55,12 +55,18 @@ labelled currently bound to the site, visually verified, or publishable.
 After approval and deployment of this **read-only** code, an authorized
 products-and-analytics admin can open the Full marketplace photo repair queue
 in Admin Analytics, and use **Download variant evidence snapshot (JSON)**.
-The snapshot contains only the published supplier-photo mismatch rows in one
-read transaction with exact product UUID, slug, SKU, primary URL, source,
+The snapshot contains only the published supplier-photo mismatch rows. Bounded
+keyset pages scan up to 1,500 product IDs using the primary index in individual read transactions, refusing
+a changed revision or expired 15-minute capture before the next page. The browser
+assembles the complete original JSON schema only after every page succeeds.
+Each review row has exact product UUID, slug, SKU, primary URL, source,
 recorded provenance, name/brand/colour/category, live SKU uniqueness, edit version, gallery digest
 and state digest. No affiliate destinations, tracking identifiers, prices,
 or user records are exported. The route is admin gated, private/no-store and
-has a safe maximum row count; it rejects rather than silently truncating.
+has bounded page/response sizes and a safe maximum combined row count; it
+rejects rather than silently truncating. SKU counts are grouped once per
+page and looked up in a map, avoiding a quadratic SQLite join. A production-size
+synthetic fixture covers scan bounds and duplicate SKUs outside the current page.
 
 Independently observe the live catalogue revision from `/api/version`, check
 it agrees with the downloaded snapshot, and verify it is still the same after
@@ -102,7 +108,7 @@ Zero products changed.
 
 ```sh
 python -m unittest testing/test_review_tatacliq_photo_evidence.py -v
-npm test -- --runInBand src/lib/__tests__/supplier-photo-evidence-snapshot.test.ts src/lib/__tests__/photo-repair-queue.test.ts src/lib/__tests__/mp-id.test.ts
+npm test -- --runInBand src/lib/__tests__/supplier-photo-evidence-snapshot.test.ts src/lib/__tests__/photo-evidence-download.test.ts src/lib/__tests__/photo-repair-queue.test.ts src/lib/__tests__/mp-id.test.ts
 ```
 
 Synthetic fixtures cover independent source matching and malformed/ambiguous
