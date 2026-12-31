@@ -1,6 +1,5 @@
 import origins from '@/lib/insider-origin.json';
 import { requestLetter } from '@/lib/insider-mail';
-import { isEmailConfigured } from '@/lib/email';
 import { NextRequest, NextResponse } from 'next/server';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
@@ -47,7 +46,6 @@ async function subscribe(req: NextRequest) {
   }
   const { email, firstName, source } = validated.value;
 
-  if(!isEmailConfigured())return NextResponse.json({error:'Email signup is temporarily unavailable. Please try again later.'},{status:503});
   const db=getDb();
   const accepted=()=>NextResponse.json({message:'If you are new, check your inbox to confirm your email. Existing subscriptions stay active.'});
   try {
@@ -62,7 +60,7 @@ async function subscribe(req: NextRequest) {
         throw error;
       }
     }
-    if(!await requestLetter(reader.id))return NextResponse.json({error:'Confirmation email could not be sent. Please try again later.'},{status:503});
+    if(!await requestLetter(reader.id))return NextResponse.json({message:'Your request is saved. Email delivery is delayed. Please try again tomorrow if no confirmation arrives.'},{status:202});
     return accepted();
   } catch {
     return NextResponse.json({error:'We could not save your subscription. Please try again.'},{status:503});

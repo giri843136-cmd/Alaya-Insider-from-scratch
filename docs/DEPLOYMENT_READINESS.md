@@ -221,3 +221,8 @@ node scripts/verify-live-deploy.mjs --url https://alayainsider.com --sha <CURREN
 ## 2026-12-26 | Shopping quality on 5b094c1
 
 See [release scope and checks](SHOPPING-QUALITY-DEC26.md).
+
+
+## Insider Letter · 2026-12-31 · PR #489
+
+Check SMTP_HOST, SMTP_USER, SMTP_PASS, sender address and AUTH_SECRET. Use GET /api/newsletter/showroom for configuration status only. Confirm receipt with a controlled mailbox. The in-process scheduler runs while the app is awake. INSIDER_MAIL_PAUSED=1 pauses that timer. Optional POST /api/cron/insider requires the existing secret header.

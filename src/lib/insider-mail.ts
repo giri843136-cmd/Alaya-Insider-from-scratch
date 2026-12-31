@@ -1,7 +1,7 @@
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { getAuthSecret, assertUsableSessionSecret } from '@/lib/auth-secret';
 import getDb from '@/lib/db';
-import { sendEmail } from '@/lib/email';
+import { sendEmail, isEmailConfigured } from '@/lib/email';
 
 const host = 'https://alayainsider.com';
 const day = 86400;
@@ -42,13 +42,21 @@ export async function requestLetter(id:string){
     VALUES (?,?,?) ON CONFLICT(subscriber_id) DO UPDATE SET
     generation=excluded.generation,requested=excluded.requested,confirmed=NULL,last_sent=0,retry_after=0,lease=''
     WHERE insider_delivery.requested<=? AND insider_delivery.confirmed IS NULL`).run(id,generation,t,t-900);
-  if(!claim.changes)return true;
+  if(!claim.changes){
+    const state=db.prepare('SELECT retry_after,confirmed FROM insider_delivery WHERE subscriber_id=?').get(id) as {retry_after:number;confirmed:number|null}|undefined;
+    return !!state && (state.confirmed!==null || !state.retry_after);
+  }
   const r=db.prepare(columns+join+'WHERE s.id=? AND d.generation=?').get(id,generation) as Reader|undefined;
   if(!r)return false;
-  const ok=await mail(r,'Confirm your ALAYA INSIDER email',
+  return sendConfirmation(r);
+}
+async function sendConfirmation(r:Reader){
+  const db=mailDb();
+  const ok=isEmailConfigured() && await mail(r,'Confirm your ALAYA INSIDER email',
     'Confirm to receive our welcome letter and up to one weekly edit of new finds. This link expires in 24 hours. If you did not request it, ignore this email.',
     [['Confirm my email',link(r,'confirm')]]);
-  if(!ok)db.prepare('DELETE FROM insider_delivery WHERE subscriber_id=? AND generation=? AND confirmed IS NULL').run(id,generation);
+  db.prepare('UPDATE insider_delivery SET retry_after=? WHERE subscriber_id=? AND generation=? AND confirmed IS NULL')
+    .run(ok?0:now()+1800,r.id,r.generation);
   return ok;
 }
 export function manageLetter(id:string,action:string,token:string){
@@ -62,7 +70,7 @@ export function manageLetter(id:string,action:string,token:string){
       if(!db.prepare('DELETE FROM insider_delivery WHERE subscriber_id=? AND generation=?').run(id,r.generation).changes)return false;
       db.prepare('UPDATE newsletter_subscribers SET is_active=0,unsubscribed_at=? WHERE id=?').run(new Date().toISOString(),id);
     }else{
-      if(!db.prepare('UPDATE insider_delivery SET confirmed=COALESCE(confirmed,?) WHERE subscriber_id=? AND generation=?').run(t,id,r.generation).changes)return false;
+      if(!db.prepare('UPDATE insider_delivery SET confirmed=COALESCE(confirmed,?),retry_after=CASE WHEN confirmed IS NULL THEN 0 ELSE retry_after END WHERE subscriber_id=? AND generation=?').run(t,id,r.generation).changes)return false;
       db.prepare('UPDATE newsletter_subscribers SET is_active=1,unsubscribed_at=NULL WHERE id=?').run(id);
     }
     return true;
@@ -74,6 +82,7 @@ export async function deliverLetters(onlyId?:string){
   const args:[number,number]=[t,t-7*day];
   const readers=db.prepare(columns+join+due+(onlyId?' AND s.id=? AND d.last_sent=0':'')+' ORDER BY d.last_sent,s.id LIMIT 10')
     .all(...args,...(onlyId?[onlyId]:[])) as Reader[];
+  if(!readers.length)return {sent:0,failed:0};
   const picks=db.prepare(`SELECT name,slug,published_at FROM products WHERE status='published' AND deleted_at IS NULL
     AND published_at IS NOT NULL ORDER BY published_at DESC LIMIT 10`).all() as {name:string;slug:string;published_at:string}[];
   let sent=0,failed=0;
@@ -98,4 +107,35 @@ export async function deliverLetters(onlyId?:string){
     if(ok)sent++;else failed++;
   }
   return {sent,failed};
+}
+
+export async function retryConfirmations(){
+  if(!isEmailConfigured())return;
+  const db=mailDb(),t=now();
+  const queued=db.prepare(columns+join+`WHERE d.confirmed IS NULL AND d.retry_after>0
+    AND d.retry_after<=? AND d.requested>? ORDER BY d.retry_after LIMIT 5`).all(t,t-day+600) as Reader[];
+  for(const r of queued){
+    const claimed=db.prepare(`UPDATE insider_delivery SET retry_after=?
+      WHERE subscriber_id=? AND generation=? AND confirmed IS NULL AND retry_after>0 AND retry_after<=?`)
+      .run(t+1800,r.id,r.generation,t);
+    if(claimed.changes)await sendConfirmation(r);
+  }
+}
+
+export function startLetterSchedule(){
+  const state=globalThis as typeof globalThis & {insiderMailTimer?:NodeJS.Timeout};
+  if(state.insiderMailTimer || !isEmailConfigured() || process.env.INSIDER_MAIL_PAUSED==='1')return;
+  let running=false;
+  const run=async()=>{
+    if(running)return;
+    running=true;
+    try{
+      await retryConfirmations();
+      await deliverLetters();
+    }catch{console.warn('[newsletter] Delivery will retry on the next pass')}
+    finally{running=false}
+  };
+  state.insiderMailTimer=setInterval(run,5*60*1000);
+  state.insiderMailTimer.unref();
+  setTimeout(run,30000).unref();
 }
