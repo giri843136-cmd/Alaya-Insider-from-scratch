@@ -322,7 +322,7 @@ function decodeBody(body: Buffer | string, origin: string, page?: { url?: string
   // filename to tell us.
   if (buf.length > 2 && buf[0] === 0x1f && buf[1] === 0x8b) {
     try {
-      buf = gunzipSync(buf);
+      buf = gunzipSync(buf, { maxOutputLength: 256 * 1024 * 1024 });
     } catch (e) {
       return { ok: false, rows: [], origin, error: `Feed looked gzip-compressed but would not decompress: ${(e as Error).message}` };
     }

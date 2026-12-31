@@ -152,9 +152,9 @@ export default function AdminDashboard() {
               {data.topProducts.slice(0, 5).map((p: any, i: number) => (
                 <div key={i} className="flex items-center justify-between text-sm">
                   <div>
-                    <Link href={`/admin/products/${p.id}`} className="text-gray-800 hover:text-accent">
+                    {typeof p.id==='string' && p.id ? <Link href={`/admin/products/${encodeURIComponent(p.id)}`} className="text-gray-800 hover:text-accent">
                       {p.name}
-                    </Link>
+                    </Link> : <span className="text-gray-800">{p.name}</span>}
                     <p className="text-xs text-gray-400">{p.brand_name}</p>
                   </div>
                   <span className="text-xs text-gray-500 bg-gray-50 px-2 py-1 rounded">{p.click_count} clicks</span>

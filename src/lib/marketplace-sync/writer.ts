@@ -121,20 +121,24 @@ export function reconcileFeed(
       checked_at = excluded.checked_at
   `);
 
-  const writeAvailability = db.prepare(`
-    UPDATE products SET availability = ? WHERE id = ?
+  const writeConfirmedPrice = db.prepare(`
+    UPDATE products SET price_updated_at = ?,
+      availability = CASE WHEN ? IN ('in_stock','out_of_stock') THEN ? ELSE availability END
+    WHERE id = ?
   `);
 
   const apply = db.transaction((plans: Array<{ plan: SyncPlan; fact: FeedFact }>) => {
     for (const { plan, fact } of plans) {
       const changed = plan.action === 'price-down' || plan.action === 'price-up'
         || plan.action === 'now-out-of-stock' || plan.action === 'back-in-stock';
-      const availabilityFilled = !changed && plan.action === 'same' && plan.availability === 'in_stock';
 
       if (changed) {
         writeRow.run(plan.price, plan.previousPrice, plan.availability, nowIso, plan.productId);
-      } else if (availabilityFilled) {
-        writeAvailability.run(plan.availability, plan.productId);
+      } else if (plan.action === 'same' && fact.price !== null) {
+        // price_updated_at is the price's as-of date, not the deal's change date.
+        // A freshly confirmed unchanged price must not look stale in admin.
+        // The ledger's changed_at remains unchanged, so no false price drop.
+        writeConfirmedPrice.run(nowIso, plan.availability, plan.availability, plan.productId);
       }
       writeLedger.run(
         plan.productId, source, fact.externalId,

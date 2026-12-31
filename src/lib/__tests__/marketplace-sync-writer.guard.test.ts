@@ -94,6 +94,21 @@ describe('the ledger', () => {
     // recorded — sending readers to an empty shelf is worse than silence.
     expect(drops.map((d) => d.slug)).not.toContain('saree');
   });
+
+  it('refreshes the price as-of date on an exact same-price check without inventing a promotion', () => {
+    const db=getDb();
+    const before=db.prepare('SELECT current_price,previous_price FROM products WHERE id=?').get('p1');
+    const ledgerBefore=db.prepare('SELECT changed_at FROM product_market_sync WHERE product_id=?').get('p1');
+    const now=()=>new Date('2026-12-31T10:00:00.000Z');
+    const old=db.prepare('SELECT price_updated_at FROM products WHERE id=?').get('p1');
+    expect(reconcileFeed([{sku:'AJ1',sale_price:'833',availability:'in stock'}],{source:'ajio',now,dryRun:true}).unchanged).toBe(1);
+    expect(db.prepare('SELECT price_updated_at FROM products WHERE id=?').get('p1')).toEqual(old);
+    const result=reconcileFeed([{sku:'AJ1',sale_price:'833',availability:'in stock'}],{source:'ajio',now});
+    expect(result).toMatchObject({priceDown:0,priceUp:0,unchanged:1});
+    expect(db.prepare('SELECT current_price,previous_price FROM products WHERE id=?').get('p1')).toEqual(before);
+    expect(db.prepare('SELECT price_updated_at FROM products WHERE id=?').get('p1')).toEqual({price_updated_at:now().toISOString()});
+    expect(db.prepare('SELECT changed_at FROM product_market_sync WHERE product_id=?').get('p1')).toEqual(ledgerBefore);
+  });
 });
 
 describe('a run with nothing to go on changes nothing', () => {

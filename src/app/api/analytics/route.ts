@@ -1,6 +1,6 @@
 import { shoppingGaps } from '@/lib/shopping-gaps';
 import { analyticsId } from '@/lib/storefront-settings';
-import { catalogueHealth } from '@/lib/catalogue-health';
+import { catalogueHealth, departmentCoverage } from '@/lib/catalogue-health';
 import { NextResponse } from 'next/server';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
@@ -45,11 +45,13 @@ export async function GET() {
   const globalClicks = (db.prepare("SELECT COUNT(*) as cnt FROM affiliate_clicks WHERE destination_type = 'global'").get() as any).cnt;
   const indiaClicks = (db.prepare("SELECT COUNT(*) as cnt FROM affiliate_clicks WHERE destination_type = 'india'").get() as any).cnt;
 
-  const topProducts = db.prepare(`SELECT p.name, p.slug, p.click_count, p.global_click_count, p.india_click_count, p.current_price, b.name as brand_name
+  const topProducts = db.prepare(`SELECT p.id, p.name, p.slug, p.click_count, p.global_click_count, p.india_click_count, p.current_price, b.name as brand_name
     FROM products p LEFT JOIN brands b ON p.brand_id = b.id WHERE p.deleted_at IS NULL ORDER BY p.click_count DESC LIMIT 10`).all();
 
-  const topCategories = db.prepare(`SELECT c.name, c.slug, (SELECT COUNT(*) FROM products p WHERE p.category_id = c.id AND p.status = 'published') as product_count
-    FROM categories c WHERE c.parent_id IS NULL AND c.slug != '__parked-legacy__' ORDER BY product_count DESC LIMIT 5`).all();
+  const health=user.permissions.all || user.permissions.products ? catalogueHealth(db) : null;
+  const topCategories = (health?.coverage ?? departmentCoverage(db))
+    .map(({name,slug,live})=>({name,slug,product_count:live}))
+    .sort((a,b)=>b.product_count-a.product_count || a.name.localeCompare(b.name)).slice(0,5);
 
   const recentActivity = db.prepare(`SELECT al.*, u.username FROM activity_logs al LEFT JOIN users u ON al.user_id = u.id ORDER BY al.created_at DESC LIMIT 10`).all();
 
@@ -95,7 +97,6 @@ export async function GET() {
     WHERE clicked_at >= datetime('now', '-30 days')
     GROUP BY device ORDER BY clicks DESC`).all();
 
-  const health=user.permissions.all || user.permissions.products ? catalogueHealth(db) : null;
   return NextResponse.json({
     health,
     gaps: shoppingGaps(db, Boolean(health)),

@@ -21,6 +21,7 @@ interface SourceHealth {
   source: string;
   /** The shop's name, from the registry — the table shows "Tata CLiQ", not a slug. */
   label?: string;
+  campaignId?: string | null;
   tracked: number;
   ok: number;
   failed: number;
@@ -43,6 +44,7 @@ interface SnapshotInfo {
 interface Overview {
   sources: SourceHealth[];
   snapshot: SnapshotInfo | null;
+  snapshots?: Array<{source:string;label:string;snapshot:SnapshotInfo|null}>;
   scheduler?: {
     scheduled: boolean;
     lastTickAt: string | null;
@@ -94,6 +96,13 @@ export default function MarketplaceSyncPage() {
    */
   const [active, setActive] = useState<string>('ajio');
   const feedSourceList = (data?.sources || []).filter((s) => s.source !== 'amazon');
+  const selectedSource = feedSourceList.find((s) => s.source === active);
+  const selectedLabel = selectedSource?.label || active;
+  const selectedSnapshot = data?.snapshots?.find(s=>s.source===active)?.snapshot
+    ?? (active==='ajio' ? data?.snapshot : null);
+  const selectedBlocked = data?.scheduler?.bySource?.find(s=>s.source===active)?.blockedReason;
+  const [selectedFile, setSelectedFile] = useState<File|null>(null);
+  const [previewed, setPreviewed] = useState(false);
 
   /**
    * ONE SOURCE OF TRUTH FOR "IS ANYTHING TRACKED".
@@ -140,19 +149,27 @@ export default function MarketplaceSyncPage() {
    * the way in: the file is stored as a real snapshot and every later run — and
    * the hourly pass — works from it.
    */
-  const uploadFeed = async (file: File) => {
-    setRunning('live');
+  const uploadFeed = async (file: File, dryRun: boolean) => {
+    setRunning(dryRun ? 'dry' : 'live');
+    setPreviewed(false);
     setResult(null);
     setError(null);
     try {
-      const text = await file.text();
+      const form = new FormData();
+      form.append('source', active);
+      form.append('dryRun', String(dryRun));
+      form.append('feed', file);
       const body = await writeAdmin('/api/admin/marketplace-sync', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ source: active, feedCsv: text, feedName: file.name }),
+        body: form,
       });
       setResult(body);
-      await load();
+      if (dryRun) {
+        setPreviewed(Boolean(body?.ok && body?.source===active && body?.report?.matched>0 && !body?.report?.errors?.length));
+      } else {
+        setSelectedFile(null);
+        await load();
+      }
     } catch (e) {
       if (e instanceof AdminWriteError) setResult({ ok: false, error: e.error });
       else setError((e as Error).message);
@@ -162,6 +179,7 @@ export default function MarketplaceSyncPage() {
   };
 
   const run = async (dryRun: boolean) => {
+    setPreviewed(false);
     setRunning(dryRun ? 'dry' : 'live');
     setResult(null);
     setError(null);
@@ -212,7 +230,7 @@ export default function MarketplaceSyncPage() {
               <span className="mb-1 block font-medium">Source</span>
               <select
                 value={active}
-                onChange={(e) => { setActive(e.target.value); setResult(null); }}
+                onChange={(e) => { setActive(e.target.value); setResult(null); setSelectedFile(null); setPreviewed(false); }}
                 disabled={running !== null}
                 className="rounded-lg border border-line-strong bg-paper px-2 py-2 text-sm text-ink"
               >
@@ -311,9 +329,11 @@ export default function MarketplaceSyncPage() {
           Or upload the feed file
         </label>
         <p className="mt-1 text-xs text-ink-muted">
-          In the vCommission dashboard, open the feed row for campaign 10364 and use its{' '}
-          <strong>Download</strong> action. Drop the downloaded <code>.csv</code> / <code>.gz</code> here. It is
-          stored as the snapshot the hourly pass works from, so this is needed once, not every hour.
+          In the vCommission dashboard, open the feed row for <strong>{selectedLabel}</strong>
+          {selectedSource?.campaignId ? ` (campaign ${selectedSource.campaignId})` : ''} and use its{' '}
+          <strong>Download</strong> action. Select the downloaded <code>.csv</code> / <code>.gz</code> here,
+          preview the exact matches, then apply the verified changes. An applied file is stored as a snapshot;
+          upload a fresh one when the supplier regenerates it if automated downloads are unavailable.
         </p>
         <input
           id="feed-upload"
@@ -322,11 +342,27 @@ export default function MarketplaceSyncPage() {
           disabled={running !== null}
           onChange={(e) => {
             const file = e.target.files?.[0];
-            if (file) void uploadFeed(file);
+            setSelectedFile(file||null);
+            setPreviewed(false);
+            setResult(null);
             e.target.value = '';
           }}
           className="mt-2 block w-full text-sm"
         />
+        {selectedFile && <div className="mt-3 space-y-2 text-sm">
+          <p className="break-all">{selectedFile.name} · {(selectedFile.size / 1024 / 1024).toFixed(1)} MB · {selectedLabel}</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => void uploadFeed(selectedFile, true)}
+              disabled={running!==null} className="rounded-lg border border-line-strong px-3 py-2 font-medium disabled:opacity-50">
+              Preview uploaded feed
+            </button>
+            <button type="button" onClick={() => void uploadFeed(selectedFile, false)}
+              disabled={running!==null || !previewed} className="rounded-lg bg-ink px-3 py-2 font-medium text-white disabled:opacity-50">
+              Apply previewed feed
+            </button>
+          </div>
+          <p className="text-xs text-ink-muted">Preview writes nothing. Apply updates only matched supplier prices and availability; it does not publish or delete products.</p>
+        </div>}
       </section>
 
       {result && (
@@ -387,28 +423,27 @@ export default function MarketplaceSyncPage() {
             ~0–12h is normal, and anything past a day means the pull is failing
             and the site is running on yesterday's shop.
           */}
-          <section className={`mt-6 rounded-xl border px-4 py-3 text-sm ${data.snapshot?.stale ? 'border-amber-200 bg-amber-50 text-amber-800' : 'border-line bg-paper text-ink-muted'}`}>
-            {data.snapshot ? (
+          <section className={`mt-6 rounded-xl border px-4 py-3 text-sm ${selectedSnapshot?.stale ? 'border-amber-200 bg-amber-50 text-amber-800' : 'border-line bg-paper text-ink-muted'}`}>
+            {selectedSnapshot ? (
               <p>
-                <strong className="font-semibold">Feed file:</strong>{' '}
-                downloaded {istDateTime(data.snapshot.fetchedAt)} ({data.snapshot.ageHours}h ago) ·{' '}
-                {data.snapshot.rowCount} rows · {(data.snapshot.bytes / 1024 / 1024).toFixed(1)} MB.
-                {data.snapshot.stale
-                  ? ' It is older than a day — the marketplace regenerates it every 24h, so the pull is failing. Press Run now to retry; if it keeps failing, check the download link on the vCommission feed row.'
-                  : ' The marketplace regenerates it every 24 hours; the site is re-checked against it twice a day.'}
+                <strong className="font-semibold">{selectedLabel} feed file:</strong>{' '}
+                imported {istDateTime(selectedSnapshot.fetchedAt)} ({selectedSnapshot.ageHours}h ago) ·{' '}
+                {selectedSnapshot.rowCount} rows · {(selectedSnapshot.bytes / 1024 / 1024).toFixed(1)} MB.
+                {selectedSnapshot.stale
+                  ? ' This snapshot is too old to use for a fresh check. Download or upload the latest matching feed.'
+                  : ' The marketplace regenerates its feed every 24 hours. Recorded availability is as of the feed, not live stock.'}
               </p>
-            ) : idle ? (
+            ) : selectedBlocked ? (
+              <p><strong>{selectedLabel}: no usable feed snapshot.</strong> {selectedBlocked}. Use the matching campaign file above, not another retailer&apos;s feed.</p>
+            ) : (selectedSource?.tracked ?? 0)===0 ? (
               <p>
-                <strong className="font-semibold">No feed file yet — and the hourly pass will not fetch one.</strong>{' '}
-                Run now <em>will</em> download and store it (the address is configured: campaign 10364), but it
-                will match nothing until products are imported with their <code>sku</code> and{' '}
-                <code>sync_source</code>. The automatic pass stays idle until then.
+                <strong className="font-semibold">{selectedLabel}: no tracked products.</strong>{' '}
+                The hourly pass stays idle until products are linked to this source by their <code>sku</code> and <code>sync_source</code>.
               </p>
             ) : (
               <p>
-                <strong className="font-semibold">No feed file yet.</strong>{' '}
-                The first pull has not run yet. Press <strong>Run now</strong> — the feed address defaults to the
-                campaign 10364 download URL.
+                <strong className="font-semibold">{selectedLabel}: no feed file yet.</strong>{' '}
+                Use <strong>Preview only</strong> to check whether the configured feed is accessible, or preview the downloaded file above.
               </p>
             )}
           </section>
@@ -429,7 +464,7 @@ export default function MarketplaceSyncPage() {
                 <tbody>
                   {data.sources.map((s) => (
                     <tr key={s.source} className="border-t border-line">
-                      <td className="px-4 py-2 font-medium capitalize">{s.source}</td>
+                      <td className="px-4 py-2 font-medium">{s.label || s.source}</td>
                       <td className="px-4 py-2">{s.tracked}</td>
                       <td className="px-4 py-2">{s.ok}{s.failed > 0 ? ` · ${s.failed} failed` : ''}</td>
                       <td className="px-4 py-2">{s.outOfStock}</td>
@@ -483,7 +518,7 @@ export default function MarketplaceSyncPage() {
               These pages stay live and say so, so a reader is never sent to a dead listing without warning.
             </p>
             <ul className="mt-3 divide-y divide-line rounded-xl border border-line">
-              {data.outOfStock.length === 0 && <li className="px-4 py-3 text-sm text-ink-muted">Everything is in stock.</li>}
+              {data.outOfStock.length === 0 && <li className="px-4 py-3 text-sm text-ink-muted">No sold-out listings recorded. Unchecked products are not confirmed in stock.</li>}
               {data.outOfStock.map((p) => (
                 <li key={p.slug} className="flex items-center justify-between px-4 py-2 text-sm">
                   <a href={`/product/${p.slug}`} className="hover:underline" target="_blank" rel="noreferrer">{p.name}</a>

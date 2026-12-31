@@ -96,7 +96,7 @@ export async function GET() {
   const db = getDb();
   // EVERY registered source, not a hand-written pair: a campaign that is imported
   // must appear on this page whether or not someone remembered to add it here.
-  const sources = MARKETPLACE_SOURCES.map((source) => ({ ...health(source.slug), label: source.label }));
+  const sources = MARKETPLACE_SOURCES.map((source) => ({ ...health(source.slug), label: source.label, campaignId: source.campaignId }));
 
   // When the feed file we are working from was downloaded, and how old it is —
   // PER SOURCE, because two campaigns regenerate on their own schedules and one
@@ -150,7 +150,31 @@ export async function POST(req: NextRequest) {
   }
 
   let body: { source?: string; dryRun?: boolean; useSnapshot?: boolean; feedCsv?: string; feedName?: string } = {};
-  try { body = await req.json(); } catch { /* body optional */ }
+  let uploadedFile: Buffer | null = null;
+  // Binary uploads preserve gzip bytes; never decode a compressed feed as text.
+  // The older JSON CSV path stays supported for existing authenticated clients.
+  const maxUpload = 128 * 1024 * 1024;
+  const declaredLength = Number(req.headers?.get('content-length') || 0);
+  if (declaredLength > maxUpload + 64 * 1024) {
+    return NextResponse.json({ error: 'Feed upload exceeds 128 MiB.' }, { status: 413 });
+  }
+  if (req.headers?.get('content-type')?.startsWith('multipart/form-data')) {
+    try {
+      const form = await req.formData();
+      const file = form.get('feed');
+      const source = form.get('source');
+      if (!(file instanceof File) || !file.size || typeof source !== 'string' || !source.trim()) {
+        return NextResponse.json({ error: 'Choose a nonempty feed file and its marketplace source.' }, { status: 400 });
+      }
+      if (file.size > maxUpload) return NextResponse.json({ error: 'Feed upload exceeds 128 MiB.' }, { status: 413 });
+      body = { source, dryRun: form.get('dryRun') === 'true', feedName: file.name };
+      uploadedFile = Buffer.from(await file.arrayBuffer());
+    } catch {
+      return NextResponse.json({ error: 'Could not read the uploaded feed file.' }, { status: 400 });
+    }
+  } else {
+    try { body = await req.json(); } catch { /* body optional */ }
+  }
 
   /**
    * ONE RUNNER, EVERY SOURCE.
@@ -169,6 +193,7 @@ export async function POST(req: NextRequest) {
   const source = String(body.source || 'ajio').toLowerCase();
 
   if (source === AMAZON_SOURCE) {
+    if (uploadedFile || body.feedCsv) return NextResponse.json({ error: 'Amazon does not accept vCommission product feed uploads.' }, { status: 400 });
     const report = reconcileAmazonAvailability({ dryRun: body.dryRun === true });
     if (body.dryRun !== true) revalidateCatalogue();
     return NextResponse.json({ ok: report.errors.length === 0, source, dryRun: body.dryRun === true, report });
@@ -182,11 +207,15 @@ export async function POST(req: NextRequest) {
   }
 
   const uploadedCsv = typeof body.feedCsv === 'string' && body.feedCsv.trim() !== '' ? body.feedCsv : null;
+  if (uploadedCsv && Buffer.byteLength(uploadedCsv) > maxUpload) {
+    return NextResponse.json({ error: 'Feed upload exceeds 128 MiB.' }, { status: 413 });
+  }
+  const uploadedBody = uploadedFile ?? (uploadedCsv ? Buffer.from(uploadedCsv, 'utf8') : null);
   const result = await runSourceSync({
     source,
     dryRun: body.dryRun === true,
-    refresh: !uploadedCsv && !body.useSnapshot,
-    uploadedBody: uploadedCsv ? Buffer.from(uploadedCsv, 'utf8') : null,
+    refresh: !uploadedBody && !body.useSnapshot,
+    uploadedBody,
     useSnapshot: body.useSnapshot === true,
   });
 
