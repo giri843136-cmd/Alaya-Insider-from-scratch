@@ -13,6 +13,7 @@ export default function OutfitPreview({slug}:{slug:string}){
   const [missing,setMissing]=useState<string[]>([]);
   const [data,setData]=useState<LookData|null>(null);
   const [index,select]=useState(0);
+  const [showModel,setShowModel]=useState(false);
   const [failed,fail]=useState(false);
   const [attempt,retry]=useState(0);
   useEffect(()=>{
@@ -36,7 +37,7 @@ export default function OutfitPreview({slug}:{slug:string}){
   const active=sets?.[index];
   if(sets&&!active)return null;
   const all=data?.anchor&&active?[data.anchor,...active.pieces]:[];
-  const key=data?fittingFiles(all,data.male,data.fitted).join('|'):'';
+  const key=showModel&&data?fittingFiles(all,data.male,data.fitted).join('|'):'';
   return <section ref={section} className={css.mini} aria-label="Outfit suggestions">
     <div className={css.line}><h2>Complete the look</h2>
       <Link prefetch={false} href={outfitUrl(slug,active?.mode||'Everyday',active?.pieces.map(p=>p.slug))}>Edit and save this look ↗</Link>
@@ -45,7 +46,8 @@ export default function OutfitPreview({slug}:{slug:string}){
       <div className={css.tabs} role="group" aria-label="Outfit occasion">
         {sets.map((set,i)=><button key={set.mode} aria-pressed={index===i} onClick={()=>select(i)}>{set.mode}</button>)}
       </div>
-      {data?.anchor&&<div className={css.tryOn} aria-label="3D outfit preview">
+      {data?.anchor&&<button type="button" aria-pressed={showModel} className={css.previewToggle} onClick={()=>setShowModel(v=>!v)}>{showModel?'Hide illustrative preview':'Optional illustrative 3D model'}</button>}
+      {showModel&&data?.anchor&&<div className={css.tryOn} aria-label="3D outfit preview">
         <div className={css.tryOnCopy}>
           <h3>See the look in 3D</h3>
           <p>Rotate the model or choose another occasion. Open the atelier to swap pieces and save your look.</p>

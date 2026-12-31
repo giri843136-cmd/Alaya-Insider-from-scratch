@@ -233,6 +233,46 @@ describe('public product search honours cross-department intent', () => {
     }
   },120_000);
 
+  it('keeps GA4 visitor intents on the right shelves and corrects the observed bangle spelling', async () => {
+    const db=getDb();
+    const fixtures:[string,string][]=[
+      ['demand-pant','W White Slim Fit Pants'],
+      ['demand-trousers','Van Heusen Black Formal Trousers'],
+      ['demand-kurta','Nayam by Lakshita Purple Kurta With Pants'],
+      ['demand-belt','Kara Brown Leather Waist Belt for Men'],
+      ['demand-robe','Klotthe Embellished Pink 210 GSM Cotton Bath Robe with Belt'],
+      ['demand-bangle','NVR Silver-Plated Multicolor American Diamond Studded Bangles Set of 2'],
+      ['demand-bangle-single','Jaypore Multicolor Arpana Acrylic Bangle'],
+      ['demand-box','Wooden Bangle Box'],
+    ];
+    const put=db.prepare("INSERT INTO products(id,name,slug,status) VALUES (?,?,?,'published')");
+    for(const [id,name] of fixtures)put.run(id,name,id);
+    const {GET}=require('@/app/api/search/route');
+    const suggest=require('@/app/api/search/suggest/route').GET;
+    const client={headers:{'x-real-ip':'192.0.2.7'}};
+    try{
+      const queries:[string,string[],string[]][]=[
+        ['pants',['demand-pant','demand-trousers'],['demand-kurta']],
+        ['kurta with pants',['demand-kurta'],['demand-pant','demand-trousers']],
+        ['belt',['demand-belt'],['demand-robe']],
+        ['bangels',['demand-bangle','demand-bangle-single'],['demand-box']],
+        ['bangles',['demand-bangle','demand-bangle-single'],['demand-box']],
+      ];
+      for(const [query,yes,no] of queries){
+        const path='?q='+encodeURIComponent(query);
+        const response=await GET(new NextRequest('http://localhost/api/search'+path,client));
+        const suggestions=await suggest(new NextRequest('http://localhost/api/search/suggest'+path,client));
+        expect(response.status).toBe(200);expect(suggestions.status).toBe(200);
+        const body=await response.json(),grid=await getProductsPageData({search:query}),auto=await suggestions.json();
+        if(query==='bangels'){expect(body.suggestion).toBe('bangles');expect(body.fuzzy).toBe(true);expect(grid.suggestion).toBe('bangles');}
+        for(const list of [body.products.map((p:{slug:string})=>p.slug),grid.products.map(p=>p.slug),auto.suggestions.filter((p:{type:string})=>p.type==='product').map((p:{href:string})=>p.href.replace('/product/',''))]){
+          for(const id of yes)expect(list).toContain(id);
+          for(const id of no)expect(list).not.toContain(id);
+        }
+      }
+    }finally{for(const [id] of fixtures)db.prepare('DELETE FROM products WHERE id=?').run(id)}
+  },120_000);
+
   const cases: [string, string[]][] = [
     ['shirt',['formal']], ['t shirt',['tee','mouse-shirt','book-tee']], ['t-shirt',['tee','mouse-shirt','book-tee']], ['iphone 16 case',[]],
     ['smart watch',['smart','timex']], ['smartwatch',['smart','timex']],

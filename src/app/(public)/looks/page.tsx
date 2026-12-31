@@ -18,7 +18,8 @@ export default async function LooksPage({searchParams}:{searchParams:Promise<Rec
   ensureDbReady();
   const params=await searchParams;
   const first=(key:string)=>typeof params[key]==='string'?params[key]:'';
-  const studio=first('view')!=='photos';
+  // Photo-first: keep the legacy explicit preview URL, never start a model for a normal shopping visit.
+  const studio=first('view')==='studio';
   const mode=occasionOf(first('occasion'));
   const slug=first('piece');
   const picks=parseLookPicks(first('picks'));

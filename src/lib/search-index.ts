@@ -23,6 +23,7 @@
  */
 import type { SuggestCatalog } from './search-suggest';
 import { getCatalogueRevision } from './catalogue-revision';
+import { expandSearchAliases } from './search-aliases';
 import { collapseSynonymousWords } from './search-synonyms';
 import { autocompleteTypeAlternatives, productTypeFilter, productTypeIntent, productTypeModifierTerms } from './product-search-relevance';
 import { foldWords } from './fuzzy-match';
@@ -206,10 +207,10 @@ export function searchPublishedProducts(
   allowWordStart = true,
   departmentSlug = '',
 ): SuggestCatalog['products'] {
-  const needle = query.trim().toLowerCase();
+  const needle = expandSearchAliases(query.trim()).toLowerCase();
   if (!needle) return [];
   const bounded = Math.min(Math.max(limit, 1), 100);
-  const matchQuery = collapseSynonymousWords(query.trim());
+  const matchQuery = collapseSynonymousWords(expandSearchAliases(query.trim()));
   const exactIntent = productTypeIntent(matchQuery);
   const typeIntent = productTypeIntent(matchQuery, true);
   const typeGuard = productTypeFilter(matchQuery, !exactIntent, query.trim());

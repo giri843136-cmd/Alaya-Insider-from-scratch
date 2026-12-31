@@ -12,7 +12,7 @@ import { stripTitleClaims, stripExcerptClaims, hasArticleTestBasis, hasComparati
 import { rankByFuzzy, suggestQuery, foldWords, parseQuery } from '@/lib/fuzzy-match';
 import { FUZZY_POOL_LIMIT, buildFuzzyPool, type PoolDb } from '@/lib/search-candidates';
 import { normalizeSearchInput, searchPattern } from '@/lib/search-input';
-import { expandSearchAliases } from '@/lib/search-aliases';
+import { expandSearchAliases, knownSearchCorrection } from '@/lib/search-aliases';
 import { collapseSynonymousWords } from '@/lib/search-synonyms';
 import { SEARCH_PHOTO_ORDER, productTypeFilter, productTypeIntent, productTypeMatchesName } from '@/lib/product-search-relevance';
 import { rateLimit, getClientIP } from '@/lib/rate-limit';
@@ -133,9 +133,9 @@ async function handleSearch(req: NextRequest) {
   // The UI's sentence ("No exact match — showing close matches") is about the
   // PRODUCT set: a perfectly exact product search must never be labelled fuzzy
   // because an article or a department happened to fuzzy-match.
-  let productsFuzzy = false;
+  let productsFuzzy = Boolean(rawProducts.length && knownSearchCorrection(budget?.term || typed));
   let secondaryFuzzy = false;
-  let suggestion: string | null = null;
+  let suggestion: string | null = productsFuzzy ? knownSearchCorrection(budget?.term || typed) : null;
 
   // Only an EMPTY exact result earns a "close matches" claim. Softening a
   // working search (1 exact hit → also show 3 near ones) would dilute the

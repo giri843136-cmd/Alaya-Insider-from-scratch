@@ -20,7 +20,7 @@ function Picture({item,priority=false}:{item:Piece;priority?:boolean}){
 }
 function ChangeIcon(){return <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M4 8h15l-4-4M20 16H5l4 4"/></svg>;}
 type Choices = Record<string,number[]>;
-export default function LookBoard({data,initial,available=[],studio=true}:{studio?:boolean;data:Wardrobe;initial:Occasion;available?:string[]}){
+export default function LookBoard({data,initial,available=[],studio=false}:{studio?:boolean;data:Wardrobe;initial:Occasion;available?:string[]}){
   const {anchor,ensembles,market}=data;
   const [mode,changeMode]=useState(initial);
   const [choices,setChoices]=useState<Choices>({});
@@ -43,6 +43,11 @@ export default function LookBoard({data,initial,available=[],studio=true}:{studi
   const colours=Array.from(new Set(all.map(p=>p.shade).filter(Boolean)));
   const [view,setView]=useState<'studio'|'photos'>(studio?'studio':'photos');
   const url=outfitUrl(anchor.slug,mode,slugs)+(view==='studio'?'&view=studio':'&view=photos');
+  useEffect(()=>{
+    // Retain the precise edit when the visitor reloads, including the market-
+    // compatible product choices they made. The canonical page remains /looks.
+    if(window.location.pathname==='/looks')window.history.replaceState(window.history.state,'',url);
+  },[url]);
   const [assets,setAssets]=useState(available);
   const files=view==='studio'?fittingFiles(all,data.male,assets):[];
   const saved=useLooks();
@@ -108,7 +113,7 @@ export default function LookBoard({data,initial,available=[],studio=true}:{studi
       </div>
       <div className={css.composition} ref={preview}>
         <div className={css.previewBar} role="group" aria-label="Preview mode">
-          <button className={css.previewToggle} aria-pressed={view==='studio'} onClick={()=>setView('studio')}>3D model</button>
+          <button className={css.previewToggle} aria-pressed={view==='studio'} onClick={()=>setView('studio')}>Optional 3D model</button>
           <button className={css.previewToggle} aria-pressed={view==='photos'} onClick={()=>setView('photos')}>Product photos</button>
         </div>
         {view==='studio'?<div className={css.styled}>
@@ -171,7 +176,9 @@ export default function LookBoard({data,initial,available=[],studio=true}:{studi
       aria-label={'Swap '+slot.label} onClick={e=>{if(e.target===e.currentTarget)setEdit(-1);}}>
       <div>
         <div className={css.line}><h2>Choose {slot.label.toLowerCase()}</h2><button aria-label="Close options" onClick={()=>setEdit(-1)}>×</button></div>
-        <p>Keep the rest of your look as it is.</p>
+        <p>Keep the rest of your look as it is. Check the retailer for current price and exact variant.</p>
+        {slot.options.length>1&&<Link target="_blank" rel="noopener noreferrer" prefetch={false} className={css.open}
+          href={'/compare?'+new URLSearchParams({slugs:slot.options.slice(0,4).map(p=>p.slug).join(',')})+'#your-comparison'}>Compare first {Math.min(4,slot.options.length)} choices ↗</Link>}
         <FashionSearch key={slot.label} mode={mode} anchor={anchor.slug} slot={slot.label}
           male={data.male} onPick={chooseFound} picks={slugs.filter((_,i)=>i!==edit)} exclude={all.map(p=>p.image)}/>
         <div className={css.alternatives}>{slot.options.map((p,index)=><button key={p.slug} aria-pressed={index===current[edit]} onClick={()=>{

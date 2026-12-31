@@ -2,6 +2,7 @@ import {activeMarkets} from './priority-audit';
 import {cataloguePhoto} from './catalogue-photo';
 import getDb from './db';
 import { railProduct } from './rail-product';
+import { productTypeMatchesName } from './product-search-relevance';
 
 const guides = [
   ['electronics','headphones','Headphones for daily use','For a long commute, check the weight and how the ear cushions sit. For a shared desk, compare microphone controls and whether two devices can stay connected.'],
@@ -10,6 +11,13 @@ const guides = [
   ['home-kitchen','lamp','Light for a reading corner','Match the lamp height to the seat beside it. Check the bulb fitting and where the switch sits. A shade that hides the bulb from your eye line helps limit glare.'],
   ['home-appliances','mixer grinder','Kitchen prep essentials','Choose jars for the portions you actually make. Compare the smallest usable jar, lid seal, cleaning instructions and local replacement parts before comparing wattage.'],
   ['beauty','lipstick','Everyday lip colour','Compare finishes in daylight and check the exact shade code. Retailers may use the same main image for multiple shades. Check return restrictions before opening.'],
+] as const;
+
+const fitGuides = [
+  ['fashion','bangle','Browse bangles','Compare the listing’s inner dimensions and included pieces.'],
+  ['fashion','pants','Browse standalone trousers','Compare the exact garment chart and check the included pieces.'],
+  ['fashion','belt','Browse belts','Compare the usable adjustment range and buckle-to-hole length.'],
+  ['fashion','socks','Browse socks','Match the brand’s stated length range to the shoes you wear.'],
 ] as const;
 
 export function guideSets(only?:string) {
@@ -25,7 +33,7 @@ export function guideSets(only?:string) {
     ((p.global_active=1 AND (COALESCE(p.global_affiliate_url,'')<>'' OR COALESCE(p.us_affiliate_url,'')<>''))
     OR (p.india_active=1 AND COALESCE(p.india_affiliate_url,'')<>''))
     ORDER BY p.published_at DESC,p.id LIMIT 60`);
-  return guides.flatMap(([category,search,title,note])=>{
+  return (only?[...guides,...fitGuides]:guides).flatMap(([category,search,title,note])=>{
     if(only&&only!==search)return [];
     const rows=select.all(category,'%'+search+'%') as (Parameters<typeof railProduct>[0]&Parameters<typeof activeMarkets>[0]&{primary_image:string;gallery_images:string})[];
     const seen=new Set<string>();
@@ -36,6 +44,7 @@ export function guideSets(only?:string) {
       if(only==='linen'&&(!/\blinen\b/i.test(p.name)||!/\bshirts?\b/i.test(p.name)||/\bt[- ]?shirts?\b|\bdress\b/i.test(p.name)))return false;
       if(only==='lamp'&&(!/\blamps?\b/i.test(p.name)||!/\b(table|desk|bedside)\b/i.test(p.name)))return false;
       if(only==='backpack'&&!/\blaptop\b/i.test(p.name))return false;
+      if(only&&fitGuides.some(g=>g[1]===only)&&!productTypeMatchesName(only,p.name,p.brand_name,false,only,p.category_name))return false;
       const key=p.name.toLowerCase().replace(/[^a-z0-9]/g,'');
       if(!/^[a-z0-9-]{1,220}$/i.test(p.slug)||!key||seen.has(key)||/wonderchef-select-mixer-grinder-750w/.test(p.slug))return false;
       seen.add(key);

@@ -1,4 +1,4 @@
-import {buyingNotes} from '@/lib/buying-notes';
+import {buyingNoteForQuery} from '@/lib/buying-notes';
 import { recommendationAudience, recommendationClass, sameRecommendationAudience } from '@/lib/recommendation-relevance';
 import { productTypeFilter, SEARCH_PHOTO_ORDER } from '@/lib/product-search-relevance';
 import {listingPhoto} from '@/lib/supplier-photo-lookup';
@@ -214,9 +214,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const styleable=fashionGroup(product.category_name) && !soldOut && !product.conflict && product.primary_image && validSlug(product.slug) &&
     shoppingMarkets(product)>0 &&
     describe(product.name,product.category_name||'',product.subcategory_name||'');
-  const fitNote=buyingNotes.find(g=>g.term==='linen'?/\blinen\b/i.test(product.name)&&/\bshirts?\b/i.test(product.name)
-    :g.term==='lamp'?/\b(table|desk|bedside)\b/i.test(product.name)&&/\blamps?\b/i.test(product.name)
-    :/\blaptop\b/i.test(product.name)&&/\bbackpacks?\b/i.test(product.name));
+  const fitNote=buyingNoteForQuery(product.name);
   const extras=soldOut || product.conflict || styleable ? null : complements(product);
   const priceDropped = Number(product.current_price) > 0
     && Number(product.previous_price) > 0

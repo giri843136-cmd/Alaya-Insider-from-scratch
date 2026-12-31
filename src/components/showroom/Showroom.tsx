@@ -7,6 +7,7 @@ import type { Reference } from '@/lib/fitting';
 import { availableRooms, type Department, type Room } from './departments';
 import { looks, galleryChoices, forMen, referenceFor, roomPhoto, type Look } from './catalogue-photos';
 import ReferencePhoto from './ReferencePhoto';
+import SetupChecklist, {setupPlans} from './SetupChecklist';
 import ProductCard from '../public/ProductCard';
 import css from './Showroom.module.css';
 import styles from './Photo.module.css';
@@ -30,6 +31,7 @@ const sceneSearch: Record<number, string[]> = {
 };
 function Products({
   handset,
+  washer,
   room,
   close,
   dress,
@@ -39,6 +41,7 @@ function Products({
 }: {
   male: boolean;
   handset: boolean;
+  washer: boolean;
   room: Room;
   close: () => void;
   dress: string;
@@ -46,11 +49,11 @@ function Products({
   handbag: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const suggestions = sceneSearch[handset ? 14 : room.kind] ?? [];
+  const suggestions = handset ? ['smartphone',...setupPlans.phone.items.map(item=>item[1])] : washer ? ['washing machine',...setupPlans.washer.items.map(item=>item[1])] : sceneSearch[room.kind] ?? [];
   const [term, setTerm] = useState(room.kind === 0 ? garment : suggestions[0] || '');
   const [retry, setRetry] = useState(0);
   const [result, setResult] = useState<{ key: string; products: any[]; failed: boolean }>();
-  const query = new URLSearchParams({ category: room.slug });
+  const query = new URLSearchParams(handset||washer ? {} : { category: room.slug });
   if (term) {
     query.set('search', term);
     if (room.kind !== 0 || (term === garment && !['dress', 'shirt'].includes(garment)))
@@ -169,6 +172,7 @@ export default function Showroom({ departments, piece }: { departments: Departme
   const rooms = availableRooms(departments).sort((a, b) => Number(b.is_live) - Number(a.is_live));
   const [slug, setSlug] = useState('fashion');
   const [phone, setPhone] = useState(false);
+  const [washer,setWasher]=useState(false);
 
   const [look, setLook] = useState<Look>(() => referenceFor(piece?.garment, piece?.male, piece?.name));
   const [shopping, setShopping] = useState(false);
@@ -192,6 +196,7 @@ export default function Showroom({ departments, piece }: { departments: Departme
       if (departments.some((d) => d.slug === route)) {
         setSlug(route);
         setPhone(hash === 'setup/14');
+        setWasher(hash === 'setup/51');
         if (hash === 'men' || hash === 'women' || hash === 'atelier')
           setLook(hash === 'men' ? 'mens' : 'merlot');
         setShopping(hash === 'look');
@@ -234,10 +239,12 @@ export default function Showroom({ departments, piece }: { departments: Departme
 
   const fashion = room.slug === 'fashion';
   const photo = looks[look];
-  const title = fashion ? photo.title : room.title;
+  const title = fashion ? photo.title : phone?'Smartphone setup':washer?'Laundry setup':room.title;
   function choose(next: string) {
     setSlug(next);
     setPhone(false);
+    setWasher(false);
+    setShopping(false);
     window.history.pushState(null, '', '#showroom/' + next);
   }
   return (
@@ -269,7 +276,7 @@ export default function Showroom({ departments, piece }: { departments: Departme
           <div aria-live="polite">
             <small>{fashion ? 'Alaya Insider  /  Outfit ideas' : room.name}</small>
             <h2>{title}</h2>
-            <p>{fashion ? photo.tip : room.detail}</p>
+            <p>{fashion ? photo.tip : phone?'Choose accessories based on your exact phone model and charging specifications.':washer?'Start with your machine’s manual and available installation space.':room.detail}</p>
           </div>
           {fashion && (
             <div className={styles.thumbs} aria-label="Choose a look" role="group">
@@ -314,6 +321,8 @@ export default function Showroom({ departments, piece }: { departments: Departme
               <button className={css.primary} onClick={() => setShopping(true)}>
                 {fashion ? 'Find similar pieces' : 'Browse products'} →
               </button>
+              {!fashion&&!phone&&room.slug==='electronics'&&<a href="#setup/14">Plan a smartphone setup ↗</a>}
+              {!fashion&&!washer&&room.slug==='home-appliances'&&<a href="#setup/51">Plan a laundry setup ↗</a>}
               {fashion && (
                 <Link prefetch={false} href={piece ? '/looks?piece=' + piece.slug : '/looks'}>
                   Build an outfit ↗
@@ -323,11 +332,14 @@ export default function Showroom({ departments, piece }: { departments: Departme
           )}
         </div>
       </div>
-      {!fashion && room.is_live && !phone && <RoomShelf room={room.slug} key={room.slug} />}
+      {phone&&room.slug==='electronics'&&<SetupChecklist key="phone" kind="phone"/>}
+      {washer&&room.slug==='home-appliances'&&<SetupChecklist key="washer" kind="washer"/>}
+      {!fashion && room.is_live && !phone && !washer && <RoomShelf room={room.slug} key={room.slug} />}
       {shopping && room.is_live && (
         <Products
-          key={room.slug}
+          key={room.slug+(phone?'phone':washer?'washer':'')}
           handset={phone}
+          washer={washer}
           room={room}
           close={() => setShopping(false)}
           garment={photo.term}

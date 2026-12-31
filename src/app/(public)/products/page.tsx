@@ -1,3 +1,4 @@
+import {buyingNoteForQuery} from '@/lib/buying-notes';
 import { headers } from 'next/headers';
 import { resolveVisitorStore } from '@/lib/geo';
 import { parseBudget } from '@/lib/search-budget';
@@ -292,6 +293,7 @@ export default async function ProductsPage({ searchParams }: Props) {
               {hasFilters && (
                 <Link href="/products" className="btn btn-primary mt-6">Clear filters</Link>
               )}
+              {!budget&&buyingNoteForQuery(query.search)&&<div className="mt-5"><Link prefetch={false} className="text-accent underline" href={'/buying-guides/'+buyingNoteForQuery(query.search)!.slug}>{buyingNoteForQuery(query.search)!.title}</Link><p className="mt-2 text-sm text-ink-muted">Buying advice, not a claim of stock.</p></div>}
             </div>
           ) : (
             <>

@@ -9,12 +9,12 @@ import { availableRooms, type Department } from './departments';
 const slides = [
   [
     'Curated Living, Beautifully Chosen',
-    'Find your',
-    'next favourite.',
-    'Style gallery',
-    '#showroom',
-    'Browse products',
-    '/products',
+    'Discover Better.',
+    'Shop Smarter.',
+    'Explore the ALAYA Universe',
+    '#universe',
+    'Build an outfit',
+    '/looks',
   ],
   ['The fashion studio', 'One look.', 'Your way.', 'Women’s looks', '#women', 'Men’s looks', '#men'],
   [
@@ -28,12 +28,12 @@ const slides = [
   ],
 ];
 const pins = [
-  [48, 33, 'Style an outfit', '#women'],
-  [60, 57, 'Shop handbags', '/products?category=fashion&search=handbag&atelier=handbag-cognac'],
-  [77, 43, 'Explore home', '#showroom/home-kitchen'],
-  [74, 77, 'Headphones', '#showroom/electronics'],
-  [82, 80, 'Beauty', '#showroom/beauty'],
-  [93, 54, 'Travel', '#showroom/travel'],
+  [57, 54, 'Explore handbags', '/products?category=fashion&search=handbag'],
+  [76, 76, 'Explore headphones', '#showroom/electronics'],
+  [76, 50, 'Explore home furniture', '#showroom/home-kitchen'],
+  [94, 58, 'Explore travel', '#showroom/travel'],
+  [47.5, 39, 'Style an outfit', '#women'],
+  [82, 78, 'Explore fragrance', '#showroom/beauty'],
 ] as const;
 function Portraits() {
   return (
@@ -63,12 +63,12 @@ export function StudioCover() {
           <>
             <Image
               unoptimized
-              src="/studio/cover.webp"
-              width={1960}
-              height={802}
+              src="/studio/cover-cinematic.webp"
+              width={1983}
+              height={793}
               fetchPriority="high"
               loading="eager"
-              alt="A sunlit showroom with fashion, furniture, fragrance, headphones and luggage"
+              alt="Editorial concept of a sunlit showroom with women’s and men’s fashion, furniture, fragrance, headphones and luggage"
             />
             {pins.map(([x, y, title, to]) => (
               <a
@@ -101,6 +101,7 @@ export function StudioCover() {
           <br />
           <em>{italic}</em>
         </h1>
+        {page===0&&<p className="studio-tagline">Complete Outfits. Smarter Choices.</p>}
         <div className="studio-actions">
           <a href={url} className="studio-action">
             <svg
@@ -120,6 +121,7 @@ export function StudioCover() {
           <a href={destination} className="studio-action studio-outline">
             {second}
           </a>
+          {page===0&&<Link href="/products" prefetch={false} className="studio-text">Shop departments</Link>}
         </div>
       </div>
       <div className="studio-steps">
