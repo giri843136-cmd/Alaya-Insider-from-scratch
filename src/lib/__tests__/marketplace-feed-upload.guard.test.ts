@@ -25,6 +25,9 @@ process.env.DATABASE_PATH = path.join(tmp, 'feedup.db');
 process.env.NODE_ENV = 'test';
 
 jest.mock('@/lib/init', () => ({ ensureDbReady: () => {} }));
+const mockAuth = { allowed: true };
+jest.mock('@/lib/auth', () => ({ getAuthUser: async () => mockAuth.allowed ? { permissions: { all: true } } : null }));
+jest.mock('@/lib/revalidate', () => ({ revalidateCatalogue: jest.fn() }));
 
 import { initializeDatabase } from '@/lib/schema';
 import getDb from '@/lib/db';
@@ -112,7 +115,9 @@ describe('the route accepts an uploaded feed', () => {
     // calls the feed fetcher with them. Asserting the route still called
     // `fetchVcommissionFeed` itself would pin a duplicate of the fetch path — the
     // same two-copies-one-fact mistake this refactor removes.
-    expect(route).toMatch(/uploadedBody: uploadedCsv \? Buffer\.from\(uploadedCsv, 'utf8'\) : null/);
+    expect(route).toMatch(/uploadedFile \?\? \(uploadedCsv \? Buffer\.from\(uploadedCsv, 'utf8'\) : null\)/);
+    expect(route).toContain('Buffer.from(await file.arrayBuffer())');
+    expect(route).toContain('refresh: !uploadedBody && !body.useSnapshot');
     const runner = fs.readFileSync(
       path.join(process.cwd(), 'src', 'lib', 'marketplace-sync', 'run.ts'), 'utf8');
     expect(runner).toMatch(/fetchVcommissionFeed\(\{ body: options\.uploadedBody \}\)/);
@@ -153,6 +158,30 @@ describe('runner supports uploaded and compressed feeds without a download URL',
     expect(storedCount()).toBe(0);
     const ledger = getDb().prepare('SELECT COUNT(*) AS n FROM product_market_sync WHERE source = ?').get(source);
     expect(ledger).toMatchObject({ n: 0 });
+  });
+
+  it('accepts authenticated multipart gzip bytes for preview, and never writes before apply', async () => {
+    const { gzipSync } = await import('node:zlib');
+    const { NextRequest } = await import('next/server');
+    const { POST } = await import('@/app/api/admin/marketplace-sync/route');
+    function request(campaignId='10240') {
+      const form = new FormData();
+      form.append('source', source);
+      form.append('dryRun','true');
+      form.append('feed', new File([Uint8Array.from(gzipSync(feed.toString().replace('10240',campaignId)))], 'feed.csv.gz'));
+      return new NextRequest('https://example.test/api/admin/marketplace-sync', { method:'POST', body:form });
+    }
+    mockAuth.allowed=false;
+    expect((await POST(request())).status).toBe(401);
+    mockAuth.allowed=true;
+    const response=await POST(request());
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ok:true,dryRun:true,source,report:{matched:1,priceDown:1}});
+    expect(price()).toBe(100);
+    expect(storedCount()).toBe(0);
+    expect(await (await POST(request('10364'))).json()).toMatchObject({ok:false});
+    expect(price()).toBe(100);
+    expect(storedCount()).toBe(0);
   });
 
   it('rejects a different campaign before storing its data', async () => {

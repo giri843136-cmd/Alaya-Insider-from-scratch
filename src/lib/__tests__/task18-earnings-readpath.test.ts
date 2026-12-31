@@ -162,6 +162,20 @@ describe('TASK 18 read path: the analytics API answers "what is earning"', () =>
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.earning.topProducts30d.length).toBeGreaterThan(0);
+    expect(body.topProducts.find((p:any)=>p.slug==='earns-a-lot')).toMatchObject({id:'ep-1'});
+  });
+
+  it('counts published descendant products once under their real department', async () => {
+    const d=db();
+    d.prepare("INSERT INTO categories(id,name,slug,parent_id) VALUES ('test-dept','Test department','test-dept',NULL),('test-child','Test category','test-child','test-dept')").run();
+    d.prepare("UPDATE products SET category_id='test-child' WHERE id='ep-1'").run();
+    d.prepare("UPDATE products SET category_id='test-dept',subcategory_id='test-child' WHERE id='ep-2'").run();
+    d.prepare("INSERT INTO products(id,name,slug,category_id,status) VALUES ('test-draft','Draft','test-draft','test-child','draft')").run();
+    const { GET }=await import('@/app/api/admin/analytics/route');
+    holder.auth=`Bearer ${adminToken}`;
+    const response=await GET();
+    expect(response.status).toBe(200);
+    expect((await response.json()).topCategories.find((x:any)=>x.slug==='test-dept')).toMatchObject({product_count:2});
   });
 });
 
