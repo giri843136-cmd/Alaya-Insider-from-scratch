@@ -176,6 +176,63 @@ describe('public product search honours cross-department intent', () => {
     expect((await getProductsPageData({search:exactQuery})).products.map(p=>p.slug)).toEqual(['fixture-face-wash']);
   },120_000);
 
+  it('blocks measured drill, vacuum, bottle and cleanser lookalikes without losing real items', async () => {
+    const db = getDb();
+    const fixtures: [string, string][] = [
+      ['drill-tool','Bosch Cordless Drill 18V'],
+      ['drill-bit','Bosch Masonry Drill Bit Set'],
+      ['drill-jersey','Puma Future Archive T7 Drill Collar Jersey'],
+      ['drill-shoe',"Reebok Liquijet Edgehill Drill M Men's Black Running Shoes"],
+      ['car-vacuum','Portable Car Vacuum Cleaner'],
+      ['vacuum-teapot','Borosil Stainless Steel 1000ml Teapot with Handle Double Wall Vacuum Insulated Thermosteel Carafe'],
+      ['bottle','Cello Grey Stainless Steel Puro Water Bottle (650 ml)'],
+      ['bottle-cover','Swayam Turquoise Cotton 20 Litre Water Dispenser Bottle Covers - Set of 1'],
+      ['water-bottle-lid','Goodhomes Clear Glass Water Bottle with Lid (1000 ml)'],
+      ['vacuum-bottle','Vacuum Insulated Water Bottle'],
+      ['cleanser-device','Vega VHFC-02 3-In-1 Facial Cleanser with Sonic Vibration Technique (Green)'],
+    ];
+    const insert = db.prepare("INSERT INTO products(id,name,slug,status) VALUES (?,?,?,'published')");
+    for (const [id,name] of fixtures) insert.run(id,name,'measured-'+id);
+    const {GET} = require('@/app/api/search/route');
+    const suggest = require('@/app/api/search/suggest/route').GET;
+    const client = { headers: { 'x-real-ip': '192.0.2.3' } };
+    // The existing test set has no drill, car vacuum or bottle products.
+    const cases: [string, string[], string[]][] = [
+      ['drill',['drill-tool'],['drill-jersey','drill-shoe','drill-bit']],
+      ['drill bit',['drill-bit'],['drill-jersey','drill-tool']],
+      ['car vacuum',['car-vacuum'],['vacuum-teapot','vacuum-bottle']],
+      ['water bottle',['bottle','water-bottle-lid','vacuum-bottle'],['bottle-cover']],
+      ['vacuum insulated water bottle',['vacuum-bottle'],['vacuum-teapot','car-vacuum']],
+      ['water bottle cover',['bottle-cover'],['bottle','water-bottle-lid']],
+      ['face wash',[],['cleanser-device']],
+    ];
+    try {
+      for (const [query,positive,negative] of cases) {
+        const path = '?q='+encodeURIComponent(query);
+        const response = await GET(new NextRequest('http://localhost/api/search'+path,client));
+        const suggestions = await suggest(new NextRequest('http://localhost/api/search/suggest'+path,client));
+        expect(response.status).toBe(200);
+        expect(suggestions.status).toBe(200);
+        const body = await response.json() as { products:{slug:string}[] };
+        const grid = await getProductsPageData({search:query});
+        const suggested = await suggestions.json() as {suggestions:{type:string;href:string}[]};
+        const catalog = loadSearchCatalog(db as never);
+        const extra = searchPublishedProducts(db as never, query, 40, departmentResolver(catalog.categories), false);
+        const local = buildSuggestions({...catalog, products:mergeProducts(extra,catalog.products)}, query);
+        for (const slugs of [
+          body.products.map(p=>p.slug), grid.products.map(p=>p.slug),
+          suggested.suggestions.filter(x=>x.type==='product').map(x=>x.href.replace('/product/','')),
+          local.suggestions.filter(x=>x.type==='product').map(x=>x.href.replace('/product/','')),
+        ]) {
+          for (const id of negative) expect(slugs).not.toContain('measured-'+id);
+          for (const id of positive) expect(slugs).toContain('measured-'+id);
+        }
+      }
+    } finally {
+      for (const [id] of fixtures) db.prepare('DELETE FROM products WHERE id=?').run(id);
+    }
+  },120_000);
+
   const cases: [string, string[]][] = [
     ['shirt',['formal']], ['t shirt',['tee','mouse-shirt','book-tee']], ['t-shirt',['tee','mouse-shirt','book-tee']], ['iphone 16 case',[]],
     ['smart watch',['smart','timex']], ['smartwatch',['smart','timex']],

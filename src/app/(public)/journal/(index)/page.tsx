@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import BuyingGuideLinks from '@/components/public/BuyingGuideLinks';
 import type { CSSProperties } from 'react';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
@@ -70,6 +71,8 @@ export default async function JournalPage(props: Props) {
         <h1 className="shop-h1">Guides &amp; notes</h1>
         <p className="section-subtitle">Buying guides and considered notes to help you choose well.</p>
       </header>
+
+      {!activeCategory && !searchQ && page === 1 && <BuyingGuideLinks showJournalLink={false} />}
 
       {nonEmpty.length > 0 && (
         <div className="mb-9 flex flex-wrap gap-2">

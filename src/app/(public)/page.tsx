@@ -2,6 +2,7 @@ import {listingPhoto} from '@/lib/supplier-photo-lookup';
 import PersonalRail from '@/components/looks/PersonalRail';
 import { departmentSelection } from '@/lib/catalogue-selection';
 import Link from 'next/link';
+import BuyingGuideLinks from '@/components/public/BuyingGuideLinks';
 import Image from 'next/image';
 import CollectionCard from '@/components/public/CollectionCard';
 import { headers } from 'next/headers';
@@ -298,6 +299,8 @@ export default async function HomePage() {
           <Link href="/compare"><strong>Compare your picks</strong><span>Make a considered choice</span></Link>
           <Link href="/saved"><strong>Your saved items</strong><span>Keep favourites close</span></Link>
         </nav>
+
+        <div className="container-page"><BuyingGuideLinks /></div>
 
         <RecentlyViewed />
 
