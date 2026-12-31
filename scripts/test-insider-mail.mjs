@@ -16,7 +16,7 @@ globalThis.mailTest=async mail=>{if(!fail)out.push(mail);return {success:!fail}}
 const load=code=>import('data:text/javascript;base64,'+Buffer.from(stripTypeScriptTypes(code)).toString('base64'));
 const api=await load(mocks+'\n'+source);
 globalThis.insiderTest=api;
-const route=await load(`const {requestLetter}=globalThis.insiderTest,getDb=()=>globalThis.dbTest,ensureDbReady=()=>{},isEmailConfigured=()=>true,NextResponse=Response,rateLimit=()=>({allowed:true}),getClientIP=()=>'',readJsonBody=async req=>({ok:true,body:await req.json()}),validateNewsletter=value=>({ok:true,value}),uuid=()=>crypto.randomUUID();\n`+readFileSync('src/app/api/newsletter/route.ts','utf8').replace(/^import .*$/gm,''));
+const route=await load(`const origins={showroom:'https://example.invalid'};const {requestLetter}=globalThis.insiderTest,getDb=()=>globalThis.dbTest,ensureDbReady=()=>{},isEmailConfigured=()=>true,NextResponse=Response,rateLimit=()=>({allowed:true}),getClientIP=()=>'',readJsonBody=async req=>({ok:true,body:await req.json()}),validateNewsletter=value=>({ok:true,value}),uuid=()=>crypto.randomUUID();\n`+readFileSync('src/app/api/newsletter/route.ts','utf8').replace(/^import .*$/gm,''));
 const post=()=>route.POST(new Request('https://alayainsider.com/api/newsletter',{method:'POST',body:JSON.stringify({email:'test@example.invalid',firstName:'',source:'test'})}));
 const token=()=>new URL(out.at(-1).text.split('\n').find(s=>s.includes('manage?'))).searchParams.get('token');
 const active=()=>db.prepare('SELECT is_active FROM newsletter_subscribers').get().is_active;
