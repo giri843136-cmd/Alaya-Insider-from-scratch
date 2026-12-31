@@ -12,6 +12,15 @@ const read = (rel: string) => fs.readFileSync(path.join(process.cwd(), rel), 'ut
 const editor = read('src/components/admin/ProductEditor.tsx');
 
 describe('the three dropdowns', () => {
+  test('editor uses lightweight authenticated options and does not reveal an editable empty record after failed load', () => {
+    expect(editor).toContain('/api/admin/categories?flat=true&admin=true&options=1');
+    expect(editor).toContain('/api/admin/brands?options=1');
+    expect(editor).toContain('controller.abort()');
+    expect(editor).toContain('d.product.id !== productId');
+    expect(editor).toContain('if (loadError) return');
+    expect(editor).toContain('Retry product editor');
+    expect(editor).toContain('if (active) setLoading(false)');
+  });
   test('each level is labelled with its own word', () => {
     expect(editor).toContain('>Department</label>');
     expect(editor).toContain('>Category</label>');

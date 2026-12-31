@@ -56,11 +56,14 @@ export interface CatalogueCounts {
   archivedDeleted: number;
 }
 
-export function formatPriceCell(value: unknown): string {
+export function formatPriceCell(value: unknown, currency: unknown = 'USD'): string {
   if (value === null || value === undefined) return PRICE_ABSENT;
   if (typeof value !== 'number' || !Number.isFinite(value)) return PRICE_ABSENT;
   if (value <= 0) return value === 0 ? PRICE_UNSET : PRICE_ABSENT;
-  return `$${value.toFixed(2)}`;
+  const code = typeof currency === 'string' ? currency.trim().toUpperCase() : '';
+  if (code === 'INR') return `₹${value.toFixed(2)}`;
+  if (code === 'USD') return `$${value.toFixed(2)}`;
+  return /^[A-Z]{3}$/.test(code) ? `${code} ${value.toFixed(2)}` : `${value.toFixed(2)} (currency unknown)`;
 }
 
 /**

@@ -493,7 +493,7 @@ Each row returns to its pre-archive status: a row that was published comes back 
                         <span className="text-[12.5px] text-gray-400">Not placed</span>
                       )}
                     </td>
-                    <td className="p-3 text-gray-700">{formatPriceCell(p.current_price)}</td>
+                    <td className="p-3 text-gray-700">{formatPriceCell(p.current_price, p.currency ?? '')}</td>
                     <td className="p-3 hidden lg:table-cell">
                       <span className={`text-xs px-2 py-0.5 rounded-full ${
                         p.status === 'published' ? 'bg-green-50 text-green-700' :

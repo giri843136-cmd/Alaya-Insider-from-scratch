@@ -397,6 +397,10 @@ describe('INCIDENT: the admin price column never presents an absent value as an 
     expect(formatPriceCell(undefined)).toBe('—');
     expect(formatPriceCell(12.5)).toBe('$12.50');
     expect(formatPriceCell(1299)).toBe('$1299.00');
+    expect(formatPriceCell(1499,'INR')).toBe('₹1499.00');
+    expect(formatPriceCell(1499,'')).toBe('1499.00 (currency unknown)');
+    expect(formatPriceCell(1499,'EUR')).toBe('EUR 1499.00');
+    expect(formatPriceCell(0,'INR')).toMatch(/no price|not priced|—/i);
     expect(formatPriceCell(-3)).toBe('—');
   });
 });

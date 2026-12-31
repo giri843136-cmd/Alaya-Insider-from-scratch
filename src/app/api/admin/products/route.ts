@@ -3,6 +3,7 @@ import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
 import { clampInt } from '@/lib/query-int';
+import { normalizeSearchInput, searchPattern } from '@/lib/search-input';
 import { v4 as uuid } from 'uuid';
 import slugify from 'slugify';
 import { getPurgedSlug } from '@/lib/product-purge';
@@ -200,7 +201,7 @@ export async function GET(req: NextRequest) {
   const page = clampInt(url.searchParams.get('page'), 1, 1, 100000);
   const limit = clampInt(url.searchParams.get('limit'), 20, 1, 100);
   const offset = (page - 1) * limit;
-  const search = url.searchParams.get('search') || '';
+  const search = normalizeSearchInput(url.searchParams.get('search')).query;
   const category = url.searchParams.get('category') || '';
   const brand = url.searchParams.get('brand') || '';
   const status = url.searchParams.get('status') || '';
@@ -228,9 +229,11 @@ export async function GET(req: NextRequest) {
   }
 
   if (search) {
-    where.push('(p.name LIKE ? OR p.short_description LIKE ? OR b.name LIKE ? OR p.tags LIKE ?)');
-    const s = `%${search}%`;
-    params.push(s, s, s, s);
+    // Supplier SKU, slug and internal id identify exact variants in the admin.
+    // Escape LIKE wildcards rather than accidentally broadening a pasted SKU.
+    where.push("(p.name LIKE ? ESCAPE '!' OR p.short_description LIKE ? ESCAPE '!' OR b.name LIKE ? ESCAPE '!' OR p.tags LIKE ? ESCAPE '!' OR p.sku LIKE ? ESCAPE '!' OR p.slug LIKE ? ESCAPE '!' OR p.id = ?)");
+    const s = searchPattern(search);
+    params.push(s, s, s, s, s, s, search);
   }
 
   if (category) {
