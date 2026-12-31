@@ -24,7 +24,7 @@ export function mailDb(){
 const join = ' FROM newsletter_subscribers s JOIN insider_delivery d ON d.subscriber_id=s.id ';
 const columns = 'SELECT s.id,s.email,d.generation,d.requested,d.confirmed,d.last_sent';
 function link(r:Reader, action:string){
-  return host+'/api/newsletter/manage?'+new URLSearchParams({id:r.id,action,token:sign(action,r.id,r.generation)});
+  return host+'/insider/manage?'+new URLSearchParams({id:r.id,action,token:sign(action,r.id,r.generation)});
 }
 function escapeHtml(s:string){
   return s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');

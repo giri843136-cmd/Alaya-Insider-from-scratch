@@ -63,7 +63,7 @@ async function subscribe(req: NextRequest) {
     if(!await requestLetter(reader.id))return NextResponse.json({message:'Your request is saved. Email delivery is delayed. Please try again tomorrow if no confirmation arrives.'},{status:202});
     return accepted();
   } catch {
-    return NextResponse.json({error:'We could not save your subscription. Please try again.'},{status:503});
+    return NextResponse.json({error:'We could not save your subscription. Please try again.'},{status: 503});
   }
 }
 
