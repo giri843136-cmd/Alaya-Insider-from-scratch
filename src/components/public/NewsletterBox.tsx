@@ -76,8 +76,8 @@ export default function NewsletterBox({ title = 'Get the Good Finds First', subt
         </button>
       </form>
       {status === 'error' && <p className="mt-3 text-[12px] text-red-400" role="alert">{message}</p>}
-      <p className={`mt-4 text-[10.5px] ${dark ? 'text-white/25' : 'text-ink-muted/50'}`}>
-        No spam. Unsubscribe anytime. See our <Link href="/privacy-policy" className="underline underline-offset-2 hover:opacity-80">privacy policy</Link>.
+      <p className={`mt-4 text-[14px] ${dark ? 'text-white/80' : 'text-ink-muted/50'}`}>
+        Confirm by email to get a welcome letter and up to one weekly edit. Unsubscribe anytime. See our <Link href="/privacy-policy" className="underline underline-offset-2 hover:opacity-80">privacy policy</Link>.
       </p>
     </div>
   );
