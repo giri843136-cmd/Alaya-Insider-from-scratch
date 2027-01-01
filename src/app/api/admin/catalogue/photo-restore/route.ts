@@ -1,3 +1,4 @@
+import {previewRecycle,recycleChunk} from '@/lib/photo-recycle';
 import { NextResponse } from 'next/server';
 import { mkdirSync,openSync,closeSync,writeFileSync,readFileSync,fsyncSync,statfsSync,lstatSync } from 'node:fs';
 import path from 'node:path';
@@ -76,7 +77,8 @@ export async function POST(request:Request){
   }catch{return reply({error:'Invalid review document.'},400);}
   let input;
   try{input=JSON.parse(Buffer.concat(parts).toString('utf8'));}catch{return reply({error:'Invalid JSON.'},400);}
-  if(!input || !['preview','apply'].includes(input.action) ||
+  if(!input || !['preview','apply','previewRecycle','recycle'].includes(input.action) ||
+    (input.action==='recycle' && (typeof input.token!=='string'||input.confirm!=='RECYCLE UNCHANGED DRAFTS')) ||
     (input.action==='apply' && (typeof input.token!=='string'||input.confirm!=='RESTORE REVIEWED ORIGINALS')))
     return reply({error:'Explicit preview and apply confirmation required.'},400);
   try{
@@ -86,9 +88,15 @@ export async function POST(request:Request){
     const secret=getAuthSecret();
     assertUsableSessionSecret(secret);
     const hold=input.hold_batch===undefined?undefined:loadHold(db,input.hold_batch);
+    const recycle=input.action==='recycle'||input.action==='previewRecycle';
+    if(recycle){
+      if(!hold)return reply({error:'An original hold batch is required.'},400);
+      if(input.action==='previewRecycle')return reply(previewRecycle(db,hold,user.id,secret));
+    }else{
     const preview=previewPhotoRestore(db,input,user.id,secret,hold);
     await validateDecodedPhotos(preview.entries);
     if(input.action==='preview')return reply(preview);
+    }
     const loc=resolveDbLocation();
     if(!loc.external || loc.recovery!=='ok' || path.resolve(db.name)!==path.resolve(loc.path) || !resolveMediaStorage().persistent)
       return reply({error:'A healthy persistent database and media store are required.'},409);
@@ -96,12 +104,15 @@ export async function POST(request:Request){
     mkdirSync(dir,{recursive:true,mode:0o700});
     const disk=statfsSync(dir);
     if(disk.bavail*disk.bsize<2*1024**3)return reply({error:'Insufficient free space for a safe update.'},409);
-    const result=applyPhotoRestore(db,input,user.id,secret,input.token,(manifest,id)=>{
+    const save=(manifest:string,id:string)=>{
       const file=path.join(dir,id+'.json');
       const fd=openSync(file,'wx',0o600);
       try{writeFileSync(fd,manifest);fsyncSync(fd);}finally{closeSync(fd);}
       if(readFileSync(file,'utf8')!==manifest)throw new Error('Recovery verification failed');
-    },input.hold_batch===undefined?undefined:loadHold(db,input.hold_batch));
+    };
+    const result=recycle&&hold
+      ? recycleChunk(db,hold,user.id,secret,input.offset,input.token,save)
+      : applyPhotoRestore(db,input,user.id,secret,input.token,save,input.hold_batch===undefined?undefined:loadHold(db,input.hold_batch));
     invalidateSearchIndex();
     invalidateContent('product');
     return reply(result);
