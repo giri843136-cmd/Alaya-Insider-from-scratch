@@ -397,6 +397,7 @@ export default async function HomePage() {
                   <div className="mt-4 border-t border-cardline pt-4">
                     <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-warm">{featuredPick.brand_name || editionLabel}</p>
                     <h3 className="mt-1 text-[17px] font-semibold leading-snug text-[#0f1111]">{featuredPick.name}</h3>
+                    {featuredPick.global_market_scope==='us_only'&&<p className="text-xs text-ink-muted">United States only</p>}
                     {featuredPick.category_name && (
                       <p className="mt-0.5 text-[12.5px] text-ink-muted">{featuredPick.category_name}</p>
                     )}

@@ -281,7 +281,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               page keeps its place, the link stays honest, and the reader is
               given somewhere to go rather than a dead tap. No price is
               printed — the no-price policy holds even here. */}
-          {product.global_market_scope==='us_only'&&<p className="mb-3 rounded-md border border-line p-3 text-sm text-ink-muted">United States only. This merchant's offer is intended for United States shoppers; confirm delivery eligibility directly with the retailer.</p>}
+          {product.global_market_scope==='us_only'&&<p className="mb-3 rounded-md border border-line p-3 text-sm text-ink-muted">United States only. This merchant&apos;s offer is intended for United States shoppers; confirm delivery eligibility directly with the retailer.</p>}
           {soldOut && (
             <div className="mt-6 rounded-xl border border-line-strong bg-paper p-4" role="status">
               <p className="text-sm font-medium text-ink">Out of stock at the retailer</p>

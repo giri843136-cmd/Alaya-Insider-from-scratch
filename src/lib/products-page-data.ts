@@ -338,15 +338,17 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
  * only (id/name/slug/parent linkage — no admin fields).
  */
 type Facets = {categories: any[]; brands: any[]; hasPrice: boolean; hasRating: boolean};
-const facetCache = new WeakMap<object, {revision:number; until:number; key:string; value:Facets}>();
+type FacetEntry={revision:number;until:number;value:Facets};
+const facetCache = new WeakMap<object,Map<string,FacetEntry>>();
 
 export function getFilterFacets(country?:string|null): Facets {
   ensureDbReady();
   const db = getDb();
   const revision = getCatalogueRevision(db);
-  const prior = facetCache.get(db);
   const region=regionalCatalogueSql(country,''), currency=marketPriceCurrency(country),key=region+String(currency);
-  if (prior && prior.key===key && revision === prior.revision && prior.until > Date.now()) return prior.value;
+  const cache=facetCache.get(db)??new Map<string,FacetEntry>();
+  const prior=cache.get(key);
+  if (prior && revision === prior.revision && prior.until > Date.now()) return prior.value;
   // A FACET IS A FILTER, NOT A TAXONOMY BROWSER.
   //
   // A category or brand that holds no live product is not offered: clicking it
@@ -408,7 +410,7 @@ export function getFilterFacets(country?:string|null): Facets {
     hasRating: Number(probe?.rated ?? 0) > 0,
   };
   if (revision !== null) {
-    facetCache.set(db, {revision, until: Date.now() + 30_000, key,value});
+    cache.set(key,{revision,until:Date.now()+30_000,value});facetCache.set(db,cache);
   }
   return value;
 }
