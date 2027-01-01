@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "13894dd5a79e0e3b8980357269cfac5cc567673a",
-  "branch": "fix/predeploy-copy-retention-20270102",
-  "committedAt": "2027-01-02T00:35:25+05:30",
+  "commit": "6c7f684fb5ed887f12c64130fd62448383a838a9",
+  "branch": "fix/offsite-backup-compress-snapshot-20270102-stacked",
+  "committedAt": "2027-01-02T00:35:26+05:30",
   "dirty": false,
-  "generatedAt": "2027-01-01T19:05:26.387Z",
+  "generatedAt": "2027-01-01T19:05:27.342Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
   "fileCount": 2561,
-  "digest": "c10c89fdc42be5ab09a47c81c5d820912eecbc9493fc7384297b7cd3ab80a73e",
+  "digest": "09d290142457537d68ae0fa6aa43e5b5d36b407e393388236bc2f1a4e936bf1b",
   "files": [
     {
       "p": ".env.example",
@@ -767,8 +767,8 @@
     },
     {
       "p": "docs/IMPLEMENTATION_LOG.md",
-      "h": "dfa3466ce515b03fdae88be17d8a3ad1a84ca19bdd64df4e148630ae63453c68",
-      "s": 44164
+      "h": "fe4e90d40fdf7752d7add837256d4afb0eb3d69a1b533e9ffff362f84b88db25",
+      "s": 44701
     },
     {
       "p": "docs/IMPORT-DEPLOY-RUNBOOK.md",
@@ -827,8 +827,8 @@
     },
     {
       "p": "docs/OFFSITE-BACKUP.md",
-      "h": "30cff58004d1277f144f893a29a8d2863a114e005ad3eb5698db9d6702e338d3",
-      "s": 5142
+      "h": "e5a629523c47ec69b0becfb32ec7101c660555f62bd8b2f47feb767a39f06791",
+      "s": 5375
     },
     {
       "p": "docs/PERF-AUDIT.md",
@@ -947,8 +947,8 @@
     },
     {
       "p": "docs/TEST_RESULTS.md",
-      "h": "e07778742dd10258343d1376889a561d885f1fd221e26ad069ec8dc7bb88f88b",
-      "s": 25983
+      "h": "d12b33546f6bb0f6ac3760d61691e188fd9c54777316c7fd6c262ec2406c98c5",
+      "s": 26215
     },
     {
       "p": "docs/TRACKIER-CAMPAIGNS.md",
@@ -9522,8 +9522,8 @@
     },
     {
       "p": "src/lib/__tests__/backup-snapshot-is-split.guard.test.ts",
-      "h": "c61d9d50b41156fc51d19420e3828514a7b120e3efc034e3d422463a4c733d19",
-      "s": 2681
+      "h": "018d8914a2af8369c9082e2606ac3c100aaef940d52272d5dc59643974c29ea2",
+      "s": 2903
     },
     {
       "p": "src/lib/__tests__/backup-verification-lease.test.ts",
@@ -10347,8 +10347,8 @@
     },
     {
       "p": "src/lib/__tests__/offsite-backup.guard.test.ts",
-      "h": "7138b9e04b98a24e25788cb04e6ffabace927aa1ff2a4660ddbce8ff010dd3ed",
-      "s": 26998
+      "h": "1ece69964e05cb9216f1044477e88219e47184ca46e95d782d268340396017ba",
+      "s": 27577
     },
     {
       "p": "src/lib/__tests__/og-meta.guard.test.ts",
@@ -12117,8 +12117,8 @@
     },
     {
       "p": "src/lib/offsite-backup.ts",
-      "h": "5a12198dc1f2047a998fb1b03125da23db4ee77463b31c55af73b7f024a4b3fb",
-      "s": 31066
+      "h": "d1b6ec25e4d576531a3dd8d2e48b3d6e4f06155e71823dde139c1eac3f8686b3",
+      "s": 31649
     },
     {
       "p": "src/lib/onelink-server.ts",
