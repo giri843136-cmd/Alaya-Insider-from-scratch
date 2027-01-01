@@ -164,13 +164,6 @@ export default function ProductCard({ product, index = 0, bestMatch = false }: P
           <Link href={href} className="line-clamp-2 break-words transition-colors duration-300 group-hover:text-plum">{p.name}</Link>
         </h3>
 
-        {/* Price-reduced fact, number-free: same recorded-price comparison
-            the PDP prints. No price is quoted here — the PDP's "last checked"
-            wording still owns that honesty. */}
-        {Number(p.previous_price) > 0 && Number(p.current_price) > 0 && Number(p.previous_price) > Number(p.current_price) && (
-          <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-sage">Price reduced at retailer</p>
-        )}
-
         <Link href={href} className="shop-detail-link" aria-label={'View details for ' + p.name}>
           View details <span aria-hidden="true">→</span>
         </Link>

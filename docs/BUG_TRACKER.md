@@ -211,3 +211,9 @@ See [release scope and checks](SHOPPING-QUALITY-DEC26.md).
 ## Insider Letter · 2026-12-31 · PR #489
 
 Addressed the signup route saving addresses without sending mail. Failed confirmations remain pending, with retries for up to 24 hours when SMTP is configured.
+
+## Product discovery · 2027-01-01 · base 752fadd
+
+The public Marshall speaker suggested a backpack and bedside lamp. Narrowed the candidate pool to audio accessories and removed stale discount badges.
+
+Follow-up to 57cd982 (local build passed). Reproduced sandals for “power bank” on production. Added compound noun and accessory filtering in product-search-relevance, with 73 cross-department tests passing on isolated data. Targeted lint and type check passed. No catalogue writes. Live verification pending.

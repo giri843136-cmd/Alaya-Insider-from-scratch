@@ -267,3 +267,9 @@ See [release scope and checks](SHOPPING-QUALITY-DEC26.md).
 ## Insider Letter · 2026-12-31 · PR #489
 
 Added a five-minute process timer with database claims, a 30-second initial delay and a weekly limit. Only confirmed subscriptions are eligible. The protected cron route is optional.
+
+## Product discovery · 2027-01-01 · base 752fadd
+
+Grouped accessory candidates in one query, applied store preference to dual-market products and gated availability and price reductions on recent matching retailer evidence.
+
+Follow-up to 57cd982 (local build passed). Reproduced sandals for “power bank” on production. Added compound noun and accessory filtering in product-search-relevance, with 73 cross-department tests passing on isolated data. Targeted lint and type check passed. No catalogue writes. Live verification pending.

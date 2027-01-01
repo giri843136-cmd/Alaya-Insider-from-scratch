@@ -229,3 +229,11 @@ See [release scope and checks](SHOPPING-QUALITY-DEC26.md).
 ## Insider Letter · 2026-12-31 · PR #489
 
 Node 22 isolated SQLite tests passed for opt-in, duplicate signup, expiration, concurrent welcome claims, weekly delivery, failed confirmation retry and unsubscribe. GitHub production build passed at 1d62815 before scheduler integration. No customer messages sent.
+
+## Product discovery · 2027-01-01 · base 752fadd
+
+37 targeted tests passed on Node 22. Type checking and targeted lint passed. Both live sitemap parts parsed with 58,291 distinct locations. This count does not measure indexing.
+
+Follow-up to 57cd982 (local build passed). Reproduced sandals for “power bank” on production. Added compound noun and accessory filtering in product-search-relevance, with 73 cross-department tests passing on isolated data. Targeted lint and type check passed. No catalogue writes. Live verification pending.
+
+CI at 1f76893 reported 3,856 passing and one failing year-dependent title assertion on January 1. Anchored the fixture and added the 2027 expiration assertion. All eight title tests and targeted lint passed locally. Production SEO logic unchanged.

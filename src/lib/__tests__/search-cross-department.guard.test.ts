@@ -179,6 +179,10 @@ describe('public product search honours cross-department intent', () => {
   it('blocks measured drill, vacuum, bottle and cleanser lookalikes without losing real items', async () => {
     const db = getDb();
     const fixtures: [string, string][] = [
+      ['power-shoe',"Power by Bata Men's Grey Floater Sandals"],
+      ['power-pack','10000mAh Power Bank with built in cable'],
+      ['power-case','Power Bank Travel Case'],
+      ['power-pack-compact','Pocket Powerbank 5000mAh'],
       ['drill-tool','Bosch Cordless Drill 18V'],
       ['drill-bit','Bosch Masonry Drill Bit Set'],
       ['drill-jersey','Puma Future Archive T7 Drill Collar Jersey'],
@@ -198,6 +202,9 @@ describe('public product search honours cross-department intent', () => {
     const client = { headers: { 'x-real-ip': '192.0.2.3' } };
     // The existing test set has no drill, car vacuum or bottle products.
     const cases: [string, string[], string[]][] = [
+      ['power bank',['power-pack','power-pack-compact'],['power-case','power-shoe']],
+      ['powerbank',['power-pack','power-pack-compact'],['power-case','power-shoe']],
+      ['power bank case',['power-case'],['power-pack','power-shoe']],
       ['drill',['drill-tool'],['drill-jersey','drill-shoe','drill-bit']],
       ['drill bit',['drill-bit'],['drill-jersey','drill-tool']],
       ['car vacuum',['car-vacuum'],['vacuum-teapot','vacuum-bottle']],

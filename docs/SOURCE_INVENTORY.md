@@ -182,3 +182,9 @@ See [release scope and checks](SHOPPING-QUALITY-DEC26.md).
 ## Insider Letter · 2026-12-31 · PR #489
 
 Newsletter routes live under src/app/api/newsletter and src/app/api/cron/insider. The backend uses src/lib/insider-mail.ts, src/lib/init.ts and src/lib/insider-origin.json. Run node scripts/test-insider-mail.mjs for the isolated checks.
+
+## Product discovery · 2027-01-01 · base 752fadd
+
+Purchase checks and retailer evidence live in src/lib/purchase-checks.ts. The related accessory query is in src/lib/complements.ts. Tests use isolated fixtures.
+
+Follow-up to 57cd982 (local build passed). Reproduced sandals for “power bank” on production. Added compound noun and accessory filtering in product-search-relevance, with 73 cross-department tests passing on isolated data. Targeted lint and type check passed. No catalogue writes. Live verification pending.
