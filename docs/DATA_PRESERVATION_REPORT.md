@@ -187,3 +187,5 @@ The application creates insider_delivery if missing and keeps existing newslette
 ## Product discovery · 2027-01-01 · base 752fadd
 
 No database, product, image or affiliate record writes in the shopping changes. The live backup monitor reported storage and egress quota restrictions.
+
+Follow-up to 57cd982 (local build passed). Reproduced sandals for “power bank” on production. Added compound noun and accessory filtering in product-search-relevance, with 73 cross-department tests passing on isolated data. Targeted lint and type check passed. No catalogue writes. Live verification pending.

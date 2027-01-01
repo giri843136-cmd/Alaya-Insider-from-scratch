@@ -233,3 +233,5 @@ Node 22 isolated SQLite tests passed for opt-in, duplicate signup, expiration, c
 ## Product discovery · 2027-01-01 · base 752fadd
 
 37 targeted tests passed on Node 22. Type checking and targeted lint passed. Both live sitemap parts parsed with 58,291 distinct locations. This count does not measure indexing.
+
+Follow-up to 57cd982 (local build passed). Reproduced sandals for “power bank” on production. Added compound noun and accessory filtering in product-search-relevance, with 73 cross-department tests passing on isolated data. Targeted lint and type check passed. No catalogue writes. Live verification pending.

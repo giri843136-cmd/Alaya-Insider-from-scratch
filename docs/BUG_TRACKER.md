@@ -215,3 +215,5 @@ Addressed the signup route saving addresses without sending mail. Failed confirm
 ## Product discovery · 2027-01-01 · base 752fadd
 
 The public Marshall speaker suggested a backpack and bedside lamp. Narrowed the candidate pool to audio accessories and removed stale discount badges.
+
+Follow-up to 57cd982 (local build passed). Reproduced sandals for “power bank” on production. Added compound noun and accessory filtering in product-search-relevance, with 73 cross-department tests passing on isolated data. Targeted lint and type check passed. No catalogue writes. Live verification pending.

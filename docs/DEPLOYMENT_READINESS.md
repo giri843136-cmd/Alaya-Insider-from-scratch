@@ -230,3 +230,5 @@ Check SMTP_HOST, SMTP_USER, SMTP_PASS, sender address and AUTH_SECRET. Use GET /
 ## Product discovery · 2027-01-01 · base 752fadd
 
 Verify speaker, air fryer, fashion and beauty pages and both sitemap parts after deployment. Keep the current hosting subscription unchanged.
+
+Follow-up to 57cd982 (local build passed). Reproduced sandals for “power bank” on production. Added compound noun and accessory filtering in product-search-relevance, with 73 cross-department tests passing on isolated data. Targeted lint and type check passed. No catalogue writes. Live verification pending.

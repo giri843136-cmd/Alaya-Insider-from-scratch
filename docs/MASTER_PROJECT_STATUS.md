@@ -201,3 +201,5 @@ The Insider Letter now schedules mail on the Node server. Confirm SMTP delivery 
 ## Product discovery · 2027-01-01 · base 752fadd
 
 Product pages now offer purchase checks for eight shopping contexts and distinguish suggested accessories from confirmed model fit.
+
+Follow-up to 57cd982 (local build passed). Reproduced sandals for “power bank” on production. Added compound noun and accessory filtering in product-search-relevance, with 73 cross-department tests passing on isolated data. Targeted lint and type check passed. No catalogue writes. Live verification pending.

@@ -25,6 +25,7 @@ const TYPES: readonly (readonly string[])[] = [
   ['magnet','magnets'], ['organizer','organizers','organiser','organisers'], ['mat','mats'],
   ['hose','hoses'], ['detergent','detergents'], ['filter','filters'], ['string','strings'],
   ['pick','picks'], ['shelf','shelves'], ['tripod','tripods'],
+  ['power bank','power banks','powerbank','powerbanks'],
   ['phone','phones','smartphone','smartphones','mobile','mobiles','iphone','iphones','cellphone','cellphones'],
   ['tablet','tablets','ipad','ipads'], ['camera','cameras'], ['tv','tvs','television','televisions'],
   ['smartwatch','smartwatches','smart watch','smart watches'], ['watch','watches','smartwatch','smartwatches'],
@@ -142,6 +143,7 @@ const TYPE_RULES: Record<string, TypeRule> = {
   // "Drill" is also a fabric/style word in jerseys and shoes.
   drill:{excluded:['bits','bit','chuck','holder','holders','jersey','jerseys','shirt','shirts','tshirt','tshirts','shoe','shoes','sneaker','sneakers','trouser','trousers','pants','shorts','jacket','jackets','collar','cotton'],categoryNames:['drills','power drills','cordless drills','hammer drills','impact drills']},
   pillow:{excluded:['case','cases','cover','covers','pillowcase','pillowcases'],categoryNames:[]},
+  'power bank': {excluded: ['case','cases','pouch','pouches','cover','covers','holder','holders','organizer','organiser','backpack','backpacks','trolley','suitcase','bag','bags'], categoryNames: []},
   suitcase:{excluded:['cover','covers','strap','straps','tag','tags'],categoryNames:[]},
   candle:{excluded:['holder','holders','stand','stands'],categoryNames:[]},
   dress: {excluded: ['shoes','pants','socks','material','materials','trousers'], categoryNames: []},

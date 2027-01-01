@@ -186,3 +186,5 @@ Newsletter routes live under src/app/api/newsletter and src/app/api/cron/insider
 ## Product discovery · 2027-01-01 · base 752fadd
 
 Purchase checks and retailer evidence live in src/lib/purchase-checks.ts. The related accessory query is in src/lib/complements.ts. Tests use isolated fixtures.
+
+Follow-up to 57cd982 (local build passed). Reproduced sandals for “power bank” on production. Added compound noun and accessory filtering in product-search-relevance, with 73 cross-department tests passing on isolated data. Targeted lint and type check passed. No catalogue writes. Live verification pending.
