@@ -27,7 +27,7 @@ import { normalizeSearchInput } from './search-input';
 import { collapseSynonymousWords } from './search-synonyms';
 import { expandSearchAliases } from './search-aliases';
 import { railLabel } from './rail-product';
-import { autocompleteTypeAlternatives, productTypeIntent, productTypeMatchesName } from './product-search-relevance';
+import { authoredSearchShelf, autocompleteTypeAlternatives, productTypeIntent, productTypeMatchesName } from './product-search-relevance';
 
 export type SuggestionType =
   | 'product'
@@ -56,6 +56,8 @@ export interface SuggestProduct {
   slug: string;
   brand_name?: string | null;
   category_name?: string | null;
+  category_slug?:string|null;
+  category_parent_slug?:string|null;
   /** Department slug — used only to scope suggestions when the visitor narrowed the search. */
   department_slug?: string | null;
 }
@@ -153,6 +155,7 @@ export function buildSuggestions(
   const needle = fold(expandSearchAliases(query));
   const matchQuery = collapseSynonymousWords(expandSearchAliases(query));
   const productNeedle = fold(matchQuery);
+  const exactShelf=authoredSearchShelf(matchQuery);
   const typeIntent = productTypeIntent(matchQuery);
   const fuzzyTypeIntent = productTypeIntent(matchQuery, true);
   // "Bang & Olufsen" must match the way people type it: "bang olufsen".
@@ -175,21 +178,22 @@ export function buildSuggestions(
     }
     return false;
   };
-  const scopedProducts = knowsDept ? catalog.products.filter(p => p.department_slug === dept) : catalog.products;
-  const matches = (q: string, p: SuggestProduct, fuzzy = false) => productTypeMatchesName(q, p.name, p.brand_name, fuzzy, q, p.category_name);
+  const departmentProducts = knowsDept ? catalog.products.filter(p => p.department_slug === dept) : catalog.products;
+  const scopedProducts=exactShelf?departmentProducts.filter(p=>p.category_slug===exactShelf.slug&&p.category_name===exactShelf.name&&p.department_slug===exactShelf.departmentSlug):departmentProducts;
+  const matches = (q: string, p: SuggestProduct, fuzzy = false) => productTypeMatchesName(q, p.name, p.brand_name, fuzzy, q, p.category_name,false,{categorySlug:p.category_slug,parentSlug:p.category_parent_slug,departmentSlug:p.department_slug});
   // An unfinished class is a different situation from a submitted query.
   // Verify every proposed class alternative against a published product in
   // scope. This turns "blue je" into a real, concise search phrase and
   // prevents jewellery headpieces monopolising "headp" when headphones exist.
-  const alternatives = autocompleteTypeAlternatives(matchQuery).filter(q => scopedProducts.some(p => matches(q,p)));
+  const alternatives = (exactShelf?[]:autocompleteTypeAlternatives(matchQuery)).filter(q => scopedProducts.some(p => matches(q,p)));
   const completedProduct = (p: SuggestProduct) => alternatives.some(q => matches(q,p));
   const products = scopedProducts.filter((p) => alternatives.length ? completedProduct(p) : matches(matchQuery,p));
   const fuzzyProducts = scopedProducts.filter((p) => alternatives.length ? completedProduct(p) : matches(matchQuery,p,true));
-  const scopedBrands = knowsDept || typeIntent
+  const scopedBrands = knowsDept || typeIntent || exactShelf
     ? catalog.brands.filter(b => (!knowsDept && fold(b.name) === needle) || products.some(p => fold(p.brand_name || '') === fold(b.name)))
     : catalog.brands;
   const baseScopedCategories = knowsDept ? catalog.categories.filter(c => inScope(c.slug)) : catalog.categories;
-  const scopedCategories = fuzzyTypeIntent?.excluded.length
+  const scopedCategories = exactShelf?baseScopedCategories.filter(c=>c.slug===exactShelf.slug&&c.name===exactShelf.name&&c.parent_slug===exactShelf.parentSlug&&bySlug.get(exactShelf.parentSlug)?.parent_slug===exactShelf.departmentSlug):fuzzyTypeIntent?.excluded.length
     ? baseScopedCategories.filter(category => {
         // Broad category labels may name a compatibility use rather than the
         // requested class (Phone Protection & Charging is not a phone).
@@ -216,8 +220,9 @@ export function buildSuggestions(
     if (name === needle || (compactNeedle && cname === compactNeedle)) score = 100;
     else if (name.startsWith(needle) || (compactNeedle && cname.startsWith(compactNeedle))) score = 90 - Math.min(4, Math.abs(cname.length - compactNeedle.length)); // 86–90
     else if (containsAtWordStart(name, productNeedle)) score = 50;
+    else if (exactShelf) score=54;
     else if (alternatives.length && completedProduct(product)) score = 54;
-    else if (typeIntent && productTypeMatchesName(matchQuery, product.name, product.brand_name, false, query, product.category_name)) score = 53;
+    else if (typeIntent && productTypeMatchesName(matchQuery, product.name, product.brand_name, false, query, product.category_name,false,{categorySlug:product.category_slug,parentSlug:product.category_parent_slug,departmentSlug:product.department_slug})) score = 53;
     else if (foldWords(matchQuery).length > 1 && foldWords(matchQuery).every((word) => foldWords(product.name).some((token) => token.startsWith(word)))) score = 52;
     else continue;
     push({
@@ -329,7 +334,7 @@ export function buildSuggestions(
 
   // ── 10 fuzzy spelling, only when nothing better exists ───────────────────
   let didYouMean: string | null = alternatives[0] && !fold(alternatives[0]).startsWith(needle) ? alternatives[0] : null;
-  const fuzzyAllowed = options.fuzzy !== false && needle.length >= FUZZY_MIN_LENGTH && top.filter((s) => s.score >= 40).length === 0;
+  const fuzzyAllowed = !exactShelf && options.fuzzy !== false && needle.length >= FUZZY_MIN_LENGTH && top.filter((s) => s.score >= 40).length === 0;
   if (fuzzyAllowed) {
     const fuzzy = fuzzyTier({ ...catalog, brands: scopedBrands, categories: scopedCategories }, fuzzyProducts, matchQuery, Math.max(0,room-top.length));
     const seenHref = new Set(top.map((s) => s.href));

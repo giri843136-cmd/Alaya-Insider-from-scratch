@@ -7,7 +7,7 @@ import { refine, type Refinements } from './shop-filters';
 import { atelierMatches } from './atelier-matches';
 import { expandSearchAliases, knownSearchCorrection } from './search-aliases';
 import { collapseSynonymousWords } from './search-synonyms';
-import { SEARCH_PHOTO_ORDER, productTypeFilter, productTypeIntent } from './product-search-relevance';
+import { SEARCH_PHOTO_ORDER, authoredShelfFilter, authoredSearchShelf, productTypeFilter, productTypeIntent } from './product-search-relevance';
 import { normalizeSearchInput, searchPattern } from './search-input';
 import { publicProducts } from '@/lib/public-product';
 import { rankByFuzzy, suggestTerm, foldWords, parseQuery } from '@/lib/fuzzy-match';
@@ -152,8 +152,9 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
   };
 
   const intent = productTypeIntent(search, true);
+  const shelf=authoredSearchShelf(search);
   const likeText = search
-    ? productTypeFilter(search, false, originalSearch) ?? {
+    ? authoredShelfFilter(search) ?? productTypeFilter(search, false, originalSearch) ?? {
         sql: "(p.name LIKE ? ESCAPE '!' OR b.name LIKE ? ESCAPE '!')",
         params: [searchPattern(search), searchPattern(search)],
       }
@@ -214,7 +215,7 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
   let suggestion: string | null = fuzzy ? knownSearchCorrection(budget?.term || typed) : null;
   let fuzzyRank: string[] = [];
 
-  if (!outfit && search && countResult.total === 0) {
+  if (!shelf && !outfit && search && countResult.total === 0) {
     // The same bounded pool /api/search uses (src/lib/search-candidates.ts): a
     // small catalogue scans everything; a large one scans a relevance-filtered
     // slice — the arbitrary LIMIT-500-with-no-ORDER-BY this replaced silently

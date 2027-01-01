@@ -15,7 +15,7 @@ import { FUZZY_POOL_LIMIT, buildFuzzyPool, type PoolDb } from '@/lib/search-cand
 import { normalizeSearchInput, searchPattern } from '@/lib/search-input';
 import { expandSearchAliases, knownSearchCorrection } from '@/lib/search-aliases';
 import { collapseSynonymousWords } from '@/lib/search-synonyms';
-import { SEARCH_PHOTO_ORDER, productTypeFilter, productTypeIntent, productTypeMatchesName } from '@/lib/product-search-relevance';
+import { SEARCH_PHOTO_ORDER, authoredShelfFilter, authoredSearchShelf, productTypeFilter, productTypeIntent, productTypeMatchesName } from '@/lib/product-search-relevance';
 import { rateLimit, getClientIP } from '@/lib/rate-limit';
 import { recordSearchLog } from '@/lib/search-logging';
 import { serviceUnavailable } from '@/lib/api-failure';
@@ -101,7 +101,8 @@ async function handleSearch(req: NextRequest) {
     ? ` AND (p.category_id IN (SELECT id FROM dept_tree) OR p.subcategory_id IN (SELECT id FROM dept_tree))`
     : '';
   const intent = productTypeIntent(q, true);
-  const exactText = productTypeFilter(q, false, originalQuery) ?? {
+  const shelf=authoredSearchShelf(q);
+  const exactText = authoredShelfFilter(q) ?? productTypeFilter(q, false, originalQuery) ?? {
     sql: "(p.name LIKE ? ESCAPE '!' OR b.name LIKE ? ESCAPE '!')",
     params: [s, s],
   };
@@ -141,7 +142,7 @@ async function handleSearch(req: NextRequest) {
   // Only an EMPTY exact result earns a "close matches" claim. Softening a
   // working search (1 exact hit → also show 3 near ones) would dilute the
   // answer and make the UI's sentence untrue.
-  if (rawProducts.length === 0 && foldWords(q).length > 0) {
+  if (!shelf && rawProducts.length === 0 && foldWords(q).length > 0) {
     /**
      * SCALE FIX (2026-11-19 audit): this used to be `LIMIT 500` with no
      * ordering — at 200k products an arbitrary slice, so a product past the
@@ -221,7 +222,7 @@ async function handleSearch(req: NextRequest) {
 
   // Do not invent vaguely similar secondary content for a known product type,
   // or when a real product shelf already answers the shopper.
-  if ((articles as any[]).length === 0 && !intent && products.length === 0) {
+  if ((articles as any[]).length === 0 && !intent && !shelf && products.length === 0) {
     const pool = db.prepare(`
       SELECT id, title, slug, excerpt, featured_image, updated_at, test_method,
              test_period, reviewer_name, reviewer_date, verdict
@@ -257,12 +258,13 @@ async function handleSearch(req: NextRequest) {
     SELECT id, name, slug FROM categories WHERE name LIKE ? ESCAPE '!' LIMIT 5
   `).all(s);
 
-  if ((categories as any[]).length === 0 && !intent && products.length === 0) {
+  if ((categories as any[]).length === 0 && !intent && !shelf && products.length === 0) {
     const pool = db.prepare(`SELECT id, name, slug FROM categories LIMIT 500`).all();
     categories = rankByFuzzy(q, pool as any[], (c: any) => c.name, 5).map((hit) => hit.item);
     if ((categories as any[]).length) secondaryFuzzy = true;
   }
 
+  if(shelf) categories=dept&&dept!==shelf.departmentSlug?[]:(categories as {slug:string}[]).filter(c=>c.slug===shelf.slug);
   if (intent) categories = (categories as {name:string}[]).filter((c) => productTypeMatchesName(q, c.name, null, true, originalQuery, c.name, true));
 
   // Search analytics is privacy-filtered and best-effort; cleanup is bounded
