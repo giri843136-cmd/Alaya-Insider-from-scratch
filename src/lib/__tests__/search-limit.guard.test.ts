@@ -40,7 +40,7 @@ beforeAll(() => {
       short_description TEXT, seo_title TEXT, seo_description TEXT, cta_text TEXT,
       published_at TEXT, is_featured INTEGER, is_trending INTEGER, is_editors_pick INTEGER,
       global_affiliate_url TEXT, india_affiliate_url TEXT, us_affiliate_url TEXT,
-      affiliate_url TEXT, brand_id INTEGER, tags TEXT, status TEXT, deleted_at TEXT
+      affiliate_url TEXT, brand_id INTEGER, tags TEXT, status TEXT, deleted_at TEXT, availability TEXT
     );
     CREATE TABLE articles (
       id INTEGER PRIMARY KEY, title TEXT, slug TEXT, excerpt TEXT, featured_image TEXT,

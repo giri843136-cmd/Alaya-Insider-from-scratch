@@ -1,3 +1,4 @@
+import { wardrobePieces } from '@/lib/outfits';
 import { parseBudget, budgetFilter } from '@/lib/search-budget';
 import { getSearchCatalog } from '@/lib/search-index';
 import {listingPhoto} from '@/lib/supplier-photo-lookup';
@@ -112,7 +113,7 @@ async function handleSearch(req: NextRequest) {
   // set (the whole published catalogue up to 500 rows, which is this site's
   // size by an order of magnitude), ranked in JS. No index, no dependency.
   const PRODUCT_COLUMNS = `
-           p.id, p.name, p.slug, p.primary_image, p.gallery_images, p.image_alt, p.short_description,
+           p.id, p.name, p.slug, p.availability, p.primary_image, p.gallery_images, p.image_alt, p.short_description,
            p.seo_title, p.seo_description, p.cta_text, p.published_at, p.is_featured,
            p.is_trending, p.is_editors_pick,
            p.global_affiliate_url, p.india_affiliate_url, p.us_affiliate_url, p.affiliate_url,
@@ -197,6 +198,17 @@ async function handleSearch(req: NextRequest) {
   const enriched = await enrichProductsWithLivePrice(rawProducts as any[], geo.store);
   // Public allow-list: search responses expose the same shape as /api/products.
   const products = publicProducts(enriched.map(listingPhoto(db)));
+
+  // Ask the outfit builder about this bounded shelf only. Never expose the
+  // underlying market flags, retailer destinations or private product IDs.
+  const candidates = products.filter(p => p.primary_image && p.availability !== 'out_of_stock');
+  if (candidates.length) {
+    const pieces = wardrobePieces(db, candidates.map(p => p.slug));
+    const eligible = new Set(pieces.map(piece => piece.slug));
+    for (const product of candidates) {
+      if (eligible.has(product.slug)) product.styleable = true;
+    }
+  }
 
   let articles = db.prepare(`
     SELECT id, title, slug, excerpt, featured_image, updated_at, test_method,
