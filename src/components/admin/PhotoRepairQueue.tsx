@@ -1,4 +1,5 @@
 'use client';
+import PhotoHoldControls from './PhotoHoldControls';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { adminFetch } from '@/lib/admin-auth-context';
@@ -69,9 +70,10 @@ export default function PhotoRepairQueue(){
     <p className="my-2 text-xs text-stone-600">
       Scans published marketplace IDs, not a sample. Existing supplier filenames are matched exactly;
       local assets are not independently ID-verified. This checks catalogue evidence, not whether a remote image loads.
-      No listings are changed. Products with matching photos in another listing may already display the correct image to shoppers.
+      Scanning alone makes no changes. Products with matching photos in another listing may already display the correct image to shoppers.
     </p>
     {open&&<div>
+      <PhotoHoldControls onChanged={()=>{reset();setPage(1);setVersion(v=>v+1);}}/>
       <div className="my-3 flex flex-wrap items-center gap-2 text-sm">
         <label htmlFor="photo-repair-filter">Show</label>
         <select id="photo-repair-filter" value={filter} onChange={e=>{reset();setFilter(e.target.value as PhotoRepairFilter);setPage(1);}} className="rounded border p-2">

@@ -1,6 +1,6 @@
 import type Database from 'better-sqlite3';
 import { mpIdFromSlug, mpIdFromUrl } from './mp-id';
-import { isCatalogueImage } from './catalogue-photo';
+import { isCatalogueImage, cataloguePhoto } from './catalogue-photo';
 import { expandImageList } from './product-gallery';
 import { supplierPhotoId } from './supplier-photo-lookup';
 
@@ -21,7 +21,7 @@ const published = "status='published' AND deleted_at IS NULL";
 // Count and export every live marketplace listing, not just a sample. Only
 // *existing* permitted supplier filenames qualify as cross-row evidence.
 // Local assets are retained but not claimed to be independently ID-verified.
-export function photoRepairQueue(db:Database.Database, options:{filter:PhotoRepairFilter; page:number; pageSize:number; exportAll?:boolean}){
+export function photoRepairQueue(db:Database.Database, options:{filter:PhotoRepairFilter; page:number; pageSize:number; exportAll?:boolean; onUnresolvedConflict?:(id:string,slug:string,expected:string,recorded:string)=>void}){
   const read = () => {
     const evidence = new Map<string,Evidence>();
     const sources = db.prepare(`SELECT slug,primary_image,gallery_images FROM products
@@ -62,6 +62,9 @@ export function photoRepairQueue(db:Database.Database, options:{filter:PhotoRepa
       else if(gallery.some(url=>local(url,expected)))status='local_gallery';
       else if(cross){status='catalogue_evidence';candidate=cross;}
       else status='needs_supplier_photo';
+      if (status==='needs_supplier_photo' && primaryConflict && options.onUnresolvedConflict && !cataloguePhoto({...row,primary_image:primary})) {
+        options.onUnresolvedConflict(row.id,row.slug,expected,primaryId);
+      }
       summary[status]++;
       if(primaryConflict)summary.primary_conflicts++;
       if(galleryConflicts.length)summary.gallery_conflicts++;
