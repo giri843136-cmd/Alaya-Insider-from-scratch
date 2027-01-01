@@ -98,13 +98,13 @@ function buildUncached(db: ReturnType<typeof getDb>, preserve: boolean): Sitemap
   // Nameless rows are not shoppable (their page answers 404), so they must not
   // be advertised to crawlers — a sitemap entry that 404s is a soft-404 signal.
   const products = db.prepare(
-    "SELECT slug, updated_at, canonical_url FROM products WHERE status = 'published' AND deleted_at IS NULL AND TRIM(COALESCE(name, '')) != '' ORDER BY slug"
+    "SELECT slug, updated_at, canonical_url,global_market_scope FROM products WHERE status = 'published' AND deleted_at IS NULL AND TRIM(COALESCE(name, '')) != '' ORDER BY slug"
   ).all() as any[];
   products.forEach(p => {
     // Product metadata and sitemap must prefer the same URL. Never advertise
     // a duplicate whose effective editorial canonical points elsewhere.
     const own = canonicalFor(`/product/${p.slug}`);
-    const effective = usableCanonical(editorialCanonical(p.slug, p.canonical_url, preserve) as string | null);
+    const effective = p.global_market_scope==='us_only'?null:usableCanonical(editorialCanonical(p.slug, p.canonical_url, preserve) as string | null);
     if (effective && effective !== own) return;
     entries.push({
       url: own,

@@ -2,6 +2,9 @@ import {notFound} from 'next/navigation';
 import Link from 'next/link';
 import {buyingNotes} from '@/lib/buying-notes';
 import {canonicalMeta,ogMeta} from '@/lib/seo';
+import {headers} from 'next/headers';
+import {resolveVisitorStore} from '@/lib/geo';
+import {detectedCountry} from '@/lib/global-market-scope';
 import {guideSets} from '@/lib/shopping-guides';
 import {ensureDbReady} from '@/lib/init';
 import ProductRail from '@/components/public/ProductRail';
@@ -21,7 +24,7 @@ export async function generateMetadata(props:Props){
 export default async function Guide(props:Props){
   const g=await note(props);
   ensureDbReady();
-  const set=guideSets(g.term)[0];
+  const set=guideSets(g.term,detectedCountry(resolveVisitorStore(await headers())))[0];
   return <div className="container-page py-10">
     <article className="mx-auto max-w-3xl text-ink">
       <Link href="/collections" className="section-eyebrow">Buying guides / {g.label}</Link>

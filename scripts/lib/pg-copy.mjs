@@ -77,6 +77,7 @@ export function tableOrder(sqlite) {
 export function insertStatements(sqlite, table, { rowsPerStatement = 200 } = {}) {
   const rows = sqlite.prepare(`select * from ${quote(table)}`).all();
   if (rows.length === 0) return [];
+  if (table === 'cj_us_source_evidence') throw new Error('Private CJ programme evidence cannot be exported into a portable Postgres data script. Use the verified private database recovery workflow.');
   const cols = Object.keys(rows[0]);
   const colList = cols.map(quote).join(', ');
   const statements = [];

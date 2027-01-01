@@ -1,0 +1,31 @@
+import fs from 'node:fs';
+import path from 'node:path';
+const read=(p:string)=>fs.readFileSync(path.join(process.cwd(),p),'utf8');
+test('dedicated US-only publisher requires owner, explicit review token, persistent backup and no external fetching',()=>{
+ const route=read('src/app/api/admin/catalogue/cj-us-publish/route.ts');
+ expect(route).toContain('user?.permissions.all');
+ expect(route).toContain("x-alaya-cj-us-review");
+ expect(route).toContain('CJ_US_CONFIRM');
+ expect(route).toContain('assertUsableSessionSecret');
+ expect(route).toContain('loc.recovery');
+ expect(route).toContain('resolveMediaStorage().persistent');
+ expect(route).toContain('fsyncSync');
+ expect(route).not.toMatch(/\bfetch\s*\(/);
+ const core=read('src/lib/cj-us-publish.ts');
+ expect(core).toContain('timingSafeEqual');
+ expect(core).toContain('.immediate()');
+ expect(core).toContain('CJ_US_LIMIT=10');
+ expect(core).toContain('validateProductPublish');
+ expect(core).toContain('validateCjUsMedia');
+});
+test('private source proof is separate from products and public projections',()=>{
+ const schema=read('src/lib/schema.ts');
+ expect(schema).toContain('CREATE TABLE IF NOT EXISTS cj_us_source_evidence');
+ expect(schema).not.toContain('global_market_evidence TEXT');
+ expect(read('db/postgres/schema.sql')).toContain("global_market_scope <> 'us_only' OR status <> 'published'");
+ expect(read('src/lib/public-product.ts')).not.toContain('global_market_evidence');
+ expect(read('src/lib/product-schema.ts')).not.toContain('global_market_evidence');
+ expect(read('scripts/lib/pg-copy.mjs')).toContain("table === 'cj_us_source_evidence'");
+ const seed=read('src/lib/seed-catalogue.ts');
+ expect(seed).toContain("rest.global_market_scope==='us_only'?{status:'draft'");
+});

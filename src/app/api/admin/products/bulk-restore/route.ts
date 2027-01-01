@@ -45,8 +45,8 @@ export async function POST(_req: NextRequest) {
     const db = getDb();
 
     const dead = db.prepare(
-      'SELECT id, name, slug, status FROM products WHERE deleted_at IS NOT NULL ORDER BY updated_at DESC',
-    ).all() as Array<{ id: string; name: string; slug: string; status: string | null }>;
+      'SELECT id, name, slug, status, global_market_scope FROM products WHERE deleted_at IS NOT NULL ORDER BY updated_at DESC',
+    ).all() as Array<{ id: string; name: string; slug: string; status: string | null; global_market_scope?: string }>;
 
     const statuses: Record<string, number> = {};
     const rows: Array<{ id: string; name: string; slug: string; restored_status: string }> = [];
@@ -61,7 +61,7 @@ export async function POST(_req: NextRequest) {
       for (const r of dead) {
         // Same ruling as the single-row restore: published stays published,
         // everything else (including 'archived') returns as draft.
-        const restoredStatus = r.status === 'published' ? 'published' : 'draft';
+        const restoredStatus = r.global_market_scope!=='us_only' && r.status === 'published' ? 'published' : 'draft';
         const res = restore.run(restoredStatus, r.id);
         if (res.changes === 0) continue; // raced row — never counted, never fabricated
         statuses[restoredStatus] = (statuses[restoredStatus] || 0) + 1;

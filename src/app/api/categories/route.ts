@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
+import {detectedCountry,regionalCatalogueSql} from '@/lib/global-market-scope';
+import {resolveVisitorStore} from '@/lib/geo';
 import { publicProduct } from '@/lib/public-product';
 import { normalizeImageSource } from '@/lib/image-provenance';
 import { v4 as uuid } from 'uuid';
@@ -98,6 +100,7 @@ export async function GET(req: NextRequest) {
     }
   }
   const fields = wantsAdmin ? CATEGORY_ADMIN_FIELDS : CATEGORY_PUBLIC_FIELDS;
+  const region=wantsAdmin?'':regionalCatalogueSql(detectedCountry(resolveVisitorStore(req.headers)));
 
   let where = '';
   const params: any[] = [];
@@ -108,8 +111,8 @@ export async function GET(req: NextRequest) {
 
   const categories = db.prepare(`
     SELECT c.*,
-      (SELECT COUNT(*) FROM products p WHERE (p.category_id = c.id OR p.subcategory_id = c.id) AND p.status = 'published' AND p.deleted_at IS NULL) as product_count,
-      (SELECT COUNT(*) FROM products p WHERE (p.subcategory_id = c.id OR (p.subcategory_id IS NULL AND p.category_id = c.id)) AND p.status = 'published' AND p.deleted_at IS NULL) as own_product_count,
+      (SELECT COUNT(*) FROM products p WHERE (p.category_id = c.id OR p.subcategory_id = c.id) AND p.status = 'published' AND p.deleted_at IS NULL${region}) as product_count,
+      (SELECT COUNT(*) FROM products p WHERE (p.subcategory_id = c.id OR (p.subcategory_id IS NULL AND p.category_id = c.id)) AND p.status = 'published' AND p.deleted_at IS NULL${region}) as own_product_count,
       pc.name as parent_name
     FROM categories c
     LEFT JOIN categories pc ON c.parent_id = pc.id
@@ -130,13 +133,13 @@ export async function GET(req: NextRequest) {
   if (flat) {
     return NextResponse.json(
       { categories: visible.map((c: any) => publicProduct(c, fields)) },
-      { headers: { 'Cache-Control': wantsAdmin ? 'no-store' : 'public, max-age=0, must-revalidate' } },
+      { headers: { 'Cache-Control': wantsAdmin ? 'no-store' : 'private, no-store' } },
     );
   }
 
   return NextResponse.json(
     { categories: buildProjectedTree(visible, fields) },
-    { headers: { 'Cache-Control': wantsAdmin ? 'no-store' : 'public, max-age=0, must-revalidate' } },
+    { headers: { 'Cache-Control': wantsAdmin ? 'no-store' : 'private, no-store' } },
   );
 }
 

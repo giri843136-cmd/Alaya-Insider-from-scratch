@@ -41,7 +41,7 @@ test('related shelves are bounded and keep their original categories',()=>{
       INSERT INTO categories VALUES (1,'Home');
       CREATE TABLE products(id INTEGER PRIMARY KEY,slug TEXT UNIQUE,name,category_id DEFAULT 1,
         primary_image,gallery_images,status DEFAULT 'published',deleted_at,availability,india_active DEFAULT 1,global_active DEFAULT 0,
-        india_affiliate_url DEFAULT 'https://shop.example/out',global_affiliate_url,us_affiliate_url,global_store_label,created_at);
+        india_affiliate_url DEFAULT 'https://shop.example/out',global_affiliate_url,us_affiliate_url,global_store_label,created_at,global_market_scope TEXT DEFAULT 'worldwide');
       INSERT INTO products(name,slug,primary_image) VALUES ('Blue planter','plant','/p.jpg'),('Toy print dress','dress','/d.jpg'),
         ('Shoe Espadrille','shoe','/shoe.jpg'),('Drill collar shirt','shirt','/s.jpg'),
         ('Steel planter','unsafe','/t.jpg'),('Red planter','sold','/sold.jpg'),('Planter','draft','/draft.jpg');

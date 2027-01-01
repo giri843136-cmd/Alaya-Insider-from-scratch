@@ -1,23 +1,27 @@
+import {headers} from 'next/headers';
+import {resolveVisitorStore} from '@/lib/geo';
+import {detectedCountry,regionalCatalogueSql} from '@/lib/global-market-scope';
 import Link from 'next/link';
 import type { CSSProperties } from 'react';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
 
-export const revalidate = 300; // Cache brands listing 5 minutes
+export const dynamic='force-dynamic'; // Regional counts are never shared across countries.
 import { canonicalMeta, ogMeta } from '@/lib/seo';
 
 export const metadata = { title: 'Brands — Alaya Insider', ...canonicalMeta('/brands'), ...ogMeta({ path: '/brands', title: 'Brands — Alaya Insider', description: 'Every brand curated on Alaya Insider.', allowSiteDefault: true }) };
 
-export default function BrandsPage() {
+export default async function BrandsPage() {
   ensureDbReady();
+  const region=regionalCatalogueSql(detectedCountry(resolveVisitorStore(await headers())));
   // Brands with zero live products are dead ends (a page that says "no
   // products yet" and stops). The index only lists brands a shopper can
   // actually buy from; the brand row itself still 404s / noindexes as before.
   const brands = getDb().prepare(`
-    SELECT b.*, (SELECT COUNT(*) FROM products p WHERE p.brand_id = b.id AND p.status = 'published' AND p.deleted_at IS NULL) as product_count
+    SELECT b.*, (SELECT COUNT(*) FROM products p WHERE p.brand_id = b.id AND p.status = 'published' AND p.deleted_at IS NULL${region}) as product_count
     FROM brands b
-    WHERE (SELECT COUNT(*) FROM products p WHERE p.brand_id = b.id AND p.status = 'published' AND p.deleted_at IS NULL) > 0
+    WHERE (SELECT COUNT(*) FROM products p WHERE p.brand_id = b.id AND p.status = 'published' AND p.deleted_at IS NULL${region}) > 0
     ORDER BY b.name
   `).all() as any[];
 

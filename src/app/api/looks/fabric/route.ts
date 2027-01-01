@@ -31,7 +31,7 @@ export async function GET(req:NextRequest){
   if(!validSlug(slug)||!rateLimit('fabric:'+getClientIP(req),80,60000).allowed)return reply(null);
   ensureDbReady();
   const db=getDb();
-  const query=db.prepare("SELECT slug,name,primary_image,gallery_images FROM products WHERE slug=? AND status='published' AND deleted_at IS NULL");
+  const query=db.prepare("SELECT slug,name,primary_image,gallery_images FROM products WHERE slug=? AND status='published' AND deleted_at IS NULL AND COALESCE(global_market_scope,'worldwide')<>'us_only'");
   const row=query.get(slug) as {slug:string;name:string;primary_image:string;gallery_images:string}|undefined;
   const role=row&&describe(row.name)?.role;
   if(!row||!role||!clothing.includes(role))return reply(null);

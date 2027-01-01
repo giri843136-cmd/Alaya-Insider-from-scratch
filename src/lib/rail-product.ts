@@ -7,6 +7,7 @@ type ProductSummary = {
   brand_name?: string | null;
   category_name?: string | null;
   india_asin?: string | null;
+  global_market_scope?:string|null;
   /** Recorded prices, carried only so the rail can show a number-free
    *  "Reduced at retailer" badge (same fact the PDP prints). Never rendered
    *  as a price on a card. */
@@ -65,6 +66,7 @@ export function railProduct(p: ProductSummary) {
     brand_name: railLabel(p.brand_name ?? ''),
     category_name: railLabel(p.category_name ?? ''),
     india_asin: p.india_asin,
+    ...(p.global_market_scope==='us_only'?{global_market_scope:'us_only'}:{}),
     current_price: p.current_price ?? null,
     previous_price: p.previous_price ?? null,
   };

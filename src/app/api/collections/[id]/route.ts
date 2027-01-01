@@ -4,6 +4,8 @@ import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
 import { invalidateContent } from '@/lib/revalidate';
+import {detectedCountry,regionalCatalogueSql} from '@/lib/global-market-scope';
+import {resolveVisitorStore} from '@/lib/geo';
 import { publicProduct } from '@/lib/public-product';
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -27,6 +29,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   ).get(id, id) as any;
   if (!collection) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
+  const region=canReadAdmin?'':regionalCatalogueSql(detectedCountry(resolveVisitorStore(req.headers)));
   const products = db.prepare(`
     SELECT p.*, b.name as brand_name, b.slug as brand_slug,
            c.name as category_name, c.slug as category_slug
@@ -34,7 +37,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     JOIN products p ON cp.product_id = p.id
     LEFT JOIN brands b ON p.brand_id = b.id
     LEFT JOIN categories c ON p.category_id = c.id
-    WHERE cp.collection_id = ? AND p.status = 'published' AND p.deleted_at IS NULL
+    WHERE cp.collection_id = ? AND p.status = 'published' AND p.deleted_at IS NULL${region}
     ORDER BY cp.sort_order ASC
   `).all(collection.id) as any[];
 
@@ -53,7 +56,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       seo_description: collection.seo_description,
     },
     products: products.map(listingPhoto(db)).map((p) => publicProduct(p, ['id', 'brand_slug', 'category_slug'])),
-  });
+  },{headers:{'Cache-Control':'private, no-store'}});
 }
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {

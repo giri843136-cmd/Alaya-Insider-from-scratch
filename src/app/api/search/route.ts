@@ -7,6 +7,7 @@ import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { v4 as uuid } from 'uuid';
 import { enrichProductsWithLivePrice } from '@/lib/amazon-price';
+import {detectedCountry,regionalCatalogueSql,marketPriceCurrency} from '@/lib/global-market-scope';
 import { resolveVisitorStore } from '@/lib/geo';
 import { publicProducts } from '@/lib/public-product';
 import { stripTitleClaims, stripExcerptClaims, hasArticleTestBasis, hasComparativeBasis, yearTitleIsRefreshed } from '@/lib/seo';
@@ -15,7 +16,7 @@ import { FUZZY_POOL_LIMIT, buildFuzzyPool, type PoolDb } from '@/lib/search-cand
 import { normalizeSearchInput, searchPattern } from '@/lib/search-input';
 import { expandSearchAliases, knownSearchCorrection } from '@/lib/search-aliases';
 import { collapseSynonymousWords } from '@/lib/search-synonyms';
-import { SEARCH_PHOTO_ORDER, productTypeFilter, productTypeIntent, productTypeMatchesName } from '@/lib/product-search-relevance';
+import { SEARCH_PHOTO_ORDER, authoredShelfFilter, authoredSearchShelf, productTypeFilter, productTypeIntent, productTypeMatchesName } from '@/lib/product-search-relevance';
 import { rateLimit, getClientIP } from '@/lib/rate-limit';
 import { recordSearchLog } from '@/lib/search-logging';
 import { serviceUnavailable } from '@/lib/api-failure';
@@ -56,8 +57,10 @@ async function handleSearch(req: NextRequest) {
   // Shorthand the visitor typed ("b&o") is expanded to the words the catalogue
   // actually holds, before the LIKE pass, so both search and suggest agree.
   const geo = resolveVisitorStore(req.headers);
+  const country=detectedCountry(geo),region=regionalCatalogueSql(country);
   const typed = normalizeSearchInput(url.searchParams.get('q')).query;
-  const budget = parseBudget(typed, geo.store);
+  const currency=marketPriceCurrency(country);
+  const budget = parseBudget(typed,currency==='INR'?'in':currency==='USD'?'us':null);
   const filter = budgetFilter(budget);
   const originalQuery = expandSearchAliases(budget?.term || typed);
   const q = collapseSynonymousWords(originalQuery);
@@ -101,7 +104,8 @@ async function handleSearch(req: NextRequest) {
     ? ` AND (p.category_id IN (SELECT id FROM dept_tree) OR p.subcategory_id IN (SELECT id FROM dept_tree))`
     : '';
   const intent = productTypeIntent(q, true);
-  const exactText = productTypeFilter(q, false, originalQuery) ?? {
+  const shelf=authoredSearchShelf(q);
+  const exactText = authoredShelfFilter(q) ?? productTypeFilter(q, false, originalQuery) ?? {
     sql: "(p.name LIKE ? ESCAPE '!' OR b.name LIKE ? ESCAPE '!')",
     params: [s, s],
   };
@@ -116,7 +120,7 @@ async function handleSearch(req: NextRequest) {
            p.id, p.name, p.slug, p.availability, p.primary_image, p.gallery_images, p.image_alt, p.short_description,
            p.seo_title, p.seo_description, p.cta_text, p.published_at, p.is_featured,
            p.is_trending, p.is_editors_pick,
-           p.global_affiliate_url, p.india_affiliate_url, p.us_affiliate_url, p.affiliate_url,
+           p.global_affiliate_url, p.india_affiliate_url, p.us_affiliate_url, p.affiliate_url,p.global_market_scope,
            b.name as brand_name, p.tags`;
 
   let rawProducts = db.prepare(`
@@ -125,7 +129,7 @@ async function handleSearch(req: NextRequest) {
     FROM products p
     LEFT JOIN brands b ON p.brand_id = b.id
     WHERE ${exactText.sql}
-      AND p.status = 'published' AND p.deleted_at IS NULL${deptFilter}${filter.sql ? ' AND ' + filter.sql : ''}
+      AND p.status = 'published' AND p.deleted_at IS NULL${region}${deptFilter}${filter.sql ? ' AND ' + filter.sql : ''}
     ORDER BY CASE WHEN LOWER(p.name)=LOWER(?) THEN 0 WHEN p.name LIKE ? ESCAPE '!' THEN 1
       WHEN b.name LIKE ? ESCAPE '!' THEN 2 ELSE 3 END, ${SEARCH_PHOTO_ORDER}, p.published_at DESC, p.id ASC
     LIMIT ${limit}
@@ -141,7 +145,7 @@ async function handleSearch(req: NextRequest) {
   // Only an EMPTY exact result earns a "close matches" claim. Softening a
   // working search (1 exact hit → also show 3 near ones) would dilute the
   // answer and make the UI's sentence untrue.
-  if (rawProducts.length === 0 && foldWords(q).length > 0) {
+  if (!shelf && rawProducts.length === 0 && foldWords(q).length > 0) {
     /**
      * SCALE FIX (2026-11-19 audit): this used to be `LIMIT 500` with no
      * ordering — at 200k products an arbitrary slice, so a product past the
@@ -159,7 +163,7 @@ async function handleSearch(req: NextRequest) {
         SELECT ${PRODUCT_COLUMNS}
         FROM products p
         LEFT JOIN brands b ON p.brand_id = b.id
-        WHERE p.status = 'published' AND p.deleted_at IS NULL${deptFilter}${filter.sql ? ' AND ' + filter.sql : ''}
+        WHERE p.status = 'published' AND p.deleted_at IS NULL${region}${deptFilter}${filter.sql ? ' AND ' + filter.sql : ''}
           ${typeGate ? `AND ${typeGate.sql}` : ''}
           ${predicate ? `AND ${predicate.sql}` : ''}
         LIMIT ${FUZZY_POOL_LIMIT}
@@ -221,7 +225,7 @@ async function handleSearch(req: NextRequest) {
 
   // Do not invent vaguely similar secondary content for a known product type,
   // or when a real product shelf already answers the shopper.
-  if ((articles as any[]).length === 0 && !intent && products.length === 0) {
+  if ((articles as any[]).length === 0 && !intent && !shelf && products.length === 0) {
     const pool = db.prepare(`
       SELECT id, title, slug, excerpt, featured_image, updated_at, test_method,
              test_period, reviewer_name, reviewer_date, verdict
@@ -257,18 +261,19 @@ async function handleSearch(req: NextRequest) {
     SELECT id, name, slug FROM categories WHERE name LIKE ? ESCAPE '!' LIMIT 5
   `).all(s);
 
-  if ((categories as any[]).length === 0 && !intent && products.length === 0) {
+  if ((categories as any[]).length === 0 && !intent && !shelf && products.length === 0) {
     const pool = db.prepare(`SELECT id, name, slug FROM categories LIMIT 500`).all();
     categories = rankByFuzzy(q, pool as any[], (c: any) => c.name, 5).map((hit) => hit.item);
     if ((categories as any[]).length) secondaryFuzzy = true;
   }
 
+  if(shelf) categories=dept&&dept!==shelf.departmentSlug?[]:(categories as {slug:string}[]).filter(c=>c.slug===shelf.slug);
   if (intent) categories = (categories as {name:string}[]).filter((c) => productTypeMatchesName(q, c.name, null, true, originalQuery, c.name, true));
 
   // Search analytics is privacy-filtered and best-effort; cleanup is bounded
   // and never makes the customer-facing search response fail.
   if (categories.length) {
-    const visible = new Set(getSearchCatalog(db as unknown as Parameters<typeof getSearchCatalog>[0]).categories.map(c => c.slug));
+    const visible = new Set(getSearchCatalog(db as unknown as Parameters<typeof getSearchCatalog>[0],Date.now(),country).categories.map(c => c.slug));
     categories = (categories as {slug:string}[]).filter(c => visible.has(c.slug));
   }
   recordSearchLog(db, typed, products.length);

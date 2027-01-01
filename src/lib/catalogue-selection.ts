@@ -1,3 +1,4 @@
+import {regionalCatalogueSql} from './global-market-scope';
 import { fitsDepartment } from './shopper-copy';
 import getDb from './db';
 import { railProduct } from './rail-product';
@@ -6,17 +7,17 @@ type Department = {id:string; name:string; slug:string; isEmpty?:boolean};
 
 // One small candidate pool per department. Keep the original admin order,
 // skip rows already used by a home rail and never surface an empty category.
-export function departmentSelection(departments: Department[], reserved: Set<string>) {
+export function departmentSelection(departments: Department[], reserved: Set<string>,country?:string|null) {
   const db=getDb();
   const query=db.prepare(`WITH RECURSIVE tree(id) AS (
     SELECT id FROM categories WHERE id = ?
     UNION SELECT c.id FROM categories c JOIN tree t ON t.id=c.parent_id
   )
-  SELECT p.id,p.name,p.slug,p.primary_image,p.image_alt,b.name AS brand_name, sc.name AS subcategory_name
+  SELECT p.id,p.name,p.slug,p.primary_image,p.image_alt,p.global_market_scope,b.name AS brand_name, sc.name AS subcategory_name
   FROM products p LEFT JOIN brands b ON p.brand_id=b.id
   LEFT JOIN categories sc ON sc.id=p.subcategory_id
   WHERE p.category_id IN (SELECT id FROM tree) AND p.status='published'
-    AND p.deleted_at IS NULL AND COALESCE(p.availability,'')<>'out_of_stock'
+    AND p.deleted_at IS NULL${regionalCatalogueSql(country)} AND COALESCE(p.availability,'')<>'out_of_stock'
     AND COALESCE(p.primary_image,'')<>'' AND TRIM(p.name)<>''
     AND ((p.india_active=1 AND COALESCE(p.india_affiliate_url,'')<>'')
     OR (p.global_active=1 AND COALESCE(p.global_affiliate_url,'')<>''))

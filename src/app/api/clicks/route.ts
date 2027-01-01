@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { v4 as uuid } from 'uuid';
+import {detectedCountry,usOnlyVisible} from '@/lib/global-market-scope';
 import { resolveVisitorStore } from '@/lib/geo';
 import type { ClickBeaconPayload } from '@/lib/click-beacon';
 import { isAllowedSourcePage, rateLimited, clientKey, maybePurgeExpiredClickData } from '@/lib/click-integrity';
@@ -59,7 +60,7 @@ function reject(reason: string, client_hash: string): void {
 }
 
 /** Shape + existence validation. Returns null when the event must be dropped. */
-function validateEvent(e: NormalizedEvent, client_hash: string): NormalizedEvent | null {
+function validateEvent(e: NormalizedEvent, client_hash: string,knownCountry:string|null): NormalizedEvent | null {
   const db = getDb();
 
   // The click target must be something this site actually links out from.
@@ -69,21 +70,23 @@ function validateEvent(e: NormalizedEvent, client_hash: string): NormalizedEvent
   }
   if (e.product_id) {
     const known = db.prepare(
-      `SELECT 1 FROM products WHERE id = ? AND status = 'published' AND deleted_at IS NULL`,
-    ).get(e.product_id);
+      `SELECT global_market_scope FROM products WHERE id = ? AND status = 'published' AND deleted_at IS NULL`,
+    ).get(e.product_id) as {global_market_scope:string}|undefined;
     if (!known) {
       // Distinguish a fabricated id from a real-but-unpublished row (both dropped).
       const exists = db.prepare(`SELECT 1 FROM products WHERE id = ?`).get(e.product_id);
       reject(exists ? 'unpublished-product' : 'unknown-product', client_hash);
       return null;
     }
+    if(known.global_market_scope==='us_only'&&(e.store!=='us'||e.destination_type!=='global'||!usOnlyVisible(known.global_market_scope,knownCountry))){reject('ineligible-market',client_hash);return null;}
   }
   if (e.link_id) {
-    const known = db.prepare(`SELECT 1 FROM affiliate_links WHERE id = ? AND is_active = 1`).get(e.link_id);
+    const known = db.prepare(`SELECT l.id,p.global_market_scope FROM affiliate_links l LEFT JOIN products p ON p.id=l.product_id WHERE l.id = ? AND l.is_active = 1`).get(e.link_id) as {global_market_scope?:string}|undefined;
     if (!known) {
       reject('unknown-link', client_hash);
       return null;
     }
+    if(known.global_market_scope==='us_only'){reject('ineligible-market',client_hash);return null;}
   }
 
   // The page the click allegedly came from must be a servable page.
@@ -123,7 +126,7 @@ function recordClick(e: NormalizedEvent, ua: string, country: string): void {
   }
 }
 
-function handleEvent(e: NormalizedEvent, ua: string, country: string, client_hash: string): void {
+function handleEvent(e: NormalizedEvent, ua: string, country: string, client_hash: string,knownCountry:string|null): void {
   const db = getDb();
   const normalized: NormalizedEvent = {
     ...e,
@@ -131,7 +134,7 @@ function handleEvent(e: NormalizedEvent, ua: string, country: string, client_has
   };
   // 1. Shape gate first: only events this site actually produces may consume
   //    a rate-limit slot. Garbage costs a rejection row, nothing else.
-  const valid = validateEvent(normalized, client_hash);
+  const valid = validateEvent(normalized, client_hash,knownCountry);
   if (!valid) return; // silently dropped, counted in click_rejections
   // 2. Bound: fixed-window per-client limit on shape-valid events.
   if (rateLimited(getDb(), client_hash)) {
@@ -139,7 +142,8 @@ function handleEvent(e: NormalizedEvent, ua: string, country: string, client_has
     return;
   }
   // 3. Land it.
-  recordClick(valid, ua, country);
+  const scopedUnknown=!knownCountry&&valid.product_id&&db.prepare("SELECT id FROM products WHERE id=? AND global_market_scope='us_only'").get(valid.product_id);
+  recordClick(valid, ua, scopedUnknown?'Unknown':country);
   // 4. Opportunistic maintenance after valid, rate-checked events.
   maybePurgeExpiredClickData(db);
   void maybeRunSnapshot({
@@ -164,8 +168,8 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const ua = req.headers.get('user-agent') || '';
-    const country = resolveVisitorStore(req.headers).country;
-    handleEvent(payloadFrom(body), ua, country, clientKey(req));
+    const geo=resolveVisitorStore(req.headers),country=geo.country;
+    handleEvent(payloadFrom(body), ua, country, clientKey(req),detectedCountry(geo));
     return NextResponse.json({ success: true });
   } catch {
     return new NextResponse(null, { status: 204 });
@@ -184,8 +188,8 @@ export async function GET(req: NextRequest) {
       source_page: url.searchParams.get('source_page') || '',
     };
     const ua = req.headers.get('user-agent') || '';
-    const country = resolveVisitorStore(req.headers).country;
-    handleEvent(payload, ua, country, clientKey(req));
+    const geo=resolveVisitorStore(req.headers),country=geo.country;
+    handleEvent(payload, ua, country, clientKey(req),detectedCountry(geo));
   } catch {
     // Swallowed deliberately: see the contract comment. The 204 below is the
     // contract even on failure — the image ping must never error visibly.

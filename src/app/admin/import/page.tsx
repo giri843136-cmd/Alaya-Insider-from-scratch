@@ -5,6 +5,7 @@ import { useToast } from '@/components/admin/ToastProvider';
 import { buildFailuresCsv } from '@/lib/failures-csv';
 import TrackierCampaignCheck from '@/components/admin/TrackierCampaignCheck';
 import { describeImportFailure, importReadinessBanner, type ImportFailure } from '@/lib/import-diagnostics';
+import CjUsImportReview from '@/components/admin/CjUsImportReview';
 import { ImportFromLink } from '@/components/admin/ImportFromLink';
 
 interface RowResult {
@@ -364,6 +365,7 @@ export default function AdminImport() {
       <ImportFromLink />
 
       <TrackierCampaignCheck />
+      <CjUsImportReview />
 
       {readiness && (
         <div className="bg-amber-50 border border-amber-200 rounded-lg p-4">

@@ -1,3 +1,5 @@
+import {detectedCountry} from '@/lib/global-market-scope';
+import {resolveVisitorStore} from '@/lib/geo';
 import { parseBudget } from '@/lib/search-budget';
 import { NextRequest, NextResponse } from 'next/server';
 import { ensureDbReady } from '@/lib/init';
@@ -54,7 +56,8 @@ async function respond(req: NextRequest): Promise<Response> {
 
   const url = new URL(req.url);
   const db = getDb() as never;
-  const catalog = getSearchCatalog(db);
+  const country=detectedCountry(resolveVisitorStore(req.headers))??'IN'; // Unknown suggestion tiles lack market labels; conservatively omit US-only.
+  const catalog = getSearchCatalog(db,Date.now(),country);
 
   // ── Priming payload ──────────────────────────────────────────────────────
   if (url.searchParams.get('index') === '1') {
@@ -94,7 +97,7 @@ async function respond(req: NextRequest): Promise<Response> {
       // the prefix answer (index range, ~0.01 ms at 2 lakh) stands alone — the
       // alternative is a full scan on every settled keystroke, which the brief
       // forbids and 200k-row measurements confirm is ~70 ms.
-      const extra = searchSuggestionCandidates(db, catalog, needle, dept);
+      const extra = searchSuggestionCandidates(db, catalog, needle, dept,country);
       if (extra.length) scoped = { ...catalog, products: mergeProducts(extra, catalog.products) };
     } catch (error) {
       // A failure here must never cost the visitor their suggestions: the

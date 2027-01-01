@@ -3,6 +3,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
+import {detectedCountry,regionalCatalogueSql,usOnlyVisible} from '@/lib/global-market-scope';
+import {resolveVisitorStore} from '@/lib/geo';
 import { publicProduct } from '@/lib/public-product';
 
 /**
@@ -34,12 +36,15 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   if (!product) return NextResponse.json({ error: 'Product not found' }, { status: 404 });
 
   const user = await getAuthUser();
+  const privateRead=!!user&&(user.permissions.all||user.permissions.products||user.permissions.products_content);
+  const country=detectedCountry(resolveVisitorStore(req.headers));
+  const region=privateRead?'':regionalCatalogueSql(country);
 
   const related = db.prepare(`
-    SELECT p.id, p.name, p.slug, p.current_price, p.previous_price, p.rating, p.review_count,
+    SELECT p.id, p.name, p.slug,p.global_market_scope, p.current_price, p.previous_price, p.rating, p.review_count,
            p.primary_image, p.gallery_images, p.image_alt, p.short_description, b.name as brand_name, b.slug as brand_slug
     FROM products p LEFT JOIN brands b ON p.brand_id = b.id
-    WHERE p.category_id = ? AND p.id != ? AND p.status = 'published' AND p.deleted_at IS NULL LIMIT 4
+    WHERE p.category_id = ? AND p.id != ? AND p.status = 'published' AND p.deleted_at IS NULL${region} LIMIT 4
   `).all(product.category_id, product.id);
 
   const parseProduct = (p: any) => ({
@@ -73,6 +78,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   }
 
   const photo = listingPhoto(db);
+  if(!usOnlyVisible(product.global_market_scope,country))product.availability='';
   const relatedPublic = related.map((r: any) => publicProduct(photo(r), ['id', 'is_featured', 'is_trending', 'is_editors_pick']));
 
   return NextResponse.json({
@@ -87,7 +93,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       'subcategory_slug',
     ]),
     related: relatedPublic,
-  });
+  },{headers:{'Cache-Control':'private, no-store'}});
 }
 
 /**

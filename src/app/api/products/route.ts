@@ -1,3 +1,4 @@
+import {detectedCountry} from '@/lib/global-market-scope';
 import { resolveVisitorStore } from '@/lib/geo';
 import { NextRequest, NextResponse } from 'next/server';
 import { parseRefinements } from '@/lib/shop-filters';
@@ -45,8 +46,9 @@ export async function GET(req: NextRequest) {
 
 async function respond(url: URL, requestHeaders: Headers) {
 
+  const geo=resolveVisitorStore(requestHeaders);
   const data = await getProductsPageData({
-    store: resolveVisitorStore(requestHeaders).store,
+    store:geo.store,country:detectedCountry(geo),
     page: clampInt(url.searchParams.get('page'), 1, 1, 100000),
     // `parseInt('abc') || 20` survives NaN but not 0 or a negative, and the
     // data layer clamped those into `1` — so ?limit=-5 silently returned one

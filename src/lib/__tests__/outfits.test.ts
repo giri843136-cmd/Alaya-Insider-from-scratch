@@ -15,7 +15,7 @@ beforeEach(()=>{
     INSERT INTO catalogue_revision VALUES (1,0);
     CREATE TABLE products(id INTEGER PRIMARY KEY,slug TEXT UNIQUE,name,category_id,subcategory_id,
       primary_image,gallery_images,status DEFAULT 'published',deleted_at,availability,india_active DEFAULT 1,global_active DEFAULT 0,rating REAL DEFAULT 0,click_count INTEGER DEFAULT 0,
-      india_affiliate_url DEFAULT 'https://shop.example/out',global_affiliate_url,us_affiliate_url,global_store_label,created_at);`);
+      india_affiliate_url DEFAULT 'https://shop.example/out',global_affiliate_url,us_affiliate_url,global_store_label,created_at,global_market_scope TEXT DEFAULT 'worldwide');`);
   const add=db.prepare('INSERT INTO products(slug,name,category_id,primary_image) VALUES(?,?,?,?)');
   for(const [id,name,cat] of [
     ['dress','White Floral Dress',2],['set','Red Kurta Pant Set',2],['blue','Blue Kurta',2],

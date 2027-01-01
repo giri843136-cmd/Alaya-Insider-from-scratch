@@ -1,5 +1,6 @@
 import {buyingNoteForQuery} from '@/lib/buying-notes';
 import { headers } from 'next/headers';
+import {detectedCountry,marketPriceCurrency} from '@/lib/global-market-scope';
 import { resolveVisitorStore } from '@/lib/geo';
 import { parseBudget } from '@/lib/search-budget';
 import { keys,labels,parseRefinements } from '@/lib/shop-filters';
@@ -106,10 +107,13 @@ export default async function ProductsPage({ searchParams }: Props) {
     trending: first(sp.trending),
   };
 
-  const store = parseBudget(query.search) ? resolveVisitorStore(await headers()).store : undefined;
-  const budget = parseBudget(query.search, store);
-  const data = await getProductsPageData({...query, store});
-  const facets = getFilterFacets();
+  const geo=resolveVisitorStore(await headers());
+  const country=detectedCountry(geo),store=geo.store;
+  if(!marketPriceCurrency(country)){query.minPrice='';query.maxPrice='';if(['price_asc','price_desc'].includes(query.sort))query.sort='newest';}
+  const marketCurrency=marketPriceCurrency(country);
+  const budget = parseBudget(query.search,marketCurrency==='INR'?'in':marketCurrency==='USD'?'us':null);
+  const data = await getProductsPageData({...query, store,country});
+  const facets = getFilterFacets(country);
   const filterChoices = catalogueFilterChoices(facets);
   const total = data.total;
 

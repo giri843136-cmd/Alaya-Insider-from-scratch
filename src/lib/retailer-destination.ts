@@ -1,3 +1,4 @@
+import {usOnlyVisible} from './global-market-scope';
 import { safeOutboundUrl, withAffiliateTracking } from './outbound-url';
 import { promotedTarget } from './store-labels';
 
@@ -26,6 +27,9 @@ export function regionalLink(stored: unknown, enriched: unknown) {
 }
 
 export function comparisonDestination(p: Record<string, unknown>) {
+  const restricted=p.global_market_scope==='us_only';
+  if(restricted){const href=usOnlyVisible(p.global_market_scope,typeof p.visitor_country==='string'?p.visitor_country:null)&&p.global_active?safeOutboundUrl(p.global_affiliate_url):'';
+    return {href:href?withAffiliateTracking(href,String(p.slug||'')):'',store:'us',destination_type:'global'} as const;}
   const usFirst = p.live_store === 'us';
   const inUrl = p.india_active ? regionalLink(p.india_affiliate_url, p.amazon_in_url) : '';
   const usUrl = p.global_active ? regionalLink(p.us_affiliate_url, p.amazon_us_url) || safeOutboundUrl(p.global_affiliate_url) : '';

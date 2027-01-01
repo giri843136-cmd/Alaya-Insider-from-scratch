@@ -1,3 +1,4 @@
+import {regionalCatalogueSql,marketPriceCurrency} from './global-market-scope';
 import { parseBudget, budgetFilter } from '@/lib/search-budget';
 import {listingPhoto} from '@/lib/supplier-photo-lookup';
 import { getCatalogueRevision } from './catalogue-revision';
@@ -7,7 +8,7 @@ import { refine, type Refinements } from './shop-filters';
 import { atelierMatches } from './atelier-matches';
 import { expandSearchAliases, knownSearchCorrection } from './search-aliases';
 import { collapseSynonymousWords } from './search-synonyms';
-import { SEARCH_PHOTO_ORDER, productTypeFilter, productTypeIntent } from './product-search-relevance';
+import { SEARCH_PHOTO_ORDER, authoredShelfFilter, authoredSearchShelf, productTypeFilter, productTypeIntent } from './product-search-relevance';
 import { normalizeSearchInput, searchPattern } from './search-input';
 import { publicProducts } from '@/lib/public-product';
 import { rankByFuzzy, suggestTerm, foldWords, parseQuery } from '@/lib/fuzzy-match';
@@ -34,6 +35,7 @@ export interface ProductsPageQuery {
   category?: string;
   brand?: string;
   store?: 'in' | 'us';
+  country?:string|null;
   sort?: string;
   featured?: string;
   trending?: string;
@@ -65,14 +67,17 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
   const requestedPage = Math.max(1, Math.floor(q.page || 1));
   const limit = Math.min(100, Math.max(1, Math.floor(q.limit || 20)));
   const typed = normalizeSearchInput(q.search).query;
-  const budget = parseBudget(typed, q.store);
+  const visitorCurrency=marketPriceCurrency(q.country);
+  const budget = parseBudget(typed,visitorCurrency==='INR'?'in':visitorCurrency==='USD'?'us':null);
   const originalSearch = expandSearchAliases(budget?.term || typed);
   const search = collapseSynonymousWords(originalSearch);
   const category = q.category || '';
   const brand = q.brand || '';
-  const sort = q.sort || (search && !q.atelier ? 'relevance' : 'newest');
-  const minPrice = q.minPrice || '';
-  const maxPrice = q.maxPrice || '';
+  const currency=visitorCurrency;
+  const requestedSort=q.sort || (search && !q.atelier ? 'relevance' : 'newest');
+  const sort=(!currency&&['price_asc','price_desc'].includes(requestedSort))?'newest':requestedSort;
+  const minPrice = currency?(q.minPrice || ''):'';
+  const maxPrice = currency?(q.maxPrice || ''):'';
   const minRating = q.minRating || '';
 
   // ── FILTERS ─────────────────────────────────────────────────────────────
@@ -81,6 +86,8 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
   // second text condition onto a zero-match query would still be zero).
   const baseWhere = ["p.status = 'published'", 'p.deleted_at IS NULL'];
   const baseParams: any[] = [];
+  const region=regionalCatalogueSql(q.country);
+  if(region)baseWhere.push(region.slice(5));
   const priceFilter = budgetFilter(budget);
   if (priceFilter.sql) {
     baseWhere.push(priceFilter.sql);
@@ -131,7 +138,9 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
   const minPriceValue = finite(minPrice);
   const maxPriceValue = finite(maxPrice);
   const minRatingValue = finite(minRating);
-  if (minPriceValue !== null || maxPriceValue !== null) baseWhere.push('p.current_price > 0');
+  if (currency&&(minPriceValue!==null || maxPriceValue!==null || ['price_asc','price_desc'].includes(sort))){
+    baseWhere.push('p.current_price > 0','UPPER(p.currency)=?');baseParams.push(currency);
+  }
   if (minPriceValue !== null) {
     baseWhere.push('p.current_price >= ?');
     baseParams.push(minPriceValue);
@@ -152,8 +161,9 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
   };
 
   const intent = productTypeIntent(search, true);
+  const shelf=authoredSearchShelf(search);
   const likeText = search
-    ? productTypeFilter(search, false, originalSearch) ?? {
+    ? authoredShelfFilter(search) ?? productTypeFilter(search, false, originalSearch) ?? {
         sql: "(p.name LIKE ? ESCAPE '!' OR b.name LIKE ? ESCAPE '!')",
         params: [searchPattern(search), searchPattern(search)],
       }
@@ -214,7 +224,7 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
   let suggestion: string | null = fuzzy ? knownSearchCorrection(budget?.term || typed) : null;
   let fuzzyRank: string[] = [];
 
-  if (!outfit && search && countResult.total === 0) {
+  if (!shelf && !outfit && search && countResult.total === 0) {
     // The same bounded pool /api/search uses (src/lib/search-candidates.ts): a
     // small catalogue scans everything; a large one scans a relevance-filtered
     // slice — the arbitrary LIMIT-500-with-no-ORDER-BY this replaced silently
@@ -275,11 +285,11 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
   // fast path separate from relevance, outfit ranking and all refinements.
   // The subquery and outer sort use the exact same created/id tiebreaker;
   // the existing count and clamped offset are unchanged.
-  const compactNewestPage = baseWhere.length === 2 && !search && !outfit && !visible
+  const compactNewestPage = baseWhere.length === (region?3:2) && !search && !outfit && !visible
     && sort === 'newest' && process.env.DB_BACKEND?.toLowerCase() !== 'postgres';
   const listingWhere = compactNewestPage
     ? `WHERE p.id IN (
-        SELECT id FROM products WHERE status = 'published' AND deleted_at IS NULL
+        SELECT id FROM products WHERE status = 'published' AND deleted_at IS NULL${regionalCatalogueSql(q.country,'')}
         ORDER BY created_at DESC, id ASC LIMIT ? OFFSET ?
       )`
     : whereState.sql;
@@ -329,13 +339,16 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
  * only (id/name/slug/parent linkage — no admin fields).
  */
 type Facets = {categories: any[]; brands: any[]; hasPrice: boolean; hasRating: boolean};
-const facetCache = new WeakMap<object, {revision:number; until:number; value:Facets}>();
+type FacetEntry={revision:number;until:number;value:Facets};
+const facetCache = new WeakMap<object,Map<string,FacetEntry>>();
 
-export function getFilterFacets(): Facets {
+export function getFilterFacets(country?:string|null): Facets {
   ensureDbReady();
   const db = getDb();
   const revision = getCatalogueRevision(db);
-  const prior = facetCache.get(db);
+  const region=regionalCatalogueSql(country,''), currency=marketPriceCurrency(country),key=region+String(currency);
+  const cache=facetCache.get(db)??new Map<string,FacetEntry>();
+  const prior=cache.get(key);
   if (prior && revision === prior.revision && prior.until > Date.now()) return prior.value;
   // A FACET IS A FILTER, NOT A TAXONOMY BROWSER.
   //
@@ -353,9 +366,9 @@ export function getFilterFacets(): Facets {
   // tree — excluding them here would hide the products' only facet.
   const categories = db.prepare(`
     WITH RECURSIVE live(id) AS (
-      SELECT category_id FROM products WHERE status = 'published' AND deleted_at IS NULL AND category_id IS NOT NULL
+      SELECT category_id FROM products WHERE status = 'published' AND deleted_at IS NULL${region} AND category_id IS NOT NULL
       UNION
-      SELECT subcategory_id FROM products WHERE status = 'published' AND deleted_at IS NULL AND subcategory_id IS NOT NULL
+      SELECT subcategory_id FROM products WHERE status = 'published' AND deleted_at IS NULL${region} AND subcategory_id IS NOT NULL
       UNION
       SELECT parent_id FROM categories JOIN live ON categories.id = live.id WHERE parent_id IS NOT NULL
     )
@@ -369,7 +382,7 @@ export function getFilterFacets(): Facets {
     SELECT id, name, slug FROM brands
     WHERE id IN (
       SELECT brand_id FROM products
-      WHERE status = 'published' AND deleted_at IS NULL AND brand_id IS NOT NULL
+      WHERE status = 'published' AND deleted_at IS NULL${region} AND brand_id IS NOT NULL
     )
     ORDER BY name
   `).all();
@@ -387,10 +400,10 @@ export function getFilterFacets(): Facets {
   // USABLE value instead: a positive price, a positive rating.
   const probe = db.prepare(
     `SELECT
-       SUM(CASE WHEN COALESCE(current_price, 0) > 0 THEN 1 ELSE 0 END) AS priced,
+       SUM(CASE WHEN UPPER(currency)=? AND COALESCE(current_price, 0) > 0 THEN 1 ELSE 0 END) AS priced,
        SUM(CASE WHEN COALESCE(rating, 0) > 0 THEN 1 ELSE 0 END) AS rated
-     FROM products WHERE status = 'published' AND deleted_at IS NULL`,
-  ).get() as { priced: number | null; rated: number | null };
+     FROM products WHERE status = 'published' AND deleted_at IS NULL${region}`,
+  ).get(currency??'') as { priced: number | null; rated: number | null };
   const value = {
     categories,
     brands,
@@ -398,7 +411,7 @@ export function getFilterFacets(): Facets {
     hasRating: Number(probe?.rated ?? 0) > 0,
   };
   if (revision !== null) {
-    facetCache.set(db, {revision, until: Date.now() + 30_000, value});
+    cache.set(key,{revision,until:Date.now()+30_000,value});facetCache.set(db,cache);
   }
   return value;
 }

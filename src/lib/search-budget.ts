@@ -6,13 +6,14 @@ export type SearchBudget = {
 };
 
 // A price must follow a comparison. Leave Under Armour and model numbers intact.
-export function parseBudget(query: string, store: 'in' | 'us' = 'in'): SearchBudget | null {
+export function parseBudget(query: string, store: 'in' | 'us' | null = 'in'): SearchBudget | null {
   const match = /(?:^|\s)(under|below|less than|up to|upto|at most|max(?:imum)?|over|above|at least|more than)\s*(₹|rs\.?|inr|\$|usd)?\s*(\d[\d,]*(?:\.\d{1,2})?)\s*(k)?(?:\s*(inr|usd|rupees|dollars))?(?=\s|$)/i.exec(query);
   if (!match || !/^(?:\d+|\d{1,3}(?:,\d{2})*,\d{3}|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?$/.test(match[3])) return null;
   const term = (query.slice(0, match.index) + ' ' + query.slice(match.index + match[0].length)).trim().replace(/\s+/g, ' ');
   const amount = Number(match[3].replace(/,/g, '')) * (match[4] ? 1000 : 1);
   if (term.length < 2 || !Number.isFinite(amount) || amount <= 0) return null;
   const unit = match[2] || match[5];
+  if(!unit&&!store)return null;
   const currency = unit ? /^(?:\$|usd|dollars)$/i.test(unit) ? 'USD' : 'INR' : store === 'us' ? 'USD' : 'INR';
   const prefix = match[1].toLowerCase();
   const operator = ['under','below','less than'].includes(prefix) ? '<' : ['over','above','more than'].includes(prefix) ? '>' : prefix === 'at least' ? '>=' : '<=';
