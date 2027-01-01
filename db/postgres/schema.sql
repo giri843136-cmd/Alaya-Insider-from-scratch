@@ -246,6 +246,13 @@ create table if not exists "collection_products" (
   primary key ("collection_id", "product_id")
 );
 
+create table if not exists "cj_us_source_evidence" (
+  "product_id" text primary key,
+  "evidence" text not null,
+  "reviewed_by" text not null,
+  "reviewed_at" text not null
+);
+
 create table if not exists "collections" (
   "id" text primary key,
   "name" text not null,
@@ -495,6 +502,7 @@ create table if not exists "products" (
   "global_tracking_id" text default '',
   "global_cta_label" text default 'Explore Global Options',
   "global_store_label" text default '',
+  "global_market_scope" text not null default 'worldwide',
   "global_active" integer default 1,
   "india_affiliate_url" text default '',
   "india_affiliate_network" text default '',
@@ -613,6 +621,18 @@ create table if not exists "users" (
   "created_at" text not null default to_char(now() at time zone 'utc', 'YYYY-MM-DD HH24:MI:SS'),
   "updated_at" text not null default to_char(now() at time zone 'utc', 'YYYY-MM-DD HH24:MI:SS')
 );
+
+alter table "products" add column if not exists "global_market_scope" text not null default 'worldwide';
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'cj_us_source_evidence_fk_product_id') then
+    alter table "cj_us_source_evidence" add constraint "cj_us_source_evidence_fk_product_id" foreign key ("product_id") references "products" ("id") on delete cascade;
+  end if;
+end $$;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'products_global_market_scope_check' and conrelid = 'products'::regclass) then
+    alter table "products" add constraint "products_global_market_scope_check" check (global_market_scope IN ('worldwide','us_only') AND (global_market_scope <> 'us_only' OR status <> 'published'));
+  end if;
+end $$;
 
 do $$ begin
   if not exists (select 1 from pg_constraint where conname = 'activity_logs_fk_user_id') then

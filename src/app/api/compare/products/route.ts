@@ -5,6 +5,8 @@ import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { parseStringList, parseContentObject } from '@/lib/json-lists';
 import { rateLimit, getClientIP } from '@/lib/rate-limit';
+import {detectedCountry,regionalCatalogueSql} from '@/lib/global-market-scope';
+import {resolveVisitorStore} from '@/lib/geo';
 import { COMPARE_MAX_PRODUCTS } from '@/lib/compare-fields';
 
 /**
@@ -46,16 +48,17 @@ export async function GET(req: NextRequest) {
   if (slugs.length === 0) return NextResponse.json({ products: [] });
 
   const db = getDb();
+  const region=regionalCatalogueSql(detectedCountry(resolveVisitorStore(req.headers)));
   const rows = db
     .prepare(
-      `SELECT p.slug, p.name, p.primary_image, p.gallery_images, p.image_alt, p.short_description,
+      `SELECT p.slug, p.name,p.global_market_scope, p.primary_image, p.gallery_images, p.image_alt, p.short_description,
               p.why_we_recommend, p.best_for, p.pros, p.cons, p.specifications,
               b.name AS brand_name, c.name AS category_name, c.slug AS category_slug,sc.name AS subcategory_name
          FROM products p
          LEFT JOIN brands b ON p.brand_id = b.id
          LEFT JOIN categories c ON p.category_id = c.id LEFT JOIN categories sc ON p.subcategory_id = sc.id
         WHERE p.slug IN (${slugs.map(() => '?').join(',')})
-          AND p.status = 'published' AND p.deleted_at IS NULL`,
+          AND p.status = 'published' AND p.deleted_at IS NULL${region}`,
     )
     .all(...slugs) as any[];
 
@@ -67,6 +70,7 @@ export async function GET(req: NextRequest) {
     .filter(Boolean)
     .map((p: any) => ({
       slug: p.slug,
+      ...(p.global_market_scope==='us_only'?{global_market_scope:'us_only'}:{}),
       name: listingNotes(p).name,
       brand: p.brand_name || '',
       category: p.category_name || '',
@@ -81,5 +85,5 @@ export async function GET(req: NextRequest) {
       specs: publicFacts(parseContentObject<Record<string, unknown>>(p.specifications),p),
     }));
 
-  return NextResponse.json({ products });
+  return NextResponse.json({products},{headers:{'Cache-Control':'private, no-store'}});
 }

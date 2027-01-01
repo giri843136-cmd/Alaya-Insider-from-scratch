@@ -20,6 +20,7 @@
  * description with no basis — the same 422-blockers contract as before.
  */
 import { validateProductClaims, assertProductFirstPerson } from '@/lib/seo';
+import { globalMarketScope,globalScopeErrors } from './global-market-scope';
 
 export const PRODUCT_STATUSES = [
   'draft',
@@ -128,6 +129,8 @@ export function validateProductDraft(
   opts: { requireName?: boolean } = {},
 ): ProductValidationResult {
   const field_errors: Record<string, string> = {};
+  if(data?.global_market_scope!==undefined && !globalMarketScope(data.global_market_scope))field_errors.global_market_scope='Invalid market scope.';
+  if(opts.requireName){const scope=globalScopeErrors(data??{});if(scope.length)field_errors.global_market_scope=scope.join(' ');}
 
   const name = typeof data?.name === 'string' ? data.name.trim() : '';
   if (!name && (opts.requireName === true || data?.name !== undefined)) {
@@ -200,7 +203,7 @@ export function validateProductPublish(data: any, existing: any): string[] {
     const v = data?.[k];
     return v === undefined || v === null ? existing?.[k] : v;
   };
-  const errors: string[] = [];
+  const errors: string[] = [...globalScopeErrors({...existing,...data,status:'published'})];
 
   const name = String(val('name') ?? '').trim();
   const img = val('primary_image');

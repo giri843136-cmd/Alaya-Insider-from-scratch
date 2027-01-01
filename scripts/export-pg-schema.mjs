@@ -102,6 +102,21 @@ for (const { name } of tables) {
   out.push('');
 }
 
+// Postgres retains the stricter draft-only boundary: the dedicated local-byte,
+// private recovery and SQLite transaction publication workflow is SQLite only.
+// Generic PRAGMA table_info loses CHECK constraints; replay this explicitly.
+if(tables.find(t=>t.name==='products')?.sql?.includes('global_market_scope')){
+  const definition=tables.find(t=>t.name==='products').sql;
+  if(!definition.includes("global_market_scope IN ('worldwide','us_only')"))
+    throw new Error('products market-scope constraint is missing; refuse incomplete Postgres schema');
+  out.push(`alter table "products" add column if not exists "global_market_scope" text not null default 'worldwide';
+do $ begin
+  if not exists (select 1 from pg_constraint where conname = 'products_global_market_scope_check' and conrelid = 'products'::regclass) then
+    alter table "products" add constraint "products_global_market_scope_check" check (global_market_scope IN ('worldwide','us_only') AND (global_market_scope <> 'us_only' OR status <> 'published'));
+  end if;
+end $;`);
+  out.push('');
+}
 // Foreign keys after all tables exist, so creation order never matters.
 for (const { name } of tables) {
   const fks = db.prepare(`pragma foreign_key_list(${quote(name)})`).all();

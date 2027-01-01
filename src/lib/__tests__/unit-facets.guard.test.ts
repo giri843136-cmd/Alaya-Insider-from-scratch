@@ -59,7 +59,7 @@ function buildDb() {
     INSERT INTO products VALUES ('p-archived', 'Archived Product', 'c-home', 'b-archived', 'archived', datetime('now'), NULL, NULL);
     INSERT INTO products VALUES ('p-draft', 'Draft Product', 'c-empty', 'b-unused', 'draft', NULL, NULL, NULL);
   `);
-  db.exec('ALTER TABLE products ADD COLUMN subcategory_id TEXT');
+  db.exec("ALTER TABLE products ADD COLUMN subcategory_id TEXT; ALTER TABLE products ADD COLUMN currency TEXT DEFAULT 'INR'; ALTER TABLE products ADD COLUMN global_market_scope TEXT DEFAULT 'worldwide'");
   db.close();
 }
 
@@ -70,7 +70,7 @@ describe('getFilterFacets — no dead controls', () => {
 
   it('offers only categories that hold a LIVE product', async () => {
     const { getFilterFacets } = await import('@/lib/products-page-data');
-    const slugs = getFilterFacets().categories.map((c: any) => c.slug);
+    const slugs = getFilterFacets('IN').categories.map((c: any) => c.slug);
     expect(slugs).toContain('home-kitchen');
     // No products at all → clicking it can only say "No products found".
     expect(slugs).not.toContain('toys-games');
@@ -80,13 +80,13 @@ describe('getFilterFacets — no dead controls', () => {
 
   it('does not offer the parking anchor as a department', async () => {
     const { getFilterFacets } = await import('@/lib/products-page-data');
-    const slugs = getFilterFacets().categories.map((c: any) => c.slug);
+    const slugs = getFilterFacets('IN').categories.map((c: any) => c.slug);
     expect(slugs).not.toContain('__parked-legacy__');
   });
 
   it('keeps a parked legacy category that still holds live products (filter mirrors the grid)', async () => {
     const { getFilterFacets } = await import('@/lib/products-page-data');
-    const slugs = getFilterFacets().categories.map((c: any) => c.slug);
+    const slugs = getFilterFacets('IN').categories.map((c: any) => c.slug);
     expect(slugs).toContain('home');
   });
 
@@ -99,14 +99,14 @@ describe('getFilterFacets — no dead controls', () => {
     `);
     db.close();
     const { getFilterFacets } = await import('@/lib/products-page-data');
-    const slugs = getFilterFacets().categories.map((c: any) => c.slug);
+    const slugs = getFilterFacets('IN').categories.map((c: any) => c.slug);
     expect(slugs).toEqual(expect.arrayContaining(['sheets', 'bedding', 'home-kitchen']));
     expect(slugs).not.toContain('toys-games');
   });
 
   it('offers only brands carried by a LIVE product', async () => {
     const { getFilterFacets } = await import('@/lib/products-page-data');
-    const slugs = getFilterFacets().brands.map((b: any) => b.slug);
+    const slugs = getFilterFacets('IN').brands.map((b: any) => b.slug);
     expect(slugs).toEqual(['live-brand']);
     expect(slugs).not.toContain('archived-brand');
     expect(slugs).not.toContain('unused-brand');
@@ -118,7 +118,7 @@ describe('getFilterFacets — no dead controls', () => {
     db.close();
 
     const { getFilterFacets } = await import('@/lib/products-page-data');
-    const facets = getFilterFacets();
+    const facets = getFilterFacets('IN');
     expect(facets.categories).toEqual([]);
     expect(facets.brands).toEqual([]);
     // …and the price/rating probes stay honest at zero.
@@ -140,7 +140,7 @@ describe('getFilterFacets — no dead controls', () => {
     db.close();
 
     const { getFilterFacets } = await import('@/lib/products-page-data');
-    let facets = getFilterFacets();
+    let facets = getFilterFacets('IN');
     expect(facets.hasPrice).toBe(false);
     expect(facets.hasRating).toBe(false);
 
@@ -149,7 +149,7 @@ describe('getFilterFacets — no dead controls', () => {
     db2.prepare("UPDATE products SET current_price = 1499, rating = 4.5 WHERE id = 'z0'").run();
     db2.close();
 
-    facets = getFilterFacets();
+    facets = getFilterFacets('IN');
     expect(facets.hasPrice).toBe(true);
     expect(facets.hasRating).toBe(true);
   });

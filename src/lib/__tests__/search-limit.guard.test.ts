@@ -40,7 +40,7 @@ beforeAll(() => {
       short_description TEXT, seo_title TEXT, seo_description TEXT, cta_text TEXT,
       published_at TEXT, is_featured INTEGER, is_trending INTEGER, is_editors_pick INTEGER,
       global_affiliate_url TEXT, india_affiliate_url TEXT, us_affiliate_url TEXT,
-      affiliate_url TEXT, brand_id INTEGER, tags TEXT, status TEXT, deleted_at TEXT, availability TEXT
+      affiliate_url TEXT, brand_id INTEGER, tags TEXT, status TEXT, deleted_at TEXT, availability TEXT,global_market_scope TEXT DEFAULT 'worldwide'
     );
     CREATE TABLE articles (
       id INTEGER PRIMARY KEY, title TEXT, slug TEXT, excerpt TEXT, featured_image TEXT,
@@ -87,4 +87,15 @@ describe('api/search: ?limit', () => {
       expect(`${bad}:${body.products.length}`).toBe(`${bad}:24`);
     }
   });
+});
+
+test('real search route uses detected US vs India and other countries, not the US storefront default',async()=>{
+ db.prepare("UPDATE products SET global_market_scope='us_only' WHERE slug='vase-1'").run();
+ try{
+  const search=async (country:string)=>GET(new NextRequest('https://x.test/api/search?q=vase&limit=24',{headers:{'x-test-geo':country}})).then(r=>r.json());
+  expect((await search('IN')).products.some((p:{slug:string})=>p.slug==='vase-1')).toBe(false);
+  expect((await search('DE')).products.some((p:{slug:string})=>p.slug==='vase-1')).toBe(false);
+  const result=await search('US');
+  expect(result.products.find((p:{slug:string})=>p.slug==='vase-1')?.global_market_scope).toBe('us_only');
+ }finally{db.prepare("UPDATE products SET global_market_scope='worldwide' WHERE slug='vase-1'").run();}
 });

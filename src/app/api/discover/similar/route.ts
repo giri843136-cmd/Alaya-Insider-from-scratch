@@ -3,6 +3,8 @@ import { ensureDbReady } from '@/lib/init';
 import { getClientIP, rateLimit } from '@/lib/rate-limit';
 import { serviceUnavailable } from '@/lib/api-failure';
 import { logEvent } from '@/lib/log';
+import {detectedCountry,usOnlyVisible} from '@/lib/global-market-scope';
+import {resolveVisitorStore} from '@/lib/geo';
 import { discoverSimilar } from '@/lib/discovery/search';
 
 /**
@@ -29,7 +31,8 @@ export async function GET(req: NextRequest): Promise<Response> {
     const rawLimit = Number(url.searchParams.get('limit'));
     const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(Math.floor(rawLimit), 24) : 8;
     const out = await discoverSimilar(slug, { limit });
-    return NextResponse.json(out, { headers: { 'Cache-Control': 'no-store' } });
+    const country=detectedCountry(resolveVisitorStore(req.headers));
+    return NextResponse.json({...out,products:out.products.filter(p=>usOnlyVisible(p.global_market_scope,country))}, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     logEvent('error', 'api.discover.similar.failed', { route: 'api/discover/similar', error });
     return serviceUnavailable({ products: [], engine: null });

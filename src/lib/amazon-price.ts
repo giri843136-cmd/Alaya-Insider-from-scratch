@@ -356,6 +356,8 @@ export const PRICE_ENRICHMENT_ENABLED = process.env.PRICE_ENRICHMENT_ENABLED ===
  */
 export async function enrichProductsWithLivePrice(products: any[], store: Store = DEFAULT_STORE): Promise<any[]> {
   if (!products || products.length === 0) return products || [];
+  const excluded=(p:any)=>p.global_market_scope==='us_only';
+  const withoutAmazon=(p:any)=>({...p,live_price:null,live_currency:null,live_available:false,live_fetched_at:null,live_store:store,live_asin:null,amazon_url:'',amazon_in_url:'',amazon_us_url:''});
 
   if (!PRICE_ENRICHMENT_ENABLED) {
     // Requested store first; when the product has no listing there, fall back
@@ -365,7 +367,7 @@ export async function enrichProductsWithLivePrice(products: any[], store: Store 
       const preferred = store === 'us' ? productUsUrl(p) : productIndiaUrl(p);
       return preferred || (store === 'us' ? productIndiaUrl(p) : productUsUrl(p));
     };
-    return products.map((p: any) => ({
+    return products.map((p: any) => excluded(p)?withoutAmazon(p):({
       ...p,
       // Explicit no-data shape (TASK 4): consumers must never see a stale or
       // undefined live_* value while no price source is approved for display.
@@ -382,8 +384,8 @@ export async function enrichProductsWithLivePrice(products: any[], store: Store 
 
   // Re-enablement path (PRICE_ENRICHMENT_ENABLED=1): the historical live
   // enrichment. Not reachable until the flag is deliberately set.
-  const usAsins = [...new Set(products.map(productUsAsin).filter(Boolean) as string[])];
-  const inAsins = [...new Set(products.map(productIndiaAsin).filter(Boolean) as string[])];
+  const usAsins = [...new Set(products.filter(p=>!excluded(p)).map(productUsAsin).filter(Boolean) as string[])];
+  const inAsins = [...new Set(products.filter(p=>!excluded(p)).map(productIndiaAsin).filter(Boolean) as string[])];
 
   const [primary, india] = store === 'us'
     ? [getLivePrices(usAsins, 'us'), getLivePrices(inAsins, 'in')]
@@ -392,6 +394,7 @@ export async function enrichProductsWithLivePrice(products: any[], store: Store 
   const [liveMap, indiaMap] = await Promise.all([primary, india]);
 
   return products.map((p: any) => {
+    if(excluded(p))return withoutAmazon(p);
     const usAsin = productUsAsin(p);
     const inAsin = productIndiaAsin(p);
 

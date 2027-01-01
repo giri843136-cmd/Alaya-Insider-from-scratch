@@ -14,6 +14,7 @@ import Breadcrumbs from '@/components/public/Breadcrumbs';
 import ProductCard from '@/components/public/ProductCard';
 import NewsletterBox from '@/components/public/NewsletterBox';
 import { enrichProductsWithLivePrice } from '@/lib/amazon-price';
+import {detectedCountry,regionalCatalogueSql} from '@/lib/global-market-scope';
 import { resolveVisitorStore } from '@/lib/geo';
 import { breadcrumbNode, collectionPageNode, getSiteIdentity, jsonLdGraph, safeJsonLd } from '@/lib/structured-data';
 import { focusToCss } from '@/lib/image-crop';
@@ -215,7 +216,9 @@ export default async function CategoryPage({ params, searchParams }: CategoryPro
     />
   ) : null;
 
-  const liveIndex = getLiveCategoryIndex();
+  const hdrs=await headers(),geo=resolveVisitorStore(hdrs);
+  const country=detectedCountry(geo),region=regionalCatalogueSql(country);
+  const liveIndex = getLiveCategoryIndex(country);
   const subcategories = db.prepare(
     'SELECT id, name, slug, description, image FROM categories WHERE parent_id = ? ORDER BY sort_order, id'
   ).all(category.id) as any[];
@@ -230,7 +233,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPro
   const page = categoryPageNumber((await searchParams)?.page);
   const offset = (page - 1) * PER_PAGE;
   const scope = `(p.category_id = ? OR p.subcategory_id = ? OR p.category_id IN (SELECT id FROM categories WHERE parent_id = ?))
-      AND p.status = 'published' AND p.deleted_at IS NULL`;
+      AND p.status = 'published' AND p.deleted_at IS NULL${region}`;
   const bindings = [category.id, category.id, category.id];
   const count = db.prepare(`SELECT COUNT(*) AS total FROM products p WHERE ${scope}`)
     .get(...bindings) as { total: number | string };
@@ -253,8 +256,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPro
   if (page > 1 && !products.length) notFound();
 
   // Geo-aware enrichment: India → .in, US → .com (fallback .in), others → .in.
-  const hdrs = await headers();
-  const geo = resolveVisitorStore(hdrs);
+
   const enrichedProducts = (await enrichProductsWithLivePrice(products as any[], geo.store)).map(listingPhoto(db));
 
   // JSON-LD breadcrumb

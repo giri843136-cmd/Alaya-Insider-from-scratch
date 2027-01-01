@@ -13,7 +13,7 @@ export async function GET(req:NextRequest){
   if(!rateLimit('atelier-files:'+getClientIP(req),180,60000).allowed)return NextResponse.json({error:'Please retry later'},{status:429});
   ensureDbReady();
   const file=atelierFile(rig,item);
-  if(!file||item&&!getDb().prepare("SELECT 1 FROM products WHERE slug=? AND status='published' AND deleted_at IS NULL").get(item))return missing();
+  if(!file||item&&!getDb().prepare("SELECT 1 FROM products WHERE slug=? AND status='published' AND deleted_at IS NULL AND COALESCE(global_market_scope,'worldwide')<>'us_only'").get(item))return missing();
   try{
     const data=await readFile(file);
     if(data.toString('ascii',0,4)!=='glTF'||data.readUInt32LE(4)!==2||data.readUInt32LE(8)!==data.length||

@@ -8,6 +8,7 @@ import getDb from '@/lib/db';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
 import ProductCard from '@/components/public/ProductCard';
 import { enrichProductsWithLivePrice } from '@/lib/amazon-price';
+import {detectedCountry,regionalCatalogueSql} from '@/lib/global-market-scope';
 import { resolveVisitorStore } from '@/lib/geo';
 
 // Geo-aware rendering (visitor store) requires per-request evaluation.
@@ -46,20 +47,22 @@ export default async function BrandPage({ params }: { params: Promise<{ slug: st
   const brand = db.prepare('SELECT * FROM brands WHERE slug = ?').get(slug) as any;
   if (!brand) notFound();
 
+  const hdrs=await headers();
+  const geo=resolveVisitorStore(hdrs);
+  const region=regionalCatalogueSql(detectedCountry(geo)),plain=regionalCatalogueSql(detectedCountry(geo),'');
   const total = Number((db.prepare(`
     SELECT COUNT(*) AS total FROM products
-    WHERE brand_id = ? AND status = 'published' AND deleted_at IS NULL
+    WHERE brand_id = ? AND status = 'published' AND deleted_at IS NULL${plain}
   `).get(brand.id) as {total: number | string}).total);
   const rawProducts = db.prepare(`
     SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name
     FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id
-    WHERE p.brand_id = ? AND p.status = 'published' AND p.deleted_at IS NULL
+    WHERE p.brand_id = ? AND p.status = 'published' AND p.deleted_at IS NULL${region}
     ORDER BY p.is_featured DESC, p.created_at DESC, p.id ASC LIMIT 24
   `).all(brand.id);
 
   // Geo-aware enrichment: India → .in, US → .com (fallback .in), others → .in.
-  const hdrs = await headers();
-  const geo = resolveVisitorStore(hdrs);
+
   const products = (await enrichProductsWithLivePrice(rawProducts as any[], geo.store)).map(listingPhoto(db));
 
   return (
@@ -78,7 +81,7 @@ export default async function BrandPage({ params }: { params: Promise<{ slug: st
         </p>
       </header>
       {products.length === 0 ? (
-        <BrandEmptyState db={db} brand={brand} />
+        <BrandEmptyState db={db} brand={brand} country={detectedCountry(geo)} />
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
           {products.map((p: any, i: number) => <ProductCard key={p.id} product={p} index={i} />)}
@@ -100,12 +103,13 @@ export default async function BrandPage({ params }: { params: Promise<{ slug: st
  * shopper actually needs: other brands that do have stock, and the
  * departments — instead of a bare "No products yet" wall.
  */
-function BrandEmptyState({ db, brand }: { db: any; brand: any }) {
+function BrandEmptyState({ db, brand,country }: { db: any; brand: any;country:string|null }) {
+  const region=regionalCatalogueSql(country);
   const otherBrands = db.prepare(`
     SELECT b.id, b.name, b.slug,
-      (SELECT COUNT(*) FROM products p WHERE p.brand_id = b.id AND p.status = 'published' AND p.deleted_at IS NULL) as product_count
+      (SELECT COUNT(*) FROM products p WHERE p.brand_id = b.id AND p.status = 'published' AND p.deleted_at IS NULL${region}) as product_count
     FROM brands b
-    WHERE b.id <> ? AND (SELECT COUNT(*) FROM products p WHERE p.brand_id = b.id AND p.status = 'published' AND p.deleted_at IS NULL) > 0
+    WHERE b.id <> ? AND (SELECT COUNT(*) FROM products p WHERE p.brand_id = b.id AND p.status = 'published' AND p.deleted_at IS NULL${region}) > 0
     ORDER BY product_count DESC, b.name ASC LIMIT 6
   `).all(brand.id) as any[];
   const departments = db.prepare(
@@ -114,7 +118,7 @@ function BrandEmptyState({ db, brand }: { db: any; brand: any }) {
 
   return (
     <div className="py-6">
-      <p className="text-gray-500 py-4">No products from {brand.name} are live in the catalogue right now.</p>
+      <p className="text-gray-500 py-4">No products from {brand.name} are available in this shopping region right now.</p>
       {otherBrands.length > 0 && (
         <section aria-label="Other brands with products">
           <h2 className="mt-6 mb-3 text-[13px] font-semibold uppercase tracking-[0.12em] text-ink">Brands with products right now</h2>

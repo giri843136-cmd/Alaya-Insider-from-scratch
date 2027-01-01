@@ -14,6 +14,9 @@ import NewsletterBox from '@/components/public/NewsletterBox';
 import type { Metadata } from 'next';
 import Image from 'next/image';
 import { isLinkedSupplierImage } from '@/lib/linked-supplier-images';
+import {headers} from 'next/headers';
+import {resolveVisitorStore} from '@/lib/geo';
+import {detectedCountry,regionalCatalogueSql} from '@/lib/global-market-scope';
 import { getCspNonce } from '@/lib/csp-nonce';
 
 export const revalidate = 300; // Cache articles 5 minutes
@@ -65,6 +68,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function ArticlePage({ params }: { params: Promise<{ slug: string }> }) {
   const nonce = await getCspNonce();
+  const region=regionalCatalogueSql(detectedCountry(resolveVisitorStore(await headers())));
   ensureDbReady();
   const { slug } = await params;
   const db = getDb();
@@ -164,9 +168,9 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
         const slugs = parseRelatedProducts(article.related_products);
         if (slugs.length === 0) return null;
         const bySlug = getDb().prepare(
-          `SELECT p.name, p.slug, p.primary_image, p.gallery_images, b.name AS brand_name
+          `SELECT p.name, p.slug,p.global_market_scope, p.primary_image, p.gallery_images, b.name AS brand_name
            FROM products p LEFT JOIN brands b ON b.id = p.brand_id
-           WHERE p.slug = ? AND p.status = 'published' AND p.deleted_at IS NULL`
+           WHERE p.slug = ? AND p.status = 'published' AND p.deleted_at IS NULL${region}`
         );
         const rows = slugs.map((s: string) => bySlug.get(s.toLowerCase()) as any).filter(Boolean).map(listingPhoto(getDb()));
         if (rows.length === 0) return null;
@@ -181,7 +185,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
                   )}
                   <div className="p-3">
                     {p.brand_name && <p className="text-[10px] uppercase tracking-[0.12em] text-ink-muted">{p.brand_name}</p>}
-                    <h3 className="mt-1 line-clamp-2 text-[13px] font-medium leading-snug group-hover:text-accent">{p.name}</h3>
+                    <h3 className="mt-1 line-clamp-2 text-[13px] font-medium leading-snug group-hover:text-accent">{p.name}{p.global_market_scope==='us_only'?' · United States only':''}</h3>
                     <p className="mt-2 text-[11px] text-ink-muted">View details →</p>
                   </div>
                 </Link>

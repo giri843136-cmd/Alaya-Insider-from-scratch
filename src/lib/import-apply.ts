@@ -1,3 +1,5 @@
+import {validateCjUsMedia} from './cj-us-market-media';
+import {globalScopeErrors} from './global-market-scope';
 import { existsSync } from 'fs';
 import { join } from 'path';
 import { v4 as uuid } from 'uuid';
@@ -560,6 +562,7 @@ export function insertProduct(
   userId: string,
   identity: IdentityMaps,
   createdBrands?: Set<string>,
+  proofNow=Date.now(),
 ): RowOutcome {
   const warnings = [...row.warnings];
   const base: RowOutcome = { line: row.line, name: row.name, ok: false, warnings: [] };
@@ -570,6 +573,10 @@ export function insertProduct(
   }
 
   const baseSlug = row.slug || slugifyName(row.name);
+  if(row.global_market_scope==='us_only'){
+    if(!/^CJ-7889430-\d+$/.test(row.sku||''))return {...base,error:'US-only source requires its namespaced literal merchant SKU.'};
+    if(prepareCached(db,'SELECT 1 FROM products WHERE sku IN (?,?) OR slug = ?').get(row.sku,row.sku.slice('CJ-7889430-'.length),baseSlug))return {...base,error:'US-only staged imports are create-only; SKU or slug already exists.'};
+  }
   // WHERE THE PRODUCT LIVES. The pair is resolved together because the owner's
   // sheet writes the leaf first and its branch second (see
   // resolveCategoryPlacement) — the placement decides BOTH ids or refuses.
@@ -616,7 +623,7 @@ export function insertProduct(
   const inUrl = row.india_affiliate_url || generatedIndiaUrl;
   const usUrl = row.us_affiliate_url || generatedUsUrl;
   const globalUrl = row.global_affiliate_url || usUrl;
-  const legacyUrl = row.affiliate_url || usUrl || inUrl || globalUrl;
+  const legacyUrl = row.global_market_scope==='us_only'?'':row.affiliate_url || usUrl || inUrl || globalUrl;
 
   // ── ASIN identity: match alive → update in place; match deleted → refuse ──
   const asinMatch =
@@ -626,7 +633,10 @@ export function insertProduct(
   // A row for a product the panel deleted restores it (see findBinnedProduct).
   let restored = false;
   const binned = asinMatch ? null : findBinnedProduct(db, row, baseSlug, identity);
+  if(row.global_market_scope==='us_only'&&(asinMatch||binned))return {...base,error:'US-only staged imports are create-only; identity already exists.'};
   if (binned) {
+    const binnedScope=prepareCached(db,'SELECT global_market_scope FROM products WHERE id = ?').get(binned.id) as {global_market_scope?:string}|undefined;
+    if(binnedScope?.global_market_scope==='us_only')return {...base,error:'US-only products require a separate reviewed restore; bulk import is create-only.'};
     restoreFromBin(db, binned, row, userId, warnings, identity);
     restored = true;
   }
@@ -651,8 +661,10 @@ export function insertProduct(
     : null;
   const match: { id: string; slug: string; name: string; status?: string } | null = asinMatch || binned || titleOwner;
   if (match) {
+    if(row.global_market_scope==='us_only')return {...base,error:'US-only staged imports are create-only; identity already exists.'};
     const asinMatch = match;
     const existing = prepareCached(db, 'SELECT * FROM products WHERE id = ?').get(asinMatch.id) as any;
+    if(existing.global_market_scope==='us_only')return {...base,error:'US-only products require a separate reviewed update; bulk import is create-only.'};
     const sup = row.supplied ?? {};
     // A supplied slug mirrors ProductEditor: validate at parse time, then
     // refuse a collision here. An absent/blank slug leaves an existing URL
@@ -759,6 +771,7 @@ export function insertProduct(
       ['global_tracking_id', keepOrDerived('global_tracking_id', row.global_tracking_id, row.us_asin ? 'alayainsider-20' : '', existing.global_tracking_id)],
       ['global_cta_label', keep(sup.global_cta_label, row.global_cta_label, existing.global_cta_label)],
       ['global_store_label', keep(sup.global_store_label, row.global_store_label, existing.global_store_label ?? '')],
+      ['global_market_scope', keep(sup.global_market_scope, row.global_market_scope ?? 'worldwide', existing.global_market_scope ?? 'worldwide')],
       ['global_active', keep(sup.global_active, row.global_active ? 1 : 0, existing.global_active)],
       ['india_affiliate_url', keepOrDerived('india_affiliate_url', inUrl, inUrl, existing.india_affiliate_url)],
       ['india_affiliate_network', keepOrDerived('india_affiliate_network', row.india_affiliate_network, indiaNetwork, existing.india_affiliate_network)],
@@ -785,6 +798,8 @@ export function insertProduct(
     ];
     // A nonblank supplied slug was checked for syntax and collision above.
     // The SQL shape stays stable across rows; only parameter values differ.
+    const scopeErrors=globalScopeErrors({...existing,...Object.fromEntries(cols),status:updatedStatus});
+    if(scopeErrors.length)return {...base,error:scopeErrors.join('; ')};
     if (updatedStatus === 'published' && existing.status !== 'published') {
       const blockers = validateProductPublish(Object.fromEntries(cols), existing);
       if (blockers.length > 0) {
@@ -914,6 +929,7 @@ export function insertProduct(
     return null;
   })();
   if (tombstoned) {
+    if(row.global_market_scope==='us_only')return {...base,error:'US-only create-only imports cannot reuse a tombstoned slug.'};
     try {
       prepareCached(db, 'DELETE FROM product_deletions WHERE slug = ?').run(baseSlug);
     } catch {
@@ -962,6 +978,7 @@ export function insertProduct(
     ['global_tracking_id', row.global_tracking_id || (row.us_asin ? 'alayainsider-20' : '')],
     ['global_cta_label', row.global_cta_label || 'Explore Global Options'], ['global_active', row.global_active ? 1 : 0],
     ['global_store_label', row.global_store_label || ''],
+    ['global_market_scope', row.global_market_scope || 'worldwide'],
     ['india_affiliate_url', inUrl], ['india_affiliate_network', indiaNetwork],
     ['india_tracking_id', row.india_tracking_id || (row.india_asin ? 'alayainsider-21' : '')],
     ['india_cta_label', row.india_cta_label || 'Explore India'], ['india_active', row.india_active ? 1 : 0],
@@ -977,6 +994,12 @@ export function insertProduct(
     ['sync_source', row.sync_source || ''],
     ['created_by', userId], ['published_at', status === 'published' ? new Date().toISOString() : null],
   ];
+  const scopeErrors=globalScopeErrors({...Object.fromEntries(cols),status});
+  if(scopeErrors.length)return {...base,error:scopeErrors.join('; ')};
+  if(row.global_market_scope==='us_only' && row.global_market_evidence){
+    const proofErrors=validateCjUsMedia(db,{...Object.fromEntries(cols),global_market_evidence:row.global_market_evidence},userId,proofNow);
+    if(proofErrors.length)return {...base,error:proofErrors.join('; ')};
+  }
   if (status === 'published') {
     const blockers = validateProductPublish(Object.fromEntries(cols), null);
     if (blockers.length > 0) {
@@ -989,6 +1012,9 @@ export function insertProduct(
     `INSERT INTO products (${cols.map(c => c[0]).join(',')}) VALUES (${cols.map(() => '?').join(',')})`
   ).run(...cols.map(c => c[1]));
 
+  if(row.global_market_scope==='us_only' && row.global_market_evidence){
+    db.prepare('INSERT INTO cj_us_source_evidence(product_id,evidence,reviewed_by,reviewed_at) VALUES(?,?,?,?)').run(id,row.global_market_evidence,userId,new Date().toISOString());
+  }
   prepareCached(db, 'INSERT INTO activity_logs (id, user_id, action, entity_type, entity_id, details) VALUES (?, ?, ?, ?, ?, ?)')
     .run(uuid(), userId, 'imported', 'product', id, `Product "${row.name}" imported from CSV (${status})`);
 

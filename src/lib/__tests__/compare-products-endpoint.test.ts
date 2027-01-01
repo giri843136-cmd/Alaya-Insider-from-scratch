@@ -34,7 +34,7 @@ beforeAll(() => {
   db.exec(`
     CREATE TABLE brands (id TEXT PRIMARY KEY, name TEXT, slug TEXT);
     CREATE TABLE categories (id TEXT PRIMARY KEY, name TEXT, slug TEXT);
-    CREATE TABLE products (
+    CREATE TABLE products (global_market_scope TEXT DEFAULT 'worldwide',
       id TEXT PRIMARY KEY, name TEXT NOT NULL, slug TEXT UNIQUE, status TEXT, deleted_at TEXT,
       primary_image TEXT, gallery_images TEXT, image_alt TEXT, short_description TEXT, why_we_recommend TEXT,
       best_for TEXT, pros TEXT, cons TEXT, specifications TEXT, current_price REAL, rating REAL,

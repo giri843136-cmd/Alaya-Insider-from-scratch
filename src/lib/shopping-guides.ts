@@ -1,3 +1,4 @@
+import {regionalCatalogueSql} from './global-market-scope';
 import {activeMarkets} from './priority-audit';
 import {cataloguePhoto} from './catalogue-photo';
 import getDb from './db';
@@ -20,15 +21,15 @@ const fitGuides = [
   ['fashion','socks','Browse socks','Match the brand’s stated length range to the shoes you wear.'],
 ] as const;
 
-export function guideSets(only?:string) {
+export function guideSets(only?:string,country?:string|null) {
   const db=getDb();
   const select=db.prepare(`WITH RECURSIVE tree(id) AS (
     SELECT id FROM categories WHERE slug=?
     UNION SELECT c.id FROM categories c JOIN tree t ON t.id=c.parent_id)
-    SELECT p.id,p.slug,p.name,p.image_alt,p.primary_image,p.gallery_images,p.global_store_label,p.india_active,p.global_active,p.global_affiliate_url,p.us_affiliate_url,p.india_affiliate_url,b.name AS brand_name,c.name AS category_name
+    SELECT p.id,p.slug,p.name,p.image_alt,p.primary_image,p.gallery_images,p.global_store_label,p.global_market_scope,p.india_active,p.global_active,p.global_affiliate_url,p.us_affiliate_url,p.india_affiliate_url,b.name AS brand_name,c.name AS category_name
     FROM products p JOIN categories c ON p.category_id=c.id LEFT JOIN brands b ON b.id=p.brand_id
     WHERE p.category_id IN (SELECT id FROM tree) AND p.name LIKE ?
-    AND p.status='published' AND p.deleted_at IS NULL AND COALESCE(p.availability,'')<>'out_of_stock'
+    AND p.status='published' AND p.deleted_at IS NULL${regionalCatalogueSql(country)} AND COALESCE(p.availability,'')<>'out_of_stock'
     AND COALESCE(p.primary_image,'')<>'' AND
     ((p.global_active=1 AND (COALESCE(p.global_affiliate_url,'')<>'' OR COALESCE(p.us_affiliate_url,'')<>''))
     OR (p.india_active=1 AND COALESCE(p.india_affiliate_url,'')<>''))

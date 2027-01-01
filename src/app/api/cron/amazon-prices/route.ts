@@ -45,7 +45,7 @@ async function refreshStore(store: Store, requestedAsins: string[]): Promise<Sto
     const db = getDb();
     const products = db.prepare(
       `SELECT india_affiliate_url, us_affiliate_url, global_affiliate_url, affiliate_url FROM products
-       WHERE status = 'published' AND deleted_at IS NULL`
+       WHERE status = 'published' AND deleted_at IS NULL AND COALESCE(global_market_scope,'worldwide')<>'us_only'`
     ).all() as any[];
     asins = store === 'us'
       ? [...new Set(products.map(productUsAsin).filter(Boolean) as string[])]

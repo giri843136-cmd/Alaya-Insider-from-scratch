@@ -34,7 +34,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
     const { id } = await params;
     const db = getDb();
 
-    const row = db.prepare('SELECT id, name, slug, status, deleted_at FROM products WHERE id = ?').get(id) as any;
+    const row = db.prepare('SELECT id, name, slug, status, global_market_scope, deleted_at FROM products WHERE id = ?').get(id) as any;
     if (!row) return NextResponse.json({ error: 'Product not found' }, { status: 404 });
     if (!row.deleted_at) {
       return NextResponse.json(
@@ -46,7 +46,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
     // Return to the stored pre-archive status unless it was 'archived' itself
     // (an archived-and-then-deleted row comes back as a draft, never silently
     // live), and always clear the soft-delete.
-    const restoredStatus = row.status && row.status !== 'archived' ? row.status : 'draft';
+    const restoredStatus = row.global_market_scope!=='us_only' && row.status && row.status !== 'archived' ? row.status : 'draft';
 
     db.prepare(
       "UPDATE products SET deleted_at = NULL, status = ?, archived_at = NULL, updated_at = datetime('now') WHERE id = ? AND deleted_at IS NOT NULL",

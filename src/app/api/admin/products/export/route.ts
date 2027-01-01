@@ -18,6 +18,7 @@ const CSV_HEADERS = [
   'primary_image',
   'short_description',
   'global_active',
+  'global_market_scope',
   'global_affiliate_url',
   'india_active',
   'india_affiliate_url',
@@ -52,7 +53,7 @@ export async function GET(req: NextRequest) {
       COALESCE(c.name, '') AS category,
       COALESCE(sc.name, '') AS subcategory,
       p.primary_image, p.short_description,
-      p.global_active, p.global_affiliate_url,
+      p.global_active, p.global_market_scope, p.global_affiliate_url,
       p.india_active, p.india_affiliate_url,
       p.us_affiliate_url, p.click_count
     FROM products p

@@ -49,6 +49,7 @@ export function loadRows(db: Db, source: string, idColumn: string, limit: number
       LEFT JOIN product_market_sync m ON m.product_id = p.id AND m.source = ?
      WHERE p.deleted_at IS NULL
        AND COALESCE(p.sync_source, '') = ?
+       AND COALESCE(p.global_market_scope,'worldwide') <> 'us_only'
      ORDER BY p.id
      LIMIT ?
   `).all(source, source, limit) as Array<Record<string, unknown>>;

@@ -1,4 +1,5 @@
 import {listingPhoto} from './supplier-photo-lookup';
+import {regionalCatalogueSql} from './global-market-scope';
 import {shoppingMarkets,type ShoppingLinks} from './shopping-markets';
 import {recommendationAudience,sameRecommendationAudience} from './recommendation-relevance';
 import {productTypeMatchesName} from './product-search-relevance';
@@ -23,7 +24,7 @@ const plans:Match[]=[
   [/\b(lipstick|mascara|eyeliner|blush)\b/i,['makeup remover','makeup pouch','compact mirror','lip balm'],'For your beauty kit'],
   [/\b(football|treadmill|yoga mat)\b/i,['sports socks','duffel','water bottle','sports towel'],'For your workout'],
 ];
-export function complements(product:{name:string;id:string;primary_image?:string|null} & ShoppingLinks,db=getDb(),preferredMarket?:1|2) {
+export function complements(product:{name:string;id:string;primary_image?:string|null} & ShoppingLinks,db=getDb(),preferredMarket?:1|2,country?:string|null) {
   if(/\b(kids?|girls?|boys?|junior|baby)\b/i.test(product.name))return null;
   const plan=plans.find(([pattern])=>pattern.test(product.name));
   if(!plan)return null;
@@ -54,9 +55,9 @@ export function complements(product:{name:string;id:string;primary_image?:string
   const marketTerms=[];
   if(markets&1)marketTerms.push(local,`(${secondary} AND ${localSecondary})`);
   if(markets&2)marketTerms.push(`(${secondary} AND NOT (${localSecondary}))`);
-  const query=db.prepare(`SELECT * FROM (SELECT ROW_NUMBER() OVER (PARTITION BY CASE ${group} END ORDER BY p.created_at DESC,p.id) AS position_in_group,p.id,p.name,p.slug,p.india_active,p.global_active,p.india_affiliate_url,p.global_affiliate_url,p.us_affiliate_url,p.global_store_label,p.primary_image,p.gallery_images,p.image_alt,b.name AS brand_name,c.name AS category_name
+  const query=db.prepare(`SELECT * FROM (SELECT ROW_NUMBER() OVER (PARTITION BY CASE ${group} END ORDER BY p.created_at DESC,p.id) AS position_in_group,p.id,p.name,p.slug,p.india_active,p.global_active,p.india_affiliate_url,p.global_affiliate_url,p.us_affiliate_url,p.global_store_label,p.global_market_scope,p.primary_image,p.gallery_images,p.image_alt,b.name AS brand_name,c.name AS category_name
     FROM products p LEFT JOIN brands b ON b.id=p.brand_id LEFT JOIN categories c ON c.id=p.category_id
-    WHERE (${predicates.join(' OR ')}) AND p.status='published' AND p.deleted_at IS NULL
+    WHERE (${predicates.join(' OR ')}) AND p.status='published' AND p.deleted_at IS NULL${regionalCatalogueSql(country)}
     AND COALESCE(p.availability,'')<>'out_of_stock'
     AND (${marketTerms.join(' OR ')}) ) ranked WHERE position_in_group<=36 ORDER BY position_in_group,id`);
   const products=[];

@@ -7,6 +7,7 @@ import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { v4 as uuid } from 'uuid';
 import { enrichProductsWithLivePrice } from '@/lib/amazon-price';
+import {detectedCountry,regionalCatalogueSql,marketPriceCurrency} from '@/lib/global-market-scope';
 import { resolveVisitorStore } from '@/lib/geo';
 import { publicProducts } from '@/lib/public-product';
 import { stripTitleClaims, stripExcerptClaims, hasArticleTestBasis, hasComparativeBasis, yearTitleIsRefreshed } from '@/lib/seo';
@@ -56,8 +57,10 @@ async function handleSearch(req: NextRequest) {
   // Shorthand the visitor typed ("b&o") is expanded to the words the catalogue
   // actually holds, before the LIKE pass, so both search and suggest agree.
   const geo = resolveVisitorStore(req.headers);
+  const country=detectedCountry(geo),region=regionalCatalogueSql(country);
   const typed = normalizeSearchInput(url.searchParams.get('q')).query;
-  const budget = parseBudget(typed, geo.store);
+  const currency=marketPriceCurrency(country);
+  const budget = parseBudget(typed,currency==='INR'?'in':currency==='USD'?'us':null);
   const filter = budgetFilter(budget);
   const originalQuery = expandSearchAliases(budget?.term || typed);
   const q = collapseSynonymousWords(originalQuery);
@@ -116,7 +119,7 @@ async function handleSearch(req: NextRequest) {
            p.id, p.name, p.slug, p.availability, p.primary_image, p.gallery_images, p.image_alt, p.short_description,
            p.seo_title, p.seo_description, p.cta_text, p.published_at, p.is_featured,
            p.is_trending, p.is_editors_pick,
-           p.global_affiliate_url, p.india_affiliate_url, p.us_affiliate_url, p.affiliate_url,
+           p.global_affiliate_url, p.india_affiliate_url, p.us_affiliate_url, p.affiliate_url,p.global_market_scope,
            b.name as brand_name, p.tags`;
 
   let rawProducts = db.prepare(`
@@ -125,7 +128,7 @@ async function handleSearch(req: NextRequest) {
     FROM products p
     LEFT JOIN brands b ON p.brand_id = b.id
     WHERE ${exactText.sql}
-      AND p.status = 'published' AND p.deleted_at IS NULL${deptFilter}${filter.sql ? ' AND ' + filter.sql : ''}
+      AND p.status = 'published' AND p.deleted_at IS NULL${region}${deptFilter}${filter.sql ? ' AND ' + filter.sql : ''}
     ORDER BY CASE WHEN LOWER(p.name)=LOWER(?) THEN 0 WHEN p.name LIKE ? ESCAPE '!' THEN 1
       WHEN b.name LIKE ? ESCAPE '!' THEN 2 ELSE 3 END, ${SEARCH_PHOTO_ORDER}, p.published_at DESC, p.id ASC
     LIMIT ${limit}
@@ -159,7 +162,7 @@ async function handleSearch(req: NextRequest) {
         SELECT ${PRODUCT_COLUMNS}
         FROM products p
         LEFT JOIN brands b ON p.brand_id = b.id
-        WHERE p.status = 'published' AND p.deleted_at IS NULL${deptFilter}${filter.sql ? ' AND ' + filter.sql : ''}
+        WHERE p.status = 'published' AND p.deleted_at IS NULL${region}${deptFilter}${filter.sql ? ' AND ' + filter.sql : ''}
           ${typeGate ? `AND ${typeGate.sql}` : ''}
           ${predicate ? `AND ${predicate.sql}` : ''}
         LIMIT ${FUZZY_POOL_LIMIT}
@@ -268,7 +271,7 @@ async function handleSearch(req: NextRequest) {
   // Search analytics is privacy-filtered and best-effort; cleanup is bounded
   // and never makes the customer-facing search response fail.
   if (categories.length) {
-    const visible = new Set(getSearchCatalog(db as unknown as Parameters<typeof getSearchCatalog>[0]).categories.map(c => c.slug));
+    const visible = new Set(getSearchCatalog(db as unknown as Parameters<typeof getSearchCatalog>[0],Date.now(),country).categories.map(c => c.slug));
     categories = (categories as {slug:string}[]).filter(c => visible.has(c.slug));
   }
   recordSearchLog(db, typed, products.length);

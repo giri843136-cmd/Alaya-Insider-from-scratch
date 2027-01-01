@@ -16,7 +16,7 @@ beforeAll(() => {
     CREATE TABLE products(id TEXT PRIMARY KEY,name TEXT,slug TEXT,category_id TEXT,subcategory_id TEXT,
       status TEXT,deleted_at TEXT,created_at INTEGER,brand_id TEXT,primary_image TEXT,availability TEXT,
       india_active INTEGER,global_active INTEGER,india_affiliate_url TEXT,global_affiliate_url TEXT,us_affiliate_url TEXT,
-      additional_retailers TEXT,current_price REAL,rating REAL);
+      additional_retailers TEXT,current_price REAL,rating REAL,currency TEXT DEFAULT 'INR',global_market_scope TEXT DEFAULT 'worldwide');
     CREATE TABLE product_market_sync(product_id TEXT,last_result TEXT,checked_at TEXT);
     CREATE TABLE catalogue_revision(singleton INTEGER,revision INTEGER);
     INSERT INTO catalogue_revision VALUES(1,1);`);
@@ -45,11 +45,11 @@ test('coverage includes empty rooms, counts drafts separately and does not doubl
 });
 
 test('a catalogue revision invalidates the cached controls',()=>{
-  const current=getFilterFacets();
+  const current=getFilterFacets('IN');
   expect(current.hasPrice).toBe(false);
-  expect(getFilterFacets()).toBe(current);
+  expect(getFilterFacets('IN')).toBe(current);
   db.exec("UPDATE products SET current_price=2 WHERE id='3'; UPDATE catalogue_revision SET revision=revision+1");
-  expect(getFilterFacets().hasPrice).toBe(true);
+  expect(getFilterFacets('IN').hasPrice).toBe(true);
 });
 
 test('only exact Tata SKU destinations fall back to the local canonical, and the preference is reversible',()=>{
@@ -76,4 +76,23 @@ test('fit references preserve rough colour and silhouette without cross-selling 
   expect(fitting('Women Shirt')).toEqual({male:false,fabric:2,midi:false,garment:'shirt'});
   expect(fitting('Black and White Dress')).toEqual({male:false,fabric:14,midi:false,garment:'dress'});
   for (const name of ['Toddler Girls Dress','Dress Shoes','Cotton dress material','Silk scarf']) expect(fitting(name)).toBeNull();
+});
+
+test('known US and IN catalogue totals and currency sorts remain separate; unknown scope is labeled',async()=>{
+ db.prepare(`INSERT INTO products(id,name,slug,category_id,subcategory_id,status,created_at,global_market_scope,currency,current_price)
+ VALUES('us-only','US-only Example Dress','us-only','b','c','published',100,'us_only','USD',20)`).run();
+ try{
+  const india=await getProductsPageData({country:'IN',category:'fashion',limit:20});
+  const us=await getProductsPageData({country:'US',category:'fashion',limit:20});
+  const de=await getProductsPageData({country:'DE',category:'fashion',limit:20});
+  const unknown=await getProductsPageData({country:null,category:'fashion',limit:20});
+  expect(india.products.some(p=>p.slug==='us-only')).toBe(false);
+  expect(de.total).toBe(india.total);
+  expect(us.total).toBe(india.total+1);
+  expect(unknown.products.find(p=>p.slug==='us-only')?.global_market_scope).toBe('us_only');
+  const usSorted=await getProductsPageData({country:'US',category:'fashion',sort:'price_asc'});
+  expect(usSorted.products.map(p=>p.slug)).toEqual(['us-only']);
+  const inSorted=await getProductsPageData({country:'IN',category:'fashion',sort:'price_asc'});
+  expect(inSorted.products.some(p=>p.slug==='us-only')).toBe(false);
+ }finally{db.prepare("DELETE FROM products WHERE id='us-only'").run();}
 });

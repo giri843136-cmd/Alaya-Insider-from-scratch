@@ -3,6 +3,8 @@ import { ensureDbReady } from '@/lib/init';
 import { getClientIP, rateLimit } from '@/lib/rate-limit';
 import { serviceUnavailable } from '@/lib/api-failure';
 import { logEvent } from '@/lib/log';
+import {detectedCountry,usOnlyVisible} from '@/lib/global-market-scope';
+import {resolveVisitorStore} from '@/lib/geo';
 import { discoverByImage, discoverByText } from '@/lib/discovery/search';
 
 /**
@@ -51,6 +53,8 @@ async function handle(req: NextRequest) {
 
   const url = new URL(req.url);
   const limit = clampLimit(url.searchParams.get('limit'));
+  const country=detectedCountry(resolveVisitorStore(req.headers));
+  const regional=(result:Awaited<ReturnType<typeof discoverByText>>)=>({...result,products:result.products.filter(p=>usOnlyVisible(p.global_market_scope,country))});
   const contentType = (req.headers.get('content-type') || '').toLowerCase();
 
   if (contentType.includes('multipart/form-data')) {
@@ -61,11 +65,11 @@ async function handle(req: NextRequest) {
       if (checked) return checked;
       const bytes = new Uint8Array(await file.arrayBuffer());
       const out = await discoverByImage(bytes, normaliseMime(file.type), { limit });
-      return NextResponse.json(out, { headers: noStore() });
+      return NextResponse.json(regional(out), { headers: noStore() });
     }
     const text = String(form.get('text') || '');
     if (text.trim()) {
-      return NextResponse.json(await discoverByText(text, { limit }), { headers: noStore() });
+      return NextResponse.json(regional(await discoverByText(text, { limit })), { headers: noStore() });
     }
     return bad('Send an image file or some text describing what you want.');
   }
@@ -81,14 +85,14 @@ async function handle(req: NextRequest) {
       const bytes = Buffer.from(m[2], 'base64');
       const checked = validateImage(mime, bytes.length);
       if (checked) return checked;
-      return NextResponse.json(await discoverByImage(bytes, mime, { limit }), { headers: noStore() });
+      return NextResponse.json(regional(await discoverByImage(bytes, mime, { limit })), { headers: noStore() });
     }
     if (typeof body.text === 'string' && body.text.trim()) {
       // A body-level limit is a convenience for API callers; the query string
       // remains authoritative so a link can always be narrowed.
       const bodyLimit = clampLimit(String(body.limit ?? ''));
       const useLimit = url.searchParams.get('limit') ? limit : bodyLimit;
-      return NextResponse.json(await discoverByText(body.text, { limit: useLimit }), { headers: noStore() });
+      return NextResponse.json(regional(await discoverByText(body.text, { limit: useLimit })), { headers: noStore() });
     }
     return bad('Send { "image": "<data URL>" } or { "text": "…" }.');
   }

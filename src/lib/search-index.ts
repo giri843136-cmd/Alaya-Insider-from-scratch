@@ -1,3 +1,4 @@
+import {regionalCatalogueSql} from './global-market-scope';
 /**
  * PUBLIC SEARCH INDEX — what the autocomplete is allowed to know.
  *
@@ -40,11 +41,13 @@ type ProductRow = {
 
 type Db = { prepare: (sql: string) => { all: (...params: unknown[]) => unknown[]; get: (...params: unknown[]) => unknown } };
 
-let cached: { catalog: SuggestCatalog; builtAt: number; revision: number | null } | null = null;
+type Cache={ catalog: SuggestCatalog; builtAt: number; revision: number | null };
+let cached:Cache|null=null;
+let restrictedCached:Cache|null=null;
 
 /** Drop the snapshot. Call after any write that changes public discoverability. */
 export function invalidateSearchIndex(): void {
-  cached = null;
+  cached = null;restrictedCached=null;
 }
 
 /** Test helper: current snapshot age, or null when nothing is cached. */
@@ -57,14 +60,15 @@ export function searchIndexAge(now = Date.now()): number | null {
  * visitor may see: published, not soft-deleted, active collections, published
  * articles, and brands that actually have at least one published product.
  */
-export function loadSearchCatalog(db: Db, stockedOnly = false): SuggestCatalog {
+export function loadSearchCatalog(db: Db, stockedOnly = false,country?:string|null): SuggestCatalog {
+  const region=regionalCatalogueSql(country),plain=regionalCatalogueSql(country,'');
   const products = db
     .prepare(
       `SELECT p.name, p.slug, b.name AS brand_name, c.name AS category_name, c.slug AS category_slug
          FROM products p
          LEFT JOIN brands b ON p.brand_id = b.id
          LEFT JOIN categories c ON COALESCE(p.subcategory_id, p.category_id) = c.id
-        WHERE p.status = 'published' AND p.deleted_at IS NULL
+        WHERE p.status = 'published' AND p.deleted_at IS NULL${region}
         ORDER BY p.is_featured DESC, p.name ASC
         LIMIT 500`,
     )
@@ -79,8 +83,8 @@ export function loadSearchCatalog(db: Db, stockedOnly = false): SuggestCatalog {
   const categories = db
     .prepare(
       `WITH RECURSIVE stocked(id) AS (
-         SELECT DISTINCT category_id FROM products WHERE status='published' AND deleted_at IS NULL AND category_id IS NOT NULL
-         UNION SELECT DISTINCT subcategory_id FROM products WHERE status='published' AND deleted_at IS NULL AND subcategory_id IS NOT NULL
+         SELECT DISTINCT category_id FROM products WHERE status='published' AND deleted_at IS NULL${plain} AND category_id IS NOT NULL
+         UNION SELECT DISTINCT subcategory_id FROM products WHERE status='published' AND deleted_at IS NULL${plain} AND subcategory_id IS NOT NULL
          UNION SELECT child.parent_id FROM categories child JOIN stocked s ON s.id=child.id WHERE child.parent_id IS NOT NULL
        )
        SELECT c.name, c.slug, c.parent_id AS parent_id, p.slug AS parent_slug, p.name AS parent_name
@@ -113,7 +117,7 @@ export function loadSearchCatalog(db: Db, stockedOnly = false): SuggestCatalog {
       `SELECT DISTINCT b.name, b.slug
          FROM brands b
          JOIN products p ON p.brand_id = b.id
-        WHERE p.status = 'published' AND p.deleted_at IS NULL
+        WHERE p.status = 'published' AND p.deleted_at IS NULL${region}
         ORDER BY b.name ASC`,
     )
     .all() as { name: string; slug: string }[];
@@ -164,19 +168,20 @@ export function loadSearchCatalog(db: Db, stockedOnly = false): SuggestCatalog {
 }
 
 /** Cached snapshot: the one call the route makes. */
-export function getSearchCatalog(db: Db, now = Date.now()): SuggestCatalog {
+export function getSearchCatalog(db: Db, now = Date.now(),country?:string|null): SuggestCatalog {
+  const restricted=Boolean(regionalCatalogueSql(country)),prior=restricted?restrictedCached:cached;
   // Read the shared DB clock before using a process-local cache. A save on a
   // different Node worker changes this value and forces a rebuild immediately.
   const before = getCatalogueRevision(db);
-  if (cached && cached.revision === before && now - cached.builtAt < SEARCH_INDEX_TTL_MS) return cached.catalog;
-  let catalog = loadSearchCatalog(db, true);
+  if (prior && prior.revision === before && now - prior.builtAt < SEARCH_INDEX_TTL_MS) return prior.catalog;
+  let catalog = loadSearchCatalog(db, true,country);
   let revision = getCatalogueRevision(db);
   // Do not cache a mixed snapshot if another admin save commits during loading.
   if (revision !== before) {
-    catalog = loadSearchCatalog(db, true);
+    catalog = loadSearchCatalog(db, true,country);
     revision = getCatalogueRevision(db);
   }
-  cached = { catalog, builtAt: now, revision };
+  if(restricted)restrictedCached={catalog,builtAt:now,revision};else cached={catalog,builtAt:now,revision};
   return catalog;
 }
 
@@ -205,7 +210,7 @@ export function searchPublishedProducts(
   limit = 40,
   resolveDepartment: (slug: string | null) => string | null = (slug) => slug,
   allowWordStart = true,
-  departmentSlug = '',
+  departmentSlug = '',country?:string|null,
 ): SuggestCatalog['products'] {
   const needle = expandSearchAliases(query.trim()).toLowerCase();
   if (!needle) return [];
@@ -228,7 +233,7 @@ export function searchPublishedProducts(
         FROM products p
         LEFT JOIN brands b ON p.brand_id = b.id
         LEFT JOIN categories c ON COALESCE(p.subcategory_id, p.category_id) = c.id
-       WHERE p.status = 'published' AND p.deleted_at IS NULL${deptFilter}`;
+       WHERE p.status = 'published' AND p.deleted_at IS NULL${regionalCatalogueSql(country)}${deptFilter}`;
 
   // ── PREFIX, as a RANGE, so the index is used ─────────────────────────────
   // `lower(name) LIKE 'be%'` cannot use idx_products_name_lower (SQLite's LIKE
@@ -347,11 +352,11 @@ export function mergeProducts(
  * suggestion against these real rows. Limit both the number of lookups and
  * the rows per lookup; an exact submitted class follows the existing query.
  */
-export function searchSuggestionCandidates(db: Db, catalog: SuggestCatalog, query: string, departmentSlug = ''): SuggestCatalog['products'] {
+export function searchSuggestionCandidates(db: Db, catalog: SuggestCatalog, query: string, departmentSlug = '',country?:string|null): SuggestCatalog['products'] {
   const resolve = departmentResolver(catalog.categories);
   const allowWordStart = catalog.products.length < 500;
   const scope = catalog.categories.some(c => c.slug === departmentSlug && c.is_department) ? departmentSlug : '';
   const alternatives = autocompleteTypeAlternatives(query);
-  const completed = alternatives.flatMap(term => searchPublishedProducts(db, term, 20, resolve, allowWordStart, scope));
-  return completed.length ? completed : searchPublishedProducts(db, query, 40, resolve, allowWordStart, scope);
+  const completed = alternatives.flatMap(term => searchPublishedProducts(db, term, 20, resolve, allowWordStart, scope,country));
+  return completed.length ? completed : searchPublishedProducts(db, query, 40, resolve, allowWordStart, scope,country);
 }

@@ -1,3 +1,4 @@
+import {regionalCatalogueSql} from './global-market-scope';
 /**
  * THE ONE PROMOTION PREDICATE (owner UNIT L, 2026-09-26).
  *
@@ -63,7 +64,8 @@ export type LiveCategoryIndex = {
 };
 
 /** Build the index once per request and pass it down; every helper accepts one. */
-export function getLiveCategoryIndex(): LiveCategoryIndex {
+export function getLiveCategoryIndex(country?:string|null): LiveCategoryIndex {
+  const region=regionalCatalogueSql(country,'');
   ensureDbReady();
   const db = getDb();
 
@@ -73,10 +75,10 @@ export function getLiveCategoryIndex(): LiveCategoryIndex {
     .prepare(
       `SELECT DISTINCT cid FROM (
          SELECT category_id AS cid FROM products
-          WHERE status = 'published' AND deleted_at IS NULL AND category_id IS NOT NULL
+          WHERE status = 'published' AND deleted_at IS NULL${region} AND category_id IS NOT NULL
          UNION
          SELECT subcategory_id AS cid FROM products
-          WHERE status = 'published' AND deleted_at IS NULL AND subcategory_id IS NOT NULL
+          WHERE status = 'published' AND deleted_at IS NULL${region} AND subcategory_id IS NOT NULL
        )`,
     )
     .all() as Array<{ cid: string }>;

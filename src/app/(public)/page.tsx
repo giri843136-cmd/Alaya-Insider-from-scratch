@@ -31,6 +31,7 @@ import { trendingSubtitle } from '@/lib/trending-subtitle';
 // supplies public/images/og-default.jpg (ogMeta handles both states).
 export const metadata = { ...canonicalMeta('/'), ...ogMeta({ path: '/', title: 'Alaya Insider — Better Products. Better Choices.', allowSiteDefault: true }) };
 import { enrichProductsWithLivePrice } from '@/lib/amazon-price';
+import {detectedCountry,regionalCatalogueSql} from '@/lib/global-market-scope';
 import { resolveVisitorStore } from '@/lib/geo';
 import { breadcrumbNode, getSiteIdentity, jsonLdGraph, safeJsonLd, webPageNode } from '@/lib/structured-data';
 import { parseContentObject } from '@/lib/json-lists';
@@ -109,7 +110,9 @@ async function getHomeData() {
   // ONE index for the whole showcase (2 lakh capacity): hasLiveProduct() per
   // child used to rebuild the predicate for every subcategory — 452 x 27 ms at
   // 200,000 products, which was 2.3 s of this page.
-  const showcaseIndex = getLiveCategoryIndex();
+  const hdrs=await headers(),geo=resolveVisitorStore(hdrs);
+  const country=detectedCountry(geo),region=regionalCatalogueSql(country);
+  const showcaseIndex = getLiveCategoryIndex(country);
   const promotableSet = getPromotableCategorySlugs(showcaseIndex);
   const withAllChildren = (c: any) => ({
     ...c,
@@ -129,14 +132,14 @@ async function getHomeData() {
   // order — the flag reorders within the predicate-qualified set — then the
   // empties in natural order). Children ride their main's tile per AI.
   const featuredCats = [...populatedCats, ...emptyCats];
-  const trending = db.prepare(`SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id WHERE p.is_trending = 1 AND p.status = 'published' AND p.deleted_at IS NULL ORDER BY p.created_at DESC, p.id ASC LIMIT 8`).all();
-  const editorsPicks = db.prepare(`SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id WHERE p.is_editors_pick = 1 AND p.status = 'published' AND p.deleted_at IS NULL ORDER BY p.created_at DESC, p.id ASC LIMIT 4`).all();
-  const mostClicked = db.prepare(`SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id WHERE p.status = 'published' AND p.deleted_at IS NULL AND p.click_count > 0 ORDER BY p.click_count DESC, p.id ASC LIMIT 8`).all();
-  const popular = homepageFallbackCandidates(editorsPicks, mostClicked, () => db.prepare(`SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id WHERE p.status = 'published' AND p.deleted_at IS NULL ORDER BY p.click_count DESC, p.id ASC LIMIT 1`).all());
+  const trending = db.prepare(`SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id WHERE p.is_trending = 1 AND p.status = 'published' AND p.deleted_at IS NULL${region} ORDER BY p.created_at DESC, p.id ASC LIMIT 8`).all();
+  const editorsPicks = db.prepare(`SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id WHERE p.is_editors_pick = 1 AND p.status = 'published' AND p.deleted_at IS NULL${region} ORDER BY p.created_at DESC, p.id ASC LIMIT 4`).all();
+  const mostClicked = db.prepare(`SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id WHERE p.status = 'published' AND p.deleted_at IS NULL${region} AND p.click_count > 0 ORDER BY p.click_count DESC, p.id ASC LIMIT 8`).all();
+  const popular = homepageFallbackCandidates(editorsPicks, mostClicked, () => db.prepare(`SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id WHERE p.status = 'published' AND p.deleted_at IS NULL${region} ORDER BY p.click_count DESC, p.id ASC LIMIT 1`).all());
   const articles = db.prepare(`SELECT a.*, ac.name as category_name, u.first_name || ' ' || u.last_name as author_name FROM articles a LEFT JOIN article_categories ac ON a.category_id = ac.id LEFT JOIN users u ON a.author_id = u.id WHERE a.status = 'published' AND a.deleted_at IS NULL ORDER BY a.published_at DESC, a.id ASC LIMIT 3`).all();
-  const collections = (db.prepare(`SELECT c.*, (SELECT COUNT(*) FROM collection_products cp JOIN products p ON p.id = cp.product_id WHERE cp.collection_id = c.id AND p.status = 'published' AND p.deleted_at IS NULL) as product_count,
+  const collections = (db.prepare(`SELECT c.*, (SELECT COUNT(*) FROM collection_products cp JOIN products p ON p.id = cp.product_id WHERE cp.collection_id = c.id AND p.status = 'published' AND p.deleted_at IS NULL${region}) as product_count,
     (SELECT p.primary_image FROM collection_products cp JOIN products p ON p.id = cp.product_id
-      WHERE cp.collection_id = c.id AND p.status = 'published' AND p.deleted_at IS NULL
+      WHERE cp.collection_id = c.id AND p.status = 'published' AND p.deleted_at IS NULL${region}
       ORDER BY cp.sort_order LIMIT 1) as cover_fallback
     FROM collections c WHERE c.is_active = 1 ORDER BY c.sort_order, c.id`).all() as any[])
     .filter((c: any) => Number(c.product_count) > 0)
@@ -159,8 +162,7 @@ async function getHomeData() {
 
   // Geo-aware: India → .in/₹, US → .com/$ (fallback to .in when no US ASIN),
   // everywhere else → .in default (direct tagged links for all visitors).
-  const hdrs = await headers();
-  const geo = resolveVisitorStore(hdrs);
+
   const enrichWithPrices = (items: any[]) => enrichProductsWithLivePrice(items, geo.store);
 
   const [enrichedTrending, enrichedEditorsPicks, enrichedPopular, enrichedMostClicked] = await Promise.all([
@@ -241,7 +243,7 @@ export default async function HomePage() {
   });
   const moreEditorsPicks = (editorsPicks as any[]).slice(1).filter((p: any) => !shownProductIds.has(p.id)).slice(0, 4);
   const departments = featuredCats.map(c => ({slug:c.slug,name:c.name,is_live:!c.isEmpty}));
-  const picks = departmentSelection(featuredCats, new Set([...shownProductIds, ...moreEditorsPicks.map(p=>p.id)]));
+  const picks = departmentSelection(featuredCats, new Set([...shownProductIds, ...moreEditorsPicks.map(p=>p.id)]),detectedCountry(geo));
   const editionLabel = new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
 
   return (
@@ -395,6 +397,7 @@ export default async function HomePage() {
                   <div className="mt-4 border-t border-cardline pt-4">
                     <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-warm">{featuredPick.brand_name || editionLabel}</p>
                     <h3 className="mt-1 text-[17px] font-semibold leading-snug text-[#0f1111]">{featuredPick.name}</h3>
+                    {featuredPick.global_market_scope==='us_only'&&<p className="text-xs text-ink-muted">United States only</p>}
                     {featuredPick.category_name && (
                       <p className="mt-0.5 text-[12.5px] text-ink-muted">{featuredPick.category_name}</p>
                     )}

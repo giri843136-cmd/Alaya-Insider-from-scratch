@@ -32,6 +32,7 @@ export function roomPicks(db:Database.Database,room:string,india:boolean){
     FROM products p JOIN categories c ON c.id=p.category_id
     WHERE p.status='published' AND p.deleted_at IS NULL AND COALESCE(p.availability,'')<>'out_of_stock'
     AND (p.india_active=1 OR p.global_active=1)
+    AND COALESCE(p.global_market_scope,'worldwide')<>'us_only'
     AND (${terms.map(()=>'p.name LIKE ?').join(' OR ')}) ORDER BY p.created_at DESC,p.id DESC LIMIT 180`);
   const rows=q.all(...terms.map(t=>'%'+t+'%')) as (ShoppingLinks & {name:string;slug:string;primary_image:string;gallery_images?:string;category:string})[];
   const buckets:RoomPick[][]=terms.map(()=>[]);

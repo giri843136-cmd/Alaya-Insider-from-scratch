@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
+import {detectedCountry,regionalCatalogueSql} from '@/lib/global-market-scope';
+import {resolveVisitorStore} from '@/lib/geo';
 import { publicProduct } from '@/lib/public-product';
 import { v4 as uuid } from 'uuid';
 import slugify from 'slugify';
@@ -14,16 +16,17 @@ const BRAND_PUBLIC_FIELDS = [
   'seo_title', 'seo_description', 'product_count',
 ];
 
-export async function GET() {
+export async function GET(req:NextRequest) {
+  const region=regionalCatalogueSql(req?detectedCountry(resolveVisitorStore(req.headers)):null);
   ensureDbReady();
   const db = getDb();
   const brands = db.prepare(`
     SELECT b.*,
-      (SELECT COUNT(*) FROM products p WHERE p.brand_id = b.id AND p.status = 'published' AND p.deleted_at IS NULL) as product_count
+      (SELECT COUNT(*) FROM products p WHERE p.brand_id = b.id AND p.status = 'published' AND p.deleted_at IS NULL${region}) as product_count
     FROM brands b
     ORDER BY b.name ASC
   `).all();
-  return NextResponse.json({ brands: brands.map((b: any) => publicProduct(b, BRAND_PUBLIC_FIELDS)) });
+  return NextResponse.json({ brands: brands.map((b: any) => publicProduct(b, BRAND_PUBLIC_FIELDS)) },{headers:{'Cache-Control':'private, no-store'}});
 }
 
 export async function POST(req: NextRequest) {

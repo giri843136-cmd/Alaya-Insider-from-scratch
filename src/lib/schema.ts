@@ -66,6 +66,7 @@ export function initializeDatabase() {
       global_affiliate_url TEXT DEFAULT '', global_affiliate_network TEXT DEFAULT '',
       global_tracking_id TEXT DEFAULT '', global_cta_label TEXT DEFAULT 'Explore Global Options',
       global_store_label TEXT DEFAULT '',
+      global_market_scope TEXT NOT NULL DEFAULT 'worldwide' CHECK(global_market_scope IN ('worldwide','us_only')),
       global_active INTEGER DEFAULT 1,
       india_affiliate_url TEXT DEFAULT '', india_affiliate_network TEXT DEFAULT '',
       india_tracking_id TEXT DEFAULT '', india_cta_label TEXT DEFAULT 'Explore India',
@@ -87,6 +88,13 @@ export function initializeDatabase() {
       FOREIGN KEY (brand_id) REFERENCES brands(id) ON DELETE SET NULL,
       FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE SET NULL,
       FOREIGN KEY (subcategory_id) REFERENCES categories(id) ON DELETE SET NULL
+    );
+    -- Private merchant proof is separated from every public SELECT p.* surface.
+    CREATE TABLE IF NOT EXISTS cj_us_source_evidence (
+      product_id TEXT PRIMARY KEY REFERENCES products(id) ON DELETE CASCADE,
+      evidence TEXT NOT NULL,
+      reviewed_by TEXT NOT NULL,
+      reviewed_at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_products_status ON products(status);
     CREATE INDEX IF NOT EXISTS idx_products_category ON products(category_id);
@@ -493,6 +501,8 @@ export function initializeDatabase() {
   // storefront the column serves for an opaque Amazon short link) — never
   // "Retailer", never the short-link host. See src/lib/store-labels.ts.
   try { db.exec(`ALTER TABLE products ADD COLUMN global_store_label TEXT DEFAULT ''`); } catch {}
+  // Explicit merchant scope; publication is separately guarded by private evidence triggers below.
+  try { db.exec(`ALTER TABLE products ADD COLUMN global_market_scope TEXT NOT NULL DEFAULT 'worldwide' CHECK(global_market_scope IN ('worldwide','us_only'))`); } catch {}
   try { db.exec(`ALTER TABLE products ADD COLUMN india_store_label TEXT DEFAULT ''`); } catch {}
 
   // UNIT J (owner, 2026-09-26): recorded image provenance. '' = UNVERIFIED —
@@ -531,6 +541,41 @@ export function initializeDatabase() {
   try { db.exec(`ALTER TABLE products ADD COLUMN reviewer_date TEXT DEFAULT ''`); } catch {}
   try { db.exec(`ALTER TABLE products ADD COLUMN verdict TEXT DEFAULT ''`); } catch {}
   try { db.exec(`ALTER TABLE media ADD COLUMN source TEXT DEFAULT ''`); } catch {}
+  // Existing rows keep worldwide scope. Only a proof-backed staged transition can publish US-only.
+  db.exec(`
+    CREATE TRIGGER IF NOT EXISTS cj_us_namespace_insert
+    BEFORE INSERT ON products WHEN lower(COALESCE(NEW.sku,'')) LIKE 'cj-7889430-%' AND NEW.global_market_scope<>'us_only'
+    BEGIN SELECT RAISE(ABORT,'Reviewed CJ SKU requires US-only scope'); END;
+    CREATE TRIGGER IF NOT EXISTS cj_us_namespace_update
+    BEFORE UPDATE ON products WHEN lower(COALESCE(NEW.sku,'')) LIKE 'cj-7889430-%' AND NEW.global_market_scope<>'us_only'
+    BEGIN SELECT RAISE(ABORT,'Reviewed CJ SKU requires US-only scope'); END;
+    CREATE TRIGGER IF NOT EXISTS cj_us_no_direct_publish
+    BEFORE INSERT ON products WHEN NEW.global_market_scope='us_only' AND NEW.status='published'
+    BEGIN SELECT RAISE(ABORT,'US-only publication requires a reviewed staged source'); END;
+    CREATE TRIGGER IF NOT EXISTS cj_us_no_scope_broadening
+    BEFORE UPDATE ON products WHEN OLD.global_market_scope='us_only' AND NEW.global_market_scope<>'us_only'
+    BEGIN SELECT RAISE(ABORT,'US-only market expansion requires separate review'); END;
+    CREATE TRIGGER IF NOT EXISTS cj_us_evidence_publish
+    BEFORE UPDATE ON products WHEN NEW.global_market_scope='us_only' AND NEW.status='published'
+    BEGIN
+      SELECT RAISE(ABORT,'US-only publication requires exact verified source and local media') WHERE
+        NEW.currency<>'USD' OR COALESCE(NEW.global_active,0)<>1 OR COALESCE(NEW.india_active,1)<>0 OR
+        COALESCE(NEW.india_affiliate_url,'')<>'' OR COALESCE(NEW.us_affiliate_url,'')<>'' OR COALESCE(NEW.affiliate_url,'')<>'' OR
+        COALESCE(NEW.sync_source,'')<>'' OR COALESCE(NEW.canonical_url,'')<>'' OR COALESCE(NEW.image_source,'')<>'supplier-permissioned' OR
+        COALESCE(NEW.thumbnail,'') NOT IN ('',NEW.primary_image) OR COALESCE(NEW.additional_retailers,'[]')<>'[]' OR
+        COALESCE(NEW.gallery_images,'[]') NOT IN ('[]',json_array(NEW.primary_image)) OR
+        COALESCE(NEW.global_affiliate_network,'')<>'CJ Affiliate' OR COALESCE(NEW.global_store_label,'')<>'Abracadabra NYC' OR
+        NOT EXISTS(SELECT 1 FROM cj_us_source_evidence e JOIN media m ON m.id=json_extract(e.evidence,'$.media_id')
+          WHERE e.product_id=NEW.id AND json_extract(e.evidence,'$.version')='alaya-cj-us-source-v1'
+          AND json_extract(e.evidence,'$.program_id')='7889430'
+          AND NEW.sku='CJ-7889430-'||json_extract(e.evidence,'$.source_product_id')
+          AND NEW.name=json_extract(e.evidence,'$.source_title')
+          AND NEW.global_affiliate_url=json_extract(e.evidence,'$.tracking_url')
+          AND NEW.current_price=json_extract(e.evidence,'$.effective_price')
+          AND NEW.primary_image=m.url AND m.source='supplier-permissioned' AND m.uploaded_by=e.reviewed_by
+          AND NEW.availability='in_stock' AND NEW.price_updated_at=json_extract(e.evidence,'$.provider_modified_at'));
+    END;
+  `);
   // UNIT AE (owner-approved grid, 2026-09-28): recorded image provenance for
   // CATEGORY rows — the same validator family as the Unit J product column
   // ('' = UNVERIFIED, flagged never blocked; owner-generated is the grid's

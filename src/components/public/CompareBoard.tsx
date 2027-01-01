@@ -39,6 +39,7 @@ import {
 type CompareRow = {
   slug: string;
   name: string;
+  global_market_scope?:string;
   brand: string;
   category: string;
   category_slug: string;
@@ -194,7 +195,7 @@ function Board({shared}:{shared:string}) {
           )}
           {!loading && !failed && unavailable.map(item => (
             <div key={item.slug} className="mb-3 flex items-center justify-between gap-3 rounded-lg border border-line p-3 text-sm">
-              <span>{item.name} is no longer available.</span>
+              <span>{item.name} is not available in this shopping region or has left the catalogue.</span>
               <button type="button" className="underline" onClick={() => remove(item.slug)}>Remove</button>
             </div>
           ))}
@@ -216,7 +217,7 @@ function Board({shared}:{shared:string}) {
                           <span className="block h-28 w-28 rounded-lg bg-ivory" aria-hidden="true" />
                         )}
                         <Link href={`/product/${row.slug}`} className="block text-[12.5px] font-semibold leading-snug text-ink hover:underline">
-                          {row.name}
+                          {row.name}{row.global_market_scope==='us_only'?' · United States only':''}
                         </Link>
                         {row.brand && (
                           <span className="block text-[10px] font-semibold uppercase tracking-[0.14em] text-warm">{row.brand}</span>
@@ -291,7 +292,7 @@ function Board({shared}:{shared:string}) {
                   )}
                   <div className="min-w-0">
                     <Link href={`/product/${row.slug}`} className="block text-[13px] font-semibold leading-snug text-ink hover:underline">
-                      {row.name}
+                      {row.name}{row.global_market_scope==='us_only'?' · United States only':''}
                     </Link>
                     {row.brand && <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-warm">{row.brand}</p>}
                     {row.best_for && <p className="mt-1 text-[12px] leading-relaxed text-ink-muted"><strong>Best for:</strong> {row.best_for}</p>}

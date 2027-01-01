@@ -1,3 +1,6 @@
+import {headers} from 'next/headers';
+import {resolveVisitorStore} from '@/lib/geo';
+import {detectedCountry,regionalCatalogueSql} from '@/lib/global-market-scope';
 import {buyingNotes} from '@/lib/buying-notes';
 import Link from 'next/link';
 import ProductRail from '@/components/public/ProductRail';
@@ -12,13 +15,14 @@ import { canonicalMeta, ogMeta } from '@/lib/seo';
 
 export const metadata = { title: 'Collections — Alaya Insider', ...canonicalMeta('/collections'), ...ogMeta({ path: '/collections', title: 'Collections — Alaya Insider', description: 'Curated collections assembled by the Alaya Insider editors.', allowSiteDefault: true }) };
 
-export default function CollectionsPage() {
+export default async function CollectionsPage() {
   ensureDbReady();
-  const guides = guideSets();
+  const country=detectedCountry(resolveVisitorStore(await headers())),region=regionalCatalogueSql(country);
+  const guides = guideSets(undefined,country);
   const collections = (getDb().prepare(`
-    SELECT c.*, (SELECT COUNT(*) FROM collection_products cp JOIN products p ON p.id = cp.product_id WHERE cp.collection_id = c.id AND p.status = 'published' AND p.deleted_at IS NULL) as product_count,
+    SELECT c.*, (SELECT COUNT(*) FROM collection_products cp JOIN products p ON p.id = cp.product_id WHERE cp.collection_id = c.id AND p.status = 'published' AND p.deleted_at IS NULL${region}) as product_count,
       (SELECT p.primary_image FROM collection_products cp JOIN products p ON p.id = cp.product_id
-        WHERE cp.collection_id = c.id AND p.status = 'published' AND p.deleted_at IS NULL
+        WHERE cp.collection_id = c.id AND p.status = 'published' AND p.deleted_at IS NULL${region}
         ORDER BY cp.sort_order LIMIT 1) as cover_fallback
     FROM collections c WHERE c.is_active = 1 ORDER BY c.sort_order
   `).all() as any[]).filter((c: any) => Number(c.product_count) > 0);

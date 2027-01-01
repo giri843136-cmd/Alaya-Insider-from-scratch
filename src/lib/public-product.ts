@@ -34,6 +34,7 @@ export const PUBLIC_PRODUCT_FIELDS = [
    * renders nothing rather than claiming a state.
    */
   'availability',
+  'global_market_scope',
 ] as const;
 
 /**
