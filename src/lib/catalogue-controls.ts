@@ -41,7 +41,22 @@ export function catalogueHref(search: string, draft: CurrentFilters) {
 // catalogue visit. Every published brand remains reachable by initial or
 // Show more. This is a facet selector, not a second product-search box.
 // The active brand stays in the list even if its initial is not selected.
-export type CatalogueBrand = {id:string|number;name:string;slug:string};
+export type CatalogueBrand = {name:string;slug:string};
+export type CatalogueCategory = {name:string;slug:string;parent_name:string|null};
+
+/** The storefront filters work entirely with public slugs and labels.
+ * Project once at the server/client boundary: database UUIDs and parent IDs
+ * are not used for navigation, filtering or the desktop/mobile menu.
+ * Preserve the complete ordering, count and selected long-tail choices. */
+export function catalogueFilterChoices(facets: {
+  brands: readonly CatalogueBrand[];
+  categories: readonly CatalogueCategory[];
+}): {brands: CatalogueBrand[]; categories: CatalogueCategory[]} {
+  return {
+    brands: facets.brands.map(({name,slug})=>({name,slug})),
+    categories: facets.categories.map(({name,slug,parent_name})=>({name,slug,parent_name})),
+  };
+}
 export const BRAND_PAGE_SIZE=60;
 const brandInitial=(name:string)=>name.normalize('NFKD').replace(/\p{M}/gu,'').match(/[\p{L}\p{N}]/u)?.[0].toUpperCase()||'Other';
 export function catalogueBrandInitials(brands:readonly CatalogueBrand[]){

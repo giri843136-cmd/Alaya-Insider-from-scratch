@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { FiltersSidebar, MobileFilters } from '../../app/(public)/products/ProductsControls';
 
 jest.mock('next/navigation',()=>({useRouter:()=>({push:jest.fn()})}));
-import { catalogueBrandChoices, catalogueBrandInitials, catalogueHref, BRAND_PAGE_SIZE } from '../catalogue-controls';
+import { catalogueBrandChoices, catalogueBrandInitials, catalogueFilterChoices, catalogueHref, BRAND_PAGE_SIZE } from '../catalogue-controls';
 
 test('filter changes replace the old form and keep the sort and unrelated settings', () => {
   let checked = 0;
@@ -54,7 +54,7 @@ test('the brand control bounds initial options without hiding the active brand o
   expect(catalogueBrandChoices(brands,'C','').choices.map(b=>b.slug)).toEqual(['cafe-atelier']);
   expect(catalogueBrandChoices(brands,'C','brand-0').choices.map(b=>b.slug)).toEqual(['brand-0','cafe-atelier']);
   expect(catalogueBrandChoices(brands,'Z','brand-0')).toEqual({choices:[brands[0]],total:0,shown:0});
-  expect(catalogueBrandInitials([{id:1,slug:'accent',name:'Élan'},{id:2,slug:'digit',name:'3M'},{id:3,slug:'other',name:'♡'}])).toEqual(['3','E','Other']);
+  expect(catalogueBrandInitials([{slug:'accent',name:'Élan'},{slug:'digit',name:'3M'},{slug:'other',name:'♡'}])).toEqual(['3','E','Other']);
   expect(catalogueBrandChoices(brands,'', '',120).choices).toHaveLength(120);
 });
 
@@ -77,4 +77,25 @@ test('a real server render sends at most 61 brand choices while retaining the se
   const mobile=renderToStaticMarkup(createElement(MobileFilters,props));
   expect(mobile).toContain('Filters');
   expect(mobile).not.toContain('Brand 900');
+});
+
+
+test('public filter choices omit database ids without losing brands, categories or ordering',()=>{
+  const brands=Array.from({length:1178},(_,i)=>({id:'private-db-id-'+i,slug:'brand-'+i,name:i===1177?'Élan':'Brand '+i}));
+  const categories=[{id:'root-id',name:'Fashion',slug:'fashion',parent_id:null,parent_name:null},
+    {id:'child-id',name:'Socks',slug:'socks',parent_id:'root-id',parent_name:'Fashion'}];
+  const projected=catalogueFilterChoices({brands,categories});
+  expect(projected.brands).toHaveLength(brands.length);
+  expect(projected.brands).toEqual(brands.map(({name,slug})=>({name,slug})));
+  expect(projected.categories).toEqual(categories.map(({name,slug,parent_name})=>({name,slug,parent_name})));
+  expect(JSON.stringify(projected)).not.toMatch(/private-db-id|root-id|child-id|parent_id/);
+  expect(catalogueBrandInitials(projected.brands)).toEqual(catalogueBrandInitials(brands));
+  expect(catalogueBrandChoices(projected.brands,'B','brand-1177').choices[0].slug).toBe('brand-1177');
+  expect(catalogueBrandChoices(projected.brands,'E','').choices.map(b=>b.slug)).toEqual(['brand-1177']);
+  const current={search:'',category:'socks',brand:'brand-1177',minPrice:'',maxPrice:'',minRating:''};
+  const markup=renderToStaticMarkup(createElement(FiltersSidebar,{...projected,current}));
+  expect(markup).toContain('Fashion · Socks');
+  expect(markup).toContain('value="socks" selected=""');
+  expect(markup).toContain('value="brand-1177" selected=""');
+  expect(markup).toContain('Showing 60 of 1178 brands');
 });
