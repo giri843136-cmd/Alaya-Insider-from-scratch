@@ -101,21 +101,27 @@ export function buildPhotoEvidencePage(db: Database.Database, options: PhotoEvid
     }
 
     const rows: PhotoEvidenceRow[] = candidates.map(({raw, expected, actual}) => {
-      const row = {
-        product_id: str(raw.product_id), slug: str(raw.slug), sku: str(raw.sku),
-        name: str(raw.name), brand: str(raw.brand), category_id: str(raw.category_id),
-        subcategory_id: str(raw.subcategory_id), category: str(raw.category),
-        subcategory: str(raw.subcategory), colour: colour(raw.specifications),
-        sync_source: str(raw.sync_source), image_source: str(raw.image_source),
-        primary_image: str(raw.primary_image), gallery_sha256: sha(str(raw.gallery_images)),
-        updated_at: str(raw.updated_at), expected_mp_id: 'MP'+expected,
-        recorded_photo_id: 'MP'+actual,
-        live_sku_count: counts.get(str(raw.sku).trim().toUpperCase()) ?? '',
-      };
-      return { ...row, state_sha256: sha(JSON.stringify(PHOTO_EVIDENCE_STATE_FIELDS.map(field => row[field]))) };
+      return makePhotoEvidenceRow(raw, expected, actual, counts.get(str(raw.sku).trim().toUpperCase()) ?? '');
     });
     return { schema: 'alaya-supplier-photo-evidence-page-v1', captured_at, revision,
       count: rows.length, scanned: scanned.length,
       next_cursor: hasMore ? str(scanned[scanned.length-1].cursor_id) : null, rows };
   })();
 }
+
+/** The snapshot and authenticated restore path must use the identical digest. */
+export function makePhotoEvidenceRow(raw: Record<string, unknown>, expected: string, actual: string, liveSkuCount: string): PhotoEvidenceRow {
+  const row = {
+    product_id: str(raw.product_id), slug: str(raw.slug), sku: str(raw.sku),
+    name: str(raw.name), brand: str(raw.brand), category_id: str(raw.category_id),
+    subcategory_id: str(raw.subcategory_id), category: str(raw.category),
+    subcategory: str(raw.subcategory), colour: colour(raw.specifications),
+    sync_source: str(raw.sync_source), image_source: str(raw.image_source),
+    primary_image: str(raw.primary_image), gallery_sha256: sha(str(raw.gallery_images)),
+    updated_at: str(raw.updated_at), expected_mp_id: 'MP'+expected,
+    recorded_photo_id: 'MP'+actual,
+    live_sku_count: liveSkuCount,
+  };
+  return { ...row, state_sha256: sha(JSON.stringify(PHOTO_EVIDENCE_STATE_FIELDS.map(field => row[field]))) };
+}
+

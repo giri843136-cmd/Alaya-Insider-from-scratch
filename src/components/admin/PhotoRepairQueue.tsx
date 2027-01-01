@@ -1,5 +1,6 @@
 'use client';
 import PhotoHoldControls from './PhotoHoldControls';
+import PhotoRestoreControls from './PhotoRestoreControls';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { adminFetch } from '@/lib/admin-auth-context';
@@ -73,6 +74,7 @@ export default function PhotoRepairQueue(){
       Scanning alone makes no changes. Products with matching photos in another listing may already display the correct image to shoppers.
     </p>
     {open&&<div>
+      <PhotoRestoreControls onChanged={()=>{reset();setPage(1);setVersion(v=>v+1);}}/>
       <PhotoHoldControls onChanged={()=>{reset();setPage(1);setVersion(v=>v+1);}}/>
       <div className="my-3 flex flex-wrap items-center gap-2 text-sm">
         <label htmlFor="photo-repair-filter">Show</label>
@@ -124,3 +126,4 @@ export default function PhotoRepairQueue(){
     </div>}
   </details>;
 }
+
