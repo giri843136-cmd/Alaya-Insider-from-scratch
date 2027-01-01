@@ -354,6 +354,9 @@ function seedShippedCatalogueInner(db: any, options: SeedOptions = {}): SeedRepo
       };
       return {
         ...rest,
+        // The portable content seed deliberately excludes private programme/media proof.
+        // Preserve scoped rows and identity, but never republish them from a seed alone.
+        ...(rest.global_market_scope==='us_only'?{status:'draft',availability:'',price_updated_at:null,published_at:null}:{}),
         brand_id: idBySlug(db, 'brands', brand_slug),
         category_id: idBySlug(db, 'categories', category_slug),
         subcategory_id: idBySlug(db, 'categories', subcategory_slug),

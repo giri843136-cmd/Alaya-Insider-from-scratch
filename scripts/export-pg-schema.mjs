@@ -102,12 +102,13 @@ for (const { name } of tables) {
   out.push('');
 }
 
-// Preserve the explicit phase-1 market-scope CHECK; generic PRAGMA table_info
-// loses SQLite CHECK constraints. Replay safely against existing Postgres too.
+// Postgres retains the stricter draft-only boundary: the dedicated local-byte,
+// private recovery and SQLite transaction publication workflow is SQLite only.
+// Generic PRAGMA table_info loses CHECK constraints; replay this explicitly.
 if(tables.find(t=>t.name==='products')?.sql?.includes('global_market_scope')){
   const definition=tables.find(t=>t.name==='products').sql;
-  if(!definition.includes("global_market_scope IN ('worldwide','us_only') AND (global_market_scope <> 'us_only' OR status <> 'published')"))
-    throw new Error('products market-scope publication guard is missing; refuse incomplete Postgres schema');
+  if(!definition.includes("global_market_scope IN ('worldwide','us_only')"))
+    throw new Error('products market-scope constraint is missing; refuse incomplete Postgres schema');
   out.push(`alter table "products" add column if not exists "global_market_scope" text not null default 'worldwide';
 do $ begin
   if not exists (select 1 from pg_constraint where conname = 'products_global_market_scope_check' and conrelid = 'products'::regclass) then

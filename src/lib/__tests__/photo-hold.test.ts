@@ -3,10 +3,10 @@ import {applyPhotoHold,previewPhotoHold,PhotoAction} from '../photo-hold';
 let db:Database.Database;
 beforeEach(()=>{
   db=new Database(':memory:');
-  db.exec(`CREATE TABLE products(id TEXT PRIMARY KEY,name TEXT,slug TEXT,primary_image TEXT,gallery_images TEXT,
+  db.exec(`CREATE TABLE products(global_market_scope TEXT DEFAULT 'worldwide',id TEXT PRIMARY KEY,name TEXT,slug TEXT,primary_image TEXT,gallery_images TEXT,
     status TEXT,deleted_at TEXT,click_count INTEGER,updated_at TEXT);
     CREATE TABLE activity_logs(id TEXT,user_id TEXT,action TEXT,entity_type TEXT,entity_id TEXT,details TEXT)`);
-  const add=db.prepare("INSERT INTO products VALUES(?,?,?,?,?,?,?,0,'initial')");
+  const add=db.prepare("INSERT INTO products(id,name,slug,primary_image,gallery_images,status,deleted_at,click_count,updated_at) VALUES(?,?,?,?,?,?,?,0,'initial')");
   const url=(id:number)=>'https://img.tatacliq.com/images/MP'+id+'_437Wx649H_01.jpeg';
   for(let i=0;i<30;i++)add.run('row'+i,'example','dress-mp'+(100000+i),url(900000+i),'[]','published',null);
   add.run('own','own','own-mp400001',url(900040),JSON.stringify([url(400001)]),'published',null);

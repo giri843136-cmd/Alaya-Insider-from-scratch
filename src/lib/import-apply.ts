@@ -562,6 +562,7 @@ export function insertProduct(
   userId: string,
   identity: IdentityMaps,
   createdBrands?: Set<string>,
+  proofNow=Date.now(),
 ): RowOutcome {
   const warnings = [...row.warnings];
   const base: RowOutcome = { line: row.line, name: row.name, ok: false, warnings: [] };
@@ -574,7 +575,7 @@ export function insertProduct(
   const baseSlug = row.slug || slugifyName(row.name);
   if(row.global_market_scope==='us_only'){
     if(!/^CJ-7889430-\d+$/.test(row.sku||''))return {...base,error:'US-only source requires its namespaced literal merchant SKU.'};
-    if(prepareCached(db,'SELECT 1 FROM products WHERE sku = ? OR slug = ?').get(row.sku,baseSlug))return {...base,error:'US-only staged imports are create-only; SKU or slug already exists.'};
+    if(prepareCached(db,'SELECT 1 FROM products WHERE sku IN (?,?) OR slug = ?').get(row.sku,row.sku.slice('CJ-7889430-'.length),baseSlug))return {...base,error:'US-only staged imports are create-only; SKU or slug already exists.'};
   }
   // WHERE THE PRODUCT LIVES. The pair is resolved together because the owner's
   // sheet writes the leaf first and its branch second (see
@@ -996,7 +997,7 @@ export function insertProduct(
   const scopeErrors=globalScopeErrors({...Object.fromEntries(cols),status});
   if(scopeErrors.length)return {...base,error:scopeErrors.join('; ')};
   if(row.global_market_scope==='us_only' && row.global_market_evidence){
-    const proofErrors=validateCjUsMedia(db,{...Object.fromEntries(cols),global_market_evidence:row.global_market_evidence},userId);
+    const proofErrors=validateCjUsMedia(db,{...Object.fromEntries(cols),global_market_evidence:row.global_market_evidence},userId,proofNow);
     if(proofErrors.length)return {...base,error:proofErrors.join('; ')};
   }
   if (status === 'published') {

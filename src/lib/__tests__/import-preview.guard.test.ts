@@ -22,6 +22,9 @@
  *     poisoned to report drift the gate exists to catch).
  */
 import Database from 'better-sqlite3';
+import {createHash} from 'node:crypto';
+import {openServedMedia} from '../media-serve';
+jest.mock('../media-serve',()=>({openServedMedia:jest.fn()}));
 
 const SECRET = 'test-secret-value-0123456789abcdef';
 const tmpDbPath = require('os').tmpdir() + `/alaya-import-preview-${Date.now()}.db`;
@@ -251,4 +254,39 @@ test('US-only merchant CSV has exact draft-only preview/apply and refuses duplic
  const duplicate=await call(csv,true);expect(duplicate.body.counts['would-insert']).toBe(0);expect(duplicate.body.counts['would-update']).toBe(0);
  const publication=await call(csv.replace(',draft,',',published,'),true);
  expect(publication.body.counts['would-insert']).toBe(0);expect(publication.body.rows[0].error).toMatch(/US-only/);
+});
+
+test('dedicated CJ source-only preview has no writes, apply requires unchanged token and exact local proof, then creates once',async()=>{
+ const {previewCjUsPublish,applyCjUsPublish}=await import('../cj-us-publish');
+ const db=dbh(),owner=(db.prepare("SELECT id FROM users WHERE username='admin'").get() as {id:string}).id;
+ const media='01234567-89ab-cdef-0123-456789abcdef',filename=media+'.jpg',url='/api/uploads/'+filename,bytes=Buffer.from([255,216,255,1,2,3]),now=Date.now(),sourceTime=new Date(now-60_000).toISOString();
+ const merchant='https://abracadabranyc.com/products/exact-pumpkin?variant=25838937222';
+ const tracking='https://www.dpbolvw.net/click-101934675-8765432?url='+encodeURIComponent(merchant);
+ const proof={version:'alaya-cj-us-source-v1',program_id:'7889430',source_product_id:'25838937222',source_title:'Exact CJ Pumpkin',merchant_url:merchant,tracking_url:tracking,image_url:'https://cdn.shopify.com/s/files/1/1199/8814/files/exact-pumpkin.jpg?v=123456',currency:'USD',effective_price:19.99,availability:'in_stock',source_archive_sha256:'a'.repeat(64),source_row_sha256:'b'.repeat(64),source_record_number:12,source_retrieved_at:sourceTime,provider_modified_at:sourceTime,program_observed_at:sourceTime,source_last_updated:sourceTime,media_id:media,original_sha256:createHash('sha256').update(bytes).digest('hex'),operator_attested:true};
+ const rawFields=Array<string>(87).fill('');
+Object.assign(rawFields,{0:'Abracadabra NYC',1:'https://abracadabranyc.com/',2:'Shopify Feed via ExportFeed',3:proof.source_last_updated,4:proof.source_product_id,5:proof.source_title,7:proof.tracking_url,9:proof.image_url,12:'in_stock',15:'19.99 USD',25:'Incident Brand',42:'123456'});
+const rawRecord=Buffer.from(rawFields.map(v=>'"'+v.replace(/"/g,'""')+'"').join(',')+'\n');
+Object.assign(proof,{source_header_sha256:'3cbb0db1767aefe60b9bdbe8b0ec445498aabe908df6c206bfe9cee6f58e534d',source_record_base64:rawRecord.toString('base64'),source_row_sha256:createHash('sha256').update(rawRecord).digest('hex'),physical_line_end:12});
+
+ db.prepare('INSERT INTO media(id,filename,original_name,mime_type,file_size,url,source,uploaded_by) VALUES(?,?,?,?,?,?,?,?)').run(media,filename,'exact-pumpkin.jpg','image/jpeg',bytes.length,url,'supplier-permissioned',owner);
+ (openServedMedia as jest.Mock).mockReturnValue({ok:true,mime:'image/jpeg',buffer:bytes});
+ const cell=(v:string)=>'"'+v.replace(/"/g,'""')+'"';
+ const fields={name:proof.source_title,sku:'CJ-7889430-25838937222',slug:'exact-cj-pumpkin',category:'Incident Beauty',brand:'Incident Brand',status:'draft',currency:'USD',current_price:'19.99',global_market_scope:'us_only',global_active:'yes',india_active:'no',global_affiliate_url:tracking,global_store_label:'Abracadabra NYC',global_affiliate_network:'CJ Affiliate',primary_image:url,image_source:'supplier-permissioned',short_description:'A pumpkin decoration for seasonal display.',why_we_recommend:'Consider its dimensions and decoration style before buying.',seo_title:'Exact CJ Pumpkin',seo_description:'See the seasonal pumpkin decoration and check its US retailer listing.',global_market_evidence:JSON.stringify(proof)};
+ const csv=Object.keys(fields).join(',')+'\n'+Object.values(fields).map(cell).join(',')+'\n';
+ const before=counts(db);
+ const preview=previewCjUsPublish(db,csv,owner,SECRET,now);
+ expect(preview.products).toHaveLength(1);expect(counts(db)).toEqual(before);
+ expect(db.prepare('SELECT COUNT(*) n FROM cj_us_source_evidence').get()).toEqual({n:0});
+ expect(()=>applyCjUsPublish(db,csv,owner,SECRET,preview.revision,'0'.repeat(64),()=>{},now)).toThrow();
+ expect(()=>applyCjUsPublish(db,csv,owner,SECRET,preview.revision,preview.token,()=>{throw Error('backup unavailable');},now)).toThrow();
+ expect(counts(db)).toEqual(before);
+ const committed=applyCjUsPublish(db,csv,owner,SECRET,preview.revision,preview.token,(manifest,batch)=>{expect(manifest).toContain(batch);},now);
+ expect(committed.products).toHaveLength(1);
+ const actual=db.prepare("SELECT id,status,availability,price_updated_at,currency,india_active,global_market_scope FROM products WHERE sku=?").get(fields.sku) as {id:string;status:string;availability:string;price_updated_at:string;currency:string;india_active:number;global_market_scope:string};
+ expect(actual).toMatchObject({status:'published',availability:'in_stock',price_updated_at:sourceTime,currency:'USD',india_active:0,global_market_scope:'us_only'});
+ expect(db.prepare('SELECT COUNT(*) n FROM cj_us_source_evidence WHERE product_id=?').get(actual.id)).toEqual({n:1});
+ expect(()=>db.prepare("UPDATE products SET global_market_scope='worldwide' WHERE id=?").run(actual.id)).toThrow();
+ expect(()=>previewCjUsPublish(db,csv,owner,SECRET,now)).toThrow();
+ expect(counts(db).products).toBe(before.products+1);
+ db.close();
 });
