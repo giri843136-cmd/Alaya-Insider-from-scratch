@@ -226,3 +226,8 @@ See [release scope and checks](SHOPPING-QUALITY-DEC26.md).
 ## Insider Letter · 2026-12-31 · PR #489
 
 Check SMTP_HOST, SMTP_USER, SMTP_PASS, sender address and AUTH_SECRET. Use GET /api/newsletter/showroom for configuration status only. Confirm receipt with a controlled mailbox. The in-process scheduler runs while the app is awake. INSIDER_MAIL_PAUSED=1 pauses that timer. Optional POST /api/cron/insider requires the existing secret header.
+
+### Brevo free-plan delivery
+Use TLS SMTP credentials from the verified ALAYA sending domain, with `SMTP_REPLY_TO` set to the monitored business inbox and `INSIDER_MAILING_ADDRESS` to its approved mailing address. The privacy page describes Brevo's delivery role. Set `INSIDER_MAIL_DAILY_LIMIT` to at most 250 attempts per rolling 24 hours; the SQLite atomic reservation also counts failed attempts. This is intentionally below the provider free allowance. A 202 signup is a saved request with delayed confirmation, not a successful send.
+
+The Hostinger Node.js cron can run `scripts/cron-insider.mjs` every 15 minutes using its existing private environment file. Check a scheduled result before disabling the in-process timer (`INSIDER_MAIL_PAUSED=1`). The authenticated cron handles confirmation retries as well as welcome/digest work. No credentials or mailing-address values belong in Git. Test actual receipt, explicit confirmation, welcome and unsubscribe with one controlled mailbox before promoting the signup.

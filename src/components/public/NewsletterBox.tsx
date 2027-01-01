@@ -8,7 +8,7 @@ interface Props {
 
 export default function NewsletterBox({ title = 'Get the Good Finds First', subtitle = 'One useful email with curated products, shopping guides and new discoveries.', ctaText = 'Join Free', source = 'website', compact = false, dark = false }: Props) {
   const [email, setEmail] = useState('');
-  const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
+  const [status, setStatus] = useState<'idle' | 'loading' | 'pending' | 'success' | 'error'>('idle');
   const [message, setMessage] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -16,10 +16,15 @@ export default function NewsletterBox({ title = 'Get the Good Finds First', subt
     try {
       const res = await fetch('/api/newsletter', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, source }) });
       const data = await res.json();
-      if (res.ok) { setStatus('success'); setMessage(data.message || 'Thank you!'); setEmail(''); }
+      if (res.status === 202) { setStatus('pending'); setMessage(data.message || 'Request saved. Email delivery is delayed.'); setEmail(''); }
+      else if (res.ok) { setStatus('success'); setMessage(data.message || 'Thank you!'); setEmail(''); }
       else { setStatus('error'); setMessage(data.error || 'Something went wrong.'); }
     } catch { setStatus('error'); setMessage('Unable to subscribe. Please try again.'); }
   };
+
+  if (status === 'pending') return (
+    <p className={`mx-auto max-w-md py-5 text-center text-sm ${dark ? 'text-white/80' : 'text-ink-muted'}`} role="status">{message}</p>
+  );
 
   if (status === 'success') {
     return (

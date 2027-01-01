@@ -8,6 +8,7 @@ db.transaction=fn=>fn;
 db.exec(`CREATE TABLE newsletter_subscribers(id TEXT PRIMARY KEY,email TEXT UNIQUE,is_active INTEGER,unsubscribed_at TEXT,first_name TEXT,source TEXT);
 CREATE TABLE products(name TEXT,slug TEXT,published_at TEXT,status TEXT,deleted_at TEXT);`);
 let out=[],fail=false,clock=Date.now();
+process.env.INSIDER_MAILING_ADDRESS='Public & Test address';
 Date.now=()=>clock;
 const source=readFileSync('src/lib/insider-mail.ts','utf8').replace(/^import .*from '@.*$/gm,'');
 const mocks=`const isEmailConfigured=()=>true,getDb=()=>globalThis.dbTest,getAuthSecret=()=>'test-only',assertUsableSessionSecret=()=>{},sendEmail=globalThis.mailTest;`;
@@ -23,6 +24,7 @@ const active=()=>db.prepare('SELECT is_active FROM newsletter_subscribers').get(
 assert.equal((await post()).status,200);
 const id=db.prepare('SELECT id FROM newsletter_subscribers').get().id;
 await post();assert.equal(out.length,1);assert.equal(active(),0);
+assert(out[0].text.includes('Public & Test address'));assert(out[0].html.includes('Public &amp; Test address'));
 const confirm=token();
 assert.equal(api.manageLetter(id,'confirm','a'.repeat(64)),false);
 assert.equal(api.manageLetter(id,'confirm',confirm),true);assert.equal(active(),1);
@@ -40,4 +42,20 @@ await api.retryConfirmations();assert.equal(out.length,3);
 clock+=1900000;await Promise.all([api.retryConfirmations(),api.retryConfirmations()]);assert.equal(out.length,4);
 await api.retryConfirmations();assert.equal(out.length,4);
 clock+=2*86400000;assert(!api.manageLetter(id,'confirm',token()));
-console.log('Passed signup, repeat, consent, concurrent welcome, weekly digest, retry, unsubscribe, expiry and failed SMTP tests');
+// Failed attempts count against a rolling window, and exceeding the budget
+// does not contact SMTP or pretend that confirmation was sent.
+process.env.INSIDER_MAIL_DAILY_LIMIT='2';
+clock+=86400001;
+const before=out.length;
+const signup=(email)=>route.POST(new Request('https://alayainsider.com/api/newsletter',{method:'POST',body:JSON.stringify({email,firstName:'',source:'test'})}));
+fail=true;assert.equal((await signup('quota1@example.invalid')).status,202);
+fail=false;
+assert.equal((await signup('quota2@example.invalid')).status,200);
+assert.equal((await signup('quota3@example.invalid')).status,202);
+assert.equal(out.length,before+1);
+assert.equal(db.prepare('SELECT COUNT(*) AS total FROM insider_mail_attempts').get().total,2);
+clock+=86400001;
+assert.equal((await signup('quota4@example.invalid')).status,200);
+assert.equal(out.length,before+2);
+assert.equal(db.prepare('SELECT COUNT(*) AS total FROM insider_mail_attempts').get().total,1);
+console.log('Passed signup, repeat, consent, concurrent welcome, weekly digest, retry, unsubscribe, expiry, mailing footer, failed SMTP and rolling quota tests');
