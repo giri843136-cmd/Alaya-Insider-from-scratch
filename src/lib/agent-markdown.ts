@@ -29,6 +29,7 @@ export interface MarkdownDoc {
 
 export { htmlToText } from './html-to-text';
 import { htmlToText } from './html-to-text';
+import { safeOutboundUrl, withAffiliateTracking } from './outbound-url';
 
 /** Absolute URL for a local image path; external CDN URLs are passed through. */
 function absoluteImage(src: string | null | undefined): string | null {
@@ -233,7 +234,8 @@ export function productMarkdown(slug: string): MarkdownDoc | null {
     '## Where to buy',
     '',
   );
-  const buy = p.india_affiliate_url || p.global_affiliate_url;
+  const stored = safeOutboundUrl(p.india_affiliate_url) || safeOutboundUrl(p.global_affiliate_url);
+  const buy = stored && withAffiliateTracking(stored, p.slug);
   if (buy) {
     lines.push(`- Affiliate link: ${buy}`);
     lines.push(`- It is an affiliate link: ${SITE_URL}/affiliate-disclosure`);

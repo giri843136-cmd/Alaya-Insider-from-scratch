@@ -45,7 +45,7 @@ export default function Priority(){
       </details>
       <details className="my-4 rounded border p-3">
         <summary className="cursor-pointer font-semibold">Match a network statement</summary>
-        <p className="my-2">Use a final statement with one row per transaction, no customer data. Only approved, paid or confirmed amounts count. Use exact product slugs. Processing stays in this tab and replaces the previous file. Totals cover the file, including unmatched rows, independently of the click reporting period.</p>
+        <p className="my-2">Use a final statement with one row per transaction, no customer data. Only approved, paid or confirmed amounts count. Use exact product slugs or the sub-ID the network reports. Processing stays in this tab and replaces the previous file. Totals cover the file, including unmatched rows, independently of the click reporting period.</p>
         <a className="underline" href={'data:text/csv;charset=utf-8,'+encodeURIComponent(columns+'\n')} download="commission-template.csv">Download CSV template</a>
         <input aria-label="Network statement CSV" className="my-3 block max-w-full" type="file" accept=".csv" onChange={e=>{const file=e.target.files?.[0];if(file)void check(file);e.target.value='';}}/>
         {statement&&<p role="status">{statement.amounts.join(' · ')} · {statement.confirmed} confirmed · {statement.excluded} excluded · {statement.unmatched} outside this list or unmatched</p>}

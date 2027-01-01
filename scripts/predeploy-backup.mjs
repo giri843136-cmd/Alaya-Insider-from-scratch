@@ -13,6 +13,8 @@
  *   - make a consistent SQLite VACUUM INTO copy;
  *   - verify source and copy integrity, foreign keys, and every table count;
  *   - keep the copy outside the hbuilds tree;
+ *   - remove older copies only when the owner sets ALAYA_PREDEPLOY_KEEP, and
+ *     only after the new copy is verified;
  *   - on a previously deployed Hostinger app, fail the build when no database
  *     or verified snapshot can be found. Never publish over an unknown store.
  */
@@ -1081,6 +1083,54 @@ async function liveDeploymentEvidence(offsiteBackups = null) {
   }
 }
 
+const PREDEPLOY_COPY_RE = /^predeploy-(\d{8}T\d{6}Z)-\d+\.db$/;
+const MIN_PREDEPLOY_KEEP = 3;
+
+/**
+ * Every build leaves a full database copy and nothing removed them: on
+ * 2027-01-01 the live host held 67 copies, 37.6 GB of a 50 GB plan. A full disk
+ * would stop the live database from writing.
+ *
+ * Without ALAYA_PREDEPLOY_KEEP this only reports. With a whole number of 3 or
+ * more it keeps that many newest copies. Only regular files with this script's
+ * exact name pattern are considered, never the copy just verified, and a
+ * failure here never fails the build.
+ */
+function applyCopyRetention(targetDir, verifiedTarget, env) {
+  const raw = String(env.ALAYA_PREDEPLOY_KEEP || '').trim();
+  const requested = /^\d{1,3}$/.test(raw) ? Number(raw) : null;
+  const keep = requested !== null && requested >= MIN_PREDEPLOY_KEEP ? requested : null;
+  const report = { mode: keep === null ? 'report-only' : 'keep-newest', keep, copies: 0, bytes: 0, removed: 0, freedBytes: 0, failed: 0 };
+  if (raw && keep === null) report.ignoredSetting = `ALAYA_PREDEPLOY_KEEP must be a whole number of ${MIN_PREDEPLOY_KEEP} or more`;
+  try {
+    const copies = fs.readdirSync(targetDir)
+      .flatMap((name) => {
+        const match = PREDEPLOY_COPY_RE.exec(name);
+        if (!match) return [];
+        const file = path.join(targetDir, name);
+        const stat = fs.lstatSync(file);
+        return stat.isFile() ? [{ file, stamp: match[1], bytes: stat.size }] : [];
+      })
+      .sort((a, b) => b.stamp.localeCompare(a.stamp) || (b.file === verifiedTarget) - (a.file === verifiedTarget));
+    report.copies = copies.length;
+    report.bytes = copies.reduce((sum, copy) => sum + copy.bytes, 0);
+    if (keep === null) return report;
+    for (const copy of copies.slice(keep)) {
+      if (copy.file === verifiedTarget) continue;
+      try {
+        fs.unlinkSync(copy.file);
+        report.removed += 1;
+        report.freedBytes += copy.bytes;
+      } catch {
+        report.failed += 1;
+      }
+    }
+  } catch {
+    report.error = 'could not inspect the local recovery copies';
+  }
+  return report;
+}
+
 async function main() {
   const cwd = process.cwd();
   const hbuilds = hbuildsRootOf(cwd);
@@ -1282,6 +1332,7 @@ async function main() {
           brands: after.counts.brands,
         },
         verifiedTableCounts: true,
+        localCopies: applyCopyRetention(targetDir, target, process.env),
         note: 'consistent local recovery copy; source database was not modified',
       });
     } finally {

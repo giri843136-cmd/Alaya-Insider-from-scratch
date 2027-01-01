@@ -67,6 +67,47 @@ describe('predeploy backup', () => {
     expect(fs.statSync(path.join(nodejs, 'data', 'alaya.db')).mtimeMs).toBe(before);
   });
 
+  describe('local copy retention', () => {
+    const OLD = ['20261231T040000Z', '20261231T050000Z', '20261231T060000Z', '20270101T070000Z', '20270101T080000Z'];
+    function withCopies(extra: NodeJS.ProcessEnv, corruptSource = false) {
+      const { nodejs, home } = site(!corruptSource);
+      if (corruptSource) fs.writeFileSync(path.join(nodejs, 'data', 'alaya.db'), 'corrupt');
+      const dir = path.join(home, 'alaya-data', 'predeploy');
+      fs.mkdirSync(dir, { recursive: true });
+      OLD.forEach((stamp) => fs.writeFileSync(path.join(dir, `predeploy-${stamp}-1.db`), 'old-copy'));
+      const unrelated = ['alaya.db', 'owner-notes.txt', 'predeploy-manual.db', 'predeploy-20261231T040000Z-1.db.bak'];
+      unrelated.forEach((name) => fs.writeFileSync(path.join(dir, name), 'keep'));
+      const out = run(nodejs, home, extra);
+      const names = fs.readdirSync(dir);
+      unrelated.forEach((name) => expect(names).toContain(name));
+      const copies = names.filter((name) => /^predeploy-\d{8}T\d{6}Z-\d+\.db$/.test(name));
+      return { out, copies, line: JSON.parse(out.stdout.split('[predeploy-backup] ')[1]) };
+    }
+
+    it.each([undefined, '', '0', '2', '-5', '3.5', 'all'])('removes nothing for setting %s and reports the total', (value) => {
+      const { out, copies, line } = withCopies(value === undefined ? {} : { ALAYA_PREDEPLOY_KEEP: value });
+      expect(out.status).toBe(0);
+      expect(copies).toHaveLength(6);
+      expect(line.localCopies).toMatchObject({ mode: 'report-only', copies: 6, removed: 0 });
+      expect(line.localCopies.bytes).toBeGreaterThan(40);
+    });
+
+    it('keeps the newest copies, including the one just verified', () => {
+      const { out, copies, line } = withCopies({ ALAYA_PREDEPLOY_KEEP: '3' });
+      expect(out.status).toBe(0);
+      expect(copies).toHaveLength(3);
+      expect(copies).toContain(path.basename(line.target));
+      expect(copies).toEqual(expect.arrayContaining(['predeploy-20270101T070000Z-1.db', 'predeploy-20270101T080000Z-1.db']));
+      expect(line.localCopies).toMatchObject({ mode: 'keep-newest', removed: 3, failed: 0 });
+    });
+
+    it('removes nothing when the new copy could not be verified', () => {
+      const { out, copies } = withCopies({ ALAYA_PREDEPLOY_KEEP: '3' }, true);
+      expect(out.status).toBe(1);
+      expect(copies).toHaveLength(OLD.length);
+    });
+  });
+
   it('blocks a deployment when the authoritative source database is corrupt', () => {
     const { nodejs, home } = site(false);
     fs.writeFileSync(path.join(nodejs, 'data', 'alaya.db'), 'corrupt');

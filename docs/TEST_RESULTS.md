@@ -1,5 +1,18 @@
 # Test results — ALAYA INSIDER
 
+## 2027-01-02 · Pre-deploy copy retention
+
+Base 0a1aab2. Retention cases cover unset and invalid settings, newest-first selection, unrelated files and an unverified new copy. Run on disposable directories only.
+
+## 2027-01-02 · Off-site snapshot compression
+
+Base 0a1aab2. 14 backup and snapshot suites passed, 160 tests, including gunzip and checksum of the uploaded snapshot. TypeScript and changed-file lint clean. No live upload was run.
+
+## 2027-01-02 · vCommission product sub-ID
+
+Base 0a1aab2. TypeScript and full lint clean. 193 focused tests passed. Full Jest: 3,931 passed, 141 skipped, 2 failed in committed-identity.guard because the identity had not yet been baked for the new tree.
+
+
 ## 2026-12-26 · Catalogue photo matching
 
 Ten local discovery and auto-sync suites passed, 85 tests. TypeScript and changed-file lint clean. Production before release returned unrelated top, sandals and cosmetics for green dress photo.

@@ -293,3 +293,23 @@ Admin Analytics now includes PhotoHoldControls and the owner-only catalogue/phot
 ### 2027-01-01 | Owner review for unresolved photo drafts on efbb992
 
 PhotoHoldControls and the photo-restore route use photo-recycle.ts to preview verified holds in ranges of up to 1,000. Signed ranges are rechecked inside each transaction. Recycle records include tombstones, a private receipt and audit log. Only unchanged draft conflicts qualify. Standard recycle recovery is available for 90 days. No automatic move on deploy. TypeScript, targeted lint and 16 focused tests passed. Live use requires a separate owner action.
+
+### 2027-01-02 | Pre-deploy copy retention on 0a1aab2
+
+Read-only Hostinger listing: 67 uncompressed database copies, 37.6 GB, written by builds on 31 December and 1 January. The plan allows 50 GB. `scripts/predeploy-backup.mjs` now reports the total on every build and, only when the owner sets `ALAYA_PREDEPLOY_KEEP` to 3 or more, keeps that many newest copies after verifying the new one. Nothing was deleted on the host. First cleanup needs owner approval.
+
+### 2027-01-02 | Off-site snapshot compression on 0a1aab2
+
+Inventory of the private bucket (read-only): 36 backups, 4,637 MB, newest 2026-12-26T07:29Z. The newest holds about 112 MiB of compressed database and 302 MiB of uncompressed snapshot JSON. New uploads gzip the snapshot from disk instead of buffering and storing plain JSON. Database parts, verifier and existing backups are unchanged. This does not restore service by itself: the project is still over its storage and egress allowance, and old backups need an owner decision.
+
+### 2027-01-02 | vCommission product sub-ID on 0a1aab2
+
+Flagged and off by default. `withAffiliateTracking` appends `p1` (the GA4 `funnel_item_id`) to exact-shape vCommission links when the build sets `NEXT_PUBLIC_VCOMMISSION_SUBID=p1`. Unknown or signed formats stay as stored. Agent Markdown now uses the same helper, which also repairs a missing Amazon tag there. Commission import resolves the sub-ID. Offline dry run on 93 links stored in the repository: 0 changed with the flag off, 93 appended with the flag on, original text preserved in all. No database, catalogue or live change. The Facebook `cid` tag is untouched pending vCommission confirmation. See docs/VCOMMISSION-SUBID.md.
+
+### 2027-01-02 | vCommission panel check on the sub-ID branch
+
+The panel's SubID Report groups by `source`, so the setting now accepts `source` as well as `p1`. Added a separate, off-by-default setting to remove Tata CLiQ's Facebook remarketing tag after reading the campaign's validation terms. Both wait for vCommission's confirmation.
+
+### 2027-01-02 | Approved removal of 62 old pre-deploy copies
+
+The owner approved deleting the 62 oldest files in `alaya-data/predeploy`. The six kept copies passed `quick_check`; the newest held 61,437 products, 19,586 published, equal to live. The folder went from 36 GB to 3.2 GB. The live database, uploads and the snapshots folder were not touched. Hostinger also builds a preview for each pull request into `main`, and every preview writes another copy, so set `ALAYA_PREDEPLOY_KEEP` in hPanel.
