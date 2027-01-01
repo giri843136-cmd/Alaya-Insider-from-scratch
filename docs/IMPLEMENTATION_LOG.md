@@ -309,3 +309,7 @@ Flagged and off by default. `withAffiliateTracking` appends `p1` (the GA4 `funne
 ### 2027-01-02 | vCommission panel check on the sub-ID branch
 
 The panel's SubID Report groups by `source`, so the setting now accepts `source` as well as `p1`. Added a separate, off-by-default setting to remove Tata CLiQ's Facebook remarketing tag after reading the campaign's validation terms. Both wait for vCommission's confirmation.
+
+### 2027-01-02 | Approved removal of 62 old pre-deploy copies
+
+The owner approved deleting the 62 oldest files in `alaya-data/predeploy`. The six kept copies passed `quick_check`; the newest held 61,437 products, 19,586 published, equal to live. The folder went from 36 GB to 3.2 GB. The live database, uploads and the snapshots folder were not touched. Hostinger also builds a preview for each pull request into `main`, and every preview writes another copy, so set `ALAYA_PREDEPLOY_KEEP` in hPanel.
